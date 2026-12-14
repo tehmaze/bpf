@@ -1,11 +1,3 @@
-// Package ebpf implements the eBPF instruction codec: the binary encoding of
-// instructions (RFC 9669, plus the Linux extensions in include/uapi/linux/bpf.h),
-// and a textual form matching the LLVM BPF assembler syntax as printed by
-// llvm-objdump.
-//
-// Decoding is deliberately permissive: unknown opcodes and reserved field
-// values are preserved verbatim so that Decode followed by Encode reproduces
-// the input exactly. Validating a program is a separate concern.
 package ebpf
 
 // Opcode is the 8-bit opcode byte of an eBPF instruction.

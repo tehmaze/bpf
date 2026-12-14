@@ -1,16 +1,3 @@
-// Package maps implements the eBPF map types that a program run by package
-// ebpf can reach through helpers: arrays, hash tables and program arrays.
-//
-// The semantics follow Linux kernel/bpf (arraymap.c, hashtab.c): the
-// Update flags, the full-map and missing-key conditions and the errors they
-// produce match the kernel, and [Errno] converts an error to the negative
-// errno value a helper returns to the program.
-//
-// All map implementations are safe for concurrent use. The slices returned by
-// Lookup alias the map storage, as in the kernel: a program that writes
-// through a looked-up pointer updates the map in place. Such writes are not
-// synchronised with other users of the same value, apart from the atomic
-// instructions the interpreter executes.
 package maps
 
 import (

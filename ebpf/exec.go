@@ -1,0 +1,431 @@
+package ebpf
+
+import (
+	"math"
+	"math/bits"
+
+	"github.com/tehmaze/bpf"
+)
+
+// exec interprets the program on m, whose registers and regions are already
+// set up. Semantics follow RFC 9669 and Linux kernel/bpf/core.c
+// (___bpf_prog_run); the places where they differ are documented inline.
+func (vm *VM) exec(m *machine) (uint64, error) {
+	ops := vm.ops
+	r := &m.regs
+	budget := vm.limit
+	if budget == 0 {
+		budget = math.MaxUint64
+	}
+	frameIdx := 0
+	m.enterFrame(0)
+	r[10] = stackPtr(0)
+	pc := 0
+	for {
+		if uint(pc) >= uint(len(ops)) {
+			return 0, pcError(pc, bpf.ErrInvalidProgram, "execution left the program")
+		}
+		if budget == 0 {
+			return 0, pcError(pc, bpf.ErrInstructionLimit, "")
+		}
+		budget--
+		o := &ops[pc]
+		switch Class(o.code & 7) {
+		case ClassALU64:
+			d := r[o.dst]
+			s := o.imm64
+			if o.code&0x08 != 0 {
+				s = r[o.src]
+			}
+			switch ALUOp(o.code & 0xf0) {
+			case ALUAdd:
+				d += s
+			case ALUSub:
+				d -= s
+			case ALUMul:
+				d *= s
+			case ALUDiv:
+				// Kernel: division by zero yields 0 (verifier rewrite).
+				// Signed: INT_MIN / -1 = INT_MIN (wraps, no trap).
+				switch {
+				case s == 0:
+					d = 0
+				case o.off == 0:
+					d /= s
+				case int64(s) == -1:
+					d = -d
+				default:
+					d = uint64(int64(d) / int64(s))
+				}
+			case ALUMod:
+				// Kernel: modulo by zero leaves dst unchanged.
+				switch {
+				case s == 0:
+				case o.off == 0:
+					d %= s
+				case int64(s) == -1:
+					d = 0
+				default:
+					d = uint64(int64(d) % int64(s))
+				}
+			case ALUOr:
+				d |= s
+			case ALUAnd:
+				d &= s
+			case ALULsh:
+				d <<= s & 63
+			case ALURsh:
+				d >>= s & 63
+			case ALUNeg:
+				d = -d
+			case ALUXor:
+				d ^= s
+			case ALUMov:
+				switch o.off {
+				case 8:
+					d = uint64(int64(int8(s)))
+				case 16:
+					d = uint64(int64(int16(s)))
+				case 32:
+					d = uint64(int64(int32(s)))
+				default:
+					d = s
+				}
+			case ALUArsh:
+				d = uint64(int64(d) >> (s & 63))
+			case ALUEnd: // bswap, unconditional
+				switch o.imm {
+				case 16:
+					d = uint64(bits.ReverseBytes16(uint16(d)))
+				case 32:
+					d = uint64(bits.ReverseBytes32(uint32(d)))
+				default:
+					d = bits.ReverseBytes64(d)
+				}
+			}
+			r[o.dst] = d
+			pc++
+
+		case ClassALU:
+			if ALUOp(o.code&0xf0) == ALUEnd {
+				// Little-endian guest: to_le only truncates, to_be swaps.
+				u := r[o.dst]
+				be := o.code&0x08 != 0
+				switch o.imm {
+				case 16:
+					v := uint16(u)
+					if be {
+						v = bits.ReverseBytes16(v)
+					}
+					u = uint64(v)
+				case 32:
+					v := uint32(u)
+					if be {
+						v = bits.ReverseBytes32(v)
+					}
+					u = uint64(v)
+				default:
+					if be {
+						u = bits.ReverseBytes64(u)
+					}
+				}
+				r[o.dst] = u
+				pc++
+				continue
+			}
+			d := uint32(r[o.dst])
+			s := uint32(o.imm64)
+			if o.code&0x08 != 0 {
+				s = uint32(r[o.src])
+			}
+			switch ALUOp(o.code & 0xf0) {
+			case ALUAdd:
+				d += s
+			case ALUSub:
+				d -= s
+			case ALUMul:
+				d *= s
+			case ALUDiv:
+				switch {
+				case s == 0:
+					d = 0
+				case o.off == 0:
+					d /= s
+				case int32(s) == -1:
+					d = -d
+				default:
+					d = uint32(int32(d) / int32(s))
+				}
+			case ALUMod:
+				// Modulo by zero: dst unchanged but still zero-extended.
+				switch {
+				case s == 0:
+				case o.off == 0:
+					d %= s
+				case int32(s) == -1:
+					d = 0
+				default:
+					d = uint32(int32(d) % int32(s))
+				}
+			case ALUOr:
+				d |= s
+			case ALUAnd:
+				d &= s
+			case ALULsh:
+				d <<= s & 31
+			case ALURsh:
+				d >>= s & 31
+			case ALUNeg:
+				d = -d
+			case ALUXor:
+				d ^= s
+			case ALUMov:
+				switch o.off {
+				case 8:
+					d = uint32(int32(int8(s)))
+				case 16:
+					d = uint32(int32(int16(s)))
+				default:
+					d = s
+				}
+			case ALUArsh:
+				d = uint32(int32(d) >> (s & 31))
+			}
+			r[o.dst] = uint64(d)
+			pc++
+
+		case ClassJMP, ClassJMP32:
+			switch o.code {
+			case uint8(OpJA), uint8(OpGotol):
+				pc = int(o.target)
+				continue
+			case uint8(OpCall):
+				// Only bpf-to-bpf calls survive compile.
+				if frameIdx == maxFrames-1 {
+					return 0, pcError(pc, bpf.ErrCallDepth, "more than %d frames", maxFrames)
+				}
+				m.frames[frameIdx] = frame{ret: pc + 1, saved: [4]uint64{r[6], r[7], r[8], r[9]}, fp: r[10]}
+				frameIdx++
+				m.enterFrame(frameIdx)
+				r[10] = stackPtr(frameIdx)
+				pc = int(o.target)
+				continue
+			case uint8(OpExit):
+				if frameIdx == 0 {
+					return r[0], nil
+				}
+				m.leaveFrame(frameIdx)
+				frameIdx--
+				f := &m.frames[frameIdx]
+				r[6], r[7], r[8], r[9], r[10] = f.saved[0], f.saved[1], f.saved[2], f.saved[3], f.fp
+				pc = f.ret
+				continue
+			}
+			var a, b uint64
+			var sa, sb int64
+			s := o.imm64
+			if o.code&0x08 != 0 {
+				s = r[o.src]
+			}
+			if o.code&7 == uint8(ClassJMP32) {
+				a, b = uint64(uint32(r[o.dst])), uint64(uint32(s))
+				sa, sb = int64(int32(a)), int64(int32(b))
+			} else {
+				a, b = r[o.dst], s
+				sa, sb = int64(a), int64(b)
+			}
+			var taken bool
+			switch JumpOp(o.code & 0xf0) {
+			case JumpEQ:
+				taken = a == b
+			case JumpGT:
+				taken = a > b
+			case JumpGE:
+				taken = a >= b
+			case JumpSET:
+				taken = a&b != 0
+			case JumpNE:
+				taken = a != b
+			case JumpSGT:
+				taken = sa > sb
+			case JumpSGE:
+				taken = sa >= sb
+			case JumpLT:
+				taken = a < b
+			case JumpLE:
+				taken = a <= b
+			case JumpSLT:
+				taken = sa < sb
+			case JumpSLE:
+				taken = sa <= sb
+			}
+			if taken {
+				pc = int(o.target)
+			} else {
+				pc++
+			}
+
+		case ClassLDX:
+			n := uint64(Size(o.code & 0x18).Bytes())
+			addr := r[o.src] + uint64(int64(o.off))
+			b := m.slice(addr, n, false)
+			if b == nil {
+				return 0, pcError(pc, bpf.ErrOutOfBounds, "load of %d bytes at %#x", n, addr)
+			}
+			var v uint64
+			if Mode(o.code&0xe0) == ModeMEMSX {
+				switch n {
+				case 1:
+					v = uint64(int64(int8(b[0])))
+				case 2:
+					v = uint64(int64(int16(le.Uint16(b))))
+				default:
+					v = uint64(int64(int32(le.Uint32(b))))
+				}
+			} else {
+				switch n {
+				case 1:
+					v = uint64(b[0])
+				case 2:
+					v = uint64(le.Uint16(b))
+				case 4:
+					v = uint64(le.Uint32(b))
+				default:
+					v = le.Uint64(b)
+				}
+			}
+			r[o.dst] = v
+			pc++
+
+		case ClassST, ClassSTX:
+			n := uint64(Size(o.code & 0x18).Bytes())
+			addr := r[o.dst] + uint64(int64(o.off))
+			if Mode(o.code&0xe0) == ModeATOMIC {
+				if !m.atomic(r, o, addr) {
+					return 0, pcError(pc, bpf.ErrOutOfBounds, "atomic of %d bytes at %#x", n, addr)
+				}
+				pc++
+				continue
+			}
+			b := m.slice(addr, n, true)
+			if b == nil {
+				return 0, pcError(pc, bpf.ErrOutOfBounds, "store of %d bytes at %#x", n, addr)
+			}
+			v := o.imm64
+			if Class(o.code&7) == ClassSTX {
+				v = r[o.src]
+			}
+			switch n {
+			case 1:
+				b[0] = byte(v)
+			case 2:
+				le.PutUint16(b, uint16(v))
+			case 4:
+				le.PutUint32(b, uint32(v))
+			default:
+				le.PutUint64(b, v)
+			}
+			pc++
+
+		default: // ClassLD
+			if Mode(o.code&0xe0) == ModeIMM {
+				r[o.dst] = o.imm64
+				pc += 2
+				continue
+			}
+			// Legacy packet access (kernel: LD_ABS/LD_IND). The offset is
+			// a 32-bit int: imm, plus the low 32 bits of src for IND. Network
+			// byte order. A negative offset or one past the packet ends the
+			// whole program with r0 = 0. Like the kernel, r1-r5 are
+			// scratched (zeroed here); there is no implicit r6 context since
+			// the packet region is passed separately.
+			off := int64(o.imm)
+			if Mode(o.code&0xe0) == ModeIND {
+				off = int64(o.imm + int32(uint32(r[o.src])))
+			}
+			n := uint64(Size(o.code & 0x18).Bytes())
+			var pkt []byte
+			if off >= 0 {
+				pkt = m.slice(uint64(regionPacket)<<32|uint64(off), n, false)
+			}
+			if pkt == nil {
+				return 0, nil
+			}
+			var v uint64
+			switch n {
+			case 1:
+				v = uint64(pkt[0])
+			case 2:
+				v = uint64(pkt[0])<<8 | uint64(pkt[1])
+			default:
+				v = uint64(pkt[0])<<24 | uint64(pkt[1])<<16 | uint64(pkt[2])<<8 | uint64(pkt[3])
+			}
+			r[0] = v
+			r[1], r[2], r[3], r[4], r[5] = 0, 0, 0, 0, 0
+			pc++
+		}
+	}
+}
+
+// atomic executes STX|ATOMIC at addr. Kernel: ___bpf_prog_run STX_ATOMIC_W/DW.
+// Memory is private to a run, so plain operations suffice; the access is
+// still bounds and writability checked. It reports whether the access was
+// valid.
+func (m *machine) atomic(r *[16]uint64, o *op, addr uint64) bool {
+	w := o.code&0x18 == uint8(SizeW)
+	n := uint64(8)
+	if w {
+		n = 4
+	}
+	b := m.slice(addr, n, true)
+	if b == nil {
+		return false
+	}
+	var old uint64
+	if w {
+		old = uint64(le.Uint32(b))
+	} else {
+		old = le.Uint64(b)
+	}
+	sv := r[o.src]
+	if w {
+		sv = uint64(uint32(sv))
+	}
+	nv := old
+	switch AtomicOp(o.imm) {
+	case AtomicAdd, AtomicAdd | AtomicFetch:
+		nv = old + sv
+	case AtomicOr, AtomicOr | AtomicFetch:
+		nv = old | sv
+	case AtomicAnd, AtomicAnd | AtomicFetch:
+		nv = old & sv
+	case AtomicXor, AtomicXor | AtomicFetch:
+		nv = old ^ sv
+	case AtomicXchg:
+		nv = sv
+	case AtomicCmpXchg:
+		cmp := r[0]
+		if w {
+			cmp = uint64(uint32(cmp))
+		}
+		if old == cmp {
+			nv = sv
+		}
+	}
+	if w {
+		le.PutUint32(b, uint32(nv))
+	} else {
+		le.PutUint64(b, nv)
+	}
+	switch AtomicOp(o.imm) {
+	case AtomicCmpXchg:
+		r[0] = old
+	case AtomicXchg:
+		r[o.src] = old
+	default:
+		if o.imm&int32(AtomicFetch) != 0 {
+			r[o.src] = old
+		}
+	}
+	return true
+}

@@ -1,0 +1,17 @@
+# n = first byte; result = fib(n) + len (mod 2^64)
+-
+00
+01
+02
+03
+0a
+1e
+5a
+5b
+5d
+5e
+5f
+c8
+ff
+0a112233
+07aabbccddeeff00

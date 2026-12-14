@@ -1,0 +1,18 @@
+//go:build fixtures
+
+package ebpf
+
+// Regenerate the eBPF fixtures with
+//
+//	go generate -tags fixtures ./...
+//
+// run from the module root; see ../gen_fixtures.go. The xdp goldens are
+// derived from ../testdata/pcap, which the root generator writes first.
+//
+// clang and compute need LLVM with the BPF target (Homebrew LLVM by default,
+// see LLVM_BIN, BPF_CC) and a host C compiler; xdp also needs tshark;
+// conformance needs network access to fetch its pinned commit.
+//go:generate sh testdata/clang/gen.sh
+//go:generate sh testdata/compute/gen.sh
+//go:generate sh testdata/xdp/gen.sh
+//go:generate sh testdata/conformance/gen.sh

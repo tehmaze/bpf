@@ -209,7 +209,7 @@ func checkInsn(pc int, ins Instruction, cfg *config) (op, error) {
 			return bad("%s", err)
 		}
 	case ClassJMP, ClassJMP32:
-		if err := checkJump(ins, code); err != "" {
+		if err := checkJump(code); err != "" {
 			return bad("%s", err)
 		}
 		if err := checkCall(pc, ins, code, cfg); err != nil {
@@ -264,7 +264,7 @@ func checkALU(ins Instruction, code Opcode) string {
 	return ""
 }
 
-func checkJump(ins Instruction, code Opcode) string {
+func checkJump(code Opcode) string {
 	switch code.JumpOp() {
 	case JumpA:
 		if code.Source() != SourceK {

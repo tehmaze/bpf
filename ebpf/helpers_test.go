@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"io"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/tehmaze/bpf"
@@ -697,6 +699,99 @@ func BenchmarkMapCounter(b *testing.B) {
 	for b.Loop() {
 		if _, err := vm.Run(nil); err != nil {
 			b.Fatal(err)
+		}
+	}
+}
+
+// lookupCounter counts Lookup calls on an array map.
+type lookupCounter struct {
+	*maps.Array
+	n atomic.Int64
+}
+
+func (c *lookupCounter) Lookup(key []byte) []byte {
+	c.n.Add(1)
+	return c.Array.Lookup(key)
+}
+
+// TestMapValueResolvedOnce checks that a PseudoMapValue load is resolved by
+// New and not on each run, and that runs still see the live map contents.
+func TestMapValueResolvedOnce(t *testing.T) {
+	arr := &lookupCounter{Array: maps.NewArray(16, 1)}
+	vm, err := New(prog(ldMapValue(R1, 0, 8), ldx(SizeDW, R0, R1, 0), exit()), WithMaps(arr))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := arr.n.Load(); n != 1 {
+		t.Fatalf("lookups after New = %d, want 1", n)
+	}
+	var wg sync.WaitGroup
+	for g := 0; g < 4; g++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := 0; i < 100; i++ {
+				if _, err := vm.Run(nil); err != nil {
+					t.Error(err)
+					return
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	v := make([]byte, 16)
+	v[8] = 42
+	if err := arr.Set(0, v); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := vm.Run(nil); err != nil || got != 42 {
+		t.Fatalf("Run = %d, %v; want 42", got, err)
+	}
+	if n := arr.n.Load(); n != 1 {
+		t.Fatalf("lookups after runs = %d, want 1", n)
+	}
+}
+
+// TestTracePrintkAllocs checks that formatting does not allocate once the
+// output buffer pool is warm.
+func TestTracePrintkAllocs(t *testing.T) {
+	if raceEnabled {
+		t.Skip("sync.Pool drops items under the race detector")
+	}
+	insns := putStr(-64, "a=%d b=%-6u d=%s|")
+	insns = append(insns, putStr(-128, "str")...)
+	insns = append(insns,
+		movX(R1, R10), alu64K(ALUAdd, R1, -64), movK(R2, 18),
+		movK(R3, -7), movK(R4, 42), movX(R5, R10), alu64K(ALUAdd, R5, -128),
+		callH(HelperTracePrintk), exit())
+	vm, err := New(insns, WithHelpers(DefaultHelpers(WithTraceWriter(io.Discard))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, err := vm.Run(nil); err != nil || r == 0 || int64(r) < 0 {
+		t.Fatalf("Run = %d, %v", int64(r), err)
+	}
+	if allocs := testing.AllocsPerRun(200, func() { vm.Run(nil) }); allocs != 0 {
+		t.Fatalf("allocs per trace_printk run = %v, want 0", allocs)
+	}
+}
+
+// TestCallBytesHugeLength: a guest-controlled length near 2^64 must fail with
+// ErrOutOfBounds, not wrap around inside the bounds check and panic.
+func TestCallBytesHugeLength(t *testing.T) {
+	h := NewHelperSet()
+	h.Register(100, func(c *Call) (uint64, error) {
+		if _, err := c.Bytes(c.R1, c.R2); err != nil {
+			return 0, err
+		}
+		_, err := c.WritableBytes(c.R1, c.R2)
+		return 0, err
+	})
+	for _, n := range []int32{-1, -4, -8, -1 << 31} {
+		// r1 = ctx + 4, r2 = n sign-extended to 2^64-|n|.
+		_, err := run(t, prog(alu64K(ALUAdd, R1, 4), movK(R2, n), callH(100), exit()), make([]byte, 16), WithHelpers(h))
+		if !errors.Is(err, bpf.ErrOutOfBounds) {
+			t.Errorf("n=%d: err = %v, want ErrOutOfBounds", n, err)
 		}
 	}
 }

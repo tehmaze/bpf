@@ -930,6 +930,7 @@ func FuzzRun(f *testing.F) {
 		movX(R2, R10), alu64K(ALUAdd, R2, -4), movX(R3, R10), alu64K(ALUAdd, R3, -8), movK(R4, 0),
 		callH(HelperMapUpdateElem), callH(HelperMapDeleteElem), callH(HelperGetPrandomU32), exit()))
 	seed(append(putStr(-16, "x=%d %s"), movX(R1, R10), alu64K(ALUAdd, R1, -16), movK(R2, 8), movX(R3, R10), callH(HelperTracePrintk), exit()))
+	seed(prog(alu64K(ALUAdd, R1, 4), movK(R2, -1), callH(fuzzProbeHelper), exit()))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		insns, err := Decode(data, binary.LittleEndian)
 		if err != nil {
@@ -938,7 +939,7 @@ func FuzzRun(f *testing.F) {
 		arr := maps.NewArray(16, 2)
 		hash := maps.NewHash(4, 8, 4)
 		pa := maps.NewProgArray(2)
-		opts := []Option{WithInstructionLimit(2000), WithMaps(pa, arr, hash)}
+		opts := []Option{WithInstructionLimit(2000), WithMaps(pa, arr, hash), WithHelpers(fuzzHelpers())}
 		vm, err := New(insns, opts...)
 		if err != nil {
 			return
@@ -953,4 +954,24 @@ func FuzzRun(f *testing.F) {
 			vm.Run(mem)
 		}
 	})
+}
+
+// fuzzProbeHelper is the ID of a helper that, like a user-written one, hands
+// guest-controlled pointers and lengths to the Call accessors.
+const fuzzProbeHelper = 100
+
+func fuzzHelpers() *HelperSet {
+	h := DefaultHelpers()
+	h.Register(fuzzProbeHelper, func(c *Call) (uint64, error) {
+		if b, err := c.Bytes(c.R1, c.R2); err == nil && uint64(len(b)) != c.R2 {
+			panic("Bytes returned a slice of the wrong length")
+		}
+		if b, err := c.WritableBytes(c.R3, c.R4); err == nil {
+			clear(b)
+		}
+		c.CString(c.R1, c.R2)
+		c.Map(c.R5)
+		return c.R2, nil
+	})
+	return h
 }

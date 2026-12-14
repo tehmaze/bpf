@@ -3,6 +3,7 @@ package bpf
 import (
 	"bufio"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"strconv"
@@ -84,6 +85,9 @@ func ParseDD(r io.Reader) ([]RawInstruction, error) {
 		prog = append(prog, RawInstruction{Op: uint16(vals[0]), Jt: uint8(vals[1]), Jf: uint8(vals[2]), K: uint32(vals[3])})
 	}
 	if err := sc.Err(); err != nil {
+		if errors.Is(err, bufio.ErrTooLong) {
+			return nil, fmt.Errorf("%w: line too long: %v", ErrInvalidInstruction, err)
+		}
 		return nil, err
 	}
 	return prog, nil

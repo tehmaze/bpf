@@ -7,6 +7,9 @@ import (
 	"github.com/tehmaze/bpf"
 )
 
+// sizeBytes maps the size bits of an opcode (W, H, B, DW) to the access width.
+var sizeBytes = [4]uint64{4, 2, 1, 8}
+
 // exec interprets the program on m, whose registers and regions are already
 // set up. Semantics follow RFC 9669 and Linux kernel/bpf/core.c
 // (___bpf_prog_run); the places where they differ are documented inline.
@@ -33,19 +36,19 @@ func (vm *VM) exec(m *machine) (uint64, error) {
 		o := &ops[pc]
 		switch Class(o.code & 7) {
 		case ClassALU64:
-			d := r[o.dst]
+			d := r[o.dst&15]
 			s := o.imm64
 			if o.code&0x08 != 0 {
-				s = r[o.src]
+				s = r[o.src&15]
 			}
-			switch ALUOp(o.code & 0xf0) {
-			case ALUAdd:
+			switch ALUOp(o.code&0xf0) >> 4 {
+			case ALUAdd >> 4:
 				d += s
-			case ALUSub:
+			case ALUSub >> 4:
 				d -= s
-			case ALUMul:
+			case ALUMul >> 4:
 				d *= s
-			case ALUDiv:
+			case ALUDiv >> 4:
 				// Kernel: division by zero yields 0 (verifier rewrite).
 				// Signed: INT_MIN / -1 = INT_MIN (wraps, no trap).
 				switch {
@@ -58,7 +61,7 @@ func (vm *VM) exec(m *machine) (uint64, error) {
 				default:
 					d = uint64(int64(d) / int64(s))
 				}
-			case ALUMod:
+			case ALUMod >> 4:
 				// Kernel: modulo by zero leaves dst unchanged.
 				switch {
 				case s == 0:
@@ -69,19 +72,19 @@ func (vm *VM) exec(m *machine) (uint64, error) {
 				default:
 					d = uint64(int64(d) % int64(s))
 				}
-			case ALUOr:
+			case ALUOr >> 4:
 				d |= s
-			case ALUAnd:
+			case ALUAnd >> 4:
 				d &= s
-			case ALULsh:
+			case ALULsh >> 4:
 				d <<= s & 63
-			case ALURsh:
+			case ALURsh >> 4:
 				d >>= s & 63
-			case ALUNeg:
+			case ALUNeg >> 4:
 				d = -d
-			case ALUXor:
+			case ALUXor >> 4:
 				d ^= s
-			case ALUMov:
+			case ALUMov >> 4:
 				switch o.off {
 				case 8:
 					d = uint64(int64(int8(s)))
@@ -92,9 +95,9 @@ func (vm *VM) exec(m *machine) (uint64, error) {
 				default:
 					d = s
 				}
-			case ALUArsh:
+			case ALUArsh >> 4:
 				d = uint64(int64(d) >> (s & 63))
-			case ALUEnd: // bswap, unconditional
+			case ALUEnd >> 4: // bswap, unconditional
 				switch o.imm {
 				case 16:
 					d = uint64(bits.ReverseBytes16(uint16(d)))
@@ -104,13 +107,13 @@ func (vm *VM) exec(m *machine) (uint64, error) {
 					d = bits.ReverseBytes64(d)
 				}
 			}
-			r[o.dst] = d
+			r[o.dst&15] = d
 			pc++
 
 		case ClassALU:
 			if ALUOp(o.code&0xf0) == ALUEnd {
 				// Little-endian guest: to_le only truncates, to_be swaps.
-				u := r[o.dst]
+				u := r[o.dst&15]
 				be := o.code&0x08 != 0
 				switch o.imm {
 				case 16:
@@ -130,23 +133,23 @@ func (vm *VM) exec(m *machine) (uint64, error) {
 						u = bits.ReverseBytes64(u)
 					}
 				}
-				r[o.dst] = u
+				r[o.dst&15] = u
 				pc++
 				continue
 			}
-			d := uint32(r[o.dst])
+			d := uint32(r[o.dst&15])
 			s := uint32(o.imm64)
 			if o.code&0x08 != 0 {
-				s = uint32(r[o.src])
+				s = uint32(r[o.src&15])
 			}
-			switch ALUOp(o.code & 0xf0) {
-			case ALUAdd:
+			switch ALUOp(o.code&0xf0) >> 4 {
+			case ALUAdd >> 4:
 				d += s
-			case ALUSub:
+			case ALUSub >> 4:
 				d -= s
-			case ALUMul:
+			case ALUMul >> 4:
 				d *= s
-			case ALUDiv:
+			case ALUDiv >> 4:
 				switch {
 				case s == 0:
 					d = 0
@@ -157,7 +160,7 @@ func (vm *VM) exec(m *machine) (uint64, error) {
 				default:
 					d = uint32(int32(d) / int32(s))
 				}
-			case ALUMod:
+			case ALUMod >> 4:
 				// Modulo by zero: dst unchanged but still zero-extended.
 				switch {
 				case s == 0:
@@ -168,19 +171,19 @@ func (vm *VM) exec(m *machine) (uint64, error) {
 				default:
 					d = uint32(int32(d) % int32(s))
 				}
-			case ALUOr:
+			case ALUOr >> 4:
 				d |= s
-			case ALUAnd:
+			case ALUAnd >> 4:
 				d &= s
-			case ALULsh:
+			case ALULsh >> 4:
 				d <<= s & 31
-			case ALURsh:
+			case ALURsh >> 4:
 				d >>= s & 31
-			case ALUNeg:
+			case ALUNeg >> 4:
 				d = -d
-			case ALUXor:
+			case ALUXor >> 4:
 				d ^= s
-			case ALUMov:
+			case ALUMov >> 4:
 				switch o.off {
 				case 8:
 					d = uint32(int32(int8(s)))
@@ -189,10 +192,10 @@ func (vm *VM) exec(m *machine) (uint64, error) {
 				default:
 					d = s
 				}
-			case ALUArsh:
+			case ALUArsh >> 4:
 				d = uint32(int32(d) >> (s & 31))
 			}
-			r[o.dst] = uint64(d)
+			r[o.dst&15] = uint64(d)
 			pc++
 
 		case ClassJMP, ClassJMP32:
@@ -206,9 +209,9 @@ func (vm *VM) exec(m *machine) (uint64, error) {
 					if o.code == uint8(OpCall) {
 						fn = vm.fns[o.target]
 					} else {
-						fn = vm.helpers[int32(r[o.dst])]
+						fn = vm.helpers[int32(r[o.dst&15])]
 						if fn == nil {
-							return 0, pcError(pc, bpf.ErrUnknownHelper, "helper %d", int64(r[o.dst]))
+							return 0, pcError(pc, bpf.ErrUnknownHelper, "helper %d", int64(r[o.dst&15]))
 						}
 					}
 					c := &m.call
@@ -265,38 +268,38 @@ func (vm *VM) exec(m *machine) (uint64, error) {
 			var sa, sb int64
 			s := o.imm64
 			if o.code&0x08 != 0 {
-				s = r[o.src]
+				s = r[o.src&15]
 			}
 			if o.code&7 == uint8(ClassJMP32) {
-				a, b = uint64(uint32(r[o.dst])), uint64(uint32(s))
+				a, b = uint64(uint32(r[o.dst&15])), uint64(uint32(s))
 				sa, sb = int64(int32(a)), int64(int32(b))
 			} else {
-				a, b = r[o.dst], s
+				a, b = r[o.dst&15], s
 				sa, sb = int64(a), int64(b)
 			}
 			var taken bool
-			switch JumpOp(o.code & 0xf0) {
-			case JumpEQ:
+			switch JumpOp(o.code&0xf0) >> 4 {
+			case JumpEQ >> 4:
 				taken = a == b
-			case JumpGT:
+			case JumpGT >> 4:
 				taken = a > b
-			case JumpGE:
+			case JumpGE >> 4:
 				taken = a >= b
-			case JumpSET:
+			case JumpSET >> 4:
 				taken = a&b != 0
-			case JumpNE:
+			case JumpNE >> 4:
 				taken = a != b
-			case JumpSGT:
+			case JumpSGT >> 4:
 				taken = sa > sb
-			case JumpSGE:
+			case JumpSGE >> 4:
 				taken = sa >= sb
-			case JumpLT:
+			case JumpLT >> 4:
 				taken = a < b
-			case JumpLE:
+			case JumpLE >> 4:
 				taken = a <= b
-			case JumpSLT:
+			case JumpSLT >> 4:
 				taken = sa < sb
-			case JumpSLE:
+			case JumpSLE >> 4:
 				taken = sa <= sb
 			}
 			if taken {
@@ -306,8 +309,8 @@ func (vm *VM) exec(m *machine) (uint64, error) {
 			}
 
 		case ClassLDX:
-			n := uint64(Size(o.code & 0x18).Bytes())
-			addr := r[o.src] + uint64(int64(o.off))
+			n := sizeBytes[o.code>>3&3]
+			addr := r[o.src&15] + uint64(int64(o.off))
 			b := m.slice(addr, n, false)
 			if b == nil {
 				return 0, pcError(pc, bpf.ErrOutOfBounds, "load of %d bytes at %#x", n, addr)
@@ -334,12 +337,12 @@ func (vm *VM) exec(m *machine) (uint64, error) {
 					v = le.Uint64(b)
 				}
 			}
-			r[o.dst] = v
+			r[o.dst&15] = v
 			pc++
 
 		case ClassST, ClassSTX:
-			n := uint64(Size(o.code & 0x18).Bytes())
-			addr := r[o.dst] + uint64(int64(o.off))
+			n := sizeBytes[o.code>>3&3]
+			addr := r[o.dst&15] + uint64(int64(o.off))
 			if Mode(o.code&0xe0) == ModeATOMIC {
 				if !m.atomic(r, o, addr) {
 					return 0, pcError(pc, bpf.ErrOutOfBounds, "atomic of %d bytes at %#x", n, addr)
@@ -353,7 +356,7 @@ func (vm *VM) exec(m *machine) (uint64, error) {
 			}
 			v := o.imm64
 			if Class(o.code&7) == ClassSTX {
-				v = r[o.src]
+				v = r[o.src&15]
 			}
 			switch n {
 			case 1:
@@ -370,8 +373,9 @@ func (vm *VM) exec(m *machine) (uint64, error) {
 		default: // ClassLD
 			if Mode(o.code&0xe0) == ModeIMM {
 				if o.src == uint8(PseudoMapValue) {
-					// Pointer to value 0 of an array map, plus offset.
-					buf := vm.maps[o.imm].Lookup(m.key0[:])
+					// Pointer to value 0 of an array map, plus offset;
+					// the value was resolved by New.
+					buf := vm.vals[o.target]
 					if buf == nil {
 						return 0, pcError(pc, bpf.ErrInvalidProgram, "map %d has no value for key 0", o.imm)
 					}
@@ -379,9 +383,9 @@ func (vm *VM) exec(m *machine) (uint64, error) {
 					if err != nil {
 						return 0, &bpf.InstructionError{PC: pc, Err: err}
 					}
-					r[o.dst] = p + o.imm64
+					r[o.dst&15] = p + o.imm64
 				} else {
-					r[o.dst] = o.imm64
+					r[o.dst&15] = o.imm64
 				}
 				pc += 2
 				continue
@@ -394,9 +398,9 @@ func (vm *VM) exec(m *machine) (uint64, error) {
 			// the packet region is passed separately.
 			off := int64(o.imm)
 			if Mode(o.code&0xe0) == ModeIND {
-				off = int64(o.imm + int32(uint32(r[o.src])))
+				off = int64(o.imm + int32(uint32(r[o.src&15])))
 			}
-			n := uint64(Size(o.code & 0x18).Bytes())
+			n := sizeBytes[o.code>>3&3]
 			var pkt []byte
 			if off >= 0 {
 				pkt = m.slice(uint64(regionPacket)<<32|uint64(off), n, false)
@@ -451,7 +455,7 @@ func (m *machine) atomicRMW(r *[16]uint64, o *op, b []byte, w bool) {
 	} else {
 		old = le.Uint64(b)
 	}
-	sv := r[o.src]
+	sv := r[o.src&15]
 	if w {
 		sv = uint64(uint32(sv))
 	}
@@ -485,10 +489,10 @@ func (m *machine) atomicRMW(r *[16]uint64, o *op, b []byte, w bool) {
 	case AtomicCmpXchg:
 		r[0] = old
 	case AtomicXchg:
-		r[o.src] = old
+		r[o.src&15] = old
 	default:
 		if o.imm&int32(AtomicFetch) != 0 {
-			r[o.src] = old
+			r[o.src&15] = old
 		}
 	}
 }

@@ -33,7 +33,9 @@ func WithInstructionLimit(n uint64) Option {
 // WithMaps makes maps available to the program. LD_IMM64 with source
 // [PseudoMapFD] loads a handle to the map whose index in this list is the
 // immediate; with source [PseudoMapValue] it loads a pointer to the value of
-// key 0 of that array map plus the offset in the second slot. Map handles
+// key 0 of that array map plus the offset in the second slot; the value is
+// looked up once, by [New], so the map's storage for key 0 must not move
+// (it does not for [maps.Array]). Map handles
 // are passed to the map helpers.
 func WithMaps(m ...maps.Map) Option {
 	return func(c *config) { c.maps = append([]maps.Map(nil), m...) }
@@ -76,6 +78,10 @@ type VM struct {
 	fns []HelperFunc
 	// helpers resolves indirect (callx) calls at run time.
 	helpers map[int32]HelperFunc
+	// vals are the storage of the map values that PseudoMapValue loads
+	// name, resolved once by New; such an op's target indexes it. A nil
+	// entry means the map has no value for key 0.
+	vals [][]byte
 }
 
 // New compiles a program into a VM.
@@ -87,7 +93,25 @@ func New(insns []Instruction, opts ...Option) (*VM, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &VM{ops: ops, limit: cfg.limit, maps: cfg.maps, fns: fns, helpers: cfg.helpers.snapshot()}, nil
+	vm := &VM{ops: ops, limit: cfg.limit, maps: cfg.maps, fns: fns, helpers: cfg.helpers.snapshot()}
+	vm.resolveMapValues()
+	return vm, nil
+}
+
+// resolveMapValues looks up value 0 of the array map of every PseudoMapValue
+// load once. Verify has established that the map is an array, whose storage
+// is allocated at creation and never moves, so the slice stays valid for the
+// life of the VM and the interpreter can use it without further lookups.
+func (vm *VM) resolveMapValues() {
+	var key0 [4]byte
+	for i := range vm.ops {
+		o := &vm.ops[i]
+		if o.code != uint8(OpLdImm64) || o.src != uint8(PseudoMapValue) {
+			continue
+		}
+		o.target = int32(len(vm.vals))
+		vm.vals = append(vm.vals, vm.maps[o.imm].Lookup(key0[:]))
+	}
 }
 
 func newConfig(opts []Option) config {

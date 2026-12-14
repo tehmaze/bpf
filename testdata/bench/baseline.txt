@@ -1,0 +1,225 @@
+# go1.27.3 darwin/arm64, Apple M2, 2026-12-14; go test -run '^$' -bench . -benchmem -count=6 . ./ebpf ./ebpf/maps
+goos: darwin
+goarch: arm64
+pkg: github.com/tehmaze/bpf
+cpu: Apple M2
+BenchmarkFilters/arp-8            	192103364	         6.148 ns/op	8783.66 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/arp-8            	178899577	         6.654 ns/op	8115.83 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/arp-8            	199746751	         6.022 ns/op	8967.70 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/arp-8            	177356325	         6.816 ns/op	7922.74 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/arp-8            	195658009	         6.044 ns/op	8934.94 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/arp-8            	180772768	         6.676 ns/op	8088.28 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ether_broadcast-8         	190371888	         6.196 ns/op	8715.62 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ether_broadcast-8         	191127439	         6.490 ns/op	8319.90 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ether_broadcast-8         	191627246	         6.121 ns/op	8822.67 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ether_broadcast-8         	193104156	         6.577 ns/op	8210.93 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ether_broadcast-8         	187897323	         6.202 ns/op	8706.24 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ether_broadcast-8         	200872596	         6.337 ns/op	8521.46 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ether_multicast-8         	181384404	         6.562 ns/op	8228.69 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ether_multicast-8         	191948084	         6.571 ns/op	8218.35 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ether_multicast-8         	190205148	         6.171 ns/op	8751.31 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ether_multicast-8         	179128305	         6.754 ns/op	7995.16 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ether_multicast-8         	185558593	         6.270 ns/op	8612.16 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ether_multicast-8         	181952738	         6.620 ns/op	8157.46 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/greater_100-8             	205648536	         5.775 ns/op	9351.19 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/greater_100-8             	188842390	         6.411 ns/op	8422.82 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/greater_100-8             	205260074	         5.793 ns/op	9320.80 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/greater_100-8             	198174850	         6.270 ns/op	8612.27 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/greater_100-8             	202337048	         5.848 ns/op	9233.94 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/greater_100-8             	202306305	         6.194 ns/op	8718.58 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/host_10_0_0_1_not_icmp-8  	82632534	        14.04 ns/op	3847.11 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/host_10_0_0_1_not_icmp-8  	83434972	        14.83 ns/op	3640.40 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/host_10_0_0_1_not_icmp-8  	78381423	        14.37 ns/op	3759.03 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/host_10_0_0_1_not_icmp-8  	83112565	        14.73 ns/op	3665.35 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/host_10_0_0_1_not_icmp-8  	75178548	        14.06 ns/op	3841.38 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/host_10_0_0_1_not_icmp-8  	94862912	        14.70 ns/op	3674.63 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/icmp-8                    	102989342	        11.49 ns/op	4701.48 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/icmp-8                    	100000000	        11.81 ns/op	4572.19 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/icmp-8                    	100000000	        12.00 ns/op	4499.25 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/icmp-8                    	100000000	        10.93 ns/op	4942.26 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/icmp-8                    	100000000	        10.51 ns/op	5139.88 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/icmp-8                    	125208223	         9.526 ns/op	5668.92 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ip6-8                     	175743566	         6.820 ns/op	7918.03 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ip6-8                     	189556514	         6.239 ns/op	8655.25 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ip6-8                     	177018216	         6.599 ns/op	8183.16 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ip6-8                     	188425862	         6.419 ns/op	8412.06 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ip6-8                     	198468703	         6.006 ns/op	8990.70 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ip6-8                     	187763552	         6.199 ns/op	8710.75 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ip6_and_udp-8             	187124872	         6.470 ns/op	8346.49 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ip6_and_udp-8             	182315739	         6.371 ns/op	8476.08 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ip6_and_udp-8             	199365312	         6.007 ns/op	8990.07 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ip6_and_udp-8             	199555060	         6.017 ns/op	8974.42 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ip6_and_udp-8             	198761892	         6.036 ns/op	8946.33 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ip6_and_udp-8             	198434694	         6.037 ns/op	8944.11 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ip_frag_offset-8          	100000000	        10.51 ns/op	5137.30 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ip_frag_offset-8          	100000000	        11.66 ns/op	4630.79 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ip_frag_offset-8          	98899740	        10.76 ns/op	5018.52 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ip_frag_offset-8          	100000000	        11.07 ns/op	4880.05 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ip_frag_offset-8          	100000000	        11.16 ns/op	4839.56 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ip_frag_offset-8          	100000000	        11.25 ns/op	4801.55 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ip_options-8              	89527464	        12.57 ns/op	4296.72 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ip_options-8              	100000000	        12.38 ns/op	4362.07 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ip_options-8              	88125136	        12.94 ns/op	4171.80 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ip_options-8              	99270978	        12.17 ns/op	4437.14 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ip_options-8              	89337229	        13.26 ns/op	4072.23 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/ip_options-8              	99684672	        12.07 ns/op	4472.09 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/less_64-8                 	154057125	         7.280 ns/op	7417.86 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/less_64-8                 	201999202	         5.842 ns/op	9243.38 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/less_64-8                 	193135947	         6.335 ns/op	8523.62 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/less_64-8                 	197391187	         6.064 ns/op	8904.61 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/less_64-8                 	200663960	         6.210 ns/op	8695.49 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/less_64-8                 	201826430	         5.866 ns/op	9205.35 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/net_10_8-8                	100000000	        12.16 ns/op	4440.35 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/net_10_8-8                	93517724	        12.35 ns/op	4372.55 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/net_10_8-8                	100000000	        12.04 ns/op	4483.71 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/net_10_8-8                	94883223	        12.27 ns/op	4401.85 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/net_10_8-8                	100000000	        12.23 ns/op	4417.02 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/net_10_8-8                	82571410	        12.73 ns/op	4243.27 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/not_ip-8                  	200193408	         6.117 ns/op	8827.93 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/not_ip-8                  	177047119	         6.596 ns/op	8186.39 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/not_ip-8                  	197671918	         6.044 ns/op	8934.90 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/not_ip-8                  	180046766	         6.658 ns/op	8110.71 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/not_ip-8                  	199529526	         6.176 ns/op	8743.15 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/not_ip-8                  	172534341	         6.654 ns/op	8115.11 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/portrange_1000_2000-8     	43242787	        29.70 ns/op	1818.37 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/portrange_1000_2000-8     	37417126	        28.86 ns/op	1870.79 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/portrange_1000_2000-8     	43973761	        30.18 ns/op	1789.51 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/portrange_1000_2000-8     	37513334	        28.77 ns/op	1877.07 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/portrange_1000_2000-8     	43568371	        29.59 ns/op	1824.77 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/portrange_1000_2000-8     	38268661	        28.98 ns/op	1863.54 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/src_host_10_0_0_1-8       	100000000	        10.30 ns/op	5240.85 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/src_host_10_0_0_1-8       	121810102	         9.691 ns/op	5572.01 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/src_host_10_0_0_1-8       	100000000	        10.09 ns/op	5352.11 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/src_host_10_0_0_1-8       	100000000	        10.13 ns/op	5331.59 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/src_host_10_0_0_1-8       	100000000	        10.26 ns/op	5265.32 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/src_host_10_0_0_1-8       	123724275	         9.812 ns/op	5503.58 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/tcp_port_22_or_443-8      	43029066	        26.11 ns/op	2068.52 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/tcp_port_22_or_443-8      	47354012	        27.27 ns/op	1980.42 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/tcp_port_22_or_443-8      	42736944	        26.74 ns/op	2019.12 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/tcp_port_22_or_443-8      	47017184	        26.25 ns/op	2057.45 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/tcp_port_22_or_443-8      	41467725	        28.64 ns/op	1885.41 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/tcp_port_22_or_443-8      	45749215	        26.36 ns/op	2048.59 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/tcp_port_80-8             	42822093	        26.44 ns/op	2042.67 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/tcp_port_80-8             	47252464	        24.06 ns/op	2244.83 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/tcp_port_80-8             	50080598	        27.21 ns/op	1984.55 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/tcp_port_80-8             	50063013	        24.74 ns/op	2182.56 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/tcp_port_80-8             	50544582	        27.40 ns/op	1970.84 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/tcp_port_80-8             	43437471	        27.31 ns/op	1977.47 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/tcp_syn_flag-8            	58711525	        19.90 ns/op	2712.91 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/tcp_syn_flag-8            	57752349	        21.67 ns/op	2492.32 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/tcp_syn_flag-8            	60229119	        19.92 ns/op	2710.90 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/tcp_syn_flag-8            	59558152	        21.36 ns/op	2527.78 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/tcp_syn_flag-8            	56579752	        19.81 ns/op	2725.77 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/tcp_syn_flag-8            	61629720	        21.42 ns/op	2520.46 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/udp_port_53-8             	100000000	        10.59 ns/op	5099.79 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/udp_port_53-8             	100000000	        10.88 ns/op	4962.23 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/udp_port_53-8             	100000000	        10.76 ns/op	5016.30 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/udp_port_53-8             	100000000	        10.25 ns/op	5267.10 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/udp_port_53-8             	100000000	        11.42 ns/op	4729.89 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/udp_port_53-8             	100000000	        10.20 ns/op	5293.12 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/vlan_and_tcp-8            	137157369	         8.978 ns/op	6014.49 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/vlan_and_tcp-8            	135845448	         8.644 ns/op	6246.79 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/vlan_and_tcp-8            	135582795	         8.899 ns/op	6068.11 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/vlan_and_tcp-8            	147229696	         8.144 ns/op	6630.38 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/vlan_and_tcp-8            	137375970	         8.863 ns/op	6092.77 MB/s	       0 B/op	       0 allocs/op
+BenchmarkFilters/vlan_and_tcp-8            	141779184	         8.332 ns/op	6480.77 MB/s	       0 B/op	       0 allocs/op
+BenchmarkSeccompDockerDefault/read-8       	88015791	        14.36 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSeccompDockerDefault/read-8       	78240459	        14.14 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSeccompDockerDefault/read-8       	89775565	        13.85 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSeccompDockerDefault/read-8       	85435095	        14.45 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSeccompDockerDefault/read-8       	87283568	        13.62 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSeccompDockerDefault/read-8       	87858181	        13.92 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSeccompDockerDefault/reboot-8     	88633930	        13.42 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSeccompDockerDefault/reboot-8     	90181489	        13.47 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSeccompDockerDefault/reboot-8     	88282089	        13.64 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSeccompDockerDefault/reboot-8     	86124144	        13.60 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSeccompDockerDefault/reboot-8     	88488775	        13.45 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSeccompDockerDefault/reboot-8     	89837169	        13.62 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSeccompDockerDefault/unknown-8    	86969383	        14.62 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSeccompDockerDefault/unknown-8    	79988001	        14.81 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSeccompDockerDefault/unknown-8    	79802710	        14.01 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSeccompDockerDefault/unknown-8    	87471525	        15.31 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSeccompDockerDefault/unknown-8    	89078043	        13.57 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSeccompDockerDefault/unknown-8    	89419336	        13.67 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRun-8                             	50059794	        23.84 ns/op	2264.66 MB/s	       0 B/op	       0 allocs/op
+BenchmarkRun-8                             	53295138	        25.40 ns/op	2125.66 MB/s	       0 B/op	       0 allocs/op
+BenchmarkRun-8                             	46193451	        24.17 ns/op	2234.54 MB/s	       0 B/op	       0 allocs/op
+BenchmarkRun-8                             	49906338	        25.15 ns/op	2147.22 MB/s	       0 B/op	       0 allocs/op
+BenchmarkRun-8                             	50698068	        23.64 ns/op	2284.35 MB/s	       0 B/op	       0 allocs/op
+BenchmarkRun-8                             	50818477	        26.02 ns/op	2075.25 MB/s	       0 B/op	       0 allocs/op
+PASS
+ok  	github.com/tehmaze/bpf	171.298s
+goos: darwin
+goarch: arm64
+pkg: github.com/tehmaze/bpf/ebpf
+cpu: Apple M2
+BenchmarkMapCounter-8      	17864062	        66.76 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMapCounter-8      	18305786	        65.08 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMapCounter-8      	18489675	        64.14 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMapCounter-8      	18851856	        71.34 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMapCounter-8      	17495101	        64.97 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMapCounter-8      	18732913	        69.16 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRun-8             	   81076	     14046 ns/op	       356.1 Minsn/s	       0 B/op	       0 allocs/op
+BenchmarkRun-8             	   70742	     14685 ns/op	       340.6 Minsn/s	       0 B/op	       0 allocs/op
+BenchmarkRun-8             	   88732	     13468 ns/op	       371.4 Minsn/s	       0 B/op	       0 allocs/op
+BenchmarkRun-8             	   89146	     14128 ns/op	       354.0 Minsn/s	       0 B/op	       0 allocs/op
+BenchmarkRun-8             	   88347	     13493 ns/op	       370.7 Minsn/s	       0 B/op	       0 allocs/op
+BenchmarkRun-8             	   88599	     13419 ns/op	       372.8 Minsn/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/crc32/v1-8         	  132226	      9166 ns/op	   4.69 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/crc32/v1-8         	  130033	      9266 ns/op	   4.64 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/crc32/v1-8         	  130725	      9243 ns/op	   4.65 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/crc32/v1-8         	  111934	     10105 ns/op	   4.26 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/crc32/v1-8         	  130620	      9236 ns/op	   4.66 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/crc32/v1-8         	  129876	      9692 ns/op	   4.44 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/crc32/v2-8         	  115641	      9637 ns/op	   4.46 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/crc32/v2-8         	  131012	     10259 ns/op	   4.19 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/crc32/v2-8         	  121530	      9241 ns/op	   4.65 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/crc32/v2-8         	  132573	      9193 ns/op	   4.68 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/crc32/v2-8         	  131338	      9222 ns/op	   4.66 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/crc32/v2-8         	  130813	      9881 ns/op	   4.35 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/crc32/v3-8         	  152854	      7436 ns/op	   5.78 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/crc32/v3-8         	  164023	      7697 ns/op	   5.59 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/crc32/v3-8         	  146672	      7664 ns/op	   5.61 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/crc32/v3-8         	  166107	      7902 ns/op	   5.44 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/crc32/v3-8         	  165004	      7343 ns/op	   5.86 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/crc32/v3-8         	  147552	      8030 ns/op	   5.35 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/crc32/v4-8         	  155558	      7449 ns/op	   5.77 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/crc32/v4-8         	  148056	      7709 ns/op	   5.58 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/crc32/v4-8         	  169314	      7233 ns/op	   5.94 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/crc32/v4-8         	  143481	      8065 ns/op	   5.33 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/crc32/v4-8         	  163938	      7202 ns/op	   5.97 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/crc32/v4-8         	  157600	      7853 ns/op	   5.48 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/fib/v1-8           	 4853223	       236.2 ns/op	  33.87 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/fib/v1-8           	 5205817	       247.3 ns/op	  32.35 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/fib/v1-8           	 4747444	       240.8 ns/op	  33.22 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/fib/v1-8           	 4632828	       262.6 ns/op	  30.47 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/fib/v1-8           	 4552993	       242.3 ns/op	  33.01 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/fib/v1-8           	 4773358	       241.8 ns/op	  33.09 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/fib/v2-8           	 4667823	       262.2 ns/op	  30.51 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/fib/v2-8           	 4060560	       266.0 ns/op	  30.08 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/fib/v2-8           	 4426444	       258.2 ns/op	  30.99 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/fib/v2-8           	 5228104	       250.7 ns/op	  31.91 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/fib/v2-8           	 4423860	       265.8 ns/op	  30.10 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/fib/v2-8           	 4967139	       250.9 ns/op	  31.89 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/fib/v3-8           	 4843150	       233.0 ns/op	  34.33 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/fib/v3-8           	 5246233	       232.5 ns/op	  34.40 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/fib/v3-8           	 5209296	       230.9 ns/op	  34.64 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/fib/v3-8           	 5069425	       254.3 ns/op	  31.45 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/fib/v3-8           	 4736631	       238.4 ns/op	  33.56 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/fib/v3-8           	 5217370	       229.9 ns/op	  34.80 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/fib/v4-8           	 5274048	       228.3 ns/op	  35.05 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/fib/v4-8           	 5251848	       295.9 ns/op	  27.03 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/fib/v4-8           	 4184617	       259.8 ns/op	  30.79 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/fib/v4-8           	 5218226	       236.5 ns/op	  33.83 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/fib/v4-8           	 4518477	       259.3 ns/op	  30.85 MB/s	       0 B/op	       0 allocs/op
+BenchmarkCompute/fib/v4-8           	 4371034	       257.6 ns/op	  31.06 MB/s	       0 B/op	       0 allocs/op
+BenchmarkXDPProtocount-8            	 5998117	       200.5 ns/op	       0 B/op	       0 allocs/op
+BenchmarkXDPProtocount-8            	 6520316	       180.6 ns/op	       0 B/op	       0 allocs/op
+BenchmarkXDPProtocount-8            	 6704118	       198.3 ns/op	       0 B/op	       0 allocs/op
+BenchmarkXDPProtocount-8            	 5837236	       187.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkXDPProtocount-8            	 6710641	       195.8 ns/op	       0 B/op	       0 allocs/op
+BenchmarkXDPProtocount-8            	 6644118	       180.3 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	github.com/tehmaze/bpf/ebpf	80.500s
+PASS
+ok  	github.com/tehmaze/bpf/ebpf/maps	0.244s

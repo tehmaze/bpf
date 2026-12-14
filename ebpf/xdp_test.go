@@ -82,7 +82,7 @@ func TestXDPFixtures(t *testing.T) {
 	}
 }
 
-func makeMaps(t *testing.T, defs []testelf.MapDef) []maps.Map {
+func makeMaps(t testing.TB, defs []testelf.MapDef) []maps.Map {
 	t.Helper()
 	var ms []maps.Map
 	for _, d := range defs {
@@ -100,7 +100,7 @@ func makeMaps(t *testing.T, defs []testelf.MapDef) []maps.Map {
 	return ms
 }
 
-func newVM(t *testing.T, prog []ebpf.Instruction, ms []maps.Map) *ebpf.VM {
+func newVM(t testing.TB, prog []ebpf.Instruction, ms []maps.Map) *ebpf.VM {
 	t.Helper()
 	if prog == nil {
 		t.Fatal("program section missing")

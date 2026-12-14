@@ -3,6 +3,7 @@ package bpf
 import (
 	"encoding/binary"
 	"fmt"
+	"math"
 )
 
 // Option configures a [VM]. Options are applied by [New] and [NewRaw].
@@ -121,7 +122,9 @@ func New(prog []Instruction, opts ...Option) (*VM, error) {
 func NewRaw(prog []RawInstruction, opts ...Option) (*VM, error) {
 	var cfg config
 	for _, o := range opts {
-		o(&cfg)
+		if o != nil {
+			o(&cfg)
+		}
 	}
 	if cfg.seccomp {
 		if err := ValidateSeccomp(prog); err != nil {
@@ -272,7 +275,7 @@ func loadH(pkt []byte, off int32, net int) (uint32, bool) {
 	if i < 0 || i > len(pkt)-2 {
 		return 0, false
 	}
-	return uint32(pkt[i])<<8 | uint32(pkt[i+1]), true
+	return uint32(binary.BigEndian.Uint16(pkt[i:])), true
 }
 
 func loadW(pkt []byte, off int32, net int) (uint32, bool) {
@@ -280,7 +283,7 @@ func loadW(pkt []byte, off int32, net int) (uint32, bool) {
 	if i < 0 || i > len(pkt)-4 {
 		return 0, false
 	}
-	return uint32(pkt[i])<<24 | uint32(pkt[i+1])<<16 | uint32(pkt[i+2])<<8 | uint32(pkt[i+3]), true
+	return binary.BigEndian.Uint32(pkt[i:]), true
 }
 
 // Run executes the program over pkt and returns its verdict: the number of
@@ -294,7 +297,7 @@ func loadW(pkt []byte, off int32, net int) (uint32, bool) {
 // The error is nil for every program built by [New] and [NewRaw]; it exists
 // so that extensions can report failures.
 func (v *VM) Run(pkt []byte) (uint32, error) {
-	return v.RunPacket(pkt, uint32(len(pkt)))
+	return v.RunPacket(pkt, uint32(min(uint64(len(pkt)), math.MaxUint32)))
 }
 
 // RunPacket is like [VM.Run] but takes the packet's original (wire) length

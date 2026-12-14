@@ -4,6 +4,7 @@ import (
 	"io"
 	"math/rand/v2"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/tehmaze/bpf/ebpf/maps"
@@ -182,6 +183,9 @@ func helperTailCall(c *Call) (uint64, error) {
 	return 0, nil
 }
 
+// traceBufs recycles the output buffers of bpf_trace_printk.
+var traceBufs = sync.Pool{New: func() any { b := make([]byte, 0, 256); return &b }}
+
 // helperTracePrintk implements bpf_trace_printk: r1 format, r2 its size
 // including the NUL, r3 to r5 arguments. It returns the number of bytes
 // written or -errno.
@@ -196,25 +200,34 @@ func helperTracePrintk(c *Call, w io.Writer) (uint64, error) {
 	if f[len(f)-1] != 0 {
 		return negErrno(eINVAL), nil
 	}
-	out, errno, err := formatTrace(c, f[:len(f)-1], [3]uint64{c.R3, c.R4, c.R5})
+	bp := traceBufs.Get().(*[]byte)
+	out, errno, err := formatTrace((*bp)[:0], c, f[:len(f)-1], [3]uint64{c.R3, c.R4, c.R5})
+	var ret uint64
+	switch {
+	case err != nil:
+	case errno != 0:
+		ret = negErrno(errno)
+	default:
+		_, err = w.Write(out)
+		ret = uint64(len(out))
+	}
+	if cap(out) <= 4096 {
+		*bp = out[:0]
+		traceBufs.Put(bp)
+	}
 	if err != nil {
 		return 0, err
 	}
-	if errno != 0 {
-		return negErrno(errno), nil
-	}
-	if _, err := w.Write(out); err != nil {
-		return 0, err
-	}
-	return uint64(len(out)), nil
+	return ret, nil
 }
 
-// formatTrace expands a bpf_trace_printk format. Supported conversions are
-// %d %i %u %x %X %p %s %c and %% with the length modifiers l, ll, z and
-// optional '-' and '0' flags and a width; with no modifier an integer is 32
-// bits wide. More than three conversions, or an unknown one, yield -EINVAL.
-func formatTrace(c *Call, f []byte, args [3]uint64) ([]byte, int, error) {
-	out := make([]byte, 0, len(f)+16)
+// formatTrace appends the expansion of a bpf_trace_printk format to out.
+// Supported conversions are %d %i %u %x %X %p %s %c and %% with the length
+// modifiers l, ll, z and optional '-' and '0' flags and a width; with no
+// modifier an integer is 32 bits wide. More than three conversions, or an
+// unknown one, yield -EINVAL. On a non-zero errno the output is meaningless.
+func formatTrace(out []byte, c *Call, f []byte, args [3]uint64) ([]byte, int, error) {
+	var num [24]byte // fits any 64-bit integer, "0x" and 16 hex digits
 	next := 0
 	for i := 0; i < len(f); i++ {
 		if f[i] != '%' {
@@ -238,7 +251,7 @@ func formatTrace(c *Call, f []byte, args [3]uint64) ([]byte, int, error) {
 		for ; i < len(f) && f[i] >= '0' && f[i] <= '9'; i++ {
 			width = width*10 + int(f[i]-'0')
 			if width > 64 {
-				return nil, eINVAL, nil
+				return out, eINVAL, nil
 			}
 		}
 		long := 0
@@ -246,7 +259,7 @@ func formatTrace(c *Call, f []byte, args [3]uint64) ([]byte, int, error) {
 			long++
 		}
 		if i >= len(f) {
-			return nil, eINVAL, nil
+			return out, eINVAL, nil
 		}
 		verb := f[i]
 		if verb == '%' && long == 0 {
@@ -254,7 +267,7 @@ func formatTrace(c *Call, f []byte, args [3]uint64) ([]byte, int, error) {
 			continue
 		}
 		if next >= len(args) {
-			return nil, eINVAL, nil
+			return out, eINVAL, nil
 		}
 		a := args[next]
 		next++
@@ -263,9 +276,9 @@ func formatTrace(c *Call, f []byte, args [3]uint64) ([]byte, int, error) {
 		switch verb {
 		case 'd', 'i':
 			if wide {
-				s = strconv.AppendInt(nil, int64(a), 10)
+				s = strconv.AppendInt(num[:0], int64(a), 10)
 			} else {
-				s = strconv.AppendInt(nil, int64(int32(a)), 10)
+				s = strconv.AppendInt(num[:0], int64(int32(a)), 10)
 			}
 		case 'u', 'x', 'X':
 			if !wide {
@@ -275,7 +288,7 @@ func formatTrace(c *Call, f []byte, args [3]uint64) ([]byte, int, error) {
 			if verb != 'u' {
 				base = 16
 			}
-			s = strconv.AppendUint(nil, a, base)
+			s = strconv.AppendUint(num[:0], a, base)
 			if verb == 'X' {
 				for j, ch := range s {
 					if ch >= 'a' && ch <= 'f' {
@@ -284,49 +297,40 @@ func formatTrace(c *Call, f []byte, args [3]uint64) ([]byte, int, error) {
 				}
 			}
 		case 'p':
-			s = append([]byte("0x"), strconv.AppendUint(nil, a, 16)...)
+			s = strconv.AppendUint(append(num[:0], '0', 'x'), a, 16)
 		case 'c':
-			s = []byte{byte(a)}
+			s = append(num[:0], byte(a))
 		case 's':
 			str, err := c.CString(a, 4096)
 			if err != nil {
-				return nil, eFAULT, nil
+				return out, eFAULT, nil
 			}
 			s = str
 		default:
-			return nil, eINVAL, nil
+			return out, eINVAL, nil
 		}
-		if pad := width - len(s); pad > 0 {
-			switch {
-			case left:
-				s = append(append([]byte(nil), s...), spaces(pad)...)
-			case zero && verb != 's':
-				neg := len(s) > 0 && s[0] == '-'
-				body := s
-				if neg {
-					body = s[1:]
-				}
-				z := make([]byte, 0, width)
-				if neg {
-					z = append(z, '-')
-				}
-				for range pad {
-					z = append(z, '0')
-				}
-				s = append(z, body...)
-			default:
-				s = append(spaces(pad), s...)
+		pad := max(width-len(s), 0)
+		switch {
+		case pad == 0:
+			out = append(out, s...)
+		case left:
+			out = appendRepeat(append(out, s...), ' ', pad)
+		case zero && verb != 's':
+			if len(s) > 0 && s[0] == '-' {
+				out = append(out, '-')
+				s = s[1:]
 			}
+			out = append(appendRepeat(out, '0', pad), s...)
+		default:
+			out = append(appendRepeat(out, ' ', pad), s...)
 		}
-		out = append(out, s...)
 	}
 	return out, 0, nil
 }
 
-func spaces(n int) []byte {
-	b := make([]byte, n)
-	for i := range b {
-		b[i] = ' '
+func appendRepeat(b []byte, c byte, n int) []byte {
+	for ; n > 0; n-- {
+		b = append(b, c)
 	}
 	return b
 }

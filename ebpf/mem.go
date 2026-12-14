@@ -2,8 +2,10 @@ package ebpf
 
 import (
 	"encoding/binary"
-	"errors"
+	"fmt"
 	"sync"
+
+	"github.com/tehmaze/bpf"
 )
 
 // Memory regions. A pointer is uint64(regionID)<<32 | offset.
@@ -31,8 +33,8 @@ const (
 
 // ErrRegionLimit reports that a run looked up more distinct map values than
 // the interpreter can map at once (256 per run). Repeated lookups of the same
-// value share one region and do not count again.
-var ErrRegionLimit = errors.New("ebpf: too many map value regions in one run")
+// value share one region and do not count again. It wraps [bpf.ErrOutOfBounds].
+var ErrRegionLimit = fmt.Errorf("%w: too many map value regions in one run", bpf.ErrOutOfBounds)
 
 // atomicMu serialises the atomic instructions on shared (map value) memory,
 // which several concurrent runs can reach.
@@ -71,7 +73,6 @@ type machine struct {
 	vm        *VM
 	tailCalls int
 	call      Call
-	key0      [4]byte
 }
 
 func newMachine() *machine {
@@ -115,11 +116,14 @@ func (m *machine) slice(addr uint64, n uint64, write bool) []byte {
 		return nil
 	}
 	r := &m.regions[id]
-	end := uint64(uint32(addr)) + n
-	if end > uint64(len(r.buf)) || (write && !r.writable) {
+	// n comes from the guest (through Call.Bytes) and may be huge: compare
+	// without adding, which could wrap around.
+	off := uint64(uint32(addr))
+	size := uint64(len(r.buf))
+	if n > size || off > size-n || (write && !r.writable) {
 		return nil
 	}
-	return r.buf[uint32(addr):end]
+	return r.buf[off : off+n]
 }
 
 // stackPtr returns the frame pointer value of the given frame: the top of

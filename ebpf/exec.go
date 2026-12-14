@@ -12,6 +12,7 @@ import (
 // (___bpf_prog_run); the places where they differ are documented inline.
 func (vm *VM) exec(m *machine) (uint64, error) {
 	ops := vm.ops
+	m.vm = vm
 	r := &m.regs
 	budget := vm.limit
 	if budget == 0 {
@@ -199,8 +200,47 @@ func (vm *VM) exec(m *machine) (uint64, error) {
 			case uint8(OpJA), uint8(OpGotol):
 				pc = int(o.target)
 				continue
-			case uint8(OpCall):
-				// Only bpf-to-bpf calls survive compile.
+			case uint8(OpCall), uint8(OpCall) | uint8(SourceX):
+				if o.code != uint8(OpCall) || o.src == uint8(CallHelper) {
+					var fn HelperFunc
+					if o.code == uint8(OpCall) {
+						fn = vm.fns[o.target]
+					} else {
+						fn = vm.helpers[int32(r[o.dst])]
+						if fn == nil {
+							return 0, pcError(pc, bpf.ErrUnknownHelper, "helper %d", int64(r[o.dst]))
+						}
+					}
+					c := &m.call
+					c.R1, c.R2, c.R3, c.R4, c.R5 = r[1], r[2], r[3], r[4], r[5]
+					ret, err := fn(c)
+					if err != nil {
+						return 0, &bpf.InstructionError{PC: pc, Err: err}
+					}
+					r[0] = ret
+					// The kernel clobbers r1-r5 across a call.
+					r[1], r[2], r[3], r[4], r[5] = 0, 0, 0, 0, 0
+					switch c.act {
+					case actExit:
+						return c.exitVal, nil
+					case actTail:
+						for frameIdx > 0 {
+							m.leaveFrame(frameIdx)
+							frameIdx--
+						}
+						vm = c.tail
+						m.vm = vm
+						ops = vm.ops
+						r[0], r[1] = 0, c.R1
+						r[6], r[7], r[8], r[9] = 0, 0, 0, 0
+						r[10] = stackPtr(0)
+						c.reset()
+						pc = 0
+						continue
+					}
+					pc++
+					continue
+				}
 				if frameIdx == maxFrames-1 {
 					return 0, pcError(pc, bpf.ErrCallDepth, "more than %d frames", maxFrames)
 				}
@@ -329,7 +369,20 @@ func (vm *VM) exec(m *machine) (uint64, error) {
 
 		default: // ClassLD
 			if Mode(o.code&0xe0) == ModeIMM {
-				r[o.dst] = o.imm64
+				if o.src == uint8(PseudoMapValue) {
+					// Pointer to value 0 of an array map, plus offset.
+					buf := vm.maps[o.imm].Lookup(m.key0[:])
+					if buf == nil {
+						return 0, pcError(pc, bpf.ErrInvalidProgram, "map %d has no value for key 0", o.imm)
+					}
+					p, err := m.mapValue(buf)
+					if err != nil {
+						return 0, &bpf.InstructionError{PC: pc, Err: err}
+					}
+					r[o.dst] = p + o.imm64
+				} else {
+					r[o.dst] = o.imm64
+				}
 				pc += 2
 				continue
 			}
@@ -381,6 +434,17 @@ func (m *machine) atomic(r *[16]uint64, o *op, addr uint64) bool {
 	if b == nil {
 		return false
 	}
+	if m.regions[addr>>32].shared {
+		atomicMu.Lock()
+		m.atomicRMW(r, o, b, w)
+		atomicMu.Unlock()
+		return true
+	}
+	m.atomicRMW(r, o, b, w)
+	return true
+}
+
+func (m *machine) atomicRMW(r *[16]uint64, o *op, b []byte, w bool) {
 	var old uint64
 	if w {
 		old = uint64(le.Uint32(b))
@@ -427,5 +491,4 @@ func (m *machine) atomic(r *[16]uint64, o *op, addr uint64) bool {
 			r[o.src] = old
 		}
 	}
-	return true
 }

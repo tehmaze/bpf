@@ -1,0 +1,45 @@
+package ebpf
+
+// MaxInstructions is the longest program accepted by [Verify], in 8-byte
+// slots (an LD_IMM64 counts as two). It is the kernel's
+// BPF_COMPLEXITY_LIMIT_INSNS.
+const MaxInstructions = 1_000_000
+
+// Verify checks that a program is structurally sound. It is run by [New], and
+// is available separately to validate a program without building a VM. The
+// options that matter are [WithMaps] and [WithHelpers]; the others are
+// ignored.
+//
+// The checks, modelled on the structural part of Linux kernel/bpf/verifier.c
+// (check_cfg, check_ld_imm, check_helper_call, resolve_pseudo_ldimm64):
+//
+//   - the program is not empty and has at most [MaxInstructions] slots;
+//   - every opcode is known and its reserved fields are zero;
+//   - registers are at most r10 and nothing writes r10;
+//   - jump and bpf-to-bpf call targets lie inside the program and not on the
+//     second slot of an LD_IMM64;
+//   - the last instruction is EXIT or an unconditional jump;
+//   - helper IDs are registered in the helper set;
+//   - LD_IMM64 pseudo map loads name a configured map, and a map-value load
+//     names an array map and an offset below its value size.
+//
+// Verify does no type, range or reachability tracking: memory safety is
+// enforced by bounds checks at run time, and the instruction limit bounds
+// loops. Unlike the kernel it accepts loops and back edges, and it does not
+// restrict tail calls: the kernel's rule against combining tail calls and
+// bpf-to-bpf calls (lifted for x86-64 in Linux 5.10) is not applied, because
+// the interpreter handles the combination by discarding the caller's frames.
+// The helper argument types are checked at run time instead.
+//
+// Failures are [*bpf.InstructionError] values carrying the raw slot index of
+// the offending instruction and wrapping [bpf.ErrInvalidInstruction],
+// [bpf.ErrInvalidProgram] or [bpf.ErrUnknownHelper].
+//
+// One extension to the kernel's instruction set is accepted: CALL with the
+// source bit set (CALLX, as in ubpf) calls the helper whose ID is in the dst
+// register; an unregistered ID fails the run with [bpf.ErrUnknownHelper].
+func Verify(insns []Instruction, opts ...Option) error {
+	cfg := newConfig(opts)
+	_, _, err := compile(insns, &cfg)
+	return err
+}

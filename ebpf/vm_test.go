@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf/maps"
 )
 
 const minI64 = uint64(1) << 63
@@ -793,7 +794,7 @@ func TestNewRejects(t *testing.T) {
 		{"missing exit", prog(movK(R0, 1)), bpf.ErrInvalidProgram, 0},
 		{"ends in cond jump", prog(movK(R0, 1), jmpK(JumpEQ, R0, 0, -1)), bpf.ErrInvalidProgram, 1},
 		{"ends in ld64", prog(ld64(R0, 1)), bpf.ErrInvalidProgram, 0},
-		{"helper call", prog(Instruction{Op: OpCall, Src: CallHelper, Imm: 1}, exit()), bpf.ErrUnknownHelper, 0},
+		{"helper call", prog(Instruction{Op: OpCall, Src: CallHelper, Imm: 999}, exit()), bpf.ErrUnknownHelper, 0},
 		{"kfunc call", prog(Instruction{Op: OpCall, Src: CallKfunc, Imm: 1}, exit()), bpf.ErrInvalidInstruction, 0},
 		{"unknown call kind", prog(Instruction{Op: OpCall, Src: 3, Imm: 1}, exit()), bpf.ErrInvalidInstruction, 0},
 	}
@@ -920,18 +921,36 @@ func FuzzRun(f *testing.F) {
 	seed(prog(movK(R2, 1), atomicOp(SizeDW, AtomicCmpXchg, R1, R2, 0), exit()))
 	seed(prog(ldAbs(SizeW, 0), ldInd(SizeH, R1, 2), exit()))
 	seed(prog(movK(R1, 5), withOff(alu64X(ALUDiv, R0, R1), 1), withOff(alu32X(ALUMod, R0, R1), 1), exit()))
+	seed(incr(0))
+	seed(prog(incr(0), movK(R0, 1), exit()))
+	seed(tailProg(0))
+	seed(prog(ldMapValue(R1, 0, 8), ldx(SizeDW, R0, R1, 0), exit()))
+	seed(prog(
+		st(SizeW, R10, -4, 1), st(SizeW, R10, -8, 2), ldMap(R1, 1),
+		movX(R2, R10), alu64K(ALUAdd, R2, -4), movX(R3, R10), alu64K(ALUAdd, R3, -8), movK(R4, 0),
+		callH(HelperMapUpdateElem), callH(HelperMapDeleteElem), callH(HelperGetPrandomU32), exit()))
+	seed(append(putStr(-16, "x=%d %s"), movX(R1, R10), alu64K(ALUAdd, R1, -16), movK(R2, 8), movX(R3, R10), callH(HelperTracePrintk), exit()))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		insns, err := Decode(data, binary.LittleEndian)
 		if err != nil {
 			return
 		}
-		vm, err := New(insns, WithInstructionLimit(2000))
+		arr := maps.NewArray(16, 2)
+		hash := maps.NewHash(4, 8, 4)
+		pa := maps.NewProgArray(2)
+		opts := []Option{WithInstructionLimit(2000), WithMaps(pa, arr, hash)}
+		vm, err := New(insns, opts...)
 		if err != nil {
 			return
 		}
+		pa.Set(0, vm)
 		mem := []byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}
 		vm.Run(mem)
 		vm.RunContext(mem[:4], mem[4:])
 		vm.Run(nil)
+		// The same program without maps or helpers must also be safe.
+		if vm, err := New(insns, WithInstructionLimit(2000)); err == nil {
+			vm.Run(mem)
+		}
 	})
 }

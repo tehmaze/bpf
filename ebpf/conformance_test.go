@@ -14,21 +14,21 @@ func TestConformance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var run []conformance.Case
-	for _, c := range cases {
-		if c.HelperCalls {
-			// Needs upstream's "unwind" helper (id 5); enabled with helper
-			// support in Phase 5.
-			t.Logf("skip %s: helper calls not yet supported", c.Name)
-			continue
+	if len(cases) < 300 {
+		t.Fatalf("only %d conformance cases; fixtures missing?", len(cases))
+	}
+	// Upstream's "unwind" helper (id 5, ubpf test plugin): it returns its
+	// first argument, and a zero argument terminates the program with
+	// r0 = 0 (ubpf_vm.c: unwind_stack_extension_index).
+	helpers := ebpf.NewHelperSet()
+	helpers.Register(5, func(c *ebpf.Call) (uint64, error) {
+		if c.R1 == 0 {
+			c.Exit(0)
 		}
-		run = append(run, c)
-	}
-	if len(run) < 300 {
-		t.Fatalf("only %d runnable conformance cases; fixtures missing?", len(run))
-	}
-	conformance.Run(t, run, func(c conformance.Case) (uint64, error) {
-		vm, err := ebpf.New(c.Program)
+		return c.R1, nil
+	})
+	conformance.Run(t, cases, func(c conformance.Case) (uint64, error) {
+		vm, err := ebpf.New(c.Program, ebpf.WithHelpers(helpers))
 		if err != nil {
 			return 0, err
 		}

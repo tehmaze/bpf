@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf/maps"
 )
 
 // DefaultInstructionLimit is the default number of instructions a single run
@@ -14,7 +15,9 @@ const DefaultInstructionLimit = 1_000_000
 
 // config holds the options of a [VM].
 type config struct {
-	limit uint64
+	limit   uint64
+	maps    []maps.Map
+	helpers *HelperSet
 }
 
 // Option configures a [VM] created by [New].
@@ -25,6 +28,22 @@ type Option func(*config)
 // default is [DefaultInstructionLimit]; 0 means unlimited.
 func WithInstructionLimit(n uint64) Option {
 	return func(c *config) { c.limit = n }
+}
+
+// WithMaps makes maps available to the program. LD_IMM64 with source
+// [PseudoMapFD] loads a handle to the map whose index in this list is the
+// immediate; with source [PseudoMapValue] it loads a pointer to the value of
+// key 0 of that array map plus the offset in the second slot. Map handles
+// are passed to the map helpers.
+func WithMaps(m ...maps.Map) Option {
+	return func(c *config) { c.maps = append([]maps.Map(nil), m...) }
+}
+
+// WithHelpers sets the helper functions the program may call. The default is
+// a set equivalent to [DefaultHelpers] with no options. The set is read when
+// the VM is created; later changes to it do not affect the VM.
+func WithHelpers(h *HelperSet) Option {
+	return func(c *config) { c.helpers = h }
 }
 
 // VM is a compiled eBPF program together with its execution settings.
@@ -52,30 +71,36 @@ func WithInstructionLimit(n uint64) Option {
 type VM struct {
 	ops   []op
 	limit uint64
+	maps  []maps.Map
+	// fns are the resolved helpers; a helper CALL op's target indexes it.
+	fns []HelperFunc
+	// helpers resolves indirect (callx) calls at run time.
+	helpers map[int32]HelperFunc
 }
 
 // New compiles a program into a VM.
 //
-// New performs only the structural checks needed for safe interpretation:
-// known opcodes, register numbers up to r10, no writes to r10, reserved
-// fields that select behavior, jump and call targets inside the program and
-// not inside an LD_IMM64, a program that cannot run off its end, and calls
-// that can be resolved. Failures are reported as a [*bpf.InstructionError]
-// carrying the raw slot index, wrapping [bpf.ErrInvalidInstruction],
-// [bpf.ErrInvalidProgram] or [bpf.ErrUnknownHelper]. The full verifier is a
-// separate concern.
+// New runs [Verify] on the program (with the same options) and compiles it.
 func New(insns []Instruction, opts ...Option) (*VM, error) {
+	cfg := newConfig(opts)
+	ops, fns, err := compile(insns, &cfg)
+	if err != nil {
+		return nil, err
+	}
+	return &VM{ops: ops, limit: cfg.limit, maps: cfg.maps, fns: fns, helpers: cfg.helpers.snapshot()}, nil
+}
+
+func newConfig(opts []Option) config {
 	cfg := config{limit: DefaultInstructionLimit}
 	for _, o := range opts {
 		if o != nil {
 			o(&cfg)
 		}
 	}
-	ops, err := compile(insns)
-	if err != nil {
-		return nil, err
+	if cfg.helpers == nil {
+		cfg.helpers = defaultHelpers
 	}
-	return &VM{ops: ops, limit: cfg.limit}, nil
+	return cfg
 }
 
 // Run executes the program with the uBPF convention: r1 holds a pointer to
@@ -111,6 +136,7 @@ func (vm *VM) run(ctxBuf, pkt []byte, r2 uint64) (uint64, error) {
 	m.regions[regionCtx] = region{buf: clampRegion(ctxBuf), writable: true}
 	m.regions[regionPacket] = region{buf: clampRegion(pkt)}
 	m.regs = [16]uint64{}
+	m.tailCalls = 0
 	if len(m.regions[regionCtx].buf) > 0 {
 		m.regs[1] = uint64(regionCtx) << 32
 	}

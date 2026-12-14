@@ -2,9 +2,9 @@ package ebpf
 
 import (
 	"fmt"
-	"math"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf/maps"
 )
 
 // opPlaceholder marks the second slot of an LD_IMM64. It is not a valid
@@ -29,27 +29,38 @@ func insnError(pc int, sentinel error, format string, args ...any) error {
 	return &bpf.InstructionError{PC: pc, Err: fmt.Errorf("%w: "+format, append([]any{sentinel}, args...)...)}
 }
 
-// compile flattens a program into slot-indexed ops and performs the
-// structural checks that make interpretation memory safe. It is the part of
-// New that a full verifier would extend.
-func compile(insns []Instruction) ([]op, error) {
+// compile flattens a program into slot-indexed ops, resolves helpers, and
+// performs the structural checks that make interpretation memory safe. It is
+// the implementation of [Verify].
+func compile(insns []Instruction, cfg *config) ([]op, []HelperFunc, error) {
 	n := 0
 	for _, ins := range insns {
 		n += ins.Slots()
-		if n > math.MaxInt32 {
-			return nil, fmt.Errorf("%w: program too long", bpf.ErrInvalidProgram)
+		if n > MaxInstructions {
+			return nil, nil, insnError(MaxInstructions, bpf.ErrInvalidProgram, "program longer than %d instructions", MaxInstructions)
 		}
 	}
 	if n == 0 {
-		return nil, fmt.Errorf("%w: empty program", bpf.ErrInvalidProgram)
+		return nil, nil, fmt.Errorf("%w: empty program", bpf.ErrInvalidProgram)
 	}
 	ops := make([]op, n)
+	var fns []HelperFunc
+	fnIndex := map[int32]int32{}
 	pc := 0
 	last := 0
 	for _, ins := range insns {
-		o, err := checkInsn(pc, ins)
+		o, err := checkInsn(pc, ins, cfg)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
+		}
+		if o.code == uint8(OpCall) && o.src == uint8(CallHelper) {
+			idx, ok := fnIndex[o.imm]
+			if !ok {
+				idx = int32(len(fns))
+				fnIndex[o.imm] = idx
+				fns = append(fns, cfg.helpers.fns[o.imm])
+			}
+			o.target = idx
 		}
 		ops[pc] = o
 		last = pc
@@ -71,28 +82,28 @@ func compile(insns []Instruction) ([]op, error) {
 			rel = int64(o.off)
 		case o.code == uint8(OpGotol):
 			rel = int64(o.imm)
-		case o.code == uint8(OpCall):
+		case o.code == uint8(OpCall) && o.src == uint8(CallPseudo):
 			rel = int64(o.imm)
-		case Opcode(o.code).IsJump() && Opcode(o.code) != OpExit:
+		case Opcode(o.code).IsJump() && Opcode(o.code) != OpExit && Opcode(o.code)&^Opcode(SourceX) != OpCall:
 			rel = int64(o.off)
 		default:
 			continue
 		}
 		t := int64(pc) + 1 + rel
 		if t < 0 || t >= int64(n) {
-			return nil, insnError(pc, bpf.ErrInvalidProgram, "jump target %d out of range", t)
+			return nil, nil, insnError(pc, bpf.ErrInvalidProgram, "jump target %d out of range", t)
 		}
 		if ops[t].code == opPlaceholder {
-			return nil, insnError(pc, bpf.ErrInvalidProgram, "jump target %d is inside LD_IMM64", t)
+			return nil, nil, insnError(pc, bpf.ErrInvalidProgram, "jump target %d is inside LD_IMM64", t)
 		}
 		o.target = int32(t)
 	}
 	switch Opcode(ops[last].code) {
 	case OpExit, OpJA, OpGotol:
 	default:
-		return nil, insnError(last, bpf.ErrInvalidProgram, "program does not end in exit or unconditional jump")
+		return nil, nil, insnError(last, bpf.ErrInvalidProgram, "program does not end in exit or unconditional jump")
 	}
-	return ops, nil
+	return ops, fns, nil
 }
 
 func validAtomic(imm int32) bool {
@@ -109,7 +120,7 @@ func validAtomic(imm int32) bool {
 
 // checkInsn validates one instruction and converts it to an op. Jump targets
 // are resolved by the caller.
-func checkInsn(pc int, ins Instruction) (op, error) {
+func checkInsn(pc int, ins Instruction, cfg *config) (op, error) {
 	bad := func(format string, args ...any) (op, error) {
 		return op{}, insnError(pc, bpf.ErrInvalidInstruction, format, args...)
 	}
@@ -129,13 +140,35 @@ func checkInsn(pc int, ins Instruction) (op, error) {
 	case ClassLD:
 		switch {
 		case code == OpLdImm64:
-			if ins.Src != 0 {
-				return bad("LD_IMM64 pseudo source %d not supported", ins.Src)
-			}
 			if ins.Dst == R10 {
 				return bad("write to r10")
 			}
 			o.imm64 = ins.Imm64
+			switch ins.Src {
+			case 0:
+			case PseudoMapFD, PseudoMapValue:
+				if ins.Imm < 0 || int(ins.Imm) >= len(cfg.maps) {
+					return bad("map index %d out of range (%d maps)", ins.Imm, len(cfg.maps))
+				}
+				hi := uint32(ins.Imm64 >> 32)
+				if ins.Src == PseudoMapFD {
+					if hi != 0 {
+						return bad("map load with non-zero second immediate %#x", hi)
+					}
+					o.imm64 = uint64(regionMap)<<32 | uint64(ins.Imm)
+					break
+				}
+				mp := cfg.maps[ins.Imm]
+				if mp.Type() != maps.TypeArray {
+					return bad("map value load from %v map %d, want array", mp.Type(), ins.Imm)
+				}
+				if hi >= mp.ValueSize() {
+					return bad("map value offset %d outside the %d byte value", hi, mp.ValueSize())
+				}
+				o.imm64 = uint64(hi)
+			default:
+				return bad("LD_IMM64 pseudo source %d not supported", ins.Src)
+			}
 		case (code.Mode() == ModeABS || code.Mode() == ModeIND) && code.Size() != SizeDW:
 			// Legacy packet access: result in r0, index register is src.
 		default:
@@ -179,7 +212,7 @@ func checkInsn(pc int, ins Instruction) (op, error) {
 		if err := checkJump(ins, code); err != "" {
 			return bad("%s", err)
 		}
-		if err := checkCall(pc, ins, code); err != nil {
+		if err := checkCall(pc, ins, code, cfg); err != nil {
 			return op{}, err
 		}
 	}
@@ -238,9 +271,14 @@ func checkJump(ins Instruction, code Opcode) string {
 			return "invalid JA encoding"
 		}
 	case JumpEQ, JumpGT, JumpGE, JumpSET, JumpNE, JumpSGT, JumpSGE, JumpLT, JumpLE, JumpSLT, JumpSLE:
-	case JumpCALL, JumpEXIT:
+	case JumpCALL:
+		// SourceX is CALLX, see checkCall.
+		if code.Class() != ClassJMP {
+			return "invalid call encoding"
+		}
+	case JumpEXIT:
 		if code.Class() != ClassJMP || code.Source() != SourceK {
-			return "invalid call or exit encoding"
+			return "invalid exit encoding"
 		}
 	default:
 		return fmt.Sprintf("unknown jump operation %#02x", uint8(code))
@@ -248,17 +286,30 @@ func checkJump(ins Instruction, code Opcode) string {
 	return ""
 }
 
-// checkCall validates a CALL instruction. It is the hook where a later
-// phase resolves helper IDs against a helper set.
-func checkCall(pc int, ins Instruction, code Opcode) error {
+// checkCall validates a CALL instruction. A CALL with the source bit set is
+// the indirect call of the ubpf conformance suite (CALLX: the helper ID is in
+// the dst register); its target can only be checked at run time.
+func checkCall(pc int, ins Instruction, code Opcode, cfg *config) error {
+	if code == OpCall|Opcode(SourceX) {
+		if ins.Src != 0 || ins.Off != 0 || ins.Imm != 0 {
+			return insnError(pc, bpf.ErrInvalidInstruction, "reserved fields set in indirect call")
+		}
+		return nil
+	}
 	if code != OpCall {
 		return nil
+	}
+	if ins.Dst != 0 || ins.Off != 0 {
+		return insnError(pc, bpf.ErrInvalidInstruction, "reserved dst or offset set in call")
 	}
 	switch ins.Src {
 	case CallPseudo:
 		return nil
 	case CallHelper:
-		return insnError(pc, bpf.ErrUnknownHelper, "helper %d", ins.Imm)
+		if !cfg.helpers.Has(ins.Imm) {
+			return insnError(pc, bpf.ErrUnknownHelper, "helper %d", ins.Imm)
+		}
+		return nil
 	default:
 		return insnError(pc, bpf.ErrInvalidInstruction, "kfunc and unknown call kinds are not supported")
 	}

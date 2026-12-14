@@ -1,6 +1,10 @@
 package ebpf
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+	"errors"
+	"sync"
+)
 
 // Memory regions. A pointer is uint64(regionID)<<32 | offset.
 const (
@@ -10,13 +14,29 @@ const (
 	regionCtx = 1
 	// regionPacket is the read-only packet.
 	regionPacket = 2
+	// regionMap is the handle space of maps: a map handle is
+	// regionMap<<32 | index into the VM's map list. The region has no
+	// memory, so dereferencing a handle faults.
+	regionMap = 3
 	// regionStack0 is the region of the stack of frame 0; frame i uses
 	// regionStack0+i.
 	regionStack0 = 4
 	// regionDynamic is the first region ID available for regions created at
-	// run time (map values in a later phase). IDs below it are static.
+	// run time (map values). IDs below it are static.
 	regionDynamic = 16
+	// maxDynamicRegions bounds the number of distinct map value regions
+	// that one run can create.
+	maxDynamicRegions = 256
 )
+
+// ErrRegionLimit reports that a run looked up more distinct map values than
+// the interpreter can map at once (256 per run). Repeated lookups of the same
+// value share one region and do not count again.
+var ErrRegionLimit = errors.New("ebpf: too many map value regions in one run")
+
+// atomicMu serialises the atomic instructions on shared (map value) memory,
+// which several concurrent runs can reach.
+var atomicMu sync.Mutex
 
 const (
 	// stackSize is the size of one call frame's stack.
@@ -29,6 +49,8 @@ const (
 type region struct {
 	buf      []byte
 	writable bool
+	// shared marks memory that other runs can reach (map values).
+	shared bool
 }
 
 // frame is a saved caller context of a bpf-to-bpf call.
@@ -44,16 +66,45 @@ type machine struct {
 	regions []region
 	frames  [maxFrames]frame
 	stacks  [maxFrames][stackSize]byte
+
+	// vm is the program being executed; it changes on a tail call.
+	vm        *VM
+	tailCalls int
+	call      Call
+	key0      [4]byte
 }
 
 func newMachine() *machine {
-	return &machine{regions: make([]region, regionDynamic, regionDynamic+16)}
+	m := &machine{regions: make([]region, regionDynamic, regionDynamic+maxDynamicRegions)}
+	m.call.m = m
+	return m
+}
+
+// mapValue maps a map value into the machine and returns a pointer to its
+// first byte. Mapping the same storage again returns the same region.
+func (m *machine) mapValue(buf []byte) (uint64, error) {
+	if len(buf) == 0 {
+		return 0, nil
+	}
+	dyn := m.regions[regionDynamic:]
+	for i := range dyn {
+		if len(dyn[i].buf) == len(buf) && &dyn[i].buf[0] == &buf[0] {
+			return uint64(regionDynamic+i) << 32, nil
+		}
+	}
+	if len(dyn) >= maxDynamicRegions {
+		return 0, ErrRegionLimit
+	}
+	m.regions = append(m.regions, region{buf: buf, writable: true, shared: true})
+	return uint64(len(m.regions)-1) << 32, nil
 }
 
 // release drops all references to caller memory.
 func (m *machine) release() {
 	clear(m.regions)
 	m.regions = m.regions[:regionDynamic]
+	m.vm = nil
+	m.call.reset()
 }
 
 // slice returns the n bytes at addr, or nil if addr is NULL, outside its

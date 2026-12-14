@@ -155,13 +155,12 @@ func Validate(prog []RawInstruction) error {
 			if uint64(ins.K) >= uint64(n-pc-1) {
 				return bad(pc, ErrInvalidProgram, "jump +%d leaves the program", ins.K)
 			}
-		case clsLD | sizeW | modeABS:
+		case clsLD | sizeW | modeABS, clsLD | sizeH | modeABS, clsLD | sizeB | modeABS:
+			// The kernel accepts any size for an ancillary load (see
+			// bpf_anc_helper) and ignores it: libpcap emits LDB and LDH
+			// for VLAN_TAG_PRESENT, VLAN_TAG and PKTTYPE.
 			if !isAncillary(ins.K) && ins.K >= uint32(0xfffff000) {
 				return bad(pc, ErrInvalidInstruction, "unknown ancillary load %#x", ins.K)
-			}
-		case clsLD | sizeH | modeABS, clsLD | sizeB | modeABS:
-			if ins.K >= uint32(0xfffff000) {
-				return bad(pc, ErrInvalidInstruction, "ancillary load with non-word size")
 			}
 		default:
 			if isCondJump(ins.Op) && (pc+int(ins.Jt)+1 >= n || pc+int(ins.Jf)+1 >= n) {

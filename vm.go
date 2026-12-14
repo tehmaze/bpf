@@ -1,16 +1,20 @@
 package bpf
 
 import (
+	"encoding/binary"
 	"fmt"
 )
 
 // Option configures a [VM]. Options are applied by [New] and [NewRaw].
 type Option func(*config)
 
-// config collects the settings applied by [Option] values. It is empty for
-// now; Linux ancillary extensions will hang their data (interface index,
-// mark, VLAN tag, ...) off it.
-type config struct{}
+// config collects the settings applied by [Option] values.
+type config struct {
+	meta    Metadata
+	seccomp bool
+	order   binary.ByteOrder
+	big     bool
+}
 
 // opcode is the dense internal operation code a classic instruction is
 // compiled to. Splitting instructions by operand source and width lets Run
@@ -73,10 +77,13 @@ const (
 	opRetK
 	opRetA
 
-	// opLdExt loads Linux ancillary data; k is the SKF_AD_* number. It is
-	// reserved for extensions that need configuration: compile does not
-	// emit it yet.
+	// opLdExt loads Linux ancillary data; k is the SKF_AD_* number.
 	opLdExt
+
+	// opLdSeccLE and opLdSeccBE load a 32-bit word of seccomp_data at k
+	// (seccomp mode), little- and big-endian.
+	opLdSeccLE
+	opLdSeccBE
 )
 
 // op is one compiled instruction. Jump offsets are relative to the next
@@ -90,13 +97,17 @@ type op struct {
 // VM runs a validated classic BPF program. A VM is immutable once built and
 // safe for concurrent use by multiple goroutines.
 type VM struct {
-	prog []op
+	prog    []op
+	meta    Metadata // default metadata for Run and RunPacket
+	seccomp bool
+	big     bool // seccomp_data is big-endian
 }
 
 // New assembles prog, validates it and compiles it for execution.
 //
-// Of the Linux ancillary extensions only [ExtLen] is supported; any other
-// [LoadExtension] fails with [ErrInvalidInstruction].
+// Every Linux ancillary extension of the kernel is supported; see [Metadata]
+// for the data they read. With [WithSeccomp] the program is instead
+// validated and run as a seccomp filter.
 func New(prog []Instruction, opts ...Option) (*VM, error) {
 	raw, err := Assemble(prog)
 	if err != nil {
@@ -105,16 +116,27 @@ func New(prog []Instruction, opts ...Option) (*VM, error) {
 	return NewRaw(raw, opts...)
 }
 
-// NewRaw validates prog (see [Validate]) and compiles it for execution.
-// Ancillary loads other than the packet length fail with
-// [ErrInvalidInstruction].
+// NewRaw validates prog (see [Validate], or [ValidateSeccomp] with
+// [WithSeccomp]) and compiles it for execution.
 func NewRaw(prog []RawInstruction, opts ...Option) (*VM, error) {
-	if err := Validate(prog); err != nil {
-		return nil, err
-	}
 	var cfg config
 	for _, o := range opts {
 		o(&cfg)
+	}
+	if cfg.seccomp {
+		if err := ValidateSeccomp(prog); err != nil {
+			return nil, err
+		}
+		if cfg.order == nil {
+			return nil, fmt.Errorf("%w: WithSeccomp needs a byte order", ErrInvalidProgram)
+		}
+		be, err := isBigEndian(cfg.order)
+		if err != nil {
+			return nil, err
+		}
+		cfg.big = be
+	} else if err := Validate(prog); err != nil {
+		return nil, err
 	}
 	ops := make([]op, len(prog))
 	for pc, ins := range prog {
@@ -124,7 +146,7 @@ func NewRaw(prog []RawInstruction, opts ...Option) (*VM, error) {
 		}
 		ops[pc] = o
 	}
-	return &VM{prog: ops}, nil
+	return &VM{prog: ops, meta: cfg.meta, seccomp: cfg.seccomp, big: cfg.big}, nil
 }
 
 var (
@@ -187,10 +209,28 @@ func compile(ins RawInstruction, cfg *config) (op, error) {
 		}
 		o.code = code
 	}
-	if o.code == opLdAbsW && ins.K >= 0xfffff000 {
+	if cfg.seccomp {
+		// ValidateSeccomp admits only word loads at aligned offsets below
+		// the size of seccomp_data, and the two length loads, which the
+		// kernel rewrites to immediate loads of that size.
+		switch o.code {
+		case opLdAbsW:
+			o.code = opLdSeccLE
+			if cfg.big {
+				o.code = opLdSeccBE
+			}
+		case opLdLen:
+			o = op{code: opLdImm, k: SeccompDataSize}
+		case opLdxLen:
+			o = op{code: opLdxImm, k: SeccompDataSize}
+		}
+		return o, nil
+	}
+	if (o.code == opLdAbsW || o.code == opLdAbsH || o.code == opLdAbsB) && ins.K >= 0xfffff000 {
 		// Validate already established that k names a known ancillary
-		// load; none is implemented yet.
-		return op{}, fmt.Errorf("%w: unsupported extension %d", ErrInvalidInstruction, int32(ins.K)-skfAdOff)
+		// load. Its size is ignored, as in the kernel.
+		o.code = opLdExt
+		o.k = uint32(int32(ins.K) - skfAdOff)
 	}
 	return o, nil
 }
@@ -201,14 +241,17 @@ func compile(ins RawInstruction, cfg *config) (op, error) {
 // Non-negative offsets address the packet. Offsets from SKF_LL_OFF up to
 // SKF_NET_OFF are relative to the link-layer header, which is the start of
 // the buffer. Offsets from SKF_NET_OFF up to zero are relative to the
-// network header, whose position is unknown without packet metadata, so they
-// fail just as they do in the kernel for a packet without one.
-func offset(off int32) int {
+// network header at index net, or fail if net is negative (no network
+// header is known), as in bpf_skb_load_helper_convert_offset.
+func offset(off int32, net int) int {
 	if off >= 0 {
 		return int(off)
 	}
 	if off >= skfNetOff {
-		return -1
+		if net < 0 {
+			return -1
+		}
+		return int(off-skfNetOff) + net
 	}
 	if off >= skfLLOff {
 		return int(off - skfLLOff)
@@ -216,24 +259,24 @@ func offset(off int32) int {
 	return -1
 }
 
-func loadB(pkt []byte, off int32) (uint32, bool) {
-	i := offset(off)
+func loadB(pkt []byte, off int32, net int) (uint32, bool) {
+	i := offset(off, net)
 	if i < 0 || i >= len(pkt) {
 		return 0, false
 	}
 	return uint32(pkt[i]), true
 }
 
-func loadH(pkt []byte, off int32) (uint32, bool) {
-	i := offset(off)
+func loadH(pkt []byte, off int32, net int) (uint32, bool) {
+	i := offset(off, net)
 	if i < 0 || i > len(pkt)-2 {
 		return 0, false
 	}
 	return uint32(pkt[i])<<8 | uint32(pkt[i+1]), true
 }
 
-func loadW(pkt []byte, off int32) (uint32, bool) {
-	i := offset(off)
+func loadW(pkt []byte, off int32, net int) (uint32, bool) {
+	i := offset(off, net)
 	if i < 0 || i > len(pkt)-4 {
 		return 0, false
 	}
@@ -259,6 +302,33 @@ func (v *VM) Run(pkt []byte) (uint32, error) {
 // while LD LEN, LDX LEN and ExtLen yield wireLen, as libpcap does for
 // snap-truncated captures. Run(pkt) equals RunPacket(pkt, len(pkt)).
 func (v *VM) RunPacket(pkt []byte, wireLen uint32) (uint32, error) {
+	return v.run(pkt, wireLen, &v.meta)
+}
+
+// RunMeta is like [VM.RunPacket] but takes the per-packet metadata that
+// ancillary loads read (see [Metadata]), instead of the defaults given to
+// [WithMetadata]. A nil md selects those defaults. md replaces the defaults
+// as a whole; fields are not merged. RunMeta neither modifies nor retains md,
+// so one Metadata may be shared by concurrent runs as long as nobody writes
+// to it.
+//
+// The name follows [VM.RunPacket]: Run takes bytes, RunPacket adds the wire
+// length, RunMeta adds the metadata. Calls to RunMeta do not allocate.
+func (v *VM) RunMeta(pkt []byte, wireLen uint32, md *Metadata) (uint32, error) {
+	if md == nil {
+		md = &v.meta
+	}
+	return v.run(pkt, wireLen, md)
+}
+
+func (v *VM) run(pkt []byte, wireLen uint32, md *Metadata) (uint32, error) {
+	if v.seccomp && len(pkt) != SeccompDataSize {
+		return 0, fmt.Errorf("%w: seccomp input is %d bytes, want %d", ErrShortBuffer, len(pkt), SeccompDataSize)
+	}
+	net := -1
+	if md.HasNetworkOffset && md.NetworkOffset >= 0 {
+		net = md.NetworkOffset
+	}
 	var (
 		a, x uint32
 		mem  [MemWords]uint32
@@ -269,35 +339,44 @@ func (v *VM) RunPacket(pkt []byte, wireLen uint32) (uint32, error) {
 		o := &prog[pc]
 		switch o.code {
 		case opLdAbsW:
-			if a, ok = loadW(pkt, int32(o.k)); !ok {
+			if a, ok = loadW(pkt, int32(o.k), net); !ok {
 				return 0, nil
 			}
 		case opLdAbsH:
-			if a, ok = loadH(pkt, int32(o.k)); !ok {
+			if a, ok = loadH(pkt, int32(o.k), net); !ok {
 				return 0, nil
 			}
 		case opLdAbsB:
-			if a, ok = loadB(pkt, int32(o.k)); !ok {
+			if a, ok = loadB(pkt, int32(o.k), net); !ok {
 				return 0, nil
 			}
 		case opLdIndW:
-			if a, ok = loadW(pkt, int32(x+o.k)); !ok {
+			if a, ok = loadW(pkt, int32(x+o.k), net); !ok {
 				return 0, nil
 			}
 		case opLdIndH:
-			if a, ok = loadH(pkt, int32(x+o.k)); !ok {
+			if a, ok = loadH(pkt, int32(x+o.k), net); !ok {
 				return 0, nil
 			}
 		case opLdIndB:
-			if a, ok = loadB(pkt, int32(x+o.k)); !ok {
+			if a, ok = loadB(pkt, int32(x+o.k), net); !ok {
 				return 0, nil
 			}
 		case opLdMsh:
 			var b uint32
-			if b, ok = loadB(pkt, int32(o.k)); !ok {
+			if b, ok = loadB(pkt, int32(o.k), net); !ok {
 				return 0, nil
 			}
 			x = (b & 0xf) << 2
+		case opLdSeccLE:
+			a = binary.LittleEndian.Uint32(pkt[o.k:])
+		case opLdSeccBE:
+			a = binary.BigEndian.Uint32(pkt[o.k:])
+		case opLdExt:
+			var exit bool
+			if a, exit = ancillary(o.k, pkt, md, a, x); exit {
+				return a, nil
+			}
 		case opLdLen:
 			a = wireLen
 		case opLdxLen:

@@ -1,0 +1,28 @@
+# name|dlt|expression. Compiled with libpcap on Linux (see gen.c).
+# --- external-oracle set: run by macOS tcpdump on the tagged frames ---
+vlan|EN10MB|vlan
+vlan_100|EN10MB|vlan 100
+vlan_0|EN10MB|vlan 0
+vlan_4095|EN10MB|vlan 4095
+vlan_tcp_80|EN10MB|vlan and tcp port 80
+vlan_ip|EN10MB|vlan and ip
+vlan_5_ip6|EN10MB|vlan 5 and ip6
+vlan_100_vlan_200|EN10MB|vlan 100 and vlan 200
+not_vlan|EN10MB|not vlan
+not_vlan_tcp|EN10MB|not vlan and tcp
+ip_and_vlan|EN10MB|ip and vlan
+tcp_and_vlan_100|EN10MB|tcp and vlan 100
+# --- semantic set: pkttype / ifindex ---
+inbound|EN10MB|inbound
+outbound|EN10MB|outbound
+ifindex_2|EN10MB|ifindex 2
+inbound_sll|LINUX_SLL|inbound
+outbound_sll|LINUX_SLL|outbound
+inbound_sll2|LINUX_SLL2|inbound
+ifindex_2_sll2|LINUX_SLL2|ifindex 2
+# --- probes libpcap rejects (kept in the list; gen.sh expects the rejection) ---
+#reject mark|EN10MB|mark 5
+#reject cpu|EN10MB|cpu 1
+#reject rnr|EN10MB|rnr 1
+#reject vlan_sll|LINUX_SLL|vlan
+#reject vlan_sll2|LINUX_SLL2|vlan 100

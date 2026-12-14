@@ -19,6 +19,8 @@ func TestValidateAccepts(t *testing.T) {
 		"div x":       {{Op: clsALU | aluDIV | srcX}, ret0()},
 		"ld len":      {{Op: clsLD | sizeW | modeLEN}, {Op: clsLDX | sizeW | modeLEN}, ret0()},
 		"ancillary":   {{Op: clsLD | sizeW | modeABS, K: 0xfffff000 + 4}, ret0()},
+		"ancillary b": {{Op: clsLD | sizeB | modeABS, K: 0xfffff000 + 48}, ret0()},
+		"ancillary h": {{Op: clsLD | sizeH | modeABS, K: 0xfffff000 + 44}, ret0()},
 		"ll offset":   {{Op: clsLD | sizeB | modeABS, K: 0xffe00000}, ret0()},
 		"neg":         {{Op: clsALU | aluNEG}, ret0()},
 	} {
@@ -71,7 +73,8 @@ func TestValidateRejects(t *testing.T) {
 			}, 2, ErrInvalidInstruction},
 		{"unknown ancillary", []RawInstruction{{Op: clsLD | sizeW | modeABS, K: 0xfffff000 + 1}, ret0()}, 0, ErrInvalidInstruction},
 		{"ancillary beyond max", []RawInstruction{{Op: clsLD | sizeW | modeABS, K: 0xfffff000 + 64}, ret0()}, 0, ErrInvalidInstruction},
-		{"ancillary byte load", []RawInstruction{{Op: clsLD | sizeB | modeABS, K: 0xfffff000}, ret0()}, 0, ErrInvalidInstruction},
+		{"unknown ancillary byte load", []RawInstruction{{Op: clsLD | sizeB | modeABS, K: 0xfffff000 + 2}, ret0()}, 0, ErrInvalidInstruction},
+		{"ancillary half load beyond max", []RawInstruction{{Op: clsLD | sizeH | modeABS, K: 0xfffff000 + 64}, ret0()}, 0, ErrInvalidInstruction},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			err := Validate(tc.prog)

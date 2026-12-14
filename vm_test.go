@@ -288,12 +288,10 @@ func TestOOBStopsProgram(t *testing.T) {
 	}
 }
 
-func TestNewRejectsExtensions(t *testing.T) {
+func TestNewAcceptsExtensions(t *testing.T) {
 	for _, ext := range []Extension{ExtProto, ExtType, ExtMark, ExtVLANTag, ExtRand, ExtCPUID, ExtPayloadOffset, ExtVLANProto} {
-		_, err := New([]Instruction{LoadExtension{Num: ext}, RetA{}})
-		var ie *InstructionError
-		if !errors.Is(err, ErrInvalidInstruction) || !errors.As(err, &ie) || ie.PC != 0 {
-			t.Errorf("ext %d: err = %v", ext, err)
+		if _, err := New([]Instruction{LoadExtension{Num: ext}, RetA{}}); err != nil {
+			t.Errorf("ext %d: %v", ext, err)
 		}
 	}
 	_, err := New([]Instruction{LoadExtension{Num: 1234}, RetA{}})

@@ -193,7 +193,8 @@ func genProgram(src *byteSource, pktLen int) []Instruction {
 //   - Reads of unwritten scratch words: rejected by Validate (as in the
 //     kernel), zero in x/net. Programs that read scratch start by writing
 //     every word.
-//   - Extensions other than LEN: not implemented here yet.
+//   - Extensions other than LEN: x/net implements only a few of them, and
+//     without metadata; they are covered by ext_test.go instead.
 func FuzzClassicDiff(f *testing.F) {
 	f.Add([]byte{1, 5, 0, 0, 0, 0}, pkt16)
 	f.Add([]byte{0, 8, 12, 0, 0, 0, 0, 1, 1}, benchPacket)

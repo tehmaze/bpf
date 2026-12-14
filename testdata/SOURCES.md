@@ -60,3 +60,70 @@ go generate -tags fixtures  # from the repo root, same thing
 ```
 
 Override tool paths with `TCPDUMP=`, `TEXT2PCAP=` or `PYTHON=` if needed.
+
+## Seccomp fixtures (testdata/seccomp)
+
+Classic-BPF seccomp filters exported by libseccomp, with verdicts from libseccomp's own simulator as the oracle.
+
+- Build environment: `testdata/seccomp/Dockerfile`, base image `debian@sha256:d365f4920711a9074c4bcd178e8f457ee59250426441ab2a5f8106ed8fe948eb` (debian:12.8-slim, linux/arm64), libseccomp built from git tag `v2.5.5` (`--enable-python=no`).
+- `gen.c` builds six policies with the libseccomp API and writes `<policy>.bin` (`seccomp_export_bpf`, native little-endian `struct sock_filter` records) plus a case list. Policies: `docker_default` (Docker-like allowlist, ERRNO(EPERM) default, aarch64), `denylist` (default ALLOW, KILL_PROCESS/KILL on dangerous calls, x86_64), `argfilter` (socket AF_UNIX/AF_INET, masked-equal, 64-bit LT/GE/GT/LE/NE and 64-bit masks; x86_64+aarch64), `multiarch` (allowlist, KILL_PROCESS default, x86_64+aarch64), `actions` (ERRNO, TRAP, LOG, TRACE, KILL, KILL_PROCESS), `optimized` (SCMP_FLTATR_CTL_OPTIMIZE=2 binary tree).
+- Inputs: every policy syscall with nr-1/nr/nr+1, one argument slot at a time set to edge values (including 64-bit values with high bits set), odd numbers (-1, x32 bit 0x40000000, huge), foreign architectures (x86, arm), and pseudo-random cases from a fixed-seed LCG. Names resolve per architecture through libseccomp. No host data is used.
+- `<policy>.golden`: one line per case, `arch nr ip a0..a5 action`, where `action` is the text printed by `scmp_bpf_sim -f <bin> -a <arch> -s <nr> -0..-5 <args>` (ALLOW, ERRNO(n), KILL, KILL_PROCESS, TRAP, TRACE(n), LOG). The simulator prints TRAP without its data, so the Go test compares only the action bits there. It cannot print USER_NOTIF, so that action is not covered by fixtures.
+- Regenerate with `sh testdata/seccomp/gen.sh` (needs docker; `go test` does not). Output is byte-identical across runs.
+
+## Extension fixtures (testdata/ext)
+
+Linux libpcap bytecode that uses the SKF_AD_* ancillary loads, checked against
+independent oracles by `ext_fixtures_test.go`. Regenerate with
+`sh testdata/ext/gen.sh` (needs docker, a host tcpdump and python3; `go test`
+needs none of them).
+
+- Bytecode: Linux libpcap 1.10.3-1 (Debian bookworm `libpcap-dev`) in the image
+  `debian@sha256:90522eeb7e5923ee2b871c639059537b30521272f10ca86fdbbbb2b75a8c40cd`
+  (`debian:bookworm-20250520-slim`, linux/arm64). `gen.c` compiles each line of
+  `filters.list` (`pcap_compile`, optimize on, netmask unknown) on a LIVE handle
+  (`lo` for Ethernet, `any` for SLL/SLL2). A `pcap_open_dead` handle is not
+  enough: libpcap only emits the VLAN extensions for live Linux handles, as
+  `tcpdump -i <iface> -dd` does. Output: `<name>.dd` (ParseDD-compatible),
+  `.filter`, `.dlt`; `libpcap.version` records the package version.
+- Which filters emit extensions (gen.sh asserts it): `vlan`, `vlan N`,
+  `vlan and tcp port 80`, `vlan and ip`, `vlan 5 and ip6`,
+  `vlan 100 and vlan 200`, `not vlan`, `not vlan and tcp`, `ip and vlan`,
+  `tcp and vlan 100` emit `ldb [0xfffff030]` (VLAN_TAG_PRESENT) and, for a VLAN
+  id, `ldh [0xfffff02c]` (VLAN_TAG). Each also keeps an in-band fallback (TPID
+  0x8100/0x88a8/0x9100 at offset 12) and keeps offsets right with scratch words
+  (X = 0 for a metadata tag, 4 for an in-band tag), so only the outermost tag
+  is read from metadata. `inbound`/`outbound` emit `ldh [0xfffff004]`
+  (PKTTYPE, == PACKET_OUTGOING) on Ethernet; `ifindex 2` emits
+  `ld [0xfffff008]` (IFINDEX). On LINUX_SLL and LINUX_SLL2 the same filters read
+  the in-band header (pkttype at offset 0 / 10, ifindex at offset 4 of SLL2)
+  and emit no extension. Note libpcap uses BYTE and HALFWORD sized ancillary
+  loads: the kernel accepts every size for k >= SKF_AD_OFF (bpf_anc_helper and
+  convert_bpf_extensions switch on k only).
+- libpcap 1.10.3 rejects, so there is no fixture: `mark`, `cpu` (syntax error),
+  `rnr` (PF only), `vlan` on SLL/SLL2 ("no VLAN support"). gen.sh asserts the
+  rejections (`#reject` lines of filters.list).
+- Frames: `frames.py` builds `pcap/vlan_frames.pcap` (16 frames, in-band
+  802.1Q/802.1ad tagged: VIDs 0/5/100/200/4095, PCP/DEI bits, IPv4 TCP/UDP,
+  IPv6, QinQ in three TPID combinations, untagged IPv4/IPv6/ARP, two
+  snaplen-truncated frames) and `pcap/vlan_frames.txt`, a hexdump. Nothing was
+  captured; MACs are 02:00:00:..., addresses 10/8 and 2001:db8::/32,
+  checksums zero, timestamps fixed.
+- Oracle for the vlan filters: macOS tcpdump 4.99.1 / libpcap 1.10.1 (Apple)
+  runs the same expressions on the TAGGED frames (in-band path only), with
+  TZ=UTC and matches mapped to frame numbers by timestamp as in `testdata/gen.sh`
+  (`golden/<name>__vlan_frames.golden`). Linux delivers the same frame with the
+  outermost tag stripped into skb metadata (and skb->len 4 smaller); inner QinQ
+  tags stay in the data. The test converts each tagged frame that way
+  (`RunMeta` with Metadata{Protocol, VLANPresent, VLANTag, VLANProto}) and also
+  runs the tagged frame with zero metadata through the same bytecode (the
+  in-band fallback); both must equal the golden. They do for all 16 frames and
+  10 filters. Truncated frames are only cut after the headers or inside the
+  TCP header, because a live socket never sees a frame cut inside a tag.
+- No golden for `ip and vlan`, `tcp and vlan 100` (macOS libpcap rejects them as
+  matching nothing), nor for inbound/outbound/ifindex/SLL: these are "semantic"
+  vectors in the test, derived from kernel semantics (skb->pkt_type,
+  net_device ifindex) and libpcap's code generator, not an external oracle.
+- Known libpcap quirk visible in the goldens: `not vlan and tcp` matches nothing
+  (libpcap applies the vlan offset shift to the later `tcp`), in both macOS and
+  Linux bytecode.

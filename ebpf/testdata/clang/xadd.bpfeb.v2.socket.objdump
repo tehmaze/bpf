@@ -1,0 +1,13 @@
+
+xadd.bpfeb.v2.o:	file format elf64-bpf
+
+Disassembly of section socket:
+
+0000000000000000 <xadd>:
+       0:	r1 = 0x1
+       1:	r2 = 0x0 ll
+       3:	lock *(u64 *)(r2 + 0x0) += r1
+       4:	r1 = 0x1234
+       5:	lock *(u64 *)(r2 + 0x0) += r1
+       6:	r0 = 0x0
+       7:	exit

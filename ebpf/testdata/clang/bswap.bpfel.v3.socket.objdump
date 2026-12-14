@@ -1,0 +1,23 @@
+
+bswap.bpfel.v3.o:	file format elf64-bpf
+
+Disassembly of section socket:
+
+0000000000000000 <bswap>:
+       0:	r1 = 0x0 ll
+       2:	w2 = *(u16 *)(r1 + 0x0)
+       3:	r2 = be16 r2
+       4:	r3 = 0x0 ll
+       6:	w0 = *(u32 *)(r3 + 0x0)
+       7:	r0 = be32 r0
+       8:	w0 += w2
+       9:	r2 = 0x0 ll
+      11:	r2 = *(u64 *)(r2 + 0x0)
+      12:	r2 = be64 r2
+      13:	w0 += w2
+      14:	w1 = *(u16 *)(r1 + 0x0)
+      15:	w1 += 0x1
+      16:	w1 ^= 0x300
+      17:	r1 = be16 r1
+      18:	w0 += w1
+      19:	exit

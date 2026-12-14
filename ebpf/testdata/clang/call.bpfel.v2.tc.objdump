@@ -1,0 +1,13 @@
+
+call.bpfel.v2.o:	file format elf64-bpf
+
+Disassembly of section tc:
+
+0000000000000000 <other>:
+       0:	r1 = 0x1
+       1:	call 0x7
+       2:	r6 = r0
+       3:	r1 = 0x2
+       4:	call -0x1
+       5:	r0 += r6
+       6:	exit

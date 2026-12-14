@@ -1,0 +1,132 @@
+
+branch.bpfeb.v4.o:	file format elf64-bpf
+
+Disassembly of section socket:
+
+0000000000000000 <branch>:
+       0:	r1 = 0x0 ll
+       2:	r2 = *(u64 *)(r1 + 0x0)
+       3:	r3 = *(u64 *)(r1 + 0x0)
+       4:	r3 += 0x1
+       5:	w4 = 0x1
+       6:	if r2 == r3 goto +0x1 <L0>
+       7:	w4 = 0x2
+<L0>:
+       8:	w0 = 0x7
+       9:	if r2 > r3 goto +0x1 <L1>
+      10:	w0 = 0x4
+<L1>:
+      11:	w1 = 0x0
+      12:	w5 = 0x0
+      13:	if r2 < r3 goto +0x1 <L2>
+      14:	w5 = w0
+<L2>:
+      15:	w0 = 0xb
+      16:	if r2 < r3 goto +0x1 <L3>
+      17:	w0 = 0x6
+<L3>:
+      18:	w5 += w4
+      19:	w4 = 0x0
+      20:	if r2 > r3 goto +0x1 <L4>
+      21:	w4 = w0
+<L4>:
+      22:	w5 += w4
+      23:	r0 = 0x0 ll
+      25:	r4 = *(u64 *)(r0 + 0x0)
+      26:	r6 = *(u64 *)(r0 + 0x0)
+      27:	w7 = 0x8
+      28:	if r4 s> r6 goto +0x1 <L5>
+      29:	w7 = 0x9
+<L5>:
+      30:	r6 += 0x1
+      31:	w0 = w5
+      32:	w0 += 0x7
+      33:	if r4 s> r6 goto +0x1 <L6>
+      34:	w0 = w5
+<L6>:
+      35:	w0 += w7
+      36:	if r4 s> r6 goto +0x1 <L7>
+      37:	w0 += 0xa
+<L7>:
+      38:	r3 &= r2
+      39:	if r3 == 0x0 goto +0x1 <L8>
+      40:	w0 += 0xb
+<L8>:
+      41:	w3 = w0
+      42:	w3 += 0xc
+      43:	if r2 == 0x5 goto +0x1 <L9>
+      44:	w3 = w0
+<L9>:
+      45:	w5 = w3
+      46:	w5 += 0xd
+      47:	if r2 > 0x64 goto +0x1 <L10>
+      48:	w5 = w3
+<L10>:
+      49:	w2 = w5
+      50:	w2 += 0xe
+      51:	if r4 s< -0x3 goto +0x1 <L11>
+      52:	w2 = w5
+<L11>:
+      53:	w5 = w2
+      54:	w5 += 0xf
+      55:	if r4 s> 0x10 goto +0x1 <L12>
+      56:	w5 = w2
+<L12>:
+      57:	r3 = 0x0 ll
+      59:	w2 = *(u32 *)(r3 + 0x0)
+      60:	w3 = *(u32 *)(r3 + 0x0)
+      61:	w3 += 0x1
+      62:	w0 = 0x10
+      63:	if w2 == w3 goto +0x1 <L13>
+      64:	w0 = 0x11
+<L13>:
+      65:	w6 = 0x25
+      66:	if w2 > w3 goto +0x1 <L14>
+      67:	w6 = 0x13
+<L14>:
+      68:	w4 = 0x0
+      69:	if w2 < w3 goto +0x1 <L15>
+      70:	w4 = w6
+<L15>:
+      71:	w6 = 0x29
+      72:	if w2 < w3 goto +0x1 <L16>
+      73:	w6 = 0x15
+<L16>:
+      74:	w4 += w0
+      75:	if w2 > w3 goto +0x1 <L17>
+      76:	w1 = w6
+<L17>:
+      77:	w4 += w1
+      78:	r0 = 0x0 ll
+      80:	w1 = *(u32 *)(r0 + 0x0)
+      81:	w0 = *(u32 *)(r0 + 0x0)
+      82:	w6 = 0x17
+      83:	if w1 s> w0 goto +0x1 <L18>
+      84:	w6 = 0x18
+<L18>:
+      85:	w4 += w5
+      86:	w0 += 0x1
+      87:	w5 = w4
+      88:	w5 += 0x16
+      89:	if w1 s> w0 goto +0x1 <L19>
+      90:	w5 = w4
+<L19>:
+      91:	w5 += w6
+      92:	if w1 s> w0 goto +0x1 <L20>
+      93:	w5 += 0x19
+<L20>:
+      94:	w3 &= w2
+      95:	if w3 == 0x0 goto +0x1 <L21>
+      96:	w5 += 0x1a
+<L21>:
+      97:	w3 = w5
+      98:	w3 += 0x1b
+      99:	if w2 > 0x7 goto +0x1 <L22>
+     100:	w3 = w5
+<L22>:
+     101:	w0 = w3
+     102:	w0 += 0x1c
+     103:	if w1 s< -0x5 goto +0x1 <L23>
+     104:	w0 = w3
+<L23>:
+     105:	exit

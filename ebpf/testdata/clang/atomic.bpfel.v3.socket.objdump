@@ -1,0 +1,83 @@
+
+atomic.bpfel.v3.o:	file format elf64-bpf
+
+Disassembly of section socket:
+
+0000000000000000 <atomic>:
+       0:	r1 = 0x1
+       1:	r7 = 0x0 ll
+       3:	r1 = atomic_fetch_add((u64 *)(r7 + 0x0), r1)
+       4:	w1 = 0x2
+       5:	r3 = 0x0 ll
+       7:	w1 = atomic_fetch_add((u32 *)(r3 + 0x0), w1)
+       8:	r1 = 0x3
+       9:	r1 = atomic_fetch_add((u64 *)(r7 + 0x0), r1)
+      10:	w2 = 0x4
+      11:	w2 = atomic_fetch_add((u32 *)(r3 + 0x0), w2)
+      12:	*(u32 *)(r10 - 0x8) = w2
+      13:	r2 = 0x5
+      14:	r2 = xchg_64(r7 + 0x0, r2)
+      15:	*(u64 *)(r10 - 0x10) = r2
+      16:	w2 = 0x6
+      17:	w2 = xchg32_32(r3 + 0x0, w2)
+      18:	*(u32 *)(r10 - 0x18) = w2
+      19:	r2 = 0x8
+      20:	r0 = 0x7
+      21:	r0 = cmpxchg_64(r7 + 0x0, r0, r2)
+      22:	*(u64 *)(r10 - 0x20) = r0
+      23:	w2 = 0xa
+      24:	w0 = 0x9
+      25:	w0 = cmpxchg32_32(r3 + 0x0, w0, w2)
+      26:	*(u32 *)(r10 - 0x28) = w0
+      27:	r5 = 0xb
+      28:	r5 = atomic_fetch_add((u64 *)(r7 + 0x0), r5)
+      29:	r2 = 0xc
+      30:	r2 = atomic_fetch_and((u64 *)(r7 + 0x0), r2)
+      31:	*(u64 *)(r10 - 0x30) = r2
+      32:	r9 = 0xd
+      33:	r9 = atomic_fetch_or((u64 *)(r7 + 0x0), r9)
+      34:	r2 = 0xe
+      35:	r2 = atomic_fetch_xor((u64 *)(r7 + 0x0), r2)
+      36:	*(u64 *)(r10 - 0x38) = r2
+      37:	w6 = 0xf
+      38:	w6 = atomic_fetch_and((u32 *)(r3 + 0x0), w6)
+      39:	w0 = 0x10
+      40:	w0 = atomic_fetch_or((u32 *)(r3 + 0x0), w0)
+      41:	w2 = 0x11
+      42:	w2 = atomic_fetch_xor((u32 *)(r3 + 0x0), w2)
+      43:	r4 = 0x12
+      44:	r4 = xchg_64(r7 + 0x0, r4)
+      45:	r8 = 0x13
+      46:	r8 = atomic_fetch_and((u64 *)(r7 + 0x0), r8)
+      47:	r8 = 0x14
+      48:	r8 = atomic_fetch_or((u64 *)(r7 + 0x0), r8)
+      49:	r8 = 0x15
+      50:	r8 = atomic_fetch_xor((u64 *)(r7 + 0x0), r8)
+      51:	w7 = 0x16
+      52:	w7 = atomic_fetch_and((u32 *)(r3 + 0x0), w7)
+      53:	w7 = 0x17
+      54:	w7 = atomic_fetch_or((u32 *)(r3 + 0x0), w7)
+      55:	w7 = 0x18
+      56:	w7 = atomic_fetch_xor((u32 *)(r3 + 0x0), w7)
+      57:	w3 = *(u32 *)(r10 - 0x8)
+      58:	w1 += w3
+      59:	r3 = *(u64 *)(r10 - 0x10)
+      60:	w1 += w3
+      61:	w3 = *(u32 *)(r10 - 0x18)
+      62:	w1 += w3
+      63:	r3 = *(u64 *)(r10 - 0x20)
+      64:	w1 += w3
+      65:	w1 += w5
+      66:	w3 = *(u32 *)(r10 - 0x28)
+      67:	w1 += w3
+      68:	r3 = *(u64 *)(r10 - 0x30)
+      69:	w1 += w3
+      70:	w1 += w9
+      71:	r3 = *(u64 *)(r10 - 0x38)
+      72:	w1 += w3
+      73:	w1 += w6
+      74:	w1 += w0
+      75:	w1 += w2
+      76:	w1 += w4
+      77:	w0 = w1
+      78:	exit

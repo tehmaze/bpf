@@ -1,0 +1,24 @@
+
+call.bpfel.v1.o:	file format elf64-bpf
+
+Disassembly of section socket:
+
+0000000000000000 <call>:
+       0:	r6 = r1
+       1:	r1 = 0x2a
+       2:	call 0x7
+       3:	r7 = r0
+       4:	r1 = r6
+       5:	r2 = 0x1
+       6:	r3 = 0x2
+       7:	call 0x1
+       8:	r6 = r0
+       9:	r6 += r7
+      10:	r1 = r6
+      11:	call -0x1
+      12:	r6 += r0
+      13:	r1 = r6
+      14:	r2 = 0x1
+      15:	r3 = 0x2
+      16:	call 0x9
+      17:	exit

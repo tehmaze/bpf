@@ -1,0 +1,23 @@
+
+call.bpfeb.v3.o:	file format elf64-bpf
+
+Disassembly of section .text:
+
+0000000000000000 <twice>:
+       0:	r2 = 0x0 ll
+       2:	r3 = *(u64 *)(r2 + 0x0)
+       3:	r2 = r1
+       4:	call 0x5
+       5:	r6 = r0
+       6:	w1 = 0x3
+       7:	call 0x7
+       8:	r0 += r6
+       9:	exit
+
+0000000000000050 <add3>:
+      10:	r0 = r2
+      11:	r2 = 0x0 ll
+      13:	*(u64 *)(r2 + 0x0) = r1
+      14:	r0 += r1
+      15:	r0 += r3
+      16:	exit

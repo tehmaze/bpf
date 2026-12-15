@@ -26,9 +26,9 @@
 //
 // # Unknown
 //
-// [Unknown] is a state of its own, not a polite no: a feature that nobody
-// measured, or whose measurement was inconclusive. The consumers decide what
-// to do with it; the sets themselves never turn it into an answer.
+// [Unknown] is a state of its own: a feature that nobody measured, or whose
+// measurement was inconclusive. The consumers decide what to do with it; the
+// sets themselves never turn it into an answer.
 // [Intersect] follows the rule "absent if any set says absent, else unknown if
 // any set says unknown, else present", which answers "runs on all of these".
 // [Set.Diff] lists what two sets answer differently.

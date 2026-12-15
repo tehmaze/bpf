@@ -92,6 +92,10 @@ func buildMap(d testelf.MapDef) (m maps.Map, note string) {
 		note = "definition error, substituted by array"
 	case d.Type == mapProgArray:
 		return maps.NewProgArray(entries), ""
+	case len(d.JumpTable) > 0:
+		// A gotox jump table: entries are instruction slots of the linked
+		// program, as testelf rebased them.
+		return maps.NewInsnArray(d.JumpTable...), ""
 	case arrayLike[d.Type] && vsize > 0:
 		note = ""
 	case hashLike[d.Type] && d.KeySize > 0 && vsize > 0:

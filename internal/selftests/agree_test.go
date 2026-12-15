@@ -206,9 +206,9 @@ func TestEvaluateOutcomes(t *testing.T) {
 			verify: FalseReject, category: "helper-unsupported", retval: RetvalUnsupportedHelper, rcat: "helper-unsupported",
 		},
 		{
-			name:   "an opcode we lack is a false reject",
+			name:   "may_goto, which ebpf learned for the 7.3 corpus, is accepted",
 			c:      caseOf([]ebpf.Instruction{{Op: 0xe5}, ebpf.Mov64Imm(ebpf.R0, 1), exit}, success),
-			verify: FalseReject, category: "isa-may-goto",
+			verify: AgreeAccept,
 		},
 		{
 			name: "reading through the context needs a context",
@@ -248,14 +248,14 @@ func TestEvaluateOutcomes(t *testing.T) {
 			verify: AgreeAccept, retval: RetvalNeedsCtx, rcat: "ctx-non-null",
 		},
 		{
-			name: "a negative legacy load offset is not supported by the interpreter",
+			name: "a negative legacy load offset reads relative to the link layer",
 			c: caseOf([]ebpf.Instruction{
 				ebpf.Mov64Imm(ebpf.R7, 1),
 				ebpf.LdIndW(ebpf.R7, -0x200000),
 				ebpf.Mov64Reg(ebpf.R0, ebpf.R7),
 				exit,
 			}, success, retval("1")),
-			verify: AgreeAccept, retval: RetvalMismatch, rcat: "ld-negative-offset",
+			verify: AgreeAccept, retval: RetvalMatch,
 		},
 		{
 			name: "the packet is 64 zero bytes",

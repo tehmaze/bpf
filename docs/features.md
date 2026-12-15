@@ -1,0 +1,124 @@
+# Features
+
+This page lists what each package of `github.com/tehmaze/bpf` provides. The
+[README](../README.md) has the overview and short examples.
+
+The root package `bpf` has no dependencies. It holds the types the other
+packages share: the sentinel errors, `*InstructionError` with the failing
+program counter, and `KernelVersion`.
+
+## `cbpf`: classic BPF
+
+- `Decode`, `Encode` (either byte order) and `ParseDD` for `tcpdump -dd` text.
+- `Validate`: the kernel's `bpf_check_classic` rules (program length, opcodes,
+  forward jumps in range, scratch memory index, constant division by zero,
+  constant shifts, scratch words read before written, ancillary load numbers,
+  final return).
+- `VM` (`Run`, `RunPacket`, `RunMeta`): immutable, safe for concurrent use,
+  `Run` does not allocate (checked by `TestRunZeroAllocs`).
+- All Linux ancillary loads (`SKF_AD_*`) through `Metadata`: protocol, packet
+  type, interface index, mark, queue, hardware type, RX hash, CPU, VLAN tag,
+  tag present, TPID, payload offset, netlink attributes, random, XOR X.
+  Negative `SKF_LL_OFF` and `SKF_NET_OFF` offsets.
+- Fixed-size contexts (`WithContext`): loads in a given byte order, `LEN`
+  is the context size, out-of-context loads rejected; extra checks with
+  `WithValidator`.
+- `Assembler`: labels, forward jumps with automatic trampolines beyond 255
+  instructions, every `JumpTest`, collected `*AsmError`s; compared with the
+  kernel's `bpf_asm`.
+- `Accept` and `Drop`, the return instructions that keep the whole packet and
+  drop it.
+
+## `ebpf`: extended BPF
+
+- `Decode`/`Encode` that round-trip every input exactly, including unknown
+  opcodes; `Instruction.String()` in LLVM syntax.
+- All instruction classes of the instruction set up to the v4 CPU level: ALU and
+  ALU64 (including signed division, sign-extending moves and loads, byte
+  swaps), JMP and JMP32, `gotol`, atomics (add, or, and, xor, fetch variants,
+  xchg, cmpxchg), LD_IMM64 with map pseudo sources, legacy `LD_ABS`/`LD_IND`,
+  bpf-to-bpf calls.
+- `Verify`: structural verifier (see Limitations).
+- Bounds-checked memory model; per-run instruction limit (default 1,000,000);
+  at most 8 call frames of 512 bytes each.
+- Helpers: map lookup, update and delete, `ktime_get_ns`, `trace_printk`,
+  `get_prandom_u32`, `get_smp_processor_id`, `tail_call`, `get_current_pid_tgid`;
+  custom helpers via `HelperSet.Register`; `Call.Bytes`, `CString`, `Map`,
+  `MapValue`, `Exit` for helper authors.
+- `VM` is immutable and safe for concurrent use.
+
+## `ebpf/maps`: array, hash and program array maps
+
+- `Array`, `Hash`, `ProgArray` behind a common `Map` interface, with the
+  kernel's update flags (`UpdateAny`, `UpdateNoExist`, `UpdateExist`) and
+  error conditions, and `Errno` to map errors to Linux errno values.
+- Safe for concurrent use; `Array.All` and `Hash.All` iterate with `iter.Seq2`.
+- `Type` names the kernel map types, but only the three above are implemented.
+
+## `seccomp`: filters, policies, compiler and decompiler
+
+- `Filter` (`NewFilter`, `Run`): the seccomp VM over `Data`
+  (`struct seccomp_data`) in the target's byte order; `Run` does not
+  allocate. `ValidateFilter` applies `seccomp_check_filter`. `Action` has the
+  `SECCOMP_RET_*` values, masks and `Kind`/`Data` helpers.
+- `Policy`: a default action, a bad-architecture action, architectures, and
+  per-syscall `Rule`s with argument conditions (`Op`: NE, LT, LE, EQ, GE,
+  GT, masked EQ) over all 64 bits or, with `Cond.Width`, the low 32.
+  `Rule.Arches` limits a rule to some of the policy's architectures. When
+  several rules match, the most restrictive action wins.
+- `Policy.Compile` / `CompileWith` produce classic BPF that passes
+  `ValidateFilter`: architecture dispatch (x86_64 and x32 share an audit
+  value and are told apart by the x32 bit), a binary search on the syscall
+  number, exact 64-bit comparisons from 32-bit words, and `JA` trampolines
+  for jumps longer than 255 instructions.
+- `Policy.Evaluate`: a pure-Go reference evaluator of the same semantics.
+- `Decompile`: recovers a `Policy` from a seccomp program, including
+  libseccomp output, by symbolic execution. Programs that use constructs a
+  `Policy` cannot express fail with `ErrNotRepresentable`.
+- `ParseOCI` / `MarshalOCI` (runtime-spec `LinuxSeccomp`) and `ParseDocker`
+  (moby profiles with `archMap`, capability and kernel-version
+  includes/excludes).
+- Syscall tables generated from Linux v6.12 for x86_64, x32, i386, aarch64,
+  arm and riscv64 (`Arch.Syscall`, `Arch.SyscallName`, `Arch.Syscalls`),
+  with the release that introduced each call since v4.19
+  (`Arch.SyscallSince`, `Arch.SyscallsAt`).
+- libseccomp compatibility: on i386, socket and SysV IPC calls also match
+  their `socketcall`/`ipc` multiplexed forms, and conditional rules on them
+  are rejected with `ErrMultiplexedConds` unless `CompileOptions.Multiplexed`
+  says otherwise; on 32-bit ABIs (i386, arm, x32) only the low 32 bits of
+  arguments are compared; nr -1 is native on an x86_64-only filter.
+
+## Limitations
+
+- No ELF loader and no tcpdump-expression (pcap filter) compiler in the
+  public API. Obtain cBPF bytecode from `tcpdump -dd` or libpcap, or build
+  it with `cbpf.Assembler`; for eBPF, build it with `ebpf.Assembler` or
+  extract the instructions yourself and pass them to `ebpf.Decode`. The ELF
+  loader and the text assembler used by the tests are internal packages
+  (`internal/testelf`, `internal/testasm`).
+- No BTF: `PseudoBTFID` loads are not supported, and kfunc calls are
+  rejected.
+- The eBPF verifier is structural only. It does no type, range or
+  reachability tracking and accepts loops and back edges, so a program the
+  kernel would refuse may run here, and a program `Verify` accepts can still
+  fail at run time. Memory safety rests on run-time bounds checks and the
+  instruction limit.
+- The eBPF guest is little endian regardless of the host. Big-endian bytecode
+  can be decoded and disassembled (the clang fixtures cover `bpfeb`), but
+  memory accesses are little endian.
+- Only the array, hash and program array map types are implemented, and
+  tail calls follow only `*ebpf.VM` entries.
+- There are only the nine helpers listed above; `get_smp_processor_id` and
+  `get_current_pid_tgid` always return 0.
+- The built-in payload-offset dissector for `SKF_AD_PAY_OFFSET` does not parse
+  tunnels, MPLS or PPPoE; set `Metadata.PayloadOffset` to override it.
+- `ErrRegionLimit`: one run can map at most 256 distinct map values.
+- `seccomp` syscall numbers come from Linux v6.12, and introduction
+  versions are recorded from v4.19 to v6.12 only: calls older than v4.19
+  report v4.19.
+- `Decompile` checks that rules shared across architectures agree by testing
+  probe values, which is not a proof. A decompiled policy of overlapping
+  rules can exceed 4096 instructions when recompiled.
+- The seccomp compiler does not reorder or merge rules for size the way
+  libseccomp's optimiser does; the Docker default profile compiles to 653
+  instructions for x86_64.

@@ -37,14 +37,16 @@ type httpFetcher struct {
 
 // politeGap is the pause kept between two requests to the snapshot services,
 // which rate-limit clients that hammer them.
-const politeGap = 400 * time.Millisecond
+var politeGap = 400 * time.Millisecond
 
 // maxAttempts is how often a download is tried; the wait between attempts
-// doubles from retryBase, or follows the server's Retry-After.
-const (
-	maxAttempts = 5
-	retryBase   = 2 * time.Second
-	retryCap    = 60 * time.Second
+// doubles from retryBase, or follows the server's Retry-After. They are
+// variables so tests can shorten the waits.
+const maxAttempts = 5
+
+var (
+	retryBase = 2 * time.Second
+	retryCap  = 60 * time.Second
 )
 
 var _ distro.Fetcher = (*httpFetcher)(nil)

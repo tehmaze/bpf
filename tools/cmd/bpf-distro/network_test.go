@@ -41,6 +41,9 @@ func firstOfEachSource(t *testing.T) map[string]distro.Entry {
 	first := map[string]distro.Entry{}
 	for _, p := range m.Profiles() {
 		e := m.Profile(p)[0]
+		if isDebSource(e.Source) {
+			continue // TestNetworkDeb... in deb_network_test.go
+		}
 		if _, ok := first[e.Source]; !ok {
 			first[e.Source] = e
 		}
@@ -135,7 +138,7 @@ func TestNetworkEveryProfileFetchesAndBoots(t *testing.T) {
 				t.Fatalf("fetch: exit %d\n%s%s", code, out, errb)
 			}
 			e, out, errb = networkEnv(t)
-			if code := e.run(ctx, []string{"boot", "-cache", cache, "-out", t.TempDir(), "-timeout", "10m", p}); code != exitOK {
+			if code := e.run(ctx, []string{"boot", "-cache", cache, "-out", t.TempDir(), "-timeout", "5m", p}); code != exitOK {
 				t.Fatalf("boot: exit %d\n%s%s", code, out, errb)
 			}
 			t.Log(strings.TrimSpace(out.String()))

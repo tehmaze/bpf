@@ -17,6 +17,11 @@
 //     repomd.xml and primary.xml parsers ([ParseRepomd], [ParsePrimary]),
 //     rpmvercmp ([CompareRPM]) and [RPMResolver] for AlmaLinux, Rocky, CentOS
 //     Stream and Oracle Linux (RHCK, UEK7 and UEK8);
+//   - the deb family: the ar reader ([ArReader]) and [WalkDeb] over a .deb's
+//     tar archives, deb822, Packages and Release parsers ([ParsePackages],
+//     [ParseDebRelease]), dpkg's version order ([CompareDeb]), [DebExtractor],
+//     [DebianResolver] (snapshot.debian.org, Debian 12 and 13) and
+//     [UbuntuResolver] (Launchpad and snapshot.ubuntu.com, GA and HWE);
 //   - the checks on what comes out: [BzImageRelease] reads the version string
 //     of a bzImage, [ParseConfig] and [CheckBoot] read the packaged kernel
 //     config and say whether our initramfs boot can work, and [Facts] picks

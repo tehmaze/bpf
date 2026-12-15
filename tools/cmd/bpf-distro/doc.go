@@ -19,6 +19,11 @@
 //	boot       boot the extracted kernels in qemu and report the guest init's
 //	           answer
 //
+// The sources are the RPM family's (almalinux, rocky, centos, oracle) and the
+// deb family's: debian, through snapshot.debian.org, and launchpad, for Ubuntu.
+// The snapshot services rate-limit, so downloads are paced and retried with
+// backoff, and every download lands in the content-addressed cache.
+//
 // Profiles default to every profile in the manifest. A package is never used
 // before its sha256 matches the manifest; the cache keeps files under their
 // sha256, so a hit is its own proof.

@@ -27,7 +27,7 @@ func (e *env) cmdBoot(ctx context.Context, args []string) int {
 	accel := fs.String("accel", "auto", "accelerator: auto, kvm or tcg")
 	mem := fs.String("mem", "1G", "guest memory")
 	cpus := fs.Int("cpus", 2, "guest CPUs")
-	timeout := fs.Duration("timeout", 15*time.Minute, "limit per kernel, boot included")
+	timeout := fs.Duration("timeout", 5*time.Minute, "limit per kernel, boot included: a kernel that hangs fails after this long")
 	out := fs.String("out", "build/distro-boot", "directory for console logs")
 	initBin := fs.String("init-binary", "", "static linux/amd64 guest init (default: built from the library module)")
 	guestBin := fs.String("test-binary", "", "static linux/amd64 guest program (default: built from this module)")

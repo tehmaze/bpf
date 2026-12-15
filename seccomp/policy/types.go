@@ -171,13 +171,41 @@ type Rule struct {
 	// ArgMessage is the message of Trace, 0..65535.
 	ArgMessage string
 
+	// MatchArgs are conditions on the arguments of the call. They are
+	// ANDed; a rule without them applies to every call of its syscalls.
+	MatchArgs []MatchArg
+
 	// Architectures limits the rule to these architectures.
 	Architectures []string
 
-	hasMatchArgs bool
-
 	pos Pos
 	at  string
+}
+
+// MatchArg is one entry of a rule's matchArgs: a condition on one argument
+// of a system call, in the shape of Tetragon's ArgSelector.
+type MatchArg struct {
+	// Index is the argument position, 0 to 5.
+	Index int
+
+	// Operator is Equal, NotEqual, GreaterThan, LessThan, GreaterEqual,
+	// LessEqual, InRange, NotInRange, Mask, AllBitsSet, NoBitsSet or
+	// MaskedEqual.
+	Operator string
+
+	// Values are the operands as written: integers, symbolic constants such
+	// as AF_INET, "|"-joined lists of them, and for InRange and NotInRange
+	// "min:max" pairs.
+	Values []string
+
+	// Mask is the mask of MaskedEqual.
+	Mask string
+
+	// Width is 32 or 64, or 0 for the declared width of the argument.
+	Width int
+
+	hasIndex bool
+	at       string
 }
 
 // Runtime is the OCI pass-through of spec.runtime.

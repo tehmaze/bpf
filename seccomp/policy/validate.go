@@ -427,6 +427,94 @@ func (c *checker) rules() {
 				c.diag(SeverityError, CodeArch, fmt.Sprintf("%s.architectures[%d]", base, j), r.Name, "unknown architecture %q (known: %s)", a, archList())
 			}
 		}
+
+		c.matchArgs(r)
+	}
+}
+
+// ruleArches are the architectures a rule applies to: those of the target
+// that its architectures field names, or all of them.
+func (c *checker) ruleArches(r *Rule) []seccomp.Arch {
+	if len(r.Architectures) == 0 {
+		return c.t.arches
+	}
+
+	var out []seccomp.Arch
+
+	for _, n := range r.Architectures {
+		a, err := seccomp.ParseArch(n)
+		if err == nil && slices.Contains(c.t.arches, a) && !slices.Contains(out, a) {
+			out = append(out, a)
+		}
+	}
+
+	return out
+}
+
+// matchArgs validates the conditions of a rule: each entry on its own, then
+// what they mean for every call and architecture the rule applies to.
+func (c *checker) matchArgs(r *Rule) {
+	if len(r.MatchArgs) == 0 {
+		return
+	}
+
+	shapeOK := true
+
+	for j := range r.MatchArgs {
+		e := &r.MatchArgs[j]
+
+		for _, p := range entryShape(e) {
+			shapeOK = false
+
+			c.diag(SeverityError, p.code, e.at+p.path, r.Name, "%s", p.msg)
+		}
+	}
+
+	if !shapeOK || len(r.Syscalls) == 0 {
+		return
+	}
+
+	ex := &expander{user: c.user, systemd: c.sdRelease}
+	names := ex.eval(r.Syscalls, true)
+
+	type key struct{ path, msg string }
+
+	seen := map[key]bool{}
+	muxed := map[string]bool{}
+
+	for _, a := range c.ruleArches(r) {
+		for _, name := range sortedKeys(names) {
+			if !presentOn(a, name, names[name], c.t.kernel) {
+				continue
+			}
+
+			if _, bad := multiplexed[name]; bad && a == seccomp.ArchI386 {
+				muxed[name] = true
+			}
+
+			_, probs := lowerMatchArgs(r.MatchArgs, a, name)
+			for _, p := range probs {
+				k := key{p.path, p.msg}
+				if seen[k] {
+					continue
+				}
+
+				seen[k] = true
+
+				c.diag(SeverityError, p.code, r.at+"."+p.path, r.Name, "%s", p.msg)
+			}
+		}
+	}
+
+	if len(muxed) > 0 {
+		var calls []string
+		for _, n := range sortedKeys(muxed) {
+			calls = append(calls, n+" (through "+multiplexed[n]+")")
+		}
+
+		c.diag(SeverityError, CodeMultiplexed, r.at+".matchArgs", r.Name,
+			"i386 passes the arguments of %s behind a pointer, where a filter cannot test them; limit the rule to the other architectures with architectures: [x86_64, x32, aarch64, arm, riscv64]",
+			listCalls(calls))
 	}
 }
 

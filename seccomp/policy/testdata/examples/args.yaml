@@ -1,0 +1,139 @@
+# One rule for each operator of matchArgs, on calls that take the argument it
+# tests: the policy whose OCI output libseccomp judges (oracle 2) for argument
+# conditions, on 64-bit and 32-bit ABIs. The constants differ per architecture
+# (O_DIRECTORY), so the OCI output is per ABI.
+# yaml-language-server: $schema=https://tehmaze.github.io/bpf/schema/seccomppolicy.v1alpha1.json
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: args
+spec:
+  defaultAction: Allow
+  rules:
+    # Equal, with the default width of an int: 32 bits.
+    - name: equal
+      syscalls: [fcntl]
+      matchArgs:
+        - index: 1
+          operator: Equal
+          values: [F_SETLEASE, F_GETLEASE, 1032]
+      action: Errno
+      argError: EACCES
+
+    # NotEqual: the whole register, so that garbage does not get past.
+    - name: not-equal
+      syscalls: [personality]
+      matchArgs:
+        - index: 0
+          operator: NotEqual
+          values: [PER_LINUX]
+          width: 64
+      action: Errno
+      argError: EPERM
+
+    - name: ordering
+      syscalls: [prlimit64]
+      matchArgs:
+        - index: 1
+          operator: GreaterThan
+          values: [6]
+          width: 64
+      action: Errno
+      argError: EINVAL
+
+    - name: ordering-inclusive
+      syscalls: [setpriority]
+      matchArgs:
+        - index: 0
+          operator: LessEqual
+          values: [0]
+          width: 64
+        - index: 2
+          operator: GreaterEqual
+          values: [-5]
+          width: 64
+      action: Errno
+      argError: EPERM
+
+    - name: in-range
+      syscalls: [setsockopt]
+      matchArgs:
+        - index: 1
+          operator: InRange
+          values: ["1:2", "8:9"]
+          width: 64
+      action: Errno
+      argError: ENOPROTOOPT
+      architectures: [x86_64, x32, aarch64, arm, riscv64]
+
+    - name: not-in-range
+      syscalls: [ioctl]
+      matchArgs:
+        - index: 1
+          operator: NotInRange
+          values: ["0x5400:0x54ff"]
+          width: 64
+      action: Errno
+      argError: ENOTTY
+
+    # Mask: any bit of the flags is set.
+    - name: any-bit
+      syscalls: [mprotect]
+      matchArgs:
+        - index: 2
+          operator: Mask
+          values: [PROT_EXEC]
+      action: Errno
+      argError: EPERM
+
+    - name: all-bits
+      syscalls: [mmap]
+      matchArgs:
+        - index: 2
+          operator: AllBitsSet
+          values: [PROT_WRITE, PROT_EXEC]
+      action: Errno
+      argError: EPERM
+
+    - name: no-bits
+      syscalls: [fchmodat]
+      matchArgs:
+        - index: 2
+          operator: NoBitsSet
+          values: [S_ISUID, S_ISGID]
+      action: Log
+
+    - name: masked-equal
+      syscalls: [openat]
+      matchArgs:
+        - index: 2
+          operator: MaskedEqual
+          mask: O_ACCMODE|O_CREAT
+          values: [O_RDONLY, "O_WRONLY|O_CREAT"]
+      action: Errno
+      argError: EACCES
+
+    # Arguments of one rule are ANDed; the constant differs per architecture.
+    # Only the architectures that have open (aarch64 and riscv64 have openat
+    # only) get it.
+    - name: directory-and-flags
+      syscalls: [open]
+      matchArgs:
+        - index: 1
+          operator: AllBitsSet
+          values: [O_DIRECTORY]
+        - index: 2
+          operator: NoBitsSet
+          values: [S_ISVTX]
+      action: Errno
+      argError: ENOTDIR
+
+    # A less restrictive rule beside a restrictive one.
+    - name: sockets-allowed
+      syscalls: [socket]
+      matchArgs:
+        - index: 0
+          operator: Equal
+          values: [AF_UNIX, AF_INET]
+      action: Allow
+      architectures: [x86_64, x32, aarch64, arm, riscv64]

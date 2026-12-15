@@ -1,0 +1,56 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: args-lint
+spec:
+  defaultAction: Allow
+  badArchAction: KillProcess
+  rules:
+    - name: wide-deny
+      syscalls: [socket]
+      matchArgs:
+        - index: 0
+          operator: Equal
+          values: [AF_PACKET]
+          width: 64
+      action: Errno
+      argError: EAFNOSUPPORT
+      architectures: [x86_64]
+    - name: wide-notequal
+      syscalls: [socket]
+      matchArgs:
+        - index: 0
+          operator: NotEqual
+          values: [AF_UNIX, AF_INET]
+          width: 64
+      action: Errno
+      argError: EAFNOSUPPORT
+      architectures: [x86_64]
+    - name: narrow
+      syscalls: [fcntl]
+      matchArgs:
+        - index: 2
+          operator: Equal
+          values: [1]
+          width: 32
+      action: Errno
+      argError: EACCES
+    - name: dominated
+      syscalls: [read]
+      matchArgs:
+        - index: 0
+          operator: Equal
+          values: [1]
+      action: Errno
+      argError: EACCES
+    - syscalls: [read]
+      action: Errno
+      argError: EPERM
+    - name: never-matches
+      syscalls: [write]
+      matchArgs:
+        - index: 2
+          operator: NotInRange
+          values: ["0:0xffffffffffffffff"]
+      action: Errno
+      argError: EPERM

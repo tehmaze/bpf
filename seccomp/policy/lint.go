@@ -2,6 +2,7 @@ package policy
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/tehmaze/bpf/seccomp"
@@ -137,6 +138,8 @@ func (c *checker) lintRules() {
 			}
 		}
 
+		c.lintArgs(r)
+
 		switch {
 		case tab.empty[i]:
 			c.diag(SeverityInfo, CodeAbsentAtKernel, r.at+".syscalls", r.Name, "no call of this rule exists on the target architectures at the target kernel")
@@ -167,4 +170,80 @@ func (c *checker) whyNeverWins(r *Rule) string {
 	}
 
 	return "every call it names is decided by a more restrictive rule or the default"
+}
+
+// lintArgs warns about widths that make a rule weaker than it reads: a deny
+// rule that tests more bits than the kernel reads, with an operator that the
+// bits the kernel ignores get past.
+func (c *checker) lintArgs(r *Rule) {
+	if len(r.MatchArgs) == 0 {
+		return
+	}
+
+	act, _ := buildAction(r.Action, r.ArgError, r.AllowZero, r.ArgMessage, false)
+	deny := act != seccomp.ActAllow && act != seccomp.ActLog
+
+	ex := &expander{user: c.user, systemd: c.sdRelease}
+	names := ex.eval(r.Syscalls, true)
+
+	var wide []seccomp.Arch
+
+	for _, a := range c.ruleArches(r) {
+		if !is32bit(a) {
+			wide = append(wide, a)
+		}
+	}
+
+	if len(wide) == 0 {
+		return
+	}
+
+	for _, e := range r.MatchArgs {
+		var bypass, unknown, narrow []string
+
+		for _, name := range sortedKeys(names) {
+			if !slices.ContainsFunc(wide, func(a seccomp.Arch) bool { return presentOn(a, name, names[name], c.t.kernel) }) {
+				continue
+			}
+
+			dw, known, nargs := declaredWidth(name, e.Index)
+
+			switch {
+			case !known:
+				unknown = append(unknown, name)
+
+				continue
+			case e.Index >= nargs:
+				continue
+			}
+
+			w := e.Width
+			if w == 0 {
+				w = dw
+			}
+
+			switch {
+			case deny && w == 64 && dw == 32 && slices.Contains([]string{opEqual, opLessThan, opLessEqual, opInRange}, e.Operator):
+				bypass = append(bypass, name)
+			case w == 32 && dw == 64:
+				narrow = append(narrow, name)
+			}
+		}
+
+		if len(bypass) > 0 {
+			c.diag(SeverityWarning, CodeWidthBypass, e.at, r.Name,
+				"argument %d of %s is read as 32 bits by the kernel, but this %s test of a deny rule compares 64: a caller can set the upper half, which the kernel ignores, to get past it; leave width unset",
+				e.Index, listCalls(bypass), e.Operator)
+		}
+
+		if len(narrow) > 0 {
+			c.diag(SeverityInfo, CodeWidthNarrow, e.at, r.Name,
+				"argument %d of %s is 64 bits wide in the kernel, but width: 32 tests only the lower half", e.Index, listCalls(narrow))
+		}
+
+		if len(unknown) > 0 {
+			c.diag(SeverityInfo, CodeWidthUnknown, e.at, r.Name,
+				"the width of argument %d of %s is not in the table of declared widths; it is compared as 64 bits unless width says otherwise", e.Index, listCalls(unknown))
+		}
+	}
 }

@@ -1,0 +1,5 @@
+testdata/diag/args-lint.yaml:6:3: info SP2007: effective target: architectures x86_64, x32, x86, aarch64, arm, riscv64, kernel latest, action fallback Error
+testdata/diag/args-lint.yaml:12:11: warning SP2020: argument 0 of socket is read as 32 bits by the kernel, but this Equal test of a deny rule compares 64: a caller can set the upper half, which the kernel ignores, to get past it; leave width unset (rule wide-deny)
+testdata/diag/args-lint.yaml:32:11: info SP2021: argument 2 of fcntl is 64 bits wide in the kernel, but width: 32 tests only the lower half (rule narrow)
+testdata/diag/args-lint.yaml:38:7: warning SP2001: the rule never decides a verdict: every call it names is decided by a more restrictive rule or the default (rule dominated)
+testdata/diag/args-lint.yaml:49:7: warning SP2001: the rule never decides a verdict: every call it names is decided by a more restrictive rule or the default (rule never-matches)

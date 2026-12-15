@@ -23,6 +23,8 @@ var diagCases = []struct {
 	{file: "defaults"},
 	{file: "groups"},
 	{file: "unsupported"},
+	{file: "args"},
+	{file: "args-lint", lint: true},
 	{file: "duplicates"},
 	{file: "kernel"},
 	{file: "syntax"},

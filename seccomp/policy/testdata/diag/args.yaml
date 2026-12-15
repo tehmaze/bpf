@@ -1,0 +1,80 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: args
+spec:
+  defaultAction: Allow
+  rules:
+    - name: missing-fields
+      syscalls: [socket]
+      matchArgs:
+        - values: [1]
+        - index: 0
+    - name: bad-index
+      syscalls: [socket]
+      matchArgs:
+        - index: 6
+          operator: Equal
+          values: [1]
+        - index: 3
+          operator: Equal
+          values: [1]
+      action: Errno
+      argError: EPERM
+    - name: operators
+      syscalls: [read]
+      matchArgs:
+        - index: 0
+          operator: Greater
+          values: [1]
+        - index: 0
+          operator: GreaterThan
+          values: [1, 2]
+        - index: 0
+          operator: LessThan
+          values: []
+        - index: 0
+          operator: Equal
+          values: [1]
+          mask: 0xff
+        - index: 0
+          operator: MaskedEqual
+          values: [1]
+        - index: 0
+          operator: Equal
+          values: [1]
+          width: 16
+      action: Errno
+      argError: EPERM
+    - name: values
+      syscalls: [fcntl]
+      matchArgs:
+        - index: 1
+          operator: Equal
+          values: [AF_INET, AF_INT, O_RDWR|, 0xzz, "1:2", 4294967296]
+        - index: 2
+          operator: InRange
+          values: ["5", "9:1", "AF_UNIX:AF_INET6"]
+        - index: 1
+          operator: MaskedEqual
+          mask: 0xf0
+          values: [0x01]
+        - index: 1
+          operator: Mask
+          values: [0]
+      action: Errno
+      argError: EPERM
+    - name: tetragon
+      syscalls: [read]
+      matchArgs:
+        - index: 0
+          operator: GT
+          values: [1]
+        - index: 0
+          operator: Prefix
+          values: ["/tmp"]
+        - index: 0
+          operator: Equal
+          values: 5
+      action: Errno
+      argError: EPERM

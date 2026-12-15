@@ -3,6 +3,7 @@ package policy
 import (
 	"fmt"
 	"os"
+	"strconv"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -228,28 +229,58 @@ func (d *decoder) rules(n *yaml.Node, s *Spec, path string) {
 	}
 }
 
-// matchArgs is not supported yet. It reads the operators so that a Tetragon
-// spelling gets its hint, then reports the field once.
+// matchArgs reads the entries of a rule's matchArgs. What an entry means is
+// checked by Validate; here only its shape is.
 func (d *decoder) matchArgs(n *yaml.Node, path string, r *Rule) {
-	if n.Kind == yaml.SequenceNode {
-		for i, c := range n.Content {
-			o := d.mapping(c, fmt.Sprintf("%s[%d]", path, i), "index", "operator", "values", "mask", "width")
-			if o == nil {
-				continue
-			}
+	if n.Kind != yaml.SequenceNode {
+		d.report(n, CodeStructure, "%s: expected a list", path)
 
-			op, ok := o.str("operator")
-			if !ok {
-				continue
-			}
-
-			if hint, ok := tetragonOperators[op]; ok {
-				d.report(o.get("operator"), CodeTetragon, "%s: operator %s: %s", o.at("operator"), op, hint)
-			}
-		}
+		return
 	}
 
-	d.report(n, CodeUnsupported, "%s: matchArgs is not supported yet", path)
+	d.pos[path] = d.posOf(n)
 
-	r.hasMatchArgs = true
+	for i, c := range n.Content {
+		epath := fmt.Sprintf("%s[%d]", path, i)
+
+		o := d.mapping(c, epath, "index", "operator", "values", "mask", "width")
+		if o == nil {
+			continue
+		}
+
+		a := MatchArg{at: epath}
+
+		a.Operator, _ = o.str("operator")
+		a.Mask, _ = o.str("mask")
+
+		if v := o.get("index"); v != nil {
+			if s, ok := d.scalar(v, o.at("index")); ok {
+				if n, err := strconv.Atoi(s); err != nil {
+					d.report(v, CodeStructure, "%s: expected an integer", o.at("index"))
+				} else {
+					a.Index, a.hasIndex = n, true
+				}
+			}
+		}
+
+		if v := o.get("width"); v != nil {
+			if s, ok := d.scalar(v, o.at("width")); ok {
+				if n, err := strconv.Atoi(s); err != nil {
+					d.report(v, CodeStructure, "%s: expected an integer", o.at("width"))
+				} else {
+					a.Width = n
+				}
+			}
+		}
+
+		if v := o.get("values"); v != nil {
+			if v.Kind != yaml.SequenceNode {
+				d.report(v, CodeStructure, "%s: values is always a list, such as [AF_INET]", o.at("values"))
+			} else {
+				a.Values = d.strings(v, o.at("values"))
+			}
+		}
+
+		r.MatchArgs = append(r.MatchArgs, a)
+	}
 }

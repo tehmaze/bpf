@@ -16,11 +16,10 @@ testdata/tetragon/rejected.yaml:122:18: error SP1030: unknown syscall "sys_write
 testdata/tetragon/rejected.yaml:122:31: error SP1030: invalid selector "list:net": groups are written @name: @net
 testdata/tetragon/rejected.yaml:122:43: error SP1030: unknown syscall "__x64_sys_read": syscall names are written without the kernel's prefix, such as write
 testdata/tetragon/rejected.yaml:124:7: error SP1030: spec.rules[0].matchBinaries: seccomp does not see which binary runs; compile one policy per workload
-testdata/tetragon/rejected.yaml:138:9: error SP1006: spec.rules[0].matchArgs: matchArgs is not supported yet
-testdata/tetragon/rejected.yaml:139:21: error SP1030: spec.rules[0].matchArgs[0].operator: operator GT: write GreaterThan
-testdata/tetragon/rejected.yaml:142:21: error SP1030: spec.rules[0].matchArgs[1].operator: operator LT: write LessThan
-testdata/tetragon/rejected.yaml:145:21: error SP1030: spec.rules[0].matchArgs[2].operator: operator In: write Equal
-testdata/tetragon/rejected.yaml:148:21: error SP1030: spec.rules[0].matchArgs[3].operator: operator NotIn: write NotEqual
-testdata/tetragon/rejected.yaml:151:21: error SP1030: spec.rules[0].matchArgs[4].operator: operator AnyBitSet: write Mask: it means any bit of the values is set
-testdata/tetragon/rejected.yaml:154:21: error SP1030: spec.rules[0].matchArgs[5].operator: operator DAddr: seccomp cannot read socket addresses: a filter sees register values only
-testdata/tetragon/rejected.yaml:157:21: error SP1030: spec.rules[0].matchArgs[6].operator: operator InMap: seccomp has no maps of values
+testdata/tetragon/rejected.yaml:139:21: error SP1030: operator GT: write GreaterThan
+testdata/tetragon/rejected.yaml:142:21: error SP1030: operator LT: write LessThan
+testdata/tetragon/rejected.yaml:145:21: error SP1030: operator In: write Equal
+testdata/tetragon/rejected.yaml:148:21: error SP1030: operator NotIn: write NotEqual
+testdata/tetragon/rejected.yaml:151:21: error SP1030: operator AnyBitSet: write Mask: it means any bit of the values is set
+testdata/tetragon/rejected.yaml:154:21: error SP1030: operator DAddr: seccomp cannot read socket addresses: a filter sees register values only
+testdata/tetragon/rejected.yaml:157:21: error SP1030: operator InMap: seccomp has no maps of values

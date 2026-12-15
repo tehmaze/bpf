@@ -120,6 +120,29 @@ const (
 	// CodeSystemdRelease is a systemd release without a group table.
 	CodeSystemdRelease = "SP1026"
 
+	// CodeArgsIndex is an argument index that is out of range or beyond the
+	// arguments of the call.
+	CodeArgsIndex = "SP1050"
+
+	// CodeArgsOperator is an unknown matchArgs operator, or a values or mask
+	// field that does not fit it.
+	CodeArgsOperator = "SP1051"
+
+	// CodeArgsValue is a value that is not a number or constant, does not
+	// fit the argument, or is a malformed range.
+	CodeArgsValue = "SP1052"
+
+	// CodeArgsWidth is a width other than 32 and 64.
+	CodeArgsWidth = "SP1053"
+
+	// CodeArgsTooMany is a rule whose conditions lower to more rules than
+	// the limit allows.
+	CodeArgsTooMany = "SP1054"
+
+	// CodeMultiplexed is a conditional rule on a call that i386 routes
+	// through socketcall or ipc, for a target that includes i386.
+	CodeMultiplexed = "SP1055"
+
 	// CodeTetragon is a Tetragon spelling this language does not use.
 	CodeTetragon = "SP1030"
 
@@ -164,6 +187,24 @@ const (
 	// CodeLossy reports a rule that Lossy: Strict replaced by a stricter
 	// verdict in a systemd drop-in.
 	CodeLossy = "SP2010"
+
+	// CodeWidthBypass is a deny rule that compares more of an argument than
+	// the kernel reads, so that bits the kernel ignores get past it.
+	CodeWidthBypass = "SP2020"
+
+	// CodeWidthNarrow is a width of 32 on an argument the kernel reads in
+	// full.
+	CodeWidthNarrow = "SP2021"
+
+	// CodeWidthUnknown is an argument of a call whose declared width is not
+	// in the table.
+	CodeWidthUnknown = "SP2022"
+
+	// CodeSystemdDirective reports rules that a systemd drop-in writes as
+	// one of the directives RestrictAddressFamilies=, RestrictNamespaces=,
+	// LockPersonality=, MemoryDenyWriteExecute=, RestrictSUIDSGID= or
+	// RestrictRealtime=.
+	CodeSystemdDirective = "SP2023"
 
 	// CodeSystemdNative reports rules left out of a systemd drop-in because
 	// they are for architectures the machine of the unit does not run.

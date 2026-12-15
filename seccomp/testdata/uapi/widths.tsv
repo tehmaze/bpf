@@ -1,0 +1,506 @@
+_llseek	32 64 64 64 32
+_newselect	32 64 64 64 64
+_sysctl	64
+accept	32 64 64
+accept4	32 64 64 32
+access	64 32
+acct	64
+add_key	64 64 64 64 32
+adjtimex	64
+adjtimex_time32	64
+alarm	32
+arch_prctl	32 64
+bind	32 64 32
+bpf	32 64 32
+brk	64
+cacheflush	64 64 64
+cachestat	32 64 64 32
+capget	64 64
+capset	64 64
+chdir	64
+chmod	64 32
+chown	64 32 32
+chown16	64 32 32
+chown32	64 32 32
+chroot	64
+clock_adjtime	32 64
+clock_adjtime32	32 64
+clock_adjtime64	32 64
+clock_getres	32 64
+clock_getres_time32	32 64
+clock_getres_time64	32 64
+clock_gettime	32 64
+clock_gettime32	32 64
+clock_gettime64	32 64
+clock_nanosleep	32 32 64 64
+clock_nanosleep_time32	32 32 64 64
+clock_nanosleep_time64	32 32 64 64
+clock_settime	32 64
+clock_settime32	32 64
+clock_settime64	32 64
+clone	64 64 64 64 64
+clone3	64 64
+close	32
+close_range	32 32 32
+connect	32 64 32
+copy_file_range	32 64 32 64 64 32
+creat	64 32
+delete_module	64 32
+dup	32
+dup2	32 32
+dup3	32 32 32
+epoll_create	32
+epoll_create1	32
+epoll_ctl	32 32 32 64
+epoll_pwait	32 64 32 32 64 64
+epoll_pwait2	32 64 32 64 64 64
+epoll_wait	32 64 32 32
+eventfd	32
+eventfd2	32 32
+execve	64 64 64
+execveat	32 64 64 64 32
+exit	32
+exit_group	32
+faccessat	32 64 32
+faccessat2	32 64 32 32
+fadvise64	32 64 64 32
+fadvise64_64	32 64 64 32
+fallocate	32 32 64 64
+fanotify_init	32 32
+fanotify_mark	32 32 32 32 32 64
+fchdir	32
+fchmod	32 32
+fchmodat	32 64 32
+fchmodat2	32 64 32 32
+fchown	32 32 32
+fchown16	32 32 32
+fchown32	32 32 32
+fchownat	32 64 32 32 32
+fcntl	32 32 64
+fcntl64	32 32 64
+fdatasync	32
+fgetxattr	32 64 64 64
+finit_module	32 64 32
+flistxattr	32 64 64
+flock	32 32
+fork	
+fremovexattr	32 64
+fsconfig	32 32 64 64 32
+fsetxattr	32 64 64 64 32
+fsmount	32 32 32
+fsopen	64 32
+fspick	32 64 32
+fstat	32 64
+fstat64	64 64
+fstatat64	32 64 64 32
+fstatfs	32 64
+fstatfs64	32 64 64
+fsync	32
+ftruncate	32 64
+ftruncate64	32 64
+futex	64 32 32 64 64 32
+futex_requeue	64 32 32 32
+futex_time32	64 32 32 64 64 32
+futex_time64	64 32 32 64 64 32
+futex_wait	64 64 64 32 64 32
+futex_waitv	64 32 32 64 32
+futex_wake	64 64 32 32
+futimesat	32 64 64
+futimesat_time32	32 64 64
+get_mempolicy	64 64 64 64 64
+get_robust_list	32 64 64
+get_thread_area	64
+getcpu	64 64 64
+getcwd	64 64
+getdents	32 64 32
+getdents64	32 64 32
+getegid	
+getegid16	
+getegid32	
+geteuid	
+geteuid16	
+geteuid32	
+getgid	
+getgid16	
+getgid32	
+getgroups	32 64
+getgroups16	32 64
+getgroups32	32 64
+gethostname	64 32
+getitimer	32 64
+getpeername	32 64 64
+getpgid	32
+getpgrp	
+getpid	
+getppid	
+getpriority	32 32
+getrandom	64 64 32
+getresgid	64 64 64
+getresgid16	64 64 64
+getresgid32	64 64 64
+getresuid	64 64 64
+getresuid16	64 64 64
+getresuid32	64 64 64
+getrlimit	32 64
+getrusage	32 64
+getsid	32
+getsockname	32 64 64
+getsockopt	32 32 32 64 64
+gettid	
+gettimeofday	64 64
+getuid	
+getuid16	
+getuid32	
+getxattr	64 64 64 64
+init_module	64 64 64
+inotify_add_watch	32 64 32
+inotify_init	
+inotify_init1	32
+inotify_rm_watch	32 32
+io_cancel	64 64 64
+io_destroy	64
+io_getevents	64 64 64 64 64
+io_getevents_time32	32 32 32 64 64
+io_pgetevents	64 64 64 64 64 64
+io_pgetevents_time32	64 64 64 64 64 64
+io_pgetevents_time64	64 64 64 64 64 64
+io_setup	32 64
+io_submit	64 64 64
+io_uring_enter	32 32 32 32 64 64
+io_uring_register	32 32 64 32
+io_uring_setup	32 64
+ioctl	32 32 64
+ioperm	64 64 32
+iopl	32
+ioprio_get	32 32
+ioprio_set	32 32 32
+ipc	32 32 64 64 64 64
+kcmp	32 32 32 64 64
+kexec_file_load	32 32 64 64 64
+kexec_load	64 64 64 64
+keyctl	32 64 64 64 64
+kill	32 32
+landlock_add_rule	32 32 64 32
+landlock_create_ruleset	64 64 32
+landlock_restrict_self	32 32
+lchown	64 32 32
+lchown16	64 32 32
+lchown32	64 32 32
+lgetxattr	64 64 64 64
+link	64 64
+linkat	32 64 32 64 32
+listen	32 32
+listmount	64 64 64 32
+listxattr	64 64 64
+llistxattr	64 64 64
+llseek	32 64 64 64 32
+lremovexattr	64 64
+lseek	32 64 32
+lsetxattr	64 64 64 64 32
+lsm_get_self_attr	32 64 64 32
+lsm_list_modules	64 64 32
+lsm_set_self_attr	32 64 32 32
+lstat	64 64
+lstat64	64 64
+madvise	64 64 32
+map_shadow_stack	64 64 32
+mbind	64 64 64 64 64 32
+membarrier	32 32 32
+memfd_create	64 32
+memfd_secret	32
+migrate_pages	32 64 64 64
+mincore	64 64 64
+mkdir	64 32
+mkdirat	32 64 32
+mknod	64 32 32
+mknodat	32 64 32 32
+mlock	64 64
+mlock2	64 64 32
+mlockall	32
+mmap	64 64 64 64 64 64
+mmap2	64 64 64 64 64 64
+mmap_pgoff	64 64 64 64 64 64
+modify_ldt	32 64 64
+mount	64 64 64 64 64
+mount_setattr	32 64 32 64 64
+move_mount	32 64 32 64 32
+move_pages	32 64 64 64 64 32
+mprotect	64 64 64
+mq_getsetattr	32 64 64
+mq_notify	32 64
+mq_open	64 32 32 64
+mq_timedreceive	32 64 64 64 64
+mq_timedreceive_time32	32 64 32 64 64
+mq_timedreceive_time64	32 64 64 64 64
+mq_timedsend	32 64 64 32 64
+mq_timedsend_time32	32 64 32 32 64
+mq_timedsend_time64	32 64 64 32 64
+mq_unlink	64
+mremap	64 64 64 64 64
+mseal	64 64 64
+msgctl	32 32 64
+msgget	32 32
+msgrcv	32 64 64 64 32
+msgsnd	32 64 64 32
+msync	64 64 32
+munlock	64 64
+munlockall	
+munmap	64 64
+name_to_handle_at	32 64 64 64 32
+nanosleep	64 64
+nanosleep_time32	64 64
+newfstat	32 64
+newfstatat	32 64 64 32
+newlstat	64 64
+newstat	64 64
+newuname	64
+ni_posix_timers	
+ni_syscall	
+nice	32
+old_getrlimit	32 64
+old_mmap	64
+old_msgctl	32 32 64
+old_readdir	32 64 32
+old_select	64
+old_semctl	32 32 32 64
+old_shmctl	32 32 64
+oldumount	64
+olduname	64
+open	64 32 32
+open_by_handle_at	32 64 32
+open_tree	32 64 32
+openat	32 64 32 32
+openat2	32 64 64 64
+pause	
+pciconfig_iobase	64 64 64
+pciconfig_read	64 64 64 64 64
+pciconfig_write	64 64 64 64 64
+perf_event_open	64 32 32 32 64
+personality	32
+pidfd_getfd	32 32 32
+pidfd_open	32 32
+pidfd_send_signal	32 32 64 32
+pipe	64
+pipe2	64 32
+pivot_root	64 64
+pkey_alloc	64 64
+pkey_free	32
+pkey_mprotect	64 64 64 32
+poll	64 32 32
+ppoll	64 32 64 64 64
+ppoll_time32	64 32 64 64 64
+ppoll_time64	64 32 64 64 64
+prctl	32 64 64 64 64
+pread64	32 64 64 64
+preadv	64 64 64 64 64
+preadv2	64 64 64 64 64 32
+prlimit64	32 32 64 64
+process_madvise	32 64 64 32 32
+process_mrelease	32 32
+process_vm_readv	32 64 64 64 64 64
+process_vm_writev	32 64 64 64 64 64
+pselect6	32 64 64 64 64 64
+pselect6_time32	32 64 64 64 64 64
+pselect6_time64	32 64 64 64 64 64
+ptrace	64 64 64 64
+pwrite64	32 64 64 64
+pwritev	64 64 64 64 64
+pwritev2	64 64 64 64 64 32
+quotactl	32 64 32 64
+quotactl_fd	32 32 32 64
+read	32 64 64
+readahead	32 64 64
+readlink	64 64 32
+readlinkat	32 64 64 32
+readv	64 64 64
+reboot	32 32 32 64
+recv	32 64 64 32
+recvfrom	32 64 64 32 64 64
+recvmmsg	32 64 32 32 64
+recvmmsg_time32	32 64 32 32 64
+recvmmsg_time64	32 64 32 32 64
+recvmsg	32 64 32
+remap_file_pages	64 64 64 64 64
+removexattr	64 64
+rename	64 64
+renameat	32 64 32 64
+renameat2	32 64 32 64 32
+request_key	64 64 64 32
+restart_syscall	
+riscv_flush_icache	64 64 64
+riscv_hwprobe	64 64 64 64 32
+rmdir	64
+rseq	64 32 32 32
+rt_sigaction	32 64 64 64
+rt_sigpending	64 64
+rt_sigprocmask	32 64 64 64
+rt_sigqueueinfo	32 32 64
+rt_sigreturn	
+rt_sigsuspend	64 64
+rt_sigtimedwait	64 64 64 64
+rt_sigtimedwait_time32	64 64 64 64
+rt_sigtimedwait_time64	64 64 64 64
+rt_tgsigqueueinfo	32 32 32 64
+sched_get_priority_max	32
+sched_get_priority_min	32
+sched_getaffinity	32 32 64
+sched_getattr	32 64 32 32
+sched_getparam	32 64
+sched_getscheduler	32
+sched_rr_get_interval	32 64
+sched_rr_get_interval_time32	32 64
+sched_rr_get_interval_time64	32 64
+sched_setaffinity	32 32 64
+sched_setattr	32 64 32
+sched_setparam	32 64
+sched_setscheduler	32 32 64
+sched_yield	
+seccomp	32 32 64
+select	32 64 64 64 64
+semctl	32 32 32 64
+semget	32 32 32
+semop	32 64 32
+semtimedop	32 64 32 64
+semtimedop_time32	32 64 32 64
+semtimedop_time64	32 64 32 64
+send	32 64 64 32
+sendfile	32 32 64 64
+sendfile64	32 32 64 64
+sendmmsg	32 64 32 32
+sendmsg	32 64 32
+sendto	32 64 64 32 64 32
+set_mempolicy	32 64 64
+set_mempolicy_home_node	64 64 64 64
+set_robust_list	64 64
+set_thread_area	64
+set_tid_address	64
+setdomainname	64 32
+setfsgid	32
+setfsgid16	32
+setfsgid32	32
+setfsuid	32
+setfsuid16	32
+setfsuid32	32
+setgid	32
+setgid16	32
+setgid32	32
+setgroups	32 64
+setgroups16	32 64
+setgroups32	32 64
+sethostname	64 32
+setitimer	32 64 64
+setns	32 32
+setpgid	32 32
+setpriority	32 32 32
+setregid	32 32
+setregid16	32 32
+setregid32	32 32
+setresgid	32 32 32
+setresgid16	32 32 32
+setresgid32	32 32 32
+setresuid	32 32 32
+setresuid16	32 32 32
+setresuid32	32 32 32
+setreuid	32 32
+setreuid16	32 32
+setreuid32	32 32
+setrlimit	32 64
+setsid	
+setsockopt	32 32 32 64 32
+settimeofday	64 64
+setuid	32
+setuid16	32
+setuid32	32
+setxattr	64 64 64 64 32
+sgetmask	
+shmat	32 64 32
+shmctl	32 32 64
+shmdt	64
+shmget	32 64 32
+shutdown	32 32
+sigaction	32 64 64
+sigaltstack	64 64
+signal	32 64
+signalfd	32 64 64
+signalfd4	32 64 64 32
+sigpending	64
+sigprocmask	32 64 64
+sigreturn	
+sigsuspend	64
+socket	32 32 32
+socketcall	32 64
+socketpair	32 32 32 64
+splice	32 64 32 64 64 32
+spu_create	64 32 32 32
+spu_run	32 64 64
+ssetmask	32
+stat	64 64
+stat64	64 64
+statfs	64 64
+statfs64	64 64 64
+statmount	64 64 64 32
+statx	32 64 32 32 64
+stime	64
+stime32	64
+swapoff	64
+swapon	64 32
+symlink	64 64
+symlinkat	64 32 64
+sync	
+sync_file_range	32 64 64 32
+sync_file_range2	32 32 64 64
+syncfs	32
+sysfs	32 64 64
+sysinfo	64
+syslog	32 64 32
+tee	32 32 64 32
+tgkill	32 32 32
+time	64
+time32	64
+timer_create	32 64 64
+timer_delete	32
+timer_getoverrun	32
+timer_gettime	32 64
+timer_gettime32	32 64
+timer_gettime64	32 64
+timer_settime	32 32 64 64
+timer_settime32	32 32 64 64
+timer_settime64	32 32 64 64
+timerfd_create	32 32
+timerfd_gettime	32 64
+timerfd_gettime32	32 64
+timerfd_gettime64	32 64
+timerfd_settime	32 32 64 64
+timerfd_settime32	32 32 64 64
+timerfd_settime64	32 32 64 64
+times	64
+tkill	32 32
+truncate	64 64
+truncate64	64 64
+ugetrlimit	32 64
+umask	32
+umount	64 32
+umount2	64 32
+uname	64
+unlink	64
+unlinkat	32 64 32
+unshare	64
+uretprobe	
+uselib	64
+userfaultfd	32
+ustat	32 64
+utime	64 64
+utime32	64 64
+utimensat	32 64 64 32
+utimensat_time32	32 64 64 32
+utimensat_time64	32 64 64 32
+utimes	64 64
+utimes_time32	64 64
+vfork	
+vhangup	
+vmsplice	32 64 64 32
+wait4	32 64 32 64
+waitid	32 32 64 32 64
+waitpid	32 64 32
+write	32 64 64
+writev	64 64 64

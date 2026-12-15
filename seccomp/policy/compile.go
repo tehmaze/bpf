@@ -64,13 +64,14 @@ type Source struct {
 	Pos Pos
 }
 
-// table is the verdict of the document for every system call that a rule
-// names, per architecture.
+// table is what the rules of the document decide for every system call that
+// a rule names, per architecture.
 type table struct {
 	def seccomp.Action
 
-	// verdict[arch][name] is the winning rule of that call.
-	verdict map[seccomp.Arch]map[string]winner
+	// final[arch][name] are the contributions of the rules to that call
+	// that change its verdict: see prune.
+	final map[seccomp.Arch]map[string][]contrib
 
 	// wins[i] is set when rule i decides at least one call to a verdict
 	// that is not the default.
@@ -88,9 +89,13 @@ type table struct {
 	downgraded []downgrade
 }
 
-type winner struct {
+// contrib is what one rule says about one call on one architecture: its
+// action, when the conditions hold. alts are the conditions, as lowered by
+// lowerMatchArgs; nil means the rule always applies.
+type contrib struct {
 	action seccomp.Action
 	rule   int
+	alts   [][]seccomp.Cond
 }
 
 type downgrade struct {
@@ -172,9 +177,9 @@ func (c *checker) tabulate() *table {
 	s := &d.Spec
 
 	tab := &table{
-		verdict: map[seccomp.Arch]map[string]winner{},
-		wins:    make([]bool, len(s.Rules)),
-		empty:   make([]bool, len(s.Rules)),
+		final: map[seccomp.Arch]map[string][]contrib{},
+		wins:  make([]bool, len(s.Rules)),
+		empty: make([]bool, len(s.Rules)),
 	}
 
 	def, _ := buildAction(s.DefaultAction, s.DefaultArgError, false, s.DefaultArgMessage, true)
@@ -188,20 +193,12 @@ func (c *checker) tabulate() *table {
 	ex := &expander{user: c.user, systemd: c.sdRelease}
 
 	tab.gated = map[seccomp.Arch]map[string]bool{}
+	all := map[seccomp.Arch]map[string][]contrib{}
 
 	for _, a := range c.t.arches {
-		tab.verdict[a] = map[string]winner{}
+		all[a] = map[string][]contrib{}
 		tab.gated[a] = map[string]bool{}
 	}
-
-	acts := make([]seccomp.Action, len(s.Rules))
-
-	type call struct {
-		arch seccomp.Arch
-		name string
-	}
-
-	covered := make([][]call, len(s.Rules))
 
 	for i := range s.Rules {
 		r := &s.Rules[i]
@@ -209,27 +206,17 @@ func (c *checker) tabulate() *table {
 		act, _ := buildAction(r.Action, r.ArgError, r.AllowZero, r.ArgMessage, false)
 
 		var ch bool
-		if acts[i], ch = c.fall(act); ch {
-			tab.downgraded = append(tab.downgraded, downgrade{r.at + ".action", r.Name, act, acts[i]})
-		}
 
-		arches := c.t.arches
-
-		if len(r.Architectures) > 0 {
-			arches = nil
-
-			for _, n := range r.Architectures {
-				a, _ := seccomp.ParseArch(n)
-				if slices.Contains(c.t.arches, a) {
-					arches = append(arches, a)
-				}
-			}
+		act, ch = c.fall(act)
+		if ch {
+			orig, _ := buildAction(r.Action, r.ArgError, r.AllowZero, r.ArgMessage, false)
+			tab.downgraded = append(tab.downgraded, downgrade{r.at + ".action", r.Name, orig, act})
 		}
 
 		names := ex.eval(r.Syscalls, true)
 		tab.empty[i] = true
 
-		for _, a := range arches {
+		for _, a := range c.ruleArches(r) {
 			for name, explicit := range names {
 				if !presentOn(a, name, explicit, c.t.kernel) {
 					if _, ok := a.Syscall(name); ok {
@@ -240,24 +227,41 @@ func (c *checker) tabulate() *table {
 				}
 
 				tab.empty[i] = false
-				covered[i] = append(covered[i], call{a, name})
 
-				cur, has := tab.verdict[a][name]
-				if !has || seccomp.MoreRestrictive(acts[i], cur.action) < 0 {
-					tab.verdict[a][name] = winner{acts[i], i}
+				ct := contrib{action: act, rule: i}
+
+				if len(r.MatchArgs) > 0 {
+					alts, probs := lowerMatchArgs(r.MatchArgs, a, name)
+					if len(probs) > 0 {
+						continue
+					}
+
+					if !slices.ContainsFunc(alts, func(alt []seccomp.Cond) bool { return len(alt) == 0 }) {
+						ct.alts = alts
+						if len(alts) == 0 {
+							continue // the conditions can never hold
+						}
+					}
 				}
+
+				all[a][name] = append(all[a][name], ct)
 			}
 		}
 	}
 
-	// A rule decides a verdict where its action is the outcome and not the
-	// default; rules with the same action share a verdict.
-	for i, calls := range covered {
-		for _, cl := range calls {
-			if w := tab.verdict[cl.arch][cl.name]; w.action == acts[i] && w.action != tab.def {
-				tab.wins[i] = true
+	for a, byName := range all {
+		tab.final[a] = map[string][]contrib{}
 
-				break
+		for name, list := range byName {
+			kept := prune(list, tab.def)
+			if len(kept) == 0 {
+				continue
+			}
+
+			tab.final[a][name] = kept
+
+			for _, k := range kept {
+				tab.wins[k.rule] = true
 			}
 		}
 	}
@@ -265,14 +269,81 @@ func (c *checker) tabulate() *table {
 	return tab
 }
 
-// emit writes the rules of tab into out.Policy.
+// prune removes from the contributions to one call what cannot change the
+// verdict, which is the most restrictive action of the rules that hold, or
+// def when none does:
+//
+//   - a rule is dominated by an unconditional rule whose action is at least
+//     as restrictive, because that one holds whenever it does;
+//   - the strongest unconditional rule is redundant when its action is the
+//     default and nothing less restrictive is left to override;
+//   - a conditional rule with the default action is redundant unless a rule
+//     with a less restrictive action is left for it to override.
+func prune(list []contrib, def seccomp.Action) []contrib {
+	var top *contrib // the most restrictive unconditional contribution
+
+	for i := range list {
+		if list[i].alts == nil && (top == nil || seccomp.MoreRestrictive(list[i].action, top.action) < 0) {
+			top = &list[i]
+		}
+	}
+
+	var kept []contrib
+
+	for _, x := range list {
+		switch {
+		case x.alts == nil:
+			if x.action == top.action && x.action != def {
+				kept = append(kept, x)
+			}
+		case top != nil && seccomp.MoreRestrictive(top.action, x.action) <= 0:
+			// dominated
+		default:
+			kept = append(kept, x)
+		}
+	}
+
+	// A conditional rule that only repeats the default is of use when
+	// something less restrictive could otherwise win.
+	loosest := false
+
+	for _, x := range kept {
+		if seccomp.MoreRestrictive(x.action, def) > 0 {
+			loosest = true
+		}
+	}
+
+	out := kept[:0:0]
+
+	for _, x := range kept {
+		if x.alts != nil && x.action == def && !loosest {
+			continue
+		}
+
+		out = append(out, x)
+	}
+
+	return out
+}
+
+// emit writes the rules of tab into out.Policy: for each call, the
+// contributions of the architectures that agree become one rule with an
+// Arches filter where they do not cover every architecture that has the
+// call.
 func (c *checker) emit(tab *table, out *Compiled) {
 	names := map[string]bool{}
 
-	for _, m := range tab.verdict {
+	for _, m := range tab.final {
 		for n := range m {
 			names[n] = true
 		}
+	}
+
+	type group struct {
+		action seccomp.Action
+		alts   [][]seccomp.Cond
+		rule   int
+		arches []seccomp.Arch
 	}
 
 	for _, name := range sortedKeys(names) {
@@ -285,38 +356,57 @@ func (c *checker) emit(tab *table, out *Compiled) {
 			}
 		}
 
-		byAction := map[seccomp.Action][]seccomp.Arch{}
-
-		var actions []seccomp.Action
+		var groups []*group
 
 		for _, a := range present {
-			w, ok := tab.verdict[a][name]
-			if !ok || w.action == tab.def {
-				continue
-			}
+			for _, k := range tab.final[a][name] {
+				var g *group
 
-			if _, seen := byAction[w.action]; !seen {
-				actions = append(actions, w.action)
-			}
+				for _, x := range groups {
+					if x.action == k.action && fmt.Sprint(x.alts) == fmt.Sprint(k.alts) {
+						g = x
 
-			byAction[w.action] = append(byAction[w.action], a)
+						break
+					}
+				}
+
+				if g == nil {
+					g = &group{action: k.action, alts: k.alts, rule: k.rule}
+					groups = append(groups, g)
+				}
+
+				if !slices.Contains(g.arches, a) {
+					g.arches = append(g.arches, a)
+				}
+			}
 		}
 
-		sort.Slice(actions, func(i, j int) bool { return seccomp.MoreRestrictive(actions[i], actions[j]) < 0 })
-
-		for _, act := range actions {
-			arches := byAction[act]
-
-			rule := seccomp.Rule{Syscall: name, Action: act}
-			if len(arches) < len(present) {
-				rule.Arches = arches
+		sort.SliceStable(groups, func(i, j int) bool {
+			if cmp := seccomp.MoreRestrictive(groups[i].action, groups[j].action); cmp != 0 {
+				return cmp < 0
 			}
 
-			w := tab.verdict[arches[0]][name]
-			sr := &c.doc.Spec.Rules[w.rule]
+			return fmt.Sprint(groups[i].alts) < fmt.Sprint(groups[j].alts)
+		})
 
-			out.Policy.Rules = append(out.Policy.Rules, rule)
-			out.Sources = append(out.Sources, Source{Rule: sr.Name, Index: w.rule, Pos: sr.pos})
+		for _, g := range groups {
+			sr := &c.doc.Spec.Rules[g.rule]
+			src := Source{Rule: sr.Name, Index: g.rule, Pos: sr.pos}
+
+			alts := g.alts
+			if alts == nil {
+				alts = [][]seccomp.Cond{nil}
+			}
+
+			for _, alt := range alts {
+				rule := seccomp.Rule{Syscall: name, Action: g.action, Conds: slices.Clone(alt)}
+				if len(g.arches) < len(present) {
+					rule.Arches = slices.Clone(g.arches)
+				}
+
+				out.Policy.Rules = append(out.Policy.Rules, rule)
+				out.Sources = append(out.Sources, src)
+			}
 		}
 	}
 }
@@ -334,7 +424,12 @@ func (c *Compiled) OCI() ([]byte, error) {
 		return nil, fmt.Errorf("%w: OCI JSON cannot express that; compile for one architecture (target.architectures) or write Docker JSON", ErrPerArch)
 	}
 
-	js, err := c.Policy.MarshalOCI()
+	p, err := libseccompSafe(c.Policy)
+	if err != nil {
+		return nil, err
+	}
+
+	js, err := p.MarshalOCI()
 	if err != nil {
 		return nil, err
 	}
@@ -345,7 +440,12 @@ func (c *Compiled) OCI() ([]byte, error) {
 // Docker renders the compiled policy as a Docker (moby) seccomp profile, with
 // the per-architecture rules of the policy as "includes.arches".
 func (c *Compiled) Docker() ([]byte, error) {
-	js, err := c.Policy.MarshalDocker()
+	p, err := libseccompSafe(c.Policy)
+	if err != nil {
+		return nil, err
+	}
+
+	js, err := p.MarshalDocker()
 	if err != nil {
 		return nil, err
 	}

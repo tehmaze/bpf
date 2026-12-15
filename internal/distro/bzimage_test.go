@@ -7,9 +7,9 @@ import (
 	"testing"
 )
 
-// Real kernels' setup headers, cut with head(1) from the vmlinuz of the
-// package each file is named after (testdata/SOURCES.md).
-func TestReadBzImageRealKernels(t *testing.T) {
+// Synthetic setup headers shaped like the kernels the profiles name
+// (testdata/bzimage/gen.go).
+func TestReadBzImageProfiles(t *testing.T) {
 	for _, tc := range []struct {
 		file, release, banner string
 	}{
@@ -18,7 +18,7 @@ func TestReadBzImageRealKernels(t *testing.T) {
 		{"oracle-9-uek8", "6.12.0-209.119.7.1.el9uek.x86_64", "SMP PREEMPT_DYNAMIC"},
 	} {
 		t.Run(tc.file, func(t *testing.T) {
-			b, err := ReadBzImage(fixture(t, "bzimage", tc.file+".head"))
+			b, err := ReadBzImage(fixture(t, "bzimage", tc.file+".bin"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -76,7 +76,7 @@ func TestReadBzImageRejects(t *testing.T) {
 }
 
 func FuzzReadBzImage(f *testing.F) {
-	for _, n := range []string{"rpm/stub-vmlinuz.bin", "bzimage/rhel-9.4.head"} {
+	for _, n := range []string{"rpm/stub-vmlinuz.bin", "bzimage/rhel-9.4.bin"} {
 		b, err := os.ReadFile("testdata/" + n)
 		if err != nil {
 			f.Fatal(err)

@@ -49,13 +49,18 @@ CentOS Stream 10) has no line.
   sha256 dd6db79dfa425f432062215de60d475772f8ee5bb3d612ea0fa7f596547d27e3),
   trimmed to the options the package reads, by grep.
 
-## bzimage/<profile>.head
+## bzimage/<profile>.bin
 
-The first bytes of the real `vmlinuz` of the profile's kernel package, up to
-256 bytes past the version string, cut with `head -c`:
+Synthetic. `bzimage/gen.go` writes them (`go run gen.go` in that directory)
+and the output is byte-identical on rerun. Each holds only an x86 boot
+protocol setup header (setup_sects, the `HdrS` signature, the protocol
+version, the kernel_version pointer) and a version string, laid out after
+Documentation/arch/x86/boot.rst. No kernel and no bytes of any real image.
+The release strings and the header variety follow the kernels the profiles
+name:
 
-| file | package | sha256 of the package |
-|---|---|---|
-| rhel-9.4.head | kernel-core-5.14.0-427.42.1.el9_4.x86_64 (AlmaLinux 9.4 vault) | dd6db79dfa425f432062215de60d475772f8ee5bb3d612ea0fa7f596547d27e3 |
-| centos-stream-10.head | kernel-core-6.12.0-292.el10.x86_64 (CentOS Stream 10, koji) | 3d378f5d8c2003b3076317d1852d5194727261cdbbc2041afe054eb7c04af7af |
-| oracle-9-uek8.head | kernel-uek-core-6.12.0-209.119.7.1.el9uek.x86_64 (Oracle Linux 9 UEKR8) | f67d5ea732301979b4f6dd569ab44787ca6ad56f93d6147ab1f8e9a1554467fc |
+| file | release | setup_sects | protocol |
+|---|---|---|---|
+| rhel-9.4.bin | 5.14.0-427.42.1.el9_4.x86_64 | 39 | 2.15 |
+| centos-stream-10.bin | 6.12.0-292.el10.x86_64 | 31 | 2.16 |
+| oracle-9-uek8.bin | 6.12.0-209.119.7.1.el9uek.x86_64 | 39 | 2.20 |

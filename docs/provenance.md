@@ -50,7 +50,7 @@ rewritten, **c** is unsure.
 | `internal/testelf/testdata/btf/` | our C sources and what clang makes of them | our own C, built against libbpf headers at build time | MIT; libbpf headers are LGPL-2.1 OR BSD-2-Clause and are not committed; the string `"GPL"` in objects is the BPF licence section | a |
 | `internal/distro/testdata/repo/`, `userspace/`, `rpm/` | RPM repository indexes, package versions, stub packages built by us | distro repositories | package metadata, facts | a |
 | `internal/distro/testdata/rpm/config-rhel-9.4.txt`, `containers/*.conf` | a trimmed kernel config, and containers-common configuration files | RHEL 9.4 kernel package, containers-common | config is data; containers-common is Apache-2.0 | a |
-| `internal/distro/testdata/bzimage/*.head` | the first 16 to 18 KB of three real `vmlinuz` images | distro kernel packages | GPL-2.0 binary excerpts | c |
+| `internal/distro/testdata/bzimage/*.bin` | synthetic bzImage stubs (setup header and version string) written by `gen.go` | our own, after the boot protocol document | MIT | a, replaced the earlier real `vmlinuz` excerpts |
 | `docs/`, `README.md`, `CHANGELOG.md` | prose | our own | MIT | a |
 
 The counts are of rows, and a row can name several files. The verbatim syscall
@@ -68,12 +68,11 @@ numbers are facts.
    `TestAncillaryPrograms`: new programs, packets and constants for the same
    ancillary loads and `SKF_LL_OFF` and `SKF_NET_OFF` offsets.
 3. `seccomp/testdata/syscalls/syscalltbl.sh` was removed. Nothing read it.
+4. `internal/distro/testdata/bzimage/*.head` (real `vmlinuz` excerpts) were
+   replaced by synthetic stubs from `bzimage/gen.go`.
 
 ## Open questions
 
 - The `Makefile.syscalls` files are GPL-2.0 without the syscall note. They
   hold a few ABI names each. We treat the content as facts and keep them, but
   the licence header is not the permissive one.
-- The `bzimage/*.head` files are excerpts of real kernel images, and the
-  tests read only the setup header and the version string. They could be
-  replaced by stubs built like `rpm/stub-vmlinuz.bin`.

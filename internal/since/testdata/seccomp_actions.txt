@@ -1,0 +1,8 @@
+0x0 kill_thread 3.5 seccomp filters appeared in Linux 3.5 (SECCOMP_MODE_FILTER), with allow, kill, trap, errno and trace; uapi seccomp.h: SECCOMP_RET_KILL_THREAD already defined at v4.19, consistent with 3.5
+0x30000 trap 3.5 seccomp filters appeared in Linux 3.5 (SECCOMP_MODE_FILTER), with allow, kill, trap, errno and trace; uapi seccomp.h: SECCOMP_RET_TRAP already defined at v4.19, consistent with 3.5
+0x50000 errno 3.5 seccomp filters appeared in Linux 3.5 (SECCOMP_MODE_FILTER), with allow, kill, trap, errno and trace; uapi seccomp.h: SECCOMP_RET_ERRNO already defined at v4.19, consistent with 3.5
+0x7fc00000 user_notif 5.0 not in include/uapi/linux/seccomp.h at v4.19, in kernel/seccomp.c and the header at v5.0; uapi seccomp.h: first tag defining SECCOMP_RET_USER_NOTIF
+0x7ff00000 trace 3.5 seccomp filters appeared in Linux 3.5 (SECCOMP_MODE_FILTER), with allow, kill, trap, errno and trace; uapi seccomp.h: SECCOMP_RET_TRACE already defined at v4.19, consistent with 3.5
+0x7ffc0000 log 4.14 not in include/uapi/linux/seccomp.h at v4.13, in kernel/seccomp.c and the header at v4.14; uapi seccomp.h: SECCOMP_RET_LOG already defined at v4.19, consistent with 4.14
+0x7fff0000 allow 3.5 seccomp filters appeared in Linux 3.5 (SECCOMP_MODE_FILTER), with allow, kill, trap, errno and trace; uapi seccomp.h: SECCOMP_RET_ALLOW already defined at v4.19, consistent with 3.5
+0x80000000 kill_process 4.14 not in include/uapi/linux/seccomp.h at v4.13, in kernel/seccomp.c and the header at v4.14; uapi seccomp.h: SECCOMP_RET_KILL_PROCESS already defined at v4.19, consistent with 4.14

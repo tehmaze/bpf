@@ -70,9 +70,6 @@ func main() {
 		if err := generate(t); err != nil {
 			log.Fatalf("%s: %v", t.file, err)
 		}
-		if err := generateSince(t); err != nil {
-			log.Fatalf("%s: %v", t.arch, err)
-		}
 	}
 }
 

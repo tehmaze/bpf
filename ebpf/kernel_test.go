@@ -2,7 +2,6 @@ package ebpf
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -10,6 +9,7 @@ import (
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
+	"github.com/tehmaze/bpf/internal/since"
 )
 
 // readTable returns the non-empty lines of a file in testdata/kernel, split
@@ -72,43 +72,43 @@ var releases = func() []bpf.KernelVersion {
 	return vs
 }()
 
-func TestHelperTableMatchesData(t *testing.T) {
-	rows := readTable(t, "helpers.txt", 3)
-	if len(rows) != len(helperTable) {
-		t.Fatalf("helpers.txt has %d rows, zkernel.go %d: run go generate", len(rows), len(helperTable))
-	}
-	for i, r := range rows {
-		h := helperTable[i]
-		want := fmt.Sprintf("%d %s %v", h.id, h.name, h.since)
-		if got := strings.Join(r, " "); got != want {
-			t.Errorf("row %d: %q in helpers.txt, %q in zkernel.go: run go generate", i, got, want)
-		}
-	}
+// helperInfo is a helper of internal/since in the form the tests use.
+type helperInfo struct {
+	id    int32
+	name  string
+	since bpf.KernelVersion
 }
 
-func TestFeatureTableMatchesData(t *testing.T) {
-	rows := readTable(t, "isa.txt", 3)
-	if len(rows) != int(numFeatures) {
-		t.Fatalf("isa.txt has %d features, zkernel.go %d: run go generate", len(rows), numFeatures)
+// helperTable lists the helpers of internal/since.
+var helperTable = func() []helperInfo {
+	var t []helperInfo
+	for _, h := range since.Helpers {
+		t = append(t, helperInfo{int32(h.ID), h.Name, h.Since})
 	}
-	for i, r := range rows {
+	return t
+}()
+
+// TestFeatureTable checks that every feature has its row in internal/since,
+// in order, with a description for the error messages.
+func TestFeatureTable(t *testing.T) {
+	if len(since.ISA) != int(numFeatures) {
+		t.Fatalf("internal/since has %d ISA features, ebpf %d", len(since.ISA), numFeatures)
+	}
+	for i, row := range since.ISA {
 		f := featureTable[i]
-		if f.name != r[0] || f.since.String() != r[1] {
-			t.Errorf("feature %d: isa.txt %q %s, zkernel.go %q %v", i, r[0], r[1], f.name, f.since)
-		}
-		if r[2] == "" {
-			t.Errorf("feature %s has no evidence", r[0])
+		if f.name != row.Name || f.since != row.Since {
+			t.Errorf("feature %d: internal/since %q %v, ebpf %q %v", i, row.Name, row.Since, f.name, f.since)
 		}
 		if featureText[i] == "" {
-			t.Errorf("feature %s has no description", r[0])
+			t.Errorf("feature %s has no description", row.Name)
 		}
 	}
 }
 
 // TestHelperIDStability checks what cannot change in a UAPI enum: IDs are
 // dense and start at 1, and a later helper was never introduced before an
-// earlier one. (gen.sh additionally fails if any ID changes its name between
-// two tags.)
+// earlier one. (internal/since/gen.sh additionally fails if any ID changes its name
+// between two tags.)
 func TestHelperIDStability(t *testing.T) {
 	prev := bpf.KernelVersion{}
 	names := map[string]bool{}

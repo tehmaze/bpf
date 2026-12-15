@@ -4,25 +4,26 @@ import (
 	"iter"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/internal/since"
 )
 
 // SyscallBaseline is the oldest kernel release whose system call tables are
 // recorded. Every system call that already existed in it reports this
 // version as its introduction; the true introduction may be older.
-var SyscallBaseline = bpf.KernelVersion{Major: 4, Minor: 19}
+var SyscallBaseline = since.Floor
 
-// sinceTables holds, per architecture, the first release of every system
-// call introduced after SyscallBaseline. Calls absent from the map exist
-// since the baseline. It is filled by the generated zsince_*.go files from
-// the per-release Linux tables (v4.19 to v6.12, see
-// testdata/syscalls/history); the generator guarantees that no recorded
-// call was ever removed or went missing in between, so a call is present in
-// every release from its introduction on.
-var sinceTables = map[Arch]map[string]bpf.KernelVersion{}
-
-// registerSince is called from the generated zsince_*.go files.
-func registerSince(a Arch, since map[string]bpf.KernelVersion) {
-	sinceTables[a] = since
+// sinceArch maps the architectures to those of internal/since, which holds
+// the release of every system call (derived from the Linux sources at the
+// mainline tags v4.19 to v7.3; no recorded call was ever removed or went
+// missing in between, so a call is present in every release from its
+// introduction on).
+var sinceArch = map[Arch]since.Arch{
+	ArchX86_64:  since.ArchX86_64,
+	ArchX32:     since.ArchX32,
+	ArchI386:    since.ArchI386,
+	ArchARM:     since.ArchARM,
+	ArchAARCH64: since.ArchAARCH64,
+	ArchRISCV64: since.ArchRISCV64,
 }
 
 // SyscallSince reports the first kernel release in which name exists on a.
@@ -34,8 +35,8 @@ func (a Arch) SyscallSince(name string) (bpf.KernelVersion, bool) {
 	if _, ok := a.Syscall(name); !ok {
 		return bpf.KernelVersion{}, false
 	}
-	if v, ok := sinceTables[a][name]; ok {
-		return v, true
+	if c, ok := since.LookupSyscall(sinceArch[a], name); ok {
+		return c.Since, true
 	}
 	return SyscallBaseline, true
 }

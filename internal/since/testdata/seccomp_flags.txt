@@ -1,0 +1,6 @@
+0x1 tsync 3.17 seccomp(2): SECCOMP_FILTER_FLAG_TSYNC since Linux 3.17; uapi seccomp.h: SECCOMP_FILTER_FLAG_TSYNC already defined at v4.19, consistent with 3.17
+0x2 log 4.14 seccomp(2): SECCOMP_FILTER_FLAG_LOG since Linux 4.14; uapi seccomp.h: SECCOMP_FILTER_FLAG_LOG already defined at v4.19, consistent with 4.14
+0x4 spec_allow 4.17 seccomp(2): SECCOMP_FILTER_FLAG_SPEC_ALLOW since Linux 4.17; uapi seccomp.h: SECCOMP_FILTER_FLAG_SPEC_ALLOW already defined at v4.19, consistent with 4.17
+0x8 new_listener 5.0 seccomp(2): SECCOMP_FILTER_FLAG_NEW_LISTENER since Linux 5.0; uapi seccomp.h: first tag defining SECCOMP_FILTER_FLAG_NEW_LISTENER
+0x10 tsync_esrch 5.7 seccomp(2): SECCOMP_FILTER_FLAG_TSYNC_ESRCH since Linux 5.7; uapi seccomp.h: first tag defining SECCOMP_FILTER_FLAG_TSYNC_ESRCH
+0x20 wait_killable_recv 5.19 seccomp(2): SECCOMP_FILTER_FLAG_WAIT_KILLABLE_RECV since Linux 5.19; uapi seccomp.h: first tag defining SECCOMP_FILTER_FLAG_WAIT_KILLABLE_RECV

@@ -2,7 +2,6 @@ package main
 
 import (
 	"bufio"
-	"flag"
 	"fmt"
 	"log"
 	"os"
@@ -13,26 +12,19 @@ import (
 	"strings"
 )
 
+// x32SyscallBit is __X32_SYSCALL_BIT, added to every x32 number.
 const x32SyscallBit = 0x40000000
 
-// lastTag is the release whose numbers the tables of package seccomp use.
-const lastTag = "v6.12"
-
-func tags() []string {
-	ts := []string{"v4.19", "v4.20"}
-	for i := 0; i <= 19; i++ {
-		ts = append(ts, fmt.Sprintf("v5.%d", i))
-	}
-	for i := 0; i <= 12; i++ {
-		ts = append(ts, fmt.Sprintf("v6.%d", i))
-	}
-	return ts
+// A sysEntry is one system call of an architecture at a tag.
+type sysEntry struct {
+	nr    int64
+	entry string // the entry point of the table, "" when the tag has none
 }
 
-// A reader returns the name to number table of one architecture at a tag.
-type reader func(c *cache, tag string) (map[string]int64, error)
+// A reader returns the name to entry table of one architecture at a tag.
+type reader func(c *cache, tag string) (map[string]sysEntry, error)
 
-var arches = []struct {
+var sysArches = []struct {
 	name string
 	read reader
 }{
@@ -44,129 +36,90 @@ var arches = []struct {
 	{"riscv64", genericReader("riscv", []string{"common", "64", "riscv", "rlimit", "memfd_secret"})},
 }
 
-func main() {
-	log.SetFlags(0)
-	log.SetPrefix("mkhistory: ")
-	cacheDir := flag.String("cache", "", "directory populated by fetch.sh")
-	outDir := flag.String("out", "testdata/syscalls/history", "output directory")
-	flag.Parse()
-	if *cacheDir == "" {
-		log.Fatal("-cache is required")
-	}
-	c := &cache{dir: *cacheDir}
+// deriveSyscalls writes syscalls_<arch>.txt: the first tag of every system
+// call, with its number and the entry point of the newest tag. A call must be
+// there in every tag from its first on, with the same number. The entry
+// point sys_ni_syscall, or none, means the call is not implemented.
+func deriveSyscalls(c *cache, outDir string) error {
 	ts := tags()
-	failed := false
-	for _, a := range arches {
-		perTag := make(map[string]map[string]int64)
-		for _, tag := range ts {
+	for _, a := range sysArches {
+		perTag := make([]map[string]sysEntry, len(ts))
+		for i, tag := range ts {
 			m, err := a.read(c, tag)
 			if err != nil {
-				log.Fatalf("%s %s: %v", a.name, tag, err)
+				return fmt.Errorf("%s %s: %w", a.name, tag, err)
 			}
-			perTag[tag] = m
+			perTag[i] = m
 		}
-		final := perTag[lastTag]
-		present := make(map[string][]bool)
-		for ti, tag := range ts {
-			for name, nr := range perTag[tag] {
-				want, ok := final[name]
-				switch {
-				case !ok:
-					log.Printf("%s: %s in %s is not in %s (removed)", a.name, name, tag, lastTag)
-				case want != nr:
-					log.Printf("NUMBER VIOLATION %s: %s is %d in %s but %d in %s", a.name, name, nr, tag, want, lastTag)
-					failed = true
+		final := perTag[len(ts)-1]
+		first := map[string]int{}
+		for i, m := range perTag {
+			for name, e := range m {
+				if want, ok := final[name]; !ok {
+					return fmt.Errorf("%s: %s is in %s but not in %s (removed)", a.name, name, ts[i], newest)
+				} else if want.nr != e.nr {
+					return fmt.Errorf("%s: %s is %d in %s but %d in %s", a.name, name, e.nr, ts[i], want.nr, newest)
 				}
-				if present[name] == nil {
-					present[name] = make([]bool, len(ts))
+				if _, ok := first[name]; !ok {
+					first[name] = i
 				}
-				present[name][ti] = true
 			}
 		}
-		names := make([]string, 0, len(present))
-		for n := range present {
+		for name := range final {
+			for i := first[name]; i < len(ts); i++ {
+				if _, ok := perTag[i][name]; !ok {
+					return fmt.Errorf("%s: %s is missing at %s, after %s has it", a.name, name, ts[i], ts[first[name]])
+				}
+			}
+		}
+		names := make([]string, 0, len(final))
+		for n := range final {
 			names = append(names, n)
 		}
-		sort.Strings(names)
-		var sb strings.Builder
-		fmt.Fprintf(&sb, "# Syscall history of %s, derived by internal/mkhistory from Linux %s..%s.\n", a.name, ts[0], lastTag)
-		fmt.Fprintf(&sb, "# Format: <name> <nr (v6.12)> <releases that have it, as ranges>. Generated; do not edit.\n")
-		for _, n := range names {
-			nr, ok := final[n]
-			if !ok {
-				// Removed before v6.12: keep the last number seen.
-				for ti := len(ts) - 1; ti >= 0; ti-- {
-					if v, ok2 := perTag[ts[ti]][n]; ok2 {
-						nr = v
-						break
-					}
-				}
+		sort.Slice(names, func(i, j int) bool {
+			ni, nj := final[names[i]].nr, final[names[j]].nr
+			if ni != nj {
+				return ni < nj
 			}
-			fmt.Fprintf(&sb, "%s %d %s\n", n, nr, ranges(ts, present[n]))
+			return names[i] < names[j]
+		})
+		var sb strings.Builder
+		fmt.Fprintf(&sb, "# System calls of %s from Linux %s to %s, derived by mksince.\n", a.name, ts[0], newest)
+		sb.WriteString("# Format: <name> <nr> <first release> <entry point of " + newest + ">; \"-\" when the table has none. Generated; do not edit.\n")
+		for _, n := range names {
+			e := final[n]
+			entry := e.entry
+			if entry == "" {
+				entry = "-"
+			}
+			v, _ := parseVersion(ts[first[n]])
+			fmt.Fprintf(&sb, "%s %d %s %s\n", n, e.nr, v, entry)
 		}
-		path := filepath.Join(*outDir, a.name+".txt")
+		path := filepath.Join(outDir, "syscalls_"+a.name+".txt")
 		if err := os.WriteFile(path, []byte(sb.String()), 0o644); err != nil {
-			log.Fatal(err)
+			return err
 		}
-		log.Printf("%s: %d names (%d in %s, %d in %s)", path, len(names), len(perTag[ts[0]]), ts[0], len(final), lastTag)
+		log.Printf("%s: %d calls (%d in %s, %d in %s)", path, len(names), len(perTag[0]), ts[0], len(final), newest)
 	}
-	if failed {
-		os.Exit(1)
-	}
+	return nil
 }
 
-func ranges(ts []string, p []bool) string {
-	var parts []string
-	for i := 0; i < len(ts); {
-		if !p[i] {
-			i++
-			continue
-		}
-		j := i
-		for j+1 < len(ts) && p[j+1] {
-			j++
-		}
-		if i == j {
-			parts = append(parts, ts[i])
-		} else {
-			parts = append(parts, ts[i]+"-"+ts[j])
-		}
-		i = j + 1
+func add(m map[string]sysEntry, name string, nr int64, entry string) error {
+	if old, ok := m[name]; ok && old.nr != nr {
+		return fmt.Errorf("%s defined as both %d and %d", name, old.nr, nr)
 	}
-	return strings.Join(parts, ",")
-}
-
-type cache struct{ dir string }
-
-// read returns a cached kernel file, or ok=false if the tag lacks it.
-func (c *cache) read(tag, path string) (data string, ok bool, err error) {
-	p := filepath.Join(c.dir, tag, path)
-	b, err := os.ReadFile(p)
-	if err == nil {
-		return string(b), true, nil
-	}
-	if _, err2 := os.Stat(p + ".missing"); err2 == nil {
-		return "", false, nil
-	}
-	return "", false, fmt.Errorf("%s not fetched (run fetch.sh): %w", p, err)
-}
-
-func add(m map[string]int64, name string, nr int64) error {
-	if old, ok := m[name]; ok && old != nr {
-		return fmt.Errorf("%s defined as both %d and %d", name, old, nr)
-	}
-	m[name] = nr
+	m[name] = sysEntry{nr, entry}
 	return nil
 }
 
 // parseTbl parses a kernel syscall table, keeping the lines whose ABI is in
 // abis.
-func parseTbl(data string, abis []string, or int64) (map[string]int64, error) {
+func parseTbl(data string, abis []string, or int64) (map[string]sysEntry, error) {
 	keep := map[string]bool{}
 	for _, a := range abis {
 		keep[a] = true
 	}
-	m := map[string]int64{}
+	m := map[string]sysEntry{}
 	sc := bufio.NewScanner(strings.NewReader(data))
 	for sc.Scan() {
 		f := strings.Fields(sc.Text())
@@ -183,7 +136,11 @@ func parseTbl(data string, abis []string, or int64) (map[string]int64, error) {
 		if err != nil {
 			return nil, err
 		}
-		if err := add(m, f[2], nr|or); err != nil {
+		entry := ""
+		if len(f) > 3 {
+			entry = f[3]
+		}
+		if err := add(m, f[2], nr|or, entry); err != nil {
 			return nil, err
 		}
 	}
@@ -191,13 +148,10 @@ func parseTbl(data string, abis []string, or int64) (map[string]int64, error) {
 }
 
 func tblReader(path string, abis []string, or int64) reader {
-	return func(c *cache, tag string) (map[string]int64, error) {
-		data, ok, err := c.read(tag, path)
+	return func(c *cache, tag string) (map[string]sysEntry, error) {
+		data, err := c.need(tag, path)
 		if err != nil {
 			return nil, err
-		}
-		if !ok {
-			return nil, fmt.Errorf("%s missing", path)
 		}
 		return parseTbl(data, abis, or)
 	}
@@ -208,19 +162,20 @@ var (
 	armBase    = regexp.MustCompile(`^#define\s+__ARM_NR_BASE\s+\(__NR_SYSCALL_BASE\s*\+\s*0x([0-9a-fA-F]+)\)`)
 )
 
-// readARM reads the arm table (ABI common only, like internal/mksyscalls)
-// plus the private __ARM_NR_* calls.
-func readARM(c *cache, tag string) (map[string]int64, error) {
+// armPrivateEntry is the entry point of the ARM private calls, which have no
+// table row: arch/arm/kernel/traps.c handles them in arm_syscall.
+const armPrivateEntry = "arm_syscall"
+
+// readARM reads the arm table (ABI common only) plus the private __ARM_NR_*
+// calls.
+func readARM(c *cache, tag string) (map[string]sysEntry, error) {
 	m, err := tblReader("arch/arm/tools/syscall.tbl", []string{"common"}, 0)(c, tag)
 	if err != nil {
 		return nil, err
 	}
-	data, ok, err := c.read(tag, "arch/arm/include/uapi/asm/unistd.h")
+	data, err := c.need(tag, "arch/arm/include/uapi/asm/unistd.h")
 	if err != nil {
 		return nil, fmt.Errorf("arm unistd.h: %w", err)
-	}
-	if !ok {
-		return nil, fmt.Errorf("arm unistd.h: not found at %s", tag)
 	}
 	base := int64(-1)
 	for _, line := range strings.Split(data, "\n") {
@@ -233,7 +188,7 @@ func readARM(c *cache, tag string) (map[string]int64, error) {
 				return nil, fmt.Errorf("__ARM_NR_%s before base", g[1])
 			}
 			off, _ := strconv.ParseInt(g[2], 10, 64)
-			if err := add(m, g[1], base+off); err != nil {
+			if err := add(m, g[1], base+off, armPrivateEntry); err != nil {
 				return nil, err
 			}
 		}
@@ -245,18 +200,16 @@ var abisLine = regexp.MustCompile(`^syscall_abis_64\s*\+=\s*(.*)$`)
 
 // genericReader handles aarch64 and riscv64: from v6.11 the scripts/syscall.tbl
 // with the arch's Makefile.syscalls ABIs, before that asm-generic/unistd.h
-// evaluated with the architecture's __ARCH_WANT_* switches.
+// evaluated with the architecture's __ARCH_WANT_* switches. The older form has
+// no entry points.
 func genericReader(dir string, tblABIs []string) reader {
-	return func(c *cache, tag string) (map[string]int64, error) {
+	return func(c *cache, tag string) (map[string]sysEntry, error) {
 		if tbl, ok, err := c.read(tag, "scripts/syscall.tbl"); err != nil {
 			return nil, err
 		} else if ok {
-			mk, ok, err := c.read(tag, "arch/"+dir+"/kernel/Makefile.syscalls")
+			mk, err := c.need(tag, "arch/"+dir+"/kernel/Makefile.syscalls")
 			if err != nil {
 				return nil, fmt.Errorf("read Makefile.syscalls: %w", err)
-			}
-			if !ok {
-				return nil, fmt.Errorf("read Makefile.syscalls: not found at %s", tag)
 			}
 			// common and 64 are always kept; the Makefile adds the rest.
 			abis := []string{"common", "64"}
@@ -283,7 +236,7 @@ type pp struct {
 
 // evalGeneric preprocesses arch/<dir>/include/asm/unistd.h for a 64-bit
 // build without CONFIG_COMPAT and collects the __NR_* definitions.
-func evalGeneric(c *cache, tag, dir string) (map[string]int64, error) {
+func evalGeneric(c *cache, tag, dir string) (map[string]sysEntry, error) {
 	p := &pp{c: c, tag: tag, dir: dir, defs: map[string]string{
 		"__BITS_PER_LONG": "64",
 		"__LP64__":        "1",
@@ -291,7 +244,7 @@ func evalGeneric(c *cache, tag, dir string) (map[string]int64, error) {
 	if err := p.include("arch/" + dir + "/include/asm/unistd.h"); err != nil {
 		return nil, err
 	}
-	m := map[string]int64{}
+	m := map[string]sysEntry{}
 	for k := range p.defs {
 		// Only __NR_* count: on 64-bit the generic header aliases the
 		// __NR3264_* helpers to their real names (newfstatat, not fstatat).
@@ -306,7 +259,7 @@ func evalGeneric(c *cache, tag, dir string) (map[string]int64, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", k, err)
 		}
-		if err := add(m, name, v); err != nil {
+		if err := add(m, name, v, ""); err != nil {
 			return nil, err
 		}
 	}
@@ -326,9 +279,7 @@ func (p *pp) include(path string) error {
 }
 
 var (
-	blockComment = regexp.MustCompile(`(?s)/\*.*?\*/`)
-	lineComment  = regexp.MustCompile(`//[^\n]*`)
-	defineRe     = regexp.MustCompile(`^#\s*define\s+(\w+)(\(?)\s*(.*)$`)
+	defineRe = regexp.MustCompile(`^#\s*define\s+(\w+)(\(?)\s*(.*)$`)
 )
 
 func (p *pp) run(src string) error {

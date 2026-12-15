@@ -1,14 +1,12 @@
 package seccomp
 
 import (
-	"bufio"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/internal/since"
 )
 
 func kv(major, minor uint16) bpf.KernelVersion { return bpf.KernelVersion{Major: major, Minor: minor} }
@@ -104,9 +102,37 @@ func TestSyscallSinceEveryName(t *testing.T) {
 				t.Errorf("%v: %s since %v is older than the baseline", a, name, v)
 			}
 		}
-		for name := range sinceTables[a] {
-			if _, ok := a.Syscall(name); !ok {
-				t.Errorf("%v: since table names %s, which is not in the syscall table", a, name)
+	}
+}
+
+// TestSinceCoversSyscallTables checks that internal/since, which dates the
+// calls through Linux 7.3, and the v6.12 system call tables agree: the same
+// number for every call, and no call dated 6.12 or earlier that the table
+// lacks.
+func TestSinceCoversSyscallTables(t *testing.T) {
+	v612 := kv(6, 12)
+	for _, a := range Arches() {
+		rows := since.Syscalls(sinceArch[a])
+		byName := map[string]since.Syscall{}
+		for _, r := range rows {
+			byName[r.Name] = r
+		}
+		for name, nr := range a.Syscalls() {
+			r, ok := byName[name]
+			if !ok {
+				t.Errorf("%v: %s is in the syscall table but not in internal/since", a, name)
+				continue
+			}
+			if r.Nr != int64(nr) {
+				t.Errorf("%v: %s is %d in the table, %d in internal/since", a, name, nr, r.Nr)
+			}
+		}
+		for _, r := range rows {
+			if _, ok := a.Syscall(r.Name); !ok && !r.Since.AtLeast(kv(6, 13)) {
+				t.Errorf("%v: internal/since dates %s %v, but the v6.12 table lacks it", a, r.Name, r.Since)
+			}
+			if _, ok := a.Syscall(r.Name); ok && r.Since.Compare(v612) > 0 {
+				t.Errorf("%v: %s is in the v6.12 table but internal/since dates it %v", a, r.Name, r.Since)
 			}
 		}
 	}
@@ -147,7 +173,11 @@ func TestSyscallsAtNesting(t *testing.T) {
 			t.Errorf("%v: SyscallsAt(zero) differs from Syscalls()", a)
 		}
 		// A call is present exactly from its introduction.
-		for n := range sinceTables[a] {
+		for _, c := range since.Syscalls(sinceArch[a]) {
+			n := c.Name
+			if _, ok := a.Syscall(n); !ok || c.Since == SyscallBaseline {
+				continue
+			}
 			v, _ := a.SyscallSince(n)
 			before := kv(v.Major, v.Minor-1)
 			if v.Minor == 0 {
@@ -167,56 +197,5 @@ func TestSyscallsAtNesting(t *testing.T) {
 				break
 			}
 		}
-	}
-}
-
-// TestHistoryNumbers checks the committed history files against the tables:
-// every call has the number it has in v6.12, which is what the tables hold,
-// because syscall numbers are ABI-stable.
-func TestHistoryNumbers(t *testing.T) {
-	files := map[Arch]string{
-		ArchX86_64: "x86_64", ArchX32: "x32", ArchI386: "i386",
-		ArchAARCH64: "aarch64", ArchARM: "arm", ArchRISCV64: "riscv64",
-	}
-	for a, file := range files {
-		t.Run(file, func(t *testing.T) {
-			f, err := os.Open(filepath.Join("testdata", "syscalls", "history", file+".txt"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer func() { _ = f.Close() }()
-			seen := 0
-			sc := bufio.NewScanner(f)
-			for sc.Scan() {
-				if strings.HasPrefix(sc.Text(), "#") {
-					continue
-				}
-				fld := strings.Fields(sc.Text())
-				if len(fld) != 3 {
-					t.Fatalf("bad line %q", sc.Text())
-				}
-				nr, err := strconv.ParseInt(fld[1], 10, 64)
-				if err != nil {
-					t.Fatal(err)
-				}
-				got, ok := a.Syscall(fld[0])
-				if !ok || int64(got) != nr {
-					t.Errorf("%s: history has %d, table has %d (present %v)", fld[0], nr, got, ok)
-				}
-				first, _, _ := strings.Cut(fld[2], "-")
-				v, _ := a.SyscallSince(fld[0])
-				if want := strings.TrimPrefix(first, "v"); want != "4.19" && v.String() != want {
-					t.Errorf("%s: history says first release %s, SyscallSince says %v", fld[0], want, v)
-				}
-				seen++
-			}
-			n := 0
-			for range a.Syscalls() {
-				n++
-			}
-			if seen != n {
-				t.Errorf("history has %d calls, table has %d", seen, n)
-			}
-		})
 	}
 }

@@ -2,9 +2,9 @@ package ebpf
 
 import (
 	"errors"
-	"sort"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/internal/since"
 )
 
 // ErrUnsupportedByKernel is wrapped by the errors that [Verify] and [New]
@@ -16,7 +16,7 @@ var ErrUnsupportedByKernel = errors.New("ebpf: unsupported by the target kernel"
 
 // kernelFloor is the oldest kernel the tables describe: every older target is
 // treated as this one.
-var kernelFloor = bpf.KernelVersion{Major: 4, Minor: 19}
+var kernelFloor = since.Floor
 
 // WithKernel makes [Verify] and [New] reject what the kernel v does not have:
 // instruction set features and helper functions introduced after v. The
@@ -32,34 +32,86 @@ func WithKernel(v bpf.KernelVersion) Option {
 	return func(c *config) { c.kernel = v }
 }
 
-type helperInfo struct {
-	id    int32
-	name  string
-	since bpf.KernelVersion
+// feature is an instruction set feature that a kernel may lack.
+type feature uint8
+
+// The features, in the order of since.ISA.
+const (
+	featJmp32 feature = iota
+	featCallLocal
+	featLdimm64MapValue
+	featCallKfunc
+	featAtomicAdd32
+	featAtomicLogic
+	featAtomicFetch
+	featAtomicXchg
+	featAtomicCmpxchg
+	featMemsx
+	featSdiv
+	featMovsx
+	featBswap
+	featGotol
+	featLdimm64Func
+	featMayGoto
+	featAddrSpaceCast
+	featAtomicLoadStore
+	featGotox
+	numFeatures
+)
+
+// featureNames gives the name of each feature in since.ISA.
+var featureNames = [numFeatures]string{
+	featJmp32:           "jmp32",
+	featCallLocal:       "call_local",
+	featLdimm64MapValue: "ldimm64_map_value",
+	featCallKfunc:       "call_kfunc",
+	featAtomicAdd32:     "atomic_add32",
+	featAtomicLogic:     "atomic_logic",
+	featAtomicFetch:     "atomic_fetch",
+	featAtomicXchg:      "atomic_xchg",
+	featAtomicCmpxchg:   "atomic_cmpxchg",
+	featMemsx:           "memsx",
+	featSdiv:            "sdiv",
+	featMovsx:           "movsx",
+	featBswap:           "bswap",
+	featGotol:           "gotol",
+	featLdimm64Func:     "ldimm64_func",
+	featMayGoto:         "may_goto",
+	featAddrSpaceCast:   "addr_space_cast",
+	featAtomicLoadStore: "atomic_load_store",
+	featGotox:           "gotox",
 }
 
-func lookupHelper(id int32) (helperInfo, bool) {
-	i := sort.Search(len(helperTable), func(i int) bool { return helperTable[i].id >= id })
-	if i < len(helperTable) && helperTable[i].id == id {
-		return helperTable[i], true
+// featureTable has the introducing kernel of every feature, indexed by
+// feature, from internal/since.
+var featureTable = func() (t [numFeatures]struct {
+	name  string
+	since bpf.KernelVersion
+}) {
+	for f, name := range featureNames {
+		row, ok := since.LookupISA(name)
+		if !ok {
+			panic("ebpf: internal/since has no ISA feature " + name)
+		}
+		t[f].name, t[f].since = name, row.Since
 	}
-	return helperInfo{}, false
-}
+	return t
+}()
 
 // HelperName returns the name of the kernel helper with the given ID, as in
 // enum bpf_func_id without the bpf_ prefix ("map_lookup_elem"). The IDs are
 // those of Linux 7.3 and earlier; later helpers are not known.
 func HelperName(id int32) (string, bool) {
-	h, ok := lookupHelper(id)
-	return h.name, ok
+	h, ok := since.Helper(id)
+	return h.Name, ok
 }
 
 // HelperSince returns the first kernel release that has the helper with the
 // given ID. Helpers that predate the oldest kernel the tables cover report
 // 4.19.
 func HelperSince(id int32) (bpf.KernelVersion, bool) {
-	h, ok := lookupHelper(id)
-	return h.since, ok
+	h, ok := since.Helper(id)
+	return h.Since, ok
 }
 
 // featureText describes each feature in error messages.
@@ -85,23 +137,23 @@ var featureText = [numFeatures]string{
 	featGotox:           "indirect jump",
 }
 
-// lacks reports whether kernel target is older than since.
-func lacks(target, since bpf.KernelVersion) bool {
+// lacks reports whether kernel target is older than introduced.
+func lacks(target, introduced bpf.KernelVersion) bool {
 	if target.IsZero() {
 		return false
 	}
 	if target.Compare(kernelFloor) < 0 {
 		target = kernelFloor
 	}
-	return target.Compare(since) < 0
+	return target.Compare(introduced) < 0
 }
 
 func (c *config) needs(pc int, f feature) error {
-	since := featureTable[f].since
-	if !lacks(c.kernel, since) {
+	introduced := featureTable[f].since
+	if !lacks(c.kernel, introduced) {
 		return nil
 	}
-	return insnError(pc, ErrUnsupportedByKernel, "%s requires kernel %v (target %v)", featureText[f], since, c.kernel)
+	return insnError(pc, ErrUnsupportedByKernel, "%s requires kernel %v (target %v)", featureText[f], introduced, c.kernel)
 }
 
 // gate returns the error for an instruction that the target kernel does not
@@ -188,9 +240,9 @@ func (c *config) gateCall(pc int, ins Instruction) error {
 	case CallKfunc:
 		return c.needs(pc, featCallKfunc)
 	case CallHelper:
-		h, ok := lookupHelper(ins.Imm)
-		if ok && lacks(c.kernel, h.since) {
-			return insnError(pc, ErrUnsupportedByKernel, "helper bpf_%s requires kernel %v (target %v)", h.name, h.since, c.kernel)
+		h, ok := since.Helper(ins.Imm)
+		if ok && lacks(c.kernel, h.Since) {
+			return insnError(pc, ErrUnsupportedByKernel, "helper bpf_%s requires kernel %v (target %v)", h.Name, h.Since, c.kernel)
 		}
 	}
 	return nil

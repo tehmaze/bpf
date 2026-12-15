@@ -1,0 +1,21 @@
+# Hand-written rows of the seccomp tables. Format: kind name since evidence.
+#
+# These cannot be derived from the headers alone: several come from before
+# the oldest tag, v4.19. mksince still checks each row against uapi
+# seccomp.h at every tag. A constant that first appears after v4.19 must have
+# exactly the release given here; a constant that v4.19 already has must not
+# have a later one.
+seccomp_action allow 3.5 seccomp filters appeared in Linux 3.5 (SECCOMP_MODE_FILTER), with allow, kill, trap, errno and trace
+seccomp_action kill_thread 3.5 seccomp filters appeared in Linux 3.5 (SECCOMP_MODE_FILTER), with allow, kill, trap, errno and trace
+seccomp_action trap 3.5 seccomp filters appeared in Linux 3.5 (SECCOMP_MODE_FILTER), with allow, kill, trap, errno and trace
+seccomp_action errno 3.5 seccomp filters appeared in Linux 3.5 (SECCOMP_MODE_FILTER), with allow, kill, trap, errno and trace
+seccomp_action trace 3.5 seccomp filters appeared in Linux 3.5 (SECCOMP_MODE_FILTER), with allow, kill, trap, errno and trace
+seccomp_action kill_process 4.14 not in include/uapi/linux/seccomp.h at v4.13, in kernel/seccomp.c and the header at v4.14
+seccomp_action log 4.14 not in include/uapi/linux/seccomp.h at v4.13, in kernel/seccomp.c and the header at v4.14
+seccomp_action user_notif 5.0 not in include/uapi/linux/seccomp.h at v4.19, in kernel/seccomp.c and the header at v5.0
+seccomp_flag tsync 3.17 seccomp(2): SECCOMP_FILTER_FLAG_TSYNC since Linux 3.17
+seccomp_flag log 4.14 seccomp(2): SECCOMP_FILTER_FLAG_LOG since Linux 4.14
+seccomp_flag spec_allow 4.17 seccomp(2): SECCOMP_FILTER_FLAG_SPEC_ALLOW since Linux 4.17
+seccomp_flag new_listener 5.0 seccomp(2): SECCOMP_FILTER_FLAG_NEW_LISTENER since Linux 5.0
+seccomp_flag tsync_esrch 5.7 seccomp(2): SECCOMP_FILTER_FLAG_TSYNC_ESRCH since Linux 5.7
+seccomp_flag wait_killable_recv 5.19 seccomp(2): SECCOMP_FILTER_FLAG_WAIT_KILLABLE_RECV since Linux 5.19

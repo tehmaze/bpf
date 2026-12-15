@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/internal/since"
 )
 
 // ActionFallback says what to do with an action the target kernel (see
@@ -45,7 +46,8 @@ const (
 var ErrActionUnsupported = errors.New("seccomp: action not supported by the target kernel")
 
 // seccompFilterSince is when SECCOMP_MODE_FILTER (and with it the actions
-// allow, kill, trap, errno and trace) appeared: Linux 3.5.
+// allow, kill, trap, errno and trace) appeared: Linux 3.5. It dates the
+// action classes that internal/since does not list.
 var seccompFilterSince = bpf.KernelVersion{Major: 3, Minor: 5}
 
 // ActionSince returns the first kernel release that supports the action
@@ -60,7 +62,8 @@ var seccompFilterSince = bpf.KernelVersion{Major: 3, Minor: 5}
 // /proc/sys/kernel/seccomp/actions_avail lists the actions a running kernel
 // supports; package loadcheck checks this table against it.
 //
-// Verified against kernel/seccomp.c and include/uapi/linux/seccomp.h at the
+// The releases come from internal/since (testdata/seccomp_actions.txt),
+// verified against kernel/seccomp.c and include/uapi/linux/seccomp.h at the
 // tags v4.13, v4.14 and v5.0:
 //
 //	SECCOMP_RET_KILL_PROCESS  4.14  (not in the v4.13 header)
@@ -68,11 +71,8 @@ var seccompFilterSince = bpf.KernelVersion{Major: 3, Minor: 5}
 //	SECCOMP_RET_USER_NOTIF    5.0   (not in the v4.19 header)
 //	everything else           3.5   (seccomp filters)
 func ActionSince(a Action) bpf.KernelVersion {
-	switch a.Kind() {
-	case ActKillProcess, ActLog:
-		return bpf.KernelVersion{Major: 4, Minor: 14}
-	case ActNotify:
-		return bpf.KernelVersion{Major: 5, Minor: 0}
+	if e, ok := since.ByID(since.SeccompActions, int64(a.Kind())); ok {
+		return e.Since
 	}
 	return seccompFilterSince
 }

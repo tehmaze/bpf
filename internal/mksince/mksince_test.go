@@ -1,0 +1,122 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+)
+
+// TestGenerateIsCurrent regenerates the Go tables from the committed testdata
+// and compares them with the committed files.
+func TestGenerateIsCurrent(t *testing.T) {
+	out := t.TempDir()
+	if err := generate("../since/testdata", out); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"ztables.go", "zsyscalls.go"} {
+		got, err := os.ReadFile(filepath.Join(out, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, err := os.ReadFile(filepath.Join("../since", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != string(want) {
+			t.Errorf("%s is out of date: run go generate in internal/since", name)
+		}
+	}
+}
+
+func TestHelperMapper(t *testing.T) {
+	old := "#define __BPF_FUNC_MAPPER(FN)\t\t\\\n\tFN(unspec),\t\t\t\\\n\tFN(map_lookup_elem),\t\t\\\n\tFN(map_update_elem),\n\n#define x"
+	ids, names := helperMapper(old)
+	if !reflect.DeepEqual(ids, []int64{0, 1, 2}) || !reflect.DeepEqual(names, []string{"unspec", "map_lookup_elem", "map_update_elem"}) {
+		t.Errorf("old form: %v %v", ids, names)
+	}
+	cur := "#define ___BPF_FUNC_MAPPER(FN, ctx...)\t\t\t\\\n\tFN(unspec, 0, ##ctx)\t\t\t\t\\\n\tFN(map_lookup_elem, 1, ##ctx)\t\t\t\\\n\tFN(trace_printk, 6, ##ctx)\n\nrest FN(nope, 9)"
+	ids, names = helperMapper(cur)
+	if !reflect.DeepEqual(ids, []int64{0, 1, 6}) || !reflect.DeepEqual(names, []string{"unspec", "map_lookup_elem", "trace_printk"}) {
+		t.Errorf("new form: %v %v", ids, names)
+	}
+}
+
+func TestParseEnum(t *testing.T) {
+	src := `enum bpf_map_type {
+	BPF_MAP_TYPE_UNSPEC,	/* comment, with a comma */
+	BPF_MAP_TYPE_HASH,
+	BPF_MAP_TYPE_CGROUP_STORAGE_DEPRECATED,
+	/* long
+	 * comment */
+	BPF_MAP_TYPE_CGROUP_STORAGE = BPF_MAP_TYPE_CGROUP_STORAGE_DEPRECATED,
+#define BPF_MAP_TYPE_OLD BPF_MAP_TYPE_HASH
+	BPF_MAP_TYPE_QUEUE = 22,
+	BPF_MAP_TYPE_STACK,
+	__MAX_BPF_MAP_TYPE
+};
+enum other {
+	X,
+};
+`
+	items, aliases, err := parseEnum(src, "bpf_map_type")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []enumItem{{"BPF_MAP_TYPE_UNSPEC", 0}, {"BPF_MAP_TYPE_HASH", 1}, {"BPF_MAP_TYPE_CGROUP_STORAGE_DEPRECATED", 2}, {"BPF_MAP_TYPE_QUEUE", 22}, {"BPF_MAP_TYPE_STACK", 23}}
+	if !reflect.DeepEqual(items, want) {
+		t.Errorf("items = %v, want %v", items, want)
+	}
+	if aliases["BPF_MAP_TYPE_CGROUP_STORAGE"] != "BPF_MAP_TYPE_CGROUP_STORAGE_DEPRECATED" || aliases["BPF_MAP_TYPE_OLD"] != "BPF_MAP_TYPE_HASH" {
+		t.Errorf("aliases = %v", aliases)
+	}
+	if _, _, err := parseEnum(src, "missing"); err == nil {
+		t.Error("a missing enum parsed")
+	}
+}
+
+func TestConstValue(t *testing.T) {
+	src := "#define BPF_F_NO_PREALLOC\t(1U << 0)\n#define BPF_F_OLD 0x40 /* c */\nenum {\n\tBPF_F_NEW\t= (1ULL << 33),\n\tBPF_F_ODD = foo(1),\n};\n"
+	for name, want := range map[string]int64{"BPF_F_NO_PREALLOC": 1, "BPF_F_OLD": 0x40, "BPF_F_NEW": 1 << 33} {
+		if got, ok := constValue(src, name); !ok || got != want {
+			t.Errorf("%s = %d, %v; want %d", name, got, ok, want)
+		}
+	}
+	for _, name := range []string{"BPF_F_ODD", "BPF_F_NONE"} {
+		if _, ok := constValue(src, name); ok {
+			t.Errorf("%s evaluated", name)
+		}
+	}
+}
+
+func TestParseTbl(t *testing.T) {
+	tbl := "# comment\n0\tcommon\tread\t\tsys_read\n1\t64\twrite\tsys_write\n2\tcommon\tafs_syscall\n3\tx32\tioctl\tcompat_sys_ioctl\n"
+	m, err := parseTbl(tbl, []string{"common", "64"}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]sysEntry{"read": {0, "sys_read"}, "write": {1, "sys_write"}, "afs_syscall": {2, ""}}
+	if !reflect.DeepEqual(m, want) {
+		t.Errorf("table = %v, want %v", m, want)
+	}
+	if _, err := parseTbl("0 common\n", nil, 0); err == nil {
+		t.Error("a short line parsed")
+	}
+}
+
+func TestEvalGeneric(t *testing.T) {
+	p := &pp{defs: map[string]string{"__BITS_PER_LONG": "64"}, fn: map[string]bool{}}
+	src := "#define __NR_a 1\n#if __BITS_PER_LONG == 32\n#define __NR_b 2\n#else\n#define __NR_c (__NR_a + 4)\n#endif\n#ifdef __NR_a\n#define __NR_d 9\n#endif\n"
+	if err := p.run(src); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := p.defs["__NR_b"]; ok {
+		t.Error("the 32-bit branch was taken")
+	}
+	if v, err := p.eval(p.defs["__NR_c"], false); err != nil || v != 5 {
+		t.Errorf("__NR_c = %d, %v", v, err)
+	}
+	if p.defs["__NR_d"] != "9" {
+		t.Error("#ifdef branch was not taken")
+	}
+}

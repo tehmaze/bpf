@@ -1,0 +1,13 @@
+Origin: Debian
+Label: Debian
+Suite: oldstable-updates
+Version: 12-updates
+Codename: bookworm-updates
+Date: Mon, 07 Dec 2026 20:22:33 UTC
+Architectures: all amd64 arm64 armel armhf i386 mips64el mipsel ppc64el s390x
+Components: main contrib non-free-firmware non-free
+SHA256:
+ 5229772da135f74f35c39612e0a641caab6efbae992d035278ec9a8a07489e2c     4698 main/binary-all/Packages
+ 70bcac4a3e2c0a3366ad6a6c9663e68fde15d653916c8c33691289cfa313ea76     1772 main/binary-all/Packages.xz
+ 80a1f6ee524222c49f230fc5700d00f946d0a47eb5258180106dd03df126e16a    32757 main/binary-amd64/Packages
+ 87e7e94047fb7fb6f4ceecc7022d4bee55b66031cc2a7666d3196f3e0aabb846     6924 main/binary-amd64/Packages.xz

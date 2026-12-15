@@ -1,0 +1,13 @@
+Origin: Ubuntu
+Label: Ubuntu
+Suite: noble-security
+Version: 24.04
+Codename: noble
+Date: Tue, 24 Nov 2026  9:50:53 UTC
+Architectures: amd64 arm64 armhf i386 ppc64el riscv64 s390x
+Components: main restricted universe multiverse
+SHA256:
+ 29706b810d629992ab523a7f1e91e7581ce82d7b2ff9051b26dd96970bca0e66          6665752 main/binary-amd64/Packages
+ 9125fcd839204bb2651abcc49d749a7b8ee2428aad690273c4e12326b5d4742d          1222688 main/binary-amd64/Packages.xz
+ 33d3a6c0982ba7152f442cdc1e6691dd164057c990a5c2199a2a77ac40394a18          7731193 universe/binary-amd64/Packages
+ bacd3c16c45566af79528804e848bc4bacdc935e567d91ec466651dcae76cabc          1232400 universe/binary-amd64/Packages.xz

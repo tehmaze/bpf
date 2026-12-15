@@ -1,0 +1,13 @@
+Origin: Ubuntu
+Label: Ubuntu
+Suite: resolute-security
+Version: 26.04
+Codename: resolute
+Date: Sun, 06 Dec 2026  2:00:38 UTC
+Architectures: amd64 amd64v3 arm64 armhf i386 ppc64el riscv64 s390x
+Components: main restricted universe multiverse
+SHA256:
+ cbf048c0d8daab6407e67ef4255bfa07afd2d0fa7703026606b7f81ac9fa105d          4125490 main/binary-amd64/Packages
+ 45ab1edbc89ca66bbd2cca7e4c7b7fa504bbd2ea2945fc6f3053d986c4b67bd0           779324 main/binary-amd64/Packages.xz
+ 8188882933a8c9780b3fd63c87ee6f536076311114264d15319f3bb033d04603          1219039 universe/binary-amd64/Packages
+ f061642a7861a7b0200adaf025448068b5e6d7df8b4e2fadd9cf557de61b505a           249784 universe/binary-amd64/Packages.xz

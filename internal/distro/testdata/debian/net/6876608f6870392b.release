@@ -1,0 +1,13 @@
+Origin: Debian
+Label: Debian-Security
+Suite: oldstable-security
+Version: 12
+Codename: bookworm-security
+Date: Mon, 07 Dec 2026 21:12:43 UTC
+Architectures: amd64 arm64 armhf i386 ppc64el
+Components: updates/main updates/contrib updates/non-free-firmware updates/non-free
+SHA256:
+ b5bcdc18f1804be23896e507f0cfdacc203640e2b3be97826297ef2ca8f4b846   872335 main/binary-all/Packages
+ 56f71f813c79b29e7c9152c81da3829d3e1ad4e0ec9ae8a045ba76c87b73da92   139212 main/binary-all/Packages.xz
+ d8ae0c69200ee9126291baa43b495d5b9a5f5719446aade58206a3233020c905  2609406 main/binary-amd64/Packages
+ 12afd224c4a81082de78069c5a3d0fec2bd208300f6a79acc21c9ccb5fd1e0f2   389320 main/binary-amd64/Packages.xz

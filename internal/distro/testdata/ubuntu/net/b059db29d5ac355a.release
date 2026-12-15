@@ -1,0 +1,13 @@
+Origin: Ubuntu
+Label: Ubuntu
+Suite: noble-updates
+Version: 24.04
+Codename: noble
+Date: Tue, 24 Nov 2026 13:42:22 UTC
+Architectures: amd64 arm64 armhf i386 ppc64el riscv64 s390x
+Components: main restricted universe multiverse
+SHA256:
+ 0d1b1fb353033032ee30b19a10cb3000812c3718f4fc3ee168af838197219042          8055770 main/binary-amd64/Packages
+ 6b26ea8c43ccf3b5b05303fb548668fab7cd329063b10a0fa17f45036723e9dd          1486508 main/binary-amd64/Packages.xz
+ 8615cdf03c259acf0a31bfb52be63ce298ae14f7345a333109cf3b4421090a3e         10691546 universe/binary-amd64/Packages
+ 0c85f1910eacba3e2dee44d9282c2ee3929a3d222e48c2d9492271d19206fe32          1716316 universe/binary-amd64/Packages.xz

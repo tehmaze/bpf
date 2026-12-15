@@ -1,0 +1,4 @@
+crun 1.8.1-1+deb12u1
+libseccomp2 2.5.4-1+deb12u1
+runc 1.1.5+ds1-1+deb12u1
+systemd 252.39-1~deb12u2

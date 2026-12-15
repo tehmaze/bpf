@@ -1,0 +1,13 @@
+Origin: Ubuntu
+Label: Ubuntu
+Suite: jammy-security
+Version: 22.04
+Codename: jammy
+Date: Fri, 04 Dec 2026 21:51:56 UTC
+Architectures: amd64 arm64 armhf i386 ppc64el riscv64 s390x
+Components: main restricted universe multiverse
+SHA256:
+ 907f55214a9f1134f104d94aa2c152bc7bc754e9df14ede46e210fed9464cd86         21453871 main/binary-amd64/Packages
+ 677d8518cd70debcd0ad074aaad865cf3623016c513904886567499c3661d6a6          3784124 main/binary-amd64/Packages.xz
+ b3a4bd75791bd510b4fa14a31914d1882b3178efcc402a1d1c6a2c840a951233          6285458 universe/binary-amd64/Packages
+ 590cf256398530a5ff6472186f2eb5a3e17f4e9e9e2b53b99681b547d9325b28          1075332 universe/binary-amd64/Packages.xz

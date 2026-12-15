@@ -1,0 +1,13 @@
+Origin: Debian
+Label: Debian
+Suite: stable
+Version: 13.8
+Codename: trixie
+Date: Sat, 21 Nov 2026 09:15:44 UTC
+Architectures: all amd64 arm64 armel armhf i386 ppc64el riscv64 s390x
+Components: main contrib non-free-firmware non-free
+SHA256:
+ b1c50654852dadc629f97cf1d56c83bbf9e3e537b4a66549039de0a5b3f3bb27 24089534 main/binary-all/Packages
+ bb4c324e01a19614b1731a55799c16919babb3f3bca0b472feffdbfb35f20526  4534476 main/binary-all/Packages.xz
+ 2efd6103f013081f8118f4c9f228739bc97bff2e4e1de496f80458c7e72a24ac 56634892 main/binary-amd64/Packages
+ be3d7d96a040eda0505c1808cccc67f183bbc05dff0842c50f88e6c396557412  9679304 main/binary-amd64/Packages.xz

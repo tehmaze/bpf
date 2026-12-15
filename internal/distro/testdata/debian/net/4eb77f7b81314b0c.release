@@ -1,0 +1,13 @@
+Origin: Debian
+Label: Debian-Security
+Suite: stable-security
+Version: 13
+Codename: trixie-security
+Date: Mon, 07 Dec 2026 12:08:53 UTC
+Architectures: amd64 arm64 armel armhf i386 ppc64el riscv64 s390x
+Components: updates/main updates/contrib updates/non-free-firmware updates/non-free
+SHA256:
+ 80702e7175463eece2b242247dda0e37d92ecf1bd63ecbc26a90ec803dc0ae6f   809577 main/binary-all/Packages
+ febfd4d6f632bef68b18e25a694afab832c6c5cc3a2706f5c17a9a1d2ac5427c   121036 main/binary-all/Packages.xz
+ 9510b0d1c5ff0333000f40af62a675b81c1803408bf2c21f2f6f12db86c19a98  2307934 main/binary-amd64/Packages
+ e6e903f70ec8ac404b52f393f19347da40c8096d5686d3acba3088e88e251cb6   317408 main/binary-amd64/Packages.xz

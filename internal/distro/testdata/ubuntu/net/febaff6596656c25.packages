@@ -1,0 +1,7 @@
+Package: systemd
+Architecture: amd64
+Version: 259.9-0ubuntu0.1
+Filename: pool/main/s/systemd/systemd_259.9-0ubuntu0.1_amd64.deb
+Size: 3137006
+SHA256: f4189a9737929afa8c7e9fcb3cc86ec4d93982477d272c55e67fb4e34a0a13b8
+

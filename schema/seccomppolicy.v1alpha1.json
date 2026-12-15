@@ -1,0 +1,211 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tehmaze.github.io/bpf/schema/seccomppolicy.v1alpha1.json",
+  "title": "SeccompPolicy v1alpha1",
+  "description": "A seccomp policy for github.com/tehmaze/bpf (package seccomp/policy). This release of the schema covers rules without matchArgs and without extends; both are rejected until they are supported. Fields are only ever added in backward-compatible ways.",
+  "type": "object",
+  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "additionalProperties": false,
+  "properties": {
+    "apiVersion": {
+      "const": "seccomp.tehmaze.github.io/v1alpha1"
+    },
+    "kind": {
+      "const": "SeccompPolicy"
+    },
+    "metadata": {
+      "$ref": "#/$defs/metadata"
+    },
+    "spec": {
+      "$ref": "#/$defs/spec"
+    }
+  },
+  "$defs": {
+    "metadata": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "A DNS label.",
+          "type": "string",
+          "maxLength": 63,
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+        },
+        "labels": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "annotations": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "action": {
+      "description": "A seccomp return value.",
+      "enum": ["Allow", "Log", "Errno", "Trap", "Trace", "Notify", "KillThread", "KillProcess"]
+    },
+    "errno": {
+      "description": "An errno name such as EPERM, a number in 1..4095, or the negative of one. 0 needs allowZero on the rule.",
+      "anyOf": [
+        { "type": "integer", "minimum": -4095, "maximum": 4095 },
+        { "type": "string", "pattern": "^(-?(0[xX][0-9a-fA-F]+|0[oO][0-7]+|0[bB][01]+|[0-9]+)|E[A-Z0-9]+)$" }
+      ]
+    },
+    "message": {
+      "description": "The data of a Trace action, 0..65535.",
+      "anyOf": [
+        { "type": "integer", "minimum": 0, "maximum": 65535 },
+        { "type": "string", "pattern": "^(0[xX][0-9a-fA-F]+|[0-9]+)$" }
+      ]
+    },
+    "selectors": {
+      "description": "System call names, @groups, @systemd:groups, and exclusions with a leading !. The first element must not be an exclusion.",
+      "type": "array",
+      "minItems": 1,
+      "prefixItems": [
+        { "type": "string", "pattern": "^@?[a-z0-9_:-]+$" }
+      ],
+      "items": {
+        "type": "string",
+        "pattern": "^!?@?[a-z0-9_:-]+$"
+      }
+    },
+    "architectures": {
+      "description": "ABI names as the library parses them, such as x86_64, aarch64, x86, arm, x32, riscv64.",
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$" }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "architectures": { "$ref": "#/$defs/architectures" },
+        "kernel": {
+          "description": "A kernel release such as 5.10; the default is the latest.",
+          "type": ["string", "number"]
+        },
+        "systemd": {
+          "description": "The systemd release of the drop-in dialect.",
+          "type": ["string", "integer"]
+        },
+        "actionFallback": {
+          "enum": ["Error", "Downgrade"]
+        }
+      }
+    },
+    "spec": {
+      "type": "object",
+      "required": ["defaultAction"],
+      "additionalProperties": false,
+      "properties": {
+        "description": { "type": "string" },
+        "groupVersions": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "systemd": {
+              "description": "The systemd release whose groups @systemd:name stand for.",
+              "type": ["string", "integer"]
+            }
+          }
+        },
+        "target": { "$ref": "#/$defs/target" },
+        "defaultAction": { "$ref": "#/$defs/action" },
+        "defaultArgError": { "$ref": "#/$defs/errno" },
+        "defaultArgMessage": { "$ref": "#/$defs/message" },
+        "badArchAction": {
+          "description": "The action for a call from an architecture outside the target. The default is KillThread.",
+          "enum": ["KillThread", "KillProcess", "Trap", "Log", "Allow"]
+        },
+        "unknownSyscallsArgError": { "$ref": "#/$defs/errno" },
+        "groups": {
+          "type": "object",
+          "propertyNames": { "pattern": "^@[a-z0-9_-]+$" },
+          "additionalProperties": { "$ref": "#/$defs/selectors" }
+        },
+        "rules": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/rule" }
+        },
+        "runtime": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "flags": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "SECCOMP_FILTER_FLAG_TSYNC",
+                  "SECCOMP_FILTER_FLAG_LOG",
+                  "SECCOMP_FILTER_FLAG_SPEC_ALLOW",
+                  "SECCOMP_FILTER_FLAG_WAIT_KILLABLE_RECV"
+                ]
+              }
+            },
+            "listenerPath": { "type": "string" },
+            "listenerMetadata": { "type": "string" }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "defaultAction": { "const": "Errno" } },
+            "required": ["defaultAction"]
+          },
+          "then": { "required": ["defaultArgError"] },
+          "else": { "not": { "required": ["defaultArgError"] } }
+        },
+        {
+          "if": {
+            "properties": { "defaultAction": { "const": "Trace" } },
+            "required": ["defaultAction"]
+          },
+          "else": { "not": { "required": ["defaultArgMessage"] } }
+        }
+      ]
+    },
+    "rule": {
+      "type": "object",
+      "required": ["syscalls", "action"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "Optional and unique; used in messages.",
+          "type": "string",
+          "minLength": 1
+        },
+        "syscalls": { "$ref": "#/$defs/selectors" },
+        "action": { "$ref": "#/$defs/action" },
+        "argError": { "$ref": "#/$defs/errno" },
+        "allowZero": { "type": "boolean" },
+        "argMessage": { "$ref": "#/$defs/message" },
+        "architectures": { "$ref": "#/$defs/architectures" }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "action": { "const": "Errno" } },
+            "required": ["action"]
+          },
+          "then": { "required": ["argError"] },
+          "else": {
+            "allOf": [
+              { "not": { "required": ["argError"] } },
+              { "not": { "required": ["allowZero"] } }
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": { "action": { "const": "Trace" } },
+            "required": ["action"]
+          },
+          "else": { "not": { "required": ["argMessage"] } }
+        }
+      ]
+    }
+  }
+}

@@ -7,6 +7,7 @@ name: ci
 #   stage 2 (tests)      ├─▶ test
 #                        ├─▶ test-32bit
 #                        ├─▶ coverage
+#                        ├─▶ schema
 #                        └─▶ loadcheck-host
 #
 #   stage 3          ci-ok: needs every job above; the one required check
@@ -122,6 +123,19 @@ jobs:
       - uses: ./.github/actions/setup
       - run: make cover cover-check
 
+  schema:
+    # The JSON Schema of the policy language, with a validator that lives in
+    # a module of its own.
+    needs: build
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: make schema-test
+
   loadcheck-host:
     # The loadcheck tests against the runner's own kernel, as root. The
     # weekly loadcheck workflow covers the other kernels.
@@ -141,7 +155,7 @@ jobs:
   ci-ok:
     # One status to require in branch protection. Runs even when something
     # failed, and fails unless every job it needs succeeded.
-    needs: [build, cross, lint, vuln, test, test-32bit, coverage, loadcheck-host]
+    needs: [build, cross, lint, vuln, test, test-32bit, coverage, schema, loadcheck-host]
     if: always() && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:

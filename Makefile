@@ -4,15 +4,16 @@
 COVER_FLOOR ?= 90.0
 FUZZTIME    ?= 30s
 
-.PHONY: ci deps build vet lint test cover cover-check loadcheck-host test-32bit cross vuln fuzz fixtures bench \
+.PHONY: ci deps build vet lint test cover cover-check loadcheck-host test-32bit cross vuln fuzz fixtures bench schema-test \
 	loadcheck loadcheck-matrix loadcheck-refresh loadcheck-clean corpus corpus-test
 
-ci: build vet lint test cover-check test-32bit cross vuln
+ci: build vet lint test cover-check test-32bit cross vuln schema-test
 
 deps:
 	go version # switches to go.mod's toolchain line first, if needed
 	go mod download
 	cd tools && go mod download
+	cd seccomp/policy/schematest && go mod download
 
 # TESTFLAGS is passed to every go test run below; CI sets it to -v so the
 # logs show each test as it runs. Locally the default stays quiet.
@@ -54,6 +55,12 @@ cover-check: coverage.out
 coverage.out:
 	$(MAKE) cover
 
+# The JSON Schema of the policy language is checked with a third-party
+# validator that lives in a module of its own, so the library has no such
+# dependency.
+schema-test:
+	cd seccomp/policy/schematest && go test $(TESTFLAGS) -shuffle=on ./...
+
 # Run the loadcheck tests against the host kernel. They need root (or
 # CAP_BPF/CAP_SYS_ADMIN); without it they skip.
 loadcheck-host: build/loadcheck.test
@@ -93,7 +100,7 @@ fuzz:
 # text2pcap and tshark; see README). The tree must be unchanged afterwards.
 fixtures:
 	go generate -tags fixtures ./...
-	git diff --exit-code -- testdata cbpf/testdata ebpf/testdata seccomp/testdata
+	git diff --exit-code -- testdata cbpf/testdata ebpf/testdata seccomp/testdata seccomp/policy/testdata seccomp/policy/zerrno.go
 
 bench:
 	go test -run='^$$' -bench=. -benchmem -count=6 ./... | tee bench.txt

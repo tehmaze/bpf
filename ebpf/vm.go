@@ -7,6 +7,7 @@ import (
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
+	"github.com/tehmaze/bpf/features"
 )
 
 // DefaultInstructionLimit is the default number of instructions a single run
@@ -18,7 +19,14 @@ type config struct {
 	limit   uint64
 	maps    []maps.Map
 	helpers *HelperSet
-	kernel  bpf.KernelVersion
+
+	// features gates what the program may use; nil restricts nothing. strict
+	// also rejects what it marks Unknown, and progType, when hasProgType is
+	// set, selects the helpers of that program type.
+	features    *features.Set
+	strict      bool
+	progType    bpf.ProgType
+	hasProgType bool
 
 	// netOff is the index of the network header in the packet; hasNet says
 	// it is set.
@@ -117,8 +125,13 @@ type VM struct {
 // New compiles a program into a VM.
 //
 // New runs [Verify] on the program (with the same options) and compiles it.
+// With [WithFeatures] or [WithKernel] it also rejects maps whose type the
+// target kernel does not have, with an error wrapping [ErrUnsupportedByKernel].
 func New(insns []Instruction, opts ...Option) (*VM, error) {
 	cfg := newConfig(opts)
+	if err := cfg.checkMaps(); err != nil {
+		return nil, err
+	}
 	ops, fns, err := compile(insns, &cfg)
 	if err != nil {
 		return nil, err

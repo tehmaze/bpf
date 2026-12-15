@@ -192,11 +192,22 @@
 // [ErrUnsupportedByKernel]. The oldest kernel covered is 4.19, and the zero
 // [bpf.KernelVersion] means the latest kernel, with no restriction.
 //
-// WithKernel tells you whether the program uses anything missing from a given
-// release. It cannot tell you whether the program loads there, because the
-// kernel verifier also changed between releases (limits, pointer tracking,
-// which helpers a program type may call) and none of that is modelled.
-// [HelperName] and [HelperSince] expose the helper table.
+// [WithFeatures] takes any [features.Set] instead of a release: a probe of a
+// running kernel, or the profile of a distribution kernel that backports the
+// BPF subsystem. [WithKernel](v) is WithFeatures of [features.Mainline](v).
+// A set marks each feature present, absent or unknown. Absent is rejected,
+// and unknown is allowed unless [WithStrictFeatures] is set. [WithProgramType]
+// makes the helper check per program type, for the sets that have that data,
+// and [New] also rejects the maps of [WithMaps] whose type the set lacks.
+// For a mainline set the errors name the release that introduced the feature;
+// for another set they say that the feature is absent from the set.
+//
+// These options tell you whether the program uses anything missing from a
+// given kernel. They cannot tell you whether the program loads there, because
+// the kernel verifier also changed between releases (limits, pointer
+// tracking, and for a mainline set which helpers a program type may call) and
+// none of that is modelled. [HelperName] and [HelperSince] expose the helper
+// table.
 //
 // Classic BPF needs no such option: every ancillary load that package
 // [github.com/tehmaze/bpf/cbpf] supports (SKF_AD_PROTOCOL to

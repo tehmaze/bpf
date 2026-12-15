@@ -107,7 +107,12 @@ program counter, and `KernelVersion`.
   answer as 4.19.
 - `Builder` for producers, `Intersect` and `Diff`, and a JSON codec with a
   stable key order, ID ranges and no timestamps.
-- Nothing consumes the sets yet: `ebpf`, `seccomp` and `loadcheck` do not take
+- `ebpf.WithFeatures(set)` makes `Verify` and `New` reject the instruction set
+  features, helper IDs (per program type with `ebpf.WithProgramType`), kfunc
+  calls and map-value loads that the set marks `Absent`, and `New` the maps of
+  `WithMaps` whose type is `Absent`; `Unknown` is allowed unless
+  `ebpf.WithStrictFeatures()` is set. `ebpf.WithKernel(v)` is
+  `WithFeatures(features.Mainline(v))`. `seccomp` and `loadcheck` do not take
   a `Set` in this release.
 
 ## Limitations

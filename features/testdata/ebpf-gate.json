@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "ebpf-gate",
+  "arch": "x86_64",
+  "kernel": {"version":"5.14","mainline":false,"release":"5.14.0-gate"},
+  "isa": {"present":["jmp32","call_local","ldimm64_map_value","atomic_add32","atomic_logic","atomic_fetch","atomic_xchg","atomic_cmpxchg"],"absent":["sdiv"]},
+  "progTypes": {"present":"1-3","absent":"4"},
+  "mapTypes": {"present":"1-2","absent":"3"},
+  "helpers": {"known":"1-5,7-12","absent":"6"},
+  "progHelpers": {
+    "socket_filter": {"present":"","absent":"5"}
+  }
+}

@@ -7,8 +7,9 @@ const MaxInstructions = 1_000_000
 
 // Verify checks that a program is structurally sound. It is run by [New], and
 // is available separately to validate a program without building a VM. The
-// options that matter are [WithMaps], [WithHelpers] and [WithKernel]; the
-// others are ignored.
+// options that matter are [WithMaps], [WithHelpers], [WithKernel] and
+// [WithFeatures] with [WithProgramType] and [WithStrictFeatures]; the others
+// are ignored.
 //
 // The checks, modelled on the structural part of Linux kernel/bpf/verifier.c
 // (check_cfg, check_ld_imm, check_helper_call, resolve_pseudo_ldimm64):
@@ -28,8 +29,9 @@ const MaxInstructions = 1_000_000
 //     first instruction;
 //   - gotox jumps through a register that holds a jump table entry, and every
 //     entry is an instruction of the program;
-//   - with [WithKernel], nothing is used that the kernel lacks (see
-//     [ErrUnsupportedByKernel]).
+//   - with [WithKernel] or [WithFeatures], nothing is used that the target
+//     kernel lacks (see [ErrUnsupportedByKernel]); [New] also checks the
+//     types of the maps.
 //
 // Verify does no type, range or reachability tracking: memory safety is
 // enforced by bounds checks at run time, and the instruction limit bounds

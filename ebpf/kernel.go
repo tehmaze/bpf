@@ -2,34 +2,73 @@ package ebpf
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/features"
 	"github.com/tehmaze/bpf/internal/since"
 )
 
 // ErrUnsupportedByKernel is wrapped by the errors that [Verify] and [New]
-// return, when [WithKernel] is set, for an instruction or helper that the
-// target kernel does not have. The message names the feature and the kernel
-// that introduced it, as in "helper bpf_ktime_get_boot_ns requires kernel
-// 5.8 (target 5.4)".
+// return, when [WithKernel] or [WithFeatures] is set, for an instruction,
+// helper or map type that the target kernel does not have (or, with
+// [WithStrictFeatures], that nobody measured). For a mainline target the
+// message names the feature and the kernel that introduced it, as in "helper
+// bpf_ktime_get_boot_ns requires kernel 5.8 (target 5.4)"; for another set it
+// names the set, as in "helper bpf_ktime_get_boot_ns is absent from
+// rhel-8.10".
 var ErrUnsupportedByKernel = errors.New("ebpf: unsupported by the target kernel")
 
 // kernelFloor is the oldest kernel the tables describe: every older target is
 // treated as this one.
 var kernelFloor = since.Floor
 
-// WithKernel makes [Verify] and [New] reject what the kernel v does not have:
-// instruction set features and helper functions introduced after v. The
-// errors are [*bpf.InstructionError] values wrapping
-// [ErrUnsupportedByKernel]. The zero version means the latest kernel and
-// restricts nothing; versions older than 4.19, the oldest the tables cover,
-// are treated as 4.19.
+// WithKernel makes [Verify] and [New] reject what the mainline kernel v does
+// not have: instruction set features and helper functions introduced after v,
+// and map types ([WithMaps]) that are newer. It is [WithFeatures] of
+// [features.Mainline](v). The errors are [*bpf.InstructionError] values
+// wrapping [ErrUnsupportedByKernel]. The zero version means the latest kernel
+// and restricts nothing; versions older than 4.19, the oldest the tables
+// cover, are treated as 4.19.
 //
 // The check answers "does the program use anything missing from kernel v?",
 // not "will the kernel v load it": the kernel verifier has changed between
 // releases too. See the package documentation.
 func WithKernel(v bpf.KernelVersion) Option {
-	return func(c *config) { c.kernel = v }
+	return WithFeatures(features.Mainline(v))
+}
+
+// WithFeatures makes [Verify] and [New] reject what the set fs marks
+// [features.Absent]: instruction set features, helper IDs (for the program
+// type given by [WithProgramType], those that type may not call), kfunc calls,
+// map-value loads and, in [New], the types of the maps of [WithMaps]. What the
+// set marks [features.Unknown] is allowed, unless [WithStrictFeatures] is set.
+// A nil set means the latest kernel and restricts nothing.
+//
+// The errors wrap [ErrUnsupportedByKernel]; those about instructions are
+// [*bpf.InstructionError] values. A later WithKernel or WithFeatures replaces
+// an earlier one.
+func WithFeatures(fs *features.Set) Option {
+	return func(c *config) { c.features = fs }
+}
+
+// WithStrictFeatures makes [WithFeatures] also reject what the set marks
+// [features.Unknown], with an error wrapping [ErrUnsupportedByKernel] that
+// says the feature was not measured. The sets of [features.Mainline] do not
+// date everything (the helpers per program type, for one), so strict checks
+// against them are stricter than the version tables can satisfy for IDs they
+// do not name.
+func WithStrictFeatures() Option {
+	return func(c *config) { c.strict = true }
+}
+
+// WithProgramType tells [Verify] and [New] the type of the program, which
+// makes the helper check per type: a helper that the set marks Absent for
+// programs of type t is rejected, though the kernel has it. Sets with no data
+// per type, such as those of [features.Mainline], answer from the global
+// helper IDs. Without the option only the global answer is used.
+func WithProgramType(t bpf.ProgType) Option {
+	return func(c *config) { c.progType, c.hasProgType = t, true }
 }
 
 // feature is an instruction set feature that a kernel may lack.
@@ -80,6 +119,31 @@ var featureNames = [numFeatures]string{
 	featAddrSpaceCast:   "addr_space_cast",
 	featAtomicLoadStore: "atomic_load_store",
 	featGotox:           "gotox",
+}
+
+// featureISA maps each feature to the feature of package features. The
+// atomic load and store share one feature here and are told apart by the
+// opcode (see gate).
+var featureISA = [numFeatures]features.ISA{
+	featJmp32:           features.ISAJmp32,
+	featCallLocal:       features.ISACallLocal,
+	featLdimm64MapValue: features.ISALdImm64MapValue,
+	featCallKfunc:       features.ISACallKfunc,
+	featAtomicAdd32:     features.ISAAtomicAdd32,
+	featAtomicLogic:     features.ISAAtomicLogic,
+	featAtomicFetch:     features.ISAAtomicFetch,
+	featAtomicXchg:      features.ISAAtomicXchg,
+	featAtomicCmpxchg:   features.ISAAtomicCmpxchg,
+	featMemsx:           features.ISAMemsx,
+	featSdiv:            features.ISASdiv,
+	featMovsx:           features.ISAMovsx,
+	featBswap:           features.ISABswap,
+	featGotol:           features.ISAGotol,
+	featLdimm64Func:     features.ISALdImm64Func,
+	featMayGoto:         features.ISAMayGoto,
+	featAddrSpaceCast:   features.ISAAddrSpaceCast,
+	featAtomicLoadStore: features.ISALoadAcquire,
+	featGotox:           features.ISAGotox,
 }
 
 // featureTable has the introducing kernel of every feature, indexed by
@@ -137,79 +201,116 @@ var featureText = [numFeatures]string{
 	featGotox:           "indirect jump",
 }
 
-// lacks reports whether kernel target is older than introduced.
-func lacks(target, introduced bpf.KernelVersion) bool {
-	if target.IsZero() {
-		return false
+// verdict says what a check against the set decides for a state: ok when the
+// feature may be used, else why not.
+type verdict uint8
+
+const (
+	verdictOK verdict = iota
+	verdictAbsent
+	verdictNotMeasured
+)
+
+func (c *config) verdict(st features.State) verdict {
+	switch {
+	case st == features.Absent:
+		return verdictAbsent
+	case st == features.Unknown && c.strict:
+		return verdictNotMeasured
 	}
-	if target.Compare(kernelFloor) < 0 {
-		target = kernelFloor
-	}
-	return target.Compare(introduced) < 0
+	return verdictOK
 }
 
-func (c *config) needs(pc int, f feature) error {
-	introduced := featureTable[f].since
-	if !lacks(c.kernel, introduced) {
+// mainline returns the release of a mainline set, as given to [WithKernel].
+func (c *config) mainline() (bpf.KernelVersion, bool) {
+	return c.features.Mainline()
+}
+
+// reject builds the error for something the set lacks. what names it
+// ("helper bpf_x"); introduced is the release that introduced it, when the
+// tables know.
+func (c *config) reject(pc int, v verdict, what string, introduced bpf.KernelVersion, known bool) error {
+	return insnError(pc, ErrUnsupportedByKernel, "%s", c.rejection(v, what, introduced, known))
+}
+
+func (c *config) rejection(v verdict, what string, introduced bpf.KernelVersion, known bool) string {
+	switch target, ok := c.mainline(); {
+	case v == verdictAbsent && ok && known:
+		return fmt.Sprintf("%s requires kernel %v (target %v)", what, introduced, target)
+	case v == verdictAbsent:
+		return fmt.Sprintf("%s is absent from %s", what, c.features.Name())
+	}
+	return fmt.Sprintf("%s was not measured on %s", what, c.features.Name())
+}
+
+func (c *config) needs(pc int, f feature, isa features.ISA) error {
+	v := c.verdict(c.features.ISA(isa))
+	if v == verdictOK {
 		return nil
 	}
-	return insnError(pc, ErrUnsupportedByKernel, "%s requires kernel %v (target %v)", featureText[f], introduced, c.kernel)
+	introduced, known := c.features.ISASince(isa)
+	return c.reject(pc, v, featureText[f], introduced, known)
 }
 
 // gate returns the error for an instruction that the target kernel does not
 // have. It assumes that the structural checks of checkInsn have passed.
 func (c *config) gate(pc int, ins Instruction) error {
-	if c.kernel.IsZero() {
+	if c.features == nil {
 		return nil
 	}
 	code := ins.Op
 	switch code.Class() {
 	case ClassLD:
 		if code == OpLdImm64 && ins.Src == PseudoMapValue {
-			return c.needs(pc, featLdimm64MapValue)
+			return c.needs(pc, featLdimm64MapValue, featureISA[featLdimm64MapValue])
 		}
 		if code == OpLdImm64 && ins.Src == PseudoFunc {
-			return c.needs(pc, featLdimm64Func)
+			return c.needs(pc, featLdimm64Func, featureISA[featLdimm64Func])
 		}
 	case ClassLDX:
 		if code.Mode() == ModeMEMSX {
-			return c.needs(pc, featMemsx)
+			return c.needs(pc, featMemsx, featureISA[featMemsx])
 		}
 	case ClassSTX:
 		if code.Mode() == ModeATOMIC {
-			return c.needs(pc, atomicFeature(code, ins.Imm))
+			f := atomicFeature(code, ins.Imm)
+			isa := featureISA[f]
+			if AtomicOp(ins.Imm) == AtomicStoreRel {
+				isa = features.ISAStoreRelease
+			}
+			return c.needs(pc, f, isa)
 		}
 	case ClassALU, ClassALU64:
 		switch code.ALUOp() {
 		case ALUDiv, ALUMod:
 			if ins.Off == 1 {
-				return c.needs(pc, featSdiv)
+				return c.needs(pc, featSdiv, featureISA[featSdiv])
 			}
 		case ALUMov:
 			if ins.Off == AddrSpaceCastOff && code.Class() == ClassALU64 {
-				return c.needs(pc, featAddrSpaceCast)
+				return c.needs(pc, featAddrSpaceCast, featureISA[featAddrSpaceCast])
 			}
 			if ins.Off != 0 {
-				return c.needs(pc, featMovsx)
+				return c.needs(pc, featMovsx, featureISA[featMovsx])
 			}
 		case ALUEnd:
 			if code.Class() == ClassALU64 {
-				return c.needs(pc, featBswap)
+				return c.needs(pc, featBswap, featureISA[featBswap])
 			}
 		}
 	case ClassJMP32:
 		if code.JumpOp() == JumpA {
-			return c.needs(pc, featGotol)
+			return c.needs(pc, featGotol, featureISA[featGotol])
 		}
-		return c.needs(pc, featJmp32)
+		return c.needs(pc, featJmp32, featureISA[featJmp32])
 	case ClassJMP:
 		switch code {
 		case OpCall:
 			return c.gateCall(pc, ins)
 		case OpMayGoto:
-			return c.needs(pc, featMayGoto)
+			return c.needs(pc, featMayGoto, featureISA[featMayGoto])
 		case OpGotox:
-			return c.needs(pc, featGotox)
+			return c.needs(pc, featGotox, featureISA[featGotox])
 		}
 	}
 	return nil
@@ -236,14 +337,69 @@ func atomicFeature(code Opcode, imm int32) feature {
 func (c *config) gateCall(pc int, ins Instruction) error {
 	switch ins.Src {
 	case CallPseudo:
-		return c.needs(pc, featCallLocal)
+		return c.needs(pc, featCallLocal, featureISA[featCallLocal])
 	case CallKfunc:
-		return c.needs(pc, featCallKfunc)
+		return c.needs(pc, featCallKfunc, featureISA[featCallKfunc])
 	case CallHelper:
-		h, ok := since.Helper(ins.Imm)
-		if ok && lacks(c.kernel, h.Since) {
-			return insnError(pc, ErrUnsupportedByKernel, "helper bpf_%s requires kernel %v (target %v)", h.Name, h.Since, c.kernel)
+		return c.gateHelper(pc, ins.Imm)
+	}
+	return nil
+}
+
+// gateHelper checks a helper call: per program type when the type is known,
+// else globally.
+func (c *config) gateHelper(pc int, id int32) error {
+	st := c.features.Helper(id)
+	if c.hasProgType {
+		st = c.features.ProgramHelper(c.progType, id)
+	}
+	v := c.verdict(st)
+	if v == verdictOK {
+		return nil
+	}
+	what := fmt.Sprintf("helper %d", id)
+	h, named := since.Helper(id)
+	if named {
+		what = "helper bpf_" + h.Name
+	}
+	if !c.hasProgType || c.features.Helper(id) == features.Absent {
+		introduced, known := c.features.HelperSince(id)
+		return c.reject(pc, v, what, introduced, known)
+	}
+	// The kernel has the helper, but not for this program type (or the
+	// program type itself is missing).
+	if v == verdictNotMeasured {
+		return insnError(pc, ErrUnsupportedByKernel, "%s was not measured for %v programs on %s", what, c.progType, c.features.Name())
+	}
+	if target, ok := c.mainline(); ok && c.features.ProgramType(c.progType) == features.Absent {
+		if e, found := since.ByID(since.ProgTypes, int64(c.progType)); found {
+			return insnError(pc, ErrUnsupportedByKernel, "program type %v requires kernel %v (target %v)", c.progType, e.Since, target)
 		}
+	}
+	return insnError(pc, ErrUnsupportedByKernel, "%s is not callable from %v on %s", what, c.progType, c.features.Name())
+}
+
+// checkMaps rejects the maps whose type the set lacks. [New] calls it; maps
+// are not part of [Verify]'s answer.
+func (c *config) checkMaps() error {
+	if c.features == nil {
+		return nil
+	}
+	for i, m := range c.maps {
+		if m == nil {
+			continue
+		}
+		t := m.Type()
+		v := c.verdict(c.features.MapType(t))
+		if v == verdictOK {
+			continue
+		}
+		var introduced bpf.KernelVersion
+		e, known := since.ByID(since.MapTypes, int64(t))
+		if known {
+			introduced = e.Since
+		}
+		return fmt.Errorf("%w: map %d: %s", ErrUnsupportedByKernel, i, c.rejection(v, "map type "+t.String(), introduced, known))
 	}
 	return nil
 }

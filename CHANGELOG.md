@@ -25,6 +25,14 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   policy. Errors carry the line and column of the offending node. The
   decoders are checked against the output of the tools' own code (generator
   modules under `seccomp/testdata`), and the encoders against their readers.
+- Package `ebpf`: `WithFeatures` makes `Verify` and `New` reject the
+  instruction set features, helper IDs, kfunc calls and map-value loads that a
+  `*features.Set` marks absent, and `New` the map types of `WithMaps` that it
+  marks absent. `WithProgramType` makes the helper check per program type for
+  sets that have that data, and `WithStrictFeatures` also rejects what the set
+  does not know. `WithKernel(v)` is now `WithFeatures(features.Mainline(v))`,
+  with the same errors as before for programs; it also rejects the maps of
+  `WithMaps` whose type is newer than `v`.
 - Package `features`: `*features.Set`, an immutable description of a kernel in
   three states (`Unknown`, `Absent`, `Present`): instruction set features,
   program, map and attach types, map flags, helper IDs, BTF kinds, verifier

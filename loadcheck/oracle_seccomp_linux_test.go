@@ -6,7 +6,6 @@ import (
 	"encoding/binary"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -14,6 +13,7 @@ import (
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/cbpf"
+	"github.com/tehmaze/bpf/features"
 	"github.com/tehmaze/bpf/loadcheck"
 	"github.com/tehmaze/bpf/seccomp"
 )
@@ -120,15 +120,17 @@ func TestOracleSeccompFixtures(t *testing.T) {
 	}
 }
 
-// TestOracleSeccompActions compares ActionSince with the kernel's own list of
-// the actions it supports (/proc/sys/kernel/seccomp/actions_avail, Linux
-// 4.14 and later). The load itself says nothing here: the kernel does not
-// look at the values a filter returns when it is installed, so a filter
-// that returns an action from the future loads (and is killed the first time
-// it runs). That is checked too, as it is what the kernel really does.
+// TestOracleSeccompActions compares ActionSince with what the shared probe of
+// loadcheck.Probe makes of the kernel's own list of the actions it supports
+// (/proc/sys/kernel/seccomp/actions_avail, Linux 4.14 and later). The load
+// itself says nothing here: the kernel does not look at the values a filter
+// returns when it is installed, so a filter that returns an action from the
+// future loads (and is killed the first time it runs). That is checked too,
+// as it is what the kernel really does.
 func TestOracleSeccompActions(t *testing.T) {
 	needSeccomp(t)
 	k := kernel()
+	probed := seccompResults(t)
 	avail, listed := loadcheck.SeccompActions()
 	t.Logf("kernel %v lists %v (file present: %v)", k, avail, listed)
 	actions := []struct {
@@ -143,9 +145,14 @@ func TestOracleSeccompActions(t *testing.T) {
 		t.Run(a.name, func(t *testing.T) {
 			since := seccomp.ActionSince(a.act)
 			rec := loadcheck.Record{Suite: "seccomp-action", Feature: "seccomp-action:" + a.name, Since: since.String(), Expected: expectation(since, k)}
-			rec.Verdict = loadcheck.VerdictAbsent
-			if slices.Contains(avail, a.name) {
+			pr := probed["seccompAction:"+a.name]
+			switch pr.State {
+			case features.Present:
 				rec.Verdict = loadcheck.VerdictPresent
+			case features.Absent:
+				rec.Verdict = loadcheck.VerdictAbsent
+			default:
+				rec.Verdict = loadcheck.VerdictInconclusive
 			}
 			prog := []cbpf.RawInstruction{{Op: 0x06, K: uint32(a.act)}} // ret #action
 			res, err := loadcheck.LoadSeccomp(prog, 0)
@@ -153,12 +160,12 @@ func TestOracleSeccompActions(t *testing.T) {
 				t.Fatal(err)
 			}
 			rec.Loaded, rec.Errno = res.Loaded, int(res.Errno)
-			rec.Detail = "actions_avail lists it: " + rec.Verdict
+			rec.Detail = "probe: " + pr.Detail
 			if !res.Loaded {
 				t.Errorf("a filter returning %s was rejected at load: %v", a.name, res.Errno)
 			}
 			if record(t, rec) {
-				t.Errorf("ActionSince(%s) = %v, but kernel %v %s it in actions_avail", a.name, since, k, map[string]string{"present": "lists", "absent": "does not list"}[rec.Verdict])
+				t.Errorf("ActionSince(%s) = %v, but kernel %v %s it (%s)", a.name, since, k, map[string]string{"present": "has", "absent": "does not have"}[rec.Verdict], pr.Detail)
 			}
 
 			// And through the compiler, with the target kernel set.
@@ -171,33 +178,42 @@ func TestOracleSeccompActions(t *testing.T) {
 }
 
 // seccompFlags are the flags of seccomp(2) and the releases that added them,
-// from seccomp(2). The kernel refuses unknown flags with EINVAL.
+// from seccomp(2). The kernel refuses unknown flags with EINVAL. The probe
+// of loadcheck.Probe tries each in a child, with the flag it needs.
 var seccompFlags = []struct {
 	name  string
-	flags uint32
 	since bpf.KernelVersion
 }{
-	{"tsync", loadcheck.SeccompFilterFlagTSync, bpf.KernelVersion{Major: 3, Minor: 17}},
-	{"log", loadcheck.SeccompFilterFlagLog, bpf.KernelVersion{Major: 4, Minor: 14}},
-	{"spec_allow", loadcheck.SeccompFilterFlagSpecAllow, bpf.KernelVersion{Major: 4, Minor: 17}},
-	{"new_listener", loadcheck.SeccompFilterFlagNewListener, bpf.KernelVersion{Major: 5, Minor: 0}},
-	{"tsync_esrch", loadcheck.SeccompFilterFlagTSync | loadcheck.SeccompFilterFlagTSyncESRCH, bpf.KernelVersion{Major: 5, Minor: 7}},
-	{"wait_killable_recv", loadcheck.SeccompFilterFlagNewListener | loadcheck.SeccompFilterFlagWaitKillableRecv, bpf.KernelVersion{Major: 5, Minor: 19}},
+	{"tsync", bpf.KernelVersion{Major: 3, Minor: 17}},
+	{"log", bpf.KernelVersion{Major: 4, Minor: 14}},
+	{"spec_allow", bpf.KernelVersion{Major: 4, Minor: 17}},
+	{"new_listener", bpf.KernelVersion{Major: 5, Minor: 0}},
+	{"tsync_esrch", bpf.KernelVersion{Major: 5, Minor: 7}},
+	{"wait_killable_recv", bpf.KernelVersion{Major: 5, Minor: 19}},
 }
 
 func TestOracleSeccompFlags(t *testing.T) {
 	needSeccomp(t)
 	k := kernel()
-	allow := []cbpf.RawInstruction{{Op: 0x06, K: uint32(seccomp.ActAllow)}}
+	probed := seccompResults(t)
 	for _, f := range seccompFlags {
 		t.Run(f.name, func(t *testing.T) {
-			rec, res := loadSeccompRecord(t, "seccomp-flag", "seccomp-flag:"+f.name, allow, f.flags)
-			rec.Since, rec.Expected = f.since.String(), expectation(f.since, k)
-			if !res.Loaded && res.Errno != syscall.EINVAL {
+			pr := probed["seccompFlag:"+f.name]
+			rec := loadcheck.Record{
+				Suite: "seccomp-flag", Feature: "seccomp-flag:" + f.name,
+				Since: f.since.String(), Expected: expectation(f.since, k),
+				Loaded: pr.State == features.Present, Errno: int(pr.Errno), Detail: pr.Detail,
+			}
+			switch pr.State {
+			case features.Present:
+				rec.Verdict = loadcheck.VerdictPresent
+			case features.Absent:
+				rec.Verdict = loadcheck.VerdictAbsent
+			default:
 				rec.Verdict = loadcheck.VerdictInconclusive
 			}
 			if record(t, rec) {
-				t.Errorf("flag %s: kernel %v answered %v, expected %s", f.name, k, res.Errno, rec.Expected)
+				t.Errorf("flag %s: kernel %v: %v (%s), expected %s", f.name, k, pr.State, pr.Detail, rec.Expected)
 			}
 		})
 	}

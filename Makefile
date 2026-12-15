@@ -163,7 +163,7 @@ build/loadcheck.test:
 LOADCHECK_FLAGS = -test-binary $(LOADCHECK_TEST) -init-binary build/bpf-loadcheck-init -out $(LOADCHECK_OUT) \
 	-data cbpf/testdata -data seccomp/testdata/libseccomp -data seccomp/testdata/kernel -data loadcheck/testdata/logs -data features/testdata \
 	$(if $(wildcard build/selftests),-data build/selftests) \
-	-workdir /src/loadcheck -env LOADCHECK_ROOT=/src
+	-workdir /src/loadcheck -env LOADCHECK_ROOT=/src -env LOADCHECK_DISPOSABLE_KERNEL=1
 
 loadcheck: build/bpf-loadcheck build/bpf-loadcheck-init $(LOADCHECK_TEST) loadcheck-tools
 	rc=0; $(LOADCHECK_RUN) -kernel $(KERNEL) $(LOADCHECK_FLAGS) -- $(LOADCHECK_ARGS) || rc=1; \

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -39,8 +40,7 @@ func runProbe(t *testing.T) (*features.Set, *loadcheck.ProbeReport) {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 		defer cancel()
 		probeRun.set, probeRun.report, probeRun.files, probeRun.err = loadcheck.ProbeRecorded(ctx, loadcheck.ProbeOptions{
-			Skip: loadcheck.ProbeSeccomp | loadcheck.ProbeSyscalls,
-			Log:  testLogWriter{t},
+			Log: testLogWriter{t},
 		})
 		probeRun.took = time.Since(start)
 		dumpProbe()
@@ -140,12 +140,15 @@ func loadExceptions(t *testing.T) []exception {
 
 // compared reports whether a key of a difference is one the probe and the
 // mainline tables both speak of: the global categories. The per-type helper
-// and attach records have no mainline data, and the seccomp and system call
-// parts belong to another slice.
+// and attach records have no mainline data, and neither do the user
+// notification features.
 func compared(key string) bool {
 	switch {
-	case strings.HasPrefix(key, "seccomp"), strings.HasPrefix(key, "syscall:"):
+	case strings.HasPrefix(key, "seccompNotify:"):
 		return false
+	case strings.HasPrefix(key, "syscall:"):
+		// Only the architecture the kernel runs is probed.
+		return strings.HasPrefix(key, "syscall:"+runtimeArch()+":")
 	case strings.HasPrefix(key, "helper:"), strings.HasPrefix(key, "attach:"):
 		return strings.Count(key, ":") == 1
 	case strings.HasPrefix(key, "limit:"):
@@ -259,4 +262,18 @@ func TestProbeSetShape(t *testing.T) {
 	if d := set.Diff(&back); len(d) != 0 {
 		t.Errorf("JSON round trip differs: %v", d[:min(5, len(d))])
 	}
+}
+
+// runtimeArch names the architecture of the system call tables that the
+// tests run on.
+func runtimeArch() string {
+	switch runtime.GOARCH {
+	case "amd64":
+		return "x86_64"
+	case "386":
+		return "i386"
+	case "arm64":
+		return "aarch64"
+	}
+	return runtime.GOARCH
 }

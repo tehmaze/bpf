@@ -1,0 +1,81 @@
+name: pages
+
+# Publishes the JSON Schema of the policy language,
+#
+#   https://tehmaze.github.io/bpf/schema/seccomppolicy.v1alpha1.json
+#
+# from schema/ on every tag. It is not part of ci.yml and nothing depends on
+# it.
+#
+# GitHub Pages for a private repository needs a paid plan. While this
+# repository is private on a free plan, the "configure" step below fails: the
+# workflow then says so in a warning and the job summary, skips the upload and
+# the deployment, and ends green, so a tag push never turns red because of it.
+# Once Pages is available (a public repository, or a plan that has it, with
+# Pages enabled and the source set to GitHub Actions) the same run publishes.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      available: ${{ steps.configure.outcome == 'success' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the schema
+        run: |
+          set -eu
+          schema=schema/seccomppolicy.v1alpha1.json
+          jq -e '."$id" == "https://tehmaze.github.io/bpf/schema/seccomppolicy.v1alpha1.json"
+                 and ."$schema" == "https://json-schema.org/draft/2020-12/schema"' "$schema" >/dev/null
+
+      - name: Configure Pages
+        id: configure
+        continue-on-error: true
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - name: Say that Pages is not available
+        if: steps.configure.outcome != 'success'
+        run: |
+          msg="GitHub Pages is not available for this repository (a private repository needs a paid plan, and Pages must be enabled with GitHub Actions as its source). The schema was not published."
+          echo "::warning title=Schema not published::$msg"
+          echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Stage the schema
+        if: steps.configure.outcome == 'success'
+        run: |
+          mkdir -p _site/schema
+          cp schema/*.json _site/schema/
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        if: steps.configure.outcome == 'success'
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.available == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

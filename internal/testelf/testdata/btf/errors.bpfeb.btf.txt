@@ -1,0 +1,90 @@
+[1] PTR '(anon)' type_id=3
+[2] INT 'int' size=4 bits_offset=0 nr_bits=32 encoding=SIGNED
+[3] ARRAY '(anon)' type_id=2 index_type_id=4 nr_elems=2
+[4] INT '__ARRAY_SIZE_TYPE__' size=4 bits_offset=0 nr_bits=32 encoding=(none)
+[5] PTR '(anon)' type_id=6
+[6] ARRAY '(anon)' type_id=2 index_type_id=4 nr_elems=1
+[7] PTR '(anon)' type_id=8
+[8] TYPEDEF '__u32' type_id=9
+[9] INT 'unsigned int' size=4 bits_offset=0 nr_bits=32 encoding=(none)
+[10] STRUCT '(anon)' size=32 vlen=4
+	'type' type_id=1 bits_offset=0
+	'max_entries' type_id=5 bits_offset=64
+	'key' type_id=7 bits_offset=128
+	'value' type_id=7 bits_offset=192
+[11] VAR 'slot' type_id=10, linkage=global
+[12] FUNC_PROTO '(anon)' ret_type_id=2 vlen=0
+[13] FUNC 'bump' type_id=12 linkage=static
+[14] FUNC_PROTO '(anon)' ret_type_id=0 vlen=0
+[15] FUNC 'plain_sub' type_id=14 linkage=static
+[16] FUNC_PROTO '(anon)' ret_type_id=0 vlen=0
+[17] FUNC 'ok_const' type_id=16 linkage=global
+[18] DECL_TAG 'comment:test_expect_success' type_id=17 component_idx=-1
+[19] DECL_TAG 'comment:test_retval=1' type_id=17 component_idx=-1
+[20] FUNC_PROTO '(anon)' ret_type_id=0 vlen=0
+[21] FUNC 'ok_sub' type_id=20 linkage=global
+[22] DECL_TAG 'comment:test_expect_success' type_id=21 component_idx=-1
+[23] DECL_TAG 'comment:test_retval=11' type_id=21 component_idx=-1
+[24] FUNC_PROTO '(anon)' ret_type_id=0 vlen=0
+[25] FUNC 'ok_map' type_id=24 linkage=global
+[26] PTR '(anon)' type_id=27
+[27] STRUCT 'task_like' size=8 vlen=2
+	'pid' type_id=2 bits_offset=0
+	'tgid' type_id=2 bits_offset=32
+[28] FUNC_PROTO '(anon)' ret_type_id=2 vlen=1
+	't' type_id=26
+[29] FUNC 'core_user' type_id=28 linkage=global
+[30] PTR '(anon)' type_id=0
+[31] FUNC_PROTO '(anon)' ret_type_id=2 vlen=1
+	'ctx' type_id=30
+[32] FUNC 'kfunc_user' type_id=31 linkage=global
+[33] FUNC_PROTO '(anon)' ret_type_id=2 vlen=1
+	'(anon)' type_id=2
+[34] FUNC 'testelf_kfunc' type_id=33 linkage=extern
+[35] FUNC_PROTO '(anon)' ret_type_id=2 vlen=1
+	'ctx' type_id=30
+[36] FUNC 'ksym_user' type_id=35 linkage=global
+[37] FUNC_PROTO '(anon)' ret_type_id=2 vlen=1
+	'ctx' type_id=30
+[38] FUNC 'kconfig_user' type_id=37 linkage=global
+[39] FUNC_PROTO '(anon)' ret_type_id=2 vlen=1
+	'ctx' type_id=30
+[40] FUNC 'bss_user' type_id=39 linkage=global
+[41] FUNC_PROTO '(anon)' ret_type_id=2 vlen=1
+	'ctx' type_id=30
+[42] FUNC 'rodata_user' type_id=41 linkage=global
+[43] FUNC_PROTO '(anon)' ret_type_id=0 vlen=0
+[44] FUNC 'via_data_sub' type_id=43 linkage=global
+[45] FUNC_PROTO '(anon)' ret_type_id=2 vlen=1
+	'ctx' type_id=30
+[46] FUNC 'callback_user' type_id=45 linkage=global
+[47] TYPEDEF '__u64' type_id=48
+[48] INT 'unsigned long long' size=8 bits_offset=0 nr_bits=64 encoding=(none)
+[49] FUNC_PROTO '(anon)' ret_type_id=50 vlen=2
+	'i' type_id=47
+	'ctx' type_id=30
+[50] INT 'long' size=8 bits_offset=0 nr_bits=64 encoding=SIGNED
+[51] FUNC 'callback' type_id=49 linkage=static
+[52] CONST '(anon)' type_id=53
+[53] VOLATILE '(anon)' type_id=8
+[54] VAR 'limit' type_id=52, linkage=global
+[55] VAR 'counter' type_id=53, linkage=global
+[56] CONST '(anon)' type_id=2
+[57] VAR 'testelf_ksym_var' type_id=56, linkage=extern
+[58] VAR 'LINUX_KERNEL_VERSION' type_id=2, linkage=extern
+[59] INT 'char' size=1 bits_offset=0 nr_bits=8 encoding=SIGNED
+[60] ARRAY '(anon)' type_id=59 index_type_id=4 nr_elems=4
+[61] VAR '_license' type_id=60, linkage=global
+[62] DATASEC '.bss' size=0 vlen=1
+	type_id=55 offset=0 size=4 (VAR 'counter')
+[63] DATASEC '.kconfig' size=0 vlen=1
+	type_id=58 offset=0 size=4 (VAR 'LINUX_KERNEL_VERSION')
+[64] DATASEC '.ksyms' size=0 vlen=2
+	type_id=34 offset=0 size=0 (FUNC 'testelf_kfunc')
+	type_id=57 offset=0 size=4 (VAR 'testelf_ksym_var')
+[65] DATASEC '.maps' size=0 vlen=1
+	type_id=11 offset=0 size=32 (VAR 'slot')
+[66] DATASEC '.rodata' size=0 vlen=1
+	type_id=54 offset=0 size=4 (VAR 'limit')
+[67] DATASEC 'license' size=0 vlen=1
+	type_id=61 offset=0 size=4 (VAR '_license')

@@ -1,0 +1,96 @@
+
+errors.bpfeb.o:	file format elf64-bpf
+
+Disassembly of section .text:
+
+0000000000000000 <bump>:
+       0:	r1 = 0x0 ll
+		0000000000000000:  R_BPF_64_64	counter
+       2:	r0 = *(u32 *)(r1 + 0x0)
+       3:	w0 += 0x1
+       4:	*(u32 *)(r1 + 0x0) = r0
+       5:	exit
+
+0000000000000030 <plain_sub>:
+       6:	r0 = r1
+       7:	r0 += 0x1
+       8:	exit
+
+0000000000000048 <callback>:
+       9:	r0 = 0x0
+      10:	exit
+
+Disassembly of section socket:
+
+0000000000000000 <ok_const>:
+       0:	r0 = 0x1
+       1:	exit
+
+0000000000000010 <ok_sub>:
+       2:	r1 = 0xa
+       3:	call 0x5
+		0000000000000018:  R_BPF_64_32	.text
+       4:	exit
+
+0000000000000028 <ok_map>:
+       5:	r1 = 0x0
+       6:	*(u32 *)(r10 - 0x4) = r1
+       7:	r1 = 0x0 ll
+		0000000000000038:  R_BPF_64_64	slot
+       9:	r2 = r10
+      10:	r2 += -0x4
+      11:	call 0x1
+      12:	r0 = 0x0
+      13:	exit
+
+0000000000000070 <core_user>:
+      14:	r0 = *(u32 *)(r1 + 0x4)
+		0000000000000070:  CO-RE <byte_off> [27] struct task_like::tgid (0:1)
+      15:	exit
+
+0000000000000080 <kfunc_user>:
+      16:	w1 = 0x1
+      17:	call -0x1
+		0000000000000088:  R_BPF_64_32	testelf_kfunc
+      18:	exit
+
+0000000000000098 <ksym_user>:
+      19:	r1 = 0x0 ll
+		0000000000000098:  R_BPF_64_64	testelf_ksym_var
+      21:	r0 = *(u32 *)(r1 + 0x0)
+      22:	exit
+
+00000000000000b8 <kconfig_user>:
+      23:	r1 = 0x0 ll
+		00000000000000b8:  R_BPF_64_64	LINUX_KERNEL_VERSION
+      25:	r0 = *(u32 *)(r1 + 0x0)
+      26:	exit
+
+00000000000000d8 <bss_user>:
+      27:	r1 = 0x0 ll
+		00000000000000d8:  R_BPF_64_64	counter
+      29:	r0 = *(u32 *)(r1 + 0x0)
+      30:	w0 += 0x1
+      31:	*(u32 *)(r1 + 0x0) = r0
+      32:	exit
+
+0000000000000108 <rodata_user>:
+      33:	r1 = 0x0 ll
+		0000000000000108:  R_BPF_64_64	limit
+      35:	r0 = *(u32 *)(r1 + 0x0)
+      36:	exit
+
+0000000000000128 <via_data_sub>:
+      37:	call -0x1
+		0000000000000128:  R_BPF_64_32	.text
+      38:	exit
+
+0000000000000138 <callback_user>:
+      39:	w1 = 0x3
+      40:	r2 = 0x48 ll
+		0000000000000140:  R_BPF_64_64	.text
+      42:	r3 = 0x0
+      43:	r4 = 0x0
+      44:	call 0xb5
+      45:	w0 = 0x0
+      46:	exit

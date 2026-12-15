@@ -1,0 +1,7 @@
+image: debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+snapshot: 20261201T000000Z
+bpftool=7.5.0+6.12.117-1
+clang-19=1:19.1.7-3+b1
+libbpf-dev=1:1.5.0-3
+linux-libc-dev=6.12.117-1
+llvm-19=1:19.1.7-3+b1

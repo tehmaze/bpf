@@ -38,19 +38,19 @@ func TestLoadFixtures(t *testing.T) {
 	}{
 		{
 			file:  "protocount.o",
-			maps:  []MapDef{{"counts", 2, 4, 8, 4, 0}},
+			maps:  []MapDef{{Name: "counts", Type: 2, KeySize: 4, ValueSize: 8, MaxEntries: 4}},
 			slots: map[string]int{"prog": 60},
 			refs:  map[string][]int32{"prog": {0}},
 		},
 		{
 			file:  "ipbytes.o",
-			maps:  []MapDef{{"bytes_by_src", 1, 4, 8, 64, 0}},
+			maps:  []MapDef{{Name: "bytes_by_src", Type: 1, KeySize: 4, ValueSize: 8, MaxEntries: 64}},
 			slots: map[string]int{"prog": 67},
 			refs:  map[string][]int32{"prog": {0, 0, 0}},
 		},
 		{
 			file:  "dispatch.o",
-			maps:  []MapDef{{"jmp", 3, 4, 4, 4, 0}, {"slots", 2, 4, 8, 4, 0}},
+			maps:  []MapDef{{Name: "jmp", Type: 3, KeySize: 4, ValueSize: 4, MaxEntries: 4}, {Name: "slots", Type: 2, KeySize: 4, ValueSize: 8, MaxEntries: 4}},
 			slots: map[string]int{"prog": 59, "tcp": 12, "udp": 12, "other": 12},
 			refs: map[string][]int32{
 				"prog":  {0, 1},

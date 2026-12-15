@@ -1,0 +1,138 @@
+[1] PTR '(anon)' type_id=3
+[2] INT 'int' size=4 bits_offset=0 nr_bits=32 encoding=SIGNED
+[3] ARRAY '(anon)' type_id=2 index_type_id=4 nr_elems=2
+[4] INT '__ARRAY_SIZE_TYPE__' size=4 bits_offset=0 nr_bits=32 encoding=(none)
+[5] PTR '(anon)' type_id=6
+[6] ARRAY '(anon)' type_id=2 index_type_id=4 nr_elems=4
+[7] PTR '(anon)' type_id=8
+[8] TYPEDEF '__u32' type_id=9
+[9] INT 'unsigned int' size=4 bits_offset=0 nr_bits=32 encoding=(none)
+[10] PTR '(anon)' type_id=11
+[11] TYPEDEF '__u64' type_id=12
+[12] INT 'unsigned long long' size=8 bits_offset=0 nr_bits=64 encoding=(none)
+[13] STRUCT '(anon)' size=32 vlen=4
+	'type' type_id=1 bits_offset=0
+	'max_entries' type_id=5 bits_offset=64
+	'key' type_id=7 bits_offset=128
+	'value' type_id=10 bits_offset=192
+[14] VAR 'arr' type_id=13, linkage=global
+[15] PTR '(anon)' type_id=16
+[16] ARRAY '(anon)' type_id=2 index_type_id=4 nr_elems=1
+[17] PTR '(anon)' type_id=18
+[18] ARRAY '(anon)' type_id=2 index_type_id=4 nr_elems=8
+[19] PTR '(anon)' type_id=20
+[20] ARRAY '(anon)' type_id=2 index_type_id=4 nr_elems=12
+[21] PTR '(anon)' type_id=22
+[22] ARRAY '(anon)' type_id=2 index_type_id=4 nr_elems=24
+[23] STRUCT '(anon)' size=32 vlen=4
+	'type' type_id=15 bits_offset=0
+	'max_entries' type_id=17 bits_offset=64
+	'key_size' type_id=19 bits_offset=128
+	'value_size' type_id=21 bits_offset=192
+[24] VAR 'hash_sized' type_id=23, linkage=global
+[25] PTR '(anon)' type_id=26
+[26] ARRAY '(anon)' type_id=2 index_type_id=4 nr_elems=3
+[27] PTR '(anon)' type_id=28
+[28] TYPEDEF 'mac_t' type_id=31
+[29] TYPEDEF '__u8' type_id=30
+[30] INT 'unsigned char' size=1 bits_offset=0 nr_bits=8 encoding=(none)
+[31] ARRAY '(anon)' type_id=29 index_type_id=4 nr_elems=6
+[32] PTR '(anon)' type_id=33
+[33] CONST '(anon)' type_id=34
+[34] VOLATILE '(anon)' type_id=35
+[35] STRUCT 'pair' size=16 vlen=4
+	'a' type_id=8 bits_offset=0
+	'b' type_id=36 bits_offset=32
+	'c' type_id=36 bits_offset=48
+	'd' type_id=38 bits_offset=64
+[36] TYPEDEF '__u16' type_id=37
+[37] INT 'unsigned short' size=2 bits_offset=0 nr_bits=16 encoding=(none)
+[38] ARRAY '(anon)' type_id=29 index_type_id=4 nr_elems=8
+[39] STRUCT '(anon)' size=32 vlen=4
+	'type' type_id=15 bits_offset=0
+	'max_entries' type_id=25 bits_offset=64
+	'key' type_id=27 bits_offset=128
+	'value' type_id=32 bits_offset=192
+[40] VAR 'by_mac' type_id=39, linkage=global
+[41] PTR '(anon)' type_id=42
+[42] ARRAY '(anon)' type_id=2 index_type_id=4 nr_elems=16
+[43] PTR '(anon)' type_id=35
+[44] STRUCT '(anon)' size=40 vlen=5
+	'type' type_id=15 bits_offset=0
+	'max_entries' type_id=41 bits_offset=64
+	'map_flags' type_id=15 bits_offset=128
+	'key' type_id=7 bits_offset=192
+	'value' type_id=43 bits_offset=256
+[45] VAR 'hash_typed' type_id=44, linkage=global
+[46] STRUCT '(anon)' size=32 vlen=4
+	'type' type_id=25 bits_offset=0
+	'max_entries' type_id=1 bits_offset=64
+	'key_size' type_id=5 bits_offset=128
+	'value_size' type_id=5 bits_offset=192
+[47] VAR 'progs' type_id=46, linkage=global
+[48] FUNC_PROTO '(anon)' ret_type_id=0 vlen=0
+[49] FUNC 'sub_inner' type_id=48 linkage=static
+[50] FUNC_PROTO '(anon)' ret_type_id=0 vlen=0
+[51] FUNC 'sub_outer' type_id=50 linkage=static
+[52] FUNC_PROTO '(anon)' ret_type_id=0 vlen=0
+[53] FUNC 'sub_double' type_id=52 linkage=static
+[54] FUNC_PROTO '(anon)' ret_type_id=0 vlen=0
+[55] FUNC 'sock_const' type_id=54 linkage=global
+[56] DECL_TAG 'comment:test_description=constant' type_id=55 component_idx=-1
+[57] DECL_TAG 'comment:test_expect_success' type_id=55 component_idx=-1
+[58] DECL_TAG 'comment:test_retval=42' type_id=55 component_idx=-1
+[59] FUNC_PROTO '(anon)' ret_type_id=0 vlen=0
+[60] FUNC 'sock_sub' type_id=59 linkage=global
+[61] DECL_TAG 'comment:test_description=one subprogram' type_id=60 component_idx=-1
+[62] DECL_TAG 'comment:test_expect_success' type_id=60 component_idx=-1
+[63] DECL_TAG 'comment:test_retval=42' type_id=60 component_idx=-1
+[64] FUNC_PROTO '(anon)' ret_type_id=0 vlen=0
+[65] FUNC 'sock_nested' type_id=64 linkage=global
+[66] DECL_TAG 'comment:test_description=nested subprograms' type_id=65 component_idx=-1
+[67] DECL_TAG 'comment:test_expect_success' type_id=65 component_idx=-1
+[68] DECL_TAG 'comment:test_retval=118' type_id=65 component_idx=-1
+[69] FUNC_PROTO '(anon)' ret_type_id=0 vlen=0
+[70] FUNC 'sock_shared' type_id=69 linkage=global
+[71] DECL_TAG 'comment:test_description=shared subprograms' type_id=70 component_idx=-1
+[72] DECL_TAG 'comment:test_expect_success' type_id=70 component_idx=-1
+[73] DECL_TAG 'comment:test_retval=112' type_id=70 component_idx=-1
+[74] FUNC_PROTO '(anon)' ret_type_id=0 vlen=0
+[75] FUNC 'sock_map' type_id=74 linkage=global
+[76] DECL_TAG 'comment:test_description=map update then lookup' type_id=75 component_idx=-1
+[77] DECL_TAG 'comment:test_expect_success' type_id=75 component_idx=-1
+[78] DECL_TAG 'comment:test_retval=7' type_id=75 component_idx=-1
+[79] PTR '(anon)' type_id=0
+[80] FUNC_PROTO '(anon)' ret_type_id=2 vlen=1
+	'ctx' type_id=79
+[81] FUNC 'c_mix' type_id=80 linkage=global
+[82] DECL_TAG 'comment:test_description=compiled C with a subprogram' type_id=81 component_idx=-1
+[83] DECL_TAG 'comment:test_expect_success' type_id=81 component_idx=-1
+[84] DECL_TAG 'comment:test_retval=55' type_id=81 component_idx=-1
+[85] FUNC_PROTO '(anon)' ret_type_id=2 vlen=2
+	'a' type_id=2
+	'b' type_id=2
+[86] FUNC 'mix' type_id=85 linkage=static
+[87] FUNC_PROTO '(anon)' ret_type_id=0 vlen=0
+[88] FUNC 'xdp_pass' type_id=87 linkage=global
+[89] DECL_TAG 'comment:test_expect_success' type_id=88 component_idx=-1
+[90] DECL_TAG 'comment:test_retval=2' type_id=88 component_idx=-1
+[91] FUNC_PROTO '(anon)' ret_type_id=0 vlen=0
+[92] FUNC 'xdp_hash_miss' type_id=91 linkage=global
+[93] DECL_TAG 'comment:test_description=hash lookup miss' type_id=92 component_idx=-1
+[94] DECL_TAG 'comment:test_expect_failure' type_id=92 component_idx=-1
+[95] DECL_TAG 'comment:test_expect_msg=expected failure message' type_id=92 component_idx=-1
+[96] FUNC_PROTO '(anon)' ret_type_id=0 vlen=0
+[97] FUNC 'tc_by_mac' type_id=96 linkage=global
+[98] DECL_TAG 'comment:test_expect_success' type_id=97 component_idx=-1
+[99] DECL_TAG 'comment:test_retval=0' type_id=97 component_idx=-1
+[100] INT 'char' size=1 bits_offset=0 nr_bits=8 encoding=SIGNED
+[101] ARRAY '(anon)' type_id=100 index_type_id=4 nr_elems=4
+[102] VAR '_license' type_id=101, linkage=global
+[103] DATASEC '.maps' size=0 vlen=5
+	type_id=14 offset=0 size=32 (VAR 'arr')
+	type_id=24 offset=0 size=32 (VAR 'hash_sized')
+	type_id=40 offset=0 size=32 (VAR 'by_mac')
+	type_id=45 offset=0 size=40 (VAR 'hash_typed')
+	type_id=47 offset=0 size=32 (VAR 'progs')
+[104] DATASEC 'license' size=0 vlen=1
+	type_id=102 offset=0 size=4 (VAR '_license')

@@ -1,0 +1,134 @@
+
+basic.bpfel.o:	file format elf64-bpf
+
+Disassembly of section .text:
+
+0000000000000000 <sub_inner>:
+       0:	r0 = r1
+       1:	r0 *= 0x3
+       2:	exit
+
+0000000000000018 <sub_outer>:
+       3:	r1 += 0x1
+       4:	call -0x5
+       5:	r0 += 0x64
+       6:	exit
+
+0000000000000038 <sub_double>:
+       7:	r0 = r1
+       8:	r0 += r1
+       9:	exit
+
+0000000000000050 <mix>:
+      10:	w0 = w1
+      11:	w0 *= 0x3
+      12:	w0 += w2
+      13:	exit
+
+Disassembly of section socket:
+
+0000000000000000 <sock_const>:
+       0:	r0 = 0x2a
+       1:	exit
+
+0000000000000010 <sock_sub>:
+       2:	r1 = 0x15
+       3:	call 0x6
+		0000000000000018:  R_BPF_64_32	.text
+       4:	exit
+
+0000000000000028 <sock_nested>:
+       5:	r1 = 0x5
+       6:	call 0x2
+		0000000000000030:  R_BPF_64_32	.text
+       7:	exit
+
+0000000000000040 <sock_shared>:
+       8:	r1 = 0x2
+       9:	call -0x1
+		0000000000000048:  R_BPF_64_32	.text
+      10:	r6 = r0
+      11:	r1 = 0x1
+      12:	call 0x2
+		0000000000000060:  R_BPF_64_32	.text
+      13:	r0 += r6
+      14:	exit
+
+0000000000000078 <sock_map>:
+      15:	r1 = 0x1
+      16:	*(u32 *)(r10 - 0x4) = r1
+      17:	r1 = 0x7
+      18:	*(u64 *)(r10 - 0x10) = r1
+      19:	r1 = 0x0 ll
+		0000000000000098:  R_BPF_64_64	arr
+      21:	r2 = r10
+      22:	r2 += -0x4
+      23:	r3 = r10
+      24:	r3 += -0x10
+      25:	r4 = 0x0
+      26:	call 0x2
+      27:	r1 = 0x0 ll
+		00000000000000d8:  R_BPF_64_64	arr
+      29:	r2 = r10
+      30:	r2 += -0x4
+      31:	call 0x1
+      32:	if r0 == 0x0 goto +0x1 <l0_0>
+      33:	r0 = *(u64 *)(r0 + 0x0)
+
+0000000000000110 <l0_0>:
+      34:	exit
+
+0000000000000118 <c_mix>:
+      35:	w1 = 0xa
+      36:	w2 = 0x14
+      37:	call 0x9
+		0000000000000128:  R_BPF_64_32	.text
+      38:	w6 = w0
+      39:	w1 = 0x1
+      40:	w2 = 0x2
+      41:	call 0x9
+		0000000000000148:  R_BPF_64_32	.text
+      42:	w0 += w6
+      43:	exit
+
+Disassembly of section xdp:
+
+0000000000000000 <xdp_pass>:
+       0:	r0 = 0x2
+       1:	exit
+
+0000000000000010 <xdp_hash_miss>:
+       2:	r1 = 0x0
+       3:	*(u64 *)(r10 - 0x8) = r1
+       4:	*(u64 *)(r10 - 0x10) = r1
+       5:	r1 = 0x0 ll
+		0000000000000028:  R_BPF_64_64	hash_sized
+       7:	r2 = r10
+       8:	r2 += -0x10
+       9:	call 0x1
+      10:	r0 = 0x1
+      11:	if r0 != 0x0 goto +0x1 <l0_1>
+      12:	r0 = 0x9
+
+0000000000000068 <l0_1>:
+      13:	exit
+
+Disassembly of section tc:
+
+0000000000000000 <tc_by_mac>:
+       0:	r1 = 0x0
+       1:	*(u64 *)(r10 - 0x8) = r1
+       2:	r1 = 0x0 ll
+		0000000000000010:  R_BPF_64_64	by_mac
+       4:	r2 = r10
+       5:	r2 += -0x8
+       6:	call 0x1
+       7:	r1 = 0x0 ll
+		0000000000000038:  R_BPF_64_64	hash_typed
+       9:	r2 = r10
+      10:	r2 += -0x8
+      11:	call 0x1
+      12:	r1 = 0x0 ll
+		0000000000000060:  R_BPF_64_64	progs
+      14:	r0 = 0x0
+      15:	exit

@@ -4,7 +4,7 @@
 COVER_FLOOR ?= 90.0
 FUZZTIME    ?= 30s
 
-.PHONY: ci deps build vet lint test cover cover-check test-32bit cross vuln fuzz fixtures bench \
+.PHONY: ci deps build vet lint test cover cover-check loadcheck-host test-32bit cross vuln fuzz fixtures bench \
 	loadcheck loadcheck-matrix loadcheck-refresh loadcheck-clean
 
 ci: build vet lint test cover-check test-32bit cross vuln
@@ -31,16 +31,23 @@ test:
 cover:
 	go test -shuffle=on -coverprofile=coverage.out ./...
 
-# The floor applies to library code: code generators (internal/mk*) are
-# filtered out of the profile.
+# The floor applies to library code. Filtered out of the profile: code
+# generators (internal/mk*), commands (cmd/), and package loadcheck, whose
+# tests need privileges and a real kernel (see loadcheck-host and the
+# loadcheck workflow).
 cover-check: coverage.out
-	@grep -v '/internal/mk[a-z]*/' coverage.out > coverage.lib.out; \
+	@grep -vE '/internal/mk[a-z]*/|/cmd/|/loadcheck/' coverage.out > coverage.lib.out; \
 	total=$$(go tool cover -func=coverage.lib.out | awk '/^total:/ {sub(/%/, "", $$3); print $$3}'); \
 	echo "coverage: $${total}% (floor $(COVER_FLOOR)%)"; \
 	awk -v t="$$total" -v f="$(COVER_FLOOR)" 'BEGIN { exit (t + 0 < f + 0) }'
 
 coverage.out:
 	$(MAKE) cover
+
+# Run the loadcheck tests against the host kernel. They need root (or
+# CAP_BPF/CAP_SYS_ADMIN); without it they skip.
+loadcheck-host: build/loadcheck.test
+	sudo env LOADCHECK_ROOT="$(CURDIR)" ./build/loadcheck.test -test.v -test.short
 
 # int is 32 bits on 386; amd64 runners execute these tests natively.
 test-32bit:

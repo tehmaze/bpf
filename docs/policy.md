@@ -4,8 +4,8 @@ Package `seccomp/policy` reads a YAML language for seccomp policies and
 compiles it to OCI or Docker seccomp JSON, to a systemd drop-in and to raw
 classic BPF. The command `bpf-seccomp` wraps it. The language is `v1alpha1`: it can still change.
 
-This release covers rules that name system calls. Argument conditions
-(`matchArgs`), layering over a baseline (`extends`) and distribution profiles
+This release covers rules that name system calls and test their arguments
+(`matchArgs`). Layering over a baseline (`extends`) and distribution profiles
 come later and are reported as "not supported yet"
 (code SP1006), not ignored.
 
@@ -43,6 +43,95 @@ A rule can be limited to some ABIs with `architectures`.
 The spelling follows Tetragon's TracingPolicy where the meaning is the same.
 Where it differs, the error says what to write: `Override` is `Errno`,
 `Sigkill` is `KillProcess`, `sys_write` is `write`, `list:name` is `@name`.
+
+## Arguments
+
+A rule applies to a call only when its `matchArgs` hold. The entries are
+ANDed, as in a Tetragon selector, and the same `index` may appear twice.
+
+```yaml
+rules:
+  - name: address-families
+    syscalls: [socket]
+    matchArgs:
+      - index: 0
+        operator: NotEqual
+        values: [AF_UNIX, AF_INET, AF_INET6, AF_NETLINK]
+        width: 64
+    action: Errno
+    argError: EAFNOSUPPORT
+    architectures: [x86_64, x32, aarch64, arm, riscv64]
+```
+
+`index` is the position of the argument, 0 to 5. `operator` is one of:
+
+| Operator | The argument is |
+|---|---|
+| `Equal` | equal to one of the values |
+| `NotEqual` | equal to none of the values |
+| `GreaterThan`, `LessThan`, `GreaterEqual`, `LessEqual` | above, below, at least or at most the one value (unsigned) |
+| `InRange` | in one of the `"min:max"` ranges, inclusive |
+| `NotInRange` | in none of them |
+| `Mask` | has any bit of any value set (as Tetragon's `Mask`, `arg & 1 OR arg & 0x200`) |
+| `AllBitsSet` | has every bit of the values set |
+| `NoBitsSet` | has no bit of the values set |
+| `MaskedEqual` | equal to one of the values after `arg & mask` (libseccomp's `SCMP_CMP_MASKED_EQ`) |
+
+`Equal`, `NotEqual` and `Mask` follow Tetragon; `GT`, `LT`, `In`, `NotIn` and
+`AnyBitSet` are errors that say what to write. The operators of Tetragon that
+read strings, paths, ports or addresses have no equivalent: a seccomp filter
+sees six integers and cannot follow a pointer.
+
+A value is an integer (decimal, `0x`, `0o`, `0b`, or with a leading `0` for
+octal; a negative one is taken modulo 2^width, so `-100` is `AT_FDCWD`), a
+constant of the Linux uapi headers (`AF_INET`, `O_DIRECTORY`, `CLONE_NEWNS`,
+`PROT_EXEC`, and so on: `AF_*`, `SOCK_*`, `IPPROTO_*`, `O_*`, `AT_*`,
+`CLONE_*`, `PROT_*`, `MAP_*`, `PR_*`, `PER_*`, `F_*`, `MADV_*`, `FUTEX_*`,
+`S_I*` and a few more), or constants joined with `|` (`O_RDWR|O_CREAT`). The
+tables are generated per architecture from Linux v6.12 (see below), so a
+constant that differs between architectures, `O_DIRECTORY` for one, makes the
+rule apply with its own value on each of them; one that an architecture does
+not define (`MAP_32BIT` on aarch64) is an error for a rule that applies there,
+and `architectures` limits the rule. A value must fit the argument: 32 bits for
+an `int`, and on i386, arm and x32 for every argument. Spellings of the C
+library that the kernel headers lack are not there either, except
+`SCHED_OTHER` and `MAP_ANON`.
+
+### Width
+
+The kernel takes many arguments as a C `int` and ignores the upper 32 bits of
+the 64-bit register, but a filter sees the whole register. A deny rule that
+compares all 64 bits of a family, written as `Equal [AF_UNIX]`, is bypassed by
+`socket(0x100000001, ...)`, which creates the socket anyway. So a comparison
+has the declared width of its argument, from a table generated from
+`include/linux/syscalls.h` (`int`, `unsigned int`, `pid_t` are 32; pointers,
+`long` and `size_t` are 64), and `width: 32` or `width: 64` overrides it. The
+width table is `ArgWidth`. Lint warns about a deny rule with `Equal`,
+`LessThan`, `LessEqual` or `InRange` that compares 64 bits of a 32-bit argument
+(SP2020); `NotEqual` and the ordering operators in the other direction are safe
+on the whole register, which is what systemd's own filters do and what OCI and
+Docker JSON can say (libseccomp has no 32-bit compare, only a masked equality).
+A mask below bit 32 gives the same verdict at both widths.
+
+### i386
+
+On i386 `socket`, `accept4` and the other socket calls, and the SysV IPC calls,
+go through the multiplexers `socketcall` and `ipc`, which carry the arguments
+behind a pointer where no filter can test them. A rule with `matchArgs` on such
+a call is an error (SP1055) for a target that includes i386, unless the rule
+has `architectures` that leave i386 out. The docker default profile and the
+baseline do that and say so.
+
+### What libseccomp can say
+
+An OCI runtime hands the profile to libseccomp, which takes one comparison of
+an argument per rule and which does not choose the most restrictive of rules
+that overlap. `Compiled.OCI` and `Compiled.Docker` therefore write
+`NotEqual` with several values as the arguments below the lowest value, above
+the highest and equal to one in between (as systemd writes
+`RestrictAddressFamilies=`), and a range of at most 64 values as those values;
+a rule that cannot be said that way, and two rules that can match the same call
+with different actions, are errors that wrap `seccomp.ErrNotRepresentable`.
 
 ## The command
 
@@ -113,7 +202,29 @@ restrictive verdict systemd has instead and reports every replacement as an
 info (SP2010): kill-thread, trap and a rule that applies to some architectures
 only become kill-process or an errno on all of them. It never allows more than
 the policy does, and fails for what only a looser verdict could express.
-Argument conditions will not be representable either, when `matchArgs` arrives.
+
+### Arguments in a drop-in
+
+A systemd service can filter arguments only through directives that install
+filters of their own: `RestrictAddressFamilies=`, `RestrictNamespaces=`,
+`LockPersonality=`, `MemoryDenyWriteExecute=`, `RestrictSUIDSGID=` and
+`RestrictRealtime=`. The drop-in uses one when the rules of the policy for its
+calls give the verdicts of that filter: the policy without those rules, stacked
+with the filter that the pinned release installs, answers every call as the
+policy does, on every combination of the argument values the conditions tell
+apart (and the same with garbage in the upper half). The filters are written
+from `seccomp-util.c` of systemd 245 to 259; for instance
+`RestrictAddressFamilies=AF_UNIX AF_INET` is a 64-bit test of the family, so
+`socket` is `NotEqual [AF_UNIX, AF_INET]` with `width: 64` and the error
+`EAFNOSUPPORT`, and `LockPersonality=yes` is `personality` `NotEqual [PER_LINUX]`
+with `width: 64` and `EPERM`. Such a rule at the default width is stricter than
+systemd's filter, and is an error in a drop-in (SP1040), as is any other
+argument condition. Each directive written is reported as an info (SP2023).
+Before systemd 252 there is no `RestrictNamespaces=` that says what the baseline's
+namespace rules say: its `yes` lacks `CLONE_NEWTIME` (from 247) and the `clone3`
+rule (from 252). The oracle of the real systemd has not seen these directives
+yet (it installs filters in privileged containers); the models are checked
+against the rules, not against a systemd.
 
 systemd's own libseccomp decides which call names it knows. A call newer than
 that is left out of the filter without an error: on Debian 12 and Ubuntu 24.04
@@ -144,8 +255,21 @@ modules, rebooting, swap, setting the clock, debugging other processes, raw
 hardware access, key rings, eBPF, userfaultfd, NUMA placement and obsolete
 calls. It is a builtin: `bpf-seccomp compile -builtin internet-facing-daemon`
 or `policy.Builtin`. It leaves out the calls a daemon needs to drop
-privileges (`setuid` and friends, `chown`, `chroot`) and the argument rules,
-which wait for `matchArgs`.
+privileges (`setuid` and friends, `chown`, `chroot`).
+
+Its argument rules are the ones daemons set in their unit files
+(`seccomp/policy/testdata/baselines/arg-rules.tsv` has the evidence: how many
+of the units of Debian, Ubuntu, Fedora and AlmaLinux packages set each
+directive, and what the profiles of Docker and containers-common do):
+`socket` fails with `EAFNOSUPPORT` for every family but `AF_UNIX`, `AF_INET`,
+`AF_INET6` and `AF_NETLINK` (as `RestrictAddressFamilies=`); `clone` and
+`unshare` fail with `EPERM` with any `CLONE_NEW*` flag, `clone3` fails with
+`ENOSYS` so that callers fall back to `clone`, and `setns` is denied (as
+`RestrictNamespaces=yes`); and `personality` fails for every persona but the
+default (as `LockPersonality=yes`). They leave i386 out, as systemd does: the
+socket calls go through `socketcall` there. OCI JSON has no per architecture
+rules, so the baseline goes out as OCI per architecture, or as Docker JSON for
+all of them.
 
 The baseline evolves while the language is `v1alpha1`, and every change is in
 the CHANGELOG. The table it was drafted from is
@@ -166,13 +290,35 @@ repository or a plan with Pages for private ones; without Pages it skips the
 step with a warning. `make schema-test` checks the schema with a third-party
 validator in a module of its own, `seccomp/policy/schematest`.
 
+## The constants and widths
+
+`seccomp/testdata/uapi/gen.sh` reads the uapi headers of Linux v6.12 for
+x86_64, x32, i386, arm, aarch64 and riscv64 in a pinned container (clang
+`-dM -E`, and the compiler evaluates each constant for its target) and
+`include/linux/syscalls.h`, and keeps names and numbers only: `consts.tsv` (658
+constants) and `widths.tsv` (506 system calls). `internal/mkconsts` turns them
+into the Go tables `zconsts.go` and `zwidths.go`. `policy.Constant` and
+`policy.ArgWidth` read them. The uapi headers are GPL-2.0 with the Linux
+syscall note; the extracted values are facts and the headers are not kept (see
+`provenance.md`). The calls whose prototype is not in `syscalls.h` (removed
+long ago, or private to an architecture) have no width and are compared as 64
+bits, with an info from Lint (SP2022). A width for a type narrower than 32 bits
+(`umode_t`, for one) is 32, the narrowest the filter can test.
+
 ## Tests
 
 The tests check the language against other implementations: Docker's default
-profile written in the language gives the verdicts of `ParseDocker` on moby's
-JSON for every system call number, and libseccomp 2.6.0 compiles our OCI
-output to the same verdicts on all six architectures (`go generate -tags
-fixtures` refreshes it). `go test -tags docker -run TestDockerNginx
+profile written in the language, argument conditions included (`socket`,
+`socketpair`, `personality`, `clone`), gives the verdicts of `ParseDocker` on
+moby's JSON for every system call number and for the argument values its
+conditions test, on every architecture, with two intended differences that the
+test lists (i386's socket calls, whose conditions no filter can test, and
+`personality`, which reads an `unsigned int`). libseccomp 2.6.0 compiles our OCI
+output to the same verdicts on all six architectures, argument values included
+(`go generate -tags fixtures` refreshes it). The constants agree with the tables
+of package `syscall`, which come from another pipeline, and with the kernel of
+a virtual machine (`make loadcheck`), where a deny rule on a socket family is
+tried against `socket(0x100000001, ...)`. `go test -tags docker -run TestDockerNginx
 ./seccomp/policy` runs `nginx:stable` under the compiled baseline.
 
 The systemd output is checked against real systemd. For each pinned release the
@@ -185,4 +331,7 @@ and the tests run those filters on every call of every architecture of the
 machine and compare them with the compiled policy. A one-shot unit with the same
 drop-in calls `mount`, `reboot`, `swapoff` and `settimeofday` and records
 `EPERM` for each, next to a control run that gets other errors. The goldens are
-from an aarch64 host; no eBPF program is loaded.
+from an aarch64 host; no eBPF program is loaded. Those drop-ins are the baseline
+as it was before it had argument rules: the real systemd has not judged the
+drop-ins with directives (`baseline-args*.conf`), whose filters are checked
+against the models only.

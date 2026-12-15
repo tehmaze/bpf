@@ -4,7 +4,8 @@
 // seccomp.tehmaze.github.io/v1alpha1, kind SeccompPolicy) that names system
 // calls, groups of them and an action for each rule. Compile turns it into a
 // seccomp.Policy and from there into OCI or Docker seccomp JSON, into a
-// systemd drop-in (Compiled.Systemd) or into raw classic BPF. The package keeps the YAML module out of package seccomp.
+// systemd drop-in (Compiled.Systemd) or into raw classic BPF. The package
+// keeps the YAML module out of package seccomp.
 //
 // # The language
 //
@@ -60,8 +61,26 @@
 // is reported per rule with the code SP1040, or replaced by a stricter verdict
 // with LossyStrict (SP2010).
 //
+// # Arguments
+//
+// A rule's matchArgs test the arguments of the call, ANDed, with the shape of
+// Tetragon's ArgSelector: index, operator (Equal, NotEqual, GreaterThan,
+// LessThan, GreaterEqual, LessEqual, InRange, NotInRange, Mask, AllBitsSet,
+// NoBitsSet, MaskedEqual), values and, for MaskedEqual, mask. Values are
+// integers, constants of the Linux uapi headers (Constant: AF_INET,
+// O_DIRECTORY, CLONE_NEWNS and so on, with the value of each architecture) or
+// constants joined with |. A comparison has the declared width of its argument
+// (ArgWidth), so that a deny rule on an int is not bypassed through the upper
+// half of the register; width: 32 or 64 overrides it. A conditional rule on a
+// call that i386 passes through socketcall or ipc is an error unless the rule's
+// architectures leave i386 out. OCI and Docker output write what libseccomp can
+// take, and a systemd drop-in writes the rules that equal what
+// RestrictAddressFamilies=, RestrictNamespaces=, LockPersonality=,
+// MemoryDenyWriteExecute=, RestrictSUIDSGID= or RestrictRealtime= install as
+// those directives.
+//
 // # What is not supported yet
 //
-// The fields matchArgs, extends and target.profile are reported as not yet
-// supported (code SP1006) instead of being ignored.
+// The fields extends and target.profile are reported as not yet supported
+// (code SP1006) instead of being ignored.
 package policy

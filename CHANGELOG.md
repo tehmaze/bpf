@@ -9,6 +9,51 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `matchArgs` in the policy language (`seccomp/policy`): conditions on the
+  arguments of a call, ANDed, with the operators `Equal`, `NotEqual`,
+  `GreaterThan`, `LessThan`, `GreaterEqual`, `LessEqual`, `InRange`,
+  `NotInRange`, `Mask` (any bit set, as Tetragon's), `AllBitsSet`, `NoBitsSet`
+  and `MaskedEqual`. Values are integers, constants (`AF_INET`, `O_DIRECTORY`,
+  `CLONE_NEWNS`, `PROT_EXEC`, ...) or `|`-joined lists, with the value of each
+  architecture: the tables (`policy.Constant`, 658 constants for x86_64, x32,
+  i386, arm, aarch64 and riscv64) come from the Linux v6.12 uapi headers through
+  `seccomp/testdata/uapi/gen.sh` (a pinned container, clang `-dM -E`), and a
+  constant that differs between architectures splits the rule with
+  `seccomp.Rule.Arches`. A comparison has the declared C width of its argument
+  (`policy.ArgWidth`, 506 calls from `include/linux/syscalls.h`), so a deny rule
+  on the family of `socket` also denies `socket(0x100000001, ...)`; `width: 32`
+  and `width: 64` override it, and lint warns about a deny rule with `Equal` that
+  compares more bits than the kernel reads (SP2020). A conditional rule on a call
+  that i386 passes through `socketcall` or `ipc` is an error (SP1055) unless its
+  `architectures` leave i386 out. OCI and Docker output write what libseccomp
+  takes: `NotEqual` with several values and small ranges become alternative
+  rules, since libseccomp takes one comparison per argument and a rule, and
+  rules that can overlap with different actions are an error. The JSON Schema
+  has `matchArgs`. New diagnostics: SP1050 to SP1055, SP2020 to SP2023.
+- The systemd drop-in writes argument rules as `RestrictAddressFamilies=`,
+  `RestrictNamespaces=`, `LockPersonality=`, `MemoryDenyWriteExecute=`,
+  `RestrictSUIDSGID=` or `RestrictRealtime=` when the verdicts are proven equal
+  to the filter the release installs for the directive (the policy without
+  those rules, stacked with the filter, answers every call and argument value
+  tried as the policy does); other argument rules stay SP1040. The real systemd
+  has not judged these drop-ins; the oracle goldens of the baseline are of the
+  drop-in without argument rules.
+- The baseline `internet-facing-daemon` has argument rules, from the directives
+  that daemons set in their units (`testdata/baselines/arg-rules.tsv` has the
+  evidence): `socket` fails with `EAFNOSUPPORT` for every family but `AF_UNIX`,
+  `AF_INET`, `AF_INET6` and `AF_NETLINK`; `clone` and `unshare` fail with
+  `EPERM` for any `CLONE_NEW*` flag; `clone3` fails with `ENOSYS`, so that
+  callers fall back to `clone`; and `personality` fails for any persona but the
+  default. They are not for i386. OCI output of the baseline is now per
+  architecture. `clone3` is in the table of denied calls.
+- `testdata/docker-default.yaml` is the whole of Docker's default profile, with
+  its `socket`, `socketpair`, `personality` and `clone` entries. Oracle 1
+  compares it with `ParseDocker` on moby's JSON on every architecture, argument
+  values included. The libseccomp oracle covers argument conditions (its
+  loader adds them) for the baseline, Docker's default and an example with every
+  operator, per architecture. A virtual machine run (`make loadcheck`,
+  `TestOracleSeccompPolicy*`) shows that the width default blocks the
+  upper-bits bypass and that the constants are the kernel's.
 - `policy.Compiled.Systemd` and `bpf-seccomp compile -to systemd`: a policy
   as a systemd drop-in, through `seccomp.Policy.MarshalSystemd`, with errno
   classes, `SystemCallLog=` where the release has it, `SystemCallArchitectures=`,
@@ -77,8 +122,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   `architectures`, a target (architectures, kernel, action fallback) and the
   runtime pass-through of OCI. The most restrictive action wins and the order
   of rules never matters. Tetragon spellings the language does not use get an
-  error that says what to write. `matchArgs`, `extends` and `target.profile`
-  are reported as not supported yet. The 56 built-in groups are in
+  error that says what to write. `extends` and `target.profile` are
+  reported as not supported yet (`matchArgs` is covered below). The 56 built-in groups are in
   `groups.yaml`; the baseline `internet-facing-daemon` (69 calls on x86_64)
   is a builtin, `policy.Builtin`, and its source table is in
   `seccomp/policy/testdata/baselines`. The baseline evolves while the

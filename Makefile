@@ -17,8 +17,10 @@ deps:
 build:
 	go build ./...
 
+# vet runs once per package so every package shows up in the output, also
+# when the build cache is warm (go vet -v then prints nothing).
 vet:
-	go vet ./...
+	@set -e; for p in $$(go list ./...); do go vet "$$p"; echo "vet ok  $$p"; done
 
 lint:
 	golangci-lint run
@@ -54,11 +56,16 @@ test-32bit:
 	GOARCH=386 go test -shuffle=on ./...
 
 # Compile everything, tests included, for big-endian and 32-bit ARM targets.
+# s390x is the big-endian check; darwin covers the non-Linux stubs. 32-bit
+# is covered by test-32bit, which runs the tests on 386.
+CROSS_TARGETS = linux/s390x darwin/arm64
+
 cross:
-	GOOS=linux GOARCH=s390x go vet ./...
-	GOOS=linux GOARCH=arm go vet ./...
-	GOOS=darwin GOARCH=arm64 go vet ./...
-	GOOS=windows GOARCH=amd64 go vet ./...
+	@set -e; for t in $(CROSS_TARGETS); do \
+		os=$${t%/*}; arch=$${t#*/}; \
+		GOOS=$$os GOARCH=$$arch go vet ./...; \
+		echo "vet ok  $$t ($$(GOOS=$$os GOARCH=$$arch go list ./... | wc -l | tr -d ' ') packages)"; \
+	done
 	GOOS=darwin GOARCH=arm64 go test -c -o build/cross-darwin/ ./...
 
 vuln:

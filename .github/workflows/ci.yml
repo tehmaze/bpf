@@ -2,7 +2,7 @@ name: ci
 
 # Flow (every job uses .github/actions/setup for Go and module caching):
 #
-#   stage 1 (gate)   build (+vet, +cross: other GOOS/GOARCH)   lint   vuln   in parallel
+#   stage 1 (gate)   build (+vet)   cross   lint   vuln          in parallel
 #                        │
 #   stage 2 (tests)      ├─▶ test
 #                        ├─▶ test-32bit
@@ -10,6 +10,8 @@ name: ci
 #                        └─▶ loadcheck-host
 #
 #   stage 3          ci-ok: needs every job above; the one required check
+#
+#   Only build gates the tests; cross (other GOOS/GOARCH) runs alongside.
 #
 #   schedule/manual  build ─▶ fuzz
 #
@@ -42,7 +44,17 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: make build vet
-      # Compile everything, tests included, for big-endian and 32-bit ARM.
+
+  cross:
+    # Vet for big-endian Linux and for darwin, and compile darwin's tests.
+    # Off the critical path: the test jobs need only build.
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
       - run: make cross
 
   lint:
@@ -124,7 +136,7 @@ jobs:
   ci-ok:
     # One status to require in branch protection. Runs even when something
     # failed, and fails unless every job it needs succeeded.
-    needs: [build, lint, vuln, test, test-32bit, coverage, loadcheck-host]
+    needs: [build, cross, lint, vuln, test, test-32bit, coverage, loadcheck-host]
     if: always() && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:

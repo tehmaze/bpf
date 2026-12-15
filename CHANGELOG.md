@@ -85,7 +85,7 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   truncation.
 - `seccomp.Data.Unmarshal`.
 - GitHub Actions CI: tests on Linux with the race detector, 32-bit and
-  big-endian builds, vet and test compilation for darwin and windows,
+  big-endian builds, vet and test compilation for darwin,
   golangci-lint, govulncheck, a coverage floor and a weekly fuzz run; a
   Makefile mirrors it.
 - Package `loadcheck` (Linux only; the first dependency on `golang.org/x/sys`)

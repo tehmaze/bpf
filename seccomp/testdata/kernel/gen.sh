@@ -1,12 +1,12 @@
 #!/bin/sh
 # Regenerates seccomp/testdata/kernel/{actions.tsv,level*.bin,level*.cases,level*.golden}
-# inside the pinned libseccomp v2.5.5 container of testdata/seccomp (see its
+# inside the pinned libseccomp v2.5.5 container of seccomp/testdata/libseccomp (see its
 # Dockerfile). The API levels of seccomp_api_set emulate kernels that lack the
 # KILL_PROCESS, LOG and NOTIFY actions. Needs docker only here; `go test` never
 # does. Usage: sh seccomp/testdata/kernel/gen.sh
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
-src="$here/../../../testdata/seccomp"
+src="$here/../libseccomp"
 export DOCKER_DEFAULT_PLATFORM=linux/arm64
 docker build -q -t bpf-seccomp-gen "$src" >/dev/null
 rm -f "$here"/actions.tsv "$here"/level*.bin "$here"/level*.cases "$here"/level*.golden

@@ -13,12 +13,13 @@ import (
 	"testing"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/cbpf"
 	"github.com/tehmaze/bpf/loadcheck"
 	"github.com/tehmaze/bpf/seccomp"
 )
 
 // loadSeccomp loads prog and turns the answer into a record.
-func loadSeccompRecord(t *testing.T, suite, feature string, prog []bpf.RawInstruction, flags uint32) (loadcheck.Record, loadcheck.Result) {
+func loadSeccompRecord(t *testing.T, suite, feature string, prog []cbpf.RawInstruction, flags uint32) (loadcheck.Record, loadcheck.Result) {
 	t.Helper()
 	res, err := loadcheck.LoadSeccomp(prog, flags)
 	if err != nil {
@@ -55,9 +56,9 @@ func maxSince(p *seccomp.Policy) bpf.KernelVersion {
 // TestOracleSeccompActions for what the kernel does with the actions).
 func TestOracleSeccompPolicies(t *testing.T) {
 	needSeccomp(t)
-	files, _ := filepath.Glob(repoPath("testdata", "seccomp", "*.oci.json"))
+	files, _ := filepath.Glob(repoPath("seccomp", "testdata", "libseccomp", "*.oci.json"))
 	if len(files) == 0 {
-		t.Fatal("no testdata/seccomp/*.oci.json")
+		t.Fatal("no seccomp/testdata/libseccomp/*.oci.json")
 	}
 	for _, f := range files {
 		name := strings.TrimSuffix(filepath.Base(f), ".oci.json")
@@ -74,7 +75,7 @@ func TestOracleSeccompPolicies(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := bpf.ValidateSeccomp(prog); err != nil {
+			if err := seccomp.ValidateFilter(prog); err != nil {
 				t.Fatalf("our own validator rejects the compiled policy: %v", err)
 			}
 			rec, res := loadSeccompRecord(t, "seccomp-policy", "seccomp-policy:"+name, prog, 0)
@@ -93,7 +94,7 @@ func TestOracleSeccompFixtures(t *testing.T) {
 	if binary.NativeEndian.Uint16([]byte{1, 0}) != 1 {
 		t.Skip("the fixtures are little-endian")
 	}
-	bins, _ := filepath.Glob(repoPath("testdata", "seccomp", "*.bin"))
+	bins, _ := filepath.Glob(repoPath("seccomp", "testdata", "libseccomp", "*.bin"))
 	kbins, _ := filepath.Glob(repoPath("seccomp", "testdata", "kernel", "*.bin"))
 	bins = append(bins, kbins...)
 	if len(bins) == 0 {
@@ -106,7 +107,7 @@ func TestOracleSeccompFixtures(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			prog, err := bpf.Decode(raw, binary.LittleEndian)
+			prog, err := cbpf.Decode(raw, binary.LittleEndian)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -146,7 +147,7 @@ func TestOracleSeccompActions(t *testing.T) {
 			if slices.Contains(avail, a.name) {
 				rec.Verdict = loadcheck.VerdictPresent
 			}
-			prog := []bpf.RawInstruction{{Op: 0x06, K: uint32(a.act)}} // ret #action
+			prog := []cbpf.RawInstruction{{Op: 0x06, K: uint32(a.act)}} // ret #action
 			res, err := loadcheck.LoadSeccomp(prog, 0)
 			if err != nil {
 				t.Fatal(err)
@@ -187,7 +188,7 @@ var seccompFlags = []struct {
 func TestOracleSeccompFlags(t *testing.T) {
 	needSeccomp(t)
 	k := kernel()
-	allow := []bpf.RawInstruction{{Op: 0x06, K: bpf.SeccompRetAllow}}
+	allow := []cbpf.RawInstruction{{Op: 0x06, K: uint32(seccomp.ActAllow)}}
 	for _, f := range seccompFlags {
 		t.Run(f.name, func(t *testing.T) {
 			rec, res := loadSeccompRecord(t, "seccomp-flag", "seccomp-flag:"+f.name, allow, f.flags)
@@ -206,7 +207,7 @@ func TestSeccompKillFilterDoesNotKillTheCaller(t *testing.T) {
 	needSeccomp(t)
 	// A filter that kills on every system call must be survivable: the
 	// child reports before it is filtered, and the caller is never touched.
-	prog := []bpf.RawInstruction{{Op: 0x06, K: bpf.SeccompRetKillProcess}}
+	prog := []cbpf.RawInstruction{{Op: 0x06, K: uint32(seccomp.ActKillProcess)}}
 	res, err := loadcheck.LoadSeccomp(prog, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -214,7 +215,7 @@ func TestSeccompKillFilterDoesNotKillTheCaller(t *testing.T) {
 	if !res.Loaded {
 		t.Fatalf("kill-everything filter rejected: %v", res.Errno)
 	}
-	bad, err := loadcheck.LoadSeccomp([]bpf.RawInstruction{{Op: 0x06, K: 0}, {Op: 0x00}}, 0)
+	bad, err := loadcheck.LoadSeccomp([]cbpf.RawInstruction{{Op: 0x06, K: 0}, {Op: 0x00}}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

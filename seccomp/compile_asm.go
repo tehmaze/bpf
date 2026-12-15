@@ -3,7 +3,7 @@ package seccomp
 import (
 	"strconv"
 
-	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/cbpf"
 )
 
 // Classic BPF opcodes used by the compiler.
@@ -23,11 +23,11 @@ type label int
 // fall is the jump target "the instruction after this one".
 const fall label = -1
 
-// assembler is a thin adapter over [bpf.Assembler] that gives the compiler
+// assembler is a thin adapter over [cbpf.Assembler] that gives the compiler
 // integer labels and its compact emit helpers. Relaxation of long jumps
 // (JA trampolines) is done by the public assembler.
 type assembler struct {
-	a bpf.Assembler
+	a cbpf.Assembler
 	n int // labels created
 }
 
@@ -48,29 +48,29 @@ func name(l label) string {
 func (a *assembler) bind(l label) { a.a.Label(name(l)) }
 
 func (a *assembler) ldAbs(off uint32) {
-	a.a.Emit(bpf.RawInstruction{Op: opLdAbsW, K: off})
+	a.a.Emit(cbpf.RawInstruction{Op: opLdAbsW, K: off})
 }
 
-func (a *assembler) and(k uint32) { a.a.Emit(bpf.RawInstruction{Op: opAndK, K: k}) }
+func (a *assembler) and(k uint32) { a.a.Emit(cbpf.RawInstruction{Op: opAndK, K: k}) }
 
-func (a *assembler) ret(v uint32) { a.a.Emit(bpf.RawInstruction{Op: opRetK, K: v}) }
+func (a *assembler) ret(v uint32) { a.a.Emit(cbpf.RawInstruction{Op: opRetK, K: v}) }
 
 func (a *assembler) ja(t label) { a.a.Jump(name(t)) }
 
 // jmp emits a conditional jump (op is opJEQ, opJGT or opJGE) comparing the
 // accumulator with k.
 func (a *assembler) jmp(op uint16, k uint32, t, f label) {
-	var cond bpf.JumpTest
+	var cond cbpf.JumpTest
 	switch op {
 	case opJEQ:
-		cond = bpf.JumpEqual
+		cond = cbpf.JumpEqual
 	case opJGT:
-		cond = bpf.JumpGreaterThan
+		cond = cbpf.JumpGreaterThan
 	default:
-		cond = bpf.JumpGreaterOrEqual
+		cond = cbpf.JumpGreaterOrEqual
 	}
 	a.a.JumpIf(cond, k, name(t), name(f))
 }
 
 // assemble lays out the program and returns its raw instructions.
-func (a *assembler) assemble() ([]bpf.RawInstruction, error) { return a.a.Assemble() }
+func (a *assembler) assemble() ([]cbpf.RawInstruction, error) { return a.a.Assemble() }

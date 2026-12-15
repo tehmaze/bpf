@@ -2,7 +2,10 @@
 
 package loadcheck
 
-import "github.com/tehmaze/bpf"
+import (
+	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/cbpf"
+)
 
 // The functions below exist so that code importing the package builds on
 // every operating system; they all fail with [ErrUnsupportedOS].
@@ -13,12 +16,12 @@ func LoadEBPF(spec ProgramSpec, opts ...Option) (Result, error) {
 }
 
 // LoadSocketFilter always returns [ErrUnsupportedOS] on this operating system.
-func LoadSocketFilter(prog []bpf.RawInstruction) (Result, error) {
+func LoadSocketFilter(prog []cbpf.RawInstruction) (Result, error) {
 	return Result{}, ErrUnsupportedOS
 }
 
 // LoadSeccomp always returns [ErrUnsupportedOS] on this operating system.
-func LoadSeccomp(prog []bpf.RawInstruction, flags uint32) (Result, error) {
+func LoadSeccomp(prog []cbpf.RawInstruction, flags uint32) (Result, error) {
 	return Result{}, ErrUnsupportedOS
 }
 

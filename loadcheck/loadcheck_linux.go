@@ -18,6 +18,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/cbpf"
 	"github.com/tehmaze/bpf/ebpf"
 )
 
@@ -314,7 +315,7 @@ func privilegeHint() string {
 // sock_fprog and fail with an error. A program of the maximum length
 // (4096) can be refused with ENOMEM, as the filter is charged to the
 // socket's option memory (net.core.optmem_max).
-func LoadSocketFilter(prog []bpf.RawInstruction) (Result, error) {
+func LoadSocketFilter(prog []cbpf.RawInstruction) (Result, error) {
 	res := newResult()
 	if len(prog) > 0xffff {
 		return res, fmt.Errorf("loadcheck: %d instructions do not fit a sock_fprog", len(prog))

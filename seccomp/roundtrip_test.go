@@ -8,8 +8,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-
-	"github.com/tehmaze/bpf"
 )
 
 // byteSource hands out the fuzzer's bytes as choices, zero once exhausted.
@@ -109,7 +107,7 @@ func policyFromBytes(data []byte) *Policy {
 
 // probeInputs builds inputs around the rules of p: every architecture, the
 // numbers of the rule names and their neighbours, edge-valued arguments.
-func probeInputs(p *Policy, rng *rand.Rand) []bpf.SeccompData {
+func probeInputs(p *Policy, rng *rand.Rand) []Data {
 	nrs := map[int32]bool{0: true, 1: true, -1: true, 0x3fffffff: true, 0x40000000: true, 0x7fffffff: true, -0x80000000: true, -2: true, 547: true}
 	vals := map[uint64]bool{}
 	for _, v := range rtEdgeValues {
@@ -164,11 +162,11 @@ func probeInputs(p *Policy, rng *rand.Rand) []bpf.SeccompData {
 		nrList = append(nrList, nr)
 	}
 	slices.Sort(nrList)
-	var out []bpf.SeccompData
+	var out []Data
 	for _, ar := range archs {
 		for _, nr := range nrList {
 			for _, a := range argSets {
-				out = append(out, bpf.SeccompData{NR: nr, Arch: ar, Args: a})
+				out = append(out, Data{NR: nr, Arch: ar, Args: a})
 			}
 		}
 	}
@@ -213,29 +211,29 @@ func checkRoundTrip(t *testing.T, p *Policy) {
 	if err != nil {
 		t.Fatalf("recompile: %v\npolicy: %+v\ndecompiled: %+v", err, p, p2)
 	}
-	vm1, err := bpf.NewRaw(prog1, bpf.WithSeccomp(order))
+	vm1, err := NewFilter(prog1, order)
 	if err != nil {
 		t.Fatal(err)
 	}
-	vm2, err := bpf.NewRaw(prog2, bpf.WithSeccomp(order))
+	vm2, err := NewFilter(prog2, order)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, d := range probeInputs(p, rand.New(rand.NewSource(int64(len(prog1))))) {
 		d := d
-		want, err := vm1.RunSeccomp(&d)
+		want, err := vm1.Run(&d)
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, err := vm2.RunSeccomp(&d)
+		got, err := vm2.Run(&d)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if got != want {
-			t.Fatalf("verdict differs on %+v: original %#x, round trip %#x\npolicy: %+v\ndecompiled: %+v", d, want, got, p, p2)
+			t.Fatalf("verdict differs on %+v: original %v, round trip %v\npolicy: %+v\ndecompiled: %+v", d, want, got, p, p2)
 		}
-		if ev := uint32(p2.Evaluate(Arch(d.Arch), &d)); archIsPlain(d.Arch) && ev != want {
-			t.Fatalf("Evaluate differs on %+v: program %#x, Evaluate %#x\ndecompiled: %+v", d, want, ev, p2)
+		if ev := p2.Evaluate(Arch(d.Arch), &d); archIsPlain(d.Arch) && ev != want {
+			t.Fatalf("Evaluate differs on %+v: program %v, Evaluate %v\ndecompiled: %+v", d, want, ev, p2)
 		}
 	}
 }

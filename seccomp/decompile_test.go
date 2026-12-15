@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/cbpf"
 )
 
-type ins = bpf.RawInstruction
+type ins = cbpf.RawInstruction
 
 func ldAbs(off uint32) ins            { return ins{Op: 0x20, K: off} }
 func jeq(k uint32, jt, jf uint8) ins  { return ins{Op: 0x15, Jt: jt, Jf: jf, K: k} }
@@ -150,7 +150,7 @@ func TestDecompileBigEndian(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		vm, err := bpf.NewRaw(prog, bpf.WithSeccomp(order))
+		vm, err := NewFilter(prog, order)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -158,11 +158,11 @@ func TestDecompileBigEndian(t *testing.T) {
 			n, _ := ArchAARCH64.Syscall(nr)
 			for _, v := range []uint64{0, 2, 0x100000000, 0x100000002, 0xffffffff, 0x200000002} {
 				for arg := 0; arg < 3; arg++ {
-					d := bpf.SeccompData{NR: n, Arch: uint32(ArchAARCH64)}
+					d := Data{NR: n, Arch: uint32(ArchAARCH64)}
 					d.Args[arg] = v
-					want, _ := vm.RunSeccomp(&d)
-					if g := uint32(got.Evaluate(ArchAARCH64, &d)); g != want {
-						t.Errorf("%v %s arg%d=%#x: got %#x want %#x", order, nr, arg, v, g, want)
+					want, _ := vm.Run(&d)
+					if g := got.Evaluate(ArchAARCH64, &d); g != want {
+						t.Errorf("%v %s arg%d=%#x: got %v want %v", order, nr, arg, v, g, want)
 					}
 				}
 			}

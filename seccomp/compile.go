@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/cbpf"
 )
 
 // maxProgramLen is BPF_MAXINSNS, the longest filter the kernel accepts.
@@ -62,7 +63,7 @@ type CompileOptions struct {
 
 // Compile compiles p to a classic BPF seccomp filter for the byte order of
 // the machine this program runs on; see [Policy.CompileWith].
-func (p *Policy) Compile() ([]bpf.RawInstruction, error) {
+func (p *Policy) Compile() ([]cbpf.RawInstruction, error) {
 	return p.CompileWith(CompileOptions{})
 }
 
@@ -88,9 +89,9 @@ func (p *Policy) Compile() ([]bpf.RawInstruction, error) {
 // restrictive (see [Policy.Evaluate]); each rule's conditions are tested in
 // turn and the first rule that holds returns its action, falling through to
 // DefaultAction. A 64-bit argument is compared as two 32-bit words, high
-// word first. The program is checked with [bpf.ValidateSeccomp] and may be
+// word first. The program is checked with [ValidateFilter] and may be
 // at most 4096 instructions; otherwise the error wraps [bpf.ErrInvalidProgram].
-func (p *Policy) CompileWith(opts CompileOptions) ([]bpf.RawInstruction, error) {
+func (p *Policy) CompileWith(opts CompileOptions) ([]cbpf.RawInstruction, error) {
 	if err := p.Validate(); err != nil {
 		return nil, err
 	}
@@ -170,11 +171,11 @@ func (p *Policy) Validate() error {
 // validAction accepts the action classes of the Act* constants; only
 // errno and trace carry data.
 func validAction(a Action) error {
-	switch Action(uint32(a) &^ uint32(bpf.SeccompRetData)) {
+	switch a.Kind() {
 	case ActErrnoBase, ActTraceBase:
 		return nil
 	case ActKillProcess, ActKillThread, ActTrap, ActNotify, ActLog, ActAllow:
-		if uint32(a)&bpf.SeccompRetData != 0 {
+		if a.Data() != 0 {
 			return fmt.Errorf("action %#x carries data, which only errno and trace use", uint32(a))
 		}
 		return nil
@@ -184,7 +185,7 @@ func validAction(a Action) error {
 
 // actionRank orders action classes from most (0) to least restrictive.
 func actionRank(a Action) int {
-	switch Action(uint32(a) &^ uint32(bpf.SeccompRetData)) {
+	switch a.Kind() {
 	case ActKillProcess:
 		return 0
 	case ActKillThread:
@@ -630,7 +631,7 @@ func (c *compiler) emitMasked(off, mask, want uint32, fail label) {
 	c.a.jmp(opJEQ, want, fall, fail)
 }
 
-func (c *compiler) compile() ([]bpf.RawInstruction, error) {
+func (c *compiler) compile() ([]cbpf.RawInstruction, error) {
 	p := c.p
 	c.defBeh = &behavior{key: "default", isRet: true, action: p.DefaultAction}
 	bad := c.retLabel(uint32(p.BadArchAction))
@@ -720,7 +721,7 @@ func (c *compiler) compile() ([]bpf.RawInstruction, error) {
 	if len(prog) > maxProgramLen {
 		return nil, fmt.Errorf("%w: seccomp policy compiles to %d instructions, the limit is %d", bpf.ErrInvalidProgram, len(prog), maxProgramLen)
 	}
-	if err := bpf.ValidateSeccomp(prog); err != nil {
+	if err := ValidateFilter(prog); err != nil {
 		return nil, fmt.Errorf("seccomp: compiled program is invalid: %w", err)
 	}
 	return prog, nil
@@ -729,7 +730,7 @@ func (c *compiler) compile() ([]bpf.RawInstruction, error) {
 // String formats an action for messages: its class name and data.
 func (a Action) String() string {
 	var name string
-	switch Action(uint32(a) &^ uint32(bpf.SeccompRetData)) {
+	switch a.Kind() {
 	case ActKillProcess:
 		name = "KILL_PROCESS"
 	case ActKillThread:
@@ -749,7 +750,7 @@ func (a Action) String() string {
 	default:
 		return "Action(" + strconv.FormatUint(uint64(a), 16) + ")"
 	}
-	if d := uint32(a) & bpf.SeccompRetData; d != 0 || name == "ERRNO" || name == "TRACE" {
+	if d := a.Data(); d != 0 || name == "ERRNO" || name == "TRACE" {
 		return fmt.Sprintf("%s(%d)", name, d)
 	}
 	return name

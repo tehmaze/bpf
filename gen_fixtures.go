@@ -9,12 +9,8 @@ package bpf
 // Each directive is idempotent and byte-reproducible: afterwards
 // "git status --porcelain testdata ebpf/testdata" must be empty.
 //
-// testdata/gen.sh needs tcpdump, text2pcap and python3. It must run before
-// ebpf/gen_fixtures.go's generators, which read testdata/pcap.
+// testdata/gen.sh writes the libpcap captures in testdata/pcap. It needs
+// text2pcap and python3. It must run first: the classic (cbpf/gen_fixtures.go)
+// and eBPF (ebpf/gen_fixtures.go) generators read those captures. go generate
+// visits the root package before the others, so this directive comes first.
 //go:generate sh testdata/gen.sh
-// testdata/ext/gen.sh needs docker (Linux libpcap), tcpdump and python3.
-//go:generate sh testdata/ext/gen.sh
-// testdata/seccomp/gen.sh needs docker (libseccomp built from source).
-//go:generate sh testdata/seccomp/gen.sh
-// testdata/asm/gen.sh needs docker (the kernel's bpf_asm built from source).
-//go:generate sh testdata/asm/gen.sh

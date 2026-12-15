@@ -18,11 +18,12 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/tehmaze/bpf"
 	xbpf "golang.org/x/net/bpf"
+
+	"github.com/tehmaze/bpf/cbpf"
 )
 
-const runcRetErrnoEnosys = uint32(bpf.SeccompRetErrno) | 38
+const runcRetErrnoEnosys = uint32(ActErrnoBase) | 38
 
 // Assume sizeof(int) == 4 in the BPF program.
 const runcSizeofInt = 4
@@ -311,14 +312,14 @@ func runcGenerateEnosysStub(lastSyscalls map[uint32]map[Arch]uint32) ([]xbpf.Ins
 // runcFilter builds what runc loads for p: its -ENOSYS stub (see
 // generatePatch: not for allow, log or trace defaults), then the filter
 // libseccomp makes of the profile, here our Compile without the stub.
-func runcFilter(t testing.TB, p *Policy, opts CompileOptions) []bpf.RawInstruction {
+func runcFilter(t testing.TB, p *Policy, opts CompileOptions) []cbpf.RawInstruction {
 	t.Helper()
 	opts.UnknownSyscalls = UnknownSyscallsDefault
 	filter, err := p.CompileWith(opts)
 	if err != nil {
 		t.Fatal(err)
 	}
-	switch Action(uint32(p.DefaultAction) &^ uint32(bpf.SeccompRetData)) {
+	switch p.DefaultAction.Kind() {
 	case ActAllow, ActLog, ActTraceBase:
 		return filter
 	}

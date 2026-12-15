@@ -203,8 +203,8 @@ func (s *ociSeccomp) policy() (*Policy, error) {
 }
 
 func ociActionName(a Action) (name string, errno *uint, err error) {
-	d := uint(uint32(a) & 0xffff)
-	switch Action(uint32(a) &^ 0xffff) {
+	d := uint(a.Data())
+	switch a.Kind() {
 	case ActKillProcess:
 		return "SCMP_ACT_KILL_PROCESS", nil, nil
 	case ActKillThread:

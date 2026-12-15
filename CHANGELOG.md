@@ -9,13 +9,25 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- Package `bpf`: `Assembler` builds classic programs from instructions and
+- Package layout: classic BPF lives in `cbpf`, the seccomp filter VM in
+  `seccomp`, and the root package `bpf` keeps only the shared, dependency-free
+  types (sentinel errors, `InstructionError`, `KernelVersion`).
+- Package `cbpf`: `WithContext` runs a program over a fixed-size context
+  (loads in a given byte order, `LEN` is the context size, out-of-context
+  loads rejected) and `WithValidator` adds checks after `Validate`. `Run`
+  stays allocation-free, and packet filters pay nothing for the mode.
+- Package `seccomp`: `Filter` (`NewFilter`, `Run`), the seccomp VM over
+  `Data` (`struct seccomp_data`), built on `cbpf.WithContext`; `Run` does
+  not allocate. `ValidateFilter` applies `seccomp_check_filter`. `Action`
+  gains the `RetActionFull`, `RetAction` and `RetData` masks and the `Kind`
+  and `Data` methods.
+- Package `cbpf`: `Assembler` builds classic programs from instructions and
   labels (`Emit`, `Label`, `JumpIf`, `JumpIfX`, `Jump`, `Assemble`). Every
   `JumpTest` is accepted (the negated ones by swapping the targets), jumps
   beyond 255 instructions get JA trampolines, and all problems are reported
   as `*AsmError` values wrapping `ErrUndefinedLabel`, `ErrDuplicateLabel`,
   `ErrJumpRange` or `ErrUnusedLabel` (`WithStrictLabels`). Output is compared
-  with the kernel's `bpf_asm` (`testdata/asm/gen.sh`) and fuzzed. The seccomp
+  with the kernel's `bpf_asm` (`cbpf/testdata/asm/gen.sh`) and fuzzed. The seccomp
   compiler now uses it for label resolution; compiled sizes are unchanged.
 - Package `ebpf`: `Assembler` builds programs from instructions and labels
   (`Emit`, `Label`, `Jump`, `Call`, `Assemble`), computing jump and call
@@ -23,14 +35,14 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   `ErrUndefinedLabel`, `ErrDuplicateLabel`, `ErrJumpRange`, `ErrUnusedLabel`
   or `ErrNotJump`. `WithLongJumps` promotes out-of-range jumps to `gotol`
   sequences (cpu v4, Linux 6.6) and `WithStrictLabels` rejects unused labels.
-  Output is compared with `llvm-mc` (`testdata/asm/gen.sh`) and fuzzed.
+  Output is compared with `llvm-mc` (`ebpf/testdata/asm/gen.sh`) and fuzzed.
 - Package `ebpf`: `WithKernel` makes `Verify` and `New` reject instructions
   and helpers that a given Linux release (4.19 to 6.12) does not have, with
   `ErrUnsupportedByKernel`; `HelperName` and `HelperSince` expose the helper
   table. The version tables are derived from the kernel sources by
   `testdata/kernel/gen.sh`. The check says what a program uses that is missing
   from a kernel, not whether that kernel would load it.
-- Package `bpf`: classic BPF decoder and encoder (`Decode`, `Encode`), a
+- Package `cbpf`: classic BPF decoder and encoder (`Decode`, `Encode`), a
   `tcpdump -dd` parser (`ParseDD`), kernel-compatible validation (`Validate`)
   and a virtual machine (`New`, `NewRaw`, `VM.Run`, `VM.RunPacket`,
   `VM.RunMeta`) that is immutable and safe for concurrent use.
@@ -41,8 +53,6 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - All Linux ancillary loads (`SKF_AD_*`) through `Metadata`, including VLAN
   tag, packet type, interface index, payload offset and netlink attributes, and
   negative `SKF_LL_OFF` / `SKF_NET_OFF` offsets.
-- Seccomp mode: `ValidateSeccomp`, `WithSeccomp`, `SeccompData`,
-  `VM.RunSeccomp` and the `SeccompRet*` constants.
 - Package `ebpf`: instruction codec (`Decode`, `Encode`) that round-trips
   unknown opcodes, LLVM-syntax disassembly (`Instruction.String`), a
   structural verifier (`Verify`) and an interpreter (`New`, `VM.Run`,
@@ -71,7 +81,7 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   generated from Linux v6.12. Verdicts match libseccomp 2.5.5 on 10
   policies, including i386 socketcall/ipc multiplexing and 32-bit argument
   truncation.
-- `SeccompData.Unmarshal`.
+- `seccomp.Data.Unmarshal`.
 - GitHub Actions CI: tests on Linux and macOS with the race detector,
   32-bit and big-endian builds, golangci-lint, govulncheck, a coverage floor
   and a weekly fuzz run; a Makefile mirrors it.
@@ -83,7 +93,7 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   actionable privilege messages. Its tests are the oracle for the version
   tables and the validators: the ISA features and every helper against
   `ebpf.HelperSince`, `seccomp.ActionSince` against the kernel's
-  `actions_avail`, the libpcap and libseccomp fixtures, and `bpf.Validate`
+  `actions_avail`, the libpcap and libseccomp fixtures, and `cbpf.Validate`
   against the kernel over generated programs and every 16-bit opcode. They
   skip without privilege and append JSON lines to `$LOADCHECK_RESULTS`.
 - `bpf-loadcheck`: boots pinned Linux kernels (cilium/ci-kernels images,

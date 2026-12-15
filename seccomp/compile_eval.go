@@ -2,8 +2,6 @@ package seccomp
 
 import (
 	"slices"
-
-	"github.com/tehmaze/bpf"
 )
 
 // i386 multiplexed calls. On x86 (i386), libseccomp (src/syscalls.c,
@@ -147,7 +145,7 @@ func condHolds(cd Cond, arg uint64) bool {
 //   - With no matching rule the result is DefaultAction.
 //   - On [ArchI386], rules for socket and SysV IPC calls also match the
 //     socketcall and ipc multiplexers, as libseccomp does.
-func (p *Policy) Evaluate(arch Arch, d *bpf.SeccompData) Action {
+func (p *Policy) Evaluate(arch Arch, d *Data) Action {
 	return p.evaluate(arch, d)
 }
 
@@ -171,7 +169,7 @@ func (p *Policy) resolveArch(arch Arch, nr int32) Arch {
 	return arch
 }
 
-func (p *Policy) evaluate(arch Arch, d *bpf.SeccompData) Action {
+func (p *Policy) evaluate(arch Arch, d *Data) Action {
 	arch = p.resolveArch(arch, d.NR)
 	found := false
 	for _, a := range p.Arches {

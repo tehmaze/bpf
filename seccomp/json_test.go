@@ -187,7 +187,7 @@ func TestDockerDefaultProfile(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Logf("docker default, %v kernel %q: %d rules, %d instructions", tc.arch, tc.kernel, len(p.Rules), len(prog))
-		if err := bpf.ValidateSeccomp(prog); err != nil {
+		if err := ValidateFilter(prog); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -295,17 +295,17 @@ func TestDockerBehaviour(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	call := func(name string, args ...uint64) bpf.SeccompData {
+	call := func(name string, args ...uint64) Data {
 		nr, ok := ArchX86_64.Syscall(name)
 		if !ok {
 			t.Fatalf("no syscall %s", name)
 		}
-		d := bpf.SeccompData{NR: nr, Arch: uint32(ArchX86_64)}
+		d := Data{NR: nr, Arch: uint32(ArchX86_64)}
 		copy(d.Args[:], args)
 		return d
 	}
 	for _, tc := range []struct {
-		d    bpf.SeccompData
+		d    Data
 		want Action
 	}{
 		{call("read"), ActAllow},
@@ -334,18 +334,18 @@ func TestDockerBehaviour(t *testing.T) {
 	}
 	// Random differential run over the large program.
 	rng := rand.New(rand.NewPCG(9, 9))
-	vm, _ := bpf.NewRaw(prog, bpf.WithSeccomp(binary.NativeEndian))
+	vm, _ := NewFilter(prog, binary.NativeEndian)
 	for range 20000 {
-		d := bpf.SeccompData{NR: int32(rng.IntN(460)), Arch: uint32(ArchX86_64)}
+		d := Data{NR: int32(rng.IntN(460)), Arch: uint32(ArchX86_64)}
 		if rng.IntN(20) == 0 {
 			d.NR |= X32SyscallBit
 		}
 		for i := range d.Args {
 			d.Args[i] = edgeValues[rng.IntN(len(edgeValues))]
 		}
-		got, _ := vm.RunSeccomp(&d)
+		got, _ := vm.Run(&d)
 		if want := p.Evaluate(ArchX86_64, &d); Action(got) != want {
-			t.Fatalf("nr %d args %#x: %v, want %v", d.NR, d.Args, Action(got), want)
+			t.Fatalf("nr %d args %#x: %v, want %v", d.NR, d.Args, got, want)
 		}
 	}
 }

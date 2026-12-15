@@ -75,7 +75,7 @@ fuzz:
 # text2pcap and tshark; see README). The tree must be unchanged afterwards.
 fixtures:
 	go generate -tags fixtures ./...
-	git diff --exit-code -- testdata ebpf/testdata seccomp/testdata
+	git diff --exit-code -- testdata cbpf/testdata ebpf/testdata seccomp/testdata
 
 bench:
 	go test -run='^$$' -bench=. -benchmem -count=6 ./... | tee bench.txt
@@ -131,7 +131,7 @@ build/loadcheck.test:
 
 # The loadcheck tests read fixtures from the repository (LOADCHECK_ROOT).
 LOADCHECK_FLAGS = -test-binary $(LOADCHECK_TEST) -init-binary build/bpf-loadcheck-init -out $(LOADCHECK_OUT) \
-	-data testdata -data seccomp/testdata/kernel -data loadcheck/testdata/logs \
+	-data cbpf/testdata -data seccomp/testdata/libseccomp -data seccomp/testdata/kernel -data loadcheck/testdata/logs \
 	-workdir /src/loadcheck -env LOADCHECK_ROOT=/src
 
 loadcheck: build/bpf-loadcheck build/bpf-loadcheck-init $(LOADCHECK_TEST) loadcheck-tools

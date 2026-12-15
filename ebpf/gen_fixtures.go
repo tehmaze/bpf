@@ -7,7 +7,9 @@ package ebpf
 //	go generate -tags fixtures ./...
 //
 // run from the module root; see ../gen_fixtures.go. The xdp goldens are
-// derived from ../testdata/pcap, which the root generator writes first.
+// derived from ../testdata/pcap (the root testdata directory, not this one),
+// which the root directive writes first: go generate visits the root package
+// before ebpf.
 //
 // clang and compute need LLVM with the BPF target (Homebrew LLVM by default,
 // see LLVM_BIN, BPF_CC) and a host C compiler; xdp also needs tshark;

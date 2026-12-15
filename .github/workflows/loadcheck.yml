@@ -97,7 +97,7 @@ jobs:
           build/bpf-loadcheck run -kernel "${{ matrix.kernel }}" -accel kvm \
             -cache ~/.cache/bpf-loadcheck -out results \
             -test-binary build/loadcheck.test -init-binary build/bpf-loadcheck-init \
-            -data testdata -data seccomp/testdata/kernel -data loadcheck/testdata/logs \
+            -data cbpf/testdata -data seccomp/testdata/libseccomp -data seccomp/testdata/kernel -data loadcheck/testdata/logs \
             -workdir /src/loadcheck -env LOADCHECK_ROOT=/src \
             -- -test.v -test.short
       - name: Upload results

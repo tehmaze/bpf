@@ -3,11 +3,11 @@
 # v2.5.5 resolves on each architecture of package seccomp, over the union of
 # libseccomp's own name list (src/syscalls.csv) and the names in this
 # directory's kernel tables. The oracle runs in the pinned container built
-# from testdata/seccomp/Dockerfile; docker is needed only here, never by
+# from seccomp/testdata/libseccomp/Dockerfile; docker is needed only here, never by
 # go test. Usage: sh seccomp/testdata/syscalls/gen.sh
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
-oracle="$here/../../../testdata/seccomp"
+oracle="$here/../libseccomp"
 export DOCKER_DEFAULT_PLATFORM=linux/arm64
 docker build -q -t bpf-seccomp-gen "$oracle" >/dev/null
 

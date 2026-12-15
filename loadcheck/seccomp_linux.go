@@ -21,7 +21,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/cbpf"
 	"github.com/tehmaze/bpf/ebpf"
 )
 
@@ -73,7 +73,7 @@ const (
 // falls back to prctl(PR_SET_SECCOMP) if flags is 0.
 //
 // Note that the kernel checks the filter's instructions (the classic rules
-// plus seccomp's, as in [bpf.ValidateSeccomp]) but not the values it
+// plus seccomp's, as in [github.com/tehmaze/bpf/seccomp.ValidateFilter]) but not the values it
 // returns: a filter that returns an action this kernel does not know loads,
 // and is only killed when it runs. See [SeccompActions] for the actions a
 // kernel supports.
@@ -81,7 +81,7 @@ const (
 // With SeccompFilterFlagTSync every thread of the child is filtered, so a
 // filter that forbids write or exit_group kills the child; that is
 // reported as an error, not as a verdict.
-func LoadSeccomp(prog []bpf.RawInstruction, flags uint32) (Result, error) {
+func LoadSeccomp(prog []cbpf.RawInstruction, flags uint32) (Result, error) {
 	res := newResult()
 	if len(prog) > 0xffff {
 		return res, fmt.Errorf("loadcheck: %d instructions do not fit a sock_fprog", len(prog))
@@ -214,7 +214,7 @@ func SeccompActions() (actions []string, ok bool) {
 }
 
 // seccompProbe is a filter that allows everything.
-var seccompProbe = []bpf.RawInstruction{{Op: 0x06, K: bpf.SeccompRetAllow}}
+var seccompProbe = []cbpf.RawInstruction{{Op: 0x06, K: 0x7fff0000}} // SECCOMP_RET_ALLOW
 
 // Available checks that this process can ask the kernel the questions of the
 // package, and returns an actionable error when it cannot. A nil result

@@ -7,27 +7,28 @@ import (
 	"testing"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/cbpf"
 )
 
 var orders = []binary.ByteOrder{binary.LittleEndian, binary.BigEndian}
 
 // runProg runs prog on d under order.
-func runProg(t testing.TB, prog []bpf.RawInstruction, order binary.ByteOrder, d *bpf.SeccompData) Action {
+func runProg(t testing.TB, prog []cbpf.RawInstruction, order binary.ByteOrder, d *Data) Action {
 	t.Helper()
-	vm, err := bpf.NewRaw(prog, bpf.WithSeccomp(order))
+	vm, err := NewFilter(prog, order)
 	if err != nil {
 		t.Fatalf("NewRaw: %v", err)
 	}
-	v, err := vm.RunSeccomp(d)
+	v, err := vm.Run(d)
 	if err != nil {
-		t.Fatalf("RunSeccomp: %v", err)
+		t.Fatalf("Filter.Run: %v", err)
 	}
 	return Action(v)
 }
 
 // checkAgainstEvaluate runs d through the compiled policy for both byte
 // orders and compares with Evaluate.
-func checkAgainstEvaluate(t testing.TB, p *Policy, arch Arch, d bpf.SeccompData) {
+func checkAgainstEvaluate(t testing.TB, p *Policy, arch Arch, d Data) {
 	t.Helper()
 	d.Arch = arch.AuditArch()
 	want := p.Evaluate(arch, &d)
@@ -72,7 +73,7 @@ func TestArgComparisonsExhaustive(t *testing.T) {
 					t.Fatal(err)
 				}
 				for _, arg := range edgeValues {
-					d := bpf.SeccompData{NR: 0, Arch: uint32(ArchX86_64)}
+					d := Data{NR: 0, Arch: uint32(ArchX86_64)}
 					d.Args[3] = arg
 					want := ActErrno(1)
 					if condHolds(Cond{Op: op, Value: v}, arg) {
@@ -106,7 +107,7 @@ func TestMaskedEqualExhaustive(t *testing.T) {
 						t.Fatal(err)
 					}
 					for _, arg := range []uint64{v, dv, v ^ 1, 0, ^uint64(0)} {
-						d := bpf.SeccompData{NR: 0, Arch: uint32(ArchX86_64)}
+						d := Data{NR: 0, Arch: uint32(ArchX86_64)}
 						d.Args[5] = arg
 						want := ActKillProcess
 						if arg&m == dv&m {
@@ -136,7 +137,7 @@ func TestMultipleConditionsAnd(t *testing.T) {
 	for _, a0 := range []uint64{1, 2} {
 		for _, a1 := range []uint64{1, 0x11, 2} {
 			for _, a2 := range []uint64{0, 1 << 40, 1<<40 - 1} {
-				checkAgainstEvaluate(t, p, ArchX86_64, bpf.SeccompData{NR: nr, Args: [6]uint64{a0, a1, a2}})
+				checkAgainstEvaluate(t, p, ArchX86_64, Data{NR: nr, Args: [6]uint64{a0, a1, a2}})
 			}
 		}
 	}
@@ -172,7 +173,7 @@ func TestPrecedence(t *testing.T) {
 		{0x40000000, 0, ActKillThread}, // x32 number on an x86_64-only policy
 	}
 	for _, tc := range cases {
-		d := bpf.SeccompData{NR: tc.nr, Arch: uint32(ArchX86_64), Args: [6]uint64{tc.arg0}}
+		d := Data{NR: tc.nr, Arch: uint32(ArchX86_64), Args: [6]uint64{tc.arg0}}
 		if got := p.Evaluate(ArchX86_64, &d); got != tc.want {
 			t.Errorf("Evaluate nr=%d arg0=%d = %v, want %v", tc.nr, tc.arg0, got, tc.want)
 		}
@@ -191,7 +192,7 @@ func TestBadArch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := bpf.SeccompData{NR: 0, Arch: uint32(ArchARM)}
+	d := Data{NR: 0, Arch: uint32(ArchARM)}
 	if got := runProg(t, prog, binary.NativeEndian, &d); got != ActErrno(38) {
 		t.Errorf("bad arch = %v", got)
 	}
@@ -227,7 +228,7 @@ func TestMultiArchX32(t *testing.T) {
 					nr = 9999
 				}
 				for _, n := range []int32{nr, nr ^ 0x40000000, nr + 1, -1, 0, 1 << 30, int32(-1 << 31)} {
-					checkAgainstEvaluate(t, p, arch, bpf.SeccompData{NR: n})
+					checkAgainstEvaluate(t, p, arch, Data{NR: n})
 				}
 			}
 		}
@@ -243,7 +244,7 @@ func TestMultiArchX32(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return runProg(t, prog, binary.NativeEndian, &bpf.SeccompData{NR: nr, Arch: uint32(ArchX86_64)})
+		return runProg(t, prog, binary.NativeEndian, &Data{NR: nr, Arch: uint32(ArchX86_64)})
 	}
 	if got := run(mk(ArchX86_64), x32); got != ActTrap {
 		t.Errorf("x32 call on x86_64-only policy = %v, want bad-arch action", got)
@@ -269,14 +270,14 @@ func TestI386Multiplexed(t *testing.T) {
 			{Syscall: "send", Action: ActTrap},
 		},
 	}
-	call := func(nr int32, args ...uint64) bpf.SeccompData {
-		d := bpf.SeccompData{NR: nr, Arch: uint32(ArchI386)}
+	call := func(nr int32, args ...uint64) Data {
+		d := Data{NR: nr, Arch: uint32(ArchI386)}
 		copy(d.Args[:], args)
 		return d
 	}
 	direct, _ := ArchI386.Syscall("socket")
 	cases := []struct {
-		d    bpf.SeccompData
+		d    Data
 		want Action
 	}{
 		{call(direct, 10), ActErrno(97)},
@@ -400,7 +401,7 @@ func TestLongJumps(t *testing.T) {
 	rng := rand.New(rand.NewPCG(1, 2))
 	for range 300 {
 		arch := p.Arches[rng.IntN(len(p.Arches))]
-		var d bpf.SeccompData
+		var d Data
 		d.NR = int32(rng.IntN(500))
 		if arch == ArchX32 {
 			d.NR |= X32SyscallBit
@@ -436,15 +437,15 @@ func TestAssemblerRelaxation(t *testing.T) {
 	if len(prog) != 1+3+300+2 {
 		t.Fatalf("len = %d", len(prog))
 	}
-	if err := bpf.ValidateSeccomp(prog); err != nil {
+	if err := ValidateFilter(prog); err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range []struct {
 		nr   int32
-		want uint32
+		want Action
 	}{{5, 1}, {6, 2}} {
-		vm, _ := bpf.NewRaw(prog, bpf.WithSeccomp(binary.NativeEndian))
-		got, err := vm.RunSeccomp(&bpf.SeccompData{NR: c.nr})
+		vm, _ := NewFilter(prog, binary.NativeEndian)
+		got, err := vm.Run(&Data{NR: c.nr})
 		if err != nil || got != c.want {
 			t.Errorf("nr %d: got %d, %v; want %d", c.nr, got, err, c.want)
 		}
@@ -473,10 +474,10 @@ func TestAssemblerRelaxation(t *testing.T) {
 		if len(prog) != 1+2+1+300+1 {
 			t.Fatalf("len = %d", len(prog))
 		}
-		vm, _ := bpf.NewRaw(prog, bpf.WithSeccomp(binary.NativeEndian))
+		vm, _ := NewFilter(prog, binary.NativeEndian)
 		for _, nr := range []int32{5, 6} {
-			got, _ := vm.RunSeccomp(&bpf.SeccompData{NR: nr})
-			want := uint32(1)
+			got, _ := vm.Run(&Data{NR: nr})
+			want := Action(1)
 			if (nr == 5) == farTrue {
 				want = 2
 			}
@@ -495,7 +496,7 @@ func TestUnknownNamesSkipped(t *testing.T) {
 		t.Fatal(err)
 	}
 	for nr := range int32(500) {
-		d := bpf.SeccompData{NR: nr, Arch: uint32(ArchX86_64)}
+		d := Data{NR: nr, Arch: uint32(ArchX86_64)}
 		if got := runProg(t, prog, binary.NativeEndian, &d); got != ActAllow {
 			t.Fatalf("nr %d: %v", nr, got)
 		}
@@ -528,9 +529,9 @@ func randomPolicy(rng *rand.Rand) *Policy {
 	return p
 }
 
-func randomCall(rng *rand.Rand, p *Policy) (Arch, bpf.SeccompData) {
+func randomCall(rng *rand.Rand, p *Policy) (Arch, Data) {
 	arch := p.Arches[rng.IntN(len(p.Arches))]
-	var d bpf.SeccompData
+	var d Data
 	if rng.IntN(8) == 0 {
 		arch = Arches()[rng.IntN(len(Arches()))]
 	}
@@ -604,7 +605,7 @@ func fuzzCheck(t *testing.T, seed1, seed2 uint64, big bool) {
 	}
 	opts := randomOptions(rng, order)
 	prog, err := p.CompileWith(opts)
-	_, evErr := p.EvaluateWith(p.Arches[0], &bpf.SeccompData{}, opts)
+	_, evErr := p.EvaluateWith(p.Arches[0], &Data{}, opts)
 	if (err == nil) != (evErr == nil) {
 		t.Fatalf("policy %+v opts %+v: CompileWith err %v, EvaluateWith err %v", p, opts, err, evErr)
 	}
@@ -614,7 +615,7 @@ func fuzzCheck(t *testing.T, seed1, seed2 uint64, big bool) {
 		}
 		return
 	}
-	vm, err := bpf.NewRaw(prog, bpf.WithSeccomp(order))
+	vm, err := NewFilter(prog, order)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -634,7 +635,7 @@ func fuzzCheck(t *testing.T, seed1, seed2 uint64, big bool) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, err := vm.RunSeccomp(&d)
+		got, err := vm.Run(&d)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -685,7 +686,7 @@ func TestNarrowArchitectures(t *testing.T) {
 				}
 				p := &Policy{DefaultAction: ActKillProcess, Arches: []Arch{arch}, Rules: []Rule{{Syscall: "read", Action: ActAllow, Conds: []Cond{cd}}}}
 				for _, arg := range edgeValues {
-					d := bpf.SeccompData{NR: nr, Arch: arch.AuditArch(), Args: [6]uint64{0, arg}}
+					d := Data{NR: nr, Arch: arch.AuditArch(), Args: [6]uint64{0, arg}}
 					rv, ra := cd, arg
 					if narrow {
 						rv.Value, rv.ValueTwo, ra = uint64(uint32(cd.Value)), uint64(uint32(cd.ValueTwo)), uint64(uint32(arg))
@@ -704,7 +705,7 @@ func TestNarrowArchitectures(t *testing.T) {
 	}
 	// socketcall arg0 with a high word still selects SYS_SOCKET on i386.
 	p := &Policy{DefaultAction: ActAllow, Arches: []Arch{ArchI386}, Rules: []Rule{{Syscall: "socket", Action: ActErrno(1)}}}
-	d := bpf.SeccompData{NR: i386Socketcall, Arch: uint32(ArchI386), Args: [6]uint64{0x100000001}}
+	d := Data{NR: i386Socketcall, Arch: uint32(ArchI386), Args: [6]uint64{0x100000001}}
 	if got := p.Evaluate(ArchI386, &d); got != ActErrno(1) {
 		t.Errorf("socketcall with high bits = %v", got)
 	}
@@ -717,9 +718,9 @@ func TestMinusOneNative(t *testing.T) {
 	for _, arches := range [][]Arch{{ArchX86_64}, {ArchX32}, {ArchX86_64, ArchX32}} {
 		p := &Policy{DefaultAction: ActAllow, BadArchAction: ActTrap, Arches: arches}
 		for _, nr := range []int32{-1, -2, 0x40000000, 0x40000001, 0} {
-			checkAgainstEvaluate(t, p, ArchX86_64, bpf.SeccompData{NR: nr})
+			checkAgainstEvaluate(t, p, ArchX86_64, Data{NR: nr})
 		}
-		d := bpf.SeccompData{NR: -1, Arch: uint32(ArchX86_64)}
+		d := Data{NR: -1, Arch: uint32(ArchX86_64)}
 		want := ActAllow
 		if len(arches) == 1 && arches[0] == ArchX32 {
 			want = ActAllow // -1 is >= the x32 bit: x32 tree, no rules

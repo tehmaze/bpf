@@ -5,14 +5,16 @@ decoders, validators and interpreters that run programs in user space. No cgo,
 no kernel interface, no operating system dependency.
 
 ```
-github.com/tehmaze/bpf          classic BPF: codec, validation, VM, ancillary loads, seccomp
-github.com/tehmaze/bpf/ebpf     extended BPF: codec, disassembler, verifier, interpreter, helpers
+github.com/tehmaze/bpf            shared types: sentinel errors, InstructionError, KernelVersion
+github.com/tehmaze/bpf/cbpf       classic BPF: codec, validation, VM, ancillary loads, assembler
+github.com/tehmaze/bpf/ebpf       extended BPF: codec, disassembler, verifier, interpreter, helpers
 github.com/tehmaze/bpf/ebpf/maps  eBPF maps: array, hash, program array
+github.com/tehmaze/bpf/seccomp    seccomp: filter VM, policies, compiler, decompiler, profiles
 ```
 
 Where the Linux kernel and other implementations disagree on observable
-behaviour, this library follows the kernel. The instruction types of the root
-package are aliases of those in `golang.org/x/net/bpf`, so programs built with
+behaviour, this library follows the kernel. The instruction types of `cbpf`
+are aliases of those in `golang.org/x/net/bpf`, so programs built with
 either package are interchangeable.
 
 ## Install
@@ -35,7 +37,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/cbpf"
 )
 
 const dd = `
@@ -62,11 +64,11 @@ const dd = `
 `
 
 func main() {
-	prog, err := bpf.ParseDD(strings.NewReader(dd))
+	prog, err := cbpf.ParseDD(strings.NewReader(dd))
 	if err != nil {
 		panic(err)
 	}
-	vm, err := bpf.NewRaw(prog) // validates like the kernel, then compiles
+	vm, err := cbpf.NewRaw(prog) // validates like the kernel, then compiles
 	if err != nil {
 		panic(err)
 	}
@@ -84,15 +86,15 @@ Programs can also be written as `Instruction` values, with a VLAN or other
 ancillary datum supplied per packet:
 
 ```go
-vm, err := bpf.New([]bpf.Instruction{
-	bpf.LoadExtension{Num: bpf.ExtVLANTag},
-	bpf.ALUOpConstant{Op: bpf.ALUOpAnd, Val: 0x0fff},
-	bpf.JumpIf{Cond: bpf.JumpEqual, Val: 100, SkipFalse: 1},
-	bpf.RetConstant{Val: 0xffff},
-	bpf.RetConstant{Val: 0},
+vm, err := cbpf.New([]cbpf.Instruction{
+	cbpf.LoadExtension{Num: cbpf.ExtVLANTag},
+	cbpf.ALUOpConstant{Op: cbpf.ALUOpAnd, Val: 0x0fff},
+	cbpf.JumpIf{Cond: cbpf.JumpEqual, Val: 100, SkipFalse: 1},
+	cbpf.RetConstant{Val: 0xffff},
+	cbpf.RetConstant{Val: 0},
 })
 // ...
-md := &bpf.Metadata{VLANPresent: true, VLANTag: 100, VLANProto: 0x8100}
+md := &cbpf.Metadata{VLANPresent: true, VLANTag: 100, VLANProto: 0x8100}
 n, err := vm.RunMeta(pkt, uint32(len(pkt)), md)
 ```
 
@@ -100,19 +102,21 @@ Or with labels, which saves counting skips (`""` falls through; jumps are
 forward-only, and targets beyond 255 instructions get a trampoline):
 
 ```go
-var a bpf.Assembler
-a.Emit(bpf.LoadAbsolute{Off: 12, Size: 2})
-a.JumpIf(bpf.JumpEqual, 0x0806, "arp", "drop")
+var a cbpf.Assembler
+a.Emit(cbpf.LoadAbsolute{Off: 12, Size: 2})
+a.JumpIf(cbpf.JumpEqual, 0x0806, "arp", "drop")
 a.Label("arp")
-a.Emit(bpf.RetConstant{Val: 0xffff})
+a.Emit(cbpf.RetConstant{Val: 0xffff})
 a.Label("drop")
-a.Emit(bpf.RetConstant{Val: 0})
-prog, err := a.Assemble() // []bpf.RawInstruction, validated
+a.Emit(cbpf.RetConstant{Val: 0})
+prog, err := a.Assemble() // []cbpf.RawInstruction, validated
 ```
 
-Seccomp filters use `bpf.WithSeccomp(binary.LittleEndian)` and
-`vm.RunSeccomp(&bpf.SeccompData{NR: 59})`, which returns a `SECCOMP_RET_*`
-value. See the runnable examples in `example_test.go`.
+Seccomp filters run with `seccomp.NewFilter(prog, binary.LittleEndian)` and
+`f.Run(&seccomp.Data{NR: 59})`, which returns the filter's `seccomp.Action`.
+The same fixed-size-context mode is available to any classic program through
+`cbpf.WithContext` and `cbpf.WithValidator`. See the runnable examples in
+`cbpf/example_test.go` and `seccomp/example_test.go`.
 
 ## Quick start: extended BPF
 
@@ -177,7 +181,11 @@ program.
 
 ## Features
 
-Package `bpf` (classic BPF):
+Package `bpf`: the sentinel errors, `*InstructionError` with the failing
+program counter, and `KernelVersion`, shared by the other packages and free of
+dependencies.
+
+Package `cbpf` (classic BPF):
 
 - `Decode`, `Encode` (either byte order) and `ParseDD` for `tcpdump -dd` text.
 - `Validate`: the kernel's `bpf_check_classic` rules (program length, opcodes,
@@ -190,12 +198,12 @@ Package `bpf` (classic BPF):
   type, interface index, mark, queue, hardware type, RX hash, CPU, VLAN tag,
   tag present, TPID, payload offset, netlink attributes, random, XOR X.
   Negative `SKF_LL_OFF` and `SKF_NET_OFF` offsets.
-- Seccomp mode: `ValidateSeccomp` (`seccomp_check_filter`), `WithSeccomp`,
-  `SeccompData`, `RunSeccomp`, `SeccompRet*` constants.
+- Fixed-size contexts (`WithContext`): loads in a given byte order, `LEN`
+  is the context size, out-of-context loads rejected; extra checks with
+  `WithValidator`.
 - `Assembler`: labels, forward jumps with automatic trampolines beyond 255
   instructions, every `JumpTest`, collected `*AsmError`s; compared with the
   kernel's `bpf_asm`.
-- Sentinel errors, `*InstructionError` with the failing program counter.
 
 Package `ebpf`:
 
@@ -225,12 +233,16 @@ Package `ebpf/maps`:
 
 Package `seccomp`:
 
+- `Filter` (`NewFilter`, `Run`): the seccomp VM over `Data`
+  (`struct seccomp_data`) in the target's byte order; `Run` does not
+  allocate. `ValidateFilter` applies `seccomp_check_filter`. `Action` has the
+  `SECCOMP_RET_*` values, masks and `Kind`/`Data` helpers.
 - `Policy`: a default action, a bad-architecture action, architectures, and
   per-syscall `Rule`s with 64-bit argument conditions (`Op`: NE, LT, LE, EQ,
   GE, GT, masked EQ). When several rules match, the most restrictive action
   wins.
 - `Policy.Compile` / `CompileWith` produce classic BPF that passes
-  `ValidateSeccomp`: architecture dispatch (x86_64 and x32 share an audit
+  `ValidateFilter`: architecture dispatch (x86_64 and x32 share an audit
   value and are told apart by the x32 bit), a binary search on the syscall
   number, exact 64-bit comparisons from 32-bit words, and `JA` trampolines
   for jumps longer than 255 instructions.
@@ -268,9 +280,9 @@ does (read from the module version in `go.mod`); "-" means it has no equivalent.
 | `VLAN_TAG_PRESENT` | tests the 32 bits of tag and TPID | 1 if `VLANPresent` or tag or TPID non-zero | - |
 | `PktType` | low 3 bits used | same | - |
 | `SKF_AD_PAY_OFFSET` | flow dissector | `Metadata.PayloadOffset`, or a small built-in dissector (no tunnels, MPLS, PPPoE) | - |
-| seccomp `LD W ABS` | word in target machine byte order | `WithSeccomp(order)`; same | - |
+| seccomp `LD W ABS` | word in target machine byte order | `seccomp.NewFilter(prog, order)`; same | - |
 | seccomp `LD LEN` | `sizeof(struct seccomp_data)` = 64 | same | - |
-| seccomp ALU `MOD`, `LD H/B ABS`, `LD IND`, `LDX MSH`, ancillary loads | rejected by `seccomp_check_filter` | `ValidateSeccomp` rejects | - |
+| seccomp ALU `MOD`, `LD H/B ABS`, `LD IND`, `LDX MSH`, ancillary loads | rejected by `seccomp_check_filter` | `seccomp.ValidateFilter` rejects | - |
 | eBPF division by zero | result 0 | same | - |
 | eBPF modulo by zero | dst unchanged | same | - |
 | eBPF signed `INT_MIN / -1` | wraps, no trap | same | - |
@@ -347,7 +359,7 @@ or by hand:
 ```
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test -c -o loadcheck.test ./loadcheck
 bpf-loadcheck run -kernel 6.1 -kernel 5.4 -test-binary loadcheck.test -out results \
-    -data testdata -data seccomp/testdata/kernel -data loadcheck/testdata/logs \
+    -data cbpf/testdata -data seccomp/testdata/libseccomp -data seccomp/testdata/kernel -data loadcheck/testdata/logs \
     -workdir /src/loadcheck -env LOADCHECK_ROOT=/src -- -test.v -test.short
 bpf-loadcheck matrix -results results
 ```
@@ -414,7 +426,7 @@ virtme-ng, not docker on Linux. The test binary must be static
 
 `go generate -tags fixtures ./...` (run from the repository root) regenerates
 every fixture set, root first because the eBPF xdp goldens read
-`testdata/pcap`. Afterwards `git status --porcelain testdata ebpf/testdata`
+`testdata/pcap`. Afterwards `git status --porcelain testdata cbpf/testdata ebpf/testdata seccomp/testdata`
 must be empty, because all outputs are byte-reproducible. The reference outputs
 were made with tcpdump 4.99.1 / libpcap 1.10.1 and text2pcap from Wireshark
 4.6.9.
@@ -423,10 +435,11 @@ Each script can also be run on its own from the repository root:
 
 | Script | Needs |
 |---|---|
-| `sh testdata/gen.sh` | `tcpdump`, `text2pcap` (Wireshark), `python3` (`TCPDUMP=`, `TEXT2PCAP=`, `PYTHON=`) |
-| `sh testdata/seccomp/gen.sh` | docker (libseccomp 2.5.5 is built in the image defined by `testdata/seccomp/Dockerfile`) |
-| `sh testdata/asm/gen.sh` | docker (the kernel's `bpf_asm` at v6.12 is built in the image defined by `testdata/asm/Dockerfile`) |
-| `sh testdata/ext/gen.sh` | docker, a host `tcpdump`, `python3` |
+| `sh testdata/gen.sh` | `text2pcap` (Wireshark), `python3` (`TEXT2PCAP=`, `PYTHON=`) |
+| `sh cbpf/testdata/gen.sh` | `tcpdump` (`TCPDUMP=`), after `testdata/gen.sh` has written `testdata/pcap` |
+| `sh seccomp/testdata/libseccomp/gen.sh` | docker (libseccomp 2.5.5 is built in the image defined by `seccomp/testdata/libseccomp/Dockerfile`) |
+| `sh cbpf/testdata/asm/gen.sh` | docker (the kernel's `bpf_asm` at v6.12 is built in the image defined by `cbpf/testdata/asm/Dockerfile`) |
+| `sh cbpf/testdata/ext/gen.sh` | docker, a host `tcpdump`, `python3` |
 | `sh ebpf/testdata/clang/gen.sh` | clang, `llvm-objcopy`, `llvm-objdump` with the BPF target (default path `/opt/homebrew/opt/llvm/bin`, override with `LLVM_BIN`) |
 | `sh ebpf/testdata/compute/gen.sh` | the same LLVM tools plus `llvm-nm` and a host C compiler (`BPF_CC`, `OBJCOPY`, `LLVM_NM`, `HOST_CC`) |
 | `sh ebpf/testdata/xdp/gen.sh` | clang with the BPF target and `tshark` (`BPF_CC`, `TSHARK`) |

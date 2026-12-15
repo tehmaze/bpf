@@ -11,18 +11,19 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/cbpf"
 	"github.com/tehmaze/bpf/loadcheck"
+	"github.com/tehmaze/bpf/seccomp"
 )
 
-func loadDD(t *testing.T, path string) []bpf.RawInstruction {
+func loadDD(t *testing.T, path string) []cbpf.RawInstruction {
 	t.Helper()
 	f, err := os.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = f.Close() }()
-	prog, err := bpf.ParseDD(f)
+	prog, err := cbpf.ParseDD(f)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,9 +34,9 @@ func loadDD(t *testing.T, path string) []bpf.RawInstruction {
 // (tcpdump -dd) and the programs with Linux extensions to a socket.
 func TestOracleClassicFixtures(t *testing.T) {
 	for _, dir := range []string{"filters", "ext"} {
-		files, _ := filepath.Glob(repoPath("testdata", dir, "*.dd"))
+		files, _ := filepath.Glob(repoPath("cbpf", "testdata", dir, "*.dd"))
 		if len(files) == 0 {
-			t.Fatalf("no testdata/%s/*.dd", dir)
+			t.Fatalf("no cbpf/testdata/%s/*.dd", dir)
 		}
 		for _, f := range files {
 			name := dir + "/" + strings.TrimSuffix(filepath.Base(f), ".dd")
@@ -65,7 +66,7 @@ func TestOracleClassicFixtures(t *testing.T) {
 // diffCase is one program of the differential corpus.
 type diffCase struct {
 	name string
-	prog []bpf.RawInstruction
+	prog []cbpf.RawInstruction
 }
 
 const (
@@ -90,14 +91,14 @@ const (
 	mdMsh = 0xa0
 )
 
-func ins(op uint16, jt, jf uint8, k uint32) bpf.RawInstruction {
-	return bpf.RawInstruction{Op: op, Jt: jt, Jf: jf, K: k}
+func ins(op uint16, jt, jf uint8, k uint32) cbpf.RawInstruction {
+	return cbpf.RawInstruction{Op: op, Jt: jt, Jf: jf, K: k}
 }
 
-func ret(k uint32) bpf.RawInstruction { return ins(opRet, 0, 0, k) }
+func ret(k uint32) cbpf.RawInstruction { return ins(opRet, 0, 0, k) }
 
-func nopLoads(n int) []bpf.RawInstruction {
-	p := make([]bpf.RawInstruction, n)
+func nopLoads(n int) []cbpf.RawInstruction {
+	p := make([]cbpf.RawInstruction, n)
 	for i := range p {
 		p[i] = ins(opLd|mdImm, 0, 0, 0)
 	}
@@ -109,7 +110,7 @@ func nopLoads(n int) []bpf.RawInstruction {
 func edgeCases() []diffCase {
 	skfAd := func(n uint32) uint32 { return uint32(0xfffff000) + n } // SKF_AD_OFF + n
 	var c []diffCase
-	add := func(name string, p ...bpf.RawInstruction) { c = append(c, diffCase{name, p}) }
+	add := func(name string, p ...cbpf.RawInstruction) { c = append(c, diffCase{name, p}) }
 	add("empty")
 	add("ret 0", ret(0))
 	add("ret a", ins(opRet|0x10, 0, 0, 0))
@@ -221,10 +222,10 @@ func randomCases(n int) []diffCase {
 	var out []diffCase
 	for i := range n {
 		length := 2 + rng.IntN(24)
-		p := make([]bpf.RawInstruction, length)
+		p := make([]cbpf.RawInstruction, length)
 		for j := range p[:length-1] {
 			rem := length - 1 - j // instructions after this one
-			var in bpf.RawInstruction
+			var in cbpf.RawInstruction
 			switch rng.IntN(12) {
 			case 0:
 				in = ins(opLd|szW|mdAbs, 0, 0, uint32(rng.IntN(100)))
@@ -278,7 +279,7 @@ func randomCases(n int) []diffCase {
 
 func pickU16(rng *rand.Rand, xs ...uint16) uint16 { return xs[rng.IntN(len(xs))] }
 
-func dumpProg(p []bpf.RawInstruction) string {
+func dumpProg(p []cbpf.RawInstruction) string {
 	var b strings.Builder
 	for i, in := range p {
 		if i == 8 && len(p) > 10 {
@@ -327,7 +328,7 @@ func (s *diffStats) add(t *testing.T, c diffCase, validateErr error, res loadche
 	}
 }
 
-// TestDifferentialClassic compares bpf.Validate with the kernel's verdict on
+// TestDifferentialClassic compares cbpf.Validate with the kernel's verdict on
 // SO_ATTACH_FILTER for a generated corpus of well formed, almost well formed
 // and ill formed programs.
 func TestDifferentialClassic(t *testing.T) {
@@ -341,7 +342,7 @@ func TestDifferentialClassic(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		st.add(t, c, bpf.Validate(c.prog), res)
+		st.add(t, c, cbpf.Validate(c.prog), res)
 	}
 	rec := loadcheck.Record{Suite: "classic-diff", Feature: "classic-diff:validate", Verdict: loadcheck.VerdictPresent,
 		Expected: loadcheck.VerdictPresent, Loaded: true,
@@ -356,7 +357,7 @@ func TestDifferentialClassic(t *testing.T) {
 	}
 }
 
-// TestDifferentialSeccomp does the same for bpf.ValidateSeccomp and
+// TestDifferentialSeccomp does the same for seccomp.ValidateFilter and
 // seccomp(2), which adds the rules of seccomp_check_filter. Every program is
 // installed in a child process, so the corpus is smaller.
 func TestDifferentialSeccomp(t *testing.T) {
@@ -365,23 +366,23 @@ func TestDifferentialSeccomp(t *testing.T) {
 	cases = append(cases, randomCases(200)...)
 	// seccomp's own rules, one at a time.
 	for _, k := range []uint32{0, 4, 60, 63, 64, 68, 0xfffff000} {
-		cases = append(cases, diffCase{fmt.Sprintf("seccomp ld w abs %#x", k), []bpf.RawInstruction{ins(opLd|szW|mdAbs, 0, 0, k), ret(bpf.SeccompRetAllow)}})
+		cases = append(cases, diffCase{fmt.Sprintf("seccomp ld w abs %#x", k), []cbpf.RawInstruction{ins(opLd|szW|mdAbs, 0, 0, k), ret(uint32(seccomp.ActAllow))}})
 	}
 	for _, sz := range []uint16{szH, szB} {
-		cases = append(cases, diffCase{fmt.Sprintf("seccomp ld abs size %#x", sz), []bpf.RawInstruction{ins(opLd|sz|mdAbs, 0, 0, 0), ret(bpf.SeccompRetAllow)}})
-		cases = append(cases, diffCase{fmt.Sprintf("seccomp ld ind size %#x", sz), []bpf.RawInstruction{ins(opLd|sz|mdInd, 0, 0, 0), ret(bpf.SeccompRetAllow)}})
+		cases = append(cases, diffCase{fmt.Sprintf("seccomp ld abs size %#x", sz), []cbpf.RawInstruction{ins(opLd|sz|mdAbs, 0, 0, 0), ret(uint32(seccomp.ActAllow))}})
+		cases = append(cases, diffCase{fmt.Sprintf("seccomp ld ind size %#x", sz), []cbpf.RawInstruction{ins(opLd|sz|mdInd, 0, 0, 0), ret(uint32(seccomp.ActAllow))}})
 	}
 	cases = append(cases,
-		diffCase{"seccomp ld w ind", []bpf.RawInstruction{ins(opLd|szW|mdInd, 0, 0, 0), ret(bpf.SeccompRetAllow)}},
-		diffCase{"seccomp ldx msh", []bpf.RawInstruction{ins(opLdx|szB|mdMsh, 0, 0, 0), ret(bpf.SeccompRetAllow)}},
-		diffCase{"seccomp mod k", []bpf.RawInstruction{ins(opAlu|0x90, 0, 0, 3), ret(bpf.SeccompRetAllow)}},
-		diffCase{"seccomp mod x", []bpf.RawInstruction{ins(opAlu|0x90|0x08, 0, 0, 0), ret(bpf.SeccompRetAllow)}},
-		diffCase{"seccomp ld len", []bpf.RawInstruction{ins(opLd|mdLen, 0, 0, 0), ret(bpf.SeccompRetAllow)}},
-		diffCase{"seccomp ldx len", []bpf.RawInstruction{ins(opLdx|mdLen, 0, 0, 0), ret(bpf.SeccompRetAllow)}},
-		diffCase{"seccomp ld imm", []bpf.RawInstruction{ins(opLd|mdImm, 0, 0, 5), ret(bpf.SeccompRetAllow)}},
-		diffCase{"seccomp 4096", append(nopLoads(4095), ret(bpf.SeccompRetAllow))},
-		diffCase{"seccomp 4097", append(nopLoads(4096), ret(bpf.SeccompRetAllow))},
-		diffCase{"seccomp ret unknown action", []bpf.RawInstruction{ret(0x7ff10000)}},
+		diffCase{"seccomp ld w ind", []cbpf.RawInstruction{ins(opLd|szW|mdInd, 0, 0, 0), ret(uint32(seccomp.ActAllow))}},
+		diffCase{"seccomp ldx msh", []cbpf.RawInstruction{ins(opLdx|szB|mdMsh, 0, 0, 0), ret(uint32(seccomp.ActAllow))}},
+		diffCase{"seccomp mod k", []cbpf.RawInstruction{ins(opAlu|0x90, 0, 0, 3), ret(uint32(seccomp.ActAllow))}},
+		diffCase{"seccomp mod x", []cbpf.RawInstruction{ins(opAlu|0x90|0x08, 0, 0, 0), ret(uint32(seccomp.ActAllow))}},
+		diffCase{"seccomp ld len", []cbpf.RawInstruction{ins(opLd|mdLen, 0, 0, 0), ret(uint32(seccomp.ActAllow))}},
+		diffCase{"seccomp ldx len", []cbpf.RawInstruction{ins(opLdx|mdLen, 0, 0, 0), ret(uint32(seccomp.ActAllow))}},
+		diffCase{"seccomp ld imm", []cbpf.RawInstruction{ins(opLd|mdImm, 0, 0, 5), ret(uint32(seccomp.ActAllow))}},
+		diffCase{"seccomp 4096", append(nopLoads(4095), ret(uint32(seccomp.ActAllow)))},
+		diffCase{"seccomp 4097", append(nopLoads(4096), ret(uint32(seccomp.ActAllow)))},
+		diffCase{"seccomp ret unknown action", []cbpf.RawInstruction{ret(0x7ff10000)}},
 	)
 	var st diffStats
 	for _, c := range cases {
@@ -389,7 +390,7 @@ func TestDifferentialSeccomp(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		st.add(t, c, bpf.ValidateSeccomp(c.prog), res)
+		st.add(t, c, seccomp.ValidateFilter(c.prog), res)
 	}
 	rec := loadcheck.Record{Suite: "classic-diff", Feature: "classic-diff:validate-seccomp", Verdict: loadcheck.VerdictPresent,
 		Expected: loadcheck.VerdictPresent, Loaded: true,
@@ -417,22 +418,22 @@ func TestDifferentialClassicOpcodes(t *testing.T) {
 	for op := range 0x10000 {
 		for _, k := range ks {
 			for shape := range 3 {
-				var p []bpf.RawInstruction
+				var p []cbpf.RawInstruction
 				switch shape {
 				case 0:
-					p = []bpf.RawInstruction{ins(uint16(op), 0, 0, k), ret(1)}
+					p = []cbpf.RawInstruction{ins(uint16(op), 0, 0, k), ret(1)}
 				case 1:
 					// Initialised scratch memory and X, so that loads from it pass.
-					p = []bpf.RawInstruction{ins(opSt, 0, 0, k&15), ins(opStx, 0, 0, k&15), ins(uint16(op), 0, 0, k), ret(1)}
+					p = []cbpf.RawInstruction{ins(opSt, 0, 0, k&15), ins(opStx, 0, 0, k&15), ins(uint16(op), 0, 0, k), ret(1)}
 				case 2:
-					p = []bpf.RawInstruction{ins(uint16(op), 1, 2, k), ret(1), ret(2), ret(3)}
+					p = []cbpf.RawInstruction{ins(uint16(op), 1, 2, k), ret(1), ret(2), ret(3)}
 				}
 				c := diffCase{fmt.Sprintf("op %#04x k %#x shape %d", op, k, shape), p}
 				res, err := loadcheck.LoadSocketFilter(p)
 				if err != nil {
 					t.Fatal(err)
 				}
-				st.add(t, c, bpf.Validate(p), res)
+				st.add(t, c, cbpf.Validate(p), res)
 			}
 		}
 	}

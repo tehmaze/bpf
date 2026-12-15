@@ -8,22 +8,22 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/cbpf"
 )
 
-const fixtureDir = "../testdata/seccomp"
+const fixtureDir = "testdata/libseccomp"
 
 // goldenCase is one line of a .golden file: an input and libseccomp's
 // scmp_bpf_sim verdict for it.
 type goldenCase struct {
 	line int
-	d    bpf.SeccompData
+	d    Data
 	text string
-	want uint32
-	mask uint32
+	want Action
+	mask Action
 }
 
-func parseWant(t testing.TB, s string) (want, mask uint32) {
+func parseWant(t testing.TB, s string) (want, mask Action) {
 	t.Helper()
 	name, arg, hasArg := strings.Cut(s, "(")
 	var data uint64
@@ -35,19 +35,19 @@ func parseWant(t testing.TB, s string) (want, mask uint32) {
 	}
 	switch name {
 	case "ALLOW":
-		return bpf.SeccompRetAllow, ^uint32(0)
+		return ActAllow, ^Action(0)
 	case "ERRNO":
-		return bpf.SeccompRetErrno | uint32(data), ^uint32(0)
+		return ActErrno(uint16(data)), ^Action(0)
 	case "KILL_PROCESS":
-		return bpf.SeccompRetKillProcess, ^uint32(0)
+		return ActKillProcess, ^Action(0)
 	case "KILL", "KILL_THREAD":
-		return bpf.SeccompRetKillThread, ^uint32(0)
+		return ActKillThread, ^Action(0)
 	case "TRAP": // the simulator does not print the data
-		return bpf.SeccompRetTrap, bpf.SeccompRetActionFull
+		return ActTrap, RetActionFull
 	case "TRACE":
-		return bpf.SeccompRetTrace | uint32(data), ^uint32(0)
+		return ActTrace(uint16(data)), ^Action(0)
 	case "LOG":
-		return bpf.SeccompRetLog, ^uint32(0)
+		return ActLog, ^Action(0)
 	}
 	t.Fatalf("unknown action %q", s)
 	return 0, 0
@@ -80,7 +80,7 @@ func loadGolden(t testing.TB, name string) []goldenCase {
 			}
 		}
 		c := goldenCase{line: i + 1, text: line}
-		c.d = bpf.SeccompData{NR: int32(v[1]), Arch: uint32(v[0]), InstructionPointer: v[2]}
+		c.d = Data{NR: int32(v[1]), Arch: uint32(v[0]), InstructionPointer: v[2]}
 		copy(c.d.Args[:], v[3:])
 		c.want, c.mask = parseWant(t, f[9])
 		cases = append(cases, c)
@@ -88,13 +88,13 @@ func loadGolden(t testing.TB, name string) []goldenCase {
 	return cases
 }
 
-func loadBin(t testing.TB, name string) []bpf.RawInstruction {
+func loadBin(t testing.TB, name string) []cbpf.RawInstruction {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join(fixtureDir, name+".bin"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	prog, err := bpf.Decode(raw, binary.LittleEndian)
+	prog, err := cbpf.Decode(raw, binary.LittleEndian)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,9 +114,9 @@ func fixtureNames(t testing.TB) []string {
 	return names
 }
 
-func newSeccompVM(t testing.TB, prog []bpf.RawInstruction) *bpf.VM {
+func newTestFilter(t testing.TB, prog []cbpf.RawInstruction) *Filter {
 	t.Helper()
-	vm, err := bpf.NewRaw(prog, bpf.WithSeccomp(binary.LittleEndian))
+	vm, err := NewFilter(prog, binary.LittleEndian)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,19 +124,19 @@ func newSeccompVM(t testing.TB, prog []bpf.RawInstruction) *bpf.VM {
 }
 
 // checkVM runs prog on every golden case and compares with libseccomp.
-func checkVM(t *testing.T, what string, prog []bpf.RawInstruction, cases []goldenCase) {
+func checkVM(t *testing.T, what string, prog []cbpf.RawInstruction, cases []goldenCase) {
 	t.Helper()
-	vm := newSeccompVM(t, prog)
+	vm := newTestFilter(t, prog)
 	bad := 0
 	for _, c := range cases {
 		d := c.d
-		got, err := vm.RunSeccomp(&d)
+		got, err := vm.Run(&d)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if got&c.mask != c.want&c.mask {
 			if bad++; bad <= 5 {
-				t.Errorf("%s: line %d (%s): got %#x, libseccomp wants %#x", what, c.line, c.text, got, c.want)
+				t.Errorf("%s: line %d (%s): got %v, libseccomp wants %v", what, c.line, c.text, got, c.want)
 			}
 		}
 	}
@@ -150,10 +150,10 @@ func checkEvaluate(t *testing.T, what string, p *Policy, cases []goldenCase) {
 	bad := 0
 	for _, c := range cases {
 		d := c.d
-		got := uint32(p.Evaluate(Arch(d.Arch), &d))
+		got := (p.Evaluate(Arch(d.Arch), &d))
 		if got&c.mask != c.want&c.mask {
 			if bad++; bad <= 5 {
-				t.Errorf("%s: line %d (%s): got %#x, libseccomp wants %#x", what, c.line, c.text, got, c.want)
+				t.Errorf("%s: line %d (%s): got %v, libseccomp wants %v", what, c.line, c.text, got, c.want)
 			}
 		}
 	}

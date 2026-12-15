@@ -46,7 +46,7 @@ func TestFallbackError(t *testing.T) {
 				t.Errorf("kernel %v: error %q lacks %q", k, err, want)
 			}
 		}
-		if _, err := p.EvaluateWith(ArchX86_64, &bpf.SeccompData{}, CompileOptions{Kernel: k}); !errors.Is(err, ErrActionUnsupported) {
+		if _, err := p.EvaluateWith(ArchX86_64, &Data{}, CompileOptions{Kernel: k}); !errors.Is(err, ErrActionUnsupported) {
 			t.Errorf("EvaluateWith: %v", err)
 		}
 	}
@@ -103,7 +103,7 @@ func TestFallbackDowngrade(t *testing.T) {
 			t.Errorf("kernel %v: downgraded program differs from the one of the replaced policy", tc.k)
 		}
 		for _, nr := range []int32{0, 1, 2, 500} {
-			d := bpf.SeccompData{NR: nr, Arch: uint32(ArchX86_64), Args: [6]uint64{1}}
+			d := Data{NR: nr, Arch: uint32(ArchX86_64), Args: [6]uint64{1}}
 			ev, err := p.EvaluateWith(ArchX86_64, &d, opts)
 			if err != nil {
 				t.Fatal(err)
@@ -233,21 +233,21 @@ func TestKernelPolicyAgainstLibseccomp(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				vm, err := bpf.NewRaw(prog, bpf.WithSeccomp(order))
+				vm, err := NewFilter(prog, order)
 				if err != nil {
 					t.Fatal(err)
 				}
 				for _, g := range golden {
 					d := g.d
-					got, err := vm.RunSeccomp(&d)
+					got, err := vm.Run(&d)
 					if err != nil {
 						t.Fatal(err)
 					}
 					if got&g.mask != g.want&g.mask {
-						t.Errorf("order %v: %s: got %#x, libseccomp %#x", order, g.text, got, g.want)
+						t.Errorf("order %v: %s: got %v, libseccomp %v", order, g.text, got, g.want)
 					}
-					if ev, err := sub.EvaluateWith(Arch(d.Arch), &d, CompileOptions{Kernel: k}); err != nil || uint32(ev)&g.mask != g.want&g.mask {
-						t.Errorf("EvaluateWith: %s: got %v (%v), libseccomp %#x", g.text, ev, err, g.want)
+					if ev, err := sub.EvaluateWith(Arch(d.Arch), &d, CompileOptions{Kernel: k}); err != nil || ev&g.mask != g.want&g.mask {
+						t.Errorf("EvaluateWith: %s: got %v (%v), libseccomp %v", g.text, ev, err, g.want)
 					}
 				}
 			}
@@ -265,10 +265,10 @@ func TestKernelPolicyAgainstLibseccomp(t *testing.T) {
 }
 
 type kernelGolden struct {
-	d    bpf.SeccompData
+	d    Data
 	text string
-	want uint32
-	mask uint32
+	want Action
+	mask Action
 }
 
 func loadKernelGolden(t testing.TB, name string) []kernelGolden {
@@ -288,9 +288,9 @@ func loadKernelGolden(t testing.TB, name string) []kernelGolden {
 		if err1 != nil || err2 != nil {
 			t.Fatalf("%s.golden: bad line %q", name, line)
 		}
-		g := kernelGolden{d: bpf.SeccompData{NR: int32(nr), Arch: uint32(arch)}, text: line}
+		g := kernelGolden{d: Data{NR: int32(nr), Arch: uint32(arch)}, text: line}
 		if f[9] == "NOTIFY" { // scmp_bpf_sim cannot print it; see gen.sh
-			g.want, g.mask = bpf.SeccompRetUserNotif, ^uint32(0)
+			g.want, g.mask = ActNotify, ^Action(0)
 		} else {
 			g.want, g.mask = parseWant(t, f[9])
 		}
@@ -335,7 +335,7 @@ func TestClone3Enosys(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			call := func(nr int32) *bpf.SeccompData { return &bpf.SeccompData{NR: nr, Arch: arch.AuditArch()} }
+			call := func(nr int32) *Data { return &Data{NR: nr, Arch: arch.AuditArch()} }
 			for _, tc := range []struct {
 				nr          int32
 				plain, with Action
@@ -366,7 +366,7 @@ func TestClone3Enosys(t *testing.T) {
 }
 
 func TestUnknownSyscallsOptions(t *testing.T) {
-	d := func(arch Arch, nr int32) *bpf.SeccompData { return &bpf.SeccompData{NR: nr, Arch: arch.AuditArch()} }
+	d := func(arch Arch, nr int32) *Data { return &Data{NR: nr, Arch: arch.AuditArch()} }
 	run := func(p *Policy, opts CompileOptions, nr int32) Action {
 		t.Helper()
 		opts.ByteOrder = binary.LittleEndian
@@ -434,7 +434,7 @@ func TestUnknownSyscallsX32(t *testing.T) {
 // byte orders.
 func runcDiff(t testing.TB, p *Policy, arch Arch, nr int32) Action {
 	t.Helper()
-	d := bpf.SeccompData{NR: nr, Arch: arch.AuditArch()}
+	d := Data{NR: nr, Arch: arch.AuditArch()}
 	var last Action
 	for _, order := range orders {
 		ref := runProg(t, runcFilter(t, p, CompileOptions{ByteOrder: order}), order, &d)
@@ -479,7 +479,7 @@ func TestRuncStubSanity(t *testing.T) {
 		nr   int32
 		want Action
 	}{{231, ActAllow}, {0, ActAllow}, {232, ActErrno(38)}, {435, ActErrno(38)}, {230, ActErrno(1)}, {0x40000000, ActKillThread}} {
-		d := bpf.SeccompData{NR: tc.nr, Arch: uint32(ArchX86_64)}
+		d := Data{NR: tc.nr, Arch: uint32(ArchX86_64)}
 		if got := runProg(t, runcFilter(t, p, CompileOptions{ByteOrder: binary.LittleEndian}), binary.LittleEndian, &d); got != tc.want {
 			t.Errorf("nr %d: %v, want %v", tc.nr, got, tc.want)
 		}

@@ -9,7 +9,7 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/cbpf"
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/loadcheck"
 )
@@ -208,14 +208,14 @@ func TestLoadEBPFMaps(t *testing.T) {
 }
 
 func TestLoadSocketFilterBasic(t *testing.T) {
-	ok, err := loadcheck.LoadSocketFilter([]bpf.RawInstruction{{Op: 0x06, K: 0xffff}})
+	ok, err := loadcheck.LoadSocketFilter([]cbpf.RawInstruction{{Op: 0x06, K: 0xffff}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !ok.Loaded || ok.Kernel.IsZero() {
 		t.Errorf("accept-all filter: %+v", ok)
 	}
-	for name, prog := range map[string][]bpf.RawInstruction{
+	for name, prog := range map[string][]cbpf.RawInstruction{
 		"empty":       nil,
 		"no return":   {{Op: 0x00, K: 1}},
 		"jump beyond": {{Op: 0x05, K: 9}, {Op: 0x06}},

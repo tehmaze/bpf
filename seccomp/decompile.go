@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/cbpf"
 )
 
 // ErrNotRepresentable is wrapped by the errors [Decompile] returns for
@@ -284,7 +284,7 @@ func (r *rng) has(v uint32) bool {
 }
 
 type explorer struct {
-	prog   []bpf.RawInstruction
+	prog   []cbpf.RawInstruction
 	cfg    decompileConfig
 	steps  int
 	leaves []leaf
@@ -326,7 +326,7 @@ func (e *explorer) run(st dstate) error {
 			case bMEM:
 				st.a = st.mem[ins.K]
 			case bLEN:
-				st.a = constVal(bpf.SeccompDataSize)
+				st.a = constVal(DataSize)
 			}
 		case bLDX:
 			switch ins.Op & bModeMask {
@@ -335,7 +335,7 @@ func (e *explorer) run(st dstate) error {
 			case bMEM:
 				st.x = st.mem[ins.K]
 			case bLEN:
-				st.x = constVal(bpf.SeccompDataSize)
+				st.x = constVal(DataSize)
 			}
 		case bST:
 			st.mem[ins.K] = st.a
@@ -402,7 +402,7 @@ func valWhy(v dval) string {
 	return fmt.Sprintf("input word %d", v.w)
 }
 
-func (e *explorer) alu(pc int, ins bpf.RawInstruction, st dstate) dval {
+func (e *explorer) alu(pc int, ins cbpf.RawInstruction, st dstate) dval {
 	op := ins.Op & bOpEq
 	a := st.a
 	if op == bNEG {
@@ -632,12 +632,12 @@ func newDecompileConfig(opts []DecompileOption) decompileConfig {
 // into a rule on the named sub-call ("socket", "shmat", ...), as
 // libseccomp emits them. Anything else stays a rule on "socketcall" or "ipc"
 // with an args[0] condition.
-func Decompile(prog []bpf.RawInstruction, opts ...DecompileOption) (*Policy, error) {
+func Decompile(prog []cbpf.RawInstruction, opts ...DecompileOption) (*Policy, error) {
 	cfg := newDecompileConfig(opts)
 	if len(prog) == 0 {
 		return nil, fmt.Errorf("seccomp: decompile: empty program")
 	}
-	if err := bpf.ValidateSeccomp(prog); err != nil {
+	if err := ValidateFilter(prog); err != nil {
 		return nil, fmt.Errorf("seccomp: decompile: %w", err)
 	}
 	e := &explorer{prog: prog, cfg: cfg}

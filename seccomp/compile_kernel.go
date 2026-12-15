@@ -68,7 +68,7 @@ var seccompFilterSince = bpf.KernelVersion{Major: 3, Minor: 5}
 //	SECCOMP_RET_USER_NOTIF    5.0   (not in the v4.19 header)
 //	everything else           3.5   (seccomp filters)
 func ActionSince(a Action) bpf.KernelVersion {
-	switch Action(uint32(a) &^ uint32(bpf.SeccompRetData)) {
+	switch a.Kind() {
 	case ActKillProcess, ActLog:
 		return bpf.KernelVersion{Major: 4, Minor: 14}
 	case ActNotify:
@@ -79,7 +79,7 @@ func ActionSince(a Action) bpf.KernelVersion {
 
 // downgraded returns the replacement for an action the kernel lacks.
 func downgraded(a Action) Action {
-	switch Action(uint32(a) &^ uint32(bpf.SeccompRetData)) {
+	switch a.Kind() {
 	case ActKillProcess, ActLog, ActNotify:
 		return ActKillThread
 	}
@@ -213,7 +213,7 @@ func newUnknownStub(p *Policy, opts CompileOptions) *unknownStub {
 		return nil
 	}
 	act := opts.unknownAction()
-	switch Action(uint32(p.DefaultAction) &^ uint32(bpf.SeccompRetData)) {
+	switch p.DefaultAction.Kind() {
 	case ActAllow, ActLog, ActTraceBase:
 		return nil
 	}
@@ -281,7 +281,7 @@ func (s *unknownStub) answers(arch Arch, nr uint32) bool {
 // CompileWith would) and opts.UnknownSyscalls to the call. opts.ByteOrder is
 // ignored. The result for the same call equals what running the compiled
 // filter gives.
-func (p *Policy) EvaluateWith(arch Arch, d *bpf.SeccompData, opts CompileOptions) (Action, error) {
+func (p *Policy) EvaluateWith(arch Arch, d *Data, opts CompileOptions) (Action, error) {
 	if err := opts.validateKernelOptions(); err != nil {
 		return 0, err
 	}

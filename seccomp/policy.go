@@ -8,24 +8,59 @@
 // JSON.
 package seccomp
 
-import "github.com/tehmaze/bpf"
-
 // Action is a filter verdict: a SECCOMP_RET_* action in the high 16 bits
 // and its data (errno, trace message) in the low 16 bits.
 type Action uint32
 
+// Masks of an [Action], as in <linux/seccomp.h>. They are typed Action so
+// that they combine with an Action without conversions.
+const (
+	// RetActionFull masks the action of a return value, including the
+	// kill-process bit (SECCOMP_RET_ACTION_FULL).
+	RetActionFull Action = 0xffff0000
+
+	// RetAction masks the action without the top bit (SECCOMP_RET_ACTION).
+	RetAction Action = 0x7fff0000
+
+	// RetData masks the data bits of a return value (SECCOMP_RET_DATA).
+	RetData Action = 0x0000ffff
+)
+
 // Actions, ordered as the kernel ranks them when several filters disagree
 // (most restrictive first).
 const (
-	ActKillProcess Action = Action(bpf.SeccompRetKillProcess)
-	ActKillThread  Action = Action(bpf.SeccompRetKillThread)
-	ActTrap        Action = Action(bpf.SeccompRetTrap)
-	ActErrnoBase   Action = Action(bpf.SeccompRetErrno) // use ActErrno
-	ActNotify      Action = Action(bpf.SeccompRetUserNotif)
-	ActTraceBase   Action = Action(bpf.SeccompRetTrace) // use ActTrace
-	ActLog         Action = Action(bpf.SeccompRetLog)
-	ActAllow       Action = Action(bpf.SeccompRetAllow)
+	// ActKillProcess kills the whole process (SECCOMP_RET_KILL_PROCESS).
+	ActKillProcess Action = 0x80000000
+
+	// ActKillThread kills the calling thread (SECCOMP_RET_KILL_THREAD, also
+	// SECCOMP_RET_KILL).
+	ActKillThread Action = 0
+
+	// ActTrap sends SIGSYS to the caller (SECCOMP_RET_TRAP).
+	ActTrap Action = 0x00030000
+
+	// ActErrnoBase fails the call with the errno in the data bits
+	// (SECCOMP_RET_ERRNO); use [ActErrno].
+	ActErrnoBase Action = 0x00050000
+
+	// ActNotify asks a user-space supervisor (SECCOMP_RET_USER_NOTIF).
+	ActNotify Action = 0x7fc00000
+
+	// ActTraceBase notifies a tracer (SECCOMP_RET_TRACE); use [ActTrace].
+	ActTraceBase Action = 0x7ff00000
+
+	// ActLog allows the call and logs it (SECCOMP_RET_LOG).
+	ActLog Action = 0x7ffc0000
+
+	// ActAllow allows the call (SECCOMP_RET_ALLOW).
+	ActAllow Action = 0x7fff0000
 )
+
+// Kind returns the action bits of a, without its data: a & [RetActionFull].
+func (a Action) Kind() Action { return a & RetActionFull }
+
+// Data returns the data bits of a, such as the errno of [ActErrno].
+func (a Action) Data() uint16 { return uint16(a & RetData) }
 
 // ActErrno returns the action that fails the call with errno.
 func ActErrno(errno uint16) Action { return ActErrnoBase | Action(errno) }

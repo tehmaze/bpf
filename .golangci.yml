@@ -18,3 +18,10 @@ issues:
 formatters:
   enable:
     - gofmt
+    - goimports
+  settings:
+    goimports:
+      # Imports in three groups: standard library, third party, then this
+      # module.
+      local-prefixes:
+        - github.com/tehmaze/bpf

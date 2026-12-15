@@ -13,9 +13,10 @@ import (
 	"testing"
 
 	"github.com/klauspost/compress/zstd"
+	"github.com/ulikunitz/xz"
+
 	"github.com/tehmaze/bpf/internal/distro"
 	"github.com/tehmaze/bpf/internal/distro/distrotest"
-	"github.com/ulikunitz/xz"
 )
 
 // testdata is the library's fixture directory: the fixtures are shared, so

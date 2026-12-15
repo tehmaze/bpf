@@ -4,8 +4,9 @@ import (
 	"io"
 
 	"github.com/klauspost/compress/zstd"
-	"github.com/tehmaze/bpf/internal/distro"
 	"github.com/ulikunitz/xz"
+
+	"github.com/tehmaze/bpf/internal/distro"
 )
 
 // decompress adds xz and zstd to what the library's standard-library

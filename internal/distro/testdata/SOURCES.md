@@ -4,6 +4,9 @@ Everything here is real data, fetched on 2026-12-15 unless a line says
 otherwise. The scripts that produced it sit next to it. CI never regenerates
 it: upstream moves on, and a fixture is a fixed fact.
 
+The deb family's fixtures are described in `deb/SOURCES.md`,
+`debian/SOURCES.md` and `ubuntu/SOURCES.md`.
+
 ## repo/<name>/{repomd.xml,primary.xml}
 
 `repomd.xml` is as published. `primary.xml` is the decompressed primary index

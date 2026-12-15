@@ -52,3 +52,30 @@ attach:trace_fsession | 5.10,5.15,6.1,6.6,6.12,6.18,6.19 | unknown | same as tra
 attach:trace_fentry_multi | 5.10,5.15,6.1,6.6,6.12,6.18,6.19,7.0,7.1 | unknown | same as trace_fsession.
 attach:trace_fexit_multi | 5.10,5.15,6.1,6.6,6.12,6.18,6.19,7.0,7.1 | unknown | same as trace_fsession.
 attach:trace_fsession_multi | 5.10,5.15,6.1,6.6,6.12,6.18,6.19,7.0,7.1 | unknown | same as trace_fsession.
+
+# System calls (x86_64, the architecture the matrix runs). The probe finds a
+# call by the event that tracefs has for it, which exists only for calls the
+# kernel was built with; the execution method (calls it with invalid
+# arguments) says the same for each of these, so the kernels are right and
+# the tables, which know nothing about the build, are not. Only the
+# architecture of the running kernel is probed, so the other tables are left
+# out of the comparison.
+
+syscall:x86_64:kcmp | * | absent | built only with CONFIG_KCMP, which the ci-kernels configuration leaves off; the execution answers ENOSYS too.
+syscall:x86_64:kexec_file_load | * | absent | built only with CONFIG_KEXEC_FILE, which the configuration leaves off; the execution answers ENOSYS too.
+syscall:x86_64:userfaultfd | * | absent | built only with CONFIG_USERFAULTFD, which the configuration leaves off; the execution answers ENOSYS too.
+syscall:x86_64:fanotify_init | 4.19 | absent | built only with CONFIG_FANOTIFY, which the 4.19 configuration leaves off; the execution answers ENOSYS too.
+syscall:x86_64:fanotify_mark | 4.19 | absent | same as fanotify_init.
+syscall:x86_64:landlock_create_ruleset | 5.15,6.1,6.6,6.12,6.18,6.19,7.0,7.1,7.2,7.3 | absent | built only with CONFIG_SECURITY_LANDLOCK, which the configuration leaves off; the execution answers ENOSYS too.
+syscall:x86_64:landlock_add_rule | 5.15,6.1,6.6,6.12,6.18,6.19,7.0,7.1,7.2,7.3 | absent | same as landlock_create_ruleset.
+syscall:x86_64:landlock_restrict_self | 5.15,6.1,6.6,6.12,6.18,6.19,7.0,7.1,7.2,7.3 | absent | same as landlock_create_ruleset.
+syscall:x86_64:map_shadow_stack | 6.6,6.12,6.18,6.19,7.0,7.1,7.2,7.3 | absent | built only with CONFIG_X86_USER_SHADOW_STACK, which the configuration leaves off; the execution answers ENOSYS too.
+syscall:x86_64:sysfs | 6.18,6.19,7.0,7.1,7.2,7.3 | absent | built only with CONFIG_SYSFS_SYSCALL, which these configurations leave off; the execution answers ENOSYS too.
+syscall:x86_64:rseq_slice_yield | 7.0,7.1,7.2,7.3 | absent | built only with the optional rseq time slice extension, which the configuration leaves off; the execution answers ENOSYS too.
+
+# Calls that the newest syscall table no longer implements (it marks them as
+# never implemented, and Mainline says absent for every release), but that
+# older kernels still had.
+
+syscall:x86_64:lookup_dcookie | 4.19,5.4,5.10 | present | the call belongs to oprofile, which was removed in 5.12: the kernel still has it, and tracefs, kallsyms and execution agree.
+syscall:x86_64:_sysctl | 4.19,5.4 | present | the binary sysctl interface was removed in 5.5: the kernel still has it (tracefs has the event sys_enter_sysctl, and the execution gets EFAULT).

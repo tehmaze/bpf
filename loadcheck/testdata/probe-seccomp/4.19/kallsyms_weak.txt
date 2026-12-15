@@ -1,0 +1,17 @@
+__x64_sys_fanotify_init
+__x64_sys_fanotify_mark
+__x64_sys_ipc
+__x64_sys_kcmp
+__x64_sys_kexec_file_load
+__x64_sys_pciconfig_iobase
+__x64_sys_pciconfig_read
+__x64_sys_pciconfig_write
+__x64_sys_rtas
+__x64_sys_s390_pci_mmio_read
+__x64_sys_s390_pci_mmio_write
+__x64_sys_spu_create
+__x64_sys_spu_run
+__x64_sys_subpage_prot
+__x64_sys_userfaultfd
+__x64_sys_vm86
+__x64_sys_vm86old

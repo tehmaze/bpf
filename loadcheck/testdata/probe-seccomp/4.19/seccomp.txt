@@ -1,0 +1,17 @@
+seccompAction:allow present 0
+seccompAction:errno present 0
+seccompAction:kill_process present 0
+seccompAction:kill_thread present 0
+seccompAction:log present 0
+seccompAction:trace present 0
+seccompAction:trap present 0
+seccompAction:user_notif absent 0
+seccompFlag:log present 0
+seccompFlag:new_listener absent 22
+seccompFlag:spec_allow present 0
+seccompFlag:tsync present 0
+seccompFlag:tsync_esrch absent 22
+seccompFlag:wait_killable_recv absent 22
+seccompNotify:addfd absent 0
+seccompNotify:continue absent 0
+seccompNotify:sizes absent 22

@@ -158,7 +158,7 @@ func TestPseudoMapValue(t *testing.T) {
 	}
 	for i := range 3 {
 		r, err := vm.Run(nil)
-		if err != nil || r != uint64(0xddccbbaa+i) {
+		if err != nil || r != 0xddccbbaa+uint64(i) {
 			t.Fatalf("run %d = %#x, %v", i, r, err)
 		}
 	}
@@ -410,8 +410,12 @@ func TestTailCallSemantics(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pa.Set(1, tvm)
-	pa.Set(2, "not a program")
+	if err := pa.Set(1, tvm); err != nil {
+		t.Fatal(err)
+	}
+	if err := pa.Set(2, "not a program"); err != nil {
+		t.Fatal(err)
+	}
 	caller := func(idx int32) []Instruction {
 		return prog(
 			st(SizeB, R10, -1, 100),
@@ -466,7 +470,9 @@ func TestTailCallSemantics(t *testing.T) {
 	// A target uses its own maps and helper set.
 	other := maps.NewArray(8, 1)
 	tv2, _ := New(prog(incr(0), movK(R0, 3), exit()), WithMaps(other))
-	pa.Set(3, tv2)
+	if err := pa.Set(3, tv2); err != nil {
+		t.Fatal(err)
+	}
 	vm, _ = New(prog(ldMap(R2, 0), movK(R3, 3), callH(HelperTailCall), exit()), WithMaps(pa))
 	if r, err := vm.Run(nil); err != nil || r != 3 || u64(other.Get(0)) != 1 {
 		t.Fatalf("own maps: %d, %v, %d", r, err, u64(other.Get(0)))
@@ -480,7 +486,9 @@ func TestTailCallInstructionBudgetShared(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pa.Set(0, vm)
+	if err := pa.Set(0, vm); err != nil {
+		t.Fatal(err)
+	}
 	_, err = vm.Run(nil)
 	if !errors.Is(err, bpf.ErrInstructionLimit) {
 		t.Fatalf("err = %v, want instruction limit", err)
@@ -600,7 +608,9 @@ func TestCallStringAndArg(t *testing.T) {
 func TestRegionLimit(t *testing.T) {
 	h := maps.NewHash(4, 4, 1000)
 	for i := range uint32(400) {
-		h.Update(binary.LittleEndian.AppendUint32(nil, i), make([]byte, 4), 0)
+		if err := h.Update(binary.LittleEndian.AppendUint32(nil, i), make([]byte, 4), 0); err != nil {
+			t.Fatal(err)
+		}
 	}
 	// Look up key r6 for r6 = 0.. until the region budget runs out.
 	loop := prog(
@@ -670,8 +680,14 @@ func TestMapHelperAllocs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	vm.Run(nil)
-	if n := testing.AllocsPerRun(100, func() { vm.Run(nil) }); n != 0 {
+	if _, err := vm.Run(nil); err != nil {
+		t.Fatal(err)
+	}
+	if n := testing.AllocsPerRun(100, func() {
+		if _, err := vm.Run(nil); err != nil {
+			t.Fatal(err)
+		}
+	}); n != 0 {
 		t.Fatalf("allocs per lookup run = %v, want 0", n)
 	}
 }
@@ -771,7 +787,11 @@ func TestTracePrintkAllocs(t *testing.T) {
 	if r, err := vm.Run(nil); err != nil || r == 0 || int64(r) < 0 {
 		t.Fatalf("Run = %d, %v", int64(r), err)
 	}
-	if allocs := testing.AllocsPerRun(200, func() { vm.Run(nil) }); allocs != 0 {
+	if allocs := testing.AllocsPerRun(200, func() {
+		if _, err := vm.Run(nil); err != nil {
+			t.Fatal(err)
+		}
+	}); allocs != 0 {
 		t.Fatalf("allocs per trace_printk run = %v, want 0", allocs)
 	}
 }

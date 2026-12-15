@@ -78,7 +78,7 @@ func ParseDD(r io.Reader) ([]RawInstruction, error) {
 			bits := [4]int{16, 8, 8, 32}[i]
 			v, err := strconv.ParseUint(strings.TrimSpace(f), 0, bits)
 			if err != nil {
-				return nil, fmt.Errorf("%w: line %d: field %d: %v", ErrInvalidInstruction, n, i+1, err)
+				return nil, fmt.Errorf("%w: line %d: field %d: %w", ErrInvalidInstruction, n, i+1, err)
 			}
 			vals[i] = v
 		}
@@ -86,7 +86,7 @@ func ParseDD(r io.Reader) ([]RawInstruction, error) {
 	}
 	if err := sc.Err(); err != nil {
 		if errors.Is(err, bufio.ErrTooLong) {
-			return nil, fmt.Errorf("%w: line too long: %v", ErrInvalidInstruction, err)
+			return nil, fmt.Errorf("%w: line too long: %w", ErrInvalidInstruction, err)
 		}
 		return nil, err
 	}

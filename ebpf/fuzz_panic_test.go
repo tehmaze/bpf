@@ -88,7 +88,7 @@ func FuzzVerify(f *testing.F) {
 			t.Fatalf("New rejected a program Verify accepts: %v", err)
 		}
 		// A verified program must at least run without panicking.
-		vm.Run([]byte{1, 2, 3, 4, 5, 6, 7, 8})
+		_, _ = vm.Run([]byte{1, 2, 3, 4, 5, 6, 7, 8}) // fuzzing only looks for panics
 	})
 }
 

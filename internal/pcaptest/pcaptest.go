@@ -39,7 +39,7 @@ func ReadFile(path string) ([]Packet, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	pkts, err := Read(f)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)

@@ -21,7 +21,9 @@ func ExampleHash() {
 	err = h.Update(key(2), val(20), maps.UpdateExist) // not there
 	fmt.Println(errors.Is(err, maps.ErrKeyNotExist), maps.Errno(err))
 
-	h.Update(key(2), val(20), maps.UpdateAny)
+	if err := h.Update(key(2), val(20), maps.UpdateAny); err != nil {
+		fmt.Println(err)
+	}
 	err = h.Update(key(3), val(30), maps.UpdateAny) // map is full
 	fmt.Println(errors.Is(err, maps.ErrFull), maps.Errno(err))
 

@@ -23,7 +23,8 @@ type config struct {
 type opcode uint8
 
 const (
-	opInvalid opcode = iota
+	// Opcode 0 is reserved: no instruction compiles to it, so a zero op is never valid.
+	_ opcode = iota
 
 	opLdAbsW
 	opLdAbsH
@@ -112,7 +113,7 @@ type VM struct {
 func New(prog []Instruction, opts ...Option) (*VM, error) {
 	raw, err := Assemble(prog)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrInvalidInstruction, err)
+		return nil, fmt.Errorf("%w: %w", ErrInvalidInstruction, err)
 	}
 	return NewRaw(raw, opts...)
 }

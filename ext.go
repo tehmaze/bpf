@@ -256,7 +256,7 @@ func payloadOffset(pkt []byte, md *Metadata) uint32 {
 		return 0
 	}
 	// In-band VLAN tags are part of the data unless metadata carries one.
-	tagInBand := !(md.VLANPresent || md.VLANTag != 0 || md.VLANProto != 0)
+	tagInBand := !md.VLANPresent && md.VLANTag == 0 && md.VLANProto == 0
 	for i := 0; i < 15 && tagInBand && (proto == 0x8100 || proto == 0x88a8); i++ {
 		if nh+4 > len(pkt) {
 			return 0

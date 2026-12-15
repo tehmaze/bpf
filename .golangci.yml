@@ -1,0 +1,20 @@
+version: "2"
+
+linters:
+  default: standard # errcheck, govet, ineffassign, staticcheck, unused
+  enable:
+    - errorlint # errors.Is/As and %w misuse
+    - misspell
+  # gosec is not enabled yet: most of its G115 findings are deliberate
+  # wrapping integer conversions in the VMs, which would each need a
+  # reasoned nolint. Revisit as a separate change.
+
+issues:
+  # Report everything: the defaults hide repeats, which let a run look
+  # cleaner than it is.
+  max-issues-per-linter: 0
+  max-same-issues: 0
+
+formatters:
+  enable:
+    - gofmt

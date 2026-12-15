@@ -22,7 +22,7 @@ func BenchmarkFilters(b *testing.B) {
 			if err != nil {
 				b.Fatal(err)
 			}
-			defer f.Close()
+			defer func() { _ = f.Close() }()
 			prog, err := ParseDD(f)
 			if err != nil {
 				b.Fatal(err)

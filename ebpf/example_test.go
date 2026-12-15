@@ -161,7 +161,10 @@ func ExampleProgArray() {
 	r, _ := entry.Run(nil)
 	fmt.Println("empty slot:", r)
 
-	jmp.Set(0, target)
+	if err := jmp.Set(0, target); err != nil {
+		fmt.Println(err)
+		return
+	}
 	r, _ = entry.Run(nil)
 	fmt.Println("with target:", r)
 	// Output:

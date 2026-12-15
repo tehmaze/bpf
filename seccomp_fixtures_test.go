@@ -2,7 +2,6 @@ package bpf
 
 import (
 	"encoding/binary"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -114,7 +113,7 @@ func TestSeccompFixtures(t *testing.T) {
 			if n < 200 {
 				t.Errorf("only %d cases, want at least 200", n)
 			}
-			t.Log(fmt.Sprintf("%d cases", n))
+			t.Logf("%d cases", n)
 		})
 	}
 }

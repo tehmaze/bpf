@@ -46,8 +46,9 @@ func FuzzDecodeRun(f *testing.F) {
 					t.Fatalf("RunMeta error %v wraps no sentinel", err)
 				}
 			}
-			vm.Run(pkt)
-			vm.RunSeccomp(&SeccompData{NR: int32(seed)})
+			// Results are irrelevant here: fuzzing only looks for panics.
+			_, _ = vm.Run(pkt)
+			_, _ = vm.RunSeccomp(&SeccompData{NR: int32(seed)})
 		}
 		vm, err := NewRaw(raw)
 		check(vm, err)

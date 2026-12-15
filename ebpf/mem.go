@@ -10,8 +10,8 @@ import (
 
 // Memory regions. A pointer is uint64(regionID)<<32 | offset.
 const (
-	// regionNull is never mapped, so pointer value 0 faults.
-	regionNull = 0
+	// Region 0 is reserved and never mapped, so pointer value 0 faults.
+	_ = 0
 	// regionCtx is the read-write context (or Run memory).
 	regionCtx = 1
 	// regionPacket is the read-only packet.

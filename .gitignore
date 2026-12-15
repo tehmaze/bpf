@@ -2,3 +2,5 @@
 *.out
 *.prof
 .DS_Store
+coverage.out
+bench.txt

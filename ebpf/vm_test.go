@@ -870,7 +870,9 @@ func TestZeroAllocs(t *testing.T) {
 		t.Fatal(err)
 	}
 	mem := make([]byte, 64)
-	vm.Run(mem) // warm the pool
+	if _, err := vm.Run(mem); err != nil { // warm the pool
+		t.Fatal(err)
+	}
 	allocs := testing.AllocsPerRun(100, func() {
 		if _, err := vm.Run(mem); err != nil {
 			t.Fatal(err)
@@ -944,14 +946,17 @@ func FuzzRun(f *testing.F) {
 		if err != nil {
 			return
 		}
-		pa.Set(0, vm)
+		if err := pa.Set(0, vm); err != nil {
+			t.Fatal(err)
+		}
 		mem := []byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}
-		vm.Run(mem)
-		vm.RunContext(mem[:4], mem[4:])
-		vm.Run(nil)
+		// Fuzzing only looks for panics, so run results are ignored.
+		_, _ = vm.Run(mem)
+		_, _ = vm.RunContext(mem[:4], mem[4:])
+		_, _ = vm.Run(nil)
 		// The same program without maps or helpers must also be safe.
 		if vm, err := New(insns, WithInstructionLimit(2000)); err == nil {
-			vm.Run(mem)
+			_, _ = vm.Run(mem)
 		}
 	})
 }
@@ -969,8 +974,9 @@ func fuzzHelpers() *HelperSet {
 		if b, err := c.WritableBytes(c.R3, c.R4); err == nil {
 			clear(b)
 		}
-		c.CString(c.R1, c.R2)
-		c.Map(c.R5)
+		// Only panics matter here, so the results are ignored.
+		_, _ = c.CString(c.R1, c.R2)
+		_, _ = c.Map(c.R5)
 		return c.R2, nil
 	})
 	return h

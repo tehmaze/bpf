@@ -147,8 +147,8 @@ func (vm *VM) RunContext(ctx, pkt []byte) (uint64, error) {
 }
 
 func clampRegion(b []byte) []byte {
-	if uint64(len(b)) > maxRegionLen {
-		return b[:maxRegionLen]
+	if n := maxRegionLen; uint64(len(b)) > n {
+		return b[:n] // a variable index keeps this compiling where int is 32 bits
 	}
 	return b
 }
@@ -179,4 +179,4 @@ func pcError(pc int, sentinel error, format string, args ...any) error {
 	return &bpf.InstructionError{PC: pc, Err: sentinel}
 }
 
-const maxRegionLen = math.MaxUint32
+const maxRegionLen uint64 = math.MaxUint32

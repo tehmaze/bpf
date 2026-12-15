@@ -46,7 +46,7 @@ func loadExtProg(t *testing.T, name string) *VM {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	prog, err := ParseDD(f)
 	if err != nil {
 		t.Fatal(err)
@@ -164,7 +164,7 @@ func vm2prog(t *testing.T) []RawInstruction {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	prog, err := ParseDD(f)
 	if err != nil {
 		t.Fatal(err)
@@ -269,7 +269,7 @@ func TestExtProgramsHaveExtensions(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer f.Close()
+		defer func() { _ = f.Close() }()
 		prog, err := ParseDD(f)
 		if err != nil {
 			t.Fatal(err)

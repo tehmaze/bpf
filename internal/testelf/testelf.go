@@ -6,6 +6,7 @@ package testelf
 import (
 	"debug/elf"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"sort"
 
@@ -47,7 +48,7 @@ func Load(path string) (*Object, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	return load(f)
 }
 
@@ -60,7 +61,7 @@ func load(f *elf.File) (*Object, error) {
 	}
 	order := f.ByteOrder
 	syms, err := f.Symbols() // syms[i-1] is symbol i
-	if err != nil && err != elf.ErrNoSymbols {
+	if err != nil && !errors.Is(err, elf.ErrNoSymbols) {
 		return nil, err
 	}
 
@@ -119,8 +120,8 @@ func load(f *elf.File) (*Object, error) {
 		switch s.Type {
 		case elf.SHT_REL:
 			rels[int(s.Info)] = s
-		case elf.SHT_RELA:
-			return nil, fmt.Errorf("testelf: section %q: RELA relocations are not supported", s.Name)
+		case elf.SHT_RELA: //nolint:misspell // ELF section type name, not a misspelling
+			return nil, fmt.Errorf("testelf: section %q: RELA relocations are not supported", s.Name) //nolint:misspell // ELF relocation type name, not a misspelling
 		}
 	}
 	for i, s := range f.Sections {

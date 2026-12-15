@@ -40,7 +40,7 @@ func TestFixtures(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer f.Close()
+			defer func() { _ = f.Close() }()
 			prog, err := ParseDD(f)
 			if err != nil {
 				t.Fatal(err)

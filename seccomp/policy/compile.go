@@ -41,8 +41,14 @@ type Compiled struct {
 	// decides its action.
 	Sources []Source
 
+	// SystemdRelease is the release of the systemd dialect (target.systemd), 0 when
+	// the target has none.
+	SystemdRelease int
+
 	// Diags are the warnings and infos of Lint for the target.
 	Diags Diagnostics
+
+	doc *Document
 }
 
 // Source is the rule of a document that a compiled rule comes from.
@@ -113,11 +119,13 @@ func (d *Document) Compile(t Target) (*Compiled, error) {
 	}
 
 	out := &Compiled{
-		Name:    d.Metadata.Name,
-		Policy:  p,
-		Arches:  p.Arches,
-		Kernel:  c.t.kernel,
-		Runtime: d.Spec.Runtime,
+		Name:           d.Metadata.Name,
+		Policy:         p,
+		Arches:         p.Arches,
+		Kernel:         c.t.kernel,
+		Runtime:        d.Spec.Runtime,
+		SystemdRelease: c.t.systemd,
+		doc:            d,
 	}
 
 	out.Options = seccomp.CompileOptions{

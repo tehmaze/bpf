@@ -126,6 +126,10 @@ const (
 	// CodeRuntime is an invalid runtime pass-through field.
 	CodeRuntime = "SP1031"
 
+	// CodeSystemdUnrepresentable is a rule, or a setting of the policy,
+	// that a systemd drop-in cannot express.
+	CodeSystemdUnrepresentable = "SP1040"
+
 	// CodeNeverWins is a rule that can never change a verdict.
 	CodeNeverWins = "SP2001"
 
@@ -156,6 +160,14 @@ const (
 
 	// CodeDowngrade reports an action replaced for the target kernel.
 	CodeDowngrade = "SP2009"
+
+	// CodeLossy reports a rule that Lossy: Strict replaced by a stricter
+	// verdict in a systemd drop-in.
+	CodeLossy = "SP2010"
+
+	// CodeSystemdNative reports rules left out of a systemd drop-in because
+	// they are for architectures the machine of the unit does not run.
+	CodeSystemdNative = "SP2011"
 )
 
 // Diagnostic is one finding about a policy file.

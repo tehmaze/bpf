@@ -129,8 +129,9 @@ type Target struct {
 	// Profile names a distribution profile. Not supported yet.
 	Profile string
 
-	// Systemd picks the dialect of a systemd drop-in. It has no effect on
-	// the outputs available now.
+	// Systemd picks the dialect of a systemd drop-in: the release of systemd
+	// that will read it, such as "252". It does not change what a group
+	// selector means; spec.groupVersions.systemd does.
 	Systemd string
 
 	// ActionFallback is "Error" (the default) or "Downgrade": what to do

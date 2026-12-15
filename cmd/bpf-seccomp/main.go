@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/tehmaze/bpf/cbpf"
+	"github.com/tehmaze/bpf/seccomp"
 	"github.com/tehmaze/bpf/seccomp/policy"
 )
 
@@ -18,7 +19,7 @@ const usage = `usage: bpf-seccomp COMMAND [flags] [FILE...]
 commands:
   validate   check policy files and print their errors
   lint       validate, then print warnings and infos
-  compile    compile a policy (-to oci|docker|bpf)
+  compile    compile a policy (-to oci|docker|bpf|systemd)
   groups     list the built-in groups, or the calls of one (groups NAME)
 
 flags (validate, lint, compile):
@@ -26,6 +27,13 @@ flags (validate, lint, compile):
   -arch LIST      architectures, comma separated (overrides target.architectures)
   -kernel REL     target kernel release (overrides target.kernel)
   -fallback MODE  Error or Downgrade (overrides target.actionFallback)
+  -systemd REL    systemd release of the drop-in dialect (overrides target.systemd)
+
+flags (compile -to systemd):
+  -native ARCH    architecture of the machine the unit runs on
+  -groups         compress call lists into the @groups of the release
+  -lossy strict   replace what systemd cannot express by stricter verdicts
+  -no-reset       leave out the empty assignments that reset the vendor unit
 `
 
 const (
@@ -66,6 +74,11 @@ type options struct {
 	arch     string
 	kernel   string
 	fallback string
+	systemd  string
+	native   string
+	groups   bool
+	lossy    string
+	noReset  bool
 	to       string
 	out      string
 	name     string
@@ -80,6 +93,7 @@ func (o *options) target() policy.Target {
 
 	t.Kernel = o.kernel
 	t.ActionFallback = o.fallback
+	t.Systemd = o.systemd
 
 	return t
 }
@@ -93,9 +107,14 @@ func runPolicy(cmd string, args []string, stdin io.Reader, stdout, stderr io.Wri
 	fs.StringVar(&o.arch, "arch", "", "target architectures, comma separated")
 	fs.StringVar(&o.kernel, "kernel", "", "target kernel release")
 	fs.StringVar(&o.fallback, "fallback", "", "Error or Downgrade")
+	fs.StringVar(&o.systemd, "systemd", "", "systemd release of the drop-in dialect")
 
 	if cmd == "compile" {
-		fs.StringVar(&o.to, "to", "", "output format: oci, docker or bpf")
+		fs.StringVar(&o.to, "to", "", "output format: oci, docker, bpf or systemd")
+		fs.StringVar(&o.native, "native", "", "architecture of the machine the unit runs on (systemd)")
+		fs.BoolVar(&o.groups, "groups", false, "compress system call lists into @groups (systemd)")
+		fs.StringVar(&o.lossy, "lossy", "", "strict: write the most restrictive verdict for what systemd cannot express")
+		fs.BoolVar(&o.noReset, "no-reset", false, "leave out the empty reset assignments (systemd)")
 		fs.StringVar(&o.out, "o", "", "write the output to `FILE` instead of standard output")
 		fs.StringVar(&o.name, "name", "", "the document to compile, for a file with several")
 	}
@@ -143,9 +162,9 @@ func runPolicy(cmd string, args []string, stdin io.Reader, stdout, stderr io.Wri
 
 func compile(docs []*policy.Document, o *options, t policy.Target, stdout, stderr io.Writer) int {
 	switch o.to {
-	case "oci", "docker", "bpf":
+	case "oci", "docker", "bpf", "systemd":
 	default:
-		say(stderr, "bpf-seccomp: compile needs -to oci, docker or bpf (not %q)\n", o.to)
+		say(stderr, "bpf-seccomp: compile needs -to oci, docker, bpf or systemd (not %q)\n", o.to)
 
 		return exitUsage
 	}
@@ -171,6 +190,8 @@ func compile(docs []*policy.Document, o *options, t policy.Target, stdout, stder
 		data, err = c.OCI()
 	case "docker":
 		data, err = c.Docker()
+	case "systemd":
+		data, err = systemd(c, o, stderr)
 	case "bpf":
 		var prog []cbpf.RawInstruction
 
@@ -180,7 +201,11 @@ func compile(docs []*policy.Document, o *options, t policy.Target, stdout, stder
 	}
 
 	if err != nil {
-		say(stderr, "bpf-seccomp: %s: %v\n", doc.Name(), err)
+		if ds := policy.DiagnosticsOf(err); ds != nil {
+			sayRaw(stderr, ds.String())
+		} else {
+			say(stderr, "bpf-seccomp: %s: %v\n", doc.Name(), err)
+		}
 
 		return exitError
 	}
@@ -208,6 +233,34 @@ func compile(docs []*policy.Document, o *options, t policy.Target, stdout, stder
 	}
 
 	return exitOK
+}
+
+// systemd renders the drop-in and reports the infos next to it.
+func systemd(c *policy.Compiled, o *options, stderr io.Writer) ([]byte, error) {
+	so := policy.SystemdOptions{Groups: o.groups, NoReset: o.noReset}
+
+	switch strings.ToLower(o.lossy) {
+	case "":
+	case "strict":
+		so.Lossy = policy.LossyStrict
+	default:
+		return nil, fmt.Errorf("-lossy takes strict, not %q", o.lossy)
+	}
+
+	if o.native != "" {
+		a, err := seccomp.ParseArch(o.native)
+		if err != nil {
+			return nil, err
+		}
+
+		so.Native = a
+	}
+
+	data, infos, err := c.Systemd(so)
+
+	sayRaw(stderr, infos.String())
+
+	return data, err
 }
 
 func pick(docs []*policy.Document, name string) (*policy.Document, error) {

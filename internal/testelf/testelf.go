@@ -1,6 +1,3 @@
-// Package testelf is a minimal ELF loader for BPF test fixtures. It is only
-// meant for tests: it understands legacy (non-BTF) map definitions in the
-// "maps" section and a small set of relocations, and rejects the rest.
 package testelf
 
 import (

@@ -1,10 +1,3 @@
-// Package conformance loads and runs the bpf_conformance test vectors
-// (https://github.com/Alan-Jowett/bpf_conformance, vendored under
-// ebpf/testdata/conformance) and the clang-compiled compute fixtures under
-// ebpf/testdata/compute.
-//
-// The package deliberately does not import the interpreter, so it can be used
-// from the interpreter's own tests: callers supply the execution function.
 package conformance
 
 import (

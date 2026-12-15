@@ -1,11 +1,3 @@
-// Package seccomp builds, compiles and decompiles seccomp filter policies.
-//
-// A [Policy] is a default action plus per-syscall [Rule]s with argument
-// conditions, for one or more architectures. [Policy.Compile] turns it into
-// classic BPF that the kernel (and [github.com/tehmaze/bpf.VM] in seccomp
-// mode) accepts; [Decompile] recovers a Policy from such a program. Policies
-// can also be read from and written to OCI runtime-spec and Docker profile
-// JSON.
 package seccomp
 
 // Action is a filter verdict: a SECCOMP_RET_* action in the high 16 bits

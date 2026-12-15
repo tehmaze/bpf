@@ -1,6 +1,3 @@
-// Package pcaptest reads classic libpcap capture files for tests. It
-// understands both byte orders and the microsecond and nanosecond magic
-// numbers, and rejects pcapng with a clear error.
 package pcaptest
 
 import (

@@ -1,22 +1,3 @@
-// Command mkhistory derives the per-architecture syscall history files
-// (seccomp/testdata/syscalls/history/<arch>.txt) from Linux sources fetched
-// by history/fetch.sh. Run it from the seccomp directory:
-//
-//	sh testdata/syscalls/history/fetch.sh $CACHE
-//	go run ./internal/mkhistory -cache $CACHE
-//
-// It is not part of go generate: internal/mksyscalls reads the committed
-// history files, so regenerating the Go tables needs no network.
-//
-// For every release tag from v4.19 through v6.12 it extracts each
-// architecture's syscall name set, checks that every number equals its v6.12
-// number, and writes one line per syscall:
-//
-//	<name> <nr> <tags>
-//
-// where <tags> lists the releases that have the call, as comma separated
-// ranges (v4.19-v6.12, or v5.1-v5.5,v5.8-v6.12 for a call that went away and
-// came back). Numbers are those of v6.12, with the x32 bit set for x32.
 package main
 
 import (

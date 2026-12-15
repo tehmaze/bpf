@@ -1,12 +1,14 @@
-// Package ebpf is a pure-Go interpreter for Linux extended BPF (eBPF)
-// programs, together with the instruction codec it needs: the binary
-// encoding of instructions (RFC 9669 plus the Linux extensions in
-// include/uapi/linux/bpf.h) and a textual form that matches the LLVM BPF
-// assembler syntax as printed by llvm-objdump.
+// Package ebpf implements Linux extended BPF (eBPF) in pure Go.
 //
-// It runs programs in user space. It does not load ELF objects, talk to the
-// kernel, or compile anything: callers supply decoded [Instruction] values,
-// for example from [Decode], and run them with [New] and [VM.Run].
+// It decodes and encodes instructions, disassembles them, verifies programs,
+// assembles them from labels, and runs them in user space. The binary
+// encoding is that of RFC 9669 plus the Linux extensions in
+// include/uapi/linux/bpf.h; the textual form matches the LLVM BPF assembler
+// syntax as printed by llvm-objdump.
+//
+// It does not load ELF objects, talk to the kernel, or compile anything.
+// Callers supply decoded [Instruction] values, for example from [Decode], and
+// run them with [New] and [VM.Run].
 //
 // # Codec
 //
@@ -28,7 +30,7 @@
 // # Assembling programs with labels
 //
 // Jump offsets counted by hand break whenever an instruction is added. An
-// [Assembler] takes instructions from the builders plus symbolic labels and
+// [Assembler] takes instructions from the builders plus symbolic labels, and
 // computes the offsets:
 //
 //	var a ebpf.Assembler
@@ -45,7 +47,7 @@
 // takes any conditional jump, JA or gotol, and [Assembler.Call] emits a
 // bpf-to-bpf call. Offsets are computed in raw slots (an LD_IMM64 counts as
 // two) and can never land inside one. Assemble reports every problem at once
-// as [*AsmError] values wrapping [ErrUndefinedLabel], [ErrDuplicateLabel],
+// as [AsmError] values wrapping [ErrUndefinedLabel], [ErrDuplicateLabel],
 // [ErrJumpRange], [ErrUnusedLabel] (with [WithStrictLabels]) or
 // [ErrNotJump].
 //
@@ -73,7 +75,7 @@
 // The interpreter models a little-endian guest regardless of the host.
 // A run executes at most [DefaultInstructionLimit] instructions unless
 // [WithInstructionLimit] says otherwise, and then fails with
-// [bpf.ErrInstructionLimit]. Errors are [*bpf.InstructionError] values with
+// [bpf.ErrInstructionLimit]. Errors are [bpf.InstructionError] values with
 // the raw slot index of the failing instruction and wrap sentinels of
 // package bpf such as [bpf.ErrOutOfBounds], tested with [errors.Is].
 //
@@ -109,7 +111,7 @@
 // value into the guest, so stores and atomics through the returned pointer
 // update the map in place; at most 256 distinct values can be mapped in one
 // run ([ErrRegionLimit]). bpf_tail_call follows the kernel: it replaces the
-// running program with a [*VM] held in a program array
+// running program with a [VM] held in a program array
 // ([github.com/tehmaze/bpf/ebpf/maps.ProgArray]), up to [MaxTailCalls] times
 // per run, sharing the instruction budget and the first stack frame.
 //
@@ -121,11 +123,10 @@
 // and calls outside the program or into the second slot of an LD_IMM64, a
 // missing final EXIT or jump, unregistered helper IDs, and pseudo map loads
 // that name no configured map. It does no type, range or reachability
-// tracking, and it accepts loops. Safety comes from the run-time checks
-// above and from the instruction limit, not from the verifier: a program
-// that Verify accepts can still fail at run time, but it cannot read or write
-// outside the regions it was given. A program that the kernel verifier would
-// reject may run here.
+// tracking, and it accepts loops. The run-time checks described above and the
+// instruction limit provide safety: a program that Verify accepts can still
+// fail at run time, but it cannot read or write outside the regions it was
+// given. A program that the kernel verifier would reject may run here.
 //
 // # Kernel versions
 //
@@ -137,14 +138,15 @@
 // [ErrUnsupportedByKernel]. The oldest kernel covered is 4.19, and the zero
 // [bpf.KernelVersion] means the latest kernel, with no restriction.
 //
-// WithKernel answers "does the program use anything missing from vX?". It
-// does not answer "will the program load on vX?": the kernel verifier has
-// also changed between releases (limits, pointer tracking, which helpers a
-// program type may call), and none of that is modelled. [HelperName] and
-// [HelperSince] expose the helper table.
+// WithKernel tells you whether the program uses anything missing from a given
+// release. It cannot tell you whether the program loads there, because the
+// kernel verifier also changed between releases (limits, pointer tracking,
+// which helpers a program type may call) and none of that is modelled.
+// [HelperName] and [HelperSince] expose the helper table.
 //
-// Classic BPF needs no such option: every ancillary load that package bpf
-// supports (SKF_AD_PROTOCOL to SKF_AD_VLAN_TPID) already exists in Linux 4.19.
+// Classic BPF needs no such option: every ancillary load that package
+// [github.com/tehmaze/bpf/cbpf] supports (SKF_AD_PROTOCOL to
+// SKF_AD_VLAN_TPID) already exists in Linux 4.19.
 //
 // # Concurrency
 //

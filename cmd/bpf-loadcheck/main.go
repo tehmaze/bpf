@@ -1,14 +1,3 @@
-// Command bpf-loadcheck boots pinned Linux kernels in qemu and runs a test
-// binary in each, to find out what the real kernel thinks of programs this
-// library produces.
-//
-//	bpf-loadcheck run -kernel 6.1 -test-binary loadcheck.test -- -test.v
-//	bpf-loadcheck run -all -test-binary loadcheck.test
-//	bpf-loadcheck matrix -results build/loadcheck
-//	bpf-loadcheck list
-//	bpf-loadcheck refresh
-//
-// See the "Checking against real kernels" section of the README.
 package main
 
 import (

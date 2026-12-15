@@ -1,8 +1,3 @@
-// Command mkkernel generates zkernel.go, the kernel-version tables of package
-// ebpf, from testdata/kernel/helpers.txt and testdata/kernel/isa.txt (which
-// testdata/kernel/gen.sh derives from the Linux sources).
-//
-// Run it through go generate in package ebpf.
 package main
 
 import (

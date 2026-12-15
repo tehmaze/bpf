@@ -1,13 +1,3 @@
-// Command mksyscalls generates the per-architecture system call tables of
-// package seccomp (zsyscalls_*.go) from the Linux v6.12 sources saved in
-// seccomp/testdata/syscalls, and the since tables (zsince_*.go) from the
-// per-release histories in seccomp/testdata/syscalls/history (derived by
-// internal/mkhistory). Run it from the seccomp directory with
-// `go generate`. Output is deterministic.
-//
-// File names must not end in a GOARCH (zsyscalls_arm.go would build only on
-// arm), so the ARM and RISC-V tables are zsyscalls_arm32.go and
-// zsyscalls_rv64.go.
 package main
 
 import (

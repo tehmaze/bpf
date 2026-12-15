@@ -1,11 +1,5 @@
 //go:build linux
 
-// Command bpf-loadcheck-init is PID 1 of the throwaway VMs that bpf-loadcheck
-// boots. It mounts the pseudo file systems, runs the test binary named in
-// /vmrun.json, sends the requested files back over the serial console and
-// restarts the machine (which qemu's -no-reboot turns into an exit).
-//
-// It is built static for linux and is not meant to be run by hand.
 package main
 
 import (

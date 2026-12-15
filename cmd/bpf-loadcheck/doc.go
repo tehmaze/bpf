@@ -1,0 +1,91 @@
+// Command bpf-loadcheck runs a test binary in pinned Linux kernels under qemu.
+//
+// It finds out what a real kernel thinks of the programs this library
+// produces: it boots each pinned kernel in a throwaway qemu VM, runs the test
+// binary inside it as root and collects the results. See the "Checking against
+// real kernels" section of the README.
+//
+// Usage:
+//
+//	bpf-loadcheck run -kernel 6.1 -test-binary loadcheck.test -- -test.v
+//	bpf-loadcheck run -all -test-binary loadcheck.test
+//	bpf-loadcheck matrix -results build/loadcheck
+//	bpf-loadcheck list
+//	bpf-loadcheck refresh
+//
+// Run "bpf-loadcheck <command> -h" for the flags of a command.
+//
+// # Commands
+//
+// The run command boots kernels and runs a test binary in each. The list
+// command lists the pinned kernels (series, tag and digest). The matrix
+// command aggregates the results of many kernels and flags disagreements. The
+// refresh command re-resolves the pinned kernel digests and needs network
+// access.
+//
+// The kernel images are ghcr.io/cilium/ci-kernels images, pinned by digest in
+// internal/vmrun/kernels.txt.
+//
+// # Run
+//
+// The test binary must be a static linux/amd64 binary, for instance one built
+// with go test -c ./loadcheck. Arguments after "--" are passed to it. The run
+// command takes these flags:
+//
+//   - -kernel series: kernel series to boot, such as 6.1 (repeatable or comma
+//     separated).
+//   - -all: boot every pinned kernel.
+//   - -test-binary path: the test binary to run in the guest (required).
+//   - -init-binary path: the guest init binary. The default is built from
+//     cmd/bpf-loadcheck-init.
+//   - -out dir: directory for results, console logs and summaries (default
+//     build/loadcheck).
+//   - -cache dir: kernel image cache directory (default bpf-loadcheck in the
+//     user cache directory).
+//   - -kernels file: kernels file (default: the one compiled in).
+//   - -qemu path: qemu-system-x86_64 binary (default: from PATH).
+//   - -mem size: guest memory (default 1G).
+//   - -cpus n: guest CPUs (default 2).
+//   - -accel mode: accelerator, one of auto, kvm or tcg (default auto).
+//   - -timeout duration: limit per kernel, boot included (default 20m).
+//   - -j n: kernels to run at once (default 1).
+//   - -data dir: directory to copy into the guest, as a path relative to the
+//     current directory (placed at /src/path) or as host:guest (repeatable).
+//   - -env KEY=VALUE: environment variable for the test binary (repeatable).
+//   - -workdir dir: working directory of the test binary in the guest
+//     (default /).
+//   - -dump-logs dir: directory to receive the verifier logs the tests record;
+//     each kernel gets a subdirectory. It needs a loadcheck that honours
+//     LOADCHECK_DUMP_LOGS.
+//   - -v: stream the guest console.
+//
+// # Matrix
+//
+// The matrix command reads the <series>.jsonl and <series>.json files that run
+// wrote and prints a matrix of the checks across kernels. Its flags are:
+//
+//   - -results dir: directory with the result files (default build/loadcheck).
+//   - -fail-disagreements: exit non-zero if a check disagrees with its
+//     predicted since (default true).
+//   - -fail-tests: exit non-zero if a test binary failed on any kernel
+//     (default true).
+//   - -all: list every check, not only those with a prediction or differing
+//     results.
+//
+// # Refresh
+//
+// The refresh command resolves the newest patch release of each series in the
+// kernels file and rewrites it. Its flags are:
+//
+//   - -file path: kernels file to rewrite (default internal/vmrun/kernels.txt).
+//   - -add series: extra series to pin, such as 6.7 (repeatable or comma
+//     separated).
+//
+// The list command takes -kernels file, with the same meaning as for run.
+//
+// # Exit status
+//
+// The exit status is 0 on success, 1 when a test binary failed or the matrix
+// shows disagreements or kernels without a conclusive result, and 2 for bad
+// flags or an environment problem.
+package main

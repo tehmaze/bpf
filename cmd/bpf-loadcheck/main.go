@@ -28,6 +28,7 @@ commands:
   matrix   aggregate the results of many kernels and flag disagreements
   list     list the pinned kernels
   refresh  re-resolve the pinned kernel digests (needs network)
+  profile  generate, show and compare the feature profiles of distro kernels
 
 Run "bpf-loadcheck <command> -h" for the flags of a command.
 `
@@ -46,6 +47,8 @@ func realMain(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 		return cmdList(args[1:], stdout, stderr)
 	case "refresh":
 		return cmdRefresh(ctx, args[1:], stdout, stderr)
+	case "profile":
+		return cmdProfile(ctx, args[1:], stdout, stderr)
 	case "-h", "-help", "--help", "help":
 		_, _ = fmt.Fprint(stdout, usage)
 		return exitOK

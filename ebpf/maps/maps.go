@@ -6,8 +6,9 @@ import (
 )
 
 // Type is a map type, using the Linux BPF_MAP_TYPE_* numbering. Only
-// [TypeHash], [TypeArray] and [TypeProgArray] have implementations in this
-// package; the others exist so that code can name the kernel types.
+// [TypeHash], [TypeArray], [TypeProgArray] and [TypeInsnArray] have
+// implementations in this package; the others exist so that code can name the
+// kernel types.
 type Type uint32
 
 // Map types (include/uapi/linux/bpf.h, enum bpf_map_type).
@@ -110,6 +111,15 @@ const (
 
 	// TypeCgrpStorage is BPF_MAP_TYPE_CGRP_STORAGE.
 	TypeCgrpStorage
+
+	// TypeArena is BPF_MAP_TYPE_ARENA.
+	TypeArena
+
+	// TypeInsnArray is BPF_MAP_TYPE_INSN_ARRAY, the jump tables of gotox.
+	TypeInsnArray
+
+	// TypeRHash is BPF_MAP_TYPE_RHASH.
+	TypeRHash
 )
 
 var typeNames = [...]string{
@@ -119,7 +129,7 @@ var typeNames = [...]string{
 	"xskmap", "sockhash", "cgroup_storage", "reuseport_sockarray",
 	"percpu_cgroup_storage", "queue", "stack", "sk_storage", "devmap_hash",
 	"struct_ops", "ringbuf", "inode_storage", "task_storage", "bloom_filter",
-	"user_ringbuf", "cgrp_storage",
+	"user_ringbuf", "cgrp_storage", "arena", "insn_array", "rhash",
 }
 
 // String returns the lower-case kernel name of the type without the

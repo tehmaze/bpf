@@ -1,9 +1,10 @@
 // Package maps implements the BPF map types used by package ebpf.
 //
 // These are the maps a program run by [github.com/tehmaze/bpf/ebpf] can reach
-// through helpers: arrays ([Array]), hash tables ([Hash]) and program arrays
-// ([ProgArray]). [Type] names the kernel's BPF_MAP_TYPE_* numbering, but only
-// these three types are implemented.
+// through helpers: arrays ([Array]), hash tables ([Hash]), program arrays
+// ([ProgArray]) and the jump tables of gotox ([InsnArray]). [Type] names the
+// kernel's BPF_MAP_TYPE_* numbering, but only these four types are
+// implemented.
 //
 // # Using maps
 //

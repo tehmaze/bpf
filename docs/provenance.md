@@ -66,6 +66,11 @@ rewritten, **c** is unsure.
 | `internal/testelf/testdata/btf/` | our C sources and what clang makes of them | our own C, built against libbpf headers at build time | MIT; libbpf headers are LGPL-2.1 OR BSD-2-Clause and are not committed; the string `"GPL"` in objects is the BPF licence section | a |
 | `internal/distro/testdata/repo/`, `userspace/`, `rpm/` | RPM repository indexes, package versions, stub packages built by us | distro repositories | package metadata, facts | a |
 | `internal/distro/testdata/rpm/config-rhel-9.4.txt`, `containers/*.conf` | a trimmed kernel config, and containers-common configuration files | RHEL 9.4 kernel package, containers-common | config is data; containers-common is Apache-2.0 | a |
+| `internal/distro/testdata/deb/*.deb`, `stub-vmlinuz.bin`, `gen.sh`, `build.sh` | stub kernel packages built by `dpkg-deb`, holding a synthetic bzImage, and their build scripts | our own | MIT | a |
+| `internal/distro/testdata/deb/config-debian-12.txt` | a trimmed kernel config | Debian 12 kernel package | config is data | a |
+| `internal/distro/testdata/debian/`, `ubuntu/lp/`, `ubuntu/net/`, `*/userspace/` | snapshot.debian.org and Launchpad JSON, Release and Packages excerpts, recorded package versions | distro archives | package metadata, facts | a |
+| `internal/distro/testdata/ubuntu/pool/linux-image-generic*.deb` | Ubuntu kernel meta packages: control files and documentation only, no kernel | Ubuntu archive | package metadata; no program code | a |
+| `internal/distro/testdata/ubuntu/pool/golang-github-containers-common_*.deb` | containers-common packages (configuration files) | Ubuntu archive, containers-common | Apache-2.0, notices in the packages | a |
 | `internal/distro/testdata/bzimage/*.bin` | synthetic bzImage stubs (setup header and version string) written by `gen.go` | our own, after the boot protocol document | MIT | a, replaced the earlier real `vmlinuz` excerpts |
 | `docs/`, `README.md`, `CHANGELOG.md` | prose | our own | MIT | a |
 

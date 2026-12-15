@@ -3,9 +3,9 @@ package policy
 import (
 	"bufio"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -121,6 +121,13 @@ var goDiffs = map[string]string{
 func TestConstantsAgainstGo(t *testing.T) {
 	re := regexp.MustCompile(`^\s+([A-Z][A-Z0-9_]*)\s*=\s*(-?(?:0x[0-9a-f]+|\d+))\s*$`)
 
+	out, err := exec.Command("go", "env", "GOROOT").Output()
+	if err != nil {
+		t.Skipf("no go command to find package syscall: %v", err)
+	}
+
+	goroot := strings.TrimSpace(string(out))
+
 	files := []struct {
 		goarch string
 		arch   seccomp.Arch
@@ -134,7 +141,7 @@ func TestConstantsAgainstGo(t *testing.T) {
 
 	for _, tc := range files {
 		t.Run(tc.goarch, func(t *testing.T) {
-			f, err := os.Open(filepath.Join(runtime.GOROOT(), "src", "syscall", "zerrors_linux_"+tc.goarch+".go"))
+			f, err := os.Open(filepath.Join(goroot, "src", "syscall", "zerrors_linux_"+tc.goarch+".go"))
 			if err != nil {
 				t.Skipf("package syscall's sources are not available: %v", err)
 			}

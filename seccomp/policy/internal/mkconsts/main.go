@@ -86,7 +86,7 @@ func consts(in, out string) error {
 
 			v, err := strconv.ParseUint(s, 0, 64)
 			if err != nil {
-				return fmt.Errorf("%s: %v", r[0], err)
+				return fmt.Errorf("%s: %w", r[0], err)
 			}
 
 			vals[i] = v

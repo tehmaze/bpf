@@ -35,31 +35,6 @@ func numbers(a seccomp.Arch) []int32 {
 	return nrs
 }
 
-// sameVerdicts fails the test for every call on which two policies differ.
-func sameVerdicts(t *testing.T, what string, a *seccomp.Policy, b *seccomp.Policy, arches []seccomp.Arch) {
-	t.Helper()
-
-	diffs := 0
-	fa, fb := runner(t, a), runner(t, b)
-
-	for _, arch := range arches {
-		for _, nr := range numbers(arch) {
-			d := &seccomp.Data{NR: nr, Arch: arch.AuditArch()}
-			if x, y := fa(d), fb(d); x != y {
-				name, _ := arch.SyscallName(nr &^ seccomp.X32SyscallBit)
-
-				if diffs++; diffs <= 20 {
-					t.Errorf("%s: %s nr %d (%s): %v, want %v", what, arch, nr, name, y, x)
-				}
-			}
-		}
-	}
-
-	if diffs > 20 {
-		t.Errorf("%s: %d differences in all", what, diffs)
-	}
-}
-
 // runner compiles p and returns a function that runs the filter over a call.
 // Policy.Evaluate resolves every rule again for each call, which is too slow
 // for the sweeps here.

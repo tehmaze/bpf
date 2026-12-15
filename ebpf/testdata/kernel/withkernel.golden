@@ -1,0 +1,1320 @@
+== 3.10 2fe5ff18335833c3ede925eb05c969dc52fdc902082e305fc15cb84a4703e01f
+jmp32: pc 1: ebpf: unsupported by the target kernel: 32-bit jump requires kernel 5.1 (target 3.10)
+call_local: ok
+ldimm64_map_value: pc 1: ebpf: unsupported by the target kernel: map value load requires kernel 5.2 (target 3.10)
+call_kfunc: pc 1: ebpf: unsupported by the target kernel: kfunc call requires kernel 5.13 (target 3.10)
+atomic_add32: ok
+atomic_logic: pc 1: ebpf: unsupported by the target kernel: atomic and, or and xor requires kernel 5.12 (target 3.10)
+atomic_fetch: pc 1: ebpf: unsupported by the target kernel: atomic fetch requires kernel 5.12 (target 3.10)
+atomic_xchg: pc 1: ebpf: unsupported by the target kernel: atomic exchange requires kernel 5.12 (target 3.10)
+atomic_cmpxchg: pc 1: ebpf: unsupported by the target kernel: atomic compare-and-exchange requires kernel 5.12 (target 3.10)
+memsx: pc 1: ebpf: unsupported by the target kernel: sign-extending load requires kernel 6.6 (target 3.10)
+sdiv: pc 1: ebpf: unsupported by the target kernel: signed division or modulo requires kernel 6.6 (target 3.10)
+movsx: pc 1: ebpf: unsupported by the target kernel: sign-extending move requires kernel 6.6 (target 3.10)
+bswap: pc 1: ebpf: unsupported by the target kernel: unconditional byte swap requires kernel 6.6 (target 3.10)
+gotol: pc 1: ebpf: unsupported by the target kernel: 32-bit offset jump requires kernel 6.6 (target 3.10)
+ldimm64_func: pc 1: ebpf: unsupported by the target kernel: function address load requires kernel 5.13 (target 3.10)
+may_goto: pc 1: ebpf: unsupported by the target kernel: may_goto requires kernel 6.9 (target 3.10)
+addr_space_cast: pc 1: ebpf: unsupported by the target kernel: address space cast requires kernel 6.9 (target 3.10)
+atomic_load_store: pc 1: ebpf: unsupported by the target kernel: atomic load-acquire and store-release requires kernel 6.15 (target 3.10)
+gotox: pc 1: ebpf: unsupported by the target kernel: indirect jump requires kernel 6.19 (target 3.10)
+atomic_store_release: pc 1: ebpf: unsupported by the target kernel: atomic load-acquire and store-release requires kernel 6.15 (target 3.10)
+helper -2: ok
+helper -1: ok
+helper 0: ok
+helper 1: ok
+helper 2: ok
+helper 3: ok
+helper 4: ok
+helper 5: ok
+helper 6: ok
+helper 7: ok
+helper 8: ok
+helper 9: ok
+helper 10: ok
+helper 11: ok
+helper 12: ok
+helper 13: ok
+helper 14: ok
+helper 15: ok
+helper 16: ok
+helper 17: ok
+helper 18: ok
+helper 19: ok
+helper 20: ok
+helper 21: ok
+helper 22: ok
+helper 23: ok
+helper 24: ok
+helper 25: ok
+helper 26: ok
+helper 27: ok
+helper 28: ok
+helper 29: ok
+helper 30: ok
+helper 31: ok
+helper 32: ok
+helper 33: ok
+helper 34: ok
+helper 35: ok
+helper 36: ok
+helper 37: ok
+helper 38: ok
+helper 39: ok
+helper 40: ok
+helper 41: ok
+helper 42: ok
+helper 43: ok
+helper 44: ok
+helper 45: ok
+helper 46: ok
+helper 47: ok
+helper 48: ok
+helper 49: ok
+helper 50: ok
+helper 51: ok
+helper 52: ok
+helper 53: ok
+helper 54: ok
+helper 55: ok
+helper 56: ok
+helper 57: ok
+helper 58: ok
+helper 59: ok
+helper 60: ok
+helper 61: ok
+helper 62: ok
+helper 63: ok
+helper 64: ok
+helper 65: ok
+helper 66: ok
+helper 67: ok
+helper 68: ok
+helper 69: ok
+helper 70: ok
+helper 71: ok
+helper 72: ok
+helper 73: ok
+helper 74: ok
+helper 75: ok
+helper 76: ok
+helper 77: ok
+helper 78: ok
+helper 79: ok
+helper 80: ok
+helper 81: ok
+helper 82: ok
+helper 83: ok
+helper 84: pc 1: ebpf: unsupported by the target kernel: helper bpf_sk_lookup_tcp requires kernel 4.20 (target 3.10)
+helper 85: pc 1: ebpf: unsupported by the target kernel: helper bpf_sk_lookup_udp requires kernel 4.20 (target 3.10)
+helper 86: pc 1: ebpf: unsupported by the target kernel: helper bpf_sk_release requires kernel 4.20 (target 3.10)
+helper 87: pc 1: ebpf: unsupported by the target kernel: helper bpf_map_push_elem requires kernel 4.20 (target 3.10)
+helper 88: pc 1: ebpf: unsupported by the target kernel: helper bpf_map_pop_elem requires kernel 4.20 (target 3.10)
+helper 89: pc 1: ebpf: unsupported by the target kernel: helper bpf_map_peek_elem requires kernel 4.20 (target 3.10)
+helper 90: pc 1: ebpf: unsupported by the target kernel: helper bpf_msg_push_data requires kernel 4.20 (target 3.10)
+helper 91: pc 1: ebpf: unsupported by the target kernel: helper bpf_msg_pop_data requires kernel 5.0 (target 3.10)
+helper 92: pc 1: ebpf: unsupported by the target kernel: helper bpf_rc_pointer_rel requires kernel 5.0 (target 3.10)
+helper 93: pc 1: ebpf: unsupported by the target kernel: helper bpf_spin_lock requires kernel 5.1 (target 3.10)
+helper 94: pc 1: ebpf: unsupported by the target kernel: helper bpf_spin_unlock requires kernel 5.1 (target 3.10)
+helper 95: pc 1: ebpf: unsupported by the target kernel: helper bpf_sk_fullsock requires kernel 5.1 (target 3.10)
+helper 96: pc 1: ebpf: unsupported by the target kernel: helper bpf_tcp_sock requires kernel 5.1 (target 3.10)
+helper 97: pc 1: ebpf: unsupported by the target kernel: helper bpf_skb_ecn_set_ce requires kernel 5.1 (target 3.10)
+helper 98: pc 1: ebpf: unsupported by the target kernel: helper bpf_get_listener_sock requires kernel 5.1 (target 3.10)
+helper 99: pc 1: ebpf: unsupported by the target kernel: helper bpf_skc_lookup_tcp requires kernel 5.2 (target 3.10)
+helper 100: pc 1: ebpf: unsupported by the target kernel: helper bpf_tcp_check_syncookie requires kernel 5.2 (target 3.10)
+helper 101: pc 1: ebpf: unsupported by the target kernel: helper bpf_sysctl_get_name requires kernel 5.2 (target 3.10)
+helper 102: pc 1: ebpf: unsupported by the target kernel: helper bpf_sysctl_get_current_value requires kernel 5.2 (target 3.10)
+helper 103: pc 1: ebpf: unsupported by the target kernel: helper bpf_sysctl_get_new_value requires kernel 5.2 (target 3.10)
+helper 104: pc 1: ebpf: unsupported by the target kernel: helper bpf_sysctl_set_new_value requires kernel 5.2 (target 3.10)
+helper 105: pc 1: ebpf: unsupported by the target kernel: helper bpf_strtol requires kernel 5.2 (target 3.10)
+helper 106: pc 1: ebpf: unsupported by the target kernel: helper bpf_strtoul requires kernel 5.2 (target 3.10)
+helper 107: pc 1: ebpf: unsupported by the target kernel: helper bpf_sk_storage_get requires kernel 5.2 (target 3.10)
+helper 108: pc 1: ebpf: unsupported by the target kernel: helper bpf_sk_storage_delete requires kernel 5.2 (target 3.10)
+helper 109: pc 1: ebpf: unsupported by the target kernel: helper bpf_send_signal requires kernel 5.3 (target 3.10)
+helper 110: pc 1: ebpf: unsupported by the target kernel: helper bpf_tcp_gen_syncookie requires kernel 5.4 (target 3.10)
+helper 111: pc 1: ebpf: unsupported by the target kernel: helper bpf_skb_output requires kernel 5.5 (target 3.10)
+helper 112: pc 1: ebpf: unsupported by the target kernel: helper bpf_probe_read_user requires kernel 5.5 (target 3.10)
+helper 113: pc 1: ebpf: unsupported by the target kernel: helper bpf_probe_read_kernel requires kernel 5.5 (target 3.10)
+helper 114: pc 1: ebpf: unsupported by the target kernel: helper bpf_probe_read_user_str requires kernel 5.5 (target 3.10)
+helper 115: pc 1: ebpf: unsupported by the target kernel: helper bpf_probe_read_kernel_str requires kernel 5.5 (target 3.10)
+helper 116: pc 1: ebpf: unsupported by the target kernel: helper bpf_tcp_send_ack requires kernel 5.6 (target 3.10)
+helper 117: pc 1: ebpf: unsupported by the target kernel: helper bpf_send_signal_thread requires kernel 5.6 (target 3.10)
+helper 118: pc 1: ebpf: unsupported by the target kernel: helper bpf_jiffies64 requires kernel 5.6 (target 3.10)
+helper 119: pc 1: ebpf: unsupported by the target kernel: helper bpf_read_branch_records requires kernel 5.7 (target 3.10)
+helper 120: pc 1: ebpf: unsupported by the target kernel: helper bpf_get_ns_current_pid_tgid requires kernel 5.7 (target 3.10)
+helper 121: pc 1: ebpf: unsupported by the target kernel: helper bpf_xdp_output requires kernel 5.7 (target 3.10)
+helper 122: pc 1: ebpf: unsupported by the target kernel: helper bpf_get_netns_cookie requires kernel 5.7 (target 3.10)
+helper 123: pc 1: ebpf: unsupported by the target kernel: helper bpf_get_current_ancestor_cgroup_id requires kernel 5.7 (target 3.10)
+helper 124: pc 1: ebpf: unsupported by the target kernel: helper bpf_sk_assign requires kernel 5.7 (target 3.10)
+helper 125: pc 1: ebpf: unsupported by the target kernel: helper bpf_ktime_get_boot_ns requires kernel 5.8 (target 3.10)
+helper 126: pc 1: ebpf: unsupported by the target kernel: helper bpf_seq_printf requires kernel 5.8 (target 3.10)
+helper 127: pc 1: ebpf: unsupported by the target kernel: helper bpf_seq_write requires kernel 5.8 (target 3.10)
+helper 128: pc 1: ebpf: unsupported by the target kernel: helper bpf_sk_cgroup_id requires kernel 5.8 (target 3.10)
+helper 129: pc 1: ebpf: unsupported by the target kernel: helper bpf_sk_ancestor_cgroup_id requires kernel 5.8 (target 3.10)
+helper 130: pc 1: ebpf: unsupported by the target kernel: helper bpf_ringbuf_output requires kernel 5.8 (target 3.10)
+helper 131: pc 1: ebpf: unsupported by the target kernel: helper bpf_ringbuf_reserve requires kernel 5.8 (target 3.10)
+helper 132: pc 1: ebpf: unsupported by the target kernel: helper bpf_ringbuf_submit requires kernel 5.8 (target 3.10)
+helper 133: pc 1: ebpf: unsupported by the target kernel: helper bpf_ringbuf_discard requires kernel 5.8 (target 3.10)
+helper 134: pc 1: ebpf: unsupported by the target kernel: helper bpf_ringbuf_query requires kernel 5.8 (target 3.10)
+helper 135: pc 1: ebpf: unsupported by the target kernel: helper bpf_csum_level requires kernel 5.8 (target 3.10)
+helper 136: pc 1: ebpf: unsupported by the target kernel: helper bpf_skc_to_tcp6_sock requires kernel 5.9 (target 3.10)
+helper 137: pc 1: ebpf: unsupported by the target kernel: helper bpf_skc_to_tcp_sock requires kernel 5.9 (target 3.10)
+helper 138: pc 1: ebpf: unsupported by the target kernel: helper bpf_skc_to_tcp_timewait_sock requires kernel 5.9 (target 3.10)
+helper 139: pc 1: ebpf: unsupported by the target kernel: helper bpf_skc_to_tcp_request_sock requires kernel 5.9 (target 3.10)
+helper 140: pc 1: ebpf: unsupported by the target kernel: helper bpf_skc_to_udp6_sock requires kernel 5.9 (target 3.10)
+helper 141: pc 1: ebpf: unsupported by the target kernel: helper bpf_get_task_stack requires kernel 5.9 (target 3.10)
+helper 142: pc 1: ebpf: unsupported by the target kernel: helper bpf_load_hdr_opt requires kernel 5.10 (target 3.10)
+helper 143: pc 1: ebpf: unsupported by the target kernel: helper bpf_store_hdr_opt requires kernel 5.10 (target 3.10)
+helper 144: pc 1: ebpf: unsupported by the target kernel: helper bpf_reserve_hdr_opt requires kernel 5.10 (target 3.10)
+helper 145: pc 1: ebpf: unsupported by the target kernel: helper bpf_inode_storage_get requires kernel 5.10 (target 3.10)
+helper 146: pc 1: ebpf: unsupported by the target kernel: helper bpf_inode_storage_delete requires kernel 5.10 (target 3.10)
+helper 147: pc 1: ebpf: unsupported by the target kernel: helper bpf_d_path requires kernel 5.10 (target 3.10)
+helper 148: pc 1: ebpf: unsupported by the target kernel: helper bpf_copy_from_user requires kernel 5.10 (target 3.10)
+helper 149: pc 1: ebpf: unsupported by the target kernel: helper bpf_snprintf_btf requires kernel 5.10 (target 3.10)
+helper 150: pc 1: ebpf: unsupported by the target kernel: helper bpf_seq_printf_btf requires kernel 5.10 (target 3.10)
+helper 151: pc 1: ebpf: unsupported by the target kernel: helper bpf_skb_cgroup_classid requires kernel 5.10 (target 3.10)
+helper 152: pc 1: ebpf: unsupported by the target kernel: helper bpf_redirect_neigh requires kernel 5.10 (target 3.10)
+helper 153: pc 1: ebpf: unsupported by the target kernel: helper bpf_per_cpu_ptr requires kernel 5.10 (target 3.10)
+helper 154: pc 1: ebpf: unsupported by the target kernel: helper bpf_this_cpu_ptr requires kernel 5.10 (target 3.10)
+helper 155: pc 1: ebpf: unsupported by the target kernel: helper bpf_redirect_peer requires kernel 5.10 (target 3.10)
+helper 156: pc 1: ebpf: unsupported by the target kernel: helper bpf_task_storage_get requires kernel 5.11 (target 3.10)
+helper 157: pc 1: ebpf: unsupported by the target kernel: helper bpf_task_storage_delete requires kernel 5.11 (target 3.10)
+helper 158: pc 1: ebpf: unsupported by the target kernel: helper bpf_get_current_task_btf requires kernel 5.11 (target 3.10)
+helper 159: pc 1: ebpf: unsupported by the target kernel: helper bpf_bprm_opts_set requires kernel 5.11 (target 3.10)
+helper 160: pc 1: ebpf: unsupported by the target kernel: helper bpf_ktime_get_coarse_ns requires kernel 5.11 (target 3.10)
+helper 161: pc 1: ebpf: unsupported by the target kernel: helper bpf_ima_inode_hash requires kernel 5.11 (target 3.10)
+helper 162: pc 1: ebpf: unsupported by the target kernel: helper bpf_sock_from_file requires kernel 5.11 (target 3.10)
+helper 163: pc 1: ebpf: unsupported by the target kernel: helper bpf_check_mtu requires kernel 5.12 (target 3.10)
+helper 164: pc 1: ebpf: unsupported by the target kernel: helper bpf_for_each_map_elem requires kernel 5.13 (target 3.10)
+helper 165: pc 1: ebpf: unsupported by the target kernel: helper bpf_snprintf requires kernel 5.13 (target 3.10)
+helper 166: pc 1: ebpf: unsupported by the target kernel: helper bpf_sys_bpf requires kernel 5.14 (target 3.10)
+helper 167: pc 1: ebpf: unsupported by the target kernel: helper bpf_btf_find_by_name_kind requires kernel 5.14 (target 3.10)
+helper 168: pc 1: ebpf: unsupported by the target kernel: helper bpf_sys_close requires kernel 5.14 (target 3.10)
+helper 169: pc 1: ebpf: unsupported by the target kernel: helper bpf_timer_init requires kernel 5.15 (target 3.10)
+helper 170: pc 1: ebpf: unsupported by the target kernel: helper bpf_timer_set_callback requires kernel 5.15 (target 3.10)
+helper 171: pc 1: ebpf: unsupported by the target kernel: helper bpf_timer_start requires kernel 5.15 (target 3.10)
+helper 172: pc 1: ebpf: unsupported by the target kernel: helper bpf_timer_cancel requires kernel 5.15 (target 3.10)
+helper 173: pc 1: ebpf: unsupported by the target kernel: helper bpf_get_func_ip requires kernel 5.15 (target 3.10)
+helper 174: pc 1: ebpf: unsupported by the target kernel: helper bpf_get_attach_cookie requires kernel 5.15 (target 3.10)
+helper 175: pc 1: ebpf: unsupported by the target kernel: helper bpf_task_pt_regs requires kernel 5.15 (target 3.10)
+helper 176: pc 1: ebpf: unsupported by the target kernel: helper bpf_get_branch_snapshot requires kernel 5.16 (target 3.10)
+helper 177: pc 1: ebpf: unsupported by the target kernel: helper bpf_trace_vprintk requires kernel 5.16 (target 3.10)
+helper 178: pc 1: ebpf: unsupported by the target kernel: helper bpf_skc_to_unix_sock requires kernel 5.16 (target 3.10)
+helper 179: pc 1: ebpf: unsupported by the target kernel: helper bpf_kallsyms_lookup_name requires kernel 5.16 (target 3.10)
+helper 180: pc 1: ebpf: unsupported by the target kernel: helper bpf_find_vma requires kernel 5.17 (target 3.10)
+helper 181: pc 1: ebpf: unsupported by the target kernel: helper bpf_loop requires kernel 5.17 (target 3.10)
+helper 182: pc 1: ebpf: unsupported by the target kernel: helper bpf_strncmp requires kernel 5.17 (target 3.10)
+helper 183: pc 1: ebpf: unsupported by the target kernel: helper bpf_get_func_arg requires kernel 5.17 (target 3.10)
+helper 184: pc 1: ebpf: unsupported by the target kernel: helper bpf_get_func_ret requires kernel 5.17 (target 3.10)
+helper 185: pc 1: ebpf: unsupported by the target kernel: helper bpf_get_func_arg_cnt requires kernel 5.17 (target 3.10)
+helper 186: pc 1: ebpf: unsupported by the target kernel: helper bpf_get_retval requires kernel 5.18 (target 3.10)
+helper 187: pc 1: ebpf: unsupported by the target kernel: helper bpf_set_retval requires kernel 5.18 (target 3.10)
+helper 188: pc 1: ebpf: unsupported by the target kernel: helper bpf_xdp_get_buff_len requires kernel 5.18 (target 3.10)
+helper 189: pc 1: ebpf: unsupported by the target kernel: helper bpf_xdp_load_bytes requires kernel 5.18 (target 3.10)
+helper 190: pc 1: ebpf: unsupported by the target kernel: helper bpf_xdp_store_bytes requires kernel 5.18 (target 3.10)
+helper 191: pc 1: ebpf: unsupported by the target kernel: helper bpf_copy_from_user_task requires kernel 5.18 (target 3.10)
+helper 192: pc 1: ebpf: unsupported by the target kernel: helper bpf_skb_set_tstamp requires kernel 5.18 (target 3.10)
+helper 193: pc 1: ebpf: unsupported by the target kernel: helper bpf_ima_file_hash requires kernel 5.18 (target 3.10)
+helper 194: pc 1: ebpf: unsupported by the target kernel: helper bpf_kptr_xchg requires kernel 5.19 (target 3.10)
+helper 195: pc 1: ebpf: unsupported by the target kernel: helper bpf_map_lookup_percpu_elem requires kernel 5.19 (target 3.10)
+helper 196: pc 1: ebpf: unsupported by the target kernel: helper bpf_skc_to_mptcp_sock requires kernel 5.19 (target 3.10)
+helper 197: pc 1: ebpf: unsupported by the target kernel: helper bpf_dynptr_from_mem requires kernel 5.19 (target 3.10)
+helper 198: pc 1: ebpf: unsupported by the target kernel: helper bpf_ringbuf_reserve_dynptr requires kernel 5.19 (target 3.10)
+helper 199: pc 1: ebpf: unsupported by the target kernel: helper bpf_ringbuf_submit_dynptr requires kernel 5.19 (target 3.10)
+helper 200: pc 1: ebpf: unsupported by the target kernel: helper bpf_ringbuf_discard_dynptr requires kernel 5.19 (target 3.10)
+helper 201: pc 1: ebpf: unsupported by the target kernel: helper bpf_dynptr_read requires kernel 5.19 (target 3.10)
+helper 202: pc 1: ebpf: unsupported by the target kernel: helper bpf_dynptr_write requires kernel 5.19 (target 3.10)
+helper 203: pc 1: ebpf: unsupported by the target kernel: helper bpf_dynptr_data requires kernel 5.19 (target 3.10)
+helper 204: pc 1: ebpf: unsupported by the target kernel: helper bpf_tcp_raw_gen_syncookie_ipv4 requires kernel 6.0 (target 3.10)
+helper 205: pc 1: ebpf: unsupported by the target kernel: helper bpf_tcp_raw_gen_syncookie_ipv6 requires kernel 6.0 (target 3.10)
+helper 206: pc 1: ebpf: unsupported by the target kernel: helper bpf_tcp_raw_check_syncookie_ipv4 requires kernel 6.0 (target 3.10)
+helper 207: pc 1: ebpf: unsupported by the target kernel: helper bpf_tcp_raw_check_syncookie_ipv6 requires kernel 6.0 (target 3.10)
+helper 208: pc 1: ebpf: unsupported by the target kernel: helper bpf_ktime_get_tai_ns requires kernel 6.1 (target 3.10)
+helper 209: pc 1: ebpf: unsupported by the target kernel: helper bpf_user_ringbuf_drain requires kernel 6.1 (target 3.10)
+helper 210: pc 1: ebpf: unsupported by the target kernel: helper bpf_cgrp_storage_get requires kernel 6.2 (target 3.10)
+helper 211: pc 1: ebpf: unsupported by the target kernel: helper bpf_cgrp_storage_delete requires kernel 6.2 (target 3.10)
+helper 212: ok
+helper 213: ok
+helper 214: ok
+helper 215: ok
+helper 216: ok
+helper 217: ok
+helper 218: ok
+helper 219: ok
+helper 220: ok
+helper 221: ok
+helper 222: ok
+helper 223: ok
+helper 224: ok
+helper 225: ok
+helper 226: ok
+helper 227: ok
+helper 228: ok
+helper 229: ok
+helper 230: ok
+helper 231: ok
+helper 232: ok
+helper 233: ok
+helper 234: ok
+helper 235: ok
+helper 236: ok
+helper 237: ok
+helper 238: ok
+helper 239: ok
+helper 240: ok
+helper 241: ok
+helper 242: ok
+helper 243: ok
+helper 244: ok
+helper 245: ok
+helper 246: ok
+helper 247: ok
+helper 248: ok
+helper 249: ok
+helper 250: ok
+helper 251: ok
+helper 252: ok
+helper 253: ok
+helper 254: ok
+helper 255: ok
+helper 256: ok
+helper 257: ok
+helper 258: ok
+helper 259: ok
+helper 260: ok
+helper 261: ok
+helper 262: ok
+helper 263: ok
+helper 264: ok
+helper 265: ok
+helper 266: ok
+helper 267: ok
+helper 268: ok
+helper 269: ok
+helper 270: ok
+helper 271: ok
+helper 272: ok
+helper 273: ok
+helper 274: ok
+helper 275: ok
+helper 276: ok
+helper 277: ok
+helper 278: ok
+helper 279: ok
+helper 280: ok
+helper 281: ok
+helper 282: ok
+helper 283: ok
+helper 284: ok
+helper 285: ok
+helper 286: ok
+helper 287: ok
+helper 288: ok
+helper 289: ok
+helper 290: ok
+helper 291: ok
+helper 292: ok
+helper 293: ok
+helper 294: ok
+helper 295: ok
+helper 296: ok
+helper 297: ok
+helper 298: ok
+helper 299: ok
+helper 300: ok
+helper 301: ok
+helper 302: ok
+helper 303: ok
+helper 304: ok
+helper 305: ok
+helper 306: ok
+helper 307: ok
+helper 308: ok
+helper 309: ok
+helper 310: ok
+helper 311: ok
+helper 312: ok
+helper 313: ok
+helper 314: ok
+helper 315: ok
+helper 316: ok
+helper 317: ok
+helper 318: ok
+helper 319: ok
+helper 320: ok
+helper 321: ok
+helper 322: ok
+helper 323: ok
+helper 324: ok
+helper 325: ok
+helper 326: ok
+helper 327: ok
+helper 328: ok
+helper 329: ok
+helper 330: ok
+helper 331: ok
+helper 332: ok
+helper 333: ok
+helper 334: ok
+helper 335: ok
+helper 336: ok
+helper 337: ok
+helper 338: ok
+helper 339: ok
+helper 340: ok
+helper 341: ok
+helper 342: ok
+helper 343: ok
+helper 344: ok
+helper 345: ok
+helper 346: ok
+helper 347: ok
+helper 348: ok
+helper 349: ok
+helper 350: ok
+helper 351: ok
+helper 352: ok
+helper 353: ok
+helper 354: ok
+helper 355: ok
+helper 356: ok
+helper 357: ok
+helper 358: ok
+helper 359: ok
+helper 360: ok
+helper 361: ok
+helper 362: ok
+helper 363: ok
+helper 364: ok
+helper 365: ok
+helper 366: ok
+helper 367: ok
+helper 368: ok
+helper 369: ok
+helper 370: ok
+helper 371: ok
+helper 372: ok
+helper 373: ok
+helper 374: ok
+helper 375: ok
+helper 376: ok
+helper 377: ok
+helper 378: ok
+helper 379: ok
+helper 380: ok
+helper 381: ok
+helper 382: ok
+helper 383: ok
+helper 384: ok
+helper 385: ok
+helper 386: ok
+helper 387: ok
+helper 388: ok
+helper 389: ok
+helper 390: ok
+helper 391: ok
+helper 392: ok
+helper 393: ok
+helper 394: ok
+helper 395: ok
+helper 396: ok
+helper 397: ok
+helper 398: ok
+helper 399: ok
+helper 400: ok
+== 4.4 c359face62dd80d0eb73618fb356925549ce80e5a141d7de23c0a7cb43c289ce
+== 4.18 17a7b4553bda0c2409316afc0acf22c6b5cbbe2a95ea7e8bfb0d1ef317ba58a6
+== 4.19 0159024aefeabb817c46bdb609c56883b9bb68900fce98775722818adb53e4c9
+== 4.20 ba5b193ecb394cefe39639906b449e9b7bc523f73d81c5599d6868377ebf6ba3
+== 5.0 006a262f364014b77b435dfe300009d55402caf80164747d1f636710d728f88c
+== 5.1 01efa626990f648f97b48ba76f4acf132ebc20bc0b1bf057069aba107634b329
+== 5.2 72d24a4cb95dfe3b6ca68289eb7e695094f9960c4fefcdb35bf29459da8932a8
+== 5.3 b5f6269ac6f19ed4b00d7e6f96e8853092bb063bab09138d58a79603bbc4aaff
+== 5.4 799f41959f6dc03a7ea2590141d9200527a929f1d91cb9b3938c9e2af6ffc55e
+jmp32: ok
+call_local: ok
+ldimm64_map_value: ok
+call_kfunc: pc 1: ebpf: unsupported by the target kernel: kfunc call requires kernel 5.13 (target 5.4)
+atomic_add32: ok
+atomic_logic: pc 1: ebpf: unsupported by the target kernel: atomic and, or and xor requires kernel 5.12 (target 5.4)
+atomic_fetch: pc 1: ebpf: unsupported by the target kernel: atomic fetch requires kernel 5.12 (target 5.4)
+atomic_xchg: pc 1: ebpf: unsupported by the target kernel: atomic exchange requires kernel 5.12 (target 5.4)
+atomic_cmpxchg: pc 1: ebpf: unsupported by the target kernel: atomic compare-and-exchange requires kernel 5.12 (target 5.4)
+memsx: pc 1: ebpf: unsupported by the target kernel: sign-extending load requires kernel 6.6 (target 5.4)
+sdiv: pc 1: ebpf: unsupported by the target kernel: signed division or modulo requires kernel 6.6 (target 5.4)
+movsx: pc 1: ebpf: unsupported by the target kernel: sign-extending move requires kernel 6.6 (target 5.4)
+bswap: pc 1: ebpf: unsupported by the target kernel: unconditional byte swap requires kernel 6.6 (target 5.4)
+gotol: pc 1: ebpf: unsupported by the target kernel: 32-bit offset jump requires kernel 6.6 (target 5.4)
+ldimm64_func: pc 1: ebpf: unsupported by the target kernel: function address load requires kernel 5.13 (target 5.4)
+may_goto: pc 1: ebpf: unsupported by the target kernel: may_goto requires kernel 6.9 (target 5.4)
+addr_space_cast: pc 1: ebpf: unsupported by the target kernel: address space cast requires kernel 6.9 (target 5.4)
+atomic_load_store: pc 1: ebpf: unsupported by the target kernel: atomic load-acquire and store-release requires kernel 6.15 (target 5.4)
+gotox: pc 1: ebpf: unsupported by the target kernel: indirect jump requires kernel 6.19 (target 5.4)
+atomic_store_release: pc 1: ebpf: unsupported by the target kernel: atomic load-acquire and store-release requires kernel 6.15 (target 5.4)
+helper -2: ok
+helper -1: ok
+helper 0: ok
+helper 1: ok
+helper 2: ok
+helper 3: ok
+helper 4: ok
+helper 5: ok
+helper 6: ok
+helper 7: ok
+helper 8: ok
+helper 9: ok
+helper 10: ok
+helper 11: ok
+helper 12: ok
+helper 13: ok
+helper 14: ok
+helper 15: ok
+helper 16: ok
+helper 17: ok
+helper 18: ok
+helper 19: ok
+helper 20: ok
+helper 21: ok
+helper 22: ok
+helper 23: ok
+helper 24: ok
+helper 25: ok
+helper 26: ok
+helper 27: ok
+helper 28: ok
+helper 29: ok
+helper 30: ok
+helper 31: ok
+helper 32: ok
+helper 33: ok
+helper 34: ok
+helper 35: ok
+helper 36: ok
+helper 37: ok
+helper 38: ok
+helper 39: ok
+helper 40: ok
+helper 41: ok
+helper 42: ok
+helper 43: ok
+helper 44: ok
+helper 45: ok
+helper 46: ok
+helper 47: ok
+helper 48: ok
+helper 49: ok
+helper 50: ok
+helper 51: ok
+helper 52: ok
+helper 53: ok
+helper 54: ok
+helper 55: ok
+helper 56: ok
+helper 57: ok
+helper 58: ok
+helper 59: ok
+helper 60: ok
+helper 61: ok
+helper 62: ok
+helper 63: ok
+helper 64: ok
+helper 65: ok
+helper 66: ok
+helper 67: ok
+helper 68: ok
+helper 69: ok
+helper 70: ok
+helper 71: ok
+helper 72: ok
+helper 73: ok
+helper 74: ok
+helper 75: ok
+helper 76: ok
+helper 77: ok
+helper 78: ok
+helper 79: ok
+helper 80: ok
+helper 81: ok
+helper 82: ok
+helper 83: ok
+helper 84: ok
+helper 85: ok
+helper 86: ok
+helper 87: ok
+helper 88: ok
+helper 89: ok
+helper 90: ok
+helper 91: ok
+helper 92: ok
+helper 93: ok
+helper 94: ok
+helper 95: ok
+helper 96: ok
+helper 97: ok
+helper 98: ok
+helper 99: ok
+helper 100: ok
+helper 101: ok
+helper 102: ok
+helper 103: ok
+helper 104: ok
+helper 105: ok
+helper 106: ok
+helper 107: ok
+helper 108: ok
+helper 109: ok
+helper 110: ok
+helper 111: pc 1: ebpf: unsupported by the target kernel: helper bpf_skb_output requires kernel 5.5 (target 5.4)
+helper 112: pc 1: ebpf: unsupported by the target kernel: helper bpf_probe_read_user requires kernel 5.5 (target 5.4)
+helper 113: pc 1: ebpf: unsupported by the target kernel: helper bpf_probe_read_kernel requires kernel 5.5 (target 5.4)
+helper 114: pc 1: ebpf: unsupported by the target kernel: helper bpf_probe_read_user_str requires kernel 5.5 (target 5.4)
+helper 115: pc 1: ebpf: unsupported by the target kernel: helper bpf_probe_read_kernel_str requires kernel 5.5 (target 5.4)
+helper 116: pc 1: ebpf: unsupported by the target kernel: helper bpf_tcp_send_ack requires kernel 5.6 (target 5.4)
+helper 117: pc 1: ebpf: unsupported by the target kernel: helper bpf_send_signal_thread requires kernel 5.6 (target 5.4)
+helper 118: pc 1: ebpf: unsupported by the target kernel: helper bpf_jiffies64 requires kernel 5.6 (target 5.4)
+helper 119: pc 1: ebpf: unsupported by the target kernel: helper bpf_read_branch_records requires kernel 5.7 (target 5.4)
+helper 120: pc 1: ebpf: unsupported by the target kernel: helper bpf_get_ns_current_pid_tgid requires kernel 5.7 (target 5.4)
+helper 121: pc 1: ebpf: unsupported by the target kernel: helper bpf_xdp_output requires kernel 5.7 (target 5.4)
+helper 122: pc 1: ebpf: unsupported by the target kernel: helper bpf_get_netns_cookie requires kernel 5.7 (target 5.4)
+helper 123: pc 1: ebpf: unsupported by the target kernel: helper bpf_get_current_ancestor_cgroup_id requires kernel 5.7 (target 5.4)
+helper 124: pc 1: ebpf: unsupported by the target kernel: helper bpf_sk_assign requires kernel 5.7 (target 5.4)
+helper 125: pc 1: ebpf: unsupported by the target kernel: helper bpf_ktime_get_boot_ns requires kernel 5.8 (target 5.4)
+helper 126: pc 1: ebpf: unsupported by the target kernel: helper bpf_seq_printf requires kernel 5.8 (target 5.4)
+helper 127: pc 1: ebpf: unsupported by the target kernel: helper bpf_seq_write requires kernel 5.8 (target 5.4)
+helper 128: pc 1: ebpf: unsupported by the target kernel: helper bpf_sk_cgroup_id requires kernel 5.8 (target 5.4)
+helper 129: pc 1: ebpf: unsupported by the target kernel: helper bpf_sk_ancestor_cgroup_id requires kernel 5.8 (target 5.4)
+helper 130: pc 1: ebpf: unsupported by the target kernel: helper bpf_ringbuf_output requires kernel 5.8 (target 5.4)
+helper 131: pc 1: ebpf: unsupported by the target kernel: helper bpf_ringbuf_reserve requires kernel 5.8 (target 5.4)
+helper 132: pc 1: ebpf: unsupported by the target kernel: helper bpf_ringbuf_submit requires kernel 5.8 (target 5.4)
+helper 133: pc 1: ebpf: unsupported by the target kernel: helper bpf_ringbuf_discard requires kernel 5.8 (target 5.4)
+helper 134: pc 1: ebpf: unsupported by the target kernel: helper bpf_ringbuf_query requires kernel 5.8 (target 5.4)
+helper 135: pc 1: ebpf: unsupported by the target kernel: helper bpf_csum_level requires kernel 5.8 (target 5.4)
+helper 136: pc 1: ebpf: unsupported by the target kernel: helper bpf_skc_to_tcp6_sock requires kernel 5.9 (target 5.4)
+helper 137: pc 1: ebpf: unsupported by the target kernel: helper bpf_skc_to_tcp_sock requires kernel 5.9 (target 5.4)
+helper 138: pc 1: ebpf: unsupported by the target kernel: helper bpf_skc_to_tcp_timewait_sock requires kernel 5.9 (target 5.4)
+helper 139: pc 1: ebpf: unsupported by the target kernel: helper bpf_skc_to_tcp_request_sock requires kernel 5.9 (target 5.4)
+helper 140: pc 1: ebpf: unsupported by the target kernel: helper bpf_skc_to_udp6_sock requires kernel 5.9 (target 5.4)
+helper 141: pc 1: ebpf: unsupported by the target kernel: helper bpf_get_task_stack requires kernel 5.9 (target 5.4)
+helper 142: pc 1: ebpf: unsupported by the target kernel: helper bpf_load_hdr_opt requires kernel 5.10 (target 5.4)
+helper 143: pc 1: ebpf: unsupported by the target kernel: helper bpf_store_hdr_opt requires kernel 5.10 (target 5.4)
+helper 144: pc 1: ebpf: unsupported by the target kernel: helper bpf_reserve_hdr_opt requires kernel 5.10 (target 5.4)
+helper 145: pc 1: ebpf: unsupported by the target kernel: helper bpf_inode_storage_get requires kernel 5.10 (target 5.4)
+helper 146: pc 1: ebpf: unsupported by the target kernel: helper bpf_inode_storage_delete requires kernel 5.10 (target 5.4)
+helper 147: pc 1: ebpf: unsupported by the target kernel: helper bpf_d_path requires kernel 5.10 (target 5.4)
+helper 148: pc 1: ebpf: unsupported by the target kernel: helper bpf_copy_from_user requires kernel 5.10 (target 5.4)
+helper 149: pc 1: ebpf: unsupported by the target kernel: helper bpf_snprintf_btf requires kernel 5.10 (target 5.4)
+helper 150: pc 1: ebpf: unsupported by the target kernel: helper bpf_seq_printf_btf requires kernel 5.10 (target 5.4)
+helper 151: pc 1: ebpf: unsupported by the target kernel: helper bpf_skb_cgroup_classid requires kernel 5.10 (target 5.4)
+helper 152: pc 1: ebpf: unsupported by the target kernel: helper bpf_redirect_neigh requires kernel 5.10 (target 5.4)
+helper 153: pc 1: ebpf: unsupported by the target kernel: helper bpf_per_cpu_ptr requires kernel 5.10 (target 5.4)
+helper 154: pc 1: ebpf: unsupported by the target kernel: helper bpf_this_cpu_ptr requires kernel 5.10 (target 5.4)
+helper 155: pc 1: ebpf: unsupported by the target kernel: helper bpf_redirect_peer requires kernel 5.10 (target 5.4)
+helper 156: pc 1: ebpf: unsupported by the target kernel: helper bpf_task_storage_get requires kernel 5.11 (target 5.4)
+helper 157: pc 1: ebpf: unsupported by the target kernel: helper bpf_task_storage_delete requires kernel 5.11 (target 5.4)
+helper 158: pc 1: ebpf: unsupported by the target kernel: helper bpf_get_current_task_btf requires kernel 5.11 (target 5.4)
+helper 159: pc 1: ebpf: unsupported by the target kernel: helper bpf_bprm_opts_set requires kernel 5.11 (target 5.4)
+helper 160: pc 1: ebpf: unsupported by the target kernel: helper bpf_ktime_get_coarse_ns requires kernel 5.11 (target 5.4)
+helper 161: pc 1: ebpf: unsupported by the target kernel: helper bpf_ima_inode_hash requires kernel 5.11 (target 5.4)
+helper 162: pc 1: ebpf: unsupported by the target kernel: helper bpf_sock_from_file requires kernel 5.11 (target 5.4)
+helper 163: pc 1: ebpf: unsupported by the target kernel: helper bpf_check_mtu requires kernel 5.12 (target 5.4)
+helper 164: pc 1: ebpf: unsupported by the target kernel: helper bpf_for_each_map_elem requires kernel 5.13 (target 5.4)
+helper 165: pc 1: ebpf: unsupported by the target kernel: helper bpf_snprintf requires kernel 5.13 (target 5.4)
+helper 166: pc 1: ebpf: unsupported by the target kernel: helper bpf_sys_bpf requires kernel 5.14 (target 5.4)
+helper 167: pc 1: ebpf: unsupported by the target kernel: helper bpf_btf_find_by_name_kind requires kernel 5.14 (target 5.4)
+helper 168: pc 1: ebpf: unsupported by the target kernel: helper bpf_sys_close requires kernel 5.14 (target 5.4)
+helper 169: pc 1: ebpf: unsupported by the target kernel: helper bpf_timer_init requires kernel 5.15 (target 5.4)
+helper 170: pc 1: ebpf: unsupported by the target kernel: helper bpf_timer_set_callback requires kernel 5.15 (target 5.4)
+helper 171: pc 1: ebpf: unsupported by the target kernel: helper bpf_timer_start requires kernel 5.15 (target 5.4)
+helper 172: pc 1: ebpf: unsupported by the target kernel: helper bpf_timer_cancel requires kernel 5.15 (target 5.4)
+helper 173: pc 1: ebpf: unsupported by the target kernel: helper bpf_get_func_ip requires kernel 5.15 (target 5.4)
+helper 174: pc 1: ebpf: unsupported by the target kernel: helper bpf_get_attach_cookie requires kernel 5.15 (target 5.4)
+helper 175: pc 1: ebpf: unsupported by the target kernel: helper bpf_task_pt_regs requires kernel 5.15 (target 5.4)
+helper 176: pc 1: ebpf: unsupported by the target kernel: helper bpf_get_branch_snapshot requires kernel 5.16 (target 5.4)
+helper 177: pc 1: ebpf: unsupported by the target kernel: helper bpf_trace_vprintk requires kernel 5.16 (target 5.4)
+helper 178: pc 1: ebpf: unsupported by the target kernel: helper bpf_skc_to_unix_sock requires kernel 5.16 (target 5.4)
+helper 179: pc 1: ebpf: unsupported by the target kernel: helper bpf_kallsyms_lookup_name requires kernel 5.16 (target 5.4)
+helper 180: pc 1: ebpf: unsupported by the target kernel: helper bpf_find_vma requires kernel 5.17 (target 5.4)
+helper 181: pc 1: ebpf: unsupported by the target kernel: helper bpf_loop requires kernel 5.17 (target 5.4)
+helper 182: pc 1: ebpf: unsupported by the target kernel: helper bpf_strncmp requires kernel 5.17 (target 5.4)
+helper 183: pc 1: ebpf: unsupported by the target kernel: helper bpf_get_func_arg requires kernel 5.17 (target 5.4)
+helper 184: pc 1: ebpf: unsupported by the target kernel: helper bpf_get_func_ret requires kernel 5.17 (target 5.4)
+helper 185: pc 1: ebpf: unsupported by the target kernel: helper bpf_get_func_arg_cnt requires kernel 5.17 (target 5.4)
+helper 186: pc 1: ebpf: unsupported by the target kernel: helper bpf_get_retval requires kernel 5.18 (target 5.4)
+helper 187: pc 1: ebpf: unsupported by the target kernel: helper bpf_set_retval requires kernel 5.18 (target 5.4)
+helper 188: pc 1: ebpf: unsupported by the target kernel: helper bpf_xdp_get_buff_len requires kernel 5.18 (target 5.4)
+helper 189: pc 1: ebpf: unsupported by the target kernel: helper bpf_xdp_load_bytes requires kernel 5.18 (target 5.4)
+helper 190: pc 1: ebpf: unsupported by the target kernel: helper bpf_xdp_store_bytes requires kernel 5.18 (target 5.4)
+helper 191: pc 1: ebpf: unsupported by the target kernel: helper bpf_copy_from_user_task requires kernel 5.18 (target 5.4)
+helper 192: pc 1: ebpf: unsupported by the target kernel: helper bpf_skb_set_tstamp requires kernel 5.18 (target 5.4)
+helper 193: pc 1: ebpf: unsupported by the target kernel: helper bpf_ima_file_hash requires kernel 5.18 (target 5.4)
+helper 194: pc 1: ebpf: unsupported by the target kernel: helper bpf_kptr_xchg requires kernel 5.19 (target 5.4)
+helper 195: pc 1: ebpf: unsupported by the target kernel: helper bpf_map_lookup_percpu_elem requires kernel 5.19 (target 5.4)
+helper 196: pc 1: ebpf: unsupported by the target kernel: helper bpf_skc_to_mptcp_sock requires kernel 5.19 (target 5.4)
+helper 197: pc 1: ebpf: unsupported by the target kernel: helper bpf_dynptr_from_mem requires kernel 5.19 (target 5.4)
+helper 198: pc 1: ebpf: unsupported by the target kernel: helper bpf_ringbuf_reserve_dynptr requires kernel 5.19 (target 5.4)
+helper 199: pc 1: ebpf: unsupported by the target kernel: helper bpf_ringbuf_submit_dynptr requires kernel 5.19 (target 5.4)
+helper 200: pc 1: ebpf: unsupported by the target kernel: helper bpf_ringbuf_discard_dynptr requires kernel 5.19 (target 5.4)
+helper 201: pc 1: ebpf: unsupported by the target kernel: helper bpf_dynptr_read requires kernel 5.19 (target 5.4)
+helper 202: pc 1: ebpf: unsupported by the target kernel: helper bpf_dynptr_write requires kernel 5.19 (target 5.4)
+helper 203: pc 1: ebpf: unsupported by the target kernel: helper bpf_dynptr_data requires kernel 5.19 (target 5.4)
+helper 204: pc 1: ebpf: unsupported by the target kernel: helper bpf_tcp_raw_gen_syncookie_ipv4 requires kernel 6.0 (target 5.4)
+helper 205: pc 1: ebpf: unsupported by the target kernel: helper bpf_tcp_raw_gen_syncookie_ipv6 requires kernel 6.0 (target 5.4)
+helper 206: pc 1: ebpf: unsupported by the target kernel: helper bpf_tcp_raw_check_syncookie_ipv4 requires kernel 6.0 (target 5.4)
+helper 207: pc 1: ebpf: unsupported by the target kernel: helper bpf_tcp_raw_check_syncookie_ipv6 requires kernel 6.0 (target 5.4)
+helper 208: pc 1: ebpf: unsupported by the target kernel: helper bpf_ktime_get_tai_ns requires kernel 6.1 (target 5.4)
+helper 209: pc 1: ebpf: unsupported by the target kernel: helper bpf_user_ringbuf_drain requires kernel 6.1 (target 5.4)
+helper 210: pc 1: ebpf: unsupported by the target kernel: helper bpf_cgrp_storage_get requires kernel 6.2 (target 5.4)
+helper 211: pc 1: ebpf: unsupported by the target kernel: helper bpf_cgrp_storage_delete requires kernel 6.2 (target 5.4)
+helper 212: ok
+helper 213: ok
+helper 214: ok
+helper 215: ok
+helper 216: ok
+helper 217: ok
+helper 218: ok
+helper 219: ok
+helper 220: ok
+helper 221: ok
+helper 222: ok
+helper 223: ok
+helper 224: ok
+helper 225: ok
+helper 226: ok
+helper 227: ok
+helper 228: ok
+helper 229: ok
+helper 230: ok
+helper 231: ok
+helper 232: ok
+helper 233: ok
+helper 234: ok
+helper 235: ok
+helper 236: ok
+helper 237: ok
+helper 238: ok
+helper 239: ok
+helper 240: ok
+helper 241: ok
+helper 242: ok
+helper 243: ok
+helper 244: ok
+helper 245: ok
+helper 246: ok
+helper 247: ok
+helper 248: ok
+helper 249: ok
+helper 250: ok
+helper 251: ok
+helper 252: ok
+helper 253: ok
+helper 254: ok
+helper 255: ok
+helper 256: ok
+helper 257: ok
+helper 258: ok
+helper 259: ok
+helper 260: ok
+helper 261: ok
+helper 262: ok
+helper 263: ok
+helper 264: ok
+helper 265: ok
+helper 266: ok
+helper 267: ok
+helper 268: ok
+helper 269: ok
+helper 270: ok
+helper 271: ok
+helper 272: ok
+helper 273: ok
+helper 274: ok
+helper 275: ok
+helper 276: ok
+helper 277: ok
+helper 278: ok
+helper 279: ok
+helper 280: ok
+helper 281: ok
+helper 282: ok
+helper 283: ok
+helper 284: ok
+helper 285: ok
+helper 286: ok
+helper 287: ok
+helper 288: ok
+helper 289: ok
+helper 290: ok
+helper 291: ok
+helper 292: ok
+helper 293: ok
+helper 294: ok
+helper 295: ok
+helper 296: ok
+helper 297: ok
+helper 298: ok
+helper 299: ok
+helper 300: ok
+helper 301: ok
+helper 302: ok
+helper 303: ok
+helper 304: ok
+helper 305: ok
+helper 306: ok
+helper 307: ok
+helper 308: ok
+helper 309: ok
+helper 310: ok
+helper 311: ok
+helper 312: ok
+helper 313: ok
+helper 314: ok
+helper 315: ok
+helper 316: ok
+helper 317: ok
+helper 318: ok
+helper 319: ok
+helper 320: ok
+helper 321: ok
+helper 322: ok
+helper 323: ok
+helper 324: ok
+helper 325: ok
+helper 326: ok
+helper 327: ok
+helper 328: ok
+helper 329: ok
+helper 330: ok
+helper 331: ok
+helper 332: ok
+helper 333: ok
+helper 334: ok
+helper 335: ok
+helper 336: ok
+helper 337: ok
+helper 338: ok
+helper 339: ok
+helper 340: ok
+helper 341: ok
+helper 342: ok
+helper 343: ok
+helper 344: ok
+helper 345: ok
+helper 346: ok
+helper 347: ok
+helper 348: ok
+helper 349: ok
+helper 350: ok
+helper 351: ok
+helper 352: ok
+helper 353: ok
+helper 354: ok
+helper 355: ok
+helper 356: ok
+helper 357: ok
+helper 358: ok
+helper 359: ok
+helper 360: ok
+helper 361: ok
+helper 362: ok
+helper 363: ok
+helper 364: ok
+helper 365: ok
+helper 366: ok
+helper 367: ok
+helper 368: ok
+helper 369: ok
+helper 370: ok
+helper 371: ok
+helper 372: ok
+helper 373: ok
+helper 374: ok
+helper 375: ok
+helper 376: ok
+helper 377: ok
+helper 378: ok
+helper 379: ok
+helper 380: ok
+helper 381: ok
+helper 382: ok
+helper 383: ok
+helper 384: ok
+helper 385: ok
+helper 386: ok
+helper 387: ok
+helper 388: ok
+helper 389: ok
+helper 390: ok
+helper 391: ok
+helper 392: ok
+helper 393: ok
+helper 394: ok
+helper 395: ok
+helper 396: ok
+helper 397: ok
+helper 398: ok
+helper 399: ok
+helper 400: ok
+== 5.5 9b745d5f5fa3725f17cebb86d612de77e7ed42694379c972708160f2ffe4d993
+== 5.6 19d99ae1891cb03486c87980732ed4ae03867da2be41573abe65e61b9aae593f
+== 5.7 c2b49f032290460fc96ff3ed49632936ec6c273082fdfea0f50281892e66307c
+== 5.8 92dbbb8a74f09d25c4906c5f7579a06ea67b7c1310018fbc9bb892025a07f2c7
+== 5.9 7056dade116036890d8874cfd009b886d06ab6640f4157791dc514bd51621565
+== 5.10 21d373a018ff0201148f733d6c8a8fac2e0027e7d5c25f4a8246103767bfeb51
+== 5.11 1900ce65e5b2dd30463082d98d8e168c6914417cf9f4de115712f3defddd8a21
+== 5.12 b86893fd1e39012eb8bc7f148adf8990ba3b47daaa679d9e15def869fb88b0e2
+== 5.13 05de2033f3449f869ec1331865ad041639b8bb65c63dca65ce94d988db49e7fb
+== 5.14 1cc271f28ad2143c704673bbf69df33ef5b7b87042be89d9fbffd5eace0f8c06
+== 5.15 ec2a9409eb007258708906a76a3ea6dae5240c2405aeacb6fd9aa7e3fbeb66c6
+== 5.16 5cc4a52b8243da7779505e04979718185302b82225a8005fcf2bc3841765c59c
+== 5.17 8a3443b0658b1d3a34341b07d0d61c5403040f32ad1fb6ae41e0b9815d174c87
+== 5.18 307c8583903aa97b917a3edc5968c526da4c332d040c68bd0702ffa819e84b61
+== 5.19 8d9d3c3a328b633c3bf0185c3dd6b3e3466b82da8bd86fcd0d3e16f7d263a1c8
+== 6.0 08ad70ed0b3d0ba38baf7845cefbab1b2b1a11c4be544db2e15cb2c8796c29a1
+== 6.1 1d1a26859ebf3042f4902f5d0a5fd76b46b2c5e93f0f1d4fd3f1777099deba51
+jmp32: ok
+call_local: ok
+ldimm64_map_value: ok
+call_kfunc: pc 1: bpf: invalid instruction: kfunc and unknown call kinds are not supported
+atomic_add32: ok
+atomic_logic: ok
+atomic_fetch: ok
+atomic_xchg: ok
+atomic_cmpxchg: ok
+memsx: pc 1: ebpf: unsupported by the target kernel: sign-extending load requires kernel 6.6 (target 6.1)
+sdiv: pc 1: ebpf: unsupported by the target kernel: signed division or modulo requires kernel 6.6 (target 6.1)
+movsx: pc 1: ebpf: unsupported by the target kernel: sign-extending move requires kernel 6.6 (target 6.1)
+bswap: pc 1: ebpf: unsupported by the target kernel: unconditional byte swap requires kernel 6.6 (target 6.1)
+gotol: pc 1: ebpf: unsupported by the target kernel: 32-bit offset jump requires kernel 6.6 (target 6.1)
+ldimm64_func: ok
+may_goto: pc 1: ebpf: unsupported by the target kernel: may_goto requires kernel 6.9 (target 6.1)
+addr_space_cast: pc 1: ebpf: unsupported by the target kernel: address space cast requires kernel 6.9 (target 6.1)
+atomic_load_store: pc 1: ebpf: unsupported by the target kernel: atomic load-acquire and store-release requires kernel 6.15 (target 6.1)
+gotox: pc 1: ebpf: unsupported by the target kernel: indirect jump requires kernel 6.19 (target 6.1)
+atomic_store_release: pc 1: ebpf: unsupported by the target kernel: atomic load-acquire and store-release requires kernel 6.15 (target 6.1)
+helper -2: ok
+helper -1: ok
+helper 0: ok
+helper 1: ok
+helper 2: ok
+helper 3: ok
+helper 4: ok
+helper 5: ok
+helper 6: ok
+helper 7: ok
+helper 8: ok
+helper 9: ok
+helper 10: ok
+helper 11: ok
+helper 12: ok
+helper 13: ok
+helper 14: ok
+helper 15: ok
+helper 16: ok
+helper 17: ok
+helper 18: ok
+helper 19: ok
+helper 20: ok
+helper 21: ok
+helper 22: ok
+helper 23: ok
+helper 24: ok
+helper 25: ok
+helper 26: ok
+helper 27: ok
+helper 28: ok
+helper 29: ok
+helper 30: ok
+helper 31: ok
+helper 32: ok
+helper 33: ok
+helper 34: ok
+helper 35: ok
+helper 36: ok
+helper 37: ok
+helper 38: ok
+helper 39: ok
+helper 40: ok
+helper 41: ok
+helper 42: ok
+helper 43: ok
+helper 44: ok
+helper 45: ok
+helper 46: ok
+helper 47: ok
+helper 48: ok
+helper 49: ok
+helper 50: ok
+helper 51: ok
+helper 52: ok
+helper 53: ok
+helper 54: ok
+helper 55: ok
+helper 56: ok
+helper 57: ok
+helper 58: ok
+helper 59: ok
+helper 60: ok
+helper 61: ok
+helper 62: ok
+helper 63: ok
+helper 64: ok
+helper 65: ok
+helper 66: ok
+helper 67: ok
+helper 68: ok
+helper 69: ok
+helper 70: ok
+helper 71: ok
+helper 72: ok
+helper 73: ok
+helper 74: ok
+helper 75: ok
+helper 76: ok
+helper 77: ok
+helper 78: ok
+helper 79: ok
+helper 80: ok
+helper 81: ok
+helper 82: ok
+helper 83: ok
+helper 84: ok
+helper 85: ok
+helper 86: ok
+helper 87: ok
+helper 88: ok
+helper 89: ok
+helper 90: ok
+helper 91: ok
+helper 92: ok
+helper 93: ok
+helper 94: ok
+helper 95: ok
+helper 96: ok
+helper 97: ok
+helper 98: ok
+helper 99: ok
+helper 100: ok
+helper 101: ok
+helper 102: ok
+helper 103: ok
+helper 104: ok
+helper 105: ok
+helper 106: ok
+helper 107: ok
+helper 108: ok
+helper 109: ok
+helper 110: ok
+helper 111: ok
+helper 112: ok
+helper 113: ok
+helper 114: ok
+helper 115: ok
+helper 116: ok
+helper 117: ok
+helper 118: ok
+helper 119: ok
+helper 120: ok
+helper 121: ok
+helper 122: ok
+helper 123: ok
+helper 124: ok
+helper 125: ok
+helper 126: ok
+helper 127: ok
+helper 128: ok
+helper 129: ok
+helper 130: ok
+helper 131: ok
+helper 132: ok
+helper 133: ok
+helper 134: ok
+helper 135: ok
+helper 136: ok
+helper 137: ok
+helper 138: ok
+helper 139: ok
+helper 140: ok
+helper 141: ok
+helper 142: ok
+helper 143: ok
+helper 144: ok
+helper 145: ok
+helper 146: ok
+helper 147: ok
+helper 148: ok
+helper 149: ok
+helper 150: ok
+helper 151: ok
+helper 152: ok
+helper 153: ok
+helper 154: ok
+helper 155: ok
+helper 156: ok
+helper 157: ok
+helper 158: ok
+helper 159: ok
+helper 160: ok
+helper 161: ok
+helper 162: ok
+helper 163: ok
+helper 164: ok
+helper 165: ok
+helper 166: ok
+helper 167: ok
+helper 168: ok
+helper 169: ok
+helper 170: ok
+helper 171: ok
+helper 172: ok
+helper 173: ok
+helper 174: ok
+helper 175: ok
+helper 176: ok
+helper 177: ok
+helper 178: ok
+helper 179: ok
+helper 180: ok
+helper 181: ok
+helper 182: ok
+helper 183: ok
+helper 184: ok
+helper 185: ok
+helper 186: ok
+helper 187: ok
+helper 188: ok
+helper 189: ok
+helper 190: ok
+helper 191: ok
+helper 192: ok
+helper 193: ok
+helper 194: ok
+helper 195: ok
+helper 196: ok
+helper 197: ok
+helper 198: ok
+helper 199: ok
+helper 200: ok
+helper 201: ok
+helper 202: ok
+helper 203: ok
+helper 204: ok
+helper 205: ok
+helper 206: ok
+helper 207: ok
+helper 208: ok
+helper 209: ok
+helper 210: pc 1: ebpf: unsupported by the target kernel: helper bpf_cgrp_storage_get requires kernel 6.2 (target 6.1)
+helper 211: pc 1: ebpf: unsupported by the target kernel: helper bpf_cgrp_storage_delete requires kernel 6.2 (target 6.1)
+helper 212: ok
+helper 213: ok
+helper 214: ok
+helper 215: ok
+helper 216: ok
+helper 217: ok
+helper 218: ok
+helper 219: ok
+helper 220: ok
+helper 221: ok
+helper 222: ok
+helper 223: ok
+helper 224: ok
+helper 225: ok
+helper 226: ok
+helper 227: ok
+helper 228: ok
+helper 229: ok
+helper 230: ok
+helper 231: ok
+helper 232: ok
+helper 233: ok
+helper 234: ok
+helper 235: ok
+helper 236: ok
+helper 237: ok
+helper 238: ok
+helper 239: ok
+helper 240: ok
+helper 241: ok
+helper 242: ok
+helper 243: ok
+helper 244: ok
+helper 245: ok
+helper 246: ok
+helper 247: ok
+helper 248: ok
+helper 249: ok
+helper 250: ok
+helper 251: ok
+helper 252: ok
+helper 253: ok
+helper 254: ok
+helper 255: ok
+helper 256: ok
+helper 257: ok
+helper 258: ok
+helper 259: ok
+helper 260: ok
+helper 261: ok
+helper 262: ok
+helper 263: ok
+helper 264: ok
+helper 265: ok
+helper 266: ok
+helper 267: ok
+helper 268: ok
+helper 269: ok
+helper 270: ok
+helper 271: ok
+helper 272: ok
+helper 273: ok
+helper 274: ok
+helper 275: ok
+helper 276: ok
+helper 277: ok
+helper 278: ok
+helper 279: ok
+helper 280: ok
+helper 281: ok
+helper 282: ok
+helper 283: ok
+helper 284: ok
+helper 285: ok
+helper 286: ok
+helper 287: ok
+helper 288: ok
+helper 289: ok
+helper 290: ok
+helper 291: ok
+helper 292: ok
+helper 293: ok
+helper 294: ok
+helper 295: ok
+helper 296: ok
+helper 297: ok
+helper 298: ok
+helper 299: ok
+helper 300: ok
+helper 301: ok
+helper 302: ok
+helper 303: ok
+helper 304: ok
+helper 305: ok
+helper 306: ok
+helper 307: ok
+helper 308: ok
+helper 309: ok
+helper 310: ok
+helper 311: ok
+helper 312: ok
+helper 313: ok
+helper 314: ok
+helper 315: ok
+helper 316: ok
+helper 317: ok
+helper 318: ok
+helper 319: ok
+helper 320: ok
+helper 321: ok
+helper 322: ok
+helper 323: ok
+helper 324: ok
+helper 325: ok
+helper 326: ok
+helper 327: ok
+helper 328: ok
+helper 329: ok
+helper 330: ok
+helper 331: ok
+helper 332: ok
+helper 333: ok
+helper 334: ok
+helper 335: ok
+helper 336: ok
+helper 337: ok
+helper 338: ok
+helper 339: ok
+helper 340: ok
+helper 341: ok
+helper 342: ok
+helper 343: ok
+helper 344: ok
+helper 345: ok
+helper 346: ok
+helper 347: ok
+helper 348: ok
+helper 349: ok
+helper 350: ok
+helper 351: ok
+helper 352: ok
+helper 353: ok
+helper 354: ok
+helper 355: ok
+helper 356: ok
+helper 357: ok
+helper 358: ok
+helper 359: ok
+helper 360: ok
+helper 361: ok
+helper 362: ok
+helper 363: ok
+helper 364: ok
+helper 365: ok
+helper 366: ok
+helper 367: ok
+helper 368: ok
+helper 369: ok
+helper 370: ok
+helper 371: ok
+helper 372: ok
+helper 373: ok
+helper 374: ok
+helper 375: ok
+helper 376: ok
+helper 377: ok
+helper 378: ok
+helper 379: ok
+helper 380: ok
+helper 381: ok
+helper 382: ok
+helper 383: ok
+helper 384: ok
+helper 385: ok
+helper 386: ok
+helper 387: ok
+helper 388: ok
+helper 389: ok
+helper 390: ok
+helper 391: ok
+helper 392: ok
+helper 393: ok
+helper 394: ok
+helper 395: ok
+helper 396: ok
+helper 397: ok
+helper 398: ok
+helper 399: ok
+helper 400: ok
+== 6.2 fe9f79e48dcbc8eb0af3d74eef7d589d7d178fba12d06a1c88fe36527b70f6c5
+== 6.3 29b6e7f3cbf478f1201bb9338f72b3b3752e78f78f2e79f80f94511211f0ae4d
+== 6.4 e8ec86976ab2cd60db06da322b4004f0a700444956d80093e91b10718d75b6b4
+== 6.5 bb555f1cb1715ecddd29801c833d0fd37871f11e947390f986cbdb84ad014273
+== 6.6 80fcdd1f5830fe25ded413c7749a0a4b79ab98072a6160667a49c53cfc2339c5
+== 6.7 4ca2d8e28b006dd6e911a3973cb0d02d9bd945130c1a05119986c6eedbf8f322
+== 6.8 b8fd6331e1fa4a4d7744326a1681f17a1607e3a2beb888ef4f2f9851823207b3
+== 6.9 0925221d924fd1f86fb384f652d660a633cef2be7e800e177d2b2124217d1bb0
+== 6.10 a16179c0da3e800ebe2505519f1f6b7d36c4ab883fba2849dc15bcd578f64d44
+== 6.11 726b52cb69693abe5dd6d22669ff74cc08c096c8c316e64b2d561e7d816fd21a
+== 6.12 dce2be9148469ea16057c9cf0648bf5c75f9f906e555c82a28fcca48ef5b1d5d
+== 6.13 e98ab82c79a868285bcbffe3c0ebc4da07df20bbeeaa03086e69b5e2d649ff5f
+== 6.14 5a2d6f3b9bf0cdb954236d05d1c7f24b89d9d49c933a855d51402529362bed02
+== 6.15 002fe48fe83b4177e25942c2ad85cc287412820ffdc2300b6cd22f388056e076
+== 6.16 9451cb5ef7505a5439984bb0989db7f7cb83b81ab776d293fde5d3eb2e087b14
+== 6.17 8a428132277928924b3002fc22ecb58c2ac6fbc0e9fd15afd84ce505dc8e5e6b
+== 6.18 96b643b4ac139189f48c3c57624ca71fcd03f85f4464c7c9bfac5b62b4fa8532
+== 6.19 3e648149a895eab944759a93861ceb328afbeddb23da740566781c3025bbab91
+== 7.0 3e648149a895eab944759a93861ceb328afbeddb23da740566781c3025bbab91
+== 7.1 3e648149a895eab944759a93861ceb328afbeddb23da740566781c3025bbab91
+== 7.2 3e648149a895eab944759a93861ceb328afbeddb23da740566781c3025bbab91
+== 7.3 3e648149a895eab944759a93861ceb328afbeddb23da740566781c3025bbab91
+== 7.9 3e648149a895eab944759a93861ceb328afbeddb23da740566781c3025bbab91
+== 9.0 3e648149a895eab944759a93861ceb328afbeddb23da740566781c3025bbab91

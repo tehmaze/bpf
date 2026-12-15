@@ -113,64 +113,47 @@ func (e LogError) String() string {
 }
 
 // ProgType is an eBPF program type, using the BPF_PROG_TYPE_* numbering of
-// include/uapi/linux/bpf.h.
-type ProgType uint32
+// include/uapi/linux/bpf.h. It is [bpf.ProgType], which the features package
+// shares.
+type ProgType = bpf.ProgType
 
-// Program types.
+// Program types. They are the constants of the bpf package, under the names
+// that this package has always used.
 const (
-	ProgUnspec                ProgType = 0
-	ProgSocketFilter          ProgType = 1
-	ProgKprobe                ProgType = 2
-	ProgSchedCLS              ProgType = 3
-	ProgSchedACT              ProgType = 4
-	ProgTracepoint            ProgType = 5
-	ProgXDP                   ProgType = 6
-	ProgPerfEvent             ProgType = 7
-	ProgCgroupSKB             ProgType = 8
-	ProgCgroupSock            ProgType = 9
-	ProgLWTIn                 ProgType = 10
-	ProgLWTOut                ProgType = 11
-	ProgLWTXmit               ProgType = 12
-	ProgSockOps               ProgType = 13
-	ProgSKSKB                 ProgType = 14
-	ProgCgroupDevice          ProgType = 15
-	ProgSKMsg                 ProgType = 16
-	ProgRawTracepoint         ProgType = 17
-	ProgCgroupSockAddr        ProgType = 18
-	ProgLWTSeg6Local          ProgType = 19
-	ProgLircMode2             ProgType = 20
-	ProgSKReuseport           ProgType = 21
-	ProgFlowDissector         ProgType = 22
-	ProgCgroupSysctl          ProgType = 23
-	ProgRawTracepointWritable ProgType = 24
-	ProgCgroupSockopt         ProgType = 25
-	ProgTracing               ProgType = 26
-	ProgStructOps             ProgType = 27
-	ProgExt                   ProgType = 28
-	ProgLSM                   ProgType = 29
-	ProgSKLookup              ProgType = 30
-	ProgSyscall               ProgType = 31
-	ProgNetfilter             ProgType = 32
+	ProgUnspec                = bpf.ProgUnspec
+	ProgSocketFilter          = bpf.ProgSocketFilter
+	ProgKprobe                = bpf.ProgKprobe
+	ProgSchedCLS              = bpf.ProgSchedCLS
+	ProgSchedACT              = bpf.ProgSchedACT
+	ProgTracepoint            = bpf.ProgTracepoint
+	ProgXDP                   = bpf.ProgXDP
+	ProgPerfEvent             = bpf.ProgPerfEvent
+	ProgCgroupSKB             = bpf.ProgCgroupSKB
+	ProgCgroupSock            = bpf.ProgCgroupSock
+	ProgLWTIn                 = bpf.ProgLWTIn
+	ProgLWTOut                = bpf.ProgLWTOut
+	ProgLWTXmit               = bpf.ProgLWTXmit
+	ProgSockOps               = bpf.ProgSockOps
+	ProgSKSKB                 = bpf.ProgSKSKB
+	ProgCgroupDevice          = bpf.ProgCgroupDevice
+	ProgSKMsg                 = bpf.ProgSKMsg
+	ProgRawTracepoint         = bpf.ProgRawTracepoint
+	ProgCgroupSockAddr        = bpf.ProgCgroupSockAddr
+	ProgLWTSeg6Local          = bpf.ProgLWTSeg6Local
+	ProgLircMode2             = bpf.ProgLircMode2
+	ProgSKReuseport           = bpf.ProgSKReuseport
+	ProgFlowDissector         = bpf.ProgFlowDissector
+	ProgCgroupSysctl          = bpf.ProgCgroupSysctl
+	ProgRawTracepointWritable = bpf.ProgRawTracepointWritable
+	ProgCgroupSockopt         = bpf.ProgCgroupSockopt
+	ProgTracing               = bpf.ProgTracing
+	ProgStructOps             = bpf.ProgStructOps
+	ProgExt                   = bpf.ProgExt
+	ProgLSM                   = bpf.ProgLSM
+	ProgSKLookup              = bpf.ProgSKLookup
+	ProgSyscall               = bpf.ProgSyscall
+	ProgNetfilter             = bpf.ProgNetfilter
 )
-
-var progTypeNames = [...]string{
-	"unspec", "socket_filter", "kprobe", "sched_cls", "sched_act", "tracepoint",
-	"xdp", "perf_event", "cgroup_skb", "cgroup_sock", "lwt_in", "lwt_out",
-	"lwt_xmit", "sock_ops", "sk_skb", "cgroup_device", "sk_msg",
-	"raw_tracepoint", "cgroup_sock_addr", "lwt_seg6local", "lirc_mode2",
-	"sk_reuseport", "flow_dissector", "cgroup_sysctl",
-	"raw_tracepoint_writable", "cgroup_sockopt", "tracing", "struct_ops",
-	"ext", "lsm", "sk_lookup", "syscall", "netfilter",
-}
-
-// String returns the kernel's name for the type without the BPF_PROG_TYPE_
-// prefix, in lower case.
-func (t ProgType) String() string {
-	if int(t) < len(progTypeNames) {
-		return progTypeNames[t]
-	}
-	return fmt.Sprintf("ProgType(%d)", uint32(t))
-}
 
 // ProgramSpec describes an eBPF program to load.
 type ProgramSpec struct {

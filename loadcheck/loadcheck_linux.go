@@ -41,7 +41,6 @@ type bpfMapCreateAttr struct {
 	BTFKeyType uint32
 	BTFValType uint32
 	BTFVmlinux uint32
-	_          uint32
 	MapExtra   uint64
 }
 

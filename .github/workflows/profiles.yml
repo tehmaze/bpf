@@ -1,0 +1,365 @@
+name: profiles
+
+# Keeps the feature profiles of the distro kernels current (see
+# docs/profiles.md). Weekly, and on demand:
+#
+#   resolve       bpf-distro refresh: the newest kernel of each profile, and
+#                 which profiles that changed
+#   probe         one job per changed profile: fetch the kernel, boot it in
+#                 qemu with KVM and probe it (the probe only ever runs in the
+#                 VM, never on the runner's kernel)
+#   verify        apply the manifest and the profiles, regenerate the files
+#                 that follow from them, run the profile tests, write the diff
+#   pull-request  push the fixed branch bot/profiles-refresh and create or
+#                 update the one pull request; close it when nothing differs
+#
+# Only pull-request has a token that can write, and it is the short-lived
+# token of a GitHub App (not GITHUB_TOKEN, whose events would not start ci.yml
+# on the pull request). profiles-merge.yml merges the pull request when CI is
+# green. The decisions are in internal/profilesbot, which has tests.
+#
+# One-time setup: a GitHub App installed on this repository only, with
+# Contents and Pull requests read and write; its ID as the repository variable
+# PROFILES_APP_ID and its private key as the secret PROFILES_APP_PRIVATE_KEY.
+#
+# Never triggered by pull_request or push: it never runs code of a pull
+# request with write access.
+
+on:
+  schedule:
+    - cron: "27 5 * * 1"
+  workflow_dispatch:
+    inputs:
+      all:
+        description: "Probe every profile, not only the ones whose kernel changed"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.changed.outputs.changed }}
+      profiles: ${{ steps.changed.outputs.profiles }}
+      first: ${{ steps.first.outputs.first }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Build the tools
+        run: |
+          make build/bpf-distro build/profiles-bot
+          cp internal/distro/kernels.txt build/kernels.old
+      # The package indexes are large; a cache of earlier downloads saves
+      # most of them (every download is checked against its hash anyway).
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/bpf-loadcheck
+          key: resolve-${{ github.run_id }}
+          restore-keys: resolve-
+      # A run that probes everything also pins the userspace indexes again:
+      # the repomd.xml of a rolling repository (CentOS Stream) changes daily,
+      # and a pin that moved upstream cannot be read any more.
+      - name: Refresh the manifest
+        env:
+          ALL: ${{ inputs.all }}
+        run: |
+          set -o pipefail
+          export LOADCHECK_CACHE="$HOME/.cache/bpf-loadcheck"
+          flags=""
+          if [ "$ALL" = "true" ]; then flags="-userspace"; fi
+          build/bpf-distro refresh $flags | tee build/refresh.log
+      - name: Find the profiles to probe
+        id: changed
+        env:
+          ALL: ${{ inputs.all }}
+        run: |
+          set -o pipefail
+          flags=""
+          if [ "$ALL" = "true" ]; then flags="-all"; fi
+          build/profiles-bot changed -old build/kernels.old -new internal/distro/kernels.txt $flags | tee -a "$GITHUB_OUTPUT"
+      - name: Name the first profile
+        id: first
+        env:
+          PROFILES: ${{ steps.changed.outputs.profiles }}
+        run: echo "first=$(echo "$PROFILES" | jq -r '.[0] // ""')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: manifest
+          path: |
+            internal/distro/kernels.txt
+            build/refresh.log
+          if-no-files-found: error
+          retention-days: 7
+
+  probe:
+    needs: resolve
+    if: needs.resolve.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: ${{ fromJSON(needs.resolve.outputs.profiles) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: manifest
+          path: build/manifest
+      - name: Apply the new manifest
+        run: cp build/manifest/internal/distro/kernels.txt internal/distro/kernels.txt
+      - name: Install qemu
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86
+      # See loadcheck.yml: the runner exposes /dev/kvm to root only.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -w /dev/kvm
+      # The key holds the pinned lines of the profile: a new kernel is a new
+      # key, and the packages are verified against their hash either way.
+      - name: Key the package cache
+        id: key
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: |
+          sum=$(grep -F -- "$PROFILE " internal/distro/kernels.txt | sha256sum | cut -c1-16)
+          echo "sum=$sum" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/bpf-loadcheck
+          key: distro-${{ matrix.profile }}-${{ steps.key.outputs.sum }}
+      - name: Build the tools
+        run: make build/bpf-distro build/bpf-loadcheck
+      - name: Fetch the kernel and the userspace versions
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: |
+          export LOADCHECK_CACHE="$HOME/.cache/bpf-loadcheck"
+          build/bpf-distro fetch "$PROFILE"
+          build/bpf-distro userspace "$PROFILE" > build/userspace.json
+      - name: Probe the kernel in a VM
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: |
+          build/bpf-loadcheck profile generate -accel kvm -cache "$HOME/.cache/bpf-loadcheck" \
+            -userspace build/userspace.json -work build/work \
+            -out build/out/profiles -cross-out build/out/crosscheck "$PROFILE"
+      # Oracle 7: probing the same kernel again gives the same bytes. Once
+      # per run, on the first profile.
+      - name: Probe again and compare
+        if: matrix.profile == needs.resolve.outputs.first
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: |
+          build/bpf-loadcheck profile generate -accel kvm -cache "$HOME/.cache/bpf-loadcheck" \
+            -userspace build/userspace.json -work build/work2 \
+            -out build/again/profiles -cross-out build/again/crosscheck "$PROFILE"
+          diff -r build/out build/again
+      - name: Name the artifact
+        id: name
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: echo "name=profile-${PROFILE//\//-}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.name.outputs.name }}
+          path: build/out
+          if-no-files-found: error
+          retention-days: 7
+      - name: Keep the console log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: probe-log-${{ steps.name.outputs.name }}
+          path: build/work
+          if-no-files-found: ignore
+          retention-days: 7
+
+  verify:
+    needs: [resolve, probe]
+    if: needs.resolve.outputs.changed == 'true' && needs.probe.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Keep the profiles of main for the diff
+        run: |
+          mkdir -p build/old
+          cp -r features/profiles build/old/profiles
+          cp -r features/testdata/crosscheck build/old/crosscheck
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: manifest
+          path: build/manifest
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: profile-*
+          merge-multiple: true
+          path: build/new
+      - name: Apply the manifest and the profiles
+        run: |
+          cp build/manifest/internal/distro/kernels.txt internal/distro/kernels.txt
+          if ls build/new/profiles/*.json > /dev/null 2>&1; then
+            cp build/new/profiles/*.json features/profiles/
+          fi
+          if ls build/new/crosscheck/*.json > /dev/null 2>&1; then
+            cp build/new/crosscheck/*.json features/testdata/crosscheck/
+          fi
+      # The aliases follow the manifest: a new newest RHEL minor release takes
+      # "rhel-9" from the previous one, whose file was not probed again.
+      - name: Regenerate what follows from the profiles
+        run: |
+          go run ./cmd/bpf-loadcheck profile aliases
+          go test ./features -run TestBackports -update
+          go run ./cmd/bpf-loadcheck profile table -write docs/profiles.md
+      - name: Test the profiles
+        run: go test ./features/... ./internal/distro/... ./internal/profilesbot/... ./cmd/bpf-loadcheck/...
+      - name: Write the diff
+        run: |
+          set -e
+          mkdir -p build/refresh
+          go run ./cmd/bpf-loadcheck profile diff -markdown build/old/profiles features/profiles > build/refresh/diff-full.md
+          go run ./cmd/bpf-loadcheck profile diff -markdown -max 60000 build/old/profiles features/profiles > build/refresh/body.md
+          {
+            echo '### Profile changes'
+            echo
+            cat build/refresh/body.md
+          } >> "$GITHUB_STEP_SUMMARY"
+          cp internal/distro/kernels.txt build/refresh/kernels.txt
+          mkdir -p build/refresh/features/profiles build/refresh/features/testdata/crosscheck build/refresh/docs build/refresh/internal/distro
+          cp internal/distro/kernels.txt build/refresh/internal/distro/
+          cp features/profiles/*.json build/refresh/features/profiles/
+          cp features/testdata/crosscheck/*.json build/refresh/features/testdata/crosscheck/
+          cp features/testdata/backports.txt build/refresh/features/testdata/
+          cp docs/profiles.md build/refresh/docs/
+          cp build/manifest/build/refresh.log build/refresh/refresh.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: refresh
+          path: build/refresh
+          if-no-files-found: error
+          retention-days: 14
+
+  pull-request:
+    needs: [resolve, probe, verify]
+    # Also when nothing changed, to close a pull request that is now stale;
+    # never when the probes or the checks failed, and only on main: the branch
+    # is rebuilt from the checkout.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.resolve.result == 'success' && needs.probe.result != 'failure' && needs.verify.result != 'failure' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app
+        with:
+          app-id: ${{ vars.PROFILES_APP_ID }}
+          private-key: ${{ secrets.PROFILES_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Build the decision helper
+        run: go build -o build/profiles-bot ./internal/profilesbot/cmd/profiles-bot
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.verify.result == 'success'
+        with:
+          name: refresh
+          path: build/refresh
+      - name: Apply the refresh to a checkout of main
+        if: needs.verify.result == 'success'
+        run: |
+          cp -r build/refresh/internal build/refresh/features build/refresh/docs .
+      - name: Decide
+        id: decide
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          VERIFIED: ${{ needs.verify.result == 'success' || needs.resolve.outputs.changed != 'true' }}
+        run: |
+          set -o pipefail
+          git status --porcelain --untracked-files=all | sed 's/^...//' > build/changed.txt
+          cat build/changed.txt
+          pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --head bot/profiles-refresh --state open --json number --jq '.[0].number // 0')
+          echo "pr=$pr" >> "$GITHUB_OUTPUT"
+          verified=""
+          if [ "$VERIFIED" = "true" ]; then verified="-verified"; fi
+          build/profiles-bot refresh -changed build/changed.txt $verified -pr "$pr" | tee -a "$GITHUB_OUTPUT"
+      - name: Summary
+        env:
+          ACTION: ${{ steps.decide.outputs.action }}
+          REASON: ${{ steps.decide.outputs.reason }}
+        run: |
+          echo "### Profile refresh: $ACTION" >> "$GITHUB_STEP_SUMMARY"
+          echo "$REASON" >> "$GITHUB_STEP_SUMMARY"
+      - name: Push the branch and open or update the pull request
+        if: steps.decide.outputs.action == 'upsert'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          PR: ${{ steps.decide.outputs.pr }}
+          PROFILES: ${{ steps.decide.outputs.profiles }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${APP_SLUG}[bot]@users.noreply.github.com"
+          git switch -C bot/profiles-refresh
+          git add -A -- internal/distro/kernels.txt features/profiles features/testdata/crosscheck features/testdata/backports.txt docs/profiles.md
+          git commit -q -m "chore(features): refresh distro profiles" -m "Profiles: ${PROFILES:-none}"
+          # The branch is rebuilt from main on every run, so it is forced.
+          git push --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" bot/profiles-refresh
+          {
+            echo "Refresh of the distro kernel profiles, from [this run](${RUN_URL})."
+            echo
+            echo "The pull request is merged by profiles-merge.yml when CI is green and only profile files changed."
+            echo
+            cat build/refresh/body.md
+            if grep -q 'The diff is cut here' build/refresh/body.md; then
+              echo
+              echo "The full diff is in the \`refresh\` artifact of the run."
+            fi
+          } > build/pr-body.md
+          if [ "$PR" = "0" ]; then
+            gh pr create --repo "$GITHUB_REPOSITORY" --base main --head bot/profiles-refresh \
+              --title "chore(features): refresh distro profiles" --body-file build/pr-body.md
+          else
+            gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" \
+              --title "chore(features): refresh distro profiles" --body-file build/pr-body.md
+          fi
+      - name: Close the pull request that has no changes left
+        if: steps.decide.outputs.action == 'close'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          PR: ${{ steps.decide.outputs.pr }}
+        run: |
+          gh pr close "$PR" --repo "$GITHUB_REPOSITORY" --delete-branch \
+            --comment "main already has these profiles, so nothing differs any more."

@@ -5,7 +5,8 @@ COVER_FLOOR ?= 90.0
 FUZZTIME    ?= 30s
 
 .PHONY: ci deps build vet lint test cover cover-check loadcheck-host test-32bit cross vuln fuzz fixtures bench schema-test \
-	loadcheck loadcheck-matrix loadcheck-refresh loadcheck-clean corpus corpus-test
+	loadcheck loadcheck-matrix loadcheck-refresh loadcheck-clean corpus corpus-test \
+	profiles profiles-refresh profiles-docs
 
 ci: build vet lint test cover-check test-32bit cross vuln schema-test
 
@@ -200,3 +201,42 @@ corpus:
 # SELFTESTS_RESULTS=/abs/file to also write one JSON line per case.
 corpus-test:
 	BPF_SELFTESTS_DIR="$(CURDIR)/build/selftests" go test -run TestCorpus -v ./internal/selftests/
+
+# --- Feature profiles --------------------------------------------------------
+#
+#   make profiles                      probe every distro kernel and every pinned mainline kernel
+#   make profiles PROFILE_NAMES="rhel-9.4 debian-12"   only those (no mainline kernels)
+#   make profiles-refresh              resolve the newest kernel of each profile, then probe what changed
+#   make profiles-docs                 rewrite features/testdata/backports.txt and docs/profiles.md
+#
+# The kernels come from "bpf-distro fetch" into LOADCHECK_CACHE, and are booted
+# by qemu-system-x86_64 from PATH (KVM when /dev/kvm is usable, else slow
+# emulation): the probe never runs on this machine's own kernel. The tests of
+# package features check the result (oracles 5 to 7).
+
+PROFILE_NAMES ?=
+
+.PHONY: build/bpf-distro build/profiles-bot
+
+build/bpf-distro:
+	go build -C tools -o $(CURDIR)/$@ ./cmd/bpf-distro
+
+build/profiles-bot:
+	go build -o $@ ./internal/profilesbot/cmd/profiles-bot
+
+profiles: build/bpf-distro build/bpf-loadcheck
+	LOADCHECK_CACHE="$(LOADCHECK_CACHE)" build/bpf-distro fetch $(PROFILE_NAMES)
+	LOADCHECK_CACHE="$(LOADCHECK_CACHE)" build/bpf-distro userspace $(PROFILE_NAMES) > build/userspace.json
+	build/bpf-loadcheck profile generate -cache "$(LOADCHECK_CACHE)" -userspace build/userspace.json -work build/profiles $(PROFILE_NAMES)
+	$(if $(PROFILE_NAMES),,build/bpf-loadcheck profile generate -mainline -cache "$(LOADCHECK_CACHE)" -work build/profiles)
+	$(MAKE) profiles-docs
+
+profiles-refresh: build/bpf-distro build/profiles-bot
+	cp internal/distro/kernels.txt build/kernels.old
+	LOADCHECK_CACHE="$(LOADCHECK_CACHE)" build/bpf-distro refresh
+	changed="$$(build/profiles-bot changed -names -old build/kernels.old -new internal/distro/kernels.txt | tr '\n' ' ')"; \
+	if [ -z "$$changed" ]; then echo "the manifest is up to date"; else $(MAKE) profiles PROFILE_NAMES="$$changed"; fi
+
+profiles-docs:
+	go test ./features -run TestBackports -update
+	go run ./cmd/bpf-loadcheck profile table -write docs/profiles.md

@@ -1,0 +1,77 @@
+name: profiles-merge
+
+# Merges the pull request of profiles.yml when CI is green, so that nobody has
+# to accept a weekly refresh by hand. GitHub's own auto-merge needs branch
+# protection, which a private repository on a free personal plan does not
+# have, so this workflow does it: it runs when ci completes and squash-merges
+# the pull request with the token of the GitHub App, only when ALL of these
+# hold (internal/profilesbot.DecideMerge, which has tests):
+#
+#   - the ci run concluded success, for branch bot/profiles-refresh of this
+#     repository, started by a pull_request event;
+#   - exactly one open pull request comes from that branch into main, not a
+#     draft, opened by the app's bot user;
+#   - its head is the commit that ci tested: nothing was pushed since (the
+#     merge call repeats this check with the sha parameter);
+#   - the ci-ok check run of that commit, made by GitHub Actions, succeeded;
+#   - it changes only internal/distro/kernels.txt, features/profiles/*.json,
+#     the cross-check builds in features/testdata/crosscheck and the two
+#     files generated from the profiles (backports.txt, docs/profiles.md).
+#
+# Anything else leaves the pull request open for a person, with the reason in
+# the job summary.
+#
+# workflow_run workflows run with the definition on the default branch and
+# can see secrets, so this one never checks out or runs the code of the pull
+# request: it builds the helper from main.
+#
+# If the repository gets branch protection (Pro, or public), replace this by
+# native auto-merge with ci-ok as the required check.
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [bot/profiles-refresh]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    # A pre-filter only; the helper checks everything again.
+    if: github.event.workflow_run.head_branch == 'bot/profiles-refresh'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      # The default branch, never the pull request's head.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app
+        with:
+          app-id: ${{ vars.PROFILES_APP_ID }}
+          private-key: ${{ secrets.PROFILES_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Build the decision helper
+        run: go build -o build/profiles-bot ./internal/profilesbot/cmd/profiles-bot
+      - name: Merge if every guard holds
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          RUN: ${{ toJSON(github.event.workflow_run) }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          printf '%s' "$RUN" > build/run.json
+          build/profiles-bot merge -repo "$GITHUB_REPOSITORY" -default "$DEFAULT_BRANCH" -app "$APP_SLUG" -run build/run.json

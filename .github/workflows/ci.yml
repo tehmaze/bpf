@@ -15,16 +15,16 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  # Use exactly the toolchain setup-go installs from go.mod; never download
-  # another one behind the cache's back.
-  GOTOOLCHAIN: local
-
-# Every job installs Go with setup-go's cache enabled. That restores and saves
-# GOMODCACHE (module downloads) and GOCACHE (build cache), keyed on the runner
-# OS, the Go version and the hash of go.sum + tools/go.sum. Each job then runs
-# "make deps" to download both modules, so whichever job saves the cache saves
-# a complete module cache.
+# setup-go installs the version in go.mod's "go" line (the library's
+# minimum). The go command then switches to the "toolchain" line's version
+# (GOTOOLCHAIN=auto, the default), downloading it as the golang.org/toolchain
+# module into GOMODCACHE.
+#
+# Every job enables setup-go's cache. It restores and saves GOMODCACHE (module
+# downloads, including that toolchain) and GOCACHE (build cache), keyed on
+# the runner OS, the Go version and the hash of go.sum + tools/go.sum. Each
+# job then runs "make deps" to download both modules, so whichever job saves
+# the cache saves a complete module cache.
 
 jobs:
   test:

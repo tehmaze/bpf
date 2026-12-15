@@ -9,6 +9,7 @@ FUZZTIME    ?= 30s
 ci: build vet lint test cover-check test-32bit cross vuln
 
 deps:
+	go version # switches to go.mod's toolchain line first, if needed
 	go mod download
 	cd tools && go mod download
 

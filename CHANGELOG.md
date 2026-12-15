@@ -48,6 +48,20 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   `schema/seccomppolicy.v1alpha1.json`; `make schema-test` checks it with a
   validator in a module of its own, and a workflow publishes it with GitHub
   Pages from tags when Pages is available. See `docs/policy.md`.
+- Package `loadcheck`: `Probe` also measures the seccomp actions (from
+  `actions_avail`, or `SECCOMP_GET_ACTION_AVAIL` where the file is missing),
+  the filter flags (each tried with an allow filter in a child process), the
+  user notification features (`SECCOMP_GET_NOTIF_SIZES`, `NOTIF_ADDFD` and
+  the `CONTINUE` flag, asked of a listener in a child) and which system calls
+  the kernel implements on its architecture. `ProbeOptions.Syscalls` picks the
+  method: `SyscallTracefs` (default) looks for the `sys_enter_*` event,
+  `SyscallKallsyms` for the entry point in `/proc/kallsyms`, and
+  `SyscallExecute` calls every system call with invalid arguments and takes
+  `ENOSYS` as absent. The last one returns `ErrNotDisposableKernel` unless
+  `LOADCHECK_DISPOSABLE_KERNEL=1`, which the virtual machines of `make
+  loadcheck` set. On the 13 pinned kernels the three methods agree and the
+  probed set equals `features.Mainline` of the series, apart from the
+  differences listed in `features/testdata/mainline_exceptions.txt`.
 - Package `seccomp`: `Policy.MarshalDocker` writes a Docker (moby) profile
   that `ParseDocker` reads back, with `Rule.Arches` as `includes.arches` or
   `excludes.arches`. The containers-common dialect of Podman and CRI-O is

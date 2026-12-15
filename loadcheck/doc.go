@@ -18,8 +18,9 @@
 //     process (see "What it does").
 //   - [Probe] measures the kernel itself: which program, map and attach types,
 //     map flags, helpers (also per program type), instruction set features,
-//     BTF kinds and program size limit it has. It returns a [features.Set]
-//     and the evidence behind it.
+//     BTF kinds and program size limit it has, which seccomp actions, filter
+//     flags and user notification features it has, and which system calls it
+//     implements. It returns a [features.Set] and the evidence behind it.
 //   - [Available] probes whether the process may do any of this, and says what
 //     to change when it may not.
 //
@@ -37,6 +38,24 @@
 // stays [features.Unknown], with the reason in [ProbeReport] and in the notes
 // of the set. A probe that does not come back within [ProbeOptions.Timeout] is
 // given up; three in a row end the run.
+//
+// The seccomp probes never install a filter in the probing process: each
+// flag is tried with an allow filter in a child process that exits at once,
+// and the notification ioctls are asked of a listener in another. The
+// actions come from /proc/sys/kernel/seccomp/actions_avail. System calls are
+// found by the method in [ProbeOptions.Syscalls]. [SyscallTracefs], the
+// default, takes a call as present when tracefs has its sys_enter event,
+// which the kernel creates only for calls it implements, using the entry
+// point names of the system call tables. [SyscallKallsyms] looks for the
+// entry point in /proc/kallsyms: a function symbol confirms the call, and
+// the weak stub of a call that was not built shows it absent, but a call
+// without a symbol stays unknown. [SyscallExecute] calls each system call
+// with the address of an unmapped page for every argument in a child process
+// and takes ENOSYS as absent; it skips the calls that would exit, fork or
+// block, and falls back on tracefs for them. It can hang or crash a kernel,
+// and so refuses to run, with [ErrNotDisposableKernel], unless the
+// environment variable LOADCHECK_DISPOSABLE_KERNEL is 1. Only the system
+// calls of the architecture the kernel runs are probed.
 //
 // On a mainline kernel the probed set equals [features.Mainline] of its
 // series, except for the differences that features/testdata/mainline_exceptions.txt

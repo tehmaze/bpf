@@ -1,0 +1,7 @@
+release: 252
+base: debian:12@sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75
+machine: aarch64
+kernel: 7.0.14-linuxkit
+systemd: systemd 252 (252.39-1~deb12u2)
+libseccomp: libseccomp2 2.5.4-1+deb12u1
+os: Debian GNU/Linux 12 (bookworm)

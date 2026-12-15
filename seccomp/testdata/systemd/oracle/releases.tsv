@@ -1,0 +1,13 @@
+# dir	systemd	family	base image, pinned by index digest
+# Each row is a real distro build; systemd is the upstream release it ships.
+# Ubuntu 26.04 ships systemd 259, not 258; v258 comes from Fedora 43.
+# RHEL 9 and clones ship 252 with downstream backports: their group tables are not
+# those of any upstream 252.x, so they are not an oracle for a pinned table.
+v245-ubuntu2004	245	apt	ubuntu:20.04@sha256:8feb4d8ca5354def3d8fce243717141ce31e2c428701f6682bd2fafe15388214
+v249-ubuntu2204	249	apt	ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+v252-debian12	252	apt	debian:12@sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75
+v255-ubuntu2404	255	apt	ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
+v256-fedora41	256	dnf	fedora:41@sha256:f1a3fab47bcb3c3ddf3135d5ee7ba8b7b25f2e809a47440936212a3a50957f3d
+v257-debian13	257	apt	debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
+v258-fedora43	258	dnf	fedora:43@sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5
+v259-ubuntu2604	259	apt	ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd

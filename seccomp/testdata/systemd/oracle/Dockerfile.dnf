@@ -1,0 +1,7 @@
+# A distro image with the distro's own systemd, booted as init by gen.sh.
+ARG BASE
+FROM ${BASE}
+RUN dnf -y install systemd procps-ng \
+ && dnf clean all
+STOPSIGNAL SIGRTMIN+3
+CMD ["/sbin/init"]

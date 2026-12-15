@@ -114,26 +114,17 @@ import (
 	"github.com/tehmaze/bpf/ebpf"
 )
 
-const (
-	movK = ebpf.Opcode(ebpf.ClassALU64) | ebpf.Opcode(ebpf.ALUMov) | ebpf.Opcode(ebpf.SourceK)
-	movX = ebpf.Opcode(ebpf.ClassALU64) | ebpf.Opcode(ebpf.ALUMov) | ebpf.Opcode(ebpf.SourceX)
-	addK = ebpf.Opcode(ebpf.ClassALU64) | ebpf.Opcode(ebpf.ALUAdd) | ebpf.Opcode(ebpf.SourceK)
-	addX = ebpf.Opcode(ebpf.ClassALU64) | ebpf.Opcode(ebpf.ALUAdd) | ebpf.Opcode(ebpf.SourceX)
-	jgeX = ebpf.Opcode(ebpf.ClassJMP) | ebpf.Opcode(ebpf.JumpGE) | ebpf.Opcode(ebpf.SourceX)
-	ldxB = ebpf.Opcode(ebpf.ClassLDX) | ebpf.Opcode(ebpf.ModeMEM) | ebpf.Opcode(ebpf.SizeB)
-)
-
 func main() {
 	vm, err := ebpf.New([]ebpf.Instruction{
-		{Op: movK, Dst: ebpf.R0, Imm: 0},               // sum = 0
-		{Op: movX, Dst: ebpf.R3, Src: ebpf.R1},         // end = ptr
-		{Op: addX, Dst: ebpf.R3, Src: ebpf.R2},         // end += len
-		{Op: jgeX, Dst: ebpf.R1, Src: ebpf.R3, Off: 4}, // if ptr >= end goto exit
-		{Op: ldxB, Dst: ebpf.R4, Src: ebpf.R1},         // r4 = *(u8 *)ptr
-		{Op: addX, Dst: ebpf.R0, Src: ebpf.R4},         // sum += r4
-		{Op: addK, Dst: ebpf.R1, Imm: 1},               // ptr++
-		{Op: ebpf.OpJA, Off: -5},                       // goto loop
-		{Op: ebpf.OpExit},
+		ebpf.Mov64Imm(ebpf.R0, 0),        // sum = 0
+		ebpf.Mov64Reg(ebpf.R3, ebpf.R1),  // end = ptr
+		ebpf.Add64Reg(ebpf.R3, ebpf.R2),  // end += len
+		ebpf.JgeReg(ebpf.R1, ebpf.R3, 4), // if ptr >= end goto exit
+		ebpf.LdxB(ebpf.R4, ebpf.R1, 0),   // r4 = *(u8 *)ptr
+		ebpf.Add64Reg(ebpf.R0, ebpf.R4),  // sum += r4
+		ebpf.Add64Imm(ebpf.R1, 1),        // ptr++
+		ebpf.JA(-5),                      // goto loop
+		ebpf.Exit(),
 	})
 	if err != nil {
 		panic(err)
@@ -142,6 +133,10 @@ func main() {
 	fmt.Println(sum, err) // 10 <nil>
 }
 ```
+
+Every instruction form has a builder (`ebpf.Add64Imm`, `ebpf.JeqReg`,
+`ebpf.LdxW`, ...) and a named opcode constant (`ebpf.OpAdd64Imm`, ...) for
+building `ebpf.Instruction` values by hand.
 
 `ebpf.Decode` reads raw bytecode (either byte order), and
 `Instruction.String()` prints it in `llvm-objdump` syntax. Maps are given with

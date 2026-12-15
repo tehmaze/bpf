@@ -1,0 +1,153 @@
+Add64Imm	r3 += -7
+Add64Reg	r3 += r7
+Add32Imm	w3 += -7
+Add32Reg	w3 += w7
+Sub64Imm	r3 -= -7
+Sub64Reg	r3 -= r7
+Sub32Imm	w3 -= -7
+Sub32Reg	w3 -= w7
+Mul64Imm	r3 *= -7
+Mul64Reg	r3 *= r7
+Mul32Imm	w3 *= -7
+Mul32Reg	w3 *= w7
+Div64Imm	r3 /= -7
+SDiv64Imm	r3 s/= -7
+Div64Reg	r3 /= r7
+SDiv64Reg	r3 s/= r7
+Div32Imm	w3 /= -7
+SDiv32Imm	w3 s/= -7
+Div32Reg	w3 /= w7
+SDiv32Reg	w3 s/= w7
+Or64Imm	r3 |= -7
+Or64Reg	r3 |= r7
+Or32Imm	w3 |= -7
+Or32Reg	w3 |= w7
+And64Imm	r3 &= -7
+And64Reg	r3 &= r7
+And32Imm	w3 &= -7
+And32Reg	w3 &= w7
+Lsh64Imm	r3 <<= -7
+Lsh64Reg	r3 <<= r7
+Lsh32Imm	w3 <<= -7
+Lsh32Reg	w3 <<= w7
+Rsh64Imm	r3 >>= -7
+Rsh64Reg	r3 >>= r7
+Rsh32Imm	w3 >>= -7
+Rsh32Reg	w3 >>= w7
+Mod64Imm	r3 %= -7
+SMod64Imm	r3 s%= -7
+Mod64Reg	r3 %= r7
+SMod64Reg	r3 s%= r7
+Mod32Imm	w3 %= -7
+SMod32Imm	w3 s%= -7
+Mod32Reg	w3 %= w7
+SMod32Reg	w3 s%= w7
+Xor64Imm	r3 ^= -7
+Xor64Reg	r3 ^= r7
+Xor32Imm	w3 ^= -7
+Xor32Reg	w3 ^= w7
+Mov64Imm	r3 = -7
+Mov64Reg	r3 = r7
+MovSX64	r3 = (s8)r7
+Mov32Imm	w3 = -7
+Mov32Reg	w3 = w7
+MovSX32	w3 = (s8)w7
+Arsh64Imm	r3 s>>= -7
+Arsh64Reg	r3 s>>= r7
+Arsh32Imm	w3 s>>= -7
+Arsh32Reg	w3 s>>= w7
+Neg64	r3 = -r3
+Neg32	w3 = -w3
+Le	r3 = le32 r3
+Be	r3 = be16 r3
+Bswap	r3 = bswap64 r3
+JeqImm	if r3 == -7 goto +5
+JeqReg	if r3 == r7 goto -3
+Jeq32Imm	if w3 == -7 goto +5
+Jeq32Reg	if w3 == w7 goto -3
+JgtImm	if r3 > -7 goto +5
+JgtReg	if r3 > r7 goto -3
+Jgt32Imm	if w3 > -7 goto +5
+Jgt32Reg	if w3 > w7 goto -3
+JgeImm	if r3 >= -7 goto +5
+JgeReg	if r3 >= r7 goto -3
+Jge32Imm	if w3 >= -7 goto +5
+Jge32Reg	if w3 >= w7 goto -3
+JsetImm	if r3 & -7 goto +5
+JsetReg	if r3 & r7 goto -3
+Jset32Imm	if w3 & -7 goto +5
+Jset32Reg	if w3 & w7 goto -3
+JneImm	if r3 != -7 goto +5
+JneReg	if r3 != r7 goto -3
+Jne32Imm	if w3 != -7 goto +5
+Jne32Reg	if w3 != w7 goto -3
+JsgtImm	if r3 s> -7 goto +5
+JsgtReg	if r3 s> r7 goto -3
+Jsgt32Imm	if w3 s> -7 goto +5
+Jsgt32Reg	if w3 s> w7 goto -3
+JsgeImm	if r3 s>= -7 goto +5
+JsgeReg	if r3 s>= r7 goto -3
+Jsge32Imm	if w3 s>= -7 goto +5
+Jsge32Reg	if w3 s>= w7 goto -3
+JltImm	if r3 < -7 goto +5
+JltReg	if r3 < r7 goto -3
+Jlt32Imm	if w3 < -7 goto +5
+Jlt32Reg	if w3 < w7 goto -3
+JleImm	if r3 <= -7 goto +5
+JleReg	if r3 <= r7 goto -3
+Jle32Imm	if w3 <= -7 goto +5
+Jle32Reg	if w3 <= w7 goto -3
+JsltImm	if r3 s< -7 goto +5
+JsltReg	if r3 s< r7 goto -3
+Jslt32Imm	if w3 s< -7 goto +5
+Jslt32Reg	if w3 s< w7 goto -3
+JsleImm	if r3 s<= -7 goto +5
+JsleReg	if r3 s<= r7 goto -3
+Jsle32Imm	if w3 s<= -7 goto +5
+Jsle32Reg	if w3 s<= w7 goto -3
+JA	goto +5
+Gotol	gotol -300
+Exit	exit
+CallImm	call 42
+LdImm64	r3 = 0x123456789abcdef0 ll
+LdxB	w3 = *(u8 *)(r10 - 8)
+LdxH	w3 = *(u16 *)(r10 - 8)
+LdxW	w3 = *(u32 *)(r10 - 8)
+LdxDW	r3 = *(u64 *)(r10 - 8)
+LdxsB	r3 = *(s8 *)(r7 + 12)
+LdxsH	r3 = *(s16 *)(r7 + 12)
+LdxsW	r3 = *(s32 *)(r7 + 12)
+StB	*(u8 *)(r3 + 12) = -7
+StH	*(u16 *)(r3 + 12) = -7
+StW	*(u32 *)(r3 + 12) = -7
+StDW	*(u64 *)(r3 + 12) = -7
+StxB	*(u8 *)(r10 - 8) = w7
+StxH	*(u16 *)(r10 - 8) = w7
+StxW	*(u32 *)(r10 - 8) = w7
+StxDW	*(u64 *)(r10 - 8) = r7
+AtomicAdd32	lock *(u32 *)(r3 + 8) += w7
+AtomicFetchAdd32	w7 = atomic_fetch_add((u32 *)(r3 + 8), w7)
+AtomicOr32	lock *(u32 *)(r3 + 8) |= w7
+AtomicFetchOr32	w7 = atomic_fetch_or((u32 *)(r3 + 8), w7)
+AtomicAnd32	lock *(u32 *)(r3 + 8) &= w7
+AtomicFetchAnd32	w7 = atomic_fetch_and((u32 *)(r3 + 8), w7)
+AtomicXor32	lock *(u32 *)(r3 + 8) ^= w7
+AtomicFetchXor32	w7 = atomic_fetch_xor((u32 *)(r3 + 8), w7)
+AtomicXchg32	w7 = xchg32_32(r3 + 8, w7)
+AtomicCmpXchg32	w0 = cmpxchg32_32(r3 + 8, w0, w7)
+AtomicAdd64	lock *(u64 *)(r3 + 8) += r7
+AtomicFetchAdd64	r7 = atomic_fetch_add((u64 *)(r3 + 8), r7)
+AtomicOr64	lock *(u64 *)(r3 + 8) |= r7
+AtomicFetchOr64	r7 = atomic_fetch_or((u64 *)(r3 + 8), r7)
+AtomicAnd64	lock *(u64 *)(r3 + 8) &= r7
+AtomicFetchAnd64	r7 = atomic_fetch_and((u64 *)(r3 + 8), r7)
+AtomicXor64	lock *(u64 *)(r3 + 8) ^= r7
+AtomicFetchXor64	r7 = atomic_fetch_xor((u64 *)(r3 + 8), r7)
+AtomicXchg64	r7 = xchg_64(r3 + 8, r7)
+AtomicCmpXchg64	r0 = cmpxchg_64(r3 + 8, r0, r7)
+LdAbsB	r0 = *(u8 *)skb[12]
+LdIndB	r0 = *(u8 *)skb[r7]
+LdAbsH	r0 = *(u16 *)skb[12]
+LdIndH	r0 = *(u16 *)skb[r7]
+LdAbsW	r0 = *(u32 *)skb[12]
+LdIndW	r0 = *(u32 *)skb[r7]

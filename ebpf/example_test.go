@@ -11,21 +11,6 @@ import (
 	"github.com/tehmaze/bpf/ebpf/maps"
 )
 
-// Complete opcodes for the instructions used below. The package exports the
-// opcode parts (class, operation, source, mode, size); a complete opcode is
-// their bitwise OR.
-const (
-	movK    = ebpf.Opcode(ebpf.ClassALU64) | ebpf.Opcode(ebpf.ALUMov) | ebpf.Opcode(ebpf.SourceK)
-	movX    = ebpf.Opcode(ebpf.ClassALU64) | ebpf.Opcode(ebpf.ALUMov) | ebpf.Opcode(ebpf.SourceX)
-	addK    = ebpf.Opcode(ebpf.ClassALU64) | ebpf.Opcode(ebpf.ALUAdd) | ebpf.Opcode(ebpf.SourceK)
-	addX    = ebpf.Opcode(ebpf.ClassALU64) | ebpf.Opcode(ebpf.ALUAdd) | ebpf.Opcode(ebpf.SourceX)
-	jgeX    = ebpf.Opcode(ebpf.ClassJMP) | ebpf.Opcode(ebpf.JumpGE) | ebpf.Opcode(ebpf.SourceX)
-	jeqK    = ebpf.Opcode(ebpf.ClassJMP) | ebpf.Opcode(ebpf.JumpEQ) | ebpf.Opcode(ebpf.SourceK)
-	ldxB    = ebpf.Opcode(ebpf.ClassLDX) | ebpf.Opcode(ebpf.ModeMEM) | ebpf.Opcode(ebpf.SizeB)
-	stW     = ebpf.Opcode(ebpf.ClassST) | ebpf.Opcode(ebpf.ModeMEM) | ebpf.Opcode(ebpf.SizeW)
-	atomicD = ebpf.Opcode(ebpf.ClassSTX) | ebpf.Opcode(ebpf.ModeATOMIC) | ebpf.Opcode(ebpf.SizeDW)
-)
-
 // Decode raw little-endian bytecode and print it in llvm-objdump syntax.
 func Example() {
 	code, _ := hex.DecodeString("7110000000000000" + // r0 = *(u8 *)(r1 + 0)
@@ -49,15 +34,15 @@ func Example() {
 // This program sums the bytes of mem.
 func ExampleNew() {
 	vm, err := ebpf.New([]ebpf.Instruction{
-		{Op: movK, Dst: ebpf.R0, Imm: 0},               // 0: sum = 0
-		{Op: movX, Dst: ebpf.R3, Src: ebpf.R1},         // 1: end = ptr
-		{Op: addX, Dst: ebpf.R3, Src: ebpf.R2},         // 2: end += len
-		{Op: jgeX, Dst: ebpf.R1, Src: ebpf.R3, Off: 4}, // 3: if ptr >= end goto exit
-		{Op: ldxB, Dst: ebpf.R4, Src: ebpf.R1},         // 4: r4 = *(u8 *)ptr
-		{Op: addX, Dst: ebpf.R0, Src: ebpf.R4},         // 5: sum += r4
-		{Op: addK, Dst: ebpf.R1, Imm: 1},               // 6: ptr++
-		{Op: ebpf.OpJA, Off: -5},                       // 7: goto 3
-		{Op: ebpf.OpExit},                              // 8: return sum
+		ebpf.Mov64Imm(ebpf.R0, 0),        // 0: sum = 0
+		ebpf.Mov64Reg(ebpf.R3, ebpf.R1),  // 1: end = ptr
+		ebpf.Add64Reg(ebpf.R3, ebpf.R2),  // 2: end += len
+		ebpf.JgeReg(ebpf.R1, ebpf.R3, 4), // 3: if ptr >= end goto exit
+		ebpf.LdxB(ebpf.R4, ebpf.R1, 0),   // 4: r4 = *(u8 *)ptr
+		ebpf.Add64Reg(ebpf.R0, ebpf.R4),  // 5: sum += r4
+		ebpf.Add64Imm(ebpf.R1, 1),        // 6: ptr++
+		ebpf.JA(-5),                      // 7: goto 3
+		ebpf.Exit(),                      // 8: return sum
 	})
 	if err != nil {
 		fmt.Println(err)
@@ -75,16 +60,16 @@ func ExampleWithMaps() {
 	counter := maps.NewArray(8, 1) // one u64 value
 
 	vm, err := ebpf.New([]ebpf.Instruction{
-		{Op: ebpf.OpLdImm64, Dst: ebpf.R1, Src: ebpf.PseudoMapFD, Imm: 0}, // r1 = map 0 (slots 0-1)
-		{Op: stW, Dst: ebpf.R10, Off: -4, Imm: 0},                         // key = 0 on the stack
-		{Op: movX, Dst: ebpf.R2, Src: ebpf.R10},
-		{Op: addK, Dst: ebpf.R2, Imm: -4},                       // r2 = &key
-		{Op: ebpf.OpCall, Imm: int32(ebpf.HelperMapLookupElem)}, // r0 = value or NULL
-		{Op: jeqK, Dst: ebpf.R0, Imm: 0, Off: 3},                // NULL: goto exit
-		{Op: movK, Dst: ebpf.R1, Imm: 1},
-		{Op: atomicD, Dst: ebpf.R0, Src: ebpf.R1, Imm: int32(ebpf.AtomicAdd)}, // *value += 1
-		{Op: movK, Dst: ebpf.R0, Imm: 0},
-		{Op: ebpf.OpExit},
+		ebpf.LdMapFD(ebpf.R1, 0),  // r1 = map 0 (slots 0-1)
+		ebpf.StW(ebpf.R10, -4, 0), // key = 0 on the stack
+		ebpf.Mov64Reg(ebpf.R2, ebpf.R10),
+		ebpf.Add64Imm(ebpf.R2, -4),                    // r2 = &key
+		ebpf.CallImm(int32(ebpf.HelperMapLookupElem)), // r0 = value or NULL
+		ebpf.JeqImm(ebpf.R0, 0, 3),                    // NULL: goto exit
+		ebpf.Mov64Imm(ebpf.R1, 1),
+		ebpf.AtomicAdd64(ebpf.R0, ebpf.R1, 0), // *value += 1
+		ebpf.Mov64Imm(ebpf.R0, 0),
+		ebpf.Exit(),
 	}, ebpf.WithMaps(counter))
 	if err != nil {
 		fmt.Println(err)
@@ -121,8 +106,8 @@ func ExampleWithHelpers() {
 	})
 
 	vm, err := ebpf.New([]ebpf.Instruction{
-		{Op: ebpf.OpCall, Imm: helperCountZeros}, // r1 and r2 still hold ptr and len
-		{Op: ebpf.OpExit},
+		ebpf.CallImm(helperCountZeros), // r1 and r2 still hold ptr and len
+		ebpf.Exit(),
 	}, ebpf.WithHelpers(helpers))
 	if err != nil {
 		fmt.Println(err)
@@ -139,19 +124,19 @@ func ExampleProgArray() {
 	jmp := maps.NewProgArray(1)
 
 	target, err := ebpf.New([]ebpf.Instruction{
-		{Op: movK, Dst: ebpf.R0, Imm: 42},
-		{Op: ebpf.OpExit},
+		ebpf.Mov64Imm(ebpf.R0, 42),
+		ebpf.Exit(),
 	})
 	if err != nil {
 		fmt.Println(err)
 		return
 	}
 	entry, err := ebpf.New([]ebpf.Instruction{
-		{Op: ebpf.OpLdImm64, Dst: ebpf.R2, Src: ebpf.PseudoMapFD, Imm: 0}, // slots 0-1
-		{Op: movK, Dst: ebpf.R3, Imm: 0},                                  // index 0
-		{Op: ebpf.OpCall, Imm: int32(ebpf.HelperTailCall)},
-		{Op: movK, Dst: ebpf.R0, Imm: 1}, // reached only if the tail call fails
-		{Op: ebpf.OpExit},
+		ebpf.LdMapFD(ebpf.R2, 0),  // slots 0-1
+		ebpf.Mov64Imm(ebpf.R3, 0), // index 0
+		ebpf.CallImm(int32(ebpf.HelperTailCall)),
+		ebpf.Mov64Imm(ebpf.R0, 1), // reached only if the tail call fails
+		ebpf.Exit(),
 	}, ebpf.WithMaps(jmp))
 	if err != nil {
 		fmt.Println(err)
@@ -175,14 +160,14 @@ func ExampleProgArray() {
 // Verify checks structure only; every error wraps a sentinel from package bpf.
 func ExampleVerify() {
 	err := ebpf.Verify([]ebpf.Instruction{
-		{Op: ebpf.OpCall, Imm: 4242}, // no such helper
-		{Op: ebpf.OpExit},
+		ebpf.CallImm(4242), // no such helper
+		ebpf.Exit(),
 	})
 	fmt.Println(err)
 	fmt.Println(errors.Is(err, bpf.ErrUnknownHelper))
 
 	err = ebpf.Verify([]ebpf.Instruction{
-		{Op: ebpf.OpJA, Off: 10}, // jumps past the end
+		ebpf.JA(10), // jumps past the end
 	})
 	fmt.Println(errors.Is(err, bpf.ErrInvalidProgram))
 
@@ -195,4 +180,25 @@ func ExampleVerify() {
 	// true
 	// true
 	// at slot 0
+}
+
+// Programs are written with the builder functions: one per instruction form,
+// named after the opcode constants without the Op prefix. This one sums the
+// numbers 10 down to 1.
+func ExampleAdd64Imm() {
+	vm, err := ebpf.New([]ebpf.Instruction{
+		ebpf.Mov64Imm(ebpf.R0, 0),       // 0: sum = 0
+		ebpf.Mov64Imm(ebpf.R1, 10),      // 1: n = 10
+		ebpf.Add64Reg(ebpf.R0, ebpf.R1), // 2: sum += n
+		ebpf.Add64Imm(ebpf.R1, -1),      // 3: n--
+		ebpf.JneImm(ebpf.R1, 0, -3),     // 4: if n != 0 goto 2
+		ebpf.Exit(),                     // 5: return sum
+	})
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	sum, err := vm.Run(nil)
+	fmt.Println(sum, err)
+	// Output: 55 <nil>
 }

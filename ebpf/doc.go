@@ -17,6 +17,14 @@
 // syntax. Jump and call offsets are kept in raw 8-byte slot units, where an
 // LD_IMM64 counts as two slots.
 //
+// # Building programs
+//
+// Every instruction form has a named opcode constant ([OpAdd64Imm],
+// [OpJeq32Reg], [OpLdxW], ...) and a builder that returns an [Instruction]
+// with exactly the fields the form uses, such as [Add64Imm], [JeqReg] and
+// [LdxW]. Both are generated from one table and checked against the
+// encodings of llvm-mc.
+//
 // # Running
 //
 // [New] runs [Verify] and compiles the program into a [VM]. Two calling

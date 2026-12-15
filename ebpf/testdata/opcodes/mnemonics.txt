@@ -1,0 +1,125 @@
+OpAdd64Imm	r1 += 5
+OpAdd64Reg	r1 += r2
+OpAdd32Imm	w1 += 5
+OpAdd32Reg	w1 += w2
+OpSub64Imm	r1 -= 5
+OpSub64Reg	r1 -= r2
+OpSub32Imm	w1 -= 5
+OpSub32Reg	w1 -= w2
+OpMul64Imm	r1 *= 5
+OpMul64Reg	r1 *= r2
+OpMul32Imm	w1 *= 5
+OpMul32Reg	w1 *= w2
+OpDiv64Imm	r1 /= 5
+OpDiv64Reg	r1 /= r2
+OpDiv32Imm	w1 /= 5
+OpDiv32Reg	w1 /= w2
+OpOr64Imm	r1 |= 5
+OpOr64Reg	r1 |= r2
+OpOr32Imm	w1 |= 5
+OpOr32Reg	w1 |= w2
+OpAnd64Imm	r1 &= 5
+OpAnd64Reg	r1 &= r2
+OpAnd32Imm	w1 &= 5
+OpAnd32Reg	w1 &= w2
+OpLsh64Imm	r1 <<= 5
+OpLsh64Reg	r1 <<= r2
+OpLsh32Imm	w1 <<= 5
+OpLsh32Reg	w1 <<= w2
+OpRsh64Imm	r1 >>= 5
+OpRsh64Reg	r1 >>= r2
+OpRsh32Imm	w1 >>= 5
+OpRsh32Reg	w1 >>= w2
+OpMod64Imm	r1 %= 5
+OpMod64Reg	r1 %= r2
+OpMod32Imm	w1 %= 5
+OpMod32Reg	w1 %= w2
+OpXor64Imm	r1 ^= 5
+OpXor64Reg	r1 ^= r2
+OpXor32Imm	w1 ^= 5
+OpXor32Reg	w1 ^= w2
+OpMov64Imm	r1 = 5
+OpMov64Reg	r1 = r2
+OpMov32Imm	w1 = 5
+OpMov32Reg	w1 = w2
+OpArsh64Imm	r1 s>>= 5
+OpArsh64Reg	r1 s>>= r2
+OpArsh32Imm	w1 s>>= 5
+OpArsh32Reg	w1 s>>= w2
+OpNeg64	r1 = -r1
+OpNeg32	w1 = -w1
+OpLe	r1 = le16 r1
+OpBe	r1 = be16 r1
+OpBswap	r1 = bswap64 r1
+OpJeqImm	if r1 == 5 goto +1
+OpJeqReg	if r1 == r2 goto +1
+OpJeq32Imm	if w1 == 5 goto +1
+OpJeq32Reg	if w1 == w2 goto +1
+OpJgtImm	if r1 > 5 goto +1
+OpJgtReg	if r1 > r2 goto +1
+OpJgt32Imm	if w1 > 5 goto +1
+OpJgt32Reg	if w1 > w2 goto +1
+OpJgeImm	if r1 >= 5 goto +1
+OpJgeReg	if r1 >= r2 goto +1
+OpJge32Imm	if w1 >= 5 goto +1
+OpJge32Reg	if w1 >= w2 goto +1
+OpJsetImm	if r1 & 5 goto +1
+OpJsetReg	if r1 & r2 goto +1
+OpJset32Imm	if w1 & 5 goto +1
+OpJset32Reg	if w1 & w2 goto +1
+OpJneImm	if r1 != 5 goto +1
+OpJneReg	if r1 != r2 goto +1
+OpJne32Imm	if w1 != 5 goto +1
+OpJne32Reg	if w1 != w2 goto +1
+OpJsgtImm	if r1 s> 5 goto +1
+OpJsgtReg	if r1 s> r2 goto +1
+OpJsgt32Imm	if w1 s> 5 goto +1
+OpJsgt32Reg	if w1 s> w2 goto +1
+OpJsgeImm	if r1 s>= 5 goto +1
+OpJsgeReg	if r1 s>= r2 goto +1
+OpJsge32Imm	if w1 s>= 5 goto +1
+OpJsge32Reg	if w1 s>= w2 goto +1
+OpJltImm	if r1 < 5 goto +1
+OpJltReg	if r1 < r2 goto +1
+OpJlt32Imm	if w1 < 5 goto +1
+OpJlt32Reg	if w1 < w2 goto +1
+OpJleImm	if r1 <= 5 goto +1
+OpJleReg	if r1 <= r2 goto +1
+OpJle32Imm	if w1 <= 5 goto +1
+OpJle32Reg	if w1 <= w2 goto +1
+OpJsltImm	if r1 s< 5 goto +1
+OpJsltReg	if r1 s< r2 goto +1
+OpJslt32Imm	if w1 s< 5 goto +1
+OpJslt32Reg	if w1 s< w2 goto +1
+OpJsleImm	if r1 s<= 5 goto +1
+OpJsleReg	if r1 s<= r2 goto +1
+OpJsle32Imm	if w1 s<= 5 goto +1
+OpJsle32Reg	if w1 s<= w2 goto +1
+OpLdxB	w1 = *(u8 *)(r2 + 0)
+OpLdxH	w1 = *(u16 *)(r2 + 0)
+OpLdxW	w1 = *(u32 *)(r2 + 0)
+OpLdxDW	r1 = *(u64 *)(r2 + 0)
+OpLdxsB	r1 = *(s8 *)(r2 + 0)
+OpLdxsH	r1 = *(s16 *)(r2 + 0)
+OpLdxsW	r1 = *(s32 *)(r2 + 0)
+OpStB	*(u8 *)(r1 + 0) = 5
+OpStH	*(u16 *)(r1 + 0) = 5
+OpStW	*(u32 *)(r1 + 0) = 5
+OpStDW	*(u64 *)(r1 + 0) = 5
+OpStxB	*(u8 *)(r1 + 0) = w2
+OpStxH	*(u16 *)(r1 + 0) = w2
+OpStxW	*(u32 *)(r1 + 0) = w2
+OpStxDW	*(u64 *)(r1 + 0) = r2
+OpAtomicW	lock *(u32 *)(r1 + 0) += w2
+OpAtomicDW	lock *(u64 *)(r1 + 0) += r2
+OpLdAbsB	r0 = *(u8 *)skb[5]
+OpLdAbsH	r0 = *(u16 *)skb[5]
+OpLdAbsW	r0 = *(u32 *)skb[5]
+OpLdIndB	r0 = *(u8 *)skb[r2]
+OpLdIndH	r0 = *(u16 *)skb[r2]
+OpLdIndW	r0 = *(u32 *)skb[r2]
+OpLdImm64	r1 = 5 ll
+OpJA	goto +1
+OpGotol	gotol +1
+OpCall	call 1
+OpExit	exit

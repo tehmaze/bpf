@@ -27,6 +27,11 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   structural verifier (`Verify`) and an interpreter (`New`, `VM.Run`,
   `VM.RunContext`) with a bounds-checked memory model, an instruction limit,
   atomics, bpf-to-bpf calls and the v4 instruction set additions.
+- Package `ebpf`: named opcode constants (`OpAdd64Imm`, `OpJeq32Reg`, `OpLdxW`,
+  `OpAtomicDW`, `OpLe`, ...) and instruction builder functions (`Add64Imm`,
+  `JeqReg`, `LdxW`, `AtomicAdd64`, `LdImm64`, `LdMapFD`, `CallImm`, `Exit`,
+  ...), generated from one table and checked against `llvm-mc` encodings and
+  `llvm-objdump` text.
 - eBPF helpers: map lookup, update and delete, `ktime_get_ns`, `trace_printk`,
   `get_prandom_u32`, `get_smp_processor_id`, `tail_call` and
   `get_current_pid_tgid`; custom helpers through `HelperSet` and `WithHelpers`.

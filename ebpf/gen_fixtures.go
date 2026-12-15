@@ -11,8 +11,10 @@ package ebpf
 //
 // clang and compute need LLVM with the BPF target (Homebrew LLVM by default,
 // see LLVM_BIN, BPF_CC) and a host C compiler; xdp also needs tshark;
-// conformance needs network access to fetch its pinned commit.
+// conformance needs network access to fetch its pinned commit; opcodes
+// needs llvm-mc and llvm-objdump, and reads the lines that gen.go writes.
 //go:generate sh testdata/clang/gen.sh
 //go:generate sh testdata/compute/gen.sh
 //go:generate sh testdata/xdp/gen.sh
 //go:generate sh testdata/conformance/gen.sh
+//go:generate sh testdata/opcodes/gen.sh

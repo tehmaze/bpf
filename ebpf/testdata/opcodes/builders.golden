@@ -1,0 +1,153 @@
+Add64Imm 07030000f9ffffff r3 += -0x7
+Add64Reg 0f73000000000000 r3 += r7
+Add32Imm 04030000f9ffffff w3 += -0x7
+Add32Reg 0c73000000000000 w3 += w7
+Sub64Imm 17030000f9ffffff r3 -= -0x7
+Sub64Reg 1f73000000000000 r3 -= r7
+Sub32Imm 14030000f9ffffff w3 -= -0x7
+Sub32Reg 1c73000000000000 w3 -= w7
+Mul64Imm 27030000f9ffffff r3 *= -0x7
+Mul64Reg 2f73000000000000 r3 *= r7
+Mul32Imm 24030000f9ffffff w3 *= -0x7
+Mul32Reg 2c73000000000000 w3 *= w7
+Div64Imm 37030000f9ffffff r3 /= -0x7
+SDiv64Imm 37030100f9ffffff r3 s/= -0x7
+Div64Reg 3f73000000000000 r3 /= r7
+SDiv64Reg 3f73010000000000 r3 s/= r7
+Div32Imm 34030000f9ffffff w3 /= -0x7
+SDiv32Imm 34030100f9ffffff w3 s/= -0x7
+Div32Reg 3c73000000000000 w3 /= w7
+SDiv32Reg 3c73010000000000 w3 s/= w7
+Or64Imm 47030000f9ffffff r3 |= -0x7
+Or64Reg 4f73000000000000 r3 |= r7
+Or32Imm 44030000f9ffffff w3 |= -0x7
+Or32Reg 4c73000000000000 w3 |= w7
+And64Imm 57030000f9ffffff r3 &= -0x7
+And64Reg 5f73000000000000 r3 &= r7
+And32Imm 54030000f9ffffff w3 &= -0x7
+And32Reg 5c73000000000000 w3 &= w7
+Lsh64Imm 67030000f9ffffff r3 <<= -0x7
+Lsh64Reg 6f73000000000000 r3 <<= r7
+Lsh32Imm 64030000f9ffffff w3 <<= -0x7
+Lsh32Reg 6c73000000000000 w3 <<= w7
+Rsh64Imm 77030000f9ffffff r3 >>= -0x7
+Rsh64Reg 7f73000000000000 r3 >>= r7
+Rsh32Imm 74030000f9ffffff w3 >>= -0x7
+Rsh32Reg 7c73000000000000 w3 >>= w7
+Mod64Imm 97030000f9ffffff r3 %= -0x7
+SMod64Imm 97030100f9ffffff r3 s%= -0x7
+Mod64Reg 9f73000000000000 r3 %= r7
+SMod64Reg 9f73010000000000 r3 s%= r7
+Mod32Imm 94030000f9ffffff w3 %= -0x7
+SMod32Imm 94030100f9ffffff w3 s%= -0x7
+Mod32Reg 9c73000000000000 w3 %= w7
+SMod32Reg 9c73010000000000 w3 s%= w7
+Xor64Imm a7030000f9ffffff r3 ^= -0x7
+Xor64Reg af73000000000000 r3 ^= r7
+Xor32Imm a4030000f9ffffff w3 ^= -0x7
+Xor32Reg ac73000000000000 w3 ^= w7
+Mov64Imm b7030000f9ffffff r3 = -0x7
+Mov64Reg bf73000000000000 r3 = r7
+MovSX64 bf73080000000000 r3 = (s8)r7
+Mov32Imm b4030000f9ffffff w3 = -0x7
+Mov32Reg bc73000000000000 w3 = w7
+MovSX32 bc73080000000000 w3 = (s8)w7
+Arsh64Imm c7030000f9ffffff r3 s>>= -0x7
+Arsh64Reg cf73000000000000 r3 s>>= r7
+Arsh32Imm c4030000f9ffffff w3 s>>= -0x7
+Arsh32Reg cc73000000000000 w3 s>>= w7
+Neg64 8703000000000000 r3 = -r3
+Neg32 8403000000000000 w3 = -w3
+Le d403000020000000 r3 = le32 r3
+Be dc03000010000000 r3 = be16 r3
+Bswap d703000040000000 r3 = bswap64 r3
+JeqImm 15030500f9ffffff if r3 == -0x7 goto +0x5
+JeqReg 1d73fdff00000000 if r3 == r7 goto -0x3
+Jeq32Imm 16030500f9ffffff if w3 == -0x7 goto +0x5
+Jeq32Reg 1e73fdff00000000 if w3 == w7 goto -0x3
+JgtImm 25030500f9ffffff if r3 > -0x7 goto +0x5
+JgtReg 2d73fdff00000000 if r3 > r7 goto -0x3
+Jgt32Imm 26030500f9ffffff if w3 > -0x7 goto +0x5
+Jgt32Reg 2e73fdff00000000 if w3 > w7 goto -0x3
+JgeImm 35030500f9ffffff if r3 >= -0x7 goto +0x5
+JgeReg 3d73fdff00000000 if r3 >= r7 goto -0x3
+Jge32Imm 36030500f9ffffff if w3 >= -0x7 goto +0x5
+Jge32Reg 3e73fdff00000000 if w3 >= w7 goto -0x3
+JsetImm 45030500f9ffffff if r3 & -0x7 goto +0x5
+JsetReg 4d73fdff00000000 if r3 & r7 goto -0x3
+Jset32Imm 46030500f9ffffff if w3 & -0x7 goto +0x5
+Jset32Reg 4e73fdff00000000 if w3 & w7 goto -0x3
+JneImm 55030500f9ffffff if r3 != -0x7 goto +0x5
+JneReg 5d73fdff00000000 if r3 != r7 goto -0x3
+Jne32Imm 56030500f9ffffff if w3 != -0x7 goto +0x5
+Jne32Reg 5e73fdff00000000 if w3 != w7 goto -0x3
+JsgtImm 65030500f9ffffff if r3 s> -0x7 goto +0x5
+JsgtReg 6d73fdff00000000 if r3 s> r7 goto -0x3
+Jsgt32Imm 66030500f9ffffff if w3 s> -0x7 goto +0x5
+Jsgt32Reg 6e73fdff00000000 if w3 s> w7 goto -0x3
+JsgeImm 75030500f9ffffff if r3 s>= -0x7 goto +0x5
+JsgeReg 7d73fdff00000000 if r3 s>= r7 goto -0x3
+Jsge32Imm 76030500f9ffffff if w3 s>= -0x7 goto +0x5
+Jsge32Reg 7e73fdff00000000 if w3 s>= w7 goto -0x3
+JltImm a5030500f9ffffff if r3 < -0x7 goto +0x5
+JltReg ad73fdff00000000 if r3 < r7 goto -0x3
+Jlt32Imm a6030500f9ffffff if w3 < -0x7 goto +0x5
+Jlt32Reg ae73fdff00000000 if w3 < w7 goto -0x3
+JleImm b5030500f9ffffff if r3 <= -0x7 goto +0x5
+JleReg bd73fdff00000000 if r3 <= r7 goto -0x3
+Jle32Imm b6030500f9ffffff if w3 <= -0x7 goto +0x5
+Jle32Reg be73fdff00000000 if w3 <= w7 goto -0x3
+JsltImm c5030500f9ffffff if r3 s< -0x7 goto +0x5
+JsltReg cd73fdff00000000 if r3 s< r7 goto -0x3
+Jslt32Imm c6030500f9ffffff if w3 s< -0x7 goto +0x5
+Jslt32Reg ce73fdff00000000 if w3 s< w7 goto -0x3
+JsleImm d5030500f9ffffff if r3 s<= -0x7 goto +0x5
+JsleReg dd73fdff00000000 if r3 s<= r7 goto -0x3
+Jsle32Imm d6030500f9ffffff if w3 s<= -0x7 goto +0x5
+Jsle32Reg de73fdff00000000 if w3 s<= w7 goto -0x3
+JA 0500050000000000 goto +0x5
+Gotol 06000000d4feffff gotol -0x12c
+Exit 9500000000000000 exit
+CallImm 850000002a000000 call 0x2a
+LdImm64 18030000f0debc9a0000000078563412 r3 = 0x123456789abcdef0 ll
+LdxB 71a3f8ff00000000 w3 = *(u8 *)(r10 - 0x8)
+LdxH 69a3f8ff00000000 w3 = *(u16 *)(r10 - 0x8)
+LdxW 61a3f8ff00000000 w3 = *(u32 *)(r10 - 0x8)
+LdxDW 79a3f8ff00000000 r3 = *(u64 *)(r10 - 0x8)
+LdxsB 91730c0000000000 r3 = *(s8 *)(r7 + 0xc)
+LdxsH 89730c0000000000 r3 = *(s16 *)(r7 + 0xc)
+LdxsW 81730c0000000000 r3 = *(s32 *)(r7 + 0xc)
+StB 72030c00f9ffffff *(u8 *)(r3 + 0xc) = -0x7
+StH 6a030c00f9ffffff *(u16 *)(r3 + 0xc) = -0x7
+StW 62030c00f9ffffff *(u32 *)(r3 + 0xc) = -0x7
+StDW 7a030c00f9ffffff *(u64 *)(r3 + 0xc) = -0x7
+StxB 737af8ff00000000 *(u8 *)(r10 - 0x8) = w7
+StxH 6b7af8ff00000000 *(u16 *)(r10 - 0x8) = w7
+StxW 637af8ff00000000 *(u32 *)(r10 - 0x8) = w7
+StxDW 7b7af8ff00000000 *(u64 *)(r10 - 0x8) = r7
+AtomicAdd32 c373080000000000 lock *(u32 *)(r3 + 0x8) += w7
+AtomicFetchAdd32 c373080001000000 w7 = atomic_fetch_add((u32 *)(r3 + 0x8), w7)
+AtomicOr32 c373080040000000 lock *(u32 *)(r3 + 0x8) |= w7
+AtomicFetchOr32 c373080041000000 w7 = atomic_fetch_or((u32 *)(r3 + 0x8), w7)
+AtomicAnd32 c373080050000000 lock *(u32 *)(r3 + 0x8) &= w7
+AtomicFetchAnd32 c373080051000000 w7 = atomic_fetch_and((u32 *)(r3 + 0x8), w7)
+AtomicXor32 c3730800a0000000 lock *(u32 *)(r3 + 0x8) ^= w7
+AtomicFetchXor32 c3730800a1000000 w7 = atomic_fetch_xor((u32 *)(r3 + 0x8), w7)
+AtomicXchg32 c3730800e1000000 w7 = xchg32_32(r3 + 0x8, w7)
+AtomicCmpXchg32 c3730800f1000000 w0 = cmpxchg32_32(r3 + 0x8, w0, w7)
+AtomicAdd64 db73080000000000 lock *(u64 *)(r3 + 0x8) += r7
+AtomicFetchAdd64 db73080001000000 r7 = atomic_fetch_add((u64 *)(r3 + 0x8), r7)
+AtomicOr64 db73080040000000 lock *(u64 *)(r3 + 0x8) |= r7
+AtomicFetchOr64 db73080041000000 r7 = atomic_fetch_or((u64 *)(r3 + 0x8), r7)
+AtomicAnd64 db73080050000000 lock *(u64 *)(r3 + 0x8) &= r7
+AtomicFetchAnd64 db73080051000000 r7 = atomic_fetch_and((u64 *)(r3 + 0x8), r7)
+AtomicXor64 db730800a0000000 lock *(u64 *)(r3 + 0x8) ^= r7
+AtomicFetchXor64 db730800a1000000 r7 = atomic_fetch_xor((u64 *)(r3 + 0x8), r7)
+AtomicXchg64 db730800e1000000 r7 = xchg_64(r3 + 0x8, r7)
+AtomicCmpXchg64 db730800f1000000 r0 = cmpxchg_64(r3 + 0x8, r0, r7)
+LdAbsB 300000000c000000 r0 = *(u8 *)skb[0xc]
+LdIndB 5070000000000000 r0 = *(u8 *)skb[r7]
+LdAbsH 280000000c000000 r0 = *(u16 *)skb[0xc]
+LdIndH 4870000000000000 r0 = *(u16 *)skb[r7]
+LdAbsW 200000000c000000 r0 = *(u32 *)skb[0xc]
+LdIndW 4070000000000000 r0 = *(u32 *)skb[r7]

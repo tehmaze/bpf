@@ -1,0 +1,759 @@
+{
+  "kernel": "7.3",
+  "release": "7.3.8",
+  "records": [
+    {
+      "key": "map:hash",
+      "kind": "map",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "map:array",
+      "kind": "map",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "map:prog_array",
+      "kind": "map",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "map:perf_event_array",
+      "kind": "map",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "map:percpu_hash",
+      "kind": "map",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "map:percpu_array",
+      "kind": "map",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "map:stack_trace",
+      "kind": "map",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "map:cgroup_array",
+      "kind": "map",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "map:lru_hash",
+      "kind": "map",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "map:lru_percpu_hash",
+      "kind": "map",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "map:lpm_trie",
+      "kind": "map",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "map:array_of_maps",
+      "kind": "map",
+      "params": {
+        "mode": "badfd"
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "EBADF: past the checks of the type, at the invalid descriptor"
+    },
+    {
+      "key": "map:hash_of_maps",
+      "kind": "map",
+      "params": {
+        "mode": "badfd"
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "EBADF: past the checks of the type, at the invalid descriptor"
+    },
+    {
+      "key": "map:devmap",
+      "kind": "map",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "map:sockmap",
+      "kind": "map",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "map:cpumap",
+      "kind": "map",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "map:xskmap",
+      "kind": "map",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "map:sockhash",
+      "kind": "map",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "map:cgroup_storage",
+      "kind": "map",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "map:reuseport_sockarray",
+      "kind": "map",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "map:percpu_cgroup_storage",
+      "kind": "map",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "map:queue",
+      "kind": "map",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "map:stack",
+      "kind": "map",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "map:sk_storage",
+      "kind": "map",
+      "params": {
+        "mode": "badfd"
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "EBADF: past the checks of the type, at the invalid descriptor"
+    },
+    {
+      "key": "map:devmap_hash",
+      "kind": "map",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "map:struct_ops",
+      "kind": "map",
+      "params": {
+        "mode": "structops"
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 524
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "errno 524: the type is there, the BTF value type is not"
+    },
+    {
+      "key": "map:ringbuf",
+      "kind": "map",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "map:inode_storage",
+      "kind": "map",
+      "params": {
+        "mode": "badfd"
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "EBADF: past the checks of the type, at the invalid descriptor"
+    },
+    {
+      "key": "map:task_storage",
+      "kind": "map",
+      "params": {
+        "mode": "badfd"
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "EBADF: past the checks of the type, at the invalid descriptor"
+    },
+    {
+      "key": "map:bloom_filter",
+      "kind": "map",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "map:user_ringbuf",
+      "kind": "map",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "map:cgrp_storage",
+      "kind": "map",
+      "params": {
+        "mode": "badfd"
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "EBADF: past the checks of the type, at the invalid descriptor"
+    },
+    {
+      "key": "map:arena",
+      "kind": "map",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "map:insn_array",
+      "kind": "map",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "map:rhash",
+      "kind": "map",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "alt1",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "alt2",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "map:9999",
+      "kind": "map",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "map creation: invalid argument"
+    }
+  ]
+}

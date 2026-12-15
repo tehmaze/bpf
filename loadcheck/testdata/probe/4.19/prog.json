@@ -1,0 +1,720 @@
+{
+  "kernel": "4.19",
+  "release": "4.19.322",
+  "records": [
+    {
+      "key": "prog:socket_filter",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "prog:kprobe",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "prog:sched_cls",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "prog:sched_act",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "prog:tracepoint",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "prog:xdp",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "prog:perf_event",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "prog:cgroup_skb",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "prog:cgroup_sock",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "prog:lwt_in",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "prog:lwt_out",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "prog:lwt_xmit",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "prog:sock_ops",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "prog:sk_skb",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "prog:cgroup_device",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "prog:sk_msg",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "prog:raw_tracepoint",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "prog:cgroup_sock_addr",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "prog:lwt_seg6local",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "prog:lirc_mode2",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "prog:sk_reuseport",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "prog:flow_dissector",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "rejected before the verifier: invalid argument"
+    },
+    {
+      "key": "prog:cgroup_sysctl",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "rejected before the verifier: invalid argument"
+    },
+    {
+      "key": "prog:raw_tracepoint_writable",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "rejected before the verifier: invalid argument"
+    },
+    {
+      "key": "prog:cgroup_sockopt",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "rejected before the verifier: invalid argument"
+    },
+    {
+      "key": "prog:tracing",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "rejected before the verifier: invalid argument"
+    },
+    {
+      "key": "prog:struct_ops",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "rejected before the verifier: invalid argument"
+    },
+    {
+      "key": "prog:ext",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "rejected before the verifier: invalid argument"
+    },
+    {
+      "key": "prog:lsm",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "rejected before the verifier: invalid argument"
+    },
+    {
+      "key": "prog:sk_lookup",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "rejected before the verifier: invalid argument"
+    },
+    {
+      "key": "prog:syscall",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "rejected before the verifier: invalid argument"
+    },
+    {
+      "key": "prog:netfilter",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "rejected before the verifier: invalid argument"
+    },
+    {
+      "key": "prog:9999",
+      "kind": "prog",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "rejected before the verifier: invalid argument"
+    }
+  ]
+}

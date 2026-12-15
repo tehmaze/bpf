@@ -1,0 +1,332 @@
+{
+  "kernel": "7.3",
+  "release": "7.3.8",
+  "records": [
+    {
+      "key": "helper:socket_filter:map_lookup_elem",
+      "kind": "helpertype",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 13,
+            "log": "  Instruction context:\n  \u003e\u003e\u003e 0 | (85) call bpf_X#1\n      1 | (b7) r0 = 0\n      2 | (95) exit\n\nCausal path:\n  no retained diagnostic events on this path\n\nSuggestion:\n  Pass a value with one of the accepted pointer or scalar types for this call.\n\nprocessed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "the verifier checked the arguments: permission denied: processed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0",
+      "count": 1118,
+      "keys": [
+        "helper:socket_filter:map_lookup_elem",
+        "helper:sched_cls:map_lookup_elem",
+        "helper:xdp:map_lookup_elem"
+      ]
+    },
+    {
+      "key": "helper:socket_filter:probe_read",
+      "kind": "helpertype",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "At:\n  insn 0\n       | ^-- error: policy check failed for helper bpf_X#1\n  Instruction context:\n  \u003e\u003e\u003e 0 | (85) call bpf_X#1\n      1 | (b7) r0 = 0\n      2 | (95) exit\n\nSuggestion:\n  Use a helper allowed for this program type, or move the logic to a compatible program type.\n\nprocessed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "the verifier checked the arguments: invalid argument: processed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0",
+      "count": 3403,
+      "keys": [
+        "helper:socket_filter:probe_read",
+        "helper:sched_cls:probe_read",
+        "helper:xdp:probe_read"
+      ]
+    },
+    {
+      "key": "helper:kprobe:probe_read",
+      "kind": "helpertype",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 13,
+            "log": "  Instruction context:\n  \u003e\u003e\u003e 0 | (85) call bpf_X#1\n      1 | (b7) r0 = 0\n      2 | (95) exit\n\nCausal path:\n  no retained diagnostic events on this path\n\nSuggestion:\n  Initialize R2 on every path before this instruction.\n\nprocessed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "the verifier checked the arguments: permission denied: processed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0",
+      "count": 684,
+      "keys": [
+        "helper:kprobe:probe_read",
+        "helper:tracepoint:probe_read",
+        "helper:perf_event:probe_read"
+      ]
+    },
+    {
+      "key": "helper:socket_filter:ktime_get_ns",
+      "kind": "helpertype",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "processed 3 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads",
+      "count": 514,
+      "keys": [
+        "helper:socket_filter:ktime_get_ns",
+        "helper:sched_cls:ktime_get_ns",
+        "helper:xdp:ktime_get_ns"
+      ]
+    },
+    {
+      "key": "helper:syscall:sk_storage_get",
+      "kind": "helpertype",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "At:\n  insn 0\n       | ^-- error: policy check failed for helper bpf_X#1\n  Instruction context:\n  \u003e\u003e\u003e 0 | (85) call bpf_X#1\n      1 | (b7) r0 = 0\n      2 | (95) exit\n\nSuggestion:\n  Use the helper only from an allowed attach point or program configuration.\n\nprocessed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "the verifier checked the arguments: invalid argument: processed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0",
+      "count": 3,
+      "keys": [
+        "helper:syscall:sk_storage_get",
+        "helper:syscall:sk_storage_delete",
+        "helper:syscall:d_path"
+      ]
+    },
+    {
+      "key": "helper:socket_filter:copy_from_user",
+      "kind": "helpertype",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "At:\n  insn 0\n       | ^-- error: sleepable helper bpf_X#1 is not allowed in non-sleepable program\n  Instruction context:\n  \u003e\u003e\u003e 0 | (85) call bpf_X#1\n      1 | (b7) r0 = 0\n      2 | (95) exit\n\nSuggestion:\n  Mark the program sleepable if the program type allows it, or use a non-sleepable helper.\n\nprocessed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "the verifier checked the arguments: invalid argument: processed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0",
+      "count": 26,
+      "keys": [
+        "helper:socket_filter:copy_from_user",
+        "helper:sched_cls:copy_from_user",
+        "helper:xdp:copy_from_user"
+      ]
+    },
+    {
+      "key": "helper:socket_filter:for_each_map_elem",
+      "kind": "helpertype",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 13,
+            "log": "  Instruction context:\n  \u003e\u003e\u003e 0 | (85) call bpf_X#1\n      1 | (b7) r0 = 0\n      2 | (95) exit\n\nCausal path:\n  no retained diagnostic events on this path\n\nSuggestion:\n  Pass a value with one of the accepted pointer or scalar types for this call.\n\nprocessed 1 insns (limit 1000000) max_states_per_insn 0 total_states 1 peak_states 1 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "the verifier checked the arguments: permission denied: processed 1 insns (limit 1000000) max_states_per_insn 0 total_states 1 peak_states 1 mark_read 0",
+      "count": 108,
+      "keys": [
+        "helper:socket_filter:for_each_map_elem",
+        "helper:sched_cls:for_each_map_elem",
+        "helper:xdp:for_each_map_elem"
+      ]
+    },
+    {
+      "key": "helper:lirc_mode2:for_each_map_elem",
+      "kind": "helpertype",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "At:\n  insn 0\n       | ^-- error: policy check failed for helper bpf_X#1\n  Instruction context:\n  \u003e\u003e\u003e 0 | (85) call bpf_X#1\n      1 | (b7) r0 = 0\n      2 | (95) exit\n\nSuggestion:\n  Use a helper allowed for this program type, or move the logic to a compatible program type.\n\nprocessed 1 insns (limit 1000000) max_states_per_insn 0 total_states 1 peak_states 1 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "the verifier checked the arguments: invalid argument: processed 1 insns (limit 1000000) max_states_per_insn 0 total_states 1 peak_states 1 mark_read 0",
+      "count": 4,
+      "keys": [
+        "helper:lirc_mode2:for_each_map_elem",
+        "helper:lirc_mode2:find_vma",
+        "helper:lirc_mode2:loop"
+      ]
+    },
+    {
+      "key": "helper:tracepoint:get_func_ip",
+      "kind": "helpertype",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 524,
+            "log": "0: R1=ctx() R10=fp0\n0: (85) call bpf_X#1\nfunc bpf_X#1 not supported for program type 5\nprocessed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "the verifier checked the arguments: errno 524: processed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0",
+      "count": 1,
+      "keys": [
+        "helper:tracepoint:get_func_ip"
+      ]
+    },
+    {
+      "key": "helper:perf_event:get_func_ip",
+      "kind": "helpertype",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 524,
+            "log": "0: R1=ctx() R10=fp0\n0: (85) call bpf_X#1\nfunc bpf_X#1 not supported for program type 7\nprocessed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "the verifier checked the arguments: errno 524: processed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0",
+      "count": 1,
+      "keys": [
+        "helper:perf_event:get_func_ip"
+      ]
+    },
+    {
+      "key": "helper:raw_tracepoint:get_func_ip",
+      "kind": "helpertype",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 524,
+            "log": "0: R1=ctx() R10=fp0\n0: (85) call bpf_X#1\nfunc bpf_X#1 not supported for program type 17\nprocessed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "the verifier checked the arguments: errno 524: processed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0",
+      "count": 1,
+      "keys": [
+        "helper:raw_tracepoint:get_func_ip"
+      ]
+    },
+    {
+      "key": "helper:syscall:get_func_ip",
+      "kind": "helpertype",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 524,
+            "log": "0: R1=ctx() R10=fp0\n0: (85) call bpf_X#1\nfunc bpf_X#1 not supported for program type 31\nprocessed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "the verifier checked the arguments: errno 524: processed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0",
+      "count": 1,
+      "keys": [
+        "helper:syscall:get_func_ip"
+      ]
+    },
+    {
+      "key": "helper:raw_tracepoint_writable:get_func_ip",
+      "kind": "helpertype",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 524,
+            "log": "0: R1=ctx() R10=fp0\n0: (85) call bpf_X#1\nfunc bpf_X#1 not supported for program type 24\nprocessed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "the verifier checked the arguments: errno 524: processed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0",
+      "count": 1,
+      "keys": [
+        "helper:raw_tracepoint_writable:get_func_ip"
+      ]
+    },
+    {
+      "key": "helper:cgroup_sock:set_retval",
+      "kind": "helpertype",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "0: R1=ctx() R10=fp0\n0: (85) call bpf_X#1\nR1 is not a scalar\nprocessed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "the verifier checked the arguments: invalid argument: processed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0",
+      "count": 5,
+      "keys": [
+        "helper:cgroup_sock:set_retval",
+        "helper:cgroup_sock_addr:set_retval",
+        "helper:cgroup_sockopt:set_retval"
+      ]
+    },
+    {
+      "key": "helper:socket_filter:copy_from_user_task",
+      "kind": "helpertype",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "  insn 0\n       | ^-- error: sleepable helper bpf_X#1 is not allowed in non-sleepable\n       |     program\n  Instruction context:\n  \u003e\u003e\u003e 0 | (85) call bpf_X#1\n      1 | (b7) r0 = 0\n      2 | (95) exit\n\nSuggestion:\n  Mark the program sleepable if the program type allows it, or use a non-sleepable helper.\n\nprocessed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "the verifier checked the arguments: invalid argument: processed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0",
+      "count": 26,
+      "keys": [
+        "helper:socket_filter:copy_from_user_task",
+        "helper:sched_cls:copy_from_user_task",
+        "helper:xdp:copy_from_user_task"
+      ]
+    },
+    {
+      "key": "helper:sched_cls:tcp_raw_gen_syncookie_ipv4",
+      "kind": "helpertype",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 13,
+            "log": "0: R1=ctx() R10=fp0\n0: (85) call bpf_X#1\nR1 type=ctx expected=fp\nprocessed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "the verifier checked the arguments: permission denied: processed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0",
+      "count": 12,
+      "keys": [
+        "helper:sched_cls:tcp_raw_gen_syncookie_ipv4",
+        "helper:xdp:tcp_raw_gen_syncookie_ipv4",
+        "helper:sched_act:tcp_raw_gen_syncookie_ipv4"
+      ]
+    }
+  ]
+}

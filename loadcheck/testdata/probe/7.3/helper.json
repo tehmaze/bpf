@@ -1,0 +1,168 @@
+{
+  "kernel": "7.3",
+  "release": "7.3.8",
+  "records": [
+    {
+      "key": "helper:map_lookup_elem",
+      "kind": "helper",
+      "obs": [
+        {
+          "name": "socket_filter",
+          "obs": {
+            "errno": 13,
+            "log": "  Instruction context:\n  \u003e\u003e\u003e 0 | (85) call bpf_X#1\n      1 | (b7) r0 = 0\n      2 | (95) exit\n\nCausal path:\n  no retained diagnostic events on this path\n\nSuggestion:\n  Pass a value with one of the accepted pointer or scalar types for this call.\n\nprocessed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "callable from socket_filter, the arguments are checked: permission denied: processed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0",
+      "count": 42,
+      "keys": [
+        "helper:map_lookup_elem",
+        "helper:map_update_elem",
+        "helper:map_delete_elem"
+      ]
+    },
+    {
+      "key": "helper:probe_read",
+      "kind": "helper",
+      "obs": [
+        {
+          "name": "socket_filter",
+          "obs": {
+            "errno": 22,
+            "log": "At:\n  insn 0\n       | ^-- error: policy check failed for helper bpf_X#1\n  Instruction context:\n  \u003e\u003e\u003e 0 | (85) call bpf_X#1\n      1 | (b7) r0 = 0\n      2 | (95) exit\n\nSuggestion:\n  Use a helper allowed for this program type, or move the logic to a compatible program type.\n\nprocessed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "callable from socket_filter, the arguments are checked: invalid argument: processed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0",
+      "count": 123,
+      "keys": [
+        "helper:probe_read",
+        "helper:skb_store_bytes",
+        "helper:l3_csum_replace"
+      ]
+    },
+    {
+      "key": "helper:ktime_get_ns",
+      "kind": "helper",
+      "obs": [
+        {
+          "name": "socket_filter",
+          "obs": {
+            "loaded": true,
+            "log": "processed 3 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "callable from socket_filter",
+      "count": 20,
+      "keys": [
+        "helper:ktime_get_ns",
+        "helper:get_prandom_u32",
+        "helper:get_smp_processor_id"
+      ]
+    },
+    {
+      "key": "helper:trace_printk",
+      "kind": "helper",
+      "obs": [
+        {
+          "name": "socket_filter",
+          "obs": {
+            "errno": 13,
+            "log": "  Instruction context:\n  \u003e\u003e\u003e 0 | (85) call bpf_X#1\n      1 | (b7) r0 = 0\n      2 | (95) exit\n\nCausal path:\n  no retained diagnostic events on this path\n\nSuggestion:\n  Initialize R2 on every path before this instruction.\n\nprocessed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "callable from socket_filter, the arguments are checked: permission denied: processed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0",
+      "count": 20,
+      "keys": [
+        "helper:trace_printk",
+        "helper:tail_call",
+        "helper:get_current_comm"
+      ]
+    },
+    {
+      "key": "helper:copy_from_user",
+      "kind": "helper",
+      "obs": [
+        {
+          "name": "socket_filter",
+          "obs": {
+            "errno": 22,
+            "log": "At:\n  insn 0\n       | ^-- error: sleepable helper bpf_X#1 is not allowed in non-sleepable program\n  Instruction context:\n  \u003e\u003e\u003e 0 | (85) call bpf_X#1\n      1 | (b7) r0 = 0\n      2 | (95) exit\n\nSuggestion:\n  Mark the program sleepable if the program type allows it, or use a non-sleepable helper.\n\nprocessed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "callable from socket_filter, the arguments are checked: invalid argument: processed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0",
+      "count": 1,
+      "keys": [
+        "helper:copy_from_user"
+      ]
+    },
+    {
+      "key": "helper:for_each_map_elem",
+      "kind": "helper",
+      "obs": [
+        {
+          "name": "socket_filter",
+          "obs": {
+            "errno": 13,
+            "log": "  Instruction context:\n  \u003e\u003e\u003e 0 | (85) call bpf_X#1\n      1 | (b7) r0 = 0\n      2 | (95) exit\n\nCausal path:\n  no retained diagnostic events on this path\n\nSuggestion:\n  Pass a value with one of the accepted pointer or scalar types for this call.\n\nprocessed 1 insns (limit 1000000) max_states_per_insn 0 total_states 1 peak_states 1 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "callable from socket_filter, the arguments are checked: permission denied: processed 1 insns (limit 1000000) max_states_per_insn 0 total_states 1 peak_states 1 mark_read 0",
+      "count": 4,
+      "keys": [
+        "helper:for_each_map_elem",
+        "helper:find_vma",
+        "helper:loop"
+      ]
+    },
+    {
+      "key": "helper:copy_from_user_task",
+      "kind": "helper",
+      "obs": [
+        {
+          "name": "socket_filter",
+          "obs": {
+            "errno": 22,
+            "log": "  insn 0\n       | ^-- error: sleepable helper bpf_X#1 is not allowed in non-sleepable\n       |     program\n  Instruction context:\n  \u003e\u003e\u003e 0 | (85) call bpf_X#1\n      1 | (b7) r0 = 0\n      2 | (95) exit\n\nSuggestion:\n  Mark the program sleepable if the program type allows it, or use a non-sleepable helper.\n\nprocessed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "callable from socket_filter, the arguments are checked: invalid argument: processed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0",
+      "count": 1,
+      "keys": [
+        "helper:copy_from_user_task"
+      ]
+    },
+    {
+      "key": "helper:99999",
+      "kind": "helper",
+      "obs": [
+        {
+          "name": "socket_filter",
+          "obs": {
+            "errno": 22,
+            "log": "0: R1=ctx() R10=fp0\n0: (85) call unknown#1\ninvalid func unknown#1\nprocessed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "invalid func: invalid argument: processed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0",
+      "count": 1,
+      "keys": [
+        "helper:99999"
+      ]
+    }
+  ]
+}

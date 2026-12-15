@@ -1,0 +1,1675 @@
+{
+  "kernel": "7.3",
+  "release": "7.3.8",
+  "records": [
+    {
+      "key": "attach:cgroup_inet_ingress",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:cgroup_inet_egress",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:cgroup_inet_sock_create",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:cgroup_sock_ops",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:sk_skb_stream_parser",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:sk_skb_stream_verdict",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:cgroup_device",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:sk_msg_verdict",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:cgroup_inet4_bind",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:cgroup_inet6_bind",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:cgroup_inet4_connect",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:cgroup_inet6_connect",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:cgroup_inet4_post_bind",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:cgroup_inet6_post_bind",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:cgroup_udp4_sendmsg",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:cgroup_udp6_sendmsg",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:lirc_mode2",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:flow_dissector",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:cgroup_sysctl",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:cgroup_udp4_recvmsg",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "errno": 22,
+            "log": "0: R1=ctx() R10=fp0\n0: (b7) r0 = 0                        ; R0=0\n1: (95) exit\nAt program exit the register R0 has smin=0 smax=0 should have been in [1, 1]\nprocessed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:cgroup_udp6_recvmsg",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "errno": 22,
+            "log": "0: R1=ctx() R10=fp0\n0: (b7) r0 = 0                        ; R0=0\n1: (95) exit\nAt program exit the register R0 has smin=0 smax=0 should have been in [1, 1]\nprocessed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:cgroup_getsockopt",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:cgroup_setsockopt",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:trace_raw_tp",
+      "kind": "attach",
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:trace_fentry",
+      "kind": "attach",
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:trace_fexit",
+      "kind": "attach",
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:modify_return",
+      "kind": "attach",
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:lsm_mac",
+      "kind": "attach",
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:trace_iter",
+      "kind": "attach",
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:cgroup_inet4_getpeername",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "errno": 22,
+            "log": "0: R1=ctx() R10=fp0\n0: (b7) r0 = 0                        ; R0=0\n1: (95) exit\nAt program exit the register R0 has smin=0 smax=0 should have been in [1, 1]\nprocessed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:cgroup_inet6_getpeername",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "errno": 22,
+            "log": "0: R1=ctx() R10=fp0\n0: (b7) r0 = 0                        ; R0=0\n1: (95) exit\nAt program exit the register R0 has smin=0 smax=0 should have been in [1, 1]\nprocessed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:cgroup_inet4_getsockname",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "errno": 22,
+            "log": "0: R1=ctx() R10=fp0\n0: (b7) r0 = 0                        ; R0=0\n1: (95) exit\nAt program exit the register R0 has smin=0 smax=0 should have been in [1, 1]\nprocessed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:cgroup_inet6_getsockname",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "errno": 22,
+            "log": "0: R1=ctx() R10=fp0\n0: (b7) r0 = 0                        ; R0=0\n1: (95) exit\nAt program exit the register R0 has smin=0 smax=0 should have been in [1, 1]\nprocessed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:xdp_devmap",
+      "kind": "attach",
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "unknown",
+      "why": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type"
+    },
+    {
+      "key": "attach:cgroup_inet_sock_release",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:xdp_cpumap",
+      "kind": "attach",
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "unknown",
+      "why": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type"
+    },
+    {
+      "key": "attach:sk_lookup",
+      "kind": "attach",
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:xdp",
+      "kind": "attach",
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:sk_skb_verdict",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:sk_reuseport_select",
+      "kind": "attach",
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "the program loads with the attach type, and not with a bogus one"
+    },
+    {
+      "key": "attach:sk_reuseport_select_or_migrate",
+      "kind": "attach",
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "the program loads with the attach type, and not with a bogus one"
+    },
+    {
+      "key": "attach:perf_event",
+      "kind": "attach",
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 22
+          }
+        }
+      ],
+      "state": "unknown",
+      "why": "BPF_PROG_ATTACH: invalid argument; not probed by loading"
+    },
+    {
+      "key": "attach:trace_kprobe_multi",
+      "kind": "attach",
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "unknown",
+      "why": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type"
+    },
+    {
+      "key": "attach:lsm_cgroup",
+      "kind": "attach",
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:struct_ops",
+      "kind": "attach",
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 22
+          }
+        }
+      ],
+      "state": "unknown",
+      "why": "BPF_PROG_ATTACH: invalid argument; not probed by loading"
+    },
+    {
+      "key": "attach:netfilter",
+      "kind": "attach",
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "the program loads with the attach type, and not with a bogus one"
+    },
+    {
+      "key": "attach:tcx_ingress",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:tcx_egress",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:trace_uprobe_multi",
+      "kind": "attach",
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "unknown",
+      "why": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type"
+    },
+    {
+      "key": "attach:cgroup_unix_connect",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:cgroup_unix_sendmsg",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:cgroup_unix_recvmsg",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "errno": 22,
+            "log": "0: R1=ctx() R10=fp0\n0: (b7) r0 = 0                        ; R0=0\n1: (95) exit\nAt program exit the register R0 has smin=0 smax=0 should have been in [1, 1]\nprocessed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:cgroup_unix_getpeername",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "errno": 22,
+            "log": "0: R1=ctx() R10=fp0\n0: (b7) r0 = 0                        ; R0=0\n1: (95) exit\nAt program exit the register R0 has smin=0 smax=0 should have been in [1, 1]\nprocessed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:cgroup_unix_getsockname",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "errno": 22,
+            "log": "0: R1=ctx() R10=fp0\n0: (b7) r0 = 0                        ; R0=0\n1: (95) exit\nAt program exit the register R0 has smin=0 smax=0 should have been in [1, 1]\nprocessed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:netkit_primary",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:netkit_peer",
+      "kind": "attach",
+      "params": {
+        "attach": "switch"
+      },
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:trace_kprobe_session",
+      "kind": "attach",
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "unknown",
+      "why": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type"
+    },
+    {
+      "key": "attach:trace_uprobe_session",
+      "kind": "attach",
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "load",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "bogus",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "unknown",
+      "why": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type"
+    },
+    {
+      "key": "attach:trace_fsession",
+      "kind": "attach",
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:trace_fentry_multi",
+      "kind": "attach",
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:trace_fexit_multi",
+      "kind": "attach",
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    },
+    {
+      "key": "attach:trace_fsession_multi",
+      "kind": "attach",
+      "obs": [
+        {
+          "name": "attach",
+          "obs": {
+            "errno": 9
+          }
+        }
+      ],
+      "state": "present",
+      "why": "BPF_PROG_ATTACH got as far as the descriptors: EBADF"
+    }
+  ]
+}

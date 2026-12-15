@@ -1,0 +1,502 @@
+{
+  "kernel": "4.19",
+  "release": "4.19.322",
+  "records": [
+    {
+      "key": "isa:jmp32",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "unknown opcode 16"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (15) if r0 == 0x0 goto pc+0\n2: (95) exit\nprocessed 3 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "invalid argument: unknown opcode 16"
+    },
+    {
+      "key": "isa:call_local",
+      "kind": "isa",
+      "params": {
+        "blocked": "without JIT|JIT.*(disabled|required)|not allowed for|not supported"
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "callee:\n frame1: R1=ctx(id=0,off=0,imm=0) R10=fp0,call_1\n3: (b7) r0 = 0\n4: (95) exit\nreturning from callee:\n frame1: R0_w=inv0 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_1\nto caller at 2:\n R0_w=inv0 R10=fp0,call_-1\n\nfrom 4 to 2: R0=inv0 R10=fp0,call_-1\n2: (95) exit\nprocessed 5 insns (limit 131072), stack depth 0+0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {}
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "isa:ldimm64_map_value",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "unrecognized bpf_ld_imm64 insn"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (18) r1 = 0xffff88803ccd7a00\n2: (b7) r0 = 0\n3: (95) exit\nprocessed 3 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "invalid argument: unrecognized bpf_ld_imm64 insn"
+    },
+    {
+      "key": "isa:call_kfunc",
+      "kind": "isa",
+      "params": {
+        "present": "(?i)btf|kernel function|kfunc|kernel func"
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "0: (b7) r0 = 0\n1: (85) call bpf_map_lookup_elem#1\nBPF_CALL uses reserved fields"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "invalid argument: BPF_CALL uses reserved fields"
+    },
+    {
+      "key": "isa:atomic_add32",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "0: (7a) *(u64 *)(r10 -8) = 0\n1: (b7) r0 = 0\n2: (b7) r2 = 1\n3: (c3) lock *(u32 *)(r10 -8) += r2\n4: (b7) r0 = 0\n5: (95) exit\nprocessed 6 insns (limit 131072), stack depth 8"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {}
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "isa:atomic_logic",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "BPF_STX uses reserved fields"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (7a) *(u64 *)(r10 -8) = 0\n1: (b7) r0 = 0\n2: (b7) r2 = 1\n3: (7b) *(u64 *)(r10 -8) = r2\n4: (b7) r0 = 0\n5: (95) exit\nprocessed 6 insns (limit 131072), stack depth 8"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "invalid argument: BPF_STX uses reserved fields"
+    },
+    {
+      "key": "isa:atomic_fetch",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "BPF_STX uses reserved fields"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (7a) *(u64 *)(r10 -8) = 0\n1: (b7) r0 = 0\n2: (b7) r2 = 1\n3: (7b) *(u64 *)(r10 -8) = r2\n4: (b7) r0 = 0\n5: (95) exit\nprocessed 6 insns (limit 131072), stack depth 8"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "invalid argument: BPF_STX uses reserved fields"
+    },
+    {
+      "key": "isa:atomic_xchg",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "BPF_STX uses reserved fields"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (7a) *(u64 *)(r10 -8) = 0\n1: (b7) r0 = 0\n2: (b7) r2 = 1\n3: (7b) *(u64 *)(r10 -8) = r2\n4: (b7) r0 = 0\n5: (95) exit\nprocessed 6 insns (limit 131072), stack depth 8"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "invalid argument: BPF_STX uses reserved fields"
+    },
+    {
+      "key": "isa:atomic_cmpxchg",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "BPF_STX uses reserved fields"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (7a) *(u64 *)(r10 -8) = 0\n1: (b7) r0 = 0\n2: (b7) r2 = 1\n3: (7b) *(u64 *)(r10 -8) = r2\n4: (b7) r0 = 0\n5: (95) exit\nprocessed 6 insns (limit 131072), stack depth 8"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "invalid argument: BPF_STX uses reserved fields"
+    },
+    {
+      "key": "isa:memsx",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "BPF_LDX uses reserved fields"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (7a) *(u64 *)(r10 -8) = 0\n1: (71) r2 = *(u8 *)(r10 -8)\n2: (b7) r0 = 0\n3: (95) exit\nprocessed 4 insns (limit 131072), stack depth 8"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "invalid argument: BPF_LDX uses reserved fields"
+    },
+    {
+      "key": "isa:sdiv",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "0: (b7) r0 = 6\n1: (37) r0 /= 2\nBPF_ALU uses reserved fields"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 6\n1: (37) r0 /= 2\n2: (95) exit\nprocessed 3 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "invalid argument: BPF_ALU uses reserved fields"
+    },
+    {
+      "key": "isa:movsx",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "0: (b7) r2 = 5\n1: (bf) r0 = r2\nBPF_MOV uses reserved fields"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r2 = 5\n1: (bf) r0 = r2\n2: (95) exit\nprocessed 3 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "invalid argument: BPF_MOV uses reserved fields"
+    },
+    {
+      "key": "isa:bswap",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "unknown opcode d7"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (dc) r0 = be64 r0\n2: (95) exit\nprocessed 3 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "invalid argument: unknown opcode d7"
+    },
+    {
+      "key": "isa:gotol",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "unknown opcode 06"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (15) if r0 == 0x1 goto pc+1\n2: (05) goto pc+1\n4: (95) exit\nprocessed 4 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "invalid argument: unknown opcode 06"
+    },
+    {
+      "key": "isa:ldimm64_func",
+      "kind": "isa",
+      "params": {
+        "blocked": "without JIT|JIT.*(disabled|required)|not allowed for|not supported"
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "unrecognized bpf_ld_imm64 insn"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "invalid argument: unrecognized bpf_ld_imm64 insn"
+    },
+    {
+      "key": "isa:may_goto",
+      "kind": "isa",
+      "params": {
+        "blocked": "without JIT|JIT.*(disabled|required)|not allowed for|not supported"
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "unknown opcode e5"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (05) goto pc+0\n2: (b7) r0 = 0\n3: (95) exit\nprocessed 4 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "invalid argument: unknown opcode e5"
+    },
+    {
+      "key": "isa:load_acquire",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "BPF_STX uses reserved fields"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (7a) *(u64 *)(r10 -8) = 0\n1: (79) r0 = *(u64 *)(r10 -8)\n2: (b7) r0 = 0\n3: (95) exit\nprocessed 4 insns (limit 131072), stack depth 8"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "invalid argument: BPF_STX uses reserved fields"
+    },
+    {
+      "key": "isa:store_release",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "BPF_STX uses reserved fields"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (7a) *(u64 *)(r10 -8) = 0\n1: (b7) r0 = 0\n2: (b7) r2 = 1\n3: (7b) *(u64 *)(r10 -8) = r2\n4: (b7) r0 = 0\n5: (95) exit\nprocessed 6 insns (limit 131072), stack depth 8"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "invalid argument: BPF_STX uses reserved fields"
+    },
+    {
+      "key": "isa:addr_space_cast",
+      "kind": "isa",
+      "params": {
+        "mapGated": "1"
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "map creation failed: invalid argument"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "errno": 22,
+            "log": "map creation failed: invalid argument"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "the map type it needs is absent: invalid argument: map creation failed: invalid argument"
+    },
+    {
+      "key": "isa:gotox",
+      "kind": "isa",
+      "params": {
+        "mapGated": "1"
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "map creation failed: invalid argument"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "errno": 22,
+            "log": "map creation failed: invalid argument"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "the map type it needs is absent: invalid argument: map creation failed: invalid argument"
+    },
+    {
+      "key": "isa:bounded_loops",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "back-edge from insn 2 to 1"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 3\n1: (17) r0 -= 1\n2: (65) if r0 s\u003e 0x0 goto pc+0\n3: (95) exit\nprocessed 4 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "invalid argument: back-edge from insn 2 to 1"
+    },
+    {
+      "key": "isa:callbacks",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "unrecognized bpf_ld_imm64 insn"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "invalid argument: unrecognized bpf_ld_imm64 insn"
+    }
+  ]
+}

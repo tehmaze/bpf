@@ -1,0 +1,262 @@
+//go:build linux
+
+package loadcheck_test
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/features"
+	"github.com/tehmaze/bpf/loadcheck"
+)
+
+// probeRun is the one run of loadcheck.Probe that the tests of a process
+// share: it takes a while, and every test wants the same answer.
+var probeRun struct {
+	once   sync.Once
+	set    *features.Set
+	report *loadcheck.ProbeReport
+	files  map[string][]byte
+	took   time.Duration
+	err    error
+}
+
+func runProbe(t *testing.T) (*features.Set, *loadcheck.ProbeReport) {
+	t.Helper()
+	needEBPF(t)
+	probeRun.once.Do(func() {
+		start := time.Now()
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+		defer cancel()
+		probeRun.set, probeRun.report, probeRun.files, probeRun.err = loadcheck.ProbeRecorded(ctx, loadcheck.ProbeOptions{
+			Skip: loadcheck.ProbeSeccomp | loadcheck.ProbeSyscalls,
+			Log:  testLogWriter{t},
+		})
+		probeRun.took = time.Since(start)
+		dumpProbe()
+	})
+	if probeRun.err != nil {
+		t.Fatalf("Probe: %v", probeRun.err)
+	}
+	return probeRun.set, probeRun.report
+}
+
+// testLogWriter writes the progress of Probe to the test log.
+type testLogWriter struct{ t *testing.T }
+
+func (w testLogWriter) Write(p []byte) (int, error) {
+	w.t.Log(strings.TrimRight(string(p), "\n"))
+	return len(p), nil
+}
+
+// dumpProbe writes the recordings, the set and the report to
+// $LOADCHECK_DUMP_LOGS/probe, where bpf-loadcheck run -dump-logs collects
+// them (see testdata/probe/gen.sh).
+func dumpProbe() {
+	dir := os.Getenv("LOADCHECK_DUMP_LOGS")
+	if dir == "" || probeRun.err != nil {
+		return
+	}
+	dir = filepath.Join(dir, "probe")
+	if os.MkdirAll(dir, 0o755) != nil {
+		return
+	}
+	for name, raw := range probeRun.files {
+		_ = os.WriteFile(filepath.Join(dir, name), raw, 0o644)
+	}
+	if raw, err := json.MarshalIndent(probeRun.set, "", "  "); err == nil {
+		_ = os.WriteFile(filepath.Join(dir, "set.json.txt"), raw, 0o644)
+	}
+	if raw, err := json.MarshalIndent(probeRun.report, "", "  "); err == nil {
+		_ = os.WriteFile(filepath.Join(dir, "report.json.txt"), raw, 0o644)
+	}
+}
+
+// An exception explains one difference between the probed set and
+// features.Mainline on a kernel series.
+type exception struct {
+	key     string
+	kernels []string // series, or "*"
+	probed  features.State
+	reason  string
+}
+
+func (e exception) covers(key, series string, probed features.State) bool {
+	return e.key == key && e.probed == probed && (slices.Contains(e.kernels, "*") || slices.Contains(e.kernels, series))
+}
+
+// loadExceptions reads features/testdata/mainline_exceptions.txt: one
+// exception per line, "key | kernels | probed state | reason", with #
+// comments and blank lines.
+func loadExceptions(t *testing.T) []exception {
+	t.Helper()
+	f, err := os.Open(repoPath("features", "testdata", "mainline_exceptions.txt"))
+	if err != nil {
+		t.Fatalf("exceptions: %v", err)
+	}
+	defer func() { _ = f.Close() }()
+	var out []exception
+	sc := bufio.NewScanner(f)
+	for n := 1; sc.Scan(); n++ {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		fields := strings.SplitN(line, "|", 4)
+		if len(fields) != 4 {
+			t.Fatalf("mainline_exceptions.txt:%d: want key | kernels | state | reason", n)
+		}
+		e := exception{key: strings.TrimSpace(fields[0]), reason: strings.TrimSpace(fields[3])}
+		for _, k := range strings.Split(fields[1], ",") {
+			e.kernels = append(e.kernels, strings.TrimSpace(k))
+		}
+		switch s := strings.TrimSpace(fields[2]); s {
+		case "present":
+			e.probed = features.Present
+		case "absent":
+			e.probed = features.Absent
+		case "unknown":
+			e.probed = features.Unknown
+		default:
+			t.Fatalf("mainline_exceptions.txt:%d: state %q", n, s)
+		}
+		if e.reason == "" {
+			t.Fatalf("mainline_exceptions.txt:%d: an exception needs a reason", n)
+		}
+		out = append(out, e)
+	}
+	return out
+}
+
+// compared reports whether a key of a difference is one the probe and the
+// mainline tables both speak of: the global categories. The per-type helper
+// and attach records have no mainline data, and the seccomp and system call
+// parts belong to another slice.
+func compared(key string) bool {
+	switch {
+	case strings.HasPrefix(key, "seccomp"), strings.HasPrefix(key, "syscall:"):
+		return false
+	case strings.HasPrefix(key, "helper:"), strings.HasPrefix(key, "attach:"):
+		return strings.Count(key, ":") == 1
+	case strings.HasPrefix(key, "limit:"):
+		return key == "limit:max_insns"
+	}
+	return true
+}
+
+// TestProbeMatchesMainline is oracle 3: on a mainline kernel, the probed set
+// equals features.Mainline of its series on every entry the mainline tables
+// cover. A difference is a failure unless mainline_exceptions.txt lists it
+// with a reason (a config option that the kernel image leaves out, a fix
+// that a stable series backported, a probe that cannot decide).
+func TestProbeMatchesMainline(t *testing.T) {
+	set, report := runProbe(t)
+	k := kernel()
+	series := fmt.Sprintf("%d.%d", k.Major, k.Minor)
+	t.Logf("kernel %s (%s): %d probes in %v", series, report.Release, len(report.Results), probeRun.took.Round(time.Second))
+
+	byState := map[features.State]int{}
+	for _, r := range report.Results {
+		byState[r.State]++
+	}
+	t.Logf("results: %d present, %d absent, %d unknown", byState[features.Present], byState[features.Absent], byState[features.Unknown])
+
+	mainline := features.Mainline(bpf.KernelVersion{Major: k.Major, Minor: k.Minor})
+	exceptions := loadExceptions(t)
+	used := make([]bool, len(exceptions))
+	explained, unexplained := 0, 0
+	for _, d := range set.Diff(mainline) {
+		if !compared(d.Key) || d.B == features.Unknown {
+			continue
+		}
+		matched := -1
+		for i, e := range exceptions {
+			if e.covers(d.Key, series, d.A) {
+				matched, used[i] = i, true
+				break
+			}
+		}
+		detail := ""
+		if r, ok := report.Result(d.Key); ok {
+			detail = fmt.Sprintf("errno %v: %s", r.Errno, r.Detail)
+		}
+		if note, ok := set.Notes()[d.Key]; ok && detail == "" {
+			detail = note
+		}
+		if matched >= 0 {
+			explained++
+			t.Logf("explained: %s: probe %v, mainline %v (%s)", d.Key, d.A, d.B, exceptions[matched].reason)
+			continue
+		}
+		unexplained++
+		t.Errorf("%s: probe says %v, mainline %v says %v (%s): add it to features/testdata/mainline_exceptions.txt with a reason, or fix the probe",
+			d.Key, d.A, series, d.B, detail)
+	}
+	for i, e := range exceptions {
+		if !used[i] && (slices.Contains(e.kernels, series) || slices.Contains(e.kernels, "*")) {
+			t.Logf("exception does not apply on %s: %s | %v", series, e.key, e.probed)
+		}
+	}
+	t.Logf("%d differences explained, %d not", explained, unexplained)
+}
+
+// TestProbeCanaries checks that an ID no kernel has comes out absent from
+// every category: a probe that cannot tell would say Unknown or Present.
+func TestProbeCanaries(t *testing.T) {
+	_, report := runProbe(t)
+	for _, key := range []string{"helper:99999", "map:9999", "prog:9999"} {
+		r, ok := report.Result(key)
+		switch {
+		case !ok:
+			t.Errorf("%s: no result", key)
+		case r.State != features.Absent:
+			t.Errorf("%s: %v (%s), want absent", key, r.State, r.Detail)
+		}
+	}
+}
+
+// TestProbeSetShape checks what Probe puts into the set besides the
+// features: the kernel it ran on and the notes for what it left Unknown.
+func TestProbeSetShape(t *testing.T) {
+	set, report := runProbe(t)
+	if set.Name() != "probe" || set.Release() != report.Release || set.Release() == "" {
+		t.Errorf("set %q, release %q, report release %q", set.Name(), set.Release(), report.Release)
+	}
+	if set.Kernel() != kernel() {
+		t.Errorf("kernel %v, running %v", set.Kernel(), kernel())
+	}
+	if _, ok := set.Mainline(); ok {
+		t.Error("a probed set claims to be a mainline one")
+	}
+	// A result that is Unknown has the reason in the notes.
+	for _, r := range report.Results {
+		if r.State != features.Unknown || strings.HasPrefix(r.Key, "helper:") && strings.Count(r.Key, ":") > 1 {
+			continue
+		}
+		if set.Notes()[r.Key] == "" {
+			t.Errorf("%s is unknown and has no note", r.Key)
+		}
+	}
+	// The set survives its own codec.
+	raw, err := json.Marshal(set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var back features.Set
+	if err := json.Unmarshal(raw, &back); err != nil {
+		t.Fatal(err)
+	}
+	if d := set.Diff(&back); len(d) != 0 {
+		t.Errorf("JSON round trip differs: %v", d[:min(5, len(d))])
+	}
+}

@@ -1,0 +1,445 @@
+{
+  "kernel": "4.19",
+  "release": "4.19.322",
+  "records": [
+    {
+      "key": "mapFlag:no_prealloc",
+      "kind": "mapflag",
+      "params": {
+        "mode": ""
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "mapFlag:no_common_lru",
+      "kind": "mapflag",
+      "params": {
+        "mode": ""
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "mapFlag:numa_node",
+      "kind": "mapflag",
+      "params": {
+        "mode": ""
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "mapFlag:rdonly",
+      "kind": "mapflag",
+      "params": {
+        "mode": ""
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "mapFlag:wronly",
+      "kind": "mapflag",
+      "params": {
+        "mode": ""
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "mapFlag:stack_build_id",
+      "kind": "mapflag",
+      "params": {
+        "mode": ""
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "mapFlag:zero_seed",
+      "kind": "mapflag",
+      "params": {
+        "mode": ""
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "map creation with the flag: invalid argument"
+    },
+    {
+      "key": "mapFlag:rdonly_prog",
+      "kind": "mapflag",
+      "params": {
+        "mode": ""
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "map creation with the flag: invalid argument"
+    },
+    {
+      "key": "mapFlag:wronly_prog",
+      "kind": "mapflag",
+      "params": {
+        "mode": ""
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "map creation with the flag: invalid argument"
+    },
+    {
+      "key": "mapFlag:clone",
+      "kind": "mapflag",
+      "params": {
+        "gateAbsent": "1",
+        "mode": "badfd"
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "errno": 22
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "the map type of the flag is absent"
+    },
+    {
+      "key": "mapFlag:mmapable",
+      "kind": "mapflag",
+      "params": {
+        "mode": ""
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "map creation with the flag: invalid argument"
+    },
+    {
+      "key": "mapFlag:preserve_elems",
+      "kind": "mapflag",
+      "params": {
+        "mode": ""
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "map creation with the flag: invalid argument"
+    },
+    {
+      "key": "mapFlag:inner_map",
+      "kind": "mapflag",
+      "params": {
+        "mode": ""
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "map creation with the flag: invalid argument"
+    },
+    {
+      "key": "mapFlag:link",
+      "kind": "mapflag",
+      "params": {
+        "gateAbsent": "1",
+        "mode": "structops"
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "errno": 22
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "the map type of the flag is absent"
+    },
+    {
+      "key": "mapFlag:vtype_btf_obj_fd",
+      "kind": "mapflag",
+      "params": {
+        "gateAbsent": "1",
+        "mode": "structops"
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 7
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "errno": 22
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "the map type of the flag is absent"
+    },
+    {
+      "key": "mapFlag:token_fd",
+      "kind": "mapflag",
+      "params": {
+        "mode": "badfd"
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 7
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "map creation with the flag: argument list too long"
+    },
+    {
+      "key": "mapFlag:segv_on_fault",
+      "kind": "mapflag",
+      "params": {
+        "gateAbsent": "1",
+        "mode": ""
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "errno": 22
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "the map type of the flag is absent"
+    },
+    {
+      "key": "mapFlag:no_user_conv",
+      "kind": "mapflag",
+      "params": {
+        "gateAbsent": "1",
+        "mode": ""
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "errno": 22
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "the map type of the flag is absent"
+    },
+    {
+      "key": "mapFlag:path_fd",
+      "kind": "objget",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "errno": 2
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "EINVAL: the flag is refused"
+    }
+  ]
+}

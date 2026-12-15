@@ -1,0 +1,445 @@
+{
+  "kernel": "7.3",
+  "release": "7.3.8",
+  "records": [
+    {
+      "key": "isa:jmp32",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "processed 3 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {}
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "isa:call_local",
+      "kind": "isa",
+      "params": {
+        "blocked": "without JIT|JIT.*(disabled|required)|not allowed for|not supported"
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "processed 5 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {}
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "isa:ldimm64_map_value",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "processed 3 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {}
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "isa:call_kfunc",
+      "kind": "isa",
+      "params": {
+        "present": "(?i)btf|kernel function|kfunc|kernel func"
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "kernel btf_id 1 is not a function\nprocessed 0 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "rejected, but the kernel knows the feature: invalid argument: processed 0 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+    },
+    {
+      "key": "isa:atomic_add32",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "processed 6 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {}
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "isa:atomic_logic",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "processed 6 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {}
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "isa:atomic_fetch",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "processed 6 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {}
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "isa:atomic_xchg",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "processed 6 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {}
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "isa:atomic_cmpxchg",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "processed 6 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {}
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "isa:memsx",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "processed 4 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {}
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "isa:sdiv",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "processed 3 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {}
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "isa:movsx",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "processed 3 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {}
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "isa:bswap",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "processed 3 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {}
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "isa:gotol",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "processed 4 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {}
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "isa:ldimm64_func",
+      "kind": "isa",
+      "params": {
+        "blocked": "without JIT|JIT.*(disabled|required)|not allowed for|not supported"
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "processed 3 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {}
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "isa:may_goto",
+      "kind": "isa",
+      "params": {
+        "blocked": "without JIT|JIT.*(disabled|required)|not allowed for|not supported"
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "processed 5 insns (limit 1000000) max_states_per_insn 0 total_states 1 peak_states 1 mark_read 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {}
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "isa:load_acquire",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "processed 4 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {}
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "isa:store_release",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "processed 6 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {}
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "isa:addr_space_cast",
+      "kind": "isa",
+      "params": {
+        "mapGated": "1"
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "processed 5 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {}
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "isa:gotox",
+      "kind": "isa",
+      "params": {
+        "mapGated": "1"
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "processed 5 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {}
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "isa:bounded_loops",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "processed 8 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {}
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "isa:callbacks",
+      "kind": "isa",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "processed 10 insns (limit 1000000) max_states_per_insn 0 total_states 1 peak_states 2 mark_read 0"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {}
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    }
+  ]
+}

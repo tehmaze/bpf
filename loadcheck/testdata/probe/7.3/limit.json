@@ -1,0 +1,35 @@
+{
+  "kernel": "7.3",
+  "release": "7.3.8",
+  "records": [
+    {
+      "key": "limit:max_insns",
+      "kind": "limit",
+      "obs": [
+        {
+          "name": "ctl",
+          "obs": {
+            "loaded": true,
+            "log": "processed 4096 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "plus1",
+          "obs": {
+            "loaded": true,
+            "log": "processed 4097 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "max",
+          "obs": {
+            "errno": 7
+          }
+        }
+      ],
+      "state": "present",
+      "value": 1000000,
+      "why": "a program of 4097 instructions loads"
+    }
+  ]
+}

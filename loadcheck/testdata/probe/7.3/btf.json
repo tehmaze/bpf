@@ -1,0 +1,386 @@
+{
+  "kernel": "7.3",
+  "release": "7.3.8",
+  "records": [
+    {
+      "key": "btf:int",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "btf:ptr",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "btf:array",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "btf:struct",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "btf:union",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "btf:enum",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "btf:fwd",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "btf:typedef",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "btf:volatile",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "btf:const",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "btf:restrict",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "btf:func",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "btf:func_proto",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "btf:var",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "btf:datasec",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "btf:float",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "btf:decl_tag",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "btf:type_tag",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "btf:enum64",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    }
+  ]
+}

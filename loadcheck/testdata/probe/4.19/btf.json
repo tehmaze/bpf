@@ -1,0 +1,394 @@
+{
+  "kernel": "4.19",
+  "release": "4.19.322",
+  "records": [
+    {
+      "key": "btf:int",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "btf:ptr",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "btf:array",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "btf:struct",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "btf:union",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "btf:enum",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "btf:fwd",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "btf:typedef",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "btf:volatile",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "btf:const",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "btf:restrict",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads"
+    },
+    {
+      "key": "btf:func",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "magic: 0xeb9f\nversion: 1\nflags: 0x0\nhdr_len: 24\ntype_off: 0\ntype_len: 40\nstr_off: 40\nstr_len: 7\nbtf_total_size: 71\n[1] INT int size=4 bits_offset=0 nr_bits=32 encoding=SIGNED\n[2] Invalid kind:13"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "BPF_BTF_LOAD: EINVAL"
+    },
+    {
+      "key": "btf:func_proto",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "magic: 0xeb9f\nversion: 1\nflags: 0x0\nhdr_len: 24\ntype_off: 0\ntype_len: 28\nstr_off: 28\nstr_len: 5\nbtf_total_size: 57\n[1] INT int size=4 bits_offset=0 nr_bits=32 encoding=SIGNED\n[2] Invalid kind:13"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "BPF_BTF_LOAD: EINVAL"
+    },
+    {
+      "key": "btf:var",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "magic: 0xeb9f\nversion: 1\nflags: 0x0\nhdr_len: 24\ntype_off: 0\ntype_len: 32\nstr_off: 32\nstr_len: 7\nbtf_total_size: 63\n[1] INT int size=4 bits_offset=0 nr_bits=32 encoding=SIGNED\n[2] Invalid kind:14"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "BPF_BTF_LOAD: EINVAL"
+    },
+    {
+      "key": "btf:datasec",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "magic: 0xeb9f\nversion: 1\nflags: 0x0\nhdr_len: 24\ntype_off: 0\ntype_len: 56\nstr_off: 56\nstr_len: 13\nbtf_total_size: 93\n[1] INT int size=4 bits_offset=0 nr_bits=32 encoding=SIGNED\n[2] Invalid kind:14"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "BPF_BTF_LOAD: EINVAL"
+    },
+    {
+      "key": "btf:float",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "magic: 0xeb9f\nversion: 1\nflags: 0x0\nhdr_len: 24\ntype_off: 0\ntype_len: 28\nstr_off: 28\nstr_len: 11\nbtf_total_size: 63\n[1] INT int size=4 bits_offset=0 nr_bits=32 encoding=SIGNED\n[2] Invalid btf_info:10000000"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "BPF_BTF_LOAD: EINVAL"
+    },
+    {
+      "key": "btf:decl_tag",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "magic: 0xeb9f\nversion: 1\nflags: 0x0\nhdr_len: 24\ntype_off: 0\ntype_len: 48\nstr_off: 48\nstr_len: 11\nbtf_total_size: 83\n[1] INT int size=4 bits_offset=0 nr_bits=32 encoding=SIGNED\n[2] Invalid kind:14"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "BPF_BTF_LOAD: EINVAL"
+    },
+    {
+      "key": "btf:type_tag",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "magic: 0xeb9f\nversion: 1\nflags: 0x0\nhdr_len: 24\ntype_off: 0\ntype_len: 40\nstr_off: 40\nstr_len: 9\nbtf_total_size: 73\n[1] INT int size=4 bits_offset=0 nr_bits=32 encoding=SIGNED\n[2] Invalid btf_info:12000000"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "BPF_BTF_LOAD: EINVAL"
+    },
+    {
+      "key": "btf:enum64",
+      "kind": "btf",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "magic: 0xeb9f\nversion: 1\nflags: 0x0\nhdr_len: 24\ntype_off: 0\ntype_len: 40\nstr_off: 40\nstr_len: 9\nbtf_total_size: 73\n[1] INT int size=4 bits_offset=0 nr_bits=32 encoding=SIGNED\n[2] Invalid btf_info:13000001"
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "BPF_BTF_LOAD: EINVAL"
+    }
+  ]
+}

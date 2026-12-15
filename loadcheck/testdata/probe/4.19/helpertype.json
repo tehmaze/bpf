@@ -1,0 +1,111 @@
+{
+  "kernel": "4.19",
+  "release": "4.19.322",
+  "records": [
+    {
+      "key": "helper:socket_filter:map_lookup_elem",
+      "kind": "helpertype",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 13,
+            "log": "0: (85) call bpf_X#1\nR1 type=ctx expected=map_ptr"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "the verifier checked the arguments: permission denied: R1 type=ctx expected=map_ptr",
+      "count": 80,
+      "keys": [
+        "helper:socket_filter:map_lookup_elem",
+        "helper:sched_cls:map_lookup_elem",
+        "helper:xdp:map_lookup_elem"
+      ]
+    },
+    {
+      "key": "helper:socket_filter:probe_read",
+      "kind": "helpertype",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 22,
+            "log": "0: (85) call bpf_X#1\nunknown func bpf_X#1"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "the program type cannot call it: invalid argument: unknown func bpf_probe_read#4",
+      "count": 1343,
+      "keys": [
+        "helper:socket_filter:probe_read",
+        "helper:sched_cls:probe_read",
+        "helper:xdp:probe_read"
+      ]
+    },
+    {
+      "key": "helper:kprobe:probe_read",
+      "kind": "helpertype",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 13,
+            "log": "0: (85) call bpf_X#1\nR1 type=ctx expected=fp"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "the verifier checked the arguments: permission denied: R1 type=ctx expected=fp",
+      "count": 40,
+      "keys": [
+        "helper:kprobe:probe_read",
+        "helper:tracepoint:probe_read",
+        "helper:perf_event:probe_read"
+      ]
+    },
+    {
+      "key": "helper:socket_filter:ktime_get_ns",
+      "kind": "helpertype",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true,
+            "log": "0: (85) call bpf_X#1\n1: (b7) r0 = 0\n2: (95) exit\nprocessed 3 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "loads",
+      "count": 135,
+      "keys": [
+        "helper:socket_filter:ktime_get_ns",
+        "helper:sched_cls:ktime_get_ns",
+        "helper:xdp:ktime_get_ns"
+      ]
+    },
+    {
+      "key": "helper:sched_cls:skb_store_bytes",
+      "kind": "helpertype",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 13,
+            "log": "0: (85) call bpf_X#1\nR2 !read_ok"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "the verifier checked the arguments: permission denied: R2 !read_ok",
+      "count": 145,
+      "keys": [
+        "helper:sched_cls:skb_store_bytes",
+        "helper:sk_skb:skb_store_bytes",
+        "helper:lwt_xmit:skb_store_bytes"
+      ]
+    }
+  ]
+}

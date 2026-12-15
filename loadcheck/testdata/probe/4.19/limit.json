@@ -1,0 +1,28 @@
+{
+  "kernel": "4.19",
+  "release": "4.19.322",
+  "records": [
+    {
+      "key": "limit:max_insns",
+      "kind": "limit",
+      "obs": [
+        {
+          "name": "ctl",
+          "obs": {
+            "loaded": true,
+            "log": "4085: (b7) r0 = 1\n4086: (b7) r0 = 1\n4087: (b7) r0 = 1\n4088: (b7) r0 = 1\n4089: (b7) r0 = 1\n4090: (b7) r0 = 1\n4091: (b7) r0 = 1\n4092: (b7) r0 = 1\n4093: (b7) r0 = 1\n4094: (b7) r0 = 1\n4095: (95) exit\nprocessed 4096 insns (limit 131072), stack depth 0"
+          }
+        },
+        {
+          "name": "plus1",
+          "obs": {
+            "errno": 7
+          }
+        }
+      ],
+      "state": "absent",
+      "value": 4096,
+      "why": "a program of 4097 instructions is too big"
+    }
+  ]
+}

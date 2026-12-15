@@ -1,0 +1,149 @@
+{
+  "kernel": "4.19",
+  "release": "4.19.322",
+  "records": [
+    {
+      "key": "helper:map_lookup_elem",
+      "kind": "helper",
+      "obs": [
+        {
+          "name": "socket_filter",
+          "obs": {
+            "errno": 13,
+            "log": "0: (85) call bpf_X#1\nR1 type=ctx expected=map_ptr"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "callable from socket_filter, the arguments are checked: permission denied: R1 type=ctx expected=map_ptr",
+      "count": 3,
+      "keys": [
+        "helper:map_lookup_elem",
+        "helper:map_update_elem",
+        "helper:map_delete_elem"
+      ]
+    },
+    {
+      "key": "helper:probe_read",
+      "kind": "helper",
+      "obs": [
+        {
+          "name": "socket_filter",
+          "obs": {
+            "errno": 22,
+            "log": "0: (85) call bpf_X#1\nunknown func bpf_X#1"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "known to the kernel, not callable from socket_filter: invalid argument: unknown func bpf_probe_read#4",
+      "count": 70,
+      "keys": [
+        "helper:probe_read",
+        "helper:skb_store_bytes",
+        "helper:l3_csum_replace"
+      ]
+    },
+    {
+      "key": "helper:ktime_get_ns",
+      "kind": "helper",
+      "obs": [
+        {
+          "name": "socket_filter",
+          "obs": {
+            "loaded": true,
+            "log": "0: (85) call bpf_X#1\n1: (b7) r0 = 0\n2: (95) exit\nprocessed 3 insns (limit 131072), stack depth 0"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "callable from socket_filter",
+      "count": 6,
+      "keys": [
+        "helper:ktime_get_ns",
+        "helper:get_prandom_u32",
+        "helper:get_smp_processor_id"
+      ]
+    },
+    {
+      "key": "helper:trace_printk",
+      "kind": "helper",
+      "obs": [
+        {
+          "name": "socket_filter",
+          "obs": {
+            "errno": 13,
+            "log": "0: (85) call bpf_X#1\nR1 type=ctx expected=fp"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "callable from socket_filter, the arguments are checked: permission denied: R1 type=ctx expected=fp",
+      "count": 1,
+      "keys": [
+        "helper:trace_printk"
+      ]
+    },
+    {
+      "key": "helper:tail_call",
+      "kind": "helper",
+      "obs": [
+        {
+          "name": "socket_filter",
+          "obs": {
+            "errno": 13,
+            "log": "0: (85) call bpf_X#1\nR2 !read_ok"
+          }
+        }
+      ],
+      "state": "present",
+      "why": "callable from socket_filter, the arguments are checked: permission denied: R2 !read_ok",
+      "count": 3,
+      "keys": [
+        "helper:tail_call",
+        "helper:skb_load_bytes",
+        "helper:skb_load_bytes_relative"
+      ]
+    },
+    {
+      "key": "helper:sk_lookup_tcp",
+      "kind": "helper",
+      "obs": [
+        {
+          "name": "socket_filter",
+          "obs": {
+            "errno": 22,
+            "log": "0: (85) call unknown#1\ninvalid func unknown#1"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "invalid func: invalid argument: invalid func unknown#84",
+      "count": 128,
+      "keys": [
+        "helper:sk_lookup_tcp",
+        "helper:sk_lookup_udp",
+        "helper:sk_release"
+      ]
+    },
+    {
+      "key": "helper:99999",
+      "kind": "helper",
+      "obs": [
+        {
+          "name": "socket_filter",
+          "obs": {
+            "errno": 22,
+            "log": "0: (85) call unknown#1\ninvalid func unknown#1"
+          }
+        }
+      ],
+      "state": "absent",
+      "why": "invalid func: invalid argument: invalid func unknown#99999",
+      "count": 1,
+      "keys": [
+        "helper:99999"
+      ]
+    }
+  ]
+}

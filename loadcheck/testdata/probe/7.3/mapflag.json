@@ -1,0 +1,440 @@
+{
+  "kernel": "7.3",
+  "release": "7.3.8",
+  "records": [
+    {
+      "key": "mapFlag:no_prealloc",
+      "kind": "mapflag",
+      "params": {
+        "mode": ""
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "mapFlag:no_common_lru",
+      "kind": "mapflag",
+      "params": {
+        "mode": ""
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "mapFlag:numa_node",
+      "kind": "mapflag",
+      "params": {
+        "mode": ""
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "mapFlag:rdonly",
+      "kind": "mapflag",
+      "params": {
+        "mode": ""
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "mapFlag:wronly",
+      "kind": "mapflag",
+      "params": {
+        "mode": ""
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "mapFlag:stack_build_id",
+      "kind": "mapflag",
+      "params": {
+        "mode": ""
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "mapFlag:zero_seed",
+      "kind": "mapflag",
+      "params": {
+        "mode": ""
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "mapFlag:rdonly_prog",
+      "kind": "mapflag",
+      "params": {
+        "mode": ""
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "mapFlag:wronly_prog",
+      "kind": "mapflag",
+      "params": {
+        "mode": ""
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "mapFlag:clone",
+      "kind": "mapflag",
+      "params": {
+        "mode": "badfd"
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "errno": 9
+          }
+        }
+      ],
+      "state": "present",
+      "why": "EBADF: past the checks of the type, at the invalid descriptor"
+    },
+    {
+      "key": "mapFlag:mmapable",
+      "kind": "mapflag",
+      "params": {
+        "mode": ""
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "mapFlag:preserve_elems",
+      "kind": "mapflag",
+      "params": {
+        "mode": ""
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "mapFlag:inner_map",
+      "kind": "mapflag",
+      "params": {
+        "mode": ""
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "mapFlag:link",
+      "kind": "mapflag",
+      "params": {
+        "mode": "structops"
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 524
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "errno": 524
+          }
+        }
+      ],
+      "state": "present",
+      "why": "errno 524: the type is there, the BTF value type is not"
+    },
+    {
+      "key": "mapFlag:vtype_btf_obj_fd",
+      "kind": "mapflag",
+      "params": {
+        "mode": "structops"
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "errno": 524
+          }
+        }
+      ],
+      "state": "present",
+      "why": "bad file descriptor: the type is there, the BTF value type is not"
+    },
+    {
+      "key": "mapFlag:token_fd",
+      "kind": "mapflag",
+      "params": {
+        "mode": "badfd"
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "EBADF: past the checks of the type, at the invalid descriptor"
+    },
+    {
+      "key": "mapFlag:segv_on_fault",
+      "kind": "mapflag",
+      "params": {
+        "mode": ""
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "mapFlag:no_user_conv",
+      "kind": "mapflag",
+      "params": {
+        "mode": ""
+      },
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "loaded": true
+          }
+        }
+      ],
+      "state": "present",
+      "why": "created"
+    },
+    {
+      "key": "mapFlag:path_fd",
+      "kind": "objget",
+      "obs": [
+        {
+          "name": "probe",
+          "obs": {
+            "errno": 9
+          }
+        },
+        {
+          "name": "control",
+          "obs": {
+            "errno": 2
+          }
+        }
+      ],
+      "state": "present",
+      "why": "EBADF: the flag is understood"
+    }
+  ]
+}

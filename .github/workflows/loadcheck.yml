@@ -4,6 +4,10 @@ name: loadcheck
 # tests in it, to see whether the real kernel accepts the programs this
 # library produces. Slow and network-heavy, so it is not part of ci.yml: it
 # runs on demand and weekly. "make loadcheck-matrix" reproduces it locally.
+#
+# It also builds the Linux verifier selftest corpus (GPL-2.0, so never
+# committed; see internal/selftests/README.md), compares the pure-Go verifier
+# with it in the build job, and mounts it in every guest kernel.
 
 on:
   workflow_dispatch:
@@ -21,7 +25,8 @@ concurrency:
 
 jobs:
   build:
-    # Builds the three binaries once; the kernel jobs only download them.
+    # Builds the three binaries and the selftest corpus once; the kernel jobs
+    # only download them.
     runs-on: ubuntu-latest
     outputs:
       kernels: ${{ steps.kernels.outputs.kernels }}
@@ -40,6 +45,33 @@ jobs:
         run: make deps
       - name: Build the tools and the test binary
         run: make build/bpf-loadcheck build/bpf-loadcheck-init build/loadcheck.test
+      # build.sh keeps the kernel checkout, the generated headers and vmlinux.h
+      # in its output directory and skips the fetch when they match the pinned
+      # commit, so the whole directory is cached. The key covers everything the
+      # build depends on; the compile itself always reruns.
+      - name: Cache the selftest build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/bpf-selftests
+          key: selftests-${{ hashFiles('internal/selftests/build.sh', 'internal/selftests/Dockerfile', 'internal/vmrun/kernels.txt') }}
+      # A corpus failure (network, registry) must not stop the loadcheck run
+      # itself: the later steps and the kernel jobs work without the corpus.
+      - name: Build the selftest corpus
+        id: corpus
+        continue-on-error: true
+        run: make corpus
+      - name: Compare the pure-Go verifier with the corpus
+        if: steps.corpus.outcome == 'success'
+        run: |
+          set -o pipefail
+          export SELFTESTS_RESULTS="$PWD/build/selftests-results.jsonl"
+          make corpus-test 2>&1 | tee build/corpus-test.txt
+          {
+            echo '### Selftest corpus, pure-Go verifier'
+            echo '```'
+            sed -n '/corpus_test.go:[0-9]*:/,/^--- /p' build/corpus-test.txt | sed '1d;$d' | sed 's/^        //'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: List the pinned kernels
         id: kernels
         run: |
@@ -55,6 +87,24 @@ jobs:
             build/loadcheck.test
           if-no-files-found: error
           retention-days: 1
+      # The objects are GPL-2.0 build artifacts: short retention, never
+      # published anywhere but this run.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.corpus.outcome == 'success'
+        with:
+          name: selftests-corpus
+          path: build/selftests/
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.corpus.outcome == 'success'
+        with:
+          name: selftests-corpus-test
+          path: |
+            build/corpus-test.txt
+            build/selftests-results.jsonl
+          if-no-files-found: warn
+          retention-days: 14
 
   kernel:
     needs: build
@@ -72,6 +122,12 @@ jobs:
         with:
           name: loadcheck-bin
           path: build
+      - name: Download the selftest corpus
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: selftests-corpus
+          path: build/selftests
       - name: Install qemu
         run: |
           sudo apt-get update
@@ -94,10 +150,13 @@ jobs:
       - name: Run loadcheck in the VM
         run: |
           chmod +x build/bpf-loadcheck build/bpf-loadcheck-init build/loadcheck.test
+          # The corpus is mounted at /src/build/selftests when it was built.
+          corpus=""
+          if [ -d build/selftests ]; then corpus="-data build/selftests"; fi
           build/bpf-loadcheck run -kernel "${{ matrix.kernel }}" -accel kvm \
             -cache ~/.cache/bpf-loadcheck -out results \
             -test-binary build/loadcheck.test -init-binary build/bpf-loadcheck-init \
-            -data cbpf/testdata -data seccomp/testdata/libseccomp -data seccomp/testdata/kernel -data loadcheck/testdata/logs \
+            -data cbpf/testdata -data seccomp/testdata/libseccomp -data seccomp/testdata/kernel -data loadcheck/testdata/logs $corpus \
             -workdir /src/loadcheck -env LOADCHECK_ROOT=/src \
             -- -test.v -test.short
       - name: Upload results
@@ -130,11 +189,13 @@ jobs:
           set +e -o pipefail
           build/bpf-loadcheck matrix -results results | tee matrix.txt
           status=${PIPESTATUS[0]}
-          { echo '```'; cat matrix.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          build/bpf-loadcheck matrix -results results -format markdown -fail-disagreements=false -fail-tests=false >> "$GITHUB_STEP_SUMMARY"
           exit $status
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: loadcheck-matrix
-          path: matrix.txt
+          path: |
+            matrix.txt
+            results/
           if-no-files-found: ignore

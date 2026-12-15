@@ -95,9 +95,40 @@ type Record struct {
 	Detail string
 }
 
-// ParseRecords reads the JSON lines of a loadcheck results file.
+// ParseRecords reads the JSON lines of a loadcheck results file. The records
+// of the selftest corpus are not checks of the matrix and are left out; see
+// [ParseCorpus].
 func ParseRecords(r io.Reader) ([]Record, error) {
 	recs, err := loadcheck.ReadRecords(r)
+	checks, _ := splitCorpus(recs)
+	out, cerr := convertRecords(checks)
+	if err == nil {
+		err = cerr
+	}
+	return out, err
+}
+
+// ParseCorpus reads the JSON lines of a loadcheck results file and returns
+// the records of the selftest corpus (suite "selftests").
+func ParseCorpus(r io.Reader) ([]loadcheck.Record, error) {
+	recs, err := loadcheck.ReadRecords(r)
+	_, corpus := splitCorpus(recs)
+	return corpus, err
+}
+
+// splitCorpus separates the records of the selftest corpus from the others.
+func splitCorpus(recs []loadcheck.Record) (checks, corpus []loadcheck.Record) {
+	for _, r := range recs {
+		if r.Suite == loadcheck.SuiteSelftests {
+			corpus = append(corpus, r)
+		} else {
+			checks = append(checks, r)
+		}
+	}
+	return checks, corpus
+}
+
+func convertRecords(recs []loadcheck.Record) ([]Record, error) {
 	out := make([]Record, 0, len(recs))
 	for _, lr := range recs {
 		rec := Record{
@@ -131,7 +162,7 @@ func ParseRecords(r io.Reader) ([]Record, error) {
 		}
 		out = append(out, rec)
 	}
-	return out, err
+	return out, nil
 }
 
 // RunSummary is what bpf-loadcheck run records about one VM run, next to the
@@ -201,6 +232,10 @@ type KernelRun struct {
 	Series  string
 	Summary *RunSummary // nil if no summary file was found
 	Records []Record
+
+	// Corpus are the records of the selftest corpus, which have a table of
+	// their own (see [CorpusOf]).
+	Corpus []loadcheck.Record
 }
 
 // Release is the best known kernel version: the guest's, else the series.
@@ -211,6 +246,11 @@ func (k KernelRun) Release() string {
 	for _, r := range k.Records {
 		if r.Kernel != "" {
 			return r.Kernel
+		}
+	}
+	for _, r := range k.Corpus {
+		if r.Release != "" {
+			return r.Release
 		}
 	}
 	return k.Series
@@ -270,6 +310,12 @@ func (m Matrix) EmptyRuns() []KernelRun {
 		conclusive := false
 		for _, r := range k.Records {
 			if r.Result != Skipped {
+				conclusive = true
+				break
+			}
+		}
+		for _, r := range k.Corpus {
+			if r.Verdict != loadcheck.VerdictInconclusive {
 				conclusive = true
 				break
 			}
@@ -448,7 +494,7 @@ func (m Matrix) Write(w io.Writer, all bool) error {
 	if hidden > 0 {
 		_, _ = fmt.Fprintf(w, "%d check(s) without a prediction behave the same on every kernel (matrix -all lists them)\n", hidden)
 	}
-	if len(m.Rows) == 0 {
+	if len(m.Rows) == 0 && !m.hasCorpus() {
 		_, _ = fmt.Fprintln(w, "no check results found")
 	}
 	for _, k := range m.Kernels {
@@ -465,7 +511,17 @@ func (m Matrix) Write(w io.Writer, all bool) error {
 		}
 	}
 	m.writeBoundaries(w)
+	m.writeCorpus(w)
 	return nil
+}
+
+func (m Matrix) hasCorpus() bool {
+	for _, k := range m.Kernels {
+		if len(k.Corpus) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // writeBoundaries reports, for every feature with a prediction, where the
@@ -530,12 +586,18 @@ func LoadDir(dir string) ([]KernelRun, error) {
 		if err != nil {
 			return nil, err
 		}
-		recs, err := ParseRecords(fh)
+		lrs, err := loadcheck.ReadRecords(fh)
 		_ = fh.Close()
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", f, err)
 		}
-		get(strings.TrimSuffix(filepath.Base(f), ".jsonl")).Records = recs
+		checks, corpus := splitCorpus(lrs)
+		recs, err := convertRecords(checks)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", f, err)
+		}
+		k := get(strings.TrimSuffix(filepath.Base(f), ".jsonl"))
+		k.Records, k.Corpus = recs, corpus
 	}
 	for _, f := range sums {
 		raw, err := os.ReadFile(f)

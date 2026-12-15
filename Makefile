@@ -5,7 +5,7 @@ COVER_FLOOR ?= 90.0
 FUZZTIME    ?= 30s
 
 .PHONY: ci deps build vet lint test cover cover-check loadcheck-host test-32bit cross vuln fuzz fixtures bench \
-	loadcheck loadcheck-matrix loadcheck-refresh loadcheck-clean
+	loadcheck loadcheck-matrix loadcheck-refresh loadcheck-clean corpus corpus-test
 
 ci: build vet lint test cover-check test-32bit cross vuln
 
@@ -102,6 +102,11 @@ bench:
 #   make loadcheck KERNEL=6.1     run the loadcheck tests in one kernel (KERNEL=4.19,6.1 for several)
 #   make loadcheck-matrix         run them in every pinned kernel, then aggregate
 #   make loadcheck-refresh        re-pin the kernel images (needs network)
+#   make corpus                   build the Linux verifier selftests into build/selftests (needs docker and network)
+#   make corpus-test              compare the pure-Go verifier and interpreter with that corpus
+#
+# When build/selftests exists, the loadcheck targets also mount it in the guest
+# (at /src/build/selftests), where the loadcheck tests pick it up.
 #
 # On Linux qemu runs directly (KVM if /dev/kvm is usable, else software
 # emulation); on macOS it runs in a docker container, without KVM, so
@@ -148,6 +153,7 @@ build/loadcheck.test:
 # The loadcheck tests read fixtures from the repository (LOADCHECK_ROOT).
 LOADCHECK_FLAGS = -test-binary $(LOADCHECK_TEST) -init-binary build/bpf-loadcheck-init -out $(LOADCHECK_OUT) \
 	-data cbpf/testdata -data seccomp/testdata/libseccomp -data seccomp/testdata/kernel -data loadcheck/testdata/logs \
+	$(if $(wildcard build/selftests),-data build/selftests) \
 	-workdir /src/loadcheck -env LOADCHECK_ROOT=/src
 
 loadcheck: build/bpf-loadcheck build/bpf-loadcheck-init $(LOADCHECK_TEST) loadcheck-tools
@@ -165,3 +171,23 @@ loadcheck-refresh:
 
 loadcheck-clean:
 	rm -rf build
+
+# --- Verifier selftest corpus ------------------------------------------------
+#
+# The selftests are GPL-2.0, so they are compiled on demand and never committed.
+# The build (sources, headers, vmlinux.h) is cached in SELFTESTS_CACHE, outside
+# build/, so loadcheck-clean does not force a refetch; only the objects and the
+# BUILD.txt and SOURCES.txt records are staged into build/selftests.
+
+SELFTESTS_CACHE ?= $(HOME)/.cache/bpf-selftests/v7.3
+
+corpus:
+	sh internal/selftests/build.sh "$(SELFTESTS_CACHE)"
+	rm -rf build/selftests
+	mkdir -p build/selftests
+	cp "$(SELFTESTS_CACHE)"/*.bpf.o "$(SELFTESTS_CACHE)"/BUILD.txt "$(SELFTESTS_CACHE)"/SOURCES.txt build/selftests/
+
+# go test runs in the package directory, hence the absolute path. Set
+# SELFTESTS_RESULTS=/abs/file to also write one JSON line per case.
+corpus-test:
+	BPF_SELFTESTS_DIR="$(CURDIR)/build/selftests" go test -run TestCorpus -v ./internal/selftests/

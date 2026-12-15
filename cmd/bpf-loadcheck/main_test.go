@@ -95,6 +95,26 @@ func TestMatrixExitCodes(t *testing.T) {
 	}
 }
 
+func TestMatrixFormat(t *testing.T) {
+	dir := t.TempDir()
+	writeResults(t, dir, "6.18", "6.18.2",
+		`{"suite":"isa","feature":"jmp32","since":"5.1","loaded":true}`+"\n"+
+			`{"suite":"selftests","feature":"a.o:f","kernel":"6.18","loaded":true,"verdict":"present","expected":"absent","agree":false,"selftest":{"file":"a.o","func":"f"}}`+"\n", 0)
+	code, out, _ := cli(t, "matrix", "-results", dir, "-format", "markdown")
+	if code != exitOK || !strings.Contains(out, "| check | since | 6.18 |") || !strings.Contains(out, "### Selftest corpus") ||
+		!strings.Contains(out, "- `a.o:f` [verdict]") {
+		t.Errorf("markdown: exit %d\n%s", code, out)
+	}
+	// Disagreements with the corpus are data: the exit status stays 0.
+	code, out, _ = cli(t, "matrix", "-results", dir)
+	if code != exitOK || !strings.Contains(out, "SELFTEST CORPUS") || strings.Contains(out, "###") {
+		t.Errorf("text: exit %d\n%s", code, out)
+	}
+	if code, _, e := cli(t, "matrix", "-results", dir, "-format", "html"); code != exitUsage || !strings.Contains(e, "-format") {
+		t.Errorf("bad format: exit %d, %s", code, e)
+	}
+}
+
 // TestRunEndToEnd drives "run" with a fake qemu and a pre-seeded kernel
 // cache, so no network and no virtual machine are involved.
 func TestRunEndToEnd(t *testing.T) {
@@ -263,5 +283,13 @@ func TestSaveDump(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "loadcheck-results.jsonl")); err == nil {
 		t.Error("the results file was saved as a log")
+	}
+}
+
+func TestGuestEnv(t *testing.T) {
+	env := guestEnv([]string{"A=b"})
+	want := []string{"LOADCHECK_RESULTS=" + guestResults, "LOADCHECK_DISPOSABLE_KERNEL=1", "A=b"}
+	if strings.Join(env, " ") != strings.Join(want, " ") {
+		t.Errorf("guestEnv = %v, want %v", env, want)
 	}
 }

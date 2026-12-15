@@ -47,6 +47,13 @@ func kernel() bpf.KernelVersion {
 // the record is a disagreement.
 func record(t testing.TB, r loadcheck.Record) (disagree bool) {
 	t.Helper()
+	return emit(t, r, true)
+}
+
+// emit is record, with the choice of logging the line: the corpus writes
+// more than a thousand records and logs only the interesting ones.
+func emit(t testing.TB, r loadcheck.Record, verbose bool) (disagree bool) {
+	t.Helper()
 	k, rel := loadcheck.RunningKernel()
 	r.Kernel, r.Release = k.String(), rel
 	if r.Errno != 0 && r.ErrnoName == "" {
@@ -55,7 +62,9 @@ func record(t testing.TB, r loadcheck.Record) (disagree bool) {
 	r.Compare()
 	recMu.Lock()
 	defer recMu.Unlock()
-	t.Logf("%s %s: %s", r.Suite, r.Feature, describe(r))
+	if verbose {
+		t.Logf("%s %s: %s", r.Suite, r.Feature, describe(r))
+	}
 	if path := os.Getenv("LOADCHECK_RESULTS"); path != "" {
 		recOpen.Do(func() {
 			f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)

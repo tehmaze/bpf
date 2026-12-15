@@ -134,7 +134,12 @@ func cmdMatrix(args []string, stdout, stderr io.Writer) int {
 	failDis := fs.Bool("fail-disagreements", true, "exit non-zero if a check disagrees with its predicted since")
 	all := fs.Bool("all", false, "list every check, not only those with a prediction or differing results")
 	failTests := fs.Bool("fail-tests", true, "exit non-zero if a test binary failed on any kernel")
+	format := fs.String("format", "text", "output format: text or markdown (for a GitHub job summary)")
 	if err := fs.Parse(args); err != nil {
+		return exitUsage
+	}
+	if *format != "text" && *format != "markdown" {
+		_, _ = fmt.Fprintf(stderr, "bpf-loadcheck: unknown -format %q (want text or markdown)\n", *format)
 		return exitUsage
 	}
 	runs, err := vmrun.LoadDir(*dir)
@@ -147,7 +152,11 @@ func cmdMatrix(args []string, stdout, stderr io.Writer) int {
 		return exitUsage
 	}
 	m := vmrun.Aggregate(runs)
-	if err := m.Write(stdout, *all); err != nil {
+	write := m.Write
+	if *format == "markdown" {
+		write = m.WriteMarkdown
+	}
+	if err := write(stdout, *all); err != nil {
 		_, _ = fmt.Fprintln(stderr, "bpf-loadcheck:", err)
 		return exitUsage
 	}
@@ -259,6 +268,9 @@ func parseMounts(specs []string) ([]vmrun.Mount, error) {
 }
 
 func cmdRun(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	if code, ok := runProfiles(ctx, args, stdout, stderr); ok {
+		return code
+	}
 	o, code := parseRun(args, stderr)
 	if o == nil {
 		return code
@@ -339,6 +351,14 @@ func cmdRun(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	return exitOK
 }
 
+// guestEnv is the environment of the test binary in the guest: where to write
+// the results, and the promise that the kernel is disposable, which the
+// selftest corpus (it can crash a kernel) insists on, followed by the
+// variables the user asked for.
+func guestEnv(extra []string) []string {
+	return append([]string{"LOADCHECK_RESULTS=" + guestResults, "LOADCHECK_DISPOSABLE_KERNEL=1"}, extra...)
+}
+
 func runOne(ctx context.Context, o *runOpts, k vmrun.Kernel, vmlinuz string, stderr io.Writer) vmrun.RunSummary {
 	sum := vmrun.RunSummary{Series: k.Version, Tag: k.Tag}
 	mounts, _ := parseMounts(o.data) // checked when the flags were parsed
@@ -348,7 +368,7 @@ func runOne(ctx context.Context, o *runOpts, k vmrun.Kernel, vmlinuz string, std
 		InitBinary: o.initBinary,
 		TestBinary: o.testBinary,
 		Args:       o.args,
-		Env:        append([]string{"LOADCHECK_RESULTS=" + guestResults}, o.env...),
+		Env:        guestEnv(o.env),
 		Dir:        o.workdir,
 		Data:       mounts,
 		Files:      []string{guestResults},

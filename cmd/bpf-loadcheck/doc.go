@@ -35,6 +35,9 @@
 //   - -kernel series: kernel series to boot, such as 6.1 (repeatable or comma
 //     separated).
 //   - -all: boot every pinned kernel.
+//   - -profile name: boot a distro kernel profile instead, such as rhel-9.4,
+//     from the cache that bpf-distro fetch fills (repeatable or comma
+//     separated; replaces -kernel and -all).
 //   - -test-binary path: the test binary to run in the guest (required).
 //   - -init-binary path: the guest init binary. The default is built from
 //     cmd/bpf-loadcheck-init.
@@ -59,6 +62,10 @@
 //     LOADCHECK_DUMP_LOGS.
 //   - -v: stream the guest console.
 //
+// The test binary runs with LOADCHECK_DISPOSABLE_KERNEL=1 in its environment,
+// the promise that the kernel can be lost, which the selftest corpus of
+// package loadcheck requires.
+//
 // # Matrix
 //
 // The matrix command reads the <series>.jsonl and <series>.json files that run
@@ -71,6 +78,19 @@
 //     (default true).
 //   - -all: list every check, not only those with a prediction or differing
 //     results.
+//   - -format text|markdown: the output format (default text). Markdown is
+//     meant for a GitHub job summary ($GITHUB_STEP_SUMMARY).
+//
+// When the results hold records of the selftest corpus (see "Selftest
+// corpus" in package loadcheck), the matrix ends with a table of them, one
+// row per kernel and a total: the cases, how many the kernel loaded and
+// rejected, how many could not be put to the verifier (a program type, map
+// type or flag that the release lacks), and how often the kernel agrees with
+// the annotations (verdict, verifier messages, return value) and with this
+// module's verifier and interpreter. It lists the disagreements on the 7.3
+// kernel, the release the corpus is built from, or on the newest one without
+// it. Disagreements in the corpus are
+// data: they never change the exit status.
 //
 // # Refresh
 //

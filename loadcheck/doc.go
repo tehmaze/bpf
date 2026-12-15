@@ -9,6 +9,9 @@
 //   - [LoadEBPF] loads an eBPF program with bpf(BPF_PROG_LOAD), creating the
 //     maps it uses first. It returns the verifier's log, which [ParseLog]
 //     turns into the failing instruction and message.
+//   - [LoadProgram] does the same and keeps the program open, so that
+//     [Program.TestRun] can run it with BPF_PROG_TEST_RUN and
+//     [Program.UpdateMap] can seed its maps.
 //   - [LoadSocketFilter] attaches a classic program to a socket with
 //     SO_ATTACH_FILTER.
 //   - [LoadSeccomp] installs a classic program as a seccomp filter, in a child
@@ -37,9 +40,10 @@
 // # What it does
 //
 // Every call opens what it needs and closes it again, so nothing stays loaded
-// or attached. A program the kernel refuses is a normal [Result] with Loaded
+// or attached; [LoadProgram] is the exception, which hands the program to the
+// caller to close. A program the kernel refuses is a normal [Result] with Loaded
 // false, the errno and, for eBPF, the log. The error return is for failures of
-// the harness: no privilege, ENOSYS, a map that cannot be created.
+// the harness: no privilege, ENOSYS, a map that cannot be created (a [MapError]).
 //
 // [LoadSeccomp] cannot undo a filter, so it re-executes the current binary
 // (/proc/self/exe) with an environment marker. An init function in this
@@ -102,4 +106,43 @@
 // loadcheck/testdata). They look for them under the directory named by
 // LOADCHECK_ROOT, by default the parent of the working directory, which is
 // right for go test in the package directory.
+//
+// # Selftest corpus
+//
+// TestSelftestCorpus runs the programs of the kernel's verifier selftests
+// (internal/selftests, compiled objects in build/selftests, or the directory
+// named by BPF_SELFTESTS_DIR; without either the test skips) through
+// [LoadProgram] the way the kernel's test_loader does in privileged mode:
+// with the program type, attach type and flags of the section and tags, the
+// log level of __log_level, and the maps of the object. It records, per
+// program, a [Record] of suite [SuiteSelftests] with the kernel's verdict
+// against the annotation (__success, __failure), whether the verifier log
+// matches the __msg patterns, whether ebpf.Verify agrees with the kernel, and,
+// for programs with a __retval, the return value of BPF_PROG_TEST_RUN (64
+// zero bytes in, one repetition, a struct __sk_buff context for
+// __linear_size) against the annotation and this module's interpreter. A
+// disagreement is data and does not fail the test; only a failure of the
+// harness does.
+//
+// The programs are loaded with the BTF of their object and the func_info and
+// line_info of the function, which the verifier needs for some checks (LD_ABS
+// in a subprogram, argument tags). As libbpf does, the harness fills in the
+// sizes and offsets of the data sections that the compiler leaves at zero,
+// and it treats the BTF as optional: a kernel that refuses it judges the
+// program without, and [Result.BTF] says so.
+//
+// The corpus finds kernel bugs: some programs crash some releases (an oops in
+// the verifier). The test therefore runs only where the environment variable
+// LOADCHECK_DISPOSABLE_KERNEL is 1, which bpf-loadcheck run sets in its
+// virtual machines, and skips everywhere else, the host runs included.
+// BPF_SELFTESTS_RUN, a regular expression, limits the run to the cases whose
+// "file:function" name matches.
+//
+// A rejection says nothing about the verifier when the release lacks the
+// program type, attach type, flag or map type, when a map cannot be created,
+// or when the program needs what the harness does not provide (an attach
+// target in the kernel's BTF, the BTF of a map value). Those records are
+// inconclusive and carry a Reason such as [ReasonProgType]. Programs that the
+// corpus loader skips (CO-RE, kfuncs, global data) get an inconclusive record
+// whose Reason starts with [ReasonSkipPrefix].
 package loadcheck

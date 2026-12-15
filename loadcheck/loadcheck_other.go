@@ -15,6 +15,32 @@ func LoadEBPF(spec ProgramSpec, opts ...Option) (Result, error) {
 	return Result{}, ErrUnsupportedOS
 }
 
+// LoadProgram always returns [ErrUnsupportedOS] on this operating system.
+func LoadProgram(spec ProgramSpec, opts ...Option) (*Program, Result, error) {
+	return nil, Result{}, ErrUnsupportedOS
+}
+
+// Close does nothing on this operating system; no Program exists.
+func (p *Program) Close() error {
+	if p != nil {
+		p.fd, p.maps = -1, nil
+	}
+	return nil
+}
+
+// UpdateMap always returns [ErrUnsupportedOS] on this operating system.
+func (p *Program) UpdateMap(i int, key, value []byte) error { return ErrUnsupportedOS }
+
+// TestRun always returns [ErrUnsupportedOS] on this operating system.
+func (p *Program) TestRun(data []byte, repeat int) (retval uint32, err error) {
+	return 0, ErrUnsupportedOS
+}
+
+// TestRunWith always returns [ErrUnsupportedOS] on this operating system.
+func (p *Program) TestRunWith(opts TestRunOptions) (retval uint32, err error) {
+	return 0, ErrUnsupportedOS
+}
+
 // LoadSocketFilter always returns [ErrUnsupportedOS] on this operating system.
 func LoadSocketFilter(prog []cbpf.RawInstruction) (Result, error) {
 	return Result{}, ErrUnsupportedOS

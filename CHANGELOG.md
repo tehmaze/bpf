@@ -9,6 +9,22 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Package `seccomp`: `Policy.MarshalDocker` writes a Docker (moby) profile
+  that `ParseDocker` reads back, with `Rule.Arches` as `includes.arches` or
+  `excludes.arches`. The containers-common dialect of Podman and CRI-O is
+  supported by `DockerOptions.ContainersCommon` (errno names in `errno` and
+  `defaultErrno`, no `minKernel`, capability conditions skipped when no
+  capabilities are given) and `Policy.MarshalDockerWith`. `MoreRestrictive`
+  orders actions as a policy does.
+- Package `seccomp/yamlprofile` (new; the only package that needs the YAML
+  module go.yaml.in/yaml/v3): `ParseSPO`, `ParseSPOAll` and `MarshalSPO` for
+  the SeccompProfile resource of the Kubernetes Security Profiles Operator,
+  with `baseProfileName` resolved by a callback and merged by union as the
+  operator does; `ParseGoSeccomp` and `MarshalGoSeccomp` for the YAML policy
+  of elastic/go-seccomp-bpf, turning its first-match groups into an equivalent
+  policy. Errors carry the line and column of the offending node. The
+  decoders are checked against the output of the tools' own code (generator
+  modules under `seccomp/testdata`), and the encoders against their readers.
 - Package `cbpf`: `Accept` and `Drop`, the packet filter verdicts that keep
   the whole packet and drop it.
 - Package `ebpf`: the instructions that the Linux 7.3 verifier selftests use

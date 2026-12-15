@@ -76,8 +76,8 @@ func ExampleNew() {
 	vm, err := cbpf.New([]cbpf.Instruction{
 		cbpf.LoadAbsolute{Off: 12, Size: 2}, // A = EtherType
 		cbpf.JumpIf{Cond: cbpf.JumpEqual, Val: 0x0806, SkipFalse: 1},
-		cbpf.RetConstant{Val: 262144}, // ARP: accept
-		cbpf.RetConstant{Val: 0},      // anything else: reject
+		cbpf.Accept, // ARP
+		cbpf.Drop,   // anything else
 	})
 	if err != nil {
 		fmt.Println(err)
@@ -90,7 +90,7 @@ func ExampleNew() {
 		fmt.Println(n)
 	}
 	// Output:
-	// 262144
+	// 4294967295
 	// 0
 }
 
@@ -107,9 +107,9 @@ func ExampleAssembler() {
 	a.JumpIf(cbpf.JumpEqual, 80, "accept", "")
 	a.JumpIf(cbpf.JumpEqual, 443, "accept", "reject")
 	a.Label("accept")
-	a.Emit(cbpf.RetConstant{Val: 262144})
+	a.Emit(cbpf.Accept)
 	a.Label("reject")
-	a.Emit(cbpf.RetConstant{Val: 0})
+	a.Emit(cbpf.Drop)
 
 	prog, err := a.Assemble()
 	if err != nil {
@@ -133,8 +133,8 @@ func ExampleAssembler() {
 	_, err = bad.Assemble()
 	fmt.Println(errors.Is(err, cbpf.ErrUndefinedLabel), err)
 	// Output:
-	// dst port 80: 262144
-	// dst port 443: 262144
+	// dst port 80: 4294967295
+	// dst port 443: 4294967295
 	// dst port 8080: 0
 	// true bpf: asm: instruction 0, label "nowhere": bpf: undefined label
 }
@@ -146,8 +146,8 @@ func ExampleVM_RunMeta() {
 		cbpf.LoadExtension{Num: cbpf.ExtVLANTag},
 		cbpf.ALUOpConstant{Op: cbpf.ALUOpAnd, Val: 0x0fff}, // VLAN ID
 		cbpf.JumpIf{Cond: cbpf.JumpEqual, Val: 100, SkipFalse: 1},
-		cbpf.RetConstant{Val: 0xffff},
-		cbpf.RetConstant{Val: 0},
+		cbpf.Accept,
+		cbpf.Drop,
 	})
 	if err != nil {
 		fmt.Println(err)
@@ -163,7 +163,7 @@ func ExampleVM_RunMeta() {
 	n, _ := vm.Run(pkt)
 	fmt.Println("no tag:", n)
 	// Output:
-	// vlan 100: 65535
+	// vlan 100: 4294967295
 	// vlan 200: 0
 	// no tag: 0
 }

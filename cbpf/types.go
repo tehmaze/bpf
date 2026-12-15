@@ -1,6 +1,10 @@
 package cbpf
 
-import xbpf "golang.org/x/net/bpf"
+import (
+	"math"
+
+	xbpf "golang.org/x/net/bpf"
+)
 
 // Instruction and related types are aliases of golang.org/x/net/bpf, so
 // programs built with either package are interchangeable.
@@ -36,6 +40,17 @@ type (
 var (
 	Assemble    = xbpf.Assemble
 	Disassemble = xbpf.Disassemble
+)
+
+// Verdicts of a packet filter. A socket filter returns the number of bytes
+// of the packet to keep: the kernel trims the packet to that length, and
+// drops it when the length is 0.
+var (
+	// Accept ends the program and keeps the whole packet.
+	Accept = RetConstant{Val: math.MaxUint32}
+
+	// Drop ends the program and drops the packet.
+	Drop = RetConstant{Val: 0}
 )
 
 // Registers addressed by load, store and ALU instructions.

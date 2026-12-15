@@ -9,6 +9,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Package `cbpf`: `Accept` and `Drop`, the packet filter verdicts that keep
+  the whole packet and drop it.
 - Package layout: classic BPF lives in `cbpf`, the seccomp filter VM in
   `seccomp`, and the root package `bpf` keeps only the shared, dependency-free
   types (sentinel errors, `InstructionError`, `KernelVersion`).

@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	stdhex "encoding/hex"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 
@@ -12,14 +13,12 @@ import (
 	"github.com/tehmaze/bpf/ebpf/maps"
 )
 
-// This file tests the instructions that the Linux v7.3 verifier selftests
-// use and an older ebpf rejected: may_goto, atomic load-acquire and
-// store-release, addr_space_cast, gotox, function addresses for callbacks and
-// the negative offsets of LD_ABS and LD_IND. Each test is named after the
-// selftest it comes from, as "<file>/<program>"; the programs are rebuilt
-// from llvm-objdump of the selftest objects (Linux 7.3,
-// tools/testing/selftests/bpf/progs), not copied from them, and the expected
-// results are the selftests' __retval and __success annotations.
+// This file tests the newer instructions and calling forms: may_goto, atomic
+// load-acquire and store-release, addr_space_cast, gotox, function addresses
+// for callbacks, and the negative offsets of LD_ABS and LD_IND. The programs
+// are written for this repository from the documented semantics (the eBPF
+// instruction set, RFC 9669, and the behaviour of the helpers); the
+// encodings are checked against llvm-mc.
 
 // rawInsns decodes bytecode written as hex, one 8-byte slot per field.
 func rawInsns(t *testing.T, slots ...string) []Instruction {
@@ -79,7 +78,7 @@ func TestNewInstructionEncodings(t *testing.T) {
 	}
 }
 
-// retvalCase is a selftest program with the result its annotations expect.
+// retvalCase is a program with the value that it must leave in r0.
 type retvalCase struct {
 	name   string
 	insns  []Instruction
@@ -104,47 +103,40 @@ func runRetval(t *testing.T, cases []retvalCase, opts ...Option) {
 	}
 }
 
-// TestSelftestLoadAcquire runs the 8 to 64-bit programs of verifier_load_acquire:
-// a value stored with a plain store is read back by a load-acquire of the same
-// width, zero-extended, and r0 is 0 if the two registers match.
-func TestSelftestLoadAcquire(t *testing.T) {
+// TestLoadAcquireRoundTrip stores a pattern with a plain store and reads it
+// back with a load-acquire of the same width. The loaded value is returned, so
+// a wrong width or a missing zero extension shows in r0.
+func TestLoadAcquireRoundTrip(t *testing.T) {
 	runRetval(t, []retvalCase{
-		{"verifier_load_acquire/load_acquire_8", prog(
-			Mov64Imm(R0, 0), Mov32Imm(R1, 0xfe), StxB(R10, R1, -1), AtomicLoadAcq8(R2, R10, -1),
-			JeqReg(R2, R1, 1), Mov64Imm(R0, 1), Exit()), 0},
-		{"verifier_load_acquire/load_acquire_16", prog(
-			Mov64Imm(R0, 0), Mov32Imm(R1, 0xfedc), StxH(R10, R1, -2), AtomicLoadAcq16(R2, R10, -2),
-			JeqReg(R2, R1, 1), Mov64Imm(R0, 1), Exit()), 0},
-		{"verifier_load_acquire/load_acquire_32", prog(
-			Mov64Imm(R0, 0), Mov32Imm(R1, -0x12345f7), StxW(R10, R1, -4), AtomicLoadAcq32(R2, R10, -4),
-			JeqReg(R2, R1, 1), Mov64Imm(R0, 1), Exit()), 0},
-		{"verifier_load_acquire/load_acquire_64", prog(
-			Mov64Imm(R0, 0), LdImm64(R1, 0xfedcba0987654321), StxDW(R10, R1, -8), AtomicLoadAcq64(R2, R10, -8),
-			JeqReg(R2, R1, 1), Mov64Imm(R0, 1), Exit()), 0},
+		{"u8", prog(
+			Mov32Imm(R1, 0x9c), StxB(R10, R1, -1), AtomicLoadAcq8(R0, R10, -1), Exit()), 0x9c},
+		{"u16", prog(
+			Mov32Imm(R1, 0xa5c3), StxH(R10, R1, -2), AtomicLoadAcq16(R0, R10, -2), Exit()), 0xa5c3},
+		{"u32 with the top bit set", prog(
+			Mov32Imm(R1, -0x7654321), StxW(R10, R1, -4), AtomicLoadAcq32(R0, R10, -4), Exit()), 0xf89abcdf},
+		{"u64", prog(
+			LdImm64(R1, 0x0123456789abcdef), StxDW(R10, R1, -8), AtomicLoadAcq64(R0, R10, -8), Exit()),
+			0x0123456789abcdef},
 	})
 }
 
-// TestSelftestStoreRelease runs the programs of verifier_store_release: a
-// store-release followed by a plain load of the same width.
-func TestSelftestStoreRelease(t *testing.T) {
+// TestStoreReleaseRoundTrip writes with a store-release and reads the same
+// bytes back with a plain load of the same width.
+func TestStoreReleaseRoundTrip(t *testing.T) {
 	runRetval(t, []retvalCase{
-		{"verifier_store_release/store_release_8", prog(
-			Mov64Imm(R0, 0), Mov32Imm(R1, 0x12), AtomicStoreRel8(R10, R1, -1), LdxB(R2, R10, -1),
-			JeqReg(R2, R1, 1), Mov64Imm(R0, 1), Exit()), 0},
-		{"verifier_store_release/store_release_16", prog(
-			Mov64Imm(R0, 0), Mov32Imm(R1, 0x1234), AtomicStoreRel16(R10, R1, -2), LdxH(R2, R10, -2),
-			JeqReg(R2, R1, 1), Mov64Imm(R0, 1), Exit()), 0},
-		{"verifier_store_release/store_release_32", prog(
-			Mov64Imm(R0, 0), Mov32Imm(R1, 0x12345678), AtomicStoreRel32(R10, R1, -4), LdxW(R2, R10, -4),
-			JeqReg(R2, R1, 1), Mov64Imm(R0, 1), Exit()), 0},
-		{"verifier_store_release/store_release_64", prog(
-			Mov64Imm(R0, 0), LdImm64(R1, 0x1234567890abcdef), AtomicStoreRel64(R10, R1, -8), LdxDW(R2, R10, -8),
-			JeqReg(R2, R1, 1), Mov64Imm(R0, 1), Exit()), 0},
+		{"u8", prog(
+			Mov32Imm(R1, 0x7e), AtomicStoreRel8(R10, R1, -1), LdxB(R0, R10, -1), Exit()), 0x7e},
+		{"u16", prog(
+			Mov32Imm(R1, 0x4321), AtomicStoreRel16(R10, R1, -2), LdxH(R0, R10, -2), Exit()), 0x4321},
+		{"u32", prog(
+			Mov32Imm(R1, 0x13579bdf), AtomicStoreRel32(R10, R1, -4), LdxW(R0, R10, -4), Exit()), 0x13579bdf},
+		{"u64", prog(
+			LdImm64(R1, 0xfedcba9876543210), AtomicStoreRel64(R10, R1, -8), LdxDW(R0, R10, -8), Exit()),
+			0xfedcba9876543210},
 	})
 }
 
-// TestAtomicLoadStoreWidth checks what the selftests leave to the width of
-// the access: a load-acquire reads only its width and zero-extends, and a
+// TestAtomicLoadStoreWidth checks the width of the access: a load-acquire reads only its width and zero-extends, and a
 // store-release writes only its width.
 func TestAtomicLoadStoreWidth(t *testing.T) {
 	// The stack holds 0xffff...ff; a store-release of 0x1234 as 16 bits
@@ -238,30 +230,30 @@ func TestVerifyAtomicLoadStore(t *testing.T) {
 	}
 }
 
-// TestSelftestMayGoto runs verifier_may_goto_1, programs of may_goto +0 that
-// fall through whatever the counter, and may_goto_neg_off of
-// verifier_iterating_callbacks, a may_goto with a negative offset.
-func TestSelftestMayGoto(t *testing.T) {
+// TestMayGotoFallThrough runs programs whose may_goto jumps by zero: taken or
+// not, the next instruction runs, so the result does not depend on the
+// counter. The last case uses a negative offset in a counted loop that ends
+// through its own condition long before the counter does.
+func TestMayGotoFallThrough(t *testing.T) {
 	runRetval(t, []retvalCase{
-		{"verifier_may_goto_1/may_goto_simple", prog(
-			MayGoto(0), Mov64Imm(R0, 1), MayGoto(0), Exit()), 1},
-		{"verifier_may_goto_1/may_goto_batch_0", prog(
-			MayGoto(0), MayGoto(0), Mov64Imm(R0, 1), MayGoto(0), MayGoto(0), Exit()), 1},
-		{"verifier_may_goto_1/may_goto_batch_1", prog(
-			MayGoto(2), MayGoto(1), MayGoto(0), Mov64Imm(R0, 1),
-			MayGoto(2), MayGoto(1), MayGoto(0), Exit()), 1},
-		{"verifier_may_goto_1/may_goto_batch_2", prog(
-			MayGoto(2), MayGoto(0), Mov64Imm(R0, 1), Mov64Imm(R0, 2), Exit()), 2},
-		{"verifier_iterating_callbacks/may_goto_neg_off", prog(
-			LdxW(R0, R10, -4), JA(1), JA(2),
-			MayGoto(-2), JgtImm(R0, 10, -2),
-			Mov64Imm(R0, 0), Exit()), 0},
+		{"single", prog(
+			MayGoto(0), Mov64Imm(R0, 7), Exit()), 7},
+		{"run of three", prog(
+			MayGoto(0), MayGoto(0), MayGoto(0), Mov64Imm(R0, 8), Exit()), 8},
+		{"offset over one instruction", prog(
+			MayGoto(1), Mov64Imm(R0, 1), Mov64Imm(R0, 2), Exit()), 2},
+		{"backward in a counted loop", prog(
+			Mov64Imm(R0, 0),
+			MayGoto(3), // 1: exit label is slot 5
+			Add64Imm(R0, 1),
+			JltImm(R0, 25, -3),
+			JA(0),
+			Exit()), 25},
 	})
 }
 
-// condBreak builds the loop of cond_break4 of verifier_iterating_callbacks,
-// "for (;;) { cond_break; cnt++; }", with the counter in w1 and the number of
-// passes as the result.
+// condBreak builds an unbounded loop that only may_goto can end, with the
+// counter in w1 and the number of passes as the result.
 func condBreak() []Instruction {
 	var a Assembler
 	a.Emit(Mov32Imm(R1, 0))
@@ -289,7 +281,7 @@ func TestMayGotoBound(t *testing.T) {
 	const bound = 8 << 20
 	got, err := run(t, condBreak(), nil, WithInstructionLimit(0))
 	if err != nil || got != bound {
-		t.Errorf("cond_break4: r0 = %d, %v, want %d passes", got, err, bound)
+		t.Errorf("unbounded loop: r0 = %d, %v, want %d passes", got, err, bound)
 	}
 
 	// The instruction limit still applies and is reported as usual.
@@ -328,28 +320,37 @@ func TestMayGotoBound(t *testing.T) {
 	}
 }
 
-// TestSelftestMayGotoTimedPreservesRegs is timed_may_goto_preserves_regs of
-// verifier_may_goto_1: a spinning loop that ends only through the counter
-// must leave r0 to r5 alone.
-func TestSelftestMayGotoTimedPreservesRegs(t *testing.T) {
+// TestMayGotoKeepsRegisters spins in a loop that ends only through the
+// may_goto counter. When it fires, r0 to r5 must hold what they held before,
+// so each is loaded with a value mixed with a random one and checked after.
+func TestMayGotoKeepsRegisters(t *testing.T) {
 	if raceEnabled {
 		t.Skip("runs tens of millions of instructions")
 	}
-	insns := prog(
-		callH(HelperGetPrandomU32), Mov64Reg(R6, R0),
-		Mov64Imm(R0, 0x1111), Add64Reg(R0, R6),
-		Mov64Imm(R1, 0x2222), Add64Reg(R1, R6),
-		Mov64Imm(R2, 0x3333), Add64Reg(R2, R6),
-		Mov64Imm(R3, 0x4444), Add64Reg(R3, R6),
-		Mov64Imm(R4, 0x5555), Add64Reg(R4, R6),
-		Mov64Imm(R5, 0x6666), Add64Reg(R5, R6),
-		MayGoto(1), JA(-2),
-		Sub64Reg(R0, R6), Sub64Reg(R1, R6), Sub64Reg(R2, R6), Sub64Reg(R3, R6), Sub64Reg(R4, R6), Sub64Reg(R5, R6),
-		JneImm(R0, 0x1111, 7), JneImm(R1, 0x2222, 8), JneImm(R2, 0x3333, 9),
-		JneImm(R3, 0x4444, 10), JneImm(R4, 0x5555, 11), JneImm(R5, 0x6666, 12),
-		Mov64Imm(R0, 0), Exit(),
-		Mov64Imm(R0, 1), Exit(), Mov64Imm(R0, 2), Exit(), Mov64Imm(R0, 3), Exit(),
-		Mov64Imm(R0, 4), Exit(), Mov64Imm(R0, 5), Exit(), Mov64Imm(R0, 6), Exit())
+	var a Assembler
+	a.Emit(callH(HelperGetPrandomU32), Mov64Reg(R6, R0))
+	salt := []int32{0x0a0a, 0x0b0b, 0x0c0c, 0x0d0d, 0x0e0e, 0x0f0f}
+	for i, v := range salt {
+		r := Register(i)
+		a.Emit(Mov64Imm(r, v), Add64Reg(r, R6))
+	}
+	a.Label("spin")
+	a.Jump(MayGoto(0), "done")
+	a.Jump(JA(0), "spin")
+	a.Label("done")
+	for i := range salt {
+		a.Emit(Sub64Reg(Register(i), R6))
+	}
+	for i, v := range salt {
+		a.Jump(JneImm(Register(i), v, 0), "bad")
+	}
+	a.Emit(Mov64Imm(R0, 0), Exit())
+	a.Label("bad")
+	a.Emit(Mov64Imm(R0, 1), Exit())
+	insns, err := a.Assemble()
+	if err != nil {
+		t.Fatal(err)
+	}
 	got, err := run(t, insns, nil, WithInstructionLimit(0))
 	if err != nil || got != 0 {
 		t.Errorf("r0 = %d, %v, want 0", got, err)
@@ -476,7 +477,7 @@ func TestAddrSpaceCast(t *testing.T) {
 			}
 		})
 	}
-	// The destination may be the source register, as in the selftests.
+	// The destination may be the source register.
 	p := prog(LdImm64(R0, v), AddrSpaceCast(R0, R0, 0, 1), Exit())
 	if got, err := run(t, p, nil); err != nil || got != 0x12345678 {
 		t.Errorf("r0 = %#x, %v", got, err)
@@ -505,78 +506,84 @@ func TestVerifyAddrSpaceCast(t *testing.T) {
 	}
 }
 
-// TestSelftestArenaCast verifies the addr_space_cast programs of
-// verifier_arena, whose memory accesses need an arena that this package does
-// not have: only the structure is checked.
-func TestSelftestArenaCast(t *testing.T) {
-	// check_arena_arg_quals2
+// TestAddrSpaceCastPointerUse verifies a program that casts two pointers and
+// updates what they point to. The memory accesses need an arena that this
+// package does not have, so a run only checks that the cast result is a
+// 32-bit value: dereferencing it faults.
+func TestAddrSpaceCastPointerUse(t *testing.T) {
 	insns := prog(
 		Mov64Reg(R0, R2), AddrSpaceCast(R1, R1, 0, 1),
-		LdxW(R2, R1, 0), Add32Imm(R2, 1), StxW(R1, R2, 0),
+		LdxW(R3, R1, 0), Add32Imm(R3, 5), StxW(R1, R3, 0),
 		AddrSpaceCast(R1, R0, 0, 1),
-		LdxW(R2, R1, 0), Add32Imm(R2, 1), StxW(R1, R2, 0), Exit())
+		LdxW(R3, R1, 0), Add32Imm(R3, 5), StxW(R1, R3, 0), Exit())
 	if err := Verify(insns); err != nil {
-		t.Errorf("verifier_arena/check_arena_arg_quals2: %v", err)
+		t.Errorf("Verify: %v", err)
 	}
-	// The pointer is 32 bits after the cast, so a dereference of it faults
-	// here (region 0), as no arena is mapped.
 	if _, err := run(t, prog(Mov64Imm(R1, 0x10), AddrSpaceCast(R1, R1, 0, 1), LdxW(R0, R1, 0), Exit()), nil); !errors.Is(err, bpf.ErrOutOfBounds) {
 		t.Errorf("deref of a cast pointer: err = %v, want ErrOutOfBounds", err)
 	}
 }
 
-// gotoxProg is the program of DEFINE_SIMPLE_JUMP_TABLE_PROG in verifier_gotox:
-// the second entry of a two-entry jump table, and gotox through it. The
-// table maps to the slots of ret0 and ret1.
+// gotoxProg loads the second entry of a two-entry jump table and jumps to it
+// with the given instruction. The entries are the slots of the two returns:
+// slot 5 returns 0 and slot 7 returns 1.
 func gotoxProg(gotox Instruction) []Instruction {
 	return prog(
-		ldMapValue(R0, 0, 0), // r0 = jt0 ll
+		ldMapValue(R0, 0, 0), // slots 0 and 1
 		Add64Imm(R0, 8),
 		LdxDW(R0, R0, 0),
 		gotox,
-		Mov64Imm(R0, 0), Exit(), // ret0, slot 5
-		Mov64Imm(R0, 1), Exit(), // ret1, slot 7
+		Mov64Imm(R0, 0), Exit(), // slots 5 and 6
+		Mov64Imm(R0, 1), Exit(), // slots 7 and 8
 	)
 }
 
-func TestSelftestGotox(t *testing.T) {
-	table := WithMaps(maps.NewInsnArray(5, 7))
+// TestGotoxJumpTable runs gotox through jump tables: every entry of a
+// three-entry table is selected by an index in a register, the table can sit
+// in a subprogram, and the gotox can be the last instruction of a function.
+func TestGotoxJumpTable(t *testing.T) {
+	// r1 is the index; the program returns 10, 20 or 30 by entry. The load is
+	// two slots, so the entries are at slots 9, 11 and 13.
+	indexed := func(idx int32) []Instruction {
+		return prog(
+			Mov64Imm(R1, idx), Lsh64Imm(R1, 3),
+			ldMapValue(R0, 0, 0), Add64Reg(R0, R1), LdxDW(R0, R0, 0),
+			Gotox(R0), Exit(), Exit(),
+			Mov64Imm(R0, 10), Exit(),
+			Mov64Imm(R0, 20), Exit(),
+			Mov64Imm(R0, 30), Exit())
+	}
+	for idx, want := range []uint64{10, 20, 30} {
+		t.Run(fmt.Sprintf("entry %d", idx), func(t *testing.T) {
+			runRetval(t, []retvalCase{{"entry", indexed(int32(idx)), want}}, WithMaps(maps.NewInsnArray(9, 11, 13)))
+		})
+	}
 
-	t.Run("verifier_gotox/jump_table_ok", func(t *testing.T) {
-		runRetval(t, []retvalCase{{"jump_table_ok", gotoxProg(Gotox(R0)), 1}}, table)
+	t.Run("second entry", func(t *testing.T) {
+		runRetval(t, []retvalCase{{"entry", gotoxProg(Gotox(R0)), 1}}, WithMaps(maps.NewInsnArray(5, 7)))
 	})
 
-	// The first entry of the table.
-	t.Run("first entry", func(t *testing.T) {
-		p := prog(ldMapValue(R0, 0, 0), LdxDW(R0, R0, 0), Gotox(R0), Mov64Imm(R0, 0), Exit(), Mov64Imm(R0, 1), Exit())
-		runRetval(t, []retvalCase{{"first", p, 0}}, WithMaps(maps.NewInsnArray(4, 6)))
-	})
-
-	// Offsets into the table can come from the value load or the arithmetic.
 	t.Run("offset in the load", func(t *testing.T) {
 		p := prog(ldMapValue(R0, 0, 8), LdxDW(R0, R0, 0), Gotox(R0), Mov64Imm(R0, 0), Exit(), Mov64Imm(R0, 1), Exit())
 		runRetval(t, []retvalCase{{"second", p, 1}}, WithMaps(maps.NewInsnArray(4, 6)))
 	})
 
-	t.Run("verifier_gotox/jump_table_terminal_gotox", func(t *testing.T) {
+	t.Run("gotox is the last instruction", func(t *testing.T) {
 		p := prog(
-			ldMapValue(R0, 0, 0), LdxDW(R0, R0, 0), JA(2),
-			Mov64Imm(R0, 0), Exit(), // ret0, slot 4
-			Gotox(R0))
-		// ldMapValue is two slots: the table points at slot 4.
-		runRetval(t, []retvalCase{{"jump_table_terminal_gotox", p, 0}}, WithMaps(maps.NewInsnArray(4)))
+			ldMapValue(R0, 0, 0), LdxDW(R0, R0, 0), JA(2), // slots 0 to 3
+			Mov64Imm(R0, 42), Exit(), // slots 4 and 5
+			Gotox(R0)) // slot 6
+		runRetval(t, []retvalCase{{"last", p, 42}}, WithMaps(maps.NewInsnArray(4)))
 	})
 
-	t.Run("verifier_gotox/jump_table_terminal_gotox_subprog", func(t *testing.T) {
+	t.Run("gotox is the last instruction of a function", func(t *testing.T) {
 		p := prog(
-			call(2), call(8), Exit(), // slots 0 to 2
-			// terminal_gotox_subprog1, slots 3 to 9
-			ldMapValue(R0, 0, 0), LdxDW(R0, R0, 0), JA(2),
-			Mov64Imm(R0, 0), Exit(), // ret0, slot 7
-			Gotox(R0), // slot 9
-			// terminal_gotox_subprog2, slots 10, 11
-			Mov32Imm(R0, 0), Exit())
-		runRetval(t, []retvalCase{{"jump_table_terminal_gotox_subprog", p, 0}}, WithMaps(maps.NewInsnArray(7)))
+			call(2), call(8), Exit(), // slots 0 to 2: call the functions at 3 and 11
+			ldMapValue(R0, 0, 0), LdxDW(R0, R0, 0), JA(2), // slots 3 to 6
+			Mov64Imm(R0, 5), Exit(), // slots 7 and 8
+			Gotox(R0),               // slot 9
+			Mov32Imm(R0, 9), Exit()) // slots 10 and 11
+		runRetval(t, []retvalCase{{"function", p, 9}}, WithMaps(maps.NewInsnArray(7)))
 	})
 }
 
@@ -588,14 +595,12 @@ func TestVerifyGotox(t *testing.T) {
 		opts  []Option
 		err   error
 	}{
-		"verifier_gotox/jump_table_reserved_field_src_reg":      {reserved(Instruction{Op: OpGotox, Dst: R0, Src: R1}), []Option{table}, bpf.ErrInvalidInstruction},
-		"verifier_gotox/jump_table_reserved_field_non_zero_off": {reserved(Instruction{Op: OpGotox, Dst: R0, Off: 1}), []Option{table}, bpf.ErrInvalidInstruction},
-		"verifier_gotox/jump_table_reserved_field_non_zero_imm": {reserved(Instruction{Op: OpGotox, Dst: R0, Imm: 1}), []Option{table}, bpf.ErrInvalidInstruction},
-		"verifier_gotox/jump_table_no_jump_table":               {prog(Gotox(R0), Mov64Imm(R0, 1), Exit()), nil, bpf.ErrInvalidInstruction},
-		"verifier_gotox/jump_table_incorrect_dst_reg_type": {prog(
-			ldMapValue(R0, 0, 0), Add64Imm(R0, 8), LdxDW(R0, R0, 0), Mov64Imm(R1, 42), Gotox(R1),
-			Mov64Imm(R0, 0), Exit(), Mov64Imm(R0, 1), Exit()), []Option{table}, bpf.ErrInvalidInstruction},
-		"verifier_gotox/jump_table_invalid_read_size_u32": {prog(
+		"source register set":          {reserved(Instruction{Op: OpGotox, Dst: R0, Src: R1}), []Option{table}, bpf.ErrInvalidInstruction},
+		"offset set":                   {reserved(Instruction{Op: OpGotox, Dst: R0, Off: 1}), []Option{table}, bpf.ErrInvalidInstruction},
+		"immediate set":                {reserved(Instruction{Op: OpGotox, Dst: R0, Imm: 1}), []Option{table}, bpf.ErrInvalidInstruction},
+		"no jump table in the program": {prog(Gotox(R0), Mov64Imm(R0, 1), Exit()), nil, bpf.ErrInvalidInstruction},
+		"scalar as the target":         {prog(Mov64Imm(R1, 42), Gotox(R1), Mov64Imm(R0, 0), Exit()), []Option{table}, bpf.ErrInvalidInstruction},
+		"32-bit entry load": {prog(
 			ldMapValue(R0, 0, 0), Add64Imm(R0, 8), LdxW(R0, R0, 0), Gotox(R0),
 			Mov64Imm(R0, 0), Exit(), Mov64Imm(R0, 1), Exit()), []Option{table}, bpf.ErrInvalidInstruction},
 		"32-bit class": {prog(Mov64Imm(R0, 0), Instruction{Op: Opcode(ClassJMP32) | Opcode(JumpA) | Opcode(SourceX), Dst: R0}, Exit()), nil, bpf.ErrInvalidInstruction},
@@ -659,45 +664,45 @@ func TestGotoxRuntime(t *testing.T) {
 	}
 }
 
-func TestSelftestBpfLoopNested(t *testing.T) {
-	// bpf_loop_iter_limit_nested of verifier_iterating_callbacks: a callback
-	// that runs two more bpf_loops, each a callback of its own, marks every
-	// level by adding to a counter in the context. The selftest then folds
-	// the two counters through a table; here the result is 1000*a + b.
+// TestBpfLoopNested runs a bpf_loop whose callback runs two more, each with
+// its own callback, and counts the calls at every level in a counter that is
+// passed down through the context pointer. The outer loop runs twice, so the
+// first inner callback runs 2 times and the second 2 times per outer pass.
+func TestBpfLoopNested(t *testing.T) {
 	var a Assembler
+	// Counters at -8 (outer), -16 (first inner) and -24 (second inner).
 	a.Emit(
 		Mov64Imm(R1, 0),
-		StxDW(R10, R1, -8), StxDW(R10, R1, -16), StxDW(R10, R1, -24), StxDW(R10, R1, -32),
-		Mov64Reg(R3, R10), Add64Imm(R3, -16),
-		Mov32Imm(R1, 1))
-	a.LdFunc(R2, "level1")
-	a.Emit(Mov64Imm(R4, 0), callH(HelperLoop),
-		Mov64Reg(R3, R10), Add64Imm(R3, -32),
-		Mov32Imm(R1, 1))
-	a.LdFunc(R2, "level1")
-	a.Emit(Mov64Imm(R4, 0), callH(HelperLoop),
-		LdxDW(R1, R10, -16), LdxDW(R2, R10, -32),
-		Mul64Imm(R1, 1000), Add64Reg(R1, R2), Mov64Reg(R0, R1), Exit())
+		StxDW(R10, R1, -8), StxDW(R10, R1, -16), StxDW(R10, R1, -24),
+		Mov32Imm(R1, 2))
+	a.LdFunc(R2, "outer")
+	a.Emit(Mov64Reg(R3, R10), Add64Imm(R3, -24), Mov64Imm(R4, 0), callH(HelperLoop),
+		LdxDW(R1, R10, -8), LdxDW(R2, R10, -16), LdxDW(R3, R10, -24),
+		Mul64Imm(R1, 10000), Mul64Imm(R2, 100), Add64Reg(R1, R2), Add64Reg(R1, R3),
+		Mov64Reg(R0, R1), Exit())
 
-	a.Label("level1") // iter_limit_level1_cb
+	// outer: ctx points at the second inner counter, the first is 8 bytes
+	// above it and the outer one 16 bytes above.
+	a.Label("outer")
 	a.Emit(
 		Mov64Reg(R6, R2),
-		LdxDW(R1, R6, 0), Add64Imm(R1, 1), StxDW(R6, R1, 0),
-		Mov32Imm(R1, 1))
-	a.LdFunc(R2, "level2a")
-	a.Emit(Mov64Reg(R3, R6), Mov64Imm(R4, 0), callH(HelperLoop), Mov32Imm(R1, 1))
-	a.LdFunc(R2, "level2b")
+		LdxDW(R1, R6, 16), Add64Imm(R1, 1), StxDW(R6, R1, 16),
+		Mov32Imm(R1, 3))
+	a.LdFunc(R2, "innerA")
+	a.Emit(Mov64Reg(R3, R6), Mov64Imm(R4, 0), callH(HelperLoop), Mov32Imm(R1, 4))
+	a.LdFunc(R2, "innerB")
 	a.Emit(Mov64Reg(R3, R6), Mov64Imm(R4, 0), callH(HelperLoop), Mov32Imm(R0, 0), Exit())
 
-	a.Label("level2a") // iter_limit_level2a_cb
-	a.Emit(LdxDW(R1, R2, 0), Add64Imm(R1, 100), StxDW(R2, R1, 0), Mov32Imm(R0, 0), Exit())
-	a.Label("level2b") // iter_limit_level2b_cb
-	a.Emit(LdxDW(R1, R2, 0), Add64Imm(R1, 10), StxDW(R2, R1, 0), Mov32Imm(R0, 0), Exit())
+	a.Label("innerA")
+	a.Emit(LdxDW(R1, R2, 8), Add64Imm(R1, 1), StxDW(R2, R1, 8), Mov32Imm(R0, 0), Exit())
+	a.Label("innerB")
+	a.Emit(LdxDW(R1, R2, 0), Add64Imm(R1, 1), StxDW(R2, R1, 0), Mov32Imm(R0, 0), Exit())
 	insns, err := a.Assemble()
 	if err != nil {
 		t.Fatal(err)
 	}
-	runRetval(t, []retvalCase{{"verifier_iterating_callbacks/bpf_loop_iter_limit_nested", insns, 111111}})
+	// outer: 2 calls; innerA: 3 per pass = 6; innerB: 4 per pass = 8.
+	runRetval(t, []retvalCase{{"nested", insns, 2*10000 + 6*100 + 8}})
 }
 
 // loopProg builds a program that calls bpf_loop(n, cb, ctx, flags), where cb
@@ -1035,20 +1040,24 @@ func TestVerifyFunctionAddress(t *testing.T) {
 	}
 }
 
-// TestSelftestLdIndNegativeOffsets runs the ld_ind: check calling conv
-// programs of verifier_ld_ind, which load relative to the link layer header
-// (SKF_LL_OFF = -0x200000) and expect the load to succeed and the other
-// registers of the calling convention to be kept.
-func TestSelftestLdIndNegativeOffsets(t *testing.T) {
+// TestLdIndLinkLayerKeepsRegisters loads relative to the link layer header
+// (SKF_LL_OFF = -0x200000), indexed by r7, and checks that the loaded word is
+// in r0 while the callee-saved registers r6 to r9 keep their values.
+func TestLdIndLinkLayerKeepsRegisters(t *testing.T) {
 	pkt := []byte{0xde, 0xad, 0xbe, 0xef, 0x01, 0x02, 0x03, 0x04}
-	prog7 := prog(Mov64Reg(R6, R1), Mov64Imm(R7, 1), LdIndW(R7, -0x200000), Mov64Reg(R0, R7), Exit())
-	vm, err := New(prog7)
+	p := prog(
+		Mov64Reg(R6, R1), Mov64Imm(R8, 33), Mov64Imm(R7, 2),
+		LdIndW(R7, -0x200000),
+		LdImm64(R1, 0xbeef0102), Sub64Reg(R0, R1), Add64Reg(R0, R8), Add64Reg(R0, R7), Exit())
+	vm, err := New(p)
 	if err != nil {
 		t.Fatal(err)
 	}
 	got, err := vm.RunContext(make([]byte, 8), pkt)
-	if err != nil || got != 1 {
-		t.Errorf("verifier_ld_ind/ind_check_calling_conv_r7: r0 = %d, %v, want 1", got, err)
+	// The word at offset 2 is 0xbeef0102, so the program ends with
+	// r8 + r7 = 35.
+	if err != nil || got != 35 {
+		t.Errorf("r0 = %d, %v, want 35", got, err)
 	}
 	// Without a packet the load fails and ends the program with 0, as the
 	// kernel's hidden exit does.

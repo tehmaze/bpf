@@ -202,3 +202,60 @@ func ExampleAdd64Imm() {
 	fmt.Println(sum, err)
 	// Output: 55 <nil>
 }
+
+// An [ebpf.Assembler] computes jump and call offsets from labels. This sums
+// the bytes of mem with a loop and calls a local function to double the
+// result.
+func ExampleAssembler() {
+	var a ebpf.Assembler
+	a.Emit(
+		ebpf.Mov64Imm(ebpf.R0, 0),       // sum = 0
+		ebpf.Mov64Reg(ebpf.R3, ebpf.R1), // end = ptr
+		ebpf.Add64Reg(ebpf.R3, ebpf.R2), // end += len
+	)
+	a.Label("loop")
+	a.Jump(ebpf.JgeReg(ebpf.R1, ebpf.R3, 0), "done") // if ptr >= end goto done
+	a.Emit(
+		ebpf.LdxB(ebpf.R4, ebpf.R1, 0),  // r4 = *(u8 *)ptr
+		ebpf.Add64Reg(ebpf.R0, ebpf.R4), // sum += r4
+		ebpf.Add64Imm(ebpf.R1, 1),       // ptr++
+	)
+	a.Jump(ebpf.JA(0), "loop") // goto loop
+	a.Label("done")
+	a.Emit(ebpf.Mov64Reg(ebpf.R1, ebpf.R0))
+	a.Call("double") // r0 = double(sum)
+	a.Emit(ebpf.Exit())
+	a.Label("double")
+	a.Emit(
+		ebpf.Mov64Reg(ebpf.R0, ebpf.R1),
+		ebpf.Add64Reg(ebpf.R0, ebpf.R0),
+		ebpf.Exit(),
+	)
+
+	prog, err := a.Assemble()
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	for _, ins := range prog[3:5] {
+		fmt.Println(ins)
+	}
+	vm, err := ebpf.New(prog)
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	sum, err := vm.Run([]byte{1, 2, 3, 4})
+	fmt.Println(sum, err)
+
+	var bad ebpf.Assembler
+	bad.Jump(ebpf.JA(0), "nowhere")
+	bad.Emit(ebpf.Exit())
+	_, err = bad.Assemble()
+	fmt.Println(errors.Is(err, ebpf.ErrUndefinedLabel))
+	// Output:
+	// if r1 >= r3 goto +0x4
+	// w4 = *(u8 *)(r1 + 0x0)
+	// 20 <nil>
+	// true
+}

@@ -1,0 +1,10 @@
+; ret #k and ret a
+ld [0]
+jeq #1, one, other
+one: ret #0xffffffff
+other: jeq #2, two, three
+two: ldx #77
+txa
+ret a
+three: and #0xffff
+ret a

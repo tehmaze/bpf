@@ -23,6 +23,22 @@
 // the [Assemble] and [Disassemble] functions), so values built with either
 // package are interchangeable and callers only need to import this one.
 //
+// # Assembling
+//
+// An [Assembler] builds a program from instructions and jumps to named
+// labels, so nobody has to count instructions: [Assembler.Emit] adds plain
+// instructions, [Assembler.Label] names the next one, and [Assembler.JumpIf],
+// [Assembler.JumpIfX] and [Assembler.Jump] jump to labels, with "" meaning
+// "fall through". Classic jumps only go forward; a backward jump is an
+// [ErrJumpRange]. Every [JumpTest] is accepted, the ones without an opcode of
+// their own (JumpNotEqual, JumpLessThan, JumpLessOrEqual, JumpBitsNotSet) by
+// swapping the two targets, as [Assemble] does. A conditional jump reaches
+// 255 instructions ahead; for a farther target [Assembler.Assemble] adds a JA
+// trampoline, which is why seccomp policies of any size compile. Problems are
+// collected and reported together as [*AsmError] values, and the result
+// passes [Validate]. The output is checked against the Linux kernel's
+// bpf_asm.
+//
 // # Running
 //
 // [VM.Run] executes a program over a packet and returns the number of bytes

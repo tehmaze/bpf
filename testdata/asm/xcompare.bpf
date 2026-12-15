@@ -1,0 +1,19 @@
+; every comparison against the index register
+ldx #5
+ld [0]
+jeq x, eq, ne
+eq: ret #1
+ne: jgt x, gt, notgt
+gt: ret #2
+notgt: jge x, ge, lt
+ge: ret #3
+lt: ldx #0x8
+jset x, bit, nobit
+bit: ret #4
+nobit: jneq x, other
+ret #5
+other: jlt x, less
+ret #6
+less: jle x, lessq
+ret #7
+lessq: ret #8

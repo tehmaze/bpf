@@ -1,0 +1,18 @@
+; ancillary loads: skb->protocol, pkt_type, ifindex, vlan, cpu, mark
+ld #proto
+jeq #0x800, ip, other
+ip: ld #type
+jeq #0, host, other
+host: ld #vlan_avail
+jeq #0, other, tagged
+tagged: ld #vlan_tci
+and #0xfff
+jeq #100, ok, other
+ok: ld #ifidx
+jgt #0, ok2, other
+ok2: ld #mark
+ret a
+other: ld #cpu
+ldh #proto
+ldb #queue
+ret a

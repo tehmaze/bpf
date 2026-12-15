@@ -9,6 +9,21 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Package `bpf`: `Assembler` builds classic programs from instructions and
+  labels (`Emit`, `Label`, `JumpIf`, `JumpIfX`, `Jump`, `Assemble`). Every
+  `JumpTest` is accepted (the negated ones by swapping the targets), jumps
+  beyond 255 instructions get JA trampolines, and all problems are reported
+  as `*AsmError` values wrapping `ErrUndefinedLabel`, `ErrDuplicateLabel`,
+  `ErrJumpRange` or `ErrUnusedLabel` (`WithStrictLabels`). Output is compared
+  with the kernel's `bpf_asm` (`testdata/asm/gen.sh`) and fuzzed. The seccomp
+  compiler now uses it for label resolution; compiled sizes are unchanged.
+- Package `ebpf`: `Assembler` builds programs from instructions and labels
+  (`Emit`, `Label`, `Jump`, `Call`, `Assemble`), computing jump and call
+  offsets in slots and reporting every problem as an `*AsmError` wrapping
+  `ErrUndefinedLabel`, `ErrDuplicateLabel`, `ErrJumpRange`, `ErrUnusedLabel`
+  or `ErrNotJump`. `WithLongJumps` promotes out-of-range jumps to `gotol`
+  sequences (cpu v4, Linux 6.6) and `WithStrictLabels` rejects unused labels.
+  Output is compared with `llvm-mc` (`testdata/asm/gen.sh`) and fuzzed.
 - Package `ebpf`: `WithKernel` makes `Verify` and `New` reject instructions
   and helpers that a given Linux release (4.19 to 6.12) does not have, with
   `ErrUnsupportedByKernel`; `HelperName` and `HelperSince` expose the helper

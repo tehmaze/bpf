@@ -1,0 +1,25 @@
+; load, store and scratch memory variants
+ld #7
+st M[0]
+ldx #3
+stx M[1]
+ldi 9
+st M[2]
+ldxi 4
+stx M[3]
+ld M[0]
+ldx M[1]
+add x
+ldb [x + 2]
+ldh [x + 2]
+ld [x + 2]
+ldb [5]
+ldh [6]
+ld [8]
+ldxb 4*([2]&0xf)
+ld len
+ldx len
+ld M[2]
+ldx M[3]
+sub x
+ret a

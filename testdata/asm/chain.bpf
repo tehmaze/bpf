@@ -1,0 +1,16 @@
+; tcp port 80 or 443 over IPv4, not a fragment
+ldh [12]
+jne #0x800, drop
+ldb [23]
+jne #6, drop
+ldh [20]
+jset #0x1fff, drop
+ldxb 4*([14]&0xf)
+ldh [x + 16]
+jeq #80, accept
+jeq #443, accept
+ldh [x + 14]
+jeq #80, accept
+jeq #443, accept
+drop: ret #0
+accept: ret #262144

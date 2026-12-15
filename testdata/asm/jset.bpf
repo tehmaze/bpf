@@ -1,0 +1,11 @@
+; JSET with both labels, and with only one
+ld [0]
+jset #0xff000000, hi, nohi
+hi: ld [4]
+jset #1, odd
+ret #1
+odd: ret #2
+nohi: ld [8]
+jset #0xf0, mid, low
+mid: ret #3
+low: ret #4

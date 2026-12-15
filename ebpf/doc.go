@@ -25,6 +25,40 @@
 // [LdxW]. Both are generated from one table and checked against the
 // encodings of llvm-mc.
 //
+// # Assembling programs with labels
+//
+// Jump offsets counted by hand break whenever an instruction is added. An
+// [Assembler] takes instructions from the builders plus symbolic labels and
+// computes the offsets:
+//
+//	var a ebpf.Assembler
+//	a.Emit(ebpf.Mov64Imm(ebpf.R0, 0))
+//	a.Label("loop")
+//	a.Jump(ebpf.JgeImm(ebpf.R0, 10, 0), "done") // offset is filled in
+//	a.Emit(ebpf.Add64Imm(ebpf.R0, 1))
+//	a.Jump(ebpf.JA(0), "loop")
+//	a.Label("done")
+//	a.Emit(ebpf.Exit())
+//	prog, err := a.Assemble()
+//
+// [Assembler.Label] binds a name to the next instruction, [Assembler.Jump]
+// takes any conditional jump, JA or gotol, and [Assembler.Call] emits a
+// bpf-to-bpf call. Offsets are computed in raw slots (an LD_IMM64 counts as
+// two) and can never land inside one. Assemble reports every problem at once
+// as [*AsmError] values wrapping [ErrUndefinedLabel], [ErrDuplicateLabel],
+// [ErrJumpRange], [ErrUnusedLabel] (with [WithStrictLabels]) or
+// [ErrNotJump].
+//
+// A conditional jump reaches 32767 slots forward and 32768 back. With
+// [WithLongJumps], Assemble rewrites a jump that does not fit: JA becomes
+// gotol, and "if c goto T" becomes "if !c goto +1; gotol T". JSET has no
+// inverse, so it becomes "if a&b goto +1; ja +1; gotol T". Promotion lengthens
+// the program, so the process repeats until no jump changes; a jump is only
+// ever promoted, so it ends after at most one round per jump. gotol needs
+// cpu v4 (Linux 6.6); LLVM's assembler does not relax and aborts on an
+// out-of-range branch. The output is checked against llvm-mc for the programs
+// in testdata/asm.
+//
 // # Running
 //
 // [New] runs [Verify] and compiles the program into a [VM]. Two calling

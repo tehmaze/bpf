@@ -16,3 +16,5 @@ package bpf
 //go:generate sh testdata/ext/gen.sh
 // testdata/seccomp/gen.sh needs docker (libseccomp built from source).
 //go:generate sh testdata/seccomp/gen.sh
+// testdata/asm/gen.sh needs docker (the kernel's bpf_asm built from source).
+//go:generate sh testdata/asm/gen.sh

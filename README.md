@@ -96,6 +96,20 @@ md := &bpf.Metadata{VLANPresent: true, VLANTag: 100, VLANProto: 0x8100}
 n, err := vm.RunMeta(pkt, uint32(len(pkt)), md)
 ```
 
+Or with labels, which saves counting skips (`""` falls through; jumps are
+forward-only, and targets beyond 255 instructions get a trampoline):
+
+```go
+var a bpf.Assembler
+a.Emit(bpf.LoadAbsolute{Off: 12, Size: 2})
+a.JumpIf(bpf.JumpEqual, 0x0806, "arp", "drop")
+a.Label("arp")
+a.Emit(bpf.RetConstant{Val: 0xffff})
+a.Label("drop")
+a.Emit(bpf.RetConstant{Val: 0})
+prog, err := a.Assemble() // []bpf.RawInstruction, validated
+```
+
 Seccomp filters use `bpf.WithSeccomp(binary.LittleEndian)` and
 `vm.RunSeccomp(&bpf.SeccompData{NR: 59})`, which returns a `SECCOMP_RET_*`
 value. See the runnable examples in `example_test.go`.
@@ -115,17 +129,28 @@ import (
 )
 
 func main() {
-	vm, err := ebpf.New([]ebpf.Instruction{
-		ebpf.Mov64Imm(ebpf.R0, 0),        // sum = 0
-		ebpf.Mov64Reg(ebpf.R3, ebpf.R1),  // end = ptr
-		ebpf.Add64Reg(ebpf.R3, ebpf.R2),  // end += len
-		ebpf.JgeReg(ebpf.R1, ebpf.R3, 4), // if ptr >= end goto exit
-		ebpf.LdxB(ebpf.R4, ebpf.R1, 0),   // r4 = *(u8 *)ptr
-		ebpf.Add64Reg(ebpf.R0, ebpf.R4),  // sum += r4
-		ebpf.Add64Imm(ebpf.R1, 1),        // ptr++
-		ebpf.JA(-5),                      // goto loop
-		ebpf.Exit(),
-	})
+	var a ebpf.Assembler
+	a.Emit(
+		ebpf.Mov64Imm(ebpf.R0, 0),       // sum = 0
+		ebpf.Mov64Reg(ebpf.R3, ebpf.R1), // end = ptr
+		ebpf.Add64Reg(ebpf.R3, ebpf.R2), // end += len
+	)
+	a.Label("loop")
+	a.Jump(ebpf.JgeReg(ebpf.R1, ebpf.R3, 0), "done") // if ptr >= end goto done
+	a.Emit(
+		ebpf.LdxB(ebpf.R4, ebpf.R1, 0),  // r4 = *(u8 *)ptr
+		ebpf.Add64Reg(ebpf.R0, ebpf.R4), // sum += r4
+		ebpf.Add64Imm(ebpf.R1, 1),       // ptr++
+	)
+	a.Jump(ebpf.JA(0), "loop") // goto loop
+	a.Label("done")
+	a.Emit(ebpf.Exit())
+
+	prog, err := a.Assemble()
+	if err != nil {
+		panic(err)
+	}
+	vm, err := ebpf.New(prog)
 	if err != nil {
 		panic(err)
 	}
@@ -136,7 +161,12 @@ func main() {
 
 Every instruction form has a builder (`ebpf.Add64Imm`, `ebpf.JeqReg`,
 `ebpf.LdxW`, ...) and a named opcode constant (`ebpf.OpAdd64Imm`, ...) for
-building `ebpf.Instruction` values by hand.
+building `ebpf.Instruction` values by hand. `ebpf.Assembler` adds labels:
+`Label`, `Jump` and `Call` name targets, and `Assemble` computes the offsets
+in slots (an `LD_IMM64` counts as two). `ebpf.WithLongJumps` rewrites jumps
+that do not fit 16 bits into `gotol` sequences (cpu v4, Linux 6.6), and the
+output is checked byte for byte against `llvm-mc` programs in
+`ebpf/testdata/asm`.
 
 `ebpf.Decode` reads raw bytecode (either byte order), and
 `Instruction.String()` prints it in `llvm-objdump` syntax. Maps are given with
@@ -162,6 +192,9 @@ Package `bpf` (classic BPF):
   Negative `SKF_LL_OFF` and `SKF_NET_OFF` offsets.
 - Seccomp mode: `ValidateSeccomp` (`seccomp_check_filter`), `WithSeccomp`,
   `SeccompData`, `RunSeccomp`, `SeccompRet*` constants.
+- `Assembler`: labels, forward jumps with automatic trampolines beyond 255
+  instructions, every `JumpTest`, collected `*AsmError`s; compared with the
+  kernel's `bpf_asm`.
 - Sentinel errors, `*InstructionError` with the failing program counter.
 
 Package `ebpf`:
@@ -311,6 +344,7 @@ Each script can also be run on its own from the repository root:
 |---|---|
 | `sh testdata/gen.sh` | `tcpdump`, `text2pcap` (Wireshark), `python3` (`TCPDUMP=`, `TEXT2PCAP=`, `PYTHON=`) |
 | `sh testdata/seccomp/gen.sh` | docker (libseccomp 2.5.5 is built in the image defined by `testdata/seccomp/Dockerfile`) |
+| `sh testdata/asm/gen.sh` | docker (the kernel's `bpf_asm` at v6.12 is built in the image defined by `testdata/asm/Dockerfile`) |
 | `sh testdata/ext/gen.sh` | docker, a host `tcpdump`, `python3` |
 | `sh ebpf/testdata/clang/gen.sh` | clang, `llvm-objcopy`, `llvm-objdump` with the BPF target (default path `/opt/homebrew/opt/llvm/bin`, override with `LLVM_BIN`) |
 | `sh ebpf/testdata/compute/gen.sh` | the same LLVM tools plus `llvm-nm` and a host C compiler (`BPF_CC`, `OBJCOPY`, `LLVM_NM`, `HOST_CC`) |

@@ -1,0 +1,14 @@
+; a missing label falls through to the next instruction
+ldh [12]
+jeq #0x800, ipv4
+ret #0
+ipv4: ldb [23]
+jne #6, drop
+jlt #10, drop
+jle #20, drop
+jgt #30, big
+ret #1
+big: jge #40, huge
+ret #2
+huge: ret #3
+drop: ret #0

@@ -1,0 +1,7 @@
+; labels in both branches of every jump
+ldh [12]
+jeq #0x800, ipv4, drop
+ipv4: ld [26]
+jeq #0x0a000001, accept, drop
+accept: ret #262144
+drop: ret #0

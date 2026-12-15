@@ -1,0 +1,21 @@
+; arithmetic and register moves
+ldx #3
+ld [0]
+add #1
+sub x
+mul #6
+div #2
+mod #7
+and #0xff
+or #0x100
+xor x
+lsh #4
+rsh #2
+neg
+tax
+txa
+add x
+div x
+jgt #1000, big
+ret a
+big: ret #0xffffffff

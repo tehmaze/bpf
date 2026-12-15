@@ -1,0 +1,10 @@
+; unconditional jumps and chains of jumps
+ld [0]
+jmp skip
+ret #1
+skip: ja mid
+ret #2
+mid: jeq #7, seven, end
+seven: ja end
+ret #3
+end: ret #4

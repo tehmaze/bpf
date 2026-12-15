@@ -93,6 +93,51 @@ func ExampleNew() {
 	// 0
 }
 
+// Write a program with labels instead of counting instructions: accept TCP
+// to port 80 or 443 over IPv4. Jumps name their targets, and "" falls
+// through to the next instruction.
+func ExampleAssembler() {
+	var a bpf.Assembler
+	a.Emit(bpf.LoadAbsolute{Off: 12, Size: 2}) // EtherType
+	a.JumpIf(bpf.JumpNotEqual, 0x0800, "reject", "")
+	a.Emit(bpf.LoadAbsolute{Off: 23, Size: 1}) // IP protocol
+	a.JumpIf(bpf.JumpNotEqual, 6, "reject", "")
+	a.Emit(bpf.LoadAbsolute{Off: 36, Size: 2}) // TCP destination port
+	a.JumpIf(bpf.JumpEqual, 80, "accept", "")
+	a.JumpIf(bpf.JumpEqual, 443, "accept", "reject")
+	a.Label("accept")
+	a.Emit(bpf.RetConstant{Val: 262144})
+	a.Label("reject")
+	a.Emit(bpf.RetConstant{Val: 0})
+
+	prog, err := a.Assemble()
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	vm, err := bpf.NewRaw(prog)
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	for _, port := range []uint16{80, 443, 8080} {
+		n, _ := vm.Run(tcpPacket(port))
+		fmt.Printf("dst port %d: %d\n", port, n)
+	}
+
+	// A label that is never bound is an error that names it.
+	var bad bpf.Assembler
+	bad.Jump("nowhere")
+	bad.Emit(bpf.RetConstant{})
+	_, err = bad.Assemble()
+	fmt.Println(errors.Is(err, bpf.ErrUndefinedLabel), err)
+	// Output:
+	// dst port 80: 262144
+	// dst port 443: 262144
+	// dst port 8080: 0
+	// true bpf: asm: instruction 0, label "nowhere": bpf: undefined label
+}
+
 // Ancillary loads such as the VLAN tag read per-packet Metadata, because on
 // Linux the tag may live in the sk_buff and not in the packet bytes.
 func ExampleVM_RunMeta() {

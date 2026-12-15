@@ -20,3 +20,4 @@ package ebpf
 //go:generate sh testdata/conformance/gen.sh
 //go:generate sh testdata/opcodes/gen.sh
 //go:generate sh testdata/kernel/gen.sh
+//go:generate sh testdata/asm/gen.sh

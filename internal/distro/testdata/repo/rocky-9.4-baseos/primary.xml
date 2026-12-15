@@ -1,0 +1,463 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata xmlns="http://linux.duke.edu/metadata/common" xmlns:rpm="http://linux.duke.edu/metadata/rpm" packages="0">
+<package type="rpm">
+  <name>bash</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="5.1.8" rel="9.el9"/>
+  <checksum type="sha256" pkgid="YES">2c1cfef019e5fecfe00d7a1cde3e34456871b447debb4b32c9aacd8045d3e1f6</checksum>
+  <summary>The GNU Bourne Again shell</summary>
+  <description>The GNU Bourne Again shell (Bash) is a shell or command language
+interpreter that is compatible with the Bourne shell (sh). Bash
+incorporates useful features from the Korn shell (ksh) and the C shell
+(csh). Most sh scripts can be run by bash without modification.</description>
+  <packager>Rocky Linux Build System (Peridot) &lt;releng@rockylinux.org&gt;</packager>
+  <url>https://www.gnu.org/software/bash</url>
+  <time file="1714477163" build="1714476567"/>
+  <size package="1738842" installed="7738730" archive="7757916"/>
+  <location href="Packages/b/bash-5.1.8-9.el9.x86_64.rpm"/>
+  <format>
+    <rpm:license>GPLv3+</rpm:license>
+    <rpm:vendor>Rocky Enterprise Software Foundation</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>pb-ade73b9a-348e-467f-bdbf-5a2743b41fe8-b-x86-64</rpm:buildhost>
+    <rpm:sourcerpm>bash-5.1.8-9.el9.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="4504" end="28293"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-core</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="5.14.0" rel="427.16.1.el9_4"/>
+  <checksum type="sha256" pkgid="YES">a81f796ae7fb4c8c72dea60a344c5dd9755dc0bdfe84a1325129abfa5fba9715</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager>Release Engineering &lt;releng@rockylinux.org&gt;</packager>
+  <url>https://www.kernel.org/</url>
+  <time file="1715207135" build="1715188129"/>
+  <size package="21644793" installed="66773387" archive="22944712"/>
+  <location href="Packages/k/kernel-core-5.14.0-427.16.1.el9_4.x86_64.rpm"/>
+  <format>
+    <rpm:license>((GPL-2.0-only WITH Linux-syscall-note) OR BSD-2-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR CDDL-1.0) AND ((GPL-2.0-only WITH Linux-syscall-note) OR Linux-OpenIB) AND ((GPL-2.0-only WITH Linux-syscall-note) OR MIT) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR MIT) AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND BSD-3-Clause-Clear AND GFDL-1.1-no-invariants-or-later AND GPL-1.0-or-later AND (GPL-1.0-or-later OR BSD-3-Clause) AND (GPL-1.0-or-later WITH Linux-syscall-note) AND GPL-2.0-only AND (GPL-2.0-only OR Apache-2.0) AND (GPL-2.0-only OR BSD-2-Clause) AND (GPL-2.0-only OR BSD-3-Clause) AND (GPL-2.0-only OR CDDL-1.0) AND (GPL-2.0-only OR GFDL-1.1-no-invariants-or-later) AND (GPL-2.0-only OR GFDL-1.2-no-invariants-only) AND (GPL-2.0-only WITH Linux-syscall-note) AND GPL-2.0-or-later AND (GPL-2.0-or-later OR BSD-2-Clause) AND (GPL-2.0-or-later OR BSD-3-Clause) AND (GPL-2.0-or-later OR CC-BY-4.0) AND (GPL-2.0-or-later WITH GCC-exception-2.0) AND (GPL-2.0-or-later WITH Linux-syscall-note) AND ISC AND LGPL-2.0-or-later AND (LGPL-2.0-or-later OR BSD-2-Clause) AND (LGPL-2.0-or-later WITH Linux-syscall-note) AND LGPL-2.1-only AND (LGPL-2.1-only OR BSD-2-Clause) AND (LGPL-2.1-only WITH Linux-syscall-note) AND LGPL-2.1-or-later AND (LGPL-2.1-or-later WITH Linux-syscall-note) AND (Linux-OpenIB OR GPL-2.0-only) AND (Linux-OpenIB OR GPL-2.0-only OR BSD-2-Clause) AND Linux-man-pages-copyleft AND MIT AND (MIT OR GPL-2.0-only) AND (MIT OR GPL-2.0-or-later) AND (MIT OR LGPL-2.1-only) AND (MPL-1.1 OR GPL-2.0-only) AND (X11 OR GPL-2.0-only) AND (X11 OR GPL-2.0-or-later) AND Zlib</rpm:license>
+    <rpm:vendor>Rocky</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>iad1-prod-build001.bld.equ.rockylinux.org</rpm:buildhost>
+    <rpm:sourcerpm>kernel-5.14.0-427.16.1.el9_4.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="4504" end="6658461"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-core</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="5.14.0" rel="427.18.1.el9_4"/>
+  <checksum type="sha256" pkgid="YES">82727bee02c9684c7ddbe3af06509ee4a2cb9e5df78b1662aec8f2842bc2d10d</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager>Release Engineering &lt;releng@rockylinux.org&gt;</packager>
+  <url>https://www.kernel.org/</url>
+  <time file="1716902700" build="1716825181"/>
+  <size package="21477445" installed="66784965" archive="22950500"/>
+  <location href="Packages/k/kernel-core-5.14.0-427.18.1.el9_4.x86_64.rpm"/>
+  <format>
+    <rpm:license>((GPL-2.0-only WITH Linux-syscall-note) OR BSD-2-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR CDDL-1.0) AND ((GPL-2.0-only WITH Linux-syscall-note) OR Linux-OpenIB) AND ((GPL-2.0-only WITH Linux-syscall-note) OR MIT) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR MIT) AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND BSD-3-Clause-Clear AND GFDL-1.1-no-invariants-or-later AND GPL-1.0-or-later AND (GPL-1.0-or-later OR BSD-3-Clause) AND (GPL-1.0-or-later WITH Linux-syscall-note) AND GPL-2.0-only AND (GPL-2.0-only OR Apache-2.0) AND (GPL-2.0-only OR BSD-2-Clause) AND (GPL-2.0-only OR BSD-3-Clause) AND (GPL-2.0-only OR CDDL-1.0) AND (GPL-2.0-only OR GFDL-1.1-no-invariants-or-later) AND (GPL-2.0-only OR GFDL-1.2-no-invariants-only) AND (GPL-2.0-only WITH Linux-syscall-note) AND GPL-2.0-or-later AND (GPL-2.0-or-later OR BSD-2-Clause) AND (GPL-2.0-or-later OR BSD-3-Clause) AND (GPL-2.0-or-later OR CC-BY-4.0) AND (GPL-2.0-or-later WITH GCC-exception-2.0) AND (GPL-2.0-or-later WITH Linux-syscall-note) AND ISC AND LGPL-2.0-or-later AND (LGPL-2.0-or-later OR BSD-2-Clause) AND (LGPL-2.0-or-later WITH Linux-syscall-note) AND LGPL-2.1-only AND (LGPL-2.1-only OR BSD-2-Clause) AND (LGPL-2.1-only WITH Linux-syscall-note) AND LGPL-2.1-or-later AND (LGPL-2.1-or-later WITH Linux-syscall-note) AND (Linux-OpenIB OR GPL-2.0-only) AND (Linux-OpenIB OR GPL-2.0-only OR BSD-2-Clause) AND Linux-man-pages-copyleft AND MIT AND (MIT OR GPL-2.0-only) AND (MIT OR GPL-2.0-or-later) AND (MIT OR LGPL-2.1-only) AND (MPL-1.1 OR GPL-2.0-only) AND (X11 OR GPL-2.0-only) AND (X11 OR GPL-2.0-or-later) AND Zlib</rpm:license>
+    <rpm:vendor>Rocky</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>iad1-prod-build001.bld.equ.rockylinux.org</rpm:buildhost>
+    <rpm:sourcerpm>kernel-5.14.0-427.18.1.el9_4.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="4504" end="6484581"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-core</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="5.14.0" rel="427.20.1.el9_4"/>
+  <checksum type="sha256" pkgid="YES">0330eb585b87acf82245e4b101edb8b9d6774df7202721e0fb4906f6da8a690c</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager>Release Engineering &lt;releng@rockylinux.org&gt;</packager>
+  <url>https://www.kernel.org/</url>
+  <time file="1717908341" build="1717769457"/>
+  <size package="21352641" installed="66785333" archive="22950684"/>
+  <location href="Packages/k/kernel-core-5.14.0-427.20.1.el9_4.x86_64.rpm"/>
+  <format>
+    <rpm:license>((GPL-2.0-only WITH Linux-syscall-note) OR BSD-2-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR CDDL-1.0) AND ((GPL-2.0-only WITH Linux-syscall-note) OR Linux-OpenIB) AND ((GPL-2.0-only WITH Linux-syscall-note) OR MIT) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR MIT) AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND BSD-3-Clause-Clear AND GFDL-1.1-no-invariants-or-later AND GPL-1.0-or-later AND (GPL-1.0-or-later OR BSD-3-Clause) AND (GPL-1.0-or-later WITH Linux-syscall-note) AND GPL-2.0-only AND (GPL-2.0-only OR Apache-2.0) AND (GPL-2.0-only OR BSD-2-Clause) AND (GPL-2.0-only OR BSD-3-Clause) AND (GPL-2.0-only OR CDDL-1.0) AND (GPL-2.0-only OR GFDL-1.1-no-invariants-or-later) AND (GPL-2.0-only OR GFDL-1.2-no-invariants-only) AND (GPL-2.0-only WITH Linux-syscall-note) AND GPL-2.0-or-later AND (GPL-2.0-or-later OR BSD-2-Clause) AND (GPL-2.0-or-later OR BSD-3-Clause) AND (GPL-2.0-or-later OR CC-BY-4.0) AND (GPL-2.0-or-later WITH GCC-exception-2.0) AND (GPL-2.0-or-later WITH Linux-syscall-note) AND ISC AND LGPL-2.0-or-later AND (LGPL-2.0-or-later OR BSD-2-Clause) AND (LGPL-2.0-or-later WITH Linux-syscall-note) AND LGPL-2.1-only AND (LGPL-2.1-only OR BSD-2-Clause) AND (LGPL-2.1-only WITH Linux-syscall-note) AND LGPL-2.1-or-later AND (LGPL-2.1-or-later WITH Linux-syscall-note) AND (Linux-OpenIB OR GPL-2.0-only) AND (Linux-OpenIB OR GPL-2.0-only OR BSD-2-Clause) AND Linux-man-pages-copyleft AND MIT AND (MIT OR GPL-2.0-only) AND (MIT OR GPL-2.0-or-later) AND (MIT OR LGPL-2.1-only) AND (MPL-1.1 OR GPL-2.0-only) AND (X11 OR GPL-2.0-only) AND (X11 OR GPL-2.0-or-later) AND Zlib</rpm:license>
+    <rpm:vendor>Rocky</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>iad1-prod-build001.bld.equ.rockylinux.org</rpm:buildhost>
+    <rpm:sourcerpm>kernel-5.14.0-427.20.1.el9_4.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="4504" end="6359865"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-core</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="5.14.0" rel="427.22.1.el9_4"/>
+  <checksum type="sha256" pkgid="YES">0bff65847c7f922f5677036920dbd7eede71ae57c5bbc31402514862ad76f50f</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager>Release Engineering &lt;releng@rockylinux.org&gt;</packager>
+  <url>https://www.kernel.org/</url>
+  <time file="1718854428" build="1718816030"/>
+  <size package="21164749" installed="66776311" archive="22946172"/>
+  <location href="Packages/k/kernel-core-5.14.0-427.22.1.el9_4.x86_64.rpm"/>
+  <format>
+    <rpm:license>((GPL-2.0-only WITH Linux-syscall-note) OR BSD-2-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR CDDL-1.0) AND ((GPL-2.0-only WITH Linux-syscall-note) OR Linux-OpenIB) AND ((GPL-2.0-only WITH Linux-syscall-note) OR MIT) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR MIT) AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND BSD-3-Clause-Clear AND GFDL-1.1-no-invariants-or-later AND GPL-1.0-or-later AND (GPL-1.0-or-later OR BSD-3-Clause) AND (GPL-1.0-or-later WITH Linux-syscall-note) AND GPL-2.0-only AND (GPL-2.0-only OR Apache-2.0) AND (GPL-2.0-only OR BSD-2-Clause) AND (GPL-2.0-only OR BSD-3-Clause) AND (GPL-2.0-only OR CDDL-1.0) AND (GPL-2.0-only OR GFDL-1.1-no-invariants-or-later) AND (GPL-2.0-only OR GFDL-1.2-no-invariants-only) AND (GPL-2.0-only WITH Linux-syscall-note) AND GPL-2.0-or-later AND (GPL-2.0-or-later OR BSD-2-Clause) AND (GPL-2.0-or-later OR BSD-3-Clause) AND (GPL-2.0-or-later OR CC-BY-4.0) AND (GPL-2.0-or-later WITH GCC-exception-2.0) AND (GPL-2.0-or-later WITH Linux-syscall-note) AND ISC AND LGPL-2.0-or-later AND (LGPL-2.0-or-later OR BSD-2-Clause) AND (LGPL-2.0-or-later WITH Linux-syscall-note) AND LGPL-2.1-only AND (LGPL-2.1-only OR BSD-2-Clause) AND (LGPL-2.1-only WITH Linux-syscall-note) AND LGPL-2.1-or-later AND (LGPL-2.1-or-later WITH Linux-syscall-note) AND (Linux-OpenIB OR GPL-2.0-only) AND (Linux-OpenIB OR GPL-2.0-only OR BSD-2-Clause) AND Linux-man-pages-copyleft AND MIT AND (MIT OR GPL-2.0-only) AND (MIT OR GPL-2.0-or-later) AND (MIT OR LGPL-2.1-only) AND (MPL-1.1 OR GPL-2.0-only) AND (X11 OR GPL-2.0-only) AND (X11 OR GPL-2.0-or-later) AND Zlib</rpm:license>
+    <rpm:vendor>Rocky</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>iad1-prod-build001.bld.equ.rockylinux.org</rpm:buildhost>
+    <rpm:sourcerpm>kernel-5.14.0-427.22.1.el9_4.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="4504" end="6173761"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-core</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="5.14.0" rel="427.24.1.el9_4"/>
+  <checksum type="sha256" pkgid="YES">4f82bb8e8c8cf22f6e8bc5de3e3f125c18536d8149a4174e7caec676264535e8</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager>Release Engineering &lt;releng@rockylinux.org&gt;</packager>
+  <url>https://www.kernel.org/</url>
+  <time file="1720474490" build="1720458316"/>
+  <size package="20942385" installed="66788131" archive="22952084"/>
+  <location href="Packages/k/kernel-core-5.14.0-427.24.1.el9_4.x86_64.rpm"/>
+  <format>
+    <rpm:license>((GPL-2.0-only WITH Linux-syscall-note) OR BSD-2-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR CDDL-1.0) AND ((GPL-2.0-only WITH Linux-syscall-note) OR Linux-OpenIB) AND ((GPL-2.0-only WITH Linux-syscall-note) OR MIT) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR MIT) AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND BSD-3-Clause-Clear AND GFDL-1.1-no-invariants-or-later AND GPL-1.0-or-later AND (GPL-1.0-or-later OR BSD-3-Clause) AND (GPL-1.0-or-later WITH Linux-syscall-note) AND GPL-2.0-only AND (GPL-2.0-only OR Apache-2.0) AND (GPL-2.0-only OR BSD-2-Clause) AND (GPL-2.0-only OR BSD-3-Clause) AND (GPL-2.0-only OR CDDL-1.0) AND (GPL-2.0-only OR GFDL-1.1-no-invariants-or-later) AND (GPL-2.0-only OR GFDL-1.2-no-invariants-only) AND (GPL-2.0-only WITH Linux-syscall-note) AND GPL-2.0-or-later AND (GPL-2.0-or-later OR BSD-2-Clause) AND (GPL-2.0-or-later OR BSD-3-Clause) AND (GPL-2.0-or-later OR CC-BY-4.0) AND (GPL-2.0-or-later WITH GCC-exception-2.0) AND (GPL-2.0-or-later WITH Linux-syscall-note) AND ISC AND LGPL-2.0-or-later AND (LGPL-2.0-or-later OR BSD-2-Clause) AND (LGPL-2.0-or-later WITH Linux-syscall-note) AND LGPL-2.1-only AND (LGPL-2.1-only OR BSD-2-Clause) AND (LGPL-2.1-only WITH Linux-syscall-note) AND LGPL-2.1-or-later AND (LGPL-2.1-or-later WITH Linux-syscall-note) AND (Linux-OpenIB OR GPL-2.0-only) AND (Linux-OpenIB OR GPL-2.0-only OR BSD-2-Clause) AND Linux-man-pages-copyleft AND MIT AND (MIT OR GPL-2.0-only) AND (MIT OR GPL-2.0-or-later) AND (MIT OR LGPL-2.1-only) AND (MPL-1.1 OR GPL-2.0-only) AND (X11 OR GPL-2.0-only) AND (X11 OR GPL-2.0-or-later) AND Zlib</rpm:license>
+    <rpm:vendor>Rocky</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>iad1-prod-build001.bld.equ.rockylinux.org</rpm:buildhost>
+    <rpm:sourcerpm>kernel-5.14.0-427.24.1.el9_4.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="4504" end="5947037"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-core</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="5.14.0" rel="427.26.1.el9_4"/>
+  <checksum type="sha256" pkgid="YES">3d176a5c9b2347af0163275388704891982fbd2eed4a589511e0aafd37b01267</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager>Release Engineering &lt;releng@rockylinux.org&gt;</packager>
+  <url>https://www.kernel.org/</url>
+  <time file="1721783251" build="1721747941"/>
+  <size package="20916633" installed="66788137" archive="22952088"/>
+  <location href="Packages/k/kernel-core-5.14.0-427.26.1.el9_4.x86_64.rpm"/>
+  <format>
+    <rpm:license>((GPL-2.0-only WITH Linux-syscall-note) OR BSD-2-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR CDDL-1.0) AND ((GPL-2.0-only WITH Linux-syscall-note) OR Linux-OpenIB) AND ((GPL-2.0-only WITH Linux-syscall-note) OR MIT) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR MIT) AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND BSD-3-Clause-Clear AND GFDL-1.1-no-invariants-or-later AND GPL-1.0-or-later AND (GPL-1.0-or-later OR BSD-3-Clause) AND (GPL-1.0-or-later WITH Linux-syscall-note) AND GPL-2.0-only AND (GPL-2.0-only OR Apache-2.0) AND (GPL-2.0-only OR BSD-2-Clause) AND (GPL-2.0-only OR BSD-3-Clause) AND (GPL-2.0-only OR CDDL-1.0) AND (GPL-2.0-only OR GFDL-1.1-no-invariants-or-later) AND (GPL-2.0-only OR GFDL-1.2-no-invariants-only) AND (GPL-2.0-only WITH Linux-syscall-note) AND GPL-2.0-or-later AND (GPL-2.0-or-later OR BSD-2-Clause) AND (GPL-2.0-or-later OR BSD-3-Clause) AND (GPL-2.0-or-later OR CC-BY-4.0) AND (GPL-2.0-or-later WITH GCC-exception-2.0) AND (GPL-2.0-or-later WITH Linux-syscall-note) AND ISC AND LGPL-2.0-or-later AND (LGPL-2.0-or-later OR BSD-2-Clause) AND (LGPL-2.0-or-later WITH Linux-syscall-note) AND LGPL-2.1-only AND (LGPL-2.1-only OR BSD-2-Clause) AND (LGPL-2.1-only WITH Linux-syscall-note) AND LGPL-2.1-or-later AND (LGPL-2.1-or-later WITH Linux-syscall-note) AND (Linux-OpenIB OR GPL-2.0-only) AND (Linux-OpenIB OR GPL-2.0-only OR BSD-2-Clause) AND Linux-man-pages-copyleft AND MIT AND (MIT OR GPL-2.0-only) AND (MIT OR GPL-2.0-or-later) AND (MIT OR LGPL-2.1-only) AND (MPL-1.1 OR GPL-2.0-only) AND (X11 OR GPL-2.0-only) AND (X11 OR GPL-2.0-or-later) AND Zlib</rpm:license>
+    <rpm:vendor>Rocky</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>iad1-prod-build001.bld.equ.rockylinux.org</rpm:buildhost>
+    <rpm:sourcerpm>kernel-5.14.0-427.26.1.el9_4.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="4504" end="5923113"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-core</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="5.14.0" rel="427.28.1.el9_4"/>
+  <checksum type="sha256" pkgid="YES">5f4137b9e13fb1c18f688e127397f5e2392be853889637f58a07bffcb1c48a72</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager>Release Engineering &lt;releng@rockylinux.org&gt;</packager>
+  <url>https://www.kernel.org/</url>
+  <time file="1722456142" build="1722437175"/>
+  <size package="20837525" installed="66788905" archive="22952472"/>
+  <location href="Packages/k/kernel-core-5.14.0-427.28.1.el9_4.x86_64.rpm"/>
+  <format>
+    <rpm:license>((GPL-2.0-only WITH Linux-syscall-note) OR BSD-2-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR CDDL-1.0) AND ((GPL-2.0-only WITH Linux-syscall-note) OR Linux-OpenIB) AND ((GPL-2.0-only WITH Linux-syscall-note) OR MIT) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR MIT) AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND BSD-3-Clause-Clear AND GFDL-1.1-no-invariants-or-later AND GPL-1.0-or-later AND (GPL-1.0-or-later OR BSD-3-Clause) AND (GPL-1.0-or-later WITH Linux-syscall-note) AND GPL-2.0-only AND (GPL-2.0-only OR Apache-2.0) AND (GPL-2.0-only OR BSD-2-Clause) AND (GPL-2.0-only OR BSD-3-Clause) AND (GPL-2.0-only OR CDDL-1.0) AND (GPL-2.0-only OR GFDL-1.1-no-invariants-or-later) AND (GPL-2.0-only OR GFDL-1.2-no-invariants-only) AND (GPL-2.0-only WITH Linux-syscall-note) AND GPL-2.0-or-later AND (GPL-2.0-or-later OR BSD-2-Clause) AND (GPL-2.0-or-later OR BSD-3-Clause) AND (GPL-2.0-or-later OR CC-BY-4.0) AND (GPL-2.0-or-later WITH GCC-exception-2.0) AND (GPL-2.0-or-later WITH Linux-syscall-note) AND ISC AND LGPL-2.0-or-later AND (LGPL-2.0-or-later OR BSD-2-Clause) AND (LGPL-2.0-or-later WITH Linux-syscall-note) AND LGPL-2.1-only AND (LGPL-2.1-only OR BSD-2-Clause) AND (LGPL-2.1-only WITH Linux-syscall-note) AND LGPL-2.1-or-later AND (LGPL-2.1-or-later WITH Linux-syscall-note) AND (Linux-OpenIB OR GPL-2.0-only) AND (Linux-OpenIB OR GPL-2.0-only OR BSD-2-Clause) AND Linux-man-pages-copyleft AND MIT AND (MIT OR GPL-2.0-only) AND (MIT OR GPL-2.0-or-later) AND (MIT OR LGPL-2.1-only) AND (MPL-1.1 OR GPL-2.0-only) AND (X11 OR GPL-2.0-only) AND (X11 OR GPL-2.0-or-later) AND Zlib</rpm:license>
+    <rpm:vendor>Rocky</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>iad1-prod-build001.bld.equ.rockylinux.org</rpm:buildhost>
+    <rpm:sourcerpm>kernel-5.14.0-427.28.1.el9_4.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="4504" end="5841505"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-core</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="5.14.0" rel="427.31.1.el9_4"/>
+  <checksum type="sha256" pkgid="YES">a6d6c187f59b12a8f3bc1bb0fb6b10307a78ec97d17e0d59efab6d319b70465c</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager>Release Engineering &lt;releng@rockylinux.org&gt;</packager>
+  <url>https://www.kernel.org/</url>
+  <time file="1723681367" build="1723649587"/>
+  <size package="20786021" installed="66797631" archive="22956832"/>
+  <location href="Packages/k/kernel-core-5.14.0-427.31.1.el9_4.x86_64.rpm"/>
+  <format>
+    <rpm:license>((GPL-2.0-only WITH Linux-syscall-note) OR BSD-2-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR CDDL-1.0) AND ((GPL-2.0-only WITH Linux-syscall-note) OR Linux-OpenIB) AND ((GPL-2.0-only WITH Linux-syscall-note) OR MIT) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR MIT) AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND BSD-3-Clause-Clear AND GFDL-1.1-no-invariants-or-later AND GPL-1.0-or-later AND (GPL-1.0-or-later OR BSD-3-Clause) AND (GPL-1.0-or-later WITH Linux-syscall-note) AND GPL-2.0-only AND (GPL-2.0-only OR Apache-2.0) AND (GPL-2.0-only OR BSD-2-Clause) AND (GPL-2.0-only OR BSD-3-Clause) AND (GPL-2.0-only OR CDDL-1.0) AND (GPL-2.0-only OR GFDL-1.1-no-invariants-or-later) AND (GPL-2.0-only OR GFDL-1.2-no-invariants-only) AND (GPL-2.0-only WITH Linux-syscall-note) AND GPL-2.0-or-later AND (GPL-2.0-or-later OR BSD-2-Clause) AND (GPL-2.0-or-later OR BSD-3-Clause) AND (GPL-2.0-or-later OR CC-BY-4.0) AND (GPL-2.0-or-later WITH GCC-exception-2.0) AND (GPL-2.0-or-later WITH Linux-syscall-note) AND ISC AND LGPL-2.0-or-later AND (LGPL-2.0-or-later OR BSD-2-Clause) AND (LGPL-2.0-or-later WITH Linux-syscall-note) AND LGPL-2.1-only AND (LGPL-2.1-only OR BSD-2-Clause) AND (LGPL-2.1-only WITH Linux-syscall-note) AND LGPL-2.1-or-later AND (LGPL-2.1-or-later WITH Linux-syscall-note) AND (Linux-OpenIB OR GPL-2.0-only) AND (Linux-OpenIB OR GPL-2.0-only OR BSD-2-Clause) AND Linux-man-pages-copyleft AND MIT AND (MIT OR GPL-2.0-only) AND (MIT OR GPL-2.0-or-later) AND (MIT OR LGPL-2.1-only) AND (MPL-1.1 OR GPL-2.0-only) AND (X11 OR GPL-2.0-only) AND (X11 OR GPL-2.0-or-later) AND Zlib</rpm:license>
+    <rpm:vendor>Rocky</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>iad1-prod-build001.bld.equ.rockylinux.org</rpm:buildhost>
+    <rpm:sourcerpm>kernel-5.14.0-427.31.1.el9_4.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="4504" end="5788049"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-core</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="5.14.0" rel="427.33.1.el9_4"/>
+  <checksum type="sha256" pkgid="YES">5b5711a41320776b8822a7a9c40153a91b023ecf866d3d7f74746befe527475a</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager>Release Engineering &lt;releng@rockylinux.org&gt;</packager>
+  <url>https://www.kernel.org/</url>
+  <time file="1724896913" build="1724864001"/>
+  <size package="20555777" installed="66789617" archive="22952828"/>
+  <location href="Packages/k/kernel-core-5.14.0-427.33.1.el9_4.x86_64.rpm"/>
+  <format>
+    <rpm:license>((GPL-2.0-only WITH Linux-syscall-note) OR BSD-2-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR CDDL-1.0) AND ((GPL-2.0-only WITH Linux-syscall-note) OR Linux-OpenIB) AND ((GPL-2.0-only WITH Linux-syscall-note) OR MIT) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR MIT) AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND BSD-3-Clause-Clear AND GFDL-1.1-no-invariants-or-later AND GPL-1.0-or-later AND (GPL-1.0-or-later OR BSD-3-Clause) AND (GPL-1.0-or-later WITH Linux-syscall-note) AND GPL-2.0-only AND (GPL-2.0-only OR Apache-2.0) AND (GPL-2.0-only OR BSD-2-Clause) AND (GPL-2.0-only OR BSD-3-Clause) AND (GPL-2.0-only OR CDDL-1.0) AND (GPL-2.0-only OR GFDL-1.1-no-invariants-or-later) AND (GPL-2.0-only OR GFDL-1.2-no-invariants-only) AND (GPL-2.0-only WITH Linux-syscall-note) AND GPL-2.0-or-later AND (GPL-2.0-or-later OR BSD-2-Clause) AND (GPL-2.0-or-later OR BSD-3-Clause) AND (GPL-2.0-or-later OR CC-BY-4.0) AND (GPL-2.0-or-later WITH GCC-exception-2.0) AND (GPL-2.0-or-later WITH Linux-syscall-note) AND ISC AND LGPL-2.0-or-later AND (LGPL-2.0-or-later OR BSD-2-Clause) AND (LGPL-2.0-or-later WITH Linux-syscall-note) AND LGPL-2.1-only AND (LGPL-2.1-only OR BSD-2-Clause) AND (LGPL-2.1-only WITH Linux-syscall-note) AND LGPL-2.1-or-later AND (LGPL-2.1-or-later WITH Linux-syscall-note) AND (Linux-OpenIB OR GPL-2.0-only) AND (Linux-OpenIB OR GPL-2.0-only OR BSD-2-Clause) AND Linux-man-pages-copyleft AND MIT AND (MIT OR GPL-2.0-only) AND (MIT OR GPL-2.0-or-later) AND (MIT OR LGPL-2.1-only) AND (MPL-1.1 OR GPL-2.0-only) AND (X11 OR GPL-2.0-only) AND (X11 OR GPL-2.0-or-later) AND Zlib</rpm:license>
+    <rpm:vendor>Rocky</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>iad1-prod-build001.bld.equ.rockylinux.org</rpm:buildhost>
+    <rpm:sourcerpm>kernel-5.14.0-427.33.1.el9_4.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="4504" end="5559861"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-core</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="5.14.0" rel="427.35.1.el9_4"/>
+  <checksum type="sha256" pkgid="YES">393a0d6fc218186273e6b7ed648389ed4a60a27f7ce2f9161de62dab0e7ea259</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager>Release Engineering &lt;releng@rockylinux.org&gt;</packager>
+  <url>https://www.kernel.org/</url>
+  <time file="1726241521" build="1726162988"/>
+  <size package="20538305" installed="66807715" archive="22961876"/>
+  <location href="Packages/k/kernel-core-5.14.0-427.35.1.el9_4.x86_64.rpm"/>
+  <format>
+    <rpm:license>((GPL-2.0-only WITH Linux-syscall-note) OR BSD-2-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR CDDL-1.0) AND ((GPL-2.0-only WITH Linux-syscall-note) OR Linux-OpenIB) AND ((GPL-2.0-only WITH Linux-syscall-note) OR MIT) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR MIT) AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND BSD-3-Clause-Clear AND GFDL-1.1-no-invariants-or-later AND GPL-1.0-or-later AND (GPL-1.0-or-later OR BSD-3-Clause) AND (GPL-1.0-or-later WITH Linux-syscall-note) AND GPL-2.0-only AND (GPL-2.0-only OR Apache-2.0) AND (GPL-2.0-only OR BSD-2-Clause) AND (GPL-2.0-only OR BSD-3-Clause) AND (GPL-2.0-only OR CDDL-1.0) AND (GPL-2.0-only OR GFDL-1.1-no-invariants-or-later) AND (GPL-2.0-only OR GFDL-1.2-no-invariants-only) AND (GPL-2.0-only WITH Linux-syscall-note) AND GPL-2.0-or-later AND (GPL-2.0-or-later OR BSD-2-Clause) AND (GPL-2.0-or-later OR BSD-3-Clause) AND (GPL-2.0-or-later OR CC-BY-4.0) AND (GPL-2.0-or-later WITH GCC-exception-2.0) AND (GPL-2.0-or-later WITH Linux-syscall-note) AND ISC AND LGPL-2.0-or-later AND (LGPL-2.0-or-later OR BSD-2-Clause) AND (LGPL-2.0-or-later WITH Linux-syscall-note) AND LGPL-2.1-only AND (LGPL-2.1-only OR BSD-2-Clause) AND (LGPL-2.1-only WITH Linux-syscall-note) AND LGPL-2.1-or-later AND (LGPL-2.1-or-later WITH Linux-syscall-note) AND (Linux-OpenIB OR GPL-2.0-only) AND (Linux-OpenIB OR GPL-2.0-only OR BSD-2-Clause) AND Linux-man-pages-copyleft AND MIT AND (MIT OR GPL-2.0-only) AND (MIT OR GPL-2.0-or-later) AND (MIT OR LGPL-2.1-only) AND (MPL-1.1 OR GPL-2.0-only) AND (X11 OR GPL-2.0-only) AND (X11 OR GPL-2.0-or-later) AND Zlib</rpm:license>
+    <rpm:vendor>Rocky</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>iad1-prod-build001.bld.equ.rockylinux.org</rpm:buildhost>
+    <rpm:sourcerpm>kernel-5.14.0-427.35.1.el9_4.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="4504" end="5538725"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-core</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="5.14.0" rel="427.37.1.el9_4"/>
+  <checksum type="sha256" pkgid="YES">d56e2bfb21a260d44d6480afda6f6c377063cf2f89075624af99954ebdef5d52</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager>Release Engineering &lt;releng@rockylinux.org&gt;</packager>
+  <url>https://www.kernel.org/</url>
+  <time file="1727304119" build="1727262528"/>
+  <size package="20483305" installed="66798376" archive="22957140"/>
+  <location href="Packages/k/kernel-core-5.14.0-427.37.1.el9_4.x86_64.rpm"/>
+  <format>
+    <rpm:license>((GPL-2.0-only WITH Linux-syscall-note) OR BSD-2-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR CDDL-1.0) AND ((GPL-2.0-only WITH Linux-syscall-note) OR Linux-OpenIB) AND ((GPL-2.0-only WITH Linux-syscall-note) OR MIT) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR MIT) AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND BSD-3-Clause-Clear AND GFDL-1.1-no-invariants-or-later AND GPL-1.0-or-later AND (GPL-1.0-or-later OR BSD-3-Clause) AND (GPL-1.0-or-later WITH Linux-syscall-note) AND GPL-2.0-only AND (GPL-2.0-only OR Apache-2.0) AND (GPL-2.0-only OR BSD-2-Clause) AND (GPL-2.0-only OR BSD-3-Clause) AND (GPL-2.0-only OR CDDL-1.0) AND (GPL-2.0-only OR GFDL-1.1-no-invariants-or-later) AND (GPL-2.0-only OR GFDL-1.2-no-invariants-only) AND (GPL-2.0-only WITH Linux-syscall-note) AND GPL-2.0-or-later AND (GPL-2.0-or-later OR BSD-2-Clause) AND (GPL-2.0-or-later OR BSD-3-Clause) AND (GPL-2.0-or-later OR CC-BY-4.0) AND (GPL-2.0-or-later WITH GCC-exception-2.0) AND (GPL-2.0-or-later WITH Linux-syscall-note) AND ISC AND LGPL-2.0-or-later AND (LGPL-2.0-or-later OR BSD-2-Clause) AND (LGPL-2.0-or-later WITH Linux-syscall-note) AND LGPL-2.1-only AND (LGPL-2.1-only OR BSD-2-Clause) AND (LGPL-2.1-only WITH Linux-syscall-note) AND LGPL-2.1-or-later AND (LGPL-2.1-or-later WITH Linux-syscall-note) AND (Linux-OpenIB OR GPL-2.0-only) AND (Linux-OpenIB OR GPL-2.0-only OR BSD-2-Clause) AND Linux-man-pages-copyleft AND MIT AND (MIT OR GPL-2.0-only) AND (MIT OR GPL-2.0-or-later) AND (MIT OR LGPL-2.1-only) AND (MPL-1.1 OR GPL-2.0-only) AND (X11 OR GPL-2.0-only) AND (X11 OR GPL-2.0-or-later) AND Zlib</rpm:license>
+    <rpm:vendor>Rocky</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>iad1-prod-build001.bld.equ.rockylinux.org</rpm:buildhost>
+    <rpm:sourcerpm>kernel-5.14.0-427.37.1.el9_4.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="4504" end="5484629"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-core</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="5.14.0" rel="427.40.1.el9_4"/>
+  <checksum type="sha256" pkgid="YES">55b0bbac4c24e9a83e54086a1e54796b5baa60135039c62c40b96036f84da1be</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager>Release Engineering &lt;releng@rockylinux.org&gt;</packager>
+  <url>https://www.kernel.org/</url>
+  <time file="1729111670" build="1729088152"/>
+  <size package="20395293" installed="66791412" archive="22953660"/>
+  <location href="Packages/k/kernel-core-5.14.0-427.40.1.el9_4.x86_64.rpm"/>
+  <format>
+    <rpm:license>((GPL-2.0-only WITH Linux-syscall-note) OR BSD-2-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR CDDL-1.0) AND ((GPL-2.0-only WITH Linux-syscall-note) OR Linux-OpenIB) AND ((GPL-2.0-only WITH Linux-syscall-note) OR MIT) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR MIT) AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND BSD-3-Clause-Clear AND GFDL-1.1-no-invariants-or-later AND GPL-1.0-or-later AND (GPL-1.0-or-later OR BSD-3-Clause) AND (GPL-1.0-or-later WITH Linux-syscall-note) AND GPL-2.0-only AND (GPL-2.0-only OR Apache-2.0) AND (GPL-2.0-only OR BSD-2-Clause) AND (GPL-2.0-only OR BSD-3-Clause) AND (GPL-2.0-only OR CDDL-1.0) AND (GPL-2.0-only OR GFDL-1.1-no-invariants-or-later) AND (GPL-2.0-only OR GFDL-1.2-no-invariants-only) AND (GPL-2.0-only WITH Linux-syscall-note) AND GPL-2.0-or-later AND (GPL-2.0-or-later OR BSD-2-Clause) AND (GPL-2.0-or-later OR BSD-3-Clause) AND (GPL-2.0-or-later OR CC-BY-4.0) AND (GPL-2.0-or-later WITH GCC-exception-2.0) AND (GPL-2.0-or-later WITH Linux-syscall-note) AND ISC AND LGPL-2.0-or-later AND (LGPL-2.0-or-later OR BSD-2-Clause) AND (LGPL-2.0-or-later WITH Linux-syscall-note) AND LGPL-2.1-only AND (LGPL-2.1-only OR BSD-2-Clause) AND (LGPL-2.1-only WITH Linux-syscall-note) AND LGPL-2.1-or-later AND (LGPL-2.1-or-later WITH Linux-syscall-note) AND (Linux-OpenIB OR GPL-2.0-only) AND (Linux-OpenIB OR GPL-2.0-only OR BSD-2-Clause) AND Linux-man-pages-copyleft AND MIT AND (MIT OR GPL-2.0-only) AND (MIT OR GPL-2.0-or-later) AND (MIT OR LGPL-2.1-only) AND (MPL-1.1 OR GPL-2.0-only) AND (X11 OR GPL-2.0-only) AND (X11 OR GPL-2.0-or-later) AND Zlib</rpm:license>
+    <rpm:vendor>Rocky</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>iad1-prod-build001.bld.equ.rockylinux.org</rpm:buildhost>
+    <rpm:sourcerpm>kernel-5.14.0-427.40.1.el9_4.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="4504" end="5401637"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-core</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="5.14.0" rel="427.42.1.el9_4"/>
+  <checksum type="sha256" pkgid="YES">1c985c84a23b63133a809f8a0db333c386c5328911c857769e63abc60096c231</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager>Release Engineering &lt;releng@rockylinux.org&gt;</packager>
+  <url>https://www.kernel.org/</url>
+  <time file="1730410348" build="1730380801"/>
+  <size package="20096461" installed="66810094" archive="22962996"/>
+  <location href="Packages/k/kernel-core-5.14.0-427.42.1.el9_4.x86_64.rpm"/>
+  <format>
+    <rpm:license>((GPL-2.0-only WITH Linux-syscall-note) OR BSD-2-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR CDDL-1.0) AND ((GPL-2.0-only WITH Linux-syscall-note) OR Linux-OpenIB) AND ((GPL-2.0-only WITH Linux-syscall-note) OR MIT) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR MIT) AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND BSD-3-Clause-Clear AND GFDL-1.1-no-invariants-or-later AND GPL-1.0-or-later AND (GPL-1.0-or-later OR BSD-3-Clause) AND (GPL-1.0-or-later WITH Linux-syscall-note) AND GPL-2.0-only AND (GPL-2.0-only OR Apache-2.0) AND (GPL-2.0-only OR BSD-2-Clause) AND (GPL-2.0-only OR BSD-3-Clause) AND (GPL-2.0-only OR CDDL-1.0) AND (GPL-2.0-only OR GFDL-1.1-no-invariants-or-later) AND (GPL-2.0-only OR GFDL-1.2-no-invariants-only) AND (GPL-2.0-only WITH Linux-syscall-note) AND GPL-2.0-or-later AND (GPL-2.0-or-later OR BSD-2-Clause) AND (GPL-2.0-or-later OR BSD-3-Clause) AND (GPL-2.0-or-later OR CC-BY-4.0) AND (GPL-2.0-or-later WITH GCC-exception-2.0) AND (GPL-2.0-or-later WITH Linux-syscall-note) AND ISC AND LGPL-2.0-or-later AND (LGPL-2.0-or-later OR BSD-2-Clause) AND (LGPL-2.0-or-later WITH Linux-syscall-note) AND LGPL-2.1-only AND (LGPL-2.1-only OR BSD-2-Clause) AND (LGPL-2.1-only WITH Linux-syscall-note) AND LGPL-2.1-or-later AND (LGPL-2.1-or-later WITH Linux-syscall-note) AND (Linux-OpenIB OR GPL-2.0-only) AND (Linux-OpenIB OR GPL-2.0-only OR BSD-2-Clause) AND Linux-man-pages-copyleft AND MIT AND (MIT OR GPL-2.0-only) AND (MIT OR GPL-2.0-or-later) AND (MIT OR LGPL-2.1-only) AND (MPL-1.1 OR GPL-2.0-only) AND (X11 OR GPL-2.0-only) AND (X11 OR GPL-2.0-or-later) AND Zlib</rpm:license>
+    <rpm:vendor>Rocky</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>iad1-prod-build001.bld.equ.rockylinux.org</rpm:buildhost>
+    <rpm:sourcerpm>kernel-5.14.0-427.42.1.el9_4.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="4504" end="5095889"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>libseccomp</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="2.5.2" rel="2.el9"/>
+  <checksum type="sha256" pkgid="YES">c5043228059ffb4e2ef855671909b22bd42784907979a27d25ca9f5163408ad1</checksum>
+  <summary>Enhanced seccomp library</summary>
+  <description>The libseccomp library provides an easy to use interface to the Linux Kernel's
+syscall filtering mechanism, seccomp.  The libseccomp API allows an application
+to specify which syscalls, and optionally which syscall arguments, the
+application is allowed to execute, all of which are enforced by the Linux
+Kernel.</description>
+  <packager>Rocky Linux Build System (Peridot) &lt;releng@rockylinux.org&gt;</packager>
+  <url>https://github.com/seccomp/libseccomp</url>
+  <time file="1653525882" build="1653510345"/>
+  <size package="72270" installed="175261" archive="177156"/>
+  <location href="Packages/l/libseccomp-2.5.2-2.el9.x86_64.rpm"/>
+  <format>
+    <rpm:license>LGPLv2</rpm:license>
+    <rpm:vendor>Rocky Enterprise Software Foundation</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>pb-3bd9f8d2-1aa7-443d-b477-66acd9b52c5e-b-x86-64</rpm:buildhost>
+    <rpm:sourcerpm>libseccomp-2.5.2-2.el9.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="4504" end="10061"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>systemd</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="252" rel="32.el9_4.6"/>
+  <checksum type="sha256" pkgid="YES">5501a26449d0f01247146985e713893c9057b0f8bc64f335f7789cdf37b35a42</checksum>
+  <summary>System and Service Manager</summary>
+  <description>systemd is a system and service manager that runs as PID 1 and starts
+the rest of the system. It provides aggressive parallelization
+capabilities, uses socket and D-Bus activation for starting services,
+offers on-demand starting of daemons, keeps track of processes using
+Linux control groups, maintains mount and automount points, and
+implements an elaborate transactional dependency-based service control
+logic. systemd supports SysV and LSB init scripts and works as a
+replacement for sysvinit. Other parts of this package are a logging daemon,
+utilities to control basic system configuration like the hostname,
+date, locale, maintain a list of logged-in users, system accounts,
+runtime directories and settings, and daemons to manage simple network
+configuration, network time synchronization, log forwarding, and name
+resolution.</description>
+  <packager>Rocky Linux Build System (Peridot) &lt;releng@rockylinux.org&gt;</packager>
+  <url>https://systemd.io</url>
+  <time file="1721771501" build="1721771057"/>
+  <size package="4204628" installed="12812535" archive="12938576"/>
+  <location href="Packages/s/systemd-252-32.el9_4.6.x86_64.rpm"/>
+  <format>
+    <rpm:license>LGPLv2+ and MIT and GPLv2+</rpm:license>
+    <rpm:vendor>Rocky Enterprise Software Foundation</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>pb-4d0799b3-2645-4ac6-a999-49702227ea59-b-x86-64</rpm:buildhost>
+    <rpm:sourcerpm>systemd-252-32.el9_4.6.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="4504" end="196057"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>systemd</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="252" rel="32.el9_4.7"/>
+  <checksum type="sha256" pkgid="YES">17af70bc7ecdf3e53661a3a815d171c512c00105a01bfc976edb3a5aba16f3ed</checksum>
+  <summary>System and Service Manager</summary>
+  <description>systemd is a system and service manager that runs as PID 1 and starts
+the rest of the system. It provides aggressive parallelization
+capabilities, uses socket and D-Bus activation for starting services,
+offers on-demand starting of daemons, keeps track of processes using
+Linux control groups, maintains mount and automount points, and
+implements an elaborate transactional dependency-based service control
+logic. systemd supports SysV and LSB init scripts and works as a
+replacement for sysvinit. Other parts of this package are a logging daemon,
+utilities to control basic system configuration like the hostname,
+date, locale, maintain a list of logged-in users, system accounts,
+runtime directories and settings, and daemons to manage simple network
+configuration, network time synchronization, log forwarding, and name
+resolution.</description>
+  <packager>Rocky Linux Build System (Peridot) &lt;releng@rockylinux.org&gt;</packager>
+  <url>https://systemd.io</url>
+  <time file="1725389158" build="1725388762"/>
+  <size package="4198326" installed="12813199" archive="12939648"/>
+  <location href="Packages/s/systemd-252-32.el9_4.7.x86_64.rpm"/>
+  <format>
+    <rpm:license>LGPLv2+ and MIT and GPLv2+</rpm:license>
+    <rpm:vendor>Rocky Enterprise Software Foundation</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>pb-47c97f32-0216-45a6-b773-b20190bbc0ed-b-x86-64</rpm:buildhost>
+    <rpm:sourcerpm>systemd-252-32.el9_4.7.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="4504" end="191973"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>systemd</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="252" rel="32.el9_4"/>
+  <checksum type="sha256" pkgid="YES">9dd5c0af2110f730386661450aa40b310986f81ae1151cb7b02990c9d0f7688a</checksum>
+  <summary>System and Service Manager</summary>
+  <description>systemd is a system and service manager that runs as PID 1 and starts
+the rest of the system. It provides aggressive parallelization
+capabilities, uses socket and D-Bus activation for starting services,
+offers on-demand starting of daemons, keeps track of processes using
+Linux control groups, maintains mount and automount points, and
+implements an elaborate transactional dependency-based service control
+logic. systemd supports SysV and LSB init scripts and works as a
+replacement for sysvinit. Other parts of this package are a logging daemon,
+utilities to control basic system configuration like the hostname,
+date, locale, maintain a list of logged-in users, system accounts,
+runtime directories and settings, and daemons to manage simple network
+configuration, network time synchronization, log forwarding, and name
+resolution.</description>
+  <packager>Rocky Linux Build System (Peridot) &lt;releng@rockylinux.org&gt;</packager>
+  <url>https://systemd.io</url>
+  <time file="1712529128" build="1712528851"/>
+  <size package="4211715" installed="12808044" archive="12933344"/>
+  <location href="Packages/s/systemd-252-32.el9_4.x86_64.rpm"/>
+  <format>
+    <rpm:license>LGPLv2+ and MIT and GPLv2+</rpm:license>
+    <rpm:vendor>Rocky Enterprise Software Foundation</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>pb-e6634dd2-da5a-471b-86ec-a7e3dd46af19-b-x86-64</rpm:buildhost>
+    <rpm:sourcerpm>systemd-252-32.el9_4.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="4504" end="208533"/>
+  </format>
+</package>
+</metadata>

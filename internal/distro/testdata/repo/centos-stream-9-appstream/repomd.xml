@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<repomd xmlns="http://linux.duke.edu/metadata/repo" xmlns:rpm="http://linux.duke.edu/metadata/rpm">
+  <revision>9-stream</revision>
+  <tags>
+    <distro cpeid="cpe:/o:centos-stream:centos-stream:9">CentOS Stream 9</distro>
+  </tags>
+  <data type="primary">
+    <checksum type="sha256">a842e5b9409fbb5fca7d9dac6573e0fce9948b8157d006ad2cede956ab722cdf</checksum>
+    <open-checksum type="sha256">fd4a11623c39133f456d229d6f7724b83463c9fe7c7c325c1f39085b1fea45f4</open-checksum>
+    <location href="repodata/a842e5b9409fbb5fca7d9dac6573e0fce9948b8157d006ad2cede956ab722cdf-primary.xml.zst"/>
+    <timestamp>1796743733</timestamp>
+    <size>3021910</size>
+    <open-size>62290384</open-size>
+  </data>
+  <data type="filelists">
+    <checksum type="sha256">ae7583c390bde5e2e25aada5047fadee3b9971f50fc9dad638284276c0237549</checksum>
+    <open-checksum type="sha256">b564b0caa6b91f1ac4ccb3eacd697e706b4ef4721e202a0a2e7144f5179219a2</open-checksum>
+    <location href="repodata/ae7583c390bde5e2e25aada5047fadee3b9971f50fc9dad638284276c0237549-filelists.xml.zst"/>
+    <timestamp>1796743733</timestamp>
+    <size>10086986</size>
+    <open-size>411528915</open-size>
+  </data>
+  <data type="other">
+    <checksum type="sha256">ae5102a62f3f047debb413d990778d8f0371e34b345053f39ddc31fb8bb90fb5</checksum>
+    <open-checksum type="sha256">964f691b177608f5df37248824a16d4dd69990f799dfdc6aa3f6b42c5fc93ff4</open-checksum>
+    <location href="repodata/ae5102a62f3f047debb413d990778d8f0371e34b345053f39ddc31fb8bb90fb5-other.xml.zst"/>
+    <timestamp>1796743733</timestamp>
+    <size>1836295</size>
+    <open-size>47852656</open-size>
+  </data>
+  <data type="group">
+    <checksum type="sha256">f98e9615d3499314ce1fb872eb16dd40812bf0a70cead8bfb65cf18813d99898</checksum>
+    <open-checksum type="sha256">51b3aed1c845205032bc41c2a5f85bb9afe7a129b8fcc4cf280ec00e57a10b29</open-checksum>
+    <location href="repodata/f98e9615d3499314ce1fb872eb16dd40812bf0a70cead8bfb65cf18813d99898-comps-AppStream.x86_64.xml.xz"/>
+    <timestamp>1796743722</timestamp>
+    <size>89632</size>
+    <open-size>538833</open-size>
+  </data>
+  <data type="modules">
+    <checksum type="sha256">b94995583459db92a1938e5dbcd0b9c31be14ad6e117fecb18fe6bb34805541a</checksum>
+    <open-checksum type="sha256">7e22c66a1e453c618da1994ab8f24eb08e27bb2e39e23bc6ea96066088182a5d</open-checksum>
+    <location href="repodata/b94995583459db92a1938e5dbcd0b9c31be14ad6e117fecb18fe6bb34805541a-modules.yaml.xz"/>
+    <timestamp>1796743722</timestamp>
+    <size>19972</size>
+    <open-size>480153</open-size>
+  </data>
+</repomd>

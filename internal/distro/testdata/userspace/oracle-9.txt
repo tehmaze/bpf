@@ -1,0 +1,4 @@
+crun 1.29.1-1.0.1.el9
+libseccomp 2.5.6-1.el9
+runc 1.4.2-3.el9_9
+systemd 252-79.0.1.el9_9.1

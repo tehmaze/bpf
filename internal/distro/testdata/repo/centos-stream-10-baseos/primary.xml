@@ -1,0 +1,467 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata xmlns="http://linux.duke.edu/metadata/common" xmlns:rpm="http://linux.duke.edu/metadata/rpm" packages="0">
+<package type="rpm">
+  <name>bash</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="5.2.26" rel="4.el10"/>
+  <checksum type="sha256" pkgid="YES">43f0049d64a7ac40488024b91d36b08bc46b0dbdc02f9a155e5d25f53b549990</checksum>
+  <summary>The GNU Bourne Again shell</summary>
+  <description>The GNU Bourne Again shell (Bash) is a shell or command language
+interpreter that is compatible with the Bourne shell (sh). Bash
+incorporates useful features from the Korn shell (ksh) and the C shell
+(csh). Most sh scripts can be run by bash without modification.</description>
+  <packager>builder@centos.org</packager>
+  <url>https://www.gnu.org/software/bash</url>
+  <time file="1719489721" build="1719241822"/>
+  <size package="1897933" installed="8542564" archive="8561884"/>
+  <location href="Packages/bash-5.2.26-4.el10.x86_64.rpm"/>
+  <format>
+    <rpm:license>GPL-3.0-or-later</rpm:license>
+    <rpm:vendor>CentOS</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>x86-03.stream.rdu2.redhat.com</rpm:buildhost>
+    <rpm:sourcerpm>bash-5.2.26-4.el10.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="31304" end="57009"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>bash</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="5.2.26" rel="6.el10"/>
+  <checksum type="sha256" pkgid="YES">31eaf885847a6671a93e2b6e0d48e937ae5520f0442265aae19f4294260b5618</checksum>
+  <summary>The GNU Bourne Again shell</summary>
+  <description>The GNU Bourne Again shell (Bash) is a shell or command language
+interpreter that is compatible with the Bourne shell (sh). Bash
+incorporates useful features from the Korn shell (ksh) and the C shell
+(csh). Most sh scripts can be run by bash without modification.</description>
+  <packager>builder@centos.org</packager>
+  <url>https://www.gnu.org/software/bash</url>
+  <time file="1739980330" build="1730213617"/>
+  <size package="1897839" installed="8542552" archive="8561872"/>
+  <location href="Packages/bash-5.2.26-6.el10.x86_64.rpm"/>
+  <format>
+    <rpm:license>GPL-3.0-or-later</rpm:license>
+    <rpm:vendor>CentOS</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>x86-03.stream.rdu2.redhat.com</rpm:buildhost>
+    <rpm:sourcerpm>bash-5.2.26-6.el10.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="31432" end="56701"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>bash</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="5.2.26" rel="7.el10"/>
+  <checksum type="sha256" pkgid="YES">3454da002cbda046a8e49b2c570093cb0d84699dda5a589345dc0b67ddea874f</checksum>
+  <summary>The GNU Bourne Again shell</summary>
+  <description>The GNU Bourne Again shell (Bash) is a shell or command language
+interpreter that is compatible with the Bourne shell (sh). Bash
+incorporates useful features from the Korn shell (ksh) and the C shell
+(csh). Most sh scripts can be run by bash without modification.</description>
+  <packager>Koji</packager>
+  <url>https://www.gnu.org/software/bash</url>
+  <time file="1794502553" build="1793712629"/>
+  <size package="1895547" installed="8542366" archive="8561684"/>
+  <location href="Packages/bash-5.2.26-7.el10.x86_64.rpm"/>
+  <format>
+    <rpm:license>GPL-3.0-or-later</rpm:license>
+    <rpm:vendor>Koji</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>75ea5938e0ff</rpm:buildhost>
+    <rpm:sourcerpm>bash-5.2.26-7.el10.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="30728" end="54181"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>containers-common</name>
+  <arch>noarch</arch>
+  <version epoch="6" ver="6.0" rel="3.el10"/>
+  <checksum type="sha256" pkgid="YES">7e3ef0bead7cb7942c5757f2dff62b8cfc8f12442e1b86bd8e33c3dfff19a1b9</checksum>
+  <summary>Common configuration and documentation for containers</summary>
+  <description>This package contains common configuration files and documentation for container
+tools ecosystem, such as Podman, Buildah and Skopeo.
+
+It is required because the most of configuration files and docs come from projects
+which are vendored into Podman, Buildah, Skopeo, etc. but they are not packaged
+separately.</description>
+  <packager>builder@centos.org</packager>
+  <url>https://github.com/containers/container-libs/</url>
+  <time file="1787143625" build="1787136787"/>
+  <size package="113192" installed="136607" archive="145964"/>
+  <location href="Packages/containers-common-6.0-3.el10.noarch.rpm"/>
+  <format>
+    <rpm:license>Apache-2.0</rpm:license>
+    <rpm:vendor>CentOS</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>ppc64le-02.stream.rdu2.redhat.com</rpm:buildhost>
+    <rpm:sourcerpm>containers-common-6.0-3.el10.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="14808" end="30757"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>crun</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="1.29.1" rel="1.el10"/>
+  <checksum type="sha256" pkgid="YES">55c2e5881c47ddcee7f0289141114f27d0354cef9946ff4baaebb3193cb97b92</checksum>
+  <summary>OCI runtime written in C</summary>
+  <description>crun is a OCI runtime</description>
+  <packager>builder@centos.org</packager>
+  <url>https://github.com/containers/crun</url>
+  <time file="1786645780" build="1786615611"/>
+  <size package="278064" installed="624442" archive="625560"/>
+  <location href="Packages/crun-1.29.1-1.el10.x86_64.rpm"/>
+  <format>
+    <rpm:license>GPL-2.0-only</rpm:license>
+    <rpm:vendor>CentOS</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>x86-03.stream.rdu2.redhat.com</rpm:buildhost>
+    <rpm:sourcerpm>crun-1.29.1-1.el10.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="4504" end="11525"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-core</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="6.12.0" rel="280.el10"/>
+  <checksum type="sha256" pkgid="YES">dad7c5b1680916ba059bec60e88b135170c032283e3e0fc3bd9759c1d5a381f7</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager>builder@centos.org</packager>
+  <url>https://www.kernel.org/</url>
+  <time file="1793207057" build="1793117592"/>
+  <size package="19217473" installed="74547548" archive="26840636"/>
+  <location href="Packages/kernel-core-6.12.0-280.el10.x86_64.rpm"/>
+  <format>
+    <rpm:license>((GPL-2.0-only WITH Linux-syscall-note) OR BSD-2-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR CDDL-1.0) AND ((GPL-2.0-only WITH Linux-syscall-note) OR Linux-OpenIB) AND ((GPL-2.0-only WITH Linux-syscall-note) OR MIT) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR MIT) AND 0BSD AND BSD-2-Clause AND (BSD-2-Clause OR Apache-2.0) AND BSD-3-Clause AND BSD-3-Clause-Clear AND CC0-1.0 AND GFDL-1.1-no-invariants-or-later AND GPL-1.0-or-later AND (GPL-1.0-or-later OR BSD-3-Clause) AND (GPL-1.0-or-later WITH Linux-syscall-note) AND GPL-2.0-only AND (GPL-2.0-only OR Apache-2.0) AND (GPL-2.0-only OR BSD-2-Clause) AND (GPL-2.0-only OR BSD-3-Clause) AND (GPL-2.0-only OR CDDL-1.0) AND (GPL-2.0-only OR GFDL-1.1-no-invariants-or-later) AND (GPL-2.0-only OR GFDL-1.2-no-invariants-only) AND (GPL-2.0-only WITH Linux-syscall-note) AND GPL-2.0-or-later AND (GPL-2.0-or-later OR BSD-2-Clause) AND (GPL-2.0-or-later OR BSD-3-Clause) AND (GPL-2.0-or-later OR CC-BY-4.0) AND (GPL-2.0-or-later WITH GCC-exception-2.0) AND (GPL-2.0-or-later WITH Linux-syscall-note) AND ISC AND LGPL-2.0-or-later AND (LGPL-2.0-or-later OR BSD-2-Clause) AND (LGPL-2.0-or-later WITH Linux-syscall-note) AND LGPL-2.1-only AND (LGPL-2.1-only OR BSD-2-Clause) AND (LGPL-2.1-only WITH Linux-syscall-note) AND LGPL-2.1-or-later AND (LGPL-2.1-or-later WITH Linux-syscall-note) AND (Linux-OpenIB OR GPL-2.0-only) AND (Linux-OpenIB OR GPL-2.0-only OR BSD-2-Clause) AND Linux-man-pages-copyleft AND MIT AND (MIT OR Apache-2.0) AND (MIT OR GPL-2.0-only) AND (MIT OR GPL-2.0-or-later) AND (MIT OR LGPL-2.1-only) AND (MPL-1.1 OR GPL-2.0-only) AND (X11 OR GPL-2.0-only) AND (X11 OR GPL-2.0-or-later) AND Zlib AND (copyleft-next-0.3.1 OR GPL-2.0-or-later)</rpm:license>
+    <rpm:vendor>CentOS</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>x86-05.stream.rdu2.redhat.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-6.12.0-280.el10.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="4736" end="1208541"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-core</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="6.12.0" rel="281.el10"/>
+  <checksum type="sha256" pkgid="YES">22eb48afd884bf83399a6e1db0320ee94dcd58761677398e1ad3bfa3030eb631</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager>builder@centos.org</packager>
+  <url>https://www.kernel.org/</url>
+  <time file="1793807044" build="1793695753"/>
+  <size package="19331205" installed="74645530" archive="26890440"/>
+  <location href="Packages/kernel-core-6.12.0-281.el10.x86_64.rpm"/>
+  <format>
+    <rpm:license>((GPL-2.0-only WITH Linux-syscall-note) OR BSD-2-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR CDDL-1.0) AND ((GPL-2.0-only WITH Linux-syscall-note) OR Linux-OpenIB) AND ((GPL-2.0-only WITH Linux-syscall-note) OR MIT) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR MIT) AND 0BSD AND BSD-2-Clause AND (BSD-2-Clause OR Apache-2.0) AND BSD-3-Clause AND BSD-3-Clause-Clear AND CC0-1.0 AND GFDL-1.1-no-invariants-or-later AND GPL-1.0-or-later AND (GPL-1.0-or-later OR BSD-3-Clause) AND (GPL-1.0-or-later WITH Linux-syscall-note) AND GPL-2.0-only AND (GPL-2.0-only OR Apache-2.0) AND (GPL-2.0-only OR BSD-2-Clause) AND (GPL-2.0-only OR BSD-3-Clause) AND (GPL-2.0-only OR CDDL-1.0) AND (GPL-2.0-only OR GFDL-1.1-no-invariants-or-later) AND (GPL-2.0-only OR GFDL-1.2-no-invariants-only) AND (GPL-2.0-only WITH Linux-syscall-note) AND GPL-2.0-or-later AND (GPL-2.0-or-later OR BSD-2-Clause) AND (GPL-2.0-or-later OR BSD-3-Clause) AND (GPL-2.0-or-later OR CC-BY-4.0) AND (GPL-2.0-or-later WITH GCC-exception-2.0) AND (GPL-2.0-or-later WITH Linux-syscall-note) AND ISC AND LGPL-2.0-or-later AND (LGPL-2.0-or-later OR BSD-2-Clause) AND (LGPL-2.0-or-later WITH Linux-syscall-note) AND LGPL-2.1-only AND (LGPL-2.1-only OR BSD-2-Clause) AND (LGPL-2.1-only WITH Linux-syscall-note) AND LGPL-2.1-or-later AND (LGPL-2.1-or-later WITH Linux-syscall-note) AND (Linux-OpenIB OR GPL-2.0-only) AND (Linux-OpenIB OR GPL-2.0-only OR BSD-2-Clause) AND Linux-man-pages-copyleft AND MIT AND (MIT OR Apache-2.0) AND (MIT OR GPL-2.0-only) AND (MIT OR GPL-2.0-or-later) AND (MIT OR LGPL-2.1-only) AND (MPL-1.1 OR GPL-2.0-only) AND (X11 OR GPL-2.0-only) AND (X11 OR GPL-2.0-or-later) AND Zlib AND (copyleft-next-0.3.1 OR GPL-2.0-or-later)</rpm:license>
+    <rpm:vendor>CentOS</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>x86-05.stream.rdu2.redhat.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-6.12.0-281.el10.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="4760" end="1288677"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-core</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="6.12.0" rel="284.el10"/>
+  <checksum type="sha256" pkgid="YES">e3a21dba9331aa59efe40561a7d4c3de0abe87e4af5354d4ea33ff79e70e4f64</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager>builder@centos.org</packager>
+  <url>https://www.kernel.org/</url>
+  <time file="1794520316" build="1794473564"/>
+  <size package="19535733" installed="74768087" archive="26951184"/>
+  <location href="Packages/kernel-core-6.12.0-284.el10.x86_64.rpm"/>
+  <format>
+    <rpm:license>((GPL-2.0-only WITH Linux-syscall-note) OR BSD-2-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR CDDL-1.0) AND ((GPL-2.0-only WITH Linux-syscall-note) OR Linux-OpenIB) AND ((GPL-2.0-only WITH Linux-syscall-note) OR MIT) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR MIT) AND 0BSD AND BSD-2-Clause AND (BSD-2-Clause OR Apache-2.0) AND BSD-3-Clause AND BSD-3-Clause-Clear AND CC0-1.0 AND GFDL-1.1-no-invariants-or-later AND GPL-1.0-or-later AND (GPL-1.0-or-later OR BSD-3-Clause) AND (GPL-1.0-or-later WITH Linux-syscall-note) AND GPL-2.0-only AND (GPL-2.0-only OR Apache-2.0) AND (GPL-2.0-only OR BSD-2-Clause) AND (GPL-2.0-only OR BSD-3-Clause) AND (GPL-2.0-only OR CDDL-1.0) AND (GPL-2.0-only OR GFDL-1.1-no-invariants-or-later) AND (GPL-2.0-only OR GFDL-1.2-no-invariants-only) AND (GPL-2.0-only WITH Linux-syscall-note) AND GPL-2.0-or-later AND (GPL-2.0-or-later OR BSD-2-Clause) AND (GPL-2.0-or-later OR BSD-3-Clause) AND (GPL-2.0-or-later OR CC-BY-4.0) AND (GPL-2.0-or-later WITH GCC-exception-2.0) AND (GPL-2.0-or-later WITH Linux-syscall-note) AND ISC AND LGPL-2.0-or-later AND (LGPL-2.0-or-later OR BSD-2-Clause) AND (LGPL-2.0-or-later WITH Linux-syscall-note) AND LGPL-2.1-only AND (LGPL-2.1-only OR BSD-2-Clause) AND (LGPL-2.1-only WITH Linux-syscall-note) AND LGPL-2.1-or-later AND (LGPL-2.1-or-later WITH Linux-syscall-note) AND (Linux-OpenIB OR GPL-2.0-only) AND (Linux-OpenIB OR GPL-2.0-only OR BSD-2-Clause) AND Linux-man-pages-copyleft AND MIT AND (MIT OR Apache-2.0) AND (MIT OR GPL-2.0-only) AND (MIT OR GPL-2.0-or-later) AND (MIT OR LGPL-2.1-only) AND (MPL-1.1 OR GPL-2.0-only) AND (X11 OR GPL-2.0-only) AND (X11 OR GPL-2.0-or-later) AND Zlib AND (copyleft-next-0.3.1 OR GPL-2.0-or-later)</rpm:license>
+    <rpm:vendor>CentOS</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>x86-05.stream.rdu2.redhat.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-6.12.0-284.el10.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="4736" end="1453357"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-core</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="6.12.0" rel="289.el10"/>
+  <checksum type="sha256" pkgid="YES">7f53db9fd826f295069ed0a33cfd05e0ab4e9babfc3cce9875f706d1432cbf3b</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager>builder@centos.org</packager>
+  <url>https://www.kernel.org/</url>
+  <time file="1795709481" build="1795680891"/>
+  <size package="19805153" installed="74942818" archive="27038688"/>
+  <location href="Packages/kernel-core-6.12.0-289.el10.x86_64.rpm"/>
+  <format>
+    <rpm:license>((GPL-2.0-only WITH Linux-syscall-note) OR BSD-2-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR CDDL-1.0) AND ((GPL-2.0-only WITH Linux-syscall-note) OR Linux-OpenIB) AND ((GPL-2.0-only WITH Linux-syscall-note) OR MIT) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR MIT) AND 0BSD AND BSD-2-Clause AND (BSD-2-Clause OR Apache-2.0) AND BSD-3-Clause AND BSD-3-Clause-Clear AND CC0-1.0 AND GFDL-1.1-no-invariants-or-later AND GPL-1.0-or-later AND (GPL-1.0-or-later OR BSD-3-Clause) AND (GPL-1.0-or-later WITH Linux-syscall-note) AND GPL-2.0-only AND (GPL-2.0-only OR Apache-2.0) AND (GPL-2.0-only OR BSD-2-Clause) AND (GPL-2.0-only OR BSD-3-Clause) AND (GPL-2.0-only OR CDDL-1.0) AND (GPL-2.0-only OR GFDL-1.1-no-invariants-or-later) AND (GPL-2.0-only OR GFDL-1.2-no-invariants-only) AND (GPL-2.0-only WITH Linux-syscall-note) AND GPL-2.0-or-later AND (GPL-2.0-or-later OR BSD-2-Clause) AND (GPL-2.0-or-later OR BSD-3-Clause) AND (GPL-2.0-or-later OR CC-BY-4.0) AND (GPL-2.0-or-later WITH GCC-exception-2.0) AND (GPL-2.0-or-later WITH Linux-syscall-note) AND ISC AND LGPL-2.0-or-later AND (LGPL-2.0-or-later OR BSD-2-Clause) AND (LGPL-2.0-or-later WITH Linux-syscall-note) AND LGPL-2.1-only AND (LGPL-2.1-only OR BSD-2-Clause) AND (LGPL-2.1-only WITH Linux-syscall-note) AND LGPL-2.1-or-later AND (LGPL-2.1-or-later WITH Linux-syscall-note) AND (Linux-OpenIB OR GPL-2.0-only) AND (Linux-OpenIB OR GPL-2.0-only OR BSD-2-Clause) AND Linux-man-pages-copyleft AND MIT AND (MIT OR Apache-2.0) AND (MIT OR GPL-2.0-only) AND (MIT OR GPL-2.0-or-later) AND (MIT OR LGPL-2.1-only) AND (MPL-1.1 OR GPL-2.0-only) AND (X11 OR GPL-2.0-only) AND (X11 OR GPL-2.0-or-later) AND Zlib AND (copyleft-next-0.3.1 OR GPL-2.0-or-later)</rpm:license>
+    <rpm:vendor>CentOS</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>x86-05.stream.rdu2.redhat.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-6.12.0-289.el10.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="4744" end="1653509"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-core</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="6.12.0" rel="292.el10"/>
+  <checksum type="sha256" pkgid="YES">3d378f5d8c2003b3076317d1852d5194727261cdbbc2041afe054eb7c04af7af</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager>builder@centos.org</packager>
+  <url>https://www.kernel.org/</url>
+  <time file="1796394256" build="1796315601"/>
+  <size package="20002557" installed="74974804" archive="27054684"/>
+  <location href="Packages/kernel-core-6.12.0-292.el10.x86_64.rpm"/>
+  <format>
+    <rpm:license>((GPL-2.0-only WITH Linux-syscall-note) OR BSD-2-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-only WITH Linux-syscall-note) OR CDDL-1.0) AND ((GPL-2.0-only WITH Linux-syscall-note) OR Linux-OpenIB) AND ((GPL-2.0-only WITH Linux-syscall-note) OR MIT) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR BSD-3-Clause) AND ((GPL-2.0-or-later WITH Linux-syscall-note) OR MIT) AND 0BSD AND BSD-2-Clause AND (BSD-2-Clause OR Apache-2.0) AND BSD-3-Clause AND BSD-3-Clause-Clear AND CC0-1.0 AND GFDL-1.1-no-invariants-or-later AND GPL-1.0-or-later AND (GPL-1.0-or-later OR BSD-3-Clause) AND (GPL-1.0-or-later WITH Linux-syscall-note) AND GPL-2.0-only AND (GPL-2.0-only OR Apache-2.0) AND (GPL-2.0-only OR BSD-2-Clause) AND (GPL-2.0-only OR BSD-3-Clause) AND (GPL-2.0-only OR CDDL-1.0) AND (GPL-2.0-only OR GFDL-1.1-no-invariants-or-later) AND (GPL-2.0-only OR GFDL-1.2-no-invariants-only) AND (GPL-2.0-only WITH Linux-syscall-note) AND GPL-2.0-or-later AND (GPL-2.0-or-later OR BSD-2-Clause) AND (GPL-2.0-or-later OR BSD-3-Clause) AND (GPL-2.0-or-later OR CC-BY-4.0) AND (GPL-2.0-or-later WITH GCC-exception-2.0) AND (GPL-2.0-or-later WITH Linux-syscall-note) AND ISC AND LGPL-2.0-or-later AND (LGPL-2.0-or-later OR BSD-2-Clause) AND (LGPL-2.0-or-later WITH Linux-syscall-note) AND LGPL-2.1-only AND (LGPL-2.1-only OR BSD-2-Clause) AND (LGPL-2.1-only WITH Linux-syscall-note) AND LGPL-2.1-or-later AND (LGPL-2.1-or-later WITH Linux-syscall-note) AND (Linux-OpenIB OR GPL-2.0-only) AND (Linux-OpenIB OR GPL-2.0-only OR BSD-2-Clause) AND Linux-man-pages-copyleft AND MIT AND (MIT OR Apache-2.0) AND (MIT OR GPL-2.0-only) AND (MIT OR GPL-2.0-or-later) AND (MIT OR LGPL-2.1-only) AND (MPL-1.1 OR GPL-2.0-only) AND (X11 OR GPL-2.0-only) AND (X11 OR GPL-2.0-or-later) AND Zlib AND (copyleft-next-0.3.1 OR GPL-2.0-or-later)</rpm:license>
+    <rpm:vendor>CentOS</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>x86-05.stream.rdu2.redhat.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-6.12.0-292.el10.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="4760" end="1839605"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>libseccomp</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="2.5.3" rel="10.el10"/>
+  <checksum type="sha256" pkgid="YES">d7adb211b0a39d5b313b517fa59d3958e05e5a98e74fb60687e8f698b087cfce</checksum>
+  <summary>Enhanced seccomp library</summary>
+  <description>The libseccomp library provides an easy to use interface to the Linux Kernel's
+syscall filtering mechanism, seccomp.  The libseccomp API allows an application
+to specify which syscalls, and optionally which syscall arguments, the
+application is allowed to execute, all of which are enforced by the Linux
+Kernel.</description>
+  <packager>builder@centos.org</packager>
+  <url>https://github.com/seccomp/libseccomp</url>
+  <time file="1730382846" build="1730221760"/>
+  <size package="72946" installed="175292" archive="177188"/>
+  <location href="Packages/libseccomp-2.5.3-10.el10.x86_64.rpm"/>
+  <format>
+    <rpm:license>LGPL-2.1-only</rpm:license>
+    <rpm:vendor>CentOS</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>x86-02.stream.rdu2.redhat.com</rpm:buildhost>
+    <rpm:sourcerpm>libseccomp-2.5.3-10.el10.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="5624" end="10809"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>libseccomp</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="2.5.3" rel="9.el10"/>
+  <checksum type="sha256" pkgid="YES">f113a63cb8e7dccdfa46e0ff68ca8ee5923fdcbd988287fbfa01327aa6a7ffdd</checksum>
+  <summary>Enhanced seccomp library</summary>
+  <description>The libseccomp library provides an easy to use interface to the Linux Kernel's
+syscall filtering mechanism, seccomp.  The libseccomp API allows an application
+to specify which syscalls, and optionally which syscall arguments, the
+application is allowed to execute, all of which are enforced by the Linux
+Kernel.</description>
+  <packager>builder@centos.org</packager>
+  <url>https://github.com/seccomp/libseccomp</url>
+  <time file="1719511695" build="1719253978"/>
+  <size package="72949" installed="175284" archive="177180"/>
+  <location href="Packages/libseccomp-2.5.3-9.el10.x86_64.rpm"/>
+  <format>
+    <rpm:license>LGPL-2.1-only</rpm:license>
+    <rpm:vendor>CentOS</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>x86-03.stream.rdu2.redhat.com</rpm:buildhost>
+    <rpm:sourcerpm>libseccomp-2.5.3-9.el10.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="5624" end="10817"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>libseccomp</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="2.5.6" rel="1.el10"/>
+  <checksum type="sha256" pkgid="YES">654051862cc301ed43501ab36b687ed5adeb3ca57689f54a80bf760ad9686e54</checksum>
+  <summary>Enhanced seccomp library</summary>
+  <description>The libseccomp library provides an easy to use interface to the Linux Kernel's
+syscall filtering mechanism, seccomp.  The libseccomp API allows an application
+to specify which syscalls, and optionally which syscall arguments, the
+application is allowed to execute, all of which are enforced by the Linux
+Kernel.</description>
+  <packager>builder@centos.org</packager>
+  <url>https://github.com/seccomp/libseccomp</url>
+  <time file="1751979143" build="1751627631"/>
+  <size package="72894" installed="181747" archive="183640"/>
+  <location href="Packages/libseccomp-2.5.6-1.el10.x86_64.rpm"/>
+  <format>
+    <rpm:license>LGPL-2.1-only</rpm:license>
+    <rpm:vendor>CentOS</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>x86-05.stream.rdu2.redhat.com</rpm:buildhost>
+    <rpm:sourcerpm>libseccomp-2.5.6-1.el10.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="5624" end="10773"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>systemd</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="257" rel="33.el10"/>
+  <checksum type="sha256" pkgid="YES">70abf2796d498e61212cfe601aa25c31f9b59e78d761a5878fff79acf7d341ac</checksum>
+  <summary>System and Service Manager</summary>
+  <description>systemd is a system and service manager that runs as PID 1 and starts the rest
+of the system. It provides aggressive parallelization capabilities, uses socket
+and D-Bus activation for starting services, offers on-demand starting of
+daemons, keeps track of processes using Linux control groups, maintains mount
+and automount points, and implements an elaborate transactional dependency-based
+service control logic. systemd supports SysV and LSB init scripts and works as a
+replacement for sysvinit. Other parts of this package are a logging daemon,
+utilities to control basic system configuration like the hostname, date, locale,
+maintain a list of logged-in users, system accounts, runtime directories and
+settings, and a logging daemons.</description>
+  <packager>builder@centos.org</packager>
+  <url>https://systemd.io</url>
+  <time file="1787126239" build="1787056554"/>
+  <size package="6082151" installed="17726200" archive="17869108"/>
+  <location href="Packages/systemd-257-33.el10.x86_64.rpm"/>
+  <format>
+    <rpm:license>LGPL-2.1-or-later AND MIT AND GPL-2.0-or-later</rpm:license>
+    <rpm:vendor>CentOS</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>x86-04.stream.rdu2.redhat.com</rpm:buildhost>
+    <rpm:sourcerpm>systemd-257-33.el10.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="214832" end="431237"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>systemd</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="257" rel="34.el10"/>
+  <checksum type="sha256" pkgid="YES">ad069e2548015564c8ceaaaada4cdab9e275d82cc2d0c0b4013500f04e883a17</checksum>
+  <summary>System and Service Manager</summary>
+  <description>systemd is a system and service manager that runs as PID 1 and starts the rest
+of the system. It provides aggressive parallelization capabilities, uses socket
+and D-Bus activation for starting services, offers on-demand starting of
+daemons, keeps track of processes using Linux control groups, maintains mount
+and automount points, and implements an elaborate transactional dependency-based
+service control logic. systemd supports SysV and LSB init scripts and works as a
+replacement for sysvinit. Other parts of this package are a logging daemon,
+utilities to control basic system configuration like the hostname, date, locale,
+maintain a list of logged-in users, system accounts, runtime directories and
+settings, and a logging daemons.</description>
+  <packager>builder@centos.org</packager>
+  <url>https://systemd.io</url>
+  <time file="1790182379" build="1790153012"/>
+  <size package="6082158" installed="17729506" archive="17872960"/>
+  <location href="Packages/systemd-257-34.el10.x86_64.rpm"/>
+  <format>
+    <rpm:license>LGPL-2.1-or-later AND MIT AND GPL-2.0-or-later</rpm:license>
+    <rpm:vendor>CentOS</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>x86-01.stream.rdu2.redhat.com</rpm:buildhost>
+    <rpm:sourcerpm>systemd-257-34.el10.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="214520" end="430773"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>systemd</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="257" rel="35.el10"/>
+  <checksum type="sha256" pkgid="YES">1ccc2b40ec4a86f03098558438e67827e1f1630914094cf8a7e6e0098e9308e9</checksum>
+  <summary>System and Service Manager</summary>
+  <description>systemd is a system and service manager that runs as PID 1 and starts the rest
+of the system. It provides aggressive parallelization capabilities, uses socket
+and D-Bus activation for starting services, offers on-demand starting of
+daemons, keeps track of processes using Linux control groups, maintains mount
+and automount points, and implements an elaborate transactional dependency-based
+service control logic. systemd supports SysV and LSB init scripts and works as a
+replacement for sysvinit. Other parts of this package are a logging daemon,
+utilities to control basic system configuration like the hostname, date, locale,
+maintain a list of logged-in users, system accounts, runtime directories and
+settings, and a logging daemons.</description>
+  <packager>Koji</packager>
+  <url>https://systemd.io</url>
+  <time file="1792769540" build="1792751381"/>
+  <size package="6083032" installed="17727250" archive="17870288"/>
+  <location href="Packages/systemd-257-35.el10.x86_64.rpm"/>
+  <format>
+    <rpm:license>LGPL-2.1-or-later AND MIT AND GPL-2.0-or-later</rpm:license>
+    <rpm:vendor>Koji</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>7b6325232aa5</rpm:buildhost>
+    <rpm:sourcerpm>systemd-257-35.el10.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="214544" end="430857"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>systemd</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="257" rel="37.el10"/>
+  <checksum type="sha256" pkgid="YES">ad323153105399b997b9aba9d54a4746833c1b9b146563ab325d3d3dccd748d9</checksum>
+  <summary>System and Service Manager</summary>
+  <description>systemd is a system and service manager that runs as PID 1 and starts the rest
+of the system. It provides aggressive parallelization capabilities, uses socket
+and D-Bus activation for starting services, offers on-demand starting of
+daemons, keeps track of processes using Linux control groups, maintains mount
+and automount points, and implements an elaborate transactional dependency-based
+service control logic. systemd supports SysV and LSB init scripts and works as a
+replacement for sysvinit. Other parts of this package are a logging daemon,
+utilities to control basic system configuration like the hostname, date, locale,
+maintain a list of logged-in users, system accounts, runtime directories and
+settings, and a logging daemons.</description>
+  <packager>Koji</packager>
+  <url>https://systemd.io</url>
+  <time file="1795611645" build="1794229877"/>
+  <size package="6080746" installed="17730802" archive="17873296"/>
+  <location href="Packages/systemd-257-37.el10.x86_64.rpm"/>
+  <format>
+    <rpm:license>LGPL-2.1-or-later AND MIT AND GPL-2.0-or-later</rpm:license>
+    <rpm:vendor>Koji</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>11e4333edc17</rpm:buildhost>
+    <rpm:sourcerpm>systemd-257-37.el10.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="212944" end="429165"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>systemd</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="257" rel="41.el10"/>
+  <checksum type="sha256" pkgid="YES">2ffc4635c9c1549139c969b85a558c3d1f6b2c9145e98bd511f413530ce3797b</checksum>
+  <summary>System and Service Manager</summary>
+  <description>systemd is a system and service manager that runs as PID 1 and starts the rest
+of the system. It provides aggressive parallelization capabilities, uses socket
+and D-Bus activation for starting services, offers on-demand starting of
+daemons, keeps track of processes using Linux control groups, maintains mount
+and automount points, and implements an elaborate transactional dependency-based
+service control logic. systemd supports SysV and LSB init scripts and works as a
+replacement for sysvinit. Other parts of this package are a logging daemon,
+utilities to control basic system configuration like the hostname, date, locale,
+maintain a list of logged-in users, system accounts, runtime directories and
+settings, and a logging daemons.</description>
+  <packager>Koji</packager>
+  <url>https://systemd.io</url>
+  <time file="1796131399" build="1795772714"/>
+  <size package="6085928" installed="17731128" archive="17874708"/>
+  <location href="Packages/systemd-257-41.el10.x86_64.rpm"/>
+  <format>
+    <rpm:license>LGPL-2.1-or-later AND MIT AND GPL-2.0-or-later</rpm:license>
+    <rpm:vendor>Koji</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>98b6b3969764</rpm:buildhost>
+    <rpm:sourcerpm>systemd-257-41.el10.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="215968" end="433521"/>
+  </format>
+</package>
+</metadata>

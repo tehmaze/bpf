@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<repomd xmlns="http://linux.duke.edu/metadata/repo" xmlns:rpm="http://linux.duke.edu/metadata/rpm">
+  <revision>10-stream</revision>
+  <tags>
+    <distro cpeid="cpe:/o:centos-stream:centos-stream:10">CentOS Stream 10</distro>
+  </tags>
+  <data type="primary">
+    <checksum type="sha256">7551e31c5ac8558b84e4abd582a8038892327eeb673a83e938d1f7b193737d27</checksum>
+    <open-checksum type="sha256">bb97891d58225cc2398979f30dbc2e56b91b9fa8060be095ccfae90df449e45c</open-checksum>
+    <location href="repodata/7551e31c5ac8558b84e4abd582a8038892327eeb673a83e938d1f7b193737d27-primary.xml.zst"/>
+    <timestamp>1796675270</timestamp>
+    <size>2631854</size>
+    <open-size>58116226</open-size>
+  </data>
+  <data type="filelists">
+    <checksum type="sha256">c99b310f494c0f608ad8cae7302f7490e8617f4fdba32d238755d11eea57a3bf</checksum>
+    <open-checksum type="sha256">b1f0216b696e93d9eb2cb047666699e3a5be8ac9b772ad20ce8597b5a90b185b</open-checksum>
+    <location href="repodata/c99b310f494c0f608ad8cae7302f7490e8617f4fdba32d238755d11eea57a3bf-filelists.xml.zst"/>
+    <timestamp>1796675270</timestamp>
+    <size>1008055</size>
+    <open-size>26546063</open-size>
+  </data>
+  <data type="other">
+    <checksum type="sha256">7c5d0249b82460a9f28871114d00da9bb2c9769a8783b57903956e88b5770e0c</checksum>
+    <open-checksum type="sha256">a3209463b56747dd761500c5926348384d73e8beaf480863ca5d5277cf776f7f</open-checksum>
+    <location href="repodata/7c5d0249b82460a9f28871114d00da9bb2c9769a8783b57903956e88b5770e0c-other.xml.zst"/>
+    <timestamp>1796675270</timestamp>
+    <size>696092</size>
+    <open-size>60550883</open-size>
+  </data>
+  <data type="group">
+    <checksum type="sha256">9ef2cb90be8943fb9b1f2a03f2eedd1fe504ebfe78baab7651847e97fb53e2b4</checksum>
+    <open-checksum type="sha256">66b194e02a738b28a647072d945692029e39981ce5b41263a476abccc5cbc98c</open-checksum>
+    <location href="repodata/9ef2cb90be8943fb9b1f2a03f2eedd1fe504ebfe78baab7651847e97fb53e2b4-comps-BaseOS.x86_64.xml.xz"/>
+    <timestamp>1796675268</timestamp>
+    <size>61704</size>
+    <open-size>306931</open-size>
+  </data>
+</repomd>

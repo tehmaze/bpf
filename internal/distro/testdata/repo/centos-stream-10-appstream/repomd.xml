@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<repomd xmlns="http://linux.duke.edu/metadata/repo" xmlns:rpm="http://linux.duke.edu/metadata/rpm">
+  <revision>10-stream</revision>
+  <tags>
+    <distro cpeid="cpe:/o:centos-stream:centos-stream:10">CentOS Stream 10</distro>
+  </tags>
+  <data type="primary">
+    <checksum type="sha256">613cb2f21cad85bc5affc9767de8b94d3077a55068ebbd2e0e7391d847700067</checksum>
+    <open-checksum type="sha256">8b358650549371252b2b519943aabf0a4699627a7e25ca3a490bf17b447a0e8d</open-checksum>
+    <location href="repodata/613cb2f21cad85bc5affc9767de8b94d3077a55068ebbd2e0e7391d847700067-primary.xml.zst"/>
+    <timestamp>1796675427</timestamp>
+    <size>2480377</size>
+    <open-size>49803684</open-size>
+  </data>
+  <data type="filelists">
+    <checksum type="sha256">c85b5e4c816b61ab6fefca7b570af689ca7eca204d89de54b5f8beb30384e048</checksum>
+    <open-checksum type="sha256">8cda47c5f26f8570411e013ee22fc7f3b7c63279e1270a5cb240ece59d2f75e2</open-checksum>
+    <location href="repodata/c85b5e4c816b61ab6fefca7b570af689ca7eca204d89de54b5f8beb30384e048-filelists.xml.zst"/>
+    <timestamp>1796675427</timestamp>
+    <size>6942219</size>
+    <open-size>274925455</open-size>
+  </data>
+  <data type="other">
+    <checksum type="sha256">b4ddb00f351911bbc796103820bf76681339bf71d0718087bfc108c27d497426</checksum>
+    <open-checksum type="sha256">bf3fd95ad4474fb600716599aa683eb7b7a849648b9900462a1c3bef4bb5aceb</open-checksum>
+    <location href="repodata/b4ddb00f351911bbc796103820bf76681339bf71d0718087bfc108c27d497426-other.xml.zst"/>
+    <timestamp>1796675427</timestamp>
+    <size>2262928</size>
+    <open-size>64095758</open-size>
+  </data>
+  <data type="group">
+    <checksum type="sha256">36c4052fbae1d702e78407fbe513e445a793f9a138b3f0de3ad13afb467926c2</checksum>
+    <open-checksum type="sha256">b65f7b517bbd1dc1da709b515ef0b98ae84fb7c44812b24093b6b8af4c300563</open-checksum>
+    <location href="repodata/36c4052fbae1d702e78407fbe513e445a793f9a138b3f0de3ad13afb467926c2-comps-AppStream.x86_64.xml.xz"/>
+    <timestamp>1796675418</timestamp>
+    <size>93332</size>
+    <open-size>526790</open-size>
+  </data>
+</repomd>

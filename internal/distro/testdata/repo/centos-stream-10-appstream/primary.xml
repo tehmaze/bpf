@@ -1,0 +1,238 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata xmlns="http://linux.duke.edu/metadata/common" xmlns:rpm="http://linux.duke.edu/metadata/rpm" packages="0">
+<package type="rpm">
+  <name>containers-common</name>
+  <arch>noarch</arch>
+  <version epoch="5" ver="0.64.0" rel="4.el10"/>
+  <checksum type="sha256" pkgid="YES">8d532df6510245f09d7a36f2604181fc88a36494443f8cf1b9d486affa8d31b5</checksum>
+  <summary>Common configuration and documentation for containers</summary>
+  <description>This package contains common configuration files and documentation for container
+tools ecosystem, such as Podman, Buildah and Skopeo.
+
+It is required because the most of configuration files and docs come from projects
+which are vendored into Podman, Buildah, Skopeo, etc. but they are not packaged
+separately.</description>
+  <packager>builder@centos.org</packager>
+  <url>https://github.com/containers/common</url>
+  <time file="1755535915" build="1755528118"/>
+  <size package="106208" installed="134861" archive="142256"/>
+  <location href="Packages/containers-common-0.64.0-4.el10.noarch.rpm"/>
+  <format>
+    <rpm:license>Apache-2.0</rpm:license>
+    <rpm:vendor>CentOS</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>x86-01.stream.rdu2.redhat.com</rpm:buildhost>
+    <rpm:sourcerpm>containers-common-0.64.0-4.el10.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="12144" end="24641"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>containers-common</name>
+  <arch>noarch</arch>
+  <version epoch="5" ver="0.64.2" rel="7.el10"/>
+  <checksum type="sha256" pkgid="YES">bf09df2b36a50423af8c959668090f6d0d3dc9af7d4d9c9bb58ace5a6b56ba73</checksum>
+  <summary>Common configuration and documentation for containers</summary>
+  <description>This package contains common configuration files and documentation for container
+tools ecosystem, such as Podman, Buildah and Skopeo.
+
+It is required because the most of configuration files and docs come from projects
+which are vendored into Podman, Buildah, Skopeo, etc. but they are not packaged
+separately.</description>
+  <packager>builder@centos.org</packager>
+  <url>https://github.com/containers/common</url>
+  <time file="1770367882" build="1770315098"/>
+  <size package="106631" installed="135065" archive="142460"/>
+  <location href="Packages/containers-common-0.64.2-7.el10.noarch.rpm"/>
+  <format>
+    <rpm:license>Apache-2.0</rpm:license>
+    <rpm:vendor>CentOS</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>aarch64-04.stream.rdu2.redhat.com</rpm:buildhost>
+    <rpm:sourcerpm>containers-common-0.64.2-7.el10.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="12136" end="25005"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>containers-common</name>
+  <arch>noarch</arch>
+  <version epoch="6" ver="5.8" rel="2.el10"/>
+  <checksum type="sha256" pkgid="YES">5582d8d7a2fbbea2884745f43cbb4afb76407c06a6c7c273f57ce47dfc4a1c18</checksum>
+  <summary>Common configuration and documentation for containers</summary>
+  <description>This package contains common configuration files and documentation for container
+tools ecosystem, such as Podman, Buildah and Skopeo.
+
+It is required because the most of configuration files and docs come from projects
+which are vendored into Podman, Buildah, Skopeo, etc. but they are not packaged
+separately.</description>
+  <packager>builder@centos.org</packager>
+  <url>https://github.com/containers/container-libs/</url>
+  <time file="1771237158" build="1771052003"/>
+  <size package="108016" installed="137720" archive="145116"/>
+  <location href="Packages/containers-common-5.8-2.el10.noarch.rpm"/>
+  <format>
+    <rpm:license>Apache-2.0</rpm:license>
+    <rpm:vendor>CentOS</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>aarch64-06.stream.rdu2.redhat.com</rpm:buildhost>
+    <rpm:sourcerpm>containers-common-5.8-2.el10.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="12224" end="25201"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>containers-common</name>
+  <arch>noarch</arch>
+  <version epoch="6" ver="6.0" rel="2.el10"/>
+  <checksum type="sha256" pkgid="YES">0134a418669031cd7ac77ad6f4cbbb0cf344d473844c2a6fd9652dc415dc334c</checksum>
+  <summary>Common configuration and documentation for containers</summary>
+  <description>This package contains common configuration files and documentation for container
+tools ecosystem, such as Podman, Buildah and Skopeo.
+
+It is required because the most of configuration files and docs come from projects
+which are vendored into Podman, Buildah, Skopeo, etc. but they are not packaged
+separately.</description>
+  <packager>builder@centos.org</packager>
+  <url>https://github.com/containers/container-libs/</url>
+  <time file="1783016208" build="1782997389"/>
+  <size package="113193" installed="136607" archive="145964"/>
+  <location href="Packages/containers-common-6.0-2.el10.noarch.rpm"/>
+  <format>
+    <rpm:license>Apache-2.0</rpm:license>
+    <rpm:vendor>CentOS</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>x86-03.stream.rdu2.redhat.com</rpm:buildhost>
+    <rpm:sourcerpm>containers-common-6.0-2.el10.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="14816" end="30761"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>containers-common</name>
+  <arch>noarch</arch>
+  <version epoch="6" ver="6.0" rel="3.el10"/>
+  <checksum type="sha256" pkgid="YES">7e3ef0bead7cb7942c5757f2dff62b8cfc8f12442e1b86bd8e33c3dfff19a1b9</checksum>
+  <summary>Common configuration and documentation for containers</summary>
+  <description>This package contains common configuration files and documentation for container
+tools ecosystem, such as Podman, Buildah and Skopeo.
+
+It is required because the most of configuration files and docs come from projects
+which are vendored into Podman, Buildah, Skopeo, etc. but they are not packaged
+separately.</description>
+  <packager>builder@centos.org</packager>
+  <url>https://github.com/containers/container-libs/</url>
+  <time file="1787143625" build="1787136787"/>
+  <size package="113192" installed="136607" archive="145964"/>
+  <location href="Packages/containers-common-6.0-3.el10.noarch.rpm"/>
+  <format>
+    <rpm:license>Apache-2.0</rpm:license>
+    <rpm:vendor>CentOS</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>ppc64le-02.stream.rdu2.redhat.com</rpm:buildhost>
+    <rpm:sourcerpm>containers-common-6.0-3.el10.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="14808" end="30757"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>crun</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="1.27" rel="1.el10"/>
+  <checksum type="sha256" pkgid="YES">ffe6d0c22a3050fac572079305169ccfb7b41173a8df8e9d7d2e03cfb21f2ce4</checksum>
+  <summary>OCI runtime written in C</summary>
+  <description>crun is a OCI runtime</description>
+  <packager>builder@centos.org</packager>
+  <url>https://github.com/containers/crun</url>
+  <time file="1776790314" build="1776691788"/>
+  <size package="278648" installed="628686" archive="629804"/>
+  <location href="Packages/crun-1.27-1.el10.x86_64.rpm"/>
+  <format>
+    <rpm:license>GPL-2.0-only</rpm:license>
+    <rpm:vendor>CentOS</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>x86-03.stream.rdu2.redhat.com</rpm:buildhost>
+    <rpm:sourcerpm>crun-1.27-1.el10.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="4504" end="11165"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>crun</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="1.28" rel="1.el10"/>
+  <checksum type="sha256" pkgid="YES">b8c38b4cafeca5ce8c71e42818d437f00601ffb55071909febbaf85730c52f84</checksum>
+  <summary>OCI runtime written in C</summary>
+  <description>crun is a OCI runtime</description>
+  <packager>builder@centos.org</packager>
+  <url>https://github.com/containers/crun</url>
+  <time file="1782137641" build="1781762643"/>
+  <size package="270234" installed="607902" archive="609020"/>
+  <location href="Packages/crun-1.28-1.el10.x86_64.rpm"/>
+  <format>
+    <rpm:license>GPL-2.0-only</rpm:license>
+    <rpm:vendor>CentOS</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>x86-03.stream.rdu2.redhat.com</rpm:buildhost>
+    <rpm:sourcerpm>crun-1.28-1.el10.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="4504" end="11377"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>crun</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="1.29.1" rel="1.el10"/>
+  <checksum type="sha256" pkgid="YES">55c2e5881c47ddcee7f0289141114f27d0354cef9946ff4baaebb3193cb97b92</checksum>
+  <summary>OCI runtime written in C</summary>
+  <description>crun is a OCI runtime</description>
+  <packager>builder@centos.org</packager>
+  <url>https://github.com/containers/crun</url>
+  <time file="1786645780" build="1786615611"/>
+  <size package="278064" installed="624442" archive="625560"/>
+  <location href="Packages/crun-1.29.1-1.el10.x86_64.rpm"/>
+  <format>
+    <rpm:license>GPL-2.0-only</rpm:license>
+    <rpm:vendor>CentOS</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>x86-03.stream.rdu2.redhat.com</rpm:buildhost>
+    <rpm:sourcerpm>crun-1.29.1-1.el10.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="4504" end="11525"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>crun</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="1.30.1" rel="1.el10"/>
+  <checksum type="sha256" pkgid="YES">ea5c83a6dc397bd0da24957e84a1a3cae684dfa4e5b00af690778fd22166403b</checksum>
+  <summary>OCI runtime written in C</summary>
+  <description>crun is a OCI runtime</description>
+  <packager>builder@centos.org</packager>
+  <url>https://github.com/containers/crun</url>
+  <time file="1790339013" build="1790329320"/>
+  <size package="285336" installed="637106" archive="638224"/>
+  <location href="Packages/crun-1.30.1-1.el10.x86_64.rpm"/>
+  <format>
+    <rpm:license>GPL-2.0-only</rpm:license>
+    <rpm:vendor>CentOS</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>x86-04.stream.rdu2.redhat.com</rpm:buildhost>
+    <rpm:sourcerpm>crun-1.30.1-1.el10.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="4504" end="11661"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>crun</name>
+  <arch>x86_64</arch>
+  <version epoch="0" ver="1.31" rel="1.el10"/>
+  <checksum type="sha256" pkgid="YES">c50efe375df0fd92c6795b0b1f92edff65236682307cf6cd8e3460fdab92daf4</checksum>
+  <summary>OCI runtime written in C</summary>
+  <description>crun is a OCI runtime</description>
+  <packager>Koji</packager>
+  <url>https://github.com/containers/crun</url>
+  <time file="1795611498" build="1795164244"/>
+  <size package="317951" installed="719817" archive="721072"/>
+  <location href="Packages/crun-1.31-1.el10.x86_64.rpm"/>
+  <format>
+    <rpm:license>GPL-2.0-only</rpm:license>
+    <rpm:vendor>Koji</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>6ad11d2bf8d6</rpm:buildhost>
+    <rpm:sourcerpm>crun-1.31-1.el10.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="4504" end="12017"/>
+  </format>
+</package>
+</metadata>

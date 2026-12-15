@@ -4,7 +4,7 @@
 COVER_FLOOR ?= 90.0
 FUZZTIME    ?= 30s
 
-.PHONY: ci deps build vet lint test cover-check test-32bit cross vuln fuzz fixtures bench
+.PHONY: ci deps build vet lint test cover cover-check test-32bit cross vuln fuzz fixtures bench
 
 ci: build vet lint test cover-check test-32bit cross vuln
 
@@ -22,8 +22,13 @@ vet:
 lint:
 	golangci-lint run
 
+# The race detector and coverage instrumentation are run separately: together
+# they are several times slower than both runs combined.
 test:
-	go test -race -shuffle=on -coverprofile=coverage.out ./...
+	go test -race -shuffle=on -timeout=20m ./...
+
+cover:
+	go test -shuffle=on -coverprofile=coverage.out ./...
 
 # The floor applies to library code: code generators (internal/mk*) are
 # filtered out of the profile.
@@ -34,7 +39,7 @@ cover-check: coverage.out
 	awk -v t="$$total" -v f="$(COVER_FLOOR)" 'BEGIN { exit (t + 0 < f + 0) }'
 
 coverage.out:
-	$(MAKE) test
+	$(MAKE) cover
 
 # int is 32 bits on 386; amd64 runners execute these tests natively.
 test-32bit:

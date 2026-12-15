@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -399,9 +400,13 @@ func TestAssembleZeroAndIdempotent(t *testing.T) {
 func TestAssemblePromotionSemantics(t *testing.T) {
 	vals := []uint64{0, 1, 0x7fffffff, 0x80000000, 0xffffffff, math.MaxUint64, 1 << 63}
 	imms := []int32{0, -1, math.MaxInt32, math.MinInt32}
-	build := func(fill int, j Instruction, setup []Instruction, opts ...AssembleOption) uint64 {
+	// build assembles a program that loads its operands from mem (r2 from
+	// mem[0:8], r3 from mem[8:16]) and returns 1 if j is taken, 0 if not,
+	// with fill instructions between the jump and its target. Each program
+	// is built and verified once and then run for every operand pair.
+	build := func(fill int, j Instruction, opts ...AssembleOption) *VM {
 		var a Assembler
-		a.Emit(setup...)
+		a.Emit(LdxDW(R2, R1, 0), LdxDW(R3, R1, 8))
 		a.Jump(j, "taken")
 		a.Emit(Mov64Imm(R0, 0))
 		a.Jump(JA(0), "end")
@@ -416,39 +421,42 @@ func TestAssemblePromotionSemantics(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, err := run(t, prog, nil)
+		vm, err := New(prog)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return got
+		return vm
+	}
+	mem := make([]byte, 16)
+	compare := func(name string, j Instruction, pairs [][2]uint64) {
+		t.Helper()
+		short, long := build(5, j), build(33000, j, WithLongJumps())
+		for _, p := range pairs {
+			binary.LittleEndian.PutUint64(mem[0:], p[0])
+			binary.LittleEndian.PutUint64(mem[8:], p[1])
+			a, errA := short.Run(mem)
+			b, errB := long.Run(mem)
+			if errA != nil || errB != nil || a != b {
+				t.Fatalf("%s %#x %#x: short %d (%v), long %d (%v)", name, p[0], p[1], a, errA, b, errB)
+			}
+		}
+	}
+	var regPairs, immPairs [][2]uint64
+	for _, d := range vals {
+		immPairs = append(immPairs, [2]uint64{d, 0})
+		for _, s := range vals {
+			regPairs = append(regPairs, [2]uint64{d, s})
+		}
 	}
 	for _, f := range condForms {
 		for _, w := range []bool{false, true} {
-			for _, d := range vals {
-				for _, s := range vals {
-					setup := []Instruction{LdImm64(R1, d), LdImm64(R2, s)}
-					j := f.reg
-					if w {
-						j = f.reg3
-					}
-					short := build(5, j(R1, R2, 0), setup)
-					long := build(33000, j(R1, R2, 0), setup, WithLongJumps())
-					if short != long {
-						t.Fatalf("%s w=%v reg %#x %#x: short %d long %d", f.text, w, d, s, short, long)
-					}
-				}
-				for _, im := range imms {
-					setup := []Instruction{LdImm64(R1, d)}
-					j := f.imm
-					if w {
-						j = f.imm3
-					}
-					short := build(5, j(R1, im, 0), setup)
-					long := build(33000, j(R1, im, 0), setup, WithLongJumps())
-					if short != long {
-						t.Fatalf("%s w=%v imm %#x %d: short %d long %d", f.text, w, d, im, short, long)
-					}
-				}
+			reg, imm := f.reg, f.imm
+			if w {
+				reg, imm = f.reg3, f.imm3
+			}
+			compare(fmt.Sprintf("%s w=%v reg", f.text, w), reg(R2, R3, 0), regPairs)
+			for _, im := range imms {
+				compare(fmt.Sprintf("%s w=%v imm %d", f.text, w, im), imm(R2, im, 0), immPairs)
 			}
 		}
 	}

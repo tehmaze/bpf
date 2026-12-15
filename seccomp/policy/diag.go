@@ -1,0 +1,253 @@
+package policy
+
+import (
+	"fmt"
+	"strings"
+)
+
+// Severity is how serious a Diagnostic is.
+type Severity uint8
+
+// Severities, from the most to the least serious.
+const (
+	// SeverityError stops compilation.
+	SeverityError Severity = iota
+
+	// SeverityWarning marks something that probably is not what the author
+	// meant.
+	SeverityWarning
+
+	// SeverityInfo reports a fact about the policy or about an output.
+	SeverityInfo
+)
+
+// String returns "error", "warning" or "info".
+func (s Severity) String() string {
+	switch s {
+	case SeverityError:
+		return "error"
+	case SeverityWarning:
+		return "warning"
+	default:
+		return "info"
+	}
+}
+
+// Pos is a place in a source file. Line and Column are 1-based; both are 0
+// when the diagnostic belongs to no node.
+type Pos struct {
+	File         string
+	Line, Column int
+}
+
+// String formats the position as file:line:column, leaving out what is
+// unknown.
+func (p Pos) String() string {
+	var sb strings.Builder
+
+	sb.WriteString(p.File)
+
+	if p.Line > 0 {
+		if sb.Len() > 0 {
+			sb.WriteByte(':')
+		}
+
+		fmt.Fprintf(&sb, "%d:%d", p.Line, p.Column)
+	}
+
+	return sb.String()
+}
+
+// Diagnostic codes. They are stable: a code keeps its meaning across
+// releases.
+const (
+	// CodeStructure is a structural problem: a value of the wrong type or
+	// shape.
+	CodeStructure = "SP1001"
+
+	// CodeUnknownField is a field the language does not have.
+	CodeUnknownField = "SP1002"
+
+	// CodeEnvelope is a wrong apiVersion or kind.
+	CodeEnvelope = "SP1003"
+
+	// CodeRequired is a missing required field.
+	CodeRequired = "SP1004"
+
+	// CodeName is an invalid or duplicate name.
+	CodeName = "SP1005"
+
+	// CodeUnsupported is a feature the language has but this release does
+	// not support yet.
+	CodeUnsupported = "SP1006"
+
+	// CodeUnknownSyscall is a syscall name no target architecture has.
+	CodeUnknownSyscall = "SP1010"
+
+	// CodeUnknownGroup is a reference to a group that does not exist.
+	CodeUnknownGroup = "SP1011"
+
+	// CodeGroupCycle is a group that contains itself.
+	CodeGroupCycle = "SP1012"
+
+	// CodeGroupName is a user group with an unusable name, such as one that
+	// shadows a built-in group.
+	CodeGroupName = "SP1013"
+
+	// CodeSelector is a selector that is not valid, or a selector list that
+	// does not start with an inclusion.
+	CodeSelector = "SP1014"
+
+	// CodeAction is an unknown action.
+	CodeAction = "SP1020"
+
+	// CodeErrno is an errno that is unknown or out of range.
+	CodeErrno = "SP1021"
+
+	// CodeActionArgs is an arg* field that does not fit the action, or a
+	// required one that is missing.
+	CodeActionArgs = "SP1022"
+
+	// CodeArch is an unknown architecture.
+	CodeArch = "SP1023"
+
+	// CodeKernel is a kernel version that does not parse.
+	CodeKernel = "SP1024"
+
+	// CodeKernelAction is an action the target kernel does not have.
+	CodeKernelAction = "SP1025"
+
+	// CodeSystemdRelease is a systemd release without a group table.
+	CodeSystemdRelease = "SP1026"
+
+	// CodeTetragon is a Tetragon spelling this language does not use.
+	CodeTetragon = "SP1030"
+
+	// CodeRuntime is an invalid runtime pass-through field.
+	CodeRuntime = "SP1031"
+
+	// CodeNeverWins is a rule that can never change a verdict.
+	CodeNeverWins = "SP2001"
+
+	// CodeSystemdUnpinned is an @systemd: group without
+	// spec.groupVersions.systemd.
+	CodeSystemdUnpinned = "SP2002"
+
+	// CodeErrnoZero is argError 0, which makes the call succeed without
+	// running.
+	CodeErrnoZero = "SP2003"
+
+	// CodeNotifyListener is Notify without runtime.listenerPath.
+	CodeNotifyListener = "SP2004"
+
+	// CodeBadArchKillThread is badArchAction KillThread.
+	CodeBadArchKillThread = "SP2005"
+
+	// CodeAbsentAtKernel is a syscall name that no target architecture has
+	// at the target kernel.
+	CodeAbsentAtKernel = "SP2006"
+
+	// CodeTarget reports the effective target.
+	CodeTarget = "SP2007"
+
+	// CodeUnknownSyscallsInfo says OCI output leaves
+	// unknownSyscallsArgError to the runtime.
+	CodeUnknownSyscallsInfo = "SP2008"
+
+	// CodeDowngrade reports an action replaced for the target kernel.
+	CodeDowngrade = "SP2009"
+)
+
+// Diagnostic is one finding about a policy file.
+type Diagnostic struct {
+	// Pos is where the finding is.
+	Pos Pos
+
+	// Severity is how serious it is.
+	Severity Severity
+
+	// Code is the stable code, such as "SP1010".
+	Code string
+
+	// Rule is the name of the rule it is about, if any.
+	Rule string
+
+	// Msg says what is wrong.
+	Msg string
+}
+
+// String formats the diagnostic as
+// "file:line:column: severity CODE: message (rule NAME)".
+func (d Diagnostic) String() string {
+	var sb strings.Builder
+
+	if pos := d.Pos.String(); pos != "" {
+		sb.WriteString(pos)
+		sb.WriteString(": ")
+	}
+
+	fmt.Fprintf(&sb, "%s %s: %s", d.Severity, d.Code, d.Msg)
+
+	if d.Rule != "" {
+		fmt.Fprintf(&sb, " (rule %s)", d.Rule)
+	}
+
+	return sb.String()
+}
+
+// Diagnostics is a list of findings. A non-empty list with at least one
+// error is also an error value, see Err.
+type Diagnostics []Diagnostic
+
+// Errors returns the diagnostics of severity error.
+func (ds Diagnostics) Errors() Diagnostics { return ds.filter(SeverityError) }
+
+// HasErrors reports whether any diagnostic is an error.
+func (ds Diagnostics) HasErrors() bool {
+	for _, d := range ds {
+		if d.Severity == SeverityError {
+			return true
+		}
+	}
+
+	return false
+}
+
+func (ds Diagnostics) filter(s Severity) Diagnostics {
+	var out Diagnostics
+
+	for _, d := range ds {
+		if d.Severity == s {
+			out = append(out, d)
+		}
+	}
+
+	return out
+}
+
+// String formats one diagnostic per line.
+func (ds Diagnostics) String() string {
+	var sb strings.Builder
+
+	for _, d := range ds {
+		sb.WriteString(d.String())
+		sb.WriteByte('\n')
+	}
+
+	return sb.String()
+}
+
+// Error lists the errors in ds, one per line.
+func (ds Diagnostics) Error() string {
+	return strings.TrimSuffix(ds.Errors().String(), "\n")
+}
+
+// Err returns ds as an error if it holds at least one error, and nil
+// otherwise.
+func (ds Diagnostics) Err() error {
+	if ds.HasErrors() {
+		return ds
+	}
+
+	return nil
+}

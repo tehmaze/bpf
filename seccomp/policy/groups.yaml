@@ -1,0 +1,298 @@
+# Built-in syscall groups of the seccomp policy language.
+#
+# Copyright (c) the bpf authors. MIT licensed, like the rest of this
+# repository: the groups are our own semantic set, drafted from the meaning
+# of each call, not copied from another table. systemd's groups are available
+# separately as @systemd:<name> from the pinned tables of package seccomp.
+#
+# Each group has a description and a rationale (why these calls belong
+# together). Names that an architecture does not have are skipped on it; a
+# member written @name includes that group. A group may overlap another one:
+# a call such as ptrace is in the group of its purpose, not in a single
+# bucket.
+#
+# Changing a group changes the meaning of every policy that uses it, so every
+# change is listed in the CHANGELOG. The version is bumped when a group is
+# removed or renamed.
+version: 1
+
+groups:
+  accounting:
+    description: Process accounting and disk quotas.
+    rationale: Administrative interfaces of the kernel; no network daemon needs them.
+    syscalls: [acct, quotactl, quotactl_fd]
+
+  admin-host:
+    description: Change the host name, domain name or hang up the terminal.
+    rationale: Host-wide settings that only an init system or an installer touches.
+    syscalls: [sethostname, setdomainname, vhangup]
+
+  aio:
+    description: Linux native asynchronous I/O (io_submit and friends).
+    rationale: One API, used by databases and by web servers with aio enabled.
+    syscalls: [io_setup, io_submit, io_getevents, io_cancel, io_destroy, io_pgetevents, io_pgetevents_time64]
+
+  bpf:
+    description: Load and manage eBPF programs and maps.
+    rationale: A large kernel attack surface that ordinary services do not use.
+    syscalls: [bpf]
+
+  chown:
+    description: Change the owner or group of a file.
+    rationale: Needed when a daemon starts as root and hands files to its own user; harmless to ordinary workloads that never call it.
+    syscalls: [chown, chown32, fchown, fchown32, lchown, lchown32, fchownat]
+
+  chroot:
+    description: Change the root directory of the process.
+    rationale: Used by daemons that confine themselves; kept apart from the mount calls because it needs no mount namespace.
+    syscalls: [chroot]
+
+  clock-set:
+    description: Set or adjust the system clock.
+    rationale: Changes time for every process on the host.
+    syscalls: [settimeofday, stime, clock_settime, clock_settime64, clock_adjtime, clock_adjtime64, adjtimex]
+
+  copy:
+    description: Move data between descriptors inside the kernel.
+    rationale: Zero-copy paths of file servers and proxies.
+    syscalls: [sendfile, sendfile64, splice, tee, vmsplice, copy_file_range]
+
+  cpu-emulation:
+    description: Calls that emulate other CPUs or change the descriptor tables of the process.
+    rationale: Used by emulators and by old exploits; no native service needs them.
+    syscalls: [modify_ldt, vm86, vm86old]
+
+  cwd:
+    description: Read and change the working directory.
+    rationale: Kept apart from chroot, which changes the meaning of every path.
+    syscalls: [chdir, fchdir, getcwd]
+
+  debug:
+    description: Observe or control other processes and the kernel's profiling.
+    rationale: Lets a compromised process read or rewrite another process; also covers performance counters.
+    syscalls: [ptrace, process_vm_readv, process_vm_writev, kcmp, pidfd_getfd, perf_event_open, lookup_dcookie]
+
+  epoll:
+    description: The epoll event interface.
+    rationale: The event loop of nearly every network server.
+    syscalls: [epoll_create, epoll_create1, epoll_ctl, epoll_ctl_old, epoll_pwait, epoll_pwait2, epoll_wait, epoll_wait_old]
+
+  eventfd:
+    description: Descriptors that deliver events, signals and timers.
+    rationale: Used together with epoll; they create no new resources beyond a descriptor.
+    syscalls: [eventfd, eventfd2, signalfd, signalfd4, timerfd_create, timerfd_gettime, timerfd_gettime64, timerfd_settime, timerfd_settime64]
+
+  exec:
+    description: Run a program.
+    rationale: The point where a process becomes another program; policies for services that never start children deny it.
+    syscalls: [execve, execveat]
+
+  fd:
+    description: Duplicate, close, seek and control file descriptors, and create pipes.
+    rationale: Every process needs these; they touch no data and no new objects but pipes.
+    syscalls: [close, close_range, dup, dup2, dup3, lseek, _llseek, fcntl, fcntl64, flock, pipe, pipe2]
+
+  fs-attr:
+    description: Change permission bits and timestamps of a file, and the umask.
+    rationale: Metadata changes of files the process may already write.
+    syscalls: [chmod, fchmod, fchmodat, fchmodat2, utime, utimes, utimensat, utimensat_time64, futimesat, umask]
+
+  fs-create:
+    description: Create, remove, rename and link files and directories.
+    rationale: Changes the directory tree; read-only workloads can deny the group.
+    syscalls: [mkdir, mkdirat, mknod, mknodat, link, linkat, symlink, symlinkat, rename, renameat, renameat2, unlink, unlinkat, rmdir]
+
+  futex:
+    description: Fast userspace mutexes and robust lists.
+    rationale: The basis of every threading library.
+    syscalls: [futex, futex_time64, futex_waitv, futex_wake, futex_wait, futex_requeue, get_robust_list, set_robust_list]
+
+  handle:
+    description: File handles that bypass the path lookup.
+    rationale: open_by_handle_at opens a file by an identifier and has been used to escape containers.
+    syscalls: [name_to_handle_at, open_by_handle_at]
+
+  identity:
+    description: Read user, group and capability identity.
+    rationale: Read-only queries that every process makes.
+    syscalls: [getuid, getuid32, geteuid, geteuid32, getgid, getgid32, getegid, getegid32, getgroups, getgroups32, getresuid, getresuid32, getresgid, getresgid32, capget]
+
+  io-uring:
+    description: The io_uring submission and completion rings.
+    rationale: A fast but large kernel interface that some environments disable altogether.
+    syscalls: [io_uring_setup, io_uring_enter, io_uring_register]
+
+  ioctl:
+    description: Device and file control requests.
+    rationale: One call for hundreds of requests; its arguments are what matter, so it is a group of its own.
+    syscalls: [ioctl]
+
+  ipc-posix-mq:
+    description: POSIX message queues.
+    rationale: A separate IPC mechanism from SysV and from sockets.
+    syscalls: [mq_open, mq_unlink, mq_timedsend, mq_timedsend_time64, mq_timedreceive, mq_timedreceive_time64, mq_notify, mq_getsetattr]
+
+  ipc-sysv:
+    description: SysV shared memory, semaphores and message queues.
+    rationale: Shared by name between all processes in the IPC namespace.
+    syscalls: [shmget, shmat, shmctl, shmdt, semget, semop, semctl, semtimedop, semtimedop_time64, msgget, msgsnd, msgrcv, msgctl, ipc]
+
+  keyring:
+    description: The kernel key retention service.
+    rationale: Keys are shared by session and user across containers on some kernels.
+    syscalls: [add_key, request_key, keyctl]
+
+  landlock:
+    description: Landlock and other security module self-restriction.
+    rationale: These calls only reduce what the process can do; they are separate from seccomp itself.
+    syscalls: [landlock_create_ruleset, landlock_add_rule, landlock_restrict_self, lsm_get_self_attr, lsm_set_self_attr, lsm_list_modules]
+
+  memfd:
+    description: Anonymous memory files.
+    rationale: A file that never touches a filesystem; also a way to run code without a file on disk.
+    syscalls: [memfd_create, memfd_secret]
+
+  memory:
+    description: Map, protect and advise on memory.
+    rationale: What every allocator and loader uses.
+    syscalls: [brk, mmap, mmap2, munmap, mremap, mprotect, madvise, mincore, msync, mlock, mlock2, munlock, mlockall, munlockall, remap_file_pages, cachestat, membarrier, pkey_alloc, pkey_free, pkey_mprotect, process_mrelease, map_shadow_stack]
+
+  module:
+    description: Load and unload kernel modules.
+    rationale: Runs code in the kernel.
+    syscalls: [init_module, finit_module, delete_module, create_module, get_kernel_syms, query_module]
+
+  mount:
+    description: Mount, unmount and the new mount API.
+    rationale: Changes what files the process and its neighbours see.
+    syscalls: [mount, umount, umount2, pivot_root, move_mount, open_tree, fsopen, fsconfig, fsmount, fspick, mount_setattr, listmount, statmount]
+
+  namespace:
+    description: Create or join namespaces.
+    rationale: unshare and setns give a process a new view of the system; unshare is also how user namespaces are made.
+    syscalls: [unshare, setns]
+
+  notify:
+    description: File system change notification.
+    rationale: inotify is routine; fanotify can see the whole system and needs privilege.
+    syscalls: [inotify_init, inotify_init1, inotify_add_watch, inotify_rm_watch, fanotify_init, fanotify_mark]
+
+  numa:
+    description: Memory placement policy and page migration.
+    rationale: Tuning for large machines; also lets a process move another's pages.
+    syscalls: [mbind, get_mempolicy, set_mempolicy, set_mempolicy_home_node, migrate_pages, move_pages]
+
+  obsolete:
+    description: Calls that no current libc uses.
+    rationale: Old interfaces that are unimplemented or deprecated on current kernels and are not worth their attack surface.
+    syscalls: [_sysctl, afs_syscall, bdflush, break, ftime, getpmsg, gtty, idle, lock, mpx, nfsservctl, oldfstat, oldlstat, oldolduname, oldstat, olduname, prof, profil, putpmsg, security, sgetmask, ssetmask, stty, sysfs, tuxcall, ulimit, uselib, ustat, vserver, create_module, get_kernel_syms, query_module]
+
+  open:
+    description: Open or create a file.
+    rationale: The way a process gets at the file system; a policy that allows no new files denies it.
+    syscalls: [open, openat, openat2, creat]
+
+  personality:
+    description: Select the execution domain.
+    rationale: Legacy ABI quirks of the process; a handful of values matter.
+    syscalls: [personality]
+
+  poll:
+    description: poll, select and their variants.
+    rationale: The older event loops, still used by libraries.
+    syscalls: [poll, ppoll, ppoll_time64, select, _newselect, pselect6, pselect6_time64]
+
+  process:
+    description: Create and end processes and threads, wait for them, and read process identity.
+    rationale: The ordinary life cycle of a process, without running a new program (see exec).
+    syscalls: [fork, vfork, clone, clone3, exit, exit_group, wait4, waitid, waitpid, kill, tkill, tgkill, getpid, getppid, gettid, getpgid, getpgrp, getsid, setpgid, setsid, prctl, arch_prctl, set_tid_address, set_thread_area, get_thread_area, rseq, pidfd_open, pidfd_send_signal]
+
+  raw-io:
+    description: Direct port and PCI access.
+    rationale: Gives userspace the hardware.
+    syscalls: [ioperm, iopl, pciconfig_read, pciconfig_write, pciconfig_iobase]
+
+  random:
+    description: Kernel randomness.
+    rationale: Every TLS library needs it.
+    syscalls: [getrandom]
+
+  read:
+    description: Read data from a descriptor.
+    rationale: The input half of file and pipe I/O.
+    syscalls: [read, pread64, readv, preadv, preadv2, readahead]
+
+  reboot:
+    description: Reboot, halt and load another kernel.
+    rationale: Takes the host down.
+    syscalls: [reboot, kexec_load, kexec_file_load]
+
+  rlimit:
+    description: Read and set resource limits, and read resource usage.
+    rationale: A process can lower its limits freely; raising them needs privilege.
+    syscalls: [getrlimit, ugetrlimit, setrlimit, prlimit64, getrusage]
+
+  sched:
+    description: Scheduling policy, priority and CPU affinity.
+    rationale: Tuning knobs; raising priority needs privilege.
+    syscalls: [sched_yield, sched_getaffinity, sched_setaffinity, sched_getparam, sched_setparam, sched_getscheduler, sched_setscheduler, sched_get_priority_max, sched_get_priority_min, sched_rr_get_interval, sched_rr_get_interval_time64, sched_getattr, sched_setattr, getpriority, setpriority, ioprio_get, ioprio_set, nice, getcpu]
+
+  seccomp:
+    description: Install seccomp filters.
+    rationale: A process that may add filters can only make itself stricter, but sandboxes need it.
+    syscalls: [seccomp]
+
+  setid:
+    description: Change user, group and capability identity.
+    rationale: Daemons that start as root use these to drop privileges and then never again.
+    syscalls: [setuid, setuid32, setgid, setgid32, setreuid, setreuid32, setregid, setregid32, setresuid, setresuid32, setresgid, setresgid32, setfsuid, setfsuid32, setfsgid, setfsgid32, setgroups, setgroups32, capset]
+
+  signal:
+    description: Signal handlers, masks and delivery.
+    rationale: Every process handles signals.
+    syscalls: [rt_sigaction, rt_sigprocmask, rt_sigreturn, rt_sigpending, rt_sigtimedwait, rt_sigtimedwait_time64, rt_sigqueueinfo, rt_tgsigqueueinfo, rt_sigsuspend, sigaltstack, signal, sigaction, sigprocmask, sigpending, sigsuspend, sigreturn, pause]
+
+  socket:
+    description: Create, connect, listen on, send to and receive from sockets.
+    rationale: The network surface of a process; with the multiplexer socketcall on 32-bit x86.
+    syscalls: [socket, socketpair, bind, listen, accept, accept4, connect, getsockname, getpeername, getsockopt, setsockopt, shutdown, send, sendto, sendmsg, sendmmsg, recv, recvfrom, recvmsg, recvmmsg, recvmmsg_time64, socketcall]
+
+  stat:
+    description: Read file metadata and directory entries.
+    rationale: Read-only queries about the file system.
+    syscalls: [stat, stat64, fstat, fstat64, lstat, lstat64, newfstatat, fstatat64, statx, statfs, statfs64, fstatfs, fstatfs64, readlink, readlinkat, access, faccessat, faccessat2, getdents, getdents64, readdir]
+
+  swap:
+    description: Enable and disable swap areas.
+    rationale: Host-wide memory management.
+    syscalls: [swapon, swapoff]
+
+  sync:
+    description: Flush data to storage.
+    rationale: Durability calls; they change nothing observable but timing.
+    syscalls: [sync, syncfs, fsync, fdatasync, sync_file_range, arm_sync_file_range]
+
+  sysinfo:
+    description: Read system information and the kernel log.
+    rationale: Read-only queries; the kernel log can hold addresses useful to an attacker.
+    syscalls: [uname, sysinfo, syslog]
+
+  time:
+    description: Read the clock, sleep and use timers.
+    rationale: Every process reads the time.
+    syscalls: [gettimeofday, time, clock_gettime, clock_gettime64, clock_getres, clock_getres_time64, clock_nanosleep, clock_nanosleep_time64, nanosleep, times, getitimer, setitimer, alarm, timer_create, timer_delete, timer_getoverrun, timer_gettime, timer_gettime64, timer_settime, timer_settime64]
+
+  userfaultfd:
+    description: Handle page faults in userspace.
+    rationale: A tool for exploit authors to stall the kernel at a chosen moment.
+    syscalls: [userfaultfd]
+
+  write:
+    description: Write data to a descriptor and change file sizes.
+    rationale: The output half of file and pipe I/O.
+    syscalls: [write, pwrite64, writev, pwritev, pwritev2, truncate, truncate64, ftruncate, ftruncate64, fallocate]
+
+  xattr:
+    description: Extended attributes of files.
+    rationale: Metadata that carries labels and capabilities.
+    syscalls: [getxattr, lgetxattr, fgetxattr, setxattr, lsetxattr, fsetxattr, listxattr, llistxattr, flistxattr, removexattr, lremovexattr, fremovexattr]

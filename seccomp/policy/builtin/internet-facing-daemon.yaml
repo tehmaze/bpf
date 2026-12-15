@@ -1,0 +1,63 @@
+# The baseline for internet-facing daemons: a deny list of calls that a
+# network daemon has no use for. Everything else is allowed, so a workload
+# policy layers its own allow list on top. Denied calls fail with EPERM, so a
+# program that probes for a feature degrades instead of dying.
+#
+# What is in the list, and why, is in seccomp/policy/testdata/baselines: each
+# call is compared with the hardening groups of systemd, the default profiles
+# of Docker and containers-common, and the units of Debian and Fedora. The list
+# evolves while the language is v1alpha1; every change is in the CHANGELOG.
+#
+# Not here yet: the argument rules (address families other than AF_UNIX,
+# AF_INET, AF_INET6 and AF_NETLINK, new namespaces through clone and unshare,
+# personality). They arrive with matchArgs.
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: internet-facing-daemon
+spec:
+  description: >-
+    Deny list for network daemons: no mounting, modules, rebooting, swapping,
+    clock changes, debugging of other processes, raw hardware access, kernel
+    key rings, eBPF or obsolete calls.
+  defaultAction: Allow
+  rules:
+    - name: filesystem-and-module-admin
+      syscalls: ["@mount", "@module", "@reboot", "@swap"]
+      action: Errno
+      argError: EPERM
+
+    - name: clock
+      syscalls: ["@clock-set"]
+      action: Errno
+      argError: EPERM
+
+    - name: host-admin
+      syscalls: ["@admin-host", "@accounting", syslog]
+      action: Errno
+      argError: EPERM
+
+    - name: debugging
+      syscalls: ["@debug"]
+      action: Errno
+      argError: EPERM
+
+    - name: hardware
+      syscalls: ["@raw-io", "@cpu-emulation"]
+      action: Errno
+      argError: EPERM
+
+    - name: kernel-attack-surface
+      syscalls: ["@bpf", "@userfaultfd", "@keyring", open_by_handle_at, fanotify_init, setns]
+      action: Errno
+      argError: EPERM
+
+    - name: numa-placement
+      syscalls: ["@numa"]
+      action: Errno
+      argError: EPERM
+
+    - name: obsolete
+      syscalls: ["@obsolete"]
+      action: Errno
+      argError: EPERM

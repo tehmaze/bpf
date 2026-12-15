@@ -1,0 +1,60 @@
+// Package policy reads, checks and compiles the YAML seccomp policy language.
+//
+// A policy is a Kubernetes-style document (apiVersion
+// seccomp.tehmaze.github.io/v1alpha1, kind SeccompPolicy) that names system
+// calls, groups of them and an action for each rule. Compile turns it into a
+// seccomp.Policy and from there into OCI or Docker seccomp JSON or into raw
+// classic BPF. The package keeps the YAML module out of package seccomp.
+//
+// # The language
+//
+//	apiVersion: seccomp.tehmaze.github.io/v1alpha1
+//	kind: SeccompPolicy
+//	metadata:
+//	  name: example
+//	spec:
+//	  defaultAction: Errno
+//	  defaultArgError: EPERM
+//	  groups:
+//	    "@app-io": [read, write, "@open"]
+//	  rules:
+//	    - name: allow-io
+//	      syscalls: ["@app-io", "@epoll", "!creat"]
+//	      action: Allow
+//
+// Unknown fields are errors. A rule's syscalls list holds selectors: a name
+// (read), a built-in or user group (@open), a group of systemd
+// (@systemd:system-service) or an exclusion of any of these (!read,
+// !@open). Selectors are applied from left to right and the first one must
+// not be an exclusion. When several rules match a call, the most restrictive
+// action wins; the order of rules never matters. A call that no rule names
+// gets defaultAction.
+//
+// Actions follow the spelling of Tetragon's TracingPolicy where the meaning
+// is the same: Allow, Log, Errno (with argError), Trap, Trace (with
+// argMessage), Notify, KillThread and KillProcess. Tetragon spellings this
+// language does not use, such as Override or sys_write, are errors that say
+// what to write instead.
+//
+// # Built-in groups and baselines
+//
+// The groups (BuiltinGroups) are a semantic set of our own, kept in one
+// versioned data file. The baseline internet-facing-daemon (Builtin) is a
+// deny list of calls that a network daemon has no use for. Its content may
+// change between releases while the language is v1alpha1; every change is
+// listed in the changelog.
+//
+// # Diagnostics
+//
+// Parse reads the YAML and records structural problems; Validate and Lint
+// return Diagnostics, each with file:line:column, a stable code (SP1xxx for
+// errors, SP2xxx for warnings and infos) and the rule name when there is
+// one. The schema in schema/seccomppolicy.v1alpha1.json describes the same
+// documents for editors.
+//
+// # What is not supported yet
+//
+// The fields matchArgs, extends and target.profile are reported as not yet
+// supported (code SP1006) instead of being ignored. Output as a systemd
+// drop-in is not available either.
+package policy

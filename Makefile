@@ -39,12 +39,14 @@ test:
 cover:
 	go test $(TESTFLAGS) -shuffle=on -coverprofile=coverage.out ./...
 
-# The floor applies to library code. Filtered out of the profile: code
-# generators (internal/mk*), commands (cmd/), and package loadcheck, whose
-# tests need privileges and a real kernel (see loadcheck-host and the
+# The floor applies to the published packages: bpf, cbpf, ebpf, ebpf/maps
+# and seccomp. Filtered out of the profile: everything under internal/ (test
+# harnesses, tools and generators, some of which only run against the
+# selftest corpus or the network), commands (cmd/), and package loadcheck,
+# whose tests need privileges and a real kernel (see loadcheck-host and the
 # loadcheck workflow).
 cover-check: coverage.out
-	@grep -vE '/internal/mk[a-z]*/|/cmd/|/loadcheck/' coverage.out > coverage.lib.out; \
+	@grep -vE '/internal/|/cmd/|/loadcheck/' coverage.out > coverage.lib.out; \
 	total=$$(go tool cover -func=coverage.lib.out | awk '/^total:/ {sub(/%/, "", $$3); print $$3}'); \
 	echo "coverage: $${total}% (floor $(COVER_FLOOR)%)"; \
 	awk -v t="$$total" -v f="$(COVER_FLOOR)" 'BEGIN { exit (t + 0 < f + 0) }'

@@ -1,0 +1,3 @@
+0: (b7) r2 = 5
+1: (bf) r0 = r2
+BPF_MOV uses reserved fields

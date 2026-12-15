@@ -75,6 +75,23 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - GitHub Actions CI: tests on Linux and macOS with the race detector,
   32-bit and big-endian builds, golangci-lint, govulncheck, a coverage floor
   and a weekly fuzz run; a Makefile mirrors it.
+- Package `loadcheck` (Linux only; the first dependency on `golang.org/x/sys`)
+  asks a real kernel whether a program loads: `LoadEBPF` (maps created and
+  patched in, verifier log with growing buffer, `ParseLog` for the failing
+  instruction), `LoadSocketFilter` (SO_ATTACH_FILTER) and `LoadSeccomp` (in a
+  re-executed child, as a filter cannot be removed), plus `Available` with
+  actionable privilege messages. Its tests are the oracle for the version
+  tables and the validators: the ISA features and every helper against
+  `ebpf.HelperSince`, `seccomp.ActionSince` against the kernel's
+  `actions_avail`, the libpcap and libseccomp fixtures, and `bpf.Validate`
+  against the kernel over generated programs and every 16-bit opcode. They
+  skip without privilege and append JSON lines to `$LOADCHECK_RESULTS`.
+- `bpf-loadcheck`: boots pinned Linux kernels (cilium/ci-kernels images,
+  4.19 to 6.18, by digest) in qemu with a stdlib-built initramfs, runs the
+  `loadcheck` test binary in each, and aggregates the results into a matrix
+  that flags checks disagreeing with their predicted `since`. `make loadcheck`
+  and `make loadcheck-matrix` run it locally (docker on macOS, KVM on Linux);
+  `.github/workflows/loadcheck.yml` runs it weekly and on demand.
 
 ### Fixed
 

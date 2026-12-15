@@ -1,0 +1,2 @@
+last insn is not an exit or jmp
+processed 0 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0

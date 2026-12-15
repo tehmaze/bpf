@@ -48,8 +48,19 @@ var ErrActionUnsupported = errors.New("seccomp: action not supported by the targ
 var seccompFilterSince = bpf.KernelVersion{Major: 3, Minor: 5}
 
 // ActionSince returns the first kernel release that supports the action
-// class of a (its data bits do not matter). Verified against kernel/seccomp.c
-// and include/uapi/linux/seccomp.h at the tags v4.13, v4.14 and v5.0:
+// class of a (its data bits do not matter) when a filter returns it.
+//
+// This is run-time support, not load-time: the kernel does not inspect a
+// filter's return values when the filter is installed, so a filter using an
+// action the kernel lacks loads and fails only when that path runs (the
+// kernel then treats the unknown value as described at
+// CompileOptions.ActionFallback). Compiling with CompileOptions.Kernel
+// therefore rejects such filters up front, as libseccomp does. Since 4.14,
+// /proc/sys/kernel/seccomp/actions_avail lists the actions a running kernel
+// supports; package loadcheck checks this table against it.
+//
+// Verified against kernel/seccomp.c and include/uapi/linux/seccomp.h at the
+// tags v4.13, v4.14 and v5.0:
 //
 //	SECCOMP_RET_KILL_PROCESS  4.14  (not in the v4.13 header)
 //	SECCOMP_RET_LOG           4.14

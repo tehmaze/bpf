@@ -1,0 +1,4 @@
+func#0 @0
+0: R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+0: (95) exit
+R0 !read_ok

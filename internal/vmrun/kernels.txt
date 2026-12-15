@@ -1,0 +1,21 @@
+# Pinned kernel images: ghcr.io/cilium/ci-kernels:<tag>, by index digest.
+#
+# version  tag  digest
+#
+# Refresh with "make loadcheck-refresh" (bpf-loadcheck refresh), which resolves
+# the newest patch release of each series listed here and rewrites this file.
+# Add a series by adding a line with a placeholder tag and digest, or with
+# "bpf-loadcheck refresh -add 6.7".
+#
+# The images do not exist for every release. There is no 4.20, 5.0, 5.1, 5.11,
+# 5.12, 5.13 or 6.5, so the Phase 8 feature boundaries (JMP32 at 5.1, atomics
+# at 5.12, cpu v4 at 6.6, SECCOMP_RET_USER_NOTIF at 5.0) are bracketed by the
+# neighbouring series (4.19/5.4, 5.10/5.15, 6.1/6.6) instead of bisected.
+4.19  4.19.322  sha256:c8a58f107bd742c366dc212b6ce15f59043b6710d410ca361a02a5d477d77c61
+5.4   5.4.296   sha256:4277662a39d5bcd2920fe0a29aeaee184605600bfaebf25206472d1464c6f8ee
+5.10  5.10.270  sha256:ffe0b0f7e2f62df32eda743b3fdc4c252a499bf60309ae40299ea4a4392b92dc
+5.15  5.15.221  sha256:bcf59f0dac62dfdcf2daec02a3cc8d03ed68a72e519913c191bfd609bde4b16e
+6.1   6.1.194   sha256:46c272739528b7070999692accc4aee742705cffdac2862a4d7d780a31d3eec3
+6.6   6.6.164   sha256:0e660b01c922bab999245cd79d3c47eb74b77f9b85b9bf5a47dd92a530a4a130
+6.12  6.12.121  sha256:0845b631b4396741f27f21fcd4c9fe8b0296f6b7daf768a6c2d07f65f7d7b18b
+6.18  6.18.67   sha256:7c67b046cf85307faa06546a3df071521f993dab0ff7a7824e401ffad7fb4cb2

@@ -1,0 +1,4 @@
+0: (85) call bpf_get_prandom_u32#7
+1: (b7) r0 = 0
+2: (95) exit
+processed 3 insns (limit 131072), stack depth 0

@@ -329,6 +329,87 @@ Provenance notes:
 There are also fuzz tests (`fuzz_test.go`, `fuzz_ext_test.go` and the fuzz
 tests in `ebpf`) and benchmarks (`bench_test.go`).
 
+## Checking against real kernels
+
+The unit tests compare this library with other implementations. The
+`bpf-loadcheck` tool asks the real thing: it boots a pinned Linux kernel in
+qemu, runs the `loadcheck` test binary as root inside it, and collects what
+that kernel did with the programs the library produced (see `loadcheck/`).
+
+```
+make loadcheck KERNEL=6.1     # one kernel
+make loadcheck-matrix         # every pinned kernel, then the matrix
+go run ./cmd/bpf-loadcheck list
+```
+
+or by hand:
+
+```
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test -c -o loadcheck.test ./loadcheck
+bpf-loadcheck run -kernel 6.1 -kernel 5.4 -test-binary loadcheck.test -out results \
+    -data testdata -data seccomp/testdata/kernel -data loadcheck/testdata/logs \
+    -workdir /src/loadcheck -env LOADCHECK_ROOT=/src -- -test.v -test.short
+bpf-loadcheck matrix -results results
+```
+
+The tests read fixtures from the repository, so `-data` copies directories
+into the guest (a relative path lands at `/src/<path>`) and `-workdir` and
+`-env` say where to run and where the module root is.
+
+`run` writes `<series>.jsonl` (the results the test binary wrote to
+`$LOADCHECK_RESULTS`), `<series>.console.log` and `<series>.json` (a summary:
+guest kernel release, accelerator, boot time, exit status) per kernel. `matrix`
+turns those into a table with one row per check and one column per kernel, and
+flags every check whose observed behaviour disagrees with its predicted
+`since`: a check is consistent if it loads on every kernel at or above `since`
+and is rejected on every kernel below it. Skipped checks (no privileges) are
+ignored. Checks without a prediction that behave the same on every kernel are
+summarised in one line (`-all` lists them). `matrix` exits non-zero on a disagreement or a failed test binary;
+`-fail-disagreements=false` and `-fail-tests=false` relax that.
+
+`-dump-logs dir` asks the guest to record the verifier logs the tests see
+(it sets `LOADCHECK_DUMP_LOGS` and copies that directory back to
+`dir/<series>/`), for replacing hand-written log samples with recordings.
+`matrix` also prints, per feature with a predicted `since`, the bracket
+`(absent on, present on]` that the pinned kernels observed.
+
+**Kernels.** Images come from [cilium's ci-kernels](https://github.com/cilium/ci-kernels)
+(`ghcr.io/cilium/ci-kernels`, the kernels cilium/ebpf tests with, built with
+virtio and BPF in). They are pinned by index digest in
+`internal/vmrun/kernels.txt`: 4.19, 5.4, 5.10, 5.15, 6.1, 6.6, 6.12 and
+6.18. `make loadcheck-refresh` re-resolves the newest patch release of each
+series and rewrites the file. The registry has no 4.20, 5.0, 5.1, 5.11, 5.12,
+5.13 or 6.5, so the feature boundaries are bracketed, not bisected: JMP32
+(5.1) and SECCOMP_RET_USER_NOTIF (5.0) between 4.19 and 5.4, atomics (5.12)
+between 5.10 and 5.15, cpu v4 (6.6) between 6.1 and 6.6.
+
+**How it boots.** `internal/vmrun` pulls the kernel from the registry with the
+standard library (the digest of every manifest and layer is verified), writes
+a cpio initramfs holding the static test binary and a tiny init
+(`cmd/bpf-loadcheck-init`), and starts `qemu-system-x86_64` with that kernel
+and initramfs, a serial console and no disk or network. The init mounts proc,
+sysfs, devtmpfs, bpffs, debugfs, tracefs and cgroup2, lifts RLIMIT_MEMLOCK,
+runs the binary, sends the results file back over the serial console (framed
+and checksummed) and restarts the machine, which `-no-reboot` turns into
+qemu exiting. There is no dependency beyond qemu itself: not vimto, not
+virtme-ng, not docker on Linux. The test binary must be static
+(`CGO_ENABLED=0`) and linux/amd64.
+
+**Where it runs.**
+
+- Linux: qemu runs directly, with KVM if `/dev/kvm` is usable, otherwise TCG (software emulation). Install `qemu-system-x86`.
+- macOS: `make loadcheck` runs qemu in a docker container (`cmd/bpf-loadcheck/Dockerfile`),
+  because Docker Desktop has no KVM. The guest is software-emulated (TCG);
+  on Apple silicon the container is arm64 so that only the guest is
+  emulated. A kernel boots in about two seconds, but CPU-heavy tests are
+  many times slower than under KVM; `-timeout` (default 20m per kernel)
+  bounds a run. With Homebrew qemu installed, `LOADCHECK_DOCKER=0 make
+  loadcheck` runs it natively instead.
+- CI: `.github/workflows/loadcheck.yml` (manual and weekly, not on every
+  push) runs one job per pinned kernel with KVM enabled, uploads each
+  kernel's results as an artifact and aggregates them with `bpf-loadcheck
+  matrix`.
+
 ## Regenerating fixtures
 
 `go generate -tags fixtures ./...` (run from the repository root) regenerates

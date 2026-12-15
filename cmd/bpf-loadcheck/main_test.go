@@ -1,0 +1,267 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+
+	"github.com/tehmaze/bpf/internal/vmrun"
+)
+
+func cli(t *testing.T, args ...string) (code int, stdout, stderr string) {
+	t.Helper()
+	var o, e bytes.Buffer
+	code = realMain(context.Background(), args, &o, &e)
+	return code, o.String(), e.String()
+}
+
+func TestUsage(t *testing.T) {
+	tests := []struct {
+		args []string
+		code int
+		in   string // substring of stdout+stderr
+	}{
+		{nil, exitUsage, "usage:"},
+		{[]string{"help"}, exitOK, "commands:"},
+		{[]string{"frobnicate"}, exitUsage, `unknown command "frobnicate"`},
+		{[]string{"run"}, exitUsage, "-test-binary is required"},
+		{[]string{"run", "-test-binary", "x"}, exitUsage, "-all or at least one -kernel"},
+		{[]string{"run", "-test-binary", "x", "-all", "-kernel", "6.1"}, exitUsage, "not both"},
+		{[]string{"run", "-test-binary", "x", "-kernel", "6.1", "-j", "0"}, exitUsage, "-j"},
+		{[]string{"run", "-test-binary", "x", "-kernel", "1.0"}, exitUsage, `no pinned kernel "1.0"`},
+		{[]string{"run", "-nosuchflag"}, exitUsage, "flag provided but not defined"},
+		{[]string{"matrix", "-results", t.TempDir()}, exitUsage, "no results"},
+		{[]string{"list", "-kernels", "/nonexistent"}, exitUsage, "no such file"},
+	}
+	for _, tt := range tests {
+		code, o, e := cli(t, tt.args...)
+		if code != tt.code || !strings.Contains(o+e, tt.in) {
+			t.Errorf("%v: exit %d, output %q; want exit %d containing %q", tt.args, code, o+e, tt.code, tt.in)
+		}
+	}
+}
+
+func TestList(t *testing.T) {
+	code, out, _ := cli(t, "list")
+	if code != exitOK || !strings.Contains(out, "6.1 ") || !strings.Contains(out, "sha256:") {
+		t.Errorf("list: exit %d, %q", code, out)
+	}
+}
+
+func writeResults(t *testing.T, dir, series, release, jsonl string, exit int) {
+	t.Helper()
+	sum := vmrun.RunSummary{Series: series, Release: release, Started: true, Exited: true, ExitCode: exit}
+	raw, _ := vmrun.MarshalSummary(sum)
+	if err := os.WriteFile(filepath.Join(dir, series+".json"), raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, series+".jsonl"), []byte(jsonl), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestMatrixExitCodes(t *testing.T) {
+	good := t.TempDir()
+	writeResults(t, good, "4.19", "4.19.322", `{"suite":"s","feature":"jmp32","since":"5.1","loaded":false}`+"\n", 0)
+	writeResults(t, good, "6.1", "6.1.194", `{"suite":"s","feature":"jmp32","since":"5.1","loaded":true}`+"\n", 0)
+	if code, out, e := cli(t, "matrix", "-results", good); code != exitOK || !strings.Contains(out, "jmp32") {
+		t.Errorf("consistent matrix: exit %d\n%s%s", code, out, e)
+	}
+
+	dis := t.TempDir()
+	writeResults(t, dis, "4.19", "4.19.322", `{"suite":"s","feature":"jmp32","since":"5.1","loaded":true}`+"\n", 0)
+	code, out, _ := cli(t, "matrix", "-results", dis)
+	if code != exitFindings || !strings.Contains(out, "DISAGREEMENT") {
+		t.Errorf("disagreeing matrix: exit %d\n%s", code, out)
+	}
+	if code, _, _ := cli(t, "matrix", "-results", dis, "-fail-disagreements=false"); code != exitOK {
+		t.Errorf("-fail-disagreements=false: exit %d", code)
+	}
+
+	bad := t.TempDir()
+	writeResults(t, bad, "6.1", "6.1.194", `{"suite":"s","feature":"a","loaded":true}`+"\n", 1)
+	if code, _, _ := cli(t, "matrix", "-results", bad); code != exitFindings {
+		t.Errorf("failed test binary: exit %d", code)
+	}
+	if code, _, _ := cli(t, "matrix", "-results", bad, "-fail-tests=false"); code != exitOK {
+		t.Errorf("-fail-tests=false: exit %d", code)
+	}
+}
+
+// TestRunEndToEnd drives "run" with a fake qemu and a pre-seeded kernel
+// cache, so no network and no virtual machine are involved.
+func TestRunEndToEnd(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs a POSIX shell")
+	}
+	dir := t.TempDir()
+	write := func(name, body string, mode os.FileMode) string {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, []byte(body), mode); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	const digest = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	kfile := write("kernels.txt", "9.9 9.9.1 "+digest+"\n", 0o644)
+	cache := filepath.Join(dir, "cache", "0123456789abcdef-amd64")
+	if err := os.MkdirAll(cache, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cache, "vmlinuz"), []byte("k"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var console bytes.Buffer
+	console.WriteString(vmrun.Marker + " START 9.9.1\n=== RUN TestX\n--- PASS: TestX (0s)\n--- SKIP: TestY (0s)\n")
+	_ = vmrun.Frame(&console, guestResults, []byte(`{"suite":"s","feature":"x","since":"1.0","loaded":true}`+"\n"))
+	console.WriteString(vmrun.Marker + " EXIT 0 \n")
+	cfile := write("console", console.String(), 0o644)
+	qemu := write("qemu", "#!/bin/sh\ncat "+cfile+"\n", 0o755)
+
+	out := filepath.Join(dir, "out")
+	args := []string{"run", "-kernels", kfile, "-kernel", "9.9", "-cache", filepath.Join(dir, "cache"),
+		"-qemu", qemu, "-init-binary", write("init", "i", 0o755), "-test-binary", write("test", "t", 0o755),
+		"-out", out, "-accel", "tcg", "--", "-test.v", "-test.run=X"}
+	code, stdout, stderr := cli(t, args...)
+	if code != exitOK {
+		t.Fatalf("exit %d\n%s%s", code, stdout, stderr)
+	}
+	for _, want := range []string{"9.9", "9.9.1", "pass 1 fail 0 skip 1", "ok"} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("summary lacks %q: %s", want, stdout)
+		}
+	}
+	if b, _ := os.ReadFile(filepath.Join(out, "9.9.jsonl")); !strings.Contains(string(b), `"feature":"x"`) {
+		t.Errorf("results file = %q", b)
+	}
+	if code, o, e := cli(t, "matrix", "-results", out); code != exitOK || !strings.Contains(o, "9.9") {
+		t.Errorf("matrix over the run: exit %d\n%s%s", code, o, e)
+	}
+
+	// A guest that reports a failing exit status makes run fail.
+	console.Reset()
+	console.WriteString(vmrun.Marker + " START 9.9.1\n" + vmrun.Marker + " EXIT 1 exit status 1\n")
+	write("console", console.String(), 0o644)
+	code, stdout, _ = cli(t, args...)
+	if code != exitFindings || !strings.Contains(stdout, "FAIL: exit 1") {
+		t.Errorf("failing guest: exit %d\n%s", code, stdout)
+	}
+}
+
+func TestListFlag(t *testing.T) {
+	var l listFlag
+	_ = l.Set("6.1,5.4")
+	_ = l.Set("4.19")
+	if l.String() != "6.1,5.4,4.19" {
+		t.Errorf("listFlag = %v", l)
+	}
+}
+
+func TestPrefixWriter(t *testing.T) {
+	var b bytes.Buffer
+	n, err := prefixWriter{w: &b, prefix: "6.1| "}.Write([]byte("a\nb\n"))
+	if err != nil || n != 4 || b.String() != "6.1| a\n6.1| b\n" {
+		t.Errorf("got %q, %d, %v", b.String(), n, err)
+	}
+}
+
+func TestRefresh(t *testing.T) {
+	manifests := map[string]string{"6.1.5": `{"a":1}`, "6.1.7": `{"a":2}`, "6.2": `{"a":3}`}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/token":
+			_, _ = io.WriteString(w, `{"token":"T"}`)
+		case strings.HasSuffix(r.URL.Path, "/tags/list"):
+			_, _ = io.WriteString(w, `{"tags":["6.1","6.1.5","6.1.7","6.1.7-debug","6.2"]}`)
+		case strings.Contains(r.URL.Path, "/manifests/"):
+			if b, ok := manifests[r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]]; ok {
+				_, _ = io.WriteString(w, b)
+				return
+			}
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	old := newRegistry
+	newRegistry = func() *vmrun.Registry { return &vmrun.Registry{BaseURL: srv.URL, Repo: "cilium/ci-kernels"} }
+	defer func() { newRegistry = old }()
+
+	file := filepath.Join(t.TempDir(), "kernels.txt")
+	zero := "sha256:" + strings.Repeat("0", 64)
+	if err := os.WriteFile(file, []byte("6.1 6.1.1 "+zero+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut := cli(t, "refresh", "-file", file, "-add", "6.2")
+	if code != exitOK {
+		t.Fatalf("exit %d\n%s%s", code, out, errOut)
+	}
+	if !strings.Contains(out, "6.1.1 -> 6.1.7") || !strings.Contains(out, "new") {
+		t.Errorf("output = %q", out)
+	}
+	ks, err := loadKernels(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ks) != 2 || ks[0].Tag != "6.1.7" || ks[1].Tag != "6.2" || ks[0].Digest == zero {
+		t.Errorf("rewritten kernels = %+v", ks)
+	}
+	if code, _, e := cli(t, "refresh", "-file", file, "-add", "9.9"); code != exitUsage || !strings.Contains(e, "9.9") {
+		t.Errorf("refresh of a missing series: exit %d %q", code, e)
+	}
+}
+
+func TestParseMounts(t *testing.T) {
+	got, err := parseMounts([]string{"testdata", "seccomp/../seccomp/testdata", "/abs/dir:/guest/dir"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []vmrun.Mount{{Host: "testdata", Guest: "/src/testdata"}, {Host: "seccomp/../seccomp/testdata", Guest: "/src/seccomp/testdata"}, {Host: "/abs/dir", Guest: "/guest/dir"}}
+	if len(got) != len(want) {
+		t.Fatalf("got %v", got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("mount %d = %v, want %v", i, got[i], want[i])
+		}
+	}
+	for _, bad := range []string{"/abs/only", ":/g", "h:"} {
+		if _, err := parseMounts([]string{bad}); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+	if code, _, e := cli(t, "run", "-test-binary", "x", "-kernel", "6.1", "-data", "/abs"); code != exitUsage || !strings.Contains(e, "-data") {
+		t.Errorf("bad -data: exit %d %q", code, e)
+	}
+}
+
+func TestSaveDump(t *testing.T) {
+	c := &vmrun.Console{Files: map[string][]byte{
+		guestDump + "/a.log":     []byte("A"),
+		guestDump + "/sub/b.log": []byte("B"),
+		guestDump + "/../escape": []byte("X"),
+		guestResults:             []byte("results are not logs"),
+	}}
+	dir := filepath.Join(t.TempDir(), "6.1")
+	if err := saveDump(dir, c); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{"a.log": "A", "sub/b.log": "B"} {
+		if b, _ := os.ReadFile(filepath.Join(dir, name)); string(b) != want {
+			t.Errorf("%s = %q", name, b)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "..", "escape")); err == nil {
+		t.Error("a path escaping the dump directory was written")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "loadcheck-results.jsonl")); err == nil {
+		t.Error("the results file was saved as a log")
+	}
+}

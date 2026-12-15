@@ -1,0 +1,6 @@
+0: (b7) r0 = 0
+1: (16) if w0 == 0x0 goto pc+0
+last_idx 1 first_idx 0
+regs=1 stack=0 before 0: (b7) r0 = 0
+2: (95) exit
+processed 3 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0

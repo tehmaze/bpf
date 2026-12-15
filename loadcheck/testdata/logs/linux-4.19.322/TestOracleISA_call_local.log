@@ -1,0 +1,16 @@
+0: (b7) r0 = 0
+1: (85) call pc+1
+caller:
+ R10=fp0,call_-1
+callee:
+ frame1: R1=ctx(id=0,off=0,imm=0) R10=fp0,call_1
+3: (b7) r0 = 0
+4: (95) exit
+returning from callee:
+ frame1: R0_w=inv0 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_1
+to caller at 2:
+ R0_w=inv0 R10=fp0,call_-1
+
+from 4 to 2: R0=inv0 R10=fp0,call_-1
+2: (95) exit
+processed 5 insns (limit 131072), stack depth 0+0

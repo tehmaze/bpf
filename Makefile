@@ -4,7 +4,8 @@
 COVER_FLOOR ?= 90.0
 FUZZTIME    ?= 30s
 
-.PHONY: ci deps build vet lint test cover cover-check test-32bit cross vuln fuzz fixtures bench
+.PHONY: ci deps build vet lint test cover cover-check test-32bit cross vuln fuzz fixtures bench \
+	loadcheck loadcheck-matrix loadcheck-refresh loadcheck-clean
 
 ci: build vet lint test cover-check test-32bit cross vuln
 
@@ -72,3 +73,72 @@ fixtures:
 bench:
 	go test -run='^$$' -bench=. -benchmem -count=6 ./... | tee bench.txt
 	cd tools && go tool benchstat ../testdata/bench/baseline.txt ../bench.txt
+
+# --- Real kernels -----------------------------------------------------------
+#
+#   make loadcheck KERNEL=6.1     run the loadcheck tests in one kernel (KERNEL=4.19,6.1 for several)
+#   make loadcheck-matrix         run them in every pinned kernel, then aggregate
+#   make loadcheck-refresh        re-pin the kernel images (needs network)
+#
+# On Linux qemu runs directly (KVM if /dev/kvm is usable, else software
+# emulation); on macOS it runs in a docker container, without KVM, so
+# everything is emulated and slow. LOADCHECK_DOCKER=0|1 overrides the choice,
+# LOADCHECK_ARGS is passed to the test binary.
+
+KERNEL           ?= 6.1
+LOADCHECK_OUT    ?= build/loadcheck
+LOADCHECK_ARGS   ?= -test.v -test.short
+LOADCHECK_DOCKER ?= $(if $(filter Darwin,$(shell uname -s)),1,0)
+LOADCHECK_IMAGE  ?= bpf-loadcheck-qemu
+LOADCHECK_CACHE  ?= $(HOME)/.cache/bpf-loadcheck
+LOADCHECK_TEST   ?= build/loadcheck.test
+
+# The Docker host's architecture as GOARCH, so the container runs natively.
+DOCKER_GOARCH = $(if $(filter aarch64 arm64,$(shell docker info --format '{{.Architecture}}' 2>/dev/null)),arm64,amd64)
+
+ifeq ($(LOADCHECK_DOCKER),1)
+LOADCHECK_RUN = docker run --rm -v "$(CURDIR)":/src -w /src \
+	-v "$(LOADCHECK_CACHE)":/cache $(LOADCHECK_IMAGE) \
+	build/bpf-loadcheck-linux run -cache /cache
+loadcheck-tools: build/bpf-loadcheck-linux
+	docker build -q -t $(LOADCHECK_IMAGE) -f cmd/bpf-loadcheck/Dockerfile cmd/bpf-loadcheck
+	mkdir -p "$(LOADCHECK_CACHE)"
+else
+LOADCHECK_RUN = build/bpf-loadcheck run -cache "$(LOADCHECK_CACHE)"
+loadcheck-tools:
+endif
+
+.PHONY: loadcheck-tools build/bpf-loadcheck build/bpf-loadcheck-linux build/bpf-loadcheck-init build/loadcheck.test
+
+build/bpf-loadcheck:
+	go build -o $@ ./cmd/bpf-loadcheck
+
+build/bpf-loadcheck-linux:
+	GOOS=linux GOARCH=$(DOCKER_GOARCH) CGO_ENABLED=0 go build -o $@ ./cmd/bpf-loadcheck
+
+build/bpf-loadcheck-init:
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o $@ ./cmd/bpf-loadcheck-init
+
+build/loadcheck.test:
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test -c -o $@ ./loadcheck
+
+# The loadcheck tests read fixtures from the repository (LOADCHECK_ROOT).
+LOADCHECK_FLAGS = -test-binary $(LOADCHECK_TEST) -init-binary build/bpf-loadcheck-init -out $(LOADCHECK_OUT) \
+	-data testdata -data seccomp/testdata/kernel -data loadcheck/testdata/logs \
+	-workdir /src/loadcheck -env LOADCHECK_ROOT=/src
+
+loadcheck: build/bpf-loadcheck build/bpf-loadcheck-init $(LOADCHECK_TEST) loadcheck-tools
+	rc=0; $(LOADCHECK_RUN) -kernel $(KERNEL) $(LOADCHECK_FLAGS) -- $(LOADCHECK_ARGS) || rc=1; \
+	build/bpf-loadcheck matrix -results $(LOADCHECK_OUT) || rc=1; exit $$rc
+
+# Every kernel runs even if one fails; the matrix then reports on all of them.
+loadcheck-matrix: build/bpf-loadcheck build/bpf-loadcheck-init $(LOADCHECK_TEST) loadcheck-tools
+	rm -rf $(LOADCHECK_OUT)
+	rc=0; $(LOADCHECK_RUN) -all $(LOADCHECK_FLAGS) -- $(LOADCHECK_ARGS) || rc=1; \
+	build/bpf-loadcheck matrix -results $(LOADCHECK_OUT) || rc=1; exit $$rc
+
+loadcheck-refresh:
+	go run ./cmd/bpf-loadcheck refresh
+
+loadcheck-clean:
+	rm -rf build

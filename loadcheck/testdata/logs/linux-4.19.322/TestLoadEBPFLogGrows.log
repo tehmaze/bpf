@@ -1,0 +1,106 @@
+func#0 @0
+0: R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+0: (b7) r0 = 0
+1: R0_w=inv0 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+1: (07) r0 += 1
+2: R0_w=inv1 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+2: (07) r0 += 1
+3: R0_w=inv2 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+3: (07) r0 += 1
+4: R0_w=inv3 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+4: (07) r0 += 1
+5: R0_w=inv4 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+5: (07) r0 += 1
+6: R0_w=inv5 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+6: (07) r0 += 1
+7: R0_w=inv6 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+7: (07) r0 += 1
+8: R0_w=inv7 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+8: (07) r0 += 1
+9: R0_w=inv8 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+9: (07) r0 += 1
+10: R0_w=inv9 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+10: (07) r0 += 1
+11: R0_w=inv10 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+11: (07) r0 += 1
+12: R0_w=inv11 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+12: (07) r0 += 1
+13: R0_w=inv12 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+13: (07) r0 += 1
+14: R0_w=inv13 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+14: (07) r0 += 1
+15: R0_w=inv14 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+15: (07) r0 += 1
+16: R0_w=inv15 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+16: (07) r0 += 1
+17: R0_w=inv16 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+17: (07) r0 += 1
+18: R0_w=inv17 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+18: (07) r0 += 1
+19: R0_w=inv18 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+19: (07) r0 += 1
+20: R0_w=inv19 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+20: (07) r0 += 1
+21: R0_w=inv20 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+21: (07) r0 += 1
+22: R0_w=inv21 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+22: (07) r0 += 1
+23: R0_w=inv22 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+23: (07) r0 += 1
+24: R0_w=inv23 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+24: (07) r0 += 1
+25: R0_w=inv24 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+25: (07) r0 += 1
+26: R0_w=inv25 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+26: (07) r0 += 1
+27: R0_w=inv26 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+27: (07) r0 += 1
+28: R0_w=inv27 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+28: (07) r0 += 1
+29: R0_w=inv28 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+29: (07) r0 += 1
+30: R0_w=inv29 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+30: (07) r0 += 1
+31: R0_w=inv30 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+31: (07) r0 += 1
+32: R0_w=inv31 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+32: (07) r0 += 1
+33: R0_w=inv32 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+33: (07) r0 += 1
+34: R0_w=inv33 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+34: (07) r0 += 1
+35: R0_w=inv34 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+35: (07) r0 += 1
+36: R0_w=inv35 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+36: (07) r0 += 1
+37: R0_w=inv36 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+37: (07) r0 += 1
+38: R0_w=inv37 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+38: (07) r0 += 1
+39: R0_w=inv38 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+39: (07) r0 += 1
+40: R0_w=inv39 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+40: (07) r0 += 1
+41: R0_w=inv40 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+41: (07) r0 += 1
+42: R0_w=inv41 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+42: (07) r0 += 1
+43: R0_w=inv42 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+43: (07) r0 += 1
+44: R0_w=inv43 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+44: (07) r0 += 1
+45: R0_w=inv44 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+45: (07) r0 += 1
+46: R0_w=inv45 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+46: (07) r0 += 1
+47: R0_w=inv46 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+47: (07) r0 += 1
+48: R0_w=inv47 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+48: (07) r0 += 1
+49: R0_w=inv48 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+49: (07) r0 += 1
+50: R0_w=inv49 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+50: (07) r0 += 1
+51: R0_w=inv50 R1=ctx(id=0,off=0,imm=0) R10=fp0,call_-1
+51: (b7) r10 = 0
+frame pointer is read only

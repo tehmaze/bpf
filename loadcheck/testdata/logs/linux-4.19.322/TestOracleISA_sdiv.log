@@ -1,0 +1,3 @@
+0: (b7) r0 = 6
+1: (37) r0 /= 2
+BPF_ALU uses reserved fields

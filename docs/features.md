@@ -92,6 +92,24 @@ program counter, and `KernelVersion`.
   says otherwise; on 32-bit ABIs (i386, arm, x32) only the low 32 bits of
   arguments are compared; nr -1 is native on an x86_64-only filter.
 
+## `features`: what a kernel has
+
+- `*features.Set`: an immutable, three-state (`Unknown`, `Absent`, `Present`)
+  description of a kernel: instruction set features, program, map and attach
+  types, map flags, helper IDs (global and per program type), BTF kinds,
+  verifier limits (program size, processed instructions, stack, call depth,
+  tail calls, subprograms, maps, log size), seccomp actions, filter flags and
+  notification features, and the system calls of each architecture. A nil
+  `*Set` is the latest kernel and answers `Present` to everything.
+- `Mainline(v)` computes the set of a mainline release from the since tables
+  (the kernel sources at the tags v4.19 to v7.3); what the tables do not name,
+  such as the helpers per program type, is `Unknown`. Releases older than 4.19
+  answer as 4.19.
+- `Builder` for producers, `Intersect` and `Diff`, and a JSON codec with a
+  stable key order, ID ranges and no timestamps.
+- Nothing consumes the sets yet: `ebpf`, `seccomp` and `loadcheck` do not take
+  a `Set` in this release.
+
 ## Limitations
 
 - No ELF loader and no tcpdump-expression (pcap filter) compiler in the

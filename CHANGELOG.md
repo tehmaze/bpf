@@ -25,6 +25,20 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   policy. Errors carry the line and column of the offending node. The
   decoders are checked against the output of the tools' own code (generator
   modules under `seccomp/testdata`), and the encoders against their readers.
+- Package `features`: `*features.Set`, an immutable description of a kernel in
+  three states (`Unknown`, `Absent`, `Present`): instruction set features,
+  program, map and attach types, map flags, helper IDs, BTF kinds, verifier
+  limits, seccomp actions, flags and notification features, and the system
+  calls of each architecture. `Mainline(v)` computes the set of a mainline
+  release from the since tables; `Intersect`, `Diff`, `Builder` and a
+  deterministic JSON codec (`MarshalJSON`, `UnmarshalJSON`) complete it. A
+  nil set is the latest kernel and restricts nothing.
+- The since tables now have the verifier and loader limits (program size,
+  processed instructions, stack, call frames, tail calls, subprograms, maps
+  and log size) from v4.19 to v7.3, derived from the kernel sources with the
+  evidence of each row.
+- Package `bpf`: `ProgType` and `AttachType`, the eBPF program and attach
+  types, with their constants and names.
 - Package `cbpf`: `Accept` and `Drop`, the packet filter verdicts that keep
   the whole packet and drop it.
 - Package `ebpf`: the instructions that the Linux 7.3 verifier selftests use

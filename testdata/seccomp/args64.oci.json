@@ -1,0 +1,21 @@
+{
+  "defaultAction": "SCMP_ACT_ERRNO",
+  "defaultErrnoRet": 1,
+  "architectures": ["SCMP_ARCH_X86_64", "SCMP_ARCH_AARCH64", "SCMP_ARCH_RISCV64"],
+  "syscalls": [
+    {"names": ["lseek"], "action": "SCMP_ACT_ALLOW", "args": [{"index": 1, "value": 4294967296, "valueTwo": 0, "op": "SCMP_CMP_NE"}]},
+    {"names": ["pread64"], "action": "SCMP_ACT_ALLOW", "args": [{"index": 3, "value": 1311768467463790320, "valueTwo": 0, "op": "SCMP_CMP_LT"}]},
+    {"names": ["pwrite64"], "action": "SCMP_ACT_ALLOW", "args": [{"index": 3, "value": 1311768467463790320, "valueTwo": 0, "op": "SCMP_CMP_LE"}]},
+    {"names": ["fallocate"], "action": "SCMP_ACT_ALLOW", "args": [{"index": 2, "value": 16045690981097406465, "valueTwo": 0, "op": "SCMP_CMP_EQ"}]},
+    {"names": ["ftruncate"], "action": "SCMP_ACT_ERRNO", "errnoRet": 27, "args": [{"index": 1, "value": 18446744069414584320, "valueTwo": 0, "op": "SCMP_CMP_GE"}]},
+    {"names": ["truncate"], "action": "SCMP_ACT_KILL_PROCESS", "args": [{"index": 1, "value": 4294967295, "valueTwo": 0, "op": "SCMP_CMP_GT"}]},
+    {"names": ["mprotect"], "action": "SCMP_ACT_ALLOW", "args": [{"index": 0, "value": 18446462603027742720, "valueTwo": 1311673392922361856, "op": "SCMP_CMP_MASKED_EQ"}]},
+    {"names": ["madvise"], "action": "SCMP_ACT_ALLOW", "args": [{"index": 1, "value": 9223372036854775807, "valueTwo": 0, "op": "SCMP_CMP_GT"}, {"index": 2, "value": 18446744073709551615, "valueTwo": 0, "op": "SCMP_CMP_NE"}]},
+    {"names": ["dup3"], "action": "SCMP_ACT_ALLOW", "args": [{"index": 1, "value": 18446744069414584320, "valueTwo": 0, "op": "SCMP_CMP_MASKED_EQ"}, {"index": 2, "value": 4294967295, "valueTwo": 524288, "op": "SCMP_CMP_MASKED_EQ"}]},
+    {"names": ["ioctl"], "action": "SCMP_ACT_ALLOW", "args": [{"index": 1, "value": 18446744069414605825, "valueTwo": 0, "op": "SCMP_CMP_EQ"}]},
+    {"names": ["ioctl"], "action": "SCMP_ACT_ALLOW", "args": [{"index": 1, "value": 21505, "valueTwo": 0, "op": "SCMP_CMP_EQ"}]},
+    {"names": ["fsync"], "action": "SCMP_ACT_TRAP", "args": [{"index": 0, "value": 9223372036854775808, "valueTwo": 0, "op": "SCMP_CMP_LT"}]},
+    {"names": ["fdatasync"], "action": "SCMP_ACT_LOG", "args": [{"index": 0, "value": 2147483648, "valueTwo": 0, "op": "SCMP_CMP_GE"}]},
+    {"names": ["syncfs"], "action": "SCMP_ACT_ERRNO", "errnoRet": 9, "args": [{"index": 0, "value": 18446744073709551615, "valueTwo": 0, "op": "SCMP_CMP_NE"}]}
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "defaultAction": "SCMP_ACT_ALLOW",
+  "architectures": ["SCMP_ARCH_X86_64"],
+  "syscalls": [
+    {"names": ["ptrace", "mount", "umount2", "reboot", "kexec_load", "init_module", "delete_module", "swapon", "swapoff", "perf_event_open", "bpf", "unshare", "setns", "keyctl", "add_key", "request_key", "pivot_root", "acct", "settimeofday"], "action": "SCMP_ACT_KILL_PROCESS"},
+    {"names": ["chroot"], "action": "SCMP_ACT_KILL"}
+  ]
+}

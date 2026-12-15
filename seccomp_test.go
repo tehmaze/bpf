@@ -1,6 +1,7 @@
 package bpf
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"testing"
@@ -216,4 +217,51 @@ func TestSeccompConstants(t *testing.T) {
 			t.Errorf("constant %#x, want %#x", c.got, c.want)
 		}
 	}
+}
+
+func TestSeccompDataUnmarshal(t *testing.T) {
+	d := SeccompData{
+		NR: -1, Arch: 0xc00000b7, InstructionPointer: 0x0102030405060708,
+		Args: [6]uint64{1, 2, 3, 4, 5, 0xfffffffffffffffe},
+	}
+	for _, order := range []binary.ByteOrder{binary.LittleEndian, binary.BigEndian, binary.NativeEndian} {
+		var got SeccompData
+		if err := got.Unmarshal(d.Marshal(order), order); err != nil {
+			t.Fatal(err)
+		}
+		if got != d {
+			t.Errorf("%v round trip: got %+v, want %+v", order, got, d)
+		}
+	}
+	var got SeccompData
+	for _, n := range []int{0, 63, 65, 128} {
+		if err := got.Unmarshal(make([]byte, n), binary.LittleEndian); !errors.Is(err, ErrShortBuffer) {
+			t.Errorf("len %d: err = %v, want ErrShortBuffer", n, err)
+		}
+	}
+}
+
+func FuzzSeccompDataRoundTrip(f *testing.F) {
+	f.Add(make([]byte, 64), true)
+	f.Add(bytes.Repeat([]byte{0xff}, 64), false)
+	f.Fuzz(func(t *testing.T, b []byte, big bool) {
+		var order binary.ByteOrder = binary.LittleEndian
+		if big {
+			order = binary.BigEndian
+		}
+		var d SeccompData
+		err := d.Unmarshal(b, order)
+		if len(b) != SeccompDataSize {
+			if !errors.Is(err, ErrShortBuffer) {
+				t.Fatalf("len %d: err = %v", len(b), err)
+			}
+			return
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(d.Marshal(order), b) {
+			t.Fatalf("Marshal(Unmarshal(b)) != b")
+		}
+	})
 }

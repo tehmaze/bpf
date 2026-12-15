@@ -1,0 +1,658 @@
+package seccomp
+
+import (
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"slices"
+
+	"github.com/tehmaze/bpf"
+)
+
+// ErrNotRepresentable is wrapped by the errors [Decompile] returns for
+// programs that behave in a way a [Policy] cannot express: arbitrary ALU on
+// arguments, ordering comparisons on masked values, tests on the instruction
+// pointer, behaviour that differs between architectures for the same syscall
+// name, and so on. The error text names the program counter and the reason.
+var ErrNotRepresentable = errors.New("seccomp: program is not representable as a policy")
+
+// ErrDecompileBudget is wrapped by the error [Decompile] returns when the
+// symbolic execution exceeds its step or path budget (see
+// [DecompileBudget]).
+var ErrDecompileBudget = errors.New("seccomp: decompile budget exceeded")
+
+// DecompileOption configures [Decompile].
+type DecompileOption func(*decompileConfig)
+
+type decompileConfig struct {
+	order  binary.ByteOrder
+	budget int
+	lossy  bool
+}
+
+// DecompileByteOrder sets the byte order the program was built for, which
+// decides which 32-bit half of a 64-bit argument comes first in
+// seccomp_data. The default is little endian.
+func DecompileByteOrder(order binary.ByteOrder) DecompileOption {
+	return func(c *decompileConfig) { c.order = order }
+}
+
+// DecompileBudget bounds the symbolic execution to n executed instructions
+// summed over all paths (the default is 1<<22). Decompile fails with
+// [ErrDecompileBudget] beyond that.
+func DecompileBudget(n int) DecompileOption {
+	return func(c *decompileConfig) { c.budget = n }
+}
+
+// DecompileLossy makes [Decompile] approximate instead of failing in two
+// situations: a system call number without a name on its architecture becomes
+// a rule named "__nr_<n>" (which no architecture resolves, so [Policy.Compile]
+// drops it), and a syscall name whose behaviour differs between architectures
+// keeps the behaviour of the first architecture that restricts it. Everything
+// else still fails with [ErrNotRepresentable].
+func DecompileLossy() DecompileOption {
+	return func(c *decompileConfig) { c.lossy = true }
+}
+
+// Classic BPF opcode fields.
+const (
+	bClsMask = 0x07
+	bLD      = 0x00
+	bLDX     = 0x01
+	bST      = 0x02
+	bSTX     = 0x03
+	bALU     = 0x04
+	bJMP     = 0x05
+	bRET     = 0x06
+	bMISC    = 0x07
+
+	bModeMask = 0xe0
+	bIMM      = 0x00
+	bABS      = 0x20
+	bMEM      = 0x60
+	bLEN      = 0x80
+
+	bSrcX = 0x08
+	bOpEq = 0xf0
+
+	bADD = 0x00
+	bSUB = 0x10
+	bMUL = 0x20
+	bDIV = 0x30
+	bOR  = 0x40
+	bAND = 0x50
+	bLSH = 0x60
+	bRSH = 0x70
+	bNEG = 0x80
+	bMOD = 0x90
+	bXOR = 0xa0
+
+	bJA   = 0x00
+	bJEQ  = 0x10
+	bJGT  = 0x20
+	bJGE  = 0x30
+	bJSET = 0x40
+)
+
+const (
+	nWords = 16 // words of struct seccomp_data
+	max32  = 0xffffffff
+)
+
+// dval is an abstract 32-bit register value.
+type dval struct {
+	kind uint8 // dConst, dWord or dBad
+	c    uint32
+	w    uint8  // word index of seccomp_data (dWord)
+	m    uint32 // value is word & m (dWord)
+	why  string // dBad: what made it unknown
+}
+
+const (
+	dConst uint8 = iota
+	dWord
+	dBad
+)
+
+type notNode struct {
+	m, v uint32
+	next *notNode
+}
+
+// wcons is the set of values one 32-bit input word may still take on the
+// current path: an unsigned range, known bits and excluded masked values.
+type wcons struct {
+	lo, hi uint32
+	km, kv uint32 // word & km == kv
+	nots   *notNode
+}
+
+func newWC() wcons { return wcons{hi: max32} }
+
+func (w *wcons) free() bool {
+	return w.lo == 0 && w.hi == max32 && w.km == 0 && w.nots == nil
+}
+
+// nextMatch returns the smallest v >= lo with v&km == kv.
+func nextMatch(lo, km, kv uint32) (uint32, bool) {
+	if lo&km == kv {
+		return lo, true
+	}
+	for i := 0; i < 32; i++ {
+		bit := uint64(1) << i
+		prefix := uint32(^(bit<<1 - 1))
+		if lo&uint32(bit) != 0 || lo&prefix&km != kv&prefix {
+			continue
+		}
+		if km&uint32(bit) != 0 && kv&uint32(bit) == 0 {
+			continue
+		}
+		return lo&prefix | uint32(bit) | kv&uint32(bit-1), true
+	}
+	return 0, false
+}
+
+// prevMatch returns the largest v <= hi with v&km == kv.
+func prevMatch(hi, km, kv uint32) (uint32, bool) {
+	if hi&km == kv {
+		return hi, true
+	}
+	for i := 0; i < 32; i++ {
+		bit := uint64(1) << i
+		prefix := uint32(^(bit<<1 - 1))
+		if hi&uint32(bit) == 0 || hi&prefix&km != kv&prefix {
+			continue
+		}
+		if km&uint32(bit) != 0 && kv&uint32(bit) != 0 {
+			continue
+		}
+		low := uint32(bit - 1)
+		return hi&prefix | (^km|kv)&low, true
+	}
+	return 0, false
+}
+
+// normalize tightens the range against the known bits and exclusions and
+// reports whether any value is left.
+func (w *wcons) normalize() bool {
+	for {
+		changed := false
+		if w.lo > w.hi {
+			return false
+		}
+		if w.km != 0 {
+			nl, ok := nextMatch(w.lo, w.km, w.kv)
+			if !ok || nl > w.hi {
+				return false
+			}
+			nh, ok := prevMatch(w.hi, w.km, w.kv)
+			if !ok || nh < nl {
+				return false
+			}
+			if nl != w.lo || nh != w.hi {
+				w.lo, w.hi, changed = nl, nh, true
+			}
+		}
+		for n := w.nots; n != nil; n = n.next {
+			if n.m&w.km == n.m && w.kv&n.m == n.v {
+				return false
+			}
+			if w.lo == w.hi && w.lo&n.m == n.v {
+				return false
+			}
+			if n.m == max32 {
+				switch n.v {
+				case w.lo:
+					if w.lo == max32 {
+						return false
+					}
+					w.lo++
+					changed = true
+				case w.hi:
+					if w.hi == 0 {
+						return false
+					}
+					w.hi--
+					changed = true
+				}
+			}
+		}
+		if !changed {
+			return true
+		}
+	}
+}
+
+// requireEq constrains word&m == c.
+func (w *wcons) requireEq(m, c uint32) bool {
+	if c&^m != 0 || (w.kv^c)&w.km&m != 0 {
+		return false
+	}
+	w.kv = w.kv&^m | c
+	w.km |= m
+	return w.normalize()
+}
+
+// requireNe constrains word&m != c.
+func (w *wcons) requireNe(m, c uint32) bool {
+	if c&^m != 0 {
+		return true
+	}
+	if m&w.km == m && w.kv&m == c {
+		return false
+	}
+	w.nots = &notNode{m: m, v: c, next: w.nots}
+	if m == max32 && (c == w.lo || c == w.hi) || w.lo == w.hi && w.lo&m == c {
+		return w.normalize()
+	}
+	return true
+}
+
+func (w *wcons) requireRange(lo, hi uint32) bool {
+	w.lo = max(w.lo, lo)
+	w.hi = min(w.hi, hi)
+	return w.normalize()
+}
+
+type dstate struct {
+	pc    int
+	a, x  dval
+	mem   [16]dval
+	words [nWords]wcons
+}
+
+// leaf is one fully constrained path through the program.
+type leaf struct {
+	act  uint32
+	arch rng
+	nr   rng
+	w    [nWords]wcons
+}
+
+// rng is a range with excluded points, the form arch and nr constraints take.
+type rng struct {
+	lo, hi uint32
+	nots   []uint32 // sorted
+}
+
+func (r *rng) has(v uint32) bool {
+	if v < r.lo || v > r.hi {
+		return false
+	}
+	_, found := slices.BinarySearch(r.nots, v)
+	return !found
+}
+
+type explorer struct {
+	prog   []bpf.RawInstruction
+	cfg    decompileConfig
+	steps  int
+	leaves []leaf
+	points [2]map[uint32]struct{} // constants compared against nr and arch
+}
+
+func (e *explorer) bad(pc int, format string, a ...any) error {
+	return fmt.Errorf("%w: pc %d: %s", ErrNotRepresentable, pc, fmt.Sprintf(format, a...))
+}
+
+func constVal(c uint32) dval { return dval{kind: dConst, c: c} }
+
+func (e *explorer) note(w uint8, c uint32) {
+	if w > 1 {
+		return
+	}
+	for _, v := range []uint32{c - 1, c, c + 1} {
+		e.points[w][v] = struct{}{}
+	}
+}
+
+// run executes from st.pc, forking at conditional jumps.
+func (e *explorer) run(st dstate) error {
+	for {
+		e.steps++
+		if e.steps > e.cfg.budget {
+			return fmt.Errorf("%w: more than %d steps", ErrDecompileBudget, e.cfg.budget)
+		}
+		pc := st.pc
+		ins := e.prog[pc]
+		st.pc++
+		switch ins.Op & bClsMask {
+		case bLD:
+			switch ins.Op & bModeMask {
+			case bIMM:
+				st.a = constVal(ins.K)
+			case bABS:
+				st.a = dval{kind: dWord, w: uint8(ins.K / 4), m: max32}
+			case bMEM:
+				st.a = st.mem[ins.K]
+			case bLEN:
+				st.a = constVal(bpf.SeccompDataSize)
+			}
+		case bLDX:
+			switch ins.Op & bModeMask {
+			case bIMM:
+				st.x = constVal(ins.K)
+			case bMEM:
+				st.x = st.mem[ins.K]
+			case bLEN:
+				st.x = constVal(bpf.SeccompDataSize)
+			}
+		case bST:
+			st.mem[ins.K] = st.a
+		case bSTX:
+			st.mem[ins.K] = st.x
+		case bMISC:
+			if ins.Op&0xf8 == 0x80 {
+				st.a = st.x
+			} else {
+				st.x = st.a
+			}
+		case bALU:
+			st.a = e.alu(pc, ins, st)
+		case bRET:
+			v := constVal(ins.K)
+			if ins.Op&0x18 == 0x10 { // RET A
+				v = st.a
+			}
+			if v.kind != dConst {
+				return e.bad(pc, "return value is not a constant (%s)", valWhy(v))
+			}
+			return e.emit(v.c, &st)
+		case bJMP:
+			if ins.Op&bOpEq == bJA {
+				st.pc += int(ins.K)
+				continue
+			}
+			rhs := constVal(ins.K)
+			if ins.Op&bSrcX != 0 {
+				rhs = st.x
+			}
+			t, f, err := e.cond(pc, ins.Op&bOpEq, st.a, rhs, st)
+			if err != nil {
+				return err
+			}
+			tpc, fpc := pc+1+int(ins.Jt), pc+1+int(ins.Jf)
+			if t != nil {
+				t.pc = tpc
+			}
+			if f != nil {
+				f.pc = fpc
+			}
+			switch {
+			case t == nil && f == nil:
+				return nil // contradictory path
+			case f == nil:
+				st = *t
+			case t == nil:
+				st = *f
+			default:
+				if err := e.run(*t); err != nil {
+					return err
+				}
+				st = *f
+			}
+		}
+	}
+}
+
+func valWhy(v dval) string {
+	if v.kind == dBad {
+		return v.why
+	}
+	return fmt.Sprintf("input word %d", v.w)
+}
+
+func (e *explorer) alu(pc int, ins bpf.RawInstruction, st dstate) dval {
+	op := ins.Op & bOpEq
+	a := st.a
+	if op == bNEG {
+		if a.kind == dConst {
+			return constVal(-a.c)
+		}
+		return dval{kind: dBad, why: fmt.Sprintf("a negated input value (pc %d)", pc)}
+	}
+	rhs := constVal(ins.K)
+	if ins.Op&bSrcX != 0 {
+		rhs = st.x
+	}
+	if a.kind == dBad || rhs.kind == dBad {
+		return dval{kind: dBad, why: "arithmetic on unknown value"}
+	}
+	if a.kind == dConst && rhs.kind == dConst {
+		x, y := a.c, rhs.c
+		switch op {
+		case bADD:
+			x += y
+		case bSUB:
+			x -= y
+		case bMUL:
+			x *= y
+		case bDIV:
+			if y == 0 {
+				x = 0
+			} else {
+				x /= y
+			}
+		case bMOD:
+			if y == 0 {
+				x = 0
+			} else {
+				x %= y
+			}
+		case bOR:
+			x |= y
+		case bAND:
+			x &= y
+		case bLSH:
+			x <<= y & 31
+		case bRSH:
+			x >>= y & 31
+		case bXOR:
+			x ^= y
+		}
+		return constVal(x)
+	}
+	if op == bAND {
+		switch {
+		case a.kind == dWord && rhs.kind == dConst:
+			a.m &= rhs.c
+			return a
+		case rhs.kind == dWord && a.kind == dConst:
+			rhs.m &= a.c
+			return rhs
+		}
+	}
+	return dval{kind: dBad, why: fmt.Sprintf("the result of ALU op %#x on input data (pc %d)", op, pc)}
+}
+
+// cond applies a comparison to the state and returns the successors for the
+// taken and not-taken branches, nil where infeasible.
+func (e *explorer) cond(pc int, op uint16, a, rhs dval, st dstate) (t, f *dstate, err error) {
+	if a.kind == dBad {
+		return nil, nil, e.bad(pc, "comparison on %s", a.why)
+	}
+	if rhs.kind == dBad {
+		return nil, nil, e.bad(pc, "comparison with %s", rhs.why)
+	}
+	if rhs.kind == dWord {
+		return nil, nil, e.bad(pc, "comparison of two input-derived values")
+	}
+	c := rhs.c
+	if a.kind == dConst {
+		var r bool
+		switch op {
+		case bJEQ:
+			r = a.c == c
+		case bJGT:
+			r = a.c > c
+		case bJGE:
+			r = a.c >= c
+		case bJSET:
+			r = a.c&c != 0
+		}
+		s := st
+		if r {
+			return &s, nil, nil
+		}
+		return nil, &s, nil
+	}
+	w := a.w
+	if w == 2 || w == 3 {
+		return nil, nil, e.bad(pc, "comparison on instruction_pointer")
+	}
+	if w < 2 {
+		if a.m != max32 || op == bJSET {
+			return nil, nil, e.bad(pc, "bit test on the %s", [2]string{"syscall number", "architecture"}[w])
+		}
+		e.note(w, c)
+	}
+	apply := func(taken bool) (*dstate, error) {
+		s := st
+		ok, why := applyCond(&s.words[w], a.m, op, c, taken)
+		if why != "" {
+			return nil, e.bad(pc, "%s", why)
+		}
+		if !ok {
+			return nil, nil
+		}
+		return &s, nil
+	}
+	if t, err = apply(true); err != nil {
+		return nil, nil, err
+	}
+	if f, err = apply(false); err != nil {
+		return nil, nil, err
+	}
+	return t, f, nil
+}
+
+// applyCond narrows w for (word&m op c) being taken or not. A non-empty why
+// means the comparison cannot be modelled.
+func applyCond(w *wcons, m uint32, op uint16, c uint32, taken bool) (ok bool, why string) {
+	full := m == max32
+	switch op {
+	case bJEQ:
+		if taken {
+			return w.requireEq(m, c), ""
+		}
+		return w.requireNe(m, c), ""
+	case bJSET:
+		mm := m & c
+		if taken {
+			if mm == 0 {
+				return false, ""
+			}
+			return w.requireNe(mm, 0), ""
+		}
+		return w.requireEq(mm, 0), ""
+	case bJGT, bJGE:
+		// Normalise to A >= k, where taken means A >= k.
+		k := uint64(c)
+		if op == bJGT {
+			k++
+		}
+		if full {
+			if taken {
+				return k <= max32 && w.requireRange(uint32(k), max32), ""
+			}
+			return k > 0 && w.requireRange(0, uint32(min(k-1, max32))), ""
+		}
+		switch {
+		case k == 0:
+			return taken, ""
+		case k > uint64(m):
+			return !taken, ""
+		case k == 1:
+			if taken {
+				return w.requireNe(m, 0), ""
+			}
+			return w.requireEq(m, 0), ""
+		}
+		return false, "ordering comparison on a masked value"
+	}
+	return false, "unsupported jump"
+}
+
+func (e *explorer) emit(act uint32, st *dstate) error {
+	l := leaf{act: act, w: st.words}
+	for _, wi := range []int{0, 1} {
+		w := &st.words[wi]
+		r := rng{lo: w.lo, hi: w.hi}
+		for n := w.nots; n != nil; n = n.next {
+			r.nots = append(r.nots, n.v)
+		}
+		slices.Sort(r.nots)
+		r.nots = slices.Compact(r.nots)
+		if wi == 0 {
+			l.nr = r
+		} else {
+			l.arch = r
+		}
+	}
+	e.leaves = append(e.leaves, l)
+	if len(e.leaves) > e.cfg.budget {
+		return fmt.Errorf("%w: more than %d paths", ErrDecompileBudget, e.cfg.budget)
+	}
+	return nil
+}
+
+func newDecompileConfig(opts []DecompileOption) decompileConfig {
+	cfg := decompileConfig{order: binary.LittleEndian, budget: 1 << 22}
+	for _, o := range opts {
+		o(&cfg)
+	}
+	return cfg
+}
+
+// Decompile recovers a [Policy] from a classic seccomp BPF program.
+//
+// The program is run symbolically over (arch, nr, args) with every 32-bit
+// input word tracked as an unsigned range, known bits (from AND with a
+// constant followed by an equality test) and excluded values; the
+// accumulator may hold a constant, an input word, or an input word ANDed with
+// a constant, and scratch memory and the X register are tracked the same way.
+// Every path to a RET becomes a leaf. Leaves are then partitioned by
+// architecture and system call number, the high and low halves of each
+// 64-bit argument are recombined into [Cond] values, and the result is
+// expressed as per-name rules. The default action is the action of the
+// largest range of numbers no rule names, the bad-architecture action is the
+// verdict for architectures the program does not know, and the x86_64 x32
+// number range [X32SyscallBit, 0xfffffffe] is mapped to [ArchX32].
+//
+// The policy is semantically equivalent to prog: for any input,
+// prog.Compile of the result and prog give the same verdict. It is not
+// structurally identical to the policy that produced prog (rule order,
+// GT versus GE, NE versus a range, rule splitting differ). Programs that do
+// something a policy cannot say fail with [ErrNotRepresentable] unless
+// [DecompileLossy] is set; a blown budget fails with [ErrDecompileBudget].
+//
+// Folding of the i386 socketcall and ipc multiplexers: a socketcall or ipc
+// rule whose only condition is args[0] == the sub-call number, backed by an
+// identical unconditional rule on the direct system call number, is folded
+// into a rule on the named sub-call ("socket", "shmat", ...), as
+// libseccomp emits them. Anything else stays a rule on "socketcall" or "ipc"
+// with an args[0] condition.
+func Decompile(prog []bpf.RawInstruction, opts ...DecompileOption) (*Policy, error) {
+	cfg := newDecompileConfig(opts)
+	if len(prog) == 0 {
+		return nil, fmt.Errorf("seccomp: decompile: empty program")
+	}
+	if err := bpf.ValidateSeccomp(prog); err != nil {
+		return nil, fmt.Errorf("seccomp: decompile: %w", err)
+	}
+	e := &explorer{prog: prog, cfg: cfg}
+	e.points[0] = map[uint32]struct{}{}
+	e.points[1] = map[uint32]struct{}{}
+	st := dstate{}
+	for i := range st.words {
+		st.words[i] = newWC()
+	}
+	for i := range st.mem {
+		st.mem[i] = constVal(0)
+	}
+	st.a, st.x = constVal(0), constVal(0)
+	if err := e.run(st); err != nil {
+		return nil, err
+	}
+	return e.build()
+}

@@ -1,0 +1,193 @@
+package seccomp
+
+import (
+	"encoding/binary"
+	"errors"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/tehmaze/bpf"
+)
+
+type ins = bpf.RawInstruction
+
+func ldAbs(off uint32) ins            { return ins{Op: 0x20, K: off} }
+func jeq(k uint32, jt, jf uint8) ins  { return ins{Op: 0x15, Jt: jt, Jf: jf, K: k} }
+func jgt(k uint32, jt, jf uint8) ins  { return ins{Op: 0x25, Jt: jt, Jf: jf, K: k} }
+func jset(k uint32, jt, jf uint8) ins { return ins{Op: 0x45, Jt: jt, Jf: jf, K: k} }
+func ret(k uint32) ins                { return ins{Op: 0x06, K: k} }
+
+const (
+	offNR   = 0
+	offArch = 4
+	offIP   = 8
+	offArg0 = 16
+)
+
+func TestDecompileSimple(t *testing.T) {
+	read, _ := ArchAARCH64.Syscall("read")
+	prog := []ins{
+		ldAbs(offArch), jeq(uint32(ArchAARCH64), 1, 0), ret(uint32(ActKillProcess)),
+		ldAbs(offNR), jeq(uint32(read), 0, 1), ret(uint32(ActAllow)),
+		ret(uint32(ActErrno(1))),
+	}
+	p, err := Decompile(prog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := &Policy{
+		DefaultAction: ActErrno(1), BadArchAction: ActKillProcess,
+		Arches: []Arch{ArchAARCH64},
+		Rules:  []Rule{{Syscall: "read", Action: ActAllow}},
+	}
+	if !reflect.DeepEqual(p, want) {
+		t.Errorf("got %+v, want %+v", p, want)
+	}
+}
+
+func TestDecompileNotRepresentable(t *testing.T) {
+	tests := []struct {
+		name string
+		prog []ins
+		pc   string
+	}{
+		{"alu on argument", []ins{ldAbs(offArg0), {Op: 0x04, K: 1}, jeq(5, 0, 1), ret(0), ret(1)}, "pc 2"},
+		{"instruction pointer", []ins{ldAbs(offIP), jeq(5, 0, 1), ret(0), ret(1)}, "pc 1"},
+		{"return value from input", []ins{ldAbs(offArg0), {Op: 0x16}}, "pc 1"},
+		{"bit test on nr", []ins{ldAbs(offNR), jset(0x40000000, 0, 1), ret(0), ret(1)}, "pc 1"},
+		{"two input words", []ins{ldAbs(offArg0), {Op: 0x07}, ldAbs(offArg0 + 8), {Op: 0x1d, Jt: 0, Jf: 1}, ret(0), ret(1)}, "pc 3"},
+		{"masked ordering", []ins{ldAbs(offArg0), {Op: 0x54, K: 0xf0}, jgt(0x20, 0, 1), ret(0), ret(1)}, "pc 2"},
+		{"unknown arch depends on nr", []ins{ldAbs(offNR), jeq(5, 0, 1), ret(0), ret(1)}, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := Decompile(tt.prog)
+			if !errors.Is(err, ErrNotRepresentable) {
+				t.Fatalf("got %v, want ErrNotRepresentable", err)
+			}
+			if !strings.Contains(err.Error(), tt.pc) {
+				t.Errorf("error %q does not mention %q", err, tt.pc)
+			}
+		})
+	}
+	if _, err := Decompile([]ins{{Op: 0x28, K: 0}, ret(0)}); err == nil || errors.Is(err, ErrNotRepresentable) {
+		t.Errorf("a program the kernel rejects: got %v", err)
+	}
+	if _, err := Decompile(nil); err == nil {
+		t.Error("empty program accepted")
+	}
+}
+
+func TestDecompileBudget(t *testing.T) {
+	// 12 tests, one per argument word, whose outcome does not matter: 2^12 paths.
+	var prog []ins
+	for i := range 12 {
+		prog = append(prog, ldAbs(uint32(offArg0+4*i)), jeq(uint32(i), 0, 0))
+	}
+	prog = append(prog, ret(uint32(ActAllow)))
+	_, err := Decompile(prog, DecompileBudget(1000))
+	if !errors.Is(err, ErrDecompileBudget) {
+		t.Fatalf("got %v, want ErrDecompileBudget", err)
+	}
+}
+
+func TestDecompileScratchAndX(t *testing.T) {
+	// The architecture goes through scratch memory and X, and a constant
+	// comparison is decided statically.
+	read, _ := ArchAARCH64.Syscall("read")
+	prog := []ins{
+		ldAbs(offArch), {Op: 0x02, K: 3}, // st M[3]
+		ldAbs(offNR), {Op: 0x61, K: 3}, // ldx M[3]
+		{Op: 0x87}, // txa
+		jeq(uint32(ArchAARCH64), 1, 0), ret(uint32(ActKillThread)),
+		{Op: 0x00, K: 4}, jeq(4, 0, 1), // ld #4; jeq 4: always taken
+		ldAbs(offNR), // reload
+		jeq(uint32(read), 0, 1), ret(uint32(ActAllow)),
+		ret(uint32(ActLog)),
+	}
+	p, err := Decompile(prog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Rules) != 1 || p.Rules[0].Syscall != "read" || p.DefaultAction != ActLog {
+		t.Errorf("got %+v", p)
+	}
+}
+
+func TestDecompileLossy(t *testing.T) {
+	prog := []ins{
+		ldAbs(offArch), jeq(uint32(ArchAARCH64), 1, 0), ret(uint32(ActKillThread)),
+		ldAbs(offNR), jeq(99999, 0, 1), ret(uint32(ActAllow)),
+		ret(uint32(ActErrno(1))),
+	}
+	if _, err := Decompile(prog); !errors.Is(err, ErrNotRepresentable) || !strings.Contains(err.Error(), "99999") {
+		t.Fatalf("strict: got %v", err)
+	}
+	p, err := Decompile(prog, DecompileLossy())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Rules) != 1 || p.Rules[0].Syscall != "__nr_99999" {
+		t.Errorf("lossy: got %+v", p.Rules)
+	}
+}
+
+func TestDecompileBigEndian(t *testing.T) {
+	p := &Policy{
+		DefaultAction: ActErrno(13), Arches: []Arch{ArchAARCH64},
+		Rules: []Rule{
+			{Syscall: "write", Action: ActAllow, Conds: []Cond{{Arg: 2, Op: OpLessThan, Value: 0x100000000}}},
+			{Syscall: "lseek", Action: ActAllow, Conds: []Cond{{Arg: 1, Op: OpEqual, Value: 0x100000002}}},
+		},
+	}
+	for _, order := range []binary.ByteOrder{binary.LittleEndian, binary.BigEndian} {
+		prog, err := p.CompileWith(CompileOptions{ByteOrder: order})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := Decompile(prog, DecompileByteOrder(order))
+		if err != nil {
+			t.Fatal(err)
+		}
+		vm, err := bpf.NewRaw(prog, bpf.WithSeccomp(order))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, nr := range []string{"write", "lseek", "read"} {
+			n, _ := ArchAARCH64.Syscall(nr)
+			for _, v := range []uint64{0, 2, 0x100000000, 0x100000002, 0xffffffff, 0x200000002} {
+				for arg := 0; arg < 3; arg++ {
+					d := bpf.SeccompData{NR: n, Arch: uint32(ArchAARCH64)}
+					d.Args[arg] = v
+					want, _ := vm.RunSeccomp(&d)
+					if g := uint32(got.Evaluate(ArchAARCH64, &d)); g != want {
+						t.Errorf("%v %s arg%d=%#x: got %#x want %#x", order, nr, arg, v, g, want)
+					}
+				}
+			}
+		}
+	}
+}
+
+func TestDecompileMultiplexerFold(t *testing.T) {
+	p := &Policy{DefaultAction: ActErrno(1), Arches: []Arch{ArchI386}, Rules: []Rule{
+		{Syscall: "socket", Action: ActAllow}, {Syscall: "shmat", Action: ActLog},
+		{Syscall: "bind", Action: ActErrno(7)},
+	}}
+	prog, err := p.CompileWith(CompileOptions{ByteOrder: binary.LittleEndian})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := Decompile(prog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, r := range got.Rules {
+		names = append(names, r.Syscall)
+	}
+	if !reflect.DeepEqual(names, []string{"bind", "shmat", "socket"}) {
+		t.Errorf("rules %v, want the three named calls and no socketcall/ipc rules", names)
+	}
+}

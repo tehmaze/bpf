@@ -71,6 +71,22 @@ func (d *SeccompData) Marshal(order binary.ByteOrder) []byte {
 	return b
 }
 
+// Unmarshal decodes the 64 bytes of a struct seccomp_data laid out in the
+// given byte order into d; it is the inverse of [SeccompData.Marshal]. It
+// fails with [ErrShortBuffer] unless len(b) is exactly [SeccompDataSize].
+func (d *SeccompData) Unmarshal(b []byte, order binary.ByteOrder) error {
+	if len(b) != SeccompDataSize {
+		return fmt.Errorf("%w: seccomp_data is %d bytes, want %d", ErrShortBuffer, len(b), SeccompDataSize)
+	}
+	d.NR = int32(order.Uint32(b[0:]))
+	d.Arch = order.Uint32(b[4:])
+	d.InstructionPointer = order.Uint64(b[8:])
+	for i := range d.Args {
+		d.Args[i] = order.Uint64(b[16+8*i:])
+	}
+	return nil
+}
+
 // put is Marshal into b with a concrete byte order, so that b stays on the
 // stack of RunSeccomp.
 func (d *SeccompData) put(b []byte, big bool) {

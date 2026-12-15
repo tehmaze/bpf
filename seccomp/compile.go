@@ -1,0 +1,631 @@
+package seccomp
+
+import (
+	"cmp"
+	"encoding/binary"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/tehmaze/bpf"
+)
+
+// maxProgramLen is BPF_MAXINSNS, the longest filter the kernel accepts.
+const maxProgramLen = 4096
+
+// islandMax is the number of nr intervals up to which a binary-search
+// subtree gets its own local copies of the RET instructions it jumps to, so
+// that the tree's 8-bit jump offsets reach them without trampolines.
+const islandMax = 24
+
+// CompileOptions tunes [Policy.CompileWith].
+type CompileOptions struct {
+	// ByteOrder is the byte order of the machine the filter will run on. It
+	// decides which 32-bit word of seccomp_data holds the low half of a
+	// 64-bit argument: seccomp loads are native-endian u32s, so on a
+	// little-endian machine the low word of args[i] is at offset 16+8i and
+	// the high word at 20+8i, on a big-endian machine the reverse. nil means
+	// [binary.NativeEndian]. It must be little or big endian.
+	ByteOrder binary.ByteOrder
+}
+
+// Compile compiles p to a classic BPF seccomp filter for the byte order of
+// the machine this program runs on; see [Policy.CompileWith].
+func (p *Policy) Compile() ([]bpf.RawInstruction, error) {
+	return p.CompileWith(CompileOptions{})
+}
+
+// CompileWith compiles p to a classic BPF seccomp filter.
+//
+// The program first dispatches on seccomp_data.arch: every architecture in
+// [Policy.Arches] has its own section, anything else gets BadArchAction.
+// [ArchX86_64] and [ArchX32] share AUDIT_ARCH_X86_64 and are told apart by
+// [X32SyscallBit], as libseccomp does: with x86_64 only, a number >=
+// X32SyscallBit (as unsigned) gets BadArchAction, with x32 only, a number
+// below it does, and with both, that comparison picks the section.
+//
+// Within a section, the rules' syscall names are resolved to numbers (names
+// unknown on the architecture are skipped) and the number space is cut into
+// intervals of equal behaviour: neighbouring numbers whose rules are
+// identical form one interval, and the gaps between them fall to
+// DefaultAction. A binary search of unsigned "nr >= start" comparisons over
+// the interval boundaries finds the behaviour of a call in O(log n)
+// instructions.
+//
+// The behaviour of one syscall is its rules sorted from most to least
+// restrictive (see [Policy.Evaluate]); each rule's conditions are tested in
+// turn and the first rule that holds returns its action, falling through to
+// DefaultAction. A 64-bit argument is compared as two 32-bit words, high
+// word first. The program is checked with [bpf.ValidateSeccomp] and may be
+// at most 4096 instructions; otherwise the error wraps [bpf.ErrInvalidProgram].
+func (p *Policy) CompileWith(opts CompileOptions) ([]bpf.RawInstruction, error) {
+	if err := p.Validate(); err != nil {
+		return nil, err
+	}
+	order := opts.ByteOrder
+	if order == nil {
+		order = binary.NativeEndian
+	}
+	var lo, hi uint32 // offsets of the low and high word of args[0]
+	switch order.Uint32([]byte{1, 2, 3, 4}) {
+	case 0x04030201:
+		lo, hi = 16, 20
+	case 0x01020304:
+		lo, hi = 20, 16
+	default:
+		return nil, fmt.Errorf("seccomp: unsupported byte order %v", order)
+	}
+	c := &compiler{
+		p: p, lo: lo, hi: hi,
+		rets:   map[uint32]label{},
+		chains: map[string]*behavior{},
+	}
+	return c.compile()
+}
+
+// Validate checks p for errors that would make it uncompilable or
+// ambiguous: no architecture, an unknown or duplicate architecture, an
+// unknown action, an empty syscall name, an argument index above 5 or an
+// unknown comparison operator. It is called by [Policy.Compile].
+func (p *Policy) Validate() error {
+	if len(p.Arches) == 0 {
+		return fmt.Errorf("seccomp: policy has no architectures")
+	}
+	known := Arches()
+	seen := map[Arch]bool{}
+	for _, a := range p.Arches {
+		if !slices.Contains(known, a) {
+			return fmt.Errorf("seccomp: unknown architecture %v", a)
+		}
+		if seen[a] {
+			return fmt.Errorf("seccomp: duplicate architecture %v", a)
+		}
+		seen[a] = true
+	}
+	if err := validAction(p.DefaultAction); err != nil {
+		return fmt.Errorf("seccomp: default action: %w", err)
+	}
+	if err := validAction(p.BadArchAction); err != nil {
+		return fmt.Errorf("seccomp: bad-architecture action: %w", err)
+	}
+	for i, r := range p.Rules {
+		if r.Syscall == "" {
+			return fmt.Errorf("seccomp: rule %d has no syscall name", i)
+		}
+		if err := validAction(r.Action); err != nil {
+			return fmt.Errorf("seccomp: rule %d (%s): %w", i, r.Syscall, err)
+		}
+		for j, cd := range r.Conds {
+			if cd.Arg > 5 {
+				return fmt.Errorf("seccomp: rule %d (%s) condition %d: argument index %d out of range 0..5", i, r.Syscall, j, cd.Arg)
+			}
+			if cd.Op < OpNotEqual || cd.Op > OpMaskedEqual {
+				return fmt.Errorf("seccomp: rule %d (%s) condition %d: unknown operator %d", i, r.Syscall, j, cd.Op)
+			}
+		}
+	}
+	return nil
+}
+
+// validAction accepts the action classes of the Act* constants; only
+// errno and trace carry data.
+func validAction(a Action) error {
+	switch Action(uint32(a) &^ uint32(bpf.SeccompRetData)) {
+	case ActErrnoBase, ActTraceBase:
+		return nil
+	case ActKillProcess, ActKillThread, ActTrap, ActNotify, ActLog, ActAllow:
+		if uint32(a)&bpf.SeccompRetData != 0 {
+			return fmt.Errorf("action %#x carries data, which only errno and trace use", uint32(a))
+		}
+		return nil
+	}
+	return fmt.Errorf("unknown action %#x", uint32(a))
+}
+
+// actionRank orders action classes from most (0) to least restrictive.
+func actionRank(a Action) int {
+	switch Action(uint32(a) &^ uint32(bpf.SeccompRetData)) {
+	case ActKillProcess:
+		return 0
+	case ActKillThread:
+		return 1
+	case ActTrap:
+		return 2
+	case ActErrnoBase:
+		return 3
+	case ActNotify:
+		return 4
+	case ActTraceBase:
+		return 5
+	case ActLog:
+		return 6
+	}
+	return 7 // allow
+}
+
+// moreRestrictive orders actions as the policy precedence does: by class
+// (kill process first, allow last), and within a class by the smaller full
+// value (so ERRNO(1) beats ERRNO(13)) to make the choice deterministic.
+func moreRestrictive(a, b Action) int {
+	return cmp.Or(cmp.Compare(actionRank(a), actionRank(b)), cmp.Compare(uint32(a), uint32(b)))
+}
+
+// condKey is a canonical text form of a condition list.
+func condKey(cs []Cond) string {
+	var sb strings.Builder
+	for _, c := range cs {
+		fmt.Fprintf(&sb, "%d:%d:%x:%x;", c.Arg, c.Op, c.Value, c.ValueTwo)
+	}
+	return sb.String()
+}
+
+// normRule is a rule with its syscall resolved.
+type normRule struct {
+	action Action
+	conds  []Cond
+}
+
+// behavior is what the filter does for a syscall number: either a plain
+// return of one action, or a chain of conditional rules.
+type behavior struct {
+	key    string
+	rules  []normRule
+	isRet  bool
+	action Action
+	narrow bool  // chain of a 32-bit ABI: conditions test the low word only
+	lbl    label // entry of a chain
+}
+
+type interval struct {
+	start uint32
+	beh   *behavior
+}
+
+type compiler struct {
+	p      *Policy
+	lo, hi uint32
+	a      assembler
+
+	rets   map[uint32]label // global RET blocks by value
+	retSeq []uint32
+	chains map[string]*behavior
+	chainQ []*behavior // chains in creation order
+
+	defBeh *behavior
+}
+
+func (c *compiler) argOff(arg uint8, high bool) uint32 {
+	base := c.lo
+	if high {
+		base = c.hi
+	}
+	return base + 8*uint32(arg)
+}
+
+// retLabel returns the global RET block for v, creating it on first use.
+func (c *compiler) retLabel(v uint32) label {
+	if l, ok := c.rets[v]; ok {
+		return l
+	}
+	l := c.a.newLabel()
+	c.rets[v] = l
+	c.retSeq = append(c.retSeq, v)
+	return l
+}
+
+// behaviorFor normalises the rules that apply to one syscall number into a
+// behavior, or returns the default behavior when they amount to nothing.
+func (c *compiler) behaviorFor(rules []normRule, narrow bool) *behavior {
+	slices.SortStableFunc(rules, func(x, y normRule) int {
+		return cmp.Or(moreRestrictive(x.action, y.action), strings.Compare(condKey(x.conds), condKey(y.conds)))
+	})
+	// Drop duplicates, everything behind an unconditional rule (it is less
+	// restrictive and can never win) and trailing rules that do what the
+	// default does anyway.
+	var out []normRule
+	for _, r := range rules {
+		if n := len(out); n > 0 && out[n-1].action == r.action && condKey(out[n-1].conds) == condKey(r.conds) {
+			continue
+		}
+		out = append(out, r)
+		if len(r.conds) == 0 {
+			break
+		}
+	}
+	for n := len(out); n > 0 && out[n-1].action == c.p.DefaultAction; n = len(out) {
+		out = out[:n-1]
+	}
+	if len(out) == 0 {
+		return c.defBeh
+	}
+	var sb strings.Builder
+	if narrow {
+		sb.WriteString("n:")
+	}
+	for _, r := range out {
+		fmt.Fprintf(&sb, "%x[%s]", uint32(r.action), condKey(r.conds))
+	}
+	key := sb.String()
+	if b, ok := c.chains[key]; ok {
+		return b
+	}
+	b := &behavior{key: key, rules: out, narrow: narrow}
+	if len(out) == 1 && len(out[0].conds) == 0 {
+		b.isRet, b.action = true, out[0].action
+	} else {
+		b.lbl = c.a.newLabel()
+		c.chainQ = append(c.chainQ, b)
+	}
+	c.chains[key] = b
+	return b
+}
+
+// intervals builds the sorted partition of the number space for arch a.
+func (c *compiler) intervals(a Arch) []interval {
+	byNR := map[uint32][]normRule{}
+	for _, r := range c.p.Rules {
+		for _, t := range ruleTargets(a, r) {
+			byNR[t.nr] = append(byNR[t.nr], normRule{r.Action, t.conds})
+		}
+	}
+	nrs := make([]uint32, 0, len(byNR))
+	for nr := range byNR {
+		nrs = append(nrs, nr)
+	}
+	slices.Sort(nrs)
+
+	ivs := []interval{{0, c.defBeh}}
+	push := func(start uint32, b *behavior) {
+		last := &ivs[len(ivs)-1]
+		if last.beh == b {
+			return
+		}
+		if last.start == start {
+			last.beh = b
+			// The overwrite may make it equal to its predecessor.
+			if n := len(ivs); n > 1 && ivs[n-2].beh == b {
+				ivs = ivs[:n-1]
+			}
+			return
+		}
+		ivs = append(ivs, interval{start, b})
+	}
+	next := uint64(0) // first number not yet covered
+	for _, nr := range nrs {
+		if uint64(nr) > next {
+			push(uint32(next), c.defBeh)
+		}
+		push(nr, c.behaviorFor(byNR[nr], is32bit(a)))
+		next = uint64(nr) + 1
+	}
+	if next <= 0xffffffff {
+		push(uint32(next), c.defBeh)
+	}
+	return ivs
+}
+
+// target returns the label a tree leaf with behavior b jumps to; isl holds
+// the local RET copies of the enclosing island, nil outside any island.
+func (c *compiler) target(b *behavior, isl map[uint32]label) label {
+	if !b.isRet {
+		return b.lbl
+	}
+	v := uint32(b.action)
+	if isl == nil {
+		return c.retLabel(v)
+	}
+	l, ok := isl[v]
+	if !ok {
+		l = c.a.newLabel()
+		isl[v] = l
+	}
+	return l
+}
+
+// emitTree emits the binary search over ivs, bound at self. A and nr are
+// loaded in A on entry.
+func (c *compiler) emitTree(ivs []interval, self label) {
+	if len(ivs) == 1 {
+		c.a.bind(self)
+		b := ivs[0].beh
+		if b.isRet {
+			c.a.ret(uint32(b.action))
+		} else {
+			c.a.ja(b.lbl)
+		}
+		return
+	}
+	if len(ivs) > islandMax {
+		m := len(ivs) / 2
+		l, r := c.a.newLabel(), c.a.newLabel()
+		c.a.bind(self)
+		c.a.jmp(opJGE, ivs[m].start, r, l)
+		c.emitTree(ivs[:m], l)
+		c.emitTree(ivs[m:], r)
+		return
+	}
+	isl := map[uint32]label{}
+	var order []uint32
+	c.emitNodes(ivs, self, isl, &order)
+	for _, v := range order {
+		c.a.bind(isl[v])
+		c.a.ret(v)
+	}
+}
+
+func (c *compiler) emitNodes(ivs []interval, self label, isl map[uint32]label, order *[]uint32) {
+	child := func(sub []interval) label {
+		if len(sub) > 1 {
+			return c.a.newLabel()
+		}
+		b := sub[0].beh
+		if b.isRet {
+			if _, ok := isl[uint32(b.action)]; !ok {
+				*order = append(*order, uint32(b.action))
+			}
+		}
+		return c.target(b, isl)
+	}
+	m := len(ivs) / 2
+	l, r := child(ivs[:m]), child(ivs[m:])
+	c.a.bind(self)
+	c.a.jmp(opJGE, ivs[m].start, r, l)
+	if m > 1 {
+		c.emitNodes(ivs[:m], l, isl, order)
+	}
+	if len(ivs)-m > 1 {
+		c.emitNodes(ivs[m:], r, isl, order)
+	}
+}
+
+// emitChain emits the rules of a chain behavior.
+func (c *compiler) emitChain(b *behavior) {
+	c.a.bind(b.lbl)
+	uncond := false
+	for _, r := range b.rules {
+		next := c.a.newLabel()
+		for _, cd := range r.conds {
+			c.emitCond(cd, next, b.narrow)
+		}
+		c.a.ret(uint32(r.action))
+		c.a.bind(next)
+		uncond = len(r.conds) == 0
+	}
+	if !uncond {
+		c.a.ret(uint32(c.p.DefaultAction))
+	}
+}
+
+// emitCond emits the test of cd: it falls through when cd holds and jumps to
+// fail otherwise. Words are compared unsigned, high word first.
+func (c *compiler) emitCond(cd Cond, fail label, narrow bool) {
+	a := &c.a
+	hiOff, loOff := c.argOff(cd.Arg, true), c.argOff(cd.Arg, false)
+	vh, vl := uint32(cd.Value>>32), uint32(cd.Value)
+	if narrow {
+		c.emitCondNarrow(cd, fail)
+		return
+	}
+	switch cd.Op {
+	case OpEqual:
+		a.ldAbs(hiOff)
+		a.jmp(opJEQ, vh, fall, fail)
+		a.ldAbs(loOff)
+		a.jmp(opJEQ, vl, fall, fail)
+	case OpNotEqual:
+		ok := a.newLabel()
+		a.ldAbs(hiOff)
+		a.jmp(opJEQ, vh, fall, ok)
+		a.ldAbs(loOff)
+		a.jmp(opJEQ, vl, fail, ok)
+		a.bind(ok)
+	case OpGreaterThan, OpGreaterEqual:
+		ok := a.newLabel()
+		last := uint16(opJGT)
+		if cd.Op == OpGreaterEqual {
+			last = opJGE
+		}
+		a.ldAbs(hiOff)
+		a.jmp(opJGT, vh, ok, fall)
+		a.jmp(opJEQ, vh, fall, fail)
+		a.ldAbs(loOff)
+		a.jmp(last, vl, fall, fail)
+		a.bind(ok)
+	case OpLessThan, OpLessEqual:
+		// arg < v is not (arg >= v); arg <= v is not (arg > v).
+		ok := a.newLabel()
+		last := uint16(opJGE)
+		if cd.Op == OpLessEqual {
+			last = opJGT
+		}
+		a.ldAbs(hiOff)
+		a.jmp(opJGT, vh, fail, fall)
+		a.jmp(opJEQ, vh, fall, ok)
+		a.ldAbs(loOff)
+		a.jmp(last, vl, fail, fall)
+		a.bind(ok)
+	case OpMaskedEqual:
+		mh, ml := uint32(cd.Value>>32), uint32(cd.Value)
+		dh, dl := uint32(cd.ValueTwo>>32), uint32(cd.ValueTwo)
+		c.emitMasked(hiOff, mh, dh, fail)
+		c.emitMasked(loOff, ml, dl, fail)
+	}
+}
+
+// emitCondNarrow is emitCond for the 32-bit ABIs: only the low word counts.
+func (c *compiler) emitCondNarrow(cd Cond, fail label) {
+	a := &c.a
+	off := c.argOff(cd.Arg, false)
+	v := uint32(cd.Value)
+	if cd.Op == OpMaskedEqual {
+		c.emitMasked(off, v, uint32(cd.ValueTwo), fail)
+		return
+	}
+	a.ldAbs(off)
+	switch cd.Op {
+	case OpEqual:
+		a.jmp(opJEQ, v, fall, fail)
+	case OpNotEqual:
+		a.jmp(opJEQ, v, fail, fall)
+	case OpGreaterThan:
+		a.jmp(opJGT, v, fall, fail)
+	case OpGreaterEqual:
+		a.jmp(opJGE, v, fall, fail)
+	case OpLessThan:
+		a.jmp(opJGE, v, fail, fall)
+	case OpLessEqual:
+		a.jmp(opJGT, v, fail, fall)
+	}
+}
+
+// emitMasked tests word & mask == want & mask. A zero mask always holds, as
+// in libseccomp, which skips such tests.
+func (c *compiler) emitMasked(off, mask, want uint32, fail label) {
+	if mask == 0 {
+		return
+	}
+	want &= mask
+	c.a.ldAbs(off)
+	if mask != 0xffffffff {
+		c.a.and(mask)
+	}
+	c.a.jmp(opJEQ, want, fall, fail)
+}
+
+func (c *compiler) compile() ([]bpf.RawInstruction, error) {
+	p := c.p
+	c.defBeh = &behavior{key: "default", isRet: true, action: p.DefaultAction}
+	bad := c.retLabel(uint32(p.BadArchAction))
+
+	// Group architectures by audit value: x86_64 and x32 share one.
+	type section struct {
+		audit uint32
+		arch  [2]*Arch // x86_64 / x32 variants (index 0: native, 1: x32)
+		lbl   label
+	}
+	var secs []*section
+	for _, a := range p.Arches {
+		a := a
+		var s *section
+		for _, e := range secs {
+			if e.audit == a.AuditArch() {
+				s = e
+			}
+		}
+		if s == nil {
+			s = &section{audit: a.AuditArch(), lbl: c.a.newLabel()}
+			secs = append(secs, s)
+		}
+		if a == ArchX32 {
+			s.arch[1] = &a
+		} else {
+			s.arch[0] = &a
+		}
+	}
+
+	c.a.ldAbs(4)
+	for i, s := range secs {
+		f := bad
+		if i+1 < len(secs) {
+			f = fall
+		}
+		c.a.jmp(opJEQ, s.audit, s.lbl, f)
+	}
+
+	for _, s := range secs {
+		c.a.bind(s.lbl)
+		c.a.ldAbs(0)
+		native, x32 := s.arch[0], s.arch[1]
+		switch {
+		case native != nil && x32 != nil:
+			ln, lx := c.a.newLabel(), c.a.newLabel()
+			c.a.jmp(opJGE, X32SyscallBit, lx, ln)
+			c.emitTree(c.intervals(*native), ln)
+			c.emitTree(c.intervals(*x32), lx)
+		case native != nil && s.audit == uint32(ArchX86_64):
+			// x32 numbers are bad, except -1, which tracers use to skip a
+			// call: libseccomp lets it through to the native section.
+			ln := c.a.newLabel()
+			c.a.jmp(opJGE, X32SyscallBit, fall, ln)
+			c.a.jmp(opJEQ, 0xffffffff, ln, bad)
+			c.emitTree(c.intervals(*native), ln)
+		case native != nil:
+			ln := c.a.newLabel()
+			c.emitTree(c.intervals(*native), ln)
+		default:
+			lx := c.a.newLabel()
+			c.a.jmp(opJGE, X32SyscallBit, lx, bad)
+			c.emitTree(c.intervals(*x32), lx)
+		}
+	}
+	// The chain queue grows only while trees are built, which is done.
+	for _, b := range c.chainQ {
+		c.emitChain(b)
+	}
+	for _, v := range c.retSeq {
+		c.a.bind(c.rets[v])
+		c.a.ret(v)
+	}
+
+	prog, err := c.a.assemble()
+	if err != nil {
+		return nil, err
+	}
+	if len(prog) > maxProgramLen {
+		return nil, fmt.Errorf("%w: seccomp policy compiles to %d instructions, the limit is %d", bpf.ErrInvalidProgram, len(prog), maxProgramLen)
+	}
+	if err := bpf.ValidateSeccomp(prog); err != nil {
+		return nil, fmt.Errorf("seccomp: compiled program is invalid: %w", err)
+	}
+	return prog, nil
+}
+
+// String formats an action for messages: its class name and data.
+func (a Action) String() string {
+	var name string
+	switch Action(uint32(a) &^ uint32(bpf.SeccompRetData)) {
+	case ActKillProcess:
+		name = "KILL_PROCESS"
+	case ActKillThread:
+		name = "KILL_THREAD"
+	case ActTrap:
+		name = "TRAP"
+	case ActErrnoBase:
+		name = "ERRNO"
+	case ActNotify:
+		name = "NOTIFY"
+	case ActTraceBase:
+		name = "TRACE"
+	case ActLog:
+		name = "LOG"
+	case ActAllow:
+		name = "ALLOW"
+	default:
+		return "Action(" + strconv.FormatUint(uint64(a), 16) + ")"
+	}
+	if d := uint32(a) & bpf.SeccompRetData; d != 0 || name == "ERRNO" || name == "TRACE" {
+		return fmt.Sprintf("%s(%d)", name, d)
+	}
+	return name
+}

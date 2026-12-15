@@ -195,6 +195,31 @@ Package `ebpf/maps`:
 - Safe for concurrent use; `Array.All` and `Hash.All` iterate with `iter.Seq2`.
 - `Type` names the kernel map types, but only the three above are implemented.
 
+Package `seccomp`:
+
+- `Policy`: a default action, a bad-architecture action, architectures, and
+  per-syscall `Rule`s with 64-bit argument conditions (`Op`: NE, LT, LE, EQ,
+  GE, GT, masked EQ). When several rules match, the most restrictive action
+  wins.
+- `Policy.Compile` / `CompileWith` produce classic BPF that passes
+  `ValidateSeccomp`: architecture dispatch (x86_64 and x32 share an audit
+  value and are told apart by the x32 bit), a binary search on the syscall
+  number, exact 64-bit comparisons from 32-bit words, and `JA` trampolines
+  for jumps longer than 255 instructions.
+- `Policy.Evaluate`: a pure-Go reference evaluator of the same semantics.
+- `Decompile`: recovers a `Policy` from a seccomp program, including
+  libseccomp output, by symbolic execution. Programs that use constructs a
+  `Policy` cannot express fail with `ErrNotRepresentable`.
+- `ParseOCI` / `MarshalOCI` (runtime-spec `LinuxSeccomp`) and `ParseDocker`
+  (moby profiles with `archMap`, capability and kernel-version
+  includes/excludes).
+- Syscall tables generated from Linux v6.12 for x86_64, x32, i386, aarch64,
+  arm and riscv64 (`Arch.Syscall`, `Arch.SyscallName`, `Arch.Syscalls`).
+- libseccomp compatibility: on i386, socket and SysV IPC calls also match
+  their `socketcall`/`ipc` multiplexed forms; on 32-bit ABIs (i386, arm, x32)
+  only the low 32 bits of arguments are compared; nr -1 is native on an
+  x86_64-only filter.
+
 ## Semantics
 
 Behaviour where the kernel or libpcap differ from a naive implementation or
@@ -248,7 +273,9 @@ tools that produced them. Counts below are the number of subtests that run
 | cBPF filters | libpcap 1.10.1 / tcpdump 4.99.1 `-dd` bytecode, with the matching frames reported by tcpdump itself over hand-written pcaps | 20 filters x 6 captures = 120 subtests, 44 frames (`TestFixtures`) |
 | cBPF extension bytecode | Linux libpcap 1.10.3 (Debian bookworm) compiled on live handles so it emits `SKF_AD_*` loads; VLAN filters checked against tcpdump matches on tagged frames, run both through metadata and through the in-band fallback | 19 programs, 10 with tcpdump goldens over 16 frames (`TestExtVLANOracle`); the rest are semantic vectors derived from kernel behaviour |
 | cBPF kernel vectors | cBPF cases transcribed from the kernel's `lib/test_bpf.c` (Linux v6.12): ancillary data and negative offsets | 32 cases (`TestKernelAncillary`) |
-| seccomp | filters exported by libseccomp 2.5.5 (`seccomp_export_bpf`); verdicts from libseccomp's own simulator `scmp_bpf_sim` | 6 policies, 3500 cases (`TestSeccompFixtures`) |
+| seccomp VM | filters exported by libseccomp 2.5.5 (`seccomp_export_bpf`); verdicts from libseccomp's own simulator `scmp_bpf_sim` | 10 policies, 8932 cases (`TestSeccompFixtures`) |
+| seccomp compiler and decompiler | the same policies as OCI JSON, written by the generator from the rules it gives libseccomp; `ParseOCI` → `Compile`/`Evaluate`, and `Decompile` of libseccomp's bytecode → `Compile`/`Evaluate`, must match every `scmp_bpf_sim` verdict | 10 policies, 8932 cases each (`TestLibseccompOCI`, `TestLibseccompDecompile`) |
+| seccomp syscall tables | libseccomp 2.5.5's resolver, name by name, on all six architectures; any number mismatch fails | 2182 names (`TestLibseccompCrossCheck`) |
 | eBPF codec | `llvm-objdump -d --print-imm-hex` text for clang-compiled objects: little and big endian, CPU v1 to v4 | 94 section pairs (`TestClangFixtures`) |
 | eBPF interpreter, conformance | the `bpf_conformance` suite, vendored from https://github.com/Alan-Jowett/bpf_conformance at commit `698e379525f44cf422bc1dbd43efe8495a76ab87` | 313 cases (`TestConformance`) |
 | eBPF interpreter, compiler output | clang-compiled programs (fib, crc32, insertion sort, popcount, call chain, signed arithmetic; CPU v1 to v4) against the same C source built and run natively under ASan and UBSan | 6 programs, 94 input vectors, 4 CPU levels = 376 subtests (`TestCompute`) |
@@ -321,6 +348,13 @@ Outputs are deterministic. Several defaults are Homebrew paths on macOS.
 - The built-in payload-offset dissector for `SKF_AD_PAY_OFFSET` does not parse
   tunnels, MPLS or PPPoE; set `Metadata.PayloadOffset` to override it.
 - `ErrRegionLimit`: one run can map at most 256 distinct map values.
+- `seccomp` syscall tables come from Linux v6.12 only and do not record
+  which kernel version introduced each syscall. `Decompile` checks that rules shared across
+  architectures agree on probe values, not by proof, and a decompiled policy
+  of overlapping rules can exceed 4096 instructions when recompiled.
+- The seccomp compiler does not reorder or merge rules for size the way
+  libseccomp's optimiser does; the Docker default profile compiles to 653
+  instructions for x86_64.
 
 ## License
 

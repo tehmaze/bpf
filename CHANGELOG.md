@@ -39,10 +39,24 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   programs against native execution, and tshark-derived map contents. See the
   README for counts and for how to regenerate them.
 
+- Package `seccomp`: policy model, compiler to classic BPF with long-jump
+  relaxation, reference evaluator, decompiler, OCI and Docker profile JSON,
+  and syscall tables for x86_64, x32, i386, aarch64, arm and riscv64
+  generated from Linux v6.12. Verdicts match libseccomp 2.5.5 on 10
+  policies, including i386 socketcall/ipc multiplexing and 32-bit argument
+  truncation.
+- `SeccompData.Unmarshal`.
+- GitHub Actions CI: tests on Linux and macOS with the race detector,
+  32-bit and big-endian builds, golangci-lint, govulncheck, a coverage floor
+  and a weekly fuzz run; a Makefile mirrors it.
+
+### Fixed
+
+- Package `ebpf` failed to compile where `int` is 32 bits.
+
 ### Known limitations
 
 - No ELF loader, assembler or pcap-expression compiler in the public API.
 - No BTF; kfunc calls are rejected.
 - The eBPF verifier is structural only and accepts loops.
 - The eBPF guest is little endian.
-- No license file yet.

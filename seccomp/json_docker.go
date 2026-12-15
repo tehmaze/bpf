@@ -126,6 +126,10 @@ func parseMinKernel(s string) (bpf.KernelVersion, error) {
 //     includes.caps is in opts.Caps, and the kernel is at least
 //     includes.minKernel.
 //
+// The architecture conditions are resolved here against opts.Arch, so the
+// rules of the result have a nil [Rule.Arches]; a later MarshalDocker would
+// write a rule's Arches as its "includes.arches".
+//
 // A profile with neither default action nor syscalls is an error here (moby
 // takes it to mean "seccomp disabled"). Actions, errnoRet, arguments and
 // the remaining details follow [ParseOCI].

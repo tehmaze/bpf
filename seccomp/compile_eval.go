@@ -1,8 +1,16 @@
 package seccomp
 
 import (
+	"errors"
+	"fmt"
 	"slices"
 )
+
+// ErrMultiplexedConds is wrapped by the errors for a conditional rule that
+// names a call i386 multiplexes through socketcall or ipc, when
+// [CompileOptions.Multiplexed] is [MultiplexReject] (the default). The
+// message names the rule and the call.
+var ErrMultiplexedConds = errors.New("seccomp: conditions on a multiplexed system call")
 
 // i386 multiplexed calls. On x86 (i386), libseccomp (src/syscalls.c,
 // abi_rule_add) turns a rule for one of these names into up to two rules:
@@ -41,6 +49,9 @@ type target struct {
 // (the user's conditions on argument 0 are replaced by the sub-call test,
 // as libseccomp does) plus the direct call when the kernel has one.
 func ruleTargets(a Arch, r Rule) []target {
+	if len(r.Arches) > 0 && !slices.Contains(r.Arches, a) {
+		return nil
+	}
 	var out []target
 	if a == ArchI386 {
 		if m, ok := i386Mux[r.Syscall]; ok {
@@ -64,6 +75,28 @@ func ruleTargets(a Arch, r Rule) []target {
 	return out
 }
 
+// checkMultiplexed enforces [MultiplexReject]: it fails with
+// [ErrMultiplexedConds] for the first conditional rule that is active on
+// i386 and names a multiplexed call.
+func (p *Policy) checkMultiplexed(opts CompileOptions) error {
+	if opts.Multiplexed != MultiplexReject || !slices.Contains(p.Arches, ArchI386) {
+		return nil
+	}
+	for i, r := range p.Rules {
+		m, ok := i386Mux[r.Syscall]
+		if !ok || len(r.Conds) == 0 || (len(r.Arches) > 0 && !slices.Contains(r.Arches, ArchI386)) {
+			continue
+		}
+		mux := "socketcall"
+		if m.nr == i386IPC {
+			mux = "ipc"
+		}
+		return fmt.Errorf("%w: rule %d (%s) has conditions and i386 routes %s through %s; limit the rule to other architectures with Rule.Arches or set CompileOptions.Multiplexed to MultiplexLibseccomp",
+			ErrMultiplexedConds, i, r.Syscall, r.Syscall, mux)
+	}
+	return nil
+}
+
 // normConds puts conditions in the form libseccomp gives them, so that
 // compiling and evaluating agree with it:
 //   - On a 32-bit ABI (see [is32bit]) only the low 32 bits of the argument
@@ -71,6 +104,8 @@ func ruleTargets(a Arch, r Rule) []target {
 //     _db_rule_gen_32 (src/db.c) stores them in 32-bit fields, "implicitly
 //     strips off the upper 32 bit". The result is that a 64-bit value with
 //     high bits set is truncated rather than rejected or never matching.
+//   - A condition of [Cond.Width] 32 gets the same treatment on every ABI,
+//     and 64 becomes 0, so that equal conditions have equal keys.
 //   - For OpMaskedEqual the datum is reduced to the bits under the mask
 //     (_db_node_mask_fixup), so (arg & mask) == datum holds when
 //     (arg & mask) == (datum & mask).
@@ -80,9 +115,14 @@ func normConds(conds []Cond, narrow bool) []Cond {
 	}
 	out := make([]Cond, len(conds))
 	for i, c := range conds {
-		if narrow {
+		w32 := c.Width == 32
+		if narrow || w32 {
 			c.Value = uint64(uint32(c.Value))
 			c.ValueTwo = uint64(uint32(c.ValueTwo))
+		}
+		c.Width = 0
+		if w32 && !narrow {
+			c.Width = 32
 		}
 		if c.Op == OpMaskedEqual {
 			c.ValueTwo &= c.Value
@@ -136,6 +176,8 @@ func condHolds(cd Cond, arg uint64) bool {
 //     only at the low 32 bits of the arguments and of their values, as
 //     libseccomp's do. In OpMaskedEqual the datum is reduced to the bits
 //     under the mask first (also on 64-bit ABIs).
+//   - A condition of [Cond.Width] 32 does the same on any ABI.
+//   - A rule with [Rule.Arches] applies on those architectures only.
 //   - The rules whose syscall name resolves to d.NR on that architecture and
 //     whose conditions all hold are collected, and the most restrictive
 //     action wins, ordered KillProcess, KillThread, Trap, Errno, Notify,
@@ -144,7 +186,13 @@ func condHolds(cd Cond, arg uint64) bool {
 //     DefaultAction even when DefaultAction is more restrictive.
 //   - With no matching rule the result is DefaultAction.
 //   - On [ArchI386], rules for socket and SysV IPC calls also match the
-//     socketcall and ipc multiplexers, as libseccomp does.
+//     socketcall and ipc multiplexers, as libseccomp does, with its
+//     handling of conditional rules (see [MultiplexLibseccomp]).
+//
+// Evaluate has no error result, so it cannot apply [MultiplexReject]: for a
+// conditional rule on a multiplexed call it gives the libseccomp verdict
+// that the default mode refuses to compile. Use [Policy.EvaluateWith] to get
+// [ErrMultiplexedConds].
 func (p *Policy) Evaluate(arch Arch, d *Data) Action {
 	return p.evaluate(arch, d)
 }
@@ -190,7 +238,7 @@ func (p *Policy) evaluate(arch Arch, d *Data) Action {
 			}
 			for _, cd := range t.conds {
 				arg := d.Args[cd.Arg%6]
-				if narrow {
+				if narrow || cd.Width == 32 {
 					arg = uint64(uint32(arg))
 				}
 				if cd.Arg > 5 || !condHolds(cd, arg) {

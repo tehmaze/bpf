@@ -59,7 +59,41 @@ type CompileOptions struct {
 	// UnknownSyscallErrno is the errno of UnknownSyscallsErrno. 0 means
 	// ENOSYS (38).
 	UnknownSyscallErrno uint16
+
+	// Multiplexed says what to do with a conditional rule for a call that
+	// the kernel multiplexes on i386: the socket calls (through socketcall)
+	// and the SysV IPC calls (through ipc). The default,
+	// [MultiplexReject], makes compiling and evaluating fail with
+	// [ErrMultiplexedConds] when such a rule is active on [ArchI386].
+	// [MultiplexLibseccomp] keeps libseccomp's behaviour instead; read the
+	// risk on [MultiplexLibseccomp] first.
+	Multiplexed MultiplexMode
 }
+
+// MultiplexMode selects [CompileOptions.Multiplexed].
+type MultiplexMode uint8
+
+const (
+	// MultiplexReject, the default, makes [Policy.CompileWith],
+	// [Policy.Compile] and [Policy.EvaluateWith] fail with
+	// [ErrMultiplexedConds] for a rule that has conditions and names a call
+	// that i386 multiplexes through socketcall or ipc, when the rule applies
+	// to [ArchI386] (see [Rule.Arches]). Rules without conditions are
+	// accepted: they match the multiplexer and its sub-call number, and the
+	// direct call where the kernel has one.
+	MultiplexReject MultiplexMode = iota
+
+	// MultiplexLibseccomp reproduces libseccomp: on [ArchI386] the
+	// conditions on argument 0 of such a rule are dropped, and the others
+	// are tested against the arguments of socketcall or ipc itself, whose
+	// argument 1 is a pointer. The compiled filter then does not enforce
+	// what the rule says. An allow rule limited to AF_UNIX allows every
+	// family; a deny rule for AF_PACKET denies every socket call; a
+	// condition on the socket type never holds. Use it to check a filter
+	// against libseccomp, or for a policy you know it cannot hurt, such as
+	// one parsed from a profile that already behaves like this.
+	MultiplexLibseccomp
+)
 
 // Compile compiles p to a classic BPF seccomp filter for the byte order of
 // the machine this program runs on; see [Policy.CompileWith].
@@ -89,13 +123,22 @@ func (p *Policy) Compile() ([]cbpf.RawInstruction, error) {
 // restrictive (see [Policy.Evaluate]); each rule's conditions are tested in
 // turn and the first rule that holds returns its action, falling through to
 // DefaultAction. A 64-bit argument is compared as two 32-bit words, high
-// word first. The program is checked with [ValidateFilter] and may be
+// word first; a width-32 condition compares only the low word. The program is checked with [ValidateFilter] and may be
 // at most 4096 instructions; otherwise the error wraps [bpf.ErrInvalidProgram].
+//
+// A condition with [Cond.Width] 32 tests only the low word of the argument.
+// A rule with [Rule.Arches] gets no entry in the sections of the other
+// architectures. Conditional rules for the socket and SysV IPC calls on
+// [ArchI386] are rejected unless [CompileOptions.Multiplexed] says
+// otherwise.
 func (p *Policy) CompileWith(opts CompileOptions) ([]cbpf.RawInstruction, error) {
 	if err := p.Validate(); err != nil {
 		return nil, err
 	}
 	if err := opts.validateKernelOptions(); err != nil {
+		return nil, err
+	}
+	if err := p.checkMultiplexed(opts); err != nil {
 		return nil, err
 	}
 	p, err := p.forTarget(opts)
@@ -126,8 +169,9 @@ func (p *Policy) CompileWith(opts CompileOptions) ([]cbpf.RawInstruction, error)
 
 // Validate checks p for errors that would make it uncompilable or
 // ambiguous: no architecture, an unknown or duplicate architecture, an
-// unknown action, an empty syscall name, an argument index above 5 or an
-// unknown comparison operator. It is called by [Policy.Compile].
+// unknown action, an empty syscall name, a rule architecture that is not in
+// the policy, an argument index above 5, an unknown comparison operator or a
+// width other than 0, 32 and 64. It is called by [Policy.Compile].
 func (p *Policy) Validate() error {
 	if len(p.Arches) == 0 {
 		return fmt.Errorf("seccomp: policy has no architectures")
@@ -156,7 +200,15 @@ func (p *Policy) Validate() error {
 		if err := validAction(r.Action); err != nil {
 			return fmt.Errorf("seccomp: rule %d (%s): %w", i, r.Syscall, err)
 		}
+		for _, a := range r.Arches {
+			if !slices.Contains(p.Arches, a) {
+				return fmt.Errorf("seccomp: rule %d (%s): architecture %v is not in the policy", i, r.Syscall, a)
+			}
+		}
 		for j, cd := range r.Conds {
+			if cd.Width != 0 && cd.Width != 32 && cd.Width != 64 {
+				return fmt.Errorf("seccomp: rule %d (%s) condition %d: width %d is not 0, 32 or 64", i, r.Syscall, j, cd.Width)
+			}
 			if cd.Arg > 5 {
 				return fmt.Errorf("seccomp: rule %d (%s) condition %d: argument index %d out of range 0..5", i, r.Syscall, j, cd.Arg)
 			}
@@ -216,6 +268,9 @@ func condKey(cs []Cond) string {
 	var sb strings.Builder
 	for _, c := range cs {
 		fmt.Fprintf(&sb, "%d:%d:%x:%x;", c.Arg, c.Op, c.Value, c.ValueTwo)
+		if c.Width == 32 {
+			sb.WriteString("w32;")
+		}
 	}
 	return sb.String()
 }
@@ -541,7 +596,7 @@ func (c *compiler) emitCond(cd Cond, fail label, narrow bool) {
 	a := &c.a
 	hiOff, loOff := c.argOff(cd.Arg, true), c.argOff(cd.Arg, false)
 	vh, vl := uint32(cd.Value>>32), uint32(cd.Value)
-	if narrow {
+	if narrow || cd.Width == 32 {
 		c.emitCondNarrow(cd, fail)
 		return
 	}

@@ -2,6 +2,7 @@ package seccomp
 
 import (
 	"encoding/binary"
+	"errors"
 	"math/rand/v2"
 	"os"
 	"slices"
@@ -34,10 +35,10 @@ func TestParseOCI(t *testing.T) {
 		t.Fatalf("policy = %+v", p)
 	}
 	want := []Rule{
-		{"getcwd", ActErrno(1), nil}, {"chmod", ActErrno(1), nil},
-		{"ptrace", ActErrno(38), nil},
-		{"clone", ActKillProcess, []Cond{{0, OpMaskedEqual, 2114060288, 0}}},
-		{"open", ActTrace(5), nil},
+		{Syscall: "getcwd", Action: ActErrno(1)}, {Syscall: "chmod", Action: ActErrno(1)},
+		{Syscall: "ptrace", Action: ActErrno(38)},
+		{Syscall: "clone", Action: ActKillProcess, Conds: []Cond{{Arg: 0, Op: OpMaskedEqual, Value: 2114060288}}},
+		{Syscall: "open", Action: ActTrace(5)},
 	}
 	if len(p.Rules) != len(want) {
 		t.Fatalf("rules = %+v", p.Rules)
@@ -182,9 +183,15 @@ func TestDockerDefaultProfile(t *testing.T) {
 		if len(p.Rules) < tc.minRule {
 			t.Errorf("%v: only %d rules", tc.arch, len(p.Rules))
 		}
-		prog, err := p.Compile()
+		prog, err := p.CompileWith(CompileOptions{Multiplexed: MultiplexLibseccomp})
 		if err != nil {
 			t.Fatal(err)
+		}
+		// Docker's profile restricts the socket family, which i386 routes
+		// through socketcall: the default mode refuses to compile it there.
+		_, err = p.Compile()
+		if hasI386 := slices.Contains(p.Arches, ArchI386); hasI386 != errors.Is(err, ErrMultiplexedConds) || (!hasI386 && err != nil) {
+			t.Errorf("%v: Compile error %v, with i386 in the policy: %v", tc.arch, err, hasI386)
 		}
 		t.Logf("docker default, %v kernel %q: %d rules, %d instructions", tc.arch, tc.kernel, len(p.Rules), len(prog))
 		if err := ValidateFilter(prog); err != nil {
@@ -291,7 +298,7 @@ func TestDockerBehaviour(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	prog, err := p.Compile()
+	prog, err := p.CompileWith(CompileOptions{Multiplexed: MultiplexLibseccomp})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -320,7 +327,7 @@ func TestDockerBehaviour(t *testing.T) {
 		{call("clone", 0x10000000), ActErrno(1)}, // CLONE_NEWUSER
 	} {
 		for _, order := range orders {
-			prog, err := p.CompileWith(CompileOptions{ByteOrder: order})
+			prog, err := p.CompileWith(CompileOptions{ByteOrder: order, Multiplexed: MultiplexLibseccomp})
 			if err != nil {
 				t.Fatal(err)
 			}

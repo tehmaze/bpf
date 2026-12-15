@@ -231,6 +231,28 @@ func ociActionName(a Action) (name string, errno *uint, err error) {
 	return "", nil, fmt.Errorf("unknown action %#x", uint32(a))
 }
 
+// ociConds rewrites width-32 conditions in the forms OCI has: equality
+// becomes a masked equality under 0xffffffff, a masked equality gets its mask
+// cut to 32 bits, and the other operators have no such form.
+func ociConds(conds []Cond) ([]Cond, error) {
+	out := slices.Clone(conds)
+	for i, c := range out {
+		if c.Width != 32 {
+			out[i].Width = 0
+			continue
+		}
+		switch c.Op {
+		case OpEqual:
+			out[i] = Cond{Arg: c.Arg, Op: OpMaskedEqual, Value: max32, ValueTwo: c.Value & max32}
+		case OpMaskedEqual:
+			out[i] = Cond{Arg: c.Arg, Op: OpMaskedEqual, Value: c.Value & max32, ValueTwo: c.ValueTwo & c.Value & max32}
+		default:
+			return nil, fmt.Errorf("%w: a 32-bit-wide condition with operator %d has no OCI form", ErrNotRepresentable, c.Op)
+		}
+	}
+	return out, nil
+}
+
 // MarshalOCI renders p as the indented JSON of an OCI LinuxSeccomp object.
 //
 // Rules with the same action and conditions share one syscalls entry with
@@ -238,6 +260,13 @@ func ociActionName(a Action) (name string, errno *uint, err error) {
 // first), then conditions, then first name, so equal policies give equal
 // output regardless of rule order. errnoRet is written unless it is the
 // default (EPERM for ERRNO, 0 for TRACE).
+//
+// OCI has no per-argument width or per-rule architecture. A [Cond] with
+// Width 32 is written as SCMP_CMP_MASKED_EQ with mask 0xffffffff when its
+// operator is OpEqual, a width-32 OpMaskedEqual gets its mask cut to 32
+// bits, and any other width-32 operator fails with [ErrNotRepresentable].
+// A rule with [Rule.Arches] fails with [ErrNotRepresentable] too, unless it
+// covers every architecture of the policy or the policy has only one.
 //
 // OCI has no field for BadArchAction; policies with one other than
 // ActKillThread (libseccomp's default) fail with an error rather than
@@ -267,7 +296,19 @@ func (p *Policy) MarshalOCI() ([]byte, error) {
 		names map[string]bool
 	}
 	groups := map[string]*group{}
-	for _, r := range p.Rules {
+	for i, r := range p.Rules {
+		if len(r.Arches) > 0 && len(p.Arches) > 1 {
+			for _, a := range p.Arches {
+				if !slices.Contains(r.Arches, a) {
+					return nil, fmt.Errorf("%w: rule %d (%s) is limited to some of the policy's architectures, which OCI cannot say", ErrNotRepresentable, i, r.Syscall)
+				}
+			}
+		}
+		conds, err := ociConds(r.Conds)
+		if err != nil {
+			return nil, fmt.Errorf("rule %d (%s): %w", i, r.Syscall, err)
+		}
+		r.Conds = conds
 		k := fmt.Sprintf("%08x|%s", uint32(r.Action), condKey(r.Conds))
 		g := groups[k]
 		if g == nil {

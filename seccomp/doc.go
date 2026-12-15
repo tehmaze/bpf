@@ -47,6 +47,16 @@
 // other way and recovers a policy that behaves like a given program; it
 // fails with [ErrNotRepresentable] for programs a policy cannot express.
 //
+// Two traps deserve care. The kernel ignores the upper 32 bits of an int
+// argument but a filter sees them, so a deny rule on such an argument needs
+// [Cond.Width] 32 or it can be bypassed with a high bit. And on i386 the
+// socket and SysV IPC calls go through the socketcall and ipc multiplexers,
+// where libseccomp drops conditions on argument 0 and tests the others
+// against the multiplexer's own arguments; by default the compiler rejects
+// such conditional rules with [ErrMultiplexedConds], and
+// [CompileOptions.Multiplexed] set to [MultiplexLibseccomp] restores the
+// libseccomp behaviour. [Rule.Arches] scopes a rule to some architectures.
+//
 // A minimal round trip:
 //
 //	p := &seccomp.Policy{

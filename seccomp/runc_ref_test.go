@@ -315,6 +315,7 @@ func runcGenerateEnosysStub(lastSyscalls map[uint32]map[Arch]uint32) ([]xbpf.Ins
 func runcFilter(t testing.TB, p *Policy, opts CompileOptions) []cbpf.RawInstruction {
 	t.Helper()
 	opts.UnknownSyscalls = UnknownSyscallsDefault
+	opts.Multiplexed = MultiplexLibseccomp
 	filter, err := p.CompileWith(opts)
 	if err != nil {
 		t.Fatal(err)

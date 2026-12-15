@@ -187,7 +187,7 @@ func TestLibseccompDecompile(t *testing.T) {
 			}
 			t.Logf("%d instructions -> %d arches, %d rules, default %v, bad-arch %v", len(prog), len(p.Arches), len(p.Rules), p.DefaultAction, p.BadArchAction)
 			checkEvaluate(t, "Evaluate(Decompile)", p, cases)
-			out, err := p.CompileWith(CompileOptions{ByteOrder: binary.LittleEndian})
+			out, err := p.CompileWith(CompileOptions{ByteOrder: binary.LittleEndian, Multiplexed: MultiplexLibseccomp})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -212,7 +212,7 @@ func TestLibseccompOCI(t *testing.T) {
 			}
 			cases := loadGolden(t, name)
 			checkEvaluate(t, "Evaluate(ParseOCI)", p, cases)
-			out, err := p.CompileWith(CompileOptions{ByteOrder: binary.LittleEndian})
+			out, err := p.CompileWith(CompileOptions{ByteOrder: binary.LittleEndian, Multiplexed: MultiplexLibseccomp})
 			if err != nil {
 				t.Fatal(err)
 			}

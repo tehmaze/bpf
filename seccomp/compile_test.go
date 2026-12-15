@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"math/rand/v2"
+	"slices"
 	"testing"
 
 	"github.com/tehmaze/bpf"
@@ -33,7 +34,7 @@ func checkAgainstEvaluate(t testing.TB, p *Policy, arch Arch, d Data) {
 	d.Arch = arch.AuditArch()
 	want := p.Evaluate(arch, &d)
 	for _, order := range orders {
-		prog, err := p.CompileWith(CompileOptions{ByteOrder: order})
+		prog, err := p.CompileWith(CompileOptions{ByteOrder: order, Multiplexed: MultiplexLibseccomp})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -580,7 +581,7 @@ func randomCall(rng *rand.Rand, p *Policy) (Arch, Data) {
 // options.
 func randomOptions(rng *rand.Rand, order binary.ByteOrder) CompileOptions {
 	kernels := []bpf.KernelVersion{{}, {Major: 3, Minor: 5}, {Major: 4, Minor: 13}, {Major: 4, Minor: 14}, {Major: 4, Minor: 19}, {Major: 5, Minor: 0}, {Major: 5, Minor: 2}, {Major: 6, Minor: 1}}
-	o := CompileOptions{ByteOrder: order, Kernel: kernels[rng.IntN(len(kernels))]}
+	o := CompileOptions{ByteOrder: order, Multiplexed: MultiplexLibseccomp, Kernel: kernels[rng.IntN(len(kernels))]}
 	if rng.IntN(2) == 0 {
 		o.ActionFallback = FallbackDowngrade
 	}
@@ -599,6 +600,16 @@ func randomOptions(rng *rand.Rand, order binary.ByteOrder) CompileOptions {
 func fuzzCheck(t *testing.T, seed1, seed2 uint64, big bool) {
 	rng := rand.New(rand.NewPCG(seed1, seed2))
 	p := randomPolicy(rng)
+	// Give some conditions a width, and limit some rules to a random subset
+	// of the policy's architectures.
+	for i := range p.Rules {
+		for j := range p.Rules[i].Conds {
+			p.Rules[i].Conds[j].Width = []uint8{0, 0, 32, 64}[rng.IntN(4)]
+		}
+		if rng.IntN(4) == 0 {
+			p.Rules[i].Arches = slices.DeleteFunc(slices.Clone(p.Arches), func(Arch) bool { return rng.IntN(2) == 0 })
+		}
+	}
 	var order binary.ByteOrder = binary.LittleEndian
 	if big {
 		order = binary.BigEndian

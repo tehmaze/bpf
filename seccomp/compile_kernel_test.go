@@ -438,14 +438,14 @@ func runcDiff(t testing.TB, p *Policy, arch Arch, nr int32) Action {
 	var last Action
 	for _, order := range orders {
 		ref := runProg(t, runcFilter(t, p, CompileOptions{ByteOrder: order}), order, &d)
-		prog, err := p.CompileWith(CompileOptions{ByteOrder: order, UnknownSyscalls: UnknownSyscallsErrno})
+		prog, err := p.CompileWith(CompileOptions{ByteOrder: order, UnknownSyscalls: UnknownSyscallsErrno, Multiplexed: MultiplexLibseccomp})
 		if err != nil {
 			t.Fatal(err)
 		}
 		if got := runProg(t, prog, order, &d); got != ref {
 			t.Fatalf("policy %+v arch %v nr %#x: compiled %v, runc reference %v", p, arch, nr, got, ref)
 		}
-		ev, err := p.EvaluateWith(arch, &d, CompileOptions{UnknownSyscalls: UnknownSyscallsErrno})
+		ev, err := p.EvaluateWith(arch, &d, CompileOptions{UnknownSyscalls: UnknownSyscallsErrno, Multiplexed: MultiplexLibseccomp})
 		if err != nil || ev != ref {
 			t.Fatalf("policy %+v arch %v nr %#x: EvaluateWith %v (%v), runc reference %v", p, arch, nr, ev, err, ref)
 		}

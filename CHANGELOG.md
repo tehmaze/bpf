@@ -102,10 +102,37 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   that flags checks disagreeing with their predicted `since`. `make loadcheck`
   and `make loadcheck-matrix` run it locally (docker on macOS, KVM on Linux);
   `.github/workflows/loadcheck.yml` runs it weekly and on demand.
+- Package `seccomp`: `Cond.Width` (0 or 64 compare all 64 bits as before, 32
+  compares the low word on every ABI). The kernel ignores the upper half of
+  an `int` argument, so a deny rule on `socket` family 1 was bypassed by
+  `0x100000001`; set `Width: 32` for such arguments. `MarshalOCI` writes a
+  width-32 equality as `SCMP_CMP_MASKED_EQ` with mask `0xffffffff` and
+  fails with `ErrNotRepresentable` for the other width-32 operators.
+- Package `seccomp`: `Rule.Arches` limits a rule to some of the policy's
+  architectures (nil means all). It carries per-architecture values and
+  scopes conditional rules away from i386. `MarshalOCI` fails with
+  `ErrNotRepresentable` for a rule that covers only some of several
+  architectures.
+- Package `seccomp`: `CompileOptions.Multiplexed` (`MultiplexReject`,
+  `MultiplexLibseccomp`) and `ErrMultiplexedConds`.
 
 ### Fixed
 
 - Package `ebpf` failed to compile where `int` is 32 bits.
+- Package `seccomp`: behaviour change for i386. A conditional rule for a
+  socket or SysV IPC call (`socket`, `bind`, `shmget`, ...) used to be
+  compiled the way libseccomp does it: the conditions on argument 0 were
+  dropped and the others tested against the arguments of `socketcall` or
+  `ipc`, so an AF_UNIX-only allow rule allowed every family and a deny rule
+  for AF_PACKET denied every socket call. `Compile`, `CompileWith` and
+  `EvaluateWith` now fail with `ErrMultiplexedConds`, naming the rule, when
+  such a rule applies to i386. Profiles parsed with `ParseOCI` or
+  `ParseDocker` (Docker's default profile restricts `socket`) that include
+  i386 no longer compile by default. Limit the rule to other architectures
+  with `Rule.Arches`, or set `CompileOptions.Multiplexed` to
+  `MultiplexLibseccomp` for the old behaviour. Rules without conditions are
+  unaffected. `Policy.Evaluate`, which has no error result, still gives the
+  libseccomp verdict.
 
 ### Known limitations
 

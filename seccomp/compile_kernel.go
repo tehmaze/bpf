@@ -124,6 +124,11 @@ func (o CompileOptions) validateKernelOptions() error {
 	default:
 		return fmt.Errorf("seccomp: unknown unknown-syscall mode %d", o.UnknownSyscalls)
 	}
+	switch o.Multiplexed {
+	case MultiplexReject, MultiplexLibseccomp:
+	default:
+		return fmt.Errorf("seccomp: unknown multiplexed-call mode %d", o.Multiplexed)
+	}
 	return nil
 }
 
@@ -278,11 +283,18 @@ func (s *unknownStub) answers(arch Arch, nr uint32) bool {
 // EvaluateWith is [Policy.Evaluate] for a policy compiled with
 // [Policy.CompileWith] and opts: it applies opts.Kernel and
 // opts.ActionFallback to the policy's actions (and returns the error
-// CompileWith would) and opts.UnknownSyscalls to the call. opts.ByteOrder is
+// CompileWith would, including [ErrMultiplexedConds]) and
+// opts.UnknownSyscalls to the call. opts.ByteOrder is
 // ignored. The result for the same call equals what running the compiled
 // filter gives.
 func (p *Policy) EvaluateWith(arch Arch, d *Data, opts CompileOptions) (Action, error) {
 	if err := opts.validateKernelOptions(); err != nil {
+		return 0, err
+	}
+	if err := p.Validate(); err != nil {
+		return 0, err
+	}
+	if err := p.checkMultiplexed(opts); err != nil {
 		return 0, err
 	}
 	rp, err := p.forTarget(opts)

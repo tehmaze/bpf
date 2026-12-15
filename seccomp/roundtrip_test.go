@@ -188,7 +188,7 @@ func checkRoundTrip(t *testing.T, p *Policy) {
 		return
 	}
 	order := binary.LittleEndian
-	prog1, err := p.CompileWith(CompileOptions{ByteOrder: order})
+	prog1, err := p.CompileWith(CompileOptions{ByteOrder: order, Multiplexed: MultiplexLibseccomp})
 	if err != nil {
 		return
 	}
@@ -201,7 +201,7 @@ func checkRoundTrip(t *testing.T, p *Policy) {
 		t.Fatalf("Decompile: %v\npolicy: %+v", err, p)
 	}
 	roundTripStats.ran.Add(1)
-	prog2, err := p2.CompileWith(CompileOptions{ByteOrder: order})
+	prog2, err := p2.CompileWith(CompileOptions{ByteOrder: order, Multiplexed: MultiplexLibseccomp})
 	if err != nil && strings.Contains(err.Error(), "limit is") {
 		// Overlapping rules are recovered as disjoint regions, which can
 		// outgrow the 4096 instruction limit; the verdicts are still right.

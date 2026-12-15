@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 
@@ -56,10 +57,75 @@ type MapDef struct {
 	MaxEntries uint32
 	Flags      uint32
 
+	// MapExtra is the map_extra attribute, for the map types that use it
+	// (arenas, bloom filters).
+	MapExtra uint64
+
+	// Internal marks a map that libbpf would create for a global data
+	// section: an array of one entry whose value is the section, named after
+	// the section (".data", ".rodata.str1.1", ".bss").
+	Internal bool
+
+	// ReadOnly marks a map that is frozen once initialised: .rodata and the
+	// jump table maps. For .rodata, Flags also has BPF_F_RDONLY_PROG, as in
+	// libbpf.
+	ReadOnly bool
+
+	// Init is the initial value of key 0 of an Internal map: the section's
+	// bytes, or zeros for .bss. It is nil for other maps.
+	Init []byte
+
+	// Inner is the template of the maps inside a map-in-map, from
+	// __array(values, struct {...}); nil for other maps. Its Name is empty.
+	Inner *MapDef
+
+	// Slots are the initial entries of a program array or a map-in-map, from
+	// a "values" initializer, by index, in ascending order.
+	Slots []MapSlot
+
+	// JumpTable is set on the maps of type 34 (BPF_MAP_TYPE_INSN_ARRAY)
+	// that stand for a jump table: the target of each entry, as an
+	// instruction slot of the linked program of the function named in Owner.
+	JumpTable []uint32
+
+	// Owner is the function whose linked program a jump table map belongs
+	// to; it is empty for other maps.
+	Owner string
+
 	// Err is non-nil when the definition could not be interpreted; the other
 	// fields are then unreliable. Functions that use the map fail with it.
 	Err error
 }
+
+// MapSlot is an initial entry of a program array or a map-in-map.
+type MapSlot struct {
+	// Index is the key of the entry.
+	Index uint32
+
+	// Map is the index in [Object.Maps] of the inner map, for a map-in-map;
+	// -1 for a program array.
+	Map int
+
+	// Func is the name of the program, for a program array; empty for a
+	// map-in-map. Look it up with [Object.Func].
+	Func string
+}
+
+// Map types that the loader gives meaning to.
+const (
+	mapTypeArray       = 2
+	mapTypePerCPUArray = 6
+	mapTypeProgArray   = 3
+	mapTypeArrayOfMaps = 12
+	mapTypeHashOfMaps  = 13
+	mapTypeInsnArray   = 34
+)
+
+// flagRdonlyProg is BPF_F_RDONLY_PROG, which libbpf sets on .rodata.
+const flagRdonlyProg = 1 << 7
+
+// maxZeroInit is the largest .bss that is given an Init of zeros.
+const maxZeroInit = 64 << 20
 
 // Func is one function of an object: a program (a function in a section such
 // as "socket" or "xdp") or a subprogram (a function in ".text").
@@ -92,7 +158,17 @@ type Func struct {
 	Subprogs []string
 
 	// Maps are the indices into [Object.Maps] that Insns refer to, sorted.
+	// They include the jump table maps created for this function.
 	Maps []int
+
+	// FuncInfo are the func_info records of Insns: one for the function at
+	// slot 0 and one for each appended subprogram at the slot where its copy
+	// starts. It is empty when the object has no .BTF.ext.
+	FuncInfo []FuncInfo
+
+	// LineInfo are the line_info records of the function and its appended
+	// subprograms, rebased onto Insns the same way as FuncInfo.
+	LineInfo []LineInfo
 
 	// Err is nil, or the reasons the function cannot be loaded: an
 	// errors.Join of wrapped [ErrCORE], [ErrKfunc], [ErrKsym],
@@ -108,9 +184,10 @@ func (f *Func) IsSubprogram() bool { return f.Section == ".text" }
 // Object is a loaded BPF object file.
 type Object struct {
 	// Maps are the map definitions: legacy maps first, ordered by symbol
-	// offset, then BTF maps ordered by symbol offset. A map's index is its
-	// position here, and is what relocated LD_IMM64 instructions carry in
-	// Imm.
+	// offset, then BTF maps ordered by symbol offset, then the global data
+	// maps in section order, then the jump tables, which belong to one
+	// function each. A map's index is its position here, and is what
+	// relocated LD_IMM64 instructions carry in Imm.
 	Maps []MapDef
 
 	// Funcs are all functions, ordered by section and offset.
@@ -124,8 +201,15 @@ type Object struct {
 	// BTF is the parsed .BTF section, nil when the object has none.
 	BTF *BTF
 
+	// RawBTF is the .BTF section as it is in the file, loadable as program
+	// BTF; nil when the object has none.
+	RawBTF []byte
+
 	// CoreRelos are the CO-RE relocation records of .BTF.ext.
 	CoreRelos []CoreRelo
+
+	// Ext is the parsed .BTF.ext section, nil when the object has none.
+	Ext *BTFExt
 }
 
 // Func returns the function with the given name, or nil.
@@ -168,10 +252,24 @@ type prep struct {
 	// core are the CO-RE records that apply to the function.
 	core []CoreRelo
 
+	// jts are the loads of jump tables, by instruction index.
+	jts map[int]jtRef
+
+	// secSlot is the slot of the function's first instruction in its
+	// section, and slots the length of its body in slots.
+	secSlot, slots int
+
 	// relocd are the instructions a relocation record applies to.
 	relocd map[int]bool
 
 	errs []error
+}
+
+// jtRef is a load of a jump table: the table's offset in .jumptables and its
+// entries, as slots of the function's section.
+type jtRef struct {
+	off     uint64
+	entries []uint64
 }
 
 func (p *prep) fail(err error) { p.errs = append(p.errs, err) }
@@ -185,6 +283,26 @@ type loader struct {
 	mapIndex map[int]int // symbol index (1-based) -> map index
 	kconfig  map[string]bool
 	byKey    map[key]*prep
+
+	// dataMap maps a global data section index to its map index.
+	dataMap map[int]int
+
+	// jtSec is the index of the .jumptables section, or -1; jtData is its
+	// content.
+	jtSec  int
+	jtData []byte
+
+	// valuesOff is the byte offset of the "values" member of each BTF map
+	// that has one, by map index.
+	valuesOff map[int]uint32
+
+	jtMaps map[jtKey]int
+}
+
+// jtKey identifies the jump table map of a table in a linked program.
+type jtKey struct {
+	root, owner *prep
+	off         uint64
 }
 
 func load(f *elf.File) (*Object, error) {
@@ -202,6 +320,7 @@ func load(f *elf.File) (*Object, error) {
 		f: f, order: f.ByteOrder, syms: syms,
 		obj:      &Object{Programs: map[string][]ebpf.Instruction{}},
 		mapIndex: map[int]int{}, kconfig: map[string]bool{}, byKey: map[key]*prep{},
+		dataMap: map[int]int{}, jtSec: -1, valuesOff: map[int]uint32{}, jtMaps: map[jtKey]int{},
 	}
 	if err := l.readBTF(); err != nil {
 		return nil, err
@@ -212,8 +331,14 @@ func load(f *elf.File) (*Object, error) {
 	if err := l.btfMaps(); err != nil {
 		return nil, err
 	}
+	if err := l.dataMaps(); err != nil {
+		return nil, err
+	}
 	preps, err := l.prepare()
 	if err != nil {
+		return nil, err
+	}
+	if err := l.mapSlots(); err != nil {
 		return nil, err
 	}
 	for _, p := range preps {
@@ -256,14 +381,16 @@ func (l *loader) readBTF() error {
 	if l.obj.BTF, err = ParseBTF(data); err != nil {
 		return err
 	}
+	l.obj.RawBTF = data
 	if _, ext := l.section(".BTF.ext"); ext != nil {
 		data, err := ext.Data()
 		if err != nil {
 			return err
 		}
-		if l.obj.CoreRelos, err = ParseCoreRelos(data, l.obj.BTF); err != nil {
+		if l.obj.Ext, err = ParseBTFExt(data, l.obj.BTF); err != nil {
 			return err
 		}
+		l.obj.CoreRelos = l.obj.Ext.Core
 	}
 	if ks := l.obj.BTF.Datasec(".kconfig"); ks != nil {
 		for _, si := range ks.Secs {
@@ -344,37 +471,55 @@ func (l *loader) btfMaps() error {
 		if v == nil {
 			return fmt.Errorf("testelf: map symbol %q has no BTF variable in .maps", sym.Name)
 		}
-		def.Err = parseBTFMap(b, v, &def)
+		var vo int64
+		vo, def.Err = parseBTFMap(b, b.Strip(v.Ref), &def, false)
+		if vo >= 0 {
+			l.valuesOff[len(l.obj.Maps)] = uint32(vo)
+		}
 		l.mapIndex[n] = len(l.obj.Maps)
 		l.obj.Maps = append(l.obj.Maps, def)
 	}
 	return nil
 }
 
-// parseBTFMap fills def from the struct that variable v is declared as. The
-// struct's members are pointers whose pointee encodes the attribute: an array
-// of N elements for __uint(name, N), the type for __type(name, T).
-func parseBTFMap(b *BTF, v *Type, def *MapDef) error {
-	st := b.Strip(v.Ref)
+// parseBTFMap fills def from the struct st. The struct's members are
+// pointers whose pointee encodes the attribute: an array of N elements for
+// __uint(name, N), the type for __type(name, T), and for __array(values, T) an
+// array of pointers to T. It returns the byte offset of the "values" member,
+// or -1 when there is none. inner is set for a map template, which cannot
+// have values of its own.
+func parseBTFMap(b *BTF, st *Type, def *MapDef, inner bool) (valuesOff int64, err error) {
+	valuesOff = -1
 	if st == nil || st.Kind != KindStruct {
-		return fmt.Errorf("%w: %q is not a struct", ErrUnsupportedMap, def.Name)
+		return -1, fmt.Errorf("%w: %q is not a struct", ErrUnsupportedMap, def.Name)
 	}
 	var haveType bool
 	var keyType, valType uint32
 	var haveKeySize, haveValSize bool
-	for _, m := range st.Members {
+	var values *Member
+	for i, m := range st.Members {
 		if m.Name == "values" {
-			return fmt.Errorf("%w: %q has a values member (inner maps or a program array initializer)", ErrUnsupportedMap, def.Name)
+			values = &st.Members[i]
+			valuesOff = int64(m.Offset / 8)
+			continue
+		}
+		if e := b.Type(m.Type); m.Name == "map_extra" && e != nil && (e.Kind == KindEnum || e.Kind == KindEnum64) {
+			// __ulong(map_extra, V) is an enum with the single value V.
+			if len(e.Enums) != 1 {
+				return -1, fmt.Errorf("%w: %q map_extra is an enum of %d values", ErrUnsupportedMap, def.Name, len(e.Enums))
+			}
+			def.MapExtra = e.Enums[0].Value
+			continue
 		}
 		p := b.Type(m.Type)
 		if p == nil || p.Kind != KindPtr {
-			return fmt.Errorf("%w: %q member %q is not a pointer", ErrUnsupportedMap, def.Name, m.Name)
+			return -1, fmt.Errorf("%w: %q member %q is not a pointer", ErrUnsupportedMap, def.Name, m.Name)
 		}
 		switch m.Name {
 		case "type", "max_entries", "map_flags", "key_size", "value_size", "numa_node", "map_extra", "pinning":
 			a := b.Type(p.Ref)
 			if a == nil || a.Kind != KindArray {
-				return fmt.Errorf("%w: %q member %q is not __uint", ErrUnsupportedMap, def.Name, m.Name)
+				return -1, fmt.Errorf("%w: %q member %q is not __uint", ErrUnsupportedMap, def.Name, m.Name)
 			}
 			switch m.Name {
 			case "type":
@@ -383,6 +528,8 @@ func parseBTFMap(b *BTF, v *Type, def *MapDef) error {
 				def.MaxEntries = a.Nelems
 			case "map_flags":
 				def.Flags = a.Nelems
+			case "map_extra":
+				def.MapExtra = uint64(a.Nelems)
 			case "key_size":
 				def.KeySize, haveKeySize = a.Nelems, true
 			case "value_size":
@@ -393,11 +540,11 @@ func parseBTFMap(b *BTF, v *Type, def *MapDef) error {
 		case "value":
 			valType = p.Ref
 		default:
-			return fmt.Errorf("%w: %q has unknown member %q", ErrUnsupportedMap, def.Name, m.Name)
+			return -1, fmt.Errorf("%w: %q has unknown member %q", ErrUnsupportedMap, def.Name, m.Name)
 		}
 	}
 	if !haveType {
-		return fmt.Errorf("%w: %q has no type", ErrUnsupportedMap, def.Name)
+		return -1, fmt.Errorf("%w: %q has no type", ErrUnsupportedMap, def.Name)
 	}
 	for _, c := range []struct {
 		name string
@@ -413,12 +560,181 @@ func parseBTFMap(b *BTF, v *Type, def *MapDef) error {
 		}
 		n, err := b.Sizeof(c.id)
 		if err != nil {
-			return fmt.Errorf("%w: %q %s: %w", ErrUnsupportedMap, def.Name, c.name, err)
+			return -1, fmt.Errorf("%w: %q %s: %w", ErrUnsupportedMap, def.Name, c.name, err)
 		}
 		if c.have && *c.size != n {
-			return fmt.Errorf("%w: %q %s_size %d does not match the size %d of its type", ErrUnsupportedMap, def.Name, c.name, *c.size, n)
+			return -1, fmt.Errorf("%w: %q %s_size %d does not match the size %d of its type", ErrUnsupportedMap, def.Name, c.name, *c.size, n)
 		}
 		*c.size = n
+	}
+	// The kernel fixes the value (and, for arrays, key) size of these.
+	switch def.Type {
+	case mapTypeProgArray, mapTypeArrayOfMaps, mapTypeHashOfMaps:
+		if def.ValueSize == 0 {
+			def.ValueSize = 4
+		}
+		if def.KeySize == 0 && def.Type != mapTypeHashOfMaps {
+			def.KeySize = 4
+		}
+	}
+	if values == nil {
+		return -1, nil
+	}
+	if inner {
+		return -1, fmt.Errorf("%w: %q: an inner map cannot have values", ErrUnsupportedMap, def.Name)
+	}
+	arr := b.Type(values.Type)
+	var ptr *Type
+	if arr != nil && arr.Kind == KindArray {
+		ptr = b.Type(arr.Ref)
+	}
+	if ptr == nil || ptr.Kind != KindPtr {
+		return -1, fmt.Errorf("%w: %q: values is not an array of pointers", ErrUnsupportedMap, def.Name)
+	}
+	target := b.Strip(ptr.Ref)
+	switch {
+	case target != nil && target.Kind == KindFuncProto && def.Type == mapTypeProgArray:
+	case target != nil && target.Kind == KindStruct && (def.Type == mapTypeArrayOfMaps || def.Type == mapTypeHashOfMaps):
+		def.Inner = &MapDef{}
+		if _, err := parseBTFMap(b, target, def.Inner, true); err != nil {
+			return -1, fmt.Errorf("%w: %q inner map: %w", ErrUnsupportedMap, def.Name, err)
+		}
+	default:
+		return -1, fmt.Errorf("%w: %q: values does not fit a map of type %d", ErrUnsupportedMap, def.Name, def.Type)
+	}
+	return valuesOff, nil
+}
+
+// dataSection reports whether a section name is one of libbpf's global data
+// sections: .data, .rodata, .bss and .percpu, with or without a ".suffix".
+func dataSection(name string) (readOnly bool, ok bool) {
+	for _, p := range []string{".data", ".rodata", ".bss", ".percpu"} {
+		if name == p || strings.HasPrefix(name, p+".") {
+			return p == ".rodata", true
+		}
+	}
+	return false, false
+}
+
+// dataMaps creates, as libbpf does, an array map of one entry for each
+// non-empty global data section, and reads the .jumptables section.
+func (l *loader) dataMaps() error {
+	for i, s := range l.f.Sections {
+		if s.Name == ".jumptables" && s.Type == elf.SHT_PROGBITS {
+			data, err := s.Data()
+			if err != nil {
+				return err
+			}
+			l.jtSec, l.jtData = i, data
+			continue
+		}
+		ro, ok := dataSection(s.Name)
+		if !ok || s.Size == 0 || s.Flags&elf.SHF_EXECINSTR != 0 {
+			continue
+		}
+		var data []byte
+		switch s.Type {
+		case elf.SHT_PROGBITS:
+			var err error
+			if data, err = s.Data(); err != nil {
+				return err
+			}
+		case elf.SHT_NOBITS:
+			if s.Size > maxZeroInit {
+				l.dataMap[i] = len(l.obj.Maps)
+				l.obj.Maps = append(l.obj.Maps, MapDef{
+					Name: s.Name, Type: mapTypeArray, KeySize: 4, ValueSize: uint32(min(s.Size, math.MaxUint32)), MaxEntries: 1,
+					Internal: true,
+					Err:      fmt.Errorf("%w: %s has %d bytes of zeros", ErrUnsupportedMap, s.Name, s.Size),
+				})
+				continue
+			}
+			data = make([]byte, s.Size)
+		default:
+			continue
+		}
+		typ := uint32(mapTypeArray)
+		if s.Name == ".percpu" || strings.HasPrefix(s.Name, ".percpu.") {
+			typ = mapTypePerCPUArray
+		}
+		def := MapDef{
+			Name: s.Name, Type: typ, KeySize: 4, ValueSize: uint32(len(data)), MaxEntries: 1,
+			Internal: true, ReadOnly: ro, Init: data,
+		}
+		if ro {
+			def.Flags = flagRdonlyProg
+		}
+		l.dataMap[i] = len(l.obj.Maps)
+		l.obj.Maps = append(l.obj.Maps, def)
+	}
+	return nil
+}
+
+// mapSlots reads the relocations of the .maps section, which are the
+// initializers of the "values" members of program arrays and maps in maps.
+func (l *loader) mapSlots() error {
+	idx, _ := l.section(".maps")
+	if idx < 0 {
+		return nil
+	}
+	syms := l.dataSyms(idx)
+	for _, rs := range l.f.Sections {
+		if rs.Type != elf.SHT_REL || int(rs.Info) != idx {
+			continue
+		}
+		data, err := rs.Data()
+		if err != nil {
+			return err
+		}
+		if len(data)%16 != 0 {
+			return fmt.Errorf("testelf: %s: size %d is not a multiple of 16", rs.Name, len(data))
+		}
+		for off := 0; off < len(data); off += 16 {
+			rOff := l.order.Uint64(data[off:])
+			symNo := int(l.order.Uint64(data[off+8:]) >> 32)
+			if symNo < 1 || symNo > len(l.syms) {
+				return fmt.Errorf("testelf: %s: bad symbol index %d", rs.Name, symNo)
+			}
+			mi := -1
+			for _, n := range syms {
+				if m := l.syms[n-1]; m.Value <= rOff && rOff < m.Value+m.Size {
+					mi = l.mapIndex[n]
+					rOff -= m.Value
+				}
+			}
+			vo, ok := l.valuesOff[mi]
+			if mi < 0 || !ok {
+				if mi >= 0 && l.obj.Maps[mi].Err != nil {
+					continue
+				}
+				return fmt.Errorf("testelf: %s: relocation at %#x is not in the values of a map", rs.Name, rOff)
+			}
+			def := &l.obj.Maps[mi]
+			if rOff < uint64(vo) || (rOff-uint64(vo))%8 != 0 {
+				return fmt.Errorf("testelf: map %q: initializer at offset %#x is not a slot of values", def.Name, rOff)
+			}
+			slot := MapSlot{Index: uint32((rOff - uint64(vo)) / 8), Map: -1}
+			sym := l.syms[symNo-1]
+			if def.Type == mapTypeProgArray {
+				if elf.ST_TYPE(sym.Info) != elf.STT_FUNC {
+					def.Err = fmt.Errorf("%w: %q slot %d is not a function", ErrUnsupportedMap, def.Name, slot.Index)
+					continue
+				}
+				slot.Func = sym.Name
+			} else {
+				target, ok := l.mapIndex[symNo]
+				if !ok {
+					def.Err = fmt.Errorf("%w: %q slot %d is not a map", ErrUnsupportedMap, def.Name, slot.Index)
+					continue
+				}
+				slot.Map = target
+			}
+			def.Slots = append(def.Slots, slot)
+		}
+	}
+	for i := range l.obj.Maps {
+		slots := l.obj.Maps[i].Slots
+		sort.Slice(slots, func(a, b int) bool { return slots[a].Index < slots[b].Index })
 	}
 	return nil
 }
@@ -496,7 +812,11 @@ func (l *loader) prepare() ([]*prep, error) {
 			p := &prep{
 				fn: f, key: key{i, fn.off}, lo: lo,
 				insns: append([]ebpf.Instruction(nil), insns[lo:hi]...),
-				calls: map[int]key{}, maps: map[int]bool{}, relocd: map[int]bool{},
+				calls: map[int]key{}, maps: map[int]bool{}, relocd: map[int]bool{}, jts: map[int]jtRef{},
+				secSlot: int(fn.off / ebpf.SlotSize),
+			}
+			for _, ins := range p.insns {
+				p.slots += ins.Slots()
 			}
 			l.byKey[p.key] = p
 			secPreps[i] = append(secPreps[i], p)
@@ -573,16 +893,6 @@ func owner(ps []*prep, idx int) *prep {
 	return nil
 }
 
-// isData reports whether a section name is one of the global data sections.
-func isData(name string) bool {
-	for _, p := range []string{".data", ".rodata", ".bss"} {
-		if strings.HasPrefix(name, p) {
-			return true
-		}
-	}
-	return false
-}
-
 func (l *loader) relocate(rs *elf.Section, ps []*prep, secIdx int, slotToIdx map[uint64]int) error {
 	data, err := rs.Data()
 	if err != nil {
@@ -644,15 +954,37 @@ func (l *loader) relocOne(p *prep, n int, typ uint32, symNo, secIdx int) {
 			p.maps[mi] = true
 			return
 		}
+		if mi, ok := l.dataMap[int(sym.Section)]; ok && !undef {
+			if err := l.obj.Maps[mi].Err; err != nil {
+				p.fail(fmt.Errorf("map %q: %w", l.obj.Maps[mi].Name, err))
+				return
+			}
+			// As libbpf: the second immediate is the offset into the
+			// section's value; the first held the addend.
+			off := uint32(int32(ins.Imm)) + uint32(sym.Value)
+			ins.Src = ebpf.PseudoMapValue
+			ins.Imm = int32(mi)
+			ins.Imm64 = uint64(off)<<32 | uint64(uint32(mi))
+			p.maps[mi] = true
+			return
+		}
+		if l.jtSec >= 0 && int(sym.Section) == l.jtSec {
+			l.jumpTable(p, n, sym)
+			return
+		}
 		switch {
 		case undef && l.kconfig[sym.Name]:
 			p.fail(fmt.Errorf("%w: .kconfig extern %q", ErrGlobalData, sym.Name))
 		case undef:
 			p.fail(fmt.Errorf("%w: undefined symbol %q", ErrKsym, sym.Name))
-		case int(sym.Section) < len(l.f.Sections) && isData(l.f.Sections[sym.Section].Name):
-			p.fail(fmt.Errorf("%w: %q in %s", ErrGlobalData, sym.Name, l.f.Sections[sym.Section].Name))
+		case int(sym.Section) < len(l.f.Sections) && l.f.Sections[sym.Section].Flags&elf.SHF_EXECINSTR != 0:
+			// The address of a function (a callback): BPF_PSEUDO_FUNC, with
+			// the offset to the function filled in at link time.
+			target := uint64(int64(sym.Value) + int64(int32(ins.Imm)))
+			ins.Src = ebpf.PseudoFunc
+			l.callTo(p, n, key{int(sym.Section), target})
 		default:
-			p.fail(fmt.Errorf("%w: R_BPF_64_64 against %q, which is not a map or global data (a function pointer?)", ErrUnsupportedReloc, sym.Name))
+			p.fail(fmt.Errorf("%w: R_BPF_64_64 against %q, which is not a map, global data or a function", ErrUnsupportedReloc, sym.Name))
 		}
 	case rBPF64_32:
 		if ins.Op != ebpf.OpCall || ins.Src != ebpf.CallPseudo {
@@ -667,10 +999,10 @@ func (l *loader) relocOne(p *prep, n int, typ uint32, symNo, secIdx int) {
 			p.fail(fmt.Errorf("%w: call against %q, which is not in an executable section", ErrUnsupportedReloc, sym.Name))
 			return
 		}
-		target := sym.Value
-		if elf.ST_TYPE(sym.Info) == elf.STT_SECTION {
-			target = uint64(int64(sym.Value) + (int64(ins.Imm)+1)*ebpf.SlotSize)
-		}
+		// As libbpf: the symbol's offset plus the call's immediate, which is
+		// -1 for a global function and the callee's offset for a static one
+		// reached through the section symbol.
+		target := uint64(int64(sym.Value) + (int64(ins.Imm)+1)*ebpf.SlotSize)
 		l.callTo(p, n, key{int(sym.Section), target})
 	default:
 		p.fail(fmt.Errorf("%w: type %d against %q", ErrUnsupportedReloc, typ, sym.Name))
@@ -737,11 +1069,91 @@ func (l *loader) link(root *prep) {
 	for n, r := range refs {
 		if k, ok := r.p.calls[r.i]; ok {
 			out[n].Imm = int32(start[l.byKey[k]] - slotOf[n] - 1)
+			if out[n].Op == ebpf.OpLdImm64 {
+				out[n].Imm64 = uint64(uint32(out[n].Imm))
+			}
+		}
+		if ref, ok := r.p.jts[r.i]; ok {
+			mi := l.jumpTableMap(root, r.p, ref, start[r.p])
+			out[n].Src = ebpf.PseudoMapValue
+			out[n].Imm = int32(mi)
+			out[n].Imm64 = uint64(uint32(mi))
+			maps[mi] = true
 		}
 	}
+	l.debugInfo(root.fn, placed, start)
 	for m := range maps {
 		root.fn.Maps = append(root.fn.Maps, m)
 	}
 	sort.Ints(root.fn.Maps)
 	root.fn.Insns = out
+}
+
+// jumpTable records that instruction n of p loads the jump table sym of the
+// .jumptables section, after checking the table.
+func (l *loader) jumpTable(p *prep, n int, sym elf.Symbol) {
+	end := sym.Value + sym.Size
+	if sym.Size == 0 || sym.Size%8 != 0 || sym.Value%8 != 0 || end > uint64(len(l.jtData)) {
+		p.fail(fmt.Errorf("%w: jump table %q (offset %d, size %d) is malformed", ErrUnsupportedReloc, sym.Name, sym.Value, sym.Size))
+		return
+	}
+	ref := jtRef{off: sym.Value}
+	for o := sym.Value; o < end; o += 8 {
+		v := l.order.Uint64(l.jtData[o:])
+		// As libbpf, an entry before the function or beyond 32 bits is an
+		// error; one past the function's end is left for the verifier.
+		if v%8 != 0 || v/8 < uint64(p.secSlot) || v/8-uint64(p.secSlot) > math.MaxUint32 {
+			p.fail(fmt.Errorf("%w: jump table %q entry %#x is not in function %s", ErrUnsupportedReloc, sym.Name, v, p.fn.Name))
+			return
+		}
+		ref.entries = append(ref.entries, v/8-uint64(p.secSlot))
+	}
+	p.jts[n] = ref
+}
+
+// jumpTableMap returns the index of the jump table map of the table ref
+// loaded by p, a function placed at slot base of the program of root. It
+// creates the map on first use. Entries are relative to the function holding
+// the load, as in libbpf, and moved to where that function sits in the
+// linked program.
+func (l *loader) jumpTableMap(root, p *prep, ref jtRef, base int) int {
+	k := jtKey{root, p, ref.off}
+	if mi, ok := l.jtMaps[k]; ok {
+		return mi
+	}
+	def := MapDef{
+		Name: ".jumptables", Type: mapTypeInsnArray, KeySize: 4, ValueSize: 16,
+		MaxEntries: uint32(len(ref.entries)), ReadOnly: true, Owner: root.fn.Name,
+	}
+	for _, e := range ref.entries {
+		def.JumpTable = append(def.JumpTable, uint32(base)+uint32(e))
+	}
+	mi := len(l.obj.Maps)
+	l.obj.Maps = append(l.obj.Maps, def)
+	l.jtMaps[k] = mi
+	return mi
+}
+
+// debugInfo fills fn.FuncInfo and fn.LineInfo from the .BTF.ext records of
+// the functions placed in its program, moved to where their copies start.
+func (l *loader) debugInfo(fn *Func, placed []*prep, start map[*prep]int) {
+	ext := l.obj.Ext
+	if ext == nil {
+		return
+	}
+	for _, p := range placed {
+		sec := l.f.Sections[p.key.sec].Name
+		first := uint32(p.secSlot)
+		for _, fi := range ext.Funcs[sec] {
+			if fi.InsnOff == uint32(p.key.off) {
+				fn.FuncInfo = append(fn.FuncInfo, FuncInfo{InsnOff: uint32(start[p]), TypeID: fi.TypeID})
+			}
+		}
+		for _, li := range ext.Lines[sec] {
+			if slot := li.InsnOff / ebpf.SlotSize; li.InsnOff%ebpf.SlotSize == 0 && slot >= first && slot < first+uint32(p.slots) {
+				li.InsnOff = uint32(start[p]) + slot - first
+				fn.LineInfo = append(fn.LineInfo, li)
+			}
+		}
+	}
 }

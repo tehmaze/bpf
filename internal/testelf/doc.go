@@ -15,12 +15,28 @@
 //     calls are appended to it, transitively and once each, and the call
 //     immediates are fixed up;
 //   - map relocations: an LD_IMM64 against a map becomes
-//     [ebpf.PseudoMapFD] with the map's index in [Object.Maps].
+//     [ebpf.PseudoMapFD] with the map's index in [Object.Maps];
+//   - global data, as libbpf models it: each non-empty .data, .rodata, .bss
+//     and .percpu section, with or without a suffix, is an array map of one
+//     entry ([MapDef.Internal], with its initial bytes in [MapDef.Init] and
+//     [MapDef.ReadOnly] for .rodata), and a reference to a symbol in it is an
+//     LD_IMM64 with [ebpf.PseudoMapValue] and the offset of the symbol;
+//   - map-in-map templates ([MapDef.Inner]) and the initial entries of
+//     program arrays and map-in-maps ([MapDef.Slots]);
+//   - jump tables of the .jumptables section: each table a function loads
+//     becomes a map of type 34 (BPF_MAP_TYPE_INSN_ARRAY) with the targets in
+//     [MapDef.JumpTable], as slots of the linked program;
+//   - the addresses of functions, as [ebpf.PseudoFunc] loads of the appended
+//     copy;
+//   - what a kernel needs to load a program with BTF: [Object.RawBTF] and, per
+//     linked function, [Func.FuncInfo] and [Func.LineInfo] with the records of
+//     the function and of each appended subprogram moved to its new offset.
 //
 // A function that needs more than that does not fail the object; it carries
 // an error of its own in [Func.Err], one of [ErrCORE], [ErrKfunc], [ErrKsym],
-// [ErrGlobalData], [ErrUnsupportedReloc] and [ErrUnsupportedMap], also for the
-// functions it calls. [Load] fails only for a malformed ELF or BTF.
+// [ErrGlobalData] (an extern from .kconfig), [ErrUnsupportedReloc] and
+// [ErrUnsupportedMap], also for the functions it calls. [Load] fails only for
+// a malformed ELF or BTF.
 //
 // The fixtures under testdata/btf are built by testdata/btf/gen.sh in a
 // pinned Debian image, together with the bpftool and llvm-objdump listings

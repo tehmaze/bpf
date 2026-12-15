@@ -94,3 +94,11 @@ Disassembly of section socket:
       44:	call 0xb5
       45:	w0 = 0x0
       46:	exit
+
+0000000000000178 <jt_bad>:
+      47:	r0 = 0x0 ll
+		0000000000000178:  R_BPF_64_64	jt_bad_tab
+      49:	r0 = *(u64 *)(r0 + 0x0)
+      50:	<unknown>
+      51:	r0 = 0x0
+      52:	exit

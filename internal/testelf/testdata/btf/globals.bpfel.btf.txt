@@ -1,0 +1,72 @@
+[1] FUNC_PROTO '(anon)' ret_type_id=2 vlen=0
+[2] INT 'int' size=4 bits_offset=0 nr_bits=32 encoding=SIGNED
+[3] FUNC 'get_ro' type_id=1 linkage=static
+[4] PTR '(anon)' type_id=0
+[5] FUNC_PROTO '(anon)' ret_type_id=2 vlen=1
+	'ctx' type_id=4
+[6] FUNC 'use_data' type_id=5 linkage=global
+[7] DECL_TAG 'comment:test_expect_success' type_id=6 component_idx=-1
+[8] DECL_TAG 'comment:test_retval=16' type_id=6 component_idx=-1
+[9] FUNC_PROTO '(anon)' ret_type_id=2 vlen=1
+	'ctx' type_id=4
+[10] FUNC 'write_bss' type_id=9 linkage=global
+[11] DECL_TAG 'comment:test_expect_success' type_id=10 component_idx=-1
+[12] DECL_TAG 'comment:test_retval=8' type_id=10 component_idx=-1
+[13] FUNC_PROTO '(anon)' ret_type_id=2 vlen=1
+	'ctx' type_id=4
+[14] FUNC 'suffixed' type_id=13 linkage=global
+[15] DECL_TAG 'comment:test_expect_success' type_id=14 component_idx=-1
+[16] DECL_TAG 'comment:test_retval=128' type_id=14 component_idx=-1
+[17] FUNC_PROTO '(anon)' ret_type_id=2 vlen=1
+	'ctx' type_id=4
+[18] FUNC 'via_sub' type_id=17 linkage=global
+[19] DECL_TAG 'comment:test_expect_success' type_id=18 component_idx=-1
+[20] DECL_TAG 'comment:test_retval=17' type_id=18 component_idx=-1
+[21] FUNC_PROTO '(anon)' ret_type_id=2 vlen=1
+	'ctx' type_id=4
+[22] FUNC 'str_user' type_id=21 linkage=global
+[23] DECL_TAG 'comment:test_expect_success' type_id=22 component_idx=-1
+[24] DECL_TAG 'comment:test_retval=98' type_id=22 component_idx=-1
+[25] VOLATILE '(anon)' type_id=2
+[26] VAR 'd_init' type_id=25, linkage=global
+[27] VOLATILE '(anon)' type_id=28
+[28] STRUCT 'dd' size=16 vlen=2
+	'a' type_id=2 bits_offset=0
+	'b' type_id=29 bits_offset=32
+[29] ARRAY '(anon)' type_id=2 index_type_id=30 nr_elems=3
+[30] INT '__ARRAY_SIZE_TYPE__' size=4 bits_offset=0 nr_bits=32 encoding=(none)
+[31] VAR 'd_arr' type_id=27, linkage=global
+[32] CONST '(anon)' type_id=25
+[33] VAR 'ro_init' type_id=32, linkage=global
+[34] CONST '(anon)' type_id=35
+[35] VOLATILE '(anon)' type_id=36
+[36] INT 'char' size=1 bits_offset=0 nr_bits=8 encoding=SIGNED
+[37] ARRAY '(anon)' type_id=34 index_type_id=30 nr_elems=8
+[38] VAR 'ro_name' type_id=37, linkage=global
+[39] VAR 'extra_d' type_id=25, linkage=global
+[40] VAR 'extra_ro' type_id=32, linkage=global
+[41] VAR 'bss_val' type_id=25, linkage=global
+[42] VOLATILE '(anon)' type_id=43
+[43] INT 'long' size=8 bits_offset=0 nr_bits=64 encoding=SIGNED
+[44] ARRAY '(anon)' type_id=42 index_type_id=30 nr_elems=4
+[45] VAR 'bss_arr' type_id=44, linkage=global
+[46] VAR 'extra_bss' type_id=25, linkage=global
+[47] ARRAY '(anon)' type_id=36 index_type_id=30 nr_elems=4
+[48] VAR '_license' type_id=47, linkage=global
+[49] DATASEC '.bss' size=0 vlen=2
+	type_id=41 offset=0 size=4 (VAR 'bss_val')
+	type_id=45 offset=0 size=32 (VAR 'bss_arr')
+[50] DATASEC '.bss.extra' size=0 vlen=1
+	type_id=46 offset=0 size=4 (VAR 'extra_bss')
+[51] DATASEC '.data' size=0 vlen=2
+	type_id=26 offset=0 size=4 (VAR 'd_init')
+	type_id=31 offset=0 size=16 (VAR 'd_arr')
+[52] DATASEC '.data.extra' size=0 vlen=1
+	type_id=39 offset=0 size=4 (VAR 'extra_d')
+[53] DATASEC '.rodata' size=0 vlen=2
+	type_id=33 offset=0 size=4 (VAR 'ro_init')
+	type_id=38 offset=0 size=8 (VAR 'ro_name')
+[54] DATASEC '.rodata.extra' size=0 vlen=1
+	type_id=40 offset=0 size=4 (VAR 'extra_ro')
+[55] DATASEC 'license' size=0 vlen=1
+	type_id=48 offset=0 size=4 (VAR '_license')

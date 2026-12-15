@@ -194,6 +194,15 @@ func LoadFile(path string) (cases []*Case, skips []Skip, programs int, err error
 			skips = append(skips, skip)
 			continue
 		}
+		if exp.HasLinearSize {
+			switch sectionProgType(f.Section) {
+			case ProgSchedCLS, ProgSchedACT, ProgCgroupSKB:
+			default:
+				skip.Reason, skip.Detail = SkipSpec, "__linear_size for an unsupported program type"
+				skips = append(skips, skip)
+				continue
+			}
+		}
 		switch {
 		case exp.Auxiliary:
 			skip.Reason = SkipAuxiliary
@@ -219,4 +228,9 @@ func LoadFile(path string) (cases []*Case, skips []Skip, programs int, err error
 		skips = append(skips, skip)
 	}
 	return cases, skips, programs, nil
+}
+
+func sectionProgType(section string) ProgType {
+	t, _ := SectionType(section)
+	return t
 }

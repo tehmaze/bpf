@@ -65,26 +65,28 @@
 	'ctx' type_id=30
 [50] INT 'long' size=8 bits_offset=0 nr_bits=64 encoding=SIGNED
 [51] FUNC 'callback' type_id=49 linkage=static
-[52] CONST '(anon)' type_id=53
-[53] VOLATILE '(anon)' type_id=8
-[54] VAR 'limit' type_id=52, linkage=global
-[55] VAR 'counter' type_id=53, linkage=global
-[56] CONST '(anon)' type_id=2
-[57] VAR 'testelf_ksym_var' type_id=56, linkage=extern
-[58] VAR 'LINUX_KERNEL_VERSION' type_id=2, linkage=extern
-[59] INT 'char' size=1 bits_offset=0 nr_bits=8 encoding=SIGNED
-[60] ARRAY '(anon)' type_id=59 index_type_id=4 nr_elems=4
-[61] VAR '_license' type_id=60, linkage=global
-[62] DATASEC '.bss' size=0 vlen=1
-	type_id=55 offset=0 size=4 (VAR 'counter')
-[63] DATASEC '.kconfig' size=0 vlen=1
-	type_id=58 offset=0 size=4 (VAR 'LINUX_KERNEL_VERSION')
-[64] DATASEC '.ksyms' size=0 vlen=2
+[52] FUNC_PROTO '(anon)' ret_type_id=0 vlen=0
+[53] FUNC 'jt_bad' type_id=52 linkage=global
+[54] CONST '(anon)' type_id=55
+[55] VOLATILE '(anon)' type_id=8
+[56] VAR 'limit' type_id=54, linkage=global
+[57] VAR 'counter' type_id=55, linkage=global
+[58] CONST '(anon)' type_id=2
+[59] VAR 'testelf_ksym_var' type_id=58, linkage=extern
+[60] VAR 'LINUX_KERNEL_VERSION' type_id=2, linkage=extern
+[61] INT 'char' size=1 bits_offset=0 nr_bits=8 encoding=SIGNED
+[62] ARRAY '(anon)' type_id=61 index_type_id=4 nr_elems=4
+[63] VAR '_license' type_id=62, linkage=global
+[64] DATASEC '.bss' size=0 vlen=1
+	type_id=57 offset=0 size=4 (VAR 'counter')
+[65] DATASEC '.kconfig' size=0 vlen=1
+	type_id=60 offset=0 size=4 (VAR 'LINUX_KERNEL_VERSION')
+[66] DATASEC '.ksyms' size=0 vlen=2
 	type_id=34 offset=0 size=0 (FUNC 'testelf_kfunc')
-	type_id=57 offset=0 size=4 (VAR 'testelf_ksym_var')
-[65] DATASEC '.maps' size=0 vlen=1
+	type_id=59 offset=0 size=4 (VAR 'testelf_ksym_var')
+[67] DATASEC '.maps' size=0 vlen=1
 	type_id=11 offset=0 size=32 (VAR 'slot')
-[66] DATASEC '.rodata' size=0 vlen=1
-	type_id=54 offset=0 size=4 (VAR 'limit')
-[67] DATASEC 'license' size=0 vlen=1
-	type_id=61 offset=0 size=4 (VAR '_license')
+[68] DATASEC '.rodata' size=0 vlen=1
+	type_id=56 offset=0 size=4 (VAR 'limit')
+[69] DATASEC 'license' size=0 vlen=1
+	type_id=63 offset=0 size=4 (VAR '_license')

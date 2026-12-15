@@ -108,6 +108,9 @@ type Type struct {
 	// Secs are the variables and functions of a DATASEC.
 	Secs []SecInfo
 
+	// Enums are the enumerators of an ENUM or ENUM64.
+	Enums []Enumerator
+
 	// Vlen is the length of the variable-sized part (members, enumerators,
 	// parameters, sections entries) as recorded in the type.
 	Vlen uint32
@@ -121,6 +124,13 @@ type Member struct {
 	// Offset is in bits (the bitfield size, if any, is in the top byte of
 	// the raw value and is not kept).
 	Offset uint32
+}
+
+// Enumerator is an ENUM or ENUM64 value. Value holds the bits sign-extended
+// to 64 when the type is signed.
+type Enumerator struct {
+	Name  string
+	Value uint64
 }
 
 // Param is a FUNC_PROTO parameter.
@@ -193,8 +203,8 @@ func section(data []byte, hdr, off, n uint32) ([]byte, error) {
 	return data[start:end], nil
 }
 
-// str returns the string at off in the string section.
-func (b *BTF) str(off uint32) (string, error) {
+// StringAt returns the string at offset off of the string section.
+func (b *BTF) StringAt(off uint32) (string, error) {
 	if uint64(off) >= uint64(len(b.strs)) {
 		return "", fmt.Errorf("%w: string offset %d outside %d bytes", ErrMalformedBTF, off, len(b.strs))
 	}
@@ -216,7 +226,7 @@ func (b *BTF) parseTypes(sec []byte) error {
 		nameOff, info, sizeType := o.Uint32(sec), o.Uint32(sec[4:]), o.Uint32(sec[8:])
 		sec = sec[12:]
 		t := Type{ID: uint32(len(b.Types)), Kind: Kind(info >> 24 & 0x1f), Vlen: info & 0xffff}
-		name, err := b.str(nameOff)
+		name, err := b.StringAt(nameOff)
 		if err != nil {
 			return err
 		}
@@ -250,13 +260,34 @@ func (b *BTF) parseTypes(sec []byte) error {
 			t.Size = sizeType
 			v := o.Uint32(body)
 			t.Encoding, t.Offset, t.Bits = v>>24&0xf, v>>16&0xff, v&0xff
-		case KindEnum, KindEnum64, KindFloat:
+		case KindEnum, KindEnum64:
+			t.Size = sizeType
+			step := uint32(8)
+			if t.Kind == KindEnum64 {
+				step = 12
+			}
+			for i := uint32(0); i < t.Vlen; i++ {
+				e := body[i*step:]
+				en, err := b.StringAt(o.Uint32(e))
+				if err != nil {
+					return err
+				}
+				v := uint64(o.Uint32(e[4:]))
+				switch {
+				case t.Kind == KindEnum64:
+					v |= uint64(o.Uint32(e[8:])) << 32
+				case kindFlag:
+					v = uint64(int64(int32(v)))
+				}
+				t.Enums = append(t.Enums, Enumerator{Name: en, Value: v})
+			}
+		case KindFloat:
 			t.Size = sizeType
 		case KindStruct, KindUnion:
 			t.Size = sizeType
 			for i := uint32(0); i < t.Vlen; i++ {
 				m := body[i*12:]
-				mn, err := b.str(o.Uint32(m))
+				mn, err := b.StringAt(o.Uint32(m))
 				if err != nil {
 					return err
 				}
@@ -277,7 +308,7 @@ func (b *BTF) parseTypes(sec []byte) error {
 			t.Ref = sizeType
 			for i := uint32(0); i < t.Vlen; i++ {
 				p := body[i*8:]
-				pn, err := b.str(o.Uint32(p))
+				pn, err := b.StringAt(o.Uint32(p))
 				if err != nil {
 					return err
 				}
@@ -412,11 +443,52 @@ type CoreRelo struct {
 	Kind uint32
 }
 
-// ParseCoreRelos returns the CO-RE relocation records of a .BTF.ext section;
-// btf supplies the strings.
-func ParseCoreRelos(ext []byte, btf *BTF) ([]CoreRelo, error) {
+// FuncInfo is one func_info record: the BTF FUNC type of the function that
+// starts at InsnOff.
+type FuncInfo struct {
+	// InsnOff is the offset of the function's first instruction. In a record
+	// of [BTFExt] it is in bytes within the ELF section; in [Func.FuncInfo]
+	// it is in 8-byte instruction slots within the linked program.
+	InsnOff uint32
+
+	// TypeID is the BTF type ID of the FUNC.
+	TypeID uint32
+}
+
+// LineInfo is one line_info record. The offsets are into the BTF string
+// section ([BTF.StringAt]).
+type LineInfo struct {
+	// InsnOff is the offset of the instruction, in bytes within the ELF
+	// section in [BTFExt] and in instruction slots in [Func.LineInfo].
+	InsnOff uint32
+
+	// FileNameOff is the string offset of the file name.
+	FileNameOff uint32
+
+	// LineOff is the string offset of the source line text.
+	LineOff uint32
+
+	// LineCol is the line number (upper 22 bits) and column (lower 10).
+	LineCol uint32
+}
+
+// BTFExt is a parsed .BTF.ext section. The InsnOff of its records are byte
+// offsets within the named ELF section.
+type BTFExt struct {
+	// Funcs and Lines are the func_info and line_info records by section
+	// name.
+	Funcs map[string][]FuncInfo
+	Lines map[string][]LineInfo
+
+	// Core are the CO-RE relocation records.
+	Core []CoreRelo
+}
+
+// extOrder returns the byte order of a .BTF.ext section and its header
+// length.
+func extOrder(ext []byte) (binary.ByteOrder, uint32, error) {
 	if len(ext) < 24 {
-		return nil, fmt.Errorf("%w: .BTF.ext header of %d bytes", ErrMalformedBTF, len(ext))
+		return nil, 0, fmt.Errorf("%w: .BTF.ext header of %d bytes", ErrMalformedBTF, len(ext))
 	}
 	var o binary.ByteOrder
 	switch {
@@ -425,55 +497,115 @@ func ParseCoreRelos(ext []byte, btf *BTF) ([]CoreRelo, error) {
 	case binary.BigEndian.Uint16(ext) == btfMagic:
 		o = binary.BigEndian
 	default:
-		return nil, fmt.Errorf("%w: bad .BTF.ext magic", ErrMalformedBTF)
+		return nil, 0, fmt.Errorf("%w: bad .BTF.ext magic", ErrMalformedBTF)
 	}
 	hdrLen := o.Uint32(ext[4:])
 	if hdrLen < 24 || uint64(hdrLen) > uint64(len(ext)) {
-		return nil, fmt.Errorf("%w: .BTF.ext header length %d", ErrMalformedBTF, hdrLen)
+		return nil, 0, fmt.Errorf("%w: .BTF.ext header length %d", ErrMalformedBTF, hdrLen)
 	}
-	if hdrLen < 32 { // no core_relo fields
-		return nil, nil
-	}
-	sec, err := section(ext, hdrLen, o.Uint32(ext[24:]), o.Uint32(ext[28:]))
-	if err != nil {
-		return nil, fmt.Errorf("%w: .BTF.ext core_relo: %w", ErrMalformedBTF, err)
-	}
+	return o, hdrLen, nil
+}
+
+// extSections walks the sections of one .BTF.ext info block: a record size
+// followed by, per ELF section, a name offset, a count and the records. min
+// is the smallest record size that fn can read.
+func extSections(b *BTF, o binary.ByteOrder, sec []byte, min uint32, what string, fn func(section string, rec []byte)) error {
 	if len(sec) == 0 {
-		return nil, nil
+		return nil
 	}
 	if len(sec) < 4 {
-		return nil, fmt.Errorf("%w: truncated core_relo section", ErrMalformedBTF)
+		return fmt.Errorf("%w: truncated %s section", ErrMalformedBTF, what)
 	}
 	recSize := o.Uint32(sec)
 	sec = sec[4:]
-	if recSize < 16 {
-		return nil, fmt.Errorf("%w: core_relo record size %d", ErrMalformedBTF, recSize)
+	if recSize < min {
+		return fmt.Errorf("%w: %s record size %d", ErrMalformedBTF, what, recSize)
 	}
-	var out []CoreRelo
 	for len(sec) > 0 {
 		if len(sec) < 8 {
-			return nil, fmt.Errorf("%w: truncated core_relo header", ErrMalformedBTF)
+			return fmt.Errorf("%w: truncated %s header", ErrMalformedBTF, what)
 		}
-		name, err := btf.str(o.Uint32(sec))
+		name, err := b.StringAt(o.Uint32(sec))
 		if err != nil {
-			return nil, err
+			return err
 		}
 		n := uint64(o.Uint32(sec[4:]))
 		sec = sec[8:]
 		if n*uint64(recSize) > uint64(len(sec)) {
-			return nil, fmt.Errorf("%w: core_relo section %q: %d records of %d bytes, %d left", ErrMalformedBTF, name, n, recSize, len(sec))
+			return fmt.Errorf("%w: %s section %q: %d records of %d bytes, %d left", ErrMalformedBTF, what, name, n, recSize, len(sec))
 		}
 		for i := uint64(0); i < n; i++ {
-			r := sec[i*uint64(recSize):]
-			acc, err := btf.str(o.Uint32(r[8:]))
-			if err != nil {
-				return nil, err
-			}
-			out = append(out, CoreRelo{Section: name, InsnOff: o.Uint32(r), TypeID: o.Uint32(r[4:]), Access: acc, Kind: o.Uint32(r[12:])})
+			fn(name, sec[i*uint64(recSize):])
 		}
 		sec = sec[n*uint64(recSize):]
 	}
+	return nil
+}
+
+// ParseBTFExt parses a .BTF.ext section; btf supplies the strings.
+func ParseBTFExt(ext []byte, btf *BTF) (*BTFExt, error) {
+	o, hdrLen, err := extOrder(ext)
+	if err != nil {
+		return nil, err
+	}
+	out := &BTFExt{Funcs: map[string][]FuncInfo{}, Lines: map[string][]LineInfo{}}
+	block := func(off, n uint32, what string) ([]byte, error) {
+		b, err := section(ext, hdrLen, off, n)
+		if err != nil {
+			return nil, fmt.Errorf("%w: .BTF.ext %s: %w", ErrMalformedBTF, what, err)
+		}
+		return b, nil
+	}
+	sec, err := block(o.Uint32(ext[8:]), o.Uint32(ext[12:]), "func_info")
+	if err != nil {
+		return nil, err
+	}
+	err = extSections(btf, o, sec, 8, "func_info", func(name string, r []byte) {
+		out.Funcs[name] = append(out.Funcs[name], FuncInfo{InsnOff: o.Uint32(r), TypeID: o.Uint32(r[4:])})
+	})
+	if err != nil {
+		return nil, err
+	}
+	if sec, err = block(o.Uint32(ext[16:]), o.Uint32(ext[20:]), "line_info"); err != nil {
+		return nil, err
+	}
+	err = extSections(btf, o, sec, 16, "line_info", func(name string, r []byte) {
+		out.Lines[name] = append(out.Lines[name], LineInfo{InsnOff: o.Uint32(r), FileNameOff: o.Uint32(r[4:]), LineOff: o.Uint32(r[8:]), LineCol: o.Uint32(r[12:])})
+	})
+	if err != nil {
+		return nil, err
+	}
+	if hdrLen < 32 { // no core_relo fields
+		return out, nil
+	}
+	if sec, err = block(o.Uint32(ext[24:]), o.Uint32(ext[28:]), "core_relo"); err != nil {
+		return nil, err
+	}
+	var bad error
+	err = extSections(btf, o, sec, 16, "core_relo", func(name string, r []byte) {
+		acc, err := btf.StringAt(o.Uint32(r[8:]))
+		if err != nil && bad == nil {
+			bad = err
+		}
+		out.Core = append(out.Core, CoreRelo{Section: name, InsnOff: o.Uint32(r), TypeID: o.Uint32(r[4:]), Access: acc, Kind: o.Uint32(r[12:])})
+	})
+	if err == nil {
+		err = bad
+	}
+	if err != nil {
+		return nil, err
+	}
 	return out, nil
+}
+
+// ParseCoreRelos returns the CO-RE relocation records of a .BTF.ext section;
+// btf supplies the strings.
+func ParseCoreRelos(ext []byte, btf *BTF) ([]CoreRelo, error) {
+	e, err := ParseBTFExt(ext, btf)
+	if err != nil {
+		return nil, err
+	}
+	return e.Core, nil
 }
 
 // String renders the type in the shape of a bpftool "format raw" header line,

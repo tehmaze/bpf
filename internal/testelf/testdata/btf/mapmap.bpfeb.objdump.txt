@@ -1,0 +1,42 @@
+
+mapmap.bpfeb.o:	file format elf64-bpf
+
+Disassembly of section socket:
+
+0000000000000000 <prog_a>:
+       0:	w0 = 0xb
+       1:	exit
+
+0000000000000010 <prog_b>:
+       2:	w0 = 0x16
+       3:	exit
+
+0000000000000020 <tail>:
+       4:	r2 = 0x0 ll
+		0000000000000020:  R_BPF_64_64	progs
+       6:	w3 = 0x2
+       7:	call 0xc
+       8:	w0 = 0x63
+       9:	exit
+
+0000000000000050 <lookup_outer>:
+      10:	w1 = 0x0
+      11:	*(u32 *)(r10 - 0x4) = r1
+      12:	r2 = r10
+      13:	r2 += -0x4
+      14:	r1 = 0x0 ll
+		0000000000000070:  R_BPF_64_64	outer_static
+      16:	call 0x1
+      17:	r1 = r0
+      18:	w0 = 0x1
+      19:	if r1 != 0x0 goto +0x9 <lookup_outer+0x98>
+      20:	r2 = r10
+      21:	r2 += -0x4
+      22:	r1 = 0x0 ll
+		00000000000000b0:  R_BPF_64_64	outer_dyn
+      24:	call 0x1
+      25:	r1 = r0
+      26:	w0 = 0x1
+      27:	if r1 != 0x0 goto +0x1 <lookup_outer+0x98>
+      28:	w0 = 0x0
+      29:	exit

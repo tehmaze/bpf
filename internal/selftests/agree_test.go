@@ -69,20 +69,19 @@ func TestLoadFileBasic(t *testing.T) {
 
 func TestLoadFileErrors(t *testing.T) {
 	cases, skips := loadFixture(t, "errors.bpfel.o")
-	for _, name := range []string{"ok_const", "ok_sub", "ok_map"} {
+	// Global data and function pointers load since testelf models them
+	// (one-entry array maps and PseudoFunc loads), so they are cases.
+	for _, name := range []string{"ok_const", "ok_sub", "ok_map", "bss_user", "rodata_user", "via_data_sub", "callback_user"} {
 		if cases[name] == nil {
 			t.Errorf("%s is not a case", name)
 		}
 	}
 	want := map[string]string{
-		"core_user":     "core",
-		"kfunc_user":    "kfunc",
-		"ksym_user":     "ksym",
-		"kconfig_user":  "global-data",
-		"bss_user":      "global-data",
-		"rodata_user":   "global-data",
-		"via_data_sub":  "global-data",
-		"callback_user": "unsupported-reloc",
+		"core_user":    "core",
+		"kfunc_user":   "kfunc",
+		"ksym_user":    "ksym",
+		"kconfig_user": "global-data",
+		"jt_bad":       "unsupported-reloc",
 	}
 	if len(skips) != len(want) {
 		t.Errorf("%d skips, want %d", len(skips), len(want))

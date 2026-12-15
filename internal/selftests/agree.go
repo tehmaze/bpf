@@ -208,6 +208,8 @@ func isaCategory(in ebpf.Instruction) string {
 	switch {
 	case in.Op == 0xe5:
 		return "isa-may-goto" // BPF_JMP | BPF_JCOND, Linux 6.9
+	case in.Op == 0x0d:
+		return "isa-gotox" // BPF_JMP | BPF_JA | BPF_X, indirect jump through a jump table, Linux 7.x
 	case in.Op == 0xbf && in.Off == 1:
 		return "isa-addr-space-cast" // BPF_MOV64_X with off 1, Linux 6.9
 	case in.Op&0x07 == 0x03 && in.Op&0xe0 == 0xc0 && (in.Imm == 0x100 || in.Imm == 0x110):

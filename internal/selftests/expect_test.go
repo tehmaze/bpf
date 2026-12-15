@@ -359,3 +359,105 @@ func TestSectionType(t *testing.T) {
 		}
 	}
 }
+
+func TestParseExpectCurrentForm(t *testing.T) {
+	t.Run("the counter prefix orders the tags", func(t *testing.T) {
+		// BTF order is not source order; the prefix is.
+		e := mustParse(t,
+			"comment:2:test_expect_msg=second",
+			"comment:10:test_expect_msg=tenth",
+			"comment:1:test_expect_msg=first",
+			"comment:3:test_expect_not_msg=never",
+		)
+		var raws []string
+		for _, m := range e.Priv.Msgs {
+			raws = append(raws, m.Raw)
+		}
+		if want := []string{"first", "second", "never", "tenth"}; !slices.Equal(raws, want) {
+			t.Errorf("messages %q, want %q (numeric, not lexical, order)", raws, want)
+		}
+		if !e.Priv.Msgs[2].Negative {
+			t.Error("__not_msg lost its sign")
+		}
+	})
+	t.Run("results, retval, flags and description", func(t *testing.T) {
+		e := mustParse(t,
+			"comment:0:test_description=desc: with a colon",
+			"comment:1:test_expect_failure",
+			"comment:2:test_expect_msg=R0 max value is outside",
+			"comment:3:test_expect_failure_unpriv",
+			"comment:4:test_prog_flags=BPF_F_ANY_ALIGNMENT",
+			"comment:5:test_retval=0xbadcafe",
+			"comment:6:test_log_level=2",
+		)
+		if e.Description != "desc: with a colon" || !e.Priv.Failure || !e.Unpriv.Failure || !e.RunPriv || !e.RunUnpriv {
+			t.Errorf("parsed %+v", e)
+		}
+		if len(e.Priv.Msgs) != 1 || e.Priv.Msgs[0].Raw != "R0 max value is outside" {
+			t.Errorf("messages %+v", e.Priv.Msgs)
+		}
+		if e.Flags != FlagAnyAlignment || e.Priv.Retval != PointerValue || e.LogLevel != 2 {
+			t.Errorf("flags %#x retval %#x log level %d", e.Flags, e.Priv.Retval, e.LogLevel)
+		}
+	})
+	t.Run("a message may contain equals signs and colons", func(t *testing.T) {
+		e := mustParse(t, "comment:1:test_expect_msg=r1=2: a=b")
+		if len(e.Priv.Msgs) != 1 || e.Priv.Msgs[0].Raw != "r1=2: a=b" {
+			t.Errorf("messages %+v", e.Priv.Msgs)
+		}
+	})
+	t.Run("regex, xlated and jited", func(t *testing.T) {
+		e := mustParse(t,
+			"comment:1:test_expect_msg=foo{{[0-9]+}}",
+			"comment:2:test_expect_xlated=0: r0 = 1",
+			"comment:3:test_expect_xlated=...",
+			"comment:4:test_expect_xlated=3: exit",
+			"comment:5:test_arch=X86_64",
+			"comment:6:test_jited=endbr64",
+			"comment:7:test_jited_unpriv=nop",
+		)
+		if !e.Priv.Msgs[0].IsRegex() {
+			t.Error("regex lost")
+		}
+		if len(e.Priv.Xlated) != 2 || e.Priv.Xlated[1].OnNextLine {
+			t.Errorf("xlated %+v", e.Priv.Xlated)
+		}
+		if len(e.Priv.Jited) != 1 || len(e.Unpriv.Jited) != 1 || e.Unpriv.Jited[0].Raw != "nop" || !e.RunUnpriv {
+			t.Errorf("jited priv %+v unpriv %+v", e.Priv.Jited, e.Unpriv.Jited)
+		}
+	})
+	t.Run("new tags", func(t *testing.T) {
+		e := mustParse(t,
+			"comment:1:test_arch=LOONGARCH",
+			"comment:2:test_btf_func_path=/f",
+			"comment:3:test_linear_size=0",
+			"comment:4:load_mode=no_jited",
+			"comment:5:test_caps_unpriv=39",
+			"comment:6:test_auxiliary_unpriv",
+		)
+		if !slices.Equal(e.Arch, []string{"LOONGARCH"}) || e.BTFFuncPath != "/f" || !e.HasLinearSize || e.LinearSize != 0 || e.Load != LoadNoJITed {
+			t.Errorf("parsed %+v", e)
+		}
+		if e.Unpriv.Caps != 1<<39 || !e.Auxiliary || e.RunPriv {
+			t.Errorf("caps %#x auxiliary %v priv %v", e.Unpriv.Caps, e.Auxiliary, e.RunPriv)
+		}
+	})
+	t.Run("an unknown tag is listed without its counter", func(t *testing.T) {
+		e := mustParse(t, "comment:1:test_something_new=1")
+		if !slices.Equal(e.Unrecognised, []string{"comment:test_something_new=1"}) {
+			t.Errorf("Unrecognised = %q", e.Unrecognised)
+		}
+	})
+	t.Run("errors keep the original tag", func(t *testing.T) {
+		_, err := ParseExpect([]string{"comment:4:test_retval=oops"})
+		if err == nil || !strings.Contains(err.Error(), "comment:4:test_retval=oops") {
+			t.Errorf("error = %v", err)
+		}
+	})
+	t.Run("both forms in one list", func(t *testing.T) {
+		e := mustParse(t, "comment:test_expect_failure", "comment:5:test_retval=3")
+		if !e.Priv.Failure || e.Priv.Retval != 3 {
+			t.Errorf("parsed %+v", e.Priv)
+		}
+	})
+}

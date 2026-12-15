@@ -131,4 +131,23 @@ int callback_user(void *ctx)
 	return 0;
 }
 
+/* A jump table whose only entry is before this function: libbpf refuses it. */
+SEC("socket")
+__naked void jt_bad(void)
+{
+	asm volatile("					\
+	.pushsection .jumptables,\"\",@progbits;	\
+jt_bad_tab:						\
+	.quad 0;					\
+	.size jt_bad_tab, 8;				\
+	.global jt_bad_tab;				\
+	.popsection;					\
+	r0 = jt_bad_tab ll;				\
+	r0 = *(u64 *)(r0 + 0);				\
+	.byte 0x0d, 0, 0, 0, 0, 0, 0, 0;		\
+	r0 = 0;						\
+	exit;						\
+"	::: "r0");
+}
+
 char _license[] SEC("license") = "GPL";

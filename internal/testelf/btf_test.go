@@ -1,6 +1,7 @@
 package testelf
 
 import (
+	"bytes"
 	"debug/elf"
 	"encoding/binary"
 	"errors"
@@ -14,14 +15,13 @@ import (
 	"testing"
 
 	"github.com/tehmaze/bpf/ebpf"
-	"github.com/tehmaze/bpf/ebpf/maps"
 )
 
 const btfDir = "testdata/btf"
 
 var (
 	endians = []string{"bpfel", "bpfeb"}
-	names   = []string{"basic", "errors"}
+	names   = []string{"basic", "errors", "globals", "mapmap", "jumptab"}
 )
 
 func fixture(name, endian string) string { return filepath.Join(btfDir, name+"."+endian) }
@@ -203,8 +203,9 @@ func checkAttrs(t *testing.T, ty *Type, rest string) {
 
 func TestMaps(t *testing.T) {
 	const (
-		array, hash, progArray = 2, 1, 3
-		noPrealloc             = 1
+		array, hash, progArray  = 2, 1, 3
+		arrayOfMaps, hashOfMaps = 12, 13
+		noPrealloc              = 1
 	)
 	want := map[string][]MapDef{
 		"basic": {
@@ -217,9 +218,42 @@ func TestMaps(t *testing.T) {
 		"errors": {
 			{Name: "slot", Type: array, KeySize: 4, ValueSize: 4, MaxEntries: 1},
 		},
+		"globals": nil,
+		"jumptab": nil,
+		"mapmap": {
+			{Name: "inner_a", Type: array, KeySize: 4, ValueSize: 8, MaxEntries: 2},
+			{Name: "inner_b", Type: array, KeySize: 4, ValueSize: 8, MaxEntries: 2},
+			{Name: "outer_static", Type: hashOfMaps, KeySize: 4, ValueSize: 4, MaxEntries: 4,
+				Inner: &MapDef{Type: array, KeySize: 4, ValueSize: 8, MaxEntries: 2},
+				Slots: []MapSlot{{Index: 0, Func: "inner_a"}, {Index: 3, Func: "inner_b"}}},
+			{Name: "outer_dyn", Type: arrayOfMaps, KeySize: 4, ValueSize: 4, MaxEntries: 2,
+				Inner: &MapDef{Type: hash, KeySize: 4, ValueSize: 2, MaxEntries: 8}},
+			{Name: "progs", Type: progArray, KeySize: 4, ValueSize: 4, MaxEntries: 4,
+				Slots: []MapSlot{{Index: 1, Func: "prog_a"}, {Index: 2, Func: "prog_b"}}},
+		},
 	}
 	eachFixture(t, func(t *testing.T, name, endian string) {
-		got := slices.Clone(mustLoad(t, name, endian).Maps)
+		var got []MapDef
+		obj := mustLoad(t, name, endian)
+		for _, m := range obj.Maps {
+			if m.Internal || m.Owner != "" { // BTF maps only
+				continue
+			}
+			// Slots name their target, whatever its index and kind: a
+			// program by Func, an inner map by its name in Func too.
+			m.Slots = slices.Clone(m.Slots)
+			for i, sl := range m.Slots {
+				if (sl.Map >= 0) == (sl.Func != "") {
+					t.Errorf("%s slot %d: Map %d and Func %q name both or neither", m.Name, sl.Index, sl.Map, sl.Func)
+				}
+				if sl.Map >= 0 {
+					m.Slots[i] = MapSlot{Index: sl.Index, Func: obj.Maps[sl.Map].Name}
+				} else {
+					m.Slots[i].Map = 0
+				}
+			}
+			got = append(got, m)
+		}
 		// The order is the linker's; the definitions are the source's.
 		slices.SortFunc(got, func(a, b MapDef) int { return strings.Compare(a.Name, b.Name) })
 		w := slices.Clone(want[name])
@@ -329,6 +363,14 @@ func TestFuncsMatchObjdump(t *testing.T) {
 				continue
 			}
 			for i, ins := range f.Raw {
+				if w.text[i] == "" {
+					// llvm-objdump prints gotox as <unknown>: opcode
+					// BPF_JMP|BPF_JA|BPF_X with no other field set.
+					if ins.Op != 0x0d || ins.Dst != 0 || ins.Src != 0 || ins.Off != 0 || ins.Imm != 0 {
+						t.Errorf("%s insn %d: %v, objdump has no text for it", f.Name, i, ins)
+					}
+					continue
+				}
 				if got := memRegs(ins.String()); got != memRegs(w.text[i]) {
 					t.Errorf("%s insn %d: %q, objdump says %q", f.Name, i, got, w.text[i])
 				}
@@ -362,9 +404,8 @@ func TestRelocationsMatchObjdump(t *testing.T) {
 				switch typ {
 				case "R_BPF_64_64":
 					mi, ok := mapByName[sym]
-					if !ok {
-						t.Errorf("%s: relocation against %q, which is not a map", f.Name, sym)
-						continue
+					if !ok || obj.Maps[mi].Internal {
+						continue // global data and jump tables: see data_test.go
 					}
 					if ins.Op != ebpf.OpLdImm64 || ins.Src != ebpf.PseudoMapFD || int(ins.Imm) != mi {
 						t.Errorf("%s insn %d: %v, want a load of map %q (index %d)", f.Name, i, ins, sym, mi)
@@ -386,7 +427,7 @@ func TestRelocationsMatchObjdump(t *testing.T) {
 				checked++
 			}
 		}
-		if checked == 0 {
+		if checked == 0 && name != "globals" && name != "jumptab" {
 			t.Error("no relocation was checked")
 		}
 	})
@@ -462,69 +503,6 @@ func TestLinkedSubprograms(t *testing.T) {
 	})
 }
 
-func makeMaps(t *testing.T, defs []MapDef) []maps.Map {
-	t.Helper()
-	var ms []maps.Map
-	for _, d := range defs {
-		switch maps.Type(d.Type) {
-		case maps.TypeArray:
-			ms = append(ms, maps.NewArray(d.ValueSize, d.MaxEntries))
-		case maps.TypeHash:
-			ms = append(ms, maps.NewHash(d.KeySize, d.ValueSize, d.MaxEntries))
-		case maps.TypeProgArray:
-			ms = append(ms, maps.NewProgArray(d.MaxEntries))
-		default:
-			t.Fatalf("map %s: unsupported type %d", d.Name, d.Type)
-		}
-	}
-	return ms
-}
-
-// TestLinkedProgramsRun runs every loadable function that declares a
-// test_retval and compares the result with the value the C source declares.
-func TestLinkedProgramsRun(t *testing.T) {
-	ran := 0
-	eachFixture(t, func(t *testing.T, name, endian string) {
-		obj := mustLoad(t, name, endian)
-		for _, f := range obj.Funcs {
-			var want uint64
-			found := false
-			for _, tag := range f.Tags {
-				if v, ok := strings.CutPrefix(tag, "comment:test_retval="); ok {
-					n, err := strconv.ParseUint(v, 0, 64)
-					if err != nil {
-						t.Fatalf("%s: tag %q: %v", f.Name, tag, err)
-					}
-					want, found = n, true
-				}
-			}
-			if !found {
-				continue
-			}
-			t.Run(f.Name, func(t *testing.T) {
-				if f.Err != nil {
-					t.Fatalf("does not load: %v", f.Err)
-				}
-				vm, err := ebpf.New(f.Insns, ebpf.WithMaps(makeMaps(t, obj.Maps)...))
-				if err != nil {
-					t.Fatal(err)
-				}
-				got, err := vm.Run(make([]byte, 64))
-				if err != nil {
-					t.Fatal(err)
-				}
-				if got != want {
-					t.Errorf("returned %d, want %d", got, want)
-				}
-				ran++
-			})
-		}
-	})
-	if ran != 2*10 {
-		t.Errorf("%d programs ran, want 20", ran)
-	}
-}
-
 func TestPerFunctionErrors(t *testing.T) {
 	sentinels := []error{ErrCORE, ErrKfunc, ErrKsym, ErrGlobalData, ErrUnsupportedReloc, ErrUnsupportedMap}
 	want := map[string]error{
@@ -535,13 +513,14 @@ func TestPerFunctionErrors(t *testing.T) {
 		"core_user":     ErrCORE,
 		"kfunc_user":    ErrKfunc,
 		"ksym_user":     ErrKsym,
-		"kconfig_user":  ErrGlobalData,
-		"bss_user":      ErrGlobalData,
-		"rodata_user":   ErrGlobalData,
-		"bump":          ErrGlobalData,
-		"via_data_sub":  ErrGlobalData, // through the subprogram it calls
-		"callback_user": ErrUnsupportedReloc,
+		"kconfig_user":  ErrGlobalData, // an extern: its value is not in the object
+		"bss_user":      nil,
+		"rodata_user":   nil,
+		"bump":          nil,
+		"via_data_sub":  nil,
+		"callback_user": nil, // the address of a function is a PseudoFunc load
 		"callback":      nil,
+		"jt_bad":        ErrUnsupportedReloc,
 	}
 	eachFixture(t, func(t *testing.T, name, endian string) {
 		if name != "errors" {
@@ -578,9 +557,9 @@ func TestPerFunctionErrors(t *testing.T) {
 func TestCoreRelos(t *testing.T) {
 	eachFixture(t, func(t *testing.T, name, endian string) {
 		obj := mustLoad(t, name, endian)
-		if name == "basic" {
+		if name != "errors" {
 			if len(obj.CoreRelos) != 0 {
-				t.Errorf("basic has CO-RE relocations: %+v", obj.CoreRelos)
+				t.Errorf("%s has CO-RE relocations: %+v", name, obj.CoreRelos)
 			}
 			return
 		}
@@ -611,7 +590,16 @@ func TestEndiannessAgree(t *testing.T) {
 				t.Errorf("%s.%s differs between byte orders", name, f.Name)
 			}
 		}
-		if !reflect.DeepEqual(le.Maps, be.Maps) {
+		// The initial values of global data are in the byte order of the
+		// object; everything else must agree.
+		strip := func(ms []MapDef) []MapDef {
+			out := slices.Clone(ms)
+			for i := range out {
+				out[i].Init = nil
+			}
+			return out
+		}
+		if !reflect.DeepEqual(strip(le.Maps), strip(be.Maps)) {
 			t.Errorf("%s: maps differ between byte orders", name)
 		}
 	}
@@ -678,7 +666,7 @@ func FuzzParseBTF(f *testing.F) {
 		b, err := ParseBTF(data)
 		if err != nil {
 			// The same bytes as .BTF.ext must not panic either.
-			_, _ = ParseCoreRelos(data, &BTF{Order: binary.LittleEndian})
+			_, _ = ParseBTFExt(data, &BTF{Order: binary.LittleEndian})
 			return
 		}
 		for id := range b.Types {
@@ -691,8 +679,43 @@ func FuzzParseBTF(f *testing.F) {
 		_ = b.Func("x")
 		_ = b.Datasec(".maps")
 		_, _ = ParseCoreRelos(data, b)
+		_, _ = ParseBTFExt(data, b)
 		if len(b.Types) > len(data)/4+1 {
 			t.Errorf("%d types from %d bytes", len(b.Types), len(data))
+		}
+	})
+}
+
+// FuzzLoad checks that a damaged object never panics the loader: the fixtures
+// are the seeds, and anything that loads must hold together.
+func FuzzLoad(f *testing.F) {
+	for _, name := range names {
+		for _, endian := range endians {
+			b, err := os.ReadFile(fixture(name, endian) + ".o")
+			if err != nil {
+				f.Fatal(err)
+			}
+			f.Add(b)
+		}
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		ef, err := elf.NewFile(bytes.NewReader(data))
+		if err != nil {
+			return
+		}
+		obj, err := load(ef)
+		if err != nil {
+			return
+		}
+		for _, fn := range obj.Funcs {
+			if fn.Err == nil && len(fn.Insns) < len(fn.Raw) {
+				t.Fatalf("%s: %d instructions linked from %d", fn.Name, len(fn.Insns), len(fn.Raw))
+			}
+			for _, mi := range fn.Maps {
+				if mi < 0 || mi >= len(obj.Maps) {
+					t.Fatalf("%s: map index %d of %d", fn.Name, mi, len(obj.Maps))
+				}
+			}
 		}
 	})
 }

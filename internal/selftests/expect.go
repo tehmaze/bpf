@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -194,6 +195,16 @@ type Expect struct {
 	// BTFPath is the __btf_path, "" when absent.
 	BTFPath string
 
+	// BTFFuncPath is the __btf_func_path (Linux 7.x), "" when absent.
+	BTFFuncPath string
+
+	// LinearSize is the __linear_size (Linux 7.x): the size of the linear
+	// area of a non-linear skb, 0 for a linear one. HasLinearSize says the
+	// tag was given; test_loader only accepts it for sched_act, sched_cls
+	// and cgroup_skb programs.
+	LinearSize    int
+	HasLinearSize bool
+
 	// Arch are the architectures of the __arch_* tags, spelled as the tags
 	// do ("X86_64", "ARM64", "RISCV64", "s390x"). Empty means every
 	// architecture.
@@ -262,18 +273,27 @@ const (
 	tagArch          = "comment:test_arch="
 	tagBTFPath       = "comment:test_btf_path="
 	tagCapsUnpriv    = "comment:test_caps_unpriv="
+	tagBTFFuncPath   = "comment:test_btf_func_path="
+	tagLinearSize    = "comment:test_linear_size="
 	tagLoadMode      = "comment:load_mode="
 	tagCommentFamily = "comment:"
 )
 
-// dynamicValue returns the text after the counter in a tag of the form
-// "<prefix><counter>=<text>". The compiler drops a repeated decl tag, so the
-// selftests make each message tag unique with a counter.
-func dynamicValue(tag, prefix string) (string, bool) {
+// dynamicValue returns the text of a message tag. In the form of Linux 6.x,
+// "<prefix><counter>=<text>", it skips the counter, which the selftests add
+// because the compiler drops a repeated decl tag. In the form of Linux 7.x
+// (current is true) the tag has been stripped of its "comment:<N>:" prefix,
+// which makes it unique, and the text follows the prefix.
+func dynamicValue(tag, prefix string, current bool) (string, bool) {
 	if !strings.HasPrefix(tag, prefix) {
 		return "", false
 	}
 	rest := tag[len(prefix):]
+	if current {
+		// Linux 7.x: the order comes from the "comment:<N>:" prefix, so
+		// the text follows the "=" directly.
+		return rest, true
+	}
 	i := strings.IndexByte(rest, '=')
 	if i < 0 {
 		return "", false
@@ -363,10 +383,13 @@ var dynTags = []dynTag{
 
 // specParser is the state of one ParseExpect call.
 type specParser struct {
-	e          Expect
-	mode       [2]bool // modes selected by tags: privileged, unprivileged
-	unprivRes  bool    // an unprivileged __success or __failure was given
-	unprivRet  bool    // an unprivileged __retval was given
+	e         Expect
+	mode      [2]bool // modes selected by tags: privileged, unprivileged
+	unprivRes bool    // an unprivileged __success or __failure was given
+	unprivRet bool    // an unprivileged __retval was given
+
+	// current is true while parsing a tag of the Linux 7.x form.
+	current    bool
 	archSeen   bool
 	collectJit bool
 
@@ -396,7 +419,7 @@ func (p *specParser) disasm(list *[]Msg, raw string) error {
 
 func (p *specParser) dynamic(tag string) (handled bool, err error) {
 	for _, d := range dynTags {
-		raw, ok := dynamicValue(tag, d.prefix)
+		raw, ok := dynamicValue(tag, d.prefix, p.current)
 		if !ok {
 			continue
 		}
@@ -490,7 +513,7 @@ func (p *specParser) tag(tag string) error {
 	case strings.HasPrefix(tag, tagArch):
 		arch := tag[len(tagArch):]
 		switch arch {
-		case "X86_64", "ARM64", "RISCV64", "s390x":
+		case "X86_64", "ARM64", "RISCV64", "s390x", "LOONGARCH":
 		default:
 			return fmt.Errorf("bad arch spec %q", arch)
 		}
@@ -500,6 +523,12 @@ func (p *specParser) tag(tag string) error {
 		p.follows[&e.Priv.Jited], p.follows[&e.Unpriv.Jited] = true, true
 	case strings.HasPrefix(tag, tagBTFPath):
 		e.BTFPath = tag[len(tagBTFPath):]
+	case strings.HasPrefix(tag, tagBTFFuncPath):
+		e.BTFFuncPath = tag[len(tagBTFFuncPath):]
+	case strings.HasPrefix(tag, tagLinearSize):
+		var n int32
+		n, err = parseInt(tag[len(tagLinearSize):])
+		e.LinearSize, e.HasLinearSize = int(n), true
 	case strings.HasPrefix(tag, tagCapsUnpriv):
 		e.Unpriv.Caps, err = parseCaps(tag[len(tagCapsUnpriv):])
 		p.mode[1] = true
@@ -518,23 +547,57 @@ func (p *specParser) tag(tag string) error {
 	return err
 }
 
+// orderedTag is a tag with its position resolved.
+type orderedTag struct {
+	n       int    // the counter of a Linux 7.x tag, -1 for the 6.x form
+	tag     string // "comment:" and the rest, without the counter
+	orig    string
+	current bool
+}
+
+// orderTags returns the tags in the order test_loader processes them. Linux
+// 7.x writes tags as "comment:<N>:<text>" and sorts them by N, because the
+// compiler does not keep the order of the attributes; the form of 6.x,
+// "comment:<text>", relies on BTF order and is kept as it is. Tags outside
+// the "comment:" family are dropped, and so are tags whose "comment:<N>:"
+// prefix is malformed.
+func orderTags(tags []string) []orderedTag {
+	var out []orderedTag
+	for _, t := range tags {
+		rest, ok := strings.CutPrefix(t, tagCommentFamily)
+		if !ok {
+			continue
+		}
+		if i := strings.IndexByte(rest, ':'); i > 0 {
+			if n, err := strconv.Atoi(rest[:i]); err == nil && n >= 0 {
+				out = append(out, orderedTag{n, tagCommentFamily + rest[i+1:], t, true})
+				continue
+			}
+		}
+		out = append(out, orderedTag{-1, t, t, false})
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].n < out[j].n })
+	return out
+}
+
 // ParseExpect derives the expectations of a program from the strings of the
 // BTF decl tags on its function, in BTF order, following parse_test_spec of
 // test_loader.c. Tags outside the "comment:" family are ignored. An
 // unparsable value or pattern is an error, which makes test_loader skip the
 // program (it is not a test).
 //
-// Message tags are only understood in the form the selftests' macros
-// produce, "<prefix><counter>=<text>"; a tag without the counter is listed in
-// Expect.Unrecognised, as test_loader ignores it.
+// Two encodings are understood. Linux 7.x writes "comment:<N>:<tag>" and is
+// processed in the order of N, with the message text directly after the "=".
+// Linux 6.x writes "comment:<tag>" in BTF order, with a counter inside message
+// tags ("comment:test_expect_msg=<counter>=<text>"); a 6.x message tag
+// without the counter is listed in Expect.Unrecognised, as that test_loader
+// ignored it.
 func ParseExpect(tags []string) (*Expect, error) {
 	p := specParser{follows: map[*[]Msg]bool{}}
-	for _, tag := range tags {
-		if !strings.HasPrefix(tag, tagCommentFamily) {
-			continue
-		}
-		if err := p.tag(tag); err != nil {
-			return nil, fmt.Errorf("tag %q: %w", tag, err)
+	for _, it := range orderTags(tags) {
+		p.current = it.current
+		if err := p.tag(it.tag); err != nil {
+			return nil, fmt.Errorf("tag %q: %w", it.orig, err)
 		}
 	}
 	e := &p.e

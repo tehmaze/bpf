@@ -3,6 +3,7 @@ package selftests
 import (
 	"encoding/binary"
 	"fmt"
+	"strings"
 
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/internal/testelf"
@@ -54,12 +55,31 @@ func BuildMaps(defs []testelf.MapDef) (built []maps.Map, notes []string) {
 	built = make([]maps.Map, len(defs))
 	for i, d := range defs {
 		m, note := buildMap(d)
+		if init := initialValue(m, d); init != "" {
+			note = strings.TrimPrefix(note+"; "+init, "; ")
+		}
 		built[i] = m
 		if note != "" {
 			notes = append(notes, fmt.Sprintf("map %d (%s): type %d: %s", i, d.Name, d.Type, note))
 		}
 	}
 	return built, notes
+}
+
+// initialValue stores the initial contents of a global data map (.data,
+// .rodata), as libbpf does before loading, and returns a note when they do not
+// fit the map that was built.
+func initialValue(m maps.Map, d testelf.MapDef) string {
+	if !d.Internal || len(d.Init) == 0 {
+		return ""
+	}
+	if uint32(len(d.Init)) != m.ValueSize() {
+		return "initial value does not fit, left zero"
+	}
+	if err := m.Update(make([]byte, 4), d.Init, maps.UpdateAny); err != nil {
+		return "initial value not stored: " + err.Error()
+	}
+	return ""
 }
 
 func buildMap(d testelf.MapDef) (m maps.Map, note string) {
@@ -125,4 +145,29 @@ func Seed(c *Case, built []maps.Map) error {
 		return built[i].Update(make([]byte, built[i].KeySize()), val, maps.UpdateAny)
 	}
 	return fmt.Errorf("seed: map %s not found in %s", name, c.File)
+}
+
+// SeedValue returns what [Seed] writes, for a runner that fills real kernel
+// maps: the index in c.Maps of the array map to seed and the value for key 0
+// (a zeroed struct test_val of the map's value size with index = 28 and
+// foo[6] = 0xabcdef12). ok is false for objects that need no seeding, or when
+// the map is missing or too small for the struct.
+func SeedValue(c *Case) (index int, value []byte, ok bool) {
+	name, found := preExecution[c.File]
+	if !found {
+		return 0, nil, false
+	}
+	for i, d := range c.Maps {
+		if d.Name != name {
+			continue
+		}
+		if d.ValueSize < 32 {
+			return 0, nil, false
+		}
+		val := make([]byte, d.ValueSize)
+		binary.LittleEndian.PutUint32(val[0:], 28)
+		binary.LittleEndian.PutUint32(val[4+6*4:], 0xabcdef12)
+		return i, val, true
+	}
+	return 0, nil, false
 }

@@ -1,0 +1,94 @@
+[1] PTR '(anon)' type_id=3
+[2] INT 'int' size=4 bits_offset=0 nr_bits=32 encoding=SIGNED
+[3] ARRAY '(anon)' type_id=2 index_type_id=4 nr_elems=2
+[4] INT '__ARRAY_SIZE_TYPE__' size=4 bits_offset=0 nr_bits=32 encoding=(none)
+[5] PTR '(anon)' type_id=6
+[6] TYPEDEF '__u32' type_id=7
+[7] INT 'unsigned int' size=4 bits_offset=0 nr_bits=32 encoding=(none)
+[8] PTR '(anon)' type_id=9
+[9] TYPEDEF '__u64' type_id=10
+[10] INT 'unsigned long long' size=8 bits_offset=0 nr_bits=64 encoding=(none)
+[11] STRUCT '(anon)' size=32 vlen=4
+	'type' type_id=1 bits_offset=0
+	'max_entries' type_id=1 bits_offset=64
+	'key' type_id=5 bits_offset=128
+	'value' type_id=8 bits_offset=192
+[12] VAR 'inner_a' type_id=11, linkage=global
+[13] VAR 'inner_b' type_id=11, linkage=global
+[14] PTR '(anon)' type_id=15
+[15] ARRAY '(anon)' type_id=2 index_type_id=4 nr_elems=13
+[16] PTR '(anon)' type_id=17
+[17] ARRAY '(anon)' type_id=2 index_type_id=4 nr_elems=4
+[18] PTR '(anon)' type_id=11
+[19] ARRAY '(anon)' type_id=18 index_type_id=4 nr_elems=0
+[20] STRUCT '(anon)' size=24 vlen=4
+	'type' type_id=14 bits_offset=0
+	'max_entries' type_id=16 bits_offset=64
+	'key_size' type_id=16 bits_offset=128
+	'values' type_id=19 bits_offset=192
+[21] VAR 'outer_static' type_id=20, linkage=global
+[22] PTR '(anon)' type_id=23
+[23] ARRAY '(anon)' type_id=2 index_type_id=4 nr_elems=3
+[24] PTR '(anon)' type_id=25
+[25] FUNC_PROTO '(anon)' ret_type_id=2 vlen=1
+	'(anon)' type_id=26
+[26] PTR '(anon)' type_id=0
+[27] ARRAY '(anon)' type_id=24 index_type_id=4 nr_elems=0
+[28] STRUCT '(anon)' size=24 vlen=4
+	'type' type_id=22 bits_offset=0
+	'max_entries' type_id=16 bits_offset=64
+	'key_size' type_id=16 bits_offset=128
+	'values' type_id=27 bits_offset=192
+[29] VAR 'progs' type_id=28, linkage=global
+[30] PTR '(anon)' type_id=31
+[31] ARRAY '(anon)' type_id=2 index_type_id=4 nr_elems=12
+[32] PTR '(anon)' type_id=33
+[33] STRUCT '(anon)' size=32 vlen=4
+	'type' type_id=34 bits_offset=0
+	'max_entries' type_id=36 bits_offset=64
+	'key' type_id=5 bits_offset=128
+	'value' type_id=38 bits_offset=192
+[34] PTR '(anon)' type_id=35
+[35] ARRAY '(anon)' type_id=2 index_type_id=4 nr_elems=1
+[36] PTR '(anon)' type_id=37
+[37] ARRAY '(anon)' type_id=2 index_type_id=4 nr_elems=8
+[38] PTR '(anon)' type_id=39
+[39] TYPEDEF '__u16' type_id=40
+[40] INT 'unsigned short' size=2 bits_offset=0 nr_bits=16 encoding=(none)
+[41] ARRAY '(anon)' type_id=32 index_type_id=4 nr_elems=0
+[42] STRUCT '(anon)' size=32 vlen=5
+	'type' type_id=30 bits_offset=0
+	'max_entries' type_id=1 bits_offset=64
+	'key' type_id=5 bits_offset=128
+	'value' type_id=5 bits_offset=192
+	'values' type_id=41 bits_offset=256
+[43] VAR 'outer_dyn' type_id=42, linkage=global
+[44] FUNC_PROTO '(anon)' ret_type_id=2 vlen=1
+	'ctx' type_id=26
+[45] FUNC 'prog_a' type_id=44 linkage=global
+[46] DECL_TAG 'comment:test_expect_success' type_id=45 component_idx=-1
+[47] DECL_TAG 'comment:test_retval=11' type_id=45 component_idx=-1
+[48] FUNC_PROTO '(anon)' ret_type_id=2 vlen=1
+	'ctx' type_id=26
+[49] FUNC 'prog_b' type_id=48 linkage=global
+[50] DECL_TAG 'comment:test_expect_success' type_id=49 component_idx=-1
+[51] DECL_TAG 'comment:test_retval=22' type_id=49 component_idx=-1
+[52] FUNC_PROTO '(anon)' ret_type_id=2 vlen=1
+	'ctx' type_id=26
+[53] FUNC 'tail' type_id=52 linkage=global
+[54] DECL_TAG 'comment:test_expect_success' type_id=53 component_idx=-1
+[55] DECL_TAG 'comment:test_retval=22' type_id=53 component_idx=-1
+[56] FUNC_PROTO '(anon)' ret_type_id=2 vlen=1
+	'ctx' type_id=26
+[57] FUNC 'lookup_outer' type_id=56 linkage=global
+[58] INT 'char' size=1 bits_offset=0 nr_bits=8 encoding=SIGNED
+[59] ARRAY '(anon)' type_id=58 index_type_id=4 nr_elems=4
+[60] VAR '_license' type_id=59, linkage=global
+[61] DATASEC '.maps' size=0 vlen=5
+	type_id=12 offset=0 size=32 (VAR 'inner_a')
+	type_id=13 offset=0 size=32 (VAR 'inner_b')
+	type_id=21 offset=0 size=56 (VAR 'outer_static')
+	type_id=29 offset=0 size=48 (VAR 'progs')
+	type_id=43 offset=0 size=32 (VAR 'outer_dyn')
+[62] DATASEC 'license' size=0 vlen=1
+	type_id=60 offset=0 size=4 (VAR '_license')

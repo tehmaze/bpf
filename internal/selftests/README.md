@@ -28,13 +28,13 @@ same on macOS and on GitHub's Ubuntu runners.
 
 Inside the container the script:
 
-1. Fetches Linux v6.18 (commit `7d0a66e4bb9081d75c82ec4957c50034cb0ea449`)
+1. Fetches Linux v7.3 (commit `c03c1a14507dfaf8b856c2608f9ac216021fc222`)
    with a shallow, blob-filtered, sparse git fetch of only the paths it needs,
    and checks the commit hash. The checkout is cached in `OUTDIR/src`, so
    reruns do not fetch again.
 2. Installs libbpf's headers, including the generated `bpf_helper_defs.h`, with
    the libbpf Makefile (`install_headers`).
-3. Generates `vmlinux.h` from the BTF of the Linux 6.18 kernel image pinned in
+3. Generates `vmlinux.h` from the BTF of the Linux 7.3 kernel image pinned in
    `internal/vmrun/kernels.txt` (ghcr.io/cilium/ci-kernels, linux/amd64). The
    image is read straight from the registry and checked against its digest.
    The kernel is unpacked with the kernel's own `scripts/extract-vmlinux` and
@@ -42,15 +42,18 @@ Inside the container the script:
 4. Compiles every `progs/verifier_*.c` separately with the flags of the
    default `test_progs` runner in the selftests Makefile: `-O2 --target=bpfel
    -mcpu=v3 -DENABLE_ATOMICS_TESTS -D__TARGET_ARCH_x86` and the rest of
-   `BPF_CFLAGS`, plus clang's system include paths as `-idirafter`. A file that
-   fails to compile is recorded and does not stop the run.
+   `BPF_CFLAGS` (v7.3 adds `-fms-extensions`, which `vmlinux.h` needs, and the
+   `tools/include` and `libarena/include` include paths), plus clang's system
+   include paths as `-idirafter`. A file that fails to compile is recorded and
+   does not stop the run. The Debian clang 19.1.7 and bpftool 7.5.0 in the
+   image are new enough for v7.3.
 
 The output is reproducible: two runs give byte-identical objects. Debug info
 uses a fixed path prefix, and nothing in the output carries a timestamp.
 
 Environment overrides: `SELFTESTS_PLATFORM` (docker platform, default
 `linux/amd64`), `SELFTESTS_KERNEL` (kernel series for vmlinux BTF, default
-`6.18`), `SELFTESTS_KERNELS_TXT` and `SELFTESTS_JOBS`.
+`7.3`), `SELFTESTS_KERNELS_TXT` and `SELFTESTS_JOBS`.
 
 ## Outputs
 
@@ -65,8 +68,8 @@ All paths are relative to `OUTDIR`.
 | `work/` | Generated headers (`work/include`), the vmlinux cache and per-file compiler logs (`work/logs`). |
 
 Because `vmlinux.h` comes from the kernel image in `kernels.txt`, which is a
-stable 6.18.y release, a stable change to a kfunc signature can make a file
-fail against the v6.18 selftests. Such failures show up in `BUILD.txt`.
+stable 7.3.y release, a stable change to a kfunc signature can make a file
+fail against the v7.3 selftests. Such failures show up in `BUILD.txt`.
 
 ## Reading the corpus from Go
 
@@ -103,3 +106,20 @@ unregistered helper hides. A case that expects a return value is then run the
 way `do_prog_test_run` does it, with a 64-byte zeroed packet; the interpreter
 has no per-program-type context, so a fault through the context pointer is
 reported as `needs-ctx`. Each disagreement carries a category and a detail.
+
+## Make targets
+
+From the repository root:
+
+```
+make corpus        # build.sh into $(SELFTESTS_CACHE), then stage the objects in build/selftests
+make corpus-test   # BPF_SELFTESTS_DIR=build/selftests go test -run TestCorpus -v ./internal/selftests/
+```
+
+`SELFTESTS_CACHE` defaults to `~/.cache/bpf-selftests/v7.3` and holds the
+whole `OUTDIR` described above (`src/` and `work/` included), so removing
+`build/` does not force a refetch. `make corpus` copies only `*.bpf.o`,
+`BUILD.txt` and `SOURCES.txt` to `build/selftests`, replacing what was there,
+and `build/` is ignored by git. The loadcheck targets mount `build/selftests`
+in the guest when it exists. `SELFTESTS_RESULTS=/abs/file make corpus-test`
+writes the JSON lines. The loadcheck workflow builds and tests the corpus in CI.

@@ -11,23 +11,24 @@
 #
 # Environment overrides:
 #   SELFTESTS_PLATFORM   docker platform for the image (default linux/amd64)
-#   SELFTESTS_KERNEL     kernel series to take vmlinux BTF from (default 6.18)
+#   SELFTESTS_KERNEL     kernel series to take vmlinux BTF from (default 7.3)
 #   SELFTESTS_KERNELS_TXT path to the pinned kernel list
 #   SELFTESTS_JOBS       parallel compiles (default: number of CPUs)
 # shellcheck disable=SC2153
 set -eu
 
-# Pinned upstream source: Linux v6.18.
+# Pinned upstream source: Linux v7.3.
 LINUX_URL=https://github.com/torvalds/linux.git
-LINUX_TAG=v6.18
-LINUX_COMMIT=7d0a66e4bb9081d75c82ec4957c50034cb0ea449
+LINUX_TAG=v7.3
+LINUX_COMMIT=c03c1a14507dfaf8b856c2608f9ac216021fc222
 
 # Flags follow tools/testing/selftests/bpf/Makefile at that commit, for the
 # default test_progs runner: BPF_CFLAGS + CLANG_CFLAGS + -DENABLE_ATOMICS_TESTS,
 # built with CLANG_BPF_BUILD_RULE (-O2 --target=bpfel -mcpu=v3). The no_alu32
 # runner uses -mcpu=v2 and the cpuv4 runner -mcpu=v4; neither is built here.
 BPF_FLAGS_FIXED="-g -Wall -Werror -D__TARGET_ARCH_x86 -mlittle-endian \
- -std=gnu11 -fno-strict-aliasing -Wno-compare-distinct-pointer-types \
+ -std=gnu11 -fno-strict-aliasing -Wno-microsoft-anon-tag -fms-extensions \
+ -Wno-compare-distinct-pointer-types -Wno-initializer-overrides \
  -DENABLE_ATOMICS_TESTS -O2 --target=bpfel -mcpu=v3"
 
 here=$(CDPATH="" cd -- "$(dirname -- "$0")" && pwd)
@@ -59,7 +60,7 @@ if [ "${1:-}" != "__inner" ]; then
 	mkdir -p -- "$1"
 	out=$(CDPATH="" cd -- "$1" && pwd)
 	platform=${SELFTESTS_PLATFORM:-linux/amd64}
-	series=${SELFTESTS_KERNEL:-6.18}
+	series=${SELFTESTS_KERNEL:-7.3}
 	kernels=${SELFTESTS_KERNELS_TXT:-$here/../vmrun/kernels.txt}
 
 	pin=$(awk -v s="$series" '$1 == s { print $2, $3 }' "$kernels")
@@ -97,7 +98,9 @@ log() { echo "selftests: $*" >&2; }
 fetch_source() {
 	if [ -d "$SRC/.git" ] &&
 		[ "$(git -C "$SRC" rev-parse HEAD 2>/dev/null || true)" = "$LINUX_COMMIT" ] &&
-		[ -f "$BPFDIR/progs/verifier_and.c" ]; then
+		[ -f "$BPFDIR/progs/verifier_and.c" ] &&
+		[ -d "$BPFDIR/libarena/include" ] &&
+		[ -f "$BPFDIR/test_kmods/bpf_testmod_kfunc.h" ]; then
 		log "source cached at $LINUX_COMMIT"
 		return
 	fi
@@ -114,6 +117,8 @@ fetch_source() {
 		/tools/build/ /tools/scripts/ /tools/lib/bpf/ /tools/include/ \
 		'/tools/arch/*/include/' \
 		/tools/testing/selftests/bpf/progs/ \
+		/tools/testing/selftests/bpf/libarena/include/ \
+		'/tools/testing/selftests/bpf/test_kmods/*.h' \
 		'/tools/testing/selftests/bpf/*.h'
 	n=0
 	until git -C "$SRC" fetch -q --depth 1 --filter=blob:none origin "$LINUX_COMMIT"; do
@@ -201,7 +206,8 @@ sysinc=$(clang -v -E - </dev/null 2>&1 |
 	sed -n '/<...> search starts here:/,/End of search list./{ s| \(/.*\)|-idirafter \1|p }' |
 	tr '\n' ' ')
 # Same order as the Makefile: BPF_CFLAGS, CLANG_CFLAGS, rule flags.
-CFLAGS="-I$WORK/include -I$BPFDIR -I$SRC/tools/include/uapi -I$WORK/usr/include \
+CFLAGS="-I$WORK/include -I$BPFDIR -I$SRC/tools/include/uapi \
+ -I$SRC/tools/include -I$BPFDIR/libarena/include -I$WORK/usr/include \
  $BPF_FLAGS_FIXED $sysinc -ffile-prefix-map=$SRC=/linux"
 
 rm -f "$OUT"/*.bpf.o
@@ -244,6 +250,7 @@ upstream: $LINUX_URL
 tag: $LINUX_TAG
 commit: $LINUX_COMMIT
 paths: tools/testing/selftests/bpf/progs, tools/testing/selftests/bpf/*.h,
+  tools/testing/selftests/bpf/libarena/include, tools/testing/selftests/bpf/test_kmods/*.h,
   tools/lib/bpf, tools/include, tools/arch/*/include, tools/scripts, tools/build,
   scripts/bpf_doc.py, scripts/extract-vmlinux, include/uapi/linux/bpf.h
 vmlinux.h: generated from the BTF of ghcr.io/cilium/ci-kernels:$KVER@$KDIGEST (linux/amd64)

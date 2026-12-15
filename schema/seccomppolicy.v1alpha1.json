@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://tehmaze.github.io/bpf/schema/seccomppolicy.v1alpha1.json",
   "title": "SeccompPolicy v1alpha1",
-  "description": "A seccomp policy for github.com/tehmaze/bpf (package seccomp/policy). This release of the schema covers rules without matchArgs and without extends; both are rejected until they are supported. Fields are only ever added in backward-compatible ways.",
+  "description": "A seccomp policy for github.com/tehmaze/bpf (package seccomp/policy). This release of the schema covers rules with matchArgs and without extends, which is rejected until it is supported. Fields are only ever added in backward-compatible ways.",
   "type": "object",
   "required": ["apiVersion", "kind", "metadata", "spec"],
   "additionalProperties": false,
@@ -167,6 +167,66 @@
         }
       ]
     },
+    "value": {
+      "description": "An integer, a constant such as AF_INET, or constants joined with |. A negative integer is taken modulo 2^width.",
+      "anyOf": [
+        { "type": "integer" },
+        { "type": "string", "minLength": 1 }
+      ]
+    },
+    "matchArg": {
+      "description": "A condition on one argument of the call, in the shape of Tetragon's ArgSelector.",
+      "type": "object",
+      "required": ["index", "operator", "values"],
+      "additionalProperties": false,
+      "properties": {
+        "index": { "type": "integer", "minimum": 0, "maximum": 5 },
+        "operator": {
+          "enum": [
+            "Equal", "NotEqual", "GreaterThan", "LessThan", "GreaterEqual", "LessEqual",
+            "InRange", "NotInRange", "Mask", "AllBitsSet", "NoBitsSet", "MaskedEqual"
+          ]
+        },
+        "values": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/value" }
+        },
+        "mask": { "$ref": "#/$defs/value" },
+        "width": {
+          "description": "32 or 64; the default is the declared width of the argument.",
+          "enum": [32, 64]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "operator": { "enum": ["GreaterThan", "LessThan", "GreaterEqual", "LessEqual"] } },
+            "required": ["operator"]
+          },
+          "then": { "properties": { "values": { "minItems": 1, "maxItems": 1 } } }
+        },
+        {
+          "if": {
+            "properties": { "operator": { "enum": ["InRange", "NotInRange"] } },
+            "required": ["operator"]
+          },
+          "then": {
+            "properties": {
+              "values": { "items": { "type": "string", "pattern": "^[^:]+:[^:]+$" } }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "operator": { "const": "MaskedEqual" } },
+            "required": ["operator"]
+          },
+          "then": { "required": ["mask"] },
+          "else": { "not": { "required": ["mask"] } }
+        }
+      ]
+    },
     "rule": {
       "type": "object",
       "required": ["syscalls", "action"],
@@ -182,7 +242,12 @@
         "argError": { "$ref": "#/$defs/errno" },
         "allowZero": { "type": "boolean" },
         "argMessage": { "$ref": "#/$defs/message" },
-        "architectures": { "$ref": "#/$defs/architectures" }
+        "architectures": { "$ref": "#/$defs/architectures" },
+        "matchArgs": {
+          "description": "Conditions on the arguments of the call, ANDed.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/matchArg" }
+        }
       },
       "allOf": [
         {

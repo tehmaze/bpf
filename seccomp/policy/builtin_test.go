@@ -174,3 +174,86 @@ func TestDockerDefaultFixtureIsClean(t *testing.T) {
 		}
 	}
 }
+
+// TestBaselineArgs checks the argument rules of the baseline on the compiled
+// filter of every architecture: the families of socket, the namespace flags of
+// clone and unshare, clone3 and personality.
+func TestBaselineArgs(t *testing.T) {
+	c := compileCase(t, "", "internet-facing-daemon", Target{})
+	run := compiledRunner(t, c)
+
+	type call struct {
+		name string
+		args []uint64
+		want seccomp.Action
+	}
+
+	af := func(n string) uint64 { v, _ := Constant(n, seccomp.ArchX86_64); return v }
+	flags := func(names ...string) uint64 {
+		var v uint64
+
+		for _, n := range names {
+			f, _ := Constant(n, seccomp.ArchX86_64)
+			v |= f
+		}
+
+		return v
+	}
+
+	threadFlags := flags("CLONE_VM", "CLONE_FS", "CLONE_FILES", "CLONE_SIGHAND", "CLONE_THREAD", "CLONE_SYSVSEM", "CLONE_SETTLS", "CLONE_PARENT_SETTID", "CLONE_CHILD_CLEARTID")
+
+	calls := []call{
+		{"socket", []uint64{af("AF_UNIX"), 1}, seccomp.ActAllow},
+		{"socket", []uint64{af("AF_INET"), 1}, seccomp.ActAllow},
+		{"socket", []uint64{af("AF_INET6"), 2}, seccomp.ActAllow},
+		{"socket", []uint64{af("AF_NETLINK"), 3}, seccomp.ActAllow},
+		{"socket", []uint64{af("AF_PACKET"), 3}, seccomp.ActErrno(97)},
+		{"socket", []uint64{af("AF_ALG")}, seccomp.ActErrno(97)},
+		{"socket", []uint64{0}, seccomp.ActErrno(97)},
+		// Garbage in the upper half: not one of the families, so denied.
+		{"socket", []uint64{0x1_0000_0001}, seccomp.ActErrno(97)},
+		{"socket", []uint64{0xffff_ffff_0000_0002}, seccomp.ActErrno(97)},
+		{"clone", []uint64{threadFlags | 17}, seccomp.ActAllow},
+		{"clone", []uint64{threadFlags | flags("CLONE_NEWUSER")}, seccomp.ActErrno(1)},
+		{"clone", []uint64{flags("CLONE_NEWNET") | 17}, seccomp.ActErrno(1)},
+		{"clone", []uint64{flags("CLONE_NEWTIME")}, seccomp.ActErrno(1)},
+		{"unshare", []uint64{flags("CLONE_FILES")}, seccomp.ActAllow},
+		{"unshare", []uint64{flags("CLONE_NEWNS")}, seccomp.ActErrno(1)},
+		{"unshare", []uint64{flags("CLONE_FS", "CLONE_NEWPID")}, seccomp.ActErrno(1)},
+		{"clone3", []uint64{0, 0}, seccomp.ActErrno(38)},
+		{"setns", []uint64{3, 0}, seccomp.ActErrno(1)},
+		{"personality", []uint64{0}, seccomp.ActAllow},
+		{"personality", []uint64{8}, seccomp.ActErrno(1)},
+		{"personality", []uint64{0xffffffff}, seccomp.ActErrno(1)},
+		{"personality", []uint64{0x1_0000_0000}, seccomp.ActErrno(1)},
+		{"read", []uint64{0, 0, 0}, seccomp.ActAllow},
+	}
+
+	for _, a := range c.Arches {
+		for _, cl := range calls {
+			nr, ok := a.Syscall(cl.name)
+			if !ok {
+				continue
+			}
+
+			want := cl.want
+
+			// i386 passes socket through socketcall, where no rule can test it.
+			if a == seccomp.ArchI386 && cl.name == "socket" {
+				want = seccomp.ActAllow
+			}
+
+			// The 32-bit ABIs compare 32 bits: garbage in the upper half is not there.
+			if is32bit(a) && len(cl.args) > 0 && cl.args[0]>>32 != 0 {
+				continue
+			}
+
+			d := &seccomp.Data{NR: nr, Arch: a.AuditArch()}
+			copy(d.Args[:], cl.args)
+
+			if got := run(d); got != want {
+				t.Errorf("%s %s%#x = %v, want %v", a, cl.name, cl.args, got, want)
+			}
+		}
+	}
+}

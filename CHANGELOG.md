@@ -25,6 +25,33 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   every call; a unit under the drop-in sees EPERM for a denied call. The
   oracle harness `gen.sh` can install a drop-in fixture (`SDO_UNITS`), and
   `oraclectl probe` records the errno of a few denied calls.
+- Distro kernel profiles. `features.Profile(name)` returns the measured set of
+  a distribution kernel and `features.Profiles()` lists them: RHEL 9.0 to 9.8
+  and 10.0 to 10.2 (AlmaLinux kernels, with `rhel-9` and `rhel-10` as aliases
+  of the newest minor release), CentOS Stream 9 and 10, Oracle Linux 9
+  (RHCK, UEK 7, UEK 8), Debian 12 and 13, Ubuntu 22.04, 24.04 and 26.04 with
+  their HWE kernels, and `mainline-<series>` for the 13 pinned mainline
+  kernels. Each is a JSON file in `features/profiles`, probed in a qemu VM on
+  the pinned kernel package, with the package hash, about 40 kernel config
+  options and the versions of systemd, libseccomp, runc and crun. Use one with
+  `ebpf.WithFeatures`. `bpf-loadcheck profile` has `generate` (boots the
+  kernels and probes them), `show`, `diff` (text, or `-markdown` for a pull
+  request body), `aliases` and `table`. The tests check the profiles against
+  their manifest lines, that the AlmaLinux and Rocky builds of one RHEL
+  release agree, that Debian, Ubuntu and UEK 8 equal the mainline set of
+  their base release apart from the differences explained in
+  `features/testdata/profile_exceptions.txt`, and that probing again gives the
+  same bytes. `features/testdata/backports.txt` lists what each kernel has
+  beyond its base (RHEL 9.8: 77 features). See `docs/profiles.md`.
+- The workflow `profiles.yml` refreshes the distro kernel pins weekly, probes
+  the profiles that changed, tests them and keeps one pull request on the
+  branch `bot/profiles-refresh` up to date with the diff in its body; it
+  closes the pull request when nothing differs. It uses a GitHub App
+  (`PROFILES_APP_ID`, `PROFILES_APP_PRIVATE_KEY`) so that CI runs on the
+  pull request. `profiles-merge.yml` squash-merges that pull request when CI
+  is green, the app opened it, nothing was pushed since and it changes only
+  profile files. The decisions are in `internal/profilesbot`, with tests.
+  `make profiles` and `make profiles-refresh` do the same locally.
 - Package `loadcheck`: `Probe` measures the running kernel and returns a
   `features.Set` with a `ProbeReport` of the evidence (errno and the end of
   the verifier log of each probe): program, attach and map types, map flags,

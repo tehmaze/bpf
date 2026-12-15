@@ -85,8 +85,10 @@ func (v Verdict) String() string {
 type Record struct {
 	// Check is "suite:feature".
 	Check string
+
 	// Since is the predicted first release, "" if there is no prediction.
 	Since string
+
 	// Kernel is the full release the check ran on.
 	Kernel string
 	Result Verdict
@@ -227,8 +229,10 @@ type Row struct {
 	Check string
 	Since string
 	Cells []Cell // parallel to Matrix.Kernels
+
 	// Problems explains each disagreement between Since and the cells.
 	Problems []string
+
 	// Below and Above are the series of the newest kernel that lacked the
 	// feature and the oldest that had it; either may be "" if that side was
 	// never observed.

@@ -50,14 +50,17 @@ var (
 	// reAbsent is the verifier's answer to a helper ID it has no entry for,
 	// whatever the program type.
 	reAbsent = regexp.MustCompile(`invalid func`)
+
 	// reNotHere is its answer to a helper that exists, but that the program
 	// type may not call.
 	reNotHere = regexp.MustCompile(`unknown func|cannot use helper|not allowed|is not permitted|not supported`)
+
 	// reNamed picks the helper's name out of that answer. The verifier
 	// prints the name it has for the ID, "unknown" when the ID is past the
 	// end of its table, so a real name proves that the kernel has the ID
 	// even though the type may not call it.
 	reNamed = regexp.MustCompile(`(?:unknown func|cannot use helper) bpf_(\w+)#\d+`)
+
 	// reCall is the verifier's trace of the call instruction: proof that it
 	// got as far as the helper.
 	reCall = regexp.MustCompile(`\(85\) call `)

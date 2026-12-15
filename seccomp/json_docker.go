@@ -20,13 +20,16 @@ type DockerOptions struct {
 	// Arch) and the native name ("amd64", "arm64", ...) that "arches" in
 	// includes and excludes are matched against. Required.
 	Arch Arch
+
 	// Caps is the container's bounding capability set, such as
 	// "CAP_SYS_ADMIN"; see [DockerDefaultCapabilities].
 	Caps []string
+
 	// Kernel is the host kernel release. The zero value means a kernel
 	// newer than any minKernel, so every minKernel requirement is met,
 	// unless KernelVersion is set.
 	Kernel bpf.KernelVersion
+
 	// KernelVersion is the host kernel release as text, such as
 	// "6.1.0-18-amd64", parsed with [bpf.ParseKernelVersion]; only its first
 	// two numbers matter, as in moby. It is used when Kernel is the zero

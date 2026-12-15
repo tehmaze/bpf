@@ -6,102 +6,151 @@ package ebpf
 const (
 	// OpAdd64Imm is "rD += imm".
 	OpAdd64Imm Opcode = Opcode(ClassALU64) | Opcode(ALUAdd) | Opcode(SourceK)
+
 	// OpAdd64Reg is "rD += rS".
 	OpAdd64Reg Opcode = Opcode(ClassALU64) | Opcode(ALUAdd) | Opcode(SourceX)
+
 	// OpAdd32Imm is "wD += imm".
 	OpAdd32Imm Opcode = Opcode(ClassALU) | Opcode(ALUAdd) | Opcode(SourceK)
+
 	// OpAdd32Reg is "wD += wS".
 	OpAdd32Reg Opcode = Opcode(ClassALU) | Opcode(ALUAdd) | Opcode(SourceX)
+
 	// OpSub64Imm is "rD -= imm".
 	OpSub64Imm Opcode = Opcode(ClassALU64) | Opcode(ALUSub) | Opcode(SourceK)
+
 	// OpSub64Reg is "rD -= rS".
 	OpSub64Reg Opcode = Opcode(ClassALU64) | Opcode(ALUSub) | Opcode(SourceX)
+
 	// OpSub32Imm is "wD -= imm".
 	OpSub32Imm Opcode = Opcode(ClassALU) | Opcode(ALUSub) | Opcode(SourceK)
+
 	// OpSub32Reg is "wD -= wS".
 	OpSub32Reg Opcode = Opcode(ClassALU) | Opcode(ALUSub) | Opcode(SourceX)
+
 	// OpMul64Imm is "rD *= imm".
 	OpMul64Imm Opcode = Opcode(ClassALU64) | Opcode(ALUMul) | Opcode(SourceK)
+
 	// OpMul64Reg is "rD *= rS".
 	OpMul64Reg Opcode = Opcode(ClassALU64) | Opcode(ALUMul) | Opcode(SourceX)
+
 	// OpMul32Imm is "wD *= imm".
 	OpMul32Imm Opcode = Opcode(ClassALU) | Opcode(ALUMul) | Opcode(SourceK)
+
 	// OpMul32Reg is "wD *= wS".
 	OpMul32Reg Opcode = Opcode(ClassALU) | Opcode(ALUMul) | Opcode(SourceX)
+
 	// OpDiv64Imm is "rD /= imm". With Off set to 1 it is signed division (sdiv, "s/=").
 	OpDiv64Imm Opcode = Opcode(ClassALU64) | Opcode(ALUDiv) | Opcode(SourceK)
+
 	// OpDiv64Reg is "rD /= rS". With Off set to 1 it is signed division (sdiv, "s/=").
 	OpDiv64Reg Opcode = Opcode(ClassALU64) | Opcode(ALUDiv) | Opcode(SourceX)
+
 	// OpDiv32Imm is "wD /= imm". With Off set to 1 it is signed division (sdiv, "s/=").
 	OpDiv32Imm Opcode = Opcode(ClassALU) | Opcode(ALUDiv) | Opcode(SourceK)
+
 	// OpDiv32Reg is "wD /= wS". With Off set to 1 it is signed division (sdiv, "s/=").
 	OpDiv32Reg Opcode = Opcode(ClassALU) | Opcode(ALUDiv) | Opcode(SourceX)
+
 	// OpOr64Imm is "rD |= imm".
 	OpOr64Imm Opcode = Opcode(ClassALU64) | Opcode(ALUOr) | Opcode(SourceK)
+
 	// OpOr64Reg is "rD |= rS".
 	OpOr64Reg Opcode = Opcode(ClassALU64) | Opcode(ALUOr) | Opcode(SourceX)
+
 	// OpOr32Imm is "wD |= imm".
 	OpOr32Imm Opcode = Opcode(ClassALU) | Opcode(ALUOr) | Opcode(SourceK)
+
 	// OpOr32Reg is "wD |= wS".
 	OpOr32Reg Opcode = Opcode(ClassALU) | Opcode(ALUOr) | Opcode(SourceX)
+
 	// OpAnd64Imm is "rD &= imm".
 	OpAnd64Imm Opcode = Opcode(ClassALU64) | Opcode(ALUAnd) | Opcode(SourceK)
+
 	// OpAnd64Reg is "rD &= rS".
 	OpAnd64Reg Opcode = Opcode(ClassALU64) | Opcode(ALUAnd) | Opcode(SourceX)
+
 	// OpAnd32Imm is "wD &= imm".
 	OpAnd32Imm Opcode = Opcode(ClassALU) | Opcode(ALUAnd) | Opcode(SourceK)
+
 	// OpAnd32Reg is "wD &= wS".
 	OpAnd32Reg Opcode = Opcode(ClassALU) | Opcode(ALUAnd) | Opcode(SourceX)
+
 	// OpLsh64Imm is "rD <<= imm".
 	OpLsh64Imm Opcode = Opcode(ClassALU64) | Opcode(ALULsh) | Opcode(SourceK)
+
 	// OpLsh64Reg is "rD <<= rS".
 	OpLsh64Reg Opcode = Opcode(ClassALU64) | Opcode(ALULsh) | Opcode(SourceX)
+
 	// OpLsh32Imm is "wD <<= imm".
 	OpLsh32Imm Opcode = Opcode(ClassALU) | Opcode(ALULsh) | Opcode(SourceK)
+
 	// OpLsh32Reg is "wD <<= wS".
 	OpLsh32Reg Opcode = Opcode(ClassALU) | Opcode(ALULsh) | Opcode(SourceX)
+
 	// OpRsh64Imm is "rD >>= imm".
 	OpRsh64Imm Opcode = Opcode(ClassALU64) | Opcode(ALURsh) | Opcode(SourceK)
+
 	// OpRsh64Reg is "rD >>= rS".
 	OpRsh64Reg Opcode = Opcode(ClassALU64) | Opcode(ALURsh) | Opcode(SourceX)
+
 	// OpRsh32Imm is "wD >>= imm".
 	OpRsh32Imm Opcode = Opcode(ClassALU) | Opcode(ALURsh) | Opcode(SourceK)
+
 	// OpRsh32Reg is "wD >>= wS".
 	OpRsh32Reg Opcode = Opcode(ClassALU) | Opcode(ALURsh) | Opcode(SourceX)
+
 	// OpMod64Imm is "rD %= imm". With Off set to 1 it is signed modulo (smod, "s%=").
 	OpMod64Imm Opcode = Opcode(ClassALU64) | Opcode(ALUMod) | Opcode(SourceK)
+
 	// OpMod64Reg is "rD %= rS". With Off set to 1 it is signed modulo (smod, "s%=").
 	OpMod64Reg Opcode = Opcode(ClassALU64) | Opcode(ALUMod) | Opcode(SourceX)
+
 	// OpMod32Imm is "wD %= imm". With Off set to 1 it is signed modulo (smod, "s%=").
 	OpMod32Imm Opcode = Opcode(ClassALU) | Opcode(ALUMod) | Opcode(SourceK)
+
 	// OpMod32Reg is "wD %= wS". With Off set to 1 it is signed modulo (smod, "s%=").
 	OpMod32Reg Opcode = Opcode(ClassALU) | Opcode(ALUMod) | Opcode(SourceX)
+
 	// OpXor64Imm is "rD ^= imm".
 	OpXor64Imm Opcode = Opcode(ClassALU64) | Opcode(ALUXor) | Opcode(SourceK)
+
 	// OpXor64Reg is "rD ^= rS".
 	OpXor64Reg Opcode = Opcode(ClassALU64) | Opcode(ALUXor) | Opcode(SourceX)
+
 	// OpXor32Imm is "wD ^= imm".
 	OpXor32Imm Opcode = Opcode(ClassALU) | Opcode(ALUXor) | Opcode(SourceK)
+
 	// OpXor32Reg is "wD ^= wS".
 	OpXor32Reg Opcode = Opcode(ClassALU) | Opcode(ALUXor) | Opcode(SourceX)
+
 	// OpMov64Imm is "rD = imm".
 	OpMov64Imm Opcode = Opcode(ClassALU64) | Opcode(ALUMov) | Opcode(SourceK)
+
 	// OpMov64Reg is "rD = rS". With Off set to 8, 16 or 32 it is a sign-extending move (movsx).
 	OpMov64Reg Opcode = Opcode(ClassALU64) | Opcode(ALUMov) | Opcode(SourceX)
+
 	// OpMov32Imm is "wD = imm".
 	OpMov32Imm Opcode = Opcode(ClassALU) | Opcode(ALUMov) | Opcode(SourceK)
+
 	// OpMov32Reg is "wD = wS". With Off set to 8, 16 or 32 it is a sign-extending move (movsx).
 	OpMov32Reg Opcode = Opcode(ClassALU) | Opcode(ALUMov) | Opcode(SourceX)
+
 	// OpArsh64Imm is "rD s>>= imm".
 	OpArsh64Imm Opcode = Opcode(ClassALU64) | Opcode(ALUArsh) | Opcode(SourceK)
+
 	// OpArsh64Reg is "rD s>>= rS".
 	OpArsh64Reg Opcode = Opcode(ClassALU64) | Opcode(ALUArsh) | Opcode(SourceX)
+
 	// OpArsh32Imm is "wD s>>= imm".
 	OpArsh32Imm Opcode = Opcode(ClassALU) | Opcode(ALUArsh) | Opcode(SourceK)
+
 	// OpArsh32Reg is "wD s>>= wS".
 	OpArsh32Reg Opcode = Opcode(ClassALU) | Opcode(ALUArsh) | Opcode(SourceX)
+
 	// OpNeg64 is "rD = -rD".
 	OpNeg64 Opcode = Opcode(ClassALU64) | Opcode(ALUNeg) | Opcode(SourceK)
+
 	// OpNeg32 is "wD = -wD".
 	OpNeg32 Opcode = Opcode(ClassALU) | Opcode(ALUNeg) | Opcode(SourceK)
 )
@@ -110,8 +159,10 @@ const (
 const (
 	// OpLe is "rD = le16 rD", "rD = le32 rD" or "rD = le64 rD": convert to little endian. Imm holds the width in bits.
 	OpLe Opcode = Opcode(ClassALU) | Opcode(ALUEnd) | Opcode(SourceK)
+
 	// OpBe is "rD = be16 rD", "rD = be32 rD" or "rD = be64 rD": convert to big endian. Imm holds the width in bits.
 	OpBe Opcode = Opcode(ClassALU) | Opcode(ALUEnd) | Opcode(SourceX)
+
 	// OpBswap is "rD = bswap16 rD", "rD = bswap32 rD" or "rD = bswap64 rD": unconditional byte swap. Imm holds the width in bits.
 	OpBswap Opcode = Opcode(ClassALU64) | Opcode(ALUEnd) | Opcode(SourceK)
 )
@@ -120,90 +171,133 @@ const (
 const (
 	// OpJeqImm is "if rD == imm goto +off".
 	OpJeqImm Opcode = Opcode(ClassJMP) | Opcode(JumpEQ) | Opcode(SourceK)
+
 	// OpJeqReg is "if rD == rS goto +off".
 	OpJeqReg Opcode = Opcode(ClassJMP) | Opcode(JumpEQ) | Opcode(SourceX)
+
 	// OpJeq32Imm is "if wD == imm goto +off".
 	OpJeq32Imm Opcode = Opcode(ClassJMP32) | Opcode(JumpEQ) | Opcode(SourceK)
+
 	// OpJeq32Reg is "if wD == wS goto +off".
 	OpJeq32Reg Opcode = Opcode(ClassJMP32) | Opcode(JumpEQ) | Opcode(SourceX)
+
 	// OpJgtImm is "if rD > imm goto +off".
 	OpJgtImm Opcode = Opcode(ClassJMP) | Opcode(JumpGT) | Opcode(SourceK)
+
 	// OpJgtReg is "if rD > rS goto +off".
 	OpJgtReg Opcode = Opcode(ClassJMP) | Opcode(JumpGT) | Opcode(SourceX)
+
 	// OpJgt32Imm is "if wD > imm goto +off".
 	OpJgt32Imm Opcode = Opcode(ClassJMP32) | Opcode(JumpGT) | Opcode(SourceK)
+
 	// OpJgt32Reg is "if wD > wS goto +off".
 	OpJgt32Reg Opcode = Opcode(ClassJMP32) | Opcode(JumpGT) | Opcode(SourceX)
+
 	// OpJgeImm is "if rD >= imm goto +off".
 	OpJgeImm Opcode = Opcode(ClassJMP) | Opcode(JumpGE) | Opcode(SourceK)
+
 	// OpJgeReg is "if rD >= rS goto +off".
 	OpJgeReg Opcode = Opcode(ClassJMP) | Opcode(JumpGE) | Opcode(SourceX)
+
 	// OpJge32Imm is "if wD >= imm goto +off".
 	OpJge32Imm Opcode = Opcode(ClassJMP32) | Opcode(JumpGE) | Opcode(SourceK)
+
 	// OpJge32Reg is "if wD >= wS goto +off".
 	OpJge32Reg Opcode = Opcode(ClassJMP32) | Opcode(JumpGE) | Opcode(SourceX)
+
 	// OpJsetImm is "if rD & imm goto +off".
 	OpJsetImm Opcode = Opcode(ClassJMP) | Opcode(JumpSET) | Opcode(SourceK)
+
 	// OpJsetReg is "if rD & rS goto +off".
 	OpJsetReg Opcode = Opcode(ClassJMP) | Opcode(JumpSET) | Opcode(SourceX)
+
 	// OpJset32Imm is "if wD & imm goto +off".
 	OpJset32Imm Opcode = Opcode(ClassJMP32) | Opcode(JumpSET) | Opcode(SourceK)
+
 	// OpJset32Reg is "if wD & wS goto +off".
 	OpJset32Reg Opcode = Opcode(ClassJMP32) | Opcode(JumpSET) | Opcode(SourceX)
+
 	// OpJneImm is "if rD != imm goto +off".
 	OpJneImm Opcode = Opcode(ClassJMP) | Opcode(JumpNE) | Opcode(SourceK)
+
 	// OpJneReg is "if rD != rS goto +off".
 	OpJneReg Opcode = Opcode(ClassJMP) | Opcode(JumpNE) | Opcode(SourceX)
+
 	// OpJne32Imm is "if wD != imm goto +off".
 	OpJne32Imm Opcode = Opcode(ClassJMP32) | Opcode(JumpNE) | Opcode(SourceK)
+
 	// OpJne32Reg is "if wD != wS goto +off".
 	OpJne32Reg Opcode = Opcode(ClassJMP32) | Opcode(JumpNE) | Opcode(SourceX)
+
 	// OpJsgtImm is "if rD s> imm goto +off".
 	OpJsgtImm Opcode = Opcode(ClassJMP) | Opcode(JumpSGT) | Opcode(SourceK)
+
 	// OpJsgtReg is "if rD s> rS goto +off".
 	OpJsgtReg Opcode = Opcode(ClassJMP) | Opcode(JumpSGT) | Opcode(SourceX)
+
 	// OpJsgt32Imm is "if wD s> imm goto +off".
 	OpJsgt32Imm Opcode = Opcode(ClassJMP32) | Opcode(JumpSGT) | Opcode(SourceK)
+
 	// OpJsgt32Reg is "if wD s> wS goto +off".
 	OpJsgt32Reg Opcode = Opcode(ClassJMP32) | Opcode(JumpSGT) | Opcode(SourceX)
+
 	// OpJsgeImm is "if rD s>= imm goto +off".
 	OpJsgeImm Opcode = Opcode(ClassJMP) | Opcode(JumpSGE) | Opcode(SourceK)
+
 	// OpJsgeReg is "if rD s>= rS goto +off".
 	OpJsgeReg Opcode = Opcode(ClassJMP) | Opcode(JumpSGE) | Opcode(SourceX)
+
 	// OpJsge32Imm is "if wD s>= imm goto +off".
 	OpJsge32Imm Opcode = Opcode(ClassJMP32) | Opcode(JumpSGE) | Opcode(SourceK)
+
 	// OpJsge32Reg is "if wD s>= wS goto +off".
 	OpJsge32Reg Opcode = Opcode(ClassJMP32) | Opcode(JumpSGE) | Opcode(SourceX)
+
 	// OpJltImm is "if rD < imm goto +off".
 	OpJltImm Opcode = Opcode(ClassJMP) | Opcode(JumpLT) | Opcode(SourceK)
+
 	// OpJltReg is "if rD < rS goto +off".
 	OpJltReg Opcode = Opcode(ClassJMP) | Opcode(JumpLT) | Opcode(SourceX)
+
 	// OpJlt32Imm is "if wD < imm goto +off".
 	OpJlt32Imm Opcode = Opcode(ClassJMP32) | Opcode(JumpLT) | Opcode(SourceK)
+
 	// OpJlt32Reg is "if wD < wS goto +off".
 	OpJlt32Reg Opcode = Opcode(ClassJMP32) | Opcode(JumpLT) | Opcode(SourceX)
+
 	// OpJleImm is "if rD <= imm goto +off".
 	OpJleImm Opcode = Opcode(ClassJMP) | Opcode(JumpLE) | Opcode(SourceK)
+
 	// OpJleReg is "if rD <= rS goto +off".
 	OpJleReg Opcode = Opcode(ClassJMP) | Opcode(JumpLE) | Opcode(SourceX)
+
 	// OpJle32Imm is "if wD <= imm goto +off".
 	OpJle32Imm Opcode = Opcode(ClassJMP32) | Opcode(JumpLE) | Opcode(SourceK)
+
 	// OpJle32Reg is "if wD <= wS goto +off".
 	OpJle32Reg Opcode = Opcode(ClassJMP32) | Opcode(JumpLE) | Opcode(SourceX)
+
 	// OpJsltImm is "if rD s< imm goto +off".
 	OpJsltImm Opcode = Opcode(ClassJMP) | Opcode(JumpSLT) | Opcode(SourceK)
+
 	// OpJsltReg is "if rD s< rS goto +off".
 	OpJsltReg Opcode = Opcode(ClassJMP) | Opcode(JumpSLT) | Opcode(SourceX)
+
 	// OpJslt32Imm is "if wD s< imm goto +off".
 	OpJslt32Imm Opcode = Opcode(ClassJMP32) | Opcode(JumpSLT) | Opcode(SourceK)
+
 	// OpJslt32Reg is "if wD s< wS goto +off".
 	OpJslt32Reg Opcode = Opcode(ClassJMP32) | Opcode(JumpSLT) | Opcode(SourceX)
+
 	// OpJsleImm is "if rD s<= imm goto +off".
 	OpJsleImm Opcode = Opcode(ClassJMP) | Opcode(JumpSLE) | Opcode(SourceK)
+
 	// OpJsleReg is "if rD s<= rS goto +off".
 	OpJsleReg Opcode = Opcode(ClassJMP) | Opcode(JumpSLE) | Opcode(SourceX)
+
 	// OpJsle32Imm is "if wD s<= imm goto +off".
 	OpJsle32Imm Opcode = Opcode(ClassJMP32) | Opcode(JumpSLE) | Opcode(SourceK)
+
 	// OpJsle32Reg is "if wD s<= wS goto +off".
 	OpJsle32Reg Opcode = Opcode(ClassJMP32) | Opcode(JumpSLE) | Opcode(SourceX)
 )
@@ -212,48 +306,70 @@ const (
 const (
 	// OpLdxB is "rD = *(u8 *)(rS + off)".
 	OpLdxB Opcode = Opcode(ClassLDX) | Opcode(ModeMEM) | Opcode(SizeB)
+
 	// OpLdxH is "rD = *(u16 *)(rS + off)".
 	OpLdxH Opcode = Opcode(ClassLDX) | Opcode(ModeMEM) | Opcode(SizeH)
+
 	// OpLdxW is "rD = *(u32 *)(rS + off)".
 	OpLdxW Opcode = Opcode(ClassLDX) | Opcode(ModeMEM) | Opcode(SizeW)
+
 	// OpLdxDW is "rD = *(u64 *)(rS + off)".
 	OpLdxDW Opcode = Opcode(ClassLDX) | Opcode(ModeMEM) | Opcode(SizeDW)
+
 	// OpLdxsB is "rD = *(s8 *)(rS + off)", a sign-extending load.
 	OpLdxsB Opcode = Opcode(ClassLDX) | Opcode(ModeMEMSX) | Opcode(SizeB)
+
 	// OpLdxsH is "rD = *(s16 *)(rS + off)", a sign-extending load.
 	OpLdxsH Opcode = Opcode(ClassLDX) | Opcode(ModeMEMSX) | Opcode(SizeH)
+
 	// OpLdxsW is "rD = *(s32 *)(rS + off)", a sign-extending load.
 	OpLdxsW Opcode = Opcode(ClassLDX) | Opcode(ModeMEMSX) | Opcode(SizeW)
+
 	// OpStB is "*(u8 *)(rD + off) = imm", a store of an immediate.
 	OpStB Opcode = Opcode(ClassST) | Opcode(ModeMEM) | Opcode(SizeB)
+
 	// OpStH is "*(u16 *)(rD + off) = imm", a store of an immediate.
 	OpStH Opcode = Opcode(ClassST) | Opcode(ModeMEM) | Opcode(SizeH)
+
 	// OpStW is "*(u32 *)(rD + off) = imm", a store of an immediate.
 	OpStW Opcode = Opcode(ClassST) | Opcode(ModeMEM) | Opcode(SizeW)
+
 	// OpStDW is "*(u64 *)(rD + off) = imm", a store of an immediate.
 	OpStDW Opcode = Opcode(ClassST) | Opcode(ModeMEM) | Opcode(SizeDW)
+
 	// OpStxB is "*(u8 *)(rD + off) = rS", a store of a register.
 	OpStxB Opcode = Opcode(ClassSTX) | Opcode(ModeMEM) | Opcode(SizeB)
+
 	// OpStxH is "*(u16 *)(rD + off) = rS", a store of a register.
 	OpStxH Opcode = Opcode(ClassSTX) | Opcode(ModeMEM) | Opcode(SizeH)
+
 	// OpStxW is "*(u32 *)(rD + off) = rS", a store of a register.
 	OpStxW Opcode = Opcode(ClassSTX) | Opcode(ModeMEM) | Opcode(SizeW)
+
 	// OpStxDW is "*(u64 *)(rD + off) = rS", a store of a register.
 	OpStxDW Opcode = Opcode(ClassSTX) | Opcode(ModeMEM) | Opcode(SizeDW)
+
 	// OpAtomicW is "lock *(u32 *)(rD + off) += rS" and the other atomic read-modify-write forms. The operation is the [AtomicOp] in Imm.
 	OpAtomicW Opcode = Opcode(ClassSTX) | Opcode(ModeATOMIC) | Opcode(SizeW)
+
 	// OpAtomicDW is "lock *(u64 *)(rD + off) += rS" and the other atomic read-modify-write forms. The operation is the [AtomicOp] in Imm.
 	OpAtomicDW Opcode = Opcode(ClassSTX) | Opcode(ModeATOMIC) | Opcode(SizeDW)
+
 	// OpLdAbsB is "r0 = *(u8 *)skb[imm]", the legacy absolute packet load.
 	OpLdAbsB Opcode = Opcode(ClassLD) | Opcode(ModeABS) | Opcode(SizeB)
+
 	// OpLdAbsH is "r0 = *(u16 *)skb[imm]", the legacy absolute packet load.
 	OpLdAbsH Opcode = Opcode(ClassLD) | Opcode(ModeABS) | Opcode(SizeH)
+
 	// OpLdAbsW is "r0 = *(u32 *)skb[imm]", the legacy absolute packet load.
 	OpLdAbsW Opcode = Opcode(ClassLD) | Opcode(ModeABS) | Opcode(SizeW)
+
 	// OpLdIndB is "r0 = *(u8 *)skb[rS + imm]", the legacy indirect packet load.
 	OpLdIndB Opcode = Opcode(ClassLD) | Opcode(ModeIND) | Opcode(SizeB)
+
 	// OpLdIndH is "r0 = *(u16 *)skb[rS + imm]", the legacy indirect packet load.
 	OpLdIndH Opcode = Opcode(ClassLD) | Opcode(ModeIND) | Opcode(SizeH)
+
 	// OpLdIndW is "r0 = *(u32 *)skb[rS + imm]", the legacy indirect packet load.
 	OpLdIndW Opcode = Opcode(ClassLD) | Opcode(ModeIND) | Opcode(SizeW)
 )

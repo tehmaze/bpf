@@ -36,11 +36,14 @@ type target struct {
 	file  string   // output file name
 	table string   // kernel table in srcDir
 	abis  []string // ABI column values to keep
+
 	// makefile, when set, names a kernel Makefile.syscalls whose
 	// "syscall_abis_64 +=" lines add further ABI values to abis.
 	makefile string
+
 	// nrOr is OR-ed into every number (the x32 bit).
 	nrOr int64
+
 	// unistd, when set, names a header whose __ARM_NR_* private syscalls
 	// are added to the table.
 	unistd string

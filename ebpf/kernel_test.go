@@ -170,6 +170,7 @@ type gateCase struct {
 	feat  feature
 	insns []Instruction
 	opts  []Option
+
 	// after is the error expected once the kernel has the feature; nil for
 	// programs that are valid.
 	after error

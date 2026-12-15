@@ -63,6 +63,7 @@ var condForms = []condForm{
 func TestAssembleLLVM(t *testing.T) {
 	progs := map[string]struct {
 		build func(a *Assembler)
+
 		// mem and want, if run is set, check the interpreter too.
 		mem  []byte
 		want uint64

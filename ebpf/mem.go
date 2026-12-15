@@ -12,20 +12,26 @@ import (
 const (
 	// Region 0 is reserved and never mapped, so pointer value 0 faults.
 	_ = 0
+
 	// regionCtx is the read-write context (or Run memory).
 	regionCtx = 1
+
 	// regionPacket is the read-only packet.
 	regionPacket = 2
+
 	// regionMap is the handle space of maps: a map handle is
 	// regionMap<<32 | index into the VM's map list. The region has no
 	// memory, so dereferencing a handle faults.
 	regionMap = 3
+
 	// regionStack0 is the region of the stack of frame 0; frame i uses
 	// regionStack0+i.
 	regionStack0 = 4
+
 	// regionDynamic is the first region ID available for regions created at
 	// run time (map values). IDs below it are static.
 	regionDynamic = 16
+
 	// maxDynamicRegions bounds the number of distinct map value regions
 	// that one run can create.
 	maxDynamicRegions = 256
@@ -43,6 +49,7 @@ var atomicMu sync.Mutex
 const (
 	// stackSize is the size of one call frame's stack.
 	stackSize = 512
+
 	// maxFrames is the maximum call depth, including the outermost frame.
 	maxFrames = 8
 )
@@ -51,6 +58,7 @@ const (
 type region struct {
 	buf      []byte
 	writable bool
+
 	// shared marks memory that other runs can reach (map values).
 	shared bool
 }

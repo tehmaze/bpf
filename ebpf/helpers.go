@@ -23,20 +23,28 @@ type HelperFunc func(c *Call) (uint64, error)
 const (
 	// HelperMapLookupElem is bpf_map_lookup_elem(map, key).
 	HelperMapLookupElem int32 = 1
+
 	// HelperMapUpdateElem is bpf_map_update_elem(map, key, value, flags).
 	HelperMapUpdateElem int32 = 2
+
 	// HelperMapDeleteElem is bpf_map_delete_elem(map, key).
 	HelperMapDeleteElem int32 = 3
+
 	// HelperKtimeGetNS is bpf_ktime_get_ns().
 	HelperKtimeGetNS int32 = 5
+
 	// HelperTracePrintk is bpf_trace_printk(fmt, fmt_size, arg1, arg2, arg3).
 	HelperTracePrintk int32 = 6
+
 	// HelperGetPrandomU32 is bpf_get_prandom_u32().
 	HelperGetPrandomU32 int32 = 7
+
 	// HelperGetSMPProcessorID is bpf_get_smp_processor_id().
 	HelperGetSMPProcessorID int32 = 8
+
 	// HelperTailCall is bpf_tail_call(ctx, prog_array_map, index).
 	HelperTailCall int32 = 12
+
 	// HelperGetCurrentPidTgid is bpf_get_current_pid_tgid().
 	HelperGetCurrentPidTgid int32 = 14
 )

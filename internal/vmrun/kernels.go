@@ -21,8 +21,10 @@ var kernelsTxt string
 type Kernel struct {
 	// Version is the series, e.g. "6.1": what -kernel takes.
 	Version string
+
 	// Tag is the exact release tag the digest was resolved from, e.g. "6.1.194".
 	Tag string
+
 	// Digest is the content digest of the multi-arch image index, e.g.
 	// "sha256:...". Pulling by digest makes a run reproducible.
 	Digest string

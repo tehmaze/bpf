@@ -15,29 +15,38 @@ const SeccompDataSize = 64
 const (
 	// SeccompRetKillProcess kills the whole process (SECCOMP_RET_KILL_PROCESS).
 	SeccompRetKillProcess uint32 = 0x80000000
+
 	// SeccompRetKillThread kills the calling thread (SECCOMP_RET_KILL_THREAD,
 	// also SECCOMP_RET_KILL).
 	SeccompRetKillThread uint32 = 0x00000000
+
 	// SeccompRetTrap sends SIGSYS to the caller (SECCOMP_RET_TRAP).
 	SeccompRetTrap uint32 = 0x00030000
+
 	// SeccompRetErrno fails the call with the errno in the data bits
 	// (SECCOMP_RET_ERRNO).
 	SeccompRetErrno uint32 = 0x00050000
+
 	// SeccompRetUserNotif asks a user-space supervisor (SECCOMP_RET_USER_NOTIF).
 	SeccompRetUserNotif uint32 = 0x7fc00000
+
 	// SeccompRetTrace notifies a tracer (SECCOMP_RET_TRACE).
 	SeccompRetTrace uint32 = 0x7ff00000
+
 	// SeccompRetLog allows the call and logs it (SECCOMP_RET_LOG).
 	SeccompRetLog uint32 = 0x7ffc0000
+
 	// SeccompRetAllow allows the call (SECCOMP_RET_ALLOW).
 	SeccompRetAllow uint32 = 0x7fff0000
 
 	// SeccompRetActionFull masks the action of a return value, including
 	// the kill-process bit (SECCOMP_RET_ACTION_FULL).
 	SeccompRetActionFull uint32 = 0xffff0000
+
 	// SeccompRetAction masks the action without the top bit
 	// (SECCOMP_RET_ACTION).
 	SeccompRetAction uint32 = 0x7fff0000
+
 	// SeccompRetData masks the data bits of a return value
 	// (SECCOMP_RET_DATA).
 	SeccompRetData uint32 = 0x0000ffff
@@ -47,10 +56,13 @@ const (
 type SeccompData struct {
 	// NR is the system call number.
 	NR int32
+
 	// Arch is the AUDIT_ARCH_* value of the calling convention.
 	Arch uint32
+
 	// InstructionPointer is the user-space program counter at the call.
 	InstructionPointer uint64
+
 	// Args are the six system call arguments.
 	Args [6]uint64
 }

@@ -41,6 +41,7 @@ type CompileOptions struct {
 	// gets the intended rule). Kernel only matters for them to
 	// UnknownSyscalls, which ignores such names when it sizes the table.
 	Kernel bpf.KernelVersion
+
 	// ActionFallback says what to do with an action newer than Kernel. The
 	// default, [FallbackError], returns an error.
 	ActionFallback ActionFallback
@@ -53,6 +54,7 @@ type CompileOptions struct {
 	// runc; see newUnknownStub for the exact rules. It has no effect when
 	// DefaultAction is allow, log or trace.
 	UnknownSyscalls UnknownSyscallMode
+
 	// UnknownSyscallErrno is the errno of UnknownSyscallsErrno. 0 means
 	// ENOSYS (38).
 	UnknownSyscallErrno uint16

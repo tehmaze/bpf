@@ -13,14 +13,18 @@ var (
 	// defined, or one that sits after the last instruction and so marks no
 	// instruction.
 	ErrUndefinedLabel = errors.New("ebpf: undefined label")
+
 	// ErrDuplicateLabel means a label name was defined more than once.
 	ErrDuplicateLabel = errors.New("ebpf: duplicate label")
+
 	// ErrJumpRange means a jump or call offset does not fit its field and
 	// could not be promoted to a long jump.
 	ErrJumpRange = errors.New("ebpf: jump out of range")
+
 	// ErrUnusedLabel means a label was defined but never targeted. It is
 	// only reported with [WithStrictLabels].
 	ErrUnusedLabel = errors.New("ebpf: unused label")
+
 	// ErrNotJump means [Assembler.Jump] was given an instruction that is not
 	// a conditional jump, JA or gotol.
 	ErrNotJump = errors.New("ebpf: not a jump instruction")
@@ -33,8 +37,10 @@ type AsmError struct {
 	// [ErrUnusedLabel] it is the position of the instruction the label binds
 	// to.
 	Index int
+
 	// Label is the label involved, if any.
 	Label string
+
 	// Err is the cause, wrapping one of the Err* sentinels.
 	Err error
 }

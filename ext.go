@@ -9,18 +9,25 @@ import (
 const (
 	// PktHost is a packet addressed to the local host.
 	PktHost = 0
+
 	// PktBroadcast is a link-layer broadcast.
 	PktBroadcast = 1
+
 	// PktMulticast is a link-layer multicast.
 	PktMulticast = 2
+
 	// PktOtherHost is a packet addressed to another host (promiscuous mode).
 	PktOtherHost = 3
+
 	// PktOutgoing is a packet originated by the local host.
 	PktOutgoing = 4
+
 	// PktLoopback is a packet looped back by the local host.
 	PktLoopback = 5
+
 	// PktUser is a packet that went to user space.
 	PktUser = 6
+
 	// PktKernel is a packet that originated in the kernel.
 	PktKernel = 7
 )
@@ -39,10 +46,12 @@ type Metadata struct {
 	// kernel returns ntohs(skb->protocol)). With a VLAN tag carried in
 	// metadata (see VLANPresent) it is the encapsulated, inner EtherType.
 	Protocol uint16
+
 	// PktType is the packet type, one of the Pkt constants
 	// (SKF_AD_PKTTYPE). Only the low three bits are used, as in the kernel
 	// (PKT_TYPE_MAX).
 	PktType uint8
+
 	// IfIndex is the receiving interface index (SKF_AD_IFINDEX). Zero means
 	// that the packet has no net_device, which real interfaces never have
 	// (indexes start at 1): in that case, as in the kernel, an IFINDEX or
@@ -50,21 +59,27 @@ type Metadata struct {
 	// accumulator, not zero (the converted program's EXIT returns R0, which
 	// is register A).
 	IfIndex uint32
+
 	// Mark is the packet mark (SKF_AD_MARK, skb->mark).
 	Mark uint32
+
 	// Queue is the hardware queue mapping (SKF_AD_QUEUE).
 	Queue uint16
+
 	// HAType is the ARPHRD_* type of the receiving device (SKF_AD_HATYPE).
 	// Like IfIndex it needs a device, so see IfIndex.
 	HAType uint16
+
 	// RXHash is the receive hash (SKF_AD_RXHASH, skb->hash).
 	RXHash uint32
+
 	// CPU is the value SKF_AD_CPU yields (the processor id).
 	CPU uint32
 
 	// VLANTag is the TCI of a VLAN tag held in metadata (SKF_AD_VLAN_TAG):
 	// priority, DEI and VLAN ID, as in skb->vlan_tci.
 	VLANTag uint16
+
 	// VLANPresent declares that a VLAN tag is held in metadata, outside the
 	// packet bytes, as Linux does for hardware-accelerated or stripped
 	// tags. SKF_AD_VLAN_TAG_PRESENT yields 1 if VLANPresent is set or if
@@ -72,6 +87,7 @@ type Metadata struct {
 	// skb->vlan_all, the 32 bits of both fields together. Set VLANPresent
 	// for a tag whose TCI is 0 and whose VLANProto is not provided.
 	VLANPresent bool
+
 	// VLANProto is the tag's TPID, normally 0x8100 or 0x88a8, in host byte
 	// order (SKF_AD_VLAN_TPID).
 	VLANProto uint16
@@ -103,6 +119,7 @@ type Metadata struct {
 	// without a network header. SKF_LL_OFF loads are relative to the
 	// start of the packet and need no metadata.
 	NetworkOffset int
+
 	// HasNetworkOffset says that NetworkOffset is set.
 	HasNetworkOffset bool
 

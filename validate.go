@@ -6,6 +6,7 @@ import "fmt"
 const (
 	// MaxInstructions is the maximum program length (BPF_MAXINSNS).
 	MaxInstructions = 4096
+
 	// MemWords is the number of scratch memory words (BPF_MEMWORDS).
 	MemWords = 16
 )

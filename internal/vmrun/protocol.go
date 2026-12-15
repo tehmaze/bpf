@@ -36,12 +36,16 @@ type Spec struct {
 	// Argv is the command line; Argv[0] is the path of the binary inside the
 	// guest.
 	Argv []string `json:"argv"`
+
 	// Dir is the working directory of the command; empty means "/".
 	Dir string `json:"dir,omitempty"`
+
 	// Env is the environment of the command, as KEY=VALUE.
 	Env []string `json:"env,omitempty"`
+
 	// Files lists guest paths sent back to the host after the command ends.
 	Files []string `json:"files,omitempty"`
+
 	// Dirs lists guest directories whose regular files are sent back too,
 	// each under its own path.
 	Dirs []string `json:"dirs,omitempty"`
@@ -67,16 +71,22 @@ func Frame(w io.Writer, name string, data []byte) error {
 type Console struct {
 	// Release is the guest kernel release, from the START line.
 	Release string
+
 	// Started reports that the guest init got as far as START.
 	Started bool
+
 	// Files holds the returned files by guest name.
 	Files map[string][]byte
+
 	// FileErrors holds a problem per file that arrived damaged.
 	FileErrors map[string]string
+
 	// Exited reports that an EXIT line arrived.
 	Exited bool
+
 	// ExitCode is the command's exit status, valid if Exited.
 	ExitCode int
+
 	// ExitMessage is the free text of the EXIT line, e.g. a signal.
 	ExitMessage string
 }

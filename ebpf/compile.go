@@ -15,11 +15,14 @@ const opPlaceholder = 0xff
 type op struct {
 	// imm64 is the sign-extended immediate, or the LD_IMM64 value.
 	imm64 uint64
+
 	// target is the absolute slot of a jump, gotol or bpf-to-bpf call.
 	target int32
+
 	// imm is the raw immediate (atomic operation, END width).
 	imm int32
 	off int16
+
 	// code is the opcode byte.
 	code     uint8
 	dst, src uint8

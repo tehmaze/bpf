@@ -18,6 +18,7 @@ const (
 	// -EINVAL (src/db.c, db_col_action_valid, which asks
 	// sys_chk_seccomp_action in src/system.c).
 	FallbackError ActionFallback = iota
+
 	// FallbackDowngrade replaces an unsupported action by what the target
 	// kernel itself does with it, so that the filter behaves the same on
 	// that kernel but no longer relies on unknown return values. libseccomp
@@ -92,6 +93,7 @@ const (
 	// UnknownSyscallsDefault treats syscall numbers no rule mentions like
 	// any other: they get DefaultAction.
 	UnknownSyscallsDefault UnknownSyscallMode = iota
+
 	// UnknownSyscallsErrno makes the filter fail syscall numbers above the
 	// highest one the policy knows with [CompileOptions.UnknownSyscallErrno]
 	// (default ENOSYS) instead of DefaultAction, as runc does. See

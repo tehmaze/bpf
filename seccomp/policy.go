@@ -73,13 +73,16 @@ type Rule struct {
 type Policy struct {
 	// DefaultAction applies to calls no rule matches.
 	DefaultAction Action
+
 	// BadArchAction applies to calls from an architecture not in Arches.
 	// The zero value is ActKillThread, libseccomp's default (SCMP_ACT_KILL).
 	BadArchAction Action
+
 	// Arches lists the ABIs the filter accepts. Syscall names a rule uses
 	// are resolved per architecture; a name unknown on an architecture is
 	// skipped there.
 	Arches []Arch
+
 	// Rules are the syscall rules. Their order does not matter.
 	Rules []Rule
 }

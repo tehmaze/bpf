@@ -38,6 +38,7 @@ type Object struct {
 	// its position here, and is what relocated LD_IMM64 instructions carry in
 	// Imm.
 	Maps []MapDef
+
 	// Programs maps an executable section name to its decoded instructions.
 	Programs map[string][]ebpf.Instruction
 }

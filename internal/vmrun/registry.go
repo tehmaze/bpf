@@ -24,8 +24,10 @@ import (
 type Registry struct {
 	// BaseURL is the registry endpoint, e.g. "https://ghcr.io".
 	BaseURL string
+
 	// Repo is the repository path, e.g. "cilium/ci-kernels".
 	Repo string
+
 	// Client is the HTTP client; nil means http.DefaultClient.
 	Client *http.Client
 

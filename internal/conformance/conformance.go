@@ -31,30 +31,40 @@ import (
 type Case struct {
 	// Name is the file name without the .data extension.
 	Name string
+
 	// File is the path the case was loaded from.
 	File string
+
 	// Asm is the text of the asm section ("" if absent).
 	Asm string
+
 	// Program is the program to run. It is decoded from the raw section when
 	// the file has one (as upstream does), else assembled from Asm.
 	Program []ebpf.Instruction
+
 	// AsmProgram is Asm assembled; nil without an asm section. When the
 	// file has a raw section it can be compared against Program.
 	AsmProgram []ebpf.Instruction
+
 	// Raw is the raw section as little-endian bytes (nil if absent).
 	Raw []byte
+
 	// Mem is the initial memory (r1 = pointer, r2 = length); nil if absent.
 	Mem []byte
+
 	// Result is the expected r0, valid when HasResult is set.
 	Result    uint64
 	HasResult bool
+
 	// Error is the expected error text from an error section ("" if
 	// absent). See [Run] for how it is matched.
 	Error string
+
 	// NoRegisterOffset is set when the file has a "no register offset"
 	// section: upstream marks tests that do not apply to runtimes taking
 	// register-offset calls/jumps; the section has no content of its own.
 	NoRegisterOffset bool
+
 	// HelperCalls is set when the program contains a call to a helper
 	// (call with src 0). Upstream's reference runtime registers a set of
 	// test helpers (for instance helper 5 is its "unwind" helper), so an

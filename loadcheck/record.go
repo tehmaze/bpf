@@ -11,8 +11,10 @@ import (
 const (
 	// VerdictPresent means the kernel has the feature.
 	VerdictPresent = "present"
+
 	// VerdictAbsent means the kernel lacks the feature.
 	VerdictAbsent = "absent"
+
 	// VerdictInconclusive means the outcome says nothing about the feature,
 	// for instance because the program was rejected for another reason.
 	VerdictInconclusive = "inconclusive"
@@ -27,29 +29,38 @@ type Record struct {
 	// "seccomp-flag", "seccomp-policy", "seccomp-fixture", "classic-fixture"
 	// or "classic-diff".
 	Suite string `json:"suite"`
+
 	// Feature names what was checked, for example "jmp32" or
 	// "helper:ktime_get_boot_ns".
 	Feature string `json:"feature"`
+
 	// Since is the release that introduced the feature according to this
 	// library's tables ("5.1"), or "" when there is no prediction.
 	Since string `json:"since,omitempty"`
+
 	// Kernel is the running kernel as "major.minor"; Release the full uname
 	// release.
 	Kernel  string `json:"kernel"`
 	Release string `json:"release,omitempty"`
+
 	// Loaded reports whether the program (or filter) was accepted.
 	Loaded bool `json:"loaded"`
+
 	// Errno is the numeric error of a rejection, ErrnoName its name.
 	Errno     int    `json:"errno,omitempty"`
 	ErrnoName string `json:"errno_name,omitempty"`
+
 	// Verdict is one of the Verdict constants.
 	Verdict string `json:"verdict"`
+
 	// Expected is the prediction for this kernel, VerdictPresent or
 	// VerdictAbsent, or "" without a prediction.
 	Expected string `json:"expected,omitempty"`
+
 	// Agree is false when a conclusive Verdict contradicts Expected. It is
 	// omitted when there is nothing to compare.
 	Agree *bool `json:"agree,omitempty"`
+
 	// Detail is a short explanation: the verifier's complaint, or why the
 	// check is inconclusive.
 	Detail string `json:"detail,omitempty"`

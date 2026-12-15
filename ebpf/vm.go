@@ -75,10 +75,13 @@ type VM struct {
 	ops   []op
 	limit uint64
 	maps  []maps.Map
+
 	// fns are the resolved helpers; a helper CALL op's target indexes it.
 	fns []HelperFunc
+
 	// helpers resolves indirect (callx) calls at run time.
 	helpers map[int32]HelperFunc
+
 	// vals are the storage of the map values that PseudoMapValue loads
 	// name, resolved once by New; such an op's target indexes it. A nil
 	// entry means the map has no value for key 0.

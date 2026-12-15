@@ -44,14 +44,19 @@ func init() {
 const (
 	// SeccompFilterFlagTSync is SECCOMP_FILTER_FLAG_TSYNC (Linux 3.17).
 	SeccompFilterFlagTSync uint32 = 1 << 0
+
 	// SeccompFilterFlagLog is SECCOMP_FILTER_FLAG_LOG (Linux 4.14).
 	SeccompFilterFlagLog uint32 = 1 << 1
+
 	// SeccompFilterFlagSpecAllow is SECCOMP_FILTER_FLAG_SPEC_ALLOW (Linux 4.17).
 	SeccompFilterFlagSpecAllow uint32 = 1 << 2
+
 	// SeccompFilterFlagNewListener is SECCOMP_FILTER_FLAG_NEW_LISTENER (Linux 5.0).
 	SeccompFilterFlagNewListener uint32 = 1 << 3
+
 	// SeccompFilterFlagTSyncESRCH is SECCOMP_FILTER_FLAG_TSYNC_ESRCH (Linux 5.7).
 	SeccompFilterFlagTSyncESRCH uint32 = 1 << 4
+
 	// SeccompFilterFlagWaitKillableRecv is SECCOMP_FILTER_FLAG_WAIT_KILLABLE_RECV (Linux 5.19).
 	SeccompFilterFlagWaitKillableRecv uint32 = 1 << 5
 )

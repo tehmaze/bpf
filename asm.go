@@ -12,14 +12,17 @@ var (
 	// ErrUndefinedLabel reports a jump to a label that was never bound, or
 	// a label with an empty name passed to [Assembler.Label].
 	ErrUndefinedLabel = errors.New("bpf: undefined label")
+
 	// ErrDuplicateLabel reports a label bound twice.
 	ErrDuplicateLabel = errors.New("bpf: duplicate label")
+
 	// ErrJumpRange reports a jump that classic BPF cannot express: a
 	// backward or self-referencing jump (classic jumps only go forward), or
 	// a jump to a label bound after the last instruction. Jumps that are
 	// merely too far for the 8-bit jt/jf fields are not errors, they are
 	// relaxed through JA trampolines.
 	ErrJumpRange = errors.New("bpf: jump out of range")
+
 	// ErrUnusedLabel reports a label that no jump refers to. It is only
 	// reported with [WithStrictLabels].
 	ErrUnusedLabel = errors.New("bpf: unused label")
@@ -31,8 +34,10 @@ type AsmError struct {
 	// Index is the position of the offending instruction among the emitted
 	// ones (see [Assembler.Len]), or -1 when no instruction is involved.
 	Index int
+
 	// Label is the label concerned, if any.
 	Label string
+
 	// Err is the cause, one of the Err* sentinels of this package or the
 	// error of the instruction's own assembly.
 	Err error

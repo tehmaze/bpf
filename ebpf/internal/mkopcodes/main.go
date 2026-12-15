@@ -379,12 +379,15 @@ func main() {
 		if g.title != "Existing" {
 			fmt.Fprintf(&code, "// %s opcodes.\nconst (\n", g.title)
 		}
-		for _, e := range g.entries {
+		for i, e := range g.entries {
 			if seen[e.name] {
 				log.Fatalf("duplicate %s", e.name)
 			}
 			seen[e.name] = true
 			if g.title != "Existing" {
+				if i > 0 {
+					code.WriteString("\n")
+				}
 				fmt.Fprintf(&code, "\t// %s is %s\n\t%s Opcode = %s\n", e.name, e.doc, e.name, e.expr)
 			}
 			fmt.Fprintf(&test, "\t{%q, ebpf.%s, %q, %t},\n", e.name, e.name, e.asm, g.title != "Existing")

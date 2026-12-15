@@ -16,8 +16,10 @@ import (
 type Packet struct {
 	// Data holds the captured bytes (caplen of them).
 	Data []byte
+
 	// OrigLen is the length of the frame on the wire.
 	OrigLen int
+
 	// LinkType is the capture's link-layer type (LINKTYPE_*).
 	LinkType uint32
 }

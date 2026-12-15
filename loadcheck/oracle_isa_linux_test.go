@@ -58,10 +58,12 @@ type isaCheck struct {
 	prog    []ebpf.Instruction
 	control []ebpf.Instruction
 	maps    []loadcheck.MapSpec
+
 	// present matches the verifier log of a rejection that proves the
 	// kernel knows the feature but refuses this use of it (for instance a
 	// kfunc call with a BTF id that does not exist).
 	present *regexp.Regexp
+
 	// blocked matches rejections that say nothing about the feature.
 	blocked *regexp.Regexp
 }

@@ -18,8 +18,10 @@ import (
 type ComputeInput struct {
 	// Mem is the input memory (r1 = pointer, r2 = length); empty for "-".
 	Mem []byte
+
 	// Result is the expected r0.
 	Result uint64
+
 	// MemAfter is the expected memory after the run, valid when
 	// HasMemAfter is set (programs that modify their input).
 	MemAfter    []byte
@@ -31,6 +33,7 @@ type ComputeInput struct {
 type ComputeCase struct {
 	// Name is the program name, for example "crc32".
 	Name string
+
 	// CPU is the clang -mcpu value: "v1" to "v4".
 	CPU     string
 	Program []ebpf.Instruction

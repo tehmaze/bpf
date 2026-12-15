@@ -12,9 +12,11 @@ var (
 	// "12: (b7) r0 = 0", the verifier's rendering of the instruction it is
 	// about to check. The line number is the instruction's slot index.
 	reInsn = regexp.MustCompile(`^(\d+): \(([0-9a-fA-F]{2})\)`)
+
 	// Register and stack state: "3: R0_w=0 R10=fp0", "from 5 to 9: R1=...",
 	// "frame1: R1=ctx()", and the bare "R1=..." that old kernels print.
 	reState = regexp.MustCompile(`^(?:\d+: |from \d+ to \d+: )?(?:frame\d+: )?R\d+(?:_\w+)?=`)
+
 	// Explicit instruction indexes in messages.
 	reAt = []*regexp.Regexp{
 		regexp.MustCompile(`unreachable insn (\d+)`),

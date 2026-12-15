@@ -14,68 +14,100 @@ type Type uint32
 const (
 	// TypeUnspec is BPF_MAP_TYPE_UNSPEC.
 	TypeUnspec Type = iota
+
 	// TypeHash is BPF_MAP_TYPE_HASH.
 	TypeHash
+
 	// TypeArray is BPF_MAP_TYPE_ARRAY.
 	TypeArray
+
 	// TypeProgArray is BPF_MAP_TYPE_PROG_ARRAY.
 	TypeProgArray
+
 	// TypePerfEventArray is BPF_MAP_TYPE_PERF_EVENT_ARRAY.
 	TypePerfEventArray
+
 	// TypePerCPUHash is BPF_MAP_TYPE_PERCPU_HASH.
 	TypePerCPUHash
+
 	// TypePerCPUArray is BPF_MAP_TYPE_PERCPU_ARRAY.
 	TypePerCPUArray
+
 	// TypeStackTrace is BPF_MAP_TYPE_STACK_TRACE.
 	TypeStackTrace
+
 	// TypeCgroupArray is BPF_MAP_TYPE_CGROUP_ARRAY.
 	TypeCgroupArray
+
 	// TypeLRUHash is BPF_MAP_TYPE_LRU_HASH.
 	TypeLRUHash
+
 	// TypeLRUPerCPUHash is BPF_MAP_TYPE_LRU_PERCPU_HASH.
 	TypeLRUPerCPUHash
+
 	// TypeLPMTrie is BPF_MAP_TYPE_LPM_TRIE.
 	TypeLPMTrie
+
 	// TypeArrayOfMaps is BPF_MAP_TYPE_ARRAY_OF_MAPS.
 	TypeArrayOfMaps
+
 	// TypeHashOfMaps is BPF_MAP_TYPE_HASH_OF_MAPS.
 	TypeHashOfMaps
+
 	// TypeDevMap is BPF_MAP_TYPE_DEVMAP.
 	TypeDevMap
+
 	// TypeSockMap is BPF_MAP_TYPE_SOCKMAP.
 	TypeSockMap
+
 	// TypeCPUMap is BPF_MAP_TYPE_CPUMAP.
 	TypeCPUMap
+
 	// TypeXSKMap is BPF_MAP_TYPE_XSKMAP.
 	TypeXSKMap
+
 	// TypeSockHash is BPF_MAP_TYPE_SOCKHASH.
 	TypeSockHash
+
 	// TypeCgroupStorage is BPF_MAP_TYPE_CGROUP_STORAGE.
 	TypeCgroupStorage
+
 	// TypeReusePortSockArray is BPF_MAP_TYPE_REUSEPORT_SOCKARRAY.
 	TypeReusePortSockArray
+
 	// TypePerCPUCgroupStorage is BPF_MAP_TYPE_PERCPU_CGROUP_STORAGE.
 	TypePerCPUCgroupStorage
+
 	// TypeQueue is BPF_MAP_TYPE_QUEUE.
 	TypeQueue
+
 	// TypeStack is BPF_MAP_TYPE_STACK.
 	TypeStack
+
 	// TypeSkStorage is BPF_MAP_TYPE_SK_STORAGE.
 	TypeSkStorage
+
 	// TypeDevMapHash is BPF_MAP_TYPE_DEVMAP_HASH.
 	TypeDevMapHash
+
 	// TypeStructOps is BPF_MAP_TYPE_STRUCT_OPS.
 	TypeStructOps
+
 	// TypeRingBuf is BPF_MAP_TYPE_RINGBUF.
 	TypeRingBuf
+
 	// TypeInodeStorage is BPF_MAP_TYPE_INODE_STORAGE.
 	TypeInodeStorage
+
 	// TypeTaskStorage is BPF_MAP_TYPE_TASK_STORAGE.
 	TypeTaskStorage
+
 	// TypeBloomFilter is BPF_MAP_TYPE_BLOOM_FILTER.
 	TypeBloomFilter
+
 	// TypeUserRingBuf is BPF_MAP_TYPE_USER_RINGBUF.
 	TypeUserRingBuf
+
 	// TypeCgrpStorage is BPF_MAP_TYPE_CGRP_STORAGE.
 	TypeCgrpStorage
 )
@@ -103,8 +135,10 @@ func (t Type) String() string {
 const (
 	// UpdateAny creates a new element or updates an existing one.
 	UpdateAny uint64 = 0
+
 	// UpdateNoExist creates a new element only if the key is absent.
 	UpdateNoExist uint64 = 1
+
 	// UpdateExist updates an existing element only.
 	UpdateExist uint64 = 2
 )
@@ -113,17 +147,23 @@ const (
 var (
 	// ErrKeyExist reports that UpdateNoExist found the key present (EEXIST).
 	ErrKeyExist = errors.New("maps: key already exists")
+
 	// ErrKeyNotExist reports a missing key (ENOENT).
 	ErrKeyNotExist = errors.New("maps: key does not exist")
+
 	// ErrFull reports that the map has no room for a new key, or that an
 	// array index is out of range (E2BIG).
 	ErrFull = errors.New("maps: map is full")
+
 	// ErrInvalidKey reports a key of the wrong size (EINVAL).
 	ErrInvalidKey = errors.New("maps: invalid key")
+
 	// ErrInvalidValue reports a value of the wrong size (EINVAL).
 	ErrInvalidValue = errors.New("maps: invalid value")
+
 	// ErrInvalidFlags reports unknown or contradictory update flags (EINVAL).
 	ErrInvalidFlags = errors.New("maps: invalid flags")
+
 	// ErrInvalidOperation reports an operation the map type does not
 	// support, such as deleting from an array (EINVAL).
 	ErrInvalidOperation = errors.New("maps: operation not supported by this map type")
@@ -163,21 +203,27 @@ func Errno(err error) int {
 type Map interface {
 	// Type returns the kernel map type.
 	Type() Type
+
 	// KeySize returns the size of a key in bytes.
 	KeySize() uint32
+
 	// ValueSize returns the size of a value in bytes.
 	ValueSize() uint32
+
 	// MaxEntries returns the capacity of the map.
 	MaxEntries() uint32
+
 	// Lookup returns the value stored under key, or nil if there is none or
 	// the key is invalid. The returned slice aliases the map storage and
 	// stays valid, though possibly detached from the map, after the entry is
 	// deleted.
 	Lookup(key []byte) []byte
+
 	// Update stores value under key subject to flags ([UpdateAny],
 	// [UpdateNoExist], [UpdateExist]). An existing value is overwritten in
 	// place, so pointers obtained from Lookup observe the new contents.
 	Update(key, value []byte, flags uint64) error
+
 	// Delete removes key.
 	Delete(key []byte) error
 }

@@ -22,36 +22,51 @@ import (
 type Config struct {
 	// QEMU is the qemu-system-x86_64 binary; empty means look it up in PATH.
 	QEMU string
+
 	// Kernel is the path of the bzImage to boot.
 	Kernel string
+
 	// InitBinary is the static linux/amd64 guest init (cmd/bpf-loadcheck-init).
 	InitBinary string
+
 	// TestBinary is the static linux/amd64 binary to run in the guest.
 	TestBinary string
+
 	// Args are the arguments for the test binary.
 	Args []string
+
 	// Env is extra environment for the test binary, as KEY=VALUE.
 	Env []string
+
 	// Dir is the working directory of the test binary in the guest.
 	Dir string
+
 	// Data are host directories copied into the initramfs, for tests that
 	// read fixtures. It is a copy: the guest cannot change the host.
 	Data []Mount
+
 	// Files are guest paths to copy back after the run.
 	Files []string
+
 	// Dirs are guest directories to copy back, files only, recursively.
 	Dirs []string
+
 	// Memory is the guest RAM, e.g. "1G". Empty means 1G.
 	Memory string
+
 	// CPUs is the number of guest CPUs; zero means 2.
 	CPUs int
+
 	// Accel is "auto", "kvm" or "tcg". Empty means auto: KVM if /dev/kvm is
 	// usable, else TCG software emulation.
 	Accel string
+
 	// Timeout bounds the whole run, boot included. Zero means no limit.
 	Timeout time.Duration
+
 	// Console, if set, gets the console log live, minus the file framing.
 	Console io.Writer
+
 	// LogPath, if set, receives the complete raw console log.
 	LogPath string
 }
@@ -64,14 +79,19 @@ type Mount struct {
 // Outcome is what a VM run produced.
 type Outcome struct {
 	Console *Console
+
 	// Accel is the accelerator actually used.
 	Accel string
+
 	// Boot is the time from qemu start to the guest init's first message.
 	Boot time.Duration
+
 	// Total is the whole run.
 	Total time.Duration
+
 	// TimedOut reports that Timeout expired and qemu was killed.
 	TimedOut bool
+
 	// QEMUStderr is what qemu itself complained about.
 	QEMUStderr string
 }

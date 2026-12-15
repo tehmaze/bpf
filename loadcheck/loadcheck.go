@@ -14,10 +14,12 @@ import (
 var (
 	// ErrUnsupportedOS is returned on every operating system but Linux.
 	ErrUnsupportedOS = errors.New("loadcheck: unsupported operating system (Linux only)")
+
 	// ErrEBPFUnavailable is wrapped by the errors of the harness when the
 	// kernel does not let this process load eBPF programs: no privilege,
 	// bpf(2) disabled or not built in. See [Available].
 	ErrEBPFUnavailable = errors.New("loadcheck: eBPF is not available")
+
 	// ErrSeccompUnavailable is wrapped when the kernel does not let this
 	// process install seccomp filters. See [Available].
 	ErrSeccompUnavailable = errors.New("loadcheck: seccomp is not available")
@@ -27,17 +29,22 @@ var (
 type Result struct {
 	// Loaded reports that the kernel accepted the program.
 	Loaded bool
+
 	// Kernel is the running kernel's release (major and minor, from uname).
 	Kernel bpf.KernelVersion
+
 	// Release is the full uname release string, for example
 	// "6.1.0-18-amd64".
 	Release string
+
 	// Errno is the error the kernel gave when it rejected the program, and
 	// zero when it loaded.
 	Errno syscall.Errno
+
 	// Log is the full verifier log of an eBPF program, and the empty string
 	// for classic programs, which have no log.
 	Log string
+
 	// Errors is Log parsed by [ParseLog], on a rejection. It is best effort.
 	Errors []LogError
 }
@@ -49,6 +56,7 @@ type LogError struct {
 	// message does not say. See [SlotIndex] to map it back to a
 	// []ebpf.Instruction index.
 	PC int
+
 	// Message is the verifier's complaint, for example "R0 !read_ok".
 	Message string
 }
@@ -124,17 +132,22 @@ func (t ProgType) String() string {
 type ProgramSpec struct {
 	// Type is the program type.
 	Type ProgType
+
 	// AttachType is the expected attach type (BPF_CGROUP_*, ...), for the
 	// types that need one. Zero means none.
 	AttachType uint32
+
 	// License is the license string. The default is "GPL".
 	License string
+
 	// Instructions is the program. Map loads (ebpf.LdMapFD, ebpf.LdMapValue)
 	// name an entry of Maps by index; LoadEBPF replaces the index by the
 	// file descriptor of the map it created, in a copy of the program.
 	Instructions []ebpf.Instruction
+
 	// Maps are created before the program is loaded, and closed after it.
 	Maps []MapSpec
+
 	// KernelVersion is the kern_version field, which kernels before 5.0
 	// compare with their own release for kprobe programs. When it is zero
 	// and Type is [ProgKprobe], the running kernel's release is used.

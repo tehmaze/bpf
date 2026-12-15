@@ -4,6 +4,8 @@ module github.com/tehmaze/bpf/tools
 
 go 1.27.3
 
+toolchain go1.27.5
+
 tool (
 	golang.org/x/perf/cmd/benchstat
 	golang.org/x/vuln/cmd/govulncheck

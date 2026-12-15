@@ -24,8 +24,11 @@ lint:
 test:
 	go test -race -shuffle=on -coverprofile=coverage.out ./...
 
+# The floor applies to library code: code generators (internal/mk*) are
+# filtered out of the profile.
 cover-check: coverage.out
-	@total=$$(go tool cover -func=coverage.out | awk '/^total:/ {sub(/%/, "", $$3); print $$3}'); \
+	@grep -v '/internal/mk[a-z]*/' coverage.out > coverage.lib.out; \
+	total=$$(go tool cover -func=coverage.lib.out | awk '/^total:/ {sub(/%/, "", $$3); print $$3}'); \
 	echo "coverage: $${total}% (floor $(COVER_FLOOR)%)"; \
 	awk -v t="$$total" -v f="$(COVER_FLOOR)" 'BEGIN { exit (t + 0 < f + 0) }'
 

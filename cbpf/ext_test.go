@@ -28,31 +28,28 @@ var (
 	txa    = stmt(clsMISC|miscTXA, 0)
 )
 
-// TestKernelAncillary transcribes the classic-BPF cases of the kernel's
-// lib/test_bpf.c (Linux v6.12, https://github.com/torvalds/linux/blob/v6.12/lib/test_bpf.c)
-// that exercise ancillary data and negative (SKF_LL_OFF, SKF_NET_OFF)
-// offsets. That file is the independent oracle: programs, input bytes and
-// expected results below are copied from it, case by case, with the
-// test's name in the table. The kernel runs each program on an skb made by
-// populate_skb(), which this test reproduces with testSkbMetadata. The kernel
-// zero-pads the input to MAX_DATA (128) bytes, so a sub-case of size n
-// sees the first n bytes of the padded buffer.
-func TestKernelAncillary(t *testing.T) {
+// TestAncillaryPrograms runs small classic programs that use the ancillary
+// loads and the negative offsets (SKF_LL_OFF, SKF_NET_OFF). The programs,
+// packets and expected values are written for this repository from the
+// documented semantics of the Linux socket filter: an ancillary load
+// replaces the data access, a negative offset below SKF_AD_OFF is relative to
+// the link layer or the network header, and an access outside the packet ends
+// the program with 0. Each case runs once per packet length, over a prefix of
+// the same buffer, with the same metadata.
+func TestAncillaryPrograms(t *testing.T) {
 	const (
-		// Constants of lib/test_bpf.c.
-		skbType     = 3
-		skbMark     = 0x1234aaaa
-		skbHash     = 0x1234aaab
-		skbQueueMap = 123
-		skbVlanTCI  = 0xffff
-		skbDevIfidx = 577
-		skbDevType  = 588
-		ethPIP      = 0x0800
-		maxData     = 128
-		skfLL       = -0x200000 // SKF_LL_OFF
-		skfNet      = -0x100000 // SKF_NET_OFF
-		ethHLen     = 14
-		skbVlanPres = 1
+		skfLL   = -0x200000 // SKF_LL_OFF
+		skfNet  = -0x100000 // SKF_NET_OFF
+		ethHLen = 14
+
+		pktType  = 2 // PACKET_BROADCAST
+		mark     = 0x0badcafe
+		rxHash   = 0x5eed1234
+		queue    = 9
+		vlanTCI  = 0x2064
+		ifIndex  = 41
+		haType   = 772
+		protocol = 0x86dd
 	)
 	ne := binary.NativeEndian
 	nla := func(nlLen, typ uint16) []byte {
@@ -68,17 +65,14 @@ func TestKernelAncillary(t *testing.T) {
 		}
 		return out
 	}
-	ff := []byte{0xff, 0xff}
-	// data of the LD_*_LL negative-offset family: [0x3c..0x3f] set.
-	at3c := make([]byte, 0x40)
-	copy(at3c[0x3c:], []byte{0x25, 0x05, 0x19, 0x82})
-	icmpEcho := []byte{
-		0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-		0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-		0x08, 0x00,
-		0x45, 0x00, 0x00, 0x54, 0xac, 0x8b, 0x40, 0x00, 0x40,
-		0x01, 0x90, 0x1b, 0x7f, 0x00, 0x00, 0x01,
-	}
+	// A buffer with a recognisable word at its end, to address from either end.
+	marker := make([]byte, 0x24)
+	copy(marker[0x20:], []byte{0x7f, 0x31, 0x4d, 0x92})
+	// An IPv6 UDP packet; the metadata below says the protocol is IPv6.
+	udp := ether(protocol, ipv6(17, zeros(8)))
+	// Netlink attributes: a nested container (type 3, 12 bytes) holding types
+	// 5 and 6, then top-level types 7 and 9.
+	attrs := cat([]byte{0, 0}, nla(12, 3|1<<15), nla(4, 5), nla(4, 6), nla(4, 7), nla(4, 9))
 
 	type sub struct {
 		size int
@@ -89,119 +83,104 @@ func TestKernelAncillary(t *testing.T) {
 		insns []RawInstruction
 		data  []byte
 		subs  []sub
-		fail  bool // FLAG_EXPECTED_FAIL: the program is rejected
+		fail  bool // the program is rejected by the checker
 	}{
-		{"LD_ABS_LL", []RawInstruction{
-			stmt(clsLD|sizeB|modeABS, kneg(skfLL)), tax,
-			stmt(clsLD|sizeB|modeABS, kneg(skfLL+1)),
-			stmt(clsALU|aluADD|srcX, 0), retAcc,
-		}, []byte{1, 2, 3}, []sub{{1, 0}, {2, 3}}, false},
-		{"LD_IND_LL", []RawInstruction{
-			stmt(clsLD|modeIMM, kneg(skfLL-1)),
-			stmt(clsLDX|sizeW|modeLEN, 0),
-			stmt(clsALU|aluADD|srcX, 0), tax,
-			stmt(clsLD|sizeB|modeIND, 0), retAcc,
-		}, []byte{1, 2, 3, 0xff}, []sub{{1, 1}, {3, 3}, {4, 0xff}}, false},
-		{"LD_ABS_NET", []RawInstruction{
-			stmt(clsLD|sizeB|modeABS, kneg(skfNet)), tax,
-			stmt(clsLD|sizeB|modeABS, kneg(skfNet+1)),
-			stmt(clsALU|aluADD|srcX, 0), retAcc,
-		}, []byte{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3}, []sub{{15, 0}, {16, 3}}, false},
-		{"LD_IND_NET", []RawInstruction{
-			stmt(clsLD|modeIMM, kneg(skfNet-15)),
-			stmt(clsLDX|sizeW|modeLEN, 0),
-			stmt(clsALU|aluADD|srcX, 0), tax,
-			stmt(clsLD|sizeB|modeIND, 0), retAcc,
-		}, []byte{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3}, []sub{{14, 0}, {15, 1}, {17, 3}}, false},
-		{"LD_PKTTYPE", []RawInstruction{
-			ldAnc(skfAdPkttype), jump(clsJMP|jmpJEQ|srcK, skbType, 1, 0), stmt(clsRET|srcK, 1),
-			ldAnc(skfAdPkttype), jump(clsJMP|jmpJEQ|srcK, skbType, 1, 0), stmt(clsRET|srcK, 1),
-			ldAnc(skfAdPkttype), jump(clsJMP|jmpJEQ|srcK, skbType, 1, 0), stmt(clsRET|srcK, 1),
-			retAcc,
-		}, nil, []sub{{1, 3}, {10, 3}}, false},
-		{"LD_MARK", []RawInstruction{ldAnc(skfAdMark), retAcc}, nil, []sub{{1, skbMark}, {10, skbMark}}, false},
-		{"LD_RXHASH", []RawInstruction{ldAnc(skfAdRxhash), retAcc}, nil, []sub{{1, skbHash}, {10, skbHash}}, false},
-		{"LD_QUEUE", []RawInstruction{ldAnc(skfAdQueue), retAcc}, nil, []sub{{1, skbQueueMap}, {10, skbQueueMap}}, false},
-		{"LD_PROTOCOL", []RawInstruction{
-			stmt(clsLD|sizeB|modeABS, 1), jump(clsJMP|jmpJEQ|srcK, 20, 1, 0), stmt(clsRET|srcK, 0),
-			ldAnc(skfAdProtocol), tax,
-			stmt(clsLD|sizeB|modeABS, 2), jump(clsJMP|jmpJEQ|srcK, 30, 1, 0), stmt(clsRET|srcK, 0),
-			txa, retAcc,
-		}, []byte{10, 20, 30}, []sub{{10, ethPIP}, {100, ethPIP}}, false},
-		{"LD_VLAN_TAG", []RawInstruction{ldAnc(skfAdVlanTag), retAcc}, nil, []sub{{1, skbVlanTCI}, {10, skbVlanTCI}}, false},
-		{"LD_VLAN_TAG_PRESENT", []RawInstruction{ldAnc(skfAdVlanTagPresent), retAcc}, nil, []sub{{1, skbVlanPres}, {10, skbVlanPres}}, false},
-		{"LD_IFINDEX", []RawInstruction{ldAnc(skfAdIfindex), retAcc}, nil, []sub{{1, skbDevIfidx}, {10, skbDevIfidx}}, false},
-		{"LD_HATYPE", []RawInstruction{ldAnc(skfAdHatype), retAcc}, nil, []sub{{1, skbDevType}, {10, skbDevType}}, false},
-		{"LD_CPU", []RawInstruction{
+		// Ancillary data from the metadata, independent of the packet length.
+		{"pkttype compared", []RawInstruction{
+			ldAnc(skfAdPkttype), jump(clsJMP|jmpJEQ|srcK, pktType, 0, 1), stmt(clsRET|srcK, 111), stmt(clsRET|srcK, 222),
+		}, nil, []sub{{0, 111}, {60, 111}}, false},
+		{"mark", []RawInstruction{ldAnc(skfAdMark), retAcc}, nil, []sub{{0, mark}, {60, mark}}, false},
+		{"rxhash", []RawInstruction{ldAnc(skfAdRxhash), retAcc}, nil, []sub{{0, rxHash}, {60, rxHash}}, false},
+		{"queue", []RawInstruction{ldAnc(skfAdQueue), retAcc}, nil, []sub{{0, queue}, {60, queue}}, false},
+		{"vlan tag", []RawInstruction{ldAnc(skfAdVlanTag), retAcc}, nil, []sub{{0, vlanTCI}, {60, vlanTCI}}, false},
+		{"vlan tag present", []RawInstruction{ldAnc(skfAdVlanTagPresent), retAcc}, nil, []sub{{0, 1}, {60, 1}}, false},
+		{"ifindex", []RawInstruction{ldAnc(skfAdIfindex), retAcc}, nil, []sub{{0, ifIndex}, {60, ifIndex}}, false},
+		{"hatype", []RawInstruction{ldAnc(skfAdHatype), retAcc}, nil, []sub{{0, haType}, {60, haType}}, false},
+		{"cpu repeats", []RawInstruction{
 			ldAnc(skfAdCPU), tax, ldAnc(skfAdCPU), stmt(clsALU|aluSUB|srcX, 0), retAcc,
-		}, nil, []sub{{1, 0}, {10, 0}}, false},
-		{"LD_NLATTR", []RawInstruction{
-			stmt(clsLDX|modeIMM, 2), txa, stmt(clsLDX|modeIMM, 3), ldAnc(skfAdNlattr), retAcc,
-		}, cat(ff, nla(4, 2), nla(4, 3)), []sub{{4, 0}, {20, 6}}, false},
-		{"LD_NLATTR_NEST", func() []RawInstruction {
-			p := []RawInstruction{stmt(clsLD|modeIMM, 2), stmt(clsLDX|modeIMM, 3), ldAnc(skfAdNlattrNest)}
-			for i := 0; i < 7; i++ {
-				p = append(p, stmt(clsLD|modeIMM, 2), ldAnc(skfAdNlattrNest))
-			}
-			return append(p, retAcc)
-		}(), cat(ff, nla(12, 1), nla(4, 2), nla(4, 3)), []sub{{4, 0}, {20, 10}}, false},
-		{"LD_PAYLOAD_OFF", []RawInstruction{
-			ldAnc(skfAdPayOffset), ldAnc(skfAdPayOffset), ldAnc(skfAdPayOffset), ldAnc(skfAdPayOffset), ldAnc(skfAdPayOffset), retAcc,
-		}, icmpEcho, []sub{{30, 0}, {100, 42}}, false},
-		{"LD_ANC_XOR", []RawInstruction{
-			stmt(clsLD|modeIMM, 10), stmt(clsLDX|modeIMM, 300), ldAnc(skfAdAluXorX), retAcc,
-		}, nil, []sub{{4, 0xA ^ 300}, {20, 0xA ^ 300}}, false},
-		{"check: SKF_AD_MAX", []RawInstruction{ldAnc(64), retAcc}, nil, nil, true},
-		// Passes the checker, fails at run time.
-		{"LD [SKF_AD_OFF-1]", []RawInstruction{
-			stmt(clsLD|sizeW|modeABS, kneg(-0x1000-1)), stmt(clsRET|srcK, 1),
-		}, nil, []sub{{1, 0}}, false},
+		}, nil, []sub{{0, 0}, {60, 0}}, false},
+		{"protocol between packet loads", []RawInstruction{
+			stmt(clsLD|sizeB|modeABS, 0), jump(clsJMP|jmpJEQ|srcK, 0x11, 1, 0), stmt(clsRET|srcK, 0),
+			ldAnc(skfAdProtocol), tax,
+			stmt(clsLD|sizeB|modeABS, 1), jump(clsJMP|jmpJEQ|srcK, 0x22, 1, 0), stmt(clsRET|srcK, 0),
+			txa, retAcc,
+		}, []byte{0x11, 0x22, 0x33}, []sub{{3, protocol}, {40, protocol}}, false},
+		{"xor of A and X", []RawInstruction{
+			stmt(clsLD|modeIMM, 0x3c), stmt(clsLDX|modeIMM, 0xf0), ldAnc(skfAdAluXorX), retAcc,
+		}, nil, []sub{{0, 0xcc}, {60, 0xcc}}, false},
 
-		{"LD_IND byte negative offset, out of bounds", []RawInstruction{
-			stmt(clsLDX|modeIMM, 0x3e), stmt(clsLD|sizeB|modeIND, kneg(-0x3f)), retAcc,
-		}, at3c, []sub{{0x3f, 0}}, false},
-		{"LD_IND byte negative offset, multiple calls", []RawInstruction{
-			stmt(clsLDX|modeIMM, 0x3b),
-			stmt(clsLD|sizeB|modeIND, kneg(skfLL+1)), stmt(clsLD|sizeB|modeIND, kneg(skfLL+2)),
-			stmt(clsLD|sizeB|modeIND, kneg(skfLL+3)), stmt(clsLD|sizeB|modeIND, kneg(skfLL+4)), retAcc,
-		}, at3c, []sub{{0x40, 0x82}}, false},
-		{"LD_ABS byte negative offset, rejected", []RawInstruction{
+		// Netlink attributes: the offset of an attribute, searched from A.
+		{"nlattr top level", []RawInstruction{
+			stmt(clsLD|modeIMM, 2), stmt(clsLDX|modeIMM, 7), ldAnc(skfAdNlattr), retAcc,
+		}, attrs, []sub{{len(attrs), 14}, {10, 0}}, false},
+		{"nlattr flag bits are ignored", []RawInstruction{
+			stmt(clsLD|modeIMM, 2), stmt(clsLDX|modeIMM, 3), ldAnc(skfAdNlattr), retAcc,
+		}, attrs, []sub{{len(attrs), 2}}, false},
+		{"nlattr does not enter containers", []RawInstruction{
+			stmt(clsLD|modeIMM, 2), stmt(clsLDX|modeIMM, 6), ldAnc(skfAdNlattr), retAcc,
+		}, attrs, []sub{{len(attrs), 0}}, false},
+		{"nlattr nested finds an inner attribute", []RawInstruction{
+			stmt(clsLD|modeIMM, 2), stmt(clsLDX|modeIMM, 6), ldAnc(skfAdNlattrNest), retAcc,
+		}, attrs, []sub{{len(attrs), 10}, {8, 0}}, false},
+		{"nlattr nested stays inside the container", []RawInstruction{
+			stmt(clsLD|modeIMM, 2), stmt(clsLDX|modeIMM, 9), ldAnc(skfAdNlattrNest), retAcc,
+		}, attrs, []sub{{len(attrs), 0}}, false},
+
+		// The payload offset after repeated loads is the same each time.
+		{"payload offset twice", []RawInstruction{
+			ldAnc(skfAdPayOffset), tax, ldAnc(skfAdPayOffset), stmt(clsALU|aluADD|srcX, 0), retAcc,
+		}, udp, []sub{{len(udp), 2 * (14 + 40 + 8)}}, false},
+
+		// Ancillary numbers: past the last one the checker refuses the load,
+		// below the base the checker accepts it and the run fails.
+		{"unknown ancillary number", []RawInstruction{ldAnc(68), retAcc}, nil, nil, true},
+		{"just past the last ancillary number", []RawInstruction{ldAnc(64), retAcc}, nil, nil, true},
+		{"below the ancillary base", []RawInstruction{
+			stmt(clsLD|sizeW|modeABS, kneg(skfAdOff-8)), stmt(clsRET|srcK, 5),
+		}, nil, []sub{{4, 0}}, false},
+
+		// Negative offsets relative to the link layer header.
+		{"link layer byte", []RawInstruction{
+			stmt(clsLD|sizeB|modeABS, kneg(skfLL+0x23)), retAcc,
+		}, marker, []sub{{0x24, 0x92}, {0x23, 0}}, false},
+		{"link layer half", []RawInstruction{
+			stmt(clsLD|sizeH|modeABS, kneg(skfLL+0x22)), retAcc,
+		}, marker, []sub{{0x24, 0x4d92}, {0x23, 0}}, false},
+		{"link layer word", []RawInstruction{
+			stmt(clsLD|sizeW|modeABS, kneg(skfLL+0x20)), retAcc,
+		}, marker, []sub{{0x24, 0x7f314d92}, {0x23, 0}}, false},
+		{"link layer loads in a row", []RawInstruction{
+			stmt(clsLD|sizeB|modeABS, kneg(skfLL+0x20)), stmt(clsLD|sizeB|modeABS, kneg(skfLL+0x21)),
+			stmt(clsLD|sizeB|modeABS, kneg(skfLL+0x22)), stmt(clsLD|sizeB|modeABS, kneg(skfLL+0x23)), retAcc,
+		}, marker, []sub{{0x24, 0x92}, {0x23, 0}}, false},
+		{"link layer indirect", []RawInstruction{
+			stmt(clsLDX|modeIMM, 0x1f), stmt(clsLD|sizeB|modeIND, kneg(skfLL+1)), retAcc,
+		}, marker, []sub{{0x24, 0x7f}, {0x20, 0}}, false},
+		{"link layer indirect from the length", []RawInstruction{
+			stmt(clsLD|modeIMM, kneg(skfLL-2)), stmt(clsLDX|sizeW|modeLEN, 0),
+			stmt(clsALU|aluADD|srcX, 0), tax,
+			stmt(clsLD|sizeB|modeIND, 0), retAcc,
+		}, []byte{9, 8, 7, 6}, []sub{{1, 0}, {2, 9}, {3, 8}, {4, 7}}, false},
+		{"link layer header length nibble", []RawInstruction{
+			stmt(clsLDX|sizeB|modeMSH, kneg(skfLL+0x23)), txa, retAcc,
+		}, marker, []sub{{0x24, 8}, {0x23, 0}}, false},
+		{"negative offset that is no base", []RawInstruction{
 			stmt(clsLD|sizeB|modeABS, kneg(-1)), retAcc,
 		}, nil, nil, true},
-		{"LD_ABS byte negative offset, in bounds", []RawInstruction{
-			stmt(clsLD|sizeB|modeABS, kneg(skfLL+0x3f)), retAcc,
-		}, at3c, []sub{{0x40, 0x82}}, false},
-		{"LD_ABS byte negative offset, out of bounds", []RawInstruction{
-			stmt(clsLD|sizeB|modeABS, kneg(skfLL+0x3f)), retAcc,
-		}, at3c, []sub{{0x3f, 0}}, false},
-		{"LD_ABS byte negative offset, multiple calls", []RawInstruction{
-			stmt(clsLD|sizeB|modeABS, kneg(skfLL+0x3c)), stmt(clsLD|sizeB|modeABS, kneg(skfLL+0x3d)),
-			stmt(clsLD|sizeB|modeABS, kneg(skfLL+0x3e)), stmt(clsLD|sizeB|modeABS, kneg(skfLL+0x3f)), retAcc,
-		}, at3c, []sub{{0x40, 0x82}}, false},
-		{"LD_ABS halfword negative offset, in bounds", []RawInstruction{
-			stmt(clsLD|sizeH|modeABS, kneg(skfLL+0x3e)), retAcc,
-		}, at3c, []sub{{0x40, 0x1982}}, false},
-		{"LD_ABS halfword negative offset, out of bounds", []RawInstruction{
-			stmt(clsLD|sizeH|modeABS, kneg(skfLL+0x3e)), retAcc,
-		}, at3c, []sub{{0x3f, 0}}, false},
-		{"LD_ABS word negative offset, rejected", []RawInstruction{
-			stmt(clsLD|sizeW|modeABS, kneg(-1)), retAcc,
+		{"negative word offset that is no base", []RawInstruction{
+			stmt(clsLD|sizeW|modeABS, kneg(-0x800)), retAcc,
 		}, nil, nil, true},
-		{"LD_ABS word negative offset, in bounds", []RawInstruction{
-			stmt(clsLD|sizeW|modeABS, kneg(skfLL+0x3c)), retAcc,
-		}, at3c, []sub{{0x40, 0x25051982}}, false},
-		{"LD_ABS word negative offset, out of bounds", []RawInstruction{
-			stmt(clsLD|sizeW|modeABS, kneg(skfLL+0x3c)), retAcc,
-		}, at3c, []sub{{0x3f, 0}}, false},
-		{"LDX_MSH standalone, negative offset 2", []RawInstruction{
-			stmt(clsLD|modeIMM, 0xffeebbaa), stmt(clsLDX|sizeB|modeMSH, kneg(skfLL+0x3e)), txa, retAcc,
-		}, at3c, []sub{{0x40, 0x24}}, false},
+
+		// Negative offsets relative to the network header (14 bytes in).
+		{"network byte", []RawInstruction{
+			stmt(clsLD|sizeB|modeABS, kneg(skfNet+2)), retAcc,
+		}, cat(zeros(ethHLen), []byte{1, 2, 0x63, 4}), []sub{{18, 0x63}, {16, 0}}, false},
+		{"network indirect", []RawInstruction{
+			stmt(clsLDX|modeIMM, 3), stmt(clsLD|sizeB|modeIND, kneg(skfNet)), retAcc,
+		}, cat(zeros(ethHLen), []byte{1, 2, 0x63, 0x44}), []sub{{18, 0x44}, {17, 0}}, false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			// populate_skb(): protocol, pkt_type, mark, hash, queue_mapping,
-			// vlan_tci, vlan_proto and the device are set; the network
-			// header is at min(size, ETH_HLEN).
 			vm, err := NewRaw(tc.insns)
 			if tc.fail {
 				if !errors.Is(err, bpf.ErrInvalidInstruction) {
@@ -212,23 +191,23 @@ func TestKernelAncillary(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			buf := make([]byte, maxData)
-			copy(buf, tc.data)
 			for _, s := range tc.subs {
 				md := &Metadata{
-					Protocol:         ethPIP,
-					PktType:          skbType,
-					Mark:             skbMark,
-					RXHash:           skbHash,
-					Queue:            skbQueueMap,
-					VLANTag:          skbVlanTCI,
-					VLANPresent:      skbVlanPres == 1,
-					VLANProto:        ethPIP,
-					IfIndex:          skbDevIfidx,
-					HAType:           skbDevType,
-					NetworkOffset:    min(s.size, ethHLen),
+					Protocol:         protocol,
+					PktType:          pktType,
+					Mark:             mark,
+					RXHash:           rxHash,
+					Queue:            queue,
+					VLANTag:          vlanTCI,
+					VLANPresent:      true,
+					VLANProto:        0x8100,
+					IfIndex:          ifIndex,
+					HAType:           haType,
+					NetworkOffset:    ethHLen,
 					HasNetworkOffset: true,
 				}
+				buf := make([]byte, max(s.size, len(tc.data)))
+				copy(buf, tc.data)
 				got, err := vm.RunMeta(buf[:s.size], uint32(s.size), md)
 				if err != nil {
 					t.Fatal(err)

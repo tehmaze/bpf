@@ -35,6 +35,24 @@ type DockerOptions struct {
 	// two numbers matter, as in moby. It is used when Kernel is the zero
 	// value. Empty or "latest" means a kernel newer than any minKernel.
 	KernelVersion string
+
+	// ContainersCommon reads the profile the way containers-common (Podman,
+	// CRI-O, Buildah) does instead of the way moby does:
+	//
+	//   - "errno" and "defaultErrno" name an errno ("EPERM", "ENOSYS") or
+	//     give it in decimal, and take precedence over "errnoRet" and
+	//     "defaultErrnoRet".
+	//   - "minKernel" is ignored, because containers-common has no such
+	//     condition: an entry with one is kept, under includes and under
+	//     excludes alike.
+	//   - A nil Caps means the capabilities are unknown, and then neither
+	//     "includes.caps" nor "excludes.caps" is evaluated, as when a
+	//     containers-common caller passes no capabilities. An empty, non-nil
+	//     Caps is a container without capabilities.
+	//
+	// The remaining conditions, "arches" and "caps", work as for moby. See
+	// [Policy.MarshalDockerWith] for the matching encoder.
+	ContainersCommon bool
 }
 
 // DockerDefaultCapabilities returns the capabilities Docker grants a
@@ -50,6 +68,7 @@ func DockerDefaultCapabilities() []string {
 type dockerProfile struct {
 	DefaultAction   string       `json:"defaultAction"`
 	DefaultErrnoRet *uint        `json:"defaultErrnoRet,omitempty"`
+	DefaultErrno    string       `json:"defaultErrno,omitempty"`
 	Architectures   []string     `json:"architectures,omitempty"`
 	ArchMap         []dockerArch `json:"archMap,omitempty"`
 	Syscalls        []dockerCall `json:"syscalls"`
@@ -65,6 +84,7 @@ type dockerCall struct {
 	Names    []string      `json:"names,omitempty"`
 	Action   string        `json:"action"`
 	ErrnoRet *uint         `json:"errnoRet,omitempty"`
+	Errno    string        `json:"errno,omitempty"`
 	Args     []ociArg      `json:"args,omitempty"`
 	Includes *dockerFilter `json:"includes,omitempty"`
 	Excludes *dockerFilter `json:"excludes,omitempty"`
@@ -127,8 +147,8 @@ func parseMinKernel(s string) (bpf.KernelVersion, error) {
 //     includes.minKernel.
 //
 // The architecture conditions are resolved here against opts.Arch, so the
-// rules of the result have a nil [Rule.Arches]; a later MarshalDocker would
-// write a rule's Arches as its "includes.arches".
+// rules of the result have a nil [Rule.Arches]; [Policy.MarshalDocker] writes
+// a rule's Arches as its "includes.arches" or "excludes.arches".
 //
 // A profile with neither default action nor syscalls is an error here (moby
 // takes it to mean "seccomp disabled"). Actions, errnoRet, arguments and
@@ -155,10 +175,20 @@ func ParseDocker(data []byte, opts DockerOptions) (*Policy, error) {
 		}
 	}
 	atLeast := host.AtLeast
+	common := opts.ContainersCommon
+	// containers-common evaluates capability conditions only when it is
+	// given a capability set.
+	checkCaps := !common || opts.Caps != nil
 
 	p := &Policy{}
 	var err error
-	if p.DefaultAction, err = ociAction(prof.DefaultAction, prof.DefaultErrnoRet); err != nil {
+	defErrno := prof.DefaultErrnoRet
+	if opts.ContainersCommon {
+		if defErrno, err = commonErrno(prof.DefaultErrno, defErrno); err != nil {
+			return nil, fmt.Errorf("seccomp: default action: %w", err)
+		}
+	}
+	if p.DefaultAction, err = ociAction(prof.DefaultAction, defErrno); err != nil {
 		return nil, fmt.Errorf("seccomp: default action: %w", err)
 	}
 	switch {
@@ -197,10 +227,10 @@ func ParseDocker(data []byte, opts DockerOptions) (*Policy, error) {
 			if slices.Contains(ex.Arches, native) {
 				continue
 			}
-			if slices.ContainsFunc(ex.Caps, func(c string) bool { return slices.Contains(opts.Caps, c) }) {
+			if checkCaps && slices.ContainsFunc(ex.Caps, func(c string) bool { return slices.Contains(opts.Caps, c) }) {
 				continue
 			}
-			if ex.MinKernel != "" {
+			if ex.MinKernel != "" && !common {
 				min, err := parseMinKernel(ex.MinKernel)
 				if err != nil {
 					return nil, fmt.Errorf("seccomp: syscalls[%d]: %w", i, err)
@@ -214,10 +244,10 @@ func ParseDocker(data []byte, opts DockerOptions) (*Policy, error) {
 			if len(in.Arches) > 0 && !slices.Contains(in.Arches, native) {
 				continue
 			}
-			if slices.ContainsFunc(in.Caps, func(c string) bool { return !slices.Contains(opts.Caps, c) }) {
+			if checkCaps && slices.ContainsFunc(in.Caps, func(c string) bool { return !slices.Contains(opts.Caps, c) }) {
 				continue
 			}
-			if in.MinKernel != "" {
+			if in.MinKernel != "" && !common {
 				min, err := parseMinKernel(in.MinKernel)
 				if err != nil {
 					return nil, fmt.Errorf("seccomp: syscalls[%d]: %w", i, err)
@@ -227,11 +257,30 @@ func ParseDocker(data []byte, opts DockerOptions) (*Policy, error) {
 				}
 			}
 		}
-		rules, err := ociRules(names, sc.Action, sc.ErrnoRet, sc.Args)
+		errno := sc.ErrnoRet
+		if common {
+			if errno, err = commonErrno(sc.Errno, errno); err != nil {
+				return nil, fmt.Errorf("seccomp: syscalls[%d]: %w", i, err)
+			}
+		}
+		rules, err := ociRules(names, sc.Action, errno, sc.Args)
 		if err != nil {
 			return nil, fmt.Errorf("seccomp: syscalls[%d]: %w", i, err)
 		}
 		p.Rules = append(p.Rules, rules...)
 	}
 	return p, nil
+}
+
+// commonErrno is containers-common's getErrno: a non-empty errno name or
+// number wins over the numeric errnoRet.
+func commonErrno(errno string, def *uint) (*uint, error) {
+	if errno == "" {
+		return def, nil
+	}
+	v, err := parseErrno(errno)
+	if err != nil {
+		return nil, err
+	}
+	return &v, nil
 }

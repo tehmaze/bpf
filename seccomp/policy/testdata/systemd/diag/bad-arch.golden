@@ -1,0 +1,2 @@
+testdata/systemd/diag/bad-arch.yaml:7:18: error SP1040: systemd cannot express bad-architecture action KILL_PROCESS (systemd kills the thread)
+failed

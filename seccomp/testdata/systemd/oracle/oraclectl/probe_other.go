@@ -1,0 +1,7 @@
+//go:build !linux
+
+package main
+
+import "errors"
+
+func probe() error { return errors.New("probe needs Linux") }

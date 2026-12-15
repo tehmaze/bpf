@@ -20,6 +20,18 @@
 # machine of the Docker host (aarch64 on Apple silicon, x86_64 elsewhere):
 # systemd installs one filter per architecture it knows on that machine.
 #
+# Drop-in mode, for the policy compiler (seccomp/policy/testdata/systemd): with
+#
+#   SDO_UNITS=DIR SDO_OUT=DIR gen.sh [dir ...]
+#
+# the fixtures are DIR/<row>/<unit>.<machine>.conf (a drop-in as `bpf-seccomp
+# compile --to systemd` writes it) instead of ../units/*.conf. Each is
+# installed as a real drop-in (sdo-<unit>.service.d/10-policy.conf) of the
+# sleeper unit, dumped as above into SDO_OUT/<row>/<machine>/<unit>.filters,
+# and also applied to a one-shot unit that runs `oraclectl probe`: its output,
+# the errno of mount, reboot and more as the unit sees them, is
+# <unit>.probe, next to a control run without the drop-in (<unit>.control).
+#
 # SAFETY: this installs ordinary seccomp filters only. It loads no eBPF
 # program and runs nothing but the sleeper under the filters.
 set -euo pipefail
@@ -27,6 +39,11 @@ failed=
 
 here=$(cd "$(dirname "$0")" && pwd)
 out=$(cd "$here/.." && pwd)
+units="$here/../units"
+if [ -n "${SDO_OUT:-}" ]; then
+	out=$(cd "$SDO_OUT" && pwd)
+	units=$(cd "${SDO_UNITS:?SDO_OUT needs SDO_UNITS}" && pwd)
+fi
 root=$(cd "$here/../../../.." && pwd)
 
 machine=$(docker info --format '{{.Architecture}}')
@@ -84,20 +101,40 @@ while IFS=$'\t' read -r dir version family base; do
 		echo "libseccomp: $(docker exec "$ctr" sh -c 'dpkg-query -W -f="\${Package} \${Version}\n" libseccomp2 2>/dev/null || rpm -q libseccomp')"
 		echo "os: $(docker exec "$ctr" sh -c '. /etc/os-release; echo "$PRETTY_NAME"')"
 	} >"$out/$dir/INFO"
-	docker exec "$ctr" systemd-analyze --no-pager syscall-filter >"$out/$dir/syscall-filter.txt"
+	if [ -z "${SDO_OUT:-}" ]; then
+		docker exec "$ctr" systemd-analyze --no-pager syscall-filter >"$out/$dir/syscall-filter.txt"
+	fi
 
-	for conf in "$here"/../units/*.conf; do
+	if [ -n "${SDO_OUT:-}" ]; then
+		confs=("$units/$dir/"*".$machine.conf")
+	else
+		confs=("$units"/*.conf)
+	fi
+
+	for conf in "${confs[@]}"; do
+		[ -f "$conf" ] || continue
 		unit=$(basename "$conf" .conf)
+		unit=${unit%".$machine"}
 		since=$(sed -n 's/^# since: *//p' "$conf" | head -1)
 		if [ -n "$since" ] && [ "$version" -lt "$since" ]; then
 			echo "   skip $unit (needs systemd $since)"
 			continue
 		fi
 
-		{
-			printf '[Unit]\nDescription=systemd oracle %s\n\n[Service]\nExecStart=/usr/local/bin/sleeper\n' "$unit"
-			cat "$conf"
-		} | docker exec -i "$ctr" sh -c "cat > /etc/systemd/system/sdo-$unit.service"
+		if [ -n "${SDO_OUT:-}" ]; then
+			printf '[Unit]\nDescription=systemd oracle %s\n\n[Service]\nExecStart=/usr/local/bin/sleeper\n' "$unit" |
+				docker exec -i "$ctr" sh -c "cat > /etc/systemd/system/sdo-$unit.service"
+			docker exec "$ctr" mkdir -p "/etc/systemd/system/sdo-$unit.service.d" "/etc/systemd/system/sdo-$unit-probe.service.d"
+			docker exec -i "$ctr" sh -c "cat > /etc/systemd/system/sdo-$unit.service.d/10-policy.conf" <"$conf"
+			docker exec -i "$ctr" sh -c "cat > /etc/systemd/system/sdo-$unit-probe.service.d/10-policy.conf" <"$conf"
+			printf '[Unit]\nDescription=systemd oracle probe %s\n\n[Service]\nType=oneshot\nExecStart=/usr/local/bin/oraclectl probe\nStandardOutput=file:/run/sdo-%s.probe\n' "$unit" "$unit" |
+				docker exec -i "$ctr" sh -c "cat > /etc/systemd/system/sdo-$unit-probe.service"
+		else
+			{
+				printf '[Unit]\nDescription=systemd oracle %s\n\n[Service]\nExecStart=/usr/local/bin/sleeper\n' "$unit"
+				cat "$conf"
+			} | docker exec -i "$ctr" sh -c "cat > /etc/systemd/system/sdo-$unit.service"
+		fi
 		docker exec "$ctr" systemctl daemon-reload
 		# systemctl start returns before the sleeper has been exec'd, and the
 		# first start after boot sometimes fails with "Failed to apply system
@@ -126,6 +163,16 @@ while IFS=$'\t' read -r dir version family base; do
 			continue
 		fi
 		docker exec "$ctr" systemctl stop "sdo-$unit.service"
+		if [ -n "${SDO_OUT:-}" ]; then
+			if docker exec "$ctr" systemctl start "sdo-$unit-probe.service" &&
+				docker exec "$ctr" cat "/run/sdo-$unit.probe" >"$out/$dir/$machine/$unit.probe" &&
+				docker exec "$ctr" oraclectl probe >"$out/$dir/$machine/$unit.control"; then
+				:
+			else
+				echo "   FAIL $unit: probe failed" >&2
+				failed=1
+			fi
+		fi
 		echo "   ok   $unit ($(grep -c '^filter' "$out/$dir/$machine/$unit.filters") filters)"
 	done
 

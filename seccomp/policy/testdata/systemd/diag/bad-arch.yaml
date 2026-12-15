@@ -1,0 +1,14 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: bad-arch
+spec:
+  defaultAction: Allow
+  badArchAction: KillProcess
+  target:
+    architectures: [x86_64]
+  rules:
+    - name: no-reboot
+      syscalls: [reboot]
+      action: Errno
+      argError: EPERM

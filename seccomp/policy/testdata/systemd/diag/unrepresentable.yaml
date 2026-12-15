@@ -1,0 +1,32 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: unrepresentable
+spec:
+  defaultAction: Allow
+  target:
+    architectures: [x86_64, x86, x32]
+  rules:
+    - name: kill
+      syscalls: [mount, umount2]
+      action: KillThread
+
+    - name: trapped
+      syscalls: [ptrace]
+      action: Trap
+
+    - name: no-write
+      syscalls: [write]
+      action: Errno
+      argError: EPERM
+
+    - name: only-x86
+      syscalls: [iopl]
+      action: Errno
+      argError: EPERM
+      architectures: [x86]
+
+    - name: fine
+      syscalls: [reboot]
+      action: Errno
+      argError: EPERM

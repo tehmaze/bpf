@@ -1,0 +1,2 @@
+testdata/systemd/diag/default-trap.yaml:6:18: error SP1040: systemd cannot express the default action: trap
+failed

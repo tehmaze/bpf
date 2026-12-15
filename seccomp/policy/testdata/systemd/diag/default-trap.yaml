@@ -1,0 +1,12 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: default-trap
+spec:
+  defaultAction: Trap
+  target:
+    architectures: [x86_64]
+  rules:
+    - name: io
+      syscalls: [read, write, exit_group]
+      action: Allow

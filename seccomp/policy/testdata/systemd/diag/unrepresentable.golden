@@ -1,0 +1,5 @@
+testdata/systemd/diag/unrepresentable.yaml:10:7: error SP1040: systemd cannot express kill-thread (systemd kills the whole process) (calls: mount, umount2) (rule kill)
+testdata/systemd/diag/unrepresentable.yaml:14:7: error SP1040: systemd cannot express trap (calls: ptrace) (rule trapped)
+testdata/systemd/diag/unrepresentable.yaml:18:7: error SP1040: systemd cannot express write: policy ERRNO(1), systemd ALLOW (calls: write) (rule no-write)
+testdata/systemd/diag/unrepresentable.yaml:23:7: error SP1040: systemd cannot express conditions or a subset of the architectures (calls: iopl) (rule only-x86)
+failed

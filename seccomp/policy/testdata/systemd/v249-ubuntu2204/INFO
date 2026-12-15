@@ -1,0 +1,7 @@
+release: 249
+base: ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+machine: aarch64
+kernel: 7.0.14-linuxkit
+systemd: systemd 249 (249.11-0ubuntu3.23)
+libseccomp: libseccomp2 2.5.3-2ubuntu3~22.04.1
+os: Ubuntu 22.04.5 LTS

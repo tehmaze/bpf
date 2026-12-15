@@ -1,10 +1,11 @@
 // Command oraclectl is the small helper of the systemd oracle (see ../gen.sh).
 //
-// It has two jobs, both static and dependency-free so that gen.sh can build
+// It has three jobs, both static and dependency-free so that gen.sh can build
 // it on the host and copy it into any distro container:
 //
 //	oraclectl sleeper ARCH FILE   write a tiny static ELF that sleeps forever
 //	oraclectl dump PID            dump the seccomp filters of PID
+//	oraclectl probe               call mount, reboot and a few more, print errnos
 //
 // The sleeper is what a fixture unit runs. A normal binary would die under
 // a strict SystemCallFilter before it got to sleep (the dynamic loader alone
@@ -55,6 +56,8 @@ func main() {
 		}
 
 		err = dump(os.Args[2])
+	case "probe":
+		err = probe()
 	default:
 		usage()
 	}
@@ -66,7 +69,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: oraclectl sleeper aarch64|x86_64 FILE | oraclectl dump PID")
+	fmt.Fprintln(os.Stderr, "usage: oraclectl sleeper aarch64|x86_64 FILE | oraclectl dump PID | oraclectl probe")
 	os.Exit(2)
 }
 

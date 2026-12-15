@@ -178,7 +178,7 @@ func TestUsage(t *testing.T) {
 		{"validate", "/no/such/file.yaml"},
 		{"validate", "-no-such-flag", ok},
 		{"compile", ok},
-		{"compile", "-to", "systemd", ok},
+		{"compile", "-to", "yaml", ok},
 		{"groups", "a", "b"},
 	} {
 		if code, _, _ := exec(t, "", args...); code != exitUsage {
@@ -213,5 +213,66 @@ func TestGroups(t *testing.T) {
 
 	if code, _, _ := exec(t, "", "groups", "a", "b"); code != exitUsage {
 		t.Errorf("groups a b: %d", code)
+	}
+}
+
+const unrepresentable = `apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: cli
+spec:
+  defaultAction: Allow
+  target:
+    architectures: [x86_64]
+  rules:
+    - name: nuke
+      syscalls: [reboot]
+      action: KillThread
+`
+
+func TestCompileSystemd(t *testing.T) {
+	code, out, errs := exec(t, "", "compile", "-to", "systemd", "-systemd", "257", "-arch", "x86_64,x86,x32", "-groups", "-builtin", "internet-facing-daemon")
+	if code != exitOK {
+		t.Fatalf("exit %d: %s", code, errs)
+	}
+
+	for _, want := range []string{"[Service]\n", "SystemCallFilter=\n", "SystemCallFilter=~@clock ", "SystemCallErrorNumber=EPERM\n", "SystemCallLog=\n", "systemd 257 on x86_64"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output lacks %q:\n%s", want, out)
+		}
+	}
+
+	// The dialect picks the directives: no SystemCallLog before 249, no
+	// groups without -groups.
+	_, old, _ := exec(t, "", "compile", "-to", "systemd", "-systemd", "245", "-arch", "x86_64", "-builtin", "internet-facing-daemon", "-no-reset")
+	if strings.Contains(old, "SystemCallLog") || strings.Contains(old, "@") || strings.Contains(old, "SystemCallFilter=\n") {
+		t.Errorf("systemd 245 without groups and reset:\n%s", old)
+	}
+
+	if code, out, _ := exec(t, "", "compile", "-to", "systemd", "-systemd", "253", "-builtin", "internet-facing-daemon"); code != exitError || !strings.Contains(out, "SP1026") {
+		t.Errorf("unpinned release: %d %q", code, out)
+	}
+
+	if code, _, errs := exec(t, "", "compile", "-to", "systemd", "-lossy", "loose", "-builtin", "internet-facing-daemon"); code != exitError || !strings.Contains(errs, "-lossy") {
+		t.Errorf("bad -lossy: %d %q", code, errs)
+	}
+
+	if code, _, errs := exec(t, "", "compile", "-to", "systemd", "-native", "vax", "-builtin", "internet-facing-daemon"); code != exitError || errs == "" {
+		t.Errorf("bad -native: %d %q", code, errs)
+	}
+}
+
+func TestCompileSystemdNotRepresentable(t *testing.T) {
+	path := write(t, "kill.yaml", unrepresentable)
+
+	code, out, errs := exec(t, "", "compile", "-to", "systemd", path)
+	if code != exitError || out != "" || !strings.Contains(errs, "kill.yaml:10:7: error SP1040: systemd cannot express kill-thread") || !strings.Contains(errs, "(rule nuke)") {
+		t.Errorf("exit %d, stdout %q, stderr %q", code, out, errs)
+	}
+
+	code, out, errs = exec(t, "", "compile", "-to", "systemd", "-lossy", "Strict", path)
+	if code != exitOK || !strings.Contains(out, "SystemCallFilter=~reboot\n") || !strings.Contains(out, "SystemCallErrorNumber=kill\n") ||
+		!strings.Contains(errs, "kill.yaml:10:7: info SP2010") {
+		t.Errorf("strict: exit %d, stdout %q, stderr %q", code, out, errs)
 	}
 }

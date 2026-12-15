@@ -1,0 +1,768 @@
+package policy
+
+import (
+	"bufio"
+	"encoding/binary"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/cbpf"
+	"github.com/tehmaze/bpf/seccomp"
+)
+
+// sdRow is one distro build of systemd that the oracle runs (releases.tsv).
+type sdRow struct {
+	dir     string
+	release int
+}
+
+func sdRows(t testing.TB) []sdRow {
+	t.Helper()
+
+	f, err := os.Open("../testdata/systemd/oracle/releases.tsv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+
+	var rows []sdRow
+
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		if strings.HasPrefix(sc.Text(), "#") {
+			continue
+		}
+
+		fields := strings.Split(sc.Text(), "\t")
+		if len(fields) < 2 {
+			continue
+		}
+
+		n, err := strconv.Atoi(fields[1])
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		rows = append(rows, sdRow{fields[0], n})
+	}
+
+	return rows
+}
+
+// sdMachines are the machines the drop-ins are written for, with the
+// architectures of each.
+var sdMachines = []struct {
+	name    string
+	native  seccomp.Arch
+	arches  []string
+	spelled string
+}{
+	{"x86_64", seccomp.ArchX86_64, []string{"x86_64", "x86", "x32"}, "x86_64,x86,x32"},
+	{"aarch64", seccomp.ArchAARCH64, []string{"aarch64", "arm"}, "aarch64,arm"},
+}
+
+// sdVariants are the two forms of the baseline drop-in: names only, and
+// compressed into the groups of the release.
+var sdVariants = []struct {
+	unit   string
+	groups bool
+}{
+	{"baseline", false},
+	{"baseline-groups", true},
+}
+
+func baselineDoc(t testing.TB) *Document {
+	t.Helper()
+
+	f, err := Builtin("internet-facing-daemon")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return f.Documents[0]
+}
+
+func baselineDropIn(t testing.TB, rel int, arches []string, groups bool) (*Compiled, []byte) {
+	t.Helper()
+
+	c, err := baselineDoc(t).Compile(Target{Architectures: arches, Systemd: strconv.Itoa(rel)})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	out, _, err := c.Systemd(SystemdOptions{Groups: groups})
+	if err != nil {
+		t.Fatalf("systemd %d: %v", rel, err)
+	}
+
+	return c, out
+}
+
+// TestSystemdGolden checks the baseline drop-in of every pinned release, for
+// both machines, against testdata/systemd/<distro>/<unit>.<machine>.conf. Run
+// with -update to rewrite them; gen.sh of the oracle installs these files.
+func TestSystemdGolden(t *testing.T) {
+	for _, row := range sdRows(t) {
+		for _, m := range sdMachines {
+			for _, v := range sdVariants {
+				name := fmt.Sprintf("%s/%s.%s", row.dir, v.unit, m.name)
+
+				t.Run(name, func(t *testing.T) {
+					_, got := baselineDropIn(t, row.release, m.arches, v.groups)
+					golden := filepath.Join("testdata", "systemd", name+".conf")
+
+					if *update {
+						if err := os.MkdirAll(filepath.Dir(golden), 0o755); err != nil {
+							t.Fatal(err)
+						}
+
+						if err := os.WriteFile(golden, got, 0o644); err != nil {
+							t.Fatal(err)
+						}
+					}
+
+					want, err := os.ReadFile(golden)
+					if err != nil {
+						t.Fatal(err)
+					}
+
+					if string(got) != string(want) {
+						t.Errorf("drop-in differs from %s (run go test -update)\n--- got\n%s--- want\n%s", golden, got, want)
+					}
+				})
+			}
+		}
+	}
+}
+
+// compiledRunner returns a function that runs the compiled filter of c.
+func compiledRunner(t testing.TB, c *Compiled) func(*seccomp.Data) seccomp.Action {
+	t.Helper()
+
+	prog, err := c.BPF()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	f, err := seccomp.NewFilter(prog, binary.LittleEndian)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return func(d *seccomp.Data) seccomp.Action {
+		act, err := f.Run(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return act
+	}
+}
+
+// sdProbe lists the system call numbers to compare on an architecture: all
+// of its table and a few odd ones.
+func sdProbe(a seccomp.Arch) []int32 {
+	var nrs []int32
+
+	for _, nr := range a.Syscalls() {
+		nrs = append(nrs, nr)
+	}
+
+	slices.Sort(nrs)
+
+	return append(slices.Compact(nrs), 1000, 4096, 0x3fffffff)
+}
+
+func sdData(a seccomp.Arch, nr int32) *seccomp.Data {
+	if a == seccomp.ArchX32 {
+		nr |= seccomp.X32SyscallBit
+	}
+
+	return &seccomp.Data{NR: nr, Arch: a.AuditArch()}
+}
+
+// TestSystemdReadBack folds each golden drop-in back with ParseSystemd, as
+// the release reads it, and checks that the policy it gives has the verdicts
+// of the compiled policy on every system call. It needs no systemd.
+func TestSystemdReadBack(t *testing.T) {
+	for _, row := range sdRows(t) {
+		for _, m := range sdMachines {
+			for _, v := range sdVariants {
+				t.Run(fmt.Sprintf("%s/%s.%s", row.dir, v.unit, m.name), func(t *testing.T) {
+					c, out := baselineDropIn(t, row.release, m.arches, v.groups)
+
+					back, err := seccomp.ParseSystemd(out, seccomp.SystemdOptions{Release: row.release, Native: m.native, Strict: true})
+					if err != nil {
+						t.Fatal(err)
+					}
+
+					run := compiledRunner(t, c)
+					prog, err := back.CompileWith(seccomp.CompileOptions{ByteOrder: binary.LittleEndian})
+					if err != nil {
+						t.Fatal(err)
+					}
+
+					f, err := seccomp.NewFilter(prog, binary.LittleEndian)
+					if err != nil {
+						t.Fatal(err)
+					}
+
+					var diffs int
+
+					// Only the architectures of the machine can make a call.
+					for _, a := range systemdFamily(m.native) {
+						for _, nr := range sdProbe(a) {
+							d := sdData(a, nr)
+
+							got, err := f.Run(d)
+							if err != nil {
+								t.Fatal(err)
+							}
+
+							if want := run(d); got != want {
+								if diffs++; diffs <= 10 {
+									name, _ := a.SyscallName(nr)
+									t.Errorf("%v nr %d (%s): drop-in %v, policy %v", a, nr, name, got, want)
+								}
+							}
+						}
+					}
+
+					if diffs > 10 {
+						t.Errorf("%d differences in all", diffs)
+					}
+				})
+			}
+		}
+	}
+}
+
+// readDump reads a .filters file written by oraclectl: the filters of one
+// process, oldest first.
+func readDump(path string) ([]*seccomp.Filter, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+
+	var (
+		filters []*seccomp.Filter
+		cur     []byte
+		want    int
+	)
+
+	flush := func() error {
+		if want == 0 {
+			return nil
+		}
+
+		prog, err := cbpf.Decode(cur, binary.LittleEndian)
+		if err != nil {
+			return err
+		}
+
+		if len(prog) != want {
+			return fmt.Errorf("%s: filter has %d instructions, header says %d", path, len(prog), want)
+		}
+
+		flt, err := seccomp.NewFilter(prog, binary.LittleEndian)
+		if err != nil {
+			return err
+		}
+
+		filters = append(filters, flt)
+		cur, want = nil, 0
+
+		return nil
+	}
+
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+
+		if rest, ok := strings.CutPrefix(line, "filter "); ok {
+			if err := flush(); err != nil {
+				return nil, err
+			}
+
+			fields := strings.Fields(rest)
+			if len(fields) != 2 {
+				return nil, fmt.Errorf("%s: bad header %q", path, line)
+			}
+
+			want, _ = strconv.Atoi(fields[1])
+
+			continue
+		}
+
+		b, err := hex.DecodeString(line)
+		if err != nil || len(b) != 8 {
+			return nil, fmt.Errorf("%s: bad instruction %q", path, line)
+		}
+
+		cur = append(cur, b...)
+	}
+
+	if err := flush(); err != nil {
+		return nil, err
+	}
+
+	return filters, sc.Err()
+}
+
+// runStack gives the verdict of the filters of a process as the kernel runs
+// them: all of them, newest first, and the lowest action wins; of equal
+// actions the first run wins.
+func runStack(t testing.TB, s []*seccomp.Filter, d *seccomp.Data) seccomp.Action {
+	t.Helper()
+
+	ret := seccomp.ActAllow
+
+	for i := len(s) - 1; i >= 0; i-- {
+		v, err := s[i].Run(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if int32(v&seccomp.RetActionFull) < int32(ret&seccomp.RetActionFull) {
+			ret = v
+		}
+	}
+
+	return ret
+}
+
+// sdOracleInfo reads the INFO file of a distro directory.
+func sdOracleInfo(t testing.TB, dir string) map[string]string {
+	t.Helper()
+
+	raw, err := os.ReadFile(filepath.Join(dir, "INFO"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	info := map[string]string{}
+
+	for _, l := range strings.Split(string(raw), "\n") {
+		if k, v, ok := strings.Cut(l, ": "); ok {
+			info[k] = v
+		}
+	}
+
+	return info
+}
+
+// sdOracleKernel is the Linux release whose system call set the libseccomp
+// of a distro knows, found by running the oracle: systemd leaves the names its
+// libseccomp does not know out of its filters, so a call newer than that is
+// not denied, and the drop-in cannot do anything about it. The tables of this
+// module go to Linux v6.12; set target.kernel to these values to say so in a
+// policy.
+//
+//   - Ubuntu 20.04 (libseccomp 2.5.1) lacks mount_setattr (5.12) and
+//     quotactl_fd (5.14);
+//   - Ubuntu 22.04 (2.5.3) lacks set_mempolicy_home_node (5.17);
+//   - Debian 12 (2.5.4), Ubuntu 24.04 and Fedora 41 (2.5.5) lack statmount
+//     and listmount (6.8).
+var sdOracleKernel = map[string]bpf.KernelVersion{
+	"v245-ubuntu2004": {Major: 5, Minor: 11},
+	"v249-ubuntu2204": {Major: 5, Minor: 16},
+	"v252-debian12":   {Major: 6, Minor: 7},
+	"v255-ubuntu2404": {Major: 6, Minor: 7},
+	"v256-fedora41":   {Major: 6, Minor: 7},
+}
+
+// TestSystemdOracle is oracle 3: the real systemd of each distro container
+// installed the golden drop-in as a drop-in of a service, and
+// PTRACE_SECCOMP_GET_FILTER dumped the filters it holds (see
+// ../../testdata/systemd/oracle/gen.sh and SDO_UNITS). The stack of those
+// filters must give the verdict of our compiled policy on every call of every
+// architecture.
+func TestSystemdOracle(t *testing.T) {
+	var ran int
+
+	for _, row := range sdRows(t) {
+		dir := filepath.Join("testdata", "systemd", row.dir)
+
+		if _, err := os.Stat(filepath.Join(dir, "INFO")); err != nil {
+			continue
+		}
+
+		info := sdOracleInfo(t, dir)
+
+		var m = sdMachines[0]
+
+		for _, x := range sdMachines {
+			if x.name == info["machine"] {
+				m = x
+			}
+		}
+
+		for _, v := range sdVariants {
+			path := filepath.Join(dir, info["machine"], v.unit+".filters")
+
+			if _, err := os.Stat(path); err != nil {
+				continue
+			}
+
+			ran++
+
+			t.Run(row.dir+"/"+v.unit, func(t *testing.T) {
+				stack, err := readDump(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				c, _ := baselineDropIn(t, row.release, m.arches, v.groups)
+				run := compiledRunner(t, c)
+
+				known := map[seccomp.Arch]map[int32]bool{}
+
+				if k, ok := sdOracleKernel[row.dir]; ok {
+					for _, a := range systemdFamily(m.native) {
+						known[a] = map[int32]bool{}
+
+						for _, nr := range a.SyscallsAt(k) {
+							known[a][nr] = true
+						}
+					}
+				}
+
+				var diffs int
+
+				// Only the architectures of the machine can make a call;
+				// systemd installs no filter for the others.
+				for _, a := range systemdFamily(m.native) {
+					for _, nr := range sdProbe(a) {
+						if k := known[a]; k != nil {
+							if _, inTable := a.SyscallName(nr); inTable && !k[nr] {
+								continue
+							}
+						}
+
+						d := sdData(a, nr)
+						if got, want := runStack(t, stack, d), run(d); got != want {
+							if diffs++; diffs <= 12 {
+								name, _ := a.SyscallName(nr)
+								t.Errorf("%v nr %d (%s): systemd %v, policy %v", a, nr, name, got, want)
+							}
+						}
+					}
+				}
+
+				if diffs > 12 {
+					t.Errorf("%d differences in all", diffs)
+				}
+			})
+		}
+	}
+
+	if ran == 0 {
+		t.Skip("no oracle goldens in testdata/systemd")
+	}
+}
+
+// TestSystemdProbe checks what a unit under the drop-in saw: the probe unit
+// of the oracle called mount, reboot and more, which the baseline denies
+// with EPERM, next to a control run without the drop-in.
+func TestSystemdProbe(t *testing.T) {
+	read := func(path string) map[string]string {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		out := map[string]string{}
+
+		for _, l := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
+			k, v, _ := strings.Cut(l, " ")
+			out[k] = v
+		}
+
+		return out
+	}
+
+	var ran int
+
+	for _, row := range sdRows(t) {
+		dir := filepath.Join("testdata", "systemd", row.dir)
+		if _, err := os.Stat(filepath.Join(dir, "INFO")); err != nil {
+			continue
+		}
+
+		machine := sdOracleInfo(t, dir)["machine"]
+
+		for _, v := range sdVariants {
+			base := filepath.Join(dir, machine, v.unit)
+
+			if _, err := os.Stat(base + ".probe"); err != nil {
+				continue
+			}
+
+			ran++
+
+			t.Run(row.dir+"/"+v.unit, func(t *testing.T) {
+				got, control := read(base+".probe"), read(base+".control")
+
+				for _, name := range []string{"mount", "reboot", "swapoff", "settimeofday"} {
+					if got[name] != "EPERM" {
+						t.Errorf("%s under the drop-in: %q, want EPERM", name, got[name])
+					}
+
+					if control[name] == "EPERM" || control[name] == "" {
+						t.Errorf("%s without the drop-in: %q, want any other error (the control)", name, control[name])
+					}
+				}
+
+				if got["getpid"] != "ok" {
+					t.Errorf("getpid under the drop-in: %q, want ok", got["getpid"])
+				}
+			})
+		}
+	}
+
+	if ran == 0 {
+		t.Skip("no probe goldens in testdata/systemd")
+	}
+}
+
+// TestSystemdDeniedIsEPERM checks, without any systemd, that the compiled
+// baseline answers a denied call with EPERM and an allowed one with Allow, on
+// every architecture of the target.
+func TestSystemdDeniedIsEPERM(t *testing.T) {
+	c, _ := baselineDropIn(t, 257, []string{"x86_64", "x86", "x32"}, false)
+	run := compiledRunner(t, c)
+
+	for _, a := range c.Arches {
+		for _, name := range []string{"mount", "reboot", "bpf", "ptrace"} {
+			nr, ok := a.Syscall(name)
+			if !ok {
+				continue
+			}
+
+			if got := run(sdData(a, nr)); got != seccomp.ActErrno(1) {
+				t.Errorf("%v %s = %v, want EPERM", a, name, got)
+			}
+		}
+
+		nr, _ := a.Syscall("read")
+		if got := run(sdData(a, nr)); got != seccomp.ActAllow {
+			t.Errorf("%v read = %v, want Allow", a, got)
+		}
+	}
+}
+
+func systemdDiag(t *testing.T, file string, o SystemdOptions, target Target) string {
+	t.Helper()
+
+	f, err := ParseFile(file, ParseOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	c, err := f.Documents[0].Compile(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	out, infos, err := c.Systemd(o)
+
+	var sb strings.Builder
+
+	sb.WriteString(infos.String())
+
+	if err != nil {
+		if !errors.Is(err, seccomp.ErrNotRepresentable) {
+			t.Fatalf("error does not wrap ErrNotRepresentable: %v", err)
+		}
+
+		sb.WriteString(DiagnosticsOf(err).String())
+		fmt.Fprintf(&sb, "failed\n")
+	} else {
+		sb.WriteString("--\n")
+		sb.Write(out)
+	}
+
+	return sb.String()
+}
+
+// TestSystemdGoldenDiagnostics checks the diagnostics for policies a drop-in
+// cannot express, with and without Lossy: Strict.
+func TestSystemdGoldenDiagnostics(t *testing.T) {
+	cases := []struct {
+		name  string
+		file  string
+		opts  SystemdOptions
+		input Target
+	}{
+		{"unrepresentable", "unrepresentable", SystemdOptions{}, Target{Systemd: "257"}},
+		{"unrepresentable-strict", "unrepresentable", SystemdOptions{Lossy: LossyStrict}, Target{Systemd: "257"}},
+		{"default-trap", "default-trap", SystemdOptions{}, Target{Systemd: "252"}},
+		{"default-trap-strict", "default-trap", SystemdOptions{Lossy: LossyStrict}, Target{Systemd: "252"}},
+		{"bad-arch", "bad-arch", SystemdOptions{}, Target{Systemd: "257"}},
+		{"bad-arch-strict", "bad-arch", SystemdOptions{Lossy: LossyStrict}, Target{Systemd: "257"}},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := systemdDiag(t, filepath.Join("testdata", "systemd", "diag", tc.file+".yaml"), tc.opts, tc.input)
+			golden := filepath.Join("testdata", "systemd", "diag", tc.name+".golden")
+
+			if *update {
+				if err := os.WriteFile(golden, []byte(got), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			want, err := os.ReadFile(golden)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if got != string(want) {
+				t.Errorf("differs from %s\n--- got\n%s--- want\n%s", golden, got, want)
+			}
+		})
+	}
+}
+
+// TestSystemdStrictOnlyTightens compiles the policy that a drop-in cannot say
+// with Lossy: Strict, reads the drop-in back and checks that no call is
+// allowed that the policy denies, and that kill-thread became kill-process.
+func TestSystemdStrictOnlyTightens(t *testing.T) {
+	f, err := ParseFile("testdata/systemd/diag/unrepresentable.yaml", ParseOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Without the rule that nothing can express (a deny of write).
+	doc := f.Documents[0]
+	doc.Spec.Rules = slices.DeleteFunc(doc.Spec.Rules, func(r Rule) bool { return r.Name == "no-write" })
+
+	c, err := doc.Compile(Target{Systemd: "257"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	out, infos, err := c.Systemd(SystemdOptions{Lossy: LossyStrict})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(infos.filter(SeverityInfo)) != 3 {
+		t.Errorf("want one info per replaced rule (3), got:\n%s", infos)
+	}
+
+	for _, d := range infos {
+		if d.Code != CodeLossy || d.Pos.Line == 0 || d.Rule == "" {
+			t.Errorf("replacement info without code, position or rule: %v", d)
+		}
+	}
+
+	back, err := seccomp.ParseSystemd(out, seccomp.SystemdOptions{Release: 257, Strict: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, a := range c.Arches {
+		for _, name := range []string{"mount", "umount2", "ptrace", "iopl", "reboot", "read"} {
+			nr, ok := a.Syscall(name)
+			if !ok {
+				continue
+			}
+
+			d := sdData(a, nr)
+			want, got := c.Policy.Evaluate(a, d), back.Evaluate(a, d)
+
+			if seccomp.MoreRestrictive(got, want) > 0 {
+				t.Errorf("%v %s: drop-in %v is less restrictive than policy %v", a, name, got, want)
+			}
+		}
+	}
+
+	nr, _ := seccomp.ArchX86_64.Syscall("mount")
+	if got := back.Evaluate(seccomp.ArchX86_64, sdData(seccomp.ArchX86_64, nr)); got != seccomp.ActKillProcess {
+		t.Errorf("mount: %v, want kill-process", got)
+	}
+}
+
+func TestSystemdNativeArchitecture(t *testing.T) {
+	c, err := baselineDoc(t).Compile(Target{Systemd: "257"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	out, infos, err := c.Systemd(SystemdOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(infos) != 1 || infos[0].Code != CodeSystemdNative {
+		t.Errorf("want one %s info, got:\n%s", CodeSystemdNative, infos)
+	}
+
+	if strings.Contains(string(out), "SystemCallArchitectures=native") {
+		t.Errorf("the family of x86_64 is covered, native is not needed:\n%s", out)
+	}
+
+	aarch, _, err := c.Systemd(SystemdOptions{Native: seccomp.ArchAARCH64})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if string(aarch) == string(out) || !strings.Contains(string(aarch), "on aarch64") {
+		t.Errorf("a drop-in for aarch64 says so in its header:\n%s", aarch)
+	}
+
+	if _, _, err := c.Systemd(SystemdOptions{Release: 253}); err == nil {
+		t.Error("release 253 has no table, want an error")
+	}
+}
+
+func TestSystemdResetAndDialect(t *testing.T) {
+	c, err := baselineDoc(t).Compile(Target{Architectures: []string{"x86_64"}, Systemd: "245"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	old, _, err := c.Systemd(SystemdOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if strings.Contains(string(old), "SystemCallLog") {
+		t.Errorf("systemd 245 has no SystemCallLog:\n%s", old)
+	}
+
+	if !strings.Contains(string(old), "SystemCallFilter=\n") {
+		t.Errorf("no reset line:\n%s", old)
+	}
+
+	bare, _, err := c.Systemd(SystemdOptions{NoReset: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if strings.Contains(string(bare), "SystemCallFilter=\n") {
+		t.Errorf("NoReset left a reset line:\n%s", bare)
+	}
+
+	// The release of the options beats the target's.
+	newer, _, err := c.Systemd(SystemdOptions{Release: 257})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.Contains(string(newer), "SystemCallLog=") {
+		t.Errorf("systemd 257 has SystemCallLog:\n%s", newer)
+	}
+}

@@ -324,4 +324,7 @@ Outputs are deterministic. Several defaults are Homebrew paths on macOS.
 
 ## License
 
-License: TBD. No license file has been added yet.
+MIT, copyright (c) 2026 Wijnand Modderman-Lenstra. See [LICENSE.md](LICENSE.md).
+
+The vendored bpf_conformance test data in `ebpf/testdata/conformance/` keeps
+its own MIT license; see `ebpf/testdata/conformance/LICENSE`.

@@ -2,9 +2,9 @@ name: ci
 
 # Flow (every job uses .github/actions/setup for Go and module caching):
 #
-#   stage 1 (gate)   build (+vet, +cross)   lint   vuln        in parallel
+#   stage 1 (gate)   build (+vet, +cross: other GOOS/GOARCH)   lint   vuln   in parallel
 #                        │
-#   stage 2 (tests)      ├─▶ test (ubuntu, macos)
+#   stage 2 (tests)      ├─▶ test
 #                        ├─▶ test-32bit
 #                        ├─▶ coverage
 #                        └─▶ loadcheck-host
@@ -72,11 +72,9 @@ jobs:
   test:
     needs: build
     if: github.event_name != 'schedule'
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    # Linux only: the code is pure Go, and the non-Linux paths (the loadcheck
+    # stubs) are vetted and compiled for darwin and windows by make cross.
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

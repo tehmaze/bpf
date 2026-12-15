@@ -82,9 +82,10 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   policies, including i386 socketcall/ipc multiplexing and 32-bit argument
   truncation.
 - `seccomp.Data.Unmarshal`.
-- GitHub Actions CI: tests on Linux and macOS with the race detector,
-  32-bit and big-endian builds, golangci-lint, govulncheck, a coverage floor
-  and a weekly fuzz run; a Makefile mirrors it.
+- GitHub Actions CI: tests on Linux with the race detector, 32-bit and
+  big-endian builds, vet and test compilation for darwin and windows,
+  golangci-lint, govulncheck, a coverage floor and a weekly fuzz run; a
+  Makefile mirrors it.
 - Package `loadcheck` (Linux only; the first dependency on `golang.org/x/sys`)
   asks a real kernel whether a program loads: `LoadEBPF` (maps created and
   patched in, verifier log with growing buffer, `ParseLog` for the failing

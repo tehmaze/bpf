@@ -1,0 +1,252 @@
+{
+  "defaultAction": "SCMP_ACT_ALLOW",
+  "architectures": [
+    "SCMP_ARCH_RISCV64"
+  ],
+  "syscalls": [
+    {
+      "names": [
+        "personality"
+      ],
+      "action": "SCMP_ACT_ERRNO",
+      "args": [
+        {
+          "index": 0,
+          "value": 0,
+          "op": "SCMP_CMP_NE"
+        }
+      ]
+    },
+    {
+      "names": [
+        "setpriority"
+      ],
+      "action": "SCMP_ACT_ERRNO",
+      "args": [
+        {
+          "index": 0,
+          "value": 0,
+          "op": "SCMP_CMP_LE"
+        },
+        {
+          "index": 2,
+          "value": 18446744073709551611,
+          "op": "SCMP_CMP_GE"
+        }
+      ]
+    },
+    {
+      "names": [
+        "mprotect"
+      ],
+      "action": "SCMP_ACT_ERRNO",
+      "args": [
+        {
+          "index": 2,
+          "value": 4,
+          "valueTwo": 4,
+          "op": "SCMP_CMP_MASKED_EQ"
+        }
+      ]
+    },
+    {
+      "names": [
+        "mmap"
+      ],
+      "action": "SCMP_ACT_ERRNO",
+      "args": [
+        {
+          "index": 2,
+          "value": 6,
+          "valueTwo": 6,
+          "op": "SCMP_CMP_MASKED_EQ"
+        }
+      ]
+    },
+    {
+      "names": [
+        "fcntl"
+      ],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 13,
+      "args": [
+        {
+          "index": 1,
+          "value": 4294967295,
+          "valueTwo": 1024,
+          "op": "SCMP_CMP_MASKED_EQ"
+        }
+      ]
+    },
+    {
+      "names": [
+        "fcntl"
+      ],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 13,
+      "args": [
+        {
+          "index": 1,
+          "value": 4294967295,
+          "valueTwo": 1025,
+          "op": "SCMP_CMP_MASKED_EQ"
+        }
+      ]
+    },
+    {
+      "names": [
+        "fcntl"
+      ],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 13,
+      "args": [
+        {
+          "index": 1,
+          "value": 4294967295,
+          "valueTwo": 1032,
+          "op": "SCMP_CMP_MASKED_EQ"
+        }
+      ]
+    },
+    {
+      "names": [
+        "openat"
+      ],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 13,
+      "args": [
+        {
+          "index": 2,
+          "value": 67,
+          "op": "SCMP_CMP_MASKED_EQ"
+        }
+      ]
+    },
+    {
+      "names": [
+        "openat"
+      ],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 13,
+      "args": [
+        {
+          "index": 2,
+          "value": 67,
+          "valueTwo": 65,
+          "op": "SCMP_CMP_MASKED_EQ"
+        }
+      ]
+    },
+    {
+      "names": [
+        "prlimit64"
+      ],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 22,
+      "args": [
+        {
+          "index": 1,
+          "value": 6,
+          "op": "SCMP_CMP_GT"
+        }
+      ]
+    },
+    {
+      "names": [
+        "ioctl"
+      ],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 25,
+      "args": [
+        {
+          "index": 1,
+          "value": 21503,
+          "op": "SCMP_CMP_LE"
+        }
+      ]
+    },
+    {
+      "names": [
+        "ioctl"
+      ],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 25,
+      "args": [
+        {
+          "index": 1,
+          "value": 21760,
+          "op": "SCMP_CMP_GE"
+        }
+      ]
+    },
+    {
+      "names": [
+        "setsockopt"
+      ],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 92,
+      "args": [
+        {
+          "index": 1,
+          "value": 1,
+          "op": "SCMP_CMP_EQ"
+        }
+      ]
+    },
+    {
+      "names": [
+        "setsockopt"
+      ],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 92,
+      "args": [
+        {
+          "index": 1,
+          "value": 2,
+          "op": "SCMP_CMP_EQ"
+        }
+      ]
+    },
+    {
+      "names": [
+        "setsockopt"
+      ],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 92,
+      "args": [
+        {
+          "index": 1,
+          "value": 8,
+          "op": "SCMP_CMP_EQ"
+        }
+      ]
+    },
+    {
+      "names": [
+        "setsockopt"
+      ],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 92,
+      "args": [
+        {
+          "index": 1,
+          "value": 9,
+          "op": "SCMP_CMP_EQ"
+        }
+      ]
+    },
+    {
+      "names": [
+        "fchmodat"
+      ],
+      "action": "SCMP_ACT_LOG",
+      "args": [
+        {
+          "index": 2,
+          "value": 3072,
+          "op": "SCMP_CMP_MASKED_EQ"
+        }
+      ]
+    }
+  ]
+}

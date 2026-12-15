@@ -2,8 +2,6 @@ package policy
 
 import (
 	"encoding/binary"
-	"encoding/json"
-	"os"
 	"testing"
 
 	"github.com/tehmaze/bpf/seccomp"
@@ -68,7 +66,17 @@ func sameVerdicts(t *testing.T, what string, a *seccomp.Policy, b *seccomp.Polic
 func runner(t *testing.T, p *seccomp.Policy) func(*seccomp.Data) seccomp.Action {
 	t.Helper()
 
-	prog, err := p.CompileWith(seccomp.CompileOptions{ByteOrder: binary.LittleEndian})
+	return runnerWith(t, p, seccomp.CompileOptions{})
+}
+
+// runnerWith is runner with compile options; the byte order is always little
+// endian.
+func runnerWith(t *testing.T, p *seccomp.Policy, opts seccomp.CompileOptions) func(*seccomp.Data) seccomp.Action {
+	t.Helper()
+
+	opts.ByteOrder = binary.LittleEndian
+
+	prog, err := p.CompileWith(opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,41 +96,6 @@ func runner(t *testing.T, p *seccomp.Policy) func(*seccomp.Data) seccomp.Action 
 	}
 }
 
-// restrictedDocker returns moby's default profile without the entries that
-// have argument conditions, which the policy language does not express yet.
-func restrictedDocker(t *testing.T) []byte {
-	t.Helper()
-
-	raw, err := os.ReadFile("../testdata/docker-default.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	var prof map[string]any
-	if err := json.Unmarshal(raw, &prof); err != nil {
-		t.Fatal(err)
-	}
-
-	var kept []any
-
-	for _, e := range prof["syscalls"].([]any) {
-		if args, _ := e.(map[string]any)["args"].([]any); len(args) > 0 {
-			continue
-		}
-
-		kept = append(kept, e)
-	}
-
-	prof["syscalls"] = kept
-
-	out, err := json.Marshal(prof)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return out
-}
-
 // dockerNatives are the architectures of Docker the fixture covers, with the
 // ABIs of the profile that moby builds for each.
 var dockerNatives = []struct {
@@ -133,50 +106,4 @@ var dockerNatives = []struct {
 	{"amd64", seccomp.ArchX86_64, []string{"x86_64", "x86", "x32"}},
 	{"arm64", seccomp.ArchAARCH64, []string{"aarch64", "arm"}},
 	{"riscv64", seccomp.ArchRISCV64, []string{"riscv64"}},
-}
-
-// TestOracleDockerDefault is oracle 1: Docker's default profile written in
-// the language gives the verdicts of the same profile read by ParseDocker,
-// for every syscall number on every architecture, with Docker's default
-// capabilities.
-func TestOracleDockerDefault(t *testing.T) {
-	f, err := ParseFile("testdata/docker-default.yaml", ParseOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if err := f.Validate(Target{}).Err(); err != nil {
-		t.Fatal(err)
-	}
-
-	restricted := restrictedDocker(t)
-
-	for _, n := range dockerNatives {
-		t.Run(n.name, func(t *testing.T) {
-			want, err := seccomp.ParseDocker(restricted, seccomp.DockerOptions{Arch: n.arch, Caps: seccomp.DockerDefaultCapabilities()})
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			c, err := f.Documents[0].Compile(Target{Architectures: n.abis})
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			sameVerdicts(t, "DSL vs ParseDocker", want, c.Policy, c.Policy.Arches)
-
-			// Through Docker JSON too.
-			js, err := c.Docker()
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			back, err := seccomp.ParseDocker(js, seccomp.DockerOptions{Arch: n.arch})
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			sameVerdicts(t, "DSL vs its Docker JSON", want, back, c.Policy.Arches)
-		})
-	}
 }

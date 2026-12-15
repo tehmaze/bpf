@@ -17,25 +17,36 @@ var update = flag.Bool("update", false, "rewrite golden files")
 
 const libseccompDir = "testdata/libseccomp"
 
-var (
-	amd64ABIs   = []string{"x86_64", "x86", "x32"}
-	arm64ABIs   = []string{"aarch64", "arm"}
-	riscv64ABIs = []string{"riscv64"}
-)
+var amd64ABIs = []string{"x86_64", "x86", "x32"}
 
 // oracleCases are the policies whose OCI output libseccomp judges.
-var oracleCases = []struct {
+var oracleCases = func() []oracleCase {
+	cases := []oracleCase{
+		{name: "actions", file: "testdata/examples/actions.yaml"},
+		{name: "allowlist", file: "testdata/examples/allowlist.yaml", target: Target{Architectures: amd64ABIs}},
+	}
+
+	// OCI has no per-architecture rules and the argument rules are not for
+	// all architectures (i386 passes socket through socketcall), so the
+	// profiles with arguments are compiled for one ABI at a time.
+	for _, a := range seccomp.Arches() {
+		abi := Target{Architectures: []string{a.String()}}
+
+		cases = append(cases,
+			oracleCase{name: "baseline-" + a.String(), builtin: "internet-facing-daemon", target: abi},
+			oracleCase{name: "docker-default-" + a.String(), file: "testdata/docker-default.yaml", target: abi},
+			oracleCase{name: "args-" + a.String(), file: "testdata/examples/args.yaml", target: abi},
+		)
+	}
+
+	return cases
+}()
+
+type oracleCase struct {
 	name    string
 	file    string
 	builtin string
 	target  Target
-}{
-	{name: "baseline", builtin: "internet-facing-daemon"},
-	{name: "docker-default-amd64", file: "testdata/docker-default.yaml", target: Target{Architectures: amd64ABIs}},
-	{name: "docker-default-arm64", file: "testdata/docker-default.yaml", target: Target{Architectures: arm64ABIs}},
-	{name: "docker-default-riscv64", file: "testdata/docker-default.yaml", target: Target{Architectures: riscv64ABIs}},
-	{name: "actions", file: "testdata/examples/actions.yaml"},
-	{name: "allowlist", file: "testdata/examples/allowlist.yaml", target: Target{Architectures: amd64ABIs}},
 }
 
 func compileCase(t *testing.T, file, builtin string, target Target) *Compiled {
@@ -99,7 +110,7 @@ func TestOCIGolden(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			sameVerdicts(t, "ParseOCI(OCI())", c.Policy, back, c.Arches)
+			sameVerdictsArgs(t, "ParseOCI(OCI())", c.Policy, back, seccomp.CompileOptions{}, seccomp.CompileOptions{}, c.Arches, nil)
 		})
 	}
 }
@@ -208,7 +219,42 @@ func TestLibseccompOracle(t *testing.T) {
 				}
 			}
 
-			t.Logf("compared %d calls, left out %d that libseccomp skips", compared, skipped)
+			// The calls with conditions, over the values of their arguments.
+			probes := argProbes(c.Policy)
+			args := 0
+
+			for _, arch := range c.Arches {
+				for name, idxs := range condArgs(arch, c.Policy) {
+					nr, ok := arch.Syscall(name)
+					if !ok || slices.Contains(skipNames, name) {
+						continue
+					}
+
+					for _, idx := range idxs {
+						diffs := 0
+
+						for _, v := range probes {
+							d := &seccomp.Data{NR: nr, Arch: arch.AuditArch()}
+							d.Args[idx] = v
+
+							got, err := bin.Run(d)
+							if err != nil {
+								t.Fatal(err)
+							}
+
+							args++
+
+							if want := run(d); got != want {
+								if diffs++; diffs <= 5 {
+									t.Errorf("%s %s(arg%d = %#x): libseccomp %v, policy %v", arch, name, idx, v, got, want)
+								}
+							}
+						}
+					}
+				}
+			}
+
+			t.Logf("compared %d calls and %d argument values, left out %d that libseccomp skips", compared, args, skipped)
 		})
 	}
 }

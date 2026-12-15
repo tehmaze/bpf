@@ -44,7 +44,7 @@ chroot	@mount,@privileged	no	allow,allow	allow	18	no	review	Out: privilege-separ
 clock_adjtime	@clock,@privileged	no	allow,allow	allow	12	yes	review	In: as adjtimex.
 clock_settime	@clock,@privileged	no	deny,deny	deny	12	yes		
 clone	-	yes	cond,cond	allow	0	no		
-clone3	-	yes	deny,deny	allow	0	no		
+clone3	-	yes	deny,deny	allow	0	yes		
 create_module	@obsolete	no	deny,deny	deny	12	yes		
 delete_module	@module,@privileged	no	deny,deny	deny	20	yes		
 fanotify_init	@privileged	no	deny,deny	allow	8	yes		

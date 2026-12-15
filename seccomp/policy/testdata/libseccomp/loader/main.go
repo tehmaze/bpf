@@ -40,6 +40,12 @@ type profile struct {
 		Names    []string `json:"names"`
 		Action   string   `json:"action"`
 		ErrnoRet *uint    `json:"errnoRet"`
+		Args     []struct {
+			Index    uint   `json:"index"`
+			Value    uint64 `json:"value"`
+			ValueTwo uint64 `json:"valueTwo"`
+			Op       string `json:"op"`
+		} `json:"args"`
 	} `json:"syscalls"`
 }
 
@@ -50,6 +56,16 @@ var arches = map[string]C.uint32_t{
 	"SCMP_ARCH_AARCH64": C.SCMP_ARCH_AARCH64,
 	"SCMP_ARCH_ARM":     C.SCMP_ARCH_ARM,
 	"SCMP_ARCH_RISCV64": C.SCMP_ARCH_RISCV64,
+}
+
+var ops = map[string]C.enum_scmp_compare{
+	"SCMP_CMP_NE":        C.SCMP_CMP_NE,
+	"SCMP_CMP_LT":        C.SCMP_CMP_LT,
+	"SCMP_CMP_LE":        C.SCMP_CMP_LE,
+	"SCMP_CMP_EQ":        C.SCMP_CMP_EQ,
+	"SCMP_CMP_GE":        C.SCMP_CMP_GE,
+	"SCMP_CMP_GT":        C.SCMP_CMP_GT,
+	"SCMP_CMP_MASKED_EQ": C.SCMP_CMP_MASKED_EQ,
 }
 
 func action(name string, errno *uint) (uint32, error) {
@@ -164,7 +180,29 @@ func build(p *profile, prefix string) error {
 				continue
 			}
 
-			if rc := C.seccomp_rule_add_array(ctx, C.uint32_t(act), nr, 0, nil); rc != 0 {
+			// The conditions of the entry, as runtime does: one rule per entry.
+			var cmps []C.struct_scmp_arg_cmp
+
+			for _, a := range sc.Args {
+				op, ok := ops[a.Op]
+				if !ok {
+					return fmt.Errorf("%s: unknown operator %s", name, a.Op)
+				}
+
+				cmps = append(cmps, C.struct_scmp_arg_cmp{
+					arg:     C.uint(a.Index),
+					op:      op,
+					datum_a: C.scmp_datum_t(a.Value),
+					datum_b: C.scmp_datum_t(a.ValueTwo),
+				})
+			}
+
+			var argp *C.struct_scmp_arg_cmp
+			if len(cmps) > 0 {
+				argp = &cmps[0]
+			}
+
+			if rc := C.seccomp_rule_add_array(ctx, C.uint32_t(act), nr, C.uint(len(cmps)), argp); rc != 0 {
 				log.Printf("%s: %s (nr %d): seccomp_rule_add_array: %d, skipped", prefix, name, nr, rc)
 
 				unknown = append(unknown, name)

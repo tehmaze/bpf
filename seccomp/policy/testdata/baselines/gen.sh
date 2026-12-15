@@ -1,5 +1,5 @@
 #!/bin/sh
-# Regenerates sources.tsv, the table the internet-facing-daemon baseline is
+# Regenerates sources.tsv and arg-rules.tsv, the tables the internet-facing-daemon baseline is
 # drafted from, and ../docker-default.yaml. The inputs are committed:
 # seccomp/testdata (Docker and containers-common profiles), the systemd group
 # tables of package seccomp, units.raw.txt and the hand-written decisions.tsv.
@@ -10,3 +10,4 @@ here=$(cd "$(dirname "$0")" && pwd)
 cd "$here/../../internal/mkfixtures"
 go run . baselines "$here/sources.tsv"
 go run . docker-default "$here/../docker-default.yaml"
+go run . arg-rules "$here/arg-rules.tsv"

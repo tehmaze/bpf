@@ -8,9 +8,15 @@
 # of Docker and containers-common, and the units of Debian and Fedora. The list
 # evolves while the language is v1alpha1; every change is in the CHANGELOG.
 #
-# Not here yet: the argument rules (address families other than AF_UNIX,
-# AF_INET, AF_INET6 and AF_NETLINK, new namespaces through clone and unshare,
-# personality). They arrive with matchArgs.
+# The argument rules at the end match the systemd directives that daemons set
+# (RestrictAddressFamilies=, RestrictNamespaces=, LockPersonality=), and the
+# systemd output writes them as those directives. Each is in
+# testdata/baselines/arg-rules.tsv with its sources. The width: 64 of the two
+# NotEqual rules makes the filter compare the whole register, as systemd's
+# does: a call that is denied unless its argument equals an allowed value is
+# not bypassed by setting bits the kernel ignores, and the OCI and Docker
+# encoders can write it. The rules leave i386 out, as systemd does: it passes
+# the arguments of socket through socketcall, where no filter can test them.
 apiVersion: seccomp.tehmaze.github.io/v1alpha1
 kind: SeccompPolicy
 metadata:
@@ -59,5 +65,51 @@ spec:
 
     - name: obsolete
       syscalls: ["@obsolete"]
+      action: Errno
+      argError: EPERM
+
+    # socket(2): the families a network daemon uses. glibc's getaddrinfo uses
+    # AF_NETLINK for AI_ADDRCONFIG. Everything else, AF_PACKET and the exotic
+    # protocols of the kernel attack surface included, fails the way an
+    # unsupported family does.
+    - name: address-families
+      syscalls: [socket]
+      matchArgs:
+        - index: 0
+          operator: NotEqual
+          values: [AF_UNIX, AF_INET, AF_INET6, AF_NETLINK]
+          width: 64
+      action: Errno
+      argError: EAFNOSUPPORT
+      architectures: [x86_64, x32, aarch64, arm, riscv64]
+
+    # No new namespaces: clone and unshare with any CLONE_NEW* flag fail. The
+    # flags of clone3 are in a struct that a filter cannot read, so clone3
+    # fails with ENOSYS and glibc and others fall back to clone; setns is
+    # denied outright above.
+    - name: new-namespaces
+      syscalls: [clone, unshare]
+      matchArgs:
+        - index: 0
+          operator: Mask
+          values: [CLONE_NEWNS, CLONE_NEWCGROUP, CLONE_NEWUTS, CLONE_NEWIPC, CLONE_NEWUSER, CLONE_NEWPID, CLONE_NEWNET, CLONE_NEWTIME]
+      action: Errno
+      argError: EPERM
+
+    - name: clone3-fallback
+      syscalls: [clone3]
+      action: Errno
+      argError: ENOSYS
+
+    # personality(2): every persona but the default fails, which is what
+    # systemd's LockPersonality= does. Switching to a legacy execution domain
+    # is a way past address space randomisation, and a daemon does not do it.
+    - name: lock-personality
+      syscalls: [personality]
+      matchArgs:
+        - index: 0
+          operator: NotEqual
+          values: [PER_LINUX]
+          width: 64
       action: Errno
       argError: EPERM

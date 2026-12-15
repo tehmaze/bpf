@@ -38,8 +38,16 @@ func TestBuiltins(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if _, err := c.OCI(); err != nil {
-			t.Errorf("%s: OCI: %v", name, err)
+		// OCI has no per-architecture rules, so it is written per ABI.
+		for _, a := range seccomp.Arches() {
+			one, err := f.Documents[0].Compile(Target{Architectures: []string{a.String()}})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if _, err := one.OCI(); err != nil {
+				t.Errorf("%s: OCI for %s: %v", name, a, err)
+			}
 		}
 
 		if _, err := c.Docker(); err != nil {
@@ -106,8 +114,11 @@ func TestBaselineTable(t *testing.T) {
 	}
 
 	denied := map[string]bool{}
+
 	for _, r := range c.Policy.Rules {
-		denied[r.Syscall] = true
+		if len(r.Conds) == 0 {
+			denied[r.Syscall] = true
+		}
 	}
 
 	file, err := os.Open("testdata/baselines/sources.tsv")

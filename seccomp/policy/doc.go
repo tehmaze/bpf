@@ -3,8 +3,8 @@
 // A policy is a Kubernetes-style document (apiVersion
 // seccomp.tehmaze.github.io/v1alpha1, kind SeccompPolicy) that names system
 // calls, groups of them and an action for each rule. Compile turns it into a
-// seccomp.Policy and from there into OCI or Docker seccomp JSON or into raw
-// classic BPF. The package keeps the YAML module out of package seccomp.
+// seccomp.Policy and from there into OCI or Docker seccomp JSON, into a
+// systemd drop-in (Compiled.Systemd) or into raw classic BPF. The package keeps the YAML module out of package seccomp.
 //
 // # The language
 //
@@ -52,9 +52,16 @@
 // one. The schema in schema/seccomppolicy.v1alpha1.json describes the same
 // documents for editors.
 //
+// # systemd
+//
+// Compiled.Systemd writes the seccomp directives of a unit. target.systemd
+// picks the release that reads the drop-in; spec.groupVersions.systemd only
+// fixes what @systemd: selectors in the policy mean. What a drop-in cannot say
+// is reported per rule with the code SP1040, or replaced by a stricter verdict
+// with LossyStrict (SP2010).
+//
 // # What is not supported yet
 //
 // The fields matchArgs, extends and target.profile are reported as not yet
-// supported (code SP1006) instead of being ignored. Output as a systemd
-// drop-in is not available either.
+// supported (code SP1006) instead of being ignored.
 package policy

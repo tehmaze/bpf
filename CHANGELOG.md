@@ -9,6 +9,22 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `policy.Compiled.Systemd` and `bpf-seccomp compile -to systemd`: a policy
+  as a systemd drop-in, through `seccomp.Policy.MarshalSystemd`, with errno
+  classes, `SystemCallLog=` where the release has it, `SystemCallArchitectures=`,
+  the reset line and compression into the `@groups` of the release (`-groups`).
+  `target.systemd` (`-systemd`) picks the dialect and the groups;
+  `spec.groupVersions.systemd` only fixes what `@systemd:` selectors mean.
+  What a drop-in cannot say is an error at the rule with `file:line:column` and
+  code SP1040; `Lossy: LossyStrict` (`-lossy strict`) writes the most restrictive
+  verdict instead and reports each replacement (SP2010), and rules cut because
+  they are for architectures of another machine are reported (SP2011). The
+  baseline drop-in for each pinned release is a golden, and the real systemd
+  of the oracle containers (Ubuntu 20.04 and 22.04 and 24.04, Debian 12 and 13,
+  Fedora 41 and 43, Ubuntu 26.04) gives the verdicts of the compiled policy on
+  every call; a unit under the drop-in sees EPERM for a denied call. The
+  oracle harness `gen.sh` can install a drop-in fixture (`SDO_UNITS`), and
+  `oraclectl probe` records the errno of a few denied calls.
 - Package `loadcheck`: `Probe` measures the running kernel and returns a
   `features.Set` with a `ProbeReport` of the evidence (errno and the end of
   the verifier log of each probe): program, attach and map types, map flags,
@@ -44,7 +60,7 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   in the language with `ParseDocker` on moby's JSON, and libseccomp 2.6.0
   with our OCI output on all six architectures; `nginx:stable` runs under
   the compiled baseline (`go test -tags docker`). The command has `validate`,
-  `lint`, `compile -to oci|docker|bpf` and `groups`. The schema is
+  `lint`, `compile -to oci|docker|bpf|systemd` and `groups`. The schema is
   `schema/seccomppolicy.v1alpha1.json`; `make schema-test` checks it with a
   validator in a module of its own, and a workflow publishes it with GitHub
   Pages from tags when Pages is available. See `docs/policy.md`.

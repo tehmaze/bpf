@@ -1,0 +1,37 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: lint
+spec:
+  defaultAction: Errno
+  defaultArgError: EPERM
+  unknownSyscallsArgError: ENOSYS
+  rules:
+    - name: dominated
+      syscalls: [read, write]
+      action: Allow
+    - name: dominator
+      syscalls: [read, write]
+      action: KillProcess
+    - name: same-as-default
+      syscalls: [close]
+      action: Errno
+      argError: EPERM
+    - name: zero
+      syscalls: [dup]
+      action: Errno
+      argError: 0
+      allowZero: true
+    - name: supervised
+      syscalls: [getpid]
+      action: Notify
+    - name: unpinned
+      syscalls: ["@systemd:system-service", "!@systemd:privileged"]
+      action: Allow
+    - name: arm-only
+      syscalls: [cacheflush]
+      action: Allow
+      architectures: [x86_64]
+    - name: x86-only
+      syscalls: [arch_prctl]
+      action: Allow

@@ -1,0 +1,7 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata: {}
+spec:
+  rules:
+    - syscalls: []
+    - action: Allow

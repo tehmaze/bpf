@@ -1,0 +1,60 @@
+# One policy with every action that OCI output can carry, user groups,
+# built-in groups, exclusions and a pinned group of systemd. It is a test
+# example: the oracle compiles it with libseccomp, and the schema test checks
+# it.
+# yaml-language-server: $schema=https://tehmaze.github.io/bpf/schema/seccomppolicy.v1alpha1.json
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: actions
+  labels:
+    purpose: test
+spec:
+  description: Every action, groups and exclusions.
+  groupVersions:
+    systemd: "257"
+  defaultAction: Errno
+  defaultArgError: EPERM
+  groups:
+    "@app-io": [read, write, "@open", "!creat"]
+    "@app-core": ["@app-io", "@epoll", "@futex", "@memory", "@signal", "@time", "@fd", "@stat", "@random", "@process"]
+  rules:
+    - name: allow-core
+      syscalls: ["@app-core", "@sched", "@identity", "@sysinfo", "!sched_setattr"]
+      action: Allow
+
+    - name: no-new-programs
+      syscalls: [execve, execveat]
+      action: Errno
+      argError: EACCES
+
+    - name: no-clone3
+      syscalls: [clone3]
+      action: Errno
+      argError: ENOSYS
+
+    - name: trap-ptrace
+      syscalls: [ptrace]
+      action: Trap
+
+    - name: kill-modules
+      syscalls: ["@module", "@reboot"]
+      action: KillProcess
+
+    - name: kill-thread-swap
+      syscalls: ["@swap"]
+      action: KillThread
+
+    - name: log-sockets
+      syscalls: ["@socket", "!socketcall"]
+      action: Log
+
+    - name: trace-mount
+      syscalls: ["@systemd:mount", "!umount"]
+      action: Trace
+      argMessage: 7
+
+    - name: deny-chown
+      syscalls: ["@chown"]
+      action: Errno
+      argError: -13

@@ -1,0 +1,12 @@
+testdata/diag/actions.yaml:6:3: error SP1022: the action Errno needs defaultArgError, such as EPERM
+testdata/diag/actions.yaml:8:7: error SP1022: the action Errno needs argError, such as EPERM (rule no-error)
+testdata/diag/actions.yaml:14:17: error SP1021: argError: unknown errno "EPREM" (did you mean EPERM?) (rule typo-errno)
+testdata/diag/actions.yaml:18:17: error SP1021: argError: errno 5000 is out of range 1..4095 (rule range)
+testdata/diag/actions.yaml:22:17: error SP1021: argError: errno 0 makes the call succeed with return value 0 without running it; set allowZero: true if that is what you want (rule zero)
+testdata/diag/actions.yaml:31:17: error SP1022: argError only applies to the action Errno (rule stray-errno)
+testdata/diag/actions.yaml:32:18: error SP1022: allowZero only applies to the action Errno (rule stray-errno)
+testdata/diag/actions.yaml:36:19: error SP1022: argMessage only applies to the action Trace (rule stray-message)
+testdata/diag/actions.yaml:40:19: error SP1022: argMessage must be an integer in 0..65535, not "70000" (rule bad-message)
+testdata/diag/actions.yaml:43:15: error SP1020: unknown action "errno": action names are written in PascalCase: Errno (rule lower)
+testdata/diag/actions.yaml:47:15: error SP1020: unknown action "Explode" (known: Allow, Log, Errno, Trap, Trace, Notify, KillThread, KillProcess) (rule nothing)
+testdata/diag/actions.yaml:48:7: error SP1004: action is required (rule no-action)

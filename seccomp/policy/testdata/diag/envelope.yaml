@@ -1,0 +1,6 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: Not_A_Label
+spec:
+  defaultAction: Allow

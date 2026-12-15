@@ -1,0 +1,133 @@
+# image debian:13 sha256:9f0a077d7897312545501a3337fed8d09e0ede52576ae4d1f1dedb42bb0f3f65
+# package debian apache2 2.4.72-1~deb13u1
+# package debian avahi-daemon 0.8-16
+# package debian bind9 1:9.20.30-1~deb13u1
+# package debian chrony 4.6.1-3+deb13u2
+# package debian dovecot-core 1:2.4.1+dfsg1-6+deb13u7
+# package debian exim4-daemon-light 4.98.2-1+deb13u7
+# package debian fail2ban 1.1.0-8
+# package debian haproxy 3.0.11-1+deb13u5
+# package debian knot 3.4.6-2
+# package debian lighttpd 1.4.79-2
+# package debian memcached 1.6.38-1
+# package debian mosquitto 2.0.21-1
+# package debian nginx 1.26.3-3+deb13u12
+# package debian nsd 4.12.0-1+deb13u1
+# package debian openssh-server 1:10.0p1-7+deb13u4
+# package debian openvpn 2.6.14-1+deb13u4
+# package debian postfix 3.10.13-0+deb13u1
+# package debian prometheus-node-exporter 1.9.0-1+b4
+# package debian redis-server 5:8.0.2-3+deb13u3
+# package debian rsyslog 8.2504.0-1+deb13u2
+# package debian squid 6.13-2+deb13u4
+# package debian strongswan-starter 6.0.1-6+deb13u9
+# package debian systemd-timesyncd 257.13-1~deb13u1
+# package debian tor 0.4.9.15-0+deb13u1
+# package debian unbound 1.26.3-0+deb13u1
+# package debian varnish 7.7.0-3+deb13u2
+# image ubuntu:24.04 sha256:10e4e5c703ae64f9436e671f066cbd14bafc78b668f2ccc74d7ca2a24a2aa9f4
+# package ubuntu apache2 2.4.58-1ubuntu8.21
+# package ubuntu avahi-daemon 0.8-13ubuntu6.2
+# package ubuntu bind9 1:9.18.39-0ubuntu0.24.04.9
+# package ubuntu chrony 4.5-1ubuntu4.2
+# package ubuntu dovecot-core 1:2.3.21+dfsg1-2ubuntu6.5
+# package ubuntu exim4-daemon-light 4.97-4ubuntu4.10
+# package ubuntu fail2ban 1.0.2-3ubuntu0.1
+# package ubuntu haproxy 2.8.30-0ubuntu0.24.04.2
+# package ubuntu knot 3.3.4-1.1build2
+# package ubuntu lighttpd 1.4.74-1ubuntu3
+# package ubuntu memcached 1.6.24-1ubuntu0.3
+# package ubuntu mosquitto 2.0.18-1build3
+# package ubuntu nginx 1.24.0-2ubuntu7.23
+# package ubuntu nsd 4.8.0-1build3
+# package ubuntu openssh-server 1:9.6p1-3ubuntu13.20
+# package ubuntu openvpn 2.6.19-0ubuntu0.24.04.5
+# package ubuntu postfix 3.8.6-1ubuntu0.1
+# package ubuntu prometheus-node-exporter 1.7.0-1ubuntu0.3
+# package ubuntu redis-server 5:7.0.15-1ubuntu0.24.04.6
+# package ubuntu rsyslog 8.2312.0-3ubuntu9.7
+# package ubuntu squid 6.14-0ubuntu0.24.04.5
+# package ubuntu strongswan-starter 5.9.13-2ubuntu4.24.04.5
+# package ubuntu systemd-timesyncd 255.4-1ubuntu8.19
+# package ubuntu tor 0.4.9.11-0ubuntu0.24.04.1
+# package ubuntu unbound 1.19.2-1ubuntu3.12
+# package ubuntu varnish 7.1.1-1.1ubuntu1
+# image fedora:43 sha256:8c3842fa1969bf634b66ad660df13c9b89c8e8be71c982c6069a1729fce4ed04
+# package fedora avahi 0.9~rc2-6.fc43
+# package fedora bind 9.18.51^git20261003.d0a87358-2.fc43
+# package fedora chrony 4.8-3.fc43
+# package fedora dovecot 2.4.5-1.fc43
+# package fedora exim 4.100.1-1.fc43
+# package fedora fail2ban 1.1.0-15.fc43
+# package fedora haproxy 3.0.31-1.fc43
+# package fedora httpd 2.4.69-1.fc43
+# package fedora knot 3.4.11-1.fc43
+# package fedora lighttpd 1.4.85-1.fc43
+# package fedora memcached 1.6.45-1.fc43
+# package fedora mosquitto 2.0.23-1.fc43
+# package fedora nginx 1.30.6-2.fc43
+# package fedora nsd 4.15.4-1.fc43
+# package fedora openssh-server 10.0p1-14.fc43
+# package fedora openvpn 2.6.23-1.fc43
+# package fedora postfix 3.10.14-1.fc43
+# package fedora rsyslog 8.2604.0-1.fc43
+# package fedora squid 7.5-1.fc43
+# package fedora strongswan 6.1.0-2.fc43
+# package fedora tor 0.4.9.16-1.fc43
+# package fedora unbound 1.26.2-1.fc43
+# package fedora valkey-compat-redis 8.1.12-1.fc43
+# package fedora varnish 7.7.3-3.fc43
+# image almalinux:9 sha256:efa86452086a407d35852db68e8d0c40d61ad93792378f70531dfa2cdc6ec153
+# package almalinux avahi 0.8-24.el9
+# package almalinux bind 9.16.50-12.el9_9.1
+# package almalinux chrony 4.8-1.el9
+# package almalinux dovecot 2.3.16-21.el9_9
+# package almalinux haproxy 2.8.14-4.el9_9.1
+# package almalinux httpd 2.4.62-13.el9_9.10
+# package almalinux memcached 1.6.9-7.el9_8.1
+# package almalinux nginx 1.20.1-32.el9_9.2.alma.2
+# package almalinux openssh-server 9.9p1-17.el9_9.alma.1
+# package almalinux postfix 3.5.25-3.el9_8
+# package almalinux redis 6.2.24-2.el9_9
+# package almalinux rsyslog 8.2604.0-4.el9_9.1
+# package almalinux squid 5.5-27.el9_9.1
+# package almalinux unbound 1.26.3-1.el9_9
+# package almalinux varnish 6.6.2-8.el9
+almalinux	-	chronyd.service	SystemCallFilter=~@cpu-emulation @debug @module @mount @obsolete @raw-io @reboot @swap
+almalinux	-	rsyslog.service	SystemCallFilter=~@clock @debug @module @raw-io @reboot @swap @cpu-emulation @obsolete
+almalinux	-	chrony-wait.service	SystemCallFilter=@system-service
+almalinux	-	chrony-wait.service	SystemCallFilter=~@privileged @resources
+almalinux	-	chronyd-restricted.service	SystemCallFilter=~@cpu-emulation @debug @module @mount @obsolete @raw-io
+almalinux	-	chronyd-restricted.service	SystemCallFilter=~@reboot @resources @swap
+debian	-	chrony.service	SystemCallFilter=~@cpu-emulation @debug @module @mount @obsolete @raw-io @reboot @swap
+debian	-	rsyslog.service	SystemCallFilter=@system-service
+debian	-	redis-server@.service	SystemCallFilter=@system-service
+debian	-	redis-server@.service	SystemCallFilter=~ @privileged @resources
+debian	-	chrony-wait.service	SystemCallFilter=@system-service
+debian	-	chrony-wait.service	SystemCallFilter=~@privileged @resources
+debian	-	postfix.service	SystemCallFilter=@system-service @setuid chroot
+debian	-	nsd.service	SystemCallFilter=~@clock @cpu-emulation @debug @keyring @module @mount @obsolete @resources
+debian	-	redis-server.service	SystemCallFilter=@system-service
+debian	-	redis-server.service	SystemCallFilter=~ @privileged @resources
+debian	-	systemd-timesyncd.service	SystemCallFilter=@system-service @clock
+debian	-	chronyd-restricted.service	SystemCallFilter=~@cpu-emulation @debug @module @mount @obsolete @raw-io
+debian	-	chronyd-restricted.service	SystemCallFilter=~@reboot @resources @swap
+debian	-	postfix@.service	SystemCallFilter=@system-service @setuid chroot
+fedora	-	chronyd.service	SystemCallFilter=~@cpu-emulation @debug @module @mount @obsolete @raw-io @reboot @swap
+fedora	-	rsyslog.service	SystemCallFilter=~@clock @debug @module @raw-io @reboot @swap @cpu-emulation @obsolete
+fedora	-	chrony-wait.service	SystemCallFilter=@system-service
+fedora	-	chrony-wait.service	SystemCallFilter=~@privileged @resources
+fedora	-	chronyd-restricted.service	SystemCallFilter=~@cpu-emulation @debug @module @mount @obsolete @raw-io
+fedora	-	chronyd-restricted.service	SystemCallFilter=~@reboot @resources @swap
+ubuntu	-	chrony.service	SystemCallFilter=~@cpu-emulation @debug @module @mount @obsolete @raw-io @reboot @swap
+ubuntu	-	rsyslog.service	SystemCallFilter=@system-service
+ubuntu	-	redis-server@.service	SystemCallFilter=@system-service
+ubuntu	-	redis-server@.service	SystemCallFilter=~ @privileged @resources
+ubuntu	-	chrony-wait.service	SystemCallFilter=@system-service
+ubuntu	-	chrony-wait.service	SystemCallFilter=~@privileged @resources
+ubuntu	-	nsd.service	SystemCallFilter=~@clock @cpu-emulation @debug @keyring @module @mount @obsolete @resources
+ubuntu	-	redis-server.service	SystemCallFilter=@system-service
+ubuntu	-	redis-server.service	SystemCallFilter=~ @privileged @resources
+ubuntu	-	systemd-timesyncd.service	SystemCallFilter=@system-service @clock
+ubuntu	-	chronyd-restricted.service	SystemCallFilter=~@cpu-emulation @debug @module @mount @obsolete @raw-io
+ubuntu	-	chronyd-restricted.service	SystemCallFilter=~@reboot @resources @swap

@@ -1,0 +1,31 @@
+# Hand-written decisions for the rows of sources.tsv that the sources disagree
+# on. Format: syscall, tab, decision. sources.tsv marks each such row "review"
+# and gen.sh merges the text into it.
+adjtimex	In: setting or slewing the system clock is not a daemon's job. Docker's default allows it, systemd's @clock denies it.
+capset	Out: a daemon that starts as root drops capabilities after setuid, often through libcap. systemd keeps it in @system-service.
+chown	Out: a daemon that starts as root hands its directories and temporary paths to its user (nginx does so at start-up); entrypoint scripts that run sed -i call fchown. Workloads that never do can deny the @chown group.
+chroot	Out: privilege-separating daemons (sshd, bind, ftp servers) chroot into an empty directory. Docker's default allows it with CAP_SYS_CHROOT, which is a default capability.
+clock_adjtime	In: as adjtimex.
+fanotify_mark	Out: harmless without fanotify_init, which the baseline denies.
+fchown	Out: as chown.
+fchownat	Out: as chown.
+ioprio_set	Out: daemons set the I/O priority of their own workers; raising it needs privilege anyway.
+lchown	Out: as chown.
+listmount	In: part of the new mount API (@mount); mount introspection has no use for a daemon. Docker allows it, containers-common (an older table) does not.
+modify_ldt	In: @cpu-emulation. Only Wine and 16-bit emulators use it. Docker's default allows it on amd64.
+name_to_handle_at	Out: read-only; open_by_handle_at, the call that escapes containers, is in. libsystemd and some file tools use name_to_handle_at to find mount ids.
+process_vm_readv	In: reads another process's memory under the ptrace access check; systemd's tables put it in @process, but a daemon has no use for it. Docker's default allows it on kernels from 4.8.
+process_vm_writev	In: as process_vm_readv.
+ptrace	In: @debug. Docker's default allows it on kernels from 4.8, systemd denies it. Debugging and crash-dumping tools need a policy that drops this rule.
+sched_setaffinity	Out: nginx worker_cpu_affinity and runtimes pin their threads.
+sched_setattr	Out: as sched_setaffinity; raising a priority needs privilege.
+sched_setparam	Out: as sched_setaffinity.
+sched_setscheduler	Out: as sched_setaffinity.
+setfsuid	Out: privilege dropping; see setuid.
+setgroups	Out: privilege dropping; see setuid.
+setpriority	Out: nginx worker_priority; lowering the priority is free.
+setresuid	Out: privilege dropping; see setuid.
+setreuid	Out: privilege dropping; see setuid.
+setrlimit	Out: nginx worker_rlimit_nofile and every daemon that raises its descriptor limit.
+setuid	Out: a daemon that starts as root drops to its own user with setuid, setgid and setgroups (nginx workers, sshd, postfix). The workload policy denies them once the daemon has started, or the daemon is started as that user.
+statmount	In: as listmount.

@@ -1,0 +1,6 @@
+testdata/diag/unsupported.yaml:7:3: error SP1006: extends is not supported yet
+testdata/diag/unsupported.yaml:11:14: error SP1006: target.profile is not supported yet
+testdata/diag/unsupported.yaml:16:9: error SP1006: spec.rules[0].matchArgs: matchArgs is not supported yet
+testdata/diag/unsupported.yaml:24:9: error SP1006: spec.rules[1].matchArgs: matchArgs is not supported yet
+testdata/diag/unsupported.yaml:25:21: error SP1030: spec.rules[1].matchArgs[0].operator: operator GT: write GreaterThan
+testdata/diag/unsupported.yaml:28:21: error SP1030: spec.rules[1].matchArgs[1].operator: operator Prefix: seccomp cannot read strings or paths: a filter sees register values only

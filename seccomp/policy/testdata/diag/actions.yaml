@@ -1,0 +1,49 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: actions
+spec:
+  defaultAction: Errno
+  rules:
+    - name: no-error
+      syscalls: [read]
+      action: Errno
+    - name: typo-errno
+      syscalls: [write]
+      action: Errno
+      argError: EPREM
+    - name: range
+      syscalls: [open]
+      action: Errno
+      argError: 5000
+    - name: zero
+      syscalls: [close]
+      action: Errno
+      argError: 0
+    - name: allow-zero
+      syscalls: [dup]
+      action: Errno
+      argError: 0
+      allowZero: true
+    - name: stray-errno
+      syscalls: [dup2]
+      action: Allow
+      argError: EPERM
+      allowZero: true
+    - name: stray-message
+      syscalls: [dup3]
+      action: Log
+      argMessage: 3
+    - name: bad-message
+      syscalls: [pipe]
+      action: Trace
+      argMessage: 70000
+    - name: lower
+      syscalls: [pipe2]
+      action: errno
+      argError: EPERM
+    - name: nothing
+      syscalls: [lseek]
+      action: Explode
+    - name: no-action
+      syscalls: [lseek]

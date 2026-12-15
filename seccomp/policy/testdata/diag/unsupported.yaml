@@ -1,0 +1,30 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: unsupported
+spec:
+  defaultAction: Allow
+  extends:
+    - builtin: internet-facing-daemon
+      drop: [ptrace]
+  target:
+    profile: rhel-9.4
+  rules:
+    - name: sockets
+      syscalls: [socket]
+      matchArgs:
+        - index: 0
+          operator: NotEqual
+          values: [AF_UNIX, AF_INET]
+      action: Errno
+      argError: EAFNOSUPPORT
+    - name: tetragon-ops
+      syscalls: [socket]
+      matchArgs:
+        - index: 0
+          operator: GT
+          values: [2]
+        - index: 1
+          operator: Prefix
+          values: ["/tmp"]
+      action: Allow

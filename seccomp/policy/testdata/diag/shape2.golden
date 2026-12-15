@@ -1,0 +1,11 @@
+testdata/diag/shape2.yaml:3:1: error SP1004: metadata.name is required
+testdata/diag/shape2.yaml:3:11: error SP1001: metadata: expected a mapping
+testdata/diag/shape2.yaml:6:16: error SP1001: spec.description: expected a scalar
+testdata/diag/shape2.yaml:7:11: error SP1001: spec.groups: expected a mapping of @name to a list
+testdata/diag/shape2.yaml:9:7: error SP1001: spec.rules[0]: expected a mapping
+testdata/diag/shape2.yaml:10:7: error SP1004: syscalls is required and must not be empty
+testdata/diag/shape2.yaml:10:17: error SP1001: spec.rules[1].syscalls: expected a list
+testdata/diag/shape2.yaml:13:12: error SP1001: spec.runtime.flags: expected a list
+testdata/diag/shape2.yaml:14:19: error SP1001: spec.runtime.listenerPath: expected a scalar
+testdata/diag/shape2.yaml:16:20: error SP1001: spec.target.architectures: expected a list
+testdata/diag/shape2.yaml:17:13: error SP1001: spec.target.kernel: expected a scalar

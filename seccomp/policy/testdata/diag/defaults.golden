@@ -1,0 +1,10 @@
+testdata/diag/defaults.yaml:7:20: error SP1021: defaultArgError: unknown errno "ENOTSUP"
+testdata/diag/defaults.yaml:8:22: error SP1022: defaultArgMessage only applies to the action Trace
+testdata/diag/defaults.yaml:9:18: error SP1022: badArchAction Errno needs an argument the field cannot carry; use KillThread, KillProcess, Trap, Log or Allow
+testdata/diag/defaults.yaml:10:28: error SP1021: unknownSyscallsArgError: unknown errno "ENOSYSS" (did you mean ENOSYS?)
+testdata/diag/defaults.yaml:12:14: error SP1026: groupVersions.systemd: no group table for systemd "250" (known: [245 249 252 255 256 257 258 259])
+testdata/diag/defaults.yaml:14:29: error SP1023: unknown architecture "sparc" (known: x86_64, x32, x86, aarch64, arm, riscv64)
+testdata/diag/defaults.yaml:15:13: error SP1024: kernel "5.x": bpf: invalid kernel version "5.x"
+testdata/diag/defaults.yaml:16:21: error SP1020: actionFallback must be Error or Downgrade, not "Sometimes"
+testdata/diag/defaults.yaml:17:14: error SP1026: target.systemd: no group table for systemd "9" (known: [245 249 252 255 256 257 258 259])
+testdata/diag/defaults.yaml:19:13: error SP1031: unknown flag "SECCOMP_FILTER_FLAG_NOPE" (known: SECCOMP_FILTER_FLAG_TSYNC, SECCOMP_FILTER_FLAG_LOG, SECCOMP_FILTER_FLAG_SPEC_ALLOW, SECCOMP_FILTER_FLAG_WAIT_KILLABLE_RECV)

@@ -1,0 +1,3 @@
+testdata/diag/kernel.yaml:6:18: error SP1025: action KillProcess needs kernel 4.14, the target is 4.9 (set actionFallback: Downgrade to replace it)
+testdata/diag/kernel.yaml:12:15: error SP1025: action Log needs kernel 4.14, the target is 4.9 (set actionFallback: Downgrade to replace it) (rule log)
+testdata/diag/kernel.yaml:15:15: error SP1025: action Notify needs kernel 5.0, the target is 4.9 (set actionFallback: Downgrade to replace it) (rule notify)

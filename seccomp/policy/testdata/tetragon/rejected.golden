@@ -1,0 +1,26 @@
+testdata/tetragon/rejected.yaml:9:15: error SP1030: unknown action "Override": write Errno with argError: the call is skipped and returns that error
+testdata/tetragon/rejected.yaml:20:15: error SP1030: unknown action "Sigkill": write KillProcess; seccomp kills with SIGSYS semantics and the call never runs
+testdata/tetragon/rejected.yaml:30:15: error SP1030: unknown action "Signal": write Trap: the call is skipped and SIGSYS is delivered
+testdata/tetragon/rejected.yaml:31:7: error SP1030: spec.rules[0].argSig: seccomp has no signal argument; Trap always delivers SIGSYS
+testdata/tetragon/rejected.yaml:41:15: error SP1030: unknown action "Post": write Log: it writes an audit record and allows the call
+testdata/tetragon/rejected.yaml:51:15: error SP1030: unknown action "NoPost": write Allow
+testdata/tetragon/rejected.yaml:61:15: error SP1030: unknown action "NotifyEnforcer": write Errno or KillProcess: seccomp is itself the enforcer
+testdata/tetragon/rejected.yaml:71:15: error SP1020: unknown action "sigkill" (known: Allow, Log, Errno, Trap, Trace, Notify, KillThread, KillProcess)
+testdata/tetragon/rejected.yaml:81:15: error SP1020: unknown action "kill-process": action names are written in PascalCase: KillProcess
+testdata/tetragon/rejected.yaml:91:15: error SP1020: unknown action "Kill_Thread": action names are written in PascalCase: KillThread
+testdata/tetragon/rejected.yaml:99:3: error SP1030: spec.selectors: Tetragon's selectors are first-match; rules here have no order and the most restrictive action wins, so write rules
+testdata/tetragon/rejected.yaml:105:7: error SP1030: spec.rules[0].matchActions: a seccomp filter returns exactly one value; write action and the arg* fields on the rule
+testdata/tetragon/rejected.yaml:114:3: error SP1030: spec.kprobes: seccomp sees system calls only; write rules with syscalls
+testdata/tetragon/rejected.yaml:117:3: error SP1030: spec.lists: write groups: {"@name": [...]} and refer to @name
+testdata/tetragon/rejected.yaml:122:18: error SP1030: unknown syscall "sys_write": syscall names are written without the sys_ prefix: write
+testdata/tetragon/rejected.yaml:122:31: error SP1030: invalid selector "list:net": groups are written @name: @net
+testdata/tetragon/rejected.yaml:122:43: error SP1030: unknown syscall "__x64_sys_read": syscall names are written without the kernel's prefix, such as write
+testdata/tetragon/rejected.yaml:124:7: error SP1030: spec.rules[0].matchBinaries: seccomp does not see which binary runs; compile one policy per workload
+testdata/tetragon/rejected.yaml:138:9: error SP1006: spec.rules[0].matchArgs: matchArgs is not supported yet
+testdata/tetragon/rejected.yaml:139:21: error SP1030: spec.rules[0].matchArgs[0].operator: operator GT: write GreaterThan
+testdata/tetragon/rejected.yaml:142:21: error SP1030: spec.rules[0].matchArgs[1].operator: operator LT: write LessThan
+testdata/tetragon/rejected.yaml:145:21: error SP1030: spec.rules[0].matchArgs[2].operator: operator In: write Equal
+testdata/tetragon/rejected.yaml:148:21: error SP1030: spec.rules[0].matchArgs[3].operator: operator NotIn: write NotEqual
+testdata/tetragon/rejected.yaml:151:21: error SP1030: spec.rules[0].matchArgs[4].operator: operator AnyBitSet: write Mask: it means any bit of the values is set
+testdata/tetragon/rejected.yaml:154:21: error SP1030: spec.rules[0].matchArgs[5].operator: operator DAddr: seccomp cannot read socket addresses: a filter sees register values only
+testdata/tetragon/rejected.yaml:157:21: error SP1030: spec.rules[0].matchArgs[6].operator: operator InMap: seccomp has no maps of values

@@ -1,0 +1,9 @@
+testdata/diag/lint.yaml:6:3: info SP2007: effective target: architectures x86_64, x32, x86, aarch64, arm, riscv64, kernel latest, action fallback Error
+testdata/diag/lint.yaml:6:3: warning SP2005: badArchAction is KillThread; KillProcess also stops the other threads of a process that switches ABI
+testdata/diag/lint.yaml:8:28: info SP2008: OCI and Docker output leave unknownSyscallsArgError to the runtime (runc adds the same stub); raw BPF output applies it
+testdata/diag/lint.yaml:10:7: warning SP2001: the rule never decides a verdict: every call it names is decided by a more restrictive rule or the default (rule dominated)
+testdata/diag/lint.yaml:16:7: warning SP2001: the rule never decides a verdict: its action is the default action (rule same-as-default)
+testdata/diag/lint.yaml:23:17: warning SP2003: argError 0 makes the call succeed with return value 0 without running it (rule zero)
+testdata/diag/lint.yaml:27:15: warning SP2004: Notify needs a supervisor: without runtime.listenerPath, OCI output has none and the call fails with ENOSYS (rule supervised)
+testdata/diag/lint.yaml:29:18: warning SP2002: @systemd: groups mean the newest pinned systemd release; set spec.groupVersions.systemd to fix what they mean
+testdata/diag/lint.yaml:32:17: info SP2006: no call of this rule exists on the target architectures at the target kernel (rule arm-only)

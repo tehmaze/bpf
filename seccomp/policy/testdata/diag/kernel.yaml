@@ -1,0 +1,18 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: kernel
+spec:
+  defaultAction: KillProcess
+  target:
+    kernel: "4.9"
+  rules:
+    - name: log
+      syscalls: [read]
+      action: Log
+    - name: notify
+      syscalls: [write]
+      action: Notify
+    - name: allow
+      syscalls: ["@memory"]
+      action: Allow

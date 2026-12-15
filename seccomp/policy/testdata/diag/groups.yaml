@@ -1,0 +1,19 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: groups
+spec:
+  defaultAction: Allow
+  groups:
+    "@a": ["@b", read]
+    "@b": ["@c"]
+    "@c": ["@a"]
+    "@read": [read]
+    "@systemd:mine": [read]
+    "app": [read]
+    "@Upper": [read]
+    "@empty": []
+    "@self": ["@self"]
+  rules:
+    - syscalls: ["@a"]
+      action: Allow

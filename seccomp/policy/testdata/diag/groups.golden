@@ -1,0 +1,7 @@
+testdata/diag/groups.yaml:8:5: error SP1012: group cycle: @a -> @b -> @c -> @a
+testdata/diag/groups.yaml:11:5: error SP1013: group @read shadows the built-in group of the same name; pick another name
+testdata/diag/groups.yaml:12:5: error SP1013: group @systemd:mine uses the prefix systemd:, which is for the groups of systemd
+testdata/diag/groups.yaml:13:5: error SP1013: group name "app" must be @ followed by lower case letters, digits, - and _
+testdata/diag/groups.yaml:14:5: error SP1013: group name "@Upper" must be @ followed by lower case letters, digits, - and _
+testdata/diag/groups.yaml:15:5: error SP1004: the list of syscalls must not be empty
+testdata/diag/groups.yaml:16:5: error SP1012: group cycle: @self -> @self

@@ -1,0 +1,2 @@
+testdata/diag/duplicates.yaml:11:13: error SP1005: rule name "same" is already used by spec.rules[0] (rule same)
+testdata/diag/duplicates.yaml:18:9: error SP1005: metadata.name "twin" is already used at testdata/diag/duplicates.yaml:4:9

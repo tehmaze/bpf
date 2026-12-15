@@ -1,0 +1,158 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: action-0
+spec:
+  defaultAction: Allow
+  rules:
+    - syscalls: [write]
+      action: Override
+      argError: -1
+---
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: action-1
+spec:
+  defaultAction: Allow
+  rules:
+    - syscalls: [write]
+      action: Sigkill
+---
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: action-2
+spec:
+  defaultAction: Allow
+  rules:
+    - syscalls: [write]
+      action: Signal
+      argSig: 31
+---
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: action-3
+spec:
+  defaultAction: Allow
+  rules:
+    - syscalls: [write]
+      action: Post
+---
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: action-4
+spec:
+  defaultAction: Allow
+  rules:
+    - syscalls: [write]
+      action: NoPost
+---
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: action-5
+spec:
+  defaultAction: Allow
+  rules:
+    - syscalls: [write]
+      action: NotifyEnforcer
+---
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: action-6
+spec:
+  defaultAction: Allow
+  rules:
+    - syscalls: [write]
+      action: sigkill
+---
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: action-7
+spec:
+  defaultAction: Allow
+  rules:
+    - syscalls: [write]
+      action: kill-process
+---
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: action-8
+spec:
+  defaultAction: Allow
+  rules:
+    - syscalls: [write]
+      action: Kill_Thread
+---
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: selectors-list
+spec:
+  defaultAction: Allow
+  selectors:
+    - matchActions:
+        - action: Sigkill
+  rules:
+    - syscalls: [write]
+      action: Allow
+      matchActions:
+        - action: Override
+---
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: hook-fields
+spec:
+  defaultAction: Allow
+  kprobes:
+    - call: sys_write
+      syscall: true
+  lists:
+    - name: net
+      type: syscalls
+      values: [sys_connect]
+  rules:
+    - syscalls: ["sys_write", "list:net", "__x64_sys_read"]
+      action: Allow
+      matchBinaries:
+        - operator: In
+          values: [/usr/bin/curl]
+---
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: operators
+spec:
+  defaultAction: Allow
+  rules:
+    - syscalls: [socket]
+      action: Allow
+      matchArgs:
+        - index: 0
+          operator: GT
+          values: [1]
+        - index: 1
+          operator: LT
+          values: [5]
+        - index: 2
+          operator: In
+          values: [1]
+        - index: 3
+          operator: NotIn
+          values: [1]
+        - index: 4
+          operator: AnyBitSet
+          values: [1]
+        - index: 5
+          operator: DAddr
+          values: ["10.0.0.0/8"]
+        - index: 0
+          operator: InMap
+          values: [x]

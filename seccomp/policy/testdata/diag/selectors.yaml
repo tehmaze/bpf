@@ -1,0 +1,19 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: selectors
+spec:
+  defaultAction: Allow
+  groups:
+    "@app": [read, wirte]
+  rules:
+    - name: names
+      syscalls: [rea, nosuchcall, Read, sys_write, "list:app", "!read", "@opne", "@app", "@systemd:no-such-group", "@systemd:mount", "!@app"]
+      action: Errno
+      argError: EPERM
+    - name: starts-with-exclusion
+      syscalls: ["!read", read]
+      action: Allow
+    - name: weird
+      syscalls: ["read write", "@", "", 7]
+      action: Allow

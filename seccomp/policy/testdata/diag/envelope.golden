@@ -1,0 +1,3 @@
+testdata/diag/envelope.yaml:1:13: error SP1003: apiVersion must be seccomp.tehmaze.github.io/v1alpha1, not "cilium.io/v1alpha1"
+testdata/diag/envelope.yaml:2:7: error SP1003: kind must be SeccompPolicy, not "TracingPolicy"
+testdata/diag/envelope.yaml:4:9: error SP1005: metadata.name "Not_A_Label" must be a DNS label: lower case letters, digits and -, at most 63 characters

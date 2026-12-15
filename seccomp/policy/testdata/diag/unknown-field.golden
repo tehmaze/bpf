@@ -1,0 +1,3 @@
+testdata/diag/unknown-field.yaml:5:3: error SP1002: metadata.owner: unknown field (known: name, labels, annotations)
+testdata/diag/unknown-field.yaml:7:3: error SP1002: spec.defaultActon: unknown field (known: description, extends, groupVersions, target, defaultAction, defaultArgError, defaultArgMessage, badArchAction, unknownSyscallsArgError, groups, rules, runtime)
+testdata/diag/unknown-field.yaml:11:7: error SP1030: spec.rules[0].syscall: write the system call in syscalls, such as syscalls: [write]

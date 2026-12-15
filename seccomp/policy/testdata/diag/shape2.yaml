@@ -1,0 +1,17 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata: name
+spec:
+  defaultAction: Allow
+  description: [a, b]
+  groups: [x]
+  rules:
+    - read
+    - syscalls: {a: b}
+      action: Allow
+  runtime:
+    flags: {}
+    listenerPath: [x]
+  target:
+    architectures: x86_64
+    kernel: [5]

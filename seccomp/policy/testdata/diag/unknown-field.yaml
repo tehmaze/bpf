@@ -1,0 +1,13 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: typos
+  owner: me
+spec:
+  defaultActon: Allow
+  defaultAction: Allow
+  rules:
+    - name: one
+      syscall: [read]
+      syscalls: [read]
+      action: Allow

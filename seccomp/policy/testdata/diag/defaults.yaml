@@ -1,0 +1,19 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: defaults
+spec:
+  defaultAction: Errno
+  defaultArgError: ENOTSUP
+  defaultArgMessage: 4
+  badArchAction: Errno
+  unknownSyscallsArgError: ENOSYSS
+  groupVersions:
+    systemd: "250"
+  target:
+    architectures: [x86_64, sparc]
+    kernel: 5.x
+    actionFallback: Sometimes
+    systemd: "9"
+  runtime:
+    flags: [SECCOMP_FILTER_FLAG_NOPE]

@@ -1,0 +1,20 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: twin
+spec:
+  defaultAction: Allow
+  rules:
+    - name: same
+      syscalls: [read]
+      action: Allow
+    - name: same
+      syscalls: [write]
+      action: Allow
+---
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: twin
+spec:
+  defaultAction: Allow

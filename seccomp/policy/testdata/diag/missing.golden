@@ -1,0 +1,5 @@
+testdata/diag/missing.yaml:3:11: error SP1004: metadata.name is required
+testdata/diag/missing.yaml:5:3: error SP1004: spec.defaultAction is required
+testdata/diag/missing.yaml:6:7: error SP1004: syscalls is required and must not be empty
+testdata/diag/missing.yaml:6:7: error SP1004: action is required
+testdata/diag/missing.yaml:7:7: error SP1004: syscalls is required and must not be empty

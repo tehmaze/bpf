@@ -1,0 +1,22 @@
+# A small allow list for a program that reads one file and writes to a
+# socket, with a rule that only applies to some architectures.
+# yaml-language-server: $schema=https://tehmaze.github.io/bpf/schema/seccomppolicy.v1alpha1.json
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: allowlist
+spec:
+  defaultAction: KillProcess
+  badArchAction: KillThread
+  rules:
+    - syscalls: ["@read", "@write", "@fd", "@memory", "@signal", "@futex", "@time", "@random"]
+      action: Allow
+    - syscalls: [openat, newfstatat, fstat, statx, exit_group, exit, getpid, gettid, sigaltstack, rseq, set_tid_address, prctl]
+      action: Allow
+    - name: sockets
+      syscalls: ["@socket"]
+      action: Allow
+    - name: legacy-open
+      syscalls: [open, stat, lstat, access]
+      action: Allow
+      architectures: [x86_64, x86, x32]

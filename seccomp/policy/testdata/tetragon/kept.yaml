@@ -1,0 +1,20 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: kept-errno
+spec:
+  defaultAction: Allow
+  rules:
+    # Tetragon writes the errno of an Override as a negative number.
+    - name: negative-errno
+      syscalls: [mount]
+      action: Errno
+      argError: -1
+    - name: positive-errno
+      syscalls: [umount2]
+      action: Errno
+      argError: 1
+    - name: named-errno
+      syscalls: [reboot]
+      action: Errno
+      argError: EPERM

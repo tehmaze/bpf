@@ -19,6 +19,14 @@
 // measurements: a probe of a running kernel, or the profile of a distribution
 // kernel.
 //
+// # Profiles
+//
+// Profile returns the set of a distribution kernel, measured in a virtual
+// machine on the pinned kernel package: "rhel-9.4", "debian-12",
+// "ubuntu-24.04-hwe", "oracle-9-uek8", and the aliases such as "rhel-9". The
+// profiles are JSON files that are embedded in the package and refreshed by a
+// workflow; see docs/profiles.md. Profiles lists them.
+//
 // # The nil set
 //
 // A nil *Set means "the latest kernel, no restrictions": every query answers

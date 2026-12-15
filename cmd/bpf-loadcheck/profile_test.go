@@ -562,3 +562,46 @@ func TestProfileUsage(t *testing.T) {
 		t.Errorf("table without a list: exit %d", code)
 	}
 }
+
+func TestProfileAliasesFollowTheManifest(t *testing.T) {
+	dir := t.TempDir()
+	// rhel-9.4 still holds the alias, but rhel-9.5 is now the newest.
+	for name, alias := range map[string][]string{"rhel-9.4": {"rhel-9"}, "rhel-9.5": nil, "mainline-6.1": nil} {
+		raw, err := assemble(target{name: name, aliases: alias, kernel: &vmrun.Kernel{Version: "6.1", Tag: "6.1.1", Digest: "sha256:" + strings.Repeat("ab", 32)}}, probed(t), "5.14.0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		write(t, filepath.Join(dir, name+".json"), string(raw), 0o644)
+	}
+	m := write(t, filepath.Join(t.TempDir(), "kernels.txt"),
+		"rhel-9.4 almalinux k-1 "+strings.Repeat("a", 64)+" https://example.org/1.rpm\nrhel-9.5 almalinux k-2 "+strings.Repeat("b", 64)+" https://example.org/2.rpm\n", 0o644)
+
+	var o, e bytes.Buffer
+	if code := cmdProfile(context.Background(), []string{"aliases", "-dir", dir, "-manifest", m}, &o, &e); code != exitOK {
+		t.Fatalf("exit %d: %s", code, e.String())
+	}
+	if got := strings.Fields(o.String()); len(got) != 2 {
+		t.Errorf("rewrote %v, want the two rhel files", got)
+	}
+	for name, want := range map[string]string{"rhel-9.4": "", "rhel-9.5": "rhel-9", "mainline-6.1": ""} {
+		s, err := loadProfile(filepath.Join(dir, name+".json"), "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if (want == "") != (len(s.Aliases()) == 0) || want != "" && s.Aliases()[0] != want {
+			t.Errorf("%s: aliases %v, want %q", name, s.Aliases(), want)
+		}
+	}
+	// Nothing left to do the second time.
+	o.Reset()
+	if code := cmdProfile(context.Background(), []string{"aliases", "-dir", dir, "-manifest", m}, &o, &e); code != exitOK || o.Len() != 0 {
+		t.Errorf("second run: exit %d, rewrote %q", code, o.String())
+	}
+	if code := cmdProfile(context.Background(), []string{"aliases", "-dir", dir, "-manifest", filepath.Join(dir, "none")}, &o, &e); code != exitUsage {
+		t.Errorf("missing manifest: exit %d", code)
+	}
+	write(t, filepath.Join(dir, "bad.json"), "{", 0o644)
+	if code := cmdProfile(context.Background(), []string{"aliases", "-dir", dir, "-manifest", m}, &o, &e); code != exitFindings {
+		t.Errorf("broken profile: exit %d", code)
+	}
+}

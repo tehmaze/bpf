@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -46,6 +47,7 @@ commands:
   generate  boot the kernel of each profile, probe it and write the profile JSON
   show      print a profile: its identity, userspace and how it differs from its mainline base
   diff      print what two profiles, or two directories of profiles, answer differently
+  aliases   make the aliases of the profile files in a directory follow the manifest
   table     print the Markdown table of the profiles, from the backports list
 
 Run "bpf-loadcheck profile <command> -h" for the flags of a command.
@@ -64,6 +66,8 @@ func cmdProfile(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return cmdProfileShow(args[1:], stdout, stderr)
 	case "diff":
 		return cmdProfileDiff(args[1:], stdout, stderr)
+	case "aliases":
+		return cmdProfileAliases(args[1:], stdout, stderr)
 	case "table":
 		return cmdProfileTable(args[1:], stdout, stderr)
 	case "-h", "-help", "--help", "help":
@@ -188,6 +192,15 @@ func cmdProfileGenerate(ctx context.Context, args []string, stdout, stderr io.Wr
 		_, _ = fmt.Fprintf(stderr, "bpf-loadcheck: %d of %d profile(s) failed\n", failed, len(targets))
 		return exitFindings
 	}
+	if !o.mainline {
+		// A new newest minor release takes the alias of the one before it.
+		if m, err := loadManifest(o.manifest); err == nil {
+			if _, err := reconcileAliases(o.out, m.Profiles()); err != nil {
+				_, _ = fmt.Fprintln(stderr, "bpf-loadcheck:", err)
+				return exitFindings
+			}
+		}
+	}
 	return exitOK
 }
 
@@ -223,17 +236,7 @@ func (o *genOpts) targets() ([]target, error) {
 	if o.mainline {
 		return o.mainlineTargets()
 	}
-	var m *distro.Manifest
-	var err error
-	if o.manifest != "" {
-		raw, rerr := os.ReadFile(o.manifest)
-		if rerr != nil {
-			return nil, rerr
-		}
-		m, err = distro.ParseManifest(string(raw))
-	} else {
-		m, err = distroManifest()
-	}
+	m, err := loadManifest(o.manifest)
 	if err != nil {
 		return nil, err
 	}
@@ -318,6 +321,18 @@ func (o *genOpts) mainlineTargets() ([]target, error) {
 		out = append(out, target{name: "mainline-" + k.Version, vmlinuz: vmlinuz, out: o.out, kernel: &k})
 	}
 	return out, nil
+}
+
+// loadManifest reads a kernels.txt, or the compiled-in manifest for "".
+func loadManifest(file string) (*distro.Manifest, error) {
+	if file == "" {
+		return distroManifest()
+	}
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		return nil, err
+	}
+	return distro.ParseManifest(string(raw))
 }
 
 // generate probes one kernel and writes its profile; it returns the path.
@@ -441,19 +456,11 @@ func assemble(t target, probed []byte, release string) ([]byte, error) {
 			return nil, err
 		}
 	}
-	norm, err := json.Marshal(doc)
+	out, err := canonical(doc)
 	if err != nil {
-		return nil, err
-	}
-	var s features.Set
-	if err := s.UnmarshalJSON(norm); err != nil {
 		return nil, fmt.Errorf("assembled set: %w", err)
 	}
-	out, err := s.MarshalJSON()
-	if err != nil {
-		return nil, err
-	}
-	return append(bytes.TrimRight(out, "\n"), '\n'), nil
+	return out, nil
 }
 
 var releaseBase = regexp.MustCompile(`^(\d+)\.(\d+)`)
@@ -523,6 +530,99 @@ func rhelVersion(name string) (major, minor int, ok bool) {
 	major, err1 := strconv.Atoi(a)
 	minor, err2 := strconv.Atoi(b)
 	return major, minor, err1 == nil && err2 == nil
+}
+
+// --- aliases ----------------------------------------------------------------
+
+func cmdProfileAliases(args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet("profile aliases", stderr)
+	dir := fs.String("dir", "features/profiles", "directory of profile files")
+	manifest := fs.String("manifest", "", "kernels.txt (default: the one compiled in)")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return exitOK
+		}
+		return exitUsage
+	}
+	m, err := loadManifest(*manifest)
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, "bpf-loadcheck:", err)
+		return exitUsage
+	}
+	changed, err := reconcileAliases(*dir, m.Profiles())
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, "bpf-loadcheck:", err)
+		return exitFindings
+	}
+	for _, f := range changed {
+		_, _ = fmt.Fprintln(stdout, f)
+	}
+	return exitOK
+}
+
+// reconcileAliases rewrites the profile files of dir whose aliases differ from
+// what aliasesFor says for the manifest's profiles. It returns the files it
+// rewrote.
+func reconcileAliases(dir string, all []string) ([]string, error) {
+	files, err := filepath.Glob(filepath.Join(dir, "*.json"))
+	if err != nil {
+		return nil, err
+	}
+	var changed []string
+	for _, f := range files {
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			return nil, err
+		}
+		var doc map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &doc); err != nil {
+			return nil, fmt.Errorf("%s: %w", f, err)
+		}
+		var name string
+		var have []string
+		if err := json.Unmarshal(doc["name"], &name); err != nil {
+			return nil, fmt.Errorf("%s: name: %w", f, err)
+		}
+		if err := json.Unmarshal(doc["aliases"], &have); err != nil {
+			return nil, fmt.Errorf("%s: aliases: %w", f, err)
+		}
+		want := aliasesFor(name, all)
+		if slices.Equal(have, want) || len(have) == 0 && len(want) == 0 {
+			continue
+		}
+		if want == nil {
+			want = []string{}
+		}
+		list, _ := json.Marshal(want)
+		doc["aliases"] = list
+		out, err := canonical(doc)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", f, err)
+		}
+		if err := os.WriteFile(f, out, 0o644); err != nil {
+			return nil, err
+		}
+		changed = append(changed, f)
+	}
+	return changed, nil
+}
+
+// canonical decodes a profile document into a set and encodes it again in the
+// form the profile files have.
+func canonical(doc map[string]json.RawMessage) ([]byte, error) {
+	norm, err := json.Marshal(doc)
+	if err != nil {
+		return nil, err
+	}
+	var s features.Set
+	if err := s.UnmarshalJSON(norm); err != nil {
+		return nil, err
+	}
+	out, err := s.MarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return append(bytes.TrimRight(out, "\n"), '\n'), nil
 }
 
 // --- show -------------------------------------------------------------------

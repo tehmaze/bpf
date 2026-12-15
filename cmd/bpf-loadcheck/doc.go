@@ -12,6 +12,9 @@
 //	bpf-loadcheck matrix -results build/loadcheck
 //	bpf-loadcheck list
 //	bpf-loadcheck refresh
+//	bpf-loadcheck profile generate -userspace userspace.json rhel-9.4
+//	bpf-loadcheck profile show rhel-9
+//	bpf-loadcheck profile diff -markdown old/ new/
 //
 // Run "bpf-loadcheck <command> -h" for the flags of a command.
 //
@@ -102,6 +105,37 @@
 //     separated).
 //
 // The list command takes -kernels file, with the same meaning as for run.
+//
+// # Profile
+//
+// The profile command works on the feature profiles of distro kernels, the
+// JSON files in features/profiles (see docs/profiles.md). Its commands are:
+//
+//   - generate [names]: boot the kernel of each profile (the default is every
+//     profile of internal/distro/kernels.txt), run bpf-loadcheck-probe in the
+//     guest and write the profile: the measurement, the package, about forty
+//     kernel config values and the userspace versions. The kernels must be in
+//     the cache that "bpf-distro fetch" fills, and -userspace names the JSON
+//     that "bpf-distro userspace" prints. With -mainline it probes the pinned
+//     mainline kernels and writes mainline-<series>. The probe runs only in
+//     the VM, which is marked disposable. Flags: -cache, -out (default
+//     features/profiles), -cross-out (default features/testdata/crosscheck,
+//     for builds such as rhel-9.4/rocky that only the tests use), -work (logs
+//     and probe reports), -manifest, -kernels, -userspace, -mainline,
+//     -init-binary, -probe-binary, -qemu, -mem, -cpus, -accel, -syscalls
+//     (tracefs, kallsyms or execute), -timeout and -j.
+//   - show [-json] [-dir dir] name: print a profile and how it differs from
+//     the mainline release its kernel is based on.
+//   - diff [-markdown] [-max n] a b: print what two profiles, JSON files or
+//     directories of profiles answer differently, by name: "helper loop:
+//     absent -> present (xdp, sched_cls)". With directories, a profile that is
+//     new or gone is listed and unchanged ones are not. -markdown writes a
+//     table and a section per profile for the body of a pull request, and -max
+//     cuts the output at a line end.
+//   - aliases [-dir dir] [-manifest file]: make the aliases of the profile
+//     files follow the manifest (the newest RHEL minor release has "rhel-9").
+//   - table [-backports file] [-write file]: print the profile table of
+//     docs/profiles.md, or rewrite it between its markers.
 //
 // # Exit status
 //

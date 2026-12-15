@@ -1,0 +1,59 @@
+{
+  "defaultAction": "SCMP_ACT_ERRNO",
+  "architectures": [
+    "SCMP_ARCH_AARCH64",
+    "SCMP_ARCH_X86_64"
+  ],
+  "syscalls": [
+    {
+      "names": [
+        "arch_prctl",
+        "brk",
+        "capget",
+        "capset",
+        "chdir",
+        "close",
+        "close_range",
+        "epoll_ctl",
+        "epoll_pwait",
+        "execve",
+        "exit",
+        "exit_group",
+        "faccessat2",
+        "fcntl",
+        "fstat",
+        "fstatfs",
+        "futex",
+        "getcwd",
+        "getdents64",
+        "getpid",
+        "getppid",
+        "gettid",
+        "getuid",
+        "madvise",
+        "mmap",
+        "mprotect",
+        "nanosleep",
+        "newfstatat",
+        "openat",
+        "openat2",
+        "prctl",
+        "read",
+        "readlink",
+        "readlinkat",
+        "recvfrom",
+        "rt_sigprocmask",
+        "rt_sigreturn",
+        "set_tid_address",
+        "setgid",
+        "setgroups",
+        "setuid",
+        "sigaltstack",
+        "statx",
+        "tgkill",
+        "write"
+      ],
+      "action": "SCMP_ACT_ALLOW"
+    }
+  ]
+}

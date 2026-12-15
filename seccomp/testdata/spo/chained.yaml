@@ -1,0 +1,44 @@
+# Two levels of baseProfileName: chained -> web-derived -> runc-v1.6.0. It
+# denies write, which the base profile allows: the union keeps the allow.
+# (A repeated argument index is avoided: runc turns it into separate rules.)
+apiVersion: security-profiles-operator.x-k8s.io/v1
+kind: SeccompProfile
+metadata:
+  name: chained
+spec:
+  baseProfileName: web-derived
+  defaultAction: SCMP_ACT_ERRNO
+  architectures:
+    - SCMP_ARCH_X86_64
+  syscalls:
+    - action: SCMP_ACT_ERRNO
+      errnoRet: 1
+      names:
+        - write
+    - action: SCMP_ACT_ALLOW
+      names:
+        - lseek
+      args:
+        - index: 1
+          value: 1
+          op: SCMP_CMP_GE
+        - index: 2
+          value: 3
+          op: SCMP_CMP_LE
+    - action: SCMP_ACT_LOG
+      names:
+        - ioctl
+      args:
+        - index: 1
+          value: 21505
+          op: SCMP_CMP_NE
+    - action: SCMP_ACT_TRAP
+      names:
+        - getrandom
+      args:
+        - index: 1
+          value: 256
+          op: SCMP_CMP_GT
+    - action: SCMP_ACT_NOTIFY
+      names:
+        - mount

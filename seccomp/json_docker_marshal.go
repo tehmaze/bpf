@@ -80,7 +80,7 @@ func (p *Policy) MarshalDockerWith(opts DockerMarshalOptions) ([]byte, error) {
 	for i, r := range p.Rules {
 		inc, exc, err := p.dockerArchFilter(r.Arches)
 		if err != nil {
-			return nil, fmt.Errorf("%w: rule %d (%s): %v", ErrNotRepresentable, i, r.Syscall, err)
+			return nil, fmt.Errorf("%w: rule %d (%s): %w", ErrNotRepresentable, i, r.Syscall, err)
 		}
 		conds, err := ociConds(r.Conds)
 		if err != nil {

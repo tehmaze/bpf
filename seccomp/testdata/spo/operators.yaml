@@ -1,0 +1,37 @@
+# Every operator, every action, and argument values around the 32-bit limit.
+apiVersion: security-profiles-operator.x-k8s.io/v1beta1
+kind: SeccompProfile
+metadata:
+  name: operators
+spec:
+  defaultAction: SCMP_ACT_LOG
+  architectures:
+    - SCMP_ARCH_X86_64
+    - SCMP_ARCH_X86
+    - SCMP_ARCH_X32
+  flags:
+    - SECCOMP_FILTER_FLAG_LOG
+  syscalls:
+    - action: SCMP_ACT_ALLOW
+      names: [read, pread64]
+      args:
+        - {index: 0, value: 0, op: SCMP_CMP_GT}
+        - {index: 2, value: 4096, op: SCMP_CMP_LT}
+    - action: SCMP_ACT_ERRNO
+      errnoRet: 22
+      names: [fcntl]
+      args:
+        - {index: 1, value: 4294967295, op: SCMP_CMP_GE}
+    - action: SCMP_ACT_KILL
+      names: [personality]
+      args:
+        - {index: 0, value: 8, op: SCMP_CMP_NE}
+        - {index: 0, value: 4294967295, op: SCMP_CMP_NE}
+    - action: SCMP_ACT_KILL_THREAD
+      names: [mprotect]
+      args:
+        - {index: 2, value: 4, valueTwo: 4, op: SCMP_CMP_MASKED_EQ}
+    - action: SCMP_ACT_TRAP
+      names: [umask]
+      args:
+        - {index: 0, value: 9223372036854775807, op: SCMP_CMP_LE}

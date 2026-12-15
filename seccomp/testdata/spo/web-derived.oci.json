@@ -1,0 +1,115 @@
+{
+  "baseProfileName": "runc-v1.6.0",
+  "defaultAction": "SCMP_ACT_ERRNO",
+  "architectures": [
+    "SCMP_ARCH_X86_64",
+    "SCMP_ARCH_AARCH64"
+  ],
+  "syscalls": [
+    {
+      "names": [
+        "accept4",
+        "connect",
+        "socket"
+      ],
+      "action": "SCMP_ACT_ALLOW",
+      "args": [
+        {
+          "index": 0,
+          "value": 2,
+          "op": "SCMP_CMP_EQ"
+        }
+      ]
+    },
+    {
+      "names": [
+        "arch_prctl",
+        "brk",
+        "capget",
+        "capset",
+        "chdir",
+        "close",
+        "close_range",
+        "epoll_ctl",
+        "epoll_pwait",
+        "execve",
+        "exit",
+        "exit_group",
+        "faccessat2",
+        "fcntl",
+        "fstat",
+        "fstatfs",
+        "futex",
+        "getcwd",
+        "getdents64",
+        "getpid",
+        "getppid",
+        "gettid",
+        "getuid",
+        "madvise",
+        "mmap",
+        "mprotect",
+        "nanosleep",
+        "newfstatat",
+        "openat",
+        "openat2",
+        "prctl",
+        "read",
+        "readlink",
+        "readlinkat",
+        "recvfrom",
+        "rt_sigprocmask",
+        "rt_sigreturn",
+        "set_tid_address",
+        "setgid",
+        "setgroups",
+        "setuid",
+        "sigaltstack",
+        "statx",
+        "tgkill",
+        "write"
+      ],
+      "action": "SCMP_ACT_ALLOW"
+    },
+    {
+      "names": [
+        "chown",
+        "fchown"
+      ],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 13
+    },
+    {
+      "names": [
+        "clone"
+      ],
+      "action": "SCMP_ACT_ALLOW",
+      "args": [
+        {
+          "index": 0,
+          "value": 2114060288,
+          "op": "SCMP_CMP_MASKED_EQ"
+        }
+      ]
+    },
+    {
+      "names": [
+        "kcmp"
+      ],
+      "action": "SCMP_ACT_TRACE",
+      "errnoRet": 7
+    },
+    {
+      "names": [
+        "ptrace"
+      ],
+      "action": "SCMP_ACT_ERRNO"
+    },
+    {
+      "names": [
+        "reboot"
+      ],
+      "action": "SCMP_ACT_KILL_PROCESS"
+    }
+  ]
+}

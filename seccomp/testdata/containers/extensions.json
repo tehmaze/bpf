@@ -1,0 +1,83 @@
+{
+	"defaultAction": "SCMP_ACT_ERRNO",
+	"defaultErrno": "EACCES",
+	"architectures": ["SCMP_ARCH_X86_64", "SCMP_ARCH_X86", "SCMP_ARCH_AARCH64", "SCMP_ARCH_ARM"],
+	"flags": ["SECCOMP_FILTER_FLAG_LOG"],
+	"listenerPath": "/run/agent.sock",
+	"listenerMetadata": "tag",
+	"syscalls": [
+		{
+			"names": ["read", "write", "close", "exit", "exit_group", "futex", "brk", "mmap", "munmap", "rt_sigreturn"],
+			"action": "SCMP_ACT_ALLOW",
+			"comment": "the base set"
+		},
+		{
+			"name": "openat",
+			"action": "SCMP_ACT_ALLOW",
+			"args": [{"index": 2, "value": 3, "valueTwo": 0, "op": "SCMP_CMP_MASKED_EQ"}]
+		},
+		{
+			"names": ["chown", "fchown"],
+			"action": "SCMP_ACT_ERRNO",
+			"errno": "EPERM"
+		},
+		{
+			"names": ["mknod"],
+			"action": "SCMP_ACT_ERRNO",
+			"errnoRet": 1,
+			"errno": "ENOSYS"
+		},
+		{
+			"names": ["ptrace"],
+			"action": "SCMP_ACT_ERRNO",
+			"errno": "38"
+		},
+		{
+			"names": ["socket"],
+			"action": "SCMP_ACT_ALLOW",
+			"args": [{"index": 0, "value": 1, "op": "SCMP_CMP_EQ"}, {"index": 1, "value": 2049, "op": "SCMP_CMP_LE"}]
+		},
+		{
+			"names": ["mount", "umount2"],
+			"action": "SCMP_ACT_ALLOW",
+			"includes": {"caps": ["CAP_SYS_ADMIN"]}
+		},
+		{
+			"names": ["kill"],
+			"action": "SCMP_ACT_ERRNO",
+			"errnoRet": 3,
+			"excludes": {"caps": ["CAP_KILL"]}
+		},
+		{
+			"names": ["clock_adjtime", "settimeofday"],
+			"action": "SCMP_ACT_ALLOW",
+			"includes": {"caps": ["CAP_SYS_TIME"], "arches": ["amd64"]},
+			"excludes": {"caps": ["CAP_SYS_NICE"]}
+		},
+		{
+			"names": ["arch_prctl"],
+			"action": "SCMP_ACT_ALLOW",
+			"includes": {"arches": ["amd64", "x32"]}
+		},
+		{
+			"names": ["mmap2", "fstatat64"],
+			"action": "SCMP_ACT_ALLOW",
+			"includes": {"arches": ["arm"]}
+		},
+		{
+			"names": ["io_uring_setup"],
+			"action": "SCMP_ACT_ALLOW",
+			"excludes": {"arches": ["arm64"]}
+		},
+		{
+			"names": ["bpf"],
+			"action": "SCMP_ACT_ALLOW",
+			"includes": {"minKernel": "99.0"}
+		},
+		{
+			"names": ["perf_event_open"],
+			"action": "SCMP_ACT_ALLOW",
+			"excludes": {"minKernel": "3.0"}
+		}
+	]
+}

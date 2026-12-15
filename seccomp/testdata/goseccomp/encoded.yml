@@ -1,0 +1,64 @@
+seccomp:
+  default_action: errno
+  syscalls:
+    - action: kill_process
+      names:
+        - ptrace
+    - action: kill_thread
+      names:
+        - bpf
+    - action: trap
+      names_with_args:
+        - name: kill
+          arguments:
+            - argument: 1
+              operation: LessOrEqual
+              value: 9
+    - action: errno
+      names_with_args:
+        - name: write
+          arguments:
+            - argument: 0
+              operation: GreaterThan
+              value: 2
+    - action: trace
+      names:
+        - prctl
+    - action: log
+      names:
+        - getpid
+    - action: allow
+      names:
+        - kill
+        - read
+        - write
+      names_with_args:
+        - name: ioctl
+          arguments:
+            - argument: 1
+              operation: NotEqual
+              value: 21522
+        - name: ioctl
+          arguments:
+            - argument: 1
+              operation: LessThan
+              value: 256
+        - name: mmap
+          arguments:
+            - argument: 3
+              operation: BitsNotSet
+              value: 4294967261
+            - argument: 3
+              operation: BitsSet
+              value: 2
+            - argument: 3
+              operation: BitsSet
+              value: 32
+        - name: mprotect
+          arguments:
+            - argument: 2
+              operation: BitsNotSet
+              value: 4
+            - argument: 2
+              operation: BitsSet
+              value: 2

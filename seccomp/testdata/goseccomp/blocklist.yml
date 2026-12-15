@@ -1,0 +1,47 @@
+# A block list over an allow-all default, with argument conditions.
+seccomp:
+  default_action: allow
+  syscalls:
+    - action: kill_process
+      names:
+        - reboot
+        - kexec_load
+        - init_module
+        - delete_module
+    - action: errno
+      names:
+        - ptrace
+        - mount
+        - umount2
+        - unshare
+        - setns
+        - bpf
+      names_with_args:
+        - name: socket
+          arguments:
+            - argument: 0
+              operation: Equal
+              value: 16
+        - name: clone
+          arguments:
+            - argument: 0
+              operation: BitsSet
+              value: 0x7e020000
+        - name: personality
+          arguments:
+            - argument: 0
+              operation: NotEqual
+              value: 0
+            - argument: 0
+              operation: NotEqual
+              value: 8
+            - argument: 0
+              operation: NotEqual
+              value: 0xffffffff
+    - action: trap
+      names_with_args:
+        - name: ioctl
+          arguments:
+            - argument: 1
+              operation: Equal
+              value: 21523

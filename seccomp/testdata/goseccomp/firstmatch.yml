@@ -1,0 +1,97 @@
+# Groups that overlap, to test first-match semantics: the first group that
+# matches a call decides, whatever the later groups say.
+default_action: errno
+syscalls:
+  # write: allowed to fd 1 and 2; every other write is denied further down.
+  - action: allow
+    names_with_args:
+      - name: write
+        arguments:
+          - argument: 0
+            operation: Equal
+            value: 1
+      - name: write
+        arguments:
+          - argument: 0
+            operation: Equal
+            value: 2
+  - action: errno
+    names:
+      - write
+  # read: an unconditional allow makes the later kill unreachable.
+  - action: allow
+    names:
+      - read
+      - close
+      - fstat
+  - action: kill_process
+    names:
+      - read
+  # ptrace: killed with a request of 16, allowed otherwise (the more
+  # restrictive group comes first, so both orders agree).
+  - action: kill_thread
+    names_with_args:
+      - name: ptrace
+        arguments:
+          - argument: 0
+            operation: Equal
+            value: 16
+  - action: allow
+    names:
+      - ptrace
+  # mprotect: the mask test runs first and allows, a later trap catches the rest.
+  - action: allow
+    names_with_args:
+      - name: mprotect
+        arguments:
+          - argument: 2
+            operation: BitsNotSet
+            value: 4
+  - action: trap
+    names:
+      - mprotect
+  # openat: allowed with a flag mask, otherwise logged, then denied.
+  - action: allow
+    names_with_args:
+      - name: openat
+        arguments:
+          - argument: 2
+            operation: BitsNotSet
+            value: 0x243
+          - argument: 1
+            operation: LessThan
+            value: 4096
+  - action: log
+    names_with_args:
+      - name: openat
+        arguments:
+          - argument: 2
+            operation: BitsSet
+            value: 0x40
+  - action: errno
+    names:
+      - openat
+  # 64-bit comparisons on both sides of the 32-bit boundary.
+  - action: allow
+    names_with_args:
+      - name: lseek
+        arguments:
+          - argument: 1
+            operation: GreaterThan
+            value: 0xffffffff
+      - name: lseek
+        arguments:
+          - argument: 1
+            operation: LessOrEqual
+            value: 100
+  - action: trace
+    names:
+      - lseek
+      - getpid
+  - action: log
+    names_with_args:
+      - name: getpid
+        arguments:
+          - argument: 0
+            operation: GreaterOrEqual
+            value: 5

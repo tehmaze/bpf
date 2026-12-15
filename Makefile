@@ -14,8 +14,14 @@ deps:
 	go mod download
 	cd tools && go mod download
 
+# TESTFLAGS is passed to every go test run below; CI sets it to -v so the
+# logs show each test as it runs. Locally the default stays quiet.
+TESTFLAGS ?=
+
+# build lists the packages it built: go build -v prints nothing when the
+# build cache is warm.
 build:
-	go build ./...
+	@go build ./... && go list ./... | sed 's/^/build ok  /'
 
 # vet runs once per package so every package shows up in the output, also
 # when the build cache is warm (go vet -v then prints nothing).
@@ -28,10 +34,10 @@ lint:
 # The race detector and coverage instrumentation are run separately: together
 # they are several times slower than both runs combined.
 test:
-	go test -race -shuffle=on -timeout=20m ./...
+	go test $(TESTFLAGS) -race -shuffle=on -timeout=20m ./...
 
 cover:
-	go test -shuffle=on -coverprofile=coverage.out ./...
+	go test $(TESTFLAGS) -shuffle=on -coverprofile=coverage.out ./...
 
 # The floor applies to library code. Filtered out of the profile: code
 # generators (internal/mk*), commands (cmd/), and package loadcheck, whose
@@ -53,9 +59,9 @@ loadcheck-host: build/loadcheck.test
 
 # int is 32 bits on 386; amd64 runners execute these tests natively.
 test-32bit:
-	GOARCH=386 go test -shuffle=on ./...
+	GOARCH=386 go test $(TESTFLAGS) -shuffle=on ./...
 
-# Compile everything, tests included, for big-endian and 32-bit ARM targets.
+# Vet everything for other targets, and compile darwin's tests.
 # s390x is the big-endian check; darwin covers the non-Linux stubs. 32-bit
 # is covered by test-32bit, which runs the tests on 386.
 CROSS_TARGETS = linux/s390x darwin/arm64

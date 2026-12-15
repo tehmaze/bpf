@@ -33,6 +33,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Verbose go test in CI so the logs show progress; the Makefile passes
+# TESTFLAGS to every go test run.
+env:
+  TESTFLAGS: -v
+
 jobs:
   # --- stage 1: gate ---------------------------------------------------------
 

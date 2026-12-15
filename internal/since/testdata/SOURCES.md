@@ -27,6 +27,7 @@ present in one tag is missing from a later one.
 | `attach_types.txt` | `id name since` | `enum bpf_attach_type` of `bpf.h` |
 | `map_flags.txt` | `value name since` | the `BPF_F_*` flags of BPF_MAP_CREATE (a list in `mksince`), as `#define` or enumerator in `bpf.h` |
 | `btf_kinds.txt` | `id name since` | `BTF_KIND_*` of `include/uapi/linux/btf.h` |
+| `limits.txt` | `name value since evidence` | constants and checks of `include/linux/bpf.h`, `bpf_verifier.h`, `filter.h`, `include/uapi/linux/bpf_common.h`, `kernel/bpf/syscall.c`, `verifier.c` and `log.c`, searched in that order of relevance; one row for every release where a value changes |
 | `syscalls_<arch>.txt` | `name nr since entry` | the architecture's syscall table at every tag |
 
 ISA rows that have no uapi constant are dated by `verifier.c` at the tags
@@ -36,6 +37,26 @@ v6.5 and present at v6.6, and `gotox` is the first tag whose verifier has
 accepts `BPF_W` already at v4.19. The rows for may_goto, address space cast,
 load-acquire and store-release and gotox came from the earlier ISA branch of
 `ebpf`, unchanged.
+
+### Limits
+
+`limits.txt` has one row for every value a limit has had, with the line it was
+read from at that release as evidence:
+
+| Limit | Source | Changes |
+|---|---|---|
+| `max_insns` | the `insn_cnt` check of `bpf_prog_load` in `syscall.c`: `BPF_MAXINSNS`, or `BPF_COMPLEXITY_LIMIT_INSNS` for a privileged caller | 4096, then 1,000,000 from 5.2 |
+| `max_insns_unpriv` | `BPF_MAXINSNS` | none |
+| `complexity` | `BPF_COMPLEXITY_LIMIT_INSNS` (`verifier.c` until 5.1, `bpf.h` since 5.2) | 131072, then 1,000,000 from 5.2 |
+| `stack` | `MAX_BPF_STACK` | none |
+| `call_frames` | `MAX_CALL_FRAMES` | 8, then 16 from 7.2 |
+| `tail_calls` | `MAX_TAIL_CALL_CNT` | 32, then 33 from 5.17 |
+| `subprogs` | `BPF_MAX_SUBPROGS` | none |
+| `used_maps` | `MAX_USED_MAPS` | none |
+| `log_size` | the `UINT_MAX >> n` bound of the log buffer (`verifier.c`, `bpf_verifier.h`, `log.c`) | 16 MiB less 1, then 1 GiB less 1 from 5.2 |
+
+A limit that no file of a tag has fails the generator. `gen.sh` fetches the
+headers and sources above at every tag, `verifier.c` included.
 
 ### System calls
 

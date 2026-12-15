@@ -465,3 +465,22 @@ var SeccompFlags = []Enum{
 	{16, "tsync_esrch", kv(5, 7)},
 	{32, "wait_killable_recv", kv(5, 19)},
 }
+
+// Limits lists the verifier and loader limits: one row for every value a limit
+// has had, in release order, from limits.txt.
+var Limits = []Limit{
+	{"max_insns", 4096, kv(4, 19)},
+	{"max_insns", 1000000, kv(5, 2)},
+	{"max_insns_unpriv", 4096, kv(4, 19)},
+	{"complexity", 131072, kv(4, 19)},
+	{"complexity", 1000000, kv(5, 2)},
+	{"stack", 512, kv(4, 19)},
+	{"call_frames", 8, kv(4, 19)},
+	{"call_frames", 16, kv(7, 2)},
+	{"tail_calls", 32, kv(4, 19)},
+	{"tail_calls", 33, kv(5, 17)},
+	{"subprogs", 256, kv(4, 19)},
+	{"used_maps", 64, kv(4, 19)},
+	{"log_size", 16777215, kv(4, 19)},
+	{"log_size", 1073741823, kv(5, 2)},
+}

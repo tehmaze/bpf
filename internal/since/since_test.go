@@ -293,3 +293,51 @@ func TestNewestHasTheNewISA(t *testing.T) {
 		}
 	}
 }
+
+func TestLimitAt(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		v    bpf.KernelVersion
+		want uint64
+	}{
+		{"max_insns", kv(4, 19), 4096},
+		{"max_insns", kv(5, 1), 4096},
+		{"max_insns", kv(5, 2), 1000000},
+		{"max_insns", bpf.KernelVersion{}, 1000000},
+		{"max_insns", kv(3, 0), 4096},
+		{"complexity", kv(5, 1), 131072},
+		{"complexity", kv(5, 2), 1000000},
+		{"tail_calls", kv(5, 16), 32},
+		{"tail_calls", kv(5, 17), 33},
+		{"call_frames", kv(7, 1), 8},
+		{"call_frames", kv(7, 2), 16},
+		{"stack", kv(6, 6), 512},
+		{"log_size", kv(5, 1), 1<<24 - 1},
+		{"log_size", kv(5, 2), 1<<30 - 1},
+	} {
+		if got, ok := LimitAt(tt.name, tt.v); !ok || got != tt.want {
+			t.Errorf("LimitAt(%s, %v) = %d, %v; want %d", tt.name, tt.v, got, ok, tt.want)
+		}
+	}
+	if _, ok := LimitAt("nope", kv(5, 0)); ok {
+		t.Error("an unknown limit was found")
+	}
+}
+
+// TestLimitsOrdered checks that the rows of a limit are in release order and
+// that every row changes the value.
+func TestLimitsOrdered(t *testing.T) {
+	prev := map[string]Limit{}
+	for _, l := range Limits {
+		if p, ok := prev[l.Name]; ok && (l.Since.Compare(p.Since) <= 0 || l.Value == p.Value) {
+			t.Errorf("%s: row %+v after %+v", l.Name, l, p)
+		}
+		if l.Value == 0 {
+			t.Errorf("%s: zero limit", l.Name)
+		}
+		prev[l.Name] = l
+	}
+	if len(prev) != 9 {
+		t.Errorf("%d limits, want 9", len(prev))
+	}
+}

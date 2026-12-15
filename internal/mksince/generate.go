@@ -101,6 +101,23 @@ func generate(dir, out string) error {
 			return err
 		}
 	}
+	limits, err := lines(filepath.Join(dir, "limits.txt"), 4)
+	if err != nil {
+		return err
+	}
+	b.WriteString("// Limits lists the verifier and loader limits: one row for every value a limit\n// has had, in release order, from limits.txt.\nvar Limits = []Limit{\n")
+	for _, f := range limits {
+		val, err := strconv.ParseUint(f[1], 10, 64)
+		if err != nil {
+			return fmt.Errorf("limits.txt: %w", err)
+		}
+		v, err := kvLit(f[2])
+		if err != nil {
+			return fmt.Errorf("limits.txt: %w", err)
+		}
+		fmt.Fprintf(&b, "\t{%q, %d, %s},\n", f[0], val, v)
+	}
+	b.WriteString("}\n\n")
 	if err := write(filepath.Join(out, "ztables.go"), &b); err != nil {
 		return err
 	}

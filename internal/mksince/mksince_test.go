@@ -120,3 +120,58 @@ func TestEvalGeneric(t *testing.T) {
 		t.Error("#ifdef branch was not taken")
 	}
 }
+
+func TestFindLimit(t *testing.T) {
+	dir := t.TempDir()
+	put := func(tag, path, text string) {
+		p := filepath.Join(dir, tag, path)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("v1.0", bpfLinuxHeader, "#define MAX_TAIL_CALL_CNT\t33 /* c */\n")
+	put("v1.0", verifierC, "\tif (log->len_total < 128 || log->len_total > UINT_MAX >> 8)\n")
+	put("v1.0", bpfVerifierHeader, "\treturn log->len_total >= 128 && log->len_total <= UINT_MAX >> 2 &&\n")
+	if err := os.WriteFile(filepath.Join(dir, "v1.0", filterHeader+".missing"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c := newCache(dir)
+	byName := map[string]limitRule{}
+	for _, r := range limitRules {
+		byName[r.name] = r
+	}
+	v, err := findLimit(c, "v1.0", byName["tail_calls"])
+	if err != nil || v.value != 33 || v.evidence != "include/linux/bpf.h: #define MAX_TAIL_CALL_CNT 33" {
+		t.Errorf("tail_calls = %+v, %v", v, err)
+	}
+	// The first file with a match wins: verifier.c before bpf_verifier.h.
+	v, err = findLimit(c, "v1.0", byName["log_size"])
+	if err != nil || v.value != 1<<24-1 {
+		t.Errorf("log_size = %+v, %v", v, err)
+	}
+	if _, err := findLimit(c, "v1.0", byName["stack"]); err == nil {
+		t.Error("a limit missing from every file was found")
+	}
+}
+
+func TestInsnChecks(t *testing.T) {
+	for src, want := range map[string]string{
+		"attr->insn_cnt > (capable(CAP_SYS_ADMIN) ? BPF_COMPLEXITY_LIMIT_INSNS : BPF_MAXINSNS))": "priv",
+		"attr->insn_cnt > (bpf_cap ? BPF_COMPLEXITY_LIMIT_INSNS : BPF_MAXINSNS)) {":              "priv",
+		"attr->insn_cnt == 0 || attr->insn_cnt > BPF_MAXINSNS)":                                  "unpriv",
+	} {
+		got := "none"
+		switch {
+		case privInsnCheck.MatchString(src):
+			got = "priv"
+		case unprivInsnCheck.MatchString(src):
+			got = "unpriv"
+		}
+		if got != want {
+			t.Errorf("%q: %s, want %s", src, got, want)
+		}
+	}
+}

@@ -1,0 +1,25 @@
+# Verifier and loader limits from Linux v4.19 to v7.3, derived by mksince.
+# Format: <name> <value> <first release with that value> <evidence at that release>. A limit has one row per value. Generated; do not edit.
+# max_insns: instructions of a program with CAP_BPF or CAP_SYS_ADMIN (the check in bpf_prog_load)
+max_insns 4096 4.19 kernel/bpf/syscall.c: bpf_prog_load rejects insn_cnt above BPF_MAXINSNS (4096) for every caller
+max_insns 1000000 5.2 kernel/bpf/syscall.c: bpf_prog_load rejects insn_cnt above BPF_COMPLEXITY_LIMIT_INSNS (1000000) with CAP_SYS_ADMIN or CAP_BPF, else above BPF_MAXINSNS
+# max_insns_unpriv: instructions of a program without CAP_BPF (BPF_MAXINSNS)
+max_insns_unpriv 4096 4.19 include/uapi/linux/bpf_common.h: #define BPF_MAXINSNS 4096
+# complexity: instructions the verifier processes (BPF_COMPLEXITY_LIMIT_INSNS)
+complexity 131072 4.19 kernel/bpf/verifier.c: #define BPF_COMPLEXITY_LIMIT_INSNS 131072
+complexity 1000000 5.2 include/linux/bpf.h: #define BPF_COMPLEXITY_LIMIT_INSNS 1000000
+# stack: stack bytes of one frame (MAX_BPF_STACK)
+stack 512 4.19 include/linux/filter.h: #define MAX_BPF_STACK 512
+# call_frames: call frames, the main program included (MAX_CALL_FRAMES)
+call_frames 8 4.19 include/linux/bpf_verifier.h: #define MAX_CALL_FRAMES 8
+call_frames 16 7.2 include/linux/bpf_verifier.h: #define MAX_CALL_FRAMES 16
+# tail_calls: tail calls in a chain (MAX_TAIL_CALL_CNT)
+tail_calls 32 4.19 include/linux/bpf.h: #define MAX_TAIL_CALL_CNT 32
+tail_calls 33 5.17 include/linux/bpf.h: #define MAX_TAIL_CALL_CNT 33
+# subprogs: subprograms of a program (BPF_MAX_SUBPROGS)
+subprogs 256 4.19 include/linux/bpf_verifier.h: #define BPF_MAX_SUBPROGS 256
+# used_maps: maps one program uses (MAX_USED_MAPS)
+used_maps 64 4.19 include/linux/bpf_verifier.h: #define MAX_USED_MAPS 64
+# log_size: bytes of the verifier log buffer (UINT_MAX >> n)
+log_size 16777215 4.19 kernel/bpf/verifier.c: len_total > UINT_MAX >> 8
+log_size 1073741823 5.2 kernel/bpf/verifier.c: len_total > UINT_MAX >> 2

@@ -118,6 +118,15 @@ func derive(cacheDir, outDir string) error {
 		}
 	}
 
+	limits, err := deriveLimits(c)
+	if err != nil {
+		return fmt.Errorf("limits: %w", err)
+	}
+	log.Printf("limits.txt: %d rows", len(limits))
+	if err := writeLimits(outDir, limits); err != nil {
+		return err
+	}
+
 	if err := deriveSyscalls(c, outDir); err != nil {
 		return fmt.Errorf("syscalls: %w", err)
 	}

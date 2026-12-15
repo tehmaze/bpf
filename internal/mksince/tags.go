@@ -24,7 +24,7 @@ const newest = "v7.3"
 // verifierTags are the tags whose kernel/bpf/verifier.c is read, for the
 // features that have no uapi constant: v4.19 and v6.5 bracket the cpu v4
 // additions of v6.6, and the rest are the releases since then. gen.sh fetches
-// exactly these.
+// verifier.c at every tag, for the limits as well.
 func verifierTags() []string {
 	ts := []string{"v4.19", "v6.5", "v6.6"}
 	for i := 7; i <= 19; i++ {

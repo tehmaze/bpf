@@ -4,7 +4,7 @@
 #
 #   testdata/helpers.txt, prog_types.txt, map_types.txt, attach_types.txt,
 #   map_flags.txt, btf_kinds.txt, isa.txt, seccomp_actions.txt,
-#   seccomp_flags.txt, syscalls_<arch>.txt, sources.sha256
+#   seccomp_flags.txt, limits.txt, syscalls_<arch>.txt, sources.sha256
 #
 # The sources are fetched into $KERNEL_CACHE (default: a temporary directory;
 # keep one to rerun without the network) and are never committed. The output
@@ -22,16 +22,15 @@ TAGS="v4.19 v4.20"
 for i in $(seq 0 19); do TAGS="$TAGS v5.$i"; done
 for i in $(seq 0 19); do TAGS="$TAGS v6.$i"; done
 for i in $(seq 0 3); do TAGS="$TAGS v7.$i"; done
-# Tags whose kernel/bpf/verifier.c is consulted, for the features that have no
-# uapi constant: v4.19 and v6.5 bracket the cpu v4 additions of v6.6, and the
-# rest are the releases since then.
-VTAGS="v4.19 v6.5 v6.6"
-for i in $(seq 7 19); do VTAGS="$VTAGS v6.$i"; done
-for i in $(seq 0 3); do VTAGS="$VTAGS v7.$i"; done
 
 # Files every tag must have, then the ones that some tags lack (a 404 is
 # recorded as FILE.missing).
-REQUIRED="include/uapi/linux/bpf.h include/uapi/linux/btf.h include/uapi/linux/seccomp.h"
+# kernel/bpf/verifier.c is read for the features that have no uapi constant (at
+# the tags of verifierTags() of ../mksince/tags.go) and, with the other
+# headers and sources of the second line, for the verifier limits.
+REQUIRED="include/uapi/linux/bpf.h include/uapi/linux/btf.h include/uapi/linux/seccomp.h
+include/uapi/linux/bpf_common.h include/linux/bpf.h include/linux/filter.h
+include/linux/bpf_verifier.h kernel/bpf/verifier.c kernel/bpf/syscall.c"
 OPTIONAL="
 arch/x86/entry/syscalls/syscall_64.tbl
 arch/x86/entry/syscalls/syscall_32.tbl
@@ -46,6 +45,7 @@ arch/riscv/include/uapi/asm/syscalls.h
 scripts/syscall.tbl
 arch/arm64/kernel/Makefile.syscalls
 arch/riscv/kernel/Makefile.syscalls
+kernel/bpf/log.c
 "
 
 CACHE=${KERNEL_CACHE:-}
@@ -60,7 +60,6 @@ want() {
 		for f in $REQUIRED; do echo "$t $f 1"; done
 		for f in $OPTIONAL; do echo "$t $f 0"; done
 	done
-	for t in $VTAGS; do echo "$t kernel/bpf/verifier.c 1"; done
 }
 want | while read -r t f r; do
 	out="$CACHE/$t/$f"

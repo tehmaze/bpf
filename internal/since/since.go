@@ -41,6 +41,37 @@ type Enum struct {
 	Since bpf.KernelVersion
 }
 
+// A Limit is the value of a verifier or loader limit from one release on.
+// Limits has a row for every value a limit has had.
+type Limit struct {
+	// Name is the identifier of the limit in the table, such as tail_calls.
+	Name string
+
+	// Value is the limit.
+	Value uint64
+
+	// Since is the first release with this value.
+	Since bpf.KernelVersion
+}
+
+// LimitAt returns the value of the limit with that name in release v: the
+// row with the newest Since that is not after v. Releases older than Floor
+// get the value of Floor, and the zero version means the newest release. It
+// reports false for a name the table does not have.
+func LimitAt(name string, v bpf.KernelVersion) (uint64, bool) {
+	if v.Compare(Floor) < 0 {
+		v = Floor
+	}
+	var val uint64
+	found := false
+	for _, l := range Limits {
+		if l.Name == name && v.AtLeast(l.Since) {
+			val, found = l.Value, true
+		}
+	}
+	return val, found
+}
+
 // Arch names an architecture of the system call tables.
 type Arch uint8
 

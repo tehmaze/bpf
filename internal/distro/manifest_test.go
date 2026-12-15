@@ -128,6 +128,9 @@ func TestEmbeddedManifest(t *testing.T) {
 		t.Fatal("the embedded manifest is empty")
 	}
 	for _, e := range m.Entries {
+		if isDebSource(e.Source) {
+			continue // see TestEmbeddedManifestDebFamily
+		}
 		if !strings.HasSuffix(e.URL, "/"+e.Package+".rpm") {
 			t.Errorf("%s: URL %s does not end in /%s.rpm", e.Profile, e.URL, e.Package)
 		}
@@ -140,6 +143,9 @@ func TestEmbeddedManifest(t *testing.T) {
 		}
 	}
 	for _, name := range m.Profiles() {
+		if isDebSource(m.Profile(name)[0].Source) {
+			continue
+		}
 		if len(m.PinsOf(name)) < 2 {
 			t.Errorf("%s: %d userspace indexes, want BaseOS and AppStream", name, len(m.PinsOf(name)))
 		}

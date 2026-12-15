@@ -641,6 +641,7 @@ type isaOutcome struct {
 	Verdict verdict
 	Probe   probeObs
 	Control probeObs
+
 	// Result and ControlResult are the full results of loading the program
 	// and the control, with the whole verifier log.
 	Result        Result

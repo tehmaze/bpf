@@ -1,0 +1,70 @@
+{
+  "format": 1,
+  "name": "mainline-5.4",
+  "aliases": [],
+  "distro": {"id":"mainline","version":"5.4","flavor":"","build":""},
+  "arch": "x86_64",
+  "kernel": {"version":"5.4","mainline":false,"release":"5.4.296","package":"ci-kernels:5.4.296","sha256":"4277662a39d5bcd2920fe0a29aeaee184605600bfaebf25206472d1464c6f8ee","url":"oci://ghcr.io/cilium/ci-kernels@sha256:4277662a39d5bcd2920fe0a29aeaee184605600bfaebf25206472d1464c6f8ee"},
+  "userspace": {"systemd":"","libseccomp":"","runc":"","crun":"","defaultRuntime":""},
+  "config": {},
+  "sysctl": {},
+  "isa": {"present":["jmp32","call_local","ldimm64_map_value","atomic_add32","bounded_loops","large_programs"],"absent":["call_kfunc","atomic_logic","atomic_fetch","atomic_xchg","atomic_cmpxchg","memsx","sdiv","movsx","bswap","gotol","ldimm64_func","may_goto","load_acquire","store_release","addr_space_cast","gotox","callbacks"]},
+  "progTypes": {"present":"1-25","absent":"26-32"},
+  "attachTypes": {
+    "present": "0-22",
+    "absent": "23-32,34,36,38,43-47,49-55,58-61",
+    "progs": {}
+  },
+  "mapTypes": {"present":"1-25","absent":"26-35"},
+  "mapFlags": {"present":["no_prealloc","no_common_lru","numa_node","rdonly","wronly","stack_build_id","zero_seed","rdonly_prog","wronly_prog","clone"],"absent":["mmapable","preserve_elems","inner_map","link","path_fd","vtype_btf_obj_fd","token_fd","segv_on_fault","no_user_conv"]},
+  "helpers": {"known":"1-110","absent":"111-211"},
+  "progHelpers": {
+    "socket_filter": {"present":"1-3,5-8,12,25-26,42,46-47,68,87-89,93-94","absent":"4,9-11,13-24,27-41,43-45,48-67,69-86,90-92,95-110"},
+    "kprobe": {"present":"1-8,12,14-16,22,25,27,35-37,42,45,55,67,80,87-89,109","absent":"9-11,13,17-21,23-24,26,28-34,38-41,43-44,46-54,56-66,68-79,81-86,90-108,110"},
+    "sched_cls": {"present":"1-3,5-13,17-21,23-26,28-34,38-43,46-48,50,66,68-69,79,83-89,93-100,107-108,110","absent":"4,14-16,22,27,35-37,44-45,49,51-65,67,70-78,80-82,90-92,101-106,109"},
+    "sched_act": {"present":"1-3,5-13,17-21,23-26,28-34,38-43,46-48,50,66,68-69,79,83-89,93-100,107-108,110","absent":"4,14-16,22,27,35-37,44-45,49,51-65,67,70-78,80-82,90-92,101-106,109"},
+    "tracepoint": {"present":"1-8,12,14-16,22,25,27,35-37,42,45,67,80,87-89,109","absent":"9-11,13,17-21,23-24,26,28-34,38-41,43-44,46-66,68-79,81-86,90-108,110"},
+    "xdp": {"present":"1-3,5-8,12,23,25,28,42,44,51,54,65,69,84-89,93-94,99-100,110","absent":"4,9-11,13-22,24,26-27,29-41,43,45-50,52-53,55-64,66-68,70-83,90-92,95-98,101-109"},
+    "perf_event": {"present":"1-8,12,14-16,22,25,27,35-37,42,45,56,67,80,87-89,109","absent":"9-11,13,17-21,23-24,26,28-34,38-41,43-44,46-55,57-66,68-79,81-86,90-108,110"},
+    "cgroup_skb": {"present":"1-3,5-8,12,25-26,42,46-47,68,79,81,87-89,93-98,107-108","absent":"4,9-11,13-24,27-41,43-45,48-67,69-78,80,82-86,90-92,99-106,109-110"},
+    "cgroup_sock": {"present":"1-3,5-8,12,15,42,81,87-89,93-94","absent":"4,9-11,13-14,16-41,43-80,82-86,90-92,95-110"},
+    "lwt_in": {"present":"1-3,5-8,12,17,24-26,28,33-34,39,42,73,87-89,93-94","absent":"4,9-11,13-16,18-23,27,29-32,35-38,40-41,43-72,74-86,90-92,95-110"},
+    "lwt_out": {"present":"1-3,5-8,12,17,24-26,28,33-34,39,42,87-89,93-94","absent":"4,9-11,13-16,18-23,27,29-32,35-38,40-41,43-86,90-92,95-110"},
+    "lwt_xmit": {"present":"1-3,5-13,17,20-21,23-26,28-30,33-34,38-43,73,87-89,93-94","absent":"4,14-16,18-19,22,27,31-32,35-37,44-72,74-86,90-92,95-110"},
+    "sock_ops": {"present":"1-3,5-8,12,25,42,46,49,53,57,59,70,81,87-89,93-94,96,107-108","absent":"4,9-11,13-24,26-41,43-45,47-48,50-52,54-56,58,60-69,71-80,82-86,90-92,95,97-106,109-110"},
+    "sk_skb": {"present":"1-3,5-9,12,25-26,38-39,42-43,46-47,52,72,84-89,93-94,99","absent":"4,10-11,13-24,27-37,40-41,44-45,48-51,53-71,73-83,90-92,95-98,100-110"},
+    "cgroup_device": {"present":"1-3,6,15,80-81,87-89","absent":"4-5,7-14,16-79,82-86,90-110"},
+    "sk_msg": {"present":"1-3,5-8,12,42,60-63,71,87-91,93-94","absent":"4,9-11,13-41,43-59,64-70,72-86,92,95-110"},
+    "raw_tracepoint": {"present":"1-8,12,14-16,22,25,27,35-37,42,45,67,80,87-89,109","absent":"9-11,13,17-21,23-24,26,28-34,38-41,43-44,46-66,68-79,81-86,90-108,110"},
+    "cgroup_sock_addr": {"present":"1-3,5-8,12,15,42,46,81,84-89,93-94,99,107-108","absent":"4,9-11,13-14,16-41,43-45,47-80,82-83,90-92,95-98,100-106,109-110"},
+    "lwt_seg6local": {"present":"1-3,5-8,12,17,24-26,28,33-34,39,42,87-89,93-94","absent":"4,9-11,13-16,18-23,27,29-32,35-38,40-41,43-86,90-92,95-110"},
+    "lirc_mode2": {"present":"1-3,5-7,12,77-78,87-89,92","absent":"4,8-11,13-76,79-86,90-91,93-110"},
+    "sk_reuseport": {"present":"1-3,5-8,12,26,42,68,82,87-89,93-94","absent":"4,9-11,13-25,27-41,43-67,69-81,83-86,90-92,95-110"},
+    "flow_dissector": {"present":"1-3,5-8,12,26,42,87-89,93-94","absent":"4,9-11,13-25,27-41,43-86,90-92,95-110"},
+    "cgroup_sysctl": {"present":"1-3,6,15,80-81,87-89,101-106","absent":"4-5,7-14,16-79,82-86,90-100,107-110"},
+    "raw_tracepoint_writable": {"present":"1-8,12,14-16,22,25,27,35-37,42,45,67,80,87-89,109","absent":"9-11,13,17-21,23-24,26,28-34,38-41,43-44,46-66,68-79,81-86,90-108,110"},
+    "cgroup_sockopt": {"present":"1-3,6,15,80-81,87-89,96,107-108","absent":"4-5,7-14,16-79,82-86,90-95,97-106,109-110"}
+  },
+  "btfKinds": {"present":"1-15","absent":"16-19"},
+  "limits": {"maxInsns":1000000},
+  "seccomp": {
+    "actions": {"present":["kill_thread","trap","errno","user_notif","trace","log","allow","kill_process"],"absent":[]},
+    "flags": {"present":["tsync","log","spec_allow","new_listener"],"absent":["tsync_esrch","wait_killable_recv"]},
+    "notify": {"present":["sizes"],"absent":["addfd","continue"]}
+  },
+  "syscalls": {
+    "x86_64": {"absent":["afs_syscall","cachestat","close_range","create_module","epoll_ctl_old","epoll_pwait2","epoll_wait_old","faccessat2","fchmodat2","fchroot","file_getattr","file_setattr","futex_requeue","futex_wait","futex_waitv","futex_wake","get_kernel_syms","get_thread_area","getpmsg","getxattrat","kcmp","kexec_file_load","landlock_add_rule","landlock_create_ruleset","landlock_restrict_self","listmount","listns","listxattrat","lsm_get_self_attr","lsm_list_modules","lsm_set_self_attr","map_shadow_stack","memfd_secret","mount_setattr","mseal","nfsservctl","open_tree_attr","openat2","pidfd_getfd","process_madvise","process_mrelease","putpmsg","query_module","quotactl_fd","removexattrat","rseq_slice_yield","security","set_mempolicy_home_node","set_thread_area","setxattrat","statmount","tuxcall","uprobe","uretprobe","uselib","userfaultfd","vserver"],"unknown":[],"extra":{"present":[],"absent":[]}}
+  },
+  "unknown": {
+    "attach:perf_event": "BPF_PROG_ATTACH: invalid argument; not probed by loading",
+    "attach:sk_reuseport_select": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type",
+    "attach:sk_reuseport_select_or_migrate": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type",
+    "attach:trace_kprobe_multi": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type",
+    "attach:trace_kprobe_session": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type",
+    "attach:trace_uprobe_multi": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type",
+    "attach:trace_uprobe_session": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type",
+    "attach:xdp": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type",
+    "attach:xdp_cpumap": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type",
+    "attach:xdp_devmap": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type"
+  }
+}

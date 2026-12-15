@@ -1,0 +1,66 @@
+{
+  "format": 1,
+  "name": "mainline-4.19",
+  "aliases": [],
+  "distro": {"id":"mainline","version":"4.19","flavor":"","build":""},
+  "arch": "x86_64",
+  "kernel": {"version":"4.19","mainline":false,"release":"4.19.322","package":"ci-kernels:4.19.322","sha256":"c8a58f107bd742c366dc212b6ce15f59043b6710d410ca361a02a5d477d77c61","url":"oci://ghcr.io/cilium/ci-kernels@sha256:c8a58f107bd742c366dc212b6ce15f59043b6710d410ca361a02a5d477d77c61"},
+  "userspace": {"systemd":"","libseccomp":"","runc":"","crun":"","defaultRuntime":""},
+  "config": {},
+  "sysctl": {},
+  "isa": {"present":["call_local","atomic_add32"],"absent":["jmp32","ldimm64_map_value","call_kfunc","atomic_logic","atomic_fetch","atomic_xchg","atomic_cmpxchg","memsx","sdiv","movsx","bswap","gotol","ldimm64_func","may_goto","load_acquire","store_release","addr_space_cast","gotox","bounded_loops","large_programs","callbacks"]},
+  "progTypes": {"present":"1-21","absent":"22-32"},
+  "attachTypes": {
+    "present": "0-16,19-20",
+    "absent": "17-18,21-32,34,36,38,43-47,49-55,58-61",
+    "progs": {}
+  },
+  "mapTypes": {"present":"1-20","absent":"21-35"},
+  "mapFlags": {"present":["no_prealloc","no_common_lru","numa_node","rdonly","wronly","stack_build_id"],"absent":["zero_seed","rdonly_prog","wronly_prog","clone","mmapable","preserve_elems","inner_map","link","path_fd","vtype_btf_obj_fd","token_fd","segv_on_fault","no_user_conv"]},
+  "helpers": {"known":"1-83","absent":"84-211"},
+  "progHelpers": {
+    "socket_filter": {"present":"1-3,5-8,12,26,42,46-47,68","absent":"4,9-11,13-25,27-41,43-45,48-67,69-83"},
+    "kprobe": {"present":"1-8,12,14-16,22,25,27,35-37,42,45,55,67,80","absent":"9-11,13,17-21,23-24,26,28-34,38-41,43-44,46-54,56-66,68-79,81-83"},
+    "sched_cls": {"present":"1-3,5-13,17-21,23-26,28-34,38-42,46-48,50,66,68-69,79,83","absent":"4,14-16,22,27,35-37,43-45,49,51-65,67,70-78,80-82"},
+    "sched_act": {"present":"1-3,5-13,17-21,23-26,28-34,38-42,46-48,50,66,68-69,79,83","absent":"4,14-16,22,27,35-37,43-45,49,51-65,67,70-78,80-82"},
+    "tracepoint": {"present":"1-8,12,14-16,22,25,27,35-37,42,45,67,80","absent":"9-11,13,17-21,23-24,26,28-34,38-41,43-44,46-66,68-79,81-83"},
+    "xdp": {"present":"1-3,5-8,12,23,25,28,42,44,51,54,65,69","absent":"4,9-11,13-22,24,26-27,29-41,43,45-50,52-53,55-64,66-68,70-83"},
+    "perf_event": {"present":"1-8,12,14-16,22,25,27,35-37,42,45,56,67,80","absent":"9-11,13,17-21,23-24,26,28-34,38-41,43-44,46-55,57-66,68-79,81-83"},
+    "cgroup_skb": {"present":"1-3,5-8,12,26,42,46-47,68,81","absent":"4,9-11,13-25,27-41,43-45,48-67,69-80,82-83"},
+    "cgroup_sock": {"present":"1-3,5-8,12,15,42,81","absent":"4,9-11,13-14,16-41,43-80,82-83"},
+    "lwt_in": {"present":"1-3,5-8,12,17,24-26,28,33-34,39,42,73","absent":"4,9-11,13-16,18-23,27,29-32,35-38,40-41,43-72,74-83"},
+    "lwt_out": {"present":"1-3,5-8,12,17,24-26,28,33-34,39,42","absent":"4,9-11,13-16,18-23,27,29-32,35-38,40-41,43-83"},
+    "lwt_xmit": {"present":"1-3,5-13,17,20-21,23-26,28-30,33-34,38-43","absent":"4,14-16,18-19,22,27,31-32,35-37,44-83"},
+    "sock_ops": {"present":"1-3,5-8,12,42,46,49,53,57,59,70,81","absent":"4,9-11,13-41,43-45,47-48,50-52,54-56,58,60-69,71-80,82-83"},
+    "sk_skb": {"present":"1-3,5-9,12,26,38-39,42-43,46-47,52,72,81","absent":"4,10-11,13-25,27-37,40-41,44-45,48-51,53-71,73-80,82-83"},
+    "cgroup_device": {"present":"1-3,6,15,81","absent":"4-5,7-14,16-80,82-83"},
+    "sk_msg": {"present":"1-3,5-8,12,42,60-63,71,81","absent":"4,9-11,13-41,43-59,64-70,72-80,82-83"},
+    "raw_tracepoint": {"present":"1-8,12,14-16,22,25,27,35-37,42,45,67,80","absent":"9-11,13,17-21,23-24,26,28-34,38-41,43-44,46-66,68-79,81-83"},
+    "cgroup_sock_addr": {"present":"1-3,5-8,12,15,42,46,81","absent":"4,9-11,13-14,16-41,43-45,47-80,82-83"},
+    "lwt_seg6local": {"present":"1-3,5-8,12,17,24-26,28,33-34,39,42","absent":"4,9-11,13-16,18-23,27,29-32,35-38,40-41,43-83"},
+    "lirc_mode2": {"present":"1-3,5-7,12,77-78","absent":"4,8-11,13-76,79-83"},
+    "sk_reuseport": {"present":"1-3,5-8,12,26,42,68,82","absent":"4,9-11,13-25,27-41,43-67,69-81,83"}
+  },
+  "btfKinds": {"present":"1-11","absent":"12-19"},
+  "limits": {"maxInsns":4096},
+  "seccomp": {
+    "actions": {"present":["kill_thread","trap","errno","trace","log","allow","kill_process"],"absent":["user_notif"]},
+    "flags": {"present":["tsync","log","spec_allow"],"absent":["new_listener","tsync_esrch","wait_killable_recv"]},
+    "notify": {"present":[],"absent":["sizes","addfd","continue"]}
+  },
+  "syscalls": {
+    "x86_64": {"absent":["afs_syscall","cachestat","clone3","close_range","create_module","epoll_ctl_old","epoll_pwait2","epoll_wait_old","faccessat2","fanotify_init","fanotify_mark","fchmodat2","fchroot","file_getattr","file_setattr","fsconfig","fsmount","fsopen","fspick","futex_requeue","futex_wait","futex_waitv","futex_wake","get_kernel_syms","get_thread_area","getpmsg","getxattrat","io_uring_enter","io_uring_register","io_uring_setup","kcmp","kexec_file_load","landlock_add_rule","landlock_create_ruleset","landlock_restrict_self","listmount","listns","listxattrat","lsm_get_self_attr","lsm_list_modules","lsm_set_self_attr","map_shadow_stack","memfd_secret","mount_setattr","move_mount","mseal","nfsservctl","open_tree","open_tree_attr","openat2","pidfd_getfd","pidfd_open","pidfd_send_signal","process_madvise","process_mrelease","putpmsg","query_module","quotactl_fd","removexattrat","rseq_slice_yield","security","set_mempolicy_home_node","set_thread_area","setxattrat","statmount","tuxcall","uprobe","uretprobe","uselib","userfaultfd","vserver"],"unknown":[],"extra":{"present":[],"absent":[]}}
+  },
+  "unknown": {
+    "attach:perf_event": "BPF_PROG_ATTACH: invalid argument; not probed by loading",
+    "attach:sk_reuseport_select": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type",
+    "attach:sk_reuseport_select_or_migrate": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type",
+    "attach:trace_kprobe_multi": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type",
+    "attach:trace_kprobe_session": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type",
+    "attach:trace_uprobe_multi": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type",
+    "attach:trace_uprobe_session": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type",
+    "attach:xdp": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type",
+    "attach:xdp_cpumap": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type",
+    "attach:xdp_devmap": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type"
+  }
+}

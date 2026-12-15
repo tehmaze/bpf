@@ -16,8 +16,34 @@
 //     SO_ATTACH_FILTER.
 //   - [LoadSeccomp] installs a classic program as a seccomp filter, in a child
 //     process (see "What it does").
+//   - [Probe] measures the kernel itself: which program, map and attach types,
+//     map flags, helpers (also per program type), instruction set features,
+//     BTF kinds and program size limit it has. It returns a [features.Set]
+//     and the evidence behind it.
 //   - [Available] probes whether the process may do any of this, and says what
 //     to change when it may not.
+//
+// # Probing a kernel
+//
+// [Probe] loads small programs and creates small maps, about 6,000 loads on a
+// recent kernel and a few seconds of work, and closes them again: nothing is
+// attached and nothing runs. Each probe says what the kernel answered, and a
+// rejection counts as absence only where a control, the same attempt with
+// the feature taken out, is accepted. A program type is present when its
+// minimal program loads or when the verifier ran on it, which only a known
+// type with a valid attach type reaches. A helper is present when the
+// verifier gets to the call, absent on "invalid func", and for a program type
+// absent when the type has no prototype for it. What a probe cannot decide
+// stays [features.Unknown], with the reason in [ProbeReport] and in the notes
+// of the set. A probe that does not come back within [ProbeOptions.Timeout] is
+// given up; three in a row end the run.
+//
+// On a mainline kernel the probed set equals [features.Mainline] of its
+// series, except for the differences that features/testdata/mainline_exceptions.txt
+// explains: stable backports, and attach types that only a link can tell.
+// The tests check this on every pinned kernel. The command
+// cmd/bpf-loadcheck-probe runs Probe and writes the set as JSON, which is how
+// the guest of a virtual machine measures its kernel.
 //
 // # Requirements
 //

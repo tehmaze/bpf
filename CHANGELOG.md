@@ -9,6 +9,17 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Package `loadcheck`: `Probe` measures the running kernel and returns a
+  `features.Set` with a `ProbeReport` of the evidence (errno and the end of
+  the verifier log of each probe): program, attach and map types, map flags,
+  helper IDs globally and per program type, instruction set features
+  (including may_goto, load-acquire and store-release, address space casts,
+  gotox, bounded loops and callbacks), BTF kinds and the program size limit.
+  Every rejection is judged against a control program. The command
+  `bpf-loadcheck-probe` runs it and writes the set as JSON. On the 13 pinned
+  kernels the probed set equals `features.Mainline` of the series, except
+  for the differences that `features/testdata/mainline_exceptions.txt`
+  explains. `loadcheck.ProgType` is now an alias of `bpf.ProgType`.
 - Package `seccomp`: `Policy.MarshalDocker` writes a Docker (moby) profile
   that `ParseDocker` reads back, with `Rule.Arches` as `includes.arches` or
   `excludes.arches`. The containers-common dialect of Podman and CRI-O is

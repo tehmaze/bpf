@@ -1,5 +1,6 @@
-// Command bpf-seccomp checks and compiles seccomp policies written in the
-// YAML policy language of package seccomp/policy.
+// Command bpf-seccomp checks and compiles YAML seccomp policies.
+//
+// The policies are written in the language of package seccomp/policy.
 //
 // Usage:
 //

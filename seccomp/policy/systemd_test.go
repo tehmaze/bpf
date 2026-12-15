@@ -79,7 +79,22 @@ var sdVariants = []struct {
 	{"baseline-groups", true},
 }
 
+// argRuleNames are the rules of the baseline that were added with matchArgs.
+var argRuleNames = []string{"address-families", "new-namespaces", "clone3-fallback", "lock-personality"}
+
+// baselineDoc is the baseline as the oracle goldens know it, from before it
+// had argument rules: the recorded filters of the real systemd are of that
+// drop-in. baselineFullDoc is the baseline as it ships.
 func baselineDoc(t testing.TB) *Document {
+	t.Helper()
+
+	d := baselineFullDoc(t)
+	d.Spec.Rules = slices.DeleteFunc(slices.Clone(d.Spec.Rules), func(r Rule) bool { return slices.Contains(argRuleNames, r.Name) })
+
+	return d
+}
+
+func baselineFullDoc(t testing.TB) *Document {
 	t.Helper()
 
 	f, err := Builtin("internet-facing-daemon")

@@ -103,7 +103,19 @@ func (c *Compiled) Systemd(o SystemdOptions) ([]byte, Diagnostics, error) {
 		native = inferNative(c.Policy.Arches)
 	}
 
-	p, src, infos := c.narrow(native)
+	whole, wholeSrc, infos := c.narrow(native)
+
+	// Rules that systemd has a directive for are written as the directive.
+	dirs, p, kept := recogniseDirectives(whole, rel)
+
+	src := make([]Source, len(kept))
+	for i, k := range kept {
+		src[i] = wholeSrc[k]
+	}
+
+	for _, d := range dirs {
+		infos = append(infos, c.directiveInfo(d, wholeSrc))
+	}
 
 	lib := seccomp.SystemdOptions{
 		Release: rel,
@@ -116,7 +128,7 @@ func (c *Compiled) Systemd(o SystemdOptions) ([]byte, Diagnostics, error) {
 
 	out, err := p.MarshalSystemd(lib)
 	if err == nil {
-		return out, infos, nil
+		return withDirectives(out, dirs, o.NoReset), infos, nil
 	}
 
 	if !errors.Is(err, seccomp.ErrNotRepresentable) {
@@ -159,7 +171,70 @@ func (c *Compiled) Systemd(o SystemdOptions) ([]byte, Diagnostics, error) {
 		infos = append(infos, c.replaced(d))
 	}
 
-	return out, infos, nil
+	return withDirectives(out, dirs, o.NoReset), infos, nil
+}
+
+// withDirectives appends the lines of the directives to a drop-in. The empty
+// assignments that reset a list left by the vendor unit are left out with
+// NoReset.
+func withDirectives(out []byte, dirs []*directive, noReset bool) []byte {
+	if len(dirs) == 0 {
+		return out
+	}
+
+	var sb strings.Builder
+
+	sb.Write(out)
+
+	if !strings.HasSuffix(sb.String(), "\n") {
+		sb.WriteByte('\n')
+	}
+
+	for _, d := range dirs {
+		for _, l := range d.lines {
+			if noReset && l == d.name+"=" {
+				continue
+			}
+
+			sb.WriteString(l)
+			sb.WriteByte('\n')
+		}
+	}
+
+	return []byte(sb.String())
+}
+
+// directiveInfo reports the rules that a directive stands for.
+func (c *Compiled) directiveInfo(d *directive, src []Source) Diagnostic {
+	var pos Pos
+
+	var rule string
+
+	seen := map[int]bool{}
+
+	var names []string
+
+	for _, i := range d.original {
+		s := src[i]
+		if pos.Line == 0 {
+			pos, rule = s.Pos, s.Rule
+		}
+
+		if !seen[s.Index] {
+			seen[s.Index] = true
+
+			if s.Rule != "" {
+				names = append(names, s.Rule)
+			} else {
+				names = append(names, fmt.Sprintf("rule %d", s.Index))
+			}
+		}
+	}
+
+	return Diagnostic{
+		Pos: pos, Severity: SeverityInfo, Code: CodeSystemdDirective, Rule: rule,
+		Msg: fmt.Sprintf("%s are written as %s (the filter that systemd installs for it has the verdicts of those rules on every call and argument value tried)", strings.Join(names, ", "), d.lines[len(d.lines)-1]),
+	}
 }
 
 // replaced turns the finding for a rule into the info that says Lossy: Strict

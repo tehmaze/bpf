@@ -28,6 +28,34 @@ type CompileOptions struct {
 	// the high word at 20+8i, on a big-endian machine the reverse. nil means
 	// [binary.NativeEndian]. It must be little or big endian.
 	ByteOrder binary.ByteOrder
+
+	// Kernel is the Linux release the filter is for. The zero value means
+	// the latest kernel: no restrictions. A target restricts the actions the
+	// policy may use, see [ActionSince], and decides what to do with the
+	// ones the kernel lacks with ActionFallback.
+	//
+	// Syscalls are not filtered by Kernel: a seccomp filter sees the raw
+	// syscall number before the kernel looks it up, so a rule for a syscall
+	// the target kernel does not have yet still matches that number, and
+	// keeping it is harmless and exact (a later kernel that has the call
+	// gets the intended rule). Kernel only matters for them to
+	// UnknownSyscalls, which ignores such names when it sizes the table.
+	Kernel bpf.KernelVersion
+	// ActionFallback says what to do with an action newer than Kernel. The
+	// default, [FallbackError], returns an error.
+	ActionFallback ActionFallback
+
+	// UnknownSyscalls, when [UnknownSyscallsErrno], makes calls with a
+	// number above the highest one the policy mentions (per architecture)
+	// fail with UnknownSyscallErrno instead of getting DefaultAction. This
+	// lets libc probe for syscalls the profile predates, such as clone3, and
+	// fall back (to clone) as it does on a kernel without them. It mirrors
+	// runc; see newUnknownStub for the exact rules. It has no effect when
+	// DefaultAction is allow, log or trace.
+	UnknownSyscalls UnknownSyscallMode
+	// UnknownSyscallErrno is the errno of UnknownSyscallsErrno. 0 means
+	// ENOSYS (38).
+	UnknownSyscallErrno uint16
 }
 
 // Compile compiles p to a classic BPF seccomp filter for the byte order of
@@ -49,7 +77,8 @@ func (p *Policy) Compile() ([]bpf.RawInstruction, error) {
 // unknown on the architecture are skipped) and the number space is cut into
 // intervals of equal behaviour: neighbouring numbers whose rules are
 // identical form one interval, and the gaps between them fall to
-// DefaultAction. A binary search of unsigned "nr >= start" comparisons over
+// DefaultAction (or, with [CompileOptions.UnknownSyscalls], to the
+// unknown-syscall errno above the highest known number). A binary search of unsigned "nr >= start" comparisons over
 // the interval boundaries finds the behaviour of a call in O(log n)
 // instructions.
 //
@@ -61,6 +90,13 @@ func (p *Policy) Compile() ([]bpf.RawInstruction, error) {
 // at most 4096 instructions; otherwise the error wraps [bpf.ErrInvalidProgram].
 func (p *Policy) CompileWith(opts CompileOptions) ([]bpf.RawInstruction, error) {
 	if err := p.Validate(); err != nil {
+		return nil, err
+	}
+	if err := opts.validateKernelOptions(); err != nil {
+		return nil, err
+	}
+	p, err := p.forTarget(opts)
+	if err != nil {
 		return nil, err
 	}
 	order := opts.ByteOrder
@@ -80,6 +116,7 @@ func (p *Policy) CompileWith(opts CompileOptions) ([]bpf.RawInstruction, error) 
 		p: p, lo: lo, hi: hi,
 		rets:   map[uint32]label{},
 		chains: map[string]*behavior{},
+		stub:   newUnknownStub(p, opts),
 	}
 	return c.compile()
 }
@@ -213,6 +250,8 @@ type compiler struct {
 	chainQ []*behavior // chains in creation order
 
 	defBeh *behavior
+	stub   *unknownStub // nil unless CompileOptions.UnknownSyscalls applies
+	stubB  *behavior
 }
 
 func (c *compiler) argOff(arg uint8, high bool) uint32 {
@@ -322,7 +361,83 @@ func (c *compiler) intervals(a Arch) []interval {
 	if next <= 0xffffffff {
 		push(uint32(next), c.defBeh)
 	}
+	return c.applyStub(a, ivs)
+}
+
+// stubRanges returns the number ranges of the tree of arch a that the
+// unknown-syscall stub answers, as runc's stub does: it tests bit 30 of the
+// number (X32SyscallBit) with a bit-set test, so on x86_64 the numbers
+// without the bit (even those at or above 1<<31) belong to the x86_64 limit
+// and the ones with it to the x32 limit.
+func (c *compiler) stubRanges(a Arch) [][2]uint32 {
+	if c.stub == nil {
+		return nil
+	}
+	var out [][2]uint32
+	last, ok := c.stub.last[a]
+	switch a {
+	case ArchX86_64:
+		if ok {
+			out = append(out, [2]uint32{last + 1, X32SyscallBit - 1})
+		}
+	case ArchX32:
+		if ok {
+			out = append(out, [2]uint32{last + 1, 0x7fffffff}, [2]uint32{0xc0000000, 0xffffffff})
+		}
+		// Numbers 1<<31 to 0xbfffffff lack the x32 bit: they are x86_64
+		// calls to the stub, and reach the x32 tree of the compiler.
+		if _, native := c.stub.last[ArchX86_64]; native {
+			out = append(out, [2]uint32{0x80000000, 0xbfffffff})
+		}
+	default:
+		if ok && last != 0xffffffff {
+			out = append(out, [2]uint32{last + 1, 0xffffffff})
+		}
+	}
+	return out
+}
+
+// applyStub overrides the numbers the stub answers with its action.
+func (c *compiler) applyStub(a Arch, ivs []interval) []interval {
+	for _, r := range c.stubRanges(a) {
+		if c.stubB == nil {
+			c.stubB = &behavior{key: "unknown", isRet: true, action: c.stub.action}
+		}
+		if r[0] <= r[1] {
+			ivs = overrideRange(ivs, uint64(r[0]), uint64(r[1]), c.stubB)
+		}
+	}
 	return ivs
+}
+
+// overrideRange sets the behavior of the numbers lo to hi to b.
+func overrideRange(ivs []interval, lo, hi uint64, b *behavior) []interval {
+	var out []interval
+	add := func(start uint64, b *behavior) {
+		if n := len(out); n > 0 && out[n-1].beh == b {
+			return
+		}
+		out = append(out, interval{uint32(start), b})
+	}
+	for i, iv := range ivs {
+		start := uint64(iv.start)
+		end := uint64(0xffffffff)
+		if i+1 < len(ivs) {
+			end = uint64(ivs[i+1].start) - 1
+		}
+		if end < lo || start > hi {
+			add(start, iv.beh)
+			continue
+		}
+		if start < lo {
+			add(start, iv.beh)
+		}
+		add(max(start, lo), b)
+		if end > hi {
+			add(hi+1, iv.beh)
+		}
+	}
+	return out
 }
 
 // target returns the label a tree leaf with behavior b jumps to; isl holds
@@ -568,6 +683,14 @@ func (c *compiler) compile() ([]bpf.RawInstruction, error) {
 			// call: libseccomp lets it through to the native section.
 			ln := c.a.newLabel()
 			c.a.jmp(opJGE, X32SyscallBit, fall, ln)
+			if _, ok := c.stub.native(); ok {
+				// The stub's bit-30 test sends 1<<31 to 0xbfffffff to the
+				// x86_64 limit, whatever the filter makes of them.
+				m1 := c.a.newLabel()
+				c.a.jmp(opJGE, 0xc0000000, m1, fall)
+				c.a.jmp(opJGE, 0x80000000, c.retLabel(uint32(c.stub.action)), m1)
+				c.a.bind(m1)
+			}
 			c.a.jmp(opJEQ, 0xffffffff, ln, bad)
 			c.emitTree(c.intervals(*native), ln)
 		case native != nil:

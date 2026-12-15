@@ -349,3 +349,38 @@ func TestDockerBehaviour(t *testing.T) {
 		}
 	}
 }
+
+// TestDockerKernelField checks that DockerOptions.Kernel and the textual
+// KernelVersion select the same entries.
+func TestDockerKernelField(t *testing.T) {
+	doc := `{"defaultAction":"SCMP_ACT_KILL","syscalls":[
+	    {"names":["a"],"action":"SCMP_ACT_ALLOW","includes":{"minKernel":"5.10"}},
+	    {"names":["b"],"action":"SCMP_ACT_ALLOW","excludes":{"minKernel":"5.10"}}]}`
+	names := func(o DockerOptions) string {
+		o.Arch = ArchX86_64
+		p, err := ParseDocker([]byte(doc), o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var s string
+		for _, r := range p.Rules {
+			s += r.Syscall
+		}
+		return s
+	}
+	for _, tc := range []struct {
+		o    DockerOptions
+		want string
+	}{
+		{DockerOptions{Kernel: bpf.KernelVersion{Major: 5, Minor: 4}}, "b"},
+		{DockerOptions{Kernel: bpf.KernelVersion{Major: 5, Minor: 10}}, "a"},
+		{DockerOptions{KernelVersion: "5.9.1-foo"}, "b"},
+		{DockerOptions{KernelVersion: "latest"}, "a"},
+		{DockerOptions{Kernel: bpf.KernelVersion{Major: 6, Minor: 1}, KernelVersion: "4.0"}, "a"},
+		{DockerOptions{}, "a"},
+	} {
+		if got := names(tc.o); got != tc.want {
+			t.Errorf("%+v: %q, want %q", tc.o, got, tc.want)
+		}
+	}
+}

@@ -18,6 +18,7 @@ type config struct {
 	limit   uint64
 	maps    []maps.Map
 	helpers *HelperSet
+	kernel  bpf.KernelVersion
 }
 
 // Option configures a [VM] created by [New].

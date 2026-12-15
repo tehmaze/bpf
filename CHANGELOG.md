@@ -9,6 +9,12 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Package `ebpf`: `WithKernel` makes `Verify` and `New` reject instructions
+  and helpers that a given Linux release (4.19 to 6.12) does not have, with
+  `ErrUnsupportedByKernel`; `HelperName` and `HelperSince` expose the helper
+  table. The version tables are derived from the kernel sources by
+  `testdata/kernel/gen.sh`. The check says what a program uses that is missing
+  from a kernel, not whether that kernel would load it.
 - Package `bpf`: classic BPF decoder and encoder (`Decode`, `Encode`), a
   `tcpdump -dd` parser (`ParseDD`), kernel-compatible validation (`Validate`)
   and a virtual machine (`New`, `NewRaw`, `VM.Run`, `VM.RunPacket`,

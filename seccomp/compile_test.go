@@ -575,7 +575,26 @@ func randomCall(rng *rand.Rand, p *Policy) (Arch, bpf.SeccompData) {
 	return arch, d
 }
 
-// fuzzPolicy returns a policy and calls derived from fuzz bytes.
+// randomOptions picks a target kernel, an action fallback and unknown-syscall
+// options.
+func randomOptions(rng *rand.Rand, order binary.ByteOrder) CompileOptions {
+	kernels := []bpf.KernelVersion{{}, {Major: 3, Minor: 5}, {Major: 4, Minor: 13}, {Major: 4, Minor: 14}, {Major: 4, Minor: 19}, {Major: 5, Minor: 0}, {Major: 5, Minor: 2}, {Major: 6, Minor: 1}}
+	o := CompileOptions{ByteOrder: order, Kernel: kernels[rng.IntN(len(kernels))]}
+	if rng.IntN(2) == 0 {
+		o.ActionFallback = FallbackDowngrade
+	}
+	if rng.IntN(2) == 0 {
+		o.UnknownSyscalls = UnknownSyscallsErrno
+		if rng.IntN(3) == 0 {
+			o.UnknownSyscallErrno = uint16(1 + rng.IntN(200))
+		}
+	}
+	return o
+}
+
+// fuzzCheck compiles a random policy for a random target and checks the
+// filter against EvaluateWith on random calls, including ones near the
+// limit of the unknown-syscall stub.
 func fuzzCheck(t *testing.T, seed1, seed2 uint64, big bool) {
 	rng := rand.New(rand.NewPCG(seed1, seed2))
 	p := randomPolicy(rng)
@@ -583,23 +602,44 @@ func fuzzCheck(t *testing.T, seed1, seed2 uint64, big bool) {
 	if big {
 		order = binary.BigEndian
 	}
-	prog, err := p.CompileWith(CompileOptions{ByteOrder: order})
+	opts := randomOptions(rng, order)
+	prog, err := p.CompileWith(opts)
+	_, evErr := p.EvaluateWith(p.Arches[0], &bpf.SeccompData{}, opts)
+	if (err == nil) != (evErr == nil) {
+		t.Fatalf("policy %+v opts %+v: CompileWith err %v, EvaluateWith err %v", p, opts, err, evErr)
+	}
 	if err != nil {
-		t.Fatalf("compile %+v: %v", p, err)
+		if !errors.Is(err, ErrActionUnsupported) || opts.ActionFallback != FallbackError || opts.Kernel.IsZero() {
+			t.Fatalf("compile %+v opts %+v: %v", p, opts, err)
+		}
+		return
 	}
 	vm, err := bpf.NewRaw(prog, bpf.WithSeccomp(order))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for range 24 {
+	for range 32 {
 		arch, d := randomCall(rng, p)
-		want := p.Evaluate(arch, &d)
+		if rng.IntN(3) == 0 {
+			// Around the numbers of the policy's syscalls and of clone3.
+			names := []string{"clone3", "openat2", "exit_group", "read"}
+			if len(p.Rules) > 0 {
+				names = append(names, p.Rules[rng.IntN(len(p.Rules))].Syscall)
+			}
+			if nr, ok := arch.Syscall(names[rng.IntN(len(names))]); ok {
+				d.NR = nr + int32(rng.IntN(3)) - 1
+			}
+		}
+		want, err := p.EvaluateWith(arch, &d, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
 		got, err := vm.RunSeccomp(&d)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if Action(got) != want {
-			t.Fatalf("policy %+v\nprog len %d arch %v call %+v order %v: filter %v, Evaluate %v", p, len(prog), arch, d, order, Action(got), want)
+			t.Fatalf("policy %+v opts %+v\nprog len %d arch %v call %+v order %v: filter %v, EvaluateWith %v", p, opts, len(prog), arch, d, order, Action(got), want)
 		}
 	}
 }

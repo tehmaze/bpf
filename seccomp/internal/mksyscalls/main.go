@@ -1,6 +1,8 @@
 // Command mksyscalls generates the per-architecture system call tables of
 // package seccomp (zsyscalls_*.go) from the Linux v6.12 sources saved in
-// seccomp/testdata/syscalls. Run it from the seccomp directory with
+// seccomp/testdata/syscalls, and the since tables (zsince_*.go) from the
+// per-release histories in seccomp/testdata/syscalls/history (derived by
+// internal/mkhistory). Run it from the seccomp directory with
 // `go generate`. Output is deterministic.
 //
 // File names must not end in a GOARCH (zsyscalls_arm.go would build only on
@@ -74,6 +76,9 @@ func main() {
 	for _, t := range targets {
 		if err := generate(t); err != nil {
 			log.Fatalf("%s: %v", t.file, err)
+		}
+		if err := generateSince(t); err != nil {
+			log.Fatalf("%s: %v", t.arch, err)
 		}
 	}
 }

@@ -49,24 +49,29 @@ func insnBytes(ins ...Instruction) []byte {
 
 // FuzzVerify runs Verify alone on arbitrary instruction slices, with and
 // without maps. It must not panic, must be deterministic, must agree with New
-// on acceptance, and must fail with a typed error wrapping a sentinel.
+// on acceptance, and must fail with a typed error wrapping a sentinel. It
+// also checks that [WithKernel] only ever rejects more on older kernels.
 func FuzzVerify(f *testing.F) {
-	f.Add(insnBytes(movK(R0, 0), exit()), false)
-	f.Add(insnBytes(ld64(R1, 1<<40), exit()), true)
-	f.Add(insnBytes(ldMapValue(R1, 0, 8), exit()), true)
-	f.Add(insnBytes(ldMap(R1, 7), exit()), true)
-	f.Add(insnBytes(call(-1), exit()), false)
-	f.Add(insnBytes(gotol(-1<<31)), false)
-	f.Add(insnBytes(ja(-1)), false)
-	f.Add(insnBytes(callH(999), exit()), true)
-	f.Add(insnBytes(Instruction{Op: OpLdImm64, Dst: 200, Src: 9, Off: 5}, exit()), true)
-	f.Fuzz(func(t *testing.T, data []byte, withMaps bool) {
+	f.Add(insnBytes(movK(R0, 0), exit()), false, uint16(0))
+	f.Add(insnBytes(ld64(R1, 1<<40), exit()), true, uint16(0))
+	f.Add(insnBytes(ldMapValue(R1, 0, 8), exit()), true, uint16(0))
+	f.Add(insnBytes(ldMap(R1, 7), exit()), true, uint16(0))
+	f.Add(insnBytes(call(-1), exit()), false, uint16(0))
+	f.Add(insnBytes(gotol(-1<<31)), false, uint16(0))
+	f.Add(insnBytes(ja(-1)), false, uint16(0))
+	f.Add(insnBytes(callH(999), exit()), true, uint16(0))
+	f.Add(insnBytes(Instruction{Op: OpLdImm64, Dst: 200, Src: 9, Off: 5}, exit()), true, uint16(0))
+	f.Add(insnBytes(ldMapValue(R1, 0, 0), exit()), true, uint16(3))
+	f.Add(insnBytes(atomicOp(SizeDW, AtomicXchg, R10, R1, -8), exit()), false, uint16(20))
+	f.Add(insnBytes(callH(HelperKtimeGetNS), exit()), false, uint16(255))
+	f.Fuzz(func(t *testing.T, data []byte, withMaps bool, kv uint16) {
 		insns := insnsFromBytes(data)
 		var opts []Option
 		if withMaps {
 			opts = append(opts, WithMaps(maps.NewArray(16, 2), maps.NewHash(4, 8, 4), maps.NewProgArray(2)))
 		}
 		err := Verify(insns, opts...)
+		fuzzKernelMonotonic(t, insns, opts, kv)
 		if err2 := Verify(insns, opts...); (err == nil) != (err2 == nil) {
 			t.Fatalf("non-deterministic: %v vs %v", err, err2)
 		}

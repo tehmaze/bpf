@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/tehmaze/bpf"
 )
 
 // DockerOptions selects how [ParseDocker] resolves the conditional parts of
@@ -21,9 +23,14 @@ type DockerOptions struct {
 	// Caps is the container's bounding capability set, such as
 	// "CAP_SYS_ADMIN"; see [DockerDefaultCapabilities].
 	Caps []string
-	// KernelVersion is the host kernel release, such as "6.1.0-18-amd64";
-	// only its first two numbers matter, as in moby. Empty means a kernel
-	// newer than any minKernel, so every minKernel requirement is met.
+	// Kernel is the host kernel release. The zero value means a kernel
+	// newer than any minKernel, so every minKernel requirement is met,
+	// unless KernelVersion is set.
+	Kernel bpf.KernelVersion
+	// KernelVersion is the host kernel release as text, such as
+	// "6.1.0-18-amd64", parsed with [bpf.ParseKernelVersion]; only its first
+	// two numbers matter, as in moby. It is used when Kernel is the zero
+	// value. Empty or "latest" means a kernel newer than any minKernel.
 	KernelVersion string
 }
 
@@ -84,47 +91,21 @@ func dockerNative(a Arch) string {
 	return ""
 }
 
-type kernelVersion struct{ kernel, major uint64 }
-
 // parseMinKernel parses a minKernel value, "<kernel>.<major>" as moby does.
-func parseMinKernel(s string) (kernelVersion, error) {
+func parseMinKernel(s string) (bpf.KernelVersion, error) {
 	parts := strings.SplitN(s, ".", 3)
 	if len(parts) != 2 {
-		return kernelVersion{}, fmt.Errorf(`invalid kernel version %q, expected "<kernel>.<major>"`, s)
+		return bpf.KernelVersion{}, fmt.Errorf(`invalid kernel version %q, expected "<kernel>.<major>"`, s)
 	}
 	k, err1 := strconv.ParseUint(parts[0], 10, 8)
 	m, err2 := strconv.ParseUint(parts[1], 10, 8)
 	if err1 != nil || err2 != nil {
-		return kernelVersion{}, fmt.Errorf(`invalid kernel version %q, expected "<kernel>.<major>"`, s)
+		return bpf.KernelVersion{}, fmt.Errorf(`invalid kernel version %q, expected "<kernel>.<major>"`, s)
 	}
 	if k == 0 && m == 0 {
-		return kernelVersion{}, fmt.Errorf("invalid kernel version %q: cannot be 0.0", s)
+		return bpf.KernelVersion{}, fmt.Errorf("invalid kernel version %q: cannot be 0.0", s)
 	}
-	return kernelVersion{k, m}, nil
-}
-
-// parseHostKernel reads the first two numbers of a kernel release.
-func parseHostKernel(s string) (kernelVersion, error) {
-	var nums [2]uint64
-	rest := s
-	for i := range nums {
-		end := 0
-		for end < len(rest) && rest[end] >= '0' && rest[end] <= '9' {
-			end++
-		}
-		if end == 0 || end > 8 {
-			return kernelVersion{}, fmt.Errorf("cannot parse kernel version %q", s)
-		}
-		nums[i], _ = strconv.ParseUint(rest[:end], 10, 64)
-		rest = rest[end:]
-		if i == 0 {
-			if !strings.HasPrefix(rest, ".") {
-				return kernelVersion{}, fmt.Errorf("cannot parse kernel version %q", s)
-			}
-			rest = rest[1:]
-		}
-	}
-	return kernelVersion{nums[0], nums[1]}, nil
+	return bpf.KernelVersion{Major: uint16(k), Minor: uint16(m)}, nil
 }
 
 // ParseDocker parses a Docker seccomp profile (moby's profiles/seccomp
@@ -159,20 +140,14 @@ func ParseDocker(data []byte, opts DockerOptions) (*Policy, error) {
 	if len(prof.Architectures) != 0 && len(prof.ArchMap) != 0 {
 		return nil, fmt.Errorf("seccomp: both 'architectures' and 'archMap' are specified in the seccomp profile, use either 'architectures' or 'archMap'")
 	}
-	var host kernelVersion
-	haveHost := opts.KernelVersion != ""
-	if haveHost {
+	host := opts.Kernel
+	if host.IsZero() {
 		var err error
-		if host, err = parseHostKernel(opts.KernelVersion); err != nil {
-			return nil, fmt.Errorf("seccomp: %w", err)
+		if host, err = bpf.ParseKernelVersion(opts.KernelVersion); err != nil {
+			return nil, fmt.Errorf("seccomp: cannot parse kernel version %q: %w", opts.KernelVersion, err)
 		}
 	}
-	atLeast := func(min kernelVersion) bool {
-		if !haveHost {
-			return true
-		}
-		return host.kernel > min.kernel || (host.kernel == min.kernel && host.major >= min.major)
-	}
+	atLeast := host.AtLeast
 
 	p := &Policy{}
 	var err error

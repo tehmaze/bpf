@@ -53,6 +53,9 @@ func compile(insns []Instruction, cfg *config) ([]op, []HelperFunc, error) {
 		if err != nil {
 			return nil, nil, err
 		}
+		if err := cfg.gate(pc, ins); err != nil {
+			return nil, nil, err
+		}
 		if o.code == uint8(OpCall) && o.src == uint8(CallHelper) {
 			idx, ok := fnIndex[o.imm]
 			if !ok {
@@ -311,6 +314,11 @@ func checkCall(pc int, ins Instruction, code Opcode, cfg *config) error {
 		}
 		return nil
 	default:
+		if ins.Src == CallKfunc {
+			if err := cfg.gate(pc, ins); err != nil {
+				return err
+			}
+		}
 		return insnError(pc, bpf.ErrInvalidInstruction, "kfunc and unknown call kinds are not supported")
 	}
 }

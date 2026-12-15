@@ -29,3 +29,30 @@ ABI filtering, as implemented by `internal/mksyscalls`:
 
 `libseccomp.golden` is produced by `gen.sh` (libseccomp v2.5.5 in a pinned
 container). Its inputs are `resolve.c` and the kernel table names above.
+
+## Release history (`history/`)
+
+`history/<arch>.txt` records, for every mainline tag v4.19, v4.20, v5.0 to
+v5.19 and v6.0 to v6.12, which syscalls exist, as lines
+`<name> <nr> <release ranges>`. Numbers are those of v6.12. They are derived
+by `internal/mkhistory` from files that `history/fetch.sh <cachedir>`
+downloads from raw.githubusercontent.com (the raw files are not committed):
+
+    sh testdata/syscalls/history/fetch.sh $CACHE
+    go run ./internal/mkhistory -cache $CACHE
+    go generate ./...        # offline; writes zsince_*.go from history/
+
+Derivation per architecture, with the same ABI filters as above:
+
+- x86_64, x32, i386, arm: the arch tables at each tag (arm: ABI `common`, plus
+  `__ARM_NR_*` from `arch/arm/include/uapi/asm/unistd.h`).
+- aarch64, riscv64: v6.11 and v6.12 use `scripts/syscall.tbl` and the arch
+  `Makefile.syscalls`. Earlier tags evaluate `include/uapi/asm-generic/unistd.h`
+  with a small C preprocessor, starting from `arch/<arch>/include/asm/unistd.h`
+  (which pulls in `uapi/asm/unistd.h` and its `__ARCH_WANT_*` switches) for a
+  64-bit build without `CONFIG_COMPAT`. Active `#define __NR_<name>` lines are
+  the table. riscv v4.19 has no `uapi/asm/unistd.h`; the generic header is used
+  directly, and `riscv_flush_icache` comes from `uapi/asm/syscalls.h`.
+
+Checks run by mkhistory: every number equals its v6.12 number, and every name
+is still present in v6.12 (no removals). Both hold for all six architectures.

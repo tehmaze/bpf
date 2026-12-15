@@ -93,6 +93,25 @@
 // outside the regions it was given. A program that the kernel verifier would
 // reject may run here.
 //
+// # Kernel versions
+//
+// [WithKernel] makes [Verify] and [New] reject instructions and helpers that
+// a given kernel release does not have, so a program can be checked against
+// the oldest kernel it must run on: the jump, atomic and sign-extension
+// additions, bpf-to-bpf and kfunc calls, map-value loads and every helper ID
+// are dated from the Linux sources (testdata/kernel). Errors wrap
+// [ErrUnsupportedByKernel]. The oldest kernel covered is 4.19, and the zero
+// [bpf.KernelVersion] means the latest kernel, with no restriction.
+//
+// WithKernel answers "does the program use anything missing from vX?". It
+// does not answer "will the program load on vX?": the kernel verifier has
+// also changed between releases (limits, pointer tracking, which helpers a
+// program type may call), and none of that is modelled. [HelperName] and
+// [HelperSince] expose the helper table.
+//
+// Classic BPF needs no such option: every ancillary load that package bpf
+// supports (SKF_AD_PROTOCOL to SKF_AD_VLAN_TPID) already exists in Linux 4.19.
+//
 // # Concurrency
 //
 // A [VM] is immutable after [New] and safe for concurrent use; per-run state

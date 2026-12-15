@@ -148,13 +148,19 @@ func condHolds(cd Cond, arg uint64) bool {
 //   - On [ArchI386], rules for socket and SysV IPC calls also match the
 //     socketcall and ipc multiplexers, as libseccomp does.
 func (p *Policy) Evaluate(arch Arch, d *bpf.SeccompData) Action {
+	return p.evaluate(arch, d)
+}
+
+// resolveArch tells the x86_64 and x32 ABIs apart by the syscall number, as
+// the compiled filter does; other architectures are returned unchanged.
+func (p *Policy) resolveArch(arch Arch, nr int32) Arch {
 	if arch == ArchX86_64 || arch == ArchX32 {
 		has64 := slices.Contains(p.Arches, ArchX86_64)
 		hasX32 := slices.Contains(p.Arches, ArchX32)
 		switch {
-		case uint32(d.NR) < X32SyscallBit:
+		case uint32(nr) < X32SyscallBit:
 			arch = ArchX86_64
-		case d.NR == -1 && has64 && !hasX32:
+		case nr == -1 && has64 && !hasX32:
 			// libseccomp lets -1, which tracers use to skip a call, through
 			// to the native section of an x86_64-only filter.
 			arch = ArchX86_64
@@ -162,6 +168,11 @@ func (p *Policy) Evaluate(arch Arch, d *bpf.SeccompData) Action {
 			arch = ArchX32
 		}
 	}
+	return arch
+}
+
+func (p *Policy) evaluate(arch Arch, d *bpf.SeccompData) Action {
+	arch = p.resolveArch(arch, d.NR)
 	found := false
 	for _, a := range p.Arches {
 		if a == arch {

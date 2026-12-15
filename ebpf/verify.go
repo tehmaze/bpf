@@ -7,8 +7,8 @@ const MaxInstructions = 1_000_000
 
 // Verify checks that a program is structurally sound. It is run by [New], and
 // is available separately to validate a program without building a VM. The
-// options that matter are [WithMaps] and [WithHelpers]; the others are
-// ignored.
+// options that matter are [WithMaps], [WithHelpers] and [WithKernel]; the
+// others are ignored.
 //
 // The checks, modelled on the structural part of Linux kernel/bpf/verifier.c
 // (check_cfg, check_ld_imm, check_helper_call, resolve_pseudo_ldimm64):
@@ -21,7 +21,9 @@ const MaxInstructions = 1_000_000
 //   - the last instruction is EXIT or an unconditional jump;
 //   - helper IDs are registered in the helper set;
 //   - LD_IMM64 pseudo map loads name a configured map, and a map-value load
-//     names an array map and an offset below its value size.
+//     names an array map and an offset below its value size;
+//   - with [WithKernel], nothing is used that the kernel lacks (see
+//     [ErrUnsupportedByKernel]).
 //
 // Verify does no type, range or reachability tracking: memory safety is
 // enforced by bounds checks at run time, and the instruction limit bounds
@@ -33,7 +35,7 @@ const MaxInstructions = 1_000_000
 //
 // Failures are [*bpf.InstructionError] values carrying the raw slot index of
 // the offending instruction and wrapping [bpf.ErrInvalidInstruction],
-// [bpf.ErrInvalidProgram] or [bpf.ErrUnknownHelper].
+// [bpf.ErrInvalidProgram], [bpf.ErrUnknownHelper] or [ErrUnsupportedByKernel].
 //
 // One extension to the kernel's instruction set is accepted: CALL with the
 // source bit set (CALLX, as in ubpf) calls the helper whose ID is in the dst

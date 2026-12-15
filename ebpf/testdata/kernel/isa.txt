@@ -1,0 +1,14 @@
+jmp32 5.1 uapi bpf.h: first tag defining BPF_JMP32
+call_local 4.19 uapi bpf.h: BPF_PSEUDO_CALL already defined at v4.19 (introduced in 4.16, below the 4.19 floor)
+ldimm64_map_value 5.2 uapi bpf.h: first tag defining BPF_PSEUDO_MAP_VALUE; verifier.c v5.2 resolves it
+call_kfunc 5.13 uapi bpf.h: first tag defining BPF_PSEUDO_KFUNC_CALL
+atomic_add32 4.19 verifier.c v4.19 check_xadd already accepts BPF_W and BPF_DW (below the 4.19 floor); 32-bit add is not new in 5.12
+atomic_logic 5.12 uapi bpf.h: first tag defining BPF_ATOMIC; the verifier's check_atomic at v5.12 admits BPF_AND, BPF_OR and BPF_XOR
+atomic_fetch 5.12 uapi bpf.h: first tag defining BPF_FETCH
+atomic_xchg 5.12 uapi bpf.h: first tag defining BPF_XCHG
+atomic_cmpxchg 5.12 uapi bpf.h: first tag defining BPF_CMPXCHG
+memsx 6.6 uapi bpf.h: first tag defining BPF_MEMSX; verifier.c v6.5 has no BPF_MEMSX
+sdiv 6.6 verifier.c check_alu_op: off 1 on DIV/MOD (signed) absent at v6.5, present at v6.6
+movsx 6.6 verifier.c check_alu_op: sign-extending MOV absent at v6.5, present at v6.6
+bswap 6.6 verifier.c check_alu_op: BPF_END in BPF_ALU64 absent at v6.5, present at v6.6
+gotol 6.6 verifier.c check_cfg: BPF_JMP32|BPF_JA absent at v6.5, present at v6.6

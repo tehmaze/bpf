@@ -158,10 +158,10 @@ skb_vlan_pop 4.3
 skb_vlan_push 4.3
 skc_lookup_tcp 5.2
 skc_to_mctcp_sock 5.19
+skc_to_tcp6_sock 5.9
 skc_to_tcp_request_sock 5.9
 skc_to_tcp_sock 5.9
 skc_to_tcp_timewait_sock 5.9
-skc_to_tcp6_sock 5.9
 skc_to_udp6_sock 5.9
 skc_to_unix_sock 5.16
 snprintf 5.13

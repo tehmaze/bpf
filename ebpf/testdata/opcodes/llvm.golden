@@ -95,6 +95,8 @@ OpJsleImm 0xd5 if r1 s<= 5 goto +1
 OpJsleReg 0xdd if r1 s<= r2 goto +1
 OpJsle32Imm 0xd6 if w1 s<= 5 goto +1
 OpJsle32Reg 0xde if w1 s<= w2 goto +1
+OpMayGoto 0xe5 may_goto +1
+OpGotox 0x0d gotox r1
 OpLdxB 0x71 w1 = *(u8 *)(r2 + 0)
 OpLdxH 0x69 w1 = *(u16 *)(r2 + 0)
 OpLdxW 0x61 w1 = *(u32 *)(r2 + 0)
@@ -110,6 +112,8 @@ OpStxB 0x73 *(u8 *)(r1 + 0) = w2
 OpStxH 0x6b *(u16 *)(r1 + 0) = w2
 OpStxW 0x63 *(u32 *)(r1 + 0) = w2
 OpStxDW 0x7b *(u64 *)(r1 + 0) = r2
+OpAtomicB 0xd3 w1 = load_acquire((u8 *)(r2 + 0))
+OpAtomicH 0xcb w1 = load_acquire((u16 *)(r2 + 0))
 OpAtomicW 0xc3 lock *(u32 *)(r1 + 0) += w2
 OpAtomicDW 0xdb lock *(u64 *)(r1 + 0) += r2
 OpLdAbsB 0x30 r0 = *(u8 *)skb[5]

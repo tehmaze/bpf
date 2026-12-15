@@ -1,6 +1,7 @@
 package ebpf
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 
@@ -47,6 +48,13 @@ const (
 
 	// HelperGetCurrentPidTgid is bpf_get_current_pid_tgid().
 	HelperGetCurrentPidTgid int32 = 14
+
+	// HelperForEachMapElem is bpf_for_each_map_elem(map, callback_fn,
+	// callback_ctx, flags).
+	HelperForEachMapElem int32 = 164
+
+	// HelperLoop is bpf_loop(nr_loops, callback_fn, callback_ctx, flags).
+	HelperLoop int32 = 181
 )
 
 // HelperSet is a table of helper functions by ID. The zero value is not
@@ -193,6 +201,60 @@ func (c *Call) Map(ptr uint64) (ebpfmaps.Map, error) {
 // too many distinct values in one run.
 func (c *Call) MapValue(value []byte) (uint64, error) {
 	return c.m.mapValue(value)
+}
+
+// errHalted is what [Call.Callback] returns when a helper that the callback
+// called ended the whole program with [Call.Exit]. The interpreter then stops
+// with that exit value, so a helper only has to pass the error on.
+var errHalted = errors.New("ebpf: program ended by a helper")
+
+// Callback calls the function whose address fn is, as loaded by LD_IMM64 with
+// source [PseudoFunc], like a bpf-to-bpf call made by the helper: the
+// function runs in a new stack frame with r1 to r5 set to args (at most
+// five, the rest zero), and its r0 is returned. The helper's own registers
+// are untouched. This is how bpf_loop, bpf_for_each_map_elem and similar
+// kernel helpers call a subprogram.
+//
+// The callback shares the run's instruction budget and counts as one more
+// frame towards the limit of eight, failing with [bpf.ErrCallDepth] beyond
+// it. A failure inside the callback is returned as is, carrying the PC of
+// the failing instruction. A callback cannot tail call. If a helper that the
+// callback calls ends the program with [Call.Exit], Callback returns an
+// error that the caller must return unchanged; the run then ends with that
+// exit value.
+//
+// A helper that calls Callback must read its arguments from c before the
+// first call: the arguments of helpers that the callback calls overwrite the
+// R1 to R5 fields of c, which Callback restores before it returns.
+func (c *Call) Callback(fn uint64, args ...uint64) (uint64, error) {
+	m := c.m
+	if len(args) > 5 {
+		return 0, fmt.Errorf("%w: callback with %d arguments", bpf.ErrInvalidProgram, len(args))
+	}
+	vm := m.vm
+	if fn>>32 != regionFunc || fn&0xffffffff >= uint64(len(vm.ops)) || vm.ops[uint32(fn)].code == opPlaceholder {
+		return 0, fmt.Errorf("%w: %#x is not a function", bpf.ErrInvalidProgram, fn)
+	}
+	frame := m.frame + 1
+	if frame >= maxFrames {
+		return 0, fmt.Errorf("%w: callback in frame %d, at most %d", bpf.ErrCallDepth, frame, maxFrames)
+	}
+	savedArgs := [5]uint64{c.R1, c.R2, c.R3, c.R4, c.R5}
+	savedRegs := m.regs
+	savedFrame := m.frame
+	m.regs = [16]uint64{}
+	copy(m.regs[1:], args)
+	m.enterFrame(frame)
+	m.regs[10] = stackPtr(frame)
+	ret, err := m.loop(int(uint32(fn)), frame)
+	m.leaveFrame(frame)
+	m.regs = savedRegs
+	m.frame = savedFrame
+	c.R1, c.R2, c.R3, c.R4, c.R5 = savedArgs[0], savedArgs[1], savedArgs[2], savedArgs[3], savedArgs[4]
+	if m.halted {
+		return 0, errHalted
+	}
+	return ret, err
 }
 
 // Exit makes the program terminate immediately, as if it had executed EXIT

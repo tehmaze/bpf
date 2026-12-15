@@ -547,6 +547,21 @@ func Gotol(off int32) Instruction {
 	return Instruction{Op: OpGotol, Imm: off}
 }
 
+// MayGoto returns the bounded-loop escape "may_goto +off" ([OpMayGoto]); off is in 8-byte slots.
+func MayGoto(off int16) Instruction {
+	return Instruction{Op: OpMayGoto, Off: off}
+}
+
+// Gotox returns the indirect jump "gotox rD" ([OpGotox]) to the instruction whose address dst holds.
+func Gotox(dst Register) Instruction {
+	return Instruction{Op: OpGotox, Dst: dst}
+}
+
+// AddrSpaceCast returns the address space cast "rD = addr_space_cast(rS, dstSpace, srcSpace)" ([OpMov64Reg] with Off [AddrSpaceCastOff]). Only the spaces 0 and 1 are defined.
+func AddrSpaceCast(dst, src Register, dstSpace, srcSpace uint16) Instruction {
+	return Instruction{Op: OpMov64Reg, Dst: dst, Src: src, Off: AddrSpaceCastOff, Imm: int32(uint32(dstSpace)<<16 | uint32(srcSpace))}
+}
+
 // Exit returns the instruction "exit" ([OpExit]).
 func Exit() Instruction {
 	return Instruction{Op: OpExit}
@@ -575,6 +590,11 @@ func LdMapFD(dst Register, mapIndex int32) Instruction {
 // LdMapValue returns the 16-byte load of the address of the value of map mapIndex at byte offset off ([OpLdImm64] with Src [PseudoMapValue]). The offset travels in the second slot's immediate.
 func LdMapValue(dst Register, mapIndex int32, off uint32) Instruction {
 	return Instruction{Op: OpLdImm64, Dst: dst, Src: PseudoMapValue, Imm: mapIndex, Imm64: uint64(off)<<32 | uint64(uint32(mapIndex))}
+}
+
+// LdFunc returns the 16-byte load of the address of the function off 8-byte slots after the next instruction ([OpLdImm64] with Src [PseudoFunc]), the callback argument of helpers such as bpf_loop.
+func LdFunc(dst Register, off int32) Instruction {
+	return Instruction{Op: OpLdImm64, Dst: dst, Src: PseudoFunc, Imm: off, Imm64: uint64(uint32(off))}
 }
 
 // LdxB returns the load "rD = *(u8 *)(rS + off)" ([OpLdxB]).
@@ -750,6 +770,46 @@ func AtomicXchg64(dst, src Register, off int16) Instruction {
 // AtomicCmpXchg64 returns the atomic compare-and-exchange of r0 with the memory at rD + off, storing rS on a match ([OpAtomicDW] with [AtomicCmpXchg]).
 func AtomicCmpXchg64(dst, src Register, off int16) Instruction {
 	return Instruction{Op: OpAtomicDW, Dst: dst, Src: src, Off: off, Imm: int32(AtomicCmpXchg)}
+}
+
+// AtomicLoadAcq8 returns the load-acquire "rD = load_acquire((u8 *)(rS + off))" ([OpAtomicB] with [AtomicLoadAcq]); the value is zero-extended.
+func AtomicLoadAcq8(dst, src Register, off int16) Instruction {
+	return Instruction{Op: OpAtomicB, Dst: dst, Src: src, Off: off, Imm: int32(AtomicLoadAcq)}
+}
+
+// AtomicStoreRel8 returns the store-release "store_release((u8 *)(rD + off), rS)" ([OpAtomicB] with [AtomicStoreRel]).
+func AtomicStoreRel8(dst, src Register, off int16) Instruction {
+	return Instruction{Op: OpAtomicB, Dst: dst, Src: src, Off: off, Imm: int32(AtomicStoreRel)}
+}
+
+// AtomicLoadAcq16 returns the load-acquire "rD = load_acquire((u16 *)(rS + off))" ([OpAtomicH] with [AtomicLoadAcq]); the value is zero-extended.
+func AtomicLoadAcq16(dst, src Register, off int16) Instruction {
+	return Instruction{Op: OpAtomicH, Dst: dst, Src: src, Off: off, Imm: int32(AtomicLoadAcq)}
+}
+
+// AtomicStoreRel16 returns the store-release "store_release((u16 *)(rD + off), rS)" ([OpAtomicH] with [AtomicStoreRel]).
+func AtomicStoreRel16(dst, src Register, off int16) Instruction {
+	return Instruction{Op: OpAtomicH, Dst: dst, Src: src, Off: off, Imm: int32(AtomicStoreRel)}
+}
+
+// AtomicLoadAcq32 returns the load-acquire "rD = load_acquire((u32 *)(rS + off))" ([OpAtomicW] with [AtomicLoadAcq]); the value is zero-extended.
+func AtomicLoadAcq32(dst, src Register, off int16) Instruction {
+	return Instruction{Op: OpAtomicW, Dst: dst, Src: src, Off: off, Imm: int32(AtomicLoadAcq)}
+}
+
+// AtomicStoreRel32 returns the store-release "store_release((u32 *)(rD + off), rS)" ([OpAtomicW] with [AtomicStoreRel]).
+func AtomicStoreRel32(dst, src Register, off int16) Instruction {
+	return Instruction{Op: OpAtomicW, Dst: dst, Src: src, Off: off, Imm: int32(AtomicStoreRel)}
+}
+
+// AtomicLoadAcq64 returns the load-acquire "rD = load_acquire((u64 *)(rS + off))" ([OpAtomicDW] with [AtomicLoadAcq]); the value is zero-extended.
+func AtomicLoadAcq64(dst, src Register, off int16) Instruction {
+	return Instruction{Op: OpAtomicDW, Dst: dst, Src: src, Off: off, Imm: int32(AtomicLoadAcq)}
+}
+
+// AtomicStoreRel64 returns the store-release "store_release((u64 *)(rD + off), rS)" ([OpAtomicDW] with [AtomicStoreRel]).
+func AtomicStoreRel64(dst, src Register, off int16) Instruction {
+	return Instruction{Op: OpAtomicDW, Dst: dst, Src: src, Off: off, Imm: int32(AtomicStoreRel)}
 }
 
 // LdAbsB returns the legacy packet load "r0 = *(u8 *)skb[imm]" ([OpLdAbsB]).

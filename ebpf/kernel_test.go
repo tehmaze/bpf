@@ -57,14 +57,17 @@ func prevMinor(v bpf.KernelVersion) bpf.KernelVersion {
 	return bpf.KernelVersion{Major: v.Major - 1}
 }
 
-// releases lists the kernels of the tables, 4.19 to 6.12, oldest first.
+// releases lists the kernels of the tables, 4.19 to 7.3, oldest first.
 var releases = func() []bpf.KernelVersion {
 	vs := []bpf.KernelVersion{{Major: 4, Minor: 19}, {Major: 4, Minor: 20}}
 	for m := uint16(0); m <= 19; m++ {
 		vs = append(vs, bpf.KernelVersion{Major: 5, Minor: m})
 	}
-	for m := uint16(0); m <= 12; m++ {
+	for m := uint16(0); m <= 19; m++ {
 		vs = append(vs, bpf.KernelVersion{Major: 6, Minor: m})
+	}
+	for m := uint16(0); m <= 3; m++ {
+		vs = append(vs, bpf.KernelVersion{Major: 7, Minor: m})
 	}
 	return vs
 }()
@@ -196,6 +199,13 @@ func gateCases() []gateCase {
 		{feat: featMovsx, insns: prog(movK(R0, 0), alu(ClassALU64, ALUMov, SourceX, 8, 0), exit())},
 		{feat: featBswap, insns: prog(movK(R0, 0), alu(ClassALU64, ALUEnd, SourceK, 0, 16), exit())},
 		{feat: featGotol, insns: prog(movK(R0, 0), gotol(0), exit())},
+		{feat: featLdimm64Func, insns: prog(movK(R0, 0), ldFunc(R1, 2), exit(), movK(R0, 1), exit())},
+		{feat: featMayGoto, insns: prog(movK(R0, 0), MayGoto(0), exit())},
+		{feat: featAddrSpaceCast, insns: prog(movK(R0, 0), AddrSpaceCast(R1, R2, 0, 1), exit())},
+		{feat: featAtomicLoadStore, insns: prog(movK(R0, 0), AtomicLoadAcq64(R1, R10, -8), exit())},
+		// With no jump table behind it, the register of a gotox is rejected
+		// on any kernel that has the instruction.
+		{feat: featGotox, insns: prog(movK(R0, 0), Gotox(R1)), after: bpf.ErrInvalidInstruction},
 	}
 }
 
@@ -240,7 +250,7 @@ func TestKernelGatesFeatures(t *testing.T) {
 			if err := Verify(c.insns, opts(info.since)...); !errors.Is(err, c.after) || (c.after == nil && err != nil) {
 				t.Errorf("target %v: err = %v, want %v", info.since, err, c.after)
 			}
-			for _, v := range []bpf.KernelVersion{{Major: 6, Minor: 12}, {Major: 9, Minor: 0}, {}} {
+			for _, v := range []bpf.KernelVersion{{Major: 7, Minor: 3}, {Major: 9, Minor: 0}, {}} {
 				err := Verify(c.insns, opts(v)...)
 				if errors.Is(err, ErrUnsupportedByKernel) || !errors.Is(err, c.after) || (c.after == nil && err != nil) {
 					t.Errorf("target %v: err = %v, want %v", v, err, c.after)
@@ -322,13 +332,14 @@ func TestKernelZeroIsLatest(t *testing.T) {
 		all = append(all, callH(h.id))
 	}
 	all = append(all, ldMapValue(R1, 0, 8), atomicOp(SizeDW, AtomicCmpXchg, R10, R1, -8), ldxsx(SizeH, R1, R10, -2),
-		Instruction{Op: Opcode(ClassJMP32) | Opcode(JumpEQ), Dst: R0}, gotol(0))
+		Instruction{Op: Opcode(ClassJMP32) | Opcode(JumpEQ), Dst: R0}, gotol(0),
+		MayGoto(0), AddrSpaceCast(R1, R2, 0, 1), AtomicLoadAcq64(R1, R10, -8), AtomicStoreRel8(R10, R1, -1))
 	insns := prog(append(all, exit())...)
 	for name, opts := range map[string][]Option{
 		"none":   {WithMaps(arr), WithHelpers(set)},
 		"zero":   {WithMaps(arr), WithHelpers(set), WithKernel(bpf.KernelVersion{})},
 		"latest": {WithMaps(arr), WithHelpers(set), WithKernel(mustVersion(t, "latest"))},
-		"6.12":   {WithMaps(arr), WithHelpers(set), WithKernel(mustVersion(t, "6.12"))},
+		"7.3":    {WithMaps(arr), WithHelpers(set), WithKernel(mustVersion(t, "7.3"))},
 	} {
 		if err := Verify(insns, opts...); err != nil {
 			t.Errorf("%s: %v", name, err)
@@ -442,7 +453,8 @@ func TestFeaturesAgainstBCC(t *testing.T) {
 	want := map[feature]string{featCallLocal: "4.19", featJmp32: "5.1", featLdimm64MapValue: "5.2",
 		featAtomicFetch: "5.12", featAtomicXchg: "5.12", featAtomicCmpxchg: "5.12", featAtomicLogic: "5.12",
 		featCallKfunc: "5.13", featAtomicAdd32: "4.19", featMemsx: "6.6", featSdiv: "6.6", featMovsx: "6.6",
-		featBswap: "6.6", featGotol: "6.6"}
+		featBswap: "6.6", featGotol: "6.6", featLdimm64Func: "5.13", featMayGoto: "6.9", featAddrSpaceCast: "6.9",
+		featAtomicLoadStore: "6.15", featGotox: "6.19"}
 	for f, v := range want {
 		if got := featureTable[f].since.String(); got != v {
 			t.Errorf("%s since %s, want %s", featureTable[f].name, got, v)

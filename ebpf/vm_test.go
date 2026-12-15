@@ -754,7 +754,7 @@ func TestNewRejects(t *testing.T) {
 	}{
 		{"empty", nil, bpf.ErrInvalidProgram, -1},
 		{"unknown alu op", prog(bad(0xf7, 0, 0, 0, 0), exit()), bpf.ErrInvalidInstruction, 0},
-		{"unknown jump op", prog(bad(0xe5, 0, 0, 0, 0), exit()), bpf.ErrInvalidInstruction, 0},
+		{"unknown jump op", prog(bad(0xf5, 0, 0, 0, 0), exit()), bpf.ErrInvalidInstruction, 0},
 		{"jmp32 exit", prog(bad(0x96, 0, 0, 0, 0), exit()), bpf.ErrInvalidInstruction, 0},
 		{"jmp32 call", prog(bad(0x86, 0, 0, 0, 0), exit()), bpf.ErrInvalidInstruction, 0},
 		{"ja with src bit", prog(bad(0x0d, 0, 0, 0, 0), exit()), bpf.ErrInvalidInstruction, 0},

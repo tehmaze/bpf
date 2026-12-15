@@ -48,7 +48,7 @@ func lookupHelper(id int32) (helperInfo, bool) {
 
 // HelperName returns the name of the kernel helper with the given ID, as in
 // enum bpf_func_id without the bpf_ prefix ("map_lookup_elem"). The IDs are
-// those of Linux 6.12 and earlier; later helpers are not known.
+// those of Linux 7.3 and earlier; later helpers are not known.
 func HelperName(id int32) (string, bool) {
 	h, ok := lookupHelper(id)
 	return h.name, ok
@@ -78,6 +78,11 @@ var featureText = [numFeatures]string{
 	featMovsx:           "sign-extending move",
 	featBswap:           "unconditional byte swap",
 	featGotol:           "32-bit offset jump",
+	featLdimm64Func:     "function address load",
+	featMayGoto:         "may_goto",
+	featAddrSpaceCast:   "address space cast",
+	featAtomicLoadStore: "atomic load-acquire and store-release",
+	featGotox:           "indirect jump",
 }
 
 // lacks reports whether kernel target is older than since.
@@ -111,6 +116,9 @@ func (c *config) gate(pc int, ins Instruction) error {
 		if code == OpLdImm64 && ins.Src == PseudoMapValue {
 			return c.needs(pc, featLdimm64MapValue)
 		}
+		if code == OpLdImm64 && ins.Src == PseudoFunc {
+			return c.needs(pc, featLdimm64Func)
+		}
 	case ClassLDX:
 		if code.Mode() == ModeMEMSX {
 			return c.needs(pc, featMemsx)
@@ -126,6 +134,9 @@ func (c *config) gate(pc int, ins Instruction) error {
 				return c.needs(pc, featSdiv)
 			}
 		case ALUMov:
+			if ins.Off == AddrSpaceCastOff && code.Class() == ClassALU64 {
+				return c.needs(pc, featAddrSpaceCast)
+			}
 			if ins.Off != 0 {
 				return c.needs(pc, featMovsx)
 			}
@@ -140,8 +151,13 @@ func (c *config) gate(pc int, ins Instruction) error {
 		}
 		return c.needs(pc, featJmp32)
 	case ClassJMP:
-		if code == OpCall {
+		switch code {
+		case OpCall:
 			return c.gateCall(pc, ins)
+		case OpMayGoto:
+			return c.needs(pc, featMayGoto)
+		case OpGotox:
+			return c.needs(pc, featGotox)
 		}
 	}
 	return nil
@@ -151,6 +167,8 @@ func (c *config) gate(pc int, ins Instruction) error {
 // needs.
 func atomicFeature(code Opcode, imm int32) feature {
 	switch op := AtomicOp(imm); {
+	case op == AtomicLoadAcq || op == AtomicStoreRel:
+		return featAtomicLoadStore
 	case op == AtomicXchg:
 		return featAtomicXchg
 	case op == AtomicCmpXchg:

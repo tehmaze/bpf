@@ -99,6 +99,9 @@ func sample(op ebpf.Opcode) ebpf.Instruction {
 		ins.Dst, ins.Imm = ebpf.R1, 5
 	case ebpf.ClassSTX:
 		ins.Dst, ins.Src = ebpf.R1, ebpf.R2
+		if op.Mode() == ebpf.ModeATOMIC && (op.Size() == ebpf.SizeB || op.Size() == ebpf.SizeH) {
+			ins.Imm = int32(ebpf.AtomicLoadAcq) // the only form of these sizes shown
+		}
 	case ebpf.ClassALU, ebpf.ClassALU64:
 		ins.Dst = ebpf.R1
 		switch {
@@ -116,8 +119,10 @@ func sample(op ebpf.Opcode) ebpf.Instruction {
 		switch op {
 		case ebpf.OpGotol, ebpf.OpCall:
 			ins.Imm = 1
-		case ebpf.OpJA:
+		case ebpf.OpJA, ebpf.OpMayGoto:
 			ins.Off = 1
+		case ebpf.OpGotox:
+			ins.Dst = ebpf.R1
 		case ebpf.OpExit:
 		default:
 			ins.Dst, ins.Off = ebpf.R1, 1

@@ -300,6 +300,12 @@ const (
 
 	// OpJsle32Reg is "if wD s<= wS goto +off".
 	OpJsle32Reg Opcode = Opcode(ClassJMP32) | Opcode(JumpSLE) | Opcode(SourceX)
+
+	// OpMayGoto is "may_goto +off": jump if the hidden loop counter of the frame is exhausted, else decrement it.
+	OpMayGoto Opcode = Opcode(ClassJMP) | Opcode(JumpCOND)
+
+	// OpGotox is "gotox rD": jump to the instruction whose address is in dst, a pointer loaded from a jump table map.
+	OpGotox Opcode = Opcode(ClassJMP) | Opcode(JumpA) | Opcode(SourceX)
 )
 
 // Memory opcodes.
@@ -349,10 +355,16 @@ const (
 	// OpStxDW is "*(u64 *)(rD + off) = rS", a store of a register.
 	OpStxDW Opcode = Opcode(ClassSTX) | Opcode(ModeMEM) | Opcode(SizeDW)
 
-	// OpAtomicW is "lock *(u32 *)(rD + off) += rS" and the other atomic read-modify-write forms. The operation is the [AtomicOp] in Imm.
+	// OpAtomicB is "w1 = load_acquire((u8 *)(rS + off))" and "store_release((u8 *)(rD + off), rS)". Only the [AtomicLoadAcq] and [AtomicStoreRel] operations in Imm exist at this size.
+	OpAtomicB Opcode = Opcode(ClassSTX) | Opcode(ModeATOMIC) | Opcode(SizeB)
+
+	// OpAtomicH is "w1 = load_acquire((u16 *)(rS + off))" and "store_release((u16 *)(rD + off), rS)". Only the [AtomicLoadAcq] and [AtomicStoreRel] operations in Imm exist at this size.
+	OpAtomicH Opcode = Opcode(ClassSTX) | Opcode(ModeATOMIC) | Opcode(SizeH)
+
+	// OpAtomicW is "lock *(u32 *)(rD + off) += rS" and the other atomic read-modify-write forms, and the load-acquire and store-release. The operation is the [AtomicOp] in Imm.
 	OpAtomicW Opcode = Opcode(ClassSTX) | Opcode(ModeATOMIC) | Opcode(SizeW)
 
-	// OpAtomicDW is "lock *(u64 *)(rD + off) += rS" and the other atomic read-modify-write forms. The operation is the [AtomicOp] in Imm.
+	// OpAtomicDW is "lock *(u64 *)(rD + off) += rS" and the other atomic read-modify-write forms, and the load-acquire and store-release. The operation is the [AtomicOp] in Imm.
 	OpAtomicDW Opcode = Opcode(ClassSTX) | Opcode(ModeATOMIC) | Opcode(SizeDW)
 
 	// OpLdAbsB is "r0 = *(u8 *)skb[imm]", the legacy absolute packet load.

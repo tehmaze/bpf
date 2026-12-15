@@ -107,6 +107,9 @@ Jsle32Imm d6030500f9ffffff if w3 s<= -0x7 goto +0x5
 Jsle32Reg de73fdff00000000 if w3 s<= w7 goto -0x3
 JA 0500050000000000 goto +0x5
 Gotol 06000000d4feffff gotol -0x12c
+MayGoto e500050000000000 may_goto +0x5
+Gotox 0d03000000000000 gotox r3
+AddrSpaceCast bf73010001000000 r3 = addr_space_cast(r7, 0x0, 0x1)
 Exit 9500000000000000 exit
 CallImm 850000002a000000 call 0x2a
 LdImm64 18030000f0debc9a0000000078563412 r3 = 0x123456789abcdef0 ll
@@ -145,6 +148,14 @@ AtomicXor64 db730800a0000000 lock *(u64 *)(r3 + 0x8) ^= r7
 AtomicFetchXor64 db730800a1000000 r7 = atomic_fetch_xor((u64 *)(r3 + 0x8), r7)
 AtomicXchg64 db730800e1000000 r7 = xchg_64(r3 + 0x8, r7)
 AtomicCmpXchg64 db730800f1000000 r0 = cmpxchg_64(r3 + 0x8, r0, r7)
+AtomicLoadAcq8 d373080000010000 w3 = load_acquire((u8 *)(r7 + 0x8))
+AtomicStoreRel8 d373080010010000 store_release((u8 *)(r3 + 0x8), w7)
+AtomicLoadAcq16 cb73080000010000 w3 = load_acquire((u16 *)(r7 + 0x8))
+AtomicStoreRel16 cb73080010010000 store_release((u16 *)(r3 + 0x8), w7)
+AtomicLoadAcq32 c373080000010000 w3 = load_acquire((u32 *)(r7 + 0x8))
+AtomicStoreRel32 c373080010010000 store_release((u32 *)(r3 + 0x8), w7)
+AtomicLoadAcq64 db73080000010000 r3 = load_acquire((u64 *)(r7 + 0x8))
+AtomicStoreRel64 db73080010010000 store_release((u64 *)(r3 + 0x8), r7)
 LdAbsB 300000000c000000 r0 = *(u8 *)skb[0xc]
 LdIndB 5070000000000000 r0 = *(u8 *)skb[r7]
 LdAbsH 280000000c000000 r0 = *(u16 *)skb[0xc]

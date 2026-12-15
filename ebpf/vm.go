@@ -19,6 +19,11 @@ type config struct {
 	maps    []maps.Map
 	helpers *HelperSet
 	kernel  bpf.KernelVersion
+
+	// netOff is the index of the network header in the packet; hasNet says
+	// it is set.
+	netOff int
+	hasNet bool
 }
 
 // Option configures a [VM] created by [New].
@@ -36,10 +41,28 @@ func WithInstructionLimit(n uint64) Option {
 // immediate; with source [PseudoMapValue] it loads a pointer to the value of
 // key 0 of that array map plus the offset in the second slot; the value is
 // looked up once, by [New], so the map's storage for key 0 must not move
-// (it does not for [maps.Array]). Map handles
-// are passed to the map helpers.
+// (it does not for [maps.Array]). For a jump table ([maps.InsnArray]) the
+// pointer is to its entries, 8 bytes each and read-only, as laid out by [New].
+// Map handles are passed to the map helpers.
 func WithMaps(m ...maps.Map) Option {
 	return func(c *config) { c.maps = append([]maps.Map(nil), m...) }
+}
+
+// WithNetworkOffset tells the legacy packet loads where the network header
+// starts in the packet, the index in the bytes that [VM.Run] and
+// [VM.RunContext] take. LD_ABS and LD_IND with an offset from SKF_NET_OFF
+// (-0x100000) up to -1 then read relative to it, as the kernel reads relative
+// to skb_network_offset. Without the option such loads fail like those of a
+// packet with no network header: they end the program with 0. Offsets from
+// SKF_LL_OFF (-0x200000) up to SKF_NET_OFF are relative to the link layer
+// header, the start of the packet, and need no option. A negative off is
+// ignored. See also [github.com/tehmaze/bpf/cbpf.Metadata.NetworkOffset].
+func WithNetworkOffset(off int) Option {
+	return func(c *config) {
+		if off >= 0 {
+			c.netOff, c.hasNet = off, true
+		}
+	}
 }
 
 // WithHelpers sets the helper functions the program may call. The default is
@@ -86,6 +109,9 @@ type VM struct {
 	// name, resolved once by New; such an op's target indexes it. A nil
 	// entry means the map has no value for key 0.
 	vals [][]byte
+
+	// netOff is the network header index, or -1.
+	netOff int
 }
 
 // New compiles a program into a VM.
@@ -97,7 +123,10 @@ func New(insns []Instruction, opts ...Option) (*VM, error) {
 	if err != nil {
 		return nil, err
 	}
-	vm := &VM{ops: ops, limit: cfg.limit, maps: cfg.maps, fns: fns, helpers: cfg.helpers.snapshot()}
+	vm := &VM{ops: ops, limit: cfg.limit, maps: cfg.maps, fns: fns, helpers: cfg.helpers.snapshot(), netOff: -1}
+	if cfg.hasNet {
+		vm.netOff = cfg.netOff
+	}
 	vm.resolveMapValues()
 	return vm, nil
 }
@@ -105,17 +134,41 @@ func New(insns []Instruction, opts ...Option) (*VM, error) {
 // resolveMapValues looks up value 0 of the array map of every PseudoMapValue
 // load once. Verify has established that the map is an array, whose storage
 // is allocated at creation and never moves, so the slice stays valid for the
-// life of the VM and the interpreter can use it without further lookups.
+// life of the VM and the interpreter can use it without further lookups. A
+// jump table has no storage of its own: its entries are laid out once, when
+// the VM is created, like the table of a kernel program that is bound to its
+// map.
 func (vm *VM) resolveMapValues() {
 	var key0 [4]byte
+	tables := map[int32][]byte{}
 	for i := range vm.ops {
 		o := &vm.ops[i]
 		if o.code != uint8(OpLdImm64) || o.src != uint8(PseudoMapValue) {
 			continue
 		}
 		o.target = int32(len(vm.vals))
+		if o.flags&opReadOnly != 0 {
+			b, ok := tables[o.imm]
+			if !ok {
+				b = jumpTableBytes(vm.maps[o.imm].(jumpTable))
+				tables[o.imm] = b
+			}
+			vm.vals = append(vm.vals, b)
+			continue
+		}
 		vm.vals = append(vm.vals, vm.maps[o.imm].Lookup(key0[:]))
 	}
+}
+
+// jumpTableBytes lays out a jump table as the program reads it: one 8-byte
+// little-endian entry per slot, regionInsn<<32 | slot.
+func jumpTableBytes(t jumpTable) []byte {
+	slots := t.Slots()
+	b := make([]byte, 8*len(slots))
+	for i, s := range slots {
+		le.PutUint64(b[8*i:], uint64(regionInsn)<<32|uint64(s))
+	}
+	return b
 }
 
 func newConfig(opts []Option) config {

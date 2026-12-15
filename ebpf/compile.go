@@ -26,7 +26,14 @@ type op struct {
 	// code is the opcode byte.
 	code     uint8
 	dst, src uint8
+
+	// flags is opReadOnly or 0.
+	flags uint8
 }
+
+// opReadOnly marks a map value load whose memory the program must not write:
+// a jump table.
+const opReadOnly = 1
 
 func insnError(pc int, sentinel error, format string, args ...any) error {
 	return &bpf.InstructionError{PC: pc, Err: fmt.Errorf("%w: "+format, append([]any{sentinel}, args...)...)}
@@ -84,6 +91,16 @@ func compile(insns []Instruction, cfg *config) ([]op, []HelperFunc, error) {
 		}
 		var rel int64
 		switch {
+		case o.code == uint8(OpLdImm64) && o.src == uint8(PseudoFunc):
+			t := int64(pc) + 1 + int64(o.imm)
+			if err := checkFuncTarget(ops, pc, t); err != nil {
+				return nil, nil, err
+			}
+			o.target = int32(t)
+			o.imm64 = uint64(regionFunc)<<32 | uint64(t)
+			continue
+		case o.code == uint8(OpGotox):
+			continue
 		case o.code == uint8(OpJA):
 			rel = int64(o.off)
 		case o.code == uint8(OpGotol):
@@ -105,14 +122,44 @@ func compile(insns []Instruction, cfg *config) ([]op, []HelperFunc, error) {
 		o.target = int32(t)
 	}
 	switch Opcode(ops[last].code) {
-	case OpExit, OpJA, OpGotol:
+	case OpExit, OpJA, OpGotol, OpGotox:
 	default:
 		return nil, nil, insnError(last, bpf.ErrInvalidProgram, "program does not end in exit or unconditional jump")
+	}
+	if err := checkJumpTables(ops, cfg); err != nil {
+		return nil, nil, err
 	}
 	return ops, fns, nil
 }
 
-func validAtomic(imm int32) bool {
+// checkFuncTarget checks the target slot t of the function address loaded by
+// the LD_IMM64 at pc. Like the kernel, which makes every such target the
+// start of a subprogram, it must lie in the program, not on the second slot
+// of an LD_IMM64 and not at slot 0 (the main program is not a callback), and
+// the previous instruction must end the function before it: an exit or an
+// unconditional jump.
+func checkFuncTarget(ops []op, pc int, t int64) error {
+	switch {
+	case t <= 0 || t >= int64(len(ops)):
+		return insnError(pc, bpf.ErrInvalidInstruction, "function address %d out of range", t)
+	case ops[t].code == opPlaceholder:
+		return insnError(pc, bpf.ErrInvalidInstruction, "function address %d is inside LD_IMM64", t)
+	}
+	switch Opcode(ops[t-1].code) {
+	case OpExit, OpJA, OpGotol, OpGotox:
+		return nil
+	}
+	return insnError(pc, bpf.ErrInvalidInstruction, "function at %d does not start after an exit or unconditional jump", t)
+}
+
+func validAtomic(size Size, imm int32) bool {
+	switch AtomicOp(imm) {
+	case AtomicLoadAcq, AtomicStoreRel:
+		return true
+	}
+	if size != SizeW && size != SizeDW {
+		return false
+	}
 	switch AtomicOp(imm) {
 	case AtomicAdd, AtomicAdd | AtomicFetch,
 		AtomicOr, AtomicOr | AtomicFetch,
@@ -152,6 +199,11 @@ func checkInsn(pc int, ins Instruction, cfg *config) (op, error) {
 			o.imm64 = ins.Imm64
 			switch ins.Src {
 			case 0:
+			case PseudoFunc:
+				// The target is resolved with the jumps, in compile.
+				if uint32(ins.Imm64>>32) != 0 {
+					return bad("function load with non-zero second immediate %#x", uint32(ins.Imm64>>32))
+				}
 			case PseudoMapFD, PseudoMapValue:
 				if ins.Imm < 0 || int(ins.Imm) >= len(cfg.maps) {
 					return bad("map index %d out of range (%d maps)", ins.Imm, len(cfg.maps))
@@ -165,11 +217,23 @@ func checkInsn(pc int, ins Instruction, cfg *config) (op, error) {
 					break
 				}
 				mp := cfg.maps[ins.Imm]
-				if mp.Type() != maps.TypeArray {
-					return bad("map value load from %v map %d, want array", mp.Type(), ins.Imm)
-				}
-				if hi >= mp.ValueSize() {
-					return bad("map value offset %d outside the %d byte value", hi, mp.ValueSize())
+				switch mp.Type() {
+				case maps.TypeArray:
+					if hi >= mp.ValueSize() {
+						return bad("map value offset %d outside the %d byte value", hi, mp.ValueSize())
+					}
+				case maps.TypeInsnArray:
+					if _, ok := mp.(jumpTable); !ok {
+						return bad("map %d of type insn_array has no jump table", ins.Imm)
+					}
+					// The program sees the jump table as 8-byte entries. As
+					// in the kernel, an offset must address a whole entry.
+					if hi%8 != 0 || hi/8 >= mp.MaxEntries() {
+						return bad("jump table offset %d outside the %d entries", hi, mp.MaxEntries())
+					}
+					o.flags = opReadOnly
+				default:
+					return bad("map value load from %v map %d, want array or insn_array", mp.Type(), ins.Imm)
 				}
 				o.imm64 = uint64(hi)
 			default:
@@ -198,13 +262,19 @@ func checkInsn(pc int, ins Instruction, cfg *config) (op, error) {
 		switch code.Mode() {
 		case ModeMEM:
 		case ModeATOMIC:
-			if code.Size() != SizeW && code.Size() != SizeDW {
-				return bad("atomic of size %d", code.Size().Bytes())
-			}
-			if !validAtomic(ins.Imm) {
+			if !validAtomic(code.Size(), ins.Imm) {
+				if code.Size() != SizeW && code.Size() != SizeDW && validAtomic(SizeW, ins.Imm) {
+					return bad("atomic of size %d", code.Size().Bytes())
+				}
 				return bad("unknown atomic operation %#x", ins.Imm)
 			}
-			if ins.Imm&int32(AtomicFetch) != 0 && AtomicOp(ins.Imm) != AtomicCmpXchg && ins.Src == R10 {
+			switch {
+			case AtomicOp(ins.Imm) == AtomicLoadAcq:
+				if ins.Dst == R10 {
+					return bad("write to r10")
+				}
+			case AtomicOp(ins.Imm) == AtomicStoreRel:
+			case ins.Imm&int32(AtomicFetch) != 0 && AtomicOp(ins.Imm) != AtomicCmpXchg && ins.Src == R10:
 				return bad("write to r10")
 			}
 		default:
@@ -215,7 +285,7 @@ func checkInsn(pc int, ins Instruction, cfg *config) (op, error) {
 			return bad("%s", err)
 		}
 	case ClassJMP, ClassJMP32:
-		if err := checkJump(code); err != "" {
+		if err := checkJump(ins, code); err != "" {
 			return bad("%s", err)
 		}
 		if err := checkCall(pc, ins, code, cfg); err != nil {
@@ -254,6 +324,15 @@ func checkALU(ins Instruction, code Opcode) string {
 			if !is64 || code.Source() != SourceX {
 				return "invalid sign-extending move"
 			}
+		case AddrSpaceCastOff:
+			// BPF_ADDR_SPACE_CAST: 64-bit register move, between address
+			// spaces 1 and 0 only (check_alu_fields in the kernel).
+			if !is64 || code.Source() != SourceX {
+				return "invalid address space cast"
+			}
+			if ins.Imm != 1 && ins.Imm != 1<<16 {
+				return "address space casts only convert between address spaces 1 and 0"
+			}
 		default:
 			return "invalid MOV offset"
 		}
@@ -270,11 +349,20 @@ func checkALU(ins Instruction, code Opcode) string {
 	return ""
 }
 
-func checkJump(code Opcode) string {
+func checkJump(ins Instruction, code Opcode) string {
 	switch code.JumpOp() {
 	case JumpA:
 		if code.Source() != SourceK {
-			return "invalid JA encoding"
+			// gotox: the target is in dst, nothing else is used.
+			if code.Class() != ClassJMP || ins.Src != 0 || ins.Imm != 0 || ins.Off != 0 {
+				return "invalid gotox encoding"
+			}
+		}
+	case JumpCOND:
+		// may_goto: the only conditional pseudo jump. Src selects it and is
+		// 0 (BPF_MAY_GOTO); the offset is the target.
+		if code != OpMayGoto || ins.Dst != 0 || ins.Src != 0 || ins.Imm != 0 {
+			return "invalid may_goto encoding"
 		}
 	case JumpEQ, JumpGT, JumpGE, JumpSET, JumpNE, JumpSGT, JumpSGE, JumpLT, JumpLE, JumpSLT, JumpSLE:
 	case JumpCALL:

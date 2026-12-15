@@ -115,14 +115,67 @@
 // ([github.com/tehmaze/bpf/ebpf/maps.ProgArray]), up to [MaxTailCalls] times
 // per run, sharing the instruction budget and the first stack frame.
 //
+// # Callbacks
+//
+// LD_IMM64 with source [PseudoFunc] loads the address of a subprogram, the
+// argument that bpf_loop, bpf_for_each_map_elem, bpf_timer_set_callback and
+// bpf_find_vma take. A helper calls it through [Call.Callback], which runs
+// the subprogram like a bpf-to-bpf call in a frame of its own. The
+// interpreter implements bpf_loop (helper 181) and bpf_for_each_map_elem
+// (164) in [DefaultHelpers] after the kernel: flags must be 0, the callback
+// returns 0 to continue and non-zero to stop, and nr_loops is at most 1<<23.
+// The callbacks of the timer and find_vma helpers are not run, since there are
+// no timers or address spaces here, but a helper of your own can run them the
+// same way. The address is a value of the region that is never mapped, so a
+// program cannot read or write through it.
+//
+// # Bounded loops and jump tables
+//
+// may_goto (BPF_JCOND) jumps to its target when the hidden counter of the
+// frame is exhausted and otherwise decrements it. As in the kernel, which
+// keeps the counter in an extra stack slot that the subprogram's prologue
+// sets, every frame starts with BPF_MAX_LOOPS (8M) passes, a called function
+// and a tail-called program included. The kernel's timed variant, which the
+// JITs use and which refills the counter until a quarter second has passed,
+// is not modelled.
+//
+// gotox jumps to the instruction a register names, which must come from a
+// jump table: a map of type [github.com/tehmaze/bpf/ebpf/maps.TypeInsnArray]
+// ([github.com/tehmaze/bpf/ebpf/maps.InsnArray]) given with
+// [WithMaps]. A map value load of such a map gives a read-only pointer to its
+// entries, 8 bytes each, and a 64-bit load of an entry gives the value that
+// gotox takes. [Verify] checks that the register holds an entry, with a small
+// flow analysis that follows the load, additions to the pointer and register
+// copies and nothing else (a spilled entry is rejected where the kernel's
+// verifier would accept it), and that every entry is an instruction of the
+// program.
+//
+// # Other instructions
+//
+// Load-acquire and store-release (BPF_ATOMIC with BPF_LOAD_ACQ and
+// BPF_STORE_REL, of 8 to 64 bits) are plain loads and stores of that width,
+// the load zero-extended; a run is single-threaded, and map values are
+// accessed under the lock of the other atomics. addr_space_cast is "wD = wS"
+// in both directions, which is what the kernel does for an arena at address 0;
+// there are no arena maps, so nothing can be dereferenced through the result.
+//
+// The legacy packet loads also read relative to a header. An offset from
+// SKF_LL_OFF (-0x200000) up to SKF_NET_OFF (-0x100000) is relative to the
+// start of the packet. An offset from SKF_NET_OFF up to -1 is relative to the
+// network header, whose index [WithNetworkOffset] gives; without it the load
+// fails like that of a packet with no network header and ends the program with
+// 0. Package [github.com/tehmaze/bpf/cbpf] does the same with its Metadata.
+//
 // # What Verify does and does not do
 //
 // [Verify] is structural, modelled on check_cfg, check_ld_imm and
 // check_helper_call in kernel/bpf/verifier.c. It rejects empty or over-long
 // programs, unknown opcodes, nonzero reserved fields, writes to r10, jumps
 // and calls outside the program or into the second slot of an LD_IMM64, a
-// missing final EXIT or jump, unregistered helper IDs, and pseudo map loads
-// that name no configured map. It does no type, range or reachability
+// missing final EXIT or jump, unregistered helper IDs, pseudo map loads
+// that name no configured map, function addresses that are not the start of
+// a subprogram, and gotox through a register that holds no jump table entry.
+// It does no type, range or reachability
 // tracking, and it accepts loops. The run-time checks described above and the
 // instruction limit provide safety: a program that Verify accepts can still
 // fail at run time, but it cannot read or write outside the regions it was
@@ -133,8 +186,9 @@
 // [WithKernel] makes [Verify] and [New] reject instructions and helpers that
 // a given kernel release does not have, so a program can be checked against
 // the oldest kernel it must run on: the jump, atomic and sign-extension
-// additions, bpf-to-bpf and kfunc calls, map-value loads and every helper ID
-// are dated from the Linux sources (testdata/kernel). Errors wrap
+// additions, bpf-to-bpf and kfunc calls, function addresses, map-value loads,
+// may_goto, address space casts, load-acquire and store-release, gotox and
+// every helper ID are dated from the Linux sources (testdata/kernel), up to 7.3. Errors wrap
 // [ErrUnsupportedByKernel]. The oldest kernel covered is 4.19, and the zero
 // [bpf.KernelVersion] means the latest kernel, with no restriction.
 //

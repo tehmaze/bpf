@@ -136,11 +136,17 @@ func (i Instruction) formatSTX() (string, bool) {
 
 func (i Instruction) formatAtomic() (string, bool) {
 	sz := i.Op.Size()
+	bits := sizeBits[sz]
+	src := vreg(i.Src, sz)
+	switch AtomicOp(i.Imm) {
+	case AtomicLoadAcq:
+		return fmt.Sprintf("%s = load_acquire((u%s *)%s)", vreg(i.Dst, sz), bits, mem(i.Src, i.Off)), true
+	case AtomicStoreRel:
+		return fmt.Sprintf("store_release((u%s *)%s, %s)", bits, mem(i.Dst, i.Off), src), true
+	}
 	if sz != SizeW && sz != SizeDW {
 		return "", false
 	}
-	bits := sizeBits[sz]
-	src := vreg(i.Src, sz)
 	switch op := AtomicOp(i.Imm); op {
 	case AtomicAdd, AtomicOr, AtomicAnd, AtomicXor:
 		sym := map[AtomicOp]string{AtomicAdd: "+=", AtomicOr: "|=", AtomicAnd: "&=", AtomicXor: "^="}[op]
@@ -208,6 +214,9 @@ func (i Instruction) formatALU() (string, bool) {
 	if !ok {
 		return "", false
 	}
+	if op == ALUMov && is64 && i.Off == AddrSpaceCastOff && i.Op.Source() == SourceX {
+		return fmt.Sprintf("%s = addr_space_cast(%s, %s, %s)", i.Dst, i.Src, hex(int64(uint16(uint32(i.Imm)>>16))), hex(int64(uint16(i.Imm)))), true
+	}
 	signed := i.Off == 1 && (op == ALUDiv || op == ALUMod)
 	if signed {
 		sym = "s" + sym
@@ -240,6 +249,9 @@ func (i Instruction) formatJump() (string, bool) {
 	switch op {
 	case JumpA:
 		if i.Op.Source() != SourceK {
+			if is64 {
+				return "gotox " + i.Dst.String(), true
+			}
 			return "", false
 		}
 		if is64 {
@@ -256,6 +268,11 @@ func (i Instruction) formatJump() (string, bool) {
 			return "", false
 		}
 		return "exit", true
+	case JumpCOND:
+		if !is64 || i.Op.Source() != SourceK {
+			return "", false
+		}
+		return "may_goto " + shex(int64(i.Off)), true
 	}
 	sym, ok := jumpSym[op]
 	if !ok {

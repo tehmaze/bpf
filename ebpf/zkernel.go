@@ -5,7 +5,7 @@ package ebpf
 import "github.com/tehmaze/bpf"
 
 // helperTable lists the kernel helpers by ID with the kernel that introduced
-// each (enum bpf_func_id), at most 6.12.
+// each (enum bpf_func_id), at most 7.3.
 var helperTable = [...]helperInfo{
 	{1, "map_lookup_elem", bpf.KernelVersion{Major: 4, Minor: 19}},
 	{2, "map_update_elem", bpf.KernelVersion{Major: 4, Minor: 19}},
@@ -238,6 +238,11 @@ const (
 	featMovsx
 	featBswap
 	featGotol
+	featLdimm64Func
+	featMayGoto
+	featAddrSpaceCast
+	featAtomicLoadStore
+	featGotox
 	numFeatures
 )
 
@@ -261,4 +266,9 @@ var featureTable = [numFeatures]struct {
 	featMovsx:           {"movsx", bpf.KernelVersion{Major: 6, Minor: 6}},
 	featBswap:           {"bswap", bpf.KernelVersion{Major: 6, Minor: 6}},
 	featGotol:           {"gotol", bpf.KernelVersion{Major: 6, Minor: 6}},
+	featLdimm64Func:     {"ldimm64_func", bpf.KernelVersion{Major: 5, Minor: 13}},
+	featMayGoto:         {"may_goto", bpf.KernelVersion{Major: 6, Minor: 9}},
+	featAddrSpaceCast:   {"addr_space_cast", bpf.KernelVersion{Major: 6, Minor: 9}},
+	featAtomicLoadStore: {"atomic_load_store", bpf.KernelVersion{Major: 6, Minor: 15}},
+	featGotox:           {"gotox", bpf.KernelVersion{Major: 6, Minor: 19}},
 }

@@ -64,11 +64,18 @@ func FuzzVerify(f *testing.F) {
 	f.Add(insnBytes(ldMapValue(R1, 0, 0), exit()), true, uint16(3))
 	f.Add(insnBytes(atomicOp(SizeDW, AtomicXchg, R10, R1, -8), exit()), false, uint16(20))
 	f.Add(insnBytes(callH(HelperKtimeGetNS), exit()), false, uint16(255))
+	f.Add(insnBytes(MayGoto(1), movK(R0, 1), exit()), false, uint16(0))
+	f.Add(insnBytes(AtomicLoadAcq8(R1, R10, -1), AtomicStoreRel64(R10, R1, -8), exit()), false, uint16(30))
+	f.Add(insnBytes(AddrSpaceCast(R1, R2, 0, 1), exit()), false, uint16(40))
+	f.Add(insnBytes(LdFunc(R2, 3), movK(R0, 0), exit(), movK(R0, 1), exit()), false, uint16(50))
+	f.Add(insnBytes(callH(HelperLoop), exit()), false, uint16(0))
+	// A jump table at slot 4 and 6 of a gotox program, with the maps of the run.
+	f.Add(insnBytes(ldMapValue(R0, 3, 0), LdxDW(R0, R0, 0), Gotox(R0), movK(R0, 0), exit(), movK(R0, 1), exit()), true, uint16(0))
 	f.Fuzz(func(t *testing.T, data []byte, withMaps bool, kv uint16) {
 		insns := insnsFromBytes(data)
 		var opts []Option
 		if withMaps {
-			opts = append(opts, WithMaps(maps.NewArray(16, 2), maps.NewHash(4, 8, 4), maps.NewProgArray(2)))
+			opts = append(opts, WithMaps(maps.NewArray(16, 2), maps.NewHash(4, 8, 4), maps.NewProgArray(2), maps.NewInsnArray(4, 6)))
 		}
 		err := Verify(insns, opts...)
 		fuzzKernelMonotonic(t, insns, opts, kv)

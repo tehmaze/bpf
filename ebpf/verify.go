@@ -21,7 +21,13 @@ const MaxInstructions = 1_000_000
 //   - the last instruction is EXIT or an unconditional jump;
 //   - helper IDs are registered in the helper set;
 //   - LD_IMM64 pseudo map loads name a configured map, and a map-value load
-//     names an array map and an offset below its value size;
+//     names an array map and an offset below its value size, or a jump table
+//     and the offset of one of its entries;
+//   - a function address (LD_IMM64 with source [PseudoFunc]) points at the
+//     start of a subprogram: after an exit or unconditional jump, not at the
+//     first instruction;
+//   - gotox jumps through a register that holds a jump table entry, and every
+//     entry is an instruction of the program;
 //   - with [WithKernel], nothing is used that the kernel lacks (see
 //     [ErrUnsupportedByKernel]).
 //

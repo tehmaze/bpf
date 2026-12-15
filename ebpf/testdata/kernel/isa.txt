@@ -12,3 +12,8 @@ sdiv 6.6 verifier.c check_alu_op: off 1 on DIV/MOD (signed) absent at v6.5, pres
 movsx 6.6 verifier.c check_alu_op: sign-extending MOV absent at v6.5, present at v6.6
 bswap 6.6 verifier.c check_alu_op: BPF_END in BPF_ALU64 absent at v6.5, present at v6.6
 gotol 6.6 verifier.c check_cfg: BPF_JMP32|BPF_JA absent at v6.5, present at v6.6
+ldimm64_func 5.13 uapi bpf.h: first tag defining BPF_PSEUDO_FUNC; verifier.c check_ld_imm resolves it to PTR_TO_FUNC
+may_goto 6.9 uapi bpf.h: first tag defining BPF_JCOND
+addr_space_cast 6.9 uapi bpf.h: first tag with the BPF_ADDR_SPACE_CAST enumerator, the MOV offset 1
+atomic_load_store 6.15 uapi bpf.h: first tag defining BPF_LOAD_ACQ and BPF_STORE_REL
+gotox 6.19 verifier.c check_indirect_jump: the first tag that has it; the instruction arrives with the BPF_MAP_TYPE_INSN_ARRAY jump tables

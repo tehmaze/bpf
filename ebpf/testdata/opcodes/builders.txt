@@ -107,6 +107,9 @@ Jsle32Imm	if w3 s<= -7 goto +5
 Jsle32Reg	if w3 s<= w7 goto -3
 JA	goto +5
 Gotol	gotol -300
+MayGoto	may_goto +5
+Gotox	gotox r3
+AddrSpaceCast	r3 = addr_space_cast(r7, 0, 1)
 Exit	exit
 CallImm	call 42
 LdImm64	r3 = 0x123456789abcdef0 ll
@@ -145,6 +148,14 @@ AtomicXor64	lock *(u64 *)(r3 + 8) ^= r7
 AtomicFetchXor64	r7 = atomic_fetch_xor((u64 *)(r3 + 8), r7)
 AtomicXchg64	r7 = xchg_64(r3 + 8, r7)
 AtomicCmpXchg64	r0 = cmpxchg_64(r3 + 8, r0, r7)
+AtomicLoadAcq8	w3 = load_acquire((u8 *)(r7 + 8))
+AtomicStoreRel8	store_release((u8 *)(r3 + 8), w7)
+AtomicLoadAcq16	w3 = load_acquire((u16 *)(r7 + 8))
+AtomicStoreRel16	store_release((u16 *)(r3 + 8), w7)
+AtomicLoadAcq32	w3 = load_acquire((u32 *)(r7 + 8))
+AtomicStoreRel32	store_release((u32 *)(r3 + 8), w7)
+AtomicLoadAcq64	r3 = load_acquire((u64 *)(r7 + 8))
+AtomicStoreRel64	store_release((u64 *)(r3 + 8), r7)
 LdAbsB	r0 = *(u8 *)skb[12]
 LdIndB	r0 = *(u8 *)skb[r7]
 LdAbsH	r0 = *(u16 *)skb[12]

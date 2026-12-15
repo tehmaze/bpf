@@ -1,6 +1,7 @@
 package ebpf
 
 import (
+	"errors"
 	"math"
 	"math/bits"
 
@@ -14,17 +15,28 @@ var sizeBytes = [4]uint64{4, 2, 1, 8}
 // set up. Semantics follow RFC 9669 and Linux kernel/bpf/core.c
 // (___bpf_prog_run); the places where they differ are documented inline.
 func (vm *VM) exec(m *machine) (uint64, error) {
-	ops := vm.ops
 	m.vm = vm
-	r := &m.regs
-	budget := vm.limit
-	if budget == 0 {
-		budget = math.MaxUint64
+	m.budget = vm.limit
+	if m.budget == 0 {
+		m.budget = math.MaxUint64
 	}
-	frameIdx := 0
+	m.frame = 0
 	m.enterFrame(0)
-	r[10] = stackPtr(0)
-	pc := 0
+	m.regs[10] = stackPtr(0)
+	return m.loop(0, 0)
+}
+
+// loop runs the instructions from pc, which is in the frame base, until that
+// frame executes EXIT, and returns r0. The outermost call, with base 0,
+// ends the program. A helper that calls back into the program (see
+// [Call.Callback]) starts another loop one frame deeper, which shares the
+// registers, the frames and the instruction budget.
+func (m *machine) loop(pc, base int) (uint64, error) {
+	vm := m.vm
+	ops := vm.ops
+	r := &m.regs
+	budget := m.budget
+	frameIdx := base
 	for {
 		if uint(pc) >= uint(len(ops)) {
 			return 0, pcError(pc, bpf.ErrInvalidProgram, "execution left the program")
@@ -92,6 +104,15 @@ func (vm *VM) exec(m *machine) (uint64, error) {
 					d = uint64(int64(int16(s)))
 				case 32:
 					d = uint64(int64(int32(s)))
+				case AddrSpaceCastOff:
+					// addr_space_cast. Imm 1 (from as(1) to as(0)): the
+					// kernel's fixups make it the 32-bit move "wD = wS"; the
+					// arena base is added by the memory accesses. Imm 1<<16
+					// (from as(0) to as(1)): the x86 JIT puts the upper half
+					// of the arena's user address on the low 32 bits and
+					// keeps a zero low half as NULL. There is no arena here,
+					// so that upper half is 0 and both are "wD = wS".
+					d = uint64(uint32(s))
 				default:
 					d = s
 				}
@@ -216,8 +237,17 @@ func (vm *VM) exec(m *machine) (uint64, error) {
 					}
 					c := &m.call
 					c.R1, c.R2, c.R3, c.R4, c.R5 = r[1], r[2], r[3], r[4], r[5]
+					m.budget, m.frame = budget, frameIdx
 					ret, err := fn(c)
+					budget = m.budget
+					if m.halted {
+						return m.haltVal, nil
+					}
 					if err != nil {
+						var ie *bpf.InstructionError
+						if errors.As(err, &ie) {
+							return 0, err // a failure inside a callback keeps its own PC
+						}
 						return 0, &bpf.InstructionError{PC: pc, Err: err}
 					}
 					r[0] = ret
@@ -225,8 +255,13 @@ func (vm *VM) exec(m *machine) (uint64, error) {
 					r[1], r[2], r[3], r[4], r[5] = 0, 0, 0, 0, 0
 					switch c.act {
 					case actExit:
+						m.halted, m.haltVal = true, c.exitVal
 						return c.exitVal, nil
 					case actTail:
+						if base != 0 {
+							return 0, pcError(pc, bpf.ErrInvalidProgram, "tail call from a callback")
+						}
+						m.loops[0] = maxMayGoto
 						for frameIdx > 0 {
 							m.leaveFrame(frameIdx)
 							frameIdx--
@@ -253,8 +288,31 @@ func (vm *VM) exec(m *machine) (uint64, error) {
 				r[10] = stackPtr(frameIdx)
 				pc = int(o.target)
 				continue
+			case uint8(OpGotox):
+				// The register holds a jump table entry, regionInsn<<32 |
+				// slot. A program that Verify accepted only has such values
+				// from a table, but a helper or a store could have changed
+				// the register, so it is checked.
+				v := r[o.dst&15]
+				if v>>32 != regionInsn || uint64(uint32(v)) >= uint64(len(ops)) || ops[uint32(v)].code == opPlaceholder {
+					return 0, pcError(pc, bpf.ErrInvalidProgram, "gotox to %#x, not an instruction", v)
+				}
+				pc = int(uint32(v))
+				continue
+			case uint8(OpMayGoto):
+				// Kernel: the verifier rewrites it to "if counter == 0 goto
+				// off; counter--" on a hidden slot of the frame's stack,
+				// which the frame sets to BPF_MAX_LOOPS when it starts.
+				if m.loops[frameIdx] == 0 {
+					pc = int(o.target)
+				} else {
+					m.loops[frameIdx]--
+					pc++
+				}
+				continue
 			case uint8(OpExit):
-				if frameIdx == 0 {
+				if frameIdx == base {
+					m.budget = budget
 					return r[0], nil
 				}
 				m.leaveFrame(frameIdx)
@@ -342,8 +400,21 @@ func (vm *VM) exec(m *machine) (uint64, error) {
 
 		case ClassST, ClassSTX:
 			n := sizeBytes[o.code>>3&3]
+			atomic := Mode(o.code&0xe0) == ModeATOMIC
+			if atomic && AtomicOp(o.imm) == AtomicLoadAcq {
+				// dst = zero-extended *(src + off); the source register is
+				// the pointer here, unlike the read-modify-write forms.
+				addr := r[o.src&15] + uint64(int64(o.off))
+				v, ok := m.loadAcquire(addr, n)
+				if !ok {
+					return 0, pcError(pc, bpf.ErrOutOfBounds, "load-acquire of %d bytes at %#x", n, addr)
+				}
+				r[o.dst&15] = v
+				pc++
+				continue
+			}
 			addr := r[o.dst&15] + uint64(int64(o.off))
-			if Mode(o.code&0xe0) == ModeATOMIC {
+			if atomic && AtomicOp(o.imm) != AtomicStoreRel {
 				if !m.atomic(r, o, addr) {
 					return 0, pcError(pc, bpf.ErrOutOfBounds, "atomic of %d bytes at %#x", n, addr)
 				}
@@ -358,15 +429,16 @@ func (vm *VM) exec(m *machine) (uint64, error) {
 			if Class(o.code&7) == ClassSTX {
 				v = r[o.src&15]
 			}
-			switch n {
-			case 1:
-				b[0] = byte(v)
-			case 2:
-				le.PutUint16(b, uint16(v))
-			case 4:
-				le.PutUint32(b, uint32(v))
-			default:
-				le.PutUint64(b, v)
+			// A store-release is a plain store here: a run is
+			// single-threaded, so only the width matters. Memory that other
+			// runs can reach, a map value, is written under the lock of the
+			// atomics.
+			if atomic && m.regions[addr>>32].shared {
+				atomicMu.Lock()
+				putUint(b, n, v)
+				atomicMu.Unlock()
+			} else {
+				putUint(b, n, v)
 			}
 			pc++
 
@@ -379,7 +451,7 @@ func (vm *VM) exec(m *machine) (uint64, error) {
 					if buf == nil {
 						return 0, pcError(pc, bpf.ErrInvalidProgram, "map %d has no value for key 0", o.imm)
 					}
-					p, err := m.mapValue(buf)
+					p, err := m.mapRegion(buf, o.flags&opReadOnly == 0)
 					if err != nil {
 						return 0, &bpf.InstructionError{PC: pc, Err: err}
 					}
@@ -392,18 +464,19 @@ func (vm *VM) exec(m *machine) (uint64, error) {
 			}
 			// Legacy packet access (kernel: LD_ABS/LD_IND). The offset is
 			// a 32-bit int: imm, plus the low 32 bits of src for IND. Network
-			// byte order. A negative offset or one past the packet ends the
-			// whole program with r0 = 0. Like the kernel, r1-r5 are
-			// scratched (zeroed here); there is no implicit r6 context since
-			// the packet region is passed separately.
-			off := int64(o.imm)
+			// byte order. A negative offset is relative to a header (see
+			// packetIndex); one that misses the packet ends the whole
+			// program with r0 = 0. Like the kernel, r1-r5 are scratched
+			// (zeroed here); there is no implicit r6 context since the
+			// packet region is passed separately.
+			off := o.imm
 			if Mode(o.code&0xe0) == ModeIND {
-				off = int64(o.imm + int32(uint32(r[o.src&15])))
+				off = o.imm + int32(uint32(r[o.src&15]))
 			}
 			n := sizeBytes[o.code>>3&3]
 			var pkt []byte
-			if off >= 0 {
-				pkt = m.slice(uint64(regionPacket)<<32|uint64(off), n, false)
+			if idx := vm.packetIndex(off); idx >= 0 {
+				pkt = m.slice(uint64(regionPacket)<<32|uint64(idx), n, false)
 			}
 			if pkt == nil {
 				return 0, nil
@@ -422,6 +495,72 @@ func (vm *VM) exec(m *machine) (uint64, error) {
 			pc++
 		}
 	}
+}
+
+// Offsets of the legacy packet loads that are relative to a header
+// (SKF_LL_OFF and SKF_NET_OFF in include/uapi/linux/filter.h).
+const (
+	skfNetOff = -0x100000
+	skfLLOff  = -0x200000
+)
+
+// packetIndex converts the offset of LD_ABS or LD_IND to an index into the
+// packet, or -1 if it addresses nothing. This is the kernel's
+// bpf_skb_load_helper_convert_offset: a non-negative offset is the index; one
+// from SKF_NET_OFF up to -1 is relative to the network header and fails if no
+// network offset was given (see [WithNetworkOffset]); one from SKF_LL_OFF up
+// to SKF_NET_OFF is relative to the link layer header, the start of the
+// packet; anything lower fails.
+func (vm *VM) packetIndex(off int32) int64 {
+	switch {
+	case off >= 0:
+		return int64(off)
+	case off >= skfNetOff:
+		if vm.netOff < 0 {
+			return -1
+		}
+		return int64(off) - skfNetOff + int64(vm.netOff)
+	case off >= skfLLOff:
+		return int64(off) - skfLLOff
+	}
+	return -1
+}
+
+// putUint stores the low n bytes of v, little endian, in b.
+func putUint(b []byte, n, v uint64) {
+	switch n {
+	case 1:
+		b[0] = byte(v)
+	case 2:
+		le.PutUint16(b, uint16(v))
+	case 4:
+		le.PutUint32(b, uint32(v))
+	default:
+		le.PutUint64(b, v)
+	}
+}
+
+// loadAcquire reads the n bytes at addr, zero-extended. It reports whether
+// the access was valid. Like the atomics, a read of memory that other runs
+// can reach is done under their lock.
+func (m *machine) loadAcquire(addr, n uint64) (uint64, bool) {
+	b := m.slice(addr, n, false)
+	if b == nil {
+		return 0, false
+	}
+	if m.regions[addr>>32].shared {
+		atomicMu.Lock()
+		defer atomicMu.Unlock()
+	}
+	switch n {
+	case 1:
+		return uint64(b[0]), true
+	case 2:
+		return uint64(le.Uint16(b)), true
+	case 4:
+		return uint64(le.Uint32(b)), true
+	}
+	return le.Uint64(b), true
 }
 
 // atomic executes STX|ATOMIC at addr. Kernel: ___bpf_prog_run STX_ATOMIC_W/DW.

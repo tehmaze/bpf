@@ -78,6 +78,10 @@ func jmp32X(op JumpOp, dst, src Register, off int16) Instruction {
 	return Instruction{Op: Opcode(ClassJMP32) | Opcode(op) | Opcode(SourceX), Dst: dst, Src: src, Off: off}
 }
 
+// ldFunc is the LD_IMM64 that loads the address of the function rel slots after
+// the next instruction.
+func ldFunc(dst Register, rel int32) Instruction { return LdFunc(dst, rel) }
+
 func ja(off int16) Instruction    { return Instruction{Op: OpJA, Off: off} }
 func gotol(imm int32) Instruction { return Instruction{Op: OpGotol, Imm: imm} }
 func call(rel int32) Instruction  { return Instruction{Op: OpCall, Src: CallPseudo, Imm: rel} }

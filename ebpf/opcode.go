@@ -207,6 +207,10 @@ const (
 
 	// JumpSLE jumps if dst <= src (signed).
 	JumpSLE JumpOp = 0xd0
+
+	// JumpCOND is BPF_JCOND, the conditional pseudo jumps: with Src 0 it is
+	// may_goto. JMP class only.
+	JumpCOND JumpOp = 0xe0
 )
 
 // Commonly used complete opcodes.
@@ -287,7 +291,19 @@ const (
 	// AtomicCmpXchg compares R0 with *(dst + off) and stores src on a match;
 	// R0 receives the old value.
 	AtomicCmpXchg AtomicOp = 0xf0 | AtomicFetch
+
+	// AtomicLoadAcq is the load-acquire dst = *(src + off), of any size.
+	AtomicLoadAcq AtomicOp = 0x100
+
+	// AtomicStoreRel is the store-release *(dst + off) = src, of any size.
+	AtomicStoreRel AtomicOp = 0x110
 )
+
+// AddrSpaceCastOff is the Off field of a MOV from a register that makes it an
+// address space cast (BPF_ADDR_SPACE_CAST). Imm then holds the destination
+// address space in its upper and the source address space in its lower 16
+// bits; only 0 and 1 are defined.
+const AddrSpaceCastOff int16 = 1
 
 // Class returns the instruction class.
 func (o Opcode) Class() Class { return Class(o & 0x07) }

@@ -200,8 +200,18 @@ func build() []group {
 		}
 	}
 
+	jmp = append(jmp,
+		entry{"OpMayGoto", comp("ClassJMP", "JumpCOND", ""), `"may_goto +off": jump if the hidden loop counter of the frame is exhausted, else decrement it.`, "may_goto +1"},
+		entry{"OpGotox", comp("ClassJMP", "JumpA", "SourceX"), `"gotox rD": jump to the instruction whose address is in dst, a pointer loaded from a jump table map.`, "gotox r1"},
+	)
+
 	addB("JA", "OpJA", "off int16", "Off: off", `the unconditional jump "goto +off" ([OpJA]); off is in 8-byte slots.`, "5", "goto +5")
 	addB("Gotol", "OpGotol", "off int32", "Imm: off", `the unconditional long jump "gotol +off" ([OpGotol]); off is in 8-byte slots.`, "-300", "gotol -300")
+	addB("MayGoto", "OpMayGoto", "off int16", "Off: off", `the bounded-loop escape "may_goto +off" ([OpMayGoto]); off is in 8-byte slots.`, "5", "may_goto +5")
+	addB("Gotox", "OpGotox", "dst Register", "Dst: dst", `the indirect jump "gotox rD" ([OpGotox]) to the instruction whose address dst holds.`, "ebpf.R3", "gotox r3")
+	addB("AddrSpaceCast", "OpMov64Reg", "dst, src Register, dstSpace, srcSpace uint16", "Dst: dst, Src: src, Off: AddrSpaceCastOff, Imm: int32(uint32(dstSpace)<<16 | uint32(srcSpace))",
+		`the address space cast "rD = addr_space_cast(rS, dstSpace, srcSpace)" ([OpMov64Reg] with Off [AddrSpaceCastOff]). Only the spaces 0 and 1 are defined.`,
+		"ebpf.R3, ebpf.R7, 0, 1", "r3 = addr_space_cast(r7, 0, 1)")
 	addB("Exit", "OpExit", "", "", `the instruction "exit" ([OpExit]).`, "", "exit")
 	addB("CallImm", "OpCall", "helper int32", "Imm: helper", `a call of the kernel helper with ID helper ([OpCall] with Src [CallHelper]).`, "42", "call 42")
 	blds = append(blds, bld{name: "CallRel", op: "OpCall", params: "off int32", body: "Src: CallPseudo, Imm: off",
@@ -216,6 +226,11 @@ func build() []group {
 		body: "Dst: dst, Src: PseudoMapValue, Imm: mapIndex, Imm64: uint64(off)<<32 | uint64(uint32(mapIndex))",
 		doc:  `the 16-byte load of the address of the value of map mapIndex at byte offset off ([OpLdImm64] with Src [PseudoMapValue]). The offset travels in the second slot's immediate.`,
 		args: "ebpf.R3, 2, 16", noLLVM: true})
+
+	blds = append(blds, bld{name: "LdFunc", op: "OpLdImm64", params: "dst Register, off int32",
+		body: "Dst: dst, Src: PseudoFunc, Imm: off, Imm64: uint64(uint32(off))",
+		doc:  `the 16-byte load of the address of the function off 8-byte slots after the next instruction ([OpLdImm64] with Src [PseudoFunc]), the callback argument of helpers such as bpf_loop.`,
+		args: "ebpf.R3, 5", noLLVM: true})
 
 	for _, s := range sizes {
 		_, a := ldxAsm(s)
@@ -264,6 +279,18 @@ func build() []group {
 			fmt.Sprintf(`the atomic compare-and-exchange of r0 with the memory at rD + off, storing rS on a match ([OpAtomic%s] with [AtomicCmpXchg]).`, s.name),
 			"ebpf.R3, ebpf.R7, 8", fmt.Sprintf("%s0 = %s(r3 + 8, %s0, %s7)", rg, cc, rg, rg))
 	}
+	for _, s := range sizes {
+		rg := "r"
+		if s.name != "DW" {
+			rg = "w"
+		}
+		addB("AtomicLoadAcq"+s.bits, "OpAtomic"+s.name, "dst, src Register, off int16", "Dst: dst, Src: src, Off: off, Imm: int32(AtomicLoadAcq)",
+			fmt.Sprintf(`the load-acquire "rD = load_acquire((u%s *)(rS + off))" ([OpAtomic%s] with [AtomicLoadAcq]); the value is zero-extended.`, s.bits, s.name),
+			"ebpf.R3, ebpf.R7, 8", fmt.Sprintf("%s3 = load_acquire((u%s *)(r7 + 8))", rg, s.bits))
+		addB("AtomicStoreRel"+s.bits, "OpAtomic"+s.name, "dst, src Register, off int16", "Dst: dst, Src: src, Off: off, Imm: int32(AtomicStoreRel)",
+			fmt.Sprintf(`the store-release "store_release((u%s *)(rD + off), rS)" ([OpAtomic%s] with [AtomicStoreRel]).`, s.bits, s.name),
+			"ebpf.R3, ebpf.R7, 8", fmt.Sprintf("store_release((u%s *)(r3 + 8), %s7)", s.bits, rg))
+	}
 	for _, s := range sizes[:3] {
 		addB("LdAbs"+s.name, "OpLdAbs"+s.name, "imm int32", "Imm: imm",
 			fmt.Sprintf(`the legacy packet load "r0 = *(u%s *)skb[imm]" ([OpLdAbs%s]).`, s.bits, s.name), "12", fmt.Sprintf("r0 = *(u%s *)skb[12]", s.bits))
@@ -290,9 +317,15 @@ func build() []group {
 		mem = append(mem, entry{"OpStx" + s.name, comp("ClassSTX", "ModeMEM", s.konst),
 			fmt.Sprintf(`"*(u%s *)(rD + off) = rS", a store of a register.`, s.bits), stxA(s)})
 	}
+	for _, s := range sizes[:2] {
+		mem = append(mem, entry{"OpAtomic" + s.name, comp("ClassSTX", "ModeATOMIC", s.konst),
+			fmt.Sprintf(`"w1 = load_acquire((u%s *)(rS + off))" and "store_release((u%s *)(rD + off), rS)". `+
+				"Only the [AtomicLoadAcq] and [AtomicStoreRel] operations in Imm exist at this size.", s.bits, s.bits),
+			fmt.Sprintf("w1 = load_acquire((u%s *)(r2 + 0))", s.bits)})
+	}
 	for _, s := range sizes[2:] {
 		mem = append(mem, entry{"OpAtomic" + s.name, comp("ClassSTX", "ModeATOMIC", s.konst),
-			fmt.Sprintf(`"lock *(u%s *)(rD + off) += rS" and the other atomic read-modify-write forms. `+
+			fmt.Sprintf(`"lock *(u%s *)(rD + off) += rS" and the other atomic read-modify-write forms, and the load-acquire and store-release. `+
 				"The operation is the [AtomicOp] in Imm.", s.bits), atomicAsm(s)})
 	}
 	for _, s := range sizes[:3] {

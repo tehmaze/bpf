@@ -2,6 +2,7 @@ package ebpf
 
 import (
 	"io"
+	"iter"
 	"math/rand/v2"
 	"strconv"
 	"sync"
@@ -71,6 +72,8 @@ var defaultHelpers = DefaultHelpers()
 //	 8 bpf_get_smp_processor_id  always 0
 //	12 bpf_tail_call         see below
 //	14 bpf_get_current_pid_tgid  always 0
+//	164 bpf_for_each_map_elem  calls a subprogram for each element
+//	181 bpf_loop             calls a subprogram nr_loops times
 //
 // The map helpers take a map handle (LD_IMM64 with [PseudoMapFD], see
 // [WithMaps]) and pointers to key and value memory of the sizes the map
@@ -89,6 +92,18 @@ var defaultHelpers = DefaultHelpers()
 // continues with the next instruction, r0 holding -ENOENT (empty slot or
 // index out of range), -E2BIG (limit reached) or -EINVAL (entry is not a
 // *[VM]).
+//
+// bpf_loop and bpf_for_each_map_elem take the address of a subprogram, loaded
+// by LD_IMM64 with source [PseudoFunc], and call it through [Call.Callback],
+// as kernel/bpf/bpf_iter.c and arraymap.c do. bpf_loop(nr_loops, fn, ctx,
+// flags) fails with -EINVAL for non-zero flags and -E2BIG above 1<<23
+// iterations; otherwise it calls fn(i, ctx) for i from 0 and stops when fn
+// returns non-zero, returning the number of calls made. bpf_for_each_map_elem
+// (map, fn, ctx, flags) calls fn(map, &key, &value, ctx) for each element of
+// an array or hash map, in key order, and stops when fn returns non-zero; it
+// returns the number of calls made, -EINVAL for non-zero flags, and -ENOTSUP
+// for any other map. The key is read-only memory and the value is the map's
+// own storage.
 func DefaultHelpers(opts ...HelperOption) *HelperSet {
 	cfg := helperConfig{
 		clock: func() uint64 { return uint64(time.Since(epoch)) },
@@ -110,6 +125,8 @@ func DefaultHelpers(opts ...HelperOption) *HelperSet {
 	h.Register(HelperGetSMPProcessorID, func(*Call) (uint64, error) { return 0, nil })
 	h.Register(HelperTailCall, helperTailCall)
 	h.Register(HelperGetCurrentPidTgid, func(*Call) (uint64, error) { return 0, nil })
+	h.Register(HelperForEachMapElem, helperForEachMapElem)
+	h.Register(HelperLoop, helperLoop)
 	return h
 }
 
@@ -181,6 +198,74 @@ func helperTailCall(c *Call) (uint64, error) {
 	c.act = actTail
 	c.tail = target
 	return 0, nil
+}
+
+// maxLoops is the most iterations bpf_loop accepts (BPF_MAX_LOOPS).
+const maxLoops = 1 << 23
+
+// helperLoop implements bpf_loop(nr_loops, callback_fn, callback_ctx, flags),
+// after bpf_loop in kernel/bpf/bpf_iter.c.
+func helperLoop(c *Call) (uint64, error) {
+	nr, fn, ctx, flags := uint64(uint32(c.R1)), c.R2, c.R3, c.R4
+	if flags != 0 {
+		return negErrno(eINVAL), nil
+	}
+	if nr > maxLoops {
+		return negErrno(e2BIG), nil
+	}
+	var i uint64
+	for ; i < nr; i++ {
+		ret, err := c.Callback(fn, i, ctx)
+		if err != nil {
+			return 0, err
+		}
+		if ret != 0 {
+			return i + 1, nil
+		}
+	}
+	return i, nil
+}
+
+// mapIterator is implemented by the maps that bpf_for_each_map_elem can walk.
+type mapIterator interface {
+	All() iter.Seq2[[]byte, []byte]
+}
+
+// helperForEachMapElem implements bpf_for_each_map_elem(map, callback_fn,
+// callback_ctx, flags), after bpf_for_each_array_elem and
+// bpf_for_each_hash_elem. The key and value are lent to the callback in two
+// fixed regions, so a big map does not use up the regions of a run; an inner
+// iteration restores them for the outer one.
+func helperForEachMapElem(c *Call) (uint64, error) {
+	h, fn, ctx, flags := c.R1, c.R2, c.R3, c.R4
+	mp, err := c.Map(h)
+	if err != nil {
+		return 0, err
+	}
+	if flags != 0 {
+		return negErrno(eINVAL), nil
+	}
+	it, ok := mp.(mapIterator)
+	if !ok {
+		return negErrno(eNOTSUP), nil
+	}
+	m := c.m
+	key, value := m.regions[regionKey], m.regions[regionValue]
+	defer func() { m.regions[regionKey], m.regions[regionValue] = key, value }()
+	var n uint64
+	for k, v := range it.All() {
+		n++
+		m.regions[regionKey] = region{buf: k}
+		m.regions[regionValue] = region{buf: v, writable: true, shared: true}
+		ret, err := c.Callback(fn, h, uint64(regionKey)<<32, uint64(regionValue)<<32, ctx)
+		if err != nil {
+			return 0, err
+		}
+		if ret != 0 {
+			break
+		}
+	}
+	return n, nil
 }
 
 // traceBufs recycles the output buffers of bpf_trace_printk.

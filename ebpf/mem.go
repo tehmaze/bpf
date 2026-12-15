@@ -28,6 +28,22 @@ const (
 	// regionStack0+i.
 	regionStack0 = 4
 
+	// regionInsn is the handle space of instructions: the value of a jump
+	// table entry, which gotox takes, is regionInsn<<32 | slot. The region
+	// has no memory.
+	regionInsn = 12
+
+	// regionFunc is the handle space of functions: LD_IMM64 with source
+	// PseudoFunc loads regionFunc<<32 | slot of the function's first
+	// instruction, which a helper gives back to [Call.Callback]. The region
+	// has no memory.
+	regionFunc = 13
+
+	// regionKey and regionValue hold the key and the value of the element
+	// that bpf_for_each_map_elem is calling its callback with.
+	regionKey   = 14
+	regionValue = 15
+
 	// regionDynamic is the first region ID available for regions created at
 	// run time (map values). IDs below it are static.
 	regionDynamic = 16
@@ -81,7 +97,29 @@ type machine struct {
 	vm        *VM
 	tailCalls int
 	call      Call
+
+	// budget is the number of instructions left to run. The interpreter
+	// loop keeps it in a local variable and stores it here around helper
+	// calls, so that a callback run by a helper spends from the same
+	// budget.
+	budget uint64
+
+	// frame is the frame of the instruction that called the helper now
+	// running; a callback runs in the next one.
+	frame int
+
+	// halted is set when a helper ended the program (Call.Exit) from within
+	// a callback; the value is haltVal.
+	halted  bool
+	haltVal uint64
+
+	// loops are the may_goto counters, one per frame.
+	loops [maxFrames]uint32
 }
+
+// maxMayGoto is the number of times a frame can pass a may_goto before it
+// jumps (BPF_MAX_LOOPS in the kernel).
+const maxMayGoto = 8 << 20
 
 func newMachine() *machine {
 	m := &machine{regions: make([]region, regionDynamic, regionDynamic+maxDynamicRegions)}
@@ -92,19 +130,25 @@ func newMachine() *machine {
 // mapValue maps a map value into the machine and returns a pointer to its
 // first byte. Mapping the same storage again returns the same region.
 func (m *machine) mapValue(buf []byte) (uint64, error) {
+	return m.mapRegion(buf, true)
+}
+
+// mapRegion is mapValue with a choice of writability. A read-only region is
+// not shared: it never changes, so atomics need no lock (and are refused).
+func (m *machine) mapRegion(buf []byte, writable bool) (uint64, error) {
 	if len(buf) == 0 {
 		return 0, nil
 	}
 	dyn := m.regions[regionDynamic:]
 	for i := range dyn {
-		if len(dyn[i].buf) == len(buf) && &dyn[i].buf[0] == &buf[0] {
+		if len(dyn[i].buf) == len(buf) && &dyn[i].buf[0] == &buf[0] && dyn[i].writable == writable {
 			return uint64(regionDynamic+i) << 32, nil
 		}
 	}
 	if len(dyn) >= maxDynamicRegions {
 		return 0, ErrRegionLimit
 	}
-	m.regions = append(m.regions, region{buf: buf, writable: true, shared: true})
+	m.regions = append(m.regions, region{buf: buf, writable: writable, shared: writable})
 	return uint64(len(m.regions)-1) << 32, nil
 }
 
@@ -113,6 +157,7 @@ func (m *machine) release() {
 	clear(m.regions)
 	m.regions = m.regions[:regionDynamic]
 	m.vm = nil
+	m.halted, m.haltVal = false, 0
 	m.call.reset()
 }
 
@@ -142,6 +187,7 @@ func stackPtr(frame int) uint64 {
 
 // enterFrame maps a fresh, zeroed stack for the frame.
 func (m *machine) enterFrame(f int) {
+	m.loops[f] = maxMayGoto
 	m.stacks[f] = [stackSize]byte{}
 	m.regions[regionStack0+f] = region{buf: m.stacks[f][:], writable: true}
 }

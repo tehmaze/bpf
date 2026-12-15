@@ -26,7 +26,7 @@ var (
 	ErrUnusedLabel = errors.New("ebpf: unused label")
 
 	// ErrNotJump means [Assembler.Jump] was given an instruction that is not
-	// a conditional jump, JA or gotol.
+	// a conditional jump, JA, gotol or may_goto.
 	ErrNotJump = errors.New("ebpf: not a jump instruction")
 )
 
@@ -80,6 +80,7 @@ const (
 	asmPlain asmKind = iota
 	asmJump
 	asmCall
+	asmFunc
 )
 
 type asmItem struct {
@@ -99,8 +100,8 @@ type asmLabel struct {
 // repeatedly.
 //
 // Labels are not instructions: [Assembler.Label] binds a name to the next
-// instruction emitted, and [Assembler.Jump] and [Assembler.Call] name a
-// label whose offset Assemble fills in. Offsets are computed in raw 8-byte
+// instruction emitted, and [Assembler.Jump], [Assembler.Call] and
+// [Assembler.LdFunc] name a label whose offset Assemble fills in. Offsets are computed in raw 8-byte
 // slots, so an LD_IMM64 counts as two. By construction a jump lands on the
 // first slot of an instruction, never inside an LD_IMM64.
 //
@@ -147,9 +148,10 @@ func (a *Assembler) Label(name string) {
 	a.labels = append(a.labels, asmLabel{name: name, index: len(a.items)})
 }
 
-// Jump appends insn, a conditional jump, JA or Gotol, whose offset (Off, or
-// Imm for Gotol) is filled in by Assemble to reach label. Any other
-// instruction is an [ErrNotJump] error at Assemble.
+// Jump appends insn, a conditional jump, JA, Gotol or MayGoto, whose offset
+// (Off, or Imm for Gotol) is filled in by Assemble to reach label. Any other
+// instruction is an [ErrNotJump] error at Assemble. A may_goto has no long
+// form: its 16-bit offset is never promoted.
 func (a *Assembler) Jump(insn Instruction, label string) {
 	a.items = append(a.items, asmItem{insn: insn, kind: asmJump, label: label})
 }
@@ -158,6 +160,14 @@ func (a *Assembler) Jump(insn Instruction, label string) {
 // label.
 func (a *Assembler) Call(label string) {
 	a.items = append(a.items, asmItem{insn: CallRel(0), kind: asmCall, label: label})
+}
+
+// LdFunc appends the load of the address of the function that starts at
+// label into dst, an LD_IMM64 with source [PseudoFunc] (see [LdFunc]), the
+// callback argument of helpers such as bpf_loop. Assemble fills in the
+// offset, counted like the one of a call.
+func (a *Assembler) LdFunc(dst Register, label string) {
+	a.items = append(a.items, asmItem{insn: LdFunc(dst, 0), kind: asmFunc, label: label})
 }
 
 // Len returns the number of instructions emitted so far.
@@ -254,7 +264,7 @@ func (a *Assembler) Assemble(opts ...AssembleOption) ([]Instruction, error) {
 		}
 		used[it.label] = true
 		if it.kind == asmJump {
-			if op := it.insn.Op; !isCond(op) && op != OpJA && op != OpGotol {
+			if op := it.insn.Op; !isCond(op) && op != OpJA && op != OpGotol && op != OpMayGoto {
 				fail(i, it.label, fmt.Errorf("%w: %v", ErrNotJump, it.insn))
 				continue
 			}
@@ -299,7 +309,7 @@ func (a *Assembler) Assemble(opts ...AssembleOption) ([]Instruction, error) {
 			layout()
 			changed := false
 			for i, it := range a.items {
-				if it.kind != asmJump || promoted[i] || target[i] < 0 || it.insn.Op == OpGotol {
+				if it.kind != asmJump || promoted[i] || target[i] < 0 || it.insn.Op == OpGotol || it.insn.Op == OpMayGoto {
 					continue
 				}
 				if !fitsInt16(pos[target[i]] - (pos[i] + 1)) {
@@ -327,12 +337,15 @@ func (a *Assembler) Assemble(opts ...AssembleOption) ([]Instruction, error) {
 		}
 		tslot := pos[t]
 		switch {
-		case it.kind == asmCall:
+		case it.kind == asmCall || it.kind == asmFunc:
 			rel := tslot - (pos[i] + 1)
 			if !fitsInt32(rel) {
 				fail(i, it.label, fmt.Errorf("%w: call offset %d", ErrJumpRange, rel))
 			}
 			in.Imm = int32(rel)
+			if it.kind == asmFunc {
+				in.Imm64 = uint64(uint32(in.Imm))
+			}
 			checks = append(checks, landing{pos[i], tslot})
 			out = append(out, in)
 		case in.Op == OpGotol:

@@ -101,7 +101,7 @@ fuzz:
 # text2pcap and tshark; see README). The tree must be unchanged afterwards.
 fixtures:
 	go generate -tags fixtures ./...
-	git diff --exit-code -- testdata cbpf/testdata ebpf/testdata seccomp/testdata seccomp/policy/testdata seccomp/policy/zerrno.go
+	git diff --exit-code -- testdata cbpf/testdata ebpf/testdata seccomp/testdata seccomp/policy/testdata seccomp/policy/zerrno.go seccomp/policy/zconsts.go seccomp/policy/zwidths.go
 
 bench:
 	go test -run='^$$' -bench=. -benchmem -count=6 ./... | tee bench.txt

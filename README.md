@@ -101,8 +101,8 @@ tail calls. Each package also has runnable examples in `example_test.go`.
 
 Each package is tested against an independent implementation. For classic
 BPF that is the bytecode libpcap 1.10 and tcpdump 4.99 produce, together with
-the frames tcpdump says each filter matches, plus the ancillary load cases of
-the kernel's `lib/test_bpf.c`. The seccomp VM, compiler and decompiler must
+the frames tcpdump says each filter matches, plus the ancillary-data bytecode
+that libpcap generates on Linux. The seccomp VM, compiler and decompiler must
 reach the same verdicts as libseccomp 2.5.5's simulator, and the syscall
 tables must agree with libseccomp's. For eBPF, disassembly is compared with the
 text of `llvm-objdump` and assembler output with the bytes of `llvm-mc`; the

@@ -88,8 +88,7 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   flags and errors, and `Errno`.
 - Testable examples for all three packages, package documentation and a README.
 - Test fixtures checked against independent oracles: libpcap/tcpdump, Linux
-  libpcap extension bytecode, the kernel's `lib/test_bpf.c`, libseccomp's
-  simulator, `llvm-objdump`, the `bpf_conformance` suite (MIT), clang-compiled
+  libpcap extension bytecode, libseccomp's simulator, `llvm-objdump`, the `bpf_conformance` suite (MIT), clang-compiled
   programs against native execution, and tshark-derived map contents. See the
   README for counts and for how to regenerate them.
 

@@ -1,0 +1,300 @@
+package features_test
+
+import (
+	"testing"
+
+	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/maps"
+	"github.com/tehmaze/bpf/features"
+	"github.com/tehmaze/bpf/internal/since"
+	"github.com/tehmaze/bpf/seccomp"
+)
+
+// tagVersions lists every mainline release the since tables were derived
+// from: 4.19, 4.20, 5.0 to 5.19, 6.0 to 6.19 and 7.0 to 7.3.
+func tagVersions() []bpf.KernelVersion {
+	vs := []bpf.KernelVersion{{Major: 4, Minor: 19}, {Major: 4, Minor: 20}}
+	for _, r := range []struct{ major, last uint16 }{{5, 19}, {6, 19}, {7, 3}} {
+		for m := uint16(0); m <= r.last; m++ {
+			vs = append(vs, bpf.KernelVersion{Major: r.major, Minor: m})
+		}
+	}
+	return vs
+}
+
+// want is the state of something introduced in first, in release v.
+func want(v, first bpf.KernelVersion) features.State {
+	if v.AtLeast(first) {
+		return features.Present
+	}
+	return features.Absent
+}
+
+func TestTagVersions(t *testing.T) {
+	if got := len(tagVersions()); got != 46 {
+		t.Fatalf("%d versions, want the 46 tags of the since tables", got)
+	}
+	if last := tagVersions()[45]; last != since.Newest {
+		t.Fatalf("last version %v, newest in the tables %v", last, since.Newest)
+	}
+}
+
+// TestMainlineExact is the exactness oracle: for every release the tables
+// cover and every row of every table, Mainline(v) answers what the row says.
+func TestMainlineExact(t *testing.T) {
+	for _, v := range tagVersions() {
+		t.Run(v.String(), func(t *testing.T) {
+			s := features.Mainline(v)
+			check := func(what string, got features.State, first bpf.KernelVersion) {
+				t.Helper()
+				if w := want(v, first); got != w {
+					t.Errorf("%s: %v, want %v (since %v)", what, got, w, first)
+				}
+			}
+			for _, e := range since.Helpers {
+				check("helper "+e.Name, s.Helper(int32(e.ID)), e.Since)
+				// Without per-type data a helper answers as the global one.
+				check("program helper "+e.Name, s.ProgramHelper(bpf.ProgXDP, int32(e.ID)), e.Since)
+			}
+			for _, e := range since.ProgTypes {
+				check("prog "+e.Name, s.ProgramType(bpf.ProgType(e.ID)), e.Since)
+			}
+			for _, e := range since.MapTypes {
+				check("map "+e.Name, s.MapType(maps.Type(e.ID)), e.Since)
+			}
+			for _, e := range since.AttachTypes {
+				check("attach "+e.Name, s.AttachType(bpf.ProgCgroupSKB, bpf.AttachType(e.ID)), e.Since)
+			}
+			for _, e := range since.MapFlags {
+				check("map flag "+e.Name, s.MapFlag(uint32(e.ID)), e.Since)
+			}
+			for _, e := range since.BTFKinds {
+				check("btf "+e.Name, s.BTFKind(features.BTFKind(e.ID)), e.Since)
+			}
+			for _, e := range since.SeccompActions {
+				check("seccomp action "+e.Name, s.SeccompAction(features.SeccompAction(e.ID)), e.Since)
+			}
+			for _, e := range since.SeccompFlags {
+				check("seccomp flag "+e.Name, s.SeccompFlag(uint32(e.ID)), e.Since)
+			}
+			covered := map[string]bool{}
+			for _, f := range allISA {
+				row, ok := since.LookupISA(isaRow(f))
+				switch {
+				case ok:
+					covered[row.Name] = true
+					check("isa "+f.String(), s.ISA(f), row.Since)
+				case f == features.ISALargePrograms:
+					check("isa "+f.String(), s.ISA(f), kv(5, 2))
+				default:
+					if got := s.ISA(f); got != features.Unknown {
+						t.Errorf("isa %v: %v, want unknown", f, got)
+					}
+				}
+			}
+			for _, f := range since.ISA {
+				if !covered[f.Name] {
+					t.Errorf("isa %s has no features.ISA", f.Name)
+				}
+			}
+			for lim := features.LimitMaxInsns; lim <= features.LimitMaxInsnsUnpriv; lim++ {
+				got, st := s.Limit(lim)
+				wantV, ok := since.LimitAt(lim.String(), v)
+				if !ok || st != features.Present || got != wantV {
+					t.Errorf("limit %v = %d, %v; want %d", lim, got, st, wantV)
+				}
+			}
+			for a, name := range []string{"x86_64", "x32", "i386", "arm", "aarch64", "riscv64"} {
+				for _, c := range since.Syscalls(since.Arch(a)) {
+					w := want(v, c.Since)
+					if c.Never {
+						w = features.Absent
+					}
+					if got := s.Syscall(name, c.Name); got != w {
+						t.Errorf("syscall %s %s: %v, want %v", name, c.Name, got, w)
+					}
+				}
+			}
+		})
+	}
+}
+
+func kv(major, minor uint16) bpf.KernelVersion { return bpf.KernelVersion{Major: major, Minor: minor} }
+
+var allISA = []features.ISA{
+	features.ISAJmp32, features.ISACallLocal, features.ISALdImm64MapValue, features.ISACallKfunc,
+	features.ISAAtomicAdd32, features.ISAAtomicLogic, features.ISAAtomicFetch, features.ISAAtomicXchg,
+	features.ISAAtomicCmpxchg, features.ISAMemsx, features.ISASdiv, features.ISAMovsx, features.ISABswap,
+	features.ISAGotol, features.ISALdImm64Func, features.ISAMayGoto, features.ISALoadAcquire,
+	features.ISAStoreRelease, features.ISAAddrSpaceCast, features.ISAGotox, features.ISABoundedLoops,
+	features.ISALargePrograms, features.ISACallbacks,
+}
+
+// isaRow returns the since name an ISA constant stands for, by the names of
+// the constants: the two atomic load and store constants share a row.
+func isaRow(f features.ISA) string {
+	switch f {
+	case features.ISALoadAcquire, features.ISAStoreRelease:
+		return "atomic_load_store"
+	}
+	return f.String()
+}
+
+// TestMainlineAgreesWithPublic checks Mainline against the public answers of
+// ebpf and seccomp, which read the same tables through their own code.
+func TestMainlineAgreesWithPublic(t *testing.T) {
+	for _, v := range tagVersions() {
+		t.Run(v.String(), func(t *testing.T) {
+			s := features.Mainline(v)
+			for id := int32(1); id < 400; id++ {
+				first, ok := ebpf.HelperSince(id)
+				got := s.Helper(id)
+				if !ok {
+					if got != features.Unknown {
+						t.Errorf("helper %d: %v, want unknown", id, got)
+					}
+					continue
+				}
+				if w := want(v, first); got != w {
+					t.Errorf("helper %d (%s): %v, want %v", id, mustName(id), got, w)
+				}
+			}
+			for _, a := range []seccomp.Action{
+				seccomp.ActKillProcess, seccomp.ActKillThread, seccomp.ActTrap, seccomp.ActErrno(1),
+				seccomp.ActNotify, seccomp.ActTrace(0), seccomp.ActLog, seccomp.ActAllow,
+			} {
+				if got, w := s.SeccompAction(features.SeccompAction(a.Kind())), want(v, seccomp.ActionSince(a)); got != w {
+					t.Errorf("seccomp action %v: %v, want %v", a, got, w)
+				}
+			}
+			for _, a := range seccomp.Arches() {
+				for name := range a.Syscalls() {
+					first, ok := a.SyscallSince(name)
+					if !ok {
+						t.Fatalf("%v %s: no since", a, name)
+					}
+					row, inTable := lookup(a, name)
+					got := s.Syscall(a.String(), name)
+					switch {
+					case !inTable:
+						// The recorded tables do not have the call at all:
+						// Mainline cannot say.
+						if got != features.Unknown {
+							t.Errorf("%v %s: %v, want unknown", a, name, got)
+						}
+					case row.Never:
+						if got != features.Absent {
+							t.Errorf("%v %s: %v, want absent (never implemented)", a, name, got)
+						}
+					default:
+						if w := want(v, first); got != w {
+							t.Errorf("%v %s: %v, want %v (since %v)", a, name, got, w, first)
+						}
+					}
+				}
+			}
+		})
+	}
+}
+
+func mustName(id int32) string {
+	n, _ := ebpf.HelperName(id)
+	return n
+}
+
+var sinceArches = map[string]since.Arch{
+	"x86_64": since.ArchX86_64, "x32": since.ArchX32, "x86": since.ArchI386, "arm": since.ArchARM,
+	"aarch64": since.ArchAARCH64, "riscv64": since.ArchRISCV64,
+}
+
+func lookup(a seccomp.Arch, name string) (since.Syscall, bool) {
+	return since.LookupSyscall(sinceArches[a.String()], name)
+}
+
+// TestSyscallCoverage compares the call names of the since tables with the
+// seccomp ones, whose tables are those of Linux 6.12: a call only the since
+// tables have must be newer than that, and seccomp has no call the since
+// tables lack.
+func TestSyscallCoverage(t *testing.T) {
+	for _, a := range seccomp.Arches() {
+		sa := sinceArches[a.String()]
+		for _, c := range since.Syscalls(sa) {
+			if _, ok := a.Syscall(c.Name); !ok && !c.Never && !c.Since.AtLeast(kv(6, 13)) {
+				t.Errorf("%v: since table has %s (%v), seccomp does not", a, c.Name, c.Since)
+			}
+		}
+		for name := range a.Syscalls() {
+			if _, ok := since.LookupSyscall(sa, name); !ok {
+				t.Errorf("%v: seccomp has %s, the since table does not", a, name)
+			}
+		}
+	}
+}
+
+func TestMainlineShape(t *testing.T) {
+	if features.Mainline(bpf.KernelVersion{}) != nil {
+		t.Error("Mainline(0) is not nil")
+	}
+	if a, b := features.Mainline(bpf.KernelVersion{Major: 6, Minor: 1}), features.Mainline(bpf.KernelVersion{Major: 6, Minor: 1}); a != b {
+		t.Error("Mainline is not cached")
+	}
+	s := features.Mainline(bpf.KernelVersion{Major: 6, Minor: 1})
+	if v, ok := s.Mainline(); !ok || v != (bpf.KernelVersion{Major: 6, Minor: 1}) {
+		t.Errorf("Mainline() = %v, %v", v, ok)
+	}
+	if s.Name() != "mainline-6.1" || s.Kernel() != (bpf.KernelVersion{Major: 6, Minor: 1}) || s.Release() != "" {
+		t.Errorf("name %q kernel %v release %q", s.Name(), s.Kernel(), s.Release())
+	}
+
+	// Older than the floor answers as 4.19; newer than the tables as 7.3.
+	old := features.Mainline(bpf.KernelVersion{Major: 4, Minor: 9})
+	if d := old.Diff(features.Mainline(since.Floor)); len(d) != 0 {
+		t.Errorf("4.9 differs from 4.19: %v", d)
+	}
+	if old.Name() != "mainline-4.9" {
+		t.Errorf("name %q", old.Name())
+	}
+	future := features.Mainline(bpf.KernelVersion{Major: 9, Minor: 0})
+	if d := future.Diff(features.Mainline(since.Newest)); len(d) != 0 {
+		t.Errorf("9.0 differs from 7.3: %v", d)
+	}
+
+	// What the tables do not cover stays unknown.
+	for name, got := range map[string]features.State{
+		"helper 9999":        s.Helper(9999),
+		"prog 9999":          s.ProgramType(9999),
+		"map 9999":           s.MapType(9999),
+		"flag 0x80000000":    s.MapFlag(0x80000000),
+		"notify sizes":       s.SeccompNotify(features.NotifySizes),
+		"bounded loops":      s.ISA(features.ISABoundedLoops),
+		"callbacks":          s.ISA(features.ISACallbacks),
+		"syscall nope":       s.Syscall("x86_64", "no_such_call"),
+		"syscall bad arch":   s.Syscall("m68k", "read"),
+		"attach 9999":        s.AttachType(bpf.ProgXDP, 9999),
+		"seccomp action 0x1": s.SeccompAction(1),
+		"btf 99":             s.BTFKind(99),
+	} {
+		if got != features.Unknown {
+			t.Errorf("%s: %v, want unknown", name, got)
+		}
+	}
+	if got := s.ISA(features.ISALargePrograms); got != features.Present {
+		t.Errorf("large programs in 6.1: %v", got)
+	}
+	if got := features.Mainline(bpf.KernelVersion{Major: 5, Minor: 1}).ISA(features.ISALargePrograms); got != features.Absent {
+		t.Errorf("large programs in 5.1: %v", got)
+	}
+	if got := s.ProgramHelper(bpf.ProgType(9999), 1); got != features.Present {
+		t.Errorf("helper of an unknown type falls back: %v", got)
+	}
+	if got := features.Mainline(bpf.KernelVersion{Major: 5, Minor: 0}).ProgramHelper(bpf.ProgCgroupSysctl, 1); got != features.Absent {
+		t.Errorf("a helper of a program type the kernel lacks: %v", got)
+	}
+	if _, ok := s.HelperSince(1); !ok {
+		t.Error("HelperSince(1) has no answer")
+	}
+	if _, ok := s.HelperSince(9999); ok {
+		t.Error("HelperSince(9999) has an answer")
+	}
+}

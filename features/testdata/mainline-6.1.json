@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "name": "mainline-6.1",
+  "aliases": [],
+  "distro": {"id":"mainline","version":"6.1","flavor":"","build":""},
+  "arch": "",
+  "kernel": {"version":"6.1","mainline":true,"release":"","package":"","sha256":"","url":""},
+  "userspace": {"systemd":"","libseccomp":"","runc":"","crun":"","defaultRuntime":""},
+  "config": {},
+  "sysctl": {},
+  "isa": {"present":["jmp32","call_local","ldimm64_map_value","call_kfunc","atomic_add32","atomic_logic","atomic_fetch","atomic_xchg","atomic_cmpxchg","ldimm64_func","large_programs"],"absent":["memsx","sdiv","movsx","bswap","gotol","may_goto","load_acquire","store_release","addr_space_cast","gotox"]},
+  "progTypes": {"present":"0-31","absent":"32"},
+  "attachTypes": {
+    "present": "0-43",
+    "absent": "44-61",
+    "progs": {}
+  },
+  "mapTypes": {"present":"0-31","absent":"32-35"},
+  "mapFlags": {"present":["no_prealloc","no_common_lru","numa_node","rdonly","wronly","stack_build_id","zero_seed","rdonly_prog","wronly_prog","clone","mmapable","preserve_elems","inner_map"],"absent":["link","path_fd","vtype_btf_obj_fd","token_fd","segv_on_fault","no_user_conv"]},
+  "helpers": {"known":"1-209","absent":"210-211"},
+  "progHelpers": {},
+  "btfKinds": {"present":"0-19","absent":""},
+  "limits": {"maxInsns":1000000,"complexity":1000000,"tailCalls":33,"logSize":1073741823,"stack":512,"callFrames":8,"subprogs":256,"usedMaps":64,"maxInsnsUnpriv":4096},
+  "seccomp": {
+    "actions": {"present":["kill_thread","trap","errno","user_notif","trace","log","allow","kill_process"],"absent":[]},
+    "flags": {"present":["tsync","log","spec_allow","new_listener","tsync_esrch","wait_killable_recv"],"absent":[]},
+    "notify": {"present":[],"absent":[]}
+  },
+  "syscalls": {
+    "x86_64": {"absent":["_sysctl","afs_syscall","cachestat","create_module","epoll_ctl_old","epoll_wait_old","fchmodat2","fchroot","file_getattr","file_setattr","futex_requeue","futex_wait","futex_wake","get_kernel_syms","get_thread_area","getpmsg","getxattrat","listmount","listns","listxattrat","lookup_dcookie","lsm_get_self_attr","lsm_list_modules","lsm_set_self_attr","map_shadow_stack","mseal","nfsservctl","open_tree_attr","putpmsg","query_module","removexattrat","rseq_slice_yield","security","set_thread_area","setxattrat","statmount","tuxcall","uprobe","uretprobe","uselib","vserver"],"unknown":[],"extra":{"present":[],"absent":[]}},
+    "x32": {"absent":["afs_syscall","cachestat","fchmodat2","fchroot","file_getattr","file_setattr","futex_requeue","futex_wait","futex_wake","getpmsg","getxattrat","listmount","listns","listxattrat","lookup_dcookie","lsm_get_self_attr","lsm_list_modules","lsm_set_self_attr","map_shadow_stack","mseal","open_tree_attr","putpmsg","removexattrat","rseq_slice_yield","security","setxattrat","statmount","tuxcall","uprobe","uretprobe"],"unknown":[],"extra":{"present":[],"absent":[]}},
+    "i386": {"absent":["_sysctl","afs_syscall","bdflush","break","cachestat","create_module","fchmodat2","fchroot","file_getattr","file_setattr","ftime","futex_requeue","futex_wait","futex_wake","get_kernel_syms","getpmsg","getxattrat","gtty","idle","listmount","listns","listxattrat","lock","lookup_dcookie","lsm_get_self_attr","lsm_list_modules","lsm_set_self_attr","map_shadow_stack","mpx","mseal","nfsservctl","open_tree_attr","prof","profil","putpmsg","query_module","removexattrat","rseq_slice_yield","setxattrat","statmount","stty","ulimit","vserver"],"unknown":[],"extra":{"present":[],"absent":[]}},
+    "arm": {"absent":["_sysctl","bdflush","cachestat","fchmodat2","fchroot","file_getattr","file_setattr","futex_requeue","futex_wait","futex_wake","getxattrat","listmount","listns","listxattrat","lookup_dcookie","lsm_get_self_attr","lsm_list_modules","lsm_set_self_attr","map_shadow_stack","mseal","nfsservctl","open_tree_attr","removexattrat","rseq_slice_yield","setxattrat","statmount","vserver"],"unknown":[],"extra":{"present":[],"absent":[]}},
+    "aarch64": {"absent":["cachestat","fchmodat2","fchroot","file_getattr","file_setattr","futex_requeue","futex_wait","futex_wake","getxattrat","listmount","listns","listxattrat","lookup_dcookie","lsm_get_self_attr","lsm_list_modules","lsm_set_self_attr","map_shadow_stack","mseal","nfsservctl","open_tree_attr","removexattrat","rseq_slice_yield","setxattrat","statmount"],"unknown":[],"extra":{"present":[],"absent":[]}},
+    "riscv64": {"absent":["cachestat","fchmodat2","fchroot","file_getattr","file_setattr","futex_requeue","futex_wait","futex_wake","getxattrat","listmount","listns","listxattrat","lookup_dcookie","lsm_get_self_attr","lsm_list_modules","lsm_set_self_attr","map_shadow_stack","mseal","nfsservctl","open_tree_attr","removexattrat","riscv_hwprobe","rseq_slice_yield","setxattrat","statmount"],"unknown":[],"extra":{"present":[],"absent":[]}}
+  },
+  "unknown": {}
+}

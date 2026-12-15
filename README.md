@@ -20,7 +20,9 @@ does.
 go get github.com/tehmaze/bpf
 ```
 
-Go 1.27.3 or later. The only dependency is `golang.org/x/net`.
+Go 1.27.3 or later. The dependencies are `golang.org/x/net`, `golang.org/x/sys`
+(package `loadcheck` only) and `go.yaml.in/yaml/v3` (package
+`seccomp/yamlprofile` only).
 
 ## Classic BPF
 

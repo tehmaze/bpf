@@ -76,7 +76,15 @@
 // OCI runtime-spec config.json. [ParseDocker] reads a Docker (moby) profile,
 // resolving its conditions against the [DockerOptions] (architecture,
 // capabilities, kernel) the way moby does; [DockerDefaultCapabilities] lists
-// the capabilities Docker grants by default.
+// the capabilities Docker grants by default. [Policy.MarshalDocker] writes
+// one, with the [Rule.Arches] of a rule as "includes.arches" or
+// "excludes.arches". With [DockerOptions.ContainersCommon] and
+// [DockerMarshalOptions.ContainersCommon] the same functions read and write
+// the dialect of containers-common, the default profile of Podman and CRI-O,
+// which names errnos and has no "minKernel". The YAML formats of the
+// Kubernetes Security Profiles Operator and of go-seccomp-bpf are in the
+// subpackage github.com/tehmaze/bpf/seccomp/yamlprofile, so that this
+// package needs no YAML parser.
 //
 // # Architectures and system calls
 //

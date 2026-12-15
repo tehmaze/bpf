@@ -20,6 +20,34 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   kernels the probed set equals `features.Mainline` of the series, except
   for the differences that `features/testdata/mainline_exceptions.txt`
   explains. `loadcheck.ProgType` is now an alias of `bpf.ProgType`.
+- Package `seccomp/policy` (new), command `bpf-seccomp` and a JSON Schema:
+  a YAML language for seccomp policies (`apiVersion
+  seccomp.tehmaze.github.io/v1alpha1`, `kind: SeccompPolicy`) with Tetragon's
+  spelling where the meaning matches. `Parse` reads documents with
+  `file:line:column` errors, `Document.Validate` and `Document.Lint` return
+  diagnostics with stable codes (SP1xxx errors, SP2xxx warnings and infos),
+  and `Document.Compile` turns the rules into a `seccomp.Policy` that
+  `Compiled.OCI`, `Compiled.Docker` and `Compiled.BPF` write. A rule names
+  system calls, built-in or user `@groups`, `@systemd:` groups of a pinned
+  systemd release and `!exclusions`, with an action (`Allow`, `Log`, `Errno`,
+  `Trap`, `Trace`, `Notify`, `KillThread`, `KillProcess`), per-ABI
+  `architectures`, a target (architectures, kernel, action fallback) and the
+  runtime pass-through of OCI. The most restrictive action wins and the order
+  of rules never matters. Tetragon spellings the language does not use get an
+  error that says what to write. `matchArgs`, `extends` and `target.profile`
+  are reported as not supported yet. The 56 built-in groups are in
+  `groups.yaml`; the baseline `internet-facing-daemon` (69 calls on x86_64)
+  is a builtin, `policy.Builtin`, and its source table is in
+  `seccomp/policy/testdata/baselines`. The baseline evolves while the
+  language is v1alpha1; every change to it, and to a group, is listed here
+  with the calls added or removed. The tests compare Docker's default profile
+  in the language with `ParseDocker` on moby's JSON, and libseccomp 2.6.0
+  with our OCI output on all six architectures; `nginx:stable` runs under
+  the compiled baseline (`go test -tags docker`). The command has `validate`,
+  `lint`, `compile -to oci|docker|bpf` and `groups`. The schema is
+  `schema/seccomppolicy.v1alpha1.json`; `make schema-test` checks it with a
+  validator in a module of its own, and a workflow publishes it with GitHub
+  Pages from tags when Pages is available. See `docs/policy.md`.
 - Package `seccomp`: `Policy.MarshalDocker` writes a Docker (moby) profile
   that `ParseDocker` reads back, with `Rule.Arches` as `includes.arches` or
   `excludes.arches`. The containers-common dialect of Podman and CRI-O is

@@ -1,0 +1,81 @@
+package seccomp_test
+
+import (
+	"fmt"
+	"log"
+
+	"github.com/tehmaze/bpf/seccomp"
+)
+
+// ParseSystemd reads the seccomp directives of a unit and returns the policy
+// systemd's filters amount to; here a deny list on systemd 252.
+func ExampleParseSystemd() {
+	unit := []byte(`
+[Service]
+SystemCallFilter=~@mount ptrace:EACCES
+SystemCallErrorNumber=EPERM
+SystemCallArchitectures=native
+`)
+
+	p, err := seccomp.ParseSystemd(unit, seccomp.SystemdOptions{Release: 252})
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	for _, name := range []string{"read", "mount", "ptrace"} {
+		nr, _ := seccomp.ArchX86_64.Syscall(name)
+		fmt.Println(name, p.Evaluate(seccomp.ArchX86_64, &seccomp.Data{NR: nr, Arch: seccomp.ArchX86_64.AuditArch()}))
+	}
+
+	i386, _ := seccomp.ArchI386.Syscall("read")
+	fmt.Println("read via i386", p.Evaluate(seccomp.ArchI386, &seccomp.Data{NR: i386, Arch: seccomp.ArchI386.AuditArch()}))
+
+	// Output:
+	// read ALLOW
+	// mount ERRNO(1)
+	// ptrace ERRNO(13)
+	// read via i386 KILL_THREAD
+}
+
+// MarshalSystemd writes a policy as a drop-in. Argument conditions and the
+// other things systemd cannot say fail with ErrNotRepresentable.
+func ExamplePolicy_MarshalSystemd() {
+	p := &seccomp.Policy{
+		DefaultAction: seccomp.ActErrno(1),
+		Arches:        []seccomp.Arch{seccomp.ArchX86_64, seccomp.ArchX32, seccomp.ArchI386},
+		Rules: []seccomp.Rule{
+			{Syscall: "read", Action: seccomp.ActAllow},
+			{Syscall: "openat", Action: seccomp.ActAllow},
+			{Syscall: "close", Action: seccomp.ActAllow},
+			{Syscall: "write", Action: seccomp.ActAllow}, // systemd 256 and later always allows write
+		},
+	}
+
+	// An allow list in systemd always has the calls of @default, so the
+	// policy must allow them too (a policy that denies one gets a ~ line
+	// that takes it out again, and a service that cannot execve).
+	base, err := seccomp.SystemdGroup(257, "@default")
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	for _, name := range base {
+		p.Rules = append(p.Rules, seccomp.Rule{Syscall: name, Action: seccomp.ActAllow})
+	}
+
+	out, err := p.MarshalSystemd(seccomp.SystemdOptions{Release: 257, Comment: "example"})
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	fmt.Print(string(out))
+
+	// Output:
+	// # example
+	// [Service]
+	// SystemCallArchitectures=
+	// SystemCallFilter=
+	// SystemCallFilter=close openat read write
+	// SystemCallErrorNumber=EPERM
+	// SystemCallLog=
+}

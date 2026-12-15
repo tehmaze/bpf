@@ -86,6 +86,29 @@
 // subpackage github.com/tehmaze/bpf/seccomp/yamlprofile, so that this
 // package needs no YAML parser.
 //
+// # systemd
+//
+// ParseSystemd reads the SystemCallFilter=, SystemCallErrorNumber=,
+// SystemCallArchitectures= and SystemCallLog= directives of a unit or drop-in
+// and returns the Policy that systemd's own filters amount to, with the exact
+// semantics of one pinned release: allow lists that start with @default, ~ deny
+// lists, :errno and :kill suffixes, lines that accumulate and reset, the ENOSYS
+// that an allow list answers with from v255, the write exemption from v256, and
+// what SystemCallArchitectures= blocks. Policy.MarshalSystemd goes the other
+// way and writes a drop-in; it fails with ErrNotRepresentable for what systemd
+// cannot say unless SystemdOptions.Lossy asks for a stricter drop-in, and
+// SystemdOptions.Groups compresses call lists into @groups. Both work on
+// SystemdDirectives, which holds the four directives as assigned.
+//
+// SystemdOptions.Release selects the group tables and the behaviour. The
+// tables of systemd 245, 249, 252, 255, 256, 257, 258 and 259 are pinned
+// (SystemdReleases), each from the patch release a distro ships, and are listed
+// by SystemdGroups and SystemdGroup. They come from the systemd sources by
+// internal/mksystemd, as lists of names, and are checked against what each
+// distro's own systemd installs: testdata/systemd holds the filters it loaded
+// for fixture units, dumped with PTRACE_SECCOMP_GET_FILTER, and its
+// systemd-analyze syscall-filter output.
+//
 // # Architectures and system calls
 //
 // [Arch] identifies a system call ABI: x86_64, x32, i386, aarch64, arm and

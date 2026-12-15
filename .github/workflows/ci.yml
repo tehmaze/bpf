@@ -1,5 +1,21 @@
 name: ci
 
+# Flow (every job uses .github/actions/setup for Go and module caching):
+#
+#   stage 1 (gate)   build (+vet, +cross)   lint   vuln        in parallel
+#                        │
+#   stage 2 (tests)      ├─▶ test (ubuntu, macos)
+#                        ├─▶ test-32bit
+#                        ├─▶ coverage
+#                        └─▶ loadcheck-host
+#
+#   stage 3          ci-ok: needs every job above; the one required check
+#
+#   schedule/manual  build ─▶ fuzz
+#
+# Tests only start once the code builds and vets on Linux, and the build
+# job saves the module and build caches before the test jobs restore them.
+
 on:
   push:
     branches: [main]
@@ -15,100 +31,19 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# setup-go installs the version in go.mod's "go" line (the library's
-# minimum). The go command then switches to the "toolchain" line's version
-# (GOTOOLCHAIN=auto, the default), downloading it as the golang.org/toolchain
-# module into GOMODCACHE.
-#
-# Every job enables setup-go's cache. It restores and saves GOMODCACHE (module
-# downloads, including that toolchain) and GOCACHE (build cache), keyed on
-# the runner OS, the Go version and the hash of go.sum + tools/go.sum. Each
-# job then runs "make deps" to download both modules, so whichever job saves
-# the cache saves a complete module cache.
-
 jobs:
-  test:
-    if: github.event_name != 'schedule'
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+  # --- stage 1: gate ---------------------------------------------------------
+
+  build:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-          cache-dependency-path: |
-            go.sum
-            tools/go.sum
-      - name: Download modules
-        run: make deps
+      - uses: ./.github/actions/setup
       - run: make build vet
-      - run: make test
-
-  coverage:
-    if: github.event_name != 'schedule'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-          cache-dependency-path: |
-            go.sum
-            tools/go.sum
-      - name: Download modules
-        run: make deps
-      - run: make cover cover-check
-
-  portability:
-    # The library must build and pass where int is 32 bits, and build for
-    # big-endian targets.
-    if: github.event_name != 'schedule'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-          cache-dependency-path: |
-            go.sum
-            tools/go.sum
-      - name: Download modules
-        run: make deps
-      - run: make test-32bit
+      # Compile everything, tests included, for big-endian and 32-bit ARM.
       - run: make cross
-
-  loadcheck-host:
-    # The loadcheck tests against the runner's own kernel, as root. The
-    # weekly loadcheck workflow covers the other kernels.
-    if: github.event_name != 'schedule'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-          cache-dependency-path: |
-            go.sum
-            tools/go.sum
-      - name: Download modules
-        run: make deps
-      - run: uname -r
-      - run: make loadcheck-host
 
   lint:
     if: github.event_name != 'schedule'
@@ -117,15 +52,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-          cache-dependency-path: |
-            go.sum
-            tools/go.sum
-      - name: Download modules
-        run: make deps
+      - uses: ./.github/actions/setup
       - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
           version: v2.15.0
@@ -137,18 +64,86 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-          cache-dependency-path: |
-            go.sum
-            tools/go.sum
-      - name: Download modules
-        run: make deps
+      - uses: ./.github/actions/setup
       - run: make vuln
 
+  # --- stage 2: tests (need a building tree) ---------------------------------
+
+  test:
+    needs: build
+    if: github.event_name != 'schedule'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: make test
+
+  test-32bit:
+    # int is 32 bits on 386; amd64 runners execute these tests natively.
+    needs: build
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: make test-32bit
+
+  coverage:
+    needs: build
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: make cover cover-check
+
+  loadcheck-host:
+    # The loadcheck tests against the runner's own kernel, as root. The
+    # weekly loadcheck workflow covers the other kernels.
+    needs: build
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: uname -r
+      - run: make loadcheck-host
+
+  # --- stage 3: summary ------------------------------------------------------
+
+  ci-ok:
+    # One status to require in branch protection. Runs even when something
+    # failed, and fails unless every job it needs succeeded.
+    needs: [build, lint, vuln, test, test-32bit, coverage, loadcheck-host]
+    if: always() && github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check results
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "job results: $RESULTS"
+          if echo "$RESULTS" | grep -qvE '^\[|\]$|"success"'; then
+            echo "::error::at least one required job did not succeed"
+            exit 1
+          fi
+
+  # --- schedule / manual -----------------------------------------------------
+
   fuzz:
+    needs: build
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -156,15 +151,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-          cache-dependency-path: |
-            go.sum
-            tools/go.sum
-      - name: Download modules
-        run: make deps
+      - uses: ./.github/actions/setup
       - run: make fuzz FUZZTIME=60s
       - name: Upload crashers
         if: failure()

@@ -8,7 +8,7 @@ updates:
       go-minor-patch:
         update-types: [minor, patch]
   - package-ecosystem: github-actions
-    directory: /
+    directories: ["/", "/.github/actions/setup"]
     schedule:
       interval: weekly
     groups:

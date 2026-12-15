@@ -85,6 +85,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 	defer stop()
 	start := time.Now()
 	set, rep, err := loadcheck.Probe(ctx, opts)
+	if errors.Is(err, loadcheck.ErrNotDisposableKernel) {
+		_, _ = fmt.Fprintf(stderr, "bpf-loadcheck-probe: %v\n", err)
+		return 2
+	}
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "bpf-loadcheck-probe: %v\n", err)
 		return 1

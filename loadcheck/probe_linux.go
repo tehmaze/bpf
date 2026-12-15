@@ -29,6 +29,11 @@ import (
 // Probe is not cached: it takes seconds (about 6,000 program loads), and
 // callers keep the set or marshal it.
 func Probe(ctx context.Context, opts ProbeOptions) (*features.Set, *ProbeReport, error) {
+	if opts.Syscalls == SyscallExecute && opts.Skip&ProbeSyscalls == 0 {
+		if err := checkDisposable(); err != nil {
+			return nil, nil, err
+		}
+	}
 	if err := availableEBPF(); err != nil {
 		return nil, nil, err
 	}
@@ -130,22 +135,6 @@ func (p *prober) run() (*features.Set, *ProbeReport, error) {
 		p.logf("probe %s: %d results, %v", s.name, len(p.report.Results), time.Since(start).Round(time.Millisecond))
 	}
 	return p.b.Set(), p.report, nil
-}
-
-// probeSeccompPart and probeSyscallsPart call the hooks of
-// probe_hooks_linux.go and take their results.
-func (p *prober) probeSeccompPart() error {
-	for _, r := range probeSeccomp(p.ctx, p.b, p.logf) {
-		p.addResult(r)
-	}
-	return nil
-}
-
-func (p *prober) probeSyscallsPart() error {
-	for _, r := range probeSyscalls(p.ctx, p.b, p.opts.Syscalls, p.logf) {
-		p.addResult(r)
-	}
-	return nil
 }
 
 // addResult appends a result to the report and notes why a feature is

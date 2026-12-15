@@ -4,10 +4,12 @@
 // It calls loadcheck.Probe and writes the set that Probe returns, in the JSON
 // format of the features package, to standard output or a file. The probe
 // loads small eBPF programs and maps into the kernel it runs on and closes
-// them again. It is the guest program of the virtual machines that generate
+// them again. The seccomp probes install filters, but only in child
+// processes that exit at once, and the system call probes read tracefs and
+// kallsyms. It is the guest program of the virtual machines that generate
 // kernel profiles, and it is safe to run on any machine where you may load
-// eBPF programs: nothing is attached or executed. It needs root, or
-// CAP_BPF and CAP_PERFMON.
+// eBPF programs: nothing is attached, and nothing is executed unless you ask
+// for -syscalls execute. It needs root, or CAP_BPF and CAP_PERFMON.
 //
 // Usage:
 //
@@ -20,8 +22,10 @@
 //   - -skip list: comma separated categories not to probe: programs,
 //     attach, maps, mapflags, helpers, isa, btf, limits, seccomp, syscalls.
 //   - -syscalls method: how to probe system calls: tracefs (default),
-//     kallsyms or execute. The execute method runs only when the environment
-//     variable LOADCHECK_DISPOSABLE_KERNEL is 1.
+//     kallsyms or execute. The execute method calls every system call with
+//     invalid arguments and takes ENOSYS as absent; it refuses to run (exit
+//     status 2) unless the environment variable LOADCHECK_DISPOSABLE_KERNEL
+//     is 1, which only a throwaway virtual machine should set.
 //   - -timeout duration: how long one probe may take (default 30s).
 //   - -v: print the progress to standard error.
 //

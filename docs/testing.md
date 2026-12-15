@@ -15,7 +15,7 @@ tools that produced them. The counts are the number of subtests that run under
 |---|---|---|
 | cBPF filters | libpcap 1.10.1 / tcpdump 4.99.1 `-dd` bytecode, with the matching frames reported by tcpdump itself over hand-written pcaps | 20 filters x 6 captures = 120 subtests, 44 frames (`TestFixtures`) |
 | cBPF extension bytecode | Linux libpcap 1.10.3 (Debian bookworm) compiled on live handles so it emits `SKF_AD_*` loads; VLAN filters checked against tcpdump matches on tagged frames, run both through metadata and through the in-band fallback | 19 programs, 10 with tcpdump goldens over 16 frames (`TestExtVLANOracle`); the rest are semantic vectors derived from kernel behaviour |
-| cBPF kernel vectors | cBPF cases transcribed from the kernel's `lib/test_bpf.c` (Linux v6.12): ancillary data and negative offsets | 32 cases (`TestKernelAncillary`) |
+| cBPF ancillary loads and negative offsets | programs written for this repository from the documented semantics of the Linux socket filter: every `SKF_AD_*` load, netlink attribute search, payload offset, `SKF_LL_OFF` and `SKF_NET_OFF` loads, and the checker's rejections; the VLAN and protocol loads are also checked against libpcap output in the rows above | 31 cases, each run at one or more packet lengths (`TestAncillaryPrograms`) |
 | seccomp VM | filters exported by libseccomp 2.5.5 (`seccomp_export_bpf`); verdicts from libseccomp's own simulator `scmp_bpf_sim` | 10 policies, 8932 cases (`TestSeccompFixtures`) |
 | seccomp compiler and decompiler | the same policies as OCI JSON, written by the generator from the rules it gives libseccomp; `ParseOCI` → `Compile`/`Evaluate`, and `Decompile` of libseccomp's bytecode → `Compile`/`Evaluate`, must match every `scmp_bpf_sim` verdict | 10 policies, 8932 cases each (`TestLibseccompOCI`, `TestLibseccompDecompile`) |
 | seccomp syscall tables | libseccomp 2.5.5's resolver, name by name, on all six architectures; any number mismatch fails | 2182 names (`TestLibseccompCrossCheck`) |
@@ -37,8 +37,11 @@ tests in `ebpf`) and benchmarks (`bench_test.go`).
   Microsoft additions). `ebpf/testdata/conformance/SOURCES.md` has the
   details.
 - `scmp_bpf_sim` cannot print `USER_NOTIF`, so no fixture covers that action.
-- The `lib/test_bpf.c` cases are transcribed into Go, not run from the kernel
-  source; only the ancillary and negative-offset cases are covered.
+- No kernel test program is copied or transcribed into the tests. The
+  classic ancillary cases and the newer eBPF instruction tests
+  (`ebpf/newinsn_test.go`) are original programs; see `docs/provenance.md`
+  for what in the repository derives from kernel sources and under which
+  licence.
 - `ebpf/testdata/clang/README.md` lists the clang combinations that were
   skipped because clang rejects them (`sdiv` before v4, 32-bit atomics before
   v3) and the instructions clang never emits (`gotol`, kfunc calls, pseudo

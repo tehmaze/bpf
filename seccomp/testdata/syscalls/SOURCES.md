@@ -12,9 +12,9 @@ All files are from the Linux kernel at tag `v6.12`, fetched from
 | `scripts_syscall.tbl` | `scripts/syscall.tbl` (aarch64 and riscv64) |
 | `arm64_Makefile.syscalls` | `arch/arm64/kernel/Makefile.syscalls` (aarch64 ABIs) |
 | `riscv_Makefile.syscalls` | `arch/riscv/kernel/Makefile.syscalls` (riscv64 ABIs) |
-| `syscalltbl.sh` | `scripts/syscalltbl.sh` (reference for the ABI filter semantics) |
 
-ABI filtering, as implemented by `internal/mksyscalls`:
+ABI filtering, as implemented by `internal/mksyscalls` (the semantics follow the
+kernel's `scripts/syscalltbl.sh`, which is not committed):
 
 - x86_64: `common`, `64`. x32: `common` and `x32`, numbers OR-ed with
   `0x40000000`. i386: `i386`.

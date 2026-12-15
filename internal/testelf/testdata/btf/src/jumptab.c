@@ -1,7 +1,7 @@
-/* Fixture for internal/testelf: jump tables in the .jumptables section, as
- * the kernel's gotox selftests write them (clang 19 does not emit them from C
- * code). The tables are in a program that is not the first of its section and
- * in a subprogram that is not the first of .text. */
+/* Fixture for internal/testelf: jump tables in the .jumptables section,
+ * written in inline assembler (clang 19 does not emit them from C code). The
+ * tables are in a program that is not the first of its section and in a
+ * subprogram that is not the first of .text. */
 #include "testelf.h"
 
 #define GOTOX_R0 ".byte 0x0d, 0, 0, 0, 0, 0, 0, 0;"

@@ -27,7 +27,7 @@ type target struct {
 	table string   // kernel table in srcDir
 	abis  []string // ABI column values to keep
 
-	// makefile, when set, names a kernel Makefile.syscalls whose
+	// makefile, when set, names the arch in abis.txt whose
 	// "syscall_abis_64 +=" lines add further ABI values to abis.
 	makefile string
 
@@ -43,9 +43,9 @@ var targets = []target{
 	{arch: "ArchX86_64", file: "zsyscalls_x86_64.go", table: "syscall_64.tbl", abis: []string{"common", "64"}},
 	{arch: "ArchX32", file: "zsyscalls_x32.go", table: "syscall_64.tbl", abis: []string{"common", "x32"}, nrOr: x32SyscallBit},
 	{arch: "ArchI386", file: "zsyscalls_i386.go", table: "syscall_32.tbl", abis: []string{"i386"}},
-	{arch: "ArchAARCH64", file: "zsyscalls_aarch64.go", table: "scripts_syscall.tbl", abis: []string{"common", "64"}, makefile: "arm64_Makefile.syscalls"},
+	{arch: "ArchAARCH64", file: "zsyscalls_aarch64.go", table: "scripts_syscall.tbl", abis: []string{"common", "64"}, makefile: "aarch64"},
 	{arch: "ArchARM", file: "zsyscalls_arm32.go", table: "arm_syscall.tbl", abis: []string{"common"}, unistd: "arm_unistd.h"},
-	{arch: "ArchRISCV64", file: "zsyscalls_rv64.go", table: "scripts_syscall.tbl", abis: []string{"common", "64"}, makefile: "riscv_Makefile.syscalls"},
+	{arch: "ArchRISCV64", file: "zsyscalls_rv64.go", table: "scripts_syscall.tbl", abis: []string{"common", "64"}, makefile: "riscv64"},
 }
 
 // sources maps each target's table to the Linux file it was saved from,
@@ -58,7 +58,6 @@ var sources = map[string]string{
 }
 
 var (
-	abisLine   = regexp.MustCompile(`^syscall_abis_64\s*\+=\s*(.*)$`)
 	armPrivate = regexp.MustCompile(`^#define\s+__ARM_NR_(\w+)\s+\(__ARM_NR_BASE\+(\d+)\)`)
 	armBase    = regexp.MustCompile(`^#define\s+__ARM_NR_BASE\s+\(__NR_SYSCALL_BASE\+0x([0-9a-fA-F]+)\)`)
 )
@@ -100,7 +99,7 @@ func generate(t target) error {
 		src += " and " + "arch/arm/include/uapi/asm/unistd.h"
 	}
 	if t.makefile != "" {
-		src += " (ABIs from " + t.makefile + ")"
+		src += " (ABIs of " + t.makefile + " from abis.txt)"
 	}
 	fmt.Fprintf(&buf, "// Source: Linux v6.12 %s\n\n", src)
 	fmt.Fprintf(&buf, "package seccomp\n\n")
@@ -128,10 +127,10 @@ func generate(t target) error {
 
 // readTable parses a kernel syscall table (lines "NR ABI NAME [ENTRY...]")
 // and returns name to number for the lines whose ABI is in abis. The
-// makefile, if any, adds ABIs through its "syscall_abis_64 +=" lines.
+// makefile, if any, names the arch whose extra ABIs abis.txt lists.
 func readTable(path string, abis []string, makefile string) (map[string]int64, error) {
 	if makefile != "" {
-		extra, err := readABIs(filepath.Join(srcDir, makefile))
+		extra, err := readABIs(filepath.Join(srcDir, "abis.txt"), makefile)
 		if err != nil {
 			return nil, err
 		}
@@ -172,19 +171,19 @@ func readTable(path string, abis []string, makefile string) (map[string]int64, e
 	return table, sc.Err()
 }
 
-// readABIs returns the ABI names a Makefile.syscalls adds to syscall_abis_64.
-func readABIs(path string) ([]string, error) {
+// readABIs returns the extra ABI names of arch in abis.txt.
+func readABIs(path, arch string) ([]string, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
-	var abis []string
 	for _, line := range strings.Split(string(data), "\n") {
-		if m := abisLine.FindStringSubmatch(strings.TrimSpace(line)); m != nil {
-			abis = append(abis, strings.Fields(m[1])...)
+		f := strings.Fields(line)
+		if len(f) > 0 && f[0] == arch {
+			return f[1:], nil
 		}
 	}
-	return abis, nil
+	return nil, fmt.Errorf("%s: no line for %s", path, arch)
 }
 
 // readARMPrivate returns the ARM private system calls (__ARM_NR_*), which

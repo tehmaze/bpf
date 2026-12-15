@@ -10,8 +10,7 @@ All files are from the Linux kernel at tag `v6.12`, fetched from
 | `arm_syscall.tbl` | `arch/arm/tools/syscall.tbl` (arm) |
 | `arm_unistd.h` | `arch/arm/include/uapi/asm/unistd.h` (ARM private `__ARM_NR_*`) |
 | `scripts_syscall.tbl` | `scripts/syscall.tbl` (aarch64 and riscv64) |
-| `arm64_Makefile.syscalls` | `arch/arm64/kernel/Makefile.syscalls` (aarch64 ABIs) |
-| `riscv_Makefile.syscalls` | `arch/riscv/kernel/Makefile.syscalls` (riscv64 ABIs) |
+| `abis.txt` | our own list of the ABI names that `arch/arm64/kernel/Makefile.syscalls` and `arch/riscv/kernel/Makefile.syscalls` add (facts only, no kernel text) |
 
 ABI filtering, as implemented by `internal/mksyscalls` (the semantics follow the
 kernel's `scripts/syscalltbl.sh`, which is not committed):
@@ -22,9 +21,9 @@ kernel's `scripts/syscalltbl.sh`, which is not committed):
   (`__ARM_NR_*`, base `0xf0000`) are not in the table and come from
   `arm_unistd.h`.
 - aarch64: `common`, `64`, plus `renameat rlimit memfd_secret` from
-  `arm64_Makefile.syscalls`.
+  `abis.txt`.
 - riscv64: `common`, `64`, plus `riscv rlimit memfd_secret` from
-  `riscv_Makefile.syscalls`. `riscv_hwprobe` and `riscv_flush_icache` are
+  `abis.txt`. `riscv_hwprobe` and `riscv_flush_icache` are
   private calls in `scripts/syscall.tbl` with ABI `riscv`.
 
 `libseccomp.golden` is produced by `gen.sh` (libseccomp v2.5.5 in a pinned

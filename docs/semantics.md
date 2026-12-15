@@ -27,6 +27,7 @@ has no equivalent.
 | eBPF signed `INT_MIN / -1` | wraps, no trap | same | - |
 | eBPF shift count | masked to operand width | `& 63` (64-bit), `& 31` (32-bit) | - |
 | eBPF `LD_ABS`/`LD_IND` out of bounds | program ends with r0 = 0 | same | - |
+| eBPF `LD_ABS`/`LD_IND` at `SKF_LL_OFF` / `SKF_NET_OFF` | relative to the link layer / network header | same; the network header needs `ebpf.WithNetworkOffset`, else the load fails | - |
 | eBPF helper failure (map ops) | negative errno in r0 | same (`maps.Errno`) | - |
 | eBPF tail call failure | r0 = -ENOENT, -E2BIG or -EINVAL, continue | same | - |
 | eBPF verifier | type and range tracking, loop bounds | structural only, accepts loops; safety by run-time checks | - |

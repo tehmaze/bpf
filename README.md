@@ -143,7 +143,7 @@ kernel, is in [docs/semantics.md](docs/semantics.md).
   compiler.
 - eBPF memory accesses are little endian, whatever the byte order of the
   bytecode.
-- Three map types (array, hash, program array) and nine helpers.
+- Four map types (array, hash, program array, jump table) and eleven helpers.
 - The seccomp compiler does not optimise for size the way libseccomp does:
   Docker's default profile compiles to 653 instructions on x86_64.
 

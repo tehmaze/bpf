@@ -36,24 +36,28 @@ program counter, and `KernelVersion`.
 - All instruction classes of the instruction set up to the v4 CPU level: ALU and
   ALU64 (including signed division, sign-extending moves and loads, byte
   swaps), JMP and JMP32, `gotol`, atomics (add, or, and, xor, fetch variants,
-  xchg, cmpxchg), LD_IMM64 with map pseudo sources, legacy `LD_ABS`/`LD_IND`,
-  bpf-to-bpf calls.
+  xchg, cmpxchg, load-acquire and store-release), LD_IMM64 with map and
+  function pseudo sources, legacy `LD_ABS`/`LD_IND` (including the
+  `SKF_LL_OFF` and `SKF_NET_OFF` offsets), bpf-to-bpf calls, `may_goto`,
+  `addr_space_cast` (without an arena) and `gotox` through jump table maps.
 - `Verify`: structural verifier (see Limitations).
 - Bounds-checked memory model; per-run instruction limit (default 1,000,000);
   at most 8 call frames of 512 bytes each.
 - Helpers: map lookup, update and delete, `ktime_get_ns`, `trace_printk`,
-  `get_prandom_u32`, `get_smp_processor_id`, `tail_call`, `get_current_pid_tgid`;
-  custom helpers via `HelperSet.Register`; `Call.Bytes`, `CString`, `Map`,
-  `MapValue`, `Exit` for helper authors.
+  `get_prandom_u32`, `get_smp_processor_id`, `tail_call`, `get_current_pid_tgid`,
+  and `loop` and `for_each_map_elem`, which call a subprogram through a
+  function address; custom helpers via `HelperSet.Register`; `Call.Bytes`,
+  `CString`, `Map`, `MapValue`, `Exit` and `Callback` for helper authors.
 - `VM` is immutable and safe for concurrent use.
 
-## `ebpf/maps`: array, hash and program array maps
+## `ebpf/maps`: array, hash, program array and jump table maps
 
-- `Array`, `Hash`, `ProgArray` behind a common `Map` interface, with the
+- `Array`, `Hash`, `ProgArray` and `InsnArray` (the jump tables of `gotox`)
+  behind a common `Map` interface, with the
   kernel's update flags (`UpdateAny`, `UpdateNoExist`, `UpdateExist`) and
   error conditions, and `Errno` to map errors to Linux errno values.
 - Safe for concurrent use; `Array.All` and `Hash.All` iterate with `iter.Seq2`.
-- `Type` names the kernel map types, but only the three above are implemented.
+- `Type` names the kernel map types, but only the four above are implemented.
 
 ## `seccomp`: filters, policies, compiler and decompiler
 
@@ -106,9 +110,15 @@ program counter, and `KernelVersion`.
 - The eBPF guest is little endian regardless of the host. Big-endian bytecode
   can be decoded and disassembled (the clang fixtures cover `bpfeb`), but
   memory accesses are little endian.
-- Only the array, hash and program array map types are implemented, and
-  tail calls follow only `*ebpf.VM` entries.
-- There are only the nine helpers listed above; `get_smp_processor_id` and
+- Only the array, hash, program array and jump table map types are
+  implemented, and tail calls follow only `*ebpf.VM` entries. There are no
+  arenas: `addr_space_cast` only converts the register, and nothing can be
+  dereferenced through the result.
+- `may_goto` allows 8M passes per frame (`BPF_MAX_LOOPS`); the timed variant
+  that the kernel's JITs use is not modelled. The check that `gotox` jumps
+  through a jump table entry follows loads and additions only, so an entry
+  spilled to the stack first is rejected.
+- There are only the eleven helpers listed above; `get_smp_processor_id` and
   `get_current_pid_tgid` always return 0.
 - The built-in payload-offset dissector for `SKF_AD_PAY_OFFSET` does not parse
   tunnels, MPLS or PPPoE; set `Metadata.PayloadOffset` to override it.

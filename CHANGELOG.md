@@ -11,6 +11,22 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 - Package `cbpf`: `Accept` and `Drop`, the packet filter verdicts that keep
   the whole packet and drop it.
+- Package `ebpf`: the instructions that the Linux 7.3 verifier selftests use
+  and the package rejected before. `may_goto` (`MayGoto`, `OpMayGoto`,
+  `Assembler.Jump`) jumps when the frame's counter of 8M passes is exhausted,
+  as the kernel's rewrite does. Atomic load-acquire and store-release of 8 to
+  64 bits (`AtomicLoadAcq64`, `AtomicStoreRel8`, ...). `addr_space_cast`
+  (`AddrSpaceCast`), a 32-bit move without an arena. `gotox` (`Gotox`) through
+  jump tables, with the new `maps.InsnArray` (`maps.TypeInsnArray`) and a
+  structural check that the register holds a table entry. LD_IMM64 with
+  `PseudoFunc` (`LdFunc`, `Assembler.LdFunc`) and `Call.Callback`, with
+  `bpf_loop` and `bpf_for_each_map_elem` in `DefaultHelpers`. `LD_ABS` and
+  `LD_IND` at `SKF_LL_OFF` and `SKF_NET_OFF` offsets, with
+  `WithNetworkOffset`. All of them decode, disassemble in LLVM syntax
+  (checked against `llvm-mc`), and are dated for `WithKernel`.
+- Package `ebpf`: the version tables of `WithKernel` now go up to Linux 7.3,
+  with `ldimm64_func` (5.13), `may_goto` and `addr_space_cast` (6.9),
+  `atomic_load_store` (6.15) and `gotox` (6.19).
 - Package layout: classic BPF lives in `cbpf`, the seccomp filter VM in
   `seccomp`, and the root package `bpf` keeps only the shared, dependency-free
   types (sentinel errors, `InstructionError`, `KernelVersion`).
@@ -39,7 +55,7 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   sequences (cpu v4, Linux 6.6) and `WithStrictLabels` rejects unused labels.
   Output is compared with `llvm-mc` (`ebpf/testdata/asm/gen.sh`) and fuzzed.
 - Package `ebpf`: `WithKernel` makes `Verify` and `New` reject instructions
-  and helpers that a given Linux release (4.19 to 6.12) does not have, with
+  and helpers that a given Linux release (4.19 to 7.3) does not have, with
   `ErrUnsupportedByKernel`; `HelperName` and `HelperSince` expose the helper
   table. The version tables are derived from the kernel sources by
   `testdata/kernel/gen.sh`. The check says what a program uses that is missing

@@ -593,7 +593,13 @@ func runOptions(c *selftests.Case) loadcheck.TestRunOptions {
 //     fault in the verifier's precision backtracking (__mark_chain_precision,
 //     reached from check_alu_op) when the program is loaded with its BTF, on
 //     7.0.13 and 7.1.12 (x86-64; an arm64 7.0 kernel oopsed in bpf_check as
-//     well). 6.18.67, 6.19.12, 7.2.7 and 7.3.8 are not affected.
+//     well). 6.18.67, 6.19.12, 7.2.7 and 7.3.8 are not affected. Upstream
+//     387b1baefbb7 ("bpf: backtrack_insn(): Handle ld_{abs,ind} subprog exit
+//     edge", CVE-2026-98085) fixes it in 7.3 and in 7.2.7, 6.18.57, 6.12.114
+//     and 6.6.160; 7.0 and 7.1 reached end of life without it. 5.10, 5.15 and
+//     6.1 carry the backport that caused it but not the fix: they load the
+//     program without crashing, but their precision trace walks the
+//     subprogram with the caller's registers.
 var knownCrashes = map[string][]string{
 	"verifier_subprog_precision.bpf.o:ld_abs_backtrack_both_paths": {"7.0", "7.1"},
 }

@@ -11,11 +11,12 @@
 #
 # A "## profile base B backported N missing M" line starts each profile.
 
-## centos-stream-10 base 6.12 backported 8 missing 3
+## centos-stream-10 base 6.12 backported 9 missing 3
 + isa load_acquire: absent -> present
 + isa store_release: absent -> present
 + isa gotox: absent -> present
 + map insn_array: absent -> present
++ attach trace_uprobe_session: absent -> present
 + attach trace_fsession: absent -> present
 + attach trace_fentry_multi: absent -> present
 + attach trace_fexit_multi: absent -> present
@@ -24,7 +25,7 @@
 - attach lirc_mode2: present -> absent
 - syscall kexec_load: present -> absent
 
-## centos-stream-9 base 5.14 backported 77 missing 2
+## centos-stream-9 base 5.14 backported 82 missing 2
 + isa memsx: absent -> present
 + isa sdiv: absent -> present
 + isa movsx: absent -> present
@@ -43,10 +44,15 @@
 + mapFlag token_fd: absent -> present
 + mapFlag segv_on_fault: absent -> present
 + mapFlag no_user_conv: absent -> present
++ attach perf_event: absent -> present
++ attach trace_kprobe_multi: absent -> present
 + attach lsm_cgroup: absent -> present
++ attach struct_ops: absent -> present
 + attach netfilter: absent -> present
 + attach tcx_ingress: absent -> present
 + attach tcx_egress: absent -> present
++ attach trace_uprobe_multi: absent -> present
++ attach trace_kprobe_session: absent -> present
 + helper timer_init: absent -> present
 + helper timer_set_callback: absent -> present
 + helper timer_start: absent -> present
@@ -114,7 +120,7 @@
 - prog lirc_mode2: present -> absent
 - attach lirc_mode2: present -> absent
 
-## oracle-9-rhck base 5.14 backported 77 missing 2
+## oracle-9-rhck base 5.14 backported 82 missing 2
 + isa memsx: absent -> present
 + isa sdiv: absent -> present
 + isa movsx: absent -> present
@@ -133,10 +139,15 @@
 + mapFlag token_fd: absent -> present
 + mapFlag segv_on_fault: absent -> present
 + mapFlag no_user_conv: absent -> present
++ attach perf_event: absent -> present
++ attach trace_kprobe_multi: absent -> present
 + attach lsm_cgroup: absent -> present
++ attach struct_ops: absent -> present
 + attach netfilter: absent -> present
 + attach tcx_ingress: absent -> present
 + attach tcx_egress: absent -> present
++ attach trace_uprobe_multi: absent -> present
++ attach trace_kprobe_session: absent -> present
 + helper timer_init: absent -> present
 + helper timer_set_callback: absent -> present
 + helper timer_start: absent -> present
@@ -212,14 +223,16 @@
 - attach lirc_mode2: present -> absent
 - syscall kexec_load: present -> absent
 
-## rhel-10.1 base 6.12 backported 0 missing 3
+## rhel-10.1 base 6.12 backported 1 missing 3
++ attach trace_uprobe_session: absent -> present
 - prog lirc_mode2: present -> absent
 - attach lirc_mode2: present -> absent
 - syscall kexec_load: present -> absent
 
-## rhel-10.2 base 6.12 backported 2 missing 3
+## rhel-10.2 base 6.12 backported 3 missing 3
 + isa load_acquire: absent -> present
 + isa store_release: absent -> present
++ attach trace_uprobe_session: absent -> present
 - prog lirc_mode2: present -> absent
 - attach lirc_mode2: present -> absent
 - syscall kexec_load: present -> absent
@@ -235,8 +248,9 @@
 - syscall landlock_create_ruleset: present -> absent
 - syscall landlock_restrict_self: present -> absent
 
-## rhel-9.1 base 5.14 backported 15 missing 8
+## rhel-9.1 base 5.14 backported 16 missing 8
 + map bloom_filter: absent -> present
++ attach perf_event: absent -> present
 + helper timer_init: absent -> present
 + helper timer_set_callback: absent -> present
 + helper timer_start: absent -> present
@@ -260,8 +274,10 @@
 - syscall landlock_create_ruleset: present -> absent
 - syscall landlock_restrict_self: present -> absent
 
-## rhel-9.2 base 5.14 backported 46 missing 8
+## rhel-9.2 base 5.14 backported 48 missing 8
 + map bloom_filter: absent -> present
++ attach perf_event: absent -> present
++ attach trace_kprobe_multi: absent -> present
 + attach lsm_cgroup: absent -> present
 + helper timer_init: absent -> present
 + helper timer_set_callback: absent -> present
@@ -316,10 +332,12 @@
 - syscall landlock_create_ruleset: present -> absent
 - syscall landlock_restrict_self: present -> absent
 
-## rhel-9.3 base 5.14 backported 53 missing 5
+## rhel-9.3 base 5.14 backported 55 missing 5
 + map bloom_filter: absent -> present
 + map user_ringbuf: absent -> present
 + map cgrp_storage: absent -> present
++ attach perf_event: absent -> present
++ attach trace_kprobe_multi: absent -> present
 + attach lsm_cgroup: absent -> present
 + helper timer_init: absent -> present
 + helper timer_set_callback: absent -> present
@@ -376,7 +394,7 @@
 - syscall landlock_create_ruleset: present -> absent
 - syscall landlock_restrict_self: present -> absent
 
-## rhel-9.4 base 5.14 backported 65 missing 5
+## rhel-9.4 base 5.14 backported 69 missing 5
 + isa memsx: absent -> present
 + isa sdiv: absent -> present
 + isa movsx: absent -> present
@@ -388,10 +406,14 @@
 + map cgrp_storage: absent -> present
 + mapFlag link: absent -> present
 + mapFlag path_fd: absent -> present
++ attach perf_event: absent -> present
++ attach trace_kprobe_multi: absent -> present
 + attach lsm_cgroup: absent -> present
++ attach struct_ops: absent -> present
 + attach netfilter: absent -> present
 + attach tcx_ingress: absent -> present
 + attach tcx_egress: absent -> present
++ attach trace_uprobe_multi: absent -> present
 + helper timer_init: absent -> present
 + helper timer_set_callback: absent -> present
 + helper timer_start: absent -> present
@@ -448,7 +470,7 @@
 - syscall landlock_create_ruleset: present -> absent
 - syscall landlock_restrict_self: present -> absent
 
-## rhel-9.5 base 5.14 backported 69 missing 5
+## rhel-9.5 base 5.14 backported 73 missing 5
 + isa memsx: absent -> present
 + isa sdiv: absent -> present
 + isa movsx: absent -> present
@@ -460,10 +482,14 @@
 + map cgrp_storage: absent -> present
 + mapFlag link: absent -> present
 + mapFlag path_fd: absent -> present
++ attach perf_event: absent -> present
++ attach trace_kprobe_multi: absent -> present
 + attach lsm_cgroup: absent -> present
++ attach struct_ops: absent -> present
 + attach netfilter: absent -> present
 + attach tcx_ingress: absent -> present
 + attach tcx_egress: absent -> present
++ attach trace_uprobe_multi: absent -> present
 + helper timer_init: absent -> present
 + helper timer_set_callback: absent -> present
 + helper timer_start: absent -> present
@@ -524,7 +550,7 @@
 - syscall landlock_create_ruleset: present -> absent
 - syscall landlock_restrict_self: present -> absent
 
-## rhel-9.6 base 5.14 backported 76 missing 2
+## rhel-9.6 base 5.14 backported 81 missing 2
 + isa memsx: absent -> present
 + isa sdiv: absent -> present
 + isa movsx: absent -> present
@@ -543,10 +569,15 @@
 + mapFlag token_fd: absent -> present
 + mapFlag segv_on_fault: absent -> present
 + mapFlag no_user_conv: absent -> present
++ attach perf_event: absent -> present
++ attach trace_kprobe_multi: absent -> present
 + attach lsm_cgroup: absent -> present
++ attach struct_ops: absent -> present
 + attach netfilter: absent -> present
 + attach tcx_ingress: absent -> present
 + attach tcx_egress: absent -> present
++ attach trace_uprobe_multi: absent -> present
++ attach trace_kprobe_session: absent -> present
 + helper timer_init: absent -> present
 + helper timer_set_callback: absent -> present
 + helper timer_start: absent -> present
@@ -604,7 +635,7 @@
 - prog lirc_mode2: present -> absent
 - attach lirc_mode2: present -> absent
 
-## rhel-9.7 base 5.14 backported 77 missing 2
+## rhel-9.7 base 5.14 backported 82 missing 2
 + isa memsx: absent -> present
 + isa sdiv: absent -> present
 + isa movsx: absent -> present
@@ -623,10 +654,15 @@
 + mapFlag token_fd: absent -> present
 + mapFlag segv_on_fault: absent -> present
 + mapFlag no_user_conv: absent -> present
++ attach perf_event: absent -> present
++ attach trace_kprobe_multi: absent -> present
 + attach lsm_cgroup: absent -> present
++ attach struct_ops: absent -> present
 + attach netfilter: absent -> present
 + attach tcx_ingress: absent -> present
 + attach tcx_egress: absent -> present
++ attach trace_uprobe_multi: absent -> present
++ attach trace_kprobe_session: absent -> present
 + helper timer_init: absent -> present
 + helper timer_set_callback: absent -> present
 + helper timer_start: absent -> present
@@ -685,7 +721,7 @@
 - prog lirc_mode2: present -> absent
 - attach lirc_mode2: present -> absent
 
-## rhel-9.8 base 5.14 backported 77 missing 2
+## rhel-9.8 base 5.14 backported 82 missing 2
 + isa memsx: absent -> present
 + isa sdiv: absent -> present
 + isa movsx: absent -> present
@@ -704,10 +740,15 @@
 + mapFlag token_fd: absent -> present
 + mapFlag segv_on_fault: absent -> present
 + mapFlag no_user_conv: absent -> present
++ attach perf_event: absent -> present
++ attach trace_kprobe_multi: absent -> present
 + attach lsm_cgroup: absent -> present
++ attach struct_ops: absent -> present
 + attach netfilter: absent -> present
 + attach tcx_ingress: absent -> present
 + attach tcx_egress: absent -> present
++ attach trace_uprobe_multi: absent -> present
++ attach trace_kprobe_session: absent -> present
 + helper timer_init: absent -> present
 + helper timer_set_callback: absent -> present
 + helper timer_start: absent -> present

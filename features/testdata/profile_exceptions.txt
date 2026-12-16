@@ -30,7 +30,6 @@ syscall:x86_64:rseq_slice_yield | oracle-9-uek8 | present | UEK 8 builds CONFIG_
 # Attach types the probe cannot tell apart from absent, on a series that is not
 # one of the pinned mainline kernels (those are in mainline_exceptions.txt).
 
-attach:struct_ops | ubuntu-22.04-hwe,ubuntu-24.04 | unknown | BPF_STRUCT_OPS is only for links; the load of a struct_ops program does not check the attach type (as on the pinned mainline kernels of 5.10 and later).
 attach:trace_fsession | ubuntu-22.04-hwe,ubuntu-24.04 | unknown | the kernel is too old to know the attach type, which the load of a tracing program only checks with a BTF attach target (as on the pinned mainline kernels, see mainline_exceptions.txt).
 attach:trace_fentry_multi | ubuntu-22.04-hwe,ubuntu-24.04 | unknown | same as trace_fsession.
 attach:trace_fexit_multi | ubuntu-22.04-hwe,ubuntu-24.04 | unknown | same as trace_fsession.

@@ -132,11 +132,12 @@ type sockFprog struct {
 
 // childResult is filled in by the thread that installs the filter. It is
 // allocated beforehand: after the filter is in place that thread must not
-// make system calls (the runtime would on an allocation or park).
+// make system calls (the runtime would on an allocation or park). done is
+// set, with an atomic store, once ret and errno are.
 type childResult struct {
 	ret   uintptr
 	errno syscall.Errno
-	done  atomic.Bool
+	done  uint32
 }
 
 // seccompChild is the main function of the helper process. It returns the
@@ -167,12 +168,9 @@ func seccompChild() int {
 	go func() {
 		runtime.LockOSThread()
 		install(fprog, uintptr(flags), res)
-		for {
-			runtime.KeepAlive(res) // no system calls from here on
-		}
 	}()
 	deadline := time.Now().Add(childTimeout)
-	for !res.done.Load() {
+	for atomic.LoadUint32(&res.done) == 0 {
 		if time.Now().After(deadline) {
 			fmt.Fprintln(os.Stderr, "loadcheck: timeout installing the filter")
 			return 2
@@ -185,19 +183,32 @@ func seccompChild() int {
 	return 0
 }
 
-//go:noinline
+// install installs fprog on the calling thread, fills in res and spins
+// forever; the process exits from another thread.
+//
+// Once the filter is in place the thread must not run Go code that can
+// enter the scheduler: the filter may deny the runtime's own futex calls,
+// and the runtime throws or hangs when one fails. So the function is
+// nosplit, which leaves out the stack check where a pending preemption
+// request would reschedule it, and norace and nocheckptr, which leave out
+// the calls that -race adds. It calls only the raw system call stubs and
+// atomic.StoreUint32, which are nosplit too.
+//
+//go:nosplit
+//go:norace
+//go:nocheckptr
 func install(fprog *sockFprog, flags uintptr, res *childResult) {
-	if _, _, e := unix.RawSyscall(unix.SYS_PRCTL, unix.PR_SET_NO_NEW_PRIVS, 1, 0); e != 0 {
-		res.errno = e
-		res.done.Store(true)
-		return
-	}
-	r, _, e := unix.RawSyscall(unix.SYS_SECCOMP, unix.SECCOMP_SET_MODE_FILTER, flags, uintptr(unsafe.Pointer(fprog)))
-	if e == unix.ENOSYS && flags == 0 {
-		r, _, e = unix.RawSyscall(unix.SYS_PRCTL, unix.PR_SET_SECCOMP, unix.SECCOMP_MODE_FILTER, uintptr(unsafe.Pointer(fprog)))
+	r, _, e := unix.RawSyscall(unix.SYS_PRCTL, unix.PR_SET_NO_NEW_PRIVS, 1, 0)
+	if e == 0 {
+		r, _, e = unix.RawSyscall(unix.SYS_SECCOMP, unix.SECCOMP_SET_MODE_FILTER, flags, uintptr(unsafe.Pointer(fprog)))
+		if e == unix.ENOSYS && flags == 0 {
+			r, _, e = unix.RawSyscall(unix.SYS_PRCTL, unix.PR_SET_SECCOMP, unix.SECCOMP_MODE_FILTER, uintptr(unsafe.Pointer(fprog)))
+		}
 	}
 	res.ret, res.errno = r, e
-	res.done.Store(true)
+	atomic.StoreUint32(&res.done, 1)
+	for {
+	}
 }
 
 // SeccompActions returns the seccomp return actions the running kernel

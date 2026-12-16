@@ -6,7 +6,7 @@ import {themes as prismThemes} from 'prism-react-renderer';
 
 /** @type {import('@docusaurus/types').Config} */
 const config = {
-  title: 'bpf',
+  title: 'tehmaze/bpf docs',
   tagline: 'Pure-Go BPF: classic and extended BPF, seccomp policies',
   favicon: 'img/favicon.svg',
 
@@ -73,9 +73,8 @@ const config = {
     /** @type {import('@docusaurus/preset-classic').ThemeConfig} */
     ({
       navbar: {
-        title: 'bpf',
+        title: 'tehmaze/bpf docs',
         items: [
-          {type: 'docSidebar', sidebarId: 'docs', position: 'left', label: 'Docs'},
           {href: 'https://pkg.go.dev/github.com/tehmaze/bpf', label: 'Go reference', position: 'right'},
           {href: 'https://github.com/tehmaze/bpf', label: 'GitHub', position: 'right'},
         ],

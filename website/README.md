@@ -1,0 +1,55 @@
+# Documentation site
+
+The documentation site of `github.com/tehmaze/bpf`, built with Docusaurus.
+The pages are in `docs/` and the examples they show are in `examples/`.
+
+## Building and previewing
+
+You need Node.js 24 (`.nvmrc`) and Go. From the repository root:
+
+```bash
+make docs        # check the examples, then build the site into website/build
+make docs-serve  # serve the site at http://localhost:3000/bpf/ with live reload
+```
+
+`make docs` fails on a broken link or anchor and on an example that no longer
+matches the code.
+
+## Examples
+
+Pages never paste a policy, a command's output or a Go program. They import
+the file as text (`import Policy from '@site/examples/x/policy.yaml?raw'`)
+and show it with `<CodeBlock>`. Tests keep those files true:
+
+- Every `examples/**/*.yaml` must validate and compile to classic BPF. A
+  file named `bad-*.yaml` must have errors instead.
+- Every `examples/**/*.txt` that starts with `$ ` is a transcript. Each
+  `$ bpf-seccomp ...` or `$ cat FILE` line is run in the transcript's
+  directory, and the output must match. A line may end in `| head -n N` or
+  `| grep -E PATTERN`. A non-zero exit status shows as `[exit N]`.
+- The Go programs are Example functions in `internal/docexamples`, checked by
+  `go test`.
+
+After a change that alters output on purpose, rewrite the transcripts and
+review the diff:
+
+```bash
+go test ./cmd/bpf-seccomp -run TestWebsite -update
+```
+
+Manifests that are not policies (Compose, Kubernetes) use the `.yml`
+extension so that the policy test skips them.
+
+## Publishing
+
+`.github/workflows/pages.yml` deploys GitHub Pages on every `v*` tag and on
+demand. It publishes the site only when the repository variable `PAGES_DOCS`
+is `true`, and the JSON Schema under `schema/` in either case. To publish the
+site:
+
+1. In the repository settings, under Pages, set the source to GitHub Actions.
+2. Under Secrets and variables, Actions, Variables, add `PAGES_DOCS` with the
+   value `true`.
+3. Run the `pages` workflow by hand, or push a tag.
+
+The site is then at <https://tehmaze.github.io/bpf/>.

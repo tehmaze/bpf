@@ -130,14 +130,25 @@ type sockFprog struct {
 	filter unsafe.Pointer
 }
 
-// childResult is filled in by the thread that installs the filter. It is
-// allocated beforehand: after the filter is in place that thread must not
-// make system calls (the runtime would on an allocation or park). done is
-// set, with an atomic store, once ret and errno are.
+// childResult is filled in by the thread that installs the filter, with
+// one store of a word that packs the outcome: resultDone, the errno in
+// bits 32 to 47 and the return value in the low 32 bits. It is allocated
+// beforehand: after the filter is in place that thread must not make
+// system calls (the runtime would on an allocation or park).
 type childResult struct {
-	ret   uintptr
-	errno syscall.Errno
-	done  uint32
+	word uint64
+}
+
+// resultDone marks a childResult word as set.
+const resultDone = 1 << 63
+
+// packResult packs the outcome of seccomp(2) into a childResult word. The
+// return value is a thread id or a descriptor, which fit 32 bits, and an
+// errno fits 16.
+//
+//go:nosplit
+func packResult(ret uintptr, errno syscall.Errno) uint64 {
+	return resultDone | uint64(errno&0xffff)<<32 | uint64(uint32(ret))
 }
 
 // seccompChild is the main function of the helper process. It returns the
@@ -170,14 +181,15 @@ func seccompChild() int {
 		install(fprog, uintptr(flags), res)
 	}()
 	deadline := time.Now().Add(childTimeout)
-	for atomic.LoadUint32(&res.done) == 0 {
+	var word uint64
+	for word = atomic.LoadUint64(&res.word); word&resultDone == 0; word = atomic.LoadUint64(&res.word) {
 		if time.Now().After(deadline) {
 			fmt.Fprintln(os.Stderr, "loadcheck: timeout installing the filter")
 			return 2
 		}
 		time.Sleep(100 * time.Microsecond)
 	}
-	if _, err := fmt.Fprintf(os.Stdout, "ret %d errno %d\n", res.ret, int(res.errno)); err != nil {
+	if _, err := fmt.Fprintf(os.Stdout, "ret %d errno %d\n", uint32(word), int(word>>32&0xffff)); err != nil {
 		return 2
 	}
 	return 0
@@ -191,8 +203,9 @@ func seccompChild() int {
 // and the runtime throws or hangs when one fails. So the function is
 // nosplit, which leaves out the stack check where a pending preemption
 // request would reschedule it, and norace and nocheckptr, which leave out
-// the calls that -race adds. It calls only the raw system call stubs and
-// atomic.StoreUint32, which are nosplit too.
+// the calls that -race adds. It calls only the raw system call stubs, which
+// are nosplit too, and storeResult, which makes no call in any build: the
+// race detector's atomics could, so it does without them there.
 //
 //go:nosplit
 //go:norace
@@ -205,9 +218,9 @@ func install(fprog *sockFprog, flags uintptr, res *childResult) {
 			r, _, e = unix.RawSyscall(unix.SYS_PRCTL, unix.PR_SET_SECCOMP, unix.SECCOMP_MODE_FILTER, uintptr(unsafe.Pointer(fprog)))
 		}
 	}
-	res.ret, res.errno = r, e
-	atomic.StoreUint32(&res.done, 1)
-	for {
+	storeResult(&res.word, packResult(r, e))
+	// Spin, without system calls, until the process exits.
+	for res.word != 0 { //nolint:staticcheck // SA5002: spinning is the point
 	}
 }
 

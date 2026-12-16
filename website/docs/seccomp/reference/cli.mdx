@@ -88,7 +88,6 @@ filter.
 | `-no-optimize` | For `-to bpf`, skip the optimizer and write the program as the compiler lays it out. The optimized program gives the same verdicts and is smaller. With another `-to` the flag is a usage error. |
 | `-spo-name NAME` | For `-to spo`, the `metadata.name` of the resource. The default is the name of the policy. With another `-to` the flag is a usage error. |
 | `-spo-base NAME` | For `-to spo`, write `spec.baseProfileName` and only the rules beyond the shipped baseline `NAME`. The operator merges a base by union, so a policy that denies what the baseline allows fails. With another `-to` the flag is a usage error. |
-| `-spo-namespace NS` | For `-to spo`, the `metadata.namespace` of the resource. With another `-to` the flag is a usage error. |
 
 <CodeBlock language="console">{Spo}</CodeBlock>
 

@@ -32,7 +32,8 @@
 // and the other formats cannot express it.
 //
 // The SeccompProfile takes -spo-name (metadata.name, by default the name of
-// the policy) and -spo-namespace. -spo-base NAME writes spec.baseProfileName
+// the policy); the resource is cluster scoped, so it has no namespace.
+// -spo-base NAME writes spec.baseProfileName
 // and only the rules beyond the shipped baseline NAME, and fails when the
 // policy is not that baseline with rules added, because the operator merges a
 // base by union. The resource has no field for a default errno other than

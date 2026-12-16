@@ -363,7 +363,7 @@ func TestCompileFlagsFitFormat(t *testing.T) {
 		{"compile", "-to", "systemd", "-no-optimize", ok},
 		{"compile", "-to", "spo", "-no-optimize", ok},
 		{"compile", "-to", "oci", "-spo-name", "x", ok},
-		{"compile", "-to", "bpf", "-spo-namespace", "x", ok},
+		{"compile", "-to", "bpf", "-spo-base", "x", ok},
 	} {
 		code, out, errs := exec(t, "", args...)
 		if code != exitUsage || out != "" || !strings.Contains(errs, "only") {
@@ -424,7 +424,7 @@ func TestCompileOCIErrorNamesRule(t *testing.T) {
 func TestCompileSPO(t *testing.T) {
 	ok := write(t, "ok.yaml", good)
 
-	code, out, errs := exec(t, "", "compile", "-to", "spo", "-arch", "x86_64", "-spo-namespace", "apps", ok)
+	code, out, errs := exec(t, "", "compile", "-to", "spo", "-arch", "x86_64", ok)
 	if code != exitOK || errs != "" {
 		t.Fatalf("spo: %d %q", code, errs)
 	}
@@ -434,7 +434,7 @@ func TestCompileSPO(t *testing.T) {
 		t.Fatalf("parse: %v\n%s", err, out)
 	}
 
-	if prof.Name != "cli" || prof.Namespace != "apps" {
+	if prof.Name != "cli" || prof.Namespace != "" {
 		t.Errorf("name %q, namespace %q", prof.Name, prof.Namespace)
 	}
 
@@ -468,6 +468,59 @@ func TestCompileSPO(t *testing.T) {
 
 	if code, _, errs := exec(t, "", "compile", "-to", "spo", "-spo-name", "Bad_Name", "-arch", "x86_64", ok); code != exitError || !strings.Contains(errs, "Kubernetes object name") {
 		t.Errorf("bad name: %d %q", code, errs)
+	}
+}
+
+// TestCompileSPONoNamespace pins that -spo-namespace is gone: the
+// SeccompProfile resource is cluster scoped.
+func TestCompileSPONoNamespace(t *testing.T) {
+	ok := write(t, "ok.yaml", good)
+
+	code, out, _ := exec(t, "", "compile", "-to", "spo", "-arch", "x86_64", "-spo-namespace", "x", ok)
+	if code != exitUsage || out != "" {
+		t.Errorf("-spo-namespace: %d %q", code, out)
+	}
+}
+
+// TestCompileSPOBaseFileArches compiles the base for the architectures the
+// policy file names when no -arch is given, so that only the rules beyond
+// the base are written.
+func TestCompileSPOBaseFileArches(t *testing.T) {
+	const extended = `apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: web
+spec:
+  target:
+    architectures: [x86_64, aarch64]
+  extends:
+    - builtin: internet-facing-daemon
+  defaultAction: Allow
+  rules:
+    - name: no-chmod
+      syscalls: [chmod]
+      action: Errno
+      argError: EPERM
+`
+
+	path := write(t, "web.yaml", extended)
+
+	code, fromFile, errs := exec(t, "", "compile", "-to", "spo", "-spo-base", "internet-facing-daemon", path)
+	if code != exitOK {
+		t.Fatalf("spo-base: %d %q", code, errs)
+	}
+
+	if strings.Contains(fromFile, "- socket") || !strings.Contains(fromFile, "- chmod") {
+		t.Errorf("rules of the base were written again:\n%s", fromFile)
+	}
+
+	code, fromFlag, errs := exec(t, "", "compile", "-to", "spo", "-arch", "x86_64,aarch64", "-spo-base", "internet-facing-daemon", path)
+	if code != exitOK {
+		t.Fatalf("spo-base -arch: %d %q", code, errs)
+	}
+
+	if fromFile != fromFlag {
+		t.Errorf("file target and -arch differ:\n%s\n---\n%s", fromFile, fromFlag)
 	}
 }
 

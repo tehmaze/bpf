@@ -40,7 +40,6 @@ flags (compile -to systemd):
 flags (compile -to spo):
   -spo-name NAME       metadata.name of the SeccompProfile (default: the name
                        of the policy)
-  -spo-namespace NS    metadata.namespace of the SeccompProfile
   -spo-base NAME       write spec.baseProfileName NAME and only the rules beyond
                        the shipped baseline NAME; fails when the policy is not
                        that baseline with rules added
@@ -101,7 +100,6 @@ type options struct {
 	noReset  bool
 	noOpt    bool
 	spoName  string
-	spoNS    string
 	spoBase  string
 	to       string
 	out      string
@@ -143,7 +141,6 @@ func runPolicy(cmd string, args []string, stdin io.Reader, stdout, stderr io.Wri
 		fs.BoolVar(&o.noOpt, "no-optimize", false, "skip the optimizer (bpf)")
 		fs.StringVar(&o.spoName, "spo-name", "", "metadata.name of the SeccompProfile (spo), by default the name of the policy")
 		fs.StringVar(&o.spoBase, "spo-base", "", "spo: write spec.baseProfileName `NAME` and only the rules beyond the shipped baseline NAME")
-		fs.StringVar(&o.spoNS, "spo-namespace", "", "metadata.namespace of the SeccompProfile (spo)")
 		fs.StringVar(&o.out, "o", "", "write the output to `FILE` instead of standard output")
 		fs.StringVar(&o.name, "name", "", "the document to compile, for a file with several")
 		fs.StringVar(&o.manifest, "manifest", "", "also write a JSON manifest of the layers and system calls to `FILE`")
@@ -225,8 +222,8 @@ func (o *options) check(cmd string) error {
 		return errors.New("-no-optimize applies to -to bpf only")
 	}
 
-	if (o.spoName != "" || o.spoNS != "" || o.spoBase != "") && o.to != "spo" {
-		return errors.New("-spo-name, -spo-namespace and -spo-base apply to -to spo only")
+	if (o.spoName != "" || o.spoBase != "") && o.to != "spo" {
+		return errors.New("-spo-name and -spo-base apply to -to spo only")
 	}
 
 	return nil
@@ -345,7 +342,7 @@ func compile(docs []*policy.Document, o *options, t policy.Target, stdout, stder
 // spo renders the SeccompProfile, on the shipped baseline -spo-base names.
 func spo(c *policy.Compiled, name string, o *options, t policy.Target) ([]byte, error) {
 	if o.spoBase == "" {
-		return c.SPO(name, o.spoNS)
+		return c.SPO(name)
 	}
 
 	f, err := policy.Builtin(o.spoBase)
@@ -353,12 +350,24 @@ func spo(c *policy.Compiled, name string, o *options, t policy.Target) ([]byte, 
 		return nil, fmt.Errorf("-spo-base: %w", err)
 	}
 
-	base, err := f.Documents[0].Compile(t)
+	// The base must be compiled for the target the policy resolved to,
+	// which may come from the file rather than the flags.
+	bt := t
+	bt.Architectures = make([]string, len(c.Arches))
+	for i, a := range c.Arches {
+		bt.Architectures[i] = a.String()
+	}
+
+	if !c.Kernel.IsZero() {
+		bt.Kernel = c.Kernel.String()
+	}
+
+	base, err := f.Documents[0].Compile(bt)
 	if err != nil {
 		return nil, fmt.Errorf("-spo-base: %w", err)
 	}
 
-	return c.SPOOnBase(name, o.spoNS, o.spoBase, base)
+	return c.SPOOnBase(name, o.spoBase, base)
 }
 
 // withNewline ends text output with a newline.

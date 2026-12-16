@@ -163,7 +163,7 @@ const notEqual32 = `
 func TestOCIErrorNamesRuleAndOperator(t *testing.T) {
 	c := compileText(t, notEqual32, Target{Architectures: []string{"x86_64"}})
 
-	for name, fn := range map[string]func() ([]byte, error){"oci": c.OCI, "docker": c.Docker, "spo": func() ([]byte, error) { return c.SPO("x", "") }} {
+	for name, fn := range map[string]func() ([]byte, error){"oci": c.OCI, "docker": c.Docker, "spo": func() ([]byte, error) { return c.SPO("x") }} {
 		_, err := fn()
 		if !errors.Is(err, seccomp.ErrNotRepresentable) {
 			t.Fatalf("%s: %v", name, err)
@@ -250,5 +250,40 @@ func TestManifestCompilerIsStable(t *testing.T) {
 		if got := releaseRE.MatchString(v); got != want {
 			t.Errorf("release %q: %v", v, got)
 		}
+	}
+}
+
+// TestSPOOnBaseArchesMustMatch pins that SPOOnBase refuses a base compiled
+// for other architectures than the policy: the difference it writes would
+// otherwise repeat the rules of the base.
+func TestSPOOnBaseArchesMustMatch(t *testing.T) {
+	f, err := Builtin("internet-facing-daemon")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	two := Target{Architectures: []string{"x86_64", "aarch64"}}
+
+	c, err := f.Documents[0].Compile(two)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	all, err := f.Documents[0].Compile(Target{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := c.SPOOnBase("web", "internet-facing-daemon", all); err == nil || !strings.Contains(err.Error(), "same architectures") {
+		t.Errorf("mismatched base: %v", err)
+	}
+
+	same, err := f.Documents[0].Compile(two)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := c.SPOOnBase("web", "internet-facing-daemon", same); err != nil {
+		t.Errorf("matching base: %v", err)
 	}
 }

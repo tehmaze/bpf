@@ -251,8 +251,8 @@ bpf-seccomp groups [NAME]
 `-arch`, `-kernel`, `-fallback` and `-systemd` override the `target` of the file;
 a bad `-arch` or `-kernel` is a usage error that names the flag. `spo` writes a
 `SeccompProfile` of the Security Profiles Operator, named by `-spo-name` (by
-default the name of the policy) and placed in `-spo-namespace`; like OCI it has
-no rules per architecture. `-spo-base NAME` writes `spec.baseProfileName` and
+default the name of the policy) and without a namespace, since the resource is
+cluster scoped; like OCI it has no rules per architecture. `-spo-base NAME` writes `spec.baseProfileName` and
 only the rules beyond the shipped baseline `NAME`; the operator merges a base by
 union, so a policy that denies what the baseline allows is refused. The resource
 has no field for a default errno other than `EPERM` (SeccompProfile v1 of

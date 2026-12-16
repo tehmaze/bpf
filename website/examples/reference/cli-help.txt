@@ -24,7 +24,6 @@ flags (compile -to systemd):
 flags (compile -to spo):
   -spo-name NAME       metadata.name of the SeccompProfile (default: the name
                        of the policy)
-  -spo-namespace NS    metadata.namespace of the SeccompProfile
   -spo-base NAME       write spec.baseProfileName NAME and only the rules beyond
                        the shipped baseline NAME; fails when the policy is not
                        that baseline with rules added

@@ -519,13 +519,14 @@ func (c *Compiled) OCI() ([]byte, error) {
 }
 
 // SPO renders the compiled policy as the YAML of a SeccompProfile resource of
-// the Kubernetes Security Profiles Operator named name, in namespace unless
-// that is empty. The resource is the OCI object with a few limits (see
+// the Kubernetes Security Profiles Operator named name. The resource is
+// cluster scoped (security-profiles-operator v1.1.3), so it has no namespace.
+// The resource is the OCI object with a few limits (see
 // yamlprofile.SPOProfile.Marshal), and it has no per-architecture rules: a
 // policy that has them must be compiled for one architecture, as for OCI.
 // The runtime fields of the document are written as well.
-func (c *Compiled) SPO(name, namespace string) ([]byte, error) {
-	prof, _, err := c.spoProfile(name, namespace)
+func (c *Compiled) SPO(name string) ([]byte, error) {
+	prof, _, err := c.spoProfile(name)
 	if err != nil {
 		return nil, err
 	}
@@ -535,12 +536,17 @@ func (c *Compiled) SPO(name, namespace string) ([]byte, error) {
 
 // SPOOnBase is SPO for a profile that names the base profile baseName
 // (spec.baseProfileName) and lists only the rules beyond it. base is the
-// compiled policy of the profile baseName, for the same target. The policy
+// compiled policy of the profile baseName, for the same architectures, or
+// SPOOnBase fails. The policy
 // must be the base with rules added: the operator merges a base by union, so
 // a policy that denies what the base allows fails with an error wrapping
 // yamlprofile.ErrNotOnBase.
-func (c *Compiled) SPOOnBase(name, namespace, baseName string, base *Compiled) ([]byte, error) {
-	prof, _, err := c.spoProfile(name, namespace)
+func (c *Compiled) SPOOnBase(name, baseName string, base *Compiled) ([]byte, error) {
+	if !slices.Equal(c.Arches, base.Arches) {
+		return nil, fmt.Errorf("base %s is compiled for %v, the policy for %v: compile both for the same architectures", baseName, base.Arches, c.Arches)
+	}
+
+	prof, _, err := c.spoProfile(name)
 	if err != nil {
 		return nil, err
 	}
@@ -553,7 +559,7 @@ func (c *Compiled) SPOOnBase(name, namespace, baseName string, base *Compiled) (
 	return prof.MarshalOnBase(baseName, bp)
 }
 
-func (c *Compiled) spoProfile(name, namespace string) (*yamlprofile.SPOProfile, *seccomp.Policy, error) {
+func (c *Compiled) spoProfile(name string) (*yamlprofile.SPOProfile, *seccomp.Policy, error) {
 	if c.perArch() {
 		return nil, nil, fmt.Errorf("%w: SPO YAML cannot express that; compile for one architecture (target.architectures)", ErrPerArch)
 	}
@@ -565,7 +571,6 @@ func (c *Compiled) spoProfile(name, namespace string) (*yamlprofile.SPOProfile, 
 
 	return &yamlprofile.SPOProfile{
 		Name:             name,
-		Namespace:        namespace,
 		Policy:           p,
 		Flags:            c.Runtime.Flags,
 		ListenerPath:     c.Runtime.ListenerPath,

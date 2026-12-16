@@ -6,7 +6,7 @@ FUZZTIME    ?= 30s
 
 .PHONY: ci deps build vet lint test cover cover-check loadcheck-host test-32bit cross vuln fuzz fixtures bench schema-test grouptests \
 	loadcheck loadcheck-matrix loadcheck-refresh loadcheck-clean corpus corpus-test \
-	profiles profiles-refresh profiles-docs
+	profiles profiles-refresh profiles-docs docs docs-serve
 
 ci: build vet lint test cover-check test-32bit cross vuln schema-test
 
@@ -247,3 +247,25 @@ profiles-refresh: build/bpf-distro build/profiles-bot
 profiles-docs:
 	go test ./features -run TestBackports -update
 	go run ./cmd/bpf-loadcheck profile table -write docs/profiles.md
+
+# --- Documentation site -----------------------------------------------------
+#
+#   make docs        check the examples of the site, then build it into website/build
+#   make docs-serve  preview the site at http://localhost:3000/bpf/ with live reload
+#
+# The site is Docusaurus in website/ and needs Node.js (the version in
+# website/.nvmrc). Its pages show the policies, command transcripts and Go
+# programs that these tests check, so the build fails on a broken link and the
+# tests fail when an example drifts from the code.
+
+docs: website/node_modules
+	go test $(TESTFLAGS) -run 'TestWebsite' ./cmd/bpf-seccomp
+	go test $(TESTFLAGS) ./internal/docexamples
+	cd website && npm run build
+
+docs-serve: website/node_modules
+	cd website && npm run start
+
+website/node_modules: website/package.json website/package-lock.json
+	cd website && npm ci --no-audit --no-fund
+	@touch $@

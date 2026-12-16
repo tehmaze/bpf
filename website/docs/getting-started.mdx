@@ -1,0 +1,104 @@
+---
+title: Getting started
+description: Install bpf-seccomp, write a first policy, compile it to a Docker profile and try it in a container.
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Policy from '@site/examples/getting-started/no-mount.yaml?raw';
+import Validate from '@site/examples/getting-started/validate.txt?raw';
+import Lint from '@site/examples/getting-started/lint.txt?raw';
+import Groups from '@site/examples/getting-started/groups.txt?raw';
+import Compile from '@site/examples/getting-started/compile.txt?raw';
+
+In this quickstart you write a policy that stops a container from mounting
+file systems, compile it to a Docker seccomp profile and watch the kernel
+refuse the call. It takes about five minutes.
+
+## Before you begin
+
+- Go 1.27.3 or later.
+- Docker, to try the profile. Any Linux host with seccomp works; Docker
+  Desktop on macOS and Windows works too.
+
+## Install bpf-seccomp
+
+Build the command from a checkout of the repository:
+
+```bash
+git clone https://github.com/tehmaze/bpf.git
+cd bpf
+go install ./cmd/bpf-seccomp
+```
+
+The binary lands in `$(go env GOPATH)/bin`. Run `bpf-seccomp help` to check
+that it is on your `PATH`.
+
+## Write a policy
+
+Save this as `no-mount.yaml`:
+
+<CodeBlock language="yaml" title="no-mount.yaml">{Policy}</CodeBlock>
+
+The policy allows every system call (`defaultAction: Allow`) except the
+calls of two built-in groups, which fail with `EPERM`. The first line points
+editors that use the YAML language server at the JSON Schema, so they
+complete and check the fields.
+
+To see which calls a group holds, list it:
+
+<CodeBlock language="console">{Groups}</CodeBlock>
+
+## Check it
+
+`validate` prints errors and exits with status 1 when there are any. A clean
+policy prints nothing:
+
+<CodeBlock language="console">{Validate}</CodeBlock>
+
+`lint` also prints warnings and infos:
+
+<CodeBlock language="console">{Lint}</CodeBlock>
+
+SP2007 shows the target the policy compiles for: all six architectures and
+the newest kernel the tables know. SP2005 is a warning about the action for
+calls from other architectures. OCI and Docker profiles can only say
+`KillThread`, so leave it for a Docker profile. The
+[diagnostics reference](reference/diagnostics.mdx) lists every code.
+
+## Compile it
+
+<CodeBlock language="console">{Compile}</CodeBlock>
+
+The profile lists the denied calls under one `SCMP_ACT_ERRNO` entry. Docker
+returns `EPERM` for an entry without `errnoRet`.
+
+## Try it
+
+Run a container that has the capability to mount, first without the
+profile and then with it:
+
+```console
+$ docker run --rm --cap-add SYS_ADMIN alpine:3.22 sh -c 'mount -t tmpfs none /mnt && echo mounted'
+mounted
+$ docker run --rm --cap-add SYS_ADMIN --security-opt seccomp=$PWD/profile.json alpine:3.22 mount -t tmpfs none /mnt
+mount: permission denied (are you root?)
+```
+
+The second container has the same capability, so the `EPERM` comes from the
+filter. To confirm that a filter is in force, read `Seccomp:` from
+`/proc/self/status`; `2` means filter mode:
+
+```console
+$ docker run --rm --security-opt seccomp=$PWD/profile.json alpine:3.22 grep Seccomp /proc/self/status
+Seccomp:	2
+Seccomp_filters:	1
+```
+
+## Next steps
+
+- [Concepts](concepts/index.mdx) explains actions, groups, argument rules,
+  architectures and layers.
+- The [Docker guide](guides/docker.mdx) covers profiles for real services,
+  the daemon default and the host's libseccomp.
+- [Allow lists and deny lists](concepts/allow-and-deny-lists.mdx) explains
+  why a deny list like this one is a starting point and not a sandbox.

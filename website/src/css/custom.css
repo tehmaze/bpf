@@ -1,0 +1,24 @@
+/* Site colours. Everything else is the classic theme's default. */
+
+:root {
+  --ifm-color-primary: #2b5b84;
+  --ifm-color-primary-dark: #275277;
+  --ifm-color-primary-darker: #254d70;
+  --ifm-color-primary-darkest: #1e405c;
+  --ifm-color-primary-light: #2f6491;
+  --ifm-color-primary-lighter: #316998;
+  --ifm-color-primary-lightest: #3876ac;
+  --ifm-code-font-size: 92%;
+  --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.1);
+}
+
+[data-theme='dark'] {
+  --ifm-color-primary: #6fa8dc;
+  --ifm-color-primary-dark: #5498d6;
+  --ifm-color-primary-darker: #4790d3;
+  --ifm-color-primary-darkest: #2f77b9;
+  --ifm-color-primary-light: #8ab8e2;
+  --ifm-color-primary-lighter: #97c0e5;
+  --ifm-color-primary-lightest: #bfd8ef;
+  --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.3);
+}

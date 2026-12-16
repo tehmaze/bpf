@@ -9,7 +9,8 @@ name: ci
 #                        ├─▶ coverage
 #                        ├─▶ schema
 #                        ├─▶ loadcheck-host
-#                        └─▶ builtin-tests (only when a builtin changed)
+#                        ├─▶ builtin-tests (only when a builtin changed)
+#                        └─▶ docs (only when the site or its examples changed)
 #
 #   stage 3          ci-ok: needs every job above; the one required check
 #
@@ -214,12 +215,78 @@ jobs:
         if: steps.changes.outputs.run == 'true'
         run: make grouptests
 
+  docs:
+    # Builds the documentation site (website/) after checking its examples:
+    # make docs runs the tests of the policies, command transcripts and Go
+    # programs the pages show, then the Docusaurus build, which fails on a
+    # broken link. Like builtin-tests the job always starts and finishes at
+    # once when nothing it builds changed. The transcripts are also checked by
+    # the test job on every push, so a change to the compiler that alters
+    # them fails there.
+    needs: build
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check whether the site changed
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "manual run: building the site"
+            exit 0
+          fi
+          case "$EVENT" in
+            pull_request) base="$PR_BASE" ;;
+            *) base="$PUSH_BEFORE" ;;
+          esac
+          # A new branch has no previous commit to compare with.
+          if [ -z "$base" ] || [ "$base" = 0000000000000000000000000000000000000000 ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            base=$(git rev-parse HEAD~1 2>/dev/null || true)
+          fi
+          if [ -z "$base" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "no base to compare with: building the site"
+            exit 0
+          fi
+          changed=$(git diff --name-only "$base" HEAD -- \
+            'website/**' \
+            'internal/docexamples/**' \
+            cmd/bpf-seccomp/website_test.go)
+          if [ -n "$changed" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "changed:"
+            echo "$changed"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "neither the site nor its examples changed: nothing to build"
+          fi
+      - uses: ./.github/actions/setup
+        if: steps.changes.outputs.run == 'true'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.changes.outputs.run == 'true'
+        with:
+          node-version-file: website/.nvmrc
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - name: Check the examples and build the site
+        if: steps.changes.outputs.run == 'true'
+        run: make docs
+
   # --- stage 3: summary ------------------------------------------------------
 
   ci-ok:
     # One status to require in branch protection. Runs even when something
     # failed, and fails unless every job it needs succeeded.
-    needs: [build, cross, lint, vuln, test, test-32bit, coverage, schema, loadcheck-host, builtin-tests]
+    needs: [build, cross, lint, vuln, test, test-32bit, coverage, schema, loadcheck-host, builtin-tests, docs]
     if: always() && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:

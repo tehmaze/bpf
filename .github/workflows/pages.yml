@@ -13,6 +13,18 @@ name: pages
 # the deployment, and ends green, so a tag push never turns red because of it.
 # Once Pages is available (a public repository, or a plan that has it, with
 # Pages enabled and the source set to GitHub Actions) the same run publishes.
+#
+# The documentation site (website/) goes out in the same deployment, because
+# a repository has one Pages site: the site at the root and the schema under
+# schema/. It is off until the repository variable PAGES_DOCS is "true".
+# To publish it once the repository is public:
+#
+#   1. Settings, Pages: set the source to GitHub Actions.
+#   2. Settings, Secrets and variables, Actions, Variables: add PAGES_DOCS
+#      with the value true.
+#   3. Run this workflow by hand, or push a tag.
+#
+# Without the variable the run publishes the schema alone, as before.
 
 on:
   push:
@@ -54,6 +66,23 @@ jobs:
           msg="GitHub Pages is not available for this repository (a private repository needs a paid plan, and Pages must be enabled with GitHub Actions as its source). The schema was not published."
           echo "::warning title=Schema not published::$msg"
           echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: ./.github/actions/setup
+        if: steps.configure.outcome == 'success' && vars.PAGES_DOCS == 'true'
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.configure.outcome == 'success' && vars.PAGES_DOCS == 'true'
+        with:
+          node-version-file: website/.nvmrc
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+
+      - name: Build the documentation site
+        if: steps.configure.outcome == 'success' && vars.PAGES_DOCS == 'true'
+        run: |
+          make docs
+          mkdir -p _site
+          cp -R website/build/. _site/
 
       - name: Stage the schema
         if: steps.configure.outcome == 'success'

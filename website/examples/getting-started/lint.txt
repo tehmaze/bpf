@@ -1,0 +1,3 @@
+$ bpf-seccomp lint no-mount.yaml
+no-mount.yaml:7:3: info SP2007: effective target: architectures x86_64, x32, x86, aarch64, arm, riscv64, kernel latest, action fallback Error
+no-mount.yaml:7:3: warning SP2005: badArchAction is KillThread; KillProcess also stops the other threads of a process that switches ABI

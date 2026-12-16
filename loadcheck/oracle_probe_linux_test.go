@@ -18,6 +18,7 @@ import (
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/features"
+	"github.com/tehmaze/bpf/internal/vmrun"
 	"github.com/tehmaze/bpf/loadcheck"
 )
 
@@ -174,6 +175,15 @@ func TestProbeMatchesMainline(t *testing.T) {
 	}
 	t.Logf("results: %d present, %d absent, %d unknown", byState[features.Present], byState[features.Absent], byState[features.Unknown])
 
+	// features.Mainline and mainline_exceptions.txt describe the pinned
+	// ci-kernels builds of internal/vmrun/kernels.txt. Another kernel of
+	// the same series (a distro or cloud kernel, such as a CI runner's) has
+	// its own configuration and backports, which its profile describes, so
+	// the comparison would only report those.
+	if !pinnedMainline(t, report.Release) {
+		t.Skipf("kernel %s is not a pinned mainline kernel of internal/vmrun/kernels.txt; the Mainline comparison runs only there", report.Release)
+	}
+
 	mainline := features.Mainline(bpf.KernelVersion{Major: k.Major, Minor: k.Minor})
 	exceptions := loadExceptions(t)
 	used := make([]bool, len(exceptions))
@@ -276,4 +286,23 @@ func runtimeArch() string {
 		return "aarch64"
 	}
 	return runtime.GOARCH
+}
+
+// pinnedMainline reports whether release is the exact release of one of the
+// pinned mainline kernels.
+func pinnedMainline(t *testing.T, release string) bool {
+	t.Helper()
+
+	ks, err := vmrun.Kernels()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, k := range ks {
+		if release == k.Tag {
+			return true
+		}
+	}
+
+	return false
 }

@@ -109,6 +109,7 @@ type asmLabel struct {
 type Assembler struct {
 	items  []asmItem
 	labels []asmLabel
+	bound  map[string]bool // names in labels
 	dups   []AsmError
 }
 
@@ -130,12 +131,14 @@ func (a *Assembler) Label(name string) {
 		a.dups = append(a.dups, AsmError{Index: len(a.items), Err: fmt.Errorf("%w: empty label name", ErrUndefinedLabel)})
 		return
 	}
-	for _, l := range a.labels {
-		if l.name == name {
-			a.dups = append(a.dups, AsmError{Index: len(a.items), Label: name, Err: ErrDuplicateLabel})
-			return
-		}
+	if a.bound[name] {
+		a.dups = append(a.dups, AsmError{Index: len(a.items), Label: name, Err: ErrDuplicateLabel})
+		return
 	}
+	if a.bound == nil {
+		a.bound = map[string]bool{}
+	}
+	a.bound[name] = true
 	a.labels = append(a.labels, asmLabel{name: name, idx: len(a.items)})
 }
 

@@ -16,9 +16,9 @@ it from a pod, and lists what `bpf-seccomp` does not do for Kubernetes.
 
 :::note
 
-The project's tests do not run a Kubernetes cluster. The profile in this guide
-is checked with runc under Docker, and the manifests are checked for syntax
-only.
+The output shown comes from a one-node k3s v1.37.3 cluster (containerd 2.3.7)
+running in Docker on an aarch64 host; [run a test cluster](#run-a-test-cluster)
+sets one up. The project's own tests do not run a Kubernetes cluster.
 
 :::
 
@@ -46,9 +46,12 @@ does not compile with `-to oci` for several architectures (the fourth
 transcript command). Compile it for one architecture with `-arch`, and write one
 file per architecture the cluster has.
 
-`-to docker` accepts such a policy, but its `excludes` entries are a Docker
-extension of the format, and the project does not test that the runtimes behind
-the kubelet read them. Use OCI JSON for Kubernetes.
+`-to docker` accepts such a policy and writes those rules with
+`includes.arches` or `excludes.arches`, which are a Docker extension of the
+format. containerd 2.3 reads them: the Docker JSON of `internet-facing-daemon`
+as a `Localhost` profile denies `personality(PER_LINUX32)` with `EPERM` on an
+aarch64 node, through a rule that excludes x86. CRI-O has not been tried, so
+prefer OCI JSON for a cluster that runs it.
 
 SP2005, the warning about `badArchAction`, applies to OCI output as it does to
 Docker output: the format can only say `KillThread`, so there is nothing to change.
@@ -65,8 +68,7 @@ you, so each node needs it before a pod that names it is scheduled. Two ways:
   nothing in this repository wraps it in a tool.
 
 Create the ConfigMap from the compiled file. `kubectl create configmap
---dry-run=client -o yaml` renders the manifest without a cluster, and works
-offline:
+--dry-run=client -o yaml` renders the manifest without a cluster:
 
 ```console
 $ kubectl create configmap app-seccomp --namespace kube-system --from-file=app.json --dry-run=client -o yaml | head -n 8
@@ -84,6 +86,18 @@ Save the output and apply it, or drop `--dry-run=client -o yaml` to create the
 ConfigMap directly. The DaemonSet copies the file into the kubelet's root on every node:
 
 <CodeBlock language="yaml" title="daemonset.yml">{DaemonSet}</CodeBlock>
+
+```console
+$ kubectl create configmap app-seccomp --namespace kube-system --from-file=app.json
+configmap/app-seccomp created
+$ kubectl apply -f daemonset.yml
+daemonset.apps/seccomp-profiles created
+$ kubectl -n kube-system rollout status ds/seccomp-profiles --timeout=180s
+Waiting for daemon set "seccomp-profiles" rollout to finish: 0 of 1 updated pods are available...
+daemon set "seccomp-profiles" successfully rolled out
+```
+
+On the node, the file is now at `/var/lib/kubelet/seccomp/profiles/app.json`.
 
 The DaemonSet mounts a host path, which the baseline and restricted Pod Security
 Standards forbid, so run it in a namespace that allows that, such as
@@ -138,7 +152,7 @@ path; this repository does not write or read it.
 
 ### Check the profile with an OCI runtime
 
-Without a cluster, the closest check is the same OCI file under a runtime that
+Before a cluster is involved, try the same OCI file under a runtime that
 reads it: `docker run --security-opt seccomp=FILE` takes OCI JSON as well as
 Docker JSON. The policy locks the personality. `linux32` calls
 `personality(PER_LINUX32)`, which needs no capability, so the control run and
@@ -164,27 +178,81 @@ says. It does not show that the kubelet finds the file, which only a cluster doe
 
 ### Check the pod in the cluster
 
-Run these against the cluster:
+Start the pod, then read `Seccomp:` and make the blocked call:
 
 ```console
 $ kubectl apply -f pod.yml
+pod/app created
 $ kubectl exec app -- grep Seccomp /proc/1/status
+Seccomp:	2
+Seccomp_filters:	1
 $ kubectl exec app -- linux32 true
+linux32: personality(0x8): Operation not permitted
+command terminated with exit code 1
 ```
 
 `Seccomp: 2` means the container runs under a filter, but the runtime's
 `RuntimeDefault` profile gives `2` too. The blocked call is what shows that the
-profile is yours: `linux32` should fail with `Operation not permitted`, and
-without the profile it behaves as in the control run above. If the pod does not
-start, `kubectl describe pod app` shows the events.
+profile is yours. A control pod with `RuntimeDefault` gets the error of the
+kernel instead, `EINVAL` on this aarch64 node:
+
+```console
+$ kubectl run control --image=alpine:3.22 --restart=Never \
+    --overrides='{"spec":{"securityContext":{"seccompProfile":{"type":"RuntimeDefault"}}}}' -- sleep 3600
+pod/control created
+$ kubectl exec control -- grep Seccomp: /proc/1/status
+Seccomp:	2
+$ kubectl exec control -- linux32 true
+linux32: personality(0x8): Invalid argument
+command terminated with exit code 1
+```
+
+A pod whose profile is missing on its node does not start. Its status is
+`CreateContainerError`, and the events name the file:
+
+```console
+$ kubectl get pod missing
+NAME      READY   STATUS                 RESTARTS   AGE
+missing   0/1     CreateContainerError   0          8s
+$ kubectl describe pod missing | grep Warning
+  Warning  Failed     7s (x2 over 7s)  kubelet            spec.containers{app}: Error: failed to create containerd container: cannot load seccomp profile "/var/lib/kubelet/seccomp/profiles/nope.json": open /var/lib/kubelet/seccomp/profiles/nope.json: no such file or directory
+```
 
 ### Check the manifests
 
-`kubectl apply --dry-run=client` needs the API server to discover kinds, so it
-fails offline (`failed to download openapi` or `unable to recognize`).
+`kubectl apply --dry-run=server` sends a manifest to the API server, which
+checks it without creating anything:
+
+```console
+$ kubectl apply --dry-run=server -f pod.yml
+pod/app created (server dry run)
+```
+
+`kubectl apply --dry-run=client` needs the API server too, to discover kinds.
 Without a cluster, `kubectl annotate --local -f FILE -o yaml` parses a
-manifest, which finds syntax errors and nothing else. Run `kubectl apply
---dry-run=server -f FILE` against a cluster before the first rollout.
+manifest, which finds syntax errors and nothing else.
+
+### Run a test cluster
+
+k3s runs a one-node cluster in a single Docker container, which is enough to
+check a profile, the DaemonSet and the pods above. The container is
+privileged, because the kubelet and containerd inside it start containers of
+their own, so run it on a machine where that is acceptable. The image is about
+90 MB.
+
+```console
+$ docker run -d --name k3s --privileged --cgroupns=host -p 127.0.0.1:6443:6443 \
+    rancher/k3s:v1.37.3-k3s1 server --disable=traefik,metrics-server --tls-san=127.0.0.1
+$ docker exec k3s cat /etc/rancher/k3s/k3s.yaml > kubeconfig
+$ export KUBECONFIG=$PWD/kubeconfig
+$ kubectl get nodes
+NAME           STATUS   ROLES           AGE   VERSION
+6c22215eca0d   Ready    control-plane   3s    v1.37.3+k3s1
+```
+
+The kubelet's seccomp root in that container is `/var/lib/kubelet/seccomp`, so
+`docker cp app.json k3s:/var/lib/kubelet/seccomp/profiles/app.json` puts a
+profile in place without the DaemonSet. `docker rm -f k3s` removes the cluster.
 
 ## Maintaining it
 
@@ -221,8 +289,10 @@ What is missing today:
   `internet-facing-daemon` baseline has such rules.
 - `MarshalSPO` fails for the same policies, because the resource has no
   per-architecture rules either, and for rules it cannot say (see above).
-- The Docker dialect (`-to docker`) is not tested as a `Localhost` profile in
-  containerd or CRI-O, so this guide uses OCI JSON.
+- The Docker dialect (`-to docker`) works as a `Localhost` profile in
+  containerd 2.3. CRI-O has not been tried.
+- The `SeccompProfile` that `MarshalSPO` writes has not been applied to a
+  cluster with the operator installed.
 - The repository's tests run no Kubernetes workload. They cover the Docker and
   systemd runtimes.
 - There is no command to compare a `SeccompProfile` from a cluster with a policy.

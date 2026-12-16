@@ -135,7 +135,12 @@
 //     the test data;
 //   - the libpcap and Linux extension fixtures on a socket, and cbpf.Validate
 //     and seccomp.ValidateFilter against the kernel over a generated corpus
-//     and, without -short, every 16-bit opcode.
+//     and, without -short, every 16-bit opcode;
+//   - that the since tables of the module know every helper, program type,
+//     map type and attach type in the uapi enums of the kernel's own BTF
+//     (/sys/kernel/btf/vmlinux), no later than the running release. A
+//     failure means the kernels have moved past the tables, which the since
+//     refresh fixes.
 //
 // Each check appends a [Record], one JSON object per line, to the file named
 // by the LOADCHECK_RESULTS environment variable, so that a runner can combine

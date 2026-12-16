@@ -64,6 +64,9 @@
 //     each kernel gets a subdirectory. It needs a loadcheck that honours
 //     LOADCHECK_DUMP_LOGS.
 //   - -v: stream the guest console.
+//   - -q: print only the summary line of each kernel. Without -q or -v, run
+//     prints its progress on standard output: the kernel it fetches, whether
+//     it boots under KVM or TCG, and the start and end of each top-level test.
 //
 // The test binary runs with LOADCHECK_DISPOSABLE_KERNEL=1 in its environment,
 // the promise that the kernel can be lost, which the selftest corpus of

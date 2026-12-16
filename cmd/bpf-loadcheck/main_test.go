@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/tehmaze/bpf/internal/vmrun"
@@ -159,6 +160,17 @@ func TestRunEndToEnd(t *testing.T) {
 			t.Errorf("summary lacks %q: %s", want, stdout)
 		}
 	}
+	for _, want := range []string{"9.9| fetching ci-kernels:9.9.1\n", "9.9| booting under TCG (software emulation", "9.9| === RUN TestX\n", "9.9| --- PASS: TestX (0s)\n", "9.9| --- SKIP: TestY (0s)\n"} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("progress lacks %q: %s", want, stdout)
+		}
+	}
+	if strings.Contains(stdout, vmrun.Marker) {
+		t.Errorf("progress shows the console framing: %s", stdout)
+	}
+	if code, o, e := cli(t, append([]string{"run", "-q"}, args[1:]...)...); code != exitOK || strings.Contains(o, "9.9|") {
+		t.Errorf("run -q: exit %d\n%s%s", code, o, e)
+	}
 	if b, _ := os.ReadFile(filepath.Join(out, "9.9.jsonl")); !strings.Contains(string(b), `"feature":"x"`) {
 		t.Errorf("results file = %q", b)
 	}
@@ -190,6 +202,30 @@ func TestPrefixWriter(t *testing.T) {
 	n, err := prefixWriter{w: &b, prefix: "6.1| "}.Write([]byte("a\nb\n"))
 	if err != nil || n != 4 || b.String() != "6.1| a\n6.1| b\n" {
 		t.Errorf("got %q, %d, %v", b.String(), n, err)
+	}
+}
+
+func TestProgressWriter(t *testing.T) {
+	var (
+		b  bytes.Buffer
+		mu sync.Mutex
+	)
+	p := &progressWriter{mu: &mu, w: &b, prefix: "6.1| "}
+	console := "boot noise\n=== RUN   TestA\n=== RUN   TestA/sub\n    --- PASS: TestA/sub (0.00s)\n" +
+		"    a_test.go:1: log line\n--- PASS: TestA (1.50s)\n=== RUN   TestB\n--- FAIL: TestB (0.10s)\n" +
+		"--- SKIP: TestC (0.00s)\n=== RUN   \nPASS\n"
+	// Split the writes inside lines, as a console delivers them.
+	for i := 0; i < len(console); i += 7 {
+		chunk := console[i:min(i+7, len(console))]
+		if n, err := p.Write([]byte(chunk)); err != nil || n != len(chunk) {
+			t.Fatalf("Write = %d, %v", n, err)
+		}
+	}
+	p.say("booting with accel %s", "kvm")
+	want := "6.1| === RUN   TestA\n6.1| --- PASS: TestA (1.50s)\n6.1| === RUN   TestB\n" +
+		"6.1| --- FAIL: TestB (0.10s)\n6.1| --- SKIP: TestC (0.00s)\n6.1| booting with accel kvm\n"
+	if b.String() != want {
+		t.Errorf("got\n%s\nwant\n%s", b.String(), want)
 	}
 }
 

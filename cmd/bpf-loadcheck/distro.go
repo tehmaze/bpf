@@ -77,7 +77,7 @@ func runProfiles(ctx context.Context, args []string, stdout, stderr io.Writer) (
 	}
 
 	var (
-		mu     sync.Mutex
+		mu     sync.Mutex // guards failed and the writes to stdout
 		failed int
 		wg     sync.WaitGroup
 		sem    = make(chan struct{}, o.jobs)
@@ -88,7 +88,11 @@ func runProfiles(ctx context.Context, args []string, stdout, stderr io.Writer) (
 		go func() {
 			defer wg.Done()
 			defer func() { <-sem }()
-			sum := runOne(ctx, o, p.kernel, p.vmlinuz, stderr)
+			var progress *progressWriter
+			if !o.quiet && !o.verbose {
+				progress = &progressWriter{mu: &mu, w: stdout, prefix: p.kernel.Version + "| "}
+			}
+			sum := runOne(ctx, o, p.kernel, p.vmlinuz, stderr, progress)
 			writeSummary(o.out, sum)
 			mu.Lock()
 			defer mu.Unlock()

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"flag"
@@ -191,6 +192,7 @@ type runOpts struct {
 	timeout    time.Duration
 	jobs       int
 	verbose    bool
+	quiet      bool
 	data       listFlag
 	env        listFlag
 	workdir    string
@@ -220,6 +222,7 @@ func parseRun(args []string, stderr io.Writer) (*runOpts, int) {
 	fs.StringVar(&o.workdir, "workdir", "", "working directory of the test binary in the guest (default /)")
 	fs.StringVar(&o.dumpLogs, "dump-logs", "", "directory to receive the verifier logs the tests record (needs a loadcheck that honours "+dumpEnv+"); each kernel gets a subdirectory")
 	fs.BoolVar(&o.verbose, "v", false, "stream the guest console")
+	fs.BoolVar(&o.quiet, "q", false, "print only the summary line of each kernel, no progress")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil, exitOK
@@ -312,7 +315,7 @@ func cmdRun(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 
 	var (
-		mu      sync.Mutex
+		mu      sync.Mutex // guards failed and the writes to stdout
 		failed  int
 		wg      sync.WaitGroup
 		sem     = make(chan struct{}, o.jobs)
@@ -325,6 +328,11 @@ func cmdRun(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		go func() {
 			defer wg.Done()
 			defer func() { <-sem }()
+			var progress *progressWriter
+			if !o.quiet && !o.verbose {
+				progress = &progressWriter{mu: &mu, w: stdout, prefix: k.Version + "| "}
+				progress.say("fetching ci-kernels:%s", k.Tag)
+			}
 			regOnce.Lock()
 			vmlinuz, err := reg.FetchKernel(ctx, k, "amd64", o.cache)
 			regOnce.Unlock()
@@ -332,7 +340,7 @@ func cmdRun(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			if err != nil {
 				sum = vmrun.RunSummary{Series: k.Version, Tag: k.Tag, Error: "fetch kernel: " + err.Error()}
 			} else {
-				sum = runOne(ctx, o, k, vmlinuz, stderr)
+				sum = runOne(ctx, o, k, vmlinuz, stderr, progress)
 			}
 			writeSummary(o.out, sum)
 			mu.Lock()
@@ -359,7 +367,9 @@ func guestEnv(extra []string) []string {
 	return append([]string{"LOADCHECK_RESULTS=" + guestResults, "LOADCHECK_DISPOSABLE_KERNEL=1"}, extra...)
 }
 
-func runOne(ctx context.Context, o *runOpts, k vmrun.Kernel, vmlinuz string, stderr io.Writer) vmrun.RunSummary {
+// runOne boots one kernel. A non-nil progress gets the start and end of each
+// top-level test, filtered from the console.
+func runOne(ctx context.Context, o *runOpts, k vmrun.Kernel, vmlinuz string, stderr io.Writer, progress *progressWriter) vmrun.RunSummary {
 	sum := vmrun.RunSummary{Series: k.Version, Tag: k.Tag}
 	mounts, _ := parseMounts(o.data) // checked when the flags were parsed
 	cfg := vmrun.Config{
@@ -382,8 +392,12 @@ func runOne(ctx context.Context, o *runOpts, k vmrun.Kernel, vmlinuz string, std
 		cfg.Env = append(cfg.Env, dumpEnv+"="+guestDump)
 		cfg.Dirs = []string{guestDump}
 	}
-	if o.verbose {
+	switch {
+	case o.verbose:
 		cfg.Console = prefixWriter{w: stderr, prefix: k.Version + "| "}
+	case progress != nil:
+		progress.say("booting %s, timeout %s", accelText(o.accel), o.timeout)
+		cfg.Console = progress
 	}
 	res, err := vmrun.Run(ctx, cfg)
 	if res != nil {
@@ -413,6 +427,18 @@ func runOne(ctx context.Context, o *runOpts, k vmrun.Kernel, vmlinuz string, std
 		sum.Error = err.Error()
 	}
 	return sum
+}
+
+// accelText says in words what a run with -accel accel boots under.
+func accelText(accel string) string {
+	switch a, err := vmrun.ResolveAccel(accel); {
+	case err != nil:
+		return "with unknown accelerator " + accel
+	case a == "kvm":
+		return "under KVM (hardware virtualisation)"
+	default:
+		return "under TCG (software emulation, much slower than KVM)"
+	}
 }
 
 // saveDump writes the files the guest sent from its dump directory.
@@ -481,4 +507,57 @@ func (p prefixWriter) Write(b []byte) (int, error) {
 		}
 	}
 	return len(b), nil
+}
+
+// progressWriter passes on the lines of a console that mark the start and end
+// of a top-level test ("=== RUN   TestX", "--- PASS: TestX (1.0s)"), so that a
+// long run shows what it is working on without the full console of -v. The
+// lines are prefixed, and written under mu, as parallel kernels share w.
+type progressWriter struct {
+	mu     *sync.Mutex
+	w      io.Writer
+	prefix string
+	buf    []byte
+}
+
+func (p *progressWriter) Write(b []byte) (int, error) {
+	p.buf = append(p.buf, b...)
+	for {
+		i := bytes.IndexByte(p.buf, '\n')
+		if i < 0 {
+			return len(b), nil
+		}
+		line := string(p.buf[:i+1])
+		p.buf = p.buf[i+1:]
+		if !isProgressLine(line) {
+			continue
+		}
+		p.mu.Lock()
+		_, err := io.WriteString(p.w, p.prefix+line)
+		p.mu.Unlock()
+		if err != nil {
+			return 0, err
+		}
+	}
+}
+
+// say writes a message of the run itself.
+func (p *progressWriter) say(format string, args ...any) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	_, _ = fmt.Fprintf(p.w, p.prefix+format+"\n", args...)
+}
+
+// isProgressLine reports whether a console line is a "go test -v" line of a
+// top-level test. Subtests are indented or have a slash in their name, and are
+// left out.
+func isProgressLine(line string) bool {
+	for _, p := range []string{"=== RUN ", "--- PASS: ", "--- FAIL: ", "--- SKIP: "} {
+		if rest, ok := strings.CutPrefix(line, p); ok {
+			name, _, _ := strings.Cut(strings.TrimLeft(rest, " "), " ")
+			name = strings.TrimSpace(name)
+			return name != "" && !strings.Contains(name, "/")
+		}
+	}
+	return false
 }

@@ -106,6 +106,21 @@ func KVMUsable() bool {
 	return true
 }
 
+// ResolveAccel returns the accelerator a run with Config.Accel set to accel
+// uses: "kvm" or "tcg". Auto (or empty) picks KVM if /dev/kvm is usable.
+func ResolveAccel(accel string) (string, error) {
+	switch accel {
+	case "", "auto":
+		if KVMUsable() {
+			return "kvm", nil
+		}
+		return "tcg", nil
+	case "kvm", "tcg":
+		return accel, nil
+	}
+	return "", fmt.Errorf("unknown accelerator %q (want auto, kvm or tcg)", accel)
+}
+
 // DataFile is a file to place in the initramfs.
 type DataFile struct {
 	Path string // guest path, absolute
@@ -252,15 +267,9 @@ func Run(ctx context.Context, c Config) (*Outcome, error) {
 		return nil, err
 	}
 
-	accel := c.Accel
-	if accel == "" || accel == "auto" {
-		accel = "tcg"
-		if KVMUsable() {
-			accel = "kvm"
-		}
-	}
-	if accel != "kvm" && accel != "tcg" {
-		return nil, fmt.Errorf("unknown accelerator %q (want auto, kvm or tcg)", c.Accel)
+	accel, err := ResolveAccel(c.Accel)
+	if err != nil {
+		return nil, err
 	}
 	qemu := c.QEMU
 	if qemu == "" {

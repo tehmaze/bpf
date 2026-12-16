@@ -17,10 +17,11 @@
 # What the calls allow an attacker, with the MITRE ATT&CK, NIST CSF 2.0 and
 # CIS references, is in the fields of each group and call in groups.yaml.
 # Running a container under this
-# baseline, or another seccomp profile, is what CIS Docker Benchmark v1.6.0
-# 5.22 (Ensure the default seccomp profile is not Disabled) and CIS
-# Kubernetes Benchmark v1.9.0 5.7.2 (Ensure that the seccomp profile is set
-# to docker/default in your pod definitions) ask for.
+# baseline, or another seccomp profile, is what the CIS Docker Benchmark
+# recommendation "Ensure the default seccomp profile is not Disabled" (v1.6.0
+# 5.22; the number is to verify) and CIS Kubernetes Benchmark v1.9.0 5.7.2
+# (Ensure that the seccomp profile is set to docker/default in your pod
+# definitions) ask for.
 #
 # The argument rules at the end match the systemd directives that daemons set
 # (RestrictAddressFamilies=, RestrictNamespaces=, LockPersonality=), and the

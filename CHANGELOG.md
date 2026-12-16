@@ -31,6 +31,28 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   demand on an x86_64 runner: it makes the dumps anew with real systemd and fails
   when they differ from the committed ones, uploading the dumps and the diff.
 
+- Layers in the seccomp policy language (`seccomp/policy`). `spec.extends`
+  lists builtin baselines and policy files, each a layer with its own default.
+  A call gets the verdict of the layers installed as separate filters: the most
+  restrictive class wins, and within a class the newest layer. `drop` makes a
+  layer abstain on some calls, and `digest: sha256:<hex>` pins a layer's content
+  hash. New codes: SP1060 to SP1064 for bad entries, cycles, architectures that
+  differ, drops without effect and digests, and lint SP2030 (a layer overrides a
+  rule), SP2031 (every drop) and SP2032 (the hash of a builtin layer). The
+  systemd drop-in finds directives per layer and lists the layers and their
+  hashes in its header. `bpf-seccomp compile -manifest FILE` writes the layers,
+  their hashes and the calls of every verdict as JSON. The JSON Schema has
+  `extends`. `testdata/examples/echo-server.yaml` is an allow list over the
+  baseline with a conflict and a drop.
+
+- `seccomp.Stack`, `seccomp.CompileLayers` and `seccomp.CombineVerdicts`.
+  `Stack` merges policies into one whose rules never overlap, with the verdict
+  the separate filters give on every call and argument, so libseccomp can take
+  it; it fails with `ErrPolicyTooLarge` past 4096 rules and with
+  `ErrNotStackable` for conditions i386 would need behind `socketcall` or
+  `ipc`. A loadcheck test installs both forms in a VM and compares the
+  kernel's verdicts.
+
 - Tests of every built-in group and baseline. Verdict tests evaluate each group
   on every architecture, and the baseline's argument rules on both sides of each
   condition. Behind the `docker` tag, `grouptests.yaml` runs commands each group

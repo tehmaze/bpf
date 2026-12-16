@@ -5,9 +5,9 @@ compiles it to OCI or Docker seccomp JSON, to a systemd drop-in and to raw
 classic BPF. The command `bpf-seccomp` wraps it. The language is `v1alpha1`: it can still change.
 
 This release covers rules that name system calls and test their arguments
-(`matchArgs`). Layering over a baseline (`extends`) and distribution profiles
-come later and are reported as "not supported yet"
-(code SP1006), not ignored.
+(`matchArgs`), and layers over a baseline or another policy (`extends`).
+Distribution profiles (`target.profile`) come later and are reported as "not
+supported yet" (code SP1006) instead of being ignored.
 
 ## A policy
 
@@ -133,6 +133,75 @@ the highest and equal to one in between (as systemd writes
 a rule that cannot be said that way, and two rules that can match the same call
 with different actions, are errors that wrap `seccomp.ErrNotRepresentable`.
 
+## Layers
+
+A policy can extend baselines and other policies. Each entry of `extends` is a
+layer with its own rules and its own `defaultAction`, and the policy itself is
+the last layer:
+
+```yaml
+spec:
+  extends:
+    - builtin: internet-facing-daemon
+      drop: ["@keyring"]
+      digest: sha256:eefca2a510201bc9b017b706e8d0a6f0d89bb0028c9c5068a185bbb055a81611
+    - path: ../baselines/team.yaml
+  defaultAction: Errno
+  defaultArgError: EPERM
+  rules:
+    - name: serve
+      syscalls: ["@socket", "@epoll", "@read", "@write"]
+      action: Allow
+```
+
+An entry names a shipped baseline (`builtin`) or a file (`path`, relative to
+the file that extends it, holding one policy). Layers nest, and a cycle is an
+error (SP1061). A layer that sets `target.architectures` must set the same
+ones as the policy (SP1062) unless `-arch` overrides both; the other fields of
+`target` come from the policy at the top, which checks every layer with them.
+
+A call gets the verdict that the layers would give as separate filters
+installed one after the other, the layers of an entry first and the policy
+last. The kernel keeps the most restrictive class of all the verdicts:
+kill-process, kill-thread, trap, errno, notify, trace, log, allow. Between two
+verdicts of the same class the newest filter wins, so when a baseline denies a
+call with `EPERM` and the policy denies it with `EACCES`, the call fails with
+`EACCES`. An allow list over a deny list allows a call only when both allow
+it. Lint reports a rule of the policy that a layer overrides (SP2030), with
+the rule or default of the layer that wins.
+
+`drop` takes selectors, as `syscalls` does, and makes the layer abstain on
+those calls: they count as allowed by that layer, and the other layers decide
+them. It applies to the layers the entry extends as well. A drop of a call the
+layer already allows on every target architecture is an error (SP1063), which
+catches typos and stale drops. Lint reports every drop as a warning (SP2031),
+so drops show in review.
+
+Lint reports the content hash of every builtin layer as an info (SP2032): the
+SHA-256 of the layer's canonical expansion, its rules per architecture after
+groups are expanded, compiled for all architectures and the newest kernel,
+before drops. A `digest: sha256:<hex>` on an entry pins it: when the content
+changes, compilation fails (SP1064) and the error points to the changelog.
+Without a pin a changed baseline compiles, and the hash in the manifest and in
+the drop-in header shows the change.
+
+Several layers compile to one filter for OCI, Docker and `bpf` output with
+`seccomp.Stack`. The stacked policy has rules that never overlap, so it gives
+the verdict of the separate filters on every call and every argument, and
+libseccomp can take it. `seccomp.Stack` fails with `seccomp.ErrPolicyTooLarge`
+when the rules grow past 4096, and with `seccomp.ErrNotStackable` when i386
+would need a condition on a call behind `socketcall` or `ipc`.
+`Compiled.CompileLayers` returns one program per layer instead, in the order
+to install them. A test in a qemu VM installs both forms and compares the
+kernel's verdict on every call number and on both sides of every condition.
+
+`compile -manifest FILE` writes a JSON manifest next to the output: the
+compiler and its version, the source, every layer with its hash and the calls
+it drops, the default action and, per architecture, the calls of every
+verdict (`"conditional"` for calls whose verdict depends on the arguments).
+Commit the output and the manifest, and a change to a baseline shows as a
+diff in CI.
+
 ## The command
 
 ```sh
@@ -141,6 +210,7 @@ bpf-seccomp lint policy.yaml
 bpf-seccomp compile -to oci -arch x86_64 policy.yaml > seccomp.json
 bpf-seccomp compile -to docker -builtin internet-facing-daemon > profile.json
 bpf-seccomp compile -to bpf -o filter.bin policy.yaml
+bpf-seccomp compile -to oci -manifest seccomp.manifest.json policy.yaml > seccomp.json
 bpf-seccomp compile -to systemd -systemd 257 -arch x86_64,x86,x32 policy.yaml > 10-seccomp.conf
 bpf-seccomp groups [NAME]
 ```
@@ -240,6 +310,15 @@ that is left out of the filter without an error: on Debian 12 and Ubuntu 24.04
 (libseccomp 2.5.x) `statmount` and `listmount` are not denied by a drop-in that
 names them. Set `target.kernel` to the kernel of the libseccomp to say so.
 
+### Layers in a drop-in
+
+A directive such as `RestrictAddressFamilies=` is found per layer, from that
+layer's rules alone. Two layers that need the same directive are an error
+(SP1040), because systemd merges the lists of repeated assignments instead of
+intersecting them. The rest of the layers is stacked as for OCI and written as
+one `SystemCallFilter=` set. The header names every layer, its policy, its
+content hash and the calls it drops.
+
 ## The groups
 
 The built-in groups are our own set, kept in `seccomp/policy/groups.yaml`
@@ -335,6 +414,15 @@ of package `syscall`, which come from another pipeline, and with the kernel of
 a virtual machine (`make loadcheck`), where a deny rule on a socket family is
 tried against `socket(0x100000001, ...)`. The workload tests below run nginx
 under the compiled baseline.
+
+Layers are checked three ways. `seccomp.Stack` is compared with the separate
+layers on random policies and under a fuzzer, on every call and on both sides
+of every condition. `testdata/examples/echo-server.yaml` and the nested
+fixtures in `testdata/layers` give the same verdicts stacked, as Docker JSON
+and as separate layers, and libseccomp compiles the stacked echo server to the
+same verdicts on all six architectures. In the VM the kernel runs both forms,
+and its verdicts must match each other and `Evaluate` on every x86_64 call
+number and every boundary value.
 
 The systemd output is checked against real systemd. For each pinned release
 the drop-ins are in `seccomp/policy/testdata/systemd/<distro>/`, for x86_64

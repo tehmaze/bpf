@@ -1,0 +1,7 @@
+release: 245
+base: ubuntu:20.04@sha256:8feb4d8ca5354def3d8fce243717141ce31e2c428701f6682bd2fafe15388214
+machine: aarch64
+kernel: 6.8.0-155-generic
+systemd: systemd 245 (245.4-4ubuntu3.24)
+libseccomp: libseccomp2 2.5.1-1ubuntu1~20.04.2
+os: Ubuntu 20.04.6 LTS

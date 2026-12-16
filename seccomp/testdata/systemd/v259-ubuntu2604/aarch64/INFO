@@ -1,0 +1,7 @@
+release: 259
+base: ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+machine: aarch64
+kernel: 6.8.0-155-generic
+systemd: systemd 259 (259.9-0ubuntu0.1)
+libseccomp: libseccomp2 2.6.0-2ubuntu5
+os: Ubuntu 26.04.1 LTS

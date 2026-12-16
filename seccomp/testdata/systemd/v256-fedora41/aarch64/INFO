@@ -1,0 +1,7 @@
+release: 256
+base: fedora:41@sha256:f1a3fab47bcb3c3ddf3135d5ee7ba8b7b25f2e809a47440936212a3a50957f3d
+machine: aarch64
+kernel: 6.8.0-155-generic
+systemd: systemd 256 (256.17-1.fc41)
+libseccomp: libseccomp-2.5.5-2.fc41.aarch64
+os: Fedora Linux 41 (Container Image)

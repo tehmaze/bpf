@@ -1,0 +1,7 @@
+release: 258
+base: fedora:43@sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5
+machine: aarch64
+kernel: 6.8.0-155-generic
+systemd: systemd 258 (258.11-1.fc43)
+libseccomp: libseccomp-2.6.1-2.fc43.aarch64
+os: Fedora Linux 43 (Container Image)

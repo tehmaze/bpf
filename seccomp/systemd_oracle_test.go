@@ -17,8 +17,8 @@ import (
 	"github.com/tehmaze/bpf/cbpf"
 )
 
-// sdOracle is one distro build of systemd with its dumped filters
-// (testdata/systemd/<dir>).
+// sdOracle is one distro build of systemd on one machine, with its dumped
+// filters (testdata/systemd/<dir>/<machine>).
 type sdOracle struct {
 	dir     string
 	release int
@@ -26,6 +26,13 @@ type sdOracle struct {
 	native  Arch
 	kernel  bpf.KernelVersion
 	info    map[string]string
+}
+
+// sdMachines are the machines the oracle runs on, by the name of their
+// directory.
+var sdMachines = map[string]Arch{
+	"aarch64": ArchAARCH64,
+	"x86_64":  ArchX86_64,
 }
 
 // sdOracleKernels is the Linux release whose system call set the libseccomp
@@ -37,8 +44,15 @@ type sdOracle struct {
 //   - v245-ubuntu2004: libseccomp 2.5.1 does not know openat2 (437) and
 //     faccessat2 (439), and Ubuntu's systemd lists pidfd_getfd (438) in @debug,
 //     which upstream v245.4 does not.
+//   - v255-ubuntu2404, v256-fedora41: libseccomp 2.5.5 has no
+//     map_shadow_stack (453) for x32, only for x86_64; 2.6 has both.
+//
+// A number with the x32 bit applies to x32 only; one without, to every
+// architecture.
 var sdOracleSkipNR = map[string]map[int32]bool{
 	"v245-ubuntu2004": {437: true, 438: true, 439: true},
+	"v255-ubuntu2404": {453 | X32SyscallBit: true},
+	"v256-fedora41":   {453 | X32SyscallBit: true},
 }
 
 // sdOracleSkipForeign lists units whose foreign architectures are skipped:
@@ -50,9 +64,33 @@ var sdOracleSkipForeign = map[string]bool{
 }
 
 var sdOracleKernels = map[string]bpf.KernelVersion{
+	// Debian 12's libseccomp 2.5.4 does not know uretprobe (6.11), which
+	// @default of v252.39 lists: systemd drops it from an allow list.
+	"v252-debian12": {Major: 6, Minor: 7},
 	"v256-fedora41": {Major: 6, Minor: 7},
 }
 
+// readInfo reads an INFO file of the oracle: "key: value" lines.
+func readInfo(path string) (map[string]string, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+
+	info := map[string]string{}
+
+	for _, l := range strings.Split(string(raw), "\n") {
+		if k, v, ok := strings.Cut(l, ": "); ok {
+			info[k] = v
+		}
+	}
+
+	return info, nil
+}
+
+// loadSystemdOracles lists an oracle per release and machine directory. The
+// INFO of a machine directory describes its run; older runs left only the
+// one of the release directory.
 func loadSystemdOracles(t testing.TB) []sdOracle {
 	t.Helper()
 
@@ -64,38 +102,100 @@ func loadSystemdOracles(t testing.TB) []sdOracle {
 	var out []sdOracle
 
 	for _, d := range dirs {
-		raw, err := os.ReadFile(filepath.Join(d, "INFO"))
+		top, err := readInfo(filepath.Join(d, "INFO"))
 		if err != nil {
 			continue
 		}
 
-		o := sdOracle{dir: d, info: map[string]string{}}
+		for machine, native := range sdMachines {
+			if _, err := os.Stat(filepath.Join(d, machine)); err != nil {
+				continue
+			}
 
-		for _, l := range strings.Split(string(raw), "\n") {
-			if k, v, ok := strings.Cut(l, ": "); ok {
-				o.info[k] = v
+			info, err := readInfo(filepath.Join(d, machine, "INFO"))
+			if err != nil {
+				info = top
+			}
+
+			o := sdOracle{dir: d, machine: machine, native: native, info: info}
+			o.release, _ = strconv.Atoi(info["release"])
+			o.kernel = sdOracleKernels[filepath.Base(d)]
+
+			out = append(out, o)
+		}
+	}
+
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].dir != out[j].dir {
+			return out[i].dir < out[j].dir
+		}
+
+		return out[i].machine < out[j].machine
+	})
+
+	return out
+}
+
+// name is the subtest name of an oracle: release and machine.
+func (o sdOracle) name() string { return filepath.Base(o.dir) + "/" + o.machine }
+
+// TestSystemdOracleMachines checks that every release has the dumps of both
+// machines, unit for unit: the aarch64 ones come from a developer machine,
+// the x86_64 ones from the systemd-oracle workflow.
+func TestSystemdOracleMachines(t *testing.T) {
+	dirs, err := filepath.Glob("testdata/systemd/v*-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(dirs) == 0 {
+		t.Skip("no oracle goldens in testdata/systemd")
+	}
+
+	for _, d := range dirs {
+		t.Run(filepath.Base(d), func(t *testing.T) {
+			sdSameUnits(t, d, "aarch64", "x86_64")
+		})
+	}
+}
+
+// sdSameUnits fails unless the machine directories a and b of dir both exist
+// and hold the same files, apart from INFO and syscall-filter.txt.
+func sdSameUnits(t *testing.T, dir, a, b string) {
+	t.Helper()
+
+	list := func(m string) map[string]bool {
+		ents, err := os.ReadDir(filepath.Join(dir, m))
+		if err != nil {
+			t.Errorf("no %s dumps: %v", m, err)
+
+			return nil
+		}
+
+		out := map[string]bool{}
+
+		for _, e := range ents {
+			if n := e.Name(); n != "INFO" && n != "syscall-filter.txt" {
+				out[n] = true
 			}
 		}
 
-		o.release, _ = strconv.Atoi(o.info["release"])
-		o.machine = o.info["machine"]
-		o.kernel = sdOracleKernels[filepath.Base(d)]
-
-		switch o.machine {
-		case "aarch64":
-			o.native = ArchAARCH64
-		case "x86_64":
-			o.native = ArchX86_64
-		default:
-			continue
-		}
-
-		out = append(out, o)
+		return out
 	}
 
-	sort.Slice(out, func(i, j int) bool { return out[i].dir < out[j].dir })
+	la, lb := list(a), list(b)
 
-	return out
+	for n := range la {
+		if lb != nil && !lb[n] {
+			t.Errorf("%s/%s has no %s counterpart", a, n, b)
+		}
+	}
+
+	for n := range lb {
+		if la != nil && !la[n] {
+			t.Errorf("%s/%s has no %s counterpart", b, n, a)
+		}
+	}
 }
 
 // readDump reads a .filters file written by oraclectl: the filters of one
@@ -259,7 +359,7 @@ func TestSystemdOracle(t *testing.T) {
 	}
 
 	for _, o := range oracles {
-		t.Run(filepath.Base(o.dir), func(t *testing.T) {
+		t.Run(o.name(), func(t *testing.T) {
 			files, err := filepath.Glob(filepath.Join(o.dir, o.machine, "*.filters"))
 			if err != nil {
 				t.Fatal(err)
@@ -306,7 +406,7 @@ func TestSystemdOracle(t *testing.T) {
 						}
 
 						for _, nr := range sdProbe(a) {
-							if sdOracleSkipNR[filepath.Base(o.dir)][nr] {
+							if skip := sdOracleSkipNR[filepath.Base(o.dir)]; skip[nr] || skip[nr&^X32SyscallBit] {
 								continue
 							}
 
@@ -409,8 +509,13 @@ func TestSystemdGroupsOracle(t *testing.T) {
 	}
 
 	for _, o := range oracles {
-		t.Run(filepath.Base(o.dir), func(t *testing.T) {
-			analyze := parseAnalyze(t, filepath.Join(o.dir, "syscall-filter.txt"))
+		t.Run(o.name(), func(t *testing.T) {
+			path := filepath.Join(o.dir, o.machine, "syscall-filter.txt")
+			if _, err := os.Stat(path); err != nil {
+				path = filepath.Join(o.dir, "syscall-filter.txt")
+			}
+
+			analyze := parseAnalyze(t, path)
 
 			rel, err := sdLookup(o.release)
 			if err != nil {

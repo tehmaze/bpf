@@ -7,18 +7,27 @@
 # own output is the golden: nothing here is produced by this module's
 # compiler.
 #
-#   ../<dir>/INFO                    image, systemd and libseccomp versions
-#   ../<dir>/syscall-filter.txt      systemd-analyze syscall-filter
-#   ../<dir>/<machine>/<unit>.filters  the dumped filters, newest first
+#   ../<dir>/<machine>/INFO                image, kernel, systemd and libseccomp
+#   ../<dir>/<machine>/syscall-filter.txt  systemd-analyze syscall-filter
+#   ../<dir>/<machine>/<unit>.filters      the dumped filters, oldest first
 #
-# Run it from anywhere, once per refresh; it is not part of go generate or CI
-# because it needs Docker and network access:
+# ../<dir>/INFO and ../<dir>/syscall-filter.txt are the same files from the
+# first machine that ran the release (aarch64 for the releases so far). They
+# are refreshed only by a run on that machine, so a run on another machine
+# leaves them alone.
+#
+# Run it from anywhere, once per refresh. It needs Docker and network access,
+# so it is not part of go generate or the per-push CI:
 #
 #   seccomp/testdata/systemd/oracle/gen.sh [dir ...]
 #
-# With arguments only those rows of releases.tsv run. The goldens carry the
-# machine of the Docker host (aarch64 on Apple silicon, x86_64 elsewhere):
-# systemd installs one filter per architecture it knows on that machine.
+# With arguments only those rows of releases.tsv run. A fixture with a
+# "# since: N" or "# until: N" line runs only on the releases from N on, or up
+# to N. The goldens carry the machine of the Docker host (aarch64 on Apple
+# silicon, x86_64 elsewhere): systemd installs one filter per architecture it
+# knows on that machine. The aarch64 goldens are made on a developer machine,
+# the x86_64 ones by the systemd-oracle workflow. drift.sh runs this script for
+# both trees of goldens and compares; the workflow runs it weekly.
 #
 # Drop-in mode, for the policy compiler (seccomp/policy/testdata/systemd): with
 #
@@ -91,7 +100,10 @@ while IFS=$'\t' read -r dir version family base; do
 	docker cp "$tmp/oraclectl" "$ctr:/usr/local/bin/oraclectl"
 	docker cp "$tmp/sleeper" "$ctr:/usr/local/bin/sleeper"
 
+	# The run makes every dump of the machine anew, so one of a unit that is
+	# gone, or that systemd no longer starts, does not stay behind.
 	mkdir -p "$out/$dir/$machine"
+	rm -f "$out/$dir/$machine/"*.filters "$out/$dir/$machine/"*.probe "$out/$dir/$machine/"*.control
 	{
 		echo "release: $version"
 		echo "base: $base"
@@ -100,9 +112,23 @@ while IFS=$'\t' read -r dir version family base; do
 		echo "systemd: $(docker exec "$ctr" systemctl --version | head -1)"
 		echo "libseccomp: $(docker exec "$ctr" sh -c 'dpkg-query -W -f="\${Package} \${Version}\n" libseccomp2 2>/dev/null || rpm -q libseccomp')"
 		echo "os: $(docker exec "$ctr" sh -c '. /etc/os-release; echo "$PRETTY_NAME"')"
-	} >"$out/$dir/INFO"
+	} >"$out/$dir/$machine/INFO"
 	if [ -z "${SDO_OUT:-}" ]; then
-		docker exec "$ctr" systemd-analyze --no-pager syscall-filter >"$out/$dir/syscall-filter.txt"
+		# The last comment block lists the calls of the running kernel that
+		# no group has: the host's, not the release's, so it is left out.
+		docker exec "$ctr" systemd-analyze --no-pager syscall-filter |
+			awk '/Unlisted System Calls \(supported by the local kernel/ { done = 1 }
+				!done { line[n++] = $0 }
+				END { while (n > 0 && line[n-1] == "") n--; for (i = 0; i < n; i++) print line[i] }' \
+				>"$out/$dir/$machine/syscall-filter.txt"
+	fi
+	# The files of the release directory belong to the machine that first
+	# ran it.
+	if [ ! -f "$out/$dir/INFO" ] || grep -qx "machine: $machine" "$out/$dir/INFO"; then
+		cp "$out/$dir/$machine/INFO" "$out/$dir/INFO"
+		if [ -z "${SDO_OUT:-}" ]; then
+			cp "$out/$dir/$machine/syscall-filter.txt" "$out/$dir/syscall-filter.txt"
+		fi
 	fi
 
 	if [ -n "${SDO_OUT:-}" ]; then
@@ -118,6 +144,11 @@ while IFS=$'\t' read -r dir version family base; do
 		since=$(sed -n 's/^# since: *//p' "$conf" | head -1)
 		if [ -n "$since" ] && [ "$version" -lt "$since" ]; then
 			echo "   skip $unit (needs systemd $since)"
+			continue
+		fi
+		until=$(sed -n 's/^# until: *//p' "$conf" | head -1)
+		if [ -n "$until" ] && [ "$version" -gt "$until" ]; then
+			echo "   skip $unit (systemd after $until refuses it)"
 			continue
 		fi
 
@@ -136,11 +167,9 @@ while IFS=$'\t' read -r dir version family base; do
 			} | docker exec -i "$ctr" sh -c "cat > /etc/systemd/system/sdo-$unit.service"
 		fi
 		docker exec "$ctr" systemctl daemon-reload
-		# systemctl start returns before the sleeper has been exec'd, and the
-		# first start after boot sometimes fails with "Failed to apply system
-		# call filters: Permission denied" (seen on systemd 255 to 257, then
-		# only on the first unit). So check the unit is still active a moment
-		# later and retry before giving up on it.
+		# systemctl start returns before the sleeper has been exec'd, so
+		# check the unit is still active a moment later, and retry before
+		# giving up on it.
 		ok=
 		for _ in 1 2 3 4; do
 			docker exec "$ctr" systemctl reset-failed >/dev/null 2>&1 || true

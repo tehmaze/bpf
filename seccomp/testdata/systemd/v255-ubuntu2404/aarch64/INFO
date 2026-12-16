@@ -1,0 +1,7 @@
+release: 255
+base: ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
+machine: aarch64
+kernel: 6.8.0-155-generic
+systemd: systemd 255 (255.4-1ubuntu8.19)
+libseccomp: libseccomp2 2.5.5-1ubuntu3.1
+os: Ubuntu 24.04.5 LTS

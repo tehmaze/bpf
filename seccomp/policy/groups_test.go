@@ -179,3 +179,115 @@ func TestUserGroupsNest(t *testing.T) {
 		t.Errorf("read: %v (removed inside the group)", got)
 	}
 }
+
+// TestGroupReferences checks the references of the groups file: every ID
+// has a title, and each kind has the shape of its framework.
+func TestGroupReferences(t *testing.T) {
+	documented := 0
+
+	for _, g := range BuiltinGroups() {
+		if g.Documented() {
+			documented++
+		}
+
+		checkThreat(t, "@"+g.Name, g.Threat)
+	}
+
+	for _, c := range DocumentedSyscalls() {
+		if !c.Documented() || c.Description == "" {
+			t.Errorf("%s: not documented", c.Name)
+		}
+
+		names, err := Expand(c.Group)
+		if err != nil || !slices.Contains(names, c.Name) {
+			t.Errorf("%s: group @%s does not contain it", c.Name, c.Group)
+		}
+
+		checkThreat(t, c.Name, c.Threat)
+	}
+
+	if documented == 0 || len(DocumentedSyscalls()) == 0 {
+		t.Errorf("%d groups and %d calls documented", documented, len(DocumentedSyscalls()))
+	}
+}
+
+func checkThreat(t *testing.T, what string, th Threat) {
+	t.Helper()
+
+	for _, r := range th.Attack {
+		if !attackIDRE.MatchString(r.ID) || r.Title == "" || r.Source != "" {
+			t.Errorf("%s: ATT&CK %+v", what, r)
+		}
+	}
+
+	for _, r := range th.NIST {
+		if !csfIDRE.MatchString(r.ID) || r.Title == "" || r.Source != "" {
+			t.Errorf("%s: CSF %+v", what, r)
+		}
+	}
+
+	for _, r := range th.CIS {
+		if !cisIDRE.MatchString(r.ID) || r.Title == "" || !strings.HasPrefix(r.Source, "CIS ") {
+			t.Errorf("%s: CIS %+v", what, r)
+		}
+	}
+}
+
+// TestParseGroupsErrors feeds broken groups files to the loader.
+func TestParseGroupsErrors(t *testing.T) {
+	const refs = `
+references:
+  attack: {T1611: Escape to Host}
+  nist: {PR.AA-05: Least privilege}
+  cis:
+    k: {benchmark: CIS X Benchmark, version: v1.0.0, id: "1.2", title: Ensure x}
+`
+	const group = `
+version: 1
+groups:
+  ns:
+    description: Namespaces.
+    rationale: Why.
+    syscalls: [setns, unshare]
+`
+
+	ok := group + `    risk: Escapes.
+    attack: [T1611]
+    nist: [PR.AA-05]
+    cis: [k]
+calls:
+  setns:
+    group: ns
+    description: Join.
+    risk: Joins.
+    nist: [PR.AA-05]
+` + refs
+
+	f, err := parseGroups([]byte(ok))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if th := f.threat(f.Groups["ns"].threatFields); len(th.CIS) != 1 || th.CIS[0].Source != "CIS X Benchmark v1.0.0" {
+		t.Errorf("threat %+v", th)
+	}
+
+	for name, data := range map[string]string{
+		"syntax":           "version: [",
+		"unknown field":    group + "    severity: high\n",
+		"bad attack id":    group + strings.Replace(refs, "T1611", "T16", 1),
+		"bad csf id":       group + strings.Replace(refs, "PR.AA-05", "PR.AA-5", 1),
+		"bad cis version":  group + strings.Replace(refs, "v1.0.0", "1.0", 1),
+		"refs, no risk":    group + "    nist: [PR.AA-05]\n" + refs,
+		"unknown attack":   group + "    risk: r\n    attack: [T1068]\n" + refs,
+		"unknown csf":      group + "    risk: r\n    nist: [DE.CM-01]\n" + refs,
+		"unknown cis":      group + "    risk: r\n    cis: [nope]\n" + refs,
+		"call wrong group": group + "calls:\n  read:\n    group: ns\n    description: d\n    risk: r\n    nist: [PR.AA-05]\n" + refs,
+		"call no refs":     group + "calls:\n  setns:\n    group: ns\n    description: d\n    risk: r\n" + refs,
+		"call bad ref":     group + "calls:\n  setns:\n    group: ns\n    description: d\n    risk: r\n    nist: [PR.AA-05]\n    cis: [nope]\n" + refs,
+	} {
+		if _, err := parseGroups([]byte(data)); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}

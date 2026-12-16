@@ -11,6 +11,19 @@
 # a call such as ptrace is in the group of its purpose, not in a single
 # bucket.
 #
+# A group that a built-in baseline denies or restricts also has:
+#
+#   risk    what a compromised process or a bug can do with the calls
+#   attack  MITRE ATT&CK technique IDs, such as T1611
+#   nist    NIST CSF 2.0 subcategory IDs, such as PR.AA-05
+#   cis     keys of CIS Benchmark recommendations, from references.cis
+#
+# The calls section documents single calls a baseline names outside a
+# group in the same way, and the references section at the end gives the
+# title of every ID. A test fails when a baseline denies a group or a call
+# that has no risk or no ATT&CK or CSF reference; docs/baselines.md is
+# generated from these fields.
+#
 # Changing a group changes the meaning of every policy that uses it, so every
 # change is listed in the CHANGELOG. The version is bumped when a group is
 # removed or renamed.
@@ -19,12 +32,23 @@ version: 1
 groups:
   accounting:
     description: Process accounting and disk quotas.
-    rationale: Administrative interfaces of the kernel; no network daemon needs them.
+    rationale: Administrative interfaces of the kernel that network daemons do not use.
+    risk: >-
+      acct can switch process accounting off or send it to another file, which
+      removes the record of what ran. quotactl can turn disk quotas off or
+      raise them, so one user can fill a shared filesystem.
+    attack: [T1685]
+    nist: [PR.PS-04, PR.AA-05]
     syscalls: [acct, quotactl, quotactl_fd]
 
   admin-host:
     description: Change the host name, domain name or hang up the terminal.
     rationale: Host-wide settings that only an init system or an installer touches.
+    risk: >-
+      A new host or domain name changes the name that every process in the UTS
+      namespace reports and writes into its logs. vhangup hangs up the
+      terminal of the calling process's session.
+    nist: [PR.PS-01, PR.AA-05]
     syscalls: [sethostname, setdomainname, vhangup]
 
   aio:
@@ -35,11 +59,19 @@ groups:
   bpf:
     description: Load and manage eBPF programs and maps.
     rationale: A large kernel attack surface that ordinary services do not use.
+    risk: >-
+      bpf loads programs that run in the kernel and creates maps that programs
+      share. The verifier and the program types are a large, fast-changing
+      part of the kernel with a long record of privilege escalation bugs, and
+      a loaded program can hide files, processes or traffic from the rest of
+      the system.
+    attack: [T1068, T1014]
+    nist: [PR.PS-05, PR.AA-05]
     syscalls: [bpf]
 
   chown:
     description: Change the owner or group of a file.
-    rationale: Needed when a daemon starts as root and hands files to its own user; harmless to ordinary workloads that never call it.
+    rationale: Needed when a daemon starts as root and hands files to its own user; workloads that never do so can deny it.
     syscalls: [chown, chown32, fchown, fchown32, lchown, lchown32, fchownat]
 
   chroot:
@@ -50,6 +82,12 @@ groups:
   clock-set:
     description: Set or adjust the system clock.
     rationale: Changes time for every process on the host.
+    risk: >-
+      Setting or slewing the clock changes the time of every process on the
+      host. Log timestamps stop matching other machines, certificates and
+      tokens are judged valid or expired at the wrong time, and timers fire
+      early or late.
+    nist: [PR.PS-04, PR.AA-05]
     syscalls: [settimeofday, stime, clock_settime, clock_settime64, clock_adjtime, clock_adjtime64, adjtimex]
 
   copy:
@@ -59,7 +97,13 @@ groups:
 
   cpu-emulation:
     description: Calls that emulate other CPUs or change the descriptor tables of the process.
-    rationale: Used by emulators and by old exploits; no native service needs them.
+    rationale: Used by emulators and by old exploits; native services do not use them.
+    risk: >-
+      modify_ldt and vm86 reach the x86 segment and virtual 8086 code of the
+      kernel, which few programs use and which has had privilege escalation
+      bugs.
+    attack: [T1068]
+    nist: [PR.PS-02, PR.AA-05]
     syscalls: [modify_ldt, vm86, vm86old]
 
   cwd:
@@ -70,6 +114,16 @@ groups:
   debug:
     description: Observe or control other processes and the kernel's profiling.
     rationale: Lets a compromised process read or rewrite another process; also covers performance counters.
+    risk: >-
+      ptrace, process_vm_readv and process_vm_writev read and rewrite the
+      memory and registers of another process, which is how code is injected
+      into it or its secrets are read. kcmp and pidfd_getfd compare or copy
+      the descriptors of another process. perf_event_open gives access to
+      performance counters, a side channel, and has had many privilege
+      escalation bugs.
+    attack: [T1055.008, T1055, T1068]
+    nist: [PR.DS-10, PR.AA-05]
+    cis: [ubuntu-24.04-2.0.0-1.5.3, rhel-10-1.0.1-1.5.7]
     syscalls: [ptrace, process_vm_readv, process_vm_writev, kcmp, pidfd_getfd, perf_event_open, lookup_dcookie]
 
   epoll:
@@ -89,7 +143,7 @@ groups:
 
   fd:
     description: Duplicate, close, seek and control file descriptors, and create pipes.
-    rationale: Every process needs these; they touch no data and no new objects but pipes.
+    rationale: Every process needs these; apart from pipes they create no objects, and they touch no data.
     syscalls: [close, close_range, dup, dup2, dup3, lseek, _llseek, fcntl, fcntl64, flock, pipe, pipe2]
 
   fs-attr:
@@ -110,6 +164,14 @@ groups:
   handle:
     description: File handles that bypass the path lookup.
     rationale: open_by_handle_at opens a file by an identifier and has been used to escape containers.
+    risk: >-
+      open_by_handle_at opens a file by its handle, with no path lookup, so
+      the mount namespace and a chroot do not limit it. With
+      CAP_DAC_READ_SEARCH a process can open any file of a filesystem it
+      shares, which is how the 2014 Shocker exploit read the host's files from
+      a Docker container.
+    attack: [T1611]
+    nist: [PR.AA-05, PR.DS-01]
     syscalls: [name_to_handle_at, open_by_handle_at]
 
   identity:
@@ -120,6 +182,12 @@ groups:
   io-uring:
     description: The io_uring submission and completion rings.
     rationale: A fast but large kernel interface that some environments disable altogether.
+    risk: >-
+      io_uring is a second way into the kernel: the operations submitted
+      through the rings do not pass the seccomp filter of the process, and the
+      subsystem has had many privilege escalation bugs.
+    attack: [T1068]
+    nist: [PR.AA-05]
     syscalls: [io_uring_setup, io_uring_enter, io_uring_register]
 
   ioctl:
@@ -140,6 +208,13 @@ groups:
   keyring:
     description: The kernel key retention service.
     rationale: Keys are shared by session and user across containers on some kernels.
+    risk: >-
+      The kernel keeps keys per user ID and session, not per container, so on
+      many kernels a process can reach keys that another container stored
+      under the same user ID. keyctl has also had reference counting bugs that
+      gave root (CVE-2016-0728).
+    attack: [T1611, T1068]
+    nist: [PR.AA-05, PR.DS-01]
     syscalls: [add_key, request_key, keyctl]
 
   landlock:
@@ -160,16 +235,38 @@ groups:
   module:
     description: Load and unload kernel modules.
     rationale: Runs code in the kernel.
+    risk: >-
+      A loaded module runs with full kernel privilege, so loading one is how a
+      kernel rootkit installs itself and how a process with CAP_SYS_MODULE
+      takes over the host. Unloading one can remove a driver or a firewall
+      module the host depends on.
+    attack: [T1547.006, T1014]
+    nist: [PR.PS-05, PR.AA-05]
     syscalls: [init_module, finit_module, delete_module, create_module, get_kernel_syms, query_module]
 
   mount:
     description: Mount, unmount and the new mount API.
     rationale: Changes what files the process and its neighbours see.
+    risk: >-
+      A mount changes the files that every process in the mount namespace
+      sees. With it a process can mount the host's disk or a procfs or sysfs
+      it should not see, or hide a directory under another mount. Many
+      container escapes start with a mount.
+    attack: [T1611]
+    nist: [PR.AA-05, PR.IR-01]
     syscalls: [mount, umount, umount2, pivot_root, move_mount, open_tree, fsopen, fsconfig, fsmount, fspick, mount_setattr, listmount, statmount]
 
   namespace:
     description: Create or join namespaces.
     rationale: unshare and setns give a process a new view of the system; unshare is also how user namespaces are made.
+    risk: >-
+      A new user namespace gives an unprivileged process every capability
+      inside it, and with them kernel code that is otherwise root only, such
+      as netfilter and filesystem mounts; many privilege escalations start
+      there. setns joins a namespace of another process, a container's or the
+      host's, when the caller holds a descriptor for it.
+    attack: [T1611, T1068]
+    nist: [PR.IR-01, PR.AA-05]
     syscalls: [unshare, setns]
 
   notify:
@@ -180,11 +277,22 @@ groups:
   numa:
     description: Memory placement policy and page migration.
     rationale: Tuning for large machines; also lets a process move another's pages.
+    risk: >-
+      migrate_pages and move_pages move the memory of another process between
+      NUMA nodes, which can slow that process down and shows where its pages
+      are.
+    nist: [PR.AA-05]
     syscalls: [mbind, get_mempolicy, set_mempolicy, set_mempolicy_home_node, migrate_pages, move_pages]
 
   obsolete:
     description: Calls that no current libc uses.
-    rationale: Old interfaces that are unimplemented or deprecated on current kernels and are not worth their attack surface.
+    rationale: Unimplemented or deprecated on current kernels, and not worth their attack surface.
+    risk: >-
+      Calls kept for old binaries get little testing. Any of them that still
+      has code behind it is kernel attack surface that no current program
+      uses.
+    attack: [T1068]
+    nist: [PR.PS-02]
     syscalls: [_sysctl, afs_syscall, bdflush, break, ftime, getpmsg, gtty, idle, lock, mpx, nfsservctl, oldfstat, oldlstat, oldolduname, oldstat, olduname, prof, profil, putpmsg, security, sgetmask, ssetmask, stty, sysfs, tuxcall, ulimit, uselib, ustat, vserver, create_module, get_kernel_syms, query_module]
 
   open:
@@ -195,6 +303,13 @@ groups:
   personality:
     description: Select the execution domain.
     rationale: Legacy ABI quirks of the process; a handful of values matter.
+    risk: >-
+      Some personas change how the kernel starts a new program:
+      ADDR_NO_RANDOMIZE turns address space randomization off, and
+      READ_IMPLIES_EXEC makes readable memory executable. A process that sets
+      them weakens the exploit mitigations of every program it runs.
+    nist: [PR.PS-01]
+    cis: [rhel-10-1.0.1-1.5.8]
     syscalls: [personality]
 
   poll:
@@ -209,7 +324,13 @@ groups:
 
   raw-io:
     description: Direct port and PCI access.
-    rationale: Gives userspace the hardware.
+    rationale: Gives a process the hardware directly, past every driver.
+    risk: >-
+      ioperm, iopl and the pciconfig calls give a process the I/O ports and
+      the PCI configuration space, past every driver. With them it can
+      reprogram devices or point their DMA at kernel memory, which amounts to
+      control of the host.
+    nist: [PR.AA-05, PR.PS-01]
     syscalls: [ioperm, iopl, pciconfig_read, pciconfig_write, pciconfig_iobase]
 
   random:
@@ -225,6 +346,12 @@ groups:
   reboot:
     description: Reboot, halt and load another kernel.
     rationale: Takes the host down.
+    risk: >-
+      reboot halts or restarts the machine and stops every service on it.
+      kexec_load and kexec_file_load replace the running kernel with one the
+      caller chooses.
+    attack: [T1529]
+    nist: [PR.AA-05, PR.PS-05]
     syscalls: [reboot, kexec_load, kexec_file_load]
 
   rlimit:
@@ -255,6 +382,14 @@ groups:
   socket:
     description: Create, connect, listen on, send to and receive from sockets.
     rationale: The network surface of a process; with the multiplexer socketcall on 32-bit x86.
+    risk: >-
+      Each address family is its own protocol code in the kernel. Families a
+      daemon does not use, such as AF_PACKET, AF_ALG, AF_VSOCK and old radio
+      and telephony protocols, have had privilege escalation bugs, and
+      AF_PACKET with CAP_NET_RAW reads and forges the traffic of the host's
+      interfaces.
+    attack: [T1068, T1040]
+    nist: [PR.IR-01, PR.AA-05]
     syscalls: [socket, socketpair, bind, listen, accept, accept4, connect, getsockname, getpeername, getsockopt, setsockopt, shutdown, send, sendto, sendmsg, sendmmsg, recv, recvfrom, recvmsg, recvmmsg, recvmmsg_time64, socketcall]
 
   stat:
@@ -265,6 +400,11 @@ groups:
   swap:
     description: Enable and disable swap areas.
     rationale: Host-wide memory management.
+    risk: >-
+      Turning swap off can push the host into the out-of-memory killer. A swap
+      area on a file the caller controls receives the paged-out memory of
+      every process.
+    nist: [PR.AA-05, PR.IR-04]
     syscalls: [swapon, swapoff]
 
   sync:
@@ -285,6 +425,13 @@ groups:
   userfaultfd:
     description: Handle page faults in userspace.
     rationale: A tool for exploit authors to stall the kernel at a chosen moment.
+    risk: >-
+      userfaultfd lets a process handle the page faults of its own memory, so
+      it can hold the kernel in the middle of a copy from user memory for as
+      long as it likes. Exploits of kernel races use this to win the race
+      reliably.
+    attack: [T1068]
+    nist: [PR.AA-05]
     syscalls: [userfaultfd]
 
   write:
@@ -296,3 +443,155 @@ groups:
     description: Extended attributes of files.
     rationale: Metadata that carries labels and capabilities.
     syscalls: [getxattr, lgetxattr, fgetxattr, setxattr, lsetxattr, fsetxattr, listxattr, llistxattr, flistxattr, removexattr, lremovexattr, fremovexattr]
+
+# Single system calls that a built-in baseline names on its own, outside a
+# group: denied outright, or the subject of an argument rule. Each names the
+# group it belongs to and has the same risk and reference fields as a group.
+calls:
+  clone:
+    group: process
+    description: Create a process or thread; with a CLONE_NEW* flag, in new namespaces.
+    risk: >-
+      With a CLONE_NEW* flag the child starts in new namespaces. A new user
+      namespace gives it every capability inside, and with them kernel code
+      that is otherwise root only; see @namespace.
+    attack: [T1611, T1068]
+    nist: [PR.IR-01, PR.AA-05]
+
+  clone3:
+    group: process
+    description: Create a process or thread from a structure of arguments.
+    risk: >-
+      clone3 takes the namespace flags of clone in a structure in memory,
+      which a seccomp filter cannot read. A filter that allows clone3 allows
+      new namespaces.
+    attack: [T1611, T1068]
+    nist: [PR.IR-01, PR.AA-05]
+
+  fanotify_init:
+    group: notify
+    description: Create an fanotify group.
+    risk: >-
+      An fanotify group can watch every file access on a mount or a whole
+      filesystem, and with permission events it can stall or refuse the opens
+      of other processes.
+    nist: [PR.AA-05]
+
+  open_by_handle_at:
+    group: handle
+    description: Open a file from a handle that name_to_handle_at returned.
+    risk: >-
+      Opens a file without a path lookup, so the mount namespace and a chroot
+      do not limit it. With CAP_DAC_READ_SEARCH it reaches any file of a
+      shared filesystem; the Shocker exploit used it to escape Docker in 2014.
+    attack: [T1611]
+    nist: [PR.AA-05, PR.DS-01]
+
+  personality:
+    group: personality
+    description: Set or query the execution domain of the process.
+    risk: >-
+      ADDR_NO_RANDOMIZE turns address space randomization off for the programs
+      the process runs, and READ_IMPLIES_EXEC makes their readable memory
+      executable.
+    nist: [PR.PS-01]
+    cis: [rhel-10-1.0.1-1.5.8]
+
+  setns:
+    group: namespace
+    description: Join a namespace through a descriptor.
+    risk: >-
+      Joins a namespace of another process, a container's or the host's, given
+      a descriptor for it from /proc or a pidfd. With the capabilities of a
+      container runtime that is an escape to the host.
+    attack: [T1611]
+    nist: [PR.IR-01, PR.AA-05]
+
+  socket:
+    group: socket
+    description: Create a socket of an address family.
+    risk: >-
+      The family argument selects the protocol code the kernel runs. Rarely
+      used families (AF_PACKET, AF_ALG, AF_VSOCK and others) have had
+      privilege escalation bugs, and AF_PACKET with CAP_NET_RAW reads and
+      forges the traffic of the host's interfaces.
+    attack: [T1068, T1040]
+    nist: [PR.IR-01, PR.AA-05]
+
+  syslog:
+    group: sysinfo
+    description: Read or clear the kernel log, and set the console log level.
+    risk: >-
+      The kernel log can hold kernel addresses, which undo kernel address
+      randomization, and messages about other processes and devices. With
+      CAP_SYSLOG a process can also clear the log and the evidence in it.
+    attack: [T1082, T1685.006]
+    nist: [PR.AA-05, PR.PS-04]
+
+  unshare:
+    group: namespace
+    description: Move the process into new namespaces, or stop sharing some of its resources.
+    risk: >-
+      With a CLONE_NEW* flag the process enters new namespaces; a new user
+      namespace gives it every capability inside. See @namespace.
+    attack: [T1611, T1068]
+    nist: [PR.IR-01, PR.AA-05]
+
+# The framework entries that the attack, nist and cis fields of the groups
+# and calls refer to: identifiers and titles only.
+#
+# attack: MITRE ATT&CK Enterprise techniques, as of ATT&CK v20 (October
+# 2026), https://attack.mitre.org/. © 2026 The MITRE Corporation. This work
+# is reproduced and distributed with the permission of The MITRE
+# Corporation.
+#
+# nist: subcategories of the NIST Cybersecurity Framework (CSF) 2.0, NIST
+# CSWP 29 (February 26, 2024), with their text. A work of the US government.
+#
+# cis: recommendations of CIS Benchmarks, cited by benchmark, version,
+# number and title. The texts of the benchmarks are licensed by the Center
+# for Internet Security and are not reproduced.
+references:
+  attack:
+    T1014: Rootkit
+    T1040: Network Sniffing
+    T1055: Process Injection
+    T1055.008: "Process Injection: Ptrace System Calls"
+    T1068: Exploitation for Privilege Escalation
+    T1082: System Information Discovery
+    T1529: System Shutdown/Reboot
+    T1547.006: "Boot or Logon Autostart Execution: Kernel Modules and Extensions"
+    T1611: Escape to Host
+    T1685: Disable or Modify Tools
+    T1685.006: "Disable or Modify Tools: Clear Linux or Mac System Logs"
+
+  nist:
+    PR.AA-05: >-
+      Access permissions, entitlements, and authorizations are defined in a
+      policy, managed, enforced, and reviewed, and incorporate the principles
+      of least privilege and separation of duties
+    PR.DS-01: The confidentiality, integrity, and availability of data-at-rest are protected
+    PR.DS-10: The confidentiality, integrity, and availability of data-in-use are protected
+    PR.IR-01: Networks and environments are protected from unauthorized logical access and usage
+    PR.IR-04: Adequate resource capacity to ensure availability is maintained
+    PR.PS-01: Configuration management practices are established and applied
+    PR.PS-02: Software is maintained, replaced, and removed commensurate with risk
+    PR.PS-04: Log records are generated and made available for continuous monitoring
+    PR.PS-05: Installation and execution of unauthorized software are prevented
+
+  cis:
+    rhel-10-1.0.1-1.5.7:
+      benchmark: CIS Red Hat Enterprise Linux 10 Benchmark
+      version: v1.0.1
+      id: "1.5.7"
+      title: Ensure kernel.yama.ptrace_scope is configured
+    rhel-10-1.0.1-1.5.8:
+      benchmark: CIS Red Hat Enterprise Linux 10 Benchmark
+      version: v1.0.1
+      id: "1.5.8"
+      title: Ensure kernel.randomize_va_space is configured
+    ubuntu-24.04-2.0.0-1.5.3:
+      benchmark: CIS Ubuntu Linux 24.04 LTS Benchmark
+      version: v2.0.0
+      id: "1.5.3"
+      title: Ensure kernel.yama.ptrace_scope is configured

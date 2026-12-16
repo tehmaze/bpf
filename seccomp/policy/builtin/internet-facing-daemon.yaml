@@ -1,12 +1,26 @@
 # The baseline for internet-facing daemons: a deny list of calls that a
 # network daemon has no use for. Everything else is allowed, so a workload
-# policy layers its own allow list on top. Denied calls fail with EPERM, so a
-# program that probes for a feature degrades instead of dying.
+# policy layers its own allow list on top.
+#
+# Denied calls fail with EPERM, the errno the kernel itself returns to a
+# caller that lacks the privilege; two argument rules use another errno and
+# say why. A program that probes for a feature then
+# takes its unprivileged path or reports the error, instead of being killed
+# the way KillProcess would do it.
 #
 # What is in the list, and why, is in seccomp/policy/testdata/baselines: each
 # call is compared with the hardening groups of systemd, the default profiles
 # of Docker and containers-common, and the units of Debian and Fedora. The list
 # evolves while the language is v1alpha1; every change is in the CHANGELOG.
+#
+# The comment above each rule says why it is there and why it uses its errno.
+# What the calls allow an attacker, with the MITRE ATT&CK, NIST CSF 2.0 and
+# CIS references, is in the fields of each group and call in groups.yaml.
+# Running a container under this
+# baseline, or another seccomp profile, is what CIS Docker Benchmark v1.6.0
+# 5.22 (Ensure the default seccomp profile is not Disabled) and CIS
+# Kubernetes Benchmark v1.9.0 5.7.2 (Ensure that the seccomp profile is set
+# to docker/default in your pod definitions) ask for.
 #
 # The argument rules at the end match the systemd directives that daemons set
 # (RestrictAddressFamilies=, RestrictNamespaces=, LockPersonality=), and the
@@ -28,50 +42,92 @@ spec:
     key rings, eBPF or obsolete calls.
   defaultAction: Allow
   rules:
+    # Mounts, kernel modules, reboot and kexec, and swap change the host for
+    # every process on it, and a daemon never does any of them at run time.
+    # @mount and @module are the usual first steps of an escape from a
+    # container or of a kernel rootkit. See the risk and references of @mount,
+    # @module, @reboot and @swap. EPERM: the kernel's own answer without
+    # CAP_SYS_ADMIN, CAP_SYS_MODULE or CAP_SYS_BOOT.
     - name: filesystem-and-module-admin
       syscalls: ["@mount", "@module", "@reboot", "@swap"]
       action: Errno
       argError: EPERM
 
+    # Only a time daemon sets the clock. A process that moves it breaks log
+    # correlation and the validity checks of certificates and tokens on the
+    # whole host; see @clock-set. EPERM, as without CAP_SYS_TIME.
     - name: clock
       syscalls: ["@clock-set"]
       action: Errno
       argError: EPERM
 
+    # Host name, process accounting, quotas and the kernel log belong to the
+    # administrator. syslog is denied on its own because the rest of @sysinfo
+    # (uname, sysinfo) is harmless; the kernel log leaks kernel addresses and
+    # can be cleared. See @admin-host, @accounting, and syslog under calls in
+    # groups.yaml. EPERM, as without CAP_SYS_ADMIN, CAP_SYS_PACCT or
+    # CAP_SYSLOG.
     - name: host-admin
       syscalls: ["@admin-host", "@accounting", syslog]
       action: Errno
       argError: EPERM
 
+    # Reading or writing another process's memory, comparing or copying its
+    # descriptors, and performance counters. A daemon is not a debugger;
+    # debugging and crash-dump tools need a policy without this rule. See
+    # @debug. EPERM, as when the ptrace access check fails.
     - name: debugging
       syscalls: ["@debug"]
       action: Errno
       argError: EPERM
 
+    # Raw I/O ports, PCI configuration space, the x86 descriptor tables and
+    # vm86: hardware and CPU modes that no network daemon touches. See @raw-io
+    # and @cpu-emulation. EPERM, as iopl and ioperm return without
+    # CAP_SYS_RAWIO.
     - name: hardware
       syscalls: ["@raw-io", "@cpu-emulation"]
       action: Errno
       argError: EPERM
 
+    # Kernel interfaces with a record of privilege escalations or container
+    # escapes that a daemon does not need: eBPF, userfaultfd, the key rings,
+    # open_by_handle_at (the Shocker escape), fanotify_init (watching a whole
+    # filesystem) and setns (joining another namespace). See @bpf,
+    # @userfaultfd, @keyring, and open_by_handle_at, fanotify_init and setns
+    # under calls in groups.yaml. name_to_handle_at and fanotify_mark stay
+    # allowed: without the two calls denied here they reach nothing. EPERM, as
+    # without the capability each call needs.
     - name: kernel-attack-surface
       syscalls: ["@bpf", "@userfaultfd", "@keyring", open_by_handle_at, fanotify_init, setns]
       action: Errno
       argError: EPERM
 
+    # NUMA memory policy and page migration, which can also move the pages of
+    # another process. A daemon leaves placement to the kernel; see @numa.
+    # EPERM, as move_pages returns for the pages of another process without
+    # CAP_SYS_NICE.
     - name: numa-placement
       syscalls: ["@numa"]
       action: Errno
       argError: EPERM
 
+    # Calls that no current libc uses. Most are unimplemented and return
+    # ENOSYS anyway; the rest are attack surface with no user. See @obsolete.
+    # EPERM, like the other rules, so that the verdict does not depend on
+    # which of them the kernel still implements.
     - name: obsolete
       syscalls: ["@obsolete"]
       action: Errno
       argError: EPERM
 
-    # socket(2): the families a network daemon uses. glibc's getaddrinfo uses
-    # AF_NETLINK for AI_ADDRCONFIG. Everything else, AF_PACKET and the exotic
-    # protocols of the kernel attack surface included, fails the way an
-    # unsupported family does.
+    # socket(2): only the families a network daemon uses. glibc's getaddrinfo
+    # uses AF_NETLINK for AI_ADDRCONFIG. Everything else, AF_PACKET and the
+    # rarely used protocols with their record of kernel bugs included, is
+    # refused; see socket under calls in groups.yaml. EAFNOSUPPORT is what the
+    # kernel returns for a family it was built without, so a caller handles it
+    # as a missing feature and moves on, where EPERM could read as a
+    # permission problem worth retrying or reporting.
     - name: address-families
       syscalls: [socket]
       matchArgs:
@@ -83,10 +139,10 @@ spec:
       argError: EAFNOSUPPORT
       architectures: [x86_64, x32, aarch64, arm, riscv64]
 
-    # No new namespaces: clone and unshare with any CLONE_NEW* flag fail. The
-    # flags of clone3 are in a struct that a filter cannot read, so clone3
-    # fails with ENOSYS and glibc and others fall back to clone; setns is
-    # denied outright above.
+    # No new namespaces: clone and unshare with any CLONE_NEW* flag fail. A
+    # new user namespace opens kernel code that is otherwise root only; see
+    # @namespace, and clone and unshare under calls in groups.yaml. setns is
+    # denied outright above. EPERM, as without CAP_SYS_ADMIN.
     - name: new-namespaces
       syscalls: [clone, unshare]
       matchArgs:
@@ -96,14 +152,22 @@ spec:
       action: Errno
       argError: EPERM
 
+    # The flags of clone3 are in a structure in memory that a filter cannot
+    # read, so the rule above cannot test them. clone3 fails with ENOSYS, the
+    # errno of a kernel that predates the call: glibc, musl and Go then fall
+    # back to clone, which the rule above filters. With EPERM they would
+    # report the error and not retry. See clone3 under calls in groups.yaml.
     - name: clone3-fallback
       syscalls: [clone3]
       action: Errno
       argError: ENOSYS
 
     # personality(2): every persona but the default fails, which is what
-    # systemd's LockPersonality= does. Switching to a legacy execution domain
-    # is a way past address space randomisation, and a daemon does not do it.
+    # systemd's LockPersonality= does. ADDR_NO_RANDOMIZE and READ_IMPLIES_EXEC
+    # weaken the exploit mitigations of the programs the process runs, and a
+    # daemon has no use for a legacy execution domain. See @personality, and
+    # personality under calls in groups.yaml. EPERM, as for the other denied
+    # calls.
     - name: lock-personality
       syscalls: [personality]
       matchArgs:

@@ -3,22 +3,13 @@
 package loadcheck_test
 
 import (
-	"bytes"
 	"encoding/binary"
-	"fmt"
-	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
 	"testing"
-	"time"
-	"unsafe"
-
-	"golang.org/x/sys/unix"
 
 	"github.com/tehmaze/bpf/cbpf"
 	"github.com/tehmaze/bpf/loadcheck"
@@ -31,175 +22,6 @@ import (
 // policies in a child process of the VM, make the same harmless calls under
 // each and check that the kernel gives every variant the same answers, and
 // the errno the policy says where it says one.
-
-const optChildEnv = "LOADCHECK_SECCOMP_OPT_CHILD"
-
-func init() {
-	if os.Getenv(optChildEnv) == "1" {
-		os.Exit(optChild())
-	}
-}
-
-// optCall is a call the child makes: a syscall number and its arguments.
-type optCall struct {
-	nr   uint64
-	args [6]uint64
-}
-
-// optDone marks, after the errnos, that the child has made every call.
-const optDone = 0x600df00d
-
-// optChild reads a filter and a list of calls from stdin, installs the
-// filter on its own thread, makes the calls and stores the errno of each
-// as a u32 in the shared file on descriptor 3, followed by optDone. The
-// input is the number of instructions (u32), the instructions, and then the
-// calls, seven u64 each.
-//
-// Many filters deny calls the Go runtime makes, so after the filter is in
-// place the thread runs only optProbe: the results go through the shared
-// mapping, and the parent kills the child once optDone is there, should
-// exit_group be denied too.
-func optChild() int {
-	data, err := io.ReadAll(os.Stdin)
-	if err != nil || len(data) < 4 {
-		fmt.Fprintln(os.Stderr, "bad input")
-		return 2
-	}
-	n := int(binary.NativeEndian.Uint32(data))
-	data = data[4:]
-	if n == 0 || len(data) < 8*n || (len(data)-8*n)%56 != 0 {
-		fmt.Fprintln(os.Stderr, "bad input")
-		return 2
-	}
-	filters := make([]unix.SockFilter, n)
-	for i := range filters {
-		b := data[8*i:]
-		filters[i] = unix.SockFilter{Code: binary.NativeEndian.Uint16(b), Jt: b[2], Jf: b[3], K: binary.NativeEndian.Uint32(b[4:])}
-	}
-	data = data[8*n:]
-	calls := make([]optCall, len(data)/56)
-	for i := range calls {
-		b := data[56*i:]
-		calls[i].nr = binary.NativeEndian.Uint64(b)
-		for j := range 6 {
-			calls[i].args[j] = binary.NativeEndian.Uint64(b[8+8*j:])
-		}
-	}
-	shared, err := unix.Mmap(3, 0, 4*(len(calls)+1), unix.PROT_READ|unix.PROT_WRITE, unix.MAP_SHARED)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "mmap:", err)
-		return 2
-	}
-	out := unsafe.Slice((*uint32)(unsafe.Pointer(&shared[0])), len(calls)+1)
-	prog := unix.SockFprog{Len: uint16(n), Filter: &filters[0]}
-
-	runtime.LockOSThread()
-	if _, _, e := unix.RawSyscall(unix.SYS_PRCTL, unix.PR_SET_NO_NEW_PRIVS, 1, 0); e != 0 {
-		fmt.Fprintln(os.Stderr, "no_new_privs:", e)
-		return 2
-	}
-	e := optProbe(&prog, calls, out)
-	fmt.Fprintln(os.Stderr, "seccomp:", e)
-	return 2
-}
-
-// optProbe installs prog on the calling thread, makes the calls, stores
-// their errnos in out followed by optDone, and exits the process. It
-// returns only if the filter cannot be installed.
-//
-// Once the filter is in place, the thread must not run any Go code that
-// can enter the scheduler: the filter may deny the runtime's own futex
-// calls, and the runtime throws when one fails. So the function is nosplit,
-// which leaves out the stack check where a pending preemption request would
-// reschedule it, and norace and nocheckptr, which leave out the calls that
-// -race adds. It calls only the raw system call stubs, which are nosplit
-// too. If exit_group is denied it spins until the parent, which has seen
-// optDone, kills it.
-//
-//go:nosplit
-//go:norace
-//go:nocheckptr
-func optProbe(prog *unix.SockFprog, calls []optCall, out []uint32) syscall.Errno {
-	if _, _, e := unix.RawSyscall(unix.SYS_SECCOMP, unix.SECCOMP_SET_MODE_FILTER, 0, uintptr(unsafe.Pointer(prog))); e != 0 {
-		return e
-	}
-	for i := range calls {
-		c := &calls[i]
-		_, _, e := unix.RawSyscall6(uintptr(c.nr), uintptr(c.args[0]), uintptr(c.args[1]), uintptr(c.args[2]), uintptr(c.args[3]), uintptr(c.args[4]), uintptr(c.args[5]))
-		out[i] = uint32(e)
-	}
-	out[len(calls)] = optDone
-	for {
-		_, _, _ = unix.RawSyscall(unix.SYS_EXIT_GROUP, 0, 0, 0)
-	}
-}
-
-// errnosUnderFilter runs calls in a child under prog and returns their
-// errnos.
-func errnosUnderFilter(t *testing.T, prog []cbpf.RawInstruction, calls []optCall) []syscall.Errno {
-	t.Helper()
-	input := binary.NativeEndian.AppendUint32(nil, uint32(len(prog)))
-	for _, ins := range prog {
-		input = binary.NativeEndian.AppendUint16(input, ins.Op)
-		input = append(input, ins.Jt, ins.Jf)
-		input = binary.NativeEndian.AppendUint32(input, ins.K)
-	}
-	for _, c := range calls {
-		input = binary.NativeEndian.AppendUint64(input, c.nr)
-		for _, a := range c.args {
-			input = binary.NativeEndian.AppendUint64(input, a)
-		}
-	}
-	size := 4 * (len(calls) + 1)
-	res, err := os.CreateTemp(t.TempDir(), "errnos")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = res.Close() }()
-	if err := res.Truncate(int64(size)); err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.Command("/proc/self/exe")
-	cmd.Env = append(os.Environ(), optChildEnv+"=1", "GOMAXPROCS=2", "GOGC=off", "GODEBUG=asyncpreemptoff=1", "GORACE=atexit_sleep_ms=0")
-	cmd.Stdin = bytes.NewReader(input)
-	cmd.ExtraFiles = []*os.File{res}
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	exited := make(chan error, 1)
-	go func() { exited <- cmd.Wait() }()
-	buf := make([]byte, size)
-	done := func() bool {
-		if _, err := res.ReadAt(buf, 0); err != nil {
-			t.Fatal(err)
-		}
-		return binary.NativeEndian.Uint32(buf[size-4:]) == optDone
-	}
-	deadline := time.Now().Add(5 * time.Minute)
-	var waitErr error
-	for running := true; running; {
-		select {
-		case waitErr = <-exited:
-			running = false
-		case <-time.After(20 * time.Millisecond):
-			if done() || time.Now().After(deadline) {
-				_ = cmd.Process.Kill()
-				waitErr = <-exited
-				running = false
-			}
-		}
-	}
-	if !done() {
-		t.Fatalf("child: no answer: %v (%s)", waitErr, strings.TrimSpace(stderr.String()))
-	}
-	out := make([]syscall.Errno, len(calls))
-	for i := range out {
-		out[i] = syscall.Errno(binary.NativeEndian.Uint32(buf[4*i:]))
-	}
-	return out
-}
 
 // optCalls are harmless calls: bad descriptors, null pointers and zero
 // lengths, so that whatever a filter lets through fails or does nothing.
@@ -242,9 +64,9 @@ var optValues = []uint64{0, 1, 2, 3, 4, 8, 0x5401, 0x7fffffff, 0x80000000, 0xfff
 
 // callsFor lists the calls for p compiled with opts on arch a whose verdict
 // lets the child live: allow, errno, log and trace (without a tracer, ENOSYS).
-func callsFor(t *testing.T, p *seccomp.Policy, opts seccomp.CompileOptions, a seccomp.Arch) []optCall {
+func callsFor(t *testing.T, p *seccomp.Policy, opts seccomp.CompileOptions, a seccomp.Arch) []sysCall {
 	t.Helper()
-	var out []optCall
+	var out []sysCall
 	add := func(nr int32, args [6]uint64) {
 		d := seccomp.Data{NR: nr, Arch: a.AuditArch(), Args: args}
 		act, err := p.EvaluateWith(a, &d, opts)
@@ -253,7 +75,7 @@ func callsFor(t *testing.T, p *seccomp.Policy, opts seccomp.CompileOptions, a se
 		}
 		switch act.Kind() {
 		case seccomp.ActAllow, seccomp.ActErrnoBase, seccomp.ActLog, seccomp.ActTraceBase:
-			out = append(out, optCall{uint64(uint32(nr)), args})
+			out = append(out, sysCall{uint64(uint32(nr)), args})
 		}
 	}
 	for _, c := range optCalls {
@@ -345,7 +167,7 @@ func TestOracleSeccompOptimizer(t *testing.T) {
 				if record(t, rec) {
 					t.Fatalf("%s: %d instructions rejected by kernel %v: %v", v.name, len(prog), kernel(), res.Errno)
 				}
-				got := errnosUnderFilter(t, prog, calls)
+				got := errnosUnderFilters(t, [][]cbpf.RawInstruction{prog}, calls)
 				if want == nil {
 					want = got
 					// Where the policy returns an errno, the kernel must.

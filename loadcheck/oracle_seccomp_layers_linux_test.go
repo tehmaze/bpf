@@ -3,22 +3,14 @@
 package loadcheck_test
 
 import (
-	"bytes"
-	"encoding/binary"
 	"errors"
 	"fmt"
-	"io"
-	"os"
 	"os/exec"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 	"syscall"
 	"testing"
-	"unsafe"
-
-	"golang.org/x/sys/unix"
 
 	"github.com/tehmaze/bpf/cbpf"
 	"github.com/tehmaze/bpf/seccomp"
@@ -40,8 +32,6 @@ import (
 // marker and pass that filter.
 
 const (
-	layersChildEnv = "LOADCHECK_SECCOMP_LAYERS_CHILD"
-
 	// layersMarker is the sixth argument of every probe.
 	layersMarker = 0x2bad1dea_5ec0c0de
 
@@ -50,12 +40,6 @@ const (
 	// largest errno it reports is 4094.
 	layersHidden = 4094
 )
-
-func init() {
-	if os.Getenv(layersChildEnv) == "1" {
-		os.Exit(layersChild())
-	}
-}
 
 // markerFilter fails calls whose sixth argument is layersMarker with
 // errno layersHidden and allows the others.
@@ -82,63 +66,6 @@ type layersProbe struct {
 	args [5]uint64
 }
 
-// layersChild reads filters and probes from stdin, installs the filters in
-// order on its thread and makes each call, writing "index errno" per line
-// as it goes, so a parent sees how far it got if a call kills it.
-func layersChild() int {
-	in, err := io.ReadAll(os.Stdin)
-	if err != nil || len(in) < 4 {
-		fmt.Fprintln(os.Stderr, "bad input")
-		return 2
-	}
-	le := binary.LittleEndian
-	next := func(n int) []byte { b := in[:n]; in = in[n:]; return b }
-	var progs []unix.SockFprog
-	for range le.Uint32(next(4)) {
-		n := int(le.Uint32(next(4)))
-		filters := make([]unix.SockFilter, n)
-		for i := range filters {
-			b := next(8)
-			filters[i] = unix.SockFilter{Code: le.Uint16(b), Jt: b[2], Jf: b[3], K: le.Uint32(b[4:])}
-		}
-		progs = append(progs, unix.SockFprog{Len: uint16(n), Filter: &filters[0]})
-	}
-	var probes []layersProbe
-	for range le.Uint32(next(4)) {
-		p := layersProbe{nr: int32(le.Uint32(next(4)))}
-		for i := range p.args {
-			p.args[i] = le.Uint64(next(8))
-		}
-		probes = append(probes, p)
-	}
-	start := int(le.Uint32(next(4)))
-
-	runtime.LockOSThread()
-	if _, _, e := unix.RawSyscall(unix.SYS_PRCTL, unix.PR_SET_NO_NEW_PRIVS, 1, 0); e != 0 {
-		fmt.Fprintln(os.Stderr, "no_new_privs:", e)
-		return 2
-	}
-	for i := range progs {
-		if _, _, e := unix.RawSyscall(unix.SYS_SECCOMP, unix.SECCOMP_SET_MODE_FILTER, 0, uintptr(unsafe.Pointer(&progs[i]))); e != 0 {
-			fmt.Fprintln(os.Stderr, "seccomp:", e)
-			return 2
-		}
-	}
-	line := make([]byte, 0, 32)
-	for i := start; i < len(probes); i++ {
-		p := probes[i]
-		_, _, e := unix.RawSyscall6(uintptr(p.nr), uintptr(p.args[0]), uintptr(p.args[1]), uintptr(p.args[2]), uintptr(p.args[3]), uintptr(p.args[4]), layersMarker)
-		line = strconv.AppendInt(line[:0], int64(i), 10)
-		line = append(line, ' ')
-		line = strconv.AppendUint(line, uint64(e), 10)
-		line = append(line, '\n')
-		if _, _, e := unix.RawSyscall(unix.SYS_WRITE, 1, uintptr(unsafe.Pointer(&line[0])), uintptr(len(line))); e != 0 {
-			return 3
-		}
-	}
-	return 0
-}
-
 // layersOutcome is what the kernel did with a probe: an errno, or "sigsys"
 // for a kill or a trap, which end the child either way.
 type layersOutcome string
@@ -148,57 +75,29 @@ type layersOutcome string
 // ended.
 func runLayers(t *testing.T, progs [][]cbpf.RawInstruction, probes []layersProbe) []layersOutcome {
 	t.Helper()
-	le := binary.LittleEndian
-	var head []byte
 	all := append([][]cbpf.RawInstruction{markerFilter()}, progs...)
-	head = le.AppendUint32(head, uint32(len(all)))
-	for _, p := range all {
-		head = le.AppendUint32(head, uint32(len(p)))
-		for _, ins := range p {
-			head = le.AppendUint16(head, ins.Op)
-			head = append(head, ins.Jt, ins.Jf)
-			head = le.AppendUint32(head, ins.K)
-		}
-	}
-	head = le.AppendUint32(head, uint32(len(probes)))
-	for _, p := range probes {
-		head = le.AppendUint32(head, uint32(p.nr))
-		for _, a := range p.args {
-			head = le.AppendUint64(head, a)
-		}
+	calls := make([]sysCall, len(probes))
+	for i, p := range probes {
+		calls[i].nr = uint64(int64(p.nr))
+		copy(calls[i].args[:], p.args[:])
+		calls[i].args[5] = layersMarker
 	}
 	out := make([]layersOutcome, len(probes))
 	for start := 0; start < len(probes); {
-		input := le.AppendUint32(slices.Clone(head), uint32(start))
-		cmd := exec.Command("/proc/self/exe")
-		cmd.Env = append(os.Environ(), layersChildEnv+"=1", "GOMAXPROCS=2", "GOGC=off", "GORACE=atexit_sleep_ms=0")
-		cmd.Stdin = bytes.NewReader(input)
-		var stdout, stderr bytes.Buffer
-		cmd.Stdout, cmd.Stderr = &stdout, &stderr
-		err := cmd.Run()
-		last := start - 1
-		for _, l := range strings.Split(strings.TrimSpace(stdout.String()), "\n") {
-			f := strings.Fields(l)
-			if len(f) != 2 {
-				continue
-			}
-			i, _ := strconv.Atoi(f[0])
-			out[i] = layersOutcome(f[1])
-			last = i
+		run := runUnderFilters(t, all, calls[start:])
+		for i, e := range run.errnos {
+			out[start+i] = layersOutcome(strconv.FormatUint(uint64(e), 10))
 		}
-		if err == nil {
-			if last != len(probes)-1 {
-				t.Fatalf("child stopped after probe %d of %d: %s", last, len(probes), stderr.String())
-			}
+		dead := start + run.done
+		if dead == len(probes) {
 			break
 		}
 		// A probe ended the child: by SIGSYS (kill), or through the Go
 		// runtime's report of an unexpected SIGSYS (trap).
 		var ee *exec.ExitError
-		dead := last + 1
-		sigsys := errors.As(err, &ee) && (ee.Sys().(syscall.WaitStatus).Signal() == syscall.SIGSYS || strings.Contains(stderr.String(), "SIGSYS"))
-		if !sigsys || dead >= len(probes) {
-			t.Fatalf("child after probe %d: %v: %s", last, err, stderr.String())
+		sigsys := errors.As(run.err, &ee) && (ee.Sys().(syscall.WaitStatus).Signal() == syscall.SIGSYS || strings.Contains(run.stderr, "SIGSYS"))
+		if !sigsys {
+			t.Fatalf("child at probe %d: %v: %s", dead, run.err, run.stderr)
 		}
 		out[dead] = "sigsys"
 		start = dead + 1

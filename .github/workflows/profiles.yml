@@ -128,12 +128,16 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-system-x86
-      # See loadcheck.yml: the runner exposes /dev/kvm to root only.
+      # See loadcheck.yml: the runner exposes /dev/kvm to root only, and udev
+      # applies the rule after "udevadm trigger" returns.
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+          sudo udevadm settle --timeout=30 || true
+          for _ in $(seq 1 20); do [ -w /dev/kvm ] && break; sleep 0.5; done
+          [ -w /dev/kvm ] || sudo chmod 0666 /dev/kvm
           test -w /dev/kvm
       # The key holds the pinned lines of the profile: a new kernel is a new
       # key, and the packages are verified against their hash either way.

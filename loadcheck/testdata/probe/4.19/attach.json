@@ -823,10 +823,22 @@
             "loaded": true,
             "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
           }
+        },
+        {
+          "name": "vmap",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "vmapctl",
+          "obs": {
+            "loaded": true
+          }
         }
       ],
-      "state": "unknown",
-      "why": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type"
+      "state": "absent",
+      "why": "the map value cannot hold a program, the old value works: EINVAL"
     },
     {
       "key": "attach:cgroup_inet_sock_release",
@@ -894,10 +906,22 @@
             "loaded": true,
             "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
           }
+        },
+        {
+          "name": "vmap",
+          "obs": {
+            "errno": 22
+          }
+        },
+        {
+          "name": "vmapctl",
+          "obs": {
+            "loaded": true
+          }
         }
       ],
-      "state": "unknown",
-      "why": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type"
+      "state": "absent",
+      "why": "the map value cannot hold a program, the old value works: EINVAL"
     },
     {
       "key": "attach:sk_lookup",
@@ -1040,10 +1064,23 @@
           "obs": {
             "errno": 22
           }
+        },
+        {
+          "name": "prog",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        },
+        {
+          "name": "link",
+          "obs": {
+            "errno": 22
+          }
         }
       ],
-      "state": "unknown",
-      "why": "BPF_PROG_ATTACH: invalid argument; not probed by loading"
+      "state": "absent",
+      "why": "BPF_LINK_CREATE refuses the attach type: EINVAL"
     },
     {
       "key": "attach:trace_kprobe_multi",
@@ -1075,10 +1112,23 @@
             "loaded": true,
             "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
           }
+        },
+        {
+          "name": "prog",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        },
+        {
+          "name": "link",
+          "obs": {
+            "errno": 22
+          }
         }
       ],
-      "state": "unknown",
-      "why": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type"
+      "state": "absent",
+      "why": "BPF_LINK_CREATE refuses the attach type: EINVAL"
     },
     {
       "key": "attach:lsm_cgroup",
@@ -1174,10 +1224,23 @@
             "loaded": true,
             "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
           }
+        },
+        {
+          "name": "prog",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        },
+        {
+          "name": "link",
+          "obs": {
+            "errno": 22
+          }
         }
       ],
-      "state": "unknown",
-      "why": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type"
+      "state": "absent",
+      "why": "BPF_LINK_CREATE refuses the attach type: EINVAL"
     },
     {
       "key": "attach:cgroup_unix_connect",
@@ -1423,10 +1486,23 @@
             "loaded": true,
             "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
           }
+        },
+        {
+          "name": "prog",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        },
+        {
+          "name": "link",
+          "obs": {
+            "errno": 22
+          }
         }
       ],
-      "state": "unknown",
-      "why": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type"
+      "state": "absent",
+      "why": "BPF_LINK_CREATE refuses the attach type: EINVAL"
     },
     {
       "key": "attach:trace_uprobe_session",
@@ -1458,10 +1534,23 @@
             "loaded": true,
             "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
           }
+        },
+        {
+          "name": "prog",
+          "obs": {
+            "loaded": true,
+            "log": "0: (b7) r0 = 0\n1: (95) exit\nprocessed 2 insns (limit 131072), stack depth 0"
+          }
+        },
+        {
+          "name": "link",
+          "obs": {
+            "errno": 22
+          }
         }
       ],
-      "state": "unknown",
-      "why": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type"
+      "state": "absent",
+      "why": "BPF_LINK_CREATE refuses the attach type: EINVAL"
     },
     {
       "key": "attach:trace_fsession",

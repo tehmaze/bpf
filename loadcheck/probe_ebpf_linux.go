@@ -137,8 +137,8 @@ type attachProbe struct {
 }
 
 // attachProbes lists the attach types in the order of the enum. The ones with
-// neither a switch nor a load need an attach target, or are made only for
-// links; their answer is "Unknown" unless the program type is absent.
+// neither a switch nor a load nor an entry in attachLinks need an attach
+// target; their answer is "Unknown" unless the program type is absent.
 var attachProbes = []attachProbe{
 	{bpf.AttachCgroupInetIngress, bpf.ProgCgroupSKB, true, false, 0},
 	{bpf.AttachCgroupInetEgress, bpf.ProgCgroupSKB, true, false, 0},
@@ -224,9 +224,9 @@ func bpfProgAttach(a bpf.AttachType) probeObs {
 }
 
 // probeAttachTypes asks the kernel about every attach type: with
-// BPF_PROG_ATTACH on invalid descriptors, and by loading a program of the
-// type that uses it with the attach type, with a bogus one and with a valid
-// one.
+// BPF_PROG_ATTACH on invalid descriptors, by loading a program of the type
+// that uses it with the attach type, with a bogus one and with a valid one,
+// and for the types of attachLinks with BPF_LINK_CREATE or a map.
 func (p *prober) probeAttachTypes() error {
 	for _, ap := range attachProbes {
 		rec := probeRecord{Key: tableKey("attach", since.AttachTypes, int64(ap.attach)), Kind: kindAttach, Params: map[string]string{}}
@@ -255,6 +255,11 @@ func (p *prober) probeAttachTypes() error {
 				}
 				rec.Obs = append(rec.Obs, namedObs{"load", obs[0]}, namedObs{"bogus", obs[1]}, namedObs{"control", obs[2]})
 			}
+			more, err := p.attachLinkObs(ap.attach)
+			if err != nil {
+				return err
+			}
+			rec.Obs = append(rec.Obs, more...)
 		}
 		v := p.finish(rec)
 		p.b.SetAttachType(ap.attach, v.State)

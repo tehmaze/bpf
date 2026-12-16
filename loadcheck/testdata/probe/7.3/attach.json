@@ -915,10 +915,35 @@
             "loaded": true,
             "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
           }
+        },
+        {
+          "name": "vmap",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "vmapctl",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "prog",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "vupdate",
+          "obs": {
+            "loaded": true
+          }
         }
       ],
-      "state": "unknown",
-      "why": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type"
+      "state": "present",
+      "why": "a map entry takes a program with the attach type"
     },
     {
       "key": "attach:cgroup_inet_sock_release",
@@ -987,10 +1012,35 @@
             "loaded": true,
             "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
           }
+        },
+        {
+          "name": "vmap",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "vmapctl",
+          "obs": {
+            "loaded": true
+          }
+        },
+        {
+          "name": "prog",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "vupdate",
+          "obs": {
+            "loaded": true
+          }
         }
       ],
-      "state": "unknown",
-      "why": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type"
+      "state": "present",
+      "why": "a map entry takes a program with the attach type"
     },
     {
       "key": "attach:sk_lookup",
@@ -1155,10 +1205,23 @@
           "obs": {
             "errno": 22
           }
+        },
+        {
+          "name": "prog",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "link",
+          "obs": {
+            "errno": 9
+          }
         }
       ],
-      "state": "unknown",
-      "why": "BPF_PROG_ATTACH: invalid argument; not probed by loading"
+      "state": "present",
+      "why": "BPF_LINK_CREATE got past the attach type to the arguments: bad file descriptor"
     },
     {
       "key": "attach:trace_kprobe_multi",
@@ -1190,10 +1253,23 @@
             "loaded": true,
             "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
           }
+        },
+        {
+          "name": "prog",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "link",
+          "obs": {
+            "errno": 14
+          }
         }
       ],
-      "state": "unknown",
-      "why": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type"
+      "state": "present",
+      "why": "BPF_LINK_CREATE got past the attach type to the arguments: bad address"
     },
     {
       "key": "attach:lsm_cgroup",
@@ -1218,10 +1294,22 @@
           "obs": {
             "errno": 22
           }
+        },
+        {
+          "name": "linkflag",
+          "obs": {
+            "errno": 524
+          }
+        },
+        {
+          "name": "linkflagctl",
+          "obs": {
+            "errno": 524
+          }
         }
       ],
-      "state": "unknown",
-      "why": "BPF_PROG_ATTACH: invalid argument; not probed by loading"
+      "state": "present",
+      "why": "struct_ops maps take BPF_F_LINK, which came with the attach type: errno 524: the type is there, the BTF value type is not"
     },
     {
       "key": "attach:netfilter",
@@ -1321,10 +1409,23 @@
             "loaded": true,
             "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
           }
+        },
+        {
+          "name": "prog",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "link",
+          "obs": {
+            "errno": 14
+          }
         }
       ],
-      "state": "unknown",
-      "why": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type"
+      "state": "present",
+      "why": "BPF_LINK_CREATE got past the attach type to the arguments: bad address"
     },
     {
       "key": "attach:cgroup_unix_connect",
@@ -1575,10 +1676,23 @@
             "loaded": true,
             "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
           }
+        },
+        {
+          "name": "prog",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "link",
+          "obs": {
+            "errno": 14
+          }
         }
       ],
-      "state": "unknown",
-      "why": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type"
+      "state": "present",
+      "why": "BPF_LINK_CREATE got past the attach type to the arguments: bad address"
     },
     {
       "key": "attach:trace_uprobe_session",
@@ -1610,10 +1724,23 @@
             "loaded": true,
             "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
           }
+        },
+        {
+          "name": "prog",
+          "obs": {
+            "loaded": true,
+            "log": "processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0"
+          }
+        },
+        {
+          "name": "link",
+          "obs": {
+            "errno": 14
+          }
         }
       ],
-      "state": "unknown",
-      "why": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type"
+      "state": "present",
+      "why": "BPF_LINK_CREATE got past the attach type to the arguments: bad address"
     },
     {
       "key": "attach:trace_fsession",

@@ -221,6 +221,7 @@ func classifyProg(r probeRecord) verdict {
 //     the kernel knows the attach type (Params "attach" is "switch" for the
 //     types whose case in bpf_prog_attach arrived with them, then EINVAL is
 //     Absent).
+//
 //   - "load", "bogus" and "control" are loads of a program of the type that
 //     uses the attach type with the attach type, with one that no kernel has,
 //     and with a valid one. A kernel that rejects the bogus one checks the
@@ -228,6 +229,22 @@ func classifyProg(r probeRecord) verdict {
 //     takes the bogus one too, it does not check, and Params "introduces"
 //     says whether the checking came with the attach type, which makes the
 //     missing check an absence.
+//
+//   - "prog" and "link" are the load of a program for the attach type and
+//     BPF_LINK_CREATE with it, for the attach types made for links. The
+//     arguments are chosen so that a kernel that knows the attach type
+//     fails on them with an errno of its own (linkKnown); one that does not
+//     know it says EINVAL, as do kernels without BPF_LINK_CREATE.
+//
+//   - "vmap", "vmapctl", "prog" and "vupdate" are the program entries of a
+//     devmap or cpumap: the map with a value that holds a program, the
+//     control map with the old value, and the update of an entry with a
+//     program of the attach type. A kernel that refuses the value and makes
+//     the control map predates the attach type.
+//
+//   - "linkflag" and "linkflagctl" are a struct_ops map created with
+//     BPF_F_LINK and without: the flag came with the attach type
+//     BPF_STRUCT_OPS, the only user of maps made with it.
 //
 // Params "typeAbsent" is set when the program type of the attach type is
 // absent, which the attach type is then too.
@@ -268,21 +285,100 @@ func classifyAttach(r probeRecord) verdict {
 			byLoad = unknown("unexpected errno: %v", l)
 		}
 	}
-	hasPresent := byAttach.State == features.Present || byLoad.State == features.Present
-	hasAbsent := byAttach.State == features.Absent || byLoad.State == features.Absent
+	all := []verdict{byAttach, byLoad}
+	if v, ok := attachByLink(r); ok {
+		all = append(all, v)
+	}
+	pick := func(st features.State) (verdict, bool) {
+		for _, v := range all {
+			if v.State == st {
+				return v, true
+			}
+		}
+		return verdict{}, false
+	}
+	whys := make([]string, len(all))
+	for i, v := range all {
+		whys[i] = v.Why
+	}
+	p, hasPresent := pick(features.Present)
+	a, hasAbsent := pick(features.Absent)
 	switch {
 	case hasPresent && hasAbsent:
-		return unknown("the probes disagree: %s; %s", byAttach.Why, byLoad.Why)
-	case byAttach.State == features.Present:
-		return byAttach
-	case byLoad.State == features.Present:
-		return byLoad
-	case byAttach.State == features.Absent:
-		return byAttach
-	case byLoad.State == features.Absent:
-		return byLoad
+		return unknown("the probes disagree: %s", strings.Join(whys, "; "))
+	case hasPresent:
+		return p
+	case hasAbsent:
+		return a
 	}
-	return unknown("%s; %s", byAttach.Why, byLoad.Why)
+	return unknown("%s", strings.Join(whys, "; "))
+}
+
+// linkKnown are the errnos of BPF_LINK_CREATE that come from the arguments
+// of a known attach type: the perf event descriptor (EBADF), the user memory
+// of the symbols or the path (EFAULT), a path or a process that does not
+// exist (ENOENT, ESRCH).
+func linkKnown(e syscall.Errno) bool {
+	return e == syscall.EBADF || e == syscall.EFAULT || e == syscall.ENOENT || e == syscall.ESRCH
+}
+
+// attachByLink decides an attach type from the attempts that are not
+// BPF_PROG_ATTACH or the loads (see classifyAttach). It reports false when
+// the record has none.
+func attachByLink(r probeRecord) (verdict, bool) {
+	prog, hasProg := r.obs("prog")
+	if l, ok := r.obs("link"); ok || (hasProg && !hasObs(r, "vmap")) {
+		switch {
+		case !prog.Loaded:
+			return unknown("the program for BPF_LINK_CREATE was rejected: %v", prog), true
+		case l.Loaded:
+			return present("BPF_LINK_CREATE made a link"), true
+		case linkKnown(l.Errno):
+			return present("BPF_LINK_CREATE got past the attach type to the arguments: " + l.String()), true
+		case l.Errno == syscall.EINVAL:
+			return absent("BPF_LINK_CREATE refuses the attach type: EINVAL"), true
+		}
+		return unknown("BPF_LINK_CREATE: %v", l), true
+	}
+	if vmap, ok := r.obs("vmap"); ok {
+		ctl, _ := r.obs("vmapctl")
+		update, hasUpdate := r.obs("vupdate")
+		switch {
+		case hasUpdate && update.Loaded:
+			return present("a map entry takes a program with the attach type"), true
+		case !ctl.Loaded:
+			return unknown("the control map was refused: %v", ctl), true
+		case !vmap.Loaded && vmap.Errno == syscall.EINVAL:
+			return absent("the map value cannot hold a program, the old value works: EINVAL"), true
+		case !vmap.Loaded:
+			return unknown("the map with a program value: %v", vmap), true
+		case hasProg && !prog.Loaded:
+			return unknown("the program for the map entry was rejected: %v", prog), true
+		case hasUpdate:
+			return unknown("the map entry with the program: %v", update), true
+		}
+		return unknown("the map entry was not tried"), true
+	}
+	if flag, ok := r.obs("linkflag"); ok {
+		ctl, _ := r.obs("linkflagctl")
+		if v, done := mapGood("structops", flag); done {
+			return present("struct_ops maps take BPF_F_LINK, which came with the attach type: " + v.Why), true
+		}
+		if _, ok := mapGood("structops", ctl); !ok {
+			return unknown("the struct_ops map was refused without BPF_F_LINK too: %v", ctl), true
+		}
+		if flag.Errno == syscall.EINVAL {
+			return absent("struct_ops maps refuse BPF_F_LINK, which came with the attach type: EINVAL"), true
+		}
+		return unknown("the struct_ops map with BPF_F_LINK: %v", flag), true
+	}
+	return verdict{}, false
+}
+
+// hasObs reports whether the record has an attempt with that name.
+func hasObs(r probeRecord, name string) bool {
+	_, ok := r.obs(name)
+	return ok
 }
 
 // classifyMap decides a map type from the creation of a map (a few attempts

@@ -49,6 +49,7 @@ if [ -z "$CACHE" ]; then
 	CACHE=$(mktemp -d)
 	trap 'rm -rf "$CACHE"' EXIT
 fi
+mkdir -p "$CACHE"
 
 # Everything still to fetch, one "tag path required" per line.
 want() {

@@ -198,7 +198,9 @@ jobs:
           # TCG emulates every instruction: give it more time than KVM.
           timeout=20m
           if [ "$ACCEL" = tcg ]; then timeout=50m; fi
-          build/bpf-loadcheck run -kernel "$KERNEL" -accel "$ACCEL" -timeout "$timeout" \
+          # The guest runs from an initramfs, so the corpus takes RAM too; the
+          # selftest corpus test was killed by the OOM killer at 1G (5.15).
+          build/bpf-loadcheck run -kernel "$KERNEL" -accel "$ACCEL" -timeout "$timeout" -mem 2G \
             -cache ~/.cache/bpf-loadcheck -out results \
             -test-binary build/loadcheck.test -init-binary build/bpf-loadcheck-init \
             -data cbpf/testdata -data seccomp/testdata/libseccomp -data seccomp/testdata/kernel -data loadcheck/testdata/logs -data features/testdata -data seccomp/policy/testdata/examples -data seccomp/policy/testdata/layers $corpus \

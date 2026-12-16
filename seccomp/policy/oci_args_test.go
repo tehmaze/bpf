@@ -186,24 +186,26 @@ func TestSystemdSUIDSGIDAndMore(t *testing.T) {
 		t.Errorf("no RestrictSUIDSGID=yes:\n%s\n%v", out, infos)
 	}
 
-	// Before 255 there is no fchmodat2 rule in the directive, so a policy that has
-	// one is not the directive; without it, it is.
+	// Before 252 (the pinned v252.39) there is no fchmodat2 rule in the
+	// directive, so a policy that has one is not the directive; without it,
+	// it is.
 	old, err := Parse([]byte(header+ociRules(rules)), ParseOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	cOld, err := old.Documents[0].Compile(Target{Architectures: []string{"x86_64"}, Systemd: "252"})
+	cOld, err := old.Documents[0].Compile(Target{Architectures: []string{"x86_64"}, Systemd: "249"})
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	if _, _, err := cOld.Systemd(SystemdOptions{}); err == nil {
-		t.Error("systemd 252 has no fchmodat2 rule in RestrictSUIDSGID=, so a policy with one is not that directive")
+		t.Error("systemd 249 has no fchmodat2 rule in RestrictSUIDSGID=, so a policy with one is not that directive")
 	}
 
 	// The architectures that differ in MemoryDenyWriteExecute=: i386 filters
-	// mmap2 and denies mmap, arm filters mmap2 and shmat.
+	// mmap2 and denies mmap, arm filters mmap2 and shmat. From 255 the
+	// directive is prctl(PR_SET_MDWE), not a filter, so these are for 252.
 	wx := func(call string, idx int, op, vals string) string {
 		return fmt.Sprintf("\n    - syscalls: [%s]\n      matchArgs:\n%s      action: Errno\n      argError: EPERM\n", call, entry(idx, op, vals))
 	}
@@ -211,7 +213,7 @@ func TestSystemdSUIDSGIDAndMore(t *testing.T) {
 	i386 := wx("mmap2", 2, "AllBitsSet", "[PROT_WRITE, PROT_EXEC]") + wx("mprotect", 2, "Mask", "[PROT_EXEC]") + wx("pkey_mprotect", 2, "Mask", "[PROT_EXEC]") +
 		"\n    - syscalls: [mmap]\n      action: Errno\n      argError: EPERM\n"
 
-	ci := compileText(t, ociRules(i386), Target{Architectures: []string{"x86"}, Systemd: "257"})
+	ci := compileText(t, ociRules(i386), Target{Architectures: []string{"x86"}, Systemd: "252"})
 
 	if out, _, err := ci.Systemd(SystemdOptions{}); err != nil || !strings.Contains(string(out), "MemoryDenyWriteExecute=yes") {
 		t.Errorf("i386: %v\n%s", err, out)
@@ -220,7 +222,13 @@ func TestSystemdSUIDSGIDAndMore(t *testing.T) {
 	arm := wx("mmap2", 2, "AllBitsSet", "[PROT_WRITE, PROT_EXEC]") + wx("mprotect", 2, "Mask", "[PROT_EXEC]") + wx("pkey_mprotect", 2, "Mask", "[PROT_EXEC]") +
 		wx("shmat", 2, "Mask", "[SHM_EXEC]")
 
-	ca := compileText(t, ociRules(arm), Target{Architectures: []string{"arm"}, Systemd: "257"})
+	ca := compileText(t, ociRules(arm), Target{Architectures: []string{"arm"}, Systemd: "252"})
+
+	c257 := compileText(t, ociRules(arm), Target{Architectures: []string{"arm"}, Systemd: "257"})
+
+	if out, _, err := c257.Systemd(SystemdOptions{}); err == nil {
+		t.Errorf("systemd 257 uses prctl(PR_SET_MDWE) for MemoryDenyWriteExecute=, not the filter, yet a drop-in was written:\n%s", out)
+	}
 
 	if out, _, err := ca.Systemd(SystemdOptions{}); err != nil || !strings.Contains(string(out), "MemoryDenyWriteExecute=yes") {
 		t.Errorf("arm: %v\n%s", err, out)

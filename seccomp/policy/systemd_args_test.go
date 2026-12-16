@@ -117,6 +117,7 @@ func TestSystemdDirectives(t *testing.T) {
 		arch  []string
 		want  []string // lines of the drop-in
 		fail  string   // otherwise: the error
+		rel   string   // systemd release; 257 when empty
 	}{
 		{
 			name:  "address families allow list",
@@ -157,6 +158,18 @@ func TestSystemdDirectives(t *testing.T) {
 				rule("clone3", "        - index: 0\n          operator: GreaterEqual\n          values: [0]\n          width: 64\n", "ENOSYS"),
 			arch: []string{"x86_64"},
 			want: []string{"RestrictNamespaces=~net user"},
+			rel:  "258",
+		},
+		{
+			// 252 to 257 block the time namespace too in the ~ form.
+			name: "namespaces, some, before 258",
+			rules: rule("unshare", entry(0, "Mask", "[CLONE_NEWUSER, CLONE_NEWNET]"), "EPERM") +
+				rule("clone", entry(0, "Mask", "[CLONE_NEWUSER, CLONE_NEWNET]"), "EPERM") +
+				rule("setns", entry(1, "Equal", "[0]", "width: 64"), "EPERM") +
+				rule("setns", entry(1, "Mask", "[CLONE_NEWUSER, CLONE_NEWNET]", "width: 64"), "EPERM") +
+				rule("clone3", "        - index: 0\n          operator: GreaterEqual\n          values: [0]\n          width: 64\n", "ENOSYS"),
+			arch: []string{"x86_64"},
+			want: []string{"RestrictNamespaces=", "RestrictNamespaces=cgroup ipc mnt pid uts time"},
 		},
 		{
 			name:  "namespaces, a flag that clone does not filter",
@@ -190,6 +203,16 @@ func TestSystemdDirectives(t *testing.T) {
 				rule("shmat", entry(2, "Mask", "[SHM_EXEC]"), "EPERM"),
 			arch: []string{"x86_64"},
 			want: []string{"MemoryDenyWriteExecute=yes"},
+			rel:  "252",
+		},
+		{
+			name: "memory deny write execute from 255: prctl(PR_SET_MDWE), not a filter",
+			rules: rule("mmap", entry(2, "AllBitsSet", "[PROT_WRITE, PROT_EXEC]"), "EPERM") +
+				rule("mprotect", entry(2, "Mask", "[PROT_EXEC]"), "EPERM") +
+				rule("pkey_mprotect", entry(2, "Mask", "[PROT_EXEC]"), "EPERM") +
+				rule("shmat", entry(2, "Mask", "[SHM_EXEC]"), "EPERM"),
+			arch: []string{"x86_64"},
+			fail: "mmap",
 		},
 		{
 			name: "memory deny write execute, without shmat: not the directive",
@@ -215,7 +238,12 @@ func TestSystemdDirectives(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			c := compileText(t, "\n  defaultAction: Allow\n  rules:"+tc.rules, Target{Architectures: tc.arch, Systemd: "257"})
+			rel := tc.rel
+			if rel == "" {
+				rel = "257"
+			}
+
+			c := compileText(t, "\n  defaultAction: Allow\n  rules:"+tc.rules, Target{Architectures: tc.arch, Systemd: rel})
 
 			out, infos, err := c.Systemd(SystemdOptions{})
 

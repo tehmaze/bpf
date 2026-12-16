@@ -394,7 +394,23 @@ func tryNamespaces(c *dirContext) (*directive, bool) {
 
 	value := "yes"
 
-	if len(blocked) != len(all) {
+	switch {
+	case len(blocked) == len(all):
+	case c.release >= 252 && c.release <= 257:
+		// The ~ form of systemd 252 to 257 also blocks the time namespace:
+		// it inverts over a set of namespaces that lacks CLONE_NEWTIME (seen
+		// in the oracle; 258 inverts over all of them). The list of the
+		// namespaces that stay allowed says the same on every release.
+		var names []string
+
+		for _, f := range all {
+			if !slices.Contains(blocked, f) {
+				names = append(names, f.name)
+			}
+		}
+
+		value = strings.Join(names, " ")
+	default:
 		var names []string
 		for _, f := range blocked {
 			names = append(names, f.name)
@@ -443,6 +459,15 @@ func tryPersonality(c *dirContext) (*directive, bool) {
 // --- MemoryDenyWriteExecute= -------------------------------------------------
 
 func tryMemoryDenyWriteExecute(c *dirContext) (*directive, bool) {
+	// From v255 systemd uses prctl(PR_SET_MDWE) where the kernel has it
+	// (Linux 6.3) and then installs no seccomp filter: the oracle's units
+	// hold none. The kernel's rule refuses to make memory executable that
+	// was not, which is not the filter of the model, so the directive
+	// stands for these rules up to v254 only.
+	if c.release >= 255 {
+		return nil, false
+	}
+
 	calls := []string{"mmap", "mmap2", "mprotect", "pkey_mprotect", "shmat"}
 
 	idx := candidates(c.p, calls...)
@@ -533,6 +558,10 @@ func trySUIDSGID(c *dirContext) (*directive, bool) {
 
 	var model []seccomp.Rule
 
+	// Before v252 a systemd built for aarch64 leaves open(2) out of the
+	// filter of its arm compatibility ABI (aarch64 itself has no open).
+	noOpen := c.release < 252 && inferNative(c.p.Arches) == seccomp.ArchAARCH64
+
 	for _, a := range c.p.Arches {
 		cr, _ := Constant("O_CREAT", a)
 
@@ -545,7 +574,9 @@ func trySUIDSGID(c *dirContext) (*directive, bool) {
 			addRule(c.p, &model, one, "fchmod", errEPERM, masked(1, m, m))
 			addRule(c.p, &model, one, "fchmodat", errEPERM, masked(2, m, m))
 
-			if c.release >= 255 {
+			// The pinned 252 is v252.39, which has the fchmodat2 rule
+			// of 255 (the oracle's Debian 12 build installs it).
+			if c.release >= 252 {
 				addRule(c.p, &model, one, "fchmodat2", errEPERM, masked(2, m, m))
 			}
 
@@ -553,7 +584,11 @@ func trySUIDSGID(c *dirContext) (*directive, bool) {
 			addRule(c.p, &model, one, "mkdirat", errEPERM, masked(2, m, m))
 			addRule(c.p, &model, one, "mknod", errEPERM, masked(1, m, m))
 			addRule(c.p, &model, one, "mknodat", errEPERM, masked(2, m, m))
-			addRule(c.p, &model, one, "open", errEPERM, masked(1, cr, cr), masked(2, m, m))
+
+			if !noOpen {
+				addRule(c.p, &model, one, "open", errEPERM, masked(1, cr, cr), masked(2, m, m))
+			}
+
 			addRule(c.p, &model, one, "openat", errEPERM, masked(2, cr, cr), masked(3, m, m))
 			addRule(c.p, &model, one, "creat", errEPERM, masked(1, m, m))
 		}

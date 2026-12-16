@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=https://tehmaze.github.io/bpf/schema/seccomppolicy.v1alpha1.json
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: web
+spec:
+  description: The internet-facing daemon baseline, plus the calls a web server never makes.
+  extends:
+    - builtin: internet-facing-daemon
+      digest: sha256:eefca2a510201bc9b017b706e8d0a6f0d89bb0028c9c5068a185bbb055a81611
+  defaultAction: Allow
+  rules:
+    - name: no-chroot-or-sysv-ipc
+      syscalls: ["@chroot", "@ipc-sysv"]
+      action: Errno
+      argError: EPERM

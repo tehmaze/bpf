@@ -1,0 +1,13 @@
+services:
+  web:
+    image: docker.io/library/nginx@sha256:2ece2c0e9b7e6585b9877609bb3d843d8fd336abc61a05b5b11661e313fdc442
+    command: [nginx, -g, "daemon off;"]
+    ports:
+      - "127.0.0.1:8080:80"
+    tmpfs:
+      - /var/log/nginx
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./tls:/etc/nginx/tls:ro
+    security_opt:
+      - seccomp=./profile.json

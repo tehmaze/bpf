@@ -1,5 +1,228 @@
 ---
-title: kubernetes
+title: Kubernetes
+description: Compile a policy to an OCI profile for a Localhost seccomp profile, check it with an OCI runtime, and see what the project does and does not cover for the Security Profiles Operator.
 ---
 
-To be written.
+import CodeBlock from '@theme/CodeBlock';
+import App from '@site/examples/guides/kubernetes/app.yaml?raw';
+import Compile from '@site/examples/guides/kubernetes/compile.txt?raw';
+import Pod from '@site/examples/guides/kubernetes/pod.yml?raw';
+import DaemonSet from '@site/examples/guides/kubernetes/daemonset.yml?raw';
+import Spo from '@site/../internal/docexamples/spo_test.go?raw';
+
+Kubernetes reads a seccomp profile for a pod from a file on the node. This guide
+compiles a policy to that file, shows how to put it on every node and reference
+it from a pod, and lists what `bpf-seccomp` does not do for Kubernetes.
+
+No cluster was available while this guide was written. The profile is checked
+with an OCI runtime in Docker, and the manifests were only parsed, not applied.
+Each step says which.
+
+## Before you begin
+
+- `bpf-seccomp` ([getting started](../getting-started.mdx)).
+- A cluster whose nodes you can write files to, and `kubectl`.
+- The path of the kubelet's seccomp root. The default is
+  `/var/lib/kubelet/seccomp/`, and the kubelet's `--root-dir` moves it.
+
+## Writing a policy
+
+### Compile to OCI JSON
+
+A `Localhost` profile is a JSON file in the format of the OCI runtime spec. This
+policy has no rules limited to some architectures, so one file covers all six:
+
+<CodeBlock language="yaml" title="app.yaml">{App}</CodeBlock>
+
+<CodeBlock language="console">{Compile}</CodeBlock>
+
+OCI JSON has no per-architecture rules. A policy that has them, such as the
+`internet-facing-daemon` baseline with its `socket` rules that leave i386 out,
+does not compile with `-to oci` for several architectures (the fourth
+transcript command). Compile it for one architecture with `-arch`, and write one
+file per architecture the cluster has.
+
+`-to docker` accepts such a policy, but this guide does not use it for
+Kubernetes. Whether the runtime behind the kubelet reads the Docker dialect of
+the format, with its `excludes` entries, was not verified here.
+
+SP2005, the warning about `badArchAction`, applies to OCI output as it does to
+Docker output: the format can only say `KillThread`, so there is nothing to change.
+
+### Put the file on every node
+
+The kubelet looks for a `Localhost` profile under its seccomp root, and the
+runtime on the node reads it from there. Kubernetes does not copy the file for
+you, so each node needs it before a pod that names it is scheduled. Two ways:
+
+- Write it with the node's configuration management, to
+  `/var/lib/kubelet/seccomp/profiles/app.json`.
+- Run a DaemonSet that copies it from a ConfigMap. This is a minimal version;
+  nothing in this repository wraps it in a tool.
+
+Create the ConfigMap from the compiled file. `kubectl create configmap
+--dry-run=client -o yaml` renders the manifest without a cluster, and works
+offline:
+
+```console
+$ kubectl create configmap app-seccomp --namespace kube-system --from-file=app.json --dry-run=client -o yaml | head -n 8
+apiVersion: v1
+data:
+  app.json: |-
+    {
+      "defaultAction": "SCMP_ACT_ALLOW",
+      "architectures": [
+        "SCMP_ARCH_X86_64",
+        "SCMP_ARCH_X32",
+```
+
+Save the output and apply it, or drop `--dry-run=client -o yaml` to create the
+ConfigMap directly. The DaemonSet copies the file into the kubelet's root on every node:
+
+<CodeBlock language="yaml" title="daemonset.yml">{DaemonSet}</CodeBlock>
+
+The DaemonSet mounts a host path, which the baseline and restricted Pod Security
+Standards forbid, so run it in a namespace that allows that, such as
+`kube-system`. A change to the ConfigMap does not reach the nodes until the
+DaemonSet's pods restart. A running container keeps the profile it started with.
+
+### Reference it from a pod
+
+`localhostProfile` is a path relative to the kubelet's seccomp root:
+
+<CodeBlock language="yaml" title="pod.yml">{Pod}</CodeBlock>
+
+`securityContext.seccompProfile` can also sit on a container, where it overrides
+the pod's.
+
+### Write a SeccompProfile for the Security Profiles Operator
+
+The [Security Profiles Operator](https://github.com/kubernetes-sigs/security-profiles-operator)
+installs profiles from a `SeccompProfile` resource instead of a file you
+distribute. `bpf-seccomp` has no output for it: `compile -to` takes `oci`,
+`docker`, `bpf` and `systemd`.
+
+```console
+$ bpf-seccomp compile -to spo app.yaml
+bpf-seccomp: compile needs -to oci, docker, bpf or systemd (not "spo")
+```
+
+The Go package `seccomp/yamlprofile` writes and reads the resource. `MarshalSPO`
+renders a `seccomp.Policy`, and `ParseSPO` reads a `SeccompProfile` document,
+resolving `baseProfileName` through a function you supply. This program compiles
+the policy above and prints the resource:
+
+<CodeBlock language="go" title="spo_test.go">{Spo}</CodeBlock>
+
+`go test ./internal/docexamples` in the repository runs it, so the output above
+is what the code writes. The encoder refuses what the resource cannot say and
+returns an error that wraps `seccomp.ErrNotRepresentable`: a rule limited to some
+of several architectures, a default of `Errno` with another errno than `EPERM`,
+a `Notify` default, and more than six conditions on a rule. A policy
+that extends the `internet-facing-daemon` baseline, whose rules have
+per-architecture entries, fails for all six architectures and works for one:
+
+```go
+c, err := f.Documents[0].Compile(policy.Target{Architectures: []string{"x86_64"}})
+```
+
+The pod's `localhostProfile` for an operator-managed profile is the path the
+operator gives it on the node. Check the operator's documentation for that
+path; this repository does not write or read it.
+
+## Testing it
+
+### Check the profile with an OCI runtime
+
+Without a cluster, the closest check is the same OCI file under a runtime that
+reads it: `docker run --security-opt seccomp=FILE` takes OCI JSON as well as
+Docker JSON. The policy locks the personality. `linux32` calls
+`personality(PER_LINUX32)`, which needs no capability, so the control run and
+the filtered run differ only in the filter:
+
+```console
+$ docker run --rm --security-opt seccomp=unconfined alpine:3.22 sh -c 'grep Seccomp: /proc/self/status; linux32 true; echo "exit $?"'
+Seccomp:	0
+linux32: personality(0x8): Invalid argument
+exit 1
+$ docker run --rm --security-opt seccomp=$PWD/app.json alpine:3.22 sh -c 'grep Seccomp: /proc/self/status; linux32 true; echo "exit $?"'
+Seccomp:	2
+linux32: personality(0x8): Operation not permitted
+exit 1
+```
+
+The control failed with `EINVAL` because this Docker host is aarch64, which has
+no 32-bit personality; on x86_64 it succeeds. The filter changes either
+result to `EPERM`.
+
+This shows that the file is valid for runc and that the rules do what the policy
+says. It does not show that the kubelet finds the file, which only a cluster does.
+
+### Check the pod in the cluster
+
+These commands were not run, because there is no cluster:
+
+```console
+$ kubectl apply -f pod.yml
+$ kubectl exec app -- grep Seccomp /proc/1/status
+$ kubectl exec app -- linux32 true
+```
+
+`Seccomp: 2` means the container runs under a filter, but the runtime's
+`RuntimeDefault` profile gives `2` too. The blocked call is what shows that the
+profile is yours: `linux32` should fail with `Operation not permitted`, and
+without the profile it behaves as in the control run above. If the pod does not
+start, `kubectl describe pod app` shows the events.
+
+### Check the manifests
+
+`kubectl apply --dry-run=client` needs the API server to discover kinds, so it
+fails offline (`failed to download openapi` or `unable to recognize`). The
+manifests above were only parsed, with `kubectl annotate --local -f FILE
+-o yaml`. That finds syntax errors and nothing else. Run `kubectl apply
+--dry-run=server -f FILE` against a cluster before the first rollout.
+
+## Maintaining it
+
+1. Keep the policy as the source and commit the compiled `app.json` next to it.
+   Compile again after every change to the policy, to `bpf-seccomp` or to a
+   baseline, and review the diff.
+2. Pin a baseline you extend with `digest`, so a change to it fails the build
+   (SP1064). See [digest pins](../maintaining/digest-pins.mdx).
+3. Roll a new file out by changing the ConfigMap, restarting the DaemonSet pods
+   and restarting the pods that use the profile. A pod keeps the profile it
+   started with.
+4. Use a new file name for a profile that changes incompatibly, such as
+   `profiles/app-v2.json`, and move the pods over. Pods that still name the old
+   file keep working until you remove it.
+5. After a node image or runtime upgrade, repeat the checks above. The libseccomp
+   of the runtime decides which call names the filter contains; see the
+   [Docker guide](docker.mdx).
+
+[Reviewing changes](../maintaining/reviewing-changes.mdx) covers reading the diff
+of a compiled profile.
+
+## Gaps
+
+What is missing today:
+
+- `bpf-seccomp` has no output for the Security Profiles Operator. `compile -to`
+  stops at `oci`, `docker`, `bpf` and `systemd`. `seccomp/yamlprofile` has
+  `MarshalSPO` and `ParseSPO` for Go programs, and nothing wraps them in a command.
+- There is no tooling to distribute profiles. The DaemonSet above is an example,
+  not part of the project, and nothing creates the ConfigMap or checks that every
+  node has the file.
+- OCI JSON has no per-architecture rules, so a policy with them needs one file
+  per architecture, and the pod has to name the right one for its node. The
+  `internet-facing-daemon` baseline has such rules.
+- `MarshalSPO` fails for the same policies, because the resource has no
+  per-architecture rules either, and for rules it cannot say (see above).
+- Whether the Docker dialect (`-to docker`) works as a `Localhost` profile in
+  containerd or CRI-O was not verified, so this guide does not use it.
+- Nothing was run against a cluster. The `kubectl` verification commands, the
+  DaemonSet and the Pod were not applied, and `kubectl apply --dry-run=client`
+  does not work offline.
+- The repository's tests run no Kubernetes workload. They cover the Docker and
+  systemd runtimes.
+- There is no command to compare a `SeccompProfile` from a cluster with a policy.
+  `ParseSPO` reads one into a `seccomp.Policy` for a Go program to compare.

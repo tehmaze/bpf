@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=https://tehmaze.github.io/bpf/schema/seccomppolicy.v1alpha1.json
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: worker
+spec:
+  description: A queue worker that talks TCP and local sockets and needs no ABI switch or realtime scheduling.
+  defaultAction: Allow
+  rules:
+    - name: address-families
+      syscalls: [socket]
+      matchArgs:
+        - index: 0
+          operator: NotEqual
+          values: [AF_UNIX, AF_INET, AF_INET6]
+          width: 64
+      action: Errno
+      argError: EAFNOSUPPORT
+      architectures: [x86_64, x32, aarch64, arm, riscv64]
+
+    - name: lock-personality
+      syscalls: [personality]
+      matchArgs:
+        - index: 0
+          operator: NotEqual
+          values: [PER_LINUX]
+          width: 64
+      action: Errno
+      argError: EPERM
+
+    - name: no-realtime
+      syscalls: [sched_setscheduler]
+      matchArgs:
+        - index: 1
+          operator: NotEqual
+          values: [SCHED_OTHER, SCHED_BATCH, SCHED_IDLE]
+          width: 64
+      action: Errno
+      argError: EPERM

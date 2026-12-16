@@ -2,6 +2,8 @@ package distro_test
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -15,9 +17,16 @@ func newDebian(t *testing.T) (*distro.DebianResolver, *distrotest.DebFetcher) {
 	return distro.NewDebianResolver(f, distrotest.Identity), f
 }
 
+// manifest returns the Debian lines of the manifest that fetch.sh recorded the
+// fixtures from (testdata/debian/kernels.txt). The live manifest moves on with
+// every refresh, and the fixtures are of one day.
 func manifest(t *testing.T) *distro.Manifest {
 	t.Helper()
-	m, err := distro.Embedded()
+	text, err := os.ReadFile(filepath.Join("testdata", "debian", "kernels.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := distro.ParseManifest(string(text))
 	if err != nil {
 		t.Fatal(err)
 	}

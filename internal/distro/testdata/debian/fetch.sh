@@ -20,6 +20,13 @@ cd "$(dirname "$0")"
 KERNELS=../../kernels.txt
 mkdir -p net
 : > index.txt
+# The manifest lines the recording is of, which the resolver tests compare with.
+{
+	echo '# The Debian lines of internal/distro/kernels.txt on the day fetch.sh recorded'
+	echo '# net/ from them; the resolver tests compare with these, not with the live'
+	echo '# manifest, which the weekly profile refresh moves on.'
+	grep -E '^(debian-|userspace +debian-)' "$KERNELS"
+} > kernels.txt
 
 . ../deb/lib.sh
 

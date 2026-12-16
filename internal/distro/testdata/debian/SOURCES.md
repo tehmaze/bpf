@@ -1,7 +1,9 @@
 # Fixture sources: Debian
 
 Real data fetched on 2026-12-15 by `fetch.sh`, which reads the Debian lines of
-`../../kernels.txt`. `index.txt` maps each URL the resolver requests to its
+`../../kernels.txt` and keeps a copy of them in `kernels.txt`. The resolver
+tests compare with that copy, so a newer manifest does not need new fixtures.
+`index.txt` maps each URL the resolver requests to its
 file under `net/` (file names are the first 16 hex digits of the sha256 of
 the URL). The snapshot archive URLs are permanent; `mr/package/linux/` grows.
 

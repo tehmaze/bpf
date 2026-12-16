@@ -7,6 +7,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -398,9 +399,14 @@ func TestProfileDiff(t *testing.T) {
 	same := func(s string) string { return s }
 	copyProfile(t, oldDir, "rhel-9.4", same)
 	copyProfile(t, newDir, "rhel-9.4", same)
-	copyProfile(t, oldDir, "debian-12", same)
+	// The releases are set here: the profile's own one moves with every
+	// refresh.
+	release := regexp.MustCompile(`"release":"[^"]*"`)
+	copyProfile(t, oldDir, "debian-12", func(s string) string {
+		return release.ReplaceAllLiteralString(s, `"release":"6.1.0-58-amd64"`)
+	})
 	copyProfile(t, newDir, "debian-12", func(s string) string {
-		s = strings.Replace(s, `"release":"6.1.0-58-amd64"`, `"release":"6.1.0-59-amd64"`, 1)
+		s = release.ReplaceAllLiteralString(s, `"release":"6.1.0-59-amd64"`)
 		s = strings.Replace(s, `"systemd":"`, `"systemd":"1-`, 1)
 		return strings.Replace(s, `"maxInsns":1000000`, `"maxInsns":4096`, 1)
 	})

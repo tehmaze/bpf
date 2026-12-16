@@ -234,11 +234,14 @@ jobs:
             cp build/new/crosscheck/*.json features/testdata/crosscheck/
           fi
       # The aliases follow the manifest: a new newest RHEL minor release takes
-      # "rhel-9" from the previous one, whose file was not probed again.
+      # "rhel-9" from the previous one, whose file was not probed again. An
+      # exception of profile_exceptions.txt that no profile needs any more
+      # (the probe now decides it) is removed; a difference that nothing
+      # explains still fails the tests, as its reason needs a person.
       - name: Regenerate what follows from the profiles
         run: |
           go run ./cmd/bpf-loadcheck profile aliases
-          go test ./features -run TestBackports -update
+          go test ./features -run 'TestBackports|TestNonBackporting' -update
           go run ./cmd/bpf-loadcheck profile table -write docs/profiles.md
       - name: Test the profiles
         run: go test ./features/... ./internal/distro/... ./internal/profilesbot/... ./cmd/bpf-loadcheck/...
@@ -258,7 +261,7 @@ jobs:
           cp internal/distro/kernels.txt build/refresh/internal/distro/
           cp features/profiles/*.json build/refresh/features/profiles/
           cp features/testdata/crosscheck/*.json build/refresh/features/testdata/crosscheck/
-          cp features/testdata/backports.txt build/refresh/features/testdata/
+          cp features/testdata/backports.txt features/testdata/profile_exceptions.txt build/refresh/features/testdata/
           cp docs/profiles.md build/refresh/docs/
           cp build/manifest/build/refresh.log build/refresh/refresh.log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -337,7 +340,7 @@ jobs:
           git config user.name "${APP_SLUG}[bot]"
           git config user.email "${APP_SLUG}[bot]@users.noreply.github.com"
           git switch -C chore/profiles-refresh
-          git add -A -- internal/distro/kernels.txt features/profiles features/testdata/crosscheck features/testdata/backports.txt docs/profiles.md
+          git add -A -- internal/distro/kernels.txt features/profiles features/testdata/crosscheck features/testdata/backports.txt features/testdata/profile_exceptions.txt docs/profiles.md
           git commit -q -m "chore(features): refresh distro profiles" -m "Profiles: ${PROFILES:-none}"
           # The branch is rebuilt from main on every run, so it is forced.
           git push --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" chore/profiles-refresh

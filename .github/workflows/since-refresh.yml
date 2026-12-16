@@ -264,7 +264,7 @@ jobs:
       - name: Regenerate what follows from the tables and profiles
         run: |
           go run ./cmd/bpf-loadcheck profile aliases
-          go test ./features -run 'TestBackports|TestGolden' -update
+          go test ./features -run 'TestBackports|TestGolden|TestNonBackporting' -update
           go run ./cmd/bpf-loadcheck profile table -write docs/profiles.md
       - name: Test the tables and profiles
         run: go test ./internal/since/... ./internal/mksince/... ./internal/vmrun/... ./internal/distro/... ./ebpf/... ./seccomp/... ./features/... ./cmd/bpf-loadcheck/...

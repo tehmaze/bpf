@@ -23,6 +23,11 @@ const (
 	TableFile     = "docs/profiles.md"
 )
 
+// ExceptionsFile explains the differences of the profiles from mainline. The
+// refresh only removes from it the exceptions that no profile needs any more;
+// a new one needs a person to write its reason.
+const ExceptionsFile = "features/testdata/profile_exceptions.txt"
+
 // The directories of the profile files: the published profiles, and the
 // cross-check builds (the same release built by another project) that the
 // oracles compare them with.
@@ -32,11 +37,12 @@ const (
 )
 
 // Allowed reports whether the refresh may change the file: the manifest, the
-// profiles, the cross-check builds and the two files generated from them. The
-// paths are relative to the repository root with forward slashes.
+// profiles, the cross-check builds, the two files generated from them and the
+// exceptions. The paths are relative to the repository root with forward
+// slashes.
 func Allowed(file string) bool {
 	switch file {
-	case Manifest, BackportsFile, TableFile:
+	case Manifest, BackportsFile, TableFile, ExceptionsFile:
 		return true
 	}
 	dir, name := path.Split(file)

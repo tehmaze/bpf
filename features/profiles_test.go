@@ -68,7 +68,11 @@ type exception struct {
 	kernels []string
 	state   features.State
 	reason  string
-	used    bool
+
+	// line is the line of the file the exception is on, counted from 1.
+	line int
+
+	used bool
 }
 
 func (e *exception) covers(key, kernel string, st features.State) bool {
@@ -93,7 +97,7 @@ func loadExceptions(t *testing.T, file string) []*exception {
 		if len(fields) != 4 {
 			t.Fatalf("%s:%d: want key | kernels | state | reason", file, n)
 		}
-		e := &exception{key: strings.TrimSpace(fields[0]), reason: strings.TrimSpace(fields[3])}
+		e := &exception{key: strings.TrimSpace(fields[0]), reason: strings.TrimSpace(fields[3]), line: n}
 		for k := range strings.SplitSeq(fields[1], ",") {
 			e.kernels = append(e.kernels, strings.TrimSpace(k))
 		}
@@ -373,10 +377,48 @@ func TestNonBackporting(t *testing.T) {
 			}
 		})
 	}
+	var stale []*exception
 	for _, e := range profileExceptions {
-		if !e.used {
-			t.Errorf("profile_exceptions.txt: %s | %s | %v is not needed: remove it", e.key, strings.Join(e.kernels, ","), e.state)
+		if e.used {
+			continue
 		}
+		if *update {
+			t.Logf("profile_exceptions.txt: %s | %s | %v is not needed: removed", e.key, strings.Join(e.kernels, ","), e.state)
+			stale = append(stale, e)
+			continue
+		}
+		t.Errorf("profile_exceptions.txt: %s | %s | %v is not needed: remove it, or run go test ./features -run TestNonBackporting -update", e.key, strings.Join(e.kernels, ","), e.state)
+	}
+	if len(stale) > 0 {
+		removeExceptions(t, "profile_exceptions.txt", stale)
+	}
+}
+
+// removeExceptions rewrites testdata/file without the lines of the
+// exceptions, and folds the blank lines that leaves into one.
+func removeExceptions(t *testing.T, file string, drop []*exception) {
+	t.Helper()
+	name := filepath.Join("testdata", file)
+	data, err := os.ReadFile(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone := make(map[int]bool, len(drop))
+	for _, e := range drop {
+		gone[e.line] = true
+	}
+	var out []string
+	for i, line := range strings.Split(string(data), "\n") {
+		if gone[i+1] {
+			continue
+		}
+		if line == "" && len(out) > 0 && out[len(out)-1] == "" {
+			continue
+		}
+		out = append(out, line)
+	}
+	if err := os.WriteFile(name, []byte(strings.Join(out, "\n")), 0o644); err != nil {
+		t.Fatal(err)
 	}
 }
 

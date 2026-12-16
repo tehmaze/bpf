@@ -122,8 +122,11 @@ absent -> present (xdp, sched_cls)"). When nothing differs it closes an open
 pull request. The pull request is made with a GitHub App, so that CI runs on
 it like on any other. A second workflow, `profiles-merge.yml`, squash-merges
 that pull request when CI is green, the pull request is the app's, nobody
-pushed since CI ran, and it changes only the manifest, the profiles and the two
-files generated from them. Anything else stays open for a person.
+pushed since CI ran, and it changes only the manifest, the profiles, the two
+files generated from them and the exceptions file. Anything else stays open for
+a person. From the exceptions file the refresh only removes entries that no
+profile needs any more, because the probe now decides them. A new difference
+still fails the tests until someone adds it with a reason.
 
 The setup is: a GitHub App installed on this repository only, with Contents
 and Pull requests read and write; its ID as the repository variable
@@ -138,7 +141,9 @@ and Pull requests read and write; its ID as the repository variable
   Rocky) have identical sets (`features/testdata/crosscheck`).
 - The distributions that do not backport (Debian, Ubuntu, UEK 8) equal the
   mainline set of their base release, apart from the differences listed with
-  a reason in `features/testdata/profile_exceptions.txt`.
+  a reason in `features/testdata/profile_exceptions.txt`. An entry that no
+  difference needs fails too; `go test ./features -run TestNonBackporting
+  -update` removes it.
 - `features/testdata/backports.txt` and the table above are what the profiles
   say.
 

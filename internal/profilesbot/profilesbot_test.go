@@ -17,11 +17,12 @@ func TestAllowed(t *testing.T) {
 	for file, want := range map[string]bool{
 		"internal/distro/kernels.txt":                      true,
 		"features/profiles/rhel-9.4.json":                  true,
+		"features/testdata/profile_exceptions.txt":         true,
+		"features/testdata/mainline_exceptions.txt":        false,
 		"features/profiles/mainline-6.1.json":              true,
 		"features/testdata/crosscheck/rhel-9.4-rocky.json": true,
 		"features/testdata/crosscheck/x/y.json":            false,
 		"features/testdata/mainline-6.1.json":              false,
-		"features/testdata/profile_exceptions.txt":         false,
 		"features/testdata/backports.txt":                  true,
 		"docs/profiles.md":                                 true,
 		"internal/vmrun/kernels.txt":                       false,

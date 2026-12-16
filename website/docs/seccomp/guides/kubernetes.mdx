@@ -1,6 +1,6 @@
 ---
 title: Kubernetes
-description: Compile a policy to an OCI profile for a Localhost seccomp profile, check it with an OCI runtime, and see what the project does and does not cover for the Security Profiles Operator.
+description: Compile a policy to a Localhost seccomp profile or a SeccompProfile of the Security Profiles Operator, reference it from a pod, and check it in a cluster.
 ---
 
 import CodeBlock from '@theme/CodeBlock';
@@ -8,11 +8,15 @@ import App from '@site/examples/guides/kubernetes/app.yaml?raw';
 import Compile from '@site/examples/guides/kubernetes/compile.txt?raw';
 import Pod from '@site/examples/guides/kubernetes/pod.yml?raw';
 import DaemonSet from '@site/examples/guides/kubernetes/daemonset.yml?raw';
-import Spo from '@site/../internal/docexamples/spo_test.go?raw';
+import Spo from '@site/examples/guides/kubernetes/spo.txt?raw';
+import OnBaseline from '@site/examples/guides/kubernetes/on-baseline.yaml?raw';
+import WebPod from '@site/examples/guides/kubernetes/web-pod.yml?raw';
 
 Kubernetes reads a seccomp profile for a pod from a file on the node. This guide
-compiles a policy to that file, shows how to put it on every node and reference
-it from a pod, and lists what `bpf-seccomp` does not do for Kubernetes.
+compiles a policy to that file, or to a `SeccompProfile` resource that the
+Security Profiles Operator turns into the file. It shows how to reference the
+profile from a pod and check it, and lists what `bpf-seccomp` does not do for
+Kubernetes.
 
 :::note
 
@@ -23,7 +27,8 @@ The output shown comes from a one-node test cluster.
 ## Before you begin
 
 - `bpf-seccomp` ([getting started](../getting-started.mdx)).
-- A cluster whose nodes you can write files to, and `kubectl`.
+- A cluster and `kubectl`, and either nodes you can write files to or the
+  [Security Profiles Operator](https://github.com/kubernetes-sigs/security-profiles-operator).
 - The path of the kubelet's seccomp root. The default is
   `/var/lib/kubelet/seccomp/`, and the kubelet's `--root-dir` moves it.
 
@@ -38,21 +43,20 @@ policy has no rules limited to some architectures, so one file covers all six:
 
 <CodeBlock language="console">{Compile}</CodeBlock>
 
-OCI JSON has no per-architecture rules. A policy that has them, such as the
-`internet-facing-daemon` baseline with its `socket` rules that leave i386 out,
-does not compile with `-to oci` for several architectures (the fourth
-transcript command). Compile it for one architecture with `-arch`, and write one
-file per architecture the cluster has.
+OCI JSON has no per-architecture rules, so a policy that has them does not
+compile to one file for all six architectures. The `internet-facing-daemon`
+baseline is such a policy: its `socket` rules leave i386 out (the fifth
+transcript command). Name the architectures of the cluster with `-arch`. Most
+clusters run only x86_64 and aarch64, where the baseline's rules agree, so one
+file covers both (the last command). A cluster with 32-bit nodes needs one file
+per architecture, and each pod has to name the file for its node.
 
-`-to docker` accepts such a policy and writes those rules with
+`-to docker` accepts a policy with per-architecture rules and writes them with
 `includes.arches` or `excludes.arches`, which are a Docker extension of the
-format. containerd 2.3 reads them: the Docker JSON of `internet-facing-daemon`
-as a `Localhost` profile denies `personality(PER_LINUX32)` with `EPERM` on an
-aarch64 node, through a rule that excludes x86. CRI-O has not been tried, so
-prefer OCI JSON for a cluster that runs it.
-
-SP2005, the warning about `badArchAction`, applies to OCI output as it does to
-Docker output: the format can only say `KillThread`, so there is nothing to change.
+format. containerd 2.3 reads them on both x86_64 and aarch64 nodes: the Docker
+JSON of `internet-facing-daemon` as a `Localhost` profile denies
+`personality(PER_LINUX32)` and `AF_PACKET` sockets in the pod. CRI-O has not
+been tried, so prefer OCI JSON for a cluster that runs it.
 
 ### Put the file on every node
 
@@ -114,37 +118,53 @@ the pod's.
 ### Write a SeccompProfile for the Security Profiles Operator
 
 The [Security Profiles Operator](https://github.com/kubernetes-sigs/security-profiles-operator)
-installs profiles from a `SeccompProfile` resource instead of a file you
-distribute. `bpf-seccomp` has no output for it: `compile -to` takes `oci`,
-`docker`, `bpf` and `systemd`.
+installs profiles from a `SeccompProfile` resource, so there is no file to copy
+to the nodes. `compile -to spo` writes the resource:
+
+<CodeBlock language="console">{Spo}</CodeBlock>
+
+The first command writes the policy above. The resource is named after the
+policy, and `-spo-name` sets another name. Like OCI JSON, the resource has no
+per-architecture rules, so the baseline needs `-arch x86_64,aarch64` (the
+second command).
+
+The operator can merge a profile onto another one that `baseProfileName`
+names. `-spo-base NAME` writes that field, and leaves out the rules that the
+shipped baseline `NAME` already has, so the resource holds only what the policy
+adds (the third command). This policy extends the baseline and denies the
+`chown` calls:
+
+<CodeBlock language="yaml" title="on-baseline.yaml">{OnBaseline}</CodeBlock>
+
+The operator merges a base by union, so `-spo-base` fails for a policy that
+changes what the baseline does with a call it names. Apply the baseline's own
+resource, from the second command, before the one that names it.
+
+The encoder refuses what the resource cannot say:
+
+- A rule limited to some of the target architectures.
+- A default of `Errno` with another errno than `EPERM`. The resource has no
+  field for a default errno (the last command).
+- A `Notify` default.
+- More than six conditions on a rule.
+
+In operator v1.1.3, `SeccompProfile` is a cluster-scoped resource. The API
+server drops a `metadata.namespace`, so `-spo-namespace` has no effect there.
+
+The operator writes the profile under the kubelet's seccomp root and reports
+the path in `.status.localhostProfile`, which is what a pod names:
 
 ```console
-$ bpf-seccomp compile -to spo app.yaml
-bpf-seccomp: compile needs -to oci, docker, bpf or systemd (not "spo")
+$ kubectl get seccompprofile
+NAME                     STATUS      AGE
+app                      Installed   2m56s
+internet-facing-daemon   Installed   86s
+web                      Installed   86s
+$ kubectl get seccompprofile web -o jsonpath='{.status.localhostProfile}'
+operator/web.json
 ```
 
-The Go package `seccomp/yamlprofile` writes and reads the resource. `MarshalSPO`
-renders a `seccomp.Policy`, and `ParseSPO` reads a `SeccompProfile` document,
-resolving `baseProfileName` through a function you supply. This program compiles
-the policy above and prints the resource:
-
-<CodeBlock language="go" title="spo_test.go">{Spo}</CodeBlock>
-
-`go test ./internal/docexamples` in the repository runs it, so the output above
-is what the code writes. The encoder refuses what the resource cannot say and
-returns an error that wraps `seccomp.ErrNotRepresentable`: a rule limited to some
-of several architectures, a default of `Errno` with another errno than `EPERM`,
-a `Notify` default, and more than six conditions on a rule. A policy
-that extends the `internet-facing-daemon` baseline, whose rules have
-per-architecture entries, fails for all six architectures and works for one:
-
-```go
-c, err := f.Documents[0].Compile(policy.Target{Architectures: []string{"x86_64"}})
-```
-
-The pod's `localhostProfile` for an operator-managed profile is the path the
-operator gives it on the node. Check the operator's documentation for that
-path; this repository does not write or read it.
+<CodeBlock language="yaml" title="web-pod.yml">{WebPod}</CodeBlock>
 
 ## Testing it
 
@@ -191,8 +211,9 @@ command terminated with exit code 1
 
 `Seccomp: 2` means the container runs under a filter, but the runtime's
 `RuntimeDefault` profile gives `2` too. The blocked call is what shows that the
-profile is yours. A control pod with `RuntimeDefault` gets the error of the
-kernel instead, `EINVAL` on this aarch64 node:
+profile is yours. A control pod with `RuntimeDefault` gets the answer of the
+kernel instead. That is `EINVAL` on an aarch64 node, which has no 32-bit
+personality, as here. On an x86_64 node the call succeeds:
 
 ```console
 $ kubectl run control --image=alpine:3.22 --restart=Never \
@@ -214,6 +235,23 @@ NAME      READY   STATUS                 RESTARTS   AGE
 missing   0/1     CreateContainerError   0          8s
 $ kubectl describe pod missing | grep Warning
   Warning  Failed     7s (x2 over 7s)  kubelet            spec.containers{app}: Error: failed to create containerd container: cannot load seccomp profile "/var/lib/kubelet/seccomp/profiles/nope.json": open /var/lib/kubelet/seccomp/profiles/nope.json: no such file or directory
+```
+
+The pod on the operator's profile gets the baseline's denials and the rule
+that `on-baseline.yaml` adds:
+
+```console
+$ kubectl apply -f web-pod.yml
+pod/web created
+$ kubectl exec web -- chown nobody /tmp
+chown: /tmp: Operation not permitted
+command terminated with exit code 1
+$ kubectl exec web -- linux32 true
+linux32: personality(0x8): Operation not permitted
+command terminated with exit code 1
+$ kubectl exec web -- arping -c1 -w1 -I eth0 127.0.0.1
+arping: socket(AF_PACKET,2,0): Address family not supported by protocol
+command terminated with exit code 1
 ```
 
 ### Check the manifests
@@ -238,7 +276,8 @@ manifest, which finds syntax errors and nothing else.
 2. Pin a baseline you extend with `digest`, so a change to it fails the build
    (SP1064). See [digest pins](../maintaining/digest-pins.mdx).
 3. Roll a new file out by changing the ConfigMap, restarting the DaemonSet pods
-   and restarting the pods that use the profile. A pod keeps the profile it
+   and restarting the pods that use the profile. With the operator, apply the
+   changed `SeccompProfile` and restart the pods. A pod keeps the profile it
    started with.
 4. Use a new file name for a profile that changes incompatibly, such as
    `profiles/app-v2.json`, and move the pods over. Pods that still name the old
@@ -254,21 +293,14 @@ of a compiled profile.
 
 What is missing today:
 
-- `bpf-seccomp` has no output for the Security Profiles Operator. `compile -to`
-  stops at `oci`, `docker`, `bpf` and `systemd`. `seccomp/yamlprofile` has
-  `MarshalSPO` and `ParseSPO` for Go programs, and nothing wraps them in a command.
 - There is no tooling to distribute profiles. The DaemonSet above is an example,
   not part of the project, and nothing creates the ConfigMap or checks that every
   node has the file.
-- OCI JSON has no per-architecture rules, so a policy with them needs one file
-  per architecture, and the pod has to name the right one for its node. The
-  `internet-facing-daemon` baseline has such rules.
-- `MarshalSPO` fails for the same policies, because the resource has no
-  per-architecture rules either, and for rules it cannot say (see above).
-- The Docker dialect (`-to docker`) works as a `Localhost` profile in
-  containerd 2.3. CRI-O has not been tried.
-- The `SeccompProfile` that `MarshalSPO` writes has not been applied to a
-  cluster with the operator installed.
+- OCI JSON and the `SeccompProfile` resource have no per-architecture rules. On
+  a cluster with 32-bit nodes, a policy with such rules needs one profile per
+  architecture, and the pod has to name the right one for its node.
+- The Docker dialect (`-to docker`) has not been tried as a `Localhost` profile
+  in CRI-O.
 - The repository's tests run no Kubernetes workload. They cover the Docker and
   systemd runtimes.
 - There is no command to compare a `SeccompProfile` from a cluster with a policy.

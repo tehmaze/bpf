@@ -70,9 +70,9 @@ format `-to` names.
 
 | `-to` | Output |
 |---|---|
-| `oci` | OCI seccomp JSON (`LinuxSeccomp`). OCI JSON has no per-architecture rules: a policy that has them fails, and compiles as Docker JSON or for one architecture. |
+| `oci` | OCI seccomp JSON (`LinuxSeccomp`). OCI JSON has no per-architecture rules: a policy whose rules differ between the target architectures fails. It compiles as Docker JSON, or with `-arch` set to architectures whose rules agree, such as `x86_64,aarch64` for the shipped baselines. |
 | `docker` | A Docker (moby) seccomp profile. Rules for some architectures only carry `includes.arches` or `excludes.arches`. |
-| `spo` | A `SeccompProfile` of the Kubernetes Security Profiles Operator, as YAML. It has no per-architecture rules either, so a policy that has them compiles for one architecture only, and its default action can only be `Errno` with `EPERM`: the resource has no field for another errno. |
+| `spo` | A `SeccompProfile` of the Kubernetes Security Profiles Operator, as YAML. It has no per-architecture rules either, so a policy that has them compiles only with `-arch` set to architectures whose rules agree, and its default action can only be `Errno` with `EPERM`: the resource has no field for another errno. |
 | `bpf` | The classic BPF program as `struct sock_filter` records, little endian, for all target architectures. |
 | `systemd` | A drop-in for a service unit. Install it as `/etc/systemd/system/NAME.service.d/10-seccomp.conf`. |
 

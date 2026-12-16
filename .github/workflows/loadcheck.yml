@@ -109,7 +109,9 @@ jobs:
   kernel:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Fits a kernel under TCG (see "Enable KVM"); under KVM a kernel takes a
+    # few minutes.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -133,13 +135,43 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-system-x86
       # Standard runners expose /dev/kvm but only to root; this is the udev
-      # rule cilium/ebpf's CI uses to open it up to the runner user.
+      # rule cilium/ebpf's CI uses to open it up to the runner user. "udevadm
+      # trigger" returns before udev has applied the rule, so the step waits
+      # for udev and retries before it falls back to a chmod. A runner with no
+      # usable /dev/kvm runs the kernel under TCG, with a warning, instead of
+      # failing.
       - name: Enable KVM
+        id: kvm
         run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          test -w /dev/kvm
+          echo "::group::KVM on this runner"
+          ls -l /dev/kvm || true
+          echo "CPUs with vmx or svm: $(grep -c -E 'vmx|svm' /proc/cpuinfo || true)"
+          echo "::endgroup::"
+          accel=tcg
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+            sudo udevadm settle --timeout=30 || true
+            for _ in $(seq 1 20); do
+              if [ -w /dev/kvm ]; then accel=kvm; break; fi
+              sleep 0.5
+            done
+            if [ "$accel" != kvm ]; then
+              echo "udev did not open /dev/kvm up; setting its mode directly"
+              sudo chmod 0666 /dev/kvm && [ -w /dev/kvm ] && accel=kvm
+            fi
+            ls -l /dev/kvm
+          fi
+          if [ "$accel" != kvm ]; then
+            msg="KVM is not usable on this runner: kernel ${KERNEL} runs under TCG software emulation, which is much slower."
+            echo "::warning::$msg"
+            echo "> [!WARNING]" >> "$GITHUB_STEP_SUMMARY"
+            echo "> $msg" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "accel=$accel" >> "$GITHUB_OUTPUT"
+        env:
+          KERNEL: ${{ matrix.kernel }}
       # The cache key holds kernels.txt's hash: re-pinning invalidates it, and
       # the pinned digest is verified on download either way.
       - name: Cache kernel image
@@ -153,12 +185,18 @@ jobs:
           # The corpus is mounted at /src/build/selftests when it was built.
           corpus=""
           if [ -d build/selftests ]; then corpus="-data build/selftests"; fi
-          build/bpf-loadcheck run -kernel "${{ matrix.kernel }}" -accel kvm \
+          # TCG emulates every instruction: give it more time than KVM.
+          timeout=20m
+          if [ "$ACCEL" = tcg ]; then timeout=50m; fi
+          build/bpf-loadcheck run -kernel "$KERNEL" -accel "$ACCEL" -timeout "$timeout" \
             -cache ~/.cache/bpf-loadcheck -out results \
             -test-binary build/loadcheck.test -init-binary build/bpf-loadcheck-init \
             -data cbpf/testdata -data seccomp/testdata/libseccomp -data seccomp/testdata/kernel -data loadcheck/testdata/logs -data features/testdata $corpus \
             -workdir /src/loadcheck -env LOADCHECK_ROOT=/src \
             -- -test.v -test.short
+        env:
+          KERNEL: ${{ matrix.kernel }}
+          ACCEL: ${{ steps.kvm.outputs.accel }}
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

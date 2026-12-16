@@ -169,7 +169,7 @@ build/loadcheck.test:
 
 # The loadcheck tests read fixtures from the repository (LOADCHECK_ROOT).
 LOADCHECK_FLAGS = -test-binary $(LOADCHECK_TEST) -init-binary build/bpf-loadcheck-init -out $(LOADCHECK_OUT) \
-	-data cbpf/testdata -data seccomp/testdata/libseccomp -data seccomp/testdata/kernel -data loadcheck/testdata/logs -data features/testdata \
+	-data cbpf/testdata -data seccomp/testdata/libseccomp -data seccomp/testdata/kernel -data loadcheck/testdata/logs -data features/testdata -data seccomp/policy/testdata/examples -data seccomp/policy/testdata/layers \
 	$(if $(wildcard build/selftests),-data build/selftests) \
 	-workdir /src/loadcheck -env LOADCHECK_ROOT=/src -env LOADCHECK_DISPOSABLE_KERNEL=1
 

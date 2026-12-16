@@ -236,15 +236,7 @@ names them. Set `target.kernel` to the kernel of the libseccomp to say so.
 ## The groups
 
 The built-in groups are our own set, kept in `seccomp/policy/groups.yaml`
-with a description and a rationale for each. A group that a builtin baseline
-denies or restricts also has a `risk` (what a compromised process could do with
-the calls), `attack` (MITRE ATT&CK technique IDs), `nist` (NIST CSF 2.0
-subcategory IDs) and, where one applies, `cis` (CIS Benchmark
-recommendations). The file's `calls` section documents the single calls that a
-baseline names outside a group the same way, and its `references` section gives
-the title of every ID. `policy.BuiltinGroups` and `policy.DocumentedSyscalls`
-return these fields, and a test fails when a baseline denies a group or a call
-without a risk and an ATT&CK or CSF reference. `bpf-seccomp groups` lists them
+with a description and a rationale for each. `bpf-seccomp groups` lists them
 with their size, and `bpf-seccomp groups open` lists the calls of one. A name
 an architecture does not have is skipped there, and a group member that the
 target kernel does not have yet is left out.
@@ -281,10 +273,11 @@ socket calls go through `socketcall` there. OCI JSON has no per architecture
 rules, so the baseline goes out as OCI per architecture, or as Docker JSON for
 all of them.
 
-[Built-in baselines](baselines.md) lists every rule of the baseline with its
-reason, the risk of the calls it denies, and their ATT&CK, CSF and CIS
-references. That page is generated from `groups.yaml` and the baseline, and a
-test fails when it is out of date.
+[Built-in baselines](baselines.md) summarizes the baselines. The reason for each
+rule of a builtin, the risk of the calls it denies and its references to MITRE
+ATT&CK, NIST CSF, NIST SP 800-53, MITRE D3FEND and CIS Benchmarks are the
+comment above the rule in its file under `seccomp/policy/builtin`, and a test
+fails when a rule lacks it.
 
 The baseline evolves while the language is `v1alpha1`, and every change is in
 the CHANGELOG. The table it was drafted from is

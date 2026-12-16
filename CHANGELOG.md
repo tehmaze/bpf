@@ -16,8 +16,6 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   `migrate_pages`, `move_pages`, `set_mempolicy_home_node`), which NUMA-aware
   runtimes such as the JVM with UseNUMA and libnuma need. The rule comments now
   say why `AF_NETLINK` stays allowed and why `@keyring` stays denied.
-  `docs/baselines.md` is now a short generated overview that links to
-  `groups.yaml` instead of repeating it.
 
 ### Added
 
@@ -32,24 +30,16 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   when a builtin changes, and the weekly loadcheck workflow always. See
   `docs/policy.md`.
 
-- Threat documentation for the built-in baselines (`seccomp/policy`). The
-  groups that a baseline denies or restricts (accounting, admin-host, bpf,
-  clock-set, cpu-emulation, debug, handle, io-uring, keyring, module, mount,
-  namespace, numa, obsolete, personality, raw-io, reboot, socket, swap and
-  userfaultfd) have new fields in `groups.yaml`: `risk`, `attack` (MITRE ATT&CK
-  technique IDs), `nist` (NIST CSF 2.0 subcategory IDs) and `cis` (CIS Benchmark
-  recommendations). A new `calls` section documents the calls a baseline names
-  outside a group (`clone`, `clone3`, `fanotify_init`, `open_by_handle_at`,
-  `personality`, `setns`, `socket`, `syslog` and `unshare`), and a `references`
-  section holds the title of every ID. The loader checks the shape of each ID
-  and that it has a title. `GroupInfo` gains an embedded `Threat`, and
-  `DocumentedSyscalls` returns the calls. Each rule of internet-facing-daemon has
-  a comment with its reason and its errno. `docs/baselines.md` is generated from
-  both files, and tests fail when the page is stale or when a baseline denies a
-  group or call without a risk and an ATT&CK or CSF reference. No group changed
-  members and the baseline denies the same calls with the same errnos; the
-  rationales of @accounting, @chown, @cpu-emulation, @fd, @obsolete and @raw-io
-  were reworded without changing their meaning.
+- Documentation of the built-in baselines (`seccomp/policy`). The comment above
+  each rule of `internet-facing-daemon` gives the reason for the rule, the risk
+  of the calls it denies, the errno, and the references to MITRE ATT&CK 20.1,
+  NIST CSF 2.0, NIST SP 800-53 Rev. 5, MITRE D3FEND 1.6.0 and CIS Benchmarks,
+  with the relation of the rule to each. A test fails when a builtin lacks a
+  framework version in its header, or a rule lacks a risk sentence or a valid
+  ATT&CK or CSF ID, SP 800-53 control and D3FEND technique. `docs/baselines.md`
+  is a short overview of the baselines that links to those comments. The
+  baseline denies the same calls with the same errnos, and `groups.yaml` is
+  unchanged.
 - `matchArgs` in the policy language (`seccomp/policy`): conditions on the
   arguments of a call, ANDed, with the operators `Equal`, `NotEqual`,
   `GreaterThan`, `LessThan`, `GreaterEqual`, `LessEqual`, `InRange`,

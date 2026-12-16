@@ -24,8 +24,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   into chains of `jeq` where that makes no call slower, threads jumps and drops
   repeated loads. The built-in baselines come out 40 to 44% smaller (for
   example `ssh-shell-production` goes from 650 to 376 instructions), and common
-  calls such as `read`, `write` and `futex` still run 8 to 12 instructions. `CompileOptions.NoOptimize` and
-  `bpf-seccomp compile -to bpf -no-optimize` turn it off.
+  calls such as `read`, `write` and `futex` still run 8 to 12 instructions.
+  `CompileOptions.NoOptimize` and `bpf-seccomp compile -to bpf -no-optimize`
+  turn it off.
   `CompileOptions.Layout = LayoutCompact` asks for a smaller program that is
   slower for some calls, and the compiler falls back to it when the default
   layout would go over 4096 instructions. Tests compare every optimized

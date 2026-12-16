@@ -237,11 +237,15 @@ func layersProbes(t *testing.T, a seccomp.Arch, ps ...*seccomp.Policy) []layersP
 	}
 	// Kernels with the seccomp passthrough of uretprobe (6.14, and its
 	// backports to stable) run it whatever the filters say, and it raises
-	// SIGILL outside a uretprobe trampoline.
+	// SIGILL outside a uretprobe trampoline. The uprobe syscall (x86_64
+	// 336, newer than the syscall tables) has the same passthrough and
+	// answers EPROTO outside a uprobe trampoline, so the filters never see
+	// either call.
 	uretprobe, _ := a.Syscall("uretprobe")
+	const uprobeX86_64 = 336
 	var probes []layersProbe
 	for nr := range maxNR + 17 {
-		if a == seccomp.ArchX86_64 && nr == uretprobe {
+		if a == seccomp.ArchX86_64 && (nr == uretprobe || nr == uprobeX86_64) {
 			continue
 		}
 		probes = append(probes, layersProbe{nr: nr})

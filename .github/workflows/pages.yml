@@ -7,24 +7,23 @@ name: pages
 # from schema/ on every tag. It is not part of ci.yml and nothing depends on
 # it.
 #
-# GitHub Pages for a private repository needs a paid plan. While this
-# repository is private on a free plan, the "configure" step below fails: the
-# workflow then says so in a warning and the job summary, skips the upload and
-# the deployment, and ends green, so a tag push never turns red because of it.
-# Once Pages is available (a public repository, or a plan that has it, with
-# Pages enabled and the source set to GitHub Actions) the same run publishes.
+# Pages must be enabled with GitHub Actions as its source (and a private
+# repository needs a plan that has Pages). Until then the "configure" step
+# below fails: the workflow says so in a warning and the job summary, skips
+# the upload and the deployment, and ends green, so a tag push never turns red
+# because of it. Once Pages is enabled the same run publishes.
 #
 # The documentation site (website/) goes out in the same deployment, because
 # a repository has one Pages site: the site at the root and the schema under
 # schema/. It is off until the repository variable PAGES_DOCS is "true".
-# To publish it once the repository is public:
+# To publish it:
 #
 #   1. Settings, Pages: set the source to GitHub Actions.
 #   2. Settings, Secrets and variables, Actions, Variables: add PAGES_DOCS
 #      with the value true.
 #   3. Run this workflow by hand, or push a tag.
 #
-# Without the variable the run publishes the schema alone, as before.
+# Without the variable the run publishes the schema alone.
 
 on:
   push:

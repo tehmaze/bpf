@@ -40,9 +40,11 @@ compile_one() {
 	# shellcheck disable=SC2086
 	if clang $CFLAGS -c "$src" -o "$OUT/$name.bpf.o.tmp" >"$WORK/logs/$name.log" 2>&1; then
 		mv "$OUT/$name.bpf.o.tmp" "$OUT/$name.bpf.o"
+		echo "selftests: compiled $name"
 	else
 		rm -f "$OUT/$name.bpf.o.tmp"
 		echo 1 >"$WORK/logs/$name.failed"
+		echo "selftests: failed $name (see work/logs/$name.log)"
 	fi
 }
 
@@ -72,9 +74,11 @@ if [ "${1:-}" != "__inner" ]; then
 	kdigest=${pin#* }
 
 	tag=tehmaze-bpf-selftests:$(cksum <"$here/Dockerfile" | cut -d' ' -f1)
+	echo "selftests: building image $tag ($platform)"
 	docker build --quiet --platform "$platform" -t "$tag" \
 		-f "$here/Dockerfile" "$here" >/dev/null
 	image_id=$(docker image inspect --format '{{.Id}}' "$tag")
+	echo "selftests: running the build in $tag, output in $out"
 
 	docker run --rm --platform "$platform" \
 		-u "$(id -u):$(id -g)" -e HOME=/tmp \
@@ -92,7 +96,8 @@ WORK=$OUT/work
 BPFDIR=$SRC/tools/testing/selftests/bpf
 mkdir -p "$WORK"
 
-log() { echo "selftests: $*" >&2; }
+# Progress goes to stdout, so long CI steps show what they are working on.
+log() { echo "selftests: $*"; }
 
 # 1. Sparse, shallow, blob-filtered fetch of the pinned commit, cached in SRC.
 fetch_source() {
@@ -138,6 +143,7 @@ fetch_source() {
 install_headers() {
 	inc=$WORK/include
 	if [ -f "$inc/bpf/bpf_helper_defs.h" ] && [ -f "$WORK/.headers-$LINUX_COMMIT" ]; then
+		log "libbpf headers cached"
 		return
 	fi
 	log "installing libbpf headers"
@@ -158,6 +164,7 @@ make_vmlinux() {
 	kdir=$WORK/kernel
 	stamp=$kdir/.done-$KDIGEST
 	if [ -f "$stamp" ]; then
+		log "vmlinux.h cached (ci-kernels:$KVER)"
 		return 0
 	fi
 	log "generating vmlinux.h from ci-kernels:$KVER"
@@ -176,12 +183,14 @@ make_vmlinux() {
 	curl -fsS -H "$auth" -H "Accept: $img_types" "$reg/manifests/$mdigest" >"$kdir/manifest.json"
 	echo "${mdigest#sha256:}  $kdir/manifest.json" | sha256sum -c - >&2
 	for layer in $(jq -r '.layers[].digest' "$kdir/manifest.json"); do
+		log "downloading layer $layer"
 		curl -fsSL -H "$auth" -o "$kdir/layer.tar" "$reg/blobs/$layer"
 		echo "${layer#sha256:}  $kdir/layer.tar" | sha256sum -c - >&2
 		tar -xf "$kdir/layer.tar" -C "$kdir" boot/vmlinuz 2>/dev/null || true
 		rm -f "$kdir/layer.tar"
 	done
 	[ -f "$kdir/boot/vmlinuz" ] || { log "no boot/vmlinuz in image"; return 1; }
+	log "extracting BTF from vmlinuz"
 	sh "$SRC/scripts/extract-vmlinux" "$kdir/boot/vmlinuz" >"$kdir/vmlinux" || {
 		log "could not extract vmlinux from vmlinuz"; return 1; }
 	bpftool btf dump file "$kdir/vmlinux" format c >"$kdir/vmlinux.h" || {
@@ -217,7 +226,7 @@ cd "$BPFDIR"
 
 jobs=${SELFTESTS_JOBS:-}
 [ -n "$jobs" ] || jobs=$(nproc)
-log "compiling with $jobs jobs"
+log "compiling $(find progs -name "verifier_*.c" | wc -l | tr -d ' ') sources with $jobs jobs"
 export CFLAGS OUT WORK
 find progs -name "verifier_*.c" -print0 | sort -z |
 	xargs -0 -n 1 -P "$jobs" sh /build.sh __compile

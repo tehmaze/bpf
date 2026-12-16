@@ -178,16 +178,18 @@ func TestProbeMatchesMainline(t *testing.T) {
 	// features.Mainline and mainline_exceptions.txt describe the pinned
 	// ci-kernels builds of internal/vmrun/kernels.txt. Another kernel of
 	// the same series (a distro or cloud kernel, such as a CI runner's) has
-	// its own configuration and backports, which its profile describes, so
-	// the comparison would only report those.
-	if !pinnedMainline(t, report.Release) {
-		t.Skipf("kernel %s is not a pinned mainline kernel of internal/vmrun/kernels.txt; the Mainline comparison runs only there", report.Release)
+	// its own configuration and backports, which its profile describes. On
+	// such a kernel every check still runs, but a difference from Mainline
+	// is a skipped subtest that names it, not a failure.
+	pinned := pinnedMainline(t, report.Release)
+	if !pinned {
+		t.Logf("kernel %s is not a pinned mainline kernel: differences from Mainline are skipped, not failed", report.Release)
 	}
 
 	mainline := features.Mainline(bpf.KernelVersion{Major: k.Major, Minor: k.Minor})
 	exceptions := loadExceptions(t)
 	used := make([]bool, len(exceptions))
-	explained, unexplained := 0, 0
+	explained, skipped, unexplained := 0, 0, 0
 	for _, d := range set.Diff(mainline) {
 		if !compared(d.Key) || d.B == features.Unknown {
 			continue
@@ -211,6 +213,13 @@ func TestProbeMatchesMainline(t *testing.T) {
 			t.Logf("explained: %s: probe %v, mainline %v (%s)", d.Key, d.A, d.B, exceptions[matched].reason)
 			continue
 		}
+		if !pinned {
+			skipped++
+			t.Run(d.Key, func(t *testing.T) {
+				t.Skipf("not part of kernel %s: probe says %v, mainline %v says %v (%s)", report.Release, d.A, series, d.B, detail)
+			})
+			continue
+		}
 		unexplained++
 		t.Errorf("%s: probe says %v, mainline %v says %v (%s): add it to features/testdata/mainline_exceptions.txt with a reason, or fix the probe",
 			d.Key, d.A, series, d.B, detail)
@@ -220,7 +229,7 @@ func TestProbeMatchesMainline(t *testing.T) {
 			t.Logf("exception does not apply on %s: %s | %v", series, e.key, e.probed)
 		}
 	}
-	t.Logf("%d differences explained, %d not", explained, unexplained)
+	t.Logf("%d differences explained, %d skipped, %d not", explained, skipped, unexplained)
 }
 
 // TestProbeCanaries checks that an ID no kernel has comes out absent from

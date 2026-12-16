@@ -294,3 +294,66 @@ func TestInternetFacingDaemonArgs(t *testing.T) {
 
 	t.Logf("%d argument verdicts checked", checked)
 }
+
+// groupAnchors are calls that every group must deny, written down here and not
+// read from groups.yaml: TestGroupVerdicts takes its expectations from the
+// data file, so a call dropped from a group would drop out of both sides. An
+// anchor is a call the group exists for, and it must be denied.
+var groupAnchors = map[string][]string{
+	"accounting": {"acct"}, "admin-host": {"sethostname"}, "aio": {"io_submit"}, "bpf": {"bpf"},
+	"chown": {"fchownat"}, "chroot": {"chroot"}, "clock-set": {"settimeofday", "clock_settime"},
+	"copy": {"splice", "copy_file_range"}, "cpu-emulation": {"modify_ldt"}, "cwd": {"chdir", "getcwd"},
+	"debug": {"ptrace", "process_vm_readv"}, "epoll": {"epoll_ctl"}, "eventfd": {"eventfd2", "timerfd_create"},
+	"exec": {"execve", "execveat"}, "fd": {"close", "dup3", "pipe2"}, "fs-attr": {"fchmodat", "umask"},
+	"fs-create": {"mkdirat", "unlinkat"}, "futex": {"futex"}, "handle": {"open_by_handle_at"},
+	"identity": {"getuid", "capget"}, "io-uring": {"io_uring_setup"}, "ioctl": {"ioctl"},
+	"ipc-posix-mq": {"mq_open"}, "ipc-sysv": {"shmget", "msgsnd"}, "keyring": {"keyctl", "add_key"},
+	"landlock": {"landlock_create_ruleset"}, "memfd": {"memfd_create"}, "memory": {"mmap", "mprotect"},
+	"module": {"init_module", "finit_module"}, "mount": {"mount", "umount2", "pivot_root"},
+	"namespace": {"unshare", "setns"}, "notify": {"inotify_init1", "fanotify_init"}, "numa": {"mbind"},
+	"obsolete": {"uselib", "nfsservctl"}, "open": {"openat", "openat2"}, "personality": {"personality"},
+	"poll": {"ppoll"}, "process": {"clone", "exit_group", "prctl"}, "raw-io": {"ioperm"},
+	"random": {"getrandom"}, "read": {"read", "pread64"}, "reboot": {"reboot", "kexec_load"},
+	"rlimit": {"prlimit64"}, "sched": {"sched_setaffinity"}, "seccomp": {"seccomp"},
+	"setid": {"setuid", "setresgid"}, "signal": {"rt_sigaction"}, "socket": {"socket", "connect"},
+	"stat": {"newfstatat", "statx"}, "swap": {"swapon", "swapoff"}, "sync": {"fsync"},
+	"sysinfo": {"uname", "sysinfo"}, "time": {"clock_gettime"}, "userfaultfd": {"userfaultfd"},
+	"write": {"write", "ftruncate"}, "xattr": {"setxattr"},
+}
+
+// TestGroupAnchors fails when a group loses a call it is for, or when the
+// anchor table misses a group.
+func TestGroupAnchors(t *testing.T) {
+	for _, g := range BuiltinGroups() {
+		anchors, ok := groupAnchors[g.Name]
+		if !ok {
+			t.Errorf("@%s has no anchors in groupAnchors", g.Name)
+
+			continue
+		}
+
+		t.Run(g.Name, func(t *testing.T) {
+			c := denyOnly(t, g.Name)
+			found := false
+
+			for _, name := range anchors {
+				for _, a := range c.Arches {
+					nr, ok := a.Syscall(name)
+					if !ok {
+						continue
+					}
+
+					found = true
+
+					if got := c.Policy.Evaluate(a, &seccomp.Data{NR: nr}); got != seccomp.ActErrno(1) {
+						t.Errorf("%s: %s is not denied by @%s: %v", a, name, g.Name, got)
+					}
+				}
+			}
+
+			if !found {
+				t.Errorf("no anchor of @%s exists on any architecture", g.Name)
+			}
+		})
+	}
+}

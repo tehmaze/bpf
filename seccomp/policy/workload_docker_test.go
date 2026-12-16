@@ -285,6 +285,7 @@ func runSystemdWorkload(t *testing.T, m *wlManifest, row oracleRow, machine stri
 
 	switch row.family {
 	case "apt":
+		in("apt-get", "update", "-q")
 		in(append([]string{"env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y", "-q", "--no-install-recommends"}, m.Systemd.Packages["apt"]...)...)
 	case "dnf":
 		in(append([]string{"dnf", "-y", "-q", "install"}, m.Systemd.Packages["dnf"]...)...)

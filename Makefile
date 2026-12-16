@@ -4,7 +4,7 @@
 COVER_FLOOR ?= 90.0
 FUZZTIME    ?= 30s
 
-.PHONY: ci deps build vet lint test cover cover-check loadcheck-host test-32bit cross vuln fuzz fixtures bench schema-test \
+.PHONY: ci deps build vet lint test cover cover-check loadcheck-host test-32bit cross vuln fuzz fixtures bench schema-test grouptests \
 	loadcheck loadcheck-matrix loadcheck-refresh loadcheck-clean corpus corpus-test \
 	profiles profiles-refresh profiles-docs
 
@@ -61,6 +61,13 @@ coverage.out:
 # dependency.
 schema-test:
 	cd seccomp/policy/schematest && go test $(TESTFLAGS) -shuffle=on ./...
+
+# The real-command tests of the built-in groups and baselines: containers and
+# systemd containers with ordinary seccomp profiles (see
+# seccomp/policy/testdata/grouptests.yaml). They need Docker and the network
+# and are not part of "make ci"; the CI job runs them when a builtin changes.
+grouptests:
+	go test $(TESTFLAGS) -tags docker -timeout=30m -run 'TestDockerGroups|TestDockerWorkloads|TestSystemdWorkloads' ./seccomp/policy
 
 # Run the loadcheck tests against the host kernel. They need root (or
 # CAP_BPF/CAP_SYS_ADMIN); without it they skip.

@@ -333,8 +333,7 @@ output to the same verdicts on all six architectures, argument values included
 (`go generate -tags fixtures` refreshes it). The constants agree with the tables
 of package `syscall`, which come from another pipeline, and with the kernel of
 a virtual machine (`make loadcheck`), where a deny rule on a socket family is
-tried against `socket(0x100000001, ...)`. `go test -tags docker -run TestDockerNginx
-./seccomp/policy` runs `nginx:stable` under the compiled baseline.
+tried against `socket(0x100000001, ...)`. X./seccomp/policy` runs `nginx:stable` under the compiled baseline.
 
 The systemd output is checked against real systemd. For each pinned release the
 baseline drop-in is in `seccomp/policy/testdata/systemd/<distro>/`, for x86_64
@@ -350,3 +349,59 @@ from an aarch64 host; no eBPF program is loaded. Those drop-ins are the baseline
 as it was before it had argument rules: the real systemd has not judged the
 drop-ins with directives (`baseline-args*.conf`), whose filters are checked
 against the models only.
+
+## Tests of the built-in groups and baselines
+
+Every built-in group and baseline is tested for two things: that it blocks what
+it names, and that it leaves ordinary use working.
+
+The verdict tests (`TestGroupVerdicts`, `TestGroupAnchors`,
+`TestInternetFacingDaemonArgs`) run on every push and need nothing but
+`groups.yaml`. For each group they compile a policy that denies only that group
+and evaluate every system call number on every architecture with the compiled
+filter: members get the denial, everything else is allowed, and a member an
+architecture lacks is skipped there. The expected members come from the data
+file itself, so a table of anchor calls written in the test (`groupAnchors`)
+catches a call that is dropped from a group. The argument rules of the baseline
+are tried on both sides of each condition, including values with bits set in the
+upper half of the register.
+
+The real-command tests need Docker and the network, so they sit behind the
+`docker` build tag. `make grouptests` runs them.
+
+- `seccomp/policy/testdata/grouptests.yaml` holds, for each group, `blocks`
+  (commands that must fail under a policy that denies only that group) and
+  `allows` (ordinary commands that must keep working under the same policy). The
+  commands run in pinned images (by digest) with the profile written as Docker
+  seccomp JSON (`docker run --security-opt seccomp=FILE`). The data is kept out
+  of `groups.yaml` and out of the language on purpose.
+- Every `blocks` entry also runs without the filter, with the same capabilities,
+  as a control. The control must succeed or fail with a different error;
+  otherwise the block would prove nothing, as a `mount` without `CAP_SYS_ADMIN`
+  is `EPERM` either way. An entry adds only the capabilities its control needs,
+  and no container is privileged. The helper `testdata/scall` makes one raw
+  system call with arguments that fail before they act. The groups that
+  container startup needs (`@exec`, `@memory`, `@read`, `@setid` and similar)
+  stop the container from starting or crash the command; their entries say so,
+  and their control is what makes them meaningful.
+- `seccomp/policy/testdata/workloads/<builtin>/` holds a real workload of each
+  baseline: `workload.yaml`, a script and the files it needs. The script runs on
+  the host with `WORKLOAD_MODE` (`docker` or `systemd`), `WORKLOAD_HTTP` and
+  `WORKLOAD_HTTPS` (the published addresses), `WORKLOAD_EXEC` (a prefix that runs
+  a program inside the workload) and `WORKLOAD_RELOAD` (a command that reloads
+  the service). `TestDockerWorkloads` runs it against the container under the
+  whole compiled baseline, and `TestSystemdWorkloads` runs it against the
+  distro's own nginx as a unit of the oracle's systemd containers
+  (`seccomp/testdata/systemd/oracle`) with the baseline as a drop-in. Both run a
+  control first and read `Seccomp:` from `/proc` to confirm that the filter is in
+  force. The nginx workload serves a page over HTTP and TLS, writes its logs and
+  reloads on `HUP`.
+
+`TestGroupTestsCoverage`, an ordinary test, enforces that each group has at
+least one `blocks` entry, that each baseline has a workload suite, and that the
+data names no unknown group.
+
+In CI the job `builtin-tests` runs the real-command tests when `groups.yaml`, a
+baseline, `grouptests.yaml` or a workload changed. It always starts and ends
+at once when nothing changed. The weekly loadcheck workflow runs them
+regardless.

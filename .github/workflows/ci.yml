@@ -8,7 +8,8 @@ name: ci
 #                        ├─▶ test-32bit
 #                        ├─▶ coverage
 #                        ├─▶ schema
-#                        └─▶ loadcheck-host
+#                        ├─▶ loadcheck-host
+#                        └─▶ builtin-tests (only when a builtin changed)
 #
 #   stage 3          ci-ok: needs every job above; the one required check
 #
@@ -150,12 +151,75 @@ jobs:
       - run: uname -r
       - run: make loadcheck-host
 
+  builtin-tests:
+    # The real-command tests of the built-in groups and baselines (layer 3 of
+    # the builtin filter tests): Docker containers and the systemd oracle's
+    # containers under ordinary seccomp profiles. The job always starts; its
+    # first step compares the changed files with the base and, when no builtin
+    # or test data changed, finishes at once so that ci-ok stays satisfied.
+    needs: build
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check whether a builtin changed
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "manual run: running the tests"
+            exit 0
+          fi
+          case "$EVENT" in
+            pull_request) base="$PR_BASE" ;;
+            *) base="$PUSH_BEFORE" ;;
+          esac
+          # A new branch has no previous commit to compare with.
+          if [ -z "$base" ] || [ "$base" = 0000000000000000000000000000000000000000 ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            base=$(git rev-parse HEAD~1 2>/dev/null || true)
+          fi
+          if [ -z "$base" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "no base to compare with: running the tests"
+            exit 0
+          fi
+          changed=$(git diff --name-only "$base" HEAD -- \
+            seccomp/policy/groups.yaml \
+            'seccomp/policy/builtin/**' \
+            seccomp/policy/testdata/grouptests.yaml \
+            'seccomp/policy/testdata/workloads/**' \
+            seccomp/policy/testdata/scall \
+            seccomp/policy/testdata/images \
+            seccomp/policy/grouptests_docker_test.go \
+            seccomp/policy/workload_docker_test.go)
+          if [ -n "$changed" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "changed:"
+            echo "$changed"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "no builtin or test data changed: nothing to run"
+          fi
+      - uses: ./.github/actions/setup
+        if: steps.changes.outputs.run == 'true'
+      - name: Run the group and workload tests
+        if: steps.changes.outputs.run == 'true'
+        run: make grouptests
+
   # --- stage 3: summary ------------------------------------------------------
 
   ci-ok:
     # One status to require in branch protection. Runs even when something
     # failed, and fails unless every job it needs succeeded.
-    needs: [build, cross, lint, vuln, test, test-32bit, coverage, schema, loadcheck-host]
+    needs: [build, cross, lint, vuln, test, test-32bit, coverage, schema, loadcheck-host, builtin-tests]
     if: always() && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:

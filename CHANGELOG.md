@@ -21,6 +21,18 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Tests of every built-in group and baseline. The verdict tests evaluate each
+  group on every architecture and the argument rules of the baseline on both
+  sides of each condition. Behind the `docker` tag, `grouptests.yaml` runs
+  commands that a group must block and commands it must allow in pinned
+  containers, each block with a control run without the filter, and
+  `testdata/workloads` runs a real workload (nginx for
+  `internet-facing-daemon`) under the whole baseline in Docker and as a systemd
+  drop-in. A coverage test requires a `blocks` entry for every group and a
+  workload suite for every baseline. `make grouptests` runs the container tests,
+  the CI job `builtin-tests` runs them when a builtin changes, and the weekly
+  loadcheck workflow runs them always. See `docs/policy.md`.
+
 - Threat documentation for the built-in baselines (`seccomp/policy`). The
   groups that a baseline denies or restricts (accounting, admin-host, bpf,
   clock-set, cpu-emulation, debug, handle, io-uring, keyring, module, mount,

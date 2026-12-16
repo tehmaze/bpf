@@ -173,7 +173,7 @@ func TestProfilesWorkflow(t *testing.T) {
 		}
 	}
 	// The branch is the one the decisions know, and only main pushes it.
-	if !strings.Contains(raw, "bot/profiles-refresh") || profilesbot.Branch != "bot/profiles-refresh" {
+	if !strings.Contains(raw, "chore/profiles-refresh") || profilesbot.Branch != "chore/profiles-refresh" {
 		t.Errorf("the workflow and profilesbot.Branch (%s) disagree", profilesbot.Branch)
 	}
 	if !strings.Contains(w.Jobs["pull-request"].If, "refs/heads/main") {

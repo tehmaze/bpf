@@ -11,7 +11,7 @@ import (
 
 // Branch is the fixed branch of the refresh pull request. It is force-updated
 // from main on every run, so at most one pull request is ever open for it.
-const Branch = "bot/profiles-refresh"
+const Branch = "chore/profiles-refresh"
 
 // Manifest is the file that pins the distro kernel packages.
 const Manifest = "internal/distro/kernels.txt"

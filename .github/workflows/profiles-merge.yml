@@ -7,7 +7,7 @@ name: profiles-merge
 # the pull request with the token of the GitHub App, only when ALL of these
 # hold (internal/profilesbot.DecideMerge, which has tests):
 #
-#   - the ci run concluded success, for branch bot/profiles-refresh of this
+#   - the ci run concluded success, for branch chore/profiles-refresh of this
 #     repository, started by a pull_request event;
 #   - exactly one open pull request comes from that branch into main, not a
 #     draft, opened by the app's bot user;
@@ -32,7 +32,7 @@ on:
   workflow_run:
     workflows: [ci]
     types: [completed]
-    branches: [bot/profiles-refresh]
+    branches: [chore/profiles-refresh]
 
 permissions: {}
 
@@ -43,7 +43,7 @@ concurrency:
 jobs:
   merge:
     # A pre-filter only; the helper checks everything again.
-    if: github.event.workflow_run.head_branch == 'bot/profiles-refresh'
+    if: github.event.workflow_run.head_branch == 'chore/profiles-refresh'
     runs-on: ubuntu-latest
     permissions:
       contents: read

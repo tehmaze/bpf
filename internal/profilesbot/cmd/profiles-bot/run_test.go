@@ -63,7 +63,7 @@ func TestRefresh(t *testing.T) {
 	}
 }
 
-const runJSON = `{"conclusion":"success","head_branch":"bot/profiles-refresh","head_sha":"abc","event":"pull_request","head_repository":{"full_name":"tehmaze/bpf"}}`
+const runJSON = `{"conclusion":"success","head_branch":"chore/profiles-refresh","head_sha":"abc","event":"pull_request","head_repository":{"full_name":"tehmaze/bpf"}}`
 
 func green() *fakeClient {
 	return &fakeClient{ciok: "success", pulls: []profilesbot.Pull{{

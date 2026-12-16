@@ -39,9 +39,9 @@ func (g *ghScript) run(_ context.Context, args ...string) ([]byte, error) {
 
 const pullsJSON = `[{"number":12,"title":"chore(features): refresh distro profiles","draft":false,
  "user":{"login":"bpf-profiles[bot]"},
- "head":{"ref":"bot/profiles-refresh","sha":"abc","repo":{"full_name":"tehmaze/bpf"}},
+ "head":{"ref":"chore/profiles-refresh","sha":"abc","repo":{"full_name":"tehmaze/bpf"}},
  "base":{"ref":"main"}},
- {"number":13,"title":"fork","user":{"login":"x"},"head":{"ref":"bot/profiles-refresh","sha":"def","repo":null},"base":{"ref":"main"}}]`
+ {"number":13,"title":"fork","user":{"login":"x"},"head":{"ref":"chore/profiles-refresh","sha":"def","repo":null},"base":{"ref":"main"}}]`
 
 func TestGHOpenPulls(t *testing.T) {
 	g := &ghScript{answers: map[string]string{
@@ -114,7 +114,7 @@ func TestGHCheckRun(t *testing.T) {
 
 func TestGHMerge(t *testing.T) {
 	g := &ghScript{answers: map[string]string{
-		"api repos/tehmaze/bpf/pulls/12": `{"number":12,"title":"chore(features): refresh distro profiles","head":{"ref":"bot/profiles-refresh"}}`,
+		"api repos/tehmaze/bpf/pulls/12": `{"number":12,"title":"chore(features): refresh distro profiles","head":{"ref":"chore/profiles-refresh"}}`,
 		"pulls/12/merge":                 `{"merged":true}`,
 		"git/refs/heads":                 ``,
 	}}
@@ -130,7 +130,7 @@ func TestGHMerge(t *testing.T) {
 			t.Errorf("merge call lacks %q: %s", want, merge)
 		}
 	}
-	if del := g.calls[2]; !strings.Contains(del, "-X DELETE") || !strings.HasSuffix(del, "git/refs/heads/bot/profiles-refresh") {
+	if del := g.calls[2]; !strings.Contains(del, "-X DELETE") || !strings.HasSuffix(del, "git/refs/heads/chore/profiles-refresh") {
 		t.Errorf("delete call %q", del)
 	}
 

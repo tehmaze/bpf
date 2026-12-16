@@ -120,7 +120,7 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   beyond its base (RHEL 9.8: 77 features). See `docs/profiles.md`.
 - The workflow `profiles.yml` refreshes the distro kernel pins weekly, probes
   the profiles that changed, tests them and keeps one pull request on the
-  branch `bot/profiles-refresh` up to date with the diff in its body; it
+  branch `chore/profiles-refresh` up to date with the diff in its body; it
   closes the pull request when nothing differs. It uses a GitHub App
   (`PROFILES_APP_ID`, `PROFILES_APP_PRIVATE_KEY`) so that CI runs on the
   pull request. `profiles-merge.yml` squash-merges that pull request when CI

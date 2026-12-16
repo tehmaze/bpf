@@ -10,7 +10,7 @@ name: profiles
 #                 VM, never on the runner's kernel)
 #   verify        apply the manifest and the profiles, regenerate the files
 #                 that follow from them, run the profile tests, write the diff
-#   pull-request  push the fixed branch bot/profiles-refresh and create or
+#   pull-request  push the fixed branch chore/profiles-refresh and create or
 #                 update the one pull request; close it when nothing differs
 #
 # Only pull-request has a token that can write, and it is the short-lived
@@ -308,7 +308,7 @@ jobs:
           set -o pipefail
           git status --porcelain --untracked-files=all | sed 's/^...//' > build/changed.txt
           cat build/changed.txt
-          pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --head bot/profiles-refresh --state open --json number --jq '.[0].number // 0')
+          pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --head chore/profiles-refresh --state open --json number --jq '.[0].number // 0')
           echo "pr=$pr" >> "$GITHUB_OUTPUT"
           verified=""
           if [ "$VERIFIED" = "true" ]; then verified="-verified"; fi
@@ -332,11 +332,11 @@ jobs:
         run: |
           git config user.name "${APP_SLUG}[bot]"
           git config user.email "${APP_SLUG}[bot]@users.noreply.github.com"
-          git switch -C bot/profiles-refresh
+          git switch -C chore/profiles-refresh
           git add -A -- internal/distro/kernels.txt features/profiles features/testdata/crosscheck features/testdata/backports.txt docs/profiles.md
           git commit -q -m "chore(features): refresh distro profiles" -m "Profiles: ${PROFILES:-none}"
           # The branch is rebuilt from main on every run, so it is forced.
-          git push --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" bot/profiles-refresh
+          git push --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" chore/profiles-refresh
           {
             echo "Refresh of the distro kernel profiles, from [this run](${RUN_URL})."
             echo
@@ -349,7 +349,7 @@ jobs:
             fi
           } > build/pr-body.md
           if [ "$PR" = "0" ]; then
-            gh pr create --repo "$GITHUB_REPOSITORY" --base main --head bot/profiles-refresh \
+            gh pr create --repo "$GITHUB_REPOSITORY" --base main --head chore/profiles-refresh \
               --title "chore(features): refresh distro profiles" --body-file build/pr-body.md
           else
             gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" \

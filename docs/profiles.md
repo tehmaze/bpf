@@ -116,7 +116,7 @@ resolves the newest kernel of each profile and rewrites the manifest.
 
 The workflow `.github/workflows/profiles.yml` runs weekly. It refreshes the
 manifest, probes the profiles that changed, runs the profile tests and, when
-something differs, force-pushes the branch `bot/profiles-refresh` and opens or
+something differs, force-pushes the branch `chore/profiles-refresh` and opens or
 updates one pull request whose body is the readable diff ("helper bpf_loop:
 absent -> present (xdp, sched_cls)"). When nothing differs it closes an open
 pull request. The pull request is made with a GitHub App, so that CI runs on

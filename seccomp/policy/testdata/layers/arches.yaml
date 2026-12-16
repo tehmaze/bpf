@@ -1,0 +1,12 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: arches
+spec:
+  target:
+    architectures: [x86_64]
+  defaultAction: Allow
+  rules:
+    - syscalls: [ptrace]
+      action: Errno
+      argError: EPERM

@@ -22,6 +22,7 @@ func (d *Document) Lint(t Target) Diagnostics {
 	c.lintTarget()
 	c.lintSpec()
 	c.lintRules()
+	c.lintLayers()
 
 	sortDiags(c.diags)
 

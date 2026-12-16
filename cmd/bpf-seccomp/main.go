@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -34,6 +35,13 @@ flags (compile -to systemd):
   -groups         compress call lists into the @groups of the release
   -lossy strict   replace what systemd cannot express by stricter verdicts
   -no-reset       leave out the empty assignments that reset the vendor unit
+
+flags (compile):
+  -o FILE         write the output to FILE instead of standard output
+  -name NAME      the document to compile, for a file with several
+  -manifest FILE  also write a JSON manifest: the compiler, the content hash
+                  of every layer and the system calls by verdict, for CI to
+                  diff
 `
 
 const (
@@ -82,6 +90,7 @@ type options struct {
 	to       string
 	out      string
 	name     string
+	manifest string
 }
 
 func (o *options) target() policy.Target {
@@ -117,6 +126,7 @@ func runPolicy(cmd string, args []string, stdin io.Reader, stdout, stderr io.Wri
 		fs.BoolVar(&o.noReset, "no-reset", false, "leave out the empty reset assignments (systemd)")
 		fs.StringVar(&o.out, "o", "", "write the output to `FILE` instead of standard output")
 		fs.StringVar(&o.name, "name", "", "the document to compile, for a file with several")
+		fs.StringVar(&o.manifest, "manifest", "", "also write a JSON manifest of the layers and system calls to `FILE`")
 	}
 
 	if err := fs.Parse(args); err != nil {
@@ -213,6 +223,19 @@ func compile(docs []*policy.Document, o *options, t policy.Target, stdout, stder
 	for _, d := range c.Diags {
 		if d.Severity == policy.SeverityWarning {
 			sayln(stderr, d)
+		}
+	}
+
+	if o.manifest != "" {
+		js, err := json.MarshalIndent(c.Manifest(), "", "  ")
+		if err == nil {
+			err = os.WriteFile(o.manifest, append(js, '\n'), 0o644)
+		}
+
+		if err != nil {
+			say(stderr, "bpf-seccomp: %v\n", err)
+
+			return exitError
 		}
 	}
 

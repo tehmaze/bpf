@@ -12,6 +12,7 @@ import (
 // against and whether lint output is included.
 var diagCases = []struct {
 	file   string
+	src    string // the policy, if not testdata/diag/<file>.yaml
 	target Target
 	lint   bool
 }{
@@ -31,7 +32,10 @@ var diagCases = []struct {
 	{file: "shape"},
 	{file: "shape2"},
 	{file: "lint", lint: true},
-	{file: "lint-x86", lint: true, target: Target{Architectures: []string{"x86_64"}, Kernel: "5.4"}},
+	{file: "lint-x86", src: "lint", lint: true, target: Target{Architectures: []string{"x86_64"}, Kernel: "5.4"}},
+	{file: "layers"},
+	{file: "layers-top", src: "../layers/top", lint: true},
+	{file: "echo-server", src: "../examples/echo-server", lint: true},
 }
 
 // diagnose reads a file and returns everything it reports as text.
@@ -58,8 +62,8 @@ func TestGoldenDiagnostics(t *testing.T) {
 	for _, tc := range diagCases {
 		t.Run(tc.file, func(t *testing.T) {
 			src := tc.file
-			if tc.file == "lint-x86" {
-				src = "lint"
+			if tc.src != "" {
+				src = tc.src
 			}
 
 			got := diagnose(filepath.Join("testdata", "diag", src+".yaml"), tc.target, tc.lint)

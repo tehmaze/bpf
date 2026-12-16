@@ -3,13 +3,16 @@ package main
 import (
 	"bytes"
 	"encoding/binary"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/tehmaze/bpf/cbpf"
 	"github.com/tehmaze/bpf/seccomp"
+	"github.com/tehmaze/bpf/seccomp/policy"
 )
 
 const good = `apiVersion: seccomp.tehmaze.github.io/v1alpha1
@@ -146,6 +149,40 @@ func TestCompile(t *testing.T) {
 	// Errors stop the compile.
 	if code, out, _ := exec(t, "", "compile", "-to", "oci", write(t, "bad.yaml", bad)); code != exitError || !strings.Contains(out, "SP1010") {
 		t.Errorf("bad compile: %d %q", code, out)
+	}
+}
+
+func TestCompileManifest(t *testing.T) {
+	layered := strings.Replace(good, "spec:\n", "spec:\n  extends:\n    - builtin: internet-facing-daemon\n", 1)
+	path := write(t, "layered.yaml", layered)
+	manifest := filepath.Join(t.TempDir(), "out.manifest.json")
+
+	if code, _, errs := exec(t, "", "compile", "-to", "docker", "-manifest", manifest, path); code != exitOK {
+		t.Fatalf("compile: %d %q", code, errs)
+	}
+
+	raw, err := os.ReadFile(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var m policy.Manifest
+	if err := json.Unmarshal(raw, &m); err != nil {
+		t.Fatal(err)
+	}
+
+	if m.Policy != "cli" || len(m.Layers) != 1 || m.Layers[0].Name != "builtin:internet-facing-daemon" || !strings.HasPrefix(m.Layers[0].Digest, "sha256:") {
+		t.Errorf("manifest: %+v", m)
+	}
+
+	if got := m.Syscalls["x86_64"]["ALLOW"]; !slices.Contains(got, "read") {
+		t.Errorf("x86_64 ALLOW lacks read: %v", got)
+	}
+
+	// A manifest that cannot be written fails the compile.
+	bad := filepath.Join(t.TempDir(), "missing", "out.json")
+	if code, _, errs := exec(t, "", "compile", "-to", "docker", "-manifest", bad, path); code != exitError || !strings.Contains(errs, "missing") {
+		t.Errorf("unwritable manifest: %d %q", code, errs)
 	}
 }
 

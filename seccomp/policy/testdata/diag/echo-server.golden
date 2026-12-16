@@ -1,0 +1,6 @@
+testdata/examples/echo-server.yaml:17:3: info SP2007: effective target: architectures x86_64, x32, x86, aarch64, arm, riscv64, kernel latest, action fallback Error
+testdata/examples/echo-server.yaml:17:3: warning SP2005: badArchAction is KillThread; KillProcess also stops the other threads of a process that switches ABI
+testdata/examples/echo-server.yaml:19:7: info SP2032: layer builtin:internet-facing-daemon has the content hash sha256:eefca2a510201bc9b017b706e8d0a6f0d89bb0028c9c5068a185bbb055a81611; pin it with digest: to make a change to it fail the build
+testdata/examples/echo-server.yaml:20:14: warning SP2031: layer builtin:internet-facing-daemon abstains on add_key, keyctl, request_key: the other layers decide them
+testdata/examples/echo-server.yaml:28:7: warning SP2030: layer builtin:internet-facing-daemon gives clone3 ERRNO(38) (rule clone3-fallback at builtin:internet-facing-daemon:403:7), which wins over ALLOW of this rule (rule runtime)
+testdata/examples/echo-server.yaml:40:7: warning SP2030: layer builtin:internet-facing-daemon gives io_uring_enter, io_uring_register, io_uring_setup ERRNO(1) (rule kernel-attack-surface at builtin:internet-facing-daemon:281:7), which wins over ALLOW of this rule (rule io-uring)

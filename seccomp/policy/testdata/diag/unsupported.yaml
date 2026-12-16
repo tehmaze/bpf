@@ -4,9 +4,6 @@ metadata:
   name: unsupported
 spec:
   defaultAction: Allow
-  extends:
-    - builtin: internet-facing-daemon
-      drop: [ptrace]
   target:
     profile: rhel-9.4
   rules:

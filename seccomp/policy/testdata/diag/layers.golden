@@ -1,0 +1,13 @@
+testdata/diag/layers.yaml:9:7: error SP1060: an entry of extends names one policy: either builtin or path
+testdata/diag/layers.yaml:11:7: error SP1060: an entry of extends names one policy: either builtin or path
+testdata/diag/layers.yaml:12:16: error SP1060: unknown baseline "no-such-baseline" (known: internet-facing-daemon)
+testdata/diag/layers.yaml:13:13: error SP1060: open testdata/layers/missing.yaml: no such file or directory
+testdata/diag/layers.yaml:14:7: error SP1060: testdata/layers/multi.yaml holds 2 policies; a layer is a file with one
+testdata/diag/layers.yaml:15:7: error SP1062: layer testdata/layers/arches.yaml targets the architectures x86_64, this policy x86_64, x32, x86, aarch64, arm, riscv64: layers must have the same architectures
+testdata/diag/layers.yaml:19:15: error SP1064: digest "sha256:abc" must be sha256: and 64 lower-case hex digits
+testdata/diag/layers.yaml:20:14: error SP1063: drop read has no effect: builtin:internet-facing-daemon allows the call on every target architecture already
+testdata/diag/layers.yaml:20:20: error SP1063: drop @exec has no effect: builtin:internet-facing-daemon allows every call of the group on every target architecture already
+testdata/diag/layers.yaml:20:37: error SP1011: unknown group @nope (did you mean @copy?)
+testdata/diag/layers.yaml:22:15: error SP1064: builtin:internet-facing-daemon has the digest sha256:eefca2a510201bc9b017b706e8d0a6f0d89bb0028c9c5068a185bbb055a81611, not sha256:0000000000000000000000000000000000000000000000000000000000000000 as pinned: its content changed; read the changelog entries for internet-facing-daemon, then update the pin
+testdata/layers/bad.yaml:8:26: error SP1010: unknown syscall "no_such_call"
+testdata/layers/cycle-b.yaml:7:7: error SP1061: layer cycle: testdata/layers/cycle-a.yaml -> testdata/layers/cycle-b.yaml -> testdata/layers/cycle-a.yaml

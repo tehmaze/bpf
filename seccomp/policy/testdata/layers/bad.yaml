@@ -1,0 +1,10 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: bad
+spec:
+  defaultAction: Allow
+  rules:
+    - syscalls: [ptrace, no_such_call]
+      action: Errno
+      argError: EPERM

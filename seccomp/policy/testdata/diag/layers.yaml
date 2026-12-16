@@ -1,0 +1,22 @@
+# Every error of spec.extends, one per entry.
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: layers
+spec:
+  defaultAction: Allow
+  extends:
+    - builtin: internet-facing-daemon
+      path: ../layers/base.yaml
+    - drop: [ptrace]
+    - builtin: no-such-baseline
+    - path: ../layers/missing.yaml
+    - path: ../layers/multi.yaml
+    - path: ../layers/arches.yaml
+    - path: ../layers/cycle-a.yaml
+    - path: ../layers/bad.yaml
+    - builtin: internet-facing-daemon
+      digest: sha256:abc
+      drop: [read, "@exec", ptrace, "@nope"]
+    - builtin: internet-facing-daemon
+      digest: sha256:0000000000000000000000000000000000000000000000000000000000000000

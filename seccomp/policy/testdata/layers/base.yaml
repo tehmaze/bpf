@@ -1,0 +1,21 @@
+# The bottom of a chain of layers: a small deny list.
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: base
+spec:
+  defaultAction: Allow
+  rules:
+    - name: no-debug
+      syscalls: [ptrace, process_vm_readv]
+      action: Errno
+      argError: EPERM
+
+    - name: no-mount
+      syscalls: [mount]
+      action: Errno
+      argError: EPERM
+
+    - name: no-modules
+      syscalls: [init_module, finit_module]
+      action: KillProcess

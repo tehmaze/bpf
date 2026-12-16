@@ -1,0 +1,17 @@
+# Extends mid, which extends base: three filters, and the drop of mid
+# applies to base. The errno of a call two layers deny is that of the
+# newest layer, this one.
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: top
+spec:
+  extends:
+    - path: mid.yaml
+      drop: [keyctl]
+  defaultAction: Allow
+  rules:
+    - name: mount-again
+      syscalls: [mount]
+      action: Errno
+      argError: EBUSY

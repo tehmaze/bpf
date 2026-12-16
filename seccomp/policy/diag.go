@@ -143,6 +143,27 @@ const (
 	// through socketcall or ipc, for a target that includes i386.
 	CodeMultiplexed = "SP1055"
 
+	// CodeExtends is an entry of spec.extends that names no usable policy:
+	// neither or both of builtin and path, an unknown baseline, a file that
+	// does not parse or holds more than one policy.
+	CodeExtends = "SP1060"
+
+	// CodeLayerCycle is a policy that extends itself, directly or through
+	// other layers.
+	CodeLayerCycle = "SP1061"
+
+	// CodeLayerArches is a layer whose target.architectures differ from
+	// those of the policy that extends it.
+	CodeLayerArches = "SP1062"
+
+	// CodeDropNoEffect is a drop of calls on which the layer already
+	// allows everything.
+	CodeDropNoEffect = "SP1063"
+
+	// CodeDigest is a digest that is malformed or does not match the
+	// content of the layer.
+	CodeDigest = "SP1064"
+
 	// CodeTetragon is a Tetragon spelling this language does not use.
 	CodeTetragon = "SP1030"
 
@@ -205,6 +226,16 @@ const (
 	// LockPersonality=, MemoryDenyWriteExecute=, RestrictSUIDSGID= or
 	// RestrictRealtime=.
 	CodeSystemdDirective = "SP2023"
+
+	// CodeLayerConflict is a rule of a policy whose verdict loses to a more
+	// restrictive one of a layer on some of its calls.
+	CodeLayerConflict = "SP2030"
+
+	// CodeDrop reports a drop: the layer abstains on those calls.
+	CodeDrop = "SP2031"
+
+	// CodeLayerDigest reports the content hash of a built-in layer.
+	CodeLayerDigest = "SP2032"
 
 	// CodeSystemdNative reports rules left out of a systemd drop-in because
 	// they are for architectures the machine of the unit does not run.

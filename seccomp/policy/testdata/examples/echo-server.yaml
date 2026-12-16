@@ -1,0 +1,42 @@
+# A TCP echo server, written as an allow list over the internet-facing-daemon
+# baseline. Each layer is a filter of its own: a call runs only if the
+# baseline and this list both allow it.
+#
+# Two things here show how layers combine:
+#   - the list allows @io-uring, which the baseline denies; the baseline
+#     wins, so the server falls back to epoll (lint reports the conflict);
+#   - the baseline denies the kernel key rings; this server keeps its TLS
+#     key in one (keyctl, add_key), so it drops @keyring from the baseline
+#     and allows the two calls it uses itself (lint reports the drop).
+# yaml-language-server: $schema=https://tehmaze.github.io/bpf/schema/seccomppolicy.v1alpha1.json
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: echo-server
+spec:
+  description: A TCP echo server over the internet-facing-daemon baseline.
+  extends:
+    - builtin: internet-facing-daemon
+      drop: ["@keyring"]
+  defaultAction: Errno
+  defaultArgError: EPERM
+  rules:
+    - name: serve
+      syscalls: ["@socket", "@epoll", "@poll", "@read", "@write", "@fd", "@eventfd"]
+      action: Allow
+
+    - name: runtime
+      syscalls: ["@memory", "@futex", "@signal", "@time", "@random", "@rlimit", "@process", "@identity", "@stat", "@open", "@sched"]
+      action: Allow
+
+    - name: startup
+      syscalls: [execve, prctl, arch_prctl, uname, ioctl, sysinfo]
+      action: Allow
+
+    - name: secrets
+      syscalls: [keyctl, add_key]
+      action: Allow
+
+    - name: io-uring
+      syscalls: ["@io-uring"]
+      action: Allow

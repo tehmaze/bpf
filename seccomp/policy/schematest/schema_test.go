@@ -154,6 +154,8 @@ var mustPass = []string{
 	"../testdata/examples/args.yaml",
 	"../testdata/tetragon/kept.yaml",
 	"../builtin/internet-facing-daemon.yaml",
+	"../testdata/examples/echo-server.yaml",
+	"../testdata/layers/top.yaml",
 }
 
 // mustFail are fixtures that break rules the schema states.
@@ -165,6 +167,7 @@ var mustFail = []string{
 	"../testdata/diag/actions.yaml",
 	"../testdata/diag/unsupported.yaml",
 	"../testdata/diag/args.yaml",
+	"../testdata/diag/layers.yaml",
 	"../testdata/tetragon/rejected.yaml",
 }
 
@@ -273,7 +276,12 @@ metadata: {name: x}
 		"matchArgs string op":      {`spec: {defaultAction: Allow, rules: [{syscalls: [read], action: Allow, matchArgs: [{index: 0, operator: Prefix, values: ["/tmp"]}]}]}`, false},
 		"matchArgs scalar values":  {`spec: {defaultAction: Allow, rules: [{syscalls: [read], action: Allow, matchArgs: [{index: 0, operator: Equal, values: 5}]}]}`, false},
 		"matchArgs no index":       {`spec: {defaultAction: Allow, rules: [{syscalls: [read], action: Allow, matchArgs: [{operator: Equal, values: [5]}]}]}`, false},
-		"extends not yet":          {`spec: {defaultAction: Allow, extends: []}`, false},
+		"extends":                  {`spec: {defaultAction: Allow, extends: [{builtin: internet-facing-daemon, drop: [ptrace, "@bpf"]}, {path: base.yaml, digest: "sha256:` + strings.Repeat("0a", 32) + `"}]}`, true},
+		"extends neither":          {`spec: {defaultAction: Allow, extends: [{drop: [ptrace]}]}`, false},
+		"extends both":             {`spec: {defaultAction: Allow, extends: [{builtin: x, path: y}]}`, false},
+		"extends digest":           {`spec: {defaultAction: Allow, extends: [{builtin: x, digest: "sha256:abc"}]}`, false},
+		"extends empty drop":       {`spec: {defaultAction: Allow, extends: [{builtin: x, drop: []}]}`, false},
+		"extends field":            {`spec: {defaultAction: Allow, extends: [{builtin: x, version: 2}]}`, false},
 		"groups":                   {`spec: {defaultAction: Allow, groups: {"@a": [read]}}`, true},
 		"group name":               {`spec: {defaultAction: Allow, groups: {"a": [read]}}`, false},
 		"target":                   {`spec: {defaultAction: Allow, target: {architectures: [x86_64], kernel: 5.10, actionFallback: Downgrade}}`, true},

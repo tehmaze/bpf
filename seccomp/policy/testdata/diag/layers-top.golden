@@ -1,0 +1,3 @@
+testdata/layers/top.yaml:9:3: info SP2007: effective target: architectures x86_64, x32, x86, aarch64, arm, riscv64, kernel latest, action fallback Error
+testdata/layers/top.yaml:9:3: warning SP2005: badArchAction is KillThread; KillProcess also stops the other threads of a process that switches ABI
+testdata/layers/top.yaml:11:14: warning SP2031: layer testdata/layers/mid.yaml abstains on keyctl: the other layers decide it

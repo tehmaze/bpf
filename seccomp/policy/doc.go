@@ -79,8 +79,19 @@
 // MemoryDenyWriteExecute=, RestrictSUIDSGID= or RestrictRealtime= install as
 // those directives.
 //
+// # Layers
+//
+// spec.extends lists layers: shipped baselines (builtin) and policy files
+// (path). A call gets the verdict the layers and the policy would give as
+// separate filters, installed in that order: the most restrictive class wins,
+// and between verdicts of one class the newest. drop makes a layer abstain on
+// some calls, and digest pins a layer's content hash. Compiled.Policy is the
+// stacked policy (seccomp.Stack), Compiled.CompileLayers gives one program
+// per layer, and Compiled.Manifest lists the layers, their hashes and the
+// verdicts per architecture.
+//
 // # What is not supported yet
 //
-// The fields extends and target.profile are reported as not yet supported
-// (code SP1006) instead of being ignored.
+// The field target.profile is reported as not yet supported (code SP1006)
+// instead of being ignored.
 package policy

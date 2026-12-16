@@ -1,0 +1,8 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: cycle-b
+spec:
+  extends:
+    - path: cycle-a.yaml
+  defaultAction: Allow

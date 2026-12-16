@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://tehmaze.github.io/bpf/schema/seccomppolicy.v1alpha1.json",
   "title": "SeccompPolicy v1alpha1",
-  "description": "A seccomp policy for github.com/tehmaze/bpf (package seccomp/policy). This release of the schema covers rules with matchArgs and without extends, which is rejected until it is supported. Fields are only ever added in backward-compatible ways.",
+  "description": "A seccomp policy for github.com/tehmaze/bpf (package seccomp/policy). This release of the schema covers rules with matchArgs and layers (extends). Fields are only ever added in backward-compatible ways.",
   "type": "object",
   "required": ["apiVersion", "kind", "metadata", "spec"],
   "additionalProperties": false,
@@ -60,6 +60,36 @@
         { "type": "string", "pattern": "^(0[xX][0-9a-fA-F]+|[0-9]+)$" }
       ]
     },
+    "layer": {
+      "description": "One policy to layer under this one: a shipped baseline or a policy file.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "builtin": {
+          "description": "The name of a shipped baseline, such as internet-facing-daemon.",
+          "type": "string",
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+        },
+        "path": {
+          "description": "A policy file with one document, relative to this file.",
+          "type": "string",
+          "minLength": 1
+        },
+        "drop": {
+          "description": "System calls the layer abstains on: its verdict for them counts as Allow, so the other layers decide.",
+          "$ref": "#/$defs/selectors"
+        },
+        "digest": {
+          "description": "The content hash the layer must have, as lint reports it; compilation fails when the layer changes.",
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "oneOf": [
+        { "required": ["builtin"] },
+        { "required": ["path"] }
+      ]
+    },
     "selectors": {
       "description": "System call names, @groups, @systemd:groups, and exclusions with a leading !. The first element must not be an exclusion.",
       "type": "array",
@@ -101,6 +131,11 @@
       "additionalProperties": false,
       "properties": {
         "description": { "type": "string" },
+        "extends": {
+          "description": "Policies layered under this one. Each layer is a filter of its own with its own default action: a call gets the most restrictive of the verdicts of the layers and this policy.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/layer" }
+        },
         "groupVersions": {
           "type": "object",
           "additionalProperties": false,

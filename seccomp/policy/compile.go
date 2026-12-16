@@ -48,7 +48,45 @@ type Compiled struct {
 	// Diags are the warnings and infos of Lint for the target.
 	Diags Diagnostics
 
+	// Layers are the policies of spec.extends, and those they extend in
+	// turn, in the order they are installed as separate filters: the
+	// layers of an entry before the entry, and every layer before the
+	// document. Policy stacks them with the rules of the document.
+	Layers []Layer
+
 	doc *Document
+
+	// own is the policy of the document without its layers.
+	own *seccomp.Policy
+
+	// parts are the layers and own, in the order they are installed, with
+	// the sources of their rules, their names and documents.
+	parts     []*seccomp.Policy
+	partSrc   [][]Source
+	partNames []string
+	partDocs  []*Document
+}
+
+// Layer is a policy a document extends, compiled for the target of the
+// document.
+type Layer struct {
+	// Name is BuiltinPrefix and the name of a shipped baseline, or the path
+	// of a policy file.
+	Name string
+
+	// Policy is metadata.name of the layer.
+	Policy string
+
+	// Digest is "sha256:" and the hex SHA-256 of the canonical expansion of
+	// the layer as written, before drops: see Digest.
+	Digest string
+
+	// Dropped are the system calls the layer abstains on, sorted.
+	Dropped []string
+
+	// Compiled is the layer compiled for the target, with an Allow rule
+	// for each dropped call.
+	Compiled *seccomp.Policy
 }
 
 // Source is the rule of a document that a compiled rule comes from.
@@ -57,11 +95,19 @@ type Source struct {
 	Rule string
 
 	// Index is the position of the rule in spec.rules, -1 for the default
-	// action.
+	// action and for a drop.
 	Index int
 
-	// Pos is where the rule is in the file.
+	// Pos is where the rule is in the file: for a drop, the entry of
+	// spec.extends that drops the call.
 	Pos Pos
+
+	// Layer is the Name of the layer the rule belongs to, "" for the
+	// document itself.
+	Layer string
+
+	// Drop is set for the Allow rule that stands for a dropped call.
+	Drop bool
 }
 
 // table is what the rules of the document decide for every system call that
@@ -96,6 +142,10 @@ type contrib struct {
 	action seccomp.Action
 	rule   int
 	alts   [][]seccomp.Cond
+
+	// src, when set, is the source of a contribution that no rule of the
+	// document makes: the Allow of a drop.
+	src *Source
 }
 
 type downgrade struct {
@@ -104,7 +154,12 @@ type downgrade struct {
 	from, to seccomp.Action
 }
 
-// Compile validates the document against the target t and compiles it.
+// Compile validates the document against the target t and compiles it. A
+// document with spec.extends is compiled with its layers: each layer, with
+// its drops, is a policy of its own, and seccomp.Stack merges them with the
+// rules of the document into one policy that gives every call the verdict
+// the kernel gives it with the layers installed as separate filters (see
+// Compiled.CompileLayers).
 func (d *Document) Compile(t Target) (*Compiled, error) {
 	c := d.check(t)
 	if err := c.diags.Err(); err != nil {
@@ -112,25 +167,18 @@ func (d *Document) Compile(t Target) (*Compiled, error) {
 	}
 
 	tab := c.tabulate()
-
-	p := &seccomp.Policy{
-		DefaultAction: tab.def,
-		Arches:        slices.Clone(c.t.arches),
-	}
-
-	if s := d.Spec.BadArchAction; s != "" {
-		act, _ := buildAction(s, "", false, "", false)
-		p.BadArchAction, _ = c.fall(act)
-	}
+	p, src := c.build(tab)
 
 	out := &Compiled{
 		Name:           d.Metadata.Name,
 		Policy:         p,
+		Sources:        src,
 		Arches:         p.Arches,
 		Kernel:         c.t.kernel,
 		Runtime:        d.Spec.Runtime,
 		SystemdRelease: c.t.systemd,
 		doc:            d,
+		own:            p,
 	}
 
 	out.Options = seccomp.CompileOptions{
@@ -145,15 +193,35 @@ func (d *Document) Compile(t Target) (*Compiled, error) {
 		out.Options.UnknownSyscallErrno = n
 	}
 
-	c.emit(tab, out)
-
 	if err := p.Validate(); err != nil {
 		return nil, fmt.Errorf("policy: %s: %w", d.Metadata.Name, err)
+	}
+
+	if len(c.layers) > 0 {
+		if err := c.stack(out); err != nil {
+			return nil, err
+		}
 	}
 
 	out.Diags = d.Lint(t)
 
 	return out, nil
+}
+
+// build makes the policy of the document alone from its table, with the
+// rule of the document behind each of its rules.
+func (c *checker) build(tab *table) (*seccomp.Policy, []Source) {
+	p := &seccomp.Policy{
+		DefaultAction: tab.def,
+		Arches:        slices.Clone(c.t.arches),
+	}
+
+	if s := c.doc.Spec.BadArchAction; s != "" {
+		act, _ := buildAction(s, "", false, "", false)
+		p.BadArchAction, _ = c.fall(act)
+	}
+
+	return p, c.emit(tab, p)
 }
 
 // fall applies the action fallback of the target to act. changed reports
@@ -326,11 +394,13 @@ func prune(list []contrib, def seccomp.Action) []contrib {
 	return out
 }
 
-// emit writes the rules of tab into out.Policy: for each call, the
-// contributions of the architectures that agree become one rule with an
-// Arches filter where they do not cover every architecture that has the
-// call.
-func (c *checker) emit(tab *table, out *Compiled) {
+// emit writes the rules of tab into p: for each call, the contributions of
+// the architectures that agree become one rule with an Arches filter where
+// they do not cover every architecture that has the call. It returns the
+// source of each rule.
+func (c *checker) emit(tab *table, p *seccomp.Policy) []Source {
+	var sources []Source
+
 	names := map[string]bool{}
 
 	for _, m := range tab.final {
@@ -343,6 +413,7 @@ func (c *checker) emit(tab *table, out *Compiled) {
 		action seccomp.Action
 		alts   [][]seccomp.Cond
 		rule   int
+		src    *Source
 		arches []seccomp.Arch
 	}
 
@@ -371,7 +442,7 @@ func (c *checker) emit(tab *table, out *Compiled) {
 				}
 
 				if g == nil {
-					g = &group{action: k.action, alts: k.alts, rule: k.rule}
+					g = &group{action: k.action, alts: k.alts, rule: k.rule, src: k.src}
 					groups = append(groups, g)
 				}
 
@@ -390,8 +461,14 @@ func (c *checker) emit(tab *table, out *Compiled) {
 		})
 
 		for _, g := range groups {
-			sr := &c.doc.Spec.Rules[g.rule]
-			src := Source{Rule: sr.Name, Index: g.rule, Pos: sr.pos}
+			var src Source
+
+			if g.src != nil {
+				src = *g.src
+			} else {
+				sr := &c.doc.Spec.Rules[g.rule]
+				src = Source{Rule: sr.Name, Index: g.rule, Pos: sr.pos}
+			}
 
 			alts := g.alts
 			if alts == nil {
@@ -404,11 +481,13 @@ func (c *checker) emit(tab *table, out *Compiled) {
 					rule.Arches = slices.Clone(g.arches)
 				}
 
-				out.Policy.Rules = append(out.Policy.Rules, rule)
-				out.Sources = append(out.Sources, src)
+				p.Rules = append(p.Rules, rule)
+				sources = append(sources, src)
 			}
 		}
 	}
+
+	return sources
 }
 
 // ErrPerArch is wrapped by the error OCI returns for a policy whose rules

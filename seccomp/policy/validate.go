@@ -45,6 +45,10 @@ type checker struct {
 	user map[string][]string
 
 	sdRelease int
+
+	// layers are the layers of spec.extends, flattened in the order they
+	// are installed.
+	layers []*layerRef
 }
 
 // diag adds a finding at the position of path, or of the nearest parent
@@ -123,6 +127,11 @@ func (f *File) Validate(t Target) Diagnostics {
 
 // check runs every validation and returns the checker with its findings.
 func (d *Document) check(t Target) *checker {
+	return d.checkWith(t, nil)
+}
+
+// checkWith is check for a document that is a layer of those in chain.
+func (d *Document) checkWith(t Target, chain []string) *checker {
 	c := &checker{doc: d, diags: slices.Clone(d.parseDiags)}
 
 	c.envelope()
@@ -133,8 +142,8 @@ func (d *Document) check(t Target) *checker {
 	c.rules()
 	c.runtime()
 
-	if len(d.Spec.Extends) > 0 {
-		c.diag(SeverityError, CodeUnsupported, "spec.extends", "", "extends is not supported yet")
+	if !c.diags.HasErrors() {
+		c.resolveLayers(t, chain)
 	}
 
 	sortDiags(c.diags)
@@ -639,11 +648,15 @@ func (c *checker) runtime() {
 	}
 }
 
-// sortDiags orders findings by position, keeping the order of those at the
-// same place.
+// sortDiags orders findings by file and position, keeping the order of
+// those at the same place.
 func sortDiags(ds Diagnostics) {
 	sort.SliceStable(ds, func(i, j int) bool {
 		a, b := ds[i].Pos, ds[j].Pos
+		if a.File != b.File {
+			return a.File < b.File
+		}
+
 		if a.Line != b.Line {
 			return a.Line < b.Line
 		}

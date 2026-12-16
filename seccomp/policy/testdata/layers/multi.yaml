@@ -1,0 +1,13 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: one
+spec:
+  defaultAction: Allow
+---
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: two
+spec:
+  defaultAction: Allow

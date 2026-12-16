@@ -36,6 +36,7 @@ var oracleCases = func() []oracleCase {
 			oracleCase{name: "baseline-" + a.String(), builtin: "internet-facing-daemon", target: abi},
 			oracleCase{name: "docker-default-" + a.String(), file: "testdata/docker-default.yaml", target: abi},
 			oracleCase{name: "args-" + a.String(), file: "testdata/examples/args.yaml", target: abi},
+			oracleCase{name: "echo-server-" + a.String(), file: "testdata/examples/echo-server.yaml", target: abi},
 		)
 	}
 

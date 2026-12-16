@@ -1,0 +1,15 @@
+# Extends base and drops ptrace from it.
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: mid
+spec:
+  extends:
+    - path: base.yaml
+      drop: [ptrace]
+  defaultAction: Allow
+  rules:
+    - name: no-keys
+      syscalls: [keyctl]
+      action: Errno
+      argError: EACCES

@@ -33,7 +33,8 @@ var sinceEnums = []struct {
 // moved past the tables (internal/since/gen.sh reads a fixed list of tags):
 // a helper, program, map or attach type that a kernel has and the tables do
 // not, or one the tables date after a release that already has it. The cure
-// is the since refresh (.github/workflows/since-refresh.yml).
+// is to append the new releases to internal/since/testdata/tags.txt (mksince
+// newtags lists them) and run internal/since/gen.sh.
 func TestSinceTablesCoverKernel(t *testing.T) {
 	raw, err := os.ReadFile("/sys/kernel/btf/vmlinux")
 	if errors.Is(err, fs.ErrNotExist) {

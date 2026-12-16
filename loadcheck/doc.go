@@ -139,8 +139,8 @@
 //   - that the since tables of the module know every helper, program type,
 //     map type and attach type in the uapi enums of the kernel's own BTF
 //     (/sys/kernel/btf/vmlinux), no later than the running release. A
-//     failure means the kernels have moved past the tables, which the since
-//     refresh fixes.
+//     failure means the kernels have moved past the tables: append the new
+//     releases to internal/since/testdata/tags.txt and run gen.sh.
 //
 // Each check appends a [Record], one JSON object per line, to the file named
 // by the LOADCHECK_RESULTS environment variable, so that a runner can combine

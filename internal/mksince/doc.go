@@ -24,7 +24,7 @@
 //
 // The newtags command reads the "git ls-remote --tags" output of the Linux
 // tree on standard input and prints the releases that come after the last
-// line of testdata/tags.txt, for the since refresh workflow to append.
+// line of testdata/tags.txt, the ones to append before running gen.sh.
 //
 //	git ls-remote --tags https://github.com/torvalds/linux.git | go run ../mksince newtags
 package main

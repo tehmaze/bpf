@@ -1,6 +1,6 @@
 # Mainline release tags the since tables are derived from, oldest first.
-# gen.sh fetches the sources of each, and mksince reads this list; the
-# since refresh (.github/workflows/since-refresh.yml) appends new releases.
+# gen.sh fetches the sources of each, and mksince reads this list. Append a
+# new release (mksince newtags lists them) and run gen.sh.
 v4.19
 v4.20
 v5.0

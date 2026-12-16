@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -344,4 +345,132 @@ func FuzzSPORoundTrip(f *testing.F) {
 		f.Add(b)
 	}
 	f.Fuzz(spoRoundTrip)
+}
+
+// TestSPOWritesZeroValue keeps value: 0 in the output: a condition against
+// zero, such as personality NotEqual PER_LINUX, must not lose its operand.
+func TestSPOWritesZeroValue(t *testing.T) {
+	p := &seccomp.Policy{
+		DefaultAction: seccomp.ActErrno(1),
+		Arches:        []seccomp.Arch{seccomp.ArchX86_64},
+		Rules: []seccomp.Rule{
+			{Syscall: "personality", Action: seccomp.ActAllow, Conds: []seccomp.Cond{{Arg: 0, Op: seccomp.OpNotEqual, Value: 0}}},
+		},
+	}
+
+	out, err := yamlprofile.MarshalSPO(p, "personality")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.Contains(string(out), "value: 0\n") {
+		t.Errorf("no value: 0 in\n%s", out)
+	}
+
+	if _, err := yamlprofile.ParseSPO(out, yamlprofile.SPOOptions{}); err != nil {
+		t.Errorf("parse: %v\n%s", err, out)
+	}
+}
+
+// onBasePolicies are a base profile and a policy that adds rules to it.
+func onBasePolicies() (base, p *seccomp.Policy) {
+	arches := []seccomp.Arch{seccomp.ArchX86_64}
+	base = &seccomp.Policy{
+		DefaultAction: seccomp.ActErrno(1),
+		Arches:        arches,
+		Rules: []seccomp.Rule{
+			{Syscall: "read", Action: seccomp.ActAllow},
+			{Syscall: "write", Action: seccomp.ActAllow},
+			{Syscall: "exit_group", Action: seccomp.ActAllow},
+		},
+	}
+	p = &seccomp.Policy{
+		DefaultAction: seccomp.ActErrno(1),
+		Arches:        arches,
+		Rules: append(slices.Clone(base.Rules),
+			seccomp.Rule{Syscall: "openat", Action: seccomp.ActAllow},
+			seccomp.Rule{Syscall: "socket", Action: seccomp.ActAllow, Conds: []seccomp.Cond{{Arg: 0, Op: seccomp.OpEqual, Value: 1}}},
+		),
+	}
+
+	return base, p
+}
+
+func TestMarshalOnBase(t *testing.T) {
+	base, p := onBasePolicies()
+
+	baseYAML, err := yamlprofile.MarshalSPO(base, "base")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	out, err := (&yamlprofile.SPOProfile{Name: "app", Policy: p}).MarshalOnBase("base", base)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	text := string(out)
+	if !strings.Contains(text, "baseProfileName: base\n") {
+		t.Errorf("no baseProfileName:\n%s", text)
+	}
+
+	if strings.Contains(text, "- read") || strings.Contains(text, "- write") || !strings.Contains(text, "- openat") {
+		t.Errorf("not only the rules beyond the base:\n%s", text)
+	}
+
+	// The operator's merge of the output gives the policy.
+	got, err := yamlprofile.ParseSPO(out, yamlprofile.SPOOptions{
+		Resolve: func(name string) ([]byte, error) {
+			if name != "base" {
+				return nil, errors.New("unknown base " + name)
+			}
+
+			return baseYAML, nil
+		},
+	})
+	if err != nil {
+		t.Fatalf("parse: %v\n%s", err, text)
+	}
+
+	for _, name := range []string{"read", "write", "exit_group", "openat", "socket", "ptrace", "mount"} {
+		nr, _ := seccomp.ArchX86_64.Syscall(name)
+
+		for _, a0 := range []uint64{0, 1, 2} {
+			d := &seccomp.Data{NR: nr, Arch: seccomp.ArchX86_64.AuditArch(), Args: [6]uint64{a0}}
+			if want, have := p.Evaluate(seccomp.ArchX86_64, d), got.Policy.Evaluate(seccomp.ArchX86_64, d); want != have {
+				t.Errorf("%s(%d): policy %v, merged %v", name, a0, want, have)
+			}
+		}
+	}
+}
+
+func TestMarshalOnBaseRefusals(t *testing.T) {
+	base, p := onBasePolicies()
+
+	// A policy that denies what its base allows is not the base plus rules.
+	denies := *p
+	denies.Rules = slices.DeleteFunc(slices.Clone(p.Rules), func(r seccomp.Rule) bool { return r.Syscall == "write" })
+
+	_, err := (&yamlprofile.SPOProfile{Name: "app", Policy: &denies}).MarshalOnBase("base", base)
+	if !errors.Is(err, yamlprofile.ErrNotOnBase) {
+		t.Errorf("a policy that denies what the base allows: %v", err)
+	}
+
+	if _, err := (&yamlprofile.SPOProfile{Name: "app", Policy: p}).MarshalOnBase("Not_A_Name", base); err == nil {
+		t.Error("a bad base name is accepted")
+	}
+
+	if _, err := (&yamlprofile.SPOProfile{Name: "app", Policy: p}).MarshalOnBase("oci://registry.example/base:1", base); err != nil {
+		t.Errorf("oci reference: %v", err)
+	}
+}
+
+// The resource has no field for the errno of the default action.
+func TestSPODefaultErrnoRefusal(t *testing.T) {
+	p := &seccomp.Policy{DefaultAction: seccomp.ActErrno(13), Arches: []seccomp.Arch{seccomp.ArchX86_64}}
+
+	_, err := yamlprofile.MarshalSPO(p, "x")
+	if !errors.Is(err, seccomp.ErrNotRepresentable) || !strings.Contains(err.Error(), "has no defaultErrnoRet field") {
+		t.Errorf("%v", err)
+	}
 }

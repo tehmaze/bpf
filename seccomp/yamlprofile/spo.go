@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
+	"strings"
 
 	"go.yaml.in/yaml/v3"
 
@@ -473,6 +475,7 @@ type spoMeta struct {
 }
 
 type spoSpec struct {
+	BaseProfileName  string       `yaml:"baseProfileName,omitempty"`
 	DefaultAction    string       `yaml:"defaultAction"`
 	Architectures    []string     `yaml:"architectures,omitempty"`
 	ListenerPath     string       `yaml:"listenerPath,omitempty"`
@@ -490,13 +493,14 @@ type spoSyscall struct {
 
 type spoArg struct {
 	Index    uint   `yaml:"index"`
-	Value    uint64 `yaml:"value,omitempty"`
+	Value    uint64 `yaml:"value"`
 	ValueTwo uint64 `yaml:"valueTwo,omitempty"`
 	Op       string `yaml:"op"`
 }
 
 // Marshal renders the profile as the YAML of a SeccompProfile resource,
-// with Policy flattened: base profile names are not written.
+// with Policy flattened: base profile names are not written. See
+// [SPOProfile.MarshalOnBase] for a profile that names its base.
 //
 // The resource is the OCI seccomp object with a few limits, and Marshal
 // fails with an error wrapping [seccomp.ErrNotRepresentable] where Policy
@@ -510,6 +514,10 @@ type spoArg struct {
 // Kubernetes object name; a ListenerPath or ListenerMetadata is written
 // as given.
 func (s *SPOProfile) Marshal() ([]byte, error) {
+	return s.marshal("")
+}
+
+func (s *SPOProfile) marshal(baseName string) ([]byte, error) {
 	if s.Policy == nil {
 		return nil, errors.New("yamlprofile: SPOProfile has no Policy")
 	}
@@ -524,8 +532,11 @@ func (s *SPOProfile) Marshal() ([]byte, error) {
 	case seccomp.ActNotify:
 		return nil, notRep("SCMP_ACT_NOTIFY cannot be the default action of a SeccompProfile")
 	case seccomp.ActErrnoBase:
+		// SeccompProfileSpec of security-profiles-operator v1.1.3
+		// (api/seccompprofile/v1) has no counterpart of the OCI
+		// defaultErrnoRet, and none has been added since.
 		if p.DefaultAction.Data() != 1 {
-			return nil, notRep("the default action ERRNO(%d): the resource has no defaultErrnoRet, so only EPERM", p.DefaultAction.Data())
+			return nil, notRep("the default action ERRNO(%d): the SeccompProfile resource (security-profiles-operator v1.1.3, api v1) has no defaultErrnoRet field, so the default errno can only be EPERM", p.DefaultAction.Data())
 		}
 	}
 	raw, err := p.MarshalOCI()
@@ -541,6 +552,7 @@ func (s *SPOProfile) Marshal() ([]byte, error) {
 		Kind:       spoKind,
 		Metadata:   spoMeta{Name: s.Name, Namespace: s.Namespace},
 		Spec: spoSpec{
+			BaseProfileName:  baseName,
 			DefaultAction:    oci.DefaultAction,
 			Architectures:    oci.Architectures,
 			ListenerPath:     s.ListenerPath,
@@ -582,4 +594,104 @@ func encodeYAML(v any) ([]byte, error) {
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+// ErrNotOnBase is wrapped by the error [SPOProfile.MarshalOnBase] returns for
+// a policy that is not its base with rules added.
+var ErrNotOnBase = errors.New("yamlprofile: the policy is not the base profile with rules added")
+
+// MarshalOnBase renders the profile as a SeccompProfile that names the base
+// profile baseName (spec.baseProfileName, field of security-profiles-operator
+// v1.1.3, api/seccompprofile/v1) and lists only the rules the base does not
+// have. base is the policy of that profile, of which only the rules count:
+// the operator takes the default action and the architectures from the
+// profile alone.
+//
+// The operator merges a base by union, where the less restrictive action
+// decides, so a profile cannot take away what its base allows. The encoder
+// writes the rules of Policy that base lacks and checks the result: the
+// union of the base and the written rules, as [ParseSPO] reads it, must give
+// every system call the verdict Policy gives it. A Policy for which that
+// fails, such as one that denies what the base allows, is refused with an
+// error wrapping [ErrNotOnBase]. The limits of [SPOProfile.Marshal] apply to
+// the rules written. baseName is an object name or an "oci://" reference.
+func (s *SPOProfile) MarshalOnBase(baseName string, base *seccomp.Policy) ([]byte, error) {
+	if s.Policy == nil || base == nil {
+		return nil, errors.New("yamlprofile: MarshalOnBase needs a Policy and a base policy")
+	}
+	if !strings.HasPrefix(baseName, "oci://") && (len(baseName) > 253 || !dnsSubdomain.MatchString(baseName)) {
+		return nil, fmt.Errorf("yamlprofile: %q is not a Kubernetes object name or an oci:// reference", baseName)
+	}
+
+	have := map[string]bool{}
+	for _, r := range base.Rules {
+		have[ruleKey(r)] = true
+	}
+	delta := *s.Policy
+	delta.Rules = nil
+	for _, r := range s.Policy.Rules {
+		if !have[ruleKey(r)] {
+			delta.Rules = append(delta.Rules, r)
+		}
+	}
+
+	merged, err := union(base.Rules, delta.Rules)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrNotOnBase, err)
+	}
+	got := *s.Policy
+	got.Rules = merged
+	if call, arch, ok := firstDifference(s.Policy, &got); ok {
+		return nil, fmt.Errorf("%w: with the base %q the operator's union gives %s on %v a verdict other than the policy's; a profile cannot deny what its base allows", ErrNotOnBase, baseName, call, arch)
+	}
+
+	own := *s
+	own.Policy = &delta
+
+	return own.marshal(baseName)
+}
+
+func ruleKey(r seccomp.Rule) string {
+	return fmt.Sprintf("%s|%v|%v|%v", r.Syscall, r.Action, r.Conds, r.Arches)
+}
+
+// firstDifference finds a system call that a and b, with the same
+// architectures, give different verdicts on some arguments: the values the
+// conditions of either name and their neighbours, in each argument.
+func firstDifference(a, b *seccomp.Policy) (call string, arch seccomp.Arch, differs bool) {
+	vals := map[uint64]bool{0: true, ^uint64(0): true}
+	names := map[string]bool{}
+	for _, p := range []*seccomp.Policy{a, b} {
+		for _, r := range p.Rules {
+			names[r.Syscall] = true
+			for _, c := range r.Conds {
+				for _, v := range []uint64{c.Value, c.ValueTwo} {
+					vals[v], vals[v+1], vals[v-1] = true, true, true
+				}
+			}
+		}
+	}
+	for _, ar := range a.Arches {
+		for _, name := range slices.Sorted(maps.Keys(names)) {
+			nr, ok := ar.Syscall(name)
+			if !ok {
+				continue
+			}
+			for v := range vals {
+				for k := -1; k < 6; k++ {
+					var args [6]uint64
+					for i := range args {
+						if k < 0 || i == k {
+							args[i] = v
+						}
+					}
+					d := seccomp.Data{NR: nr, Arch: ar.AuditArch(), Args: args}
+					if a.Evaluate(ar, &d) != b.Evaluate(ar, &d) {
+						return name, ar, true
+					}
+				}
+			}
+		}
+	}
+	return "", 0, false
 }

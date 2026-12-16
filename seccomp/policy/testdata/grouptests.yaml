@@ -19,8 +19,9 @@
 # the filter (a mount without CAP_SYS_ADMIN is EPERM either way). So every
 # blocks entry also runs WITHOUT the filter (seccomp=unconfined), with the
 # same capabilities, and the control must either succeed (control: ok, the
-# default) or fail differently (control: fails, with control_output the text
-# of the other failure). The filter run must fail with the text in output,
+# default), fail differently (control: fails, with control_output the text
+# of the other failure), or either of the two when the result depends on the
+# kernel's configuration (control: differs: anything but the filter's output). The filter run must fail with the text in output,
 # and with the exit status in exit (nonzero by default).
 #
 # CAPABILITIES. A container starts with Docker's default capabilities. An
@@ -370,6 +371,9 @@ groups:
         image: alpine
         cmd: [mount, -t, tmpfs, none, /mnt]
         caps: [SYS_ADMIN]
+        # Docker's AppArmor profile (Ubuntu hosts) denies mount before seccomp
+        # is asked, so the control would fail for the wrong reason.
+        security_opt: [apparmor=unconfined]
         output: "permission denied"
 
     allows:
@@ -406,8 +410,8 @@ groups:
         image: alpine
         cmd: [/scall, get_mempolicy, "null", "null", "0", "0", "0"]
         output: "get_mempolicy: EPERM"
-        control: fails
-        control_output: "get_mempolicy: E"
+        # ENOSYS on kernels without NUMA support, success on the others.
+        control: differs
 
   obsolete:
     # nfsservctl is the obsolete call that aarch64 still has a number for; the
@@ -607,8 +611,7 @@ groups:
         image: alpine
         cmd: [/scall, userfaultfd, "1"]
         output: "userfaultfd: EPERM"
-        control: fails
-        control_output: "userfaultfd: E"
+        control: differs
 
   write:
     common: false

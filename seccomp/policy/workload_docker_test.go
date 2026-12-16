@@ -109,6 +109,10 @@ func TestDockerWorkloads(t *testing.T) {
 				t.Fatal(err)
 			}
 
+			// Pull first: docker run -d prints the pull progress before the
+			// container ID, and the ID is read from its output.
+			docker2(t, "pull", "--quiet", m.Docker.Image)
+
 			for _, run := range []struct{ name, profile, seccomp string }{
 				{"control", "unconfined", "0"},
 				{"filtered", profile, "2"},

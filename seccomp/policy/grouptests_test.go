@@ -51,10 +51,17 @@ type gtCase struct {
 	// Output is a substring of the combined output that the run must have.
 	Output string `yaml:"output"`
 
-	// Control is "ok" (the default: the run without the filter succeeds) or
-	// "fails" (it fails, with ControlOutput in its output).
+	// Control is "ok" (the default: the run without the filter succeeds),
+	// "fails" (it fails, with ControlOutput in its output) or "differs" (it
+	// succeeds or fails, but without Output: for calls whose result depends
+	// on the kernel's configuration, such as NUMA or userfaultfd).
 	Control       string `yaml:"control"`
 	ControlOutput string `yaml:"control_output"`
+
+	// SecurityOpt are extra docker --security-opt values for both runs, such
+	// as apparmor=unconfined where the host's AppArmor profile would deny the
+	// call before seccomp sees it.
+	SecurityOpt []string `yaml:"security_opt"`
 
 	// Timeout is how long the command may take, 20s by default.
 	Timeout string `yaml:"timeout"`
@@ -155,7 +162,7 @@ func TestGroupTestsCoverage(t *testing.T) {
 			t.Errorf("%s: control: fails needs control_output", where)
 		}
 
-		if block && c.Control != "" && c.Control != "ok" && c.Control != "fails" {
+		if block && c.Control != "" && c.Control != "ok" && c.Control != "fails" && c.Control != "differs" {
 			t.Errorf("%s: control %q", where, c.Control)
 		}
 

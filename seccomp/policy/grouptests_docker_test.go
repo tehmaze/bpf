@@ -143,6 +143,10 @@ func runContainer(t testing.TB, profile, image, scall string, c gtCase) runResul
 	name := fmt.Sprintf("bpfgt-%d-%d", os.Getpid(), runCounter.Add(1))
 	args := []string{"run", "--rm", "--name", name, "--network", "none", "--security-opt", "seccomp=" + profile}
 
+	for _, o := range c.SecurityOpt {
+		args = append(args, "--security-opt", o)
+	}
+
 	for _, cp := range c.Caps {
 		args = append(args, "--cap-add", cp)
 	}
@@ -266,6 +270,10 @@ func TestDockerGroups(t *testing.T) {
 						case "fails":
 							if ctl.exit == 0 || ctl.timedOut || !strings.Contains(ctl.output, c.ControlOutput) {
 								t.Errorf("control without the filter: exit %d, want a failure with %q\n%s", ctl.exit, c.ControlOutput, ctl.output)
+							}
+						case "differs":
+							if ctl.timedOut || strings.Contains(ctl.output, c.Output) {
+								t.Errorf("control without the filter: exit %d, want success or a failure without %q\n%s", ctl.exit, c.Output, ctl.output)
 							}
 						default:
 							if ctl.exit != 0 || ctl.timedOut {

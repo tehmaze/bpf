@@ -22,15 +22,13 @@ refuse the call. It takes about five minutes.
 
 ## Install bpf-seccomp
 
-Build the command from a checkout of the repository:
-
 ```bash
-git clone https://github.com/tehmaze/bpf.git
-cd bpf
-go install ./cmd/bpf-seccomp
+go install github.com/tehmaze/bpf/cmd/bpf-seccomp@latest
 ```
 
-The binary lands in `$(go env GOPATH)/bin`. Run `bpf-seccomp help` to check
+The module has no tagged release yet, so `@latest` is the newest commit of the
+main branch. For a build you can repeat, such as in CI, name a commit instead
+of `latest`. The binary lands in `$(go env GOPATH)/bin`. Run `bpf-seccomp help` to check
 that it is on your `PATH`.
 
 ## Write a policy

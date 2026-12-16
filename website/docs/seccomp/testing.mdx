@@ -13,8 +13,7 @@ import Review from '@site/examples/maintaining/review.txt?raw';
 
 A policy can be wrong in three ways: the document is invalid, the filter
 decides a call differently than you meant, or the filter breaks the program it
-protects. This page covers a check for each, and the CI job that runs them on
-every change.
+protects. Each has its own check, and a CI job runs them on every change.
 
 ## Check the document in CI
 
@@ -177,7 +176,7 @@ the groups plus the nginx workload. The first run pulls the pinned Alpine
 and nginx images and builds a small image with `strace`. The systemd part
 pulls Debian and Fedora images, installs nginx in them and runs each as a
 privileged container with systemd as init, so run it on a machine where that
-is acceptable; the systemd part was not run for this documentation. In the repository's CI the job
+is acceptable. In the repository's CI the job
 `builtin-tests` runs the suites when a group, a baseline or the test data
 changes, with a 45 minute timeout.
 

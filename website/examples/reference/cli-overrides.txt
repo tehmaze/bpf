@@ -6,7 +6,7 @@ $ bpf-seccomp validate -builtin internet-facing-daemon use-baseline.yaml
 bpf-seccomp: give a file or -builtin, not both
 [exit 2]
 $ bpf-seccomp validate -builtin no-such-baseline
-bpf-seccomp: policy: unknown baseline "no-such-baseline" (known: internet-facing-daemon)
+bpf-seccomp: policy: unknown baseline "no-such-baseline" (known: internet-facing-daemon, ssh-shell-development, ssh-shell-production, ssh-shell-staging)
 [exit 2]
 $ bpf-seccomp lint -builtin internet-facing-daemon | grep -E 'SP2007'
 builtin:internet-facing-daemon:77:3: info SP2007: effective target: architectures x86_64, x32, x86, aarch64, arm, riscv64, kernel latest, action fallback Error

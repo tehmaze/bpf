@@ -1,0 +1,9 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: use-ssh-shell-development
+spec:
+  description: The ssh-shell-development baseline, unchanged.
+  extends:
+    - builtin: ssh-shell-development
+  defaultAction: Allow

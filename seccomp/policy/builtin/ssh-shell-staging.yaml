@@ -17,6 +17,11 @@
 # production rule serves, with that rule's relation to them: the drop is an
 # exception to them on these calls.
 #
+# What alternatives are available. The debuggers work in the session;
+# bpftrace runs with sudo systemd-run --pty or on a development host. For
+# what production still denies, the alternatives in the header of ssh-shell-
+# production.yaml apply.
+#
 # Framework versions, the latest releases on 2026-12-16:
 #
 #   MITRE ATT&CK Enterprise  v20.1

@@ -167,6 +167,38 @@ way to debug on a production host, and sudo and the journal record it.
   For the same reason a container that runs sshd under this profile must not
   set `no-new-privileges`.
 
+### What alternatives are available
+
+Most denied tasks have a way that does not need the call in the session:
+systemd or another daemon does the work outside the filter, and the journal
+records it. `sudo systemd-run --pty COMMAND` runs any command outside the
+filter, as a transient unit that sudo and the journal log; use it as the break
+glass for the rest.
+
+| Denied in the session | What to use instead |
+|---|---|
+| `modprobe`, `insmod` | A file in `/etc/modules-load.d/` and `sudo systemctl restart systemd-modules-load`; udev loads drivers for new hardware on its own. |
+| `kexec -l`, `kexec -e` | `sudo systemctl kexec`, which PID 1 carries out. |
+| `reboot -f`, `poweroff -f` | `sudo systemctl reboot` and `sudo systemctl poweroff` (`sudo reboot` goes through systemctl already). |
+| `mount`, `umount` | `sudo systemd-mount SOURCE DIR` and `sudo systemd-umount DIR` for a one-off mount, for example to test an NFS export; `sudo systemctl start` or `stop` on mount units from `/etc/fstab` or `*.mount` files to fail over storage. |
+| `swapon`, `swapoff` | `sudo systemctl start` or `stop` on the swap unit, such as `dev-sdb2.swap`, or on `swap.target`. |
+| `date -s`, `hwclock --systohc` | `sudo timedatectl set-time`, `timedatectl set-ntp`, or `chronyc makestep` to make chronyd step the clock. |
+| `hostname NAME` | `sudo hostnamectl hostname NAME` (`set-hostname` before systemd 249). |
+| `accton` | The accounting service of the distribution: `sudo systemctl start acct` on Debian and Ubuntu, `psacct` on Fedora and RHEL. |
+| `dmesg -C`, `dmesg -n` | Reading works: `dmesg` reads `/dev/kmsg`, and `journalctl -k` shows the kernel log. To clear the buffer or set the console level, `sudo systemd-run dmesg -C`. |
+| `gdb -p`, `strace -p`, `perf`, `gcore` | `sudo systemd-run --pty gdb -p PID` and so on; `coredumpctl` for the dumps that systemd-coredump keeps of crashed programs; or a staging host. |
+| `bpftrace`, `bpftool prog load`, bcc tools | `sudo systemd-run --pty bpftrace ...`, or a development host. |
+| io_uring | Nothing to do: liburing, and the runtimes that try io_uring, fall back to ordinary calls. |
+| `migratepages`, `move_pages` | `numactl --membind` and `--cpunodebind` for programs started in the session; `sudo systemd-run migratepages PID FROM TO` for others. |
+| `nsenter`, `ip netns exec`, `unshare` | `sudo systemd-run --pty nsenter -t PID -a`; `docker exec` and `machinectl shell`, which their daemons carry out. |
+| `tcpdump`, other packet capture | `sudo systemd-run --pty tcpdump -i IFACE`. `ping` keeps working through ICMP datagram sockets. |
+| `setarch -R` | `sudo systemd-run --pty setarch -R COMMAND`. |
+| `clone3` | Nothing to do: glibc, musl and Go fall back to `clone`. |
+
+Port I/O, PCI configuration space, `modify_ldt`, `vm86`, `vhangup` and the
+obsolete calls have no alternative in a session; programs that need them run
+as services of their own.
+
 ### Usage
 
 ```sh
@@ -207,6 +239,13 @@ warning. The kernel still limits the debuggers: with
 any process. gdb cannot turn address randomization off for the program it
 starts, because the personality stays locked; it warns and goes on.
 
+### What alternatives are available
+
+The debuggers work in the session. For everything else production denies,
+the alternatives of
+[`ssh-shell-production`](#what-alternatives-are-available) apply: `bpftrace`
+and the bcc tools run with `sudo systemd-run --pty`, or on a development host.
+
 ### Usage
 
 ```sh
@@ -238,6 +277,14 @@ mount and namespace rules and the socket families of production apply
 unchanged, so rootless containers and packet capture do not work in a session.
 Loading most eBPF programs still needs `CAP_BPF` or `CAP_SYS_ADMIN`, so in
 practice only `sudo` loads them.
+
+### What alternatives are available
+
+The debuggers and eBPF tools work in the session. For everything else
+production denies, the alternatives of
+[`ssh-shell-production`](#what-alternatives-are-available) apply. Containers
+that need namespaces or mounts run through a daemon, such as `docker run`,
+whose containers do not inherit the session's filter.
 
 ### Usage
 

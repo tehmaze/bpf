@@ -20,6 +20,11 @@
 # production rule serves, with that rule's relation to them: the drop is an
 # exception to them on these calls.
 #
+# What alternatives are available. The debuggers and eBPF tools work in the
+# session; containers that need namespaces or mounts run through a daemon
+# such as dockerd. For what production still denies, the alternatives in the
+# header of ssh-shell-production.yaml apply.
+#
 # Framework versions, the latest releases on 2026-12-16:
 #
 #   MITRE ATT&CK Enterprise  v20.1

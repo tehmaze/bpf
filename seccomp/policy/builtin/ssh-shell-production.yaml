@@ -39,6 +39,31 @@
 # comment. Each reference is an ID, a short title and the relation of the
 # rule to it.
 #
+# What alternatives are available. Most denied tasks have a way through
+# systemd or another daemon, which runs outside the filter and is recorded in
+# the journal:
+#
+#   kernel modules    a file in /etc/modules-load.d and systemctl restart
+#                     systemd-modules-load; udev loads drivers on its own
+#   kexec, reboot -f  systemctl kexec, systemctl reboot
+#   mount, umount     systemd-mount and systemd-umount, or systemctl start
+#                     and stop on mount units, to test an NFS export or
+#                     fail over storage
+#   swapon, swapoff   systemctl start and stop on the swap unit
+#   date -s           timedatectl set-time, chronyc makestep
+#   hostname          hostnamectl hostname
+#   accton            systemctl start acct (psacct on Fedora and RHEL)
+#   dmesg -C          dmesg and journalctl -k read the log; systemd-run
+#                     dmesg -C clears it
+#   gdb -p, perf      coredumpctl for crash dumps, or a staging host
+#   bpftrace          a development host
+#   nsenter           docker exec, machinectl shell
+#   io_uring, clone3  nothing to do: callers fall back on their own
+#
+# For the rest, sudo systemd-run --pty COMMAND runs a command outside the
+# filter as a transient unit that sudo and the journal log. docs/baselines.md
+# has the full table.
+#
 # Framework versions, the latest releases on 2026-12-16:
 #
 #   MITRE ATT&CK Enterprise  v20.1

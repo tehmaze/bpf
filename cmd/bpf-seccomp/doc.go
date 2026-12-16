@@ -6,7 +6,7 @@
 //
 //	bpf-seccomp validate [flags] FILE...
 //	bpf-seccomp lint     [flags] FILE...
-//	bpf-seccomp compile  -to oci|docker|bpf|systemd [flags] FILE
+//	bpf-seccomp compile  -to oci|docker|spo|bpf|systemd [flags] FILE
 //	bpf-seccomp groups   [NAME]
 //
 // FILE is a policy file, or "-" for standard input. In place of a file,
@@ -17,18 +17,46 @@
 // 5.10, Error or Downgrade for an action the kernel lacks, and the systemd
 // release that reads a drop-in.
 //
-// validate prints the errors of each file with file:line:column and a stable
-// code, and exits 1 if there are any. lint prints the warnings and infos
-// besides. compile writes OCI seccomp JSON, Docker profile JSON, or the raw
-// classic BPF program (struct sock_filter records, little endian) or a
-// systemd drop-in to standard output or to -o. The drop-in takes -native
-// (the machine of the unit), -groups (compress into @groups), -lossy strict
-// (write stricter verdicts for what systemd cannot express) and -no-reset.
+// A diagnostic is printed as FILE:LINE:COL: error SPxxxx: message, or as
+// FILE: error SPxxxx: message when it has no position. A file that is not
+// YAML is reported the same way. An invalid -arch or -kernel is a usage
+// error that names the flag.
+//
+// validate prints the errors of each file and exits 1 if there are any. lint
+// prints the warnings and infos besides. compile writes OCI seccomp JSON,
+// Docker profile JSON, a Security Profiles Operator SeccompProfile (YAML),
+// the raw classic BPF program (struct sock_filter records, little endian) or
+// a systemd drop-in to standard output or to -o; the text formats end with a
+// newline. Only raw BPF output reports SP2005, for a badArchAction of
+// KillThread, written or by default: KillProcess is the better choice there,
+// and the other formats cannot express it.
+//
+// The SeccompProfile takes -spo-name (metadata.name, by default the name of
+// the policy) and -spo-namespace. -spo-base NAME writes spec.baseProfileName
+// and only the rules beyond the shipped baseline NAME, and fails when the
+// policy is not that baseline with rules added, because the operator merges a
+// base by union. The resource has no field for a default errno other than
+// EPERM, so the encoder refuses one. It has no rules per architecture, so a
+// policy whose rules differ between architectures compiles to it for one
+// architecture only, as for OCI.
+//
+// The drop-in takes -native (the machine of the unit: the policy is cut to
+// the architectures of that machine's family), -groups (compress into
+// @groups), -lossy strict (write stricter verdicts for what systemd cannot
+// express) and -no-reset. It writes SystemCallArchitectures=native when the
+// policy has one architecture, SystemCallArchitectures= with the names of
+// the architectures when it has some but not all of the family of the
+// machine, and only the empty reset assignment when it has the whole family.
+// A badArchAction of KillProcess is refused (SP1040), whichever
+// architectures the policy has.
+//
 // -manifest FILE also writes a JSON manifest: the compiler, every layer with
 // its content hash and drops, and the system calls of every verdict per
-// architecture. For the BPF program, -no-optimize skips the optimizer and
-// writes the program as the compiler lays it out. groups lists the built-in
-// groups, or the system calls of one.
+// architecture. The compiler is the module version for a release, and
+// "bpf-seccomp (devel)" for any other build. For the BPF program,
+// -no-optimize skips the optimizer and writes the program as the compiler
+// lays it out; with another format it is a usage error. groups lists the
+// built-in groups, or the system calls of one.
 //
 // The exit status is 0 on success, 1 when a policy has errors or cannot be
 // written in the chosen format, and 2 for a usage error.

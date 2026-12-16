@@ -13,6 +13,7 @@ import (
 	"github.com/tehmaze/bpf/cbpf"
 	"github.com/tehmaze/bpf/seccomp"
 	"github.com/tehmaze/bpf/seccomp/policy"
+	"github.com/tehmaze/bpf/seccomp/yamlprofile"
 )
 
 const good = `apiVersion: seccomp.tehmaze.github.io/v1alpha1
@@ -80,8 +81,16 @@ func TestValidate(t *testing.T) {
 		t.Errorf("bad stdin: %d %q", code, out)
 	}
 
-	if code, _, errs := exec(t, "", "validate", "-arch", "vax", ok); code != exitError || errs != "" {
-		t.Errorf("bad -arch: %d %q", code, errs)
+	if code, out, errs := exec(t, "", "validate", "-arch", "vax", ok); code != exitUsage || out != "" || !strings.HasPrefix(errs, "bpf-seccomp: -arch: unknown architecture \"vax\"") {
+		t.Errorf("bad -arch: %d %q %q", code, out, errs)
+	}
+
+	if code, _, errs := exec(t, "", "validate", "-kernel", "x.y", ok); code != exitUsage || !strings.HasPrefix(errs, "bpf-seccomp: -kernel: ") {
+		t.Errorf("bad -kernel: %d %q", code, errs)
+	}
+
+	if code, _, errs := exec(t, "", "validate", "-kernel", "4.4", ok); code != exitUsage || !strings.Contains(errs, "-kernel: kernel \"4.4\" is older than 4.19") {
+		t.Errorf("-kernel below the minimum: %d %q", code, errs)
 	}
 
 	if code, out, _ := exec(t, "", "validate", "-builtin", "internet-facing-daemon"); code != exitOK || out != "" {
@@ -91,7 +100,7 @@ func TestValidate(t *testing.T) {
 
 func TestLint(t *testing.T) {
 	code, out, _ := exec(t, "", "lint", write(t, "ok.yaml", good))
-	if code != exitOK || !strings.Contains(out, "info SP2007") || !strings.Contains(out, "warning SP2005") {
+	if code != exitOK || !strings.Contains(out, "info SP2007") || strings.Contains(out, "SP2005") {
 		t.Errorf("lint: %d %q", code, out)
 	}
 }
@@ -227,9 +236,11 @@ func TestUsage(t *testing.T) {
 		t.Errorf("help: %d", code)
 	}
 
-	// A file with a syntax error is reported with its line and no stack.
-	if code, _, errs := exec(t, "", "validate", write(t, "syntax.yaml", "a: [1\n")); code != exitUsage || !strings.Contains(errs, "syntax.yaml") {
-		t.Errorf("syntax: %d %q", code, errs)
+	// A file with a syntax error is a diagnostic like any other: file, line,
+	// column, code, and the exit status of a policy with errors.
+	code, out, errs := exec(t, "", "validate", write(t, "syntax.yaml", "a: [1\n"))
+	if code != exitError || errs != "" || !strings.Contains(out, "syntax.yaml:1:1: error SP1001: ") || strings.HasPrefix(out, "bpf-seccomp:") {
+		t.Errorf("syntax: %d %q %q", code, out, errs)
 	}
 }
 
@@ -324,5 +335,206 @@ func TestCompileNoOptimize(t *testing.T) {
 
 	if len(opt) == 0 || len(opt) >= len(raw) {
 		t.Errorf("optimized program %d bytes, unoptimized %d", len(opt), len(raw))
+	}
+}
+
+// SP2005 is advice for raw BPF output: OCI cannot express KillProcess and
+// systemd refuses it.
+func TestBadArchAdviceOnlyForBPF(t *testing.T) {
+	ok := write(t, "ok.yaml", good)
+
+	if _, _, errs := exec(t, "", "compile", "-to", "bpf", "-arch", "x86_64", ok); !strings.Contains(errs, "warning SP2005") {
+		t.Errorf("-to bpf: %q", errs)
+	}
+
+	for _, to := range []string{"oci", "docker", "spo", "systemd"} {
+		if _, out, errs := exec(t, "", "compile", "-to", to, "-arch", "x86_64", ok); strings.Contains(errs, "SP2005") || strings.Contains(out, "SP2005") {
+			t.Errorf("-to %s: %q", to, errs)
+		}
+	}
+}
+
+func TestCompileFlagsFitFormat(t *testing.T) {
+	ok := write(t, "ok.yaml", good)
+
+	for _, args := range [][]string{
+		{"compile", "-to", "oci", "-no-optimize", ok},
+		{"compile", "-to", "docker", "-no-optimize", ok},
+		{"compile", "-to", "systemd", "-no-optimize", ok},
+		{"compile", "-to", "spo", "-no-optimize", ok},
+		{"compile", "-to", "oci", "-spo-name", "x", ok},
+		{"compile", "-to", "bpf", "-spo-namespace", "x", ok},
+	} {
+		code, out, errs := exec(t, "", args...)
+		if code != exitUsage || out != "" || !strings.Contains(errs, "only") {
+			t.Errorf("%v: %d %q %q", args, code, out, errs)
+		}
+	}
+
+	if code, _, errs := exec(t, "", "compile", "-to", "oci", "-no-optimize", ok); !strings.Contains(errs, "-no-optimize applies to -to bpf only") {
+		t.Errorf("message: %d %q", code, errs)
+	}
+
+	if code, _, errs := exec(t, "", "compile", "-to", "bpf", "-no-optimize", "-arch", "x86_64", ok); code != exitOK {
+		t.Errorf("-to bpf -no-optimize: %d %q", code, errs)
+	}
+}
+
+func TestCompileTextEndsWithNewline(t *testing.T) {
+	ok := write(t, "ok.yaml", good)
+
+	for _, to := range []string{"oci", "docker", "spo"} {
+		code, out, errs := exec(t, "", "compile", "-to", to, "-arch", "x86_64", ok)
+		if code != exitOK || !strings.HasSuffix(out, "\n") || strings.HasSuffix(out, "\n\n") {
+			t.Errorf("-to %s: %d %q %q", to, code, out, errs)
+		}
+	}
+}
+
+func TestCompileSystemdRefusesKillProcess(t *testing.T) {
+	kp := write(t, "kp.yaml", strings.Replace(good, "  rules:", "  badArchAction: KillProcess\n  rules:", 1))
+
+	for _, extra := range [][]string{nil, {"-arch", "x86_64"}, {"-arch", "x86_64,x86,x32"}} {
+		args := append([]string{"compile", "-to", "systemd"}, extra...)
+
+		code, out, errs := exec(t, "", append(args, kp)...)
+		if code != exitError || out != "" || !strings.Contains(errs, "kp.yaml:8:18: error SP1040: systemd cannot express bad-architecture action") {
+			t.Errorf("%v: %d %q %q", extra, code, out, errs)
+		}
+	}
+}
+
+func TestCompileOCIErrorNamesRule(t *testing.T) {
+	policyText := strings.Replace(good, "      action: Allow\n", `      action: Allow
+    - name: families
+      syscalls: [socket]
+      action: Allow
+      matchArgs:
+        - {index: 0, operator: NotEqual, values: [AF_UNIX, AF_INET]}
+`, 1)
+
+	for _, to := range []string{"oci", "docker", "spo"} {
+		code, _, errs := exec(t, "", "compile", "-to", to, "-arch", "x86_64", write(t, "f.yaml", policyText))
+		if code != exitError || !strings.Contains(errs, "rule families (spec.rules[1])") || !strings.Contains(errs, "NotEqual") || !strings.Contains(errs, "width: 64") {
+			t.Errorf("-to %s: %d %q", to, code, errs)
+		}
+	}
+}
+
+func TestCompileSPO(t *testing.T) {
+	ok := write(t, "ok.yaml", good)
+
+	code, out, errs := exec(t, "", "compile", "-to", "spo", "-arch", "x86_64", "-spo-namespace", "apps", ok)
+	if code != exitOK || errs != "" {
+		t.Fatalf("spo: %d %q", code, errs)
+	}
+
+	prof, err := yamlprofile.ParseSPO([]byte(out), yamlprofile.SPOOptions{})
+	if err != nil {
+		t.Fatalf("parse: %v\n%s", err, out)
+	}
+
+	if prof.Name != "cli" || prof.Namespace != "apps" {
+		t.Errorf("name %q, namespace %q", prof.Name, prof.Namespace)
+	}
+
+	f, err := policy.Parse([]byte(good), policy.ParseOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	c, err := f.Documents[0].Compile(policy.Target{Architectures: []string{"x86_64"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for name, nr := range seccomp.ArchX86_64.Syscalls() {
+		d := &seccomp.Data{NR: nr, Arch: seccomp.ArchX86_64.AuditArch()}
+		if want, got := c.Policy.Evaluate(seccomp.ArchX86_64, d), prof.Policy.Evaluate(seccomp.ArchX86_64, d); want != got {
+			t.Errorf("%s: policy %v, profile %v", name, want, got)
+		}
+	}
+
+	_, named, _ := exec(t, "", "compile", "-to", "spo", "-arch", "x86_64", "-spo-name", "other", ok)
+	if !strings.Contains(named, "name: other\n") {
+		t.Errorf("-spo-name:\n%s", named)
+	}
+
+	// Rules for some of the architectures cannot be written, as for OCI.
+	multi := strings.Replace(good, "      action: Allow\n", "      action: Allow\n      architectures: [x86_64]\n", 1)
+	if code, _, errs := exec(t, "", "compile", "-to", "spo", write(t, "multi.yaml", multi)); code != exitError || !strings.Contains(errs, "differ between architectures") {
+		t.Errorf("per-arch spo: %d %q", code, errs)
+	}
+
+	if code, _, errs := exec(t, "", "compile", "-to", "spo", "-spo-name", "Bad_Name", "-arch", "x86_64", ok); code != exitError || !strings.Contains(errs, "Kubernetes object name") {
+		t.Errorf("bad name: %d %q", code, errs)
+	}
+}
+
+func TestCompileSPOBase(t *testing.T) {
+	const extended = `apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: web
+spec:
+  extends:
+    - builtin: internet-facing-daemon
+  defaultAction: Allow
+  rules:
+    - name: no-chmod
+      syscalls: [chmod]
+      action: Errno
+      argError: EPERM
+`
+
+	path := write(t, "web.yaml", extended)
+
+	code, out, errs := exec(t, "", "compile", "-to", "spo", "-arch", "x86_64", "-spo-base", "internet-facing-daemon", path)
+	if code != exitOK {
+		t.Fatalf("spo-base: %d %q", code, errs)
+	}
+
+	if !strings.Contains(out, "baseProfileName: internet-facing-daemon\n") || !strings.Contains(out, "- chmod") || strings.Contains(out, "- ptrace") {
+		t.Errorf("only the rules beyond the base are written:\n%s", out)
+	}
+
+	// The base resolved by the operator's merge gives the policy back.
+	_, baseOut, _ := exec(t, "", "compile", "-to", "spo", "-arch", "x86_64", "-builtin", "internet-facing-daemon", "-spo-name", "internet-facing-daemon")
+
+	prof, err := yamlprofile.ParseSPO([]byte(out), yamlprofile.SPOOptions{
+		Resolve: func(string) ([]byte, error) { return []byte(baseOut), nil },
+	})
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+
+	f, err := policy.Parse([]byte(extended), policy.ParseOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	c, err := f.Documents[0].Compile(policy.Target{Architectures: []string{"x86_64"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for name, nr := range seccomp.ArchX86_64.Syscalls() {
+		d := &seccomp.Data{NR: nr, Arch: seccomp.ArchX86_64.AuditArch()}
+		if want, got := c.Policy.Evaluate(seccomp.ArchX86_64, d), prof.Policy.Evaluate(seccomp.ArchX86_64, d); want != got {
+			t.Errorf("%s: policy %v, merged %v", name, want, got)
+		}
+	}
+
+	// A policy that is not the base with rules added is refused.
+	if code, _, errs := exec(t, "", "compile", "-to", "spo", "-arch", "x86_64", "-spo-base", "internet-facing-daemon", write(t, "ok.yaml", good)); code != exitError || !strings.Contains(errs, "not the base profile") {
+		t.Errorf("not on the base: %d %q", code, errs)
+	}
+
+	if code, _, errs := exec(t, "", "compile", "-to", "spo", "-spo-base", "no-such", path); code != exitError || !strings.Contains(errs, "unknown baseline") {
+		t.Errorf("unknown base: %d %q", code, errs)
+	}
+
+	if code, _, errs := exec(t, "", "compile", "-to", "oci", "-spo-base", "x", path); code != exitUsage || !strings.Contains(errs, "only") {
+		t.Errorf("-spo-base with oci: %d %q", code, errs)
 	}
 }

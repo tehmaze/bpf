@@ -20,7 +20,7 @@ const usage = `usage: bpf-seccomp COMMAND [flags] [FILE...]
 commands:
   validate   check policy files and print their errors
   lint       validate, then print warnings and infos
-  compile    compile a policy (-to oci|docker|bpf|systemd)
+  compile    compile a policy (-to oci|docker|spo|bpf|systemd)
   groups     list the built-in groups, or the calls of one (groups NAME)
 
 flags (validate, lint, compile):
@@ -31,10 +31,19 @@ flags (validate, lint, compile):
   -systemd REL    systemd release of the drop-in dialect (overrides target.systemd)
 
 flags (compile -to systemd):
-  -native ARCH    architecture of the machine the unit runs on
+  -native ARCH    architecture of the machine the unit runs on; the policy is
+                  cut to the architectures of that machine's family
   -groups         compress call lists into the @groups of the release
   -lossy strict   replace what systemd cannot express by stricter verdicts
   -no-reset       leave out the empty assignments that reset the vendor unit
+
+flags (compile -to spo):
+  -spo-name NAME       metadata.name of the SeccompProfile (default: the name
+                       of the policy)
+  -spo-namespace NS    metadata.namespace of the SeccompProfile
+  -spo-base NAME       write spec.baseProfileName NAME and only the rules beyond
+                       the shipped baseline NAME; fails when the policy is not
+                       that baseline with rules added
 
 flags (compile -to bpf):
   -no-optimize    write the program as the compiler lays it out, unoptimized
@@ -91,6 +100,9 @@ type options struct {
 	lossy    string
 	noReset  bool
 	noOpt    bool
+	spoName  string
+	spoNS    string
+	spoBase  string
 	to       string
 	out      string
 	name     string
@@ -123,12 +135,15 @@ func runPolicy(cmd string, args []string, stdin io.Reader, stdout, stderr io.Wri
 	fs.StringVar(&o.systemd, "systemd", "", "systemd release of the drop-in dialect")
 
 	if cmd == "compile" {
-		fs.StringVar(&o.to, "to", "", "output format: oci, docker, bpf or systemd")
-		fs.StringVar(&o.native, "native", "", "architecture of the machine the unit runs on (systemd)")
+		fs.StringVar(&o.to, "to", "", "output format: oci, docker, spo, bpf or systemd")
+		fs.StringVar(&o.native, "native", "", "architecture of the machine the unit runs on (systemd); the policy is cut to its family")
 		fs.BoolVar(&o.groups, "groups", false, "compress system call lists into @groups (systemd)")
 		fs.StringVar(&o.lossy, "lossy", "", "strict: write the most restrictive verdict for what systemd cannot express")
 		fs.BoolVar(&o.noReset, "no-reset", false, "leave out the empty reset assignments (systemd)")
 		fs.BoolVar(&o.noOpt, "no-optimize", false, "skip the optimizer (bpf)")
+		fs.StringVar(&o.spoName, "spo-name", "", "metadata.name of the SeccompProfile (spo), by default the name of the policy")
+		fs.StringVar(&o.spoBase, "spo-base", "", "spo: write spec.baseProfileName `NAME` and only the rules beyond the shipped baseline NAME")
+		fs.StringVar(&o.spoNS, "spo-namespace", "", "metadata.namespace of the SeccompProfile (spo)")
 		fs.StringVar(&o.out, "o", "", "write the output to `FILE` instead of standard output")
 		fs.StringVar(&o.name, "name", "", "the document to compile, for a file with several")
 		fs.StringVar(&o.manifest, "manifest", "", "also write a JSON manifest of the layers and system calls to `FILE`")
@@ -138,7 +153,13 @@ func runPolicy(cmd string, args []string, stdin io.Reader, stdout, stderr io.Wri
 		return exitUsage
 	}
 
-	files, err := load(fs.Args(), o.builtin, stdin)
+	if err := o.check(cmd); err != nil {
+		say(stderr, "bpf-seccomp: %v\n", err)
+
+		return exitUsage
+	}
+
+	files, loadDiags, err := load(fs.Args(), o.builtin, stdin)
 	if err != nil {
 		say(stderr, "bpf-seccomp: %v\n", err)
 
@@ -149,6 +170,12 @@ func runPolicy(cmd string, args []string, stdin io.Reader, stdout, stderr io.Wri
 	status := exitOK
 
 	var docs []*policy.Document
+
+	for _, ds := range loadDiags {
+		sayRaw(stdout, ds.String())
+
+		status = exitError
+	}
 
 	for _, f := range files {
 		diags := f.Validate(t)
@@ -175,11 +202,50 @@ func runPolicy(cmd string, args []string, stdin io.Reader, stdout, stderr io.Wri
 	return compile(docs, &o, t, stdout, stderr)
 }
 
+// check reports the flags that are wrong or do not fit the command, before
+// any file is read.
+func (o *options) check(cmd string) error {
+	if o.arch != "" {
+		for _, a := range strings.Split(o.arch, ",") {
+			if _, err := seccomp.ParseArch(a); err != nil {
+				return fmt.Errorf("-arch: unknown architecture %q (known: %s)", a, archList())
+			}
+		}
+	}
+
+	if _, err := policy.ParseKernel(o.kernel); err != nil {
+		return fmt.Errorf("-kernel: %w", err)
+	}
+
+	if cmd != "compile" {
+		return nil
+	}
+
+	if o.noOpt && o.to != "bpf" {
+		return errors.New("-no-optimize applies to -to bpf only")
+	}
+
+	if (o.spoName != "" || o.spoNS != "" || o.spoBase != "") && o.to != "spo" {
+		return errors.New("-spo-name, -spo-namespace and -spo-base apply to -to spo only")
+	}
+
+	return nil
+}
+
+func archList() string {
+	var names []string
+	for _, a := range seccomp.Arches() {
+		names = append(names, a.String())
+	}
+
+	return strings.Join(names, ", ")
+}
+
 func compile(docs []*policy.Document, o *options, t policy.Target, stdout, stderr io.Writer) int {
 	switch o.to {
-	case "oci", "docker", "bpf", "systemd":
+	case "oci", "docker", "spo", "bpf", "systemd":
 	default:
-		say(stderr, "bpf-seccomp: compile needs -to oci, docker, bpf or systemd (not %q)\n", o.to)
+		say(stderr, "bpf-seccomp: compile needs -to oci, docker, spo, bpf or systemd (not %q)\n", o.to)
 
 		return exitUsage
 	}
@@ -203,8 +269,18 @@ func compile(docs []*policy.Document, o *options, t policy.Target, stdout, stder
 	switch o.to {
 	case "oci":
 		data, err = c.OCI()
+		data = withNewline(data)
 	case "docker":
 		data, err = c.Docker()
+		data = withNewline(data)
+	case "spo":
+		name := o.spoName
+		if name == "" {
+			name = c.Name
+		}
+
+		data, err = spo(c, name, o, t)
+		data = withNewline(data)
 	case "systemd":
 		data, err = systemd(c, o, stderr)
 	case "bpf":
@@ -214,6 +290,7 @@ func compile(docs []*policy.Document, o *options, t policy.Target, stdout, stder
 
 		if prog, err = c.BPF(); err == nil {
 			data = cbpf.Encode(prog, binary.LittleEndian)
+			c.Diags = append(c.Diags, c.BPFDiags()...)
 		}
 	}
 
@@ -265,6 +342,34 @@ func compile(docs []*policy.Document, o *options, t policy.Target, stdout, stder
 	return exitOK
 }
 
+// spo renders the SeccompProfile, on the shipped baseline -spo-base names.
+func spo(c *policy.Compiled, name string, o *options, t policy.Target) ([]byte, error) {
+	if o.spoBase == "" {
+		return c.SPO(name, o.spoNS)
+	}
+
+	f, err := policy.Builtin(o.spoBase)
+	if err != nil {
+		return nil, fmt.Errorf("-spo-base: %w", err)
+	}
+
+	base, err := f.Documents[0].Compile(t)
+	if err != nil {
+		return nil, fmt.Errorf("-spo-base: %w", err)
+	}
+
+	return c.SPOOnBase(name, o.spoNS, o.spoBase, base)
+}
+
+// withNewline ends text output with a newline.
+func withNewline(data []byte) []byte {
+	if len(data) > 0 && data[len(data)-1] != '\n' {
+		return append(data, '\n')
+	}
+
+	return data
+}
+
 // systemd renders the drop-in and reports the infos next to it.
 func systemd(c *policy.Compiled, o *options, stderr io.Writer) ([]byte, error) {
 	so := policy.SystemdOptions{Groups: o.groups, NoReset: o.noReset}
@@ -313,25 +418,28 @@ func pick(docs []*policy.Document, name string) (*policy.Document, error) {
 
 // load reads the files named on the command line, "-" being standard input,
 // or the shipped baseline.
-func load(args []string, builtin string, stdin io.Reader) ([]*policy.File, error) {
+func load(args []string, builtin string, stdin io.Reader) ([]*policy.File, []policy.Diagnostics, error) {
 	if builtin != "" {
 		if len(args) > 0 {
-			return nil, errors.New("give a file or -builtin, not both")
+			return nil, nil, errors.New("give a file or -builtin, not both")
 		}
 
 		f, err := policy.Builtin(builtin)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 
-		return []*policy.File{f}, nil
+		return []*policy.File{f}, nil, nil
 	}
 
 	if len(args) == 0 {
-		return nil, errors.New("no policy file given")
+		return nil, nil, errors.New("no policy file given")
 	}
 
-	var files []*policy.File
+	var (
+		files []*policy.File
+		diags []policy.Diagnostics
+	)
 
 	for _, a := range args {
 		var (
@@ -352,16 +460,18 @@ func load(args []string, builtin string, stdin io.Reader) ([]*policy.File, error
 		if err != nil {
 			var ds policy.Diagnostics
 			if errors.As(err, &ds) {
-				return nil, errors.New(strings.TrimSpace(ds.String()))
+				diags = append(diags, ds)
+
+				continue
 			}
 
-			return nil, err
+			return nil, nil, err
 		}
 
 		files = append(files, f)
 	}
 
-	return files, nil
+	return files, diags, nil
 }
 
 func runGroups(args []string, stdout, stderr io.Writer) int {

@@ -36,6 +36,9 @@ flags (compile -to systemd):
   -lossy strict   replace what systemd cannot express by stricter verdicts
   -no-reset       leave out the empty assignments that reset the vendor unit
 
+flags (compile -to bpf):
+  -no-optimize    write the program as the compiler lays it out, unoptimized
+
 flags (compile):
   -o FILE         write the output to FILE instead of standard output
   -name NAME      the document to compile, for a file with several
@@ -87,6 +90,7 @@ type options struct {
 	groups   bool
 	lossy    string
 	noReset  bool
+	noOpt    bool
 	to       string
 	out      string
 	name     string
@@ -124,6 +128,7 @@ func runPolicy(cmd string, args []string, stdin io.Reader, stdout, stderr io.Wri
 		fs.BoolVar(&o.groups, "groups", false, "compress system call lists into @groups (systemd)")
 		fs.StringVar(&o.lossy, "lossy", "", "strict: write the most restrictive verdict for what systemd cannot express")
 		fs.BoolVar(&o.noReset, "no-reset", false, "leave out the empty reset assignments (systemd)")
+		fs.BoolVar(&o.noOpt, "no-optimize", false, "skip the optimizer (bpf)")
 		fs.StringVar(&o.out, "o", "", "write the output to `FILE` instead of standard output")
 		fs.StringVar(&o.name, "name", "", "the document to compile, for a file with several")
 		fs.StringVar(&o.manifest, "manifest", "", "also write a JSON manifest of the layers and system calls to `FILE`")
@@ -204,6 +209,8 @@ func compile(docs []*policy.Document, o *options, t policy.Target, stdout, stder
 		data, err = systemd(c, o, stderr)
 	case "bpf":
 		var prog []cbpf.RawInstruction
+
+		c.Options.NoOptimize = o.noOpt
 
 		if prog, err = c.BPF(); err == nil {
 			data = cbpf.Encode(prog, binary.LittleEndian)

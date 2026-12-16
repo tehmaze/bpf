@@ -233,7 +233,8 @@ bpf-seccomp groups [NAME]
 ```
 
 `-arch`, `-kernel`, `-fallback` and `-systemd` override the `target` of the file. `bpf`
-writes `struct sock_filter` records, little endian. OCI JSON has no per
+writes `struct sock_filter` records, little endian; `-no-optimize` writes the
+program as the compiler lays it out, without the optimizer. OCI JSON has no per
 architecture rules; a policy that has them goes out as Docker JSON, or for one
 architecture.
 

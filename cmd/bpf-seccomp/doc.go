@@ -26,7 +26,9 @@
 // (write stricter verdicts for what systemd cannot express) and -no-reset.
 // -manifest FILE also writes a JSON manifest: the compiler, every layer with
 // its content hash and drops, and the system calls of every verdict per
-// architecture. groups lists the built-in groups, or the system calls of one.
+// architecture. For the BPF program, -no-optimize skips the optimizer and
+// writes the program as the compiler lays it out. groups lists the built-in
+// groups, or the system calls of one.
 //
 // The exit status is 0 on success, 1 when a policy has errors or cannot be
 // written in the chosen format, and 2 for a usage error.

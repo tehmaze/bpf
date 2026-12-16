@@ -313,3 +313,16 @@ func TestCompileSystemdNotRepresentable(t *testing.T) {
 		t.Errorf("strict: exit %d, stdout %q, stderr %q", code, out, errs)
 	}
 }
+
+func TestCompileNoOptimize(t *testing.T) {
+	_, opt, _ := exec(t, "", "compile", "-to", "bpf", "-builtin", "internet-facing-daemon")
+	code, raw, errs := exec(t, "", "compile", "-to", "bpf", "-no-optimize", "-builtin", "internet-facing-daemon")
+
+	if code != exitOK {
+		t.Fatalf("-no-optimize: %d %q", code, errs)
+	}
+
+	if len(opt) == 0 || len(opt) >= len(raw) {
+		t.Errorf("optimized program %d bytes, unoptimized %d", len(opt), len(raw))
+	}
+}

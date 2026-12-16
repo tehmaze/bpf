@@ -75,7 +75,7 @@ const config = {
       navbar: {
         title: 'bpf',
         items: [
-          {type: 'docSidebar', sidebarId: 'docs', position: 'left', label: 'Seccomp policies'},
+          {type: 'docSidebar', sidebarId: 'docs', position: 'left', label: 'Docs'},
           {href: 'https://pkg.go.dev/github.com/tehmaze/bpf', label: 'Go reference', position: 'right'},
           {href: 'https://github.com/tehmaze/bpf', label: 'GitHub', position: 'right'},
         ],

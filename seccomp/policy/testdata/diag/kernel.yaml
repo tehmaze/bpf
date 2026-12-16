@@ -5,7 +5,7 @@ metadata:
 spec:
   defaultAction: KillProcess
   target:
-    kernel: "4.9"
+    kernel: "4.19"
   rules:
     - name: log
       syscalls: [read]

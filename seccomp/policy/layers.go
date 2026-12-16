@@ -135,9 +135,13 @@ func (c *checker) resolveLayers(override Target, chain []string) {
 		for j, pin := range pins {
 			alg, _, _ := strings.Cut(pin, ":")
 			if got, err := layerDigest(ld, name, alg); err == nil && got != pin {
+				advice := "the file changed since it was pinned; check the change, then update the pin"
+				if strings.HasPrefix(name, BuiltinPrefix) {
+					advice = "its content changed; read the changelog entries for " + strings.TrimPrefix(name, BuiltinPrefix) + ", then update the pin"
+				}
+
 				c.diag(SeverityError, CodeDigest, fmt.Sprintf("%s.digest[%d]", base, j), "",
-					"%s has the digest %s, not %s as pinned: its content changed; read the changelog entries for %s, then update the pin",
-					name, got, pin, strings.TrimPrefix(name, BuiltinPrefix))
+					"%s has the digest %s, not %s as pinned: %s", name, got, pin, advice)
 			}
 		}
 
@@ -669,6 +673,10 @@ func (c *checker) lintLayers() {
 			continue
 		}
 
+		if c.pinned(r) {
+			continue
+		}
+
 		digest, err := documentDigest(r.chk.doc, r.name)
 		if err != nil {
 			continue // Compile reports it
@@ -695,6 +703,18 @@ func (c *checker) lintLayers() {
 	}
 
 	c.lintConflicts()
+}
+
+// pinned reports whether the entry of spec.extends that names the layer has a
+// digest pin. A document that passed validation matches every pin it has.
+func (c *checker) pinned(r *layerRef) bool {
+	if r.entry >= len(c.doc.Spec.Extends) {
+		return false
+	}
+
+	e := c.doc.Spec.Extends[r.entry]
+
+	return len(e.Digest) > 0 && e.Builtin != "" && BuiltinPrefix+e.Builtin == r.name
 }
 
 // layerName is the name of the layer of entry i of spec.extends.
@@ -732,6 +752,43 @@ type conflict struct {
 // overrides with a more restrictive one on some calls, with the rule or
 // default of the layer that wins.
 func (c *checker) lintConflicts() {
+	conflicts, order := c.layerConflicts()
+
+	for _, k := range order {
+		cf := conflicts[k]
+		rule := &c.doc.Spec.Rules[cf.rule]
+		act, _ := buildAction(rule.Action, rule.ArgError, rule.AllowZero, rule.ArgMessage, false)
+
+		c.diag(SeverityWarning, CodeLayerConflict, rule.at, rule.Name,
+			"layer %s gives %s %v (%s), which wins over %v of this rule",
+			cf.layer, listCalls(sortedKeys(cf.calls)), cf.act, cf.what, act)
+	}
+}
+
+// overridesLayer reports whether rule i of the document loses to a layer on
+// some call, for a rule that no verdict of the document comes from.
+func (c *checker) overridesLayer(i int) bool {
+	conflicts, _ := c.layerConflicts()
+
+	for _, cf := range conflicts {
+		if cf.rule == i {
+			return true
+		}
+	}
+
+	return false
+}
+
+// layerConflicts finds the conflicts of the rules of the document with the
+// layers, keyed, and the keys in the order found. It considers the rules
+// that decide a verdict and the rules whose action is the default of the
+// document on calls no other rule changes: those never decide a verdict
+// alone, but a layer that denies the call still wins over them.
+func (c *checker) layerConflicts() (map[string]*conflict, []string) {
+	if c.conflicts != nil {
+		return c.conflicts, c.conflictOrder
+	}
+
 	own := c.tabulate()
 
 	tabs := make([]*table, len(c.layers))
@@ -756,43 +813,69 @@ func (c *checker) lintConflicts() {
 		cf.calls[call] = true
 	}
 
+	// check finds the layers that win over a contribution of rule with the
+	// action act to a call.
+	check := func(a seccomp.Arch, name string, rule int, act seccomp.Action) {
+		for li, r := range c.layers {
+			ltab := tabs[li]
+			list := ltab.final[a][name]
+
+			// Only what the layer decides for every argument value: a
+			// condition of a layer that narrows the rule is what a layer
+			// is for.
+			for _, y := range list {
+				if y.alts == nil && beats(y.action, act) {
+					add(rule, r.name, c.layerSource(r, y), y.action, name)
+				}
+			}
+
+			if len(list) == 0 && beats(ltab.def, act) && presentOn(a, name, true, c.t.kernel) {
+				add(rule, r.name, "its default action at "+r.chk.doc.lookup("spec.defaultAction").String(), ltab.def, name)
+			}
+		}
+	}
+
 	for _, a := range c.t.arches {
 		for _, name := range sortedKeys(own.final[a]) {
 			for _, x := range own.final[a][name] {
-				if x.rule < 0 {
-					continue
-				}
-
-				for li, r := range c.layers {
-					ltab := tabs[li]
-					list := ltab.final[a][name]
-
-					// Only what the layer decides for every argument
-					// value: a condition of a layer that narrows the
-					// rule is what a layer is for.
-					for _, y := range list {
-						if y.alts == nil && beats(y.action, x.action) {
-							add(x.rule, r.name, c.layerSource(r, y), y.action, name)
-						}
-					}
-
-					if len(list) == 0 && beats(ltab.def, x.action) && presentOn(a, name, true, c.t.kernel) {
-						add(x.rule, r.name, "its default action at "+r.chk.doc.lookup("spec.defaultAction").String(), ltab.def, name)
-					}
+				if x.rule >= 0 {
+					check(a, name, x.rule, x.action)
 				}
 			}
 		}
 	}
 
-	for _, k := range order {
-		cf := byKey[k]
-		rule := &c.doc.Spec.Rules[cf.rule]
-		act, _ := buildAction(rule.Action, rule.ArgError, rule.AllowZero, rule.ArgMessage, false)
+	// A rule with the default action that the table dropped: the document
+	// decides nothing on its calls, the default applies, and a layer can
+	// still deny them.
+	ex := &expander{user: c.user, systemd: c.sdRelease}
 
-		c.diag(SeverityWarning, CodeLayerConflict, rule.at, rule.Name,
-			"layer %s gives %s %v (%s), which wins over %v of this rule",
-			cf.layer, listCalls(sortedKeys(cf.calls)), cf.act, cf.what, act)
+	for i := range c.doc.Spec.Rules {
+		r := &c.doc.Spec.Rules[i]
+
+		if own.wins[i] || own.empty[i] {
+			continue
+		}
+
+		act, _ := buildAction(r.Action, r.ArgError, r.AllowZero, r.ArgMessage, false)
+		if act, _ = c.fall(act); act != own.def {
+			continue
+		}
+
+		names := ex.eval(r.Syscalls, true)
+
+		for _, a := range c.ruleArches(r) {
+			for _, name := range sortedKeys(names) {
+				if presentOn(a, name, names[name], c.t.kernel) && len(own.final[a][name]) == 0 {
+					check(a, name, i, act)
+				}
+			}
+		}
 	}
+
+	c.conflicts, c.conflictOrder = byKey, order
+
+	return byKey, order
 }
 
 // layerSource describes the rule of a layer behind a contribution.
@@ -931,25 +1014,39 @@ func (c *Compiled) Manifest() *Manifest {
 	return m
 }
 
+// releaseRE is a release tag: vX.Y.Z, with no pre-release or build suffix.
+var releaseRE = regexp.MustCompile(`^v\d+\.\d+\.\d+$`)
+
 // libraryVersion is the module path and version of this library in the
-// running program, "(devel)" for a build from a checkout.
+// running program when that is a release tag, and "bpf-seccomp (devel)"
+// otherwise: a pseudo-version, a build from a checkout or a modified tree
+// would change the manifest with every commit.
 func libraryVersion() string {
-	const path = "github.com/tehmaze/bpf"
+	const (
+		path  = "github.com/tehmaze/bpf"
+		devel = "bpf-seccomp (devel)"
+	)
 
 	info, ok := debug.ReadBuildInfo()
 	if !ok {
-		return path
+		return devel
 	}
 
+	version := ""
+
 	if info.Main.Path == path {
-		return path + " " + info.Main.Version
+		version = info.Main.Version
 	}
 
 	for _, d := range info.Deps {
 		if d.Path == path {
-			return path + " " + d.Version
+			version = d.Version
 		}
 	}
 
-	return path
+	if !releaseRE.MatchString(version) {
+		return devel
+	}
+
+	return path + " " + version
 }

@@ -69,5 +69,6 @@ func Example_kubernetesSPO() {
 	//       action: SCMP_ACT_ERRNO
 	//       args:
 	//         - index: 0
+	//           value: 0
 	//           op: SCMP_CMP_NE
 }

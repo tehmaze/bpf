@@ -43,8 +43,8 @@ type Metadata struct {
 	// Name is required: a DNS label.
 	Name string
 
-	// Labels and Annotations are passed through to outputs that have a
-	// place for them.
+	// Labels and Annotations are parsed and validated. No output writes
+	// them.
 	Labels      map[string]string
 	Annotations map[string]string
 }
@@ -55,7 +55,9 @@ type Spec struct {
 	// Description is free text.
 	Description string
 
-	// Extends lists the policies layered under this one. Not supported yet.
+	// Extends lists the policies layered under this one, shipped baselines
+	// and policy files. Each is a filter of its own, and a call gets the
+	// most restrictive verdict among them and this policy.
 	Extends []Extends
 
 	// GroupVersions fixes what the groups of other tools mean.

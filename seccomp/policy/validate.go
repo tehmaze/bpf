@@ -49,6 +49,10 @@ type checker struct {
 	// layers are the layers of spec.extends, flattened in the order they
 	// are installed.
 	layers []*layerRef
+
+	// conflicts and conflictOrder cache layerConflicts.
+	conflicts     map[string]*conflict
+	conflictOrder []string
 }
 
 // diag adds a finding at the position of path, or of the nearest parent
@@ -222,9 +226,9 @@ func (c *checker) target(t Target) effective {
 	}
 
 	if kernel != "" && kernel != "latest" {
-		k, err := bpf.ParseKernelVersion(kernel)
+		k, err := ParseKernel(kernel)
 		if err != nil {
-			c.diag(SeverityError, CodeKernel, kernelPath, "", "kernel %q: %v", kernel, err)
+			c.diag(SeverityError, CodeKernel, kernelPath, "", "%v", err)
 		}
 
 		e.kernel = k
@@ -247,6 +251,22 @@ func (c *checker) target(t Target) effective {
 	}
 
 	return e
+}
+
+// ParseKernel parses a target kernel release such as "5.10". It fails for a
+// release that does not parse and for one older than seccomp.SyscallBaseline,
+// the oldest release whose system call tables are recorded.
+func ParseKernel(s string) (bpf.KernelVersion, error) {
+	k, err := bpf.ParseKernelVersion(s)
+	if err != nil {
+		return k, fmt.Errorf("kernel %q: %w", s, err)
+	}
+
+	if !k.IsZero() && !k.AtLeast(seccomp.SyscallBaseline) {
+		return k, fmt.Errorf("kernel %q is older than %s, the oldest release the system call tables cover", s, seccomp.SyscallBaseline)
+	}
+
+	return k, nil
 }
 
 // release parses a systemd release number and checks that a table is pinned

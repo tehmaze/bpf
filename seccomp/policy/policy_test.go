@@ -234,7 +234,7 @@ func TestActionFallback(t *testing.T) {
 	text := `
   defaultAction: Allow
   target:
-    kernel: "4.9"
+    kernel: "4.19"
     actionFallback: Downgrade
   rules:
     - syscalls: [ptrace]
@@ -246,9 +246,10 @@ func TestActionFallback(t *testing.T) {
 `
 	c := compileText(t, text, Target{Architectures: []string{"x86_64"}})
 
-	for _, name := range []string{"ptrace", "mount", "reboot"} {
-		if got := verdict(t, c, seccomp.ArchX86_64, name); got != seccomp.ActKillThread {
-			t.Errorf("%s: %v, want KILL_THREAD", name, got)
+	// Only Notify (5.0) is newer than the target.
+	for name, want := range map[string]seccomp.Action{"ptrace": seccomp.ActKillProcess, "mount": seccomp.ActLog, "reboot": seccomp.ActKillThread} {
+		if got := verdict(t, c, seccomp.ArchX86_64, name); got != want {
+			t.Errorf("%s: %v, want %v", name, got, want)
 		}
 	}
 
@@ -264,7 +265,7 @@ func TestActionFallback(t *testing.T) {
 		}
 	}
 
-	if infos != 3 {
+	if infos != 1 {
 		t.Errorf("%d downgrade infos in %v", infos, c.Diags)
 	}
 

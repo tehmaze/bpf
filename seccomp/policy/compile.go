@@ -12,6 +12,7 @@ import (
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/cbpf"
 	"github.com/tehmaze/bpf/seccomp"
+	"github.com/tehmaze/bpf/seccomp/yamlprofile"
 )
 
 // Compiled is a policy compiled for a target. The encoders write it as OCI
@@ -504,7 +505,7 @@ func (c *Compiled) OCI() ([]byte, error) {
 		return nil, fmt.Errorf("%w: OCI JSON cannot express that; compile for one architecture (target.architectures) or write Docker JSON", ErrPerArch)
 	}
 
-	p, err := libseccompSafe(c.Policy)
+	p, err := c.libseccompPolicy()
 	if err != nil {
 		return nil, err
 	}
@@ -517,10 +518,76 @@ func (c *Compiled) OCI() ([]byte, error) {
 	return addRuntime(js, c.Runtime)
 }
 
+// SPO renders the compiled policy as the YAML of a SeccompProfile resource of
+// the Kubernetes Security Profiles Operator named name, in namespace unless
+// that is empty. The resource is the OCI object with a few limits (see
+// yamlprofile.SPOProfile.Marshal), and it has no per-architecture rules: a
+// policy that has them must be compiled for one architecture, as for OCI.
+// The runtime fields of the document are written as well.
+func (c *Compiled) SPO(name, namespace string) ([]byte, error) {
+	prof, _, err := c.spoProfile(name, namespace)
+	if err != nil {
+		return nil, err
+	}
+
+	return prof.Marshal()
+}
+
+// SPOOnBase is SPO for a profile that names the base profile baseName
+// (spec.baseProfileName) and lists only the rules beyond it. base is the
+// compiled policy of the profile baseName, for the same target. The policy
+// must be the base with rules added: the operator merges a base by union, so
+// a policy that denies what the base allows fails with an error wrapping
+// yamlprofile.ErrNotOnBase.
+func (c *Compiled) SPOOnBase(name, namespace, baseName string, base *Compiled) ([]byte, error) {
+	prof, _, err := c.spoProfile(name, namespace)
+	if err != nil {
+		return nil, err
+	}
+
+	bp, err := base.libseccompPolicy()
+	if err != nil {
+		return nil, fmt.Errorf("base %s: %w", baseName, err)
+	}
+
+	return prof.MarshalOnBase(baseName, bp)
+}
+
+func (c *Compiled) spoProfile(name, namespace string) (*yamlprofile.SPOProfile, *seccomp.Policy, error) {
+	if c.perArch() {
+		return nil, nil, fmt.Errorf("%w: SPO YAML cannot express that; compile for one architecture (target.architectures)", ErrPerArch)
+	}
+
+	p, err := c.libseccompPolicy()
+	if err != nil {
+		return nil, nil, err
+	}
+
+	return &yamlprofile.SPOProfile{
+		Name:             name,
+		Namespace:        namespace,
+		Policy:           p,
+		Flags:            c.Runtime.Flags,
+		ListenerPath:     c.Runtime.ListenerPath,
+		ListenerMetadata: c.Runtime.ListenerMetadata,
+	}, p, nil
+}
+
+// libseccompPolicy is the policy as a runtime that hands it to libseccomp
+// reads it: with the conditions OCI can express and no overlapping rules.
+func (c *Compiled) libseccompPolicy() (*seccomp.Policy, error) {
+	if err := c.checkOCIConds(); err != nil {
+		return nil, err
+	}
+
+	return libseccompSafe(c.Policy)
+}
+
 // Docker renders the compiled policy as a Docker (moby) seccomp profile, with
-// the per-architecture rules of the policy as "includes.arches".
+// the per-architecture rules of the policy as "includes.arches" or
+// "excludes.arches", whichever names fewer architectures.
 func (c *Compiled) Docker() ([]byte, error) {
-	p, err := libseccompSafe(c.Policy)
+	p, err := c.libseccompPolicy()
 	if err != nil {
 		return nil, err
 	}
@@ -531,6 +598,125 @@ func (c *Compiled) Docker() ([]byte, error) {
 	}
 
 	return addRuntime(js, c.Runtime)
+}
+
+// checkOCIConds fails for a comparison of 32 bits that OCI and Docker cannot
+// express, naming the rule of the document it comes from: only Equal and
+// MaskedEqual have a form in a 32-bit width, and the rules of Policy are
+// lowered, so the library's own error would number a rule the author never
+// wrote.
+func (c *Compiled) checkOCIConds() error {
+	for i, r := range c.Policy.Rules {
+		for _, cd := range r.Conds {
+			if cd.Width != 32 || cd.Op == seccomp.OpEqual || cd.Op == seccomp.OpMaskedEqual {
+				continue
+			}
+
+			return fmt.Errorf("%w: %s: %s", seccomp.ErrNotRepresentable, c.sourceLabel(i, r.Syscall), c.ociCondProblem(i, cd))
+		}
+	}
+
+	return nil
+}
+
+// sourceLabel says which rule of the document the rule i of Policy comes
+// from.
+func (c *Compiled) sourceLabel(i int, call string) string {
+	if i >= len(c.Sources) {
+		return fmt.Sprintf("rule %d (%s)", i, call)
+	}
+
+	src := c.Sources[i]
+
+	label := "a rule"
+	if src.Rule != "" {
+		label = "rule " + src.Rule
+	}
+
+	switch {
+	case src.Layer != "":
+		label += " of layer " + src.Layer
+	case src.Index >= 0:
+		label += fmt.Sprintf(" (spec.rules[%d])", src.Index)
+	}
+
+	if pos := src.Pos.String(); pos != "" {
+		label += " at " + pos
+	}
+
+	return label + " for " + call
+}
+
+// ociCondProblem explains a 32-bit condition OCI cannot express in the terms
+// of the matchArgs entry it was lowered from.
+func (c *Compiled) ociCondProblem(i int, cd seccomp.Cond) string {
+	op := opNames[cd.Op]
+
+	var entry string
+
+	if i < len(c.Sources) && c.Sources[i].Layer == "" && c.Sources[i].Index >= 0 {
+		for j, m := range c.doc.Spec.Rules[c.Sources[i].Index].MatchArgs {
+			if m.Index != int(cd.Arg) || m.Operator == "" {
+				continue
+			}
+
+			switch m.Operator {
+			case opEqual, "Mask", "AllBitsSet", "NoBitsSet", "MaskedEqual":
+				continue
+			}
+
+			op, entry = m.Operator, fmt.Sprintf("matchArgs[%d]", j)
+
+			break
+		}
+	}
+
+	if entry != "" {
+		return fmt.Sprintf("%s of argument %d is compared as 32 bits and OCI has no such form; width: 64 on %s compares the whole register, which OCI can express",
+			op, cd.Arg, entry)
+	}
+
+	return fmt.Sprintf("a 32-bit comparison with operator %s of argument %d has no OCI form; width: 64 compares the whole register, which OCI can express", op, cd.Arg)
+}
+
+// opNames are the names of the comparison operators of the compiled rules.
+var opNames = map[seccomp.Op]string{
+	seccomp.OpNotEqual:     "NotEqual",
+	seccomp.OpLessThan:     "LessThan",
+	seccomp.OpLessEqual:    "LessEqual",
+	seccomp.OpEqual:        "Equal",
+	seccomp.OpGreaterEqual: "GreaterEqual",
+	seccomp.OpGreaterThan:  "GreaterThan",
+	seccomp.OpMaskedEqual:  "MaskedEqual",
+}
+
+// BPFDiags returns the findings that matter only for raw BPF output. Lint
+// does not report them, because OCI and Docker cannot express the better
+// choice and systemd refuses it: SP2005 for a badArchAction of KillThread,
+// written or by default, where KillProcess also stops the other threads of
+// a process that switches ABI.
+func (c *Compiled) BPFDiags() Diagnostics {
+	if c.doc == nil {
+		return nil
+	}
+
+	s := &c.doc.Spec
+
+	if s.BadArchAction != "" && s.BadArchAction != "KillThread" {
+		return nil
+	}
+
+	path := "spec.badArchAction"
+	if s.BadArchAction == "" {
+		path = "spec"
+	}
+
+	return Diagnostics{{
+		Pos:      c.doc.lookup(path),
+		Severity: SeverityWarning,
+		Code:     CodeBadArchKillThread,
+		Msg:      "badArchAction is KillThread; KillProcess also stops the other threads of a process that switches ABI",
+	}}
 }
 
 // BPF compiles the policy to a classic BPF seccomp filter in little endian

@@ -188,7 +188,8 @@ const (
 	// CodeNotifyListener is Notify without runtime.listenerPath.
 	CodeNotifyListener = "SP2004"
 
-	// CodeBadArchKillThread is badArchAction KillThread.
+	// CodeBadArchKillThread is badArchAction KillThread. Compiled.BPFDiags
+	// reports it, for raw BPF output only.
 	CodeBadArchKillThread = "SP2005"
 
 	// CodeAbsentAtKernel is a syscall name that no target architecture has

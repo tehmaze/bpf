@@ -231,6 +231,27 @@ func ociActionName(a Action) (name string, errno *uint, err error) {
 	return "", nil, fmt.Errorf("unknown action %#x", uint32(a))
 }
 
+// opName is the name of an operator without the SCMP_CMP_ prefix.
+func opName(o Op) string {
+	switch o {
+	case OpNotEqual:
+		return "NotEqual"
+	case OpLessThan:
+		return "LessThan"
+	case OpLessEqual:
+		return "LessEqual"
+	case OpEqual:
+		return "Equal"
+	case OpGreaterEqual:
+		return "GreaterEqual"
+	case OpGreaterThan:
+		return "GreaterThan"
+	case OpMaskedEqual:
+		return "MaskedEqual"
+	}
+	return fmt.Sprintf("%d", uint8(o))
+}
+
 // ociConds rewrites width-32 conditions in the forms OCI has: equality
 // becomes a masked equality under 0xffffffff, a masked equality gets its mask
 // cut to 32 bits, and the other operators have no such form.
@@ -247,7 +268,7 @@ func ociConds(conds []Cond) ([]Cond, error) {
 		case OpMaskedEqual:
 			out[i] = Cond{Arg: c.Arg, Op: OpMaskedEqual, Value: c.Value & max32, ValueTwo: c.ValueTwo & c.Value & max32}
 		default:
-			return nil, fmt.Errorf("%w: a 32-bit-wide condition with operator %d has no OCI form", ErrNotRepresentable, c.Op)
+			return nil, fmt.Errorf("%w: a 32-bit-wide condition with operator %s has no OCI form; only Equal and MaskedEqual have one", ErrNotRepresentable, opName(c.Op))
 		}
 	}
 	return out, nil

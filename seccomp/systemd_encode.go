@@ -288,6 +288,14 @@ func (e *sdEncoder) architectures() ([]SystemdAssignment, Action, error) {
 		set[a] = true
 	}
 
+	// systemd kills the thread of a call of another architecture. Killing
+	// the process is stricter and not the same, whichever architectures
+	// the policy lists, so it is refused when they are all of the machine
+	// as well.
+	if e.p.BadArchAction.Kind() == ActKillProcess {
+		return nil, 0, e.unrepresentable("bad-architecture action %v (systemd kills the thread)", e.p.BadArchAction)
+	}
+
 	if set.equal(e.local) {
 		// Every architecture the machine runs is covered; any other
 		// cannot make a call.
@@ -377,7 +385,7 @@ func (e *sdEncoder) verdicts() (*sdWant, error) {
 			// Unknown to systemd's libseccomp, or to no architecture: a
 			// deny of it cannot be enforced.
 			if sdOnAny(r.Syscall, e.p.Arches, bpf.KernelVersion{}) && permits(a) < 2 {
-				return nil, e.unrepresentable("%s: a call systemd's libseccomp does not know (SystemdOptions.Kernel)", what)
+				return nil, e.unrepresentable("%s: a call systemd's libseccomp does not know at the target kernel", what)
 			}
 
 			continue

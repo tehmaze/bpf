@@ -55,18 +55,15 @@ func fallbackName(f seccomp.ActionFallback) string {
 func (c *checker) lintSpec() {
 	s := &c.doc.Spec
 
-	if s.BadArchAction == "" || s.BadArchAction == "KillThread" {
-		path := "spec.badArchAction"
-		if s.BadArchAction == "" {
-			path = "spec"
+	if s.UnknownSyscallsArgError != "" {
+		msg := "OCI and Docker output leave unknownSyscallsArgError to the runtime (runc adds the same stub); raw BPF output applies it"
+
+		switch s.DefaultAction {
+		case "Allow", "Log", "Trace":
+			msg = "unknownSyscallsArgError has no effect when the default action is Allow, Log or Trace"
 		}
 
-		c.diag(SeverityWarning, CodeBadArchKillThread, path, "", "badArchAction is KillThread; KillProcess also stops the other threads of a process that switches ABI")
-	}
-
-	if s.UnknownSyscallsArgError != "" {
-		c.diag(SeverityInfo, CodeUnknownSyscallsInfo, "spec.unknownSyscallsArgError", "",
-			"OCI and Docker output leave unknownSyscallsArgError to the runtime (runc adds the same stub); raw BPF output applies it")
+		c.diag(SeverityInfo, CodeUnknownSyscallsInfo, "spec.unknownSyscallsArgError", "", "%s", msg)
 	}
 
 	// An unpinned @systemd: group, once.
@@ -144,6 +141,8 @@ func (c *checker) lintRules() {
 		switch {
 		case tab.empty[i]:
 			c.diag(SeverityInfo, CodeAbsentAtKernel, r.at+".syscalls", r.Name, "no call of this rule exists on the target architectures at the target kernel")
+		case !tab.wins[i] && c.overridesLayer(i):
+			// lintLayers reports it as SP2030.
 		case !tab.wins[i]:
 			c.diag(SeverityWarning, CodeNeverWins, r.at, r.Name, "the rule never decides a verdict: %s", c.whyNeverWins(r))
 		}

@@ -41,7 +41,9 @@
 // [Policy.Compile] and [Policy.CompileWith] turn a policy into a classic BPF
 // program that passes [ValidateFilter]. The [CompileOptions] set the byte
 // order, the target kernel with the fallback for actions it lacks, and the
-// handling of system calls newer than the policy. [Policy.Evaluate] and
+// handling of system calls newer than the policy, the [Layout] of the
+// syscall number search, and whether to skip the optimizer that makes the
+// program smaller without changing its verdicts. [Policy.Evaluate] and
 // [Policy.EvaluateWith] are a pure-Go reference interpreter that gives the
 // verdict of the compiled filter without building it. [Decompile] goes the
 // other way and recovers a policy that behaves like a given program; it

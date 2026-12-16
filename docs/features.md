@@ -74,7 +74,14 @@ program counter, and `KernelVersion`.
   `ValidateFilter`: architecture dispatch (x86_64 and x32 share an audit
   value and are told apart by the x32 bit), a binary search on the syscall
   number, exact 64-bit comparisons from 32-bit words, and `JA` trampolines
-  for jumps longer than 255 instructions.
+  for jumps longer than 255 instructions. An optimizer then removes
+  redundant loads, merges identical blocks and RETs, and turns small parts
+  of the search into equality tests where no call runs more instructions,
+  without changing any verdict. `CompileOptions.NoOptimize` skips it.
+  `CompileOptions.Layout` set to `LayoutCompact` tests the syscall numbers
+  one after another, as libseccomp does. That is smaller but slower for
+  calls late in the sequence. The compiler falls back to it by itself when
+  the tree would exceed 4096 instructions.
 - `Policy.Evaluate`: a pure-Go reference evaluator of the same semantics.
 - `Decompile`: recovers a `Policy` from a seccomp program, including
   libseccomp output, by symbolic execution. Programs that use constructs a

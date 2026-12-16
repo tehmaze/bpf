@@ -3,6 +3,7 @@ package seccomp
 import (
 	"cmp"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -68,7 +69,35 @@ type CompileOptions struct {
 	// [MultiplexLibseccomp] keeps libseccomp's behaviour instead; read the
 	// risk on [MultiplexLibseccomp] first.
 	Multiplexed MultiplexMode
+
+	// Layout picks the shape of the syscall number search; see [Layout].
+	Layout Layout
+
+	// NoOptimize skips the optimizer and returns the program exactly as the
+	// compiler lays it out, with its duplicated RETs and redundant loads. The
+	// verdicts are the same either way; use it to debug the compiler or the
+	// optimizer.
+	NoOptimize bool
 }
+
+// Layout selects [CompileOptions.Layout], the shape of the code that finds
+// the behaviour of a syscall number.
+type Layout uint8
+
+const (
+	// LayoutTree, the default, is a binary search over the boundaries of
+	// the number intervals: O(log n) comparisons for every call. When the
+	// program would exceed the kernel's limit of 4096 instructions,
+	// [Policy.CompileWith] falls back to LayoutCompact instead of failing.
+	LayoutTree Layout = iota
+
+	// LayoutCompact tests each interval in turn, in ascending order, as
+	// libseccomp does without its binary tree: one comparison for a single
+	// syscall, two for a range. The program is smaller, since the tree
+	// spends two comparisons on a syscall that stands alone, but a call
+	// pays for the tests of every interval before its own.
+	LayoutCompact
+)
 
 // MultiplexMode selects [CompileOptions.Multiplexed].
 type MultiplexMode uint8
@@ -115,16 +144,29 @@ func (p *Policy) Compile() ([]cbpf.RawInstruction, error) {
 // intervals of equal behaviour: neighbouring numbers whose rules are
 // identical form one interval, and the gaps between them fall to
 // DefaultAction (or, with [CompileOptions.UnknownSyscalls], to the
-// unknown-syscall errno above the highest known number). A binary search of unsigned "nr >= start" comparisons over
-// the interval boundaries finds the behaviour of a call in O(log n)
-// instructions.
+// unknown-syscall errno above the highest known number). A binary search of
+// unsigned "nr >= start" comparisons over the interval boundaries finds the
+// behaviour of a call in O(log n) instructions. With [LayoutCompact] the
+// intervals are tested one after another instead.
 //
 // The behaviour of one syscall is its rules sorted from most to least
 // restrictive (see [Policy.Evaluate]); each rule's conditions are tested in
 // turn and the first rule that holds returns its action, falling through to
 // DefaultAction. A 64-bit argument is compared as two 32-bit words, high
-// word first; a width-32 condition compares only the low word. The program is checked with [ValidateFilter] and may be
-// at most 4096 instructions; otherwise the error wraps [bpf.ErrInvalidProgram].
+// word first; a width-32 condition compares only the low word.
+//
+// Unless [CompileOptions.NoOptimize] is set, an optimizer then rewrites the
+// program without changing its verdict on any input. It drops loads of a
+// word the accumulator already holds and comparisons whose outcome is
+// known, shares identical blocks and RETs across syscalls and
+// architectures, and replaces a part of the search by equality tests where
+// that is shorter and no call runs more comparisons. The optimized program
+// is used when it is no longer than the original.
+//
+// The program is checked with [ValidateFilter] and may be at most 4096
+// instructions. A binary search over that limit is compiled again with
+// [LayoutCompact]; if that is still too long, the error wraps
+// [bpf.ErrInvalidProgram].
 //
 // A condition with [Cond.Width] 32 tests only the low word of the argument.
 // A rule with [Rule.Arches] gets no entry in the sections of the other
@@ -158,14 +200,31 @@ func (p *Policy) CompileWith(opts CompileOptions) ([]cbpf.RawInstruction, error)
 	default:
 		return nil, fmt.Errorf("seccomp: unsupported byte order %v", order)
 	}
-	c := &compiler{
-		p: p, lo: lo, hi: hi,
-		rets:   map[uint32]label{},
-		chains: map[string]*behavior{},
-		stub:   newUnknownStub(p, opts),
+	if opts.Layout > LayoutCompact {
+		return nil, fmt.Errorf("seccomp: unknown layout %d", opts.Layout)
 	}
-	return c.compile()
+	layout := opts.Layout
+	for {
+		c := &compiler{
+			p: p, lo: lo, hi: hi,
+			rets:    map[uint32]label{},
+			chains:  map[string]*behavior{},
+			stub:    newUnknownStub(p, opts),
+			compact: layout == LayoutCompact,
+			noOpt:   opts.NoOptimize,
+		}
+		prog, err := c.compile()
+		if errors.Is(err, errTooLong) && layout == LayoutTree {
+			layout = LayoutCompact
+			continue
+		}
+		return prog, err
+	}
 }
+
+// errTooLong marks a program over the kernel's length limit, which makes
+// CompileWith retry with the compact layout.
+var errTooLong = errors.New("seccomp: program too long")
 
 // Validate checks p for errors that would make it uncompilable or
 // ambiguous: no architecture, an unknown or duplicate architecture, an
@@ -310,6 +369,9 @@ type compiler struct {
 	defBeh *behavior
 	stub   *unknownStub // nil unless CompileOptions.UnknownSyscalls applies
 	stubB  *behavior
+
+	compact bool // CompileOptions.Layout is LayoutCompact
+	noOpt   bool // CompileOptions.NoOptimize
 }
 
 func (c *compiler) argOff(arg uint8, high bool) uint32 {
@@ -519,6 +581,10 @@ func (c *compiler) target(b *behavior, isl map[uint32]label) label {
 // emitTree emits the binary search over ivs, bound at self. A and nr are
 // loaded in A on entry.
 func (c *compiler) emitTree(ivs []interval, self label) {
+	if c.compact {
+		c.emitCompact(ivs, self)
+		return
+	}
 	if len(ivs) == 1 {
 		c.a.bind(self)
 		b := ivs[0].beh
@@ -544,6 +610,51 @@ func (c *compiler) emitTree(ivs []interval, self label) {
 	for _, v := range order {
 		c.a.bind(isl[v])
 		c.a.ret(v)
+	}
+}
+
+// emitCompact emits the intervals of ivs as a sequence of tests, bound at
+// self: each interval whose behavior is not the most common one gets a
+// comparison (two for a range with both ends inside the number space), and
+// a number that matches none gets the most common behavior. A is nr on
+// entry.
+func (c *compiler) emitCompact(ivs []interval, self label) {
+	count := map[*behavior]int{}
+	bg := ivs[0].beh
+	for _, iv := range ivs {
+		count[iv.beh]++
+		if n := count[iv.beh]; n > count[bg] || n == count[bg] && iv.beh == c.defBeh {
+			bg = iv.beh
+		}
+	}
+	c.a.bind(self)
+	for i, iv := range ivs {
+		if iv.beh == bg {
+			continue
+		}
+		start, end := iv.start, uint32(0xffffffff)
+		if i+1 < len(ivs) {
+			end = ivs[i+1].start - 1
+		}
+		t := c.target(iv.beh, nil)
+		switch {
+		case start == end:
+			c.a.jmp(opJEQ, start, t, fall)
+		case end == 0xffffffff:
+			c.a.jmp(opJGE, start, t, fall)
+		case start == 0:
+			c.a.jmp(opJGT, end, fall, t)
+		default:
+			next := c.a.newLabel()
+			c.a.jmp(opJGE, start, fall, next)
+			c.a.jmp(opJGT, end, next, t)
+			c.a.bind(next)
+		}
+	}
+	if bg.isRet {
+		c.a.ret(uint32(bg.action))
+	} else {
+		c.a.ja(bg.lbl)
 	}
 }
 
@@ -770,11 +881,25 @@ func (c *compiler) compile() ([]cbpf.RawInstruction, error) {
 	}
 
 	prog, err := c.a.assemble()
+	if !c.noOpt {
+		// The optimized program replaces the recorded one when it is no
+		// longer, or when only it fits.
+		opt, ok, optErr := c.a.optimize()
+		switch {
+		case !ok:
+		case optErr == nil && (err != nil || len(opt) <= len(prog)):
+			prog, err = opt, nil
+		case optErr != nil && !errors.Is(optErr, bpf.ErrInvalidProgram):
+			return nil, optErr
+		}
+	}
+	if errors.Is(err, bpf.ErrInvalidProgram) {
+		// The only invalid program the assembler can make of the
+		// compiler's code is one over the length limit.
+		return nil, fmt.Errorf("%w: %w: seccomp policy compiles to more than %d instructions, the limit is %d", bpf.ErrInvalidProgram, errTooLong, maxProgramLen, maxProgramLen)
+	}
 	if err != nil {
 		return nil, err
-	}
-	if len(prog) > maxProgramLen {
-		return nil, fmt.Errorf("%w: seccomp policy compiles to %d instructions, the limit is %d", bpf.ErrInvalidProgram, len(prog), maxProgramLen)
 	}
 	if err := ValidateFilter(prog); err != nil {
 		return nil, fmt.Errorf("seccomp: compiled program is invalid: %w", err)

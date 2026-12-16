@@ -4,7 +4,7 @@
   "aliases": [],
   "distro": {"id":"debian","version":"12","flavor":"","build":""},
   "arch": "x86_64",
-  "kernel": {"version":"6.1","mainline":false,"release":"6.1.0-58-amd64","package":"1982ec8d6e72118f332028765baee6948f5f83b5","sha256":"5827a7dfc6b5446b127f7533d4d47bb392973f4457ba327db4d9981690029ed2","url":"https://snapshot.debian.org/file/1982ec8d6e72118f332028765baee6948f5f83b5"},
+  "kernel": {"version":"6.1","mainline":false,"release":"6.1.0-59-amd64","package":"f0d87cbad2047d50b44b1693088d58b0bc1e822d","sha256":"f621b692d14e4f778eb0dcfe808e567b6e56dfc3ede6ff6f8b34d38d53ad92e1","url":"https://snapshot.debian.org/file/f0d87cbad2047d50b44b1693088d58b0bc1e822d"},
   "userspace": {"systemd":"252.39-1~deb12u2","libseccomp":"2.5.4-1+deb12u1","runc":"1.1.5+ds1-1+deb12u1","crun":"1.8.1-1+deb12u1","defaultRuntime":"crun"},
   "config": {
     "ARCH_HAS_SYSCALL_WRAPPER": "y",

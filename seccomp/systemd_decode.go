@@ -119,9 +119,10 @@ type sdModel struct {
 // installed per architecture allows calls from other architectures.
 //
 //   - In an allow list the default action is that error. Before v255 it
-//     covers every number. From v255 only the calls of the @known group do:
-//     numbers that group does not list fail with ENOSYS, so a program can
-//     still probe for calls that did not exist when the unit was written.
+//     covers every number. From v255 only the calls the @known group lists
+//     itself do (not those of its nested @obsolete): the other numbers
+//     fail with ENOSYS, so a program can still probe for calls that did not
+//     exist when the unit was written.
 //   - In a deny list the default is allow and the named calls get the error.
 //
 // Kill is always kill-process (thread kill is only a fallback for libseccomp
@@ -500,7 +501,10 @@ func (m *sdModel) policy(native Arch, local []Arch, k bpf.KernelVersion) *Policy
 				// From v255 only the calls of @known that the native
 				// architecture's own table has get the error; the
 				// others (such as open and fork on arm64, which exist
-				// only for its arm compatibility ABI) keep ENOSYS.
+				// only for its arm compatibility ABI) keep ENOSYS. So
+				// do the calls @known has only through @obsolete
+				// (tuxcall, uselib and the like on x86_64): systemd
+				// does not expand the nested group there.
 				if m.rel.number >= 255 && (!m.rel.known[n] || !sdOnAny(n, []Arch{native}, k)) {
 					return defMain
 				}

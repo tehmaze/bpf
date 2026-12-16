@@ -45,8 +45,8 @@ type sdRelease struct {
 	// expanded, sorted and without duplicates.
 	flat map[string][]string
 
-	// known is the system call names of @known (nil before v249, which has
-	// no such group).
+	// known is the system call names that @known lists itself, without its
+	// nested groups (nil before v249, which has no such group).
 	known map[string]bool
 }
 
@@ -78,10 +78,15 @@ var sdReleases = sync.OnceValue(func() map[int]*sdRelease {
 			r.flat[name] = names
 		}
 
-		if k, ok := r.flat["@known"]; ok {
+		// systemd resolves the names of @known one by one and skips the
+		// nested groups (@obsolete), so a call that only @obsolete lists is
+		// not known to the ENOSYS rule of an allow list (see sdModel.policy).
+		if k, ok := r.direct["@known"]; ok {
 			r.known = make(map[string]bool, len(k))
 			for _, n := range k {
-				r.known[n] = true
+				if !strings.HasPrefix(n, "@") {
+					r.known[n] = true
+				}
 			}
 		}
 

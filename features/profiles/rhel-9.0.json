@@ -53,8 +53,8 @@
   "isa": {"present":["jmp32","call_local","ldimm64_map_value","call_kfunc","atomic_add32","atomic_logic","atomic_fetch","atomic_xchg","atomic_cmpxchg","ldimm64_func","bounded_loops","large_programs"],"absent":["memsx","sdiv","movsx","bswap","gotol","may_goto","load_acquire","store_release","addr_space_cast","gotox","callbacks"]},
   "progTypes": {"present":"1-19,21-31","absent":"20,32"},
   "attachTypes": {
-    "present": "0-15,17-22,28-32,34,36-40",
-    "absent": "16,45-47,49-55",
+    "present": "0-15,17-22,28-40",
+    "absent": "16,41-42,44-57",
     "progs": {}
   },
   "mapTypes": {"present":"1-29","absent":"30-35"},
@@ -102,20 +102,12 @@
     "attach:lsm_cgroup": "BPF_PROG_ATTACH: invalid argument; not probed by loading",
     "attach:lsm_mac": "BPF_PROG_ATTACH: invalid argument; not probed by loading",
     "attach:modify_return": "BPF_PROG_ATTACH: invalid argument; not probed by loading",
-    "attach:perf_event": "BPF_PROG_ATTACH: invalid argument; not probed by loading",
-    "attach:struct_ops": "BPF_PROG_ATTACH: invalid argument; not probed by loading",
     "attach:trace_fentry": "BPF_PROG_ATTACH: invalid argument; not probed by loading",
     "attach:trace_fentry_multi": "BPF_PROG_ATTACH: invalid argument; not probed by loading",
     "attach:trace_fexit": "BPF_PROG_ATTACH: invalid argument; not probed by loading",
     "attach:trace_fexit_multi": "BPF_PROG_ATTACH: invalid argument; not probed by loading",
     "attach:trace_fsession": "BPF_PROG_ATTACH: invalid argument; not probed by loading",
     "attach:trace_fsession_multi": "BPF_PROG_ATTACH: invalid argument; not probed by loading",
-    "attach:trace_kprobe_multi": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type",
-    "attach:trace_kprobe_session": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type",
-    "attach:trace_raw_tp": "BPF_PROG_ATTACH: invalid argument; not probed by loading",
-    "attach:trace_uprobe_multi": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type",
-    "attach:trace_uprobe_session": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type",
-    "attach:xdp_cpumap": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type",
-    "attach:xdp_devmap": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type"
+    "attach:trace_raw_tp": "BPF_PROG_ATTACH: invalid argument; not probed by loading"
   }
 }

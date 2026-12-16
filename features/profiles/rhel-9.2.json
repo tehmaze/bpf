@@ -53,8 +53,8 @@
   "isa": {"present":["jmp32","call_local","ldimm64_map_value","call_kfunc","atomic_add32","atomic_logic","atomic_fetch","atomic_xchg","atomic_cmpxchg","ldimm64_func","bounded_loops","large_programs","callbacks"],"absent":["memsx","sdiv","movsx","bswap","gotol","may_goto","load_acquire","store_release","addr_space_cast","gotox"]},
   "progTypes": {"present":"1-19,21-31","absent":"20,32"},
   "attachTypes": {
-    "present": "0-15,17-32,34,36-40,43",
-    "absent": "16,45-47,49-55",
+    "present": "0-15,17-43",
+    "absent": "16,44-57",
     "progs": {}
   },
   "mapTypes": {"present":"1-30","absent":"31-35"},
@@ -99,17 +99,9 @@
     "x86_64": {"absent":["_sysctl","afs_syscall","cachestat","create_module","epoll_ctl_old","epoll_wait_old","fchmodat2","fchroot","file_getattr","file_setattr","futex_requeue","futex_wait","futex_wake","get_kernel_syms","get_thread_area","getpmsg","getxattrat","io_uring_enter","io_uring_register","io_uring_setup","landlock_add_rule","landlock_create_ruleset","landlock_restrict_self","listmount","listns","listxattrat","lookup_dcookie","lsm_get_self_attr","lsm_list_modules","lsm_set_self_attr","map_shadow_stack","mseal","nfsservctl","open_tree_attr","putpmsg","query_module","removexattrat","rseq_slice_yield","security","set_mempolicy_home_node","set_thread_area","setxattrat","statmount","tuxcall","uprobe","uretprobe","uselib","vserver"],"unknown":[],"extra":{"present":[],"absent":[]}}
   },
   "unknown": {
-    "attach:perf_event": "BPF_PROG_ATTACH: invalid argument; not probed by loading",
-    "attach:struct_ops": "BPF_PROG_ATTACH: invalid argument; not probed by loading",
     "attach:trace_fentry_multi": "BPF_PROG_ATTACH: invalid argument; not probed by loading",
     "attach:trace_fexit_multi": "BPF_PROG_ATTACH: invalid argument; not probed by loading",
     "attach:trace_fsession": "BPF_PROG_ATTACH: invalid argument; not probed by loading",
-    "attach:trace_fsession_multi": "BPF_PROG_ATTACH: invalid argument; not probed by loading",
-    "attach:trace_kprobe_multi": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type",
-    "attach:trace_kprobe_session": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type",
-    "attach:trace_uprobe_multi": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type",
-    "attach:trace_uprobe_session": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type",
-    "attach:xdp_cpumap": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type",
-    "attach:xdp_devmap": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type"
+    "attach:trace_fsession_multi": "BPF_PROG_ATTACH: invalid argument; not probed by loading"
   }
 }

@@ -1,0 +1,628 @@
+# The real-command tests of the built-in groups (layer 3 of the builtin filter
+# tests). For every group of groups.yaml, a policy that denies only that group
+# is compiled to Docker seccomp JSON and applied to a container
+# (docker run --security-opt seccomp=FILE) of a pinned image. A "blocks" entry
+# is a command that must fail under the filter; an "allows" entry is a bona
+# fide command that must keep working under the same filter. Run with
+#
+#   go test -tags docker -run TestDockerGroups ./seccomp/policy
+#
+# It needs Docker and the network (images are pulled); it loads no eBPF
+# program and starts no privileged container: the profile is an ordinary
+# seccomp filter of one container.
+#
+# The data lives here and not in groups.yaml (which ships in the library) or
+# in the policy language. TestGroupTestsCoverage (an ordinary test) enforces
+# that every group has a blocks entry and that no entry names an unknown group.
+#
+# THE CONTROL. A blocks entry proves nothing if the call fails anyway without
+# the filter (a mount without CAP_SYS_ADMIN is EPERM either way). So every
+# blocks entry also runs WITHOUT the filter (seccomp=unconfined), with the
+# same capabilities, and the control must either succeed (control: ok, the
+# default) or fail differently (control: fails, with control_output the text
+# of the other failure). The filter run must fail with the text in output,
+# and with the exit status in exit (nonzero by default).
+#
+# CAPABILITIES. A container starts with Docker's default capabilities. An
+# entry adds (caps) only what its control needs to get past the capability
+# check to the system call: SYS_ADMIN for mount, unshare and sethostname,
+# SYS_MODULE for init_module, SYS_BOOT for reboot, SYS_TIME for the clock,
+# SYS_PACCT for acct, BPF for bpf. No container is privileged. The arguments
+# fail before the call acts (a nonexistent path, a null pointer, a bad magic)
+# or are harmless in a container of their own (a tmpfs on /mnt, a new host
+# name, a chroot into /).
+#
+# COARSE BLOCKS. The groups the container's own startup cannot do without
+# (exec, memory, process, fd, futex, signal, read, write, open, stat, time,
+# and the like) cannot be denied for one call: the command fails as a whole,
+# or the container does not start. Their blocks entries say exit: any or
+# nonzero, and the control (the same command without the filter succeeds) is
+# what makes them meaningful; their allows are empty (common: false) because
+# no command works without them. The precise per-call check of those groups is
+# the verdict test (layer 1).
+#
+# RUNTIME BLOCKS. This Docker's runc applies the profile before it sets up the
+# user, the working directory and the capabilities of the container, so the
+# groups that setup needs (cwd, identity, open, process, read, setid, stat) stop
+# the container from starting: docker run fails with "operation not permitted"
+# (exit 125) and the command never runs. That is the filter at work (the
+# control starts fine), but it says nothing about the one call.
+#
+# ARCHITECTURES. An entry with arch runs on those Docker hosts only: the
+# calls of @cpu-emulation and @raw-io exist on x86 only. Output is the
+# combined stdout and stderr of the command.
+#
+# scall is the helper in testdata/scall: scall NAME ARGS makes one raw system
+# call and prints its errno. It is mounted at /scall.
+version: 1
+
+images:
+  alpine:
+    ref: docker.io/library/alpine@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+
+  # The pinned Alpine plus strace, built from testdata/images/Dockerfile.
+  tools:
+    build: images
+    tag: bpf-grouptests-tools
+
+# common_allows run under every group's filter unless the group says
+# common: false.
+common_allows:
+  - name: shell
+    image: alpine
+    cmd: [sh, -c, "echo ok"]
+    output: ok
+
+  - name: cat
+    image: alpine
+    cmd: [cat, /etc/alpine-release]
+    output: "3."
+
+groups:
+  accounting:
+    blocks:
+      - name: acct
+        image: alpine
+        cmd: [/scall, acct, "str:/nonexistent"]
+        caps: [SYS_PACCT]
+        output: "acct: EPERM"
+        control: fails
+        control_output: "acct: ENOENT"
+
+  admin-host:
+    blocks:
+      - name: hostname
+        image: alpine
+        cmd: [hostname, probe]
+        caps: [SYS_ADMIN]
+        output: "Operation not permitted"
+
+    allows:
+      - name: hostname-read
+        image: alpine
+        cmd: [hostname]
+
+  aio:
+    blocks:
+      - name: io_setup
+        image: alpine
+        cmd: [/scall, io_setup, "1", "buf:8"]
+        output: "io_setup: EPERM"
+
+  bpf:
+    # No program is loaded: the command number is invalid, the attribute is
+    # null and its size 0. CAP_BPF gets past the capability check, so the
+    # control fails with EINVAL, not EPERM.
+    blocks:
+      - name: bpf-invalid-command
+        image: alpine
+        cmd: [/scall, bpf, "0xffff", "null", "0"]
+        caps: [BPF]
+        output: "bpf: EPERM"
+        control: fails
+        control_output: "bpf: EINVAL"
+
+  chown:
+    blocks:
+      - name: chown
+        image: alpine
+        cmd: [sh, -c, "touch /tmp/f && chown 1:1 /tmp/f"]
+        output: "Operation not permitted"
+
+    allows:
+      - name: touch-and-list
+        image: alpine
+        cmd: [sh, -c, "touch /tmp/f && ls -l /tmp/f"]
+        output: "/tmp/f"
+
+  chroot:
+    blocks:
+      - name: chroot
+        image: alpine
+        cmd: [chroot, /, "true"]
+        output: "Operation not permitted"
+
+  clock-set:
+    # settimeofday(NULL, NULL) changes nothing; CAP_SYS_TIME lets the control
+    # past the capability check, which both have to pass before the filter
+    # could matter. adjtimex with mode 0 only reads the clock state.
+    blocks:
+      - name: settimeofday
+        image: alpine
+        cmd: [/scall, settimeofday, "null", "null"]
+        caps: [SYS_TIME]
+        output: "settimeofday: EPERM"
+
+      - name: adjtimex-read
+        image: alpine
+        cmd: [/scall, adjtimex, "buf:208"]
+        output: "adjtimex: EPERM"
+
+    allows:
+      - name: date
+        image: alpine
+        cmd: [date]
+
+  copy:
+    blocks:
+      - name: sendfile
+        image: alpine
+        cmd: [/scall, sendfile, "-1", "-1", "null", "0"]
+        output: "sendfile: EPERM"
+        control: fails
+        control_output: "sendfile: EBADF"
+
+  cpu-emulation:
+    blocks:
+      - name: modify_ldt-read
+        image: alpine
+        arch: [amd64]
+        cmd: [/scall, modify_ldt, "0", "buf:64", "64"]
+        output: "modify_ldt: EPERM"
+
+  cwd:
+    common: false
+    blocks:
+      - name: pwd
+        image: alpine
+        cmd: [pwd]
+        exit: any
+        output: "operation not permitted"
+
+  debug:
+    blocks:
+      - name: strace
+        image: tools
+        cmd: [strace, "true"]
+        output: "Operation not permitted"
+
+    allows:
+      - name: ps
+        image: alpine
+        cmd: [ps]
+
+  epoll:
+    blocks:
+      - name: epoll_create1
+        image: alpine
+        cmd: [/scall, epoll_create1, "0"]
+        output: "epoll_create1: EPERM"
+
+  eventfd:
+    blocks:
+      - name: eventfd2
+        image: alpine
+        cmd: [/scall, eventfd2, "0", "0"]
+        output: "eventfd2: EPERM"
+
+  exec:
+    # The container's own exec of the command is the first thing that fails.
+    common: false
+    blocks:
+      - name: container-start
+        image: alpine
+        cmd: ["true"]
+        output: "operation not permitted"
+
+  fd:
+    common: false
+    blocks:
+      - name: pipe
+        image: alpine
+        cmd: [sh, -c, "echo ok | cat"]
+        exit: any
+        output: ""
+
+  fs-attr:
+    blocks:
+      - name: chmod
+        image: alpine
+        cmd: [sh, -c, "touch /tmp/f && chmod 600 /tmp/f"]
+        output: "Operation not permitted"
+
+    allows:
+      - name: write-and-read
+        image: alpine
+        cmd: [sh, -c, "echo hi > /tmp/f && cat /tmp/f"]
+        output: "hi"
+
+  fs-create:
+    blocks:
+      - name: mkdir
+        image: alpine
+        cmd: [mkdir, /tmp/d]
+        output: "Operation not permitted"
+
+    allows:
+      - name: write-existing
+        image: alpine
+        cmd: [sh, -c, "echo hi > /dev/null"]
+
+  futex:
+    common: false
+    blocks:
+      - name: futex
+        image: alpine
+        cmd: [/scall, futex, "buf:8", "1", "1", "null", "null", "0"]
+        exit: any
+        output: "futex facility"
+
+  handle:
+    blocks:
+      - name: name_to_handle_at
+        image: alpine
+        cmd: [/scall, name_to_handle_at, "-100", "str:/etc", "buf:128", "buf:8", "0"]
+        output: "name_to_handle_at: EPERM"
+        control: fails
+        control_output: "name_to_handle_at: EOPNOTSUPP"
+
+  identity:
+    common: false
+    blocks:
+      - name: getuid
+        image: alpine
+        cmd: [/scall, getuid]
+        exit: any
+        output: "operation not permitted"
+
+  io-uring:
+    blocks:
+      - name: io_uring_setup
+        image: alpine
+        cmd: [/scall, io_uring_setup, "4", "buf:120"]
+        output: "io_uring_setup: EPERM"
+
+  ioctl:
+    blocks:
+      - name: tiocgwinsz
+        image: alpine
+        cmd: [/scall, ioctl, "1", "0x5413", "buf:8"]
+        output: "ioctl: EPERM"
+        control: fails
+        control_output: "ioctl: ENOTTY"
+
+  ipc-posix-mq:
+    blocks:
+      - name: mq_unlink
+        image: alpine
+        cmd: [/scall, mq_unlink, "str:/nonexistent"]
+        output: "mq_unlink: EPERM"
+        control: fails
+        control_output: "mq_unlink: E"
+
+  ipc-sysv:
+    blocks:
+      - name: shmget
+        image: alpine
+        cmd: [/scall, shmget, "0", "4096", "0x380"]
+        output: "shmget: EPERM"
+
+  keyring:
+    blocks:
+      - name: keyctl-get-keyring-id
+        image: alpine
+        cmd: [/scall, keyctl, "0", "-3", "0"]
+        output: "keyctl: EPERM"
+
+  landlock:
+    # LANDLOCK_CREATE_RULESET_VERSION only asks for the ABI version.
+    blocks:
+      - name: landlock-version
+        image: alpine
+        cmd: [/scall, landlock_create_ruleset, "null", "0", "1"]
+        output: "landlock_create_ruleset: EPERM"
+
+  memfd:
+    blocks:
+      - name: memfd_create
+        image: alpine
+        cmd: [/scall, memfd_create, "str:probe", "0"]
+        output: "memfd_create: EPERM"
+
+  memory:
+    common: false
+    blocks:
+      - name: container-start
+        image: alpine
+        cmd: ["true"]
+        exit: any
+
+  module:
+    # init_module(NULL, 0, "") fails with ENOEXEC before it loads anything;
+    # CAP_SYS_MODULE gets the control past the capability check.
+    blocks:
+      - name: init_module
+        image: alpine
+        cmd: [/scall, init_module, "null", "0", "str:"]
+        caps: [SYS_MODULE]
+        output: "init_module: EPERM"
+        control: fails
+        control_output: "exec format error"
+
+    allows:
+      - name: lsmod
+        image: alpine
+        cmd: [sh, -c, "cat /proc/modules; true"]
+
+  mount:
+    blocks:
+      - name: tmpfs
+        image: alpine
+        cmd: [mount, -t, tmpfs, none, /mnt]
+        caps: [SYS_ADMIN]
+        output: "permission denied"
+
+    allows:
+      - name: proc-mounts
+        image: alpine
+        cmd: [cat, /proc/mounts]
+        output: "/proc"
+
+  namespace:
+    blocks:
+      - name: unshare-uts
+        image: alpine
+        cmd: [unshare, -u, "true"]
+        caps: [SYS_ADMIN]
+        output: "Operation not permitted"
+
+      - name: setns
+        image: alpine
+        cmd: [/scall, setns, "-1", "0"]
+        output: "setns: EPERM"
+        control: fails
+        control_output: "setns: EBADF"
+
+  notify:
+    blocks:
+      - name: inotify_init1
+        image: alpine
+        cmd: [/scall, inotify_init1, "0"]
+        output: "inotify_init1: EPERM"
+
+  numa:
+    blocks:
+      - name: get_mempolicy
+        image: alpine
+        cmd: [/scall, get_mempolicy, "null", "null", "0", "0", "0"]
+        output: "get_mempolicy: EPERM"
+        control: fails
+        control_output: "get_mempolicy: E"
+
+  obsolete:
+    # nfsservctl is the obsolete call that aarch64 still has a number for; the
+    # kernel answers ENOSYS. On x86, ustat is a second one.
+    blocks:
+      - name: nfsservctl
+        image: alpine
+        arch: [arm64]
+        cmd: [/scall, nfsservctl, "0", "null", "null"]
+        output: "nfsservctl: EPERM"
+        control: fails
+        control_output: "nfsservctl: ENOSYS"
+
+      - name: ustat
+        image: alpine
+        arch: [amd64]
+        cmd: [/scall, ustat, "0", "buf:32"]
+        output: "ustat: EPERM"
+        control: fails
+        control_output: "ustat: E"
+
+  open:
+    common: false
+    blocks:
+      - name: cat
+        image: alpine
+        cmd: [cat, /etc/alpine-release]
+        exit: any
+        output: "operation not permitted"
+
+  personality:
+    blocks:
+      - name: query
+        image: alpine
+        cmd: [/scall, personality, "0xffffffff"]
+        output: "personality: EPERM"
+
+  poll:
+    blocks:
+      - name: ppoll
+        image: alpine
+        cmd: [/scall, ppoll, "null", "0", "buf:16", "null", "0"]
+        output: "ppoll: EPERM"
+
+  process:
+    # exit_group is denied too, so the helper cannot end: the test kills it
+    # after the timeout, and what counts is the line it printed first.
+    common: false
+    blocks:
+      - name: getpid
+        image: alpine
+        cmd: [/scall, getpid]
+        exit: any
+        output: "operation not permitted"
+
+  raw-io:
+    blocks:
+      - name: ioperm
+        image: alpine
+        arch: [amd64]
+        cmd: [/scall, ioperm, "0", "1", "0"]
+        caps: [SYS_RAWIO]
+        output: "ioperm: EPERM"
+
+  random:
+    blocks:
+      - name: getrandom
+        image: alpine
+        cmd: [/scall, getrandom, "buf:16", "16", "0"]
+        output: "getrandom: EPERM"
+
+  read:
+    common: false
+    blocks:
+      - name: cat
+        image: alpine
+        cmd: [cat, /etc/alpine-release]
+        exit: any
+        output: "operation not permitted"
+
+  reboot:
+    # A bad magic number makes the control fail with EINVAL: nothing reboots.
+    blocks:
+      - name: reboot-bad-magic
+        image: alpine
+        cmd: [/scall, reboot, "0", "0", "0"]
+        caps: [SYS_BOOT]
+        output: "reboot: EPERM"
+        control: fails
+        control_output: "reboot: EINVAL"
+
+    allows:
+      - name: uptime
+        image: alpine
+        cmd: [uptime]
+
+  rlimit:
+    blocks:
+      - name: getrlimit
+        image: alpine
+        cmd: [/scall, getrlimit, "7", "buf:16"]
+        output: "getrlimit: EPERM"
+
+  sched:
+    blocks:
+      - name: sched_yield
+        image: alpine
+        cmd: [/scall, sched_yield]
+        output: "sched_yield: EPERM"
+
+  seccomp:
+    # Operation 99 does not exist: the control fails with EINVAL and installs
+    # nothing.
+    blocks:
+      - name: seccomp-invalid-operation
+        image: alpine
+        cmd: [/scall, seccomp, "99", "0", "null"]
+        output: "seccomp: EPERM"
+        control: fails
+        control_output: "seccomp: EINVAL"
+
+  setid:
+    common: false
+    blocks:
+      - name: setuid-self
+        image: alpine
+        cmd: [/scall, setuid, "0"]
+        exit: any
+        output: "operation not permitted"
+
+  signal:
+    common: false
+    blocks:
+      - name: rt_sigpending
+        image: alpine
+        cmd: [/scall, rt_sigpending, "buf:8", "8"]
+        exit: any
+
+  socket:
+    blocks:
+      - name: unix-socket
+        image: alpine
+        cmd: [/scall, socket, "1", "1", "0"]
+        output: "socket: EPERM"
+
+  stat:
+    common: false
+    blocks:
+      - name: ls
+        image: alpine
+        cmd: [ls, -l, /etc/alpine-release]
+        exit: any
+        output: "operation not permitted"
+
+  swap:
+    blocks:
+      - name: swapoff
+        image: alpine
+        cmd: [/scall, swapoff, "str:/nonexistent"]
+        caps: [SYS_ADMIN]
+        output: "swapoff: EPERM"
+        control: fails
+        control_output: "swapoff: ENOENT"
+
+    allows:
+      - name: proc-swaps
+        image: alpine
+        cmd: [cat, /proc/swaps]
+
+  sync:
+    blocks:
+      - name: sync
+        image: alpine
+        cmd: [/scall, sync]
+        output: "sync: EPERM"
+
+  sysinfo:
+    blocks:
+      - name: sysinfo
+        image: alpine
+        cmd: [/scall, sysinfo, "buf:128"]
+        output: "sysinfo: EPERM"
+
+  time:
+    common: false
+    blocks:
+      - name: clock_gettime
+        image: alpine
+        cmd: [/scall, clock_gettime, "0", "buf:16"]
+        output: "clock_gettime: EPERM"
+
+  userfaultfd:
+    # UFFD_USER_MODE_ONLY (1) needs no capability. Some kernels lack the call
+    # (ENOSYS); the control then fails differently.
+    blocks:
+      - name: userfaultfd
+        image: alpine
+        cmd: [/scall, userfaultfd, "1"]
+        output: "userfaultfd: EPERM"
+        control: fails
+        control_output: "userfaultfd: E"
+
+  write:
+    common: false
+    blocks:
+      - name: echo
+        image: alpine
+        cmd: [sh, -c, "echo ok > /tmp/f"]
+        exit: any
+
+  xattr:
+    blocks:
+      - name: getxattr
+        image: alpine
+        cmd: [/scall, getxattr, "str:/etc/hostname", "str:user.x", "buf:16", "16"]
+        output: "getxattr: EPERM"
+        control: fails
+        control_output: "getxattr: E"

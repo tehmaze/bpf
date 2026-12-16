@@ -1,0 +1,28 @@
+builtin: internet-facing-daemon
+description: nginx serves a page over HTTP and TLS, writes its logs and reloads on HUP.
+script: run.sh
+
+files:
+  - {src: nginx.conf, dst: /etc/nginx/nginx.conf}
+  - {src: tls/test-only.crt, dst: /etc/nginx/tls/test-only.crt}
+  - {src: tls/test-only.key, dst: /etc/nginx/tls/test-only.key}
+
+docker:
+  image: docker.io/library/nginx@sha256:2ece2c0e9b7e6585b9877609bb3d843d8fd336abc61a05b5b11661e313fdc442
+  command: [nginx, -g, "daemon off;"]
+  ports: [80, 443]
+  # The image links its logs to stdout and stderr; a tmpfs gives it files.
+  tmpfs: [/var/log/nginx]
+  reload: HUP
+
+# The distro's own nginx under the distro's own systemd, with the baseline as
+# a drop-in of nginx.service. The rows are those of
+# seccomp/testdata/systemd/oracle/releases.tsv.
+systemd:
+  rows: [v252-debian12, v258-fedora43]
+  packages:
+    apt: [nginx]
+    dnf: [nginx]
+  unit: nginx.service
+  ports: [80, 443]
+  reset: [/var/log/nginx/access.log, /var/log/nginx/error.log]

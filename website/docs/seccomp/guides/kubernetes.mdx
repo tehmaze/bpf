@@ -16,8 +16,7 @@ it from a pod, and lists what `bpf-seccomp` does not do for Kubernetes.
 
 :::note
 
-The output shown comes from a one-node test cluster;
-[run a test cluster](#run-a-test-cluster) sets one up.
+The output shown comes from a one-node test cluster.
 
 :::
 
@@ -230,28 +229,6 @@ pod/app created (server dry run)
 `kubectl apply --dry-run=client` needs the API server too, to discover kinds.
 Without a cluster, `kubectl annotate --local -f FILE -o yaml` parses a
 manifest, which finds syntax errors and nothing else.
-
-### Run a test cluster
-
-k3s runs a one-node cluster in a single Docker container, which is enough to
-check a profile, the DaemonSet and the pods above. The container is
-privileged, because the kubelet and containerd inside it start containers of
-their own, so run it on a machine where that is acceptable. The image is about
-90 MB.
-
-```console
-$ docker run -d --name k3s --privileged --cgroupns=host -p 127.0.0.1:6443:6443 \
-    rancher/k3s:v1.37.3-k3s1 server --disable=traefik,metrics-server --tls-san=127.0.0.1
-$ docker exec k3s cat /etc/rancher/k3s/k3s.yaml > kubeconfig
-$ export KUBECONFIG=$PWD/kubeconfig
-$ kubectl get nodes
-NAME           STATUS   ROLES           AGE   VERSION
-6c22215eca0d   Ready    control-plane   3s    v1.37.3+k3s1
-```
-
-The kubelet's seccomp root in that container is `/var/lib/kubelet/seccomp`, so
-`docker cp app.json k3s:/var/lib/kubelet/seccomp/profiles/app.json` puts a
-profile in place without the DaemonSet. `docker rm -f k3s` removes the cluster.
 
 ## Maintaining it
 

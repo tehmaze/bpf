@@ -19,6 +19,20 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- The seccomp compiler optimizes the filters it writes. It shares return
+  instructions and identical blocks, turns short subtrees of the binary search
+  into chains of `jeq` where that makes no call slower, threads jumps and drops
+  repeated loads. The built-in baselines come out 40 to 44% smaller (for
+  example `ssh-shell-production` goes from 650 to 376 instructions), and common
+  calls such as `read`, `write` and `futex` still run 8 to 12 instructions. `CompileOptions.NoOptimize` and
+  `bpf-seccomp compile -to bpf -no-optimize` turn it off.
+  `CompileOptions.Layout = LayoutCompact` asks for a smaller program that is
+  slower for some calls, and the compiler falls back to it when the default
+  layout would go over 4096 instructions. Tests compare every optimized
+  program with the unoptimized one on every syscall number and on every
+  argument value the conditions tell apart, and a VM test loads all variants
+  into the 13 pinned kernels.
+
 - The systemd oracle covers x86_64 as well as aarch64. Every pinned release
   (v245 to v259) has dumps of both machines in `seccomp/testdata/systemd` and
   `seccomp/policy/testdata/systemd`, and a test fails when a release has the

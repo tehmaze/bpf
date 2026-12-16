@@ -57,6 +57,12 @@
 // [CompileOptions.Multiplexed] set to [MultiplexLibseccomp] restores the
 // libseccomp behaviour. [Rule.Arches] scopes a rule to some architectures.
 //
+// Several policies installed as separate filters combine in the kernel: the
+// most restrictive action class wins, and within a class the newest filter.
+// [CombineVerdicts] gives that verdict, [Stack] merges the policies into one
+// whose rules never overlap, and [CompileLayers] compiles them as separate
+// programs.
+//
 // A minimal round trip:
 //
 //	p := &seccomp.Policy{

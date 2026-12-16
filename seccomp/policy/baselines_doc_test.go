@@ -1,9 +1,11 @@
 package policy
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -220,7 +222,9 @@ func TestBaselinesDoc(t *testing.T) {
 	}
 }
 
-// baselinesDoc renders docs/baselines.md.
+// baselinesDoc renders docs/baselines.md: a short overview of each built-in
+// baseline. The detail lives in groups.yaml and in the comments of the
+// baseline, which the page links to.
 func baselinesDoc() (string, error) {
 	var b strings.Builder
 
@@ -229,15 +233,47 @@ func baselinesDoc() (string, error) {
 <!-- Generated from seccomp/policy/groups.yaml and seccomp/policy/builtin/ by
 go test ./seccomp/policy -run TestBaselinesDoc -update. Do not edit. -->
 
-Each built-in baseline of the [policy language](policy.md) is listed below with
-what it denies, what the denied calls allow an attacker, and the MITRE ATT&CK
-techniques, NIST Cybersecurity Framework (CSF) 2.0 subcategories and CIS
-Benchmark recommendations that apply. The risk and the references are fields of
-the groups and calls in ` + "`seccomp/policy/groups.yaml`" + `; the reason for a
-rule is the comment above it in the baseline. [References](#references) gives
-the title of every ID.
+A built-in baseline is a ready-made policy of the [policy language](policy.md).
+This page says what each one is for, which groups it covers and what that
+protects against. It does not repeat the detail: the risk of each group, with
+its MITRE ATT&CK, NIST Cybersecurity Framework (CSF) 2.0 and CIS references, is
+in [seccomp/policy/groups.yaml](../seccomp/policy/groups.yaml), and the reason
+for each rule is the comment above it in the baseline's own file under
+[seccomp/policy/builtin](../seccomp/policy/builtin).
 
 `)
+
+	for _, name := range Builtins() {
+		if err := baselineSection(&b, name); err != nil {
+			return "", err
+		}
+	}
+
+	b.WriteString(`## Sources of the references
+
+- MITRE ATT&CK: Enterprise techniques as of ATT&CK v20 (October 2026). © 2026
+  The MITRE Corporation. This work is reproduced and distributed with the
+  permission of The MITRE Corporation.
+- NIST CSF 2.0: subcategories of [NIST CSWP 29](https://doi.org/10.6028/NIST.CSWP.29),
+  The NIST Cybersecurity Framework (CSF) 2.0, February 26, 2024.
+- CIS Benchmarks: benchmark, version, number and title only. The benchmark
+  texts are licensed by the Center for Internet Security and are not
+  reproduced here.
+`)
+
+	return b.String(), nil
+}
+
+func baselineSection(b *strings.Builder, name string) error {
+	f, err := Builtin(name)
+	if err != nil {
+		return err
+	}
+
+	header, _, err := builtinComments(name)
+	if err != nil {
+		return err
+	}
 
 	groups := map[string]GroupInfo{}
 	for _, g := range BuiltinGroups() {
@@ -249,92 +285,144 @@ the title of every ID.
 		calls[c.Name] = c
 	}
 
-	for _, name := range Builtins() {
-		if err := baselineSection(&b, name, groups, calls); err != nil {
-			return "", err
-		}
-	}
-
-	referencesSection(&b)
-
-	return b.String(), nil
-}
-
-func baselineSection(b *strings.Builder, name string, groups map[string]GroupInfo, calls map[string]SyscallInfo) error {
-	f, err := Builtin(name)
-	if err != nil {
-		return err
-	}
-
-	header, comments, err := builtinComments(name)
-	if err != nil {
-		return err
-	}
-
 	spec := f.Documents[0].Spec
 
 	fmt.Fprintf(b, "## %s\n\n", name)
 
-	for _, p := range header {
-		fmt.Fprintf(b, "%s\n\n", p)
-	}
-
-	if spec.Description != "" {
-		fmt.Fprintf(b, "%s\n\n", spec.Description)
+	if len(header) > 0 {
+		fmt.Fprintf(b, "%s\n\n", header[0])
 	}
 
 	fmt.Fprintf(b, "Default action: %s.\n\n", spec.DefaultAction)
-	b.WriteString("### Denied groups and calls\n\n")
-	b.WriteString("| Rule | Group or call | What it does | Risk | ATT&CK | CSF 2.0 | CIS | Errno |\n")
-	b.WriteString("|---|---|---|---|---|---|---|---|\n")
+	b.WriteString("### What it covers\n\n")
 
-	var argRules []Rule
+	var (
+		argRules []Rule
+		th       Threat
+		order    []string
+		byErrno  = map[string][]string{}
+	)
 
 	for _, r := range spec.Rules {
-		if len(r.MatchArgs) > 0 {
-			argRules = append(argRules, r)
-
+		if r.Action == "Allow" {
 			continue
 		}
-
-		for _, sel := range r.Syscalls {
-			what, th := describeSelector(sel, groups, calls)
-			fmt.Fprintf(b, "| %s | `%s` | %s | %s | %s | %s | %s | %s |\n",
-				r.Name, sel, cell(what), cell(th.Risk), attackCell(th.Attack), idCell(th.NIST), cisCell(th.CIS), outcome(r))
-		}
-	}
-
-	b.WriteString("\n### Argument rules\n\n")
-	b.WriteString("| Rule | Calls | Denied when | Errno | Architectures | ATT&CK | CSF 2.0 | CIS |\n")
-	b.WriteString("|---|---|---|---|---|---|---|---|\n")
-
-	for _, r := range argRules {
-		var th Threat
 
 		for _, sel := range r.Syscalls {
 			_, t := describeSelector(sel, groups, calls)
 			th = mergeThreat(th, t)
 		}
 
-		archs := "all"
-		if len(r.Architectures) > 0 {
-			archs = strings.Join(r.Architectures, ", ")
+		if len(r.MatchArgs) > 0 {
+			argRules = append(argRules, r)
+
+			continue
 		}
 
-		fmt.Fprintf(b, "| %s | %s | %s | %s | %s | %s | %s | %s |\n",
-			r.Name, codeList(r.Syscalls), cell(conditions(r.MatchArgs)), outcome(r), archs,
-			attackCell(th.Attack), idCell(th.NIST), cisCell(th.CIS))
+		o := outcome(r)
+		if _, ok := byErrno[o]; !ok {
+			order = append(order, o)
+		}
+
+		for _, sel := range r.Syscalls {
+			byErrno[o] = append(byErrno[o], selectorLink(sel, groups, calls))
+		}
 	}
 
-	b.WriteString("\n### Why each rule is there\n\n")
-
-	for _, r := range spec.Rules {
-		fmt.Fprintf(b, "- `%s` (%s): %s\n", r.Name, outcome(r), comments[r.Name])
+	for _, o := range order {
+		fmt.Fprintf(b, "- Denied with %s: %s.\n", o, strings.Join(byErrno[o], ", "))
 	}
 
-	b.WriteString("\n")
+	for _, r := range argRules {
+		archs := ""
+		if len(r.Architectures) > 0 {
+			archs = " on " + strings.Join(r.Architectures, ", ")
+		}
+
+		fmt.Fprintf(b, "- %s: %s denied when %s%s; fails with %s.\n",
+			r.Name, codeList(r.Syscalls), conditions(r.MatchArgs), archs, outcome(r))
+	}
+
+	b.WriteString("\n### What it protects against\n\n")
+	b.WriteString("The references of the groups above, without repeats.\n\n")
+
+	b.WriteString("MITRE ATT&CK techniques:\n\n")
+
+	for _, r := range sortedRefs(th.Attack) {
+		fmt.Fprintf(b, "- [%s](%s) %s\n", r.ID, attackURL(r.ID), r.Title)
+	}
+
+	b.WriteString("\nNIST CSF 2.0 subcategories:\n\n")
+
+	for _, r := range sortedRefs(th.NIST) {
+		fmt.Fprintf(b, "- %s: %s\n", r.ID, r.Title)
+	}
+
+	if len(th.CIS) > 0 {
+		b.WriteString("\nCIS Benchmark recommendations:\n\n")
+
+		for _, r := range sortedRefs(th.CIS) {
+			fmt.Fprintf(b, "- %s %s: %s\n", r.Source, r.ID, r.Title)
+		}
+	}
+
+	for _, p := range header {
+		if _, rest, ok := strings.Cut(p, "Running a container"); ok && strings.Contains(p, "to verify") {
+			fmt.Fprintf(b, "\nRunning a container%s\n", rest)
+		}
+	}
+
+	b.WriteString("\n### How to use it\n\n")
+	fmt.Fprintf(b, "From the command line: `bpf-seccomp compile -to docker -builtin %s > profile.json`. In Go: `policy.Builtin(%q)`.\n\n", name, name)
+	fmt.Fprintf(b, "For the detail, read the comments of [%s.yaml](../seccomp/policy/builtin/%s.yaml), the groups in [groups.yaml](../seccomp/policy/groups.yaml) and [the policy language](policy.md).\n\n", name, name)
 
 	return nil
+}
+
+// sortedRefs returns the references in ID order.
+func sortedRefs(refs []Reference) []Reference {
+	out := slices.Clone(refs)
+	slices.SortFunc(out, func(a, b Reference) int {
+		return cmp.Or(strings.Compare(a.Source, b.Source), strings.Compare(a.ID, b.ID))
+	})
+
+	return out
+}
+
+// selectorLink renders a group or a call as code, linked to its line in
+// groups.yaml.
+func selectorLink(sel string, groups map[string]GroupInfo, calls map[string]SyscallInfo) string {
+	section, key := "groups:", strings.TrimPrefix(sel, "@")
+	if !strings.HasPrefix(sel, "@") {
+		section = "calls:"
+	}
+
+	if _, ok := groups[key]; !ok && section == "groups:" {
+		return "`" + sel + "`"
+	}
+
+	if _, ok := calls[key]; !ok && section == "calls:" {
+		return "`" + sel + "`"
+	}
+
+	in := false
+
+	n := 0
+
+	for line := range strings.Lines(string(groupsYAML)) {
+		n++
+
+		switch {
+		case strings.HasPrefix(line, section):
+			in = true
+		case line != "" && line[0] != ' ' && line[0] != '#' && line[0] != '\n':
+			in = false
+		case in && strings.HasPrefix(line, "  "+key+":"):
+			return fmt.Sprintf("[`%s`](../seccomp/policy/groups.yaml#L%d)", sel, n)
+		}
+	}
+
+	return "`" + sel + "`"
 }
 
 func describeSelector(sel string, groups map[string]GroupInfo, calls map[string]SyscallInfo) (string, Threat) {
@@ -413,106 +501,8 @@ func codeList(names []string) string {
 	return strings.Join(out, ", ")
 }
 
-func cell(s string) string {
-	if s == "" {
-		return "-"
-	}
-
-	return strings.ReplaceAll(s, "|", `\|`)
-}
-
 // attackURL is the page of a technique on attack.mitre.org: T1055.008 is at
 // techniques/T1055/008/.
 func attackURL(id string) string {
 	return "https://attack.mitre.org/techniques/" + strings.ReplaceAll(id, ".", "/") + "/"
-}
-
-func attackCell(refs []Reference) string {
-	if len(refs) == 0 {
-		return "-"
-	}
-
-	out := make([]string, len(refs))
-	for i, r := range refs {
-		out[i] = fmt.Sprintf("[%s](%s) %s", r.ID, attackURL(r.ID), r.Title)
-	}
-
-	return strings.Join(out, "<br>")
-}
-
-func idCell(refs []Reference) string {
-	if len(refs) == 0 {
-		return "-"
-	}
-
-	out := make([]string, len(refs))
-	for i, r := range refs {
-		out[i] = r.ID
-	}
-
-	return strings.Join(out, "<br>")
-}
-
-func cisCell(refs []Reference) string {
-	if len(refs) == 0 {
-		return "-"
-	}
-
-	out := make([]string, len(refs))
-	for i, r := range refs {
-		out[i] = r.Source + " " + r.ID
-	}
-
-	return strings.Join(out, "<br>")
-}
-
-func referencesSection(b *strings.Builder) {
-	f := mustGroups()
-
-	b.WriteString(`## References
-
-The tables cite identifiers and titles only.
-
-### MITRE ATT&CK
-
-Enterprise techniques as of ATT&CK v20 (October 2026). © 2026 The MITRE
-Corporation. This work is reproduced and distributed with the permission of The
-MITRE Corporation.
-
-| ID | Technique |
-|---|---|
-`)
-
-	for _, id := range sortedKeys(f.References.Attack) {
-		fmt.Fprintf(b, "| [%s](%s) | %s |\n", id, attackURL(id), f.References.Attack[id])
-	}
-
-	b.WriteString(`
-### NIST CSF 2.0
-
-Subcategories of [NIST CSWP 29](https://doi.org/10.6028/NIST.CSWP.29), The NIST
-Cybersecurity Framework (CSF) 2.0, February 26, 2024.
-
-| ID | Subcategory |
-|---|---|
-`)
-
-	for _, id := range sortedKeys(f.References.NIST) {
-		fmt.Fprintf(b, "| %s | %s |\n", id, f.References.NIST[id])
-	}
-
-	b.WriteString(`
-### CIS Benchmarks
-
-Recommendations by benchmark, version, number and title. The benchmark texts are
-licensed by the Center for Internet Security and are not reproduced here.
-
-| Benchmark | Version | Number | Title |
-|---|---|---|---|
-`)
-
-	for _, key := range sortedKeys(f.References.CIS) {
-		c := f.References.CIS[key]
-		fmt.Fprintf(b, "| %s | %s | %s | %s |\n", c.Benchmark, c.Version, c.ID, c.Title)
-	}
 }

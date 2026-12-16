@@ -34,3 +34,24 @@ they are no oracle for the pinned 252 table.
 The other directories here are the oracle: what each distro's own systemd
 installs. `oracle/gen.sh` produces them (see its header); `INFO` in each names
 the image digest and the systemd and libseccomp builds.
+
+Each release directory holds the dumps of two machines, `aarch64/` and
+`x86_64/`. systemd installs one filter per architecture of the machine: arm
+and aarch64 on aarch64, x86, x32 and x86_64 on x86_64. The aarch64 dumps are
+made on a developer machine (Apple silicon) and the x86_64 ones on an x86_64
+host. A test fails when a release has the dumps of one machine and not those
+of the other. A machine directory has the `INFO` and `syscall-filter.txt` of
+its own run; the ones in the release directory come from the first machine
+that ran the release (aarch64), and older aarch64 runs left only those.
+gen.sh writes `syscall-filter.txt` without the last comment block of
+`systemd-analyze`, which lists the calls of the running kernel that no group
+has; the older files in the release directories still have it.
+
+The `systemd-oracle` workflow runs `oracle/drift.sh` weekly on an x86_64
+runner. It makes the dumps of both trees (these and the drop-ins of
+`seccomp/policy/testdata/systemd`) anew with real systemd, replays them with
+the oracle tests, and fails when they differ from the committed ones, apart
+from the kernel line of `INFO`. The comparison skips `archs-multi` of v245,
+whose systemd orders the architecture checks differently on each run; the
+replay still judges it. A run on a branch uploads the dumps, so it can also
+make the x86_64 goldens of a new release or unit.

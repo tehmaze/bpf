@@ -224,9 +224,16 @@ systemd's filter, and is an error in a drop-in (SP1040), as is any other
 argument condition. Each directive written is reported as an info (SP2023).
 Before systemd 252 there is no `RestrictNamespaces=` that says what the baseline's
 namespace rules say: its `yes` lacks `CLONE_NEWTIME` (from 247) and the `clone3`
-rule (from 252). The oracle of the real systemd has not seen these directives
-yet (it installs filters in privileged containers); the models are checked
-against the rules, not against a systemd.
+rule (from 252). In systemd 252 to 257 the `~` form blocks the time namespace
+as well, so for those releases the drop-in lists the namespaces that stay
+allowed (`RestrictNamespaces=cgroup ipc mnt pid uts time` where 258 gets
+`~net user`). `RestrictSUIDSGID=` filters `fchmodat2` from the pinned 252
+(v252.39) on, and before 252 a systemd built for aarch64 leaves `open` out of
+the filter of arm. From systemd 255 `MemoryDenyWriteExecute=` installs no
+filter on a kernel with `prctl(PR_SET_MDWE)` (Linux 6.3 and later); the kernel's
+rule is not the filter of the model, so a drop-in for 255 and later never uses
+the directive. Each of these models is checked against real systemd (see
+[Tests](#tests)).
 
 systemd's own libseccomp decides which call names it knows. A call newer than
 that is left out of the filter without an error: on Debian 12 and Ubuntu 24.04
@@ -329,20 +336,25 @@ a virtual machine (`make loadcheck`), where a deny rule on a socket family is
 tried against `socket(0x100000001, ...)`. The workload tests below run nginx
 under the compiled baseline.
 
-The systemd output is checked against real systemd. For each pinned release the
-baseline drop-in is in `seccomp/policy/testdata/systemd/<distro>/`, for x86_64
-and aarch64, with and without `-groups`. The oracle (`SDO_UNITS` mode of
-`seccomp/testdata/systemd/oracle/gen.sh`, which needs Docker) installs it as a
-drop-in in a privileged container with the distro's own systemd as init, dumps
-the filters the kernel holds for the service with `PTRACE_SECCOMP_GET_FILTER`,
-and the tests run those filters on every call of every architecture of the
-machine and compare them with the compiled policy. A one-shot unit with the same
-drop-in calls `mount`, `reboot`, `swapoff` and `settimeofday` and records
-`EPERM` for each, next to a control run that gets other errors. The goldens are
-from an aarch64 host; no eBPF program is loaded. Those drop-ins are the baseline
-as it was before it had argument rules: the real systemd has not judged the
-drop-ins with directives (`baseline-args*.conf`), whose filters are checked
-against the models only.
+The systemd output is checked against real systemd. For each pinned release
+the drop-ins are in `seccomp/policy/testdata/systemd/<distro>/`, for x86_64
+and aarch64: the baseline with and without `-groups`, the baseline with its
+argument rules (`baseline-args*`, from 252), and a policy per directive
+(`directive-*`, from `testdata/systemd/directives/*.yaml`) on each release
+where the directive says that policy exactly. The oracle (`SDO_UNITS` mode of
+`seccomp/testdata/systemd/oracle/gen.sh`, which needs Docker) installs each as
+a drop-in in a privileged container with the distro's own systemd as init,
+dumps the filters the kernel holds for the service with
+`PTRACE_SECCOMP_GET_FILTER`, and the tests run those filters on every call of
+every architecture of the machine and compare them with the compiled policy.
+For a call with argument rules they try every argument value the conditions
+tell apart, with garbage in the upper half too. A one-shot unit with the
+baseline drop-in calls `mount`, `reboot`, `swapoff` and `settimeofday` and
+records `EPERM` for each, next to a control run that gets other errors. The
+aarch64 goldens are made on a developer machine and the x86_64 ones on an
+x86_64 host, and a test fails when a release lacks the dumps of one machine.
+The `systemd-oracle` workflow makes them anew weekly on x86_64 and fails when
+they differ from the committed ones. No eBPF program is loaded.
 
 ## Tests of the built-in groups and baselines
 

@@ -19,6 +19,18 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- The systemd oracle covers x86_64 as well as aarch64. Every pinned release
+  (v245 to v259) has dumps of both machines in `seccomp/testdata/systemd` and
+  `seccomp/policy/testdata/systemd`, and a test fails when a release has the
+  dumps of one machine only. The policy oracle installs a drop-in per directive
+  the systemd output writes (`RestrictAddressFamilies=` as an allow and a deny
+  list, `RestrictNamespaces=`, `LockPersonality=`, `MemoryDenyWriteExecute=`,
+  `RestrictSUIDSGID=` and `RestrictRealtime=`), and the replay tries every
+  argument value the conditions tell apart, the upper half of 64-bit arguments
+  included. The `systemd-oracle` workflow runs `oracle/drift.sh` weekly and on
+  demand on an x86_64 runner: it makes the dumps anew with real systemd and fails
+  when they differ from the committed ones, uploading the dumps and the diff.
+
 - Tests of every built-in group and baseline. Verdict tests evaluate each group
   on every architecture, and the baseline's argument rules on both sides of each
   condition. Behind the `docker` tag, `grouptests.yaml` runs commands each group
@@ -368,6 +380,20 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   `MultiplexLibseccomp`) and `ErrMultiplexedConds`.
 
 ### Fixed
+
+- Package `seccomp`: `ParseSystemd` of an allow list for systemd 255 and later
+  gave the configured error to the calls that `@known` has only through its
+  nested `@obsolete` group (`tuxcall`, `uselib`, `vserver` and others on
+  x86_64). systemd does not expand that group there and answers them with
+  ENOSYS, as the x86_64 oracle shows.
+- Package `seccomp/policy`, systemd output: on systemd 252 to 257
+  `RestrictNamespaces=~...` also blocks the time namespace, so the drop-in now
+  lists the namespaces that stay allowed for those releases.
+  `RestrictSUIDSGID=` stands for a policy with the `fchmodat2` rule from 252 on
+  (the pinned v252.39 has it), and before 252 for one without an `open` rule for
+  arm on aarch64. `MemoryDenyWriteExecute=` is no longer written for systemd 255
+  and later, which use `prctl(PR_SET_MDWE)` instead of the filter on Linux 6.3
+  and later; such a policy fails with SP1040 there.
 
 - Package `ebpf` failed to compile where `int` is 32 bits.
 - Package `seccomp`: behaviour change for i386. A conditional rule for a

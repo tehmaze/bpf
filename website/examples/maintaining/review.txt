@@ -1,0 +1,9 @@
+$ bpf-seccomp lint review-me.yaml | grep -E 'warning SP(2001|2020|2030|2031)'
+review-me.yaml:13:14: warning SP2031: layer builtin:internet-facing-daemon abstains on ptrace: the other layers decide it
+review-me.yaml:17:7: warning SP2030: layer builtin:internet-facing-daemon gives clone3 ERRNO(38) (rule clone3-fallback at builtin:internet-facing-daemon:403:7), which wins over ALLOW of this rule (rule serve)
+review-me.yaml:17:7: warning SP2030: layer builtin:internet-facing-daemon gives mount ERRNO(1) (rule filesystem-and-module-admin at builtin:internet-facing-daemon:114:7), which wins over ALLOW of this rule (rule serve)
+review-me.yaml:17:7: warning SP2030: layer builtin:internet-facing-daemon gives syslog ERRNO(1) (rule host-admin at builtin:internet-facing-daemon:167:7), which wins over ALLOW of this rule (rule serve)
+review-me.yaml:20:7: warning SP2001: the rule never decides a verdict: its action is the default action (rule no-keyctl)
+review-me.yaml:27:11: warning SP2020: argument 0 of socket is read as 32 bits by the kernel, but this Equal test of a deny rule compares 64: a caller can set the upper half, which the kernel ignores, to get past it; leave width unset (rule no-packet-sockets)
+$ bpf-seccomp lint review-me.yaml | grep -E 'info SP2032'
+review-me.yaml:11:7: info SP2032: layer builtin:internet-facing-daemon has the content hash sha256:eefca2a510201bc9b017b706e8d0a6f0d89bb0028c9c5068a185bbb055a81611; pin it with digest: to make a change to it fail the build

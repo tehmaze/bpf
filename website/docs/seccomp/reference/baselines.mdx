@@ -1,5 +1,43 @@
 ---
-title: baselines
+title: Baselines
+description: The policies that ship with bpf-seccomp, what each denies, and the content hash to pin.
 ---
 
-To be written.
+import CodeBlock from '@theme/CodeBlock';
+import Hash from '@site/examples/reference/baseline-hash.txt?raw';
+
+A baseline is a policy that ships inside `bpf-seccomp`. A policy uses it as a
+layer with `extends: [{builtin: NAME}]`, or compiles it alone with
+`-builtin NAME`. Pin the content hash so that a new release of the baseline
+cannot change a profile unseen; see [digest pins](../maintaining/digest-pins.mdx).
+The changes of each baseline are in the
+[CHANGELOG](https://github.com/tehmaze/bpf/blob/main/CHANGELOG.md).
+
+## internet-facing-daemon
+
+A baseline for a service that listens on the network. It allows everything
+that it does not name, and denies the calls that such a service has no use for
+and that are the way out of a compromised one.
+
+What it denies:
+
+- Mounting, kernel modules, rebooting and swap, with `EPERM`.
+- Setting the clock, changing the host name, accounting, and `syslog`.
+- Debugging and tracing of other processes.
+- Raw hardware access and CPU emulation.
+- The kernel attack surface a daemon does not need: `bpf`, `userfaultfd`, the
+  keyring, `io_uring`, `open_by_handle_at`, `fanotify_init` and `setns`.
+- Obsolete calls.
+- Sockets of any family but `AF_UNIX`, `AF_INET`, `AF_INET6` and `AF_NETLINK`,
+  with `EAFNOSUPPORT`.
+- New namespaces through `clone` and `unshare`, with `EPERM`, and `clone3`
+  with `ENOSYS`, so that libraries fall back to `clone`.
+- Personalities other than `PER_LINUX`.
+
+<CodeBlock language="console">{Hash}</CodeBlock>
+
+The rules, with the reason for each and the references, are in
+[`internet-facing-daemon.yaml`](https://github.com/tehmaze/bpf/blob/main/seccomp/policy/builtin/internet-facing-daemon.yaml).
+
+Services that need one of the denied calls `drop` it from the layer, as in
+[baseline updates](../maintaining/baseline-updates.mdx).

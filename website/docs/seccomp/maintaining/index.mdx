@@ -1,5 +1,51 @@
 ---
-title: index
+title: Maintaining policies
+description: What changes under a seccomp policy over time, and the routine that catches each change before it reaches production.
 ---
 
-To be written.
+A policy file can stay the same while the filter it compiles to changes.
+The baselines, the groups, the system call tables and the systemd group
+tables ship with `bpf-seccomp`, and the kernel, systemd and libseccomp on the
+hosts move on their own schedule. The pages here cover how each change
+appears and what to run to see it.
+
+## What changes under a policy
+
+| What changes | How it shows | What catches it |
+|---|---|---|
+| The policy file | The diff of the file and of the compiled output. | Review, `lint`, and the manifest diff of the pull request. |
+| A built-in baseline | The content hash (SP2032) changes. A pinned layer fails with SP1064. | A `digest:` pin, and the CHANGELOG. See [baseline updates](baseline-updates.mdx). |
+| A built-in group | A group gains or loses calls, so every rule that uses it changes. The first line of `bpf-seccomp groups` gives the version of the group file. | The manifest diff. The CHANGELOG lists every change to a group. |
+| The system call tables | A call that is newer than the tables is an unknown name (SP1010). A newer release can extend the tables of calls, constants and argument widths. | The manifest diff after an upgrade. See [new releases](new-releases.mdx). |
+| The kernel of the targets | A call the target kernel lacks is reported (SP2006). An action it lacks is an error (SP1025) unless `actionFallback` is `Downgrade`. | `target.kernel`, and `lint` for each kernel you run. |
+| systemd releases | Calls and groups differ between releases, and a drop-in can use directives only from some releases. A release without a table is an error (SP1026). | `target.systemd` and `spec.groupVersions.systemd` pinned to what the hosts run. |
+| libseccomp on a host | The runtime or systemd can fail to know a call name that is newer than its libseccomp. | `-kernel` for the kernel of that libseccomp, and a run on the host. |
+| `bpf-seccomp` itself | The `compiler` line of the manifest changes. Fixes and new diagnostics can change what `lint` reports. | A pinned version in CI, and the CHANGELOG. |
+
+## The routine
+
+Three habits cover most of the table.
+
+1. Pin the baselines you extend with `digest:`, so that a change to one stops
+   the build until someone reads it. [Digest pins](digest-pins.mdx) shows the
+   failure and how to move a pin.
+2. Commit the compiled profile and the manifest, and compile again in CI with
+   `git diff --exit-code`. Anything that changes the output, whether the
+   policy, a baseline, a group or a table, becomes a diff in a pull request.
+   The [testing page](../testing.mdx) has the workflow.
+3. Run that job on a schedule as well as on pull requests, with the pinned
+   version of `bpf-seccomp` replaced by the newest one, to learn about drift
+   before the day you upgrade. [New releases](new-releases.mdx) describes the
+   drift checks that this repository runs on itself.
+
+When a diff appears, [reviewing changes](reviewing-changes.mdx) is the
+checklist for reading it.
+
+## Stability of the language
+
+The language is at `v1alpha1`. Fields can change between releases and so can
+the built-in baselines, and every change is listed in the
+[CHANGELOG](https://github.com/tehmaze/bpf/blob/main/CHANGELOG.md). Read the
+section for each version between the one you run and the one you move to.
+Diagnostic codes keep their meaning across releases, so a CI gate on a code
+keeps working.

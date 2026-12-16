@@ -1,0 +1,3 @@
+$ bpf-seccomp lint unpinned.yaml | grep -E 'SP2032'
+unpinned.yaml:9:7: info SP2032: layer builtin:internet-facing-daemon has the content hash sha256:eefca2a510201bc9b017b706e8d0a6f0d89bb0028c9c5068a185bbb055a81611; pin it with digest: to make a change to it fail the build
+$ bpf-seccomp validate pinned.yaml

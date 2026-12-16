@@ -1,0 +1,15 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: bad-layers
+spec:
+  target:
+    architectures: [x86_64]
+  extends:
+    - builtin: no-such-baseline
+    - path: layer-aarch64.yaml
+    - builtin: internet-facing-daemon
+      drop: [read]
+      digest: sha256:abc123
+    - path: bad-layers.yaml
+  defaultAction: Allow

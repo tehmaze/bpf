@@ -1,5 +1,275 @@
 ---
-title: Testing policies
+title: Testing a policy
+description: Check a seccomp policy before it ships. Validate and lint in CI, evaluate calls in Go, run a container with a control, and fail a pull request on a changed profile.
 ---
 
-To be written.
+import CodeBlock from '@theme/CodeBlock';
+import Policy from '@site/examples/testing/socket-guard.yaml?raw';
+import Evaluate from '@site/../internal/docexamples/evaluate_test.go?raw';
+import Smoke from '@site/examples/testing/smoke.sh?raw';
+import Workflow from '@site/examples/testing/seccomp-workflow.yml?raw';
+import CI from '@site/examples/testing/ci.txt?raw';
+import Review from '@site/examples/maintaining/review.txt?raw';
+
+A policy can be wrong in three ways: the document is invalid, the filter
+decides a call differently than you meant, or the filter breaks the program it
+protects. This page covers a check for each, and the CI job that runs them on
+every change.
+
+## Check the document in CI
+
+`validate` prints errors and `lint` prints warnings and infos as well. Both
+exit with a status that a CI step can act on:
+
+| Status | Meaning |
+|---|---|
+| 0 | No errors. Warnings and infos do not change the status. |
+| 1 | A policy has errors, or `compile` cannot write the policy in the chosen format. |
+| 2 | Usage error: an unknown command or flag, a missing or unreadable file, a document name that does not exist, or a file that is not YAML. |
+
+<CodeBlock language="console">{CI}</CodeBlock>
+
+The errors have a file, a line, a column and a stable code. The
+[diagnostics reference](reference/diagnostics.mdx) explains each one.
+
+Warnings do not fail `lint`, so a CI job that wants to stop on some of them
+has to look at the output. `SP2005` appears on every policy that leaves
+`badArchAction` unset, and a Docker or OCI profile cannot say anything else, so
+gating on all warnings would fail every pull request. Gate on the codes that
+call for a decision instead:
+
+| Code | What it reports |
+|---|---|
+| SP2001 | A rule that never decides a verdict. |
+| SP2020 | A deny rule that a caller can get past through the upper half of an argument. |
+| SP2030 | A rule that loses to a stricter verdict of a layer. |
+
+<CodeBlock language="console">{Review}</CodeBlock>
+
+The transcript lints `review-me.yaml`, a policy written for the
+[review checklist](maintaining/reviewing-changes.mdx), and keeps the warnings
+that a gate would match. A gate is a `grep` on the output that fails the job on
+a match, as in the workflow that follows. A team that treats every `drop` as an
+exception adds SP2031, which reports each one. SP2033 is a warning that a pin
+carrying a new digest algorithm raises on purpose, so it does not belong in a
+gate.
+
+## Evaluate calls in Go
+
+There is no command that asks what a policy does with one call. The Go
+package does: `Compiled.Policy` is the compiled policy, and
+`Policy.Evaluate` returns the verdict of the filter for an architecture and a
+`seccomp.Data`, which holds the call number and its six arguments. Nothing is
+installed in the kernel.
+
+This program parses a policy, compiles it and asks about six calls.
+
+<CodeBlock language="yaml" title="socket-guard.yaml">{Policy}</CodeBlock>
+
+<CodeBlock language="go" title="evaluate_test.go">{Evaluate}</CodeBlock>
+
+The rule on `socket` has one condition. The calls with the family 2
+(`AF_INET`) and 17 (`AF_PACKET`) test both sides of it. The last two calls
+repeat both with a bit set in the upper half of the argument register. The
+kernel reads the family as an `int` and ignores that half, so a rule that
+compared all 64 bits would let `socket(0x100000011)` through. The compiler
+compares the declared width of the argument, 32 bits here, and the verdict is
+the same with and without the extra bit. The
+[arguments concept page](concepts/arguments.mdx) explains why.
+
+Put the same calls in a Go test of your own repository, one per rule and one
+on each side of every condition, and a change that moves a verdict fails the
+test. `Evaluate` follows the filter that `compile -to bpf` writes. On i386 it
+also matches the `socketcall` and `ipc` multiplexers as libseccomp does; a
+rule with `matchArgs` on such a call is an error for a target that includes
+i386 (SP1055).
+
+## Try the profile in a container
+
+A profile that compiles can still stop a program from starting, and a call
+that returns `EPERM` can be denied by something other than the profile. Run
+the container three ways: without the profile as a control, with it, and with
+it but without the capability the call needs.
+
+The policy above denies `sethostname`, which needs `CAP_SYS_ADMIN`. Compile it
+to a Docker profile and run `hostname probe`, which sets the host name of the
+container:
+
+```console
+$ bpf-seccomp compile -to docker -o profile.json socket-guard.yaml
+socket-guard.yaml:7:3: warning SP2005: badArchAction is KillThread; KillProcess also stops the other threads of a process that switches ABI
+$ docker run --rm --cap-add SYS_ADMIN --security-opt seccomp=unconfined alpine:3.22 hostname probe
+$ echo $?
+0
+$ docker run --rm --cap-add SYS_ADMIN --security-opt seccomp=$PWD/profile.json alpine:3.22 hostname probe
+hostname: sethostname: Operation not permitted
+$ docker run --rm --security-opt seccomp=$PWD/profile.json alpine:3.22 hostname probe
+hostname: sethostname: Operation not permitted
+$ docker run --rm --security-opt seccomp=unconfined alpine:3.22 hostname probe
+hostname: sethostname: Operation not permitted
+```
+
+The control (first run) succeeds, and the second run fails because of the
+filter. The last two runs fail in the same way without it: the container lacks
+`CAP_SYS_ADMIN`, so the kernel answers `EPERM` whatever the profile says. A
+test that only ran those would pass for a policy that denied nothing. A control
+with the same capabilities and `seccomp=unconfined` is what makes a denial
+mean something.
+
+The test data of the repository is built on this idea (see the next section).
+Run the control with every denial you check, and give each container only the
+capabilities the control needs.
+
+The `alpine:3.22` image is 9 MB on disk. Docker Desktop on macOS and Windows
+runs the container in its own Linux VM, which is fine for ordinary seccomp
+profiles. Do not load eBPF programs there.
+
+## Run a workload under the profile
+
+A denial test shows that a call fails. A workload test shows that the
+program still works. The script starts nginx twice, once without a
+filter and once under the `internet-facing-daemon` baseline, requests a page
+and reads `Seccomp:` from `/proc/1/status` to confirm that the filter is in
+force (`2` means filter mode).
+
+<CodeBlock language="sh" title="smoke.sh">{Smoke}</CodeBlock>
+
+```console
+$ sh smoke.sh
+control: served a page, Seccomp: 0
+filtered: served a page, Seccomp: 2
+```
+
+It needs Docker, `curl` and `bpf-seccomp` on the `PATH`, and takes two seconds
+once the `nginx:stable` image (190 MB on disk) is local. Replace the image and the
+request with your own service. Check what the service does that a request does
+not show: writing logs, reloading on a signal, dropping privileges, talking to
+its backends.
+
+### The suites of this repository
+
+The repository runs the same idea for every built-in group and baseline.
+
+`seccomp/policy/testdata/grouptests.yaml` lists, for each group, commands that
+must fail under a policy that denies only that group (`blocks`) and ordinary
+commands that must keep working under it (`allows`). Every `blocks` entry also
+runs without the filter, with the same capabilities, and the control must
+succeed or fail with a different error. The groups that container start-up
+needs, such as `@exec` and `@memory`, cannot be denied for one call: the
+container does not start, and the entry says so.
+
+`seccomp/policy/testdata/workloads/<baseline>/` holds a real workload per
+baseline: a `workload.yaml`, a script and the files it needs. The workload of
+`internet-facing-daemon` runs nginx under the whole baseline, serves a page
+over HTTP and TLS, writes its logs and reloads on `HUP`. It runs twice, in
+Docker and as a unit of the distribution's own systemd with the baseline as a
+drop-in.
+
+```sh
+make grouptests
+```
+
+The target runs `go test -tags docker` for `TestDockerGroups`,
+`TestDockerWorkloads` and `TestSystemdWorkloads`, with a 30 minute timeout. It
+needs Go, Docker and network access, and it loads no eBPF program. The Docker
+part took 23 seconds on a Mac with Docker Desktop: about 200 subtests for
+the groups plus the nginx workload. The first run pulls the pinned Alpine
+and nginx images and builds a small image with `strace`. The systemd part
+pulls Debian and Fedora images, installs nginx in them and runs each as a
+privileged container with systemd as init, so run it on a machine where that
+is acceptable; the systemd part was not run for this documentation. In the repository's CI the job
+`builtin-tests` runs the suites when a group, a baseline or the test data
+changes, with a 45 minute timeout.
+
+A suite for your own baseline follows the same layout. Read
+`workload_docker_test.go` next to the data to see how a script gets its
+environment (`WORKLOAD_HTTP`, `WORKLOAD_EXEC` and the others).
+
+## What the repository already checks
+
+The outputs of the compiler are compared with independent implementations,
+so a policy that only uses what they cover needs no test of the compiler
+itself:
+
+- libseccomp 2.6.0 compiles the OCI output of the test policies to the same
+  verdicts on all six architectures, with argument values on both sides of
+  each condition. Classic BPF filters from libseccomp 2.5.5 check the filter
+  encoder.
+- Docker's default profile, written in the policy language, gives the verdicts
+  of the profile in moby for every call number on every architecture, with two
+  differences that the test lists.
+- Real systemd checks the drop-ins. For each pinned release (245 to 259) the
+  distribution's own systemd boots as init in a privileged container, installs
+  the drop-ins as a unit, and the filters it hands to the kernel are dumped with
+  `PTRACE_SECCOMP_GET_FILTER` and compared with the compiled policy on every
+  call of every architecture of the machine. The dumps come from two machines,
+  aarch64 and x86_64, and a weekly workflow makes the x86_64 ones anew and fails
+  when they differ.
+- Qemu virtual machines check the kernel side. The `loadcheck` tests boot a
+  pinned kernel (the pinned set runs from 4.19 to 7.3) in an x86_64 guest and
+  install the filters.
+  For layered policies the kernel runs the stacked filter and the separate
+  filters, and both must agree with `Evaluate` on every x86_64 call number and
+  every boundary value. The constants and widths of the argument rules are
+  tried against the kernel with `socket(0x100000001, ...)`.
+
+What these do not cover is your own deployment: your service under your
+policy, the libseccomp of your container runtime, the systemd and libseccomp of
+the host (a distribution can patch both), and architectures other than
+x86_64 in a kernel. The container run and the workload test above are for
+those.
+
+## Fail a pull request on a changed profile
+
+The compiler's output is a function of the policy, the baselines and the
+tables. Commit the output and the manifest next to the policy, compile again in
+CI, and fail when `git diff` finds a difference. A change to a policy, a
+baseline or a table then shows up in the pull request as a diff of the profile
+that runtime will read.
+
+<CodeBlock language="yaml" title=".github/workflows/seccomp.yml">{Workflow}</CodeBlock>
+
+The job expects policies in `policies/*.yaml` and writes
+`generated/NAME.docker.json` and `generated/NAME.manifest.json` for each.
+Commit that directory. The steps are:
+
+1. Check out the repository and, into `.bpf`, a pinned checkout of
+   `github.com/tehmaze/bpf`.
+2. Install `bpf-seccomp` from that checkout with `go install`. The `go.mod` of
+   the checkout names a toolchain, which the Go command downloads.
+3. Validate every policy. Errors exit with status 1 and stop the job.
+4. Lint, and fail on the warnings that call for a decision.
+5. Compile every policy with `-manifest`, mark the new files with
+   `git add --intent-to-add`, and run `git diff --exit-code generated`. A
+   changed or missing file fails the job and the log shows the diff.
+
+When a baseline changes, the run fails on the diff of the manifest and the
+profile:
+
+```diff
+--- a/generated/web.manifest.json
++++ b/generated/web.manifest.json
+@@ -21,6 +21,7 @@
+         "clock_settime",
+         "delete_module",
+         "fanotify_init",
++        "fchmod",
+         "finit_module",
+         "fsconfig",
+         "fsmount",
+```
+
+That output comes from adding a rule for `chmod` and `fchmod` to the policy.
+The same diff appears when the change comes from a baseline, a group or the
+tables, which is the reason to run the job on a schedule as well (see
+[new releases](maintaining/new-releases.mdx)). The `compiler` line of the
+manifest holds the version of `bpf-seccomp`, so it changes when `BPF_REF`
+moves. Review that diff together with the changelog.
+
+The job costs a Go toolchain download and a build of the command, a minute or
+two on a hosted runner, and no containers. Add a second job that runs
+`smoke.sh` against the committed profile when the service has a container
+image you can start in CI; it adds the image pull and a few seconds.
+
+The digest pins and the manifest are covered in
+[digest pins](maintaining/digest-pins.mdx).

@@ -1,0 +1,8 @@
+$ bpf-seccomp validate bad-names.yaml
+bad-names.yaml:8:5: error SP1012: group cycle: @a -> @b -> @a
+bad-names.yaml:10:5: error SP1013: group @mount shadows the built-in group of the same name; pick another name
+bad-names.yaml:13:18: error SP1010: unknown syscall "wirte" (did you mean write?) (rule typo)
+bad-names.yaml:17:18: error SP1011: unknown group @mounts (did you mean @mount?) (rule group-typo)
+bad-names.yaml:21:18: error SP1014: the list must start with an inclusion, not the exclusion !mount (rule exclusion-first)
+bad-names.yaml:25:18: error SP1014: invalid selector "Mount": names are lower case, did you mean mount? (rule uppercase)
+[exit 1]

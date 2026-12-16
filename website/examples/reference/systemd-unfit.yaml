@@ -1,0 +1,13 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: systemd-unfit
+spec:
+  description: A rule a systemd drop-in cannot say, for one machine.
+  target:
+    architectures: [x86_64]
+  defaultAction: Allow
+  rules:
+    - name: no-reboot
+      syscalls: ["@reboot"]
+      action: KillThread

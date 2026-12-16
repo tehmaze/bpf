@@ -1,5 +1,216 @@
 ---
-title: policy-schema
+title: Policy schema
+description: Every field of a SeccompPolicy document in the v1alpha1 language, with its type, whether it is required, its default and what it does.
 ---
 
-To be written.
+import CodeBlock from '@theme/CodeBlock';
+import Every from '@site/examples/reference/every-field.yaml?raw';
+
+A policy file holds one or more YAML documents of kind `SeccompPolicy`,
+separated by `---`. Unknown fields are errors (SP1002), and every error has a
+file, a line, a column and a [code](diagnostics.mdx).
+
+<CodeBlock language="yaml" title="every-field.yaml">{Every}</CodeBlock>
+
+## Editors
+
+The JSON Schema in
+[`schema/seccomppolicy.v1alpha1.json`](https://github.com/tehmaze/bpf/blob/main/schema/seccomppolicy.v1alpha1.json)
+describes the same document for editors. Put this line first in a policy file
+and an editor that uses the YAML language server completes and checks the
+fields:
+
+```yaml
+# yaml-language-server: $schema=https://tehmaze.github.io/bpf/schema/seccomppolicy.v1alpha1.json
+```
+
+The schema checks structure: types, enumerations, the pairing of an action with
+its `argError` and `argMessage`, and the shape of each operator. It does not
+check names or meaning. Whether a call, a group or a constant exists, and
+whether a layer can be read, is what `validate` reports. The schema has no
+`target.profile`, which the compiler reports as not supported (SP1006).
+
+## Document
+
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `apiVersion` | string | yes | | `seccomp.tehmaze.github.io/v1alpha1`. Anything else is SP1003. |
+| `kind` | string | yes | | `SeccompPolicy`. Anything else is SP1003. |
+| `metadata` | object | yes | | Names the policy. |
+| `spec` | object | yes | | The policy. |
+
+## metadata
+
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `name` | string | yes | | A DNS label: lower-case letters, digits and `-`, at most 63 characters, starting and ending with a letter or digit (SP1005). Names must be unique within a file, and `-name` selects a document by it. |
+| `labels` | map of string to string | no | none | Kept on the document in the Go API. No output of `bpf-seccomp` writes them. |
+| `annotations` | map of string to string | no | none | As `labels`. |
+
+## spec
+
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `description` | string | no | none | Free text. |
+| `extends` | list of [layer](#specextends) | no | none | Policies layered under this one. |
+| `groupVersions` | object | no | none | Fixes what the groups of other tools mean. See [`spec.groupVersions`](#specgroupversions). |
+| `target` | object | no | all architectures, newest kernel | What the policy compiles for. See [`spec.target`](#spectarget). |
+| `defaultAction` | [action](#actions) | yes | | The action for a call that no rule names (SP1004 when missing). |
+| `defaultArgError` | errno | when `defaultAction` is `Errno` | none | The errno of a default `Errno`. An error for any other default action (SP1022). |
+| `defaultArgMessage` | integer 0 to 65535 | no | 0 | The message of a default `Trace`. An error for any other default action (SP1022). |
+| `badArchAction` | action | no | `KillThread` | The action for a call from an architecture outside the target. `KillProcess`, `Trap`, `Log` and `Allow` are the other values the schema lists. `Errno` and `Trace` cannot carry their argument here and are an error (SP1022). |
+| `unknownSyscallsArgError` | errno | no | none | The errno for system calls whose number the policy does not know, as runc does for OCI output. Raw BPF output applies it; OCI and Docker output leave it to the runtime (SP2008). |
+| `groups` | map of `@name` to selectors | no | none | User groups. See [groups](#specgroups). |
+| `rules` | list of [rule](#specrules) | no | none | The rules. Their order does not matter. |
+| `runtime` | object | no | none | Passed through to OCI and Docker output. See [`spec.runtime`](#specruntime). |
+
+When several rules match a call, the most restrictive action wins: `KillProcess`,
+`KillThread`, `Trap`, `Errno` (the smaller errno first), `Notify`, `Trace`,
+`Log`, `Allow`. A call that no rule names gets `defaultAction`.
+
+### Actions
+
+| Action | Argument | Meaning |
+|---|---|---|
+| `Allow` | none | Run the call. |
+| `Log` | none | Run the call and log it. |
+| `Errno` | `argError` | Skip the call and return the errno. |
+| `Trap` | none | Send `SIGSYS` to the thread. |
+| `Trace` | `argMessage` | Notify a tracer with the message. |
+| `Notify` | none | Ask a supervisor, see `runtime.listenerPath`. Needs Linux 5.0. |
+| `KillThread` | none | Kill the thread. |
+| `KillProcess` | none | Kill the process. |
+
+An action the target kernel lacks is an error (SP1025) unless
+`target.actionFallback` is `Downgrade`. Spellings of Tetragon that this
+language does not use, such as `Override` or `Sigkill`, are errors that say
+what to write instead (SP1030).
+
+An errno is a name such as `EPERM`, a number from 1 to 4095 or its negative, as
+Tetragon writes it. 0 makes the call succeed without running and needs
+`allowZero` on the rule (SP2003 reports it).
+
+### spec.extends
+
+Each entry is a layer: a policy with its own rules and default action. A call
+gets the verdict the layers would give as separate filters installed one after
+the other, with the policy itself last. The kernel keeps the most restrictive
+class of verdict. See [layers](../concepts/layers.mdx).
+
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `builtin` | string | one of `builtin` and `path` | | The name of a shipped baseline, such as `internet-facing-daemon`. |
+| `path` | string | one of `builtin` and `path` | | A policy file with exactly one document, relative to the file that extends it. A shipped baseline can extend only shipped baselines. |
+| `drop` | selectors | no | none | Calls the layer abstains on: they count as allowed by that layer and the other layers decide them. It applies to the layers the entry extends as well. A drop of calls the layer already allows everywhere is SP1063, and every drop is reported as a warning (SP2031). |
+| `digest` | string or list of strings | no | none | The content hash the layer must have, as `ALGORITHM:HEX`. One digest per algorithm; `sha256`, `sha384` and `sha512` are known. See [digest pins](../maintaining/digest-pins.mdx). |
+
+Naming both or neither of `builtin` and `path`, an unknown baseline, a file that
+does not parse and a file with more than one document are SP1060. A layer that
+extends itself, directly or through others, is SP1061. A layer that sets
+`target.architectures` must set the same ones as the policy (SP1062), unless
+`-arch` overrides both. The other `target` fields come from the policy at the
+top.
+
+### spec.groupVersions
+
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `systemd` | string or integer | no | newest pinned release | The systemd release whose groups `@systemd:NAME` selectors mean, such as `"252"` or `v252`. The pinned releases are 245, 249, 252, 255, 256, 257, 258 and 259 (SP1026 otherwise). Without it a policy that uses such a selector gets SP2002. |
+
+### spec.target
+
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `architectures` | list of strings | no | all six | Architectures the policy covers: `x86_64`, `x32`, `x86`, `aarch64`, `arm` and `riscv64`, matched without regard to case. `amd64`, `i386`, `386`, `arm64` and the `SCMP_ARCH_` spellings are accepted too (SP1023 for others). |
+| `kernel` | string | no | `latest` | The target kernel as `MAJOR.MINOR` or `MAJOR.MINOR.PATCH`, such as `"5.10"`, or `latest`. The compiler reads the text as written, so an unquoted `5.10` stays 5.10 (SP1024 for others). |
+| `systemd` | string or integer | no | newest pinned release | The release of systemd that reads a drop-in. It picks the directives and `@groups` of the drop-in, not the meaning of a selector in the policy. |
+| `actionFallback` | `Error` or `Downgrade` | no | `Error` | What to do with an action the target kernel lacks: fail (SP1025), or replace it with a stricter one and report it (SP2009). |
+| `profile` | string | not supported | | A distribution profile. Reported as SP1006. |
+
+The flags `-arch`, `-kernel`, `-fallback` and `-systemd` override these fields
+for one run. See the [command reference](cli.mdx).
+
+### spec.groups
+
+A map from a group name to a list of selectors. The name is `@` followed by
+lower-case letters, digits, `-` and `_`. It cannot be the name of a built-in
+group (SP1013), start with `@systemd:` (SP1013), repeat (SP1005) or contain
+itself (SP1012).
+
+```yaml
+groups:
+  "@serve": ["@epoll", "@socket", "@read", "@write"]
+```
+
+A selector list is read from left to right, and the first selector must not be
+an exclusion. A selector is one of:
+
+| Selector | Meaning |
+|---|---|
+| `read` | A system call, by its lower-case name (SP1010 for an unknown one). |
+| `@open` | A built-in or user group (SP1011 for an unknown one). The [groups reference](groups.mdx) lists the built-in groups. |
+| `@systemd:system-service` | A group of systemd, as the release of `spec.groupVersions.systemd` has it. |
+| `!read`, `!@open` | Removes the calls of the selector from the list so far. |
+
+An invalid selector, or a list that starts with an exclusion, is SP1014.
+
+### spec.rules
+
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `name` | string | no | none | Unique within the policy. Diagnostics and the manifest use it. |
+| `syscalls` | selectors | yes | | The calls the rule is about. Must not be empty. |
+| `action` | action | yes | | The verdict for those calls. |
+| `argError` | errno | when `action` is `Errno` | none | The errno to return. An error for any other action (SP1022). |
+| `allowZero` | boolean | no | `false` | Permits an `argError` of 0. An error for any other action (SP1022). |
+| `argMessage` | integer 0 to 65535 | no | 0 | The message of `Trace`. An error for any other action (SP1022). |
+| `matchArgs` | list of [condition](#matchargs) | no | none | Conditions on the arguments of the call. All of them must hold. Without them the rule applies to every call of its `syscalls`. |
+| `architectures` | list of strings | no | all of the target | Limits the rule to these architectures. |
+
+### matchArgs
+
+Each entry is a test of one argument. The entries of a rule are ANDed, and an
+index can appear twice. See [arguments](../concepts/arguments.mdx).
+
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `index` | integer 0 to 5 | yes | | The position of the argument. A position beyond the arguments of the call is SP1050. |
+| `operator` | string | yes | | One of the operators in the next table (SP1051 for others). |
+| `values` | list | yes | | The operands. Always a list, even for one value. |
+| `mask` | integer or constant | for `MaskedEqual` only | none | The mask of `MaskedEqual`. |
+| `width` | 32 or 64 | no | the declared width of the argument | How many bits to compare. Others are SP1053. |
+
+| Operator | The argument is |
+|---|---|
+| `Equal` | equal to one of the values. |
+| `NotEqual` | equal to none of the values. |
+| `GreaterThan`, `LessThan`, `GreaterEqual`, `LessEqual` | above, below, at least or at most the one value, unsigned. |
+| `InRange` | in one of the `"min:max"` ranges, inclusive. |
+| `NotInRange` | in none of them. |
+| `Mask` | has any bit of any value set. |
+| `AllBitsSet` | has every bit of the values set. |
+| `NoBitsSet` | has no bit of the values set. |
+| `MaskedEqual` | equal to one of the values after `arg & mask`. |
+
+A value is an integer (decimal, `0x`, `0o`, `0b`, or with a leading `0` for
+octal, and a negative one is taken modulo 2 to the power of the width), a constant of the
+Linux headers such as `AF_INET`, `O_DIRECTORY` or `CLONE_NEWNS`, or constants
+joined with `|`. A value that does not fit the argument, or a constant that
+does not exist, is SP1052. A conditional rule on a call that i386 routes
+through `socketcall` or `ipc` is an error for a target that includes i386
+(SP1055), unless `architectures` leaves i386 out.
+
+A comparison has the declared width of its argument unless `width` says
+otherwise, so a deny rule on a 32-bit argument ignores the upper half of the
+register as the kernel does. Lint warns when `width: 64` undoes that (SP2020).
+
+### spec.runtime
+
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `flags` | list of strings | no | none | `SECCOMP_FILTER_FLAG_TSYNC`, `SECCOMP_FILTER_FLAG_LOG`, `SECCOMP_FILTER_FLAG_SPEC_ALLOW` or `SECCOMP_FILTER_FLAG_WAIT_KILLABLE_RECV` (SP1031 for others). |
+| `listenerPath` | string | no | none | The socket of the supervisor of `Notify`. Without it, `Notify` gets SP2004. |
+| `listenerMetadata` | string | no | none | Passed to the supervisor. |
+
+The three fields are written into OCI and Docker JSON as they are. Raw BPF and
+systemd output have no place for them.

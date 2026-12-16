@@ -1,0 +1,11 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: web
+spec:
+  description: A pin whose only algorithm this release does not know.
+  extends:
+    - builtin: internet-facing-daemon
+      digest:
+        - sha3-256:abababababababababababababababababababababababababababababababab
+  defaultAction: Allow

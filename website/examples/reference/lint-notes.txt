@@ -1,0 +1,11 @@
+$ bpf-seccomp lint lint-notes.yaml
+lint-notes.yaml:6:3: info SP2007: effective target: architectures x86_64, kernel 4.19, action fallback Downgrade
+lint-notes.yaml:6:3: warning SP2005: badArchAction is KillThread; KillProcess also stops the other threads of a process that switches ABI
+lint-notes.yaml:11:28: info SP2008: OCI and Docker output leave unknownSyscallsArgError to the runtime (runc adds the same stub); raw BPF output applies it
+lint-notes.yaml:16:15: info SP2009: action NOTIFY is replaced by KILL_THREAD: the target kernel 4.19 lacks it (rule supervise-mount)
+lint-notes.yaml:16:15: warning SP2004: Notify needs a supervisor: without runtime.listenerPath, OCI output has none and the call fails with ENOSYS (rule supervise-mount)
+lint-notes.yaml:20:17: warning SP2003: argError 0 makes the call succeed with return value 0 without running it (rule succeed-quietly)
+lint-notes.yaml:23:18: warning SP2002: @systemd: groups mean the newest pinned systemd release; set spec.groupVersions.systemd to fix what they mean
+lint-notes.yaml:27:18: info SP2006: statmount does not exist on the target architectures at the target kernel (rule new-mount-api)
+lint-notes.yaml:33:11: info SP2021: argument 1 of mmap is 64 bits wide in the kernel, but width: 32 tests only the lower half (rule narrow-length)
+lint-notes.yaml:42:11: info SP2022: the width of argument 0 of afs_syscall is not in the table of declared widths; it is compared as 64 bits unless width says otherwise (rule unknown-width)

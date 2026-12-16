@@ -1,0 +1,12 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: systemd-release
+spec:
+  description: Names a systemd release that has no group table.
+  target:
+    architectures: [x86_64]
+    systemd: "260"
+  groupVersions:
+    systemd: "250"
+  defaultAction: Allow

@@ -1,0 +1,32 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: bad-args
+spec:
+  defaultAction: Allow
+  rules:
+    - name: all-architectures
+      syscalls: [socket]
+      matchArgs:
+        - index: 0
+          operator: Equal
+          values: [AF_PACKET]
+      action: Errno
+      argError: EAFNOSUPPORT
+    - name: index-out-of-range
+      syscalls: [mount]
+      matchArgs:
+        - index: 7
+          operator: Equal
+          values: [1]
+      action: Errno
+      argError: EPERM
+    - name: unknown-constant
+      syscalls: [socket]
+      architectures: [x86_64]
+      matchArgs:
+        - index: 0
+          operator: Equal
+          values: [AF_PACKETT]
+      action: Errno
+      argError: EAFNOSUPPORT

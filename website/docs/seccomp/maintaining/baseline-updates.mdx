@@ -1,5 +1,100 @@
 ---
-title: baseline-updates
+title: Following baseline updates
+description: How a change to a built-in baseline shows up in your policy, how to read it, and how to accept it or keep a call the baseline now denies.
 ---
 
-To be written.
+import CodeBlock from '@theme/CodeBlock';
+import Keep from '@site/examples/maintaining/keep-io-uring.yaml?raw';
+import Baseline from '@site/examples/maintaining/baseline.txt?raw';
+import Hash from '@site/examples/maintaining/baseline-hash.txt?raw';
+
+A built-in baseline ships inside the `bpf-seccomp` module. While the language
+is `v1alpha1`, a release can add calls to it, remove calls from it and change
+its errnos, so a policy that extends a baseline can compile to a different
+filter after you upgrade without any change to its own file. This page shows
+how to notice that and how to read what changed.
+
+## Know what the baseline was
+
+`lint` reports the content hash of every built-in layer as SP2032. A policy
+that extends the baseline and pins nothing sees:
+
+<CodeBlock language="console">{Hash}</CodeBlock>
+
+The SP2032 line has the hash of `internet-facing-daemon`. Put that value in a `digest:` and the next release that
+changes the baseline fails the build with SP1064 instead of compiling
+silently. [Digest pins](digest-pins.mdx) covers the pin itself.
+
+The hash is the SHA-256 of the layer's verdicts: for each architecture, each
+call the layer names, its action and its argument conditions, after groups are
+expanded and before drops. It is computed for all six architectures and the
+newest kernel. So:
+
+- A comment, the `description`, a rule name or the order of the rules does not
+  change the hash.
+- A new call in a group the baseline uses, a different errno or a changed
+  condition does.
+- A newer release of `bpf-seccomp` with longer system call tables can change
+  it, for a group that names a call that the older tables lacked.
+
+## Read the change
+
+When a pin fails, or when the manifest diff of a pull request shows calls
+added to or removed from a verdict, read the change in this order.
+
+1. The [CHANGELOG](https://github.com/tehmaze/bpf/blob/main/CHANGELOG.md). Every
+   change to a baseline is listed there with the reason, under the version it
+   ships in. A recent entry, for example, records that the baseline began to
+   deny `@io-uring` and stopped denying `@numa`, with the argument for each.
+2. The baseline file,
+   [`seccomp/policy/builtin/internet-facing-daemon.yaml`](https://github.com/tehmaze/bpf/blob/main/seccomp/policy/builtin/internet-facing-daemon.yaml).
+   With a checkout, `git diff OLD..NEW -- seccomp/policy/builtin` shows the
+   change in the file.
+3. The comment above each changed rule. It says what the rule denies and why a
+   daemon does not need the calls, the risk it mitigates, the references to
+   MITRE ATT&CK, NIST CSF, NIST SP 800-53, MITRE D3FEND and CIS Benchmarks with
+   the version of each, and why the rule uses its errno. A test fails when a
+   rule lacks the comment.
+4. The manifest diff of your own policy. It shows the effect per architecture:
+   which calls moved between verdicts, after your rules and drops are applied.
+
+The comments are the record of the reason for a rule, and the
+[baselines reference](../reference/baselines.mdx) links to them instead of
+repeating them.
+
+## Accept the change
+
+If the new verdict is what you want, move the pin. The SP1064 error prints the
+hash the baseline has now, and so does SP2032 in `lint` (the failing output is in
+[digest pins](digest-pins.mdx)). Replace the pin with that hash, commit it together with the regenerated profile and manifest, and
+the pull request shows the update and its effect on the filter in one place.
+
+## Keep a call the baseline now denies
+
+When the baseline starts to deny a call your service uses, the service fails
+at run time with the baseline's errno (`EPERM` for most rules). The policy
+cannot allow the call again with a rule: the layers are separate filters, the
+kernel keeps the most restrictive verdict, and `lint` reports the lost rule as
+SP2030. A `drop` makes the baseline abstain on the calls instead.
+
+<CodeBlock language="yaml" title="keep-io-uring.yaml">{Keep}</CodeBlock>
+
+<CodeBlock language="console">{Baseline}</CodeBlock>
+
+SP2031 reports every drop on purpose, so that a review sees it. The manifest
+lists the calls under `dropped` for the layer, and they leave the `ERRNO(1)`
+list of the architecture. If the baseline allows the calls on every
+architecture of the target already, the drop is an error (SP1063), which
+catches the drops that a release made unnecessary.
+
+A drop gives up the baseline's protection for those calls, so write down why
+in the pull request and check that the service needs them in production, not
+only in a test.
+
+## Check the effect on the service
+
+A moved pin does not show that the service still starts. Run the container or
+unit under the new profile with the control run and the workload test from
+[testing a policy](../testing.mdx). The repository does the same for the
+baseline: a workload suite runs nginx under it in Docker and under the
+distribution's own systemd, and fails when a change to the baseline breaks it.

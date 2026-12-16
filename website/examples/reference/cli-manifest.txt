@@ -1,0 +1,12 @@
+$ bpf-seccomp compile -to docker -arch x86_64 -o profile.json -manifest profile.manifest.json use-baseline.yaml
+use-baseline.yaml:6:3: warning SP2005: badArchAction is KillThread; KillProcess also stops the other threads of a process that switches ABI
+$ cat profile.manifest.json | grep -E '"(policy|source|name|digest|defaultAction)"'
+  "policy": "use-baseline",
+  "source": "use-baseline.yaml",
+      "name": "builtin:internet-facing-daemon",
+      "policy": "internet-facing-daemon",
+      "digest": "sha256:eefca2a510201bc9b017b706e8d0a6f0d89bb0028c9c5068a185bbb055a81611"
+  "defaultAction": "ALLOW",
+$ cat profile.manifest.json | grep -E 'conditional|ERRNO.38.'
+      "ERRNO(38)": [
+      "conditional": [

@@ -1,0 +1,67 @@
+# yaml-language-server: $schema=https://tehmaze.github.io/bpf/schema/seccomppolicy.v1alpha1.json
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: every-field
+  labels:
+    app: web
+  annotations:
+    owner: platform-team
+spec:
+  description: A policy that sets every field once.
+  groupVersions:
+    systemd: "252"
+  target:
+    architectures: [x86_64, aarch64]
+    kernel: "5.10"
+    systemd: "252"
+    actionFallback: Downgrade
+  extends:
+    - builtin: internet-facing-daemon
+      digest: sha256:eefca2a510201bc9b017b706e8d0a6f0d89bb0028c9c5068a185bbb055a81611
+      drop: ["@io-uring"]
+  defaultAction: Errno
+  defaultArgError: EPERM
+  badArchAction: KillProcess
+  unknownSyscallsArgError: ENOSYS
+  groups:
+    "@serve": ["@epoll", "@socket", "@read", "@write", "@fd"]
+  rules:
+    - name: allow-serve
+      syscalls: ["@serve", "@systemd:basic-io", "@open", "@stat", "@futex", "@memory", "@time", "@signal", "@process", "@exec", exit_group, "!execveat"]
+      action: Allow
+    - name: report-ptrace
+      syscalls: [ptrace]
+      action: Trace
+      argMessage: 7
+    - name: supervise-mount
+      syscalls: [mount]
+      action: Notify
+    - name: succeed-quietly
+      syscalls: [sethostname]
+      action: Errno
+      argError: 0
+      allowZero: true
+    - name: no-packet-sockets
+      syscalls: [socket]
+      architectures: [x86_64, aarch64]
+      matchArgs:
+        - index: 0
+          operator: Equal
+          values: [AF_PACKET]
+          width: 32
+      action: Errno
+      argError: EAFNOSUPPORT
+    - name: no-exec-bit-tricks
+      syscalls: [mprotect]
+      matchArgs:
+        - index: 2
+          operator: MaskedEqual
+          values: [PROT_EXEC]
+          mask: PROT_EXEC
+      action: Errno
+      argError: EACCES
+  runtime:
+    flags: [SECCOMP_FILTER_FLAG_LOG]
+    listenerPath: /run/supervisor.sock
+    listenerMetadata: every-field

@@ -1,0 +1,15 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: new-calls
+spec:
+  description: Denies the new mount calls on a host with an older kernel.
+  target:
+    architectures: [x86_64]
+    kernel: "5.10"
+  defaultAction: Allow
+  rules:
+    - name: no-new-mounts
+      syscalls: [mount, statmount, listmount]
+      action: Errno
+      argError: EPERM

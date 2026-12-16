@@ -1,5 +1,112 @@
 ---
-title: digest-pins
+title: Pinning layers with digests
+description: Pin the content hash of a baseline or a shared layer so a change fails the build, move the pin on purpose, and commit the manifest so CI shows changes as diffs.
 ---
 
-To be written.
+import CodeBlock from '@theme/CodeBlock';
+import Pinned from '@site/examples/maintaining/pinned.yaml?raw';
+import Two from '@site/examples/maintaining/pin-two-algorithms.yaml?raw';
+import PinOK from '@site/examples/maintaining/pin-ok.txt?raw';
+import PinFail from '@site/examples/maintaining/pin-fail.txt?raw';
+import PinAlg from '@site/examples/maintaining/pin-algorithms.txt?raw';
+import Manifest from '@site/examples/maintaining/manifest.txt?raw';
+
+An entry of `spec.extends` can carry a `digest`: the content hash the layer
+must have. Compilation fails when the layer no longer has it, so a change to a
+baseline or to a shared policy file reaches production only after someone moved
+the pin.
+
+## Pin a layer
+
+`lint` prints the hash of a built-in layer as SP2032. Copy it into the entry:
+
+<CodeBlock language="yaml" title="pinned.yaml">{Pinned}</CodeBlock>
+
+<CodeBlock language="console">{PinOK}</CodeBlock>
+
+`digest` takes one value or a list. A digest is the algorithm, a colon and the
+hash in lower-case hex: `sha256` has 64 hex digits, `sha384` has 96 and
+`sha512` has 128. A pin has at most one digest per algorithm. `lint`, the
+manifest and the header of a systemd drop-in report `sha256`.
+
+The hash is that of the layer's verdicts, not of its text, so a comment or a
+rename does not move it. [Baseline updates](baseline-updates.mdx) says what
+does.
+
+## When the content changes
+
+If the layer no longer has the pinned hash, `validate`, `lint` and `compile`
+all fail with SP1064 and exit with status 1. The error has the hash the layer
+has now:
+
+<CodeBlock language="console">{PinFail}</CodeBlock>
+
+The message says that the content changed even when the pin was mistyped in
+the first place; compare the two hashes before blaming the baseline. A hash of
+the wrong length is an SP1064 of its own (`a sha256 digest has 6 hex digits,
+not 64`).
+
+The same error is how to get a hash `lint` does not print. SP2032 covers
+built-in layers only. For a layer that is a file (`path:`), and for the
+`sha384` or `sha512` digest of any layer, write a placeholder of the right
+length, run `validate` and copy the real digest from the message, as the last
+two commands above do.
+
+## Move a pin
+
+1. Read the CHANGELOG entries for the baseline between the old and the new
+   version, and the changed rules ([baseline updates](baseline-updates.mdx)).
+2. Decide whether the new verdicts are right for the service. If not, add a
+   `drop` for the calls it needs, or stay on the old version.
+3. Replace the pin with the hash from the SP1064 error or from SP2032.
+4. Compile again, commit the policy together with the regenerated profile and
+   manifest, and let the pull request show the diff.
+
+For a layer that is a file in your repository, the pin moves in every policy
+that extends it when the file changes, which makes the policies that a shared
+change reaches visible in review.
+
+## Several algorithms
+
+A pin can list a digest per algorithm. Every digest of an algorithm the
+compiler knows must match. This is the way to change algorithm without
+breaking the tools that read the pin: add the new digest next to the old one,
+upgrade the tools, then drop the old one.
+
+<CodeBlock language="yaml" title="pin-two-algorithms.yaml">{Two}</CodeBlock>
+
+An algorithm this release does not know is a warning (SP2033), and the layer is
+checked with the other digests. A list of unknown algorithms only is an error,
+because the pin would check nothing.
+
+<CodeBlock language="console">{PinAlg}</CodeBlock>
+
+The three commands are a pin with `sha256` and `sha512`, a pin with
+`sha256` and a made-up `sha3-256` (the warning), and a pin with `sha3-256`
+only (the error).
+
+## Commit the output and the manifest
+
+`compile -manifest FILE` writes a JSON document next to the output. It holds
+the compiler and its version, the source, every layer with its hash and the
+calls it drops, the default action, and for each architecture the calls of each
+verdict. A verdict that depends on arguments shows as `conditional`.
+
+<CodeBlock language="console">{Manifest}</CodeBlock>
+
+The transcript keeps the lines that identify the policy and its layer. The
+full file lists every call per architecture, which is what makes a diff
+useful: the manifest shows the effect of a change in terms of calls, where the
+Docker JSON shows it in terms of rules.
+
+Commit the profile and the manifest, compile them again in CI and run
+`git diff --exit-code`. The [testing page](../testing.mdx) has the workflow.
+Three kinds of change then show up as a diff of the manifest:
+
+- an edit to the policy, with the calls that moved;
+- a baseline, a group or a table that changed under an unpinned layer, with the
+  calls that moved (a pinned layer fails earlier, with SP1064);
+- a new version of `bpf-seccomp`, which changes the `compiler` line.
+
+Pin the version of `bpf-seccomp` in CI, so that the `compiler` line changes on
+a pull request that moves the pin and at no other time.

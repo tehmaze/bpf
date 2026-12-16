@@ -1,0 +1,14 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: layer-aarch64
+spec:
+  description: A layer that targets one architecture only.
+  target:
+    architectures: [aarch64]
+  defaultAction: Allow
+  rules:
+    - name: no-reboot
+      syscalls: ["@reboot"]
+      action: Errno
+      argError: EPERM

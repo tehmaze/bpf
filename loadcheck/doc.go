@@ -153,9 +153,9 @@
 // (GOOS=linux, any architecture) and run the binary as root inside the kernel
 // under test. The tests read the module's testdata directories (cbpf/testdata,
 // seccomp/testdata/libseccomp, seccomp/testdata/kernel and
-// loadcheck/testdata). They look for them under the directory named by
-// LOADCHECK_ROOT, by default the parent of the working directory, which is
-// right for go test in the package directory.
+// loadcheck/testdata) and seccomp/testdata/docker-default.json. They look for
+// them under the directory named by LOADCHECK_ROOT, by default the parent of
+// the working directory, which is right for go test in the package directory.
 //
 // # Selftest corpus
 //

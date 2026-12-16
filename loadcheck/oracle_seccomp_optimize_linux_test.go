@@ -219,13 +219,18 @@ var optCalls = []struct {
 // optValues are the values the varied arguments take.
 var optValues = []uint64{0, 1, 2, 3, 4, 8, 0x5401, 0x7fffffff, 0x80000000, 0xffffffff, 1 << 32, 1<<32 | 1, 0xffffffff00000000, 0xffffffff00000001, ^uint64(0)}
 
-// callsFor lists the calls for p on arch a whose verdict lets the child
-// live: allow, errno, log and trace (without a tracer, ENOSYS).
-func callsFor(p *seccomp.Policy, a seccomp.Arch) []optCall {
+// callsFor lists the calls for p compiled with opts on arch a whose verdict
+// lets the child live: allow, errno, log and trace (without a tracer, ENOSYS).
+func callsFor(t *testing.T, p *seccomp.Policy, opts seccomp.CompileOptions, a seccomp.Arch) []optCall {
+	t.Helper()
 	var out []optCall
 	add := func(nr int32, args [6]uint64) {
 		d := seccomp.Data{NR: nr, Arch: a.AuditArch(), Args: args}
-		switch p.Evaluate(a, &d).Kind() {
+		act, err := p.EvaluateWith(a, &d, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		switch act.Kind() {
 		case seccomp.ActAllow, seccomp.ActErrnoBase, seccomp.ActLog, seccomp.ActTraceBase:
 			out = append(out, optCall{uint64(uint32(nr)), args})
 		}
@@ -275,8 +280,8 @@ func TestOracleSeccompOptimizer(t *testing.T) {
 		}
 		pols = append(pols, named{strings.TrimSuffix(filepath.Base(f), ".oci.json"), p, seccomp.CompileOptions{Multiplexed: seccomp.MultiplexLibseccomp}})
 	}
-	// The VM runner shares only some directories of the test data with
-	// the guest; Docker's profile is checked where it is there.
+	// make loadcheck copies Docker's profile into the guest; a runner that
+	// leaves it out skips the profile.
 	if docker, err := os.ReadFile(repoPath("seccomp", "testdata", "docker-default.json")); err == nil {
 		dp, err := seccomp.ParseDocker(docker, seccomp.DockerOptions{Arch: arch, Caps: seccomp.DockerDefaultCapabilities()})
 		if err != nil {
@@ -300,7 +305,7 @@ func TestOracleSeccompOptimizer(t *testing.T) {
 
 	for _, pol := range pols {
 		t.Run(pol.name, func(t *testing.T) {
-			calls := callsFor(pol.p, arch)
+			calls := callsFor(t, pol.p, pol.opts, arch)
 			var want []syscall.Errno
 			for _, v := range []struct {
 				name   string
@@ -323,9 +328,16 @@ func TestOracleSeccompOptimizer(t *testing.T) {
 				if want == nil {
 					want = got
 					// Where the policy returns an errno, the kernel must.
+					// EvaluateWith applies the compile options, such as the
+					// ENOSYS that UnknownSyscallsErrno gives numbers above
+					// the newest system call the policy knows.
 					for i, c := range calls {
 						d := seccomp.Data{NR: int32(uint32(c.nr)), Arch: arch.AuditArch(), Args: c.args}
-						if act := pol.p.Evaluate(arch, &d); act.Kind() == seccomp.ActErrnoBase && got[i] != syscall.Errno(act.Data()) {
+						act, err := pol.p.EvaluateWith(arch, &d, pol.opts)
+						if err != nil {
+							t.Fatal(err)
+						}
+						if act.Kind() == seccomp.ActErrnoBase && got[i] != syscall.Errno(act.Data()) {
 							t.Errorf("%s: nr %d args %#x: errno %d, policy says %v", v.name, c.nr, c.args, got[i], act)
 						}
 					}

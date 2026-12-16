@@ -201,7 +201,9 @@ no deny of it works). `-lossy strict` (`Lossy: LossyStrict`) writes the most
 restrictive verdict systemd has instead and reports every replacement as an
 info (SP2010): kill-thread, trap and a rule that applies to some architectures
 only become kill-process or an errno on all of them. It never allows more than
-the policy does, and fails for what only a looser verdict could express.
+the policy does, and fails for what only a looser verdict could express. That
+includes `badArchAction: KillProcess`: systemd kills only the thread for other
+architectures, so use `KillThread` (or an errno) for systemd targets.
 
 ### Arguments in a drop-in
 

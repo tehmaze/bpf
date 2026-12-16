@@ -308,7 +308,11 @@ func (e *sdEncoder) architectures() ([]SystemdAssignment, Action, error) {
 
 		return nil, bad, nil
 	default:
-		if !e.opts.Lossy || permits(bad) == 2 {
+		// Lossy may turn an errno, trap, trace or notify into systemd's
+		// kill-thread, which is stricter. Killing only the thread where the
+		// policy kills the whole process is not, so kill-process stays an
+		// error even then.
+		if !e.opts.Lossy || permits(bad) == 2 || bad.Kind() == ActKillProcess {
 			return nil, 0, e.unrepresentable("bad-architecture action %v (systemd kills the thread)", bad)
 		}
 

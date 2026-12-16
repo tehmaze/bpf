@@ -337,6 +337,19 @@ func TestSystemdEncode(t *testing.T) {
 			}
 		}
 
+		// A kill-process for other architectures would become systemd's
+		// kill-thread, which kills less, so it stays an error.
+		p = &Policy{DefaultAction: ActAllow, Arches: []Arch{ArchX86_64}, BadArchAction: ActKillProcess}
+		if _, err := p.MarshalSystemd(SystemdOptions{Release: 257, Lossy: true}); !errors.Is(err, ErrNotRepresentable) {
+			t.Errorf("lossy kill-process bad arch: %v", err)
+		}
+
+		// An errno for other architectures may become kill-thread.
+		p = &Policy{DefaultAction: ActAllow, Arches: []Arch{ArchX86_64}, BadArchAction: ActErrno(1)}
+		if _, err := p.MarshalSystemd(SystemdOptions{Release: 257, Lossy: true}); err != nil {
+			t.Errorf("lossy errno bad arch: %v", err)
+		}
+
 		// Denying write stays an error even then.
 		p = &Policy{DefaultAction: ActAllow, Arches: []Arch{ArchX86_64, ArchI386, ArchX32}, Rules: []Rule{{Syscall: "write", Action: ActErrno(1)}}}
 		if _, err := p.MarshalSystemd(SystemdOptions{Release: 257, Lossy: true}); !errors.Is(err, ErrNotRepresentable) {

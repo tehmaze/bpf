@@ -42,6 +42,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - Classic BPF moved from the root package to `cbpf`. The root package keeps
   only shared types.
 - `internet-facing-daemon` denies `@io-uring` and no longer denies `@numa`.
+- `seccomp`: `Policy.MarshalSystemd` refuses a `KillProcess` bad-architecture
+  action, which systemd cannot express, instead of dropping it.
 - `bpf-seccomp`: clearer lint and error messages; SP2005 only for raw BPF
   output; OCI and Docker output ends with a newline; `-no-optimize` outside
   `-to bpf` is a usage error; `target.kernel` below 4.19 is an error.

@@ -167,3 +167,9 @@ spec:
         # each program and map, and sudo logs the commands that load them.
         - "@bpf"
   defaultAction: Allow
+  # Logs each call the filter denies or kills, as ssh-shell-production does
+  # and with its references: a layer's runtime does not carry over, so this
+  # document sets the flag again. OCI and Docker only; on a systemd host
+  # audit rules record the denials (docs/baselines.md).
+  runtime:
+    flags: [SECCOMP_FILTER_FLAG_LOG]

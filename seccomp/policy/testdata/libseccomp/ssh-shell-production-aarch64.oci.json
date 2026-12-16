@@ -397,5 +397,6 @@
         }
       ]
     }
-  ]
+  ],
+  "flags": ["SECCOMP_FILTER_FLAG_LOG"]
 }

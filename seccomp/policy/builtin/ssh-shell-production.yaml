@@ -117,6 +117,28 @@ spec:
     debugging of other processes, eBPF, io_uring, userfaultfd, new namespaces
     or rare socket families. Login, sudo, su and key rings keep working.
   defaultAction: Allow
+  # Logs each call the filter denies or kills.
+  #
+  # The runtime installs the filter with SECCOMP_FILTER_FLAG_LOG, and the
+  # kernel writes a SECCOMP audit record for every EPERM, EAFNOSUPPORT and
+  # ENOSYS the filter returns, as it does for the kills without the flag.
+  # systemd has no directive for the flag, so it reaches OCI and Docker
+  # profiles only; on a systemd host, audit rules record the denials
+  # (docs/baselines.md).
+  #
+  # Risk: without it a denied attempt leaves no trace, and an attacker can
+  # map the filter unseen. The cost is volume: a program the filter refuses
+  # is logged on every try.
+  #
+  # ATT&CK (mitigates): M1047 Audit.
+  # CSF 2.0: DE.CM-09 Computing hardware and software, runtime environments,
+  #   and their data are monitored to find potentially adverse events
+  #   (intersects with).
+  # SP 800-53: AU-2 Event Logging (intersects with); AU-12 Audit Record
+  #   Generation (intersects with).
+  # D3FEND (implements): D3-SCA System Call Analysis.
+  runtime:
+    flags: [SECCOMP_FILTER_FLAG_LOG]
   rules:
     # Kills on @module, kexec_load and kexec_file_load.
     #

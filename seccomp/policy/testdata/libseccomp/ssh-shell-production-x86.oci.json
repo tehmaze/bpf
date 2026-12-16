@@ -238,5 +238,6 @@
       "action": "SCMP_ACT_ERRNO",
       "errnoRet": 38
     }
-  ]
+  ],
+  "flags": ["SECCOMP_FILTER_FLAG_LOG"]
 }

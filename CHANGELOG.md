@@ -37,7 +37,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   working; it kills on module loading, kexec, raw I/O and CPU emulation and
   fails every other denied call with EPERM. Staging extends it and drops the
   ptrace family and `perf_event_open` for debuggers; development drops `@bpf`
-  as well. Each has verdict tests, a workload suite in Docker and as a systemd
+  as well. Each sets `SECCOMP_FILTER_FLAG_LOG`, so OCI and Docker profiles
+  log every denial; `docs/baselines.md` gives audit rules that do the same on
+  a systemd host. Each has verdict tests, a workload suite in Docker and as a systemd
   drop-in on sshd, libseccomp and systemd oracles, and a section in
   `docs/baselines.md`. The documentation test now checks the comment of every
   drop.

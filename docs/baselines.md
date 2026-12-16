@@ -167,6 +167,41 @@ way to debug on a production host, and sudo and the journal record it.
   For the same reason a container that runs sshd under this profile must not
   set `no-new-privileges`.
 
+### Logging denied calls
+
+The kernel writes an audit record (`type=SECCOMP`, 1326) for every kill. It
+logs a call that fails with `EPERM` only when the filter was installed with
+`SECCOMP_FILTER_FLAG_LOG`, so the three baselines set that flag in
+`spec.runtime.flags`. The flag reaches OCI and Docker profiles; Docker
+honours it. systemd has no directive for it, so a drop-in logs the kills and
+nothing else.
+
+On a systemd host, audit rules record the denials instead. They match on the
+error a call returns, so they also catch the calls that fail for want of a
+capability, and `auid!=unset` keeps them to login sessions, `sudo` included.
+For `ssh-shell-production` on x86_64:
+
+```
+# /etc/audit/rules.d/50-ssh-shell.rules
+-a always,exit -F arch=b64 -S mount,umount2,fsopen,fsmount,fsconfig,fspick,move_mount,open_tree,pivot_root,swapon,swapoff,reboot -F exit=-EPERM -F auid!=unset -k ssh-shell-admin
+-a always,exit -F arch=b64 -S settimeofday,clock_settime,adjtimex,clock_adjtime,sethostname,setdomainname,acct,syslog,vhangup -F exit=-EPERM -F auid!=unset -k ssh-shell-admin
+-a always,exit -F arch=b64 -S ptrace,process_vm_readv,process_vm_writev,kcmp,pidfd_getfd,perf_event_open -F exit=-EPERM -F auid!=unset -k ssh-shell-debug
+-a always,exit -F arch=b64 -S bpf,io_uring_setup,userfaultfd,lookup_dcookie,open_by_handle_at,fanotify_init,migrate_pages,move_pages,setns,unshare -F exit=-EPERM -F auid!=unset -k ssh-shell-kernel
+```
+
+Load them with `augenrules --load` and read them with
+`ausearch -k ssh-shell-admin`. For staging leave out the `ssh-shell-debug`
+line; for development leave out `bpf` as well. The list skips calls that
+older auditd releases do not know, such as `mount_setattr`, `listmount` and
+`statmount`, because `auditctl` refuses a rule with a name it does not know.
+It also leaves out `socket`: a rule on a call that every program makes costs
+time on each call.
+
+Expect some records that are not attacks. With the flag, glibc 2.34 and later
+log one `clone3` record (`ENOSYS`) for each process that starts a thread; it
+falls back to `clone` and remembers that. A program that probes for io_uring
+logs one `io_uring_setup` record each time it starts.
+
 ### What alternatives are available
 
 Most denied tasks have a way that does not need the call in the session:

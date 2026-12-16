@@ -1,0 +1,45 @@
+# Oracle fixture: MemoryDenyWriteExecute=yes, up to systemd 254 (later ones
+# use prctl(PR_SET_MDWE) instead of a filter). i386 filters mmap2 and denies
+# mmap; arm filters mmap2; i386 has no shmat (it goes through ipc).
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: mdwe
+spec:
+  defaultAction: Allow
+  rules:
+    - syscalls: [mmap]
+      matchArgs:
+        - index: 2
+          operator: AllBitsSet
+          values: [PROT_WRITE, PROT_EXEC]
+      action: Errno
+      argError: EPERM
+      architectures: [x86_64, x32, aarch64, riscv64]
+    - syscalls: [mmap2]
+      matchArgs:
+        - index: 2
+          operator: AllBitsSet
+          values: [PROT_WRITE, PROT_EXEC]
+      action: Errno
+      argError: EPERM
+      architectures: [x86, arm]
+    - syscalls: [mmap]
+      action: Errno
+      argError: EPERM
+      architectures: [x86]
+    - syscalls: [mprotect, pkey_mprotect]
+      matchArgs:
+        - index: 2
+          operator: Mask
+          values: [PROT_EXEC]
+      action: Errno
+      argError: EPERM
+    - syscalls: [shmat]
+      matchArgs:
+        - index: 2
+          operator: Mask
+          values: [SHM_EXEC]
+      action: Errno
+      argError: EPERM
+      architectures: [x86_64, x32, aarch64, arm, riscv64]

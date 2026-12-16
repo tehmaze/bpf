@@ -1,0 +1,95 @@
+# Oracle fixture: RestrictSUIDSGID=yes, systemd 252 and later (which filter
+# fchmodat2).
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: suid
+spec:
+  defaultAction: Allow
+  rules:
+    - syscalls: [chmod]
+      matchArgs:
+        - index: 1
+          operator: Mask
+          values: [S_ISUID, S_ISGID]
+      action: Errno
+      argError: EPERM
+    - syscalls: [fchmod]
+      matchArgs:
+        - index: 1
+          operator: Mask
+          values: [S_ISUID, S_ISGID]
+      action: Errno
+      argError: EPERM
+    - syscalls: [fchmodat]
+      matchArgs:
+        - index: 2
+          operator: Mask
+          values: [S_ISUID, S_ISGID]
+      action: Errno
+      argError: EPERM
+    - syscalls: [fchmodat2]
+      matchArgs:
+        - index: 2
+          operator: Mask
+          values: [S_ISUID, S_ISGID]
+      action: Errno
+      argError: EPERM
+    - syscalls: [mkdir]
+      matchArgs:
+        - index: 1
+          operator: Mask
+          values: [S_ISUID, S_ISGID]
+      action: Errno
+      argError: EPERM
+    - syscalls: [mkdirat]
+      matchArgs:
+        - index: 2
+          operator: Mask
+          values: [S_ISUID, S_ISGID]
+      action: Errno
+      argError: EPERM
+    - syscalls: [mknod]
+      matchArgs:
+        - index: 1
+          operator: Mask
+          values: [S_ISUID, S_ISGID]
+      action: Errno
+      argError: EPERM
+    - syscalls: [mknodat]
+      matchArgs:
+        - index: 2
+          operator: Mask
+          values: [S_ISUID, S_ISGID]
+      action: Errno
+      argError: EPERM
+    - syscalls: [creat]
+      matchArgs:
+        - index: 1
+          operator: Mask
+          values: [S_ISUID, S_ISGID]
+      action: Errno
+      argError: EPERM
+    - syscalls: [open]
+      matchArgs:
+        - index: 1
+          operator: AllBitsSet
+          values: [O_CREAT]
+        - index: 2
+          operator: Mask
+          values: [S_ISUID, S_ISGID]
+      action: Errno
+      argError: EPERM
+    - syscalls: [openat]
+      matchArgs:
+        - index: 2
+          operator: AllBitsSet
+          values: [O_CREAT]
+        - index: 3
+          operator: Mask
+          values: [S_ISUID, S_ISGID]
+      action: Errno
+      argError: EPERM
+    - syscalls: [openat2]
+      action: Errno
+      argError: ENOSYS

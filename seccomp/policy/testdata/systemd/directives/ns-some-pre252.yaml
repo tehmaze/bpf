@@ -1,0 +1,32 @@
+# Oracle fixture: RestrictNamespaces=~net user, before systemd 252 (no
+# clone3 rule).
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: ns-some-pre252
+spec:
+  defaultAction: Allow
+  rules:
+    - syscalls: [unshare, clone]
+      matchArgs:
+        - index: 0
+          operator: Mask
+          values: [CLONE_NEWUSER, CLONE_NEWNET]
+      action: Errno
+      argError: EPERM
+    - syscalls: [setns]
+      matchArgs:
+        - index: 1
+          operator: Equal
+          values: [0]
+          width: 64
+      action: Errno
+      argError: EPERM
+    - syscalls: [setns]
+      matchArgs:
+        - index: 1
+          operator: Mask
+          values: [CLONE_NEWUSER, CLONE_NEWNET]
+          width: 64
+      action: Errno
+      argError: EPERM

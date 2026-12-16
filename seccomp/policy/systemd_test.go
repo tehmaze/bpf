@@ -356,26 +356,6 @@ func runStack(t testing.TB, s []*seccomp.Filter, d *seccomp.Data) seccomp.Action
 	return ret
 }
 
-// sdOracleInfo reads the INFO file of a distro directory.
-func sdOracleInfo(t testing.TB, dir string) map[string]string {
-	t.Helper()
-
-	raw, err := os.ReadFile(filepath.Join(dir, "INFO"))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	info := map[string]string{}
-
-	for _, l := range strings.Split(string(raw), "\n") {
-		if k, v, ok := strings.Cut(l, ": "); ok {
-			info[k] = v
-		}
-	}
-
-	return info
-}
-
 // sdOracleKernel is the Linux release whose system call set the libseccomp
 // of a distro knows, found by running the oracle: systemd leaves the names its
 // libseccomp does not know out of its filters, so a call newer than that is
@@ -396,94 +376,198 @@ var sdOracleKernel = map[string]bpf.KernelVersion{
 	"v256-fedora41":   {Major: 6, Minor: 7},
 }
 
+// sdOracleUnit is a unit of the policy oracle: a drop-in compiled from a
+// policy, which the real systemd of a release installed (gen.sh with
+// SDO_UNITS) and whose filters were dumped.
+type sdOracleUnit struct {
+	unit string
+
+	// doc is the policy the drop-in was compiled from.
+	doc func(testing.TB) *Document
+
+	// groups compresses the names into the groups of the release.
+	groups bool
+
+	// minRelease and maxRelease bound the releases the drop-in exists for
+	// (0: no bound): the releases whose directives say the policy exactly.
+	minRelease int
+	maxRelease int
+}
+
+// in reports whether the unit has a drop-in for the release.
+func (u sdOracleUnit) in(release int) bool {
+	return (u.minRelease == 0 || release >= u.minRelease) && (u.maxRelease == 0 || release <= u.maxRelease)
+}
+
+// compile compiles the policy of the unit for the release and the machine.
+func (u sdOracleUnit) compile(t testing.TB, release int, arches []string) (*Compiled, []byte, error) {
+	t.Helper()
+
+	c, err := u.doc(t).Compile(Target{Architectures: arches, Systemd: strconv.Itoa(release)})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	out, _, err := c.Systemd(SystemdOptions{Groups: u.groups})
+
+	return c, out, err
+}
+
+// sdOracleUnits are every unit of the policy oracle: the baseline without and
+// with its argument rules, and a fixture per directive
+// (testdata/systemd/directives).
+func sdOracleUnits() []sdOracleUnit {
+	units := []sdOracleUnit{
+		{unit: "baseline", doc: baselineDoc},
+		{unit: "baseline-groups", doc: baselineDoc, groups: true},
+		{unit: "baseline-args", doc: baselineFullDoc, minRelease: 252},
+		{unit: "baseline-args-groups", doc: baselineFullDoc, groups: true, minRelease: 252},
+	}
+
+	for _, d := range sdDirectiveFixtures {
+		units = append(units, sdOracleUnit{unit: "directive-" + d.name, doc: d.doc, minRelease: d.minRelease, maxRelease: d.maxRelease})
+	}
+
+	return units
+}
+
 // TestSystemdOracle is oracle 3: the real systemd of each distro container
 // installed the golden drop-in as a drop-in of a service, and
 // PTRACE_SECCOMP_GET_FILTER dumped the filters it holds (see
-// ../../testdata/systemd/oracle/gen.sh and SDO_UNITS). The stack of those
-// filters must give the verdict of our compiled policy on every call of every
-// architecture.
+// ../../testdata/systemd/oracle/gen.sh and SDO_UNITS), on each machine. The
+// stack of those filters must give the verdict of our compiled policy on
+// every call of every architecture of the machine, and for the calls the
+// policy has argument rules for, on every argument value that its
+// conditions tell apart, the upper half of the 64-bit ones included.
 func TestSystemdOracle(t *testing.T) {
 	var ran int
 
 	for _, row := range sdRows(t) {
 		dir := filepath.Join("testdata", "systemd", row.dir)
 
-		if _, err := os.Stat(filepath.Join(dir, "INFO")); err != nil {
-			continue
-		}
+		for _, m := range sdMachines {
+			for _, u := range sdOracleUnits() {
+				path := filepath.Join(dir, m.name, u.unit+".filters")
 
-		info := sdOracleInfo(t, dir)
-
-		var m = sdMachines[0]
-
-		for _, x := range sdMachines {
-			if x.name == info["machine"] {
-				m = x
-			}
-		}
-
-		for _, v := range sdVariants {
-			path := filepath.Join(dir, info["machine"], v.unit+".filters")
-
-			if _, err := os.Stat(path); err != nil {
-				continue
-			}
-
-			ran++
-
-			t.Run(row.dir+"/"+v.unit, func(t *testing.T) {
-				stack, err := readDump(path)
-				if err != nil {
-					t.Fatal(err)
+				if _, err := os.Stat(path); err != nil {
+					continue
 				}
 
-				c, _ := baselineDropIn(t, row.release, m.arches, v.groups)
-				run := compiledRunner(t, c)
+				ran++
 
-				known := map[seccomp.Arch]map[int32]bool{}
-
-				if k, ok := sdOracleKernel[row.dir]; ok {
-					for _, a := range systemdFamily(m.native) {
-						known[a] = map[int32]bool{}
-
-						for _, nr := range a.SyscallsAt(k) {
-							known[a][nr] = true
-						}
+				t.Run(row.dir+"/"+m.name+"/"+u.unit, func(t *testing.T) {
+					if !u.in(row.release) {
+						t.Fatalf("a dump for a release the unit has no drop-in for")
 					}
-				}
 
-				var diffs int
-
-				// Only the architectures of the machine can make a call;
-				// systemd installs no filter for the others.
-				for _, a := range systemdFamily(m.native) {
-					for _, nr := range sdProbe(a) {
-						if k := known[a]; k != nil {
-							if _, inTable := a.SyscallName(nr); inTable && !k[nr] {
-								continue
-							}
-						}
-
-						d := sdData(a, nr)
-						if got, want := runStack(t, stack, d), run(d); got != want {
-							if diffs++; diffs <= 12 {
-								name, _ := a.SyscallName(nr)
-								t.Errorf("%v nr %d (%s): systemd %v, policy %v", a, nr, name, got, want)
-							}
-						}
+					stack, err := readDump(path)
+					if err != nil {
+						t.Fatal(err)
 					}
-				}
 
-				if diffs > 12 {
-					t.Errorf("%d differences in all", diffs)
-				}
-			})
+					c, _, err := u.compile(t, row.release, m.arches)
+					if err != nil {
+						t.Fatal(err)
+					}
+
+					sdCompareStack(t, row.dir, m.native, c, stack)
+				})
+			}
 		}
 	}
 
 	if ran == 0 {
 		t.Skip("no oracle goldens in testdata/systemd")
 	}
+}
+
+// sdOracleSkipNR lists the call numbers a distro's libseccomp does not know
+// although sdOracleKernel says it should, by oracle: Ubuntu 20.04's
+// libseccomp 2.5.1 leaves openat2 (437), pidfd_getfd (438) and faccessat2
+// (439) out of every filter (the same as in package seccomp's oracle test).
+var sdOracleSkipNR = map[string]map[int32]bool{
+	"v245-ubuntu2004": {437: true, 438: true, 439: true},
+}
+
+// sdCompareStack compares the dumped stack with the compiled policy c on the
+// architectures of the machine native.
+func sdCompareStack(t *testing.T, row string, native seccomp.Arch, c *Compiled, stack []*seccomp.Filter) {
+	t.Helper()
+
+	run := compiledRunner(t, c)
+
+	known := map[seccomp.Arch]map[int32]bool{}
+
+	if k, ok := sdOracleKernel[row]; ok {
+		for _, a := range systemdFamily(native) {
+			known[a] = map[int32]bool{}
+
+			for _, nr := range a.SyscallsAt(k) {
+				known[a][nr] = true
+			}
+		}
+	}
+
+	var diffs, compared int
+
+	// Only the architectures of the machine can make a call; systemd
+	// installs no filter for the others.
+	for _, a := range systemdFamily(native) {
+		for _, nr := range sdProbe(a) {
+			name, inTable := a.SyscallName(nr)
+
+			if k := known[a]; k != nil && inTable && !k[nr] {
+				continue
+			}
+
+			if sdOracleSkipNR[row][nr&^seccomp.X32SyscallBit] {
+				continue
+			}
+
+			args := [][6]uint64{{}}
+			if inTable {
+				args = sdArgProbes(c.Policy, a, name)
+			}
+
+			for _, v := range args {
+				d := sdData(a, nr)
+				d.Args = v
+				compared++
+
+				if got, want := runStack(t, stack, d), run(d); got != want {
+					if diffs++; diffs <= 12 {
+						t.Errorf("%v nr %d (%s) args %#x: systemd %v, policy %v", a, nr, name, v, got, want)
+					}
+				}
+			}
+		}
+	}
+
+	if diffs > 12 {
+		t.Errorf("%d differences in %d calls", diffs, compared)
+	}
+}
+
+// sdArgProbes lists the argument vectors to try a call with: all zero, each
+// argument all ones, and when the policy has argument rules for the call,
+// every value its conditions tell apart (see probes).
+func sdArgProbes(p *seccomp.Policy, a seccomp.Arch, call string) [][6]uint64 {
+	out := [][6]uint64{{}}
+
+	for i := range 6 {
+		var v [6]uint64
+
+		v[i] = ^uint64(0)
+		out = append(out, v)
+	}
+
+	for _, r := range p.Rules {
+		if r.Syscall == call && len(r.Conds) > 0 && (len(r.Arches) == 0 || slices.Contains(r.Arches, a)) {
+			return append(out, probes(p, p, nil, a, call)...)
+		}
+	}
+
+	return out
 }
 
 // TestSystemdProbe checks what a unit under the drop-in saw: the probe unit
@@ -510,43 +594,93 @@ func TestSystemdProbe(t *testing.T) {
 
 	for _, row := range sdRows(t) {
 		dir := filepath.Join("testdata", "systemd", row.dir)
-		if _, err := os.Stat(filepath.Join(dir, "INFO")); err != nil {
-			continue
-		}
 
-		machine := sdOracleInfo(t, dir)["machine"]
+		for _, m := range sdMachines {
+			for _, v := range append(slices.Clone(sdVariants), argVariants...) {
+				base := filepath.Join(dir, m.name, v.unit)
 
-		for _, v := range sdVariants {
-			base := filepath.Join(dir, machine, v.unit)
+				if _, err := os.Stat(base + ".probe"); err != nil {
+					continue
+				}
 
-			if _, err := os.Stat(base + ".probe"); err != nil {
-				continue
+				ran++
+
+				t.Run(row.dir+"/"+m.name+"/"+v.unit, func(t *testing.T) {
+					got, control := read(base+".probe"), read(base+".control")
+
+					for _, name := range []string{"mount", "reboot", "swapoff", "settimeofday"} {
+						if got[name] != "EPERM" {
+							t.Errorf("%s under the drop-in: %q, want EPERM", name, got[name])
+						}
+
+						if control[name] == "EPERM" || control[name] == "" {
+							t.Errorf("%s without the drop-in: %q, want any other error (the control)", name, control[name])
+						}
+					}
+
+					if got["getpid"] != "ok" {
+						t.Errorf("getpid under the drop-in: %q, want ok", got["getpid"])
+					}
+				})
 			}
-
-			ran++
-
-			t.Run(row.dir+"/"+v.unit, func(t *testing.T) {
-				got, control := read(base+".probe"), read(base+".control")
-
-				for _, name := range []string{"mount", "reboot", "swapoff", "settimeofday"} {
-					if got[name] != "EPERM" {
-						t.Errorf("%s under the drop-in: %q, want EPERM", name, got[name])
-					}
-
-					if control[name] == "EPERM" || control[name] == "" {
-						t.Errorf("%s without the drop-in: %q, want any other error (the control)", name, control[name])
-					}
-				}
-
-				if got["getpid"] != "ok" {
-					t.Errorf("getpid under the drop-in: %q, want ok", got["getpid"])
-				}
-			})
 		}
 	}
 
 	if ran == 0 {
 		t.Skip("no probe goldens in testdata/systemd")
+	}
+}
+
+// TestSystemdOracleMachines checks that every release with dumps has them
+// for both machines, file for file: the aarch64 ones come from a developer
+// machine, the x86_64 ones from the systemd-oracle workflow.
+func TestSystemdOracleMachines(t *testing.T) {
+	var ran int
+
+	for _, row := range sdRows(t) {
+		dir := filepath.Join("testdata", "systemd", row.dir)
+
+		list := func(m string) map[string]bool {
+			ents, err := os.ReadDir(filepath.Join(dir, m))
+			if err != nil {
+				return nil
+			}
+
+			out := map[string]bool{}
+
+			for _, e := range ents {
+				if n := e.Name(); n != "INFO" {
+					out[n] = true
+				}
+			}
+
+			return out
+		}
+
+		arm, x86 := list("aarch64"), list("x86_64")
+		if arm == nil && x86 == nil {
+			continue
+		}
+
+		ran++
+
+		t.Run(row.dir, func(t *testing.T) {
+			for n := range arm {
+				if !x86[n] {
+					t.Errorf("aarch64/%s has no x86_64 counterpart", n)
+				}
+			}
+
+			for n := range x86 {
+				if !arm[n] {
+					t.Errorf("x86_64/%s has no aarch64 counterpart", n)
+				}
+			}
+		})
+	}
+
+	if ran == 0 {
+		t.Skip("no oracle goldens in testdata/systemd")
 	}
 }
 

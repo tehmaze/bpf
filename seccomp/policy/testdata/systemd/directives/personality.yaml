@@ -1,0 +1,16 @@
+# Oracle fixture: LockPersonality=yes.
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: personality
+spec:
+  defaultAction: Allow
+  rules:
+    - syscalls: [personality]
+      matchArgs:
+        - index: 0
+          operator: NotEqual
+          values: [PER_LINUX]
+          width: 64
+      action: Errno
+      argError: EPERM

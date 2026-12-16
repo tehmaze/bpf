@@ -1,0 +1,17 @@
+# Oracle fixture: RestrictAddressFamilies= as a deny list (~).
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: af-deny
+spec:
+  defaultAction: Allow
+  rules:
+    - syscalls: [socket]
+      matchArgs:
+        - index: 0
+          operator: Equal
+          values: [AF_PACKET, AF_ALG]
+          width: 64
+      action: Errno
+      argError: EAFNOSUPPORT
+      architectures: [x86_64, x32, aarch64, arm, riscv64]

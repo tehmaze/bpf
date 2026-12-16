@@ -1,0 +1,16 @@
+# Oracle fixture: RestrictRealtime=yes.
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: realtime
+spec:
+  defaultAction: Allow
+  rules:
+    - syscalls: [sched_setscheduler]
+      matchArgs:
+        - index: 1
+          operator: NotEqual
+          values: [SCHED_OTHER, SCHED_BATCH, SCHED_IDLE]
+          width: 64
+      action: Errno
+      argError: EPERM

@@ -3,6 +3,7 @@ package policy
 import (
 	"bufio"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -179,7 +180,14 @@ func TestDockerDefaultFixtureIsClean(t *testing.T) {
 // filter of every architecture: the families of socket, the namespace flags of
 // clone and unshare, clone3 and personality.
 func TestBaselineArgs(t *testing.T) {
-	c := compileCase(t, "", "internet-facing-daemon", Target{})
+	checkDaemonArgs(t, compileCase(t, "", "internet-facing-daemon", Target{}))
+}
+
+// checkDaemonArgs checks the argument rules that internet-facing-daemon and
+// the ssh-shell baselines share on the compiled filter of c.
+func checkDaemonArgs(t *testing.T, c *Compiled) {
+	t.Helper()
+
 	run := compiledRunner(t, c)
 
 	type call struct {
@@ -255,5 +263,58 @@ func TestBaselineArgs(t *testing.T) {
 				t.Errorf("%s %s%#x = %v, want %v", a, cl.name, cl.args, got, want)
 			}
 		}
+	}
+}
+
+// libseccompMux compiles a profile read back from Docker JSON as libseccomp
+// does, which takes conditions on the calls i386 multiplexes.
+var libseccompMux = seccomp.CompileOptions{Multiplexed: seccomp.MultiplexLibseccomp}
+
+// TestBuiltinDockerGolden checks the Docker profile of every builtin, for all
+// architectures in one file, against testdata/docker/<builtin>.json, and
+// reads it back per architecture to the verdicts of the compiled policy.
+// i386 is left out: Moby applies the argument rules to every ABI of the
+// container, so there the socket rules reach socketcall, as
+// TestDockerDefaultAsDSL shows for Docker's own profile.
+func TestBuiltinDockerGolden(t *testing.T) {
+	for _, name := range Builtins() {
+		t.Run(name, func(t *testing.T) {
+			c := compileCase(t, "", name, Target{})
+
+			got, err := c.Docker()
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			path := filepath.Join("testdata", "docker", name+".json")
+
+			if *update {
+				if err := os.WriteFile(path, got, 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			want, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if string(got) != string(want) {
+				t.Errorf("Docker output differs from %s; run go test -update", path)
+			}
+
+			for _, a := range c.Arches {
+				if a == seccomp.ArchI386 {
+					continue
+				}
+
+				back, err := seccomp.ParseDocker(got, seccomp.DockerOptions{Arch: a})
+				if err != nil {
+					t.Fatalf("ParseDocker for %v: %v", a, err)
+				}
+
+				sameVerdictsArgs(t, "ParseDocker(Docker()) on "+a.String(), c.Policy, back, seccomp.CompileOptions{}, libseccompMux, []seccomp.Arch{a}, nil)
+			}
+		})
 	}
 }

@@ -414,8 +414,8 @@ func (u sdOracleUnit) compile(t testing.TB, release int, arches []string) (*Comp
 }
 
 // sdOracleUnits are every unit of the policy oracle: the baseline without and
-// with its argument rules, and a fixture per directive
-// (testdata/systemd/directives).
+// with its argument rules, a fixture per directive
+// (testdata/systemd/directives) and the ssh-shell baselines.
 func sdOracleUnits() []sdOracleUnit {
 	units := []sdOracleUnit{
 		{unit: "baseline", doc: baselineDoc},
@@ -427,6 +427,8 @@ func sdOracleUnits() []sdOracleUnit {
 	for _, d := range sdDirectiveFixtures {
 		units = append(units, sdOracleUnit{unit: "directive-" + d.name, doc: d.doc, minRelease: d.minRelease, maxRelease: d.maxRelease})
 	}
+
+	units = append(units, sshOracleUnits()...)
 
 	return units
 }
@@ -571,7 +573,7 @@ func sdArgProbes(p *seccomp.Policy, a seccomp.Arch, call string) [][6]uint64 {
 }
 
 // TestSystemdProbe checks what a unit under the drop-in saw: the probe unit
-// of the oracle called mount, reboot and more, which the baseline denies
+// of the oracle called mount, reboot and more, which the baselines deny
 // with EPERM, next to a control run without the drop-in.
 func TestSystemdProbe(t *testing.T) {
 	read := func(path string) map[string]string {
@@ -596,8 +598,17 @@ func TestSystemdProbe(t *testing.T) {
 		dir := filepath.Join("testdata", "systemd", row.dir)
 
 		for _, m := range sdMachines {
+			units := []string{}
 			for _, v := range append(slices.Clone(sdVariants), argVariants...) {
-				base := filepath.Join(dir, m.name, v.unit)
+				units = append(units, v.unit)
+			}
+
+			for _, u := range sshUnits {
+				units = append(units, u.unit)
+			}
+
+			for _, unit := range units {
+				base := filepath.Join(dir, m.name, unit)
 
 				if _, err := os.Stat(base + ".probe"); err != nil {
 					continue
@@ -605,7 +616,7 @@ func TestSystemdProbe(t *testing.T) {
 
 				ran++
 
-				t.Run(row.dir+"/"+m.name+"/"+v.unit, func(t *testing.T) {
+				t.Run(row.dir+"/"+m.name+"/"+unit, func(t *testing.T) {
 					got, control := read(base+".probe"), read(base+".control")
 
 					for _, name := range []string{"mount", "reboot", "swapoff", "settimeofday"} {

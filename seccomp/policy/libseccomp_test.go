@@ -38,6 +38,10 @@ var oracleCases = func() []oracleCase {
 			oracleCase{name: "args-" + a.String(), file: "testdata/examples/args.yaml", target: abi},
 			oracleCase{name: "echo-server-" + a.String(), file: "testdata/examples/echo-server.yaml", target: abi},
 		)
+
+		for _, tier := range []string{"production", "staging", "development"} {
+			cases = append(cases, oracleCase{name: "ssh-shell-" + tier + "-" + a.String(), builtin: "ssh-shell-" + tier, target: abi})
+		}
 	}
 
 	return cases

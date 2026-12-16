@@ -376,6 +376,12 @@ socket calls go through `socketcall` there. OCI JSON has no per architecture
 rules, so the baseline goes out as OCI per architecture, or as Docker JSON for
 all of them.
 
+Three more builtins are for interactive SSH hosts. `ssh-shell-production`
+is a deny list that keeps login, `sudo` and `su` working and kills on module
+loading, kexec, raw I/O and CPU emulation. `ssh-shell-staging` and
+`ssh-shell-development` extend it and drop the debugging calls, and in
+development `@bpf` as well.
+
 [Built-in baselines](baselines.md) summarizes the baselines. The reason for each
 rule of a builtin, the risk of the calls it denies and its references to MITRE
 ATT&CK, NIST CSF, NIST SP 800-53, MITRE D3FEND and CIS Benchmarks are the
@@ -459,7 +465,8 @@ records `EPERM` for each, next to a control run that gets other errors. The
 aarch64 goldens are made on a developer machine and the x86_64 ones on an
 x86_64 host, and a test fails when a release lacks the dumps of one machine.
 The `systemd-oracle` workflow makes them anew weekly on x86_64 and fails when
-they differ from the committed ones. No eBPF program is loaded.
+they differ from the committed ones. No eBPF program is loaded. The
+drop-ins of the ssh-shell baselines (`ssh-shell-*`, from 252) are among them.
 
 ## Tests of the built-in groups and baselines
 

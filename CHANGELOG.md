@@ -31,6 +31,17 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   demand on an x86_64 runner: it makes the dumps anew with real systemd and fails
   when they differ from the committed ones, uploading the dumps and the diff.
 
+- Built-in baselines for interactive SSH hosts: `ssh-shell-production`,
+  `ssh-shell-staging` and `ssh-shell-development`. Production is a deny list
+  for every login session that keeps login, sudo, su and the key rings
+  working; it kills on module loading, kexec, raw I/O and CPU emulation and
+  fails every other denied call with EPERM. Staging extends it and drops the
+  ptrace family and `perf_event_open` for debuggers; development drops `@bpf`
+  as well. Each has verdict tests, a workload suite in Docker and as a systemd
+  drop-in on sshd, libseccomp and systemd oracles, and a section in
+  `docs/baselines.md`. The documentation test now checks the comment of every
+  drop.
+
 - Layers in the seccomp policy language (`seccomp/policy`). `spec.extends` lists
   builtin baselines and policy files, each a layer with its own default. A call
   gets the verdict of the layers installed as separate filters: the most

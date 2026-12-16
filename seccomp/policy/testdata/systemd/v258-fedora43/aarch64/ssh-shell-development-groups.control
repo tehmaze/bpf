@@ -1,0 +1,5 @@
+mount EFAULT
+reboot EINVAL
+swapoff EFAULT
+settimeofday ok
+getpid ok

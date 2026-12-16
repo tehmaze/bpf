@@ -11,6 +11,9 @@ of a baseline.
 | Name | Workloads | Default action | Summary |
 |---|---|---|---|
 | [`internet-facing-daemon`](#internet-facing-daemon) | Network daemons that serve requests from the internet | Allow | Deny list: no mounting, modules, rebooting, swapping, clock changes, debugging of other processes, raw hardware access, kernel key rings, io_uring, eBPF or obsolete calls. |
+| [`ssh-shell-production`](#ssh-shell-production) | Interactive SSH hosts in production | Allow | Deny list for every login session: kills on kernel modules, kexec, raw I/O and CPU emulation; no mounting, swap, clock or host changes, debugging of other processes, eBPF, io_uring or new namespaces. Login, sudo, su and key rings keep working. |
+| [`ssh-shell-staging`](#ssh-shell-staging) | Interactive SSH hosts in staging | Allow | `ssh-shell-production` with the debuggers allowed: `ptrace`, the calls that read other processes, and `perf_event_open`. |
+| [`ssh-shell-development`](#ssh-shell-development) | Interactive SSH hosts for development | Allow | `ssh-shell-staging`'s drops plus eBPF, for bpftrace, bcc and bpftool. |
 
 ## internet-facing-daemon
 
@@ -96,3 +99,157 @@ that go with them. The calls that each group contains are in
 [groups.yaml](../seccomp/policy/groups.yaml), and the table the list was drafted
 from is in
 [testdata/baselines](../seccomp/policy/testdata/baselines).
+
+## ssh-shell-production
+
+### Purpose
+
+People log in to a shell host and run what they like, including `sudo` and
+`su`. A seccomp filter on sshd is inherited by every session and by every root
+shell reached from one, so the baseline narrows the kernel that a session can
+reach without breaking login or privilege changes.
+
+### What it denies
+
+Everything else is allowed.
+
+- Killed: loading kernel modules, `kexec_load` and `kexec_file_load`, raw I/O
+  ports and PCI configuration space, and the x86 descriptor tables and `vm86`.
+  The calling process dies with `SIGSYS` and the kernel audits the kill; the
+  shell that started it survives.
+- Host administration: mounts, swap, `reboot`, setting the clock, the host and
+  domain name, `vhangup`, process accounting and the kernel log.
+- Debugging of other processes: `ptrace`, `process_vm_readv`,
+  `process_vm_writev`, `kcmp`, `pidfd_getfd`, `perf_event_open` and
+  `lookup_dcookie`.
+- eBPF, io_uring, `userfaultfd`, `open_by_handle_at`, `fanotify_init`,
+  `migrate_pages`, `move_pages` and `setns`.
+- Obsolete calls that no current libc uses.
+- The argument rules of `internet-facing-daemon`: four socket families, no
+  new namespaces, `clone3` fails with `ENOSYS`, and the personality is locked.
+
+Other denied calls fail with `EPERM`, `socket` with `EAFNOSUPPORT`. The
+baseline allows what `internet-facing-daemon` denies and a session needs: the
+key rings (pam_keyinit, Kerberos), `quotactl` and the NUMA memory policy calls.
+
+Administrators keep the tasks that systemd does outside the filter:
+`sudo reboot`, `timedatectl`, `hostnamectl`, and mount and swap units. A
+sudoer can start a program outside the filter with `systemd-run`; that is the
+way to debug on a production host, and sudo and the journal record it.
+
+### What it protects against
+
+- Rootkits and kernel tampering through modules, kexec, raw hardware access
+  and eBPF.
+- Privilege escalation through kernel code that a session does not need:
+  io_uring, userfaultfd, rarely used socket families and user namespaces.
+- Process injection and theft of secrets from other processes, such as
+  ssh-agent and sshd's privileged monitor.
+- Loss of evidence through changes to the clock, process accounting and the
+  kernel log.
+- Network sniffing through packet sockets.
+
+### Before you install it
+
+- Install it as a drop-in of the sshd unit. The unit is `ssh.service` on Debian
+  and Ubuntu and `sshd.service` on Fedora and RHEL; give socket-activated
+  instance units the drop-in too.
+- Restart sshd. Sessions that were open before keep their old filter, and
+  `systemctl reload` does not install a new one.
+- Use systemd 252 or later: older releases have no `RestrictNamespaces=` that
+  says what the namespace rules say, and the compiler refuses to write the
+  drop-in.
+- Compile for the native architecture only. With i386 enabled, a 32-bit
+  program reaches `socket` through `socketcall`, where no filter can test the
+  family.
+- Leave `NoNewPrivileges=` off. systemd sets no_new_privs only for a unit that
+  runs without privileges, and under it `sudo`, `su` and `passwd` stop working.
+  For the same reason a container that runs sshd under this profile must not
+  set `no-new-privileges`.
+
+### Usage
+
+```sh
+bpf-seccomp compile -to systemd -systemd 257 -arch x86_64 -builtin ssh-shell-production > 10-seccomp.conf
+install -D -m 0644 10-seccomp.conf /etc/systemd/system/ssh.service.d/10-seccomp.conf
+systemctl daemon-reload
+systemctl restart ssh.service
+```
+
+### Reasons, risks and references
+
+The reason for each rule, the risk it mitigates and its references are the
+comment above the rule in
+[ssh-shell-production.yaml](../seccomp/policy/builtin/ssh-shell-production.yaml),
+with the framework versions and notices in its header.
+
+## ssh-shell-staging
+
+### Purpose
+
+Staging hosts are where incidents are reproduced, so the debuggers work: gdb,
+strace, ltrace, gcore and perf. eBPF stays denied.
+
+### What it changes
+
+The baseline is `ssh-shell-production` as a layer with two drops and no rules
+of its own:
+
+- `@process-inspect`: `ptrace`, `process_vm_readv`, `process_vm_writev`,
+  `kcmp` and `pidfd_getfd`.
+- `perf_event_open`.
+
+Everything else in production applies, the kills included, and a change to
+production changes this baseline. `bpf-seccomp lint` reports each drop as a
+warning. The kernel still limits the debuggers: with
+`kernel.yama.ptrace_scope=1` a user attaches only to their own descendants, and
+`kernel.perf_event_paranoid` limits what perf measures. A sudoer can attach to
+any process. gdb cannot turn address randomization off for the program it
+starts, because the personality stays locked; it warns and goes on.
+
+### Usage
+
+```sh
+bpf-seccomp compile -to systemd -systemd 257 -arch x86_64 -builtin ssh-shell-staging > 10-seccomp.conf
+```
+
+Install it as for production.
+
+### Reasons, risks and references
+
+The comment above each drop in
+[ssh-shell-staging.yaml](../seccomp/policy/builtin/ssh-shell-staging.yaml) gives
+the reason, the risk the drop accepts and what limits it, and the references
+of the production rule that the drop is an exception to.
+
+## ssh-shell-development
+
+### Purpose
+
+Development hosts are where people build, debug and trace programs, so eBPF
+tools work as well as the debuggers: bpftrace, bcc and bpftool.
+
+### What it changes
+
+The baseline is `ssh-shell-production` as a layer with three drops: the two of
+`ssh-shell-staging` and `@bpf`. It extends production directly, not staging,
+so each drop shows next to the production rule it loosens. The kills, the
+mount and namespace rules and the socket families of production apply
+unchanged, so rootless containers and packet capture do not work in a session.
+Loading most eBPF programs still needs `CAP_BPF` or `CAP_SYS_ADMIN`, so in
+practice only `sudo` loads them.
+
+### Usage
+
+```sh
+bpf-seccomp compile -to systemd -systemd 257 -arch x86_64 -builtin ssh-shell-development > 10-seccomp.conf
+```
+
+Install it as for production.
+
+### Reasons, risks and references
+
+The comment above each drop in
+[ssh-shell-development.yaml](../seccomp/policy/builtin/ssh-shell-development.yaml)
+gives the reason, the risk the drop accepts and what limits it, and the
+references of the production rule that the drop is an exception to.

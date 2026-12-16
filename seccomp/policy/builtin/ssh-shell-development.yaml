@@ -1,0 +1,164 @@
+# The baseline for development SSH shell hosts: ssh-shell-production with
+# the debuggers and eBPF allowed. People build, debug and trace programs on
+# these hosts, so gdb, strace, perf, bpftrace, bcc and bpftool work in a
+# session.
+#
+# The baseline is production as a layer with three drops and no rules of its
+# own: the two drops of ssh-shell-staging and @bpf. It extends production
+# directly, not staging, so each drop shows next to the production rule it
+# loosens. Everything else in production applies unchanged, the kills, the
+# mount and namespace rules and the socket families included.
+# bpf-seccomp lint reports each drop as a warning, so the difference from
+# production shows in review. A change to production changes this baseline
+# too.
+#
+# The comment above each drop documents it as a rule is documented in
+# production: what it allows and why a development shell needs it, the risk
+# the drop accepts and what limits it, the framework references, and why the
+# calls are allowed and not given another verdict. A test fails when a drop
+# lacks that comment. The references of a drop name the entries the dropped
+# production rule serves, with that rule's relation to them: the drop is an
+# exception to them on these calls.
+#
+# Framework versions, the latest releases on 2026-12-16:
+#
+#   MITRE ATT&CK Enterprise  v20.1
+#   NIST CSF                 2.0 (Cybersecurity Framework, NIST CSWP 29)
+#   NIST SP 800-53           Rev. 5, release 5.2.0
+#   MITRE D3FEND             1.6.0
+#   CIS Benchmarks           Ubuntu Linux 24.04 LTS v2.0.0, Red Hat Enterprise
+#                            Linux 10 v1.0.1
+#
+# Relations. ATT&CK techniques: "mitigates" in production, so a drop is
+# "no longer mitigated by this filter". D3FEND techniques: "implements" in
+# production, "no longer implemented" for the dropped calls. CSF subcategories
+# and SP 800-53 controls: a relationship of NIST IR 8278A Rev. 1, read as "the
+# production rule is <relation> the entry": "subset of", "intersects with",
+# "equal to" or "superset of". CIS recommendations are cited by benchmark,
+# number and title only. The CSF has no titles for its subcategories; the
+# titles here are short labels for their statements.
+#
+# Notices:
+#
+#   MITRE ATT&CK: © 2026 The MITRE Corporation. This work is reproduced and
+#   distributed with the permission of The MITRE Corporation.
+#
+#   MITRE D3FEND: © 2025 The MITRE Corporation. MITRE grants a
+#   non-exclusive, royalty-free license to use D3FEND for research,
+#   development, and commercial purposes. Any copy you make for such purposes
+#   is authorized provided that you reproduce MITRE's copyright designation
+#   and this license in any such copy.
+#
+#   NIST CSF and SP 800-53: works of the US government, not subject to
+#   copyright in the United States. NIST asks for attribution.
+#
+#   CIS Benchmarks: the texts are licensed by the Center for Internet Security
+#   and are not reproduced. Only the benchmark, version, number and title are
+#   cited.
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: ssh-shell-development
+spec:
+  description: >-
+    ssh-shell-production with ptrace, the calls that read other processes,
+    perf_event_open and bpf allowed, for debuggers and eBPF tracing on
+    development hosts.
+  groups:
+    "@process-inspect": [ptrace, process_vm_readv, process_vm_writev, kcmp, pidfd_getfd]
+  extends:
+    - builtin: ssh-shell-production
+      drop:
+        # Allows @process-inspect: ptrace, process_vm_readv,
+        # process_vm_writev, kcmp and pidfd_getfd, which production's debugging
+        # rule denies.
+        #
+        # gdb and ltrace attach with ptrace, strace traces with it and reads
+        # the strings of the traced calls with process_vm_readv, gcore dumps a
+        # running process, and CRIU and debuggers compare and copy
+        # descriptors with kcmp and pidfd_getfd. Seccomp cannot limit these
+        # calls to a user's own processes: they take a pid.
+        #
+        # Risk: a process can read and rewrite the memory of another one,
+        # inject code into it, and read its secrets; ssh-agent and sshd's
+        # privileged monitor hold keys. The kernel's ptrace access check and
+        # Yama limit it: a user reaches only their own processes, and with
+        # kernel.yama.ptrace_scope=1 only their descendants unless they use
+        # sudo. A sudoer can attach to any process on the host.
+        #
+        # ATT&CK (no longer mitigated by this filter): T1055.008 Process
+        #   Injection: Ptrace System Calls; T1055 Process Injection.
+        # CSF 2.0 (exception to): PR.AA-05 Access permissions and least
+        #   privilege (intersects with); PR.DS-10 Data-in-use protection
+        #   (intersects with).
+        # SP 800-53 (exception to): AC-6(10) Prohibit Non-privileged Users
+        #   from Executing Privileged Functions (intersects with); SC-39
+        #   Process Isolation (intersects with); SI-16 Memory Protection
+        #   (intersects with).
+        # D3FEND (no longer implemented): D3-SCF System Call Filtering; D3-KBPI
+        #   Kernel-based Process Isolation.
+        # CIS: Ubuntu Linux 24.04 LTS v2.0.0 1.5.3 and Red Hat Enterprise Linux
+        #   10 v1.0.1 1.5.7, both "Ensure kernel.yama.ptrace_scope is
+        #   configured" (intersects with), which limits what the drop allows.
+        #
+        # Allowed and not logged: strace makes several ptrace calls for every
+        # call it traces and would flood the audit log, and sudo already logs
+        # sudo gdb.
+        - "@process-inspect"
+
+        # Allows perf_event_open, which production's debugging rule denies.
+        #
+        # perf stat, perf record and perf trace measure the programs people
+        # write and run. lookup_dcookie, the rest of @debug, stays
+        # denied: only the old oprofile used it.
+        #
+        # Risk: performance counters are a side channel on other processes,
+        # and perf_event_open has had many privilege escalation bugs.
+        # kernel.perf_event_paranoid limits it: at 2, the default of most
+        # distributions, a user measures only their own processes in user
+        # space.
+        #
+        # ATT&CK (no longer mitigated by this filter): T1068 Exploitation for
+        #   Privilege Escalation.
+        # CSF 2.0 (exception to): PR.AA-05 Access permissions and least
+        #   privilege (intersects with); PR.DS-10 Data-in-use protection
+        #   (intersects with).
+        # SP 800-53 (exception to): AC-6(10) Prohibit Non-privileged Users
+        #   from Executing Privileged Functions (intersects with); CM-7 Least
+        #   Functionality (subset of).
+        # D3FEND (no longer implemented): D3-SCF System Call Filtering.
+        #
+        # Allowed and not logged, as for the ptrace family: perf calls it for
+        # every counter of every thread.
+        - perf_event_open
+
+        # Allows @bpf, which production's kernel-attack-surface rule denies.
+        #
+        # bpftrace, bcc and bpftool load programs that trace the kernel and
+        # programs, and rootful podman and crun load a cgroup device program
+        # for each container. Development hosts hold no production data.
+        #
+        # Risk: the verifier is a large part of the kernel with a long record
+        # of privilege escalation bugs, and a loaded program can hide files,
+        # processes or traffic or blind monitoring. The kernel limits it:
+        # loading tracing programs needs CAP_BPF and CAP_PERFMON or
+        # CAP_SYS_ADMIN, and with kernel.unprivileged_bpf_disabled set, the
+        # default of most distributions, so does every other program type.
+        # In practice only sudo loads programs.
+        #
+        # ATT&CK (no longer mitigated by this filter): T1068 Exploitation for
+        #   Privilege Escalation; T1014 Rootkit.
+        # CSF 2.0 (exception to): PR.AA-05 Access permissions and least
+        #   privilege (intersects with); PR.PS-05 Prevention of unauthorized
+        #   software (intersects with).
+        # SP 800-53 (exception to): AC-6(10) Prohibit Non-privileged Users
+        #   from Executing Privileged Functions (intersects with); CM-7 Least
+        #   Functionality (subset of); SI-7 Software, Firmware, and Information
+        #   Integrity (intersects with).
+        # D3FEND (no longer implemented): D3-SCF System Call Filtering; D3-PH
+        #   Platform Hardening.
+        #
+        # Allowed and not logged: bpftrace and bcc make many bpf calls for
+        # each program and map, and sudo logs the commands that load them.
+        - "@bpf"
+  defaultAction: Allow

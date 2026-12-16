@@ -11,7 +11,7 @@ import (
 )
 
 func TestBuiltins(t *testing.T) {
-	if got := Builtins(); !slices.Equal(got, []string{"internet-facing-daemon"}) {
+	if got := Builtins(); !slices.Equal(got, []string{"internet-facing-daemon", "ssh-shell-development", "ssh-shell-production", "ssh-shell-staging"}) {
 		t.Fatalf("Builtins() = %v", got)
 	}
 

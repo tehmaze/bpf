@@ -1,6 +1,6 @@
 testdata/diag/layers.yaml:9:7: error SP1060: an entry of extends names one policy: either builtin or path
 testdata/diag/layers.yaml:11:7: error SP1060: an entry of extends names one policy: either builtin or path
-testdata/diag/layers.yaml:12:16: error SP1060: unknown baseline "no-such-baseline" (known: internet-facing-daemon)
+testdata/diag/layers.yaml:12:16: error SP1060: unknown baseline "no-such-baseline" (known: internet-facing-daemon, ssh-shell-development, ssh-shell-production, ssh-shell-staging)
 testdata/diag/layers.yaml:13:13: error SP1060: open testdata/layers/missing.yaml: no such file or directory
 testdata/diag/layers.yaml:14:7: error SP1060: testdata/layers/multi.yaml holds 2 policies; a layer is a file with one
 testdata/diag/layers.yaml:15:7: error SP1062: layer testdata/layers/arches.yaml targets the architectures x86_64, this policy x86_64, x32, x86, aarch64, arm, riscv64: layers must have the same architectures

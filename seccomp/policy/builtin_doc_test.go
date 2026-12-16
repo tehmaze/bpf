@@ -76,8 +76,9 @@ func referenceLists(lines []string) (refs map[string]string, prose string) {
 	return refs, strings.Join(rest, "\n")
 }
 
-// ruleComments returns the head comment of every rule of a builtin file, and
-// the head comment of the file.
+// ruleComments returns the head comment of every rule and of every drop of a
+// builtin file, and the head comment of the file. A drop is keyed "drop
+// <selector>".
 func ruleComments(t *testing.T, name string) (header string, rules map[string]string) {
 	t.Helper()
 
@@ -100,9 +101,21 @@ func ruleComments(t *testing.T, name string) (header string, rules map[string]st
 
 	rules = map[string]string{}
 
-	seq := mappingValue(mappingValue(root, "spec"), "rules")
+	spec := mappingValue(root, "spec")
+
+	if extends := mappingValue(spec, "extends"); extends != nil {
+		for _, entry := range extends.Content {
+			if drop := mappingValue(entry, "drop"); drop != nil {
+				for _, d := range drop.Content {
+					rules["drop "+d.Value] = d.HeadComment
+				}
+			}
+		}
+	}
+
+	seq := mappingValue(spec, "rules")
 	if seq == nil {
-		t.Fatalf("%s: no rules", name)
+		return header, rules
 	}
 
 	for _, r := range seq.Content {
@@ -195,7 +208,7 @@ func checkRuleComment(comment string) []string {
 }
 
 // TestBuiltinsDocumented fails when a built-in baseline names no framework
-// versions, or has a rule whose comment lacks a risk sentence or the
+// versions, or has a rule or a drop whose comment lacks a risk sentence or the
 // references: an ATT&CK technique or CSF subcategory, an SP 800-53 control and
 // a D3FEND technique, each with the ID of its framework. A new baseline has to
 // document what it denies before it ships.
@@ -216,15 +229,24 @@ func TestBuiltinsDocumented(t *testing.T) {
 		}
 
 		if len(rules) == 0 {
-			t.Errorf("%s: no rules", e.Name())
+			t.Errorf("%s: no rules and no drops", e.Name())
 		}
 
 		for name, comment := range rules {
 			for _, p := range checkRuleComment(comment) {
-				t.Errorf("%s: rule %s %s", e.Name(), name, p)
+				t.Errorf("%s: %s %s", e.Name(), ruleLabel(name), p)
 			}
 		}
 	}
+}
+
+// ruleLabel names a key of ruleComments in a message.
+func ruleLabel(key string) string {
+	if strings.HasPrefix(key, "drop ") {
+		return key
+	}
+
+	return "rule " + key
 }
 
 // TestCheckRuleComment checks the checker: a comment without the parts of the

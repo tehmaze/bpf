@@ -20,3 +20,9 @@ spec:
       drop: [read, "@exec", ptrace, "@nope"]
     - builtin: internet-facing-daemon
       digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+    - builtin: internet-facing-daemon
+      digest: [sha256, "sha3-256:abcd", "sha512:00"]
+    - builtin: internet-facing-daemon
+      digest: ["sha384:00", "sha384:00"]
+    - builtin: internet-facing-daemon
+      digest: "sha3-256:abcd"

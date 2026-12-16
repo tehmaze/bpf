@@ -153,7 +153,7 @@ func (d *decoder) extends(n *yaml.Node, s *Spec) {
 		e := Extends{}
 		e.Builtin, _ = o.str("builtin")
 		e.Path, _ = o.str("path")
-		e.Digest, _ = o.str("digest")
+		e.Digest = o.strOrList("digest")
 		e.Drop = o.strList("drop")
 		s.Extends = append(s.Extends, e)
 	}

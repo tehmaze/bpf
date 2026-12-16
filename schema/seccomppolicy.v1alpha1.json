@@ -80,14 +80,31 @@
           "$ref": "#/$defs/selectors"
         },
         "digest": {
-          "description": "The content hash the layer must have, as lint reports it; compilation fails when the layer changes.",
-          "type": "string",
-          "pattern": "^sha256:[0-9a-f]{64}$"
+          "description": "The content hash the layer must have, as lint reports it; compilation fails when the layer changes. One digest, or a list with at most one per algorithm, so that a pin can carry a new algorithm next to the old one. Every digest of an algorithm the compiler knows (sha256, sha384, sha512) must match; it warns about the others.",
+          "oneOf": [
+            { "$ref": "#/$defs/digest" },
+            {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "$ref": "#/$defs/digest" }
+            }
+          ]
         }
       },
       "oneOf": [
         { "required": ["builtin"] },
         { "required": ["path"] }
+      ]
+    },
+    "digest": {
+      "description": "An algorithm, a colon and the lower-case hex hash, such as sha256: and 64 hex digits.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*:[0-9a-f]+$",
+      "allOf": [
+        { "if": { "pattern": "^sha256:" }, "then": { "pattern": "^sha256:[0-9a-f]{64}$" } },
+        { "if": { "pattern": "^sha384:" }, "then": { "pattern": "^sha384:[0-9a-f]{96}$" } },
+        { "if": { "pattern": "^sha512:" }, "then": { "pattern": "^sha512:[0-9a-f]{128}$" } }
       ]
     },
     "selectors": {

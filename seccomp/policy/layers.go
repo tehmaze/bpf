@@ -2,8 +2,10 @@ package policy
 
 import (
 	"crypto/sha256"
+	"crypto/sha512"
 	"encoding/hex"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"regexp"
 	"runtime/debug"
@@ -16,7 +18,20 @@ import (
 	"github.com/tehmaze/bpf/seccomp"
 )
 
-var digestRE = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
+// digestRE is the shape of a digest pin: an algorithm, a colon and
+// lower-case hex.
+var digestRE = regexp.MustCompile(`^([a-z0-9][a-z0-9-]*):([0-9a-f]+)$`)
+
+// digestAlgorithm is the algorithm of the content hash that lint, the
+// manifest and the systemd header report.
+const digestAlgorithm = "sha256"
+
+// digestAlgorithms are the algorithms a digest pin may use.
+var digestAlgorithms = map[string]func([]byte) []byte{
+	"sha256": func(b []byte) []byte { s := sha256.Sum256(b); return s[:] },
+	"sha384": func(b []byte) []byte { s := sha512.Sum384(b); return s[:] },
+	"sha512": func(b []byte) []byte { s := sha512.Sum512(b); return s[:] },
+}
 
 // layerRef is one policy stacked under a document: an entry of spec.extends,
 // or a policy such an entry extends in turn.
@@ -61,9 +76,7 @@ func (c *checker) resolveLayers(override Target, chain []string) {
 			continue
 		}
 
-		if e.Digest != "" && !digestRE.MatchString(e.Digest) {
-			c.diag(SeverityError, CodeDigest, base+".digest", "", "digest %q must be sha256: and 64 lower-case hex digits", e.Digest)
-		}
+		pins := c.digestPins(e, base)
 
 		if slices.Contains(chain, key) || key == self {
 			cyc := append(slices.Clone(chain), self, key)
@@ -119,11 +132,12 @@ func (c *checker) resolveLayers(override Target, chain []string) {
 			c.dropEffect(e, base, name, append(slices.Clone(lc.layers), &layerRef{name: name, chk: lc}))
 		}
 
-		if e.Digest != "" && digestRE.MatchString(e.Digest) {
-			if got, err := documentDigest(ld, name); err == nil && got != e.Digest {
-				c.diag(SeverityError, CodeDigest, base+".digest", "",
+		for j, pin := range pins {
+			alg, _, _ := strings.Cut(pin, ":")
+			if got, err := layerDigest(ld, name, alg); err == nil && got != pin {
+				c.diag(SeverityError, CodeDigest, fmt.Sprintf("%s.digest[%d]", base, j), "",
 					"%s has the digest %s, not %s as pinned: its content changed; read the changelog entries for %s, then update the pin",
-					name, got, e.Digest, strings.TrimPrefix(name, BuiltinPrefix))
+					name, got, pin, strings.TrimPrefix(name, BuiltinPrefix))
 			}
 		}
 
@@ -505,37 +519,104 @@ func archesMeet(a, b []seccomp.Arch) bool {
 	return slices.ContainsFunc(a, func(x seccomp.Arch) bool { return slices.Contains(b, x) })
 }
 
-var builtinDigests sync.Map // name -> digest
+// digestPins checks the digest pins of an entry of spec.extends and returns
+// those of a known algorithm, well formed: SP1064 for a malformed pin, a
+// hash of the wrong length, two pins of one algorithm or a list with no known
+// algorithm, and the warning SP2033 for an algorithm this release does not
+// know.
+func (c *checker) digestPins(e *Extends, base string) []string {
+	var (
+		pins    []string
+		seen    = map[string]bool{}
+		unknown = 0
+	)
 
-// documentDigest is the content hash of a document: "sha256:" and the hex
-// SHA-256 of its canonical expansion. That is the document compiled for its
-// own target (every architecture and the latest kernel unless it sets
-// them), with its layers, written as one line per rule and architecture,
-// sorted, after the default and bad-architecture actions. It changes when a
-// rule, a layer or a group the document uses changes what the document
-// does; it does not change with comments or the order of rules. The digests
-// of the shipped baselines are computed once.
-func documentDigest(d *Document, name string) (string, error) {
+	for j, pin := range e.Digest {
+		path := fmt.Sprintf("%s.digest[%d]", base, j)
+
+		m := digestRE.FindStringSubmatch(pin)
+		if m == nil {
+			c.diag(SeverityError, CodeDigest, path, "", "digest %q must be an algorithm, a colon and the lower-case hex hash, such as sha256:<64 hex digits>", pin)
+
+			continue
+		}
+
+		alg, sum := m[1], m[2]
+		if seen[alg] {
+			c.diag(SeverityError, CodeDigest, path, "", "two %s digests: a pin has one digest per algorithm", alg)
+
+			continue
+		}
+
+		seen[alg] = true
+
+		hash, ok := digestAlgorithms[alg]
+		if !ok {
+			unknown++
+
+			c.diag(SeverityWarning, CodeDigestAlgorithm, path, "", "digest algorithm %q is not known to this release (it knows %s); the layer is checked with the other digests", alg, strings.Join(slices.Sorted(maps.Keys(digestAlgorithms)), ", "))
+
+			continue
+		}
+
+		if want := 2 * len(hash(nil)); len(sum) != want {
+			c.diag(SeverityError, CodeDigest, path, "", "a %s digest has %d hex digits, not %d", alg, len(sum), want)
+
+			continue
+		}
+
+		pins = append(pins, pin)
+	}
+
+	if len(pins) == 0 && unknown > 0 && unknown == len(e.Digest) {
+		c.diag(SeverityError, CodeDigest, base+".digest", "", "no digest of an algorithm this release knows (%s): the pin would check nothing", strings.Join(slices.Sorted(maps.Keys(digestAlgorithms)), ", "))
+	}
+
+	return pins
+}
+
+var builtinCanonical sync.Map // name -> canonical expansion
+
+// layerDigest is the content hash of a document with an algorithm of
+// digestAlgorithms: the algorithm, a colon and the hex hash of its canonical
+// expansion. That is the document compiled for its own target (every
+// architecture and the latest kernel unless it sets them), with its layers,
+// written as one line per rule and architecture, sorted, after the default
+// and bad-architecture actions. It changes when a rule, a layer or a group
+// the document uses changes what the document does; it does not change with
+// comments or the order of rules. The expansions of the shipped baselines
+// are computed once.
+func layerDigest(d *Document, name, alg string) (string, error) {
+	hash, ok := digestAlgorithms[alg]
+	if !ok {
+		return "", fmt.Errorf("policy: unknown digest algorithm %q", alg)
+	}
+
 	builtin := strings.HasPrefix(name, BuiltinPrefix)
-	if builtin {
-		if v, ok := builtinDigests.Load(name); ok {
-			return v.(string), nil
+
+	var text string
+
+	if v, ok := builtinCanonical.Load(name); builtin && ok {
+		text = v.(string)
+	} else {
+		c, err := d.Compile(Target{})
+		if err != nil {
+			return "", fmt.Errorf("policy: digest of %s: %w", name, err)
+		}
+
+		text = canonical(c.Policy)
+
+		if builtin {
+			builtinCanonical.Store(name, text)
 		}
 	}
 
-	c, err := d.Compile(Target{})
-	if err != nil {
-		return "", fmt.Errorf("policy: digest of %s: %w", name, err)
-	}
+	return alg + ":" + hex.EncodeToString(hash([]byte(text))), nil
+}
 
-	sum := sha256.Sum256([]byte(canonical(c.Policy)))
-	digest := "sha256:" + hex.EncodeToString(sum[:])
-
-	if builtin {
-		builtinDigests.Store(name, digest)
-	}
-
-	return digest, nil
+// documentDigest is the content hash of a document with digestAlgorithm.
+func documentDigest(d *Document, name string) (string, error) {
+	return layerDigest(d, name, digestAlgorithm)
 }
 
 // canonical writes a policy as sorted text, one line per rule and

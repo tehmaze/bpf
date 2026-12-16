@@ -31,19 +31,22 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   demand on an x86_64 runner: it makes the dumps anew with real systemd and fails
   when they differ from the committed ones, uploading the dumps and the diff.
 
-- Layers in the seccomp policy language (`seccomp/policy`). `spec.extends`
-  lists builtin baselines and policy files, each a layer with its own default.
-  A call gets the verdict of the layers installed as separate filters: the most
+- Layers in the seccomp policy language (`seccomp/policy`). `spec.extends` lists
+  builtin baselines and policy files, each a layer with its own default. A call
+  gets the verdict of the layers installed as separate filters: the most
   restrictive class wins, and within a class the newest layer. `drop` makes a
-  layer abstain on some calls, and `digest: sha256:<hex>` pins a layer's content
-  hash. New codes: SP1060 to SP1064 for bad entries, cycles, architectures that
-  differ, drops without effect and digests, and lint SP2030 (a layer overrides a
-  rule), SP2031 (every drop) and SP2032 (the hash of a builtin layer). The
-  systemd drop-in finds directives per layer and lists the layers and their
-  hashes in its header. `bpf-seccomp compile -manifest FILE` writes the layers,
-  their hashes and the calls of every verdict as JSON. The JSON Schema has
-  `extends`. `testdata/examples/echo-server.yaml` is an allow list over the
-  baseline with a conflict and a drop.
+  layer abstain on some calls, and `digest` pins a layer's content hash: one
+  `<algorithm>:<hex>` digest or a list with one per algorithm (sha256, sha384 or
+  sha512), so a pin can move to a new algorithm; an unknown algorithm is a
+  warning (SP2033) next to a known one and an error alone. New codes: SP1060 to
+  SP1064 for bad entries, cycles, architectures that differ, drops without
+  effect and digests, and lint SP2030 (a layer overrides a rule), SP2031 (every
+  drop) and SP2032 (the hash of a builtin layer). The systemd drop-in finds
+  directives per layer and lists the layers and their hashes in its header.
+  `bpf-seccomp compile -manifest FILE` writes the layers, their hashes and the
+  calls of every verdict as JSON. The JSON Schema has `extends`.
+  `testdata/examples/echo-server.yaml` is an allow list over the baseline with a
+  conflict and a drop.
 
 - `seccomp.Stack`, `seccomp.CompileLayers` and `seccomp.CombineVerdicts`.
   `Stack` merges policies into one whose rules never overlap, with the verdict

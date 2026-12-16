@@ -78,7 +78,8 @@ type Layer struct {
 	Policy string
 
 	// Digest is "sha256:" and the hex SHA-256 of the canonical expansion of
-	// the layer as written, before drops: see Digest.
+	// the layer as written, before drops. A digest: pin may use another
+	// algorithm of the same expansion (sha384, sha512).
 	Digest string
 
 	// Dropped are the system calls the layer abstains on, sorted.

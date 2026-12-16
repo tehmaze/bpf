@@ -237,6 +237,10 @@ const (
 	// CodeLayerDigest reports the content hash of a built-in layer.
 	CodeLayerDigest = "SP2032"
 
+	// CodeDigestAlgorithm is a digest pin whose algorithm this release does
+	// not know; the pin is checked with its other digests.
+	CodeDigestAlgorithm = "SP2033"
+
 	// CodeSystemdNative reports rules left out of a systemd drop-in because
 	// they are for architectures the machine of the unit does not run.
 	CodeSystemdNative = "SP2011"

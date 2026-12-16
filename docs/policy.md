@@ -180,10 +180,27 @@ so drops show in review.
 Lint reports the content hash of every builtin layer as an info (SP2032): the
 SHA-256 of the layer's canonical expansion, its rules per architecture after
 groups are expanded, compiled for all architectures and the newest kernel,
-before drops. A `digest: sha256:<hex>` on an entry pins it: when the content
-changes, compilation fails (SP1064) and the error points to the changelog.
-Without a pin a changed baseline compiles, and the hash in the manifest and in
-the drop-in header shows the change.
+before drops. A `digest` on an entry pins it: when the content changes,
+compilation fails (SP1064) and the error points to the changelog. Without a pin
+a changed baseline compiles, and the hash in the manifest and in the drop-in
+header shows the change.
+
+A digest is an algorithm, a colon and the lower-case hex hash. This release
+knows `sha256`, `sha384` and `sha512`; lint, the manifest and the drop-in
+header report `sha256`. `digest` takes one digest or a list with at most one
+per algorithm, and every digest of a known algorithm must match. A digest of an
+algorithm the compiler does not know is a warning (SP2033) and is skipped, so a
+pin can carry a new algorithm next to the old one while the tools that read it
+are upgraded; a pin with no known algorithm is an error, because it would check
+nothing.
+
+```yaml
+extends:
+  - builtin: internet-facing-daemon
+    digest:
+      - sha256:eefca2a510201bc9b017b706e8d0a6f0d89bb0028c9c5068a185bbb055a81611
+      - sha512:<128 hex digits>
+```
 
 Several layers compile to one filter for OCI, Docker and `bpf` output with
 `seccomp.Stack`. The stacked policy has rules that never overlap, so it gives

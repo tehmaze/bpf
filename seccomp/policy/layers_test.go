@@ -451,3 +451,68 @@ func TestManifest(t *testing.T) {
 		t.Error("no library version")
 	}
 }
+
+// TestLayersDigestAlgorithms checks pins with other algorithms and lists of
+// pins: every digest of a known algorithm must match, an unknown algorithm
+// is a warning next to a known one and an error alone.
+func TestLayersDigestAlgorithms(t *testing.T) {
+	b, err := Builtin("internet-facing-daemon")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	name := BuiltinPrefix + "internet-facing-daemon"
+	digest := map[string]string{}
+
+	for _, alg := range []string{"sha256", "sha384", "sha512"} {
+		if digest[alg], err = layerDigest(b.Documents[0], name, alg); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if _, err := layerDigest(b.Documents[0], name, "md5"); err == nil {
+		t.Error("md5: no error")
+	}
+
+	wrong := "sha512:" + strings.Repeat("cd", 64)
+	future := "sha3-256:" + strings.Repeat("ef", 32)
+
+	for _, tc := range []struct {
+		name, digest string
+		errs         []string // codes of the errors, in order
+		warns        int
+	}{
+		{"sha512 string", digest["sha512"], nil, 0},
+		{"sha384 string", digest["sha384"], nil, 0},
+		{"list of one", "[" + digest["sha256"] + "]", nil, 0},
+		{"upgrade list", "[" + digest["sha256"] + ", " + digest["sha512"] + "]", nil, 0},
+		{"unknown next to known", "[" + future + ", " + digest["sha256"] + "]", nil, 1},
+		{"unknown alone", future, []string{CodeDigest}, 1},
+		{"one of two wrong", "[" + digest["sha256"] + ", " + wrong + "]", []string{CodeDigest}, 0},
+		{"two of one algorithm", "[" + digest["sha256"] + ", " + digest["sha256"] + "]", []string{CodeDigest}, 0},
+		{"wrong length", "sha512:" + strings.Repeat("ab", 32), []string{CodeDigest}, 0},
+		{"no algorithm", strings.Repeat("ab", 32), []string{CodeDigest}, 0},
+		{"upper case", "SHA256:" + strings.Repeat("AB", 32), []string{CodeDigest}, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			doc := mustParse(t, layerHead+"  defaultAction: Allow\n  extends:\n    - builtin: internet-facing-daemon\n      digest: "+tc.digest+"\n")
+			ds := doc.Validate(Target{})
+
+			var errs []string
+			for _, d := range ds.Errors() {
+				errs = append(errs, d.Code)
+			}
+
+			warns := 0
+			for _, d := range ds {
+				if d.Code == CodeDigestAlgorithm {
+					warns++
+				}
+			}
+
+			if !slices.Equal(errs, tc.errs) || warns != tc.warns {
+				t.Errorf("errors %v and %d SP2033 warnings, want %v and %d: %v", errs, warns, tc.errs, tc.warns, ds)
+			}
+		})
+	}
+}

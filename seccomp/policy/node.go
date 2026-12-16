@@ -209,6 +209,28 @@ func (o *object) strList(key string) []string {
 	return o.d.strings(v, o.at(key))
 }
 
+// strOrList reads a string as a list of one, or a list of strings. The
+// position of a string is recorded as that of element 0 as well.
+func (o *object) strOrList(key string) []string {
+	v := o.get(key)
+	if v == nil {
+		return nil
+	}
+
+	if n := deref(v); n != nil && n.Kind == yaml.ScalarNode {
+		s, ok := o.str(key)
+		if !ok {
+			return nil
+		}
+
+		o.d.pos[o.at(key)+"[0]"] = o.d.posOf(n)
+
+		return []string{s}
+	}
+
+	return o.d.strings(v, o.at(key))
+}
+
 func (d *decoder) strings(v *yaml.Node, path string) []string {
 	v = deref(v)
 	if v.Kind != yaml.SequenceNode {

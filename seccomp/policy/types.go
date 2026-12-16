@@ -103,8 +103,12 @@ type Extends struct {
 	// Drop lists selectors the layer abstains on.
 	Drop []string
 
-	// Digest pins the content of the layer.
-	Digest string
+	// Digest pins the content of the layer: one or more digests, each an
+	// algorithm, a colon and the lower-case hex hash ("sha256:..."). Every
+	// digest of an algorithm this release knows must match; the others are
+	// skipped with a warning, so that a pin can carry a new algorithm next to
+	// the old one while tools move over. YAML takes a string or a list.
+	Digest []string
 }
 
 // GroupVersions pins what the groups of other tools mean.

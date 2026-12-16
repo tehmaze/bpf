@@ -9,10 +9,17 @@ clock_adjtime	In: as adjtimex.
 fanotify_mark	Out: harmless without fanotify_init, which the baseline denies.
 fchown	Out: as chown.
 fchownat	Out: as chown.
+get_mempolicy	Out (2026-12-16): NUMA-aware runtimes read the memory policy (the JVM with UseNUMA, libnuma); containers-common allows it.
+io_uring_enter	In (2026-12-16): as io_uring_setup.
+io_uring_register	In (2026-12-16): as io_uring_setup.
+io_uring_setup	In (2026-12-16): io_uring runs its operations in the kernel without passing them through seccomp, and has a long CVE record. Docker's and containers-common's defaults deny it.
 ioprio_set	Out: daemons set the I/O priority of their own workers; raising it needs privilege anyway.
 lchown	Out: as chown.
 listmount	In: part of the new mount API (@mount); mount introspection has no use for a daemon. Docker allows it, containers-common (an older table) does not.
+mbind	Out (2026-12-16): NUMA-aware runtimes and libnuma bind memory ranges to nodes; denying @numa broke them for little gain.
+migrate_pages	Out (2026-12-16): as mbind; moving the pages of another process needs CAP_SYS_NICE anyway.
 modify_ldt	In: @cpu-emulation. Only Wine and 16-bit emulators use it. Docker's default allows it on amd64.
+move_pages	Out (2026-12-16): as mbind; moving the pages of another process needs CAP_SYS_NICE anyway.
 name_to_handle_at	Out: read-only; open_by_handle_at, the call that escapes containers, is in. libsystemd and some file tools use name_to_handle_at to find mount ids.
 process_vm_readv	In: reads another process's memory under the ptrace access check; systemd's tables put it in @process, but a daemon has no use for it. Docker's default allows it on kernels from 4.8.
 process_vm_writev	In: as process_vm_readv.
@@ -21,6 +28,8 @@ sched_setaffinity	Out: nginx worker_cpu_affinity and runtimes pin their threads.
 sched_setattr	Out: as sched_setaffinity; raising a priority needs privilege.
 sched_setparam	Out: as sched_setaffinity.
 sched_setscheduler	Out: as sched_setaffinity.
+set_mempolicy	Out (2026-12-16): as mbind; the JVM's UseNUMA and libnuma set the memory policy of their own threads.
+set_mempolicy_home_node	Out (2026-12-16): as mbind.
 setfsuid	Out: privilege dropping; see setuid.
 setgroups	Out: privilege dropping; see setuid.
 setpriority	Out: nginx worker_priority; lowering the priority is free.

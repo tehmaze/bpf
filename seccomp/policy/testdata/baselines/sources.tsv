@@ -57,13 +57,13 @@ fsmount	@mount	no	deny,deny	allow	10	yes
 fsopen	@mount	no	deny,deny	allow	10	yes		
 fspick	@mount	no	deny,deny	allow	10	yes		
 get_kernel_syms	@obsolete	no	deny,deny	deny	12	yes		
-get_mempolicy	-	yes	deny,deny	allow	0	yes		
+get_mempolicy	-	yes	deny,deny	allow	0	no		Out (2026-12-16): NUMA-aware runtimes read the memory policy (the JVM with UseNUMA, libnuma); containers-common allows it.
 getpmsg	@obsolete	no	deny,deny	deny	12	yes		
 init_module	@module,@privileged	no	deny,deny	deny	20	yes		
 io_pgetevents	-	yes	allow,allow	deny	0	no		
-io_uring_enter	-	yes	deny,deny	deny	0	no		
-io_uring_register	-	yes	deny,deny	deny	0	no		
-io_uring_setup	-	yes	deny,deny	deny	0	no		
+io_uring_enter	-	yes	deny,deny	deny	0	yes		In (2026-12-16): as io_uring_setup.
+io_uring_register	-	yes	deny,deny	deny	0	yes		In (2026-12-16): as io_uring_setup.
+io_uring_setup	-	yes	deny,deny	deny	0	yes		In (2026-12-16): io_uring runs its operations in the kernel without passing them through seccomp, and has a long CVE record. Docker's and containers-common's defaults deny it.
 ioperm	@privileged,@raw-io	no	deny,deny	deny	18	yes		
 iopl	@privileged,@raw-io	no	deny,deny	deny	18	yes		
 ioprio_set	@resources	yes	allow,allow	allow	14	no	review	Out: daemons set the I/O priority of their own workers; raising it needs privilege anyway.
@@ -78,13 +78,13 @@ lsm_get_self_attr	-	yes	deny,deny	deny	0	no
 lsm_list_modules	-	yes	deny,deny	deny	0	no		
 lsm_set_self_attr	-	no	deny,deny	deny	0	no		
 map_shadow_stack	-	no	allow,allow	deny	0	no		
-mbind	@resources	yes	deny,deny	allow	14	yes		
-migrate_pages	@resources	yes	deny,deny	deny	14	yes		
+mbind	@resources	yes	deny,deny	allow	14	no	review	Out (2026-12-16): NUMA-aware runtimes and libnuma bind memory ranges to nodes; denying @numa broke them for little gain.
+migrate_pages	@resources	yes	deny,deny	deny	14	no	review	Out (2026-12-16): as mbind; moving the pages of another process needs CAP_SYS_NICE anyway.
 modify_ldt	@cpu-emulation	no	allow,deny	allow	12	yes	review	In: @cpu-emulation. Only Wine and 16-bit emulators use it. Docker's default allows it on amd64.
 mount	@mount	no	deny,deny	allow	10	yes		
 mount_setattr	@mount	no	deny,deny	allow	10	yes		
 move_mount	@mount	no	deny,deny	allow	10	yes		
-move_pages	@resources	yes	deny,deny	deny	14	yes		
+move_pages	@resources	yes	deny,deny	deny	14	no	review	Out (2026-12-16): as mbind; moving the pages of another process needs CAP_SYS_NICE anyway.
 mseal	-	yes	allow,allow	deny	0	no		
 nfsservctl	@privileged	no	deny,deny	deny	8	yes		
 open_by_handle_at	@privileged	no	deny,deny	deny	8	yes		
@@ -108,8 +108,8 @@ sched_setattr	@resources	yes	allow,allow	allow	14	no	review	Out: as sched_setaff
 sched_setparam	@resources	yes	allow,allow	allow	14	no	review	Out: as sched_setaffinity.
 sched_setscheduler	@resources	yes	allow,allow	allow	14	no	review	Out: as sched_setaffinity.
 security	@obsolete	no	deny,deny	deny	12	yes		
-set_mempolicy	@resources	yes	deny,deny	allow	14	yes		
-set_mempolicy_home_node	@resources	yes	deny,deny	deny	14	yes		
+set_mempolicy	@resources	yes	deny,deny	allow	14	no	review	Out (2026-12-16): as mbind; the JVM's UseNUMA and libnuma set the memory policy of their own threads.
+set_mempolicy_home_node	@resources	yes	deny,deny	deny	14	no	review	Out (2026-12-16): as mbind.
 setdomainname	@privileged	no	deny,deny	deny	8	yes		
 setfsuid	@privileged	yes	allow,allow	allow	8	no	review	Out: privilege dropping; see setuid.
 setgroups	@privileged	yes	allow,allow	allow	8	no	review	Out: privilege dropping; see setuid.

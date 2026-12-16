@@ -40,7 +40,7 @@ spec:
   description: >-
     Deny list for network daemons: no mounting, modules, rebooting, swapping,
     clock changes, debugging of other processes, raw hardware access, kernel
-    key rings, eBPF or obsolete calls.
+    key rings, io_uring, eBPF or obsolete calls.
   defaultAction: Allow
   rules:
     # Mounts, kernel modules, reboot and kexec, and swap change the host for
@@ -93,23 +93,25 @@ spec:
 
     # Kernel interfaces with a record of privilege escalations or container
     # escapes that a daemon does not need: eBPF, userfaultfd, the key rings,
-    # open_by_handle_at (the Shocker escape), fanotify_init (watching a whole
-    # filesystem) and setns (joining another namespace). See @bpf,
-    # @userfaultfd, @keyring, and open_by_handle_at, fanotify_init and setns
-    # under calls in groups.yaml. name_to_handle_at and fanotify_mark stay
-    # allowed: without the two calls denied here they reach nothing. EPERM, as
-    # without the capability each call needs.
+    # io_uring, open_by_handle_at (the Shocker escape), fanotify_init (watching
+    # a whole filesystem) and setns (joining another namespace). See @bpf,
+    # @userfaultfd, @keyring, @io-uring, and open_by_handle_at, fanotify_init
+    # and setns under calls in groups.yaml. name_to_handle_at and fanotify_mark
+    # stay allowed: without the two calls denied here they reach nothing.
+    #
+    # @keyring is denied because the Docker and Podman default profiles deny
+    # it, and the kernel key rings are not namespaced: a container shares the
+    # keys of the host user. A Kerberos or sssd-style daemon that needs them
+    # can drop the call in its own layer once `extends` lands.
+    #
+    # @io-uring is denied because it runs its operations in the kernel without
+    # passing them through seccomp, so a filter cannot restrict what a ring
+    # does, and it has a long record of CVEs. The default profiles of Docker
+    # and containers-common deny it too.
+    #
+    # EPERM, as without the capability each call needs.
     - name: kernel-attack-surface
-      syscalls: ["@bpf", "@userfaultfd", "@keyring", open_by_handle_at, fanotify_init, setns]
-      action: Errno
-      argError: EPERM
-
-    # NUMA memory policy and page migration, which can also move the pages of
-    # another process. A daemon leaves placement to the kernel; see @numa.
-    # EPERM, as move_pages returns for the pages of another process without
-    # CAP_SYS_NICE.
-    - name: numa-placement
-      syscalls: ["@numa"]
+      syscalls: ["@bpf", "@userfaultfd", "@keyring", "@io-uring", open_by_handle_at, fanotify_init, setns]
       action: Errno
       argError: EPERM
 
@@ -125,7 +127,14 @@ spec:
     # socket(2): only the families a network daemon uses. glibc's getaddrinfo
     # uses AF_NETLINK for AI_ADDRCONFIG. Everything else, AF_PACKET and the
     # rarely used protocols with their record of kernel bugs included, is
-    # refused; see socket under calls in groups.yaml. EAFNOSUPPORT is what the
+    # refused; see socket under calls in groups.yaml.
+    #
+    # AF_NETLINK stays unrestricted. The dangerous netlink families need
+    # CAP_NET_ADMIN, which a daemon lacks and cannot gain because user
+    # namespaces are blocked below, and systemd cannot express netlink
+    # protocol limits, so the systemd output could not carry such a rule.
+    #
+    # EAFNOSUPPORT is what the
     # kernel returns for a family it was built without, so a caller handles it
     # as a missing feature and moves on, where EPERM could read as a
     # permission problem worth retrying or reporting.

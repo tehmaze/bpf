@@ -7,6 +7,18 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The `internet-facing-daemon` baseline now denies `@io-uring` (with EPERM):
+  io_uring runs its operations without passing them through seccomp and has a
+  long CVE record, and the default profiles of Docker and containers-common deny
+  it. It no longer denies `@numa` (`mbind`, `set_mempolicy`, `get_mempolicy`,
+  `migrate_pages`, `move_pages`, `set_mempolicy_home_node`), which NUMA-aware
+  runtimes such as the JVM with UseNUMA and libnuma need. The rule comments now
+  say why `AF_NETLINK` stays allowed and why `@keyring` stays denied.
+  `docs/baselines.md` is now a short generated overview that links to
+  `groups.yaml` instead of repeating it.
+
 ### Added
 
 - Threat documentation for the built-in baselines (`seccomp/policy`). The

@@ -262,7 +262,7 @@ time, userfaultfd, write and xattr.
 `internet-facing-daemon` is a deny list (default `Allow`, denied calls fail
 with `EPERM`) of calls a network daemon has no use for: mounting, kernel
 modules, rebooting, swap, setting the clock, debugging other processes, raw
-hardware access, key rings, eBPF, userfaultfd, NUMA placement and obsolete
+hardware access, key rings, io_uring, eBPF, userfaultfd and obsolete
 calls. It is a builtin: `bpf-seccomp compile -builtin internet-facing-daemon`
 or `policy.Builtin`. It leaves out the calls a daemon needs to drop
 privileges (`setuid` and friends, `chown`, `chroot`).

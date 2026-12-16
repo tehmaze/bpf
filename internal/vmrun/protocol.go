@@ -25,7 +25,11 @@ import (
 //
 // A serial console is slow and unauthenticated but needs nothing from the
 // kernel beyond a 16550 UART, which every ci-kernels image has. The size and
-// digest in FILE catch truncation and interleaved kernel messages.
+// digest in FILE catch truncation and interleaved kernel messages. The guest
+// sends FILE frames over a second UART (ttyS1) where it has one, because
+// kernel messages on the console (an RCU stall warning, "serial8250: too much
+// work for irq4") can land in the middle of a DATA line; Console.Merge joins
+// what the two ports carried.
 const Marker = "@@VMRUN"
 
 // SpecPath is where the host puts the Spec inside the initramfs.
@@ -147,6 +151,23 @@ func ParseConsole(r io.Reader) (*Console, error) {
 				return c, nil
 			}
 			return c, err
+		}
+	}
+}
+
+// Merge adds the files that d carried, such as the frames of the second
+// serial port, to c. An intact copy of a file wins over a damaged one.
+func (c *Console) Merge(d *Console) {
+	if d == nil {
+		return
+	}
+	for name, raw := range d.Files {
+		c.Files[name] = raw
+		delete(c.FileErrors, name)
+	}
+	for name, msg := range d.FileErrors {
+		if _, ok := c.Files[name]; !ok {
+			c.FileErrors[name] = msg
 		}
 	}
 }

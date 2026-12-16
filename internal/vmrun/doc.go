@@ -2,8 +2,9 @@
 //
 // [Run] boots a pinned Linux kernel with an initramfs that holds a static
 // guest init (cmd/bpf-loadcheck-init) and the test binary, runs the binary in
-// the guest, and copies the requested files back over the serial console
-// using a line protocol (see [Marker]). The package also provides:
+// the guest, and copies the requested files back over a second serial port,
+// apart from the kernel console, using a line protocol (see [Marker]). The
+// package also provides:
 //
 //   - the list of pinned kernel images from ghcr.io/cilium/ci-kernels
 //     ([Kernels], [Find]) and a small anonymous OCI [Registry] client with

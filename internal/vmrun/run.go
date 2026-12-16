@@ -209,8 +209,12 @@ func Initramfs(initBin, testBin []byte, spec Spec, data []DataFile) ([]byte, err
 // GuestPath is where the test binary sits in the guest.
 const GuestPath = "/test"
 
-// QEMUArgs returns the qemu command line for an initramfs at initrd.
-func QEMUArgs(c Config, accel, initrd string) []string {
+// QEMUArgs returns the qemu command line for an initramfs at initrd. The
+// first serial port is the console, on qemu's stdout. A non-empty data names
+// the file that receives the second serial port, ttyS1, over which the guest
+// init sends files back: the kernel never prints there, so its messages
+// cannot interleave with the frames.
+func QEMUArgs(c Config, accel, initrd, data string) []string {
 	mem := c.Memory
 	if mem == "" {
 		mem = "1G"
@@ -223,7 +227,7 @@ func QEMUArgs(c Config, accel, initrd string) []string {
 	if accel == "kvm" {
 		cpu = "host"
 	}
-	return []string{
+	args := []string{
 		"-machine", "q35,accel=" + accel,
 		"-cpu", cpu,
 		"-m", mem,
@@ -236,6 +240,11 @@ func QEMUArgs(c Config, accel, initrd string) []string {
 		// kernel panic ends the run instead of hanging it.
 		"-append", "console=ttyS0 loglevel=4 panic=-1 rdinit=/init",
 	}
+	if data != "" {
+		// qemu reads a comma in an option value as ",,".
+		args = append(args, "-serial", "file:"+strings.ReplaceAll(data, ",", ",,"))
+	}
+	return args
 }
 
 // Run boots the kernel and runs the test binary in it.
@@ -281,7 +290,8 @@ func Run(ctx context.Context, c Config) (*Outcome, error) {
 		ctx, cancel = context.WithTimeout(ctx, c.Timeout)
 		defer cancel()
 	}
-	cmd := exec.CommandContext(ctx, qemu, QEMUArgs(c, accel, initrd)...)
+	dataLog := filepath.Join(dir, "data.log")
+	cmd := exec.CommandContext(ctx, qemu, QEMUArgs(c, accel, initrd, dataLog)...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	var log bytes.Buffer
@@ -304,6 +314,13 @@ func Run(ctx context.Context, c Config) (*Outcome, error) {
 		logErr = os.WriteFile(c.LogPath, log.Bytes(), 0o644)
 	}
 	out.Console, _ = ParseConsole(bytes.NewReader(log.Bytes()))
+	// The guest sends files over ttyS1 when it has one, else over the
+	// console; take them from either.
+	if f, ferr := os.Open(dataLog); ferr == nil {
+		d, _ := ParseConsole(f)
+		_ = f.Close()
+		out.Console.Merge(d)
+	}
 	switch {
 	case out.TimedOut:
 		err = nil // a timeout is an outcome the caller reads from out

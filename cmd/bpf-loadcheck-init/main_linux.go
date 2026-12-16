@@ -13,6 +13,8 @@ import (
 	"strings"
 	"syscall"
 
+	"golang.org/x/sys/unix"
+
 	"github.com/tehmaze/bpf/internal/vmrun"
 )
 
@@ -91,18 +93,53 @@ func run() int {
 			return nil
 		})
 	}
+	out, done := dataPort()
 	for _, f := range files {
 		data, err := os.ReadFile(f)
 		if err != nil {
 			fmt.Printf("%s NOFILE %s %v\n", vmrun.Marker, f, err)
 			continue
 		}
-		if err := vmrun.Frame(os.Stdout, f, data); err != nil {
+		if err := vmrun.Frame(out, f, data); err != nil {
 			fmt.Printf("%s NOFILE %s %v\n", vmrun.Marker, f, err)
 		}
 	}
+	done()
 	fmt.Printf("\n%s EXIT %d %s\n", vmrun.Marker, code, msg)
 	return code
+}
+
+// dataPort returns where to send the files: the second serial port, which the
+// kernel does not print to, or the console if the guest has none. done waits until the port has sent
+// everything, since the restart that follows would cut it off.
+func dataPort() (out *os.File, done func()) {
+	// O_NONBLOCK keeps the open from waiting for a carrier.
+	fd, err := unix.Open("/dev/ttyS1", unix.O_WRONLY|unix.O_NOCTTY|unix.O_NONBLOCK, 0)
+	if err != nil {
+		return os.Stdout, func() {}
+	}
+	if err := unix.SetNonblock(fd, false); err != nil {
+		_ = unix.Close(fd)
+		return os.Stdout, func() {}
+	}
+	// Raw output: no newline translation, no flow control.
+	if t, err := unix.IoctlGetTermios(fd, unix.TCGETS); err == nil {
+		t.Oflag &^= unix.OPOST
+		t.Cflag &^= unix.CRTSCTS
+		t.Cflag |= unix.CLOCAL
+		_ = unix.IoctlSetTermios(fd, unix.TCSETS, t)
+	}
+	f := os.NewFile(uintptr(fd), "/dev/ttyS1")
+	// A ttyS device without a UART behind it opens fine and then fails every
+	// write with EIO, so try one.
+	if _, err := f.Write([]byte("\n")); err != nil {
+		_ = f.Close()
+		return os.Stdout, func() {}
+	}
+	return f, func() {
+		_ = unix.IoctlSetInt(fd, unix.TCSBRK, 1) // tcdrain
+		_ = f.Close()
+	}
 }
 
 func fail(format string, a ...any) int {

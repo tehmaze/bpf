@@ -110,10 +110,11 @@ between 5.10 and 5.15, cpu v4 (6.6) between 6.1 and 6.6.
 standard library (the digest of every manifest and layer is verified), writes
 a cpio initramfs holding the static test binary and a tiny init
 (`cmd/bpf-loadcheck-init`), and starts `qemu-system-x86_64` with that kernel
-and initramfs, a serial console and no disk or network. The init mounts proc,
+and initramfs, two serial ports and no disk or network. The init mounts proc,
 sysfs, devtmpfs, bpffs, debugfs, tracefs and cgroup2, lifts RLIMIT_MEMLOCK,
-runs the binary, sends the results file back over the serial console (framed
-and checksummed) and restarts the machine, which `-no-reboot` turns into
+runs the binary, sends the results file back over the second serial port
+(framed and checksummed; the kernel prints only to the first, so its messages
+cannot break the frames) and restarts the machine, which `-no-reboot` turns into
 qemu exiting. It needs nothing but qemu: no vimto, no virtme-ng, and on Linux
 no Docker. The test binary must be static
 (`CGO_ENABLED=0`) and linux/amd64.

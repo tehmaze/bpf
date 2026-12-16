@@ -13,17 +13,21 @@ import (
 )
 
 func TestQEMUArgs(t *testing.T) {
-	args := QEMUArgs(Config{Kernel: "/k/vmlinuz", CPUs: 4, Memory: "2G"}, "tcg", "/tmp/i.cpio")
+	args := QEMUArgs(Config{Kernel: "/k/vmlinuz", CPUs: 4, Memory: "2G"}, "tcg", "/tmp/i.cpio", "/tmp/a,b/data.log")
 	line := strings.Join(args, " ")
 	for _, want := range []string{
 		"-machine q35,accel=tcg", "-cpu max", "-m 2G", "-smp 4", "-serial stdio",
 		"-no-reboot", "-kernel /k/vmlinuz", "-initrd /tmp/i.cpio", "console=ttyS0", "panic=-1", "rdinit=/init",
+		"-serial file:/tmp/a,,b/data.log",
 	} {
 		if !strings.Contains(line, want) {
 			t.Errorf("args lack %q: %s", want, line)
 		}
 	}
-	kvm := strings.Join(QEMUArgs(Config{Kernel: "k"}, "kvm", "i"), " ")
+	kvm := strings.Join(QEMUArgs(Config{Kernel: "k"}, "kvm", "i", ""), " ")
+	if strings.Count(kvm, "-serial") != 1 {
+		t.Errorf("args without a data file have a second serial port: %s", kvm)
+	}
 	if !strings.Contains(kvm, "-cpu host") || !strings.Contains(kvm, "accel=kvm") || !strings.Contains(kvm, "-m 1G") || !strings.Contains(kvm, "-smp 2") {
 		t.Errorf("kvm args = %s", kvm)
 	}
@@ -129,6 +133,55 @@ func TestRun(t *testing.T) {
 	args, _ := os.ReadFile(argsFile)
 	if !slices.Contains(strings.Fields(string(args)), "-no-reboot") {
 		t.Errorf("qemu args = %s", args)
+	}
+}
+
+// TestRunDataPort has the guest send its file over the second serial port
+// while a kernel message breaks the copy on the console, as an RCU stall
+// warning did on 6.1: the intact copy wins.
+func TestRunDataPort(t *testing.T) {
+	payload := []byte(strings.Repeat(`{"check":"a"}`+"\n", 20))
+	var data bytes.Buffer
+	_ = Frame(&data, "/tmp/r", payload)
+	var frame bytes.Buffer
+	_ = Frame(&frame, "/tmp/r", payload)
+	lines := strings.SplitAfter(frame.String(), "\n")
+	lines[3] = lines[3][:30] + "[  712.737528] rcu: INFO: rcu_preempt detected stalls\n" + lines[3][30:]
+	console := Marker + " START 6.1.194\n" + strings.Join(lines, "") + Marker + " EXIT 0 \n"
+
+	dir := t.TempDir()
+	dfile := filepath.Join(dir, "data")
+	if err := os.WriteFile(dfile, data.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Copy the frames to the file of the "-serial file:PATH" argument.
+	tail := "prev=\nfor a; do\n  case \"$prev $a\" in \"-serial file:\"*) cat " + dfile + " > \"${a#file:}\";; esac\n  prev=$a\ndone\n"
+	qemu, _ := fakeQEMU(t, console, tail)
+	out, err := Run(context.Background(), testConfig(t, qemu))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := out.Console; !bytes.Equal(c.Files["/tmp/r"], payload) || len(c.FileErrors) != 0 {
+		t.Errorf("files %q, errors %v", c.Files["/tmp/r"], c.FileErrors)
+	}
+
+	// Without the second port the damage is reported.
+	c, _ := ParseConsole(strings.NewReader(console))
+	if c.FileErrors["/tmp/r"] == "" {
+		t.Errorf("damaged console frame not reported: %+v", c)
+	}
+}
+
+func TestConsoleMerge(t *testing.T) {
+	c := &Console{Files: map[string][]byte{"a": []byte("1")}, FileErrors: map[string]string{"b": "bad", "c": "bad"}}
+	c.Merge(&Console{Files: map[string][]byte{"b": []byte("2")}, FileErrors: map[string]string{"a": "worse", "d": "bad"}})
+	c.Merge(nil)
+	if string(c.Files["a"]) != "1" || string(c.Files["b"]) != "2" {
+		t.Errorf("files = %q", c.Files)
+	}
+	want := map[string]string{"c": "bad", "d": "bad"}
+	if len(c.FileErrors) != len(want) || c.FileErrors["c"] != "bad" || c.FileErrors["d"] != "bad" {
+		t.Errorf("errors = %v, want %v", c.FileErrors, want)
 	}
 }
 

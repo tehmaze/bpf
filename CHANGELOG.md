@@ -34,12 +34,17 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - Tests against independent oracles: libpcap, libseccomp, LLVM, the
   bpf_conformance suite, the Linux verifier selftests and real systemd
   releases, plus weekly workflows for kernels, profiles and systemd drift.
+- `bpf-seccomp compile -to spo` writes a Security Profiles Operator
+  `SeccompProfile`, optionally on a base baseline with `-spo-base`.
 
 ### Changed
 
 - Classic BPF moved from the root package to `cbpf`. The root package keeps
   only shared types.
 - `internet-facing-daemon` denies `@io-uring` and no longer denies `@numa`.
+- `bpf-seccomp`: clearer lint and error messages; SP2005 only for raw BPF
+  output; OCI and Docker output ends with a newline; `-no-optimize` outside
+  `-to bpf` is a usage error; `target.kernel` below 4.19 is an error.
 
 ### Fixed
 
@@ -53,6 +58,7 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   systemd for `@obsolete` on 255 and later, `RestrictNamespaces=` on 252 to 257,
   `RestrictSUIDSGID=` and `MemoryDenyWriteExecute=`.
 - `ebpf` failed to compile where `int` is 32 bits.
+- `seccomp/yamlprofile`: `MarshalSPO` left out `value: 0` of a condition.
 
 ### Known limitations
 

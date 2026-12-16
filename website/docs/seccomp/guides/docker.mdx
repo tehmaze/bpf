@@ -31,9 +31,9 @@ between architectures, such as the baseline with its `socket` rules that leave
 i386 out, compiles to Docker JSON for all six architectures, and to OCI JSON
 only for one.
 
-Neither format can say `KillProcess` for `badArchAction`, only `KillThread`.
-Every policy that does not set `badArchAction` gets the warning SP2005, and for
-Docker and OCI output there is nothing to do about it.
+Neither format can say `KillProcess` for `badArchAction`, only `KillThread`,
+so a policy for them leaves it unset or sets `KillThread`. The SP2005 advice to
+use `KillProcess` is for raw BPF output and is not reported for these formats.
 
 This policy extends the `internet-facing-daemon` baseline and denies two more
 groups:

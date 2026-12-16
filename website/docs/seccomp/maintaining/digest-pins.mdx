@@ -41,8 +41,9 @@ has now:
 
 <CodeBlock language="console">{PinFail}</CodeBlock>
 
-The message says that the content changed even when the pin was mistyped in
-the first place; compare the two hashes before blaming the baseline. A hash of
+For a built-in layer the message says that the content changed, and for a
+`path:` layer that the file changed since it was pinned, even when the pin was
+mistyped in the first place; compare the two hashes before blaming the layer. A hash of
 the wrong length is an SP1064 of its own (`a sha256 digest has 6 hex digits,
 not 64`).
 

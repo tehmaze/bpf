@@ -37,9 +37,11 @@ all six. Lint prints the effective target as SP2007.
 A process can switch ABI, for example by running 32-bit code on a 64-bit
 kernel. The filter checks the architecture of every call, and a call from one
 outside the target gets `badArchAction`. The default is `KillThread`, and
-[Actions and errnos](actions.mdx) lists the other values and explains the
-warning about it (SP2005): `KillProcess` also stops the other threads of
-the process, but OCI and Docker JSON cannot say it.
+[Actions and errnos](actions.mdx) lists the other values. `KillProcess` also
+stops the other threads of the process, so `compile -to bpf` advises it
+(SP2005) when the policy has `KillThread`, written or by default. OCI and
+Docker JSON cannot say `KillProcess` and systemd refuses it, so the other
+formats do not report SP2005.
 
 x32 and x86_64 share the audit architecture value. The filter tells them
 apart by bit 30 of the call number, so an x32 call from a process under a
@@ -92,13 +94,9 @@ x86_64, and lint reports the rules and architectures left out (SP2011).
 
 <CodeBlock language="yaml" title="systemd-arch.yaml">{Systemd}</CodeBlock>
 
-`badArchAction: KillProcess` shows a difference between the two ways to
-choose the machine. systemd kills only the calling thread for a call from
-another architecture, so a drop-in cannot say `KillProcess`. With `-arch
-x86_64` the compiler refuses it (SP1040). Without `-arch` the policy is
-first cut down to the x86_64 family, and the same file compiles with only
-the SP2011 info, although the drop-in kills a thread. Docker JSON refuses the
-policy in both cases:
+systemd kills only the calling thread for a call from another architecture,
+so a drop-in cannot say `badArchAction: KillProcess`. The compiler refuses it
+(SP1040), with or without `-arch`. Docker JSON refuses the policy as well:
 
 <CodeBlock language="yaml" title="systemd-arch-kill.yaml">{SystemdKill}</CodeBlock>
 

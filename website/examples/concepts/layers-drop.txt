@@ -5,7 +5,6 @@ drop.yaml:8:26: warning SP2031: layer builtin:internet-facing-daemon abstains on
 $ bpf-seccomp compile -to docker -arch x86_64 -manifest drop.manifest.json -o drop.json drop.yaml
 drop.yaml:8:14: warning SP2031: layer builtin:internet-facing-daemon abstains on add_key, keyctl, request_key: the other layers decide them
 drop.yaml:8:26: warning SP2031: layer builtin:internet-facing-daemon abstains on io_uring_enter, io_uring_register, io_uring_setup: the other layers decide them
-drop.yaml:10:18: warning SP2005: badArchAction is KillThread; KillProcess also stops the other threads of a process that switches ABI
 $ cat drop.manifest.json | grep -E '"(policy|name|digest|defaultAction|source)"'
   "policy": "drop",
   "source": "drop.yaml",

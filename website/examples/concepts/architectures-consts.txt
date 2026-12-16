@@ -1,5 +1,4 @@
 $ bpf-seccomp compile -to docker -arch x86_64 -o x86_64.json arch.yaml
-arch.yaml:8:18: warning SP2005: badArchAction is KillThread; KillProcess also stops the other threads of a process that switches ABI
 $ cat x86_64.json | grep -E 'iopl|openat|mmap|"value'
         "iopl"
         "mmap"
@@ -9,7 +8,6 @@ $ cat x86_64.json | grep -E 'iopl|openat|mmap|"value'
           "value": 65536,
           "valueTwo": 65536,
 $ bpf-seccomp compile -to docker -arch aarch64 -o aarch64.json arch.yaml
-arch.yaml:8:18: warning SP2005: badArchAction is KillThread; KillProcess also stops the other threads of a process that switches ABI
 $ cat aarch64.json | grep -E 'iopl|openat|mmap|"value'
         "openat"
           "value": 16384,

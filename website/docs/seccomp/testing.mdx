@@ -32,9 +32,8 @@ The errors have a file, a line, a column and a stable code. The
 [diagnostics reference](reference/diagnostics.mdx) explains each one.
 
 Warnings do not fail `lint`, so a CI job that wants to stop on some of them
-has to look at the output. `SP2005` appears on every policy that leaves
-`badArchAction` unset, and a Docker or OCI profile cannot say anything else, so
-gating on all warnings would fail every pull request. Gate on the codes that
+has to look at the output. Many warnings are advice that a team may accept, so
+gating on all of them fails pull requests for no reason. Gate on the codes that
 call for a decision instead:
 
 | Code | What it reports |
@@ -96,7 +95,6 @@ container:
 
 ```console
 $ bpf-seccomp compile -to docker -o profile.json socket-guard.yaml
-socket-guard.yaml:7:3: warning SP2005: badArchAction is KillThread; KillProcess also stops the other threads of a process that switches ABI
 $ docker run --rm --cap-add SYS_ADMIN --security-opt seccomp=unconfined alpine:3.22 hostname probe
 $ echo $?
 0

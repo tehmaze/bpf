@@ -29,7 +29,7 @@ messages can change.
 
 | Severity | Meaning | Effect |
 |---|---|---|
-| error | The policy cannot be compiled as written. | Exit status 1 (2 for YAML that does not parse). |
+| error | The policy cannot be compiled as written. | Exit status 1, also for a file that is not YAML (SP1001). |
 | warning | The policy compiles, and probably is not what the author meant. | None on the exit status. |
 | info | A fact about the policy or about an output. | None on the exit status. |
 
@@ -142,8 +142,10 @@ rule's `architectures` or in `-arch`. The message lists the known ones.
 
 ### SP1024 {#sp1024}
 
-Error. A kernel version that does not parse. Write `MAJOR.MINOR` or
-`MAJOR.MINOR.PATCH`, or `latest`.
+Error. A kernel version that does not parse, or older than 4.19, the oldest
+release whose system call tables are recorded. Write `MAJOR.MINOR` or
+`MAJOR.MINOR.PATCH` from 4.19 on, or `latest`. A bad `-kernel` or `-arch` on the
+command line is a usage error (exit status 2) that names the flag instead.
 
 ### SP1025 {#sp1025}
 
@@ -181,11 +183,12 @@ policy says, at the rule or for the policy as a whole. The common causes:
   `MemoryDenyWriteExecute=`, `RestrictSUIDSGID=` and `RestrictRealtime=`
   installs, or two layers that need the same directive.
 - A rule for some architectures only on a unit that has more of them.
-- A `badArchAction` that systemd cannot write: `KillProcess` for a named
-  architecture.
+- A `badArchAction` that systemd cannot write: `KillProcess`, with or without
+  `-arch`.
 - A default that is not an errno, kill or allow.
 - A deny of a call that systemd always lets through.
-- A call that the libseccomp of the target does not know (`-kernel`).
+- A call that the libseccomp of the target kernel does not know (`-kernel` or
+  `target.kernel`).
 
 Fix: change the rule, or compile with `-lossy strict` to get the most
 restrictive verdict systemd has, which is reported as SP2010.
@@ -260,7 +263,9 @@ unnecessary. Fix: remove the drop.
 Error. A `digest` that is malformed, has the wrong number of hex digits for its
 algorithm, repeats an algorithm, lists no algorithm this release knows, or does
 not match the content of the layer. The message has the hash the layer has now.
-Fix: for a mismatch, read the CHANGELOG and move the pin; see
+For a built-in layer that differs, the message points to the changelog entries
+of the baseline; for a `path:` layer it says the file changed since it was
+pinned. Fix: for a mismatch, check the change and move the pin; see
 [digest pins](../maintaining/digest-pins.mdx).
 
 <CodeBlock language="console">{Layers}</CodeBlock>
@@ -272,8 +277,9 @@ Fix: for a mismatch, read the CHANGELOG and move the pin; see
 ### SP2001 {#sp2001}
 
 Warning. A rule that never decides a verdict: its action is the default action,
-or a more restrictive rule decides every call it names. Fix: remove the rule,
-or find out why it was meant to win.
+or a more restrictive rule decides every call it names. A rule that a layer
+overrides is reported as SP2030 instead. Fix: remove the rule, or find out why
+it was meant to win.
 
 ### SP2002 {#sp2002}
 
@@ -294,17 +300,15 @@ and the call fails with `ENOSYS`. Fix: set `listenerPath`.
 
 ### SP2005 {#sp2005}
 
-Warning. `badArchAction` is `KillThread`, which is the default. A process that
-switches to another ABI is stopped as one thread, and the other threads go on.
-`KillProcess` stops them all.
+Warning, reported by `compile -to bpf` only. `badArchAction` is `KillThread`,
+which is the default. A process that switches to another ABI is stopped as one
+thread, and the other threads go on. `KillProcess` stops them all.
 
 Only raw BPF output can act on it. OCI and Docker output cannot say
-`KillProcess` (`compile` fails with `OCI cannot express BadArchAction
-KILL_PROCESS, only KILL_THREAD`), and a systemd drop-in for a named
-architecture refuses it (SP1040). A policy for Docker or OCI keeps the warning
-on every run. A drop-in compiled without `-arch` is cut down to the family of
-x86_64 first (SP2011) and then accepts `KillProcess` without a message, while
-`-arch x86_64` refuses it.
+`KillProcess` (`compile` fails with `Docker cannot express BadArchAction
+KILL_PROCESS, only KILL_THREAD`), and a systemd drop-in refuses it (SP1040),
+with or without `-arch`. `lint` and the other output formats do not report
+SP2005.
 
 <CodeBlock language="console">{BadArch}</CodeBlock>
 
@@ -323,7 +327,8 @@ the hosts run.
 ### SP2008 {#sp2008}
 
 Info. `unknownSyscallsArgError` is set. OCI and Docker output leave it to the
-runtime (runc adds the same stub), and raw BPF output applies it.
+runtime (runc adds the same stub), and raw BPF output applies it. When the
+default action is `Allow`, `Log` or `Trace`, the message says it has no effect.
 
 ### SP2009 {#sp2009}
 
@@ -390,8 +395,9 @@ every drop so that a review sees it.
 
 ### SP2032 {#sp2032}
 
-Info. The content hash of a built-in layer, to pin with `digest:`. It is the
-SHA-256 of the layer's verdicts.
+Info. The content hash of a built-in layer that has no `digest:` yet, to pin
+with `digest:`. It is the SHA-256 of the layer's verdicts. A pinned layer is not
+reported.
 
 ### SP2033 {#sp2033}
 

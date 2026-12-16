@@ -1,8 +1,6 @@
 $ bpf-seccomp lint app.yaml
 app.yaml:7:3: info SP2007: effective target: architectures x86_64, x32, x86, aarch64, arm, riscv64, kernel latest, action fallback Error
-app.yaml:7:3: warning SP2005: badArchAction is KillThread; KillProcess also stops the other threads of a process that switches ABI
 $ bpf-seccomp compile -to oci -o app.json app.yaml
-app.yaml:7:3: warning SP2005: badArchAction is KillThread; KillProcess also stops the other threads of a process that switches ABI
 $ cat app.json
 {
   "defaultAction": "SCMP_ACT_ALLOW",
@@ -54,15 +52,54 @@ $ cat app.json
   ]
 }
 $ bpf-seccomp compile -to oci -arch x86_64 app.yaml | head -n 6
-app.yaml:7:3: warning SP2005: badArchAction is KillThread; KillProcess also stops the other threads of a process that switches ABI
 {
   "defaultAction": "SCMP_ACT_ALLOW",
   "architectures": [
     "SCMP_ARCH_X86_64"
   ],
+  "syscalls": [
 $ bpf-seccomp compile -to oci -builtin internet-facing-daemon | head -n 3
 bpf-seccomp: internet-facing-daemon: policy: rules differ between architectures: OCI JSON cannot express that; compile for one architecture (target.architectures) or write Docker JSON
 [exit 1]
 $ bpf-seccomp compile -to spo app.yaml
-bpf-seccomp: compile needs -to oci, docker, bpf or systemd (not "spo")
-[exit 2]
+apiVersion: security-profiles-operator.x-k8s.io/v1
+kind: SeccompProfile
+metadata:
+  name: app
+spec:
+  defaultAction: SCMP_ACT_ALLOW
+  architectures:
+    - SCMP_ARCH_X86_64
+    - SCMP_ARCH_X32
+    - SCMP_ARCH_X86
+    - SCMP_ARCH_AARCH64
+    - SCMP_ARCH_ARM
+    - SCMP_ARCH_RISCV64
+  syscalls:
+    - names:
+        - fsconfig
+        - fsmount
+        - fsopen
+        - fspick
+        - kexec_file_load
+        - kexec_load
+        - listmount
+        - mount
+        - mount_setattr
+        - move_mount
+        - open_tree
+        - pivot_root
+        - reboot
+        - statmount
+        - swapoff
+        - swapon
+        - umount
+        - umount2
+      action: SCMP_ACT_ERRNO
+    - names:
+        - personality
+      action: SCMP_ACT_ERRNO
+      args:
+        - index: 0
+          value: 0
+          op: SCMP_CMP_NE

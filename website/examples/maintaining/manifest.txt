@@ -1,5 +1,4 @@
 $ bpf-seccomp compile -to docker -arch x86_64 -o web.json -manifest web.manifest.json pinned.yaml
-pinned.yaml:7:3: warning SP2005: badArchAction is KillThread; KillProcess also stops the other threads of a process that switches ABI
 $ cat web.manifest.json | grep -E '"(policy|source|name|digest|defaultAction)"'
   "policy": "web",
   "source": "pinned.yaml",

@@ -20,9 +20,9 @@ A policy that works for one runtime can fail for another, and the compiler says
 where: each message has a file, a line and a code. Two behaviours differ in
 ways that matter when the same policy goes to several runtimes:
 
-- systemd refuses `badArchAction: KillProcess` when the architecture is named, and
-  OCI and Docker output cannot say it at all. The warning SP2005 that every
-  policy without `badArchAction` gets has nothing to act on there.
+- systemd refuses `badArchAction: KillProcess`, and OCI and Docker output
+  cannot say it at all. SP2005, the advice to use it, is reported for raw BPF
+  output only.
 - Docker JSON carries rules for some architectures in `excludes` entries, and
   OCI JSON has no such entries. The baseline compiles to Docker JSON for all
   six architectures and to OCI JSON for one.

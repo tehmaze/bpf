@@ -111,8 +111,8 @@ policy cannot claim a denial the host will not enforce.
 The last three commands of the transcript above compile `mount-group.yaml` for
 6.8 and for 6.1, where the group loses `listmount` and `statmount`, and
 compile `new-calls.yaml`, which names them, for 6.1, where it fails.
-The message names `SystemdOptions.Kernel`, the field of the Go API behind
-the flag.
+The message says the call is unknown to systemd's libseccomp at the target
+kernel, which `-kernel` or `target.kernel` sets.
 
 OCI and Docker output do not carry this check: the runtime resolves the names
 on the host, so run the container once on each distribution you deploy to.

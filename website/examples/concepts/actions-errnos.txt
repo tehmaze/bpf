@@ -1,10 +1,8 @@
 $ bpf-seccomp lint errnos.yaml
 errnos.yaml:6:3: info SP2007: effective target: architectures x86_64, x32, x86, aarch64, arm, riscv64, kernel latest, action fallback Error
-errnos.yaml:8:18: warning SP2005: badArchAction is KillThread; KillProcess also stops the other threads of a process that switches ABI
 errnos.yaml:26:7: warning SP2001: the rule never decides a verdict: every call it names is decided by a more restrictive rule or the default (rule mount-eacces)
 errnos.yaml:34:7: warning SP2001: the rule never decides a verdict: every call it names is decided by a more restrictive rule or the default (rule umount-eperm)
 $ bpf-seccomp compile -to docker -arch x86_64 -o errnos.json errnos.yaml
-errnos.yaml:8:18: warning SP2005: badArchAction is KillThread; KillProcess also stops the other threads of a process that switches ABI
 errnos.yaml:26:7: warning SP2001: the rule never decides a verdict: every call it names is decided by a more restrictive rule or the default (rule mount-eacces)
 errnos.yaml:34:7: warning SP2001: the rule never decides a verdict: every call it names is decided by a more restrictive rule or the default (rule umount-eperm)
 $ cat errnos.json

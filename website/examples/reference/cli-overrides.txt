@@ -10,3 +10,9 @@ bpf-seccomp: policy: unknown baseline "no-such-baseline" (known: internet-facing
 [exit 2]
 $ bpf-seccomp lint -builtin internet-facing-daemon | grep -E 'SP2007'
 builtin:internet-facing-daemon:77:3: info SP2007: effective target: architectures x86_64, x32, x86, aarch64, arm, riscv64, kernel latest, action fallback Error
+$ bpf-seccomp validate -arch sparc use-baseline.yaml
+bpf-seccomp: -arch: unknown architecture "sparc" (known: x86_64, x32, x86, aarch64, arm, riscv64)
+[exit 2]
+$ bpf-seccomp validate -kernel 4.4 use-baseline.yaml
+bpf-seccomp: -kernel: kernel "4.4" is older than 4.19, the oldest release the system call tables cover
+[exit 2]

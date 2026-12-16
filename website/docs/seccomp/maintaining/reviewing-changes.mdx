@@ -46,9 +46,9 @@ warning, new ones first, and each of these infos.
    gets past the rule. Leave `width` unset. The
    [arguments page](../concepts/arguments.mdx) has the details, and
    [testing a policy](../testing.mdx) shows how to try both halves.
-5. SP2005 appears on every policy that leaves `badArchAction` unset. It is
-   only actionable for raw BPF output: Docker and OCI output cannot say
-   `KillProcess`, and a systemd drop-in for a named architecture refuses it.
+5. SP2005 comes from `compile -to bpf` for a policy whose `badArchAction` is
+   `KillThread`, written or by default. It is advice only: Docker and OCI output
+   cannot say `KillProcess`, and a systemd drop-in refuses it.
 6. SP2007 shows the target the policy compiled for. Check that the
    architectures, the kernel and the action fallback are what the hosts run.
 7. SP2006, SP2021 and SP2022 are infos that point at a rule that does nothing

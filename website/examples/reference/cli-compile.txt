@@ -2,7 +2,7 @@ $ bpf-seccomp compile
 bpf-seccomp: no policy file given
 [exit 2]
 $ bpf-seccomp compile -to xml use-baseline.yaml
-bpf-seccomp: compile needs -to oci, docker, bpf or systemd (not "xml")
+bpf-seccomp: compile needs -to oci, docker, spo, bpf or systemd (not "xml")
 [exit 2]
 $ bpf-seccomp compile -to bpf -arch x86_64 -o filter.bin use-baseline.yaml
 use-baseline.yaml:6:3: warning SP2005: badArchAction is KillThread; KillProcess also stops the other threads of a process that switches ABI

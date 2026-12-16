@@ -1,8 +1,8 @@
 # The seccomp policy language
 
 Package `seccomp/policy` reads a YAML language for seccomp policies and
-compiles it to OCI or Docker seccomp JSON, to a systemd drop-in and to raw
-classic BPF. The command `bpf-seccomp` wraps it. The language is `v1alpha1`: it can still change.
+compiles it to OCI or Docker seccomp JSON, to a Security Profiles Operator
+`SeccompProfile`, to a systemd drop-in and to raw classic BPF. The command `bpf-seccomp` wraps it. The language is `v1alpha1`: it can still change.
 
 This release covers rules that name system calls and test their arguments
 (`matchArgs`), and layers over a baseline or another policy (`extends`).
@@ -39,6 +39,22 @@ Actions are `Allow`, `Log`, `Errno` (with `argError`), `Trap`, `Trace` (with
 `argMessage`), `Notify`, `KillThread` and `KillProcess`. `argError` is an
 errno name, a number from 1 to 4095, or its negative, as Tetragon writes it.
 A rule can be limited to some ABIs with `architectures`.
+
+`badArchAction` is the verdict for a call from an architecture outside the
+target. Its values are `KillThread` (the default), `KillProcess`, `Trap`, `Log`
+and `Allow`; `Errno` and `Trace` cannot carry their argument there and are an
+error. `KillProcess` also stops the other threads of a process that switches
+ABI, so raw BPF output reports a `KillThread` as SP2005. OCI and Docker JSON
+cannot say `KillProcess` and systemd refuses it (SP1040), so the other formats
+do not report SP2005.
+
+In OCI and Docker JSON the message of `Trace` goes out as `errnoRet`, which is
+where the format carries it. Docker JSON omits `errnoRet` for `EPERM`, because
+Docker returns `EPERM` for an entry without one.
+
+`target.kernel` must be 4.19 or newer, the oldest release whose system call
+tables are recorded (SP1024). `metadata.labels` and `metadata.annotations` are
+validated and not written to any output.
 
 The spelling follows Tetragon's TracingPolicy where the meaning is the same.
 Where it differs, the error says what to write: `Override` is `Errno`,
@@ -232,13 +248,24 @@ bpf-seccomp compile -to systemd -systemd 257 -arch x86_64,x86,x32 policy.yaml > 
 bpf-seccomp groups [NAME]
 ```
 
-`-arch`, `-kernel`, `-fallback` and `-systemd` override the `target` of the file. `bpf`
-writes `struct sock_filter` records, little endian; `-no-optimize` writes the
-program as the compiler lays it out, without the optimizer. OCI JSON has no per
+`-arch`, `-kernel`, `-fallback` and `-systemd` override the `target` of the file;
+a bad `-arch` or `-kernel` is a usage error that names the flag. `spo` writes a
+`SeccompProfile` of the Security Profiles Operator, named by `-spo-name` (by
+default the name of the policy) and placed in `-spo-namespace`; like OCI it has
+no rules per architecture. `-spo-base NAME` writes `spec.baseProfileName` and
+only the rules beyond the shipped baseline `NAME`; the operator merges a base by
+union, so a policy that denies what the baseline allows is refused. The resource
+has no field for a default errno other than `EPERM` (SeccompProfile v1 of
+security-profiles-operator 1.1.3), so such a policy is refused too. `oci`, `docker` and `spo` output ends with a newline.
+`bpf` writes `struct sock_filter` records, little endian; `-no-optimize` writes
+the program as the compiler lays it out, without the optimizer, and is a usage
+error with another format. OCI JSON has no per
 architecture rules; a policy that has them goes out as Docker JSON, or for one
 architecture.
 
-Every diagnostic has `file:line:column`, a code and the rule name:
+Every diagnostic has `file:line:column` (just the file when it has no position),
+a code and the rule name. A file that is not YAML is reported the same way, with
+SP1001, and the exit status is 1 as for any policy with errors:
 
 ```
 policy.yaml:8:18: error SP1010: unknown syscall "wirte" (did you mean write?) (rule allow-serve)
@@ -264,7 +291,7 @@ directives exist (no `SystemCallLog=` and no `:ERRNO` suffix before 249) and
 which `@groups` the compressed form may use. `spec.groupVersions.systemd` only
 fixes what a `@systemd:` selector in the policy means. With neither set the
 newest pinned release is used (245, 249, 252, 255, 256, 257, 258 and 259 are
-pinned). `-groups` compresses call lists into the groups of the target release
+pinned; any other release, such as 246 or 260, is rejected with SP1026). `-groups` compresses call lists into the groups of the target release
 wherever a group's calls all get the same verdict; without it the drop-in lists
 names, so its meaning does not depend on the systemd that reads it.
 
@@ -273,6 +300,11 @@ x86 and x32; aarch64 with arm). The machine comes from `target.architectures`
 when they are one family or one architecture, or from `-native`. A policy for
 more than one family, which is the default of all six architectures, is cut
 down to the family of x86_64 and the rules left out are reported (SP2011).
+`-native ARCH` names the machine and cuts the policy to the family of that
+machine. `SystemCallArchitectures=` is written with `native` when the policy has
+one architecture, with the names of the architectures when it has some but not
+all of the family of the machine, and not at all (only the empty reset) when it
+has the whole family.
 
 What a drop-in cannot say is an error at the rule, with `file:line:column` and
 the code SP1040:

@@ -59,7 +59,7 @@ whether a layer can be read, is what `validate` reports. The schema has no
 | `defaultArgError` | errno | when `defaultAction` is `Errno` | none | The errno of a default `Errno`. An error for any other default action (SP1022). |
 | `defaultArgMessage` | integer 0 to 65535 | no | 0 | The message of a default `Trace`. An error for any other default action (SP1022). |
 | `badArchAction` | action | no | `KillThread` | The action for a call from an architecture outside the target. `KillProcess`, `Trap`, `Log` and `Allow` are the other values the schema lists. `Errno` and `Trace` cannot carry their argument here and are an error (SP1022). |
-| `unknownSyscallsArgError` | errno | no | none | The errno for system calls whose number the policy does not know, as runc does for OCI output. Raw BPF output applies it; OCI and Docker output leave it to the runtime (SP2008). |
+| `unknownSyscallsArgError` | errno | no | none | The errno for system calls whose number the policy does not know, as runc does for OCI output. Raw BPF output applies it, and only when the default action denies: it has no effect for `Allow`, `Log` or `Trace`. OCI and Docker output leave it to the runtime (SP2008). |
 | `groups` | map of `@name` to selectors | no | none | User groups. See [groups](#specgroups). |
 | `rules` | list of [rule](#specrules) | no | none | The rules. Their order does not matter. |
 | `runtime` | object | no | none | Passed through to OCI and Docker output. See [`spec.runtime`](#specruntime). |
@@ -122,7 +122,7 @@ top.
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `architectures` | list of strings | no | all six | Architectures the policy covers: `x86_64`, `x32`, `x86`, `aarch64`, `arm` and `riscv64`, matched without regard to case. `amd64`, `i386`, `386`, `arm64` and the `SCMP_ARCH_` spellings are accepted too (SP1023 for others). |
-| `kernel` | string | no | `latest` | The target kernel as `MAJOR.MINOR` or `MAJOR.MINOR.PATCH`, such as `"5.10"`, or `latest`. The compiler reads the text as written, so an unquoted `5.10` stays 5.10 (SP1024 for others). |
+| `kernel` | string | no | `latest` | The target kernel as `MAJOR.MINOR` or `MAJOR.MINOR.PATCH`, such as `"5.10"`, or `latest`. Releases before 4.19, the oldest the system call tables cover, are an error (SP1024). The compiler reads the text as written, so an unquoted `5.10` stays 5.10 (SP1024 for others). |
 | `systemd` | string or integer | no | newest pinned release | The release of systemd that reads a drop-in. It picks the directives and `@groups` of the drop-in, not the meaning of a selector in the policy. |
 | `actionFallback` | `Error` or `Downgrade` | no | `Error` | What to do with an action the target kernel lacks: fail (SP1025), or replace it with a stricter one and report it (SP2009). |
 | `profile` | string | not supported | | A distribution profile. Reported as SP1006. |

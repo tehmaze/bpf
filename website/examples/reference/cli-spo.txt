@@ -1,0 +1,19 @@
+$ bpf-seccomp compile -to spo -arch x86_64 -spo-namespace apps use-baseline.yaml | head -n 12
+apiVersion: security-profiles-operator.x-k8s.io/v1
+kind: SeccompProfile
+metadata:
+  name: use-baseline
+  namespace: apps
+spec:
+  defaultAction: SCMP_ACT_ALLOW
+  architectures:
+    - SCMP_ARCH_X86_64
+  syscalls:
+    - names:
+        - _sysctl
+$ bpf-seccomp compile -to oci -no-optimize use-baseline.yaml
+bpf-seccomp: -no-optimize applies to -to bpf only
+[exit 2]
+$ bpf-seccomp compile -to docker -spo-name web use-baseline.yaml
+bpf-seccomp: -spo-name, -spo-namespace and -spo-base apply to -to spo only
+[exit 2]

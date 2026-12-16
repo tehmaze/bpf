@@ -1,8 +1,6 @@
 $ bpf-seccomp lint overview.yaml
 overview.yaml:6:3: info SP2007: effective target: architectures x86_64, x32, x86, aarch64, arm, riscv64, kernel latest, action fallback Error
-overview.yaml:8:18: warning SP2005: badArchAction is KillThread; KillProcess also stops the other threads of a process that switches ABI
 $ bpf-seccomp compile -to docker -arch x86_64 -o overview.json overview.yaml
-overview.yaml:8:18: warning SP2005: badArchAction is KillThread; KillProcess also stops the other threads of a process that switches ABI
 $ cat overview.json | head -n 26
 {
   "defaultAction": "SCMP_ACT_ALLOW",

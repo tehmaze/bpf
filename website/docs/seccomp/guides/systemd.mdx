@@ -55,9 +55,9 @@ assignments out when the drop-in should add to the unit's own settings. The head
 of every layer.
 
 The lines marked SP2023 say which rules became a directive of their own
-instead of calls in `SystemCallFilter=`. SP2005 is the warning about
-`badArchAction` that every policy without one gets. A drop-in cannot say
-`KillProcess` for other architectures, so leave the warning alone for systemd.
+instead of calls in `SystemCallFilter=`. systemd kills only the thread for a
+call from another architecture, so a drop-in cannot say `KillProcess`, and the
+SP2005 advice for raw BPF output does not apply to it.
 
 ### Pick the release
 
@@ -90,8 +90,12 @@ unit runs on.
 
 <CodeBlock language="console">{Arch}</CodeBlock>
 
-With `-arch aarch64` the drop-in also writes `SystemCallArchitectures=native`,
-so systemd kills calls from other ABIs on the unit.
+`SystemCallArchitectures=` follows the architectures of the policy. With one
+architecture, such as `-arch aarch64`, the drop-in writes
+`SystemCallArchitectures=native`, so systemd kills calls from other ABIs on the
+unit. With some of the family but not all, such as `-arch x86_64,x86`, it lists
+their names. With the whole family of the machine it writes only the empty
+assignment that resets the vendor unit.
 
 ### Compress with groups
 
@@ -125,14 +129,10 @@ above becomes kill-process: the drop-in lists `mount` and `umount2` with
 `SystemCallErrorNumber=kill`, and `reboot` with its own `:EPERM`. The stricter output never allows more than the
 policy does, and it still fails for rules that only a looser verdict could
 express, such as a deny of `write` from systemd 256.17 on, which systemd always
-lets through. `badArchAction: KillProcess` fails under `-arch x86_64` even with
-`-lossy strict`, because systemd kills only the thread for other architectures.
-Use `KillThread` or an errno for the bad architecture of a systemd target.
-
-Without `-arch` or `-native` the same file compiles without complaint, because
-the policy is first cut down to the x86_64 family. The last command in the
-transcript shows it. Name the architecture when the policy sets
-`badArchAction`.
+lets through. `badArchAction: KillProcess` fails even with `-lossy strict`, with
+or without `-arch`, because systemd kills only the thread for other
+architectures. Use `KillThread` or an errno for the bad architecture of a
+systemd target.
 
 ### Write argument rules as directives
 

@@ -104,16 +104,16 @@ action is less restrictive than the default.
 `badArchAction` is the verdict of a call from an architecture that is not in
 the target. The default is `KillThread`, and the other values are
 `KillProcess`, `Trap`, `Log` and `Allow`. An errno has no room in the field.
-Lint warns about `KillThread` (SP2005), also when the policy sets it, because
-a process that switches to another ABI keeps its other threads. OCI and
-Docker JSON can only say `KillThread`, so the warning can be acted on only
-for raw BPF output. A systemd drop-in accepts `KillProcess` when the policy
-targets the family of the machine by default, and refuses it with
-`-arch x86_64` (SP1040); [Architectures](architectures.mdx) shows both.
+`compile -to bpf` warns about `KillThread` (SP2005), also when the policy sets
+it, because a process that switches to another ABI keeps its other threads. OCI
+and Docker JSON can only say `KillThread`, so the warning can be acted on only
+for raw BPF output. A systemd drop-in refuses `KillProcess` (SP1040), with or
+without `-arch`; [Architectures](architectures.mdx) shows it.
 
 `unknownSyscallsArgError` is the errno for call numbers above the highest
 system call the policy names, as runc applies it. Raw BPF output uses it only
-when the default action denies, so it matters for allow lists. See
+when the default action denies; it has no effect when the default is `Allow`,
+`Log` or `Trace`, which lint reports as SP2008. See
 [Allow lists and deny lists](allow-and-deny-lists.mdx).
 
 `defaults.yaml` is an allow list that uses these fields. It cannot go out as

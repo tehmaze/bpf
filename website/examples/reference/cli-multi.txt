@@ -3,7 +3,6 @@ $ bpf-seccomp compile -to oci two-policies.yaml
 bpf-seccomp: 2 documents: choose one with -name
 [exit 2]
 $ bpf-seccomp compile -to oci -name no-reboot -arch x86_64 two-policies.yaml
-two-policies.yaml:18:3: warning SP2005: badArchAction is KillThread; KillProcess also stops the other threads of a process that switches ABI
 {
   "defaultAction": "SCMP_ACT_ALLOW",
   "architectures": [

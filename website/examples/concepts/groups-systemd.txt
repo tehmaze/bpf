@@ -1,0 +1,13 @@
+$ bpf-seccomp lint systemd-groups-unpinned.yaml | grep -E SP2002
+systemd-groups-unpinned.yaml:10:18: warning SP2002: @systemd: groups mean the newest pinned systemd release; set spec.groupVersions.systemd to fix what they mean
+$ bpf-seccomp compile -to systemd -systemd 245 -arch x86_64 systemd-groups.yaml
+systemd-groups.yaml:15:7: error SP1040: systemd cannot express logging before systemd 249 (calls: adjtimex, clock_adjtime, clock_settime, settimeofday) (rule log-clock)
+[exit 1]
+$ bpf-seccomp compile -to systemd -systemd 259 -arch x86_64 systemd-groups.yaml | grep -E "^SystemCall"
+SystemCallArchitectures=
+SystemCallArchitectures=native
+SystemCallFilter=
+SystemCallFilter=~ioperm iopl
+SystemCallErrorNumber=EPERM
+SystemCallLog=
+SystemCallLog=adjtimex clock_adjtime clock_settime settimeofday

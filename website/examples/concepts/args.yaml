@@ -1,0 +1,46 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: args
+spec:
+  description: Argument conditions with ANDing, masks, bit sets and ranges.
+  defaultAction: Allow
+  badArchAction: KillThread
+  rules:
+    - name: no-raw-sockets
+      syscalls: [socket]
+      architectures: [x86_64, x32, aarch64, arm, riscv64]
+      matchArgs:
+        - index: 0
+          operator: Equal
+          values: [AF_INET, AF_INET6]
+        - index: 1
+          operator: MaskedEqual
+          values: [SOCK_RAW]
+          mask: 0xf
+      action: Errno
+      argError: EPERM
+    - name: no-writable-executable-maps
+      syscalls: [mmap, mprotect]
+      matchArgs:
+        - index: 2
+          operator: AllBitsSet
+          values: ["PROT_WRITE|PROT_EXEC"]
+      action: Errno
+      argError: EACCES
+    - name: no-new-namespaces
+      syscalls: [unshare]
+      matchArgs:
+        - index: 0
+          operator: Mask
+          values: [CLONE_NEWNS, CLONE_NEWNET, CLONE_NEWUSER]
+      action: Errno
+      argError: EPERM
+    - name: no-mdwe-options
+      syscalls: [prctl]
+      matchArgs:
+        - index: 0
+          operator: InRange
+          values: ["PR_SET_MDWE:PR_GET_MDWE"]
+      action: Errno
+      argError: EPERM

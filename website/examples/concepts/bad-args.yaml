@@ -1,0 +1,61 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: bad-args
+spec:
+  defaultAction: Allow
+  badArchAction: KillThread
+  rules:
+    - name: socket-on-i386
+      syscalls: [socket]
+      matchArgs:
+        - index: 0
+          operator: Equal
+          values: [AF_UNIX]
+      action: Errno
+      argError: EAFNOSUPPORT
+    - name: tetragon-operator
+      syscalls: [mmap]
+      architectures: [x86_64]
+      matchArgs:
+        - index: 2
+          operator: GT
+          values: [4]
+      action: Errno
+      argError: EPERM
+    - name: value-too-wide
+      syscalls: [personality]
+      architectures: [x86_64]
+      matchArgs:
+        - index: 0
+          operator: Equal
+          values: ["0x100000000"]
+      action: Errno
+      argError: EPERM
+    - name: unknown-constant
+      syscalls: [socket]
+      architectures: [x86_64]
+      matchArgs:
+        - index: 0
+          operator: Equal
+          values: [AF_UNXI]
+      action: Errno
+      argError: EPERM
+    - name: bad-index
+      syscalls: [getpid]
+      architectures: [x86_64]
+      matchArgs:
+        - index: 0
+          operator: Equal
+          values: [1]
+      action: Errno
+      argError: EPERM
+    - name: string-argument
+      syscalls: [openat]
+      architectures: [x86_64]
+      matchArgs:
+        - index: 1
+          operator: Prefix
+          values: ["/etc"]
+      action: Errno
+      argError: EPERM

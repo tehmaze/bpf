@@ -1,0 +1,51 @@
+$ bpf-seccomp compile -to docker -arch x86_64 -o args-and.json args-and.yaml
+args-and.yaml:8:18: warning SP2005: badArchAction is KillThread; KillProcess also stops the other threads of a process that switches ABI
+$ cat args-and.json
+{
+  "defaultAction": "SCMP_ACT_ALLOW",
+  "architectures": [
+    "SCMP_ARCH_X86_64"
+  ],
+  "syscalls": [
+    {
+      "names": [
+        "socket"
+      ],
+      "action": "SCMP_ACT_ERRNO",
+      "args": [
+        {
+          "index": 0,
+          "value": 4294967295,
+          "valueTwo": 2,
+          "op": "SCMP_CMP_MASKED_EQ"
+        },
+        {
+          "index": 1,
+          "value": 15,
+          "valueTwo": 3,
+          "op": "SCMP_CMP_MASKED_EQ"
+        }
+      ]
+    },
+    {
+      "names": [
+        "socket"
+      ],
+      "action": "SCMP_ACT_ERRNO",
+      "args": [
+        {
+          "index": 0,
+          "value": 4294967295,
+          "valueTwo": 10,
+          "op": "SCMP_CMP_MASKED_EQ"
+        },
+        {
+          "index": 1,
+          "value": 15,
+          "valueTwo": 3,
+          "op": "SCMP_CMP_MASKED_EQ"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: cycle-a
+spec:
+  extends:
+    - path: bad-cycle-b.yaml
+  defaultAction: Allow
+  badArchAction: KillThread

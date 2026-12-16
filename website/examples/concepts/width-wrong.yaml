@@ -1,0 +1,27 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: width-wrong
+spec:
+  description: Widths that do not match the kernel's view of the argument.
+  defaultAction: Allow
+  badArchAction: KillThread
+  rules:
+    - name: big-mmap
+      syscalls: [mmap]
+      architectures: [x86_64]
+      matchArgs:
+        - index: 1
+          operator: GreaterThan
+          values: ["0x40000000"]
+          width: 32
+      action: Errno
+      argError: ENOMEM
+    - name: removed-call
+      syscalls: [nfsservctl]
+      matchArgs:
+        - index: 0
+          operator: NotEqual
+          values: [1]
+      action: Errno
+      argError: EPERM

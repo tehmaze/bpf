@@ -1,0 +1,40 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: errnos
+spec:
+  description: Rules for one call overlap; the most restrictive wins whatever the order.
+  defaultAction: Allow
+  badArchAction: KillThread
+  rules:
+    - name: by-name
+      syscalls: [reboot]
+      action: Errno
+      argError: EPERM
+    - name: by-number
+      syscalls: [swapon]
+      action: Errno
+      argError: 38
+    - name: tetragon-form
+      syscalls: [swapoff]
+      action: Errno
+      argError: -13
+    - name: trace-it
+      syscalls: [ptrace]
+      action: Trace
+      argMessage: "42"
+    - name: mount-eacces
+      syscalls: [mount]
+      action: Errno
+      argError: EACCES
+    - name: mount-eperm
+      syscalls: [mount]
+      action: Errno
+      argError: EPERM
+    - name: umount-eperm
+      syscalls: [umount2]
+      action: Errno
+      argError: EPERM
+    - name: umount-kill
+      syscalls: [umount2]
+      action: KillProcess

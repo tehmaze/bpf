@@ -1,0 +1,45 @@
+$ bpf-seccomp lint layered.yaml | grep -E SP2030
+layered.yaml:12:7: warning SP2030: layer team-base.yaml gives reboot KILL_PROCESS (rule no-reboot at team-base.yaml:10:7), which wins over ERRNO(1) of this rule (rule soft-reboot)
+$ bpf-seccomp compile -to docker -arch x86_64 -o layered.json layered.yaml
+layered.yaml:10:18: warning SP2005: badArchAction is KillThread; KillProcess also stops the other threads of a process that switches ABI
+layered.yaml:12:7: warning SP2030: layer team-base.yaml gives reboot KILL_PROCESS (rule no-reboot at team-base.yaml:10:7), which wins over ERRNO(1) of this rule (rule soft-reboot)
+$ cat layered.json
+{
+  "defaultAction": "SCMP_ACT_ALLOW",
+  "architectures": [
+    "SCMP_ARCH_X86_64"
+  ],
+  "syscalls": [
+    {
+      "names": [
+        "kexec_file_load",
+        "kexec_load",
+        "reboot"
+      ],
+      "action": "SCMP_ACT_KILL_PROCESS"
+    },
+    {
+      "names": [
+        "fsconfig",
+        "fsmount",
+        "fsopen",
+        "fspick",
+        "listmount",
+        "mount_setattr",
+        "move_mount",
+        "open_tree",
+        "pivot_root",
+        "statmount"
+      ],
+      "action": "SCMP_ACT_ERRNO"
+    },
+    {
+      "names": [
+        "mount",
+        "umount2"
+      ],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 13
+    }
+  ]
+}

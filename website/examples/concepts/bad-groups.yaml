@@ -1,0 +1,24 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: bad-groups
+spec:
+  defaultAction: Allow
+  badArchAction: KillThread
+  groups:
+    "@mount": ["mount"]
+    "@a": ["@b"]
+    "@b": ["@a"]
+  rules:
+    - name: unknown-group
+      syscalls: ["@mounts"]
+      action: Errno
+      argError: EPERM
+    - name: unknown-call
+      syscalls: [wirte, "!@open"]
+      action: Errno
+      argError: EPERM
+    - name: starts-with-exclusion
+      syscalls: ["!read", "@write"]
+      action: Errno
+      argError: EPERM

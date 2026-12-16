@@ -1,0 +1,27 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: oci-overlap
+spec:
+  description: Two conditions on one call that libseccomp cannot take apart.
+  defaultAction: Allow
+  badArchAction: KillThread
+  rules:
+    - name: no-inet
+      syscalls: [socket]
+      architectures: [x86_64, x32, aarch64, arm, riscv64]
+      matchArgs:
+        - index: 0
+          operator: Equal
+          values: [AF_INET]
+      action: Errno
+      argError: EPERM
+    - name: no-stream
+      syscalls: [socket]
+      architectures: [x86_64, x32, aarch64, arm, riscv64]
+      matchArgs:
+        - index: 1
+          operator: MaskedEqual
+          values: [SOCK_STREAM]
+          mask: 0xf
+      action: KillThread

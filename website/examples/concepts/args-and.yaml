@@ -1,0 +1,22 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: args-and
+spec:
+  description: Both conditions must hold for the rule to apply.
+  defaultAction: Allow
+  badArchAction: KillThread
+  rules:
+    - name: no-raw-sockets
+      syscalls: [socket]
+      architectures: [x86_64, x32, aarch64, arm, riscv64]
+      matchArgs:
+        - index: 0
+          operator: Equal
+          values: [AF_INET, AF_INET6]
+        - index: 1
+          operator: MaskedEqual
+          values: [SOCK_RAW]
+          mask: 0xf
+      action: Errno
+      argError: EPERM

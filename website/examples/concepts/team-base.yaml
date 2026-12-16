@@ -1,0 +1,16 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: team-base
+spec:
+  description: What the team never allows.
+  defaultAction: Allow
+  badArchAction: KillThread
+  rules:
+    - name: no-reboot
+      syscalls: ["@reboot"]
+      action: KillProcess
+    - name: no-mount
+      syscalls: ["@mount"]
+      action: Errno
+      argError: EPERM

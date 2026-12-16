@@ -1,0 +1,17 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: sd
+spec:
+  defaultAction: Allow
+  badArchAction: KillThread
+  groupVersions:
+    systemd: "252"
+  rules:
+    - name: deny-raw-io
+      syscalls: ["@systemd:raw-io"]
+      action: Errno
+      argError: EPERM
+    - name: log-clock
+      syscalls: ["@systemd:clock"]
+      action: Log

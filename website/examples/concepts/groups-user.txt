@@ -1,0 +1,7 @@
+$ bpf-seccomp compile -to docker -arch x86_64 -o groups.json groups.yaml
+groups.yaml:8:18: warning SP2005: badArchAction is KillThread; KillProcess also stops the other threads of a process that switches ABI
+$ cat groups.json | grep -E 'umount2|"chroot"|"mount"|adjtimex|settimeofday|"reboot"|errnoRet'
+        "chroot",
+        "mount",
+        "reboot",
+      "errnoRet": 13

@@ -1,0 +1,11 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: drop
+spec:
+  extends:
+    - builtin: internet-facing-daemon
+      drop: ["@keyring", "@io-uring"]
+  defaultAction: Allow
+  badArchAction: KillThread
+  rules: []

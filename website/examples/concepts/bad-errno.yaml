@@ -1,0 +1,32 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: bad-errno
+spec:
+  defaultAction: Allow
+  badArchAction: KillThread
+  unknownSyscallsArgError: ENOSYSS
+  rules:
+    - name: typo
+      syscalls: [reboot]
+      action: Errno
+      argError: EPREM
+    - name: zero
+      syscalls: [swapon]
+      action: Errno
+      argError: 0
+    - name: too-big
+      syscalls: [swapoff]
+      action: Errno
+      argError: 5000
+    - name: missing
+      syscalls: [mount]
+      action: Errno
+    - name: wrong-field
+      syscalls: [umount2]
+      action: KillProcess
+      argError: EPERM
+    - name: tetragon
+      syscalls: [ptrace]
+      action: Override
+      argError: -1

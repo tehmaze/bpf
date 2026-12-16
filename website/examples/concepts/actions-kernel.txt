@@ -1,0 +1,6 @@
+$ bpf-seccomp lint -fallback Error kernel.yaml
+kernel.yaml:21:15: error SP1025: action Notify needs kernel 5.0, the target is 4.19 (set actionFallback: Downgrade to replace it) (rule supervise-ptrace)
+[exit 1]
+$ bpf-seccomp lint kernel.yaml
+kernel.yaml:6:3: info SP2007: effective target: architectures x86_64, kernel 4.19, action fallback Downgrade
+kernel.yaml:21:15: info SP2009: action NOTIFY is replaced by KILL_THREAD: the target kernel 4.19 lacks it (rule supervise-ptrace)

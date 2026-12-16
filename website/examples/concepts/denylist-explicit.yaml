@@ -1,0 +1,13 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: denylist-explicit
+spec:
+  description: A deny list that names the new mount calls on their own.
+  defaultAction: Allow
+  badArchAction: KillThread
+  rules:
+    - name: no-mount
+      syscalls: ["@mount", statmount, listmount]
+      action: Errno
+      argError: EPERM

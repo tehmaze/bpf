@@ -1,5 +1,69 @@
 ---
-title: index
+title: Concepts
+description: What a seccomp policy is made of and how a system call gets its verdict.
 ---
 
-To be written.
+import CodeBlock from '@theme/CodeBlock';
+import Policy from '@site/examples/concepts/overview.yaml?raw';
+import Transcript from '@site/examples/concepts/overview.txt?raw';
+
+A policy is a YAML document that gives a verdict to every system call a
+program can make. The Concepts pages describe the parts of the
+language and the rules that combine them.
+
+## The parts of a policy
+
+<CodeBlock language="yaml" title="overview.yaml">{Policy}</CodeBlock>
+
+- `defaultAction` is the verdict of every call that no rule names. It is
+  required.
+- `groups` defines user groups: names for sets of calls, usable in any
+  `syscalls` list.
+- `rules` give an action to a set of calls, optionally only when the
+  arguments match and only on some architectures.
+- `badArchAction` is the verdict for a call from an architecture outside the
+  target, such as a 32-bit process on an x86_64 kernel.
+- `target` says what the policy compiles for: architectures, a kernel
+  release, a systemd release and what to do with an action the kernel lacks.
+- `extends` stacks the policy on baselines or other policies.
+
+| Part | Page |
+|---|---|
+| Actions, errnos and the defaults | [Actions and errnos](actions.mdx) |
+| Names, groups and exclusions | [Groups and selectors](groups.mdx) |
+| `matchArgs`, widths and what a filter cannot see | [Argument conditions](arguments.mdx) |
+| The six architectures and per-architecture rules | [Architectures](architectures.mdx) |
+| `extends`, `drop` and digest pins | [Layers](layers.mdx) |
+| Choosing between the two shapes of policy | [Allow lists and deny lists](allow-and-deny-lists.mdx) |
+
+## How a call gets its verdict
+
+1. The filter checks the architecture. A call from an architecture outside
+   the target gets `badArchAction`.
+2. Every rule whose `syscalls` expand to the call, whose `architectures`
+   include the caller's and whose `matchArgs` all hold, applies.
+3. When several rules apply, the most restrictive action wins. The order of
+   the rules in the file does not matter.
+4. When no rule applies, the call gets `defaultAction`.
+5. With `extends`, each layer reaches its own verdict by steps 1 to 4. The
+   kernel keeps the most restrictive class of those verdicts, and the newest
+   layer wins inside a class.
+
+`bpf-seccomp lint` reports the target it assumed (SP2007) and warns about
+`badArchAction: KillThread` (SP2005). The Docker profile compiled from the
+policy is in the same transcript:
+
+<CodeBlock language="console">{Transcript}</CodeBlock>
+
+The `socket` rule lists its architectures because i386 passes the arguments
+of `socket` through `socketcall`, where a filter cannot test them.
+[Argument conditions](arguments.mdx) covers that case.
+
+## Outputs
+
+One policy compiles to OCI JSON, Docker JSON, a systemd drop-in or raw
+classic BPF. Each output can say less than the language does, and the
+compiler reports what it cannot write instead of changing the policy. The
+limits are listed where they apply: in the pages on
+[actions](actions.mdx), [arguments](arguments.mdx) and
+[architectures](architectures.mdx).

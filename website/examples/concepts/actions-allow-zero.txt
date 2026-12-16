@@ -1,0 +1,8 @@
+$ bpf-seccomp lint allow-zero.yaml | grep -E SP2003
+allow-zero.yaml:12:17: warning SP2003: argError 0 makes the call succeed with return value 0 without running it (rule pretend-swapon)
+$ bpf-seccomp compile -to docker -arch x86_64 -o allow-zero.json allow-zero.yaml
+allow-zero.yaml:7:18: warning SP2005: badArchAction is KillThread; KillProcess also stops the other threads of a process that switches ABI
+allow-zero.yaml:12:17: warning SP2003: argError 0 makes the call succeed with return value 0 without running it (rule pretend-swapon)
+$ cat allow-zero.json | grep -E "swapon|errnoRet"
+        "swapon"
+      "errnoRet": 0

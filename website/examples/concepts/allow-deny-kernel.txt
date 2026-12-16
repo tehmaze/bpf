@@ -1,0 +1,11 @@
+$ bpf-seccomp compile -to docker -arch x86_64 -builtin internet-facing-daemon | grep -E "statmount|listmount|mount_setattr"
+        "listmount",
+        "mount_setattr",
+        "statmount",
+$ bpf-seccomp compile -to docker -arch x86_64 -kernel 6.1 -builtin internet-facing-daemon | grep -E "statmount|listmount|mount_setattr"
+        "mount_setattr",
+$ bpf-seccomp lint -kernel 6.1 -arch x86_64 deny-list.yaml | grep -E SP2008
+deny-list.yaml:9:28: info SP2008: OCI and Docker output leave unknownSyscallsArgError to the runtime (runc adds the same stub); raw BPF output applies it
+$ bpf-seccomp lint -kernel 6.1 -arch x86_64 denylist-explicit.yaml | grep -E SP2006
+denylist-explicit.yaml:11:28: info SP2006: statmount does not exist on the target architectures at the target kernel (rule no-mount)
+denylist-explicit.yaml:11:39: info SP2006: listmount does not exist on the target architectures at the target kernel (rule no-mount)

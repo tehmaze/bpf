@@ -1,0 +1,13 @@
+apiVersion: seccomp.tehmaze.github.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: bad-uprobe
+spec:
+  description: The tables know uretprobe but not the x86_64 uprobe call.
+  defaultAction: Allow
+  badArchAction: KillThread
+  rules:
+    - name: no-probes
+      syscalls: [uretprobe, uprobe]
+      action: Errno
+      argError: EPERM

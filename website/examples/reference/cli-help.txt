@@ -20,6 +20,9 @@ flags (compile -to systemd):
   -lossy strict   replace what systemd cannot express by stricter verdicts
   -no-reset       leave out the empty assignments that reset the vendor unit
 
+flags (compile -to bpf):
+  -no-optimize    write the program as the compiler lays it out, unoptimized
+
 flags (compile):
   -o FILE         write the output to FILE instead of standard output
   -name NAME      the document to compile, for a file with several

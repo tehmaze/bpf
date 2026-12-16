@@ -71,7 +71,7 @@ format `-to` names.
 | `-to` | Output |
 |---|---|
 | `oci` | OCI seccomp JSON (`LinuxSeccomp`). OCI JSON has no per-architecture rules: a policy that has them fails, and compiles as Docker JSON or for one architecture. |
-| `docker` | A Docker (moby) seccomp profile, with per-architecture rules as `includes.arches`. |
+| `docker` | A Docker (moby) seccomp profile. Rules for some architectures only carry `includes.arches` or `excludes.arches`. |
 | `bpf` | The classic BPF program as `struct sock_filter` records, little endian, for all target architectures. |
 | `systemd` | A drop-in for a service unit. Install it as `/etc/systemd/system/NAME.service.d/10-seccomp.conf`. |
 
@@ -84,6 +84,7 @@ filter.
 | `-o FILE` | Write the output to `FILE` instead of standard output. |
 | `-name NAME` | The document to compile, for a file with several. A file with one document needs no name; with several, leaving it out is a usage error, as is a name no document has. |
 | `-manifest FILE` | Also write a JSON manifest: the compiler and its version, the source, every layer with its content hash and drops, the default action, and the calls of every verdict per architecture. |
+| `-no-optimize` | For `-to bpf`, skip the optimizer and write the program as the compiler lays it out. The optimized program gives the same verdicts and is smaller. The other outputs ignore the flag. |
 
 <CodeBlock language="console">{Multi}</CodeBlock>
 

@@ -56,9 +56,9 @@ func deriveSyscalls(c *cache, outDir string) error {
 		for i, m := range perTag {
 			for name, e := range m {
 				if want, ok := final[name]; !ok {
-					return fmt.Errorf("%s: %s is in %s but not in %s (removed)", a.name, name, ts[i], newest)
+					return fmt.Errorf("%s: %s is in %s but not in %s (removed)", a.name, name, ts[i], newestTag())
 				} else if want.nr != e.nr {
-					return fmt.Errorf("%s: %s is %d in %s but %d in %s", a.name, name, e.nr, ts[i], want.nr, newest)
+					return fmt.Errorf("%s: %s is %d in %s but %d in %s", a.name, name, e.nr, ts[i], want.nr, newestTag())
 				}
 				if _, ok := first[name]; !ok {
 					first[name] = i
@@ -84,8 +84,8 @@ func deriveSyscalls(c *cache, outDir string) error {
 			return names[i] < names[j]
 		})
 		var sb strings.Builder
-		fmt.Fprintf(&sb, "# System calls of %s from Linux %s to %s, derived by mksince.\n", a.name, ts[0], newest)
-		sb.WriteString("# Format: <name> <nr> <first release> <entry point of " + newest + ">; \"-\" when the table has none. Generated; do not edit.\n")
+		fmt.Fprintf(&sb, "# System calls of %s from Linux %s to %s, derived by mksince.\n", a.name, ts[0], newestTag())
+		sb.WriteString("# Format: <name> <nr> <first release> <entry point of " + newestTag() + ">; \"-\" when the table has none. Generated; do not edit.\n")
 		for _, n := range names {
 			e := final[n]
 			entry := e.entry
@@ -99,7 +99,7 @@ func deriveSyscalls(c *cache, outDir string) error {
 		if err := os.WriteFile(path, []byte(sb.String()), 0o644); err != nil {
 			return err
 		}
-		log.Printf("%s: %d calls (%d in %s, %d in %s)", path, len(names), len(perTag[0]), ts[0], len(final), newest)
+		log.Printf("%s: %d calls (%d in %s, %d in %s)", path, len(names), len(perTag[0]), ts[0], len(final), newestTag())
 	}
 	return nil
 }

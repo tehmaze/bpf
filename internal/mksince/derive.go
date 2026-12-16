@@ -28,6 +28,9 @@ type row struct {
 
 // derive writes every table of outDir from the sources in cacheDir.
 func derive(cacheDir, outDir string) error {
+	if err := useTags(outDir); err != nil {
+		return err
+	}
 	c := newCache(cacheDir)
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		return err

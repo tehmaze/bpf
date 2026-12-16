@@ -4,7 +4,10 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
+
+	"github.com/tehmaze/bpf/internal/since"
 )
 
 // TestGenerateIsCurrent regenerates the Go tables from the committed testdata
@@ -173,5 +176,60 @@ func TestInsnChecks(t *testing.T) {
 		if got != want {
 			t.Errorf("%q: %s, want %s", src, got, want)
 		}
+	}
+}
+
+func TestReadTags(t *testing.T) {
+	cases := []struct {
+		name, body, err string
+		n               int
+	}{
+		{"ok", "# comment\nv4.19\nv4.20\nv5.0\nv5.1\n", "", 4},
+		{"floor", "v5.0\n", "starts at v5.0", 0},
+		{"gap", "v4.19\nv4.20\nv5.1\n", "v5.1 does not follow v4.20", 0},
+		{"order", "v4.19\nv4.20\nv4.19\n", "v4.19 does not follow v4.20", 0},
+		{"bad", "v4.19\nv4.20-rc1\n", "bad tag", 0},
+		{"empty", "# none\n", "no tags", 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p := filepath.Join(t.TempDir(), "tags.txt")
+			if err := os.WriteFile(p, []byte(tc.body), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			ts, err := readTags(p)
+			switch {
+			case tc.err == "" && (err != nil || len(ts) != tc.n):
+				t.Errorf("readTags = %v, %v; want %d tags", ts, err, tc.n)
+			case tc.err != "" && (err == nil || !strings.Contains(err.Error(), tc.err)):
+				t.Errorf("readTags error = %v, want %q", err, tc.err)
+			}
+		})
+	}
+	// The committed list is valid and ends at the release Newest names.
+	if err := useTags("../since/testdata"); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := parseVersion(newestTag()); v != (version{int(since.Newest.Major), int(since.Newest.Minor)}) {
+		t.Errorf("tags.txt ends at %s, since.Newest is %v", newestTag(), since.Newest)
+	}
+}
+
+func TestNewTags(t *testing.T) {
+	have := []string{"v7.2", "v7.3"}
+	lsRemote := "abc\trefs/tags/v7.3\nabd\trefs/tags/v7.3^{}\nabe\trefs/tags/v7.4-rc1\n" +
+		"abf\trefs/tags/v7.5\nab0\trefs/tags/v7.4\nab1\trefs/tags/v2.6.39\nab2\trefs/tags/v6.19\n"
+	got, err := newTags(strings.NewReader(lsRemote), have)
+	if err != nil || !reflect.DeepEqual(got, []string{"v7.4", "v7.5"}) {
+		t.Errorf("newTags = %v, %v; want [v7.4 v7.5]", got, err)
+	}
+	if got, err := newTags(strings.NewReader("abc\trefs/tags/v7.3\n"), have); err != nil || len(got) != 0 {
+		t.Errorf("nothing new: %v, %v", got, err)
+	}
+	if _, err := newTags(strings.NewReader("abc\trefs/tags/v7.5\n"), have); err == nil {
+		t.Error("a gap (v7.4 missing) was accepted")
+	}
+	if got, _ := newTags(strings.NewReader("a\trefs/tags/v8.0\n"), []string{"v7.19"}); !reflect.DeepEqual(got, []string{"v8.0"}) {
+		t.Errorf("major step: %v", got)
 	}
 }

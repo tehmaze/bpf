@@ -167,7 +167,7 @@ func findLimit(c *cache, tag string, r limitRule) (limitValue, error) {
 // writeLimits writes limits.txt.
 func writeLimits(outDir string, rows []limitRow) error {
 	var b strings.Builder
-	b.WriteString("# Verifier and loader limits from Linux v4.19 to v7.3, derived by mksince.\n")
+	fmt.Fprintf(&b, "# Verifier and loader limits from Linux v4.19 to %s, derived by mksince.\n", newestTag())
 	b.WriteString("# Format: <name> <value> <first release with that value> <evidence at that release>. A limit has one row per value. Generated; do not edit.\n")
 	docs := map[string]string{"max_insns": "instructions of a program with CAP_BPF or CAP_SYS_ADMIN (the check in bpf_prog_load)"}
 	for _, r := range limitRules {

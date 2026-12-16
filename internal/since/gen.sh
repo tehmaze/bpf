@@ -1,6 +1,6 @@
 #!/bin/sh
-# Derive every since table from the Linux sources at every mainline tag from
-# v4.19 to v7.3, and regenerate testdata and the Go tables:
+# Derive every since table from the Linux sources at every mainline tag of
+# testdata/tags.txt (v4.19 on), and regenerate testdata and the Go tables:
 #
 #   testdata/helpers.txt, prog_types.txt, map_types.txt, attach_types.txt,
 #   map_flags.txt, btf_kinds.txt, isa.txt, seccomp_actions.txt,
@@ -16,12 +16,8 @@ set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 RAW=https://raw.githubusercontent.com/torvalds/linux
 
-# Keep the tag lists in step with tags() and verifierTags() of
-# ../mksince/tags.go.
-TAGS="v4.19 v4.20"
-for i in $(seq 0 19); do TAGS="$TAGS v5.$i"; done
-for i in $(seq 0 19); do TAGS="$TAGS v6.$i"; done
-for i in $(seq 0 3); do TAGS="$TAGS v7.$i"; done
+# The tags, oldest first, from testdata/tags.txt, which mksince reads too.
+TAGS=$(grep -v '^#' "$HERE/testdata/tags.txt" | tr '\n' ' ')
 
 # Files every tag must have, then the ones that some tags lack (a 404 is
 # recorded as FILE.missing).

@@ -28,8 +28,24 @@ func main() {
 		}
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "newtags" {
+		// newtags reads "git ls-remote --tags" output of the Linux tree on
+		// standard input and prints the releases after the last tag of
+		// testdata/tags.txt, oldest first, one per line.
+		if err := useTags(testdata); err != nil {
+			log.Fatal(err)
+		}
+		ts, err := newTags(os.Stdin, tags())
+		if err != nil {
+			log.Fatal(err)
+		}
+		for _, t := range ts {
+			fmt.Println(t)
+		}
+		return
+	}
 	if len(os.Args) > 1 {
-		log.Fatalf("unknown command %q (want derive, or no argument to generate)", os.Args[1])
+		log.Fatalf("unknown command %q (want derive, newtags, or no argument to generate)", os.Args[1])
 	}
 	if err := generate(testdata, "."); err != nil {
 		log.Fatal(err)

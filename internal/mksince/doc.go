@@ -1,7 +1,8 @@
 // Command mksince generates the since tables of package internal/since.
 //
 // It has two steps. Both run from the internal/since directory, in which
-// testdata holds the intermediate tables.
+// testdata holds the intermediate tables, and both take the mainline tags
+// from testdata/tags.txt, oldest first, which gen.sh reads too.
 //
 // The derive step reads the Linux sources that gen.sh fetched into a cache
 // directory, one subdirectory per mainline tag, and writes the tables of
@@ -20,4 +21,10 @@
 //	go run ../mksince
 //
 // Both steps are deterministic.
+//
+// The newtags command reads the "git ls-remote --tags" output of the Linux
+// tree on standard input and prints the releases that come after the last
+// line of testdata/tags.txt, for the since refresh workflow to append.
+//
+//	git ls-remote --tags https://github.com/torvalds/linux.git | go run ../mksince newtags
 package main

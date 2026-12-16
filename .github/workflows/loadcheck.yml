@@ -11,6 +11,11 @@ name: loadcheck
 
 on:
   workflow_dispatch:
+    inputs:
+      kernels:
+        description: "Kernel series to boot, comma separated (default: every pinned kernel)"
+        type: string
+        default: ""
   schedule:
     - cron: "43 4 * * 1"
 
@@ -74,8 +79,13 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - name: List the pinned kernels
         id: kernels
+        env:
+          ONLY: ${{ inputs.kernels }}
         run: |
           list=$(build/bpf-loadcheck list | awk '{print $1}' | jq -R . | jq -sc .)
+          if [ -n "$ONLY" ]; then
+            list=$(echo "$ONLY" | tr ', ' '\n\n' | grep . | jq -R . | jq -sc --argjson all "$list" 'map(select(. as $k | $all | index($k)))')
+          fi
           echo "kernels=$list" >> "$GITHUB_OUTPUT"
           echo "kernels: $list"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

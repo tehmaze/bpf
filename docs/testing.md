@@ -99,7 +99,17 @@ Images come from [cilium's ci-kernels](https://github.com/cilium/ci-kernels)
 virtio and BPF in). They are pinned by index digest in
 `internal/vmrun/kernels.txt`: 4.19, 5.4, 5.10, 5.15, 6.1, 6.6, 6.12, 6.18,
 6.19, 7.0, 7.1, 7.2 and 7.3. `make loadcheck-refresh` re-resolves the newest
-patch release of each series and rewrites the file. The registry has no 4.20, 5.0, 5.1, 5.11, 5.12,
+patch release of each series and rewrites the file. The weekly
+`.github/workflows/since-refresh.yml` does that too, and also keeps the since
+tables current. It appends each new mainline release to
+`internal/since/testdata/tags.txt`, derives the tables again with
+`internal/since/gen.sh`, and pins the release once ci-kernels has an image
+for it. It then probes the `mainline-<series>` profile of every pin that
+changed and opens a `chore/since-refresh` pull request, with a loadcheck run
+dispatched on that branch. A person merges it. `TestSinceTablesCoverKernel`
+catches tables that fall behind in the meantime: it reads the helper,
+program, map and attach type enums from each kernel's BTF and fails on one
+the tables lack. The registry has no 4.20, 5.0, 5.1, 5.11, 5.12,
 5.13 or 6.5, so the feature boundaries are bracketed, not bisected: JMP32
 (5.1) and SECCOMP_RET_USER_NOTIF (5.0) between 4.19 and 5.4, atomics (5.12)
 between 5.10 and 5.15, cpu v4 (6.6) between 6.1 and 6.6.

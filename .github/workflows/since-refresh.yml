@@ -1,0 +1,256 @@
+name: since-refresh
+
+# Keeps the since tables of internal/since and the kernel pins of loadcheck
+# current with mainline Linux. Weekly, and on demand:
+#
+#   refresh       append the releases that came out after the last line of
+#                 internal/since/testdata/tags.txt (mksince newtags), derive
+#                 the tables again from the Linux sources (gen.sh), pin every
+#                 release newer than the newest pinned series once ci-kernels
+#                 has an image for it, move the other pins to their newest
+#                 patch release, probe each kernel whose pin changed in qemu
+#                 (with KVM) for its mainline-<series> feature profile, and
+#                 run the tests of the tables and profiles
+#   pull-request  push the branch chore/since-refresh and create or update
+#                 its pull request (close it when nothing differs), then
+#                 dispatch loadcheck.yml on the branch, whose kernels check
+#                 the new tables (TestSinceTablesCoverKernel and the oracle
+#                 tests)
+#
+# Nothing is merged automatically: the tables decide what the library accepts,
+# so a person reviews the pull request and the loadcheck run.
+#
+# The pull request uses the token of the GitHub App of profiles.yml
+# (PROFILES_APP_ID, PROFILES_APP_PRIVATE_KEY), because pushes with
+# GITHUB_TOKEN would not start ci.yml on it. GITHUB_TOKEN only dispatches
+# loadcheck.yml, which it may.
+#
+# A dispatch on a branch other than main opens the pull request against that
+# branch, from chore/since-refresh-<branch>.
+
+on:
+  schedule:
+    - cron: "13 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+      tags: ${{ steps.tags.outputs.tags }}
+      added: ${{ steps.pins.outputs.added }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Append the new mainline releases
+        id: tags
+        run: |
+          set -o pipefail
+          mkdir -p build
+          git ls-remote --tags https://github.com/torvalds/linux.git 'v*' > build/ls-remote.txt
+          (cd internal/since && go run ../mksince newtags) < build/ls-remote.txt | tee build/newtags.txt
+          cat build/newtags.txt >> internal/since/testdata/tags.txt
+          echo "tags=$(tr '\n' ' ' < build/newtags.txt | sed 's/ $//')" >> "$GITHUB_OUTPUT"
+      # The sources of a tag never change, so the cache only grows; the key
+      # follows the tag list.
+      - name: Cache the Linux sources
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/since-sources
+          key: since-sources-${{ hashFiles('internal/since/testdata/tags.txt') }}
+          restore-keys: since-sources-
+      - name: Derive the tables
+        run: KERNEL_CACHE="$HOME/.cache/since-sources" sh internal/since/gen.sh
+      # A release is pinned once ci-kernels has an image for it; until then
+      # every run tries again, as the release stays newer than the newest
+      # pinned series.
+      - name: Pin the kernels
+        id: pins
+        run: |
+          set -o pipefail
+          go build -o build/bpf-loadcheck ./cmd/bpf-loadcheck
+          cp internal/vmrun/kernels.txt build/kernels.old
+          newest=$(build/bpf-loadcheck list | awk '{print $1}' | sort -V | tail -1)
+          added=""
+          for tag in $(grep -v '^#' internal/since/testdata/tags.txt); do
+            s=${tag#v}
+            if [ "$(printf '%s\n%s\n' "$newest" "$s" | sort -V | tail -1)" = "$newest" ]; then continue; fi
+            if build/bpf-loadcheck refresh -add "$s"; then
+              added="$added $s"
+            else
+              echo "::warning::ci-kernels has no image for $s yet; a later run pins it"
+            fi
+          done
+          build/bpf-loadcheck refresh
+          echo "added=${added# }" >> "$GITHUB_OUTPUT"
+          # The series whose tag or digest changed, or that are new.
+          changed=$(grep -v '^#' internal/vmrun/kernels.txt | awk 'NF == 3' | while read -r s tag digest; do
+            grep -q "^$s  *$tag  *$digest\$" build/kernels.old || echo "mainline-$s"
+          done | tr '\n' ' ')
+          echo "profiles=${changed% }" >> "$GITHUB_OUTPUT"
+          echo "pins that changed: ${changed:-none}"
+      # Every pinned kernel has a mainline-<series> profile with its tag and
+      # digest (features/profiles_test.go), so a changed pin is probed again.
+      # The probe only ever runs in the guest.
+      - name: Install qemu
+        if: steps.pins.outputs.profiles != ''
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86
+      - name: Enable KVM
+        if: steps.pins.outputs.profiles != ''
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo udevadm settle --timeout=30 || true
+          for _ in $(seq 1 20); do [ -w /dev/kvm ] && break; sleep 0.5; done
+          [ -w /dev/kvm ] || sudo chmod 0666 /dev/kvm || true
+          [ -w /dev/kvm ] || echo "::warning::KVM is not usable: the profiles are probed under TCG, much slower"
+      - name: Probe the mainline profiles of the changed pins
+        if: steps.pins.outputs.profiles != ''
+        env:
+          PROFILES: ${{ steps.pins.outputs.profiles }}
+        run: |
+          # Rebuilt so that the compiled-in kernels file is the refreshed one.
+          go build -o build/bpf-loadcheck ./cmd/bpf-loadcheck
+          build/bpf-loadcheck profile generate -mainline -cache "$HOME/.cache/bpf-loadcheck" -work build/profiles -j 2 $PROFILES
+          make profiles-docs
+      - name: Test the tables and profiles
+        run: go test ./internal/since/... ./internal/mksince/... ./internal/vmrun/... ./ebpf/... ./seccomp/... ./features/... ./cmd/bpf-loadcheck/...
+      - name: Describe the changes
+        id: diff
+        env:
+          TAGS: ${{ steps.tags.outputs.tags }}
+          ADDED: ${{ steps.pins.outputs.added }}
+        run: |
+          git status --porcelain --untracked-files=all
+          if [ -z "$(git status --porcelain --untracked-files=all)" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "### Since refresh: nothing changed" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          mkdir -p build/refresh
+          {
+            echo "New mainline releases: ${TAGS:-none}. Newly pinned kernel series: ${ADDED:-none}."
+            echo
+            echo '```'
+            git diff --stat
+            echo '```'
+            echo
+            echo "Table rows that changed (internal/since/testdata):"
+            echo
+            echo '```diff'
+            git diff -U0 -- internal/since/testdata ':!internal/since/testdata/sources.sha256' | grep '^[-+][^-+]' | head -200
+            echo '```'
+            echo
+            echo "Kernel pins (the mainline profiles of the changed ones were probed again):"
+            echo
+            echo '```diff'
+            git diff -U0 -- internal/vmrun/kernels.txt | grep '^[-+][^-+]'
+            echo '```'
+          } > build/refresh/body.md
+          cat build/refresh/body.md >> "$GITHUB_STEP_SUMMARY"
+          tar -cf build/refresh/files.tar internal/since internal/vmrun/kernels.txt features/profiles features/testdata/backports.txt docs/profiles.md
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.diff.outputs.changed == 'true'
+        with:
+          name: refresh
+          path: build/refresh
+          if-no-files-found: error
+          retention-days: 14
+
+  pull-request:
+    needs: refresh
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write # dispatch loadcheck.yml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app
+        with:
+          app-id: ${{ vars.PROFILES_APP_ID }}
+          private-key: ${{ secrets.PROFILES_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Name the branch
+        id: branch
+        env:
+          BASE: ${{ github.ref_name }}
+        run: |
+          head=chore/since-refresh
+          if [ "$BASE" != main ]; then head="$head-$(echo "$BASE" | tr '/' '-')"; fi
+          echo "head=$head" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.refresh.outputs.changed == 'true'
+        with:
+          name: refresh
+          path: build/refresh
+      - name: Push the branch and open or update the pull request
+        if: needs.refresh.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          BASE: ${{ github.ref_name }}
+          HEAD: ${{ steps.branch.outputs.head }}
+          TAGS: ${{ needs.refresh.outputs.tags }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          tar -xf build/refresh/files.tar
+          title="chore(since): refresh the since tables and kernel pins"
+          if [ -n "$TAGS" ]; then title="chore(since): add $(echo "$TAGS" | sed 's/ /, /g') to the since tables"; fi
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${APP_SLUG}[bot]@users.noreply.github.com"
+          git switch -C "$HEAD"
+          git add -A -- internal/since internal/vmrun/kernels.txt features/profiles features/testdata/backports.txt docs/profiles.md
+          git commit -q -m "$title"
+          # The branch is rebuilt from the base on every run, so it is forced.
+          git push --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$HEAD"
+          {
+            echo "Refresh of the since tables and the loadcheck kernel pins, from [this run](${RUN_URL})."
+            echo
+            cat build/refresh/body.md
+            echo
+            echo "The loadcheck run dispatched on this branch boots every pinned kernel and checks the tables against it. Nothing merges this automatically."
+          } > build/pr-body.md
+          pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$HEAD" --state open --json number --jq '.[0].number // 0')
+          if [ "$pr" = "0" ]; then
+            gh pr create --repo "$GITHUB_REPOSITORY" --base "$BASE" --head "$HEAD" --title "$title" --body-file build/pr-body.md
+          else
+            gh pr edit "$pr" --repo "$GITHUB_REPOSITORY" --title "$title" --body-file build/pr-body.md
+          fi
+      - name: Dispatch loadcheck on the branch
+        if: needs.refresh.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ steps.branch.outputs.head }}
+        run: |
+          gh workflow run loadcheck.yml --repo "$GITHUB_REPOSITORY" --ref "$HEAD"
+          echo "### Since refresh: pull request from $HEAD updated, loadcheck dispatched on it" >> "$GITHUB_STEP_SUMMARY"
+      - name: Close the pull request that has no changes left
+        if: needs.refresh.outputs.changed != 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          HEAD: ${{ steps.branch.outputs.head }}
+        run: |
+          pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$HEAD" --state open --json number --jq '.[0].number // 0')
+          if [ "$pr" != "0" ]; then
+            gh pr close "$pr" --repo "$GITHUB_REPOSITORY" --delete-branch --comment "The tables and pins match mainline and ci-kernels again; nothing to refresh."
+          fi

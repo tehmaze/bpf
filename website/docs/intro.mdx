@@ -1,69 +1,28 @@
 ---
 title: Introduction
 slug: /
-description: What bpf-seccomp and the seccomp policy language are, and when to write a policy document.
+description: "What github.com/tehmaze/bpf is, and its three parts: classic BPF, eBPF and seccomp."
 ---
 
-`github.com/tehmaze/bpf` is a pure-Go library for classic BPF, eBPF and
-seccomp. Its seccomp side compiles policy documents, written in a YAML
-language, into the filters that Linux runtimes install. These pages explain
-how to write, test and maintain such policies for systemd, Docker and
-Kubernetes.
+`github.com/tehmaze/bpf` runs classic BPF, eBPF and seccomp programs in pure
+Go. Use it to test packet filters and seccomp policies in CI on any operating
+system, to decode, assemble and inspect bytecode, or to compile a seccomp
+policy and decompile one back. Where Linux and a naive implementation
+disagree, it does what Linux does.
 
-## What it is
+```bash
+go get github.com/tehmaze/bpf
+```
 
-A policy is a YAML document of kind `SeccompPolicy`. It names system calls
-and groups of them, gives each rule an action, and can test call arguments.
-The command `bpf-seccomp` checks a policy and compiles it to:
+The module needs Go 1.27.3 or later. Its dependencies are `golang.org/x/net`,
+`golang.org/x/sys` and `go.yaml.in/yaml/v3` (the last for
+`seccomp/policy` and `seccomp/yamlprofile` only).
 
-| Output | Used by |
-|---|---|
-| OCI seccomp JSON | runc, crun and other OCI runtimes; Kubernetes `Localhost` profiles |
-| Docker seccomp JSON | `docker run --security-opt seccomp=`, the Docker daemon default |
-| A systemd drop-in | `SystemCallFilter=` and related directives of a service unit |
-| Classic BPF | programs that install the filter themselves |
+| Part | Package | What it does |
+|---|---|---|
+| [Classic BPF](cbpf.mdx) | `cbpf` | decode, validate, assemble and run classic BPF |
+| [Extended BPF](ebpf.mdx) | `ebpf` | decode, verify, assemble and run eBPF, with maps, helpers and tail calls |
+| [Seccomp](seccomp/index.mdx) | `seccomp`, `seccomp/policy`, `seccomp/yamlprofile` | seccomp filters, and a policy language that compiles to OCI and Docker profiles, systemd drop-ins and classic BPF |
 
-The Go packages behind the command are `seccomp/policy` (the language),
-`seccomp` (filters and the OCI, Docker and systemd formats) and
-`seccomp/yamlprofile` (the Kubernetes Security Profiles Operator format and
-the go-seccomp-bpf format).
-
-The language is at `v1alpha1`. Fields and the built-in baselines can still
-change between releases, and every change is listed in the CHANGELOG.
-
-## When to write a policy document
-
-A hand-written OCI or Docker profile, or a list of `SystemCallFilter=` lines,
-works for one runtime. Write a policy document instead when one of these
-applies:
-
-- The same policy goes to more than one runtime, such as a systemd unit on
-  hosts and a container in Kubernetes.
-- The policy should start from a maintained baseline and add or remove a
-  few calls, with the baseline's changes visible in review.
-- The policy tests arguments, such as socket address families or namespace
-  flags. The compiler compares the width the kernel reads, so a deny rule
-  on an `int` argument cannot be bypassed through the upper half of the
-  register.
-- Mistakes should show up before deployment: unknown call names, rules that
-  never take effect, rules a baseline overrides, and output a runtime cannot
-  express are all diagnostics with a file, line and column.
-
-A hand-written profile is simpler when it is a copy of a runtime's default
-with one change, or when nothing else will read it.
-
-## What each runtime gets
-
-| Runtime | Support |
-|---|---|
-| systemd | A drop-in for a service. Rules with argument conditions become directives such as `RestrictAddressFamilies=` where systemd's own filter matches them. Checked against real systemd 245 to 259. |
-| Docker | Docker JSON for `--security-opt seccomp=` or the daemon's `seccomp-profile` setting. |
-| Kubernetes | OCI JSON for a `Localhost` profile in `securityContext.seccompProfile`. The command does not write a Security Profiles Operator `SeccompProfile`; the Go package `seccomp/yamlprofile` does. See the [Kubernetes guide](guides/kubernetes.mdx) for the gaps. |
-
-## Where to go next
-
-- [Getting started](getting-started.mdx) installs the command and compiles
-  a first policy.
-- [Concepts](concepts/index.mdx) explains how a policy decides a call.
-- The [runtime guides](guides/index.mdx) cover writing, testing and
-  maintaining a policy for each runtime.
+The API reference of every package is on
+[pkg.go.dev](https://pkg.go.dev/github.com/tehmaze/bpf).

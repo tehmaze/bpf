@@ -4,24 +4,61 @@
 #
 # Denied calls fail with EPERM, the errno the kernel itself returns to a
 # caller that lacks the privilege; two argument rules use another errno and
-# say why. A program that probes for a feature then
-# takes its unprivileged path or reports the error, instead of being killed
-# the way KillProcess would do it.
+# say why. A program that probes for a feature then takes its unprivileged
+# path or reports the error, instead of being killed the way KillProcess
+# would do it.
 #
 # What is in the list, and why, is in seccomp/policy/testdata/baselines: each
 # call is compared with the hardening groups of systemd, the default profiles
 # of Docker and containers-common, and the units of Debian and Fedora. The list
 # evolves while the language is v1alpha1; every change is in the CHANGELOG.
 #
-# The comment above each rule says why it is there and why it uses its errno.
-# What the calls allow an attacker, with the MITRE ATT&CK, NIST CSF 2.0 and
-# CIS references, is in the fields of each group and call in groups.yaml.
-# Running a container under this
-# baseline, or another seccomp profile, is what the CIS Docker Benchmark
-# recommendation "Ensure the default seccomp profile is not Disabled" (v1.6.0
-# 5.22; the number is to verify) and CIS Kubernetes Benchmark v1.9.0 5.7.2
-# (Ensure that the seccomp profile is set to docker/default in your pod
-# definitions) ask for.
+# The comment above each rule documents it: what it denies and why a daemon
+# does not need the calls, the risk it mitigates, the framework references, and
+# why it uses its errno. A test fails when a rule lacks that comment. Each
+# reference is an ID, a short title and the relation of the rule to it.
+#
+# Framework versions, the latest releases on 2026-12-16:
+#
+#   MITRE ATT&CK Enterprise  v20.1
+#   NIST CSF                 2.0 (Cybersecurity Framework, NIST CSWP 29)
+#   NIST SP 800-53           Rev. 5, release 5.2.0
+#   MITRE D3FEND             1.6.0
+#   CIS Benchmarks           Ubuntu Linux 24.04 LTS v2.0.0, Red Hat Enterprise
+#                            Linux 10 v1.0.1, Docker v1.9.1, Kubernetes v2.1.0
+#
+# Relations. ATT&CK techniques: "mitigates", as in the mappings of the Center
+# for Threat-Informed Defense from controls to techniques. D3FEND techniques:
+# "implements". CSF subcategories and SP 800-53 controls: a relationship of
+# NIST IR 8278A Rev. 1, read as "the rule is <relation> the entry": "subset
+# of", "intersects with", "equal to" or "superset of". CIS recommendations are
+# cited by benchmark, number and title only. The CSF has no titles for its
+# subcategories; the titles here are short labels for their statements.
+#
+# Notices:
+#
+#   MITRE ATT&CK: © 2026 The MITRE Corporation. This work is reproduced and
+#   distributed with the permission of The MITRE Corporation.
+#
+#   MITRE D3FEND: © 2025 The MITRE Corporation. MITRE grants a
+#   non-exclusive, royalty-free license to use D3FEND for research,
+#   development, and commercial purposes. Any copy you make for such purposes
+#   is authorized provided that you reproduce MITRE's copyright designation
+#   and this license in any such copy.
+#
+#   NIST CSF and SP 800-53: works of the US government, not subject to
+#   copyright in the United States. NIST asks for attribution.
+#
+#   CIS Benchmarks: the texts are licensed by the Center for Internet Security
+#   and are not reproduced. Only the benchmark, version, number and title are
+#   cited.
+#
+# Running a container under this baseline, or another seccomp profile, is what
+# the CIS Docker Benchmark recommendation "Ensure the default seccomp profile
+# is not Disabled" (5.22 in v1.6.0; the number in v1.9.1, the latest, is to
+# verify) and the CIS Kubernetes Benchmark recommendation "Ensure that the
+# seccomp profile is set to docker/default in your pod definitions" (5.7.2 in
+# v1.9.0; the number in v2.1.0, the latest, is to verify) ask for.
 #
 # The argument rules at the end match the systemd directives that daemons set
 # (RestrictAddressFamilies=, RestrictNamespaces=, LockPersonality=), and the
@@ -43,61 +80,162 @@ spec:
     key rings, io_uring, eBPF or obsolete calls.
   defaultAction: Allow
   rules:
+    # Denies @mount, @module, @reboot and @swap.
+    #
     # Mounts, kernel modules, reboot and kexec, and swap change the host for
     # every process on it, and a daemon never does any of them at run time.
-    # @mount and @module are the usual first steps of an escape from a
-    # container or of a kernel rootkit. See the risk and references of @mount,
-    # @module, @reboot and @swap. EPERM: the kernel's own answer without
-    # CAP_SYS_ADMIN, CAP_SYS_MODULE or CAP_SYS_BOOT.
+    #
+    # Risk: a mount changes the files that every process in the mount
+    # namespace sees, and many container escapes start with one. A loaded
+    # module runs with full kernel privilege, which is how a kernel rootkit
+    # installs itself. reboot halts the machine and kexec_load replaces the
+    # running kernel with one the caller chooses. Turning swap off can push the
+    # host into the out-of-memory killer, and a swap area on a file the caller
+    # controls receives the paged-out memory of every process.
+    #
+    # ATT&CK (mitigates): T1611 Escape to Host; T1547.006 Boot or Logon
+    #   Autostart Execution: Kernel Modules and Extensions; T1014 Rootkit;
+    #   T1529 System Shutdown/Reboot.
+    # CSF 2.0: PR.AA-05 Access permissions and least privilege (intersects
+    #   with); PR.IR-01 Protection of networks and environments (intersects
+    #   with); PR.IR-04 Resource capacity (intersects with); PR.PS-05
+    #   Prevention of unauthorized software (intersects with).
+    # SP 800-53: AC-3 Access Enforcement (intersects with); AC-6 Least
+    #   Privilege (intersects with); CM-5 Access Restrictions for Change
+    #   (intersects with); CM-7 Least Functionality (subset of); SC-6 Resource
+    #   Availability (intersects with); SC-39 Process Isolation (intersects
+    #   with); SI-7 Software, Firmware, and Information Integrity (intersects
+    #   with).
+    # D3FEND (implements): D3-SCF System Call Filtering; D3-KBPI Kernel-based
+    #   Process Isolation; D3-PH Platform Hardening.
+    #
+    # EPERM: the kernel's own answer without CAP_SYS_ADMIN, CAP_SYS_MODULE or
+    # CAP_SYS_BOOT.
     - name: filesystem-and-module-admin
       syscalls: ["@mount", "@module", "@reboot", "@swap"]
       action: Errno
       argError: EPERM
 
-    # Only a time daemon sets the clock. A process that moves it breaks log
-    # correlation and the validity checks of certificates and tokens on the
-    # whole host; see @clock-set. EPERM, as without CAP_SYS_TIME.
+    # Denies @clock-set.
+    #
+    # Only a time daemon sets the clock.
+    #
+    # Risk: a process that moves the clock changes the time of every process
+    # on the host. Log timestamps stop matching other machines, certificates
+    # and tokens are judged valid or expired at the wrong time, and timers
+    # fire early or late.
+    #
+    # CSF 2.0: PR.AA-05 Access permissions and least privilege (intersects
+    #   with); PR.PS-04 Log records (intersects with).
+    # SP 800-53: AC-6 Least Privilege (intersects with); AU-8 Time Stamps
+    #   (intersects with); CM-7 Least Functionality (subset of).
+    # D3FEND (implements): D3-SCF System Call Filtering.
+    #
+    # EPERM, as without CAP_SYS_TIME.
     - name: clock
       syscalls: ["@clock-set"]
       action: Errno
       argError: EPERM
 
+    # Denies @admin-host, @accounting and syslog.
+    #
     # Host name, process accounting, quotas and the kernel log belong to the
     # administrator. syslog is denied on its own because the rest of @sysinfo
-    # (uname, sysinfo) is harmless; the kernel log leaks kernel addresses and
-    # can be cleared. See @admin-host, @accounting, and syslog under calls in
-    # groups.yaml. EPERM, as without CAP_SYS_ADMIN, CAP_SYS_PACCT or
-    # CAP_SYSLOG.
+    # (uname, sysinfo) is harmless.
+    #
+    # Risk: acct can switch process accounting off or send it to another
+    # file, which removes the record of what ran, and quotactl can raise disk
+    # quotas so that one user fills a shared filesystem. A new host or domain
+    # name changes the name that every process in the UTS namespace reports
+    # and writes into its logs. The kernel log leaks kernel addresses, which
+    # undo address randomization, and with CAP_SYSLOG a process can clear it
+    # and the evidence in it.
+    #
+    # ATT&CK (mitigates): T1685 Disable or Modify Tools; T1685.006 Disable or
+    #   Modify Tools: Clear Linux or Mac System Logs; T1082 System Information
+    #   Discovery.
+    # CSF 2.0: PR.AA-05 Access permissions and least privilege (intersects
+    #   with); PR.PS-01 Configuration management (intersects with); PR.PS-04
+    #   Log records (intersects with).
+    # SP 800-53: AC-6 Least Privilege (intersects with); AU-9 Protection of
+    #   Audit Information (intersects with); AU-12 Audit Record Generation
+    #   (intersects with); CM-7 Least Functionality (subset of); SC-6 Resource
+    #   Availability (intersects with).
+    # D3FEND (implements): D3-SCF System Call Filtering.
+    #
+    # EPERM, as without CAP_SYS_ADMIN, CAP_SYS_PACCT or CAP_SYSLOG.
     - name: host-admin
       syscalls: ["@admin-host", "@accounting", syslog]
       action: Errno
       argError: EPERM
 
-    # Reading or writing another process's memory, comparing or copying its
-    # descriptors, and performance counters. A daemon is not a debugger;
-    # debugging and crash-dump tools need a policy without this rule. See
-    # @debug. EPERM, as when the ptrace access check fails.
+    # Denies @debug: reading or writing another process's memory, comparing
+    # or copying its descriptors, and performance counters.
+    #
+    # A daemon is not a debugger; debugging and crash-dump tools need a policy
+    # without this rule.
+    #
+    # Risk: ptrace, process_vm_readv and process_vm_writev read and rewrite
+    # the memory and registers of another process, which is how code is
+    # injected into it or its secrets are read. kcmp and pidfd_getfd compare
+    # or copy the descriptors of another process. perf_event_open gives access
+    # to performance counters, a side channel, and has had many privilege
+    # escalation bugs.
+    #
+    # ATT&CK (mitigates): T1055.008 Process Injection: Ptrace System Calls;
+    #   T1055 Process Injection; T1068 Exploitation for Privilege Escalation.
+    # CSF 2.0: PR.AA-05 Access permissions and least privilege (intersects
+    #   with); PR.DS-10 Data-in-use protection (intersects with).
+    # SP 800-53: AC-6(10) Prohibit Non-privileged Users from Executing
+    #   Privileged Functions (intersects with); CM-7 Least Functionality
+    #   (subset of); SC-39 Process Isolation (intersects with); SI-16 Memory
+    #   Protection (intersects with).
+    # D3FEND (implements): D3-SCF System Call Filtering; D3-KBPI Kernel-based
+    #   Process Isolation.
+    # CIS: Ubuntu Linux 24.04 LTS v2.0.0 1.5.3 and Red Hat Enterprise Linux 10
+    #   v1.0.1 1.5.7, both "Ensure kernel.yama.ptrace_scope is configured"
+    #   (intersects with).
+    #
+    # EPERM, as when the ptrace access check fails.
     - name: debugging
       syscalls: ["@debug"]
       action: Errno
       argError: EPERM
 
-    # Raw I/O ports, PCI configuration space, the x86 descriptor tables and
-    # vm86: hardware and CPU modes that no network daemon touches. See @raw-io
-    # and @cpu-emulation. EPERM, as iopl and ioperm return without
-    # CAP_SYS_RAWIO.
+    # Denies @raw-io and @cpu-emulation: raw I/O ports, PCI configuration
+    # space, the x86 descriptor tables and vm86.
+    #
+    # These are hardware and CPU modes that no network daemon touches.
+    #
+    # Risk: ioperm, iopl and the pciconfig calls give a process the I/O ports
+    # and the PCI configuration space, past every driver. With them it can
+    # reprogram devices or point their DMA at kernel memory, which amounts to
+    # control of the host. modify_ldt and vm86 reach the x86 segment and
+    # virtual 8086 code of the kernel, which few programs use and which has
+    # had privilege escalation bugs.
+    #
+    # ATT&CK (mitigates): T1068 Exploitation for Privilege Escalation.
+    # CSF 2.0: PR.AA-05 Access permissions and least privilege (intersects
+    #   with); PR.PS-01 Configuration management (intersects with); PR.PS-02
+    #   Software maintenance and removal (intersects with).
+    # SP 800-53: AC-6 Least Privilege (intersects with); CM-7 Least
+    #   Functionality (subset of).
+    # D3FEND (implements): D3-SCF System Call Filtering; D3-IOPR IO Port
+    #   Restriction; D3-PH Platform Hardening.
+    #
+    # EPERM, as iopl and ioperm return without CAP_SYS_RAWIO.
     - name: hardware
       syscalls: ["@raw-io", "@cpu-emulation"]
       action: Errno
       argError: EPERM
 
-    # Kernel interfaces with a record of privilege escalations or container
-    # escapes that a daemon does not need: eBPF, userfaultfd, the key rings,
-    # io_uring, open_by_handle_at (the Shocker escape), fanotify_init (watching
-    # a whole filesystem) and setns (joining another namespace). See @bpf,
-    # @userfaultfd, @keyring, @io-uring, and open_by_handle_at, fanotify_init
-    # and setns under calls in groups.yaml. name_to_handle_at and fanotify_mark
-    # stay allowed: without the two calls denied here they reach nothing.
+    # Denies @bpf, @userfaultfd, @keyring, @io-uring, open_by_handle_at,
+    # fanotify_init and setns.
+    #
+    # These kernel interfaces have a record of privilege escalations or
+    # container escapes, and a daemon does not need them. name_to_handle_at
+    # and fanotify_mark stay allowed: without the two calls denied here they
+    # reach nothing.
     #
     # @keyring is denied because the Docker and Podman default profiles deny
     # it, and the kernel key rings are not namespaced: a container shares the
@@ -109,14 +247,57 @@ spec:
     # does, and it has a long record of CVEs. The default profiles of Docker
     # and containers-common deny it too.
     #
+    # Risk: bpf loads programs that run in the kernel; the verifier is a large
+    # part of the kernel with a long record of privilege escalation bugs, and
+    # a loaded program can hide files, processes or traffic. userfaultfd lets
+    # a process hold the kernel in the middle of a copy from user memory,
+    # which exploits of kernel races use to win the race reliably. Keys are
+    # kept per user ID and session, not per container, so a process can reach
+    # keys that another container stored; keyctl also gave root through a
+    # reference counting bug (CVE-2016-0728). io_uring operations bypass the
+    # seccomp filter of the process. open_by_handle_at opens a file with no
+    # path lookup, so the mount namespace and a chroot do not limit it, which
+    # is how the 2014 Shocker exploit read the host's files from a Docker
+    # container. An fanotify group can watch every file access on a whole
+    # filesystem and stall the opens of other processes. setns joins a
+    # namespace of another process, a container's or the host's.
+    #
+    # ATT&CK (mitigates): T1068 Exploitation for Privilege Escalation; T1611
+    #   Escape to Host; T1014 Rootkit.
+    # CSF 2.0: PR.AA-05 Access permissions and least privilege (intersects
+    #   with); PR.DS-01 Data-at-rest protection (intersects with); PR.IR-01
+    #   Protection of networks and environments (intersects with); PR.PS-05
+    #   Prevention of unauthorized software (intersects with).
+    # SP 800-53: AC-3 Access Enforcement (intersects with); AC-6 Least
+    #   Privilege (intersects with); AC-6(10) Prohibit Non-privileged Users
+    #   from Executing Privileged Functions (intersects with); CM-7 Least
+    #   Functionality (subset of); SC-4 Information in Shared System Resources
+    #   (intersects with); SC-39 Process Isolation (intersects with); SI-7
+    #   Software, Firmware, and Information Integrity (intersects with).
+    # D3FEND (implements): D3-SCF System Call Filtering; D3-KBPI Kernel-based
+    #   Process Isolation; D3-PH Platform Hardening.
+    #
     # EPERM, as without the capability each call needs.
     - name: kernel-attack-surface
       syscalls: ["@bpf", "@userfaultfd", "@keyring", "@io-uring", open_by_handle_at, fanotify_init, setns]
       action: Errno
       argError: EPERM
 
-    # Calls that no current libc uses. Most are unimplemented and return
-    # ENOSYS anyway; the rest are attack surface with no user. See @obsolete.
+    # Denies @obsolete: calls that no current libc uses.
+    #
+    # Most are unimplemented and return ENOSYS anyway; the rest are attack
+    # surface with no user.
+    #
+    # Risk: calls kept for old binaries get little testing. Any of them that
+    # still has code behind it is kernel attack surface that no current
+    # program uses.
+    #
+    # ATT&CK (mitigates): T1068 Exploitation for Privilege Escalation.
+    # CSF 2.0: PR.PS-02 Software maintenance and removal (intersects with).
+    # SP 800-53: CM-7 Least Functionality (subset of).
+    # D3FEND (implements): D3-SCF System Call Filtering; D3-PH Platform
+    #   Hardening.
+    #
     # EPERM, like the other rules, so that the verdict does not depend on
     # which of them the kernel still implements.
     - name: obsolete
@@ -124,20 +305,36 @@ spec:
       action: Errno
       argError: EPERM
 
-    # socket(2): only the families a network daemon uses. glibc's getaddrinfo
-    # uses AF_NETLINK for AI_ADDRCONFIG. Everything else, AF_PACKET and the
-    # rarely used protocols with their record of kernel bugs included, is
-    # refused; see socket under calls in groups.yaml.
+    # Denies socket(2) for every address family but AF_UNIX, AF_INET, AF_INET6
+    # and AF_NETLINK.
+    #
+    # Those are the families a network daemon uses; glibc's getaddrinfo uses
+    # AF_NETLINK for AI_ADDRCONFIG. Everything else, AF_PACKET and the rarely
+    # used protocols with their record of kernel bugs included, is refused.
     #
     # AF_NETLINK stays unrestricted. The dangerous netlink families need
     # CAP_NET_ADMIN, which a daemon lacks and cannot gain because user
     # namespaces are blocked below, and systemd cannot express netlink
     # protocol limits, so the systemd output could not carry such a rule.
     #
-    # EAFNOSUPPORT is what the
-    # kernel returns for a family it was built without, so a caller handles it
-    # as a missing feature and moves on, where EPERM could read as a
-    # permission problem worth retrying or reporting.
+    # Risk: each address family is its own protocol code in the kernel.
+    # Families a daemon does not use, such as AF_PACKET, AF_ALG, AF_VSOCK and
+    # old radio and telephony protocols, have had privilege escalation bugs,
+    # and AF_PACKET with CAP_NET_RAW reads and forges the traffic of the
+    # host's interfaces.
+    #
+    # ATT&CK (mitigates): T1068 Exploitation for Privilege Escalation; T1040
+    #   Network Sniffing.
+    # CSF 2.0: PR.AA-05 Access permissions and least privilege (intersects
+    #   with); PR.IR-01 Protection of networks and environments (intersects
+    #   with).
+    # SP 800-53: CM-7 Least Functionality (subset of); SC-7 Boundary
+    #   Protection (intersects with).
+    # D3FEND (implements): D3-SCF System Call Filtering.
+    #
+    # EAFNOSUPPORT is what the kernel returns for a family it was built
+    # without, so a caller handles it as a missing feature and moves on, where
+    # EPERM could read as a permission problem worth retrying or reporting.
     - name: address-families
       syscalls: [socket]
       matchArgs:
@@ -149,10 +346,28 @@ spec:
       argError: EAFNOSUPPORT
       architectures: [x86_64, x32, aarch64, arm, riscv64]
 
-    # No new namespaces: clone and unshare with any CLONE_NEW* flag fail. A
-    # new user namespace opens kernel code that is otherwise root only; see
-    # @namespace, and clone and unshare under calls in groups.yaml. setns is
-    # denied outright above. EPERM, as without CAP_SYS_ADMIN.
+    # Denies clone and unshare with any CLONE_NEW* flag: no new namespaces.
+    #
+    # A daemon runs in the namespaces it was started in. setns is denied
+    # outright above.
+    #
+    # Risk: a new user namespace gives an unprivileged process every
+    # capability inside it, and with them kernel code that is otherwise root
+    # only, such as netfilter and filesystem mounts; many privilege
+    # escalations start there.
+    #
+    # ATT&CK (mitigates): T1611 Escape to Host; T1068 Exploitation for
+    #   Privilege Escalation.
+    # CSF 2.0: PR.AA-05 Access permissions and least privilege (intersects
+    #   with); PR.IR-01 Protection of networks and environments (intersects
+    #   with).
+    # SP 800-53: AC-6(10) Prohibit Non-privileged Users from Executing
+    #   Privileged Functions (intersects with); CM-7 Least Functionality
+    #   (subset of); SC-39 Process Isolation (intersects with).
+    # D3FEND (implements): D3-SCF System Call Filtering; D3-KBPI Kernel-based
+    #   Process Isolation.
+    #
+    # EPERM, as without CAP_SYS_ADMIN.
     - name: new-namespaces
       syscalls: [clone, unshare]
       matchArgs:
@@ -162,22 +377,50 @@ spec:
       action: Errno
       argError: EPERM
 
+    # Denies clone3.
+    #
     # The flags of clone3 are in a structure in memory that a filter cannot
-    # read, so the rule above cannot test them. clone3 fails with ENOSYS, the
-    # errno of a kernel that predates the call: glibc, musl and Go then fall
-    # back to clone, which the rule above filters. With EPERM they would
-    # report the error and not retry. See clone3 under calls in groups.yaml.
+    # read, so the rule above cannot test them. A filter that allows clone3
+    # allows new namespaces.
+    #
+    # Risk: the same as for new-namespaces, which this rule keeps from being
+    # bypassed through the newer call.
+    #
+    # ATT&CK (mitigates): T1611 Escape to Host; T1068 Exploitation for
+    #   Privilege Escalation.
+    # CSF 2.0: PR.AA-05 Access permissions and least privilege (intersects
+    #   with); PR.IR-01 Protection of networks and environments (intersects
+    #   with).
+    # SP 800-53: AC-6(10) Prohibit Non-privileged Users from Executing
+    #   Privileged Functions (intersects with); CM-7 Least Functionality
+    #   (subset of); SC-39 Process Isolation (intersects with).
+    # D3FEND (implements): D3-SCF System Call Filtering; D3-KBPI Kernel-based
+    #   Process Isolation.
+    #
+    # ENOSYS, the errno of a kernel that predates the call: glibc, musl and Go
+    # then fall back to clone, which the rule above filters. With EPERM they
+    # would report the error and not retry.
     - name: clone3-fallback
       syscalls: [clone3]
       action: Errno
       argError: ENOSYS
 
-    # personality(2): every persona but the default fails, which is what
-    # systemd's LockPersonality= does. ADDR_NO_RANDOMIZE and READ_IMPLIES_EXEC
-    # weaken the exploit mitigations of the programs the process runs, and a
-    # daemon has no use for a legacy execution domain. See @personality, and
-    # personality under calls in groups.yaml. EPERM, as for the other denied
-    # calls.
+    # Denies personality(2) for every persona but the default, which is what
+    # systemd's LockPersonality= does.
+    #
+    # A daemon has no use for a legacy execution domain.
+    #
+    # Risk: ADDR_NO_RANDOMIZE turns address space randomization off, and
+    # READ_IMPLIES_EXEC makes readable memory executable. A process that sets
+    # them weakens the exploit mitigations of every program it runs.
+    #
+    # CSF 2.0: PR.PS-01 Configuration management (intersects with).
+    # SP 800-53: SI-16 Memory Protection (intersects with).
+    # D3FEND (implements): D3-SCF System Call Filtering.
+    # CIS: Red Hat Enterprise Linux 10 v1.0.1 1.5.8 "Ensure
+    #   kernel.randomize_va_space is configured" (intersects with).
+    #
+    # EPERM, as for the other denied calls.
     - name: lock-personality
       syscalls: [personality]
       matchArgs:

@@ -9,6 +9,24 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Threat documentation for the built-in baselines (`seccomp/policy`). The
+  groups that a baseline denies or restricts (accounting, admin-host, bpf,
+  clock-set, cpu-emulation, debug, handle, io-uring, keyring, module, mount,
+  namespace, numa, obsolete, personality, raw-io, reboot, socket, swap and
+  userfaultfd) have new fields in `groups.yaml`: `risk`, `attack` (MITRE ATT&CK
+  technique IDs), `nist` (NIST CSF 2.0 subcategory IDs) and `cis` (CIS Benchmark
+  recommendations). A new `calls` section documents the calls a baseline names
+  outside a group (`clone`, `clone3`, `fanotify_init`, `open_by_handle_at`,
+  `personality`, `setns`, `socket`, `syslog` and `unshare`), and a `references`
+  section holds the title of every ID. The loader checks the shape of each ID
+  and that it has a title. `GroupInfo` gains an embedded `Threat`, and
+  `DocumentedSyscalls` returns the calls. Each rule of internet-facing-daemon has
+  a comment with its reason and its errno. `docs/baselines.md` is generated from
+  both files, and tests fail when the page is stale or when a baseline denies a
+  group or call without a risk and an ATT&CK or CSF reference. No group changed
+  members and the baseline denies the same calls with the same errnos; the
+  rationales of @accounting, @chown, @cpu-emulation, @fd, @obsolete and @raw-io
+  were reworded without changing their meaning.
 - `matchArgs` in the policy language (`seccomp/policy`): conditions on the
   arguments of a call, ANDed, with the operators `Equal`, `NotEqual`,
   `GreaterThan`, `LessThan`, `GreaterEqual`, `LessEqual`, `InRange`,

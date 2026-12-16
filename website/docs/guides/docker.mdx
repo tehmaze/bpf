@@ -98,8 +98,7 @@ The daemon applies a profile to every container that does not pass
 ```
 
 or start the daemon with `dockerd --seccomp-profile /etc/docker/seccomp/web.json`,
-then restart the daemon. This was not run for this guide: it changes the
-configuration of the daemon, which affects every container on the host. A
+then restart the daemon. The setting applies to every container on the host. A
 daemon default holds one profile for every workload, so a profile written for
 one service restricts the others. Prefer a profile per container, and use the
 default only for a baseline such as `internet-facing-daemon` that every

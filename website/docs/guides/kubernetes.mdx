@@ -14,9 +14,13 @@ Kubernetes reads a seccomp profile for a pod from a file on the node. This guide
 compiles a policy to that file, shows how to put it on every node and reference
 it from a pod, and lists what `bpf-seccomp` does not do for Kubernetes.
 
-No cluster was available while this guide was written. The profile is checked
-with an OCI runtime in Docker, and the manifests were only parsed, not applied.
-Each step says which.
+:::note
+
+The project's tests do not run a Kubernetes cluster. The profile in this guide
+is checked with runc under Docker, and the manifests are checked for syntax
+only.
+
+:::
 
 ## Before you begin
 
@@ -42,9 +46,9 @@ does not compile with `-to oci` for several architectures (the fourth
 transcript command). Compile it for one architecture with `-arch`, and write one
 file per architecture the cluster has.
 
-`-to docker` accepts such a policy, but this guide does not use it for
-Kubernetes. Whether the runtime behind the kubelet reads the Docker dialect of
-the format, with its `excludes` entries, was not verified here.
+`-to docker` accepts such a policy, but its `excludes` entries are a Docker
+extension of the format, and the project does not test that the runtimes behind
+the kubelet read them. Use OCI JSON for Kubernetes.
 
 SP2005, the warning about `badArchAction`, applies to OCI output as it does to
 Docker output: the format can only say `KillThread`, so there is nothing to change.
@@ -160,7 +164,7 @@ says. It does not show that the kubelet finds the file, which only a cluster doe
 
 ### Check the pod in the cluster
 
-These commands were not run, because there is no cluster:
+Run these against the cluster:
 
 ```console
 $ kubectl apply -f pod.yml
@@ -177,9 +181,9 @@ start, `kubectl describe pod app` shows the events.
 ### Check the manifests
 
 `kubectl apply --dry-run=client` needs the API server to discover kinds, so it
-fails offline (`failed to download openapi` or `unable to recognize`). The
-manifests above were only parsed, with `kubectl annotate --local -f FILE
--o yaml`. That finds syntax errors and nothing else. Run `kubectl apply
+fails offline (`failed to download openapi` or `unable to recognize`).
+Without a cluster, `kubectl annotate --local -f FILE -o yaml` parses a
+manifest, which finds syntax errors and nothing else. Run `kubectl apply
 --dry-run=server -f FILE` against a cluster before the first rollout.
 
 ## Maintaining it
@@ -217,11 +221,8 @@ What is missing today:
   `internet-facing-daemon` baseline has such rules.
 - `MarshalSPO` fails for the same policies, because the resource has no
   per-architecture rules either, and for rules it cannot say (see above).
-- Whether the Docker dialect (`-to docker`) works as a `Localhost` profile in
-  containerd or CRI-O was not verified, so this guide does not use it.
-- Nothing was run against a cluster. The `kubectl` verification commands, the
-  DaemonSet and the Pod were not applied, and `kubectl apply --dry-run=client`
-  does not work offline.
+- The Docker dialect (`-to docker`) is not tested as a `Localhost` profile in
+  containerd or CRI-O, so this guide uses OCI JSON.
 - The repository's tests run no Kubernetes workload. They cover the Docker and
   systemd runtimes.
 - There is no command to compare a `SeccompProfile` from a cluster with a policy.

@@ -56,9 +56,9 @@ const optDone = 0x600df00d
 // calls, seven u64 each.
 //
 // Many filters deny calls the Go runtime makes, so after the filter is in
-// place the thread makes no call but the ones under test: the results go
-// through the shared mapping, and the parent kills the child once optDone
-// is there, should exit_group be denied too.
+// place the thread runs only optProbe: the results go through the shared
+// mapping, and the parent kills the child once optDone is there, should
+// exit_group be denied too.
 func optChild() int {
 	data, err := io.ReadAll(os.Stdin)
 	if err != nil || len(data) < 4 {
@@ -98,19 +98,40 @@ func optChild() int {
 		fmt.Fprintln(os.Stderr, "no_new_privs:", e)
 		return 2
 	}
-	if _, _, e := unix.RawSyscall(unix.SYS_SECCOMP, unix.SECCOMP_SET_MODE_FILTER, 0, uintptr(unsafe.Pointer(&prog))); e != 0 {
-		fmt.Fprintln(os.Stderr, "seccomp:", e)
-		return 2
+	e := optProbe(&prog, calls, out)
+	fmt.Fprintln(os.Stderr, "seccomp:", e)
+	return 2
+}
+
+// optProbe installs prog on the calling thread, makes the calls, stores
+// their errnos in out followed by optDone, and exits the process. It
+// returns only if the filter cannot be installed.
+//
+// Once the filter is in place, the thread must not run any Go code that
+// can enter the scheduler: the filter may deny the runtime's own futex
+// calls, and the runtime throws when one fails. So the function is nosplit,
+// which leaves out the stack check where a pending preemption request would
+// reschedule it, and norace and nocheckptr, which leave out the calls that
+// -race adds. It calls only the raw system call stubs, which are nosplit
+// too. If exit_group is denied it spins until the parent, which has seen
+// optDone, kills it.
+//
+//go:nosplit
+//go:norace
+//go:nocheckptr
+func optProbe(prog *unix.SockFprog, calls []optCall, out []uint32) syscall.Errno {
+	if _, _, e := unix.RawSyscall(unix.SYS_SECCOMP, unix.SECCOMP_SET_MODE_FILTER, 0, uintptr(unsafe.Pointer(prog))); e != 0 {
+		return e
 	}
-	for i, c := range calls {
-		a := c.args
-		_, _, e := unix.RawSyscall6(uintptr(c.nr), uintptr(a[0]), uintptr(a[1]), uintptr(a[2]), uintptr(a[3]), uintptr(a[4]), uintptr(a[5]))
+	for i := range calls {
+		c := &calls[i]
+		_, _, e := unix.RawSyscall6(uintptr(c.nr), uintptr(c.args[0]), uintptr(c.args[1]), uintptr(c.args[2]), uintptr(c.args[3]), uintptr(c.args[4]), uintptr(c.args[5]))
 		out[i] = uint32(e)
 	}
 	out[len(calls)] = optDone
-	_, _, _ = unix.RawSyscall(unix.SYS_EXIT_GROUP, 0, 0, 0)
-	// Denied: wait to be killed; the results are in already.
-	select {}
+	for {
+		_, _, _ = unix.RawSyscall(unix.SYS_EXIT_GROUP, 0, 0, 0)
+	}
 }
 
 // errnosUnderFilter runs calls in a child under prog and returns their

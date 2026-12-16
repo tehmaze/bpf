@@ -17,10 +17,49 @@ import (
 
 // workloadEnv is what a workload script gets (see wlManifest).
 type workloadEnv struct {
-	mode   string
-	ports  []string
-	exec   string
-	reload string
+	mode     string
+	builtin  string
+	filtered bool
+	ports    []string
+	ssh      string
+	exec     string
+	reload   string
+}
+
+// sshAddress returns the published address of the manifest's SSH port, or "".
+func sshAddress(m *wlManifest, ports []int, published []string) string {
+	for i, p := range ports {
+		if p == m.SSH && i < len(published) {
+			return published[i]
+		}
+	}
+
+	return ""
+}
+
+// buildWorkloadPrograms builds the manifest's Go programs for the container's
+// architecture and returns the host paths, in the order of m.Build.
+func buildWorkloadPrograms(t *testing.T, m *wlManifest, goarch string) []string {
+	t.Helper()
+
+	dir := t.TempDir()
+
+	var out []string
+
+	for i, b := range m.Build {
+		bin := filepath.Join(dir, strconv.Itoa(i)+"-"+filepath.Base(b.Dst))
+
+		cmd := exec.Command("go", "build", "-o", bin, "./"+b.Pkg)
+		cmd.Env = append(os.Environ(), "CGO_ENABLED=0", "GOOS=linux", "GOARCH="+goarch)
+
+		if res, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("building %s: %v\n%s", b.Pkg, err, res)
+		}
+
+		out = append(out, bin)
+	}
+
+	return out
 }
 
 // runScript runs the workload's script on the host.
@@ -33,6 +72,8 @@ func runScript(t *testing.T, m *wlManifest, env workloadEnv) {
 	cmd := exec.CommandContext(ctx, "sh", filepath.Join(m.dir, m.Script))
 	cmd.Env = append(os.Environ(),
 		"WORKLOAD_MODE="+env.mode,
+		"WORKLOAD_BUILTIN="+env.builtin,
+		"WORKLOAD_FILTERED="+map[bool]string{false: "0", true: "1"}[env.filtered],
 		"WORKLOAD_EXEC="+env.exec,
 		"WORKLOAD_RELOAD="+env.reload,
 	)
@@ -43,6 +84,10 @@ func runScript(t *testing.T, m *wlManifest, env workloadEnv) {
 
 	if len(env.ports) > 1 {
 		cmd.Env = append(cmd.Env, "WORKLOAD_HTTPS="+env.ports[1])
+	}
+
+	if env.ssh != "" {
+		cmd.Env = append(cmd.Env, "WORKLOAD_SSH="+env.ssh)
 	}
 
 	out, err := cmd.CombinedOutput()
@@ -109,9 +154,21 @@ func TestDockerWorkloads(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			// Pull first: docker run -d prints the pull progress before the
-			// container ID, and the ID is read from its output.
-			docker2(t, "pull", "--quiet", m.Docker.Image)
+			image := m.Docker.Image
+
+			if m.Docker.Dockerfile != "" {
+				// An image of the suite: build it, with the context in the
+				// Dockerfile's directory.
+				df := filepath.Join(m.dir, m.Docker.Dockerfile)
+				image = "wl-" + m.Builtin
+				docker2(t, "build", "-q", "-f", df, "-t", image, filepath.Dir(df))
+			} else {
+				// Pull first: docker run -d prints the pull progress before
+				// the container ID, and the ID is read from its output.
+				docker2(t, "pull", "--quiet", image)
+			}
+
+			built := buildWorkloadPrograms(t, m, dockerHostArch(t))
 
 			for _, run := range []struct{ name, profile, seccomp string }{
 				{"control", "unconfined", "0"},
@@ -137,10 +194,18 @@ func TestDockerWorkloads(t *testing.T) {
 						args = append(args, "-v", abs+":"+f.Dst+":ro")
 					}
 
-					args = append(append(args, m.Docker.Image), m.Docker.Command...)
+					for _, c := range m.Docker.Caps {
+						args = append(args, "--cap-add", c)
+					}
+
+					args = append(append(args, image), m.Docker.Command...)
 
 					id := docker2(t, args...)
 					t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", id).Run() })
+
+					for i, b := range m.Build {
+						docker2(t, "cp", built[i], id+":"+b.Dst)
+					}
 
 					// The kernel says whether the filter is in force: the
 					// Seccomp line of the container's init.
@@ -155,10 +220,13 @@ func TestDockerWorkloads(t *testing.T) {
 					}
 
 					runScript(t, m, workloadEnv{
-						mode:   "docker",
-						ports:  ports,
-						exec:   "docker exec " + id,
-						reload: "docker kill --signal " + m.Docker.Reload + " " + id,
+						mode:     "docker",
+						builtin:  m.Builtin,
+						filtered: run.seccomp == "2",
+						ports:    ports,
+						ssh:      sshAddress(m, m.Docker.Ports, ports),
+						exec:     "docker exec " + id,
+						reload:   "docker kill --signal " + m.Docker.Reload + " " + id,
 					})
 
 					if logs := docker2(t, "logs", id); strings.Contains(logs, "emerg") || strings.Contains(logs, "[alert]") {
@@ -168,6 +236,15 @@ func TestDockerWorkloads(t *testing.T) {
 			}
 		})
 	}
+}
+
+// unit returns the unit of the service on a distro of the package family.
+func (s *wlSystemd) unit(family string) string {
+	if u, ok := s.Units[family]; ok {
+		return u
+	}
+
+	return s.Unit
 }
 
 // oracleRow is a row of the systemd oracle's releases.tsv.
@@ -244,13 +321,13 @@ func TestSystemdWorkloads(t *testing.T) {
 			t.Run(m.Builtin+"/"+name, func(t *testing.T) {
 				t.Parallel()
 
-				runSystemdWorkload(t, m, row, machine)
+				runSystemdWorkload(t, m, row, machine, goarch)
 			})
 		}
 	}
 }
 
-func runSystemdWorkload(t *testing.T, m *wlManifest, row oracleRow, machine string) {
+func runSystemdWorkload(t *testing.T, m *wlManifest, row oracleRow, machine, goarch string) {
 	c := compileCase(t, "", m.Builtin, Target{Architectures: []string{machine}, Systemd: strconv.Itoa(row.release)})
 
 	dropin, diags, err := c.Systemd(SystemdOptions{})
@@ -295,9 +372,14 @@ func runSystemdWorkload(t *testing.T, m *wlManifest, row oracleRow, machine stri
 		in(append([]string{"dnf", "-y", "-q", "install"}, m.Systemd.Packages["dnf"]...)...)
 	}
 
-	unit := m.Systemd.Unit
+	unit := m.Systemd.unit(row.family)
 
 	in("systemctl", "stop", unit)
+
+	built := buildWorkloadPrograms(t, m, goarch)
+	for i, b := range m.Build {
+		docker2(t, "cp", built[i], id+":"+b.Dst)
+	}
 
 	for _, f := range m.Files {
 		in("mkdir", "-p", filepath.Dir(f.Dst))
@@ -342,10 +424,13 @@ func runSystemdWorkload(t *testing.T, m *wlManifest, row oracleRow, machine stri
 		}
 
 		runScript(t, m, workloadEnv{
-			mode:   "systemd",
-			ports:  ports,
-			exec:   "docker exec " + id,
-			reload: "docker exec " + id + " systemctl reload " + unit,
+			mode:     "systemd",
+			builtin:  m.Builtin,
+			filtered: run.seccomp == "2",
+			ports:    ports,
+			ssh:      sshAddress(m, m.Systemd.Ports, ports),
+			exec:     "docker exec " + id,
+			reload:   "docker exec " + id + " systemctl reload " + unit,
 		})
 
 		in("systemctl", "stop", unit)

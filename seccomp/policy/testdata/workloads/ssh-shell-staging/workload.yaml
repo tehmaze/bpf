@@ -1,0 +1,31 @@
+builtin: ssh-shell-staging
+description: A login with a key, an interactive shell, sudo, su, passwd, strace, gdb and perf work under the staging baseline, and the bpf call is refused.
+script: ../../ssh-shell/run.sh
+
+# The script generates a test-only key for the run and creates two test-only
+# users in the container.
+# The helper is the bpf call of the baseline's test: refused here, so it loads
+# nothing. No capability is added in the container, so in Docker the kernel
+# would refuse it too; the systemd containers are privileged, and there the
+# refusal is the baseline's.
+build:
+  - {pkg: testdata/ssh-shell/bpfload, dst: /usr/local/bin/bpfload}
+
+# WORKLOAD_SSH is the published address of the container's port 22.
+ssh: 22
+
+docker:
+  dockerfile: ../../ssh-shell/Dockerfile
+  command: [/usr/sbin/sshd, -D, -e]
+  ports: [22]
+
+# The distro's own sshd under the distro's own systemd, with the baseline as a
+# drop-in of the unit. Debian calls the unit ssh.service, Fedora sshd.service.
+# The rows are those of seccomp/testdata/systemd/oracle/releases.tsv.
+systemd:
+  rows: [v252-debian12, v258-fedora43]
+  packages:
+    apt: [openssh-server, sudo, procps, vim, tar, gzip, curl, python3, passwd, util-linux, strace, gdb, linux-perf]
+    dnf: [openssh-server, sudo, procps-ng, vim-enhanced, tar, gzip, python3, passwd, util-linux, shadow-utils, cracklib-dicts, strace, gdb, perf]
+  units: {apt: ssh.service, dnf: sshd.service}
+  ports: [22]

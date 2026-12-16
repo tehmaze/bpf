@@ -504,16 +504,32 @@ The real-command tests need Docker and the network, so they sit behind the
   and their control is what makes them meaningful.
 - `seccomp/policy/testdata/workloads/<builtin>/` holds a real workload of each
   baseline: `workload.yaml`, a script and the files it needs. The script runs on
-  the host with `WORKLOAD_MODE` (`docker` or `systemd`), `WORKLOAD_HTTP` and
-  `WORKLOAD_HTTPS` (the published addresses), `WORKLOAD_EXEC` (a prefix that runs
-  a program inside the workload) and `WORKLOAD_RELOAD` (a command that reloads
-  the service). `TestDockerWorkloads` runs it against the container under the
-  whole compiled baseline, and `TestSystemdWorkloads` runs it against the
-  distro's own nginx as a unit of the oracle's systemd containers
-  (`seccomp/testdata/systemd/oracle`) with the baseline as a drop-in. Both run a
-  control first and read `Seccomp:` from `/proc` to confirm that the filter is in
-  force. The nginx workload serves a page over HTTP and TLS, writes its logs and
-  reloads on `HUP`.
+  the host with `WORKLOAD_MODE` (`docker` or `systemd`), `WORKLOAD_BUILTIN` (the
+  baseline), `WORKLOAD_FILTERED` (`0` in the control, `1` in the filtered run),
+  `WORKLOAD_HTTP` and `WORKLOAD_HTTPS` (the published addresses), `WORKLOAD_SSH`
+  (the published address of the port that the manifest's `ssh` names),
+  `WORKLOAD_EXEC` (a prefix that runs a program inside the workload) and
+  `WORKLOAD_RELOAD` (a command that reloads the service). `TestDockerWorkloads`
+  runs it against the container under the whole compiled baseline, and
+  `TestSystemdWorkloads` runs it against the distro's own service as a unit of
+  the oracle's systemd containers (`seccomp/testdata/systemd/oracle`) with the
+  baseline as a drop-in. Both run a control first and read `Seccomp:` from
+  `/proc` to confirm that the filter is in force. The manifest names a pinned
+  `image`, or a `dockerfile` whose `FROM` lines are pinned the same way, and may
+  add capabilities with `caps` for one suite. `systemd.units` gives the unit per
+  package family when the distros name it differently, and `build` lists Go
+  programs of the module that the test builds for the container's architecture
+  and copies in. A script may be shared by suites: the manifest's `script` is a
+  path relative to the suite directory. The nginx workload serves a page over
+  HTTP and TLS, writes its logs and reloads on `HUP`. The three `ssh-shell`
+  workloads log in to the distro's sshd with a key made for the run, as an
+  unprivileged user with passwordless sudo, and work as an administrator does:
+  an interactive shell on a pty (`ls`, `ps`, `top`, `vi`, `tar` and `curl` to a
+  local server), `sudo -i`, `su` and `passwd` with their passwords, and the
+  `Seccomp:` line of the login shell, `sudo -i` and `su`, and its `NoNewPrivs:`. Staging and development
+  add `strace`, `gdb` and `perf`, and development loads one trivial eBPF
+  program; production and staging check that `strace` and the `bpf` call fail
+  with a permission error.
 
 `TestGroupTestsCoverage`, an ordinary test, enforces that each group has at
 least one `blocks` entry, that each baseline has a workload suite, and that the

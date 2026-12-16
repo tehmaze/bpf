@@ -63,7 +63,9 @@ want | while read -r t f r; do
 	[ -s "$out" ] || [ -e "$out.missing" ] && continue
 	echo "$t $f $r"
 done >"$CACHE/.todo" || true
-# Six at once: more and the host starts refusing.
+# Six at once: more and the host starts refusing. GNU xargs runs the command
+# once even with no input, so an empty list (everything cached) skips it.
+if [ -s "$CACHE/.todo" ]; then
 xargs -P 6 -L 1 sh -c '
 	out="'"$CACHE"'/$0/$1"
 	mkdir -p "$(dirname "$out")"
@@ -73,6 +75,7 @@ xargs -P 6 -L 1 sh -c '
 	elif [ "$code" = 404 ] && [ "$2" = 0 ]; then rm -f "$out.part"; : >"$out.missing"
 	else rm -f "$out.part"; echo "fetch $0 $1: HTTP $code" >&2; exit 1; fi
 ' <"$CACHE/.todo"
+fi
 rm -f "$CACHE/.todo"
 
 cd "$HERE"

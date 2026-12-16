@@ -333,7 +333,8 @@ output to the same verdicts on all six architectures, argument values included
 (`go generate -tags fixtures` refreshes it). The constants agree with the tables
 of package `syscall`, which come from another pipeline, and with the kernel of
 a virtual machine (`make loadcheck`), where a deny rule on a socket family is
-tried against `socket(0x100000001, ...)`. X./seccomp/policy` runs `nginx:stable` under the compiled baseline.
+tried against `socket(0x100000001, ...)`. The workload tests below run nginx
+under the compiled baseline.
 
 The systemd output is checked against real systemd. For each pinned release the
 baseline drop-in is in `seccomp/policy/testdata/systemd/<distro>/`, for x86_64
@@ -352,8 +353,8 @@ against the models only.
 
 ## Tests of the built-in groups and baselines
 
-Every built-in group and baseline is tested for two things: that it blocks what
-it names, and that it leaves ordinary use working.
+Each built-in group and baseline has tests that it blocks what it names and
+that ordinary use keeps working.
 
 The verdict tests (`TestGroupVerdicts`, `TestGroupAnchors`,
 `TestInternetFacingDaemonArgs`) run on every push and need nothing but
@@ -373,8 +374,8 @@ The real-command tests need Docker and the network, so they sit behind the
   (commands that must fail under a policy that denies only that group) and
   `allows` (ordinary commands that must keep working under the same policy). The
   commands run in pinned images (by digest) with the profile written as Docker
-  seccomp JSON (`docker run --security-opt seccomp=FILE`). The data is kept out
-  of `groups.yaml` and out of the language on purpose.
+  seccomp JSON (`docker run --security-opt seccomp=FILE`). The test data lives
+  here, not in `groups.yaml` or the policy language.
 - Every `blocks` entry also runs without the filter, with the same capabilities,
   as a control. The control must succeed or fail with a different error;
   otherwise the block would prove nothing, as a `mount` without `CAP_SYS_ADMIN`
@@ -402,6 +403,6 @@ least one `blocks` entry, that each baseline has a workload suite, and that the
 data names no unknown group.
 
 In CI the job `builtin-tests` runs the real-command tests when `groups.yaml`, a
-baseline, `grouptests.yaml` or a workload changed. It always starts and ends
-at once when nothing changed. The weekly loadcheck workflow runs them
+baseline, `grouptests.yaml` or a workload changed. It always starts, and finishes
+at once when none of them changed. The weekly loadcheck workflow runs them
 regardless.

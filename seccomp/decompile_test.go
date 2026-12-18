@@ -218,3 +218,36 @@ func TestDecompileErrorType(t *testing.T) {
 		t.Errorf("text %q, want %q", err, want)
 	}
 }
+
+func TestDecompileSocketcallRuleStricterThanSubcall(t *testing.T) {
+	p := &Policy{
+		DefaultAction: ActKillProcess, BadArchAction: ActKillProcess,
+		Arches: []Arch{ArchI386},
+		Rules: []Rule{
+			{Syscall: "socketcall", Action: ActKillProcess},
+			{Syscall: "socket", Action: ActAllow},
+		},
+	}
+	prog, err := p.Compile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sc, _ := ArchI386.Syscall("socketcall")
+	d := &Data{NR: int32(sc), Arch: uint32(ArchI386)}
+	d.Args[0] = 1
+	want := runProg(t, prog, binary.LittleEndian, d)
+	got, err := Decompile(prog)
+	if err != nil {
+		if !errors.Is(err, ErrNotRepresentable) {
+			t.Fatal(err)
+		}
+		return
+	}
+	re, err := got.Compile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if have := runProg(t, re, binary.LittleEndian, d); have != want {
+		t.Errorf("socketcall(SYS_SOCKET): original %v, decompiled and recompiled %v", want, have)
+	}
+}

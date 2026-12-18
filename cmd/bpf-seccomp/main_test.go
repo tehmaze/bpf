@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -297,7 +298,7 @@ func TestCompileSystemd(t *testing.T) {
 		t.Errorf("systemd 245 without groups and reset:\n%s", old)
 	}
 
-	if code, out, _ := exec(t, "", "compile", "-to", "systemd", "-systemd", "253", "-builtin", "internet-facing-daemon"); code != exitError || !strings.Contains(out, "SP1026") {
+	if code, out, _ := exec(t, "", "compile", "-to", "systemd", "-systemd", "244", "-builtin", "internet-facing-daemon"); code != exitError || !strings.Contains(out, "SP1026") {
 		t.Errorf("unpinned release: %d %q", code, out)
 	}
 
@@ -589,5 +590,127 @@ spec:
 
 	if code, _, errs := exec(t, "", "compile", "-to", "oci", "-spo-base", "x", path); code != exitUsage || !strings.Contains(errs, "only") {
 		t.Errorf("-spo-base with oci: %d %q", code, errs)
+	}
+}
+
+// dropIn drops the comment lines, which name the build or the listing.
+func dropIn(s string) string {
+	var keep []string
+
+	for _, l := range strings.Split(s, "\n") {
+		if !strings.HasPrefix(l, "#") {
+			keep = append(keep, l)
+		}
+	}
+
+	return strings.Join(keep, "\n")
+}
+
+func TestCompileSystemdGroups(t *testing.T) {
+	const listing = "../../seccomp/testdata/systemd/v252-almalinux9/x86_64/syscall-filter.txt"
+
+	base := []string{"compile", "-to", "systemd", "-arch", "x86_64", "-groups", "-builtin", "internet-facing-daemon"}
+
+	code, viaBuild, errs := exec(t, "", append(base, "-systemd-build", "el9")...)
+	if code != exitOK {
+		t.Fatalf("-systemd-build: exit %d: %s", code, errs)
+	}
+
+	// Without -systemd the release is the newest that has the build.
+	if !strings.Contains(viaBuild, "systemd 252 (el9) on x86_64") {
+		t.Errorf("-systemd-build header:\n%s", viaBuild)
+	}
+
+	code, viaFile, errs := exec(t, "", append(base, "-systemd", "252", "-systemd-groups", listing)...)
+	if code != exitOK {
+		t.Fatalf("-systemd-groups: exit %d: %s", code, errs)
+	}
+
+	if !strings.Contains(viaFile, "systemd 252 (groups of the host) on x86_64") {
+		t.Errorf("-systemd-groups header:\n%s", viaFile)
+	}
+
+	if dropIn(viaBuild) != dropIn(viaFile) {
+		t.Errorf("the el9 listing and -systemd-build el9 differ:\n%s\n---\n%s", viaFile, viaBuild)
+	}
+
+	if !strings.Contains(viaFile, "@") {
+		t.Errorf("-groups wrote no group:\n%s", viaFile)
+	}
+
+	// The listing of a host stands in for the release without a table of its own.
+	if code, _, errs := exec(t, "", append(base, "-systemd", "255", "-systemd-groups", "../../seccomp/testdata/systemd/v255-ubuntu2404/x86_64/syscall-filter.txt")...); code != exitOK {
+		t.Errorf("ubuntu listing: exit %d: %s", code, errs)
+	}
+
+	// "host" asks the systemd of this machine; the note about the built-in
+	// groups is for a compile that names no groups.
+	raw, err := os.ReadFile(listing)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	analyze := systemdAnalyze
+
+	t.Cleanup(func() { systemdAnalyze = analyze })
+
+	systemdAnalyze = func() ([]byte, error) { return raw, nil }
+
+	code, viaHost, errs := exec(t, "", append(base, "-systemd", "252", "-systemd-groups", "host")...)
+	if code != exitOK {
+		t.Fatalf("-systemd-groups host: exit %d: %s", code, errs)
+	}
+
+	if dropIn(viaHost) != dropIn(viaFile) {
+		t.Errorf("-systemd-groups host and the file differ:\n%s\n---\n%s", viaHost, viaFile)
+	}
+
+	if strings.Contains(errs, "built-in systemd groups") {
+		t.Errorf("note with -systemd-groups host:\n%s", errs)
+	}
+
+	systemdAnalyze = func() ([]byte, error) { return nil, errors.New("no systemd-analyze") }
+
+	if code, _, errs := exec(t, "", append(base, "-systemd-groups", "host")...); code == exitOK || !strings.Contains(errs, "no systemd-analyze") {
+		t.Errorf("-systemd-groups host without systemd: exit %d: %s", code, errs)
+	}
+
+	if _, _, errs := exec(t, "", append(base, "-systemd", "252")...); !strings.Contains(errs, "built-in systemd groups") {
+		t.Errorf("no note without -systemd-groups:\n%s", errs)
+	}
+
+	if _, _, errs := exec(t, "", append(base, "-systemd-build", "el9")...); strings.Contains(errs, "built-in systemd groups") {
+		t.Errorf("note with -systemd-build:\n%s", errs)
+	}
+
+	empty := write(t, "empty.txt", "# nothing\n")
+	noKnown := write(t, "small.txt", "@default\n    execve\n")
+
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"both", []string{"-systemd-build", "el9", "-systemd-groups", listing}, "exclude each other"},
+		{"other format", []string{"-systemd-build", "el9", "-to", "oci"}, "-to systemd only"},
+		{"unknown build", []string{"-systemd-build", "el8"}, "unknown systemd build"},
+		{"build of another release", []string{"-systemd-build", "el9", "-systemd", "257"}, "unknown systemd build"},
+		{"missing file", []string{"-systemd-groups", filepath.Join(t.TempDir(), "none")}, "-systemd-groups"},
+		{"bad listing", []string{"-systemd-groups", empty}, "no groups"},
+		{"release needs @known", []string{"-systemd-groups", noKnown}, "@known"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			args := append([]string{"compile", "-to", "systemd", "-builtin", "internet-facing-daemon"}, tt.args...)
+			if tt.name == "other format" {
+				args = append([]string{"compile", "-builtin", "internet-facing-daemon"}, tt.args...)
+			}
+
+			code, out, errs := exec(t, "", args...)
+			if code == exitOK || !strings.Contains(errs+out, tt.want) {
+				t.Errorf("exit %d, stdout %q, stderr %q; want an error with %q", code, out, errs, tt.want)
+			}
+		})
 	}
 }

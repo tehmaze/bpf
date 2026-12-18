@@ -7,6 +7,7 @@ SystemCallFilter=~@clock @debug @keyring @module @mount @raw-io @reboot @swap _s
 SystemCallFilter=~create_module fanotify_init get_kernel_syms getpmsg io_uring_enter io_uring_register io_uring_setup
 SystemCallFilter=~kcmp listmount modify_ldt msgctl msgget msgrcv msgsnd nfsservctl open_by_handle_at process_vm_readv
 $ bpf-seccomp compile -to systemd -systemd 257 -arch x86_64 -no-reset worker.yaml
+bpf-seccomp: note: built-in systemd groups in use; -systemd-groups takes those of the host
 worker.yaml:10:7: info SP2023: address-families are written as RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 (the filter that systemd installs for it has the verdicts of those rules on every call and argument value tried) (rule address-families)
 worker.yaml:21:7: info SP2023: lock-personality are written as LockPersonality=yes (the filter that systemd installs for it has the verdicts of those rules on every call and argument value tried) (rule lock-personality)
 worker.yaml:31:7: info SP2023: no-realtime are written as RestrictRealtime=yes (the filter that systemd installs for it has the verdicts of those rules on every call and argument value tried) (rule no-realtime)

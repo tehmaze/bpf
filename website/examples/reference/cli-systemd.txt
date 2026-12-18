@@ -1,4 +1,5 @@
 $ bpf-seccomp compile -to systemd -systemd 257 -arch x86_64 -builtin internet-facing-daemon
+bpf-seccomp: note: built-in systemd groups in use; -systemd-groups takes those of the host
 builtin:internet-facing-daemon:338:7: info SP2023: address-families are written as RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK (the filter that systemd installs for it has the verdicts of those rules on every call and argument value tried) (rule address-families)
 builtin:internet-facing-daemon:371:7: info SP2023: new-namespaces, clone3-fallback, kernel-attack-surface are written as RestrictNamespaces=yes (the filter that systemd installs for it has the verdicts of those rules on every call and argument value tried) (rule new-namespaces)
 builtin:internet-facing-daemon:424:7: info SP2023: lock-personality are written as LockPersonality=yes (the filter that systemd installs for it has the verdicts of those rules on every call and argument value tried) (rule lock-personality)
@@ -23,6 +24,7 @@ RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 RestrictNamespaces=yes
 LockPersonality=yes
 $ bpf-seccomp compile -to systemd -systemd 257 -arch x86_64 -groups -no-reset -builtin internet-facing-daemon
+bpf-seccomp: note: built-in systemd groups in use; -systemd-groups takes those of the host
 builtin:internet-facing-daemon:338:7: info SP2023: address-families are written as RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK (the filter that systemd installs for it has the verdicts of those rules on every call and argument value tried) (rule address-families)
 builtin:internet-facing-daemon:371:7: info SP2023: new-namespaces, clone3-fallback, kernel-attack-surface are written as RestrictNamespaces=yes (the filter that systemd installs for it has the verdicts of those rules on every call and argument value tried) (rule new-namespaces)
 builtin:internet-facing-daemon:424:7: info SP2023: lock-personality are written as LockPersonality=yes (the filter that systemd installs for it has the verdicts of those rules on every call and argument value tried) (rule lock-personality)

@@ -27,6 +27,7 @@ systemd-arch-kill.yaml:6:3: info SP2011: systemd filters the architectures of th
 systemd-arch-kill.yaml:7:18: error SP1040: systemd cannot express bad-architecture action KILL_PROCESS (systemd kills the thread)
 [exit 1]
 $ bpf-seccomp compile -to systemd -arch x86_64 systemd-arch-kill.yaml
+bpf-seccomp: note: built-in systemd groups in use; -systemd-groups takes those of the host
 systemd-arch-kill.yaml:7:18: error SP1040: systemd cannot express bad-architecture action KILL_PROCESS (systemd kills the thread)
 [exit 1]
 $ bpf-seccomp compile -to docker systemd-arch-kill.yaml

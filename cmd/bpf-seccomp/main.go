@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	osexec "os/exec"
 	"strings"
 
 	"github.com/tehmaze/bpf/cbpf"
@@ -33,7 +34,18 @@ flags (validate, lint, compile):
 flags (compile -to systemd):
   -native ARCH    architecture of the machine the unit runs on; the policy is
                   cut to the architectures of that machine's family
-  -groups         compress call lists into the @groups of the release
+  -systemd-build NAME
+                  use the groups of a distribution build of the release: el9
+                  (systemd 252) or el10 (systemd 257)
+  -systemd-groups FILE
+                  use the groups that FILE lists, the saved output of
+                  systemd-analyze syscall-filter on the host that will read
+                  the drop-in (any distribution, any patch level); -systemd
+                  still picks the release whose rules apply. FILE "host"
+                  runs systemd-analyze on this machine instead; use it only
+                  where the unit runs. Not with -systemd-build
+  -groups         compress call lists into the groups of the release (or of
+                  -systemd-build or -systemd-groups)
   -lossy strict   replace what systemd cannot express by stricter verdicts
   -no-reset       leave out the empty assignments that reset the vendor unit
 
@@ -95,6 +107,8 @@ type options struct {
 	fallback string
 	systemd  string
 	native   string
+	sdBuild  string
+	sdGroups string
 	groups   bool
 	lossy    string
 	noReset  bool
@@ -135,6 +149,8 @@ func runPolicy(cmd string, args []string, stdin io.Reader, stdout, stderr io.Wri
 	if cmd == "compile" {
 		fs.StringVar(&o.to, "to", "", "output format: oci, docker, spo, bpf or systemd")
 		fs.StringVar(&o.native, "native", "", "architecture of the machine the unit runs on (systemd); the policy is cut to its family")
+		fs.StringVar(&o.sdBuild, "systemd-build", "", "use the groups of a distribution build of the systemd release: el9 or el10 (systemd)")
+		fs.StringVar(&o.sdGroups, "systemd-groups", "", "use the groups that `FILE` lists, the output of systemd-analyze syscall-filter on the host, or \"host\" to run it on this machine (systemd)")
 		fs.BoolVar(&o.groups, "groups", false, "compress system call lists into @groups (systemd)")
 		fs.StringVar(&o.lossy, "lossy", "", "strict: write the most restrictive verdict for what systemd cannot express")
 		fs.BoolVar(&o.noReset, "no-reset", false, "leave out the empty reset assignments (systemd)")
@@ -216,6 +232,14 @@ func (o *options) check(cmd string) error {
 
 	if cmd != "compile" {
 		return nil
+	}
+
+	if o.sdBuild != "" && o.sdGroups != "" {
+		return errors.New("-systemd-build and -systemd-groups exclude each other")
+	}
+
+	if (o.sdBuild != "" || o.sdGroups != "") && o.to != "systemd" {
+		return errors.New("-systemd-build and -systemd-groups apply to -to systemd only")
 	}
 
 	if o.noOpt && o.to != "bpf" {
@@ -379,9 +403,53 @@ func withNewline(data []byte) []byte {
 	return data
 }
 
+// sdGroupsHost is the value of -systemd-groups that asks the systemd of this
+// machine instead of naming a file.
+const sdGroupsHost = "host"
+
+// builtinGroupsNote is said when a drop-in is compiled with the group tables
+// built into the command.
+const builtinGroupsNote = "bpf-seccomp: note: built-in systemd groups in use; -systemd-groups takes those of the host\n"
+
+// systemdAnalyze returns the group listing of the systemd of this machine.
+// Tests replace it.
+var systemdAnalyze = func() ([]byte, error) {
+	out, err := osexec.Command("systemd-analyze", "--no-pager", "syscall-filter").Output()
+	if err != nil {
+		return nil, fmt.Errorf("%s needs systemd-analyze on this machine: %w", sdGroupsHost, err)
+	}
+
+	return out, nil
+}
+
+// readSystemdGroups returns the listing that -systemd-groups names: a file,
+// or the systemd of this machine for "host" (a file of that name is ./host).
+func readSystemdGroups(name string) ([]byte, error) {
+	if name == sdGroupsHost {
+		return systemdAnalyze()
+	}
+
+	return os.ReadFile(name)
+}
+
 // systemd renders the drop-in and reports the infos next to it.
 func systemd(c *policy.Compiled, o *options, stderr io.Writer) ([]byte, error) {
-	so := policy.SystemdOptions{Groups: o.groups, NoReset: o.noReset}
+	so := policy.SystemdOptions{Groups: o.groups, NoReset: o.noReset, Build: o.sdBuild}
+
+	switch {
+	case o.sdGroups != "":
+		listing, err := readSystemdGroups(o.sdGroups)
+		if err != nil {
+			return nil, fmt.Errorf("-systemd-groups: %w", err)
+		}
+
+		so.GroupTable, err = seccomp.ParseSystemdGroups(listing)
+		if err != nil {
+			return nil, fmt.Errorf("-systemd-groups %s: %w", o.sdGroups, err)
+		}
+	case o.sdBuild == "":
+		sayRaw(stderr, builtinGroupsNote)
+	}
 
 	switch strings.ToLower(o.lossy) {
 	case "":

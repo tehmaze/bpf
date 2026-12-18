@@ -43,13 +43,29 @@
 //
 // The drop-in takes -native (the machine of the unit: the policy is cut to
 // the architectures of that machine's family), -groups (compress into
-// @groups), -lossy strict (write stricter verdicts for what systemd cannot
+// @groups), -systemd-build NAME and -systemd-groups FILE (see below),
+// -lossy strict (write stricter verdicts for what systemd cannot
 // express) and -no-reset. It writes SystemCallArchitectures=native when the
 // policy has one architecture, SystemCallArchitectures= with the names of
 // the architectures when it has some but not all of the family of the
 // machine, and only the empty reset assignment when it has the whole family.
 // A badArchAction of KillProcess is refused (SP1040), whichever
 // architectures the policy has.
+//
+// The groups that -groups compresses into are those of the pinned upstream
+// release. -systemd-build el9 or el10 takes the groups of RHEL 9 or 10 and
+// their clones instead, whose systemd differs from upstream.
+// -systemd-groups FILE takes the groups of any other systemd: save the output
+// of systemd-analyze syscall-filter on the host that will read the drop-in
+// and name the file. -systemd still picks the release whose rules apply (the
+// newest one by default); the two group flags exclude each other.
+// -systemd-groups host runs systemd-analyze on this machine instead of reading
+// a file, for a drop-in compiled where the unit runs. Without either flag the
+// command says on standard error that it used the built-in groups.
+// Example:
+//
+//	systemd-analyze syscall-filter > groups.txt
+//	bpf-seccomp compile -to systemd -systemd 255 -groups -systemd-groups groups.txt policy.yaml
 //
 // -manifest FILE also writes a JSON manifest: the compiler, every layer with
 // its content hash and drops, and the system calls of every verdict per

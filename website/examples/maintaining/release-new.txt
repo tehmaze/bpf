@@ -27,5 +27,6 @@ SystemCallFilter=~statmount umount2
 $ bpf-seccomp compile -to systemd -kernel 6.1 mount-group.yaml | grep -E '^SystemCallFilter=~'
 SystemCallFilter=~fsconfig fsmount fsopen fspick mount mount_setattr move_mount open_tree pivot_root umount2
 $ bpf-seccomp compile -to systemd -kernel 6.1 new-calls.yaml
+bpf-seccomp: note: built-in systemd groups in use; -systemd-groups takes those of the host
 new-calls.yaml:12:7: error SP1040: systemd cannot express a call systemd's libseccomp does not know at the target kernel (calls: listmount, statmount) (rule no-new-mounts)
 [exit 1]

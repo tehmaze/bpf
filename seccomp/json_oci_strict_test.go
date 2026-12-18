@@ -59,8 +59,82 @@ func TestParseOCIStrictRejects(t *testing.T) {
 			`["a.b"]: unknown key`,
 		},
 		"unknown key after a nested value": {
-			`{"defaultAction":"SCMP_ACT_KILL","flags":[["x"],{"y":1}],"architectures":["SCMP_ARCH_X86_64"],"comment":"x"}`,
+			`{"defaultAction":"SCMP_ACT_KILL","flags":["SECCOMP_FILTER_FLAG_LOG"],"syscalls":[{` + allowOpen + `,"args":[]}],"comment":"x"}`,
 			"comment: unknown key",
+		},
+		"null names": {
+			`{"defaultAction":"SCMP_ACT_KILL","syscalls":[{"names":null,"action":"SCMP_ACT_ALLOW"}]}`,
+			"syscalls[0].names: want an array, got null",
+		},
+		"null args": {
+			`{"defaultAction":"SCMP_ACT_KILL","syscalls":[{` + allowOpen + `,"args":null}]}`,
+			"syscalls[0].args: want an array, got null",
+		},
+		"null syscalls":      {`{"defaultAction":"SCMP_ACT_KILL","syscalls":null}`, "syscalls: want an array, got null"},
+		"null architectures": {`{"defaultAction":"SCMP_ACT_KILL","architectures":null}`, "architectures: want an array, got null"},
+		"null value": {
+			`{"defaultAction":"SCMP_ACT_KILL","syscalls":[{` + allowOpen + `,"args":[{"index":2,"value":null,"op":"SCMP_CMP_EQ"}]}]}`,
+			"syscalls[0].args[0].value: want a non-negative integer, got null",
+		},
+		"null name": {
+			`{"defaultAction":"SCMP_ACT_KILL","syscalls":[{"names":["read",null],"action":"SCMP_ACT_ALLOW"}]}`,
+			"syscalls[0].names[1]: want a string, got null",
+		},
+		"null top level": {`null`, "top level: want an object, got null"},
+		"index as string": {
+			`{"defaultAction":"SCMP_ACT_KILL","syscalls":[{` + allowOpen + `,"args":[{"index":"1","value":0,"op":"SCMP_CMP_EQ"}]}]}`,
+			"syscalls[0].args[0].index: want a non-negative integer, got a string",
+		},
+		"value as string": {
+			`{"defaultAction":"SCMP_ACT_KILL","syscalls":[{` + allowOpen + `,"args":[{"index":1,"value":"3","op":"SCMP_CMP_EQ"}]}]}`,
+			"syscalls[0].args[0].value: want a non-negative integer, got a string",
+		},
+		"errnoRet as string": {
+			`{"defaultAction":"SCMP_ACT_KILL","syscalls":[{"names":["ptrace"],"action":"SCMP_ACT_ERRNO","errnoRet":"1"}]}`,
+			"syscalls[0].errnoRet: want a non-negative integer, got a string",
+		},
+		"action as number": {`{"defaultAction":0}`, "defaultAction: want a string, got a number"},
+		"bool flag":        {`{"defaultAction":"SCMP_ACT_KILL","flags":[true]}`, "flags[0]: want a string, got a boolean"},
+		"negative value": {
+			`{"defaultAction":"SCMP_ACT_KILL","syscalls":[{` + allowOpen + `,"args":[{"index":1,"value":-1,"op":"SCMP_CMP_EQ"}]}]}`,
+			"syscalls[0].args[0].value: want a non-negative integer, got -1",
+		},
+		"negative zero index": {
+			`{"defaultAction":"SCMP_ACT_KILL","syscalls":[{` + allowOpen + `,"args":[{"index":-0,"value":1,"op":"SCMP_CMP_EQ"}]}]}`,
+			"syscalls[0].args[0].index: want a non-negative integer, got -0",
+		},
+		"fractional valueTwo": {
+			`{"defaultAction":"SCMP_ACT_KILL","syscalls":[{` + allowOpen + `,"args":[{"index":1,"value":1,"valueTwo":0.5,"op":"SCMP_CMP_MASKED_EQ"}]}]}`,
+			"syscalls[0].args[0].valueTwo: want a non-negative integer, got 0.5",
+		},
+		"exponent index": {
+			`{"defaultAction":"SCMP_ACT_KILL","syscalls":[{` + allowOpen + `,"args":[{"index":1e0,"value":1,"op":"SCMP_CMP_EQ"}]}]}`,
+			"syscalls[0].args[0].index: want a non-negative integer, got 1e0",
+		},
+		"value above 2^64-1": {
+			`{"defaultAction":"SCMP_ACT_KILL","syscalls":[{` + allowOpen + `,"args":[{"index":1,"value":18446744073709551616,"op":"SCMP_CMP_EQ"}]}]}`,
+			"syscalls[0].args[0].value: 18446744073709551616 is out of range 0..18446744073709551615",
+		},
+		"valueTwo above 2^64-1": {
+			`{"defaultAction":"SCMP_ACT_KILL","syscalls":[{` + allowOpen + `,"args":[{"index":1,"value":1,"valueTwo":99999999999999999999999,"op":"SCMP_CMP_MASKED_EQ"}]}]}`,
+			"syscalls[0].args[0].valueTwo: 99999999999999999999999 is out of range",
+		},
+		"index above 5": {
+			`{"defaultAction":"SCMP_ACT_KILL","syscalls":[{` + allowOpen + `,"args":[{"index":6,"value":1,"op":"SCMP_CMP_EQ"}]}]}`,
+			"syscalls[0].args[0].index: 6 is out of range 0..5",
+		},
+		"errnoRet above 65535": {
+			`{"defaultAction":"SCMP_ACT_KILL","syscalls":[{"names":["ptrace"],"action":"SCMP_ACT_ERRNO","errnoRet":65536}]}`,
+			"syscalls[0].errnoRet: 65536 is out of range 0..65535",
+		},
+		"defaultErrnoRet above 65535": {`{"defaultAction":"SCMP_ACT_ERRNO","defaultErrnoRet":70000}`, "defaultErrnoRet: 70000 is out of range 0..65535"},
+		"negative errnoRet": {
+			`{"defaultAction":"SCMP_ACT_KILL","syscalls":[{"names":["ptrace"],"action":"SCMP_ACT_ERRNO","errnoRet":-1}]}`,
+			"syscalls[0].errnoRet: want a non-negative integer, got -1",
+		},
+		"empty names": {
+			`{"defaultAction":"SCMP_ACT_KILL","syscalls":[{"names":[],"action":"SCMP_ACT_ALLOW"}]}`,
+			"syscalls[0].names: empty array",
 		},
 		"truncated": {`{"defaultAction":"SCMP_ACT_KILL","syscalls":[`, "unexpected end of JSON input"},
 		"empty":     {``, "unexpected end of JSON input"},
@@ -68,7 +142,7 @@ func TestParseOCIStrictRejects(t *testing.T) {
 		// ParseOCI's own checks still apply.
 		"no action":     {`{}`, "missing action"},
 		"unknown op":    {`{"defaultAction":"SCMP_ACT_KILL","syscalls":[{` + allowOpen + `,"args":[{"index":0,"op":"SCMP_CMP_XX"}]}]}`, "unknown comparison operator"},
-		"wrong type":    {`{"defaultAction":"SCMP_ACT_KILL","syscalls":{"names":["read"]}}`, "cannot unmarshal"},
+		"wrong type":    {`{"defaultAction":"SCMP_ACT_KILL","syscalls":{"names":["read"]}}`, "syscalls: want an array, got an object"},
 		"trailing data": {`{"defaultAction":"SCMP_ACT_KILL"} {}`, "invalid character"},
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -191,39 +191,91 @@ func ParseOCI(data []byte) (*Policy, error) {
 	return s.policy()
 }
 
+// ociKind is the JSON type a value of the schema must have.
+type ociKind uint8
+
+const (
+	ociObject ociKind = iota + 1
+	ociArray
+	ociString
+	ociUint
+)
+
+func (k ociKind) String() string {
+	switch k {
+	case ociObject:
+		return "an object"
+	case ociArray:
+		return "an array"
+	case ociString:
+		return "a string"
+	}
+	return "a non-negative integer"
+}
+
 // ociNode is the shape of one JSON value in the OCI LinuxSeccomp schema
-// that [ParseOCIStrict] checks. A nil node accepts any value without
-// looking inside it; type errors are left to [json.Unmarshal].
+// that [ParseOCIStrict] checks.
 type ociNode struct {
+	kind ociKind
+
 	// fields lists the keys of an object, spelled as the runtime spec
 	// spells them.
 	fields map[string]*ociNode
 
 	// elem is the element of an array.
 	elem *ociNode
+
+	// nonEmpty rejects an empty array.
+	nonEmpty bool
+
+	// max is the largest value of an integer.
+	max uint64
 }
 
-var ociArgNode = &ociNode{fields: map[string]*ociNode{
-	"index": nil, "value": nil, "valueTwo": nil, "op": nil,
+var (
+	ociStringNode  = &ociNode{kind: ociString}
+	ociStringsNode = &ociNode{kind: ociArray, elem: ociStringNode}
+	ociU64Node     = &ociNode{kind: ociUint, max: 1<<64 - 1}
+	ociErrnoNode   = &ociNode{kind: ociUint, max: 0xffff}
+)
+
+var ociArgNode = &ociNode{kind: ociObject, fields: map[string]*ociNode{
+	"index":    {kind: ociUint, max: 5},
+	"value":    ociU64Node,
+	"valueTwo": ociU64Node,
+	"op":       ociStringNode,
 }}
 
-var ociSyscallNode = &ociNode{fields: map[string]*ociNode{
-	"names": nil, "action": nil, "errnoRet": nil,
-	"args": {elem: ociArgNode},
+var ociSyscallNode = &ociNode{kind: ociObject, fields: map[string]*ociNode{
+	"names":    {kind: ociArray, elem: ociStringNode, nonEmpty: true},
+	"action":   ociStringNode,
+	"errnoRet": ociErrnoNode,
+	"args":     {kind: ociArray, elem: ociArgNode},
 }}
 
-var ociSeccompNode = &ociNode{fields: map[string]*ociNode{
-	"defaultAction": nil, "defaultErrnoRet": nil,
-	"architectures": nil, "flags": nil,
-	"listenerPath": nil, "listenerMetadata": nil,
-	"syscalls": {elem: ociSyscallNode},
+var ociSeccompNode = &ociNode{kind: ociObject, fields: map[string]*ociNode{
+	"defaultAction":    ociStringNode,
+	"defaultErrnoRet":  ociErrnoNode,
+	"architectures":    ociStringsNode,
+	"flags":            ociStringsNode,
+	"listenerPath":     ociStringNode,
+	"listenerMetadata": ociStringNode,
+	"syscalls":         {kind: ociArray, elem: ociSyscallNode},
 }}
 
 // ParseOCIStrict parses the seccomp object of an OCI runtime-spec
 // config.json like [ParseOCI], but rejects what json.Unmarshal lets
-// through: a key the LinuxSeccomp schema does not have, a key given twice in
-// one object, and a key whose case differs from the spec's spelling. The
-// error names the JSON path of the key, such as syscalls[3].args[0].valeu.
+// through or reports without a location:
+//
+//   - a key the LinuxSeccomp schema does not have, a key given twice in one
+//     object, and a key whose case differs from the spec's spelling;
+//   - null in place of any value, such as "args": null;
+//   - a value of the wrong JSON type, such as "index": "1";
+//   - an index above 5, an errnoRet or defaultErrnoRet above 65535, and a
+//     value or valueTwo above 2^64-1, or any of them negative or fractional;
+//   - an empty names array.
+//
+// The error names the JSON path, such as syscalls[3].args[0].valeu.
 // Everything ParseOCI rejects is rejected too, and a profile both accept
 // gives the same policy.
 //
@@ -233,9 +285,10 @@ var ociSeccompNode = &ociNode{fields: map[string]*ociNode{
 // runc accepts, such as profiles that carry extra keys for other tools.
 func ParseOCIStrict(data []byte) (*Policy, error) {
 	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
 	err := ociWalk(dec, ociSeccompNode, "")
-	var ke *ociKeyError
-	if errors.As(err, &ke) {
+	var se *ociSchemaError
+	if errors.As(err, &se) {
 		return nil, fmt.Errorf("seccomp: parsing OCI profile: %w", err)
 	}
 	p, perr := ParseOCI(data)
@@ -246,29 +299,67 @@ func ParseOCIStrict(data []byte) (*Policy, error) {
 	return p, perr
 }
 
-// ociKeyError is a key that [ParseOCIStrict] rejects. Syntax errors are
-// left to [ParseOCI], so both report them alike.
-type ociKeyError struct {
+// ociSchemaError is a value that [ParseOCIStrict] rejects. Syntax errors
+// are left to [ParseOCI], so both report them alike.
+type ociSchemaError struct {
 	path, msg string
 }
 
-func (e *ociKeyError) Error() string { return e.path + ": " + e.msg }
+func (e *ociSchemaError) Error() string {
+	if e.path == "" {
+		return "top level: " + e.msg
+	}
+	return e.path + ": " + e.msg
+}
 
-// ociWalk reads one JSON value from dec and checks the keys of its objects
-// against n. path is the JSON path of the value.
+// ociTokenType is the kind of the value tok starts, or zero for null and
+// booleans, which the schema has nowhere.
+func ociTokenType(tok json.Token) ociKind {
+	switch tok.(type) {
+	case string:
+		return ociString
+	case json.Number:
+		return ociUint
+	}
+	switch tok {
+	case json.Delim('{'):
+		return ociObject
+	case json.Delim('['):
+		return ociArray
+	}
+	return 0
+}
+
+// ociTokenKind names the JSON type of tok.
+func ociTokenKind(tok json.Token) string {
+	switch tok.(type) {
+	case nil:
+		return "null"
+	case string:
+		return "a string"
+	case json.Number:
+		return "a number"
+	case bool:
+		return "a boolean"
+	}
+	if tok == json.Delim('{') {
+		return "an object"
+	}
+	return "an array"
+}
+
+// ociWalk reads one JSON value from dec and checks it against n. path is
+// the JSON path of the value.
 func ociWalk(dec *json.Decoder, n *ociNode, path string) error {
 	tok, err := dec.Token()
 	if err != nil {
 		return err
 	}
-	if n == nil {
-		return ociSkip(dec, tok)
+	if ociTokenType(tok) != n.kind {
+		return &ociSchemaError{path, fmt.Sprintf("want %v, got %s", n.kind, ociTokenKind(tok))}
 	}
-	switch tok {
-	case json.Delim('{'):
-		if n.fields == nil {
-			return ociSkip(dec, tok)
-		}
+	switch n.kind {
+	case ociObject:
 		seen := map[string]bool{}
 		for dec.More() {
 			tok, err := dec.Token()
@@ -281,28 +372,42 @@ func ociWalk(dec *json.Decoder, n *ociNode, path string) error {
 			if !ok {
 				for k := range n.fields {
 					if strings.EqualFold(k, key) {
-						return &ociKeyError{at, fmt.Sprintf("key is spelled %q in the OCI runtime spec", k)}
+						return &ociSchemaError{at, fmt.Sprintf("key is spelled %q in the OCI runtime spec", k)}
 					}
 				}
-				return &ociKeyError{at, "unknown key"}
+				return &ociSchemaError{at, "unknown key"}
 			}
 			if seen[key] {
-				return &ociKeyError{at, "duplicate key"}
+				return &ociSchemaError{at, "duplicate key"}
 			}
 			seen[key] = true
 			if err := ociWalk(dec, child, at); err != nil {
 				return err
 			}
 		}
-	case json.Delim('['):
-		if n.elem == nil {
-			return ociSkip(dec, tok)
-		}
-		for i := 0; dec.More(); i++ {
+	case ociArray:
+		i := 0
+		for ; dec.More(); i++ {
 			if err := ociWalk(dec, n.elem, path+"["+strconv.Itoa(i)+"]"); err != nil {
 				return err
 			}
 		}
+		if i == 0 && n.nonEmpty {
+			return &ociSchemaError{path, "empty array"}
+		}
+	case ociUint:
+		// The literal itself, not a float64, so 2^64-1 is checked exactly.
+		lit := string(tok.(json.Number))
+		v, err := strconv.ParseUint(lit, 10, 64)
+		switch {
+		case errors.Is(err, strconv.ErrRange):
+			return &ociSchemaError{path, fmt.Sprintf("%s is out of range 0..%d", lit, n.max)}
+		case err != nil:
+			return &ociSchemaError{path, fmt.Sprintf("want a non-negative integer, got %s", lit)}
+		case v > n.max:
+			return &ociSchemaError{path, fmt.Sprintf("%s is out of range 0..%d", lit, n.max)}
+		}
+		return nil
 	default:
 		return nil
 	}
@@ -310,27 +415,6 @@ func ociWalk(dec *json.Decoder, n *ociNode, path string) error {
 		return err
 	}
 	return nil
-}
-
-// ociSkip consumes the rest of the value that starts with tok, without
-// recursion, so deep nesting outside the schema costs no stack.
-func ociSkip(dec *json.Decoder, tok json.Token) error {
-	depth := 0
-	for {
-		switch tok {
-		case json.Delim('{'), json.Delim('['):
-			depth++
-		case json.Delim('}'), json.Delim(']'):
-			depth--
-		}
-		if depth == 0 {
-			return nil
-		}
-		var err error
-		if tok, err = dec.Token(); err != nil {
-			return err
-		}
-	}
 }
 
 // ociPathKey appends key to path, in brackets and quoted unless key is a

@@ -1,13 +1,24 @@
 // @ts-check
 // The order of the documentation: the library, then one section per part.
+// Every part starts with getting started, then concepts.
 // Within seccomp, concepts come before guides and guides before reference.
 
 /** @type {import('@docusaurus/plugin-content-docs').SidebarsConfig} */
 const sidebars = {
   docs: [
     'intro',
-    'cbpf',
-    'ebpf',
+    {
+      type: 'category',
+      label: 'Classic BPF',
+      link: {type: 'doc', id: 'cbpf/index'},
+      items: ['cbpf/getting-started', 'cbpf/concepts'],
+    },
+    {
+      type: 'category',
+      label: 'Extended BPF',
+      link: {type: 'doc', id: 'ebpf/index'},
+      items: ['ebpf/getting-started', 'ebpf/concepts'],
+    },
     {
       type: 'category',
       label: 'Seccomp',

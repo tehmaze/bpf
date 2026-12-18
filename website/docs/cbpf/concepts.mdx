@@ -1,0 +1,125 @@
+---
+title: Classic BPF concepts
+sidebar_label: Concepts
+description: The classic BPF machine, how cbpf validates a program, what a run returns, wire lengths, ancillary data and fixed-size contexts.
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Validate from '@site/../internal/docexamples/cbpf_validate_test.go?raw';
+import Verdicts from '@site/../internal/docexamples/cbpf_verdicts_test.go?raw';
+import WireLength from '@site/../internal/docexamples/cbpf_wire_length_test.go?raw';
+import Ancillary from '@site/../internal/docexamples/cbpf_ancillary_test.go?raw';
+
+Package `cbpf` checks and runs a classic BPF program as the Linux kernel does
+when it attaches and runs a filter.
+
+## The machine
+
+A classic BPF program runs with:
+
+- Two 32-bit registers: the accumulator `A` and the index register `X`.
+- Sixteen 32-bit scratch words, `M[0]` to `M[15]` (`cbpf.MemWords`).
+- The packet, read only, with loads of 1, 2 or 4 bytes in network byte order.
+
+Registers and scratch words start at zero on every run. A program has at most
+4096 instructions (`cbpf.MaxInstructions`), jumps only go forward, and every
+path ends in a return instruction. There are no loops, so every run ends.
+
+An instruction is eight bytes on the wire: a 16-bit opcode, two 8-bit jump
+offsets and a 32-bit constant. `cbpf.RawInstruction` holds that form, and
+`cbpf.Instruction` values such as `cbpf.LoadAbsolute` and `cbpf.JumpIf` are
+the readable form. `cbpf.Assemble` and `cbpf.Disassemble` convert between them.
+
+The instruction types are aliases of the types in `golang.org/x/net/bpf`, so a
+program built with either package works with both.
+
+## Validation
+
+`cbpf.New` and `cbpf.NewRaw` run `cbpf.Validate` before they build a VM.
+`Validate` applies the checks of the kernel's `bpf_check_classic`:
+
+- The program has between 1 and 4096 instructions.
+- Every opcode is known.
+- Jumps land inside the program.
+- Scratch indexes are below 16.
+- No division or modulus by the constant 0, and no shift by a constant of 32 or
+  more.
+- No path reads a scratch word before some instruction writes it.
+- Ancillary load numbers are known.
+- The last instruction is a return.
+
+<CodeBlock language="go" title="cbpf_validate_test.go">{Validate}</CodeBlock>
+
+Each error names the instruction (`pc 0`) and wraps a sentinel error of
+package `github.com/tehmaze/bpf`, such as `bpf.ErrInvalidInstruction`. Test
+for it with `errors.Is`, and get the instruction index with `errors.As` and
+`*bpf.InstructionError`.
+
+## Verdicts
+
+A run returns the value of the return instruction it reaches. For a socket
+filter that is the number of bytes to keep, and 0 drops the packet. Other
+users read the value differently: a seccomp filter returns an action.
+
+Some faults end a run with the verdict 0 instead of an error, as in the
+kernel:
+
+- A load past the end of the packet.
+- A division or modulus by an `X` of 0.
+
+<CodeBlock language="go" title="cbpf_verdicts_test.go">{Verdicts}</CodeBlock>
+
+An error from `vm.Run` means the input does not suit the VM, such as an input
+of the wrong size for a [fixed-size context](#fixed-size-contexts).
+
+A shift by `X` uses the low five bits of `X`, as on Linux, where
+`golang.org/x/net/bpf` gives 0 for a shift of 32 or more.
+
+## Captured and wire lengths
+
+A capture can hold fewer bytes than the packet had on the wire. `LD LEN` and
+the `len` extension give the length of the packet, so a filter that tests the
+length needs the original one. `vm.RunPacket` takes it separately from the
+captured bytes, as libpcap does. Loads stay within the captured bytes.
+
+<CodeBlock language="go" title="cbpf_wire_length_test.go">{WireLength}</CodeBlock>
+
+`vm.Run(pkt)` is `vm.RunPacket(pkt, len(pkt))`.
+
+## Ancillary data
+
+On Linux a socket filter can read data that is not in the packet bytes, such
+as the VLAN tag, the interface index or the packet type, through ancillary
+loads (`SKF_AD_*`, `cbpf.LoadExtension`). `cbpf` supports all of them. The
+data comes from a `cbpf.Metadata` given to `vm.RunMeta`:
+
+<CodeBlock language="go" title="cbpf_ancillary_test.go">{Ancillary}</CodeBlock>
+
+Without metadata the VM sees a zeroed socket buffer, so the tag reads as 0.
+
+## Fixed-size contexts
+
+A program can run over a structure of fixed size and byte order instead of a
+packet, the way the kernel runs seccomp filters over `struct seccomp_data`.
+`cbpf.WithContext(order, size)` sets this up:
+
+- Loads of 2 and 4 bytes read in the given byte order.
+- `LD LEN` gives the size of the structure.
+- `vm.Run` needs an input of exactly that size.
+- A load outside the structure, or an ancillary load, fails when the VM is
+  built.
+
+`cbpf.WithValidator` adds checks of your own. Package `seccomp` uses both for
+its filters.
+
+## Concurrency
+
+A `cbpf.VM` does not change after it is built and is safe for concurrent use.
+`vm.Run` does not allocate.
+
+## Next steps
+
+- The [API reference](https://pkg.go.dev/github.com/tehmaze/bpf/cbpf) has
+  every instruction type, option and runnable example.
+- [Extended BPF](../ebpf/index.mdx) covers the 64-bit instruction set of
+  modern kernels.

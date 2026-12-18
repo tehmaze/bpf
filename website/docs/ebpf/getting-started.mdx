@@ -1,0 +1,78 @@
+---
+title: Getting started with eBPF
+sidebar_label: Getting started
+description: Assemble an eBPF program with package ebpf, print it in llvm-objdump syntax, run it, and decode existing bytecode.
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import FirstProgram from '@site/../internal/docexamples/ebpf_first_program_test.go?raw';
+import Decode from '@site/../internal/docexamples/ebpf_decode_test.go?raw';
+
+Assemble a program that sums the bytes of its input, run it in the
+interpreter, and decode bytecode that some other tool produced.
+
+## Before you begin
+
+- Go 1.27.3 or later.
+- A module that requires `github.com/tehmaze/bpf`:
+
+  ```bash
+  go get github.com/tehmaze/bpf
+  ```
+
+The interpreter is pure Go. It needs no root, no kernel with BPF support and
+no compiler, and runs on any operating system.
+
+## Assemble and run a program
+
+An eBPF program works on eleven 64-bit registers, `r0` to `r10`. `vm.Run(mem)`
+starts it with `r1` pointing to `mem` and `r2` holding its length, and returns
+the value of `r0` at the final `exit`.
+
+Every instruction has a builder function, such as `ebpf.Mov64Imm` and
+`ebpf.LdxB`. `ebpf.Assembler` takes those and computes the jump offsets from
+labels:
+
+<CodeBlock language="go" title="ebpf_first_program_test.go">{FirstProgram}</CodeBlock>
+
+The program walks a pointer from the start of `mem` to its end and adds each
+byte to `r0`. `ebpf.JgeReg` and `ebpf.JA` are written with the offset 0;
+`Assemble` replaces it with the distance to the label.
+
+Each instruction prints in the syntax of `llvm-objdump`. A `w` register is the
+low 32 bits of the `r` register: the byte load writes `w4` and clears the
+upper half of `r4`. Jump offsets count 8-byte slots from the next instruction,
+so `goto -0x5` at slot 7 returns to slot 3.
+
+`ebpf.New` verifies the program and builds a VM. The VM checks every memory
+access as the program runs, and a bad pointer ends the run with an error.
+
+## Decode bytecode
+
+Bytecode from a compiler or another tool is a sequence of 8-byte
+instructions, with a 16-byte form for 64-bit constants. `ebpf.Decode` reads it
+in either byte order and `ebpf.Encode` writes it back:
+
+<CodeBlock language="go" title="ebpf_decode_test.go">{Decode}</CodeBlock>
+
+`Decode` keeps fields it does not know, so `Encode` gives back the same bytes
+for any input. `ebpf.New` is where an unknown opcode is refused.
+
+Package `ebpf` does not read ELF object files. Take the bytes of the program
+section from the object with a package such as `debug/elf`.
+
+## Run the examples
+
+The examples on this page are Example functions in the repository, and
+`go test` checks that they print the output shown:
+
+```bash
+go test ./internal/docexamples -run ebpf -v
+```
+
+## Next steps
+
+- [eBPF concepts](concepts.mdx) covers the verifier, the memory model, maps,
+  helpers and the limits of a run.
+- The [API reference](https://pkg.go.dev/github.com/tehmaze/bpf/ebpf) lists
+  every builder and option.

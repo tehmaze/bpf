@@ -1,0 +1,92 @@
+---
+title: Getting started with classic BPF
+sidebar_label: Getting started
+description: Assemble a packet filter with package cbpf, print it, run it over packets, and run the bytecode that tcpdump prints.
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Frame from '@site/../internal/docexamples/frame_test.go?raw';
+import FirstFilter from '@site/../internal/docexamples/cbpf_first_filter_test.go?raw';
+import Tcpdump from '@site/../internal/docexamples/cbpf_tcpdump_test.go?raw';
+
+Build a filter that keeps IPv4 TCP packets to port 80, run it over two
+packets, and then run the bytecode that `tcpdump` prints for a similar filter.
+
+## Before you begin
+
+- Go 1.27.3 or later.
+- A module that requires `github.com/tehmaze/bpf`:
+
+  ```bash
+  go get github.com/tehmaze/bpf
+  ```
+
+Nothing else is needed. The package is pure Go, so the programs below run on
+any operating system, without root and without a kernel that supports BPF.
+
+## Make a test packet
+
+The programs on this page run over Ethernet frames. This function builds one
+with the fields the filters read, an IPv4 header and a TCP destination port,
+and leaves the rest zero:
+
+<CodeBlock language="go" title="frame_test.go">{Frame}</CodeBlock>
+
+## Assemble a filter
+
+A classic BPF program is a list of instructions over two 32-bit registers, `A`
+and `X`. It ends with a return instruction whose value is the verdict: the
+number of bytes of the packet to keep, where 0 drops the packet.
+
+`cbpf.Assembler` builds the program and computes the jumps from labels. In
+`JumpIf`, the first label is where to go when the condition holds and the
+second where to go when it does not; `""` continues with the next instruction.
+
+<CodeBlock language="go" title="cbpf_first_filter_test.go">{FirstFilter}</CodeBlock>
+
+The program reads the EtherType at offset 12 and the IP protocol at offset 23.
+`LoadMemShift` sets `X` to the length of the IP header, so the load of the TCP
+port at `X + 16` works for any IPv4 header length. `cbpf.Accept` returns
+`0xffffffff`, which keeps the whole packet, and `cbpf.Drop` returns 0.
+
+`cbpf.Disassemble` turns the raw program back into instructions, which print
+in the syntax of the Linux `bpf_asm` tool. A jump such as `jneq #2048,6` skips
+6 instructions when the condition holds. Classic BPF has a `jeq` opcode and no
+`jneq`: `Disassemble` shows a `jeq` whose true branch falls through as
+`jneq`.
+
+`cbpf.NewRaw` checks the program as the kernel does when a filter is attached
+and compiles it into a VM. `vm.Run` returns the verdict.
+
+## Run the bytecode tcpdump prints
+
+`tcpdump -dd EXPRESSION` prints a filter as C initialisers of
+`struct sock_filter`. `cbpf.ParseDD` reads that text. This is
+`tcpdump -dd 'tcp port 80'` for an Ethernet capture, which also matches IPv6
+and either port:
+
+<CodeBlock language="go" title="cbpf_tcpdump_test.go">{Tcpdump}</CodeBlock>
+
+tcpdump's filters keep 262144 bytes, its default snapshot length, instead of
+the whole packet.
+
+`cbpf.Decode` reads the same program in its binary form, eight bytes per
+instruction, as `SO_ATTACH_FILTER` takes it.
+
+## Run the examples
+
+The examples on this page are Example functions in the repository, and
+`go test` checks that they print the output shown:
+
+```bash
+go test ./internal/docexamples -run cbpf -v
+```
+
+## Next steps
+
+- [Classic BPF concepts](concepts.mdx) covers validation, verdicts, wire
+  lengths and ancillary data.
+- Seccomp filters are classic BPF programs too. The
+  [seccomp section](../seccomp/index.mdx) compiles them from policies.
+- The [API reference](https://pkg.go.dev/github.com/tehmaze/bpf/cbpf) lists
+  every instruction type and option.

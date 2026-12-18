@@ -3,7 +3,7 @@ name: ci
 # Flow (every job but go-minimum uses .github/actions/setup for Go and module
 # caching):
 #
-#   stage 1 (gate)   build (+vet)   go-minimum   cross   lint   vuln   in parallel
+#   stage 1 (gate)   build (+vet, deps-check)   go-minimum   cross   lint   vuln   in parallel
 #                        │
 #   stage 2 (tests)      ├─▶ test
 #                        ├─▶ test-32bit
@@ -53,7 +53,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - run: make build vet
+      - run: make build vet deps-check
 
   go-minimum:
     # Build, vet and test with the Go of go.mod's "go" line, the oldest version

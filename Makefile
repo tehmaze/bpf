@@ -4,17 +4,42 @@
 COVER_FLOOR ?= 90.0
 FUZZTIME    ?= 30s
 
-.PHONY: ci docs-version release-check dist deps build vet lint test cover cover-check loadcheck-host test-32bit cross vuln fuzz fixtures bench schema-test grouptests \
+.PHONY: ci docs-version release-check dist deps deps-check build vet lint test cover cover-check loadcheck-host test-32bit cross vuln fuzz fixtures bench schema-test grouptests \
 	loadcheck loadcheck-matrix loadcheck-refresh loadcheck-clean corpus corpus-test \
 	profiles profiles-refresh profiles-docs docs docs-serve
 
-ci: build vet lint test cover-check test-32bit cross vuln schema-test
+ci: build vet deps-check lint test cover-check test-32bit cross vuln schema-test
 
 deps:
 	go version # switches to go.mod's toolchain line first, if needed
 	go mod download
 	cd tools && go mod download
 	cd seccomp/policy/schematest && go mod download
+
+# deps-check keeps the low-level packages free of the heavier ones: seccomp
+# and cbpf must not import ebpf, features, loadcheck, the policy language or
+# a YAML module, directly or through another package. cbpf must not import
+# seccomp either.
+DEPS_FORBIDDEN = github.com/tehmaze/bpf/ebpf github.com/tehmaze/bpf/features \
+	github.com/tehmaze/bpf/loadcheck github.com/tehmaze/bpf/seccomp/policy \
+	github.com/tehmaze/bpf/seccomp/yamlprofile go.yaml.in gopkg.in/yaml
+
+deps-check:
+	@set -e; \
+	check() { \
+		pkg=$$1; shift; \
+		deps=$$(go list -deps -f '{{.ImportPath}}' "$$pkg"); \
+		bad=$$(echo "$$deps" | awk -v forbidden="$$*" ' \
+			BEGIN { n = split(forbidden, f, " ") } \
+			{ for (i = 1; i <= n; i++) if ($$0 == f[i] || index($$0, f[i] "/") == 1) print "  " $$0 }'); \
+		if [ -n "$$bad" ]; then \
+			echo "deps-check: $$pkg must not depend on:"; echo "$$bad"; \
+			return 1; \
+		fi; \
+		echo "deps ok  $$pkg"; \
+	}; \
+	check ./seccomp $(DEPS_FORBIDDEN); \
+	check ./cbpf $(DEPS_FORBIDDEN) github.com/tehmaze/bpf/seccomp
 
 # TESTFLAGS is passed to every go test run below; CI sets it to -v so the
 # logs show each test as it runs. Locally the default stays quiet.

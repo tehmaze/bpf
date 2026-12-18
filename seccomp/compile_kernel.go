@@ -314,8 +314,8 @@ func (s *unknownStub) answers(arch Arch, nr uint32) bool {
 // CompileWith would, including [ErrMultiplexedConds]) and
 // opts.UnknownSyscalls to the call, with names resolved in opts.Syscalls
 // and, with [UnresolvedError], the error CompileWith would give for a name
-// that does not resolve. opts.ByteOrder is ignored. The result for the same call equals what running the compiled
-// filter gives.
+// that does not resolve. opts.ByteOrder is ignored. The result for the same
+// call equals what running the compiled filter gives.
 func (p *Policy) EvaluateWith(arch Arch, d *Data, opts CompileOptions) (Action, error) {
 	if err := opts.validateKernelOptions(); err != nil {
 		return 0, err

@@ -2,7 +2,7 @@
 // Docusaurus configuration of the documentation site. The site is docs only:
 // the docs are served from the root of baseUrl, and there is no blog.
 
-import {themes as prismThemes} from 'prism-react-renderer';
+import {dark as prismDark, light as prismLight} from './src/theme-prism/bpf.js';
 
 /** @type {import('@docusaurus/types').Config} */
 const config = {
@@ -72,6 +72,10 @@ const config = {
   themeConfig:
     /** @type {import('@docusaurus/preset-classic').ThemeConfig} */
     ({
+      colorMode: {
+        defaultMode: 'dark',
+        respectPrefersColorScheme: false,
+      },
       navbar: {
         title: 'tehmaze/bpf docs',
         items: [
@@ -84,8 +88,8 @@ const config = {
         copyright: `© 2026 Wijnand Modderman-Lenstra. Code and documentation under the MIT licence.`,
       },
       prism: {
-        theme: prismThemes.github,
-        darkTheme: prismThemes.dracula,
+        theme: prismLight,
+        darkTheme: prismDark,
         additionalLanguages: ['bash', 'ini', 'diff'],
       },
     }),

@@ -1,24 +1,127 @@
-/* Site colours. Everything else is the classic theme's default. */
+/* Site colours and type, from the README hero (assets/readme/hero.svg):
+ * near-black surfaces, warm white text, grey secondary text and one amber
+ * accent. Dark is the default; the light theme keeps the same accent, darker
+ * for contrast on paper. */
 
 :root {
-  --ifm-color-primary: #2b5b84;
-  --ifm-color-primary-dark: #275277;
-  --ifm-color-primary-darker: #254d70;
-  --ifm-color-primary-darkest: #1e405c;
-  --ifm-color-primary-light: #2f6491;
-  --ifm-color-primary-lighter: #316998;
-  --ifm-color-primary-lightest: #3876ac;
+  --bpf-amber: #e8a33d;
+  --bpf-ink: #0d0f10;
+  --bpf-panel: #131618;
+  --bpf-rule: #2a2e32;
+  --bpf-paper: #efebe3;
+  --bpf-grey: #80868b;
+  --bpf-dim: #4d5358;
+
+  --ifm-font-family-base: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+  --ifm-font-family-monospace: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --ifm-heading-font-weight: 700;
   --ifm-code-font-size: 92%;
-  --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.1);
+
+  --ifm-color-primary: #94560a;
+  --ifm-color-primary-dark: #854d09;
+  --ifm-color-primary-darker: #7e4908;
+  --ifm-color-primary-darkest: #683c07;
+  --ifm-color-primary-light: #a35f0b;
+  --ifm-color-primary-lighter: #aa630c;
+  --ifm-color-primary-lightest: #c1700d;
+
+  --ifm-background-color: #faf8f4;
+  --ifm-background-surface-color: #f3efe7;
+  --ifm-font-color-base: #1b1d1f;
+  --ifm-toc-border-color: #e2ddd3;
+  --ifm-color-emphasis-200: #e2ddd3;
+  --ifm-code-background: #efe9dd;
+  --docusaurus-highlighted-code-line-bg: rgba(148, 86, 10, 0.12);
 }
 
 [data-theme='dark'] {
-  --ifm-color-primary: #6fa8dc;
-  --ifm-color-primary-dark: #5498d6;
-  --ifm-color-primary-darker: #4790d3;
-  --ifm-color-primary-darkest: #2f77b9;
-  --ifm-color-primary-light: #8ab8e2;
-  --ifm-color-primary-lighter: #97c0e5;
-  --ifm-color-primary-lightest: #bfd8ef;
-  --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.3);
+  --ifm-color-primary: #e8a33d;
+  --ifm-color-primary-dark: #e49626;
+  --ifm-color-primary-darker: #df8f1c;
+  --ifm-color-primary-darkest: #b97517;
+  --ifm-color-primary-light: #ecb054;
+  --ifm-color-primary-lighter: #eeb65f;
+  --ifm-color-primary-lightest: #f2c785;
+
+  --ifm-background-color: var(--bpf-ink);
+  --ifm-background-surface-color: var(--bpf-panel);
+  --ifm-navbar-background-color: var(--bpf-ink);
+  --ifm-footer-background-color: var(--bpf-ink);
+  --ifm-font-color-base: var(--bpf-paper);
+  --ifm-heading-color: var(--bpf-paper);
+  --ifm-font-color-secondary: var(--bpf-grey);
+  --ifm-toc-border-color: var(--bpf-rule);
+  --ifm-color-emphasis-200: var(--bpf-rule);
+  --ifm-color-emphasis-300: var(--bpf-rule);
+  --ifm-hr-background-color: var(--bpf-rule);
+  --ifm-table-border-color: var(--bpf-rule);
+  --ifm-table-stripe-background: rgba(239, 235, 227, 0.03);
+  --ifm-code-background: var(--bpf-panel);
+  --ifm-menu-color: #c9c5bd;
+  --ifm-menu-color-background-active: rgba(232, 163, 61, 0.1);
+  --ifm-menu-color-background-hover: rgba(239, 235, 227, 0.05);
+  --docusaurus-highlighted-code-line-bg: rgba(232, 163, 61, 0.12);
+}
+
+/* The wordmark: heavy, tight, with the amber bar of the hero under it. */
+.navbar__title {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  position: relative;
+}
+
+.navbar__brand::after {
+  content: '';
+  display: inline-block;
+  width: 0.9rem;
+  height: 0.25rem;
+  margin-left: 0.15rem;
+  align-self: flex-end;
+  margin-bottom: 0.95rem;
+  background: var(--bpf-amber);
+}
+
+.navbar {
+  border-bottom: 1px solid var(--ifm-toc-border-color);
+  box-shadow: none;
+}
+
+/* Code panels as in the hero's trace panel. */
+[data-theme='dark'] .theme-code-block,
+[data-theme='dark'] pre {
+  border: 1px solid var(--bpf-rule);
+}
+
+.theme-code-block {
+  border-radius: 10px;
+}
+
+/* Small caps label style for the sidebar's category headings. */
+.menu__list-item-collapsible > .menu__link--sublist,
+.menu__caret {
+  font-weight: 600;
+}
+
+/* The hero on the introduction page. */
+.bpf-hero {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0 0 2rem;
+  border-radius: 16px;
+}
+
+[data-theme='light'] .bpf-hero {
+  box-shadow: 0 1px 0 #e2ddd3;
+}
+
+.admonition,
+.alert {
+  --ifm-alert-border-left-width: 3px;
+}
+
+[data-theme='dark'] .alert--info {
+  --ifm-alert-background-color: var(--bpf-panel);
+  --ifm-alert-border-color: var(--bpf-amber);
+  --ifm-alert-foreground-color: var(--bpf-paper);
 }

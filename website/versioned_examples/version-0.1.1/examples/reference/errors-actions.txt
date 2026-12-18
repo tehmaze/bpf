@@ -1,0 +1,8 @@
+$ bpf-seccomp validate bad-actions.yaml
+bad-actions.yaml:7:21: error SP1023: unknown architecture "sparc" (known: x86_64, x32, x86, aarch64, arm, riscv64)
+bad-actions.yaml:9:14: error SP1026: target.systemd: no group table for systemd "250" (known: [245 249 252 255 256 257 258 259])
+bad-actions.yaml:12:7: error SP1022: the action Errno needs argError, such as EPERM (rule no-argerror)
+bad-actions.yaml:18:17: error SP1021: argError: unknown errno "EPERMISSION" (rule unknown-errno)
+bad-actions.yaml:21:15: error SP1030: unknown action "Override": write Errno with argError: the call is skipped and returns that error (rule tetragon-spelling)
+bad-actions.yaml:25:15: error SP1025: action Notify needs kernel 5.0, the target is 4.19 (set actionFallback: Downgrade to replace it) (rule needs-5-0)
+[exit 1]

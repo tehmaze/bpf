@@ -1,0 +1,164 @@
+---
+title: Layers
+description: How extends stacks a policy on baselines and other policies, how the layers combine, and the drops, digest pins and checks that go with it.
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Base from '@site/versioned_examples/version-0.1.1/examples/concepts/team-base.yaml?raw';
+import Layered from '@site/versioned_examples/version-0.1.1/examples/concepts/layered.yaml?raw';
+import StackOut from '@site/versioned_examples/version-0.1.1/examples/concepts/layers-stack.txt?raw';
+import Drop from '@site/versioned_examples/version-0.1.1/examples/concepts/drop.yaml?raw';
+import DropOut from '@site/versioned_examples/version-0.1.1/examples/concepts/layers-drop.txt?raw';
+import BadDrop from '@site/versioned_examples/version-0.1.1/examples/concepts/bad-drop.yaml?raw';
+import PinOut from '@site/versioned_examples/version-0.1.1/examples/concepts/layers-pin.txt?raw';
+import BadOut from '@site/versioned_examples/version-0.1.1/examples/concepts/layers-bad.txt?raw';
+import ArmBase from '@site/versioned_examples/version-0.1.1/examples/concepts/arm-base.yaml?raw';
+import LayerArch from '@site/versioned_examples/version-0.1.1/examples/concepts/bad-layer-arch.yaml?raw';
+
+A policy can start from a baseline or from another policy and add its own
+rules. Each entry of `spec.extends` is a layer with its own rules and its own
+`defaultAction`, and the policy itself is the last layer.
+
+## Extending
+
+An entry names a shipped baseline or a file:
+
+```yaml
+spec:
+  extends:
+    - builtin: internet-facing-daemon
+    - path: ../baselines/team.yaml
+```
+
+`builtin` is the name of a baseline that ships with the compiler. `path` is a
+file relative to the file that extends it, and it holds one policy. Layers
+nest: a file can extend others. An entry that names neither, or both, a name
+that does not exist or a file that does not parse is an error (SP1060).
+
+## How layers combine
+
+A call gets the verdict that the layers would give as separate filters,
+installed one after the other: the layers of an entry first, in order, and the
+policy last. The kernel runs every filter and keeps the most restrictive
+class of all the verdicts, in the order of
+[Actions and errnos](actions.mdx): kill-process, kill-thread, trap, errno,
+notify, trace, log, allow. Between two verdicts of the same class the newest
+filter wins.
+
+Two consequences follow:
+
+- A policy cannot loosen what a layer under it kills or fails. An `Allow` in
+  the policy does not override an `Errno` of a layer.
+- Between two errnos the newest layer wins, which differs from a single
+  policy, where the smaller errno wins.
+
+<CodeBlock language="yaml" title="team-base.yaml">{Base}</CodeBlock>
+
+<CodeBlock language="yaml" title="layered.yaml">{Layered}</CodeBlock>
+
+The base kills the process on `reboot` and fails `mount` with `EPERM`. The
+policy tries a weaker answer for `reboot` and a different errno for `mount`
+and `umount2`:
+
+<CodeBlock language="console">{StackOut}</CodeBlock>
+
+`reboot` stays `KILL_PROCESS`, because a kill beats an errno whichever layer
+it is in. Lint says so (SP2030), with the rule of the layer that wins. `mount`
+and `umount2` get `EACCES`, as the newest layer says. The other mount calls, which only the base names, keep its `EPERM`.
+
+SP2030 is a warning about a rule that a layer overrides on some of its calls.
+It also covers `Allow` rules in a policy with a denying default, which is the
+usual way to use a deny-list baseline; see
+[Allow lists and deny lists](allow-and-deny-lists.mdx).
+
+## Dropping calls from a layer
+
+`drop` on an entry lists selectors, written as in `syscalls`, that the layer
+abstains on: the layer counts them as allowed, and the other layers decide.
+The drop reaches the layers that the entry extends in turn.
+
+<CodeBlock language="yaml" title="drop.yaml">{Drop}</CodeBlock>
+
+<CodeBlock language="console">{DropOut}</CodeBlock>
+
+Every drop is a warning (SP2031), so it shows in review. A drop of a call that
+the layer already allows on every target architecture is an error (SP1063),
+which catches typos and drops that went stale when the baseline changed.
+
+## Digest pins
+
+Lint reports the content hash of every built-in layer (SP2032). It is the
+SHA-256 of the layer's expansion: its rules per architecture after groups are
+expanded, compiled for all architectures and the newest kernel, and before
+drops. A `digest` on the entry pins it. When the content changes,
+compilation fails (SP1064) and the error points to the changelog. Without a
+pin, a changed baseline compiles, and the hash in the manifest and in the
+header of a systemd drop-in shows the change.
+
+A digest is an algorithm, a colon and the lower-case hex hash. The compiler
+knows `sha256`, `sha384` and `sha512`. `digest` takes one value or a list
+with at most one per algorithm, and every digest of a known algorithm must
+match. A digest with an algorithm the compiler does not know is a warning
+(SP2033) and is skipped. A pin with no known algorithm is an error, because
+it would check nothing.
+
+`bad-drop.yaml` has a wrong pin, a drop that has no effect and a drop with a
+misspelled group:
+
+<CodeBlock language="yaml" title="bad-drop.yaml">{BadDrop}</CodeBlock>
+
+<CodeBlock language="console">{PinOut}</CodeBlock>
+
+The procedure for updating a pin when a baseline changes is in
+[Digest pins](../maintaining/digest-pins.mdx).
+
+## Cycles and architectures
+
+A layer that extends itself, directly or through other layers, is an error
+(SP1061). A layer that sets `target.architectures` must set the same ones as
+the policy that extends it (SP1062), unless `-arch` overrides both. The other
+fields of `target` come from the top policy, which checks every layer with
+them.
+
+<CodeBlock language="yaml" title="arm-base.yaml">{ArmBase}</CodeBlock>
+
+<CodeBlock language="yaml" title="bad-layer-arch.yaml">{LayerArch}</CodeBlock>
+
+<CodeBlock language="console">{BadOut}</CodeBlock>
+
+The first command reports the cycle between `bad-cycle-a.yaml` and
+`bad-cycle-b.yaml`, and the second the architecture mismatch. The third has
+`-arch x86_64`, which overrides both targets and gives no error.
+
+## Compiling layers
+
+OCI, Docker and raw BPF output hold one filter, and `seccomp.Stack` merges
+the layers into it. The stacked policy has rules that never overlap, so it
+gives the verdict of the separate filters on every call and every argument.
+`seccomp.Stack` fails with `seccomp.ErrPolicyTooLarge` when the rules for one
+call on one architecture grow past 4096, and with `seccomp.ErrNotStackable`
+when the layers do not have the same architectures or when i386 would need a
+condition on a call behind `socketcall` or `ipc`. The Go method
+`Compiled.CompileLayers` returns one program per layer instead, in the order
+to install them.
+
+A systemd drop-in finds a directive such as `RestrictAddressFamilies=` per
+layer. Two layers that need the same directive are an error (SP1040), because
+systemd merges repeated assignments instead of intersecting them.
+
+## Manifest
+
+`compile -manifest FILE` writes a JSON manifest next to the output: the
+compiler and its version, the source, every layer with its hash and the calls
+it drops, the default action, and per architecture the calls of every
+verdict, with `"conditional"` for calls whose verdict depends on arguments.
+Commit the output and the manifest, and a change to a baseline shows as a
+diff in CI. The transcript of `drop.yaml`
+ends with the manifest of a layered policy, filtered to its header fields.
+
+## Related pages
+
+- [Allow lists and deny lists](allow-and-deny-lists.mdx) uses a layer to turn
+  a deny list into an allow list.
+- [Digest pins](../maintaining/digest-pins.mdx) covers the maintenance of
+  pins.

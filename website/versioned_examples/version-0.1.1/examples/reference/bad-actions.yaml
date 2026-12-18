@@ -1,0 +1,25 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: bad-actions
+spec:
+  target:
+    architectures: [sparc]
+    kernel: "4.19"
+    systemd: "250"
+  defaultAction: Allow
+  rules:
+    - name: no-argerror
+      syscalls: [mount]
+      action: Errno
+    - name: unknown-errno
+      syscalls: [umount2]
+      action: Errno
+      argError: EPERMISSION
+    - name: tetragon-spelling
+      syscalls: [reboot]
+      action: Override
+      argError: EPERM
+    - name: needs-5-0
+      syscalls: [swapon]
+      action: Notify

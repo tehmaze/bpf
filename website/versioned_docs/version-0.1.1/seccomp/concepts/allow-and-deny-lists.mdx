@@ -1,0 +1,137 @@
+---
+title: Allow lists and deny lists
+description: When to write a deny list or an allow list, how to put an allow list over a baseline, and the calls that a deny list lets through.
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Deny from '@site/versioned_examples/version-0.1.1/examples/concepts/deny-list.yaml?raw';
+import Allow from '@site/versioned_examples/version-0.1.1/examples/concepts/allow-list.yaml?raw';
+import BaselineOut from '@site/versioned_examples/version-0.1.1/examples/concepts/allow-deny-baseline.txt?raw';
+import KernelOut from '@site/versioned_examples/version-0.1.1/examples/concepts/allow-deny-kernel.txt?raw';
+import ProbesOut from '@site/versioned_examples/version-0.1.1/examples/concepts/allow-deny-probes.txt?raw';
+import Explicit from '@site/versioned_examples/version-0.1.1/examples/concepts/denylist-explicit.yaml?raw';
+import DenyList from '@site/versioned_examples/version-0.1.1/examples/concepts/deny-list.yaml?raw';
+import BadUprobe from '@site/versioned_examples/version-0.1.1/examples/concepts/bad-uprobe.yaml?raw';
+import Prog from '@site/versioned_examples/version-0.1.1/_docexamples/unknown_test.go?raw';
+
+A policy has one of two shapes. It allows by default and denies a list of
+calls, or it denies by default and allows a list of calls. The choice sets
+what happens to every call that the policy author did not think of.
+
+## Choosing a shape
+
+A deny list has `defaultAction: Allow` and rules that fail or kill the calls
+the program has no use for. It suits a workload that is not fully known, or a
+baseline for many services, because it only breaks what it names. The policy
+in [Getting started](../getting-started.mdx) is one. Its weakness is that
+it allows everything it does not name, including calls added to the kernel
+after the policy was written.
+
+An allow list has a denying `defaultAction`, usually `Errno`, and `Allow`
+rules for the calls the workload needs. It suits a service whose behavior is
+known and tested, and it keeps new kernel calls out by default. Its cost is
+breakage: a call the tests did not exercise fails in production, and a new
+library version can need calls the old one did not. Write it from the
+calls a test run observes and run the real workload under it before release.
+
+| | Deny list | Allow list |
+|---|---|---|
+| `defaultAction` | `Allow` | `Errno`, `KillThread` or `KillProcess` |
+| A call nobody thought of | Runs | Fails |
+| A call newer than the tables | Runs | Fails |
+| Effort to write | Low | Higher: needs the list of calls the program makes |
+| Risk of breaking the program | Low | Higher |
+
+## An allow list over a baseline
+
+The baselines are deny lists, and a policy can put an allow list on top of
+one. A layer's verdicts and the policy's combine as separate filters (see
+[Layers](layers.mdx)), so a call runs only when both allow it.
+
+<CodeBlock language="yaml" title="allow-list.yaml">{Allow}</CodeBlock>
+
+The baseline denies `ptrace`, and the rule `try-ptrace` allows it. The
+baseline wins, and lint says so (SP2030) so that the rule does not look as if
+it worked. The calls that the allow list names and the baseline does not
+deny run, and everything the allow list does not name fails with `EPERM`.
+
+<CodeBlock language="console">{BaselineOut}</CodeBlock>
+
+## Calls the compiler does not know
+
+A deny list can only deny calls it can name. Two things make a call
+unnameable.
+
+### Calls newer than the tables
+
+The tables of the compiler hold the system calls of a kernel release.
+Calls added later have no name, and a rule cannot mention them. A deny list
+allows them, and an allow list denies them:
+
+<CodeBlock language="yaml" title="deny-list.yaml">{DenyList}</CodeBlock>
+
+<CodeBlock language="go" title="unknown_test.go">{Prog}</CodeBlock>
+
+The program asks the reference interpreter of the package for call number
+9999, which no table has. The deny list allows it, although it sets
+`unknownSyscallsArgError`. The allow list from the previous section fails it
+with `ENOSYS`, because it sets the same field.
+
+`unknownSyscallsArgError` is the errno for call numbers above the highest
+system call that the policy names, as runc does for OCI output. The raw BPF
+program applies it only when the default action denies, so it changes the
+verdict of an allow list and does nothing on a deny list: with
+`defaultAction: Allow` the program is the same with and without the field.
+Lint prints SP2008 for a deny list too, and the message says that raw BPF
+output applies the field. OCI and Docker output leave the field to the
+runtime.
+
+### Calls newer than the host's libseccomp
+
+OCI and Docker profiles reach the kernel through the libseccomp that the
+runtime links, and systemd links its own. A name that library cannot resolve
+is left out of the filter without an error, so the call is not denied. On
+Debian 12 and Ubuntu 24.04, whose libseccomp is 2.5.x, a profile that
+names `statmount` and `listmount` leaves them open.
+
+`target.kernel` (or `-kernel`) says which kernel the policy is for. Names that
+come from groups are left out of the output when the kernel does not have
+them, so the profile does not name what the library cannot resolve. A name
+written on its own in a rule stays in the output, and lint reports it as
+absent at that kernel (SP2006):
+
+<CodeBlock language="yaml" title="denylist-explicit.yaml">{Explicit}</CodeBlock>
+
+<CodeBlock language="console">{KernelOut}</CodeBlock>
+
+The first two commands compile the built-in baseline for the newest kernel
+and for 6.1. Only the first lists `statmount` and `listmount`. The last two
+show the SP2008 info of `deny-list.yaml` and the SP2006 info of the
+policy that names the new calls.
+
+A kernel setting does not make the library deny a call it cannot resolve.
+It makes the gap visible, so the profile does not look as if it covered
+calls that it cannot. An allow list does not have the problem: a call the
+library cannot resolve is a call the list never allowed.
+
+## Calls no filter can deny
+
+On x86_64, kernels exempt two calls from seccomp. `uretprobe` (Linux 6.14 and
+stable backports) and the `uprobe` call (number 336) run whatever the filter
+says, because the kernel itself uses them for its probe trampolines. A rule that denies
+`uretprobe` compiles and has no effect on those kernels. The tables have no
+name for `uprobe`, so a rule that names it is an error:
+
+<CodeBlock language="yaml" title="bad-uprobe.yaml">{BadUprobe}</CodeBlock>
+
+<CodeBlock language="console">{ProbesOut}</CodeBlock>
+
+The first command shows that error. The other two compile a policy that
+names only `uretprobe`, which is accepted. Neither an allow list nor a deny
+list can change what these two calls do.
+
+## Related pages
+
+- [Layers](layers.mdx) describes how a policy and its baselines combine.
+- [Actions and errnos](actions.mdx) describes `unknownSyscallsArgError` and
+  the defaults.

@@ -1,0 +1,19 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: allow-list
+spec:
+  description: A small allow list over the internet-facing-daemon deny list.
+  extends:
+    - builtin: internet-facing-daemon
+  defaultAction: Errno
+  defaultArgError: EPERM
+  badArchAction: KillThread
+  unknownSyscallsArgError: ENOSYS
+  rules:
+    - name: serve
+      syscalls: ["@socket", "@epoll", "@read", "@write", "@futex", "@time", "@memory", "@fd", "@open", "@stat", "@signal", exit_group]
+      action: Allow
+    - name: try-ptrace
+      syscalls: [ptrace]
+      action: Allow

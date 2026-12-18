@@ -1,0 +1,10 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: path-pin
+spec:
+  description: Pins a layer that is a file; lint does not print the hash of a file.
+  extends:
+    - path: team-layer.yaml
+      digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+  defaultAction: Allow

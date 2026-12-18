@@ -1,0 +1,159 @@
+---
+title: Handling new kernels, systemd and libseccomp
+description: What to do when a new kernel, a new systemd release or a newer libseccomp reaches your hosts, and how to detect drift before it does.
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import NewCalls from '@site/versioned_examples/version-0.1.1/examples/maintaining/new-calls.yaml?raw';
+import Pinned from '@site/versioned_examples/version-0.1.1/examples/maintaining/systemd-pinned.yaml?raw';
+import MountGroup from '@site/versioned_examples/version-0.1.1/examples/maintaining/mount-group.yaml?raw';
+import Release from '@site/versioned_examples/version-0.1.1/examples/maintaining/release-new.txt?raw';
+import Groups from '@site/versioned_examples/version-0.1.1/_docexamples/systemd_groups_test.go?raw';
+
+The policy file says what you want denied. The kernel, systemd and libseccomp
+on the hosts decide which calls, actions and directives exist there. Each
+section covers one of them and the diagnostic that reports a mismatch.
+
+## New kernels
+
+`target.kernel` is the kernel release the filter is compiled for, such as
+`"5.10"` or `"6.8"`. Without it the target is the newest kernel the tables
+know. Give it the oldest kernel that runs the workload. The `-kernel` flag of
+`validate`, `lint` and `compile` overrides the field, so one policy can be
+checked for each kernel you run.
+
+<CodeBlock language="yaml" title="new-calls.yaml">{NewCalls}</CodeBlock>
+
+The release of a call decides what happens at a target:
+
+- A call the target kernel lacks, named in a rule, is an info (SP2006). The
+  rule does nothing there, which is the right outcome for a deny rule on an
+  old kernel. A group that holds such a call leaves it out without a message.
+- An action the target kernel lacks is an error (SP1025). `Notify` needs 5.0,
+  for example. With `actionFallback: Downgrade` the compiler replaces the
+  action with a stricter one and reports it (SP2009).
+- A call that is newer than the tables of this release is an unknown name
+  (SP1010), whatever the target. The tables of this release come from the
+  system call tables of Linux v6.12.
+
+<CodeBlock language="console">{Release}</CodeBlock>
+
+The first two commands lint `new-calls.yaml` for kernel 5.10 and for 6.8. The
+`statmount` and `listmount` calls arrived in 6.8, so the lower target reports
+them and the higher one does not. The third command shows a call newer than
+the tables, `open_tree_attr` from Linux 6.15: no target makes it known, and
+the policy cannot name it until a newer release of `bpf-seccomp` has it. Until
+then, a group that will hold the call does not cover it, so check the groups
+of the version you move to.
+
+When a new kernel arrives, run `lint` and `compile -manifest` with `-kernel`
+for each kernel in the fleet and compare the manifests. A call that appears in
+the manifest of the newer kernel only is surface that the policy covers there.
+
+## New systemd releases
+
+A systemd drop-in depends on the release that reads it, in two ways that have
+separate fields.
+
+`target.systemd` (or `-systemd`) is the release that reads the drop-in. It
+decides which directives exist (a drop-in for 245 has no `SystemCallLog=`)
+and which `@groups` the compressed form of `-groups` may use.
+`spec.groupVersions.systemd` fixes what a `@systemd:` selector in the policy
+means. A policy that uses such a selector and leaves the field unset gets the
+newest pinned release, and `lint` warns about it (SP2002), because the meaning
+of the rule then changes with the next release of `bpf-seccomp`.
+
+<CodeBlock language="yaml" title="systemd-pinned.yaml">{Pinned}</CodeBlock>
+
+The pinned releases are 245, 249, 252, 255, 256, 257, 258 and 259. They are the
+patch releases that the tables were read from. A release outside the list is an
+error (SP1026), and a drop-in for a release cannot be compiled before a release
+of `bpf-seccomp` carries its table. Distribution builds that backport changes
+to a release, such as the 252 of Red Hat Enterprise Linux 9, have group tables
+of their own, and the 252 table is not theirs.
+
+The groups differ between releases. This Go program lists what
+`@system-service` gained between 252 and 259:
+
+<CodeBlock language="go" title="systemd_groups_test.go">{Groups}</CodeBlock>
+
+A release also changes what a drop-in can say. A `RestrictNamespaces=` that
+matches the baseline's namespace rules exists from 252. The fifth and sixth
+commands of the transcript above show the effect: the baseline fails with
+SP1040 for `-systemd 249` and compiles to directives for `-systemd 252`.
+
+When a new systemd release reaches the hosts:
+
+1. Check which pinned release is closest, and read the CHANGELOG of the next
+   version of `bpf-seccomp` for the release.
+2. Compile the drop-in with `-systemd` set to the release on the host and look
+   at the diff of the drop-in (SP1040 errors are the calls or conditions the
+   release cannot say).
+3. Install it on one host, restart the service and read `Seccomp:` in
+   `/proc/PID/status` of its main process (`2` means a filter is in force).
+   The [systemd guide](../guides/systemd.mdx) covers installing a drop-in.
+
+## libseccomp on the hosts
+
+A runtime or systemd hands the call names of a profile to its own libseccomp,
+which resolves them to numbers. A name newer than that libseccomp is not known
+to it: systemd leaves it out of the filter without an error, and a call that
+the profile meant to deny stays allowed. Debian 12 and Ubuntu 24.04 have
+libseccomp 2.5.x, which does not know `statmount` and `listmount`.
+
+`-kernel` (or `target.kernel`) with the kernel release of that libseccomp makes
+the compiler say so. For a systemd drop-in, group members newer than that
+release are left out and a call named in a rule is an error (SP1040), so the
+policy cannot claim a denial the host will not enforce.
+
+<CodeBlock language="yaml" title="mount-group.yaml">{MountGroup}</CodeBlock>
+
+The last three commands of the transcript above compile `mount-group.yaml` for
+6.8 and for 6.1, where the group loses `listmount` and `statmount`, and
+compile `new-calls.yaml`, which names them, for 6.1, where it fails.
+The message says the call is unknown to systemd's libseccomp at the target
+kernel, which `-kernel` or `target.kernel` sets.
+
+OCI and Docker output do not carry this check: the runtime resolves the names
+on the host, so run the container once on each distribution you deploy to.
+
+## Drift checks
+
+The checks above are things you run when you know a release is coming. Drift
+is what you did not know about: a baseline that changed, a group, a table, a
+distribution update. Two checks find it.
+
+Compile in CI on a schedule, against the newest `bpf-seccomp`, and compare with
+the committed output. Add a second workflow with the same steps as the
+[testing page](../testing.mdx), `BPF_REF` set to `main`, and these triggers:
+
+```yaml
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+```
+
+and ask `git diff` to ignore the compiler line, which changes with every
+commit:
+
+```sh
+git add --intent-to-add generated
+git diff --exit-code -I'"compiler":' generated
+```
+
+A failure is the notice that the next upgrade changes a profile, with the diff
+in the log, before the upgrade is on the schedule.
+
+This repository runs a stronger check on itself for systemd. The
+`systemd-oracle` workflow runs `seccomp/testdata/systemd/oracle/drift.sh`
+weekly on an x86_64 runner. For every pinned release it boots the
+distribution's own systemd as init in a privileged container, installs the
+fixture units and drop-ins, dumps the filters the kernel holds with
+`PTRACE_SECCOMP_GET_FILTER`, replays them against the compiled policies and
+fails when they differ from the committed dumps. A distribution update of
+systemd or libseccomp, or a change to a fixture without new dumps, is what it
+catches. The run takes about ten minutes and needs Docker and network access.
+The idea carries over to a fleet: keep the filter the real host reports for
+your service (`systemd-analyze` or the dump) as a golden, compare it weekly,
+and treat a difference as drift.

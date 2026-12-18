@@ -1,0 +1,69 @@
+name: seccomp
+
+on:
+  pull_request:
+    paths:
+      - policies/**
+      - generated/**
+      - .github/workflows/seccomp.yml
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  # The commit of github.com/tehmaze/bpf that provides bpf-seccomp. Pin a full
+  # commit SHA: the baselines change while the language is v1alpha1, and the
+  # step that compares the output shows the change when you move the pin.
+  BPF_REF: main
+
+jobs:
+  policies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: tehmaze/bpf
+          ref: ${{ env.BPF_REF }}
+          path: .bpf
+          persist-credentials: false
+
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: .bpf/go.mod
+          cache-dependency-path: .bpf/go.sum
+
+      - name: Install bpf-seccomp
+        working-directory: .bpf
+        run: |
+          go install ./cmd/bpf-seccomp
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Validate
+        run: bpf-seccomp validate policies/*.yaml
+
+      - name: Lint
+        run: |
+          bpf-seccomp lint policies/*.yaml | tee lint.txt
+          if grep -E 'warning SP(2001|2020|2030)' lint.txt; then
+            echo "::error::lint warnings that need a decision, see the log"
+            exit 1
+          fi
+
+      - name: Compile and compare with the committed output
+        run: |
+          mkdir -p generated
+          for policy in policies/*.yaml; do
+            name=$(basename "$policy" .yaml)
+            bpf-seccomp compile -to docker \
+              -o "generated/$name.docker.json" \
+              -manifest "generated/$name.manifest.json" \
+              "$policy"
+          done
+          git add --intent-to-add generated
+          git diff --exit-code generated

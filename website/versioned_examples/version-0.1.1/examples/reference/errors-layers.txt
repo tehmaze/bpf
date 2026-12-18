@@ -1,0 +1,7 @@
+$ bpf-seccomp validate bad-layers.yaml
+bad-layers.yaml:9:16: error SP1060: unknown baseline "no-such-baseline" (known: internet-facing-daemon, ssh-shell-development, ssh-shell-production, ssh-shell-staging)
+bad-layers.yaml:10:7: error SP1062: layer layer-aarch64.yaml targets the architectures aarch64, this policy x86_64: layers must have the same architectures
+bad-layers.yaml:12:14: error SP1063: drop read has no effect: builtin:internet-facing-daemon allows the call on every target architecture already
+bad-layers.yaml:13:15: error SP1064: a sha256 digest has 6 hex digits, not 64
+bad-layers.yaml:14:7: error SP1061: layer cycle: bad-layers.yaml -> bad-layers.yaml
+[exit 1]

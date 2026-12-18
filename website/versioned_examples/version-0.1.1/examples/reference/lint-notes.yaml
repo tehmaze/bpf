@@ -1,0 +1,46 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: lint-notes
+spec:
+  description: A policy that draws one warning or info of each of several lint codes.
+  target:
+    architectures: [x86_64]
+    kernel: "4.19"
+    actionFallback: Downgrade
+  unknownSyscallsArgError: ENOSYS
+  defaultAction: Allow
+  rules:
+    - name: supervise-mount
+      syscalls: [mount]
+      action: Notify
+    - name: succeed-quietly
+      syscalls: [sethostname]
+      action: Errno
+      argError: 0
+      allowZero: true
+    - name: systemd-mounts
+      syscalls: ["@systemd:mount"]
+      action: Errno
+      argError: EPERM
+    - name: new-mount-api
+      syscalls: [statmount]
+      action: Errno
+      argError: EPERM
+    - name: narrow-length
+      syscalls: [mmap]
+      matchArgs:
+        - index: 1
+          operator: GreaterThan
+          values: [4096]
+          width: 32
+      action: Errno
+      argError: ENOMEM
+    - name: unknown-width
+      syscalls: [afs_syscall]
+      matchArgs:
+        - index: 0
+          operator: Equal
+          values: [1]
+      action: Errno
+      argError: EPERM

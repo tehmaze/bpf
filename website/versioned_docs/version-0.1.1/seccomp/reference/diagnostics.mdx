@@ -1,0 +1,415 @@
+---
+title: Diagnostics
+description: Every diagnostic code of the seccomp policy compiler, SP1001 to SP2033, with its severity, what it means and how to fix it.
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Structure from '@site/versioned_examples/version-0.1.1/examples/reference/errors-structure.txt?raw';
+import Names from '@site/versioned_examples/version-0.1.1/examples/reference/errors-names.txt?raw';
+import Actions from '@site/versioned_examples/version-0.1.1/examples/reference/errors-actions.txt?raw';
+import Args from '@site/versioned_examples/version-0.1.1/examples/reference/errors-args.txt?raw';
+import Layers from '@site/versioned_examples/version-0.1.1/examples/reference/errors-layers.txt?raw';
+import Pins from '@site/versioned_examples/version-0.1.1/examples/maintaining/pin-fail.txt?raw';
+import SystemdErrors from '@site/versioned_examples/version-0.1.1/examples/reference/systemd-errors.txt?raw';
+import BadArch from '@site/versioned_examples/version-0.1.1/examples/reference/bad-arch-action.txt?raw';
+import Notes from '@site/versioned_examples/version-0.1.1/examples/reference/lint-notes.txt?raw';
+import Review from '@site/versioned_examples/version-0.1.1/examples/maintaining/review.txt?raw';
+import ReleaseNew from '@site/versioned_examples/version-0.1.1/examples/maintaining/release-new.txt?raw';
+
+Every finding of `validate`, `lint` and `compile` has a place in the file, a
+severity, a code and a message, and the name of the rule it belongs to when
+there is one:
+
+```text
+FILE:LINE:COLUMN: SEVERITY CODE: MESSAGE (rule NAME)
+```
+
+A code keeps its meaning across releases, so a CI job can match on one. The
+messages can change.
+
+| Severity | Meaning | Effect |
+|---|---|---|
+| error | The policy cannot be compiled as written. | Exit status 1, also for a file that is not YAML (SP1001). |
+| warning | The policy compiles, and probably is not what the author meant. | None on the exit status. |
+| info | A fact about the policy or about an output. | None on the exit status. |
+
+Codes from SP1001 to SP1064 are errors. Codes from SP2001 are warnings and
+infos, with one exception: SP1040 (an error) appears only when compiling to a
+systemd drop-in. `validate` prints errors and the warning SP2033; `lint` adds
+the others; `compile` prints warnings and infos of the compiled policy to
+standard error.
+
+## Structure
+
+### SP1001 {#sp1001}
+
+Error. A value has the wrong type or shape: a list where a mapping belongs, a
+duplicate field, a string where an integer belongs, or YAML that does not parse
+at all (then the exit status is 2). Fix: match the shape in the
+[schema](policy-schema.mdx). `values` is always a list, such as `[AF_INET]`.
+
+### SP1002 {#sp1002}
+
+Error. A field the language does not have. The message lists the known fields
+at that level. Fix: correct the spelling, or remove the field.
+
+### SP1003 {#sp1003}
+
+Error. `apiVersion` is not `seccomp.maze.io/v1alpha1`, or `kind` is
+not `SeccompPolicy`.
+
+### SP1004 {#sp1004}
+
+Error. A required field is missing: `metadata`, `metadata.name`, `spec`,
+`spec.defaultAction`, a rule's `syscalls` or `action`, the `index`, `operator`
+or `values` of a condition, the `mask` of `MaskedEqual`, or the whole document
+(an empty file).
+
+### SP1005 {#sp1005}
+
+Error. A name is invalid or used twice: `metadata.name` is not a DNS label, two
+documents of a file, two rules or two groups have the same name. Fix: rename
+one.
+
+### SP1006 {#sp1006}
+
+Error. The language has the feature, and this release does not support it yet.
+Today that is `target.profile`. Fix: remove the field.
+
+<CodeBlock language="console">{Structure}</CodeBlock>
+
+## Names and selectors
+
+### SP1010 {#sp1010}
+
+Error. A system call name that no architecture has, usually a typo (the message
+suggests the nearest name) or a call that is newer than the tables of this
+release. Fix: correct the name. For a call that exists in a newer kernel,
+move to a release of `bpf-seccomp` that has it; see
+[new releases](../maintaining/new-releases.mdx).
+
+### SP1011 {#sp1011}
+
+Error. A selector names a group that does not exist, among the built-in groups,
+the groups of the policy and, for `@systemd:` selectors, the groups of the
+pinned release. Fix: correct the name or define the group under `spec.groups`.
+The [groups reference](groups.mdx) lists the built-in groups.
+
+### SP1012 {#sp1012}
+
+Error. A group contains itself, directly or through other groups. The message
+shows the cycle.
+
+### SP1013 {#sp1013}
+
+Error. A user group has a name that cannot be used: it shadows a built-in
+group, starts with `@systemd:`, or has characters other than lower-case
+letters, digits, `-` and `_`. Fix: pick another name.
+
+### SP1014 {#sp1014}
+
+Error. A selector is not valid: it is not a name, `@group` or `@systemd:group`
+with an optional `!`, a name has upper-case letters, or the list starts with an
+exclusion. Selectors apply from left to right, so the first one must add calls.
+
+<CodeBlock language="console">{Names}</CodeBlock>
+
+## Actions and target
+
+### SP1020 {#sp1020}
+
+Error. An action that does not exist. The message lists them: `Allow`, `Log`,
+`Errno`, `Trap`, `Trace`, `Notify`, `KillThread` and `KillProcess`. Also the
+value of `actionFallback` when it is not `Error` or `Downgrade`.
+
+### SP1021 {#sp1021}
+
+Error. An errno that is unknown, out of the range 1 to 4095, or 0 without
+`allowZero: true`. Fix: use a name such as `EPERM`, or a number.
+
+### SP1022 {#sp1022}
+
+Error. An `arg` field that does not fit the action, or a required one that is
+missing: `Errno` without `argError`, `argError` or `allowZero` on another
+action, `argMessage` on an action other than `Trace`, `argMessage` that is not
+an integer from 0 to 65535, and `badArchAction: Errno` or `Trace`, which cannot
+carry an argument.
+
+### SP1023 {#sp1023}
+
+Error. An architecture name that is unknown, in `target.architectures`, in a
+rule's `architectures` or in `-arch`. The message lists the known ones.
+
+### SP1024 {#sp1024}
+
+Error. A kernel version that does not parse, or older than 4.19, the oldest
+release whose system call tables are recorded. Write `MAJOR.MINOR` or
+`MAJOR.MINOR.PATCH` from 4.19 on, or `latest`. A bad `-kernel` or `-arch` on the
+command line is a usage error (exit status 2) that names the flag instead.
+
+### SP1025 {#sp1025}
+
+Error. An action that the target kernel does not have, such as `Notify` before
+Linux 5.0. Fix: raise `target.kernel`, or set `actionFallback: Downgrade` to
+replace the action with a stricter one (reported as SP2009).
+
+### SP1026 {#sp1026}
+
+Error. A systemd release without a group table, in `target.systemd` or
+`spec.groupVersions.systemd`. The message lists the pinned releases.
+
+<CodeBlock language="console">{Actions}</CodeBlock>
+
+### SP1030 {#sp1030}
+
+Error. A spelling of Tetragon that this language does not use, such as the
+action `Override`, the operator `In` or a call written `sys_write`. The message
+says what to write instead.
+
+### SP1031 {#sp1031}
+
+Error. An unknown value in `spec.runtime.flags`. The message lists the four
+known flags.
+
+### SP1040 {#sp1040}
+
+Error, only when compiling to systemd. A systemd drop-in cannot say what the
+policy says, at the rule or for the policy as a whole. The common causes:
+
+- `KillThread`, `Trap`, `Trace` or `Notify`: systemd has no such verdicts.
+  `KillThread` is killed as a process there.
+- An argument condition that does not equal what one of
+  `RestrictAddressFamilies=`, `RestrictNamespaces=`, `LockPersonality=`,
+  `MemoryDenyWriteExecute=`, `RestrictSUIDSGID=` and `RestrictRealtime=`
+  installs, or two layers that need the same directive.
+- A rule for some architectures only on a unit that has more of them.
+- A `badArchAction` that systemd cannot write: `KillProcess`, with or without
+  `-arch`.
+- A default that is not an errno, kill or allow.
+- A deny of a call that systemd always lets through.
+- A call that the libseccomp of the target kernel does not know (`-kernel` or
+  `target.kernel`).
+
+Fix: change the rule, or compile with `-lossy strict` to get the most
+restrictive verdict systemd has, which is reported as SP2010.
+
+<CodeBlock language="console">{SystemdErrors}</CodeBlock>
+
+## Arguments
+
+### SP1050 {#sp1050}
+
+Error. An argument index that is not 0 to 5, or beyond the arguments of the
+call (`socket` has three).
+
+### SP1051 {#sp1051}
+
+Error. An operator that does not exist, or `values` or `mask` that do not fit
+it: a comparison with other than one value, `mask` on an operator other than
+`MaskedEqual`.
+
+### SP1052 {#sp1052}
+
+Error. A value that is not an integer or a known constant, does not fit the
+argument (32 bits for an `int`), is a constant that the architecture of the
+rule does not define, or is a malformed or empty range. The message suggests
+the nearest constant.
+
+### SP1053 {#sp1053}
+
+Error. A `width` other than 32 and 64.
+
+### SP1054 {#sp1054}
+
+Error. The conditions of a rule lower to more than 256 rules for one call.
+Fix: split the rule.
+
+### SP1055 {#sp1055}
+
+Error. A rule with `matchArgs` on a call that i386 routes through `socketcall`
+or `ipc`, for a target that includes i386. A filter cannot read the arguments
+behind the pointer. Fix: add `architectures: [x86_64, x32, aarch64, arm,
+riscv64]` to the rule, or leave i386 out of the target.
+
+<CodeBlock language="console">{Args}</CodeBlock>
+
+## Layers
+
+### SP1060 {#sp1060}
+
+Error. An entry of `spec.extends` that names no usable policy: neither or both
+of `builtin` and `path`, a baseline that does not exist, a file that does not
+parse, a file with more than one document, or a shipped baseline that extends a
+file.
+
+### SP1061 {#sp1061}
+
+Error. A policy that extends itself, directly or through other layers. The
+message shows the chain.
+
+### SP1062 {#sp1062}
+
+Error. A layer whose `target.architectures` differ from those of the policy
+that extends it. Fix: give them the same list, or leave the layer's unset.
+
+### SP1063 {#sp1063}
+
+Error. A `drop` of calls on which the layer already allows everything on every
+target architecture. It catches typos and drops that a baseline update made
+unnecessary. Fix: remove the drop.
+
+### SP1064 {#sp1064}
+
+Error. A `digest` that is malformed, has the wrong number of hex digits for its
+algorithm, repeats an algorithm, lists no algorithm this release knows, or does
+not match the content of the layer. The message has the hash the layer has now.
+For a built-in layer that differs, the message points to the changelog entries
+of the baseline; for a `path:` layer it says the file changed since it was
+pinned. Fix: for a mismatch, check the change and move the pin; see
+[digest pins](../maintaining/digest-pins.mdx).
+
+<CodeBlock language="console">{Layers}</CodeBlock>
+
+<CodeBlock language="console">{Pins}</CodeBlock>
+
+## Warnings and infos of the policy
+
+### SP2001 {#sp2001}
+
+Warning. A rule that never decides a verdict: its action is the default action,
+or a more restrictive rule decides every call it names. A rule that a layer
+overrides is reported as SP2030 instead. Fix: remove the rule, or find out why
+it was meant to win.
+
+### SP2002 {#sp2002}
+
+Warning. A `@systemd:` group without `spec.groupVersions.systemd`: the group
+means the newest pinned release, so the meaning of the rule changes with the
+next release of `bpf-seccomp`. Fix: set `spec.groupVersions.systemd`.
+
+### SP2003 {#sp2003}
+
+Warning. An `argError` of 0, which makes the call succeed with the return value
+0 without running it. Fix: use an errno, unless the silent success is the
+intent.
+
+### SP2004 {#sp2004}
+
+Warning. `Notify` without `runtime.listenerPath`: OCI output has no supervisor,
+and the call fails with `ENOSYS`. Fix: set `listenerPath`.
+
+### SP2005 {#sp2005}
+
+Warning, reported by `compile -to bpf` only. `badArchAction` is `KillThread`,
+which is the default. A process that switches to another ABI is stopped as one
+thread, and the other threads go on. `KillProcess` stops them all.
+
+Only raw BPF output can act on it. OCI and Docker output cannot say
+`KillProcess` (`compile` fails with `Docker cannot express BadArchAction
+KILL_PROCESS, only KILL_THREAD`), and a systemd drop-in refuses it (SP1040),
+with or without `-arch`. `lint` and the other output formats do not report
+SP2005.
+
+<CodeBlock language="console">{BadArch}</CodeBlock>
+
+### SP2006 {#sp2006}
+
+Info. A call of a rule does not exist on any target architecture at the target
+kernel. The rule does nothing there. Fix: none needed on an old kernel, or
+raise `target.kernel`.
+
+### SP2007 {#sp2007}
+
+Info. The effective target after the flags are applied: architectures, kernel
+and action fallback. `lint` prints it for every policy. Check that it is what
+the hosts run.
+
+### SP2008 {#sp2008}
+
+Info. `unknownSyscallsArgError` is set. OCI and Docker output leave it to the
+runtime (runc adds the same stub), and raw BPF output applies it. When the
+default action is `Allow`, `Log` or `Trace`, the message says it has no effect.
+
+### SP2009 {#sp2009}
+
+Info. An action was replaced because the target kernel lacks it, under
+`actionFallback: Downgrade`. The message names both actions.
+
+### SP2010 {#sp2010}
+
+Info, only when compiling to systemd with `-lossy strict`. A rule that systemd
+cannot express was replaced by the most restrictive verdict systemd can write.
+It never allows more than the policy does.
+
+### SP2011 {#sp2011}
+
+Info, only when compiling to systemd. systemd installs filters for the
+architectures of the machine only, so rules for the others are left out. A
+policy for more than one family, such as the default of all six architectures,
+is cut down to the family of x86_64. Fix: give `target.architectures` or
+`-native` to choose.
+
+<CodeBlock language="console">{Notes}</CodeBlock>
+
+## Argument widths
+
+### SP2020 {#sp2020}
+
+Warning. A deny rule compares more bits of an argument than the kernel reads, with
+`Equal`, `LessThan`, `LessEqual` or `InRange`. A caller can set the upper half
+of the register, which the kernel ignores, and get past the rule. Fix: leave
+`width` unset. `NotEqual` and the other direction of the ordering operators are
+safe on the whole register.
+
+### SP2021 {#sp2021}
+
+Info. `width: 32` on an argument the kernel reads in full. The rule tests only
+the lower half.
+
+### SP2022 {#sp2022}
+
+Info. The declared width of an argument is not in the table, usually for a call
+that no longer exists. It is compared as 64 bits unless `width` says otherwise.
+
+### SP2023 {#sp2023}
+
+Info, only when compiling to systemd. Rules were written as one of the
+directives `RestrictAddressFamilies=`, `RestrictNamespaces=`,
+`LockPersonality=`, `MemoryDenyWriteExecute=`, `RestrictSUIDSGID=` or
+`RestrictRealtime=`. The message names the directive.
+
+## Layers
+
+### SP2030 {#sp2030}
+
+Warning. A rule of the policy gives a verdict that loses to a more restrictive
+one of a layer on some of its calls. The message names the layer, the calls, and
+the rule or default of the layer that wins. The call stays denied at run time.
+Fix: remove the rule, or `drop` the calls from the layer if the layer is wrong
+for this policy.
+
+### SP2031 {#sp2031}
+
+Warning. A `drop` makes the layer abstain on the listed calls. Lint reports
+every drop so that a review sees it.
+
+### SP2032 {#sp2032}
+
+Info. The content hash of a built-in layer that has no `digest:` yet, to pin
+with `digest:`. It is the SHA-256 of the layer's verdicts. A pinned layer is not
+reported.
+
+### SP2033 {#sp2033}
+
+Warning. A digest pin has an algorithm this release does not know (it knows
+`sha256`, `sha384` and `sha512`). The layer is checked with the other digests of
+the pin, which is how a pin carries a new algorithm while the tools that read it
+are upgraded. A pin with no known algorithm is an error (SP1064). `validate`
+prints this warning too, and `compile` prints it on standard output.
+
+<CodeBlock language="console">{Review}</CodeBlock>
+
+The same codes show up in the [review checklist](../maintaining/reviewing-changes.mdx)
+and the kernel and systemd cases in [new releases](../maintaining/new-releases.mdx):
+
+<CodeBlock language="console">{ReleaseNew}</CodeBlock>

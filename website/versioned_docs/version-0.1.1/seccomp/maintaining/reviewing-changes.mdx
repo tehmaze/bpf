@@ -1,0 +1,131 @@
+---
+title: Reviewing a policy change
+description: A checklist for reviewing a change to a seccomp policy, from the lint output and the manifest diff to the profile diff and the tests to run.
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Review from '@site/versioned_examples/version-0.1.1/examples/maintaining/review-me.yaml?raw';
+import Lint from '@site/versioned_examples/version-0.1.1/examples/maintaining/review.txt?raw';
+
+A change to a policy file is a few lines of YAML, and the filter it compiles
+to can differ by hundreds of calls. The review reads the file, the lint output,
+the diff of the manifest and the diff of the profile, and runs the tests that
+show the service still works. Run the commands on the branch and on the base
+and compare, or let CI do it with the workflow on the
+[testing page](../testing.mdx).
+
+`review-me.yaml` is the running example. It allows a list of groups over the
+`internet-facing-daemon` baseline, drops `ptrace` from it, and has a few
+mistakes that a review should catch.
+
+<CodeBlock language="yaml" title="review-me.yaml">{Review}</CodeBlock>
+
+## Read the lint output
+
+Run `bpf-seccomp lint` on the changed policy. Errors stop the build. Read each
+warning, new ones first, and each of these infos.
+
+<CodeBlock language="console">{Lint}</CodeBlock>
+
+1. SP2030 reports a rule that loses to a layer. The call stays denied at run
+   time, because the kernel keeps the most restrictive verdict of the layers,
+   so the rule documents an intent the filter does not carry out. Either the
+   rule is wrong and goes, or the baseline's verdict is wrong for this service
+   and a `drop` says so. In the output above, `mount`, `syslog` and `clone3`
+   are allowed by the policy and denied by the baseline.
+2. SP2031 reports each drop. For every drop ask what needs the calls, whether
+   it needs them in production and whether a narrower rule would do. A drop
+   gives up the baseline's reason for denying the calls. Check that the
+   reference in the baseline's comment does not apply to this service.
+3. SP2001 reports a rule that never decides a verdict, because its action is
+   the default action or a more restrictive rule decides every call it names.
+   A rule that does nothing misleads the next reader. Remove it, or fix the
+   default if the rule was the intent.
+4. SP2020 reports a deny rule that compares more bits than the kernel reads.
+   A caller sets the upper half of the register, which the kernel ignores, and
+   gets past the rule. Leave `width` unset. The
+   [arguments page](../concepts/arguments.mdx) has the details, and
+   [testing a policy](../testing.mdx) shows how to try both halves.
+5. SP2005 comes from `compile -to bpf` for a policy whose `badArchAction` is
+   `KillThread`, written or by default. It is advice only: Docker and OCI output
+   cannot say `KillProcess`, and a systemd drop-in refuses it.
+6. SP2007 shows the target the policy compiled for. Check that the
+   architectures, the kernel and the action fallback are what the hosts run.
+7. SP2006, SP2021 and SP2022 are infos that point at a rule that does nothing
+   on the target kernel, an argument test that covers half of a 64-bit
+   argument and an argument whose width is unknown. Each can be right. Ask
+   for the reason.
+8. SP2002, SP2003 and SP2004 are warnings for `@systemd:` groups with no
+   pinned release, an `argError` of 0 and `Notify` without a listener.
+
+The [diagnostics reference](../reference/diagnostics.mdx) explains every code.
+
+## Read the manifest diff
+
+The manifest lists the calls of each verdict per architecture, so its diff
+shows what a change did to the filter. Compile the base and the branch with
+`-manifest` and compare, or read the diff of the committed manifest in the
+pull request. This diff compares a policy that pins the baseline with the
+same policy after a `drop` of `@io-uring` was added, the two policies of
+[baseline updates](baseline-updates.mdx):
+
+```diff
+@@ -3,2 +3,2 @@
+-  "policy": "web",
+-  "source": "pinned.yaml",
++  "policy": "keep-io-uring",
++  "source": "keep-io-uring.yaml",
+@@ -9 +9,6 @@
+-      "digest": "sha256:eefca2a510201bc9b017b706e8d0a6f0d89bb0028c9c5068a185bbb055a81611"
++      "digest": "sha256:eefca2a510201bc9b017b706e8d0a6f0d89bb0028c9c5068a185bbb055a81611",
++      "dropped": [
++        "io_uring_enter",
++        "io_uring_register",
++        "io_uring_setup"
++      ]
+@@ -35,3 +39,0 @@
+-        "io_uring_enter",
+-        "io_uring_register",
+-        "io_uring_setup",
+```
+
+Check these against the stated intent of the change:
+
+1. Every call that left a denied verdict, and every call that entered one. The
+   description of the pull request should account for each, or for the group
+   that holds them.
+2. The `dropped` list of each layer, and the `digest` of each layer: a changed
+   digest is a baseline or a file that changed, not your edit.
+3. The `conditional` list. A call whose verdict depends on its arguments does
+   not show its rule in the manifest. Read the rule in the profile diff.
+4. The `compiler` line. A new version of `bpf-seccomp` can change calls
+   without a change to the policy, so review the CHANGELOG of that version
+   together with the diff.
+5. All architectures that the target names. A change that is right for x86_64
+   can be wrong for the others, and a rule with `architectures` shows in only
+   some of them.
+
+## Read the profile diff
+
+The manifest says which calls; the compiled profile says how. For Docker and
+OCI JSON, read the entries with `args`: the compiler can turn one condition
+into several comparisons, and the diff shows what the runtime will be handed.
+For a systemd drop-in, the header names every layer with its policy and content
+hash, and the diff shows which directives (`RestrictAddressFamilies=` and the
+others) the conditions became. An SP2023 info on `compile` names each directive written,
+and SP1040 names what the drop-in could not say.
+
+## Run the tests
+
+1. `bpf-seccomp validate` and `lint` on every changed policy, with the exit
+   status checked.
+2. The Go tests that evaluate calls ([testing a policy](../testing.mdx)), with
+   a case for each rule the change adds and both sides of each condition it
+   adds, upper-half bits included.
+3. The control run in a container for each new denial: with the filter, and
+   with `seccomp=unconfined` and the same capabilities.
+4. The workload test of the service under the compiled profile, started the
+   way production starts it. If the change moved a pin or a baseline, run it
+   again after the move, not only before.
+5. For a systemd drop-in, a start of the unit on a host with the release it
+   targets, then `Seccomp:` in `/proc/PID/status`.

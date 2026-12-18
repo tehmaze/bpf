@@ -1,0 +1,173 @@
+---
+title: Command reference
+description: Every command and flag of bpf-seccomp, how it reads policies, where it writes output and which exit status it gives.
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Help from '@site/versioned_examples/version-0.1.1/examples/reference/cli-help.txt?raw';
+import Multi from '@site/versioned_examples/version-0.1.1/examples/reference/cli-multi.txt?raw';
+import Overrides from '@site/versioned_examples/version-0.1.1/examples/reference/cli-overrides.txt?raw';
+import CompileErrors from '@site/versioned_examples/version-0.1.1/examples/reference/cli-compile.txt?raw';
+import Manifest from '@site/versioned_examples/version-0.1.1/examples/reference/cli-manifest.txt?raw';
+import Spo from '@site/versioned_examples/version-0.1.1/examples/reference/cli-spo.txt?raw';
+import Systemd from '@site/versioned_examples/version-0.1.1/examples/reference/cli-systemd.txt?raw';
+import Exit from '@site/versioned_examples/version-0.1.1/examples/testing/ci.txt?raw';
+
+```text
+bpf-seccomp validate [flags] FILE...
+bpf-seccomp lint     [flags] FILE...
+bpf-seccomp compile  -to oci|docker|spo|bpf|systemd [flags] FILE
+bpf-seccomp groups   [NAME]
+bpf-seccomp help
+```
+
+Install the command with `go install ./cmd/bpf-seccomp` from a checkout of the
+repository, as in [getting started](../getting-started.mdx).
+
+<CodeBlock language="console">{Help}</CodeBlock>
+
+## Input
+
+A policy comes from a file or from a baseline:
+
+- `FILE` is a policy file with one or more documents. `validate` and `lint`
+  take several files; `compile` takes the documents of all of them and needs one
+  to choose (see `-name`).
+- `-` reads standard input, and diagnostics name it `<stdin>`.
+- `-builtin NAME` selects a shipped baseline in place of a file, such as
+  `internet-facing-daemon`. Giving both a file and `-builtin` is a usage error.
+
+```console
+$ bpf-seccomp lint - < use-baseline.yaml
+<stdin>:6:3: info SP2007: effective target: architectures x86_64, x32, x86, aarch64, arm, riscv64, kernel latest, action fallback Error
+<stdin>:8:7: info SP2032: layer builtin:internet-facing-daemon has the content hash sha256:eefca2a510201bc9b017b706e8d0a6f0d89bb0028c9c5068a185bbb055a81611; pin it with digest: to make a change to it fail the build
+```
+
+## validate
+
+`validate` prints the errors of each file and exits with status 1 if there are
+any. A clean file prints nothing. It reads every file and document before it
+stops, so one run reports the errors of all of them. A file that is not valid YAML is reported as SP1001 like any other error.
+
+```sh
+bpf-seccomp validate policies/*.yaml
+```
+
+## lint
+
+`lint` validates, then prints warnings and infos as well. It prints them only
+for files without errors. Warnings and infos do not change the exit status.
+The [diagnostics reference](diagnostics.mdx) lists the codes.
+
+```sh
+bpf-seccomp lint -kernel 5.10 policy.yaml
+```
+
+## compile
+
+`compile` validates the policy and, if there are no errors, writes it in the
+format `-to` names.
+
+| `-to` | Output |
+|---|---|
+| `oci` | OCI seccomp JSON (`LinuxSeccomp`). OCI JSON has no per-architecture rules: a policy whose rules differ between the target architectures fails. It compiles as Docker JSON, or with `-arch` set to architectures whose rules agree, such as `x86_64,aarch64` for the shipped baselines. |
+| `docker` | A Docker (moby) seccomp profile. Rules for some architectures only carry `includes.arches` or `excludes.arches`. |
+| `spo` | A `SeccompProfile` of the Kubernetes Security Profiles Operator, as YAML. It has no per-architecture rules either, so a policy that has them compiles only with `-arch` set to architectures whose rules agree, and its default action can only be `Errno` with `EPERM`: the resource has no field for another errno. |
+| `bpf` | The classic BPF program as `struct sock_filter` records, little endian, for all target architectures. |
+| `systemd` | A drop-in for a service unit. Install it as `/etc/systemd/system/NAME.service.d/10-seccomp.conf`. |
+
+A missing or unknown `-to` is a usage error. Runtime fields of the policy are
+added to OCI and Docker output. A policy with layers compiles to one stacked
+filter.
+
+| Flag | Description |
+|---|---|
+| `-o FILE` | Write the output to `FILE` instead of standard output. |
+| `-name NAME` | The document to compile, for a file with several. A file with one document needs no name; with several, leaving it out is a usage error, as is a name no document has. |
+| `-manifest FILE` | Also write a JSON manifest: the compiler and its version, the source, every layer with its content hash and drops, the default action, and the calls of every verdict per architecture. |
+| `-no-optimize` | For `-to bpf`, skip the optimizer and write the program as the compiler lays it out. The optimized program gives the same verdicts and is smaller. With another `-to` the flag is a usage error. |
+| `-spo-name NAME` | For `-to spo`, the `metadata.name` of the resource. The default is the name of the policy. With another `-to` the flag is a usage error. |
+| `-spo-base NAME` | For `-to spo`, write `spec.baseProfileName` and only the rules beyond the shipped baseline `NAME`. The operator merges a base by union, so a policy that denies what the baseline allows fails. With another `-to` the flag is a usage error. |
+
+<CodeBlock language="console">{Spo}</CodeBlock>
+
+<CodeBlock language="console">{Multi}</CodeBlock>
+
+<CodeBlock language="console">{CompileErrors}</CodeBlock>
+
+The manifest is for CI to diff. `conditional` lists the calls whose verdict
+depends on their arguments.
+
+<CodeBlock language="console">{Manifest}</CodeBlock>
+
+`oci`, `docker` and `spo` output ends with a newline. The `compiler` field of the
+manifest is the module version for a release (`vX.Y.Z`) and
+`bpf-seccomp (devel)` for any other build, so a rebuild from another commit does
+not change it. `compile -to bpf` reports SP2005 for a `badArchAction` of
+`KillThread`; the other outputs do not.
+
+Warnings and infos of the compiled policy go to standard error, so a pipe or
+`-o` keeps the output clean. Validation diagnostics go to standard output:
+the errors that stop the compilation and the SP2033 warning of a digest pin
+with an unknown algorithm. In the second case the warning comes before the
+output on standard output, so use `-o FILE` for a policy that has one.
+
+## Target flags
+
+`validate`, `lint` and `compile` take these flags. Each overrides the field of
+the same name in `spec.target` for the run; an unset flag leaves the field of
+the file.
+
+| Flag | Overrides | Value |
+|---|---|---|
+| `-arch LIST` | `target.architectures` | Architecture names separated by commas, such as `x86_64,aarch64`. |
+| `-kernel REL` | `target.kernel` | A kernel release from `4.19` on, such as `5.10`, or `latest`. |
+| `-fallback MODE` | `target.actionFallback` | `Error` or `Downgrade`. |
+| `-systemd REL` | `target.systemd` | The systemd release that reads a drop-in, such as `257`. |
+| `-builtin NAME` | | A shipped baseline in place of a file. |
+
+<CodeBlock language="console">{Overrides}</CodeBlock>
+
+A bad `-arch` or `-kernel` is a usage error that names the flag, for example
+`bpf-seccomp: -arch: unknown architecture "sparc"`, before any file is read.
+
+## systemd flags
+
+These flags apply to `compile -to systemd`.
+
+| Flag | Description |
+|---|---|
+| `-native ARCH` | The architecture of the machine the unit runs on. The policy is cut to the architectures of that machine's family. Without it, systemd filters the architectures of the machine, which come from `target.architectures` when they are one family or one architecture. For more than one family the policy is cut down to the family of x86_64 and the rules left out are reported (SP2011). |
+| `-groups` | Compress call lists into the `@groups` of the target release wherever all calls of a group get the same verdict. Without it the drop-in lists names, so its meaning does not depend on the systemd that reads it. |
+| `-lossy strict` | Write the most restrictive verdict systemd has in place of what it cannot express, and report each replacement as an info (SP2010). It never allows more than the policy does. The only value is `strict`. |
+| `-no-reset` | Leave out the empty assignments at the start of the drop-in that reset what the vendor unit sets. |
+
+<CodeBlock language="console">{Systemd}</CodeBlock>
+
+`SystemCallArchitectures=` is `native` for a policy with one architecture, lists
+the names for some architectures of the family, and is only the empty reset for
+the whole family. A `badArchAction` of `KillProcess` is refused (SP1040), with
+or without `-arch`. What a drop-in cannot say is an error at the rule (SP1040). The
+[systemd guide](../guides/systemd.mdx) covers installing the drop-in.
+
+## groups
+
+`bpf-seccomp groups` lists the built-in groups with their size, and
+`bpf-seccomp groups NAME` lists the calls of one, one per line, with or without
+the `@`. The [groups reference](groups.mdx) has the full list. An unknown group
+exits with status 1.
+
+## Exit status
+
+| Status | Meaning |
+|---|---|
+| 0 | Success. `validate` and `lint` exit 0 for a policy with warnings. |
+| 1 | A policy has errors, including a file that is not YAML (SP1001), or cannot be written in the chosen format. |
+| 2 | Usage error: no command or an unknown one, an unknown flag, no file, a file that cannot be read, `-to` missing or unknown, several documents without `-name`, an unknown `-name` or `-builtin`, a bad `-arch` or `-kernel`, and `-no-optimize`, `-spo-name` or `-spo-namespace` with another `-to`. |
+
+An empty file has no policy document and is an error (SP1004), exit 1.
+
+<CodeBlock language="console">{Exit}</CodeBlock>
+
+`bpf-seccomp help`, `-h` and `--help` print the usage to standard output and
+exit 0. Without arguments the usage goes to standard error and the status is 2.

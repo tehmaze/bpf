@@ -1,0 +1,265 @@
+---
+title: Docker
+description: Compile a policy to a Docker or OCI seccomp profile, run a container under it, check that the filter is in force and keep the profile current.
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Web from '@site/versioned_examples/version-0.1.1/examples/guides/docker/web.yaml?raw';
+import Compose from '@site/versioned_examples/version-0.1.1/examples/guides/docker/compose.yml?raw';
+import Compile from '@site/versioned_examples/version-0.1.1/examples/guides/docker/compile.txt?raw';
+import Unknown from '@site/versioned_examples/version-0.1.1/examples/guides/docker/unknown.json?raw';
+
+A Docker container runs under one seccomp profile, a JSON file the engine hands
+to runc. This guide compiles a policy to that file, starts nginx under it,
+checks that the kernel enforces it and shows where the profile can be set.
+
+## Before you begin
+
+- `bpf-seccomp` ([getting started](../getting-started.mdx)).
+- Docker. The commands here ran on Docker Desktop 4.103 (engine 29.10.2, runc
+  1.5.3, aarch64 Linux kernel 7.0.14). They start ordinary containers only: no
+  `--privileged`, no BPF programs.
+
+## Writing a policy
+
+### Choose Docker JSON or OCI JSON
+
+`compile -to docker` and `compile -to oci` write the same file format with one
+difference. Docker JSON may carry rules for some architectures only (an
+`excludes` entry on a rule), and OCI JSON may not. A policy whose rules differ
+between architectures, such as the baseline with its `socket` rules that leave
+i386 out, compiles to Docker JSON for all six architectures, and to OCI JSON
+only for one.
+
+Neither format can say `KillProcess` for `badArchAction`, only `KillThread`,
+so a policy for them leaves it unset or sets `KillThread`. The SP2005 advice to
+use `KillProcess` is for raw BPF output and is not reported for these formats.
+
+This policy extends the `internet-facing-daemon` baseline and denies two more
+groups:
+
+<CodeBlock language="yaml" title="web.yaml">{Web}</CodeBlock>
+
+<CodeBlock language="console">{Compile}</CodeBlock>
+
+Use Docker JSON for `docker run`, Compose and the daemon default. Use OCI JSON
+where an OCI runtime reads the file directly, as the
+[Kubernetes guide](kubernetes.mdx) does.
+
+To compile the baseline without changes, name it instead of a file:
+`bpf-seccomp compile -to docker -builtin internet-facing-daemon > profile.json`.
+
+### Know what the profile replaces
+
+`--security-opt seccomp=FILE` replaces Docker's default profile for that
+container. The default profile is an allow list that Docker maintains, and the
+profile above is a deny list over `defaultAction: Allow`. Calls the default
+profile blocks are allowed again unless the policy denies them. Read the
+policy as the whole filter and compare it with what the default gives before
+rolling it out; [allow lists and deny lists](../concepts/allow-and-deny-lists.mdx)
+explains the trade.
+
+### Use it with docker run
+
+Pass the path of the profile:
+
+```console
+$ docker run --security-opt seccomp=$PWD/profile.json IMAGE
+```
+
+The CLI reads the file, so the path is the client's. `docker run` without the
+option uses the daemon's default profile, which `docker info` reports:
+
+```console
+$ docker info --format '{{json .SecurityOptions}}'
+["name=seccomp,profile=builtin","name=cgroupns"]
+```
+
+### Use it with Compose
+
+Compose takes the same value under `security_opt`. The transcripts ran in the
+directory of the Compose file, with `profile.json` next to it:
+
+<CodeBlock language="yaml" title="compose.yml">{Compose}</CodeBlock>
+
+`docker compose config` shows the setting unchanged, `seccomp=./profile.json`,
+and a container started with `docker compose run` or `up` runs under the
+profile: the `hostname` check of the next section fails the same way.
+
+### Set it as the daemon default
+
+The daemon applies a profile to every container that does not pass
+`--security-opt seccomp=`. Set it in `/etc/docker/daemon.json`:
+
+```json
+{
+  "seccomp-profile": "/etc/docker/seccomp/web.json"
+}
+```
+
+or start the daemon with `dockerd --seccomp-profile /etc/docker/seccomp/web.json`,
+then restart the daemon. The setting applies to every container on the host. A
+daemon default holds one profile for every workload, so a profile written for
+one service restricts the others. Prefer a profile per container, and use the
+default only for a baseline such as `internet-facing-daemon` that every
+container on the host can run under.
+
+## Testing it
+
+### Check that the filter is in force and does something
+
+A passing run proves nothing when the call would fail anyway. Run each check
+twice, with the filter and without it (`seccomp=unconfined`), and with the same
+capabilities. The first block is the control, the second the profile.
+
+```console
+$ docker run --rm --cap-add SYS_ADMIN --security-opt seccomp=unconfined alpine:3.22 sh -c 'grep Seccomp: /proc/self/status; mount -t tmpfs none /mnt && echo mounted'
+Seccomp:	0
+mounted
+$ docker run --rm --cap-add SYS_ADMIN --security-opt seccomp=$PWD/profile.json alpine:3.22 sh -c 'grep Seccomp: /proc/self/status; mount -t tmpfs none /mnt && echo mounted'
+Seccomp:	2
+mount: permission denied (are you root?)
+```
+
+`Seccomp: 2` in `/proc/self/status` means filter mode, and `Seccomp: 0` means
+no filter. Both runs have `CAP_SYS_ADMIN`, so the control mounts and the
+refusal in the second run comes from the filter. Without the capability, `mount`
+fails with `EPERM` in both runs and shows nothing about the profile.
+
+A call that prints its errno shows the verdict directly. The baseline denies
+`sethostname` with `EPERM`:
+
+```console
+$ docker run --rm --cap-add SYS_ADMIN --security-opt seccomp=unconfined alpine:3.22 hostname probe
+$ docker run --rm --cap-add SYS_ADMIN --security-opt seccomp=$PWD/profile.json alpine:3.22 hostname probe
+hostname: sethostname: Operation not permitted
+```
+
+The first command prints nothing and exits 0. The second exits 1. A run without
+`--security-opt` at all (the daemon's default profile) also succeeds here
+and shows `Seccomp: 2`, because Docker's default profile allows `mount` with
+`CAP_SYS_ADMIN`. `Seccomp: 2` alone does not show that the profile is yours; the
+blocked call does.
+
+### Run the real workload
+
+A deny list that blocks a call can still break the service it protects. The
+repository holds a workload for the baseline in
+`seccomp/policy/testdata/workloads/internet-facing-daemon`: an nginx
+configuration (`nginx.conf` and a self-signed certificate in `tls/`) that
+serves a page over HTTP and TLS, writes its logs and reloads on `HUP`. Run
+nginx with those files under the profile:
+
+```console
+$ docker run -d --name web-sec --security-opt seccomp=$PWD/profile.json -p 127.0.0.1:8080:80 --tmpfs /var/log/nginx -v $PWD/nginx.conf:/etc/nginx/nginx.conf:ro -v $PWD/tls:/etc/nginx/tls:ro docker.io/library/nginx@sha256:2ece2c0e9b7e6585b9877609bb3d843d8fd336abc61a05b5b11661e313fdc442 nginx -g 'daemon off;'
+bac4410df055fac6a4ca28fa3dfae8f5869a06bc4fac683d9ffac0c414355228
+$ docker exec web-sec grep Seccomp /proc/1/status
+Seccomp:	2
+Seccomp_filters:	1
+$ curl -sS http://127.0.0.1:8080/
+workload ok
+$ docker kill --signal HUP web-sec
+web-sec
+$ docker exec web-sec grep -E "SIGHUP|reconfiguring" /var/log/nginx/error.log
+2026/12/16 15:29:48 [notice] 1#1: signal 1 (SIGHUP) received, reconfiguring
+2026/12/16 15:29:48 [notice] 1#1: reconfiguring
+$ curl -sS http://127.0.0.1:8080/
+workload ok
+```
+
+nginx serves, reloads and serves again. The `tmpfs` gives it log files, since
+the image links its logs to the standard streams. The same container under
+Compose starts with the file above and reads the profile the same way:
+
+```console
+$ docker compose up -d
+ Network dk_default Creating 
+ Network dk_default Created 
+ Container dk-web-1 Creating 
+ Container dk-web-1 Created 
+ Container dk-web-1 Starting 
+ Container dk-web-1 Started 
+$ docker compose exec web grep Seccomp /proc/1/status
+Seccomp:	2
+Seccomp_filters:	1
+$ docker compose down
+ Container dk-web-1 Stopping 
+ Container dk-web-1 Stopped 
+ Container dk-web-1 Removing 
+ Container dk-web-1 Removed 
+ Network dk_default Removing 
+ Network dk_default Removed 
+```
+
+The repository's `TestDockerWorkloads` does the same with a control run first
+and the `Seccomp:` check in both runs. It runs under the `docker` build tag
+with `make grouptests`; see [testing policies](../testing.mdx).
+
+### Account for the libseccomp of the host
+
+runc compiles the profile with the libseccomp it is linked against. A call name
+that library does not know is left out of the filter, without an error. That
+affects the newest calls, such as `statmount` and `listmount`, on a host with an
+older libseccomp, and a deny of such a call does nothing.
+
+The mechanism shows with a name that no libseccomp knows. This profile lists
+`nosuchcall` and `sethostname` in one rule:
+
+<CodeBlock language="json" title="unknown.json">{Unknown}</CodeBlock>
+
+The container starts, nothing is reported, and `sethostname` is denied:
+
+```console
+$ docker run --rm --cap-add SYS_ADMIN --security-opt seccomp=$PWD/unknown.json alpine:3.22 hostname probe
+hostname: sethostname: Operation not permitted
+```
+
+Find the version on the host that runs the container. On a Linux host with runc
+installed, `runc --version` prints the libseccomp it was built with. On a
+Debian 13 container with the Debian package of runc:
+
+```console
+$ docker run --rm debian:13 sh -c 'apt-get update -q >/dev/null 2>&1; apt-get install -y -q --no-install-recommends runc >/dev/null 2>&1; runc --version'
+runc version 1.1.15+ds1
+commit: 1.1.15+ds1-2+deb13u1
+spec: 1.2.0
+go: go1.24.4
+libseccomp: 2.6.0
+```
+
+That is the runc of the Debian package, not the one in the Docker engine on
+this machine. `docker info` shows the engine's runc version
+(`runc version: v1.5.3-0-g46365c62` here) but not its libseccomp, and Docker
+Desktop's engine runs in a VM with no shell. On a Linux host, run
+`runc --version` on the host, or ask the package manager (`dpkg-query -W
+libseccomp2`, `rpm -q libseccomp`).
+
+When the host's libseccomp is older than the calls the policy names, set
+`target.kernel` (`-kernel`) to the kernel release that library matches, so
+the compiler leaves out the same calls and the profile says what the host
+enforces. The [systemd guide](systemd.mdx) shows the effect of `-kernel` on the
+output.
+
+## Maintaining it
+
+1. Keep the policy as the source and commit `profile.json` next to it. Compile
+   again after every change to the policy, to `bpf-seccomp`, or to the
+   baseline, and review the diff of the profile.
+2. Pin the baseline with `digest`, as `web.yaml` does. `lint` prints the content
+   hash of the baseline (SP2032), and compilation fails with SP1064 when the
+   baseline changes. See [digest pins](../maintaining/digest-pins.mdx).
+3. Add `-manifest profile.manifest.json` and commit that too. It lists the
+   system calls by verdict for each architecture, so a change in what is
+   denied reads as a short diff, which is easier to review than the JSON
+   profile. See [reviewing changes](../maintaining/reviewing-changes.mdx).
+4. When the engine or its runc is upgraded, run the control and filtered checks
+   above again, and check the libseccomp version.
+5. Run the service's own workload under the profile, with a control run first,
+   whenever the policy or the service image changes.
+
+## Next steps
+
+- [systemd](systemd.mdx) compiles the same policy to a drop-in.
+- [Kubernetes](kubernetes.mdx) uses the OCI form as a `Localhost` profile.
+- [Architectures](../concepts/architectures.mdx) explains why Docker JSON lists
+  six architectures and what the per-architecture rules do.

@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: web
+spec:
+  securityContext:
+    seccompProfile:
+      type: Localhost
+      # The path from the SeccompProfile's .status.localhostProfile.
+      localhostProfile: operator/web.json
+  containers:
+    - name: web
+      image: alpine:3.22
+      command: ["sleep", "3600"]

@@ -1,0 +1,14 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: deny-list
+spec:
+  description: Allow everything except mounting. unknownSyscallsArgError has no effect here.
+  defaultAction: Allow
+  badArchAction: KillThread
+  unknownSyscallsArgError: ENOSYS
+  rules:
+    - name: no-mount
+      syscalls: ["@mount"]
+      action: Errno
+      argError: EPERM

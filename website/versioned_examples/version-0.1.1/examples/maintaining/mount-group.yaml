@@ -1,0 +1,14 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: mount-group
+spec:
+  description: Denies the calls of the mount group, whatever the kernel adds to it.
+  target:
+    architectures: [x86_64]
+  defaultAction: Allow
+  rules:
+    - name: no-mount
+      syscalls: ["@mount"]
+      action: Errno
+      argError: EPERM

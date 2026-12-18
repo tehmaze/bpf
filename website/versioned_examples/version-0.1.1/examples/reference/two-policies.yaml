@@ -1,0 +1,23 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: no-mount
+spec:
+  defaultAction: Allow
+  rules:
+    - name: no-mount
+      syscalls: ["@mount"]
+      action: Errno
+      argError: EPERM
+---
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: no-reboot
+spec:
+  defaultAction: Allow
+  rules:
+    - name: no-reboot
+      syscalls: ["@reboot"]
+      action: Errno
+      argError: EPERM

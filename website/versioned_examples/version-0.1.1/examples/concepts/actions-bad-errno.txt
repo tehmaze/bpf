@@ -1,0 +1,9 @@
+$ bpf-seccomp validate bad-errno.yaml
+bad-errno.yaml:8:28: error SP1021: unknownSyscallsArgError: unknown errno "ENOSYSS" (did you mean ENOSYS?)
+bad-errno.yaml:13:17: error SP1021: argError: unknown errno "EPREM" (did you mean EPERM?) (rule typo)
+bad-errno.yaml:17:17: error SP1021: argError: errno 0 makes the call succeed with return value 0 without running it; set allowZero: true if that is what you want (rule zero)
+bad-errno.yaml:21:17: error SP1021: argError: errno 5000 is out of range 1..4095 (rule too-big)
+bad-errno.yaml:22:7: error SP1022: the action Errno needs argError, such as EPERM (rule missing)
+bad-errno.yaml:28:17: error SP1022: argError only applies to the action Errno (rule wrong-field)
+bad-errno.yaml:31:15: error SP1030: unknown action "Override": write Errno with argError: the call is skipped and returns that error (rule tetragon)
+[exit 1]

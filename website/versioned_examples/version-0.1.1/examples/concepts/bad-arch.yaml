@@ -1,0 +1,18 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: bad-arch
+spec:
+  defaultAction: Allow
+  badArchAction: KillThread
+  target:
+    architectures: [x86_64, aarch64]
+  rules:
+    - name: no-low-maps
+      syscalls: [mmap]
+      matchArgs:
+        - index: 3
+          operator: Mask
+          values: [MAP_32BIT]
+      action: Errno
+      argError: ENOMEM

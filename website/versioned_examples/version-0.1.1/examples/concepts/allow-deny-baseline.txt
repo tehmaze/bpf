@@ -1,0 +1,2 @@
+$ bpf-seccomp lint allow-list.yaml | grep -E SP2030
+allow-list.yaml:17:7: warning SP2030: layer builtin:internet-facing-daemon gives ptrace ERRNO(1) (rule debugging at builtin:internet-facing-daemon:200:7), which wins over ALLOW of this rule (rule try-ptrace)

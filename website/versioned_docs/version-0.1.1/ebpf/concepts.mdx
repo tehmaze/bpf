@@ -1,0 +1,148 @@
+---
+title: eBPF concepts
+sidebar_label: Concepts
+description: Registers and calling conventions, the structural verifier, memory and faults, maps, helpers, tail calls and kernel targets in package ebpf.
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Verify from '@site/versioned_examples/version-0.1.1/_docexamples/ebpf_verify_test.go?raw';
+import Faults from '@site/versioned_examples/version-0.1.1/_docexamples/ebpf_faults_test.go?raw';
+import Context from '@site/versioned_examples/version-0.1.1/_docexamples/ebpf_context_test.go?raw';
+import Maps from '@site/versioned_examples/version-0.1.1/_docexamples/ebpf_maps_test.go?raw';
+import Helper from '@site/versioned_examples/version-0.1.1/_docexamples/ebpf_helper_test.go?raw';
+
+Package `ebpf` runs the Linux eBPF instruction set in a user-space
+interpreter. It follows the kernel's arithmetic and helper semantics, and
+differs from the kernel in how it decides that a program is safe.
+
+## Registers
+
+A program has eleven 64-bit registers:
+
+| Register | Use |
+|---|---|
+| `r0` | Return value of a helper call, and of the program at its final `exit` |
+| `r1` to `r5` | Arguments of a helper or function call. A call leaves them undefined. |
+| `r6` to `r9` | Kept across calls |
+| `r10` | Read-only pointer to the top of the 512-byte stack frame |
+
+An instruction can work on all 64 bits (`r0`) or on the low 32 bits (`w0`).
+A 32-bit operation clears the upper 32 bits of its destination.
+
+## Calling conventions
+
+A VM runs a program in one of two ways:
+
+- `vm.Run(mem)` follows uBPF: `r1` points to `mem` and `r2` holds its length.
+  `mem` is read-write, and the legacy packet loads (`LD_ABS`, `LD_IND`) read it
+  too.
+- `vm.RunContext(ctx, pkt)` puts a read-write context in `r1` and gives the
+  legacy packet loads a separate, read-only packet, the way a socket filter
+  sees its `__sk_buff`.
+
+<CodeBlock language="go" title="ebpf_context_test.go">{Context}</CodeBlock>
+
+Loads and stores are little endian, whatever the host. `LD_ABS` and `LD_IND`
+read the packet in network byte order, as in the kernel.
+
+## Verification
+
+`ebpf.New` runs `ebpf.Verify` before it builds a VM. The verifier is
+structural. It checks that:
+
+- The program is not empty and not longer than `ebpf.MaxInstructions`.
+- Every opcode is known and its reserved fields are zero.
+- Registers are at most `r10`, and nothing writes `r10`.
+- Jump and call targets lie inside the program.
+- The last instruction is `exit` or an unconditional jump.
+- Every helper the program calls is registered, and every map it names is
+  configured.
+
+<CodeBlock language="go" title="ebpf_verify_test.go">{Verify}</CodeBlock>
+
+The kernel's verifier also tracks the type and range of every register, and
+proves that each memory access is safe and that each loop ends. `ebpf.Verify`
+does neither: it accepts loops and passes programs the kernel refuses, so a
+program that `ebpf.New` accepts may still fail to load into a kernel. Use
+`bpf-loadcheck`, or load the program into a real kernel, to answer that.
+
+## Memory and faults
+
+The interpreter checks memory accesses as the program runs. A pointer is a
+region number and an offset: the context, the packet, each stack frame and each map value is a
+region of its own. Every load, store and atomic checks the region, the bounds
+and whether the region is writable. Region 0 is never valid, so a NULL pointer
+faults.
+
+A run stops with an error when an access fails, and when it has run more
+instructions than its limit, 1,000,000 by default
+(`ebpf.WithInstructionLimit`). Both programs below pass the verifier:
+
+<CodeBlock language="go" title="ebpf_faults_test.go">{Faults}</CodeBlock>
+
+Errors are `*bpf.InstructionError` values that carry the slot of the
+instruction (`pc 0`) and wrap a sentinel of package `github.com/tehmaze/bpf`,
+such as `bpf.ErrOutOfBounds` or `bpf.ErrInstructionLimit`.
+
+Arithmetic faults do not stop a run, as in the kernel: division by zero gives
+0, modulo by zero leaves the destination unchanged, and shift counts are
+masked to the operand width.
+
+## Maps
+
+Maps hold state across runs and share it with the host. Package
+`github.com/tehmaze/bpf/ebpf/maps` has four types: `Array`, `Hash`,
+`ProgArray` and `InsnArray`. `ebpf.WithMaps` gives them to a VM, and a program
+refers to the map by its index in that list, through `ebpf.LdMapFD`.
+
+<CodeBlock language="go" title="ebpf_maps_test.go">{Maps}</CodeBlock>
+
+The pointer that `bpf_map_lookup_elem` returns points into the map, so a store
+or an atomic add through it updates the map in place. The host reads and
+writes the same map with `Lookup`, `Update` and `Delete`. The update flags and
+error codes follow the kernel.
+
+## Helpers
+
+A program calls a helper by its number, as in the kernel.
+`ebpf.DefaultHelpers` provides the ones that make sense outside a kernel: the
+map helpers, `ktime_get_ns`, `trace_printk`, `get_prandom_u32`,
+`get_smp_processor_id`, `get_current_pid_tgid`, `tail_call`, `loop` and
+`for_each_map_elem`.
+
+A helper of your own is a Go function registered under a number with
+`HelperSet.Register` and given to the VM with `ebpf.WithHelpers`. It reads
+guest memory through the `*ebpf.Call` it receives, which checks every access:
+
+<CodeBlock language="go" title="ebpf_helper_test.go">{Helper}</CodeBlock>
+
+## Calls and tail calls
+
+A bpf-to-bpf call (`Assembler.Call`) runs a function of the same program in a
+new stack frame, up to eight frames deep. A tail call (`bpf_tail_call`)
+replaces the running program with one held in a `maps.ProgArray`, up to 33
+times per run (`ebpf.MaxTailCalls`). When the slot is empty the call fails and
+the program continues.
+
+## Kernel targets
+
+`ebpf.WithKernel` and `ebpf.WithFeatures` make `Verify` refuse instructions,
+helpers and map types that a given kernel version or feature set lacks. That
+answers whether the program uses something the kernel does not have. It does
+not answer whether the kernel's verifier accepts the program.
+
+## Concurrency
+
+An `ebpf.VM` does not change after it is built and is safe for concurrent
+use. The maps are safe for concurrent use too. A program's plain stores into
+a map value are not synchronised with other users of that value; its atomic
+instructions are.
+
+## Next steps
+
+- The [API reference](https://pkg.go.dev/github.com/tehmaze/bpf/ebpf) has
+  every builder, option and runnable example, and
+  [package maps](https://pkg.go.dev/github.com/tehmaze/bpf/ebpf/maps) the map
+  types.
+- [Classic BPF](../cbpf/index.mdx) covers the older 32-bit instruction set
+  that socket filters and seccomp use.

@@ -92,19 +92,37 @@ func canonical(p *Policy) []string {
 
 func TestOCIRoundTrip(t *testing.T) {
 	rng := rand.New(rand.NewPCG(5, 6))
+	written, rewritten := 0, 0
 	for i := range 300 {
 		p := randomPolicy(rng)
 		p.BadArchAction = ActKillThread
 		data, err := p.MarshalOCI()
+		if errors.Is(err, ErrNotRepresentable) {
+			continue // overlapping rules MarshalOCI cannot write exactly
+		}
 		if err != nil {
 			t.Fatal(err)
 		}
+		written++
 		q, err := ParseOCI(data)
 		if err != nil {
 			t.Fatalf("%s\n%v", data, err)
 		}
-		if q.DefaultAction != p.DefaultAction || !slices.Equal(q.Arches, p.Arches) || !slices.Equal(canonical(p), canonical(q)) {
+		if q.DefaultAction != p.DefaultAction || !slices.Equal(q.Arches, p.Arches) {
 			t.Fatalf("round trip differs:\n%+v\n%+v\n%s", p, q, data)
+		}
+		if !slices.Equal(canonical(p), canonical(q)) {
+			// Overlapping rules were rewritten: the filters must still agree.
+			rewritten++
+			opts := CompileOptions{ByteOrder: binary.LittleEndian, Multiplexed: MultiplexLibseccomp}
+			a, errA := p.CompileWith(opts)
+			b, errB := q.CompileWith(opts)
+			if errA != nil || errB != nil {
+				t.Fatalf("policy %d: compile: %v, %v", i, errA, errB)
+			}
+			if eq, w, err := Equivalent(a, b); err != nil || !eq {
+				t.Fatalf("policy %d: rewrite changed the filter (%v) at %+v:\n%s", i, err, w, data)
+			}
 		}
 		data2, err := q.MarshalOCI()
 		if err != nil || string(data) != string(data2) {
@@ -117,6 +135,10 @@ func TestOCIRoundTrip(t *testing.T) {
 				t.Fatalf("policy %d: Evaluate %v vs %v", i, a, b)
 			}
 		}
+	}
+	t.Logf("%d of 300 written, %d of them with rewritten overlaps", written, rewritten)
+	if written < 100 || rewritten == 0 {
+		t.Errorf("too few policies exercised: %d written, %d rewritten", written, rewritten)
 	}
 }
 

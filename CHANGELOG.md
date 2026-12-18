@@ -50,6 +50,13 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   each rule: `clone3` from 250, `openat2` from 248, no `fchmodat2` on 253, and
   the 32-bit comparisons and `sched_setattr` of 262.1.
 
+### Fixed
+
+- `seccomp`: `Policy.MarshalOCI` rewrites overlapping rules with different
+  actions so that runc and crun apply the most restrictive one, as the policy
+  does. It fails with `ErrNotRepresentable` where OCI cannot say that exactly,
+  as for containers-common's own profile.
+
 ## [0.2.0] - 2026-12-18
 
 ### Added

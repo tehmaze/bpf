@@ -34,7 +34,9 @@ type rtProfile struct {
 
 // runtimeProfiles returns the policies the runtime oracle runs: the OCI
 // profiles of the libseccomp corpus, containers-common's conversions of its
-// fixtures, and Docker's default profile for each architecture.
+// fixtures, Docker's default profile for each architecture and overlapPolicy.
+// The ones MarshalOCI refuses (containers-common's own profile, whose
+// overlapping socket rules it cannot write exactly) are left out.
 func runtimeProfiles(t testing.TB) []rtProfile {
 	t.Helper()
 	var out []rtProfile
@@ -75,6 +77,8 @@ func runtimeProfiles(t testing.TB) []rtProfile {
 		}
 		out = append(out, rtProfile{name: "docker-default." + goarch, goarch: goarch, policy: p})
 	}
+	// Overlapping rules with different actions, which MarshalOCI rewrites.
+	out = append(out, rtProfile{name: "overlap", policy: overlapPolicy()})
 	sort.Slice(out, func(i, j int) bool { return out[i].name < out[j].name })
 	return out
 }
@@ -162,14 +166,13 @@ type rtDifference struct {
 
 var rtDifferences = []rtDifference{
 	{
-		profiles: []string{"containers-containers-common-seccomp.*.nocaps", "containers-containers-common-seccomp.amd64.*"},
-		syscalls: []string{"socket", "socketcall"},
-		reason: "the profile gives socket an allow and ERRNO entries with conditions on the same " +
-			"arguments (AF_NETLINK with NETLINK_AUDIT, AF_VSOCK). Without capabilities the allow is " +
-			"unconditional; on i386 it becomes unconditional once libseccomp drops the conditions on " +
-			"argument 0 of the multiplexed socketcall. libseccomp settles such overlaps in favour of " +
-			"the allow, Policy takes the most restrictive action (see ParseOCI), so runc and crun allow " +
-			"what the Policy denies",
+		runtime:  "crun",
+		profiles: []string{"overlap"},
+		syscalls: []string{"socket"},
+		reason: "crun 1.32 links libseccomp 2.6.1, whose BPF generator does not reload the accumulator " +
+			"when it falls back from a test of one argument to a test of another (GHSA-35x7-vh54-jvqf, " +
+			"fixed in 2.6.2, which runc links): after arg2 == 9 it compares arg2 against the arg0 values " +
+			"and never reaches the ERRNO(22) entry for socket(16, _, 9)",
 	},
 	{
 		profiles: []string{"docker-default.*"},

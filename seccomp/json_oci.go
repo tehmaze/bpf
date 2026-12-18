@@ -289,6 +289,19 @@ func ociConds(conds []Cond) ([]Cond, error) {
 // A rule with [Rule.Arches] fails with [ErrNotRepresentable] too, unless it
 // covers every architecture of the policy or the policy has only one.
 //
+// A Policy gives a call that several rules match the most restrictive of
+// their actions; libseccomp, which every OCI runtime builds the filter with,
+// does not (an unconditional rule wins over conditional ones, whatever their
+// actions). So where rules of one system call with different actions
+// overlap, MarshalOCI narrows the less restrictive ones by the calls the
+// more restrictive ones decide, which can split a rule into several entries
+// with one condition per argument, and checks that the result compiles to
+// the same filter. It fails with [ErrNotRepresentable] where libseccomp
+// would still see an overlap: rules that only meet once their conditions
+// are cut to the low 32 bits of a 32-bit ABI, or on [ArchI386] once
+// libseccomp folds the socket and IPC calls into socketcall and ipc and
+// drops their conditions on argument 0.
+//
 // OCI has no field for BadArchAction; policies with one other than
 // ActKillThread (libseccomp's default) fail with an error rather than
 // silently changing meaning.
@@ -316,7 +329,7 @@ func (p *Policy) MarshalOCI() ([]byte, error) {
 		conds []Cond
 		names map[string]bool
 	}
-	groups := map[string]*group{}
+	rules := make([]Rule, 0, len(p.Rules))
 	for i, r := range p.Rules {
 		if len(r.Arches) > 0 && len(p.Arches) > 1 {
 			for _, a := range p.Arches {
@@ -330,6 +343,22 @@ func (p *Policy) MarshalOCI() ([]byte, error) {
 			return nil, fmt.Errorf("rule %d (%s): %w", i, r.Syscall, err)
 		}
 		r.Conds = conds
+		rules = append(rules, r)
+	}
+	rules, changed, err := disjointRules(rules)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkOCIOverlap(p.Arches, rules); err != nil {
+		return nil, err
+	}
+	if changed {
+		if err := checkRewrite(p, rules); err != nil {
+			return nil, err
+		}
+	}
+	groups := map[string]*group{}
+	for _, r := range rules {
 		k := fmt.Sprintf("%08x|%s", uint32(r.Action), condKey(r.Conds))
 		g := groups[k]
 		if g == nil {

@@ -191,3 +191,30 @@ func TestDecompileMultiplexerFold(t *testing.T) {
 		t.Errorf("rules %v, want the three named calls and no socketcall/ipc rules", names)
 	}
 }
+
+func TestDecompileErrorType(t *testing.T) {
+	// Tied to one instruction.
+	_, err := Decompile([]ins{ldAbs(offArg0), {Op: 0x04, K: 1}, jeq(5, 0, 1), ret(0), ret(1)})
+	var de *DecompileError
+	if !errors.As(err, &de) || de.PC != 2 || de.Reason == "" || !errors.Is(err, ErrNotRepresentable) {
+		t.Fatalf("got %#v (%v), want a DecompileError at pc 2", de, err)
+	}
+	if want := "seccomp: program is not representable as a policy: pc 2: " + de.Reason; err.Error() != want {
+		t.Errorf("text %q, want %q", err, want)
+	}
+
+	// A policy-level reason: a 32-bit architecture's program testing the
+	// high word of an argument.
+	prog := []ins{
+		ldAbs(offArch), jeq(uint32(ArchI386), 0, 4),
+		ldAbs(offArg0 + 4), jeq(1, 0, 1), ret(uint32(ActAllow)),
+		ret(uint32(ActKillThread)), ret(uint32(ActKillThread)),
+	}
+	_, err = Decompile(prog)
+	if !errors.As(err, &de) || de.PC != -1 || !errors.Is(err, ErrNotRepresentable) {
+		t.Fatalf("got %#v (%v), want a DecompileError without pc", de, err)
+	}
+	if want := "seccomp: program is not representable as a policy: " + de.Reason; err.Error() != want {
+		t.Errorf("text %q, want %q", err, want)
+	}
+}

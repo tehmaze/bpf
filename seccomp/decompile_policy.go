@@ -88,7 +88,7 @@ func hasArgs(l *leaf) bool {
 }
 
 func (d *decompiler) err(format string, a ...any) error {
-	return fmt.Errorf("%w: %s", ErrNotRepresentable, fmt.Sprintf(format, a...))
+	return &DecompileError{PC: -1, Reason: fmt.Sprintf(format, a...)}
 }
 
 func (d *decompiler) policy(points [2]map[uint32]struct{}) (*Policy, error) {

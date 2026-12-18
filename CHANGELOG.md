@@ -9,6 +9,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `seccomp`: `DecompileError` is the error for a program `Decompile` cannot
+  express. It names the instruction (`PC`, or -1) and wraps `ErrNotRepresentable`.
 - `seccomp`: `SyscallTable` holds per-architecture syscall tables as a value.
   `CompileOptions.Syscalls` and `DecompileSyscalls` select it for compiling,
   evaluating and decompiling.

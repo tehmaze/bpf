@@ -13,8 +13,29 @@ import (
 // programs that behave in a way a [Policy] cannot express: arbitrary ALU on
 // arguments, ordering comparisons on masked values, tests on the instruction
 // pointer, behaviour that differs between architectures for the same syscall
-// name, and so on. The error text names the program counter and the reason.
+// name, and so on. The errors are [*DecompileError] values, which name the program counter
+// where there is one, and the reason.
 var ErrNotRepresentable = errors.New("seccomp: program is not representable as a policy")
+
+// DecompileError is the error for a program that [Decompile]
+// cannot model. It wraps [ErrNotRepresentable].
+type DecompileError struct {
+	// PC is the index of the instruction that cannot be modelled, or -1
+	// when the reason is not tied to one instruction.
+	PC int
+
+	// Reason says what cannot be modelled.
+	Reason string
+}
+
+func (e *DecompileError) Error() string {
+	if e.PC < 0 {
+		return fmt.Sprintf("%v: %s", ErrNotRepresentable, e.Reason)
+	}
+	return fmt.Sprintf("%v: pc %d: %s", ErrNotRepresentable, e.PC, e.Reason)
+}
+
+func (e *DecompileError) Unwrap() error { return ErrNotRepresentable }
 
 // ErrDecompileBudget is wrapped by the error [Decompile] returns when the
 // symbolic execution exceeds its step or path budget (see
@@ -300,7 +321,7 @@ type explorer struct {
 }
 
 func (e *explorer) bad(pc int, format string, a ...any) error {
-	return fmt.Errorf("%w: pc %d: %s", ErrNotRepresentable, pc, fmt.Sprintf(format, a...))
+	return &DecompileError{PC: pc, Reason: fmt.Sprintf(format, a...)}
 }
 
 func constVal(c uint32) dval { return dval{kind: dConst, c: c} }

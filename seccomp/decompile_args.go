@@ -89,7 +89,7 @@ func wordRegions(h, l wcons) ([]argReg, error) {
 	} else {
 		if llo != 0 || lhi != max32 {
 			if llo != lhi {
-				return nil, fmt.Errorf("%w: a condition constrains both halves of a 64-bit argument as ranges", ErrNotRepresentable)
+				return nil, &DecompileError{PC: -1, Reason: "a condition constrains both halves of a 64-bit argument as ranges"}
 			}
 			var ok bool
 			if lme, ok = lme.and(maskEq{max32, uint64(llo)}); !ok {
@@ -134,7 +134,7 @@ func wordRegions(h, l wcons) ([]argReg, error) {
 		}
 		regs = next
 		if len(regs) > maxRegions {
-			return nil, fmt.Errorf("%w: too many regions for one argument", ErrNotRepresentable)
+			return nil, &DecompileError{PC: -1, Reason: "too many regions for one argument"}
 		}
 	}
 	return regs, nil
@@ -207,7 +207,7 @@ func (d *decompiler) leafBoxes(lf *leaf, arch32 bool) ([]box, error) {
 		h := lf.w[hi]
 		forced := arch32
 		if forced && !h.free() {
-			return nil, fmt.Errorf("%w: a 32-bit architecture's program tests the high word of argument %d, which no rule of it can", ErrNotRepresentable, i)
+			return nil, &DecompileError{PC: -1, Reason: fmt.Sprintf("a 32-bit architecture's program tests the high word of argument %d, which no rule of it can", i)}
 		}
 		if forced {
 			h = wcons{lo: 0, hi: 0, km: max32, kv: 0}
@@ -242,7 +242,7 @@ func (d *decompiler) leafBoxes(lf *leaf, arch32 bool) ([]box, error) {
 		}
 		boxes = next
 		if len(boxes) > maxRegions {
-			return nil, fmt.Errorf("%w: too many argument regions", ErrNotRepresentable)
+			return nil, &DecompileError{PC: -1, Reason: "too many argument regions"}
 		}
 	}
 	return boxes, nil

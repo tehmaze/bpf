@@ -69,8 +69,8 @@ func run(repo, rev string, fromDir bool, keep string, top int, limit float64) (i
 		return 0, err
 	}
 
-	defer os.Remove(f.Name())
-	defer f.Close()
+	defer func() { _ = os.Remove(f.Name()) }()
+	defer func() { _ = f.Close() }()
 
 	src := repo
 
@@ -82,7 +82,7 @@ func run(repo, rev string, fromDir bool, keep string, top int, limit float64) (i
 			return 0, err
 		}
 
-		defer os.RemoveAll(tmp)
+		defer func() { _ = os.RemoveAll(tmp) }()
 
 		if err := exportRev(repo, rev, tmp); err != nil {
 			return 0, err
@@ -157,7 +157,7 @@ func copyFile(src *os.File, dst string) error {
 	}
 
 	if _, err := io.Copy(out, src); err != nil {
-		out.Close()
+		_ = out.Close()
 
 		return err
 	}
@@ -179,7 +179,7 @@ func contributors(zipPath string, v module.Version) ([]contribution, int, error)
 	if err != nil {
 		return nil, 0, err
 	}
-	defer r.Close()
+	defer func() { _ = r.Close() }()
 
 	prefix := v.Path + "@" + v.Version + "/"
 	by := map[string]*contribution{}

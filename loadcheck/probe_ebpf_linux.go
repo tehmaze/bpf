@@ -11,9 +11,9 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
+	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/features"
 	"github.com/tehmaze/bpf/internal/since"
 )
@@ -22,15 +22,15 @@ import (
 // the kernel said in a probeRecord and lets the classifier decide.
 
 // ret0Spec is the program every type probe loads: r0 = 0; exit.
-func ret0Spec(t bpf.ProgType, attach bpf.AttachType, flags uint32) ProgramSpec {
+func ret0Spec(t progs.Type, attach progs.AttachType, flags uint32) ProgramSpec {
 	return ProgramSpec{Type: t, AttachType: uint32(attach), Flags: flags, Instructions: probeRet0()}
 }
 
 // progProbe is how a program type is loaded: the attach type and the flags
 // that its early checks want.
 type progProbe struct {
-	typ    bpf.ProgType
-	attach bpf.AttachType
+	typ    progs.Type
+	attach progs.AttachType
 	flags  uint32
 }
 
@@ -39,47 +39,47 @@ const bpfFSleepable = 16
 
 // progProbes lists the program types, in the order of the enum.
 var progProbes = []progProbe{
-	{bpf.ProgSocketFilter, 0, 0},
-	{bpf.ProgKprobe, 0, 0},
-	{bpf.ProgSchedCLS, 0, 0},
-	{bpf.ProgSchedACT, 0, 0},
-	{bpf.ProgTracepoint, 0, 0},
-	{bpf.ProgXDP, 0, 0},
-	{bpf.ProgPerfEvent, 0, 0},
-	{bpf.ProgCgroupSKB, 0, 0},
-	{bpf.ProgCgroupSock, bpf.AttachCgroupInetSockCreate, 0},
-	{bpf.ProgLWTIn, 0, 0},
-	{bpf.ProgLWTOut, 0, 0},
-	{bpf.ProgLWTXmit, 0, 0},
-	{bpf.ProgSockOps, bpf.AttachCgroupSockOps, 0},
-	{bpf.ProgSKSKB, bpf.AttachSKSKBStreamVerdict, 0},
-	{bpf.ProgCgroupDevice, bpf.AttachCgroupDevice, 0},
-	{bpf.ProgSKMsg, bpf.AttachSKMsgVerdict, 0},
-	{bpf.ProgRawTracepoint, 0, 0},
-	{bpf.ProgCgroupSockAddr, bpf.AttachCgroupInet4Bind, 0},
-	{bpf.ProgLWTSeg6Local, 0, 0},
-	{bpf.ProgLircMode2, bpf.AttachLircMode2, 0},
-	{bpf.ProgSKReuseport, 0, 0},
-	{bpf.ProgFlowDissector, bpf.AttachFlowDissector, 0},
-	{bpf.ProgCgroupSysctl, bpf.AttachCgroupSysctl, 0},
-	{bpf.ProgRawTracepointWritable, 0, 0},
-	{bpf.ProgCgroupSockopt, bpf.AttachCgroupGetsockopt, 0},
+	{progs.TypeSocketFilter, 0, 0},
+	{progs.TypeKprobe, 0, 0},
+	{progs.TypeSchedCLS, 0, 0},
+	{progs.TypeSchedACT, 0, 0},
+	{progs.TypeTracepoint, 0, 0},
+	{progs.TypeXDP, 0, 0},
+	{progs.TypePerfEvent, 0, 0},
+	{progs.TypeCgroupSKB, 0, 0},
+	{progs.TypeCgroupSock, progs.AttachCgroupInetSockCreate, 0},
+	{progs.TypeLWTIn, 0, 0},
+	{progs.TypeLWTOut, 0, 0},
+	{progs.TypeLWTXmit, 0, 0},
+	{progs.TypeSockOps, progs.AttachCgroupSockOps, 0},
+	{progs.TypeSKSKB, progs.AttachSKSKBStreamVerdict, 0},
+	{progs.TypeCgroupDevice, progs.AttachCgroupDevice, 0},
+	{progs.TypeSKMsg, progs.AttachSKMsgVerdict, 0},
+	{progs.TypeRawTracepoint, 0, 0},
+	{progs.TypeCgroupSockAddr, progs.AttachCgroupInet4Bind, 0},
+	{progs.TypeLWTSeg6Local, 0, 0},
+	{progs.TypeLircMode2, progs.AttachLircMode2, 0},
+	{progs.TypeSKReuseport, 0, 0},
+	{progs.TypeFlowDissector, progs.AttachFlowDissector, 0},
+	{progs.TypeCgroupSysctl, progs.AttachCgroupSysctl, 0},
+	{progs.TypeRawTracepointWritable, 0, 0},
+	{progs.TypeCgroupSockopt, progs.AttachCgroupGetsockopt, 0},
 	// The types below need an attach target in the kernel's BTF. They are
 	// loaded without one: the verifier says so in its log, which is how the
 	// classifier knows that the type got that far.
-	{bpf.ProgTracing, bpf.AttachTraceFentry, 0},
-	{bpf.ProgStructOps, 0, 0},
-	{bpf.ProgExt, 0, 0},
-	{bpf.ProgLSM, bpf.AttachLSMMAC, 0},
-	{bpf.ProgSKLookup, bpf.AttachSKLookup, 0},
-	{bpf.ProgSyscall, 0, bpfFSleepable},
-	{bpf.ProgNetfilter, bpf.AttachNetfilter, 0},
+	{progs.TypeTracing, progs.AttachTraceFentry, 0},
+	{progs.TypeStructOps, 0, 0},
+	{progs.TypeExt, 0, 0},
+	{progs.TypeLSM, progs.AttachLSMMAC, 0},
+	{progs.TypeSKLookup, progs.AttachSKLookup, 0},
+	{progs.TypeSyscall, 0, bpfFSleepable},
+	{progs.TypeNetfilter, progs.AttachNetfilter, 0},
 }
 
 // probeProgramTypes loads a minimal program of every type, with the control
 // of a socket filter.
 func (p *prober) probeProgramTypes() error {
-	ctl, err := p.loadObs(ret0Spec(bpf.ProgSocketFilter, 0, 0))
+	ctl, err := p.loadObs(ret0Spec(progs.TypeSocketFilter, 0, 0))
 	if err != nil {
 		return err
 	}
@@ -116,11 +116,11 @@ func (p *prober) canary(rec probeRecord) {
 
 // attachProbe describes how an attach type is probed.
 type attachProbe struct {
-	attach bpf.AttachType
+	attach progs.AttachType
 
 	// typ is the program type that the attach type belongs to. When that
 	// type is absent, so is the attach type.
-	typ bpf.ProgType
+	typ progs.Type
 
 	// sw means BPF_PROG_ATTACH decides: bpf_prog_attach has a case for the
 	// attach type since the release that introduced it, so that EINVAL is
@@ -133,75 +133,75 @@ type attachProbe struct {
 
 	// control is the attach type of the control load, one that every kernel
 	// with typ accepts.
-	control bpf.AttachType
+	control progs.AttachType
 }
 
 // attachProbes lists the attach types in the order of the enum. The ones with
 // neither a switch nor a load nor an entry in attachLinks need an attach
 // target; their answer is "Unknown" unless the program type is absent.
 var attachProbes = []attachProbe{
-	{bpf.AttachCgroupInetIngress, bpf.ProgCgroupSKB, true, false, 0},
-	{bpf.AttachCgroupInetEgress, bpf.ProgCgroupSKB, true, false, 0},
-	{bpf.AttachCgroupInetSockCreate, bpf.ProgCgroupSock, true, true, bpf.AttachCgroupInetSockCreate},
-	{bpf.AttachCgroupSockOps, bpf.ProgSockOps, true, false, 0},
-	{bpf.AttachSKSKBStreamParser, bpf.ProgSKSKB, true, false, 0},
-	{bpf.AttachSKSKBStreamVerdict, bpf.ProgSKSKB, true, false, 0},
-	{bpf.AttachCgroupDevice, bpf.ProgCgroupDevice, true, false, 0},
-	{bpf.AttachSKMsgVerdict, bpf.ProgSKMsg, true, false, 0},
-	{bpf.AttachCgroupInet4Bind, bpf.ProgCgroupSockAddr, true, true, bpf.AttachCgroupInet4Bind},
-	{bpf.AttachCgroupInet6Bind, bpf.ProgCgroupSockAddr, true, true, bpf.AttachCgroupInet4Bind},
-	{bpf.AttachCgroupInet4Connect, bpf.ProgCgroupSockAddr, true, true, bpf.AttachCgroupInet4Bind},
-	{bpf.AttachCgroupInet6Connect, bpf.ProgCgroupSockAddr, true, true, bpf.AttachCgroupInet4Bind},
-	{bpf.AttachCgroupInet4PostBind, bpf.ProgCgroupSock, true, true, bpf.AttachCgroupInetSockCreate},
-	{bpf.AttachCgroupInet6PostBind, bpf.ProgCgroupSock, true, true, bpf.AttachCgroupInetSockCreate},
-	{bpf.AttachCgroupUDP4Sendmsg, bpf.ProgCgroupSockAddr, true, true, bpf.AttachCgroupInet4Bind},
-	{bpf.AttachCgroupUDP6Sendmsg, bpf.ProgCgroupSockAddr, true, true, bpf.AttachCgroupInet4Bind},
-	{bpf.AttachLircMode2, bpf.ProgLircMode2, true, false, 0},
-	{bpf.AttachFlowDissector, bpf.ProgFlowDissector, true, false, 0},
-	{bpf.AttachCgroupSysctl, bpf.ProgCgroupSysctl, true, false, 0},
-	{bpf.AttachCgroupUDP4Recvmsg, bpf.ProgCgroupSockAddr, true, true, bpf.AttachCgroupInet4Bind},
-	{bpf.AttachCgroupUDP6Recvmsg, bpf.ProgCgroupSockAddr, true, true, bpf.AttachCgroupInet4Bind},
-	{bpf.AttachCgroupGetsockopt, bpf.ProgCgroupSockopt, true, true, bpf.AttachCgroupGetsockopt},
-	{bpf.AttachCgroupSetsockopt, bpf.ProgCgroupSockopt, true, true, bpf.AttachCgroupGetsockopt},
-	{bpf.AttachTraceRawTP, bpf.ProgTracing, false, false, 0},
-	{bpf.AttachTraceFentry, bpf.ProgTracing, false, false, 0},
-	{bpf.AttachTraceFexit, bpf.ProgTracing, false, false, 0},
-	{bpf.AttachModifyReturn, bpf.ProgTracing, false, false, 0},
-	{bpf.AttachLSMMAC, bpf.ProgLSM, false, false, 0},
-	{bpf.AttachTraceIter, bpf.ProgTracing, false, false, 0},
-	{bpf.AttachCgroupInet4Getpeername, bpf.ProgCgroupSockAddr, true, true, bpf.AttachCgroupInet4Bind},
-	{bpf.AttachCgroupInet6Getpeername, bpf.ProgCgroupSockAddr, true, true, bpf.AttachCgroupInet4Bind},
-	{bpf.AttachCgroupInet4Getsockname, bpf.ProgCgroupSockAddr, true, true, bpf.AttachCgroupInet4Bind},
-	{bpf.AttachCgroupInet6Getsockname, bpf.ProgCgroupSockAddr, true, true, bpf.AttachCgroupInet4Bind},
-	{bpf.AttachXDPDevMap, bpf.ProgXDP, false, true, 0},
-	{bpf.AttachCgroupInetSockRelease, bpf.ProgCgroupSock, true, true, bpf.AttachCgroupInetSockCreate},
-	{bpf.AttachXDPCPUMap, bpf.ProgXDP, false, true, 0},
-	{bpf.AttachSKLookup, bpf.ProgSKLookup, false, true, bpf.AttachSKLookup},
-	{bpf.AttachXDP, bpf.ProgXDP, false, true, 0},
-	{bpf.AttachSKSKBVerdict, bpf.ProgSKSKB, true, false, 0},
-	{bpf.AttachSKReuseportSelect, bpf.ProgSKReuseport, false, true, 0},
-	{bpf.AttachSKReuseportSelectOrMigrate, bpf.ProgSKReuseport, false, true, 0},
-	{bpf.AttachPerfEvent, bpf.ProgPerfEvent, false, false, 0},
-	{bpf.AttachTraceKprobeMulti, bpf.ProgKprobe, false, true, 0},
-	{bpf.AttachLSMCgroup, bpf.ProgLSM, false, false, 0},
-	{bpf.AttachStructOps, bpf.ProgStructOps, false, false, 0},
-	{bpf.AttachNetfilter, bpf.ProgNetfilter, false, true, bpf.AttachNetfilter},
-	{bpf.AttachTcxIngress, bpf.ProgSchedCLS, true, false, 0},
-	{bpf.AttachTcxEgress, bpf.ProgSchedCLS, true, false, 0},
-	{bpf.AttachTraceUprobeMulti, bpf.ProgKprobe, false, true, 0},
-	{bpf.AttachCgroupUnixConnect, bpf.ProgCgroupSockAddr, true, true, bpf.AttachCgroupInet4Bind},
-	{bpf.AttachCgroupUnixSendmsg, bpf.ProgCgroupSockAddr, true, true, bpf.AttachCgroupInet4Bind},
-	{bpf.AttachCgroupUnixRecvmsg, bpf.ProgCgroupSockAddr, true, true, bpf.AttachCgroupInet4Bind},
-	{bpf.AttachCgroupUnixGetpeername, bpf.ProgCgroupSockAddr, true, true, bpf.AttachCgroupInet4Bind},
-	{bpf.AttachCgroupUnixGetsockname, bpf.ProgCgroupSockAddr, true, true, bpf.AttachCgroupInet4Bind},
-	{bpf.AttachNetkitPrimary, bpf.ProgSchedCLS, true, false, 0},
-	{bpf.AttachNetkitPeer, bpf.ProgSchedCLS, true, false, 0},
-	{bpf.AttachTraceKprobeSession, bpf.ProgKprobe, false, true, 0},
-	{bpf.AttachTraceUprobeSession, bpf.ProgKprobe, false, true, 0},
-	{bpf.AttachTraceFsession, bpf.ProgTracing, false, false, 0},
-	{bpf.AttachTraceFentryMulti, bpf.ProgTracing, false, false, 0},
-	{bpf.AttachTraceFexitMulti, bpf.ProgTracing, false, false, 0},
-	{bpf.AttachTraceFsessionMulti, bpf.ProgTracing, false, false, 0},
+	{progs.AttachCgroupInetIngress, progs.TypeCgroupSKB, true, false, 0},
+	{progs.AttachCgroupInetEgress, progs.TypeCgroupSKB, true, false, 0},
+	{progs.AttachCgroupInetSockCreate, progs.TypeCgroupSock, true, true, progs.AttachCgroupInetSockCreate},
+	{progs.AttachCgroupSockOps, progs.TypeSockOps, true, false, 0},
+	{progs.AttachSKSKBStreamParser, progs.TypeSKSKB, true, false, 0},
+	{progs.AttachSKSKBStreamVerdict, progs.TypeSKSKB, true, false, 0},
+	{progs.AttachCgroupDevice, progs.TypeCgroupDevice, true, false, 0},
+	{progs.AttachSKMsgVerdict, progs.TypeSKMsg, true, false, 0},
+	{progs.AttachCgroupInet4Bind, progs.TypeCgroupSockAddr, true, true, progs.AttachCgroupInet4Bind},
+	{progs.AttachCgroupInet6Bind, progs.TypeCgroupSockAddr, true, true, progs.AttachCgroupInet4Bind},
+	{progs.AttachCgroupInet4Connect, progs.TypeCgroupSockAddr, true, true, progs.AttachCgroupInet4Bind},
+	{progs.AttachCgroupInet6Connect, progs.TypeCgroupSockAddr, true, true, progs.AttachCgroupInet4Bind},
+	{progs.AttachCgroupInet4PostBind, progs.TypeCgroupSock, true, true, progs.AttachCgroupInetSockCreate},
+	{progs.AttachCgroupInet6PostBind, progs.TypeCgroupSock, true, true, progs.AttachCgroupInetSockCreate},
+	{progs.AttachCgroupUDP4Sendmsg, progs.TypeCgroupSockAddr, true, true, progs.AttachCgroupInet4Bind},
+	{progs.AttachCgroupUDP6Sendmsg, progs.TypeCgroupSockAddr, true, true, progs.AttachCgroupInet4Bind},
+	{progs.AttachLircMode2, progs.TypeLircMode2, true, false, 0},
+	{progs.AttachFlowDissector, progs.TypeFlowDissector, true, false, 0},
+	{progs.AttachCgroupSysctl, progs.TypeCgroupSysctl, true, false, 0},
+	{progs.AttachCgroupUDP4Recvmsg, progs.TypeCgroupSockAddr, true, true, progs.AttachCgroupInet4Bind},
+	{progs.AttachCgroupUDP6Recvmsg, progs.TypeCgroupSockAddr, true, true, progs.AttachCgroupInet4Bind},
+	{progs.AttachCgroupGetsockopt, progs.TypeCgroupSockopt, true, true, progs.AttachCgroupGetsockopt},
+	{progs.AttachCgroupSetsockopt, progs.TypeCgroupSockopt, true, true, progs.AttachCgroupGetsockopt},
+	{progs.AttachTraceRawTP, progs.TypeTracing, false, false, 0},
+	{progs.AttachTraceFentry, progs.TypeTracing, false, false, 0},
+	{progs.AttachTraceFexit, progs.TypeTracing, false, false, 0},
+	{progs.AttachModifyReturn, progs.TypeTracing, false, false, 0},
+	{progs.AttachLSMMAC, progs.TypeLSM, false, false, 0},
+	{progs.AttachTraceIter, progs.TypeTracing, false, false, 0},
+	{progs.AttachCgroupInet4Getpeername, progs.TypeCgroupSockAddr, true, true, progs.AttachCgroupInet4Bind},
+	{progs.AttachCgroupInet6Getpeername, progs.TypeCgroupSockAddr, true, true, progs.AttachCgroupInet4Bind},
+	{progs.AttachCgroupInet4Getsockname, progs.TypeCgroupSockAddr, true, true, progs.AttachCgroupInet4Bind},
+	{progs.AttachCgroupInet6Getsockname, progs.TypeCgroupSockAddr, true, true, progs.AttachCgroupInet4Bind},
+	{progs.AttachXDPDevMap, progs.TypeXDP, false, true, 0},
+	{progs.AttachCgroupInetSockRelease, progs.TypeCgroupSock, true, true, progs.AttachCgroupInetSockCreate},
+	{progs.AttachXDPCPUMap, progs.TypeXDP, false, true, 0},
+	{progs.AttachSKLookup, progs.TypeSKLookup, false, true, progs.AttachSKLookup},
+	{progs.AttachXDP, progs.TypeXDP, false, true, 0},
+	{progs.AttachSKSKBVerdict, progs.TypeSKSKB, true, false, 0},
+	{progs.AttachSKReuseportSelect, progs.TypeSKReuseport, false, true, 0},
+	{progs.AttachSKReuseportSelectOrMigrate, progs.TypeSKReuseport, false, true, 0},
+	{progs.AttachPerfEvent, progs.TypePerfEvent, false, false, 0},
+	{progs.AttachTraceKprobeMulti, progs.TypeKprobe, false, true, 0},
+	{progs.AttachLSMCgroup, progs.TypeLSM, false, false, 0},
+	{progs.AttachStructOps, progs.TypeStructOps, false, false, 0},
+	{progs.AttachNetfilter, progs.TypeNetfilter, false, true, progs.AttachNetfilter},
+	{progs.AttachTcxIngress, progs.TypeSchedCLS, true, false, 0},
+	{progs.AttachTcxEgress, progs.TypeSchedCLS, true, false, 0},
+	{progs.AttachTraceUprobeMulti, progs.TypeKprobe, false, true, 0},
+	{progs.AttachCgroupUnixConnect, progs.TypeCgroupSockAddr, true, true, progs.AttachCgroupInet4Bind},
+	{progs.AttachCgroupUnixSendmsg, progs.TypeCgroupSockAddr, true, true, progs.AttachCgroupInet4Bind},
+	{progs.AttachCgroupUnixRecvmsg, progs.TypeCgroupSockAddr, true, true, progs.AttachCgroupInet4Bind},
+	{progs.AttachCgroupUnixGetpeername, progs.TypeCgroupSockAddr, true, true, progs.AttachCgroupInet4Bind},
+	{progs.AttachCgroupUnixGetsockname, progs.TypeCgroupSockAddr, true, true, progs.AttachCgroupInet4Bind},
+	{progs.AttachNetkitPrimary, progs.TypeSchedCLS, true, false, 0},
+	{progs.AttachNetkitPeer, progs.TypeSchedCLS, true, false, 0},
+	{progs.AttachTraceKprobeSession, progs.TypeKprobe, false, true, 0},
+	{progs.AttachTraceUprobeSession, progs.TypeKprobe, false, true, 0},
+	{progs.AttachTraceFsession, progs.TypeTracing, false, false, 0},
+	{progs.AttachTraceFentryMulti, progs.TypeTracing, false, false, 0},
+	{progs.AttachTraceFexitMulti, progs.TypeTracing, false, false, 0},
+	{progs.AttachTraceFsessionMulti, progs.TypeTracing, false, false, 0},
 }
 
 // bogusAttach is an expected attach type no kernel has.
@@ -217,7 +217,7 @@ type bpfAttachAttr struct {
 
 // bpfProgAttach calls BPF_PROG_ATTACH with descriptors that cannot be open:
 // a kernel that knows the attach type gets as far as them and says EBADF.
-func bpfProgAttach(a bpf.AttachType) probeObs {
+func bpfProgAttach(a progs.AttachType) probeObs {
 	attr := bpfAttachAttr{TargetFD: ^uint32(0), AttachBPFFD: ^uint32(0), AttachType: uint32(a)}
 	_, errno := bpfSyscall(unix.BPF_PROG_ATTACH, unsafe.Pointer(&attr), unsafe.Sizeof(attr))
 	return probeObs{Loaded: errno == 0, Errno: errno}
@@ -244,9 +244,9 @@ func (p *prober) probeAttachTypes() error {
 			rec.Obs = append(rec.Obs, namedObs{"attach", a})
 			if ap.load {
 				var obs [3]probeObs
-				for i, at := range []bpf.AttachType{ap.attach, bogusAttach, ap.control} {
+				for i, at := range []progs.AttachType{ap.attach, bogusAttach, ap.control} {
 					flags := uint32(0)
-					if ap.typ == bpf.ProgSyscall {
+					if ap.typ == progs.TypeSyscall {
 						flags = bpfFSleepable
 					}
 					if obs[i], err = p.loadObs(ret0Spec(ap.typ, at, flags)); err != nil {

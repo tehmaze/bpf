@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/features"
 )
 
@@ -81,8 +82,8 @@ func ExampleBuilder() {
 // A set encodes as JSON, byte for byte the same every time.
 func ExampleSet_MarshalJSON() {
 	b := features.NewBuilder("lab")
-	b.SetProgramType(bpf.ProgXDP, features.Present)
-	b.SetProgramType(bpf.ProgLSM, features.Absent)
+	b.SetProgramType(progs.TypeXDP, features.Present)
+	b.SetProgramType(progs.TypeLSM, features.Absent)
 	data, _ := b.Set().MarshalJSON()
 	var back features.Set
 	if err := back.UnmarshalJSON(data); err != nil {
@@ -90,6 +91,6 @@ func ExampleSet_MarshalJSON() {
 		return
 	}
 	again, _ := back.MarshalJSON()
-	fmt.Println(string(data) == string(again), back.ProgramType(bpf.ProgXDP), back.ProgramType(bpf.ProgLSM))
+	fmt.Println(string(data) == string(again), back.ProgramType(progs.TypeXDP), back.ProgramType(progs.TypeLSM))
 	// Output: true present absent
 }

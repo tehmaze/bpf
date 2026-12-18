@@ -1,46 +1,47 @@
-package bpf
+package progs
 
 import "fmt"
 
-// ProgType is an eBPF program type, using the BPF_PROG_TYPE_* numbering of
-// include/uapi/linux/bpf.h. The loadcheck package uses the same type.
-type ProgType uint32
+// Type is an eBPF program type, using the BPF_PROG_TYPE_* numbering of
+// include/uapi/linux/bpf.h. The loadcheck package re-exports it as
+// loadcheck.ProgType.
+type Type uint32
 
 // Program types, in the order of enum bpf_prog_type.
 const (
-	ProgUnspec                ProgType = 0
-	ProgSocketFilter          ProgType = 1
-	ProgKprobe                ProgType = 2
-	ProgSchedCLS              ProgType = 3
-	ProgSchedACT              ProgType = 4
-	ProgTracepoint            ProgType = 5
-	ProgXDP                   ProgType = 6
-	ProgPerfEvent             ProgType = 7
-	ProgCgroupSKB             ProgType = 8
-	ProgCgroupSock            ProgType = 9
-	ProgLWTIn                 ProgType = 10
-	ProgLWTOut                ProgType = 11
-	ProgLWTXmit               ProgType = 12
-	ProgSockOps               ProgType = 13
-	ProgSKSKB                 ProgType = 14
-	ProgCgroupDevice          ProgType = 15
-	ProgSKMsg                 ProgType = 16
-	ProgRawTracepoint         ProgType = 17
-	ProgCgroupSockAddr        ProgType = 18
-	ProgLWTSeg6Local          ProgType = 19
-	ProgLircMode2             ProgType = 20
-	ProgSKReuseport           ProgType = 21
-	ProgFlowDissector         ProgType = 22
-	ProgCgroupSysctl          ProgType = 23
-	ProgRawTracepointWritable ProgType = 24
-	ProgCgroupSockopt         ProgType = 25
-	ProgTracing               ProgType = 26
-	ProgStructOps             ProgType = 27
-	ProgExt                   ProgType = 28
-	ProgLSM                   ProgType = 29
-	ProgSKLookup              ProgType = 30
-	ProgSyscall               ProgType = 31
-	ProgNetfilter             ProgType = 32
+	TypeUnspec                Type = 0
+	TypeSocketFilter          Type = 1
+	TypeKprobe                Type = 2
+	TypeSchedCLS              Type = 3
+	TypeSchedACT              Type = 4
+	TypeTracepoint            Type = 5
+	TypeXDP                   Type = 6
+	TypePerfEvent             Type = 7
+	TypeCgroupSKB             Type = 8
+	TypeCgroupSock            Type = 9
+	TypeLWTIn                 Type = 10
+	TypeLWTOut                Type = 11
+	TypeLWTXmit               Type = 12
+	TypeSockOps               Type = 13
+	TypeSKSKB                 Type = 14
+	TypeCgroupDevice          Type = 15
+	TypeSKMsg                 Type = 16
+	TypeRawTracepoint         Type = 17
+	TypeCgroupSockAddr        Type = 18
+	TypeLWTSeg6Local          Type = 19
+	TypeLircMode2             Type = 20
+	TypeSKReuseport           Type = 21
+	TypeFlowDissector         Type = 22
+	TypeCgroupSysctl          Type = 23
+	TypeRawTracepointWritable Type = 24
+	TypeCgroupSockopt         Type = 25
+	TypeTracing               Type = 26
+	TypeStructOps             Type = 27
+	TypeExt                   Type = 28
+	TypeLSM                   Type = 29
+	TypeSKLookup              Type = 30
+	TypeSyscall               Type = 31
+	TypeNetfilter             Type = 32
 )
 
 var progTypeNames = [...]string{
@@ -80,13 +81,13 @@ var progTypeNames = [...]string{
 }
 
 // String returns the kernel's name for the type without the BPF_PROG_TYPE_
-// prefix, in lower case, or "ProgType(n)" for a number this release does not
+// prefix, in lower case, or "Type(n)" for a number this release does not
 // know.
-func (t ProgType) String() string {
+func (t Type) String() string {
 	if int(t) < len(progTypeNames) {
 		return progTypeNames[t]
 	}
-	return fmt.Sprintf("ProgType(%d)", uint32(t))
+	return fmt.Sprintf("Type(%d)", uint32(t))
 }
 
 // AttachType is an eBPF attach type, using the BPF_* numbering of enum

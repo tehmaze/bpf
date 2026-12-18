@@ -8,6 +8,7 @@ import (
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
+	"github.com/tehmaze/bpf/ebpf/progs"
 )
 
 // Errors reported by the package. Use [errors.Is] to test for them.
@@ -113,46 +114,46 @@ func (e LogError) String() string {
 }
 
 // ProgType is an eBPF program type, using the BPF_PROG_TYPE_* numbering of
-// include/uapi/linux/bpf.h. It is [bpf.ProgType], which the features package
-// shares.
-type ProgType = bpf.ProgType
+// include/uapi/linux/bpf.h. It is [progs.Type], which the features package
+// and the ebpf package share.
+type ProgType = progs.Type
 
-// Program types. They are the constants of the bpf package, under the names
-// that this package has always used.
+// Program types. They are the [progs.Type] constants, under the names that
+// this package has always used.
 const (
-	ProgUnspec                = bpf.ProgUnspec
-	ProgSocketFilter          = bpf.ProgSocketFilter
-	ProgKprobe                = bpf.ProgKprobe
-	ProgSchedCLS              = bpf.ProgSchedCLS
-	ProgSchedACT              = bpf.ProgSchedACT
-	ProgTracepoint            = bpf.ProgTracepoint
-	ProgXDP                   = bpf.ProgXDP
-	ProgPerfEvent             = bpf.ProgPerfEvent
-	ProgCgroupSKB             = bpf.ProgCgroupSKB
-	ProgCgroupSock            = bpf.ProgCgroupSock
-	ProgLWTIn                 = bpf.ProgLWTIn
-	ProgLWTOut                = bpf.ProgLWTOut
-	ProgLWTXmit               = bpf.ProgLWTXmit
-	ProgSockOps               = bpf.ProgSockOps
-	ProgSKSKB                 = bpf.ProgSKSKB
-	ProgCgroupDevice          = bpf.ProgCgroupDevice
-	ProgSKMsg                 = bpf.ProgSKMsg
-	ProgRawTracepoint         = bpf.ProgRawTracepoint
-	ProgCgroupSockAddr        = bpf.ProgCgroupSockAddr
-	ProgLWTSeg6Local          = bpf.ProgLWTSeg6Local
-	ProgLircMode2             = bpf.ProgLircMode2
-	ProgSKReuseport           = bpf.ProgSKReuseport
-	ProgFlowDissector         = bpf.ProgFlowDissector
-	ProgCgroupSysctl          = bpf.ProgCgroupSysctl
-	ProgRawTracepointWritable = bpf.ProgRawTracepointWritable
-	ProgCgroupSockopt         = bpf.ProgCgroupSockopt
-	ProgTracing               = bpf.ProgTracing
-	ProgStructOps             = bpf.ProgStructOps
-	ProgExt                   = bpf.ProgExt
-	ProgLSM                   = bpf.ProgLSM
-	ProgSKLookup              = bpf.ProgSKLookup
-	ProgSyscall               = bpf.ProgSyscall
-	ProgNetfilter             = bpf.ProgNetfilter
+	ProgUnspec                = progs.TypeUnspec
+	ProgSocketFilter          = progs.TypeSocketFilter
+	ProgKprobe                = progs.TypeKprobe
+	ProgSchedCLS              = progs.TypeSchedCLS
+	ProgSchedACT              = progs.TypeSchedACT
+	ProgTracepoint            = progs.TypeTracepoint
+	ProgXDP                   = progs.TypeXDP
+	ProgPerfEvent             = progs.TypePerfEvent
+	ProgCgroupSKB             = progs.TypeCgroupSKB
+	ProgCgroupSock            = progs.TypeCgroupSock
+	ProgLWTIn                 = progs.TypeLWTIn
+	ProgLWTOut                = progs.TypeLWTOut
+	ProgLWTXmit               = progs.TypeLWTXmit
+	ProgSockOps               = progs.TypeSockOps
+	ProgSKSKB                 = progs.TypeSKSKB
+	ProgCgroupDevice          = progs.TypeCgroupDevice
+	ProgSKMsg                 = progs.TypeSKMsg
+	ProgRawTracepoint         = progs.TypeRawTracepoint
+	ProgCgroupSockAddr        = progs.TypeCgroupSockAddr
+	ProgLWTSeg6Local          = progs.TypeLWTSeg6Local
+	ProgLircMode2             = progs.TypeLircMode2
+	ProgSKReuseport           = progs.TypeSKReuseport
+	ProgFlowDissector         = progs.TypeFlowDissector
+	ProgCgroupSysctl          = progs.TypeCgroupSysctl
+	ProgRawTracepointWritable = progs.TypeRawTracepointWritable
+	ProgCgroupSockopt         = progs.TypeCgroupSockopt
+	ProgTracing               = progs.TypeTracing
+	ProgStructOps             = progs.TypeStructOps
+	ProgExt                   = progs.TypeExt
+	ProgLSM                   = progs.TypeLSM
+	ProgSKLookup              = progs.TypeSKLookup
+	ProgSyscall               = progs.TypeSyscall
+	ProgNetfilter             = progs.TypeNetfilter
 )
 
 // ProgramSpec describes an eBPF program to load.

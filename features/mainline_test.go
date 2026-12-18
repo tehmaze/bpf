@@ -6,6 +6,7 @@ import (
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
+	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/features"
 	"github.com/tehmaze/bpf/internal/since"
 	"github.com/tehmaze/bpf/seccomp"
@@ -55,16 +56,16 @@ func TestMainlineExact(t *testing.T) {
 			for _, e := range since.Helpers {
 				check("helper "+e.Name, s.Helper(int32(e.ID)), e.Since)
 				// Without per-type data a helper answers as the global one.
-				check("program helper "+e.Name, s.ProgramHelper(bpf.ProgXDP, int32(e.ID)), e.Since)
+				check("program helper "+e.Name, s.ProgramHelper(progs.TypeXDP, int32(e.ID)), e.Since)
 			}
 			for _, e := range since.ProgTypes {
-				check("prog "+e.Name, s.ProgramType(bpf.ProgType(e.ID)), e.Since)
+				check("prog "+e.Name, s.ProgramType(progs.Type(e.ID)), e.Since)
 			}
 			for _, e := range since.MapTypes {
 				check("map "+e.Name, s.MapType(maps.Type(e.ID)), e.Since)
 			}
 			for _, e := range since.AttachTypes {
-				check("attach "+e.Name, s.AttachType(bpf.ProgCgroupSKB, bpf.AttachType(e.ID)), e.Since)
+				check("attach "+e.Name, s.AttachType(progs.TypeCgroupSKB, progs.AttachType(e.ID)), e.Since)
 			}
 			for _, e := range since.MapFlags {
 				check("map flag "+e.Name, s.MapFlag(uint32(e.ID)), e.Since)
@@ -271,7 +272,7 @@ func TestMainlineShape(t *testing.T) {
 		"callbacks":          s.ISA(features.ISACallbacks),
 		"syscall nope":       s.Syscall("x86_64", "no_such_call"),
 		"syscall bad arch":   s.Syscall("m68k", "read"),
-		"attach 9999":        s.AttachType(bpf.ProgXDP, 9999),
+		"attach 9999":        s.AttachType(progs.TypeXDP, 9999),
 		"seccomp action 0x1": s.SeccompAction(1),
 		"btf 99":             s.BTFKind(99),
 	} {
@@ -285,10 +286,10 @@ func TestMainlineShape(t *testing.T) {
 	if got := features.Mainline(bpf.KernelVersion{Major: 5, Minor: 1}).ISA(features.ISALargePrograms); got != features.Absent {
 		t.Errorf("large programs in 5.1: %v", got)
 	}
-	if got := s.ProgramHelper(bpf.ProgType(9999), 1); got != features.Present {
+	if got := s.ProgramHelper(progs.Type(9999), 1); got != features.Present {
 		t.Errorf("helper of an unknown type falls back: %v", got)
 	}
-	if got := features.Mainline(bpf.KernelVersion{Major: 5, Minor: 0}).ProgramHelper(bpf.ProgCgroupSysctl, 1); got != features.Absent {
+	if got := features.Mainline(bpf.KernelVersion{Major: 5, Minor: 0}).ProgramHelper(progs.TypeCgroupSysctl, 1); got != features.Absent {
 		t.Errorf("a helper of a program type the kernel lacks: %v", got)
 	}
 	if _, ok := s.HelperSince(1); !ok {

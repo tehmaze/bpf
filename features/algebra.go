@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf/progs"
 )
 
 // effective is the state a query for a key answers, with the fallback of the
@@ -12,9 +12,9 @@ import (
 func (s *Set) effective(k key) State {
 	switch k.cat {
 	case catHelperProg:
-		return s.ProgramHelper(bpf.ProgType(k.sub), int32(k.id))
+		return s.ProgramHelper(progs.Type(k.sub), int32(k.id))
 	case catAttachProg:
-		return s.AttachType(bpf.ProgType(k.sub), bpf.AttachType(k.id))
+		return s.AttachType(progs.Type(k.sub), progs.AttachType(k.id))
 	}
 	return s.state(k)
 }

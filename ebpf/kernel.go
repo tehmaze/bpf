@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/features"
 	"github.com/tehmaze/bpf/internal/since"
 )
@@ -67,7 +68,7 @@ func WithStrictFeatures() Option {
 // programs of type t is rejected, though the kernel has it. Sets with no data
 // per type, such as those of [features.Mainline], answer from the global
 // helper IDs. Without the option only the global answer is used.
-func WithProgramType(t bpf.ProgType) Option {
+func WithProgramType(t progs.Type) Option {
 	return func(c *config) { c.progType, c.hasProgType = t, true }
 }
 

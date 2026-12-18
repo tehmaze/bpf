@@ -6,6 +6,7 @@ import (
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/features"
 )
 
@@ -31,10 +32,10 @@ func ExampleWithFeatures() {
 // set that has bpf_ktime_get_ns for kprobes but not for socket filters.
 func ExampleWithProgramType() {
 	b := features.NewBuilder("custom")
-	b.SetProgramType(bpf.ProgSocketFilter, features.Present)
-	b.SetProgramType(bpf.ProgKprobe, features.Present)
+	b.SetProgramType(progs.TypeSocketFilter, features.Present)
+	b.SetProgramType(progs.TypeKprobe, features.Present)
 	b.SetHelper(ebpf.HelperKtimeGetNS, features.Present)
-	b.SetProgramHelper(bpf.ProgSocketFilter, ebpf.HelperKtimeGetNS, features.Absent)
+	b.SetProgramHelper(progs.TypeSocketFilter, ebpf.HelperKtimeGetNS, features.Absent)
 	fs := b.Set()
 
 	prog := []ebpf.Instruction{
@@ -42,7 +43,7 @@ func ExampleWithProgramType() {
 		ebpf.CallImm(ebpf.HelperKtimeGetNS),
 		ebpf.Exit(),
 	}
-	for _, t := range []bpf.ProgType{bpf.ProgKprobe, bpf.ProgSocketFilter} {
+	for _, t := range []progs.Type{progs.TypeKprobe, progs.TypeSocketFilter} {
 		err := ebpf.Verify(prog, ebpf.WithFeatures(fs), ebpf.WithProgramType(t))
 		fmt.Println(t, err)
 	}

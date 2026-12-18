@@ -3,9 +3,9 @@
 package loadcheck
 
 import (
-	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
+	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/features"
 )
 
@@ -242,7 +242,7 @@ func isaChecks() []isaCheck {
 const bpfLoopID = 181
 
 // isaProgType is the program type the instruction set checks load as.
-const isaProgType = bpf.ProgSocketFilter
+const isaProgType = progs.TypeSocketFilter
 
 // btfFuncs returns a blob with an integer, the prototype "int f(void)" and a
 // function of that prototype per name, with the ids of the functions: what a

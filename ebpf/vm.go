@@ -7,6 +7,7 @@ import (
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
+	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/features"
 )
 
@@ -25,7 +26,7 @@ type config struct {
 	// set, selects the helpers of that program type.
 	features    *features.Set
 	strict      bool
-	progType    bpf.ProgType
+	progType    progs.Type
 	hasProgType bool
 
 	// netOff is the index of the network header in the packet; hasNet says

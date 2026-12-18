@@ -12,6 +12,7 @@ import (
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
+	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/features"
 )
 
@@ -59,22 +60,22 @@ func profileSet() *features.Set {
 	}
 	b.SetISA(features.ISAMayGoto, features.Absent)
 	b.SetISA(features.ISABoundedLoops, features.Present)
-	for t := bpf.ProgSocketFilter; t <= bpf.ProgCgroupSockopt; t++ {
+	for t := progs.TypeSocketFilter; t <= progs.TypeCgroupSockopt; t++ {
 		b.SetProgramType(t, features.Present)
 	}
-	b.SetProgramType(bpf.ProgLircMode2, features.Absent)
-	b.SetProgramType(bpf.ProgLSM, features.Absent)
+	b.SetProgramType(progs.TypeLircMode2, features.Absent)
+	b.SetProgramType(progs.TypeLSM, features.Absent)
 	b.Note("prog:lirc_mode2", "EINVAL; the control program loaded")
 	for t := maps.TypeHash; t <= maps.TypeRingBuf; t++ {
 		b.SetMapType(t, features.Present)
 	}
 	b.SetMapType(maps.TypeArena, features.Absent)
-	for a := bpf.AttachCgroupInetIngress; a <= bpf.AttachCgroupInet4Bind+5; a++ {
+	for a := progs.AttachCgroupInetIngress; a <= progs.AttachCgroupInet4Bind+5; a++ {
 		b.SetAttachType(a, features.Present)
 	}
-	b.SetProgramAttachType(bpf.ProgCgroupSockAddr, bpf.AttachCgroupInet4Bind, features.Present)
-	b.SetProgramAttachType(bpf.ProgCgroupSockAddr, bpf.AttachCgroupInet6Bind, features.Present)
-	b.SetProgramAttachType(bpf.ProgCgroupSockAddr, bpf.AttachCgroupInetIngress, features.Absent)
+	b.SetProgramAttachType(progs.TypeCgroupSockAddr, progs.AttachCgroupInet4Bind, features.Present)
+	b.SetProgramAttachType(progs.TypeCgroupSockAddr, progs.AttachCgroupInet6Bind, features.Present)
+	b.SetProgramAttachType(progs.TypeCgroupSockAddr, progs.AttachCgroupInetIngress, features.Absent)
 	b.SetMapFlag(0x1, features.Present)
 	b.SetMapFlag(0x1000, features.Present)
 	b.SetMapFlag(0x40000, features.Absent)
@@ -86,10 +87,10 @@ func profileSet() *features.Set {
 		b.SetHelper(id, features.Absent)
 	}
 	for _, id := range []int32{1, 2, 3, 5, 6, 7} {
-		b.SetProgramHelper(bpf.ProgXDP, id, features.Present)
+		b.SetProgramHelper(progs.TypeXDP, id, features.Present)
 	}
-	b.SetProgramHelper(bpf.ProgXDP, 4, features.Absent)
-	b.SetProgramHelper(bpf.ProgType(99), 4, features.Absent) // a type the tables lack
+	b.SetProgramHelper(progs.TypeXDP, 4, features.Absent)
+	b.SetProgramHelper(progs.Type(99), 4, features.Absent) // a type the tables lack
 	for k := features.BTFInt; k <= features.BTFDatasec; k++ {
 		b.SetBTFKind(k, features.Present)
 	}
@@ -234,10 +235,10 @@ func TestProfileKeepsRecords(t *testing.T) {
 	if err := s.UnmarshalJSON(data); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.ProgramHelper(bpf.ProgXDP, 4); got != features.Absent {
+	if got := s.ProgramHelper(progs.TypeXDP, 4); got != features.Absent {
 		t.Errorf("xdp helper 4 = %v", got)
 	}
-	if got := s.ProgramHelper(bpf.ProgType(99), 4); got != features.Absent {
+	if got := s.ProgramHelper(progs.Type(99), 4); got != features.Absent {
 		t.Errorf("helper of type 99 = %v", got)
 	}
 	if got := s.MapFlag(0x80000); got != features.Absent {

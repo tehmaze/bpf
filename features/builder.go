@@ -6,6 +6,7 @@ import (
 
 	"github.com/tehmaze/bpf"
 	ebpfmaps "github.com/tehmaze/bpf/ebpf/maps"
+	"github.com/tehmaze/bpf/ebpf/progs"
 )
 
 // A Builder collects what is known of a kernel and makes a [Set]. It is for
@@ -96,12 +97,12 @@ func (b *Builder) set(k key, st State) {
 func (b *Builder) SetISA(f ISA, st State) { b.set(key{cat: catISA, id: int64(f)}, st) }
 
 // SetProgramType records a program type.
-func (b *Builder) SetProgramType(t bpf.ProgType, st State) {
+func (b *Builder) SetProgramType(t progs.Type, st State) {
 	b.set(key{cat: catProg, id: int64(t)}, st)
 }
 
 // SetAttachType records an attach type, whatever the program type.
-func (b *Builder) SetAttachType(a bpf.AttachType, st State) {
+func (b *Builder) SetAttachType(a progs.AttachType, st State) {
 	b.set(key{cat: catAttach, id: int64(a)}, st)
 }
 
@@ -109,7 +110,7 @@ func (b *Builder) SetAttachType(a bpf.AttachType, st State) {
 // set has such a record for a program type, [Set.AttachType] answers from it
 // for that type, and the global record answers only for the attach types
 // the record leaves [Unknown].
-func (b *Builder) SetProgramAttachType(t bpf.ProgType, a bpf.AttachType, st State) {
+func (b *Builder) SetProgramAttachType(t progs.Type, a progs.AttachType, st State) {
 	b.set(key{cat: catAttachProg, sub: int64(t), id: int64(a)}, st)
 }
 
@@ -127,7 +128,7 @@ func (b *Builder) SetMapFlag(flag uint32, st State) {
 func (b *Builder) SetHelper(id int32, st State) { b.set(key{cat: catHelper, id: int64(id)}, st) }
 
 // SetProgramHelper records whether programs of type t may call a helper.
-func (b *Builder) SetProgramHelper(t bpf.ProgType, id int32, st State) {
+func (b *Builder) SetProgramHelper(t progs.Type, id int32, st State) {
 	b.set(key{cat: catHelperProg, sub: int64(t), id: int64(id)}, st)
 }
 

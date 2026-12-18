@@ -10,7 +10,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/features"
 	"github.com/tehmaze/bpf/internal/since"
 )
@@ -261,4 +261,4 @@ func tableKey(prefix string, table []since.Enum, id int64) string {
 	return fmt.Sprintf("%s:%d", prefix, id)
 }
 
-func progKey(t bpf.ProgType) string { return tableKey("prog", since.ProgTypes, int64(t)) }
+func progKey(t progs.Type) string { return tableKey("prog", since.ProgTypes, int64(t)) }

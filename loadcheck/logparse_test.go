@@ -125,7 +125,7 @@ func TestProgTypeString(t *testing.T) {
 	if s := loadcheck.ProgXDP.String(); s != "xdp" {
 		t.Errorf("ProgXDP = %q", s)
 	}
-	if s := loadcheck.ProgType(99).String(); s != "ProgType(99)" {
+	if s := loadcheck.ProgType(99).String(); s != "Type(99)" {
 		t.Errorf("ProgType(99) = %q", s)
 	}
 }

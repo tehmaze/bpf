@@ -11,6 +11,7 @@ import (
 
 	"github.com/tehmaze/bpf"
 	ebpfmaps "github.com/tehmaze/bpf/ebpf/maps"
+	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/internal/since"
 )
 
@@ -243,7 +244,7 @@ func (s *Set) state(k key) State {
 func (s *Set) ISA(f ISA) State { return s.state(key{cat: catISA, id: int64(f)}) }
 
 // ProgramType returns whether the kernel has a program type.
-func (s *Set) ProgramType(t bpf.ProgType) State {
+func (s *Set) ProgramType(t progs.Type) State {
 	return s.state(key{cat: catProg, id: int64(t)})
 }
 
@@ -251,7 +252,7 @@ func (s *Set) ProgramType(t bpf.ProgType) State {
 // set that records the attach types per program type answers from that
 // record; others answer from the attach type alone. An [Absent] program type
 // has no attach types.
-func (s *Set) AttachType(t bpf.ProgType, a bpf.AttachType) State {
+func (s *Set) AttachType(t progs.Type, a progs.AttachType) State {
 	if s == nil {
 		return Present
 	}
@@ -279,7 +280,7 @@ func (s *Set) Helper(id int32) State { return s.state(key{cat: catHelper, id: in
 // without data for the type answers as [Set.Helper]: [Mainline] has no
 // per-type data, because the kernel decides in each program type's
 // get_func_proto. An [Absent] program type can call nothing.
-func (s *Set) ProgramHelper(t bpf.ProgType, id int32) State {
+func (s *Set) ProgramHelper(t progs.Type, id int32) State {
 	if s == nil {
 		return Present
 	}

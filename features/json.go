@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/internal/since"
 )
 
@@ -701,13 +702,13 @@ func parseFlag(table []since.Enum, name string) (int64, error) {
 }
 
 // parseProgType reads a program type by name or number.
-func parseProgType(name string) (bpf.ProgType, error) {
+func parseProgType(name string) (progs.Type, error) {
 	if e, ok := since.ByName(since.ProgTypes, name); ok {
-		return bpf.ProgType(e.ID), nil
+		return progs.Type(e.ID), nil
 	}
 	n, err := strconv.ParseUint(name, 10, 32)
 	if err != nil {
 		return 0, fmt.Errorf("unknown program type %q", name)
 	}
-	return bpf.ProgType(n), nil
+	return progs.Type(n), nil
 }

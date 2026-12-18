@@ -7,6 +7,7 @@ import (
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
+	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/features"
 )
 
@@ -16,17 +17,17 @@ func testSet() *features.Builder {
 	b := features.NewBuilder("probe")
 	b.SetISA(features.ISAJmp32, features.Present)
 	b.SetISA(features.ISAMayGoto, features.Absent)
-	b.SetProgramType(bpf.ProgXDP, features.Present)
-	b.SetProgramType(bpf.ProgLSM, features.Absent)
+	b.SetProgramType(progs.TypeXDP, features.Present)
+	b.SetProgramType(progs.TypeLSM, features.Absent)
 	b.SetMapType(maps.TypeHash, features.Present)
 	b.SetMapType(maps.TypeArena, features.Absent)
 	b.SetMapFlag(0x1, features.Present)
 	b.SetHelper(1, features.Present)
 	b.SetHelper(181, features.Absent)
-	b.SetProgramHelper(bpf.ProgXDP, 1, features.Present)
-	b.SetProgramHelper(bpf.ProgXDP, 5, features.Absent)
-	b.SetAttachType(bpf.AttachCgroupInetIngress, features.Present)
-	b.SetProgramAttachType(bpf.ProgCgroupSKB, bpf.AttachCgroupInetEgress, features.Absent)
+	b.SetProgramHelper(progs.TypeXDP, 1, features.Present)
+	b.SetProgramHelper(progs.TypeXDP, 5, features.Absent)
+	b.SetAttachType(progs.AttachCgroupInetIngress, features.Present)
+	b.SetProgramAttachType(progs.TypeCgroupSKB, progs.AttachCgroupInetEgress, features.Absent)
 	b.SetBTFKind(features.BTFInt, features.Present)
 	b.SetLimit(features.LimitTailCalls, 33)
 	b.SetSeccompAction(features.SeccompAllow, features.Present)
@@ -41,12 +42,12 @@ func TestNilSetIsLatest(t *testing.T) {
 	var s *features.Set
 	for name, got := range map[string]features.State{
 		"isa":         s.ISA(features.ISAGotox),
-		"prog":        s.ProgramType(bpf.ProgNetfilter),
-		"attach":      s.AttachType(bpf.ProgXDP, bpf.AttachXDP),
+		"prog":        s.ProgramType(progs.TypeNetfilter),
+		"attach":      s.AttachType(progs.TypeXDP, progs.AttachXDP),
 		"map":         s.MapType(maps.TypeRHash),
 		"map flag":    s.MapFlag(0x40000),
 		"helper":      s.Helper(9999),
-		"prog helper": s.ProgramHelper(bpf.ProgXDP, 9999),
+		"prog helper": s.ProgramHelper(progs.TypeXDP, 9999),
 		"btf":         s.BTFKind(features.BTFEnum64),
 		"action":      s.SeccompAction(features.SeccompKillProcess),
 		"flag":        s.SeccompFlag(0x20),
@@ -146,29 +147,29 @@ func TestBuilderAndAccessors(t *testing.T) {
 
 	// Per-type helpers: recorded entries answer, the others fall back.
 	for _, tt := range []struct {
-		t    bpf.ProgType
+		t    progs.Type
 		id   int32
 		want features.State
 	}{
-		{bpf.ProgXDP, 1, features.Present},
-		{bpf.ProgXDP, 5, features.Absent},
-		{bpf.ProgXDP, 181, features.Absent},   // falls back to the global answer
-		{bpf.ProgXDP, 2, features.Unknown},    // and so does an unknown one
-		{bpf.ProgKprobe, 1, features.Present}, // no record for the type
-		{bpf.ProgLSM, 1, features.Absent},     // the type is absent
+		{progs.TypeXDP, 1, features.Present},
+		{progs.TypeXDP, 5, features.Absent},
+		{progs.TypeXDP, 181, features.Absent},   // falls back to the global answer
+		{progs.TypeXDP, 2, features.Unknown},    // and so does an unknown one
+		{progs.TypeKprobe, 1, features.Present}, // no record for the type
+		{progs.TypeLSM, 1, features.Absent},     // the type is absent
 	} {
 		if got := s.ProgramHelper(tt.t, tt.id); got != tt.want {
 			t.Errorf("ProgramHelper(%v, %d) = %v, want %v", tt.t, tt.id, got, tt.want)
 		}
 	}
 	// Attach types: the record of the program type wins, else the global one.
-	if got := s.AttachType(bpf.ProgCgroupSKB, bpf.AttachCgroupInetEgress); got != features.Absent {
+	if got := s.AttachType(progs.TypeCgroupSKB, progs.AttachCgroupInetEgress); got != features.Absent {
 		t.Errorf("per-type attach = %v", got)
 	}
-	if got := s.AttachType(bpf.ProgXDP, bpf.AttachCgroupInetIngress); got != features.Present {
+	if got := s.AttachType(progs.TypeXDP, progs.AttachCgroupInetIngress); got != features.Present {
 		t.Errorf("global attach = %v", got)
 	}
-	if got := s.AttachType(bpf.ProgLSM, bpf.AttachCgroupInetIngress); got != features.Absent {
+	if got := s.AttachType(progs.TypeLSM, progs.AttachCgroupInetIngress); got != features.Absent {
 		t.Errorf("attach of an absent program type = %v", got)
 	}
 	if got := s.Syscall("x86_64", "clone3"); got != features.Absent {
@@ -273,13 +274,13 @@ func TestIntersect(t *testing.T) {
 	if _, st := y.Limit(features.LimitStack); st != features.Unknown {
 		t.Errorf("stack = %v", st)
 	}
-	if got := y.ProgramHelper(bpf.ProgXDP, 5); got != features.Absent {
+	if got := y.ProgramHelper(progs.TypeXDP, 5); got != features.Absent {
 		t.Errorf("xdp helper 5 = %v", got)
 	}
-	if got := y.ProgramHelper(bpf.ProgXDP, 2); got != features.Unknown {
+	if got := y.ProgramHelper(progs.TypeXDP, 2); got != features.Unknown {
 		t.Errorf("xdp helper 2 = %v", got)
 	}
-	if got := y.AttachType(bpf.ProgCgroupSKB, bpf.AttachCgroupInetEgress); got != features.Absent {
+	if got := y.AttachType(progs.TypeCgroupSKB, progs.AttachCgroupInetEgress); got != features.Absent {
 		t.Errorf("cgroup_skb egress = %v", got)
 	}
 	if got := y.Helper(1); got != features.Present {
@@ -349,13 +350,13 @@ func TestDiff(t *testing.T) {
 	a.SetHelper(1, features.Present)
 	b := features.NewBuilder("b")
 	b.SetHelper(1, features.Present)
-	b.SetProgramHelper(bpf.ProgXDP, 1, features.Present)
+	b.SetProgramHelper(progs.TypeXDP, 1, features.Present)
 	if d := a.Set().Diff(b.Set()); len(d) != 0 {
 		t.Errorf("record and fallback differ: %v", d)
 	}
 	// Keys name the features.
 	c := testSet()
-	c.SetProgramHelper(bpf.ProgXDP, 5, features.Present)
+	c.SetProgramHelper(progs.TypeXDP, 5, features.Present)
 	keys := map[string]bool{}
 	for _, x := range testSet().Set().Diff(c.Set()) {
 		keys[x.Key] = true
@@ -394,18 +395,18 @@ func TestDiffKeys(t *testing.T) {
 	a := features.NewBuilder("a").Set()
 	b := features.NewBuilder("b")
 	b.SetISA(features.ISAGotox, features.Present)
-	b.SetProgramType(bpf.ProgType(99), features.Present)
-	b.SetProgramType(bpf.ProgXDP, features.Present)
+	b.SetProgramType(progs.Type(99), features.Present)
+	b.SetProgramType(progs.TypeXDP, features.Present)
 	b.SetMapType(maps.TypeArena, features.Present)
 	b.SetMapType(maps.Type(99), features.Present)
 	b.SetMapFlag(0x1000, features.Present)
 	b.SetMapFlag(0x400000, features.Present)
-	b.SetAttachType(bpf.AttachXDP, features.Present)
-	b.SetAttachType(bpf.AttachType(99), features.Present)
-	b.SetProgramAttachType(bpf.ProgXDP, bpf.AttachXDP, features.Present)
+	b.SetAttachType(progs.AttachXDP, features.Present)
+	b.SetAttachType(progs.AttachType(99), features.Present)
+	b.SetProgramAttachType(progs.TypeXDP, progs.AttachXDP, features.Present)
 	b.SetHelper(1, features.Present)
 	b.SetHelper(9999, features.Present)
-	b.SetProgramHelper(bpf.ProgXDP, 1, features.Present)
+	b.SetProgramHelper(progs.TypeXDP, 1, features.Present)
 	b.SetBTFKind(features.BTFFunc, features.Present)
 	b.SetSeccompAction(features.SeccompLog, features.Present)
 	b.SetSeccompFlag(0x20, features.Present)

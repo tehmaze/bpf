@@ -13,6 +13,7 @@ import (
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
+	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/features"
 	"github.com/tehmaze/bpf/internal/since"
 )
@@ -201,18 +202,18 @@ func TestFeaturesProfile(t *testing.T) {
 		{name: "ISA present", insns: prog(movK(R0, 0), atomicOp(SizeDW, AtomicXchg, R10, R1, -8), exit())},
 		{name: "ISA unknown", insns: prog(movK(R0, 0), MayGoto(0), exit())},
 		{name: "ISA unknown strict", insns: prog(movK(R0, 0), MayGoto(0), exit()), strict: true, want: "pc 1: ebpf: unsupported by the target kernel: may_goto was not measured on ebpf-gate"},
-		{name: "helper absent", insns: call(6), opts: []Option{WithProgramType(bpf.ProgKprobe)}, want: "pc 1: ebpf: unsupported by the target kernel: helper bpf_trace_printk is absent from ebpf-gate"},
+		{name: "helper absent", insns: call(6), opts: []Option{WithProgramType(progs.TypeKprobe)}, want: "pc 1: ebpf: unsupported by the target kernel: helper bpf_trace_printk is absent from ebpf-gate"},
 		{name: "helper absent, no type", insns: call(6), want: "pc 1: ebpf: unsupported by the target kernel: helper bpf_trace_printk is absent from ebpf-gate"},
 		{name: "helper global only", insns: call(5)},
-		{name: "helper per type ok", insns: call(5), opts: []Option{WithProgramType(bpf.ProgKprobe)}},
-		{name: "helper per type absent", insns: call(5), opts: []Option{WithProgramType(bpf.ProgSocketFilter)}, want: "pc 1: ebpf: unsupported by the target kernel: helper bpf_ktime_get_ns is not callable from socket_filter on ebpf-gate"},
-		{name: "other helper on that type", insns: call(1), opts: []Option{WithProgramType(bpf.ProgSocketFilter)}},
-		{name: "absent program type", insns: call(1), opts: []Option{WithProgramType(bpf.ProgSchedACT)}, want: "pc 1: ebpf: unsupported by the target kernel: helper bpf_map_lookup_elem is not callable from sched_act on ebpf-gate"},
+		{name: "helper per type ok", insns: call(5), opts: []Option{WithProgramType(progs.TypeKprobe)}},
+		{name: "helper per type absent", insns: call(5), opts: []Option{WithProgramType(progs.TypeSocketFilter)}, want: "pc 1: ebpf: unsupported by the target kernel: helper bpf_ktime_get_ns is not callable from socket_filter on ebpf-gate"},
+		{name: "other helper on that type", insns: call(1), opts: []Option{WithProgramType(progs.TypeSocketFilter)}},
+		{name: "absent program type", insns: call(1), opts: []Option{WithProgramType(progs.TypeSchedACT)}, want: "pc 1: ebpf: unsupported by the target kernel: helper bpf_map_lookup_elem is not callable from sched_act on ebpf-gate"},
 		{name: "helper unknown to the profile", insns: call(300)},
 		{name: "helper unknown strict", insns: call(300), strict: true, want: "pc 1: ebpf: unsupported by the target kernel: helper 300 was not measured on ebpf-gate"},
-		{name: "no program type needed without calls", insns: prog(movK(R0, 0), exit()), opts: []Option{WithProgramType(bpf.ProgSchedACT)}},
-		{name: "type unknown strict falls back", insns: call(1), strict: true, opts: []Option{WithProgramType(bpf.ProgXDP)}},
-		{name: "helper unknown with type strict", insns: call(300), strict: true, opts: []Option{WithProgramType(bpf.ProgXDP)}, want: "pc 1: ebpf: unsupported by the target kernel: helper 300 was not measured for xdp programs on ebpf-gate"},
+		{name: "no program type needed without calls", insns: prog(movK(R0, 0), exit()), opts: []Option{WithProgramType(progs.TypeSchedACT)}},
+		{name: "type unknown strict falls back", insns: call(1), strict: true, opts: []Option{WithProgramType(progs.TypeXDP)}},
+		{name: "helper unknown with type strict", insns: call(300), strict: true, opts: []Option{WithProgramType(progs.TypeXDP)}, want: "pc 1: ebpf: unsupported by the target kernel: helper 300 was not measured for xdp programs on ebpf-gate"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -258,7 +259,7 @@ func TestFeaturesProfileExact(t *testing.T) {
 	}
 	rejected = nil
 	for id := int32(-2); id <= 400; id++ {
-		err := Verify(prog(movK(R0, 0), callH(id), exit()), WithHelpers(set), WithFeatures(fs), WithProgramType(bpf.ProgSocketFilter))
+		err := Verify(prog(movK(R0, 0), callH(id), exit()), WithHelpers(set), WithFeatures(fs), WithProgramType(progs.TypeSocketFilter))
 		if err != nil {
 			rejected = append(rejected, fmt.Sprint(id))
 		}
@@ -299,16 +300,16 @@ func TestMainlineProgramType(t *testing.T) {
 	insns := prog(movK(R0, 0), callH(HelperKtimeGetNS), exit())
 	for _, v := range releases {
 		a := Verify(insns, WithHelpers(set), WithKernel(v))
-		b := Verify(insns, WithHelpers(set), WithKernel(v), WithProgramType(bpf.ProgXDP))
+		b := Verify(insns, WithHelpers(set), WithKernel(v), WithProgramType(progs.TypeXDP))
 		if fmt.Sprint(a) != fmt.Sprint(b) {
 			t.Errorf("%v: with a program type %v, without %v", v, b, a)
 		}
 	}
-	err := Verify(insns, WithHelpers(set), WithKernel(mustVersion(t, "6.3")), WithProgramType(bpf.ProgNetfilter))
+	err := Verify(insns, WithHelpers(set), WithKernel(mustVersion(t, "6.3")), WithProgramType(progs.TypeNetfilter))
 	if want := "pc 1: ebpf: unsupported by the target kernel: program type netfilter requires kernel 6.4 (target 6.3)"; err == nil || err.Error() != want {
 		t.Errorf("netfilter on 6.3: %v, want %q", err, want)
 	}
-	if err := Verify(insns, WithHelpers(set), WithKernel(mustVersion(t, "6.4")), WithProgramType(bpf.ProgNetfilter)); err != nil {
+	if err := Verify(insns, WithHelpers(set), WithKernel(mustVersion(t, "6.4")), WithProgramType(progs.TypeNetfilter)); err != nil {
 		t.Errorf("netfilter on 6.4: %v", err)
 	}
 	// A strict check against a mainline release: what the tables date is
@@ -370,7 +371,7 @@ func FuzzFeaturesEquivalence(f *testing.F) {
 		}
 		vs := append(oracleTargets(), bpf.KernelVersion{Major: 5, Minor: kv % 100})
 		v := vs[int(kv)%len(vs)]
-		for _, extra := range [][]Option{nil, {WithProgramType(bpf.ProgType(kv % 40))}} {
+		for _, extra := range [][]Option{nil, {WithProgramType(progs.Type(kv % 40))}} {
 			a := append(slices.Clone(opts), extra...)
 			b := slices.Clone(a)
 			a, b = append(a, WithKernel(v)), append(b, mainlineOption(v))

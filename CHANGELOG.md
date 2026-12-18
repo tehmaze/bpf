@@ -7,6 +7,11 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- `ebpf/progs`: `bpf.ProgType` and `bpf.AttachType` moved to `progs.Type` and
+  `progs.AttachType`; the program type constants are now `progs.Type*`.
+
 ## [0.1.1] - 2026-12-18
 
 ### Changed

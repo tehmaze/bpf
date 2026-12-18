@@ -3,8 +3,8 @@
 package loadcheck
 
 import (
-	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/features"
 	"github.com/tehmaze/bpf/internal/since"
 )
@@ -15,14 +15,14 @@ import (
 // global probe: it stops at the first type that decides, so the types most
 // helpers are allowed in come first.
 func helperTypes() []progProbe {
-	order := []bpf.ProgType{
-		bpf.ProgSocketFilter, bpf.ProgSchedCLS, bpf.ProgXDP, bpf.ProgKprobe, bpf.ProgTracepoint,
-		bpf.ProgPerfEvent, bpf.ProgRawTracepoint, bpf.ProgCgroupSKB, bpf.ProgCgroupSock,
-		bpf.ProgCgroupSockAddr, bpf.ProgCgroupSockopt, bpf.ProgCgroupSysctl, bpf.ProgCgroupDevice,
-		bpf.ProgSockOps, bpf.ProgSKSKB, bpf.ProgSKMsg, bpf.ProgSKReuseport, bpf.ProgSKLookup,
-		bpf.ProgFlowDissector, bpf.ProgLWTIn, bpf.ProgLWTOut, bpf.ProgLWTXmit, bpf.ProgLWTSeg6Local,
-		bpf.ProgLircMode2, bpf.ProgSyscall, bpf.ProgNetfilter, bpf.ProgSchedACT,
-		bpf.ProgRawTracepointWritable,
+	order := []progs.Type{
+		progs.TypeSocketFilter, progs.TypeSchedCLS, progs.TypeXDP, progs.TypeKprobe, progs.TypeTracepoint,
+		progs.TypePerfEvent, progs.TypeRawTracepoint, progs.TypeCgroupSKB, progs.TypeCgroupSock,
+		progs.TypeCgroupSockAddr, progs.TypeCgroupSockopt, progs.TypeCgroupSysctl, progs.TypeCgroupDevice,
+		progs.TypeSockOps, progs.TypeSKSKB, progs.TypeSKMsg, progs.TypeSKReuseport, progs.TypeSKLookup,
+		progs.TypeFlowDissector, progs.TypeLWTIn, progs.TypeLWTOut, progs.TypeLWTXmit, progs.TypeLWTSeg6Local,
+		progs.TypeLircMode2, progs.TypeSyscall, progs.TypeNetfilter, progs.TypeSchedACT,
+		progs.TypeRawTracepointWritable,
 	}
 	var out []progProbe
 	for _, t := range order {
@@ -46,7 +46,7 @@ func helperSpec(pp progProbe, id int32) ProgramSpec {
 }
 
 // helperKey names a helper, for one program type when typ is not zero.
-func helperKey(typ bpf.ProgType, id int32) string {
+func helperKey(typ progs.Type, id int32) string {
 	name := tableKey("helper", since.Helpers, int64(id))
 	if typ == 0 {
 		return name
@@ -59,8 +59,8 @@ func helperKey(typ bpf.ProgType, id int32) string {
 // program type whose verifier gets to the call and says something. It returns
 // the record of the probe, with the attempts up to the deciding one, and the
 // same attempts by type for the per-type probes.
-func (p *prober) helperGlobal(key string, id int32, types []progProbe) (probeRecord, map[bpf.ProgType]probeObs, error) {
-	tried := map[bpf.ProgType]probeObs{}
+func (p *prober) helperGlobal(key string, id int32, types []progProbe) (probeRecord, map[progs.Type]probeObs, error) {
+	tried := map[progs.Type]probeObs{}
 	rec := probeRecord{Key: key, Kind: kindHelper}
 	for _, pp := range types {
 		o, err := p.loadObs(helperSpec(pp, id))

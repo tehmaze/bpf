@@ -8,8 +8,8 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
+	"github.com/tehmaze/bpf/ebpf/progs"
 )
 
 // The probes of the attach types that BPF_PROG_ATTACH does not take and
@@ -28,15 +28,15 @@ const (
 )
 
 // attachLinks gives the attach types that have one of those ways.
-var attachLinks = map[bpf.AttachType]string{
-	bpf.AttachPerfEvent:          linkPerfEvent,
-	bpf.AttachTraceKprobeMulti:   linkKprobeMulti,
-	bpf.AttachTraceKprobeSession: linkKprobeMulti,
-	bpf.AttachTraceUprobeMulti:   linkUprobeMulti,
-	bpf.AttachTraceUprobeSession: linkUprobeMulti,
-	bpf.AttachXDPDevMap:          linkDevMap,
-	bpf.AttachXDPCPUMap:          linkCPUMap,
-	bpf.AttachStructOps:          linkStructOps,
+var attachLinks = map[progs.AttachType]string{
+	progs.AttachPerfEvent:          linkPerfEvent,
+	progs.AttachTraceKprobeMulti:   linkKprobeMulti,
+	progs.AttachTraceKprobeSession: linkKprobeMulti,
+	progs.AttachTraceUprobeMulti:   linkUprobeMulti,
+	progs.AttachTraceUprobeSession: linkUprobeMulti,
+	progs.AttachXDPDevMap:          linkDevMap,
+	progs.AttachXDPCPUMap:          linkCPUMap,
+	progs.AttachStructOps:          linkStructOps,
 }
 
 // bpfLinkCreateAttr is the BPF_LINK_CREATE part of union bpf_attr, with the
@@ -75,17 +75,17 @@ func linkArgs(kind string, a *bpfLinkCreateAttr) {
 }
 
 // linkProgType is the program type whose program is linked.
-func linkProgType(kind string) bpf.ProgType {
+func linkProgType(kind string) progs.Type {
 	if kind == linkPerfEvent {
-		return bpf.ProgPerfEvent
+		return progs.TypePerfEvent
 	}
-	return bpf.ProgKprobe
+	return progs.TypeKprobe
 }
 
 // linkObs loads r0 = 0; exit with the attach type as its expected attach
 // type and calls BPF_LINK_CREATE with it. The program types of these attach
 // types load with any expected attach type.
-func (p *prober) linkObs(at bpf.AttachType, kind string) ([]namedObs, error) {
+func (p *prober) linkObs(at progs.AttachType, kind string) ([]namedObs, error) {
 	var prog probeObs
 	link, err := p.attempt(func() (probeObs, error) {
 		expected := at
@@ -145,7 +145,7 @@ type bpfMapElemUpdateAttr struct {
 // map with the old value of four bytes (the control), and stores an entry
 // with an XDP program whose expected attach type is at in the first. Kernels
 // before the attach type take only the old value.
-func (p *prober) xdpMapObs(at bpf.AttachType, kind string) ([]namedObs, error) {
+func (p *prober) xdpMapObs(at progs.AttachType, kind string) ([]namedObs, error) {
 	typ := maps.TypeDevMap
 	first := uint32(loIfindex)
 	if kind == linkCPUMap {
@@ -165,7 +165,7 @@ func (p *prober) xdpMapObs(at bpf.AttachType, kind string) ([]namedObs, error) {
 	}
 	var prog probeObs
 	update, err := p.attempt(func() (probeObs, error) {
-		pr, res, err := LoadProgram(ret0Spec(bpf.ProgXDP, at, 0), WithLogBuffer(4096, 1<<20))
+		pr, res, err := LoadProgram(ret0Spec(progs.TypeXDP, at, 0), WithLogBuffer(4096, 1<<20))
 		if err != nil {
 			return probeObs{}, err
 		}
@@ -223,7 +223,7 @@ func (p *prober) structOpsLinkObs() ([]namedObs, error) {
 
 // attachLinkObs runs the probe of attachLinks for an attach type, if it has
 // one.
-func (p *prober) attachLinkObs(at bpf.AttachType) ([]namedObs, error) {
+func (p *prober) attachLinkObs(at progs.AttachType) ([]namedObs, error) {
 	switch kind := attachLinks[at]; kind {
 	case linkKprobeMulti, linkUprobeMulti, linkPerfEvent:
 		return p.linkObs(at, kind)

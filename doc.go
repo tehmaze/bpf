@@ -26,6 +26,8 @@
 //     a virtual machine and helpers.
 //   - [github.com/tehmaze/bpf/ebpf/maps] provides the map types eBPF programs
 //     use.
+//   - [github.com/tehmaze/bpf/ebpf/progs] names the eBPF program types and
+//     attach types.
 //   - [github.com/tehmaze/bpf/seccomp] builds, runs and decompiles seccomp
 //     filters on top of classic BPF.
 //   - [github.com/tehmaze/bpf/loadcheck] asks a real Linux kernel whether a

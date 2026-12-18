@@ -60,7 +60,7 @@
 #   CIS Benchmarks: the texts are licensed by the Center for Internet Security
 #   and are not reproduced. Only the benchmark, version, number and title are
 #   cited.
-apiVersion: seccomp.tehmaze.github.io/v1alpha1
+apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy
 metadata:
   name: ssh-shell-development

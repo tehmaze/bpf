@@ -8,7 +8,7 @@
   "additionalProperties": false,
   "properties": {
     "apiVersion": {
-      "const": "seccomp.tehmaze.github.io/v1alpha1"
+      "const": "seccomp.maze.io/v1alpha1"
     },
     "kind": {
       "const": "SeccompPolicy"

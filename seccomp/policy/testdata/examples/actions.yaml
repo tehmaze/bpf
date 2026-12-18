@@ -3,7 +3,7 @@
 # example: the oracle compiles it with libseccomp, and the schema test checks
 # it.
 # yaml-language-server: $schema=https://bpf.maze.io/schema/seccomppolicy.v1alpha1.json
-apiVersion: seccomp.tehmaze.github.io/v1alpha1
+apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy
 metadata:
   name: actions

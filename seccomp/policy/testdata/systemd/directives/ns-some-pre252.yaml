@@ -1,6 +1,6 @@
 # Oracle fixture: RestrictNamespaces=~net user, before systemd 252 (no
 # clone3 rule).
-apiVersion: seccomp.tehmaze.github.io/v1alpha1
+apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy
 metadata:
   name: ns-some-pre252

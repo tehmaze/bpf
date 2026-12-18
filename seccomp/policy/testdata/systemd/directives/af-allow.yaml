@@ -1,5 +1,5 @@
 # Oracle fixture: RestrictAddressFamilies= as an allow list.
-apiVersion: seccomp.tehmaze.github.io/v1alpha1
+apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy
 metadata:
   name: af-allow

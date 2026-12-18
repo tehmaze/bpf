@@ -9,7 +9,7 @@
 #     key in one (keyctl, add_key), so it drops @keyring from the baseline
 #     and allows the two calls it uses itself (lint reports the drop).
 # yaml-language-server: $schema=https://bpf.maze.io/schema/seccomppolicy.v1alpha1.json
-apiVersion: seccomp.tehmaze.github.io/v1alpha1
+apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy
 metadata:
   name: echo-server

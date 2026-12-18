@@ -1,4 +1,4 @@
-apiVersion: seccomp.tehmaze.github.io/v1alpha1
+apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy
 metadata:
   name: action-0
@@ -9,7 +9,7 @@ spec:
       action: Override
       argError: -1
 ---
-apiVersion: seccomp.tehmaze.github.io/v1alpha1
+apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy
 metadata:
   name: action-1
@@ -19,7 +19,7 @@ spec:
     - syscalls: [write]
       action: Sigkill
 ---
-apiVersion: seccomp.tehmaze.github.io/v1alpha1
+apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy
 metadata:
   name: action-2
@@ -30,7 +30,7 @@ spec:
       action: Signal
       argSig: 31
 ---
-apiVersion: seccomp.tehmaze.github.io/v1alpha1
+apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy
 metadata:
   name: action-3
@@ -40,7 +40,7 @@ spec:
     - syscalls: [write]
       action: Post
 ---
-apiVersion: seccomp.tehmaze.github.io/v1alpha1
+apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy
 metadata:
   name: action-4
@@ -50,7 +50,7 @@ spec:
     - syscalls: [write]
       action: NoPost
 ---
-apiVersion: seccomp.tehmaze.github.io/v1alpha1
+apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy
 metadata:
   name: action-5
@@ -60,7 +60,7 @@ spec:
     - syscalls: [write]
       action: NotifyEnforcer
 ---
-apiVersion: seccomp.tehmaze.github.io/v1alpha1
+apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy
 metadata:
   name: action-6
@@ -70,7 +70,7 @@ spec:
     - syscalls: [write]
       action: sigkill
 ---
-apiVersion: seccomp.tehmaze.github.io/v1alpha1
+apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy
 metadata:
   name: action-7
@@ -80,7 +80,7 @@ spec:
     - syscalls: [write]
       action: kill-process
 ---
-apiVersion: seccomp.tehmaze.github.io/v1alpha1
+apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy
 metadata:
   name: action-8
@@ -90,7 +90,7 @@ spec:
     - syscalls: [write]
       action: Kill_Thread
 ---
-apiVersion: seccomp.tehmaze.github.io/v1alpha1
+apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy
 metadata:
   name: selectors-list
@@ -105,7 +105,7 @@ spec:
       matchActions:
         - action: Override
 ---
-apiVersion: seccomp.tehmaze.github.io/v1alpha1
+apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy
 metadata:
   name: hook-fields
@@ -125,7 +125,7 @@ spec:
         - operator: In
           values: [/usr/bin/curl]
 ---
-apiVersion: seccomp.tehmaze.github.io/v1alpha1
+apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy
 metadata:
   name: operators

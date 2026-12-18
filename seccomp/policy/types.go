@@ -1,7 +1,7 @@
 package policy
 
 // APIVersion is the apiVersion of the documents this package reads.
-const APIVersion = "seccomp.tehmaze.github.io/v1alpha1"
+const APIVersion = "seccomp.maze.io/v1alpha1"
 
 // Kind is the kind of the documents this package reads.
 const Kind = "SeccompPolicy"

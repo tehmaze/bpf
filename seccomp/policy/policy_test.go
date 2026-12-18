@@ -12,7 +12,7 @@ import (
 )
 
 // header is the start of every document the tests write.
-const header = "apiVersion: seccomp.tehmaze.github.io/v1alpha1\nkind: SeccompPolicy\nmetadata:\n  name: t\nspec:\n"
+const header = "apiVersion: seccomp.maze.io/v1alpha1\nkind: SeccompPolicy\nmetadata:\n  name: t\nspec:\n"
 
 // compileText parses and compiles one document.
 func compileText(t *testing.T, body string, target Target) *Compiled {

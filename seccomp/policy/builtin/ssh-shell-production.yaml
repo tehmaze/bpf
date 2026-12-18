@@ -106,7 +106,7 @@
 # filter can test them. Compile for the native architecture only (-arch
 # x86_64 or -arch aarch64) so that a 32-bit program cannot reach socket that
 # way.
-apiVersion: seccomp.tehmaze.github.io/v1alpha1
+apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy
 metadata:
   name: ssh-shell-production

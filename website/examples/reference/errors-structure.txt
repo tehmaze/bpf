@@ -1,5 +1,5 @@
 $ bpf-seccomp validate bad-structure.yaml
-bad-structure.yaml:1:13: error SP1003: apiVersion must be seccomp.tehmaze.github.io/v1alpha1, not "seccomp.tehmaze.github.io/v1"
+bad-structure.yaml:1:13: error SP1003: apiVersion must be seccomp.maze.io/v1alpha1, not "seccomp.maze.io/v1"
 bad-structure.yaml:4:9: error SP1005: metadata.name "Web_Server" must be a DNS label: lower case letters, digits and -, at most 63 characters
 bad-structure.yaml:6:3: error SP1002: spec.defaultActon: unknown field (known: description, extends, groupVersions, target, defaultAction, defaultArgError, defaultArgMessage, badArchAction, unknownSyscallsArgError, groups, rules, runtime)
 bad-structure.yaml:9:14: error SP1006: target.profile is not supported yet

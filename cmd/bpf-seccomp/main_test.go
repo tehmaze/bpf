@@ -16,7 +16,7 @@ import (
 	"github.com/tehmaze/bpf/seccomp/yamlprofile"
 )
 
-const good = `apiVersion: seccomp.tehmaze.github.io/v1alpha1
+const good = `apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy
 metadata:
   name: cli
@@ -28,7 +28,7 @@ spec:
       action: Allow
 `
 
-const bad = `apiVersion: seccomp.tehmaze.github.io/v1alpha1
+const bad = `apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy
 metadata:
   name: cli
@@ -264,7 +264,7 @@ func TestGroups(t *testing.T) {
 	}
 }
 
-const unrepresentable = `apiVersion: seccomp.tehmaze.github.io/v1alpha1
+const unrepresentable = `apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy
 metadata:
   name: cli
@@ -486,7 +486,7 @@ func TestCompileSPONoNamespace(t *testing.T) {
 // policy file names when no -arch is given, so that only the rules beyond
 // the base are written.
 func TestCompileSPOBaseFileArches(t *testing.T) {
-	const extended = `apiVersion: seccomp.tehmaze.github.io/v1alpha1
+	const extended = `apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy
 metadata:
   name: web
@@ -525,7 +525,7 @@ spec:
 }
 
 func TestCompileSPOBase(t *testing.T) {
-	const extended = `apiVersion: seccomp.tehmaze.github.io/v1alpha1
+	const extended = `apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy
 metadata:
   name: web

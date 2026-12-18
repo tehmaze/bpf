@@ -12,7 +12,7 @@ supported yet" (code SP1006) instead of being ignored.
 ## A policy
 
 ```yaml
-apiVersion: seccomp.tehmaze.github.io/v1alpha1
+apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy
 metadata:
   name: static-server

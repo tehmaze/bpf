@@ -23,7 +23,7 @@
 # socketcall without conditions, so every family is open through it. The rules
 # here leave i386 out of the conditions, which the language requires, and
 # allow the direct calls there instead.
-apiVersion: seccomp.tehmaze.github.io/v1alpha1
+apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy
 metadata:
   name: docker-default

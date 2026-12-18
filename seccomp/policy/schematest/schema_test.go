@@ -236,7 +236,7 @@ func TestSchemaRules(t *testing.T) {
 	s := compile(t)
 
 	const head = `
-apiVersion: seccomp.tehmaze.github.io/v1alpha1
+apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy
 metadata: {name: x}
 `
@@ -311,9 +311,9 @@ metadata: {name: x}
 
 	for name, doc := range map[string]string{
 		"wrong apiVersion": "apiVersion: cilium.io/v1alpha1\nkind: SeccompPolicy\nmetadata: {name: x}\nspec: {defaultAction: Allow}",
-		"wrong kind":       "apiVersion: seccomp.tehmaze.github.io/v1alpha1\nkind: TracingPolicy\nmetadata: {name: x}\nspec: {defaultAction: Allow}",
-		"upper case name":  "apiVersion: seccomp.tehmaze.github.io/v1alpha1\nkind: SeccompPolicy\nmetadata: {name: X}\nspec: {defaultAction: Allow}",
-		"no spec":          "apiVersion: seccomp.tehmaze.github.io/v1alpha1\nkind: SeccompPolicy\nmetadata: {name: x}",
+		"wrong kind":       "apiVersion: seccomp.maze.io/v1alpha1\nkind: TracingPolicy\nmetadata: {name: x}\nspec: {defaultAction: Allow}",
+		"upper case name":  "apiVersion: seccomp.maze.io/v1alpha1\nkind: SeccompPolicy\nmetadata: {name: X}\nspec: {defaultAction: Allow}",
+		"no spec":          "apiVersion: seccomp.maze.io/v1alpha1\nkind: SeccompPolicy\nmetadata: {name: x}",
 	} {
 		t.Run(name, func(t *testing.T) {
 			var v any

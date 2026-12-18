@@ -1,7 +1,7 @@
 // Package policy reads, checks and compiles the YAML seccomp policy language.
 //
 // A policy is a Kubernetes-style document (apiVersion
-// seccomp.tehmaze.github.io/v1alpha1, kind SeccompPolicy) that names system
+// seccomp.maze.io/v1alpha1, kind SeccompPolicy) that names system
 // calls, groups of them and an action for each rule. Compile turns it into a
 // seccomp.Policy and from there into OCI or Docker seccomp JSON, into a
 // systemd drop-in (Compiled.Systemd) or into raw classic BPF. The package
@@ -9,7 +9,7 @@
 //
 // # The language
 //
-//	apiVersion: seccomp.tehmaze.github.io/v1alpha1
+//	apiVersion: seccomp.maze.io/v1alpha1
 //	kind: SeccompPolicy
 //	metadata:
 //	  name: example

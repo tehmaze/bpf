@@ -167,7 +167,7 @@ func dockerDefault(out string) error {
 # allow the direct calls there instead.
 `)
 
-	b.WriteString("apiVersion: seccomp.tehmaze.github.io/v1alpha1\nkind: SeccompPolicy\nmetadata:\n  name: docker-default\nspec:\n")
+	b.WriteString("apiVersion: seccomp.maze.io/v1alpha1\nkind: SeccompPolicy\nmetadata:\n  name: docker-default\nspec:\n")
 	b.WriteString("  description: Docker's default profile, resolved for the default capabilities.\n")
 
 	if prof.DefaultAction != "SCMP_ACT_ERRNO" || prof.DefaultErrnoRet == nil {

@@ -1,5 +1,5 @@
 # Every error of spec.extends, one per entry.
-apiVersion: seccomp.tehmaze.github.io/v1alpha1
+apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy
 metadata:
   name: layers

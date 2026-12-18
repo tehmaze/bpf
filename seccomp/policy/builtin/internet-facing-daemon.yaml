@@ -69,7 +69,7 @@
 # not bypassed by setting bits the kernel ignores, and the OCI and Docker
 # encoders can write it. The rules leave i386 out, as systemd does: it passes
 # the arguments of socket through socketcall, where no filter can test them.
-apiVersion: seccomp.tehmaze.github.io/v1alpha1
+apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy
 metadata:
   name: internet-facing-daemon

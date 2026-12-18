@@ -285,7 +285,7 @@ func mustParse(t *testing.T, src string) *Document {
 	return f.Documents[0]
 }
 
-const layerHead = "apiVersion: seccomp.tehmaze.github.io/v1alpha1\nkind: SeccompPolicy\nmetadata:\n  name: t\nspec:\n"
+const layerHead = "apiVersion: seccomp.maze.io/v1alpha1\nkind: SeccompPolicy\nmetadata:\n  name: t\nspec:\n"
 
 // TestLayersDigestPin compiles with the right pin and fails with a wrong one.
 func TestLayersDigestPin(t *testing.T) {

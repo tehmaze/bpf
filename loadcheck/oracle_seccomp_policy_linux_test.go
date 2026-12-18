@@ -41,7 +41,7 @@ func policyBPF(t *testing.T, doc *policy.Document) []cbpf.RawInstruction {
 func policyDoc(t *testing.T, rules string) *policy.Document {
 	t.Helper()
 
-	const head = "apiVersion: seccomp.tehmaze.github.io/v1alpha1\nkind: SeccompPolicy\nmetadata:\n  name: width\nspec:\n  defaultAction: Allow\n  rules:\n"
+	const head = "apiVersion: seccomp.maze.io/v1alpha1\nkind: SeccompPolicy\nmetadata:\n  name: width\nspec:\n  defaultAction: Allow\n  rules:\n"
 
 	f, err := policy.Parse([]byte(head+rules), policy.ParseOptions{Filename: "width.yaml"})
 	if err != nil {

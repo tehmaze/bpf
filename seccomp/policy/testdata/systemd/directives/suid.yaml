@@ -1,6 +1,6 @@
 # Oracle fixture: RestrictSUIDSGID=yes, systemd 252 and later (which filter
 # fchmodat2).
-apiVersion: seccomp.tehmaze.github.io/v1alpha1
+apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy
 metadata:
   name: suid

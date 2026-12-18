@@ -130,6 +130,11 @@ type Cond struct {
 // [Policy.CompileWith] therefore rejects such rules with
 // [ErrMultiplexedConds]; see [CompileOptions.Multiplexed]. Limit them to
 // other architectures with Arches.
+//
+// A rule on ipc itself with a condition on args[0], such as args[0] == 23,
+// compares the whole argument exactly, while a rule on the named call
+// (shmget) matches the low 16 bits, as the kernel dispatches, so a call that
+// sets version bits above them is still matched. Name the call, not ipc.
 type Rule struct {
 	Syscall string
 	Action  Action

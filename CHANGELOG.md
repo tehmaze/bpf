@@ -59,6 +59,10 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   the 32-bit comparisons and `sched_setattr` of 262.1.
 - `seccomp`: `Decompile` checks that its result is equivalent to the input and
   fails otherwise, unless `DecompileLossy` is set.
+- `seccomp`: `Decompile` refuses libseccomp's exact `ipc` compare on i386, as in
+  filters read back from runc or Docker on i386 hosts, with
+  `ErrNotRepresentable`. Use `DecompileLossy`, or `Equivalent` to compare such
+  programs without decompiling them.
 
 ### Fixed
 
@@ -70,8 +74,7 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   whose two targets are the same, so such a filter costs linear time and
   memory instead of exhausting both.
 - `seccomp`: on i386, rules on SysV IPC calls also match `ipc` calls that set
-  version bits in the first argument. `Decompile` refuses libseccomp's exact
-  `ipc` compare unless `DecompileLossy` is set.
+  version bits in the first argument.
 - `seccomp`: `Decompile` no longer drops a `socketcall` or `ipc` rule that
   equals the default action when the named sub-call has a rule that differs.
 

@@ -194,7 +194,7 @@ func (m *sdModel) apply(d *SystemdDirectives) {
 		m.setErrno(a)
 	}
 
-	if m.rel.number < 249 {
+	if !m.rel.behavior.SystemCallLog {
 		if len(d.Log) > 0 {
 			m.w.warnf(d.Log[0].Line, "SystemCallLog= is not known to systemd %d, ignored", m.rel.number)
 		}
@@ -227,7 +227,9 @@ func (m *sdModel) addFilter(a SystemdAssignment) {
 
 		if m.allow {
 			// An allow list starts with the calls systemd always needs.
-			m.parse(m.filter, "@default", sdErrPlain, false, true, 0, false)
+			for _, g := range m.rel.behavior.DefaultGroups {
+				m.parse(m.filter, g, sdErrPlain, false, true, 0, false)
+			}
 		}
 	}
 
@@ -237,7 +239,7 @@ func (m *sdModel) addFilter(a SystemdAssignment) {
 			continue
 		}
 
-		if m.rel.number >= 249 && !invert && errno != sdErrPlain {
+		if m.rel.behavior.AllowListSuffixSkipped && !invert && errno != sdErrPlain {
 			m.w.warnf(a.Line, "allow-listed system calls cannot take an error number, ignoring %q", word)
 
 			continue
@@ -254,7 +256,7 @@ func (m *sdModel) splitErrno(word string, line int) (string, int, bool) {
 
 	if hasErr {
 		switch n, ok := parseSystemdErrno(suffix); {
-		case m.rel.number >= 249 && suffix == "kill":
+		case m.rel.behavior.KillSuffix && suffix == "kill":
 			errno = sdErrKill
 		case ok:
 			errno = n
@@ -305,7 +307,7 @@ func (m *sdModel) parse(dst map[string]int, name string, errno int, invert, allo
 		return
 	}
 
-	put := !invert == allow || (m.rel.number >= 249 && invert && allow && errno != sdErrPlain)
+	put := !invert == allow || (m.rel.behavior.AllowListErrorWords && invert && allow && errno != sdErrPlain)
 	if put {
 		dst[name] = errno
 	} else {
@@ -332,7 +334,7 @@ func sdOnAny(name string, arches []Arch, k bpf.KernelVersion) bool {
 
 // setErrno applies one SystemCallErrorNumber= assignment.
 func (m *sdModel) setErrno(a SystemdAssignment) {
-	if a.Value == "" || (m.rel.number >= 249 && a.Value == "kill") {
+	if a.Value == "" || (m.rel.behavior.KillErrorNumber && a.Value == "kill") {
 		m.errno = sdErrKill
 
 		return
@@ -364,7 +366,7 @@ func (m *sdModel) addArchs(a SystemdAssignment) {
 		switch {
 		case word == "native", sdInertArchNames[word]:
 			m.archs[word] = true
-		case word == "riscv64" && m.rel.number < 249:
+		case word == "riscv64" && !m.rel.behavior.RISCV64Architecture:
 			m.w.warnf(a.Line, "failed to parse system call architecture %q, ignoring", word)
 		default:
 			known := false
@@ -460,11 +462,13 @@ func (m *sdModel) policy(native Arch, local []Arch, k bpf.KernelVersion) *Policy
 	// found to be in use.
 	mainOn := m.filterOn && (m.allow || len(m.filter) > 0)
 
-	if mainOn && m.rel.number >= 256 {
-		if m.allow {
-			m.filter["write"] = sdErrPlain
-		} else {
-			delete(m.filter, "write")
+	if mainOn {
+		for _, n := range m.rel.behavior.ExemptCalls {
+			if m.allow {
+				m.filter[n] = sdErrPlain
+			} else {
+				delete(m.filter, n)
+			}
 		}
 
 		mainOn = m.allow || len(m.filter) > 0
@@ -485,13 +489,13 @@ func (m *sdModel) policy(native Arch, local []Arch, k bpf.KernelVersion) *Policy
 		switch {
 		case m.allow:
 			defMain = neg
-			if m.rel.number >= 255 {
+			if m.rel.behavior.UnknownCallsENOSYS {
 				defMain = ActErrno(38) // ENOSYS for numbers @known does not list
 			}
 
 			verdictMain = func(n string) Action {
 				if e, ok := m.filter[n]; ok {
-					if m.rel.number < 249 {
+					if !m.rel.behavior.AllowListErrorWords {
 						e = sdErrPlain
 					}
 
@@ -505,7 +509,7 @@ func (m *sdModel) policy(native Arch, local []Arch, k bpf.KernelVersion) *Policy
 				// do the calls @known has only through @obsolete
 				// (tuxcall, uselib and the like on x86_64): systemd
 				// does not expand the nested group there.
-				if m.rel.number >= 255 && (!m.rel.known[n] || !sdOnAny(n, []Arch{native}, k)) {
+				if m.rel.behavior.UnknownCallsENOSYS && (!m.rel.known[n] || !sdOnAny(n, []Arch{native}, k)) {
 					return defMain
 				}
 
@@ -557,7 +561,7 @@ func (m *sdModel) policy(native Arch, local []Arch, k bpf.KernelVersion) *Policy
 			names[n] = true
 		}
 
-		if m.allow && m.rel.number >= 255 {
+		if m.allow && m.rel.behavior.UnknownCallsENOSYS {
 			for n := range m.rel.known {
 				names[n] = true
 			}

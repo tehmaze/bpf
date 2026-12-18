@@ -79,3 +79,22 @@ func ExamplePolicy_MarshalSystemd() {
 	// SystemCallErrorNumber=EPERM
 	// SystemCallLog=
 }
+
+func ExampleSystemdBehaviorOf() {
+	for _, release := range []int{245, 255, 256} {
+		b, err := seccomp.SystemdBehaviorOf(release)
+		if err != nil {
+			fmt.Println(err)
+
+			return
+		}
+
+		fmt.Printf("%d: log=%t kill=%t enosys=%t known=%q exempt=%v\n",
+			b.Release, b.SystemCallLog, b.KillSuffix, b.UnknownCallsENOSYS, b.KnownGroup, b.ExemptCalls)
+	}
+
+	// Output:
+	// 245: log=false kill=false enosys=false known="" exempt=[]
+	// 255: log=true kill=true enosys=true known="@known" exempt=[]
+	// 256: log=true kill=true enosys=true known="@known" exempt=[write]
+}

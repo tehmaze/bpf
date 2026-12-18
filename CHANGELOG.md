@@ -16,6 +16,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   table entry, for any default action.
 - `seccomp`: `CompileOptions.UnresolvedSyscalls` can turn a rule with an
   unknown syscall name into an `UnresolvedSyscallError`.
+- `seccomp`: `SystemdBehaviorOf` returns what each pinned systemd release does
+  with the seccomp directives as data.
 
 ## [0.2.0] - 2026-12-18
 

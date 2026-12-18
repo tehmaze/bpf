@@ -35,6 +35,9 @@ type systemdGroup struct {
 type sdRelease struct {
 	number int
 
+	// behavior is what the release does beyond its group table.
+	behavior SystemdBehavior
+
 	// order is the group names as the table lists them.
 	order []string
 
@@ -55,9 +58,10 @@ var sdReleases = sync.OnceValue(func() map[int]*sdRelease {
 
 	for _, t := range systemdTables {
 		r := &sdRelease{
-			number: t.release,
-			direct: make(map[string][]string, len(t.groups)),
-			flat:   make(map[string][]string, len(t.groups)),
+			number:   t.release,
+			behavior: sdBehavior(t.release),
+			direct:   make(map[string][]string, len(t.groups)),
+			flat:     make(map[string][]string, len(t.groups)),
 		}
 
 		for _, g := range t.groups {

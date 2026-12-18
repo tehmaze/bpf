@@ -32,7 +32,7 @@ func permits(a Action) int {
 // another default errno would otherwise need an explicit entry per such call
 // (over a hundred, for the i386 and x32 calls on an x86_64 machine).
 func (e *sdEncoder) ensosys(want, got Action) bool {
-	return e.rel.number >= 255 && want.Kind() == ActErrnoBase && got == ActErrno(38) &&
+	return e.rel.behavior.UnknownCallsENOSYS && want.Kind() == ActErrnoBase && got == ActErrno(38) &&
 		permits(e.p.DefaultAction) == 0
 }
 
@@ -226,7 +226,7 @@ func (e *sdEncoder) encode() (*SystemdDirectives, error) {
 // directives do not, when an entry can do it (a ~ word with an error in an
 // allow list, from v249, or in a deny list). It reports whether it added any.
 func (e *sdEncoder) fix(d *SystemdDirectives, want *sdWant, forced map[string]Action) bool {
-	if e.rel.number < 249 {
+	if !e.rel.behavior.AllowListErrorWords {
 		return false
 	}
 
@@ -270,7 +270,7 @@ func (e *sdEncoder) reset(d *SystemdDirectives) {
 	d.Architectures = append(d.Architectures, SystemdAssignment{})
 	d.Filter = append(d.Filter, SystemdAssignment{})
 
-	if e.rel.number >= 249 {
+	if e.rel.behavior.SystemCallLog {
 		d.Log = append(d.Log, SystemdAssignment{})
 	}
 }
@@ -475,7 +475,7 @@ func (e *sdEncoder) filters(d *SystemdDirectives, want *sdWant, forced map[strin
 
 		allowWords := e.allowWords(allowed, extra)
 		if len(allowWords) == 0 {
-			allowWords = []string{"@default"}
+			allowWords = slices.Clone(e.rel.behavior.DefaultGroups)
 		}
 
 		main = append(main, wrapLines("", allowWords)...)
@@ -523,8 +523,8 @@ func (e *sdEncoder) filters(d *SystemdDirectives, want *sdWant, forced map[strin
 			}
 		}
 
-		// Before v249 kill can only be the common error.
-		if e.rel.number < 249 {
+		// Without :kill, kill can only be the common error.
+		if !e.rel.behavior.KillSuffix {
 			for _, a := range deny {
 				if a.Kind() == ActKillProcess {
 					common = ActKillProcess
@@ -568,11 +568,11 @@ func (e *sdEncoder) filters(d *SystemdDirectives, want *sdWant, forced map[strin
 			words := e.words(byClass[c])
 
 			if c.suffix {
-				if e.rel.number < 249 && denyDefault {
+				if !e.rel.behavior.AllowListErrorWords && denyDefault {
 					return e.unrepresentable("several errors in an allow list before systemd 249")
 				}
 
-				if c.a.Kind() == ActKillProcess && e.rel.number < 249 {
+				if c.a.Kind() == ActKillProcess && !e.rel.behavior.KillSuffix {
 					return e.unrepresentable("a kill verdict next to another before systemd 249")
 				}
 
@@ -605,7 +605,7 @@ func b2i(b bool) int {
 // errnoValue writes the common error as SystemCallErrorNumber=.
 func (e *sdEncoder) errnoValue(a Action) string {
 	if a.Kind() == ActKillProcess {
-		if e.rel.number < 249 {
+		if !e.rel.behavior.KillErrorNumber {
 			return ""
 		}
 
@@ -633,7 +633,7 @@ func (e *sdEncoder) log(d *SystemdDirectives, want *sdWant, names []string, logA
 		return nil
 	}
 
-	if e.rel.number < 249 {
+	if !e.rel.behavior.SystemCallLog {
 		return e.unrepresentable("logging before systemd 249")
 	}
 
@@ -660,14 +660,16 @@ func (e *sdEncoder) log(d *SystemdDirectives, want *sdWant, names []string, logA
 	return nil
 }
 
-// defaultSet is the calls of @default that exist on the policy's
+// defaultSet is the calls of the default groups that exist on the policy's
 // architectures at the kernel option, which an allow list starts with.
 func (e *sdEncoder) defaultSet() map[string]bool {
 	out := map[string]bool{}
 
-	for _, n := range e.rel.flat["@default"] {
-		if sdOnAny(n, e.p.Arches, e.opts.Kernel) {
-			out[n] = true
+	for _, g := range e.rel.behavior.DefaultGroups {
+		for _, n := range e.rel.flat[g] {
+			if sdOnAny(n, e.p.Arches, e.opts.Kernel) {
+				out[n] = true
+			}
 		}
 	}
 

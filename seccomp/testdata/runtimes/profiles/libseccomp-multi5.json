@@ -1,0 +1,108 @@
+{
+  "defaultAction": "SCMP_ACT_ERRNO",
+  "architectures": [
+    "SCMP_ARCH_X86_64",
+    "SCMP_ARCH_X32",
+    "SCMP_ARCH_X86",
+    "SCMP_ARCH_AARCH64",
+    "SCMP_ARCH_ARM",
+    "SCMP_ARCH_RISCV64"
+  ],
+  "syscalls": [
+    {
+      "names": [
+        "mount",
+        "ptrace",
+        "reboot"
+      ],
+      "action": "SCMP_ACT_KILL_PROCESS"
+    },
+    {
+      "names": [
+        "getgid"
+      ],
+      "action": "SCMP_ACT_TRAP"
+    },
+    {
+      "names": [
+        "getuid"
+      ],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 38
+    },
+    {
+      "names": [
+        "getegid"
+      ],
+      "action": "SCMP_ACT_TRACE",
+      "errnoRet": 7
+    },
+    {
+      "names": [
+        "geteuid"
+      ],
+      "action": "SCMP_ACT_LOG"
+    },
+    {
+      "names": [
+        "brk",
+        "clock_gettime",
+        "close",
+        "exit_group",
+        "futex",
+        "getpid",
+        "getppid",
+        "gettid",
+        "mmap",
+        "msgget",
+        "openat",
+        "read",
+        "semget",
+        "shmat",
+        "shmget",
+        "socket",
+        "write"
+      ],
+      "action": "SCMP_ACT_ALLOW"
+    },
+    {
+      "names": [
+        "personality"
+      ],
+      "action": "SCMP_ACT_ALLOW",
+      "args": [
+        {
+          "index": 0,
+          "value": 8,
+          "op": "SCMP_CMP_EQ"
+        }
+      ]
+    },
+    {
+      "names": [
+        "ioctl"
+      ],
+      "action": "SCMP_ACT_ALLOW",
+      "args": [
+        {
+          "index": 1,
+          "value": 21505,
+          "op": "SCMP_CMP_EQ"
+        }
+      ]
+    },
+    {
+      "names": [
+        "mprotect"
+      ],
+      "action": "SCMP_ACT_ALLOW",
+      "args": [
+        {
+          "index": 2,
+          "value": 4,
+          "op": "SCMP_CMP_MASKED_EQ"
+        }
+      ]
+    }
+  ]
+}

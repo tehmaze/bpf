@@ -1,0 +1,7 @@
+release: 253
+base: NixOS/nixpkgs@70bdadeb94ffc8806c0570eb5c2695ad29f0e421
+machine: aarch64
+kernel: 7.0.14-linuxkit
+systemd: systemd 253 (253.6)
+libseccomp: libseccomp-2.5.4
+os: NixOS (nixpkgs systemd-253.6)

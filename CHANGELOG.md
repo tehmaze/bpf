@@ -15,7 +15,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `seccomp`: `ParseSystemdGroups` reads the output of `systemd-analyze
   syscall-filter`, and `SystemdOptions.GroupTable` uses those groups in place
   of the built-in tables, for a host whose systemd is patched.
-- `seccomp`: every systemd release from 245 to 262 has a group table.
+- `seccomp`: every systemd release from 245 to 262 has a group table, each
+  checked against the filters of a running systemd of that release.
 - `bpf-seccomp`: `compile -to systemd` takes `-systemd-groups FILE` and
   `-systemd-build NAME`; `seccomp/policy` has the same options on
   `SystemdOptions`. `-systemd-groups host` asks the systemd of the machine,

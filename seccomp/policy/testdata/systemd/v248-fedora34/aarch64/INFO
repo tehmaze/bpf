@@ -1,0 +1,7 @@
+release: 248
+base: fedora:34@sha256:55a74d948c47bb002edff3c7a9a7e864152c686d7c2dc8e3df1ac4d611a20898
+machine: aarch64
+kernel: 7.0.14-linuxkit
+systemd: systemd 248 (v248.10-1.fc34)
+libseccomp: libseccomp-2.5.3-1.fc34.aarch64
+os: Fedora 34 (Container Image)

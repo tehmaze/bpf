@@ -57,18 +57,22 @@ var sdOracleSkipNR = map[string]map[int32]bool{
 }
 
 // sdOracleSkipForeign lists units whose foreign architectures are skipped:
-// systemd 245 lets a SystemCallArchitectures= entry that the machine does not
-// run (x86-64 on arm64) through unfiltered, where later releases kill it,
-// and a policy cannot say "allowed, but without the rules".
+// systemd 245 to 247 let a SystemCallArchitectures= entry that the machine
+// does not run (x86-64 on arm64) through unfiltered, where 248 and later kill
+// it, and a policy cannot say "allowed, but without the rules".
 var sdOracleSkipForeign = map[string]bool{
 	"v245-ubuntu2004/archs-multi": true,
+	"v246-fedora33/archs-multi":   true,
+	"v247-nixos2105/archs-multi":  true,
 }
 
 var sdOracleKernels = map[string]bpf.KernelVersion{
 	// Debian 12's libseccomp 2.5.4 does not know uretprobe (6.11), which
 	// @default of v252.39 lists: systemd drops it from an allow list.
-	"v252-debian12": {Major: 6, Minor: 7},
-	"v256-fedora41": {Major: 6, Minor: 7},
+	// libseccomp 2.5.1 of nixos-21.05 does not know close_range (5.9).
+	"v247-nixos2105": {Major: 5, Minor: 8},
+	"v252-debian12":  {Major: 6, Minor: 7},
+	"v256-fedora41":  {Major: 6, Minor: 7},
 }
 
 // readInfo reads an INFO file of the oracle: "key: value" lines.
@@ -490,17 +494,15 @@ var sdAnalyzeDeviations = map[string]map[string]string{
 		"+@file-system:openat2":    "backported",
 		"+@debug:pidfd_getfd":      "backported",
 	},
+}
 
-	// Ubuntu 22.04's @known leaves out the calls only s390 and arm have;
-	// upstream 249.11 lists every call of its syscall-list.txt.
-	"v249-ubuntu2204": {
-		"-@known:arm_fadvise64_64":     "distro",
-		"-@known:s390_guarded_storage": "distro",
-		"-@known:s390_pci_mmio_read":   "distro",
-		"-@known:s390_pci_mmio_write":  "distro",
-		"-@known:s390_runtime_instr":   "distro",
-		"-@known:s390_sthyi":           "distro",
-	},
+// sdForeignCall reports whether a call exists on neither x86_64 nor aarch64,
+// the machines of the oracle.
+func sdForeignCall(name string) bool {
+	_, x := ArchX86_64.Syscall(name)
+	_, a := ArchAARCH64.Syscall(name)
+
+	return !x && !a
 }
 
 // TestSystemdGroupsOracle checks the generated group tables against what
@@ -555,6 +557,13 @@ func TestSystemdGroupsOracle(t *testing.T) {
 
 				for m := range got {
 					if !want[m] {
+						// From 247 to 253 a build leaves the calls of
+						// other machines out of @known: the table has
+						// every name of the release.
+						if name == "@known" && o.release >= 247 && o.release <= 253 && sdForeignCall(m) {
+							continue
+						}
+
 						k := "-" + name + ":" + m
 						seen[k] = true
 

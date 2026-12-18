@@ -1,0 +1,7 @@
+release: 254
+base: NixOS/nixpkgs@205fd4226592cc83fd4c0885a3e4c9c400efabb5
+machine: x86_64
+kernel: 6.12.122+deb13-amd64
+systemd: systemd 254 (254.10)
+libseccomp: libseccomp-2.5.5
+os: NixOS (nixpkgs systemd-254.10)

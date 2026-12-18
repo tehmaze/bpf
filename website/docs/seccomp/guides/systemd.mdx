@@ -69,11 +69,99 @@ Two settings name a systemd, and they do different things.
 - `spec.groupVersions.systemd` only fixes what a `@systemd:` selector in the
   policy means.
 
-With neither set, the newest pinned release is used. The pinned releases are
-245, 249, 252, 255, 256, 257, 258 and 259; any other release, such as 246 or
-260, is error SP1026. Name the release of the hosts, not
+With neither set, the newest release is used, which is 262. Every
+release from 245 to 262 has a group table; any other release, such as 244 or
+263, is error SP1026. Name the release of the hosts, not
 the newest one: before 249 there is no `SystemCallLog=` and no `:ERRNO`
 suffix, and the directives in the table differ between releases.
+
+### Use the groups of the host
+
+The group tables built into `bpf-seccomp` are read from the systemd sources,
+one patch release per release from 245 to 262. Groups change between patch
+releases, and distributions backport changes, so the groups of a host can
+differ from the table of its release. For a production unit, take the groups
+from the host that runs it:
+
+```console
+# systemd-analyze syscall-filter > groups.txt
+$ bpf-seccomp compile -to systemd -systemd 252 -systemd-groups groups.txt policy.yaml
+```
+
+Run the first command on the host or in its image, once per architecture,
+and again when the systemd package changes. `-systemd` still names the
+release, because it decides which directives exist. `-systemd-groups host`
+runs `systemd-analyze` at compile time instead of reading a file; use it only
+when you compile on the machine that runs the unit.
+
+A compile without `-systemd-groups` or `-systemd-build` uses the built-in
+table and says so on standard error:
+
+```
+bpf-seccomp: note: built-in systemd groups in use; -systemd-groups takes those of the host
+```
+
+In the Go package the option is `SystemdOptions.GroupTable`, filled by
+`seccomp.ParseSystemdGroups`.
+
+### Find the release of a distribution
+
+Every release from 245 to 262 was checked on x86_64 and aarch64: a systemd of
+that release was booted, and the filters of its units were read back from the
+kernel and compared with the model. The first table lists those builds. Their
+patch release is the one the built-in table follows.
+
+| systemd | Build that was booted | Groups compared with the built-in table |
+|---|---|---|
+| 245 | Ubuntu 20.04 (245.4) | `@file-system` and `@system-service` also have `openat2` and `faccessat2`; `@debug` also has `pidfd_getfd`. |
+| 246 | Fedora 33 (246.15) | Same. |
+| 247 | nixpkgs 21.05 (247.6) | Same, except that `@known` leaves out calls of other architectures. |
+| 248 | Fedora 34 (248.10) | Same, with that exception. |
+| 249 | Ubuntu 22.04 (249.11) | Same, with that exception. |
+| 250 | nixpkgs 22.05 (250.9) | Same, with that exception. |
+| 251 | nixpkgs 22.11 (251.16) | Same, with that exception. |
+| 252 | Debian 12 (252.39) | Same. |
+| 253 | nixpkgs 23.05 (253.6) | Same, with that exception. |
+| 254 | nixpkgs 23.11 (254.10) | Same. |
+| 255 | Ubuntu 24.04 (255.4) | Same. |
+| 256 | Fedora 41 (256.17) | Same. |
+| 257 | Debian 13 (257.13) | Same. |
+| 258 | Fedora 43 (258.11) | Same. |
+| 259 | Ubuntu 26.04 (259.9) | Same. |
+| 260 | nixpkgs 26.05 (260.5) | Same. |
+| 261 | nixpkgs, September 2026 (261.2) | Same. |
+| 262 | nixpkgs 26.11 (262.2) | Same. |
+
+For other distributions only the listing of `systemd-analyze syscall-filter`
+was compared, on x86_64 in December 2026:
+
+| Distribution | systemd | Groups compared with the built-in table |
+|---|---|---|
+| Arch Linux, openSUSE Tumbleweed | 262 | Same. |
+| openSUSE Leap 16.0 | 257 | Same. |
+| openSUSE Leap 15.6 | 254 (254.27) | `@default` and `@system-service` also have `landlock_add_rule`, `landlock_create_ruleset`, `landlock_restrict_self`, `seccomp` and `uretprobe`. |
+| RHEL 9, AlmaLinux 9, Rocky Linux 9, Oracle Linux 9, CentOS Stream 9 | 252 | Different. All five have the same groups; see below. |
+| RHEL 10, AlmaLinux 10, Rocky Linux 10, Oracle Linux 10, CentOS Stream 10 | 257 | Different. All five have the same groups; see below. |
+
+#### RHEL 9 and 10
+
+Red Hat's backports change the groups:
+
+| Host | Group | Calls it lacks |
+|---|---|---|
+| RHEL 9 | `@default` | `futex_waitv`, `riscv_hwprobe`, `uretprobe` |
+| RHEL 9 | `@file-system` | `fchmodat2` |
+| RHEL 10 | `@default` | `lsm_get_self_attr`, `lsm_list_modules` |
+| RHEL 10 | `@file-system` | `file_getattr`, `file_setattr` |
+
+systemd adds `@default` to every allow list, and a drop-in leaves out the
+calls it expects `@default` to supply. A drop-in compiled with `-systemd 252`
+that allows `futex_waitv` therefore denies it on a RHEL 9 host.
+
+The groups of both are built in, and the filters of AlmaLinux 9 and 10 were
+checked like the releases above. Compile with `-systemd-build el9` or
+`-systemd-build el10` (`SystemdOptions.Build` in the Go package), or use
+`-systemd-groups` with the listing of the host.
 
 ### Pick the architecture
 
@@ -154,10 +242,10 @@ systemd's filter, and fails with SP1040, as does any other argument condition:
 
 <CodeBlock language="yaml" title="plain-family.yaml">{PlainFamily}</CodeBlock>
 
-The third command of the earlier transcript shows the error: the `Equal` test of
-`socket` at the default 32 bits compares less than systemd's 64-bit test. Write
-`NotEqual` with `width: 64` and list the families that stay allowed, as
-`worker.yaml` does.
+The third command of the earlier transcript shows the error for systemd 257:
+the `Equal` test of `socket` at the default 32 bits compares less than
+systemd's 64-bit test. Write `NotEqual` with `width: 64` and list the families
+that stay allowed, as `worker.yaml` does.
 
 <CodeBlock language="yaml" title="worker.yaml">{Worker}</CodeBlock>
 
@@ -166,6 +254,12 @@ The third command of the earlier transcript shows the error: the `Equal` test of
 Each directive written is an SP2023 info. Where a directive has no exact form on
 the target release, the rules stay as SP1040 errors. The releases differ:
 
+- From 262.1, systemd compares the low 32 bits in the deny form of
+  `RestrictAddressFamilies=` and in the `setns` test of `RestrictNamespaces=`,
+  and `RestrictRealtime=` also refuses `sched_setattr`. For 262 the rules in
+  the table are written at the default width, and `plain-family.yaml`
+  compiles. The model of 262 is 262.1 and later; a host on 262.0 behaves as
+  259.
 - Before 252, `RestrictNamespaces=` cannot say what the baseline's namespace
   rules say, because its `yes` lacks `CLONE_NEWTIME` (from 247) and the `clone3`
   rule (from 252). The baseline fails to compile for 245 and 249, as the last
@@ -376,10 +470,11 @@ on that release:
 
 ### Repeat on the release you run
 
-The container above is one release. The oracle covers 245 to 259: Ubuntu 20.04
-(245), 22.04 (249) and 24.04 (255), Debian 12 (252) and 13 (257), Fedora 41
-(256) and 43 (258), and Ubuntu 26.04 (259). Run the same steps on the row of
-`releases.tsv` that matches the hosts, using `Dockerfile.dnf` for Fedora.
+The container above is one release. The oracle covers the builds
+listed under [Find the release of a distribution](#find-the-release-of-a-distribution).
+Run the same steps on the row of `releases.tsv` that matches the hosts. The
+third column of the row names the Dockerfile: `Dockerfile.dnf` for Fedora and
+AlmaLinux, `Dockerfile.nix` for NixOS.
 
 ## Maintaining it
 

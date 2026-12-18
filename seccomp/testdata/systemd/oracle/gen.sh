@@ -115,7 +115,7 @@ while IFS=$'\t' read -r dir version family base build; do
 		echo "machine: $machine"
 		echo "kernel: $(docker exec "$ctr" uname -r)"
 		echo "systemd: $(docker exec "$ctr" systemctl --version | head -1)"
-		echo "libseccomp: $(docker exec "$ctr" sh -c 'dpkg-query -W -f="\${Package} \${Version}\n" libseccomp2 2>/dev/null || rpm -q libseccomp')"
+		echo "libseccomp: $(docker exec "$ctr" sh -c 'dpkg-query -W -f="\${Package} \${Version}\n" libseccomp2 2>/dev/null || rpm -q libseccomp 2>/dev/null || cat /etc/libseccomp-version')"
 		echo "os: $(docker exec "$ctr" sh -c '. /etc/os-release; echo "$PRETTY_NAME"')"
 		[ -z "${build:-}" ] || echo "build: $build"
 	} >"$out/$dir/$machine/INFO"

@@ -78,7 +78,6 @@ func sdBuildOfRow(row string) string {
 // supplies a listing for.
 var sdDiffersFromUpstream = map[string][]string{
 	"v245-ubuntu2004": {"@debug", "@file-system", "@system-service"},
-	"v249-ubuntu2204": {"@known"},
 }
 
 func TestParseSystemdGroupsListings(t *testing.T) {
@@ -115,6 +114,13 @@ func TestParseSystemdGroupsListings(t *testing.T) {
 					t.Errorf("%s: %v", g, err)
 
 					continue
+				}
+
+				// From 247 to 253 some builds leave the calls of other
+				// machines out of @known (see sdForeignCall).
+				if g == "@known" && row.release >= 247 && row.release <= 253 {
+					names = slices.DeleteFunc(slices.Clone(names), sdForeignCall)
+					flat = slices.DeleteFunc(slices.Clone(flat), sdForeignCall)
 				}
 
 				if !slices.Equal(names, flat) {

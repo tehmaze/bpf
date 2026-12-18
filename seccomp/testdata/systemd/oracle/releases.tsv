@@ -5,12 +5,22 @@
 # group tables are not those of any upstream release, so a row of them names its
 # own build (el9, el10) in the last column and is checked against that table.
 v245-ubuntu2004	245	apt	ubuntu:20.04@sha256:8feb4d8ca5354def3d8fce243717141ce31e2c428701f6682bd2fafe15388214
+v246-fedora33	246	dnf	fedora:33@sha256:46e6c941bb536f6a54390f9956e2566fde0738c28d21c16eb8daa16c22d13410
+v247-nixos2105	247	nix	NixOS/nixpkgs@022caabb5f2265ad4006c1fa5b1ebe69fb0c3faf
+v248-fedora34	248	dnf	fedora:34@sha256:55a74d948c47bb002edff3c7a9a7e864152c686d7c2dc8e3df1ac4d611a20898
 v249-ubuntu2204	249	apt	ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+v250-nixos2205	250	nix	NixOS/nixpkgs@380be19fbd2d9079f677978361792cb25e8a3635
+v251-nixos2211	251	nix	NixOS/nixpkgs@ea4c80b39be4c09702b0cb3b42eab59e2ba4f24b
 v252-debian12	252	apt	debian:12@sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75
+v252-almalinux9	252	dnf	almalinux:9@sha256:02df05719ef287ebd0df0a1eedb9172a00bd70703aed7b25660e426b8e0d6047	el9
+v253-nixos2305	253	nix	NixOS/nixpkgs@70bdadeb94ffc8806c0570eb5c2695ad29f0e421
+v254-nixos2311	254	nix	NixOS/nixpkgs@205fd4226592cc83fd4c0885a3e4c9c400efabb5
 v255-ubuntu2404	255	apt	ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
 v256-fedora41	256	dnf	fedora:41@sha256:f1a3fab47bcb3c3ddf3135d5ee7ba8b7b25f2e809a47440936212a3a50957f3d
 v257-debian13	257	apt	debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
+v257-almalinux10	257	dnf	almalinux:10@sha256:ccf217024b3d5e268cc208d1edb384a1edee6359370cf6ea1ecbc42254e57375	el10
 v258-fedora43	258	dnf	fedora:43@sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5
 v259-ubuntu2604	259	apt	ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
-v252-almalinux9	252	dnf	almalinux:9@sha256:02df05719ef287ebd0df0a1eedb9172a00bd70703aed7b25660e426b8e0d6047	el9
-v257-almalinux10	257	dnf	almalinux:10@sha256:ccf217024b3d5e268cc208d1edb384a1edee6359370cf6ea1ecbc42254e57375	el10
+v260-nixos2605	260	nix	NixOS/nixpkgs@5d67bbb77f884d1241d78cc7037efa20762c5294
+v261-nixpkgs	261	nix	NixOS/nixpkgs@b7b88d606075b4c018385f7eccc7494d7f00cba5
+v262-nixos2611	262	nix	NixOS/nixpkgs@d33083e70a19ddc785e800fe616d5458c4651efb

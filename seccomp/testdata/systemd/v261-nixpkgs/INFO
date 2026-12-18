@@ -1,0 +1,7 @@
+release: 261
+base: NixOS/nixpkgs@b7b88d606075b4c018385f7eccc7494d7f00cba5
+machine: x86_64
+kernel: 6.12.122+deb13-amd64
+systemd: systemd 261 (261.2)
+libseccomp: libseccomp-2.6.1
+os: NixOS (nixpkgs systemd-261.2)

@@ -8,22 +8,47 @@ points at and checks their SHA-256 (the pins are in
 `internal/mksystemd/main.go`):
 
 - `src/shared/seccomp-util.c`: the `syscall_filter_sets` table;
-- `src/basic/syscall-list.txt` (v249 to v257) or
-  `src/include/override/sys/syscall-list.txt` (v258, v259): the list that the
-  `@known` group includes.
+- `src/shared/syscall-names.text` (v247),
+  `src/basic/syscall-list.txt` (v248 to v257) or
+  `src/include/override/sys/syscall-list.txt` (v258 and later): the list that
+  the `@known` group includes (v245 and v246 have no `@known`).
 
-Releases, as the patch release of the distro build the oracle runs:
+Every release from 245 has a table, and a real systemd of every release was
+booted and its installed filters compared with the model (the oracle rows
+without a build column in `oracle/releases.tsv`). The tag is the one in
+`internal/mksystemd/main.go`: the patch release that the oracle distro ships,
+or the newest patch release of the series where the oracle did not constrain
+it.
 
-| Release | Tag | Repository | Oracle distro |
+| Release | Tag | Repo | Oracle |
 |---|---|---|---|
 | 245 | v245.4 | systemd-stable | Ubuntu 20.04 |
+| 246 | v246.15 | systemd-stable | Fedora 33 |
+| 247 | v247.6 | systemd-stable | nixpkgs, nixos-21.05 |
+| 248 | v248.10 | systemd-stable | Fedora 34 |
 | 249 | v249.11 | systemd-stable | Ubuntu 22.04 |
+| 250 | v250.9 | systemd-stable | nixpkgs, nixos-22.05 |
+| 251 | v251.16 | systemd-stable | nixpkgs, nixos-22.11 |
 | 252 | v252.39 | systemd-stable | Debian 12 |
+| 253 | v253.6 | systemd-stable | nixpkgs, nixos-23.05 |
+| 254 | v254.10 | systemd-stable | nixpkgs, nixos-23.11 |
 | 255 | v255.4 | systemd-stable | Ubuntu 24.04 |
 | 256 | v256.17 | systemd | Fedora 41 |
 | 257 | v257.13 | systemd | Debian 13 |
 | 258 | v258.11 | systemd | Fedora 43 |
 | 259 | v259.9 | systemd | Ubuntu 26.04 |
+| 260 | v260.5 | systemd | nixpkgs, nixos-26.05 |
+| 261 | v261.2 | systemd | nixpkgs, master (September 2026) |
+| 262 | v262.2 | systemd | nixpkgs, nixos-26.11 |
+
+Release 0 means the newest release (262).
+
+The behaviour rules (`sdBehavior` in `systemd_behavior.go`) follow the release
+that introduced each change, read from the sources of the release tags; the
+oracle rows confirm them for every release. The `@known` list
+of v247 is `syscall-names.text` as it stands, with the architecture-specific
+names (`arm_*`, `s390_*`) that a build for another architecture would drop, as
+in the lists of later releases.
 
 The tables follow the patch release, not the .0 tag: stable releases move
 groups (v252.39 lists calls v252 did not) and the behaviour (from v256.17 a
@@ -52,6 +77,39 @@ Stream and Red Hat UBI, release 9 (252-78.el9 to 252-79.el9_9.1) and release 10
 (257-33.el10 to 257-41.el10): all five give the same groups per release. The
 filter dumps of Oracle Linux and Rocky Linux 9 and 10 on x86_64 are byte for
 byte those of AlmaLinux; only AlmaLinux's are committed.
+
+## nixpkgs builds
+
+The oracle rows of the `nix` family boot the systemd of a nixpkgs revision,
+the build NixOS ships. nixpkgs patches systemd, so the patches of each
+revision in `oracle/releases.tsv` were read (December 2026) for changes to the
+filters: the files under `pkgs/os-specific/linux/systemd/` and the upstream
+commits that `default.nix` fetches.
+
+| systemd | nixpkgs | Local patches | Fetched upstream commits |
+|---|---|---|---|
+| 247.6 | nixos-21.05 | 19 | `ab1aa63` (rfkill, compiler warning), `441e011` (unit-name, CVE-2021-33910) |
+| 250.9 | nixos-22.05 | 19 | none |
+| 251.16 | nixos-22.11 | 19 | none |
+| 253.6 | nixos-23.05 | 19 | none |
+| 254.10 | nixos-23.11 | 19 | none |
+| 260.5 | nixos-26.05 | 6 | none |
+| 261.2 | master, September 2026 | 6 | `266b3e5` (core, D-Bus queue dispatch) |
+| 262.2 | nixos-26.11 | 5 | none |
+
+No patch of any revision mentions seccomp or a system call, or changes
+`seccomp-util.c`, `load-fragment.c` or the code that starts a service. They
+adapt systemd to the file layout of NixOS: where units, hwdb files, time zones
+and shutdown scripts are looked up, what is unmounted at shutdown, the default
+`PATH`, and hostnamed, localed and timedated methods that NixOS disables. The
+builds before 260 search `/etc` only for unit files, which is why
+`Dockerfile.nix` sets `SYSTEMD_UNIT_PATH`.
+
+nixpkgs went from 247.6 to 249.4, so the 248 row is Fedora 34. The 246 row is
+Fedora 33: the libseccomp 2.5.0 of nixos-20.09 fails to install two of the three
+filters on a current kernel ("Operation canceled").
+
+Read the patches again when a row moves to another revision.
 
 The other directories here are the oracle: what each distro's own systemd
 installs. `oracle/gen.sh` produces them (see its header); `INFO` in each names

@@ -1,0 +1,7 @@
+release: 246
+base: fedora:33@sha256:46e6c941bb536f6a54390f9956e2566fde0738c28d21c16eb8daa16c22d13410
+machine: aarch64
+kernel: 7.0.14-linuxkit
+systemd: systemd 246 (v246.15-1.fc33)
+libseccomp: libseccomp-2.5.3-1.fc33.aarch64
+os: Fedora 33 (Container Image)

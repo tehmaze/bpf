@@ -1,0 +1,7 @@
+release: 262
+base: NixOS/nixpkgs@d33083e70a19ddc785e800fe616d5458c4651efb
+machine: aarch64
+kernel: 7.0.14-linuxkit
+systemd: systemd 262 (262.2)
+libseccomp: libseccomp-2.6.2
+os: NixOS (nixpkgs systemd-262.2)

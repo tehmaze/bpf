@@ -1,0 +1,5 @@
+mount EPERM
+reboot EPERM
+swapoff EPERM
+settimeofday EPERM
+getpid ok

@@ -1,0 +1,7 @@
+release: 247
+base: NixOS/nixpkgs@022caabb5f2265ad4006c1fa5b1ebe69fb0c3faf
+machine: aarch64
+kernel: 7.0.14-linuxkit
+systemd: systemd 247 (247)
+libseccomp: libseccomp-2.5.1
+os: NixOS (nixpkgs systemd-247.6)

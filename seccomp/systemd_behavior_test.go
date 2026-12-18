@@ -130,6 +130,18 @@ func TestSystemdReleasesAllFrom245(t *testing.T) {
 	}
 }
 
+// TestSystemdReleasesHaveOracle fails for a table that was added without a
+// dump: every release needs a row without a build column in the oracle table.
+func TestSystemdReleasesHaveOracle(t *testing.T) {
+	have := oracleReleases(t)
+
+	for _, r := range SystemdReleases() {
+		if !slices.Contains(have, r) {
+			t.Errorf("release %d has a group table and no row in testdata/systemd/oracle/releases.tsv", r)
+		}
+	}
+}
+
 func TestSystemdBehaviorOfNewest(t *testing.T) {
 	rels := SystemdReleases()
 	want := rels[len(rels)-1]

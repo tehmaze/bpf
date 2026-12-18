@@ -17,7 +17,7 @@ import (
 // where there is one, and the reason.
 var ErrNotRepresentable = errors.New("seccomp: program is not representable as a policy")
 
-// DecompileError is the error for a program that [Decompile]
+// DecompileError is the error for a program that [Decompile] or [Equivalent]
 // cannot model. It wraps [ErrNotRepresentable].
 type DecompileError struct {
 	// PC is the index of the instruction that cannot be modelled, or -1
@@ -318,6 +318,14 @@ type explorer struct {
 	steps  int
 	leaves []leaf
 	points [2]map[uint32]struct{} // constants compared against nr and arch
+
+	// product is set by [Equivalent]: tests on the instruction pointer and
+	// bit tests on nr and arch are modelled like any other word.
+	product bool
+
+	// onLeaf, when set, receives every path that reaches a RET instead of
+	// the path being recorded in leaves.
+	onLeaf func(act uint32, st *dstate) error
 }
 
 func (e *explorer) bad(pc int, format string, a ...any) error {
@@ -327,7 +335,7 @@ func (e *explorer) bad(pc int, format string, a ...any) error {
 func constVal(c uint32) dval { return dval{kind: dConst, c: c} }
 
 func (e *explorer) note(w uint8, c uint32) {
-	if w > 1 {
+	if w > 1 || e.points[w] == nil {
 		return
 	}
 	for _, v := range []uint32{c - 1, c, c + 1} {
@@ -377,6 +385,10 @@ func (e *explorer) run(st dstate) error {
 				st.x = st.a
 			}
 		case bALU:
+			if op := ins.Op & bOpEq; ins.Op&bSrcX != 0 && (op == bDIV || op == bMOD) && st.x.kind == dConst && st.x.c == 0 {
+				// The kernel ends the program with the result 0.
+				return e.emit(0, &st)
+			}
 			st.a = e.alu(pc, ins, st)
 		case bRET:
 			v := constVal(ins.K)
@@ -526,10 +538,10 @@ func (e *explorer) cond(pc int, op uint16, a, rhs dval, st dstate) (t, f *dstate
 		return nil, &s, nil
 	}
 	w := a.w
-	if w == 2 || w == 3 {
+	if (w == 2 || w == 3) && !e.product {
 		return nil, nil, e.bad(pc, "comparison on instruction_pointer")
 	}
-	if w < 2 {
+	if w < 2 && !e.product {
 		if a.m != max32 || op == bJSET {
 			return nil, nil, e.bad(pc, "bit test on the %s", [2]string{"syscall number", "architecture"}[w])
 		}
@@ -603,6 +615,9 @@ func applyCond(w *wcons, m uint32, op uint16, c uint32, taken bool) (ok bool, wh
 }
 
 func (e *explorer) emit(act uint32, st *dstate) error {
+	if e.onLeaf != nil {
+		return e.onLeaf(act, st)
+	}
 	l := leaf{act: act, w: st.words}
 	for _, wi := range []int{0, 1} {
 		w := &st.words[wi]
@@ -623,6 +638,20 @@ func (e *explorer) emit(act uint32, st *dstate) error {
 		return fmt.Errorf("%w: more than %d paths", ErrDecompileBudget, e.cfg.budget)
 	}
 	return nil
+}
+
+// newDstate returns the state at the first instruction: registers and
+// scratch memory zero, every input word unconstrained.
+func newDstate() dstate {
+	st := dstate{}
+	for i := range st.words {
+		st.words[i] = newWC()
+	}
+	for i := range st.mem {
+		st.mem[i] = constVal(0)
+	}
+	st.a, st.x = constVal(0), constVal(0)
+	return st
 }
 
 func newDecompileConfig(opts []DecompileOption) decompileConfig {
@@ -672,15 +701,7 @@ func Decompile(prog []cbpf.RawInstruction, opts ...DecompileOption) (*Policy, er
 	e := &explorer{prog: prog, cfg: cfg}
 	e.points[0] = map[uint32]struct{}{}
 	e.points[1] = map[uint32]struct{}{}
-	st := dstate{}
-	for i := range st.words {
-		st.words[i] = newWC()
-	}
-	for i := range st.mem {
-		st.mem[i] = constVal(0)
-	}
-	st.a, st.x = constVal(0), constVal(0)
-	if err := e.run(st); err != nil {
+	if err := e.run(newDstate()); err != nil {
 		return nil, err
 	}
 	return e.build()

@@ -49,6 +49,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `seccomp/policy`: the `Restrict` directives follow the release that brought
   each rule: `clone3` from 250, `openat2` from 248, no `fchmodat2` on 253, and
   the 32-bit comparisons and `sched_setattr` of 262.1.
+- `seccomp`: `Decompile` checks that its result is equivalent to the input and
+  fails otherwise, unless `DecompileLossy` is set.
 
 ### Fixed
 
@@ -59,6 +61,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `seccomp`: on i386, rules on SysV IPC calls also match `ipc` calls that set
   version bits in the first argument. `Decompile` refuses libseccomp's exact
   `ipc` compare unless `DecompileLossy` is set.
+- `seccomp`: `Decompile` no longer drops a `socketcall` or `ipc` rule that
+  equals the default action when the named sub-call has a rule that differs.
 
 ## [0.2.0] - 2026-12-18
 

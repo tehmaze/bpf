@@ -684,6 +684,14 @@ func newDecompileConfig(opts []DecompileOption) decompileConfig {
 // something a policy cannot say fail with [ErrNotRepresentable] unless
 // [DecompileLossy] is set; a blown budget fails with [ErrDecompileBudget].
 //
+// Unless [DecompileLossy] is set, Decompile checks that claim: it compiles
+// the policy (with the byte order and syscall table of the options, in the
+// default multiplexer mode, or libseccomp's for a policy with conditions on a
+// multiplexed call, which the default mode rejects) and runs [Equivalent] on the program and the result. A
+// difference fails with a [*DecompileError] that names an input on which
+// they differ, and the check draws on the same [DecompileBudget]. A lossy
+// result is allowed to differ and is not checked.
+//
 // Folding of the i386 socketcall and ipc multiplexers: a socketcall rule
 // whose only condition is args[0] == the sub-call number, or an ipc rule
 // whose only condition is args[0] & 0xffff == the sub-call number, backed by
@@ -708,5 +716,43 @@ func Decompile(prog []cbpf.RawInstruction, opts ...DecompileOption) (*Policy, er
 	if err := e.run(newDstate()); err != nil {
 		return nil, err
 	}
-	return e.build()
+	pol, err := e.build()
+	if err != nil {
+		return nil, err
+	}
+	if !cfg.lossy {
+		if err := verifyDecompiled(prog, pol, cfg); err != nil {
+			return nil, err
+		}
+	}
+	return pol, nil
+}
+
+// notEquivalent starts the reason of the error [Decompile] returns for a
+// result that does not behave like its program.
+const notEquivalent = "the policy does not behave like the program"
+
+// verifyDecompiled compiles pol the way [Policy.Compile] does, with the byte
+// order and syscall table prog was decompiled with, and fails unless the
+// result is [Equivalent] to prog.
+func verifyDecompiled(prog []cbpf.RawInstruction, pol *Policy, cfg decompileConfig) error {
+	opts := CompileOptions{ByteOrder: cfg.order, Syscalls: cfg.tbl}
+	re, err := pol.CompileWith(opts)
+	if errors.Is(err, ErrMultiplexedConds) {
+		// A conditional rule on a multiplexed call, as libseccomp's programs
+		// have (Docker's socket rules): only that mode compiles it.
+		opts.Multiplexed = MultiplexLibseccomp
+		re, err = pol.CompileWith(opts)
+	}
+	if err != nil {
+		return &DecompileError{PC: -1, Reason: fmt.Sprintf("the policy does not compile: %v", err)}
+	}
+	equal, w, err := Equivalent(prog, re, DecompileByteOrder(cfg.order), DecompileBudget(cfg.budget))
+	if err != nil {
+		return err
+	}
+	if !equal {
+		return &DecompileError{PC: -1, Reason: fmt.Sprintf("%s: arch %#x, nr %d, args %#x differ", notEquivalent, w.Arch, w.NR, w.Args)}
+	}
+	return nil
 }

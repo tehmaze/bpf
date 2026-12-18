@@ -251,3 +251,46 @@ func TestDecompileSocketcallRuleStricterThanSubcall(t *testing.T) {
 		t.Errorf("socketcall(SYS_SOCKET): original %v, decompiled and recompiled %v", want, have)
 	}
 }
+
+func TestVerifyDecompiled(t *testing.T) {
+	read, _ := ArchAARCH64.Syscall("read")
+	prog := []ins{
+		ldAbs(offArch), jeq(uint32(ArchAARCH64), 1, 0), ret(uint32(ActKillProcess)),
+		ldAbs(offNR), jeq(uint32(read), 0, 1), ret(uint32(ActAllow)),
+		ret(uint32(ActErrno(1))),
+	}
+	cfg := newDecompileConfig(nil)
+	good := &Policy{DefaultAction: ActErrno(1), BadArchAction: ActKillProcess, Arches: []Arch{ArchAARCH64},
+		Rules: []Rule{{Syscall: "read", Action: ActAllow}}}
+	if err := verifyDecompiled(prog, good, cfg); err != nil {
+		t.Fatalf("equivalent policy: %v", err)
+	}
+	bad := &Policy{DefaultAction: ActErrno(1), BadArchAction: ActKillProcess, Arches: []Arch{ArchAARCH64},
+		Rules: []Rule{{Syscall: "read", Action: ActKillProcess}}}
+	err := verifyDecompiled(prog, bad, cfg)
+	var de *DecompileError
+	if !errors.As(err, &de) || !errors.Is(err, ErrNotRepresentable) || !strings.HasPrefix(de.Reason, notEquivalent) {
+		t.Fatalf("different policy: got %v", err)
+	}
+	cfg.budget = 1
+	if err := verifyDecompiled(prog, good, cfg); !errors.Is(err, ErrDecompileBudget) {
+		t.Errorf("tiny budget: got %v, want ErrDecompileBudget", err)
+	}
+}
+
+// TestDecompileDockerDefault: Docker's profile has conditional rules on socket,
+// which only libseccomp's multiplexer mode compiles; the equivalence check
+// falls back to it.
+func TestDecompileDockerDefault(t *testing.T) {
+	p, err := ParseDocker(loadDocker(t), DockerOptions{Arch: ArchX86_64, Caps: DockerDefaultCapabilities()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	prog, err := p.CompileWith(CompileOptions{ByteOrder: binary.LittleEndian, Multiplexed: MultiplexLibseccomp})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Decompile(prog); err != nil {
+		t.Fatal(err)
+	}
+}

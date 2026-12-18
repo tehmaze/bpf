@@ -2,7 +2,7 @@ name: pages
 
 # Publishes the JSON Schema of the policy language,
 #
-#   https://tehmaze.github.io/bpf/schema/seccomppolicy.v1alpha1.json
+#   https://bpf.maze.io/schema/seccomppolicy.v1alpha1.json
 #
 # from schema/ on every tag. It is not part of ci.yml and nothing depends on
 # it.
@@ -51,7 +51,7 @@ jobs:
         run: |
           set -eu
           schema=schema/seccomppolicy.v1alpha1.json
-          jq -e '."$id" == "https://tehmaze.github.io/bpf/schema/seccomppolicy.v1alpha1.json"
+          jq -e '."$id" == "https://bpf.maze.io/schema/seccomppolicy.v1alpha1.json"
                  and ."$schema" == "https://json-schema.org/draft/2020-12/schema"' "$schema" >/dev/null
 
       - name: Configure Pages

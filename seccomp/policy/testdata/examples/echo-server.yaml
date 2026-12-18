@@ -8,7 +8,7 @@
 #   - the baseline denies the kernel key rings; this server keeps its TLS
 #     key in one (keyctl, add_key), so it drops @keyring from the baseline
 #     and allows the two calls it uses itself (lint reports the drop).
-# yaml-language-server: $schema=https://tehmaze.github.io/bpf/schema/seccomppolicy.v1alpha1.json
+# yaml-language-server: $schema=https://bpf.maze.io/schema/seccomppolicy.v1alpha1.json
 apiVersion: seccomp.tehmaze.github.io/v1alpha1
 kind: SeccompPolicy
 metadata:

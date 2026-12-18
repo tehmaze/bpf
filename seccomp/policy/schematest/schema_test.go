@@ -19,7 +19,7 @@ import (
 
 const (
 	schemaPath = "../../../schema/seccomppolicy.v1alpha1.json"
-	schemaID   = "https://tehmaze.github.io/bpf/schema/seccomppolicy.v1alpha1.json"
+	schemaID   = "https://bpf.maze.io/schema/seccomppolicy.v1alpha1.json"
 )
 
 func compile(t *testing.T) *jsonschema.Schema {

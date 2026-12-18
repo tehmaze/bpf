@@ -432,7 +432,7 @@ call on which the sources disagree.
 editors. Put this line first in a policy file to use it:
 
 ```yaml
-# yaml-language-server: $schema=https://tehmaze.github.io/bpf/schema/seccomppolicy.v1alpha1.json
+# yaml-language-server: $schema=https://bpf.maze.io/schema/seccomppolicy.v1alpha1.json
 ```
 
 A workflow publishes the file with GitHub Pages from tags. It needs a public

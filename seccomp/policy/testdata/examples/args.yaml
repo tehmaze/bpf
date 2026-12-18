@@ -2,7 +2,7 @@
 # tests: the policy whose OCI output libseccomp judges (oracle 2) for argument
 # conditions, on 64-bit and 32-bit ABIs. The constants differ per architecture
 # (O_DIRECTORY), so the OCI output is per ABI.
-# yaml-language-server: $schema=https://tehmaze.github.io/bpf/schema/seccomppolicy.v1alpha1.json
+# yaml-language-server: $schema=https://bpf.maze.io/schema/seccomppolicy.v1alpha1.json
 apiVersion: seccomp.tehmaze.github.io/v1alpha1
 kind: SeccompPolicy
 metadata:

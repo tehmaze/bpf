@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://tehmaze.github.io/bpf/schema/seccomppolicy.v1alpha1.json",
+  "$id": "https://bpf.maze.io/schema/seccomppolicy.v1alpha1.json",
   "title": "SeccompPolicy v1alpha1",
   "description": "A seccomp policy for github.com/tehmaze/bpf (package seccomp/policy). This release of the schema covers rules with matchArgs and layers (extends). Fields are only ever added in backward-compatible ways.",
   "type": "object",

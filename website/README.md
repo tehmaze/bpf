@@ -50,6 +50,8 @@ site:
 1. In the repository settings, under Pages, set the source to GitHub Actions.
 2. Under Secrets and variables, Actions, Variables, add `PAGES_DOCS` with the
    value `true`.
-3. Run the `pages` workflow by hand, or push a tag.
+3. Under Pages, set the custom domain to `bpf.maze.io`, with a DNS CNAME record
+   from `bpf.maze.io` to `tehmaze.github.io`.
+4. Run the `pages` workflow by hand, or push a tag.
 
-The site is then at <https://tehmaze.github.io/bpf/>.
+The site is then at <https://bpf.maze.io/>.

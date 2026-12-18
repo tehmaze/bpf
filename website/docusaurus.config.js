@@ -12,8 +12,8 @@ const config = {
 
   // GitHub Pages of the repository. The JSON Schema of the policy language
   // is published under the same base (schema/), see .github/workflows/pages.yml.
-  url: 'https://tehmaze.github.io',
-  baseUrl: '/bpf/',
+  url: 'https://bpf.maze.io',
+  baseUrl: '/',
   organizationName: 'tehmaze',
   projectName: 'bpf',
   trailingSlash: false,

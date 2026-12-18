@@ -35,9 +35,12 @@ For version 1.2.3:
 ## Tag it
 
 ```bash
-git tag -a v1.2.3 -m v1.2.3
+git tag -s v1.2.3 -m v1.2.3
 git push origin v1.2.3
 ```
+
+`-s` signs the tag with the SSH key that signs the commits (`gpg.format ssh`
+and `user.signingkey` in the git config).
 
 The `release` workflow runs `make release-check` again on the tag and stops
 there if it fails, before anything is published. It then tests the commit,
@@ -54,6 +57,21 @@ builds the binaries and publishes the release with:
 
 The binaries carry the release version, which `go version -m` shows.
 `make dist VERSION=1.2.3` builds the same files locally into `dist/`.
+
+## Sign the checksums
+
+The workflow cannot reach the signing key, so the checksum files are signed
+after it has published the release, on the machine with the key in its SSH
+agent:
+
+```bash
+scripts/sign-release.sh v1.2.3
+```
+
+The script downloads the release, checks every binary against both checksum
+files and its attestation, signs `SHA256SUMS` and `SHA3-256SUMS` with the key
+in `user.signingkey`, and uploads `SHA256SUMS.sig` and `SHA3-256SUMS.sig`.
+`.github/allowed_signers` holds the public key, under the name `bpf.maze.io`.
 
 ## Check a download
 
@@ -80,8 +98,15 @@ python3 -c 'import hashlib, sys; print(hashlib.sha3_256(open(sys.argv[1], "rb").
 ```
 
 Both files sit next to the binaries on the release page, so they show a
-damaged download, not a replaced one. The attestation shows where a binary
-was built, with the GitHub CLI:
+damaged download, not a replaced one. The signatures show that the checksum
+files come from the key of the project:
+
+```bash
+curl -sSfO https://raw.githubusercontent.com/tehmaze/bpf/main/.github/allowed_signers
+ssh-keygen -Y verify -f allowed_signers -I bpf.maze.io -n file -s SHA256SUMS.sig < SHA256SUMS
+```
+
+The attestation shows where a binary was built, with the GitHub CLI:
 
 ```bash
 gh attestation verify bpf-seccomp-linux-amd64 --repo tehmaze/bpf

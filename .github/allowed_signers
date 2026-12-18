@@ -1,0 +1,3 @@
+# Keys that sign the checksum files of a release (ssh-keygen -Y verify -I
+# bpf.maze.io -n file). See docs/releasing.md.
+bpf.maze.io namespaces="file" ecdsa-sha2-nistp521 AAAAE2VjZHNhLXNoYTItbmlzdHA1MjEAAAAIbmlzdHA1MjEAAACFBAEuaMRqKq+XTgMQXCxD+6fSR+q1yqtCTTFWrupo1Ot62yju+/NU4A+Fa1xgSOSBtooaCoGhCJsI0sTuIU8IaoqlXgAlTADKAQJYU92+IL16eNACeAJUZKxWXwNo4zoHwUPC3IrXxtu2UPkEzagDMeVOBd4Au8AAiExqt9CDPOd38tcBWw==

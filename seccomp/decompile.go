@@ -53,6 +53,7 @@ type decompileConfig struct {
 	maxPaths int
 	maxBytes int
 	lossy    bool
+	used     int // steps already used, which [equivalent] counts on
 	tbl      *SyscallTable
 }
 
@@ -65,7 +66,9 @@ func DecompileByteOrder(order binary.ByteOrder) DecompileOption {
 
 // DecompileBudget bounds the symbolic execution to n executed instructions
 // summed over all paths. Decompile and [Equivalent] fail with
-// [ErrDecompileBudget] beyond that.
+// [ErrDecompileBudget] beyond that. The limit covers the whole of
+// [Decompile], including the equivalence check of its result: that check
+// may use the steps the decompilation left.
 //
 // The default is 1<<22. The costliest comparison among the filters in the
 // test data (Docker's default profile, libseccomp's and containers-common's
@@ -82,7 +85,8 @@ func DecompileBudget(n int) DecompileOption {
 // DecompilePaths bounds the number of paths to a return, summed over the
 // program (for [Equivalent], the paths of the first program plus the pairs
 // each makes with a path of the second). Decompile and Equivalent fail with
-// [ErrDecompileBudget] beyond that.
+// [ErrDecompileBudget] beyond that. In [Decompile] the limit applies to the
+// decompilation and, separately, to the equivalence check of its result.
 //
 // The default is 1<<14, about 16 times the 868 paths of the costliest filter
 // in the test data (see [DecompileBudget] for the set).
@@ -92,9 +96,23 @@ func DecompilePaths(n int) DecompileOption {
 
 // DecompileMemory bounds the symbolic state the engine holds, in bytes: the
 // paths it keeps, the exclusions on the path it follows and the saved state
-// of each fork it has yet to explore. The count is the engine's own and
-// stays below the memory the process uses. Decompile and Equivalent fail
-// with [ErrDecompileBudget] beyond that.
+// of each fork it has yet to explore. The count is the engine's own: it
+// leaves out the allocator's rounding and the structures that build the
+// result. Decompile and Equivalent fail with [ErrDecompileBudget] beyond
+// that.
+//
+// The live heap is larger than the count. Measured at limits of 1 MiB and
+// 16 MiB on filters that split at every test (alone and behind 1000 numbered
+// rules), Docker's default profile, libseccomp's largest program and the
+// largest systemd program, a Decompile that reached the limit held up to 2.5
+// times the limit on the heap, plus about 1 MB for the rest of the process;
+// [Equivalent] held under 2 MB, since its memory is the paths of the programs
+// and not a result. The total allocated grows with the steps, not with the
+// limit: 0.2 to 4.5 KB per step, nearly all of it garbage. To size a host,
+// take 2.5 times this limit as the resident figure and the [DecompileBudget]
+// times 5 KB as the total the collector reclaims. In [Decompile] the limit
+// applies to the decompilation and, separately, to the equivalence check of
+// its result; it bounds what is held at once, not the work done.
 //
 // The default is 16 MiB. The costliest filter in the test data (see
 // [DecompileBudget] for the set) holds 191 KB. Each path keeps the numbers
@@ -887,8 +905,12 @@ func newDecompileConfig(opts []DecompileOption) decompileConfig {
 // default multiplexer mode, or libseccomp's for a policy with conditions on a
 // multiplexed call, which the default mode rejects) and runs [Equivalent] on the program and the result. A
 // difference fails with a [*DecompileError] that names an input on which
-// they differ, and the check draws on the same [DecompileBudget]. A lossy
-// result is allowed to differ and is not checked.
+// they differ. The two halves share one step budget: the check may use the
+// steps [DecompileBudget] leaves after the decompilation, and fails with
+// [ErrDecompileBudget] when none are left. [DecompilePaths] and
+// [DecompileMemory] bound what each half holds at once, and the check gets
+// the same limits, not what the decompilation left. A lossy result is
+// allowed to differ and is not checked.
 //
 // Folding of the i386 socketcall and ipc multiplexers: a socketcall rule
 // whose only condition is args[0] == the sub-call number, or an ipc rule
@@ -901,29 +923,38 @@ func newDecompileConfig(opts []DecompileOption) decompileConfig {
 // [DecompileLossy] is set, which folds it anyway. Anything else stays a rule
 // on "socketcall" or "ipc" with an args[0] condition.
 func Decompile(prog []cbpf.RawInstruction, opts ...DecompileOption) (*Policy, error) {
-	cfg := newDecompileConfig(opts)
+	pol, _, err := decompile(prog, newDecompileConfig(opts))
+	return pol, err
+}
+
+// decompile is [Decompile] with the totals of the run: the steps of the
+// decompilation and of the check, and the most engine bytes either held.
+func decompile(prog []cbpf.RawInstruction, cfg decompileConfig) (*Policy, *counters, error) {
 	if len(prog) == 0 {
-		return nil, fmt.Errorf("seccomp: decompile: empty program")
+		return nil, nil, fmt.Errorf("seccomp: decompile: empty program")
 	}
 	if err := ValidateFilter(prog); err != nil {
-		return nil, fmt.Errorf("seccomp: decompile: %w", err)
+		return nil, nil, fmt.Errorf("seccomp: decompile: %w", err)
 	}
 	e := &explorer{prog: prog, cfg: cfg, c: new(counters)}
 	e.points[0] = map[uint32]struct{}{}
 	e.points[1] = map[uint32]struct{}{}
 	if err := e.run(newDstate()); err != nil {
-		return nil, err
+		return nil, e.c, err
 	}
 	pol, err := e.build()
 	if err != nil {
-		return nil, err
+		return nil, e.c, err
 	}
 	if !cfg.lossy {
-		if err := verifyDecompiled(prog, pol, cfg); err != nil {
-			return nil, err
+		cnt, err := verifyDecompiled(prog, pol, cfg, e.c.steps)
+		e.c.steps = max(e.c.steps, cnt.steps)
+		e.c.peak = max(e.c.peak, cnt.peak)
+		if err != nil {
+			return nil, e.c, err
 		}
 	}
-	return pol, nil
+	return pol, e.c, nil
 }
 
 // notEquivalent starts the reason of the error [Decompile] returns for a
@@ -932,8 +963,11 @@ const notEquivalent = "the policy does not behave like the program"
 
 // verifyDecompiled compiles pol the way [Policy.Compile] does, with the byte
 // order and syscall table prog was decompiled with, and fails unless the
-// result is [Equivalent] to prog.
-func verifyDecompiled(prog []cbpf.RawInstruction, pol *Policy, cfg decompileConfig) error {
+// result is [Equivalent] to prog. The check starts with the steps the
+// decompilation used (used), so both together stay within the step budget.
+// It returns the totals of the check, which are never nil.
+func verifyDecompiled(prog []cbpf.RawInstruction, pol *Policy, cfg decompileConfig, used int) (*counters, error) {
+	cnt := &counters{steps: used}
 	opts := CompileOptions{ByteOrder: cfg.order, Syscalls: cfg.tbl}
 	re, err := pol.CompileWith(opts)
 	if errors.Is(err, ErrMultiplexedConds) {
@@ -943,14 +977,18 @@ func verifyDecompiled(prog []cbpf.RawInstruction, pol *Policy, cfg decompileConf
 		re, err = pol.CompileWith(opts)
 	}
 	if err != nil {
-		return &DecompileError{PC: -1, Reason: fmt.Sprintf("the policy does not compile: %v", err)}
+		return cnt, &DecompileError{PC: -1, Reason: fmt.Sprintf("the policy does not compile: %v", err)}
 	}
-	equal, w, err := Equivalent(prog, re, DecompileByteOrder(cfg.order), DecompileBudget(cfg.budget), DecompilePaths(cfg.maxPaths), DecompileMemory(cfg.maxBytes))
+	cfg.used = used
+	equal, w, c, err := equivalent(prog, re, cfg)
+	if c != nil {
+		cnt = c
+	}
 	if err != nil {
-		return err
+		return cnt, err
 	}
 	if !equal {
-		return &DecompileError{PC: -1, Reason: fmt.Sprintf("%s: arch %#x, nr %d, args %#x differ", notEquivalent, w.Arch, w.NR, w.Args)}
+		return cnt, &DecompileError{PC: -1, Reason: fmt.Sprintf("%s: arch %#x, nr %d, args %#x differ", notEquivalent, w.Arch, w.NR, w.Args)}
 	}
-	return nil
+	return cnt, nil
 }

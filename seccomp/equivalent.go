@@ -66,7 +66,7 @@ func equivalent(a, b []cbpf.RawInstruction, cfg decompileConfig) (equal bool, wi
 	if err := ValidateFilter(b); err != nil {
 		return false, nil, cnt, fmt.Errorf("seccomp: equivalent: second program: %w", err)
 	}
-	cnt = new(counters)
+	cnt = &counters{steps: cfg.used}
 	ea := &explorer{prog: a, cfg: cfg, product: true, c: cnt}
 	eb := &explorer{prog: b, cfg: cfg, product: true, c: cnt}
 	var (

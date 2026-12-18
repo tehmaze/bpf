@@ -262,18 +262,18 @@ func TestVerifyDecompiled(t *testing.T) {
 	cfg := newDecompileConfig(nil)
 	good := &Policy{DefaultAction: ActErrno(1), BadArchAction: ActKillProcess, Arches: []Arch{ArchAARCH64},
 		Rules: []Rule{{Syscall: "read", Action: ActAllow}}}
-	if err := verifyDecompiled(prog, good, cfg); err != nil {
+	if _, err := verifyDecompiled(prog, good, cfg, 0); err != nil {
 		t.Fatalf("equivalent policy: %v", err)
 	}
 	bad := &Policy{DefaultAction: ActErrno(1), BadArchAction: ActKillProcess, Arches: []Arch{ArchAARCH64},
 		Rules: []Rule{{Syscall: "read", Action: ActKillProcess}}}
-	err := verifyDecompiled(prog, bad, cfg)
+	_, err := verifyDecompiled(prog, bad, cfg, 0)
 	var de *DecompileError
 	if !errors.As(err, &de) || !errors.Is(err, ErrNotRepresentable) || !strings.HasPrefix(de.Reason, notEquivalent) {
 		t.Fatalf("different policy: got %v", err)
 	}
 	cfg.budget = 1
-	if err := verifyDecompiled(prog, good, cfg); !errors.Is(err, ErrDecompileBudget) {
+	if _, err := verifyDecompiled(prog, good, cfg, 0); !errors.Is(err, ErrDecompileBudget) {
 		t.Errorf("tiny budget: got %v, want ErrDecompileBudget", err)
 	}
 }
@@ -292,5 +292,84 @@ func TestDecompileDockerDefault(t *testing.T) {
 	}
 	if _, err := Decompile(prog); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestDecompileCheckSharesLimits: the equivalence check inside Decompile
+// counts against the same step budget as the decompilation, and has the
+// caller's path and memory limits.
+func TestDecompileCheckSharesLimits(t *testing.T) {
+	p, err := ParseDocker(loadDocker(t), DockerOptions{Arch: ArchX86_64, Caps: DockerDefaultCapabilities()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	prog, err := p.CompileWith(CompileOptions{ByteOrder: binary.LittleEndian, Multiplexed: MultiplexLibseccomp})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lossy := newDecompileConfig([]DecompileOption{DecompileLossy()})
+	pol, half, err := decompile(prog, lossy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := newDecompileConfig(nil)
+	chk, err := verifyDecompiled(prog, pol, cfg, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, all, err := decompile(prog, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if all.steps != half.steps+chk.steps {
+		t.Fatalf("steps of the whole %d, of the decompilation %d and of the check %d", all.steps, half.steps, chk.steps)
+	}
+	if chk.steps <= half.steps || chk.paths <= half.paths {
+		t.Fatalf("the check (%d steps, %d paths) must cost more than the decompilation (%d, %d) for this test", chk.steps, chk.paths, half.steps, half.paths)
+	}
+
+	// The decompilation fits the budget and the check alone fits it too, but
+	// not the two together.
+	for _, tt := range []struct {
+		name string
+		opt  DecompileOption
+		want string
+		ok   bool
+	}{
+		{"steps, all", DecompileBudget(all.steps), "", true},
+		{"steps, one short", DecompileBudget(all.steps - 1), "steps", false},
+		{"steps, none left", DecompileBudget(half.steps), "steps", false},
+		{"paths, the check's", DecompilePaths(chk.paths), "", true},
+		{"paths, one short", DecompilePaths(chk.paths - 1), "paths", false},
+		// The decompilation holds more state than the check, so a low
+		// memory limit stops the decompilation first; the limit reaching
+		// the check is tested on verifyDecompiled below.
+		{"memory, the decompilation's", DecompileMemory(half.peak), "", true},
+		{"memory, one short", DecompileMemory(half.peak - 1), "bytes", false},
+	} {
+		_, err := Decompile(prog, tt.opt)
+		switch {
+		case tt.ok && err != nil:
+			t.Errorf("%s: %v", tt.name, err)
+		case !tt.ok && (!errors.Is(err, ErrDecompileBudget) || !strings.Contains(err.Error(), tt.want)):
+			t.Errorf("%s: got %v", tt.name, err)
+		}
+	}
+	if chk.steps >= all.steps-1 {
+		t.Fatal("a budget of all-1 steps would not have passed the check alone")
+	}
+
+	// A check with no room fails on each of its limits.
+	for name, set := range map[string]func(*decompileConfig){
+		"steps": func(c *decompileConfig) { c.budget = half.steps },
+		"paths": func(c *decompileConfig) { c.maxPaths = chk.paths - 1 },
+		"bytes": func(c *decompileConfig) { c.maxBytes = chk.peak - 1 },
+	} {
+		c := newDecompileConfig(nil)
+		set(&c)
+		_, err := verifyDecompiled(prog, pol, c, half.steps)
+		if !errors.Is(err, ErrDecompileBudget) || !strings.Contains(err.Error(), name) {
+			t.Errorf("check, %s: got %v", name, err)
+		}
 	}
 }

@@ -15,7 +15,7 @@ SystemCallFilter=~reboot:EPERM
 SystemCallFilter=~mount umount2
 SystemCallErrorNumber=kill
 SystemCallLog=
-$ bpf-seccomp compile -to systemd -arch x86_64 plain-family.yaml
+$ bpf-seccomp compile -to systemd -systemd 257 -arch x86_64 plain-family.yaml
 bpf-seccomp: note: built-in systemd groups in use; -systemd-groups takes those of the host
 plain-family.yaml:10:7: error SP1040: systemd cannot express conditions or a subset of the architectures (calls: socket) (rule no-packet-sockets)
 [exit 1]

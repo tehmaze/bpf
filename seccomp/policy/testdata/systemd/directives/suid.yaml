@@ -1,5 +1,5 @@
-# Oracle fixture: RestrictSUIDSGID=yes, systemd 252 and later (which filter
-# fchmodat2).
+# Oracle fixture: RestrictSUIDSGID=yes, systemd 252 and 254 and later (which
+# filter fchmodat2; suid-253 is the policy of 253).
 apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy
 metadata:

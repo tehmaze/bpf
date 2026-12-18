@@ -1,0 +1,35 @@
+# Oracle fixture: RestrictNamespaces=~net user, systemd 250 and 251, which
+# deny clone3 with ENOSYS (250.5 and later; 251.0 upstream).
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: ns-some-pre252-250
+spec:
+  defaultAction: Allow
+  rules:
+    - syscalls: [unshare, clone]
+      matchArgs:
+        - index: 0
+          operator: Mask
+          values: [CLONE_NEWUSER, CLONE_NEWNET]
+      action: Errno
+      argError: EPERM
+    - syscalls: [setns]
+      matchArgs:
+        - index: 1
+          operator: Equal
+          values: [0]
+          width: 64
+      action: Errno
+      argError: EPERM
+    - syscalls: [setns]
+      matchArgs:
+        - index: 1
+          operator: Mask
+          values: [CLONE_NEWUSER, CLONE_NEWNET]
+          width: 64
+      action: Errno
+      argError: EPERM
+    - syscalls: [clone3]
+      action: Errno
+      argError: ENOSYS

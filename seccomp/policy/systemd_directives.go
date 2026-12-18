@@ -17,7 +17,7 @@ import (
 // become a drop-in only through them.
 //
 // Each directive below has a model: the rules that the systemd of a release
-// installs for it, written from src/shared/seccomp-util.c at v245 to v259
+// installs for it, written from src/shared/seccomp-util.c at v245 to v262.2
 // (the functions seccomp_restrict_address_families, seccomp_restrict_namespaces,
 // seccomp_lock_personality, seccomp_memory_deny_write_execute,
 // seccomp_restrict_suid_sgid and seccomp_restrict_realtime_full; the
@@ -242,7 +242,13 @@ func tryAddressFamilies(c *dirContext) (*directive, bool) {
 		}
 
 		for _, cd := range r.Conds {
-			if cd.Arg != 0 || cd.Width != 0 {
+			if cd.Arg != 0 {
+				return nil, false
+			}
+
+			// The deny list of 262.1 and later compares 32 bits, the allow
+			// list and every older release 64.
+			if cd.Width != 0 && (cd.Width != 32 || cd.Op != seccomp.OpEqual || c.release < 262) {
 				return nil, false
 			}
 
@@ -298,7 +304,15 @@ func tryAddressFamilies(c *dirContext) (*directive, bool) {
 		}
 	} else {
 		for _, v := range values {
-			addRule(c.p, &model, arches, "socket", errEAFNOSUPPRT, eq(0, v))
+			// From v262.1 the family is compared on its low 32 bits, as the
+			// kernel reads it as an int (src/shared/seccomp-util.c,
+			// seccomp_restrict_address_families); 262.0 and before compare 64.
+			cd := eq(0, v)
+			if c.release >= 262 {
+				cd.Width = 32
+			}
+
+			addRule(c.p, &model, arches, "socket", errEAFNOSUPPRT, cd)
 		}
 
 		value = "~" + value
@@ -373,14 +387,25 @@ func tryNamespaces(c *dirContext) (*directive, bool) {
 
 	var model []seccomp.Rule
 
-	if c.release >= 252 {
+	// seccomp_restrict_namespaces in src/shared/seccomp-util.c gained the
+	// clone3 rule in v251 and was backported to 250.5, so the pinned 250.9
+	// has it and 249.11 does not.
+	if c.release >= 250 {
 		addRule(c.p, &model, arches, "clone3", errENOSYS)
 	}
 
 	if len(blocked) == len(all) {
 		addRule(c.p, &model, arches, "setns", errEPERM)
 	} else {
-		addRule(c.p, &model, arches, "setns", errEPERM, eq(1, 0))
+		// From v262.1 the zero check reads only the low 32 bits of the
+		// flags, as the kernel takes them as an int (seccomp_restrict_namespaces
+		// in src/shared/seccomp-util.c).
+		zero := eq(1, 0)
+		if c.release >= 262 {
+			zero.Width = 32
+		}
+
+		addRule(c.p, &model, arches, "setns", errEPERM, zero)
 	}
 
 	for _, f := range blocked {
@@ -548,6 +573,14 @@ func mergeArches(p *seccomp.Policy, rules []seccomp.Rule) []seccomp.Rule {
 
 // --- RestrictSUIDSGID= -------------------------------------------------------
 
+// hasFchmodat2 says whether the pinned release of the version filters
+// fchmodat2 under RestrictSUIDSGID=. The rule is upstream from v255 and was
+// backported to 252.24 and 254.10 (src/shared/seccomp-util.c at those tags),
+// so 252.39 and 254.10 have it; no 253.x does (253.6 and 253.7 lack it).
+func hasFchmodat2(release int) bool {
+	return release == 252 || release >= 254
+}
+
 func trySUIDSGID(c *dirContext) (*directive, bool) {
 	calls := []string{"chmod", "fchmod", "fchmodat", "fchmodat2", "mkdir", "mkdirat", "mknod", "mknodat", "open", "openat", "openat2", "creat"}
 
@@ -574,9 +607,7 @@ func trySUIDSGID(c *dirContext) (*directive, bool) {
 			addRule(c.p, &model, one, "fchmod", errEPERM, masked(1, m, m))
 			addRule(c.p, &model, one, "fchmodat", errEPERM, masked(2, m, m))
 
-			// The pinned 252 is v252.39, which has the fchmodat2 rule
-			// of 255 (the oracle's Debian 12 build installs it).
-			if c.release >= 252 {
+			if hasFchmodat2(c.release) {
 				addRule(c.p, &model, one, "fchmodat2", errEPERM, masked(2, m, m))
 			}
 
@@ -593,7 +624,13 @@ func trySUIDSGID(c *dirContext) (*directive, bool) {
 			addRule(c.p, &model, one, "creat", errEPERM, masked(1, m, m))
 		}
 
-		addRule(c.p, &model, one, "openat2", errENOSYS)
+		// seccomp_restrict_sxid in src/shared/seccomp-util.c answers
+		// openat2 with ENOSYS from v248; v246.15 and v247.6 carry an
+		// EPERM rule behind #if defined(__SNR_openat2) that the oracle
+		// builds do not install.
+		if c.release >= 248 {
+			addRule(c.p, &model, one, "openat2", errENOSYS)
+		}
 	}
 
 	// A call an architecture lacks has no rule there: addRule on a name the
@@ -615,6 +652,17 @@ func tryRealtime(c *dirContext) (*directive, bool) {
 		return nil, false
 	}
 
+	calls := []string{"sched_setscheduler"}
+
+	// From v262.1 (seen in the oracle of 262.2; the releases from 245 to 262.0
+	// have the same function) the directive also refuses sched_setattr()
+	// outright, since its policy is in a struct that a filter cannot read
+	// (src/shared/seccomp-util.c, seccomp_restrict_realtime_full).
+	if c.release >= 262 {
+		idx = append(idx, candidates(c.p, "sched_setattr")...)
+		calls = append(calls, "sched_setattr")
+	}
+
 	get := func(n string) uint64 { v, _ := Constant(n, seccomp.ArchX86_64); return v }
 	permitted := []uint64{get("SCHED_OTHER"), get("SCHED_BATCH"), get("SCHED_IDLE")}
 
@@ -630,10 +678,14 @@ func tryRealtime(c *dirContext) (*directive, bool) {
 
 	addRule(c.p, &model, c.p.Arches, "sched_setscheduler", errEPERM, c64(1, seccomp.OpGreaterThan, maxPolicy))
 
+	if c.release >= 262 {
+		addRule(c.p, &model, c.p.Arches, "sched_setattr", errEPERM)
+	}
+
 	return &directive{
 		name:     "RestrictRealtime",
 		lines:    []string{"RestrictRealtime=yes"},
-		calls:    []string{"sched_setscheduler"},
+		calls:    calls,
 		model:    model,
 		absorbed: idx,
 	}, true

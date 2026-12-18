@@ -1,0 +1,18 @@
+# Oracle fixture: RestrictAddressFamilies= as a deny list (~), systemd 262.1 and
+# later (the family is compared on its low 32 bits).
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: af-deny-262
+spec:
+  defaultAction: Allow
+  rules:
+    - syscalls: [socket]
+      matchArgs:
+        - index: 0
+          operator: Equal
+          values: [AF_PACKET, AF_ALG]
+          width: 32
+      action: Errno
+      argError: EAFNOSUPPORT
+      architectures: [x86_64, x32, aarch64, arm, riscv64]

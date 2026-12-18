@@ -1,0 +1,20 @@
+# Oracle fixture: RestrictRealtime=yes, systemd 262.1 and later (which also
+# refuses sched_setattr).
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: realtime-262
+spec:
+  defaultAction: Allow
+  rules:
+    - syscalls: [sched_setscheduler]
+      matchArgs:
+        - index: 1
+          operator: NotEqual
+          values: [SCHED_OTHER, SCHED_BATCH, SCHED_IDLE]
+          width: 64
+      action: Errno
+      argError: EPERM
+    - syscalls: [sched_setattr]
+      action: Errno
+      argError: EPERM

@@ -1,5 +1,6 @@
-# Oracle fixture: RestrictSUIDSGID=yes before systemd 252: no fchmodat2 rule,
-# and on aarch64 no open rule for arm.
+# Oracle fixture: RestrictSUIDSGID=yes for systemd 248 to 251: no fchmodat2
+# rule, and on aarch64 no open rule for arm. (suid-pre252-pre248 is the policy
+# of 245 to 247, which have no openat2 rule.)
 apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy
 metadata:

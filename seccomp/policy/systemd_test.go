@@ -377,8 +377,15 @@ func runStack(t testing.TB, s []*seccomp.Filter, d *seccomp.Data) seccomp.Action
 //     and listmount (6.8).
 var sdOracleKernel = map[string]bpf.KernelVersion{
 	"v245-ubuntu2004": {Major: 5, Minor: 11},
+	"v246-fedora33":   {Major: 5, Minor: 16},
+	"v247-nixos2105":  {Major: 5, Minor: 11},
+	"v248-fedora34":   {Major: 5, Minor: 16},
 	"v249-ubuntu2204": {Major: 5, Minor: 16},
+	"v250-nixos2205":  {Major: 5, Minor: 16},
+	"v251-nixos2211":  {Major: 6, Minor: 7},
 	"v252-debian12":   {Major: 6, Minor: 7},
+	"v253-nixos2305":  {Major: 6, Minor: 7},
+	"v254-nixos2311":  {Major: 6, Minor: 7},
 	"v255-ubuntu2404": {Major: 6, Minor: 7},
 	"v256-fedora41":   {Major: 6, Minor: 7},
 }
@@ -391,6 +398,10 @@ type sdOracleUnit struct {
 
 	// doc is the policy the drop-in was compiled from.
 	doc func(testing.TB) *Document
+
+	// docFor returns the policy of a release when it differs from doc
+	// (nil: it does not).
+	docFor func(release int) func(testing.TB) *Document
 
 	// groups compresses the names into the groups of the release.
 	groups bool
@@ -410,7 +421,14 @@ func (u sdOracleUnit) in(release int) bool {
 func (u sdOracleUnit) compile(t testing.TB, release int, arches []string) (*Compiled, []byte, error) {
 	t.Helper()
 
-	c, err := u.doc(t).Compile(Target{Architectures: arches, Systemd: strconv.Itoa(release)})
+	doc := u.doc
+	if u.docFor != nil {
+		if alt := u.docFor(release); alt != nil {
+			doc = alt
+		}
+	}
+
+	c, err := doc(t).Compile(Target{Architectures: arches, Systemd: strconv.Itoa(release)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -432,7 +450,7 @@ func sdOracleUnits() []sdOracleUnit {
 	}
 
 	for _, d := range sdDirectiveFixtures {
-		units = append(units, sdOracleUnit{unit: "directive-" + d.name, doc: d.doc, minRelease: d.minRelease, maxRelease: d.maxRelease})
+		units = append(units, sdOracleUnit{unit: "directive-" + d.name, doc: d.doc, docFor: d.docFor, minRelease: d.minRelease, maxRelease: d.maxRelease})
 	}
 
 	units = append(units, sshOracleUnits()...)

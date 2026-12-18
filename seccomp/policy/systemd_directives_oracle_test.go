@@ -23,13 +23,62 @@ type sdDirectiveFixture struct {
 	// minRelease and maxRelease bound the releases (0: no bound).
 	minRelease int
 	maxRelease int
+
+	// variants are the policies of the releases the default one does not
+	// say right: the first whose range holds the release names the policy.
+	variants []sdVariant
+}
+
+// sdVariant is the policy <name>-<suffix>.yaml of a fixture for the releases
+// from minRelease to maxRelease (0: no bound).
+type sdVariant struct {
+	suffix     string
+	minRelease int
+	maxRelease int
+}
+
+// since262 is the variant of systemd 262 and later: 262.1 compares the
+// arguments of socket() and setns() on their low 32 bits and has
+// RestrictRealtime= refuse sched_setattr(), which the policy of the older
+// releases does not say.
+var since262 = []sdVariant{{suffix: "262", minRelease: 262}}
+
+// docFor returns the parser of the policy for the release, or nil for the
+// default policy of the fixture.
+func (d sdDirectiveFixture) docFor(release int) func(testing.TB) *Document {
+	for _, v := range d.variants {
+		if release < v.minRelease || (v.maxRelease != 0 && release > v.maxRelease) {
+			continue
+		}
+
+		return func(t testing.TB) *Document {
+			t.Helper()
+
+			doc := parseDirectiveFixture(t, d.name+"-"+v.suffix)
+
+			// The drop-in is the one the machines installed, its header
+			// included, which names the fixture of the default policy.
+			doc.Metadata.Name = d.name
+			doc.file = filepath.Join("testdata", "systemd", "directives", d.name+".yaml")
+
+			return doc
+		}
+	}
+
+	return nil
 }
 
 // doc parses the policy of the fixture.
 func (d sdDirectiveFixture) doc(t testing.TB) *Document {
 	t.Helper()
 
-	f, err := ParseFile(filepath.Join("testdata", "systemd", "directives", d.name+".yaml"), ParseOptions{})
+	return parseDirectiveFixture(t, d.name)
+}
+
+func parseDirectiveFixture(t testing.TB, name string) *Document {
+	t.Helper()
+
+	f, err := ParseFile(filepath.Join("testdata", "systemd", "directives", name+".yaml"), ParseOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,14 +93,16 @@ func (d sdDirectiveFixture) doc(t testing.TB) *Document {
 // other forms.
 var sdDirectiveFixtures = []sdDirectiveFixture{
 	{name: "af-allow", line: "RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6"},
-	{name: "af-deny", line: "RestrictAddressFamilies=~AF_PACKET AF_ALG"},
-	{name: "ns-some", line: "RestrictNamespaces=~net user", lineUntil257: "RestrictNamespaces=cgroup ipc mnt pid uts time", minRelease: 252},
-	{name: "ns-some-pre252", line: "RestrictNamespaces=~net user", maxRelease: 251},
+	{name: "af-deny", line: "RestrictAddressFamilies=~AF_PACKET AF_ALG", variants: since262},
+	{name: "ns-some", line: "RestrictNamespaces=~net user", lineUntil257: "RestrictNamespaces=cgroup ipc mnt pid uts time", minRelease: 252, variants: since262},
+	{name: "ns-some-pre252", line: "RestrictNamespaces=~net user", maxRelease: 251, variants: []sdVariant{{suffix: "250", minRelease: 250}}},
 	{name: "personality", line: "LockPersonality=yes"},
+	// From 254 a kernel that has PR_SET_MDWE (6.3) gets prctl() instead of a
+	// filter, so the 254 drop-in has no dump to compare on such a machine.
 	{name: "mdwe", line: "MemoryDenyWriteExecute=yes", maxRelease: 254},
-	{name: "suid", line: "RestrictSUIDSGID=yes", minRelease: 252},
-	{name: "suid-pre252", line: "RestrictSUIDSGID=yes", maxRelease: 251},
-	{name: "realtime", line: "RestrictRealtime=yes"},
+	{name: "suid", line: "RestrictSUIDSGID=yes", minRelease: 252, variants: []sdVariant{{suffix: "253", minRelease: 253, maxRelease: 253}}},
+	{name: "suid-pre252", line: "RestrictSUIDSGID=yes", maxRelease: 251, variants: []sdVariant{{suffix: "pre248", maxRelease: 247}}},
+	{name: "realtime", line: "RestrictRealtime=yes", variants: since262},
 }
 
 // TestSystemdDirectiveGolden checks the drop-in of each directive fixture,
@@ -63,7 +114,7 @@ func TestSystemdDirectiveGolden(t *testing.T) {
 	for _, row := range sdRows(t) {
 		for _, m := range sdMachines {
 			for _, d := range sdDirectiveFixtures {
-				u := sdOracleUnit{unit: "directive-" + d.name, doc: d.doc, minRelease: d.minRelease, maxRelease: d.maxRelease}
+				u := sdOracleUnit{unit: "directive-" + d.name, doc: d.doc, docFor: d.docFor, minRelease: d.minRelease, maxRelease: d.maxRelease}
 				name := fmt.Sprintf("%s/%s.%s", row.dir, u.unit, m.name)
 				golden := filepath.Join("testdata", "systemd", name+".conf")
 

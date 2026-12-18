@@ -7,9 +7,10 @@ name: release
 #            skipped a step publishes nothing.
 #   test     build, vet and test the tagged commit.
 #   dist     scripts/dist.sh: a bpf-seccomp binary for every platform of the
-#            default list, and SHA256SUMS.
+#            default list, SHA256SUMS and SHA3-256SUMS, and a build provenance
+#            attestation for every binary (gh attestation verify).
 #   publish  a GitHub release named after the tag, with the CHANGELOG section
-#            as its notes and the binaries and SHA256SUMS as assets.
+#            as its notes and the binaries and checksum files as assets.
 #
 # The pages workflow deploys the documentation for the same tag.
 
@@ -59,6 +60,10 @@ jobs:
   dist:
     needs: check
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     steps:
       # The whole history, so that the go command finds the tag and stamps
       # the binaries with the release version.
@@ -77,6 +82,17 @@ jobs:
         run: |
           go version -m dist/bpf-seccomp-linux-amd64 | tee version.txt
           grep -Eq "^[[:space:]]*mod[[:space:]]+github.com/tehmaze/bpf[[:space:]]+$TAG([[:space:]]|$)" version.txt
+      - name: Check the checksums
+        working-directory: dist
+        run: |
+          sha256sum --check SHA256SUMS
+          while read -r sum file; do
+            got=$(openssl dgst -sha3-256 -r "$file")
+            [ "${got%% *}" = "$sum" ] || { echo "::error::SHA3-256 of $file"; exit 1; }
+          done < SHA3-256SUMS
+      - uses: actions/attest-build-provenance@v4.2.2
+        with:
+          subject-path: dist/bpf-seccomp-*
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: dist
@@ -101,4 +117,4 @@ jobs:
           sha256sum --check SHA256SUMS
           gh release create "$TAG" --repo "$REPO" --verify-tag \
             --title "$TAG" --notes-file ../notes/notes.md \
-            ./bpf-seccomp-* SHA256SUMS
+            ./bpf-seccomp-* SHA256SUMS SHA3-256SUMS

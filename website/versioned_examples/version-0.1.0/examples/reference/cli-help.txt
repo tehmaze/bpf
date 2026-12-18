@@ -1,0 +1,39 @@
+$ bpf-seccomp help
+usage: bpf-seccomp COMMAND [flags] [FILE...]
+
+commands:
+  validate   check policy files and print their errors
+  lint       validate, then print warnings and infos
+  compile    compile a policy (-to oci|docker|spo|bpf|systemd)
+  groups     list the built-in groups, or the calls of one (groups NAME)
+
+flags (validate, lint, compile):
+  -builtin NAME   use a shipped baseline instead of a file
+  -arch LIST      architectures, comma separated (overrides target.architectures)
+  -kernel REL     target kernel release (overrides target.kernel)
+  -fallback MODE  Error or Downgrade (overrides target.actionFallback)
+  -systemd REL    systemd release of the drop-in dialect (overrides target.systemd)
+
+flags (compile -to systemd):
+  -native ARCH    architecture of the machine the unit runs on; the policy is
+                  cut to the architectures of that machine's family
+  -groups         compress call lists into the @groups of the release
+  -lossy strict   replace what systemd cannot express by stricter verdicts
+  -no-reset       leave out the empty assignments that reset the vendor unit
+
+flags (compile -to spo):
+  -spo-name NAME       metadata.name of the SeccompProfile (default: the name
+                       of the policy)
+  -spo-base NAME       write spec.baseProfileName NAME and only the rules beyond
+                       the shipped baseline NAME; fails when the policy is not
+                       that baseline with rules added
+
+flags (compile -to bpf):
+  -no-optimize    write the program as the compiler lays it out, unoptimized
+
+flags (compile):
+  -o FILE         write the output to FILE instead of standard output
+  -name NAME      the document to compile, for a file with several
+  -manifest FILE  also write a JSON manifest: the compiler, the content hash
+                  of every layer and the system calls by verdict, for CI to
+                  diff

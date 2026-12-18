@@ -1,0 +1,12 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: team-layer
+spec:
+  description: A layer a team shares between services.
+  defaultAction: Allow
+  rules:
+    - name: no-chown
+      syscalls: ["@chown"]
+      action: Errno
+      argError: EPERM

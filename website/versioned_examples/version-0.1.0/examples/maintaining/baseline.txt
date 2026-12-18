@@ -1,0 +1,9 @@
+$ bpf-seccomp lint keep-io-uring.yaml | grep -E 'SP2031|SP2032'
+keep-io-uring.yaml:11:14: warning SP2031: layer builtin:internet-facing-daemon abstains on io_uring_enter, io_uring_register, io_uring_setup: the other layers decide them
+$ bpf-seccomp compile -to docker -arch x86_64 -o keep.json -manifest keep.manifest.json keep-io-uring.yaml
+keep-io-uring.yaml:11:14: warning SP2031: layer builtin:internet-facing-daemon abstains on io_uring_enter, io_uring_register, io_uring_setup: the other layers decide them
+$ cat keep.manifest.json | grep -E 'io_uring|dropped'
+      "dropped": [
+        "io_uring_enter",
+        "io_uring_register",
+        "io_uring_setup"

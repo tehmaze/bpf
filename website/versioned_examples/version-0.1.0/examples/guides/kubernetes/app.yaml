@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=https://bpf.maze.io/schema/seccomppolicy.v1alpha1.json
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: app
+spec:
+  description: Allow everything except mounting, rebooting, swap and a change of the ABI personality.
+  defaultAction: Allow
+  rules:
+    - name: no-mount
+      syscalls: ["@mount", "@reboot", "@swap"]
+      action: Errno
+      argError: EPERM
+
+    - name: lock-personality
+      syscalls: [personality]
+      matchArgs:
+        - index: 0
+          operator: NotEqual
+          values: [PER_LINUX]
+          width: 64
+      action: Errno
+      argError: EPERM

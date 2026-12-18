@@ -1,0 +1,27 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: bad-names
+spec:
+  defaultAction: Allow
+  groups:
+    "@a": ["@b"]
+    "@b": ["@a"]
+    "@mount": [mount]
+  rules:
+    - name: typo
+      syscalls: [wirte]
+      action: Errno
+      argError: EPERM
+    - name: group-typo
+      syscalls: ["@mounts"]
+      action: Errno
+      argError: EPERM
+    - name: exclusion-first
+      syscalls: ["!mount", "@mount"]
+      action: Errno
+      argError: EPERM
+    - name: uppercase
+      syscalls: [Mount]
+      action: Errno
+      argError: EPERM

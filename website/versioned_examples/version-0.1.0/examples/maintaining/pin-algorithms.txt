@@ -1,0 +1,7 @@
+$ bpf-seccomp validate pin-two-algorithms.yaml
+$ bpf-seccomp lint pin-new-algorithm.yaml | grep -E 'SP2033'
+pin-new-algorithm.yaml:11:11: warning SP2033: digest algorithm "sha3-256" is not known to this release (it knows sha256, sha384, sha512); the layer is checked with the other digests
+$ bpf-seccomp validate bad-pin-unknown-only.yaml
+bad-pin-unknown-only.yaml:10:9: error SP1064: no digest of an algorithm this release knows (sha256, sha384, sha512): the pin would check nothing
+bad-pin-unknown-only.yaml:10:11: warning SP2033: digest algorithm "sha3-256" is not known to this release (it knows sha256, sha384, sha512); the layer is checked with the other digests
+[exit 1]

@@ -1,0 +1,12 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: web
+spec:
+  description: A pin with an algorithm this release does not know, next to one it does.
+  extends:
+    - builtin: internet-facing-daemon
+      digest:
+        - sha256:eefca2a510201bc9b017b706e8d0a6f0d89bb0028c9c5068a185bbb055a81611
+        - sha3-256:abababababababababababababababababababababababababababababababab
+  defaultAction: Allow

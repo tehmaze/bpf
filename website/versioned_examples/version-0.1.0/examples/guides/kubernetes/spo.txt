@@ -1,0 +1,38 @@
+$ bpf-seccomp compile -to spo app.yaml | head -n 6
+apiVersion: security-profiles-operator.x-k8s.io/v1
+kind: SeccompProfile
+metadata:
+  name: app
+spec:
+  defaultAction: SCMP_ACT_ALLOW
+$ bpf-seccomp compile -to spo -arch x86_64,aarch64 -builtin internet-facing-daemon | head -n 9
+apiVersion: security-profiles-operator.x-k8s.io/v1
+kind: SeccompProfile
+metadata:
+  name: internet-facing-daemon
+spec:
+  defaultAction: SCMP_ACT_ALLOW
+  architectures:
+    - SCMP_ARCH_X86_64
+    - SCMP_ARCH_AARCH64
+$ bpf-seccomp compile -to spo -arch x86_64,aarch64 -spo-base internet-facing-daemon on-baseline.yaml
+apiVersion: security-profiles-operator.x-k8s.io/v1
+kind: SeccompProfile
+metadata:
+  name: web
+spec:
+  baseProfileName: internet-facing-daemon
+  defaultAction: SCMP_ACT_ALLOW
+  architectures:
+    - SCMP_ARCH_X86_64
+    - SCMP_ARCH_AARCH64
+  syscalls:
+    - names:
+        - chown
+        - fchown
+        - fchownat
+        - lchown
+      action: SCMP_ACT_ERRNO
+$ bpf-seccomp compile -to spo enosys.yaml
+bpf-seccomp: strict: seccomp: program is not representable as a policy: the default action ERRNO(38): the SeccompProfile resource (security-profiles-operator v1.1.3, api v1) has no defaultErrnoRet field, so the default errno can only be EPERM
+[exit 1]

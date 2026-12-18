@@ -1,0 +1,13 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: kill-process
+spec:
+  description: Kills the process that switches to an architecture the policy does not cover.
+  badArchAction: KillProcess
+  defaultAction: Allow
+  rules:
+    - name: no-mount
+      syscalls: ["@mount"]
+      action: Errno
+      argError: EPERM

@@ -41,6 +41,12 @@ const config = {
         docs: {
           routeBasePath: '/',
           sidebarPath: './sidebars.js',
+          // The root shows the latest release (the first entry of
+          // versions.json); main is "Next" under /next. make docs-version
+          // adds a release, see website/README.md.
+          versions: {
+            current: {label: 'Next', path: 'next', banner: 'unreleased'},
+          },
           editUrl: 'https://github.com/tehmaze/bpf/edit/main/website/',
         },
         blog: false,
@@ -80,6 +86,7 @@ const config = {
         // Shown as "bpf_ docs": the bar and "docs" come from custom.css.
         title: 'bpf',
         items: [
+          {type: 'docsVersionDropdown', position: 'right'},
           {href: 'https://pkg.go.dev/github.com/tehmaze/bpf', label: 'Go reference', position: 'right'},
           {href: 'https://github.com/tehmaze/bpf', label: 'GitHub', position: 'right'},
         ],

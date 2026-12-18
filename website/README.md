@@ -40,6 +40,29 @@ go test ./cmd/bpf-seccomp -run TestWebsite -update
 Manifests that are not policies (Compose, Kubernetes) use the `.yml`
 extension so that the policy test skips them.
 
+## Versions
+
+The root of the site shows the latest release, the first entry of
+`versions.json`. `website/docs` is the documentation of `main`, which the site
+shows under `/next` with a banner that it is unreleased. The version menu in
+the navigation bar switches between them.
+
+A version is a frozen copy of the pages, the sidebar and the examples the
+pages show, under `versioned_docs`, `versioned_sidebars` and
+`versioned_examples`. The tests check only the current examples: a version
+keeps the output of its release. Edit a frozen page only to fix it for readers
+of that release.
+
+To release version 1.2.3 of the documentation with the code:
+
+1. Run `make docs-version VERSION=1.2.3` on the commit to be released.
+2. Commit the new files and `versions.json`.
+3. Tag that commit `v1.2.3` and push the tag. The `pages` workflow builds and
+   deploys the site, and its root now shows 1.2.3.
+
+`make docs-version VERSION=1.2.3 REF=v1.2.3` snapshots an existing tag
+instead, for a release that was tagged without one.
+
 ## Publishing
 
 `.github/workflows/pages.yml` deploys GitHub Pages on every `v*` tag and on

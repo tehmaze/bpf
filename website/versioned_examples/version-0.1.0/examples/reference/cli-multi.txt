@@ -1,0 +1,24 @@
+$ bpf-seccomp validate two-policies.yaml
+$ bpf-seccomp compile -to oci two-policies.yaml
+bpf-seccomp: 2 documents: choose one with -name
+[exit 2]
+$ bpf-seccomp compile -to oci -name no-reboot -arch x86_64 two-policies.yaml
+{
+  "defaultAction": "SCMP_ACT_ALLOW",
+  "architectures": [
+    "SCMP_ARCH_X86_64"
+  ],
+  "syscalls": [
+    {
+      "names": [
+        "kexec_file_load",
+        "kexec_load",
+        "reboot"
+      ],
+      "action": "SCMP_ACT_ERRNO"
+    }
+  ]
+}
+$ bpf-seccomp compile -to oci -name no-such two-policies.yaml
+bpf-seccomp: no document named "no-such"
+[exit 2]

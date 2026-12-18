@@ -1,0 +1,116 @@
+---
+title: Baselines
+description: The policies that ship with bpf-seccomp, what each denies, and the content hash to pin.
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Hash from '@site/versioned_examples/version-0.1.0/examples/reference/baseline-hash.txt?raw';
+import SshHashes from '@site/versioned_examples/version-0.1.0/examples/reference/ssh-shell-hashes.txt?raw';
+
+A baseline is a policy that ships inside `bpf-seccomp`. A policy uses it as a
+layer with `extends: [{builtin: NAME}]`, or compiles it alone with
+`-builtin NAME`. Pin the content hash so that a new release of the baseline
+cannot change a profile unseen; see [digest pins](../maintaining/digest-pins.mdx).
+The changes of each baseline are in the
+[CHANGELOG](https://github.com/tehmaze/bpf/blob/main/CHANGELOG.md).
+
+| Baseline | For | Default |
+|---|---|---|
+| [`internet-facing-daemon`](#internet-facing-daemon) | Network daemons that serve requests from the internet | Allow |
+| [`ssh-shell-production`](#ssh-shell-production) | Interactive SSH hosts in production | Allow |
+| [`ssh-shell-staging`](#ssh-shell-staging) | Interactive SSH hosts in staging | Allow |
+| [`ssh-shell-development`](#ssh-shell-development) | Interactive SSH hosts for development | Allow |
+
+All four are deny lists. The YAML file of each baseline gives the reason for
+every rule, the risk it mitigates and its references to MITRE ATT&CK, NIST CSF,
+NIST SP 800-53, MITRE D3FEND and CIS Benchmarks, in the comment above the rule.
+
+## internet-facing-daemon
+
+A baseline for a service that listens on the network. It allows everything
+that it does not name, and denies the calls that such a service has no use for
+and that are the way out of a compromised one.
+
+What it denies:
+
+- Mounting, kernel modules, rebooting and swap, with `EPERM`.
+- Setting the clock, changing the host name, accounting, and `syslog`.
+- Debugging and tracing of other processes.
+- Raw hardware access and CPU emulation.
+- The kernel attack surface a daemon does not need: `bpf`, `userfaultfd`, the
+  keyring, `io_uring`, `open_by_handle_at`, `fanotify_init` and `setns`.
+- Obsolete calls.
+- Sockets of any family but `AF_UNIX`, `AF_INET`, `AF_INET6` and `AF_NETLINK`,
+  with `EAFNOSUPPORT`.
+- New namespaces through `clone` and `unshare`, with `EPERM`, and `clone3`
+  with `ENOSYS`, so that libraries fall back to `clone`.
+- Personalities other than `PER_LINUX`.
+
+<CodeBlock language="console">{Hash}</CodeBlock>
+
+The rules, with the reason for each and the references, are in
+[`internet-facing-daemon.yaml`](https://github.com/tehmaze/bpf/blob/main/seccomp/policy/builtin/internet-facing-daemon.yaml).
+
+Services that need one of the denied calls `drop` it from the layer, as in
+[baseline updates](../maintaining/baseline-updates.mdx).
+
+## ssh-shell-production
+
+A baseline for the sshd unit of an interactive shell host. A filter on sshd is
+inherited by every login session and every root shell reached from one, so it
+narrows what a session can reach in the kernel while login, `sudo`, `su` and
+the key rings keep working.
+
+What it denies:
+
+- Killed with `SIGSYS`: loading kernel modules, `kexec_load` and
+  `kexec_file_load`, raw I/O ports and PCI configuration space, and the x86
+  descriptor tables and `vm86`.
+- Host administration: mounts, swap, `reboot`, setting the clock, the host and
+  domain name, `vhangup`, process accounting and the kernel log.
+- Debugging of other processes: `ptrace`, `process_vm_readv`,
+  `process_vm_writev`, `kcmp`, `pidfd_getfd`, `perf_event_open` and
+  `lookup_dcookie`.
+- eBPF, io_uring, `userfaultfd`, `open_by_handle_at`, `fanotify_init`,
+  `migrate_pages`, `move_pages` and `setns`.
+- Obsolete calls.
+- The argument rules of `internet-facing-daemon`: four socket families, no new
+  namespaces, `clone3` with `ENOSYS`, and a locked personality.
+
+Other denied calls fail with `EPERM`, and `socket` with `EAFNOSUPPORT`. The
+three ssh-shell baselines set `SECCOMP_FILTER_FLAG_LOG` in `spec.runtime.flags`,
+so the kernel audits each denied call; OCI and Docker profiles carry the flag,
+and a systemd drop-in cannot.
+
+Install it as a drop-in of the sshd unit (`ssh.service` on Debian and Ubuntu,
+`sshd.service` on Fedora and RHEL) for systemd 252 or later, compiled for the
+native architecture only, and restart sshd. The
+[baselines document](https://github.com/tehmaze/bpf/blob/main/docs/baselines.md#ssh-shell-production)
+lists the alternatives for each denied task and audit rules for systemd
+hosts. The rules are in
+[`ssh-shell-production.yaml`](https://github.com/tehmaze/bpf/blob/main/seccomp/policy/builtin/ssh-shell-production.yaml).
+
+## ssh-shell-staging
+
+`ssh-shell-production` as a layer that drops `@process-inspect` (`ptrace`,
+`process_vm_readv`, `process_vm_writev`, `kcmp`, `pidfd_getfd`) and
+`perf_event_open`, so gdb, strace and perf work. eBPF stays denied, and the
+rest of production applies, so a change to production changes this baseline
+too. The drops are in
+[`ssh-shell-staging.yaml`](https://github.com/tehmaze/bpf/blob/main/seccomp/policy/builtin/ssh-shell-staging.yaml),
+with the risk each one accepts.
+
+## ssh-shell-development
+
+`ssh-shell-production` as a layer with the drops of `ssh-shell-staging` and
+`@bpf`, so bpftrace, bcc and bpftool work as well as the debuggers. It extends
+production directly, so each drop sits next to the rule it loosens. The drops
+are in
+[`ssh-shell-development.yaml`](https://github.com/tehmaze/bpf/blob/main/seccomp/policy/builtin/ssh-shell-development.yaml).
+
+## Content hashes of the ssh-shell baselines
+
+A policy that extends staging or development has two builtin layers, so lint
+reports the hash of production as well:
+
+<CodeBlock language="console">{SshHashes}</CodeBlock>

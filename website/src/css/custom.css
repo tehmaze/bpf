@@ -63,22 +63,28 @@
   --docusaurus-highlighted-code-line-bg: rgba(232, 163, 61, 0.12);
 }
 
-/* The wordmark: heavy, tight, with the amber bar of the hero under it. */
+/* The wordmark, "bpf_ docs": heavy and tight like the hero, with its amber
+ * bar on the baseline after "bpf", then "docs" in the secondary colour. */
 .navbar__title {
   font-weight: 800;
   letter-spacing: -0.02em;
-  position: relative;
+}
+
+.navbar__title::after {
+  content: '';
+  display: inline-block;
+  width: 0.6em;
+  height: 0.16em;
+  margin-left: 0.08em;
+  vertical-align: baseline;
+  background: var(--bpf-amber);
 }
 
 .navbar__brand::after {
-  content: '';
-  display: inline-block;
-  width: 0.9rem;
-  height: 0.25rem;
-  margin-left: 0.15rem;
-  align-self: flex-end;
-  margin-bottom: 0.95rem;
-  background: var(--bpf-amber);
+  content: 'docs';
+  margin-left: 0.4em;
+  font-weight: 400;
+  color: var(--bpf-grey);
 }
 
 .navbar {

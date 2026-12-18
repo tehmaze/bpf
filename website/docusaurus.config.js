@@ -77,7 +77,8 @@ const config = {
         respectPrefersColorScheme: false,
       },
       navbar: {
-        title: 'tehmaze/bpf docs',
+        // Shown as "bpf_ docs": the bar and "docs" come from custom.css.
+        title: 'bpf',
         items: [
           {href: 'https://pkg.go.dev/github.com/tehmaze/bpf', label: 'Go reference', position: 'right'},
           {href: 'https://github.com/tehmaze/bpf', label: 'GitHub', position: 'right'},

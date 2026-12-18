@@ -277,11 +277,12 @@ dist:
 	@test -n "$(VERSION)" || { echo "usage: make dist VERSION=x.y.z"; exit 2; }
 	scripts/dist.sh $(VERSION)
 
-# docs-version freezes the documentation of REF (default HEAD) as site version
-# VERSION, before the release is tagged: make docs-version VERSION=0.2.0.
+# docs-version freezes the documentation of REF (default: the working tree)
+# as site version VERSION, before the release is tagged:
+# make docs-version VERSION=0.2.0.
 docs-version:
 	@test -n "$(VERSION)" || { echo "usage: make docs-version VERSION=x.y.z [REF=ref]"; exit 2; }
-	website/scripts/snapshot-version.sh $(VERSION) $(or $(REF),HEAD)
+	website/scripts/snapshot-version.sh $(VERSION) $(REF)
 
 website/node_modules: website/package.json website/package-lock.json
 	cd website && npm ci --no-audit --no-fund

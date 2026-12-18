@@ -1,8 +1,9 @@
 #!/bin/sh
 # snapshot-version.sh VERSION [REF]
 #
-# Freezes the documentation of git ref REF (default: HEAD) as version VERSION
-# of the site:
+# Freezes the documentation of git ref REF as version VERSION of the site.
+# Without REF it freezes the working tree, uncommitted changes included, so a
+# release can update its pages and snapshot them before one commit:
 #
 #   versioned_docs/version-VERSION/          the pages of website/docs
 #   versioned_sidebars/version-VERSION-sidebars.json
@@ -24,7 +25,7 @@
 set -eu
 
 version=${1:?usage: snapshot-version.sh VERSION [REF]}
-ref=${2:-HEAD}
+ref=${2:-}
 
 case $version in
 *[!0-9.]* | .* | *. | '') echo "version must look like 1.2.3, not \"$version\"" >&2; exit 2 ;;
@@ -39,11 +40,16 @@ if [ -e "$docs" ]; then
 	echo "$docs exists: version $version is already snapshotted" >&2
 	exit 1
 fi
-git rev-parse --verify --quiet "$ref^{commit}" >/dev/null || { echo "unknown ref $ref" >&2; exit 2; }
-
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-git archive "$ref" website/docs website/examples website/sidebars.js internal/docexamples | tar -x -C "$tmp"
+if [ -n "$ref" ]; then
+	git rev-parse --verify --quiet "$ref^{commit}" >/dev/null || { echo "unknown ref $ref" >&2; exit 2; }
+	git archive "$ref" website/docs website/examples website/sidebars.js internal/docexamples | tar -x -C "$tmp"
+else
+	mkdir -p "$tmp/website" "$tmp/internal"
+	cp -R website/docs website/examples website/sidebars.js "$tmp/website/"
+	cp -R internal/docexamples "$tmp/internal/"
+fi
 
 mkdir -p "$docs" "$examples" "$(dirname "$sidebar")"
 cp -R "$tmp/website/docs/." "$docs/"
@@ -72,4 +78,4 @@ if (versions.includes(version)) throw new Error(`${version} is already in ${file
 fs.writeFileSync(file, JSON.stringify([version, ...versions], null, 2) + "\n");
 ' "$site/versions.json" "$version"
 
-echo "snapshotted $ref as version $version"
+echo "snapshotted ${ref:-the working tree} as version $version"

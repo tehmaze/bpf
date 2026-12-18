@@ -116,6 +116,7 @@ func (p *Policy) Evaluator(opts CompileOptions) (*Evaluator, error) {
 		stub:    newUnknownStub(rp, opts),
 		env: evalEnv{
 			tbl:        opts.Syscalls,
+			mux:        opts.Multiplexed,
 			notInTable: opts.UnknownSyscalls == UnknownSyscallsNotInTable,
 			unknown:    opts.unknownAction(),
 		},
@@ -123,7 +124,7 @@ func (p *Policy) Evaluator(opts CompileOptions) (*Evaluator, error) {
 	for _, a := range rp.Arches {
 		ea := &evalArch{narrow: is32bit(a), rules: map[uint32][]evalRule{}}
 		for i, r := range rp.Rules {
-			for _, t := range ruleTargets(a, r, opts.Syscalls) {
+			for _, t := range ruleTargetsMux(a, r, opts.Syscalls, opts.Multiplexed) {
 				ea.rules[t.nr] = append(ea.rules[t.nr], evalRule{rule: i, action: r.Action, conds: t.conds})
 			}
 		}

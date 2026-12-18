@@ -56,6 +56,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   actions so that runc and crun apply the most restrictive one, as the policy
   does. It fails with `ErrNotRepresentable` where OCI cannot say that exactly,
   as for containers-common's own profile.
+- `seccomp`: on i386, rules on SysV IPC calls also match `ipc` calls that set
+  version bits in the first argument. `Decompile` refuses libseccomp's exact
+  `ipc` compare unless `DecompileLossy` is set.
 
 ## [0.2.0] - 2026-12-18
 

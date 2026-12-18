@@ -432,6 +432,9 @@ func TestEquivalentLibseccomp(t *testing.T) {
 				t.Fatal(err)
 			}
 			dec, err := Decompile(prog)
+			if err != nil && strings.Contains(err.Error(), "version bits") {
+				dec, err = Decompile(prog, DecompileLossy())
+			}
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -175,7 +175,7 @@ func (p *Policy) report(opts CompileOptions) *Report {
 	for _, a := range p.Arches {
 		byNR := map[uint32][]reportEntry{}
 		for i, rule := range p.Rules {
-			ts := ruleTargets(a, rule, opts.Syscalls)
+			ts := ruleTargetsMux(a, rule, opts.Syscalls, opts.Multiplexed)
 			if len(ts) == 0 {
 				if applies(rule, a) {
 					r.Skipped = append(r.Skipped, SkippedRule{Rule: i, Syscall: rule.Syscall, Arch: a})

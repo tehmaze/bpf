@@ -340,6 +340,7 @@ func (p *Policy) EvaluateWith(arch Arch, d *Data, opts CompileOptions) (Action, 
 	}
 	env := evalEnv{
 		tbl:        opts.Syscalls,
+		mux:        opts.Multiplexed,
 		notInTable: opts.UnknownSyscalls == UnknownSyscallsNotInTable,
 		unknown:    opts.unknownAction(),
 	}

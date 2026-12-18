@@ -64,7 +64,8 @@
 // against the multiplexer's own arguments; by default the compiler rejects
 // such conditional rules with [ErrMultiplexedConds], and
 // [CompileOptions.Multiplexed] set to [MultiplexLibseccomp] restores the
-// libseccomp behaviour. [Rule.Arches] scopes a rule to some architectures.
+// libseccomp behaviour, which also lets version bits in the first argument of
+// ipc bypass the rules on SysV IPC calls. [Rule.Arches] scopes a rule to some architectures.
 //
 // Several policies installed as separate filters combine in the kernel: the
 // most restrictive action class wins, and within a class the newest filter.

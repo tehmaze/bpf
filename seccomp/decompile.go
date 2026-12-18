@@ -684,12 +684,16 @@ func newDecompileConfig(opts []DecompileOption) decompileConfig {
 // something a policy cannot say fail with [ErrNotRepresentable] unless
 // [DecompileLossy] is set; a blown budget fails with [ErrDecompileBudget].
 //
-// Folding of the i386 socketcall and ipc multiplexers: a socketcall or ipc
-// rule whose only condition is args[0] == the sub-call number, backed by an
-// identical unconditional rule on the direct system call number, is folded
-// into a rule on the named sub-call ("socket", "shmat", ...), as
-// libseccomp emits them. Anything else stays a rule on "socketcall" or "ipc"
-// with an args[0] condition.
+// Folding of the i386 socketcall and ipc multiplexers: a socketcall rule
+// whose only condition is args[0] == the sub-call number, or an ipc rule
+// whose only condition is args[0] & 0xffff == the sub-call number, backed by
+// an identical unconditional rule on the direct system call number, is
+// folded into a rule on the named sub-call ("socket", "shmat", ...). An ipc
+// rule that compares all of args[0], as libseccomp's programs do, is not
+// representable by a rule on the named call, which compiles to the masked
+// test; Decompile fails for it with [ErrNotRepresentable] unless
+// [DecompileLossy] is set, which folds it anyway. Anything else stays a rule
+// on "socketcall" or "ipc" with an args[0] condition.
 func Decompile(prog []cbpf.RawInstruction, opts ...DecompileOption) (*Policy, error) {
 	cfg := newDecompileConfig(opts)
 	if len(prog) == 0 {

@@ -263,7 +263,9 @@ func (d *decompiler) policy(points [2]map[uint32]struct{}) (*Policy, error) {
 			}
 		}
 		if r.arch == ArchI386 {
-			foldMultiplexers(byNR, d.cfg.tbl)
+			if err := foldMultiplexers(byNR, d.cfg.tbl, d.cfg.lossy); err != nil {
+				return nil, d.err("%v", err)
+			}
 		}
 		perArch[r.arch] = byNR
 	}
@@ -508,27 +510,58 @@ var (
 		12: "msgrcv", 13: "msgget", 14: "msgctl", 21: "shmat", 22: "shmdt", 23: "shmget", 24: "shmctl"}
 )
 
-// foldMultiplexers drops socketcall and ipc rules of the form
-// "args[0] == sub-call" when the direct system call has the identical
-// unconditional rule, which is what libseccomp emits for such a call.
-func foldMultiplexers(byNR map[int32][]Rule, tbl *SyscallTable) {
-	for _, mux := range []struct {
-		name  string
-		names map[uint64]string
-	}{{"socketcall", socketcallNames}, {"ipc", ipcNames}} {
+// foldMux describes a multiplexer for [foldMultiplexers].
+type foldMux struct {
+	name   string
+	names  map[uint64]string // sub-call number -> call name
+	masked bool              // the compiler tests the low 16 bits of args[0]
+}
+
+// sub returns the sub-call that r tests for: "args[0] == sub-call" on
+// socketcall, "args[0] & 0xffff == sub-call" on ipc. exact is set for the
+// whole-argument test on ipc, which libseccomp emits and a rule on the named
+// call no longer compiles to.
+func (m foldMux) sub(r Rule) (sub string, exact, ok bool) {
+	if len(r.Conds) != 1 || r.Conds[0].Arg != 0 {
+		return "", false, false
+	}
+	c := r.Conds[0]
+	var n uint64
+	switch {
+	case c.Op == OpEqual:
+		n, exact = c.Value, m.masked
+	case m.masked && c.Op == OpMaskedEqual && uint32(c.Value) == ipcCallMask:
+		n = c.ValueTwo
+	default:
+		return "", false, false
+	}
+	sub, ok = m.names[n]
+	return sub, exact, ok
+}
+
+// foldMultiplexers drops socketcall and ipc rules that test the sub-call
+// number when the direct system call has the identical unconditional rule,
+// which is what the compiler emits for such a call. An ipc rule that
+// compares the whole argument (libseccomp's) cannot be folded without
+// changing what the program does with version bits in args[0], because a
+// rule on the named call compiles to the masked test; it is an error unless
+// lossy is set, which folds it anyway.
+func foldMultiplexers(byNR map[int32][]Rule, tbl *SyscallTable, lossy bool) error {
+	for _, mux := range []foldMux{{"socketcall", socketcallNames, false}, {"ipc", ipcNames, true}} {
 		nr, ok := tbl.Number(ArchI386, mux.name)
 		if !ok {
 			continue
 		}
 		var keep []Rule
 		for _, r := range byNR[nr] {
-			if len(r.Conds) == 1 && r.Conds[0].Arg == 0 && r.Conds[0].Op == OpEqual {
-				if sub, ok := mux.names[r.Conds[0].Value]; ok {
-					if dnr, ok := tbl.Number(ArchI386, sub); ok {
-						dr := byNR[dnr]
-						if len(dr) == 1 && len(dr[0].Conds) == 0 && dr[0].Action == r.Action {
-							continue
+			if sub, exact, ok := mux.sub(r); ok {
+				if dnr, ok := tbl.Number(ArchI386, sub); ok {
+					dr := byNR[dnr]
+					if len(dr) == 1 && len(dr[0].Conds) == 0 && dr[0].Action == r.Action {
+						if exact && !lossy {
+							return fmt.Errorf("ipc compares all of args[0] with sub-call %q, but a rule on %q ignores the version bits above bit 16; use DecompileLossy to accept the difference", sub, sub)
 						}
+						continue
 					}
 				}
 			}
@@ -540,4 +573,5 @@ func foldMultiplexers(byNR map[int32][]Rule, tbl *SyscallTable) {
 			byNR[nr] = keep
 		}
 	}
+	return nil
 }

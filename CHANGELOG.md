@@ -9,6 +9,11 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `seccomp`: `Policy.Evaluator` prepares a policy for allocation-free repeated
+  evaluation. `Evaluator.Evaluate` returns a `Decision` that names the rule,
+  default, bad-architecture or unknown-syscall answer that decided the call.
+- `seccomp`: `Arch.Data` builds the `Data` of a call, with the audit
+  architecture of the ABI.
 - `seccomp`: `Equivalent` decides whether two seccomp programs return the same
   verdict for every input and returns a distinguishing `Data` when they do not.
 - `seccomp`: `DecompileError` is the error for a program `Decompile` cannot

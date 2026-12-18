@@ -258,20 +258,23 @@ type evalEnv struct {
 // the compiled filter does; other architectures are returned unchanged.
 func (p *Policy) resolveArch(arch Arch, nr int32) Arch {
 	if arch == ArchX86_64 || arch == ArchX32 {
-		has64 := slices.Contains(p.Arches, ArchX86_64)
-		hasX32 := slices.Contains(p.Arches, ArchX32)
-		switch {
-		case uint32(nr) < X32SyscallBit:
-			arch = ArchX86_64
-		case nr == -1 && has64 && !hasX32:
-			// libseccomp lets -1, which tracers use to skip a call, through
-			// to the native section of an x86_64-only filter.
-			arch = ArchX86_64
-		default:
-			arch = ArchX32
-		}
+		return resolveX86(nr, slices.Contains(p.Arches, ArchX86_64), slices.Contains(p.Arches, ArchX32))
 	}
 	return arch
+}
+
+// resolveX86 tells the x86_64 and x32 ABIs apart by the number, for a policy
+// that has the native and the x32 ABI as given.
+func resolveX86(nr int32, has64, hasX32 bool) Arch {
+	switch {
+	case uint32(nr) < X32SyscallBit:
+		return ArchX86_64
+	case nr == -1 && has64 && !hasX32:
+		// libseccomp lets -1, which tracers use to skip a call, through
+		// to the native section of an x86_64-only filter.
+		return ArchX86_64
+	}
+	return ArchX32
 }
 
 func (p *Policy) evaluate(arch Arch, d *Data, env evalEnv) Action {

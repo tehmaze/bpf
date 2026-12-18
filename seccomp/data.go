@@ -77,3 +77,14 @@ func (d *Data) put(b []byte, big bool) {
 		binary.LittleEndian.PutUint64(b[16+8*i:], a)
 	}
 }
+
+// Data returns the input of a seccomp filter for the system call nr of the
+// ABI a with the given arguments, of which the first six count and the rest
+// are zero. Arch is [Arch.AuditArch] of a, which is not the value of a itself
+// for [ArchX32]. nr is stored as given: the x32 numbers of the syscall tables
+// carry [X32SyscallBit] already.
+func (a Arch) Data(nr int32, args ...uint64) *Data {
+	d := &Data{NR: nr, Arch: a.AuditArch()}
+	copy(d.Args[:], args)
+	return d
+}

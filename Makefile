@@ -4,7 +4,7 @@
 COVER_FLOOR ?= 90.0
 FUZZTIME    ?= 30s
 
-.PHONY: ci docs-version deps build vet lint test cover cover-check loadcheck-host test-32bit cross vuln fuzz fixtures bench schema-test grouptests \
+.PHONY: ci docs-version release-check dist deps build vet lint test cover cover-check loadcheck-host test-32bit cross vuln fuzz fixtures bench schema-test grouptests \
 	loadcheck loadcheck-matrix loadcheck-refresh loadcheck-clean corpus corpus-test \
 	profiles profiles-refresh profiles-docs docs docs-serve
 
@@ -265,6 +265,17 @@ docs: website/node_modules
 
 docs-serve: website/node_modules
 	cd website && npm run start
+
+# release-check fails unless the tree is ready to be tagged vVERSION and
+# prints the release notes; the release workflow runs it again on the tag.
+release-check:
+	@test -n "$(VERSION)" || { echo "usage: make release-check VERSION=x.y.z"; exit 2; }
+	@scripts/release-check.sh $(VERSION)
+
+# dist builds the release archives and SHA256SUMS into dist/.
+dist:
+	@test -n "$(VERSION)" || { echo "usage: make dist VERSION=x.y.z"; exit 2; }
+	scripts/dist.sh $(VERSION)
 
 # docs-version freezes the documentation of REF (default HEAD) as site version
 # VERSION, before the release is tagged: make docs-version VERSION=0.2.0.

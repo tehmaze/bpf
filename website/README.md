@@ -53,12 +53,8 @@ pages show, under `versioned_docs`, `versioned_sidebars` and
 keeps the output of its release. Edit a frozen page only to fix it for readers
 of that release.
 
-To release version 1.2.3 of the documentation with the code:
-
-1. Run `make docs-version VERSION=1.2.3` on the commit to be released.
-2. Commit the new files and `versions.json`.
-3. Tag that commit `v1.2.3` and push the tag. The `pages` workflow builds and
-   deploys the site, and its root now shows 1.2.3.
+[docs/releasing.md](../docs/releasing.md) has the steps of a release,
+including `make docs-version VERSION=1.2.3`.
 
 `make docs-version VERSION=1.2.3 REF=v1.2.3` snapshots an existing tag
 instead, for a release that was tagged without one.

@@ -1,0 +1,17 @@
+$ bpf-seccomp lint web.yaml
+web.yaml:7:3: info SP2007: effective target: architectures x86_64, x32, x86, aarch64, arm, riscv64, kernel latest, action fallback Error
+$ bpf-seccomp compile -to docker -o profile.json web.yaml
+$ bpf-seccomp compile -to docker web.yaml | grep -E "SCMP_ARCH|defaultAction"
+  "defaultAction": "SCMP_ACT_ALLOW",
+    "SCMP_ARCH_X86_64",
+    "SCMP_ARCH_X32",
+    "SCMP_ARCH_X86",
+    "SCMP_ARCH_AARCH64",
+    "SCMP_ARCH_ARM",
+    "SCMP_ARCH_RISCV64"
+$ bpf-seccomp compile -to oci web.yaml
+bpf-seccomp: web: policy: rules differ between architectures: OCI JSON cannot express that; compile for one architecture (target.architectures) or write Docker JSON
+[exit 1]
+$ bpf-seccomp compile -to oci -arch x86_64 web.yaml | grep -E "SCMP_ARCH|defaultAction"
+  "defaultAction": "SCMP_ACT_ALLOW",
+    "SCMP_ARCH_X86_64"

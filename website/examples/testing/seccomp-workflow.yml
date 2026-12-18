@@ -16,7 +16,7 @@ env:
   # The release of github.com/tehmaze/bpf that provides bpf-seccomp. Pin a
   # release tag: the baselines change while the language is v1alpha1, and the
   # step that compares the output shows the change when you move the pin.
-  BPF_REF: v0.1.1
+  BPF_REF: v0.2.0
 
 jobs:
   policies:

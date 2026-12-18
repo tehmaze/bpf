@@ -1,0 +1,9 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: use-ssh-shell-staging
+spec:
+  description: The ssh-shell-staging baseline, unchanged.
+  extends:
+    - builtin: ssh-shell-staging
+  defaultAction: Allow

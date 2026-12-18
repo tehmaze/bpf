@@ -1,0 +1,423 @@
+---
+title: systemd
+description: Write a seccomp policy for a systemd service, compile it to a drop-in, check it against the running unit and keep it current.
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Web from '@site/versioned_examples/version-0.2.0/examples/guides/systemd/web.yaml?raw';
+import Worker from '@site/versioned_examples/version-0.2.0/examples/guides/systemd/worker.yaml?raw';
+import KillThread from '@site/versioned_examples/version-0.2.0/examples/guides/systemd/kill-thread.yaml?raw';
+import PlainFamily from '@site/versioned_examples/version-0.2.0/examples/guides/systemd/plain-family.yaml?raw';
+import BadArch from '@site/versioned_examples/version-0.2.0/examples/guides/systemd/badarch.yaml?raw';
+import Mdwe from '@site/versioned_examples/version-0.2.0/examples/guides/systemd/mdwe.yaml?raw';
+import Compile from '@site/versioned_examples/version-0.2.0/examples/guides/systemd/compile.txt?raw';
+import Arch from '@site/versioned_examples/version-0.2.0/examples/guides/systemd/arch.txt?raw';
+import Groups from '@site/versioned_examples/version-0.2.0/examples/guides/systemd/groups.txt?raw';
+import Errors from '@site/versioned_examples/version-0.2.0/examples/guides/systemd/errors.txt?raw';
+import Directives from '@site/versioned_examples/version-0.2.0/examples/guides/systemd/directives.txt?raw';
+import Kernel from '@site/versioned_examples/version-0.2.0/examples/guides/systemd/kernel.txt?raw';
+
+`bpf-seccomp compile -to systemd` turns a policy into a drop-in that makes
+systemd install the filter for one service. This guide writes a policy for
+nginx, compiles it, installs it in a systemd container and reads the filter
+back from the kernel.
+
+## Before you begin
+
+- `bpf-seccomp` ([getting started](../getting-started.mdx)).
+- The systemd release of the hosts that will run the unit. `systemctl --version`
+  prints it.
+- A machine to test on. The output shown comes from a Debian 13 container
+  with its own systemd as init (systemd 257.13, libseccomp 2.6.0) on an aarch64
+  host. On x86_64, write `-arch x86_64` where the commands say `-arch aarch64`.
+
+## Writing a policy
+
+A drop-in carries the whole policy as `[Service]` directives, so the policy
+can only say what systemd can say. The compiler checks that and refuses the
+rest.
+
+### Compile the drop-in
+
+This policy extends the `internet-facing-daemon` baseline and adds a deny rule
+for two groups a web server never uses. The `digest` line pins the baseline
+as it is today, which the [maintenance section](#maintaining-it) comes back to.
+
+<CodeBlock language="yaml" title="web.yaml">{Web}</CodeBlock>
+
+Compile it for systemd 257 on aarch64:
+
+<CodeBlock language="console">{Compile}</CodeBlock>
+
+The drop-in starts with empty assignments that reset what the vendor unit
+sets, so the policy replaces the vendor's filter. `-no-reset` leaves the empty
+assignments out when the drop-in should add to the unit's own settings. The header names the source, the release, the machine and the hash
+of every layer.
+
+The lines marked SP2023 say which rules became a directive of their own
+instead of calls in `SystemCallFilter=`. systemd kills only the thread for a
+call from another architecture, so a drop-in cannot say `KillProcess`, and the
+SP2005 advice for raw BPF output does not apply to it.
+
+### Pick the release
+
+Two settings name a systemd, and they do different things.
+
+- `target.systemd`, or `-systemd` on the command line, is the release that reads
+  the drop-in. It decides which directives exist and which `@groups` the
+  compressed form may use.
+- `spec.groupVersions.systemd` only fixes what a `@systemd:` selector in the
+  policy means.
+
+With neither set, the newest pinned release is used. The pinned releases are
+245, 249, 252, 255, 256, 257, 258 and 259; any other release, such as 246 or
+260, is error SP1026. Name the release of the hosts, not
+the newest one: before 249 there is no `SystemCallLog=` and no `:ERRNO`
+suffix, and the directives in the table differ between releases.
+
+### Pick the architecture
+
+systemd installs filters for the architectures of the machine only: x86_64 with
+x86 and x32, or aarch64 with arm. The compiler needs to know which machine the
+unit runs on.
+
+- `-arch` limits the target architectures, and the machine follows when they are
+  one architecture or one family.
+- `-native ARCH` names the machine. The policy is cut down to the family of that
+  machine, and SP2011 lists what is left out.
+- With neither, a policy for all six architectures is cut down to the x86_64
+  family, and the rules left out are reported as SP2011.
+
+<CodeBlock language="console">{Arch}</CodeBlock>
+
+`SystemCallArchitectures=` follows the architectures of the policy. With one
+architecture, such as `-arch aarch64`, the drop-in writes
+`SystemCallArchitectures=native`, so systemd kills calls from other ABIs on the
+unit. With some of the family but not all, such as `-arch x86_64,x86`, it lists
+their names. With the whole family of the machine it writes only the empty
+assignment that resets the vendor unit.
+
+### Compress with groups
+
+By default the drop-in lists call names, so its meaning does not depend on the
+systemd that reads it. `-groups` replaces the names of every group whose calls
+all get the same verdict with the group of the target release:
+
+<CodeBlock language="console">{Groups}</CodeBlock>
+
+The result is shorter and easier to review. It is only correct for the release
+named in `-systemd`, because the group tables change between releases.
+
+### Check what the drop-in cannot say
+
+A drop-in cannot express every policy. The compiler reports each rule that
+does not fit as error SP1040 and writes nothing. Four things come up often:
+
+- an action other than `Allow`, an errno or `KillProcess`: `KillThread`,
+  `Trap`, `Trace` and `Notify` have no systemd form;
+- a rule for some architectures only, on a unit that has more;
+- an argument condition that no systemd directive stands for;
+- a `badArchAction` other than systemd's own.
+
+<CodeBlock language="yaml" title="kill-thread.yaml">{KillThread}</CodeBlock>
+
+<CodeBlock language="console">{Errors}</CodeBlock>
+
+`-lossy strict` writes the most restrictive verdict systemd has in place of what
+it cannot say, and reports each replacement as info SP2010. The kill-thread rule
+above becomes kill-process: the drop-in lists `mount` and `umount2` with
+`SystemCallErrorNumber=kill`, and `reboot` with its own `:EPERM`. The stricter output never allows more than the
+policy does, and it still fails for rules that only a looser verdict could
+express, such as a deny of `write` from systemd 256.17 on, which systemd always
+lets through. `badArchAction: KillProcess` fails even with `-lossy strict`, with
+or without `-arch`, because systemd kills only the thread for other
+architectures. Use `KillThread` or an errno for the bad architecture of a
+systemd target.
+
+### Write argument rules as directives
+
+systemd filters arguments only through directives that install a filter of
+their own. The drop-in uses one when the policy's rules for its calls give the
+verdicts of that filter on every combination of argument values.
+
+| Directive | Rule it stands for |
+|---|---|
+| `RestrictAddressFamilies=` | `socket` with `NotEqual` on the families, `width: 64`, `EAFNOSUPPORT` |
+| `RestrictNamespaces=` | `clone`, `unshare` and `setns` tests of the `CLONE_NEW*` flags, and `clone3` |
+| `LockPersonality=yes` | `personality` `NotEqual [PER_LINUX]`, `width: 64`, `EPERM` |
+| `MemoryDenyWriteExecute=yes` | `mmap`, `mprotect`, `pkey_mprotect` and `shmat` tests, up to systemd 254 |
+| `RestrictSUIDSGID=yes` | `chmod`, `mkdir`, `open` and related calls that set the S_ISUID or S_ISGID bits |
+| `RestrictRealtime=yes` | `sched_setscheduler` `NotEqual [SCHED_OTHER, SCHED_BATCH, SCHED_IDLE]`, `width: 64` |
+
+A rule that matches the table but compares at the default width is stricter than
+systemd's filter, and fails with SP1040, as does any other argument condition:
+
+<CodeBlock language="yaml" title="plain-family.yaml">{PlainFamily}</CodeBlock>
+
+The third command of the earlier transcript shows the error: the `Equal` test of
+`socket` at the default 32 bits compares less than systemd's 64-bit test. Write
+`NotEqual` with `width: 64` and list the families that stay allowed, as
+`worker.yaml` does.
+
+<CodeBlock language="yaml" title="worker.yaml">{Worker}</CodeBlock>
+
+<CodeBlock language="console">{Directives}</CodeBlock>
+
+Each directive written is an SP2023 info. Where a directive has no exact form on
+the target release, the rules stay as SP1040 errors. The releases differ:
+
+- Before 252, `RestrictNamespaces=` cannot say what the baseline's namespace
+  rules say, because its `yes` lacks `CLONE_NEWTIME` (from 247) and the `clone3`
+  rule (from 252). The baseline fails to compile for 245 and 249, as the last
+  command of the transcript above shows for 245.
+- On 252 to 257, `RestrictNamespaces=~` also blocks the time namespace, so the
+  drop-in lists the namespaces that stay allowed (`cgroup ipc mnt pid uts time`
+  for the policy `~net user`). On 258 it writes the `~` form.
+- `RestrictSUIDSGID=` filters `fchmodat2` from 252 on (the pinned release is
+  252.39). Before 252 a systemd built for aarch64 leaves `open` out of the filter
+  for arm.
+- From 255, `MemoryDenyWriteExecute=` installs no filter on a kernel that has
+  `prctl(PR_SET_MDWE)` (Linux 6.3 and later), so a drop-in for 255 and later
+  never uses it.
+
+<CodeBlock language="yaml" title="mdwe.yaml">{Mdwe}</CodeBlock>
+
+The same policy gives `MemoryDenyWriteExecute=yes` for 252 and three SP1040
+errors for 255, as the second and third commands of the transcript show.
+
+These behaviours come from the systemd oracle, which installs each drop-in as
+the distro's own systemd does and reads the kernel's filters back. The CHANGELOG
+and the [policy reference](https://github.com/tehmaze/bpf/blob/main/docs/policy.md)
+list the findings. Two more matter when the output is read back:
+
+- On 255 and later, calls that only the `@obsolete` group names get `ENOSYS`
+  in an allow list, whatever `SystemCallErrorNumber=` says.
+- A libseccomp that does not know a call name skips it in the filter. The
+  oracle saw `uretprobe` skipped on Debian 12, `map_shadow_stack` for x32 on 255
+  and 256, and the `openat2` family on 245.
+
+### Account for the libseccomp of the host
+
+systemd links the libseccomp of the distro, and that library decides which call
+names it knows. A call newer than the library is left out of the filter without
+an error. On Debian 12 and Ubuntu 24.04 (libseccomp 2.5.x), a drop-in that
+denies `statmount` and `listmount` does not deny them. Find the version on the
+host:
+
+```console
+# dpkg-query -W libseccomp2
+libseccomp2:arm64	2.6.0-2
+```
+
+On RPM distros, `rpm -q libseccomp` prints it. Set `target.kernel` to the kernel
+release that library was made for, so the compiler leaves out the same calls and
+the drop-in says what the host enforces:
+
+<CodeBlock language="console">{Kernel}</CodeBlock>
+
+Calls that no filter can see at all are another limit: the kernel runs the
+`uretprobe` call (Linux 6.14 and stable backports) and the x86_64 `uprobe` call
+(number 336) whatever the filter says.
+
+## Testing it
+
+The compiler checks the policy against its model of systemd. These steps check
+it against a real unit: install the drop-in, read `Seccomp:` from `/proc`, and
+make a blocked call.
+
+### Prepare a systemd to test on
+
+The Dockerfile and the pinned base images of the oracle boot a distro's own
+systemd as init. They live in `seccomp/testdata/systemd/oracle` in the
+repository, and `releases.tsv` there lists one image per pinned release. The
+container is privileged, which systemd needs to boot; the drop-in is an ordinary
+seccomp filter and loads no eBPF program. Do not run this on a host you care
+about without isolation.
+
+```console
+$ docker build -q -f seccomp/testdata/systemd/oracle/Dockerfile.apt \
+    --build-arg BASE=debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2 \
+    -t sd-test seccomp/testdata/systemd/oracle
+$ docker run -d --name sd-test --privileged --cgroupns=host \
+    -v /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /run/lock sd-test
+$ docker exec sd-test systemctl is-system-running
+degraded
+$ docker exec sd-test sh -c 'apt-get update -q && apt-get install -y -q --no-install-recommends nginx curl'
+```
+
+`degraded` is normal in a container: some units of the base image cannot start.
+`BASE` is the `v257-debian13` row of `releases.tsv`; the oracle pins every base
+image by digest.
+
+Commands from here on run inside the container (`docker exec -it sd-test sh`).
+Copy the drop-in in first with `docker cp 10-seccomp.conf sd-test:/root/`.
+
+### Run a control first
+
+Start the unit without the drop-in. The filter count is zero, and the unit
+works:
+
+```console
+# systemctl start nginx
+# grep ^Seccomp /proc/$(systemctl show -p MainPID --value nginx)/status
+Seccomp:	0
+Seccomp_filters:	0
+```
+
+Add a throwaway unit that makes one of the calls the policy denies. `hostname`
+calls `sethostname`, which the baseline denies:
+
+```console
+# cat > /etc/systemd/system/probe.service <<'EOF'
+[Unit]
+Description=probe
+
+[Service]
+Type=oneshot
+ExecStart=/bin/hostname probe-test
+EOF
+# systemctl daemon-reload
+# systemctl start probe.service; echo "exit status $?"
+exit status 0
+```
+
+The control succeeds, so a failure later comes from the filter and not from a
+missing privilege.
+
+### Install the drop-in
+
+The drop-in goes in `/etc/systemd/system/NAME.service.d/10-seccomp.conf`.
+systemd reads the file after the vendor unit, and the empty assignments at the
+top replace what the vendor unit set. Reload the units and restart the service:
+
+```console
+# install -D -m 0644 /root/10-seccomp.conf /etc/systemd/system/nginx.service.d/10-seccomp.conf
+# systemctl daemon-reload
+# systemctl restart nginx
+# systemctl is-active nginx
+active
+```
+
+A drop-in changes nothing for a process that is already running, so `restart`
+is required and `reload` is not enough.
+
+### Check that the filter is in force
+
+`Seccomp: 2` in the status of the main process means filter mode:
+
+```console
+# grep ^Seccomp /proc/$(systemctl show -p MainPID --value nginx)/status
+Seccomp:	2
+Seccomp_filters:	7
+# curl -sS -o /dev/null -w "%{http_code}\n" http://127.0.0.1/
+200
+```
+
+The service still works under the filter. systemd reports the directives it
+read:
+
+```console
+# systemctl show -p SystemCallArchitectures -p SystemCallErrorNumber -p RestrictAddressFamilies -p RestrictNamespaces -p LockPersonality nginx.service
+SystemCallArchitectures=native
+SystemCallErrorNumber=1
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_NETLINK AF_UNIX
+RestrictNamespaces=yes
+```
+
+`SystemCallErrorNumber=1` is `EPERM`. Install the same drop-in for the probe and
+start it:
+
+```console
+# install -D -m 0644 /root/10-seccomp.conf /etc/systemd/system/probe.service.d/10-seccomp.conf
+# systemctl daemon-reload
+# systemctl start probe.service; echo "exit status $?"
+Job for probe.service failed because the control process exited with error code.
+See "systemctl status probe.service" and "journalctl -xeu probe.service" for details.
+exit status 1
+# journalctl -u probe.service -o cat --no-pager --grep "you must be root" | tail -n 1
+hostname: you must be root to change the host name
+```
+
+The unit ran as root and had the privilege in the control run, so the `EPERM` is
+the filter's. For a service that runs as an unprivileged user, pick a call whose
+control run succeeds for that user.
+
+### Read the result with systemd-analyze
+
+`systemd-analyze security` scores the unit and lists which hardening directives
+it finds:
+
+```console
+# systemd-analyze security nginx.service --no-pager | grep -E "SystemCallFilter=~@(mount|module|reboot|swap)|RestrictAddressFamilies=~AF_PACKET|LockPersonality|Overall"
+✓ SystemCallFilter=~@swap                                     System call deny list defined for service, and @swap is included
+✓ SystemCallFilter=~@reboot                                   System call deny list defined for service, and @reboot is included
+✓ SystemCallFilter=~@mount                                    System call deny list defined for service, and @mount is included
+✓ SystemCallFilter=~@module                                   System call deny list defined for service, and @module is included
+✓ LockPersonality=                                            Service cannot change ABI personality
+✓ RestrictAddressFamilies=~AF_PACKET                          Service cannot allocate packet sockets
+→ Overall exposure level for nginx.service: 6.9 MEDIUM :-|
+```
+
+The score covers the whole unit, so it stays at medium: the baseline does not
+deny `@privileged` or `@resources`. `systemd-analyze syscall-filter` prints the
+groups of the installed systemd, which is how to see what `@mount` stands for
+on that release:
+
+```console
+# systemd-analyze syscall-filter --no-pager @mount | head -n 6
+@mount
+    # Mounting and unmounting of file systems
+    chroot
+    fsconfig
+    fsmount
+    fsopen
+```
+
+### Repeat on the release you run
+
+The container above is one release. The oracle covers 245 to 259: Ubuntu 20.04
+(245), 22.04 (249) and 24.04 (255), Debian 12 (252) and 13 (257), Fedora 41
+(256) and 43 (258), and Ubuntu 26.04 (259). Run the same steps on the row of
+`releases.tsv` that matches the hosts, using `Dockerfile.dnf` for Fedora.
+
+## Maintaining it
+
+A drop-in is generated output. Keep the policy as the source and commit the
+drop-in next to it, so a change to either shows in review.
+
+1. Pin the baseline. `lint` prints the content hash of every builtin layer as
+   info SP2032, and `digest` on the `extends` entry makes compilation fail with
+   SP1064 when the baseline changes. The pinned policy above carries the hash
+   of the baseline it was tested with. The [digest pins guide](../maintaining/digest-pins.mdx)
+   covers updating a pin.
+2. Recompile after every upgrade of bpf-seccomp and compare the drop-in with the
+   committed one. The header records the release, the machine and the hash of each
+   layer. See [reviewing changes](../maintaining/reviewing-changes.mdx) for reading
+   such a diff.
+3. When the hosts move to a new systemd, change `-systemd` and recompile. A
+   directive that the new release no longer supports, such as
+   `MemoryDenyWriteExecute=` from 255, turns into SP1040 errors that name the
+   rules. A release that is not pinned is rejected (SP1026), so a host on a newer
+   systemd needs a bpf-seccomp that pins it; see
+   [new releases](../maintaining/new-releases.mdx).
+4. Repeat the control, install and verify steps above on the oldest and newest
+   release that run the unit. A filter that compiles can still break a service
+   that makes a call the baseline denies, and only the service's own workload
+   shows that.
+5. Revisit `target.kernel` when the libseccomp of the hosts changes.
+
+The repository's own tests follow the same method: `TestSystemdWorkloads` runs
+the nginx workload of the baseline as a unit of the oracle's containers, first
+without the drop-in and then with it, and reads `Seccomp:` from `/proc` to
+confirm the filter. See [testing policies](../testing.mdx) for the other layers
+of checking.
+
+## Next steps
+
+- [Docker](docker.mdx) and [Kubernetes](kubernetes.mdx) cover the same policy as
+  a container profile.
+- [Architectures](../concepts/architectures.mdx) explains why a policy for one
+  family differs from one for all six.
+- [Arguments](../concepts/arguments.mdx) explains `width` and the argument
+  operators.

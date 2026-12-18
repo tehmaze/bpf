@@ -1,0 +1,152 @@
+---
+title: Actions and errnos
+description: The eight actions of a rule, how errnos are written, the default actions of a policy and how overlapping rules and older kernels are handled.
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Errnos from '@site/versioned_examples/version-0.2.0/examples/concepts/errnos.yaml?raw';
+import ErrnosOut from '@site/versioned_examples/version-0.2.0/examples/concepts/actions-errnos.txt?raw';
+import BadErrno from '@site/versioned_examples/version-0.2.0/examples/concepts/bad-errno.yaml?raw';
+import BadErrnoOut from '@site/versioned_examples/version-0.2.0/examples/concepts/actions-bad-errno.txt?raw';
+import AllowZero from '@site/versioned_examples/version-0.2.0/examples/concepts/allow-zero.yaml?raw';
+import AllowZeroOut from '@site/versioned_examples/version-0.2.0/examples/concepts/actions-allow-zero.txt?raw';
+import Defaults from '@site/versioned_examples/version-0.2.0/examples/concepts/defaults.yaml?raw';
+import DefaultsOut from '@site/versioned_examples/version-0.2.0/examples/concepts/actions-defaults.txt?raw';
+import Kernel from '@site/versioned_examples/version-0.2.0/examples/concepts/kernel.yaml?raw';
+import KernelOut from '@site/versioned_examples/version-0.2.0/examples/concepts/actions-kernel.txt?raw';
+
+Every rule has an `action`, and a policy has a default for the calls that no
+rule names. The language has eight actions. They follow the spelling of
+Tetragon's TracingPolicy where the meaning is the same, and a Tetragon
+spelling that this language does not use is an error that says what to
+write (`Override` is `Errno`, `Sigkill` is `KillProcess`).
+
+## The actions
+
+| Action | The kernel | Extra field | Kernel |
+|---|---|---|---|
+| `Allow` | Runs the call. | | any |
+| `Log` | Runs the call and logs it. | | 4.14 |
+| `Errno` | Skips the call and returns an error. | `argError`, required | any |
+| `Trap` | Skips the call and sends `SIGSYS` to the thread. | | any |
+| `Trace` | Tells a `ptrace` tracer, with a message. Without a tracer the call fails with `ENOSYS`. | `argMessage`, 0 to 65535 | any |
+| `Notify` | Hands the call to a supervisor process that holds the listener. | | 5.0 |
+| `KillThread` | Kills the calling thread with `SIGSYS`. | | any |
+| `KillProcess` | Kills every thread of the process. | | 4.14 |
+
+The extra field only fits its action: `argError` on a `KillThread` rule is an
+error (SP1022), and so is an `Errno` rule without `argError`. `Notify` needs
+a supervisor, which OCI output names in `spec.runtime.listenerPath`. Without
+one, lint warns (SP2004) that the call fails with `ENOSYS`.
+
+## Errnos
+
+`argError` is one of:
+
+- an errno name from the Linux headers, such as `EPERM`, `EACCES` or
+  `ENOSYS`;
+- a number from 1 to 4095;
+- the negative of either form, as Tetragon writes it: `-13` is `EACCES`.
+
+The compiler stores the positive number. A misspelled name is an error with
+the nearest name suggested:
+
+<CodeBlock language="yaml" title="bad-errno.yaml">{BadErrno}</CodeBlock>
+
+<CodeBlock language="console">{BadErrnoOut}</CodeBlock>
+
+### Errno 0
+
+`argError: 0` does not fail the call. The kernel skips it and the program
+sees a return value of 0, as if the call had succeeded. That is rarely the
+intent, so it is an error (SP1021) unless the rule also says
+`allowZero: true`, and then lint still warns (SP2003):
+
+<CodeBlock language="yaml" title="allow-zero.yaml">{AllowZero}</CodeBlock>
+
+<CodeBlock language="console">{AllowZeroOut}</CodeBlock>
+
+## Overlapping rules
+
+Rules have no order. When several rules apply to one call, the most
+restrictive action wins:
+
+1. `KillProcess`
+2. `KillThread`
+3. `Trap`
+4. `Errno`, the smaller errno first
+5. `Notify`
+6. `Trace`, the smaller message first
+7. `Log`
+8. `Allow`
+
+The rule that loses on every call it names never changes a verdict. Lint
+reports it (SP2001). In this file, the rules `mount-eacces` and
+`umount-eperm` lose:
+
+<CodeBlock language="yaml" title="errnos.yaml">{Errnos}</CodeBlock>
+
+<CodeBlock language="console">{ErrnosOut}</CodeBlock>
+
+`mount` fails with `EPERM`, the smaller errno, and `umount2` kills the
+process. The Docker profile omits `errnoRet` for `EPERM`, because Docker
+returns `EPERM` for an entry without it. The `Trace` message of `ptrace`
+goes out as `errnoRet`, which is where the OCI format carries it.
+
+A call that some rule names never gets `defaultAction`, even when the rule's
+action is less restrictive than the default.
+
+## Defaults
+
+`defaultAction` is required. `defaultArgError` is its errno when it is
+`Errno`, and `defaultArgMessage` its message when it is `Trace`.
+
+`badArchAction` is the verdict of a call from an architecture that is not in
+the target. The default is `KillThread`, and the other values are
+`KillProcess`, `Trap`, `Log` and `Allow`. An errno has no room in the field.
+`compile -to bpf` warns about `KillThread` (SP2005), also when the policy sets
+it, because a process that switches to another ABI keeps its other threads. OCI
+and Docker JSON can only say `KillThread`, so the warning can be acted on only
+for raw BPF output. A systemd drop-in refuses `KillProcess` (SP1040), with or
+without `-arch`; [Architectures](architectures.mdx) shows it.
+
+`unknownSyscallsArgError` is the errno for call numbers above the highest
+system call the policy names, as runc applies it. Raw BPF output uses it only
+when the default action denies; it has no effect when the default is `Allow`,
+`Log` or `Trace`, which lint reports as SP2008. See
+[Allow lists and deny lists](allow-and-deny-lists.mdx).
+
+`defaults.yaml` is an allow list that uses these fields. It cannot go out as
+OCI or Docker JSON because of `badArchAction: KillProcess`, so the transcript
+compiles it to raw BPF:
+
+<CodeBlock language="yaml" title="defaults.yaml">{Defaults}</CodeBlock>
+
+<CodeBlock language="console">{DefaultsOut}</CodeBlock>
+
+## Actions the kernel lacks
+
+`Log` and `KillProcess` need Linux 4.14, and `Notify` needs 5.0.
+`target.kernel` (or `-kernel`) names the kernel the policy is for, and `target.actionFallback` (or `-fallback`) says what to do with an
+action newer than that:
+
+- `Error`, the default, makes it an error (SP1025).
+- `Downgrade` replaces it with `KillThread` and reports an info (SP2009).
+
+With no `target.kernel` the target is the newest kernel the tables know, and
+no action is gated. `kernel.yaml` sets `runtime.listenerPath`, so lint has
+no SP2004 warning for its `Notify` rule.
+
+<CodeBlock language="yaml" title="kernel.yaml">{Kernel}</CodeBlock>
+
+<CodeBlock language="console">{KernelOut}</CodeBlock>
+
+A downgrade changes the effect of a rule. `Log` and `Notify` become
+`KillThread`, so a call that would have run now stops the thread, and
+`KillProcess` becomes `KillThread`, which leaves the other threads running.
+Check the rules that carry those actions before choosing `Downgrade`.
+
+## Related pages
+
+- [Argument conditions](arguments.mdx) limit a rule to some argument values.
+- [Layers](layers.mdx) combine several policies, each with its own default.

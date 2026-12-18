@@ -1,0 +1,30 @@
+$ bpf-seccomp lint overview.yaml
+overview.yaml:6:3: info SP2007: effective target: architectures x86_64, x32, x86, aarch64, arm, riscv64, kernel latest, action fallback Error
+$ bpf-seccomp compile -to docker -arch x86_64 -o overview.json overview.yaml
+$ cat overview.json | head -n 26
+{
+  "defaultAction": "SCMP_ACT_ALLOW",
+  "architectures": [
+    "SCMP_ARCH_X86_64"
+  ],
+  "syscalls": [
+    {
+      "names": [
+        "fsconfig",
+        "fsmount",
+        "fsopen",
+        "fspick",
+        "kexec_file_load",
+        "kexec_load",
+        "listmount",
+        "mount",
+        "mount_setattr",
+        "move_mount",
+        "open_tree",
+        "pivot_root",
+        "reboot",
+        "statmount",
+        "swapoff",
+        "swapon"
+      ],
+      "action": "SCMP_ACT_ERRNO"

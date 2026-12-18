@@ -1,0 +1,119 @@
+---
+title: Architectures
+description: The six architectures a policy can target, per-rule architectures, constants that differ between them and how each output handles them.
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Arch from '@site/versioned_examples/version-0.2.0/examples/concepts/arch.yaml?raw';
+import ArchOut from '@site/versioned_examples/version-0.2.0/examples/concepts/architectures-consts.txt?raw';
+import Bad from '@site/versioned_examples/version-0.2.0/examples/concepts/bad-arch.yaml?raw';
+import Systemd from '@site/versioned_examples/version-0.2.0/examples/concepts/systemd-arch.yaml?raw';
+import SystemdKill from '@site/versioned_examples/version-0.2.0/examples/concepts/systemd-arch-kill.yaml?raw';
+import SystemdOut from '@site/versioned_examples/version-0.2.0/examples/concepts/architectures-systemd.txt?raw';
+
+System call numbers, argument constants and even the set of calls differ
+between the ABIs that one kernel serves. A policy states which of them it
+covers, and the filter treats a call from any other as a bad architecture.
+
+## The six architectures
+
+| Name | Also accepted |
+|---|---|
+| `x86_64` | `amd64`, `SCMP_ARCH_X86_64` |
+| `x32` | `SCMP_ARCH_X32` |
+| `x86` | `i386`, `386`, `SCMP_ARCH_X86` |
+| `aarch64` | `arm64`, `SCMP_ARCH_AARCH64` |
+| `arm` | `SCMP_ARCH_ARM` |
+| `riscv64` | `SCMP_ARCH_RISCV64` |
+
+Names are case-insensitive. Any other name is an error (SP1023).
+
+`target.architectures` lists the architectures the policy compiles for, and
+`-arch` on the command line replaces that list. With neither, the target is
+all six. Lint prints the effective target as SP2007.
+
+## Calls from other architectures
+
+A process can switch ABI, for example by running 32-bit code on a 64-bit
+kernel. The filter checks the architecture of every call, and a call from one
+outside the target gets `badArchAction`. The default is `KillThread`, and
+[Actions and errnos](actions.mdx) lists the other values. `KillProcess` also
+stops the other threads of the process, so `compile -to bpf` advises it
+(SP2005) when the policy has `KillThread`, written or by default. OCI and
+Docker JSON cannot say `KillProcess` and systemd refuses it, so the other
+formats do not report SP2005.
+
+x32 and x86_64 share the audit architecture value. The filter tells them
+apart by bit 30 of the call number, so an x32 call from a process under a
+policy that targets x86_64 only gets `badArchAction`.
+
+## Rules for some architectures
+
+`architectures` on a rule limits it to those architectures. Without it a
+rule applies to every architecture of the target. A name in `syscalls` that an
+architecture lacks is skipped on it, so `iopl` needs no `architectures` to
+stay off aarch64.
+
+Argument constants are tables per architecture, generated from the headers of
+Linux v6.12. A constant that has a different value on two architectures
+compiles to each architecture's own value. A constant that an architecture
+does not define is an error for a rule that applies there:
+
+<CodeBlock language="yaml" title="bad-arch.yaml">{Bad}</CodeBlock>
+
+The fix is `architectures: [x86_64, x32]` on the rule. `arch.yaml` has
+such a rule, and `O_DIRECTORY`, which is `0x10000` on x86_64 and `0x4000` on
+aarch64:
+
+<CodeBlock language="yaml" title="arch.yaml">{Arch}</CodeBlock>
+
+<CodeBlock language="console">{ArchOut}</CodeBlock>
+
+The aarch64 profile has the `openat` rule with the aarch64 value, and neither
+the `mmap` nor the `iopl` rule. The last two commands show the errors for the
+OCI output of a policy whose architectures differ, and the validation error
+of `bad-arch.yaml`.
+
+## OCI and Docker output
+
+OCI seccomp JSON has no rules per architecture. A policy whose rules differ
+between the architectures of its target compiles to OCI only for one
+architecture (`-arch`, or `target.architectures` with one entry). Docker JSON
+has them, and the same policy compiles to Docker for all of its
+architectures. The built-in baseline has rules that differ between architectures, so it
+compiles to Docker JSON for all of them, and to OCI JSON for one.
+
+## systemd
+
+A systemd service filters the architectures of the machine only: x86_64 with
+x86 and x32, or aarch64 with arm. The machine comes from
+`target.architectures` when they form one family or are one architecture,
+and from `-native` otherwise. A policy for more than one family, which is
+what the default of all six architectures is, is cut down to the family of
+x86_64, and lint reports the rules and architectures left out (SP2011).
+
+<CodeBlock language="yaml" title="systemd-arch.yaml">{Systemd}</CodeBlock>
+
+systemd kills only the calling thread for a call from another architecture,
+so a drop-in cannot say `badArchAction: KillProcess`. The compiler refuses it
+(SP1040), with or without `-arch`. Docker JSON refuses the policy as well:
+
+<CodeBlock language="yaml" title="systemd-arch-kill.yaml">{SystemdKill}</CodeBlock>
+
+<CodeBlock language="console">{SystemdOut}</CodeBlock>
+
+The first three commands compile `systemd-arch.yaml` for the default machine,
+for aarch64 and for `-arch x86_64`. The last three show the `KillProcess`
+policy with the default machine, with `-arch x86_64` and as Docker JSON.
+
+For a systemd drop-in, name the architectures of the machine and use
+`KillThread`. `-lossy strict` writes the most
+restrictive verdict systemd has in place of what it cannot say, and reports
+each replacement (SP2010).
+
+## Related pages
+
+- [Argument conditions](arguments.mdx) explains why i386 needs
+  `architectures` on rules with `matchArgs`.
+- [Layers](layers.mdx) requires the layers of a policy to share its
+  architectures.

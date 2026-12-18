@@ -1,0 +1,21 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: groups-demo
+spec:
+  description: A user group, an exclusion and a systemd group.
+  defaultAction: Allow
+  badArchAction: KillThread
+  groupVersions:
+    systemd: "252"
+  groups:
+    "@fs-admin": ["@mount", "@chroot", "!umount2"]
+  rules:
+    - name: deny-fs-admin
+      syscalls: ["@fs-admin"]
+      action: Errno
+      argError: EPERM
+    - name: deny-privileged-but-clock
+      syscalls: ["@systemd:privileged", "!@systemd:clock"]
+      action: Errno
+      argError: EACCES

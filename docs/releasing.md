@@ -112,4 +112,4 @@ The attestation shows where a binary was built, with the GitHub CLI:
 gh attestation verify bpf-seccomp-linux-amd64 --repo tehmaze/bpf
 ```
 
-Releases before 0.1.2 have no attestation.
+Releases before 0.2.0 have no attestation.

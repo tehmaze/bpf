@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=https://bpf.maze.io/schema/seccomppolicy.v1alpha1.json
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: kill-thread
+spec:
+  description: Kills the calling thread on mount, which a systemd drop-in cannot say.
+  defaultAction: Allow
+  rules:
+    - name: kill-on-mount
+      syscalls: [mount, umount2]
+      action: KillThread
+
+    - name: no-reboot
+      syscalls: [reboot]
+      action: Errno
+      argError: EPERM

@@ -7,6 +7,14 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-18
+
+### Added
+
+- Each release has `bpf-seccomp` binaries for Linux, macOS, Windows and
+  FreeBSD, with SHA-256 and SHA3-256 checksums and a build provenance
+  attestation for each binary.
+
 ### Changed
 
 - `ebpf/progs`: `bpf.ProgType` and `bpf.AttachType` moved to `progs.Type` and

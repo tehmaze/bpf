@@ -1,0 +1,17 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: systemd-pinned
+spec:
+  description: Allows what systemd 252 calls a system service, and nothing else.
+  target:
+    architectures: [x86_64]
+    systemd: "252"
+  groupVersions:
+    systemd: "252"
+  defaultAction: Errno
+  defaultArgError: EPERM
+  rules:
+    - name: service
+      syscalls: ["@systemd:system-service"]
+      action: Allow

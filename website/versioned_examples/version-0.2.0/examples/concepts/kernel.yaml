@@ -1,0 +1,24 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: kernel
+spec:
+  description: Actions for a 4.19 kernel, which lacks Notify.
+  target:
+    architectures: [x86_64]
+    kernel: "4.19"
+    actionFallback: Downgrade
+  defaultAction: Allow
+  badArchAction: KillProcess
+  runtime:
+    listenerPath: /run/supervisor.sock
+  rules:
+    - name: log-chmod
+      syscalls: [chmod]
+      action: Log
+    - name: supervise-ptrace
+      syscalls: [ptrace]
+      action: Notify
+    - name: kill-reboot
+      syscalls: [reboot]
+      action: KillProcess

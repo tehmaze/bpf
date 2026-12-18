@@ -1,0 +1,212 @@
+---
+title: Argument conditions
+description: How matchArgs tests system call arguments, why the width of a comparison matters, what a filter cannot see and what each output can express.
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Args from '@site/versioned_examples/version-0.2.0/examples/concepts/args.yaml?raw';
+import And from '@site/versioned_examples/version-0.2.0/examples/concepts/args-and.yaml?raw';
+import AndOut from '@site/versioned_examples/version-0.2.0/examples/concepts/arguments-args.txt?raw';
+import WidthDefault from '@site/versioned_examples/version-0.2.0/examples/concepts/width-default.yaml?raw';
+import Width64 from '@site/versioned_examples/version-0.2.0/examples/concepts/width-64.yaml?raw';
+import WidthWrong from '@site/versioned_examples/version-0.2.0/examples/concepts/width-wrong.yaml?raw';
+import WidthOut from '@site/versioned_examples/version-0.2.0/examples/concepts/arguments-width.txt?raw';
+import WidthProg from '@site/versioned_examples/version-0.2.0/_docexamples/width_test.go?raw';
+import Bad from '@site/versioned_examples/version-0.2.0/examples/concepts/bad-args.yaml?raw';
+import BadOut from '@site/versioned_examples/version-0.2.0/examples/concepts/arguments-bad.txt?raw';
+import Families from '@site/versioned_examples/version-0.2.0/examples/concepts/socket-families.yaml?raw';
+import Families64 from '@site/versioned_examples/version-0.2.0/examples/concepts/socket-families-64.yaml?raw';
+import Overlap from '@site/versioned_examples/version-0.2.0/examples/concepts/oci-overlap.yaml?raw';
+import OciOut from '@site/versioned_examples/version-0.2.0/examples/concepts/arguments-oci.txt?raw';
+
+A rule with `matchArgs` applies to a call only when the arguments of the call
+match. A filter sees the six argument registers as integers, so a condition
+compares numbers.
+
+## Conditions
+
+An entry of `matchArgs` has an `index` (0 to 5, the position of the
+argument), an `operator` and `values`. Operators:
+
+| Operator | The argument is |
+|---|---|
+| `Equal` | equal to one of the values |
+| `NotEqual` | equal to none of the values |
+| `GreaterThan`, `LessThan`, `GreaterEqual`, `LessEqual` | above, below, at least or at most the one value, unsigned |
+| `InRange` | in one of the `"min:max"` ranges, bounds included |
+| `NotInRange` | in none of the ranges |
+| `Mask` | has any bit of any value set |
+| `AllBitsSet` | has every bit of the values set |
+| `NoBitsSet` | has no bit of the values set |
+| `MaskedEqual` | equal to one of the values after `arg & mask` |
+
+`Equal`, `NotEqual` and `Mask` follow the spelling of Tetragon. The other
+Tetragon operators (`GT`, `LT`, `In`, `NotIn`, `AnyBitSet`) are errors that
+say what to write.
+
+A value is one of:
+
+- an integer: decimal, `0x`, `0o`, `0b`, or with a leading `0` for octal. A
+  negative value is taken modulo 2^width, so `-100` is `AT_FDCWD`.
+- a constant of the Linux headers: `AF_INET`, `O_DIRECTORY`, `CLONE_NEWNS`,
+  `PROT_EXEC` and the other families `SOCK_*`, `IPPROTO_*`, `O_*`, `AT_*`,
+  `CLONE_*`, `PROT_*`, `MAP_*`, `PR_*`, `PER_*`, `F_*`, `MADV_*`, `FUTEX_*`
+  and `S_I*`. The tables come from the headers of Linux v6.12.
+- constants joined with `|`, such as `O_RDWR|O_CREAT`.
+
+A value must fit the argument: 32 bits for an `int`, and on i386, arm and x32
+for every argument. Spellings that only a C library defines are not
+constants, except `SCHED_OTHER` and `MAP_ANON`.
+
+<CodeBlock language="yaml" title="args.yaml">{Args}</CodeBlock>
+
+The rules use `Equal` with `MaskedEqual` on a socket type, `AllBitsSet` on
+protection bits, `Mask` on namespace flags and `InRange` with constants as
+bounds.
+
+### Several conditions
+
+The entries of one rule are ANDed, and the same `index` may appear twice, for
+a lower and an upper bound. The values of one entry are alternatives. The
+rule in `args-and.yaml` denies `socket` for `AF_INET` or `AF_INET6` with a raw
+socket type. The mask `0xf` keeps the low bits of the type, which also hold flags such as
+`SOCK_CLOEXEC`:
+
+<CodeBlock language="yaml" title="args-and.yaml">{And}</CodeBlock>
+
+<CodeBlock language="console">{AndOut}</CodeBlock>
+
+The two values of the first entry became two rules, and each has both
+conditions. The family is compared with a mask of `0xffffffff`, which is the
+width of its argument.
+
+## Width
+
+The kernel reads many arguments as a C `int` and ignores the upper 32 bits of
+the 64-bit register. A filter sees the whole register. A deny rule that
+compares all 64 bits of the family, `Equal [AF_UNIX]`, is bypassed by
+`socket(0x100000001, ...)`: the filter sees a different number and lets the
+call through, and the kernel creates a UNIX socket.
+
+So a comparison has the declared width of its argument by default. The widths
+come from a table of the prototypes in `include/linux/syscalls.h`: `int`,
+`unsigned int` and `pid_t` are 32 bits, pointers, `long` and `size_t` are 64.
+`width: 32` or `width: 64` on an entry overrides the table.
+
+<CodeBlock language="yaml" title="width-default.yaml">{WidthDefault}</CodeBlock>
+
+<CodeBlock language="yaml" title="width-64.yaml">{Width64}</CodeBlock>
+
+The Go program compiles both policies and evaluates the call with the
+reference interpreter of the package. The first policy denies the call with
+the upper half set, and the second does not:
+
+<CodeBlock language="go" title="width_test.go">{WidthProg}</CodeBlock>
+
+Lint warns about the second form (SP2020), and says to leave the width unset.
+It also reports a width that does not match the argument the other way
+(SP2021, info) and a call whose width is not in the table (SP2022, info),
+which is then compared as 64 bits:
+
+<CodeBlock language="yaml" title="width-wrong.yaml">{WidthWrong}</CodeBlock>
+
+<CodeBlock language="console">{WidthOut}</CodeBlock>
+
+SP2020 applies to deny rules with `Equal`, `LessThan`, `LessEqual` and
+`InRange` on a 32-bit argument at width 64. `NotEqual` and the ordering
+operators in the other direction are safe on the whole register: a value with
+garbage in the upper half fails the rule's test and is denied. systemd's own
+filters work this way, and it is the only form OCI and Docker JSON can say
+for these operators. A mask below bit 32 gives the same verdict at both
+widths.
+
+## What a filter cannot see
+
+A seccomp filter reads the registers and nothing behind them. It cannot
+follow a pointer, so it cannot test a path, a file name, a host name, a socket
+address or the contents of a structure. The operators of Tetragon that read
+strings, paths, ports or addresses have no equivalent here, and a policy that
+names them gets an error.
+
+Arguments that are plain numbers are testable: flags, family and type of a
+socket, `clone` flags, protection bits, `ioctl` request numbers, `prctl`
+options and file descriptors.
+
+### i386
+
+On i386 the socket calls (`socket`, `accept4` and the others) and the SysV
+IPC calls go through the multiplexers `socketcall` and `ipc`. The multiplexer
+takes the real arguments from memory, where a filter cannot test them. A rule
+with `matchArgs` on such a call is an error (SP1055) for a target that
+includes i386, unless the rule's `architectures` leave i386 out. The built-in
+baseline and the Docker default profile do that.
+
+<CodeBlock language="yaml" title="bad-args.yaml">{Bad}</CodeBlock>
+
+<CodeBlock language="console">{BadOut}</CodeBlock>
+
+The same file shows an operator spelled the Tetragon way (SP1030), a value
+that does not fit its argument, a constant that does not exist, an index past
+the arguments of the call and an operator that reads a string.
+
+## What each output can express
+
+The raw BPF output holds anything the language can say. The other outputs
+take less.
+
+### OCI and Docker JSON
+
+A runtime hands the JSON to libseccomp. Its rules compare one argument at a
+time, without a 32-bit comparison, and it does not pick the most restrictive
+of overlapping rules. The compiler writes what libseccomp can take and refuses
+the rest with an error that wraps `seccomp.ErrNotRepresentable`:
+
+- `Equal` at 32 bits is written as a masked comparison with `0xffffffff`.
+- `NotEqual` and the ordering operators at 32 bits have no form. Use
+  `width: 64`; for `NotEqual` that is also the safe choice.
+- `NotEqual` with several values is written as the arguments below the lowest
+  value, above the highest and equal to one in between. A range of at most 64
+  values is written as those values, and a wider one has no form.
+- Two rules that can match the same call with different actions are an error.
+  Make their conditions exclude each other or give them one action.
+- OCI JSON has no rules per architecture. See [Architectures](architectures.mdx).
+
+<CodeBlock language="yaml" title="socket-families.yaml">{Families}</CodeBlock>
+
+<CodeBlock language="yaml" title="socket-families-64.yaml">{Families64}</CodeBlock>
+
+<CodeBlock language="yaml" title="oci-overlap.yaml">{Overlap}</CodeBlock>
+
+<CodeBlock language="console">{OciOut}</CodeBlock>
+
+The first Docker compile fails because `NotEqual` at the default width of 32
+bits has no libseccomp form. `socket-families-64.yaml` sets `width: 64` and
+compiles. In `oci-overlap.yaml` two rules for `socket` with different
+actions can both match `socket(AF_INET, SOCK_STREAM)`. The policy gives that
+call the more restrictive `KillThread`, libseccomp would not, and the
+compiler refuses to write it. The raw BPF output of `socket-families.yaml`
+compiles without complaint. The systemd command in the transcript compiles
+`socket-families-64.yaml` to a drop-in.
+
+### systemd
+
+A service can filter arguments only through the directives that install a
+filter of their own: `RestrictAddressFamilies=`, `RestrictNamespaces=`,
+`LockPersonality=`, `MemoryDenyWriteExecute=`, `RestrictSUIDSGID=` and
+`RestrictRealtime=`. The drop-in uses one when the rules of the policy for its
+calls give the verdicts that filter gives, on every combination of argument
+values the conditions tell apart, also with garbage in the upper half. Each
+directive written is reported (SP2023). Any other argument condition is an
+error (SP1040).
+
+The family test of `socket-families-64.yaml` is a 64-bit `NotEqual`, as
+`RestrictAddressFamilies=` installs it, and compiles to that directive, as
+the transcript shows. The same rule at the default width is stricter
+than the filter of systemd, and is an error in a drop-in.
+
+## Related pages
+
+- [Architectures](architectures.mdx) covers the constants that differ per
+  architecture and the rules that apply to some architectures only.
+- [Layers](layers.mdx) shows how rules with conditions combine across
+  policies.

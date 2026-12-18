@@ -1,0 +1,9 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: cycle-b
+spec:
+  extends:
+    - path: bad-cycle-a.yaml
+  defaultAction: Allow
+  badArchAction: KillThread

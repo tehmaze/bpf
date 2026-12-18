@@ -1,0 +1,111 @@
+---
+title: Groups and selectors
+description: How a rule names system calls, the built-in groups, user groups, exclusions and the groups of systemd.
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Groups from '@site/versioned_examples/version-0.2.0/examples/concepts/groups.yaml?raw';
+import GroupsOut from '@site/versioned_examples/version-0.2.0/examples/concepts/groups-user.txt?raw';
+import List from '@site/versioned_examples/version-0.2.0/examples/concepts/groups-list.txt?raw';
+import Bad from '@site/versioned_examples/version-0.2.0/examples/concepts/bad-groups.yaml?raw';
+import BadOut from '@site/versioned_examples/version-0.2.0/examples/concepts/groups-bad.txt?raw';
+import Systemd from '@site/versioned_examples/version-0.2.0/examples/concepts/systemd-groups.yaml?raw';
+import SystemdOut from '@site/versioned_examples/version-0.2.0/examples/concepts/groups-systemd.txt?raw';
+
+The `syscalls` list of a rule holds selectors. A selector is one of:
+
+| Selector | Meaning |
+|---|---|
+| `read` | One system call, by its Linux name. |
+| `@open` | A built-in group, or a group of the policy. |
+| `@systemd:system-service` | A group of systemd. |
+| `!read`, `!@open` | Removes the calls of the selector from the list so far. |
+
+The selectors apply from left to right, so `["@mount", "!umount2"]` is the
+mount calls without `umount2`. The first selector must not be an exclusion
+(SP1014).
+
+Names are checked against the tables of every target architecture. A name
+that none of them has is an error (SP1010) with the nearest name suggested,
+and so is an unknown group (SP1011):
+
+<CodeBlock language="yaml" title="bad-groups.yaml">{Bad}</CodeBlock>
+
+<CodeBlock language="console">{BadOut}</CodeBlock>
+
+A name that only some architectures have is skipped on the others, so
+`iopl` in a rule for all six architectures applies to the ones that have it.
+
+## Built-in groups
+
+The built-in groups are a set of this project, kept in
+[`seccomp/policy/groups.yaml`](https://github.com/tehmaze/bpf/blob/main/seccomp/policy/groups.yaml)
+with a description and a rationale for each. They are drafted from what each
+call does, and are not copied from another table. There are 56 of them.
+`bpf-seccomp groups` lists them with their size, and `bpf-seccomp groups
+NAME` lists the calls of one:
+
+<CodeBlock language="console">{List}</CodeBlock>
+
+A group can overlap another one: a call is in the group of its purpose and
+not in one bucket. A call an architecture lacks is skipped there, and a
+member that the target kernel does not have yet is left out when the group
+is expanded. A call named on its own stays in the rule and lint reports it
+as absent at that kernel (SP2006).
+
+Changing a group changes every policy that uses it. Each change is listed in
+the CHANGELOG, and the version of the file goes up when a group is removed
+or renamed. To pin a baseline's content, see [Layers](layers.mdx).
+
+## User groups
+
+`spec.groups` names sets of calls for reuse. The key starts with `@` and is
+quoted in YAML. A member is a call, a built-in or user group, an exclusion or
+a group of systemd. A group that contains itself, directly or through others,
+is an error (SP1012), and so is a name that shadows a built-in group
+(SP1013). `@mount` cannot be redefined.
+
+<CodeBlock language="yaml" title="groups.yaml">{Groups}</CodeBlock>
+
+The group `@fs-admin` is the built-in mount group and `chroot`, without
+`umount2`. The second rule takes the privileged calls of systemd, without its
+clock calls. The groups do not overlap, so each rule decides its own calls.
+
+<CodeBlock language="console">{GroupsOut}</CodeBlock>
+
+In the Docker profile `umount2`, `adjtimex` and `settimeofday` are in no
+entry, and `chroot`, `mount` and `reboot` are in the entries that the two rules
+produce. The `EPERM` entry has no `errnoRet`, and the `EACCES` entry has
+`errnoRet: 13`.
+
+## Groups of systemd
+
+`@systemd:NAME` selects a group that systemd defines for `SystemCallFilter=`,
+such as `@systemd:raw-io` or `@systemd:clock`. The compiler holds the groups
+of the releases 245, 249, 252, 255, 256, 257, 258 and 259, taken from
+systemd's own tables. A release without a table is an error (SP1026).
+
+Two settings name a systemd release, and they do different things:
+
+- `spec.groupVersions.systemd` fixes what the `@systemd:` selectors of the
+  policy mean. It is a property of the policy text.
+- `target.systemd`, or `-systemd`, is the release that reads the drop-in. It
+  decides which directives exist, such as `SystemCallLog=` from 249, and
+  which groups the compressed form of the drop-in may use.
+
+Without `spec.groupVersions.systemd` the selectors mean the newest pinned
+release, and lint warns (SP2002), because the policy then changes when a
+release is added. Without `target.systemd` the drop-in is for the newest
+release.
+
+`systemd-groups.yaml` pins the groups to 252. Compiled for systemd 245, the drop-in
+cannot say `Log`, so it is refused. For 259 it is written, and the groups
+still mean what 252 says:
+
+<CodeBlock language="yaml" title="systemd-groups.yaml">{Systemd}</CodeBlock>
+
+<CodeBlock language="console">{SystemdOut}</CodeBlock>
+
+The groups of systemd are one input among several. Rules that use them work
+for OCI, Docker and raw BPF output too, because the compiler expands them
+into call names.

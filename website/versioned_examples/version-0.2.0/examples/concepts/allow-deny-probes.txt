@@ -1,0 +1,6 @@
+$ bpf-seccomp validate bad-uprobe.yaml
+bad-uprobe.yaml:11:29: error SP1010: unknown syscall "uprobe" (rule no-probes)
+[exit 1]
+$ bpf-seccomp compile -to docker -arch x86_64 -o uprobe.json uprobe.yaml
+$ cat uprobe.json | grep -E uretprobe
+        "uretprobe"

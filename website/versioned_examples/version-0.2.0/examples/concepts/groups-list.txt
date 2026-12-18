@@ -1,0 +1,12 @@
+$ bpf-seccomp groups | head -n 8
+groups version 1
+@accounting       3  Process accounting and disk quotas.
+@admin-host       3  Change the host name, domain name or hang up the terminal.
+@aio              7  Linux native asynchronous I/O (io_submit and friends).
+@bpf              1  Load and manage eBPF programs and maps.
+@chown            7  Change the owner or group of a file.
+@chroot           1  Change the root directory of the process.
+@clock-set        7  Set or adjust the system clock.
+$ bpf-seccomp groups namespace
+setns
+unshare

@@ -1,0 +1,34 @@
+---
+title: Groups
+description: The built-in groups of system calls that policies can name with an at sign, and how to list the calls of each.
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import All from '@site/versioned_examples/version-0.2.0/examples/reference/groups.txt?raw';
+import One from '@site/versioned_examples/version-0.2.0/examples/reference/groups-one.txt?raw';
+
+A group is a named set of system calls. A selector such as `@mount` in
+`syscalls` stands for every call of the group, and `!@mount` removes them from
+the list so far. Policies can add groups of their own under `spec.groups`; the
+names of the built-in groups are taken (SP1013). The concept is in
+[groups](../concepts/groups.mdx).
+
+The definitions are in
+[`seccomp/policy/groups.yaml`](https://github.com/tehmaze/bpf/blob/main/seccomp/policy/groups.yaml),
+which carries the reason for each group and its members. The command prints
+the groups with their number of calls:
+
+<CodeBlock language="console">{All}</CodeBlock>
+
+`bpf-seccomp groups NAME` lists the calls of one group, one per line. The
+leading `@` is optional.
+
+<CodeBlock language="console">{One}</CodeBlock>
+
+The number of calls is that of the newest kernel. A group holds calls the target
+kernel does not have without an error: they have no effect until the kernel
+has them (SP2006 for a call named on its own).
+
+Groups of systemd are separate. `@systemd:system-service` and the others mean
+what the release of `spec.groupVersions.systemd` calls them; see
+[new releases](../maintaining/new-releases.mdx).

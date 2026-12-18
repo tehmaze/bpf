@@ -1,0 +1,36 @@
+---
+title: Introduction
+slug: /
+description: "What github.com/tehmaze/bpf is, and its three parts: classic BPF, eBPF and seccomp."
+---
+
+import Hero from '@site/../assets/readme/hero.svg';
+
+<Hero className="bpf-hero" role="img" aria-label="The bpf wordmark beside a classic BPF filter for TCP port 80, disassembled and run by the cbpf package, with the path of one IPv4 TCP packet traced to ret #262144 (accept)." />
+
+`github.com/tehmaze/bpf` runs classic BPF, eBPF and seccomp programs in pure
+Go. Use it to test packet filters and seccomp policies in CI on any operating
+system, to decode, assemble and inspect bytecode, or to compile a seccomp
+policy and decompile one back. Where Linux and a naive implementation
+disagree, it does what Linux does.
+
+```bash
+go get github.com/tehmaze/bpf
+```
+
+The module needs Go 1.26 or later. Its dependencies are `golang.org/x/net`,
+`golang.org/x/sys` and `go.yaml.in/yaml/v3` (the last for
+`seccomp/policy` and `seccomp/yamlprofile` only).
+
+The module is in development: every v0 release can change the API, and the
+[changelog](https://github.com/tehmaze/bpf/blob/main/CHANGELOG.md) lists what
+changed. The API becomes stable with v1.
+
+| Part | Package | What it does |
+|---|---|---|
+| [Classic BPF](cbpf/index.mdx) | `cbpf` | decode, validate, assemble and run classic BPF |
+| [Extended BPF](ebpf/index.mdx) | `ebpf` | decode, verify, assemble and run eBPF, with maps, helpers and tail calls |
+| [Seccomp](seccomp/index.mdx) | `seccomp`, `seccomp/policy`, `seccomp/yamlprofile` | seccomp filters, and a policy language that compiles to OCI and Docker profiles, systemd drop-ins and classic BPF |
+
+The API reference of every package is on
+[pkg.go.dev](https://pkg.go.dev/github.com/tehmaze/bpf).

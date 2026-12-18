@@ -1,0 +1,68 @@
+---
+title: Seccomp policies
+sidebar_label: Overview
+description: What bpf-seccomp and the seccomp policy language are, and when to write a policy document.
+---
+
+The seccomp packages of `github.com/tehmaze/bpf` compile policy documents,
+written in a YAML language, into the filters that Linux runtimes install.
+The guides cover writing, testing and maintaining such policies for systemd,
+Docker and Kubernetes.
+
+## What it is
+
+A policy is a YAML document of kind `SeccompPolicy`. It names system calls
+and groups of them, gives each rule an action, and can test call arguments.
+The command `bpf-seccomp` checks a policy and compiles it to:
+
+| Output | Used by |
+|---|---|
+| OCI seccomp JSON | runc, crun and other OCI runtimes; Kubernetes `Localhost` profiles |
+| Docker seccomp JSON | `docker run --security-opt seccomp=`, the Docker daemon default |
+| A systemd drop-in | `SystemCallFilter=` and related directives of a service unit |
+| Classic BPF | programs that install the filter themselves |
+
+The Go packages behind the command are `seccomp/policy` (the language),
+`seccomp` (filters and the OCI, Docker and systemd formats) and
+`seccomp/yamlprofile` (the Kubernetes Security Profiles Operator format and
+the go-seccomp-bpf format).
+
+The language is at `v1alpha1`. Fields and the built-in baselines can still
+change between releases, and every change is listed in the CHANGELOG.
+
+## When to write a policy document
+
+A hand-written OCI or Docker profile, or a list of `SystemCallFilter=` lines,
+works for one runtime. Write a policy document instead when one of these
+applies:
+
+- The same policy goes to more than one runtime, such as a systemd unit on
+  hosts and a container in Kubernetes.
+- The policy should start from a maintained baseline and add or remove a
+  few calls, with the baseline's changes visible in review.
+- The policy tests arguments, such as socket address families or namespace
+  flags. The compiler compares the width the kernel reads, so a deny rule
+  on an `int` argument cannot be bypassed through the upper half of the
+  register.
+- Mistakes should show up before deployment: unknown call names, rules that
+  never take effect, rules a baseline overrides, and output a runtime cannot
+  express are all diagnostics with a file, line and column.
+
+A hand-written profile is simpler when it is a copy of a runtime's default
+with one change, or when nothing else will read it.
+
+## What each runtime gets
+
+| Runtime | Support |
+|---|---|
+| systemd | A drop-in for a service. Rules with argument conditions become directives such as `RestrictAddressFamilies=` where systemd's own filter matches them. Checked against real systemd 245 to 259. |
+| Docker | Docker JSON for `--security-opt seccomp=` or the daemon's `seccomp-profile` setting. |
+| Kubernetes | OCI JSON for a `Localhost` profile in `securityContext.seccompProfile`. The command does not write a Security Profiles Operator `SeccompProfile`; the Go package `seccomp/yamlprofile` does. See the [Kubernetes guide](guides/kubernetes.mdx) for the gaps. |
+
+## Where to go next
+
+- [Getting started](getting-started.mdx) installs the command and compiles
+  a first policy.
+- [Concepts](concepts/index.mdx) explains how a policy decides a call.
+- The [runtime guides](guides/index.mdx) cover writing, testing and
+  maintaining a policy for each runtime.

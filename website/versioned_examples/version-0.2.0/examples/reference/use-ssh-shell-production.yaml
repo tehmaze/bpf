@@ -1,0 +1,9 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: use-ssh-shell-production
+spec:
+  description: The ssh-shell-production baseline, unchanged.
+  extends:
+    - builtin: ssh-shell-production
+  defaultAction: Allow

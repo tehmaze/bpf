@@ -1,0 +1,14 @@
+$ bpf-seccomp lint drop.yaml | grep -E "SP203"
+drop.yaml:7:7: info SP2032: layer builtin:internet-facing-daemon has the content hash sha256:eefca2a510201bc9b017b706e8d0a6f0d89bb0028c9c5068a185bbb055a81611; pin it with digest: to make a change to it fail the build
+drop.yaml:8:14: warning SP2031: layer builtin:internet-facing-daemon abstains on add_key, keyctl, request_key: the other layers decide them
+drop.yaml:8:26: warning SP2031: layer builtin:internet-facing-daemon abstains on io_uring_enter, io_uring_register, io_uring_setup: the other layers decide them
+$ bpf-seccomp compile -to docker -arch x86_64 -manifest drop.manifest.json -o drop.json drop.yaml
+drop.yaml:8:14: warning SP2031: layer builtin:internet-facing-daemon abstains on add_key, keyctl, request_key: the other layers decide them
+drop.yaml:8:26: warning SP2031: layer builtin:internet-facing-daemon abstains on io_uring_enter, io_uring_register, io_uring_setup: the other layers decide them
+$ cat drop.manifest.json | grep -E '"(policy|name|digest|defaultAction|source)"'
+  "policy": "drop",
+  "source": "drop.yaml",
+      "name": "builtin:internet-facing-daemon",
+      "policy": "internet-facing-daemon",
+      "digest": "sha256:eefca2a510201bc9b017b706e8d0a6f0d89bb0028c9c5068a185bbb055a81611",
+  "defaultAction": "ALLOW",

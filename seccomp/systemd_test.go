@@ -58,7 +58,24 @@ func fixtureUnits(t testing.TB) []string {
 // pinned release, encodes the policy back and decodes that again: the two
 // policies must agree on every call.
 func TestSystemdRoundTripFixtures(t *testing.T) {
+	type table struct {
+		rel   int
+		build string
+	}
+
+	var tables []table
+
 	for _, rel := range SystemdReleases() {
+		tables = append(tables, table{rel, ""})
+
+		for _, b := range SystemdBuilds(rel) {
+			tables = append(tables, table{rel, b})
+		}
+	}
+
+	for _, tb := range tables {
+		rel := tb.rel
+
 		for _, native := range []Arch{ArchX86_64, ArchAARCH64} {
 			if native == ArchAARCH64 && rel != 252 && rel != 259 {
 				continue
@@ -70,10 +87,10 @@ func TestSystemdRoundTripFixtures(t *testing.T) {
 					continue
 				}
 
-				name := fmt.Sprintf("v%d/%v/%s", rel, native, unit)
+				name := fmt.Sprintf("v%d%s/%v/%s", rel, tb.build, native, unit)
 
 				t.Run(name, func(t *testing.T) {
-					opts := SystemdOptions{Release: rel, Native: native}
+					opts := SystemdOptions{Release: rel, Build: tb.build, Native: native}
 
 					p, err := ParseSystemd([]byte(conf), opts)
 					if err != nil {

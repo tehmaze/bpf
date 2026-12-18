@@ -7,7 +7,8 @@
 # own output is the golden: nothing here is produced by this module's
 # compiler.
 #
-#   ../<dir>/<machine>/INFO                image, kernel, systemd and libseccomp
+#   ../<dir>/<machine>/INFO                image, kernel, systemd and libseccomp,
+#                                          and the build of a row that has one
 #   ../<dir>/<machine>/syscall-filter.txt  systemd-analyze syscall-filter
 #   ../<dir>/<machine>/<unit>.filters      the dumped filters, oldest first
 #
@@ -77,10 +78,14 @@ selected() {
 	return 1
 }
 
-while IFS=$'\t' read -r dir version family base; do
+while IFS=$'\t' read -r dir version family base build; do
 	[ -n "$dir" ] || continue
 	selected "$dir" || continue
 	echo "== $dir (systemd $version, $base)"
+	if [ -n "${SDO_OUT:-}" ] && [ ! -d "$units/$dir" ]; then
+		echo "   no drop-in fixtures for this row"
+		continue
+	fi
 
 	img="sdo-$dir"
 	ctr="sdo-$dir"
@@ -112,6 +117,7 @@ while IFS=$'\t' read -r dir version family base; do
 		echo "systemd: $(docker exec "$ctr" systemctl --version | head -1)"
 		echo "libseccomp: $(docker exec "$ctr" sh -c 'dpkg-query -W -f="\${Package} \${Version}\n" libseccomp2 2>/dev/null || rpm -q libseccomp')"
 		echo "os: $(docker exec "$ctr" sh -c '. /etc/os-release; echo "$PRETTY_NAME"')"
+		[ -z "${build:-}" ] || echo "build: $build"
 	} >"$out/$dir/$machine/INFO"
 	if [ -z "${SDO_OUT:-}" ]; then
 		# The last comment block lists the calls of the running kernel that

@@ -28,8 +28,30 @@ Releases, as the patch release of the distro build the oracle runs:
 The tables follow the patch release, not the .0 tag: stable releases move
 groups (v252.39 lists calls v252 did not) and the behaviour (from v256.17 a
 service keeps write out of its filter). Ubuntu 26.04 ships systemd 259, not
-258. RHEL 9 and clones ship 252 with downstream backports of their own, so
-they are no oracle for the pinned 252 table.
+258.
+
+RHEL 9 and 10 and their clones ship systemd 252 and 257 with downstream
+backports, so their groups differ from the upstream tables above. They have
+tables of their own, selected by `SystemdOptions.Build`:
+
+| Release | Build | Package | Oracle distro |
+|---|---|---|---|
+| 252 | el9 | 252-79.el9_9.1 | AlmaLinux 9 |
+| 257 | el10 | 257-33.el10 | AlmaLinux 10 |
+
+These tables come from the `systemd-analyze syscall-filter` output that the
+oracle committed for the row (`v252-almalinux9`, `v257-almalinux10`), not from
+systemd sources. `mksystemd -builds` reads the listing of both machines, fails
+unless they are the same file and have the SHA-256 pinned in
+`internal/mksystemd/builds.go`, and writes `zsystemd_builds.go` without network
+access. The row names its build in the last column of `oracle/releases.tsv`
+and in the `build:` line of `INFO`; the oracle tests read it from there.
+
+The listing was also compared on x86_64 with Rocky Linux, Oracle Linux, CentOS
+Stream and Red Hat UBI, release 9 (252-78.el9 to 252-79.el9_9.1) and release 10
+(257-33.el10 to 257-41.el10): all five give the same groups per release. The
+filter dumps of Oracle Linux and Rocky Linux 9 and 10 on x86_64 are byte for
+byte those of AlmaLinux; only AlmaLinux's are committed.
 
 The other directories here are the oracle: what each distro's own systemd
 installs. `oracle/gen.sh` produces them (see its header); `INFO` in each names

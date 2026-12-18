@@ -301,6 +301,11 @@ with the seccomp directives beyond what they say: which calls it adds or
 exempts and how an allow list treats calls it does not list. Read it when you
 write `SystemCallFilter=` lines yourself.
 
+RHEL 9 and 10 and their clones ship systemd 252 and 257 with group tables that
+differ from the upstream releases. Set `SystemdOptions.Build` to `"el9"` or
+`"el10"` for those hosts; `seccomp.SystemdBuilds` lists the builds of a
+release.
+
 ### Stability
 
 The module is at v0 and its API can change between releases. Pin a version in

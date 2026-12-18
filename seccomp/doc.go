@@ -122,7 +122,10 @@
 // internal/mksystemd, as lists of names, and are checked against what each
 // distro's own systemd installs: testdata/systemd holds the filters it loaded
 // for fixture units, dumped with PTRACE_SECCOMP_GET_FILTER, and its
-// systemd-analyze syscall-filter output.
+// systemd-analyze syscall-filter output. RHEL 9 and 10 and their clones ship
+// systemd 252 and 257 with groups of their own: SystemdOptions.Build selects
+// the "el9" and "el10" tables (SystemdBuilds), which come from the
+// systemd-analyze output of those builds.
 //
 // # Architectures and system calls
 //

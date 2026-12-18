@@ -46,6 +46,13 @@ func sdRows(t testing.TB) []sdRow {
 			continue
 		}
 
+		// A row with a build (fifth column) is for a distribution whose
+		// tables differ from the release's; the compiler has no option
+		// for a build, so it has no drop-ins here.
+		if len(fields) > 4 && fields[4] != "" {
+			continue
+		}
+
 		n, err := strconv.Atoi(fields[1])
 		if err != nil {
 			t.Fatal(err)

@@ -30,6 +30,10 @@ func FuzzSystemdDirectives(f *testing.F) {
 			Groups:  flags&1 != 0,
 		}
 
+		if b := SystemdBuilds(opts.Release); flags&8 != 0 && len(b) > 0 {
+			opts.Build = b[0]
+		}
+
 		if flags&2 != 0 {
 			opts.Native = ArchAARCH64
 		}
@@ -83,6 +87,10 @@ func FuzzSystemdPolicy(f *testing.F) {
 			Release: rels[int(relIdx)%len(rels)],
 			Groups:  flags&1 != 0,
 			Lossy:   flags&4 != 0,
+		}
+
+		if b := SystemdBuilds(opts.Release); flags&8 != 0 && len(b) > 0 {
+			opts.Build = b[0]
 		}
 
 		arches := []Arch{ArchX86_64, ArchX32, ArchI386}

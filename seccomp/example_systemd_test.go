@@ -98,3 +98,23 @@ func ExampleSystemdBehaviorOf() {
 	// 255: log=true kill=true enosys=true known="@known" exempt=[]
 	// 256: log=true kill=true enosys=true known="@known" exempt=[write]
 }
+
+// Build selects a distribution's table of a release: RHEL 9 and its clones
+// run systemd 252 with groups of their own.
+func ExampleSystemdOptions_build() {
+	unit := []byte("[Service]\nSystemCallFilter=@system-service\nSystemCallErrorNumber=EPERM\n")
+
+	for _, build := range []string{"", "el9"} {
+		p, err := seccomp.ParseSystemd(unit, seccomp.SystemdOptions{Release: 252, Build: build})
+		if err != nil {
+			log.Fatal(err)
+		}
+
+		nr, _ := seccomp.ArchX86_64.Syscall("futex_waitv")
+		fmt.Printf("build %q: futex_waitv %v\n", build, p.Evaluate(seccomp.ArchX86_64, &seccomp.Data{NR: nr, Arch: seccomp.ArchX86_64.AuditArch()}))
+	}
+
+	// Output:
+	// build "": futex_waitv ALLOW
+	// build "el9": futex_waitv ERRNO(1)
+}

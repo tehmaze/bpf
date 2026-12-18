@@ -1,0 +1,8 @@
+release: 257
+base: almalinux:10@sha256:ccf217024b3d5e268cc208d1edb384a1edee6359370cf6ea1ecbc42254e57375
+machine: aarch64
+kernel: 7.0.14-linuxkit
+systemd: systemd 257 (257-33.el10.alma.2-g4ce6d3a)
+libseccomp: libseccomp-2.5.6-1.el10.aarch64
+os: AlmaLinux 10.3 (Mauve Lion)
+build: el10

@@ -473,7 +473,7 @@ func TestEquivalentSystemd(t *testing.T) {
 				continue
 			}
 			conf, _ := readUnit(t, unit)
-			p, err := ParseSystemd([]byte(conf), SystemdOptions{Release: o.release, Native: o.native, Kernel: o.kernel})
+			p, err := ParseSystemd([]byte(conf), SystemdOptions{Release: o.release, Build: o.build, Native: o.native, Kernel: o.kernel})
 			if err != nil {
 				t.Fatal(err)
 			}

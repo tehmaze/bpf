@@ -153,7 +153,7 @@ type sdModel struct {
 // MemoryDenyWriteExecute= and so on) are not read. Kill-process needs
 // libseccomp 2.4 and a 4.14 kernel; older ones kill the thread.
 func (d *SystemdDirectives) Policy(opts SystemdOptions) (*Policy, error) {
-	rel, err := sdLookup(opts.Release)
+	rel, err := sdLookup(opts.Release, opts.Build)
 	if err != nil {
 		return nil, err
 	}
@@ -169,6 +169,7 @@ func (d *SystemdDirectives) Policy(opts SystemdOptions) (*Policy, error) {
 	}
 
 	opts.Release = rel.number
+	opts.Build = rel.build
 	m := &sdModel{rel: rel, w: &sdWarner{opts: opts}, errno: sdErrKill, archs: map[string]bool{}}
 
 	m.apply(d)

@@ -71,7 +71,17 @@ func main() {
 	cache := flag.String("cache", "", "directory for fetched sources (default: bpf-mksystemd under the user cache directory)")
 	out := flag.String("o", "zsystemd.go", "output file")
 	printSums := flag.Bool("print-sums", false, "print the SHA-256 of every source instead of failing on a mismatch")
+	builds := flag.Bool("builds", false, "write the tables of the distribution builds from the committed systemd-analyze listings (offline) instead of the upstream ones")
+	testdata := flag.String("testdata", filepath.Join("testdata", "systemd"), "directory of the oracle goldens, for -builds")
 	flag.Parse()
+
+	if *builds {
+		if err := writeBuilds(*testdata, *out, *printSums); err != nil {
+			fatal(err)
+		}
+
+		return
+	}
 
 	if *cache == "" {
 		dir, err := os.UserCacheDir()

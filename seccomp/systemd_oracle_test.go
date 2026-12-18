@@ -22,6 +22,7 @@ import (
 type sdOracle struct {
 	dir     string
 	release int
+	build   string
 	machine string
 	native  Arch
 	kernel  bpf.KernelVersion
@@ -119,6 +120,7 @@ func loadSystemdOracles(t testing.TB) []sdOracle {
 
 			o := sdOracle{dir: d, machine: machine, native: native, info: info}
 			o.release, _ = strconv.Atoi(info["release"])
+			o.build = info["build"]
 			o.kernel = sdOracleKernels[filepath.Base(d)]
 
 			out = append(out, o)
@@ -389,6 +391,7 @@ func TestSystemdOracle(t *testing.T) {
 
 					p, err := ParseSystemd([]byte(conf), SystemdOptions{
 						Release: o.release,
+						Build:   o.build,
 						Native:  o.native,
 						Kernel:  o.kernel,
 						Warn:    func(line int, msg string) { warnings = append(warnings, fmt.Sprintf("%d: %s", line, msg)) },
@@ -517,7 +520,7 @@ func TestSystemdGroupsOracle(t *testing.T) {
 
 			analyze := parseAnalyze(t, path)
 
-			rel, err := sdLookup(o.release)
+			rel, err := sdLookup(o.release, o.build)
 			if err != nil {
 				t.Fatal(err)
 			}

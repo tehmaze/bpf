@@ -19,6 +19,14 @@ type SystemdOptions struct {
 	// an error rather than a guess.
 	Release int
 
+	// Build selects a distribution's build of Release whose group tables
+	// differ from the upstream stable release: "el9" (RHEL 9 and clones,
+	// systemd 252) or "el10" (RHEL 10 and clones, systemd 257). The empty
+	// string is the upstream release. With Release 0 and a Build, the
+	// release is the newest that has the build. A build the release does not
+	// have is an error wrapping [ErrSystemdBuild]; see [SystemdBuilds].
+	Build string
+
 	// Native is the architecture of the machine the unit runs on. It
 	// decides which architectures systemd installs a filter for (x86_64:
 	// x86, x32 and x86_64; aarch64: arm and aarch64) and what

@@ -9,6 +9,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `seccomp`: `SystemdOptions.Build` selects the group tables of a distribution
+  build of systemd, `el9` (RHEL 9 and clones) or `el10` (RHEL 10 and clones).
+  `SystemdBuilds` lists the builds of a release.
 - `seccomp`: `Policy.Evaluator` prepares a policy for allocation-free repeated
   evaluation. `Evaluator.Evaluate` returns a `Decision` that names the rule,
   default, bad-architecture or unknown-syscall answer that decided the call.

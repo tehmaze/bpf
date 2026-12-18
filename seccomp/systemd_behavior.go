@@ -79,7 +79,14 @@ type SystemdBehavior struct {
 // Release 0 means the newest pinned one. A release without a group table
 // is an error wrapping [ErrSystemdRelease], as for [SystemdGroups].
 func SystemdBehaviorOf(release int) (SystemdBehavior, error) {
-	r, err := sdLookup(release)
+	return systemdBuildBehaviorOf(release, "")
+}
+
+// systemdBuildBehaviorOf is [SystemdBehaviorOf] for a build of the release,
+// see [SystemdBuilds]; build "" is the upstream release. Release 0 with a
+// build means the newest release that has the build.
+func systemdBuildBehaviorOf(release int, build string) (SystemdBehavior, error) {
+	r, err := sdLookup(release, build)
 	if err != nil {
 		return SystemdBehavior{}, err
 	}
@@ -93,7 +100,7 @@ func SystemdBehaviorOf(release int) (SystemdBehavior, error) {
 
 // sdBehavior is the one place where the release numbers that change the
 // rules are written down.
-func sdBehavior(release int) SystemdBehavior {
+func sdBehavior(release int, build string) SystemdBehavior {
 	b := SystemdBehavior{
 		Release:       release,
 		DefaultGroups: []string{"@default"},

@@ -7,6 +7,10 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The module needs Go 1.26 or later, down from 1.27.3.
+
 ## [0.1.0] - 2026-12-18
 
 ### Added

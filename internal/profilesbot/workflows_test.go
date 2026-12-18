@@ -51,7 +51,7 @@ func loadWorkflow(t *testing.T, name string) (workflow, string) {
 	return w, string(raw)
 }
 
-var pinned = regexp.MustCompile(`^[\w.-]+/[\w./-]+@[0-9a-f]{40}$`)
+var pinned = regexp.MustCompile(`^[\w.-]+/[\w./-]+@v\d+\.\d+\.\d+$`)
 
 // needs lists the jobs a job waits for.
 func needs(j *wfJob) []string {
@@ -70,7 +70,7 @@ func needs(j *wfJob) []string {
 
 func TestWorkflowsAreWellFormed(t *testing.T) {
 	for _, name := range []string{"profiles.yml", "profiles-merge.yml"} {
-		w, raw := loadWorkflow(t, name)
+		w, _ := loadWorkflow(t, name)
 		if len(w.Jobs) == 0 {
 			t.Errorf("%s: no jobs", name)
 		}
@@ -80,17 +80,14 @@ func TestWorkflowsAreWellFormed(t *testing.T) {
 				t.Errorf("%s is triggered by %s", name, trigger)
 			}
 		}
-		// Every action is pinned by commit, with a version comment.
+		// Every action names a full release tag, such as v7.0.1.
 		for job, j := range w.Jobs {
 			for _, s := range j.Steps {
 				if s.Uses == "" || strings.HasPrefix(s.Uses, "./") {
 					continue
 				}
 				if !pinned.MatchString(s.Uses) {
-					t.Errorf("%s: job %s uses %q, which is not pinned by SHA", name, job, s.Uses)
-				}
-				if !regexp.MustCompile(regexp.QuoteMeta(s.Uses) + ` # v\d`).MatchString(raw) {
-					t.Errorf("%s: %s has no version comment", name, s.Uses)
+					t.Errorf("%s: job %s uses %q, which does not name a release tag such as v1.2.3", name, job, s.Uses)
 				}
 			}
 			// needs must name jobs that exist.

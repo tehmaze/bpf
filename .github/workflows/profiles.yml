@@ -52,7 +52,7 @@ jobs:
       profiles: ${{ steps.changed.outputs.profiles }}
       first: ${{ steps.first.outputs.first }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
@@ -62,7 +62,7 @@ jobs:
           cp internal/distro/kernels.txt build/kernels.old
       # The package indexes are large; a cache of earlier downloads saves
       # most of them (every download is checked against its hash anyway).
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/cache@v6.1.0
         with:
           path: ~/.cache/bpf-loadcheck
           key: resolve-${{ github.run_id }}
@@ -93,7 +93,7 @@ jobs:
         env:
           PROFILES: ${{ steps.changed.outputs.profiles }}
         run: echo "first=$(echo "$PROFILES" | jq -r '.[0] // ""')" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: manifest
           path: |
@@ -114,11 +114,11 @@ jobs:
       matrix:
         profile: ${{ fromJSON(needs.resolve.outputs.profiles) }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: manifest
           path: build/manifest
@@ -148,7 +148,7 @@ jobs:
         run: |
           sum=$(grep -F -- "$PROFILE " internal/distro/kernels.txt | sha256sum | cut -c1-16)
           echo "sum=$sum" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/cache@v6.1.0
         with:
           path: ~/.cache/bpf-loadcheck
           key: distro-${{ matrix.profile }}-${{ steps.key.outputs.sum }}
@@ -184,7 +184,7 @@ jobs:
         env:
           PROFILE: ${{ matrix.profile }}
         run: echo "name=profile-${PROFILE//\//-}" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: ${{ steps.name.outputs.name }}
           path: build/out
@@ -192,7 +192,7 @@ jobs:
           retention-days: 7
       - name: Keep the console log
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: probe-log-${{ steps.name.outputs.name }}
           path: build/work
@@ -206,7 +206,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
@@ -215,11 +215,11 @@ jobs:
           mkdir -p build/old
           cp -r features/profiles build/old/profiles
           cp -r features/testdata/crosscheck build/old/crosscheck
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: manifest
           path: build/manifest
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           pattern: profile-*
           merge-multiple: true
@@ -264,7 +264,7 @@ jobs:
           cp features/testdata/backports.txt features/testdata/profile_exceptions.txt build/refresh/features/testdata/
           cp docs/profiles.md build/refresh/docs/
           cp build/manifest/build/refresh.log build/refresh/refresh.log
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: refresh
           path: build/refresh
@@ -281,14 +281,14 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
           cache: false
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@v3.4.0
         id: app
         with:
           app-id: ${{ vars.PROFILES_APP_ID }}
@@ -297,7 +297,7 @@ jobs:
           permission-pull-requests: write
       - name: Build the decision helper
         run: go build -o build/profiles-bot ./internal/profilesbot/cmd/profiles-bot
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         if: needs.verify.result == 'success'
         with:
           name: refresh

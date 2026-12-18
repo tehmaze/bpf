@@ -58,7 +58,7 @@ jobs:
       tags: ${{ steps.tags.outputs.tags }}
       added: ${{ steps.pins.outputs.added }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
@@ -74,7 +74,7 @@ jobs:
       # The sources of a tag never change, so the cache only grows; the key
       # follows the tag list.
       - name: Cache the Linux sources
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache@v6.1.0
         with:
           path: ~/.cache/since-sources
           key: since-sources-${{ hashFiles('internal/since/testdata/tags.txt') }}
@@ -136,7 +136,7 @@ jobs:
       - name: Keep the tables and pins
         if: steps.what.outputs.changed == 'true'
         run: tar -cf build/tables.tar internal/since internal/vmrun/kernels.txt internal/distro/kernels.txt
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         if: steps.what.outputs.changed == 'true'
         with:
           name: tables
@@ -154,11 +154,11 @@ jobs:
       matrix:
         profile: ${{ fromJSON(needs.refresh.outputs.profiles) }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: tables
           path: build
@@ -182,7 +182,7 @@ jobs:
           for _ in $(seq 1 20); do [ -w /dev/kvm ] && break; sleep 0.5; done
           [ -w /dev/kvm ] || sudo chmod 0666 /dev/kvm
           test -w /dev/kvm
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/cache@v6.1.0
         with:
           path: ~/.cache/bpf-loadcheck
           key: since-probe-${{ matrix.profile }}-${{ hashFiles('internal/distro/kernels.txt', 'internal/vmrun/kernels.txt') }}
@@ -209,7 +209,7 @@ jobs:
         env:
           PROFILE: ${{ matrix.profile }}
         run: echo "name=since-profile-${PROFILE//\//-}" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: ${{ steps.name.outputs.name }}
           path: build/out
@@ -217,7 +217,7 @@ jobs:
           retention-days: 7
       - name: Keep the console log
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: probe-log-${{ steps.name.outputs.name }}
           path: build/work
@@ -230,7 +230,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
@@ -238,11 +238,11 @@ jobs:
         run: |
           mkdir -p build/old
           cp -r features/profiles build/old/profiles
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: tables
           path: build
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           pattern: since-profile-*
           merge-multiple: true
@@ -303,7 +303,7 @@ jobs:
           git diff --cached --name-only --diff-filter=d > build/refresh/files.txt
           tar -cf build/refresh/files.tar -T build/refresh/files.txt
           git diff --cached --name-only --diff-filter=D > build/refresh/removed.txt
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: refresh
           path: build/refresh
@@ -320,10 +320,10 @@ jobs:
       contents: read
       actions: write # dispatch loadcheck.yml
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@v3.4.0
         id: app
         with:
           app-id: ${{ vars.PROFILES_APP_ID }}
@@ -338,7 +338,7 @@ jobs:
           head=chore/since-refresh
           if [ "$BASE" != main ]; then head="$head-$(echo "$BASE" | tr '/' '-')"; fi
           echo "head=$head" >> "$GITHUB_OUTPUT"
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         if: needs.refresh.outputs.changed == 'true'
         with:
           name: refresh

@@ -14,7 +14,7 @@ runs:
     # The cache holds GOMODCACHE (module downloads, including that toolchain)
     # and GOCACHE (build cache), keyed on the runner OS, the Go version and
     # the hash of go.sum, tools/go.sum and the go.sum of the schema test module.
-    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+    - uses: actions/setup-go@v7.1.0
       with:
         go-version-file: go.mod
         cache: true

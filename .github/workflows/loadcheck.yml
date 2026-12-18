@@ -36,10 +36,10 @@ jobs:
     outputs:
       kernels: ${{ steps.kernels.outputs.kernels }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
           cache: true
@@ -55,7 +55,7 @@ jobs:
       # commit, so the whole directory is cached. The key covers everything the
       # build depends on; the compile itself always reruns.
       - name: Cache the selftest build
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache@v6.1.0
         with:
           path: ~/.cache/bpf-selftests
           key: selftests-${{ hashFiles('internal/selftests/build.sh', 'internal/selftests/Dockerfile', 'internal/vmrun/kernels.txt') }}
@@ -88,7 +88,7 @@ jobs:
           fi
           echo "kernels=$list" >> "$GITHUB_OUTPUT"
           echo "kernels: $list"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: loadcheck-bin
           path: |
@@ -99,14 +99,14 @@ jobs:
           retention-days: 1
       # The objects are GPL-2.0 build artifacts: short retention, never
       # published anywhere but this run.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         if: steps.corpus.outcome == 'success'
         with:
           name: selftests-corpus
           path: build/selftests/
           if-no-files-found: error
           retention-days: 1
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         if: steps.corpus.outcome == 'success'
         with:
           name: selftests-corpus-test
@@ -127,16 +127,16 @@ jobs:
       matrix:
         kernel: ${{ fromJSON(needs.build.outputs.kernels) }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: loadcheck-bin
           path: build
       - name: Download the selftest corpus
         continue-on-error: true
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        uses: actions/download-artifact@v8.0.2
         with:
           name: selftests-corpus
           path: build/selftests
@@ -185,7 +185,7 @@ jobs:
       # The cache key holds kernels.txt's hash: re-pinning invalidates it, and
       # the pinned digest is verified on download either way.
       - name: Cache kernel image
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache@v6.1.0
         with:
           path: ~/.cache/bpf-loadcheck
           key: kernel-${{ matrix.kernel }}-${{ hashFiles('internal/vmrun/kernels.txt') }}
@@ -211,7 +211,7 @@ jobs:
           ACCEL: ${{ steps.kvm.outputs.accel }}
       - name: Upload results
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: loadcheck-${{ matrix.kernel }}
           path: results/
@@ -223,10 +223,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
           cache: true
@@ -244,11 +244,11 @@ jobs:
     if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: loadcheck-bin
           path: build
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           pattern: loadcheck-[0-9]*
           merge-multiple: true
@@ -261,7 +261,7 @@ jobs:
           status=${PIPESTATUS[0]}
           build/bpf-loadcheck matrix -results results -format markdown -fail-disagreements=false -fail-tests=false >> "$GITHUB_STEP_SUMMARY"
           exit $status
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: loadcheck-matrix

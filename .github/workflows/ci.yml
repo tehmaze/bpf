@@ -9,6 +9,7 @@ name: ci
 #                        ├─▶ test-32bit
 #                        ├─▶ coverage
 #                        ├─▶ schema
+#                        ├─▶ modsize
 #                        ├─▶ loadcheck-host
 #                        ├─▶ builtin-tests (only when a builtin changed)
 #                        └─▶ docs (only when the site or its examples changed)
@@ -162,6 +163,18 @@ jobs:
       - uses: ./.github/actions/setup
       - run: make schema-test
 
+  modsize:
+    # The module zip must not grow back: test data lives in nested modules.
+    needs: build
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: make modsize
+
   loadcheck-host:
     # The loadcheck tests against the runner's own kernel, as root. The
     # weekly loadcheck workflow covers the other kernels.
@@ -310,7 +323,7 @@ jobs:
   ci-ok:
     # One status to require in branch protection. Runs even when something
     # failed, and fails unless every job it needs succeeded.
-    needs: [build, go-minimum, cross, lint, vuln, test, test-32bit, coverage, schema, loadcheck-host, builtin-tests, docs]
+    needs: [build, go-minimum, cross, lint, vuln, test, test-32bit, coverage, schema, modsize, loadcheck-host, builtin-tests, docs]
     if: always() && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:

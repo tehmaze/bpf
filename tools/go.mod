@@ -15,11 +15,11 @@ require (
 	github.com/klauspost/compress v1.21.0
 	github.com/tehmaze/bpf v0.0.0
 	github.com/ulikunitz/xz v0.5.18
+	golang.org/x/mod v0.44.0
 )
 
 require (
 	github.com/aclements/go-moremath v0.0.0-20210112150236-f10218a38794 // indirect
-	golang.org/x/mod v0.44.0 // indirect
 	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/perf v0.0.0-20261209194708-331cfee220ce // indirect
 	golang.org/x/sync v0.25.0 // indirect

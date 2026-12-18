@@ -4,11 +4,11 @@
 COVER_FLOOR ?= 90.0
 FUZZTIME    ?= 30s
 
-.PHONY: ci docs-version release-check dist deps deps-check build vet lint test cover cover-check loadcheck-host test-32bit cross vuln fuzz fixtures bench schema-test grouptests \
+.PHONY: ci docs-version release-check dist deps deps-check build vet lint test cover cover-check loadcheck-host test-32bit cross vuln fuzz fixtures bench schema-test modsize grouptests \
 	loadcheck loadcheck-matrix loadcheck-refresh loadcheck-clean corpus corpus-test \
 	profiles profiles-refresh profiles-docs docs docs-serve
 
-ci: build vet deps-check lint test cover-check test-32bit cross vuln schema-test
+ci: build vet deps-check lint test cover-check test-32bit cross vuln schema-test modsize
 
 deps:
 	go version # switches to go.mod's toolchain line first, if needed
@@ -86,6 +86,14 @@ coverage.out:
 # dependency.
 schema-test:
 	cd seccomp/policy/schematest && go test $(TESTFLAGS) -shuffle=on ./...
+
+# modsize builds the module zip the proxy would serve for HEAD and fails when
+# it is larger than MODSIZE_MAX megabytes. Test data lives in nested modules
+# (directories with a go.mod file), which the zip leaves out. In a git worktree
+# add MODSIZE_FLAGS=-dir.
+MODSIZE_MAX ?= 2.5
+modsize:
+	go run -C tools ./cmd/modsize -max $(MODSIZE_MAX) $(MODSIZE_FLAGS) ..
 
 # The real-command tests of the built-in groups and baselines: containers and
 # systemd containers with ordinary seccomp profiles (see

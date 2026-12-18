@@ -9,6 +9,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `seccomp`: `EquivalentStack` compares two stacks of filters, as the kernel
+  runs them, and returns an input on which they differ.
 - `seccomp`: `DecompilePaths` and `DecompileMemory` bound the paths and the
   symbolic state `Decompile` and `Equivalent` hold, next to `DecompileBudget`;
   a filter that exceeds one fails with `ErrDecompileBudget` that names it.

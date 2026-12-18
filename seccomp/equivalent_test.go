@@ -511,8 +511,14 @@ func TestEquivalentWitnessSearch(t *testing.T) {
 	// Excluding every value leaves nothing.
 	e := newWC()
 	e.requireNe(0x80000000, 0)
-	e.requireNe(0x80000000, 0x80000000)
-	if _, ok, err := e.pick(); ok || err != nil {
-		t.Fatalf("empty set: %v %v", ok, err)
+	if e.requireNe(0x80000000, 0x80000000) {
+		t.Fatal("excluding both values of a bit left a value")
+	}
+	// Several bits whose exclusions leave nothing between them.
+	g := newWC()
+	g.requireNe(0xa, 0)
+	g.requireNe(0x8, 0x8)
+	if g.requireNe(0x2, 0x2) {
+		t.Fatal("excluding both values of two bits left a value")
 	}
 }

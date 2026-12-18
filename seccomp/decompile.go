@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"math/bits"
 	"slices"
 	"unsafe"
 
@@ -73,7 +74,7 @@ func DecompileByteOrder(order binary.ByteOrder) DecompileOption {
 // 15,890 steps. The cost of that comparison grows with the square of the
 // number of rules: a list of 2000 numbered rules (4096 instructions, the
 // most the kernel takes) compared with itself costs about 2 million steps,
-// half a second. The default leaves room for that, twice over.
+// 30 ms. The default leaves room for that, twice over.
 func DecompileBudget(n int) DecompileOption {
 	return func(c *decompileConfig) { c.budget = n }
 }
@@ -296,6 +297,46 @@ func (w *wcons) normalize() bool {
 	}
 }
 
+// decides reports whether the constraints settle the test (word&m op c) and,
+// if so, its outcome. It answers only where applyCond would accept the test,
+// so it never makes the engine model more programs.
+func (w *wcons) decides(m uint32, op uint16, c uint32) (taken, ok bool) {
+	full := m == max32
+	switch {
+	case w.lo == w.hi && (full || op == bJEQ || op == bJSET):
+		v := w.lo & m
+		switch op {
+		case bJEQ:
+			return v == c, true
+		case bJSET:
+			return v&c != 0, true
+		case bJGT:
+			return v > c, true
+		case bJGE:
+			return v >= c, true
+		}
+	case w.km&m == m && (op == bJEQ || op == bJSET):
+		v := w.kv & m
+		if op == bJEQ {
+			return v == c, true
+		}
+		return v&c != 0, true
+	case op == bJEQ && (w.kv^c)&w.km&m != 0:
+		return false, true
+	case op == bJEQ && full && (c < w.lo || c > w.hi):
+		return false, true
+	case op == bJGT && full && w.lo > c:
+		return true, true
+	case op == bJGT && full && w.hi <= c:
+		return false, true
+	case op == bJGE && full && w.lo >= c:
+		return true, true
+	case op == bJGE && full && w.hi < c:
+		return false, true
+	}
+	return false, false
+}
+
 // requireEq constrains word&m == c.
 func (w *wcons) requireEq(m, c uint32) bool {
 	if c&^m != 0 || (w.kv^c)&w.km&m != 0 {
@@ -306,6 +347,37 @@ func (w *wcons) requireEq(m, c uint32) bool {
 	return w.normalize()
 }
 
+// coversMask reports whether the exclusions with the mask m between them rule
+// out every value the masked bits can take, which leaves no value at all.
+func (w *wcons) coversMask(m uint32) bool {
+	var seen [256]uint32 // values of m, packed into the low bits
+	n := 0
+	for x := w.nots; x != nil; x = x.next {
+		if x.m != m {
+			continue
+		}
+		k := pext8(x.v, m)
+		if seen[k>>5]&(1<<(k&31)) == 0 {
+			seen[k>>5] |= 1 << (k & 31)
+			n++
+		}
+	}
+	return n == 1<<bits.OnesCount32(m)
+}
+
+// pext8 packs the bits of v selected by m into the low bits of the result.
+func pext8(v, m uint32) uint32 {
+	var r uint32
+	for i := 0; m != 0; i++ {
+		low := m & -m
+		if v&low != 0 {
+			r |= 1 << i
+		}
+		m &^= low
+	}
+	return r
+}
+
 // requireNe constrains word&m != c.
 func (w *wcons) requireNe(m, c uint32) bool {
 	if c&^m != 0 {
@@ -314,7 +386,15 @@ func (w *wcons) requireNe(m, c uint32) bool {
 	if m&w.km == m && w.kv&m == c {
 		return false
 	}
+	if bits.OnesCount32(m) == 1 {
+		// One bit differs from c: it takes the other value. Known bits
+		// meet the exclusions of other bits at once.
+		return w.requireEq(m, m^c)
+	}
 	w.nots = &notNode{m: m, v: c, next: w.nots}
+	if m != max32 && bits.OnesCount32(m) <= 8 && w.coversMask(m) {
+		return false
+	}
 	if m == max32 && (c == w.lo || c == w.hi) || w.lo == w.hi && w.lo&m == c {
 		return w.normalize()
 	}
@@ -489,6 +569,18 @@ func (e *explorer) run(st dstate) error {
 			rhs := constVal(ins.K)
 			if ins.Op&bSrcX != 0 {
 				rhs = st.x
+			}
+			if e.product && st.a.kind == dWord && rhs.kind == dConst {
+				// A test the constraints already decide forks nothing and
+				// adds no exclusion.
+				if r, ok := st.words[st.a.w].decides(st.a.m, ins.Op&bOpEq, rhs.c); ok {
+					if r {
+						st.pc += int(ins.Jt)
+					} else {
+						st.pc += int(ins.Jf)
+					}
+					continue
+				}
 			}
 			t, f, err := e.cond(pc, ins.Op&bOpEq, st.a, rhs, st)
 			if err != nil {

@@ -13,8 +13,8 @@ import (
 // programs that behave in a way a [Policy] cannot express: arbitrary ALU on
 // arguments, ordering comparisons on masked values, tests on the instruction
 // pointer, behaviour that differs between architectures for the same syscall
-// name, and so on. The errors are [*DecompileError] values, which name the program counter
-// where there is one, and the reason.
+// name, and so on. The errors are [*DecompileError] values, which name the
+// program counter where there is one, and the reason.
 var ErrNotRepresentable = errors.New("seccomp: program is not representable as a policy")
 
 // DecompileError is the error for a program that [Decompile] or [Equivalent]

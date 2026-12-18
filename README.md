@@ -24,6 +24,10 @@ Go 1.26 or later. The dependencies are `golang.org/x/net`, `golang.org/x/sys`
 (package `loadcheck` and its VM tooling) and `go.yaml.in/yaml/v3` (package
 `seccomp/yamlprofile` and `seccomp/policy`).
 
+The module is in development: every v0 release can change the API, and
+[CHANGELOG.md](CHANGELOG.md) lists what changed. The API becomes stable with
+v1.
+
 ## Classic BPF
 
 Accept IPv4 TCP packets to port 80, drop the rest:

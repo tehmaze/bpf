@@ -194,21 +194,29 @@ func (p *Policy) Compile() ([]cbpf.RawInstruction, error) {
 // [ArchI386] are rejected unless [CompileOptions.Multiplexed] says
 // otherwise.
 func (p *Policy) CompileWith(opts CompileOptions) ([]cbpf.RawInstruction, error) {
+	prog, _, _, err := p.compileWith(opts)
+	return prog, err
+}
+
+// compileWith is [Policy.CompileWith] that also returns the policy as
+// compiled, with its actions adapted to opts.Kernel (see forTarget), and the
+// layout of the program.
+func (p *Policy) compileWith(opts CompileOptions) ([]cbpf.RawInstruction, *Policy, Layout, error) {
 	if err := p.Validate(); err != nil {
-		return nil, err
+		return nil, nil, 0, err
 	}
 	if err := opts.validateKernelOptions(); err != nil {
-		return nil, err
+		return nil, nil, 0, err
 	}
 	if err := p.checkMultiplexed(opts); err != nil {
-		return nil, err
+		return nil, nil, 0, err
 	}
 	if err := p.checkResolved(opts); err != nil {
-		return nil, err
+		return nil, nil, 0, err
 	}
 	p, err := p.forTarget(opts)
 	if err != nil {
-		return nil, err
+		return nil, nil, 0, err
 	}
 	order := opts.ByteOrder
 	if order == nil {
@@ -221,10 +229,10 @@ func (p *Policy) CompileWith(opts CompileOptions) ([]cbpf.RawInstruction, error)
 	case 0x01020304:
 		lo, hi = 20, 16
 	default:
-		return nil, fmt.Errorf("seccomp: unsupported byte order %v", order)
+		return nil, nil, 0, fmt.Errorf("seccomp: unsupported byte order %v", order)
 	}
 	if opts.Layout > LayoutCompact {
-		return nil, fmt.Errorf("seccomp: unknown layout %d", opts.Layout)
+		return nil, nil, 0, fmt.Errorf("seccomp: unknown layout %d", opts.Layout)
 	}
 	layout := opts.Layout
 	for {
@@ -244,7 +252,7 @@ func (p *Policy) CompileWith(opts CompileOptions) ([]cbpf.RawInstruction, error)
 			layout = LayoutCompact
 			continue
 		}
-		return prog, err
+		return prog, p, layout, err
 	}
 }
 

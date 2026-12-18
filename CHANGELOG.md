@@ -27,6 +27,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   unknown syscall name into an `UnresolvedSyscallError`.
 - `seccomp`: `SystemdBehaviorOf` returns what each pinned systemd release does
   with the seccomp directives as data.
+- `seccomp`: `Policy.CompileReport` returns the compiled program with a
+  `Report` of the layout, skipped, duplicate and shadowed rules, rules the
+  unknown-syscall stub overrides, and the number ranges answered as unknown.
 
 ## [0.2.0] - 2026-12-18
 

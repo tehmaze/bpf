@@ -43,11 +43,18 @@
 // order, the target kernel with the fallback for actions it lacks, and the
 // handling of system calls newer than the policy, the [Layout] of the
 // syscall number search, and whether to skip the optimizer that makes the
-// program smaller without changing its verdicts. [Policy.Evaluate] and
-// [Policy.EvaluateWith] are a pure-Go reference interpreter that gives the
-// verdict of the compiled filter without building it. [Decompile] goes the
-// other way and recovers a policy that behaves like a given program; it
-// fails with [ErrNotRepresentable] for programs a policy cannot express.
+// program smaller without changing its verdicts. [Policy.CompileReport]
+// compiles the same way and also returns a [Report] of the layout used, the
+// rules that were skipped, duplicate or shadowed, and the number ranges
+// answered as unknown. [Policy.Evaluate] and [Policy.EvaluateWith] are a
+// pure-Go reference interpreter that gives the verdict of the compiled
+// filter without building it. [Policy.Evaluator] prepares a policy for
+// repeated evaluation without allocation and names the rule that decided
+// each call. [Decompile] goes the other way and recovers a policy that
+// behaves like a given program; it fails with [ErrNotRepresentable] for
+// programs a policy cannot express. [Equivalent] decides whether two
+// programs return the same verdict for every input and returns an input
+// that tells them apart when they do not.
 //
 // Two traps deserve care. The kernel ignores the upper 32 bits of an int
 // argument but a filter sees them, so a deny rule on such an argument needs

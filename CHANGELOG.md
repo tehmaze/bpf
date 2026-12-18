@@ -7,6 +7,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-18
+
 ### Added
 
 - `cbpf`: classic BPF decoder, encoder, `tcpdump -dd` parser, kernel-compatible

@@ -20,9 +20,8 @@ does.
 go get github.com/tehmaze/bpf
 ```
 
-Go 1.26 or later. The dependencies are `golang.org/x/net`, `golang.org/x/sys`
-(package `loadcheck` and its VM tooling) and `go.yaml.in/yaml/v3` (package
-`seccomp/yamlprofile` and `seccomp/policy`).
+Go 1.26 or later. The dependencies are `golang.org/x/net` and
+`go.yaml.in/yaml/v3` (package `seccomp/yamlprofile` and `seccomp/policy`).
 
 The module is in development: every v0 release can change the API, and
 [CHANGELOG.md](CHANGELOG.md) lists what changed. The API becomes stable with
@@ -116,9 +115,10 @@ interpreter runs the 313 cases of
 [bpf_conformance](https://github.com/Alan-Jowett/bpf_conformance), and C
 programs compiled for BPF must compute what the same code computes natively.
 
-Beyond the unit tests, `bpf-loadcheck` boots Linux 4.19 to 7.3 under qemu and
-loads what the library produces into each kernel, and a separate run counts
-how often `ebpf.Verify` agrees with the kernel's verifier selftests.
+Beyond the unit tests, the repository's test harness boots Linux 4.19 to 7.3
+under qemu and loads what the library produces into each kernel, and a
+separate run counts how often `ebpf.Verify` agrees with the kernel's verifier
+selftests. The harness is not part of the module.
 
 The fixtures are committed, so `go test ./...` needs none of these tools.
 [docs/testing.md](docs/testing.md) has the counts, where each fixture comes

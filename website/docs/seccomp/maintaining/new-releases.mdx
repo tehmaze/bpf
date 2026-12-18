@@ -65,8 +65,8 @@ of the rule then changes with the next release of `bpf-seccomp`.
 
 <CodeBlock language="yaml" title="systemd-pinned.yaml">{Pinned}</CodeBlock>
 
-The pinned releases are 245, 249, 252, 255, 256, 257, 258 and 259. They are the
-patch releases that the tables were read from. A release outside the list is an
+Every release from 245 to 262 has a table, read from the newest patch release
+of each. A release outside that range is an
 error (SP1026), and a drop-in for a release cannot be compiled before a release
 of `bpf-seccomp` carries its table. Distribution builds that backport changes
 to a release, such as the 252 of Red Hat Enterprise Linux 9, have group tables

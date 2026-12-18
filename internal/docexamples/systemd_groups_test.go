@@ -10,7 +10,7 @@ import (
 
 // Example_systemdGroups compares what @system-service means in two pinned
 // releases of systemd. A policy that uses @systemd:system-service without
-// pinning spec.groupVersions.systemd gets the newest of them.
+// pinning spec.groupVersions.systemd gets the newest release (262).
 func Example_systemdGroups() {
 	fmt.Println("pinned releases:", seccomp.SystemdReleases())
 
@@ -39,7 +39,7 @@ func Example_systemdGroups() {
 	}
 
 	// Output:
-	// pinned releases: [245 249 252 255 256 257 258 259]
+	// pinned releases: [245 246 247 248 249 250 251 252 253 254 255 256 257 258 259 260 261 262]
 	// @system-service: 376 calls in 252, 395 in 259
 	// added in a release after 252: file_getattr
 	// added in a release after 252: file_setattr

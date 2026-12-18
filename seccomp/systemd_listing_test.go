@@ -330,7 +330,7 @@ func TestSystemdGroupTableOptions(t *testing.T) {
 	})
 
 	t.Run("unknown release", func(t *testing.T) {
-		_, err := ParseSystemd(nil, SystemdOptions{Release: 253, GroupTable: tab})
+		_, err := ParseSystemd(nil, SystemdOptions{Release: 999, GroupTable: tab})
 		if !errors.Is(err, ErrSystemdRelease) {
 			t.Errorf("err = %v, want ErrSystemdRelease", err)
 		}

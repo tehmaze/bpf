@@ -12,11 +12,12 @@ import (
 // SystemdDirectives conversions.
 type SystemdOptions struct {
 	// Release is the systemd release whose semantics and group tables
-	// apply, one of [SystemdReleases]. 0 means the newest. Releases differ:
-	// SystemCallLog= and the :kill suffix appear in v249, and from v255 an
-	// allow list fails system calls systemd does not know with ENOSYS
-	// whatever the configured error. A release between two pinned ones is
-	// an error rather than a guess.
+	// apply, one of [SystemdReleases]. 0 means the newest release.
+	// Releases differ: SystemCallLog=
+	// appears in v247, the :kill suffix in v248, and from v255 an allow list
+	// fails system calls systemd does not know with ENOSYS whatever the
+	// configured error. A release without a table is an error rather than
+	// a guess.
 	Release int
 
 	// Build selects a distribution's build of Release whose group tables
@@ -195,7 +196,7 @@ func ParseSystemdDirectives(data []byte) (*SystemdDirectives, error) {
 // SystemCallLog=; see [ParseSystemdDirectives]) into a [Policy] that
 // behaves as systemd's filters do: the policy evaluates, compiles and
 // decompiles like the filters the release installs, which the oracle goldens
-// in testdata/systemd show for every pinned release.
+// in testdata/systemd show for every release.
 //
 // The semantics modelled, release by release, are on
 // [SystemdDirectives.Policy].

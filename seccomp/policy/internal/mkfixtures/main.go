@@ -578,7 +578,7 @@ func baselines(out string) error {
 		}
 	}
 
-	// systemd tables: the newest pinned release.
+	// systemd tables: the newest release.
 	sets := map[string]map[string]bool{}
 
 	for _, g := range append(slices.Clone(hardening), "@system-service") {
@@ -709,7 +709,7 @@ func sortedSet(m map[string]bool) []string {
 
 // loadUnits reads units.raw.txt and counts, for each system call, the unit
 // files whose SystemCallFilter= deny list ("~") names it, directly or through
-// a group of the newest pinned systemd release.
+// a group of the newest systemd release.
 func loadUnits(path string) map[string]int {
 	out := map[string]int{}
 

@@ -28,7 +28,7 @@ const (
 // SystemdOptions tunes Compiled.Systemd.
 type SystemdOptions struct {
 	// Release is the systemd release the drop-in is written for. 0 takes
-	// target.systemd of the compiled policy, and the newest pinned release
+	// target.systemd of the compiled policy, and the newest release
 	// when that is unset too.
 	Release int
 
@@ -124,8 +124,13 @@ func (c *Compiled) Systemd(o SystemdOptions) ([]byte, Diagnostics, error) {
 	}
 
 	if rel == 0 {
-		all := seccomp.SystemdReleases()
-		rel = all[len(all)-1]
+		// Release 0 of the seccomp package is the newest one.
+		b, err := seccomp.SystemdBehaviorOf(0)
+		if err != nil {
+			return nil, nil, err
+		}
+
+		rel = b.Release
 	}
 
 	if !slices.Contains(seccomp.SystemdReleases(), rel) {

@@ -6,7 +6,7 @@ spec:
   description: Names a systemd release that has no group table.
   target:
     architectures: [x86_64]
-    systemd: "260"
+    systemd: "244"
   groupVersions:
-    systemd: "250"
+    systemd: "999"
   defaultAction: Allow

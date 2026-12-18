@@ -6,7 +6,7 @@ spec:
   target:
     architectures: [sparc]
     kernel: "4.19"
-    systemd: "250"
+    systemd: "999"
   defaultAction: Allow
   rules:
     - name: no-argerror

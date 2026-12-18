@@ -16,8 +16,8 @@ func TestSystemdBuilds(t *testing.T) {
 		}
 	}
 
-	if got := SystemdBuilds(253); got != nil {
-		t.Errorf("SystemdBuilds(253) = %v, want nil", got)
+	if got := SystemdBuilds(244); got != nil {
+		t.Errorf("SystemdBuilds(244) = %v, want nil", got)
 	}
 }
 
@@ -68,8 +68,8 @@ func TestSystemdBuildErrors(t *testing.T) {
 		{252, "nope", ErrSystemdBuild},
 		{255, "el9", ErrSystemdBuild},
 		{0, "nope", ErrSystemdBuild},
-		{253, "", ErrSystemdRelease},
-		{253, "el9", ErrSystemdRelease},
+		{244, "", ErrSystemdRelease},
+		{244, "el9", ErrSystemdRelease},
 	}
 
 	for _, tt := range tests {

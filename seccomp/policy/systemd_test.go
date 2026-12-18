@@ -890,8 +890,8 @@ func TestSystemdNativeArchitecture(t *testing.T) {
 		t.Errorf("a drop-in for aarch64 says so in its header:\n%s", aarch)
 	}
 
-	if _, _, err := c.Systemd(SystemdOptions{Release: 253}); err == nil {
-		t.Error("release 253 has no table, want an error")
+	if _, _, err := c.Systemd(SystemdOptions{Release: 244}); err == nil {
+		t.Error("release 244 has no table, want an error")
 	}
 }
 

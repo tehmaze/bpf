@@ -2,52 +2,51 @@ package seccomp
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
+	"slices"
+	"strconv"
+	"strings"
 	"testing"
 )
 
 func TestSystemdBehaviorOf(t *testing.T) {
-	v245 := SystemdBehavior{
-		Release:       245,
-		DefaultGroups: []string{"@default"},
-	}
+	// The first release of each change, see sdBehavior.
+	base := SystemdBehavior{DefaultGroups: []string{"@default"}}
 
-	v249 := v245
-	v249.Release = 249
-	v249.SystemCallLog = true
-	v249.KillSuffix = true
-	v249.KillErrorNumber = true
-	v249.RISCV64Architecture = true
-	v249.AllowListErrorWords = true
-	v249.AllowListSuffixSkipped = true
+	v247 := base
+	v247.SystemCallLog = true
+	v247.KillErrorNumber = true
+	v247.RISCV64Architecture = true
 
-	v252 := v249
-	v252.Release = 252
+	v248 := v247
+	v248.KillSuffix = true
+	v248.AllowListErrorWords = true
+	v248.AllowListSuffixSkipped = true
 
-	v255 := v252
-	v255.Release = 255
+	v255 := v248
 	v255.UnknownCallsENOSYS = true
 	v255.KnownGroup = "@known"
 
 	v256 := v255
-	v256.Release = 256
 	v256.ExemptCalls = []string{"write"}
 
-	want := map[int]SystemdBehavior{245: v245, 249: v249, 252: v252, 255: v255, 256: v256}
-
-	for _, r := range []int{257, 258, 259} {
-		b := v256
-		b.Release = r
-		want[r] = b
-	}
-
 	for _, r := range SystemdReleases() {
-		w, ok := want[r]
-		if !ok {
-			t.Errorf("release %d has no expectation", r)
+		w := base
 
-			continue
+		switch {
+		case r >= 256:
+			w = v256
+		case r >= 255:
+			w = v255
+		case r >= 248:
+			w = v248
+		case r >= 247:
+			w = v247
 		}
+
+		w.Release = r
 
 		got, err := SystemdBehaviorOf(r)
 		if err != nil {
@@ -58,28 +57,101 @@ func TestSystemdBehaviorOf(t *testing.T) {
 			t.Errorf("SystemdBehaviorOf(%d) = %+v, want %+v", r, got, w)
 		}
 	}
+}
 
-	if len(want) != len(SystemdReleases()) {
-		t.Errorf("expectations for %d releases, %d pinned", len(want), len(SystemdReleases()))
+// oracleReleases is the releases with an upstream row (no build column) in
+// the oracle table: the ones whose filters were compared with a systemd.
+func oracleReleases(t *testing.T) []int {
+	t.Helper()
+
+	data, err := os.ReadFile(filepath.Join("testdata", "systemd", "oracle", "releases.tsv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var out []int
+
+	for _, line := range strings.Split(string(data), "\n") {
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+
+		f := strings.Split(line, "\t")
+		if len(f) != 4 {
+			continue
+		}
+
+		n, err := strconv.Atoi(f[1])
+		if err != nil {
+			t.Fatalf("releases.tsv: %q: %v", line, err)
+		}
+
+		out = append(out, n)
+	}
+
+	slices.Sort(out)
+
+	return out
+}
+
+func TestSystemdReleasesAllFrom245(t *testing.T) {
+	rs := SystemdReleases()
+
+	if rs[0] != 245 {
+		t.Fatalf("oldest release %d, want 245", rs[0])
+	}
+
+	for i := 1; i < len(rs); i++ {
+		if rs[i] != rs[i-1]+1 {
+			t.Fatalf("releases %v are not consecutive", rs)
+		}
+	}
+
+	for _, r := range rs {
+		groups, err := SystemdGroups(r)
+		if err != nil {
+			t.Fatalf("SystemdGroups(%d): %v", r, err)
+		}
+
+		if len(groups) == 0 {
+			t.Errorf("release %d has no groups", r)
+		}
+
+		def, err := SystemdGroup(r, "@default")
+		if err != nil || len(def) == 0 {
+			t.Errorf("release %d: @default = %v, %v", r, def, err)
+		}
+
+		if r >= 247 {
+			if known, err := SystemdGroup(r, "@known"); err != nil || len(known) == 0 {
+				t.Errorf("release %d: @known = %d names, %v", r, len(known), err)
+			}
+		}
 	}
 }
 
 func TestSystemdBehaviorOfNewest(t *testing.T) {
-	rs := SystemdReleases()
-	newest := rs[len(rs)-1]
+	rels := SystemdReleases()
+	want := rels[len(rels)-1]
 
 	got, err := SystemdBehaviorOf(0)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if got.Release != newest {
-		t.Errorf("release 0 gave %d, want %d", got.Release, newest)
+	if got.Release != want {
+		t.Errorf("release 0 gave %d, want the newest, %d", got.Release, want)
+	}
+
+	for _, r := range []int{244, 263, 999} {
+		if _, err := SystemdBehaviorOf(r); !errors.Is(err, ErrSystemdRelease) {
+			t.Errorf("SystemdBehaviorOf(%d) = %v, want ErrSystemdRelease", r, err)
+		}
 	}
 }
 
 func TestSystemdBehaviorOfUnknown(t *testing.T) {
-	for _, r := range []int{1, 253, 1000} {
+	for _, r := range []int{1, 244, 1000} {
 		if _, err := SystemdBehaviorOf(r); !errors.Is(err, ErrSystemdRelease) {
 			t.Errorf("SystemdBehaviorOf(%d): err = %v, want ErrSystemdRelease", r, err)
 		}

@@ -290,8 +290,8 @@ Two settings pick the systemd, and they do different things. `target.systemd`
 directives exist (no `SystemCallLog=` and no `:ERRNO` suffix before 249) and
 which `@groups` the compressed form may use. `spec.groupVersions.systemd` only
 fixes what a `@systemd:` selector in the policy means. With neither set the
-newest pinned release is used (245, 249, 252, 255, 256, 257, 258 and 259 are
-pinned; any other release, such as 246 or 260, is rejected with SP1026). `-groups` compresses call lists into the groups of the target release
+newest release is used, which is 262 (every release from 245 to 262
+has a group table; any other release, such as 244 or 263, is rejected with SP1026). `-groups` compresses call lists into the groups of the target release
 wherever a group's calls all get the same verdict; without it the drop-in lists
 names, so its meaning does not depend on the systemd that reads it.
 

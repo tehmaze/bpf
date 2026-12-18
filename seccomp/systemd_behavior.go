@@ -10,9 +10,9 @@ import (
 // which calls it adds or leaves out on its own. [SystemdDirectives.Policy] and
 // [Policy.MarshalSystemd] read their release-dependent rules from this value,
 // so it is the rule set of this package as data. The facts were read from the
-// sources of the pinned patch releases (see [SystemdReleases]; 256 is
-// 256.17) and checked against the filters of distro builds, see the model on
-// [SystemdDirectives.Policy].
+// sources of the newest patch release of each series (see [SystemdReleases];
+// 256 is 256.17) and, for every release, checked against the filters
+// of distro builds, see the model on [SystemdDirectives.Policy].
 //
 // The group tables are separate: see [SystemdGroup]. Facts that depend on the
 // execution context of the unit, such as the calls a unit with ambient
@@ -76,8 +76,7 @@ type SystemdBehavior struct {
 }
 
 // SystemdBehaviorOf returns the [SystemdBehavior] of a systemd release.
-// Release 0 means the newest pinned one. A release without a group table
-// is an error wrapping [ErrSystemdRelease], as for [SystemdGroups].
+// Release 0 means the newest one. A release without a group table is an error wrapping [ErrSystemdRelease], as for [SystemdGroups].
 func SystemdBehaviorOf(release int) (SystemdBehavior, error) {
 	return systemdBuildBehaviorOf(release, "")
 }
@@ -99,27 +98,51 @@ func systemdBuildBehaviorOf(release int, build string) (SystemdBehavior, error) 
 }
 
 // sdBehavior is the one place where the release numbers that change the
-// rules are written down.
+// rules are written down. Each threshold is the release that introduced the
+// change, read from the sources of the release tags (v247.0, v248.0 and so
+// on) and from upstream's NEWS; a change that only a patch release brought is
+// said so, because the tables follow the newest patch release (see
+// testdata/systemd/SOURCES.md).
 func sdBehavior(release int, build string) SystemdBehavior {
 	b := SystemdBehavior{
 		Release:       release,
 		DefaultGroups: []string{"@default"},
 	}
 
-	if release >= 249 {
+	// v247 (NEWS, CHANGES WITH 247): SystemCallLog= is new, and
+	// SystemCallErrorNumber= accepts "kill". The riscv64 name of
+	// SystemCallArchitectures= comes with the architecture table of
+	// seccomp-util.c, which has it from v247 and not in v246.
+	if release >= 247 {
 		b.SystemCallLog = true
-		b.KillSuffix = true
 		b.KillErrorNumber = true
 		b.RISCV64Architecture = true
+	}
+
+	// v248: the :kill suffix (parse_syscall_and_errno moved to
+	// seccomp-util.c and reads the "kill" action, absent in v247), the
+	// errno and :kill words of an allow list (seccomp_parse_syscall_filter
+	// keeps a ~ word with an error) and the warning for a plain word with a
+	// suffix in an allow list (config_parse_syscall_filter). All three are
+	// in v248 and not in v248-rc1.
+	if release >= 248 {
+		b.KillSuffix = true
 		b.AllowListErrorWords = true
 		b.AllowListSuffixSkipped = true
 	}
 
+	// v255: the ENOSYS default action for calls outside @known
+	// (seccomp_load_syscall_filter_set_raw). The NEWS of v247 announces it
+	// together with @known, but the sources of v247 to v254 have no such
+	// action and the filters of v249 and v252 do not show it.
 	if release >= 255 {
 		b.UnknownCallsENOSYS = true
 		b.KnownGroup = "@known"
 	}
 
+	// v256.2: apply_syscall_filter adds write for the exec_fd and
+	// handoff_timestamp_fd of the service manager; v256 and v256.1 do not
+	// have it and the pinned patch release of 256 does.
 	if release >= 256 {
 		b.ExemptCalls = []string{"write"}
 	}

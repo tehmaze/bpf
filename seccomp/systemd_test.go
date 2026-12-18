@@ -83,7 +83,11 @@ func TestSystemdRoundTripFixtures(t *testing.T) {
 
 			for _, unit := range fixtureUnits(t) {
 				conf, since := readUnit(t, unit)
-				if since > rel {
+				// The "since" of a unit is the first release that has what
+				// it uses. A release without an oracle row is read from its
+				// sources, where the unit may be older than that, so those
+				// releases run every unit.
+				if since > rel && slices.Contains(oracleReleases(t), rel) {
 					continue
 				}
 
@@ -142,8 +146,8 @@ func TestSystemdGroupAPI(t *testing.T) {
 		}
 	}
 
-	if _, err := SystemdGroups(253); !errors.Is(err, ErrSystemdRelease) {
-		t.Errorf("release 253: %v", err)
+	if _, err := SystemdGroups(244); !errors.Is(err, ErrSystemdRelease) {
+		t.Errorf("release 244: %v", err)
 	}
 
 	if _, err := SystemdGroup(252, "@nope"); !errors.Is(err, ErrSystemdGroup) {
@@ -240,8 +244,8 @@ func TestSystemdParseErrorsAndWarnings(t *testing.T) {
 		t.Error("v245 accepted SystemCallLog=")
 	}
 
-	if _, err := ParseSystemd([]byte("SystemCallFilter=read"), SystemdOptions{Release: 253}); !errors.Is(err, ErrSystemdRelease) {
-		t.Errorf("release 253: %v", err)
+	if _, err := ParseSystemd([]byte("SystemCallFilter=read"), SystemdOptions{Release: 244}); !errors.Is(err, ErrSystemdRelease) {
+		t.Errorf("release 244: %v", err)
 	}
 
 	if _, err := ParseSystemd([]byte("[Service"), SystemdOptions{}); err == nil {

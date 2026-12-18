@@ -150,8 +150,8 @@ func (r *sdRelease) expand(name string, seen, active map[string]bool) {
 	}
 }
 
-// sdLookup returns the table of release and build; release 0 means the
-// newest, or, for a build, the newest release that has it.
+// sdLookup returns the table of release and build; release 0 means the newest
+// release, or, for a build, the newest release that has it.
 func sdLookup(release int, build string) (*sdRelease, error) {
 	if release == 0 {
 		release = systemdTables[len(systemdTables)-1].release
@@ -179,7 +179,7 @@ func sdLookup(release int, build string) (*sdRelease, error) {
 		return nil, fmt.Errorf("%w: %q for systemd %d (builds: %v)", ErrSystemdBuild, build, release, SystemdBuilds(release))
 	}
 
-	return nil, fmt.Errorf("%w: %d (pinned: %v)", ErrSystemdRelease, release, SystemdReleases())
+	return nil, fmt.Errorf("%w: %d (known: %v)", ErrSystemdRelease, release, SystemdReleases())
 }
 
 // sdBuildNames lists the names of all builds, sorted.
@@ -198,10 +198,13 @@ func sdBuildNames() []string {
 }
 
 // SystemdReleases lists the systemd releases that have a group table, oldest
-// first. The tables come from the sources of exactly those releases (see
+// first: every release from 245 to the newest this package knows. The tables
+// come from the sources of the newest patch release of each (see
 // testdata/systemd/SOURCES.md), so an option naming another release, such as
-// 253, is an error: a group may differ between releases. Distribution builds
-// with tables of their own are listed by [SystemdBuilds].
+// 244, is an error: a group may differ between releases. Every release was
+// checked against the filters of a running systemd of that release (see
+// testdata/systemd/SOURCES.md). Release 0, in every function that takes one,
+// means the newest release. Distribution builds with tables of their own are listed by [SystemdBuilds].
 func SystemdReleases() []int {
 	out := make([]int, len(systemdTables))
 	for i, t := range systemdTables {
@@ -232,7 +235,7 @@ func SystemdBuilds(release int) []string {
 
 // SystemdGroups lists the system call groups of a systemd release, such as
 // "@system-service", in the order systemd lists them. Release 0 means the
-// newest pinned one.
+// newest one.
 func SystemdGroups(release int) ([]string, error) {
 	return systemdBuildGroups(release, "")
 }
@@ -254,7 +257,7 @@ func systemdBuildGroups(release int, build string) ([]string, error) {
 // of a systemd release, nested groups expanded, sorted, without duplicates.
 // It is what `systemd-analyze syscall-filter GROUP` lists, except that
 // systemd keeps nested groups as group references. Release 0 means the newest
-// pinned one. The names are systemd's: some do not exist on every
+// one. The names are systemd's: some do not exist on every
 // architecture, and a few are unknown to older libseccomp.
 func SystemdGroup(release int, group string) ([]string, error) {
 	return systemdBuildGroup(release, "", group)

@@ -1,5 +1,5 @@
 // Command mksystemd generates zsystemd.go, the system call group tables of
-// package seccomp, one table per pinned systemd release.
+// package seccomp, one table per systemd release from 245 to the newest.
 //
 // The tables are the lists of names in syscall_filter_sets of
 // src/shared/seccomp-util.c, plus the names of the syscall list that

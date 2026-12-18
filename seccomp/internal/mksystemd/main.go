@@ -32,31 +32,47 @@ type release struct {
 	utilSum string
 
 	// listPath is the path of the syscall list the @known group includes
-	// (empty before v249, which has no @known), listSum its hash.
+	// (empty before v247, which has no @known), listSum its hash.
 	listPath string
 	listSum  string
 }
 
 const (
+	// listShared is the list of v247 (the generator of syscall-list.h
+	// reads it); v248 and later keep it as a syscall-list.txt.
+	listShared = "src/shared/syscall-names.text"
+
 	listBasic    = "src/basic/syscall-list.txt"
 	listOverride = "src/include/override/sys/syscall-list.txt"
 )
 
-// releases is the pinned list, oldest first. The tags are the patch releases
-// of the distro builds the oracle runs (Ubuntu 20.04: 245.4, Ubuntu 22.04:
-// 249.11, Debian 12: 252.39, Ubuntu 24.04: 255.4, Fedora 41: 256.17, Debian 13:
-// 257.13, Fedora 43: 258.11, Ubuntu 26.04: 259.9); older ones live in
-// systemd-stable, newer ones in systemd. The commits are the targets of the
-// annotated tags (git ls-remote ... 'refs/tags/vN.M^{}').
+// releases is the pinned list, oldest first: every release from 245 to the
+// newest one. The tag of a release is its newest patch release, except where
+// an oracle distro ships an older one and the table is verified against it
+// (Ubuntu 20.04: 245.4, Ubuntu 22.04: 249.11, Debian 12: 252.39, Ubuntu 24.04:
+// 255.4, Fedora 41: 256.17, Debian 13: 257.13, Fedora 43: 258.11, Ubuntu
+// 26.04: 259.9). Releases up to 255 are taken from systemd-stable, newer ones
+// from systemd. The commits are the targets of the annotated tags
+// (git ls-remote ... 'refs/tags/vN.M^{}').
 var releases = []release{
 	{number: 245, repo: "systemd-stable", tag: "v245.4", commit: "2c4229221c77e3bcc7d32418d8adf1efce3ba962", utilSum: "41a6445f5823bea6b9a2b7850636e07c1a396a0e90548c64bc4fc714b534597c", listPath: "", listSum: ""},
+	{number: 246, repo: "systemd-stable", tag: "v246.15", commit: "cfd14c65374027b34dbbc4f0551456c5dc2d1f61", utilSum: "bbcbf4134593a3840d50cd7dd8d564cfe7116ae02ea93cdc861a35ef979bb6b8", listPath: "", listSum: ""},
+	{number: 247, repo: "systemd-stable", tag: "v247.6", commit: "fca334fb072545e2db8a81a51f8d1ab343fb610f", utilSum: "77c367a6f603ef894dd16cd5b1484bcf7ffbbf5cb68c8b9981ff403e6a5c7ffb", listPath: listShared, listSum: "2b8bb10712e16b23a1c5f4c45b135ea83ec93e556e83de7f8bcf305ad598aebd"},
+	{number: 248, repo: "systemd-stable", tag: "v248.10", commit: "dd32eb28a01441339ff88ec25905f40bd01d258d", utilSum: "7ddabec9355e47e9cd113e029c9073cd2150c8fdad94740bf48f0ef3e979d015", listPath: listBasic, listSum: "83cb7b744d6edf875e0b132718d4d60c59c42df94e3a27aedc88f5c27b30bb67"},
 	{number: 249, repo: "systemd-stable", tag: "v249.11", commit: "5d125aae0cc9be0ac5abb8ab8e5081d27e1377a4", utilSum: "7ddabec9355e47e9cd113e029c9073cd2150c8fdad94740bf48f0ef3e979d015", listPath: listBasic, listSum: "83cb7b744d6edf875e0b132718d4d60c59c42df94e3a27aedc88f5c27b30bb67"},
+	{number: 250, repo: "systemd-stable", tag: "v250.9", commit: "1d5e0e9910500f3c3584485f77bfc35e601036e3", utilSum: "2bff0f942b2366c12af5c7c5cc2a9c25f3e0a454bb1b36aa2935085188e3451c", listPath: listBasic, listSum: "e6b987f530f35377f077bf798bcb71f47c9fa654b84540975b4acae7a736ca84"},
+	{number: 251, repo: "systemd-stable", tag: "v251.16", commit: "5f8a449eab97ee6ba9a9171a7b4600d076f94505", utilSum: "6a60176e304264011197740cb9c9ffb54fc28ead209a2f12e46fd3cf505a0c58", listPath: listBasic, listSum: "dfb2abaa322b966fbaa50ebc790d34ebd07bc3713d39a5931e6bc44330d0e77b"},
 	{number: 252, repo: "systemd-stable", tag: "v252.39", commit: "654c59868921cb50c0dd4c349165bb9066a79958", utilSum: "9b22238bb4ce014f180b4b2092c7788944f419a76277de7ebdfc75fe2ac6982b", listPath: listBasic, listSum: "721c2f1da9092ad404da73a64511efca58258b888edc9651349990c65b2a88d2"},
+	{number: 253, repo: "systemd-stable", tag: "v253.6", commit: "47281053e4a9e56a78669effff1695cb26f55160", utilSum: "0f6ed8fcdb49cd37e7692e5e53e9e42dbf50928451985440170806f00b8694bb", listPath: listBasic, listSum: "ae1cd395a47d9c549ef8293060e8fcef263e9611e8fc0e86e60424e783753a78"},
+	{number: 254, repo: "systemd-stable", tag: "v254.10", commit: "4cef472e9bde23c40fbc770534462f5b56981b4e", utilSum: "dc1aab7a258bb055255f9856e5de9243569b656be9a9ea0266183ef84627cb3c", listPath: listBasic, listSum: "f0d42cd25408eccf34a63a166f902c61f427758a4fa8475034fe08eedcd91fb5"},
 	{number: 255, repo: "systemd-stable", tag: "v255.4", commit: "387a14a7b67b8b76adaed4175e14bb7e39b2f738", utilSum: "b97066aee652ea9ff26c9f4c331de0f149686911d11f813fc553e87bbec6bfa8", listPath: listBasic, listSum: "f0d42cd25408eccf34a63a166f902c61f427758a4fa8475034fe08eedcd91fb5"},
 	{number: 256, repo: "systemd", tag: "v256.17", commit: "009adf6c0e435376c80fbc11675d581e0a94d350", utilSum: "e69bd95f6e746d58e031801574da3cee86e635f0e6b79db45c4acc994ad8dd1f", listPath: listBasic, listSum: "e02df6e3c6c49a55149ac6f3d5c4de31cb44d781cdebf1b8abc70ea3dbf51e0c"},
 	{number: 257, repo: "systemd", tag: "v257.13", commit: "70b5d110be7702afc4dbce012f60d49506d513da", utilSum: "32655e417895e85bdc3f177aae5443ba75b672a52560afdca89b8a9bac0d3e6e", listPath: listBasic, listSum: "a5db8f760b3be4c83c129746082686f92a3ee02e5165e91f51cc1650b820161f"},
 	{number: 258, repo: "systemd", tag: "v258.11", commit: "23799eb9be13c9726c707c9fd7239d99dc25889d", utilSum: "013be9296c46c6c2a0075fc9b71c7d813098515f47efce0d223f2a9173a2addf", listPath: listOverride, listSum: "36644a4877ccc14a37aa93557fcccea08e516cf0c0e4a5f2388987e05d269a5b"},
 	{number: 259, repo: "systemd", tag: "v259.9", commit: "63c0371fa71ae32ba02f05f90658bc40aaa19168", utilSum: "0e51a3726d9d3afb556730aefb7a4da372bf22be454a81d2cf8f5a210b482f52", listPath: listOverride, listSum: "262e588f6110c95c380276968e93358eec0b13b3afa18fe5ccd84c6d1fd856af"},
+	{number: 260, repo: "systemd", tag: "v260.5", commit: "84ff4f0dff41c26472cd48c4c4955c2d77f5ac08", utilSum: "be7d557919811ba5ef8b4ae6f0cedbce8688f5c6ae335d24cb8770866d070bc0", listPath: listOverride, listSum: "262e588f6110c95c380276968e93358eec0b13b3afa18fe5ccd84c6d1fd856af"},
+	{number: 261, repo: "systemd", tag: "v261.2", commit: "4925d9f07fc697efccd98a93046ff535b8832445", utilSum: "90ba89634a3b9eb45bebfdd36a6e69079336824dedf0e511de9c4d97561e2747", listPath: listOverride, listSum: "b62ba6da00086085f295051ec3b42534d15d17d92d1b8a32cd38ba957f331968"},
+	{number: 262, repo: "systemd", tag: "v262.2", commit: "63511d7283d7d0e2a2fc28075481afaf1a7be8f5", utilSum: "08ce8760eb98ca7e4a87ecff12ef8ef612febbaf05fc2967ebdd0322d63060a8", listPath: listOverride, listSum: "05fc87cedc871f11548e8f6291f8322e1ce7e9b29618f539f04590f8e0a541f7"},
 }
 
 const utilPath = "src/shared/seccomp-util.c"

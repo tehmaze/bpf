@@ -8,8 +8,8 @@ $ bpf-seccomp validate bad-newer-call.yaml
 bad-newer-call.yaml:10:18: error SP1010: unknown syscall "open_tree_attr" (rule no-open-tree-attr)
 [exit 1]
 $ bpf-seccomp validate bad-systemd-release.yaml
-bad-systemd-release.yaml:9:14: error SP1026: target.systemd: no group table for systemd "260" (known: [245 249 252 255 256 257 258 259])
-bad-systemd-release.yaml:11:14: error SP1026: groupVersions.systemd: no group table for systemd "250" (known: [245 249 252 255 256 257 258 259])
+bad-systemd-release.yaml:9:14: error SP1026: target.systemd: no group table for systemd "244" (known: [245 246 247 248 249 250 251 252 253 254 255 256 257 258 259 260 261 262])
+bad-systemd-release.yaml:11:14: error SP1026: groupVersions.systemd: no group table for systemd "999" (known: [245 246 247 248 249 250 251 252 253 254 255 256 257 258 259 260 261 262])
 [exit 1]
 $ bpf-seccomp compile -to systemd -systemd 249 -arch x86_64 -builtin internet-facing-daemon | grep -E 'SP1040'
 builtin:internet-facing-daemon:371:7: error SP1040: systemd cannot express conditions or a subset of the architectures (calls: clone, unshare) (rule new-namespaces)

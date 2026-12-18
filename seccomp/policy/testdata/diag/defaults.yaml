@@ -9,7 +9,7 @@ spec:
   badArchAction: Errno
   unknownSyscallsArgError: ENOSYSS
   groupVersions:
-    systemd: "250"
+    systemd: "244"
   target:
     architectures: [x86_64, sparc]
     kernel: 5.x

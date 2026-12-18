@@ -1,6 +1,6 @@
 $ bpf-seccomp compile -to systemd systemd-arch.yaml | grep -E "SP2011|^(# systemd|SystemCall)"
 systemd-arch.yaml:6:3: info SP2011: systemd filters the architectures of the machine only (x86_64): aarch64, arm, riscv64 left out; give target.architectures to choose
-# systemd 259 on x86_64. Do not edit; change the policy and compile again.
+# systemd 262 on x86_64. Do not edit; change the policy and compile again.
 SystemCallArchitectures=
 SystemCallFilter=
 SystemCallFilter=~reboot
@@ -8,14 +8,14 @@ SystemCallErrorNumber=EPERM
 SystemCallLog=
 $ bpf-seccomp compile -to systemd -native aarch64 systemd-arch.yaml | grep -E "SP2011|^(# systemd|SystemCall)"
 systemd-arch.yaml:6:3: info SP2011: systemd filters the architectures of the machine only (aarch64): x86_64, x32, x86, riscv64 left out; give target.architectures to choose
-# systemd 259 on aarch64. Do not edit; change the policy and compile again.
+# systemd 262 on aarch64. Do not edit; change the policy and compile again.
 SystemCallArchitectures=
 SystemCallFilter=
 SystemCallFilter=~reboot
 SystemCallErrorNumber=EPERM
 SystemCallLog=
 $ bpf-seccomp compile -to systemd -arch x86_64 systemd-arch.yaml | grep -E "SP2011|^(# systemd|SystemCall)"
-# systemd 259 on x86_64. Do not edit; change the policy and compile again.
+# systemd 262 on x86_64. Do not edit; change the policy and compile again.
 SystemCallArchitectures=
 SystemCallArchitectures=native
 SystemCallFilter=

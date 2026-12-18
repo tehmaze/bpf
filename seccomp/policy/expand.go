@@ -57,7 +57,7 @@ type expander struct {
 	// user holds the user groups, by name without "@".
 	user map[string][]string
 
-	// systemd is the systemd release of @systemd: groups, 0 for the newest.
+	// systemd is the systemd release of @systemd: groups, 0 for the newest one.
 	systemd int
 
 	memo  map[string]nameSet

@@ -95,9 +95,9 @@ type sdModel struct {
 //
 // Each of the four directives is a fold over its assignments in order, and an
 // empty assignment resets it. The semantics below were read from the systemd
-// sources of every pinned release (src/core/load-fragment.c,
+// sources of every release (src/core/load-fragment.c,
 // src/core/execute.c or exec-invoke.c, src/shared/seccomp-util.c) and checked
-// against the filters that distro builds of v245 to v259 install, dumped with
+// against the filters that distro builds of every release (v245 to v262) install, dumped with
 // PTRACE_SECCOMP_GET_FILTER (testdata/systemd).
 //
 // SystemCallFilter=: the first non-empty assignment after a reset decides the

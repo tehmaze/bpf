@@ -276,6 +276,10 @@ func fixturePolicies(t testing.TB) []fixturePolicy {
 	var files []string
 	for _, pat := range []string{"testdata/libseccomp/*.oci.json", "testdata/containers/*.oci.json", "testdata/spo/*.oci.json"} {
 		m, _ := filepath.Glob(pat)
+		if len(m) == 0 {
+			t.Fatalf("no fixtures match %s", pat)
+		}
+
 		files = append(files, m...)
 	}
 	for _, f := range files {

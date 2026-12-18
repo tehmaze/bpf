@@ -7,10 +7,9 @@
 //
 //	go run -C tools ./cmd/modsize [-max MB] [-rev REV | -dir] [-o FILE] [-top N] [REPO]
 //
-// By default the zip is made from the git revision HEAD of the repository
-// (golang.org/x/mod/zip.CreateFromVCS), which is how the proxy makes it:
-// from the files a revision holds, without untracked files. With -dir it is
-// made from the working tree (CreateFromDir), which also sees uncommitted
-// files. REPO is the repository root and defaults to the working directory.
+// By default the zip is made from the files of the git revision HEAD,
+// exported with git archive, as the proxy makes it from a revision: without
+// untracked files. This also works in a git worktree. With -dir it is made
+// from the working tree, which also sees uncommitted and untracked files. REPO is the repository root and defaults to the working directory.
 // -o keeps the zip. -top lists the largest top-level directories.
 package main

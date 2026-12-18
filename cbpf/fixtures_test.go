@@ -8,15 +8,16 @@ import (
 	"testing"
 
 	"github.com/tehmaze/bpf/internal/pcaptest"
+	"github.com/tehmaze/bpf/internal/testenv"
 )
 
 // TestFixtures is the libpcap oracle: for each golden file (the frames
 // tcpdump matched for a filter on a capture) the compiled "tcpdump -dd"
 // program, run by this package's VM, must match exactly the same frames.
 func TestFixtures(t *testing.T) {
-	goldens, _ := filepath.Glob(filepath.Join("testdata", "golden", "*.golden"))
+	goldens, _ := filepath.Glob(filepath.Join(testenv.Data(t, "testdata", "golden"), "*.golden"))
 	if len(goldens) == 0 {
-		t.Skip("testdata/golden has no fixtures yet")
+		t.Fatal("testdata/golden has no fixtures")
 	}
 	pcaps := map[string][]pcaptest.Packet{}
 	for _, g := range goldens {
@@ -30,13 +31,13 @@ func TestFixtures(t *testing.T) {
 			pkts, ok := pcaps[pcapName]
 			if !ok {
 				var err error
-				pkts, err = pcaptest.ReadFile(filepath.Join("..", "testdata", "pcap", pcapName+".pcap"))
+				pkts, err = pcaptest.ReadFile(testenv.Data(t, "..", "testdata", "pcap", pcapName+".pcap"))
 				if err != nil {
 					t.Fatal(err)
 				}
 				pcaps[pcapName] = pkts
 			}
-			f, err := os.Open(filepath.Join("testdata", "filters", filter+".dd"))
+			f, err := os.Open(testenv.Data(t, "testdata", "filters", filter+".dd"))
 			if err != nil {
 				t.Fatal(err)
 			}

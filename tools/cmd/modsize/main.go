@@ -2,10 +2,12 @@ package main
 
 import (
 	"archive/zip"
+	"bytes"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"sort"
@@ -70,19 +72,26 @@ func run(repo, rev string, fromDir bool, keep string, top int, limit float64) (i
 	defer os.Remove(f.Name())
 	defer f.Close()
 
+	src := repo
+
 	if !fromDir {
-		if st, err := os.Stat(filepath.Join(repo, ".git")); err != nil || !st.IsDir() {
-			return 0, fmt.Errorf("%s has no .git directory (a git worktree has a .git file): use -dir", repo)
+		// CreateFromVCS does not recognise a git worktree, whose .git is a
+		// file, so export the revision with git archive and zip that tree.
+		tmp, err := os.MkdirTemp("", "modsize-*")
+		if err != nil {
+			return 0, err
 		}
+
+		defer os.RemoveAll(tmp)
+
+		if err := exportRev(repo, rev, tmp); err != nil {
+			return 0, err
+		}
+
+		src = tmp
 	}
 
-	if fromDir {
-		err = modzip.CreateFromDir(f, v, repo)
-	} else {
-		err = modzip.CreateFromVCS(f, v, repo, rev, "")
-	}
-
-	if err != nil {
+	if err := modzip.CreateFromDir(f, v, src); err != nil {
 		return 0, fmt.Errorf("building the zip: %w", err)
 	}
 
@@ -202,4 +211,28 @@ func contributors(zipPath string, v module.Version) ([]contribution, int, error)
 	sort.Slice(out, func(i, j int) bool { return out[i].packed > out[j].packed })
 
 	return out, len(r.File), nil
+}
+
+// exportRev writes the files of revision rev of the git repository at repo
+// into dir.
+func exportRev(repo, rev, dir string) error {
+	var out, errb bytes.Buffer
+
+	archive := exec.Command("git", "-C", repo, "archive", "--format=tar", rev)
+	archive.Stdout = &out
+	archive.Stderr = &errb
+
+	if err := archive.Run(); err != nil {
+		return fmt.Errorf("git archive %s: %w: %s", rev, err, strings.TrimSpace(errb.String()))
+	}
+
+	untar := exec.Command("tar", "-x", "-f", "-", "-C", dir)
+	untar.Stdin = &out
+	untar.Stderr = &errb
+
+	if err := untar.Run(); err != nil {
+		return fmt.Errorf("extracting %s: %w: %s", rev, err, strings.TrimSpace(errb.String()))
+	}
+
+	return nil
 }

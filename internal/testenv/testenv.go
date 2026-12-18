@@ -1,6 +1,7 @@
 package testenv
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -37,6 +38,19 @@ func Data(t testing.TB, elem ...string) string {
 	t.Fatalf("test data %s is missing", path)
 
 	return path
+}
+
+// Main runs the tests of a package that reads test data; call it from the
+// package's TestMain. In a module download the test data was left out, so
+// Main skips every test of the package and exits successfully. Anywhere else
+// it runs them, and a test whose data is missing fails.
+func Main(m *testing.M) {
+	if wd, err := os.Getwd(); err == nil && InModuleDownload(wd) {
+		fmt.Fprintln(os.Stderr, "testenv: test data is not part of the module download; skipping the tests of this package")
+		os.Exit(0)
+	}
+
+	os.Exit(m.Run())
 }
 
 // InModuleDownload reports whether dir lies in a module that was downloaded

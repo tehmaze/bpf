@@ -14,6 +14,7 @@ import (
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/cbpf"
+	"github.com/tehmaze/bpf/internal/testenv"
 )
 
 // asmPrograms are the testdata/asm/*.bpf programs written with the Assembler.
@@ -226,7 +227,7 @@ var asmPrograms = map[string]func(a *cbpf.Assembler){
 // TestAssemblerMatchesBPFAsm compares the Assembler with the Linux kernel's
 // bpf_asm (see testdata/asm/gen.sh) over the same programs.
 func TestAssemblerMatchesBPFAsm(t *testing.T) {
-	files, err := filepath.Glob("testdata/asm/*.bpf")
+	files, err := filepath.Glob(filepath.Join(testenv.Data(t, "testdata", "asm"), "*.bpf"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no testdata/asm programs: %v", err)
 	}
@@ -240,7 +241,7 @@ func TestAssemblerMatchesBPFAsm(t *testing.T) {
 			if !ok {
 				t.Fatalf("no Go program for %s", f)
 			}
-			dd, err := os.ReadFile("testdata/asm/" + name + ".dd")
+			dd, err := os.ReadFile(testenv.Data(t, "testdata", "asm", name+".dd"))
 			if err != nil {
 				t.Fatal(err)
 			}

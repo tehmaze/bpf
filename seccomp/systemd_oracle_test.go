@@ -145,24 +145,43 @@ func loadSystemdOracles(t testing.TB) []sdOracle {
 // name is the subtest name of an oracle: release and machine.
 func (o sdOracle) name() string { return filepath.Base(o.dir) + "/" + o.machine }
 
-// TestSystemdOracleMachines checks that every release has the dumps of both
-// machines, unit for unit: the aarch64 ones come from a developer machine,
-// the x86_64 ones from the systemd-oracle workflow.
+// TestSystemdOracleMachines checks that every row of the oracle table has the
+// dumps of both machines, unit for unit: the aarch64 ones come from a
+// developer machine, the x86_64 ones from the systemd-oracle workflow.
 func TestSystemdOracleMachines(t *testing.T) {
-	dirs, err := filepath.Glob("testdata/systemd/v*-*")
+	for _, row := range oracleRowDirs(t) {
+		t.Run(row, func(t *testing.T) {
+			sdSameUnits(t, filepath.Join("testdata", "systemd", row), "aarch64", "x86_64")
+		})
+	}
+}
+
+// oracleRowDirs returns the directory of every row of the oracle table,
+// testdata/systemd/oracle/releases.tsv.
+func oracleRowDirs(t *testing.T) []string {
+	t.Helper()
+
+	data, err := os.ReadFile(filepath.Join("testdata", "systemd", "oracle", "releases.tsv"))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if len(dirs) == 0 {
-		t.Skip("no oracle goldens in testdata/systemd")
+	var out []string
+
+	for _, line := range strings.Split(string(data), "\n") {
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+
+		dir, _, _ := strings.Cut(line, "\t")
+		out = append(out, dir)
 	}
 
-	for _, d := range dirs {
-		t.Run(filepath.Base(d), func(t *testing.T) {
-			sdSameUnits(t, d, "aarch64", "x86_64")
-		})
+	if len(out) == 0 {
+		t.Fatal("releases.tsv has no rows")
 	}
+
+	return out
 }
 
 // sdSameUnits fails unless the machine directories a and b of dir both exist

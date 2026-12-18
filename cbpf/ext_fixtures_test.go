@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/tehmaze/bpf/internal/pcaptest"
+	"github.com/tehmaze/bpf/internal/testenv"
 )
 
 // This file checks the Linux libpcap programs in testdata/ext.
@@ -42,7 +43,7 @@ const extDir = "testdata/ext"
 
 func loadExtProg(t *testing.T, name string) *VM {
 	t.Helper()
-	f, err := os.Open(filepath.Join(extDir, name+".dd"))
+	f, err := os.Open(testenv.Data(t, extDir, name+".dd"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,11 +99,11 @@ func linuxView(p pcaptest.Packet) (data []byte, wire uint32, md *Metadata) {
 }
 
 func TestExtVLANOracle(t *testing.T) {
-	pkts, err := pcaptest.ReadFile(filepath.Join(extDir, "pcap", "vlan_frames.pcap"))
+	pkts, err := pcaptest.ReadFile(testenv.Data(t, extDir, "pcap", "vlan_frames.pcap"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	goldens, _ := filepath.Glob(filepath.Join(extDir, "golden", "*__vlan_frames.golden"))
+	goldens, _ := filepath.Glob(filepath.Join(testenv.Data(t, extDir, "golden"), "*__vlan_frames.golden"))
 	if len(goldens) == 0 {
 		t.Fatal("no goldens")
 	}
@@ -136,7 +137,7 @@ func TestExtVLANOracle(t *testing.T) {
 // TestExtVLANNeedsMetadata shows that stripped data without metadata does
 // not match "vlan": the bytecode needs skb metadata for stripped tags.
 func TestExtVLANNeedsMetadata(t *testing.T) {
-	pkts, err := pcaptest.ReadFile(filepath.Join(extDir, "pcap", "vlan_frames.pcap"))
+	pkts, err := pcaptest.ReadFile(testenv.Data(t, extDir, "pcap", "vlan_frames.pcap"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +161,7 @@ func TestExtVLANNeedsMetadata(t *testing.T) {
 
 func vm2prog(t *testing.T) []RawInstruction {
 	t.Helper()
-	f, err := os.Open(filepath.Join(extDir, "vlan.dd"))
+	f, err := os.Open(testenv.Data(t, extDir, "vlan.dd"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -265,7 +266,7 @@ func TestExtSemantic(t *testing.T) {
 // and none where it reads the in-band header instead.
 func TestExtProgramsHaveExtensions(t *testing.T) {
 	has := func(name string) map[uint32]bool {
-		f, err := os.Open(filepath.Join(extDir, name+".dd"))
+		f, err := os.Open(testenv.Data(t, extDir, name+".dd"))
 		if err != nil {
 			t.Fatal(err)
 		}

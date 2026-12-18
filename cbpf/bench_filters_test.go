@@ -5,12 +5,14 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/tehmaze/bpf/internal/testenv"
 )
 
 // BenchmarkFilters runs each of the 20 libpcap filters of testdata/filters
 // over one Ethernet/IPv4/TCP packet (benchPacket).
 func BenchmarkFilters(b *testing.B) {
-	files, _ := filepath.Glob(filepath.Join("testdata", "filters", "*.dd"))
+	files, _ := filepath.Glob(filepath.Join(testenv.Data(b, "testdata", "filters"), "*.dd"))
 	if len(files) != 20 {
 		b.Fatalf("%d filters, want 20", len(files))
 	}

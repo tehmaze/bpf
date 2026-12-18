@@ -13,6 +13,10 @@ import (
 // fail cleanly) and decode back to the same policy.
 func FuzzSystemdDirectives(f *testing.F) {
 	files, _ := filepath.Glob("testdata/systemd/units/*.conf")
+	if len(files) == 0 {
+		f.Fatal("no seed files match testdata/systemd/units/*.conf")
+	}
+
 	for _, file := range files {
 		b, err := os.ReadFile(file)
 		if err != nil {
@@ -152,6 +156,10 @@ func FuzzSystemdPolicy(f *testing.F) {
 // group it lists.
 func FuzzParseSystemdGroups(f *testing.F) {
 	files, _ := filepath.Glob("testdata/systemd/*/*/syscall-filter.txt")
+	if len(files) == 0 {
+		f.Fatal("no seed files match testdata/systemd/*/*/syscall-filter.txt")
+	}
+
 	for _, file := range files {
 		b, err := os.ReadFile(file)
 		if err != nil {

@@ -9,6 +9,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `seccomp`: `DecompilePaths` and `DecompileMemory` bound the paths and the
+  symbolic state `Decompile` and `Equivalent` hold, next to `DecompileBudget`;
+  a filter that exceeds one fails with `ErrDecompileBudget` that names it.
 - `seccomp`: `SystemdOptions.Build` selects the group tables of a distribution
   build of systemd, `el9` (RHEL 9 and clones) or `el10` (RHEL 10 and clones).
   `SystemdBuilds` lists the builds of a release.
@@ -58,6 +61,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   actions so that runc and crun apply the most restrictive one, as the policy
   does. It fails with `ErrNotRepresentable` where OCI cannot say that exactly,
   as for containers-common's own profile.
+- `seccomp`: `Decompile` and `Equivalent` no longer split a path at a jump
+  whose two targets are the same, so such a filter costs linear time and
+  memory instead of exhausting both.
 - `seccomp`: on i386, rules on SysV IPC calls also match `ipc` calls that set
   version bits in the first argument. `Decompile` refuses libseccomp's exact
   `ipc` compare unless `DecompileLossy` is set.

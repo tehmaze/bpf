@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"unsafe"
 
 	"github.com/tehmaze/bpf/cbpf"
 )
@@ -38,18 +39,20 @@ func (e *DecompileError) Error() string {
 func (e *DecompileError) Unwrap() error { return ErrNotRepresentable }
 
 // ErrDecompileBudget is wrapped by the error [Decompile] returns when the
-// symbolic execution exceeds its step or path budget (see
-// [DecompileBudget]).
+// symbolic execution exceeds its step, path or memory limit (see
+// [DecompileBudget], [DecompilePaths] and [DecompileMemory]).
 var ErrDecompileBudget = errors.New("seccomp: decompile budget exceeded")
 
 // DecompileOption configures [Decompile].
 type DecompileOption func(*decompileConfig)
 
 type decompileConfig struct {
-	order  binary.ByteOrder
-	budget int
-	lossy  bool
-	tbl    *SyscallTable
+	order    binary.ByteOrder
+	budget   int
+	maxPaths int
+	maxBytes int
+	lossy    bool
+	tbl      *SyscallTable
 }
 
 // DecompileByteOrder sets the byte order the program was built for, which
@@ -60,10 +63,44 @@ func DecompileByteOrder(order binary.ByteOrder) DecompileOption {
 }
 
 // DecompileBudget bounds the symbolic execution to n executed instructions
-// summed over all paths (the default is 1<<22). Decompile fails with
+// summed over all paths. Decompile and [Equivalent] fail with
 // [ErrDecompileBudget] beyond that.
+//
+// The default is 1<<22. The costliest comparison among the filters in the
+// test data (Docker's default profile, libseccomp's and containers-common's
+// programs for amd64 and arm64, the go-seccomp-bpf programs, the systemd
+// filters; an [Equivalent] of a filter with itself costs the most) takes
+// 15,890 steps. The cost of that comparison grows with the square of the
+// number of rules: a list of 2000 numbered rules (4096 instructions, the
+// most the kernel takes) compared with itself costs about 2 million steps,
+// half a second. The default leaves room for that, twice over.
 func DecompileBudget(n int) DecompileOption {
 	return func(c *decompileConfig) { c.budget = n }
+}
+
+// DecompilePaths bounds the number of paths to a return, summed over the
+// program (for [Equivalent], the paths of the first program plus the pairs
+// each makes with a path of the second). Decompile and Equivalent fail with
+// [ErrDecompileBudget] beyond that.
+//
+// The default is 1<<14, about 16 times the 868 paths of the costliest filter
+// in the test data (see [DecompileBudget] for the set).
+func DecompilePaths(n int) DecompileOption {
+	return func(c *decompileConfig) { c.maxPaths = n }
+}
+
+// DecompileMemory bounds the symbolic state the engine holds, in bytes: the
+// paths it keeps, the exclusions on the path it follows and the saved state
+// of each fork it has yet to explore. The count is the engine's own and
+// stays below the memory the process uses. Decompile and Equivalent fail
+// with [ErrDecompileBudget] beyond that.
+//
+// The default is 16 MiB. The costliest filter in the test data (see
+// [DecompileBudget] for the set) holds 191 KB. Each path keeps the numbers
+// excluded on it, so the total grows with the square of the number of rules;
+// the default leaves room for a rule list of 4096 instructions.
+func DecompileMemory(bytes int) DecompileOption {
+	return func(c *decompileConfig) { c.maxBytes = bytes }
 }
 
 // DecompileSyscalls sets the table that names the system call numbers of the
@@ -121,6 +158,13 @@ const (
 	bJGT  = 0x20
 	bJGE  = 0x30
 	bJSET = 0x40
+)
+
+// Default limits; see [DecompileBudget], [DecompilePaths], [DecompileMemory].
+const (
+	defaultSteps = 1 << 22
+	defaultPaths = 1 << 14
+	defaultBytes = 1 << 24
 )
 
 const (
@@ -315,7 +359,7 @@ func (r *rng) has(v uint32) bool {
 type explorer struct {
 	prog   []cbpf.RawInstruction
 	cfg    decompileConfig
-	steps  int
+	c      *counters
 	leaves []leaf
 	points [2]map[uint32]struct{} // constants compared against nr and arch
 
@@ -326,6 +370,44 @@ type explorer struct {
 	// onLeaf, when set, receives every path that reaches a RET instead of
 	// the path being recorded in leaves.
 	onLeaf func(act uint32, st *dstate) error
+
+	// Accounting of the bytes of symbolic state the engine holds: leaves
+	// kept, exclusion nodes allocated on the current path, and one saved
+	// state per fork still being explored. base is what the explorer that
+	// drives this one holds.
+	base      int
+	leafBytes int
+	nodeBytes int
+	depth     int
+}
+
+// counters are the totals one decompile or equivalence run is bounded by.
+// The two explorers of [Equivalent] share one.
+type counters struct {
+	steps int
+	paths int
+	peak  int // most engine bytes held at once
+}
+
+const (
+	dstateBytes = int(unsafe.Sizeof(dstate{}))
+	nodeBytes   = int(unsafe.Sizeof(notNode{}))
+	leafBytes   = int(unsafe.Sizeof(leaf{}))
+)
+
+// mem is the bytes of symbolic state the explorer holds now.
+func (e *explorer) mem() int {
+	return e.base + e.leafBytes + e.nodeBytes + e.depth*dstateBytes
+}
+
+// checkMem records the peak and fails when the memory limit is exceeded.
+func (e *explorer) checkMem() error {
+	m := e.mem()
+	e.c.peak = max(e.c.peak, m)
+	if m > e.cfg.maxBytes {
+		return fmt.Errorf("%w: more than %d bytes of symbolic state (see DecompileMemory)", ErrDecompileBudget, e.cfg.maxBytes)
+	}
+	return nil
 }
 
 func (e *explorer) bad(pc int, format string, a ...any) error {
@@ -346,9 +428,9 @@ func (e *explorer) note(w uint8, c uint32) {
 // run executes from st.pc, forking at conditional jumps.
 func (e *explorer) run(st dstate) error {
 	for {
-		e.steps++
-		if e.steps > e.cfg.budget {
-			return fmt.Errorf("%w: more than %d steps", ErrDecompileBudget, e.cfg.budget)
+		e.c.steps++
+		if e.c.steps > e.cfg.budget {
+			return fmt.Errorf("%w: more than %d steps (see DecompileBudget)", ErrDecompileBudget, e.cfg.budget)
 		}
 		pc := st.pc
 		ins := e.prog[pc]
@@ -413,6 +495,13 @@ func (e *explorer) run(st dstate) error {
 				return err
 			}
 			tpc, fpc := pc+1+int(ins.Jt), pc+1+int(ins.Jf)
+			if ins.Jt != ins.Jf && st.a.kind == dWord {
+				for _, s := range []*dstate{t, f} {
+					if s != nil && s.words[st.a.w].nots != st.words[st.a.w].nots {
+						e.nodeBytes += nodeBytes
+					}
+				}
+			}
 			if t != nil {
 				t.pc = tpc
 			}
@@ -422,13 +511,28 @@ func (e *explorer) run(st dstate) error {
 			switch {
 			case t == nil && f == nil:
 				return nil // contradictory path
+			case ins.Jt == ins.Jf:
+				// Both outcomes continue at the same instruction, so
+				// the test decides nothing: keep one path with the
+				// state as it was.
+				st.pc = tpc
 			case f == nil:
 				st = *t
 			case t == nil:
 				st = *f
 			default:
+				n0 := e.nodeBytes
+				e.depth++
+				if err := e.checkMem(); err != nil {
+					return err
+				}
 				if err := e.run(*t); err != nil {
 					return err
+				}
+				e.depth--
+				if e.onLeaf != nil {
+					// Nothing keeps the exclusions of the branch alive.
+					e.nodeBytes = n0
 				}
 				st = *f
 			}
@@ -618,6 +722,10 @@ func (e *explorer) emit(act uint32, st *dstate) error {
 	if e.onLeaf != nil {
 		return e.onLeaf(act, st)
 	}
+	e.c.paths++
+	if e.c.paths > e.cfg.maxPaths {
+		return fmt.Errorf("%w: more than %d paths (see DecompilePaths)", ErrDecompileBudget, e.cfg.maxPaths)
+	}
 	l := leaf{act: act, w: st.words}
 	for _, wi := range []int{0, 1} {
 		w := &st.words[wi]
@@ -634,10 +742,8 @@ func (e *explorer) emit(act uint32, st *dstate) error {
 		}
 	}
 	e.leaves = append(e.leaves, l)
-	if len(e.leaves) > e.cfg.budget {
-		return fmt.Errorf("%w: more than %d paths", ErrDecompileBudget, e.cfg.budget)
-	}
-	return nil
+	e.leafBytes += leafBytes + len(l.nr.nots)*4 + len(l.arch.nots)*4
+	return e.checkMem()
 }
 
 // newDstate returns the state at the first instruction: registers and
@@ -655,7 +761,7 @@ func newDstate() dstate {
 }
 
 func newDecompileConfig(opts []DecompileOption) decompileConfig {
-	cfg := decompileConfig{order: binary.LittleEndian, budget: 1 << 22}
+	cfg := decompileConfig{order: binary.LittleEndian, budget: defaultSteps, maxPaths: defaultPaths, maxBytes: defaultBytes}
 	for _, o := range opts {
 		o(&cfg)
 	}
@@ -710,7 +816,7 @@ func Decompile(prog []cbpf.RawInstruction, opts ...DecompileOption) (*Policy, er
 	if err := ValidateFilter(prog); err != nil {
 		return nil, fmt.Errorf("seccomp: decompile: %w", err)
 	}
-	e := &explorer{prog: prog, cfg: cfg}
+	e := &explorer{prog: prog, cfg: cfg, c: new(counters)}
 	e.points[0] = map[uint32]struct{}{}
 	e.points[1] = map[uint32]struct{}{}
 	if err := e.run(newDstate()); err != nil {
@@ -747,7 +853,7 @@ func verifyDecompiled(prog []cbpf.RawInstruction, pol *Policy, cfg decompileConf
 	if err != nil {
 		return &DecompileError{PC: -1, Reason: fmt.Sprintf("the policy does not compile: %v", err)}
 	}
-	equal, w, err := Equivalent(prog, re, DecompileByteOrder(cfg.order), DecompileBudget(cfg.budget))
+	equal, w, err := Equivalent(prog, re, DecompileByteOrder(cfg.order), DecompileBudget(cfg.budget), DecompilePaths(cfg.maxPaths), DecompileMemory(cfg.maxBytes))
 	if err != nil {
 		return err
 	}

@@ -83,7 +83,7 @@ func TestDecompileBudget(t *testing.T) {
 	// 12 tests, one per argument word, whose outcome does not matter: 2^12 paths.
 	var prog []ins
 	for i := range 12 {
-		prog = append(prog, ldAbs(uint32(offArg0+4*i)), jeq(uint32(i), 0, 0))
+		prog = append(prog, ldAbs(uint32(offArg0+4*i)), jeq(uint32(i), 0, 1), ldAbs(uint32(offArg0+4*i)))
 	}
 	prog = append(prog, ret(uint32(ActAllow)))
 	_, err := Decompile(prog, DecompileBudget(1000))

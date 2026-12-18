@@ -394,7 +394,7 @@ func TestEquivalentErrors(t *testing.T) {
 func TestEquivalentBudget(t *testing.T) {
 	var prog []ins
 	for i := range 12 {
-		prog = append(prog, ldAbs(uint32(offArg0+4*i)), jeq(uint32(i), 0, 0))
+		prog = append(prog, ldAbs(uint32(offArg0+4*i)), jeq(uint32(i), 0, 1), ldAbs(uint32(offArg0+4*i)))
 	}
 	prog = append(prog, ret(uint32(ActAllow)))
 	if _, _, err := Equivalent(prog, prog, DecompileBudget(1000)); !errors.Is(err, ErrDecompileBudget) {

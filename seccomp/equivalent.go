@@ -44,28 +44,39 @@ const maxWitnessSteps = 1 << 20
 // [DecompileByteOrder] says which half of a 64-bit argument or of the
 // instruction pointer comes first in the programs' input, and so how the
 // witness maps to the words they test; the default is little endian.
-// [DecompileBudget] bounds the executed instructions summed over all path
-// pairs and fails with [ErrDecompileBudget]. The other options are ignored.
+// [DecompileBudget], [DecompilePaths] and [DecompileMemory] bound the
+// executed instructions, the paths (those of the first program and the pairs
+// with a path of the second) and the symbolic state held, and fail with
+// [ErrDecompileBudget]. The other options are ignored.
 // Both programs must pass [ValidateFilter], whose error is returned.
 func Equivalent(a, b []cbpf.RawInstruction, opts ...DecompileOption) (equal bool, witness *Data, err error) {
-	cfg := newDecompileConfig(opts)
+	equal, witness, _, err = equivalent(a, b, newDecompileConfig(opts))
+	return equal, witness, err
+}
+
+// equivalent is [Equivalent] with the totals of the run.
+func equivalent(a, b []cbpf.RawInstruction, cfg decompileConfig) (equal bool, witness *Data, cnt *counters, err error) {
 	if _, err := isBigEndian(cfg.order); err != nil {
-		return false, nil, fmt.Errorf("seccomp: equivalent: %w", err)
+		return false, nil, cnt, fmt.Errorf("seccomp: equivalent: %w", err)
 	}
 	if err := ValidateFilter(a); err != nil {
-		return false, nil, fmt.Errorf("seccomp: equivalent: first program: %w", err)
+		return false, nil, cnt, fmt.Errorf("seccomp: equivalent: first program: %w", err)
 	}
 	if err := ValidateFilter(b); err != nil {
-		return false, nil, fmt.Errorf("seccomp: equivalent: second program: %w", err)
+		return false, nil, cnt, fmt.Errorf("seccomp: equivalent: second program: %w", err)
 	}
-	ea := &explorer{prog: a, cfg: cfg, product: true}
-	eb := &explorer{prog: b, cfg: cfg, product: true}
+	cnt = new(counters)
+	ea := &explorer{prog: a, cfg: cfg, product: true, c: cnt}
+	eb := &explorer{prog: b, cfg: cfg, product: true, c: cnt}
 	var (
 		retA  uint32
-		extra int // steps spent in eb so far
 		found *Data
 	)
 	eb.onLeaf = func(retB uint32, st *dstate) error {
+		cnt.paths++
+		if cnt.paths > cfg.maxPaths {
+			return fmt.Errorf("%w: more than %d paths (see DecompilePaths)", ErrDecompileBudget, cfg.maxPaths)
+		}
 		if retA == retB {
 			return nil
 		}
@@ -80,43 +91,45 @@ func Equivalent(a, b []cbpf.RawInstruction, opts ...DecompileOption) (equal bool
 		return errWitness
 	}
 	ea.onLeaf = func(act uint32, st *dstate) error {
-		if ea.steps+extra > cfg.budget {
-			return fmt.Errorf("%w: more than %d steps", ErrDecompileBudget, cfg.budget)
+		cnt.paths++
+		if cnt.paths > cfg.maxPaths {
+			return fmt.Errorf("%w: more than %d paths (see DecompilePaths)", ErrDecompileBudget, cfg.maxPaths)
 		}
 		retA = act
 		start := newDstate()
 		start.words = st.words
-		eb.steps = ea.steps + extra
-		err := eb.run(start)
-		extra = eb.steps - ea.steps
-		return err
+		eb.base, eb.nodeBytes, eb.depth = ea.mem(), 0, 0
+		if err := eb.checkMem(); err != nil {
+			return err
+		}
+		return eb.run(start)
 	}
 	switch err := ea.run(newDstate()); {
 	case err == nil:
-		return true, nil, nil
+		return true, nil, cnt, nil
 	case !errors.Is(err, errWitness):
-		return false, nil, err
+		return false, nil, cnt, err
 	}
 	fa, err := NewFilter(a, cfg.order)
 	if err != nil {
-		return false, nil, err
+		return false, nil, cnt, err
 	}
 	fb, err := NewFilter(b, cfg.order)
 	if err != nil {
-		return false, nil, err
+		return false, nil, cnt, err
 	}
 	ra, err := fa.Run(found)
 	if err != nil {
-		return false, nil, fmt.Errorf("seccomp: equivalent: running the first program on the witness: %w", err)
+		return false, nil, cnt, fmt.Errorf("seccomp: equivalent: running the first program on the witness: %w", err)
 	}
 	rb, err := fb.Run(found)
 	if err != nil {
-		return false, nil, fmt.Errorf("seccomp: equivalent: running the second program on the witness: %w", err)
+		return false, nil, cnt, fmt.Errorf("seccomp: equivalent: running the second program on the witness: %w", err)
 	}
 	if ra == rb {
-		return false, nil, fmt.Errorf("seccomp: equivalent: internal error: the witness %+v gives %v from both programs", *found, ra)
+		return false, nil, cnt, fmt.Errorf("seccomp: equivalent: internal error: the witness %+v gives %v from both programs", *found, ra)
 	}
-	return false, found, nil
+	return false, found, cnt, nil
 }
 
 // witnessData builds an input that satisfies the constraints of every word.

@@ -27,6 +27,14 @@ tools that produced them. The counts are the number of subtests that run under
 There are also fuzz tests (`fuzz_test.go`, `fuzz_ext_test.go` and the fuzz
 tests in `ebpf`) and benchmarks (`bench_test.go`).
 
+The fixtures live in directories with their own `go.mod` file, so Go leaves
+them out of the module that users download. In a checkout of this repository
+a missing fixture fails its test. In a module download, where the fixtures
+were never present, the packages that read them skip their tests
+(`internal/testenv`). `make modsize` builds the module zip and fails when it
+grows past a limit, which catches test data that ends up back in the
+download.
+
 ### Provenance
 
 - All packets are hand-written hexdumps (documentation addresses, zero

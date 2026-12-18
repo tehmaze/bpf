@@ -47,8 +47,8 @@ func sdRows(t testing.TB) []sdRow {
 		}
 
 		// A row with a build (fifth column) is for a distribution whose
-		// tables differ from the release's; the compiler has no option
-		// for a build, so it has no drop-ins here.
+		// tables differ from the release's; no golden drop-ins are
+		// committed for it (SystemdOptions.Build reaches its tables).
 		if len(fields) > 4 && fields[4] != "" {
 			continue
 		}

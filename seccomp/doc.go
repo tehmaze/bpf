@@ -126,6 +126,10 @@
 // systemd 252 and 257 with groups of their own: SystemdOptions.Build selects
 // the "el9" and "el10" tables (SystemdBuilds), which come from the
 // systemd-analyze output of those builds.
+// Any other systemd, such as a distribution patch level that differs from the
+// pinned release, is covered by the output of its own systemd-analyze
+// syscall-filter: ParseSystemdGroups reads it into a SystemdGroupTable and
+// SystemdOptions.GroupTable puts it in place of the built-in tables.
 //
 // # Architectures and system calls
 //

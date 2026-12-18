@@ -9,8 +9,9 @@ import (
 	"go/format"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
+
+	"github.com/tehmaze/bpf/seccomp/internal/sdlisting"
 )
 
 // build pins the table of a distribution's build of a systemd release: the
@@ -38,12 +39,6 @@ var builds = []build{
 // buildMachines are the machine directories of a row. Their listings must be
 // the same file: the groups do not depend on the architecture of the host.
 var buildMachines = []string{"aarch64", "x86_64"}
-
-var (
-	ansi        = regexp.MustCompile(`\x1b\[[0-9;]*m`)
-	groupHeader = regexp.MustCompile(`^@[a-z0-9-]+$`)
-	memberName  = regexp.MustCompile(`^    (@?[a-z0-9_-]+)$`)
-)
 
 // writeBuilds writes the build tables to out.
 func writeBuilds(testdata, out string, printSums bool) error {
@@ -133,7 +128,17 @@ func readBuild(testdata string, b build, printSums bool) ([]group, error) {
 		}
 	}
 
-	return parseListing(string(first))
+	listing, err := sdlisting.Parse(first)
+	if err != nil {
+		return nil, err
+	}
+
+	groups := make([]group, len(listing))
+	for i, g := range listing {
+		groups[i] = group{name: g.Name, members: g.Members}
+	}
+
+	return groups, nil
 }
 
 // hasLine reports whether a line of the INFO text starts with prefix and
@@ -146,34 +151,4 @@ func hasLine(info, prefix, want string) bool {
 	}
 
 	return false
-}
-
-// parseListing reads the output of `systemd-analyze syscall-filter`: a line
-// with a group name, then an indented comment with its help text and its
-// members, one per line, nested groups by name.
-func parseListing(text string) ([]group, error) {
-	var groups []group
-
-	for n, l := range strings.Split(ansi.ReplaceAllString(text, ""), "\n") {
-		switch {
-		case groupHeader.MatchString(l):
-			groups = append(groups, group{name: l})
-		case l == "", strings.HasPrefix(l, "    # "), strings.HasPrefix(l, "#"):
-		case memberName.MatchString(l):
-			if len(groups) == 0 {
-				return nil, fmt.Errorf("line %d: member before a group", n+1)
-			}
-
-			g := &groups[len(groups)-1]
-			g.members = append(g.members, memberName.FindStringSubmatch(l)[1])
-		default:
-			return nil, fmt.Errorf("line %d: unexpected %q", n+1, l)
-		}
-	}
-
-	if len(groups) == 0 {
-		return nil, errors.New("no groups found")
-	}
-
-	return groups, nil
 }

@@ -118,3 +118,48 @@ func ExampleSystemdOptions_build() {
 	// build "": futex_waitv ALLOW
 	// build "el9": futex_waitv ERRNO(1)
 }
+
+// ParseSystemdGroups reads the output of systemd-analyze syscall-filter on the
+// host that will read the drop-in, and SystemdOptions.GroupTable makes the
+// groups of that systemd mean what that output says, whatever the
+// distribution or patch level.
+func ExampleParseSystemdGroups() {
+	listing := []byte(`@default
+    # System calls that are always permitted
+    execve
+    exit
+
+@file-system
+    # Common file system calls
+    @default
+    open
+    read
+`)
+
+	table, err := seccomp.ParseSystemdGroups(listing)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	names, _ := table.Group("@file-system")
+	fmt.Println(table.Groups(), names)
+
+	// The group table of the host replaces the built-in one.
+	p, err := seccomp.ParseSystemd(
+		[]byte("[Service]\nSystemCallFilter=@file-system\n"),
+		seccomp.SystemdOptions{Release: 252, GroupTable: table},
+	)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	for _, name := range []string{"open", "write"} {
+		nr, _ := seccomp.ArchX86_64.Syscall(name)
+		fmt.Println(name, p.Evaluate(seccomp.ArchX86_64, &seccomp.Data{NR: nr, Arch: seccomp.ArchX86_64.AuditArch()}))
+	}
+
+	// Output:
+	// [@default @file-system] [execve exit open read]
+	// open ALLOW
+	// write KILL_PROCESS
+}

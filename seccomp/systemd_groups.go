@@ -79,49 +79,57 @@ var sdReleases = sync.OnceValue(func() map[sdKey]*sdRelease {
 	out := make(map[sdKey]*sdRelease, len(all))
 
 	for _, t := range all {
-		r := &sdRelease{
-			number:   t.release,
-			build:    t.build,
-			behavior: sdBehavior(t.release, t.build),
-			direct:   make(map[string][]string, len(t.groups)),
-			flat:     make(map[string][]string, len(t.groups)),
-		}
-
-		for _, g := range t.groups {
-			r.order = append(r.order, g.name)
-			r.direct[g.name] = strings.Fields(g.members)
-		}
-
-		for _, name := range r.order {
-			seen := map[string]bool{}
-			r.expand(name, seen, map[string]bool{})
-
-			names := make([]string, 0, len(seen))
-			for n := range seen {
-				names = append(names, n)
-			}
-
-			slices.Sort(names)
-			r.flat[name] = names
-		}
-
-		// systemd resolves the names of @known one by one and skips the
-		// nested groups (@obsolete), so a call that only @obsolete lists is
-		// not known to the ENOSYS rule of an allow list (see sdModel.policy).
-		if k, ok := r.direct["@known"]; ok {
-			r.known = make(map[string]bool, len(k))
-			for _, n := range k {
-				if !strings.HasPrefix(n, "@") {
-					r.known[n] = true
-				}
-			}
-		}
+		r := newSdRelease(t.groups)
+		r.number = t.release
+		r.build = t.build
+		r.behavior = sdBehavior(t.release, t.build)
 
 		out[sdKey{t.release, t.build}] = r
 	}
 
 	return out
 })
+
+// newSdRelease indexes a group table; the caller sets the release, build and
+// behavior.
+func newSdRelease(groups []systemdGroup) *sdRelease {
+	r := &sdRelease{
+		direct: make(map[string][]string, len(groups)),
+		flat:   make(map[string][]string, len(groups)),
+	}
+
+	for _, g := range groups {
+		r.order = append(r.order, g.name)
+		r.direct[g.name] = strings.Fields(g.members)
+	}
+
+	for _, name := range r.order {
+		seen := map[string]bool{}
+		r.expand(name, seen, map[string]bool{})
+
+		names := make([]string, 0, len(seen))
+		for n := range seen {
+			names = append(names, n)
+		}
+
+		slices.Sort(names)
+		r.flat[name] = names
+	}
+
+	// systemd resolves the names of @known one by one and skips the
+	// nested groups (@obsolete), so a call that only @obsolete lists is
+	// not known to the ENOSYS rule of an allow list (see sdModel.policy).
+	if k, ok := r.direct["@known"]; ok {
+		r.known = make(map[string]bool, len(k))
+		for _, n := range k {
+			if !strings.HasPrefix(n, "@") {
+				r.known[n] = true
+			}
+		}
+	}
+
+	return r
+}
 
 // expand adds the system calls of group name to seen; active guards against
 // a group that contains itself.

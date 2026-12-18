@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -141,6 +142,46 @@ func FuzzSystemdPolicy(f *testing.F) {
 				default:
 					t.Fatalf("%v %s: policy %v, systemd %v\npolicy %+v\n%s", a, n, want, got, p, out)
 				}
+			}
+		}
+	})
+}
+
+// FuzzParseSystemdGroups: no listing may panic the parser, and a table it
+// accepts has @default, lists only groups it can expand, and names every
+// group it lists.
+func FuzzParseSystemdGroups(f *testing.F) {
+	files, _ := filepath.Glob("testdata/systemd/*/*/syscall-filter.txt")
+	for _, file := range files {
+		b, err := os.ReadFile(file)
+		if err != nil {
+			f.Fatal(err)
+		}
+
+		f.Add(b)
+	}
+
+	f.Add([]byte("@default\n    @default\n"))
+	f.Add([]byte("\x1b[1m@default\x1b[0m\n    \x1b[0mexecve\n"))
+
+	f.Fuzz(func(t *testing.T, data []byte) {
+		tab, err := ParseSystemdGroups(data)
+		if err != nil {
+			if !errors.Is(err, ErrSystemdGroups) {
+				t.Fatalf("error does not wrap ErrSystemdGroups: %v", err)
+			}
+
+			return
+		}
+
+		groups := tab.Groups()
+		if !slices.Contains(groups, "@default") {
+			t.Fatalf("no @default in %v", groups)
+		}
+
+		for _, g := range groups {
+			if _, err := tab.Group(g); err != nil {
+				t.Fatalf("%s: %v", g, err)
 			}
 		}
 	})

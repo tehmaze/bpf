@@ -27,6 +27,19 @@ type SystemdOptions struct {
 	// have is an error wrapping [ErrSystemdBuild]; see [SystemdBuilds].
 	Build string
 
+	// GroupTable replaces the group tables of the release with the groups of an
+	// installed systemd, read from its `systemd-analyze syscall-filter` with
+	// [ParseSystemdGroups]: it decides what an @group means in ParseSystemd
+	// and what MarshalSystemd may compress into one. Release still selects
+	// the rules (directives, error words, how an allow list treats calls
+	// systemd does not know), so set it to the major version of that systemd,
+	// or leave it 0 for the newest. Take the listing from the host that will
+	// read the drop-in, as the groups differ between distributions and patch
+	// levels. A release whose rules need a group that the listing lacks, such
+	// as @known from v255, is an error wrapping [ErrSystemdGroups]; so is
+	// setting Build as well.
+	GroupTable *SystemdGroupTable
+
 	// Native is the architecture of the machine the unit runs on. It
 	// decides which architectures systemd installs a filter for (x86_64:
 	// x86, x32 and x86_64; aarch64: arm and aarch64) and what
@@ -66,7 +79,7 @@ type SystemdOptions struct {
 	Lossy bool
 
 	// Groups makes MarshalSystemd compress system call lists into the
-	// @groups of the release, using every group whose calls the policy
+	// @groups of the release (or of GroupTable), using every group whose calls the policy
 	// treats alike. Without it only names are written, so the meaning of
 	// the drop-in does not depend on the systemd that reads it.
 	Groups bool

@@ -141,7 +141,7 @@ func (s sdArchSet) equal(l []Arch) bool {
 // SystemdOptions.Lossy turns the ones that can be made stricter into
 // stricter directives, and fails on the rest.
 func (p *Policy) encodeSystemd(opts SystemdOptions) (*SystemdDirectives, error) {
-	rel, err := sdLookup(opts.Release, opts.Build)
+	rel, err := sdResolve(opts)
 	if err != nil {
 		return nil, err
 	}

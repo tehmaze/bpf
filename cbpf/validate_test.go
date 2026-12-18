@@ -101,12 +101,28 @@ func TestValidateRejects(t *testing.T) {
 }
 
 func TestValidateMaxLength(t *testing.T) {
-	prog := make([]RawInstruction, MaxInstructions)
-	for i := range prog {
-		prog[i] = ret0()
+	if MaxInstructions != 4096 {
+		t.Fatalf("MaxInstructions = %d, want BPF_MAXINSNS (4096)", MaxInstructions)
 	}
-	if err := Validate(prog); err != nil {
-		t.Fatal(err)
+	for _, tc := range []struct {
+		n    int
+		want bool
+	}{
+		{MaxInstructions - 1, true},
+		{MaxInstructions, true},
+		{MaxInstructions + 1, false},
+	} {
+		prog := make([]RawInstruction, tc.n)
+		for i := range prog {
+			prog[i] = ret0()
+		}
+		err := Validate(prog)
+		switch {
+		case tc.want && err != nil:
+			t.Errorf("%d instructions: %v", tc.n, err)
+		case !tc.want && !errors.Is(err, bpf.ErrInvalidProgram):
+			t.Errorf("%d instructions: error %v, want one wrapping ErrInvalidProgram", tc.n, err)
+		}
 	}
 }
 

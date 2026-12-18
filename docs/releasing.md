@@ -41,17 +41,15 @@ git push origin v1.2.3
 
 The `release` workflow runs `make release-check` again on the tag and stops
 there if it fails, before anything is published. It then tests the commit,
-builds the archives and publishes the release with:
+builds the binaries and publishes the release with:
 
-- `bpf_1.2.3_OS_ARCH.tar.gz` (`.zip` for Windows) for Linux (amd64, arm64,
-  386, arm, riscv64), macOS (amd64, arm64), Windows (amd64, arm64) and
-  FreeBSD (amd64, arm64). Each holds `bpf-seccomp`, `bpf-loadcheck`,
-  `LICENSE.md` and `README.md`.
-- `SHA256SUMS`, the SHA-256 of every archive.
+- `bpf-seccomp-OS-ARCH` for Linux (amd64, arm64, 386, arm, riscv64), macOS
+  (amd64, arm64) and FreeBSD (amd64, arm64), and `bpf-seccomp-windows-ARCH.exe`
+  for Windows (amd64, arm64).
+- `SHA256SUMS`, the SHA-256 of every binary.
 
-The binaries carry the release version, which `go version -m bpf-seccomp`
-shows. `make dist VERSION=1.2.3` builds the same archives locally into
-`dist/`.
+The binaries carry the release version, which `go version -m` shows.
+`make dist VERSION=1.2.3` builds the same files locally into `dist/`.
 
 ## Check a download
 

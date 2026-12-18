@@ -272,7 +272,7 @@ release-check:
 	@test -n "$(VERSION)" || { echo "usage: make release-check VERSION=x.y.z"; exit 2; }
 	@scripts/release-check.sh $(VERSION)
 
-# dist builds the release archives and SHA256SUMS into dist/.
+# dist builds the bpf-seccomp release binaries and SHA256SUMS into dist/.
 dist:
 	@test -n "$(VERSION)" || { echo "usage: make dist VERSION=x.y.z"; exit 2; }
 	scripts/dist.sh $(VERSION)

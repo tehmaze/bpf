@@ -6,10 +6,10 @@ name: release
 #            section, the docs version and the version pins. A tag that
 #            skipped a step publishes nothing.
 #   test     build, vet and test the tagged commit.
-#   dist     scripts/dist.sh: bpf-seccomp and bpf-loadcheck for every platform
-#            of the default list, as archives with SHA256SUMS.
+#   dist     scripts/dist.sh: a bpf-seccomp binary for every platform of the
+#            default list, and SHA256SUMS.
 #   publish  a GitHub release named after the tag, with the CHANGELOG section
-#            as its notes and the archives and SHA256SUMS as assets.
+#            as its notes and the binaries and SHA256SUMS as assets.
 #
 # The pages workflow deploys the documentation for the same tag.
 
@@ -67,7 +67,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/setup
-      - name: Build the archives
+      - name: Build the binaries
         env:
           TAG: ${{ github.ref_name }}
         run: scripts/dist.sh "${TAG#v}"
@@ -75,8 +75,7 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          tar -xzf "dist/bpf_${TAG#v}_linux_amd64.tar.gz" -C "$RUNNER_TEMP"
-          go version -m "$RUNNER_TEMP/bpf_${TAG#v}_linux_amd64/bpf-seccomp" | tee version.txt
+          go version -m dist/bpf-seccomp-linux-amd64 | tee version.txt
           grep -Eq "^[[:space:]]*mod[[:space:]]+github.com/tehmaze/bpf[[:space:]]+$TAG([[:space:]]|$)" version.txt
       - uses: actions/upload-artifact@v7.0.2
         with:
@@ -102,4 +101,4 @@ jobs:
           sha256sum --check SHA256SUMS
           gh release create "$TAG" --repo "$REPO" --verify-tag \
             --title "$TAG" --notes-file ../notes/notes.md \
-            ./*.tar.gz ./*.zip SHA256SUMS
+            ./bpf-seccomp-* SHA256SUMS

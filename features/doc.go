@@ -49,6 +49,5 @@
 // bytes and a diff of two sets stays small.
 //
 // The package depends on the root package, ebpf/maps for the map types and
-// internal tables only. It never imports ebpf, seccomp or loadcheck, which
-// consume it.
+// internal tables only. It never imports ebpf or seccomp, which consume it.
 package features

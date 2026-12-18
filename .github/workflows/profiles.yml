@@ -16,7 +16,7 @@ name: profiles
 # Only pull-request has a token that can write, and it is the short-lived
 # token of a GitHub App (not GITHUB_TOKEN, whose events would not start ci.yml
 # on the pull request). profiles-merge.yml merges the pull request when CI is
-# green. The decisions are in internal/profilesbot, which has tests.
+# green. The decisions are in internal/harness/profilesbot, which has tests.
 #
 # One-time setup: a GitHub App installed on this repository only, with
 # Contents and Pull requests read and write; its ID as the repository variable
@@ -42,6 +42,9 @@ concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
 
+env:
+  GOWORK: "off" # each module builds from its own go.mod, as in ci.yml
+
 jobs:
   resolve:
     runs-on: ubuntu-latest
@@ -58,8 +61,8 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Build the tools
         run: |
-          make build/bpf-distro build/profiles-bot
-          cp internal/distro/kernels.txt build/kernels.old
+          make -C internal/harness build/bpf-distro build/profiles-bot
+          cp internal/harness/distro/kernels.txt build/kernels.old
       # The package indexes are large; a cache of earlier downloads saves
       # most of them (every download is checked against its hash anyway).
       - uses: actions/cache@v6.1.0
@@ -87,7 +90,7 @@ jobs:
           set -o pipefail
           flags=""
           if [ "$ALL" = "true" ]; then flags="-all"; fi
-          build/profiles-bot changed -old build/kernels.old -new internal/distro/kernels.txt $flags | tee -a "$GITHUB_OUTPUT"
+          build/profiles-bot changed -old build/kernels.old -new internal/harness/distro/kernels.txt $flags | tee -a "$GITHUB_OUTPUT"
       - name: Name the first profile
         id: first
         env:
@@ -97,7 +100,7 @@ jobs:
         with:
           name: manifest
           path: |
-            internal/distro/kernels.txt
+            internal/harness/distro/kernels.txt
             build/refresh.log
           if-no-files-found: error
           retention-days: 7
@@ -123,7 +126,7 @@ jobs:
           name: manifest
           path: build/manifest
       - name: Apply the new manifest
-        run: cp build/manifest/internal/distro/kernels.txt internal/distro/kernels.txt
+        run: cp build/manifest/internal/harness/distro/kernels.txt internal/harness/distro/kernels.txt
       - name: Install qemu
         run: |
           sudo apt-get update
@@ -146,14 +149,14 @@ jobs:
         env:
           PROFILE: ${{ matrix.profile }}
         run: |
-          sum=$(grep -F -- "$PROFILE " internal/distro/kernels.txt | sha256sum | cut -c1-16)
+          sum=$(grep -F -- "$PROFILE " internal/harness/distro/kernels.txt | sha256sum | cut -c1-16)
           echo "sum=$sum" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6.1.0
         with:
           path: ~/.cache/bpf-loadcheck
           key: distro-${{ matrix.profile }}-${{ steps.key.outputs.sum }}
       - name: Build the tools
-        run: make build/bpf-distro build/bpf-loadcheck
+        run: make -C internal/harness build/bpf-distro build/bpf-loadcheck
       - name: Fetch the kernel and the userspace versions
         env:
           PROFILE: ${{ matrix.profile }}
@@ -165,7 +168,7 @@ jobs:
         env:
           PROFILE: ${{ matrix.profile }}
         run: |
-          build/bpf-loadcheck profile generate -accel kvm -cache "$HOME/.cache/bpf-loadcheck" \
+          build/bpf-loadcheck profile generate -root . -accel kvm -cache "$HOME/.cache/bpf-loadcheck" \
             -userspace build/userspace.json -work build/work \
             -out build/out/profiles -cross-out build/out/crosscheck "$PROFILE"
       # Oracle 7: probing the same kernel again gives the same bytes. Once
@@ -175,7 +178,7 @@ jobs:
         env:
           PROFILE: ${{ matrix.profile }}
         run: |
-          build/bpf-loadcheck profile generate -accel kvm -cache "$HOME/.cache/bpf-loadcheck" \
+          build/bpf-loadcheck profile generate -root . -accel kvm -cache "$HOME/.cache/bpf-loadcheck" \
             -userspace build/userspace.json -work build/work2 \
             -out build/again/profiles -cross-out build/again/crosscheck "$PROFILE"
           diff -r build/out build/again
@@ -226,7 +229,7 @@ jobs:
           path: build/new
       - name: Apply the manifest and the profiles
         run: |
-          cp build/manifest/internal/distro/kernels.txt internal/distro/kernels.txt
+          cp build/manifest/internal/harness/distro/kernels.txt internal/harness/distro/kernels.txt
           if ls build/new/profiles/*.json > /dev/null 2>&1; then
             cp build/new/profiles/*.json features/profiles/
           fi
@@ -240,25 +243,27 @@ jobs:
       # explains still fails the tests, as its reason needs a person.
       - name: Regenerate what follows from the profiles
         run: |
-          go run ./cmd/bpf-loadcheck profile aliases
-          go test ./features -run 'TestBackports|TestNonBackporting' -update
-          go run ./cmd/bpf-loadcheck profile table -write docs/profiles.md
+          go run -C internal/harness ./cmd/bpf-loadcheck profile aliases -root ../..
+          go test -C internal/harness ./profiles -run "TestBackports|TestNonBackporting" -update
+          go run -C internal/harness ./cmd/bpf-loadcheck profile table -root ../.. -write docs/profiles.md
       - name: Test the profiles
-        run: go test ./features/... ./internal/distro/... ./internal/profilesbot/... ./cmd/bpf-loadcheck/...
+        run: |
+          go test ./features/...
+          go test -C internal/harness ./distro/... ./profilesbot/... ./profiles/... ./cmd/bpf-loadcheck/...
       - name: Write the diff
         run: |
           set -e
           mkdir -p build/refresh
-          go run ./cmd/bpf-loadcheck profile diff -markdown build/old/profiles features/profiles > build/refresh/diff-full.md
-          go run ./cmd/bpf-loadcheck profile diff -markdown -max 60000 build/old/profiles features/profiles > build/refresh/body.md
+          go run -C internal/harness ./cmd/bpf-loadcheck profile diff -markdown "$PWD/build/old/profiles" "$PWD/features/profiles" > build/refresh/diff-full.md
+          go run -C internal/harness ./cmd/bpf-loadcheck profile diff -markdown -max 60000 "$PWD/build/old/profiles" "$PWD/features/profiles" > build/refresh/body.md
           {
             echo '### Profile changes'
             echo
             cat build/refresh/body.md
           } >> "$GITHUB_STEP_SUMMARY"
-          cp internal/distro/kernels.txt build/refresh/kernels.txt
-          mkdir -p build/refresh/features/profiles build/refresh/features/testdata/crosscheck build/refresh/docs build/refresh/internal/distro
-          cp internal/distro/kernels.txt build/refresh/internal/distro/
+          cp internal/harness/distro/kernels.txt build/refresh/kernels.txt
+          mkdir -p build/refresh/features/profiles build/refresh/features/testdata/crosscheck build/refresh/docs build/refresh/internal/harness/distro
+          cp internal/harness/distro/kernels.txt build/refresh/internal/harness/distro/
           cp features/profiles/*.json build/refresh/features/profiles/
           cp features/testdata/crosscheck/*.json build/refresh/features/testdata/crosscheck/
           cp features/testdata/backports.txt features/testdata/profile_exceptions.txt build/refresh/features/testdata/
@@ -296,7 +301,7 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
       - name: Build the decision helper
-        run: go build -o build/profiles-bot ./internal/profilesbot/cmd/profiles-bot
+        run: go build -C internal/harness -o "$PWD/build/profiles-bot" ./profilesbot/cmd/profiles-bot
       - uses: actions/download-artifact@v8.0.2
         if: needs.verify.result == 'success'
         with:
@@ -340,7 +345,7 @@ jobs:
           git config user.name "${APP_SLUG}[bot]"
           git config user.email "${APP_SLUG}[bot]@users.noreply.github.com"
           git switch -C chore/profiles-refresh
-          git add -A -- internal/distro/kernels.txt features/profiles features/testdata/crosscheck features/testdata/backports.txt features/testdata/profile_exceptions.txt docs/profiles.md
+          git add -A -- internal/harness/distro/kernels.txt features/profiles features/testdata/crosscheck features/testdata/backports.txt features/testdata/profile_exceptions.txt docs/profiles.md
           git commit -q -m "chore(features): refresh distro profiles" -m "Profiles: ${PROFILES:-none}"
           # The branch is rebuilt from main on every run, so it is forced.
           git push --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" chore/profiles-refresh

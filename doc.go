@@ -30,6 +30,4 @@
 //     attach types.
 //   - [github.com/tehmaze/bpf/seccomp] builds, runs and decompiles seccomp
 //     filters on top of classic BPF.
-//   - [github.com/tehmaze/bpf/loadcheck] asks a real Linux kernel whether a
-//     program loads.
 package bpf

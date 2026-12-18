@@ -6,6 +6,6 @@
 // prefix.
 //
 // The package sits beside [github.com/tehmaze/bpf/ebpf/maps] and imports
-// nothing from this module, so the ebpf, features and loadcheck packages can
-// all share these types without an import cycle.
+// nothing from this module, so the ebpf and features packages can share these
+// types without an import cycle.
 package progs

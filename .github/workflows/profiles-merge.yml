@@ -5,7 +5,7 @@ name: profiles-merge
 # protection, which a private repository on a free personal plan does not
 # have, so this workflow does it: it runs when ci completes and squash-merges
 # the pull request with the token of the GitHub App, only when ALL of these
-# hold (internal/profilesbot.DecideMerge, which has tests):
+# hold (internal/harness/profilesbot.DecideMerge, which has tests):
 #
 #   - the ci run concluded success, for branch chore/profiles-refresh of this
 #     repository, started by a pull_request event;
@@ -14,7 +14,7 @@ name: profiles-merge
 #   - its head is the commit that ci tested: nothing was pushed since (the
 #     merge call repeats this check with the sha parameter);
 #   - the ci-ok check run of that commit, made by GitHub Actions, succeeded;
-#   - it changes only internal/distro/kernels.txt, features/profiles/*.json,
+#   - it changes only internal/harness/distro/kernels.txt, features/profiles/*.json,
 #     the cross-check builds in features/testdata/crosscheck, the two
 #     files generated from the profiles (backports.txt, docs/profiles.md)
 #     and features/testdata/profile_exceptions.txt, from which the refresh
@@ -42,6 +42,9 @@ concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
 
+env:
+  GOWORK: "off" # each module builds from its own go.mod, as in ci.yml
+
 jobs:
   merge:
     # A pre-filter only; the helper checks everything again.
@@ -67,7 +70,7 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
       - name: Build the decision helper
-        run: go build -o build/profiles-bot ./internal/profilesbot/cmd/profiles-bot
+        run: go build -C internal/harness -o "$PWD/build/profiles-bot" ./profilesbot/cmd/profiles-bot
       - name: Merge if every guard holds
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}

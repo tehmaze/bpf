@@ -60,7 +60,8 @@ var seccompFilterSince = bpf.KernelVersion{Major: 3, Minor: 5}
 // CompileOptions.ActionFallback). Compiling with CompileOptions.Kernel
 // therefore rejects such filters up front, as libseccomp does. Since 4.14,
 // /proc/sys/kernel/seccomp/actions_avail lists the actions a running kernel
-// supports; package loadcheck checks this table against it.
+// supports; the repository's test harness checks this table against it on
+// real kernels.
 //
 // The releases come from internal/since (testdata/seccomp_actions.txt),
 // verified against kernel/seccomp.c and include/uapi/linux/seccomp.h at the

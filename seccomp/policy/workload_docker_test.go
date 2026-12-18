@@ -49,7 +49,9 @@ func buildWorkloadPrograms(t *testing.T, m *wlManifest, goarch string) []string 
 	for i, b := range m.Build {
 		bin := filepath.Join(dir, strconv.Itoa(i)+"-"+filepath.Base(b.Dst))
 
-		cmd := exec.Command("go", "build", "-o", bin, "./"+b.Pkg)
+		// Build in the package directory, which may hold a module of its own.
+		cmd := exec.Command("go", "build", "-o", bin, ".")
+		cmd.Dir = b.Pkg
 		cmd.Env = append(os.Environ(), "CGO_ENABLED=0", "GOOS=linux", "GOARCH="+goarch)
 
 		if res, err := cmd.CombinedOutput(); err != nil {

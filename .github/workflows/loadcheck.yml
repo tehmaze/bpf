@@ -3,11 +3,12 @@ name: loadcheck
 # Boots each pinned Linux kernel in qemu (with KVM) and runs the loadcheck
 # tests in it, to see whether the real kernel accepts the programs this
 # library produces. Slow and network-heavy, so it is not part of ci.yml: it
-# runs on demand and weekly. "make loadcheck-matrix" reproduces it locally.
+# runs on demand and weekly. "make -C internal/harness loadcheck-matrix"
+# reproduces it locally.
 #
 # It also builds the Linux verifier selftest corpus (GPL-2.0, so never
-# committed; see internal/selftests/README.md), compares the pure-Go verifier
-# with it in the build job, and mounts it in every guest kernel.
+# committed; see internal/harness/selftests/README.md), compares the pure-Go
+# verifier with it in the build job, and mounts it in every guest kernel.
 
 on:
   workflow_dispatch:
@@ -28,6 +29,9 @@ concurrency:
 
 # See ci.yml for how the setup-go cache is keyed.
 
+env:
+  GOWORK: "off" # each module builds from its own go.mod, as in ci.yml
+
 jobs:
   build:
     # Builds the three binaries and the selftest corpus once; the kernel jobs
@@ -46,10 +50,13 @@ jobs:
           cache-dependency-path: |
             go.sum
             tools/go.sum
+            internal/harness/go.sum
       - name: Download modules
-        run: make deps
+        run: |
+          make deps
+          cd internal/harness && go mod download
       - name: Build the tools and the test binary
-        run: make build/bpf-loadcheck build/bpf-loadcheck-init build/loadcheck.test
+        run: make -C internal/harness build/bpf-loadcheck build/bpf-loadcheck-init build/loadcheck.test
       # build.sh keeps the kernel checkout, the generated headers and vmlinux.h
       # in its output directory and skips the fetch when they match the pinned
       # commit, so the whole directory is cached. The key covers everything the
@@ -58,19 +65,19 @@ jobs:
         uses: actions/cache@v6.1.0
         with:
           path: ~/.cache/bpf-selftests
-          key: selftests-${{ hashFiles('internal/selftests/build.sh', 'internal/selftests/Dockerfile', 'internal/vmrun/kernels.txt') }}
+          key: selftests-${{ hashFiles('internal/harness/selftests/build.sh', 'internal/harness/selftests/Dockerfile', 'internal/harness/vmrun/kernels.txt') }}
       # A corpus failure (network, registry) must not stop the loadcheck run
       # itself: the later steps and the kernel jobs work without the corpus.
       - name: Build the selftest corpus
         id: corpus
         continue-on-error: true
-        run: make corpus
+        run: make -C internal/harness corpus
       - name: Compare the pure-Go verifier with the corpus
         if: steps.corpus.outcome == 'success'
         run: |
           set -o pipefail
           export SELFTESTS_RESULTS="$PWD/build/selftests-results.jsonl"
-          make corpus-test 2>&1 | tee build/corpus-test.txt
+          make -C internal/harness corpus-test 2>&1 | tee build/corpus-test.txt
           {
             echo '### Selftest corpus, pure-Go verifier'
             echo '```'
@@ -188,7 +195,7 @@ jobs:
         uses: actions/cache@v6.1.0
         with:
           path: ~/.cache/bpf-loadcheck
-          key: kernel-${{ matrix.kernel }}-${{ hashFiles('internal/vmrun/kernels.txt') }}
+          key: kernel-${{ matrix.kernel }}-${{ hashFiles('internal/harness/vmrun/kernels.txt') }}
       - name: Run loadcheck in the VM
         run: |
           chmod +x build/bpf-loadcheck build/bpf-loadcheck-init build/loadcheck.test
@@ -203,8 +210,8 @@ jobs:
           build/bpf-loadcheck run -kernel "$KERNEL" -accel "$ACCEL" -timeout "$timeout" -mem 2G \
             -cache ~/.cache/bpf-loadcheck -out results \
             -test-binary build/loadcheck.test -init-binary build/bpf-loadcheck-init \
-            -data cbpf/testdata -data seccomp/testdata/libseccomp -data seccomp/testdata/kernel -data loadcheck/testdata/logs -data features/testdata -data seccomp/policy/testdata/examples -data seccomp/policy/testdata/layers $corpus \
-            -workdir /src/loadcheck -env LOADCHECK_ROOT=/src \
+            -data cbpf/testdata -data seccomp/testdata/libseccomp -data seccomp/testdata/kernel -data internal/harness/loadcheck/testdata/logs -data features/testdata -data seccomp/policy/testdata/examples -data seccomp/policy/testdata/layers $corpus \
+            -workdir /src/internal/harness/loadcheck -env LOADCHECK_ROOT=/src \
             -- -test.v -test.short
         env:
           KERNEL: ${{ matrix.kernel }}

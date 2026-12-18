@@ -1,12 +1,17 @@
 # Local mirror of .github/workflows/ci.yml: CI runs these targets, so
-# "make ci" reproduces the pipeline.
+# "make ci" reproduces the pipeline. The targets cover the library module only;
+# the test harness (loadcheck, kernels, distro profiles) has its own Makefile in
+# internal/harness.
+#
+# GOWORK=off: the module builds the way its users get it, without the go.work
+# that joins it to the harness module for editors.
+export GOWORK := off
 
 COVER_FLOOR ?= 90.0
 FUZZTIME    ?= 30s
 
-.PHONY: ci docs-version release-check dist deps deps-check build vet lint test cover cover-check loadcheck-host test-32bit cross vuln fuzz fixtures bench schema-test modsize grouptests \
-	loadcheck loadcheck-matrix loadcheck-refresh loadcheck-clean corpus corpus-test \
-	profiles profiles-refresh profiles-docs docs docs-serve
+.PHONY: ci docs-version release-check dist deps deps-check build vet lint test cover cover-check test-32bit cross vuln fuzz fixtures bench schema-test modsize grouptests \
+	docs docs-serve
 
 ci: build vet deps-check lint test cover-check test-32bit cross vuln schema-test modsize
 
@@ -17,12 +22,14 @@ deps:
 	cd seccomp/policy/schematest && go mod download
 
 # deps-check keeps the low-level packages free of the heavier ones: seccomp
-# and cbpf must not import ebpf, features, loadcheck, the policy language or
-# a YAML module, directly or through another package. cbpf must not import
-# seccomp either.
+# and cbpf must not import ebpf, features, the policy language or a YAML
+# module, directly or through another package. cbpf must not import seccomp
+# either. No package of the module, tests included, may import the test
+# harness module.
 DEPS_FORBIDDEN = github.com/tehmaze/bpf/ebpf github.com/tehmaze/bpf/features \
-	github.com/tehmaze/bpf/loadcheck github.com/tehmaze/bpf/seccomp/policy \
+	github.com/tehmaze/bpf/seccomp/policy \
 	github.com/tehmaze/bpf/seccomp/yamlprofile go.yaml.in gopkg.in/yaml
+HARNESS = github.com/tehmaze/bpf/internal/harness
 
 deps-check:
 	@set -e; \
@@ -39,7 +46,11 @@ deps-check:
 		echo "deps ok  $$pkg"; \
 	}; \
 	check ./seccomp $(DEPS_FORBIDDEN); \
-	check ./cbpf $(DEPS_FORBIDDEN) github.com/tehmaze/bpf/seccomp
+	check ./cbpf $(DEPS_FORBIDDEN) github.com/tehmaze/bpf/seccomp; \
+	bad=$$(go list -e -test -f '{{.ImportPath}}: {{join .Imports " "}} {{join .TestImports " "}} {{join .XTestImports " "}}' ./... | \
+		awk '{ sub(/:$$/, "", $$1); for (i = 2; i <= NF; i++) if ($$i == "$(HARNESS)" || index($$i, "$(HARNESS)/") == 1) print "  " $$1 " imports " $$i }' | sort -u); \
+	if [ -n "$$bad" ]; then echo "deps-check: the module must not import the test harness:"; echo "$$bad"; exit 1; fi; \
+	echo "deps ok  ./... (no $(HARNESS))"
 
 # TESTFLAGS is passed to every go test run below; CI sets it to -v so the
 # logs show each test as it runs. Locally the default stays quiet.
@@ -68,12 +79,9 @@ cover:
 
 # The floor applies to the published packages: bpf, cbpf, ebpf, ebpf/maps
 # and seccomp. Filtered out of the profile: everything under internal/ (test
-# harnesses, tools and generators, some of which only run against the
-# selftest corpus or the network), commands (cmd/), and package loadcheck,
-# whose tests need privileges and a real kernel (see loadcheck-host and the
-# loadcheck workflow).
+# helpers and generators) and commands (cmd/).
 cover-check: coverage.out
-	@grep -vE '/internal/|/cmd/|/loadcheck/' coverage.out > coverage.lib.out; \
+	@grep -vE '/internal/|/cmd/' coverage.out > coverage.lib.out; \
 	total=$$(go tool cover -func=coverage.lib.out | awk '/^total:/ {sub(/%/, "", $$3); print $$3}'); \
 	echo "coverage: $${total}% (floor $(COVER_FLOOR)%)"; \
 	awk -v t="$$total" -v f="$(COVER_FLOOR)" 'BEGIN { exit (t + 0 < f + 0) }'
@@ -100,11 +108,6 @@ modsize:
 # and are not part of "make ci"; the CI job runs them when a builtin changes.
 grouptests:
 	go test $(TESTFLAGS) -tags docker -timeout=30m -run 'TestDockerGroups|TestDockerWorkloads|TestSystemdWorkloads' ./seccomp/policy
-
-# Run the loadcheck tests against the host kernel. They need root (or
-# CAP_BPF/CAP_SYS_ADMIN); without it they skip.
-loadcheck-host: build/loadcheck.test
-	sudo env LOADCHECK_ROOT="$(CURDIR)" ./build/loadcheck.test -test.v -test.short
 
 # int is 32 bits on 386; amd64 runners execute these tests natively.
 test-32bit:
@@ -145,140 +148,6 @@ fixtures:
 bench:
 	go test -run='^$$' -bench=. -benchmem -count=6 ./... | tee bench.txt
 	cd tools && go tool benchstat ../testdata/bench/baseline.txt ../bench.txt
-
-# --- Real kernels -----------------------------------------------------------
-#
-#   make loadcheck KERNEL=6.1     run the loadcheck tests in one kernel (KERNEL=4.19,6.1 for several)
-#   make loadcheck-matrix         run them in every pinned kernel, then aggregate
-#   make loadcheck-refresh        re-pin the kernel images (needs network)
-#   make corpus                   build the Linux verifier selftests into build/selftests (needs docker and network)
-#   make corpus-test              compare the pure-Go verifier and interpreter with that corpus
-#
-# When build/selftests exists, the loadcheck targets also mount it in the guest
-# (at /src/build/selftests), where the loadcheck tests pick it up.
-#
-# On Linux qemu runs directly (KVM if /dev/kvm is usable, else software
-# emulation); on macOS it runs in a docker container, without KVM, so
-# everything is emulated and slow. LOADCHECK_DOCKER=0|1 overrides the choice,
-# LOADCHECK_ARGS is passed to the test binary.
-
-KERNEL           ?= 6.1
-LOADCHECK_OUT    ?= build/loadcheck
-LOADCHECK_ARGS   ?= -test.v -test.short
-LOADCHECK_DOCKER ?= $(if $(filter Darwin,$(shell uname -s)),1,0)
-LOADCHECK_IMAGE  ?= bpf-loadcheck-qemu
-LOADCHECK_CACHE  ?= $(HOME)/.cache/bpf-loadcheck
-LOADCHECK_TEST   ?= build/loadcheck.test
-
-# The Docker host's architecture as GOARCH, so the container runs natively.
-DOCKER_GOARCH = $(if $(filter aarch64 arm64,$(shell docker info --format '{{.Architecture}}' 2>/dev/null)),arm64,amd64)
-
-ifeq ($(LOADCHECK_DOCKER),1)
-LOADCHECK_RUN = docker run --rm -v "$(CURDIR)":/src -w /src \
-	-v "$(LOADCHECK_CACHE)":/cache $(LOADCHECK_IMAGE) \
-	build/bpf-loadcheck-linux run -cache /cache
-loadcheck-tools: build/bpf-loadcheck-linux
-	docker build -q -t $(LOADCHECK_IMAGE) -f cmd/bpf-loadcheck/Dockerfile cmd/bpf-loadcheck
-	mkdir -p "$(LOADCHECK_CACHE)"
-else
-LOADCHECK_RUN = build/bpf-loadcheck run -cache "$(LOADCHECK_CACHE)"
-loadcheck-tools:
-endif
-
-.PHONY: loadcheck-tools build/bpf-loadcheck build/bpf-loadcheck-linux build/bpf-loadcheck-init build/loadcheck.test
-
-build/bpf-loadcheck:
-	go build -o $@ ./cmd/bpf-loadcheck
-
-build/bpf-loadcheck-linux:
-	GOOS=linux GOARCH=$(DOCKER_GOARCH) CGO_ENABLED=0 go build -o $@ ./cmd/bpf-loadcheck
-
-build/bpf-loadcheck-init:
-	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o $@ ./cmd/bpf-loadcheck-init
-
-build/loadcheck.test:
-	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test -c -o $@ ./loadcheck
-
-# The loadcheck tests read fixtures from the repository (LOADCHECK_ROOT).
-LOADCHECK_FLAGS = -test-binary $(LOADCHECK_TEST) -init-binary build/bpf-loadcheck-init -out $(LOADCHECK_OUT) \
-	-data cbpf/testdata -data seccomp/testdata/libseccomp -data seccomp/testdata/kernel -data seccomp/testdata/docker-default.json -data loadcheck/testdata/logs -data features/testdata -data seccomp/policy/testdata/examples -data seccomp/policy/testdata/layers \
-	$(if $(wildcard build/selftests),-data build/selftests) \
-	-workdir /src/loadcheck -env LOADCHECK_ROOT=/src -env LOADCHECK_DISPOSABLE_KERNEL=1
-
-loadcheck: build/bpf-loadcheck build/bpf-loadcheck-init $(LOADCHECK_TEST) loadcheck-tools
-	rc=0; $(LOADCHECK_RUN) -kernel $(KERNEL) $(LOADCHECK_FLAGS) -- $(LOADCHECK_ARGS) || rc=1; \
-	build/bpf-loadcheck matrix -results $(LOADCHECK_OUT) || rc=1; exit $$rc
-
-# Every kernel runs even if one fails; the matrix then reports on all of them.
-loadcheck-matrix: build/bpf-loadcheck build/bpf-loadcheck-init $(LOADCHECK_TEST) loadcheck-tools
-	rm -rf $(LOADCHECK_OUT)
-	rc=0; $(LOADCHECK_RUN) -all $(LOADCHECK_FLAGS) -- $(LOADCHECK_ARGS) || rc=1; \
-	build/bpf-loadcheck matrix -results $(LOADCHECK_OUT) || rc=1; exit $$rc
-
-loadcheck-refresh:
-	go run ./cmd/bpf-loadcheck refresh
-
-loadcheck-clean:
-	rm -rf build
-
-# --- Verifier selftest corpus ------------------------------------------------
-#
-# The selftests are GPL-2.0, so they are compiled on demand and never committed.
-# The build (sources, headers, vmlinux.h) is cached in SELFTESTS_CACHE, outside
-# build/, so loadcheck-clean does not force a refetch; only the objects and the
-# BUILD.txt and SOURCES.txt records are staged into build/selftests.
-
-SELFTESTS_CACHE ?= $(HOME)/.cache/bpf-selftests/v7.3
-
-corpus:
-	sh internal/selftests/build.sh "$(SELFTESTS_CACHE)"
-	rm -rf build/selftests
-	mkdir -p build/selftests
-	cp "$(SELFTESTS_CACHE)"/*.bpf.o "$(SELFTESTS_CACHE)"/BUILD.txt "$(SELFTESTS_CACHE)"/SOURCES.txt build/selftests/
-
-# go test runs in the package directory, hence the absolute path. Set
-# SELFTESTS_RESULTS=/abs/file to also write one JSON line per case.
-corpus-test:
-	BPF_SELFTESTS_DIR="$(CURDIR)/build/selftests" go test -run TestCorpus -v ./internal/selftests/
-
-# --- Feature profiles --------------------------------------------------------
-#
-#   make profiles                      probe every distro kernel and every pinned mainline kernel
-#   make profiles PROFILE_NAMES="rhel-9.4 debian-12"   only those (no mainline kernels)
-#   make profiles-refresh              resolve the newest kernel of each profile, then probe what changed
-#   make profiles-docs                 rewrite features/testdata/backports.txt and docs/profiles.md
-#
-# The kernels come from "bpf-distro fetch" into LOADCHECK_CACHE, and are booted
-# by qemu-system-x86_64 from PATH (KVM when /dev/kvm is usable, else slow
-# emulation): the probe never runs on this machine's own kernel. The tests of
-# package features check the result (oracles 5 to 7).
-
-PROFILE_NAMES ?=
-
-.PHONY: build/bpf-distro build/profiles-bot
-
-build/bpf-distro:
-	go build -C tools -o $(CURDIR)/$@ ./cmd/bpf-distro
-
-build/profiles-bot:
-	go build -o $@ ./internal/profilesbot/cmd/profiles-bot
-
-profiles: build/bpf-distro build/bpf-loadcheck
-	LOADCHECK_CACHE="$(LOADCHECK_CACHE)" build/bpf-distro fetch $(PROFILE_NAMES)
-	LOADCHECK_CACHE="$(LOADCHECK_CACHE)" build/bpf-distro userspace $(PROFILE_NAMES) > build/userspace.json
-	build/bpf-loadcheck profile generate -cache "$(LOADCHECK_CACHE)" -userspace build/userspace.json -work build/profiles $(PROFILE_NAMES)
-	$(if $(PROFILE_NAMES),,build/bpf-loadcheck profile generate -mainline -cache "$(LOADCHECK_CACHE)" -work build/profiles)
-	$(MAKE) profiles-docs
-
-profiles-refresh: build/bpf-distro build/profiles-bot
-	cp internal/distro/kernels.txt build/kernels.old
-	LOADCHECK_CACHE="$(LOADCHECK_CACHE)" build/bpf-distro refresh
-	changed="$$(build/profiles-bot changed -names -old build/kernels.old -new internal/distro/kernels.txt | tr '\n' ' ')"; \
-	if [ -z "$$changed" ]; then echo "the manifest is up to date"; else $(MAKE) profiles PROFILE_NAMES="$$changed"; fi
-
-profiles-docs:
-	go test ./features -run TestBackports -update
-	go run ./cmd/bpf-loadcheck profile table -write docs/profiles.md
 
 # --- Documentation site -----------------------------------------------------
 #

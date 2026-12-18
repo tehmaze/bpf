@@ -12,7 +12,8 @@ import (
 )
 
 // profileFiles holds the committed profiles, one JSON file per kernel in the
-// format of [Set.MarshalJSON]. bpf-loadcheck profile generate writes them.
+// format of [Set.MarshalJSON]. The repository's test harness writes them from
+// probes of the distribution kernels.
 //
 //go:embed profiles/*.json
 var profileFiles embed.FS

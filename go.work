@@ -1,0 +1,11 @@
+// The workspace of the library and its test harness, for editors and
+// go commands run by hand. The Makefiles and CI set GOWORK=off, so each
+// module builds from its own go.mod: the library the way users get it.
+go 1.26.0
+
+toolchain go1.27.5
+
+use (
+	.
+	./internal/harness
+)

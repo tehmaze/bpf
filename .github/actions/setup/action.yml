@@ -1,7 +1,8 @@
 name: setup
 description: >
   Install Go from go.mod with the module and build caches enabled, and
-  download the modules of the library, of tools/ and of the schema test. Run after checkout.
+  download the modules of the library, of tools/, of the schema test and of
+  the test harness (internal/harness). Run after checkout.
 
 runs:
   using: composite
@@ -13,7 +14,7 @@ runs:
     #
     # The cache holds GOMODCACHE (module downloads, including that toolchain)
     # and GOCACHE (build cache), keyed on the runner OS, the Go version and
-    # the hash of go.sum, tools/go.sum and the go.sum of the schema test module.
+    # the hash of the go.sum files of the four modules.
     - uses: actions/setup-go@v7.1.0
       with:
         go-version-file: go.mod
@@ -22,6 +23,11 @@ runs:
           go.sum
           tools/go.sum
           seccomp/policy/schematest/go.sum
+          internal/harness/go.sum
     - name: Download modules
       shell: bash
-      run: make deps
+      env:
+        GOWORK: "off"
+      run: |
+        make deps
+        cd internal/harness && go mod download

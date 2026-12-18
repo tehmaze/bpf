@@ -47,6 +47,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  GOWORK: "off" # each module builds from its own go.mod, as in ci.yml
+
 jobs:
   refresh:
     runs-on: ubuntu-latest
@@ -88,20 +91,20 @@ jobs:
         id: pins
         run: |
           set -o pipefail
-          go build -o build/bpf-loadcheck ./cmd/bpf-loadcheck
-          cp internal/vmrun/kernels.txt build/kernels.old
+          make -C internal/harness build/bpf-loadcheck
+          cp internal/harness/vmrun/kernels.txt build/kernels.old
           newest=$(build/bpf-loadcheck list | awk '{print $1}' | sort -V | tail -1)
           added=""
           for tag in $(grep -v '^#' internal/since/testdata/tags.txt); do
             s=${tag#v}
             if [ "$(printf '%s\n%s\n' "$newest" "$s" | sort -V | tail -1)" = "$newest" ]; then continue; fi
-            if build/bpf-loadcheck refresh -add "$s"; then
+            if build/bpf-loadcheck refresh -root . -add "$s"; then
               added="$added $s"
             else
               echo "::warning::ci-kernels has no image for $s yet; a later run pins it"
             fi
           done
-          build/bpf-loadcheck refresh
+          build/bpf-loadcheck refresh -root .
           echo "added=${added# }" >> "$GITHUB_OUTPUT"
       - name: Name the profiles to probe
         id: what
@@ -119,23 +122,23 @@ jobs:
           tables=false
           if [ -n "$(git status --porcelain -- internal/since)" ]; then tables=true; fi
           echo "tables=$tables" >> "$GITHUB_OUTPUT"
-          grep -v '^#' internal/vmrun/kernels.txt | awk 'NF == 3' | while read -r s tag digest; do
+          grep -v '^#' internal/harness/vmrun/kernels.txt | awk 'NF == 3' | while read -r s tag digest; do
             if [ "$tables" = true ] || ! grep -q "^$s  *$tag  *$digest\$" build/kernels.old; then echo "mainline-$s"; fi
           done > build/profiles.txt
           if [ "$tables" = true ]; then
             # As in profiles.yml when it probes everything: the package indexes
             # of rolling repositories (CentOS Stream, Oracle's "latest") move
             # upstream, and a pin that moved cannot be read any more.
-            make build/bpf-distro
+            make -C internal/harness build/bpf-distro
             LOADCHECK_CACHE="$HOME/.cache/bpf-loadcheck" build/bpf-distro refresh -userspace
-            go build -o build/profiles-bot ./internal/profilesbot/cmd/profiles-bot
-            build/profiles-bot changed -old internal/distro/kernels.txt -new internal/distro/kernels.txt -all -names >> build/profiles.txt
+            go build -C internal/harness -o "$PWD/build/profiles-bot" ./profilesbot/cmd/profiles-bot
+            build/profiles-bot changed -old internal/harness/distro/kernels.txt -new internal/harness/distro/kernels.txt -all -names >> build/profiles.txt
           fi
           echo "profiles=$(jq -R . build/profiles.txt | jq -sc .)" >> "$GITHUB_OUTPUT"
           echo "profiles to probe: $(tr '\n' ' ' < build/profiles.txt)"
       - name: Keep the tables and pins
         if: steps.what.outputs.changed == 'true'
-        run: tar -cf build/tables.tar internal/since internal/vmrun/kernels.txt internal/distro/kernels.txt
+        run: tar -cf build/tables.tar internal/since internal/harness/vmrun/kernels.txt internal/harness/distro/kernels.txt
       - uses: actions/upload-artifact@v7.0.2
         if: steps.what.outputs.changed == 'true'
         with:
@@ -166,7 +169,7 @@ jobs:
       - name: Apply the tables and pins, build the tools
         run: |
           tar -xf build/tables.tar
-          make build/bpf-distro build/bpf-loadcheck
+          make -C internal/harness build/bpf-distro build/bpf-loadcheck
       - name: Install qemu
         run: |
           sudo apt-get update
@@ -185,7 +188,7 @@ jobs:
       - uses: actions/cache@v6.1.0
         with:
           path: ~/.cache/bpf-loadcheck
-          key: since-probe-${{ matrix.profile }}-${{ hashFiles('internal/distro/kernels.txt', 'internal/vmrun/kernels.txt') }}
+          key: since-probe-${{ matrix.profile }}-${{ hashFiles('internal/harness/distro/kernels.txt', 'internal/harness/vmrun/kernels.txt') }}
       - name: Probe the kernel in a VM
         env:
           PROFILE: ${{ matrix.profile }}
@@ -193,13 +196,13 @@ jobs:
           export LOADCHECK_CACHE="$HOME/.cache/bpf-loadcheck"
           case "$PROFILE" in
           mainline-*)
-            build/bpf-loadcheck profile generate -mainline -accel kvm -cache "$LOADCHECK_CACHE" \
+            build/bpf-loadcheck profile generate -root . -mainline -accel kvm -cache "$LOADCHECK_CACHE" \
               -work build/work -out build/out/profiles "$PROFILE"
             ;;
           *)
             build/bpf-distro fetch "$PROFILE"
             build/bpf-distro userspace "$PROFILE" > build/userspace.json
-            build/bpf-loadcheck profile generate -accel kvm -cache "$LOADCHECK_CACHE" \
+            build/bpf-loadcheck profile generate -root . -accel kvm -cache "$LOADCHECK_CACHE" \
               -userspace build/userspace.json -work build/work \
               -out build/out/profiles -cross-out build/out/crosscheck "$PROFILE"
             ;;
@@ -253,7 +256,7 @@ jobs:
           # A pin that is gone takes its mainline profile with it.
           for f in features/profiles/mainline-*.json; do
             s=$(basename "$f" .json); s=${s#mainline-}
-            grep -q "^$s " internal/vmrun/kernels.txt || git rm -q "$f"
+            grep -q "^$s " internal/harness/vmrun/kernels.txt || git rm -q "$f"
           done
           if ls build/new/profiles/*.json > /dev/null 2>&1; then
             cp build/new/profiles/*.json features/profiles/
@@ -263,11 +266,14 @@ jobs:
           fi
       - name: Regenerate what follows from the tables and profiles
         run: |
-          go run ./cmd/bpf-loadcheck profile aliases
-          go test ./features -run 'TestBackports|TestGolden|TestNonBackporting' -update
-          go run ./cmd/bpf-loadcheck profile table -write docs/profiles.md
+          go run -C internal/harness ./cmd/bpf-loadcheck profile aliases -root ../..
+          go test ./features -run TestGolden -update
+          go test -C internal/harness ./profiles -run "TestBackports|TestNonBackporting" -update
+          go run -C internal/harness ./cmd/bpf-loadcheck profile table -root ../.. -write docs/profiles.md
       - name: Test the tables and profiles
-        run: go test ./internal/since/... ./internal/mksince/... ./internal/vmrun/... ./internal/distro/... ./ebpf/... ./seccomp/... ./features/... ./cmd/bpf-loadcheck/...
+        run: |
+          go test ./internal/since/... ./internal/mksince/... ./ebpf/... ./seccomp/... ./features/...
+          go test -C internal/harness ./vmrun/... ./distro/... ./profiles/... ./cmd/bpf-loadcheck/...
       - name: Describe the changes
         env:
           TAGS: ${{ needs.refresh.outputs.tags }}
@@ -291,15 +297,15 @@ jobs:
             echo "Kernel and package index pins:"
             echo
             echo '```diff'
-            git diff -U0 -- internal/vmrun/kernels.txt internal/distro/kernels.txt | grep '^[-+][^-+]' || true
+            git diff -U0 -- internal/harness/vmrun/kernels.txt internal/harness/distro/kernels.txt | grep '^[-+][^-+]' || true
             echo '```'
             echo
             echo "Profile changes:"
             echo
-            go run ./cmd/bpf-loadcheck profile diff -markdown -max 40000 build/old/profiles features/profiles
+            go run -C internal/harness ./cmd/bpf-loadcheck profile diff -markdown -max 40000 "$PWD/build/old/profiles" "$PWD/features/profiles"
           } > build/refresh/body.md
           cat build/refresh/body.md >> "$GITHUB_STEP_SUMMARY"
-          git add -A -- internal/since internal/vmrun/kernels.txt internal/distro/kernels.txt features/profiles features/testdata docs/profiles.md
+          git add -A -- internal/since internal/harness/vmrun/kernels.txt internal/harness/distro/kernels.txt features/profiles features/testdata docs/profiles.md
           git diff --cached --name-only --diff-filter=d > build/refresh/files.txt
           tar -cf build/refresh/files.tar -T build/refresh/files.txt
           git diff --cached --name-only --diff-filter=D > build/refresh/removed.txt
@@ -361,7 +367,7 @@ jobs:
           git config user.name "${APP_SLUG}[bot]"
           git config user.email "${APP_SLUG}[bot]@users.noreply.github.com"
           git switch -C "$HEAD"
-          git add -A -- internal/since internal/vmrun/kernels.txt internal/distro/kernels.txt features/profiles features/testdata docs/profiles.md
+          git add -A -- internal/since internal/harness/vmrun/kernels.txt internal/harness/distro/kernels.txt features/profiles features/testdata docs/profiles.md
           git commit -q -m "$title"
           # The branch is rebuilt from the base on every run, so it is forced.
           git push --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$HEAD"

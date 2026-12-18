@@ -10,6 +10,7 @@ name: ci
 #                        ├─▶ coverage
 #                        ├─▶ schema
 #                        ├─▶ modsize
+#                        ├─▶ harness (the test harness module: build, vet, lint, test, vuln)
 #                        ├─▶ loadcheck-host
 #                        ├─▶ builtin-tests (only when a builtin changed)
 #                        └─▶ docs (only when the site or its examples changed)
@@ -23,6 +24,11 @@ name: ci
 #
 # Tests only start once the code builds and vets on Linux, and the build
 # job saves the module and build caches before the test jobs restore them.
+#
+# Every job runs on every pull request, without path filters, so a pull request
+# of the refresh workflows passes the same gate as any other. GOWORK=off: the
+# library builds from its own go.mod, the way users get it, and the harness
+# from its go.mod with the replace of the library.
 
 on:
   push:
@@ -43,6 +49,7 @@ concurrency:
 # TESTFLAGS to every go test run.
 env:
   TESTFLAGS: -v
+  GOWORK: "off"
 
 jobs:
   # --- stage 1: gate ---------------------------------------------------------
@@ -117,8 +124,8 @@ jobs:
   test:
     needs: build
     if: github.event_name != 'schedule'
-    # Linux only: the code is pure Go, and the non-Linux paths (the loadcheck
-    # stubs) are vetted and compiled for darwin and windows by make cross.
+    # Linux only: the code is pure Go, and the non-Linux paths are vetted and
+    # compiled for other systems by make cross.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
@@ -175,6 +182,24 @@ jobs:
       - uses: ./.github/actions/setup
       - run: make modsize
 
+  harness:
+    # The test harness module (internal/harness): loadcheck, the VM runner,
+    # the distro fetchers and the profile tools, with their own tests.
+    needs: build
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: make -C internal/harness build vet test vuln
+      - uses: golangci/golangci-lint-action@v9.3.0
+        with:
+          version: v2.15.0
+          working-directory: internal/harness
+          args: --config ../../.golangci.yml
+
   loadcheck-host:
     # The loadcheck tests against the runner's own kernel, as root. The
     # weekly loadcheck workflow covers the other kernels.
@@ -187,7 +212,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: uname -r
-      - run: make loadcheck-host
+      - run: make -C internal/harness loadcheck-host
 
   builtin-tests:
     # The real-command tests of the built-in groups and baselines (layer 3 of
@@ -323,7 +348,7 @@ jobs:
   ci-ok:
     # One status to require in branch protection. Runs even when something
     # failed, and fails unless every job it needs succeeded.
-    needs: [build, go-minimum, cross, lint, vuln, test, test-32bit, coverage, schema, modsize, loadcheck-host, builtin-tests, docs]
+    needs: [build, go-minimum, cross, lint, vuln, test, test-32bit, coverage, schema, modsize, harness, loadcheck-host, builtin-tests, docs]
     if: always() && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:

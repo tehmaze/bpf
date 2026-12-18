@@ -3,8 +3,7 @@ package progs
 import "fmt"
 
 // Type is an eBPF program type, using the BPF_PROG_TYPE_* numbering of
-// include/uapi/linux/bpf.h. The loadcheck package re-exports it as
-// loadcheck.ProgType.
+// include/uapi/linux/bpf.h.
 type Type uint32
 
 // Program types, in the order of enum bpf_prog_type.

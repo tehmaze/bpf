@@ -40,3 +40,15 @@ rows), and the `PAY_OFFSET` dissector.
 One libpcap quirk shows up in the golden files: `not vlan and tcp` matches
 nothing, because libpcap applies the VLAN offset shift to the later `tcp`. The
 library does what the bytecode says.
+
+## Unknown system calls
+
+`seccomp.CompileOptions.UnknownSyscalls` picks what a number that no rule
+mentions gets. With `UnknownSyscallsNotInTable`, every number without an entry
+in the syscall table of its architecture fails with `UnknownSyscallErrno`
+(ENOSYS by default), whatever `DefaultAction` is. A number that a rule
+resolves to counts as an entry. The x86_64 and x32 ABIs are told apart by
+`X32SyscallBit`, and each is judged by the table of its own ABI. When the
+policy has only one of them, the numbers of the other keep getting
+`BadArchAction`. When the policy has x86_64 but not x32, number -1 gets what it
+gets without this mode, as in libseccomp.

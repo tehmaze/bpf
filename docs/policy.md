@@ -467,7 +467,7 @@ test lists (i386's socket calls, whose conditions no filter can test, and
 output to the same verdicts on all six architectures, argument values included
 (`go generate -tags fixtures` refreshes it). The constants agree with the tables
 of package `syscall`, which come from another pipeline, and with the kernel of
-a virtual machine (`make loadcheck`), where a deny rule on a socket family is
+a virtual machine (`make -C internal/harness loadcheck`), where a deny rule on a socket family is
 tried against `socket(0x100000001, ...)`. The workload tests below run nginx
 under the compiled baseline.
 

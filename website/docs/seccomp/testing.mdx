@@ -202,8 +202,8 @@ itself:
   call of every architecture of the machine. The dumps come from two machines,
   aarch64 and x86_64, and a weekly workflow makes the x86_64 ones anew and fails
   when they differ.
-- Qemu virtual machines check the kernel side. The `loadcheck` tests boot a
-  pinned kernel (the pinned set runs from 4.19 to 7.3) in an x86_64 guest and
+- Qemu virtual machines check the kernel side. The repository's `loadcheck`
+  tests, which are not part of the module, boot a pinned kernel (the pinned set runs from 4.19 to 7.3) in an x86_64 guest and
   install the filters.
   For layered policies the kernel runs the stacked filter and the separate
   filters, and both must agree with `Evaluate` on every x86_64 call number and

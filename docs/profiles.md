@@ -90,9 +90,10 @@ by feature, is in `features/testdata/backports.txt`.
 
 ## How they are made
 
-`bpf-loadcheck profile generate` boots the kernel of each profile in qemu,
-runs `bpf-loadcheck-probe` (which calls `loadcheck.Probe`) in the guest, and
-combines the measurement with what the manifest pins: the package name,
+The repository's test harness makes them. It is the Go module in
+`internal/harness`, which is not part of the library download and is never
+released. Its `bpf-loadcheck profile generate` boots the kernel of each profile
+in qemu, runs a probe (`loadcheck.Probe`) in the guest, and combines the measurement with what the manifest pins: the package name,
 hash and URL, a fixed list of about forty `CONFIG_` options read from the
 packaged kernel config, and the versions of systemd, libseccomp, runc and
 crun from the package index pinned next to the kernel. The probe loads small
@@ -102,15 +103,18 @@ it runs only in the VM (`LOADCHECK_DISPOSABLE_KERNEL=1`).
 The files are `features/profiles/<name>.json`, embedded in the package. They
 have no timestamps, so probing the same kernel again gives the same bytes.
 
+Run in `internal/harness`, the harness command shows and compares them:
+
 ```
 bpf-loadcheck profile show rhel-9.4          what it is and how it differs from mainline 5.14
 bpf-loadcheck profile diff rhel-9.4 rhel-9.5  what two profiles answer differently
 bpf-loadcheck profile diff -markdown old/ new/ a pull request body for two directories
 ```
 
-`make profiles` regenerates all of them (it needs qemu, and the kernels from
-`go run -C tools ./cmd/bpf-distro fetch`). `make profiles-refresh` first
-resolves the newest kernel of each profile and rewrites the manifest.
+`make -C internal/harness profiles` regenerates all of them (it needs qemu, and
+the kernels from `go run -C internal/harness ./cmd/bpf-distro fetch`).
+`make -C internal/harness profiles-refresh` first resolves the newest kernel of
+each profile and rewrites the manifest.
 
 ## Keeping them current
 
@@ -142,8 +146,8 @@ and Pull requests read and write; its ID as the repository variable
 - The distributions that do not backport (Debian, Ubuntu, UEK 8) equal the
   mainline set of their base release, apart from the differences listed with
   a reason in `features/testdata/profile_exceptions.txt`. An entry that no
-  difference needs fails too; `go test ./features -run TestNonBackporting
-  -update` removes it.
+  difference needs fails too; `go test ./profiles -run TestNonBackporting
+  -update` in `internal/harness` removes it.
 - `features/testdata/backports.txt` and the table above are what the profiles
   say.
 

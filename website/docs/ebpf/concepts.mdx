@@ -63,8 +63,8 @@ structural. It checks that:
 The kernel's verifier also tracks the type and range of every register, and
 proves that each memory access is safe and that each loop ends. `ebpf.Verify`
 does neither: it accepts loops and passes programs the kernel refuses, so a
-program that `ebpf.New` accepts may still fail to load into a kernel. Use
-`bpf-loadcheck`, or load the program into a real kernel, to answer that.
+program that `ebpf.New` accepts may still fail to load into a kernel. Only
+loading it into a real kernel answers that.
 
 ## Memory and faults
 

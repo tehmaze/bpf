@@ -119,8 +119,8 @@ program counter, and `KernelVersion`.
   calls and map-value loads that the set marks `Absent`, and `New` the maps of
   `WithMaps` whose type is `Absent`; `Unknown` is allowed unless
   `ebpf.WithStrictFeatures()` is set. `ebpf.WithKernel(v)` is
-  `WithFeatures(features.Mainline(v))`. `seccomp` and `loadcheck` do not take
-  a `Set` in this release.
+  `WithFeatures(features.Mainline(v))`. `seccomp` does not take a `Set` in this
+  release.
 
 ## Limitations
 

@@ -51,6 +51,12 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   each rule: `clone3` from 250, `openat2` from 248, no `fchmodat2` on 253, and
   the 32-bit comparisons and `sched_setattr` of 262.1.
 
+### Removed
+
+- Package `loadcheck` and the `bpf-loadcheck` commands are no longer part of
+  the module; they moved to the repository's internal test harness. The module
+  no longer depends on `golang.org/x/sys`.
+
 ## [0.2.0] - 2026-12-18
 
 ### Added

@@ -13,9 +13,6 @@ import (
 	"github.com/tehmaze/bpf/cbpf"
 )
 
-// maxProgramLen is BPF_MAXINSNS, the longest filter the kernel accepts.
-const maxProgramLen = 4096
-
 // islandMax is the number of nr intervals up to which a binary-search
 // subtree gets its own local copies of the RET instructions it jumps to, so
 // that the tree's 8-bit jump offsets reach them without trampolines.
@@ -41,7 +38,10 @@ type CompileOptions struct {
 	// the target kernel does not have yet still matches that number, and
 	// keeping it is harmless and exact (a later kernel that has the call
 	// gets the intended rule). Kernel only matters for them to
-	// UnknownSyscalls, which ignores such names when it sizes the table.
+	// UnknownSyscallsErrno, which ignores such names when it sizes the
+	// table. With a custom Syscalls table the per-syscall since data
+	// ([Arch.SyscallSince]) does not apply: Kernel gates actions only, and
+	// every entry of the table counts as existing.
 	Kernel bpf.KernelVersion
 
 	// ActionFallback says what to do with an action newer than Kernel. The
@@ -55,11 +55,30 @@ type CompileOptions struct {
 	// fall back (to clone) as it does on a kernel without them. It mirrors
 	// runc; see newUnknownStub for the exact rules. It has no effect when
 	// DefaultAction is allow, log or trace.
+	//
+	// [UnknownSyscallsNotInTable] instead fails every number without an
+	// entry in the syscall table of its architecture, for any DefaultAction.
+	// A number a rule resolves to counts as an entry. Numbers of the x86_64
+	// and x32 ABIs are told apart by X32SyscallBit and each is judged by
+	// the table of its own ABI; with only one of them in the policy, the
+	// numbers of the other keep getting BadArchAction, and with x86_64 only,
+	// -1 gets what it gets without this mode, as in libseccomp.
 	UnknownSyscalls UnknownSyscallMode
 
-	// UnknownSyscallErrno is the errno of UnknownSyscallsErrno. 0 means
-	// ENOSYS (38).
+	// UnknownSyscallErrno is the errno of UnknownSyscallsErrno and
+	// UnknownSyscallsNotInTable. 0 means ENOSYS (38).
 	UnknownSyscallErrno uint16
+
+	// Syscalls is the table that resolves the rules' system call names to
+	// numbers, and that [UnknownSyscallsNotInTable] checks numbers against.
+	// nil means the built-in table, [DefaultSyscalls].
+	Syscalls *SyscallTable
+
+	// UnresolvedSyscalls says what to do with a rule whose system call name
+	// is not in Syscalls on an architecture the rule applies to. The
+	// default, [UnresolvedSkip], leaves the rule out there;
+	// [UnresolvedError] fails with an [*UnresolvedSyscallError].
+	UnresolvedSyscalls UnresolvedMode
 
 	// Multiplexed says what to do with a conditional rule for a call that
 	// the kernel multiplexes on i386: the socket calls (through socketcall)
@@ -139,8 +158,9 @@ func (p *Policy) Compile() ([]cbpf.RawInstruction, error) {
 // X32SyscallBit (as unsigned) gets BadArchAction, with x32 only, a number
 // below it does, and with both, that comparison picks the section.
 //
-// Within a section, the rules' syscall names are resolved to numbers (names
-// unknown on the architecture are skipped) and the number space is cut into
+// Within a section, the rules' syscall names are resolved to numbers in
+// [CompileOptions.Syscalls] (names unknown on the architecture are skipped,
+// or fail with [UnresolvedError]) and the number space is cut into
 // intervals of equal behaviour: neighbouring numbers whose rules are
 // identical form one interval, and the gaps between them fall to
 // DefaultAction (or, with [CompileOptions.UnknownSyscalls], to the
@@ -183,6 +203,9 @@ func (p *Policy) CompileWith(opts CompileOptions) ([]cbpf.RawInstruction, error)
 	if err := p.checkMultiplexed(opts); err != nil {
 		return nil, err
 	}
+	if err := p.checkResolved(opts); err != nil {
+		return nil, err
+	}
 	p, err := p.forTarget(opts)
 	if err != nil {
 		return nil, err
@@ -210,6 +233,9 @@ func (p *Policy) CompileWith(opts CompileOptions) ([]cbpf.RawInstruction, error)
 			rets:    map[uint32]label{},
 			chains:  map[string]*behavior{},
 			stub:    newUnknownStub(p, opts),
+			tbl:     opts.Syscalls,
+			holes:   opts.UnknownSyscalls == UnknownSyscallsNotInTable,
+			unknown: opts.unknownAction(),
 			compact: layout == LayoutCompact,
 			noOpt:   opts.NoOptimize,
 		}
@@ -370,6 +396,11 @@ type compiler struct {
 	stub   *unknownStub // nil unless CompileOptions.UnknownSyscalls applies
 	stubB  *behavior
 
+	tbl     *SyscallTable // nil: the built-in table
+	holes   bool          // UnknownSyscallsNotInTable
+	unknown Action        // its action
+	holeB   *behavior
+
 	compact bool // CompileOptions.Layout is LayoutCompact
 	noOpt   bool // CompileOptions.NoOptimize
 }
@@ -444,7 +475,7 @@ func (c *compiler) behaviorFor(rules []normRule, narrow bool) *behavior {
 func (c *compiler) intervals(a Arch) []interval {
 	byNR := map[uint32][]normRule{}
 	for _, r := range c.p.Rules {
-		for _, t := range ruleTargets(a, r) {
+		for _, t := range ruleTargets(a, r, c.tbl) {
 			byNR[t.nr] = append(byNR[t.nr], normRule{r.Action, t.conds})
 		}
 	}
@@ -481,7 +512,50 @@ func (c *compiler) intervals(a Arch) []interval {
 	if next <= 0xffffffff {
 		push(uint32(next), c.defBeh)
 	}
+	if c.holes {
+		ivs = c.applyHoles(a, ivs, nrs)
+	}
 	return c.applyStub(a, ivs)
+}
+
+// applyHoles gives the numbers that [UnknownSyscallsNotInTable] fails to the
+// unknown-syscall action: those with no entry in the table of a and that no
+// rule resolved to (nrs, ascending). On x86_64 without x32 in the policy
+// number -1 is left alone, as in [Policy.resolveArch].
+func (c *compiler) applyHoles(a Arch, ivs []interval, nrs []uint32) []interval {
+	known := slices.Clone(nrs)
+	for _, nr := range c.tbl.numbers(a) {
+		known = append(known, uint32(nr))
+	}
+	slices.Sort(known)
+	known = slices.Compact(known)
+	exempt := a == ArchX86_64 && !slices.Contains(c.p.Arches, ArchX32)
+	b := c.defBeh
+	if c.unknown != c.p.DefaultAction {
+		if c.holeB == nil {
+			c.holeB = &behavior{key: "unknown", isRet: true, action: c.unknown}
+		}
+		b = c.holeB
+	}
+	next := uint64(0) // first number of the current hole
+	hole := func(lo, hi uint64) {
+		if exempt {
+			hi = min(hi, 0xfffffffe)
+		}
+		if lo <= hi {
+			ivs = overrideRange(ivs, lo, hi, b)
+		}
+	}
+	for _, nr := range known {
+		if uint64(nr) > next {
+			hole(next, uint64(nr)-1)
+		}
+		next = uint64(nr) + 1
+	}
+	if next <= 0xffffffff {
+		hole(next, 0xffffffff)
+	}
+	return ivs
 }
 
 // stubRanges returns the number ranges of the tree of arch a that the
@@ -896,7 +970,7 @@ func (c *compiler) compile() ([]cbpf.RawInstruction, error) {
 	if errors.Is(err, bpf.ErrInvalidProgram) {
 		// The only invalid program the assembler can make of the
 		// compiler's code is one over the length limit.
-		return nil, fmt.Errorf("%w: %w: seccomp policy compiles to more than %d instructions, the limit is %d", bpf.ErrInvalidProgram, errTooLong, maxProgramLen, maxProgramLen)
+		return nil, fmt.Errorf("%w: %w: seccomp policy compiles to more than %d instructions, the limit is %d", bpf.ErrInvalidProgram, errTooLong, cbpf.MaxInstructions, cbpf.MaxInstructions)
 	}
 	if err != nil {
 		return nil, err

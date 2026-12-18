@@ -1,10 +1,8 @@
 package seccomp
 
 import (
-	"cmp"
 	"fmt"
 	"iter"
-	"slices"
 	"strings"
 )
 
@@ -75,68 +73,23 @@ func (a Arch) AuditArch() uint32 {
 	return uint32(a)
 }
 
-// syscallTable maps names to numbers for one architecture. Numbers include
-// X32SyscallBit for x32.
-type syscallTable struct {
-	byName map[string]int32
-	byNR   map[int32]string
-}
-
-var syscallTables = map[Arch]*syscallTable{}
-
-// registerSyscalls is called from the generated zsyscalls_*.go files.
+// registerSyscalls is called from the generated zsyscalls_*.go files. It
+// takes ownership of names.
 func registerSyscalls(a Arch, names map[string]int32) {
-	t := &syscallTable{byName: names, byNR: make(map[int32]string, len(names))}
-	for n, nr := range names {
-		if old, dup := t.byNR[nr]; !dup || n < old {
-			t.byNR[nr] = n // deterministic choice for aliased numbers
-		}
-	}
-	syscallTables[a] = t
+	defaultSyscalls.arch[a] = newArchSyscalls(names)
 }
 
 // Syscall resolves a system call name to its number on a.
 func (a Arch) Syscall(name string) (nr int32, ok bool) {
-	t := syscallTables[a]
-	if t == nil {
-		return 0, false
-	}
-	nr, ok = t.byName[name]
-	return nr, ok
+	return defaultSyscalls.Number(a, name)
 }
 
 // SyscallName resolves a system call number on a to its name.
 func (a Arch) SyscallName(nr int32) (name string, ok bool) {
-	t := syscallTables[a]
-	if t == nil {
-		return "", false
-	}
-	name, ok = t.byNR[nr]
-	return name, ok
+	return defaultSyscalls.Name(a, nr)
 }
 
 // Syscalls iterates over the system calls of a in ascending number order.
 func (a Arch) Syscalls() iter.Seq2[string, int32] {
-	return func(yield func(string, int32) bool) {
-		t := syscallTables[a]
-		if t == nil {
-			return
-		}
-		type kv struct {
-			n  string
-			nr int32
-		}
-		all := make([]kv, 0, len(t.byName))
-		for n, nr := range t.byName {
-			all = append(all, kv{n, nr})
-		}
-		slices.SortFunc(all, func(x, y kv) int {
-			return cmp.Or(cmp.Compare(x.nr, y.nr), strings.Compare(x.n, y.n))
-		})
-		for _, e := range all {
-			if !yield(e.n, e.nr) {
-				return
-			}
-		}
-	}
+	return defaultSyscalls.All(a)
 }

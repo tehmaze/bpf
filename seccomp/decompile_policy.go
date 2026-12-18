@@ -246,7 +246,7 @@ func (d *decompiler) policy(points [2]map[uint32]struct{}) (*Policy, error) {
 				}
 				rules = boxRules(mergeBoxes(boxes))
 			}
-			nrs := namedNumbers(r.arch, c.lo, c.hi)
+			nrs := namedNumbers(d.cfg.tbl, r.arch, c.lo, c.hi)
 			if uint64(len(nrs)) != c.size() {
 				if !d.cfg.lossy {
 					if c.lo == c.hi {
@@ -263,7 +263,7 @@ func (d *decompiler) policy(points [2]map[uint32]struct{}) (*Policy, error) {
 			}
 		}
 		if r.arch == ArchI386 {
-			foldMultiplexers(byNR)
+			foldMultiplexers(byNR, d.cfg.tbl)
 		}
 		perArch[r.arch] = byNR
 	}
@@ -284,7 +284,7 @@ func (d *decompiler) policy(points [2]map[uint32]struct{}) (*Policy, error) {
 	pol.Arches = arches
 	names := map[string]bool{}
 	nameOf := func(a Arch, nr int32) string {
-		if n, ok := a.SyscallName(nr); ok {
+		if n, ok := d.cfg.tbl.Name(a, nr); ok {
 			return n
 		}
 		return fmt.Sprintf("__nr_%d", nr)
@@ -302,7 +302,7 @@ func (d *decompiler) policy(points [2]map[uint32]struct{}) (*Policy, error) {
 			if strings.HasPrefix(n, "__nr_") {
 				continue
 			}
-			nr, ok := a.Syscall(n)
+			nr, ok := d.cfg.tbl.Number(a, n)
 			if !ok {
 				continue
 			}
@@ -482,15 +482,15 @@ func canonRules(rs []Rule) []Rule {
 
 // namedNumbers returns the distinct numbers of a's named system calls in
 // [lo, hi] (compared as unsigned).
-func namedNumbers(a Arch, lo, hi uint32) []int32 {
+func namedNumbers(tbl *SyscallTable, a Arch, lo, hi uint32) []int32 {
 	if lo == hi {
-		if _, ok := a.SyscallName(int32(lo)); ok {
+		if _, ok := tbl.Name(a, int32(lo)); ok {
 			return []int32{int32(lo)}
 		}
 		return nil
 	}
 	var out []int32
-	for _, nr := range a.Syscalls() {
+	for _, nr := range tbl.All(a) {
 		if u := uint32(nr); u >= lo && u <= hi && !slices.Contains(out, nr) {
 			out = append(out, nr)
 		}
@@ -511,12 +511,12 @@ var (
 // foldMultiplexers drops socketcall and ipc rules of the form
 // "args[0] == sub-call" when the direct system call has the identical
 // unconditional rule, which is what libseccomp emits for such a call.
-func foldMultiplexers(byNR map[int32][]Rule) {
+func foldMultiplexers(byNR map[int32][]Rule, tbl *SyscallTable) {
 	for _, mux := range []struct {
 		name  string
 		names map[uint64]string
 	}{{"socketcall", socketcallNames}, {"ipc", ipcNames}} {
-		nr, ok := ArchI386.Syscall(mux.name)
+		nr, ok := tbl.Number(ArchI386, mux.name)
 		if !ok {
 			continue
 		}
@@ -524,7 +524,7 @@ func foldMultiplexers(byNR map[int32][]Rule) {
 		for _, r := range byNR[nr] {
 			if len(r.Conds) == 1 && r.Conds[0].Arg == 0 && r.Conds[0].Op == OpEqual {
 				if sub, ok := mux.names[r.Conds[0].Value]; ok {
-					if dnr, ok := ArchI386.Syscall(sub); ok {
+					if dnr, ok := tbl.Number(ArchI386, sub); ok {
 						dr := byNR[dnr]
 						if len(dr) == 1 && len(dr[0].Conds) == 0 && dr[0].Action == r.Action {
 							continue

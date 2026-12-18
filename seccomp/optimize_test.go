@@ -199,7 +199,7 @@ func checkEquivalent(t *testing.T, p *Policy, opts CompileOptions) {
 	for _, a := range p.Arches {
 		seen := map[uint32]bool{}
 		for _, r := range p.Rules {
-			for _, tg := range ruleTargets(a, r) {
+			for _, tg := range ruleTargets(a, r, nil) {
 				if len(tg.conds) == 0 || seen[tg.nr] {
 					continue
 				}

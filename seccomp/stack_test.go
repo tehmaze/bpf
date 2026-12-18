@@ -135,7 +135,7 @@ func checkStack(t *testing.T, layers ...*Policy) bool {
 		for _, args := range pts {
 			byNR := map[uint32]Action{}
 			for _, r := range st.Rules {
-				for _, tg := range ruleTargets(a, r) {
+				for _, tg := range ruleTargets(a, r, nil) {
 					if a == ArchI386 && (tg.nr == i386Socketcall || tg.nr == i386IPC) {
 						continue // libseccomp's routing, checked by verdict above
 					}

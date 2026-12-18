@@ -47,8 +47,9 @@ type target struct {
 // ruleTargets resolves r on a: nothing when the name is unknown there, one
 // target normally, and for the multiplexed i386 calls the multiplexer rule
 // (the user's conditions on argument 0 are replaced by the sub-call test,
-// as libseccomp does) plus the direct call when the kernel has one.
-func ruleTargets(a Arch, r Rule) []target {
+// as libseccomp does) plus the direct call when the kernel has one. Names are
+// looked up in tbl (nil: the built-in table).
+func ruleTargets(a Arch, r Rule, tbl *SyscallTable) []target {
 	if len(r.Arches) > 0 && !slices.Contains(r.Arches, a) {
 		return nil
 	}
@@ -65,7 +66,7 @@ func ruleTargets(a Arch, r Rule) []target {
 			out = append(out, target{m.nr, conds})
 		}
 	}
-	if nr, ok := a.Syscall(r.Syscall); ok {
+	if nr, ok := tbl.Number(a, r.Syscall); ok {
 		out = append(out, target{uint32(nr), r.Conds})
 	}
 	narrow := is32bit(a)
@@ -93,6 +94,55 @@ func (p *Policy) checkMultiplexed(opts CompileOptions) error {
 		}
 		return fmt.Errorf("%w: rule %d (%s) has conditions and i386 routes %s through %s; limit the rule to other architectures with Rule.Arches or set CompileOptions.Multiplexed to MultiplexLibseccomp",
 			ErrMultiplexedConds, i, r.Syscall, r.Syscall, mux)
+	}
+	return nil
+}
+
+// ErrUnknownSyscall is wrapped by [UnresolvedSyscallError].
+var ErrUnknownSyscall = errors.New("seccomp: unknown system call")
+
+// UnresolvedSyscallError reports a rule whose system call name has no entry
+// in the syscall table of an architecture the rule applies to. It is
+// returned with [UnresolvedError] and wraps [ErrUnknownSyscall].
+type UnresolvedSyscallError struct {
+	// Rule is the index of the rule in [Policy.Rules].
+	Rule int
+
+	// Syscall is the name that does not resolve.
+	Syscall string
+
+	// Arch is the architecture it does not resolve on.
+	Arch Arch
+}
+
+func (e *UnresolvedSyscallError) Error() string {
+	return fmt.Sprintf("seccomp: rule %d: system call %q is not in the %v table", e.Rule, e.Syscall, e.Arch)
+}
+
+func (e *UnresolvedSyscallError) Unwrap() error { return ErrUnknownSyscall }
+
+// checkResolved enforces [UnresolvedError]: it fails with an
+// [*UnresolvedSyscallError] for the first rule, and for it the first
+// architecture of the policy, where the rule applies and its name has no
+// entry in opts.Syscalls. On [ArchI386] a name that i386 multiplexes counts
+// as resolved.
+func (p *Policy) checkResolved(opts CompileOptions) error {
+	if opts.UnresolvedSyscalls != UnresolvedError {
+		return nil
+	}
+	for i, r := range p.Rules {
+		for _, a := range p.Arches {
+			if !applies(r, a) {
+				continue
+			}
+			if _, ok := opts.Syscalls.Number(a, r.Syscall); ok {
+				continue
+			}
+			if _, ok := i386Mux[r.Syscall]; ok && a == ArchI386 {
+				continue
+			}
+			return &UnresolvedSyscallError{Rule: i, Syscall: r.Syscall, Arch: a}
+		}
 	}
 	return nil
 }
@@ -194,7 +244,14 @@ func condHolds(cd Cond, arg uint64) bool {
 // that the default mode refuses to compile. Use [Policy.EvaluateWith] to get
 // [ErrMultiplexedConds].
 func (p *Policy) Evaluate(arch Arch, d *Data) Action {
-	return p.evaluate(arch, d)
+	return p.evaluate(arch, d, evalEnv{})
+}
+
+// evalEnv is the part of [CompileOptions] the reference interpreter needs.
+type evalEnv struct {
+	tbl        *SyscallTable // nil: the built-in table
+	notInTable bool          // UnknownSyscallsNotInTable
+	unknown    Action        // its action
 }
 
 // resolveArch tells the x86_64 and x32 ABIs apart by the syscall number, as
@@ -217,7 +274,7 @@ func (p *Policy) resolveArch(arch Arch, nr int32) Arch {
 	return arch
 }
 
-func (p *Policy) evaluate(arch Arch, d *Data) Action {
+func (p *Policy) evaluate(arch Arch, d *Data, env evalEnv) Action {
 	arch = p.resolveArch(arch, d.NR)
 	found := false
 	for _, a := range p.Arches {
@@ -228,14 +285,15 @@ func (p *Policy) evaluate(arch Arch, d *Data) Action {
 	if !found {
 		return p.BadArchAction
 	}
-	best, have := Action(0), false
+	best, have, named := Action(0), false, false
 	narrow := is32bit(arch)
 	for _, r := range p.Rules {
 	targets:
-		for _, t := range ruleTargets(arch, r) {
+		for _, t := range ruleTargets(arch, r, env.tbl) {
 			if t.nr != uint32(d.NR) {
 				continue
 			}
+			named = true
 			for _, cd := range t.conds {
 				arg := d.Args[cd.Arg%6]
 				if narrow || cd.Width == 32 {
@@ -251,6 +309,13 @@ func (p *Policy) evaluate(arch Arch, d *Data) Action {
 		}
 	}
 	if !have {
+		// With x86_64 but not x32 in the policy, -1 is left to the default
+		// as in libseccomp, see resolveArch.
+		if env.notInTable && !named && (arch != ArchX86_64 || uint32(d.NR) != 0xffffffff) {
+			if _, ok := env.tbl.Name(arch, d.NR); !ok {
+				return env.unknown
+			}
+		}
 		return p.DefaultAction
 	}
 	return best

@@ -125,5 +125,7 @@
 // v6.12. The since tables record the kernel release that introduced each
 // call: [Arch.SyscallSince] returns it and [Arch.SyscallsAt] lists the calls
 // that exist on a given kernel. Calls present in the oldest recorded release
-// report [SyscallBaseline], 4.19.
+// report [SyscallBaseline], 4.19. A [SyscallTable] holds such tables as a
+// value: [DefaultSyscalls] is the built-in one, and [NewSyscallTable] builds
+// another for [CompileOptions.Syscalls] and [DecompileSyscalls].
 package seccomp

@@ -99,6 +99,27 @@ const (
 	// (default ENOSYS) instead of DefaultAction, as runc does. See
 	// [CompileOptions].
 	UnknownSyscallsErrno
+
+	// UnknownSyscallsNotInTable makes every number that has no entry in the
+	// syscall table of its architecture (CompileOptions.Syscalls, or the
+	// built-in table) fail with UnknownSyscallErrno (default ENOSYS),
+	// whatever DefaultAction is: numbers above the highest entry and holes
+	// below it alike. See [CompileOptions].
+	UnknownSyscallsNotInTable
+)
+
+// UnresolvedMode selects [CompileOptions.UnresolvedSyscalls].
+type UnresolvedMode uint8
+
+const (
+	// UnresolvedSkip, the default, skips a rule on an architecture where its
+	// system call name is unknown.
+	UnresolvedSkip UnresolvedMode = iota
+
+	// UnresolvedError makes compiling and evaluating fail with an
+	// [*UnresolvedSyscallError] when a rule names a system call that has no
+	// entry on an architecture the rule applies to.
+	UnresolvedError
 )
 
 // defaultUnknownErrno is Linux's ENOSYS, as returned for syscalls the kernel
@@ -120,9 +141,14 @@ func (o CompileOptions) validateKernelOptions() error {
 		return fmt.Errorf("seccomp: unknown action fallback %d", o.ActionFallback)
 	}
 	switch o.UnknownSyscalls {
-	case UnknownSyscallsDefault, UnknownSyscallsErrno:
+	case UnknownSyscallsDefault, UnknownSyscallsErrno, UnknownSyscallsNotInTable:
 	default:
 		return fmt.Errorf("seccomp: unknown unknown-syscall mode %d", o.UnknownSyscalls)
+	}
+	switch o.UnresolvedSyscalls {
+	case UnresolvedSkip, UnresolvedError:
+	default:
+		return fmt.Errorf("seccomp: unknown unresolved-syscall mode %d", o.UnresolvedSyscalls)
 	}
 	switch o.Multiplexed {
 	case MultiplexReject, MultiplexLibseccomp:
@@ -229,8 +255,8 @@ func newUnknownStub(p *Policy, opts CompileOptions) *unknownStub {
 	for _, a := range p.Arches {
 		var largest uint32
 		for _, r := range p.Rules {
-			nr, ok := a.Syscall(r.Syscall)
-			if !ok || nr <= 0 || !a.syscallExistsAt(r.Syscall, opts.Kernel) {
+			nr, ok := opts.Syscalls.Number(a, r.Syscall)
+			if !ok || nr <= 0 || !opts.syscallExistsAt(a, r.Syscall) {
 				continue
 			}
 			largest = max(largest, uint32(nr))
@@ -242,10 +268,12 @@ func newUnknownStub(p *Policy, opts CompileOptions) *unknownStub {
 	return s
 }
 
-// syscallExistsAt reports whether name exists on a at kernel k (always, when
-// k is the zero "latest" version).
-func (a Arch) syscallExistsAt(name string, k bpf.KernelVersion) bool {
-	if k.IsZero() {
+// syscallExistsAt reports whether name exists on a at opts.Kernel: always
+// when that is the zero "latest" version, and with a custom syscall table,
+// whose entries have no since data.
+func (o CompileOptions) syscallExistsAt(a Arch, name string) bool {
+	k := o.Kernel
+	if k.IsZero() || !o.Syscalls.isDefault() {
 		return true
 	}
 	since, ok := a.SyscallSince(name)
@@ -284,8 +312,9 @@ func (s *unknownStub) answers(arch Arch, nr uint32) bool {
 // [Policy.CompileWith] and opts: it applies opts.Kernel and
 // opts.ActionFallback to the policy's actions (and returns the error
 // CompileWith would, including [ErrMultiplexedConds]) and
-// opts.UnknownSyscalls to the call. opts.ByteOrder is
-// ignored. The result for the same call equals what running the compiled
+// opts.UnknownSyscalls to the call, with names resolved in opts.Syscalls
+// and, with [UnresolvedError], the error CompileWith would give for a name
+// that does not resolve. opts.ByteOrder is ignored. The result for the same call equals what running the compiled
 // filter gives.
 func (p *Policy) EvaluateWith(arch Arch, d *Data, opts CompileOptions) (Action, error) {
 	if err := opts.validateKernelOptions(); err != nil {
@@ -297,6 +326,9 @@ func (p *Policy) EvaluateWith(arch Arch, d *Data, opts CompileOptions) (Action, 
 	if err := p.checkMultiplexed(opts); err != nil {
 		return 0, err
 	}
+	if err := p.checkResolved(opts); err != nil {
+		return 0, err
+	}
 	rp, err := p.forTarget(opts)
 	if err != nil {
 		return 0, err
@@ -306,5 +338,10 @@ func (p *Policy) EvaluateWith(arch Arch, d *Data, opts CompileOptions) (Action, 
 			return stub.action, nil
 		}
 	}
-	return rp.evaluate(arch, d), nil
+	env := evalEnv{
+		tbl:        opts.Syscalls,
+		notInTable: opts.UnknownSyscalls == UnknownSyscallsNotInTable,
+		unknown:    opts.unknownAction(),
+	}
+	return rp.evaluate(arch, d, env), nil
 }

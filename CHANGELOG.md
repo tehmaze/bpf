@@ -7,6 +7,16 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `seccomp`: `SyscallTable` holds per-architecture syscall tables as a value.
+  `CompileOptions.Syscalls` and `DecompileSyscalls` select it for compiling,
+  evaluating and decompiling.
+- `seccomp`: `UnknownSyscallsNotInTable` fails every syscall number without a
+  table entry, for any default action.
+- `seccomp`: `CompileOptions.UnresolvedSyscalls` can turn a rule with an
+  unknown syscall name into an `UnresolvedSyscallError`.
+
 ## [0.2.0] - 2026-12-18
 
 ### Added

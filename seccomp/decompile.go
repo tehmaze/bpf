@@ -28,6 +28,7 @@ type decompileConfig struct {
 	order  binary.ByteOrder
 	budget int
 	lossy  bool
+	tbl    *SyscallTable
 }
 
 // DecompileByteOrder sets the byte order the program was built for, which
@@ -42,6 +43,13 @@ func DecompileByteOrder(order binary.ByteOrder) DecompileOption {
 // [ErrDecompileBudget] beyond that.
 func DecompileBudget(n int) DecompileOption {
 	return func(c *decompileConfig) { c.budget = n }
+}
+
+// DecompileSyscalls sets the table that names the system call numbers of the
+// program and that resolves the names [Decompile] needs to look up. The
+// default is the built-in table, [DefaultSyscalls].
+func DecompileSyscalls(t *SyscallTable) DecompileOption {
+	return func(c *decompileConfig) { c.tbl = t }
 }
 
 // DecompileLossy makes [Decompile] approximate instead of failing in two

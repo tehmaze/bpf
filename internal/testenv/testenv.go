@@ -1,0 +1,74 @@
+package testenv
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// Data returns the path of a test data file or directory, given as elements
+// relative to the package directory of the calling test (the working directory
+// of the test binary). The elements are joined as filepath.Join does, so a
+// leading ".." reaches data kept outside the package.
+//
+// When the path does not exist, Data skips the test if the tests run from a
+// module download, and fails it otherwise.
+func Data(t testing.TB, elem ...string) string {
+	t.Helper()
+
+	path := filepath.Join(elem...)
+
+	if _, err := os.Stat(path); err == nil {
+		return path
+	} else if !os.IsNotExist(err) {
+		t.Fatalf("test data %s: %v", path, err)
+	}
+
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("test data %s is missing and the working directory is unknown: %v", path, err)
+	}
+
+	if InModuleDownload(wd) {
+		t.Skipf("test data %s is not part of the module download", path)
+	}
+
+	t.Fatalf("test data %s is missing", path)
+
+	return path
+}
+
+// InModuleDownload reports whether dir lies in a module that was downloaded
+// to the module cache. The Go tool stores a downloaded module in a directory
+// named path@version, so the check looks for an @ in the name of the
+// directory that holds the closest go.mod file above dir.
+func InModuleDownload(dir string) bool {
+	root, ok := moduleRoot(dir)
+	if !ok {
+		return false
+	}
+
+	return strings.Contains(filepath.Base(root), "@")
+}
+
+// moduleRoot returns the closest directory at or above dir with a go.mod file.
+func moduleRoot(dir string) (string, bool) {
+	dir, err := filepath.Abs(dir)
+	if err != nil {
+		return "", false
+	}
+
+	for {
+		if st, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil && !st.IsDir() {
+			return dir, true
+		}
+
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return "", false
+		}
+
+		dir = parent
+	}
+}

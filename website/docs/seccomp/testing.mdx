@@ -230,8 +230,8 @@ The job expects policies in `policies/*.yaml` and writes
 `generated/NAME.docker.json` and `generated/NAME.manifest.json` for each.
 Commit that directory. The steps are:
 
-1. Check out the repository and, into `.bpf`, a pinned checkout of
-   `github.com/tehmaze/bpf`.
+1. Check out the repository and, into `.bpf`, the release of
+   `github.com/tehmaze/bpf` that `BPF_REF` names.
 2. Install `bpf-seccomp` from that checkout with `go install`. The `go.mod` of
    the checkout names a toolchain, which the Go command downloads.
 3. Validate every policy. Errors exit with status 1 and stop the job.

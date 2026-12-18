@@ -13,10 +13,10 @@ permissions:
   contents: read
 
 env:
-  # The commit of github.com/tehmaze/bpf that provides bpf-seccomp. Pin a full
-  # commit SHA: the baselines change while the language is v1alpha1, and the
+  # The release of github.com/tehmaze/bpf that provides bpf-seccomp. Pin a
+  # release tag: the baselines change while the language is v1alpha1, and the
   # step that compares the output shows the change when you move the pin.
-  BPF_REF: main
+  BPF_REF: v0.1.1
 
 jobs:
   policies:

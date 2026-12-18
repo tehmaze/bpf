@@ -26,9 +26,8 @@ refuse the call. It takes about five minutes.
 go install github.com/tehmaze/bpf/cmd/bpf-seccomp@latest
 ```
 
-The module has no tagged release yet, so `@latest` is the newest commit of the
-main branch. For a build you can repeat, such as in CI, name a commit instead
-of `latest`. The binary lands in `$(go env GOPATH)/bin`. Run `bpf-seccomp help` to check
+`@latest` is the newest release. For a build you can repeat, such as in CI,
+name the release instead of `latest`, such as `@v0.1.1`. The binary lands in `$(go env GOPATH)/bin`. Run `bpf-seccomp help` to check
 that it is on your `PATH`.
 
 ## Write a policy

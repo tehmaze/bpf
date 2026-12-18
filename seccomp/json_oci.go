@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"cmp"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -175,12 +177,175 @@ func ociArches(names []string) ([]Arch, error) {
 // ignored; so are unknown fields. Where several entries match one call, the
 // most restrictive action wins (see [Policy.Evaluate]), which can differ
 // from libseccomp's handling of conflicting rules.
+//
+// ParseOCI decodes like runc, with json.Unmarshal: unknown keys are
+// ignored, a key given twice keeps its last value, and keys match without
+// regard to case. Use it to accept the profiles runc accepts; use
+// [ParseOCIStrict] for profiles you author, where a misspelt key must not
+// pass silently.
 func ParseOCI(data []byte) (*Policy, error) {
 	var s ociSeccomp
 	if err := json.Unmarshal(data, &s); err != nil {
 		return nil, fmt.Errorf("seccomp: parsing OCI profile: %w", err)
 	}
 	return s.policy()
+}
+
+// ociNode is the shape of one JSON value in the OCI LinuxSeccomp schema
+// that [ParseOCIStrict] checks. A nil node accepts any value without
+// looking inside it; type errors are left to [json.Unmarshal].
+type ociNode struct {
+	// fields lists the keys of an object, spelled as the runtime spec
+	// spells them.
+	fields map[string]*ociNode
+
+	// elem is the element of an array.
+	elem *ociNode
+}
+
+var ociArgNode = &ociNode{fields: map[string]*ociNode{
+	"index": nil, "value": nil, "valueTwo": nil, "op": nil,
+}}
+
+var ociSyscallNode = &ociNode{fields: map[string]*ociNode{
+	"names": nil, "action": nil, "errnoRet": nil,
+	"args": {elem: ociArgNode},
+}}
+
+var ociSeccompNode = &ociNode{fields: map[string]*ociNode{
+	"defaultAction": nil, "defaultErrnoRet": nil,
+	"architectures": nil, "flags": nil,
+	"listenerPath": nil, "listenerMetadata": nil,
+	"syscalls": {elem: ociSyscallNode},
+}}
+
+// ParseOCIStrict parses the seccomp object of an OCI runtime-spec
+// config.json like [ParseOCI], but rejects what json.Unmarshal lets
+// through: a key the LinuxSeccomp schema does not have, a key given twice in
+// one object, and a key whose case differs from the spec's spelling. The
+// error names the JSON path of the key, such as syscalls[3].args[0].valeu.
+// Everything ParseOCI rejects is rejected too, and a profile both accept
+// gives the same policy.
+//
+// Use ParseOCIStrict for profiles you write or review yourself: a typo
+// such as "agrs" would otherwise drop the argument conditions and turn a
+// conditional allow into an unconditional one. Use ParseOCI to accept what
+// runc accepts, such as profiles that carry extra keys for other tools.
+func ParseOCIStrict(data []byte) (*Policy, error) {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	err := ociWalk(dec, ociSeccompNode, "")
+	var ke *ociKeyError
+	if errors.As(err, &ke) {
+		return nil, fmt.Errorf("seccomp: parsing OCI profile: %w", err)
+	}
+	p, perr := ParseOCI(data)
+	if err != nil && perr == nil {
+		// Not expected: json.Unmarshal rejects what the decoder rejects.
+		return nil, fmt.Errorf("seccomp: parsing OCI profile: %w", err)
+	}
+	return p, perr
+}
+
+// ociKeyError is a key that [ParseOCIStrict] rejects. Syntax errors are
+// left to [ParseOCI], so both report them alike.
+type ociKeyError struct {
+	path, msg string
+}
+
+func (e *ociKeyError) Error() string { return e.path + ": " + e.msg }
+
+// ociWalk reads one JSON value from dec and checks the keys of its objects
+// against n. path is the JSON path of the value.
+func ociWalk(dec *json.Decoder, n *ociNode, path string) error {
+	tok, err := dec.Token()
+	if err != nil {
+		return err
+	}
+	if n == nil {
+		return ociSkip(dec, tok)
+	}
+	switch tok {
+	case json.Delim('{'):
+		if n.fields == nil {
+			return ociSkip(dec, tok)
+		}
+		seen := map[string]bool{}
+		for dec.More() {
+			tok, err := dec.Token()
+			if err != nil {
+				return err
+			}
+			key, _ := tok.(string)
+			at := ociPathKey(path, key)
+			child, ok := n.fields[key]
+			if !ok {
+				for k := range n.fields {
+					if strings.EqualFold(k, key) {
+						return &ociKeyError{at, fmt.Sprintf("key is spelled %q in the OCI runtime spec", k)}
+					}
+				}
+				return &ociKeyError{at, "unknown key"}
+			}
+			if seen[key] {
+				return &ociKeyError{at, "duplicate key"}
+			}
+			seen[key] = true
+			if err := ociWalk(dec, child, at); err != nil {
+				return err
+			}
+		}
+	case json.Delim('['):
+		if n.elem == nil {
+			return ociSkip(dec, tok)
+		}
+		for i := 0; dec.More(); i++ {
+			if err := ociWalk(dec, n.elem, path+"["+strconv.Itoa(i)+"]"); err != nil {
+				return err
+			}
+		}
+	default:
+		return nil
+	}
+	if _, err := dec.Token(); err != nil { // the closing delimiter
+		return err
+	}
+	return nil
+}
+
+// ociSkip consumes the rest of the value that starts with tok, without
+// recursion, so deep nesting outside the schema costs no stack.
+func ociSkip(dec *json.Decoder, tok json.Token) error {
+	depth := 0
+	for {
+		switch tok {
+		case json.Delim('{'), json.Delim('['):
+			depth++
+		case json.Delim('}'), json.Delim(']'):
+			depth--
+		}
+		if depth == 0 {
+			return nil
+		}
+		var err error
+		if tok, err = dec.Token(); err != nil {
+			return err
+		}
+	}
+}
+
+// ociPathKey appends key to path, in brackets and quoted unless key is a
+// plain identifier.
+func ociPathKey(path, key string) string {
+	plain := key != "" && !strings.ContainsFunc(key, func(c rune) bool {
+		return c != '_' && (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9')
+	})
+	switch {
+	case !plain:
+		return path + "[" + strconv.Quote(key) + "]"
+	case path == "":
+		return key
+	}
+	return path + "." + key
 }
 
 func (s *ociSeccomp) policy() (*Policy, error) {

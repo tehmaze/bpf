@@ -14,6 +14,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `seccomp`: `DecompilePaths` and `DecompileMemory` bound the paths and the
   symbolic state `Decompile` and `Equivalent` hold, next to `DecompileBudget`;
   a filter that exceeds one fails with `ErrDecompileBudget` that names it.
+- `seccomp`: `ParseOCIStrict` parses an OCI profile but rejects unknown,
+  duplicate and wrongly cased keys, naming the JSON path of the key.
 - `seccomp`: `SystemdOptions.Build` selects the group tables of a distribution
   build of systemd, `el9` (RHEL 9 and clones) or `el10` (RHEL 10 and clones).
   `SystemdBuilds` lists the builds of a release.

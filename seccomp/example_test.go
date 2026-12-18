@@ -60,3 +60,26 @@ func ExampleFilter_Run() {
 	// nr 0: allow
 	// nr 59: errno 1
 }
+
+// ParseOCIStrict catches a misspelt key that ParseOCI ignores. Here "agrs"
+// would drop the condition on openat's flags and allow every openat.
+func ExampleParseOCIStrict() {
+	profile := []byte(`{
+	  "defaultAction": "SCMP_ACT_ERRNO",
+	  "architectures": ["SCMP_ARCH_X86_64"],
+	  "syscalls": [{
+	    "names": ["openat"],
+	    "action": "SCMP_ACT_ALLOW",
+	    "agrs": [{"index": 2, "value": 3, "valueTwo": 0, "op": "SCMP_CMP_MASKED_EQ"}]
+	  }]
+	}`)
+
+	p, _ := seccomp.ParseOCI(profile)
+	fmt.Println("lenient conditions:", len(p.Rules[0].Conds))
+
+	_, err := seccomp.ParseOCIStrict(profile)
+	fmt.Println(err)
+	// Output:
+	// lenient conditions: 0
+	// seccomp: parsing OCI profile: syscalls[0].agrs: unknown key
+}

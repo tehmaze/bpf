@@ -53,6 +53,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- `seccomp`: `Decompile` and `Equivalent` allocate far less per step on programs
+  that fork at every test.
 - `seccomp`: without a release, the systemd formats mean 262, not 259.
 - `seccomp/policy`: the `Restrict` directives follow the release that brought
   each rule: `clone3` from 250, `openat2` from 248, no `fchmodat2` on 253, and

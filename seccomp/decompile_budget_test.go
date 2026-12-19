@@ -4,6 +4,8 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/tehmaze/bpf/cbpf"
 )
 
 // diamondFilter checks the architecture, then tests n bits of the arguments
@@ -93,5 +95,51 @@ func TestDecompileDefaultsStopSplits(t *testing.T) {
 	}
 	if _, _, err := Equivalent(prog, prog); !errors.Is(err, ErrDecompileBudget) {
 		t.Errorf("Equivalent: got %v", err)
+	}
+}
+
+// TestDecompileSplitAllocation checks that a filter that forks at every test
+// stops at the step budget without allocating per step: the explorer keeps
+// its states on the stack, so the garbage of a failed call stays small.
+func TestDecompileSplitAllocation(t *testing.T) {
+	if raceEnabled {
+		t.Skip("the race detector inflates allocation")
+	}
+	if testing.Short() {
+		t.Skip("explores up to a default budget")
+	}
+	prog := splitFilter(1300)
+	stack := [][]cbpf.RawInstruction{prog, prog}
+	cfg := newDecompileConfig(nil)
+	calls := []struct {
+		name string
+		run  func() (steps int, err error)
+	}{
+		{"Decompile", func() (int, error) {
+			_, c, err := decompile(prog, cfg)
+			return c.steps, err
+		}},
+		{"Equivalent", func() (int, error) {
+			_, _, c, err := equivalent(prog, prog, cfg)
+			return c.steps, err
+		}},
+		{"EquivalentStack", func() (int, error) {
+			_, _, c, err := equivalentStack(stack, stack, cfg)
+			return c.steps, err
+		}},
+	}
+	for _, call := range calls {
+		r := measure(func() (int, int, error) {
+			steps, err := call.run()
+			return steps, 0, err
+		})
+		if !errors.Is(r.err, ErrDecompileBudget) {
+			t.Errorf("%s: got %v, want ErrDecompileBudget", call.name, r.err)
+		}
+		perStep := float64(r.total) / float64(max(r.steps, 1))
+		t.Logf("%s: %d steps, %d B allocated, %.1f B/step", call.name, r.steps, r.total, perStep)
+		if perStep > 256 {
+			t.Errorf("%s: %.0f B allocated per step, want under 256", call.name, perStep)
+		}
 	}
 }

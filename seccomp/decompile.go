@@ -78,6 +78,11 @@ func DecompileByteOrder(order binary.ByteOrder) DecompileOption {
 // number of rules: a list of 2000 numbered rules (4096 instructions, the
 // most the kernel takes) compared with itself costs about 2 million steps,
 // 30 ms. The default leaves room for that, twice over.
+//
+// A caller that runs many checks at once on a small host can lower the
+// budget. DecompileBudget(1 << 18) is 16 times the costliest comparison in
+// the test data, and bounds the allocation of one [Decompile] to about 1 GiB
+// (4 KB per step) and of one [Equivalent] to a few MiB.
 func DecompileBudget(n int) DecompileOption {
 	return func(c *decompileConfig) { c.budget = n }
 }
@@ -108,9 +113,12 @@ func DecompilePaths(n int) DecompileOption {
 // times the limit on the heap, plus about 1 MB for the rest of the process;
 // [Equivalent] held under 2 MB, since its memory is the paths of the programs
 // and not a result. The total allocated grows with the steps, not with the
-// limit: 0.2 to 4.5 KB per step, nearly all of it garbage. To size a host,
-// take 2.5 times this limit as the resident figure and the [DecompileBudget]
-// times 5 KB as the total the collector reclaims. In [Decompile] the limit
+// limit. [Equivalent] allocates under 20 bytes per step, also on filters that
+// split at every test. [Decompile] allocates 0.4 to 3.7 KB per step, most of
+// it the paths it records and the rest garbage; [DecompilePaths] bounds the
+// paths. To size a host, take 2.5 times this limit as the resident figure
+// and the [DecompileBudget] times 4 KB as the most the collector reclaims
+// over a [Decompile]. In [Decompile] the limit
 // applies to the decompilation and, separately, to the equivalence check of
 // its result; it bounds what is held at once, not the work done.
 //
@@ -469,6 +477,10 @@ type explorer struct {
 	// the path being recorded in leaves.
 	onLeaf func(act uint32, st *dstate) error
 
+	// leafState is the copy of the state onLeaf is given, so that run keeps
+	// its states on the stack.
+	leafState dstate
+
 	// Accounting of the bytes of symbolic state the engine holds: leaves
 	// kept, exclusion nodes allocated on the current path, and one saved
 	// state per fork still being explored. base is what the explorer that
@@ -567,9 +579,9 @@ func (e *explorer) run(st dstate) error {
 		case bALU:
 			if op := ins.Op & bOpEq; ins.Op&bSrcX != 0 && (op == bDIV || op == bMOD) && st.x.kind == dConst && st.x.c == 0 {
 				// The kernel ends the program with the result 0.
-				return e.emit(0, &st)
+				return e.emit(0, st)
 			}
-			st.a = e.alu(pc, ins, st)
+			st.a = e.alu(pc, ins, &st)
 		case bRET:
 			v := constVal(ins.K)
 			if ins.Op&0x18 == 0x10 { // RET A
@@ -578,7 +590,7 @@ func (e *explorer) run(st dstate) error {
 			if v.kind != dConst {
 				return e.bad(pc, "return value is not a constant (%s)", valWhy(v))
 			}
-			return e.emit(v.c, &st)
+			return e.emit(v.c, st)
 		case bJMP:
 			if ins.Op&bOpEq == bJA {
 				st.pc += int(ins.K)
@@ -600,43 +612,41 @@ func (e *explorer) run(st dstate) error {
 					continue
 				}
 			}
-			t, f, err := e.cond(pc, ins.Op&bOpEq, st.a, rhs, st)
+			var t, f dstate
+			tok, fok, err := e.cond(pc, ins.Op&bOpEq, st.a, rhs, &st, &t, &f)
 			if err != nil {
 				return err
 			}
 			tpc, fpc := pc+1+int(ins.Jt), pc+1+int(ins.Jf)
 			if ins.Jt != ins.Jf && st.a.kind == dWord {
-				for _, s := range []*dstate{t, f} {
-					if s != nil && s.words[st.a.w].nots != st.words[st.a.w].nots {
-						e.nodeBytes += nodeBytes
-					}
+				if tok && t.words[st.a.w].nots != st.words[st.a.w].nots {
+					e.nodeBytes += nodeBytes
+				}
+				if fok && f.words[st.a.w].nots != st.words[st.a.w].nots {
+					e.nodeBytes += nodeBytes
 				}
 			}
-			if t != nil {
-				t.pc = tpc
-			}
-			if f != nil {
-				f.pc = fpc
-			}
+			t.pc = tpc
+			f.pc = fpc
 			switch {
-			case t == nil && f == nil:
+			case !tok && !fok:
 				return nil // contradictory path
 			case ins.Jt == ins.Jf:
 				// Both outcomes continue at the same instruction, so
 				// the test decides nothing: keep one path with the
 				// state as it was.
 				st.pc = tpc
-			case f == nil:
-				st = *t
-			case t == nil:
-				st = *f
+			case !fok:
+				st = t
+			case !tok:
+				st = f
 			default:
 				n0 := e.nodeBytes
 				e.depth++
 				if err := e.checkMem(); err != nil {
 					return err
 				}
-				if err := e.run(*t); err != nil {
+				if err := e.run(t); err != nil {
 					return err
 				}
 				e.depth--
@@ -644,7 +654,7 @@ func (e *explorer) run(st dstate) error {
 					// Nothing keeps the exclusions of the branch alive.
 					e.nodeBytes = n0
 				}
-				st = *f
+				st = f
 			}
 		}
 	}
@@ -657,7 +667,7 @@ func valWhy(v dval) string {
 	return fmt.Sprintf("input word %d", v.w)
 }
 
-func (e *explorer) alu(pc int, ins cbpf.RawInstruction, st dstate) dval {
+func (e *explorer) alu(pc int, ins cbpf.RawInstruction, st *dstate) dval {
 	op := ins.Op & bOpEq
 	a := st.a
 	if op == bNEG {
@@ -720,17 +730,18 @@ func (e *explorer) alu(pc int, ins cbpf.RawInstruction, st dstate) dval {
 	return dval{kind: dBad, why: fmt.Sprintf("the result of ALU op %#x on input data (pc %d)", op, pc)}
 }
 
-// cond applies a comparison to the state and returns the successors for the
-// taken and not-taken branches, nil where infeasible.
-func (e *explorer) cond(pc int, op uint16, a, rhs dval, st dstate) (t, f *dstate, err error) {
+// cond applies a comparison to st and writes the successors for the taken
+// and not-taken branches to t and f. tok and fok report whether each is
+// feasible; an infeasible one is left unwritten.
+func (e *explorer) cond(pc int, op uint16, a, rhs dval, st, t, f *dstate) (tok, fok bool, err error) {
 	if a.kind == dBad {
-		return nil, nil, e.bad(pc, "comparison on %s", a.why)
+		return false, false, e.bad(pc, "comparison on %s", a.why)
 	}
 	if rhs.kind == dBad {
-		return nil, nil, e.bad(pc, "comparison with %s", rhs.why)
+		return false, false, e.bad(pc, "comparison with %s", rhs.why)
 	}
 	if rhs.kind == dWord {
-		return nil, nil, e.bad(pc, "comparison of two input-derived values")
+		return false, false, e.bad(pc, "comparison of two input-derived values")
 	}
 	c := rhs.c
 	if a.kind == dConst {
@@ -745,40 +756,36 @@ func (e *explorer) cond(pc int, op uint16, a, rhs dval, st dstate) (t, f *dstate
 		case bJSET:
 			r = a.c&c != 0
 		}
-		s := st
 		if r {
-			return &s, nil, nil
+			*t = *st
+			return true, false, nil
 		}
-		return nil, &s, nil
+		*f = *st
+		return false, true, nil
 	}
 	w := a.w
 	if (w == 2 || w == 3) && !e.product {
-		return nil, nil, e.bad(pc, "comparison on instruction_pointer")
+		return false, false, e.bad(pc, "comparison on instruction_pointer")
 	}
 	if w < 2 && !e.product {
 		if a.m != max32 || op == bJSET {
-			return nil, nil, e.bad(pc, "bit test on the %s", [2]string{"syscall number", "architecture"}[w])
+			return false, false, e.bad(pc, "bit test on the %s", [2]string{"syscall number", "architecture"}[w])
 		}
 		e.note(w, c)
 	}
-	apply := func(taken bool) (*dstate, error) {
-		s := st
-		ok, why := applyCond(&s.words[w], a.m, op, c, taken)
+	for i, dst := range [2]*dstate{t, f} {
+		*dst = *st
+		ok, why := applyCond(&dst.words[w], a.m, op, c, i == 0)
 		if why != "" {
-			return nil, e.bad(pc, "%s", why)
+			return false, false, e.bad(pc, "%s", why)
 		}
-		if !ok {
-			return nil, nil
+		if i == 0 {
+			tok = ok
+		} else {
+			fok = ok
 		}
-		return &s, nil
 	}
-	if t, err = apply(true); err != nil {
-		return nil, nil, err
-	}
-	if f, err = apply(false); err != nil {
-		return nil, nil, err
-	}
-	return t, f, nil
+	return tok, fok, nil
 }
 
 // applyCond narrows w for (word&m op c) being taken or not. A non-empty why
@@ -828,7 +835,15 @@ func applyCond(w *wcons, m uint32, op uint16, c uint32, taken bool) (ok bool, wh
 	return false, "unsupported jump"
 }
 
-func (e *explorer) emit(act uint32, st *dstate) error {
+// emit handles a path that reaches a RET. It takes the state by value and
+// hands the callback a copy kept in the explorer: passing the address of a
+// local to the callback would move every state of run to the heap.
+func (e *explorer) emit(act uint32, st dstate) error {
+	e.leafState = st
+	return e.emitState(act, &e.leafState)
+}
+
+func (e *explorer) emitState(act uint32, st *dstate) error {
 	if e.onLeaf != nil {
 		return e.onLeaf(act, st)
 	}

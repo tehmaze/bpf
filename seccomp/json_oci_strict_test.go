@@ -50,6 +50,12 @@ func TestParseOCIStrictRejects(t *testing.T) {
 			`{"defaultAction":"SCMP_ACT_KILL","syscalls":[{"nameſ":["read"],"action":"SCMP_ACT_ALLOW"}]}`,
 			`syscalls[0]["nameſ"]: key is spelled "names"`,
 		},
+		"long s folds to s at the top level": {
+			`{"defaultAction":"SCMP_ACT_KILL","ſyscalls":[{"names":["read"],"action":"SCMP_ACT_ALLOW"}]}`,
+			`["ſyscalls"]: key is spelled "syscalls"`,
+		},
+		// No key of the schema contains a k, so U+212A KELVIN SIGN, which
+		// folds to k, has nothing to be mistaken for.
 		"object nested in an arg": {
 			`{"defaultAction":"SCMP_ACT_KILL","syscalls":[{` + allowOpen + `,"args":[{"index":2,"value":0,"op":"SCMP_CMP_EQ","extra":{"x":[1,{"y":2}]}}]}]}`,
 			"syscalls[0].args[0].extra: unknown key",

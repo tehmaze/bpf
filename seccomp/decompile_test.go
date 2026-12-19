@@ -373,3 +373,40 @@ func TestDecompileCheckSharesLimits(t *testing.T) {
 		}
 	}
 }
+
+// A socketcall rule with the default action stays in the decompiled policy
+// when a sub-call has a rule of its own: the socket rule also covers
+// socketcall(SYS_SOCKET), so dropping the socketcall rule would change what
+// that call returns. Found by FuzzDecompileRoundTrip.
+func TestDecompileSocketcallRuleEqualToDefault(t *testing.T) {
+	p := &Policy{
+		DefaultAction: ActErrno(0), BadArchAction: ActErrno(1),
+		Arches: []Arch{ArchI386},
+		Rules: []Rule{
+			{Syscall: "socketcall", Action: ActErrno(0)},
+			{Syscall: "socket", Action: ActErrno(1)},
+		},
+	}
+	sc, _ := ArchI386.Syscall("socketcall")
+	d := &Data{NR: int32(sc), Arch: uint32(ArchI386)}
+	d.Args[0] = 1 // SYS_SOCKET
+	for _, mux := range []MultiplexMode{MultiplexReject, MultiplexLibseccomp} {
+		opts := CompileOptions{ByteOrder: binary.LittleEndian, Multiplexed: mux}
+		prog, err := p.CompileWith(opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := runProg(t, prog, binary.LittleEndian, d)
+		got, err := Decompile(prog)
+		if err != nil {
+			t.Fatal(err)
+		}
+		re, err := got.CompileWith(opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if have := runProg(t, re, binary.LittleEndian, d); have != want {
+			t.Errorf("multiplexer mode %v: socketcall(SYS_SOCKET): original %v, decompiled and recompiled %v\ndecompiled: %+v", mux, want, have, got)
+		}
+	}
+}

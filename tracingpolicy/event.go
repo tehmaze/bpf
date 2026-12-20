@@ -123,6 +123,12 @@ type Process struct {
 	// Caps are the capability sets.
 	Caps Capabilities
 
+	// CapsKnown reports that the event carried the capability sets. Tetragon
+	// leaves them out of exported processes unless it runs with the
+	// matching option, so empty Caps with CapsKnown false means unknown, not
+	// "no capabilities".
+	CapsKnown bool
+
 	// Pod is the Kubernetes pod name and Namespace its namespace; empty
 	// outside Kubernetes.
 	Pod, PodNamespace string

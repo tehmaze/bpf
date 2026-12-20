@@ -1,12 +1,356 @@
 package tracingpolicy
 
-import "io"
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"strings"
+	"time"
+)
+
+// The export's event types that feed the process table.
+const (
+	kindExec EventKind = "process_exec"
+	kindExit EventKind = "process_exit"
+)
+
+// maxAncestors bounds the walk up the process tree, so a cycle in a
+// malformed export cannot loop.
+const maxAncestors = 4096
 
 // ReadExport reads Tetragon's JSON export (one JSON object per line, as
 // written by --export-filename or "tetra getevents -o json"). It keeps
 // process_kprobe and process_tracepoint events, uses process_exec events to
 // fill in each event's parent and ancestors, and skips other event types.
 // name names the input in positions and diagnostics.
+//
+// The export is protojson with proto field names (snake_case). Integers may
+// be JSON numbers or strings. Every exported event gets an Observed with
+// Posted true, the policy name, the action as exported (such as
+// "KPROBE_ACTION_SIGKILL") and Actions holding its canonical ActionName.
+// Capability names are normalised to the CAP_ spelling.
+//
+// Parent and Ancestors come from the event's own parent and ancestors
+// objects when present and from the processes seen earlier in the file
+// (keyed by exec_id, following parent_exec_id) otherwise. Ancestors lists
+// the binaries from the parent up, nearest first, and stops at the first
+// process that is not known, or at a process that is its own parent.
+// Embedded parent and ancestor processes are added to EventSet.Processes
+// when no process_exec for them was seen.
+//
+// A line that is not valid JSON, or whose event cannot be decoded, is
+// skipped and reported as a CodeEvent diagnostic with its line number. All
+// such lines are collected: the returned error is a Diagnostics, and the
+// EventSet holds what could be read.
 func ReadExport(r io.Reader, name string) (*EventSet, error) {
-	return nil, errNotImplemented
+	set := &EventSet{Processes: map[string]*Process{}}
+
+	var diags Diagnostics
+
+	br := bufio.NewReader(r)
+
+	for line := 1; ; line++ {
+		data, err := br.ReadBytes('\n')
+		if len(bytes.TrimSpace(data)) > 0 {
+			if derr := readExportLine(set, data, Pos{File: name, Line: line, Column: 1}); derr != nil {
+				diags = append(diags, Diagnostic{
+					Code:     CodeEvent,
+					Severity: SeverityError,
+					Pos:      Pos{File: name, Line: line, Column: 1},
+					Message:  derr.Error(),
+				})
+			}
+		}
+
+		if err != nil {
+			if !errors.Is(err, io.EOF) {
+				diags = append(diags, Diagnostic{
+					Code:     CodeEvent,
+					Severity: SeverityError,
+					Pos:      Pos{File: name, Line: line, Column: 1},
+					Message:  "read: " + err.Error(),
+				})
+			}
+
+			break
+		}
+	}
+
+	if len(diags) > 0 {
+		return set, diags
+	}
+
+	return set, nil
+}
+
+type wireEvent struct {
+	Process   *wireProcess  `json:"process"`
+	Parent    *wireProcess  `json:"parent"`
+	Ancestors []wireProcess `json:"ancestors"`
+
+	// kprobe
+	FunctionName string            `json:"function_name"`
+	Args         []json.RawMessage `json:"args"`
+	Return       json.RawMessage   `json:"return"`
+
+	// tracepoint
+	Subsys string `json:"subsys"`
+	Event  string `json:"event"`
+
+	PolicyName   string   `json:"policy_name"`
+	Action       string   `json:"action"`
+	ReturnAction string   `json:"return_action"`
+	Message      string   `json:"message"`
+	Tags         []string `json:"tags"`
+}
+
+func readExportLine(set *EventSet, data []byte, pos Pos) error {
+	var top map[string]json.RawMessage
+	if err := json.Unmarshal(data, &top); err != nil {
+		return fmt.Errorf("not a JSON object: %w", err)
+	}
+
+	var (
+		kind EventKind
+		body json.RawMessage
+	)
+
+	for _, k := range []string{"process_exec", "process_exit", "process_kprobe", "process_tracepoint"} {
+		if b, ok := top[k]; ok {
+			kind, body = EventKind(k), b
+
+			break
+		}
+	}
+
+	if kind == "" {
+		return nil
+	}
+
+	var when time.Time
+
+	if t, ok := top["time"]; ok {
+		var s string
+		if err := json.Unmarshal(t, &s); err != nil {
+			return fmt.Errorf("time: %w", err)
+		}
+
+		if s != "" {
+			parsed, err := time.Parse(time.RFC3339Nano, s)
+			if err != nil {
+				return fmt.Errorf("time: %w", err)
+			}
+
+			when = parsed
+		}
+	}
+
+	var w wireEvent
+	if err := json.Unmarshal(body, &w); err != nil {
+		return fmt.Errorf("%s: %w", kind, err)
+	}
+
+	if w.Process == nil {
+		return fmt.Errorf("%s: no process", kind)
+	}
+
+	switch kind {
+	case kindExec:
+		registerProcess(set, w.Process, true)
+		registerProcess(set, w.Parent, false)
+
+		for i := range w.Ancestors {
+			registerProcess(set, &w.Ancestors[i], false)
+		}
+
+		return nil
+	case kindExit:
+		registerProcess(set, w.Process, false)
+		registerProcess(set, w.Parent, false)
+
+		return nil
+	}
+
+	ev, err := buildEvent(set, kind, &w, pos)
+	if err != nil {
+		return err
+	}
+
+	ev.Time = when
+	set.Events = append(set.Events, ev)
+
+	return nil
+}
+
+// registerProcess records a process by exec ID. An exec event replaces what
+// an embedded copy left.
+func registerProcess(set *EventSet, w *wireProcess, replace bool) {
+	if w == nil || w.ExecID == "" {
+		return
+	}
+
+	if _, ok := set.Processes[w.ExecID]; ok && !replace {
+		return
+	}
+
+	p := w.process()
+	set.Processes[w.ExecID] = &p
+}
+
+func buildEvent(set *EventSet, kind EventKind, w *wireEvent, pos Pos) (*Event, error) {
+	ev := &Event{
+		Kind:    kind,
+		Process: w.Process.process(),
+		Pos:     pos,
+	}
+
+	if kind == EventKprobe {
+		ev.Function = w.FunctionName
+	} else {
+		ev.Subsystem, ev.Event = w.Subsys, w.Event
+	}
+
+	for i, a := range w.Args {
+		v, err := decodeArg(a)
+		if err != nil {
+			return nil, fmt.Errorf("%s: args[%d]: %w", kind, i, err)
+		}
+
+		ev.Args = append(ev.Args, v)
+	}
+
+	if len(w.Return) > 0 && string(w.Return) != "null" {
+		v, err := decodeArg(w.Return)
+		if err != nil {
+			return nil, fmt.Errorf("%s: return: %w", kind, err)
+		}
+
+		ev.Return = &v
+	}
+
+	ev.Observed = &Observed{
+		PolicyName:   w.PolicyName,
+		Action:       w.Action,
+		ReturnAction: w.ReturnAction,
+		Posted:       true,
+		Message:      w.Message,
+		Tags:         w.Tags,
+	}
+
+	if a, ok := actionFromExport(w.Action); ok {
+		ev.Observed.Actions = []ActionName{a}
+	}
+
+	registerProcess(set, w.Process, false)
+	registerProcess(set, w.Parent, false)
+
+	for i := range w.Ancestors {
+		registerProcess(set, &w.Ancestors[i], false)
+	}
+
+	linkAncestry(set, ev, w)
+
+	return ev, nil
+}
+
+// linkAncestry fills Parent and Ancestors.
+func linkAncestry(set *EventSet, ev *Event, w *wireEvent) {
+	seen := map[string]bool{}
+	if ev.Process.ExecID != "" {
+		seen[ev.Process.ExecID] = true
+	}
+
+	var chain []*Process
+
+	add := func(p *Process) bool {
+		if p == nil || (p.ExecID != "" && seen[p.ExecID]) || len(chain) >= maxAncestors {
+			return false
+		}
+
+		if p.ExecID != "" {
+			seen[p.ExecID] = true
+		}
+
+		chain = append(chain, p)
+
+		return true
+	}
+
+	if w.Parent != nil {
+		p := w.Parent.process()
+		add(&p)
+	} else if id := ev.Process.ParentExecID; id != "" {
+		add(set.Processes[id])
+	}
+
+	for i := range w.Ancestors {
+		p := w.Ancestors[i].process()
+		if !add(&p) {
+			break
+		}
+	}
+
+	for len(chain) > 0 {
+		next := chain[len(chain)-1].ParentExecID
+		if next == "" || !add(set.Processes[next]) {
+			break
+		}
+	}
+
+	if len(chain) == 0 {
+		return
+	}
+
+	parent := *chain[0]
+	ev.Parent = &parent
+
+	for _, p := range chain {
+		ev.Ancestors = append(ev.Ancestors, p.Binary)
+	}
+}
+
+// actionFromExport maps an exported KprobeAction name such as
+// "KPROBE_ACTION_UPDATE_STATE" to the canonical action name.
+func actionFromExport(s string) (ActionName, bool) {
+	s = strings.TrimPrefix(s, "KPROBE_ACTION_")
+
+	switch s {
+	case "POST":
+		return ActionPost, true
+	case "NOPOST":
+		return ActionNoPost, true
+	case "SIGKILL":
+		return ActionSigkill, true
+	case "SIGNAL":
+		return ActionSignal, true
+	case "OVERRIDE":
+		return ActionOverride, true
+	case "GETURL":
+		return ActionGetURL, true
+	case "DNSLOOKUP":
+		return ActionDNSLookup, true
+	case "TRACKSOCK":
+		return ActionTrackSock, true
+	case "UNTRACKSOCK":
+		return ActionUntrackSock, true
+	case "NOTIFYENFORCER":
+		return ActionNotifyEnforcer, true
+	case "CLEANUPENFORCERNOTIFICATION":
+		return ActionCleanupEnforcerNotification, true
+	case "SET":
+		return ActionSet, true
+	case "UPDATE_STATE":
+		return ActionUpdateState, true
+	case "FOLLOWFD":
+		return ActionFollowFd, true
+	case "UNFOLLOWFD":
+		return ActionUnfollowFd, true
+	case "COPYFD":
+		return ActionCopyFd, true
+	}
+
+	return "", false
 }

@@ -75,6 +75,14 @@ func compile(insns []Instruction, cfg *config) ([]op, []HelperFunc, error) {
 			}
 			o.target = idx
 		}
+		if o.code == uint8(OpCall) && o.src == uint8(CallKfunc) {
+			fn, err := cfg.kfunc(pc, o.imm)
+			if err != nil {
+				return nil, nil, err
+			}
+			o.target = int32(len(fns))
+			fns = append(fns, fn)
+		}
 		ops[pc] = o
 		last = pc
 		if ins.Slots() == 2 {
@@ -236,6 +244,18 @@ func checkInsn(pc int, ins Instruction, cfg *config) (op, error) {
 					return bad("map value load from %v map %d, want array or insn_array", mp.Type(), ins.Imm)
 				}
 				o.imm64 = uint64(hi)
+			case PseudoBTFID:
+				if len(cfg.externs) == 0 {
+					return bad("LD_IMM64 pseudo source %d not supported", ins.Src)
+				}
+				if hi := uint32(ins.Imm64 >> 32); hi != 0 {
+					return bad("ksym load with non-zero second immediate %#x", hi)
+				}
+				v, err := cfg.ksym(pc, ins.Imm)
+				if err != nil {
+					return op{}, err
+				}
+				o.imm64 = v
 			default:
 				return bad("LD_IMM64 pseudo source %d not supported", ins.Src)
 			}
@@ -407,6 +427,11 @@ func checkCall(pc int, ins Instruction, code Opcode, cfg *config) error {
 	default:
 		if ins.Src == CallKfunc {
 			if err := cfg.gate(pc, ins); err != nil {
+				return err
+			}
+			if len(cfg.externs) > 0 {
+				// Resolved by compile.
+				_, err := cfg.extern(pc, ins.Imm, ExternKfunc)
 				return err
 			}
 		}

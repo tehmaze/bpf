@@ -249,6 +249,29 @@ func (m *machine) ctxLoad(addr, n uint64, signed bool) (uint64, error) {
 	return v, nil
 }
 
+// kernelLoad is a load of n bytes through a kernel pointer: an address that
+// is not in one of the VM's regions, in a run whose Env has kernel memory. Like
+// the kernel's PROBE_MEM loads of BTF pointers it never fails: an address that
+// the modelled kernel memory does not map yields 0.
+func (m *machine) kernelLoad(addr, n uint64, signed bool) uint64 {
+	var buf [8]byte
+	if m.env.Kernel.Read(buf[:n], addr) != nil {
+		return 0
+	}
+	v := le.Uint64(buf[:])
+	if signed {
+		switch n {
+		case 1:
+			v = uint64(int64(int8(v)))
+		case 2:
+			v = uint64(int64(int16(v)))
+		case 4:
+			v = uint64(int64(int32(v)))
+		}
+	}
+	return v
+}
+
 // ctxStore is a store of the low n bytes of v into the typed context of a
 // RunCtx run, from a register or (BPF_ST, which kernels from 6.6 on allow)
 // an immediate.

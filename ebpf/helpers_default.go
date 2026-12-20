@@ -74,6 +74,8 @@ var defaultHelpers = sync.OnceValue(func() *HelperSet { return DefaultHelpers() 
 //	 8 bpf_get_smp_processor_id  always 0
 //	12 bpf_tail_call         see below
 //	14 bpf_get_current_pid_tgid  always 0
+//	153 bpf_per_cpu_ptr      Env.PerCPUBase(cpu) + ptr, or 0 (see helpers_percpu_ptr.go)
+//	154 bpf_this_cpu_ptr     as 153 for the CPU of the run
 //	164 bpf_for_each_map_elem  calls a subprogram for each element
 //	195 bpf_map_lookup_percpu_elem  value of a per-CPU map on a given CPU
 //	181 bpf_loop             calls a subprogram nr_loops times

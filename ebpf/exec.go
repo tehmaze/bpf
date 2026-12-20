@@ -225,7 +225,7 @@ func (m *machine) loop(pc, base int) (uint64, error) {
 				pc = int(o.target)
 				continue
 			case uint8(OpCall), uint8(OpCall) | uint8(SourceX):
-				if o.code != uint8(OpCall) || o.src == uint8(CallHelper) {
+				if o.code != uint8(OpCall) || o.src == uint8(CallHelper) || o.src == uint8(CallKfunc) {
 					var fn HelperFunc
 					if o.code == uint8(OpCall) {
 						fn = vm.fns[o.target]
@@ -377,6 +377,11 @@ func (m *machine) loop(pc, base int) (uint64, error) {
 						return 0, &bpf.InstructionError{PC: pc, Err: err}
 					}
 					r[o.dst&15] = v
+					pc++
+					continue
+				}
+				if addr>>32 >= uint64(len(m.regions)) && m.env.Kernel != nil {
+					r[o.dst&15] = m.kernelLoad(addr, n, Mode(o.code&0xe0) == ModeMEMSX)
 					pc++
 					continue
 				}

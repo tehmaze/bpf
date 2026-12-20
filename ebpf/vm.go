@@ -22,6 +22,12 @@ type config struct {
 	maps    []maps.Map
 	helpers *HelperSet
 
+	// externs, ksyms and kfuncs resolve kfunc calls and ksym loads, see
+	// WithExterns.
+	externs []Extern
+	ksyms   map[string]uint64
+	kfuncs  *KfuncSet
+
 	// features gates what the program may use; nil restricts nothing. strict
 	// also rejects what it marks Unknown, and progType, when hasProgType is
 	// set, selects the helpers of that program type.
@@ -195,6 +201,9 @@ func newConfig(opts []Option) config {
 	}
 	if cfg.helpers == nil {
 		cfg.helpers = defaultHelpers()
+	}
+	if cfg.kfuncs == nil {
+		cfg.kfuncs = defaultKfuncSet()
 	}
 	return cfg
 }

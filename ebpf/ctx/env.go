@@ -25,6 +25,18 @@ type Env struct {
 	// faults.
 	User *Memory
 
+	// CPUs is the number of CPUs of the modelled machine. When it is not
+	// zero, bpf_per_cpu_ptr returns NULL for a CPU at or above it, as the
+	// kernel does for a CPU that is not possible. Zero means no limit.
+	CPUs uint32
+
+	// PerCPUBase returns the address, in [Env.Kernel], of the per-CPU
+	// area of a CPU: the value that bpf_per_cpu_ptr and bpf_this_cpu_ptr
+	// add to the address of a per-CPU variable (a ksym, which is the
+	// variable's offset in the area). nil means there are no per-CPU
+	// areas and both helpers return NULL.
+	PerCPUBase func(cpu uint32) uint64
+
 	// Now returns the time of bpf_ktime_get_ns and its siblings, in
 	// nanoseconds. nil means the helper set's clock.
 	Now func() uint64

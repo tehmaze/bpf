@@ -21,6 +21,9 @@ const MaxInstructions = 1_000_000
 //     second slot of an LD_IMM64;
 //   - the last instruction is EXIT or an unconditional jump;
 //   - helper IDs are registered in the helper set;
+//   - with [WithExterns], kfunc calls and ksym loads name an extern of the
+//     right kind, a strong kfunc is in the [KfuncSet] ([ErrUnknownKfunc]) and
+//     a strong ksym is defined ([ErrUnresolvedKsym]);
 //   - LD_IMM64 pseudo map loads name a configured map, and a map-value load
 //     names an array map and an offset below its value size, or a jump table
 //     and the offset of one of its entries;

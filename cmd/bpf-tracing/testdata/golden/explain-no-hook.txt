@@ -1,0 +1,3 @@
+== testdata/pass.yaml:4: cat reads shadow (security_file_permission)
+policy deny-openat: no hook matches kprobe security_file_permission
+  note: no hook of the policy matches the event

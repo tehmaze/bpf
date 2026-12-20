@@ -1,0 +1,18 @@
+FAIL testdata/fail.yaml:4: cat is expected to survive (security_file_permission): selector: want 0, got 1; actions: want [Post], got [Sigkill]
+    policy deny-shadow, kprobe security_file_permission (spec.kprobes[0], testdata/deny-shadow.yaml:7:7)
+      selector 0: no match
+        matchBinaries[0] In [/usr/bin/less]: "/usr/bin/cat" no match
+        matchArgs[0] arg 0 (file) Equal [/etc/shadow]: "/etc/shadow" match
+      selector 1: match  <- decides
+        matchBinaries[0] In [/usr/bin/cat]: "/usr/bin/cat" match
+        matchArgs[0] arg 0 (file) Equal [/etc/shadow]: "/etc/shadow" match
+      actions: Sigkill
+      result: posted, process killed
+FAIL testdata/fail.yaml:11: less is expected to be dropped (security_file_permission): selector: want none, got 0; posted: want false, got true
+    policy deny-shadow, kprobe security_file_permission (spec.kprobes[0], testdata/deny-shadow.yaml:7:7)
+      selector 0: match  <- decides
+        matchBinaries[0] In [/usr/bin/less]: "/usr/bin/less" match
+        matchArgs[0] arg 0 (file) Equal [/etc/shadow]: "/etc/shadow" match
+      actions: Post
+      result: posted
+3 events, 1 passed, 2 failed, 0 skipped

@@ -1,0 +1,9 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: unsupported
+spec:
+  uprobes:
+    - path: /usr/bin/bash
+      symbols:
+        - readline

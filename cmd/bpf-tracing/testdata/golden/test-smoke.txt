@@ -1,0 +1,3 @@
+ok   ../../internal/tetragonvm/testdata/smoke/recorded/export.json:6 (security_file_open)
+ok   ../../internal/tetragonvm/testdata/smoke/recorded/export.json:11 (security_file_open)
+2 events, 2 passed, 0 failed, 0 skipped

@@ -1,0 +1,2 @@
+policy deny-shadow: 3 events, 9 of 9 items fired (100.0%)
+all items fired

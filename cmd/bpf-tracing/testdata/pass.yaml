@@ -1,0 +1,37 @@
+apiVersion: tracing.maze.io/v1alpha1
+kind: TracingEvents
+events:
+- name: cat reads shadow
+  kprobe: security_file_permission
+  process: {binary: /usr/bin/cat, pid: 42}
+  args:
+  - file: /etc/shadow
+  - int: 4
+  expect: {selector: 1, actions: [Sigkill], posted: true, killed: true, policy: deny-shadow}
+- name: less reads shadow
+  kprobe: security_file_permission
+  process: {binary: /usr/bin/less, pid: 43}
+  args:
+  - file: /etc/shadow
+  - int: 4
+  expect: {selector: 0, actions: [Post]}
+- name: cat reads hostname
+  kprobe: security_file_permission
+  process: {binary: /usr/bin/cat, pid: 44}
+  args:
+  - file: /etc/hostname
+  - int: 4
+  expect: {selector: none}
+- name: without an expectation
+  kprobe: security_file_permission
+  process: {binary: /usr/bin/cat, pid: 45}
+  args:
+  - file: /etc/hostname
+  - int: 4
+- name: another policy
+  kprobe: security_file_permission
+  process: {binary: /usr/bin/cat, pid: 46}
+  args:
+  - file: /etc/shadow
+  - int: 4
+  expect: {policy: other-policy, selector: 1}

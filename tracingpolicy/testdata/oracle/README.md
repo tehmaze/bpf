@@ -122,6 +122,12 @@ several hooks apart.
 | `openat_write` | example `openat_write.yaml` (return probe, Mask on flags, GT 0 on the return value) | |
 | `list-syscalls-tracepoint` | example `list-syscalls-tracepoint.yaml` as is: InMap `list:` on a raw_syscalls `uint64` arg | REFUSED by the agent, see `refusal.txt`; also v1.7.1 |
 | `list-syscalls-tracepoint-adapted` | the same with the arg typed `syscall64`, matchArgs index 0, and a matchBinaries | ADAPTED; `process_tracepoint` events with `syscall_id` |
+| `syscall-abi-bare-names` | own; InMap `list:` of `sys_dup`, `sys_dup2` on a `syscall64` arg; dup and dup2 through the 64-bit ABI and through `int 0x80` (`dup-i386`, `dup2-i386`) | a name without ABI is a call of the default ABI: only the x64 calls post; also v1.7.1 |
+| `syscall-abi-explicit` | own; the list `x64/sys_dup`, `i386/sys_dup2`, the same steps | dup of x64 and dup2 of i386 post; also v1.7.1 |
+| `syscall-i386-equal` | own; Equal `2147483711` (63 with bit 31) on a `syscall64` arg, the same steps | only dup2 of i386 posts: the id the filter reads has bit 31 set, the export shows `id` 63, `abi` i386; also v1.7.1 |
+| `syscall-i386-greater` | own; GreaterThan `2147483648`, the same steps | both calls of i386 post, none of x64; also v1.7.1 |
+| `syscall-i386-inmap` | own; InMap `2147483711`, the same steps | only dup2 of i386 posts; also v1.7.1 |
+| `tracepoint-long-auto` | own; raw_syscalls `sys_enter` arg index 4 without a type, Equal `32`, `33` | the sensor types the arg from the field: `long_arg`; dup and dup2 post; also v1.7.1 |
 | `tcp-connect` | example `tcp-connect.yaml` (`tcp_connect`, `tcp_close`, `tcp_sendmsg`) | |
 | `tcp-connect-with-selectors` | example `tcp-connect-with-selectors.yaml` (DAddr 127.0.0.1/8 and 192.168.0.0/16) | |
 | `tcp-connect-only-local-addrs-adapted` | example `tcp-connect-only-local-addrs.yaml` with Sigkill | ADAPTED: binary `/usr/bin/tvw`, excluded range 127.0.0.1/32 (the guest has only the loopback); `--disable-kprobe-multi`; also v1.7.1 |

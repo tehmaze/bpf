@@ -115,9 +115,15 @@ var oracleCases = []struct {
 	{name: "sys_mount"},
 	{name: "sys_ptrace"},
 	{name: "sys_setuid"},
+	{name: "syscall-abi-bare-names", tracepoint: true},
+	{name: "syscall-abi-explicit", tracepoint: true},
+	{name: "syscall-i386-equal", tracepoint: true},
+	{name: "syscall-i386-greater", tracepoint: true},
+	{name: "syscall-i386-inmap", tracepoint: true},
 	{name: "tcp-connect"},
 	{name: "tcp-connect-only-local-addrs-adapted"},
 	{name: "tcp-connect-with-selectors"},
+	{name: "tracepoint-long-auto", tracepoint: true},
 	{name: "write"},
 }
 

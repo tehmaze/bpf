@@ -21,6 +21,7 @@
 //	link <old> <new>                     linkat(2) with AT_FDCWD for both
 //	symlink <target> <linkpath>          symlinkat(2)
 //	dup <fd>, dup2 <old> <new>           dup(2), dup2(2)
+//	dup-i386 <fd>, dup2-i386 <old> <new> the same through the 32-bit ABI (int 0x80, amd64 only)
 //	clock-settime [clockid]              sets the clock to its current reading
 //	unshare <ns> <subcommand> [args...]  unshare(2) of uts, ipc, mnt, net or cgroup, then the subcommand
 //	capset-drop <cap> <subcommand> [args...]

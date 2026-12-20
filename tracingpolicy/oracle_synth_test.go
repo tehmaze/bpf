@@ -67,6 +67,9 @@ type rawArg struct {
 	b    []byte
 	sock *Sock
 	port uint32
+
+	// abi is the ABI of a rawSyscall, "x64" when empty.
+	abi string
 }
 
 func rawNumber(v int64) rawArg  { return rawArg{kind: rawNum, u: uint64(v)} } //nolint:gosec // register image.
@@ -231,6 +234,12 @@ func tpEvent(name string) *synthFn {
 	return &synthFn{fn: "raw_syscalls/sys_enter", tp: true, args: map[int]rawArg{4: {kind: rawSyscall, u: uint64(syscallIDs[name])}}} //nolint:gosec // small ids.
 }
 
+// tpEventABI is the raw tracepoint of a call of the 32-bit ABI, whose
+// export shows the number of the i386 table and no bit 31.
+func tpEventABI(id uint64, abi string) *synthFn {
+	return &synthFn{fn: "raw_syscalls/sys_enter", tp: true, args: map[int]rawArg{4: {kind: rawSyscall, u: id, abi: abi}}}
+}
+
 // syscallCall builds a call that reaches the raw tracepoint and the syscall
 // entry point; internal functions are appended by the caller.
 func syscallCall(name string, cl scenario.Call, known bool, args map[int]rawArg) *synthCall {
@@ -362,6 +371,18 @@ func (b *phaseBuilder) run(op string, a []string) {
 			old, _ := strconv.ParseUint(a[0], 10, 31)
 			nw, _ := strconv.ParseUint(a[1], 10, 31)
 			b.add(syscallCall("dup2", cl, known, map[int]rawArg{0: {kind: rawNum, u: old}, 1: {kind: rawNum, u: nw}}))
+			b.closeFD()
+		}
+	case "dup-i386":
+		// A call of the 32-bit ABI reaches the raw tracepoint with the i386
+		// number, and no x64 entry point.
+		if cl, ok, known := b.rep.next("dup", 4); ok && len(a) == 1 {
+			b.add(&synthCall{name: "dup", errno: cl.Errno, known: known, evs: []*synthFn{tpEventABI(41, "i386")}})
+			b.closeFD()
+		}
+	case "dup2-i386":
+		if cl, ok, known := b.rep.next("dup2", 0); ok && len(a) == 2 {
+			b.add(&synthCall{name: "dup2", errno: cl.Errno, known: known, evs: []*synthFn{tpEventABI(63, "i386")}})
 			b.closeFD()
 		}
 	case "connect":
@@ -942,7 +963,12 @@ func argJSON(a Arg, r rawArg) (string, string) {
 	case r.kind == rawAddr && typ == "sockaddr":
 		body = map[string]any{"sockaddr_arg": map[string]any{"family": "AF_INET", "addr": r.s, "port": r.port}}
 	case r.kind == rawSyscall && typ == "syscall64":
-		body = map[string]any{"syscall_id": map[string]any{"id": r.u, "abi": "x64"}}
+		abi := r.abi
+		if abi == "" {
+			abi = "x64"
+		}
+
+		body = map[string]any{"syscall_id": map[string]any{"id": r.u, "abi": abi}}
 	default:
 		return "", fmt.Sprintf("a raw %d value is not a %q argument", r.kind, a.Type)
 	}

@@ -38,3 +38,15 @@ func cwd() uintptr {
 	fd := unix.AT_FDCWD
 	return uintptr(fd)
 }
+
+// The 32-bit ABI of arm64 is not exercised by the helper.
+const (
+	i386Dup  = 0
+	i386Dup2 = 0
+)
+
+const i386Calls = false
+
+func (r *recorder) i386Sys(name string, nr uintptr, a ...uintptr) int64 {
+	panic("the 32-bit ABI is not available")
+}

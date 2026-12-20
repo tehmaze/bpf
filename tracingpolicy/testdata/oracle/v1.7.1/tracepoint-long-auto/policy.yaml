@@ -1,0 +1,20 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: "tracepoint-long-auto"
+spec:
+  tracepoints:
+  - subsystem: "raw_syscalls"
+    event: "sys_enter"
+    args:
+    - index: 4
+    selectors:
+    - matchBinaries:
+      - operator: In
+        values: [/usr/bin/tvw]
+      matchArgs:
+      - index: 0
+        operator: "Equal"
+        values:
+        - "32"
+        - "33"

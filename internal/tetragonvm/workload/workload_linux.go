@@ -148,7 +148,7 @@ func run(r *recorder, op string, a []string) error {
 		return doExec(r, a)
 	case "link", "symlink":
 		return doLink(r, op, a)
-	case "dup", "dup2":
+	case "dup", "dup2", "dup-i386", "dup2-i386":
 		return doDup(r, op, a)
 	case "clock-settime":
 		return doClockSettime(r, a)
@@ -601,11 +601,11 @@ func splitSeq(a []string) [][]string {
 
 func doDup(r *recorder, op string, a []string) error {
 	want := 1
-	if op == "dup2" {
+	if op == "dup2" || op == "dup2-i386" {
 		want = 2
 	}
 	if len(a) != want {
-		return usage("dup <fd> | dup2 <old> <new>")
+		return usage("dup <fd> | dup2 <old> <new> | dup-i386 <fd> | dup2-i386 <old> <new>")
 	}
 	var fds [2]uintptr
 	for i, v := range a {
@@ -614,6 +614,22 @@ func doDup(r *recorder, op string, a []string) error {
 			return usage("fd: %v", err)
 		}
 		fds[i] = uintptr(n)
+	}
+	switch op {
+	case "dup-i386", "dup2-i386":
+		if !i386Calls {
+			return usage("%s: the 32-bit ABI is not available on this architecture", op)
+		}
+
+		if op == "dup-i386" {
+			if fd := r.i386Sys("dup", i386Dup, fds[0]); fd >= 0 {
+				_ = unix.Close(int(fd))
+			}
+		} else {
+			r.i386Sys("dup2", i386Dup2, fds[0], fds[1])
+		}
+
+		return nil
 	}
 	if op == "dup" {
 		if fd := r.sys("dup", unix.SYS_DUP, fds[0]); fd >= 0 {

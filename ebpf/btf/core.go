@@ -256,10 +256,6 @@ type result struct {
 	id     uint32
 	size   uint32
 	resize bool
-
-	// dup reports whether the type with the given ID is a duplicate of the
-	// candidate, for relocations whose value is a type ID.
-	dup func(id uint32) bool
 }
 
 // agree accumulates the results of the candidates of one relocation.
@@ -270,10 +266,9 @@ type agree struct {
 }
 
 // add records the result of one matching candidate. Candidates that disagree
-// make the relocation ambiguous, except duplicates of one type: a kernel's
-// BTF can hold the same struct twice when the tool that wrote it did not
-// deduplicate it, and a relocation that asks for the type's ID then takes the
-// lowest.
+// make the relocation ambiguous, as loaders treat it, even when the types are
+// duplicates of each other: a relocation for a type ID then has no single
+// answer.
 func (a *agree) add(r result, what string) {
 	a.n++
 	if a.n == 1 {
@@ -281,9 +276,6 @@ func (a *agree) add(r result, what string) {
 		return
 	}
 	if a.res.value != r.value || a.res.size != r.size {
-		if r.dup != nil && r.dup(a.res.id) {
-			return
-		}
 		if a.err == nil {
 			a.err = fmt.Errorf("%w: %s resolves to %d (type %d) and to %d (type %d)", ErrCOREAmbiguous, what, a.res.value, a.res.id, r.value, r.id)
 		}

@@ -70,12 +70,7 @@ func cachedKernelBTF(t *testing.T) (versions []string, raw map[string][]byte) {
 // coreDisagreements are the places where cilium and the object reader give
 // different results, by kernel series and program, with the analysis. Every
 // entry must still be needed: a difference that disappears fails the test.
-var coreDisagreements = map[string]string{
-	"5.4/core_types_and_enums": "the 5.4.296 BTF holds struct task_struct twice, with the same layout, as an old pahole " +
-		"wrote it. Asking for the target type ID is then ambiguous, which cilium (and libbpf) report as an error; " +
-		"the object reader takes the lowest ID of structurally identical duplicates, which a loader can use as " +
-		"the kernel resolves either to the same struct. The other relocations of the program agree.",
-}
+var coreDisagreements = map[string]string{}
 
 // poisonSentinel is the helper ID, and the constant of a poisoned dword load,
 // that both loaders write for a relocation without a match.
@@ -209,8 +204,23 @@ func TestCOREAgainstCilium(t *testing.T) {
 			records := 0
 			for name, ps := range spec.Programs {
 				op := ours.Program(name)
-				if op == nil || op.Err != nil {
-					t.Errorf("%s: object reader: %v", name, op)
+				if op == nil {
+					t.Errorf("%s: not read by the object reader", name)
+					continue
+				}
+				if v == "5.4" && name == "core_types_and_enums" {
+					// The 5.4.296 BTF holds struct task_struct twice, so the
+					// target type ID is ambiguous: both loaders reject it.
+					if !errors.Is(op.Err, object.ErrCORE) || !strings.Contains(op.Err.Error(), "ambiguous") {
+						t.Errorf("%s: object reader err %v, want an ambiguity", name, op.Err)
+					}
+					if _, err := cbtf.CORERelocate(coreRelos(ps), []*cbtf.Spec{theirTarget}, binary.LittleEndian, spec.Types.TypeID); err == nil {
+						t.Errorf("%s: cilium relocated an ambiguous type ID", name)
+					}
+					continue
+				}
+				if op.Err != nil {
+					t.Errorf("%s: object reader: %v", name, op.Err)
 					continue
 				}
 
@@ -266,4 +276,15 @@ func TestCOREAgainstCilium(t *testing.T) {
 			t.Logf("kernel %s: %d records compared", v, records)
 		})
 	}
+}
+
+// coreRelos returns the CO-RE relocations of a program, in instruction order.
+func coreRelos(ps *cebpf.ProgramSpec) []*cbtf.CORERelocation {
+	var out []*cbtf.CORERelocation
+	for i := range ps.Instructions {
+		if r := cbtf.CORERelocationMetadata(&ps.Instructions[i]); r != nil {
+			out = append(out, r)
+		}
+	}
+	return out
 }

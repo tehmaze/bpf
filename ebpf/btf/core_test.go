@@ -258,15 +258,15 @@ func TestCOREAmbiguity(t *testing.T) {
 		t.Errorf("one matching candidate: %+v", fx)
 	}
 
-	// The same struct twice, as an old pahole wrote kernel BTF: the type ID
-	// resolves to the first.
+	// The same struct twice, as an old pahole wrote kernel BTF: fields agree,
+	// but the type ID has two answers, which is ambiguous as for loaders.
 	tb = newBuilder()
 	tInt = tb.int("int", 4)
-	first := tb.strct(KindStruct, "dup", 8, m{"v", tInt, 32})
+	tb.strct(KindStruct, "dup", 8, m{"v", tInt, 32})
 	tb.strct(KindStruct, "dup", 8, m{"v", tInt, 32})
 	target = tb.spec(t)
-	if fx := relocate(t, CORETypeIDTarget, local, target, lS, "0"); fx.Target != uint64(first) || fx.TargetID != first {
-		t.Errorf("duplicate struct: %+v, want type %d", fx, first)
+	if _, err := CORERelocate(CORERelo{TypeID: lS, Access: "0", Kind: CORETypeIDTarget}, local, target); !errors.Is(err, ErrCOREAmbiguous) {
+		t.Errorf("duplicate struct type id: %v, want ErrCOREAmbiguous", err)
 	}
 	if fx := relocate(t, COREFieldByteOffset, local, target, lS, "0:0"); fx.Target != 4 {
 		t.Errorf("duplicate struct field: %+v", fx)

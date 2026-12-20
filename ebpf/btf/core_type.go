@@ -172,11 +172,7 @@ func relocateType(relo CORERelo, idxs []uint32, local, target *Spec) (COREFixup,
 				v = uint64(sz)
 			}
 		}
-		r := result{value: v, id: c.ID}
-		if relo.Kind == CORETypeIDTarget {
-			r.dup = func(id uint32) bool { return sameShape(target.Type(id), c) }
-		}
-		a.add(r, fmt.Sprintf("%v %q", lt.Kind, lt.Name))
+		a.add(result{value: v, id: c.ID}, fmt.Sprintf("%v %q", lt.Kind, lt.Name))
 	}
 	reason := fmt.Sprintf("the target has no %v %q compatible with the local one", lt.Kind, lt.Name)
 	return a.fixup(lv, 0, false, relo.Kind, reason)
@@ -218,26 +214,4 @@ func relocateEnumval(relo CORERelo, idxs []uint32, local, target *Spec) (COREFix
 	}
 	reason := fmt.Sprintf("no enum %q in the target has the enumerator %q", le.Name, lval.Name)
 	return a.fixup(lv, 0, false, relo.Kind, reason)
-}
-
-// sameShape reports whether a and b are the same type written twice: same
-// kind, name and size, and the same members or enumerators. Member types are
-// compared by ID, so it is only a heuristic for types that a deduplication
-// would have merged.
-func sameShape(a, b *Type) bool {
-	if a == nil || b == nil || a.Kind != b.Kind || a.Name != b.Name || a.Size != b.Size ||
-		len(a.Members) != len(b.Members) || len(a.Enums) != len(b.Enums) {
-		return false
-	}
-	for i, m := range a.Members {
-		if n := b.Members[i]; m.Name != n.Name || m.Offset != n.Offset || m.BitfieldSize != n.BitfieldSize {
-			return false
-		}
-	}
-	for i, e := range a.Enums {
-		if e != b.Enums[i] {
-			return false
-		}
-	}
-	return true
 }

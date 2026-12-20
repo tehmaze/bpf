@@ -161,6 +161,15 @@ func TestCOREKernels(t *testing.T) {
 			eachObjectEndianWithTarget(t, target, func(t *testing.T, c *Collection) {
 				var resolved, poisoned, absent, total int
 				for _, p := range c.Programs {
+					if v == "5.4" && p.Name == "core_types_and_enums" {
+						// The 5.4.296 BTF holds struct task_struct twice, so
+						// the target type ID has two answers: ambiguous, as
+						// cilium and libbpf also treat it.
+						if !errors.Is(p.Err, ErrCORE) || !strings.Contains(p.Err.Error(), "ambiguous") || p.Instructions != nil {
+							t.Errorf("%s: err %v, want an ambiguity", p.Name, p.Err)
+						}
+						continue
+					}
 					if p.Err != nil || p.Instructions == nil {
 						t.Errorf("%s: err %v", p.Name, p.Err)
 						continue
@@ -293,10 +302,10 @@ func TestCORERunKernels(t *testing.T) {
 	}
 }
 
-// TestCOREPoisonRun runs a program whose first relocation has no match on the
+// TestCOREPoisonRun runs a program with a relocation that has no match on the
 // kernel: the run must fail with an error that names CO-RE.
 func TestCOREPoisonRun(t *testing.T) {
-	target := kernelBTF(t, "5.4") // has no BPF_MAP_TYPE_RINGBUF
+	target := kernelBTF(t, "5.10") // has no FIXTURE_KIND_TWO, like every kernel
 	if target == nil {
 		t.Skip("no BTF")
 	}
@@ -305,7 +314,7 @@ func TestCOREPoisonRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := c.Program("core_types_and_enums")
-	if p == nil || p.Err != nil || len(p.poisoned()) != 2 {
+	if p == nil || p.Err != nil || len(p.poisoned()) != 1 {
 		t.Fatalf("core_types_and_enums: %+v", p)
 	}
 	vm, err := c.NewVM("core_types_and_enums")
@@ -313,7 +322,7 @@ func TestCOREPoisonRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = vm.Run(make([]byte, 24))
-	if err == nil || !strings.Contains(err.Error(), "CO-RE") || !strings.Contains(err.Error(), "BPF_MAP_TYPE_RINGBUF") {
+	if err == nil || !strings.Contains(err.Error(), "CO-RE") || !strings.Contains(err.Error(), "FIXTURE_KIND_TWO") {
 		t.Errorf("run err = %v, want an error naming CO-RE and the enumerator", err)
 	}
 

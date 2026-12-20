@@ -164,8 +164,13 @@ func skbLayout(t progs.Type, col func(skbRow) int) *Layout {
 	return l
 }
 
+// laterRelease returns the later of two releases, where the zero value
+// means "no requirement", not "newest".
 func laterRelease(a, b bpf.KernelVersion) bpf.KernelVersion {
-	if a.Compare(b) < 0 {
+	if a.IsZero() {
+		return b
+	}
+	if !b.IsZero() && a.Compare(b) < 0 {
 		return b
 	}
 	return a

@@ -177,6 +177,22 @@ func TestLayoutAccess(t *testing.T) {
 			},
 		},
 		{
+			name: "cgroup skb at 4.19 lacks the later fields",
+			typ:  progs.TypeCgroupSKB,
+			v:    bpf.KernelVersion{Major: 4, Minor: 19},
+			do: []access{
+				{8, 4, false, true, "mark"},
+				{8, 4, true, false, ""},
+				{76, 4, false, false, ""},
+				{88, 4, false, false, ""},
+				{152, 8, false, false, ""},
+				{164, 4, false, false, ""},
+				{168, 8, false, false, ""},
+				{176, 4, false, false, ""},
+				{184, 8, false, false, ""},
+			},
+		},
+		{
 			name: "release 5.7 has gso_size but not tstamp_type",
 			typ:  progs.TypeSchedCLS,
 			v:    bpf.KernelVersion{Major: 5, Minor: 7},

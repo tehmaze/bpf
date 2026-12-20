@@ -168,6 +168,11 @@ func (s *SKB) word(off uint32) uint32 {
 	case off == skbNapiID:
 		return s.NapiID
 	case off == skbFamily:
+		// The test run of releases before 5.10 leaves the family of the
+		// fake socket unset (the oracle saw 0 on 5.4 and 2 on 5.10).
+		if !s.Kernel.IsZero() && s.Kernel.Compare(bpf.KernelVersion{Major: 5, Minor: 10}) < 0 {
+			return 0
+		}
 		return s.Family
 	case off == skbRemoteIP4:
 		return s.RemoteIP4

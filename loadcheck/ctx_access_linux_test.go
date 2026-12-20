@@ -81,8 +81,10 @@ func ctxKernelAccepts(t *testing.T, pt ctxProgType, prog []ebpf.Instruction) boo
 		_ = p.Close()
 		return true
 	}
-	if res.Errno != syscall.EACCES {
-		t.Fatalf("load failed with %v, want the verifier's EACCES", res.Errno)
+	// Old kernels (5.4 to 5.15) answer some invalid context accesses with
+	// EINVAL instead of EACCES; both are a refusal.
+	if res.Errno != syscall.EACCES && res.Errno != syscall.EINVAL {
+		t.Fatalf("load failed with %v, want the verifier's EACCES or EINVAL", res.Errno)
 	}
 	return false
 }
@@ -167,7 +169,13 @@ func testRunOut(p *Program, data []byte) (retval uint32, out []byte, err error) 
 		DataSizeIn: uint32(len(data)), DataIn: uint64(uintptr(unsafe.Pointer(&data[0]))),
 		DataSizeOut: uint32(len(out)), DataOut: uint64(uintptr(unsafe.Pointer(&out[0]))),
 	}
-	_, errno := bpfSyscall(unix.BPF_PROG_TEST_RUN, unsafe.Pointer(&attr), unsafe.Sizeof(attr))
+	var errno syscall.Errno
+	for range 10 {
+		// Old kernels (5.4) interrupt the run now and then.
+		if _, errno = bpfSyscall(unix.BPF_PROG_TEST_RUN, unsafe.Pointer(&attr), unsafe.Sizeof(attr)); errno != syscall.EINTR {
+			break
+		}
+	}
 	if errno != 0 {
 		return 0, nil, fmt.Errorf("BPF_PROG_TEST_RUN: %w", errno)
 	}
@@ -387,8 +395,11 @@ func TestOracleCsumDiff(t *testing.T) {
 // the interpreter computed with the one the kernel computes this way.
 func ctxEqWrapper(prog []ebpf.Instruction, want uint32) []ebpf.Instruction {
 	out := slices.Clone(prog[:len(prog)-1])
+	// A 64-bit compare: JMP32 needs Linux 5.1.
 	return append(out,
-		ebpf.Jeq32Imm(ebpf.R0, int32(want), 2),
+		ebpf.Mov32Reg(ebpf.R0, ebpf.R0),
+		ebpf.LdImm64(ebpf.R1, uint64(want)),
+		ebpf.JeqReg(ebpf.R0, ebpf.R1, 2),
 		ebpf.Mov64Imm(ebpf.R0, 0),
 		ebpf.Exit(),
 		ebpf.Mov64Imm(ebpf.R0, 1),

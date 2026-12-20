@@ -102,7 +102,17 @@ func compilePID(base string, fs []PIDFilter, i int) (*check, error) {
 					chain = append(chain, c.ev.Parent)
 				}
 
-				oc.note = "followForks checks only the process and its parent: the event does not carry more ancestors"
+				// Tetragon walks the process tree up to its root. Every user
+				// process descends from PID 1 (in its PID namespace too), so
+				// PID 1 is always on that walk; kernel threads descend from
+				// kthreadd (PID 2) instead. The real agent never matches
+				// matchPIDs NotIn [1] with followForks (testdata/oracle
+				// matchpids-followforks).
+				if userProcess(c.ev) {
+					chain = append(chain, &Process{PID: 1, NSPID: 1})
+				}
+
+				oc.note = "followForks checks the process, its parent and PID 1, the root every user process descends from; other ancestors are not in the event"
 
 				if f.IsNamespacePID && pid(&c.ev.Process) == 0 {
 					oc.observed += " (unknown)"
@@ -433,4 +443,15 @@ func compileBinary(base, field string, f BinaryFilter, i int, parent bool) (*che
 			return oc
 		},
 	}, nil
+}
+
+// userProcess reports whether ev happened in a user process, which descends
+// from PID 1, rather than in a kernel thread or the idle task.
+func userProcess(ev *Event) bool {
+	p := &ev.Process
+	if p.PID == 0 || p.PID == 2 || p.Binary == "" {
+		return false
+	}
+
+	return ev.Parent == nil || ev.Parent.PID != 2
 }

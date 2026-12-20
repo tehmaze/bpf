@@ -21,9 +21,7 @@ import (
 
 // silentKnown lists cases where the evaluator differs from the agent in what
 // it posts, with why. They are checked to still differ, so a fix shows up.
-var silentKnown = map[string]string{
-	"v1.8.0/matchpids-followforks": "matchPIDs followForks NotIn 1: the agent walks the whole process tree, whose root is pid 1, so it never matches; an event carries only its parent (pid 59, /test), so the evaluator matches",
-}
+var silentKnown = map[string]string{}
 
 // silentTally counts the (step, hook, call) triples of a case.
 type silentTally struct {

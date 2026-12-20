@@ -88,13 +88,20 @@ func TestExampleSysWrite(t *testing.T) {
 		return ev
 	}
 
+	kthread := mk("__x64_sys_write", 1, 20, 19)
+	kthread.Process.Binary = ""
+
+	// With followForks, PID 1 is an ancestor of every user process, so
+	// NotIn [1] never matches one: the real agent posts nothing for
+	// write.yaml (testdata/oracle/v1.8.0/write).
 	tests := []struct {
 		name string
 		ev   *Event
 		want bool
 	}{
-		{"x64 stdout", mk("__x64_sys_write", 1, 20, 19), true},
-		{"arm64 stdout", mk("__arm64_sys_write", 1, 20, 19), true},
+		{"x64 stdout", mk("__x64_sys_write", 1, 20, 19), false},
+		{"arm64 stdout", mk("__arm64_sys_write", 1, 20, 19), false},
+		{"kernel thread", kthread, true},
 		{"stderr", mk("__x64_sys_write", 2, 20, 19), false},
 		{"pid 1 in namespace", mk("__x64_sys_write", 1, 1, 0), false},
 		{"child of pid 1", mk("__x64_sys_write", 1, 20, 1), false},

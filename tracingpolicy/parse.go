@@ -11,9 +11,6 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// errNotImplemented marks an API whose implementation has not landed yet.
-var errNotImplemented = errors.New("tracingpolicy: not implemented yet")
-
 // ParseOptions control Parse.
 type ParseOptions struct {
 	// File names the input in diagnostics.

@@ -28,7 +28,8 @@
 //
 // # Releases
 //
-// The Tetragon releases are pinned by tarball digest in releases.txt. A
+// The Tetragon releases are pinned by tarball digest, one per architecture
+// (amd64 and arm64), in releases.txt. A
 // [Fetcher] downloads one into the user cache directory (CacheDir), verifies
 // the digest and unpacks only the tetragon binary and the BPF objects. Nothing
 // from a tarball is committed, because the BPF objects are GPL-2.0. Normal
@@ -47,6 +48,13 @@
 //	    -scenario internal/tetragonvm/testdata/smoke/scenario.yaml \
 //	    -out internal/tetragonvm/testdata/smoke/recorded
 //
-// The guest needs an x86_64 qemu; KVM is used when /dev/kvm is usable, else
-// TCG emulation, which is slower but works.
+// The guest is x86_64 by default and needs qemu-system-x86_64; KVM is used
+// when /dev/kvm is usable, else TCG emulation, which is slower but works.
+// With -arch arm64 ([Config.Arch]) the guest is an arm64 virt machine under
+// qemu-system-aarch64, with the ci-kernels arm64 image and the arm64 Tetragon
+// tarball; it runs natively under HVF on an arm64 Mac and under KVM on an
+// arm64 Linux host. amd64 stays the reference. The arm64 recordings add to
+// it: the smoke run is in testdata/smoke/recorded-arm64, and the oracle cases
+// in tracingpolicy/testdata/oracle-arm64. TETRAGONVM_ARCH=arm64 selects the
+// arm64 guest for the VM test.
 package tetragonvm

@@ -30,15 +30,50 @@ func TestPinnedReleases(t *testing.T) {
 	if _, err := FindRelease("v0.0.1"); err == nil || !strings.Contains(err.Error(), "have") {
 		t.Errorf("unknown release: %v", err)
 	}
+	for _, r := range rs {
+		other := "arm64"
+		if r.Arch == "arm64" {
+			other = "amd64"
+		}
+		o, err := FindReleaseFor(r.Tag, other)
+		if err != nil {
+			t.Errorf("%s is pinned for %s but not for %s: %v", r.Tag, r.Arch, other, err)
+		} else if o.Digest == r.Digest {
+			t.Errorf("%s has the same digest for both architectures", r.Tag)
+		}
+	}
+	a, _ := FindReleaseFor("", "arm64")
+	if a.Tag != DefaultRelease || a.Arch != "arm64" {
+		t.Errorf("default arm64 release = %+v", a)
+	}
+	if _, err := FindReleaseFor("v1.8.0", "riscv64"); err == nil {
+		t.Error("an unpinned architecture was found")
+	}
+}
+
+func TestReleaseURLAndCache(t *testing.T) {
+	good := "sha256:" + strings.Repeat("a", 64)
+	f := &Fetcher{Base: "https://example.test/dl/"}
+	for _, tt := range []struct{ arch, url string }{
+		{"", "https://example.test/dl/v9.9.9/tetragon-v9.9.9-amd64.tar.gz"},
+		{"amd64", "https://example.test/dl/v9.9.9/tetragon-v9.9.9-amd64.tar.gz"},
+		{"arm64", "https://example.test/dl/v9.9.9/tetragon-v9.9.9-arm64.tar.gz"},
+	} {
+		if got := f.URL(Release{Tag: "v9.9.9", Arch: tt.arch, Digest: good}); got != tt.url {
+			t.Errorf("URL(%q) = %s, want %s", tt.arch, got, tt.url)
+		}
+	}
 }
 
 func TestParseReleasesErrors(t *testing.T) {
 	good := "sha256:" + strings.Repeat("a", 64)
 	for name, doc := range map[string]string{
-		"fields":    "v1.0.0\n",
-		"tag":       "1.0 " + good + "\n",
-		"digest":    "v1.0.0 sha256:abc\n",
-		"duplicate": "v1.0.0 " + good + "\nv1.0.0 " + good + "\n",
+		"fields":    "v1.0.0 amd64\n",
+		"no arch":   "v1.0.0 " + good + "\n",
+		"tag":       "1.0 amd64 " + good + "\n",
+		"arch":      "v1.0.0 s390x " + good + "\n",
+		"digest":    "v1.0.0 amd64 sha256:abc\n",
+		"duplicate": "v1.0.0 amd64 " + good + "\nv1.0.0 amd64 " + good + "\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := ParseReleases(doc); err == nil {
@@ -46,8 +81,8 @@ func TestParseReleasesErrors(t *testing.T) {
 			}
 		})
 	}
-	rs, err := ParseReleases("# c\n\nv1.0.0 " + good + " # trailing\n")
-	if err != nil || len(rs) != 1 || rs[0].Tag != "v1.0.0" {
+	rs, err := ParseReleases("# c\n\nv1.0.0 amd64 " + good + " # trailing\nv1.0.0 arm64 " + good + "\n")
+	if err != nil || len(rs) != 2 || rs[0].Tag != "v1.0.0" || rs[1].Arch != "arm64" {
 		t.Errorf("valid doc: %v %v", rs, err)
 	}
 }
@@ -130,6 +165,37 @@ func TestFetch(t *testing.T) {
 	}
 	if hits.Load() != 1 {
 		t.Errorf("%d downloads, want 1", hits.Load())
+	}
+}
+
+func TestFetchARM64(t *testing.T) {
+	body := tarball(t, map[string]string{
+		"r/usr/local/bin/tetragon":         "agent-arm64",
+		"r/usr/local/lib/tetragon/bpf/a.o": "obj",
+	})
+	sum := sha256.Sum256(body)
+	digest := "sha256:" + hex.EncodeToString(sum[:])
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v9.9.9/tetragon-v9.9.9-arm64.tar.gz" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write(body)
+	}))
+	defer srv.Close()
+	f := &Fetcher{Base: srv.URL, Client: srv.Client()}
+	cache := t.TempDir()
+	arm, err := f.Fetch(context.Background(), Release{Tag: "v9.9.9", Arch: "arm64", Digest: digest}, cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(arm.Binary); string(b) != "agent-arm64" {
+		t.Errorf("binary = %q", b)
+	}
+	// The same tag and digest for amd64 is a different cache entry, and a
+	// different URL, which this server does not serve.
+	if _, err := f.Fetch(context.Background(), Release{Tag: "v9.9.9", Arch: "amd64", Digest: digest}, cache); err == nil {
+		t.Error("an amd64 fetch was served from the arm64 cache entry")
 	}
 }
 

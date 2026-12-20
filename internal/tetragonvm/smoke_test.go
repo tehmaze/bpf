@@ -109,8 +109,15 @@ func checkSmoke(t *testing.T, sc *scenario.Scenario, out *scenario.Outcomes, evs
 }
 
 func TestSmokeRecorded(t *testing.T) {
+	for _, dir := range []string{"recorded", "recorded-arm64"} {
+		t.Run(dir, func(t *testing.T) { checkRecordedSmoke(t, dir) })
+	}
+}
+
+func checkRecordedSmoke(t *testing.T, dir string) {
+	t.Helper()
 	_, sc := loadSmoke(t)
-	rec := filepath.Join(smokeDir, "recorded")
+	rec := filepath.Join(smokeDir, dir)
 	rawExport, err := os.ReadFile(filepath.Join(rec, "export.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -160,7 +167,8 @@ func TestSmokeRecorded(t *testing.T) {
 
 // TestRecordSmoke runs the smoke policy in a VM, against the real agent. It
 // fetches the pinned kernel and Tetragon release on first use, so it runs only
-// when TETRAGONVM=1. TETRAGONVM_ACCEL selects kvm or tcg, TETRAGONVM_KERNEL_CACHE
+// when TETRAGONVM=1. TETRAGONVM_ARCH selects the guest architecture (amd64,
+// the default, or arm64), TETRAGONVM_ACCEL selects kvm, hvf or tcg, TETRAGONVM_KERNEL_CACHE
 // and TETRAGONVM_RELEASE_CACHE name existing caches.
 func TestRecordSmoke(t *testing.T) {
 	if os.Getenv("TETRAGONVM") != "1" {
@@ -168,6 +176,7 @@ func TestRecordSmoke(t *testing.T) {
 	}
 	pol, sc := loadSmoke(t)
 	res, err := Run(context.Background(), Config{
+		Arch:         os.Getenv("TETRAGONVM_ARCH"),
 		Kernel:       "6.12",
 		KernelCache:  os.Getenv("TETRAGONVM_KERNEL_CACHE"),
 		ReleaseCache: os.Getenv("TETRAGONVM_RELEASE_CACHE"),
@@ -184,6 +193,6 @@ func TestRecordSmoke(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkSmoke(t, sc, res.Outcomes, res.Export)
-	t.Logf("kernel %s accel %s boot %.1fs agent start %.1fs total %.1fs", res.Meta.KernelRelease, res.Meta.Accel,
+	t.Logf("%s kernel %s accel %s boot %.1fs agent start %.1fs total %.1fs", res.Meta.Arch, res.Meta.KernelRelease, res.Meta.Accel,
 		res.Meta.BootSeconds, res.Meta.AgentStartSeconds, res.Meta.TotalSeconds)
 }

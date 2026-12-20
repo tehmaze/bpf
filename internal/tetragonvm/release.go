@@ -32,7 +32,11 @@ type Release struct {
 	// Tag is the release tag, such as "v1.8.0".
 	Tag string
 
-	// Digest is the sha256 of the amd64 tarball, as "sha256:<hex>".
+	// Arch is the tarball's architecture, a GOARCH value: "amd64" or
+	// "arm64".
+	Arch string
+
+	// Digest is the sha256 of the tarball, as "sha256:<hex>".
 	Digest string
 }
 
@@ -41,8 +45,9 @@ var (
 	digestRE = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 )
 
-// ParseReleases parses the releases.txt format: one "tag digest" per line,
-// with "#" comments and blank lines ignored.
+// ParseReleases parses the releases.txt format: one "tag arch digest" per
+// line, with "#" comments and blank lines ignored. A tag may appear once per
+// architecture.
 func ParseReleases(text string) ([]Release, error) {
 	var rs []Release
 	seen := map[string]bool{}
@@ -54,33 +59,42 @@ func ParseReleases(text string) ([]Release, error) {
 		if len(f) == 0 {
 			continue
 		}
-		if len(f) != 2 {
-			return nil, fmt.Errorf("releases.txt:%d: want \"tag digest\", got %d fields", i+1, len(f))
+		if len(f) != 3 {
+			return nil, fmt.Errorf("releases.txt:%d: want \"tag arch digest\", got %d fields", i+1, len(f))
 		}
-		r := Release{Tag: f[0], Digest: f[1]}
+		r := Release{Tag: f[0], Arch: f[1], Digest: f[2]}
 		switch {
 		case !tagRE.MatchString(r.Tag):
 			return nil, fmt.Errorf("releases.txt:%d: bad tag %q", i+1, r.Tag)
+		case r.Arch != "amd64" && r.Arch != "arm64":
+			return nil, fmt.Errorf("releases.txt:%d: bad architecture %q (want amd64 or arm64)", i+1, r.Arch)
 		case !digestRE.MatchString(r.Digest):
 			return nil, fmt.Errorf("releases.txt:%d: bad digest %q", i+1, r.Digest)
-		case seen[r.Tag]:
-			return nil, fmt.Errorf("releases.txt:%d: duplicate tag %s", i+1, r.Tag)
+		case seen[r.Tag+"/"+r.Arch]:
+			return nil, fmt.Errorf("releases.txt:%d: duplicate %s %s", i+1, r.Tag, r.Arch)
 		}
-		seen[r.Tag] = true
+		seen[r.Tag+"/"+r.Arch] = true
 		rs = append(rs, r)
 	}
 	return rs, nil
 }
 
-// Releases returns the pinned releases compiled into the binary, newest
-// first as listed.
+// Releases returns the pinned releases (one per tag and architecture)
+// compiled into the binary, newest first as listed.
 func Releases() ([]Release, error) { return ParseReleases(releasesTxt) }
 
-// FindRelease returns the pinned release with the given tag; an empty tag
-// means [DefaultRelease].
-func FindRelease(tag string) (Release, error) {
+// FindRelease returns the pinned amd64 release with the given tag; an empty
+// tag means [DefaultRelease].
+func FindRelease(tag string) (Release, error) { return FindReleaseFor(tag, "amd64") }
+
+// FindReleaseFor returns the pinned release with the given tag and
+// architecture ("" means amd64); an empty tag means [DefaultRelease].
+func FindReleaseFor(tag, arch string) (Release, error) {
 	if tag == "" {
 		tag = DefaultRelease
+	}
+	if arch == "" {
+		arch = "amd64"
 	}
 	rs, err := Releases()
 	if err != nil {
@@ -88,12 +102,15 @@ func FindRelease(tag string) (Release, error) {
 	}
 	var have []string
 	for _, r := range rs {
+		if r.Arch != arch {
+			continue
+		}
 		if r.Tag == tag {
 			return r, nil
 		}
 		have = append(have, r.Tag)
 	}
-	return Release{}, fmt.Errorf("no pinned Tetragon release %q (have %s)", tag, strings.Join(have, ", "))
+	return Release{}, fmt.Errorf("no pinned Tetragon release %q for %s (have %s)", tag, arch, strings.Join(have, ", "))
 }
 
 // Install is a fetched release in the cache.
@@ -133,7 +150,12 @@ const okMarker = ".fetched"
 // download is checked against the pinned digest before anything is extracted;
 // only the tetragon binary and the BPF objects are kept.
 func (f *Fetcher) Fetch(ctx context.Context, r Release, cacheDir string) (*Install, error) {
-	dir := filepath.Join(cacheDir, r.Tag+"-"+strings.TrimPrefix(r.Digest, "sha256:")[:12])
+	// amd64 directories keep their original names, so existing caches stay valid.
+	name := r.Tag + "-" + strings.TrimPrefix(r.Digest, "sha256:")[:12]
+	if r.Arch != "" && r.Arch != "amd64" {
+		name = r.Tag + "-" + r.Arch + "-" + strings.TrimPrefix(r.Digest, "sha256:")[:12]
+	}
+	dir := filepath.Join(cacheDir, name)
 	in := &Install{Dir: dir, Binary: filepath.Join(dir, "tetragon"), BPFDir: filepath.Join(dir, "bpf")}
 	if _, err := os.Stat(filepath.Join(dir, okMarker)); err == nil {
 		return in, nil
@@ -171,7 +193,11 @@ func (f *Fetcher) URL(r Release) string {
 	if base == "" {
 		base = DownloadBase
 	}
-	return fmt.Sprintf("%s/%s/tetragon-%s-amd64.tar.gz", strings.TrimSuffix(base, "/"), r.Tag, r.Tag)
+	arch := r.Arch
+	if arch == "" {
+		arch = "amd64"
+	}
+	return fmt.Sprintf("%s/%s/tetragon-%s-%s.tar.gz", strings.TrimSuffix(base, "/"), r.Tag, r.Tag, arch)
 }
 
 func (f *Fetcher) download(ctx context.Context, r Release, dest string) error {

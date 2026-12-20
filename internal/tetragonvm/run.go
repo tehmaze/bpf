@@ -20,7 +20,8 @@ import (
 	"github.com/tehmaze/bpf/internal/vmrun"
 )
 
-// Binaries are the static linux/amd64 programs a run copies into the guest.
+// Binaries are the static linux programs a run copies into the guest, built
+// for the guest architecture.
 type Binaries struct {
 	// Init is the guest PID 1 (cmd/bpf-loadcheck-init).
 	Init string
@@ -39,9 +40,18 @@ const (
 	pkgHelper = "github.com/tehmaze/bpf/internal/tetragonvm/cmd/tvw"
 )
 
-// Build compiles the guest programs into dir. moduleDir is the repository
-// root; empty means the current directory.
+// Build compiles the guest programs for linux/amd64 into dir. moduleDir is
+// the repository root; empty means the current directory.
 func Build(ctx context.Context, moduleDir, dir string) (*Binaries, error) {
+	return BuildFor(ctx, "amd64", moduleDir, dir)
+}
+
+// BuildFor compiles the guest programs for linux and the GOARCH value arch
+// ("" means amd64) into dir.
+func BuildFor(ctx context.Context, arch, moduleDir, dir string) (*Binaries, error) {
+	if arch == "" {
+		arch = "amd64"
+	}
 	b := &Binaries{
 		Init:   filepath.Join(dir, "bpf-loadcheck-init"),
 		Driver: filepath.Join(dir, "tetragonvm-guest"),
@@ -50,7 +60,7 @@ func Build(ctx context.Context, moduleDir, dir string) (*Binaries, error) {
 	for _, p := range []struct{ out, pkg string }{{b.Init, pkgInit}, {b.Driver, pkgDriver}, {b.Helper, pkgHelper}} {
 		cmd := exec.CommandContext(ctx, "go", "build", "-trimpath", "-o", p.out, p.pkg)
 		cmd.Dir = moduleDir
-		cmd.Env = append(os.Environ(), "GOOS=linux", "GOARCH=amd64", "CGO_ENABLED=0")
+		cmd.Env = append(os.Environ(), "GOOS=linux", "GOARCH="+arch, "CGO_ENABLED=0")
 		if out, err := cmd.CombinedOutput(); err != nil {
 			return nil, fmt.Errorf("go build %s: %w\n%s", p.pkg, err, out)
 		}
@@ -60,11 +70,17 @@ func Build(ctx context.Context, moduleDir, dir string) (*Binaries, error) {
 
 // Config describes one recorded run.
 type Config struct {
+	// Arch is the guest architecture, a GOARCH value: "amd64" (the default
+	// when empty) or "arm64". It selects the kernel image, the Tetragon
+	// tarball and the architecture the guest programs are built for.
+	Arch string
+
 	// Kernel is the pinned kernel series from vmrun's kernels.txt, such as
 	// "6.12". Ignored if KernelImage is set.
 	Kernel string
 
-	// KernelImage is the path of a bzImage to boot instead of a pinned one.
+	// KernelImage is the path of a kernel image to boot instead of a pinned
+	// one: a bzImage for amd64, an uncompressed Image for arm64.
 	KernelImage string
 
 	// KernelCache is where pinned kernels are kept; empty means
@@ -103,7 +119,8 @@ type Config struct {
 	// minutes.
 	Timeout time.Duration
 
-	// Accel is "auto", "kvm" or "tcg".
+	// Accel is "auto", "kvm", "hvf" (arm64 guests on an arm64 Mac) or
+	// "tcg".
 	Accel string
 
 	// Memory is the guest RAM; empty means 3G (the initramfs alone holds
@@ -113,7 +130,8 @@ type Config struct {
 	// CPUs is the guest CPU count; zero means 2.
 	CPUs int
 
-	// QEMU is the qemu binary; empty means look it up in PATH.
+	// QEMU is the qemu binary; empty means qemu-system-x86_64 or
+	// qemu-system-aarch64 from PATH, by Arch.
 	QEMU string
 
 	// Console, if set, receives the guest console live.
@@ -146,6 +164,9 @@ type Result struct {
 
 // Meta describes how a run was made.
 type Meta struct {
+	// Arch is the guest architecture, "amd64" or "arm64".
+	Arch string `json:"arch"`
+
 	// Release is the Tetragon tag.
 	Release string `json:"release"`
 
@@ -198,7 +219,14 @@ func Run(ctx context.Context, c Config) (*Result, error) {
 	if err := c.Scenario.Validate(); err != nil {
 		return nil, err
 	}
-	rel, err := FindRelease(c.Release)
+	if c.Arch != "" && c.Arch != "amd64" && c.Arch != "arm64" {
+		return nil, fmt.Errorf("tetragonvm: unknown architecture %q (want amd64 or arm64)", c.Arch)
+	}
+	arch := c.Arch
+	if arch == "" {
+		arch = "amd64"
+	}
+	rel, err := FindReleaseFor(c.Release, arch)
 	if err != nil {
 		return nil, err
 	}
@@ -214,10 +242,10 @@ func Run(ctx context.Context, c Config) (*Result, error) {
 			return nil, err
 		}
 	}
-	meta := Meta{Release: rel.Tag, ReleaseDigest: rel.Digest}
+	meta := Meta{Arch: arch, Release: rel.Tag, ReleaseDigest: rel.Digest}
 	vmlinuz := c.KernelImage
 	if vmlinuz == "" {
-		if vmlinuz, err = c.fetchKernel(ctx, &meta); err != nil {
+		if vmlinuz, err = c.fetchKernel(ctx, arch, &meta); err != nil {
 			return nil, err
 		}
 	}
@@ -229,7 +257,7 @@ func Run(ctx context.Context, c Config) (*Result, error) {
 	defer func() { _ = os.RemoveAll(stage) }()
 	bins := c.Binaries
 	if bins == nil {
-		if bins, err = Build(ctx, c.ModuleDir, filepath.Join(stage, "bin")); err != nil {
+		if bins, err = BuildFor(ctx, arch, c.ModuleDir, filepath.Join(stage, "bin")); err != nil {
 			return nil, err
 		}
 	}
@@ -252,6 +280,7 @@ func Run(ctx context.Context, c Config) (*Result, error) {
 		live = io.MultiWriter(&console, c.Console)
 	}
 	out, err := vmrun.Run(ctx, vmrun.Config{
+		Arch:       arch,
 		QEMU:       c.QEMU,
 		Kernel:     vmlinuz,
 		InitBinary: bins.Init,
@@ -305,7 +334,7 @@ func Run(ctx context.Context, c Config) (*Result, error) {
 	return res, nil
 }
 
-func (c Config) fetchKernel(ctx context.Context, meta *Meta) (string, error) {
+func (c Config) fetchKernel(ctx context.Context, arch string, meta *Meta) (string, error) {
 	ks, err := vmrun.Kernels()
 	if err != nil {
 		return "", err
@@ -327,7 +356,7 @@ func (c Config) fetchKernel(ctx context.Context, meta *Meta) (string, error) {
 		}
 		cache = filepath.Join(base, "bpf", "vmrun")
 	}
-	return vmrun.NewRegistry().FetchKernel(ctx, k, "amd64", cache)
+	return vmrun.NewRegistry().FetchKernel(ctx, k, arch, cache)
 }
 
 // stage lays out the guest files under root and returns the initramfs mounts.

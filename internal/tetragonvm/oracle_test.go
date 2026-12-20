@@ -13,10 +13,14 @@ import (
 	"github.com/tehmaze/bpf/internal/tetragonvm/scenario"
 )
 
-const oracleDir = "../../tracingpolicy/testdata/oracle"
+// oracleDirs are the corpora: the amd64 reference set and the arm64 one.
+var oracleDirs = []string{
+	"../../tracingpolicy/testdata/oracle",
+	"../../tracingpolicy/testdata/oracle-arm64",
+}
 
-// oracleCases lists the case directories <release>/<case> of the corpus.
-func oracleCases(t *testing.T) []string {
+// oracleCases lists the case directories <release>/<case> of one corpus.
+func oracleCases(t *testing.T, oracleDir string) []string {
 	t.Helper()
 	dirs, err := filepath.Glob(filepath.Join(oracleDir, "v*", "*", "scenario.yaml"))
 	if err != nil {
@@ -30,22 +34,25 @@ func oracleCases(t *testing.T) []string {
 }
 
 func TestOracleCorpus(t *testing.T) {
-	cases := oracleCases(t)
-	if len(cases) == 0 {
-		t.Skip("no oracle corpus")
-	}
-	readme, err := os.ReadFile(filepath.Join(oracleDir, "README.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, dir := range cases {
-		name := filepath.Base(filepath.Dir(dir)) + "/" + filepath.Base(dir)
-		t.Run(name, func(t *testing.T) {
-			checkOracleCase(t, dir)
-			if !strings.Contains(string(readme), "`"+filepath.Base(dir)+"`") {
-				t.Errorf("README.md does not list %s", filepath.Base(dir))
-			}
-		})
+	for _, oracleDir := range oracleDirs {
+		cases := oracleCases(t, oracleDir)
+		if len(cases) == 0 {
+			t.Logf("no cases in %s", oracleDir)
+			continue
+		}
+		readme, err := os.ReadFile(filepath.Join(oracleDir, "README.md"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, dir := range cases {
+			name := filepath.Base(oracleDir) + "/" + filepath.Base(filepath.Dir(dir)) + "/" + filepath.Base(dir)
+			t.Run(name, func(t *testing.T) {
+				checkOracleCase(t, dir)
+				if !strings.Contains(string(readme), "`"+filepath.Base(dir)+"`") {
+					t.Errorf("README.md does not list %s", filepath.Base(dir))
+				}
+			})
+		}
 	}
 }
 

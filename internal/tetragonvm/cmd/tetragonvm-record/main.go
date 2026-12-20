@@ -45,16 +45,17 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	policy := fs.String("policy", "", "TracingPolicy YAML file")
 	scen := fs.String("scenario", "", "scenario YAML file")
 	out := fs.String("out", "", "output directory")
+	arch := fs.String("arch", "amd64", "guest architecture: amd64 or arm64")
 	kernel := fs.String("kernel", "6.12", "pinned kernel series")
-	kernelImage := fs.String("kernel-image", "", "boot this bzImage instead of a pinned kernel")
+	kernelImage := fs.String("kernel-image", "", "boot this kernel image instead of a pinned kernel")
 	kernelCache := fs.String("kernel-cache", "", "kernel cache directory (default <user cache>/bpf/vmrun)")
 	release := fs.String("release", tetragonvm.DefaultRelease, "Tetragon release tag")
 	releaseCache := fs.String("release-cache", "", "Tetragon cache directory (default <user cache>/bpf/tetragon)")
-	accel := fs.String("accel", "auto", "auto, kvm or tcg")
+	accel := fs.String("accel", "auto", "auto, kvm, hvf (arm64 guest on an arm64 Mac) or tcg")
 	timeout := fs.Duration("timeout", 10*time.Minute, "bound for the whole VM run, boot included")
 	mem := fs.String("mem", "", "guest memory (default 3G)")
 	cpus := fs.Int("cpus", 0, "guest CPUs (default 2)")
-	qemu := fs.String("qemu", "", "qemu-system-x86_64 binary")
+	qemu := fs.String("qemu", "", "qemu binary (default qemu-system-x86_64, or qemu-system-aarch64 for -arch arm64)")
 	logLevel := fs.String("agent-log-level", "info", "agent --log-level")
 	help := fs.Bool("agent-help", false, "also record tetragon --help")
 	var extra listFlag
@@ -81,6 +82,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return fail(stderr, err)
 	}
 	cfg := tetragonvm.Config{
+		Arch:   *arch,
 		Kernel: *kernel, KernelImage: *kernelImage, KernelCache: *kernelCache,
 		Release: *release, ReleaseCache: *releaseCache,
 		Policy: pol, Scenario: sc,
@@ -107,8 +109,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return fail(stderr, err)
 	}
 	m := res.Meta
-	_, _ = fmt.Fprintf(stdout, "kernel %s (%s), accel %s, boot %.1fs, agent start %.1fs, total %.1fs, %d events\n",
-		m.KernelRelease, m.KernelTag, m.Accel, m.BootSeconds, m.AgentStartSeconds, m.TotalSeconds, len(res.Export))
+	_, _ = fmt.Fprintf(stdout, "%s kernel %s (%s), accel %s, boot %.1fs, agent start %.1fs, total %.1fs, %d events\n",
+		m.Arch, m.KernelRelease, m.KernelTag, m.Accel, m.BootSeconds, m.AgentStartSeconds, m.TotalSeconds, len(res.Export))
 	for _, s := range res.Outcomes.Steps {
 		r := "no report"
 		if s.Result != nil {

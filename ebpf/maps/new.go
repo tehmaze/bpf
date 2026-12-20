@@ -1,0 +1,136 @@
+package maps
+
+import (
+	"errors"
+	"fmt"
+	"runtime"
+)
+
+// Spec describes a map to create with [New], with the fields of the
+// kernel's BPF_MAP_CREATE.
+type Spec struct {
+	// Type is the map type.
+	Type Type
+
+	// KeySize, ValueSize and MaxEntries are the sizes the kernel checks.
+	KeySize, ValueSize, MaxEntries uint32
+
+	// Flags are the BPF_F_* map flags, such as [LPMNoPrealloc] or
+	// [FlagNoCommonLRU].
+	Flags uint32
+
+	// MapExtra is map_extra: the number of hash functions of a Bloom
+	// filter.
+	MapExtra uint64
+
+	// CPUs is the CPU count of the per-CPU maps and of the LRU maps; zero
+	// means [runtime.NumCPU].
+	CPUs int
+}
+
+// Errors returned by [New].
+var (
+	// ErrInvalidSpec reports sizes or flags that the kernel refuses for the
+	// map type at creation (EINVAL).
+	ErrInvalidSpec = errors.New("maps: invalid map spec")
+
+	// ErrUnsupportedType reports a map type that this package does not
+	// implement.
+	ErrUnsupportedType = errors.New("maps: map type not implemented")
+)
+
+// maxMapBytes bounds the memory that New allocates up front for an array.
+const maxMapBytes = 1 << 31
+
+// New creates a map from a spec, checking the sizes the way BPF_MAP_CREATE
+// does: an error wrapping [ErrInvalidSpec] where the kernel answers EINVAL,
+// and [ErrUnsupportedType] for the types that have no implementation here
+// (maps of maps, socket and device maps, storage maps, arenas, jump tables).
+// Unlike the constructors, New never panics.
+func New(s Spec) (Map, error) {
+	cpus := s.CPUs
+	if cpus <= 0 {
+		cpus = runtime.NumCPU()
+	}
+	bad := func(why string) (Map, error) {
+		return nil, fmt.Errorf("%w: %v: %s (key %d, value %d, max entries %d, flags %#x)",
+			ErrInvalidSpec, s.Type, why, s.KeySize, s.ValueSize, s.MaxEntries, s.Flags)
+	}
+	fixed := func(key, value uint32) bool { return s.KeySize == key && s.ValueSize == value }
+	switch s.Type {
+	case TypeHash, TypePerCPUHash, TypeLRUHash, TypeLRUPerCPUHash:
+		if s.KeySize == 0 || s.ValueSize == 0 || s.MaxEntries == 0 {
+			return bad("key size, value size and max entries must be non-zero")
+		}
+		switch s.Type {
+		case TypeHash:
+			return NewHash(s.KeySize, s.ValueSize, s.MaxEntries), nil
+		case TypePerCPUHash:
+			return NewPerCPUHash(s.KeySize, s.ValueSize, s.MaxEntries, cpus), nil
+		case TypeLRUHash:
+			return NewLRUHash(s.KeySize, s.ValueSize, s.MaxEntries, s.Flags, cpus), nil
+		default:
+			return NewLRUPerCPUHash(s.KeySize, s.ValueSize, s.MaxEntries, s.Flags, cpus), nil
+		}
+	case TypeArray, TypePerCPUArray:
+		if s.KeySize != 4 || s.ValueSize == 0 || s.MaxEntries == 0 {
+			return bad("key size must be 4, value size and max entries non-zero")
+		}
+		n := uint64(s.MaxEntries) * uint64((s.ValueSize+7)&^7)
+		if s.Type == TypePerCPUArray {
+			n *= uint64(cpus)
+		}
+		if n > maxMapBytes {
+			return bad("too large")
+		}
+		if s.Type == TypeArray {
+			return NewArray(s.ValueSize, s.MaxEntries), nil
+		}
+		return NewPerCPUArray(s.ValueSize, s.MaxEntries, cpus), nil
+	case TypeProgArray:
+		if !fixed(4, 4) || s.MaxEntries == 0 {
+			return bad("key and value size must be 4, max entries non-zero")
+		}
+		return NewProgArray(s.MaxEntries), nil
+	case TypePerfEventArray:
+		if !fixed(4, 4) || s.MaxEntries == 0 {
+			return bad("key and value size must be 4, max entries non-zero")
+		}
+		return NewPerfEventArray(s.MaxEntries), nil
+	case TypeLPMTrie:
+		if s.KeySize < 5 || s.KeySize > 260 || s.ValueSize == 0 || s.MaxEntries == 0 {
+			return bad("key size must be 5 to 260, value size and max entries non-zero")
+		}
+		if s.Flags&LPMNoPrealloc == 0 {
+			return bad("an LPM trie needs BPF_F_NO_PREALLOC")
+		}
+		return NewLPMTrie(s.KeySize, s.ValueSize, s.MaxEntries), nil
+	case TypeQueue, TypeStack:
+		if s.KeySize != 0 || s.ValueSize == 0 || s.MaxEntries == 0 {
+			return bad("key size must be 0, value size and max entries non-zero")
+		}
+		if s.Type == TypeQueue {
+			return NewQueue(s.ValueSize, s.MaxEntries), nil
+		}
+		return NewStack(s.ValueSize, s.MaxEntries), nil
+	case TypeBloomFilter:
+		if s.KeySize != 0 || s.ValueSize == 0 || s.MaxEntries == 0 {
+			return bad("key size must be 0, value size and max entries non-zero")
+		}
+		m, err := NewBloomFilter(s.ValueSize, s.MaxEntries, s.MapExtra)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrInvalidSpec, err)
+		}
+		return m, nil
+	case TypeRingBuf:
+		if s.KeySize != 0 || s.ValueSize != 0 {
+			return bad("key and value size must be 0")
+		}
+		m, err := NewRingBuf(s.MaxEntries)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrInvalidSpec, err)
+		}
+		return m, nil
+	}
+	return nil, fmt.Errorf("%w: %v", ErrUnsupportedType, s.Type)
+}

@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/tehmaze/bpf/tracingpolicy"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files of testdata/golden")
@@ -234,9 +236,9 @@ func TestExportAction(t *testing.T) {
 	}
 
 	for in, want := range tests {
-		got, ok := exportAction(in)
+		got, ok := tracingpolicy.ExportAction(in)
 		if string(got) != want || ok != (want != "") {
-			t.Errorf("exportAction(%q) = %q, %t; want %q", in, got, ok, want)
+			t.Errorf("ExportAction(%q) = %q, %t; want %q", in, got, ok, want)
 		}
 	}
 }

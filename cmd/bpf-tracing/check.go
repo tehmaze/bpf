@@ -259,7 +259,7 @@ func fixtureDifferences(o *tracingpolicy.Observed, v *tracingpolicy.Verdict) []s
 func exportDifferences(o *tracingpolicy.Observed, v *tracingpolicy.Verdict) []string {
 	var d []string
 
-	if want, ok := exportAction(o.Action); ok {
+	if want, ok := tracingpolicy.ExportAction(o.Action); ok {
 		got := v.Action
 		if got == "" && v.Posted {
 			got = tracingpolicy.ActionPost
@@ -307,29 +307,4 @@ func actionNames(as []tracingpolicy.Action) []tracingpolicy.ActionName {
 	}
 
 	return out
-}
-
-var knownActions = []tracingpolicy.ActionName{
-	tracingpolicy.ActionPost, tracingpolicy.ActionNoPost, tracingpolicy.ActionSigkill,
-	tracingpolicy.ActionSignal, tracingpolicy.ActionOverride, tracingpolicy.ActionGetURL,
-	tracingpolicy.ActionDNSLookup, tracingpolicy.ActionTrackSock, tracingpolicy.ActionUntrackSock,
-	tracingpolicy.ActionNotifyEnforcer, tracingpolicy.ActionCleanupEnforcerNotification,
-	tracingpolicy.ActionSet, tracingpolicy.ActionUpdateState, tracingpolicy.ActionFollowFd,
-	tracingpolicy.ActionUnfollowFd, tracingpolicy.ActionCopyFd,
-}
-
-// exportAction maps an exported enum name, such as KPROBE_ACTION_SIGKILL or
-// TRACEPOINT_ACTION_POST, to the action. It reports false for a name that no
-// action has, such as KPROBE_ACTION_UNKNOWN or no name at all.
-func exportAction(s string) (tracingpolicy.ActionName, bool) {
-	s = strings.TrimPrefix(strings.TrimPrefix(s, "KPROBE_ACTION_"), "TRACEPOINT_ACTION_")
-	s = strings.ReplaceAll(strings.ToUpper(s), "_", "")
-
-	for _, a := range knownActions {
-		if strings.ToUpper(string(a)) == s {
-			return a, true
-		}
-	}
-
-	return "", false
 }

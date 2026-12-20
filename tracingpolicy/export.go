@@ -240,7 +240,7 @@ func buildEvent(set *EventSet, kind EventKind, w *wireEvent, pos Pos) (*Event, e
 		Tags:         w.Tags,
 	}
 
-	if a, ok := actionFromExport(w.Action); ok {
+	if a, ok := ExportAction(w.Action); ok {
 		ev.Observed.Actions = []ActionName{a}
 	}
 
@@ -312,10 +312,11 @@ func linkAncestry(set *EventSet, ev *Event, w *wireEvent) {
 	}
 }
 
-// actionFromExport maps an exported KprobeAction name such as
-// "KPROBE_ACTION_UPDATE_STATE" to the canonical action name.
-func actionFromExport(s string) (ActionName, bool) {
-	s = strings.TrimPrefix(s, "KPROBE_ACTION_")
+// ExportAction maps an action name of Tetragon's export, such as
+// KPROBE_ACTION_SIGKILL or TRACEPOINT_ACTION_POST, to the action. It reports
+// false for a name that no action has, such as KPROBE_ACTION_UNKNOWN.
+func ExportAction(s string) (ActionName, bool) {
+	s = strings.TrimPrefix(strings.TrimPrefix(s, "KPROBE_ACTION_"), "TRACEPOINT_ACTION_")
 
 	switch s {
 	case "POST":

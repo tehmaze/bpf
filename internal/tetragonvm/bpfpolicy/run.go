@@ -47,8 +47,9 @@ func (o *Outcome) Killed() bool {
 }
 
 // Run enters the hooked function with call, as the kprobe would: it puts the
-// process in the execve map, builds the task and the arguments, and runs the
-// entry program with the tail calls it makes.
+// process in the execve map (unless the call continues an earlier one), builds
+// the task and the arguments, and runs the entry program with the tail calls
+// it makes.
 func (m *Machine) Run(c Call) (*Outcome, error) {
 	w, err := m.newWorld()
 	if err != nil {
@@ -83,8 +84,10 @@ func (m *Machine) Run(c Call) (*Outcome, error) {
 	if err := m.setupTask(w, obj, c.Process); err != nil {
 		return nil, err
 	}
-	if err := m.execve(c.Process); err != nil {
-		return nil, err
+	if !c.Continue {
+		if err := m.execve(c.Process); err != nil {
+			return nil, err
+		}
 	}
 
 	vals := make([]uint64, len(c.Args))

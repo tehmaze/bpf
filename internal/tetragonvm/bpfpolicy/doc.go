@@ -19,6 +19,12 @@
 // cookie, while the matchBinaries maps are keyed by selector index only, so
 // the last hook that has one for an index decides it for all hooks.
 //
+// The programs keep the baseline of matchNamespaceChanges and
+// matchCapabilityChanges in the execve map entry of the process and move it
+// after a call that posts. [Call.Continue] runs a later call of a process on
+// the entry the earlier calls left, so that a sequence of calls can be
+// compared with an evaluator session.
+//
 // Only what a policy needs is modelled so far: kprobes on a function or a
 // system call whose arguments are int, string, file or path values; matchArgs
 // with the Equal, NotEqual, Prefix, Postfix, GreaterThan, LessThan and Mask

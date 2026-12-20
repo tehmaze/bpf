@@ -93,6 +93,13 @@ type Call struct {
 	// Hook is the index of the hook the function is attached for, which a
 	// kprobe-multi program gets as its attach cookie; 0 without it.
 	Hook uint32
+
+	// Continue says that the process made an earlier call on this machine
+	// and that call is not the first of its step: its entry in the execve
+	// map stays as the programs left it, with the baseline of the changes
+	// filters they moved. Process.ExecNamespaces and ExecCaps then play no
+	// part, only the state of the task at the call does.
+	Continue bool
 }
 
 // world builds the kernel and user memory of one call.

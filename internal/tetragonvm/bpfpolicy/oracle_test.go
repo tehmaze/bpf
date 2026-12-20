@@ -54,6 +54,10 @@ var oracleCases = []struct {
 	name        string
 	skip        string
 	unsupported bool
+
+	// replay says that the case is a sequence of calls of one process per
+	// step, which the machine takes in order.
+	replay bool
 }{
 	{name: "filename_monitoring-adapted", skip: "return probes (matchReturnArgs and return values) are not modelled", unsupported: true},
 	{name: "filename_monitoring_filtered-adapted", skip: "return probes (matchReturnArgs and return values) are not modelled", unsupported: true},
@@ -73,9 +77,9 @@ var oracleCases = []struct {
 	{name: "matchbinaries-prefix"},
 	{name: "matchcapabilities"},
 	{name: "matchcapabilitychanges"},
-	{name: "matchcapabilitychanges-reset", skip: "stateful case: the baseline moves between steps, which the machine does not replay", unsupported: false},
+	{name: "matchcapabilitychanges-reset", replay: true},
 	{name: "matchnamespacechanges"},
-	{name: "matchnamespacechanges-reset", skip: "stateful case: the baseline moves between steps, which the machine does not replay", unsupported: false},
+	{name: "matchnamespacechanges-reset", replay: true},
 	{name: "matchnamespaces"},
 	{name: "matchpids"},
 	{name: "matchpids-followforks"},
@@ -132,7 +136,11 @@ func TestBPFOracle(t *testing.T) {
 				}
 				t.Skip(c.skip)
 			}
-			n, p := oracleCase(t, dir)
+			oracle := oracleCase
+			if c.replay {
+				oracle = oracleReplay
+			}
+			n, p := oracle(t, dir)
 			covered++
 			agree += n
 			t.Logf("%d calls agree, %d of them posted", n, p)
@@ -179,18 +187,16 @@ func agentArg(t *testing.T, dir, flag string) bool {
 	return false
 }
 
-// oracleCase runs the calls of a case through the programs of every hook and
-// compares each outcome with the verdict of the evaluator for that hook. It
-// returns the number of (call, hook) pairs that agree.
-func oracleCase(t *testing.T, dir string) (agree, posted int) {
+// policyMachines loads the hooks of a policy into machines, one per hook
+// and indexed like them. Every hook has its own program and maps when the
+// agent runs without kprobe multi. With it, one program set serves all hooks,
+// so the machines of the hooks are one: the hooks find their configuration by
+// index and share the filter maps.
+func policyMachines(t *testing.T, dir string, pol *tracingpolicy.Policy) (machines []*Machine, multi bool) {
 	t.Helper()
-	pol := parse(t, dir)
 	hooks := pol.Hooks()
-	// Every hook has its own program and maps when the agent runs without
-	// kprobe multi. With it, one program set serves all hooks: the hooks
-	// find their configuration by index and share the filter maps.
-	multi := !agentArg(t, dir, "--disable-kprobe-multi")
-	machines := make([]*Machine, len(hooks))
+	multi = !agentArg(t, dir, "--disable-kprobe-multi")
+	machines = make([]*Machine, len(hooks))
 	if multi {
 		machines[0] = machineFor(t, multiName, len(hooks))
 		for i := range machines {
@@ -213,6 +219,17 @@ func oracleCase(t *testing.T, dir string) (agree, posted int) {
 			t.Fatalf("hook %d: %v", i, err)
 		}
 	}
+	return machines, multi
+}
+
+// oracleCase runs the calls of a case through the programs of every hook and
+// compares each outcome with the verdict of the evaluator for that hook. It
+// returns the number of (call, hook) pairs that agree.
+func oracleCase(t *testing.T, dir string) (agree, posted int) {
+	t.Helper()
+	pol := parse(t, dir)
+	hooks := pol.Hooks()
+	machines, multi := policyMachines(t, dir, pol)
 	ev, err := tracingpolicy.NewEvaluatorOptions(pol, tracingpolicy.EvalOptions{NoKprobeMulti: !multi})
 	if err != nil {
 		t.Fatal(err)

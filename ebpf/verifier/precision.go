@@ -1,6 +1,9 @@
 package verifier
 
-import "github.com/tehmaze/bpf"
+import (
+	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf"
+)
 
 // since reports whether the target kernel has the behaviour that Linux
 // introduced in release major.minor. A set without a kernel version is the
@@ -39,3 +42,26 @@ func (c *config) linksSubregCopies() bool { return c.since(6, 6) }
 // infersNotNull reports whether a comparison of a maybe-null pointer with a
 // non-null one tells the null check of the first (Linux 6.6 on).
 func (c *config) infersNotNull() bool { return c.since(6, 6) }
+
+// stackOpts returns the stack behaviours of the target kernel.
+func (w *walker) stackOpts() stackOpts {
+	return stackOpts{
+		constSpill:  w.c.since(5, 10),
+		narrowSpill: w.c.since(6, 6),
+		wideFill:    w.c.since(6, 12),
+	}
+}
+
+// assignSpillID gives a scalar that a store spills to the stack an ID, so
+// that the stack copy and the register are narrowed together (Linux 6.12
+// on).
+func (w *walker) assignSpillID(st *verifierState, in *ebpf.Instruction) {
+	f := st.cur()
+	if !w.c.since(6, 12) || f.Regs[in.Dst].Type != PtrToStack {
+		return
+	}
+	r := &f.Regs[in.Src]
+	if r.Type == Scalar && r.ID == 0 && !isKnown(r) {
+		r.ID = w.newID()
+	}
+}

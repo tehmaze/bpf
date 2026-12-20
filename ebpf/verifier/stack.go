@@ -3,6 +3,9 @@ package verifier
 import (
 	"fmt"
 	"math/bits"
+
+	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/verifier/internal/scalar"
 )
 
 // slotSize is the size of one stack slot, the unit of a register spill.
@@ -40,9 +43,25 @@ const (
 type stackState struct {
 	kinds  []byteKind
 	spills []*regState // per slot, set while the slot is spilled
+	sizes  []uint8     // per slot, the bytes the spill covers, from the lowest address
 	limit  int
 	strict bool
 	deep   int // deepest byte touched, as a positive distance from fp
+	opts   stackOpts
+}
+
+// stackOpts are the behaviours that depend on the target kernel.
+type stackOpts struct {
+	// constSpill keeps a constant written by a 1, 2 or 4 byte store.
+	constSpill bool
+
+	// narrowSpill keeps any scalar written by a 1, 2 or 4 byte store, and
+	// the ID it has.
+	narrowSpill bool
+
+	// wideFill lets a read that is narrower than a spill return the low part
+	// of the spilled value.
+	wideFill bool
 }
 
 // newStack returns an empty stack of limit bytes, rounded up to a slot.
@@ -51,6 +70,7 @@ func newStack(limit int, strict bool) stackState {
 	return stackState{
 		kinds:  make([]byteKind, limit),
 		spills: make([]*regState, limit/slotSize),
+		sizes:  make([]uint8, limit/slotSize),
 		limit:  limit,
 		strict: strict,
 	}
@@ -62,6 +82,7 @@ func (s stackState) clone() stackState {
 	c := s
 	c.kinds = append([]byteKind(nil), s.kinds...)
 	c.spills = append([]*regState(nil), s.spills...)
+	c.sizes = append([]uint8(nil), s.sizes...)
 	return c
 }
 
@@ -106,7 +127,9 @@ func (s *stackState) byteZeroKnown(idx int) bool {
 			return false
 		}
 		v, ok := r.Var.IsConst()
-		return ok && (v>>(8*uint(idx%slotSize)))&0xff == 0
+		// Byte j of the value, least significant first, is at the lowest
+		// address of the slot plus j, which is index 7-j.
+		return ok && (v>>(8*uint(slotSize-1-idx%slotSize)))&0xff == 0
 	}
 	return false
 }
@@ -118,6 +141,9 @@ func (s *stackState) demote(slot int) {
 	}
 	base := slot * slotSize
 	for i := base; i < base+slotSize; i++ {
+		if s.kinds[i] != byteSpill {
+			continue
+		}
 		if s.byteZeroKnown(i) {
 			s.kinds[i] = byteZero
 		} else {
@@ -125,6 +151,7 @@ func (s *stackState) demote(slot int) {
 		}
 	}
 	s.spills[slot] = nil
+	s.sizes[slot] = 0
 }
 
 // write stores val of size bytes at off, on behalf of register reg. zero
@@ -148,8 +175,20 @@ func (s *stackState) write(reg, off, size int, val regState, zero bool) error {
 		slot := s.slotOf(off)
 		r := val
 		s.spills[slot] = &r
+		s.sizes[slot] = slotSize
 		base := slot * slotSize
 		for i := base; i < base+slotSize; i++ {
+			s.kinds[i] = byteSpill
+		}
+		return nil
+	}
+	if !zero && val.Type == Scalar && off%slotSize == 0 && size < slotSize && s.narrowAllowed(&val) {
+		slot := s.slotOf(off)
+		r := narrowSpilled(val, size)
+		s.spills[slot] = &r
+		s.sizes[slot] = uint8(size)
+		base := slot * slotSize
+		for i := base + slotSize - size; i < base+slotSize; i++ {
 			s.kinds[i] = byteSpill
 		}
 		return nil
@@ -162,6 +201,27 @@ func (s *stackState) write(reg, off, size int, val regState, zero bool) error {
 		s.kinds[-a-1] = k
 	}
 	return nil
+}
+
+// narrowAllowed reports whether a 1, 2 or 4 byte write of the scalar v is
+// kept as a spill.
+func (s *stackState) narrowAllowed(v *regState) bool {
+	if s.opts.narrowSpill {
+		return true
+	}
+	_, ok := v.Var.IsConst()
+	return s.opts.constSpill && ok
+}
+
+// narrowSpilled is the register that a write of its low size bytes leaves in
+// a slot: the value zero-extended from size bytes. It keeps the ID of v when
+// that loses nothing.
+func narrowSpilled(v regState, size int) regState {
+	mask := uint64(1)<<(8*uint(size)) - 1
+	if v.Var.UMax <= mask {
+		return v
+	}
+	return regState{Type: Scalar, Var: scalar.ALU(ebpf.ALUAnd, v.Var, scalar.Const(mask), true)}
 }
 
 // read loads size bytes at off on behalf of register reg.
@@ -178,9 +238,15 @@ func (s *stackState) read(reg, off, size int) (regState, error) {
 	if err := s.check(reg, off, size, false); err != nil {
 		return regState{}, err
 	}
-	if size == slotSize && off%slotSize == 0 {
-		if r := s.spills[s.slotOf(off)]; r != nil {
-			return *r, nil
+	if off%slotSize == 0 {
+		slot := s.slotOf(off)
+		if r := s.spills[slot]; r != nil {
+			switch m := int(s.sizes[slot]); {
+			case size == m:
+				return *r, nil
+			case size < m && s.opts.wideFill && r.Type == Scalar:
+				return narrowSpilled(*r, size), nil
+			}
 		}
 	}
 	allZero := true
@@ -204,8 +270,8 @@ func (s *stackState) read(reg, off, size int) (regState, error) {
 		return constScalar(0), nil
 	}
 	first, last := s.slotOf(off), s.slotOf(off+size-1)
-	if first == last && s.spills[first] != nil {
-		if v, ok := s.spills[first].Var.IsConst(); ok {
+	if first == last && s.spills[first] != nil && off+size-(-(first+1)*slotSize) <= int(s.sizes[first]) {
+		if v, ok := s.spills[first].Var.IsConst(); ok && s.opts.wideFill {
 			shift := uint(off + (first+1)*slotSize)
 			v >>= 8 * shift
 			if size < slotSize {
@@ -227,10 +293,9 @@ func (old *stackState) covers(cur *stackState, ids map[uint32]uint32) bool {
 	for slot, or := range old.spills {
 		if or != nil {
 			cr := cur.spills[slot]
-			if cr == nil || !regCovers(or, cr, ids) {
+			if cr == nil || cur.sizes[slot] != old.sizes[slot] || !regCovers(or, cr, ids) {
 				return false
 			}
-			continue
 		}
 		base := slot * slotSize
 		for i := base; i < base+slotSize; i++ {

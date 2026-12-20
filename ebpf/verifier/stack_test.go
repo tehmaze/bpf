@@ -54,6 +54,7 @@ func TestStackSpillFill(t *testing.T) {
 
 func TestStackNarrowRead(t *testing.T) {
 	s := newStack(64, false)
+	s.opts = stackOpts{wideFill: true}
 	if err := s.write(10, -8, 8, constScalar(0x1122334455667788), false); err != nil {
 		t.Fatal(err)
 	}
@@ -307,5 +308,56 @@ func TestStackCloneIndependent(t *testing.T) {
 	}
 	if _, err := s.read(10, -16, 8); err == nil {
 		t.Error("write to the clone appeared in the original")
+	}
+}
+
+func TestStackNarrowSpill(t *testing.T) {
+	v := regState{Type: Scalar, Var: sizedUnknown(2), ID: 7}
+	s := newStack(64, false)
+	s.opts = stackOpts{narrowSpill: true, wideFill: true}
+	if err := s.write(10, -8, 4, v, false); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.read(10, -8, 4)
+	if err != nil || got.ID != 7 || got.Var != v.Var {
+		t.Fatalf("same-size fill = %v (id %d), %v; want the spilled value with its ID", got, got.ID, err)
+	}
+	// Reading the whole slot reaches bytes that were never written.
+	if _, err := s.read(10, -8, 8); err == nil {
+		t.Error("an 8-byte read of a 4-byte spill succeeded")
+	}
+	if got, err := s.read(10, -8, 2); err != nil || got.ID != 7 {
+		t.Errorf("fill of a part that fits = %v (id %d), %v", got, got.ID, err)
+	}
+	// A value that does not fit the store loses its ID.
+	wide := regState{Type: Scalar, Var: sizedUnknown(4), ID: 9}
+	if err := s.write(10, -16, 2, wide, false); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.read(10, -16, 2); err != nil || got.ID != 0 || got.Var.UMax != 0xffff {
+		t.Errorf("fill of a truncated spill = %v (id %d), %v", got, got.ID, err)
+	}
+	// Old kernels keep only constants.
+	old := newStack(64, false)
+	old.opts = stackOpts{constSpill: true}
+	if err := old.write(10, -8, 4, v, false); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := old.read(10, -8, 4); got.ID != 0 {
+		t.Errorf("a kernel without narrow spills kept an ID: %v", got)
+	}
+	// A partial overwrite of a constant spill keeps the byte order right.
+	c := newStack(64, false)
+	if err := c.write(10, -8, 8, constScalar(0xff), false); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.write(10, -1, 1, unknownScalar(), false); err != nil {
+		t.Fatal(err)
+	}
+	if c.byteZeroKnown(7) { // the byte at -8 holds 0xff
+		t.Error("the low byte of the spilled value is reported as zero")
+	}
+	if !c.byteZeroKnown(1) { // the byte at -2 holds 0
+		t.Error("a high zero byte of the spilled value is not known")
 	}
 }

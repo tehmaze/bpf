@@ -167,3 +167,30 @@ func TestNullInferredFromPointerEquality(t *testing.T) {
 		{name: "not inferred before Linux 6.6", prog: prog, opts: []Option{k510}, reject: "map_value_or_null"},
 	})
 }
+
+func TestSpilledScalarsAreLinked(t *testing.T) {
+	const deref = "invalid mem access 'scalar'"
+	spill64 := func(a *ebpf.Assembler) {
+		a.Emit(ebpf.CallImm(hKtime), ebpf.StxDW(r10, r0, -8), ebpf.Mov64Imm(r1, 0))
+		a.Jump(ebpf.JgtImm(r0, 16, 0), "ok")
+		a.Emit(ebpf.LdxDW(r3, r10, -8))
+		a.Jump(ebpf.JgtImm(r3, 16, 0), "bad")
+		deadBranch(a)
+	}
+	// A 32-bit store of a register that already has an ID.
+	spill32 := func(a *ebpf.Assembler) {
+		byteR1(a)
+		a.Emit(ebpf.Mov64Reg(r2, r1), ebpf.StxW(r10, r1, -8))
+		a.Jump(ebpf.JltImm(r1, 1, 0), "ok")
+		a.Emit(ebpf.LdxW(r3, r10, -8))
+		a.Jump(ebpf.JgeImm(r3, 1, 0), "ok")
+		a.Jump(ebpf.JA(0), "bad")
+		deadBranch(a)
+	}
+	runPrecision(t, []precisionCase{
+		{name: "a 64-bit spill gets an ID on 6.12", prog: spill64, opts: []Option{k612}},
+		{name: "a 64-bit spill is not linked on 6.6", prog: spill64, opts: []Option{k66}, reject: deref},
+		{name: "a 32-bit spill keeps its range on 6.6", prog: spill32, opts: []Option{k66}},
+		{name: "a 32-bit spill is lost on 6.1", prog: spill32, opts: []Option{WithKernel(bpf.KernelVersion{Major: 6, Minor: 1})}, reject: deref},
+	})
+}

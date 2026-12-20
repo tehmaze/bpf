@@ -279,7 +279,8 @@ func identical(a, b *verifierState) bool {
 				return false
 			}
 		}
-		if af.Stack.limit != bf.Stack.limit || !bytes.Equal(af.Stack.kinds, bf.Stack.kinds) {
+		if af.Stack.limit != bf.Stack.limit || !bytes.Equal(af.Stack.kinds, bf.Stack.kinds) ||
+			!bytes.Equal(af.Stack.sizes, bf.Stack.sizes) {
 			return false
 		}
 		for s, ar := range af.Stack.spills {
@@ -372,6 +373,10 @@ func regIdentical(a, b *regState, ids, back map[uint32]uint32) bool {
 // state of the branch not taken by st. done reports the end of the path.
 func (w *walker) step(st *verifierState, pc int) (alt *verifierState, done bool, err error) {
 	in := w.g.at[pc]
+	st.cur().Stack.opts = w.stackOpts()
+	if in.Op.Class() == ebpf.ClassSTX && in.Op.Mode() == ebpf.ModeMEM {
+		w.assignSpillID(st, in)
+	}
 	next := pc + in.Slots()
 	switch in.Op.Class() {
 	case ebpf.ClassALU, ebpf.ClassALU64:

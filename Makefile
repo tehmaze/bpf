@@ -145,7 +145,7 @@ bench:
 #   make loadcheck-matrix         run them in every pinned kernel, then aggregate
 #   make loadcheck-refresh        re-pin the kernel images (needs network)
 #   make corpus                   build the Linux verifier selftests into build/selftests (needs docker and network)
-#   make corpus-test              compare the pure-Go verifier and interpreter with that corpus
+#   make corpus-test              compare the pure-Go verifiers and interpreter with that corpus
 #
 # When build/selftests exists, the loadcheck targets also mount it in the guest
 # (at /src/build/selftests), where the loadcheck tests pick it up.
@@ -233,6 +233,7 @@ corpus:
 # SELFTESTS_RESULTS=/abs/file to also write one JSON line per case.
 corpus-test:
 	BPF_SELFTESTS_DIR="$(CURDIR)/build/selftests" go test -run TestCorpus -v ./internal/selftests/
+	BPF_SELFTESTS_DIR="$(CURDIR)/build/selftests" go test -run TestAgreement -v ./ebpf/verifier/
 
 # --- Feature profiles --------------------------------------------------------
 #

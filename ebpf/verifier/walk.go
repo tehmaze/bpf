@@ -83,10 +83,26 @@ type walker struct {
 	states  [][]*stored
 	nstates int
 
+	// compares counts the full comparisons of two states, the work that
+	// grows with the number of stored states.
+	compares int
+
 	// depth is the deepest stack use seen in each subprogram, calls the
 	// calls seen from each.
 	depth []int
 	calls [][]callEdge
+}
+
+// walkStats are the work counts of one walk, kept whether it accepts or
+// rejects. Tests bound them instead of timing the walk.
+type walkStats struct {
+	processed int
+	compares  int
+}
+
+// withStats makes Verify store the work counts of its walk in s.
+func withStats(s *walkStats) Option {
+	return func(c *config) { c.stats = s }
 }
 
 func (w *walker) newID() uint32 {
@@ -120,7 +136,11 @@ func verify(p *Program, c *config) (*Result, error) {
 		calls:  make([][]callEdge, len(g.starts)),
 	}
 	w.ctx = contextFor(p, c)
-	if err := w.run(); err != nil {
+	err = w.run()
+	if c.stats != nil {
+		*c.stats = walkStats{processed: w.processed, compares: w.compares}
+	}
+	if err != nil {
 		return nil, p.annotate(err)
 	}
 	if err := w.checkStackDepth(); err != nil {
@@ -210,12 +230,14 @@ func (w *walker) prune(cur *branch, pc int) (bool, error) {
 		s := list[i]
 		switch {
 		case s.live == 0:
+			w.compares++
 			if s.st.covers(st) {
 				return true, nil
 			}
 		case mayGoto && s.st.MayGotoDepth != st.MayGotoDepth:
 			// A may_goto loop that comes back to the same state is
 			// converged: its counter ends it.
+			w.compares++
 			if s.st.covers(st) {
 				return true, nil
 			}
@@ -224,7 +246,11 @@ func (w *walker) prune(cur *branch, pc int) (bool, error) {
 	snap := w.snapshot(st, pc)
 	fp := w.fingerprint(snap)
 	for _, s := range list {
-		if s.live > 0 && s.fp == fp && s.st.MayGotoDepth == snap.MayGotoDepth && identical(s.st, snap) {
+		if s.live == 0 || s.fp != fp || s.st.MayGotoDepth != snap.MayGotoDepth {
+			continue
+		}
+		w.compares++
+		if identical(s.st, snap) {
 			return false, &Error{Insn: pc, Msg: fmt.Sprintf("infinite loop detected at insn %d", pc), Kind: KindLoop}
 		}
 	}

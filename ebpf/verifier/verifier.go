@@ -103,6 +103,9 @@ type config struct {
 	layout     *ctx.Layout
 	helpers    HelperTable
 	anyType    bool
+
+	// stats, when set, receives the walk's work counts, for tests.
+	stats *walkStats
 }
 
 func newConfig(opts []Option) config {

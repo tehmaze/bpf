@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
@@ -117,7 +116,8 @@ func TestDivModBounds(t *testing.T) {
 
 // TestWalkGivesUpOnExponentialCalls checks that a program whose calls fan
 // out into more paths than the complexity limit allows is cut off by that
-// limit, quickly, instead of being walked for minutes.
+// limit, after a bounded amount of state comparison, instead of being walked
+// for minutes.
 func TestWalkGivesUpOnExponentialCalls(t *testing.T) {
 	const fan, depth = 12, 7
 	insns := build(t, func(a *ebpf.Assembler) {
@@ -135,14 +135,18 @@ func TestWalkGivesUpOnExponentialCalls(t *testing.T) {
 		a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
 	})
 	p := &Program{Instructions: insns, Type: progs.TypeSocketFilter, GPL: true}
-	start := time.Now()
-	_, err := Verify(p, WithComplexityLimit(200_000))
+	const limit = 200_000
+	var s walkStats
+	_, err := Verify(p, WithComplexityLimit(limit), withStats(&s))
 	var e *Error
 	if !errors.As(err, &e) || e.Kind != KindComplexity {
 		t.Fatalf("got %v, want a complexity rejection", err)
 	}
-	if d := time.Since(start); d > 10*time.Second {
-		t.Errorf("took %v to give up", d)
+	if s.processed != limit+1 {
+		t.Errorf("processed %d instructions, want %d", s.processed, limit+1)
+	}
+	if s.compares > limit {
+		t.Errorf("compared states %d times, want at most %d", s.compares, limit)
 	}
 }
 

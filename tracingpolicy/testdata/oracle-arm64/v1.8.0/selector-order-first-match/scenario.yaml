@@ -1,0 +1,16 @@
+name: selector-order-first-match
+description: >
+  /tmp/o-a1 matches both selectors, so the first one (Post) decides and the
+  process lives. /tmp/o-b1 matches only the second (Sigkill). Another binary
+  path and an unrelated file match neither.
+agent_args: [--disable-kprobe-multi]
+steps:
+  - name: open-both-selectors-match
+    args: [open, /tmp/o-a1, "rdonly|creat"]
+  - name: open-second-selector-only
+    args: [open, /tmp/o-b1, "rdonly|creat"]
+  - name: open-other-binary
+    bin: /opt/tvm/other/tvw
+    args: [open, /tmp/o-b2, "rdonly|creat"]
+  - name: open-unrelated-file
+    args: [open, /tmp/unrelated, "rdonly|creat"]

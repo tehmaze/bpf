@@ -1,0 +1,13 @@
+name: hardlink-observe
+description: >
+  Hard links of /etc/passwd and of another path.
+steps:
+  - name: create-etc-passwd
+    args: ["write", "/etc/passwd", "root"]
+  - name: link-etc-passwd
+    args: ["link", "/etc/passwd", "/tmp/pw-link"]
+  - name: link-other
+    args: ["link", "/etc/hostname", "/tmp/hn-link"]
+  - name: link-etc-passwd-other-binary
+    bin: /opt/tvm/other/tvw
+    args: ["link", "/etc/passwd", "/tmp/pw-link2"]

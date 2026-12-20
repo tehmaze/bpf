@@ -1,0 +1,127 @@
+{
+  "scenario": "selector-order-first-match",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text",
+      "--disable-kprobe-multi"
+    ],
+    "pid": 74,
+    "started": "2026-12-20T16:18:00.545839125Z",
+    "ready": "2026-12-20T16:18:03.349359543Z",
+    "start_seconds": 2.8035204179999997,
+    "stopped": "2026-12-20T16:18:06.431818627Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "open-both-selectors-match",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/o-a1",
+        "rdonly|creat"
+      ],
+      "pid": 85,
+      "start": "2026-12-20T16:18:03.856902709Z",
+      "end": "2026-12-20T16:18:03.862069001Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"openat\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "open",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "openat",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "open-second-selector-only",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/o-b1",
+        "rdonly|creat"
+      ],
+      "pid": 89,
+      "start": "2026-12-20T16:18:04.164643543Z",
+      "end": "2026-12-20T16:18:04.167095626Z",
+      "exit_code": -1,
+      "signal": "SIGKILL"
+    },
+    {
+      "name": "open-other-binary",
+      "argv": [
+        "/opt/tvm/other/tvw",
+        "open",
+        "/tmp/o-b2",
+        "rdonly|creat"
+      ],
+      "pid": 94,
+      "start": "2026-12-20T16:18:04.468936751Z",
+      "end": "2026-12-20T16:18:04.47154996Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"openat\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "open",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "openat",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "open-unrelated-file",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/unrelated",
+        "rdonly|creat"
+      ],
+      "pid": 98,
+      "start": "2026-12-20T16:18:04.774757002Z",
+      "end": "2026-12-20T16:18:04.779995127Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"openat\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "open",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "openat",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    }
+  ]
+}

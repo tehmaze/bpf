@@ -1,0 +1,15 @@
+name: override-errno
+description: Three opens are refused with three different errors; two are left alone.
+agent_args: [--disable-kprobe-multi]
+steps:
+  - name: open-eperm
+    args: [open, /tmp/ov-eperm-1, "rdonly|creat"]
+  - name: open-eacces
+    args: [open, /tmp/ov-eacces-1, "rdonly|creat"]
+  - name: open-enospc
+    args: [open, /tmp/ov-enospc-1, "rdonly|creat"]
+  - name: open-other-binary
+    bin: /opt/tvm/other/tvw
+    args: [open, /tmp/ov-eperm-2, "rdonly|creat"]
+  - name: open-other-file
+    args: [open, /tmp/ov-none, "rdonly|creat"]

@@ -1,0 +1,33 @@
+# Two selectors on one hook. The first matches only /tmp/o-a*, with Post; the
+# second matches every /tmp/o-* and kills. A path that both match is handled by
+# the first selector alone.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-selector-order
+spec:
+  kprobes:
+    - call: security_file_open
+      syscall: false
+      args:
+        - index: 0
+          type: file
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: Prefix
+              values: [/tmp/o-a]
+          matchActions:
+            - action: Post
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: Prefix
+              values: [/tmp/o-]
+          matchActions:
+            - action: Sigkill

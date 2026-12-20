@@ -1,0 +1,11 @@
+name: symlink-observe
+description: >
+  Symlinks to /etc/passwd and to another path.
+steps:
+  - name: symlink-etc-passwd
+    args: ["symlink", "/etc/passwd", "/tmp/pw-sym"]
+  - name: symlink-other
+    args: ["symlink", "/etc/hostname", "/tmp/hn-sym"]
+  - name: symlink-etc-passwd-other-binary
+    bin: /opt/tvm/other/tvw
+    args: ["symlink", "/etc/passwd", "/tmp/pw-sym2"]

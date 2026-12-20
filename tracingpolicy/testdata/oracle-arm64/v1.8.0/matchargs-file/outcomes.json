@@ -1,0 +1,165 @@
+{
+  "scenario": "matchargs-file",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text",
+      "--disable-kprobe-multi"
+    ],
+    "pid": 73,
+    "started": "2026-12-20T16:13:05.532705125Z",
+    "ready": "2026-12-20T16:13:09.142475585Z",
+    "start_seconds": 3.609770419,
+    "stopped": "2026-12-20T16:13:12.833730628Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "open-prefix-and-postfix",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/fa-1.conf",
+        "rdonly|creat"
+      ],
+      "pid": 84,
+      "start": "2026-12-20T16:13:09.646168876Z",
+      "end": "2026-12-20T16:13:09.658544293Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"openat\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "open",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "openat",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "open-exact",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/fb-exact",
+        "rdonly|creat"
+      ],
+      "pid": 89,
+      "start": "2026-12-20T16:13:09.965183502Z",
+      "end": "2026-12-20T16:13:09.96827896Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"openat\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "open",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "openat",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "open-plain-tmp",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/fc-plain",
+        "rdonly|creat"
+      ],
+      "pid": 93,
+      "start": "2026-12-20T16:13:10.271936668Z",
+      "end": "2026-12-20T16:13:10.274093127Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"openat\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "open",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "openat",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "open-etc-conf",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/etc/fd-plain.conf",
+        "rdonly|creat"
+      ],
+      "pid": 97,
+      "start": "2026-12-20T16:13:10.579705585Z",
+      "end": "2026-12-20T16:13:10.581056502Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"openat\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "open",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "openat",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "open-other-binary",
+      "argv": [
+        "/opt/tvm/other/tvw",
+        "open",
+        "/tmp/fa-2.conf",
+        "rdonly|creat"
+      ],
+      "pid": 102,
+      "start": "2026-12-20T16:13:10.884101669Z",
+      "end": "2026-12-20T16:13:10.885970335Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"openat\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "open",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "openat",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    }
+  ]
+}

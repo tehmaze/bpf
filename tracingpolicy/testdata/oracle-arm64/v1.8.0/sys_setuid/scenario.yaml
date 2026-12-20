@@ -1,0 +1,11 @@
+name: sys_setuid
+description: setuid as root and as an unprivileged user.
+steps:
+  - name: setuid-1000
+    args: ["setuid", "1000"]
+  - name: setuid-0
+    args: ["setuid", "0"]
+  - name: setuid-0-as-uid-1000
+    uid: 1000
+    gid: 1000
+    args: ["setuid", "0"]

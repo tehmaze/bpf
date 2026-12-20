@@ -1,0 +1,113 @@
+{
+  "scenario": "write",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text"
+    ],
+    "pid": 75,
+    "started": "2026-12-20T16:14:27.528639458Z",
+    "ready": "2026-12-20T16:14:29.332557042Z",
+    "start_seconds": 1.8039175840000001,
+    "stopped": "2026-12-20T16:14:32.029208293Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "noop",
+      "argv": [
+        "/usr/bin/tvw",
+        "noop"
+      ],
+      "pid": 84,
+      "start": "2026-12-20T16:14:29.833026876Z",
+      "end": "2026-12-20T16:14:29.836360209Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"noop\",\"ret\":0,\"errno\":0,\"calls\":[{\"name\":\"noop\",\"ret\":0,\"errno\":0}]}\n",
+      "result": {
+        "op": "noop",
+        "ret": 0,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "noop",
+            "ret": 0,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "write-file",
+      "argv": [
+        "/usr/bin/tvw",
+        "write",
+        "/tmp/w",
+        "hello"
+      ],
+      "pid": 89,
+      "start": "2026-12-20T16:14:30.137781084Z",
+      "end": "2026-12-20T16:14:30.139802001Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"write\",\"ret\":5,\"errno\":0,\"calls\":[{\"name\":\"openat\",\"ret\":3,\"errno\":0},{\"name\":\"write\",\"ret\":5,\"errno\":0}]}\n",
+      "result": {
+        "op": "write",
+        "ret": 5,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "openat",
+            "ret": 3,
+            "errno": 0
+          },
+          {
+            "name": "write",
+            "ret": 5,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "noop-other-binary",
+      "argv": [
+        "/opt/tvm/other/tvw",
+        "noop"
+      ],
+      "pid": 93,
+      "start": "2026-12-20T16:14:30.441844876Z",
+      "end": "2026-12-20T16:14:30.450794668Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"noop\",\"ret\":0,\"errno\":0,\"calls\":[{\"name\":\"noop\",\"ret\":0,\"errno\":0}]}\n",
+      "result": {
+        "op": "noop",
+        "ret": 0,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "noop",
+            "ret": 0,
+            "errno": 0
+          }
+        ]
+      }
+    }
+  ]
+}

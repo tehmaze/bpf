@@ -1,0 +1,89 @@
+{
+  "scenario": "sigkill-post-order",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text",
+      "--disable-kprobe-multi"
+    ],
+    "pid": 74,
+    "started": "2026-12-20T16:12:38.537011125Z",
+    "ready": "2026-12-20T16:12:41.239467584Z",
+    "start_seconds": 2.702456418,
+    "stopped": "2026-12-20T16:12:43.964675585Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "open-sigkill-then-post",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/ko-first-1",
+        "rdonly|creat"
+      ],
+      "pid": 86,
+      "start": "2026-12-20T16:12:41.740148418Z",
+      "end": "2026-12-20T16:12:41.743114709Z",
+      "exit_code": -1,
+      "signal": "SIGKILL"
+    },
+    {
+      "name": "open-post-then-sigkill",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/ko-last-1",
+        "rdonly|creat"
+      ],
+      "pid": 90,
+      "start": "2026-12-20T16:12:42.05126421Z",
+      "end": "2026-12-20T16:12:42.053100918Z",
+      "exit_code": -1,
+      "signal": "SIGKILL"
+    },
+    {
+      "name": "open-other-file",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/ko-none",
+        "rdonly|creat"
+      ],
+      "pid": 94,
+      "start": "2026-12-20T16:12:42.361143293Z",
+      "end": "2026-12-20T16:12:42.363837293Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"openat\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "open",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "openat",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    }
+  ]
+}

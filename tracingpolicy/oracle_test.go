@@ -9,13 +9,17 @@ import (
 )
 
 // The oracle corpus under testdata/oracle holds what the real Tetragon agent
-// exported for a policy and a scripted workload (see its README). Every event
+// exported for a policy and a scripted workload (see its README); the one
+// under testdata/oracle-arm64 holds the same for an arm64 guest, where the
+// syscall hooks report __arm64_sys_* symbols. Every event
 // the agent posted must have a hook whose verdict posts it with the same
 // action, and every policy the agent refused must be refused here too.
 
 // oracleKnown lists cases where the evaluator is known to differ from the
 // agent, with why. They are checked to still differ, so a fix shows up.
-var oracleKnown = map[string]string{}
+var oracleKnown = map[string]string{
+	"arm64/v1.8.0/list-syscalls-tracepoint-adapted": "a syscalls list resolves names to x86_64 numbers; the arm64 guest reports dup as 23 and dup3 as 24",
+}
 
 // agentArg reports whether the case's scenario passed flag to the agent.
 func agentArg(t *testing.T, dir, flag string) bool {
@@ -45,10 +49,25 @@ func TestOracleCorpus(t *testing.T) {
 		t.Fatal("no oracle cases")
 	}
 
+	arm, err := filepath.Glob("testdata/oracle-arm64/v*/*/policy.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(arm) == 0 {
+		t.Fatal("no arm64 oracle cases")
+	}
+
+	cases = append(cases, arm...)
+
 	for _, pf := range cases {
 		dir := filepath.Dir(pf)
 		rel := Release(filepath.Base(filepath.Dir(dir)))
 		name := string(rel) + "/" + filepath.Base(dir)
+
+		if strings.Contains(pf, "oracle-arm64") {
+			name = "arm64/" + name
+		}
 
 		t.Run(name, func(t *testing.T) {
 			diffs := oracleCase(t, dir, rel)

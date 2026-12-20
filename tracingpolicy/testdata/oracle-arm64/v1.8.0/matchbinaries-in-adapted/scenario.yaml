@@ -1,0 +1,12 @@
+name: matchbinaries-in
+description: unlink from each helper copy.
+steps:
+  - name: unlink-first-binary
+    bin: /usr/bin/tvw
+    args: [unlink, /tmp/mb-x]
+  - name: unlink-second-binary
+    bin: /opt/tvm/other/tvw
+    args: [unlink, /tmp/mb-x]
+  - name: unlink-third-binary
+    bin: /usr/local/sbin/tvw-third
+    args: [unlink, /tmp/mb-x]

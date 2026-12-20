@@ -61,13 +61,21 @@ var oracleCases = []struct {
 	// replay says that the case is a sequence of calls of one process per
 	// step, which the machine takes in order.
 	replay bool
+
+	// tracepoint says that the hooks are tracepoints, which run in the
+	// generic tracepoint object.
+	tracepoint bool
+
+	// refused says that the agent refuses to load the policy: the case has
+	// no calls, and the parser must refuse it too.
+	refused bool
 }{
 	{name: "filename_monitoring-adapted"},
 	{name: "filename_monitoring_filtered-adapted"},
 	{name: "followchildren", skip: "matchBinaries followChildren needs the binary-set map and the ancestry of the process", unsupported: true},
 	{name: "hardlink-observe"},
-	{name: "list-syscalls-tracepoint", skip: "tracepoint hooks use another object", unsupported: false},
-	{name: "list-syscalls-tracepoint-adapted", skip: "tracepoint hooks use another object", unsupported: false},
+	{name: "list-syscalls-tracepoint", refused: true},
+	{name: "list-syscalls-tracepoint-adapted", tracepoint: true},
 	{name: "matchargs-file"},
 	{name: "matchargs-int"},
 	{name: "matchargs-string"},
@@ -129,10 +137,15 @@ func TestBPFOracle(t *testing.T) {
 		}
 	}
 
-	var agree, covered, skipped int
+	var agree, covered, skipped, refused int
 	for _, c := range oracleCases {
 		t.Run(c.name, func(t *testing.T) {
 			dir := filepath.Join(corpus, c.name)
+			if c.refused {
+				refused++
+				checkRefused(t, dir)
+				return
+			}
 			if c.skip != "" {
 				skipped++
 				if c.unsupported {
@@ -143,8 +156,11 @@ func TestBPFOracle(t *testing.T) {
 				t.Skip(c.skip)
 			}
 			oracle := oracleCase
-			if c.replay {
+			switch {
+			case c.replay:
 				oracle = oracleReplay
+			case c.tracepoint:
+				oracle = oracleTracepoint
 			}
 			n, p := oracle(t, dir)
 			covered++
@@ -152,7 +168,24 @@ func TestBPFOracle(t *testing.T) {
 			t.Logf("%d calls agree, %d of them posted", n, p)
 		})
 	}
-	t.Logf("%d cases agree on %d calls, %d skipped", covered, agree, skipped)
+	t.Logf("%d cases agree on %d calls, %d refused as the agent does, %d skipped", covered, agree, refused, skipped)
+}
+
+// checkRefused checks a case whose policy the agent refuses to load: it has
+// the message of the agent and no events, and the parser refuses the policy
+// as well.
+func checkRefused(t *testing.T, dir string) {
+	t.Helper()
+	msg, err := os.ReadFile(filepath.Join(dir, "refusal.txt"))
+	if err != nil {
+		t.Fatalf("a refused case has the message of the agent: %v", err)
+	}
+	if !strings.Contains(string(msg), "level=error") {
+		t.Errorf("refusal.txt is not an error of the agent: %q", msg)
+	}
+	if _, err := tracingpolicy.ParseFile(filepath.Join(dir, "policy.yaml"), tracingpolicy.ParseOptions{Release: tracingpolicy.ReleaseLatest}); err == nil {
+		t.Error("the agent refuses the policy, but it parses")
+	}
 }
 
 // encodeAll encodes the hooks of the policy of a case and returns the first

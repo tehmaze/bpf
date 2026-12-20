@@ -114,11 +114,43 @@ func Cell(r loadcheck.Record) string {
 		}
 		return InconclusivePrefix + strings.Join(strings.Fields(reason), "-")
 	}
+	if reason, ok := HarnessLimit(r); ok {
+		return InconclusivePrefix + reason
+	}
 	msg := Message(r)
 	if msg == "" {
 		msg = r.ErrnoName
 	}
 	return RejectedPrefix + Kind(msg)
+}
+
+// harnessLimits are verifier complaints that name something the loading
+// harness does not provide (BTF of a map or of a function, func_info of the
+// subprograms, the mapping of an arena). A rejection with such a message
+// says nothing about the verifier.
+var harnessLimits = []struct {
+	re     *regexp.Regexp
+	reason string
+}{
+	{regexp.MustCompile(`map '[^']*' has to have BTF in order to use `), loadcheck.ReasonNeedsBTF},
+	{regexp.MustCompile(`Arg#\d+ type PTR in \S+ is not supported yet`), loadcheck.ReasonNeedsBTF},
+	{regexp.MustCompile(`number of funcs in func_info doesn't match number of subprogs`), loadcheck.ReasonBTFUnsupported},
+	{regexp.MustCompile(`must be set via map_extra or mmap`), loadcheck.ReasonNeedsArena},
+}
+
+// HarnessLimit reports whether a rejected record failed on something the
+// harness did not provide, and the reason to record it under. Every error
+// line of the record counts, not only the first.
+func HarnessLimit(r loadcheck.Record) (string, bool) {
+	lines := append([]string{r.Detail}, r.VerifierErrors...)
+	for _, l := range lines {
+		for _, h := range harnessLimits {
+			if h.re.MatchString(l) {
+				return h.reason, true
+			}
+		}
+	}
+	return "", false
 }
 
 // Message is the verifier's complaint in a record: the first error line when

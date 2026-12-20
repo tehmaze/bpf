@@ -88,3 +88,33 @@ func TestMessagePrefersFirstErrorLine(t *testing.T) {
 		t.Errorf("Message without VerifierErrors = %q, want Detail", got)
 	}
 }
+
+func TestHarnessLimit(t *testing.T) {
+	tests := []struct {
+		name   string
+		detail string
+		errs   []string
+		want   string
+	}{
+		{"spin lock map", "insn 5: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock", nil, loadcheck.ReasonNeedsBTF},
+		{"timer map", "x", []string{"insn 5: map 'timer_map' has to have BTF in order to use bpf_timer"}, loadcheck.ReasonNeedsBTF},
+		{"arg tag", "Arg#0 type PTR in subprog_mem_arg() is not supported yet.", nil, loadcheck.ReasonNeedsBTF},
+		{"func info", "number of funcs in func_info doesn't match number of subprogs", nil, loadcheck.ReasonBTFUnsupported},
+		{"arena", "arena must be set via map_extra or mmap", nil, loadcheck.ReasonNeedsArena},
+		{"verifier", "insn 12: R3 invalid mem access 'scalar'", nil, ""},
+	}
+	for _, tt := range tests {
+		r := loadcheck.Record{Verdict: loadcheck.VerdictAbsent, Detail: tt.detail, VerifierErrors: tt.errs}
+		got, ok := HarnessLimit(r)
+		if got != tt.want || ok != (tt.want != "") {
+			t.Errorf("%s: HarnessLimit = %q, %v", tt.name, got, ok)
+		}
+		cell := Cell(r)
+		if tt.want != "" && cell != InconclusivePrefix+tt.want {
+			t.Errorf("%s: cell %q", tt.name, cell)
+		}
+		if tt.want == "" && !strings.HasPrefix(cell, RejectedPrefix) {
+			t.Errorf("%s: cell %q", tt.name, cell)
+		}
+	}
+}

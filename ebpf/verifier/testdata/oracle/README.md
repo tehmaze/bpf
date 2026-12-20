@@ -17,12 +17,10 @@ kernel without booting a VM.
     `btf-unsupported`, `kernel-crash` or `skip:<why the corpus loader did not
     make a case of it>`.
   - `-`: no record for this kernel.
-- `messages.tsv` has the suite, the case, the kernel series and the message
-  of each rejection, as the loadcheck record kept it: the last error line that
-  `loadcheck.ParseLog` found in the verifier log. Newer kernels print some
-  messages over several lines, so on those the line can be the end of the
-  message ("arithmetic, helper calls, or other operations that can invalidate
-  it."), and the same rejection gets a different kind than on an older kernel.
+- `messages.tsv` has the suite, the case, the kernel series and the first
+  error line that `loadcheck.ParseLog` found in the verifier log of each
+  rejection, as the loadcheck record kept it. Messages that a kernel prints
+  over several lines appear by their first line only.
 
 There are two suites:
 

@@ -194,4 +194,3 @@ func TestTaskHelperPrototypes(t *testing.T) {
 		t.Errorf("get_current_task_btf returns %v", p.Ret)
 	}
 }
-

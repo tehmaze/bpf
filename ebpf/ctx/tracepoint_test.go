@@ -132,8 +132,8 @@ func TestParseFormatRecorded(t *testing.T) {
 					t.Errorf("field %s writable", fl.Name)
 				}
 			}
-			if l.Size != end {
-				t.Errorf("size %d, last field ends at %d", l.Size, end)
+			if l.Size != 8192 || l.Floor != 8 || end > l.Size {
+				t.Errorf("size %d floor %d, last field ends at %d", l.Size, l.Floor, end)
 			}
 			rec := NewTracepoint(f)
 			for _, ff := range f.Fields {
@@ -150,7 +150,7 @@ func TestParseFormatRecorded(t *testing.T) {
 func TestTracepointRecord(t *testing.T) {
 	f := readFormat(t, "testdata/tracefs/handmade/sched/sched_process_exec/format")
 	l := f.Layout()
-	if l.Size != 36 || l.Struct != "sched_process_exec" || !l.Direct {
+	if l.Size != 8192 || l.Struct != "sched_process_exec" || !l.Direct {
 		t.Fatalf("layout = %+v", l)
 	}
 	for _, fl := range l.Fields {
@@ -202,8 +202,23 @@ func TestTracepointRecord(t *testing.T) {
 		t.Error("Bytes disagrees with Load")
 	}
 
-	if _, err := tp.Load(36, 4); !errors.Is(err, ErrAccess) {
-		t.Errorf("load past the fixed part: %v", err)
+	// The layout lets a program read past the record; the bytes are zero.
+	for _, tc := range []struct {
+		off, size uint32
+		want      uint64
+	}{
+		{53, 1, 0},
+		{56, 8, 0},
+		{8184, 8, 0},
+		{48, 8, uint64('/') | 'c'<<8 | 'a'<<16 | 't'<<24},
+		{52, 4, 0},
+	} {
+		if v, err := tp.Load(tc.off, tc.size); err != nil || v.V != tc.want {
+			t.Errorf("Load(%d, %d) = %#x, %v; want %#x", tc.off, tc.size, v.V, err, tc.want)
+		}
+	}
+	if v, err := tp.Load(52, 2); err != nil || v.V != 0 {
+		t.Errorf("Load of the NUL and the bytes behind it = %#x, %v", v.V, err)
 	}
 	if err := tp.Store(12, 4, 1); !errors.Is(err, ErrAccess) {
 		t.Errorf("Store = %v", err)

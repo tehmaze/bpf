@@ -38,9 +38,15 @@ const (
 	// KindFlowKeys is a pointer to struct bpf_flow_keys
 	// (PTR_TO_FLOW_KEYS): __sk_buff.flow_keys.
 	KindFlowKeys
+
+	// KindBuffer is a pointer to the writable buffer of a tracepoint
+	// (PTR_TO_TP_BUFFER): args[0] of a writable raw tracepoint program. The
+	// kernel refuses a load that starts at the field and is not the whole
+	// field.
+	KindBuffer
 )
 
-var kindNames = [...]string{"scalar", "packet", "packet_end", "packet_meta", "sock_common_or_null", "flow_keys"}
+var kindNames = [...]string{"scalar", "packet", "packet_end", "packet_meta", "sock_common_or_null", "flow_keys", "tp_buffer"}
 
 // String returns a lower-case name of the kind.
 func (k FieldKind) String() string {
@@ -88,6 +94,11 @@ type Field struct {
 	// WriteSince is the first release where the program type can store to
 	// the field, when that is later than Since. Zero means Since.
 	WriteSince bpf.KernelVersion
+
+	// WriteUntil is the first release where the program type cannot store
+	// to the field again, after a window that opened at WriteSince. Zero
+	// means the window never closes.
+	WriteUntil bpf.KernelVersion
 }
 
 // Layout is the context of one program type: the struct the program's r1
@@ -109,10 +120,16 @@ type Layout struct {
 	Fields []Field
 
 	// Direct is set for contexts that are plain memory, with no rewriting
-	// (pt_regs, tracepoint records): any aligned load inside Size that
-	// does not cross a field boundary is allowed, and Fields only names the
-	// fields. Direct contexts are read-only.
+	// (pt_regs, tracepoint records, raw tracepoint arguments): any aligned
+	// load from Floor up to Size is allowed, whatever the fields, and
+	// Fields only names the bytes. A store must lie inside one field that
+	// is writable at the release.
 	Direct bool
+
+	// Floor is the lowest offset that a Direct layout allows an access at:
+	// the kernel refuses a tracepoint program the common header in front
+	// of the record.
+	Floor uint32
 }
 
 // Errors returned by [Layout.Access].
@@ -147,11 +164,11 @@ func (l *Layout) Access(off, size uint32, write bool, v bpf.KernelVersion) (Fiel
 	if uint64(off)+uint64(size) > uint64(l.Size) {
 		return Field{}, l.refuse(off, size, write, "outside the struct")
 	}
+	if l.Direct {
+		return l.accessDirect(off, size, write, v)
+	}
 	f, ok := l.FieldAt(off)
 	if !ok {
-		if l.Direct {
-			return Field{Name: "", Off: off, Size: size, Read: true}, l.directWrite(off, size, write)
-		}
 		return Field{}, l.refuse(off, size, write, "no field there")
 	}
 	if uint64(off)+uint64(size) > uint64(f.Off)+uint64(f.Size) {
@@ -160,15 +177,9 @@ func (l *Layout) Access(off, size uint32, write bool, v bpf.KernelVersion) (Fiel
 	if !v.IsZero() && !f.Since.IsZero() && v.Compare(f.Since) < 0 {
 		return Field{}, l.refuse(off, size, write, f.Name+" needs kernel "+f.Since.String())
 	}
-	if l.Direct {
-		return f, l.directWrite(off, size, write)
-	}
 	if write {
-		if !v.IsZero() && !f.WriteSince.IsZero() && v.Compare(f.WriteSince) < 0 {
-			return Field{}, l.refuse(off, size, write, "stores to "+f.Name+" need kernel "+f.WriteSince.String())
-		}
-		if !f.Write {
-			return Field{}, l.refuse(off, size, write, f.Name+" is read-only")
+		if err := l.checkWrite(off, size, f, v); err != nil {
+			return Field{}, err
 		}
 		if !f.Span && size != f.Size {
 			return Field{}, l.refuse(off, size, write, "stores to "+f.Name+" take all "+fmt.Sprint(f.Size)+" bytes")
@@ -203,9 +214,53 @@ func (l *Layout) AccessImm(off, size uint32, v bpf.KernelVersion) (Field, error)
 	return l.Access(off, size, true, v)
 }
 
-func (l *Layout) directWrite(off, size uint32, write bool) error {
+// accessDirect is [Layout.Access] for plain-memory contexts.
+func (l *Layout) accessDirect(off, size uint32, write bool, v bpf.KernelVersion) (Field, error) {
+	if off < l.Floor {
+		return Field{}, l.refuse(off, size, write, "below offset "+fmt.Sprint(l.Floor))
+	}
+	f, ok := l.FieldAt(off)
 	if write {
-		return l.refuse(off, size, write, "the context is read-only")
+		if !ok {
+			return Field{}, l.refuse(off, size, write, "the context is read-only there")
+		}
+		if uint64(off)+uint64(size) > uint64(f.Off)+uint64(f.Size) {
+			return Field{}, l.refuse(off, size, write, "crosses the end of "+f.Name)
+		}
+		if err := l.checkWrite(off, size, f, v); err != nil {
+			return Field{}, err
+		}
+		return f, nil
+	}
+	if !ok {
+		return Field{Off: off, Size: size, Read: true}, nil
+	}
+	if !v.IsZero() && !f.Since.IsZero() && v.Compare(f.Since) < 0 {
+		return Field{}, l.refuse(off, size, write, f.Name+" needs kernel "+f.Since.String())
+	}
+	if f.Kind == KindBuffer && off == f.Off && size != f.Size {
+		return Field{}, l.refuse(off, size, write, f.Name+" is a pointer: load all "+fmt.Sprint(f.Size)+" bytes")
+	}
+	return f, nil
+}
+
+// checkWrite checks that f takes a store at release v.
+func (l *Layout) checkWrite(off, size uint32, f Field, v bpf.KernelVersion) error {
+	if !f.Write {
+		return l.refuse(off, size, true, f.Name+" is read-only")
+	}
+	if v.IsZero() {
+		return nil
+	}
+	since := f.WriteSince
+	if since.IsZero() {
+		since = f.Since
+	}
+	if !since.IsZero() && v.Compare(since) < 0 {
+		return l.refuse(off, size, true, "stores to "+f.Name+" need kernel "+since.String())
+	}
+	if !f.WriteUntil.IsZero() && v.Compare(f.WriteUntil) >= 0 {
+		return l.refuse(off, size, true, "stores to "+f.Name+" stop at kernel "+f.WriteUntil.String())
 	}
 	return nil
 }

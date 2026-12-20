@@ -154,20 +154,30 @@ func declName(decl string) string {
 	return decl[start:end]
 }
 
-// Layout returns the layout of the record: every field readable, none
-// writable (a tracepoint program cannot store to its context), and Size the
-// end of the last field. Any aligned load inside the record is allowed; the
-// kernel accepts offsets below 2048 (PERF_MAX_TRACE_SIZE), and the dynamic
-// data of data_loc fields is reached through the pointer in the field, not
-// through the context.
+// Layout returns the layout of the record. It has the access rules of the
+// generic tracepoint context that [Lookup] returns for a program type without
+// a format (any aligned load of 1, 2, 4 or 8 bytes from offset 8, past the
+// common header, up to 8192 (PERF_MAX_TRACE_SIZE), no stores) and adds the
+// names of the fields. The kernel does not check an access against the
+// record's size: a load past the fixed part reads the dynamic data of
+// data_loc fields, or whatever lies behind the record.
 func (f *Format) Layout() *Layout {
-	l := &Layout{Type: progs.TypeTracepoint, Struct: f.Name, Direct: true}
+	l := &Layout{Type: progs.TypeTracepoint, Struct: f.Name, Size: traceMaxSize, Direct: true, Floor: traceCommonSize}
 	for _, ff := range f.Fields {
 		l.Fields = append(l.Fields, Field{Name: ff.Name, Off: ff.Off, Size: ff.Size, Kind: KindScalar, Read: true})
-		l.Size = max(l.Size, ff.Off+ff.Size)
 	}
 	slices.SortStableFunc(l.Fields, func(a, b Field) int { return int(a.Off) - int(b.Off) })
 	return l
+}
+
+// fixedSize returns the size of the fixed part of the record, the end of the
+// last field.
+func (f *Format) fixedSize() uint32 {
+	var n uint32
+	for _, ff := range f.Fields {
+		n = max(n, ff.Off+ff.Size)
+	}
+	return n
 }
 
 func (f *Format) field(name string) (FormatField, bool) {
@@ -191,8 +201,7 @@ var _ Context = (*Tracepoint)(nil)
 
 // NewTracepoint returns a zeroed record of the format.
 func NewTracepoint(f *Format) *Tracepoint {
-	l := f.Layout()
-	return &Tracepoint{format: f, layout: l, b: make([]byte, l.Size)}
+	return &Tracepoint{format: f, layout: f.Layout(), b: make([]byte, f.fixedSize())}
 }
 
 // Format returns the format of the record.
@@ -261,13 +270,20 @@ func (t *Tracepoint) SetString(name, s string) error {
 // Layout returns the layout of the format.
 func (t *Tracepoint) Layout() *Layout { return t.layout }
 
-// Load returns the little-endian value of size bytes at off in the fixed
-// part of the record.
+// Load returns the little-endian value of size bytes at off in the record:
+// the fixed part and the data that [Tracepoint.SetString] appended. Bytes
+// behind the record read as zero, as the access checks of the layout let a
+// program go that far.
 func (t *Tracepoint) Load(off, size uint32) (Value, error) {
-	if uint64(off)+uint64(size) > uint64(t.layout.Size) {
-		return Value{}, fmt.Errorf("%w: %d bytes at %d of %d", ErrAccess, size, off, t.layout.Size)
+	if uint64(off)+uint64(size) <= uint64(len(t.b)) {
+		v, err := loadLE(t.b, off, size)
+		return Value{Kind: KindScalar, V: v}, err
 	}
-	v, err := loadLE(t.b, off, size)
+	var buf [8]byte
+	if int(off) < len(t.b) {
+		copy(buf[:size], t.b[off:])
+	}
+	v, err := loadLE(buf[:], 0, size)
 	return Value{Kind: KindScalar, V: v}, err
 }
 

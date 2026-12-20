@@ -33,8 +33,8 @@ func TestRegsLayoutOffsets(t *testing.T) {
 					t.Errorf("field %s at %d overlaps the previous one", f.Name, f.Off)
 				}
 				end = f.Off + f.Size
-				if !f.Read || f.Write {
-					t.Errorf("field %s: read=%v write=%v, want read-only", f.Name, f.Read, f.Write)
+				if !f.Read || f.Write != (tc.arch == ArchX86_64) {
+					t.Errorf("field %s: read=%v write=%v", f.Name, f.Read, f.Write)
 				}
 				if want, ok := tc.offs[f.Name]; ok {
 					if f.Off != want {

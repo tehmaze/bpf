@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"fmt"
 
+	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/progs"
 )
 
@@ -61,9 +62,15 @@ const (
 )
 
 // RegsLayout returns the layout of struct pt_regs for a kprobe program on
-// architecture a, or nil for an unknown one. Every field is read-only: the
-// verifier refuses a store to the context of a kprobe program. Any aligned
-// load inside the struct is allowed.
+// architecture a, or nil for an unknown one. Any aligned load inside the
+// struct is allowed.
+//
+// Stores are refused before Linux 6.18. From there the x86_64 layout takes
+// them in r15 to di, ip and sp (any aligned size inside the register), and
+// from 6.19 to 7.2 in orig_ax, cs, flags and ss as well; 7.3 closes those
+// four again. These are the rules of the oracle runs on 6.18, 6.19, 7.0 to
+// 7.3; releases between 6.12 and 6.18 were not run. The arm64 layout is
+// read-only: no arm64 kernel has been checked.
 func RegsLayout(a Arch) *Layout {
 	l := &Layout{Type: progs.TypeKprobe, Struct: "pt_regs", Direct: true}
 	add := func(name string, off, size uint32) {
@@ -74,6 +81,14 @@ func RegsLayout(a Arch) *Layout {
 		l.Size = x86RegsSize
 		for i, n := range x86RegNames {
 			add(n, uint32(i)*8, 8)
+			f := &l.Fields[len(l.Fields)-1]
+			f.Write = true
+			switch n {
+			case "orig_ax", "cs", "flags", "ss":
+				f.WriteSince, f.WriteUntil = kprobeWriteV619, kprobeWriteV73
+			default:
+				f.WriteSince = kprobeWriteV618
+			}
 		}
 	case ArchARM64:
 		l.Size = arm64RegsSize
@@ -103,12 +118,20 @@ func RegsLayout(a Arch) *Layout {
 // PT_REGS_PARM1..5, PT_REGS_RC, PT_REGS_IP and PT_REGS_SP accessors of
 // libbpf's bpf_tracing.h map to [Regs.SetArg], [Regs.SetReturn] and so on.
 type Regs struct {
+	// Kernel is the release whose stores to pt_regs the context models.
+	// Zero, the default, is a kernel that refuses all of them, which is
+	// what the releases before 6.18 do; see [RegsLayout].
+	Kernel bpf.KernelVersion
+
 	arch   Arch
 	layout *Layout
 	b      []byte
 }
 
-var _ Context = (*Regs)(nil)
+var (
+	_ Context   = (*Regs)(nil)
+	_ Versioned = (*Regs)(nil)
+)
 
 // NewRegs returns a zeroed pt_regs of the architecture. It panics for an
 // architecture without a layout.
@@ -242,11 +265,21 @@ func (r *Regs) Load(off, size uint32) (Value, error) {
 	return Value{Kind: KindScalar, V: v}, err
 }
 
-// Store refuses every write: kprobe programs cannot store to pt_regs. The
-// error wraps [ErrAccess]. [Regs.Set] and friends are for the code that
-// sets up the run.
+// KernelVersion returns [Regs.Kernel].
+func (r *Regs) KernelVersion() bpf.KernelVersion { return r.Kernel }
+
+// Store writes a register the way the kernel of release [Regs.Kernel] lets a
+// program do. With no kernel set, or where that release refuses the store,
+// it fails with an error that wraps [ErrAccess]. [Regs.Set] and friends are
+// for the code that sets up the run.
 func (r *Regs) Store(off, size uint32, v uint64) error {
-	return fmt.Errorf("%w: pt_regs is read-only (%d bytes at %d)", ErrAccess, size, off)
+	if r.Kernel.IsZero() {
+		return fmt.Errorf("%w: pt_regs is read-only (%d bytes at %d)", ErrAccess, size, off)
+	}
+	if _, err := r.layout.Access(off, size, true, r.Kernel); err != nil {
+		return err
+	}
+	return storeLE(r.b, off, size, v)
 }
 
 // Packet returns nil, false: a kprobe has no packet.

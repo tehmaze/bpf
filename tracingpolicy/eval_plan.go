@@ -185,27 +185,14 @@ func compileSelector(p *Policy, h *Hook, i int, s *Selector) (*selPlan, error) {
 	return sp, nil
 }
 
-// findHook returns the plan of the hook ev belongs to. When several hooks
-// match, the first wins and a note says so.
-func (e *Evaluator) findHook(ev *Event, v *Verdict) *hookPlan {
-	var found *hookPlan
+// findHooks returns the plans of the hooks ev belongs to, in policy order.
+func (e *Evaluator) findHooks(ev *Event) []*hookPlan {
+	var found []*hookPlan
 
 	for _, hp := range e.hooks {
-		if !hp.matches(ev) {
-			continue
+		if hp.matches(ev) {
+			found = append(found, hp)
 		}
-
-		if found == nil {
-			found = hp
-
-			continue
-		}
-
-		v.Notes = append(v.Notes, fmt.Sprintf("%s also matches the event; only the first hook is evaluated", hookPath(hp.hook)))
-	}
-
-	if found == nil {
-		v.Notes = append(v.Notes, "no hook of the policy matches the event")
 	}
 
 	return found

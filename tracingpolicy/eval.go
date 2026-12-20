@@ -54,25 +54,67 @@ func NewEvaluator(p *Policy) (*Evaluator, error) {
 func (e *Evaluator) Policy() *Policy { return e.policy }
 
 // Evaluate returns the verdict for ev. An event that no hook of the policy
-// matches gives a Verdict with a nil Hook.
+// matches gives a Verdict with a nil Hook. When several hooks match, it
+// returns the first one that posts the event, or else the first one, with a
+// note naming the others; EvaluateAll returns them all.
 //
 // Tetragon decides in this order: the process filters of every selector,
 // then the argument filters; the first selector whose filters all match
 // decides, and only its actions run. A hook without selectors posts every
 // event; a hook whose selectors all fail posts none.
 func (e *Evaluator) Evaluate(ev *Event) (*Verdict, error) {
+	vs, err := e.EvaluateAll(ev)
+	if err != nil {
+		return nil, err
+	}
+
+	pick := vs[0]
+
+	for _, v := range vs {
+		if v.Posted {
+			pick = v
+
+			break
+		}
+	}
+
+	for _, v := range vs {
+		if v != pick {
+			pick.Notes = append(pick.Notes, fmt.Sprintf("%s also matches the event and is evaluated on its own (posted: %v)", hookPath(v.Hook), v.Posted))
+		}
+	}
+
+	return pick, nil
+}
+
+// EvaluateAll returns one verdict per hook the event belongs to, in policy
+// order. Tetragon attaches every hook on its own, so one call can produce an
+// event from each hook that posts, and each hook's actions run. An event that
+// belongs to no hook gives a single Verdict with a nil Hook.
+func (e *Evaluator) EvaluateAll(ev *Event) ([]*Verdict, error) {
 	if ev == nil {
 		return nil, errors.New("tracingpolicy: nil event")
 	}
 
-	v := &Verdict{Policy: e.policy.Name, Event: ev, Selector: -1, Monitor: e.monitor}
+	hps := e.findHooks(ev)
+	if len(hps) == 0 {
+		v := &Verdict{Policy: e.policy.Name, Event: ev, Selector: -1, Monitor: e.monitor}
+		v.Notes = append(v.Notes, "no hook of the policy matches the event")
 
-	hp := e.findHook(ev, v)
-	if hp == nil {
-		return v, nil
+		return []*Verdict{v}, nil
 	}
 
-	v.Hook = hp.hook
+	vs := make([]*Verdict, len(hps))
+	for i, hp := range hps {
+		vs[i] = e.evaluateHook(ev, hp)
+	}
+
+	return vs, nil
+}
+
+// evaluateHook gives the verdict of one hook for ev.
+func (e *Evaluator) evaluateHook(ev *Event, hp *hookPlan) *Verdict {
+	v := &Verdict{Policy: e.policy.Name, Event: ev, Selector: -1, Monitor: e.monitor, Hook: hp.hook}
 
 	c := &evalCtx{ev: ev, plan: hp, v: v}
 	c.args = mapArgs(hp.hook, ev)
@@ -85,7 +127,7 @@ func (e *Evaluator) Evaluate(ev *Event) (*Verdict, error) {
 	} else {
 		sp := e.decide(c)
 		if sp == nil {
-			return v, nil
+			return v
 		}
 
 		acts := sp.sel.MatchActions
@@ -103,7 +145,7 @@ func (e *Evaluator) Evaluate(ev *Event) (*Verdict, error) {
 
 	v.Posted = post
 
-	return v, nil
+	return v
 }
 
 // decide tries the selectors in order and returns the plan of the first one

@@ -32,21 +32,27 @@ type wireCurrent struct {
 	} `json:"cap_masks"`
 }
 
-// applyBaseline sets ExecNamespaces and ExecCaps of an event's process from
-// the first exec event of that PID seen so far in the export.
-func applyBaseline(set *EventSet, ev *Event) {
-	b, ok := set.baseline[ev.Process.PID]
+// applyBaseline sets ExecNamespaces and ExecCaps of a process from the first
+// exec event of its PID seen so far in the export. It also serves the
+// processes in EventSet.Processes, so that an event built from one carries
+// the baseline.
+func applyBaseline(set *EventSet, p *Process) {
+	if p == nil {
+		return
+	}
+
+	b, ok := set.baseline[p.PID]
 	if !ok {
 		return
 	}
 
 	if b.Namespaces != nil {
-		ev.Process.ExecNamespaces = maps.Clone(b.Namespaces)
+		p.ExecNamespaces = maps.Clone(b.Namespaces)
 	}
 
 	if b.CapsKnown {
 		c := b.Caps
-		ev.Process.ExecCaps = &c
+		p.ExecCaps = &c
 	}
 }
 

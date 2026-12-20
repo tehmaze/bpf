@@ -176,6 +176,7 @@ func readExportLine(set *EventSet, data []byte, pos Pos) error {
 		}
 
 		registerProcess(set, w.Process, true)
+		applyBaseline(set, set.Processes[w.Process.ExecID])
 		registerProcess(set, w.Parent, false)
 
 		for i := range w.Ancestors {
@@ -196,7 +197,7 @@ func readExportLine(set *EventSet, data []byte, pos Pos) error {
 		return err
 	}
 
-	applyBaseline(set, ev)
+	applyBaseline(set, &ev.Process)
 
 	if c, ok := top[currentKey]; ok {
 		if err := applyCurrent(ev, c); err != nil {

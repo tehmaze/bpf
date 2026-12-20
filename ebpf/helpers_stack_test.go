@@ -36,7 +36,7 @@ func runStack(t *testing.T, env *ctx.Env, m maps.Map, insns []Instruction) uint6
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := vm.RunCtx(ctx.NewRegs(ctx.ArchX86_64), env)
+	r, err := vm.RunContext(ctx.NewRegs(ctx.ArchX86_64), env)
 	if err != nil {
 		t.Fatal(err)
 	}

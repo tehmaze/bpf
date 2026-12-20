@@ -334,9 +334,9 @@ func TestEntryRegisters(t *testing.T) {
 		t.Errorf("r10 = %#x", got)
 	}
 	vm, _ := New(prog(movX(R0, R3), alu64X(ALUAdd, R0, R4), alu64X(ALUAdd, R0, R5), alu64X(ALUAdd, R0, R2), exit()))
-	got, _ = vm.RunContext([]byte{1}, []byte{2})
+	got, _ = vm.RunRaw([]byte{1}, []byte{2})
 	if got != 0 {
-		t.Errorf("r2-r5 on RunContext = %d, want 0", got)
+		t.Errorf("r2-r5 on RunRaw = %d, want 0", got)
 	}
 }
 
@@ -470,14 +470,14 @@ func TestOutOfBounds(t *testing.T) {
 func TestPacketRegion(t *testing.T) {
 	pkt := []byte{9, 8, 7}
 	vm, _ := New(prog(ld64(R1, regionPacket<<32), ldx(SizeB, R0, R1, 2), exit()))
-	got, err := vm.RunContext([]byte{1}, pkt)
+	got, err := vm.RunRaw([]byte{1}, pkt)
 	if err != nil || got != 7 {
 		t.Fatalf("got %d, %v", got, err)
 	}
 	// ctx is writable, but the packet is untouched by stores to ctx.
 	vm, _ = New(prog(st(SizeB, R1, 0, 5), movK(R0, 0), exit()))
 	ctx := []byte{1}
-	if _, err := vm.RunContext(ctx, pkt); err != nil || ctx[0] != 5 {
+	if _, err := vm.RunRaw(ctx, pkt); err != nil || ctx[0] != 5 {
 		t.Fatalf("ctx write: %v %v", ctx, err)
 	}
 }
@@ -515,7 +515,7 @@ func TestLegacyPacketLoads(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, err := vm.RunContext(nil, pkt)
+			got, err := vm.RunRaw(nil, pkt)
 			if err != nil || got != c.want {
 				t.Fatalf("got %d, %v; want %d", got, err, c.want)
 			}
@@ -526,7 +526,7 @@ func TestLegacyPacketLoads(t *testing.T) {
 	if got, err := vm.Run([]byte{42}); err != nil || got != 42 {
 		t.Errorf("Run: %d, %v", got, err)
 	}
-	if got, err := vm.RunContext([]byte{42}, nil); err != nil || got != 0 {
+	if got, err := vm.RunRaw([]byte{42}, nil); err != nil || got != 0 {
 		t.Errorf("no packet: %d, %v", got, err)
 	}
 }
@@ -952,7 +952,7 @@ func FuzzRun(f *testing.F) {
 		mem := []byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}
 		// Fuzzing only looks for panics, so run results are ignored.
 		_, _ = vm.Run(mem)
-		_, _ = vm.RunContext(mem[:4], mem[4:])
+		_, _ = vm.RunRaw(mem[:4], mem[4:])
 		_, _ = vm.Run(nil)
 		// The same program without maps or helpers must also be safe.
 		if vm, err := New(insns, WithInstructionLimit(2000)); err == nil {

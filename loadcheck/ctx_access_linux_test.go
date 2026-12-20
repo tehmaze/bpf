@@ -259,7 +259,7 @@ func ctxCompareXDP(t *testing.T, k bpf.KernelVersion, prog []ebpf.Instruction, p
 	}
 	x := ctx.NewXDP(pkt)
 	x.Kernel = k
-	ret, err := vm.RunCtx(x, nil)
+	ret, err := vm.RunContext(x, nil)
 	if err != nil {
 		t.Fatalf("interpreter: %v", err)
 	}
@@ -374,7 +374,7 @@ func TestOracleCsumDiff(t *testing.T) {
 			}
 			x := ctx.NewXDP(ctxOracleFrame(64, [6]byte{}))
 			x.Kernel = k
-			ret, err := vm.RunCtx(x, nil)
+			ret, err := vm.RunContext(x, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -475,7 +475,7 @@ func TestOracleSKBHelpers(t *testing.T) {
 			}
 			s := ctx.NewSKB(r.typ, frame)
 			s.Kernel = k
-			ret, err := vm.RunCtx(s, nil)
+			ret, err := vm.RunContext(s, nil)
 			if err != nil {
 				t.Fatalf("interpreter: %v", err)
 			}
@@ -535,7 +535,7 @@ func TestOracleSKBFields(t *testing.T) {
 					}
 					s := ctx.NewSKB(pt, frame)
 					s.Kernel = k
-					ret, err := vm.RunCtx(s, nil)
+					ret, err := vm.RunContext(s, nil)
 					if err != nil {
 						t.Fatal(err)
 					}

@@ -31,10 +31,10 @@ func xdpMDPrologue() []ebpf.Instruction {
 	}
 }
 
-// TestRunCtxXDPFixtures runs the clang-built XDP programs of TestXDPFixtures
+// TestRunContextXDPFixtures runs the clang-built XDP programs of TestXDPFixtures
 // on struct xdp_md, with a prologue that reads data and data_end, and
 // compares the maps with the same goldens.
-func TestRunCtxXDPFixtures(t *testing.T) {
+func TestRunContextXDPFixtures(t *testing.T) {
 	pcaps, err := filepath.Glob("../testdata/pcap/*.pcap")
 	if err != nil || len(pcaps) == 0 {
 		t.Fatalf("no pcaps: %v", err)
@@ -81,7 +81,7 @@ func TestRunCtxXDPFixtures(t *testing.T) {
 					t.Fatal(err)
 				}
 				for i, p := range pkts {
-					if _, err := entry.RunCtx(ctx.NewXDP(p.Data), nil); err != nil {
+					if _, err := entry.RunContext(ctx.NewXDP(p.Data), nil); err != nil {
 						t.Fatalf("frame %d: %v", i+1, err)
 					}
 				}
@@ -113,7 +113,7 @@ func testFrame(n int) []byte {
 	return b
 }
 
-func TestRunCtxXDPFields(t *testing.T) {
+func TestRunContextXDPFields(t *testing.T) {
 	prog := []ebpf.Instruction{
 		ebpf.LdxW(ebpf.R2, ebpf.R1, 0),  // data
 		ebpf.LdxW(ebpf.R3, ebpf.R1, 4),  // data_end
@@ -133,16 +133,16 @@ func TestRunCtxXDPFields(t *testing.T) {
 	}
 	x := ctx.NewXDP(testFrame(60))
 	x.IngressIfindex, x.RxQueueIndex = 3, 2
-	got, err := newCtxVM(t, prog).RunCtx(x, nil)
+	got, err := newCtxVM(t, prog).RunContext(x, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if want := uint64(2)<<32 | 3<<16 | 60; got != want {
-		t.Errorf("RunCtx = %#x, want %#x", got, want)
+		t.Errorf("RunContext = %#x, want %#x", got, want)
 	}
 }
 
-func TestRunCtxXDPWritesPacket(t *testing.T) {
+func TestRunContextXDPWritesPacket(t *testing.T) {
 	// Bounds check as the verifier wants it, then write the first byte and
 	// the Ethernet type.
 	prog := []ebpf.Instruction{
@@ -161,12 +161,12 @@ func TestRunCtxXDPWritesPacket(t *testing.T) {
 	}
 	pkt := testFrame(40)
 	x := ctx.NewXDP(pkt)
-	got, err := newCtxVM(t, prog).RunCtx(x, nil)
+	got, err := newCtxVM(t, prog).RunContext(x, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got != 0x12 {
-		t.Errorf("RunCtx = %#x, want 0x12", got)
+		t.Errorf("RunContext = %#x, want 0x12", got)
 	}
 	want := slices.Clone(pkt)
 	want[0] = 0x77
@@ -179,7 +179,7 @@ func TestRunCtxXDPWritesPacket(t *testing.T) {
 	}
 }
 
-func TestRunCtxRejectsContextAccess(t *testing.T) {
+func TestRunContextRejectsContextAccess(t *testing.T) {
 	tests := []struct {
 		name string
 		ctx  func() ctx.Context
@@ -209,9 +209,9 @@ func TestRunCtxRejectsContextAccess(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := newCtxVM(t, tt.prog).RunCtx(tt.ctx(), nil)
+			_, err := newCtxVM(t, tt.prog).RunContext(tt.ctx(), nil)
 			if !errors.Is(err, bpf.ErrOutOfBounds) {
-				t.Fatalf("RunCtx error = %v, want one wrapping bpf.ErrOutOfBounds", err)
+				t.Fatalf("RunContext error = %v, want one wrapping bpf.ErrOutOfBounds", err)
 			}
 			var ie *bpf.InstructionError
 			if !errors.As(err, &ie) {
@@ -221,15 +221,15 @@ func TestRunCtxRejectsContextAccess(t *testing.T) {
 	}
 }
 
-func TestRunCtxAccessErrorNamesTheLayout(t *testing.T) {
+func TestRunContextAccessErrorNamesTheLayout(t *testing.T) {
 	vm := newCtxVM(t, []ebpf.Instruction{ebpf.LdxB(ebpf.R0, ebpf.R1, 0), ebpf.Exit()})
-	_, err := vm.RunCtx(ctx.NewXDP(testFrame(20)), nil)
+	_, err := vm.RunContext(ctx.NewXDP(testFrame(20)), nil)
 	if !errors.Is(err, ctx.ErrAccess) {
-		t.Errorf("RunCtx error = %v, want one wrapping ctx.ErrAccess", err)
+		t.Errorf("RunContext error = %v, want one wrapping ctx.ErrAccess", err)
 	}
 }
 
-func TestRunCtxSKBFields(t *testing.T) {
+func TestRunContextSKBFields(t *testing.T) {
 	prog := []ebpf.Instruction{
 		ebpf.LdxW(ebpf.R2, ebpf.R1, 16), // protocol
 		ebpf.StxW(ebpf.R1, ebpf.R2, 8),  // mark = protocol
@@ -247,12 +247,12 @@ func TestRunCtxSKBFields(t *testing.T) {
 		ebpf.Exit(),
 	}
 	s := ctx.NewSKB(progs.TypeSchedCLS, testFrame(60))
-	got, err := newCtxVM(t, prog).RunCtx(s, nil)
+	got, err := newCtxVM(t, prog).RunContext(s, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if want := uint64(60)<<40 | uint64(0)<<32 | 8; got != want {
-		t.Errorf("RunCtx = %#x, want %#x", got, want)
+		t.Errorf("RunContext = %#x, want %#x", got, want)
 	}
 	if s.Mark != 8 {
 		t.Errorf("mark = %d, want 8", s.Mark)
@@ -262,7 +262,7 @@ func TestRunCtxSKBFields(t *testing.T) {
 	}
 }
 
-func TestRunCtxSKBDirectPacketAccess(t *testing.T) {
+func TestRunContextSKBDirectPacketAccess(t *testing.T) {
 	read := []ebpf.Instruction{
 		ebpf.LdxW(ebpf.R2, ebpf.R1, 76),
 		ebpf.LdxW(ebpf.R3, ebpf.R1, 80),
@@ -286,18 +286,18 @@ func TestRunCtxSKBDirectPacketAccess(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.typ.String(), func(t *testing.T) {
-			got, err := newCtxVM(t, read).RunCtx(ctx.NewSKB(tt.typ, frame), nil)
+			got, err := newCtxVM(t, read).RunContext(ctx.NewSKB(tt.typ, frame), nil)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if got != tt.want {
-				t.Errorf("RunCtx = %#x, want %#x", got, tt.want)
+				t.Errorf("RunContext = %#x, want %#x", got, tt.want)
 			}
 		})
 	}
 }
 
-func TestRunCtxSKBLegacyLoads(t *testing.T) {
+func TestRunContextSKBLegacyLoads(t *testing.T) {
 	frame := testFrame(60)
 	frame[14], frame[15], frame[16] = 0x45, 0x01, 0x02
 	const (
@@ -324,12 +324,12 @@ func TestRunCtxSKBLegacyLoads(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			prog := []ebpf.Instruction{tt.ins, ebpf.Exit()}
-			got, err := newCtxVM(t, prog).RunCtx(ctx.NewSKB(tt.typ, frame), nil)
+			got, err := newCtxVM(t, prog).RunContext(ctx.NewSKB(tt.typ, frame), nil)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if got != tt.want {
-				t.Errorf("RunCtx = %#x, want %#x", got, tt.want)
+				t.Errorf("RunContext = %#x, want %#x", got, tt.want)
 			}
 		})
 	}
@@ -370,7 +370,7 @@ func adjustProgram(steps ...[2]int32) []ebpf.Instruction {
 	return p
 }
 
-func TestRunCtxXDPAdjustHelpers(t *testing.T) {
+func TestRunContextXDPAdjustHelpers(t *testing.T) {
 	head, meta, tail := ebpf.HelperXDPAdjustHead, ebpf.HelperXDPAdjustMeta, ebpf.HelperXDPAdjustTail
 	neg := func(e int) uint64 { return uint64(-int64(e)) }
 	tests := []struct {
@@ -398,18 +398,18 @@ func TestRunCtxXDPAdjustHelpers(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			x := ctx.NewXDP(testFrame(64))
-			got, err := newCtxVM(t, adjustProgram(tt.steps...)).RunCtx(x, nil)
+			got, err := newCtxVM(t, adjustProgram(tt.steps...)).RunContext(x, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if got != tt.want {
-				t.Errorf("RunCtx = %#x, want %#x", got, tt.want)
+				t.Errorf("RunContext = %#x, want %#x", got, tt.want)
 			}
 		})
 	}
 }
 
-func TestRunCtxXDPAdjustHeadReloadsPointers(t *testing.T) {
+func TestRunContextXDPAdjustHeadReloadsPointers(t *testing.T) {
 	// data is loaded before and after adjust_head: the pointers differ by
 	// the delta.
 	prog := []ebpf.Instruction{
@@ -424,7 +424,7 @@ func TestRunCtxXDPAdjustHeadReloadsPointers(t *testing.T) {
 		ebpf.Exit(),
 	}
 	x := ctx.NewXDP(testFrame(64))
-	got, err := newCtxVM(t, prog).RunCtx(x, nil)
+	got, err := newCtxVM(t, prog).RunContext(x, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -436,7 +436,7 @@ func TestRunCtxXDPAdjustHeadReloadsPointers(t *testing.T) {
 	}
 }
 
-func TestRunCtxSkbLoadBytes(t *testing.T) {
+func TestRunContextSkbLoadBytes(t *testing.T) {
 	// Copy n bytes at off to the stack, and return the helper's result with
 	// the first and last copied byte.
 	build := func(off, n int32) []ebpf.Instruction {
@@ -472,18 +472,18 @@ func TestRunCtxSkbLoadBytes(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := newCtxVM(t, build(tt.off, tt.n)).RunCtx(ctx.NewSKB(tt.typ, frame), nil)
+			got, err := newCtxVM(t, build(tt.off, tt.n)).RunContext(ctx.NewSKB(tt.typ, frame), nil)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if got != tt.want {
-				t.Errorf("RunCtx = %#x, want %#x", got, tt.want)
+				t.Errorf("RunContext = %#x, want %#x", got, tt.want)
 			}
 		})
 	}
 }
 
-func TestRunCtxSkbLoadBytesClearsOnError(t *testing.T) {
+func TestRunContextSkbLoadBytesClearsOnError(t *testing.T) {
 	prog := []ebpf.Instruction{
 		ebpf.Mov64Imm(ebpf.R6, -1),
 		ebpf.StxDW(ebpf.R10, ebpf.R6, -16), // dirty the buffer
@@ -495,7 +495,7 @@ func TestRunCtxSkbLoadBytesClearsOnError(t *testing.T) {
 		ebpf.LdxDW(ebpf.R0, ebpf.R10, -16),
 		ebpf.Exit(),
 	}
-	got, err := newCtxVM(t, prog).RunCtx(ctx.NewSKB(progs.TypeSchedCLS, testFrame(60)), nil)
+	got, err := newCtxVM(t, prog).RunContext(ctx.NewSKB(progs.TypeSchedCLS, testFrame(60)), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -504,7 +504,7 @@ func TestRunCtxSkbLoadBytesClearsOnError(t *testing.T) {
 	}
 }
 
-func TestRunCtxSkbStoreBytes(t *testing.T) {
+func TestRunContextSkbStoreBytes(t *testing.T) {
 	build := func(off, n int32, flags int32) []ebpf.Instruction {
 		return []ebpf.Instruction{
 			ebpf.Mov64Reg(ebpf.R6, ebpf.R1),
@@ -540,12 +540,12 @@ func TestRunCtxSkbStoreBytes(t *testing.T) {
 			frame := testFrame(60)
 			s := ctx.NewSKB(progs.TypeSchedCLS, frame)
 			s.Hash = 99
-			got, err := newCtxVM(t, build(tt.off, tt.n, tt.flag)).RunCtx(s, nil)
+			got, err := newCtxVM(t, build(tt.off, tt.n, tt.flag)).RunContext(s, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if got != tt.want {
-				t.Errorf("RunCtx = %#x, want %#x", got, tt.want)
+				t.Errorf("RunContext = %#x, want %#x", got, tt.want)
 			}
 			want := slices.Clone(frame)
 			if tt.wrote {
@@ -564,7 +564,7 @@ func TestRunCtxSkbStoreBytes(t *testing.T) {
 	}
 }
 
-func TestRunCtxSkbStoreBytesNeedsTC(t *testing.T) {
+func TestRunContextSkbStoreBytesNeedsTC(t *testing.T) {
 	prog := []ebpf.Instruction{
 		ebpf.Mov64Imm(ebpf.R2, 0),
 		ebpf.Mov64Reg(ebpf.R3, ebpf.R10),
@@ -575,7 +575,7 @@ func TestRunCtxSkbStoreBytesNeedsTC(t *testing.T) {
 		ebpf.CallImm(ebpf.HelperSkbStoreBytes),
 		ebpf.Exit(),
 	}
-	_, err := newCtxVM(t, prog).RunCtx(ctx.NewSKB(progs.TypeSocketFilter, testFrame(60)), nil)
+	_, err := newCtxVM(t, prog).RunContext(ctx.NewSKB(progs.TypeSocketFilter, testFrame(60)), nil)
 	if !errors.Is(err, bpf.ErrInvalidProgram) {
 		t.Errorf("error = %v, want one wrapping ErrInvalidProgram", err)
 	}
@@ -639,7 +639,7 @@ func TestCsumDiff(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			x := ctx.NewXDP(testFrame(20))
 			x.Kernel = tt.kernel
-			got, err := newCtxVM(t, csumProgram(tt.from, tt.to, tt.seed)).RunCtx(x, nil)
+			got, err := newCtxVM(t, csumProgram(tt.from, tt.to, tt.seed)).RunContext(x, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

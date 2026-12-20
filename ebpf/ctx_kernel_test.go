@@ -128,7 +128,7 @@ func TestKprobeReadsModelledTask(t *testing.T) {
 				t.Fatal(err)
 			}
 			env := &ctx.Env{Kernel: k.Memory(), Task: task, CPU: 1, CPUs: 2, PerCPUBase: percpu}
-			got, err := vm.RunCtx(ctx.NewRegs(ctx.ArchX86_64), env)
+			got, err := vm.RunContext(ctx.NewRegs(ctx.ArchX86_64), env)
 			if err != nil {
 				t.Fatal(err)
 			}

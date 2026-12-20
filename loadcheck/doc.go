@@ -167,7 +167,7 @@
 // log level of __log_level, and the maps of the object. It records, per
 // program, a [Record] of suite [SuiteSelftests] with the kernel's verdict
 // against the annotation (__success, __failure), whether the verifier log
-// matches the __msg patterns, whether ebpf.Verify agrees with the kernel, and,
+// matches the __msg patterns, whether ebpf.Validate agrees with the kernel, and,
 // for programs with a __retval, the return value of BPF_PROG_TEST_RUN (64
 // zero bytes in, one repetition, a struct __sk_buff context for
 // __linear_size) against the annotation and this module's interpreter. A

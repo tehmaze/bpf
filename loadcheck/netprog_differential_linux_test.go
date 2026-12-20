@@ -229,7 +229,7 @@ func npCompare(t *testing.T, k bpf.KernelVersion, np npProgram, c npCapture) {
 		case progs.TypeXDP:
 			x := ctx.NewXDP(frame)
 			x.Kernel = k
-			oRet, err = vm.RunCtx(x, nil)
+			oRet, err = vm.RunContext(x, nil)
 			oOut = x.Output()
 		default:
 			s := ctx.NewSKB(np.typ, frame)
@@ -237,7 +237,7 @@ func npCompare(t *testing.T, k bpf.KernelVersion, np npProgram, c npCapture) {
 			if useCtx {
 				s.Mark, s.Priority = npMarkIn, npPriorityIn
 			}
-			oRet, err = vm.RunCtx(s, nil)
+			oRet, err = vm.RunContext(s, nil)
 			oOut, oMark, oPrio = s.Data(), s.Mark, s.Priority
 		}
 		if err != nil {

@@ -223,7 +223,7 @@ func (m *Machine) enter(c Call, cookie uint64, result *uint64) (*Outcome, error)
 	if result != nil {
 		regs.SetReturn(*result)
 	}
-	if out.Return, err = m.entry.RunCtx(progCtx, env); err != nil {
+	if out.Return, err = m.entry.RunContext(progCtx, env); err != nil {
 		return out, fmt.Errorf("entry program: %w", err)
 	}
 	if m.overKprobe != nil {
@@ -248,12 +248,12 @@ func (m *Machine) enter(c Call, cookie uint64, result *uint64) (*Outcome, error)
 // other functions, whose return value replaces that of the function.
 func (m *Machine) override(c Call, regs *ctx.Regs, env *ctx.Env, out *Outcome) error {
 	if c.Syscall {
-		if _, err := m.overKprobe.RunCtx(regs, env); err != nil {
+		if _, err := m.overKprobe.RunContext(regs, env); err != nil {
 			return fmt.Errorf("override program: %w", err)
 		}
 		return nil
 	}
-	ret, err := m.overFmod.RunCtx(ctx.NewTracing(nil, 0, true), env)
+	ret, err := m.overFmod.RunContext(ctx.NewTracing(nil, 0, true), env)
 	if err != nil {
 		return fmt.Errorf("override program: %w", err)
 	}

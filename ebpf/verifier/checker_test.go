@@ -11,12 +11,12 @@ import (
 )
 
 func TestCheckerRejectsInNew(t *testing.T) {
-	// The structural checks of ebpf.Verify pass: they do not track whether
+	// The structural checks of ebpf.Validate pass: they do not track whether
 	// r2 holds a value.
 	insns := build(t, func(a *ebpf.Assembler) {
 		a.Emit(ebpf.Mov64Reg(r0, r2), ebpf.Exit())
 	})
-	if err := ebpf.Verify(insns, ebpf.WithProgramType(progs.TypeSocketFilter)); err != nil {
+	if err := ebpf.Validate(insns, ebpf.WithProgramType(progs.TypeSocketFilter)); err != nil {
 		t.Fatalf("structural check: %v", err)
 	}
 	_, err := ebpf.New(insns, ebpf.WithProgramType(progs.TypeSocketFilter), ebpf.WithVerifier(New()))
@@ -126,7 +126,7 @@ func TestMapSpecOf(t *testing.T) {
 }
 
 func TestCheckerUsesTheKernel(t *testing.T) {
-	// ebpf.Verify accepts loops; the verifier of Linux 4.19 does not.
+	// ebpf.Validate accepts loops; the verifier of Linux 4.19 does not.
 	insns := build(t, countLoop(10))
 	opts := []ebpf.Option{ebpf.WithProgramType(progs.TypeSocketFilter), ebpf.WithVerifier(New())}
 	if _, err := ebpf.New(insns, opts...); err != nil {

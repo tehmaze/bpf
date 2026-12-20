@@ -48,13 +48,13 @@ func TestTracingContextRefusesBadLoads(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := vm.RunCtx(ctx.NewTracing([]uint64{1}, 9, false), nil); err == nil {
+		if _, err := vm.RunContext(ctx.NewTracing([]uint64{1}, 9, false), nil); err == nil {
 			t.Errorf("%s: ran", tc.name)
 		}
 	}
 	// The same load of the return value works for fexit.
 	vm, _ := New(prog(ldx(SizeDW, R0, R1, 8), exit()))
-	got, err := vm.RunCtx(ctx.NewTracing([]uint64{1}, 9, true), nil)
+	got, err := vm.RunContext(ctx.NewTracing([]uint64{1}, 9, true), nil)
 	if err != nil || got != 9 {
 		t.Errorf("fexit return load = %d, %v; want 9", got, err)
 	}

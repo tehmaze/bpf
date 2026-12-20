@@ -16,7 +16,7 @@ rhel, err := features.Profile("rhel-9") // the newest RHEL 9 minor release
 if err != nil {
 	return err // wraps features.ErrUnknownProfile, and lists the names there are
 }
-err = ebpf.Verify(prog, ebpf.WithFeatures(rhel), ebpf.WithProgramType(progs.TypeXDP))
+err = ebpf.Validate(prog, ebpf.WithFeatures(rhel), ebpf.WithProgramType(progs.TypeXDP))
 ```
 
 `features.Mainline(v)` is the same kind of set for a mainline release, computed

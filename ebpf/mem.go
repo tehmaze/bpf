@@ -138,15 +138,15 @@ type machine struct {
 	// loops are the may_goto counters, one per frame.
 	loops [maxFrames]uint32
 
-	// env and ctx are those of a run started by VM.RunCtx; env is never
+	// env and ctx are those of a run started by VM.RunContext; env is never
 	// nil during a run (the zero Env when the caller gave none), ctx is nil
-	// for VM.Run and VM.RunContext.
+	// for VM.Run and VM.RunRaw.
 	env *ctx.Env
 	ctx ctx.Context
 
 	// layout is the layout of ctx, and hdrs its header offsets for the
 	// legacy packet loads when it has them; both are nil outside
-	// VM.RunCtx.
+	// VM.RunContext.
 	layout *ctx.Layout
 	hdrs   ctx.Headers
 }
@@ -254,7 +254,7 @@ func (m *machine) leaveFrame(f int) {
 
 var le = binary.LittleEndian
 
-// ctxLoad is a load of n bytes from the typed context of a RunCtx run, the
+// ctxLoad is a load of n bytes from the typed context of a RunContext run, the
 // slow path of a load whose address is in the (empty) context region. The
 // access is checked against the layout, as the verifier checks it, and the
 // value is what the kernel's rewritten load yields: packet pointer fields
@@ -310,7 +310,7 @@ func (m *machine) kernelLoad(addr, n uint64, signed bool) uint64 {
 }
 
 // ctxStore is a store of the low n bytes of v into the typed context of a
-// RunCtx run, from a register or (BPF_ST, which kernels from 6.6 on allow)
+// RunContext run, from a register or (BPF_ST, which kernels from 6.6 on allow)
 // an immediate.
 func (m *machine) ctxStore(addr, n, v uint64) error {
 	off := uint32(addr)

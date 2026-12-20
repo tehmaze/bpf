@@ -90,7 +90,7 @@ func structure(p *Program, c *config) (map[int]*Error, error) {
 	}
 	var deferred map[int]*Error
 	for {
-		err := ebpf.Verify(insns, opts...)
+		err := ebpf.Validate(insns, opts...)
 		if err == nil {
 			return deferred, nil
 		}

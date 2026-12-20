@@ -89,7 +89,7 @@ func runRetval(t *testing.T, cases []retvalCase, opts ...Option) {
 	t.Helper()
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if err := Verify(c.insns, opts...); err != nil {
+			if err := Validate(c.insns, opts...); err != nil {
 				t.Fatalf("Verify: %v", err)
 			}
 			got, err := run(t, c.insns, make([]byte, 64), opts...)
@@ -181,7 +181,7 @@ func TestAtomicLoadStoreWidth(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := vm.RunContext(nil, []byte{1, 2, 3}); !errors.Is(err, bpf.ErrOutOfBounds) {
+	if _, err := vm.RunRaw(nil, []byte{1, 2, 3}); !errors.Is(err, bpf.ErrOutOfBounds) {
 		t.Errorf("store into the packet: err = %v, want ErrOutOfBounds", err)
 	}
 }
@@ -219,7 +219,7 @@ func TestVerifyAtomicLoadStore(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			err := Verify(prog(Mov64Imm(R1, 0), Mov64Imm(R2, 0), c.ins, Mov64Imm(R0, 0), Exit()))
+			err := Validate(prog(Mov64Imm(R1, 0), Mov64Imm(R2, 0), c.ins, Mov64Imm(R0, 0), Exit()))
 			switch {
 			case c.ok && err != nil:
 				t.Errorf("rejected: %v", err)
@@ -392,7 +392,7 @@ func TestMayGotoTailCall(t *testing.T) {
 
 func TestVerifyMayGoto(t *testing.T) {
 	good := prog(MayGoto(0), Mov64Imm(R0, 0), Exit())
-	if err := Verify(good); err != nil {
+	if err := Validate(good); err != nil {
 		t.Fatal(err)
 	}
 	cases := []struct {
@@ -407,7 +407,7 @@ func TestVerifyMayGoto(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			err := Verify(prog(c.ins, Mov64Imm(R0, 0), Exit()))
+			err := Validate(prog(c.ins, Mov64Imm(R0, 0), Exit()))
 			if !errors.Is(err, bpf.ErrInvalidInstruction) {
 				t.Errorf("err = %v, want ErrInvalidInstruction", err)
 			}
@@ -420,7 +420,7 @@ func TestVerifyMayGoto(t *testing.T) {
 		"ends in may_goto":  prog(Mov64Imm(R0, 0), MayGoto(-1)),
 		"into an LD_IMM64b": prog(LdImm64(R0, 1), MayGoto(-2), Exit()),
 	} {
-		if err := Verify(p); !errors.Is(err, bpf.ErrInvalidProgram) {
+		if err := Validate(p); !errors.Is(err, bpf.ErrInvalidProgram) {
 			t.Errorf("%s: err = %v, want ErrInvalidProgram", name, err)
 		}
 	}
@@ -485,7 +485,7 @@ func TestAddrSpaceCast(t *testing.T) {
 }
 
 func TestVerifyAddrSpaceCast(t *testing.T) {
-	ok := func(i Instruction) error { return Verify(prog(Mov64Imm(R2, 0), i, Mov64Imm(R0, 0), Exit())) }
+	ok := func(i Instruction) error { return Validate(prog(Mov64Imm(R2, 0), i, Mov64Imm(R0, 0), Exit())) }
 	for _, i := range []Instruction{AddrSpaceCast(R1, R2, 0, 1), AddrSpaceCast(R1, R2, 1, 0)} {
 		if err := ok(i); err != nil {
 			t.Errorf("%v: %v", i, err)
@@ -516,7 +516,7 @@ func TestAddrSpaceCastPointerUse(t *testing.T) {
 		LdxW(R3, R1, 0), Add32Imm(R3, 5), StxW(R1, R3, 0),
 		AddrSpaceCast(R1, R0, 0, 1),
 		LdxW(R3, R1, 0), Add32Imm(R3, 5), StxW(R1, R3, 0), Exit())
-	if err := Verify(insns); err != nil {
+	if err := Validate(insns); err != nil {
 		t.Errorf("Verify: %v", err)
 	}
 	if _, err := run(t, prog(Mov64Imm(R1, 0x10), AddrSpaceCast(R1, R1, 0, 1), LdxW(R0, R1, 0), Exit()), nil); !errors.Is(err, bpf.ErrOutOfBounds) {
@@ -621,7 +621,7 @@ func TestVerifyGotox(t *testing.T) {
 		"offset between entries":         {prog(ldMapValue(R0, 0, 4), LdxDW(R0, R0, 0), Gotox(R0), Mov64Imm(R0, 0), Exit()), []Option{table}, bpf.ErrInvalidInstruction},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if err := Verify(c.insns, c.opts...); !errors.Is(err, c.err) {
+			if err := Validate(c.insns, c.opts...); !errors.Is(err, c.err) {
 				t.Errorf("err = %v, want %v", err, c.err)
 			}
 		})
@@ -1013,7 +1013,7 @@ func TestBpfForEachMapElem(t *testing.T) {
 func TestVerifyFunctionAddress(t *testing.T) {
 	// main: load the function, then exit; the function is at slot 4.
 	ok := prog(LdFunc(R2, 3), Mov64Imm(R0, 0), Exit(), Mov64Imm(R0, 1), Exit())
-	if err := Verify(ok); err != nil {
+	if err := Validate(ok); err != nil {
 		t.Fatal(err)
 	}
 	for name, p := range map[string][]Instruction{
@@ -1022,14 +1022,14 @@ func TestVerifyFunctionAddress(t *testing.T) {
 		"inside an LD_IMM64":         prog(LdFunc(R2, 0), Mov64Imm(R0, 0), Exit()),
 		"after a fall-through":       prog(LdFunc(R2, 2), Mov64Imm(R0, 0), Mov64Imm(R0, 1), Exit()),
 	} {
-		if err := Verify(p); !errors.Is(err, bpf.ErrInvalidInstruction) {
+		if err := Validate(p); !errors.Is(err, bpf.ErrInvalidInstruction) {
 			t.Errorf("%s: err = %v, want ErrInvalidInstruction", name, err)
 		}
 	}
 	// The upper immediate must be zero.
 	bad := LdFunc(R2, 3)
 	bad.Imm64 |= 1 << 40
-	if err := Verify(prog(bad, Mov64Imm(R0, 0), Exit(), Mov64Imm(R0, 1), Exit())); !errors.Is(err, bpf.ErrInvalidInstruction) {
+	if err := Validate(prog(bad, Mov64Imm(R0, 0), Exit(), Mov64Imm(R0, 1), Exit())); !errors.Is(err, bpf.ErrInvalidInstruction) {
 		t.Errorf("second immediate: err = %v", err)
 	}
 	// A function address is a plain value to the program: it can be copied,
@@ -1053,7 +1053,7 @@ func TestLdIndLinkLayerKeepsRegisters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := vm.RunContext(make([]byte, 8), pkt)
+	got, err := vm.RunRaw(make([]byte, 8), pkt)
 	// The word at offset 2 is 0xbeef0102, so the program ends with
 	// r8 + r7 = 35.
 	if err != nil || got != 35 {
@@ -1061,7 +1061,7 @@ func TestLdIndLinkLayerKeepsRegisters(t *testing.T) {
 	}
 	// Without a packet the load fails and ends the program with 0, as the
 	// kernel's hidden exit does.
-	got, err = vm.RunContext(make([]byte, 8), nil)
+	got, err = vm.RunRaw(make([]byte, 8), nil)
 	if err != nil || got != 0 {
 		t.Errorf("empty packet: r0 = %d, %v, want 0", got, err)
 	}
@@ -1078,7 +1078,7 @@ func TestLdAbsNegativeOffsets(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return vm.RunContext(nil, pkt)
+		return vm.RunRaw(nil, pkt)
 	}
 	nh := []Option{WithNetworkOffset(14)}
 	for _, c := range []struct {

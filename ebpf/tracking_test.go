@@ -75,7 +75,7 @@ func TestWithVerifier(t *testing.T) {
 		}
 	})
 	t.Run("Verify does not run it", func(t *testing.T) {
-		if err := Verify(ok, WithVerifier(&fakeVerifier{err: rejected})); err != nil {
+		if err := Validate(ok, WithVerifier(&fakeVerifier{err: rejected})); err != nil {
 			t.Fatalf("Verify = %v", err)
 		}
 	})

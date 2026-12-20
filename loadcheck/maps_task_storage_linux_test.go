@@ -337,7 +337,7 @@ func TestOracleTaskHelpers(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		oret, err := vm.RunCtx(ctx.NewRawTracepoint(), &ctx.Env{Task: &ctx.Task{Addr: task}})
+		oret, err := vm.RunContext(ctx.NewRawTracepoint(), &ctx.Env{Task: &ctx.Task{Addr: task}})
 		if err != nil {
 			t.Fatalf("%s: %v", s.name, err)
 		}
@@ -369,7 +369,7 @@ func TestOracleGetCurrentTaskBTF(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	oret, err := vm.RunCtx(ctx.NewRawTracepoint(), &ctx.Env{Task: &ctx.Task{Addr: 0xffff888000001000}})
+	oret, err := vm.RunContext(ctx.NewRawTracepoint(), &ctx.Env{Task: &ctx.Task{Addr: 0xffff888000001000}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -431,7 +431,7 @@ func TestOracleProbeWriteUser(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		oret, err := vm.RunCtx(ctx.NewRawTracepoint(), &ctx.Env{User: user})
+		oret, err := vm.RunContext(ctx.NewRawTracepoint(), &ctx.Env{User: user})
 		if err != nil {
 			t.Fatalf("%s: %v", tc.name, err)
 		}

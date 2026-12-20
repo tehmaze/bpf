@@ -32,7 +32,7 @@ func asmFixture(t *testing.T, name string, a *Assembler, opts ...AssembleOption)
 		dec, _ := Decode(want, binary.LittleEndian)
 		t.Fatalf("%s: encoding differs from llvm-mc\n got: %v\nwant: %v", name, prog, dec)
 	}
-	if err := Verify(prog); err != nil {
+	if err := Validate(prog); err != nil {
 		t.Fatalf("%s: Verify: %v", name, err)
 	}
 	return prog
@@ -791,7 +791,7 @@ func asmFuzzOne(t testing.TB, data []byte) {
 		}
 		return
 	}
-	if err := Verify(prog); err != nil {
+	if err := Validate(prog); err != nil {
 		t.Fatalf("Verify: %v", err)
 	}
 	asmCheckTargets(t, prog, jumps, markers)

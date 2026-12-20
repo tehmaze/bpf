@@ -44,7 +44,7 @@ func checkRun(t testing.TB, raw, ctx []byte) bool {
 	}
 	buf := make([]byte, skbSize)
 	copy(buf, ctx)
-	_, err = vm.RunContext(buf, nil)
+	_, err = vm.RunRaw(buf, nil)
 	if errors.Is(err, bpf.ErrOutOfBounds) {
 		t.Fatalf("accepted program faulted: %v\n%v", err, insns)
 	}

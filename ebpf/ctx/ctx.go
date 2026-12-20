@@ -305,7 +305,7 @@ func Lookup(t progs.Type, at progs.AttachType) (*Layout, bool) {
 
 // Context is the context of one run: the memory the program's r1 points to
 // and, for packet programs, the packet. Package ebpf runs a program on a
-// Context with VM.RunCtx; the contexts of this package ([XDP], [SKB], [Regs],
+// Context with VM.RunContext; the contexts of this package ([XDP], [SKB], [Regs],
 // [Tracepoint]) implement it.
 type Context interface {
 	// Layout returns the layout of the context.

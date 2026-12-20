@@ -153,7 +153,7 @@ The Linux kernel ships a large set of BPF verifier tests
 (`tools/testing/selftests/bpf/progs/verifier_*.c`), each program annotated with
 the outcome the kernel expects (`__success`, `__failure`, `__msg`, `__retval`).
 `internal/selftests` loads the compiled objects with this module's own ELF
-loader and counts how often `ebpf.Verify` and the interpreter agree with those
+loader and counts how often `ebpf.Validate` and the interpreter agree with those
 annotations. A disagreement is counted and does not fail the test. The sources are GPL-2.0, so
 they are fetched and compiled at build time, never committed (see
 `internal/selftests/README.md`).

@@ -41,7 +41,7 @@ func insnError(pc int, sentinel error, format string, args ...any) error {
 
 // compile flattens a program into slot-indexed ops, resolves helpers, and
 // performs the structural checks that make interpretation memory safe. It is
-// the implementation of [Verify].
+// the implementation of [Validate].
 func compile(insns []Instruction, cfg *config) ([]op, []HelperFunc, error) {
 	n := 0
 	for _, ins := range insns {

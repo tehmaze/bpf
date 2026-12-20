@@ -10,7 +10,7 @@ import (
 	"github.com/tehmaze/bpf/internal/since"
 )
 
-// ErrUnsupportedByKernel is wrapped by the errors that [Verify] and [New]
+// ErrUnsupportedByKernel is wrapped by the errors that [Validate] and [New]
 // return, when [WithKernel] or [WithFeatures] is set, for an instruction,
 // helper or map type that the target kernel does not have (or, with
 // [WithStrictFeatures], that nobody measured). For a mainline target the
@@ -24,7 +24,7 @@ var ErrUnsupportedByKernel = errors.New("ebpf: unsupported by the target kernel"
 // treated as this one.
 var kernelFloor = since.Floor
 
-// WithKernel makes [Verify] and [New] reject what the mainline kernel v does
+// WithKernel makes [Validate] and [New] reject what the mainline kernel v does
 // not have: instruction set features and helper functions introduced after v,
 // and map types ([WithMaps]) that are newer. It is [WithFeatures] of
 // [features.Mainline](v). The errors are [*bpf.InstructionError] values
@@ -39,7 +39,7 @@ func WithKernel(v bpf.KernelVersion) Option {
 	return WithFeatures(features.Mainline(v))
 }
 
-// WithFeatures makes [Verify] and [New] reject what the set fs marks
+// WithFeatures makes [Validate] and [New] reject what the set fs marks
 // [features.Absent]: instruction set features, helper IDs (for the program
 // type given by [WithProgramType], those that type may not call), kfunc calls,
 // map-value loads and, in [New], the types of the maps of [WithMaps]. What the
@@ -63,7 +63,7 @@ func WithStrictFeatures() Option {
 	return func(c *config) { c.strict = true }
 }
 
-// WithProgramType tells [Verify] and [New] the type of the program, which
+// WithProgramType tells [Validate] and [New] the type of the program, which
 // makes the helper check per type: a helper that the set marks Absent for
 // programs of type t is rejected, though the kernel has it. Sets with no data
 // per type, such as those of [features.Mainline], answer from the global
@@ -381,7 +381,7 @@ func (c *config) gateHelper(pc int, id int32) error {
 }
 
 // checkMaps rejects the maps whose type the set lacks. [New] calls it; maps
-// are not part of [Verify]'s answer.
+// are not part of [Validate]'s answer.
 func (c *config) checkMaps() error {
 	if c.features == nil {
 		return nil

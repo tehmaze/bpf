@@ -291,7 +291,7 @@ func (c *Call) Exit(r0 uint64) {
 	c.exitVal = r0
 }
 
-// Env returns the environment of the run: the one given to [VM.RunCtx], or
+// Env returns the environment of the run: the one given to [VM.RunContext], or
 // the zero [ctx.Env] for other runs and when none was given. It is never nil.
 func (c *Call) Env() *ctx.Env { return c.m.env }
 
@@ -299,6 +299,6 @@ func (c *Call) Env() *ctx.Env { return c.m.env }
 // that the helpers use.
 func (c *Call) CPU() uint32 { return c.m.env.CPU }
 
-// Context returns the context of a run started by [VM.RunCtx], nil for
-// [VM.Run] and [VM.RunContext].
+// Context returns the context of a run started by [VM.RunContext], nil for
+// [VM.Run] and [VM.RunRaw].
 func (c *Call) Context() ctx.Context { return c.m.ctx }

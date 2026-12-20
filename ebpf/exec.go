@@ -290,7 +290,7 @@ func (m *machine) loop(pc, base int) (uint64, error) {
 				continue
 			case uint8(OpGotox):
 				// The register holds a jump table entry, regionInsn<<32 |
-				// slot. A program that Verify accepted only has such values
+				// slot. A program that Validate accepted only has such values
 				// from a table, but a helper or a store could have changed
 				// the register, so it is checked.
 				v := r[o.dst&15]

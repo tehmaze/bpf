@@ -22,7 +22,7 @@ func runEnv(t testing.TB, insns []Instruction, env *ctx.Env, opts ...Option) (ui
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	return vm.RunCtx(ctx.NewXDP(make([]byte, 64)), env)
+	return vm.RunContext(ctx.NewXDP(make([]byte, 64)), env)
 }
 
 // putStack stores s, with a NUL, at fp+off.
@@ -82,7 +82,7 @@ func TestExternResolution(t *testing.T) {
 				if !errors.Is(err, tt.newErr) {
 					t.Fatalf("New error = %v, want %v", err, tt.newErr)
 				}
-				if verr := Verify(tt.insns, opts...); !errors.Is(verr, tt.newErr) {
+				if verr := Validate(tt.insns, opts...); !errors.Is(verr, tt.newErr) {
 					t.Fatalf("Verify error = %v, want %v", verr, tt.newErr)
 				}
 				return

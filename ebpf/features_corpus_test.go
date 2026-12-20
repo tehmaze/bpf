@@ -32,8 +32,8 @@ func TestFeaturesCorpus(t *testing.T) {
 	for _, c := range corpus.Cases {
 		built, _ := selftests.BuildMaps(c.Maps)
 		for _, v := range targets {
-			a := ebpf.Verify(c.Insns, ebpf.WithMaps(built...), ebpf.WithKernel(v))
-			b := ebpf.Verify(c.Insns, ebpf.WithMaps(built...), ebpf.WithFeatures(features.Mainline(v)))
+			a := ebpf.Validate(c.Insns, ebpf.WithMaps(built...), ebpf.WithKernel(v))
+			b := ebpf.Validate(c.Insns, ebpf.WithMaps(built...), ebpf.WithFeatures(features.Mainline(v)))
 			if fmt.Sprint(a) != fmt.Sprint(b) {
 				t.Fatalf("%s %s at %v: WithKernel %v, WithFeatures %v", c.File, c.Func, v, a, b)
 			}

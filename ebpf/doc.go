@@ -63,13 +63,13 @@
 //
 // # Running
 //
-// [New] runs [Verify] and compiles the program into a [VM]. Two calling
+// [New] runs [Validate] and compiles the program into a [VM]. Two calling
 // conventions exist:
 //
 //   - [VM.Run] follows uBPF: r1 points to mem, r2 holds its length, and the
 //     result is r0 at the outermost EXIT. mem is read-write, and is also
 //     the packet read by the legacy LD_ABS and LD_IND instructions.
-//   - [VM.RunContext] passes a read-write ctx in r1 and a separate read-only
+//   - [VM.RunRaw] passes a read-write ctx in r1 and a separate read-only
 //     packet for LD_ABS and LD_IND.
 //
 // The interpreter models a little-endian guest regardless of the host.
@@ -144,7 +144,7 @@
 // ([github.com/tehmaze/bpf/ebpf/maps.InsnArray]) given with
 // [WithMaps]. A map value load of such a map gives a read-only pointer to its
 // entries, 8 bytes each, and a 64-bit load of an entry gives the value that
-// gotox takes. [Verify] checks that the register holds an entry, with a small
+// gotox takes. [Validate] checks that the register holds an entry, with a small
 // flow analysis that follows the load, additions to the pointer and register
 // copies and nothing else (a spilled entry is rejected where the kernel's
 // verifier would accept it), and that every entry is an instruction of the
@@ -166,9 +166,9 @@
 // fails like that of a packet with no network header and ends the program with
 // 0. Package [github.com/tehmaze/bpf/cbpf] does the same with its Metadata.
 //
-// # What Verify does and does not do
+// # What Validate does and does not do
 //
-// [Verify] is structural, modelled on check_cfg, check_ld_imm and
+// [Validate] is structural, modelled on check_cfg, check_ld_imm and
 // check_helper_call in kernel/bpf/verifier.c. It rejects empty or over-long
 // programs, unknown opcodes, nonzero reserved fields, writes to r10, jumps
 // and calls outside the program or into the second slot of an LD_IMM64, a
@@ -177,7 +177,7 @@
 // a subprogram, and gotox through a register that holds no jump table entry.
 // It does no type, range or reachability
 // tracking, and it accepts loops. The run-time checks described above and the
-// instruction limit provide safety: a program that Verify accepts can still
+// instruction limit provide safety: a program that Validate accepts can still
 // fail at run time, but it cannot read or write outside the regions it was
 // given. A program that the kernel verifier would reject may run here.
 //
@@ -190,7 +190,7 @@
 //
 // # Kernel versions
 //
-// [WithKernel] makes [Verify] and [New] reject instructions and helpers that
+// [WithKernel] makes [Validate] and [New] reject instructions and helpers that
 // a given kernel release does not have, so a program can be checked against
 // the oldest kernel it must run on: the jump, atomic and sign-extension
 // additions, bpf-to-bpf and kfunc calls, function addresses, map-value loads,

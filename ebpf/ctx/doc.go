@@ -11,7 +11,7 @@
 // layouts.
 //
 // [Context] is the run-time side. [XDP], [SKB], [Regs] and [Tracepoint]
-// build the context of one run, and ebpf.VM.RunCtx runs a program on it.
+// build the context of one run, and ebpf.VM.RunContext runs a program on it.
 //
 // [Env] describes the rest of the world a run sees: the current task, the
 // CPU, the clock, and a modelled kernel and user [Memory] that the

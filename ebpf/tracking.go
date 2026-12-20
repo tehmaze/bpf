@@ -39,10 +39,10 @@ type Verifier interface {
 	Verify(insns []Instruction, in VerifyInput) error
 }
 
-// WithVerifier makes [New] run v after the structural checks of [Verify]
+// WithVerifier makes [New] run v after the structural checks of [Validate]
 // pass. New fails with the error of v when v rejects the program. When v
 // cannot judge it, New creates the VM anyway and [VM.Unverified] says why.
-// [Verify] itself does not run v.
+// [Validate] itself does not run v.
 func WithVerifier(v Verifier) Option {
 	return func(c *config) { c.verifier = v }
 }

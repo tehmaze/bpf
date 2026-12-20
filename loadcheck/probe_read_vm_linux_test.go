@@ -128,7 +128,7 @@ func TestOracleProbeReadVM(t *testing.T) {
 				if err != nil {
 					t.Fatalf("the interpreter rejected the program: %v", err)
 				}
-				ours, err := vm.RunCtx(ctx.NewRawTracepoint(runArgs[:]...), &ctx.Env{})
+				ours, err := vm.RunContext(ctx.NewRawTracepoint(runArgs[:]...), &ctx.Env{})
 				if err != nil {
 					t.Fatalf("interpreter run: %v", err)
 				}

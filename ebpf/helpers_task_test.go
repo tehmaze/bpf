@@ -15,7 +15,7 @@ func runWith(t *testing.T, insns []Instruction, c ctx.Context, env *ctx.Env, m .
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := vm.RunCtx(c, env)
+	r, err := vm.RunContext(c, env)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +171,7 @@ func TestTaskStorageHelperRejectsOtherMaps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := vm.RunCtx(ctx.NewRawTracepoint(), &ctx.Env{Task: &ctx.Task{Addr: 1}}); err == nil {
+	if _, err := vm.RunContext(ctx.NewRawTracepoint(), &ctx.Env{Task: &ctx.Task{Addr: 1}}); err == nil {
 		t.Error("task_storage_get on an array map ran")
 	}
 }

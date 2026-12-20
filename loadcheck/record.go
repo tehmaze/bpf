@@ -175,7 +175,7 @@ type Selftest struct {
 	MsgMatch *bool  `json:"msg_match,omitempty"`
 	MsgErr   string `json:"msg_err,omitempty"`
 
-	// Ours is this module's verdict, ebpf.Verify: "accept" or "reject"
+	// Ours is this module's verdict, ebpf.Validate: "accept" or "reject"
 	// ("panic" if it panicked). OursAgree reports whether it equals the
 	// kernel's; nil when the kernel's verdict is inconclusive.
 	Ours      string `json:"ours,omitempty"`

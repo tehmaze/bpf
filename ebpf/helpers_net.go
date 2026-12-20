@@ -54,7 +54,7 @@ func init() {
 }
 
 // registerNetHelpers adds the packet helpers to a default set. They work on
-// the typed contexts of [VM.RunCtx]: the XDP helpers on a [ctx.XDP], the skb
+// the typed contexts of [VM.RunContext]: the XDP helpers on a [ctx.XDP], the skb
 // helpers on a [ctx.SKB]. Called from a run with another kind of context
 // (or with [VM.Run]), they fail the run with [bpf.ErrInvalidProgram], where
 // the kernel's verifier would have refused the program.

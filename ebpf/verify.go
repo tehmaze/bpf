@@ -1,11 +1,11 @@
 package ebpf
 
-// MaxInstructions is the longest program accepted by [Verify], in 8-byte
+// MaxInstructions is the longest program accepted by [Validate], in 8-byte
 // slots (an LD_IMM64 counts as two). It is the kernel's
 // BPF_COMPLEXITY_LIMIT_INSNS.
 const MaxInstructions = 1_000_000
 
-// Verify checks that a program is structurally sound. It is run by [New], and
+// Validate checks that a program is structurally sound. It is run by [New], and
 // is available separately to validate a program without building a VM. The
 // options that matter are [WithMaps], [WithHelpers], [WithKernel] and
 // [WithFeatures] with [WithProgramType] and [WithStrictFeatures]; the others
@@ -36,7 +36,7 @@ const MaxInstructions = 1_000_000
 //     kernel lacks (see [ErrUnsupportedByKernel]); [New] also checks the
 //     types of the maps.
 //
-// Verify does no type, range or reachability tracking: memory safety is
+// Validate does no type, range or reachability tracking: memory safety is
 // enforced by bounds checks at run time, and the instruction limit bounds
 // loops. Unlike the kernel it accepts loops and back edges, and it does not
 // restrict tail calls: the kernel's rule against combining tail calls and
@@ -51,7 +51,7 @@ const MaxInstructions = 1_000_000
 // One extension to the kernel's instruction set is accepted: CALL with the
 // source bit set (CALLX, as in ubpf) calls the helper whose ID is in the dst
 // register; an unregistered ID fails the run with [bpf.ErrUnknownHelper].
-func Verify(insns []Instruction, opts ...Option) error {
+func Validate(insns []Instruction, opts ...Option) error {
 	cfg := newConfig(opts)
 	_, _, err := compile(insns, &cfg)
 	return err

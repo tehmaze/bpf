@@ -158,15 +158,15 @@ func ExampleProgArray() {
 }
 
 // Verify checks structure only; every error wraps a sentinel from package bpf.
-func ExampleVerify() {
-	err := ebpf.Verify([]ebpf.Instruction{
+func ExampleValidate() {
+	err := ebpf.Validate([]ebpf.Instruction{
 		ebpf.CallImm(4242), // no such helper
 		ebpf.Exit(),
 	})
 	fmt.Println(err)
 	fmt.Println(errors.Is(err, bpf.ErrUnknownHelper))
 
-	err = ebpf.Verify([]ebpf.Instruction{
+	err = ebpf.Validate([]ebpf.Instruction{
 		ebpf.JA(10), // jumps past the end
 	})
 	fmt.Println(errors.Is(err, bpf.ErrInvalidProgram))

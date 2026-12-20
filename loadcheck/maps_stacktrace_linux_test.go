@@ -108,7 +108,7 @@ func oursStackRun(t *testing.T, insns []ebpf.Instruction, m maps.Map) uint32 {
 	if err != nil {
 		t.Fatalf("the interpreter rejected the program: %v", err)
 	}
-	ret, err := vm.RunCtx(ctx.NewRawTracepoint(), stackEnv())
+	ret, err := vm.RunContext(ctx.NewRawTracepoint(), stackEnv())
 	if err != nil {
 		t.Fatalf("interpreter run: %v", err)
 	}

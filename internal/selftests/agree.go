@@ -11,7 +11,7 @@ import (
 	"github.com/tehmaze/bpf/ebpf/maps"
 )
 
-// Verify outcomes: how ebpf.Verify compares with the annotation.
+// Verify outcomes: how ebpf.Validate compares with the annotation.
 const (
 	// AgreeAccept: we accept and the kernel accepts.
 	AgreeAccept = "agree-accept"
@@ -159,7 +159,7 @@ func helperTable(all bool) *ebpf.HelperSet {
 	return h
 }
 
-// verifyCategory classifies an error of ebpf.Verify. The category is a short
+// verifyCategory classifies an error of ebpf.Validate. The category is a short
 // stable name, the detail the specifics.
 func verifyCategory(insns []ebpf.Instruction, err error) (category, detail string) {
 	pc, hasPC := pcOf(err)
@@ -278,7 +278,7 @@ func classifyKernelMessage(msgs []Msg) string {
 	return "other"
 }
 
-// Evaluate compares one case with this module: ebpf.Verify against the
+// Evaluate compares one case with this module: ebpf.Validate against the
 // expected verdict, and, for a case that expects success and a return
 // value, a run in the interpreter as do_prog_test_run does it (a zeroed
 // 64-byte packet, one repetition). A panic in the code under test is turned
@@ -341,7 +341,7 @@ func outcome(err error, expectFailure bool) string {
 }
 
 func evalVerify(c *Case, built []maps.Map, res *Result) {
-	err := ebpf.Verify(c.Insns, ebpf.WithMaps(built...))
+	err := ebpf.Validate(c.Insns, ebpf.WithMaps(built...))
 	res.Verify = outcome(err, res.ExpectFailure)
 	res.VerifyStubbedOutcome = res.Verify
 	switch {
@@ -352,7 +352,7 @@ func evalVerify(c *Case, built []maps.Map, res *Result) {
 		}
 		return
 	case errors.Is(err, bpf.ErrUnknownHelper):
-		err2 := ebpf.Verify(c.Insns, ebpf.WithMaps(built...), ebpf.WithHelpers(helperTable(true)))
+		err2 := ebpf.Validate(c.Insns, ebpf.WithMaps(built...), ebpf.WithHelpers(helperTable(true)))
 		res.VerifyStubbedOutcome = outcome(err2, res.ExpectFailure)
 		if err2 == nil {
 			res.VerifyStubbed = "accept"

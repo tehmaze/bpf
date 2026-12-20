@@ -83,6 +83,10 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- `ebpf`: `Verify` is renamed `Validate`, as in `cbpf`; the kernel-style
+  check is `ebpf/verifier`.
+- `ebpf`: `VM.RunContext` is renamed `VM.RunRaw`, and `VM.RunContext` now
+  takes a typed context from `ebpf/ctx`.
 - `seccomp`: `Decompile` and `Equivalent` allocate far less per step on programs
   that fork at every test.
 - `seccomp`: without a release, the systemd formats mean 262, not 259.

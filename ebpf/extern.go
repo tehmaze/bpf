@@ -55,7 +55,7 @@ type Extern struct {
 }
 
 // ErrUnknownKfunc reports a kfunc that is not in the [KfuncSet] of the VM.
-// For a strong reference [New] and [Verify] fail with it; for a weak one a
+// For a strong reference [New] and [Validate] fail with it; for a weak one a
 // run that reaches the call fails with it. It wraps [bpf.ErrUnknownHelper].
 var ErrUnknownKfunc = fmt.Errorf("unknown kfunc: %w", bpf.ErrUnknownHelper)
 

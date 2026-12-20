@@ -310,12 +310,12 @@ func npRun(t testing.TB, vm *ebpf.VM, kind progs.Type, frame []byte, i int) (ret
 	switch kind {
 	case progs.TypeXDP:
 		x := ctx.NewXDP(frame)
-		ret, err = vm.RunCtx(x, nil)
+		ret, err = vm.RunContext(x, nil)
 		out = x.Output()
 	default:
 		s := ctx.NewSKB(kind, frame)
 		s.Mark, s.Priority = npMarkIn, npPriorityIn
-		ret, err = vm.RunCtx(s, nil)
+		ret, err = vm.RunContext(s, nil)
 		out, mark, prio = s.Data(), s.Mark, s.Priority
 	}
 	if err != nil {

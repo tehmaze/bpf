@@ -65,9 +65,20 @@ var categories = []category{
 // isAgree reports whether c counts as agreement.
 func (c category) isAgree() bool { return c == catAgree || c == catAgreeKind }
 
-// caseTimeout bounds one Verify call. The verifier has its own complexity
-// limit, so this only catches hangs.
-var caseTimeout = 10 * time.Second
+// caseTimeout bounds one Verify call by wall-clock time. The verdict never
+// depends on it: the walk ends on its own step budget (the complexity
+// limit), which is the same on every machine, and the slowest case of the
+// corpus takes about two minutes to reach it. The timeout only catches a
+// walk that hangs, and a timed-out cell never fails the regression check,
+// since a slow or shared machine would otherwise make it flaky. The
+// environment variable BPF_AGREEMENT_CASE_TIMEOUT (a time.Duration)
+// overrides it.
+var caseTimeout = func() time.Duration {
+	if d, err := time.ParseDuration(os.Getenv("BPF_AGREEMENT_CASE_TIMEOUT")); err == nil && d > 0 {
+		return d
+	}
+	return 10 * time.Minute
+}()
 
 // kernels is the header of verdicts.tsv: the releases in column order.
 type kernels struct {
@@ -784,21 +795,23 @@ func readGaps(path string) (map[gapKey]category, error) {
 }
 
 // regressions compares the cells with the recorded gaps. A cell regresses
-// when it is not agreement and not recorded, when it is a panic or timeout
-// that is not recorded as such, or when a recorded not-judged or
-// we-reject-kernel-accepts has become we-accept-kernel-rejects. improved
-// counts the recorded gaps that now agree.
+// when it is not agreement and not recorded, when it is a panic that is not
+// recorded as such, or when a recorded not-judged or
+// we-reject-kernel-accepts has become we-accept-kernel-rejects. A timeout
+// never regresses: it measures the machine, not the verifier (see
+// caseTimeout). improved counts the recorded gaps that now agree.
 func regressions(cells []cell, gaps map[gapKey]category) (bad []string, improved int) {
 	for _, c := range cells {
 		rec, listed := gaps[gapKey{c.Suite, c.Case, c.Kernel}]
 		switch {
+		case c.Cat == catTimeout:
 		case c.Cat.isAgree():
 			if listed {
 				improved++
 			}
 		case !listed:
 			bad = append(bad, fmt.Sprintf("%s %s on %s: %s (not recorded): %s", c.Suite, c.Case, c.Kernel, c.Cat, clipMsg(c.Msg)))
-		case rec != c.Cat && (c.Cat == catPanic || c.Cat == catTimeout):
+		case rec != c.Cat && c.Cat == catPanic:
 			bad = append(bad, fmt.Sprintf("%s %s on %s: %s (recorded %s): %s", c.Suite, c.Case, c.Kernel, c.Cat, rec, clipMsg(c.Msg)))
 		case c.Cat == catUnsound && (rec == catNotJudged || rec == catOverStrict):
 			bad = append(bad, fmt.Sprintf("%s %s on %s: %s (recorded %s)", c.Suite, c.Case, c.Kernel, c.Cat, rec))

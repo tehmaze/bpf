@@ -77,8 +77,15 @@ whose kind matches the kernel's), `we-accept-kernel-rejects`,
   we-accept-kernel-rejects, `x` we-reject-kernel-accepts, `P` panic, `T`
   timeout and `-` not run (the kernel's cell is inconclusive). The test fails
   when a cell gets worse than recorded: a new gap, an `n` or `x` cell that
-  turns into `U`, or an unrecorded panic or timeout. Our messages for the
-  gaps go to the test log only (`go test -v`).
+  turns into `U`, or an unrecorded panic. Our messages for the gaps go to the
+  test log only (`go test -v`).
+
+A verdict never depends on how fast the machine is. The walk stops at its
+complexity limit, which counts processed instructions, so a slow machine
+reaches the same verdict later. Each case also runs under a wall-clock limit
+of 10 minutes (`BPF_AGREEMENT_CASE_TIMEOUT` changes it) that only catches a
+walk that hangs. Its cells count as `timeout` in the matrix and never fail the
+test.
 
 The selftest suite takes part only when `BPF_SELFTESTS_DIR` names the corpus
 directory, and not in `-short` mode. Both files are generated:

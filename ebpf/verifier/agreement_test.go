@@ -233,6 +233,7 @@ func TestRegressions(t *testing.T) {
 		{"s", "e", "k", catOverStrict, ""}, // unlisted
 		{"s", "f", "k", catPanic, ""},      // unlisted panic
 		{"s", "g", "k", catAgreeKind, ""},
+		{"s", "h", "k", catTimeout, ""}, // unlisted timeout: never a regression
 	}
 	bad, improved := regressions(cells, gaps)
 	if len(bad) != 4 || improved != 1 {

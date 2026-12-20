@@ -1,0 +1,2 @@
+policy connect: no hook matches kprobe nothing
+  note: no hook of the policy matches the event

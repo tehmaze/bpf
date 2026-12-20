@@ -1,14 +1,53 @@
 package tracingpolicy
 
-// Evaluator gives the verdict of one policy for events.
+import (
+	"errors"
+	"fmt"
+	"strings"
+)
+
+// Evaluator gives the verdict of one policy for events. It is safe for
+// concurrent use once built.
 type Evaluator struct {
 	policy *Policy
+
+	// hooks has one plan per hook, in the order of Policy.Hooks.
+	hooks []*hookPlan
+
+	// monitor is set by the policy-mode option: enforcement actions are
+	// reported but not carried out.
+	monitor bool
 }
 
 // NewEvaluator prepares p for evaluation. It fails when a filter value
-// cannot be compiled for its argument type.
+// cannot be compiled for its argument type; the error names the position of
+// the filter.
 func NewEvaluator(p *Policy) (*Evaluator, error) {
-	return nil, errNotImplemented
+	if p == nil {
+		return nil, errors.New("tracingpolicy: nil policy")
+	}
+
+	e := &Evaluator{policy: p}
+
+	for _, o := range p.Spec.Options {
+		if o.Name == "policy-mode" {
+			switch strings.ToLower(o.Value) {
+			case "monitor", "monitor_only":
+				e.monitor = true
+			}
+		}
+	}
+
+	for _, h := range p.Hooks() {
+		hp, err := compileHook(p, h)
+		if err != nil {
+			return nil, err
+		}
+
+		e.hooks = append(e.hooks, hp)
+	}
+
+	return e, nil
 }
 
 // Policy returns the policy being evaluated.
@@ -16,8 +55,149 @@ func (e *Evaluator) Policy() *Policy { return e.policy }
 
 // Evaluate returns the verdict for ev. An event that no hook of the policy
 // matches gives a Verdict with a nil Hook.
+//
+// Tetragon decides in this order: the process filters of every selector,
+// then the argument filters; the first selector whose filters all match
+// decides, and only its actions run. A hook without selectors posts every
+// event; a hook whose selectors all fail posts none.
 func (e *Evaluator) Evaluate(ev *Event) (*Verdict, error) {
-	return nil, errNotImplemented
+	if ev == nil {
+		return nil, errors.New("tracingpolicy: nil event")
+	}
+
+	v := &Verdict{Policy: e.policy.Name, Event: ev, Selector: -1, Monitor: e.monitor}
+
+	hp := e.findHook(ev, v)
+	if hp == nil {
+		return v, nil
+	}
+
+	v.Hook = hp.hook
+
+	c := &evalCtx{ev: ev, plan: hp, v: v}
+	c.args = mapArgs(hp.hook, ev)
+
+	post := true
+
+	if len(hp.sels) == 0 {
+		v.Actions = []Action{{Name: ActionPost, Written: string(ActionPost)}}
+		v.Action = ActionPost
+	} else {
+		sp := e.decide(c)
+		if sp == nil {
+			return v, nil
+		}
+
+		acts := sp.sel.MatchActions
+		if len(acts) == 0 {
+			acts = []Action{{Name: ActionPost, Written: string(ActionPost)}}
+		}
+
+		v.Actions = acts
+		post, v.Action = e.run(v, acts, false)
+	}
+
+	if hp.hook.Return {
+		post = e.finishReturn(c, post)
+	}
+
+	v.Posted = post
+
+	return v, nil
+}
+
+// decide tries the selectors in order and returns the plan of the first one
+// that matches, or nil.
+func (e *Evaluator) decide(c *evalCtx) *selPlan {
+	v := c.v
+
+	for i, sp := range c.plan.sels {
+		tr := SelectorTrace{Selector: sp.sel}
+		all := true
+
+		for _, ck := range sp.checks {
+			oc := ck.run(c)
+			tr.Filters = append(tr.Filters, ck.trace(oc))
+
+			if oc.note != "" {
+				v.Notes = append(v.Notes, fmt.Sprintf("selector %d %s[%d]: %s", i, ck.field, ck.index, oc.note))
+			}
+
+			if !oc.matched {
+				all = false
+			}
+		}
+
+		for _, name := range sp.sel.Unsupported {
+			tr.Filters = append(tr.Filters, FilterTrace{
+				Field:    name,
+				Observed: "not supported",
+				Value:    -1,
+				Pos:      sp.sel.Pos,
+			})
+			v.Notes = append(v.Notes, fmt.Sprintf("selector %d uses %s, which cannot be evaluated offline; it counts as not matching, so the verdict can differ from Tetragon's", i, name))
+
+			all = false
+		}
+
+		tr.Matched = all
+		v.Selectors = append(v.Selectors, tr)
+
+		if all {
+			v.Selector = i
+
+			return sp
+		}
+	}
+
+	return nil
+}
+
+// finishReturn applies the return half of a hook with a return probe. post
+// is the entry result.
+func (e *Evaluator) finishReturn(c *evalCtx, post bool) bool {
+	v := c.v
+
+	if c.ev.Return == nil {
+		v.Notes = append(v.Notes, "the hook has a return probe and the event has no return value; Tetragon exports an event only when entry and return are merged")
+
+		return false
+	}
+
+	if v.Selector < 0 {
+		return post
+	}
+
+	sp := c.plan.sels[v.Selector]
+	tr := &v.Selectors[len(v.Selectors)-1]
+	ok := true
+
+	for _, ck := range sp.retChecks {
+		oc := ck.run(c)
+		tr.Filters = append(tr.Filters, ck.trace(oc))
+
+		if oc.note != "" {
+			v.Notes = append(v.Notes, fmt.Sprintf("selector %d %s[%d]: %s", v.Selector, ck.field, ck.index, oc.note))
+		}
+
+		if !oc.matched {
+			ok = false
+		}
+	}
+
+	if !ok {
+		return false
+	}
+
+	if len(sp.sel.MatchReturnActions) > 0 {
+		v.ReturnActions = sp.sel.MatchReturnActions
+
+		rpost, last := e.run(v, v.ReturnActions, true)
+		v.ReturnAction = last
+		post = post && rpost
+	}
+
+	return post
 }
 
 // Verdict is what a policy does with one event.
@@ -44,6 +224,18 @@ type Verdict struct {
 	// or a matching selector without matchActions, posts the event.
 	Actions []Action
 
+	// ReturnActions are the matchReturnActions that run on the return
+	// probe.
+	ReturnActions []Action
+
+	// Action is the action Tetragon reports for the event: the last action
+	// that ran, as in the "action" field of the export. It is empty when no
+	// action ran.
+	Action ActionName
+
+	// ReturnAction is the last return action that ran.
+	ReturnAction ActionName
+
 	// Posted reports whether Tetragon exports the event.
 	Posted bool
 
@@ -59,6 +251,11 @@ type Verdict struct {
 
 	// Errno is the error returned under Override.
 	Errno int32
+
+	// Monitor reports that the policy runs in monitor mode: enforcement
+	// actions are listed and reported in Action, but nothing is enforced,
+	// so Killed, Signal and Override stay unset.
+	Monitor bool
 
 	// Notes are remarks on the evaluation, such as a value Tetragon would
 	// have truncated.
@@ -85,6 +282,10 @@ type FilterTrace struct {
 	// Index is the filter's position in that field.
 	Index int
 
+	// Arg names the argument an argument filter reads, such as
+	// "arg 0 (file)"; empty for other filters.
+	Arg string
+
 	// Operator is the filter's operator.
 	Operator Operator
 
@@ -100,6 +301,10 @@ type FilterTrace struct {
 	// Value is the index in Values of the value that matched, -1 when none
 	// did or the operator matches on no single value.
 	Value int
+
+	// Note is a remark on this filter, such as the reason it was not
+	// evaluated or a rule that made it behave unexpectedly.
+	Note string
 
 	// Pos is where the filter is in the policy.
 	Pos Pos

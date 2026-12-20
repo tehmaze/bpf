@@ -3,7 +3,12 @@ package verifier
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
+
+	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/progs"
 )
 
 func asError(t *testing.T, err error) *Error {
@@ -359,5 +364,33 @@ func TestStackNarrowSpill(t *testing.T) {
 	}
 	if !c.byteZeroKnown(1) { // the byte at -2 holds 0
 		t.Error("a high zero byte of the spilled value is not known")
+	}
+}
+
+// TestPrivateStack checks that a tracing program's functions with large
+// stacks get one of their own from Linux 6.13, outside the combined limit.
+func TestPrivateStack(t *testing.T) {
+	// Main and its callee each use 320 bytes: 640 together.
+	insns := build(t, func(a *ebpf.Assembler) {
+		a.Emit(ebpf.StDW(r10, -320, 0), ebpf.CallRel(2), ebpf.Mov64Imm(r0, 0), ebpf.Exit(),
+			ebpf.StDW(r10, -320, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	})
+	for _, tc := range []struct {
+		typ   progs.Type
+		minor uint16
+		ok    bool
+	}{
+		{progs.TypeKprobe, 12, false},
+		{progs.TypeKprobe, 13, true},
+		{progs.TypeSocketFilter, 13, false},
+	} {
+		_, err := Verify(&Program{Instructions: insns, Type: tc.typ, GPL: true},
+			WithKernel(bpf.KernelVersion{Major: 6, Minor: tc.minor}))
+		if tc.ok != (err == nil) {
+			t.Errorf("%v on 6.%d: got %v", tc.typ, tc.minor, err)
+		}
+		if !tc.ok && (err == nil || !strings.Contains(err.Error(), "combined stack size")) {
+			t.Errorf("%v on 6.%d: got %v, want the combined stack limit", tc.typ, tc.minor, err)
+		}
 	}
 }

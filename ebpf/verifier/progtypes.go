@@ -26,6 +26,10 @@ var supportedTypes = map[progs.Type]bool{
 	progs.TypeCgroupSock:     true,
 	progs.TypeCgroupSockAddr: true,
 	progs.TypeCgroupDevice:   true,
+
+	// The tracing types. They have no return range and read their context
+	// through the layouts of package ctx.
+	progs.TypeKprobe: true,
 }
 
 // Supported reports whether Verify judges programs of type t. For other

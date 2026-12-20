@@ -554,14 +554,18 @@ func (w *walker) mapAt(i int) (*MapSpec, error) {
 }
 
 // checkStackDepth applies the limit on the stack of a whole call chain, which
-// the kernel checks after the walk from the stack use of each subprogram.
+// the kernel checks after the walk from the stack use of each subprogram. A
+// function that gets a private stack does not count towards it.
 func (w *walker) checkStackDepth() error {
+	private := w.c.privateStack(w.p.Type)
 	var visit func(sub, total, frames, site int) error
 	visit = func(sub, total, frames, site int) error {
 		if frames > w.lim.frames {
 			return &Error{Insn: site, Msg: fmt.Sprintf("the call stack of %d frames is too deep", frames), Kind: KindLimit}
 		}
-		total += (max(w.depth[sub], 1) + 31) / 32 * 32
+		if d := (max(w.depth[sub], 1) + 31) / 32 * 32; !private || d < privateStackMin {
+			total += d
+		}
 		if total > w.lim.stack {
 			return &Error{Insn: site, Msg: fmt.Sprintf("combined stack size of %d calls is %d. Too large", frames, total), Kind: KindLimit}
 		}

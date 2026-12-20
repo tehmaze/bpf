@@ -77,7 +77,7 @@ func TestCheckerLeavesUnsupportedTypesUnverified(t *testing.T) {
 		name string
 		opts []ebpf.Option
 	}{
-		{"kprobe", []ebpf.Option{ebpf.WithProgramType(progs.TypeKprobe)}},
+		{"tracepoint", []ebpf.Option{ebpf.WithProgramType(progs.TypeTracepoint)}},
 		{"no program type", nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -20,7 +20,7 @@ func ExampleChecker() {
 	fmt.Println(err)
 
 	ok := []ebpf.Instruction{ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit()}
-	vm, err := ebpf.New(ok, ebpf.WithProgramType(progs.TypeKprobe), ebpf.WithVerifier(verifier.New()))
+	vm, err := ebpf.New(ok, ebpf.WithProgramType(progs.TypeTracepoint), ebpf.WithVerifier(verifier.New()))
 	if err != nil {
 		panic(err)
 	}

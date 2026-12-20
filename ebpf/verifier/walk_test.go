@@ -408,7 +408,7 @@ var walkCases = []walkCase{
 		Type: progs.TypeSocketFilter, Struct: "test", Size: 8,
 		Fields: []ctx.Field{{Name: "flow_keys", Off: 0, Size: 8, Kind: ctx.KindFlowKeys, Read: true, Narrow: 1 << 3}},
 	})}, want: "not implemented"},
-	{name: "unsupported program type", typ: progs.TypeKprobe, prog: exit0, want: "not implemented"},
+	{name: "unsupported program type", typ: progs.TypeTracepoint, prog: exit0, want: "not implemented"},
 
 	// ALU and pointer arithmetic.
 	{name: "divide by zero constant", prog: func(a *ebpf.Assembler) {
@@ -749,15 +749,16 @@ func TestWalkCustomHelpers(t *testing.T) {
 
 func TestSupported(t *testing.T) {
 	for _, typ := range []progs.Type{progs.TypeSocketFilter, progs.TypeSchedCLS, progs.TypeSchedACT, progs.TypeXDP,
-		progs.TypeCgroupSKB, progs.TypeCgroupSock, progs.TypeCgroupSockAddr, progs.TypeCgroupDevice} {
+		progs.TypeCgroupSKB, progs.TypeCgroupSock, progs.TypeCgroupSockAddr, progs.TypeCgroupDevice,
+		progs.TypeKprobe} {
 		if !Supported(typ) {
 			t.Errorf("Supported(%v) = false", typ)
 		}
 	}
 	// A type with a context layout in package ctx but without the rules of
 	// its own stays unsupported.
-	if Supported(progs.TypeKprobe) {
-		t.Error("Supported(kprobe) = true")
+	if Supported(progs.TypeTracepoint) {
+		t.Error("Supported(tracepoint) = true")
 	}
 }
 

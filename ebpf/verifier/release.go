@@ -3,6 +3,7 @@ package verifier
 import (
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/ebpf/verifier/internal/scalar"
 )
 
@@ -43,6 +44,26 @@ func (c *config) linksSubregCopies() bool { return c.since(6, 6) }
 // infersNotNull reports whether a comparison of a maybe-null pointer with a
 // non-null one tells the null check of the first (Linux 6.6 on).
 func (c *config) infersNotNull() bool { return c.since(6, 6) }
+
+// privateStackMin is the stack use from which a function of a program that
+// may have private stacks gets one.
+const privateStackMin = 64
+
+// privateStack reports whether the JIT gives the functions of a program of
+// type t that use privateStackMin bytes of stack or more a stack of their
+// own, outside the combined limit of a call chain: tracing programs on
+// x86_64 from Linux 6.13. A set without an architecture counts as x86_64.
+func (c *config) privateStack(t progs.Type) bool {
+	switch t {
+	case progs.TypeKprobe, progs.TypeTracepoint, progs.TypePerfEvent, progs.TypeRawTracepoint:
+	default:
+		return false
+	}
+	if a := c.features.Arch(); a != "" && a != "x86_64" {
+		return false
+	}
+	return c.since(6, 13)
+}
 
 // stackOpts returns the stack behaviours of the target kernel.
 func (w *walker) stackOpts() stackOpts {

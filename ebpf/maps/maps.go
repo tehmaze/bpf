@@ -9,6 +9,9 @@ import (
 // [TypeHash], [TypeArray], [TypeProgArray] and [TypeInsnArray] have
 // implementations in this package; the others exist so that code can name the
 // kernel types.
+//
+// [TypeQueue], [TypeStack], [TypeBloomFilter] and [TypeLPMTrie] have
+// implementations as well.
 type Type uint32
 
 // Map types (include/uapi/linux/bpf.h, enum bpf_map_type).
@@ -177,6 +180,14 @@ var (
 	// ErrInvalidOperation reports an operation the map type does not
 	// support, such as deleting from an array (EINVAL).
 	ErrInvalidOperation = errors.New("maps: operation not supported by this map type")
+
+	// ErrNoSpace reports that a map that is full refuses a new element with
+	// ENOSPC instead of E2BIG, as an LPM trie does.
+	ErrNoSpace = errors.New("maps: no space left in map")
+
+	// ErrNotSupported reports an operation that the map type refuses with
+	// EOPNOTSUPP, such as popping from a Bloom filter.
+	ErrNotSupported = errors.New("maps: operation not supported")
 )
 
 // Linux errno values.
@@ -186,6 +197,7 @@ const (
 	eEXIST  = 17
 	e2BIG   = 7
 	eOPNOTS = 95
+	eNOSPC  = 28
 )
 
 // Errno converts a map error to the positive Linux errno it corresponds to,
@@ -201,6 +213,10 @@ func Errno(err error) int {
 		return eNOENT
 	case errors.Is(err, ErrFull):
 		return e2BIG
+	case errors.Is(err, ErrNoSpace):
+		return eNOSPC
+	case errors.Is(err, ErrNotSupported):
+		return eOPNOTS
 	default:
 		return eINVAL
 	}

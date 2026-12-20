@@ -2,6 +2,7 @@ package tracingpolicy
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -54,6 +55,37 @@ type hookPlan struct {
 	hook  *Hook
 	calls []string
 	sels  []*selPlan
+
+	// notes are added to every verdict of the hook.
+	notes []string
+}
+
+// sharedBinaries is the matchBinaries that a selector index of every kprobe
+// gets under kprobe-multi: the one of the last kprobe that has it.
+type sharedBinaries struct {
+	hook    *Hook
+	filters []BinaryFilter
+}
+
+// sharedMatchBinaries returns, per selector index, the matchBinaries of the
+// last kprobe of p with a matchBinaries at that index. Tetragon writes the
+// matchBinaries options and paths of a kprobe-multi program into maps keyed
+// by selector index only, so with several kprobes the last one overwrites
+// the others (seen with v1.7.1 and v1.8.0 in testdata/oracle). Hooks whose
+// selector has no matchBinaries are left alone: the recordings do not show
+// what happens to them.
+func sharedMatchBinaries(p *Policy) map[int]sharedBinaries {
+	out := map[int]sharedBinaries{}
+
+	for _, h := range p.Spec.KProbes {
+		for i, s := range h.Selectors {
+			if len(s.MatchBinaries) > 0 {
+				out[i] = sharedBinaries{hook: h, filters: s.MatchBinaries}
+			}
+		}
+	}
+
+	return out
 }
 
 // evalCtx is the state of one evaluation.
@@ -86,14 +118,23 @@ func hookPath(h *Hook) string {
 	return fmt.Sprintf("spec.kprobes[%d]", h.Index)
 }
 
-func compileHook(p *Policy, h *Hook) (*hookPlan, error) {
+func compileHook(p *Policy, h *Hook, shared map[int]sharedBinaries) (*hookPlan, error) {
 	hp := &hookPlan{hook: h, calls: h.Calls}
 	if len(hp.calls) == 0 && h.Call != "" {
 		hp.calls = []string{h.Call}
 	}
 
 	for i, s := range h.Selectors {
-		sp, err := compileSelector(p, h, i, s)
+		bins, binBase := s.MatchBinaries, fmt.Sprintf("%s.selectors[%d]", hookPath(h), i)
+
+		if sb, ok := shared[i]; ok && h.Kind == HookKprobe && len(s.MatchBinaries) > 0 && sb.hook != h && !sameBinaries(s.MatchBinaries, sb.filters) {
+			bins, binBase = sb.filters, fmt.Sprintf("%s.selectors[%d]", hookPath(sb.hook), i)
+			hp.notes = append(hp.notes, fmt.Sprintf(
+				"selector %d uses the matchBinaries of %s: Tetragon's kprobe-multi program keeps one matchBinaries per selector index for all kprobes of a policy, and the last hook's wins (attach with --disable-kprobe-multi to keep each hook's own)",
+				i, binBase))
+		}
+
+		sp, err := compileSelector(p, h, i, s, bins, binBase)
 		if err != nil {
 			return nil, err
 		}
@@ -104,7 +145,7 @@ func compileHook(p *Policy, h *Hook) (*hookPlan, error) {
 	return hp, nil
 }
 
-func compileSelector(p *Policy, h *Hook, i int, s *Selector) (*selPlan, error) {
+func compileSelector(p *Policy, h *Hook, i int, s *Selector, bins []BinaryFilter, binBase string) (*selPlan, error) {
 	sp := &selPlan{sel: s}
 	base := fmt.Sprintf("%s.selectors[%d]", hookPath(h), i)
 
@@ -150,8 +191,8 @@ func compileSelector(p *Policy, h *Hook, i int, s *Selector) (*selPlan, error) {
 		}
 	}
 
-	for j := range s.MatchBinaries {
-		if err := add(compileBinary(base, "matchBinaries", s.MatchBinaries[j], j, false)); err != nil {
+	for j := range bins {
+		if err := add(compileBinary(binBase, "matchBinaries", bins[j], j, false)); err != nil {
 			return nil, err
 		}
 	}
@@ -272,4 +313,20 @@ func mapArgs(h *Hook, ev *Event) []*Value {
 	}
 
 	return out
+}
+
+// sameBinaries reports whether two matchBinaries lists match the same
+// processes.
+func sameBinaries(a, b []BinaryFilter) bool {
+	if len(a) != len(b) {
+		return false
+	}
+
+	for i := range a {
+		if a[i].Operator != b[i].Operator || a[i].FollowChildren != b[i].FollowChildren || !slices.Equal(a[i].Values, b[i].Values) {
+			return false
+		}
+	}
+
+	return true
 }

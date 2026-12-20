@@ -19,10 +19,26 @@ type Evaluator struct {
 	monitor bool
 }
 
+// EvalOptions describe how the Tetragon agent runs, where that changes
+// verdicts.
+type EvalOptions struct {
+	// NoKprobeMulti says that kprobes are attached one by one, as with the
+	// agent flag --disable-kprobe-multi, the policy option
+	// disable-kprobe-multi, or a kernel older than 5.18. The default is
+	// Tetragon's default: one kprobe-multi program for all kprobes of a
+	// policy.
+	NoKprobeMulti bool
+}
+
 // NewEvaluator prepares p for evaluation. It fails when a filter value
 // cannot be compiled for its argument type; the error names the position of
 // the filter.
 func NewEvaluator(p *Policy) (*Evaluator, error) {
+	return NewEvaluatorOptions(p, EvalOptions{})
+}
+
+// NewEvaluatorOptions is NewEvaluator for an agent that runs as opts says.
+func NewEvaluatorOptions(p *Policy, opts EvalOptions) (*Evaluator, error) {
 	if p == nil {
 		return nil, errors.New("tracingpolicy: nil policy")
 	}
@@ -36,10 +52,19 @@ func NewEvaluator(p *Policy) (*Evaluator, error) {
 				e.monitor = true
 			}
 		}
+
+		if o.Name == "disable-kprobe-multi" && o.Value != "" && o.Value != "0" && !strings.EqualFold(o.Value, "false") {
+			opts.NoKprobeMulti = true
+		}
+	}
+
+	var shared map[int]sharedBinaries
+	if !opts.NoKprobeMulti {
+		shared = sharedMatchBinaries(p)
 	}
 
 	for _, h := range p.Hooks() {
-		hp, err := compileHook(p, h)
+		hp, err := compileHook(p, h, shared)
 		if err != nil {
 			return nil, err
 		}
@@ -115,6 +140,7 @@ func (e *Evaluator) EvaluateAll(ev *Event) ([]*Verdict, error) {
 // evaluateHook gives the verdict of one hook for ev.
 func (e *Evaluator) evaluateHook(ev *Event, hp *hookPlan) *Verdict {
 	v := &Verdict{Policy: e.policy.Name, Event: ev, Selector: -1, Monitor: e.monitor, Hook: hp.hook}
+	v.Notes = append(v.Notes, hp.notes...)
 
 	c := &evalCtx{ev: ev, plan: hp, v: v}
 	c.args = mapArgs(hp.hook, ev)

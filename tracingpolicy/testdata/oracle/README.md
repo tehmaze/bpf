@@ -67,8 +67,9 @@ several hooks apart.
 | `matchbinaries-notin` | own; NotIn on one hook | |
 | `matchbinaries-prefix` | own; Prefix on one hook | |
 | `matchbinaries-postfix` | own; Postfix on one hook | |
-| `matchbinaries-in-notin-mixed` | own; In and NotIn on two hooks of one policy | QUIRK: every hook behaves as the last one (NotIn); also v1.7.1 |
-| `matchbinaries-mixed-operators` | own; In, NotIn, Prefix and Postfix on four hooks | QUIRK: every hook behaves as Postfix |
+| `matchbinaries-in-notin-mixed` | own; In and NotIn on two hooks of one policy | kprobe-multi keeps one matchBinaries per selector index: every hook behaves as the last one (NotIn); also v1.7.1 |
+| `matchbinaries-mixed-operators` | own; In, NotIn, Prefix and Postfix on four hooks | kprobe-multi: every hook behaves as the last one (Postfix /tvw) |
+| `matchbinaries-mixed-operators-no-multi` | own; the same policy | `--disable-kprobe-multi`: each hook keeps its own matchBinaries |
 | `followchildren` | own; followChildren on one hook, none on another; helper execs another helper | an exec from the listed binary into another copy does not keep the match; also v1.7.1 |
 | `matchargs-int` | own; signed int Equal, NotEqual, LT, GT, Mask on `sys_openat` (negative dirfd, 4294967196 reads as -100) | `--disable-kprobe-multi` |
 | `matchargs-string` | own; string Prefix, Postfix, Equal, NotPrefix, NotEqual incl. the empty string | `--disable-kprobe-multi`; also v1.7.1 |

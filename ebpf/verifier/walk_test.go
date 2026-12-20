@@ -735,3 +735,34 @@ func TestSupported(t *testing.T) {
 		t.Error("Supported(kprobe) = true")
 	}
 }
+
+// TestNullMemArgNeedsZeroSize checks that a NULL or scalar pointer passed
+// for memory that may be NULL is accepted only with a size of zero.
+func TestNullMemArgNeedsZeroSize(t *testing.T) {
+	const id = hKtime // a known ID, with a prototype of the test's own
+	table := builtinTable{id: {ID: id, Name: "test_mem_or_null", Ret: ebpf.RetInteger,
+		Args: [5]ebpf.ArgKind{ebpf.ArgPtrToMemOrNull, ebpf.ArgConstSizeOrZero}}}
+	for _, tc := range []struct {
+		name      string
+		ptr, size int32
+		ok        bool
+	}{
+		{"null and zero size", 0, 0, true},
+		{"null and size 8", 0, 8, false},
+		{"scalar and size 8", 5, 8, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			insns := build(t, func(a *ebpf.Assembler) {
+				a.Emit(ebpf.Mov64Imm(r1, tc.ptr), ebpf.Mov64Imm(r2, tc.size), ebpf.CallImm(id), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+			})
+			_, err := Verify(&Program{Instructions: insns, Type: progs.TypeSocketFilter}, WithHelpers(table))
+			if tc.ok && err != nil {
+				t.Fatalf("rejected: %v", err)
+			}
+			var e *Error
+			if !tc.ok && (!errors.As(err, &e) || e.Kind != KindHelper) {
+				t.Fatalf("got %v, want a helper argument error", err)
+			}
+		})
+	}
+}

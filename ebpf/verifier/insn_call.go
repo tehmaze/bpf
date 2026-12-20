@@ -120,6 +120,7 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 		key      regState
 		memReg   int
 		memWrite bool
+		nullReg  int
 		alloc    = -1
 	)
 	for i, a := range proto.Args {
@@ -167,14 +168,13 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 			}
 		case ebpf.ArgPtrToMem, ebpf.ArgPtrToMemOrNull, ebpf.ArgPtrToUninitMem:
 			if a == ebpf.ArgPtrToMemOrNull && isZero(r) {
-				memReg = 0
+				memReg, nullReg = 0, regno
 				continue
 			}
 			if a == ebpf.ArgPtrToMemOrNull && r.Type == Scalar && !w.c.rejectsScalarNullMem() {
 				// Some releases let any scalar through for a pointer that
-				// may be NULL, and then check the pointed-to memory only
-				// when the size is not zero.
-				memReg = 0
+				// may be NULL. The size that follows must then be zero.
+				memReg, nullReg = 0, regno
 				continue
 			}
 			memReg, memWrite = regno, a == ebpf.ArgPtrToUninitMem
@@ -184,6 +184,17 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 		case ebpf.ArgConstSize, ebpf.ArgConstSizeOrZero, ebpf.ArgConstAllocSizeOrZero:
 			if a == ebpf.ArgConstAllocSizeOrZero {
 				memReg = 0
+			}
+			if nullReg != 0 {
+				// A NULL (or scalar) pointer covers no memory, so only a
+				// size of zero goes with it.
+				if c, ok := st.cur().Regs[regno].Var.IsConst(); !ok || c != 0 || a == ebpf.ArgConstSize {
+					n := &st.cur().Regs[nullReg]
+					return typeMismatch(nullReg, n, "fp")
+				}
+				nullReg = 0
+				memReg = 0
+				continue
 			}
 			if err := w.sizeArg(st, regno, a != ebpf.ArgConstSize, memReg, memWrite, &alloc); err != nil {
 				return err

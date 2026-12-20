@@ -175,21 +175,28 @@ func TestObjectMaps(t *testing.T) {
 			t.Errorf("maps_entry uses %v, want %v", used, w)
 		}
 
-		// The only map type ebpf/maps cannot create yet is the map of maps;
-		// the others exist, and the tail call targets are in the program
-		// array.
+		// Every map is created, the map of maps with its two inner maps in
+		// the slots.
 		ms, err := c.NewMaps()
-		if !errors.Is(err, ErrUnsupportedMap) {
-			t.Fatalf("err = %v, want ErrUnsupportedMap", err)
+		if err != nil {
+			t.Fatal(err)
 		}
 		for i, m := range c.Maps {
-			if m.Type == maps.TypeArrayOfMaps {
-				if ms[i] != nil || !strings.Contains(err.Error(), m.Name) {
-					t.Errorf("%s: %v, want nil and a mention in %v", m.Name, ms[i], err)
-				}
-			} else if ms[i] == nil {
+			if ms[i] == nil {
 				t.Errorf("%s: not created", m.Name)
 			}
+		}
+		mm, ok := ms[idx("outer_maps")].(*maps.MapOfMaps)
+		if !ok {
+			t.Fatalf("outer_maps = %T", ms[idx("outer_maps")])
+		}
+		for i, name := range []string{"inner_map1", "inner_map2"} {
+			if got := mm.Get([]byte{byte(i), 0, 0, 0}); got != ms[idx(name)] {
+				t.Errorf("outer_maps[%d] = %v, want %s", i, got, name)
+			}
+		}
+		if got := mm.Get([]byte{2, 0, 0, 0}); got != nil {
+			t.Errorf("outer_maps[2] = %v, want empty", got)
 		}
 		pa := ms[idx("jumps")].(*maps.ProgArray)
 		for i, name := range []string{"tail_a", "tail_b"} {
@@ -201,9 +208,28 @@ func TestObjectMaps(t *testing.T) {
 				t.Errorf("%s via the program array: %d, %v", name, got, err)
 			}
 		}
-		// maps_entry uses no map of maps, so it can be made.
 		if _, err := c.NewVM("maps_entry"); err != nil {
 			t.Errorf("NewVM(maps_entry): %v", err)
+		}
+
+		// maps_inner finds inner_map2 through the outer map and returns its
+		// first entry: empty slot 1 gives 0, a value the host stored gives it.
+		vm, err := c.NewVM("maps_inner")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := vm.Run(make([]byte, 64)); err != nil || got != 0 {
+			t.Errorf("maps_inner = %d, %v; want 0", got, err)
+		}
+		if err := ms[idx("inner_map2")].Update(make([]byte, 4), []byte{42, 0, 0, 0}, maps.UpdateAny); err != nil {
+			t.Fatal(err)
+		}
+		vm, err = c.NewVM("maps_inner", ebpf.WithMaps(ms...))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := vm.Run(make([]byte, 64)); err != nil || got != 42 {
+			t.Errorf("maps_inner over the host's maps = %d, %v; want 42", got, err)
 		}
 	})
 }

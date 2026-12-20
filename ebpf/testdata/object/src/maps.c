@@ -140,3 +140,20 @@ int maps_entry(void *ctx)
 	bpf_tail_call(ctx, &jumps, 0);
 	return 2;
 }
+
+/* Reads the first entry of the inner map in slot 1 of outer_maps. */
+SEC("xdp")
+int maps_inner(void *ctx)
+{
+	__u32 slot = 1, key = 0;
+	void *inner;
+	__u32 *val;
+
+	inner = bpf_map_lookup_elem(&outer_maps, &slot);
+	if (!inner)
+		return 0;
+	val = bpf_map_lookup_elem(inner, &key);
+	if (!val)
+		return 1;
+	return *val;
+}

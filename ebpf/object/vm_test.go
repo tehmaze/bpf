@@ -114,24 +114,17 @@ func TestNewMaps(t *testing.T) {
 	}
 }
 
-// TestNewMapsPartial checks that a map the package cannot create is nil and
-// reported, and that the others are made.
+// TestNewMapsPartial checks that mapmap.c yields every map, with the maps of
+// maps holding the inner maps of their slots.
 func TestNewMapsPartial(t *testing.T) {
 	c := mustLoad(t, "mapmap", "bpfel")
 	ms, err := c.NewMaps()
-	if !errors.Is(err, ErrUnsupportedMap) {
-		t.Fatalf("err = %v, want ErrUnsupportedMap", err)
+	if err != nil {
+		t.Fatal(err)
 	}
 	for i, spec := range c.Maps {
-		switch spec.Type {
-		case maps.TypeArrayOfMaps, maps.TypeHashOfMaps:
-			if ms[i] != nil || !strings.Contains(err.Error(), spec.Name) {
-				t.Errorf("%s: %v, err %v; want a nil map named in the error", spec.Name, ms[i], err)
-			}
-		default:
-			if ms[i] == nil {
-				t.Errorf("%s: not created", spec.Name)
-			}
+		if ms[i] == nil {
+			t.Errorf("%s: not created", spec.Name)
 		}
 	}
 	// Program arrays hold the VMs of their initializers.

@@ -86,3 +86,25 @@ Disassembly of section xdp:
       73:	call 0xc
       74:	w0 = 0x2
       75:	exit
+
+0000000000000260 <maps_inner>:
+      76:	w1 = 0x1
+      77:	*(u32 *)(r10 - 0x4) = w1
+      78:	w6 = 0x0
+      79:	*(u32 *)(r10 - 0x8) = w6
+      80:	r2 = r10
+      81:	r2 += -0x4
+      82:	r1 = 0x0 ll
+		0000000000000290:  R_BPF_64_64	outer_maps
+      84:	call 0x1
+      85:	if r0 == 0x0 goto +0x7 <L0>
+      86:	r2 = r10
+      87:	r2 += -0x8
+      88:	r1 = r0
+      89:	call 0x1
+      90:	w6 = 0x1
+      91:	if r0 == 0x0 goto +0x1 <L0>
+      92:	w6 = *(u32 *)(r0 + 0x0)
+<L0>:
+      93:	w0 = w6
+      94:	exit

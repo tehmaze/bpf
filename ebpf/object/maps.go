@@ -1,6 +1,7 @@
 package object
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"runtime"
@@ -24,6 +25,11 @@ func (c *Collection) newMaps(opts []ebpf.Option) ([]maps.Map, []error) {
 			continue
 		}
 		ms[i] = m
+	}
+	for i, spec := range c.Maps {
+		if err := fillSlots(spec, ms[i], ms); err != nil {
+			errs[i] = errors.Join(errs[i], fmt.Errorf("map %q: %w", spec.Name, err))
+		}
 	}
 	vms := map[string]*ebpf.VM{}
 	for i, spec := range c.Maps {
@@ -66,26 +72,16 @@ func (c *Collection) slotVM(name string, ms []maps.Map, opts []ebpf.Option) (*eb
 	return ebpf.New(p.Instructions, append(c.options(p, ms), opts...)...)
 }
 
-// newMap creates the map of spec, without its program array entries.
-func newMap(spec *MapSpec, cpus int) (maps.Map, error) {
-	if spec.Err != nil {
-		return nil, spec.Err
-	}
-	switch spec.Type {
-	case maps.TypeInsnArray:
-		return maps.NewInsnArray(spec.JumpTable...), nil
-	case maps.TypeArrayOfMaps, maps.TypeHashOfMaps:
-		return nil, fmt.Errorf("%w: map type %v (ebpf/maps has no map of maps)", ErrUnsupportedMap, spec.Type)
-	}
-	if cpus <= 0 {
-		cpus = runtime.NumCPU()
-	}
+// mapsSpec converts the definition of a map to the spec of ebpf/maps. The
+// template of a map of maps becomes the Inner spec; the maps of the slots
+// are added by the caller.
+func mapsSpec(spec *MapSpec, cpus int) (maps.Spec, error) {
 	entries := spec.MaxEntries
 	if spec.Type == maps.TypePerfEventArray && entries == 0 {
 		// libbpf sizes a perf event array that has no size by the CPU count.
 		entries = uint32(cpus)
 	}
-	m, err := maps.New(maps.Spec{
+	out := maps.Spec{
 		Type:       spec.Type,
 		KeySize:    spec.KeySize,
 		ValueSize:  spec.ValueSize,
@@ -93,7 +89,62 @@ func newMap(spec *MapSpec, cpus int) (maps.Map, error) {
 		Flags:      spec.Flags,
 		MapExtra:   spec.MapExtra,
 		CPUs:       cpus,
-	})
+	}
+	switch spec.Type {
+	case maps.TypeArrayOfMaps, maps.TypeHashOfMaps:
+		if spec.Inner == nil {
+			return out, fmt.Errorf("%w: map of maps %q has no inner map template", ErrUnsupportedMap, spec.Name)
+		}
+		in, err := mapsSpec(spec.Inner, cpus)
+		if err != nil {
+			return out, err
+		}
+		out.ValueSize = 4
+		out.Inner = &in
+	}
+	return out, nil
+}
+
+// fillSlots puts the inner maps of the slots into the map of maps made for
+// spec. ms holds the maps by index, so an inner map is the very map that
+// programs reach through its own index.
+func fillSlots(spec *MapSpec, outer maps.Map, ms []maps.Map) error {
+	mm, ok := outer.(*maps.MapOfMaps)
+	if !ok {
+		return nil
+	}
+	var errs []error
+	for _, sl := range spec.Slots {
+		if sl.Map < 0 || sl.Map >= len(ms) || ms[sl.Map] == nil {
+			errs = append(errs, fmt.Errorf("slot %d: inner map %d was not created", sl.Index, sl.Map))
+			continue
+		}
+		key := make([]byte, mm.KeySize())
+		binary.LittleEndian.PutUint32(key, sl.Index)
+		if err := mm.Set(key, ms[sl.Map]); err != nil {
+			errs = append(errs, fmt.Errorf("slot %d: %w", sl.Index, err))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// newMap creates the map of spec, without the entries of its slots.
+func newMap(spec *MapSpec, cpus int) (maps.Map, error) {
+	if spec.Err != nil {
+		return nil, spec.Err
+	}
+	switch spec.Type {
+	case maps.TypeInsnArray:
+		return maps.NewInsnArray(spec.JumpTable...), nil
+	}
+	if cpus <= 0 {
+		cpus = runtime.NumCPU()
+	}
+	ms, err := mapsSpec(spec, cpus)
+	if err != nil {
+		return nil, err
+	}
+	m, err := maps.New(ms)
 	if err != nil {
 		if errors.Is(err, maps.ErrUnsupportedType) || errors.Is(err, maps.ErrInvalidSpec) {
 			return nil, fmt.Errorf("%w: %w", ErrUnsupportedMap, err)

@@ -305,11 +305,18 @@ func (c *Collection) Map(name string) *MapSpec {
 
 // NewMaps creates a runtime map for every map of the collection, in
 // [Collection.Maps] order, with global data maps holding their initial
-// contents and program arrays holding the programs of their initializers.
-// The result is meant for [ebpf.WithMaps]. A map whose type ebpf/maps cannot
-// create (today the maps of maps, stack trace and task storage maps) is nil
-// in the result and reported, wrapping [ErrUnsupportedMap], in the joined
-// error; the other maps are still created. Per-CPU maps have one slot per
+// contents, program arrays holding the programs of their initializers and
+// maps of maps holding the inner maps of theirs. The result is meant for
+// [ebpf.WithMaps]. A map whose type or definition ebpf/maps cannot create is
+// nil in the result and reported, wrapping [ErrUnsupportedMap], in the
+// joined error; the other maps are still created.
+//
+// A map of maps is created from its [MapSpec.Inner] template, which exists
+// only as a template: no map is made for it. The inner maps of its slots are
+// the entries of the result that [MapSlot.Map] names, so a map that is both
+// declared on its own and put in a slot is one map, and the result still has
+// one entry per map of the collection. Task storage maps need nothing from
+// the host: programs reach them by task pointer. Per-CPU maps have one slot per
 // CPU, as many as [WithCPUs] gave, or the CPU count of the host.
 //
 // The programs in program arrays are VMs made with [ebpf.New] over the

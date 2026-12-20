@@ -337,20 +337,7 @@ func tetragonKsyms(c *Collection, table map[string]uint64) {
 // to other packages. A cause is the key of the failure after classify; the
 // test fails for any program whose failure is not listed, so that a
 // regression is caught and the list shrinks as the packages gain the feature.
-var tetragonGaps = map[string]string{
-	"map type array_of_maps": "ebpf/maps has no map of maps",
-	"map type hash_of_maps":  "ebpf/maps has no map of maps",
-	"map type stack_trace":   "ebpf/maps has no stack trace map",
-	"map type task_storage":  "ebpf/maps has no task storage map",
-
-	"helper 27 (get_stackid)":           "Runtime: helper not implemented",
-	"helper 36 (probe_write_user)":      "Runtime: helper not implemented",
-	"helper 67 (get_stack)":             "Runtime: helper not implemented",
-	"helper 127 (seq_write)":            "Runtime: helper not implemented",
-	"helper 158 (get_current_task_btf)": "Runtime: helper not implemented",
-	"helper 184 (get_func_ret)":         "Runtime: helper not implemented",
-	"helper 193 (ima_file_hash)":        "Runtime: helper not implemented",
-}
+var tetragonGaps = map[string]string{}
 
 var (
 	reMapType = regexp.MustCompile(`(?:not implemented: |map type )(?:not implemented: )?(\w+)`)

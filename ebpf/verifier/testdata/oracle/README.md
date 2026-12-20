@@ -61,3 +61,26 @@ After a sweep, with the `<series>.jsonl` files in a directory:
 
 The command rewrites both files and prints the accepted, rejected,
 inconclusive and missing counts of each suite and kernel.
+
+## Agreement matrix and known gaps
+
+`TestAgreement` in `ebpf/verifier` runs `verifier.Verify` on every case that a
+kernel judged (an `A` or `R:` cell), once per kernel with `WithKernel`, and
+sorts the answer into a category: `agree` (with `agree-kind` for rejections
+whose kind matches the kernel's), `we-accept-kernel-rejects`,
+`we-reject-kernel-accepts`, `not-judged`, `panic` or `timeout`.
+
+- `matrix.md` counts the categories per suite and kernel.
+- `known_gaps.tsv` has one line per case with at least one cell that is not
+  `agree`: the suite, the case and one code per kernel column of
+  `verdicts.tsv`. The codes are `.` agree, `n` not-judged, `U`
+  we-accept-kernel-rejects, `x` we-reject-kernel-accepts, `P` panic, `T`
+  timeout and `-` not run (the kernel's cell is inconclusive). The test fails
+  when a cell gets worse than recorded: a new gap, an `n` or `x` cell that
+  turns into `U`, or an unrecorded panic or timeout. Our messages for the
+  gaps go to the test log only (`go test -v`).
+
+The selftest suite takes part only when `BPF_SELFTESTS_DIR` names the corpus
+directory, and not in `-short` mode. Both files are generated:
+
+    BPF_SELFTESTS_DIR=$PWD/build/selftests go test ./ebpf/verifier -run 'TestAgreement$' -update-agreement

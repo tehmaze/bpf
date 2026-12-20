@@ -94,6 +94,9 @@ func (m *Machine) Run(c Call) (*Outcome, error) {
 	// The programs read the registers with bpf_probe_read_kernel through
 	// the context pointer, so the context has to be there in kernel memory
 	// as well, at the address the VM gives it.
+	//
+	// Gap in ebpf (RunCtx does not expose the context to the kernel read
+	// helpers): drop this mapping once it does.
 	if m.regs == nil {
 		m.regs = make([]byte, len(regs.Bytes()))
 		if err := m.Kernel.Memory().Map(ctxAddr, m.regs); err != nil {

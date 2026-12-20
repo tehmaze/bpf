@@ -23,6 +23,9 @@ const (
 // rely on it (they read a function argument back from a stack slot through
 // bpf_probe_read). The default helpers read only the modelled kernel and
 // user memory.
+//
+// Gap in ebpf (helpers 4, 45, 112-115 read only Env.Kernel and Env.User):
+// drop this once they fall back to the VM's own regions.
 func registerProbeReads(h *ebpf.HelperSet) {
 	read := func(spaces func(*ctx.Env) []*ctx.Memory, str bool) ebpf.HelperFunc {
 		return func(c *ebpf.Call) (uint64, error) {

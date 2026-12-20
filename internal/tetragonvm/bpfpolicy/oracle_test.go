@@ -3,50 +3,31 @@ package bpfpolicy
 import (
 	"encoding/binary"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/tehmaze/bpf/ebpf/btf"
+	"github.com/tehmaze/bpf/internal/tetragonobj"
 	"github.com/tehmaze/bpf/tracingpolicy"
 )
 
-// Where the tests find what ebpf/object's TestTetragonObjects fetched: the
-// objects of the pinned release and the BTF of the 6.12 test kernel.
-const (
-	objectsDir = "bpf-tetragon/5ed9088a1582131d"
-	kernelBTF  = "bpf-loadcheck/0845b631b4396741-amd64/vmlinux.btf"
-
-	// objectName is the generic kprobe object for kernels from 6.1.
-	objectName = "bpf_generic_kprobe_v61.o"
-)
+// objectName is the generic kprobe object for kernels from 6.1.
+const objectName = "bpf_generic_kprobe_v61.o"
 
 const corpus = "../../../tracingpolicy/testdata/oracle/v1.8.0"
 
-// machine loads the object, or skips the test when the cache lacks it.
+// machine loads the object, or skips the test when the objects or the
+// kernel BTF are not available.
 func machine(t *testing.T) *Machine {
 	t.Helper()
-	if os.Getenv("BPF_TETRAGON_OBJECTS") != "1" {
-		t.Skip("set BPF_TETRAGON_OBJECTS=1 to run Tetragon's BPF objects")
-	}
-	cache, err := os.UserCacheDir()
-	if err != nil {
-		t.Skip(err)
-	}
-	obj := filepath.Join(cache, objectsDir, objectName)
-	if _, err := os.Stat(obj); err != nil {
-		t.Skipf("no Tetragon objects in the cache: %v", err)
-	}
-	spec, err := btf.LoadFile(filepath.Join(cache, kernelBTF))
-	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("no kernel BTF in the cache: %v", err)
-	} else if err != nil {
-		t.Fatal(err)
+	tetragonobj.Require(t)
+	obj := filepath.Join(tetragonobj.Dir(t), objectName)
+	spec := tetragonobj.KernelBTF(t, "6.12")
+	if spec == nil {
+		t.Skip("no 6.12 kernel BTF in the cache")
 	}
 	m, err := NewMachine(obj, spec)
 	if err != nil {

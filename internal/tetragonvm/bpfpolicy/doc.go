@@ -19,7 +19,9 @@
 // [ErrUnsupported]; a program that reads memory the model lacks fails the
 // run instead of seeing zeros.
 //
-// The objects are GPL-licensed and are not part of this repository. They
-// come from the cache that the tests of ebpf/object fill, and the tests here
-// skip when it is absent.
+// The objects are GPL-licensed and are not part of this repository. The tests
+// get them, and the BTF of the 6.12 test kernel, from internal/tetragonobj,
+// which fetches the pinned release into the user cache on first use. They run
+// only with BPF_TETRAGON_OBJECTS=1 and skip when the kernel BTF is not in the
+// cache of the VM runner.
 package bpfpolicy

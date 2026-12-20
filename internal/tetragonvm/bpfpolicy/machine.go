@@ -69,6 +69,9 @@ func NewMachine(path string, target *btf.Spec) (*Machine, error) {
 	// The programs of the tail call array it makes lack the kernel and the
 	// kfuncs; they are made again below. Only the maps are wanted here, so
 	// the error matters only for a map that was not created.
+	//
+	// Gap in ebpf/object (NewMaps builds the slot VMs without the caller's
+	// options): drop the rebuild once the object offers WithVMOptions here.
 	ms, mapsErr := c.NewMaps()
 	for i, x := range ms {
 		if x == nil {

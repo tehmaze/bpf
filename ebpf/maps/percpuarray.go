@@ -13,8 +13,12 @@ import (
 // UpdateNoExist with [ErrKeyExist] (EEXIST) and Delete is invalid (EINVAL).
 // Flags above UpdateExist fail first, with [ErrInvalidFlags].
 //
-// The kernel's BPF_F_ALL_CPUS and BPF_F_CPU update flags of recent kernels
-// are not implemented; use [PerCPUArray.UpdateAll] or the plain Update.
+// Linux 7.0 added the BPF_F_CPU and BPF_F_ALL_CPUS update flags to the
+// per-CPU maps, and its syscall accepts update flags 3 and ignores the padding
+// of a value. None of the new flags are implemented, so flags above
+// UpdateExist fail with [ErrInvalidFlags] as on earlier kernels; use
+// [PerCPUArray.UpdateAll], [PerCPUArray.UpdateCPU] or the plain Update. The
+// padding of UpdateAll is ignored as on 7.0.
 type PerCPUArray struct {
 	mu  sync.RWMutex
 	l   layout

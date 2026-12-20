@@ -13,10 +13,17 @@ import "iter"
 // [LRUHash.Peek] and iteration do not, like the bpf(2) lookup and
 // BPF_MAP_GET_NEXT_KEY.
 //
-// The eviction is a model of the kernel's, see [FlagNoCommonLRU] for the
-// per-CPU variant. The kernel frees elements in batches of up to 128, so it
-// may hold fewer elements after an eviction than this map does. The map never
-// holds more than MaxEntries elements.
+// The eviction is a model of the kernel's, not a copy, and the number of
+// elements and the choice of victim differ from it. Measured on Linux 4.19 to
+// 7.3, a kernel LRU_HASH map can hold far fewer than max_entries elements: it
+// frees elements in batches, so a 16-entry map filled three times over held 5,
+// and with a few CPUs it may evict before it is full. An element that was
+// just updated is not always protected either. LRU_PERCPU_HASH behaved closer
+// to this model. What matches the kernel is that a map never exceeds
+// MaxEntries, an update never fails with [ErrFull] and the errors for the
+// update flags. This map evicts one element at a time and holds MaxEntries
+// elements once it is full. Do not rely on which element goes, or on the
+// count, matching a kernel.
 type LRUHash struct {
 	c *lruCore
 }

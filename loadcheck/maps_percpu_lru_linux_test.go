@@ -35,6 +35,9 @@ type pair struct {
 	// vlen is the length of the value buffers of the syscall: the value
 	// size, or cpus times the value size rounded up to 8 for a per-CPU map.
 	vlen int
+
+	// vsize is the size of one value.
+	vsize int
 }
 
 // newPair creates the kernel map of spec and ours, skipping the test on a
@@ -49,7 +52,7 @@ func newPair(t *testing.T, spec MapSpec, ours maps.Map) *pair {
 	default:
 		t.Fatalf("creating the %v map: %v", spec.Type, errno)
 	}
-	p := &pair{t: t, k: k, ours: ours, cpus: 1, vlen: int(spec.ValueSize)}
+	p := &pair{t: t, k: k, ours: ours, cpus: 1, vlen: int(spec.ValueSize), vsize: int(spec.ValueSize)}
 	if pc, ok := ours.(maps.PerCPU); ok {
 		p.cpus = pc.CPUs()
 		p.vlen = p.cpus * int(roundUp8(spec.ValueSize))
@@ -62,13 +65,32 @@ func roundUp8(n uint32) uint32 { return (n + 7) &^ 7 }
 func ukey(i uint32) []byte { return binary.NativeEndian.AppendUint32(nil, i) }
 
 // val is a value buffer of the map's syscall layout whose bytes encode seed
-// and position, so that every CPU's slot, and the padding after it, differs.
+// and position, so that every CPU's slot differs. The padding after each
+// slot is zero: Linux 7.0 drops it, earlier kernels store it.
 func (p *pair) val(seed byte) []byte {
 	b := make([]byte, p.vlen)
+	stride := p.vlen / p.cpus
 	for i := range b {
-		b[i] = seed + byte(i)*3
+		if i%stride < p.vsize {
+			b[i] = seed + byte(i)*3
+		}
 	}
 	return b
+}
+
+// skipFlags3 reports whether flags 3 (NOEXIST|EXIST) are not compared: Linux
+// 7.0 and later accept them on per-CPU maps, with the new BPF_F_CPU flags,
+// where earlier kernels fail with EINVAL, and ours follows the earlier
+// kernels.
+func (p *pair) skipFlags3() bool {
+	if _, ok := p.ours.(maps.PerCPU); !ok {
+		return false
+	}
+	if k, _ := RunningKernel(); k.Major >= 7 {
+		p.t.Logf("flags 3 on a per-CPU map are not compared on Linux %d.%d", k.Major, k.Minor)
+		return true
+	}
+	return false
 }
 
 func (p *pair) updateOurs(key, v []byte, flags uint64) int {
@@ -177,8 +199,10 @@ func arrayScript(p *pair, max uint32) {
 	p.update("beyond the capacity, noexist", ukey(max), p.val(5), maps.UpdateNoExist)
 	p.update("beyond the capacity, exist", ukey(max), p.val(5), maps.UpdateExist)
 	p.update("far beyond the capacity", ukey(1<<31), p.val(5), maps.UpdateAny)
-	p.update("flags 3", ukey(1), p.val(6), 3)
-	p.update("flags 3 beyond the capacity", ukey(max), p.val(6), 3)
+	if !p.skipFlags3() {
+		p.update("flags 3", ukey(1), p.val(6), 3)
+		p.update("flags 3 beyond the capacity", ukey(max), p.val(6), 3)
+	}
 	p.delete("delete", ukey(1))
 	p.lookup("after the failed delete", ukey(1))
 	p.walk("walk")
@@ -197,7 +221,9 @@ func hashScript(p *pair, max uint32, evicts bool) {
 	p.lookup("after exist", ukey(1))
 	p.update("any on a present key", ukey(1), p.val(4), maps.UpdateAny)
 	p.update("any", ukey(2), p.val(5), maps.UpdateAny)
-	p.update("flags 3", ukey(2), p.val(6), 3)
+	if !p.skipFlags3() {
+		p.update("flags 3", ukey(2), p.val(6), 3)
+	}
 	p.lookup("second key", ukey(2))
 	p.delete("delete", ukey(2))
 	p.delete("delete again", ukey(2))
@@ -327,7 +353,7 @@ func TestOracleLRURefresh(t *testing.T) {
 	const max = 8
 	for _, typ := range []maps.Type{maps.TypeLRUHash, maps.TypeLRUPerCPUHash} {
 		t.Run(typ.String(), func(t *testing.T) {
-			kernelKept := 0
+			kernelKept, lost := 0, 0
 			for j := uint32(0); j < max; j++ {
 				var ours maps.Map = maps.NewLRUHash(4, 12, max, 0, cpus)
 				if typ == maps.TypeLRUPerCPUHash {
@@ -337,7 +363,19 @@ func TestOracleLRURefresh(t *testing.T) {
 				for i := range uint32(max) {
 					p.update("fill", ukey(i), p.val(byte(i)), maps.UpdateAny)
 				}
-				p.update("refresh", ukey(j), p.val(99), maps.UpdateExist)
+				// The kernel may have evicted the key already, even before the
+				// map was full; ours holds all of them.
+				kerr := p.k.update(ukey(j), p.val(99), maps.UpdateExist)
+				if kerr != 0 && kerr != unix.ENOENT {
+					t.Fatalf("refresh: kernel errno %v", kerr)
+				}
+				if err := p.updateOurs(ukey(j), p.val(99), maps.UpdateExist); err != 0 {
+					t.Fatalf("refresh: ours errno %d", err)
+				}
+				if kerr != 0 {
+					lost++
+					continue
+				}
 				p.update("insert into a full map", ukey(100), p.val(100), maps.UpdateAny)
 				kk, _ := p.k.keys()
 				inKernel := slices.ContainsFunc(kk, func(k []byte) bool { return bytes.Equal(k, ukey(j)) })
@@ -349,7 +387,7 @@ func TestOracleLRURefresh(t *testing.T) {
 					t.Errorf("key %d, refreshed, survives in the kernel but not in ours", j)
 				}
 			}
-			t.Logf("the kernel kept %d of %d refreshed keys", kernelKept, max)
+			t.Logf("the kernel kept %d of %d refreshed keys, and had evicted %d before the refresh", kernelKept, max, lost)
 		})
 	}
 }

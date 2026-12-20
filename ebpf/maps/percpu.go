@@ -85,10 +85,15 @@ func (l layout) fill(buf, value []byte) {
 	}
 }
 
-// setAll copies the values of a syscall-layout buffer, padding included: the
-// kernel stores round_up(value_size, 8) bytes per CPU for an update from the
-// syscall.
-func (l layout) setAll(buf, values []byte) { copy(buf, values) }
+// setAll copies the values of a syscall-layout buffer and leaves the padding
+// zero: Linux 7.0 and later ignore the padding of a syscall update, earlier
+// kernels stored it.
+func (l layout) setAll(buf, values []byte) {
+	for cpu := range l.cpus {
+		off := cpu * int(l.stride)
+		copy(buf[off:off+int(l.valueSize)], values[off:off+int(l.valueSize)])
+	}
+}
 
 func (l layout) checkValue(value []byte) error {
 	if uint32(len(value)) != l.valueSize {

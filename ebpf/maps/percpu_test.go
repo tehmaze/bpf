@@ -100,8 +100,8 @@ func TestPerCPUUpdateAll(t *testing.T) {
 				if !bytes.Equal(got[cpu*8:cpu*8+5], in[cpu*8:cpu*8+5]) {
 					t.Errorf("cpu %d = %v, want %v", cpu, got[cpu*8:cpu*8+5], in[cpu*8:cpu*8+5])
 				}
-				if !bytes.Equal(got[cpu*8+5:cpu*8+8], in[cpu*8+5:cpu*8+8]) {
-					t.Errorf("cpu %d padding = %v, want %v", cpu, got[cpu*8+5:cpu*8+8], in[cpu*8+5:cpu*8+8])
+				if !bytes.Equal(got[cpu*8+5:cpu*8+8], make([]byte, 3)) {
+					t.Errorf("cpu %d padding = %v, want zeros", cpu, got[cpu*8+5:cpu*8+8])
 				}
 			}
 			// The result is a copy.

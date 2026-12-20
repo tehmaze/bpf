@@ -23,11 +23,10 @@ const FlagNoCommonLRU uint32 = 1 << 1
 // list makes room by scanning from the least recently added element: an
 // element with the bit set loses it and moves to the most recent end, the
 // first element without the bit is evicted. If all elements have the bit,
-// the scan ends at the oldest one. The kernel frees elements in batches of up
-// to 128, so after the first eviction of a full map it holds fewer elements
-// than this model does; which element goes first can differ too. What
-// matches is that the map never exceeds max_entries, never fails with E2BIG
-// and that an element referenced since the last insertion survives it.
+// the scan ends at the oldest one. The kernel frees elements in batches and
+// protects referenced elements less reliably, so its element count and
+// victims differ from this model's, see [LRUHash]. What matches is that the
+// map never exceeds max_entries and never fails with E2BIG.
 type lruCore struct {
 	mu      sync.Mutex
 	keySize uint32

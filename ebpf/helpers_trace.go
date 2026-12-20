@@ -1,0 +1,337 @@
+package ebpf
+
+import (
+	"github.com/tehmaze/bpf/ebpf/ctx"
+)
+
+// Helper IDs of the tracing helpers in helpers_trace.go, matching enum
+// bpf_func_id in the Linux UAPI.
+const (
+	// HelperProbeRead is bpf_probe_read(dst, size, unsafe_ptr).
+	HelperProbeRead int32 = 4
+
+	// HelperGetCurrentUIDGID is bpf_get_current_uid_gid().
+	HelperGetCurrentUIDGID int32 = 15
+
+	// HelperGetCurrentComm is bpf_get_current_comm(buf, size).
+	HelperGetCurrentComm int32 = 16
+
+	// HelperGetCurrentTask is bpf_get_current_task().
+	HelperGetCurrentTask int32 = 35
+
+	// HelperProbeReadStr is bpf_probe_read_str(dst, size, unsafe_ptr).
+	HelperProbeReadStr int32 = 45
+
+	// HelperOverrideReturn is bpf_override_return(regs, rc).
+	HelperOverrideReturn int32 = 58
+
+	// HelperGetCurrentCgroupID is bpf_get_current_cgroup_id().
+	HelperGetCurrentCgroupID int32 = 80
+
+	// HelperSendSignal is bpf_send_signal(sig).
+	HelperSendSignal int32 = 109
+
+	// HelperProbeReadUser is bpf_probe_read_user(dst, size, unsafe_ptr).
+	HelperProbeReadUser int32 = 112
+
+	// HelperProbeReadKernel is bpf_probe_read_kernel(dst, size, unsafe_ptr).
+	HelperProbeReadKernel int32 = 113
+
+	// HelperProbeReadUserStr is bpf_probe_read_user_str(dst, size,
+	// unsafe_ptr).
+	HelperProbeReadUserStr int32 = 114
+
+	// HelperProbeReadKernelStr is bpf_probe_read_kernel_str(dst, size,
+	// unsafe_ptr).
+	HelperProbeReadKernelStr int32 = 115
+
+	// HelperSendSignalThread is bpf_send_signal_thread(sig).
+	HelperSendSignalThread int32 = 117
+
+	// HelperJiffies64 is bpf_jiffies64().
+	HelperJiffies64 int32 = 118
+
+	// HelperGetNSCurrentPidTgid is bpf_get_ns_current_pid_tgid(dev, ino,
+	// nsdata, size).
+	HelperGetNSCurrentPidTgid int32 = 120
+
+	// HelperKtimeGetBootNS is bpf_ktime_get_boot_ns().
+	HelperKtimeGetBootNS int32 = 125
+
+	// HelperCopyFromUser is bpf_copy_from_user(dst, size, user_ptr).
+	HelperCopyFromUser int32 = 148
+
+	// HelperGetFuncIP is bpf_get_func_ip(ctx).
+	HelperGetFuncIP int32 = 173
+
+	// HelperGetAttachCookie is bpf_get_attach_cookie(ctx).
+	HelperGetAttachCookie int32 = 174
+)
+
+const (
+	// maxSignal is _NSIG, the highest signal number valid_signal accepts.
+	maxSignal = 64
+
+	// jiffyNS is the length of a jiffy at HZ=250, the default of most
+	// distribution kernels.
+	jiffyNS = 1_000_000_000 / 250
+
+	// commLen is TASK_COMM_LEN.
+	commLen = 16
+)
+
+func init() {
+	registrars = append(registrars, registerTraceHelpers)
+
+	memArgs := [5]ArgKind{ArgPtrToUninitMem, ArgConstSizeOrZero, ArgAnything}
+	addProtos(
+		HelperProto{ID: HelperProbeRead, Name: "probe_read", GPLOnly: true, Args: memArgs},
+		HelperProto{ID: HelperProbeReadStr, Name: "probe_read_str", GPLOnly: true, Args: memArgs},
+		HelperProto{ID: HelperProbeReadUser, Name: "probe_read_user", GPLOnly: true, Args: memArgs},
+		HelperProto{ID: HelperProbeReadKernel, Name: "probe_read_kernel", GPLOnly: true, Args: memArgs},
+		HelperProto{ID: HelperProbeReadUserStr, Name: "probe_read_user_str", GPLOnly: true, Args: memArgs},
+		HelperProto{ID: HelperProbeReadKernelStr, Name: "probe_read_kernel_str", GPLOnly: true, Args: memArgs},
+		HelperProto{ID: HelperCopyFromUser, Name: "copy_from_user", Args: memArgs},
+		HelperProto{ID: HelperGetCurrentTask, Name: "get_current_task", GPLOnly: true},
+		HelperProto{ID: HelperGetCurrentUIDGID, Name: "get_current_uid_gid"},
+		HelperProto{ID: HelperGetCurrentComm, Name: "get_current_comm", Args: [5]ArgKind{ArgPtrToUninitMem, ArgConstSize}},
+		HelperProto{ID: HelperGetCurrentCgroupID, Name: "get_current_cgroup_id"},
+		HelperProto{ID: HelperKtimeGetBootNS, Name: "ktime_get_boot_ns"},
+		HelperProto{ID: HelperJiffies64, Name: "jiffies64"},
+		HelperProto{ID: HelperGetFuncIP, Name: "get_func_ip", Args: [5]ArgKind{ArgPtrToCtx}},
+		HelperProto{ID: HelperGetAttachCookie, Name: "get_attach_cookie", Args: [5]ArgKind{ArgPtrToCtx}},
+		HelperProto{ID: HelperSendSignal, Name: "send_signal", Args: [5]ArgKind{ArgAnything}},
+		HelperProto{ID: HelperSendSignalThread, Name: "send_signal_thread", Args: [5]ArgKind{ArgAnything}},
+		HelperProto{ID: HelperOverrideReturn, Name: "override_return", GPLOnly: true, Args: [5]ArgKind{ArgPtrToCtx, ArgAnything}},
+		HelperProto{ID: HelperGetNSCurrentPidTgid, Name: "get_ns_current_pid_tgid", Args: [5]ArgKind{ArgAnything, ArgAnything, ArgPtrToUninitMem, ArgConstSize}},
+	)
+}
+
+// registerTraceHelpers installs the tracing helpers into a default set.
+// They read the world from [ctx.Env]; with the zero Env the ID helpers
+// return 0, the memory helpers fault and the clocks use the set's clock.
+//
+// Kernel behaviour that the helpers follow:
+//
+//	 4 bpf_probe_read          0, or -EFAULT with dst zeroed
+//	45 bpf_probe_read_str      length including the NUL, or -EFAULT
+//	112 bpf_probe_read_user    as 4, from Env.User only (Linux 5.5)
+//	113 bpf_probe_read_kernel  as 4, from Env.Kernel only (5.5)
+//	114 bpf_probe_read_user_str    as 45, from Env.User (5.5)
+//	115 bpf_probe_read_kernel_str  as 45, from Env.Kernel (5.5)
+//	148 bpf_copy_from_user     as 112, for sleepable programs (5.10)
+//
+// A size of 0 reads nothing and returns 0 for all of them. The _str helpers
+// copy at most size-1 bytes, add a NUL and return the number of bytes
+// written including it, size for a string that was cut; they do not pad dst.
+// A fault zeroes all size bytes of dst. The unsuffixed 4 and 45 are the
+// compat helpers of Linux 5.5 and later: on the split address spaces of
+// x86_64 and arm64 they read kernel or user memory by the address, which
+// here means kernel memory first and, if that faults, user memory.
+// copy_from_user is only available to sleepable programs; the interpreter
+// leaves that check to the verifier.
+//
+//	35 bpf_get_current_task    Task.Addr
+//	14 bpf_get_current_pid_tgid  tgid<<32 | pid
+//	15 bpf_get_current_uid_gid   gid<<32 | uid
+//	16 bpf_get_current_comm    comm, NUL-terminated and zero-padded to size,
+//	                           cut to size-1 bytes plus NUL; 0, or -EINVAL
+//	                           for a size of 0 (which the verifier refuses)
+//	80 bpf_get_current_cgroup_id  Task.CgroupID
+//	8  bpf_get_smp_processor_id   Env.CPU
+//	5, 125 bpf_ktime_get_ns, bpf_ktime_get_boot_ns  Env.Now, else the
+//	                           set's clock; there is no suspend time to tell
+//	                           the two apart
+//	118 bpf_jiffies64          the clock divided by a jiffy of 4ms (HZ=250);
+//	                           the kernel adds a boot-time offset
+//	120 bpf_get_ns_current_pid_tgid  fills struct bpf_pidns_info {pid, tgid}
+//	                           from Task.NSPID and NSTGID (PID and TGID when
+//	                           both are 0): 0, -EINVAL for a size other than
+//	                           8 or a dev above 32 bits, -ENOENT when dev and
+//	                           ino are not Task.NSDev and NSIno; nsdata is
+//	                           zeroed on error
+//	173 bpf_get_func_ip        the instruction pointer of a [ctx.Regs]
+//	                           context, else 0. The kernel returns the
+//	                           address of the probed function, which is what
+//	                           a kprobe on x86_64 has in pt_regs.ip
+//	174 bpf_get_attach_cookie  Env.AttachCookie
+//	109, 117 bpf_send_signal, bpf_send_signal_thread  0 after reporting an
+//	                           action to Env.OnAction; -EINVAL above signal
+//	                           64
+//	58 bpf_override_return     0 after reporting an action to Env.OnAction
+//	                           and setting the return register of a
+//	                           [ctx.Regs] context; the kernel also moves the
+//	                           instruction pointer to a function that
+//	                           returns at once
+//
+// Not implemented: the BTF helpers bpf_get_current_task_btf (158),
+// bpf_task_pt_regs (175), bpf_copy_from_user_task (191), bpf_probe_read_*
+// on BTF pointers, bpf_get_stack, bpf_get_stackid, bpf_perf_event_output and
+// bpf_get_current_ancestor_cgroup_id (123).
+func registerTraceHelpers(h *HelperSet, cfg *helperConfig) {
+	now := func(c *Call) uint64 {
+		if f := c.Env().Now; f != nil {
+			return f()
+		}
+		return cfg.clock()
+	}
+	task := func(c *Call) ctx.Task {
+		if t := c.Env().Task; t != nil {
+			return *t
+		}
+		return ctx.Task{}
+	}
+
+	h.Register(HelperKtimeGetNS, func(c *Call) (uint64, error) { return now(c), nil })
+	h.Register(HelperKtimeGetBootNS, func(c *Call) (uint64, error) { return now(c), nil })
+	h.Register(HelperJiffies64, func(c *Call) (uint64, error) { return now(c) / jiffyNS, nil })
+	h.Register(HelperGetSMPProcessorID, func(c *Call) (uint64, error) { return uint64(c.CPU()), nil })
+	h.Register(HelperGetCurrentPidTgid, func(c *Call) (uint64, error) {
+		t := task(c)
+		return uint64(t.TGID)<<32 | uint64(t.PID), nil
+	})
+	h.Register(HelperGetCurrentUIDGID, func(c *Call) (uint64, error) {
+		t := task(c)
+		return uint64(t.GID)<<32 | uint64(t.UID), nil
+	})
+	h.Register(HelperGetCurrentCgroupID, func(c *Call) (uint64, error) { return task(c).CgroupID, nil })
+	h.Register(HelperGetCurrentTask, func(c *Call) (uint64, error) { return task(c).Addr, nil })
+	h.Register(HelperGetCurrentComm, helperGetCurrentComm)
+	h.Register(HelperGetNSCurrentPidTgid, helperGetNSCurrentPidTgid)
+	h.Register(HelperGetAttachCookie, func(c *Call) (uint64, error) { return c.Env().AttachCookie, nil })
+	h.Register(HelperGetFuncIP, func(c *Call) (uint64, error) {
+		if r, ok := c.Context().(*ctx.Regs); ok {
+			return r.IP(), nil
+		}
+		return 0, nil
+	})
+
+	h.Register(HelperProbeRead, func(c *Call) (uint64, error) { return probeRead(c, compatMem) })
+	h.Register(HelperProbeReadStr, func(c *Call) (uint64, error) { return probeReadStr(c, compatMem) })
+	h.Register(HelperProbeReadUser, func(c *Call) (uint64, error) { return probeRead(c, userMem) })
+	h.Register(HelperProbeReadKernel, func(c *Call) (uint64, error) { return probeRead(c, kernelMem) })
+	h.Register(HelperProbeReadUserStr, func(c *Call) (uint64, error) { return probeReadStr(c, userMem) })
+	h.Register(HelperProbeReadKernelStr, func(c *Call) (uint64, error) { return probeReadStr(c, kernelMem) })
+	h.Register(HelperCopyFromUser, func(c *Call) (uint64, error) { return probeRead(c, userMem) })
+
+	h.Register(HelperSendSignal, func(c *Call) (uint64, error) { return sendSignal(c, ctx.ActionSendSignal) })
+	h.Register(HelperSendSignalThread, func(c *Call) (uint64, error) { return sendSignal(c, ctx.ActionSendSignalThread) })
+	h.Register(HelperOverrideReturn, helperOverrideReturn)
+}
+
+// memSpaces picks the address spaces a probe_read helper reads, in order.
+type memSpaces func(*ctx.Env) []*ctx.Memory
+
+func userMem(e *ctx.Env) []*ctx.Memory   { return []*ctx.Memory{e.User} }
+func kernelMem(e *ctx.Env) []*ctx.Memory { return []*ctx.Memory{e.Kernel} }
+func compatMem(e *ctx.Env) []*ctx.Memory { return []*ctx.Memory{e.Kernel, e.User} }
+
+// probeRead implements bpf_probe_read and its _user, _kernel and
+// copy_from_user relatives: r1 destination, r2 size, r3 source address.
+func probeRead(c *Call, spaces memSpaces) (uint64, error) {
+	size := uint64(uint32(c.R2))
+	if size == 0 {
+		return 0, nil
+	}
+	dst, err := c.WritableBytes(c.R1, size)
+	if err != nil {
+		return 0, err
+	}
+	for _, m := range spaces(c.Env()) {
+		if m.Read(dst, c.R3) == nil {
+			return 0, nil
+		}
+	}
+	clear(dst)
+	return negErrno(eFAULT), nil
+}
+
+// probeReadStr implements the _str variants of probeRead.
+func probeReadStr(c *Call, spaces memSpaces) (uint64, error) {
+	size := uint64(uint32(c.R2))
+	if size == 0 {
+		return 0, nil
+	}
+	dst, err := c.WritableBytes(c.R1, size)
+	if err != nil {
+		return 0, err
+	}
+	for _, m := range spaces(c.Env()) {
+		if n, err := m.ReadString(dst, c.R3); err == nil {
+			return uint64(n), nil
+		}
+	}
+	clear(dst)
+	return negErrno(eFAULT), nil
+}
+
+// helperGetCurrentComm implements bpf_get_current_comm(buf, size).
+func helperGetCurrentComm(c *Call) (uint64, error) {
+	size := uint64(uint32(c.R2))
+	if size == 0 {
+		return negErrno(eINVAL), nil
+	}
+	buf, err := c.WritableBytes(c.R1, size)
+	if err != nil {
+		return 0, err
+	}
+	clear(buf)
+	if t := c.Env().Task; t != nil {
+		comm := t.Comm
+		if len(comm) > commLen-1 {
+			comm = comm[:commLen-1]
+		}
+		copy(buf[:len(buf)-1], comm)
+	}
+	return 0, nil
+}
+
+// helperGetNSCurrentPidTgid implements bpf_get_ns_current_pid_tgid(dev, ino,
+// nsdata, size).
+func helperGetNSCurrentPidTgid(c *Call) (uint64, error) {
+	dev, ino, size := c.R1, c.R2, uint64(uint32(c.R4))
+	out, err := c.WritableBytes(c.R3, size)
+	if err != nil {
+		return 0, err
+	}
+	clear(out)
+	t := c.Env().Task
+	switch {
+	case size != 8 || dev>>32 != 0 || t == nil:
+		return negErrno(eINVAL), nil
+	case dev != t.NSDev || ino != t.NSIno:
+		return negErrno(eNOENT), nil
+	}
+	pid, tgid := t.NSPID, t.NSTGID
+	if pid == 0 && tgid == 0 {
+		pid, tgid = t.PID, t.TGID
+	}
+	putU32(out, pid)
+	putU32(out[4:], tgid)
+	return 0, nil
+}
+
+func putU32(b []byte, v uint32) {
+	b[0], b[1], b[2], b[3] = byte(v), byte(v>>8), byte(v>>16), byte(v>>24)
+}
+
+func sendSignal(c *Call, kind ctx.ActionKind) (uint64, error) {
+	sig := uint64(uint32(c.R1))
+	if sig > maxSignal {
+		return negErrno(eINVAL), nil
+	}
+	if f := c.Env().OnAction; f != nil {
+		f(ctx.Action{Kind: kind, Value: int64(sig)})
+	}
+	return 0, nil
+}
+
+func helperOverrideReturn(c *Call) (uint64, error) {
+	if f := c.Env().OnAction; f != nil {
+		f(ctx.Action{Kind: ctx.ActionOverrideReturn, Value: int64(c.R2)})
+	}
+	if r, ok := c.Context().(*ctx.Regs); ok {
+		r.SetReturn(c.R2)
+	}
+	return 0, nil
+}

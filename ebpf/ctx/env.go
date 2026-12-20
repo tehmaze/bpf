@@ -1,5 +1,7 @@
 package ctx
 
+import "sync"
+
 // Env is the world a run of a tracing or networking program sees outside
 // its context: the current task, the CPU, the clock, and the modelled kernel
 // and user memory that the probe_read helpers read. Package ebpf passes it
@@ -26,6 +28,17 @@ type Env struct {
 	// Now returns the time of bpf_ktime_get_ns and its siblings, in
 	// nanoseconds. nil means the helper set's clock.
 	Now func() uint64
+
+	// AttachCookie is what bpf_get_attach_cookie returns, the cookie that
+	// the program was attached with. The default is 0.
+	AttachCookie uint64
+
+	// OnAction, if set, is called for each side effect that a helper would
+	// have on the system: a signal sent to the task, an overridden return
+	// value. The helpers do not carry these out. OnAction is called on the
+	// goroutine that runs the program; to collect the actions of several
+	// concurrent runs, use an [ActionLog].
+	OnAction func(Action)
 }
 
 // Task describes the current task for the bpf_get_current_* helpers.
@@ -48,4 +61,70 @@ type Task struct {
 	// [Env.Kernel], returned by bpf_get_current_task. Zero means the
 	// helper returns 0.
 	Addr uint64
+
+	// NSDev and NSIno identify the task's PID namespace the way
+	// bpf_get_ns_current_pid_tgid wants them: the device and inode number
+	// of /proc/self/ns/pid. NSPID and NSTGID are the task's IDs inside that
+	// namespace; when both are zero the PID and TGID above are used.
+	NSDev, NSIno  uint64
+	NSPID, NSTGID uint32
+}
+
+// ActionKind says what a recorded [Action] would do to the system.
+type ActionKind uint8
+
+// Action kinds.
+const (
+	// ActionSendSignal is bpf_send_signal: a signal to the current
+	// process (the thread group).
+	ActionSendSignal ActionKind = iota + 1
+
+	// ActionSendSignalThread is bpf_send_signal_thread: a signal to the
+	// current thread only.
+	ActionSendSignalThread
+
+	// ActionOverrideReturn is bpf_override_return: the probed function
+	// returns Value instead of running.
+	ActionOverrideReturn
+)
+
+var actionNames = [...]string{"", "send_signal", "send_signal_thread", "override_return"}
+
+// String returns the name of the helper behind the kind.
+func (k ActionKind) String() string {
+	if int(k) < len(actionNames) && k != 0 {
+		return actionNames[k]
+	}
+	return "unknown"
+}
+
+// Action is a side effect that a helper recorded instead of performing.
+type Action struct {
+	// Kind is the helper.
+	Kind ActionKind
+
+	// Value is the signal number for the signal kinds and the return value
+	// (the errno, negative, for error injection) for ActionOverrideReturn.
+	Value int64
+}
+
+// ActionLog collects actions from any number of runs. Set
+// [Env.OnAction] to its Record method.
+type ActionLog struct {
+	mu      sync.Mutex
+	actions []Action
+}
+
+// Record appends a.
+func (l *ActionLog) Record(a Action) {
+	l.mu.Lock()
+	l.actions = append(l.actions, a)
+	l.mu.Unlock()
+}
+
+// Actions returns a copy of the recorded actions, in order.
+func (l *ActionLog) Actions() []Action {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return append([]Action(nil), l.actions...)
 }

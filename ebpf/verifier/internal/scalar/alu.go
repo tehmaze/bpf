@@ -13,6 +13,13 @@ import (
 // the unsigned forms; see [ALUSigned] for the signed ones. An operation that
 // is not an arithmetic one yields [Unknown].
 func ALU(op ebpf.ALUOp, dst, src Scalar, is64 bool) Scalar {
+	return ALUWith(op, dst, src, is64, true)
+}
+
+// ALUWith is [ALU] with a switch for the signed bounds of the AND and OR of
+// a value that is all zeros or all ones with a constant, which only newer
+// kernels derive.
+func ALUWith(op ebpf.ALUOp, dst, src Scalar, is64, signMasks bool) Scalar {
 	dst = settle(dst)
 	src = settle(src)
 	if !is64 {
@@ -47,9 +54,9 @@ func ALU(op ebpf.ALUOp, dst, src Scalar, is64 bool) Scalar {
 		if !is64 {
 			mask = 31
 		}
-		r = alu64(op, dst, src, mask)
+		r = alu64(op, dst, src, mask, signMasks)
 		if !is64 {
-			r = extra32(op, dst, src, r)
+			r = extra32(op, dst, src, r, signMasks)
 		}
 	}
 	if !is64 {
@@ -190,7 +197,7 @@ func open(t Tnum, umin, umax uint64) Scalar {
 }
 
 // alu64 is the 64-bit operation; mask is the shift amount mask.
-func alu64(op ebpf.ALUOp, a, b Scalar, mask uint64) Scalar {
+func alu64(op ebpf.ALUOp, a, b Scalar, mask uint64, signMasks bool) Scalar {
 	switch op {
 	case ebpf.ALUAdd:
 		return add64(a, b)
@@ -203,15 +210,61 @@ func alu64(op ebpf.ALUOp, a, b Scalar, mask uint64) Scalar {
 	case ebpf.ALUMod:
 		return mod64(a, b)
 	case ebpf.ALUAnd:
-		return open(a.Var.And(b.Var), 0, min(a.UMax, b.UMax))
+		r := open(a.Var.And(b.Var), 0, min(a.UMax, b.UMax))
+		if signMasks {
+			r.SMin, r.SMax = signMask(op, a, b, true)
+		}
+		return r
 	case ebpf.ALUOr:
-		return open(a.Var.Or(b.Var), max(a.UMin, b.UMin), math.MaxUint64)
+		r := open(a.Var.Or(b.Var), max(a.UMin, b.UMin), math.MaxUint64)
+		if signMasks {
+			r.SMin, r.SMax = signMask(op, a, b, true)
+		}
+		return r
 	case ebpf.ALUXor:
 		return open(a.Var.Xor(b.Var), 0, math.MaxUint64)
 	case ebpf.ALULsh, ebpf.ALURsh, ebpf.ALUArsh:
 		return shift64(op, a, b, mask)
 	}
 	return Unknown()
+}
+
+// signMask bounds, as signed numbers, the AND or OR of a and b when one of
+// them is a constant and the other is all zeros or all ones, as an
+// arithmetic shift by the width minus one leaves it. The result is then the
+// constant or zero for an AND, and the constant or -1 for an OR. wide
+// selects the 64-bit signed ranges, else the 32-bit ones. Anything else gives
+// the full range.
+func signMask(op ebpf.ALUOp, a, b Scalar, wide bool) (int64, int64) {
+	full := int64(math.MaxInt64)
+	if !wide {
+		full = math.MaxInt32
+	}
+	for range 2 {
+		if c, ok := b.IsConst(); ok {
+			lo, hi := a.SMin, a.SMax
+			k := int64(c)
+			if !wide {
+				lo, hi = int64(a.S32Min), int64(a.S32Max)
+				k = int64(int32(uint32(c)))
+			}
+			if lo >= -1 && hi <= 0 {
+				x, y := int64(0), k // the results for all zeros and all ones
+				if op == ebpf.ALUOr {
+					x, y = k, -1
+				}
+				switch {
+				case hi == 0 && lo == 0:
+					return x, x
+				case lo == -1 && hi == -1:
+					return y, y
+				}
+				return min(x, y), max(x, y)
+			}
+		}
+		a, b = b, a
+	}
+	return -full - 1, full
 }
 
 func add64(a, b Scalar) Scalar {
@@ -307,7 +360,7 @@ func mod64(a, b Scalar) Scalar {
 		return a
 	}
 	if c, ok := b.IsConst(); ok && c&(c-1) == 0 {
-		return alu64(ebpf.ALUAnd, a, Const(c-1), 63)
+		return alu64(ebpf.ALUAnd, a, Const(c-1), 63, false)
 	}
 	if b.UMin > a.UMax {
 		return a
@@ -404,13 +457,20 @@ func arsh32(a, b Scalar) Scalar {
 
 // extra32 adds what the signed 32-bit view knows about add and subtract to
 // r, the 64-bit result over zero-extended operands.
-func extra32(op ebpf.ALUOp, a, b, r Scalar) Scalar {
+func extra32(op ebpf.ALUOp, a, b, r Scalar, signMasks bool) Scalar {
 	var lo, hi int64
 	switch op {
 	case ebpf.ALUAdd:
 		lo, hi = int64(a.S32Min)+int64(b.S32Min), int64(a.S32Max)+int64(b.S32Max)
 	case ebpf.ALUSub:
 		lo, hi = int64(a.S32Min)-int64(b.S32Max), int64(a.S32Max)-int64(b.S32Min)
+	case ebpf.ALUAnd, ebpf.ALUOr:
+		if !signMasks {
+			return r
+		}
+		l, h := signMask(op, a, b, false)
+		r.S32Min, r.S32Max = int32(l), int32(h)
+		return r
 	default:
 		return r
 	}

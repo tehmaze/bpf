@@ -135,7 +135,7 @@ func (w *walker) alu(st *verifierState, in *ebpf.Instruction) error {
 		} else if in.Off == 1 && (op == ebpf.ALUDiv || op == ebpf.ALUMod) {
 			dst.Var = scalar.ALUSigned(op, dst.Var, src.Var, is64)
 		} else {
-			dst.Var = scalar.ALU(op, dst.Var, src.Var, is64)
+			dst.Var = scalar.ALUWith(op, dst.Var, src.Var, is64, w.c.since(6, 12))
 		}
 		dst.ID, dst.Link, dst.Off = id, link, off
 		return nil

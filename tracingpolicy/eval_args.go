@@ -135,7 +135,12 @@ func resolveArgs(h *Hook, f ArgFilter) ([]int, error) {
 	return nil, fmt.Errorf("index %d matches no argument of the hook", f.Index)
 }
 
-func compileArgFilter(p *Policy, h *Hook, base, field string, j int, f ArgFilter, ret bool) (*check, error) {
+// compileArgFilter compiles one matchArgs or matchReturnArgs entry.
+//
+// socks says what the socket filters of the hooks share under kprobe-multi,
+// and sel is the index of the selector of the filter; socks is nil for a
+// policy that has none to share.
+func compileArgFilter(p *Policy, h *Hook, base, field string, j int, f ArgFilter, ret bool, socks *sharedSockMaps, sel int) (*check, error) {
 	path := fmt.Sprintf("%s.%s[%d]", base, field, j)
 
 	values, err := expandValues(p, f)
@@ -185,7 +190,14 @@ func compileArgFilter(p *Policy, h *Hook, base, field string, j int, f ArgFilter
 		return compileCapGained(h, f, pos, ck, path)
 	}
 
-	fn, err := compileCmp(p, a.Type, f, values)
+	var fn cmp
+
+	if _, shared := socks.site(sockSite{h, sel, j}); shared {
+		fn, err = compileSockCmp(a.Type, f.Operator, values, func(sp *sockPlan) { socks.apply(sockSite{h, sel, j}, sp) })
+	} else {
+		fn, err = compileCmp(p, a.Type, f, values)
+	}
+
 	if err != nil {
 		return nil, compileError(f.Pos, path, "%v", err)
 	}
@@ -266,10 +278,10 @@ func compileCmp(p *Policy, typ string, f ArgFilter, values []string) (cmp, error
 	case classString, classBuf, classPath:
 		return compileTextCmp(cls, typ, op, values, p.Release)
 	case classSock:
-		return compileSockCmp(typ, op, values)
+		return compileSockCmp(typ, op, values, nil)
 	case classSockaddrUn:
 		if op == OpFamily {
-			return compileSockCmp(typ, op, values)
+			return compileSockCmp(typ, op, values, nil)
 		}
 
 		return compileTextCmp(classString, typ, op, values, p.Release)
@@ -355,7 +367,9 @@ func compileTextCmp(cls argClass, typ string, op Operator, values []string, rel 
 	}, nil
 }
 
-func compileSockCmp(typ string, op Operator, values []string) (cmp, error) {
+// compileSockCmp compiles a socket filter; adjust, when set, changes the
+// compiled plan.
+func compileSockCmp(typ string, op Operator, values []string, adjust func(*sockPlan)) (cmp, error) {
 	if typ == "sockaddr" {
 		switch op {
 		case OpDAddr, OpNotDAddr, OpDPort, OpNotDPort, OpDPortPriv, OpNotDPortPriv, OpProtocol, OpState:
@@ -374,6 +388,10 @@ func compileSockCmp(typ string, op Operator, values []string) (cmp, error) {
 	sp, err := compileSock(op, values)
 	if err != nil {
 		return nil, err
+	}
+
+	if adjust != nil {
+		adjust(sp)
 	}
 
 	return func(v *Value) outcome {

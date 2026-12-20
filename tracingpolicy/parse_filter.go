@@ -952,6 +952,8 @@ func (p *parser) socketValue(op Operator, v string, nd *yaml.Node, vp string) bo
 
 	good := true
 
+	var bounds []uint64
+
 	for _, part := range parts {
 		n, err := strconv.ParseUint(part, 10, 64)
 		if err != nil {
@@ -962,9 +964,15 @@ func (p *parser) socketValue(op Operator, v string, nd *yaml.Node, vp string) bo
 			continue
 		}
 
+		bounds = append(bounds, n)
+
 		if (op == OpSPort || op == OpNotSPort || op == OpDPort || op == OpNotDPort) && n > math.MaxUint16 {
 			p.warnf(CodeValue, nd, vp, "port %d is above 65535 and never matches", n)
 		}
+	}
+
+	if len(bounds) == 2 && bounds[0] > bounds[1] {
+		p.warnf(CodeValue, nd, vp, "range %q is written backwards; Tetragon swaps the bounds and reads it as %d:%d", v, bounds[1], bounds[0])
 	}
 
 	return good

@@ -126,7 +126,7 @@ func hookPath(h *Hook) string {
 	return fmt.Sprintf("spec.kprobes[%d]", h.Index)
 }
 
-func compileHook(p *Policy, h *Hook, shared map[int]sharedBinaries) (*hookPlan, error) {
+func compileHook(p *Policy, h *Hook, shared map[int]sharedBinaries, socks *sharedSockMaps) (*hookPlan, error) {
 	hp := &hookPlan{hook: h, calls: h.Calls}
 	if len(hp.calls) == 0 && h.Call != "" {
 		hp.calls = []string{h.Call}
@@ -142,7 +142,7 @@ func compileHook(p *Policy, h *Hook, shared map[int]sharedBinaries) (*hookPlan, 
 				i, binBase))
 		}
 
-		sp, err := compileSelector(p, h, i, s, bins, binBase)
+		sp, err := compileSelector(p, h, i, s, bins, binBase, socks)
 		if err != nil {
 			return nil, err
 		}
@@ -153,7 +153,7 @@ func compileHook(p *Policy, h *Hook, shared map[int]sharedBinaries) (*hookPlan, 
 	return hp, nil
 }
 
-func compileSelector(p *Policy, h *Hook, i int, s *Selector, bins []BinaryFilter, binBase string) (*selPlan, error) {
+func compileSelector(p *Policy, h *Hook, i int, s *Selector, bins []BinaryFilter, binBase string, socks *sharedSockMaps) (*selPlan, error) {
 	sp := &selPlan{sel: s}
 	base := fmt.Sprintf("%s.selectors[%d]", hookPath(h), i)
 
@@ -212,7 +212,7 @@ func compileSelector(p *Policy, h *Hook, i int, s *Selector, bins []BinaryFilter
 	}
 
 	for j := range s.MatchArgs {
-		if err := add(compileArgFilter(p, h, base, "matchArgs", j, s.MatchArgs[j], false)); err != nil {
+		if err := add(compileArgFilter(p, h, base, "matchArgs", j, s.MatchArgs[j], false, socks, i)); err != nil {
 			return nil, err
 		}
 	}
@@ -223,7 +223,7 @@ func compileSelector(p *Policy, h *Hook, i int, s *Selector, bins []BinaryFilter
 				"matchReturnArgs needs a hook with return: true")
 		}
 
-		ck, err := compileArgFilter(p, h, base, "matchReturnArgs", j, s.MatchReturnArgs[j], true)
+		ck, err := compileArgFilter(p, h, base, "matchReturnArgs", j, s.MatchReturnArgs[j], true, nil, i)
 		if err != nil {
 			return nil, err
 		}

@@ -1,0 +1,17 @@
+# want: warning TP1013 spec.kprobes[0].selectors[0].matchArgs[0].values[0]
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  kprobes:
+  - call: "tcp_connect"
+    syscall: false
+    args:
+    - index: 0
+      type: "sock"
+    selectors:
+    - matchArgs:
+      - index: 0
+        operator: DPort
+        values: ["9090:8079"]

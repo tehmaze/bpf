@@ -53,9 +53,18 @@ type sockPlan struct {
 	// ranges are the numbers of a port, protocol, family or state filter.
 	ranges []numRange
 
+	// swapped lists the ranges that were written from the high end to the
+	// low end and are read the other way round.
+	swapped []string
+
 	// v4 and v6 are the networks of an address filter, with the index of
-	// their value.
+	// their value. An address is looked up by the family of the socket, so
+	// an IPv4-mapped network is a v6 entry.
 	v4, v6 []netEntry
+
+	// shared says what the filter's maps are under kprobe-multi, when a
+	// later hook replaced them.
+	shared string
 
 	// table is the name table of the enumerations.
 	table map[string]uint64
@@ -109,7 +118,7 @@ func compileSock(op Operator, values []string) (*sockPlan, error) {
 				pfx = netip.PrefixFrom(a, a.BitLen())
 			}
 
-			pfx = netip.PrefixFrom(pfx.Addr().Unmap(), max(0, pfx.Bits()-unmapShift(pfx.Addr()))).Masked()
+			pfx = pfx.Masked()
 
 			if pfx.Addr().Is4() {
 				sp.v4 = append(sp.v4, netEntry{pfx, i})
@@ -143,6 +152,14 @@ func compileSock(op Operator, values []string) (*sockPlan, error) {
 				return nil, fmt.Errorf("value %q: %w", v, err)
 			}
 
+			if l > h {
+				// Tetragon swaps the bounds when it writes the numbers
+				// of a range into the filter's map.
+				l, h = h, l
+
+				sp.swapped = append(sp.swapped, v)
+			}
+
 			sp.ranges = append(sp.ranges, numRange{l, h})
 		}
 	case isPortPrivOp(op):
@@ -151,15 +168,6 @@ func compileSock(op Operator, values []string) (*sockPlan, error) {
 	}
 
 	return sp, nil
-}
-
-// unmapShift is how many bits an IPv4-mapped prefix loses when unmapped.
-func unmapShift(a netip.Addr) int {
-	if a.Is4In6() {
-		return 96
-	}
-
-	return 0
 }
 
 // number reads a name from the table or a number.
@@ -173,6 +181,35 @@ func (sp *sockPlan) number(s string) (uint64, error) {
 
 // match applies the filter to a socket value.
 func (sp *sockPlan) match(s *Sock) (bool, int, string, string) {
+	ok, i, obs, note := sp.matchValue(s)
+
+	for _, extra := range sp.notes() {
+		if note != "" {
+			note += "; "
+		}
+
+		note += extra
+	}
+
+	return ok, i, obs, note
+}
+
+// notes are the remarks that go with every verdict of the filter.
+func (sp *sockPlan) notes() []string {
+	var out []string
+
+	if len(sp.swapped) > 0 {
+		out = append(out, fmt.Sprintf("Tetragon swaps the bounds of a range written backwards: %s is read as the numbers from the low end to the high end", strings.Join(sp.swapped, ", ")))
+	}
+
+	if sp.shared != "" {
+		out = append(out, sp.shared)
+	}
+
+	return out
+}
+
+func (sp *sockPlan) matchValue(s *Sock) (bool, int, string, string) {
 	switch {
 	case isAddrOp(sp.op):
 		return sp.matchAddr(s)
@@ -255,18 +292,29 @@ func (sp *sockPlan) matchAddr(s *Sock) (bool, int, string, string) {
 		a = netip.Addr{}
 	}
 
-	a = a.Unmap()
-
 	// Tetragon takes the family from the socket, and says no to everything
-	// that is not IPv4 or IPv6, negations included.
+	// that is not IPv4 or IPv6, negations included. It does not unmap an
+	// IPv4-mapped address: on an IPv6 socket it is looked up in the IPv6
+	// networks only.
+	var mapped string
+
 	switch s.Family {
 	case "AF_INET":
 		if !a.Is4() {
 			return false, -1, obs, "the address does not fit the socket family"
 		}
 	case "AF_INET6":
+		if a.Is4() {
+			// The export prints a mapped address in dotted form.
+			a = netip.AddrFrom16(a.As16())
+		}
+
 		if !a.Is6() {
 			return false, -1, obs, "the address does not fit the socket family"
+		}
+
+		if a.Is4In6() {
+			mapped = "the address is IPv4-mapped on an IPv6 socket: it is compared with the IPv6 networks only, never with the IPv4 ones"
 		}
 	case "":
 		if !a.IsValid() {
@@ -282,7 +330,12 @@ func (sp *sockPlan) matchAddr(s *Sock) (bool, int, string, string) {
 	}
 
 	if len(list) == 0 {
-		return negate, -1, obs, "no network of this address family is listed: SAddr is false, NotSAddr true"
+		note := "no network of this address family is listed: SAddr is false, NotSAddr true"
+		if mapped != "" {
+			note = mapped + "; no IPv6 network is listed: SAddr is false, NotSAddr true"
+		}
+
+		return negate, -1, obs, note
 	}
 
 	idx := -1
@@ -296,10 +349,10 @@ func (sp *sockPlan) matchAddr(s *Sock) (bool, int, string, string) {
 	}
 
 	if negate {
-		return idx < 0, -1, obs, ""
+		return idx < 0, -1, obs, mapped
 	}
 
-	return idx >= 0, idx, obs, ""
+	return idx >= 0, idx, obs, mapped
 }
 
 // fmtSock formats a socket for people.

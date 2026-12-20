@@ -63,8 +63,13 @@ func NewEvaluatorOptions(p *Policy, opts EvalOptions) (*Evaluator, error) {
 		shared = sharedMatchBinaries(p)
 	}
 
+	var socks *sharedSockMaps
+	if !opts.NoKprobeMulti && len(p.Spec.KProbes) > 1 {
+		socks = planSockMaps(p)
+	}
+
 	for _, h := range p.Hooks() {
-		hp, err := compileHook(p, h, shared)
+		hp, err := compileHook(p, h, shared, socks)
 		if err != nil {
 			return nil, err
 		}

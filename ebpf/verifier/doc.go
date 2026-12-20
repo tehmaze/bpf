@@ -14,6 +14,9 @@
 // kernels from 4.19 to 7.3; the programs on which they still differ are
 // listed as known gaps in the package's tests.
 //
+// A [Checker] runs Verify inside [ebpf.New] through [ebpf.WithVerifier], so
+// that New refuses what the kernel would refuse.
+//
 // This package is written from the kernel's documented and observed
 // behaviour. It contains no code from the kernel.
 package verifier

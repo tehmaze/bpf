@@ -114,11 +114,21 @@ func Cell(r loadcheck.Record) string {
 		}
 		return InconclusivePrefix + strings.Join(strings.Fields(reason), "-")
 	}
-	msg := r.Detail
+	msg := Message(r)
 	if msg == "" {
 		msg = r.ErrnoName
 	}
 	return RejectedPrefix + Kind(msg)
+}
+
+// Message is the verifier's complaint in a record: the first error line when
+// the record lists them all, else Detail, which older records fill with the
+// last line.
+func Message(r loadcheck.Record) string {
+	if len(r.VerifierErrors) > 0 {
+		return r.VerifierErrors[0]
+	}
+	return r.Detail
 }
 
 // Build makes the tables from the records of every kernel, keyed by the
@@ -150,7 +160,7 @@ func Build(kernels []Kernel, records map[string][]loadcheck.Record) (Tables, map
 			}
 			e := &entry{cell: Cell(r)}
 			if strings.HasPrefix(e.cell, RejectedPrefix) {
-				e.message = clean(r.Detail)
+				e.message = clean(Message(r))
 				if e.message == "" {
 					e.message = clean(r.ErrnoName)
 				}

@@ -74,3 +74,17 @@ func TestKind(t *testing.T) {
 		}
 	}
 }
+
+func TestMessagePrefersFirstErrorLine(t *testing.T) {
+	r := loadcheck.Record{
+		Detail:         "insn 3: arithmetic, helper calls, or other operations that can invalidate it.",
+		VerifierErrors: []string{"insn 3: R1 invalid mem access 'scalar'", "insn 3: arithmetic, helper calls, or other operations that can invalidate it."},
+	}
+	if got, want := Message(r), "insn 3: R1 invalid mem access 'scalar'"; got != want {
+		t.Errorf("Message = %q, want %q", got, want)
+	}
+	r.VerifierErrors = nil
+	if got := Message(r); got != r.Detail {
+		t.Errorf("Message without VerifierErrors = %q, want Detail", got)
+	}
+}

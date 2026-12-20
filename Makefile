@@ -6,7 +6,7 @@ FUZZTIME    ?= 30s
 
 .PHONY: ci docs-version release-check dist deps deps-check build vet lint test cover cover-check loadcheck-host test-32bit cross vuln fuzz fixtures bench schema-test grouptests \
 	loadcheck loadcheck-matrix loadcheck-refresh loadcheck-clean corpus corpus-test \
-	profiles profiles-refresh profiles-docs docs docs-serve
+	profiles profiles-refresh profiles-docs docs docs-serve tetragonvm-smoke
 
 ci: build vet deps-check lint test cover-check test-32bit cross vuln schema-test
 
@@ -213,6 +213,16 @@ loadcheck-refresh:
 
 loadcheck-clean:
 	rm -rf build
+
+# --- Tetragon oracle ---------------------------------------------------------
+#
+# Runs the real Tetragon agent in a qemu guest on the smoke policy and checks
+# its verdicts. The Tetragon release tarball (it holds GPL BPF objects) and the
+# kernel are fetched into the user cache, never into the repository.
+# TETRAGONVM_ACCEL picks kvm or tcg (default: kvm when usable).
+
+tetragonvm-smoke:
+	TETRAGONVM=1 go test -count=1 -timeout 15m -run TestRecordSmoke ./internal/tetragonvm/
 
 # --- Verifier selftest corpus ------------------------------------------------
 #

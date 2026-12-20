@@ -182,7 +182,9 @@ var (
 	ErrInvalidOperation = errors.New("maps: operation not supported by this map type")
 
 	// ErrNoSpace reports that a map that is full refuses a new element with
-	// ENOSPC instead of E2BIG, as an LPM trie does.
+	// ENOSPC instead of E2BIG, as an LPM trie does, and that a ring buffer
+	// or a perf buffer has no room for a record (the helpers return -EAGAIN
+	// and -ENOSPC).
 	ErrNoSpace = errors.New("maps: no space left in map")
 
 	// ErrNotSupp reports an operation that the map type refuses with ENOTSUPP,

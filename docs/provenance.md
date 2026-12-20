@@ -62,6 +62,7 @@ rewritten, **c** is unsure.
 | `seccomp/runc_ref_test.go`, `seccomp/third_party/` | port of runc's ENOSYS stub generator, used as a test oracle | runc v1.2.5 | Apache-2.0, notice and licence kept | a |
 | `ebpf/testdata/conformance/` | 313 conformance cases | bpf_conformance at a pinned commit | MIT, some files Apache-2.0 (uBPF) with SPDX headers | a |
 | `ebpf/testdata/clang/`, `compute/`, `xdp/` | our C sources and what clang, llvm-objdump and tshark make of them | our own C | MIT for the sources; tool output is data | a |
+| `ebpf/testdata/netprog/` | our C sources, their own `netprog.h` and `gen.sh`, and the clang-built objects of six network programs (XDP, tc, socket filter) that the host test and the kernel differential test run | our own C; the uapi structure layouts and numbers in `netprog.h` are facts, no kernel or libbpf header is copied | MIT for the sources; objects are compiler output | a |
 | `ebpf/testdata/opcodes/`, `ebpf/testdata/asm/` | mnemonic lists written by our generators; llvm-mc output for them | our own | MIT | a |
 | `ebpf/testdata/object/` | our C sources and their own minimal `bpf.h`, `gen.sh`, and what clang, llvm-objdump and llvm-readelf make of them | our own C; no kernel or libbpf header copied | MIT for the sources; tool output is data | a |
 | `ebpf/ctx/testdata/tracefs/` | tracepoint `format` files as each pinned kernel reports them under `/sys/kernel/tracing/events` | read from qemu guests by `TestRecordTracefsFormats` | kernel output, facts about field layout | a |

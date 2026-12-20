@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"math/bits"
 	"sync"
 )
 
@@ -33,7 +34,7 @@ const bloomMaxBits = 1 << 32
 //   - Peek (BPF_MAP_LOOKUP_ELEM with the value in the value buffer,
 //     bpf_map_peek_elem) returns success when the value is possibly present
 //     and ENOENT when it is definitely absent.
-//   - Pop, delete and get_next_key fail with EOPNOTSUPP.
+//   - Pop, delete and get_next_key fail with ENOTSUPP (524).
 //
 // The filter never reports an added value as absent. Its hash functions and
 // the size of its bit array are its own, not the kernel's, so the set of
@@ -69,18 +70,20 @@ func NewBloomFilter(valueSize, maxEntries uint32, mapExtra uint64) (*BloomFilter
 		k = bloomDefaultHashes
 	}
 	// The classic sizing: m = n*k/ln 2 bits keeps the false positive rate
-	// near 2^-k for n values.
-	bits := uint64(math.Ceil(float64(maxEntries) * float64(k) / math.Ln2))
-	bits = max(bits, 64)
-	if bits > bloomMaxBits {
+	// near 2^-k for n values. The kernel documents the same estimate and
+	// rounds the size up to a power of two, as this does.
+	nbits := uint64(math.Ceil(float64(maxEntries) * float64(k) / math.Ln2))
+	nbits = max(nbits, 64)
+	nbits = 1 << bits.Len64(nbits-1)
+	if nbits > bloomMaxBits {
 		return nil, fmt.Errorf("maps: bloom filter of %d entries is too large", maxEntries)
 	}
 	return &BloomFilter{
 		valueSize: valueSize,
 		max:       maxEntries,
 		hashes:    k,
-		nbits:     bits,
-		bits:      make([]uint64, (bits+63)/64),
+		nbits:     nbits,
+		bits:      make([]uint64, (nbits+63)/64),
 	}, nil
 }
 
@@ -157,8 +160,8 @@ func (b *BloomFilter) Peek(value []byte) error {
 	return nil
 }
 
-// Pop fails with [ErrNotSupported]: a filter cannot give values back.
-func (*BloomFilter) Pop() ([]byte, error) { return nil, ErrNotSupported }
+// Pop fails with [ErrNotSupp]: a filter cannot give values back.
+func (*BloomFilter) Pop() ([]byte, error) { return nil, ErrNotSupp }
 
 // Lookup returns nil: a Bloom filter stores no values to return. Use
 // [BloomFilter.Peek].
@@ -173,5 +176,5 @@ func (b *BloomFilter) Update(key, value []byte, flags uint64) error {
 	return b.Push(value, flags)
 }
 
-// Delete fails with [ErrNotSupported]: values cannot be removed.
-func (*BloomFilter) Delete([]byte) error { return ErrNotSupported }
+// Delete fails with [ErrNotSupp]: values cannot be removed.
+func (*BloomFilter) Delete([]byte) error { return ErrNotSupp }

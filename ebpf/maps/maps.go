@@ -185,19 +185,21 @@ var (
 	// ENOSPC instead of E2BIG, as an LPM trie does.
 	ErrNoSpace = errors.New("maps: no space left in map")
 
-	// ErrNotSupported reports an operation that the map type refuses with
-	// EOPNOTSUPP, such as popping from a Bloom filter.
-	ErrNotSupported = errors.New("maps: operation not supported")
+	// ErrNotSupp reports an operation that the map type refuses with ENOTSUPP,
+	// the kernel-internal errno 524 that no libc names, such as popping from
+	// a Bloom filter.
+	ErrNotSupp = errors.New("maps: operation not supported (ENOTSUPP)")
 )
 
 // Linux errno values.
 const (
-	eNOENT  = 2
-	eINVAL  = 22
-	eEXIST  = 17
-	e2BIG   = 7
-	eOPNOTS = 95
-	eNOSPC  = 28
+	eNOENT   = 2
+	eINVAL   = 22
+	eEXIST   = 17
+	e2BIG    = 7
+	eOPNOTS  = 95
+	eNOTSUPP = 524
+	eNOSPC   = 28
 )
 
 // Errno converts a map error to the positive Linux errno it corresponds to,
@@ -215,8 +217,8 @@ func Errno(err error) int {
 		return e2BIG
 	case errors.Is(err, ErrNoSpace):
 		return eNOSPC
-	case errors.Is(err, ErrNotSupported):
-		return eOPNOTS
+	case errors.Is(err, ErrNotSupp):
+		return eNOTSUPP
 	default:
 		return eINVAL
 	}

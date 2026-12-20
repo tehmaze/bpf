@@ -39,8 +39,8 @@ func TestLPMLookup(t *testing.T) {
 			t.Errorf("lookup %s = %v, want %d", tt.key, got, tt.want)
 		}
 	}
-	// Prefix length above the data size covers all the data.
-	if got := m.Lookup(LPMKey(99, []byte{10, 1, 2, 3})); got == nil || got[0] != 3 {
+	// A prefix length above the data bits finds nothing.
+	if got := m.Lookup(LPMKey(99, []byte{10, 1, 2, 3})); got != nil {
 		t.Errorf("lookup /99 = %v", got)
 	}
 	_ = m.Delete(key4("0.0.0.0/0"))
@@ -79,8 +79,11 @@ func TestLPMUpdateDelete(t *testing.T) {
 	if got := m.Lookup(key4("10.0.0.1/32")); got[0] != 2 {
 		t.Errorf("value %d, want 2", got[0])
 	}
-	if err := m.Update(key4("10.0.0.0/8"), v(3), UpdateNoExist); err != nil {
+	if err := m.Update(key4("10.0.0.0/8"), v(3), UpdateNoExist); !errors.Is(err, ErrKeyExist) {
 		t.Errorf("noexist on stored prefix: %v", err)
+	}
+	if err := m.Update(key4("11.0.0.0/8"), v(3), UpdateExist); !errors.Is(err, ErrKeyNotExist) {
+		t.Errorf("exist on missing prefix: %v", err)
 	}
 	if err := m.Update(key4("10.0.0.0/8"), v(3), 3); !errors.Is(err, ErrInvalidFlags) {
 		t.Errorf("flags 3: %v", err)
@@ -102,6 +105,16 @@ func TestLPMUpdateDelete(t *testing.T) {
 	}
 	if err := m.Update(key4("12.0.0.0/8"), v(5), 0); !errors.Is(err, ErrNoSpace) || Errno(err) != 28 {
 		t.Errorf("update of full trie: %v", err)
+	}
+	// 6.1 and later: a full trie still takes replacements and honours flags.
+	if err := m.Update(key4("11.0.0.0/8"), v(6), 0); err != nil {
+		t.Errorf("replace in full trie: %v", err)
+	}
+	if err := m.Update(key4("11.0.0.0/8"), v(6), UpdateNoExist); !errors.Is(err, ErrKeyExist) {
+		t.Errorf("noexist in full trie: %v", err)
+	}
+	if err := m.Update(key4("12.0.0.0/8"), v(6), UpdateExist); !errors.Is(err, ErrKeyNotExist) {
+		t.Errorf("exist of missing in full trie: %v", err)
 	}
 	if err := m.Delete(key4("10.0.0.0/9")); !errors.Is(err, ErrKeyNotExist) {
 		t.Errorf("delete of missing: %v", err)
@@ -176,5 +189,20 @@ func TestLPMNewPanics(t *testing.T) {
 	}
 	if binary.NativeEndian.Uint32(LPMKey(24, []byte{1})) != 24 {
 		t.Error("LPMKey prefix length")
+	}
+}
+
+func TestLPMLegacyFull(t *testing.T) {
+	m := NewLPMTrie(8, 4, 1, LPMLegacyFull())
+	if err := m.Update(key4("10.0.0.0/8"), v(1), 0); err != nil {
+		t.Fatal(err)
+	}
+	for name, flags := range map[string]uint64{"replace": 0, "noexist": UpdateNoExist, "exist": UpdateExist} {
+		if err := m.Update(key4("10.0.0.0/8"), v(2), flags); !errors.Is(err, ErrNoSpace) {
+			t.Errorf("%s in full legacy trie: %v", name, err)
+		}
+	}
+	if err := m.Update(key4("11.0.0.0/8"), v(2), UpdateExist); !errors.Is(err, ErrNoSpace) {
+		t.Errorf("exist of missing in full legacy trie: %v", err)
 	}
 }

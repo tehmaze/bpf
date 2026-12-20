@@ -87,10 +87,10 @@ func TestBloomOperations(t *testing.T) {
 	if err := b.Update([]byte{1}, v(1), 0); !errors.Is(err, ErrInvalidKey) {
 		t.Errorf("update with key: %v", err)
 	}
-	if _, err := b.Pop(); Errno(err) != 95 {
+	if _, err := b.Pop(); Errno(err) != 524 {
 		t.Errorf("pop: %v", err)
 	}
-	if err := b.Delete(nil); Errno(err) != 95 {
+	if err := b.Delete(nil); Errno(err) != 524 {
 		t.Errorf("delete: %v", err)
 	}
 	if b.Lookup(nil) != nil || b.KeySize() != 0 || b.ValueSize() != 4 || b.MaxEntries() != 10 || b.Type() != TypeBloomFilter {

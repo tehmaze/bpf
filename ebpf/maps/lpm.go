@@ -42,14 +42,16 @@ type lpmEntry struct {
 //
 //   - Lookup finds the stored prefix that matches the key's data and is the
 //     longest with a length no greater than the key's prefix length. A
-//     prefix length above the data size is treated as covering all the data.
-//     No match is ENOENT.
-//   - Update stores a prefix; the flags may be 0, BPF_NOEXIST or BPF_EXIST
-//     but a value above [UpdateExist] fails with EINVAL, and the flags do not
-//     otherwise matter: an update of a stored prefix replaces its value. A
-//     prefix length above the data size fails with EINVAL. A trie with
-//     max entries elements refuses every update with ENOSPC ([ErrNoSpace]),
-//     also one that would only replace a value (unverified).
+//     prefix length above the data bits finds nothing (ENOENT), as does no
+//     match.
+//   - Update stores a prefix. A flags value above [UpdateExist] fails with
+//     EINVAL, BPF_NOEXIST on a stored prefix with EEXIST and BPF_EXIST on a
+//     missing one with ENOENT; otherwise a stored prefix gets a new value. A
+//     prefix length above the data bits fails with EINVAL. A new prefix in
+//     a trie that holds max entries prefixes fails with ENOSPC
+//     ([ErrNoSpace]). Kernels before 6.1 (the change lies between 5.15 and
+//     6.1) refuse every update of a full trie with ENOSPC, flags and
+//     replacement included; [LPMLegacyFull] selects that.
 //   - Delete removes exactly one prefix, ENOENT if it is not stored and
 //     EINVAL for a prefix length above the data size.
 //   - GetNextKey walks the stored prefixes in post-order of the underlying
@@ -70,25 +72,40 @@ type LPMTrie struct {
 	entries   map[string]*lpmEntry
 	lens      []uint32 // distinct prefix lengths in use, descending
 	lenCount  map[uint32]int
+	legacy    bool
 }
+
+// LPMOption configures [NewLPMTrie].
+type LPMOption func(*LPMTrie)
+
+// LPMLegacyFull makes a full trie refuse every update with [ErrNoSpace], as
+// kernels before 6.1 do, even one that replaces the value of a stored prefix
+// or that carries flags the prefix contradicts. The default is the behaviour
+// of 6.1 and later. The pinned test kernels cannot narrow down in which
+// release between 5.15 and 6.1 the behaviour changed.
+func LPMLegacyFull() LPMOption { return func(t *LPMTrie) { t.legacy = true } }
 
 // NewLPMTrie returns an LPM trie with keys of keySize bytes: 4 for the
 // prefix length plus the data. It panics if keySize is outside 5 to 260 or
 // valueSize or maxEntries is zero, which the kernel refuses with EINVAL.
-func NewLPMTrie(keySize, valueSize, maxEntries uint32) *LPMTrie {
+func NewLPMTrie(keySize, valueSize, maxEntries uint32, opts ...LPMOption) *LPMTrie {
 	if keySize < 4+LPMMinDataSize || keySize > 4+LPMMaxDataSize {
 		panic("maps: LPM trie key size must be 5 to 260")
 	}
 	if valueSize == 0 || maxEntries == 0 {
 		panic("maps: LPM trie value size and max entries must be non-zero")
 	}
-	return &LPMTrie{
+	t := &LPMTrie{
 		keySize:   keySize,
 		valueSize: valueSize,
 		max:       maxEntries,
 		entries:   make(map[string]*lpmEntry),
 		lenCount:  make(map[uint32]int),
 	}
+	for _, o := range opts {
+		o(t)
+	}
+	return t
 }
 
 // Type returns [TypeLPMTrie].
@@ -147,7 +164,10 @@ func (t *LPMTrie) Lookup(key []byte) []byte {
 	if t.checkKey(key) != nil {
 		return nil
 	}
-	plen := min(binary.NativeEndian.Uint32(key), t.dataBits())
+	plen := binary.NativeEndian.Uint32(key)
+	if plen > t.dataBits() {
+		return nil
+	}
 	data := key[4:]
 	t.mu.RLock()
 	defer t.mu.RUnlock()
@@ -165,8 +185,8 @@ func (t *LPMTrie) Lookup(key []byte) []byte {
 // Update stores value under the prefix of key, replacing the value of a
 // stored prefix. A value of [UpdateExist] or more fails with
 // [ErrInvalidFlags], a prefix length above the data bits with
-// [ErrInvalidKey], and a trie that already holds max entries prefixes with
-// [ErrNoSpace]; see [LPMTrie] for the rest.
+// [ErrInvalidKey], and a new prefix in a trie that already holds max entries
+// prefixes with [ErrNoSpace]; see [LPMTrie] for the rest.
 func (t *LPMTrie) Update(key, value []byte, flags uint64) error {
 	if err := checkFlags(flags); err != nil {
 		return err
@@ -184,13 +204,24 @@ func (t *LPMTrie) Update(key, value []byte, flags uint64) error {
 	id := t.id(plen, key[4:])
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if uint32(len(t.entries)) >= t.max {
+	e := t.entries[id]
+	full := uint32(len(t.entries)) >= t.max
+	if t.legacy && full {
 		return ErrNoSpace
 	}
-	if e := t.entries[id]; e != nil {
+	if e != nil && flags == UpdateNoExist {
+		return ErrKeyExist
+	}
+	if e == nil && flags == UpdateExist {
+		return ErrKeyNotExist
+	}
+	if e != nil {
 		copy(e.value, value)
 		e.data = bytes.Clone(key[4:])
 		return nil
+	}
+	if full {
+		return ErrNoSpace
 	}
 	t.entries[id] = &lpmEntry{plen: plen, data: bytes.Clone(key[4:]), value: bytes.Clone(value)}
 	t.lenCount[plen]++

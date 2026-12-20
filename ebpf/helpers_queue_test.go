@@ -119,8 +119,8 @@ func TestBloomHelpers(t *testing.T) {
 	if got := runOn(t, b, pushProg(6, 2)); got != negE(22) {
 		t.Errorf("push with BPF_EXIST = %#x, want -EINVAL", got)
 	}
-	if got := runOn(t, b, takeProg(HelperMapPopElem)); got != negE(95) {
-		t.Errorf("pop = %#x, want -EOPNOTSUPP", got)
+	if got := runOn(t, b, takeProg(HelperMapPopElem)); got != negE(524) {
+		t.Errorf("pop = %#x, want -ENOTSUPP", got)
 	}
 }
 

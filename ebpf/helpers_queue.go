@@ -27,7 +27,7 @@ const (
 //	                      present, -ENOENT if it is not
 //
 // A map of another type, or a pop on a Bloom filter (which the kernel
-// refuses with -EOPNOTSUPP), fails with -EINVAL or -EOPNOTSUPP as the map's
+// refuses with -ENOTSUPP), fails with -EINVAL or -ENOTSUPP as the map's
 // own error says; the kernel's verifier would have rejected the program.
 // bpf_map_lookup_elem on a queue, stack or Bloom filter, which the verifier
 // also rejects, is not refused by the interpreter: on a queue or stack it

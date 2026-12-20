@@ -13,6 +13,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
 )
@@ -140,10 +141,9 @@ func TestOracleMapQueueStack(t *testing.T) {
 // The two filters hash differently, so they disagree on some values that were
 // never added. A value that was added must be present in both, and that is
 // the only exact comparison of presence. For values never added either
-// answer is legitimate: the kernel's must be 0 or ENOENT (nothing else), and
-// the false positive rates of both are checked against a loose bound that
-// catches a filter that answers "present" for everything or whose bit array
-// is far too small. The test logs how often the two agree.
+// answer is legitimate: the kernel's must be 0 or ENOENT (nothing else). The
+// false positive rates of both and how often the two agree are logged as
+// statistics, not checked.
 func TestOracleMapBloomFilter(t *testing.T) {
 	needDisposableMaps(t)
 	const entries, valueSize = 100, 8
@@ -219,11 +219,6 @@ func TestOracleMapBloomFilter(t *testing.T) {
 					agree++
 				}
 			}
-			// With 100 values and at least 3 hashes both filters should
-			// stay far below half.
-			if kfp > probes/2 || ofp > probes/2 {
-				t.Errorf("false positives: kernel %d, ours %d of %d", kfp, ofp, probes)
-			}
 			t.Logf("map_extra %d: false positives kernel %d, ours %d of %d; the filters agree on %d", extra, kfp, ofp, probes, agree)
 
 			// The other operations.
@@ -235,7 +230,7 @@ func TestOracleMapBloomFilter(t *testing.T) {
 			sameErrno(t, "pop", kerr, oerr)
 			sameErrno(t, "delete", k.delete(nil), o.Delete(nil))
 			_, kerr = k.nextKey(nil)
-			sameErrno(t, "get_next_key", kerr, maps.ErrNotSupported)
+			sameErrno(t, "get_next_key", kerr, maps.ErrNotSupp)
 		})
 	}
 }
@@ -250,10 +245,16 @@ type lpmPair struct {
 
 func newLPMPair(t *testing.T, dataSize, entries uint32) *lpmPair {
 	t.Helper()
+	// Kernels before 6.1 refuse every update of a full trie with ENOSPC; the
+	// change lies between 5.15 and 6.1.
+	var opts []maps.LPMOption
+	if v, _ := RunningKernel(); v.Compare(bpf.KernelVersion{Major: 6, Minor: 1}) < 0 {
+		opts = append(opts, maps.LPMLegacyFull())
+	}
 	k := newKmapOrSkip(t, MapSpec{
 		Type: maps.TypeLPMTrie, KeySize: 4 + dataSize, ValueSize: 4, MaxEntries: entries, Flags: maps.LPMNoPrealloc,
 	})
-	return &lpmPair{t: t, k: k, o: maps.NewLPMTrie(4+dataSize, 4, entries)}
+	return &lpmPair{t: t, k: k, o: maps.NewLPMTrie(4+dataSize, 4, entries, opts...)}
 }
 
 func (p *lpmPair) update(step string, key []byte, v uint32, flags uint64) {

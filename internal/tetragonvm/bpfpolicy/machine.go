@@ -25,12 +25,6 @@ const (
 	overrideFmod   = "generic_fmodret_override"
 )
 
-// callsMap is the program array the generic kprobe programs tail call through.
-// ctxAddr is the pointer the VM passes as the context: region 1.
-const ctxAddr = 1 << 32
-
-const callsMap = "kprobe_calls"
-
 // Machine is a generic kprobe object with its maps, ready to run.
 type Machine struct {
 	// Collection is the object as loaded.
@@ -46,7 +40,6 @@ type Machine struct {
 	// overKprobe and overFmod are the programs that carry out an override.
 	overKprobe, overFmod *ebpf.VM
 	cpus                 int
-	regs                 []byte
 	ksyms                ebpf.Option
 
 	// names is where the next name of a dentry goes.
@@ -77,38 +70,22 @@ func NewMachine(path string, target *btf.Spec) (*Machine, error) {
 	}
 	m.ksyms = ksyms
 
-	// The programs of the tail call array it makes lack the kernel and the
-	// kfuncs; they are made again below. Only the maps are wanted here, so
-	// the error matters only for a map that was not created.
-	//
-	// Gap in ebpf/object (NewMaps builds the slot VMs without the caller's
-	// options): drop the rebuild once the object offers WithVMOptions here.
 	// The sensor sizes the execve map when it loads the object; a run needs
 	// the entries of the process and of its ancestors.
 	c.Maps[m.byName["execve_map"]].MaxEntries = 16
-	ms, mapsErr := c.NewMaps()
+	ms, mapsErr := c.NewMaps(m.options(progs.TypeKprobe)...)
 	for i, x := range ms {
 		if x == nil {
 			return nil, fmt.Errorf("map %q was not created: %w", c.Maps[i].Name, mapsErr)
 		}
 	}
+	if mapsErr != nil {
+		return nil, fmt.Errorf("tail call slots: %w", mapsErr)
+	}
 	m.maps = ms
 
 	opts := m.options(progs.TypeKprobe)
-	calls, ok := m.Map(callsMap).(*maps.ProgArray)
-	if !ok {
-		return nil, fmt.Errorf("no program array %q", callsMap)
-	}
 	vms := map[string]*ebpf.VM{}
-	for _, sl := range c.Maps[m.byName[callsMap]].Slots {
-		vm, err := m.program(sl.Program, opts, vms)
-		if err != nil {
-			return nil, fmt.Errorf("tail call slot %d: %w", sl.Index, err)
-		}
-		if err := calls.Set(sl.Index, vm); err != nil {
-			return nil, err
-		}
-	}
 	if m.entry, err = m.program(entryProgram, opts, vms); err != nil {
 		return nil, err
 	}
@@ -134,16 +111,18 @@ func (m *Machine) options(t progs.Type) []ebpf.Option {
 	helpers.Register(object.PoisonHelper, func(*ebpf.Call) (uint64, error) {
 		return 0, errors.New("reached an instruction poisoned by an unresolved CO-RE relocation")
 	})
-	registerProbeReads(helpers)
-	return []ebpf.Option{
+	opts := []ebpf.Option{
 		ebpf.WithHelpers(helpers),
-		ebpf.WithMaps(m.maps...),
 		ebpf.WithExterns(ex),
 		ebpf.WithKfuncs(ebpf.DefaultKfuncs()),
 		m.ksyms,
 		ebpf.WithProgramType(t),
 		ebpf.WithInstructionLimit(50_000_000),
 	}
+	if m.maps != nil {
+		opts = append(opts, ebpf.WithMaps(m.maps...))
+	}
+	return opts
 }
 
 func (m *Machine) program(name string, opts []ebpf.Option, cache map[string]*ebpf.VM) (*ebpf.VM, error) {

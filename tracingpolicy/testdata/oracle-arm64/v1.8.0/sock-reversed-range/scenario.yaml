@@ -1,0 +1,17 @@
+name: sock-reversed-range
+description: >
+  tcp connects over the loopback, which has no listener (ECONNREFUSED; the
+  hook runs before that), to ports around the ends of the range 8079 to 9090.
+# Several hooks on one function need the single-kprobe interface.
+agent_args: [--disable-kprobe-multi]
+steps:
+  - name: connect-8078
+    args: [connect, tcp, "127.0.0.1:8078"]
+  - name: connect-8079
+    args: [connect, tcp, "127.0.0.1:8079"]
+  - name: connect-8080
+    args: [connect, tcp, "127.0.0.1:8080"]
+  - name: connect-9090
+    args: [connect, tcp, "127.0.0.1:9090"]
+  - name: connect-9091
+    args: [connect, tcp, "127.0.0.1:9091"]

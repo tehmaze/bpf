@@ -97,6 +97,9 @@ several hooks apart.
 | `matchargs-string` | own; string Prefix, Postfix, Equal, NotPrefix, NotEqual incl. the empty string | `--disable-kprobe-multi`; also v1.7.1 |
 | `matchargs-file` | own; file arg Prefix, Postfix, Equal, NotPrefix, NotPostfix, NotEqual on `security_file_open` | `--disable-kprobe-multi` |
 | `sock-addr-port` | own; sock DAddr, NotDAddr, DPort, NotDPort on `tcp_connect` | `--disable-kprobe-multi`; a connect to an unroutable address never reaches `tcp_connect` |
+| `sock-mapped-addr` | own; sock DAddr, NotDAddr, SAddr with IPv4, IPv6 and IPv4-mapped networks on `tcp_connect`; connects to `127.0.0.1`, `::ffff:127.0.0.1` and `::1` | an IPv4-mapped address on an IPv6 socket is looked up in the IPv6 networks only (a v4 network never matches it, `NotDAddr` of one always does, `::/0` does, `::ffff:127.0.0.0/104` is a v6 network); `--disable-kprobe-multi`; also v1.7.1 |
+| `sock-reversed-range` | own; sock DPort, NotDPort, Protocol, Family and State ranges written from the high end to the low end on `tcp_connect` | the bounds are swapped: `9090:8079` is 8079 to 9090; `--disable-kprobe-multi`; also v1.7.1 |
+| `sock-multi-shared-maps` | own; two hooks (`tcp_connect`, `tcp_close`) with a DPort and a DAddr selector each, under kprobe multi | each hook numbers its filter maps from zero in maps the hooks share: the `tcp_connect` hook filters on the port and address of the `tcp_close` hook; also v1.7.1 |
 | `matchpids` | own; matchPIDs In and NotIn on pid 1 | `--disable-kprobe-multi` |
 | `matchpids-followforks` | own; matchPIDs NotIn 1 with and without followForks and isNamespacePID | followForks never matches: pid 1 is an ancestor of every process; `--disable-kprobe-multi` |
 | `matchcapabilities` | own; effective CAP_SYS_ADMIN In and NotIn, root and uid 1000 | `--disable-kprobe-multi`; also v1.7.1 |

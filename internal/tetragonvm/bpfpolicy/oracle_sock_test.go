@@ -39,6 +39,14 @@ type sockVariant struct {
 	sock tracingpolicy.Sock
 }
 
+// v4Or returns a if it is an IPv4 address and a loopback address otherwise.
+func v4Or(a string) string {
+	if p, err := netip.ParseAddr(a); err == nil && p.Is4() {
+		return a
+	}
+	return "127.0.0.1"
+}
+
 // sockVariants are sockets around the edges of the filters: other ports,
 // addresses inside and outside the networks the policies list, other
 // families, protocols and states.
@@ -51,7 +59,7 @@ func sockVariants(base tracingpolicy.Sock) []sockVariant {
 			out = append(out, sockVariant{what, s})
 		}
 	}
-	for _, p := range []uint32{0, 1, 22, 80, 1023, 1024, 8079, 8080, 8081, 9090, 59090, 65535} {
+	for _, p := range []uint32{0, 1, 22, 80, 1023, 1024, 8078, 8079, 8080, 8081, 9090, 9091, 59090, 65535} {
 		add(fmt.Sprintf("dport %d", p), func(s *tracingpolicy.Sock) { s.Dport = p })
 		add(fmt.Sprintf("sport %d", p), func(s *tracingpolicy.Sock) { s.Sport = p })
 	}
@@ -59,14 +67,20 @@ func sockVariants(base tracingpolicy.Sock) []sockVariant {
 		"127.0.0.1", "127.0.0.2", "127.255.255.255", "128.0.0.1", "126.255.255.255", "10.0.0.1",
 		"192.168.0.1", "192.168.255.255", "192.169.0.0", "192.167.255.255", "0.0.0.0", "255.255.255.255",
 	} {
-		add("daddr "+a, func(s *tracingpolicy.Sock) { s.Daddr = a })
-		add("saddr "+a, func(s *tracingpolicy.Sock) { s.Saddr = a })
+		// An IPv4 socket has IPv4 addresses on both ends.
+		add("daddr "+a, func(s *tracingpolicy.Sock) { s.Family, s.Daddr, s.Saddr = "AF_INET", a, v4Or(s.Saddr) })
+		add("saddr "+a, func(s *tracingpolicy.Sock) { s.Family, s.Daddr, s.Saddr = "AF_INET", v4Or(s.Daddr), a })
 	}
 	for _, a := range []string{"::1", "::", "2001:db8::1", "fe80::1"} {
 		// An IPv6 socket has IPv6 addresses on both ends.
 		add("daddr "+a, func(s *tracingpolicy.Sock) { s.Family, s.Daddr, s.Saddr = "AF_INET6", a, "::" })
 		add("saddr "+a, func(s *tracingpolicy.Sock) { s.Family, s.Daddr, s.Saddr = "AF_INET6", "::", a })
 		add("both "+a, func(s *tracingpolicy.Sock) { s.Family, s.Daddr, s.Saddr = "AF_INET6", a, a })
+	}
+	// A dual-stack socket has IPv4-mapped addresses on both ends.
+	for _, a := range []string{"::ffff:127.0.0.1", "::ffff:127.0.0.2", "::ffff:10.0.0.1", "::ffff:192.168.0.1", "::ffff:0.0.0.0"} {
+		add("daddr "+a, func(s *tracingpolicy.Sock) { s.Family, s.Daddr, s.Saddr = "AF_INET6", a, "::ffff:127.0.0.1" })
+		add("saddr "+a, func(s *tracingpolicy.Sock) { s.Family, s.Daddr, s.Saddr = "AF_INET6", "::ffff:127.0.0.1", a })
 	}
 	add("family AF_UNIX", func(s *tracingpolicy.Sock) { s.Family = "AF_UNIX" })
 	add("family AF_UNSPEC", func(s *tracingpolicy.Sock) { s.Family = "AF_UNSPEC" })
@@ -146,15 +160,22 @@ var sockFilters = []struct {
 	{"DAddr", []string{"::/0"}},
 	{"DAddr", []string{"fe80::/10", "2001:db8::/32"}},
 	{"DAddr", []string{"127.0.0.0/8", "::1"}},
+	{"DAddr", []string{"::ffff:127.0.0.0/104"}},
+	{"NotDAddr", []string{"::ffff:127.0.0.0/104", "10.0.0.0/8"}},
+	{"SAddr", []string{"::ffff:127.0.0.1"}},
 	{"NotSAddr", []string{"127.0.0.1", "::"}},
 	{"SPort", []string{"8080"}},
 	{"DPort", []string{"8080"}},
+	{"DPort", []string{"9090"}},
 	{"NotSPort", []string{"37074"}},
 	{"NotDPort", []string{"8080", "9090"}},
 	{"DPort", []string{"80", "443", "8080"}},
 	{"DPort", []string{"1024:65535"}},
 	{"DPort", []string{"0:1023"}},
 	{"NotDPort", []string{"1:1023", "8080"}},
+	{"DPort", []string{"9090:8079"}},
+	{"NotDPort", []string{"9090:8079"}},
+	{"SPort", []string{"1023:0", "65535:60000"}},
 	{"SPortPriv", nil},
 	{"DPortPriv", nil},
 	{"NotSPortPriv", nil},
@@ -163,13 +184,16 @@ var sockFilters = []struct {
 	{"Protocol", []string{"17"}},
 	{"Protocol", []string{"IPPROTO_TCP", "IPPROTO_UDP"}},
 	{"Protocol", []string{"0:10"}},
+	{"Protocol", []string{"17:6"}},
 	{"Family", []string{"AF_INET"}},
 	{"Family", []string{"AF_INET6"}},
 	{"Family", []string{"2", "10"}},
 	{"Family", []string{"AF_UNIX", "AF_INET6"}},
+	{"Family", []string{"10:2"}},
 	{"State", []string{"TCP_ESTABLISHED"}},
 	{"State", []string{"TCP_SYN_SENT", "TCP_CLOSE"}},
 	{"State", []string{"1:3"}},
+	{"State", []string{"3:1"}},
 }
 
 // sockPolicy has a hook for each filter on the sock argument of tcp_connect,
@@ -276,37 +300,51 @@ func TestSockFilters(t *testing.T) {
 	}
 }
 
-// socketCall is a call of tcp_connect on a socket of the shape of a recorded
-// connect: from 127.0.0.1:37074 to the given address and port.
-func socketCall(daddr string, dport uint32) scenarioCall {
-	family := "AF_INET"
-	saddr := "127.0.0.1"
-	if strings.Contains(daddr, ":") {
-		family, saddr = "AF_INET6", daddr
-	}
-	s := tracingpolicy.Sock{
-		Family: family, Type: "SOCK_STREAM", Protocol: "IPPROTO_TCP", State: "TCP_SYN_SENT",
-		Saddr: saddr, Daddr: daddr, Sport: 37074, Dport: dport,
-	}
-	return scenarioCall{
-		where: "connect " + daddr, fn: "tcp_connect", args: []rawArg{sock(s)},
-		proc: tracingpolicy.Process{PID: 70, TID: 70, Binary: "/usr/bin/tvw"},
-	}
+// sockHook is a hook on a function with a socket argument whose selectors
+// each hold one filter of sockFilters, by index.
+type sockHook struct {
+	fn      string
+	filters []int
 }
 
-// programsPost runs call c at hook i of the machines and reports whether the
-// programs post an event.
-func programsPost(t *testing.T, pol *tracingpolicy.Policy, machines []*Machine, rank []uint32, multi bool, i int, c scenarioCall) bool {
-	t.Helper()
-	ev, err := tracingpolicy.NewEvaluatorOptions(pol, tracingpolicy.EvalOptions{NoKprobeMulti: !multi})
-	if err != nil {
-		t.Fatal(err)
+// sockHooksPolicy has the hooks, in order.
+func sockHooksPolicy(hooks ...sockHook) string {
+	var b strings.Builder
+	b.WriteString(`apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: sock-hooks
+spec:
+  kprobes:
+`)
+	for _, h := range hooks {
+		args := "- index: 0\n          type: sock"
+		if h.fn == "tcp_sendmsg" {
+			args += "\n        - index: 2\n          type: int"
+		}
+		fmt.Fprintf(&b, `    - call: %s
+      syscall: false
+      args:
+        %s
+      selectors:
+`, h.fn, args)
+		for _, i := range h.filters {
+			f := sockFilters[i]
+			values := ""
+			if len(f.values) > 0 {
+				q := make([]string, len(f.values))
+				for j, v := range f.values {
+					q[j] = strconv.Quote(v)
+				}
+				values = "\n              values: [" + strings.Join(q, ", ") + "]"
+			}
+			fmt.Fprintf(&b, `        - matchArgs:
+            - index: 0
+              operator: %s%s
+`, f.op, values)
+		}
 	}
-	_, got, err := compare(ev, machines[i], pol.Hooks()[i], c, multi, i, rank[i])
-	if err != nil {
-		t.Fatalf("%s: %v", c.where, err)
-	}
-	return got.posted
+	return b.String()
 }
 
 // filterIndex finds a filter of sockFilters.
@@ -321,110 +359,70 @@ func filterIndex(t *testing.T, op string, values ...string) int {
 	return 0
 }
 
-// TestSockMappedAddresses checks what the programs do with the IPv4-mapped
-// IPv6 addresses of a dual-stack socket. The family of the socket is
-// AF_INET6, so the programs look the address up in the IPv6 networks of the
-// filter only: a filter with IPv4 networks alone never matches it, and the
-// negations of such a filter always do. The evaluator reads the address as
-// IPv4 and refuses it for the family.
-func TestSockMappedAddresses(t *testing.T) {
-	for _, tc := range []struct {
-		op     string
-		values []string
-		addr   string
-		post   bool
-	}{
-		{"DAddr", []string{"127.0.0.0/8"}, "::ffff:127.0.0.1", false},
-		{"NotDAddr", []string{"127.0.0.0/8"}, "::ffff:127.0.0.1", true},
-		{"NotDAddr", []string{"127.0.0.0/8"}, "::ffff:10.0.0.1", true},
-		{"DAddr", []string{"::/0"}, "::ffff:127.0.0.1", true},
-		{"NotDAddr", []string{"::1/128"}, "::ffff:127.0.0.1", true},
-		{"DAddr", []string{"127.0.0.0/8", "::1"}, "::ffff:127.0.0.1", false},
-		{"DAddr", []string{"127.0.0.0/8", "::1"}, "::1", true},
-	} {
-		t.Run(tc.op+" "+strings.Join(tc.values, ",")+" "+tc.addr, func(t *testing.T) {
-			pol := syntheticPolicy(t, sockPolicy(filterIndex(t, tc.op, tc.values...)))
-			machines, rank := loadMachines(t, pol, false)
-			if got := programsPost(t, pol, machines, rank, false, 0, socketCall(tc.addr, 8080)); got != tc.post {
-				t.Errorf("posted %v, want %v", got, tc.post)
-			}
-		})
-	}
-}
-
-// TestSockReversedRange checks that a range of ports written backwards
-// stands for the same numbers as the forward one, as the sensor makes the
-// map of it.
-func TestSockReversedRange(t *testing.T) {
-	pol := syntheticPolicy(t, `apiVersion: cilium.io/v1alpha1
-kind: TracingPolicy
-metadata:
-  name: reversed
-spec:
-  kprobes:
-    - call: tcp_connect
-      syscall: false
-      args:
-        - index: 0
-          type: sock
-      selectors:
-        - matchArgs:
-            - index: 0
-              operator: DPort
-              values: ["9090:8079"]
-`)
-	machines, rank := loadMachines(t, pol, false)
-	for port, want := range map[uint32]bool{8078: false, 8079: true, 8080: true, 9090: true, 9091: false, 0: false} {
-		if got := programsPost(t, pol, machines, rank, false, 0, socketCall("127.0.0.1", port)); got != want {
-			t.Errorf("port %d: posted %v, want %v", port, got, want)
-		}
-	}
-}
-
-// TestSockMultiSharedMaps checks what a policy with several hooks on socket
-// filters does under kprobe multi. The sensor numbers the filter maps of
-// each hook from zero and loads them into the maps the hooks share, so the
-// later hook replaces the map of the earlier one: both hooks filter on what
-// the last one asks for. Without kprobe multi each hook has maps of its own.
+// TestSockMultiSharedMaps compares the programs with the evaluator on
+// policies with several hooks on socket filters under kprobe multi. The
+// sensor numbers the filter maps of each hook from zero, separately for the
+// numbers and for each address family, and loads them into the maps the
+// hooks share, so a later hook replaces the map of an earlier one that has
+// the same ID, whatever its filters are. Without kprobe multi each hook has
+// maps of its own.
 func TestSockMultiSharedMaps(t *testing.T) {
-	pol := syntheticPolicy(t, `apiVersion: cilium.io/v1alpha1
-kind: TracingPolicy
-metadata:
-  name: shared
-spec:
-  kprobes:
-    - call: tcp_connect
-      syscall: false
-      args:
-        - index: 0
-          type: sock
-      selectors:
-        - matchArgs:
-            - index: 0
-              operator: DPort
-              values: ["8080"]
-    - call: tcp_connect
-      syscall: false
-      args:
-        - index: 0
-          type: sock
-      selectors:
-        - matchArgs:
-            - index: 0
-              operator: DPort
-              values: ["9090"]
-`)
-	for _, multi := range []bool{false, true} {
-		machines, rank := loadMachines(t, pol, multi)
-		for i, wants := range [][2]bool{{true, false}, {false, true}} {
-			if multi {
-				wants = [2]bool{false, true}
-			}
-			for j, port := range []uint32{8080, 9090} {
-				if got := programsPost(t, pol, machines, rank, multi, i, socketCall("127.0.0.1", port)); got != wants[j] {
-					t.Errorf("multi %v: hook %d, port %d: posted %v, want %v", multi, i, port, got, wants[j])
+	f := func(op string, values ...string) int { return filterIndex(t, op, values...) }
+	for _, tc := range []struct {
+		name  string
+		hooks []sockHook
+	}{
+		{"numbers, IPv4 and IPv6 networks", []sockHook{
+			{"tcp_connect", []int{f("DPort", "8080"), f("DAddr", "127.0.0.0/8"), f("SAddr", "2001:db8::/32"), f("Protocol", "IPPROTO_TCP")}},
+			{"tcp_sendmsg", []int{f("DPort", "1024:65535"), f("DAddr", "10.0.0.0/8", "192.168.0.0/16"), f("Family", "AF_INET6")}},
+		}},
+		{"a network of the other family only", []sockHook{
+			{"tcp_connect", []int{f("DAddr", "127.0.0.0/8"), f("NotDAddr", "::1/128")}},
+			{"tcp_sendmsg", []int{f("DAddr", "fe80::/10", "2001:db8::/32")}},
+		}},
+		{"reversed ranges and mapped networks", []sockHook{
+			{"tcp_connect", []int{f("DPort", "9090:8079"), f("DAddr", "::ffff:127.0.0.0/104")}},
+			{"tcp_sendmsg", []int{f("NotDPort", "1:1023", "8080"), f("DAddr", "127.0.0.1")}},
+		}},
+		{"filters on the same function", []sockHook{
+			{"tcp_connect", []int{f("DPort", "8080")}},
+			{"tcp_connect", []int{f("DPort", "9090")}},
+		}},
+	} {
+		for _, multi := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s multi %v", tc.name, multi), func(t *testing.T) {
+				pol := syntheticPolicy(t, sockHooksPolicy(tc.hooks...))
+				machines, rank := loadMachines(t, pol, multi)
+				ev, err := tracingpolicy.NewEvaluatorOptions(pol, tracingpolicy.EvalOptions{NoKprobeMulti: !multi})
+				if err != nil {
+					t.Fatal(err)
 				}
-			}
+				hooks := pol.Hooks()
+				var agree, posted int
+				for _, c := range sockCalls() {
+					for i, h := range hooks {
+						if h.Call != c.fn {
+							continue
+						}
+						want, got, err := compare(ev, machines[i], h, c, multi, i, rank[i])
+						switch {
+						case err != nil:
+							t.Errorf("%s: hook %d: %v", c.where, i, err)
+						case want != got:
+							t.Errorf("%s: hook %d: programs %s, evaluator %s", c.where, i, got, want)
+						default:
+							agree++
+							if got.posted {
+								posted++
+							}
+						}
+					}
+				}
+				t.Logf("%d calls agree, %d of them posted", agree, posted)
+				if posted == 0 {
+					t.Error("no call is posted")
+				}
+			})
 		}
 	}
 }

@@ -22,6 +22,9 @@ directory layout and the files of a case (`policy.yaml`, `scenario.yaml`,
 
 - `function_name` of a syscall hook is `__arm64_sys_<name>`. A syscall list
   gets arm64 numbers, and `syscall_id` carries `"abi":"arm64"`.
+- The arm64 guest kernel has no kprobe multi (the agent reports
+  `kprobe_multi: false`), so cases that depend on it, such as
+  `sock-multi-shared-maps`, are recorded in the amd64 corpus only.
 - arm64 has no `open`, `unlink`, `link`, `symlink` or `dup2` system call.
   Policies that hook those need an adapted copy, marked `-adapted`, with a
   comment in the policy that says what changed.
@@ -53,6 +56,8 @@ same name unchanged. Release v1.7.1 has the cases marked below.
 | `hardlink-observe` | `sys_linkat` |
 | `tcp-connect` | |
 | `sock-addr-port` | |
+| `sock-mapped-addr` | |
+| `sock-reversed-range` | |
 | `matchbinaries-in-adapted` | ADAPTED: `sys_unlink` is `sys_unlinkat`, the path is argument 1 |
 | `matchargs-string-adapted` | ADAPTED: the same; also v1.7.1 |
 | `matchcapabilities-adapted` | ADAPTED: the same |

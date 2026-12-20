@@ -122,6 +122,12 @@ type machine struct {
 	// for VM.Run and VM.RunContext.
 	env *ctx.Env
 	ctx ctx.Context
+
+	// layout is the layout of ctx, and hdrs its header offsets for the
+	// legacy packet loads when it has them; both are nil outside
+	// VM.RunCtx.
+	layout *ctx.Layout
+	hdrs   ctx.Headers
 }
 
 // zeroEnv is the Env of a run that was given none.
@@ -169,7 +175,7 @@ func (m *machine) release() {
 	m.regions = m.regions[:regionDynamic]
 	m.vm = nil
 	m.halted, m.haltVal = false, 0
-	m.env, m.ctx = &zeroEnv, nil
+	m.env, m.ctx, m.layout, m.hdrs = &zeroEnv, nil, nil, nil
 	m.call.reset()
 }
 
@@ -210,3 +216,69 @@ func (m *machine) leaveFrame(f int) {
 }
 
 var le = binary.LittleEndian
+
+// ctxLoad is a load of n bytes from the typed context of a RunCtx run, the
+// slow path of a load whose address is in the (empty) context region. The
+// access is checked against the layout, as the verifier checks it, and the
+// value is what the kernel's rewritten load yields: packet pointer fields
+// become pointers into the packet region.
+func (m *machine) ctxLoad(addr, n uint64, signed bool) (uint64, error) {
+	off := uint32(addr)
+	if _, err := m.layout.Access(off, uint32(n), false, bpf.KernelVersion{}); err != nil {
+		return 0, fmt.Errorf("%w: %w", bpf.ErrOutOfBounds, err)
+	}
+	val, err := m.ctx.Load(off, uint32(n))
+	if err != nil {
+		return 0, fmt.Errorf("%w: %w", bpf.ErrOutOfBounds, err)
+	}
+	v := val.V
+	switch val.Kind {
+	case ctx.KindPacket, ctx.KindPacketEnd, ctx.KindPacketMeta:
+		v = uint64(regionPacket)<<32 | uint64(uint32(v))
+	}
+	if signed {
+		switch n {
+		case 1:
+			v = uint64(int64(int8(v)))
+		case 2:
+			v = uint64(int64(int16(v)))
+		case 4:
+			v = uint64(int64(int32(v)))
+		}
+	}
+	return v, nil
+}
+
+// ctxStore is a store of the low n bytes of v into the typed context of a
+// RunCtx run, from a register or (BPF_ST, which kernels from 6.6 on allow)
+// an immediate.
+func (m *machine) ctxStore(addr, n, v uint64) error {
+	off := uint32(addr)
+	if _, err := m.layout.Access(off, uint32(n), true, bpf.KernelVersion{}); err != nil {
+		return fmt.Errorf("%w: %w", bpf.ErrOutOfBounds, err)
+	}
+	if err := m.ctx.Store(off, uint32(n), v); err != nil {
+		return fmt.Errorf("%w: %w", bpf.ErrOutOfBounds, err)
+	}
+	return nil
+}
+
+// legacyIndex converts the offset of LD_ABS or LD_IND to an index into the
+// packet region, or -1. A context that knows its headers (a socket buffer)
+// says where the data and the link and network headers are in its buffer;
+// otherwise the VM's rules for a plain packet apply.
+func (m *machine) legacyIndex(vm *VM, off int32) int64 {
+	if m.hdrs == nil {
+		return vm.packetIndex(off)
+	}
+	data, link, net := m.hdrs.Offsets()
+	switch {
+	case off >= 0:
+		return int64(data) + int64(off)
+	case off >= skfNetOff:
+		return int64(net) + int64(off) - skfNetOff
+	case off >= skfLLOff:
+		return int64(link) + int64(off) - skfLLOff
+	}
+	return -1
+}

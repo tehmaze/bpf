@@ -224,8 +224,34 @@ func (vm *VM) RunContext(ctx, pkt []byte) (uint64, error) {
 // them: a load of xdp_md.data yields a pointer into the packet, which the
 // program can then read and, where the program type allows, write. env is
 // the world the helpers see; nil means the zero [ctx.Env].
+//
+// A load or store through the context pointer must pass [ctx.Layout.Access];
+// one that does not fails the run with an error wrapping both
+// [bpf.ErrOutOfBounds] and [ctx.ErrAccess]. The packet
+// region is [ctx.Context.Packet], read-only unless the context says
+// otherwise; LD_ABS and LD_IND read it relative to where the context says
+// the data starts.
 func (vm *VM) RunCtx(c ctx.Context, env *ctx.Env) (uint64, error) {
-	panic("ebpf: VM.RunCtx not implemented")
+	layout := c.Layout()
+	if layout == nil {
+		return 0, fmt.Errorf("%w: the context has no layout", bpf.ErrInvalidProgram)
+	}
+	m := machines.Get().(*machine)
+	m.regions[regionCtx] = region{writable: true}
+	pkt, writable := c.Packet()
+	m.regions[regionPacket] = region{buf: clampRegion(pkt), writable: writable}
+	m.regs = [16]uint64{}
+	m.tailCalls = 0
+	m.regs[1] = uint64(regionCtx) << 32
+	m.ctx, m.layout = c, layout
+	m.hdrs, _ = c.(ctx.Headers)
+	if env != nil {
+		m.env = env
+	}
+	ret, err := vm.exec(m)
+	m.release()
+	machines.Put(m)
+	return ret, err
 }
 
 func clampRegion(b []byte) []byte {

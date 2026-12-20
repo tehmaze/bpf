@@ -68,14 +68,26 @@ type Field struct {
 
 	// Narrow lists the load sizes, in bytes, that are allowed besides Size,
 	// as a bit set: bit n set allows an n-byte load (1<<1 | 1<<2 for one and
-	// two bytes). A narrow load reads the low-order bytes at the field's
-	// offset plus a multiple of the load size, the way the kernel's
-	// bpf_ctx_narrow_access_ok permits. Pointer fields have none.
+	// two bytes). A narrow load reads the bytes at the field's offset plus
+	// a multiple of the load size, the way the kernel's
+	// bpf_ctx_narrow_access_ok permits. Pointer fields have none. For a
+	// field that is larger than a load (Size above 8), the bits name the
+	// load sizes that fit in it, such as 1<<4 for the four-byte words of
+	// remote_ip6.
 	Narrow uint8
+
+	// Span is set for the one kind of field that accepts any aligned access
+	// of 1, 2, 4 or 8 bytes inside it, loads and stores alike:
+	// __sk_buff.cb. Narrow is ignored then.
+	Span bool
 
 	// Since is the first kernel release where the program type can access
 	// the field. Zero means the field is as old as the program type.
 	Since bpf.KernelVersion
+
+	// WriteSince is the first release where the program type can store to
+	// the field, when that is later than Since. Zero means Since.
+	WriteSince bpf.KernelVersion
 }
 
 // Layout is the context of one program type: the struct the program's r1
@@ -115,14 +127,124 @@ var (
 // Access finds the field that an access of size bytes at off touches and
 // checks that the layout allows it, at kernel release v (zero: any release).
 // It returns the field, or an error wrapping [ErrAccess].
+//
+// The rules are those of the kernel's is_valid_access callbacks: the access
+// must be aligned to its size (1, 2, 4 or 8 bytes), lie inside one field,
+// have the size of the field or a size that the field's Narrow set lists,
+// and for a store the field must be writable, with the size of the whole
+// field. A field newer than v is not there. The access is checked as the
+// verifier does for a load or a store through r1. A store of an immediate
+// (BPF_ST) is checked by [Layout.AccessImm].
 func (l *Layout) Access(off, size uint32, write bool, v bpf.KernelVersion) (Field, error) {
-	panic("ctx: Layout.Access not implemented")
+	switch size {
+	case 1, 2, 4, 8:
+	default:
+		return Field{}, l.refuse(off, size, write, "size is not 1, 2, 4 or 8")
+	}
+	if off%size != 0 {
+		return Field{}, l.refuse(off, size, write, "unaligned")
+	}
+	if uint64(off)+uint64(size) > uint64(l.Size) {
+		return Field{}, l.refuse(off, size, write, "outside the struct")
+	}
+	f, ok := l.FieldAt(off)
+	if !ok {
+		if l.Direct {
+			return Field{Name: "", Off: off, Size: size, Read: true}, l.directWrite(off, size, write)
+		}
+		return Field{}, l.refuse(off, size, write, "no field there")
+	}
+	if uint64(off)+uint64(size) > uint64(f.Off)+uint64(f.Size) {
+		return Field{}, l.refuse(off, size, write, "crosses the end of "+f.Name)
+	}
+	if !v.IsZero() && !f.Since.IsZero() && v.Compare(f.Since) < 0 {
+		return Field{}, l.refuse(off, size, write, f.Name+" needs kernel "+f.Since.String())
+	}
+	if l.Direct {
+		return f, l.directWrite(off, size, write)
+	}
+	if write {
+		if !v.IsZero() && !f.WriteSince.IsZero() && v.Compare(f.WriteSince) < 0 {
+			return Field{}, l.refuse(off, size, write, "stores to "+f.Name+" need kernel "+f.WriteSince.String())
+		}
+		if !f.Write {
+			return Field{}, l.refuse(off, size, write, f.Name+" is read-only")
+		}
+		if !f.Span && size != f.Size {
+			return Field{}, l.refuse(off, size, write, "stores to "+f.Name+" take all "+fmt.Sprint(f.Size)+" bytes")
+		}
+		return f, nil
+	}
+	if !f.Read {
+		return Field{}, l.refuse(off, size, write, f.Name+" is write-only")
+	}
+	switch {
+	case f.Span, size == f.Size:
+	case f.Narrow&(1<<size) != 0:
+	default:
+		return Field{}, l.refuse(off, size, write, "load size does not fit "+f.Name)
+	}
+	return f, nil
 }
+
+// StoreImmSince is the first release whose verifier accepts a store of an
+// immediate (BPF_ST) through the context pointer. The oracle runs show that
+// 4.19 to 6.1 refuse it and 6.6 and later take it for every field a
+// register store may write; the exact release in between is not known, as
+// there are no kernels to test between 6.1 and 6.6.
+var StoreImmSince = bpf.KernelVersion{Major: 6, Minor: 6}
+
+// AccessImm is [Layout.Access] for a store of an immediate, which kernels
+// before [StoreImmSince] refuse whatever the field.
+func (l *Layout) AccessImm(off, size uint32, v bpf.KernelVersion) (Field, error) {
+	if !v.IsZero() && v.Compare(StoreImmSince) < 0 {
+		return Field{}, l.refuse(off, size, true, "BPF_ST into the context needs kernel "+StoreImmSince.String())
+	}
+	return l.Access(off, size, true, v)
+}
+
+func (l *Layout) directWrite(off, size uint32, write bool) error {
+	if write {
+		return l.refuse(off, size, write, "the context is read-only")
+	}
+	return nil
+}
+
+func (l *Layout) refuse(off, size uint32, write bool, why string) error {
+	op := "load"
+	if write {
+		op = "store"
+	}
+	return fmt.Errorf("%w: %s of %d bytes at offset %d of %s: %s", ErrAccess, op, size, off, l.Struct, why)
+}
+
+// FieldAt returns the field that covers the byte at off, and false for a
+// byte that no field covers.
+func (l *Layout) FieldAt(off uint32) (Field, bool) {
+	// Fields are few and sorted: a linear scan beats a search.
+	for i := range l.Fields {
+		f := &l.Fields[i]
+		if off >= f.Off && off-f.Off < f.Size {
+			return *f, true
+		}
+	}
+	return Field{}, false
+}
+
+// lookups are the layout sources of the files of this package, each
+// answering for the program types it knows. Lookup asks them in order.
+var lookups []func(t progs.Type, at progs.AttachType) (*Layout, bool)
 
 // Lookup returns the layout of a program type's context, with attach type
 // at for the program types whose context depends on it (zero otherwise).
-// It reports false for program types that have no layout yet.
+// It reports false for program types that have no layout yet. The layouts
+// are shared: callers must not modify them.
 func Lookup(t progs.Type, at progs.AttachType) (*Layout, bool) {
+	for _, f := range lookups {
+		if l, ok := f(t, at); ok {
+			return l, true
+		}
+	}
 	return nil, false
 }
 
@@ -159,4 +281,22 @@ type Value struct {
 	// V is the number for KindScalar, and an offset into the packet buffer
 	// for the packet pointer kinds.
 	V uint64
+}
+
+// Versioned is implemented by contexts that model one kernel release: the
+// helpers whose behaviour changed between releases follow it. A zero
+// version is the newest behaviour.
+type Versioned interface {
+	KernelVersion() bpf.KernelVersion
+}
+
+// Headers is implemented by contexts of packets with link and network
+// headers, which the legacy packet loads LD_ABS and LD_IND address. [SKB]
+// implements it.
+type Headers interface {
+	// Offsets returns indexes into [Context.Packet]: where an LD_ABS
+	// offset of zero reads (the start of the data), where SKF_LL_OFF
+	// offsets start (the link layer header) and where SKF_NET_OFF offsets
+	// start (the network header).
+	Offsets() (data, link, network int)
 }

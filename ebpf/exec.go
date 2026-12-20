@@ -371,6 +371,15 @@ func (m *machine) loop(pc, base int) (uint64, error) {
 			addr := r[o.src&15] + uint64(int64(o.off))
 			b := m.slice(addr, n, false)
 			if b == nil {
+				if m.ctx != nil && addr>>32 == regionCtx {
+					v, err := m.ctxLoad(addr, n, Mode(o.code&0xe0) == ModeMEMSX)
+					if err != nil {
+						return 0, &bpf.InstructionError{PC: pc, Err: err}
+					}
+					r[o.dst&15] = v
+					pc++
+					continue
+				}
 				return 0, pcError(pc, bpf.ErrOutOfBounds, "load of %d bytes at %#x", n, addr)
 			}
 			var v uint64
@@ -423,6 +432,17 @@ func (m *machine) loop(pc, base int) (uint64, error) {
 			}
 			b := m.slice(addr, n, true)
 			if b == nil {
+				if m.ctx != nil && addr>>32 == regionCtx {
+					v := o.imm64
+					if Class(o.code&7) == ClassSTX {
+						v = r[o.src&15]
+					}
+					if err := m.ctxStore(addr, n, v); err != nil {
+						return 0, &bpf.InstructionError{PC: pc, Err: err}
+					}
+					pc++
+					continue
+				}
 				return 0, pcError(pc, bpf.ErrOutOfBounds, "store of %d bytes at %#x", n, addr)
 			}
 			v := o.imm64
@@ -475,7 +495,7 @@ func (m *machine) loop(pc, base int) (uint64, error) {
 			}
 			n := sizeBytes[o.code>>3&3]
 			var pkt []byte
-			if idx := vm.packetIndex(off); idx >= 0 {
+			if idx := m.legacyIndex(vm, off); idx >= 0 {
 				pkt = m.slice(uint64(regionPacket)<<32|uint64(idx), n, false)
 			}
 			if pkt == nil {

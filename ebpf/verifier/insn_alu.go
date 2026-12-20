@@ -124,7 +124,9 @@ func (w *walker) alu(st *verifierState, in *ebpf.Instruction) error {
 	}
 	dst := &f.Regs[d]
 	if dst.Type == Scalar && src.Type == Scalar {
-		if in.Off == 1 && (op == ebpf.ALUDiv || op == ebpf.ALUMod) {
+		if (op == ebpf.ALUDiv || op == ebpf.ALUMod) && !w.c.tracksDivMod() {
+			dst.Var = unknownResult(is64)
+		} else if in.Off == 1 && (op == ebpf.ALUDiv || op == ebpf.ALUMod) {
 			dst.Var = scalar.ALUSigned(op, dst.Var, src.Var, is64)
 		} else {
 			dst.Var = scalar.ALU(op, dst.Var, src.Var, is64)
@@ -133,6 +135,15 @@ func (w *walker) alu(st *verifierState, in *ebpf.Instruction) error {
 		return nil
 	}
 	return w.ptrALU(st, d, op, is64, src)
+}
+
+// unknownResult is the scalar an operation yields that the verifier does not
+// track: anything, zero-extended from 32 bits for a 32-bit operation.
+func unknownResult(is64 bool) scalar.Scalar {
+	if is64 {
+		return scalar.Unknown()
+	}
+	return scalar.ZeroExt(4)
 }
 
 // mov runs a MOV, with or without sign extension.

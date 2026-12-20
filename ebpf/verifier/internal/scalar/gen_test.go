@@ -12,7 +12,7 @@ func gen(kind uint8, v1, v2, mask uint64) (Scalar, []uint64) {
 	lo, hi := min(v1, v2), max(v1, v2)
 	var s Scalar
 	members := []uint64{v1, v2}
-	switch kind % 8 {
+	switch kind % 9 {
 	case 0:
 		s, members = Const(v1), []uint64{v1}
 	case 1:
@@ -39,6 +39,13 @@ func gen(kind uint8, v1, v2, mask uint64) (Scalar, []uint64) {
 		s = Unknown()
 		s.UMax = m
 		members = []uint64{v1 & m, v2 & m, 0, m}
+	case 8:
+		// A small signed range around zero, as bounds checks on both
+		// sides of a signed value leave behind.
+		a, b := int64(int8(v1)), int64(int8(v2))
+		s = Unknown()
+		s.SMin, s.SMax = min(a, b), max(a, b)
+		members = []uint64{uint64(a), uint64(b), 0, ^uint64(0)}
 	}
 	if n, ok := s.normalize(); ok {
 		s = n

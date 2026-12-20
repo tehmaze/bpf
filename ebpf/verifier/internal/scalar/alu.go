@@ -77,7 +77,7 @@ func ALUSigned(op ebpf.ALUOp, dst, src Scalar, is64 bool) Scalar {
 		if dst.SMin >= 0 && src.SMin > 0 {
 			return ALU(op, dst, src, true)
 		}
-		return Unknown()
+		return signedDivModScalar(op, dst, src, true)
 	}
 	d32, s32 := zext32(dst), zext32(src)
 	if d, ok := d32.IsConst(); ok {
@@ -88,7 +88,7 @@ func ALUSigned(op ebpf.ALUOp, dst, src Scalar, is64 bool) Scalar {
 	if dst.S32Min >= 0 && src.S32Min > 0 {
 		return ALU(op, dst, src, false)
 	}
-	return ZeroExt(4)
+	return signedDivModScalar(op, d32, s32, false)
 }
 
 // concrete computes the instruction on two known values.

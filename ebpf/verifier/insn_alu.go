@@ -82,6 +82,11 @@ func (w *walker) alu(st *verifierState, in *ebpf.Instruction) error {
 		}
 		dst := &f.Regs[d]
 		if dst.Type != Scalar {
+			if dst.isPtr() && w.c.privileged {
+				// A privileged program may turn a pointer into a scalar.
+				*dst = regState{Type: Scalar, Var: unknownResult(is64)}
+				return nil
+			}
 			return errf(KindPointerArith, "R%d pointer arithmetic prohibited", d)
 		}
 		if op == ebpf.ALUNeg {
@@ -247,6 +252,10 @@ func (w *walker) ptrALU(st *verifierState, d int, op ebpf.ALUOp, is64 bool, src 
 	case dst.Type == Scalar:
 		// scalar op pointer: only scalar += pointer makes a pointer.
 		if !is64 {
+			if op == ebpf.ALUSub && w.c.privileged && w.c.since(5, 10) {
+				f.Regs[d] = regState{Type: Scalar, Var: scalar.ZeroExt(4)}
+				return nil
+			}
 			return errf(KindPointerArith, "R%d 32-bit pointer arithmetic prohibited", d)
 		}
 		if op == ebpf.ALUSub {

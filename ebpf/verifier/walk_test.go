@@ -404,7 +404,10 @@ var walkCases = []walkCase{
 	}, want: "R2 32-bit pointer arithmetic prohibited", insn: 1, kind: KindPointerArith},
 	{name: "pointer negate", prog: func(a *ebpf.Assembler) {
 		a.Emit(ebpf.Neg64(r1), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
-	}, want: "R1 pointer arithmetic prohibited", insn: 0, kind: KindPointerArith},
+	}, opts: []Option{WithUnprivileged()}, want: "R1 pointer arithmetic prohibited", insn: 0, kind: KindPointerArith},
+	{name: "pointer negate privileged", prog: func(a *ebpf.Assembler) {
+		a.Emit(ebpf.Neg64(r1), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}},
 	{name: "pointer plus pointer", prog: func(a *ebpf.Assembler) {
 		a.Emit(ebpf.Mov64Reg(r2, r10), ebpf.Add64Reg(r2, r1), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
 	}, want: "R2 pointer += pointer prohibited", insn: 1, kind: KindPointerArith},

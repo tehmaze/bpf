@@ -65,6 +65,10 @@ type Collection struct {
 	// KernelVersion is the content of the "version" section, or 0.
 	KernelVersion uint32
 
+	// Externs are the kfuncs and ksyms that the programs refer to, in order
+	// of first reference. See [Extern] for how instructions refer to them.
+	Externs []*Extern
+
 	// ByteOrder is the byte order of the object (bpfel or bpfeb).
 	ByteOrder binary.ByteOrder
 }
@@ -111,6 +115,10 @@ type Program struct {
 	// Maps are the indices into [Collection.Maps] that Instructions refer
 	// to, sorted.
 	Maps []int
+
+	// Externs are the indices into [Collection.Externs] that Instructions
+	// refer to, sorted.
+	Externs []int
 
 	// FuncInfo are the func_info records of Instructions, InsnOff in
 	// instruction slots; empty without .BTF.ext.

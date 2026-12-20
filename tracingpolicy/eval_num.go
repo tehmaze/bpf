@@ -357,7 +357,12 @@ func numObserved(k numKind, t string, v *Value) (obsNum, string, bool) {
 		return obsNum{raw: uint64(v.Int), abi: "x64"}, fmtNum(k, uint64(v.Int)), true
 	case ValueUint:
 		o := obsNum{raw: v.Uint, abi: "x64"}
-		if k.syscall && v.Uint&abiBit != 0 {
+
+		// The export names the ABI of a syscall_id (Value.Str), such as
+		// "arm64"; without it bit 31 marks a 32-bit ABI.
+		if _, known := syscallArches[v.Str]; k.syscall && known {
+			o.abi = v.Str
+		} else if k.syscall && v.Uint&abiBit != 0 {
 			o.abi = "i386"
 		}
 

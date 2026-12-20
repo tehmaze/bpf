@@ -17,9 +17,7 @@ import (
 
 // oracleKnown lists cases where the evaluator is known to differ from the
 // agent, with why. They are checked to still differ, so a fix shows up.
-var oracleKnown = map[string]string{
-	"arm64/v1.8.0/list-syscalls-tracepoint-adapted": "a syscalls list resolves names to x86_64 numbers; the arm64 guest reports dup as 23 and dup3 as 24",
-}
+var oracleKnown = map[string]string{}
 
 // agentArg reports whether the case's scenario passed flag to the agent.
 func agentArg(t *testing.T, dir, flag string) bool {

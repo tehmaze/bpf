@@ -55,6 +55,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `ebpf/object`: `WithTargetBTF` resolves CO-RE relocations against a kernel's
   BTF; `WithFuncs`, `WithCPUs`, `WithVMOptions` and `KernelKsyms` bind the
   rest of what a program needs.
+- `ebpf/object`: `WithSharedMaps` shares maps between collections by name,
+  checked against each map's definition.
 - `ebpf/btf`: reads BTF types, function info and line info.
 - `ebpf/ciliumebpf` (separate module): converts cilium/ebpf instructions and
   collection specs to and from this module's types.

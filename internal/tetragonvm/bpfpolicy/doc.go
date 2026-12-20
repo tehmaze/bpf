@@ -37,15 +37,34 @@
 // [Outcome.ReturnPosted] tell them apart. A buffer argument reads its size
 // from another argument or, with returnCopy, from the return value.
 //
+// A sock argument is a struct sock in modelled kernel memory, laid out by the
+// BTF of the test kernel: [Sock] holds the family, type, protocol and state,
+// the addresses (IPv4 ones in the 32-bit members of the common part, others in
+// the IPv6 members), the local port in host order and the remote port in
+// network order, as the kernel keeps them. The event holds a fixed record of
+// 64 bytes for it: the two addresses, the ports, the protocol and the family,
+// the address of the socket, the mark and the priority, the type and the
+// state. The filters on it are the address filters (SAddr, DAddr and their
+// negations), the port filters with their ranges and privileged-port
+// variants, and Protocol, Family and State. The sensor puts the networks of
+// an address filter in an IPv4 and an IPv6 LPM map and the numbers of the
+// others in a hash map, all of them inner maps whose size the template of the
+// map of maps leaves free. Under kprobe multi the hooks number these maps from
+// zero each and load them into the shared maps one after the other, so the
+// last hook that has a map with an ID decides it for all hooks. The programs
+// look an address up by the family of the socket, without unmapping IPv4-mapped
+// IPv6 addresses.
+//
 // Only what a policy needs is modelled so far: kprobes on a function or a
-// system call whose arguments are int, uint32, size_t, char_buf, string, file
-// or path values, or nop; an int return value; matchArgs and matchReturnArgs
-// with the Equal, NotEqual, Prefix, Postfix, GreaterThan, LessThan and Mask
-// operators; matchBinaries; matchPIDs, matchNamespaces, matchCapabilities and
-// the two changes filters; and the Post, NoPost, Sigkill, Signal and Override
-// actions (also as matchReturnActions), in enforce and monitor mode. A policy outside that fails to encode
-// with [ErrUnsupported]; a program that reads memory the model lacks fails
-// the run instead of seeing zeros.
+// system call whose arguments are int, uint32, size_t, char_buf, string, file,
+// path or sock values, or nop; an int return value; matchArgs and
+// matchReturnArgs with the Equal, NotEqual, Prefix, Postfix, GreaterThan,
+// LessThan and Mask operators and the socket operators; matchBinaries;
+// matchPIDs, matchNamespaces, matchCapabilities and the two changes filters;
+// and the Post, NoPost, Sigkill, Signal and Override actions (also as
+// matchReturnActions), in enforce and monitor mode. A policy outside that
+// fails to encode with [ErrUnsupported]; a program that reads memory the model
+// lacks fails the run instead of seeing zeros.
 //
 // The objects are GPL-licensed and are not part of this repository. The tests
 // get them, and the BTF of the 6.12 test kernel, from internal/tetragonobj,

@@ -98,15 +98,15 @@ var oracleCases = []struct {
 	{name: "selectors-none-match"},
 	{name: "sigkill-post-order"},
 	{name: "signal-argsig"},
-	{name: "sock-addr-port", skip: "socket and network argument types are not modelled", unsupported: false},
+	{name: "sock-addr-port"},
 	{name: "symlink-observe"},
 	{name: "sys_clock_settime"},
 	{name: "sys_mount"},
 	{name: "sys_ptrace"},
 	{name: "sys_setuid"},
-	{name: "tcp-connect", skip: "socket and network argument types are not modelled", unsupported: false},
-	{name: "tcp-connect-only-local-addrs-adapted", skip: "socket and network argument types are not modelled", unsupported: false},
-	{name: "tcp-connect-with-selectors", skip: "socket and network argument types are not modelled", unsupported: false},
+	{name: "tcp-connect"},
+	{name: "tcp-connect-only-local-addrs-adapted"},
+	{name: "tcp-connect-with-selectors"},
 	{name: "write"},
 }
 
@@ -342,6 +342,8 @@ func fmtArgs(args []rawArg) string {
 		switch a.kind {
 		case rawNum:
 			s = append(s, fmt.Sprint(int64(a.n))) //nolint:gosec // register image.
+		case rawSock:
+			s = append(s, fmt.Sprintf("%+v", a.sock))
 		default:
 			s = append(s, fmt.Sprintf("%q", a.s))
 		}
@@ -485,6 +487,9 @@ func eventOf(h *tracingpolicy.Hook, c scenarioCall) (*tracingpolicy.Event, error
 			v = tracingpolicy.Value{Kind: tracingpolicy.ValueString, Type: a.Type, Str: r.s}
 		case "file", "path":
 			v = tracingpolicy.Value{Kind: tracingpolicy.ValuePath, Type: a.Type, Str: r.s, Permission: "-rw-r--r--"}
+		case "sock":
+			sk := r.sock
+			v = tracingpolicy.Value{Kind: tracingpolicy.ValueSock, Type: a.Type, Sock: &sk}
 		default:
 			return nil, fmt.Errorf("argument type %q", a.Type)
 		}
@@ -523,6 +528,12 @@ func callOf(h *tracingpolicy.Hook, c scenarioCall) Call {
 			out.Args = append(out.Args, Arg{Str: r.s, Text: true})
 		case rawFile:
 			out.Args = append(out.Args, Arg{File: &File{Path: r.s, Mode: 0o100644}})
+		case rawSock:
+			sk, err := sockOf(r.sock)
+			if err != nil {
+				panic(err)
+			}
+			out.Args = append(out.Args, Arg{Sock: &sk})
 		default:
 			out.Args = append(out.Args, Arg{Int: r.n})
 		}
@@ -609,6 +620,11 @@ func checkArgs(h *tracingpolicy.Hook, c scenarioCall, b []byte) error {
 			}
 			if int32(v) != int32(r.n) { //nolint:gosec // an int argument is 32 bits.
 				return fmt.Errorf("argument %d is %d in the event, %d in the call", a.Index, int32(v), int32(r.n)) //nolint:gosec // as above.
+			}
+		case "sock":
+			var err error
+			if b, err = checkSock(a.Index, r.sock, b); err != nil {
+				return err
 			}
 		case "string", "file", "path":
 			n, err := word()

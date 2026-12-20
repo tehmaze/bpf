@@ -77,6 +77,26 @@ var operators = map[tracingpolicy.Operator]uint32{
 	tracingpolicy.OpMask:        opMask,
 }
 
+// Socket operators of the selector encoding, which the filters on a sock
+// argument use.
+var sockOperators = map[tracingpolicy.Operator]uint32{
+	tracingpolicy.OpSAddr:        13,
+	tracingpolicy.OpDAddr:        14,
+	tracingpolicy.OpSPort:        15,
+	tracingpolicy.OpDPort:        16,
+	tracingpolicy.OpProtocol:     17,
+	tracingpolicy.OpNotSPort:     18,
+	tracingpolicy.OpNotDPort:     19,
+	tracingpolicy.OpSPortPriv:    20,
+	tracingpolicy.OpNotSPortPriv: 21,
+	tracingpolicy.OpDPortPriv:    22,
+	tracingpolicy.OpNotDPortPriv: 23,
+	tracingpolicy.OpNotSAddr:     24,
+	tracingpolicy.OpNotDAddr:     25,
+	tracingpolicy.OpFamily:       28,
+	tracingpolicy.OpState:        29,
+}
+
 // Action numbers of the selector encoding.
 const (
 	actionPost    = 0
@@ -92,6 +112,7 @@ const (
 	typeBuf     = 2
 	typeSize    = 4
 	typeString  = 6
+	typeSock    = 7
 	typeU32     = 13
 	typePath    = 15
 	typeFile    = 16
@@ -105,6 +126,7 @@ var argTypes = map[string]int32{
 	"char_buf": typeBuf,
 	"size_t":   typeSize,
 	"string":   typeString,
+	"sock":     typeSock,
 	"uint32":   typeU32,
 	"file":     typeFile,
 	"path":     typePath,
@@ -186,6 +208,15 @@ type Hook struct {
 	// the Equal and NotEqual operators: by size class, the keys of each
 	// inner map, which is identified by its position.
 	Strings [stringClasses][][][]byte
+
+	// ValueMaps are the inner maps of argfilter_maps by map ID: the numbers
+	// that the port, protocol, family and state filters on a socket accept.
+	ValueMaps [][]uint64
+
+	// Addr4 and Addr6 are the inner maps of addr4lpm_maps and addr6lpm_maps
+	// by map ID: the networks of the address filters on a socket, as the
+	// keys of an LPM trie (the prefix length in bits, then the address).
+	Addr4, Addr6 [][][]byte
 
 	// Features are the bits of FEATURE_MASK the policy needs.
 	Features uint32
@@ -528,6 +559,9 @@ func (o *Hook) matchArg(w *buf, args []HookArg, targs []tracingpolicy.Arg, f tra
 		return fmt.Errorf("no argument with index %d", f.Index)
 	}
 	ty := args[pos].Type
+	if ty == typeSock {
+		return o.matchSock(w, pos, f)
+	}
 	op, ok := operators[f.Operator]
 	if !ok {
 		return unsupported("operator %s on %s", f.Operator, targs[pos].Type)
@@ -868,5 +902,128 @@ func (o *Hook) matchCapabilities(w *buf, fs []tracingpolicy.CapabilityFilter, fe
 		o.Features |= feature
 	}
 	w.close(sec)
+	return nil
+}
+
+// matchSock writes a filter on a sock argument. The address filters hold the
+// IDs of an IPv4 and an IPv6 map of networks, all ones for a family without
+// a network; the port, protocol, family and state filters hold the ID of a
+// map of numbers; the privileged port filters hold nothing.
+func (o *Hook) matchSock(w *buf, pos int, f tracingpolicy.ArgFilter) error {
+	op, ok := sockOperators[f.Operator]
+	if !ok {
+		return unsupported("operator %s on sock", f.Operator)
+	}
+	w.u32(uint32(pos))
+	w.u32(op)
+	length := w.skip()
+	w.u32(typeSock)
+	switch f.Operator {
+	case tracingpolicy.OpSAddr, tracingpolicy.OpDAddr, tracingpolicy.OpNotSAddr, tracingpolicy.OpNotDAddr:
+		v4, v6, err := o.networks(f.Values)
+		if err != nil {
+			return err
+		}
+		w.u32(v4)
+		w.u32(v6)
+	case tracingpolicy.OpSPortPriv, tracingpolicy.OpDPortPriv, tracingpolicy.OpNotSPortPriv, tracingpolicy.OpNotDPortPriv:
+	default:
+		id, err := o.numbers(f.Operator, f.Values)
+		if err != nil {
+			return err
+		}
+		w.u32(id)
+	}
+	w.close(length)
+	return nil
+}
+
+// networks makes the maps of the networks of an address filter and returns
+// their IDs.
+func (o *Hook) networks(values []string) (v4, v6 uint32, err error) {
+	var m4, m6 [][]byte
+	for _, v := range values {
+		a, bits, err := sockAddr(v)
+		if err != nil {
+			return 0, 0, fmt.Errorf("value %q: %w", v, err)
+		}
+		key := lpmKey(bits, a.AsSlice())
+		if a.Is4() {
+			m4 = append(m4, key)
+		} else {
+			m6 = append(m6, key)
+		}
+	}
+	v4, v6 = noMap, noMap
+	if len(m4) > 0 {
+		o.Addr4 = append(o.Addr4, m4)
+		v4 = uint32(len(o.Addr4) - 1) //nolint:gosec // a small count.
+	}
+	if len(m6) > 0 {
+		o.Addr6 = append(o.Addr6, m6)
+		v6 = uint32(len(o.Addr6) - 1) //nolint:gosec // a small count.
+	}
+	return v4, v6, nil
+}
+
+// maxRange is the most numbers a range of a filter can expand to; the
+// sensor puts every number of a range in a map.
+const maxRange = 1 << 20
+
+// numbers makes the map of the numbers of a port, protocol, family or state
+// filter and returns its ID. A value is a number or a range "low:high"; a
+// lone Protocol, Family or State value can be a name.
+func (o *Hook) numbers(op tracingpolicy.Operator, values []string) (uint32, error) {
+	var set []uint64
+	seen := map[uint64]bool{}
+	for _, v := range values {
+		lo, hi, isRange := strings.Cut(v, ":")
+		if !isRange {
+			hi = lo
+			if t := nameTable(op); t != nil {
+				if n, ok := numberOf(t, v); ok {
+					lo, hi = strconv.FormatUint(n, 10), strconv.FormatUint(n, 10)
+				}
+			}
+		}
+		l, err := strconv.ParseUint(lo, 10, 64)
+		if err != nil {
+			return 0, fmt.Errorf("value %q: %w", v, err)
+		}
+		h, err := strconv.ParseUint(hi, 10, 64)
+		if err != nil {
+			return 0, fmt.Errorf("value %q: %w", v, err)
+		}
+		if l > h {
+			l, h = h, l
+		}
+		if h-l >= maxRange {
+			return 0, fmt.Errorf("value %q: the range has more than %d numbers", v, maxRange)
+		}
+		for n := l; ; n++ {
+			if !seen[n] {
+				seen[n] = true
+				set = append(set, n)
+			}
+			if n >= h {
+				break
+			}
+		}
+	}
+	o.ValueMaps = append(o.ValueMaps, set)
+	return uint32(len(o.ValueMaps) - 1), nil //nolint:gosec // a small count.
+}
+
+// nameTable is the table of names that a socket filter accepts, nil for a
+// filter on ports.
+func nameTable(op tracingpolicy.Operator) map[uint64]string {
+	switch op {
+	case tracingpolicy.OpProtocol:
+		return protocolNames
+	case tracingpolicy.OpFamily:
+		return familyNames
+	case tracingpolicy.OpState:
+		return stateNames
+	}
 	return nil
 }

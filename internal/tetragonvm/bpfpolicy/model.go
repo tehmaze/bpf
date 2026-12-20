@@ -77,6 +77,9 @@ type Arg struct {
 
 	// Int is a scalar.
 	Int uint64
+
+	// Sock is a struct sock pointer.
+	Sock *Sock
 }
 
 // Call is one entry to the hooked function.

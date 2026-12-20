@@ -166,6 +166,12 @@ func (m *Machine) enter(c Call, cookie uint64, result *uint64) (*Outcome, error)
 				return nil, err
 			}
 			vals[i] = f.Addr()
+		case a.Sock != nil:
+			sk, err := w.sock(a.Sock)
+			if err != nil {
+				return nil, err
+			}
+			vals[i] = sk.Addr()
 		case a.Text || a.Str != "":
 			if vals[i], err = w.userString(a.Str); err != nil {
 				return nil, err

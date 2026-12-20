@@ -27,6 +27,9 @@ const (
 
 	// rawFile is a struct file pointer; s holds its path.
 	rawFile
+
+	// rawSock is a struct sock pointer; sock holds the socket.
+	rawSock
 )
 
 // rawArg is one argument of a kernel function, before the type of a hook
@@ -35,11 +38,14 @@ type rawArg struct {
 	kind rawKind
 	n    uint64
 	s    string
+	sock tracingpolicy.Sock
 }
 
 func num(v int64) rawArg   { return rawArg{kind: rawNum, n: uint64(v)} } //nolint:gosec // register image.
 func str(s string) rawArg  { return rawArg{kind: rawStr, s: s} }
 func file(s string) rawArg { return rawArg{kind: rawFile, s: s} }
+
+func sock(s tracingpolicy.Sock) rawArg { return rawArg{kind: rawSock, sock: s} }
 
 // atFDCWD is AT_FDCWD as a register value.
 const atFDCWD = int64(-100)
@@ -129,6 +135,8 @@ func callsOf(t *testing.T, dir string, pol *tracingpolicy.Policy, set *tracingpo
 				c.args[int(a.Index)] = str(v.Str)
 			case tracingpolicy.ValuePath:
 				c.args[int(a.Index)] = file(v.Str)
+			case tracingpolicy.ValueSock:
+				c.args[int(a.Index)] = sock(*v.Sock)
 			}
 		}
 		add(c)
@@ -323,6 +331,16 @@ func variants(c scenarioCall) []scenarioCall {
 		out = append(out, v)
 	}
 	for i, a := range c.args {
+		if a.kind == rawSock {
+			for _, sk := range sockVariants(a.sock) {
+				v := c
+				v.args = slices.Clone(c.args)
+				v.args[i] = sock(sk.sock)
+				v.where = fmt.Sprintf("%s (arg %d %s)", c.where, i, sk.what)
+				out = append(out, v)
+			}
+			continue
+		}
 		if a.kind == rawNum {
 			for _, n := range []int64{int64(a.n) + 1, int64(a.n) - 1, 0, 1, -1, 1 << 31, 1<<31 - 1, 1 << 32, int64(a.n) | 1<<32} { //nolint:gosec // register image.
 				if uint64(n) == a.n { //nolint:gosec // register image.

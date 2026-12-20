@@ -122,6 +122,36 @@ func (m *Machine) LoadAt(index uint32, h *Hook) error {
 			}
 		}
 	}
+	for id, nums := range h.ValueMaps {
+		inner, err := m.inner("argfilter_maps", len(nums))
+		if err != nil {
+			return err
+		}
+		for _, n := range nums {
+			if err := inner.Update(binary.LittleEndian.AppendUint64(nil, n), []byte{1}, maps.UpdateAny); err != nil {
+				return err
+			}
+		}
+		if err := m.slot("argfilter_maps", uint32(id), inner); err != nil { //nolint:gosec // a small count.
+			return err
+		}
+	}
+	for name, lists := range map[string][][][]byte{"addr4lpm_maps": h.Addr4, "addr6lpm_maps": h.Addr6} {
+		for id, keys := range lists {
+			inner, err := m.inner(name, len(keys))
+			if err != nil {
+				return err
+			}
+			for _, k := range keys {
+				if err := inner.Update(k, []byte{1}, maps.UpdateAny); err != nil {
+					return err
+				}
+			}
+			if err := m.slot(name, uint32(id), inner); err != nil { //nolint:gosec // a small count.
+				return err
+			}
+		}
+	}
 	m.features |= h.Features
 	return m.rodata()
 }

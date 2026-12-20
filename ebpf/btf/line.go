@@ -1,5 +1,7 @@
 package btf
 
+import "sort"
+
 // Line is a line_info record with its strings resolved, as a linked program
 // carries it.
 type Line struct {
@@ -25,11 +27,28 @@ type LineTable []Line
 // whose Insn is at or before it. It reports false when insn comes before the
 // first entry or the table is empty.
 func (lt LineTable) Lookup(insn int) (Line, bool) {
-	panic("btf: LineTable.Lookup not implemented")
+	i := sort.Search(len(lt), func(i int) bool { return lt[i].Insn > insn })
+	if i == 0 {
+		return Line{}, false
+	}
+	return lt[i-1], true
 }
 
 // Lines resolves raw line_info records whose InsnOff is in instruction
 // slots against the strings of b.
 func (b *Spec) Lines(recs []LineInfo) (LineTable, error) {
-	panic("btf: Spec.Lines not implemented")
+	out := make(LineTable, 0, len(recs))
+	for _, r := range recs {
+		file, err := b.StringAt(r.FileNameOff)
+		if err != nil {
+			return nil, err
+		}
+		src, err := b.StringAt(r.LineOff)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, Line{Insn: int(r.InsnOff), File: file, Source: src, Line: r.LineCol >> 10, Column: r.LineCol & 0x3ff})
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Insn < out[j].Insn })
+	return out, nil
 }

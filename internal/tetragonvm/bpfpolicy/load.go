@@ -14,18 +14,28 @@ func key32(v uint32) []byte {
 	return binary.LittleEndian.AppendUint32(nil, v)
 }
 
-// Load puts what the sensor loads for hook into the maps of the machine: the
-// event configuration, the selector buffer, the maps of the filters and the
-// constants that switch features of the programs on.
+// Load puts what the sensor loads for a hook into the maps of the machine;
+// it is LoadAt for the first hook.
 func (m *Machine) Load(h *Hook) error {
+	return m.LoadAt(0, h)
+}
+
+// LoadAt puts what the sensor loads for the hook with the given index into
+// the maps of the machine: the event configuration and the selector buffer at
+// that index, the maps of the filters and the constants that switch features
+// of the programs on. The sensor loads the hooks of a kprobe-multi program in
+// order, and what is not keyed by hook is keyed by what the hook numbers
+// itself: the matchBinaries of selector 2 of a hook replaces that of selector
+// 2 of the hooks before it, and the feature mask adds up.
+func (m *Machine) LoadAt(index uint32, h *Hook) error {
 	cfg, err := m.eventConfig(h)
 	if err != nil {
 		return err
 	}
-	if err := m.update("config_map", key32(0), cfg); err != nil {
+	if err := m.update("config_map", key32(index), cfg); err != nil {
 		return err
 	}
-	if err := m.update("filter_map", key32(0), h.Selectors); err != nil {
+	if err := m.update("filter_map", key32(index), h.Selectors); err != nil {
 		return err
 	}
 	if err := m.update("policy_conf", key32(0), []byte{h.Mode}); err != nil {
@@ -112,7 +122,8 @@ func (m *Machine) Load(h *Hook) error {
 			}
 		}
 	}
-	return m.rodata(h)
+	m.features |= h.Features
+	return m.rodata()
 }
 
 func lpmKey(bits uint32, data []byte) []byte {
@@ -199,8 +210,8 @@ func (m *Machine) eventConfig(h *Hook) ([]byte, error) {
 
 // rodata sets the constants the loader rewrites: the feature mask of the
 // selectors, and the configuration shared with the exec sensor.
-func (m *Machine) rodata(h *Hook) error {
-	if err := m.patch(".rodata", "FEATURE_MASK", uint64(h.Features), 4); err != nil {
+func (m *Machine) rodata() error {
+	if err := m.patch(".rodata", "FEATURE_MASK", uint64(m.features), 4); err != nil {
 		return err
 	}
 	// The unrolled loops stand in for the iterator kfuncs, and events go to

@@ -12,6 +12,13 @@
 // calls the sensor links, and reports whether an event was posted, which
 // action it carries, and the signals and overrides the programs asked for.
 //
+// A policy loads either one program set per hook or, as the sensor does by
+// default, one kprobe-multi set for all its kprobes. [NewMultiMachine] and
+// [Machine.LoadAt] model the second: the configuration and the selector
+// buffer have an entry per hook, which the programs find by the attach
+// cookie, while the matchBinaries maps are keyed by selector index only, so
+// the last hook that has one for an index decides it for all hooks.
+//
 // Only what a policy needs is modelled so far: kprobes on a function or a
 // system call whose arguments are int, string, file or path values; matchArgs
 // with the Equal, NotEqual, Prefix, Postfix, GreaterThan, LessThan and Mask

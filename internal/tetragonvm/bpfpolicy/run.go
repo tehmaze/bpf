@@ -131,12 +131,13 @@ func (m *Machine) Run(c Call) (*Outcome, error) {
 
 	out := &Outcome{}
 	env := &ctx.Env{
-		Task:       task,
-		Kernel:     m.Kernel.Memory(),
-		User:       &w.umem,
-		CPUs:       uint32(m.cpus),
-		PerCPUBase: m.Kernel.PerCPU(m.cpus),
-		Now:        func() uint64 { return 1_000_000_000 },
+		Task:         task,
+		Kernel:       m.Kernel.Memory(),
+		User:         &w.umem,
+		CPUs:         uint32(m.cpus),
+		AttachCookie: uint64(c.Hook),
+		PerCPUBase:   m.Kernel.PerCPU(m.cpus),
+		Now:          func() uint64 { return 1_000_000_000 },
 		OnAction: func(a ctx.Action) {
 			switch a.Kind {
 			case ctx.ActionSendSignal, ctx.ActionSendSignalThread:

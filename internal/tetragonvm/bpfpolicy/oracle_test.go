@@ -7,7 +7,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -15,8 +14,12 @@ import (
 	"github.com/tehmaze/bpf/tracingpolicy"
 )
 
-// objectName is the generic kprobe object for kernels from 6.1.
-const objectName = "bpf_generic_kprobe_v61.o"
+// The generic kprobe objects for kernels from 6.1: the one for a program per
+// hook, and the one for kprobe multi.
+const (
+	objectName = "bpf_generic_kprobe_v61.o"
+	multiName  = "bpf_multi_kprobe_v61.o"
+)
 
 const corpus = "../../../tracingpolicy/testdata/oracle/v1.8.0"
 
@@ -24,13 +27,19 @@ const corpus = "../../../tracingpolicy/testdata/oracle/v1.8.0"
 // kernel BTF are not available.
 func machine(t *testing.T) *Machine {
 	t.Helper()
+	return machineFor(t, objectName, 1)
+}
+
+// machineFor loads object name with room for the given number of hooks.
+func machineFor(t *testing.T, name string, hooks int) *Machine {
+	t.Helper()
 	tetragonobj.Require(t)
-	obj := filepath.Join(tetragonobj.Dir(t), objectName)
+	obj := filepath.Join(tetragonobj.Dir(t), name)
 	spec := tetragonobj.KernelBTF(t, "6.12")
 	if spec == nil {
 		t.Skip("no 6.12 kernel BTF in the cache")
 	}
-	m, err := NewMachine(obj, spec)
+	m, err := NewMultiMachine(obj, spec, hooks)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,8 +65,8 @@ var oracleCases = []struct {
 	{name: "matchargs-int"},
 	{name: "matchargs-string"},
 	{name: "matchbinaries-in"},
-	{name: "matchbinaries-in-notin-mixed", skip: "with kprobe multi the hooks share one matchBinaries and the machines of the hooks do not", unsupported: false},
-	{name: "matchbinaries-mixed-operators", skip: "with kprobe multi the hooks share one matchBinaries and the machines of the hooks do not", unsupported: false},
+	{name: "matchbinaries-in-notin-mixed"},
+	{name: "matchbinaries-mixed-operators"},
 	{name: "matchbinaries-mixed-operators-no-multi"},
 	{name: "matchbinaries-notin"},
 	{name: "matchbinaries-postfix"},
@@ -177,24 +186,32 @@ func oracleCase(t *testing.T, dir string) (agree, posted int) {
 	t.Helper()
 	pol := parse(t, dir)
 	hooks := pol.Hooks()
+	// Every hook has its own program and maps when the agent runs without
+	// kprobe multi. With it, one program set serves all hooks: the hooks
+	// find their configuration by index and share the filter maps.
+	multi := !agentArg(t, dir, "--disable-kprobe-multi")
 	machines := make([]*Machine, len(hooks))
+	if multi {
+		machines[0] = machineFor(t, multiName, len(hooks))
+		for i := range machines {
+			machines[i] = machines[0]
+		}
+	}
 	for i, h := range hooks {
 		enc, err := Encode(h)
 		if err != nil {
 			t.Fatalf("hook %d: %v", i, err)
 		}
 		enc.Mode = PolicyMode(pol)
-		machines[i] = machine(t)
-		if err := machines[i].Load(enc); err != nil {
+		at := uint32(0)
+		if multi {
+			at = uint32(i) //nolint:gosec // a small count.
+		} else {
+			machines[i] = machine(t)
+		}
+		if err := machines[i].LoadAt(at, enc); err != nil {
 			t.Fatalf("hook %d: %v", i, err)
 		}
-	}
-	// Every hook has its own maps when the agent runs without kprobe multi.
-	// With it, the hooks share the matchBinaries of a selector, which the
-	// machines of the hooks do not; that only works while the hooks agree.
-	multi := !agentArg(t, dir, "--disable-kprobe-multi")
-	if multi && !sameBinaries(hooks) {
-		t.Fatal("the case runs with kprobe multi and its hooks differ in matchBinaries, which they share there")
 	}
 	ev, err := tracingpolicy.NewEvaluatorOptions(pol, tracingpolicy.EvalOptions{NoKprobeMulti: !multi})
 	if err != nil {
@@ -236,7 +253,7 @@ func oracleCase(t *testing.T, dir string) (agree, posted int) {
 				continue
 			}
 			reached++
-			want, got, err := compare(ev, machines[i], h, c)
+			want, got, err := compare(ev, machines[i], h, c, multi, i)
 			switch {
 			case err != nil:
 				t.Errorf("%s: hook %d: %v", c.where, i, err)
@@ -271,7 +288,7 @@ func fmtArgs(args []rawArg) string {
 
 // compare runs call c in the programs of a hook and asks the evaluator about
 // it.
-func compare(ev *tracingpolicy.Evaluator, m *Machine, h *tracingpolicy.Hook, c scenarioCall) (want, got result, err error) {
+func compare(ev *tracingpolicy.Evaluator, m *Machine, h *tracingpolicy.Hook, c scenarioCall, multi bool, idx int) (want, got result, err error) {
 	e, err := eventOf(h, c)
 	if err != nil {
 		return want, got, err
@@ -285,7 +302,11 @@ func compare(ev *tracingpolicy.Evaluator, m *Machine, h *tracingpolicy.Hook, c s
 			want = verdictOf(v)
 		}
 	}
-	out, err := m.Run(callOf(h, c))
+	call := callOf(h, c)
+	if multi {
+		call.Hook = uint32(idx) //nolint:gosec // a small count.
+	}
+	out, err := m.Run(call)
 	if err != nil {
 		return want, got, err
 	}
@@ -506,24 +527,4 @@ func capsOf(c tracingpolicy.Capabilities) Capabilities {
 		return m
 	}
 	return Capabilities{Permitted: mask(c.Permitted), Effective: mask(c.Effective), Inheritable: mask(c.Inheritable)}
-}
-
-// sameBinaries reports whether the selectors of the same position in every
-// hook have the same matchBinaries.
-func sameBinaries(hooks []*tracingpolicy.Hook) bool {
-	key := func(s *tracingpolicy.Selector) string {
-		var k string
-		for _, b := range append(slices.Clone(s.MatchBinaries), s.MatchParentBinaries...) {
-			k += fmt.Sprintf("%s %q %v;", b.Operator, b.Values, b.FollowChildren)
-		}
-		return k
-	}
-	for _, h := range hooks {
-		for i, s := range h.Selectors {
-			if i < len(hooks[0].Selectors) && key(s) != key(hooks[0].Selectors[i]) {
-				return false
-			}
-		}
-	}
-	return true
 }

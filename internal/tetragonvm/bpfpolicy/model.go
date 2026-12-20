@@ -89,6 +89,10 @@ type Call struct {
 	// Syscall says that the function is a system call entry point, which
 	// gets the arguments in the registers of the user space caller.
 	Syscall bool
+
+	// Hook is the index of the hook the function is attached for, which a
+	// kprobe-multi program gets as its attach cookie; 0 without it.
+	Hook uint32
 }
 
 // world builds the kernel and user memory of one call.

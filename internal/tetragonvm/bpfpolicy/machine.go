@@ -44,13 +44,28 @@ type Machine struct {
 
 	// names is where the next name of a dentry goes.
 	names uint64
+
+	// features are the feature bits of the hooks loaded so far; the sensor
+	// keeps one mask for all hooks of a program.
+	features uint32
 }
 
 // NewMachine loads the generic kprobe object at path against the BTF of the
 // target kernel, makes its maps and links the programs of the tail call
 // array. Tetragon links the cel_expr_* functions in at load time; stub
-// bodies that match nothing stand in for them.
+// bodies that match nothing stand in for them. The machine has room for the
+// configuration of one hook.
 func NewMachine(path string, target *btf.Spec) (*Machine, error) {
+	return NewMultiMachine(path, target, 1)
+}
+
+// NewMultiMachine is NewMachine for the kprobe-multi object of a policy with
+// hooks kprobes. The sensor loads one program set for all of them: the
+// configuration and the selector buffer have one entry per hook, which the
+// programs find by the attach cookie, the index of the hook; the maps of the
+// matchBinaries filters and the other filter maps are shared. [Machine.LoadAt]
+// fills the entry of one hook and [Call.Hook] says which hook a call enters.
+func NewMultiMachine(path string, target *btf.Spec, hooks int) (*Machine, error) {
 	stubs := map[string][]ebpf.Instruction{}
 	for i := range 8 {
 		stubs[fmt.Sprintf("cel_expr_%d", i)] = []ebpf.Instruction{ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit()}
@@ -73,6 +88,10 @@ func NewMachine(path string, target *btf.Spec) (*Machine, error) {
 	// The sensor sizes the execve map when it loads the object; a run needs
 	// the entries of the process and of its ancestors.
 	c.Maps[m.byName["execve_map"]].MaxEntries = 16
+	// So does it size the maps that hold an entry per hook.
+	for _, name := range []string{"config_map", "filter_map"} {
+		c.Maps[m.byName[name]].MaxEntries = uint32(max(hooks, 1)) //nolint:gosec // a small count.
+	}
 	ms, mapsErr := c.NewMaps(m.options(progs.TypeKprobe)...)
 	for i, x := range ms {
 		if x == nil {

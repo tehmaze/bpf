@@ -218,13 +218,13 @@ func registerTraceHelpers(h *HelperSet, cfg *helperConfig) {
 		return 0, nil
 	})
 
-	h.Register(HelperProbeRead, func(c *Call) (uint64, error) { return probeRead(c, true, compatMem) })
-	h.Register(HelperProbeReadStr, func(c *Call) (uint64, error) { return probeReadStr(c, true, compatMem) })
-	h.Register(HelperProbeReadUser, func(c *Call) (uint64, error) { return probeRead(c, false, userMem) })
-	h.Register(HelperProbeReadKernel, func(c *Call) (uint64, error) { return probeRead(c, true, kernelMem) })
-	h.Register(HelperProbeReadUserStr, func(c *Call) (uint64, error) { return probeReadStr(c, false, userMem) })
-	h.Register(HelperProbeReadKernelStr, func(c *Call) (uint64, error) { return probeReadStr(c, true, kernelMem) })
-	h.Register(HelperCopyFromUser, func(c *Call) (uint64, error) { return probeRead(c, false, userMem) })
+	h.Register(HelperProbeRead, func(c *Call) (uint64, error) { return probeRead(c, probeCompat) })
+	h.Register(HelperProbeReadStr, func(c *Call) (uint64, error) { return probeReadStr(c, probeCompat) })
+	h.Register(HelperProbeReadUser, func(c *Call) (uint64, error) { return probeRead(c, probeUser) })
+	h.Register(HelperProbeReadKernel, func(c *Call) (uint64, error) { return probeRead(c, probeKernel) })
+	h.Register(HelperProbeReadUserStr, func(c *Call) (uint64, error) { return probeReadStr(c, probeUser) })
+	h.Register(HelperProbeReadKernelStr, func(c *Call) (uint64, error) { return probeReadStr(c, probeKernel) })
+	h.Register(HelperCopyFromUser, func(c *Call) (uint64, error) { return probeRead(c, probeUser) })
 
 	h.Register(HelperSendSignal, func(c *Call) (uint64, error) { return sendSignal(c, ctx.ActionSendSignal) })
 	h.Register(HelperSendSignalThread, func(c *Call) (uint64, error) { return sendSignal(c, ctx.ActionSendSignalThread) })
@@ -238,10 +238,25 @@ func userMem(e *ctx.Env) []*ctx.Memory   { return []*ctx.Memory{e.User} }
 func kernelMem(e *ctx.Env) []*ctx.Memory { return []*ctx.Memory{e.Kernel} }
 func compatMem(e *ctx.Env) []*ctx.Memory { return []*ctx.Memory{e.Kernel, e.User} }
 
+// probeSrc says where a probe_read helper reads: vm for the VM's own regions
+// first, then spaces in order. kernelOnly marks probe_read_kernel and
+// probe_read_kernel_str, which refuse user-half addresses (see probeFault).
+type probeSrc struct {
+	vm         bool
+	kernelOnly bool
+	spaces     memSpaces
+}
+
+var (
+	probeUser   = probeSrc{spaces: userMem}
+	probeKernel = probeSrc{vm: true, kernelOnly: true, spaces: kernelMem}
+	probeCompat = probeSrc{vm: true, spaces: compatMem}
+)
+
 // probeRead implements bpf_probe_read and its _user, _kernel and
-// copy_from_user relatives: r1 destination, r2 size, r3 source address. With
-// vm set the address is looked up in the VM's own regions before the spaces.
-func probeRead(c *Call, vm bool, spaces memSpaces) (uint64, error) {
+// copy_from_user relatives: r1 destination, r2 size, r3 source address, read
+// from the places src names.
+func probeRead(c *Call, src probeSrc) (uint64, error) {
 	size := uint64(uint32(c.R2))
 	if size == 0 {
 		return 0, nil
@@ -250,20 +265,20 @@ func probeRead(c *Call, vm bool, spaces memSpaces) (uint64, error) {
 	if err != nil {
 		return 0, err
 	}
-	if vm && c.readVM(dst, c.R3) {
+	if src.vm && c.readVM(dst, c.R3) {
 		return 0, nil
 	}
-	for _, m := range spaces(c.Env()) {
+	for _, m := range src.spaces(c.Env()) {
 		if m.Read(dst, c.R3) == nil {
 			return 0, nil
 		}
 	}
 	clear(dst)
-	return negErrno(eFAULT), nil
+	return negErrno(c.probeFault(src)), nil
 }
 
 // probeReadStr implements the _str variants of probeRead.
-func probeReadStr(c *Call, vm bool, spaces memSpaces) (uint64, error) {
+func probeReadStr(c *Call, src probeSrc) (uint64, error) {
 	size := uint64(uint32(c.R2))
 	if size == 0 {
 		return 0, nil
@@ -272,18 +287,37 @@ func probeReadStr(c *Call, vm bool, spaces memSpaces) (uint64, error) {
 	if err != nil {
 		return 0, err
 	}
-	if vm {
+	if src.vm {
 		if n, ok := c.readVMString(dst, c.R3); ok {
 			return uint64(n), nil
 		}
 	}
-	for _, m := range spaces(c.Env()) {
+	for _, m := range src.spaces(c.Env()) {
 		if n, err := m.ReadString(dst, c.R3); err == nil {
 			return uint64(n), nil
 		}
 	}
 	clear(dst)
-	return negErrno(eFAULT), nil
+	return negErrno(c.probeFault(src)), nil
+}
+
+// userSpaceEnd is the end of the x86_64 user half of the address space.
+const userSpaceEnd = 1 << 47
+
+// probeFault returns the errno of a failed probe read of c.R3. The
+// kernel-only helpers (probe_read_kernel and probe_read_kernel_str) refuse
+// an address in the user half, NULL included, with -ERANGE before trying to
+// read it; every other failure is -EFAULT. The VM's own regions count as
+// kernel memory. Observed on Linux 5.10 to 7.3, the kernels whose test runs
+// reach these helpers.
+func (c *Call) probeFault(src probeSrc) int {
+	if !src.kernelOnly || c.R3 >= userSpaceEnd {
+		return eFAULT
+	}
+	if id := c.R3 >> 32; id != 0 && id < uint64(len(c.m.regions)) {
+		return eFAULT
+	}
+	return eRANGE
 }
 
 // readVM copies len(dst) bytes at addr out of the VM's regions or, for the

@@ -205,7 +205,7 @@ func TestTraceProbeRead(t *testing.T) {
 		{"kernel from kernel", HelperProbeReadKernel, k, 4, 0, "\x01\x02\x03\x04"},
 		{"kernel whole", HelperProbeReadKernel, k, 8, 0, "\x01\x02\x03\x04\x05\x06\x07\x08"},
 		{"kernel past the end", HelperProbeReadKernel, k + 4, 8, negE(eFAULT), "\x00\x00\x00\x00\x00\x00\x00\x00"},
-		{"kernel from user address", HelperProbeReadKernel, u, 4, negE(eFAULT), "\x00\x00\x00\x00"},
+		{"kernel from user address", HelperProbeReadKernel, u, 4, negE(eRANGE), "\x00\x00\x00\x00"},
 		{"user from user", HelperProbeReadUser, u, 4, 0, "\x11\x22\x33\x44"},
 		{"user from kernel address", HelperProbeReadUser, k, 4, negE(eFAULT), "\x00\x00\x00\x00"},
 		{"compat kernel", HelperProbeRead, k, 2, 0, "\x01\x02"},
@@ -214,7 +214,7 @@ func TestTraceProbeRead(t *testing.T) {
 		{"copy_from_user", HelperCopyFromUser, u, 4, 0, "\x11\x22\x33\x44"},
 		{"copy_from_user kernel address", HelperCopyFromUser, k, 4, negE(eFAULT), "\x00\x00\x00\x00"},
 		{"size zero faulting address", HelperProbeReadKernel, 0, 0, 0, ""},
-		{"NULL", HelperProbeReadKernel, 0, 4, negE(eFAULT), "\x00\x00\x00\x00"},
+		{"NULL", HelperProbeReadKernel, 0, 4, negE(eRANGE), "\x00\x00\x00\x00"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newTraceRun(t, env, nil, 8)
@@ -265,7 +265,7 @@ func TestTraceProbeReadStr(t *testing.T) {
 		{"kernel size one", HelperProbeReadKernelStr, k, 1, 1, "\x00"},
 		{"kernel size zero", HelperProbeReadKernelStr, k, 0, 0, ""},
 		{"kernel size zero bad address", HelperProbeReadKernelStr, 0, 0, 0, ""},
-		{"kernel from user address", HelperProbeReadKernelStr, u, 8, negE(eFAULT), "\x00\x00\x00\x00\x00\x00\x00\x00"},
+		{"kernel from user address", HelperProbeReadKernelStr, u, 8, negE(eRANGE), "\x00\x00\x00\x00\x00\x00\x00\x00"},
 		{"user", HelperProbeReadUserStr, u, 8, 5, "user\x00"},
 		{"user from kernel address", HelperProbeReadUserStr, k, 8, negE(eFAULT), "\x00\x00\x00\x00\x00\x00\x00\x00"},
 		{"compat kernel", HelperProbeReadStr, k, 8, 7, "kernel\x00"},

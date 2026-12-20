@@ -23,6 +23,7 @@ const (
 	eFAULT  = 14
 	eINVAL  = 22
 	e2BIG   = 7
+	eRANGE  = 34
 	eNOTSUP = 95
 )
 

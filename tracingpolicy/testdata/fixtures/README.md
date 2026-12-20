@@ -49,7 +49,9 @@ take the same forms and are the values Tetragon recorded at the process's
 first exec; `matchCapabilityChanges` and `matchNamespaceChanges` compare the
 two. Without them the baseline is unknown and those filters do not match. A
 namespace written as `host` has no inode number, so it is only taken as
-unchanged against another `host`.
+unchanged against another `host`. A fixture event is evaluated on its own, so
+its baseline is always the one it states; the update that Tetragon makes after
+a posted match applies only to exported events evaluated in order.
 
 `ancestors` lists the binaries of the parent, grandparent and so on, nearest
 first. If it is left out and there is a `parent`, it is the parent's binary.

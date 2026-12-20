@@ -101,6 +101,10 @@ func prepare(c *common, fs *flag.FlagSet, stdin io.Reader, stderr io.Writer) ([]
 type tester struct {
 	policies []*tracingpolicy.Policy
 	evs      []*tracingpolicy.Evaluator
+
+	// sessions has one session per input file: the changes filters depend
+	// on the events of the same process before.
+	sessions sessions
 	all      bool
 	verbose  bool
 	explain  bool
@@ -129,7 +133,7 @@ func (t *tester) check(l loaded) error {
 			continue
 		}
 
-		vs, err := e.EvaluateAll(l.ev)
+		vs, err := e.EvaluateAllIn(t.sessions.of(l.ev), l.ev)
 		if err != nil {
 			return err
 		}

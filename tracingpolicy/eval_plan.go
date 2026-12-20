@@ -12,6 +12,10 @@ type outcome struct {
 	value    int
 	observed string
 	note     string
+
+	// touch is set by a changes filter that, in Tetragon, marks the
+	// selector as having seen a change: see touchedBy.
+	touch bool
 }
 
 // miss builds the outcome of a filter that did not match.
@@ -97,6 +101,10 @@ type evalCtx struct {
 	// args has the event's value for each of the hook's args, nil for one
 	// that was not captured.
 	args []*Value
+
+	// base is the baseline a session has for the process, nil when the
+	// event is evaluated on its own.
+	base *baseline
 }
 
 // compileError builds the error for a filter that cannot be compiled.

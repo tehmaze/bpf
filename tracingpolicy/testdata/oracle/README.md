@@ -103,6 +103,8 @@ several hooks apart.
 | `matchnamespaces` | own; Uts In host_ns, and Uts, Net, Mnt NotIn host_ns after `unshare` | `--disable-kprobe-multi` |
 | `matchnamespacechanges` | own; In `[Uts]`, In `[Net, Mnt]`, NotIn `[Uts]`, In `[PidForChildren]`, each hook on its own syscall, steps with and without `unshare`, and an `unshare` followed by an exec | the baseline is the first exec; the hook-time namespaces come from `current.jsonl` (below); also v1.7.1 |
 | `matchcapabilitychanges` | own; Effective In `[CAP_SYS_ADMIN]`, Effective NotIn `[CAP_SYS_ADMIN]`, Effective In `[CAP_NET_RAW, CAP_KILL]`, Permitted In `[CAP_SYS_ADMIN]`, each hook on its own syscall, steps with and without `capset-drop` and as uid 1000 | the hook-time capabilities come from `current.jsonl`; also v1.7.1 |
+| `matchnamespacechanges-reset` | own; one process changes its namespaces once (`unshare uts`, `unshare uts\|net`) and then makes several hooked calls in one go (`seq`); six hooks, each on its own syscall: In `[Uts]` twice, In `[Net]`, a hook whose first selector has the filter and fails on an argument while a second selector posts, a NoPost hook, and a hook whose arguments never match | the baseline is updated to the current state of every namespace when a call that matched a change is posted, shared by all hooks; see "The baseline of the changes filters"; also v1.7.1 |
+| `matchcapabilitychanges-reset` | own; the same with `capset-drop CAP_SYS_ADMIN` and `capset-drop CAP_SYS_ADMIN\|CAP_NET_RAW`; Effective In `[CAP_SYS_ADMIN]`, Permitted In `[CAP_NET_RAW]` | all three sets are updated, not only the one the filter looked at; also v1.7.1 |
 | `monitor-mode` | own; `policy-mode: monitor`; Sigkill and Override are reported, not enforced | the events say SIGKILL and OVERRIDE; the opens succeed |
 | `return-matchreturnargs` | own; return probes on `sys_openat` with matchReturnArgs Equal -2, GT 0, and matchArgs plus LT 0 | `--disable-kprobe-multi`; also v1.7.1 |
 | `ratelimit-global` | own; Post with `rateLimit: 1m`, `rateLimitScope: global` | note only: no event was suppressed; also v1.7.1 |
@@ -126,6 +128,37 @@ Not recorded: the Override examples on `sys_*` (`hardlink-override.yaml`,
 `symlink-override.yaml`), which the agent refuses on this kernel (no
 `bpf_override_return`), and every example that needs `security_path_*`
 functions.
+
+## The baseline of the changes filters
+
+`matchNamespaceChanges` and `matchCapabilityChanges` compare the process with
+a baseline that starts as the state at its first exec. The `*-reset` cases
+show that the agent replaces the baseline when a call is posted after one of
+these filters saw a change, identically in v1.7.1 and v1.8.0 and on both
+architectures (the eight steps of each case post the same events everywhere):
+
+- The baseline belongs to the process. After a hook posted a change, no hook
+  of the policy posts that change again (`same-hook-repeated`,
+  `other-hook-after-match`).
+- The whole state is replaced: all namespace types, and all three capability
+  sets. After `unshare uts|net` and a posted Uts change, an In `[Net]` hook
+  stays silent, and after a posted change of the effective set, a hook on the
+  permitted set stays silent (`both-changed-first-hook-a` and `-c`).
+- The call has to be posted. A NoPost call (`match-with-nopost`) and a call
+  whose arguments no selector accepts (`match-without-event`) leave the
+  baseline alone.
+- The mark is made by any selector of the hook whose process filters reached
+  the changes filter, and a later failure does not clear it: a selector with
+  the filter that fails on an argument still updates the baseline when
+  another selector of the hook posts the call (`match-in-failed-selector`).
+- A further change after the update is reported against the new baseline.
+  The recordings do not hold one; the unit tests and the agent's code do.
+
+The guest helper has `seq` to run several calls in one process after a single
+`unshare` or `capset-drop`, so the hook-time state in `current.jsonl` is the
+same for all calls of a step. `TestOracleChangesReset` replays the calls of
+each step in order in one `Session` and compares the hooks that post with the
+agent's events; without a session the evaluator posts the later calls too.
 
 ## What the agent decided that differs from the documentation
 

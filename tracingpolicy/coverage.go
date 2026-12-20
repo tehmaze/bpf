@@ -476,7 +476,8 @@ func (c *Coverage) Report() *CoverageReport {
 }
 
 // CoverageOf evaluates events with ev, or with a new Evaluator of p when ev
-// is nil, and returns the coverage of p over them.
+// is nil, and returns the coverage of p over them. The events are taken in
+// order, as one Session per source file (Pos.File).
 func CoverageOf(p *Policy, ev *Evaluator, events []*Event) (*CoverageReport, error) {
 	if ev == nil {
 		var err error
@@ -488,8 +489,21 @@ func CoverageOf(p *Policy, ev *Evaluator, events []*Event) (*CoverageReport, err
 
 	c := NewCoverage(p)
 
+	var (
+		sess *Session
+		file string
+	)
+
 	for _, e := range events {
-		v, err := ev.Evaluate(e)
+		if sess == nil || (e != nil && e.Pos.File != file) {
+			sess = NewSession()
+		}
+
+		if e != nil {
+			file = e.Pos.File
+		}
+
+		v, err := ev.EvaluateIn(sess, e)
 		if err != nil {
 			return nil, err
 		}

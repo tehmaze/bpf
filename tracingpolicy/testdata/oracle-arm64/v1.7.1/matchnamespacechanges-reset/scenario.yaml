@@ -1,0 +1,21 @@
+name: matchnamespacechanges-reset
+description: >
+  Each step is a new process that changes its namespaces once and then calls hooked syscalls in turn.
+agent_args: [--enable-process-cred, --enable-process-ns]
+steps:
+  - name: same-hook-repeated
+    args: [unshare, uts, seq, symlink, /tmp/r-1, /tmp/r-1l, --, symlink, /tmp/r-2, /tmp/r-2l, --, symlink, /tmp/r-3, /tmp/r-3l]
+  - name: other-hook-after-match
+    args: [unshare, uts, seq, dup, 1, --, symlink, /tmp/r-4, /tmp/r-4l, --, dup, 1]
+  - name: both-changed-first-hook-a
+    args: [unshare, uts|net, seq, symlink, /tmp/r-5, /tmp/r-5l, --, setuid, 0]
+  - name: both-changed-first-hook-c
+    args: [unshare, uts|net, seq, setuid, 0, --, symlink, /tmp/r-6, /tmp/r-6l, --, setuid, 0]
+  - name: match-in-failed-selector
+    args: [unshare, uts, seq, link, /tmp/r-7, /tmp/r-7l, --, symlink, /tmp/r-8, /tmp/r-8l]
+  - name: match-with-nopost
+    args: [unshare, uts, seq, mount, /tmp/r-9, /tmp/r-9m, tmpfs, --, symlink, /tmp/r-10, /tmp/r-10l]
+  - name: match-without-event
+    args: [unshare, uts, seq, clock-settime, 0, --, symlink, /tmp/r-11, /tmp/r-11l]
+  - name: no-change
+    args: [seq, symlink, /tmp/r-12, /tmp/r-12l, --, symlink, /tmp/r-13, /tmp/r-13l]

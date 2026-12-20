@@ -56,6 +56,8 @@ same name unchanged. Release v1.7.1 has the cases marked below.
 | `matchbinaries-in-adapted` | ADAPTED: `sys_unlink` is `sys_unlinkat`, the path is argument 1 |
 | `matchargs-string-adapted` | ADAPTED: the same; also v1.7.1 |
 | `matchcapabilities-adapted` | ADAPTED: the same |
+| `matchnamespacechanges-reset` | the policy and scenario of the amd64 case; the hooks are on syscalls that exist on both architectures; also v1.7.1 |
+| `matchcapabilitychanges-reset` | the same; also v1.7.1 |
 | `matchbinaries-in-notin-mixed-adapted` | ADAPTED: `sys_unlink` and `sys_open` are `sys_unlinkat` and `sys_openat` |
 | `matchpids-adapted` | ADAPTED: `sys_unlink` is `sys_unlinkat` |
 | `list-syscalls-tracepoint-adapted` | ADAPTED: the list has `sys_dup3` for `sys_dup2`; the evaluator does not agree yet (it maps list names to x86_64 numbers), see `oracleKnown` |

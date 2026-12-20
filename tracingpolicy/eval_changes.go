@@ -10,8 +10,8 @@ import (
 // process when the hook fires with a baseline Tetragon keeps per process.
 //
 // The baseline (struct execve_map_value, bpf/lib/process.h:357-366, the
-// agent's per-TGID process map) is set twice in the life of a process, and
-// updated by the filters themselves:
+// agent's per-TGID process map) is set at the fork and the first exec, and
+// replaced after a posted match:
 //
 //   - at the fork (kprobe wake_up_new_task, bpf/process/bpf_fork.c:122-131),
 //     from the new task;
@@ -20,12 +20,34 @@ import (
 //     323-352): only when the entry still has EVENT_COMMON_FLAG_CLONE, which
 //     that exec clears, so a later exec of the same process keeps the
 //     baseline of the first;
-//   - after a hook whose selector matched a change, the baseline becomes the
-//     current value (bpf/process/generic_calls.h:1264-1285, driven by
-//     sel->match_ns and sel->match_cap), so the next hook of the process
-//     compares with the state at this one. The update is shared by every
-//     hook and policy, and the evaluator does not model it: it compares
-//     with the baseline of the exec, which is what the first hook sees.
+//   - when a call that a changes filter saw a change in is posted, from the
+//     task at that call (generic_output in bpf/process/generic_calls.h,
+//     driven by sel->match_ns and sel->match_cap, which the filters set in
+//     bpf/process/pfilter.h).
+//
+// The last rule is the same in v1.7.1 and v1.8.0 and was confirmed by the
+// recordings testdata/oracle/*/matchnamespacechanges-reset and
+// matchcapabilitychanges-reset:
+//
+//   - The baseline is per process, not per hook or policy: after a hook
+//     posted a change, no hook reports that change again.
+//   - The update replaces the whole state: every namespace type, and all
+//     three capability sets, whichever the filter looked at. A hook that
+//     watches another namespace type, or the permitted set, then sees no
+//     change either.
+//   - The call has to be posted. A match followed by NoPost, or by an
+//     argument filter that rejects every selector, leaves the baseline as
+//     it was. Return probes never update it.
+//   - The mark is per call, set by any selector whose process filters
+//     reached the changes filter, and never cleared: a selector that matched
+//     a change but failed on its arguments still updates the baseline when
+//     another selector of the hook posts the call. For matchNamespaceChanges
+//     a listed type with no baseline (inode 0) marks the call as well.
+//
+// The evaluator models the update in a Session: Evaluator.EvaluateIn and
+// EvaluateAllIn take the events of a run in order. Evaluate and EvaluateAll
+// look at one event alone and compare with the baseline of the exec, which is
+// what the first call of a process sees.
 //
 // matchNamespaceChanges takes one entry (ParseMatchNamespaceChanges,
 // pkg/selectors/kernel.go:1823-1840), types In or NotIn, and its values are
@@ -104,7 +126,9 @@ func compileNamespaceChange(base string, f ChangesFilter, i int) (*check, error)
 		run: func(c *evalCtx) outcome {
 			p := &c.ev.Process
 
-			if p.ExecNamespaces == nil || p.Namespaces == nil {
+			baseNS, from := c.nsBaseline()
+
+			if baseNS == nil || p.Namespaces == nil {
 				return outcome{
 					value:    -1,
 					observed: "namespaces at exec unknown",
@@ -121,19 +145,20 @@ func compileNamespaceChange(base string, f ChangesFilter, i int) (*check, error)
 					continue
 				}
 
-				was, ok := p.ExecNamespaces[t.key]
+				was, ok := baseNS[t.key]
 				now, have := p.Namespaces[t.key]
 
 				switch {
 				case !ok || (was.Inum == 0 && !was.IsHost):
 					seen = append(seen, t.name+" baseline unset")
+					oc.touch = true
 				case !have:
 					seen = append(seen, t.name+" unknown now")
 				case sameNamespace(was, now):
 					seen = append(seen, fmt.Sprintf("%s %d unchanged", t.name, now.Inum))
 				default:
 					seen = append(seen, fmt.Sprintf("%s %d -> %d", t.name, was.Inum, now.Inum))
-					oc.matched = true
+					oc.matched, oc.touch = true, true
 
 					if oc.value < 0 && f.Operator == OpIn {
 						oc.value = slices.IndexFunc(f.Values, func(v string) bool { return strings.EqualFold(v, t.name) })
@@ -142,6 +167,11 @@ func compileNamespaceChange(base string, f ChangesFilter, i int) (*check, error)
 			}
 
 			oc.observed = "exec -> now: " + strings.Join(seen, ", ")
+			if from != "" {
+				oc.observed = "earlier match -> now: " + strings.Join(seen, ", ")
+				oc.note = "the baseline is " + from + ", not the state at exec: Tetragon takes the current namespaces as the new baseline when a call that matched a change is posted"
+			}
+
 			if len(seen) == 0 {
 				oc.observed = "no namespace type to compare"
 			}
@@ -181,7 +211,9 @@ func compileCapabilityChange(base string, f CapabilityFilter, i int) (*check, er
 		run: func(c *evalCtx) outcome {
 			p := &c.ev.Process
 
-			if p.ExecCaps == nil || !p.CapsKnown {
+			baseCaps, from := c.capsBaseline()
+
+			if baseCaps == nil || !p.CapsKnown {
 				return outcome{
 					value:    -1,
 					observed: "capabilities at exec unknown",
@@ -194,13 +226,18 @@ func compileCapabilityChange(base string, f CapabilityFilter, i int) (*check, er
 				typ = "Effective"
 			}
 
-			wasSet, _ := capSetOf(p.ExecCaps, f.Type)
+			wasSet, _ := capSetOf(baseCaps, f.Type)
 			nowSet, _ := capSetOf(&p.Caps, f.Type)
 			was, _ := capMask(wasSet)
 			now, _ := capMask(nowSet)
 
 			gained, lost := capsFromMask(now&^was), capsFromMask(was&^now)
 			oc := outcome{value: -1, observed: fmt.Sprintf("%s at exec %v, now %v (gained %v, lost %v)", strings.ToLower(typ), wasSet, nowSet, gained, lost)}
+
+			if from != "" {
+				oc.observed = fmt.Sprintf("%s at earlier match %v, now %v (gained %v, lost %v)", strings.ToLower(typ), wasSet, nowSet, gained, lost)
+				oc.note = "the baseline is " + from + ", not the state at exec: Tetragon takes the current capabilities as the new baseline when a call that matched a change is posted"
+			}
 
 			if f.IsNamespaceCapability {
 				if ns, ok := p.Namespaces["user"]; ok && ns.IsHost {
@@ -217,6 +254,8 @@ func compileCapabilityChange(base string, f CapabilityFilter, i int) (*check, er
 			case was != now:
 				oc.matched = f.Operator == OpNotIn
 			}
+
+			oc.touch = oc.matched
 
 			if !oc.matched && p.StateAtExec {
 				oc.note = stateAtExecNote

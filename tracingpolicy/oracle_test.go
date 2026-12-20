@@ -114,6 +114,10 @@ func oracleCase(t *testing.T, dir string, rel Release) []string {
 
 	var diffs []string
 
+	// The agent updates the baseline of the changes filters as it posts
+	// events, so the events are evaluated in its order.
+	sess := NewSession()
+
 	for _, e := range set.Events {
 		if e.Observed == nil || e.Observed.PolicyName != ps[0].Name {
 			continue
@@ -124,7 +128,7 @@ func oracleCase(t *testing.T, dir string, rel Release) []string {
 			want = ActionPost
 		}
 
-		vs, err := ev.EvaluateAll(e)
+		vs, err := ev.EvaluateAllIn(sess, e)
 		if err != nil {
 			t.Fatal(err)
 		}

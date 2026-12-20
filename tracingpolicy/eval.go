@@ -88,7 +88,12 @@ func (e *Evaluator) Policy() *Policy { return e.policy }
 // decides, and only its actions run. A hook without selectors posts every
 // event; a hook whose selectors all fail posts none.
 func (e *Evaluator) Evaluate(ev *Event) (*Verdict, error) {
-	vs, err := e.EvaluateAll(ev)
+	return e.evaluate(ev, nil)
+}
+
+// evaluate is Evaluate with the baselines of a session, which may be nil.
+func (e *Evaluator) evaluate(ev *Event, s *Session) (*Verdict, error) {
+	vs, err := e.evaluateAll(ev, s)
 	if err != nil {
 		return nil, err
 	}
@@ -117,6 +122,12 @@ func (e *Evaluator) Evaluate(ev *Event) (*Verdict, error) {
 // event from each hook that posts, and each hook's actions run. An event that
 // belongs to no hook gives a single Verdict with a nil Hook.
 func (e *Evaluator) EvaluateAll(ev *Event) ([]*Verdict, error) {
+	return e.evaluateAll(ev, nil)
+}
+
+// evaluateAll is EvaluateAll with the baselines of a session, which may be
+// nil.
+func (e *Evaluator) evaluateAll(ev *Event, s *Session) ([]*Verdict, error) {
 	if ev == nil {
 		return nil, errors.New("tracingpolicy: nil event")
 	}
@@ -129,20 +140,34 @@ func (e *Evaluator) EvaluateAll(ev *Event) ([]*Verdict, error) {
 		return []*Verdict{v}, nil
 	}
 
+	if ev.Name != "" {
+		// An event of a fixture file carries its own baseline.
+		s = nil
+	}
+
+	var base *baseline
+	if s != nil {
+		base = s.lookup(ev)
+	}
+
 	vs := make([]*Verdict, len(hps))
 	for i, hp := range hps {
-		vs[i] = e.evaluateHook(ev, hp)
+		vs[i] = e.evaluateHook(ev, hp, base)
+	}
+
+	if s != nil {
+		s.update(ev, vs)
 	}
 
 	return vs, nil
 }
 
 // evaluateHook gives the verdict of one hook for ev.
-func (e *Evaluator) evaluateHook(ev *Event, hp *hookPlan) *Verdict {
+func (e *Evaluator) evaluateHook(ev *Event, hp *hookPlan, base *baseline) *Verdict {
 	v := &Verdict{Policy: e.policy.Name, Event: ev, Selector: -1, Monitor: e.monitor, Hook: hp.hook}
 	v.Notes = append(v.Notes, hp.notes...)
 
-	c := &evalCtx{ev: ev, plan: hp, v: v}
+	c := &evalCtx{ev: ev, plan: hp, v: v, base: base}
 	c.args = mapArgs(hp.hook, ev)
 
 	post := true
@@ -170,6 +195,10 @@ func (e *Evaluator) evaluateHook(ev *Event, hp *hookPlan) *Verdict {
 	}
 
 	v.Posted = post
+
+	if base != nil {
+		v.touched = touchedBy(c)
+	}
 
 	return v
 }
@@ -328,6 +357,10 @@ type Verdict struct {
 	// Notes are remarks on the evaluation, such as a value Tetragon would
 	// have truncated.
 	Notes []string
+
+	// touched is what the changes filters of the hook asked Tetragon to
+	// record when the event is posted; see Session.
+	touched touched
 }
 
 // SelectorTrace is how one selector fared.

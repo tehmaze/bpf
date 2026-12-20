@@ -31,12 +31,18 @@ func runExplain(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	picked := 0
 
-	for i, l := range p.events {
-		if event > 0 && i+1 != event {
-			continue
-		}
+	var ss sessions
 
-		if name != "" && l.ev.Name != name {
+	for i, l := range p.events {
+		if (event > 0 && i+1 != event) || (name != "" && l.ev.Name != name) {
+			// Not shown, but evaluated: it may change the baseline of
+			// the events that follow.
+			if err := explainEvent(io.Discard, p.evals, ss.of(l.ev), l.ev); err != nil {
+				say(stderr, "bpf-tracing: %s: %v\n", l.where(), err)
+
+				return exitUsage
+			}
+
 			continue
 		}
 
@@ -44,7 +50,7 @@ func runExplain(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 		sayln(stdout, "==", l.label())
 
-		if err := explainEvent(stdout, p.evals, l.ev); err != nil {
+		if err := explainEvent(stdout, p.evals, ss.of(l.ev), l.ev); err != nil {
 			say(stderr, "bpf-tracing: %s: %v\n", l.where(), err)
 
 			return exitUsage
@@ -63,14 +69,14 @@ func runExplain(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 // explainEvent prints the verdict of every hook of every policy the event
 // belongs to; an event that no hook matches gets one line from the first
 // policy.
-func explainEvent(w io.Writer, evals []*tracingpolicy.Evaluator, ev *tracingpolicy.Event) error {
+func explainEvent(w io.Writer, evals []*tracingpolicy.Evaluator, s *tracingpolicy.Session, ev *tracingpolicy.Event) error {
 	var (
 		hooked []*tracingpolicy.Verdict
 		none   *tracingpolicy.Verdict
 	)
 
 	for _, e := range evals {
-		vs, err := e.EvaluateAll(ev)
+		vs, err := e.EvaluateAllIn(s, ev)
 		if err != nil {
 			return err
 		}

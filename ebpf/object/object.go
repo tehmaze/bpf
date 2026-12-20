@@ -87,6 +87,9 @@ type Collection struct {
 
 	// ByteOrder is the byte order of the object (bpfel or bpfeb).
 	ByteOrder binary.ByteOrder
+
+	// cpus is the CPU count of the maps, from [WithCPUs]; 0 for the host's.
+	cpus int
 }
 
 // Program is one loadable program of an object.
@@ -239,6 +242,15 @@ type Option func(*config)
 type config struct {
 	target *btf.Spec
 	funcs  map[string][]ebpf.Instruction
+	cpus   int
+}
+
+// WithCPUs sets the CPU count of the maps that [Collection.NewMaps] and
+// [Collection.NewVM] create: the slots of per-CPU maps, the LRU lists of the
+// LRU maps, and the size of a perf event array declared without one. Zero,
+// the default, uses the CPU count of the host.
+func WithCPUs(n int) Option {
+	return func(c *config) { c.cpus = max(n, 0) }
 }
 
 // WithFuncs supplies the bodies of global BPF functions that the object
@@ -298,11 +310,12 @@ func (c *Collection) Map(name string) *MapSpec {
 // create (today the maps of maps, stack trace and task storage maps) is nil
 // in the result and reported, wrapping [ErrUnsupportedMap], in the joined
 // error; the other maps are still created. Per-CPU maps have one slot per
-// CPU of the host, as [maps.New] does by default.
+// CPU, as many as [WithCPUs] gave, or the CPU count of the host.
 //
 // The programs in program arrays are VMs made with [ebpf.New] over the
 // returned maps and no options, so one with a strong kfunc or ksym cannot be
-// made; a program that cannot be made is reported and its slot stays empty. [Collection.NewVM] passes its options on.
+// made; a program that cannot be made is reported and its slot stays empty.
+// [Collection.NewVM] passes its options on.
 func (c *Collection) NewMaps() ([]maps.Map, error) {
 	ms, errs := c.newMaps(nil)
 	return ms, errors.Join(errs...)
@@ -317,9 +330,9 @@ func (c *Collection) NewMaps() ([]maps.Map, error) {
 // supplies what they resolve to, with [ebpf.WithKfuncs] and
 // [ebpf.WithKsyms]. A strong kfunc or ksym that the caller does not supply
 // makes [ebpf.New] fail with [ebpf.ErrUnknownKfunc] or
-// [ebpf.ErrUnresolvedKsym]; a weak one stays unresolved (a ksym reads 0). It fails if the program does not exist or
-// cannot run, or if a map it uses cannot be created; problems with
-// maps it does not use are ignored.
+// [ebpf.ErrUnresolvedKsym]; a weak one stays unresolved (a ksym reads 0). It
+// fails if the program does not exist or cannot run, or if a map it uses
+// cannot be created; problems with maps it does not use are ignored.
 func (c *Collection) NewVM(name string, opts ...ebpf.Option) (*ebpf.VM, error) {
 	p := c.Program(name)
 	if p == nil {

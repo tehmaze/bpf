@@ -18,7 +18,7 @@ func (c *Collection) newMaps(opts []ebpf.Option) ([]maps.Map, []error) {
 	ms := make([]maps.Map, len(c.Maps))
 	errs := make([]error, len(c.Maps))
 	for i, spec := range c.Maps {
-		m, err := newMap(spec)
+		m, err := newMap(spec, c.cpus)
 		if err != nil {
 			errs[i] = fmt.Errorf("map %q: %w", spec.Name, err)
 			continue
@@ -67,7 +67,7 @@ func (c *Collection) slotVM(name string, ms []maps.Map, opts []ebpf.Option) (*eb
 }
 
 // newMap creates the map of spec, without its program array entries.
-func newMap(spec *MapSpec) (maps.Map, error) {
+func newMap(spec *MapSpec, cpus int) (maps.Map, error) {
 	if spec.Err != nil {
 		return nil, spec.Err
 	}
@@ -77,17 +77,22 @@ func newMap(spec *MapSpec) (maps.Map, error) {
 	case maps.TypeArrayOfMaps, maps.TypeHashOfMaps:
 		return nil, fmt.Errorf("%w: map type %v (ebpf/maps has no map of maps)", ErrUnsupportedMap, spec.Type)
 	}
-	if spec.Type == maps.TypePerfEventArray && spec.MaxEntries == 0 {
+	if cpus <= 0 {
+		cpus = runtime.NumCPU()
+	}
+	entries := spec.MaxEntries
+	if spec.Type == maps.TypePerfEventArray && entries == 0 {
 		// libbpf sizes a perf event array that has no size by the CPU count.
-		spec.MaxEntries = uint32(runtime.NumCPU())
+		entries = uint32(cpus)
 	}
 	m, err := maps.New(maps.Spec{
 		Type:       spec.Type,
 		KeySize:    spec.KeySize,
 		ValueSize:  spec.ValueSize,
-		MaxEntries: spec.MaxEntries,
+		MaxEntries: entries,
 		Flags:      spec.Flags,
 		MapExtra:   spec.MapExtra,
+		CPUs:       cpus,
 	})
 	if err != nil {
 		if errors.Is(err, maps.ErrUnsupportedType) || errors.Is(err, maps.ErrInvalidSpec) {

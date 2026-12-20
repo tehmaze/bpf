@@ -18,6 +18,7 @@ clang is not needed to run the tests.
 | externs.c    | kfunc calls (plain and weak), untyped ksyms (plain and weak), and a static subprogram that calls a kfunc, used by two programs; clang places the declarations in `.ksyms` |
 | externs_typed.c | typed ksyms (a struct variable of the kernel), plain and weak; separate from externs.c because cilium/ebpf reads only untyped ksyms |
 | tailcall.c   | a tail call into a program array slot whose program calls a kfunc, so the slot's VM needs the caller's options |
+| shared_writer.c, shared_reader.c | the same array map declared in two objects, one program writing it and the other reading it, for sharing maps between collections |
 | funcs.c | calls to undefined global functions that are not kfuncs (no `__ksym`), for the caller-supplied functions of `object.WithFuncs` |
 | lines.c      | a multi-line program with a loop, a static subprogram and a branch, for line-info tests |
 

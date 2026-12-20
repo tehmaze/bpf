@@ -93,6 +93,9 @@ type Collection struct {
 
 	// vmOpts are the options of every VM, from [WithVMOptions].
 	vmOpts []ebpf.Option
+
+	// shared are the maps of [WithSharedMaps], by name.
+	shared map[string]maps.Map
 }
 
 // Program is one loadable program of an object.
@@ -247,6 +250,7 @@ type config struct {
 	funcs  map[string][]ebpf.Instruction
 	cpus   int
 	vmOpts []ebpf.Option
+	shared map[string]maps.Map
 }
 
 // WithVMOptions gives opts to every VM that the collection makes: the one
@@ -341,7 +345,7 @@ func (c *Collection) Map(name string) *MapSpec {
 // the options do not bind, is reported and its slot stays empty.
 func (c *Collection) NewMaps(opts ...ebpf.Option) ([]maps.Map, error) {
 	ms, errs := c.newMaps(c.vmOptions(opts))
-	return ms, errors.Join(errs...)
+	return ms, errors.Join(append(errs, c.unknownShared())...)
 }
 
 // NewVM is shorthand for NewMaps followed by [ebpf.New] on the program named

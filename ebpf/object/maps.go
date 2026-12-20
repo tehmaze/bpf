@@ -18,8 +18,13 @@ import (
 func (c *Collection) newMaps(opts []ebpf.Option) ([]maps.Map, []error) {
 	ms := make([]maps.Map, len(c.Maps))
 	errs := make([]error, len(c.Maps))
+	shared := make([]bool, len(c.Maps))
 	for i, spec := range c.Maps {
-		m, err := newMap(spec, c.cpus)
+		m, ok, err := c.sharedMap(spec)
+		if !ok {
+			m, err = newMap(spec, c.cpus)
+		}
+		shared[i] = ok
 		if err != nil {
 			errs[i] = fmt.Errorf("map %q: %w", spec.Name, err)
 			continue
@@ -27,6 +32,9 @@ func (c *Collection) newMaps(opts []ebpf.Option) ([]maps.Map, []error) {
 		ms[i] = m
 	}
 	for i, spec := range c.Maps {
+		if shared[i] {
+			continue // its entries are those of the collection that made it
+		}
 		if err := fillSlots(spec, ms[i], ms); err != nil {
 			errs[i] = errors.Join(errs[i], fmt.Errorf("map %q: %w", spec.Name, err))
 		}
@@ -34,7 +42,7 @@ func (c *Collection) newMaps(opts []ebpf.Option) ([]maps.Map, []error) {
 	vms := map[string]*ebpf.VM{}
 	for i, spec := range c.Maps {
 		pa, ok := ms[i].(*maps.ProgArray)
-		if !ok {
+		if !ok || shared[i] {
 			continue
 		}
 		for _, sl := range spec.Slots {

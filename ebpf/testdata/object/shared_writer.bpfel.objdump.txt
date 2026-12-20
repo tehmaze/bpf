@@ -1,0 +1,20 @@
+
+shared_writer.bpfel.o:	file format elf64-bpf
+
+Disassembly of section xdp:
+
+0000000000000000 <shared_write>:
+       0:	w1 = 0x0
+       1:	*(u32 *)(r10 - 0x4) = w1
+       2:	r1 = 0x2a
+       3:	*(u64 *)(r10 - 0x10) = r1
+       4:	r2 = r10
+       5:	r2 += -0x4
+       6:	r3 = r10
+       7:	r3 += -0x10
+       8:	r1 = 0x0 ll
+		0000000000000040:  R_BPF_64_64	shared_value
+      10:	r4 = 0x0
+      11:	call 0x2
+      12:	w0 = 0x0
+      13:	exit

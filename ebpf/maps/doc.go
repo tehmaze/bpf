@@ -2,12 +2,15 @@
 //
 // These are the maps a program run by [github.com/tehmaze/bpf/ebpf] can reach
 // through helpers: arrays ([Array]), hash tables ([Hash]), program arrays
-// ([ProgArray]), the jump tables of gotox ([InsnArray]), longest-prefix-match
-// tries ([LPMTrie]), queues ([Queue]), stacks ([Stack]) and Bloom filters
-// ([BloomFilter]). Programs send records to the host through ring buffers
-// ([RingBuf]) and perf event arrays ([PerfEventArray]), which the host reads
-// with a [RingBufReader] or a [PerfReader]. [Type] names the kernel's
-// BPF_MAP_TYPE_* numbering, but only these types are implemented.
+// ([ProgArray]), the jump tables of gotox ([InsnArray]), the per-CPU
+// variants of arrays and hash tables ([PerCPUArray], [PerCPUHash]), the
+// hash tables that evict the least recently used element ([LRUHash],
+// [LRUPerCPUHash]), longest-prefix-match tries ([LPMTrie]), queues
+// ([Queue]), stacks ([Stack]) and Bloom filters ([BloomFilter]). Programs
+// send records to the host through ring buffers ([RingBuf]) and perf event
+// arrays ([PerfEventArray]), which the host reads with a [RingBufReader] or
+// a [PerfReader]. [Type] names the kernel's BPF_MAP_TYPE_* numbering, but
+// only these types are implemented.
 //
 // # Using maps
 //
@@ -16,6 +19,19 @@
 // pass it to the interpreter with ebpf.WithMaps. Keys and values are raw bytes
 // of the sizes the map reports. Arrays and program arrays use a 4-byte
 // little-endian index as the key.
+//
+// # Per-CPU and LRU maps
+//
+// A per-CPU map keeps one value per CPU for every key, the CPU count being
+// fixed when the map is created. A program sees the slot of the CPU it runs
+// on; the host reaches every slot through [PerCPU]. LookupAll and UpdateAll
+// use the layout of the bpf(2) syscall, CPUs() values of ValueSize rounded up
+// to a multiple of 8 bytes. The plain [Map] methods act as the host: Lookup
+// reads CPU 0 and Update writes every CPU.
+//
+// The LRU maps never fail with [ErrFull]. A full map evicts an element that
+// was not used recently instead. The victim is chosen by a model of the
+// kernel's second chance lists, see [LRUHash] for what matches the kernel.
 //
 // # Kernel semantics
 //

@@ -75,6 +75,7 @@ var defaultHelpers = sync.OnceValue(func() *HelperSet { return DefaultHelpers() 
 //	12 bpf_tail_call         see below
 //	14 bpf_get_current_pid_tgid  always 0
 //	164 bpf_for_each_map_elem  calls a subprogram for each element
+//	195 bpf_map_lookup_percpu_elem  value of a per-CPU map on a given CPU
 //	181 bpf_loop             calls a subprogram nr_loops times
 //
 // The map helpers take a map handle (LD_IMM64 with [PseudoMapFD], see
@@ -83,6 +84,14 @@ var defaultHelpers = sync.OnceValue(func() *HelperSet { return DefaultHelpers() 
 // [bpf.ErrOutOfBounds]. map_lookup_elem maps the value into the guest, so
 // stores and atomics through the returned pointer modify the map. A run can
 // map at most 256 distinct values ([ErrRegionLimit]).
+//
+// On a per-CPU map ([maps.PerCPU]) the helpers work on the slot of the CPU of
+// the run ([Call.CPU]): map_lookup_elem points to that slot, map_update_elem
+// writes it only, and a key it creates is zero on the other CPUs.
+// bpf_map_lookup_percpu_elem(map, key, cpu) points to the slot of any cpu, or
+// is 0 for a cpu the map does not have. On an LRU map ([maps.LRUHash],
+// [maps.LRUPerCPUHash]) map_update_elem evicts instead of failing with
+// -E2BIG. bpf_for_each_map_elem walks the slot of the CPU of the run.
 //
 // bpf_tail_call(ctx, prog_array, index) follows kernel/bpf/core.c
 // (___bpf_prog_run, JMP_TAIL_CALL): if index is in range, the entry holds an
@@ -148,11 +157,23 @@ func helperMapLookup(c *Call) (uint64, error) {
 	if err != nil {
 		return 0, err
 	}
-	v := mp.Lookup(key)
+	var v []byte
+	if p, ok := mp.(maps.PerCPU); ok {
+		v = p.LookupCPU(key, c.CPU())
+	} else {
+		v = mp.Lookup(key)
+	}
 	if v == nil {
 		return 0, nil
 	}
 	return c.MapValue(v)
+}
+
+// cpuUpdater is implemented by the maps whose update depends on the CPU: the
+// per-CPU maps and [maps.LRUHash], which keeps a list per CPU with
+// maps.FlagNoCommonLRU.
+type cpuUpdater interface {
+	UpdateCPU(key, value []byte, cpu uint32, flags uint64) error
 }
 
 func helperMapUpdate(c *Call) (uint64, error) {
@@ -167,6 +188,9 @@ func helperMapUpdate(c *Call) (uint64, error) {
 	val, err := c.Bytes(c.R3, uint64(mp.ValueSize()))
 	if err != nil {
 		return 0, err
+	}
+	if u, ok := mp.(cpuUpdater); ok {
+		return negErrno(maps.Errno(u.UpdateCPU(key, val, c.CPU(), c.R4))), nil
 	}
 	return negErrno(maps.Errno(mp.Update(key, val, c.R4))), nil
 }
@@ -240,6 +264,12 @@ type mapIterator interface {
 	All() iter.Seq2[[]byte, []byte]
 }
 
+// cpuIterator is implemented by the per-CPU maps, which bpf_for_each_map_elem
+// walks on the CPU of the run.
+type cpuIterator interface {
+	AllCPU(cpu uint32) iter.Seq2[[]byte, []byte]
+}
+
 // helperForEachMapElem implements bpf_for_each_map_elem(map, callback_fn,
 // callback_ctx, flags), after bpf_for_each_array_elem and
 // bpf_for_each_hash_elem. The key and value are lent to the callback in two
@@ -258,11 +288,15 @@ func helperForEachMapElem(c *Call) (uint64, error) {
 	if !ok {
 		return negErrno(eNOTSUP), nil
 	}
+	all := it.All
+	if ci, ok := mp.(cpuIterator); ok {
+		all = func() iter.Seq2[[]byte, []byte] { return ci.AllCPU(c.CPU()) }
+	}
 	m := c.m
 	key, value := m.regions[regionKey], m.regions[regionValue]
 	defer func() { m.regions[regionKey], m.regions[regionValue] = key, value }()
 	var n uint64
-	for k, v := range it.All() {
+	for k, v := range all() {
 		n++
 		m.regions[regionKey] = region{buf: k}
 		m.regions[regionValue] = region{buf: v, writable: true, shared: true}

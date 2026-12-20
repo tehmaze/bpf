@@ -47,7 +47,9 @@ func runUnsound(t *testing.T, cases []unsoundCase) {
 			if tc.maps != nil {
 				p.Maps = tc.maps
 			}
-			var opts []Option
+			// The cases test rules of single program types, some of which
+			// Verify does not judge as a whole yet.
+			opts := []Option{withAnyProgramType()}
 			if tc.kernel != "" {
 				opts = append(opts, WithKernel(kernelOf(t, tc.kernel)))
 			}

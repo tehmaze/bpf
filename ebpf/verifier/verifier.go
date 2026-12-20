@@ -102,6 +102,7 @@ type config struct {
 	log        io.Writer
 	layout     *ctx.Layout
 	helpers    HelperTable
+	anyType    bool
 }
 
 func newConfig(opts []Option) config {
@@ -174,7 +175,16 @@ type Result struct {
 // Verify walks every path of p and checks that each instruction is safe on
 // each of them, as the kernel's verifier does. It returns a [*Result] for a
 // program the kernel would accept and an [*Error] for one it would reject.
+//
+// Verify judges the program types that [Supported] reports. For any other
+// type it returns an error wrapping [ErrNotImplemented], even when package
+// ctx describes the type's context.
 func Verify(p *Program, opts ...Option) (*Result, error) {
 	c := newConfig(opts)
+	if !c.anyType {
+		if err := checkSupported(p); err != nil {
+			return nil, err
+		}
+	}
 	return verify(p, &c)
 }

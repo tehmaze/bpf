@@ -1,0 +1,41 @@
+package verifier
+
+import (
+	"fmt"
+
+	"github.com/tehmaze/bpf/ebpf/progs"
+)
+
+// supportedTypes are the program types whose rules the package implements:
+// the context layout, the helpers on offer and the return value. Verify
+// judges only these. A context layout from package ctx is not enough to add
+// a type here, since each type also has rules of its own (the return range,
+// the helpers it may call, how global functions see their arguments), and a
+// program of a type without them could be accepted where the kernel
+// rejects it.
+var supportedTypes = map[progs.Type]bool{
+	progs.TypeSocketFilter: true,
+	progs.TypeSchedCLS:     true,
+	progs.TypeSchedACT:     true,
+	progs.TypeXDP:          true,
+	progs.TypeCgroupSKB:    true,
+}
+
+// Supported reports whether Verify judges programs of type t. For other
+// types it returns an error wrapping [ErrNotImplemented].
+func Supported(t progs.Type) bool { return supportedTypes[t] }
+
+// checkSupported reports a program type that Verify cannot judge yet. It
+// rejects nothing.
+func checkSupported(p *Program) error {
+	if !supportedTypes[p.Type] {
+		return fmt.Errorf("%w: rules of %v programs", ErrNotImplemented, p.Type)
+	}
+	return nil
+}
+
+// withAnyProgramType lets Verify walk programs of every type, for the tests
+// of rules that belong to types that are not supported as a whole yet.
+func withAnyProgramType() Option {
+	return func(c *config) { c.anyType = true }
+}

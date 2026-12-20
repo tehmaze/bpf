@@ -57,8 +57,10 @@ func WithRand(f func() uint32) HelperOption {
 
 var epoch = time.Now()
 
-// defaultHelpers is used by VMs created without [WithHelpers].
-var defaultHelpers = DefaultHelpers()
+// defaultHelpers returns the set used by VMs created without [WithHelpers].
+// It is built on first use, after every init function has added its
+// helpers to registrars.
+var defaultHelpers = sync.OnceValue(func() *HelperSet { return DefaultHelpers() })
 
 // DefaultHelpers returns a new set with the helpers of the Linux numbering
 // that make sense for a userspace interpreter:

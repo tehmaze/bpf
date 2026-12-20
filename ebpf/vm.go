@@ -194,7 +194,7 @@ func newConfig(opts []Option) config {
 		}
 	}
 	if cfg.helpers == nil {
-		cfg.helpers = defaultHelpers
+		cfg.helpers = defaultHelpers()
 	}
 	return cfg
 }

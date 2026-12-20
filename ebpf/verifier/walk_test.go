@@ -536,11 +536,11 @@ var walkCases = []walkCase{
 		a.Emit(ebpf.Mov64Reg(r0, r10), ebpf.Exit())
 	}, want: "cannot return stack pointer to the caller", insn: 4, kind: KindMemAccess},
 	{name: "bpf2bpf combined stack too large", prog: func(a *ebpf.Assembler) {
-		a.Emit(ebpf.StDW(r10, -300, 1))
+		a.Emit(ebpf.StDW(r10, -304, 1))
 		a.Call("f")
 		a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
 		a.Label("f")
-		a.Emit(ebpf.StDW(r10, -300, 1), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		a.Emit(ebpf.StDW(r10, -304, 1), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
 	}, want: "combined stack size of 2 calls is 640. Too large", insn: 1, kind: KindLimit},
 	{name: "bpf2bpf call chain", prog: callChain(7), opts: []Option{k510}},
 	{name: "bpf2bpf call chain too deep", prog: callChain(8), opts: []Option{k510},

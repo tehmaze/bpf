@@ -55,6 +55,18 @@ func legacyLoadAllowed(t progs.Type) bool {
 	return false
 }
 
+// legacyLoadSubprogsSince is the first kernel whose verifier accepts LD_ABS
+// and LD_IND in a program that has bpf-to-bpf calls. The older ones reject
+// the instruction whenever the program has a subprogram.
+var legacyLoadSubprogsSince = bpf.KernelVersion{Major: 5, Minor: 10}
+
+// legacyLoadInSubprogs reports whether the target kernel accepts LD_ABS and
+// LD_IND next to bpf-to-bpf calls.
+func (c *config) legacyLoadInSubprogs() bool {
+	v := c.features.Kernel()
+	return v.IsZero() || v.AtLeast(legacyLoadSubprogsSince)
+}
+
 // loadedScalar is what a load of size bytes from memory of unknown content
 // yields.
 func loadedScalar(size int, signed bool) regState {
@@ -155,6 +167,45 @@ func checkMapKey(regno int, r *regState, insnOff, size int, write bool) error {
 	})
 }
 
+// checkAlignment applies the alignment rule to an access of size bytes at the
+// pointer in r plus insnOff. Stack accesses must always be aligned. The other
+// regions need to be only with BPF_F_STRICT_ALIGNMENT (and not
+// BPF_F_ANY_ALIGNMENT), or when once is set, as it is for atomic operations.
+// Packet pointers count the two bytes that the network stack puts before the
+// IP header.
+func (w *walker) checkAlignment(r *regState, insnOff, size int, once bool) error {
+	if size <= 1 {
+		return nil
+	}
+	strict := once || w.p.Flags&FlagStrictAlignment != 0 && w.p.Flags&FlagAnyAlignment == 0
+	ipAlign := int64(0)
+	var desc string
+	switch r.Type {
+	case PtrToPacket:
+		ipAlign, desc = 2, "packet "
+	case PtrToPacketMeta:
+		desc = "packet "
+	case PtrToMapKey:
+		desc = "key "
+	case PtrToMapValue:
+		desc = "value "
+	case PtrToMem:
+		desc = "mem "
+	case PtrToStack:
+		desc, strict = "stack ", true
+	default:
+		return nil
+	}
+	if !strict {
+		return nil
+	}
+	t := r.Var.Var.Add(scalar.TnumConst(uint64(ipAlign + int64(r.Off) + int64(insnOff))))
+	if (t.Value|t.Mask)&uint64(size-1) == 0 {
+		return nil
+	}
+	return errf(KindMemAccess, "misaligned %saccess off %s+%d+%d size %d", desc, r.Var.Var, r.Off, insnOff, size)
+}
+
 // memAccess checks one load or store through the pointer in register regno,
 // at insnOff, of size bytes. For a load it returns the value read; for a
 // store val is the value written (zero marks the constant zero).
@@ -164,6 +215,9 @@ func (w *walker) memAccess(st *verifierState, regno, insnOff, size int, write bo
 	}
 	f := st.cur()
 	r := &f.Regs[regno]
+	if err := w.checkAlignment(r, insnOff, size, false); err != nil {
+		return regState{}, err
+	}
 	switch r.Type {
 	case PtrToStack:
 		return w.stackAccess(st, regno, r, insnOff, size, write, val, zero, signed)
@@ -234,6 +288,10 @@ func (w *walker) ctxAccess(st *verifierState, regno int, r *regState, insnOff, s
 	}
 	if a.Type == Scalar || a.Type == NotInit {
 		return loadedScalar(size, signed), nil
+	}
+	if signed {
+		// A sign-extending load cannot yield a pointer.
+		return regState{}, errf(KindContext, "invalid bpf_context access off=%d size=%d", insnOff, size)
 	}
 	return newPtr(a.Type, 0), nil
 }
@@ -394,6 +452,12 @@ func (w *walker) atomic(st *verifierState, in *ebpf.Instruction) error {
 	d, s := int(in.Dst), int(in.Src)
 	switch op {
 	case ebpf.AtomicLoadAcq:
+		if err := st.checkRegRead(s); err != nil {
+			return err
+		}
+		if err := w.atomicBase(&f.Regs[s], s, "loads from", int(in.Off), size); err != nil {
+			return err
+		}
 		v, err := w.memAccess(st, s, int(in.Off), size, false, regState{}, false, false)
 		if err != nil {
 			return err
@@ -402,6 +466,12 @@ func (w *walker) atomic(st *verifierState, in *ebpf.Instruction) error {
 		return nil
 	case ebpf.AtomicStoreRel:
 		if err := st.checkRegRead(s); err != nil {
+			return err
+		}
+		if err := st.checkRegRead(d); err != nil {
+			return err
+		}
+		if err := w.atomicBase(&f.Regs[d], d, "stores into", int(in.Off), size); err != nil {
 			return err
 		}
 		_, err := w.memAccess(st, d, int(in.Off), size, true, f.Regs[s], false, false)
@@ -419,12 +489,8 @@ func (w *walker) atomic(st *verifierState, in *ebpf.Instruction) error {
 		}
 	}
 	base := &f.Regs[d]
-	switch base.Type {
-	case PtrToStack, PtrToMapValue, PtrToMem, Scalar, NotInit:
-	case PtrToCtx, PtrToPacket, PtrToPacketMeta, PtrToPacketEnd:
-		return errf(KindMemAccess, "BPF_ATOMIC stores into R%d %s is not allowed", d, typeName(base))
-	default:
-		return errf(KindMemAccess, "R%d invalid mem access '%s'", d, typeName(base))
+	if err := w.atomicBase(base, d, "stores into", int(in.Off), size); err != nil {
+		return err
 	}
 	if f.Regs[s].isPtr() && !w.c.privileged {
 		return errf(KindPointerArith, "R%d leaks addr into mem", s)
@@ -445,11 +511,28 @@ func (w *walker) atomic(st *verifierState, in *ebpf.Instruction) error {
 	return nil
 }
 
+// atomicBase checks the register that an atomic operation addresses through:
+// the context and the packet are off limits, and the access must be aligned
+// whatever the program flags say. verb is "loads from" or "stores into".
+func (w *walker) atomicBase(base *regState, regno int, verb string, insnOff, size int) error {
+	switch base.Type {
+	case PtrToCtx, PtrToPacket, PtrToPacketMeta, PtrToPacketEnd:
+		return errf(KindMemAccess, "BPF_ATOMIC %s R%d %s is not allowed", verb, regno, typeName(base))
+	case PtrToStack, PtrToMapValue, PtrToMem, Scalar, NotInit:
+	default:
+		return errf(KindMemAccess, "R%d invalid mem access '%s'", regno, typeName(base))
+	}
+	return w.checkAlignment(base, insnOff, size, true)
+}
+
 // legacyLoad runs LD_ABS and LD_IND.
 func (w *walker) legacyLoad(st *verifierState, in *ebpf.Instruction) error {
 	f := st.cur()
 	if !legacyLoadAllowed(w.p.Type) {
 		return errf(KindOther, "BPF_LD_[ABS|IND] instructions not allowed for this program type")
+	}
+	if len(w.g.starts) > 1 && !w.c.legacyLoadInSubprogs() {
+		return errf(KindOther, "BPF_LD_[ABS|IND] instructions cannot be mixed with bpf-to-bpf calls")
 	}
 	if err := st.checkRegRead(6); err != nil {
 		return err

@@ -415,7 +415,7 @@ func selftestPrograms(dir string) ([]program, error) {
 			Suite: suiteSelftests, Case: c.Name(),
 			Prog: &verifier.Program{
 				Instructions: insns, Type: typ, AttachType: attachTypes[c.Attach],
-				Maps: specs, GPL: true,
+				Maps: specs, GPL: true, Flags: caseFlags(c),
 			},
 		})
 	}
@@ -818,4 +818,12 @@ func regressions(cells []cell, gaps map[gapKey]category) (bad []string, improved
 		}
 	}
 	return bad, improved
+}
+
+// caseFlags returns the prog_flags a case's __flag tags ask for.
+func caseFlags(c *selftests.Case) uint32 {
+	if c.Expect == nil {
+		return 0
+	}
+	return c.Expect.Flags & (verifier.FlagStrictAlignment | verifier.FlagAnyAlignment)
 }

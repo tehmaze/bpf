@@ -44,6 +44,9 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 	if w.p.Type != progs.TypeUnspec && w.c.features.ProgramHelper(w.p.Type, id) == features.Absent {
 		return errf(KindHelper, "program of this type cannot use helper %s", helperLabel(id))
 	}
+	if name, named := ebpf.HelperName(id); named && !w.c.helperAllowed(w.p.Type, name) {
+		return errf(KindHelper, "program of this type cannot use helper %s", helperLabel(id))
+	}
 	proto, ok := w.c.helper(id)
 	if !ok {
 		if _, named := ebpf.HelperName(id); named {
@@ -61,6 +64,13 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 		}
 	}
 	f := st.cur()
+	if rawWriteNoPacket[proto.Name] {
+		for i, a := range proto.Args {
+			if t := f.Regs[i+1].Type; a == ebpf.ArgPtrToUninitMem && (t == PtrToPacket || t == PtrToPacketMeta) {
+				return errf(KindMemAccess, "helper access to the packet is not allowed")
+			}
+		}
+	}
 	var (
 		m        *MapSpec
 		memReg   int
@@ -191,8 +201,10 @@ func (w *walker) sizeArg(st *verifierState, regno int, zeroOK bool, memReg int, 
 	switch {
 	case r.Var.SMin < 0:
 		return errf(KindMemAccess, "R%d min value is negative, either use unsigned or 'var &= const'", regno)
-	case r.Var.UMax == 0 && !zeroOK:
-		return errf(KindMemAccess, "R%d invalid zero-sized read", regno)
+	case r.Var.UMin == 0 && !zeroOK:
+		// A size that may be zero is as bad as one that is: the kernel
+		// refuses it for the helpers that need at least a byte.
+		return errf(KindMemAccess, "R%d invalid zero-sized read: u64=[%d,%d]", regno, r.Var.UMin, r.Var.UMax)
 	case r.Var.UMax >= maxVarSize:
 		return errf(KindMemAccess, "R%d unbounded memory access, use 'var &= const' or 'if (var < const)'", regno)
 	}

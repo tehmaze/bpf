@@ -37,7 +37,21 @@ type Program struct {
 
 	// GPL reports a GPL-compatible licence, which gpl_only helpers need.
 	GPL bool
+
+	// Flags are the prog_flags of BPF_PROG_LOAD. Only the alignment flags
+	// matter: [FlagStrictAlignment] makes the walk refuse a misaligned
+	// access on any architecture, [FlagAnyAlignment] lets it accept one.
+	Flags uint32
 }
+
+// Program flags that change the verdict, from include/uapi/linux/bpf.h.
+const (
+	// FlagStrictAlignment is BPF_F_STRICT_ALIGNMENT.
+	FlagStrictAlignment uint32 = 1 << 0
+
+	// FlagAnyAlignment is BPF_F_ANY_ALIGNMENT.
+	FlagAnyAlignment uint32 = 1 << 1
+)
 
 // MapSpec is what the verifier needs to know about a map.
 type MapSpec struct {

@@ -1,11 +1,13 @@
 package verifier
 
 import (
+	"slices"
 	"sync"
 
+	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
-
 	"github.com/tehmaze/bpf/ebpf/maps"
+	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/internal/since"
 )
 
@@ -147,6 +149,58 @@ func (c *config) helper(id int32) (ebpf.HelperProto, bool) {
 		return p, true
 	}
 	return builtinHelpers().Helper(id)
+}
+
+// rawWriteNoPacket names the helpers that fill a buffer the caller passes
+// and that may not fill packet memory: their prototype does not say that
+// they work on packets.
+var rawWriteNoPacket = map[string]bool{
+	"skb_load_bytes": true, "skb_get_tunnel_key": true, "get_current_comm": true,
+	"probe_read": true, "probe_read_str": true, "probe_read_user": true, "probe_read_kernel": true,
+	"probe_read_user_str": true, "probe_read_kernel_str": true,
+}
+
+// helperRule restricts a helper to the program types of the kernel that has
+// it. The prototype tables name no program type, so the rules cover the
+// restrictions that the oracle's kernels showed.
+type helperRule struct {
+	// denied lists the program types that may not call the helper.
+	denied []progs.Type
+
+	// onlyFrom lists program types that may call the helper only from the
+	// given kernel on.
+	onlyFrom map[progs.Type]bpf.KernelVersion
+}
+
+// helperRules is keyed by helper name.
+var helperRules = map[string]helperRule{
+	// The coarse clock is a networking helper: the tracing program types
+	// have the other clocks only.
+	"ktime_get_coarse_ns": {denied: []progs.Type{
+		progs.TypeKprobe, progs.TypeTracepoint, progs.TypeRawTracepoint, progs.TypePerfEvent,
+	}},
+
+	// cgroup_sock programs have the socket cookie from the 5.10 kernel on.
+	"get_socket_cookie": {onlyFrom: map[progs.Type]bpf.KernelVersion{
+		progs.TypeCgroupSock: {Major: 5, Minor: 10},
+	}},
+}
+
+// helperAllowed reports whether a program of type t may call the helper
+// called name, as far as helperRules knows.
+func (c *config) helperAllowed(t progs.Type, name string) bool {
+	r, ok := helperRules[name]
+	if !ok {
+		return true
+	}
+	if slices.Contains(r.denied, t) {
+		return false
+	}
+	if from, ok := r.onlyFrom[t]; ok {
+		v := c.features.Kernel()
+		return v.IsZero() || v.AtLeast(from)
+	}
+	return true
 }
 
 // mapAllowed reports whether the helper may be given a map of type t, as the

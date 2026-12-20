@@ -115,3 +115,113 @@ func TestReturnValueRange(t *testing.T) {
 		{name: "socket filter may return anything", typ: progs.TypeSocketFilter, prog: retConst(1234)},
 	})
 }
+
+func callHelperThenExit(id int32) func(a *ebpf.Assembler) {
+	return func(a *ebpf.Assembler) { a.Emit(ebpf.CallImm(id), ebpf.Mov64Imm(r0, 0), ebpf.Exit()) }
+}
+
+func TestHelperRestrictedByProgramType(t *testing.T) {
+	const (
+		ktimeCoarse = 160
+		sockCookie  = 46
+	)
+	denied := "program of this type cannot use helper"
+	runUnsound(t, []unsoundCase{
+		{name: "coarse clock in a kprobe", typ: progs.TypeKprobe, prog: callHelperThenExit(ktimeCoarse), want: denied, kind: KindHelper},
+		{name: "coarse clock in a tracepoint", typ: progs.TypeTracepoint, prog: callHelperThenExit(ktimeCoarse), want: denied, kind: KindHelper},
+		{name: "coarse clock in a raw tracepoint", typ: progs.TypeRawTracepoint, prog: callHelperThenExit(ktimeCoarse), want: denied, kind: KindHelper},
+		{name: "coarse clock in a perf event", typ: progs.TypePerfEvent, prog: callHelperThenExit(ktimeCoarse), want: denied, kind: KindHelper},
+		{name: "coarse clock in a socket filter", typ: progs.TypeSocketFilter, prog: callHelperThenExit(ktimeCoarse)},
+		{name: "socket cookie in cgroup_sock on 5.4", typ: progs.TypeCgroupSock, kernel: "5.4", prog: callHelperThenExit(sockCookie), want: denied, kind: KindHelper},
+		{name: "socket cookie in cgroup_sock on 6.1", typ: progs.TypeCgroupSock, kernel: "6.1", prog: callHelperThenExit(sockCookie)},
+	})
+}
+
+func TestSignExtendingContextLoad(t *testing.T) {
+	// A sign-extending load of struct xdp_md.data: the field is a packet
+	// pointer, which sign extension would turn into a number.
+	ldxsData := func(a *ebpf.Assembler) { a.Emit(ebpf.LdxsW(r2, r1, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit()) }
+	ldxData := func(a *ebpf.Assembler) { a.Emit(ebpf.LdxW(r2, r1, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit()) }
+	ldxsIfindex := func(a *ebpf.Assembler) { a.Emit(ebpf.LdxsW(r2, r1, 12), ebpf.Mov64Imm(r0, 0), ebpf.Exit()) }
+	runUnsound(t, []unsoundCase{
+		{name: "xdp data zero-extended", typ: progs.TypeXDP, prog: ldxData},
+		{name: "xdp data sign-extended", typ: progs.TypeXDP, prog: ldxsData,
+			want: "invalid bpf_context access off=0 size=4", kind: KindContext},
+		{name: "xdp scalar field sign-extended", typ: progs.TypeXDP, prog: ldxsIfindex},
+	})
+}
+
+func TestAlignment(t *testing.T) {
+	stackW := func(off int16) func(a *ebpf.Assembler) {
+		return func(a *ebpf.Assembler) { a.Emit(ebpf.StW(r10, off, 1), ebpf.Mov64Imm(r0, 0), ebpf.Exit()) }
+	}
+	mapW := func(off int16) func(a *ebpf.Assembler) {
+		return func(a *ebpf.Assembler) {
+			lookup(a, 0)
+			a.Jump(ebpf.JeqImm(r0, 0, 0), "out")
+			a.Emit(ebpf.StW(r0, off, 1))
+			a.Label("out")
+			a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		}
+	}
+	xadd := func(off int16) func(a *ebpf.Assembler) {
+		return func(a *ebpf.Assembler) {
+			lookup(a, 0)
+			a.Jump(ebpf.JeqImm(r0, 0, 0), "out")
+			a.Emit(ebpf.Mov64Imm(r1, 1), ebpf.AtomicAdd32(r0, r1, off))
+			a.Label("out")
+			a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		}
+	}
+	mis := "misaligned"
+	runUnsound(t, []unsoundCase{
+		{name: "aligned stack word", typ: progs.TypeSocketFilter, prog: stackW(-8)},
+		{name: "misaligned stack word", typ: progs.TypeSocketFilter, prog: stackW(-6), want: mis + " stack access", kind: KindMemAccess},
+		{name: "misaligned map value word", typ: progs.TypeSocketFilter, prog: mapW(2)},
+		{name: "misaligned map value word, strict", typ: progs.TypeSocketFilter, flags: FlagStrictAlignment, prog: mapW(2), want: mis + " value access", kind: KindMemAccess},
+		{name: "misaligned map value word, strict but any", typ: progs.TypeSocketFilter, flags: FlagStrictAlignment | FlagAnyAlignment, prog: mapW(2)},
+		{name: "misaligned atomic on a map value", typ: progs.TypeSocketFilter, flags: FlagAnyAlignment, prog: xadd(2), want: mis + " value access", kind: KindMemAccess},
+		{name: "aligned atomic on a map value", typ: progs.TypeSocketFilter, prog: xadd(4)},
+	})
+}
+
+func TestLegacyLoadWithCalls(t *testing.T) {
+	ldAbs := func(a *ebpf.Assembler) {
+		a.Emit(ebpf.Mov64Reg(r6, r1), ebpf.CallRel(2), ebpf.LdAbsW(0), ebpf.Exit(), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}
+	runUnsound(t, []unsoundCase{
+		{name: "ld_abs with a call on 5.4", typ: progs.TypeSocketFilter, kernel: "5.4", prog: ldAbs,
+			want: "cannot be mixed with bpf-to-bpf calls", kind: KindOther},
+		{name: "ld_abs with a call on 6.1", typ: progs.TypeSocketFilter, kernel: "6.1", prog: ldAbs},
+	})
+}
+
+func TestHelperPacketArgs(t *testing.T) {
+	// bpf_skb_load_bytes into packet memory.
+	loadIntoPkt := func(a *ebpf.Assembler) {
+		a.Emit(ebpf.LdxW(r6, r1, 76), ebpf.LdxW(r7, r1, 80), ebpf.Mov64Reg(r3, r6), ebpf.Add64Imm(r6, 8))
+		a.Jump(ebpf.JgtReg(r6, r7, 0), "out")
+		a.Emit(ebpf.Mov64Imm(r2, 0), ebpf.Mov64Imm(r4, 4), ebpf.CallImm(26))
+		a.Label("out")
+		a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}
+	runUnsound(t, []unsoundCase{
+		{name: "skb_load_bytes into the packet", typ: progs.TypeSchedCLS, prog: loadIntoPkt,
+			want: "helper access to the packet is not allowed", kind: KindMemAccess},
+	})
+}
+
+func TestHelperSizeMayBeZero(t *testing.T) {
+	load := func(mask int32) func(a *ebpf.Assembler) {
+		return func(a *ebpf.Assembler) {
+			a.Emit(ebpf.Mov64Reg(r6, r1), ebpf.CallImm(hKtime), ebpf.And64Imm(r0, mask), ebpf.Or64Imm(r0, 0),
+				ebpf.Mov64Reg(r4, r0), ebpf.Mov64Reg(r1, r6), ebpf.Mov64Imm(r2, 0),
+				ebpf.Mov64Reg(r3, r10), ebpf.Add64Imm(r3, -16), ebpf.CallImm(26),
+				ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		}
+	}
+	runUnsound(t, []unsoundCase{
+		{name: "size 0 to 7", typ: progs.TypeSocketFilter, prog: load(7), want: "invalid zero-sized read", kind: KindMemAccess},
+		{name: "size 0 or 8", typ: progs.TypeSocketFilter, prog: load(0x8), want: "invalid zero-sized read", kind: KindMemAccess},
+	})
+}

@@ -343,12 +343,9 @@ func maps0(m map[string]uint64) map[string]uint64 {
 
 // runTP compares every call with the programs of every hook and returns the
 // number of calls that agree, how many calls the programs posted, and how many
-// differ in a way that is known. With gap set, the calls of tpGap may differ, and some must: the evaluator is
-// known to disagree there, and a test that finds it agreeing asks for the
-// exception to go.
-func runTP(t *testing.T, s *tpSetup, calls []tpCall, gap bool) (agree, posted, differ int) {
+// differ.
+func runTP(t *testing.T, s *tpSetup, calls []tpCall) (agree, posted, differ int) {
 	t.Helper()
-	gaps := map[string]int{}
 	for _, c := range calls {
 		i := c.hook
 		want, got, err := s.compare(i, c)
@@ -360,47 +357,12 @@ func runTP(t *testing.T, s *tpSetup, calls []tpCall, gap bool) (agree, posted, d
 			t.Errorf("%s: hook %d: %v", c.where, i, err)
 		case want == got:
 			agree++
-		case gap && tpGap(s, i, c) != "":
-			gaps[tpGap(s, i, c)]++
 		default:
+			differ++
 			t.Errorf("%s: %s hook %d: programs %s, evaluator %s", c.where, c.proc.Binary, i, got, want)
 		}
 	}
-	for _, n := range gaps {
-		differ += n
-	}
-	for reason, n := range gaps {
-		t.Logf("%d calls differ, known: %s", n, reason)
-	}
-	if gap && len(gaps) == 0 {
-		t.Error("the evaluator agrees on every call of a policy listed with a known disagreement: drop the exception")
-	}
 	return agree, posted, differ
-}
-
-// tpGap says why the evaluator is known to disagree with the programs about
-// call c at hook i, or "" for a call it must agree on.
-//
-// A system call of the 32-bit ABI has bit 31 set in the identifier the
-// programs match, and the lists of the policy name the default ABI unless an
-// entry says another. The evaluator drops the bit of the identifier in the
-// numeric filters on a syscall64 argument, and takes the name of a list entry
-// without ABI to be a system call of any ABI.
-//
-// An argument without a type that holds a 64-bit signed number is exported as
-// long_arg, a type that the automatic typing of the evaluator has no filters
-// for.
-func tpGap(s *tpSetup, i int, c tpCall) string {
-	h, enc := s.hooks[i], s.encoded[i]
-	for j, a := range enc.Args {
-		if a.Type == typeSyscall && c.compat {
-			return "a call of the 32-bit ABI: the evaluator drops bit 31 of the identifier and takes list names for any ABI"
-		}
-		if t := h.Args[j].Type; a.Type == typeS64 && (t == "" || t == "auto") {
-			return "an untyped 64-bit signed argument: long_arg has no automatic type in the evaluator"
-		}
-	}
-	return ""
 }
 
 // oracleTracepoint is oracleCase for a recorded case with tracepoint hooks:
@@ -460,6 +422,6 @@ func oracleTracepoint(t *testing.T, dir string) (agree, posted int) {
 			calls = append(calls, c)
 		}
 	}
-	agree, posted, _ = runTP(t, s, calls, true)
+	agree, posted, _ = runTP(t, s, calls)
 	return agree, posted
 }

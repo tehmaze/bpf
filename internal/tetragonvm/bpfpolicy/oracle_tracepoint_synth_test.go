@@ -23,10 +23,6 @@ spec:
 var tpSynth = []struct {
 	name   string
 	policy string
-
-	// gap says that the evaluator is known to disagree with the programs on
-	// some calls of the policy; see tpGap.
-	gap bool
 }{
 	{"auto-unsigned", `
   tracepoints:
@@ -49,7 +45,7 @@ var tpSynth = []struct {
         values: ["1"]
       matchActions:
       - action: Sigkill
-`, false},
+`},
 	{"auto-signed", `
   tracepoints:
   - subsystem: raw_syscalls
@@ -67,7 +63,7 @@ var tpSynth = []struct {
       - index: 3
         operator: NotEqual
         values: ["0", "100", "-100"]
-`, false},
+`},
 	{"auto-int64", `
   tracepoints:
   - subsystem: raw_syscalls
@@ -83,7 +79,7 @@ var tpSynth = []struct {
       - index: 4
         operator: Equal
         values: ["100"]
-`, true},
+`},
 	{"int64-range", `
   tracepoints:
   - subsystem: raw_syscalls
@@ -100,7 +96,7 @@ var tpSynth = []struct {
       - index: 4
         operator: NotInRange
         values: ["-5:5"]
-`, false},
+`},
 	{"int64-map", `
   tracepoints:
   - subsystem: raw_syscalls
@@ -117,7 +113,7 @@ var tpSynth = []struct {
       - index: 4
         operator: NotInMap
         values: ["64", "10:12"]
-`, false},
+`},
 	{"uint64-map", `
   tracepoints:
   - subsystem: syscalls
@@ -133,7 +129,7 @@ var tpSynth = []struct {
       - index: 7
         operator: LessThan
         values: ["1000"]
-`, false},
+`},
 	{"int32-of-long", `
   tracepoints:
   - subsystem: raw_syscalls
@@ -153,7 +149,7 @@ var tpSynth = []struct {
       - index: 4
         operator: Equal
         values: ["-1", "2147483647", "0x10", "010"]
-`, false},
+`},
 	{"uint32-of-long", `
   tracepoints:
   - subsystem: raw_syscalls
@@ -170,7 +166,7 @@ var tpSynth = []struct {
       - index: 4
         operator: InRange
         values: ["100:200"]
-`, false},
+`},
 	{"index-rewrite", `
   tracepoints:
   - subsystem: sched
@@ -189,7 +185,7 @@ var tpSynth = []struct {
       - index: 0
         operator: Equal
         values: ["1"]
-`, false},
+`},
 	{"syscall-list-explicit", `
   lists:
   - name: calls
@@ -206,7 +202,7 @@ var tpSynth = []struct {
       - index: 4
         operator: InMap
         values: ["list:calls"]
-`, false},
+`},
 	{"syscall-list-not-in", `
   lists:
   - name: calls
@@ -223,7 +219,7 @@ var tpSynth = []struct {
       - index: 4
         operator: NotInMap
         values: ["list:calls"]
-`, false},
+`},
 	{"syscall-numbers", `
   tracepoints:
   - subsystem: raw_syscalls
@@ -243,7 +239,7 @@ var tpSynth = []struct {
       - index: 4
         operator: LessThan
         values: ["400"]
-`, true},
+`},
 	{"killer", `
   tracepoints:
   - subsystem: raw_syscalls
@@ -270,7 +266,7 @@ var tpSynth = []struct {
         values: ["87"]
       matchActions:
       - action: NoPost
-`, true},
+`},
 	{"two-hooks", `
   tracepoints:
   - subsystem: syscalls
@@ -288,7 +284,7 @@ var tpSynth = []struct {
     args:
     - index: 4
       type: syscall64
-`, false},
+`},
 }
 
 func TestBPFTracepointSynthetic(t *testing.T) {
@@ -312,7 +308,7 @@ func TestBPFTracepointSynthetic(t *testing.T) {
 					calls = append(calls, c)
 				}
 			}
-			agree, posted, differ := runTP(t, s, calls, c.gap)
+			agree, posted, differ := runTP(t, s, calls)
 			t.Logf("%d calls agree, the programs posted %d of %d", agree, posted, agree+differ)
 			if posted == 0 || posted == agree+differ {
 				t.Errorf("%d of %d calls posted: the policy tells nothing apart", posted, agree+differ)

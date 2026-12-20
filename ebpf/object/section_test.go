@@ -108,7 +108,7 @@ func TestParseSection(t *testing.T) {
 			t.Errorf("%q: not known", sec)
 			continue
 		}
-		if got != (sectionInfo{typ: w.typ, attach: w.attach, attachTo: w.attachTo, sleepable: w.sleepable}) {
+		if got != sectionInfo(w) {
 			t.Errorf("%q: %+v, want %+v", sec, got, w)
 		}
 	}

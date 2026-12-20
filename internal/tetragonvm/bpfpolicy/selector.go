@@ -213,8 +213,8 @@ type HookArg struct {
 
 // Feature bits of FEATURE_MASK, which switch code of the programs on.
 const (
-	featMatchPIDs = 1 << iota
-	_
+	_ = 1 << iota
+	featMatchPIDs
 	featMatchNamespaces
 	featMatchCapabilities
 	featMatchNamespaceChanges
@@ -284,17 +284,28 @@ func (o *Hook) selector(w *buf, h *tracingpolicy.Hook, s *tracingpolicy.Selector
 	if len(s.Unsupported) > 0 {
 		return unsupported("%s", strings.Join(s.Unsupported, ", "))
 	}
-	if len(s.MatchPIDs) > 0 || len(s.MatchNamespaces) > 0 || len(s.MatchCapabilities) > 0 ||
-		len(s.MatchNamespaceChanges) > 0 || len(s.MatchCapabilityChanges) > 0 ||
-		len(s.MatchParentBinaries) > 0 || len(s.MatchReturnArgs) > 0 || len(s.MatchReturnActions) > 0 {
-		return unsupported("process filters other than matchBinaries")
+	if len(s.MatchParentBinaries) > 0 || len(s.MatchReturnArgs) > 0 || len(s.MatchReturnActions) > 0 {
+		return unsupported("matchParentBinaries and return filters")
 	}
 
 	// matchPIDs, matchNamespaces, matchCapabilities, matchNamespaceChanges,
-	// matchCapabilityChanges and matchStates: empty sections.
-	for range 6 {
-		w.close(w.skip())
+	// matchCapabilityChanges and matchStates.
+	if err := o.matchPIDs(w, s.MatchPIDs); err != nil {
+		return err
 	}
+	if err := o.matchNamespaces(w, s.MatchNamespaces); err != nil {
+		return err
+	}
+	if err := o.matchCapabilities(w, s.MatchCapabilities, featMatchCapabilities); err != nil {
+		return err
+	}
+	if err := o.matchNamespaceChanges(w, s.MatchNamespaceChanges); err != nil {
+		return err
+	}
+	if err := o.matchCapabilities(w, s.MatchCapabilityChanges, featMatchCapabilityChanges); err != nil {
+		return err
+	}
+	w.close(w.skip())
 
 	if err := o.matchBinaries(s, idx); err != nil {
 		return err
@@ -597,5 +608,168 @@ func (o *Hook) matchActions(w *buf, s *tracingpolicy.Selector) error {
 		}
 	}
 	w.close(start)
+	return nil
+}
+
+// Flags of a matchPIDs entry.
+const (
+	pidNamespacePID = 0x1
+	pidFollowForks  = 0x2
+)
+
+func (o *Hook) matchPIDs(w *buf, fs []tracingpolicy.PIDFilter) error {
+	sec := w.skip()
+	for _, f := range fs {
+		op, ok := operators[f.Operator]
+		if !ok || len(f.Values) > maxMatchValues {
+			return fmt.Errorf("matchPIDs operator %s with %d values", f.Operator, len(f.Values))
+		}
+		var flags uint32
+		if f.IsNamespacePID {
+			flags |= pidNamespacePID
+		}
+		if f.FollowForks {
+			flags |= pidFollowForks
+		}
+		w.u32(op)
+		w.u32(flags)
+		w.u32(uint32(len(f.Values)))
+		for _, v := range f.Values {
+			w.u32(v)
+		}
+		o.Features |= featMatchPIDs
+	}
+	w.close(sec)
+	return nil
+}
+
+// namespaceTypes are the namespace types of the filters, by lower case name,
+// with their number in the selector encoding. The namespaces of the
+// processes the model builds are those of the nsproxy of the task: the
+// others are not modelled.
+var namespaceTypes = map[string]uint32{
+	"uts": 0, "ipc": 1, "mnt": 2, "pidforchildren": 4, "net": 5,
+	"time": 6, "timeforchildren": 7, "cgroup": 8,
+}
+
+// NamespaceNames are the names of the namespaces of a process, in the order
+// of the selector encoding.
+var NamespaceNames = [...]string{"uts", "ipc", "mnt", "pid", "pid_for_children", "net", "time", "time_for_children", "cgroup", "user"}
+
+// HostNamespaces are the inode numbers of the initial namespaces of the
+// kernel the cases were recorded on, the ones "host_ns" stands for.
+var HostNamespaces = map[string]uint32{
+	"uts": 4026531838, "ipc": 4026531839, "mnt": 4026531841, "pid": 4026531836,
+	"pid_for_children": 4026531836, "net": 4026531840, "time": 4026531834,
+	"time_for_children": 4026531834, "cgroup": 4026531835, "user": 4026531837,
+}
+
+func (o *Hook) matchNamespaces(w *buf, fs []tracingpolicy.NamespaceFilter) error {
+	sec := w.skip()
+	for _, f := range fs {
+		name := strings.ToLower(f.Namespace)
+		ty, ok := namespaceTypes[name]
+		op, opOK := operators[f.Operator]
+		if !ok || !opOK || len(f.Values) > maxMatchValues {
+			return unsupported("matchNamespaces %s %s", f.Namespace, f.Operator)
+		}
+		w.u32(ty)
+		w.u32(op)
+		w.u32(uint32(len(f.Values)))
+		for _, v := range f.Values {
+			if v == "host_ns" {
+				w.u32(HostNamespaces[NamespaceNames[ty]])
+				continue
+			}
+			n, err := strconv.ParseUint(v, 10, 32)
+			if err != nil {
+				return fmt.Errorf("matchNamespaces value %q: %w", v, err)
+			}
+			w.u32(uint32(n))
+		}
+		o.Features |= featMatchNamespaces
+	}
+	w.close(sec)
+	return nil
+}
+
+func (o *Hook) matchNamespaceChanges(w *buf, fs []tracingpolicy.ChangesFilter) error {
+	if len(fs) > 1 {
+		return errors.New("only a single matchNamespaceChanges")
+	}
+	sec := w.skip()
+	for _, f := range fs {
+		op, ok := operators[f.Operator]
+		if !ok {
+			return fmt.Errorf("matchNamespaceChanges operator %s", f.Operator)
+		}
+		var mask uint32
+		for _, v := range f.Values {
+			ty, ok := namespaceTypes[strings.ToLower(v)]
+			if !ok {
+				return unsupported("matchNamespaceChanges %s", v)
+			}
+			mask |= 1 << ty
+		}
+		w.u32(op)
+		w.u32(mask)
+		o.Features |= featMatchNamespaceChanges
+	}
+	w.close(sec)
+	return nil
+}
+
+// capabilityNames are the capabilities by number.
+var capabilityNames = [...]string{
+	"CAP_CHOWN", "CAP_DAC_OVERRIDE", "CAP_DAC_READ_SEARCH", "CAP_FOWNER", "CAP_FSETID", "CAP_KILL",
+	"CAP_SETGID", "CAP_SETUID", "CAP_SETPCAP", "CAP_LINUX_IMMUTABLE", "CAP_NET_BIND_SERVICE",
+	"CAP_NET_BROADCAST", "CAP_NET_ADMIN", "CAP_NET_RAW", "CAP_IPC_LOCK", "CAP_IPC_OWNER",
+	"CAP_SYS_MODULE", "CAP_SYS_RAWIO", "CAP_SYS_CHROOT", "CAP_SYS_PTRACE", "CAP_SYS_PACCT",
+	"CAP_SYS_ADMIN", "CAP_SYS_BOOT", "CAP_SYS_NICE", "CAP_SYS_RESOURCE", "CAP_SYS_TIME",
+	"CAP_SYS_TTY_CONFIG", "CAP_MKNOD", "CAP_LEASE", "CAP_AUDIT_WRITE", "CAP_AUDIT_CONTROL",
+	"CAP_SETFCAP", "CAP_MAC_OVERRIDE", "CAP_MAC_ADMIN", "CAP_SYSLOG", "CAP_WAKE_ALARM",
+	"CAP_BLOCK_SUSPEND", "CAP_AUDIT_READ", "CAP_PERFMON", "CAP_BPF", "CAP_CHECKPOINT_RESTORE",
+}
+
+// CapabilityMask returns the bit mask of capability names such as
+// "CAP_SYS_ADMIN".
+func CapabilityMask(names []string) (uint64, error) {
+	var m uint64
+	for _, n := range names {
+		i := slices.Index(capabilityNames[:], strings.ToUpper(strings.TrimSpace(n)))
+		if i < 0 {
+			return 0, fmt.Errorf("unknown capability %q", n)
+		}
+		m |= 1 << i
+	}
+	return m, nil
+}
+
+// capabilityTypes are the numbers of the capability sets in the selector
+// encoding.
+var capabilityTypes = map[string]uint32{"permitted": 0, "effective": 1, "inheritable": 2}
+
+func (o *Hook) matchCapabilities(w *buf, fs []tracingpolicy.CapabilityFilter, feature uint32) error {
+	sec := w.skip()
+	for _, f := range fs {
+		ty, ok := capabilityTypes[strings.ToLower(f.Type)]
+		op, opOK := operators[f.Operator]
+		if !ok || !opOK {
+			return fmt.Errorf("capability filter of type %q and operator %s", f.Type, f.Operator)
+		}
+		if f.IsNamespaceCapability {
+			return unsupported("isNamespaceCapability")
+		}
+		mask, err := CapabilityMask(f.Values)
+		if err != nil {
+			return err
+		}
+		w.u32(ty)
+		w.u32(op)
+		w.u32(0)
+		w.b = binary.LittleEndian.AppendUint64(w.b, mask)
+		o.Features |= feature
+	}
+	w.close(sec)
 	return nil
 }

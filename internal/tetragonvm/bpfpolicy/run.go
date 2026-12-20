@@ -54,6 +54,7 @@ func (m *Machine) Run(c Call) (*Outcome, error) {
 	if err != nil {
 		return nil, err
 	}
+	defer func() { m.names = w.names }()
 	task := &ctx.Task{PID: c.Process.PID, TGID: c.Process.TGID, UID: c.Process.UID, Comm: c.Process.Comm}
 	obj, err := m.Kernel.Task(task)
 	if err != nil {
@@ -64,6 +65,22 @@ func (m *Machine) Run(c Call) (*Outcome, error) {
 		return nil, err
 	}
 	if err := obj.SetPtr("fs", fs); err != nil {
+		return nil, err
+	}
+	// The task's parent, which the filters that follow forks walk up from;
+	// its own parent is PID 1.
+	if p := c.Process; p.PPID > 1 && p.PPID != p.TGID {
+		parent, err := m.Kernel.Task(&ctx.Task{PID: p.PPID, TGID: p.PPID, Comm: "parent"})
+		if err != nil {
+			return nil, err
+		}
+		for _, f := range []string{"real_parent", "parent"} {
+			if err := obj.SetPtr(f, parent); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if err := m.setupTask(w, obj, c.Process); err != nil {
 		return nil, err
 	}
 	if err := m.execve(c.Process); err != nil {
@@ -112,7 +129,6 @@ func (m *Machine) Run(c Call) (*Outcome, error) {
 		}
 	}
 
-	defer func() { m.names = w.names }()
 	// The programs read the registers with bpf_probe_read_kernel through
 	// the context pointer, so the context has to be there in kernel memory
 	// as well, at the address the VM gives it.
@@ -188,33 +204,197 @@ func (m *Machine) override(c Call, regs *ctx.Regs, env *ctx.Env, out *Outcome) e
 // syscallRegs are the registers of the arguments of a system call on x86_64.
 var syscallRegs = [...]string{"di", "si", "dx", "r10", "r8", "r9"}
 
-// execve fills the execve map entry the exec sensor makes for the process.
-func (m *Machine) execve(p Process) error {
-	r, err := newRecord(m.Collection.BTF, "execve_map_value")
+// nsMembers are the namespaces of a task's nsproxy, by member, with the type
+// of the namespace and its name in NamespaceNames.
+var nsMembers = []struct{ member, typ, name string }{
+	{"uts_ns", "uts_namespace", "uts"},
+	{"ipc_ns", "ipc_namespace", "ipc"},
+	{"mnt_ns", "mnt_namespace", "mnt"},
+	{"pid_ns_for_children", "pid_namespace", "pid_for_children"},
+	{"net_ns", "net", "net"},
+	{"time_ns", "time_namespace", "time"},
+	{"time_ns_for_children", "time_namespace", "time_for_children"},
+	{"cgroup_ns", "cgroup_namespace", "cgroup"},
+}
+
+// namespaces are the inode numbers of the namespaces of p by name: the
+// initial ones, replaced by those of the process.
+func namespaces(p Process, exec bool) map[string]uint32 {
+	set := p.Namespaces
+	if exec && p.ExecNamespaces != nil {
+		set = p.ExecNamespaces
+	}
+	out := map[string]uint32{}
+	for _, name := range NamespaceNames {
+		out[name] = HostNamespaces[name]
+		if v, ok := set[name]; ok {
+			out[name] = v
+		}
+	}
+	return out
+}
+
+// setupTask gives the task the namespaces and the capabilities of p, which
+// the filters read through the task: its nsproxy and its credentials.
+func (m *Machine) setupTask(w *world, task *ctx.Object, p Process) error {
+	ns, err := w.k.Alloc("nsproxy")
 	if err != nil {
 		return err
 	}
-	for path, v := range map[string]uint64{
-		"key.pid":         uint64(p.TGID),
-		"key.ktime":       1,
-		"bin.path_length": uint64(len(p.Binary)),
-	} {
-		if err := r.set(path, v); err != nil {
+	inums := namespaces(p, false)
+	for _, nm := range nsMembers {
+		o, err := w.k.Alloc(nm.typ)
+		if err != nil {
+			return err
+		}
+		if err := o.Set("ns.inum", uint64(inums[nm.name])); err != nil {
+			return err
+		}
+		if err := ns.SetPtr(nm.member, o); err != nil {
 			return err
 		}
 	}
-	if err := r.obj.SetString("bin.path", p.Binary); err != nil {
+	if err := task.SetPtr("nsproxy", ns); err != nil {
 		return err
 	}
-	b, err := r.bytes()
+	// The PID namespace of the task itself is that of its struct pid, the
+	// user namespace that of its address space.
+	pidns, err := w.k.Alloc("pid_namespace")
 	if err != nil {
 		return err
 	}
+	if err := pidns.Set("ns.inum", uint64(inums["pid"])); err != nil {
+		return err
+	}
+	pid, err := w.k.Alloc("pid")
+	if err != nil {
+		return err
+	}
+	// struct pid ends in a flexible array of struct upid, which an object
+	// has no room for: build the struct with one entry in plain memory.
+	off, err := pid.Offset("numbers")
+	if err != nil {
+		return err
+	}
+	raw := make([]byte, off+16)
+	binary.LittleEndian.PutUint64(raw[off+8:], pidns.Addr())
+	pidAddr, err := w.bytes(raw)
+	if err != nil {
+		return err
+	}
+	if err := task.Set("thread_pid", pidAddr); err != nil {
+		return err
+	}
+	userns, err := w.k.Alloc("user_namespace")
+	if err != nil {
+		return err
+	}
+	if err := userns.Set("ns.inum", uint64(inums["user"])); err != nil {
+		return err
+	}
+	mm, err := w.k.Alloc("mm_struct")
+	if err != nil {
+		return err
+	}
+	if err := mm.SetPtr("user_ns", userns); err != nil {
+		return err
+	}
+	if err := task.SetPtr("mm", mm); err != nil {
+		return err
+	}
+
+	cred, err := w.k.Alloc("cred")
+	if err != nil {
+		return err
+	}
+	for _, f := range []struct {
+		path string
+		v    uint64
+	}{
+		{"uid.val", uint64(p.UID)}, {"euid.val", uint64(p.UID)}, {"suid.val", uint64(p.UID)}, {"fsuid.val", uint64(p.UID)},
+		{"cap_permitted.val", p.Caps.Permitted}, {"cap_effective.val", p.Caps.Effective}, {"cap_inheritable.val", p.Caps.Inheritable},
+	} {
+		if err := cred.Set(f.path, f.v); err != nil {
+			return err
+		}
+	}
+	if err := cred.SetPtr("user_ns", userns); err != nil {
+		return err
+	}
+	for _, f := range []string{"cred", "real_cred"} {
+		if err := task.SetPtr(f, cred); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// execve fills the execve map with the entry the exec sensor makes for the
+// process, and for its parent and PID 1, which the filters that follow forks
+// walk through.
+func (m *Machine) execve(p Process) error {
 	mp := m.Map("execve_map")
 	for _, k := range mp.(interface{ Keys() [][]byte }).Keys() {
 		_ = mp.Delete(k)
 	}
-	return m.update("execve_map", binary.LittleEndian.AppendUint32(nil, p.TGID), b)
+	entry := func(pid, ppid uint32, bin string, p Process) error {
+		r, err := newRecord(m.Collection.BTF, "execve_map_value")
+		if err != nil {
+			return err
+		}
+		for path, v := range map[string]uint64{
+			"key.pid":         uint64(pid),
+			"key.ktime":       1,
+			"pkey.pid":        uint64(ppid),
+			"pkey.ktime":      1,
+			"nspid":           uint64(p.NSPID),
+			"bin.path_length": uint64(len(bin)),
+		} {
+			if err := r.set(path, v); err != nil {
+				return err
+			}
+		}
+		if err := r.obj.SetString("bin.path", bin); err != nil {
+			return err
+		}
+		// The namespaces and capabilities recorded at exec.
+		inums := namespaces(p, true)
+		for i, name := range NamespaceNames {
+			if err := r.set(fmt.Sprintf("ns.inum[%d]", i), uint64(inums[name])); err != nil {
+				return err
+			}
+		}
+		caps := p.Caps
+		if p.ExecCaps != nil {
+			caps = *p.ExecCaps
+		}
+		for path, v := range map[string]uint64{
+			"caps.permitted": caps.Permitted, "caps.effective": caps.Effective, "caps.inheritable": caps.Inheritable,
+		} {
+			if err := r.set(path, v); err != nil {
+				return err
+			}
+		}
+		b, err := r.bytes()
+		if err != nil {
+			return err
+		}
+		return m.update("execve_map", binary.LittleEndian.AppendUint32(nil, pid), b)
+	}
+	if err := entry(p.TGID, p.PPID, p.Binary, p); err != nil {
+		return err
+	}
+	// An exec of a process that has run another program before has its own
+	// earlier exec as its parent; it keeps the entry of the process.
+	if p.PPID != 0 && p.PPID != p.TGID {
+		if err := entry(p.PPID, 1, "/parent", Process{}); err != nil {
+			return err
+		}
+	}
+	if p.TGID != 1 && p.PPID != 1 && p.PPID != p.TGID {
+		return entry(1, 0, "/sbin/init", Process{})
+	}
+	return nil
 }
 
 // decode reads the fields of a generic kprobe event that the comparison

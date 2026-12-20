@@ -83,6 +83,9 @@ func NewMachine(path string, target *btf.Spec) (*Machine, error) {
 	//
 	// Gap in ebpf/object (NewMaps builds the slot VMs without the caller's
 	// options): drop the rebuild once the object offers WithVMOptions here.
+	// The sensor sizes the execve map when it loads the object; a run needs
+	// the entries of the process and of its ancestors.
+	c.Maps[m.byName["execve_map"]].MaxEntries = 16
 	ms, mapsErr := c.NewMaps()
 	for i, x := range ms {
 		if x == nil {

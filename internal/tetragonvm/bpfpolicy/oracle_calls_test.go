@@ -126,11 +126,22 @@ func callsOf(t *testing.T, dir string, pol *tracingpolicy.Policy, set *tracingpo
 		t.Fatal(err)
 	}
 	for _, s := range o.Steps {
+		args := s.Argv[1:]
+		if len(args) > 2 && args[0] == "unshare" {
+			// The calls are those of the subcommand after the types.
+			args = args[2:]
+		}
+		if len(args) > 2 && args[0] == "exec" {
+			// The helper runs itself again with the arguments after the
+			// binary; that exec is the process the calls belong to.
+			args = args[2:]
+		}
 		var proc *tracingpolicy.Process
 		for _, id := range slices.Sorted(maps.Keys(set.Processes)) {
 			// The driver forks before it execs the helper, so the pid
 			// can have two processes; the helper is the one wanted.
-			if p := set.Processes[id]; int(p.PID) == s.PID && (proc == nil || path.Base(p.Binary) == "tvw") {
+			p := set.Processes[id]
+			if int(p.PID) == s.PID && path.Base(p.Binary) == "tvw" && (proc == nil || p.Arguments == strings.Join(args, " ")) {
 				proc = p
 			}
 		}
@@ -141,13 +152,43 @@ func callsOf(t *testing.T, dir string, pol *tracingpolicy.Policy, set *tracingpo
 		if r := s.Result; r != nil {
 			errno = r.Errno
 		}
-		for _, sc := range stepCalls(s.Argv[1:], errno) {
+		for _, sc := range stepCalls(args, errno) {
 			sc.where = "step " + s.Name
 			sc.proc = *proc
+			sc.parent = set.Processes[proc.ParentExecID]
 			add(sc)
 		}
 	}
+	for i := range out {
+		out[i].proc = unshared(out[i].proc)
+	}
 	return out
+}
+
+// unshared is p as the hook sees it when its helper ran "unshare TYPES op
+// ...": the export shows the namespaces of the exec, but the helper has
+// unshared the named ones before it makes its calls.
+func unshared(p tracingpolicy.Process) tracingpolicy.Process {
+	f := strings.Fields(p.Arguments)
+	if !p.StateAtExec || len(f) < 2 || f[0] != "unshare" {
+		return p
+	}
+	ns := map[string]tracingpolicy.Namespace{}
+	for k, v := range p.Namespaces {
+		ns[k] = v
+	}
+	for i, name := range strings.Split(f[1], "|") {
+		name = strings.ToLower(name)
+		// unshare(CLONE_NEWPID) and unshare(CLONE_NEWTIME) leave the
+		// caller in its namespace; the one its children get changes.
+		if name == "pid" || name == "time" {
+			name += "_for_children"
+		}
+		ns[name] = tracingpolicy.Namespace{Inum: 4026539000 + uint32(i), IsHost: false} //nolint:gosec // small.
+	}
+	p.Namespaces = ns
+	p.StateAtExec = false
+	return p
 }
 
 // stepCalls are the kernel functions that the helper subcommand args reaches.
@@ -176,6 +217,19 @@ func stepCalls(args []string, errno int) []scenarioCall {
 	case "unlink":
 		if len(a) == 1 {
 			out = append(out, sys("unlink", str(a[0])))
+		}
+	case "symlink":
+		if len(a) == 2 {
+			out = append(out, sys("symlinkat", str(a[0]), num(atFDCWD), str(a[1])))
+		}
+	case "link":
+		if len(a) == 2 {
+			out = append(out, sys("linkat", num(atFDCWD), str(a[0]), num(atFDCWD), str(a[1]), num(0)))
+		}
+	case "dup":
+		if len(a) == 1 {
+			fd, _ := strconv.ParseInt(a[0], 10, 32)
+			out = append(out, sys("dup", num(fd)))
 		}
 	case "open":
 		if len(a) >= 2 && strings.HasPrefix(a[0], "/") {

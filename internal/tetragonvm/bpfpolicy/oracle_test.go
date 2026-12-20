@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -61,14 +62,14 @@ var oracleCases = []struct {
 	{name: "matchbinaries-notin", skip: "TODO", unsupported: false},
 	{name: "matchbinaries-postfix", skip: "TODO", unsupported: false},
 	{name: "matchbinaries-prefix", skip: "TODO", unsupported: false},
-	{name: "matchcapabilities", skip: "TODO", unsupported: false},
-	{name: "matchcapabilitychanges", skip: "TODO", unsupported: false},
+	{name: "matchcapabilities"},
+	{name: "matchcapabilitychanges"},
 	{name: "matchcapabilitychanges-reset", skip: "TODO", unsupported: false},
-	{name: "matchnamespacechanges", skip: "TODO", unsupported: false},
+	{name: "matchnamespacechanges"},
 	{name: "matchnamespacechanges-reset", skip: "TODO", unsupported: false},
-	{name: "matchnamespaces", skip: "TODO", unsupported: false},
-	{name: "matchpids", skip: "TODO", unsupported: false},
-	{name: "matchpids-followforks", skip: "TODO", unsupported: false},
+	{name: "matchnamespaces"},
+	{name: "matchpids"},
+	{name: "matchpids-followforks"},
 	{name: "monitor-mode"},
 	{name: "no-selectors-posts-all", skip: "TODO", unsupported: false},
 	{name: "nopost"},
@@ -188,12 +189,14 @@ func oracleCase(t *testing.T, dir string) (agree, posted int) {
 			t.Fatalf("hook %d: %v", i, err)
 		}
 	}
-	// Every hook has its own maps, as the agent makes them when it runs
-	// without kprobe multi.
-	if !agentArg(t, dir, "--disable-kprobe-multi") {
-		t.Fatal("the case runs with kprobe multi, which has maps shared by the hooks")
+	// Every hook has its own maps when the agent runs without kprobe multi.
+	// With it, the hooks share the matchBinaries of a selector, which the
+	// machines of the hooks do not; that only works while the hooks agree.
+	multi := !agentArg(t, dir, "--disable-kprobe-multi")
+	if multi && !sameBinaries(hooks) {
+		t.Fatal("the case runs with kprobe multi and its hooks differ in matchBinaries, which they share there")
 	}
-	ev, err := tracingpolicy.NewEvaluatorOptions(pol, tracingpolicy.EvalOptions{NoKprobeMulti: true})
+	ev, err := tracingpolicy.NewEvaluatorOptions(pol, tracingpolicy.EvalOptions{NoKprobeMulti: !multi})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,6 +208,16 @@ func oracleCase(t *testing.T, dir string) (agree, posted int) {
 	defer func() { _ = f.Close() }()
 	set, err := tracingpolicy.ReadExport(f, "export.json")
 	if err != nil {
+		t.Fatal(err)
+	}
+	// The export shows a process as it was at exec; the helper's report of
+	// its state at the hook is next to it.
+	if cf, err := os.Open(filepath.Join(dir, "current.jsonl")); err == nil {
+		defer func() { _ = cf.Close() }()
+		if err := set.ApplyCurrent(cf, "current.jsonl"); err != nil {
+			t.Fatal(err)
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
 		t.Fatal(err)
 	}
 
@@ -381,6 +394,19 @@ func callOf(h *tracingpolicy.Hook, c scenarioCall) Call {
 		Process: Process{PID: p.PID, TGID: p.PID, UID: p.UID, Binary: p.Binary, Comm: commOf(p.Binary)},
 		Syscall: h.Syscall,
 	}
+	if c.parent != nil {
+		out.Process.PPID = c.parent.PID
+	}
+	out.Process.NSPID = p.NSPID
+	out.Process.Namespaces = inums(p.Namespaces)
+	out.Process.ExecNamespaces = inums(p.ExecNamespaces)
+	if p.CapsKnown {
+		out.Process.Caps = capsOf(p.Caps)
+	}
+	if p.ExecCaps != nil {
+		x := capsOf(*p.ExecCaps)
+		out.Process.ExecCaps = &x
+	}
 	for _, r := range c.args {
 		switch r.kind {
 		case rawStr:
@@ -457,4 +483,47 @@ func checkArgs(h *tracingpolicy.Hook, c scenarioCall, b []byte) error {
 		}
 	}
 	return nil
+}
+
+// inums are the inode numbers of namespaces.
+func inums(ns map[string]tracingpolicy.Namespace) map[string]uint32 {
+	if ns == nil {
+		return nil
+	}
+	out := map[string]uint32{}
+	for k, v := range ns {
+		out[k] = v.Inum
+	}
+	return out
+}
+
+func capsOf(c tracingpolicy.Capabilities) Capabilities {
+	mask := func(names []string) uint64 {
+		m, err := CapabilityMask(names)
+		if err != nil {
+			panic(err)
+		}
+		return m
+	}
+	return Capabilities{Permitted: mask(c.Permitted), Effective: mask(c.Effective), Inheritable: mask(c.Inheritable)}
+}
+
+// sameBinaries reports whether the selectors of the same position in every
+// hook have the same matchBinaries.
+func sameBinaries(hooks []*tracingpolicy.Hook) bool {
+	key := func(s *tracingpolicy.Selector) string {
+		var k string
+		for _, b := range append(slices.Clone(s.MatchBinaries), s.MatchParentBinaries...) {
+			k += fmt.Sprintf("%s %q %v;", b.Operator, b.Values, b.FollowChildren)
+		}
+		return k
+	}
+	for _, h := range hooks {
+		for i, s := range h.Selectors {
+			if i < len(hooks[0].Selectors) && key(s) != key(hooks[0].Selectors[i]) {
+				return false
+			}
+		}
+	}
+	return true
 }

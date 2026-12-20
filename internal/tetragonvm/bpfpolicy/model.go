@@ -25,6 +25,34 @@ type Process struct {
 
 	// Comm is the command name, Binary the path of the executable.
 	Binary, Comm string
+
+	// NSPID is the process ID inside the PID namespace of the process, which
+	// the execve map holds; 0 for none.
+	NSPID uint32
+
+	// PPID is the process ID of the parent, 0 when it is not known. The
+	// execve map holds the parent and the processes above it, up to PID 1,
+	// for the filters that follow forks.
+	PPID uint32
+
+	// Namespaces are the inode numbers of the namespaces of the task when
+	// the function is called, by name (see NamespaceNames); the ones left
+	// out are the initial namespaces. ExecNamespaces are those the exec
+	// sensor recorded, which matchNamespaceChanges compares them with; nil
+	// means the same.
+	Namespaces, ExecNamespaces map[string]uint32
+
+	// Caps are the capability sets of the task, ExecCaps those recorded at
+	// exec, which matchCapabilityChanges compares them with; nil means the
+	// same.
+	Caps     Capabilities
+	ExecCaps *Capabilities
+}
+
+// Capabilities are the capability sets of a task as bit masks, bit n for
+// capability n.
+type Capabilities struct {
+	Permitted, Effective, Inheritable uint64
 }
 
 // File is a struct file the program reads: its path and mode.

@@ -64,9 +64,15 @@ var helperSet = sync.OnceValue(func() *ebpf.HelperSet {
 // structure runs the structural checks of package ebpf on p, with the
 // instructions that the later walk models in place of the ones the checks
 // reject.
-func structure(p *Program, c *config) error {
+//
+// The kernel rejects a malformed ALU, load or store instruction (a write to
+// r10, say) only when the walk reaches it, so a program that keeps one in
+// code that no path can reach loads. structure replaces each such
+// instruction by a harmless one of the same size and returns the errors by
+// slot, for the walk to raise when it gets there.
+func structure(p *Program, c *config) (map[int]*Error, error) {
 	if err := checkMapCompat(p, c); err != nil {
-		return err
+		return nil, err
 	}
 	insns := slices.Clone(p.Instructions)
 	for i, in := range insns {
@@ -81,41 +87,67 @@ func structure(p *Program, c *config) error {
 	if c.features != nil {
 		opts = append(opts, ebpf.WithFeatures(c.features))
 	}
-	err := ebpf.Verify(insns, opts...)
-	if err == nil {
-		return nil
-	}
-	e := &Error{Insn: -1, Kind: KindStructure, Msg: err.Error()}
-	var ie *bpf.InstructionError
-	if errors.As(err, &ie) {
-		e.Insn = ie.PC
-		e.Msg = ie.Err.Error()
-	}
-	var call *ebpf.Instruction
-	if e.Insn >= 0 {
-		slot := 0
-		for i := range p.Instructions {
-			if slot == e.Insn {
-				call = &p.Instructions[i]
-				break
+	var deferred map[int]*Error
+	for {
+		err := ebpf.Verify(insns, opts...)
+		if err == nil {
+			return deferred, nil
+		}
+		e := &Error{Insn: -1, Kind: KindStructure, Msg: err.Error()}
+		var ie *bpf.InstructionError
+		if errors.As(err, &ie) {
+			e.Insn = ie.PC
+			e.Msg = ie.Err.Error()
+		}
+		var call *ebpf.Instruction
+		idx := -1
+		if e.Insn >= 0 {
+			slot := 0
+			for i := range p.Instructions {
+				if slot == e.Insn {
+					call, idx = &p.Instructions[i], i
+					break
+				}
+				slot += p.Instructions[i].Slots()
 			}
-			slot += p.Instructions[i].Slots()
 		}
+		if idx >= 0 && errors.Is(err, bpf.ErrInvalidInstruction) && !errors.Is(err, ebpf.ErrUnsupportedByKernel) && walkTimeCheck(call) {
+			if deferred == nil {
+				deferred = map[int]*Error{}
+			}
+			deferred[e.Insn] = e
+			if call.Slots() == 2 {
+				insns[idx] = ebpf.LdImm64(ebpf.R0, 0)
+			} else {
+				insns[idx] = ebpf.Mov64Imm(ebpf.R0, 0)
+			}
+			continue
+		}
+		isHelper := call != nil && call.Op == ebpf.OpCall && call.Src == ebpf.CallHelper
+		switch {
+		case errors.Is(err, ebpf.ErrUnsupportedByKernel):
+			e.Kind = KindUnsupported
+			if isHelper {
+				e.Msg = fmt.Sprintf("invalid func %s", helperLabel(call.Imm))
+			}
+		case errors.Is(err, bpf.ErrUnknownHelper):
+			e.Kind = KindHelper
+			if isHelper {
+				e.Msg = fmt.Sprintf("invalid func %s", helperLabel(call.Imm))
+			}
+		}
+		return nil, e
 	}
-	isHelper := call != nil && call.Op == ebpf.OpCall && call.Src == ebpf.CallHelper
-	switch {
-	case errors.Is(err, ebpf.ErrUnsupportedByKernel):
-		e.Kind = KindUnsupported
-		if isHelper {
-			e.Msg = fmt.Sprintf("invalid func %s", helperLabel(call.Imm))
-		}
-	case errors.Is(err, bpf.ErrUnknownHelper):
-		e.Kind = KindHelper
-		if isHelper {
-			e.Msg = fmt.Sprintf("invalid func %s", helperLabel(call.Imm))
-		}
+}
+
+// walkTimeCheck reports whether the kernel checks the operands of in when
+// the walk reaches it: every instruction that is not a jump or a call.
+func walkTimeCheck(in *ebpf.Instruction) bool {
+	switch in.Op.Class() {
+	case ebpf.ClassALU, ebpf.ClassALU64, ebpf.ClassLD, ebpf.ClassLDX, ebpf.ClassST, ebpf.ClassSTX:
+		return !isFuncLoad(in)
 	}
-	return e
+	return false
 }
 
 // helperLabel is the kernel's "name#id" for a helper.

@@ -87,6 +87,10 @@ type walker struct {
 	// grows with the number of stored states.
 	compares int
 
+	// deferred holds the rejections of instructions that the kernel
+	// reports only when a path reaches them, by slot.
+	deferred map[int]*Error
+
 	// depth is the deepest stack use seen in each subprogram, calls the
 	// calls seen from each.
 	depth []int
@@ -121,7 +125,8 @@ func (w *walker) noteCall(from, to, pc int) {
 
 // verify is the path walk.
 func verify(p *Program, c *config) (*Result, error) {
-	if err := structure(p, c); err != nil {
+	deferred, err := structure(p, c)
+	if err != nil {
 		return nil, p.annotate(err)
 	}
 	lim := c.limits()
@@ -130,7 +135,7 @@ func verify(p *Program, c *config) (*Result, error) {
 		return nil, p.annotate(err)
 	}
 	w := &walker{
-		p: p, c: c, g: g, lim: lim, log: c.log,
+		p: p, c: c, g: g, lim: lim, log: c.log, deferred: deferred,
 		states: make([][]*stored, g.n),
 		depth:  make([]int, len(g.starts)),
 		calls:  make([][]callEdge, len(g.starts)),
@@ -145,6 +150,12 @@ func verify(p *Program, c *config) (*Result, error) {
 	}
 	if err := w.checkStackDepth(); err != nil {
 		return nil, p.annotate(err)
+	}
+	if len(deferred) > 0 {
+		// No path reached the malformed instruction. Whether the kernel's
+		// bounds tracking of that release proves the code dead the way
+		// this walk does is not known, so the verdict is left open.
+		return nil, notImpl("a malformed instruction sits in code that no path reaches")
 	}
 	return &Result{
 		Processed:  w.processed,
@@ -411,6 +422,9 @@ func regIdentical(a, b *regState, ids, back map[uint32]uint32) bool {
 // state of the branch not taken by st. done reports the end of the path.
 func (w *walker) step(st *verifierState, pc int) (alt *verifierState, done bool, err error) {
 	in := w.g.at[pc]
+	if e := w.deferred[pc]; e != nil {
+		return nil, false, e
+	}
 	st.cur().Stack.opts = w.stackOpts()
 	if in.Op.Class() == ebpf.ClassSTX && in.Op.Mode() == ebpf.ModeMEM {
 		w.assignSpillID(st, in)

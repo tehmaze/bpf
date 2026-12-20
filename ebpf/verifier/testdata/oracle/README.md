@@ -1,0 +1,63 @@
+# Verifier oracle table
+
+What the Linux verifier said about two program corpora on the 13 pinned
+kernels (4.19 to 7.3). The table lets tests compare `ebpf/verifier` with the
+kernel without booting a VM.
+
+- `verdicts.tsv` has one line per case and one column per kernel, in the order
+  of `internal/vmrun/kernels.txt`. The header line starts with `#` and names
+  each kernel by its full release. The first two columns are the suite and the
+  case. A cell is one of:
+  - `A`: the kernel loaded the program.
+  - `R:<kind>`: the kernel rejected it. The kind is a slug of the verifier's
+    message with the instruction index, register names, numbers and quoted
+    text removed, cut to six words.
+  - `I:<reason>`: the result says nothing about the verifier, for example
+    `needs-attach-target`, `map-create-failed`, `prog-type-unsupported`,
+    `btf-unsupported`, `kernel-crash` or `skip:<why the corpus loader did not
+    make a case of it>`.
+  - `-`: no record for this kernel.
+- `messages.tsv` has the suite, the case, the kernel series and the message
+  of each rejection, as the loadcheck record kept it: the last error line that
+  `loadcheck.ParseLog` found in the verifier log. Newer kernels print some
+  messages over several lines, so on those the line can be the end of the
+  message ("arithmetic, helper calls, or other operations that can invalidate
+  it."), and the same rejection gets a different kind than on an older kernel.
+
+There are two suites:
+
+- `selftests`: the programs of the kernel's own verifier selftests, built from
+  Linux v7.3 (commit c03c1a14507dfaf8b856c2608f9ac216021fc222) with clang
+  19.1.7, as recorded in `build/selftests/BUILD.txt` and `SOURCES.txt` by
+  `make corpus`. The case is `file:function`. Only kernel log messages and
+  verdicts are kept here; the selftest sources and objects are GPL-2.0 and
+  stay out of the repository.
+- `verifier-clang`: the little-endian fixtures of `ebpf/testdata/clang`,
+  loaded as the program type of their section (`socket` as a socket filter,
+  `tc` as sched_cls, `text` as a socket filter). They are freestanding
+  functions without a context argument and with unrelocated calls, so every
+  kernel rejects every one of them. The messages still show which check
+  fires first.
+
+## How it was made
+
+`TestSelftestCorpus` and `TestVerifierClangFixtures` in package `loadcheck`
+ran once in the qemu guests of `bpf-loadcheck` (one disposable VM per kernel,
+KVM, 20 minute limit each) on an amd64 Linux machine with KVM, on 2026-12-20:
+
+    make loadcheck-matrix LOADCHECK_DOCKER=1 \
+        LOADCHECK_ARGS='-test.v -test.run "TestSelftestCorpus|TestVerifierClangFixtures"' \
+        LOADCHECK_RUN='docker run --rm --device /dev/kvm ... build/bpf-loadcheck-linux run -cache /cache' \
+        LOADCHECK_FLAGS='<the Makefile flags> -data build/selftests -data ebpf/testdata/clang'
+
+Programs known to crash a release (`knownCrashes` in the test) are not
+loaded there and show as `I:kernel-crash`. No guest crashed or timed out.
+
+## Regenerating
+
+After a sweep, with the `<series>.jsonl` files in a directory:
+
+    go run ./ebpf/verifier/internal/oraclegen -results build/loadcheck
+
+The command rewrites both files and prints the accepted, rejected,
+inconclusive and missing counts of each suite and kernel.

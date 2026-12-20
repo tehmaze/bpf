@@ -116,9 +116,9 @@ func init() {
 //	 4 bpf_probe_read          0, or -EFAULT with dst zeroed
 //	45 bpf_probe_read_str      length including the NUL, or -EFAULT
 //	112 bpf_probe_read_user    as 4, from Env.User only (Linux 5.5)
-//	113 bpf_probe_read_kernel  as 4, from Env.Kernel only (5.5)
+//	113 bpf_probe_read_kernel  as 4, from the VM's memory, then Env.Kernel (5.5)
 //	114 bpf_probe_read_user_str    as 45, from Env.User (5.5)
-//	115 bpf_probe_read_kernel_str  as 45, from Env.Kernel (5.5)
+//	115 bpf_probe_read_kernel_str  as 45, from the VM's memory, then Env.Kernel (5.5)
 //	148 bpf_copy_from_user     as 112, for sleepable programs (5.10)
 //
 // A size of 0 reads nothing and returns 0 for all of them. The _str helpers
@@ -128,6 +128,19 @@ func init() {
 // compat helpers of Linux 5.5 and later: on the split address spaces of
 // x86_64 and arm64 they read kernel or user memory by the address, which
 // here means kernel memory first and, if that faults, user memory.
+//
+// In the kernel the program's own stack, map values and context are kernel
+// memory, so 4, 45, 113 and 115 first resolve the address in the VM's
+// regions: the stack, map values, the packet and the context, and only then
+// in Env.Kernel. A string that runs to the end of a VM region is cut there.
+// The context is read as raw bytes through [ctx.Context.Load], without the
+// verifier's access rules, over the first Size bytes of a Direct layout
+// (pt_regs, tracepoint records, raw tracepoint arguments; the Floor that
+// keeps programs off a tracepoint's common header does not apply to raw
+// memory); a context with another layout, or a range past Size, faults. The
+// user-side helpers 112, 114 and copy_from_user never see the VM's regions:
+// on x86_64 and arm64 they are kernel addresses, which probe_read_user
+// refuses with -EFAULT.
 // copy_from_user is only available to sleepable programs; the interpreter
 // leaves that check to the verifier.
 //
@@ -205,13 +218,13 @@ func registerTraceHelpers(h *HelperSet, cfg *helperConfig) {
 		return 0, nil
 	})
 
-	h.Register(HelperProbeRead, func(c *Call) (uint64, error) { return probeRead(c, compatMem) })
-	h.Register(HelperProbeReadStr, func(c *Call) (uint64, error) { return probeReadStr(c, compatMem) })
-	h.Register(HelperProbeReadUser, func(c *Call) (uint64, error) { return probeRead(c, userMem) })
-	h.Register(HelperProbeReadKernel, func(c *Call) (uint64, error) { return probeRead(c, kernelMem) })
-	h.Register(HelperProbeReadUserStr, func(c *Call) (uint64, error) { return probeReadStr(c, userMem) })
-	h.Register(HelperProbeReadKernelStr, func(c *Call) (uint64, error) { return probeReadStr(c, kernelMem) })
-	h.Register(HelperCopyFromUser, func(c *Call) (uint64, error) { return probeRead(c, userMem) })
+	h.Register(HelperProbeRead, func(c *Call) (uint64, error) { return probeRead(c, true, compatMem) })
+	h.Register(HelperProbeReadStr, func(c *Call) (uint64, error) { return probeReadStr(c, true, compatMem) })
+	h.Register(HelperProbeReadUser, func(c *Call) (uint64, error) { return probeRead(c, false, userMem) })
+	h.Register(HelperProbeReadKernel, func(c *Call) (uint64, error) { return probeRead(c, true, kernelMem) })
+	h.Register(HelperProbeReadUserStr, func(c *Call) (uint64, error) { return probeReadStr(c, false, userMem) })
+	h.Register(HelperProbeReadKernelStr, func(c *Call) (uint64, error) { return probeReadStr(c, true, kernelMem) })
+	h.Register(HelperCopyFromUser, func(c *Call) (uint64, error) { return probeRead(c, false, userMem) })
 
 	h.Register(HelperSendSignal, func(c *Call) (uint64, error) { return sendSignal(c, ctx.ActionSendSignal) })
 	h.Register(HelperSendSignalThread, func(c *Call) (uint64, error) { return sendSignal(c, ctx.ActionSendSignalThread) })
@@ -226,8 +239,9 @@ func kernelMem(e *ctx.Env) []*ctx.Memory { return []*ctx.Memory{e.Kernel} }
 func compatMem(e *ctx.Env) []*ctx.Memory { return []*ctx.Memory{e.Kernel, e.User} }
 
 // probeRead implements bpf_probe_read and its _user, _kernel and
-// copy_from_user relatives: r1 destination, r2 size, r3 source address.
-func probeRead(c *Call, spaces memSpaces) (uint64, error) {
+// copy_from_user relatives: r1 destination, r2 size, r3 source address. With
+// vm set the address is looked up in the VM's own regions before the spaces.
+func probeRead(c *Call, vm bool, spaces memSpaces) (uint64, error) {
 	size := uint64(uint32(c.R2))
 	if size == 0 {
 		return 0, nil
@@ -235,6 +249,9 @@ func probeRead(c *Call, spaces memSpaces) (uint64, error) {
 	dst, err := c.WritableBytes(c.R1, size)
 	if err != nil {
 		return 0, err
+	}
+	if vm && c.readVM(dst, c.R3) {
+		return 0, nil
 	}
 	for _, m := range spaces(c.Env()) {
 		if m.Read(dst, c.R3) == nil {
@@ -246,7 +263,7 @@ func probeRead(c *Call, spaces memSpaces) (uint64, error) {
 }
 
 // probeReadStr implements the _str variants of probeRead.
-func probeReadStr(c *Call, spaces memSpaces) (uint64, error) {
+func probeReadStr(c *Call, vm bool, spaces memSpaces) (uint64, error) {
 	size := uint64(uint32(c.R2))
 	if size == 0 {
 		return 0, nil
@@ -255,6 +272,11 @@ func probeReadStr(c *Call, spaces memSpaces) (uint64, error) {
 	if err != nil {
 		return 0, err
 	}
+	if vm {
+		if n, ok := c.readVMString(dst, c.R3); ok {
+			return uint64(n), nil
+		}
+	}
 	for _, m := range spaces(c.Env()) {
 		if n, err := m.ReadString(dst, c.R3); err == nil {
 			return uint64(n), nil
@@ -262,6 +284,96 @@ func probeReadStr(c *Call, spaces memSpaces) (uint64, error) {
 	}
 	clear(dst)
 	return negErrno(eFAULT), nil
+}
+
+// readVM copies len(dst) bytes at addr out of the VM's regions or, for the
+// context region of a typed run, out of the context. It reports false, with
+// dst untouched, when the range is not in one.
+func (c *Call) readVM(dst []byte, addr uint64) bool {
+	m := c.m
+	if addr>>32 == regionCtx && m.ctx != nil {
+		return m.ctxRead(dst, uint32(addr))
+	}
+	b := m.slice(addr, uint64(len(dst)), false)
+	if b == nil {
+		return false
+	}
+	copy(dst, b)
+	return true
+}
+
+// readVMString is readVM for the _str helpers: it copies at most len(dst)-1
+// bytes up to a NUL and returns the count including the NUL. A string that
+// reaches the end of its region is cut there.
+func (c *Call) readVMString(dst []byte, addr uint64) (int, bool) {
+	m := c.m
+	room := len(dst) - 1
+	if addr>>32 == regionCtx && m.ctx != nil {
+		var one [1]byte
+		n := 0
+		for ; n < room; n++ {
+			if !m.ctxRead(one[:], uint32(addr)+uint32(n)) {
+				if n == 0 {
+					return 0, false
+				}
+				break
+			}
+			if one[0] == 0 {
+				break
+			}
+			dst[n] = one[0]
+		}
+		dst[n] = 0
+		return n + 1, true
+	}
+	id := addr >> 32
+	if id == 0 || id >= uint64(len(m.regions)) {
+		return 0, false
+	}
+	buf := m.regions[id].buf
+	off := uint64(uint32(addr))
+	if off >= uint64(len(buf)) {
+		return 0, false
+	}
+	buf = buf[off:]
+	n := 0
+	for n < room && n < len(buf) && buf[n] != 0 {
+		dst[n] = buf[n]
+		n++
+	}
+	dst[n] = 0
+	return n + 1, true
+}
+
+// ctxRead copies len(dst) raw bytes at off of the typed context into dst. It
+// is the memory view that the kernel's probe_read has of a context pointer: no
+// verifier rules, only the Size of a Direct layout. Anything else fails.
+func (m *machine) ctxRead(dst []byte, off uint32) bool {
+	l := m.layout
+	if l == nil || !l.Direct || len(dst) == 0 {
+		return false
+	}
+	end := uint64(off) + uint64(len(dst))
+	if end > uint64(l.Size) {
+		return false
+	}
+	out := make([]byte, 0, len(dst))
+	for pos := off; uint64(pos) < end; {
+		size := uint32(8)
+		for size > 1 && (pos%size != 0 || uint64(pos)+uint64(size) > end) {
+			size >>= 1
+		}
+		v, err := m.ctx.Load(pos, size)
+		if err != nil {
+			return false
+		}
+		for i := uint32(0); i < size; i++ {
+			out = append(out, byte(v.V>>(8*i)))
+		}
+		pos += size
+	}
+	copy(dst, out)
+	return true
 }
 
 // helperGetCurrentComm implements bpf_get_current_comm(buf, size).

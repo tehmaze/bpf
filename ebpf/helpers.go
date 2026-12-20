@@ -87,6 +87,14 @@ func (h *HelperSet) Has(id int32) bool {
 	return ok
 }
 
+// Lookup returns helper id, so that a caller can wrap it and register the
+// wrapper under the same or another ID. It reports false when id is not
+// registered.
+func (h *HelperSet) Lookup(id int32) (HelperFunc, bool) {
+	fn, ok := h.fns[id]
+	return fn, ok
+}
+
 func (h *HelperSet) snapshot() map[int32]HelperFunc {
 	return maps.Clone(h.fns)
 }

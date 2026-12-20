@@ -207,3 +207,43 @@ func TestMemoryWrite(t *testing.T) {
 		t.Errorf("nil memory: %v", err)
 	}
 }
+
+// TestMemoryMapAliases pins that Map keeps the caller's slice: writes through
+// it are seen by Read and ReadString, and Write is seen through the slice. A
+// slice that is reallocated by append is another array and is not seen.
+func TestMemoryMapAliases(t *testing.T) {
+	var m Memory
+	b := make([]byte, 8, 16)
+	if err := m.Map(0x1000, b); err != nil {
+		t.Fatal(err)
+	}
+
+	copy(b, "abc")
+	got := make([]byte, 3)
+	if err := m.Read(got, 0x1000); err != nil || string(got) != "abc" {
+		t.Fatalf("Read after a write through the slice = %q, %v", got, err)
+	}
+	str := make([]byte, 8)
+	if n, err := m.ReadString(str, 0x1000); err != nil || n != 4 || string(str[:3]) != "abc" {
+		t.Fatalf("ReadString = %d, %q, %v", n, str, err)
+	}
+
+	if err := m.Write(0x1004, []byte("xy")); err != nil || string(b[4:6]) != "xy" {
+		t.Fatalf("Write is not visible through the slice: %q, %v", b, err)
+	}
+
+	// Growing within capacity writes into the same array but the mapping
+	// keeps its length: the new bytes are not mapped.
+	b = append(b, 'z')
+	if err := m.Read(make([]byte, 1), 0x1008); err == nil {
+		t.Error("append within capacity grew the mapping")
+	}
+
+	// Growing past the capacity moves the slice: writes to the new array
+	// do not reach the mapping.
+	b = append(b[:cap(b)], 'q')
+	b[0] = 'Z'
+	if err := m.Read(got[:1], 0x1000); err != nil || got[0] != 'a' {
+		t.Errorf("a reallocated slice is still seen: %q, %v", got[:1], err)
+	}
+}

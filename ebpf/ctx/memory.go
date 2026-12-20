@@ -31,7 +31,13 @@ type segment struct {
 // because Map refuses ranges that run past the top of the address space.
 func (s segment) last() uint64 { return s.addr + uint64(len(s.b)-1) }
 
-// Map makes b readable at addr, b aliased, not copied. It fails if the range
+// Map makes b readable at addr, b aliased, not copied: the mapping holds b's
+// array, so a write through b is seen by later reads, and [Memory.Write] is
+// seen through b. The mapping has the length of b at the time of the call.
+// Growing the slice with append does not grow it, and an append that
+// reallocates leaves the mapping on the old array, which then no longer
+// follows the caller's slice; map the full-length slice once and keep
+// writing into it. It fails if the range
 // overlaps a mapped one or wraps around. Mapping an empty b does nothing.
 func (m *Memory) Map(addr uint64, b []byte) error {
 	if len(b) == 0 {

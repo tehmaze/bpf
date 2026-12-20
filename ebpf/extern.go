@@ -119,6 +119,13 @@ func (s *KfuncSet) Has(name string) bool {
 	return ok
 }
 
+// Lookup returns the kfunc called name, so that a caller can wrap it and
+// register the wrapper. It reports false when name is not registered.
+func (s *KfuncSet) Lookup(name string) (HelperFunc, bool) {
+	fn, ok := s.fns[name]
+	return fn, ok
+}
+
 var defaultKfuncSet = sync.OnceValue(func() *KfuncSet { return DefaultKfuncs() })
 
 // extern returns the extern that the immediate of the instruction at pc

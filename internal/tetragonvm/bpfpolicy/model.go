@@ -93,6 +93,11 @@ type Call struct {
 	// gets the arguments in the registers of the user space caller.
 	Syscall bool
 
+	// CPU is the CPU the thread runs on, which picks the slot of the
+	// per-CPU maps; a call and its return run on the same one. Threads on
+	// different CPUs can overlap without sharing per-CPU state.
+	CPU uint32
+
 	// Hook is the index of the hook the function is attached for, which a
 	// kprobe-multi program gets as its attach cookie; 0 without it.
 	Hook uint32

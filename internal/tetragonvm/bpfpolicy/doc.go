@@ -28,14 +28,25 @@
 // A hook with return: true has a second program set, loaded from the retkprobe
 // object into a machine of its own ([NewReturnMachine], [Machine.Return],
 // [Machine.LoadReturnAt]); with kprobe multi it is indexed by the position
-// among the hooks that return. [Machine.Run] enters the entry programs, hands
-// the return programs what the sensor shares between the two objects (the
-// retprobe map and the scratch heap that the entry programs filled), and runs
-// them with the return value in the register. The sensor merges the two
-// events into one, and drops an entry whose return filters fail, so a call
-// posts when both programs send an event: [Outcome.EntryPosted] and
+// among the hooks that return. The sensor creates three maps once and loads
+// them into both objects, and so does [NewReturnMachine]: retprobe_map, in
+// which an entry leaves what its return needs, keyed by the thread;
+// process_call_heap, the per-CPU scratch space of the programs; and
+// socktrack_map. Both machines and all their tail call programs use the same
+// map objects, so calls can overlap: [Machine.Enter] runs the entry programs of
+// a call and [Machine.Leave] its return programs with the return value in the
+// register, in any order ([Machine.Run] is the two in a row). The sensor merges
+// the two events into one, and drops an entry whose return filters fail, so a
+// call posts when both programs send an event: [Outcome.EntryPosted] and
 // [Outcome.ReturnPosted] tell them apart. A buffer argument reads its size
 // from another argument or, with returnCopy, from the return value.
+//
+// The model has two CPUs, and [Call.CPU] says which one a call runs on. Threads
+// on different CPUs overlap freely and agree with the evaluator in every order
+// of entries and returns that the tests try. A thread that
+// enters the function again before it returns replaces its own entry in
+// retprobe_map, because the key is the thread; the first return consumes the
+// entry and the outer call is dropped.
 //
 // A sock argument is a struct sock in modelled kernel memory, laid out by the
 // BTF of the test kernel: [Sock] holds the family, type, protocol and state,

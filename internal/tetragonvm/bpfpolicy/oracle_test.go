@@ -222,7 +222,7 @@ func loadMachines(t *testing.T, pol *tracingpolicy.Policy, multi bool) (machines
 	if multi {
 		machines[0] = machineFor(t, multiName, len(hooks))
 		if nret > 0 {
-			machines[0].Return = returnMachineFor(t, returnMultiName, nret)
+			returnMachineFor(t, returnMultiName, nret, machines[0])
 		}
 		for i := range machines {
 			machines[i] = machines[0]
@@ -240,7 +240,7 @@ func loadMachines(t *testing.T, pol *tracingpolicy.Policy, multi bool) (machines
 		} else {
 			machines[i] = machine(t)
 			if h.Return {
-				machines[i].Return = returnMachineFor(t, returnObjectName, 1)
+				returnMachineFor(t, returnObjectName, 1, machines[i])
 			}
 		}
 		if err := machines[i].LoadAt(at, enc); err != nil {
@@ -256,14 +256,14 @@ func loadMachines(t *testing.T, pol *tracingpolicy.Policy, multi bool) (machines
 }
 
 // returnMachineFor loads the object of the return probes called name with
-// room for the given number of hooks.
-func returnMachineFor(t *testing.T, name string, hooks int) *Machine {
+// room for the given number of hooks, and attaches it to entry.
+func returnMachineFor(t *testing.T, name string, hooks int, entry *Machine) *Machine {
 	t.Helper()
 	spec := tetragonobj.KernelBTF(t, "6.12")
 	if spec == nil {
 		t.Skip("no 6.12 kernel BTF in the cache")
 	}
-	m, err := NewReturnMachine(filepath.Join(tetragonobj.Dir(t), name), spec, hooks)
+	m, err := NewReturnMachine(filepath.Join(tetragonobj.Dir(t), name), spec, hooks, entry)
 	if err != nil {
 		t.Fatal(err)
 	}

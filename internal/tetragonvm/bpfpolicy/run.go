@@ -56,27 +56,29 @@ func (o *Outcome) Killed() bool {
 // Run enters the hooked function with call, as the kprobe would: it puts the
 // process in the execve map (unless the call continues an earlier one), builds
 // the task and the arguments, and runs the entry program with the tail calls
-// it makes.
+// it makes. A call with a return probe then returns at once; [Machine.Enter]
+// and [Machine.Leave] do the two steps apart, for calls that overlap.
 func (m *Machine) Run(c Call) (*Outcome, error) {
-	if m.Return != nil {
-		// What an earlier call left there is not for this one.
-		if err := copyMap(m.Map("retprobe_map"), nil); err != nil {
-			return nil, err
-		}
-	}
-	out, err := m.enter(c, uint64(c.Hook), nil)
-	if err != nil || !c.Return || m.Return == nil {
+	out, err := m.Enter(c)
+	if err != nil {
 		return out, err
 	}
-	// The entry programs left what the return program needs in the
-	// retprobe map, which the sensor shares between the two objects.
-	if err := copyMap(m.Return.Map("retprobe_map"), m.Map("retprobe_map")); err != nil {
-		return out, err
-	}
-	if v := m.Map("process_call_heap").Lookup(key32(0)); v != nil {
-		if err := m.Return.Map("process_call_heap").Update(key32(0), v, maps.UpdateAny); err != nil {
-			return out, err
-		}
+	return m.Leave(c, out)
+}
+
+// Enter runs the entry program of a call, without the return probe. What the
+// program keeps for the return probe stays in the maps the two objects share
+// until [Machine.Leave] runs, so other calls can enter in between.
+func (m *Machine) Enter(c Call) (*Outcome, error) {
+	return m.enter(c, uint64(c.Hook), nil)
+}
+
+// Leave runs the return program of a call that [Machine.Enter] entered, with
+// the return value of the call, and merges the outcome into out, the result of
+// Enter. It does nothing for a call without a return probe.
+func (m *Machine) Leave(c Call, out *Outcome) (*Outcome, error) {
+	if !c.Return || m.Return == nil {
+		return out, nil
 	}
 	ret, err := m.Return.enter(c, uint64(c.ReturnHook), &c.Result)
 	if err != nil {
@@ -89,29 +91,6 @@ func (m *Machine) Run(c Call) (*Outcome, error) {
 	out.Overrides = append(out.Overrides, ret.Overrides...)
 	out.Events = append(out.Events, ret.Events...)
 	return out, nil
-}
-
-// copyMap makes dst hold what src holds.
-func copyMap(dst, src maps.Map) error {
-	keys := func(m maps.Map) [][]byte { return m.(interface{ Keys() [][]byte }).Keys() }
-	for _, k := range keys(dst) {
-		if err := dst.Delete(k); err != nil {
-			return err
-		}
-	}
-	if src == nil {
-		return nil
-	}
-	for _, k := range keys(src) {
-		v := src.Lookup(k)
-		if v == nil {
-			continue
-		}
-		if err := dst.Update(k, v, maps.UpdateAny); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // enter runs the entry program of the machine: of the object of the entry
@@ -207,6 +186,7 @@ func (m *Machine) enter(c Call, cookie uint64, result *uint64) (*Outcome, error)
 
 	out := &Outcome{}
 	env := &ctx.Env{
+		CPU:          c.CPU,
 		Task:         task,
 		Kernel:       m.Kernel.Memory(),
 		User:         &w.umem,

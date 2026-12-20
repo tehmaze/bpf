@@ -28,6 +28,11 @@ const (
 	overrideFmod   = "generic_fmodret_override"
 )
 
+// modelCPUs is the number of CPUs of the modelled machine. The per-CPU maps,
+// the scratch heap of the programs among them, have one slot for each, which
+// [Call.CPU] picks.
+const modelCPUs = 2
+
 // Machine is a generic kprobe object with its maps, ready to run.
 type Machine struct {
 	// Collection is the object as loaded.
@@ -37,7 +42,7 @@ type Machine struct {
 	Kernel *ctx.Kernel
 
 	// Return is the machine of the return probes of the hooks that have
-	// one, nil without; see [Machine.SetReturn].
+	// one, nil without; see [NewReturnMachine].
 	Return *Machine
 
 	maps   []maps.Map
@@ -73,28 +78,51 @@ func NewMachine(path string, target *btf.Spec) (*Machine, error) {
 // matchBinaries filters and the other filter maps are shared. [Machine.LoadAt]
 // fills the entry of one hook and [Call.Hook] says which hook a call enters.
 func NewMultiMachine(path string, target *btf.Spec, hooks int) (*Machine, error) {
-	return newMachine(path, target, hooks, entryProgram)
+	return newMachine(path, target, hooks, entryProgram, nil)
 }
+
+// sharedMaps are the maps the sensor creates once, as sensor maps, and loads
+// into the entry and the return object alike (pkg/sensors/tracing,
+// createGenericKprobeSensor and createMultiKprobeSensor): the retprobe map
+// holds what an entry stored for its return, keyed by the thread; the call
+// heap is the scratch space of both; the socket tracker follows sockets from
+// the entry to the return. The other maps (configuration, filters, tail
+// calls) are per object.
+var sharedMaps = []string{"retprobe_map", "process_call_heap", "socktrack_map"}
 
 // NewReturnMachine loads the object of the return probes of a policy, the
 // generic retkprobe one or its kprobe-multi variant, with room for the
-// configuration of hooks return probes. The sensor loads it next to the
-// entry object, with its own maps: [Machine.LoadReturnAt] fills it for the
-// entry machine, which hands it what the entry programs stored.
-func NewReturnMachine(path string, target *btf.Spec, hooks int) (*Machine, error) {
-	return newMachine(path, target, hooks, returnProgram)
+// configuration of hooks return probes, and attaches it to entry as
+// [Machine.Return]. The sensor loads it next to the entry object and shares
+// the maps of sharedMaps between them: the machines, and the programs of
+// their tail call arrays, use the same map objects, so that any number of
+// calls can be between an entry and its return. [Machine.LoadReturnAt] fills
+// the machine.
+func NewReturnMachine(path string, target *btf.Spec, hooks int, entry *Machine) (*Machine, error) {
+	shared := map[string]maps.Map{}
+	for _, name := range sharedMaps {
+		if i, ok := entry.byName[name]; ok {
+			shared[name] = entry.maps[i]
+		}
+	}
+	m, err := newMachine(path, target, hooks, returnProgram, shared)
+	if err != nil {
+		return nil, err
+	}
+	entry.Return = m
+	return m, nil
 }
 
-func newMachine(path string, target *btf.Spec, hooks int, entry string) (*Machine, error) {
+func newMachine(path string, target *btf.Spec, hooks int, entry string, shared map[string]maps.Map) (*Machine, error) {
 	stubs := map[string][]ebpf.Instruction{}
 	for i := range 8 {
 		stubs[fmt.Sprintf("cel_expr_%d", i)] = []ebpf.Instruction{ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit()}
 	}
-	c, err := object.LoadFile(path, object.WithTargetBTF(target), object.WithFuncs(stubs), object.WithCPUs(1))
+	c, err := object.LoadFile(path, object.WithTargetBTF(target), object.WithFuncs(stubs), object.WithCPUs(modelCPUs), object.WithSharedMaps(shared))
 	if err != nil {
 		return nil, err
 	}
-	m := &Machine{Collection: c, Kernel: ctx.NewKernel(target), byName: map[string]int{}, cpus: 1, names: nameBase}
+	m := &Machine{Collection: c, Kernel: ctx.NewKernel(target), byName: map[string]int{}, cpus: modelCPUs, names: nameBase}
 	for i, s := range c.Maps {
 		m.byName[s.Name] = i
 	}

@@ -11,6 +11,14 @@
 // which run-time and verifier errors use.
 //
 // [CORERelocate] computes what a CO-RE relocation becomes on a target
-// kernel, given that kernel's BTF. The ebpf/object package applies the
-// result to the instructions.
+// kernel, given that kernel's BTF. It handles all 13 relocation kinds: field
+// byte offset, size, existence, signedness and bitfield shifts, type
+// existence, size, matching and IDs, and enumerator existence and value.
+// Candidate types are found by essential name (the name without a "___flavour"
+// suffix), fields by walking the access string and matching members by name
+// through anonymous structs and unions, with type compatibility checked along
+// the way. A relocation that nothing satisfies is poisoned in the returned
+// [COREFixup], except the existence kinds, which give 0; candidates that
+// disagree are an error wrapping [ErrCOREAmbiguous]. The ebpf/object package
+// applies the result to the instructions.
 package btf

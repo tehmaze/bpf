@@ -172,6 +172,11 @@ type Spec struct {
 	// names indexes the types by name, built on first use.
 	namesOnce sync.Once
 	names     map[string][]uint32
+
+	// essential indexes the types by essential name, built on first use by
+	// CO-RE relocation.
+	essentialOnce sync.Once
+	essential     map[string][]uint32
 }
 
 // Parse parses a .BTF section. The byte order is taken from the header's

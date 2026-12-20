@@ -203,6 +203,8 @@ func readExportLine(set *EventSet, data []byte, pos Pos) error {
 		if err := applyCurrent(ev, c); err != nil {
 			return fmt.Errorf("%s: %s: %w", kind, currentKey, err)
 		}
+	} else {
+		ev.Process.StateAtExec = true
 	}
 
 	ev.Time = when

@@ -128,6 +128,11 @@ type Process struct {
 	// a process without namespaces.
 	ExecNamespaces map[string]Namespace
 
+	// StateAtExec reports that Namespaces and Caps are as they were at the
+	// process's last exec, not at the hook: Tetragon's export shows a
+	// process that way. A change made after that exec does not show.
+	StateAtExec bool
+
 	// ExecCaps are the capability sets matchCapabilityChanges compares
 	// Caps with, recorded at the same point as ExecNamespaces. Nil means
 	// unknown.

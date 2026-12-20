@@ -607,7 +607,15 @@ func (b *phaseBuilder) doUnshare(a []string) {
 	}
 
 	for _, name := range strings.Split(a[0], "|") {
-		b.ns[strings.ToLower(name)] = Namespace{Inum: 4026539000 + uint32(len(b.ns)), IsHost: false} //nolint:gosec // small.
+		name = strings.ToLower(name)
+
+		// unshare(CLONE_NEWPID) and unshare(CLONE_NEWTIME) leave the
+		// caller in its namespace; only the one its children get changes.
+		if name == "pid" || name == "time" {
+			name += "_for_children"
+		}
+
+		b.ns[name] = Namespace{Inum: 4026539000 + uint32(len(b.ns)), IsHost: false} //nolint:gosec // small.
 	}
 
 	b.run(a[1], a[2:])

@@ -64,6 +64,10 @@ var nsTypeBits = [...]struct{ name, key string }{
 // sameNamespace compares two namespaces by inode number. A namespace known
 // only as the host one (a fixture can say host without a number) is the same
 // as another host namespace.
+// stateAtExecNote explains a changes filter that saw no change in an
+// exported event, which shows the state at the last exec.
+const stateAtExecNote = "the export shows the process as it was at its last exec, so a change made after that exec cannot be seen; the filter counts as not matching"
+
 func sameNamespace(a, b Namespace) bool {
 	if a.Inum != 0 && b.Inum != 0 {
 		return a.Inum == b.Inum
@@ -142,6 +146,10 @@ func compileNamespaceChange(base string, f ChangesFilter, i int) (*check, error)
 				oc.observed = "no namespace type to compare"
 			}
 
+			if !oc.matched && p.StateAtExec {
+				oc.note = stateAtExecNote
+			}
+
 			return oc
 		},
 	}, nil
@@ -208,6 +216,10 @@ func compileCapabilityChange(base string, f CapabilityFilter, i int) (*check, er
 				oc.matched = f.Operator == OpIn
 			case was != now:
 				oc.matched = f.Operator == OpNotIn
+			}
+
+			if !oc.matched && p.StateAtExec {
+				oc.note = stateAtExecNote
 			}
 
 			if oc.matched && f.Operator == OpIn {

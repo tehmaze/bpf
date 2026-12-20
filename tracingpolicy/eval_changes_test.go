@@ -279,10 +279,29 @@ func TestReadExportBaseline(t *testing.T) {
 		t.Errorf("caps: exec %+v, now %+v", first.ExecCaps, first.Caps)
 	}
 
+	if first.StateAtExec {
+		t.Error("an annotated event shows the state at the hook")
+	}
+
 	// A second exec of the same process keeps the baseline of the first.
 	second := set.Events[1].Process
+	if !second.StateAtExec {
+		t.Error("an event without the annotation shows the state at exec")
+	}
+
 	if second.ExecNamespaces["uts"].Inum != 100 || second.ExecCaps == nil || len(second.ExecCaps.Effective) != 2 {
 		t.Errorf("baseline after a second exec: %v %+v", second.ExecNamespaces, second.ExecCaps)
+	}
+
+	// The changes filters say why they see no change in such an event.
+	same := *set.Events[1]
+	same.Process.Namespaces = same.Process.ExecNamespaces
+
+	p := policyOf("p", kprobe("fn", nil, &Selector{
+		MatchNamespaceChanges: []ChangesFilter{{Operator: OpIn, Values: []string{"Uts"}}},
+	}))
+	if v := evaluate(t, p, &same); v.Posted || !hasNote(v, "last exec") {
+		t.Errorf("a change after exec cannot be seen in the export:\n%s", explainString(v))
 	}
 
 	// Without an exec event the baseline is unknown.

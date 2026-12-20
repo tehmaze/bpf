@@ -139,7 +139,7 @@ func verify(p *Program, c *config) (*Result, error) {
 	lim := c.limits()
 	g, err := buildGraph(p, c, lim)
 	if err != nil {
-		return nil, p.annotate(err)
+		return nil, p.annotate(missingHelper(err, deferred))
 	}
 	w := &walker{
 		p: p, c: c, g: g, lim: lim, log: c.log, deferred: deferred,
@@ -154,16 +154,21 @@ func verify(p *Program, c *config) (*Result, error) {
 		*c.stats = walkStats{processed: w.processed, compares: w.compares}
 	}
 	if err != nil {
-		return nil, p.annotate(err)
+		return nil, p.annotate(missingHelper(err, deferred))
 	}
 	if err := w.checkStackDepth(); err != nil {
 		return nil, p.annotate(err)
 	}
-	if len(deferred) > 0 {
-		// No path reached the malformed instruction. Whether the kernel's
-		// bounds tracking of that release proves the code dead the way
-		// this walk does is not known, so the verdict is left open.
-		return nil, notImpl("a malformed instruction sits in code that no path reaches")
+	for _, e := range deferred {
+		if e.Kind == KindStructure {
+			// No path reached the malformed instruction. Whether the
+			// kernel's bounds tracking of that release proves the code
+			// dead the way this walk does is not known, so the verdict is
+			// left open. A call of a missing helper that no path reaches
+			// is accepted: the kernel never looks it up, and it never
+			// runs.
+			return nil, notImpl("a malformed instruction sits in code that no path reaches")
+		}
 	}
 	return &Result{
 		Processed:  w.processed,
@@ -171,6 +176,26 @@ func verify(p *Program, c *config) (*Result, error) {
 		PeakStates: w.nstates,
 		StackDepth: slices.Clone(w.depth),
 	}, nil
+}
+
+// missingHelper turns a verdict the walk left open into the rejection of the
+// first call of a helper the kernel lacks, when the program has one. The
+// walk stopped before it could tell whether a path reaches the call, and
+// almost always one does.
+func missingHelper(err error, deferred map[int]*Error) error {
+	if !errors.Is(err, ErrNotImplemented) {
+		return err
+	}
+	var first *Error
+	for _, e := range deferred {
+		if e.Kind != KindStructure && (first == nil || e.Insn < first.Insn) {
+			first = e
+		}
+	}
+	if first == nil {
+		return err
+	}
+	return first
 }
 
 // run explores every path of the main program and then of the global
@@ -289,8 +314,8 @@ func (w *walker) prune(cur *branch, pc int) (bool, error) {
 
 // sameLoopState reports whether the state s that is still being explored at
 // this instruction shows that the path came around to where it was. Linux
-// 6.12 on compares exactly; older kernels take any state that lies within the
-// earlier one, which stops some loops that do terminate.
+// 6.12 on compares exactly; older kernels take a state whose registers match
+// the earlier ones exactly and whose stack lies within the earlier one.
 func (w *walker) sameLoopState(s *stored, snap *verifierState, fp uint64) bool {
 	if w.c.rel.exactLoops {
 		if s.fp != fp {
@@ -300,7 +325,7 @@ func (w *walker) sameLoopState(s *stored, snap *verifierState, fp uint64) bool {
 		return identical(s.st, snap)
 	}
 	w.compares++
-	return s.st.covers(snap)
+	return sameRegs(s.st, snap) && s.st.covers(snap)
 }
 
 // snapshot copies st for the pruning cache and clears the registers that no
@@ -329,6 +354,28 @@ func (w *walker) snapshot(st *verifierState, pc int) *verifierState {
 
 // identical reports whether two states hold the same values in every
 // register and stack byte, up to a renaming of IDs.
+// sameRegs reports whether a and b have the same frames holding the same
+// registers, IDs mapped one to one. Stack slots are not compared.
+func sameRegs(a, b *verifierState) bool {
+	if len(a.Frames) != len(b.Frames) || a.Cur != b.Cur {
+		return false
+	}
+	ids := map[uint32]uint32{}
+	back := map[uint32]uint32{}
+	for i, af := range a.Frames {
+		bf := b.Frames[i]
+		if af.CallSite != bf.CallSite || af.Subprog != bf.Subprog || af.Frame != bf.Frame {
+			return false
+		}
+		for r := range af.Regs {
+			if !regIdentical(&af.Regs[r], &bf.Regs[r], ids, back) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 func identical(a, b *verifierState) bool {
 	if len(a.Frames) != len(b.Frames) || a.Cur != b.Cur {
 		return false

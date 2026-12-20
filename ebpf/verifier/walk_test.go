@@ -833,3 +833,71 @@ func TestNullMemArgNeedsZeroSize(t *testing.T) {
 		})
 	}
 }
+
+// TestWalkTimeRules checks rules the kernel applies only on the paths it
+// walks, and the bounds it gives helper results.
+func TestWalkTimeRules(t *testing.T) {
+	const (
+		hPrandom         = 7
+		hGetStack        = 67
+		hSnprintf        = 165
+		hProbeReadKernel = 113
+	)
+	v := func(major, minor uint16) Option { return WithKernel(bpf.KernelVersion{Major: major, Minor: minor}) }
+	for _, tc := range []struct {
+		name string
+		prog func(a *ebpf.Assembler)
+		opts []Option
+		want string
+	}{
+		// probe_read_kernel came in Linux 5.5.
+		{name: "missing helper on a dead path", opts: []Option{v(5, 4)}, prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.JeqImm(r0, 0, 1), ebpf.CallImm(hProbeReadKernel), ebpf.Exit())
+		}},
+		{name: "missing helper on a live path", opts: []Option{v(5, 4)}, want: "invalid func probe_read_kernel#113",
+			prog: func(a *ebpf.Assembler) {
+				a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.JneImm(r0, 0, 1), ebpf.CallImm(hProbeReadKernel), ebpf.Exit())
+			}},
+		// The walk gives up at snprintf, which has no prototype, so the
+		// missing helper after it decides.
+		{name: "missing helper after an open verdict", opts: []Option{v(6, 1)}, want: "invalid func",
+			prog: func(a *ebpf.Assembler) {
+				a.Emit(ebpf.CallImm(hSnprintf), ebpf.CallImm(1000), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+			}},
+		// A counter that narrows on each turn is no infinite loop on any
+		// release.
+		{name: "loop up from an unknown value before Linux 6.12", opts: []Option{v(5, 15)}, prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.CallImm(hPrandom), ebpf.Add64Imm(r0, 1), ebpf.JltImm(r0, 4, -2), ebpf.Exit())
+		}},
+		{name: "loop up from an unknown value", opts: []Option{v(6, 12)}, prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.CallImm(hPrandom), ebpf.Add64Imm(r0, 1), ebpf.JltImm(r0, 4, -2), ebpf.Exit())
+		}},
+		{name: "loop that comes back unchanged before Linux 6.12", opts: []Option{v(5, 15)},
+			want: "infinite loop detected", prog: func(a *ebpf.Assembler) {
+				a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.JeqImm(r0, 0, -1), ebpf.Exit())
+			}},
+		// get_stack returns at most its size: the branch above 24 is
+		// never taken.
+		{name: "get_stack result bounded by its size", prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.Mov64Reg(r2, r10), ebpf.Add64Imm(r2, -64), ebpf.Mov64Imm(r3, 24), ebpf.Mov64Imm(r4, 0),
+				ebpf.CallImm(hGetStack), ebpf.JsgtImm(r0, 24, 1), ebpf.Exit(), ebpf.Mov64Reg(r0, r5), ebpf.Exit())
+		}},
+		{name: "get_stack result may be negative", want: "R5 !read_ok", prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.Mov64Reg(r2, r10), ebpf.Add64Imm(r2, -64), ebpf.Mov64Imm(r3, 24), ebpf.Mov64Imm(r4, 0),
+				ebpf.CallImm(hGetStack), ebpf.JsgeImm(r0, 0, 1), ebpf.Mov64Reg(r0, r5), ebpf.Exit())
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := &Program{Instructions: build(t, tc.prog), Type: progs.TypeTracepoint, GPL: true}
+			_, err := Verify(p, append([]Option{withAnyProgramType()}, tc.opts...)...)
+			switch {
+			case tc.want == "":
+				if err != nil {
+					t.Fatalf("rejected: %v", err)
+				}
+			case err == nil || !strings.Contains(err.Error(), tc.want):
+				t.Fatalf("got %v, want %q", err, tc.want)
+			}
+		})
+	}
+}

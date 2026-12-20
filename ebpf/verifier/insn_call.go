@@ -1,10 +1,13 @@
 package verifier
 
 import (
+	"math"
+
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
+	"github.com/tehmaze/bpf/ebpf/verifier/internal/scalar"
 	"github.com/tehmaze/bpf/features"
 )
 
@@ -128,6 +131,7 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 		memWrite bool
 		nullReg  int
 		alloc    = -1
+		sizeMax  = uint64(math.MaxUint64)
 	)
 	for i, a := range proto.Args {
 		regno := i + 1
@@ -205,6 +209,7 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 			if err := w.sizeArg(st, regno, a != ebpf.ArgConstSize, memReg, memWrite, &alloc); err != nil {
 				return err
 			}
+			sizeMax = st.cur().Regs[regno].Var.UMax
 			memReg = 0
 		case ebpf.ArgPtrToCtx:
 			if r.Type != PtrToCtx {
@@ -254,6 +259,9 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 	switch proto.Ret {
 	case ebpf.RetInteger:
 		f.Regs[0] = unknownScalar()
+		if boundedBySize[proto.Name] {
+			w.boundBySize(&f.Regs[0], sizeMax)
+		}
 	case ebpf.RetVoid:
 		f.Regs[0] = notInit()
 		if proto.Name == "tail_call" && w.c.since(5, 10) {
@@ -381,4 +389,31 @@ func (w *walker) helperStack(st *verifierState, regno int, r *regState, size int
 		}
 	}
 	return nil
+}
+
+// boundedBySize are the helpers that return at most their size argument, the
+// number of bytes they copied, or a negative error.
+var boundedBySize = map[string]bool{
+	"get_stack":             true,
+	"get_task_stack":        true,
+	"probe_read_str":        true,
+	"probe_read_kernel_str": true,
+	"probe_read_user_str":   true,
+}
+
+// boundBySize caps the signed maximum of the helper result r at the largest
+// size the call passed, as the kernel does: the 64-bit bound always, the
+// 32-bit one from Linux 5.7.
+func (w *walker) boundBySize(r *regState, size uint64) {
+	if size > math.MaxInt32 {
+		return
+	}
+	b := scalar.Unknown()
+	b.SMax = int64(size)
+	if w.c.since(5, 7) {
+		b.S32Max = int32(size)
+	}
+	if v, ok := r.Var.Meet(b); ok {
+		r.Var = v
+	}
 }

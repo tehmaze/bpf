@@ -411,6 +411,17 @@ func shift64(op ebpf.ALUOp, a, b Scalar, mask uint64) Scalar {
 		if uint(bits.Len64(a.UMax))+kmax <= 64 {
 			r.UMin, r.UMax = a.UMin<<kmin, a.UMax<<kmax
 		}
+		if exact && kmin == 32 {
+			// The result is the low half as a signed number, times
+			// 2^32. The kernel uses only the bounds that are not
+			// negative.
+			if a.S32Max >= 0 {
+				r.SMax = int64(a.S32Max) << 32
+			}
+			if a.S32Min >= 0 {
+				r.SMin = int64(a.S32Min) << 32
+			}
+		}
 		return r
 	case ebpf.ALURsh:
 		r := Unknown()

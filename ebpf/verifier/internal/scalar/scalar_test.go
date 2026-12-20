@@ -308,3 +308,19 @@ func TestOversizedShift(t *testing.T) {
 		}
 	}
 }
+
+// TestLshBy32 checks that a shift left by 32 takes its signed bounds from
+// the 32-bit bounds of the operand when those are not negative.
+func TestLshBy32(t *testing.T) {
+	a := Unknown()
+	a.S32Min, a.S32Max = 0, 24
+	r := ALU(ebpf.ALULsh, a, Const(32), true)
+	if r.SMin != 0 || r.SMax != 24<<32 {
+		t.Errorf("[0, 24] << 32: smin=%d smax=%d, want 0 and %d", r.SMin, r.SMax, int64(24)<<32)
+	}
+	a.S32Min = -5
+	r = ALU(ebpf.ALULsh, a, Const(32), true)
+	if r.SMin != math.MinInt64 || r.SMax != 24<<32 {
+		t.Errorf("[-5, 24] << 32: smin=%d smax=%d, want %d and %d", r.SMin, r.SMax, int64(math.MinInt64), int64(24)<<32)
+	}
+}

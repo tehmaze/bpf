@@ -112,7 +112,19 @@ func structure(p *Program, c *config) (map[int]*Error, error) {
 				slot += p.Instructions[i].Slots()
 			}
 		}
-		if idx >= 0 && errors.Is(err, bpf.ErrInvalidInstruction) && !errors.Is(err, ebpf.ErrUnsupportedByKernel) && walkTimeCheck(call) {
+		isHelper := call != nil && call.Op == ebpf.OpCall && call.Src == ebpf.CallHelper
+		// The kernel looks a helper up only when the walk reaches the
+		// call, so a call of one it lacks may sit on a path it never
+		// takes.
+		missingHelper := isHelper && (errors.Is(err, ebpf.ErrUnsupportedByKernel) || errors.Is(err, bpf.ErrUnknownHelper))
+		if missingHelper {
+			e.Kind = KindHelper
+			if errors.Is(err, ebpf.ErrUnsupportedByKernel) {
+				e.Kind = KindUnsupported
+			}
+			e.Msg = fmt.Sprintf("invalid func %s", helperLabel(call.Imm))
+		}
+		if idx >= 0 && (missingHelper || errors.Is(err, bpf.ErrInvalidInstruction) && !errors.Is(err, ebpf.ErrUnsupportedByKernel) && walkTimeCheck(call)) {
 			if deferred == nil {
 				deferred = map[int]*Error{}
 			}
@@ -129,7 +141,6 @@ func structure(p *Program, c *config) (map[int]*Error, error) {
 			// models them through the map. Leave the verdict open.
 			return nil, notImpl("indirect jump through a jump table: %s", e.Msg)
 		}
-		isHelper := call != nil && call.Op == ebpf.OpCall && call.Src == ebpf.CallHelper
 		switch {
 		case errors.Is(err, ebpf.ErrUnsupportedByKernel):
 			e.Kind = KindUnsupported

@@ -156,6 +156,27 @@ type Hook struct {
 
 	// Features are the bits of FEATURE_MASK the policy needs.
 	Features uint32
+
+	// Mode is the value of policy_conf, ModeEnforce when it is not set.
+	Mode uint8
+}
+
+// Modes of a policy, the values of the policy_conf map: whether the
+// enforcement actions act.
+const (
+	ModeEnforce = 0
+	ModeMonitor = 1
+)
+
+// PolicyMode returns the mode of the policy option policy-mode, ModeEnforce
+// without one.
+func PolicyMode(p *tracingpolicy.Policy) uint8 {
+	for _, o := range p.Spec.Options {
+		if o.Name == "policy-mode" && (o.Value == "monitor" || o.Value == "monitor_only") {
+			return ModeMonitor
+		}
+	}
+	return ModeEnforce
 }
 
 // HookArg is one argument as the event_config holds it.

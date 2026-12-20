@@ -42,8 +42,10 @@ type Arg struct {
 	// File is a struct file pointer.
 	File *File
 
-	// Str is a user space string.
-	Str string
+	// Str is a user space string; Text says that the argument is one even
+	// when Str is empty.
+	Str  string
+	Text bool
 
 	// Int is a scalar.
 	Int uint64
@@ -52,7 +54,13 @@ type Arg struct {
 // Call is one entry to the hooked function.
 type Call struct {
 	Process Process
-	Args    []Arg
+
+	// Args are the arguments of the function by index.
+	Args []Arg
+
+	// Syscall says that the function is a system call entry point, which
+	// gets the arguments in the registers of the user space caller.
+	Syscall bool
 }
 
 // world builds the kernel and user memory of one call.

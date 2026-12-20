@@ -1,8 +1,7 @@
 package bpfpolicy
 
 import (
-	"encoding/binary"
-	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path"
@@ -36,49 +35,163 @@ func machine(t *testing.T) *Machine {
 	return m
 }
 
-// silentCall is a call that the agent saw and did not post, or one that
-// only the programs get to see.
-type silentCall struct {
-	why  string
-	pid  uint32
-	path string
+// oracleCases lists every recorded case of the corpus. A case with a reason
+// is outside what the encoder and the model cover; it is skipped, and with
+// unsupported set the test checks that the encoder refuses it with
+// ErrUnsupported, so that a case that becomes covered shows up.
+var oracleCases = []struct {
+	name        string
+	skip        string
+	unsupported bool
+}{
+	{name: "filename_monitoring-adapted", skip: "TODO", unsupported: false},
+	{name: "filename_monitoring_filtered-adapted", skip: "TODO", unsupported: false},
+	{name: "followchildren", skip: "TODO", unsupported: false},
+	{name: "hardlink-observe", skip: "TODO", unsupported: false},
+	{name: "list-syscalls-tracepoint", skip: "TODO", unsupported: false},
+	{name: "list-syscalls-tracepoint-adapted", skip: "TODO", unsupported: false},
+	{name: "matchargs-file", skip: "TODO", unsupported: false},
+	{name: "matchargs-int", skip: "TODO", unsupported: false},
+	{name: "matchargs-string", skip: "TODO", unsupported: false},
+	{name: "matchbinaries-in", skip: "TODO", unsupported: false},
+	{name: "matchbinaries-in-notin-mixed", skip: "TODO", unsupported: false},
+	{name: "matchbinaries-mixed-operators", skip: "TODO", unsupported: false},
+	{name: "matchbinaries-mixed-operators-no-multi", skip: "TODO", unsupported: false},
+	{name: "matchbinaries-notin", skip: "TODO", unsupported: false},
+	{name: "matchbinaries-postfix", skip: "TODO", unsupported: false},
+	{name: "matchbinaries-prefix", skip: "TODO", unsupported: false},
+	{name: "matchcapabilities", skip: "TODO", unsupported: false},
+	{name: "matchcapabilitychanges", skip: "TODO", unsupported: false},
+	{name: "matchcapabilitychanges-reset", skip: "TODO", unsupported: false},
+	{name: "matchnamespacechanges", skip: "TODO", unsupported: false},
+	{name: "matchnamespacechanges-reset", skip: "TODO", unsupported: false},
+	{name: "matchnamespaces", skip: "TODO", unsupported: false},
+	{name: "matchpids", skip: "TODO", unsupported: false},
+	{name: "matchpids-followforks", skip: "TODO", unsupported: false},
+	{name: "monitor-mode"},
+	{name: "no-selectors-posts-all", skip: "TODO", unsupported: false},
+	{name: "nopost"},
+	{name: "openat_write", skip: "TODO", unsupported: false},
+	{name: "override-errno"},
+	{name: "ratelimit-global", skip: "TODO", unsupported: false},
+	{name: "return-matchreturnargs", skip: "TODO", unsupported: false},
+	{name: "selector-order-first-match"},
+	{name: "selector-order-late-kill"},
+	{name: "selectors-none-match", skip: "TODO", unsupported: false},
+	{name: "sigkill-post-order"},
+	{name: "signal-argsig"},
+	{name: "sock-addr-port", skip: "TODO", unsupported: false},
+	{name: "symlink-observe", skip: "TODO", unsupported: false},
+	{name: "sys_clock_settime", skip: "TODO", unsupported: false},
+	{name: "sys_mount", skip: "TODO", unsupported: false},
+	{name: "sys_ptrace", skip: "TODO", unsupported: false},
+	{name: "sys_setuid", skip: "TODO", unsupported: false},
+	{name: "tcp-connect", skip: "TODO", unsupported: false},
+	{name: "tcp-connect-only-local-addrs-adapted", skip: "TODO", unsupported: false},
+	{name: "tcp-connect-with-selectors", skip: "TODO", unsupported: false},
+	{name: "write", skip: "TODO", unsupported: false},
 }
 
 func TestBPFOracle(t *testing.T) {
-	for _, name := range []string{"sigkill-post-order"} {
-		t.Run(name, func(t *testing.T) {
-			m := machine(t)
-			oracleCase(t, m, filepath.Join(corpus, name))
+	tetragonobj.Require(t)
+	dirs, err := filepath.Glob(filepath.Join(corpus, "*", "policy.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed := map[string]bool{}
+	for _, c := range oracleCases {
+		listed[c.name] = true
+	}
+	for _, d := range dirs {
+		if n := filepath.Base(filepath.Dir(d)); !listed[n] {
+			t.Errorf("case %s is not in the table", n)
+		}
+	}
+
+	var agree, covered, skipped int
+	for _, c := range oracleCases {
+		t.Run(c.name, func(t *testing.T) {
+			dir := filepath.Join(corpus, c.name)
+			if c.skip != "" {
+				skipped++
+				if c.unsupported {
+					if err := encodeAll(t, dir); !errors.Is(err, ErrUnsupported) {
+						t.Errorf("listed as unsupported (%s), but encoding gives %v", c.skip, err)
+					}
+				}
+				t.Skip(c.skip)
+			}
+			n := oracleCase(t, dir)
+			covered++
+			agree += n
+			t.Logf("%d calls agree", n)
 		})
 	}
+	t.Logf("%d cases agree on %d calls, %d skipped", covered, agree, skipped)
 }
 
-// fileEvent is a call of the hook as the evaluator sees it.
-type fileEvent struct {
-	call  Call
-	event *tracingpolicy.Event
-	where string
+// encodeAll encodes the hooks of the policy of a case and returns the first
+// error.
+func encodeAll(t *testing.T, dir string) error {
+	t.Helper()
+	pol := parse(t, dir)
+	for _, h := range pol.Hooks() {
+		if _, err := Encode(h); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
-func oracleCase(t *testing.T, m *Machine, dir string) {
+func parse(t *testing.T, dir string) *tracingpolicy.Policy {
+	t.Helper()
 	ps, err := tracingpolicy.ParseFile(filepath.Join(dir, "policy.yaml"), tracingpolicy.ParseOptions{Release: tracingpolicy.ReleaseLatest})
 	if err != nil {
 		t.Fatal(err)
 	}
-	pol := ps[0]
-	hooks := pol.Hooks()
-	if len(hooks) != 1 {
-		t.Fatalf("%d hooks, want one", len(hooks))
-	}
-	h, err := Encode(hooks[0])
+	return ps[0]
+}
+
+// agentArg reports whether the scenario of the case passes flag to the
+// agent.
+func agentArg(t *testing.T, dir, flag string) bool {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(dir, "scenario.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := m.Load(h); err != nil {
-		t.Fatal(err)
+	for _, line := range strings.Split(string(b), "\n") {
+		if strings.HasPrefix(line, "agent_args:") && strings.Contains(line, flag) {
+			return true
+		}
 	}
-	// The scenario runs the agent without kprobe multi, so every hook has
-	// its own maps, as modelled here.
+	return false
+}
+
+// oracleCase runs the calls of a case through the programs of every hook and
+// compares each outcome with the verdict of the evaluator for that hook. It
+// returns the number of (call, hook) pairs that agree.
+func oracleCase(t *testing.T, dir string) int {
+	t.Helper()
+	pol := parse(t, dir)
+	hooks := pol.Hooks()
+	machines := make([]*Machine, len(hooks))
+	for i, h := range hooks {
+		enc, err := Encode(h)
+		if err != nil {
+			t.Fatalf("hook %d: %v", i, err)
+		}
+		enc.Mode = PolicyMode(pol)
+		machines[i] = machine(t)
+		if err := machines[i].Load(enc); err != nil {
+			t.Fatalf("hook %d: %v", i, err)
+		}
+	}
+	// Every hook has its own maps, as the agent makes them when it runs
+	// without kprobe multi.
+	if !agentArg(t, dir, "--disable-kprobe-multi") {
+		t.Fatal("the case runs with kprobe multi, which has maps shared by the hooks")
+	}
 	ev, err := tracingpolicy.NewEvaluatorOptions(pol, tracingpolicy.EvalOptions{NoKprobeMulti: true})
 	if err != nil {
 		t.Fatal(err)
@@ -94,179 +207,185 @@ func oracleCase(t *testing.T, m *Machine, dir string) {
 		t.Fatal(err)
 	}
 
-	var calls []fileEvent
-	for _, e := range set.Events {
-		if e.Kind != tracingpolicy.EventKprobe || e.Function != hooks[0].Call || len(e.Args) != 1 {
-			continue
-		}
-		calls = append(calls, fileEvent{call: callOf(e), event: e, where: e.Pos.String()})
-	}
+	calls := callsOf(t, dir, pol, set)
 	if len(calls) == 0 {
-		t.Fatal("the export has no kprobe event")
+		t.Fatal("the case has no call")
+	}
+	for _, c := range calls[:len(calls):len(calls)] {
+		calls = append(calls, variants(c)...)
 	}
 
-	// The steps of the scenario that the agent did not post: the call
-	// still reached the hook. Its process is the one the export knows by
-	// pid.
-	for _, s := range silentSteps(t, dir) {
-		var proc *tracingpolicy.Process
-		for _, p := range set.Processes {
-			if p.PID == s.pid {
-				proc = p
-			}
-		}
-		if proc == nil {
-			t.Fatalf("no process %d in the export", s.pid)
-		}
-		calls = append(calls, synth(calls[0].event, proc, s.path, "step "+s.why))
-	}
-
-	// Calls from other processes and with other paths reach the same hook.
-	other := *calls[0].event.Parent
-	other.PID, other.Binary = 90, "/usr/bin/other"
-	for _, p := range []string{"/tmp/ko-first-9", "/tmp/ko-last-9"} {
-		calls = append(calls, synth(calls[0].event, &other, p, "other binary"))
-	}
-	own := calls[0].event.Process
-	for _, p := range []string{"/etc/ld.so.cache", "/tmp/ko-fir", "/tmp/KO-first-1", "/tmp/ko-first", "/usr/lib/libc.so.6"} {
-		calls = append(calls, synth(calls[0].event, &own, p, "own binary"))
-	}
-
+	var agree, reached int
 	for _, c := range calls {
-		out, err := m.Run(c.call)
-		if err != nil {
-			t.Errorf("%s: %s: %v", c.where, c.call.Args[0].File.Path, err)
-			continue
-		}
-		vs, err := ev.EvaluateAll(c.event)
-		if err != nil {
-			t.Fatal(err)
-		}
-		want := verdictOf(vs)
-		got := outcomeOf(out)
-		if got != want {
-			t.Errorf("%s: %s %s: programs %s, evaluator %s", c.where, c.call.Process.Binary, c.call.Args[0].File.Path, got, want)
-			continue
-		}
-		if out.Posted {
-			// The event carries the argument as a status word, the length
-			// and the path.
-			if len(out.Args) < 8 {
-				t.Errorf("%s: event with %d bytes of arguments", c.where, len(out.Args))
+		for i, h := range hooks {
+			if normFn(h.Call) != c.fn {
 				continue
 			}
-			n := int(binary.LittleEndian.Uint32(out.Args[4:]))
-			if len(out.Args) < 8+n || string(out.Args[8:8+n]) != c.call.Args[0].File.Path {
-				t.Errorf("%s: the event has the path %q, want %q", c.where, out.Args[8:min(len(out.Args), 8+n)], c.call.Args[0].File.Path)
+			reached++
+			want, got, err := compare(ev, machines[i], h, c)
+			switch {
+			case err != nil:
+				t.Errorf("%s: hook %d: %v", c.where, i, err)
+			case want != got:
+				t.Errorf("%s: %s hook %d %s%s: programs %s, evaluator %s", c.where, c.proc.Binary, i, c.fn, fmtArgs(c.args), got, want)
+			default:
+				agree++
 			}
 		}
-		t.Logf("%s %s: %s", c.call.Process.Binary, c.call.Args[0].File.Path, got)
 	}
+	if reached == 0 {
+		t.Fatal("no call reaches a hook")
+	}
+	return agree
+}
+
+func fmtArgs(args []rawArg) string {
+	var s []string
+	for _, a := range args {
+		switch a.kind {
+		case rawNum:
+			s = append(s, fmt.Sprint(int64(a.n))) //nolint:gosec // register image.
+		default:
+			s = append(s, fmt.Sprintf("%q", a.s))
+		}
+	}
+	return " (" + strings.Join(s, ", ") + ")"
+}
+
+// compare runs call c in the programs of a hook and asks the evaluator about
+// it.
+func compare(ev *tracingpolicy.Evaluator, m *Machine, h *tracingpolicy.Hook, c scenarioCall) (want, got result, err error) {
+	e, err := eventOf(h, c)
+	if err != nil {
+		return want, got, err
+	}
+	vs, err := ev.EvaluateAll(e)
+	if err != nil {
+		return want, got, err
+	}
+	for _, v := range vs {
+		if v.Hook != nil && v.Hook.Index == h.Index {
+			want = verdictOf(v)
+		}
+	}
+	out, err := m.Run(callOf(h, c))
+	if err != nil {
+		return want, got, err
+	}
+	return want, outcomeOf(out), nil
 }
 
 // result is what the two sides are compared on.
 type result struct {
-	posted bool
-	action string
-	killed bool
+	posted   bool
+	action   string
+	signal   int64
+	override int64
 }
 
 func (r result) String() string {
-	if !r.posted && !r.killed {
+	var s []string
+	if r.posted {
+		s = append(s, "posted "+r.action)
+	}
+	if r.signal != 0 {
+		s = append(s, fmt.Sprintf("signal %d", r.signal))
+	}
+	if r.override != 0 {
+		s = append(s, fmt.Sprintf("override %d", r.override))
+	}
+	if len(s) == 0 {
 		return "silent"
 	}
-	s := "not posted"
-	if r.posted {
-		s = "posted " + r.action
-	}
-	if r.killed {
-		s += ", killed"
-	}
-	return s
+	return strings.Join(s, ", ")
 }
 
 func outcomeOf(o *Outcome) result {
-	r := result{posted: o.Posted, killed: o.Killed()}
+	r := result{posted: o.Posted}
 	if o.Posted {
 		r.action = map[uint64]string{0: "Post", 2: "Sigkill", 4: "Override", 9: "Signal"}[o.Action]
 		if r.action == "" {
 			r.action = fmt.Sprintf("action %d", o.Action)
 		}
 	}
+	if n := len(o.Signals); n > 0 {
+		r.signal = o.Signals[n-1]
+	}
+	if n := len(o.Overrides); n > 0 {
+		r.override = o.Overrides[n-1]
+	}
 	return r
 }
 
-func verdictOf(vs []*tracingpolicy.Verdict) result {
+func verdictOf(v *tracingpolicy.Verdict) result {
 	var r result
-	for _, v := range vs {
-		if v.Killed {
-			r.killed = true
+	if v.Posted {
+		r.posted = true
+		r.action = string(v.Action)
+		if r.action == "" {
+			r.action = string(tracingpolicy.ActionPost)
 		}
-		if v.Posted && !r.posted {
-			r.posted = true
-			r.action = string(v.Action)
-			if r.action == "" {
-				r.action = string(tracingpolicy.ActionPost)
-			}
-		}
+	}
+	r.signal = int64(v.Signal)
+	if v.Override {
+		r.override = int64(v.Errno)
 	}
 	return r
 }
 
-func callOf(e *tracingpolicy.Event) Call {
-	p := e.Process
-	return Call{
-		Process: Process{PID: p.PID, TGID: p.PID, UID: p.UID, Binary: p.Binary, Comm: commOf(p.Binary)},
-		Args:    []Arg{{File: &File{Path: e.Args[0].Str, Mode: 0o100644}}},
+// eventOf is call c as the evaluator sees it at hook h.
+func eventOf(h *tracingpolicy.Hook, c scenarioCall) (*tracingpolicy.Event, error) {
+	e := &tracingpolicy.Event{
+		Kind:     tracingpolicy.EventKprobe,
+		Function: c.fn,
+		Process:  c.proc,
+		Parent:   c.parent,
 	}
+	if h.Syscall {
+		e.Function = "__x64_" + c.fn
+	}
+	for _, a := range h.Args {
+		if int(a.Index) >= len(c.args) {
+			return nil, fmt.Errorf("the call has no argument %d", a.Index)
+		}
+		r := c.args[int(a.Index)]
+		var v tracingpolicy.Value
+		switch a.Type {
+		case "int":
+			v = tracingpolicy.Value{Kind: tracingpolicy.ValueInt, Type: a.Type, Int: int64(int32(r.n))} //nolint:gosec // an int argument is 32 bits.
+		case "string":
+			v = tracingpolicy.Value{Kind: tracingpolicy.ValueString, Type: a.Type, Str: r.s}
+		case "file", "path":
+			v = tracingpolicy.Value{Kind: tracingpolicy.ValuePath, Type: a.Type, Str: r.s, Permission: "-rw-r--r--"}
+		default:
+			return nil, fmt.Errorf("argument type %q", a.Type)
+		}
+		e.Args = append(e.Args, v)
+	}
+	return e, nil
+}
+
+// callOf is call c as the machine of hook h sees it.
+func callOf(h *tracingpolicy.Hook, c scenarioCall) Call {
+	p := c.proc
+	out := Call{
+		Process: Process{PID: p.PID, TGID: p.PID, UID: p.UID, Binary: p.Binary, Comm: commOf(p.Binary)},
+		Syscall: h.Syscall,
+	}
+	for _, r := range c.args {
+		switch r.kind {
+		case rawStr:
+			out.Args = append(out.Args, Arg{Str: r.s, Text: true})
+		case rawFile:
+			out.Args = append(out.Args, Arg{File: &File{Path: r.s, Mode: 0o100644}})
+		default:
+			out.Args = append(out.Args, Arg{Int: r.n})
+		}
+	}
+	return out
 }
 
 func commOf(binary string) string {
 	c := path.Base(binary)
 	return c[:min(len(c), 15)]
-}
-
-// synth makes a call of the hook by proc on file, with the shape of the
-// event like.
-func synth(like *tracingpolicy.Event, proc *tracingpolicy.Process, file, where string) fileEvent {
-	e := *like
-	e.Process = *proc
-	e.Observed = nil
-	e.Args = []tracingpolicy.Value{{Kind: tracingpolicy.ValuePath, Type: "file", Str: file, Permission: "-rw-r--r--"}}
-	return fileEvent{call: callOf(&e), event: &e, where: where}
-}
-
-// silentSteps are the steps of a scenario that opened a file and have no
-// event in the export.
-func silentSteps(t *testing.T, dir string) []silentCall {
-	t.Helper()
-	b, err := os.ReadFile(filepath.Join(dir, "outcomes.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var o struct {
-		Steps []struct {
-			Name string   `json:"name"`
-			Argv []string `json:"argv"`
-			PID  uint32   `json:"pid"`
-		} `json:"steps"`
-	}
-	if err := json.Unmarshal(b, &o); err != nil {
-		t.Fatal(err)
-	}
-	ex, err := os.ReadFile(filepath.Join(dir, "export.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out []silentCall
-	for _, s := range o.Steps {
-		if len(s.Argv) < 3 || s.Argv[1] != "open" {
-			continue
-		}
-		if strings.Contains(string(ex), fmt.Sprintf(`"file_arg":{"path":%q`, s.Argv[2])) {
-			continue
-		}
-		out = append(out, silentCall{why: s.Name, pid: s.PID, path: s.Argv[2]})
-	}
-	return out
 }

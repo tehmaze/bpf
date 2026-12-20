@@ -28,6 +28,9 @@ func (m *Machine) Load(h *Hook) error {
 	if err := m.update("filter_map", key32(0), h.Selectors); err != nil {
 		return err
 	}
+	if err := m.update("policy_conf", key32(0), []byte{h.Mode}); err != nil {
+		return err
+	}
 
 	for key, sel := range h.Binaries {
 		r, err := newRecord(m.Collection.BTF, "match_binaries_sel_opts")

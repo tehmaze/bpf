@@ -17,6 +17,14 @@ import (
 // others are reached through the tail call array.
 const entryProgram = "generic_kprobe_event"
 
+// The programs that carry out an Override action: the sensor attaches the
+// kprobe one to system calls, which the kernel lets a kprobe override, and
+// the fmod_ret one to the other functions.
+const (
+	overrideKprobe = "generic_kprobe_override"
+	overrideFmod   = "generic_fmodret_override"
+)
+
 // callsMap is the program array the generic kprobe programs tail call through.
 // ctxAddr is the pointer the VM passes as the context: region 1.
 const ctxAddr = 1 << 32
@@ -34,9 +42,12 @@ type Machine struct {
 	maps   []maps.Map
 	byName map[string]int
 	entry  *ebpf.VM
-	cpus   int
-	regs   []byte
-	ksyms  ebpf.Option
+
+	// overKprobe and overFmod are the programs that carry out an override.
+	overKprobe, overFmod *ebpf.VM
+	cpus                 int
+	regs                 []byte
+	ksyms                ebpf.Option
 
 	// names is where the next name of a dentry goes.
 	names uint64
@@ -80,7 +91,7 @@ func NewMachine(path string, target *btf.Spec) (*Machine, error) {
 	}
 	m.maps = ms
 
-	opts := m.options()
+	opts := m.options(progs.TypeKprobe)
 	calls, ok := m.Map(callsMap).(*maps.ProgArray)
 	if !ok {
 		return nil, fmt.Errorf("no program array %q", callsMap)
@@ -98,10 +109,16 @@ func NewMachine(path string, target *btf.Spec) (*Machine, error) {
 	if m.entry, err = m.program(entryProgram, opts, vms); err != nil {
 		return nil, err
 	}
+	if m.overKprobe, err = m.program(overrideKprobe, opts, vms); err != nil {
+		return nil, err
+	}
+	if m.overFmod, err = m.program(overrideFmod, m.options(progs.TypeTracing), vms); err != nil {
+		return nil, err
+	}
 	return m, nil
 }
 
-func (m *Machine) options() []ebpf.Option {
+func (m *Machine) options(t progs.Type) []ebpf.Option {
 	var ex []ebpf.Extern
 	for _, x := range m.Collection.Externs {
 		ex = append(ex, x.Extern)
@@ -121,7 +138,7 @@ func (m *Machine) options() []ebpf.Option {
 		ebpf.WithExterns(ex),
 		ebpf.WithKfuncs(ebpf.DefaultKfuncs()),
 		m.ksyms,
-		ebpf.WithProgramType(progs.TypeKprobe),
+		ebpf.WithProgramType(t),
 		ebpf.WithInstructionLimit(50_000_000),
 	}
 }

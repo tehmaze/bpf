@@ -70,24 +70,46 @@ func (m *Machine) Run(c Call) (*Outcome, error) {
 		return nil, err
 	}
 
-	regs := ctx.NewRegs(ctx.ArchX86_64)
+	vals := make([]uint64, len(c.Args))
 	for i, a := range c.Args {
-		var v uint64
 		switch {
 		case a.File != nil:
 			f, err := w.file(a.File)
 			if err != nil {
 				return nil, err
 			}
-			v = f.Addr()
-		case a.Str != "":
-			if v, err = w.userString(a.Str); err != nil {
+			vals[i] = f.Addr()
+		case a.Text || a.Str != "":
+			if vals[i], err = w.userString(a.Str); err != nil {
 				return nil, err
 			}
 		default:
-			v = a.Int
+			vals[i] = a.Int
 		}
-		regs.SetArg(i+1, v)
+	}
+	regs := ctx.NewRegs(ctx.ArchX86_64)
+	if c.Syscall {
+		// A system call hook sees the wrapper, whose only argument is the
+		// pt_regs of the user space caller; the programs read the
+		// arguments from there, in the registers of the syscall ABI.
+		inner := ctx.NewRegs(ctx.ArchX86_64)
+		for i, v := range vals {
+			if i >= len(syscallRegs) {
+				break
+			}
+			if err := inner.Set(syscallRegs[i], v); err != nil {
+				return nil, err
+			}
+		}
+		addr, err := w.bytes(inner.Bytes())
+		if err != nil {
+			return nil, err
+		}
+		regs.SetArg(1, addr)
+	} else {
+		for i, v := range vals {
+			regs.SetArg(i+1, v)
+		}
 	}
 
 	defer func() { m.names = w.names }()
@@ -128,6 +150,9 @@ func (m *Machine) Run(c Call) (*Outcome, error) {
 	if out.Return, err = m.entry.RunCtx(regs, env); err != nil {
 		return out, fmt.Errorf("entry program: %w", err)
 	}
+	if err := m.override(c, regs, env, out); err != nil {
+		return out, err
+	}
 	for rec := range reader.All() {
 		out.Events = append(out.Events, rec)
 	}
@@ -138,6 +163,30 @@ func (m *Machine) Run(c Call) (*Outcome, error) {
 	}
 	return out, nil
 }
+
+// override runs the program that carries out an Override action, as the
+// kernel does after the entry program: the kprobe of the sensor for a system
+// call, which sets the return value itself, and the fmod_ret program for the
+// other functions, whose return value replaces that of the function.
+func (m *Machine) override(c Call, regs *ctx.Regs, env *ctx.Env, out *Outcome) error {
+	if c.Syscall {
+		if _, err := m.overKprobe.RunCtx(regs, env); err != nil {
+			return fmt.Errorf("override program: %w", err)
+		}
+		return nil
+	}
+	ret, err := m.overFmod.RunCtx(ctx.NewTracing(nil, 0, true), env)
+	if err != nil {
+		return fmt.Errorf("override program: %w", err)
+	}
+	if ret != 0 {
+		out.Overrides = append(out.Overrides, int64(int32(ret)))
+	}
+	return nil
+}
+
+// syscallRegs are the registers of the arguments of a system call on x86_64.
+var syscallRegs = [...]string{"di", "si", "dx", "r10", "r8", "r9"}
 
 // execve fills the execve map entry the exec sensor makes for the process.
 func (m *Machine) execve(p Process) error {

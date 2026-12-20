@@ -94,6 +94,13 @@ type Call struct {
 	// kprobe-multi program gets as its attach cookie; 0 without it.
 	Hook uint32
 
+	// Return says that the function returns after the call: the return
+	// probe runs with Result in the return value register, in the hook with
+	// ReturnHook as its index among those with a return probe.
+	Return     bool
+	Result     uint64
+	ReturnHook uint32
+
 	// Continue says that the process made an earlier call on this machine
 	// and that call is not the first of its step: its entry in the execve
 	// map stays as the programs left it, with the baseline of the changes

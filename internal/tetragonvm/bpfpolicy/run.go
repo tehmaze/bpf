@@ -32,6 +32,13 @@ type Outcome struct {
 	// Return is what the entry program returned.
 	Return uint64
 
+	// EntryPosted and ReturnPosted say, for a call with a return probe,
+	// which of the two programs sent an event; Posted needs both, as the
+	// sensor merges them into one event and drops an entry whose return
+	// never arrives. ReturnAction is the action of the return event.
+	EntryPosted, ReturnPosted bool
+	ReturnAction              uint64
+
 	// Events are all records the programs wrote.
 	Events [][]byte
 }
@@ -51,6 +58,66 @@ func (o *Outcome) Killed() bool {
 // the task and the arguments, and runs the entry program with the tail calls
 // it makes.
 func (m *Machine) Run(c Call) (*Outcome, error) {
+	if m.Return != nil {
+		// What an earlier call left there is not for this one.
+		if err := copyMap(m.Map("retprobe_map"), nil); err != nil {
+			return nil, err
+		}
+	}
+	out, err := m.enter(c, uint64(c.Hook), nil)
+	if err != nil || !c.Return || m.Return == nil {
+		return out, err
+	}
+	// The entry programs left what the return program needs in the
+	// retprobe map, which the sensor shares between the two objects.
+	if err := copyMap(m.Return.Map("retprobe_map"), m.Map("retprobe_map")); err != nil {
+		return out, err
+	}
+	if v := m.Map("process_call_heap").Lookup(key32(0)); v != nil {
+		if err := m.Return.Map("process_call_heap").Update(key32(0), v, maps.UpdateAny); err != nil {
+			return out, err
+		}
+	}
+	ret, err := m.Return.enter(c, uint64(c.ReturnHook), &c.Result)
+	if err != nil {
+		return out, fmt.Errorf("return: %w", err)
+	}
+	out.EntryPosted, out.ReturnPosted = out.Posted, ret.Posted
+	out.Posted = out.Posted && ret.Posted
+	out.ReturnAction = ret.Action
+	out.Signals = append(out.Signals, ret.Signals...)
+	out.Overrides = append(out.Overrides, ret.Overrides...)
+	out.Events = append(out.Events, ret.Events...)
+	return out, nil
+}
+
+// copyMap makes dst hold what src holds.
+func copyMap(dst, src maps.Map) error {
+	keys := func(m maps.Map) [][]byte { return m.(interface{ Keys() [][]byte }).Keys() }
+	for _, k := range keys(dst) {
+		if err := dst.Delete(k); err != nil {
+			return err
+		}
+	}
+	if src == nil {
+		return nil
+	}
+	for _, k := range keys(src) {
+		v := src.Lookup(k)
+		if v == nil {
+			continue
+		}
+		if err := dst.Update(k, v, maps.UpdateAny); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// enter runs the entry program of the machine: of the object of the entry
+// probes, or with a return value of the object of the return probes. cookie
+// is what the kprobe-multi program gets as attach cookie.
+func (m *Machine) enter(c Call, cookie uint64, result *uint64) (*Outcome, error) {
 	w, err := m.newWorld()
 	if err != nil {
 		return nil, err
@@ -138,7 +205,7 @@ func (m *Machine) Run(c Call) (*Outcome, error) {
 		Kernel:       m.Kernel.Memory(),
 		User:         &w.umem,
 		CPUs:         uint32(m.cpus),
-		AttachCookie: uint64(c.Hook),
+		AttachCookie: cookie,
 		PerCPUBase:   m.Kernel.PerCPU(m.cpus),
 		Now:          func() uint64 { return 1_000_000_000 },
 		OnAction: func(a ctx.Action) {
@@ -151,11 +218,16 @@ func (m *Machine) Run(c Call) (*Outcome, error) {
 		},
 	}
 	reader := m.Map("tg_rb_events").(*maps.RingBuf).Reader()
+	if result != nil {
+		regs.SetReturn(*result)
+	}
 	if out.Return, err = m.entry.RunCtx(regs, env); err != nil {
 		return out, fmt.Errorf("entry program: %w", err)
 	}
-	if err := m.override(c, regs, env, out); err != nil {
-		return out, err
+	if m.overKprobe != nil {
+		if err := m.override(c, regs, env, out); err != nil {
+			return out, err
+		}
 	}
 	for rec := range reader.All() {
 		out.Events = append(out.Events, rec)

@@ -17,6 +17,9 @@ import (
 // others are reached through the tail call array.
 const entryProgram = "generic_kprobe_event"
 
+// returnProgram is the entry point of the return probe object.
+const returnProgram = "generic_retkprobe_event"
+
 // The programs that carry out an Override action: the sensor attaches the
 // kprobe one to system calls, which the kernel lets a kprobe override, and
 // the fmod_ret one to the other functions.
@@ -32,6 +35,10 @@ type Machine struct {
 
 	// Kernel is the modelled kernel memory the programs read.
 	Kernel *ctx.Kernel
+
+	// Return is the machine of the return probes of the hooks that have
+	// one, nil without; see [Machine.SetReturn].
+	Return *Machine
 
 	maps   []maps.Map
 	byName map[string]int
@@ -66,6 +73,19 @@ func NewMachine(path string, target *btf.Spec) (*Machine, error) {
 // matchBinaries filters and the other filter maps are shared. [Machine.LoadAt]
 // fills the entry of one hook and [Call.Hook] says which hook a call enters.
 func NewMultiMachine(path string, target *btf.Spec, hooks int) (*Machine, error) {
+	return newMachine(path, target, hooks, entryProgram)
+}
+
+// NewReturnMachine loads the object of the return probes of a policy, the
+// generic retkprobe one or its kprobe-multi variant, with room for the
+// configuration of hooks return probes. The sensor loads it next to the
+// entry object, with its own maps: [Machine.LoadReturnAt] fills it for the
+// entry machine, which hands it what the entry programs stored.
+func NewReturnMachine(path string, target *btf.Spec, hooks int) (*Machine, error) {
+	return newMachine(path, target, hooks, returnProgram)
+}
+
+func newMachine(path string, target *btf.Spec, hooks int, entry string) (*Machine, error) {
 	stubs := map[string][]ebpf.Instruction{}
 	for i := range 8 {
 		stubs[fmt.Sprintf("cel_expr_%d", i)] = []ebpf.Instruction{ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit()}
@@ -105,8 +125,11 @@ func NewMultiMachine(path string, target *btf.Spec, hooks int) (*Machine, error)
 
 	opts := m.options(progs.TypeKprobe)
 	vms := map[string]*ebpf.VM{}
-	if m.entry, err = m.program(entryProgram, opts, vms); err != nil {
+	if m.entry, err = m.program(entry, opts, vms); err != nil {
 		return nil, err
+	}
+	if entry == returnProgram {
+		return m, nil
 	}
 	if m.overKprobe, err = m.program(overrideKprobe, opts, vms); err != nil {
 		return nil, err

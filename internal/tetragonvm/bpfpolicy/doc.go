@@ -25,12 +25,25 @@
 // the entry the earlier calls left, so that a sequence of calls can be
 // compared with an evaluator session.
 //
+// A hook with return: true has a second program set, loaded from the retkprobe
+// object into a machine of its own ([NewReturnMachine], [Machine.Return],
+// [Machine.LoadReturnAt]); with kprobe multi it is indexed by the position
+// among the hooks that return. [Machine.Run] enters the entry programs, hands
+// the return programs what the sensor shares between the two objects (the
+// retprobe map and the scratch heap that the entry programs filled), and runs
+// them with the return value in the register. The sensor merges the two
+// events into one, and drops an entry whose return filters fail, so a call
+// posts when both programs send an event: [Outcome.EntryPosted] and
+// [Outcome.ReturnPosted] tell them apart. A buffer argument reads its size
+// from another argument or, with returnCopy, from the return value.
+//
 // Only what a policy needs is modelled so far: kprobes on a function or a
-// system call whose arguments are int, string, file or path values; matchArgs
+// system call whose arguments are int, uint32, size_t, char_buf, string, file
+// or path values, or nop; an int return value; matchArgs and matchReturnArgs
 // with the Equal, NotEqual, Prefix, Postfix, GreaterThan, LessThan and Mask
 // operators; matchBinaries; matchPIDs, matchNamespaces, matchCapabilities and
 // the two changes filters; and the Post, NoPost, Sigkill, Signal and Override
-// actions, in enforce and monitor mode. A policy outside that fails to encode
+// actions (also as matchReturnActions), in enforce and monitor mode. A policy outside that fails to encode
 // with [ErrUnsupported]; a program that reads memory the model lacks fails
 // the run instead of seeing zeros.
 //

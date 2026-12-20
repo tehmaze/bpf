@@ -57,10 +57,13 @@ type scenarioCall struct {
 	proc   tracingpolicy.Process
 	parent *tracingpolicy.Process
 	args   []rawArg
+
+	// ret is the value the function returns, as a register image.
+	ret uint64
 }
 
 func (c scenarioCall) key() string {
-	return fmt.Sprintf("%d %s %v", c.proc.PID, c.fn, c.args)
+	return fmt.Sprintf("%d %s %v %d", c.proc.PID, c.fn, c.args, c.ret)
 }
 
 // normFn drops the architecture prefix of a system call symbol.
@@ -94,15 +97,30 @@ func callsOf(t *testing.T, dir string, pol *tracingpolicy.Policy, set *tracingpo
 				h = x
 			}
 		}
-		if h == nil || len(e.Args) != len(h.Args) {
+		if h == nil {
+			continue
+		}
+		// Tetragon leaves the arguments of type nop out of the export.
+		var named []tracingpolicy.Arg
+		for _, a := range h.Args {
+			if a.Type != "nop" {
+				named = append(named, a)
+			}
+		}
+		if len(e.Args) != len(named) {
 			continue
 		}
 		c := scenarioCall{where: e.Pos.String(), fn: fn, syscall: h.Syscall, proc: e.Process, parent: e.Parent}
-		for i, a := range h.Args {
+		if r := e.Return; r != nil {
+			c.ret = uint64(r.Int) //nolint:gosec // register image.
+		}
+		for i, a := range named {
 			for len(c.args) <= int(a.Index) {
 				c.args = append(c.args, num(0))
 			}
 			switch v := e.Args[i]; v.Kind {
+			case tracingpolicy.ValueBytes:
+				c.args[int(a.Index)] = str(string(v.Bytes))
 			case tracingpolicy.ValueInt:
 				c.args[int(a.Index)] = num(v.Int)
 			case tracingpolicy.ValueUint:
@@ -149,10 +167,24 @@ func callsOf(t *testing.T, dir string, pol *tracingpolicy.Policy, set *tracingpo
 			continue
 		}
 		var errno int
+		var ret int64
 		if r := s.Result; r != nil {
-			errno = r.Errno
+			errno, ret = r.Errno, r.Ret
+			if errno != 0 {
+				ret = -int64(errno)
+			}
 		}
-		for _, sc := range stepCalls(args, errno) {
+		// Every helper reports on its standard output, and the write
+		// operation writes its data to a file, with the descriptor after
+		// the three it starts with.
+		writes := []scenarioCall{{fn: "sys_write", syscall: true, args: []rawArg{num(1), str(s.Stdout), num(int64(len(s.Stdout)))}}}
+		if len(args) == 3 && args[0] == "write" {
+			writes = append(writes, scenarioCall{fn: "sys_write", syscall: true, args: []rawArg{num(3), str(args[2]), num(int64(len(args[2])))}})
+		}
+		for _, sc := range append(stepCalls(args, errno), writes...) {
+			if strings.HasPrefix(sc.fn, "sys_") {
+				sc.ret = uint64(ret) //nolint:gosec // register image.
+			}
 			sc.where = "step " + s.Name
 			sc.proc = *proc
 			sc.parent = set.Processes[proc.ParentExecID]
@@ -281,6 +313,15 @@ func variants(c scenarioCall) []scenarioCall {
 	o := c
 	o.where, o.proc = c.where+" (other binary)", other
 	out = append(out, o)
+	for _, n := range []int64{0, 1, -1, -2, 3, int64(int32(c.ret)) + 1, int64(int32(c.ret)) - 1, 1 << 31, 1 << 32} { //nolint:gosec // register image.
+		if uint64(n) == c.ret { //nolint:gosec // register image.
+			continue
+		}
+		v := c
+		v.ret = uint64(n) //nolint:gosec // register image.
+		v.where = fmt.Sprintf("%s (return %d)", c.where, n)
+		out = append(out, v)
+	}
 	for i, a := range c.args {
 		if a.kind == rawNum {
 			for _, n := range []int64{int64(a.n) + 1, int64(a.n) - 1, 0, 1, -1, 1 << 31, 1<<31 - 1, 1 << 32, int64(a.n) | 1<<32} { //nolint:gosec // register image.
@@ -309,4 +350,27 @@ func variants(c scenarioCall) []scenarioCall {
 		}
 	}
 	return out
+}
+
+// sized makes the size argument of every buffer of the hook the length of the
+// buffer, which a call that passes the buffer and its size keeps true.
+func sized(h *tracingpolicy.Hook, c scenarioCall) scenarioCall {
+	var args []rawArg
+	for _, a := range h.Args {
+		if a.Type != "char_buf" || a.SizeArgIndex == 0 || a.ReturnCopy {
+			continue
+		}
+		n, buf := int(a.SizeArgIndex)-1, int(a.Index)
+		if n >= len(c.args) || buf >= len(c.args) || c.args[buf].kind == rawNum {
+			continue
+		}
+		if args == nil {
+			args = slices.Clone(c.args)
+		}
+		args[n] = rawArg{kind: rawNum, n: uint64(len(c.args[buf].s))}
+	}
+	if args != nil {
+		c.args = args
+	}
+	return c
 }

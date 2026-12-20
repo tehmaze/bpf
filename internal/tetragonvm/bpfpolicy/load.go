@@ -126,6 +126,32 @@ func (m *Machine) LoadAt(index uint32, h *Hook) error {
 	return m.rodata()
 }
 
+// LoadReturnAt puts what the sensor loads for the return probe of a hook
+// into the machine of the return probes: the same event configuration, the
+// selector buffer with the return filters and actions, and the feature mask
+// of those. index is the position among the hooks that have a return probe.
+func (m *Machine) LoadReturnAt(index uint32, h *Hook) error {
+	r := m.Return
+	if r == nil {
+		return errors.New("bpfpolicy: the machine has no return probe object")
+	}
+	cfg, err := r.eventConfig(h)
+	if err != nil {
+		return err
+	}
+	if err := r.update("config_map", key32(index), cfg); err != nil {
+		return err
+	}
+	if err := r.update("filter_map", key32(index), h.ReturnSelectors); err != nil {
+		return err
+	}
+	if err := r.update("policy_conf", key32(0), []byte{h.Mode}); err != nil {
+		return err
+	}
+	r.features |= h.ReturnFeatures
+	return r.rodata()
+}
+
 func lpmKey(bits uint32, data []byte) []byte {
 	return append(key32(bits), data...)
 }
@@ -179,6 +205,10 @@ func (m *Machine) eventConfig(h *Hook) ([]byte, error) {
 	sets := map[string]uint64{"syscall": 0}
 	if h.Syscall {
 		sets["syscall"] = 1
+	}
+	if h.Return {
+		sets["argreturn"] = uint64(uint32(h.ReturnArg))
+		sets["argreturncopy"] = uint64(uint32(h.ReturnCopy))
 	}
 	for path, v := range sets {
 		if err := r.set(path, v); err != nil {

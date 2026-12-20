@@ -88,17 +88,27 @@ const (
 
 // Argument types of the kernel side, by the names a policy gives them.
 const (
-	typeInt    = 1
-	typeString = 6
-	typeFile   = 16
-	typePath   = 15
+	typeInt     = 1
+	typeBuf     = 2
+	typeSize    = 4
+	typeString  = 6
+	typeU32     = 13
+	typePath    = 15
+	typeFile    = 16
+	typeNop     = -1
+	typeUnset   = 0
+	metaRetCopy = 1 << 4
 )
 
 var argTypes = map[string]int32{
-	"int":    typeInt,
-	"string": typeString,
-	"file":   typeFile,
-	"path":   typePath,
+	"int":      typeInt,
+	"char_buf": typeBuf,
+	"size_t":   typeSize,
+	"string":   typeString,
+	"uint32":   typeU32,
+	"file":     typeFile,
+	"path":     typePath,
+	"nop":      typeNop,
 }
 
 // ErrUnsupported is wrapped by the errors for policy features the encoder
@@ -180,6 +190,19 @@ type Hook struct {
 	// Features are the bits of FEATURE_MASK the policy needs.
 	Features uint32
 
+	// Return is set for a hook with a return probe. ReturnArg is the type
+	// of the return value in the event configuration, ReturnCopy the type
+	// of the argument the return probe fills in, and ReturnSelectors the
+	// selector buffer of the return program: the filters on the return
+	// value and the return actions.
+	Return          bool
+	ReturnArg       int32
+	ReturnCopy      int32
+	ReturnSelectors []byte
+
+	// ReturnFeatures are the bits of FEATURE_MASK of the return program.
+	ReturnFeatures uint32
+
 	// Mode is the value of policy_conf, ModeEnforce when it is not set.
 	Mode uint8
 }
@@ -235,8 +258,8 @@ func Encode(h *tracingpolicy.Hook) (*Hook, error) {
 	if h.Kind != tracingpolicy.HookKprobe {
 		return nil, unsupported("hook kind %s", h.Kind)
 	}
-	if h.Return || h.ReturnArg != nil {
-		return nil, unsupported("return probes")
+	if h.ReturnArgAction != "" {
+		return nil, unsupported("returnArgAction")
 	}
 	if len(h.Selectors) > maxSelectors {
 		return nil, fmt.Errorf("bpfpolicy: %d selectors, at most %d", len(h.Selectors), maxSelectors)
@@ -251,10 +274,27 @@ func Encode(h *tracingpolicy.Hook) (*Hook, error) {
 		if !ok {
 			return nil, unsupported("argument type %q", a.Type)
 		}
-		if a.Resolve != "" || a.Source != "" || a.SizeArgIndex != 0 || a.ReturnCopy || a.MaxData {
+		if a.Resolve != "" || a.Source != "" || a.MaxData {
 			return nil, unsupported("argument options on %q", a.Type)
 		}
-		out.Args = append(out.Args, HookArg{Type: ty, Index: int32(a.Index)})
+		if (a.SizeArgIndex != 0 || a.ReturnCopy) && ty != typeBuf {
+			return nil, unsupported("buffer options on %q", a.Type)
+		}
+		meta := a.SizeArgIndex
+		if a.ReturnCopy {
+			meta |= metaRetCopy
+			out.ReturnCopy = ty
+		}
+		out.Args = append(out.Args, HookArg{Type: ty, Meta: meta, Index: int32(a.Index)})
+	}
+	if out.ReturnCopy != 0 && !h.Return {
+		return nil, unsupported("returnCopy without a return value")
+	}
+	if h.Return {
+		if h.ReturnArg == nil || h.ReturnArg.Type != "int" {
+			return nil, unsupported("return value of another type than int")
+		}
+		out.Return, out.ReturnArg = true, typeInt
 	}
 
 	var w buf
@@ -276,7 +316,49 @@ func Encode(h *tracingpolicy.Hook) (*Hook, error) {
 	}
 	out.Selectors = make([]byte, filterSize)
 	copy(out.Selectors, w.b)
+	if h.Return {
+		if err := out.returnSelectors(h); err != nil {
+			return nil, err
+		}
+	}
 	return out, nil
+}
+
+// returnSelectors writes the selector buffer of the return program. For each
+// selector it has the matchStates section, the matchCmdArgs section, the
+// matchReturnArgs filters over the one return argument, and the
+// matchReturnActions.
+func (o *Hook) returnSelectors(h *tracingpolicy.Hook) error {
+	arg := []HookArg{{Type: o.ReturnArg, Index: int32(h.ReturnArg.Index)}}
+	var w buf
+	w.u32(uint32(len(h.Selectors)))
+	offs := make([]int, len(h.Selectors))
+	for i := range h.Selectors {
+		offs[i] = w.skip()
+	}
+	for i, s := range h.Selectors {
+		w.close(offs[i])
+		sel := w.skip()
+		w.close(w.skip())
+		cmd := w.skip()
+		for range 5 {
+			w.u32(0)
+		}
+		w.close(cmd)
+		if err := o.matchFilters(&w, arg, []tracingpolicy.Arg{*h.ReturnArg}, s.MatchReturnArgs, &o.ReturnFeatures); err != nil {
+			return fmt.Errorf("selector %d: %w", i, err)
+		}
+		if err := o.actions(&w, s.MatchReturnActions); err != nil {
+			return fmt.Errorf("selector %d: %w", i, err)
+		}
+		w.close(sel)
+	}
+	if len(w.b) > filterSize {
+		return fmt.Errorf("bpfpolicy: the return selectors take %d bytes, the buffer has %d", len(w.b), filterSize)
+	}
+	o.ReturnSelectors = make([]byte, filterSize)
+	copy(o.ReturnSelectors, w.b)
+	return nil
 }
 
 // selector writes one selector in the order the programs read its sections.
@@ -284,8 +366,8 @@ func (o *Hook) selector(w *buf, h *tracingpolicy.Hook, s *tracingpolicy.Selector
 	if len(s.Unsupported) > 0 {
 		return unsupported("%s", strings.Join(s.Unsupported, ", "))
 	}
-	if len(s.MatchParentBinaries) > 0 || len(s.MatchReturnArgs) > 0 || len(s.MatchReturnActions) > 0 {
-		return unsupported("matchParentBinaries and return filters")
+	if len(s.MatchParentBinaries) > 0 {
+		return unsupported("matchParentBinaries")
 	}
 
 	// matchPIDs, matchNamespaces, matchCapabilities, matchNamespaceChanges,
@@ -324,10 +406,10 @@ func (o *Hook) selector(w *buf, h *tracingpolicy.Hook, s *tracingpolicy.Selector
 	w.close(ids)
 	w.close(callers)
 
-	if err := o.matchArgs(w, h, s); err != nil {
+	if err := o.matchFilters(w, o.Args, h.Args, s.MatchArgs, &o.Features); err != nil {
 		return err
 	}
-	return o.matchActions(w, s)
+	return o.actions(w, s.MatchActions)
 }
 
 func (o *Hook) matchBinaries(s *tracingpolicy.Selector, idx int) error {
@@ -409,8 +491,12 @@ func (o *Hook) postfixes(values []string) (uint32, error) {
 	return uint32(len(o.Postfixes) - 1), nil
 }
 
-func (o *Hook) matchArgs(w *buf, h *tracingpolicy.Hook, s *tracingpolicy.Selector) error {
-	if len(s.MatchArgs) > 5 {
+// matchFilters writes the argument filters of a selector: a length and the
+// offsets of five filters, then the filters. args are the arguments the
+// filters can name and targs their definitions; the feature bit of the
+// filters is added to features.
+func (o *Hook) matchFilters(w *buf, args []HookArg, targs []tracingpolicy.Arg, fs []tracingpolicy.ArgFilter, features *uint32) error {
+	if len(fs) > 5 {
 		return errors.New("at most five matchArgs")
 	}
 	start := len(w.b)
@@ -419,20 +505,20 @@ func (o *Hook) matchArgs(w *buf, h *tracingpolicy.Hook, s *tracingpolicy.Selecto
 	for i := range argOff {
 		argOff[i] = w.skip()
 	}
-	for i, f := range s.MatchArgs {
+	for i, f := range fs {
 		w.put(argOff[i], uint32(len(w.b)-start))
-		if err := o.matchArg(w, h, f); err != nil {
+		if err := o.matchArg(w, args, targs, f); err != nil {
 			return fmt.Errorf("matchArgs %d: %w", i, err)
 		}
-		o.Features |= featMatchArgFilters
+		*features |= featMatchArgFilters
 	}
 	w.close(length)
 	return nil
 }
 
-func (o *Hook) matchArg(w *buf, h *tracingpolicy.Hook, f tracingpolicy.ArgFilter) error {
+func (o *Hook) matchArg(w *buf, args []HookArg, targs []tracingpolicy.Arg, f tracingpolicy.ArgFilter) error {
 	pos := -1
-	for i, a := range h.Args {
+	for i, a := range targs {
 		if a.Index == f.Index {
 			pos = i
 			break
@@ -441,17 +527,18 @@ func (o *Hook) matchArg(w *buf, h *tracingpolicy.Hook, f tracingpolicy.ArgFilter
 	if pos < 0 {
 		return fmt.Errorf("no argument with index %d", f.Index)
 	}
-	ty := o.Args[pos].Type
+	ty := args[pos].Type
 	op, ok := operators[f.Operator]
 	if !ok {
-		return unsupported("operator %s on %s", f.Operator, h.Args[pos].Type)
+		return unsupported("operator %s on %s", f.Operator, targs[pos].Type)
 	}
 	stringy := ty == typeFile || ty == typePath || ty == typeString
+	numeric := ty == typeInt || ty == typeU32
 	switch {
 	case stringy:
-	case ty == typeInt && slices.Contains([]uint32{opEQ, opNEQ, opGT, opLT, opMask}, op):
+	case numeric && slices.Contains([]uint32{opEQ, opNEQ, opGT, opLT, opMask}, op):
 	default:
-		return unsupported("operator %s on %s", f.Operator, h.Args[pos].Type)
+		return unsupported("operator %s on %s", f.Operator, targs[pos].Type)
 	}
 	w.u32(uint32(pos))
 	w.u32(op)
@@ -472,7 +559,7 @@ func (o *Hook) matchArg(w *buf, h *tracingpolicy.Hook, f tracingpolicy.ArgFilter
 		w.u32(id)
 	case tracingpolicy.OpEqual, tracingpolicy.OpNotEqual:
 		if !stringy {
-			if err := intValues(w, f.Values); err != nil {
+			if err := intValues(w, f.Values, ty == typeU32); err != nil {
 				return err
 			}
 			break
@@ -481,7 +568,7 @@ func (o *Hook) matchArg(w *buf, h *tracingpolicy.Hook, f tracingpolicy.ArgFilter
 			return err
 		}
 	default:
-		if err := intValues(w, f.Values); err != nil {
+		if err := intValues(w, f.Values, ty == typeU32); err != nil {
 			return err
 		}
 	}
@@ -491,11 +578,19 @@ func (o *Hook) matchArg(w *buf, h *tracingpolicy.Hook, f tracingpolicy.ArgFilter
 
 // intValues writes the values of a filter on an int argument, one 32-bit
 // number each.
-func intValues(w *buf, values []string) error {
+func intValues(w *buf, values []string, unsigned bool) error {
 	if len(values) > maxMatchValues {
 		return fmt.Errorf("%d values, at most %d", len(values), maxMatchValues)
 	}
 	for _, v := range values {
+		if unsigned {
+			n, err := strconv.ParseUint(v, 0, 32)
+			if err != nil {
+				return fmt.Errorf("value %q: %w", v, err)
+			}
+			w.u32(uint32(n))
+			continue
+		}
 		n, err := strconv.ParseInt(v, 0, 32)
 		if err != nil {
 			return fmt.Errorf("value %q: %w", v, err)
@@ -578,12 +673,14 @@ func (o *Hook) strings(w *buf, values []string, trimNUL bool) error {
 	return nil
 }
 
-func (o *Hook) matchActions(w *buf, s *tracingpolicy.Selector) error {
-	if len(s.MatchActions) > 3 {
+// actions writes the actions of a selector, matchActions or
+// matchReturnActions.
+func (o *Hook) actions(w *buf, list []tracingpolicy.Action) error {
+	if len(list) > 3 {
 		return errors.New("at most three actions per selector")
 	}
 	start := w.skip()
-	for _, a := range s.MatchActions {
+	for _, a := range list {
 		switch a.Name {
 		case tracingpolicy.ActionPost:
 			if a.RateLimit != "" || a.KernelStackTrace || a.UserStackTrace || a.ImaHash {

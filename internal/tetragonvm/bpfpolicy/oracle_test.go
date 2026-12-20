@@ -19,6 +19,9 @@ import (
 const (
 	objectName = "bpf_generic_kprobe_v61.o"
 	multiName  = "bpf_multi_kprobe_v61.o"
+
+	returnObjectName = "bpf_generic_retkprobe_v61.o"
+	returnMultiName  = "bpf_multi_retkprobe_v61.o"
 )
 
 const corpus = "../../../tracingpolicy/testdata/oracle/v1.8.0"
@@ -59,8 +62,8 @@ var oracleCases = []struct {
 	// step, which the machine takes in order.
 	replay bool
 }{
-	{name: "filename_monitoring-adapted", skip: "return probes (matchReturnArgs and return values) are not modelled", unsupported: true},
-	{name: "filename_monitoring_filtered-adapted", skip: "return probes (matchReturnArgs and return values) are not modelled", unsupported: true},
+	{name: "filename_monitoring-adapted"},
+	{name: "filename_monitoring_filtered-adapted"},
 	{name: "followchildren", skip: "matchBinaries followChildren needs the binary-set map and the ancestry of the process", unsupported: true},
 	{name: "hardlink-observe"},
 	{name: "list-syscalls-tracepoint", skip: "tracepoint hooks use another object", unsupported: false},
@@ -86,10 +89,10 @@ var oracleCases = []struct {
 	{name: "monitor-mode"},
 	{name: "no-selectors-posts-all"},
 	{name: "nopost"},
-	{name: "openat_write", skip: "return probes (matchReturnArgs and return values) are not modelled", unsupported: true},
+	{name: "openat_write"},
 	{name: "override-errno"},
 	{name: "ratelimit-global", skip: "Post options (rateLimit) are not modelled", unsupported: true},
-	{name: "return-matchreturnargs", skip: "return probes (matchReturnArgs and return values) are not modelled", unsupported: false},
+	{name: "return-matchreturnargs"},
 	{name: "selector-order-first-match"},
 	{name: "selector-order-late-kill"},
 	{name: "selectors-none-match"},
@@ -104,7 +107,7 @@ var oracleCases = []struct {
 	{name: "tcp-connect", skip: "socket and network argument types are not modelled", unsupported: false},
 	{name: "tcp-connect-only-local-addrs-adapted", skip: "socket and network argument types are not modelled", unsupported: false},
 	{name: "tcp-connect-with-selectors", skip: "socket and network argument types are not modelled", unsupported: false},
-	{name: "write", skip: "char_buf arguments and return probes are not modelled", unsupported: true},
+	{name: "write"},
 }
 
 func TestBPFOracle(t *testing.T) {
@@ -192,13 +195,32 @@ func agentArg(t *testing.T, dir, flag string) bool {
 // agent runs without kprobe multi. With it, one program set serves all hooks,
 // so the machines of the hooks are one: the hooks find their configuration by
 // index and share the filter maps.
-func policyMachines(t *testing.T, dir string, pol *tracingpolicy.Policy) (machines []*Machine, multi bool) {
+func policyMachines(t *testing.T, dir string, pol *tracingpolicy.Policy) (machines []*Machine, multi bool, rank []uint32) {
+	t.Helper()
+	multi = !agentArg(t, dir, "--disable-kprobe-multi")
+	machines, rank = loadMachines(t, pol, multi)
+	return machines, multi, rank
+}
+
+// loadMachines is policyMachines for a policy with or without kprobe multi.
+// rank is the position of each hook among those with a return probe.
+func loadMachines(t *testing.T, pol *tracingpolicy.Policy, multi bool) (machines []*Machine, rank []uint32) {
 	t.Helper()
 	hooks := pol.Hooks()
-	multi = !agentArg(t, dir, "--disable-kprobe-multi")
 	machines = make([]*Machine, len(hooks))
+	rank = make([]uint32, len(hooks))
+	var nret int
+	for i, h := range hooks {
+		if h.Return {
+			rank[i] = uint32(nret) //nolint:gosec // a small count.
+			nret++
+		}
+	}
 	if multi {
 		machines[0] = machineFor(t, multiName, len(hooks))
+		if nret > 0 {
+			machines[0].Return = returnMachineFor(t, returnMultiName, nret)
+		}
 		for i := range machines {
 			machines[i] = machines[0]
 		}
@@ -209,17 +231,40 @@ func policyMachines(t *testing.T, dir string, pol *tracingpolicy.Policy) (machin
 			t.Fatalf("hook %d: %v", i, err)
 		}
 		enc.Mode = PolicyMode(pol)
-		at := uint32(0)
+		at, retAt := uint32(0), uint32(0)
 		if multi {
-			at = uint32(i) //nolint:gosec // a small count.
+			at, retAt = uint32(i), rank[i] //nolint:gosec // a small count.
 		} else {
 			machines[i] = machine(t)
+			if h.Return {
+				machines[i].Return = returnMachineFor(t, returnObjectName, 1)
+			}
 		}
 		if err := machines[i].LoadAt(at, enc); err != nil {
 			t.Fatalf("hook %d: %v", i, err)
 		}
+		if h.Return {
+			if err := machines[i].LoadReturnAt(retAt, enc); err != nil {
+				t.Fatalf("hook %d: %v", i, err)
+			}
+		}
 	}
-	return machines, multi
+	return machines, rank
+}
+
+// returnMachineFor loads the object of the return probes called name with
+// room for the given number of hooks.
+func returnMachineFor(t *testing.T, name string, hooks int) *Machine {
+	t.Helper()
+	spec := tetragonobj.KernelBTF(t, "6.12")
+	if spec == nil {
+		t.Skip("no 6.12 kernel BTF in the cache")
+	}
+	m, err := NewReturnMachine(filepath.Join(tetragonobj.Dir(t), name), spec, hooks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
 }
 
 // oracleCase runs the calls of a case through the programs of every hook and
@@ -229,7 +274,7 @@ func oracleCase(t *testing.T, dir string) (agree, posted int) {
 	t.Helper()
 	pol := parse(t, dir)
 	hooks := pol.Hooks()
-	machines, multi := policyMachines(t, dir, pol)
+	machines, multi, rank := policyMachines(t, dir, pol)
 	ev, err := tracingpolicy.NewEvaluatorOptions(pol, tracingpolicy.EvalOptions{NoKprobeMulti: !multi})
 	if err != nil {
 		t.Fatal(err)
@@ -270,7 +315,8 @@ func oracleCase(t *testing.T, dir string) (agree, posted int) {
 				continue
 			}
 			reached++
-			want, got, err := compare(ev, machines[i], h, c, multi, i)
+			c := sized(h, c)
+			want, got, err := compare(ev, machines[i], h, c, multi, i, rank[i])
 			switch {
 			case err != nil:
 				t.Errorf("%s: hook %d: %v", c.where, i, err)
@@ -305,7 +351,7 @@ func fmtArgs(args []rawArg) string {
 
 // compare runs call c in the programs of a hook and asks the evaluator about
 // it.
-func compare(ev *tracingpolicy.Evaluator, m *Machine, h *tracingpolicy.Hook, c scenarioCall, multi bool, idx int) (want, got result, err error) {
+func compare(ev *tracingpolicy.Evaluator, m *Machine, h *tracingpolicy.Hook, c scenarioCall, multi bool, idx int, rank uint32) (want, got result, err error) {
 	e, err := eventOf(h, c)
 	if err != nil {
 		return want, got, err
@@ -321,7 +367,7 @@ func compare(ev *tracingpolicy.Evaluator, m *Machine, h *tracingpolicy.Hook, c s
 	}
 	call := callOf(h, c)
 	if multi {
-		call.Hook = uint32(idx) //nolint:gosec // a small count.
+		call.Hook, call.ReturnHook = uint32(idx), rank //nolint:gosec // a small count.
 	}
 	out, err := m.Run(call)
 	if err != nil {
@@ -341,12 +387,18 @@ type result struct {
 	action   string
 	signal   int64
 	override int64
+
+	// retAction is the action of the return event.
+	retAction string
 }
 
 func (r result) String() string {
 	var s []string
 	if r.posted {
 		s = append(s, "posted "+r.action)
+	}
+	if r.retAction != "" && r.retAction != r.action {
+		s = append(s, "return action "+r.retAction)
 	}
 	if r.signal != 0 {
 		s = append(s, fmt.Sprintf("signal %d", r.signal))
@@ -368,6 +420,9 @@ func outcomeOf(o *Outcome) result {
 			r.action = fmt.Sprintf("action %d", o.Action)
 		}
 	}
+	if o.ReturnPosted && o.Posted {
+		r.retAction = map[uint64]string{0: "Post", 2: "Sigkill", 4: "Override", 9: "Signal"}[o.ReturnAction]
+	}
 	if n := len(o.Signals); n > 0 {
 		r.signal = o.Signals[n-1]
 	}
@@ -384,6 +439,12 @@ func verdictOf(v *tracingpolicy.Verdict) result {
 		r.action = string(v.Action)
 		if r.action == "" {
 			r.action = string(tracingpolicy.ActionPost)
+		}
+	}
+	if v.Posted && v.Hook != nil && v.Hook.Return {
+		r.retAction = string(v.ReturnAction)
+		if r.retAction == "" {
+			r.retAction = string(tracingpolicy.ActionPost)
 		}
 	}
 	r.signal = int64(v.Signal)
@@ -405,6 +466,9 @@ func eventOf(h *tracingpolicy.Hook, c scenarioCall) (*tracingpolicy.Event, error
 		e.Function = "__x64_" + c.fn
 	}
 	for _, a := range h.Args {
+		if a.Type == "nop" {
+			continue
+		}
 		if int(a.Index) >= len(c.args) {
 			return nil, fmt.Errorf("the call has no argument %d", a.Index)
 		}
@@ -413,6 +477,10 @@ func eventOf(h *tracingpolicy.Hook, c scenarioCall) (*tracingpolicy.Event, error
 		switch a.Type {
 		case "int":
 			v = tracingpolicy.Value{Kind: tracingpolicy.ValueInt, Type: a.Type, Int: int64(int32(r.n))} //nolint:gosec // an int argument is 32 bits.
+		case "uint32", "size_t":
+			v = tracingpolicy.Value{Kind: tracingpolicy.ValueUint, Type: a.Type, Uint: uint64(uint32(r.n))} //nolint:gosec // 32 bits.
+		case "char_buf":
+			v = tracingpolicy.Value{Kind: tracingpolicy.ValueBytes, Type: a.Type, Bytes: []byte(r.s)}
 		case "string":
 			v = tracingpolicy.Value{Kind: tracingpolicy.ValueString, Type: a.Type, Str: r.s}
 		case "file", "path":
@@ -421,6 +489,9 @@ func eventOf(h *tracingpolicy.Hook, c scenarioCall) (*tracingpolicy.Event, error
 			return nil, fmt.Errorf("argument type %q", a.Type)
 		}
 		e.Args = append(e.Args, v)
+	}
+	if h.Return {
+		e.Return = &tracingpolicy.Value{Kind: tracingpolicy.ValueInt, Type: "int", Int: int64(int32(c.ret))} //nolint:gosec // an int return value is 32 bits.
 	}
 	return e, nil
 }
@@ -436,6 +507,7 @@ func callOf(h *tracingpolicy.Hook, c scenarioCall) Call {
 		out.Process.PPID = c.parent.PID
 	}
 	out.Process.NSPID = p.NSPID
+	out.Return, out.Result = h.Return, c.ret
 	out.Process.Namespaces = inums(p.Namespaces)
 	out.Process.ExecNamespaces = inums(p.ExecNamespaces)
 	if p.CapsKnown {
@@ -491,6 +563,45 @@ func checkArgs(h *tracingpolicy.Hook, c scenarioCall, b []byte) error {
 			continue
 		}
 		switch a.Type {
+		case "nop":
+			// Only the status word.
+		case "uint32":
+			v, err := word()
+			if err != nil {
+				return err
+			}
+			if v != uint32(r.n) { //nolint:gosec // a 32-bit argument.
+				return fmt.Errorf("argument %d is %d in the event, %d in the call", a.Index, v, uint32(r.n)) //nolint:gosec // as above.
+			}
+		case "size_t":
+			lo, err := word()
+			if err != nil {
+				return err
+			}
+			if _, err := word(); err != nil {
+				return err
+			}
+			if lo != uint32(r.n) { //nolint:gosec // a size below 4 GiB.
+				return fmt.Errorf("argument %d is %d in the event, %d in the call", a.Index, lo, uint32(r.n)) //nolint:gosec // as above.
+			}
+		case "char_buf":
+			// The size and the size before the buffer was cut, then the
+			// bytes.
+			n, err := word()
+			if err != nil {
+				return err
+			}
+			if _, err := word(); err != nil {
+				return err
+			}
+			if uint32(len(b)) < n {
+				return fmt.Errorf("argument %d: %d bytes of %d", a.Index, len(b), n)
+			}
+			s := string(b[:n])
+			b = b[n:]
+			if r.kind != rawNum && s != r.s {
+				return fmt.Errorf("argument %d is %q in the event, %q in the call", a.Index, s, r.s)
+			}
 		case "int":
 			v, err := word()
 			if err != nil {

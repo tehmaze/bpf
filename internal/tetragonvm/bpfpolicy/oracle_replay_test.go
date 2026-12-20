@@ -25,7 +25,7 @@ func oracleReplay(t *testing.T, dir string) (agree, posted int) {
 	t.Helper()
 	pol := parse(t, dir)
 	hooks := pol.Hooks()
-	machines, multi := policyMachines(t, dir, pol)
+	machines, multi, _ := policyMachines(t, dir, pol)
 	ev, err := tracingpolicy.NewEvaluatorOptions(pol, tracingpolicy.EvalOptions{NoKprobeMulti: !multi})
 	if err != nil {
 		t.Fatal(err)

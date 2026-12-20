@@ -1,0 +1,126 @@
+
+core.bpfeb.o:	file format elf64-bpf
+
+Disassembly of section kprobe/do_sys_openat2:
+
+0000000000000000 <core_task_fields>:
+       0:	call 0x23
+       1:	w1 = 0x0
+       2:	if r0 == 0x0 goto +0xe <L1>
+       3:	w2 = 0x0
+       4:	r1 = *(u64 *)(r0 + 0x8)
+		0000000000000020:  CO-RE <byte_off> [5] struct task_struct::real_parent (0:2)
+       5:	if r1 == 0x0 goto +0x1 <L0>
+       6:	w2 = *(u32 *)(r1 + 0x0)
+		0000000000000030:  CO-RE <byte_off> [5] struct task_struct::pid (0:0)
+<L0>:
+       7:	r1 = 0x10
+		0000000000000038:  CO-RE <byte_sz> [5] struct task_struct::comm (0:3)
+       8:	w1 += w2
+       9:	r2 = 0x1
+		0000000000000048:  CO-RE <field_exists> [5] struct task_struct::fixture_only_field (0:4)
+      10:	w1 += w2
+      11:	r2 = 0x1
+		0000000000000058:  CO-RE <signed> [5] struct task_struct::pid (0:0)
+      12:	w1 += w2
+      13:	w2 = *(u32 *)(r0 + 0x0)
+		0000000000000068:  CO-RE <byte_off> [5] struct task_struct::pid (0:0)
+      14:	w1 += w2
+      15:	w2 = *(u32 *)(r0 + 0x4)
+		0000000000000078:  CO-RE <byte_off> [5] struct task_struct::tgid (0:1)
+      16:	w1 += w2
+<L1>:
+      17:	w0 = w1
+      18:	exit
+
+Disassembly of section kprobe/__kfree_skb:
+
+0000000000000000 <core_sk_buff>:
+       0:	w0 = 0x0
+       1:	r6 = *(u64 *)(r1 + 0x0)
+       2:	if r6 == 0x0 goto +0x20 <L0>
+       3:	r7 = 0x0
+		0000000000000018:  CO-RE <signed> [12] struct sk_buff::len (0:0)
+       4:	r9 = 0x0
+       5:	*(u64 *)(r10 - 0x8) = r9
+       6:	r1 = 0x4
+		0000000000000030:  CO-RE <byte_off> [12] struct sk_buff::pkt_type (0:2)
+       7:	r3 = r6
+       8:	r3 += r1
+       9:	r1 = r10
+      10:	r1 += -0x8
+      11:	r2 = 0x4
+		0000000000000058:  CO-RE <byte_sz> [12] struct sk_buff::pkt_type (0:2)
+      12:	call 0x71
+      13:	r8 = *(u64 *)(r10 - 0x8)
+      14:	*(u64 *)(r10 - 0x8) = r9
+      15:	r1 = 0x4
+		0000000000000078:  CO-RE <byte_off> [12] struct sk_buff::ignore_df (0:3)
+      16:	r3 = r6
+      17:	r3 += r1
+      18:	r1 = r10
+      19:	r1 += -0x8
+      20:	r2 = 0x4
+		00000000000000a0:  CO-RE <byte_sz> [12] struct sk_buff::ignore_df (0:3)
+      21:	call 0x71
+      22:	r0 = 0x1
+		00000000000000b0:  CO-RE <field_exists> [12] struct sk_buff::protocol (0:1)
+      23:	r8 <<= 0x30
+		00000000000000b8:  CO-RE <lshift_u64> [12] struct sk_buff::pkt_type (0:2)
+      24:	w0 += w7
+      25:	r1 = *(u64 *)(r10 - 0x8)
+      26:	r1 <<= 0x33
+		00000000000000d0:  CO-RE <lshift_u64> [12] struct sk_buff::ignore_df (0:3)
+      27:	r1 >>= 0x3f
+		00000000000000d8:  CO-RE <rshift_u64> [12] struct sk_buff::ignore_df (0:3)
+      28:	r8 >>= 0x3d
+		00000000000000e0:  CO-RE <rshift_u64> [12] struct sk_buff::pkt_type (0:2)
+      29:	w1 += w8
+      30:	w2 = *(u32 *)(r6 + 0x0)
+		00000000000000f0:  CO-RE <byte_off> [12] struct sk_buff::len (0:0)
+      31:	w0 += w2
+      32:	w2 = *(u16 *)(r6 + 0x4)
+		0000000000000100:  CO-RE <byte_off> [12] struct sk_buff::protocol (0:1)
+      33:	w0 += w2
+      34:	w0 += w1
+<L0>:
+      35:	exit
+
+Disassembly of section tp_btf/sched_switch:
+
+0000000000000000 <core_types_and_enums>:
+       0:	r2 = 0x1
+		0000000000000000:  CO-RE <type_exists> [5] struct task_struct
+       1:	r0 = 0x28
+		0000000000000008:  CO-RE <type_size> [5] struct task_struct
+       2:	w0 += w2
+       3:	r2 = 0x5 ll
+		0000000000000018:  CO-RE <local_type_id> [5] struct task_struct
+       5:	w0 += w2
+       6:	r2 = 0x5 ll
+		0000000000000030:  CO-RE <target_type_id> [5] struct task_struct
+       8:	w0 += w2
+       9:	r2 = 0x1
+		0000000000000048:  CO-RE <type_exists> [12] struct sk_buff
+      10:	w0 += w2
+      11:	r2 = 0x1b ll
+		0000000000000058:  CO-RE <enumval_value> [22] enum bpf_map_type::BPF_MAP_TYPE_RINGBUF = 27
+      13:	w0 += w2
+      14:	r2 = *(u64 *)(r1 + 0x8)
+      15:	r1 = *(u64 *)(r1 + 0x10)
+      16:	r3 = 0x1 ll
+		0000000000000080:  CO-RE <enumval_exists> [22] enum bpf_map_type::BPF_MAP_TYPE_RINGBUF = 27
+      18:	w0 += w3
+      19:	r3 = 0x1 ll
+		0000000000000098:  CO-RE <enumval_exists> [23] enum fixture_kind::FIXTURE_KIND_ONE = 1
+      21:	w0 += w3
+      22:	r3 = 0x2 ll
+		00000000000000b0:  CO-RE <enumval_value> [23] enum fixture_kind::FIXTURE_KIND_TWO = 2
+      24:	w0 += w3
+      25:	w2 = *(u32 *)(r2 + 0x0)
+		00000000000000c8:  CO-RE <byte_off> [5] struct task_struct::pid (0:0)
+      26:	w0 += w2
+      27:	w1 = *(u32 *)(r1 + 0x0)
+		00000000000000d8:  CO-RE <byte_off> [5] struct task_struct::pid (0:0)
+      28:	w0 += w1
+      29:	exit

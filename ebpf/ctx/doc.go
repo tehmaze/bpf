@@ -16,4 +16,11 @@
 // [Env] describes the rest of the world a run sees: the current task, the
 // CPU, the clock, and a modelled kernel and user [Memory] that the
 // probe_read helpers read.
+//
+// [Kernel] fills that kernel [Memory] from BTF. It allocates objects shaped
+// like the kernel's structs, sets members by dotted path, and builds a
+// task_struct from a [Task]. It also models typed kernel variables, including
+// per-CPU ones, for ebpf.WithKsyms and [Env.PerCPUBase]. A tracing program
+// reads such objects at offsets that CO-RE takes from the running kernel's
+// BTF, so the Kernel needs that same BTF.
 package ctx

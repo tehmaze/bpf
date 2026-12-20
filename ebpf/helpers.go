@@ -6,6 +6,7 @@ import (
 	"maps"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf/ctx"
 	ebpfmaps "github.com/tehmaze/bpf/ebpf/maps"
 )
 
@@ -264,3 +265,15 @@ func (c *Call) Exit(r0 uint64) {
 	c.act = actExit
 	c.exitVal = r0
 }
+
+// Env returns the environment of the run: the one given to [VM.RunCtx], or
+// the zero [ctx.Env] for other runs and when none was given. It is never nil.
+func (c *Call) Env() *ctx.Env { return c.m.env }
+
+// CPU returns the CPU the run is on, [ctx.Env.CPU]: the slot of per-CPU maps
+// that the helpers use.
+func (c *Call) CPU() uint32 { return c.m.env.CPU }
+
+// Context returns the context of a run started by [VM.RunCtx], nil for
+// [VM.Run] and [VM.RunContext].
+func (c *Call) Context() ctx.Context { return c.m.ctx }

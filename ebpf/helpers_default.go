@@ -127,8 +127,15 @@ func DefaultHelpers(opts ...HelperOption) *HelperSet {
 	h.Register(HelperGetCurrentPidTgid, func(*Call) (uint64, error) { return 0, nil })
 	h.Register(HelperForEachMapElem, helperForEachMapElem)
 	h.Register(HelperLoop, helperLoop)
+	for _, r := range registrars {
+		r(h, &cfg)
+	}
 	return h
 }
+
+// registrars add the helpers of the other helpers_*.go files to a new
+// default set, after the ones above.
+var registrars []func(*HelperSet, *helperConfig)
 
 func helperMapLookup(c *Call) (uint64, error) {
 	mp, err := c.Map(c.R1)

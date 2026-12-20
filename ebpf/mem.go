@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf/ctx"
 )
 
 // Memory regions. A pointer is uint64(regionID)<<32 | offset.
@@ -115,7 +116,16 @@ type machine struct {
 
 	// loops are the may_goto counters, one per frame.
 	loops [maxFrames]uint32
+
+	// env and ctx are those of a run started by VM.RunCtx; env is never
+	// nil during a run (the zero Env when the caller gave none), ctx is nil
+	// for VM.Run and VM.RunContext.
+	env *ctx.Env
+	ctx ctx.Context
 }
+
+// zeroEnv is the Env of a run that was given none.
+var zeroEnv ctx.Env
 
 // maxMayGoto is the number of times a frame can pass a may_goto before it
 // jumps (BPF_MAX_LOOPS in the kernel).
@@ -124,6 +134,7 @@ const maxMayGoto = 8 << 20
 func newMachine() *machine {
 	m := &machine{regions: make([]region, regionDynamic, regionDynamic+maxDynamicRegions)}
 	m.call.m = m
+	m.env = &zeroEnv
 	return m
 }
 
@@ -158,6 +169,7 @@ func (m *machine) release() {
 	m.regions = m.regions[:regionDynamic]
 	m.vm = nil
 	m.halted, m.haltVal = false, 0
+	m.env, m.ctx = &zeroEnv, nil
 	m.call.reset()
 }
 

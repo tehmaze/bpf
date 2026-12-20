@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf/ctx"
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/features"
@@ -215,6 +216,16 @@ func (vm *VM) Run(mem []byte) (uint64, error) {
 // instructions.
 func (vm *VM) RunContext(ctx, pkt []byte) (uint64, error) {
 	return vm.run(ctx, pkt, 0)
+}
+
+// RunCtx executes the program on a typed context, such as a [ctx.XDP] or a
+// [ctx.SKB], with r1 pointing to it. Loads and stores through r1 are checked
+// against the context's [ctx.Layout] and rewritten as the kernel rewrites
+// them: a load of xdp_md.data yields a pointer into the packet, which the
+// program can then read and, where the program type allows, write. env is
+// the world the helpers see; nil means the zero [ctx.Env].
+func (vm *VM) RunCtx(c ctx.Context, env *ctx.Env) (uint64, error) {
+	panic("ebpf: VM.RunCtx not implemented")
 }
 
 func clampRegion(b []byte) []byte {

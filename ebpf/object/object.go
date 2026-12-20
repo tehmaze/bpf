@@ -3,7 +3,7 @@ package object
 import (
 	"encoding/binary"
 	"errors"
-	"io"
+	"fmt"
 
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/btf"
@@ -97,7 +97,8 @@ type Program struct {
 	// function's body with map, global data and CO-RE relocations applied,
 	// followed by a copy of every subprogram it calls, transitively and once
 	// each, with call and function-address immediates pointing at the
-	// copies. It is nil when Err is non-nil.
+	// copies. It is nil when Err is non-nil, except for Err that is only
+	// [ErrUnknownSection].
 	Instructions []ebpf.Instruction
 
 	// Raw is the function's own body as compiled, with no relocation
@@ -125,8 +126,19 @@ type Program struct {
 
 	// Err is nil, or the reasons the program cannot run: an errors.Join of
 	// wrapped Err* values of this package, including those of the
-	// subprograms it calls.
+	// subprograms it calls. [ErrUnknownSection] alone does not stop the
+	// program from running: its Type is [progs.TypeUnspec] and Instructions
+	// is set.
 	Err error
+
+	// core are the CO-RE relocation records of the program and of its
+	// appended subprograms, by slot of Instructions.
+	core []coreReloc
+
+	// linked is the linked program of a program whose only fatal-free
+	// problem is ErrCORE: what Instructions becomes once the relocations
+	// are applied.
+	linked []ebpf.Instruction
 }
 
 // COREApplied is one CO-RE fixup as applied to a program.
@@ -211,16 +223,6 @@ func WithTargetBTF(target *btf.Spec) Option {
 	return func(c *config) { c.target = target }
 }
 
-// Load reads a BPF ELF object.
-func Load(r io.ReaderAt, opts ...Option) (*Collection, error) {
-	panic("object: Load not implemented")
-}
-
-// LoadFile reads the BPF ELF object at path.
-func LoadFile(path string, opts ...Option) (*Collection, error) {
-	panic("object: LoadFile not implemented")
-}
-
 // Program returns the program named name, or nil.
 func (c *Collection) Program(name string) *Program {
 	for _, p := range c.Programs {
@@ -243,15 +245,35 @@ func (c *Collection) Map(name string) *MapSpec {
 
 // NewMaps creates a runtime map for every map of the collection, in
 // [Collection.Maps] order, with global data maps holding their initial
-// contents. The result is meant for [ebpf.WithMaps]. A map whose type
-// ebpf/maps cannot create is nil in the result and reported in the joined
-// error; the other maps are still created.
+// contents and program arrays holding the programs of their initializers.
+// The result is meant for [ebpf.WithMaps]. A map whose type ebpf/maps cannot
+// create is nil in the result and reported, wrapping [ErrUnsupportedMap], in
+// the joined error; the other maps are still created.
+//
+// The programs in program arrays are VMs made with [ebpf.New] over the
+// returned maps and no options; a program that cannot be made is reported
+// and its slot stays empty. [Collection.NewVM] passes its options on.
 func (c *Collection) NewMaps() ([]maps.Map, error) {
-	panic("object: NewMaps not implemented")
+	return c.newMaps(nil)
 }
 
 // NewVM is shorthand for NewMaps followed by [ebpf.New] on the program named
-// name, with the maps prepended to opts.
+// name, with the maps prepended to opts. It fails if the program does not
+// exist or cannot run, or if a map it uses cannot be created; problems with
+// maps it does not use are ignored.
 func (c *Collection) NewVM(name string, opts ...ebpf.Option) (*ebpf.VM, error) {
-	panic("object: NewVM not implemented")
+	p := c.Program(name)
+	if p == nil {
+		return nil, fmt.Errorf("object: no program %q", name)
+	}
+	if p.Instructions == nil {
+		return nil, fmt.Errorf("object: program %q cannot run: %w", name, p.Err)
+	}
+	ms, mapsErr := c.newMaps(opts)
+	for _, mi := range p.Maps {
+		if ms[mi] == nil {
+			return nil, fmt.Errorf("object: program %q uses map %q: %w", name, c.Maps[mi].Name, mapsErr)
+		}
+	}
+	return ebpf.New(p.Instructions, append([]ebpf.Option{ebpf.WithMaps(ms...)}, opts...)...)
 }

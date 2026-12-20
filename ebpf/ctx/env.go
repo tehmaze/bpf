@@ -1,6 +1,10 @@
 package ctx
 
-import "sync"
+import (
+	"errors"
+	"io"
+	"sync"
+)
 
 // Env is the world a run of a tracing or networking program sees outside
 // its context: the current task, the CPU, the clock, and the modelled kernel
@@ -57,7 +61,27 @@ type Env struct {
 	// goroutine that runs the program; to collect the actions of several
 	// concurrent runs, use an [ActionLog].
 	OnAction func(Action)
+
+	// IMAHash returns the IMA measurement of the file whose struct file
+	// address is file: the hash algorithm (a value of enum hash_algo, such
+	// as 4 for sha256) and the digest. bpf_ima_file_hash and
+	// bpf_ima_inode_hash call it with the file or inode pointer the
+	// program passed. An error means the file has no measurement. nil
+	// means the kernel has no IMA: both helpers return -EOPNOTSUPP.
+	IMAHash func(file uint64) (algo int, digest []byte, err error)
+
+	// Seq receives what bpf_seq_write writes from a BPF iterator program:
+	// the contents of the seq_file. A write that fails with
+	// [ErrSeqOverflow] makes the helper return -EOVERFLOW, as a full
+	// seq_file buffer does. nil means the helper returns -EOPNOTSUPP.
+	Seq io.Writer
 }
+
+// ErrSeqOverflow is the error that [Env.Seq] returns when the seq_file is
+// full. bpf_seq_write turns it into -EOVERFLOW; the iterator stops and
+// the host starts a new buffer, as the kernel does. Any other write error
+// becomes -EIO.
+var ErrSeqOverflow = errors.New("ctx: seq_file buffer overflow")
 
 // Task describes the current task for the bpf_get_current_* helpers.
 type Task struct {

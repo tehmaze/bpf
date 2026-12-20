@@ -164,3 +164,46 @@ func FuzzMemoryRead(f *testing.F) {
 		}
 	})
 }
+
+func TestMemoryWrite(t *testing.T) {
+	a, b, c := make([]byte, 4), make([]byte, 4), make([]byte, 4)
+	var m Memory
+	for addr, seg := range map[uint64][]byte{0x1000: a, 0x1004: b, 0x2000: c} {
+		if err := m.Map(addr, seg); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := m.Write(0x1002, []byte("wxyz")); err != nil {
+		t.Fatal(err)
+	}
+	if string(a) != "\x00\x00wx" || string(b) != "yz\x00\x00" {
+		t.Errorf("across touching segments: %q %q", a, b)
+	}
+	for name, tc := range map[string]struct {
+		addr uint64
+		n    int
+	}{
+		"gap":       {0x1006, 4},
+		"unmapped":  {0x3000, 1},
+		"wraps":     {^uint64(0), 2},
+		"into gap":  {0x2002, 4},
+		"before":    {0xfff, 2},
+		"past all":  {0x2004, 1},
+		"long tail": {0x1000, 12},
+	} {
+		before := string(a) + string(b) + string(c)
+		if err := m.Write(tc.addr, make([]byte, tc.n)); !errors.Is(err, ErrFault) {
+			t.Errorf("%s: %v, want ErrFault", name, err)
+		}
+		if after := string(a) + string(b) + string(c); after != before {
+			t.Errorf("%s: partial write: %q -> %q", name, before, after)
+		}
+	}
+	if err := m.Write(0x9999, nil); err != nil {
+		t.Errorf("empty write: %v", err)
+	}
+	var nilMem *Memory
+	if err := nilMem.Write(0, []byte{1}); !errors.Is(err, ErrFault) {
+		t.Errorf("nil memory: %v", err)
+	}
+}

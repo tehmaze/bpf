@@ -162,6 +162,14 @@ func New(s Spec) (Map, error) {
 			return nil, err
 		}
 		return m, nil
+
+	case TypeTaskStorage:
+		// BPF_MAP_TYPE_TASK_STORAGE: the kernel also wants BTF key and
+		// value type ids, which Spec cannot carry; they are not checked.
+		if s.KeySize != 4 || s.ValueSize == 0 || s.MaxEntries != 0 || s.Flags&taskStorageNoPrealloc == 0 {
+			return bad("key size must be 4, max entries 0, value size non-zero, and BPF_F_NO_PREALLOC set")
+		}
+		return NewTaskStorage(s.ValueSize), nil
 	case TypeRingBuf:
 		if s.KeySize != 0 || s.ValueSize != 0 {
 			return bad("key and value size must be 0")

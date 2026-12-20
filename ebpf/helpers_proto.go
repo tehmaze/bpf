@@ -78,6 +78,11 @@ const (
 	// ArgPtrToBTFID is a pointer to a kernel object of a BTF type
 	// (ARG_PTR_TO_BTF_ID), for example a task_struct.
 	ArgPtrToBTFID
+
+	// ArgPtrToMapValueOrNull is ArgPtrToMapValue or NULL
+	// (ARG_PTR_TO_MAP_VALUE_OR_NULL), the initial value of
+	// bpf_task_storage_get.
+	ArgPtrToMapValueOrNull
 )
 
 // RetKind is the kind of value a helper returns in r0 (the RET_* types).

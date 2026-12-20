@@ -129,3 +129,35 @@ scan:
 	dst[n] = 0
 	return n + 1, nil
 }
+
+// Write copies src into the memory at addr, as bpf_probe_write_user does
+// for the user address space. The mapped bytes are the slices given to
+// [Memory.Map], so the write changes them. A range that is not mapped in
+// full fails with [ErrFault] and nothing is written. A range may span
+// segments that touch each other.
+func (m *Memory) Write(addr uint64, src []byte) error {
+	if len(src) == 0 {
+		return nil
+	}
+	if uint64(len(src))-1 > ^uint64(0)-addr {
+		return fmt.Errorf("%w: %d bytes at %#x wrap around", ErrFault, len(src), addr)
+	}
+	i := m.find(addr)
+	if i < 0 {
+		return fmt.Errorf("%w: %#x", ErrFault, addr)
+	}
+	want := addr + uint64(len(src)-1)
+	for j := i; m.segs[j].last() < want; j++ {
+		if j+1 >= len(m.segs) || m.segs[j+1].addr != m.segs[j].last()+1 {
+			return fmt.Errorf("%w: %d bytes at %#x", ErrFault, len(src), addr)
+		}
+	}
+	off := addr - m.segs[i].addr
+	n := 0
+	for n < len(src) {
+		n += copy(m.segs[i].b[off:], src[n:])
+		i++
+		off = 0
+	}
+	return nil
+}

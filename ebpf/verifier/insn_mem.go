@@ -1,0 +1,473 @@
+package verifier
+
+import (
+	"fmt"
+	"math"
+
+	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/progs"
+	"github.com/tehmaze/bpf/ebpf/verifier/internal/scalar"
+)
+
+const (
+	// mapFlagRdonlyProg is BPF_F_RDONLY_PROG: the program may not write the
+	// map.
+	mapFlagRdonlyProg = 1 << 7
+
+	// mapFlagWronlyProg is BPF_F_WRONLY_PROG: the program may not read the
+	// map.
+	mapFlagWronlyProg = 1 << 8
+)
+
+// uninitStackSince is the first kernel whose verifier lets a privileged
+// program read stack bytes that it never wrote.
+var uninitStackSince = bpf.KernelVersion{Major: 6, Minor: 2}
+
+// allowUninitStack reports whether the target kernel lets a privileged
+// program read uninitialised stack.
+func (c *config) allowUninitStack() bool {
+	if !c.privileged {
+		return false
+	}
+	v := c.features.Kernel()
+	return v.IsZero() || v.AtLeast(uninitStackSince)
+}
+
+// packetWritable reports whether programs of type t may write packet data
+// directly.
+func packetWritable(t progs.Type) bool {
+	switch t {
+	case progs.TypeXDP, progs.TypeSchedCLS, progs.TypeSchedACT, progs.TypeLWTXmit,
+		progs.TypeLWTSeg6Local, progs.TypeSKSKB:
+		return true
+	}
+	return false
+}
+
+// legacyLoadAllowed reports whether programs of type t may use LD_ABS and
+// LD_IND.
+func legacyLoadAllowed(t progs.Type) bool {
+	switch t {
+	case progs.TypeSocketFilter, progs.TypeSchedCLS, progs.TypeSchedACT:
+		return true
+	}
+	return false
+}
+
+// loadedScalar is what a load of size bytes from memory of unknown content
+// yields.
+func loadedScalar(size int, signed bool) regState {
+	r := unknownScalar()
+	if signed {
+		r.Var = scalar.SignExt(size)
+	} else {
+		r.Var = sizedUnknown(size)
+	}
+	return r
+}
+
+// regionCheck checks an access of size bytes at the pointer in r plus insnOff
+// against the limit bytes of the region it points into. desc words the
+// kernel's message for an access outside it.
+func regionCheck(regno int, r *regState, insnOff, size, limit int, desc func(off, size int) string) error {
+	off := int64(r.Off) + int64(insnOff)
+	v := r.Var
+	if c, ok := v.IsConst(); ok {
+		off += int64(c)
+		if off < 0 || off+int64(size) > int64(limit) {
+			return errf(KindMemAccess, "%s", desc(int(off), size))
+		}
+		return nil
+	}
+	if v.SMin < 0 && (v.SMin == math.MinInt64 || off+v.SMin != int64(int32(off+v.SMin))) {
+		return errf(KindMemAccess, "R%d min value is negative, either use unsigned index or do a if (index >=0) check.", regno)
+	}
+	lo := off + v.SMin
+	if lo < 0 || lo+int64(size) > int64(limit) {
+		return errf(KindMemAccess, "%s\nR%d min value is outside of the allowed memory range", desc(int(lo), size), regno)
+	}
+	if v.UMax >= maxVarOff {
+		return errf(KindMemAccess, "R%d unbounded memory access, make sure to bounds check any such access", regno)
+	}
+	hi := off + int64(v.UMax)
+	if hi < 0 || hi+int64(size) > int64(limit) {
+		return errf(KindMemAccess, "%s\nR%d max value is outside of the allowed memory range", desc(int(hi), size), regno)
+	}
+	return nil
+}
+
+func mapValueDesc(m *MapSpec) func(off, size int) string {
+	return func(off, size int) string {
+		return fmt.Sprintf("invalid access to map value, value_size=%d off=%d size=%d", m.ValueSize, off, size)
+	}
+}
+
+// mapOf returns the map of a map pointer, or an empty spec.
+func mapOf(r *regState) *MapSpec {
+	if r.Map != nil {
+		return r.Map
+	}
+	return &MapSpec{}
+}
+
+// checkMapValue checks an access to a map value.
+func checkMapValue(regno int, r *regState, insnOff, size int, write bool) error {
+	m := mapOf(r)
+	if write && m.Flags&mapFlagRdonlyProg != 0 {
+		return errf(KindMemAccess, "write into map forbidden, value_size=%d off=%d size=%d", m.ValueSize, int(r.Off)+insnOff, size)
+	}
+	if !write && m.Flags&mapFlagWronlyProg != 0 {
+		return errf(KindMemAccess, "read from map forbidden, value_size=%d off=%d size=%d", m.ValueSize, int(r.Off)+insnOff, size)
+	}
+	return regionCheck(regno, r, insnOff, size, int(m.ValueSize), mapValueDesc(m))
+}
+
+// checkPacket checks an access to the packet or its metadata against the
+// range that bounds checks proved.
+func checkPacket(regno int, r *regState, insnOff, size int) error {
+	if r.Var.SMin < 0 {
+		return errf(KindMemAccess, "R%d offset is outside of the packet", regno)
+	}
+	off := int(r.Off) + insnOff
+	if off < 0 || size < 0 || off+size > r.Range {
+		return errf(KindMemAccess, "invalid access to packet, off=%d size=%d, R%d(id=%d,off=%d,r=%d)",
+			off, size, regno, r.ID, r.Off, r.Range)
+	}
+	return nil
+}
+
+// checkMem checks an access to a PtrToMem region.
+func checkMem(regno int, r *regState, insnOff, size int) error {
+	return regionCheck(regno, r, insnOff, size, r.MemSize, func(off, size int) string {
+		return fmt.Sprintf("invalid access to memory, mem_size=%d off=%d size=%d", r.MemSize, off, size)
+	})
+}
+
+// checkMapKey checks an access to a map key.
+func checkMapKey(regno int, r *regState, insnOff, size int, write bool) error {
+	m := mapOf(r)
+	if write {
+		return errf(KindMemAccess, "R%d cannot write into map_key", regno)
+	}
+	return regionCheck(regno, r, insnOff, size, int(m.KeySize), func(off, size int) string {
+		return fmt.Sprintf("invalid access to map key, key_size=%d off=%d size=%d", m.KeySize, off, size)
+	})
+}
+
+// memAccess checks one load or store through the pointer in register regno,
+// at insnOff, of size bytes. For a load it returns the value read; for a
+// store val is the value written (zero marks the constant zero).
+func (w *walker) memAccess(st *verifierState, regno, insnOff, size int, write bool, val regState, zero, signed bool) (regState, error) {
+	if err := st.checkRegRead(regno); err != nil {
+		return regState{}, err
+	}
+	f := st.cur()
+	r := &f.Regs[regno]
+	switch r.Type {
+	case PtrToStack:
+		return w.stackAccess(st, regno, r, insnOff, size, write, val, zero, signed)
+	case PtrToCtx:
+		return w.ctxAccess(st, regno, r, insnOff, size, write, val, signed)
+	case PtrToMapValue:
+		if err := checkMapValue(regno, r, insnOff, size, write); err != nil {
+			return regState{}, err
+		}
+		if write && !w.c.privileged && val.isPtr() {
+			return regState{}, errf(KindPointerArith, "R%d leaks addr into map", regno)
+		}
+	case PtrToMapKey:
+		if err := checkMapKey(regno, r, insnOff, size, write); err != nil {
+			return regState{}, err
+		}
+	case PtrToPacket, PtrToPacketMeta:
+		if write && !packetWritable(w.p.Type) {
+			return regState{}, errf(KindMemAccess, "cannot write into packet")
+		}
+		if err := checkPacket(regno, r, insnOff, size); err != nil {
+			return regState{}, err
+		}
+		if write && !w.c.privileged && val.isPtr() {
+			return regState{}, errf(KindPointerArith, "R%d leaks addr into packet", regno)
+		}
+	case PtrToMem:
+		if err := checkMem(regno, r, insnOff, size); err != nil {
+			return regState{}, err
+		}
+		if write && !w.c.privileged && val.isPtr() {
+			return regState{}, errf(KindPointerArith, "R%d leaks addr into mem", regno)
+		}
+	case PtrToBTFID:
+		return regState{}, notImpl("access through a BTF pointer")
+	default:
+		return regState{}, errf(KindMemAccess, "R%d invalid mem access '%s'", regno, typeName(r))
+	}
+	if write {
+		return regState{}, nil
+	}
+	return loadedScalar(size, signed), nil
+}
+
+// ctxAccess checks an access to the program context.
+func (w *walker) ctxAccess(st *verifierState, regno int, r *regState, insnOff, size int, write bool, val regState, signed bool) (regState, error) {
+	if _, ok := w.ctx.(unsupportedContext); ok {
+		return regState{}, notImpl("context of %v programs", w.p.Type)
+	}
+	if _, ok := r.Var.IsConst(); !ok {
+		return regState{}, errf(KindContext, "variable ctx access var_off=%s disallowed", r.Var.Var)
+	}
+	if c, _ := r.Var.IsConst(); r.Off != 0 || c != 0 {
+		return regState{}, errf(KindContext, "dereference of modified ctx ptr R%d off=%d disallowed", regno, int64(r.Off)+int64(c))
+	}
+	a, ok := w.ctx.Access(insnOff, size, write)
+	if !ok {
+		return regState{}, errf(KindContext, "invalid bpf_context access off=%d size=%d", insnOff, size)
+	}
+	if write {
+		if !w.c.privileged && val.isPtr() {
+			return regState{}, errf(KindPointerArith, "R%d leaks addr into ctx", regno)
+		}
+		return regState{}, nil
+	}
+	if a.Unsupported {
+		return regState{}, notImpl("context field of type %s", typeName(&regState{Type: a.Type}))
+	}
+	if a.Type == Scalar || a.Type == NotInit {
+		return loadedScalar(size, signed), nil
+	}
+	return newPtr(a.Type, 0), nil
+}
+
+// stackWindow works out which stack bytes an access can touch: the lowest
+// address, the lowest address of the last possible access and whether the
+// offset is variable.
+func stackWindow(r *regState, insnOff int) (lo, hi int64, variable bool, err error) {
+	base := int64(r.Off) + int64(insnOff)
+	if c, ok := r.Var.IsConst(); ok {
+		return base + int64(c), base + int64(c), false, nil
+	}
+	v := r.Var
+	if v.SMin < -maxVarOff || v.SMax >= maxVarOff {
+		return 0, 0, true, errf(KindMemAccess, "unbounded variable-offset stack access")
+	}
+	return base + v.SMin, base + v.SMax, true, nil
+}
+
+// stackAccess checks and applies a load or store on the stack.
+func (w *walker) stackAccess(st *verifierState, regno int, r *regState, insnOff, size int, write bool, val regState, zero, signed bool) (regState, error) {
+	if r.Frame < 0 || r.Frame >= len(st.Frames) {
+		return regState{}, errf(KindMemAccess, "R%d stack frame %d is gone", regno, r.Frame)
+	}
+	fs := st.Frames[r.Frame]
+	lo, hi, variable, err := stackWindow(r, insnOff)
+	if err != nil {
+		return regState{}, err
+	}
+	verb := "read from"
+	if write {
+		verb = "write to"
+	}
+	if variable {
+		if lo < -int64(fs.Stack.limit) || hi+int64(size) > 0 {
+			return regState{}, errf(KindMemAccess, "invalid variable-offset %s stack R%d var_off=%s off=%d size=%d", verb, regno, r.Var.Var, r.Off, size)
+		}
+		w.noteDepth(fs, -int(lo))
+		return w.stackVar(fs, regno, int(lo), int(hi), size, write, val, signed)
+	}
+	if write {
+		w.noteDepth(fs, -int(lo))
+		return regState{}, fs.Stack.write(regno, int(lo), size, val, zero)
+	}
+	if w.c.allowUninitStack() {
+		if err := fs.Stack.check(regno, int(lo), size, false); err != nil {
+			return regState{}, err
+		}
+		fs.Stack.fillInvalid(int(lo), size)
+	}
+	w.noteDepth(fs, -int(lo))
+	v, err := fs.Stack.read(regno, int(lo), size)
+	if err != nil {
+		return regState{}, err
+	}
+	if signed && v.Type == Scalar {
+		v.Var = scalar.Movsx(v.Var, 8*size, true)
+	}
+	return v, nil
+}
+
+// noteDepth records that the frame's stack was used down to depth bytes.
+func (w *walker) noteDepth(fs *funcState, depth int) {
+	if depth > w.depth[fs.Subprog] {
+		w.depth[fs.Subprog] = depth
+	}
+}
+
+// fillInvalid turns the never-written bytes of a range into unknown ones, so
+// that reading them yields an unknown scalar.
+func (s *stackState) fillInvalid(off, size int) {
+	for a := off; a < off+size; a++ {
+		if i := -a - 1; i >= 0 && i < len(s.kinds) && s.kinds[i] == byteInvalid {
+			s.kinds[i] = byteMisc
+		}
+	}
+}
+
+// markMisc records that something unknown was written to the bytes of a range.
+func (s *stackState) markMisc(off, size int) {
+	for a := off; a < off+size; a++ {
+		s.demote(s.slotOf(a))
+		s.kinds[-a-1] = byteMisc
+	}
+}
+
+// stackVar is a stack access at a variable offset: the bytes at lo to
+// hi+size may be touched.
+func (w *walker) stackVar(fs *funcState, regno, lo, hi, size int, write bool, val regState, signed bool) (regState, error) {
+	s := &fs.Stack
+	if write {
+		if val.isPtr() {
+			return regState{}, errf(KindMemAccess, "invalid size of register spill")
+		}
+		for a := lo; a < hi+size; a++ {
+			slot := s.slotOf(a)
+			s.demote(slot)
+			if i := -a - 1; s.kinds[i] != byteInvalid {
+				s.kinds[i] = byteMisc
+			}
+		}
+		return regState{}, nil
+	}
+	if !w.c.allowUninitStack() {
+		for a := lo; a < hi+size; a++ {
+			if s.kinds[-a-1] == byteInvalid {
+				return regState{}, errf(KindUninit, "invalid read from stack off %d+%d size %d", lo, a-lo, hi-lo+size)
+			}
+		}
+	}
+	for a := lo; a < hi+size; a++ {
+		if i := -a - 1; s.kinds[i] == byteSpill && s.spills[i/slotSize].isPtr() {
+			return regState{}, errf(KindMemAccess, "invalid size of register fill")
+		}
+	}
+	return loadedScalar(size, signed), nil
+}
+
+// ldx runs a load.
+func (w *walker) ldx(st *verifierState, in *ebpf.Instruction) error {
+	size := in.Op.Size().Bytes()
+	v, err := w.memAccess(st, int(in.Src), int(in.Off), size, false, regState{}, false, in.Op.Mode() == ebpf.ModeMEMSX)
+	if err != nil {
+		return err
+	}
+	st.cur().Regs[in.Dst] = v
+	return nil
+}
+
+// stx runs a store of a register, an atomic operation or a store of an
+// immediate.
+func (w *walker) stx(st *verifierState, in *ebpf.Instruction) error {
+	size := in.Op.Size().Bytes()
+	if in.Op.Class() == ebpf.ClassST {
+		_, err := w.memAccess(st, int(in.Dst), int(in.Off), size, true, constScalar(uint64(int64(in.Imm))), in.Imm == 0, false)
+		return err
+	}
+	if in.Op.Mode() == ebpf.ModeATOMIC {
+		return w.atomic(st, in)
+	}
+	if err := st.checkRegRead(int(in.Src)); err != nil {
+		return err
+	}
+	val := st.cur().Regs[in.Src]
+	zero := false
+	if c, ok := val.Var.IsConst(); ok && val.Type == Scalar && c == 0 {
+		zero = true
+	}
+	_, err := w.memAccess(st, int(in.Dst), int(in.Off), size, true, val, zero, false)
+	return err
+}
+
+// atomic runs an atomic read-modify-write.
+func (w *walker) atomic(st *verifierState, in *ebpf.Instruction) error {
+	f := st.cur()
+	op := ebpf.AtomicOp(in.Imm)
+	size := in.Op.Size().Bytes()
+	d, s := int(in.Dst), int(in.Src)
+	switch op {
+	case ebpf.AtomicLoadAcq:
+		v, err := w.memAccess(st, s, int(in.Off), size, false, regState{}, false, false)
+		if err != nil {
+			return err
+		}
+		f.Regs[d] = v
+		return nil
+	case ebpf.AtomicStoreRel:
+		if err := st.checkRegRead(s); err != nil {
+			return err
+		}
+		_, err := w.memAccess(st, d, int(in.Off), size, true, f.Regs[s], false, false)
+		return err
+	}
+	if err := st.checkRegRead(d); err != nil {
+		return err
+	}
+	if err := st.checkRegRead(s); err != nil {
+		return err
+	}
+	if op == ebpf.AtomicCmpXchg {
+		if err := st.checkRegRead(0); err != nil {
+			return err
+		}
+	}
+	base := &f.Regs[d]
+	switch base.Type {
+	case PtrToStack, PtrToMapValue, PtrToMem, Scalar, NotInit:
+	case PtrToCtx, PtrToPacket, PtrToPacketMeta, PtrToPacketEnd:
+		return errf(KindMemAccess, "BPF_ATOMIC stores into R%d %s is not allowed", d, typeName(base))
+	default:
+		return errf(KindMemAccess, "R%d invalid mem access '%s'", d, typeName(base))
+	}
+	if f.Regs[s].isPtr() && !w.c.privileged {
+		return errf(KindPointerArith, "R%d leaks addr into mem", s)
+	}
+	if _, err := w.memAccess(st, d, int(in.Off), size, false, regState{}, false, false); err != nil {
+		return err
+	}
+	if _, err := w.memAccess(st, d, int(in.Off), size, true, unknownScalar(), false, false); err != nil {
+		return err
+	}
+	res := regState{Type: Scalar, Var: scalar.ZeroExt(size)}
+	switch {
+	case op == ebpf.AtomicCmpXchg:
+		f.Regs[0] = res
+	case op&ebpf.AtomicFetch != 0:
+		f.Regs[s] = res
+	}
+	return nil
+}
+
+// legacyLoad runs LD_ABS and LD_IND.
+func (w *walker) legacyLoad(st *verifierState, in *ebpf.Instruction) error {
+	f := st.cur()
+	if !legacyLoadAllowed(w.p.Type) {
+		return errf(KindOther, "BPF_LD_[ABS|IND] instructions not allowed for this program type")
+	}
+	if err := st.checkRegRead(6); err != nil {
+		return err
+	}
+	if f.Regs[6].Type != PtrToCtx {
+		return errf(KindContext, "at the time of BPF_LD_ABS|IND R6 != pointer to skb")
+	}
+	if in.Op.Mode() == ebpf.ModeIND {
+		if err := st.checkRegRead(int(in.Src)); err != nil {
+			return err
+		}
+		if f.Regs[in.Src].isPtr() && !w.c.privileged {
+			return errf(KindPointerArith, "R%d leaks addr as return value", in.Src)
+		}
+	}
+	for r := 1; r <= 5; r++ {
+		f.Regs[r] = notInit()
+	}
+	f.Regs[0] = regState{Type: Scalar, Var: sizedUnknown(in.Op.Size().Bytes())}
+	return nil
+}

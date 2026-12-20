@@ -5,6 +5,7 @@ import (
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/ctx"
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/features"
@@ -80,7 +81,7 @@ type config struct {
 	privileged bool
 	complexity int
 	log        io.Writer
-	ctx        ContextRules
+	layout     *ctx.Layout
 	helpers    HelperTable
 }
 
@@ -123,9 +124,11 @@ func WithLog(w io.Writer) Option {
 	return func(c *config) { c.log = w }
 }
 
-// WithContextRules replaces the context layout of the program type.
-func WithContextRules(r ContextRules) Option {
-	return func(c *config) { c.ctx = r }
+// WithContext replaces the context layout of the program type, which
+// otherwise comes from [ctx.Lookup] and, for the program types that package
+// does not describe yet, from the layouts built into this package.
+func WithContext(l *ctx.Layout) Option {
+	return func(c *config) { c.layout = l }
 }
 
 // WithHelpers replaces the table of helper prototypes.

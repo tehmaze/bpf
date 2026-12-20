@@ -246,6 +246,10 @@ type verifierState struct {
 	// of the pruning cache.
 	Parent *verifierState
 
+	// MayGotoDepth counts the may_goto instructions the path has passed
+	// without jumping, which tells the iterations of a may_goto loop apart.
+	MayGotoDepth int
+
 	// Speculative marks a path the CPU may only run speculatively. Unused.
 	Speculative bool
 }

@@ -1,7 +1,464 @@
 package verifier
 
-// verify is the path walk. It is a stub until slice 18.2.
+import (
+	"errors"
+	"fmt"
+	"io"
+	"slices"
+
+	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/maps"
+)
+
+// errf builds a rejection. The instruction is filled in by the walk.
+func errf(kind Kind, format string, args ...any) *Error {
+	return &Error{Insn: -1, Msg: fmt.Sprintf(format, args...), Kind: kind}
+}
+
+// notImpl builds an error for something the verifier cannot judge yet.
+func notImpl(format string, args ...any) error {
+	return fmt.Errorf("%w: %s", ErrNotImplemented, fmt.Sprintf(format, args...))
+}
+
+// annotate adds the source line to a rejection.
+func (p *Program) annotate(err error) error {
+	var e *Error
+	if errors.As(err, &e) && e.Insn >= 0 && e.Line == nil {
+		e.Line = lineFor(p.Lines, e.Insn)
+	}
+	return err
+}
+
+// stored is a state kept for pruning.
+type stored struct {
+	// st is the state, with the registers that no path from its
+	// instruction reads cleared.
+	st *verifierState
+
+	// parent is the stored state that the path stored this one under.
+	parent *stored
+
+	// pc is the instruction the state is about to run.
+	pc int
+
+	// live counts the unfinished paths that descend from this state. Until
+	// it drops to zero the state is still being explored and cannot prune.
+	live int
+}
+
+// branch is a path that waits for its turn.
+type branch struct {
+	st *verifierState
+
+	// anc is the stored state nearest to the path's start.
+	anc *stored
+}
+
+// callEdge is one bpf-to-bpf call between subprograms.
+type callEdge struct {
+	callee int
+	pc     int
+}
+
+// walker holds the state of one verification.
+type walker struct {
+	p   *Program
+	c   *config
+	g   *graph
+	lim limits
+	ctx ctxRules
+	log io.Writer
+
+	processed int
+	nextID    uint32
+
+	// states are the stored states by instruction.
+	states  [][]*stored
+	nstates int
+
+	// depth is the deepest stack use seen in each subprogram, calls the
+	// calls seen from each.
+	depth []int
+	calls [][]callEdge
+}
+
+func (w *walker) newID() uint32 {
+	w.nextID++
+	return w.nextID
+}
+
+func (w *walker) noteCall(from, to, pc int) {
+	for _, e := range w.calls[from] {
+		if e.callee == to {
+			return
+		}
+	}
+	w.calls[from] = append(w.calls[from], callEdge{callee: to, pc: pc})
+}
+
+// verify is the path walk.
 func verify(p *Program, c *config) (*Result, error) {
-	_, _ = p, c
-	return nil, ErrNotImplemented
+	if err := structure(p, c); err != nil {
+		return nil, p.annotate(err)
+	}
+	lim := c.limits()
+	g, err := buildGraph(p, c, lim)
+	if err != nil {
+		return nil, p.annotate(err)
+	}
+	w := &walker{
+		p: p, c: c, g: g, lim: lim, log: c.log,
+		states: make([][]*stored, g.n),
+		depth:  make([]int, len(g.starts)),
+		calls:  make([][]callEdge, len(g.starts)),
+	}
+	w.ctx = contextFor(p, c)
+	if err := w.run(); err != nil {
+		return nil, p.annotate(err)
+	}
+	if err := w.checkStackDepth(); err != nil {
+		return nil, p.annotate(err)
+	}
+	return &Result{
+		Processed:  w.processed,
+		States:     w.nstates,
+		PeakStates: w.nstates,
+		StackDepth: slices.Clone(w.depth),
+	}, nil
+}
+
+// run explores every path, depth first.
+func (w *walker) run() error {
+	init := newVerifierState(w.lim.stack, !w.c.privileged)
+	init.cur().Regs[1] = newPtr(PtrToCtx, 0)
+	cur := branch{st: init}
+	var pending []branch
+	for {
+		if err := w.path(&cur, &pending); err != nil {
+			return err
+		}
+		w.settle(cur.anc, -1)
+		if len(pending) == 0 {
+			return nil
+		}
+		cur = pending[len(pending)-1]
+		pending = pending[:len(pending)-1]
+	}
+}
+
+// settle adds delta to the unfinished-path count of s and all its ancestors.
+func (w *walker) settle(s *stored, delta int) {
+	for ; s != nil; s = s.parent {
+		s.live += delta
+	}
+}
+
+// path runs one path until it exits or is pruned.
+func (w *walker) path(cur *branch, pending *[]branch) error {
+	for {
+		st := cur.st
+		pc := st.InsnIdx
+		if w.g.prune[pc] {
+			hit, err := w.prune(cur, pc)
+			if err != nil {
+				return err
+			}
+			if hit {
+				return nil
+			}
+		}
+		w.processed++
+		if w.processed > w.lim.complexity {
+			return &Error{Insn: pc, Msg: fmt.Sprintf("BPF program is too large. Processed %d insn", w.processed), Kind: KindComplexity}
+		}
+		w.logInsn(pc, st)
+		alt, done, err := w.step(st, pc)
+		if err != nil {
+			var e *Error
+			if errors.As(err, &e) && e.Insn < 0 {
+				e.Insn = pc
+			}
+			return err
+		}
+		if alt != nil {
+			if len(*pending) >= maxJmpSeq {
+				return &Error{Insn: pc, Msg: fmt.Sprintf("The sequence of %d jumps is too complex.", len(*pending)), Kind: KindComplexity}
+			}
+			w.settle(cur.anc, 1)
+			*pending = append(*pending, branch{st: alt, anc: cur.anc})
+		}
+		if done {
+			return nil
+		}
+	}
+}
+
+// prune compares the state at a prune point with the states stored there. It
+// reports whether the path can stop, and fails on an infinite loop.
+func (w *walker) prune(cur *branch, pc int) (bool, error) {
+	st := cur.st
+	list := w.states[pc]
+	mayGoto := w.g.at[pc].Op == ebpf.OpMayGoto
+	for i := len(list) - 1; i >= 0; i-- {
+		s := list[i]
+		switch {
+		case s.live == 0:
+			if s.st.covers(st) {
+				return true, nil
+			}
+		case mayGoto && s.st.MayGotoDepth != st.MayGotoDepth:
+			// A may_goto loop that comes back to the same state is
+			// converged: its counter ends it.
+			if s.st.covers(st) {
+				return true, nil
+			}
+		}
+	}
+	snap := w.snapshot(st, pc)
+	for _, s := range list {
+		if s.live > 0 && s.st.MayGotoDepth == snap.MayGotoDepth && identical(s.st, snap) {
+			return false, &Error{Insn: pc, Msg: fmt.Sprintf("infinite loop detected at insn %d", pc), Kind: KindLoop}
+		}
+	}
+	if w.nstates < maxStoredStates && len(list) < maxStatesPerInsn {
+		s := &stored{st: snap, parent: cur.anc, pc: pc, live: 1}
+		w.states[pc] = append(list, s)
+		w.nstates++
+		cur.anc = s
+	}
+	return false, nil
+}
+
+// snapshot copies st for the pruning cache and clears the registers that no
+// path from pc reads before it writes them.
+func (w *walker) snapshot(st *verifierState, pc int) *verifierState {
+	c := st.clone()
+	live := w.g.liveIn[pc]
+	f := c.Frames[c.Cur]
+	for r := 0; r < 10; r++ {
+		if live&bit(ebpf.Register(r)) == 0 {
+			f.Regs[r] = notInit()
+		}
+	}
+	for i := 0; i < c.Cur; i++ {
+		ret := c.Frames[i+1].CallSite + 1
+		keep := w.g.liveIn[ret] & calleeSaved
+		for r := 0; r < 10; r++ {
+			if keep&bit(ebpf.Register(r)) == 0 {
+				c.Frames[i].Regs[r] = notInit()
+			}
+		}
+	}
+	return c
+}
+
+// identical reports whether two states hold the same values in every
+// register and stack byte, up to a renaming of IDs.
+func identical(a, b *verifierState) bool {
+	if len(a.Frames) != len(b.Frames) || a.Cur != b.Cur {
+		return false
+	}
+	ids := map[uint32]uint32{}
+	back := map[uint32]uint32{}
+	for i, af := range a.Frames {
+		bf := b.Frames[i]
+		if af.CallSite != bf.CallSite || af.Subprog != bf.Subprog || af.Frame != bf.Frame {
+			return false
+		}
+		for r := range af.Regs {
+			if !regIdentical(&af.Regs[r], &bf.Regs[r], ids, back) {
+				return false
+			}
+		}
+		if af.Stack.limit != bf.Stack.limit || !slices.Equal(af.Stack.kinds, bf.Stack.kinds) {
+			return false
+		}
+		for s, ar := range af.Stack.spills {
+			br := bf.Stack.spills[s]
+			if (ar == nil) != (br == nil) || ar != nil && !regIdentical(ar, br, ids, back) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func regIdentical(a, b *regState, ids, back map[uint32]uint32) bool {
+	if a.Type != b.Type {
+		return false
+	}
+	if a.Type == NotInit {
+		return true
+	}
+	if a.Var != b.Var {
+		return false
+	}
+	if a.Type == Scalar {
+		return true
+	}
+	if a.Off != b.Off || a.Range != b.Range || a.MemSize != b.MemSize || a.BTFID != b.BTFID ||
+		a.Frame != b.Frame || !sameMap(a.Map, b.Map) {
+		return false
+	}
+	if a.ID == 0 || b.ID == 0 {
+		return a.ID == b.ID
+	}
+	if m, ok := ids[a.ID]; ok {
+		return m == b.ID
+	}
+	if _, ok := back[b.ID]; ok {
+		return false
+	}
+	ids[a.ID], back[b.ID] = b.ID, a.ID
+	return true
+}
+
+// step runs the instruction at pc on st, and leaves st at the next
+// instruction. A conditional jump with two possible outcomes returns the
+// state of the branch not taken by st. done reports the end of the path.
+func (w *walker) step(st *verifierState, pc int) (alt *verifierState, done bool, err error) {
+	in := w.g.at[pc]
+	next := pc + in.Slots()
+	switch in.Op.Class() {
+	case ebpf.ClassALU, ebpf.ClassALU64:
+		err = w.alu(st, in)
+	case ebpf.ClassLDX:
+		err = w.ldx(st, in)
+	case ebpf.ClassST, ebpf.ClassSTX:
+		err = w.stx(st, in)
+	case ebpf.ClassLD:
+		if in.Op == ebpf.OpLdImm64 {
+			err = w.ldImm64(st, in, pc)
+		} else {
+			err = w.legacyLoad(st, in)
+		}
+	default:
+		return w.jumpInsn(st, in, pc)
+	}
+	if err == nil {
+		st.InsnIdx = next
+	}
+	return nil, false, err
+}
+
+// jumpInsn runs an instruction of the jump classes.
+func (w *walker) jumpInsn(st *verifierState, in *ebpf.Instruction, pc int) (alt *verifierState, done bool, err error) {
+	next := pc + 1
+	switch in.Op {
+	case ebpf.OpExit:
+		done, err = w.exit(st)
+		return nil, done, err
+	case ebpf.OpCall:
+		err = w.call(st, in, pc)
+		if err == nil && in.Src != ebpf.CallPseudo {
+			st.InsnIdx = next
+		}
+		return nil, false, err
+	case ebpf.OpJA:
+		st.InsnIdx = pc + 1 + int(in.Off)
+		return nil, false, nil
+	case ebpf.OpGotol:
+		st.InsnIdx = pc + 1 + int(in.Imm)
+		return nil, false, nil
+	case ebpf.OpMayGoto:
+		alt = st.clone()
+		alt.InsnIdx = pc + 1 + int(in.Off)
+		st.InsnIdx = next
+		st.MayGotoDepth++
+		return alt, false, nil
+	case ebpf.OpGotox:
+		return nil, false, notImpl("indirect jump")
+	case ebpf.OpCall | ebpf.Opcode(ebpf.SourceX):
+		return nil, false, errf(KindStructure, "invalid BPF_CALL: indirect calls are not supported")
+	}
+	alt, err = w.condJump(st, in, pc)
+	return alt, false, err
+}
+
+// ldImm64 runs a 64-bit immediate load.
+func (w *walker) ldImm64(st *verifierState, in *ebpf.Instruction, pc int) error {
+	f := st.cur()
+	d := in.Dst
+	switch in.Src {
+	case 0:
+		f.Regs[d] = constScalar(in.Imm64)
+	case ebpf.PseudoMapFD, ebpf.PseudoMapIdx:
+		m, err := w.mapAt(int(in.Imm))
+		if err != nil {
+			return err
+		}
+		r := newPtr(ConstPtrToMap, 0)
+		r.Map = m
+		f.Regs[d] = r
+	case ebpf.PseudoMapValue, ebpf.PseudoMapIdxValue:
+		m, err := w.mapAt(int(in.Imm))
+		if err != nil {
+			return err
+		}
+		off := int64(int32(in.Imm64 >> 32))
+		if m.Type != maps.TypeArray {
+			return errf(KindOther, "no direct value access support for this map type")
+		}
+		if off < 0 || off >= int64(m.ValueSize) || m.MaxEntries != 1 {
+			return errf(KindMemAccess, "invalid access to map value pointer, value_size=%d off=%d", m.ValueSize, off)
+		}
+		r := newPtr(PtrToMapValue, int32(off))
+		r.Map = m
+		f.Regs[d] = r
+	case ebpf.PseudoFunc:
+		f.Regs[d] = newPtr(PtrToFunc, 0)
+	case ebpf.PseudoBTFID:
+		r := newPtr(PtrToBTFID, 0)
+		r.BTFID = uint32(in.Imm)
+		f.Regs[d] = r
+	default:
+		return errf(KindStructure, "unrecognized bpf_ld_imm64 pseudo source %d", in.Src)
+	}
+	return nil
+}
+
+// mapAt returns the map that an LD_IMM64 names by index.
+func (w *walker) mapAt(i int) (*MapSpec, error) {
+	if i < 0 || i >= len(w.p.Maps) {
+		return nil, errf(KindOther, "fd %d is not pointing to valid bpf_map", i)
+	}
+	return &w.p.Maps[i], nil
+}
+
+// checkStackDepth applies the limit on the stack of a whole call chain, which
+// the kernel checks after the walk from the stack use of each subprogram.
+func (w *walker) checkStackDepth() error {
+	var visit func(sub, total, frames, site int) error
+	visit = func(sub, total, frames, site int) error {
+		if frames > w.lim.frames {
+			return &Error{Insn: site, Msg: fmt.Sprintf("the call stack of %d frames is too deep", frames), Kind: KindLimit}
+		}
+		total += (max(w.depth[sub], 1) + 31) / 32 * 32
+		if total > w.lim.stack {
+			return &Error{Insn: site, Msg: fmt.Sprintf("combined stack size of %d calls is %d. Too large", frames, total), Kind: KindLimit}
+		}
+		for _, e := range w.calls[sub] {
+			if err := visit(e.callee, total, frames+1, e.pc); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	return visit(0, 0, 1, -1)
+}
+
+// logInsn writes one line of the verifier log.
+func (w *walker) logInsn(pc int, st *verifierState) {
+	if w.log == nil {
+		return
+	}
+	in := w.g.at[pc]
+	line := fmt.Sprintf("%d: (%02x) %s ;", pc, uint8(in.Op), in)
+	f := st.cur()
+	for i, r := range f.Regs {
+		if r.Type != NotInit {
+			line += fmt.Sprintf(" R%d=%s", i, r)
+		}
+	}
+	_, _ = fmt.Fprintln(w.log, line)
 }

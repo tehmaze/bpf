@@ -120,7 +120,7 @@ func (r *CoverageReport) WriteJSON(w io.Writer) error {
 		Kinds: []jsonKind{}, Items: make([]jsonItem, 0, len(r.Items)),
 	}
 
-	for _, kind := range []string{CoverageHook, CoverageSelector, CoverageValue, CoverageFilter, CoverageBinary, CoverageAction} {
+	for _, kind := range []string{CoverageHook, CoverageSelector, CoverageValue, CoverageFilter, CoverageBinary, CoverageProcess, CoverageAction} {
 		ratio, total := r.KindRatio(kind)
 		if total == 0 {
 			continue

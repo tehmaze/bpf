@@ -17,6 +17,6 @@
 // selectors are tried in order and the first one whose filters all match
 // decides; its actions run. The verdict records the result of every filter,
 // so it can explain why a selector did or did not match. A [Coverage] collects
-// verdicts over an event set and lists the selectors, values, binaries and
-// actions that never fired.
+// verdicts over an event set and lists the selectors, values, binaries, process
+// filter values and actions that never fired.
 package tracingpolicy

@@ -53,6 +53,7 @@ func TestGolden(t *testing.T) {
 		{"explain-no-hook", []string{"explain", "-policy", "testdata/deny-openat.yaml", "-event", "1", "testdata/pass.yaml"}, exitOK},
 		{"coverage-smoke", []string{"coverage", "-policy", smoke + "/policy.yaml", smoke + "/recorded/export.json"}, exitOK},
 		{"coverage-partial", []string{"coverage", "-policy", "testdata/deny-shadow.yaml", "testdata/one.yaml"}, exitOK},
+		{"coverage-process", []string{"coverage", "-policy", "testdata/process-filters.yaml", "testdata/process.yaml"}, exitOK},
 		{"coverage-below", []string{"coverage", "-min", "0.9", "-policy", "testdata/deny-shadow.yaml", "testdata/one.yaml"}, exitError},
 		{"coverage-kind-ok", []string{"coverage", "-min-kind", "hook=1,selector=1", "-policy", "testdata/deny-shadow.yaml", "testdata/fail.yaml"}, exitOK},
 		{"coverage-kind-below", []string{"coverage", "-min-kind", "value=1", "-policy", "testdata/deny-shadow.yaml", "testdata/one.yaml"}, exitError},

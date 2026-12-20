@@ -2,6 +2,7 @@ package tracingpolicy
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -25,8 +26,10 @@ const (
 
 	// CoverageFilter is a whole filter that has no single matching value:
 	// a negated operator (NotEqual, NotPrefix, NotIn, NotSAddr, NotInRange
-	// and so on), the privileged-port operators and CapabilitiesGained. It
-	// fires when the filter matched, in a selector that decided.
+	// and so on), the privileged-port operators and CapabilitiesGained, and
+	// a NotIn filter of matchPIDs, matchNamespaces, matchCapabilities,
+	// matchNamespaceChanges or matchCapabilityChanges. It fires when the
+	// filter matched, in a selector that decided.
 	CoverageFilter = "filter"
 
 	// CoverageBinary is one value of a matchBinaries or matchParentBinaries
@@ -34,6 +37,21 @@ const (
 	// that matched the executable, in a selector that decided. A negated
 	// binary filter is a CoverageFilter item instead.
 	CoverageBinary = "binary"
+
+	// CoverageProcess is one value of a process filter with In: a process ID
+	// of matchPIDs, a namespace inode or host_ns of matchNamespaces, a
+	// capability of matchCapabilities or matchCapabilityChanges, or a
+	// namespace type of matchNamespaceChanges. It fires when the value is the
+	// one that made the filter match, in a selector that decided: the first
+	// listed PID or namespace that is the process's, the first listed
+	// capability the process holds (matchCapabilities) or whose bit differs
+	// from the baseline (matchCapabilityChanges), the first listed namespace
+	// type whose inode changed. A NotIn filter is a CoverageFilter item
+	// instead, because no listed value decides it. Only the first entry of
+	// matchPIDs, matchCapabilities, matchNamespaceChanges and
+	// matchCapabilityChanges counts, as in Tetragon; later entries are
+	// ignored by the evaluator and have no items.
+	CoverageProcess = "process"
 
 	// CoverageAction is one entry of matchActions or matchReturnActions. It
 	// fires when it ran: every action of the deciding selector runs, and the
@@ -154,6 +172,8 @@ func (c *Coverage) addSelector(h *Hook, hp string, i int, s *Selector) *selCov {
 		sc.filters[filterKey{"matchParentBinaries", j}] = c.addBinaryFilter(hp, fmt.Sprintf("%s.matchParentBinaries[%d]", base, j), f)
 	}
 
+	sc.addProcessFilters(c, hp, base, s)
+
 	for j, a := range s.MatchActions {
 		sc.actions = append(sc.actions, c.push(c.actionItem(hp, fmt.Sprintf("%s.matchActions[%d]", base, j), a)))
 	}
@@ -163,6 +183,81 @@ func (c *Coverage) addSelector(h *Hook, hp string, i int, s *Selector) *selCov {
 	}
 
 	return sc
+}
+
+// addProcessFilters adds the items of the process filters of s. Entries
+// after the first of matchPIDs, matchCapabilities, matchNamespaceChanges and
+// matchCapabilityChanges are ignored by Tetragon and get no items.
+func (sc *selCov) addProcessFilters(c *Coverage, hp, base string, s *Selector) {
+	for j, f := range s.MatchPIDs {
+		if j > 0 {
+			break
+		}
+
+		values := make([]string, len(f.Values))
+		for k, v := range f.Values {
+			values[k] = strconv.FormatUint(uint64(v), 10)
+		}
+
+		sc.filters[filterKey{"matchPIDs", j}] = c.addProcessFilter(hp, fmt.Sprintf("%s.matchPIDs[%d]", base, j), f.Operator, values, nil, f.Pos)
+	}
+
+	for j, f := range s.MatchNamespaces {
+		what := make([]string, len(f.Values))
+		for k, v := range f.Values {
+			what[k] = f.Namespace + " " + v
+		}
+
+		sc.filters[filterKey{"matchNamespaces", j}] = c.addProcessFilter(hp, fmt.Sprintf("%s.matchNamespaces[%d]", base, j), f.Operator, f.Values, what, f.Pos)
+	}
+
+	for j, f := range s.MatchNamespaceChanges {
+		if j > 0 {
+			break
+		}
+
+		sc.filters[filterKey{"matchNamespaceChanges", j}] = c.addProcessFilter(hp, fmt.Sprintf("%s.matchNamespaceChanges[%d]", base, j), f.Operator, f.Values, nil, f.Pos)
+	}
+
+	for j, f := range s.MatchCapabilities {
+		if j > 0 {
+			break
+		}
+
+		sc.filters[filterKey{"matchCapabilities", j}] = c.addProcessFilter(hp, fmt.Sprintf("%s.matchCapabilities[%d]", base, j), f.Operator, f.Values, nil, f.Pos)
+	}
+
+	for j, f := range s.MatchCapabilityChanges {
+		if j > 0 {
+			break
+		}
+
+		sc.filters[filterKey{"matchCapabilityChanges", j}] = c.addProcessFilter(hp, fmt.Sprintf("%s.matchCapabilityChanges[%d]", base, j), f.Operator, f.Values, nil, f.Pos)
+	}
+}
+
+// addProcessFilter adds the items of one process filter: a CoverageProcess
+// item per value of an In filter, one CoverageFilter item for any other
+// operator. what, when not nil, is the text of each value.
+func (c *Coverage) addProcessFilter(hp, path string, op Operator, values, what []string, pos Pos) *filterCov {
+	if op != OpIn {
+		return &filterCov{whole: c.push(wholeFilterItem(hp, path, op, values, pos))}
+	}
+
+	fc := &filterCov{whole: -1, values: make([]int, len(values))}
+
+	for i, v := range values {
+		if what != nil {
+			v = what[i]
+		}
+
+		fc.values[i] = c.push(CoverageItem{
+			Kind: CoverageProcess, Hook: hp, What: v, Pos: pos,
+			Path: fmt.Sprintf("%s.values[%d]", path, i),
+		})
+	}
+
+	return fc
 }
 
 func (c *Coverage) actionItem(hp, path string, a Action) CoverageItem {
@@ -406,10 +501,10 @@ func CoverageOf(p *Policy, ev *Evaluator, events []*Event) (*CoverageReport, err
 }
 
 // CoverageItem is one part of a policy that can fire: a hook, a selector, a
-// filter value, a binary or an action.
+// filter value, a binary, a process filter value or an action.
 type CoverageItem struct {
-	// Kind is "hook", "selector", "value", "filter", "binary" or "action";
-	// see the Coverage constants for when each fires.
+	// Kind is "hook", "selector", "value", "filter", "binary", "process" or
+	// "action"; see the Coverage constants for when each fires.
 	Kind string
 
 	// Path is the YAML path of the item, such as

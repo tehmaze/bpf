@@ -1,0 +1,30 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: process-filters
+spec:
+  kprobes:
+    - call: security_file_permission
+      syscall: false
+      args:
+        - index: 0
+          type: file
+      selectors:
+        - matchPIDs:
+            - operator: In
+              values:
+                - 1
+                - 44
+          matchCapabilities:
+            - type: Effective
+              operator: In
+              values:
+                - CAP_SYS_ADMIN
+                - CAP_KILL
+          matchNamespaces:
+            - namespace: Net
+              operator: NotIn
+              values:
+                - host_ns
+          matchActions:
+            - action: Post

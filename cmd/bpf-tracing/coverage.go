@@ -13,7 +13,7 @@ import (
 
 var coverageKinds = []string{
 	tracingpolicy.CoverageHook, tracingpolicy.CoverageSelector, tracingpolicy.CoverageValue,
-	tracingpolicy.CoverageFilter, tracingpolicy.CoverageBinary, tracingpolicy.CoverageAction,
+	tracingpolicy.CoverageFilter, tracingpolicy.CoverageBinary, tracingpolicy.CoverageProcess, tracingpolicy.CoverageAction,
 }
 
 func runCoverage(args []string, stdin io.Reader, stdout, stderr io.Writer) int {

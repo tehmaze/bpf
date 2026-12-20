@@ -198,18 +198,14 @@ func checkEncoding(t *testing.T, c *Collection, p *Program, at int, name string)
 	if int(ins.Imm) != xi {
 		t.Errorf("%s: %s at %d has Imm %d, want %d", p.Name, name, at, ins.Imm, xi)
 	}
-	switch {
-	case x.Kind == ExternKfunc:
+	switch x.Kind {
+	case ExternKfunc:
 		if ins.Op != ebpf.OpCall || ins.Src != ebpf.CallKfunc {
 			t.Errorf("%s: %s is %v, want a kfunc call", p.Name, name, ins)
 		}
-	case x.Type != 0:
+	default:
 		if ins.Op != ebpf.OpLdImm64 || ins.Src != ebpf.PseudoBTFID || ins.Imm64 != uint64(xi) {
 			t.Errorf("%s: %s is %v, want a BTF ID load", p.Name, name, ins)
-		}
-	default:
-		if ins.Op != ebpf.OpLdImm64 || ins.Src != 0 || ins.Imm64 != uint64(xi) {
-			t.Errorf("%s: %s is %v, want an untyped load", p.Name, name, ins)
 		}
 	}
 }

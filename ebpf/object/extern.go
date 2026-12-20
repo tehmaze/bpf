@@ -12,8 +12,8 @@ const (
 
 	// ExternKsym is a kernel variable (a __ksym variable declaration). A
 	// reference to it is an LD_IMM64 instruction with source
-	// [ebpf.PseudoBTFID] when the variable has a BTF type, and with source 0
-	// for an untyped ksym, whose address is the value.
+	// [ebpf.PseudoBTFID], typed or not; [Extern.Type] is 0 for an untyped
+	// ksym, whose address is the value.
 	ExternKsym
 )
 
@@ -52,9 +52,8 @@ type Extern struct {
 	// [Program.Instructions] each site carries the index of the Extern in
 	// [Collection.Externs] in Imm (for an LD_IMM64, in the first slot, with
 	// the second slot 0), so that a VM can bind it by name: a kfunc call keeps
-	// source [ebpf.CallKfunc], a typed ksym load source [ebpf.PseudoBTFID],
-	// and an untyped ksym load source 0, where only Sites tell it from a
-	// constant.
+	// source [ebpf.CallKfunc] and a ksym load, typed or untyped, has source
+	// [ebpf.PseudoBTFID].
 	Sites []ExternSite
 }
 

@@ -96,13 +96,10 @@ func (l *loader) link(root *prep) error {
 			ex.Sites = append(ex.Sites, ExternSite{Program: root.name, Insn: slotOf[n]})
 			used[xi] = true
 			out[n].Imm = int32(xi)
-			switch {
-			case ref.kind == ExternKfunc:
+			if ref.kind == ExternKfunc {
 				out[n].Src = ebpf.CallKfunc
-			case ref.typ != 0:
+			} else {
 				out[n].Src = ebpf.PseudoBTFID
-			default:
-				out[n].Src = 0
 			}
 			if out[n].Op == ebpf.OpLdImm64 {
 				out[n].Imm64 = uint64(uint32(out[n].Imm))

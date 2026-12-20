@@ -315,8 +315,8 @@ func (c *Collection) NewVM(name string, opts ...ebpf.Option) (*ebpf.VM, error) {
 
 // unbound returns an [ErrUnboundExtern] error naming the externs of p, or
 // nil when it has none. Until package ebpf can bind them, a program with
-// externs cannot run: a kfunc call is rejected by [ebpf.New] and an untyped
-// ksym load would be taken for a constant.
+// externs cannot run: a kfunc call is rejected by [ebpf.New] and a ksym
+// load would be taken for a constant.
 func (c *Collection) unbound(p *Program) error {
 	if len(p.Externs) == 0 {
 		return nil

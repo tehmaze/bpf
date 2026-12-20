@@ -566,6 +566,11 @@ func (w *walker) legacyLoad(st *verifierState, in *ebpf.Instruction) error {
 	if len(w.g.starts) > 1 && !w.c.legacyLoadInSubprogs() {
 		return errf(KindOther, "BPF_LD_[ABS|IND] instructions cannot be mixed with bpf-to-bpf calls")
 	}
+	if f.Subprog != 0 {
+		// The kernel only lets a subprogram that returns int use these,
+		// which the function's BTF says and the program does not carry.
+		return notImpl("BPF_LD_[ABS|IND] in a subprogram needs its return type")
+	}
 	if err := st.checkRegRead(6); err != nil {
 		return err
 	}

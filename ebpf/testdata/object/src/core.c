@@ -115,3 +115,33 @@ int core_types_and_enums(unsigned long long *ctx)
 	return prev->pid + next->pid + exists + size + id_local + id_target + sk_exists +
 	       ringbuf_value + ringbuf_exists + kind_one_exists + kind_two_value;
 }
+
+/* The next two programs only return relocated constants: they read no kernel
+ * memory, so the interpreter can run them and tests can compare the result
+ * with what the target BTF says. */
+SEC("socket")
+__u64 core_offsets(void *ctx)
+{
+	struct task_struct *t = 0;
+	__u64 off = core_field_info(t->tgid, BPF_FIELD_BYTE_OFFSET);
+	__u64 size = core_type_size(struct task_struct);
+
+	return (off << 32) | size;
+}
+
+SEC("socket")
+__u64 core_flags(void *ctx)
+{
+	struct task_struct *t = 0;
+	struct sk_buff *skb = 0;
+	__u64 v = 0;
+
+	v |= core_field_info(t->fixture_only_field, BPF_FIELD_EXISTS);
+	v |= core_field_info(t->pid, BPF_FIELD_SIGNED) << 1;
+	v |= core_field_info(skb->protocol, BPF_FIELD_EXISTS) << 2;
+	v |= core_enum_exists(enum bpf_map_type, BPF_MAP_TYPE_HASH) << 3;
+	v |= (__u64)core_field_info(skb->protocol, BPF_FIELD_BYTE_OFFSET) << 8;
+	v |= (__u64)core_enum_value(enum bpf_map_type, BPF_MAP_TYPE_ARRAY) << 24;
+	v |= (__u64)core_field_info(skb->len, BPF_FIELD_BYTE_SIZE) << 32;
+	return v;
+}

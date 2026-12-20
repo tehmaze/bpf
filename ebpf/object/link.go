@@ -70,12 +70,9 @@ func (l *loader) link(root *prep) error {
 		prog.Subprograms = append(prog.Subprograms, p.name)
 	}
 	var coreErr, unknownErr error
-	if len(core) > 0 {
-		// Slice 17.3 hooks in here: with a target BTF (l.cfg.target) the
-		// relocations are resolved with btf.CORERelocate and applied to
-		// out; only those that cannot be applied set ErrCORE.
+	if len(core) > 0 && l.cfg.target == nil {
 		r := core[0].Relo
-		coreErr = fmt.Errorf("%w: %d record(s) in %s, the first of kind %v for %q", ErrCORE, len(core), root.name, r.Kind, r.Access)
+		coreErr = fmt.Errorf("%w: %d record(s) in %s, the first of kind %v for %q; no target BTF was given", ErrCORE, len(core), root.name, r.Kind, r.Access)
 	}
 	if root.unknown {
 		unknownErr = fmt.Errorf("%w: %q", ErrUnknownSection, root.sec)
@@ -108,6 +105,14 @@ func (l *loader) link(root *prep) error {
 	}
 	sort.Ints(prog.Maps)
 	prog.core = core
+	if len(core) > 0 && l.cfg.target != nil {
+		patched, applied, err := l.applyCORE(root, out, slotOf, core)
+		if err != nil {
+			coreErr = err
+		} else {
+			out, prog.CORE = patched, applied
+		}
+	}
 	prog.Err = errors.Join(coreErr, unknownErr)
 	if coreErr != nil {
 		prog.linked = out

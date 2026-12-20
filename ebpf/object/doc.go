@@ -9,8 +9,17 @@
 // become single-entry array maps as libbpf makes them.
 //
 // CO-RE relocations are resolved against a target BTF given with
-// [WithTargetBTF]. Without one, a program that needs them reports [ErrCORE]
-// in [Program.Err] and the rest of the object still loads.
+// [WithTargetBTF] and patched into the instructions: the immediate of an ALU
+// instruction or LD_IMM64, or the offset of a load or store, whose width
+// follows a field that changed size when that is safe (pointers and unsigned
+// integers). [Program.CORE] lists the fixups applied. An instruction whose
+// relocation has no match becomes a call of [PoisonHelper], as libbpf does, so
+// the program loads and fails only if it reaches it; [Collection.NewVM]
+// registers that helper, and the run then fails with an error that names the
+// relocation. A relocation that cannot be applied, such as an offset that
+// does not fit 16 bits, reports [ErrCORE] in [Program.Err]. Without a target
+// BTF, a program that needs relocations reports [ErrCORE] and the rest of the
+// object still loads.
 //
 // To run a program:
 //

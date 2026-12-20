@@ -309,6 +309,9 @@ func TestCOREObject(t *testing.T) {
 			btf.COREFieldLShiftU64, btf.COREFieldRShiftU64},
 		"core_types_and_enums": {btf.CORETypeExists, btf.CORETypeSize, btf.CORETypeIDLocal, btf.CORETypeIDTarget,
 			btf.COREEnumvalExists, btf.COREEnumvalValue},
+		"core_offsets": {btf.CORETypeSize, btf.COREFieldByteOffset},
+		"core_flags": {btf.COREFieldExists, btf.COREFieldSigned, btf.COREEnumvalExists, btf.COREFieldByteOffset,
+			btf.COREEnumvalValue, btf.COREFieldByteSize},
 	}
 	eachObjectEndian(t, func(t *testing.T, endian string) {
 		c := loadObject(t, "core", endian)

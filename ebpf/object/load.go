@@ -130,6 +130,10 @@ type loader struct {
 	valuesOff map[int]uint32
 
 	jtMaps map[jtKey]int
+
+	// coreCache holds the fixups of CO-RE relocations already resolved
+	// against the target BTF.
+	coreCache map[coreKey]coreResult
 }
 
 // jtKey identifies the jump table map of a table in a linked program.

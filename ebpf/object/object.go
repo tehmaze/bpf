@@ -15,8 +15,12 @@ import (
 // test with [errors.Is].
 var (
 	// ErrCORE marks a program with CO-RE relocations when no target BTF was
-	// given ([WithTargetBTF]), or with a relocation that the target BTF
-	// cannot resolve in a way that a poisoned instruction can stand for.
+	// given ([WithTargetBTF]), or with a relocation that cannot be applied:
+	// an ambiguous or invalid one, a value that does not fit the
+	// instruction, an instruction that no longer holds the value the object's
+	// BTF gives, or a field whose width changes in a way a load cannot
+	// follow. A relocation with no match in the target is not an error: its
+	// instruction is poisoned.
 	ErrCORE = errors.New("object: CO-RE relocation")
 
 	// ErrKfunc marks a call to a kernel function (kfunc).
@@ -266,7 +270,10 @@ func (c *Collection) NewMaps() ([]maps.Map, error) {
 }
 
 // NewVM is shorthand for NewMaps followed by [ebpf.New] on the program named
-// name, with the maps prepended to opts. It fails if the program does not
+// name, with the maps prepended to opts. A program with poisoned CO-RE
+// relocations also gets the default helpers plus [PoisonHelper], which fails
+// the run with the reason of the relocations; an [ebpf.WithHelpers] in opts
+// replaces that set, and the interpreter then refuses the program. It fails if the program does not
 // exist or cannot run, or if a map it uses cannot be created; problems with
 // maps it does not use are ignored.
 func (c *Collection) NewVM(name string, opts ...ebpf.Option) (*ebpf.VM, error) {
@@ -283,5 +290,37 @@ func (c *Collection) NewVM(name string, opts ...ebpf.Option) (*ebpf.VM, error) {
 			return nil, fmt.Errorf("object: program %q uses map %q: %w", name, c.Maps[mi].Name, mapsErr)
 		}
 	}
-	return ebpf.New(p.Instructions, append([]ebpf.Option{ebpf.WithMaps(ms...)}, opts...)...)
+	pre := []ebpf.Option{ebpf.WithMaps(ms...)}
+	if poison := p.poisoned(); len(poison) > 0 {
+		pre = append(pre, ebpf.WithHelpers(poisonHelpers(p.Name, poison)))
+	}
+	return ebpf.New(p.Instructions, append(pre, opts...)...)
+}
+
+// poisoned returns the CO-RE fixups of p that have no match in the target.
+func (p *Program) poisoned() []COREApplied {
+	var out []COREApplied
+	for _, a := range p.CORE {
+		if a.Fixup.Poison {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// poisonHelpers returns the default helpers plus [PoisonHelper], which fails
+// the run with the reasons of the poisoned relocations of the program. The
+// interpreter rejects an unknown helper when it compiles the program, before
+// it could tell which relocation is at fault; registering the helper lets
+// the program run until it reaches a poisoned instruction.
+func poisonHelpers(name string, poison []COREApplied) *ebpf.HelperSet {
+	hs := ebpf.DefaultHelpers()
+	hs.Register(PoisonHelper, func(*ebpf.Call) (uint64, error) {
+		var errs []error
+		for _, a := range poison {
+			errs = append(errs, fmt.Errorf("slot %d: %w", a.Insn, a.Fixup.Err()))
+		}
+		return 0, fmt.Errorf("object: %s reached an instruction poisoned by an unresolved CO-RE relocation: %w", name, errors.Join(errs...))
+	})
+	return hs
 }

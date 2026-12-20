@@ -113,3 +113,30 @@ functions.
 - The agent refuses a syscall list InMap on a tracepoint arg that is not
   typed `syscall64`.
 - `rateLimit` with `rateLimitScope: global` posted every event.
+
+## Calls the agent did not post
+
+`TestOracleCorpus` starts from the agent's events. `TestOracleSilence` starts
+from the calls: for each step it builds the kernel-side events of the calls
+the helper made (a table in `oracle_synth_test.go` maps each subcommand to the
+kernel functions and tracepoints it reaches and the argument values there,
+plus the Go runtime's own startup opens and the final write of the report),
+evaluates them against every hook of the policy, and compares with the export.
+No extra files are needed; the expectation is the export itself.
+
+- A synthesized event the agent has no event for (same pid, binary, function,
+  argument values, return value and `message`) must not be posted. One it has
+  an event for must be posted with the same action, as often as the agent
+  posted it.
+- A step ended by SIGKILL or SIGTERM needs a verdict that sends the signal,
+  and the other way round. A call that failed with the errno of an Override in
+  the policy needs a verdict with Override and that errno. Calls after the one
+  that kills are not synthesized.
+- Hooks the table cannot make an event for are skipped and logged. Calls the
+  table does not know (reads of the helper binary at exec, the permission
+  checks of the runtime's reads and of the stdout write, `security_path_*`)
+  are not checked; the log counts the agent events with no synthesized
+  counterpart.
+
+`silentKnown` in `oracle_silent_test.go` lists cases where the evaluator posts
+what the agent did not.

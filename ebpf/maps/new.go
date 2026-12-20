@@ -122,6 +122,15 @@ func New(s Spec) (Map, error) {
 			return nil, fmt.Errorf("%w: %w", ErrInvalidSpec, err)
 		}
 		return m, nil
+	case TypeStackTrace:
+		if s.KeySize != 4 {
+			return bad("key size must be 4")
+		}
+		m, err := NewStackTrace(s.ValueSize, s.MaxEntries, s.Flags)
+		if err != nil {
+			return nil, err
+		}
+		return m, nil
 	case TypeRingBuf:
 		if s.KeySize != 0 || s.ValueSize != 0 {
 			return bad("key and value size must be 0")

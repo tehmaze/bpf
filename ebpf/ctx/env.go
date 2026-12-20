@@ -41,6 +41,12 @@ type Env struct {
 	// nanoseconds. nil means the helper set's clock.
 	Now func() uint64
 
+	// KernelStack and UserStack are the call stacks that bpf_get_stackid and
+	// bpf_get_stack see, as return addresses with the innermost call first:
+	// the kernel stack and the user stack of the current task. Empty means
+	// there is no such stack, and the helpers fail with -EFAULT.
+	KernelStack, UserStack []uint64
+
 	// AttachCookie is what bpf_get_attach_cookie returns, the cookie that
 	// the program was attached with. The default is 0.
 	AttachCookie uint64

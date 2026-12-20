@@ -187,13 +187,30 @@ func (c *Call) CString(ptr, limit uint64) ([]byte, error) {
 }
 
 // Map resolves a map handle, as loaded by LD_IMM64 with source
-// [PseudoMapFD], to the map of the running program.
+// [PseudoMapFD], to the map of the running program. A handle that
+// bpf_map_lookup_elem returned for a map of maps (see [Call.InnerMapHandle]) resolves
+// to the inner map.
 func (c *Call) Map(ptr uint64) (ebpfmaps.Map, error) {
+	if ptr>>32 == regionMap && uint32(ptr)&innerHandle != 0 {
+		i := uint64(uint32(ptr) &^ innerHandle)
+		if i >= uint64(len(c.m.inner)) {
+			return nil, fmt.Errorf("%w: %#x is not a map handle", bpf.ErrInvalidProgram, ptr)
+		}
+		return c.m.inner[i], nil
+	}
 	ms := c.m.vm.maps
 	if ptr>>32 != regionMap || uint64(uint32(ptr)) >= uint64(len(ms)) {
 		return nil, fmt.Errorf("%w: %#x is not a map handle", bpf.ErrInvalidProgram, ptr)
 	}
 	return ms[uint32(ptr)], nil
+}
+
+// InnerMapHandle returns a handle to an inner map that the program can pass
+// to the helpers that take a map, as the kernel's lookup in a map of maps
+// does. The same map has the same handle during a run. It fails with
+// [ErrInnerMapLimit] after too many distinct inner maps in one run.
+func (c *Call) InnerMapHandle(inner ebpfmaps.Map) (uint64, error) {
+	return c.m.innerMap(inner)
 }
 
 // MapValue maps the storage of a map value (as returned by Lookup) into the

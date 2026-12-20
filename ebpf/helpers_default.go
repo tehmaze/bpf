@@ -1,6 +1,7 @@
 package ebpf
 
 import (
+	"fmt"
 	"io"
 	"iter"
 	"math/rand/v2"
@@ -8,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
 )
 
@@ -87,6 +89,13 @@ var defaultHelpers = sync.OnceValue(func() *HelperSet { return DefaultHelpers() 
 // stores and atomics through the returned pointer modify the map. A run can
 // map at most 256 distinct values ([ErrRegionLimit]).
 //
+// On a map of maps ([maps.MapOfMaps]) map_lookup_elem returns a handle to the
+// inner map, which the program passes to any helper that takes a map, or 0
+// for an empty slot; a run can look up at most 4096 distinct inner maps
+// ([ErrInnerMapLimit]). As in the kernel, a program cannot update or delete
+// entries of a map of maps; the helpers fail the run with
+// [bpf.ErrInvalidProgram], where the kernel refuses to load the program.
+//
 // On a per-CPU map ([maps.PerCPU]) the helpers work on the slot of the CPU of
 // the run ([Call.CPU]): map_lookup_elem points to that slot, map_update_elem
 // writes it only, and a key it creates is zero on the other CPUs.
@@ -159,6 +168,13 @@ func helperMapLookup(c *Call) (uint64, error) {
 	if err != nil {
 		return 0, err
 	}
+	if mm, ok := mp.(*maps.MapOfMaps); ok {
+		inner := mm.Get(key)
+		if inner == nil {
+			return 0, nil
+		}
+		return c.InnerMapHandle(inner)
+	}
 	var v []byte
 	if p, ok := mp.(maps.PerCPU); ok {
 		v = p.LookupCPU(key, c.CPU())
@@ -183,6 +199,9 @@ func helperMapUpdate(c *Call) (uint64, error) {
 	if err != nil {
 		return 0, err
 	}
+	if _, ok := mp.(*maps.MapOfMaps); ok {
+		return 0, fmt.Errorf("%w: a program cannot update a map of maps", bpf.ErrInvalidProgram)
+	}
 	key, err := c.Bytes(c.R2, uint64(mp.KeySize()))
 	if err != nil {
 		return 0, err
@@ -201,6 +220,9 @@ func helperMapDelete(c *Call) (uint64, error) {
 	mp, err := c.Map(c.R1)
 	if err != nil {
 		return 0, err
+	}
+	if _, ok := mp.(*maps.MapOfMaps); ok {
+		return 0, fmt.Errorf("%w: a program cannot delete from a map of maps", bpf.ErrInvalidProgram)
 	}
 	key, err := c.Bytes(c.R2, uint64(mp.KeySize()))
 	if err != nil {

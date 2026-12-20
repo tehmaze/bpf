@@ -3,10 +3,12 @@ package ebpf
 import (
 	"encoding/binary"
 	"fmt"
+	"slices"
 	"sync"
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/ctx"
+	"github.com/tehmaze/bpf/ebpf/maps"
 )
 
 // Memory regions. A pointer is uint64(regionID)<<32 | offset.
@@ -24,6 +26,15 @@ const (
 	// regionMap<<32 | index into the VM's map list. The region has no
 	// memory, so dereferencing a handle faults.
 	regionMap = 3
+
+	// innerHandle marks the index of a map handle that names an inner map
+	// of a map of maps, found by a lookup in this run, instead of a map of
+	// the VM's list: the index is innerHandle | position in machine.inner.
+	innerHandle = 1 << 31
+
+	// maxInnerMaps bounds the number of distinct inner maps that one run
+	// can look up.
+	maxInnerMaps = 4096
 
 	// regionStack0 is the region of the stack of frame 0; frame i uses
 	// regionStack0+i.
@@ -53,6 +64,11 @@ const (
 	// that one run can create.
 	maxDynamicRegions = 256
 )
+
+// ErrInnerMapLimit reports that a run looked up more distinct inner maps of
+// maps of maps than the interpreter can name at once (4096 per run). It wraps
+// [bpf.ErrOutOfBounds].
+var ErrInnerMapLimit = fmt.Errorf("%w: too many inner maps in one run", bpf.ErrOutOfBounds)
 
 // ErrRegionLimit reports that a run looked up more distinct map values than
 // the interpreter can map at once (256 per run). Repeated lookups of the same
@@ -98,6 +114,11 @@ type machine struct {
 	vm        *VM
 	tailCalls int
 	call      Call
+
+	// inner are the inner maps that lookups in maps of maps returned in
+	// this run; a handle with innerHandle set indexes it. It lives as long
+	// as the run, across tail calls.
+	inner []maps.Map
 
 	// budget is the number of instructions left to run. The interpreter
 	// loop keeps it in a local variable and stores it here around helper
@@ -169,8 +190,24 @@ func (m *machine) mapRegion(buf []byte, writable bool) (uint64, error) {
 	return uint64(len(m.regions)-1) << 32, nil
 }
 
+// innerMap returns the handle of an inner map of a map of maps, the same one
+// for the same map during a run.
+func (m *machine) innerMap(mp maps.Map) (uint64, error) {
+	i := slices.Index(m.inner, mp)
+	if i < 0 {
+		if len(m.inner) >= maxInnerMaps {
+			return 0, ErrInnerMapLimit
+		}
+		m.inner = append(m.inner, mp)
+		i = len(m.inner) - 1
+	}
+	return uint64(regionMap)<<32 | innerHandle | uint64(i), nil
+}
+
 // release drops all references to caller memory.
 func (m *machine) release() {
+	clear(m.inner)
+	m.inner = m.inner[:0]
 	clear(m.regions)
 	m.regions = m.regions[:regionDynamic]
 	m.vm = nil

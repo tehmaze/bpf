@@ -6,8 +6,9 @@
 // variants of arrays and hash tables ([PerCPUArray], [PerCPUHash]), the
 // hash tables that evict the least recently used element ([LRUHash],
 // [LRUPerCPUHash]), longest-prefix-match tries ([LPMTrie]), queues
-// ([Queue]), stacks ([Stack]), Bloom filters ([BloomFilter]) and the tables
-// of call stacks that bpf_get_stackid fills ([StackTrace]). Programs
+// ([Queue]), stacks ([Stack]), Bloom filters ([BloomFilter]), the tables
+// of call stacks that bpf_get_stackid fills ([StackTrace]), and arrays and
+// hash tables of maps ([MapOfMaps]). Programs
 // send records to the host through ring buffers ([RingBuf]) and perf event
 // arrays ([PerfEventArray]), which the host reads with a [RingBufReader] or
 // a [PerfReader]. [Type] names the kernel's BPF_MAP_TYPE_* numbering, but

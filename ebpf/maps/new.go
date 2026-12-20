@@ -23,6 +23,12 @@ type Spec struct {
 	// filter.
 	MapExtra uint64
 
+	// Inner is the template of the maps inside a map of maps, required for
+	// [TypeArrayOfMaps] and [TypeHashOfMaps] and ignored otherwise. Its
+	// type, sizes and flags are what the slots accept; its MaxEntries too,
+	// unless Flags has [FlagInnerMap]. It cannot be a map of maps.
+	Inner *Spec
+
 	// CPUs is the CPU count of the per-CPU maps and of the LRU maps; zero
 	// means [runtime.NumCPU].
 	CPUs int
@@ -45,7 +51,7 @@ const maxMapBytes = 1 << 31
 // New creates a map from a spec, checking the sizes the way BPF_MAP_CREATE
 // does: an error wrapping [ErrInvalidSpec] where the kernel answers EINVAL,
 // and [ErrUnsupportedType] for the types that have no implementation here
-// (maps of maps, socket and device maps, storage maps, arenas, jump tables).
+// (socket and device maps, storage maps, arenas, jump tables).
 // Unlike the constructors, New never panics.
 func New(s Spec) (Map, error) {
 	cpus := s.CPUs
@@ -105,6 +111,31 @@ func New(s Spec) (Map, error) {
 			return bad("an LPM trie needs BPF_F_NO_PREALLOC")
 		}
 		return NewLPMTrie(s.KeySize, s.ValueSize, s.MaxEntries), nil
+	case TypeArrayOfMaps, TypeHashOfMaps:
+		if s.ValueSize != 4 || s.MaxEntries == 0 {
+			return bad("value size must be 4, max entries non-zero")
+		}
+		if s.Inner == nil {
+			return bad("the inner map template is missing")
+		}
+		if s.Type == TypeArrayOfMaps {
+			if s.KeySize != 4 {
+				return bad("key size must be 4")
+			}
+			m, err := NewArrayOfMaps(*s.Inner, s.MaxEntries, s.Flags)
+			if err != nil {
+				return nil, err
+			}
+			return m, nil
+		}
+		if s.KeySize == 0 {
+			return bad("key size must be non-zero")
+		}
+		m, err := NewHashOfMaps(s.KeySize, *s.Inner, s.MaxEntries, s.Flags)
+		if err != nil {
+			return nil, err
+		}
+		return m, nil
 	case TypeQueue, TypeStack:
 		if s.KeySize != 0 || s.ValueSize == 0 || s.MaxEntries == 0 {
 			return bad("key size must be 0, value size and max entries non-zero")

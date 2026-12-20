@@ -196,6 +196,7 @@ var (
 // Linux errno values.
 const (
 	eNOENT   = 2
+	eBADF    = 9
 	eINVAL   = 22
 	eEXIST   = 17
 	e2BIG    = 7
@@ -211,6 +212,8 @@ func Errno(err error) int {
 	switch {
 	case err == nil:
 		return 0
+	case errors.Is(err, ErrNoSuchMap):
+		return eBADF
 	case errors.Is(err, ErrKeyExist):
 		return eEXIST
 	case errors.Is(err, ErrKeyNotExist):

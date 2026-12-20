@@ -64,6 +64,29 @@ func TestWorkload(t *testing.T) {
 			t.Errorf("%+v", r)
 		}
 	})
+	t.Run("link and symlink", func(t *testing.T) {
+		h, l := filepath.Join(dir, "hard"), filepath.Join(dir, "soft")
+		if r, _ := call(t, "link", f, h); r.Ret != 0 || r.Errno != 0 {
+			t.Errorf("link: %+v", r)
+		}
+		if r, _ := call(t, "link", f, h); r.ErrName != "EEXIST" {
+			t.Errorf("second link: %+v", r)
+		}
+		if r, _ := call(t, "symlink", f, l); r.Ret != 0 || r.Errno != 0 {
+			t.Errorf("symlink: %+v", r)
+		}
+		if got, err := os.Readlink(l); err != nil || got != f {
+			t.Errorf("symlink target %q, %v", got, err)
+		}
+	})
+	t.Run("dup", func(t *testing.T) {
+		if r, _ := call(t, "dup", "1"); r.Ret < 0 || r.Errno != 0 {
+			t.Errorf("dup: %+v", r)
+		}
+		if r, _ := call(t, "dup2", "999", "5"); r.ErrName != "EBADF" {
+			t.Errorf("dup2 of a closed fd: %+v", r)
+		}
+	})
 	t.Run("unlink", func(t *testing.T) {
 		if r, _ := call(t, "unlink", f); r.Ret != 0 || r.Errno != 0 {
 			t.Errorf("%+v", r)

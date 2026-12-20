@@ -144,6 +144,14 @@ func run(r *recorder, op string, a []string) error {
 		return doPtrace(r, a)
 	case "exec":
 		return doExec(r, a)
+	case "link", "symlink":
+		return doLink(r, op, a)
+	case "dup", "dup2":
+		return doDup(r, op, a)
+	case "clock-settime":
+		return doClockSettime(r, a)
+	case "unshare":
+		return doUnshare(r, a)
 	default:
 		return usage("unknown subcommand %q", op)
 	}
@@ -445,4 +453,103 @@ func doExec(r *recorder, a []string) error {
 func atFDCWD() uintptr {
 	fd := unix.AT_FDCWD
 	return uintptr(fd)
+}
+
+func doLink(r *recorder, op string, a []string) error {
+	if len(a) != 2 {
+		return usage("%s <old> <new>", op)
+	}
+	old, err := cstr(a[0])
+	if err != nil {
+		return err
+	}
+	nw, err := cstr(a[1])
+	if err != nil {
+		return err
+	}
+	if op == "link" {
+		// linkat(AT_FDCWD, old, AT_FDCWD, new, 0)
+		r.sys("linkat", unix.SYS_LINKAT, atFDCWD(), uintptr(unsafe.Pointer(old)),
+			atFDCWD(), uintptr(unsafe.Pointer(nw)), 0)
+	} else {
+		// symlinkat(target, AT_FDCWD, linkpath)
+		r.sys("symlinkat", unix.SYS_SYMLINKAT, uintptr(unsafe.Pointer(old)), atFDCWD(), uintptr(unsafe.Pointer(nw)))
+	}
+	runtime.KeepAlive(old)
+	runtime.KeepAlive(nw)
+	return nil
+}
+
+// doClockSettime sets a clock to its current reading, so that the call
+// succeeds for root and does not move the clock.
+func doClockSettime(r *recorder, a []string) error {
+	clock := uintptr(unix.CLOCK_REALTIME)
+	if len(a) > 1 {
+		return usage("clock-settime [clockid]")
+	}
+	if len(a) == 1 {
+		n, err := strconv.ParseUint(a[0], 10, 32)
+		if err != nil {
+			return usage("clockid: %v", err)
+		}
+		clock = uintptr(n)
+	}
+	var ts unix.Timespec
+	if err := unix.ClockGettime(int32(clock), &ts); err != nil {
+		return err
+	}
+	r.sys("clock_settime", unix.SYS_CLOCK_SETTIME, clock, uintptr(unsafe.Pointer(&ts)))
+	runtime.KeepAlive(&ts)
+	return nil
+}
+
+var unshareFlags = map[string]int{
+	"uts": unix.CLONE_NEWUTS, "ipc": unix.CLONE_NEWIPC, "mnt": unix.CLONE_NEWNS,
+	"net": unix.CLONE_NEWNET, "pid": unix.CLONE_NEWPID, "cgroup": unix.CLONE_NEWCGROUP,
+}
+
+// doUnshare moves the calling thread into new namespaces, then runs another
+// subcommand on that thread, so that a policy that compares the namespaces of
+// the process sees them differ from the host's.
+func doUnshare(r *recorder, a []string) error {
+	if len(a) < 2 {
+		return usage("unshare <uts|ipc|mnt|net|cgroup>[|...] <subcommand> [args...]")
+	}
+	flags, err := parseFlags(a[0], unshareFlags)
+	if err != nil {
+		return err
+	}
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	r.sys("unshare", unix.SYS_UNSHARE, uintptr(flags))
+	if r.calls[len(r.calls)-1].Errno != 0 {
+		return nil
+	}
+	return run(r, a[1], a[2:])
+}
+
+func doDup(r *recorder, op string, a []string) error {
+	want := 1
+	if op == "dup2" {
+		want = 2
+	}
+	if len(a) != want {
+		return usage("dup <fd> | dup2 <old> <new>")
+	}
+	var fds [2]uintptr
+	for i, v := range a {
+		n, err := strconv.ParseUint(v, 10, 31)
+		if err != nil {
+			return usage("fd: %v", err)
+		}
+		fds[i] = uintptr(n)
+	}
+	if op == "dup" {
+		if fd := r.sys("dup", unix.SYS_DUP, fds[0]); fd >= 0 {
+			_ = unix.Close(int(fd))
+		}
+		return nil
+	}
+	r.sys("dup2", unix.SYS_DUP2, fds[0], fds[1])
+	return nil
 }

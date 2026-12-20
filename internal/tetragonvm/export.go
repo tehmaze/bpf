@@ -8,6 +8,8 @@ import (
 	"io"
 	"sort"
 	"time"
+
+	"github.com/tehmaze/bpf/internal/tetragonvm/scenario"
 )
 
 // Event is one line of Tetragon's JSON export.
@@ -139,4 +141,48 @@ func (e Event) ProcessOf() (Process, error) {
 		return Process{}, err
 	}
 	return b.Process, nil
+}
+
+// FilterToSteps keeps the events that concern the scenario's step processes:
+// every event whose process is a step, plus the process_exec and process_exit
+// events of processes a step started (children). The rest of the export, the
+// guest's own processes and the agent's, is dropped. The order is kept.
+func FilterToSteps(events []Event, out *scenario.Outcomes) []Event {
+	keep := map[uint32]bool{}
+	for _, s := range out.Steps {
+		if s.PID > 0 {
+			keep[uint32(s.PID)] = true
+		}
+	}
+	// Children first: a child's exec event names a step as its parent.
+	for _, e := range events {
+		if e.Type != "process_exec" {
+			continue
+		}
+		var b struct {
+			Process Process `json:"process"`
+			Parent  Process `json:"parent"`
+		}
+		if json.Unmarshal(e.Body, &b) == nil && keep[b.Parent.PID] && b.Process.PID != 0 {
+			keep[b.Process.PID] = true
+		}
+	}
+	var res []Event
+	for _, e := range events {
+		p, err := e.ProcessOf()
+		if err == nil && keep[p.PID] {
+			res = append(res, e)
+		}
+	}
+	return res
+}
+
+// JoinRaw renders events as an export file: one raw line per event.
+func JoinRaw(events []Event) []byte {
+	var buf bytes.Buffer
+	for _, e := range events {
+		buf.Write(e.Raw)
+		buf.WriteByte('\n')
+	}
+	return buf.Bytes()
 }

@@ -18,6 +18,11 @@
 //	ptrace-attach <pid|child>            PTRACE_ATTACH, then detach; "child" starts a sleeper
 //	exec <path> [args...]                execve(2); the new program prints its own report
 //	sleep <duration>                     waits, ret 0
+//	link <old> <new>                     linkat(2) with AT_FDCWD for both
+//	symlink <target> <linkpath>          symlinkat(2)
+//	dup <fd>, dup2 <old> <new>           dup(2), dup2(2)
+//	clock-settime [clockid]              sets the clock to its current reading
+//	unshare <ns> <subcommand> [args...]  unshare(2) of uts, ipc, mnt, net or cgroup, then the subcommand
 //
 // Flags are names joined by "|" (rdonly, wronly, rdwr, creat, excl, trunc,
 // append, nonblock, directory, nofollow, cloexec) or a number. Mount flags

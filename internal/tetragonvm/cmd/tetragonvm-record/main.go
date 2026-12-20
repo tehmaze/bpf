@@ -9,12 +9,15 @@
 //
 // The output directory gets export.json (the agent's JSON events),
 // agent.log, outcomes.json (per step: argv, pid, exit status or signal, the
-// helper's ret and errno), console.log and meta.json.
+// helper's ret and errno), console.log and meta.json. With -corpus-out the
+// export reduced to the step processes and their children, and the outcomes,
+// are also written to a second directory.
 package main
 
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -57,6 +60,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var extra listFlag
 	fs.Var(&extra, "agent-arg", "extra agent flag, e.g. --disable-kprobe-multi (repeatable)")
 	verbose := fs.Bool("v", false, "show the guest console")
+	corpus := fs.String("corpus-out", "", "also write export.json, reduced to the step processes and their children, and outcomes.json to this directory")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -92,6 +96,13 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			_, _ = fmt.Fprintln(stderr, "tetragonvm-record:", werr)
 		}
 	}
+	if *corpus != "" && res != nil {
+		// A refused policy is a result too: the outcomes carry the error and
+		// the agent's own message goes to refusal.txt.
+		if werr := writeCorpus(*corpus, res); werr != nil {
+			_, _ = fmt.Fprintln(stderr, "tetragonvm-record:", werr)
+		}
+	}
 	if err != nil {
 		return fail(stderr, err)
 	}
@@ -116,6 +127,43 @@ func (l *listFlag) Set(s string) error { *l = append(*l, s); return nil }
 func fail(stderr io.Writer, err error) int {
 	_, _ = fmt.Fprintln(stderr, "tetragonvm-record:", err)
 	return 1
+}
+
+// writeCorpus writes the two files of an oracle corpus case: the export reduced
+// to the processes the steps started, and the outcomes.
+func writeCorpus(dir string, r *tetragonvm.Result) error {
+	if r.Outcomes == nil {
+		return errors.New("no outcomes to write")
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	b, err := json.MarshalIndent(r.Outcomes, "", "  ")
+	if err != nil {
+		return err
+	}
+	kept := tetragonvm.JoinRaw(tetragonvm.FilterToSteps(r.Export, r.Outcomes))
+	if err := os.WriteFile(filepath.Join(dir, guest.ExportFile), kept, 0o644); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(dir, guest.OutcomesFile), append(b, '\n'), 0o644); err != nil {
+		return err
+	}
+	refusal := filepath.Join(dir, "refusal.txt")
+	var line string
+	for _, l := range strings.Split(r.AgentLog, "\n") {
+		if strings.Contains(l, "level=error") {
+			line = l
+			break
+		}
+	}
+	if line == "" || r.Outcomes.Error == "" {
+		if err := os.Remove(refusal); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		return nil
+	}
+	return os.WriteFile(refusal, []byte(line+"\n"), 0o644)
 }
 
 func write(dir string, r *tetragonvm.Result) error {

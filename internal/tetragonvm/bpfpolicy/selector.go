@@ -4,6 +4,8 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/tehmaze/bpf/tracingpolicy"
@@ -30,8 +32,19 @@ const (
 	prefixLen  = 256
 	postfixLen = 128
 
+	// stringClasses is the number of size classes of the maps of the Equal
+	// operator; stringKeyInc is the step of the sizes of the first six.
+	stringClasses = 11
+	stringKeyInc  = 24
+
+	// maxMatchValues is the number of values of a numeric filter.
+	maxMatchValues = 4
+
 	// invalidMBSet marks a matchBinaries selector without followChildren.
 	invalidMBSet = ^uint32(0)
+
+	// noMap is the ID of a map that does not exist.
+	noMap = ^uint32(0)
 )
 
 // Operators as the selector buffer and the options of matchBinaries encode
@@ -51,12 +64,17 @@ const (
 )
 
 var operators = map[tracingpolicy.Operator]uint32{
-	tracingpolicy.OpIn:         opIn,
-	tracingpolicy.OpNotIn:      opNotIn,
-	tracingpolicy.OpPrefix:     opPrefix,
-	tracingpolicy.OpNotPrefix:  opNotPrefix,
-	tracingpolicy.OpPostfix:    opPostfix,
-	tracingpolicy.OpNotPostfix: opNotPostfix,
+	tracingpolicy.OpIn:          opIn,
+	tracingpolicy.OpNotIn:       opNotIn,
+	tracingpolicy.OpPrefix:      opPrefix,
+	tracingpolicy.OpNotPrefix:   opNotPrefix,
+	tracingpolicy.OpPostfix:     opPostfix,
+	tracingpolicy.OpNotPostfix:  opNotPostfix,
+	tracingpolicy.OpEqual:       opEQ,
+	tracingpolicy.OpNotEqual:    opNEQ,
+	tracingpolicy.OpGreaterThan: opGT,
+	tracingpolicy.OpLessThan:    opLT,
+	tracingpolicy.OpMask:        opMask,
 }
 
 // Action numbers of the selector encoding.
@@ -153,6 +171,11 @@ type Hook struct {
 	// string_prefix_maps and string_postfix_maps, by map ID.
 	Prefixes  [][]lpmPrefix
 	Postfixes [][]lpmPostfix
+
+	// Strings are the inner maps of string_maps_0 to string_maps_10 for
+	// the Equal and NotEqual operators: by size class, the keys of each
+	// inner map, which is identified by its position.
+	Strings [stringClasses][][][]byte
 
 	// Features are the bits of FEATURE_MASK the policy needs.
 	Features uint32
@@ -409,7 +432,14 @@ func (o *Hook) matchArg(w *buf, h *tracingpolicy.Hook, f tracingpolicy.ArgFilter
 	}
 	ty := o.Args[pos].Type
 	op, ok := operators[f.Operator]
-	if !ok || ty != typeFile && ty != typePath && ty != typeString {
+	if !ok {
+		return unsupported("operator %s on %s", f.Operator, h.Args[pos].Type)
+	}
+	stringy := ty == typeFile || ty == typePath || ty == typeString
+	switch {
+	case stringy:
+	case ty == typeInt && slices.Contains([]uint32{opEQ, opNEQ, opGT, opLT, opMask}, op):
+	default:
 		return unsupported("operator %s on %s", f.Operator, h.Args[pos].Type)
 	}
 	w.u32(uint32(pos))
@@ -429,10 +459,111 @@ func (o *Hook) matchArg(w *buf, h *tracingpolicy.Hook, f tracingpolicy.ArgFilter
 			return err
 		}
 		w.u32(id)
+	case tracingpolicy.OpEqual, tracingpolicy.OpNotEqual:
+		if !stringy {
+			if err := intValues(w, f.Values); err != nil {
+				return err
+			}
+			break
+		}
+		if err := o.strings(w, f.Values, ty == typeString); err != nil {
+			return err
+		}
 	default:
-		return unsupported("operator %s", f.Operator)
+		if err := intValues(w, f.Values); err != nil {
+			return err
+		}
 	}
 	w.close(length)
+	return nil
+}
+
+// intValues writes the values of a filter on an int argument, one 32-bit
+// number each.
+func intValues(w *buf, values []string) error {
+	if len(values) > maxMatchValues {
+		return fmt.Errorf("%d values, at most %d", len(values), maxMatchValues)
+	}
+	for _, v := range values {
+		n, err := strconv.ParseInt(v, 0, 32)
+		if err != nil {
+			return fmt.Errorf("value %q: %w", v, err)
+		}
+		w.u32(uint32(n)) //nolint:gosec // the bits of the 32-bit number.
+	}
+	return nil
+}
+
+// stringSizes are the key sizes of the maps of the Equal operator by size
+// class: a length byte and the string padded to a multiple of stringKeyInc
+// for the first six, a 16-bit length and the string padded to 256, 512, 1024,
+// 2048 or 4096 for the others.
+var stringSizes = [stringClasses]int{25, 49, 73, 97, 121, 145, 258, 514, 1026, 2050, 4098}
+
+// stringKey returns the key of value in the maps of the Equal operator and
+// the size class it belongs to. A string argument loses the NULs at the end
+// of the value.
+func stringKey(v string, trimNUL bool) (class int, key []byte, err error) {
+	if trimNUL {
+		v = strings.TrimRight(v, "\x00")
+	}
+	n := len(v)
+	if n > stringSizes[stringClasses-1]-2 {
+		return 0, nil, fmt.Errorf("string of %d bytes is too long", n)
+	}
+	var padded int
+	switch {
+	case n <= 6*stringKeyInc:
+		padded = (n/stringKeyInc + 1) * stringKeyInc
+		if n != 0 && n%stringKeyInc == 0 {
+			padded = n
+		}
+	case n <= 256:
+		padded = 256
+	case n <= 512:
+		padded = 512
+	case n <= 1024:
+		padded = 1024
+	case n <= 2048:
+		padded = 2048
+	default:
+		padded = 4096
+	}
+	if padded <= 6*stringKeyInc {
+		key = append([]byte{byte(n)}, make([]byte, padded)...)
+		copy(key[1:], v)
+	} else {
+		key = append([]byte{byte(n), byte(n >> 8)}, make([]byte, padded)...)
+		copy(key[2:], v)
+	}
+	class = slices.Index(stringSizes[:], len(key))
+	if class < 0 {
+		return 0, nil, fmt.Errorf("no size class for %d bytes", len(key))
+	}
+	return class, key, nil
+}
+
+// strings writes the maps of an Equal or NotEqual filter on a string, file
+// or path: each size class that has a value gets an inner map of its own,
+// and the filter holds the position of those, or all ones for a class
+// without values.
+func (o *Hook) strings(w *buf, values []string, trimNUL bool) error {
+	var perClass [stringClasses][][]byte
+	for _, v := range values {
+		class, key, err := stringKey(v, trimNUL)
+		if err != nil {
+			return fmt.Errorf("value %q: %w", v, err)
+		}
+		perClass[class] = append(perClass[class], key)
+	}
+	for class, keys := range perClass {
+		if len(keys) == 0 {
+			w.u32(noMap)
+			continue
+		}
+		w.u32(uint32(len(o.Strings[class])))
+		o.Strings[class] = append(o.Strings[class], keys)
+	}
 	return nil
 }
 

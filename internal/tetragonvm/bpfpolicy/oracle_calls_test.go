@@ -210,10 +210,22 @@ func variants(c scenarioCall) []scenarioCall {
 	out = append(out, o)
 	for i, a := range c.args {
 		if a.kind == rawNum {
+			for _, n := range []int64{int64(a.n) + 1, int64(a.n) - 1, 0, 1, -1, 1 << 31, 1<<31 - 1, 1 << 32, int64(a.n) | 1<<32} { //nolint:gosec // register image.
+				if uint64(n) == a.n { //nolint:gosec // register image.
+					continue
+				}
+				v := c
+				v.args = slices.Clone(c.args)
+				v.args[i] = num(n)
+				v.where = fmt.Sprintf("%s (arg %d %d)", c.where, i, n)
+				out = append(out, v)
+			}
 			continue
 		}
 		for _, s := range []string{a.s + "x", a.s[:max(len(a.s)-1, 0)], strings.ToUpper(a.s), "", "/tmp/", path.Dir(a.s)} {
-			if s == a.s || a.kind == rawFile && !strings.HasPrefix(s, "/") {
+			// A file has the path the kernel builds from its dentries: no
+			// repeated or trailing slash.
+			if s == a.s || a.kind == rawFile && (s == "" || path.Clean(s) != s) {
 				continue
 			}
 			v := c

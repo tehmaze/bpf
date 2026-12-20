@@ -95,6 +95,23 @@ func (m *Machine) Load(h *Hook) error {
 			return err
 		}
 	}
+	for class, inners := range h.Strings {
+		outer := fmt.Sprintf("string_maps_%d", class)
+		for id, keys := range inners {
+			inner, err := m.inner(outer, len(keys))
+			if err != nil {
+				return err
+			}
+			for _, k := range keys {
+				if err := inner.Update(k, []byte{1}, maps.UpdateAny); err != nil {
+					return err
+				}
+			}
+			if err := m.slot(outer, uint32(id), inner); err != nil {
+				return err
+			}
+		}
+	}
 	return m.rodata(h)
 }
 

@@ -1,6 +1,7 @@
 package bpfpolicy
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"os"
@@ -50,9 +51,9 @@ var oracleCases = []struct {
 	{name: "hardlink-observe", skip: "TODO", unsupported: false},
 	{name: "list-syscalls-tracepoint", skip: "TODO", unsupported: false},
 	{name: "list-syscalls-tracepoint-adapted", skip: "TODO", unsupported: false},
-	{name: "matchargs-file", skip: "TODO", unsupported: false},
-	{name: "matchargs-int", skip: "TODO", unsupported: false},
-	{name: "matchargs-string", skip: "TODO", unsupported: false},
+	{name: "matchargs-file"},
+	{name: "matchargs-int"},
+	{name: "matchargs-string"},
 	{name: "matchbinaries-in", skip: "TODO", unsupported: false},
 	{name: "matchbinaries-in-notin-mixed", skip: "TODO", unsupported: false},
 	{name: "matchbinaries-mixed-operators", skip: "TODO", unsupported: false},
@@ -121,10 +122,10 @@ func TestBPFOracle(t *testing.T) {
 				}
 				t.Skip(c.skip)
 			}
-			n := oracleCase(t, dir)
+			n, p := oracleCase(t, dir)
 			covered++
 			agree += n
-			t.Logf("%d calls agree", n)
+			t.Logf("%d calls agree, %d of them posted", n, p)
 		})
 	}
 	t.Logf("%d cases agree on %d calls, %d skipped", covered, agree, skipped)
@@ -171,7 +172,7 @@ func agentArg(t *testing.T, dir, flag string) bool {
 // oracleCase runs the calls of a case through the programs of every hook and
 // compares each outcome with the verdict of the evaluator for that hook. It
 // returns the number of (call, hook) pairs that agree.
-func oracleCase(t *testing.T, dir string) int {
+func oracleCase(t *testing.T, dir string) (agree, posted int) {
 	t.Helper()
 	pol := parse(t, dir)
 	hooks := pol.Hooks()
@@ -215,7 +216,7 @@ func oracleCase(t *testing.T, dir string) int {
 		calls = append(calls, variants(c)...)
 	}
 
-	var agree, reached int
+	var reached int
 	for _, c := range calls {
 		for i, h := range hooks {
 			if normFn(h.Call) != c.fn {
@@ -230,13 +231,16 @@ func oracleCase(t *testing.T, dir string) int {
 				t.Errorf("%s: %s hook %d %s%s: programs %s, evaluator %s", c.where, c.proc.Binary, i, c.fn, fmtArgs(c.args), got, want)
 			default:
 				agree++
+				if got.posted {
+					posted++
+				}
 			}
 		}
 	}
 	if reached == 0 {
 		t.Fatal("no call reaches a hook")
 	}
-	return agree
+	return agree, posted
 }
 
 func fmtArgs(args []rawArg) string {
@@ -271,6 +275,11 @@ func compare(ev *tracingpolicy.Evaluator, m *Machine, h *tracingpolicy.Hook, c s
 	out, err := m.Run(callOf(h, c))
 	if err != nil {
 		return want, got, err
+	}
+	if out.Posted {
+		if err := checkArgs(h, c, out.Args); err != nil {
+			return want, got, err
+		}
 	}
 	return want, outcomeOf(out), nil
 }
@@ -388,4 +397,64 @@ func callOf(h *tracingpolicy.Hook, c scenarioCall) Call {
 func commOf(binary string) string {
 	c := path.Base(binary)
 	return c[:min(len(c), 15)]
+}
+
+// checkArgs compares the arguments in a posted event with what the call
+// passed. Each argument starts with a status word, zero when it could be
+// read; then an int is its 32 bits, a string a length and the bytes, and a
+// file the same followed by its flags and permission bits.
+func checkArgs(h *tracingpolicy.Hook, c scenarioCall, b []byte) error {
+	word := func() (uint32, error) {
+		if len(b) < 4 {
+			return 0, fmt.Errorf("the event has %d bytes left of its arguments", len(b))
+		}
+		v := binary.LittleEndian.Uint32(b)
+		b = b[4:]
+		return v, nil
+	}
+	for _, a := range h.Args {
+		r := c.args[int(a.Index)]
+		status, err := word()
+		if err != nil {
+			return err
+		}
+		if status != 0 {
+			// A string that could not be read has no content; the call
+			// passed a null pointer.
+			if r.kind != rawNum {
+				return fmt.Errorf("argument %d is not readable (status %#x)", a.Index, status)
+			}
+			continue
+		}
+		switch a.Type {
+		case "int":
+			v, err := word()
+			if err != nil {
+				return err
+			}
+			if int32(v) != int32(r.n) { //nolint:gosec // an int argument is 32 bits.
+				return fmt.Errorf("argument %d is %d in the event, %d in the call", a.Index, int32(v), int32(r.n)) //nolint:gosec // as above.
+			}
+		case "string", "file", "path":
+			n, err := word()
+			if err != nil {
+				return err
+			}
+			if uint32(len(b)) < n {
+				return fmt.Errorf("argument %d: %d bytes of %d", a.Index, len(b), n)
+			}
+			s := string(b[:n])
+			b = b[n:]
+			if a.Type != "string" {
+				if len(b) < 6 {
+					return fmt.Errorf("argument %d: no flags and permission", a.Index)
+				}
+				b = b[6:]
+			}
+			if r.kind != rawNum && s != r.s {
+				return fmt.Errorf("argument %d is %q in the event, %q in the call", a.Index, s, r.s)
+			}
+		}
+	}
+	return nil
 }

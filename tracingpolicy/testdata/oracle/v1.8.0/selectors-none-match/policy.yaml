@@ -1,0 +1,16 @@
+# The hook has one selector, and it admits only the third helper copy.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-selectors-none-match
+spec:
+  kprobes:
+    - call: sys_unlink
+      syscall: true
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/local/sbin/tvw-third]

@@ -1,0 +1,10 @@
+name: tcp-connect
+description: >
+  Loopback connects; nothing listens, so each is refused after tcp_connect ran.
+steps:
+  - name: connect-127-0-0-1
+    args: ["connect", "tcp", "127.0.0.1:8080"]
+  - name: connect-127-0-0-2
+    args: ["connect", "tcp", "127.0.0.2:9090"]
+  - name: connect-udp
+    args: ["connect", "udp", "127.0.0.1:8080"]

@@ -1,0 +1,11 @@
+name: signal-argsig
+description: SIGTERM and SIGUSR1 are delivered to the helper at its open.
+agent_args: [--disable-kprobe-multi]
+steps:
+  - name: open-sigterm
+    args: [open, /tmp/sg-term-1, "rdonly|creat"]
+  - name: open-sigusr1
+    args: [open, /tmp/sg-usr1-1, "rdonly|creat"]
+  - name: open-other-binary
+    bin: /opt/tvm/other/tvw
+    args: [open, /tmp/sg-term-2, "rdonly|creat"]

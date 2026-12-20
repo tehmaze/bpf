@@ -1,0 +1,16 @@
+name: matchcapabilities
+description: >
+  The same unlink as root (all capabilities) and as uid 1000 (none after the
+  exec).
+# Several hooks on one function need the single-kprobe interface.
+agent_args: [--disable-kprobe-multi]
+steps:
+  - name: unlink-root
+    args: [unlink, /tmp/cap-a]
+  - name: unlink-uid-1000
+    uid: 1000
+    gid: 1000
+    args: [unlink, /tmp/cap-b]
+  - name: unlink-root-other-binary
+    bin: /opt/tvm/other/tvw
+    args: [unlink, /tmp/cap-c]

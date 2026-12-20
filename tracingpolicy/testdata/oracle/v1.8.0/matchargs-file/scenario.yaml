@@ -1,0 +1,15 @@
+name: matchargs-file
+description: Opens of files that match some path operators and not others.
+agent_args: [--disable-kprobe-multi]
+steps:
+  - name: open-prefix-and-postfix
+    args: [open, /tmp/fa-1.conf, "rdonly|creat"]
+  - name: open-exact
+    args: [open, /tmp/fb-exact, "rdonly|creat"]
+  - name: open-plain-tmp
+    args: [open, /tmp/fc-plain, "rdonly|creat"]
+  - name: open-etc-conf
+    args: [open, /etc/fd-plain.conf, "rdonly|creat"]
+  - name: open-other-binary
+    bin: /opt/tvm/other/tvw
+    args: [open, /tmp/fa-2.conf, "rdonly|creat"]

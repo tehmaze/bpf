@@ -1,0 +1,139 @@
+{
+  "scenario": "no-selectors-posts-all",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text"
+    ],
+    "pid": 64,
+    "started": "2026-12-20T14:54:23.441902773Z",
+    "ready": "2026-12-20T14:54:36.658375549Z",
+    "start_seconds": 13.216468776,
+    "stopped": "2026-12-20T14:54:39.880584755Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "unlink-first-binary",
+      "argv": [
+        "/usr/bin/tvw",
+        "unlink",
+        "/tmp/nosel-a"
+      ],
+      "pid": 78,
+      "start": "2026-12-20T14:54:37.174684626Z",
+      "end": "2026-12-20T14:54:37.279832253Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
+      "result": {
+        "op": "unlink",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "unlink",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ]
+      }
+    },
+    {
+      "name": "unlink-second-binary",
+      "argv": [
+        "/opt/tvm/other/tvw",
+        "unlink",
+        "/tmp/nosel-b"
+      ],
+      "pid": 82,
+      "start": "2026-12-20T14:54:37.589235097Z",
+      "end": "2026-12-20T14:54:37.678822631Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
+      "result": {
+        "op": "unlink",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "unlink",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ]
+      }
+    },
+    {
+      "name": "unlink-empty-name",
+      "argv": [
+        "/usr/bin/tvw",
+        "unlink",
+        ""
+      ],
+      "pid": 86,
+      "start": "2026-12-20T14:54:37.988122475Z",
+      "end": "2026-12-20T14:54:38.015072635Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
+      "result": {
+        "op": "unlink",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "unlink",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ]
+      }
+    },
+    {
+      "name": "no-unlink",
+      "argv": [
+        "/usr/bin/tvw",
+        "noop"
+      ],
+      "pid": 90,
+      "start": "2026-12-20T14:54:38.327451497Z",
+      "end": "2026-12-20T14:54:38.365878726Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"noop\",\"ret\":0,\"errno\":0,\"calls\":[{\"name\":\"noop\",\"ret\":0,\"errno\":0}]}\n",
+      "result": {
+        "op": "noop",
+        "ret": 0,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "noop",
+            "ret": 0,
+            "errno": 0
+          }
+        ]
+      }
+    }
+  ]
+}

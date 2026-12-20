@@ -1,0 +1,365 @@
+{
+  "scenario": "matchbinaries-mixed-operators",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text"
+    ],
+    "pid": 63,
+    "started": "2026-12-20T14:58:09.197712771Z",
+    "ready": "2026-12-20T14:58:30.608772391Z",
+    "start_seconds": 21.41105562,
+    "stopped": "2026-12-20T14:58:37.146134356Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "unlink-first-binary",
+      "argv": [
+        "/usr/bin/tvw",
+        "unlink",
+        "/tmp/mb-x"
+      ],
+      "pid": 77,
+      "start": "2026-12-20T14:58:31.134854526Z",
+      "end": "2026-12-20T14:58:31.433347305Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
+      "result": {
+        "op": "unlink",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "unlink",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ]
+      }
+    },
+    {
+      "name": "unlink-second-binary",
+      "argv": [
+        "/opt/tvm/other/tvw",
+        "unlink",
+        "/tmp/mb-x"
+      ],
+      "pid": 81,
+      "start": "2026-12-20T14:58:31.750612196Z",
+      "end": "2026-12-20T14:58:31.930555269Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
+      "result": {
+        "op": "unlink",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "unlink",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ]
+      }
+    },
+    {
+      "name": "unlink-third-binary",
+      "argv": [
+        "/usr/local/sbin/tvw-third",
+        "unlink",
+        "/tmp/mb-x"
+      ],
+      "pid": 85,
+      "start": "2026-12-20T14:58:32.240200115Z",
+      "end": "2026-12-20T14:58:32.559172016Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
+      "result": {
+        "op": "unlink",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "unlink",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ]
+      }
+    },
+    {
+      "name": "open-first-binary",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/mb-x",
+        "rdonly"
+      ],
+      "pid": 89,
+      "start": "2026-12-20T14:58:32.870533872Z",
+      "end": "2026-12-20T14:58:32.900227049Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"open\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
+      "result": {
+        "op": "open",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "open",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ]
+      }
+    },
+    {
+      "name": "open-second-binary",
+      "argv": [
+        "/opt/tvm/other/tvw",
+        "open",
+        "/tmp/mb-x",
+        "rdonly"
+      ],
+      "pid": 94,
+      "start": "2026-12-20T14:58:33.203404856Z",
+      "end": "2026-12-20T14:58:33.23599605Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"open\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
+      "result": {
+        "op": "open",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "open",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ]
+      }
+    },
+    {
+      "name": "open-third-binary",
+      "argv": [
+        "/usr/local/sbin/tvw-third",
+        "open",
+        "/tmp/mb-x",
+        "rdonly"
+      ],
+      "pid": 98,
+      "start": "2026-12-20T14:58:33.539152857Z",
+      "end": "2026-12-20T14:58:33.570924046Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"open\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
+      "result": {
+        "op": "open",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "open",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link-first-binary",
+      "argv": [
+        "/usr/bin/tvw",
+        "link",
+        "/tmp/mb-x",
+        "/tmp/mb-y"
+      ],
+      "pid": 102,
+      "start": "2026-12-20T14:58:33.87689887Z",
+      "end": "2026-12-20T14:58:33.90718305Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"link\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"linkat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
+      "result": {
+        "op": "link",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "linkat",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link-second-binary",
+      "argv": [
+        "/opt/tvm/other/tvw",
+        "link",
+        "/tmp/mb-x",
+        "/tmp/mb-y"
+      ],
+      "pid": 106,
+      "start": "2026-12-20T14:58:34.209828854Z",
+      "end": "2026-12-20T14:58:34.243215053Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"link\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"linkat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
+      "result": {
+        "op": "link",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "linkat",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link-third-binary",
+      "argv": [
+        "/usr/local/sbin/tvw-third",
+        "link",
+        "/tmp/mb-x",
+        "/tmp/mb-y"
+      ],
+      "pid": 110,
+      "start": "2026-12-20T14:58:34.547030864Z",
+      "end": "2026-12-20T14:58:34.577990049Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"link\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"linkat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
+      "result": {
+        "op": "link",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "linkat",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ]
+      }
+    },
+    {
+      "name": "symlink-first-binary",
+      "argv": [
+        "/usr/bin/tvw",
+        "symlink",
+        "/tmp/mb-x",
+        "/tmp/mb-z"
+      ],
+      "pid": 114,
+      "start": "2026-12-20T14:58:34.880481852Z",
+      "end": "2026-12-20T14:58:34.914757056Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"symlink\",\"ret\":0,\"errno\":0,\"calls\":[{\"name\":\"symlinkat\",\"ret\":0,\"errno\":0}]}\n",
+      "result": {
+        "op": "symlink",
+        "ret": 0,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "symlinkat",
+            "ret": 0,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "symlink-second-binary",
+      "argv": [
+        "/opt/tvm/other/tvw",
+        "symlink",
+        "/tmp/mb-x",
+        "/tmp/mb-z"
+      ],
+      "pid": 118,
+      "start": "2026-12-20T14:58:35.224743904Z",
+      "end": "2026-12-20T14:58:35.252481069Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"symlink\",\"ret\":-1,\"errno\":17,\"errname\":\"EEXIST\",\"calls\":[{\"name\":\"symlinkat\",\"ret\":-1,\"errno\":17,\"errname\":\"EEXIST\"}]}\n",
+      "result": {
+        "op": "symlink",
+        "ret": -1,
+        "errno": 17,
+        "errname": "EEXIST",
+        "calls": [
+          {
+            "name": "symlinkat",
+            "ret": -1,
+            "errno": 17,
+            "errname": "EEXIST"
+          }
+        ]
+      }
+    },
+    {
+      "name": "symlink-third-binary",
+      "argv": [
+        "/usr/local/sbin/tvw-third",
+        "symlink",
+        "/tmp/mb-x",
+        "/tmp/mb-z"
+      ],
+      "pid": 122,
+      "start": "2026-12-20T14:58:35.554531869Z",
+      "end": "2026-12-20T14:58:35.577525006Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"symlink\",\"ret\":-1,\"errno\":17,\"errname\":\"EEXIST\",\"calls\":[{\"name\":\"symlinkat\",\"ret\":-1,\"errno\":17,\"errname\":\"EEXIST\"}]}\n",
+      "result": {
+        "op": "symlink",
+        "ret": -1,
+        "errno": 17,
+        "errname": "EEXIST",
+        "calls": [
+          {
+            "name": "symlinkat",
+            "ret": -1,
+            "errno": 17,
+            "errname": "EEXIST"
+          }
+        ]
+      }
+    }
+  ]
+}

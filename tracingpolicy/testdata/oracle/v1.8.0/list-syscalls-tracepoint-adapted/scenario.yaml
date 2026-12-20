@@ -1,0 +1,12 @@
+name: list-syscalls-tracepoint-adapted
+description: >
+  dup and dup2 are in the list; unlink and setuid are not.
+steps:
+  - name: dup
+    args: ["dup", "1"]
+  - name: dup2
+    args: ["dup2", "1", "9"]
+  - name: unlink
+    args: ["unlink", "/tmp/ls-x"]
+  - name: setuid
+    args: ["setuid", "1000"]

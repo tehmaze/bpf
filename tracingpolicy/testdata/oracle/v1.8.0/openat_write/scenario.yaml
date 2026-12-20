@@ -1,0 +1,12 @@
+name: openat_write
+description: >
+  openat of /etc/passwd with write flags that succeeds, one that fails, and a read-only one.
+steps:
+  - name: openat-create-wronly
+    args: ["openat", "cwd", "/etc/passwd", "wronly|creat"]
+  - name: openat-rdonly
+    args: ["openat", "cwd", "/etc/passwd", "rdonly"]
+  - name: openat-wronly-missing
+    args: ["openat", "cwd", "/etc/missing", "wronly"]
+  - name: openat-wronly-again
+    args: ["openat", "cwd", "/etc/passwd", "wronly"]

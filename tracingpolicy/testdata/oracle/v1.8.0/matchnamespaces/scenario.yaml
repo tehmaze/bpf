@@ -1,0 +1,15 @@
+name: matchnamespaces
+description: >
+  An unlink in the host namespaces and unlinks after unshare of the uts, net
+  and mnt namespaces (root may unshare).
+# Several hooks on one function need the single-kprobe interface.
+agent_args: [--disable-kprobe-multi]
+steps:
+  - name: unlink-host-namespaces
+    args: [unlink, /tmp/ns-a]
+  - name: unlink-new-uts
+    args: [unshare, uts, unlink, /tmp/ns-b]
+  - name: unlink-new-net
+    args: [unshare, net, unlink, /tmp/ns-c]
+  - name: unlink-new-mnt
+    args: [unshare, mnt, unlink, /tmp/ns-d]

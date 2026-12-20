@@ -1,0 +1,101 @@
+{
+  "scenario": "selector-order-late-kill",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text",
+      "--disable-kprobe-multi"
+    ],
+    "pid": 64,
+    "started": "2026-12-20T14:53:30.035779657Z",
+    "ready": "2026-12-20T14:53:43.050048816Z",
+    "start_seconds": 13.014265159,
+    "stopped": "2026-12-20T14:53:46.056898871Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "open-first-selector-binary",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/hid-a",
+        "rdonly|creat"
+      ],
+      "pid": 74,
+      "start": "2026-12-20T14:53:43.553437337Z",
+      "end": "2026-12-20T14:53:43.690097021Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"open\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "open",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "open",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "open-second-selector-binary",
+      "argv": [
+        "/opt/tvm/other/tvw",
+        "open",
+        "/tmp/hid-b",
+        "rdonly|creat"
+      ],
+      "pid": 79,
+      "start": "2026-12-20T14:53:43.996059553Z",
+      "end": "2026-12-20T14:53:44.081749982Z",
+      "exit_code": -1,
+      "signal": "SIGKILL"
+    },
+    {
+      "name": "open-third-binary-unrelated-file",
+      "argv": [
+        "/usr/local/sbin/tvw-third",
+        "open",
+        "/tmp/visible",
+        "rdonly|creat"
+      ],
+      "pid": 83,
+      "start": "2026-12-20T14:53:44.385618503Z",
+      "end": "2026-12-20T14:53:44.508049116Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"open\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "open",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "open",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    }
+  ]
+}

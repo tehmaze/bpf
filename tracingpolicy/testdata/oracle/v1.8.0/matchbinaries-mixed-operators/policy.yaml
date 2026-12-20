@@ -1,0 +1,48 @@
+# One hook per matchBinaries operator. The helper copies are
+# /usr/bin/tvw, /opt/tvm/other/tvw and /usr/local/sbin/tvw-third.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-matchbinaries
+spec:
+  kprobes:
+    - call: sys_unlink
+      syscall: true
+      message: in
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+    - call: sys_open
+      syscall: true
+      message: notin
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchBinaries:
+            - operator: NotIn
+              values: [/usr/bin/tvw]
+    - call: sys_linkat
+      syscall: true
+      message: prefix
+      args:
+        - index: 1
+          type: string
+      selectors:
+        - matchBinaries:
+            - operator: Prefix
+              values: [/usr/local/]
+    - call: sys_symlinkat
+      syscall: true
+      message: postfix
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchBinaries:
+            - operator: Postfix
+              values: [/tvw]

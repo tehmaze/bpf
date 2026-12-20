@@ -1,0 +1,22 @@
+name: matchbinaries-in-notin-mixed
+description: >
+  unlink is posted for In /usr/bin/tvw and open for NotIn /usr/bin/tvw, from each helper copy.
+steps:
+  - name: unlink-first-binary
+    bin: /usr/bin/tvw
+    args: [unlink, /tmp/mb-x]
+  - name: unlink-second-binary
+    bin: /opt/tvm/other/tvw
+    args: [unlink, /tmp/mb-x]
+  - name: unlink-third-binary
+    bin: /usr/local/sbin/tvw-third
+    args: [unlink, /tmp/mb-x]
+  - name: open-first-binary
+    bin: /usr/bin/tvw
+    args: [open, /tmp/mb-x, rdonly]
+  - name: open-second-binary
+    bin: /opt/tvm/other/tvw
+    args: [open, /tmp/mb-x, rdonly]
+  - name: open-third-binary
+    bin: /usr/local/sbin/tvw-third
+    args: [open, /tmp/mb-x, rdonly]

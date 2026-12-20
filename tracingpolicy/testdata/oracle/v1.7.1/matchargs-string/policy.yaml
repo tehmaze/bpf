@@ -1,0 +1,77 @@
+# String operators on the path of sys_unlink.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-matchargs-string
+spec:
+  kprobes:
+    - call: sys_unlink
+      syscall: true
+      message: prefix
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: Prefix
+              values: ["/tmp/pre-"]
+    - call: sys_unlink
+      syscall: true
+      message: postfix
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: Postfix
+              values: [".log"]
+    - call: sys_unlink
+      syscall: true
+      message: equal
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: Equal
+              values: ["/tmp/exact"]
+    - call: sys_unlink
+      syscall: true
+      message: notprefix
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: NotPrefix
+              values: ["/tmp/"]
+    - call: sys_unlink
+      syscall: true
+      message: notequal
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: NotEqual
+              values: ["/tmp/exact"]

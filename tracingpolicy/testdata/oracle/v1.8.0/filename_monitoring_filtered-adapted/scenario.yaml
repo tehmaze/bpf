@@ -1,0 +1,10 @@
+name: filename_monitoring_filtered-adapted
+description: >
+  Only a write of /etc/passwd matches; a read of it and a write of another file do not.
+steps:
+  - name: write-etc-passwd
+    args: ["write", "/etc/passwd", "root"]
+  - name: read-etc-passwd
+    args: ["read", "/etc/passwd", "16"]
+  - name: write-etc-other
+    args: ["write", "/etc/other", "x"]

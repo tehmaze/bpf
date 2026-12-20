@@ -1,0 +1,91 @@
+# String operators on the resolved path of a file argument.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-matchargs-file
+spec:
+  kprobes:
+    - call: security_file_open
+      syscall: false
+      message: prefix
+      args:
+        - index: 0
+          type: file
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: Prefix
+              values: ["/tmp/fa-"]
+    - call: security_file_open
+      syscall: false
+      message: postfix
+      args:
+        - index: 0
+          type: file
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: Postfix
+              values: [".conf"]
+    - call: security_file_open
+      syscall: false
+      message: equal
+      args:
+        - index: 0
+          type: file
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: Equal
+              values: ["/tmp/fb-exact"]
+    - call: security_file_open
+      syscall: false
+      message: notprefix
+      args:
+        - index: 0
+          type: file
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: NotPrefix
+              values: ["/tmp/"]
+    - call: security_file_open
+      syscall: false
+      message: notpostfix
+      args:
+        - index: 0
+          type: file
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: NotPostfix
+              values: [".conf"]
+    - call: security_file_open
+      syscall: false
+      message: notequal
+      args:
+        - index: 0
+          type: file
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: NotEqual
+              values: ["/tmp/fb-exact"]

@@ -1,0 +1,21 @@
+name: sock-addr-port
+description: >
+  tcp connects over the loopback, which has no listener (ECONNREFUSED; the
+  hook runs before that). 10.255.255.1 has no route in the guest, so the
+  connect fails before tcp_connect is reached.
+# Several hooks on one function need the single-kprobe interface.
+agent_args: [--disable-kprobe-multi]
+steps:
+  - name: connect-127-0-0-1-8080
+    args: [connect, tcp, "127.0.0.1:8080"]
+  - name: connect-127-0-0-2-9090
+    args: [connect, tcp, "127.0.0.2:9090"]
+  - name: connect-127-0-0-1-9090
+    args: [connect, tcp, "127.0.0.1:9090"]
+  - name: connect-unroutable
+    args: [connect, tcp, "10.255.255.1:80"]
+  - name: connect-other-binary
+    bin: /opt/tvm/other/tvw
+    args: [connect, tcp, "127.0.0.1:8080"]
+  - name: connect-udp
+    args: [connect, udp, "127.0.0.1:8080"]

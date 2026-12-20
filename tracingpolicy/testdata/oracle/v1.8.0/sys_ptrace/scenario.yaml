@@ -1,0 +1,8 @@
+name: sys_ptrace
+description: >
+  Attach to a child, and to a pid that does not exist.
+steps:
+  - name: ptrace-child
+    args: ["ptrace-attach", "child"]
+  - name: ptrace-missing-pid
+    args: ["ptrace-attach", "99999"]

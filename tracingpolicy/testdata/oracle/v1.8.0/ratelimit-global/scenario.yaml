@@ -1,0 +1,14 @@
+name: ratelimit-global
+description: The same unlink three times, then another path, then another binary.
+steps:
+  - name: unlink-a-1
+    args: [unlink, /tmp/rl-a]
+  - name: unlink-a-2
+    args: [unlink, /tmp/rl-a]
+  - name: unlink-a-3
+    args: [unlink, /tmp/rl-a]
+  - name: unlink-b
+    args: [unlink, /tmp/rl-b]
+  - name: unlink-a-other-binary
+    bin: /opt/tvm/other/tvw
+    args: [unlink, /tmp/rl-a]

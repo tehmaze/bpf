@@ -1,0 +1,8 @@
+name: matchpids-followforks
+description: One unlink against four matchPIDs NotIn variants.
+agent_args: [--disable-kprobe-multi]
+steps:
+  - name: unlink-first-binary
+    args: [unlink, /tmp/pidff-a]
+  - name: unlink-first-binary-again
+    args: [unlink, /tmp/pidff-b]

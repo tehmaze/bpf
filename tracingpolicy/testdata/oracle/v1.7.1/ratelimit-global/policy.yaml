@@ -1,0 +1,21 @@
+# Post with a global rate limit of one minute. The limit keys on the argument
+# bytes, so a different path is a different key.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-ratelimit
+spec:
+  kprobes:
+    - call: sys_unlink
+      syscall: true
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchActions:
+            - action: Post
+              rateLimit: 1m
+              rateLimitScope: global

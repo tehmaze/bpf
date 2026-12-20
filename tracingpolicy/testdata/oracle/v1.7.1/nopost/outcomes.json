@@ -1,0 +1,127 @@
+{
+  "scenario": "nopost",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text",
+      "--disable-kprobe-multi"
+    ],
+    "pid": 66,
+    "started": "2026-12-20T15:33:33.45501005Z",
+    "ready": "2026-12-20T15:34:17.23484605Z",
+    "start_seconds": 43.779829,
+    "stopped": "2026-12-20T15:34:20.89030105Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "open-quiet",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/np-quiet-1",
+        "rdonly|creat"
+      ],
+      "pid": 79,
+      "start": "2026-12-20T15:34:17.74154905Z",
+      "end": "2026-12-20T15:34:18.05787705Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"open\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "open",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "open",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "open-kill",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/np-kill-1",
+        "rdonly|creat"
+      ],
+      "pid": 83,
+      "start": "2026-12-20T15:34:18.37319205Z",
+      "end": "2026-12-20T15:34:18.43472205Z",
+      "exit_code": -1,
+      "signal": "SIGKILL"
+    },
+    {
+      "name": "open-loud",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/np-loud-1",
+        "rdonly|creat"
+      ],
+      "pid": 87,
+      "start": "2026-12-20T15:34:18.73879905Z",
+      "end": "2026-12-20T15:34:18.77381405Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"open\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "open",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "open",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "open-other-binary",
+      "argv": [
+        "/opt/tvm/other/tvw",
+        "open",
+        "/tmp/np-loud-2",
+        "rdonly|creat"
+      ],
+      "pid": 91,
+      "start": "2026-12-20T15:34:19.07787005Z",
+      "end": "2026-12-20T15:34:19.32186205Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"open\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "open",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "open",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+# Tetragon oracle corpus
+
+Verdicts of the real Tetragon agent for TracingPolicies and scripted
+workloads, recorded so that the evaluator in `tracingpolicy` can be checked
+without a VM. Each case directory `<release>/<case>/` holds:
+
+- `policy.yaml`: the policy the agent loaded.
+- `scenario.yaml`: the steps that ran while it was loaded (a scenario of
+  `internal/tetragonvm`; the helper is `tvw`, installed as three identical
+  copies: `/usr/bin/tvw` "first", `/opt/tvm/other/tvw` "second",
+  `/usr/local/sbin/tvw-third` "third").
+- `export.json`: the agent's JSON export, reduced to the step processes (and
+  processes they started): their `process_exec`, `process_exit`,
+  `process_kprobe` and `process_tracepoint` events, in agent order.
+- `outcomes.json`: per step the argv, pid, exit status or killing signal, and
+  the helper's own report (return value and errno of its syscalls).
+- `refusal.txt`: only where the agent refused the policy; the agent's error
+  line. `outcomes.json` then has an `error` and no steps.
+
+Events belong to a step by `process.pid`, which `outcomes.json` gives. Every
+Go helper reads `/proc/<pid>/cgroup`, `/proc/<pid>/mountinfo` and
+`/sys/fs/cgroup/cpu.max` at startup (cgroup-aware GOMAXPROCS), so policies on
+`security_file_open` and `sys_openat` also see those opens. In `matchargs-int`
+and `return-matchreturnargs` the Go runtime also makes an `openat` whose path
+the agent cannot read (`error_arg` "Bad address for basic type").
+
+## Recording
+
+- Tetragon v1.8.0 (all cases) and v1.7.1 (the subset below), pinned by tarball
+  digest in `internal/tetragonvm/releases.txt`.
+- Guest kernel 6.12.121 (series 6.12, `internal/vmrun/kernels.txt`), x86_64
+  qemu under TCG emulation, loopback only, helper steps run as root unless a
+  step has a `uid`.
+- Agent command line as in `internal/tetragonvm/doc.go`, plus the scenario's
+  `agent_args`. `--disable-kprobe-multi` is set where a policy has several
+  hooks on one function (the agent refuses that with kprobe-multi:
+  "can't have multiple instances of same symbol") or an Override on a
+  non-syscall function.
+- Command, one case at a time, with the export reduced by `-corpus-out`:
+
+      go run ./internal/tetragonvm/cmd/tetragonvm-record -release v1.8.0 \
+          -policy P -scenario S -out scratch -corpus-out tracingpolicy/testdata/oracle/v1.8.0/CASE
+
+- `function_name` of a syscall hook is the arch symbol (`__x64_sys_unlink`),
+  not the name in the policy.
+- `return_action` is `KPROBE_ACTION_POST` on every kprobe event, also on hooks
+  without `return`.
+
+## Cases
+
+"Own" cases are small policies written for one semantic point. "Example"
+cases use Tetragon's own example policy from `tracingpolicy/testdata/tetragon`
+as is, unless the notes say ADAPTED. `message:` on a hook tells the events of
+several hooks apart.
+
+| Case | Exercises | Notes |
+|---|---|---|
+| `selector-order-first-match` | own; two selectors both matching one open: the first (Post) decides, the later Sigkill does not run | also v1.7.1 |
+| `selector-order-late-kill` | own; a permissive first selector hides a later Sigkill selector | |
+| `no-selectors-posts-all` | own; hook without selectors posts every call, any binary | |
+| `selectors-none-match` | own; selectors present, none matches, nothing posted | |
+| `nopost` | own; NoPost, and `[Sigkill, NoPost]` kills with no event | also v1.7.1 |
+| `sigkill-post-order` | own; `[Sigkill, Post]` reports POST, `[Post, Sigkill]` reports SIGKILL | |
+| `override-errno` | own; Override with argError -1, -13, -28 on `security_file_open` | `--disable-kprobe-multi`; also v1.7.1 |
+| `signal-argsig` | own; Signal with argSig 15 and 10 | SIGUSR1 does not end the Go helper |
+| `matchbinaries-in` | own; In on one hook | also v1.7.1 |
+| `matchbinaries-notin` | own; NotIn on one hook | |
+| `matchbinaries-prefix` | own; Prefix on one hook | |
+| `matchbinaries-postfix` | own; Postfix on one hook | |
+| `matchbinaries-in-notin-mixed` | own; In and NotIn on two hooks of one policy | QUIRK: every hook behaves as the last one (NotIn); also v1.7.1 |
+| `matchbinaries-mixed-operators` | own; In, NotIn, Prefix and Postfix on four hooks | QUIRK: every hook behaves as Postfix |
+| `followchildren` | own; followChildren on one hook, none on another; helper execs another helper | an exec from the listed binary into another copy does not keep the match; also v1.7.1 |
+| `matchargs-int` | own; signed int Equal, NotEqual, LT, GT, Mask on `sys_openat` (negative dirfd, 4294967196 reads as -100) | `--disable-kprobe-multi` |
+| `matchargs-string` | own; string Prefix, Postfix, Equal, NotPrefix, NotEqual incl. the empty string | `--disable-kprobe-multi`; also v1.7.1 |
+| `matchargs-file` | own; file arg Prefix, Postfix, Equal, NotPrefix, NotPostfix, NotEqual on `security_file_open` | `--disable-kprobe-multi` |
+| `sock-addr-port` | own; sock DAddr, NotDAddr, DPort, NotDPort on `tcp_connect` | `--disable-kprobe-multi`; a connect to an unroutable address never reaches `tcp_connect` |
+| `matchpids` | own; matchPIDs In and NotIn on pid 1 | `--disable-kprobe-multi` |
+| `matchpids-followforks` | own; matchPIDs NotIn 1 with and without followForks and isNamespacePID | followForks never matches: pid 1 is an ancestor of every process; `--disable-kprobe-multi` |
+| `matchcapabilities` | own; effective CAP_SYS_ADMIN In and NotIn, root and uid 1000 | `--disable-kprobe-multi`; also v1.7.1 |
+| `matchnamespaces` | own; Uts In host_ns, and Uts, Net, Mnt NotIn host_ns after `unshare` | `--disable-kprobe-multi` |
+| `monitor-mode` | own; `policy-mode: monitor`; Sigkill and Override are reported, not enforced | the events say SIGKILL and OVERRIDE; the opens succeed |
+| `return-matchreturnargs` | own; return probes on `sys_openat` with matchReturnArgs Equal -2, GT 0, and matchArgs plus LT 0 | `--disable-kprobe-multi`; also v1.7.1 |
+| `ratelimit-global` | own; Post with `rateLimit: 1m`, `rateLimitScope: global` | note only: no event was suppressed; also v1.7.1 |
+| `filename_monitoring-adapted` | example `filename_monitoring.yaml`; return probes on `security_file_permission` and `security_mmap_file` | ADAPTED: `security_path_truncate` hook removed (6.12 guest has no `security_path_*`) |
+| `filename_monitoring_filtered-adapted` | example `filename_monitoring_filtered.yaml` | ADAPTED: same removal |
+| `write` | example `write.yaml` (sys_write on fd 1, matchPIDs NotIn 1 followForks isNamespacePID) | no kprobe event for any step (see `matchpids-followforks`) |
+| `sys_setuid` | example `sys_setuid.yaml` | the uid-1000 step also has the driver's own setuid(1000) event, binary `/test` |
+| `sys_mount` | example `sys_mount.yaml` | |
+| `sys_ptrace` | example `sys_ptrace.yaml` (arg index 2) | two events for the attach and detach of the child |
+| `hardlink-observe` | example `hardlink-observe.yaml` | `link` fails with EXDEV (rootfs to tmpfs); the call is observed |
+| `symlink-observe` | example `symlink-observe.yaml` | |
+| `openat_write` | example `openat_write.yaml` (return probe, Mask on flags, GT 0 on the return value) | |
+| `list-syscalls-tracepoint` | example `list-syscalls-tracepoint.yaml` as is: InMap `list:` on a raw_syscalls `uint64` arg | REFUSED by the agent, see `refusal.txt`; also v1.7.1 |
+| `list-syscalls-tracepoint-adapted` | the same with the arg typed `syscall64`, matchArgs index 0, and a matchBinaries | ADAPTED; `process_tracepoint` events with `syscall_id` |
+| `tcp-connect` | example `tcp-connect.yaml` (`tcp_connect`, `tcp_close`, `tcp_sendmsg`) | |
+| `tcp-connect-with-selectors` | example `tcp-connect-with-selectors.yaml` (DAddr 127.0.0.1/8 and 192.168.0.0/16) | |
+| `tcp-connect-only-local-addrs-adapted` | example `tcp-connect-only-local-addrs.yaml` with Sigkill | ADAPTED: binary `/usr/bin/tvw`, excluded range 127.0.0.1/32 (the guest has only the loopback); `--disable-kprobe-multi`; also v1.7.1 |
+| `sys_clock_settime` | example `sys_clock_settime.yaml` (two matchPIDs NotIn entries with followForks) | no kprobe event for any step |
+
+Not recorded: the Override examples on `sys_*` (`hardlink-override.yaml`,
+`symlink-override.yaml`), which the agent refuses on this kernel (no
+`bpf_override_return`), and every example that needs `security_path_*`
+functions.
+
+## What the agent decided that differs from the documentation
+
+- A matchBinaries operator is shared by all hooks of one policy: with In and
+  NotIn, or Prefix and Postfix, on different hooks, the later hook's operator
+  applies to all of them.
+- `followChildren` does not carry the match over an exec of another listed or
+  unlisted helper copy by the same process.
+- The agent refuses a syscall list InMap on a tracepoint arg that is not
+  typed `syscall64`.
+- `rateLimit` with `rateLimitScope: global` posted every event.

@@ -341,6 +341,23 @@ func (m *Machine) execve(p Process) error {
 		if err := r.obj.SetString("bin.path", bin); err != nil {
 			return err
 		}
+		// The exec sensor also keeps the end of the path, indexed by the
+		// position in the path modulo 128, and its last bytes reversed, for
+		// the postfix filters.
+		end := make([]byte, 128)
+		for i := range len(bin) {
+			end[i&0x7f] = bin[i]
+		}
+		endR := make([]byte, 128)
+		for j := range min(len(bin), len(endR)) {
+			endR[j] = bin[len(bin)-1-j]
+		}
+		if err := r.obj.SetBytes("bin.end", end); err != nil {
+			return err
+		}
+		if err := r.obj.SetBytes("bin.end_r", endR); err != nil {
+			return err
+		}
 		// The namespaces and capabilities recorded at exec.
 		inums := namespaces(p, true)
 		for i, name := range NamespaceNames {

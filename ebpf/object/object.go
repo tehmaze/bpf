@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/tehmaze/bpf/ebpf"
@@ -42,6 +43,12 @@ var (
 
 	// ErrKconfig marks a reference to a .kconfig extern.
 	ErrKconfig = errors.New("object: kconfig extern")
+
+	// ErrUnresolvedFunc marks a call to a global function that the object
+	// declares but does not define, and that [WithFuncs] does not supply.
+	// The error names the function. A kfunc is not such a function: it is
+	// recorded in [Collection.Externs].
+	ErrUnresolvedFunc = errors.New("object: unresolved function")
 
 	// ErrUnsupportedReloc marks a relocation of a type or shape that the
 	// reader does not handle.
@@ -237,6 +244,30 @@ type Option func(*config)
 
 type config struct {
 	target *btf.Spec
+	funcs  map[string][]ebpf.Instruction
+}
+
+// WithFuncs supplies the bodies of global BPF functions that the object
+// declares without defining, such as the functions a loader links in at load
+// time. A call to an undefined global function (one that is not a __ksym
+// kfunc) is linked to the body supplied under its name: the body is appended
+// to each program that calls it, once per program, like any subprogram, and
+// the name is listed in [Program.Subprograms]. Without a body the program
+// carries [ErrUnresolvedFunc].
+//
+// A body is self-contained and is used as given. A call in it with source
+// [ebpf.CallPseudo] has an immediate relative to the call, so it can reach
+// other instructions of the same body only. A body cannot call another
+// supplied function or a kfunc, refer to maps or ksyms, or be CO-RE
+// relocated. The body has no [Program.FuncInfo] or [Program.Lines] entries.
+// The slices are copied.
+func WithFuncs(funcs map[string][]ebpf.Instruction) Option {
+	return func(c *config) {
+		c.funcs = make(map[string][]ebpf.Instruction, len(funcs))
+		for name, insns := range funcs {
+			c.funcs[name] = slices.Clone(insns)
+		}
+	}
 }
 
 // WithTargetBTF resolves CO-RE relocations against target, such as the

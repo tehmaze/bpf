@@ -16,6 +16,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/btf"
 	"github.com/tehmaze/bpf/ebpf/object/internal/ociimage"
 )
@@ -135,6 +136,7 @@ var categories = []struct {
 	{"kfunc", ErrKfunc},
 	{"ksym", ErrKsym},
 	{"kconfig", ErrKconfig},
+	{"func", ErrUnresolvedFunc},
 	{"reloc", ErrUnsupportedReloc},
 	{"map", ErrUnsupportedMap},
 	{"section", ErrUnknownSection},
@@ -220,6 +222,13 @@ func TestTetragonObjects(t *testing.T) {
 		t.Log("no 6.12 kernel BTF in the loadcheck cache; CO-RE is not resolved")
 	}
 
+	// Tetragon links cel_expr_0..7 in at load time; stub bodies stand in.
+	stubs := map[string][]ebpf.Instruction{}
+	for i := range 8 {
+		stubs[fmt.Sprintf("cel_expr_%d", i)] = []ebpf.Instruction{ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit()}
+	}
+	var unresolved, celPrograms, okStubbed int
+
 	var rows []string
 	var total, totalCoreWith, totalCoreAfter, totalKfuncs, totalKsyms, okWithout, okWith int
 	for _, file := range files {
@@ -232,6 +241,37 @@ func TestTetragonObjects(t *testing.T) {
 		s := summarize(c, t, name)
 		if want := funcSymbols(t, file); want != len(c.Programs) {
 			t.Errorf("%s: %d functions outside .text in the symbol table, %d programs found", name, want, len(c.Programs))
+		}
+
+		// Without the functions, a program that calls cel_expr_* names it.
+		for _, p := range c.Programs {
+			if !errors.Is(p.Err, ErrUnresolvedFunc) {
+				continue
+			}
+			unresolved++
+			if !strings.Contains(p.Err.Error(), `"cel_expr_`) {
+				t.Errorf("%s: program %q: %v does not name a cel_expr function", name, p.Name, p.Err)
+			}
+		}
+		if target != nil {
+			cf, err := LoadFile(file, WithTargetBTF(target), WithFuncs(stubs))
+			if err != nil {
+				t.Errorf("%s: LoadFile with funcs: %v", name, err)
+			} else {
+				for _, p := range cf.Programs {
+					if p.Err != nil {
+						t.Errorf("%s: program %q with funcs and target BTF: %v", name, p.Name, p.Err)
+						continue
+					}
+					okStubbed++
+					for _, s := range p.Subprograms {
+						if strings.HasPrefix(s, "cel_expr_") {
+							celPrograms++
+							break
+						}
+					}
+				}
+			}
 		}
 
 		after := "-"
@@ -277,5 +317,12 @@ func TestTetragonObjects(t *testing.T) {
 	t.Logf("%s:%s@%s, %d objects\n%s", tetragonRepo, tetragonTag, tetragonIndex, len(files), sb.String())
 	t.Logf("%d kfunc externs and %d ksym externs, summed over the objects", totalKfuncs, totalKsyms)
 	t.Logf("%d programs without an Err: %d without a target, %d with the 6.12 kernel BTF as target", total, okWithout, okWith)
+	t.Logf("%d programs with ErrUnresolvedFunc; with cel_expr_* stubs and the target BTF %d programs without an Err, %d of them linking a stub", unresolved, okStubbed, celPrograms)
+	if unresolved == 0 {
+		t.Error("no program carries ErrUnresolvedFunc")
+	}
+	if target != nil && okStubbed != total {
+		t.Errorf("%d of %d programs without an Err with the cel_expr_* stubs and the target BTF", okStubbed, total)
+	}
 	t.Logf("%d programs, %d with ErrCORE without a target, %d with the 6.12 kernel BTF as target", total, totalCoreWith, totalCoreAfter)
 }

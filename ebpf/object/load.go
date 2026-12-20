@@ -83,6 +83,10 @@ type prep struct {
 	// jts are the loads of jump tables, by instruction index.
 	jts map[int]jtRef
 
+	// supplied is set for a function given by [WithFuncs]: it has no
+	// section, key or debug info.
+	supplied bool
+
 	// secSlot is the slot of the function's first instruction in its
 	// section, and slots the length of its body in slots.
 	secSlot, slots int
@@ -129,6 +133,10 @@ type loader struct {
 	mapIndex map[int]int // symbol index (1-based) -> map index
 	kconfig  map[string]bool
 	byKey    map[key]*prep
+
+	// supplied are the preps of the functions of [WithFuncs] that a call
+	// refers to, by name.
+	supplied map[string]*prep
 
 	// ksyms are the FUNC and VAR types of the .ksyms section of the BTF, by
 	// name.
@@ -182,7 +190,7 @@ func load(f *elf.File, cfg *config) (*Collection, error) {
 	l := &loader{
 		f: f, cfg: cfg, order: f.ByteOrder, syms: syms,
 		coll:     &Collection{ByteOrder: f.ByteOrder},
-		mapIndex: map[int]int{}, kconfig: map[string]bool{}, byKey: map[key]*prep{},
+		mapIndex: map[int]int{}, kconfig: map[string]bool{}, byKey: map[key]*prep{}, supplied: map[string]*prep{},
 		ksyms: map[string]*btf.Type{}, externIdx: map[externKey]int{},
 		dataMap: map[int]int{}, jtSec: -1, valuesOff: map[int]uint32{}, jtMaps: map[jtKey]int{},
 	}

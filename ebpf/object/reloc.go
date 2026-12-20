@@ -4,6 +4,7 @@ import (
 	"debug/elf"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 
 	"github.com/tehmaze/bpf/ebpf"
@@ -256,7 +257,11 @@ func (l *loader) relocOne(p *prep, n int, typ uint32, symNo int) {
 			return
 		}
 		if undef {
-			l.kfunc(p, n, sym)
+			if l.isKfunc(sym) {
+				l.kfunc(p, n, sym)
+			} else {
+				l.undefinedFunc(p, n, sym)
+			}
 			return
 		}
 		if int(sym.Section) >= len(l.f.Sections) || l.f.Sections[sym.Section].Flags&elf.SHF_EXECINSTR == 0 {
@@ -271,6 +276,45 @@ func (l *loader) relocOne(p *prep, n int, typ uint32, symNo int) {
 	default:
 		p.fail(fmt.Errorf("%w: type %d against %q", ErrUnsupportedReloc, typ, sym.Name))
 	}
+}
+
+// isKfunc tells whether the undefined function sym is a kfunc: the BTF
+// places the declaration of a kfunc in the .ksyms section. An object without
+// BTF cannot tell, and its undefined functions are taken for kfuncs.
+func (l *loader) isKfunc(sym elf.Symbol) bool {
+	if l.coll.BTF == nil {
+		return true
+	}
+	t := l.ksyms[sym.Name]
+	return t != nil && t.Kind == btf.KindFunc
+}
+
+// undefinedFunc records that instruction n of p calls the global function sym
+// that the object does not define: it is linked to the body that WithFuncs
+// supplies, or the program fails with [ErrUnresolvedFunc].
+func (l *loader) undefinedFunc(p *prep, n int, sym elf.Symbol) {
+	if ins := p.insns[n]; ins.Imm != -1 {
+		p.fail(fmt.Errorf("%w: call to %q has immediate %d, want -1", ErrUnresolvedFunc, sym.Name, ins.Imm))
+		return
+	}
+	body := l.cfg.funcs[sym.Name]
+	if len(body) == 0 {
+		p.fail(fmt.Errorf("%w: %q", ErrUnresolvedFunc, sym.Name))
+		return
+	}
+	s := l.supplied[sym.Name]
+	if s == nil {
+		s = &prep{
+			name: sym.Name, supplied: true, key: key{sec: -1 - len(l.supplied)},
+			insns: slices.Clone(body),
+		}
+		for _, ins := range body {
+			s.slots += ins.Slots()
+		}
+		l.supplied[sym.Name] = s
+		l.byKey[s.key] = s
+	}
+	p.calls[n] = s.key
 }
 
 // kfunc records that instruction n of p, a call, refers to the kernel

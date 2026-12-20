@@ -462,7 +462,7 @@ func TestLinkedSubprograms(t *testing.T) {
 }
 
 func TestPerProgramErrors(t *testing.T) {
-	sentinels := []error{ErrCORE, ErrKfunc, ErrKsym, ErrKconfig, ErrUnsupportedReloc, ErrUnsupportedMap, ErrUnknownSection}
+	sentinels := []error{ErrCORE, ErrKfunc, ErrKsym, ErrKconfig, ErrUnresolvedFunc, ErrUnsupportedReloc, ErrUnsupportedMap, ErrUnknownSection}
 	want := map[string]error{
 		"ok_const":      nil,
 		"ok_sub":        nil,

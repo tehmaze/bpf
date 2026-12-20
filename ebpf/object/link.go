@@ -168,6 +168,9 @@ func (l *loader) debugInfo(prog *Program, placed []*prep, start map[*prep]int) e
 	}
 	var lines []btf.LineInfo
 	for _, p := range placed {
+		if p.supplied {
+			continue
+		}
 		sec := l.f.Sections[p.key.sec].Name
 		first := uint32(p.secSlot)
 		for _, fi := range l.ext.Funcs[sec] {

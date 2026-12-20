@@ -1,0 +1,34 @@
+
+funcs.bpfeb.o:	file format elf64-bpf
+
+Disassembly of section xdp:
+
+0000000000000000 <calls_filter>:
+       0:	w2 = 0x15
+       1:	call -0x1
+		0000000000000008:  R_BPF_64_32	ext_filter
+       2:	exit
+
+0000000000000018 <calls_both>:
+       3:	w2 = 0x1
+       4:	call -0x1
+		0000000000000020:  R_BPF_64_32	ext_filter
+       5:	w6 = w0
+       6:	w1 = 0x2
+       7:	call -0x1
+		0000000000000038:  R_BPF_64_32	ext_other
+       8:	w0 += w6
+       9:	exit
+
+0000000000000050 <calls_filter_twice>:
+      10:	r6 = r1
+      11:	w2 = 0x3
+      12:	call -0x1
+		0000000000000060:  R_BPF_64_32	ext_filter
+      13:	w7 = w0
+      14:	r1 = r6
+      15:	w2 = 0x4
+      16:	call -0x1
+		0000000000000080:  R_BPF_64_32	ext_filter
+      17:	w0 += w7
+      18:	exit

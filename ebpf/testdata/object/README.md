@@ -17,6 +17,7 @@ clang is not needed to run the tests.
 | core.c       | CO-RE relocations against kernel-shaped structs: byte offset, byte size, field exists, signedness, bitfield shifts, type exists and size, type id local and target, enum value exists and value; two programs that return only relocated constants, for runs in the interpreter |
 | externs.c    | kfunc calls (plain and weak), untyped ksyms (plain and weak), and a static subprogram that calls a kfunc, used by two programs; clang places the declarations in `.ksyms` |
 | externs_typed.c | typed ksyms (a struct variable of the kernel), plain and weak; separate from externs.c because cilium/ebpf reads only untyped ksyms |
+| funcs.c | calls to undefined global functions that are not kfuncs (no `__ksym`), for the caller-supplied functions of `object.WithFuncs` |
 | lines.c      | a multi-line program with a loop, a static subprogram and a branch, for line-info tests |
 
 ## Outputs

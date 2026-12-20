@@ -136,6 +136,14 @@ func TestFromCollectionSpec(t *testing.T) {
 					}
 					continue
 				}
+				if hasUndefinedCall(ps) {
+					// A call to a global function that the object does not
+					// define: the adapter reports it as unresolved.
+					if p.Err == nil || p.Instructions != nil {
+						t.Errorf("program %q calls an undefined function: Err = %v, Instructions = %d", p.Name, p.Err, len(p.Instructions))
+					}
+					continue
+				}
 				if p.Err != nil {
 					t.Errorf("program %q: %v", p.Name, p.Err)
 					continue
@@ -469,6 +477,24 @@ func hasExterns(ps *cebpf.ProgramSpec) bool {
 	for iter := ps.Instructions.Iterate(); iter.Next(); {
 		ins := iter.Ins
 		if ins.Reference() != "" && (ins.IsKfuncCall() || ins.OpCode.IsDWordLoad() && !ins.IsLoadFromMap() && !ins.IsLoadOfFunctionPointer()) {
+			return true
+		}
+	}
+	return false
+}
+
+// hasUndefinedCall reports whether a program of the spec calls a function that
+// neither the program nor its subprograms define and that is not a kfunc.
+func hasUndefinedCall(ps *cebpf.ProgramSpec) bool {
+	defined := map[string]bool{}
+	for iter := ps.Instructions.Iterate(); iter.Next(); {
+		if sym := iter.Ins.Symbol(); sym != "" {
+			defined[sym] = true
+		}
+	}
+	for iter := ps.Instructions.Iterate(); iter.Next(); {
+		ins := iter.Ins
+		if ins.IsFunctionCall() && ins.Reference() != "" && !defined[ins.Reference()] && !ins.IsKfuncCall() {
 			return true
 		}
 	}

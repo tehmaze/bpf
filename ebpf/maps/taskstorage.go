@@ -1,7 +1,6 @@
 package maps
 
 import (
-	"errors"
 	"fmt"
 	"sync"
 )
@@ -13,12 +12,6 @@ const TaskStorageGetCreate uint64 = 1
 // taskStorageNoPrealloc is BPF_F_NO_PREALLOC, which a task storage map
 // must be created with.
 const taskStorageNoPrealloc = 1 << 0
-
-// ErrBadFD reports a key that the map's [WithTaskFD] resolver does not map
-// to a task, or a map created without one. The kernel answers EBADF (9)
-// for a key that is not a pidfd; [Errno] reports EINVAL for the error, so
-// callers that need the kernel's number use [TaskStorage.Errno].
-var ErrBadFD = errors.New("maps: key is not a task file descriptor")
 
 // TaskStorageOption configures a [TaskStorage].
 type TaskStorageOption func(*TaskStorage)
@@ -193,10 +186,6 @@ func (t *TaskStorage) Delete(key []byte) error {
 	return t.DeleteTask(task)
 }
 
-// Errno is [Errno] with the kernel's answer for [ErrBadFD], EBADF (9).
-func (t *TaskStorage) Errno(err error) int {
-	if errors.Is(err, ErrBadFD) {
-		return 9
-	}
-	return Errno(err)
-}
+// NextKey always fails with [ErrNotSupp]: the kernel cannot iterate a task
+// storage map and answers get_next_key with ENOTSUPP (524).
+func (t *TaskStorage) NextKey(key []byte) ([]byte, error) { return nil, ErrNotSupp }

@@ -83,7 +83,7 @@ func TestTaskStorageSyscallAPI(t *testing.T) {
 	if err := m.Update(fdKey(3), make([]byte, 8), UpdateNoExist); !errors.Is(err, ErrKeyExist) {
 		t.Errorf("noexist on a present value: %v", err)
 	}
-	if err := m.Delete(fdKey(4)); !errors.Is(err, ErrKeyNotExist) || m.Errno(err) != 2 {
+	if err := m.Delete(fdKey(4)); !errors.Is(err, ErrKeyNotExist) || Errno(err) != 2 {
 		t.Errorf("delete of an absent value: %v", err)
 	}
 	if err := m.Delete(fdKey(3)); err != nil {
@@ -93,8 +93,8 @@ func TestTaskStorageSyscallAPI(t *testing.T) {
 		"update": m.Update(fdKey(5), make([]byte, 8), UpdateAny),
 		"delete": m.Delete(fdKey(5)),
 	} {
-		if !errors.Is(err, ErrBadFD) || m.Errno(err) != 9 {
-			t.Errorf("%s with an unknown fd: %v (errno %d), want EBADF", name, err, m.Errno(err))
+		if !errors.Is(err, ErrBadFD) || Errno(err) != 9 {
+			t.Errorf("%s with an unknown fd: %v (errno %d), want EBADF", name, err, Errno(err))
 		}
 	}
 	if m.Lookup(fdKey(5)) != nil {
@@ -106,6 +106,9 @@ func TestTaskStorageSyscallAPI(t *testing.T) {
 	// 4-byte keys are little endian.
 	if err := m.Update([]byte{0, 1, 0, 0}, make([]byte, 8), UpdateAny); !errors.Is(err, ErrBadFD) {
 		t.Errorf("fd 256: %v", err)
+	}
+	if _, err := m.NextKey(nil); !errors.Is(err, ErrNotSupp) || Errno(err) != 524 {
+		t.Errorf("NextKey: %v", err)
 	}
 	bare := NewTaskStorage(4)
 	if err := bare.Update(fdKey(3), make([]byte, 4), UpdateAny); !errors.Is(err, ErrBadFD) {

@@ -80,6 +80,11 @@ var defaultHelpers = sync.OnceValue(func() *HelperSet { return DefaultHelpers() 
 //	154 bpf_this_cpu_ptr     as 153 for the CPU of the run
 //	164 bpf_for_each_map_elem  calls a subprogram for each element
 //	195 bpf_map_lookup_percpu_elem  value of a per-CPU map on a given CPU
+//	156, 157, 158 bpf_task_storage_get, bpf_task_storage_delete,
+//	    bpf_get_current_task_btf  see helpers_task.go
+//	36, 127, 161, 183 to 185, 193 bpf_probe_write_user, bpf_seq_write,
+//	    bpf_ima_inode_hash, bpf_get_func_arg, bpf_get_func_ret,
+//	    bpf_get_func_arg_cnt, bpf_ima_file_hash  see helpers_tracing_misc.go
 //	181 bpf_loop             calls a subprogram nr_loops times
 //
 // The map helpers take a map handle (LD_IMM64 with [PseudoMapFD], see

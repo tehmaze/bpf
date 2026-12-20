@@ -164,9 +164,8 @@ func init() {
 //	                           instruction pointer to a function that
 //	                           returns at once
 //
-// Not implemented: the BTF helpers bpf_get_current_task_btf (158),
-// bpf_task_pt_regs (175), bpf_copy_from_user_task (191), bpf_probe_read_*
-// on BTF pointers, bpf_get_stack, bpf_get_stackid, bpf_perf_event_output and
+// Not implemented: the BTF helpers bpf_task_pt_regs (175),
+// bpf_copy_from_user_task (191), bpf_probe_read_* on BTF pointers, bpf_get_stack, bpf_get_stackid, bpf_perf_event_output and
 // bpf_get_current_ancestor_cgroup_id (123).
 func registerTraceHelpers(h *HelperSet, cfg *helperConfig) {
 	now := func(c *Call) uint64 {

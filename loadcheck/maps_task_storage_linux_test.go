@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"os"
+	"runtime"
 	"syscall"
 	"testing"
 	"unsafe"
@@ -43,7 +44,7 @@ func createTaskStorage(t testing.TB, s taskStorageSpec) (*kmap, syscall.Errno) {
 		b := newBTFBlob()
 		intID := b.add("int", features.BTFInt, false, 0, 4, 32)
 		valID := intID
-		if s.value != 4 {
+		if s.value != 4 && s.value != 0 {
 			// A struct with one member per word: name, type, offset.
 			valID = b.add("val", features.BTFStruct, false, 1, s.value, b.name("a"), uint32(intID), 0)
 		}
@@ -149,7 +150,7 @@ func TestOracleTaskStorageSyscalls(t *testing.T) {
 		return func(k []byte) ([]byte, int) { return nil, int(km.update(k, val, flags)) }
 	}
 	oUpdate := func(val []byte, flags uint64) func([]byte) ([]byte, int) {
-		return func(k []byte) ([]byte, int) { return nil, ours.Errno(ours.Update(k, val, flags)) }
+		return func(k []byte) ([]byte, int) { return nil, maps.Errno(ours.Update(k, val, flags)) }
 	}
 	for _, tc := range []struct {
 		name   string
@@ -165,7 +166,7 @@ func TestOracleTaskStorageSyscalls(t *testing.T) {
 			oUpdate(v1, maps.UpdateExist)},
 		{"delete of an absent value", key,
 			func(k []byte) ([]byte, int) { return nil, int(km.delete(k)) },
-			func(k []byte) ([]byte, int) { return nil, ours.Errno(ours.Delete(k)) }},
+			func(k []byte) ([]byte, int) { return nil, maps.Errno(ours.Delete(k)) }},
 		{"update noexist", key,
 			kUpdate(v1, maps.UpdateNoExist),
 			oUpdate(v1, maps.UpdateNoExist)},
@@ -186,10 +187,10 @@ func TestOracleTaskStorageSyscalls(t *testing.T) {
 			oUpdate(v1, 3)},
 		{"delete", key,
 			func(k []byte) ([]byte, int) { return nil, int(km.delete(k)) },
-			func(k []byte) ([]byte, int) { return nil, ours.Errno(ours.Delete(k)) }},
+			func(k []byte) ([]byte, int) { return nil, maps.Errno(ours.Delete(k)) }},
 		{"delete again", key,
 			func(k []byte) ([]byte, int) { return nil, int(km.delete(k)) },
-			func(k []byte) ([]byte, int) { return nil, ours.Errno(ours.Delete(k)) }},
+			func(k []byte) ([]byte, int) { return nil, maps.Errno(ours.Delete(k)) }},
 		{"update any", key,
 			kUpdate(v1, maps.UpdateAny),
 			oUpdate(v1, maps.UpdateAny)},
@@ -201,7 +202,7 @@ func TestOracleTaskStorageSyscalls(t *testing.T) {
 			func(k []byte) ([]byte, int) { return lookupErrno(ours, k) }},
 		{"delete through a closed descriptor", tsKey(0x7fffff00),
 			func(k []byte) ([]byte, int) { return nil, int(km.delete(k)) },
-			func(k []byte) ([]byte, int) { return nil, ours.Errno(ours.Delete(k)) }},
+			func(k []byte) ([]byte, int) { return nil, maps.Errno(ours.Delete(k)) }},
 	} {
 		kv, ke := tc.kernel(tc.key)
 		ov, oe := tc.ours(tc.key)
@@ -212,11 +213,11 @@ func TestOracleTaskStorageSyscalls(t *testing.T) {
 			t.Errorf("%s: kernel value %v, ours %v", tc.name, kv, ov)
 		}
 	}
-	// Iteration is not supported by the kernel; record its errno.
-	if _, errno := km.nextKey(nil); errno == 0 {
-		t.Error("get_next_key on a task storage map succeeded")
-	} else {
-		t.Logf("get_next_key: %v (%d)", errno, int(errno))
+	// The kernel cannot iterate the map: ENOTSUPP (524).
+	_, kn := km.nextKey(nil)
+	_, on := ours.NextKey(nil)
+	if int(kn) != maps.Errno(on) {
+		t.Errorf("get_next_key: kernel errno %d, ours %d", int(kn), maps.Errno(on))
 	}
 }
 
@@ -229,7 +230,7 @@ func lookupErrno(m *maps.TaskStorage, key []byte) ([]byte, int) {
 	// Lookup folds both failures into nil; ask Update's resolver through
 	// a harmless no-op to tell them apart.
 	if err := m.Update(key, make([]byte, m.ValueSize()), maps.UpdateExist); errors.Is(err, maps.ErrBadFD) {
-		return nil, m.Errno(err)
+		return nil, maps.Errno(err)
 	}
 	return nil, int(unix.ENOENT)
 }
@@ -295,6 +296,11 @@ func storageProg(init *int32, flags int32) []ebpf.Instruction {
 // a TaskStorage map, comparing the return values.
 func TestOracleTaskHelpers(t *testing.T) {
 	needTaskStorage(t)
+	// Task storage belongs to a thread (a task_struct), and a test run
+	// executes on the calling thread: stay on one so that every step sees
+	// the same task.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	km, kerr := createTaskStorage(t, taskStorageSpec{key: 4, value: 4, flags: 1})
 	if kerr != 0 {
 		t.Fatalf("create: %v", kerr)

@@ -11,7 +11,9 @@
 // hash tables of maps ([MapOfMaps]). Programs
 // send records to the host through ring buffers ([RingBuf]) and perf event
 // arrays ([PerfEventArray]), which the host reads with a [RingBufReader] or
-// a [PerfReader]. [Type] names the kernel's BPF_MAP_TYPE_* numbering, but
+// a [PerfReader]. Task storage ([TaskStorage]) keeps a value per task for
+// the bpf_task_storage_* helpers; the syscall side keys it by a pidfd that
+// the host maps to a task with [WithTaskFD]. [Type] names the kernel's BPF_MAP_TYPE_* numbering, but
 // only these types are implemented.
 //
 // # Using maps

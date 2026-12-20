@@ -191,6 +191,10 @@ var (
 	// ErrNotSupported reports an operation that the map type refuses with
 	// EOPNOTSUPP, such as deleting from a Bloom filter.
 	ErrNotSupported = errors.New("maps: operation not supported")
+
+	// ErrBadFD reports a key that is not a usable file descriptor, as the
+	// pidfd key of a task storage map (EBADF).
+	ErrBadFD = errors.New("maps: key is not a valid file descriptor")
 )
 
 // Linux errno values.
@@ -226,6 +230,8 @@ func Errno(err error) int {
 		return eNOTSUPP
 	case errors.Is(err, ErrNotSupported):
 		return eOPNOTS
+	case errors.Is(err, ErrBadFD):
+		return eBADF
 	default:
 		return eINVAL
 	}

@@ -51,7 +51,8 @@ const maxMapBytes = 1 << 31
 // New creates a map from a spec, checking the sizes the way BPF_MAP_CREATE
 // does: an error wrapping [ErrInvalidSpec] where the kernel answers EINVAL,
 // and [ErrUnsupportedType] for the types that have no implementation here
-// (socket and device maps, storage maps, arenas, jump tables).
+// (socket and device maps, socket-local and inode storage maps, arenas, jump
+// tables).
 // Unlike the constructors, New never panics.
 func New(s Spec) (Map, error) {
 	cpus := s.CPUs

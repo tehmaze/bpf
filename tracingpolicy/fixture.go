@@ -58,7 +58,7 @@ var yamlLine = regexp.MustCompile(`line (\d+)`)
 // ("subsystem/event"). Its process, parent and each entry of processes are
 // a mapping with these fields, all optional: binary, arguments, cwd, pid,
 // tid, nspid (the PID in the process's own PID namespace), uid, exec_id,
-// parent_exec_id, pod, pod_namespace, caps and ns. In process and parent a
+// parent_exec_id, pod, pod_namespace, caps, ns, exec_caps and exec_ns. In process and parent a
 // string is the name of an entry of processes, and a mapping can start from
 // one with use: name and override fields. caps is a mapping of permitted,
 // effective and inheritable lists of capability names (CAP_SYS_ADMIN, or
@@ -66,6 +66,10 @@ var yamlLine = regexp.MustCompile(`line (\d+)`)
 // capabilities known (Process.CapsKnown). ns maps a namespace type (mnt,
 // pid, net, uts, ipc, cgroup, user, time, pid_for_children,
 // time_for_children) to host, to an inode number, or to {inum: n, host: b}.
+// caps and ns are the values at the hook. exec_caps and exec_ns take the
+// same forms and are the values recorded at exec, which matchCapabilityChanges
+// and matchNamespaceChanges compare them with (Process.ExecCaps and
+// Process.ExecNamespaces); without them the baseline is unknown.
 //
 // ancestors lists the binaries of the parent, grandparent and so on, nearest
 // first, as Event.Ancestors holds them; without it, a given parent gives

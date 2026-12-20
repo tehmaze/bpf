@@ -116,6 +116,42 @@ type HelperResult struct {
 
 	// Note carries operation specifics, such as the child pid of a ptrace.
 	Note string `json:"note,omitempty"`
+
+	// State is what the helper's thread looked like when a subcommand had
+	// changed its namespaces or capabilities and before it ran the next
+	// subcommand; nil when no subcommand changed either.
+	State *ThreadState `json:"state,omitempty"`
+}
+
+// ThreadState is the namespaces and capability sets of one thread. Tetragon's
+// export shows a process by its exec, so this is the only record of what the
+// hooked thread had when a policy filtered on its namespaces or capabilities.
+// The JSON form is the one of the "tvm_current" annotation that
+// tetragonvm-record adds to the export of an oracle case.
+type ThreadState struct {
+	// NS maps a namespace type, in the spelling of Tetragon's export, to
+	// the namespace.
+	NS map[string]Namespace `json:"ns"`
+
+	// CapMasks are the capability sets as hexadecimal masks.
+	CapMasks CapMasks `json:"cap_masks"`
+}
+
+// Namespace is one namespace of a thread.
+type Namespace struct {
+	// Inum is the inode number of the namespace.
+	Inum uint64 `json:"inum"`
+
+	// IsHost reports that it is the namespace of pid 1.
+	IsHost bool `json:"is_host"`
+}
+
+// CapMasks are the three capability sets, each as a hexadecimal mask with
+// bit n for capability n.
+type CapMasks struct {
+	Permitted   string `json:"permitted"`
+	Effective   string `json:"effective"`
+	Inheritable string `json:"inheritable"`
 }
 
 // Call is one syscall made by a helper.

@@ -33,6 +33,15 @@ const maxAncestors = 4096
 // "KPROBE_ACTION_SIGKILL") and Actions holding its canonical ActionName.
 // Capability names are normalised to the CAP_ spelling.
 //
+// The export shows a process by its exec: the ns and cap of a kprobe event
+// are those of the process_exec event, whatever the process did afterwards.
+// Process.Namespaces and Caps therefore hold the exec-time values, unless
+// the line has the optional tvm_current annotation (see currentKey). The
+// baseline of matchNamespaceChanges and matchCapabilityChanges
+// (Process.ExecNamespaces and ExecCaps) is that of the first process_exec
+// event of the event's PID in the file; it stays unknown when the file has
+// none, or when the export carries no ns or cap.
+//
 // Parent and Ancestors come from the event's own parent and ancestors
 // objects when present and from the processes seen earlier in the file
 // (keyed by exec_id, following parent_exec_id) otherwise. Ancestors lists
@@ -46,7 +55,7 @@ const maxAncestors = 4096
 // such lines are collected: the returned error is a Diagnostics, and the
 // EventSet holds what could be read.
 func ReadExport(r io.Reader, name string) (*EventSet, error) {
-	set := &EventSet{Processes: map[string]*Process{}}
+	set := &EventSet{Processes: map[string]*Process{}, baseline: map[uint32]*Process{}}
 
 	var diags Diagnostics
 
@@ -159,6 +168,13 @@ func readExportLine(set *EventSet, data []byte, pos Pos) error {
 
 	switch kind {
 	case kindExec:
+		p := w.Process.process()
+		if _, seen := set.baseline[p.PID]; !seen {
+			// Only the first exec after the fork counts: Tetragon keeps
+			// the namespaces and capabilities of that one.
+			set.baseline[p.PID] = &p
+		}
+
 		registerProcess(set, w.Process, true)
 		registerProcess(set, w.Parent, false)
 
@@ -168,6 +184,7 @@ func readExportLine(set *EventSet, data []byte, pos Pos) error {
 
 		return nil
 	case kindExit:
+		delete(set.baseline, uint32(w.Process.PID)) //nolint:gosec // Tetragon's pid is a uint32.
 		registerProcess(set, w.Process, false)
 		registerProcess(set, w.Parent, false)
 
@@ -177,6 +194,14 @@ func readExportLine(set *EventSet, data []byte, pos Pos) error {
 	ev, err := buildEvent(set, kind, &w, pos)
 	if err != nil {
 		return err
+	}
+
+	applyBaseline(set, ev)
+
+	if c, ok := top[currentKey]; ok {
+		if err := applyCurrent(ev, c); err != nil {
+			return fmt.Errorf("%s: %s: %w", kind, currentKey, err)
+		}
 	}
 
 	ev.Time = when

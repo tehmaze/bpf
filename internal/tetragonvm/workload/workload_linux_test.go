@@ -123,11 +123,44 @@ func TestWorkload(t *testing.T) {
 	t.Run("usage errors", func(t *testing.T) {
 		for _, args := range [][]string{
 			nil, {"bogus"}, {"open"}, {"open", "x", "nonsense"}, {"write", "x"}, {"connect", "icmp", "1.2.3.4:1"},
-			{"connect", "tcp", "nope"}, {"setuid", "x"}, {"mount", "a"}, {"ptrace-attach"}, {"sleep", "soon"},
+			{"connect", "tcp", "nope"}, {"setuid", "x"}, {"capset-drop"}, {"capset-drop", "CAP_NOPE", "noop"}, {"mount", "a"}, {"ptrace-attach"}, {"sleep", "soon"},
 		} {
 			if _, code := call(t, args...); code != 2 {
 				t.Errorf("%v: exit %d, want 2", args, code)
 			}
 		}
 	})
+}
+
+func TestCapMaskOf(t *testing.T) {
+	for _, tc := range []struct {
+		in   string
+		want uint64
+		ok   bool
+	}{
+		{"CAP_CHOWN", 1, true},
+		{"cap_sys_admin", 1 << 21, true},
+		{"SYS_ADMIN|KILL", 1<<21 | 1<<5, true},
+		{"21", 1 << 21, true},
+		{"all", ^uint64(0), true},
+		{"CAP_NOPE", 0, false},
+	} {
+		got, err := capMaskOf(tc.in)
+		if (err == nil) != tc.ok || got != tc.want {
+			t.Errorf("capMaskOf(%q) = %#x, %v; want %#x, ok %v", tc.in, got, err, tc.want, tc.ok)
+		}
+	}
+}
+
+func TestSnapshot(t *testing.T) {
+	var r recorder
+	if err := r.snapshot(); err != nil {
+		t.Fatal(err)
+	}
+	// The test runs in the initial namespaces of its own process, which are
+	// pid 1's only on a host; what must hold is that the sets are present
+	// and a thread agrees with itself.
+	if r.state == nil || r.state.NS["uts"].Inum == 0 || r.state.CapMasks.Effective == "" {
+		t.Errorf("%+v", r.state)
+	}
 }

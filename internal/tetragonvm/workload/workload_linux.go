@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 	"unsafe"
 
@@ -30,6 +31,7 @@ func (e usageError) Error() string { return string(e) }
 type recorder struct {
 	calls []scenario.Call
 	note  string
+	state *scenario.ThreadState
 }
 
 // sys makes a raw system call and records it.
@@ -58,7 +60,7 @@ func (r *recorder) record(name string, ret int64, errno unix.Errno) {
 
 // result builds the report: the first failed call, else the last.
 func (r *recorder) result(op string) scenario.HelperResult {
-	res := scenario.HelperResult{Op: op, Calls: r.calls, Note: r.note}
+	res := scenario.HelperResult{Op: op, Calls: r.calls, Note: r.note, State: r.state}
 	if len(r.calls) == 0 {
 		return res
 	}
@@ -152,6 +154,8 @@ func run(r *recorder, op string, a []string) error {
 		return doClockSettime(r, a)
 	case "unshare":
 		return doUnshare(r, a)
+	case "capset-drop", "capset-drop-effective":
+		return doCapsetDrop(r, op, a)
 	default:
 		return usage("unknown subcommand %q", op)
 	}
@@ -509,7 +513,7 @@ var unshareFlags = map[string]int{
 }
 
 // doUnshare moves the calling thread into new namespaces, then runs another
-// subcommand on that thread, so that a policy that compares the namespaces of
+// subcommand on that thread (after a first child, for pid), so that a policy that compares the namespaces of
 // the process sees them differ from the host's.
 func doUnshare(r *recorder, a []string) error {
 	if len(a) < 2 {
@@ -524,6 +528,25 @@ func doUnshare(r *recorder, a []string) error {
 	r.sys("unshare", unix.SYS_UNSHARE, uintptr(flags))
 	if r.calls[len(r.calls)-1].Errno != 0 {
 		return nil
+	}
+	if flags&unix.CLONE_NEWPID != 0 {
+		// The thread's pid_for_children link reads as empty until a child
+		// exists, so start one (fork runs on this thread).
+		self, err := os.Executable()
+		if err != nil {
+			return err
+		}
+		pid, err := syscall.ForkExec(self, []string{self, "noop"}, &syscall.ProcAttr{Env: os.Environ()})
+		if err != nil {
+			return err
+		}
+		var ws syscall.WaitStatus
+		if _, err := syscall.Wait4(pid, &ws, 0, nil); err != nil {
+			return err
+		}
+	}
+	if err := r.snapshot(); err != nil {
+		return err
 	}
 	return run(r, a[1], a[2:])
 }

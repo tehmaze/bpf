@@ -144,7 +144,11 @@ func writeCorpus(dir string, r *tetragonvm.Result) error {
 	if err != nil {
 		return err
 	}
-	kept := tetragonvm.JoinRaw(tetragonvm.FilterToSteps(r.Export, r.Outcomes))
+	steps, err := tetragonvm.AnnotateCurrent(tetragonvm.FilterToSteps(r.Export, r.Outcomes), r.Outcomes)
+	if err != nil {
+		return err
+	}
+	kept := tetragonvm.JoinRaw(steps)
 	if err := os.WriteFile(filepath.Join(dir, guest.ExportFile), kept, 0o644); err != nil {
 		return err
 	}

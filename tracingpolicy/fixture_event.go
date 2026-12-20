@@ -14,7 +14,7 @@ import (
 var (
 	processKeys = []string{
 		"use", "binary", "arguments", "cwd", "pid", "tid", "nspid", "uid",
-		"exec_id", "parent_exec_id", "caps", "ns", "pod", "pod_namespace",
+		"exec_id", "parent_exec_id", "caps", "ns", "exec_caps", "exec_ns", "pod", "pod_namespace",
 	}
 
 	namespaceTypes = []string{
@@ -209,6 +209,16 @@ func (r *fixtureReader) process(n *yaml.Node, path string, named map[string]*Pro
 
 	if n, ok := m.fields["ns"]; ok {
 		p.Namespaces = r.namespaces(n, m.pathOf("ns"))
+	}
+
+	if n, ok := m.fields["exec_caps"]; ok {
+		if c, ok := r.capabilities(n, m.pathOf("exec_caps")); ok {
+			p.ExecCaps = &c
+		}
+	}
+
+	if n, ok := m.fields["exec_ns"]; ok {
+		p.ExecNamespaces = r.namespaces(n, m.pathOf("exec_ns"))
 	}
 
 	return p

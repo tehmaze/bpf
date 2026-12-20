@@ -46,6 +46,19 @@ the agent cannot read (`error_arg` "Bad address for basic type").
 - `return_action` is `KPROBE_ACTION_POST` on every kprobe event, also on hooks
   without `return`.
 
+### The `tvm_current` annotation
+
+Tetragon's export shows a process by its exec: the `ns` and `cap` of a
+`process_kprobe` event equal those of the `process_exec` event, however the
+thread changed afterwards. For steps that change namespaces or capabilities
+(`unshare`, `capset-drop`), the recorder adds a `tvm_current` member next to
+the event body in `export.json`, with the namespaces and capability masks the
+helper read from the hooked thread right after the change (`ns` as in the
+export, `cap_masks` as hexadecimal masks). `ReadExport` overlays it on the
+event's process. The agent's own fields are not changed. An exec after the
+change reports no annotation: the process_exec of the second exec carries
+the new namespaces itself.
+
 ## Cases
 
 "Own" cases are small policies written for one semantic point. "Example"
@@ -79,6 +92,8 @@ several hooks apart.
 | `matchpids-followforks` | own; matchPIDs NotIn 1 with and without followForks and isNamespacePID | followForks never matches: pid 1 is an ancestor of every process; `--disable-kprobe-multi` |
 | `matchcapabilities` | own; effective CAP_SYS_ADMIN In and NotIn, root and uid 1000 | `--disable-kprobe-multi`; also v1.7.1 |
 | `matchnamespaces` | own; Uts In host_ns, and Uts, Net, Mnt NotIn host_ns after `unshare` | `--disable-kprobe-multi` |
+| `matchnamespacechanges` | own; In `[Uts]`, In `[Net, Mnt]`, NotIn `[Uts]`, In `[PidForChildren]`, each hook on its own syscall, steps with and without `unshare`, and an `unshare` followed by an exec | the baseline is the first exec; the hook-time namespaces come from the `tvm_current` annotation (below); also v1.7.1 |
+| `matchcapabilitychanges` | own; Effective In `[CAP_SYS_ADMIN]`, Effective NotIn `[CAP_SYS_ADMIN]`, Effective In `[CAP_NET_RAW, CAP_KILL]`, Permitted In `[CAP_SYS_ADMIN]`, each hook on its own syscall, steps with and without `capset-drop` and as uid 1000 | the hook-time capabilities come from the `tvm_current` annotation; also v1.7.1 |
 | `monitor-mode` | own; `policy-mode: monitor`; Sigkill and Override are reported, not enforced | the events say SIGKILL and OVERRIDE; the opens succeed |
 | `return-matchreturnargs` | own; return probes on `sys_openat` with matchReturnArgs Equal -2, GT 0, and matchArgs plus LT 0 | `--disable-kprobe-multi`; also v1.7.1 |
 | `ratelimit-global` | own; Post with `rateLimit: 1m`, `rateLimitScope: global` | note only: no event was suppressed; also v1.7.1 |

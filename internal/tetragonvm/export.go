@@ -37,6 +37,7 @@ type Event struct {
 // nonEventKeys are the top-level keys that are not the event body.
 var nonEventKeys = map[string]bool{
 	"node_name": true, "time": true, "node_labels": true, "cluster_name": true, "aggregation_options": true,
+	CurrentKey: true,
 }
 
 // ParseEvent parses one export line.
@@ -175,6 +176,46 @@ func FilterToSteps(events []Event, out *scenario.Outcomes) []Event {
 		}
 	}
 	return res
+}
+
+// CurrentKey is the key AnnotateCurrent adds to an export line.
+const CurrentKey = "tvm_current"
+
+// AnnotateCurrent adds the state the workload helper observed to the
+// process_kprobe and process_tracepoint events of the steps that report one
+// (HelperResult.State), as the CurrentKey member of the export line. Tetragon
+// exports a process by what it was at exec, so without this the namespaces
+// and capabilities a thread had when the hook fired are not in the record.
+// The line is otherwise unchanged. The events are returned as new values.
+func AnnotateCurrent(events []Event, out *scenario.Outcomes) ([]Event, error) {
+	state := map[uint32]*scenario.ThreadState{}
+	for _, s := range out.Steps {
+		if s.PID > 0 && s.Result != nil && s.Result.State != nil {
+			state[uint32(s.PID)] = s.Result.State
+		}
+	}
+	res := make([]Event, len(events))
+	for i, e := range events {
+		res[i] = e
+		if e.Type != "process_kprobe" && e.Type != "process_tracepoint" {
+			continue
+		}
+		p, err := e.ProcessOf()
+		if err != nil || state[p.PID] == nil {
+			continue
+		}
+		b, err := json.Marshal(state[p.PID])
+		if err != nil {
+			return nil, err
+		}
+		raw := bytes.TrimRight(e.Raw, " \t\r\n")
+		if len(raw) == 0 || raw[len(raw)-1] != '}' {
+			return nil, fmt.Errorf("export line %d: not a JSON object", i+1)
+		}
+		line := append(append([]byte(nil), raw[:len(raw)-1]...), []byte(`,"`+CurrentKey+`":`)...)
+		res[i].Raw = append(append(line, b...), '}')
+	}
+	return res, nil
 }
 
 // JoinRaw renders events as an export file: one raw line per event.

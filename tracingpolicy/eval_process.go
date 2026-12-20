@@ -213,46 +213,6 @@ func compileNamespace(base string, f NamespaceFilter, i int) (*check, error) {
 	}, nil
 }
 
-func compileNamespaceChange(base string, f ChangesFilter, i int) (*check, error) {
-	if f.Operator != OpIn && f.Operator != OpNotIn {
-		return nil, compileError(f.Pos, pidPath(base, "matchNamespaceChanges", i), "operator %q: matchNamespaceChanges takes In or NotIn", f.Operator)
-	}
-
-	return &check{
-		field: "matchNamespaceChanges", index: i, op: f.Operator, values: f.Values, pos: f.Pos,
-		run: func(*evalCtx) outcome {
-			return outcome{
-				value:    -1,
-				observed: "namespaces at exec are not in the event",
-				note:     "matchNamespaceChanges compares the namespaces recorded at exec with the current ones; the event carries only the current ones, so it counts as not matching",
-			}
-		},
-	}, nil
-}
-
-func compileCapabilityChange(base string, f CapabilityFilter, i int) (*check, error) {
-	path := pidPath(base, "matchCapabilityChanges", i)
-
-	if f.Operator != OpIn && f.Operator != OpNotIn {
-		return nil, compileError(f.Pos, path, "operator %q: matchCapabilityChanges takes In or NotIn", f.Operator)
-	}
-
-	if _, unknown := capMask(f.Values); len(unknown) > 0 {
-		return nil, compileError(f.Pos, path, "unknown capability %q", unknown[0])
-	}
-
-	return &check{
-		field: "matchCapabilityChanges", index: i, op: f.Operator, values: f.Values, pos: f.Pos,
-		run: func(*evalCtx) outcome {
-			return outcome{
-				value:    -1,
-				observed: "capabilities at exec are not in the event",
-				note:     "matchCapabilityChanges compares the capabilities recorded at exec with the current ones; the event carries only the current ones, so it counts as not matching",
-			}
-		},
-	}, nil
-}
-
 func capSetOf(c *Capabilities, typ string) ([]string, error) {
 	switch strings.ToLower(typ) {
 	case "", "effective":

@@ -30,7 +30,7 @@ events:
 `process`, `parent` and the entries of `processes` take these fields, all
 optional: `binary`, `arguments`, `cwd`, `pid`, `tid`, `nspid` (the PID in the
 process's own PID namespace), `uid`, `exec_id`, `parent_exec_id`, `pod`,
-`pod_namespace`, `caps` and `ns`.
+`pod_namespace`, `caps`, `ns`, `exec_caps` and `exec_ns`.
 
 In `process` and `parent`, a string names an entry of `processes`. A mapping
 can start from one with `use: name` and override fields.
@@ -43,6 +43,13 @@ empty.
 `ns` maps a namespace type (`mnt`, `pid`, `net`, `uts`, `ipc`, `cgroup`,
 `user`, `time`, `pid_for_children`, `time_for_children`) to `host`, to an
 inode number, or to `{inum: n, host: bool}`.
+
+`caps` and `ns` are the values when the hook fires. `exec_caps` and `exec_ns`
+take the same forms and are the values Tetragon recorded at the process's
+first exec; `matchCapabilityChanges` and `matchNamespaceChanges` compare the
+two. Without them the baseline is unknown and those filters do not match. A
+namespace written as `host` has no inode number, so it is only taken as
+unchanged against another `host`.
 
 `ancestors` lists the binaries of the parent, grandparent and so on, nearest
 first. If it is left out and there is a `parent`, it is the parent's binary.

@@ -23,10 +23,20 @@
 //	dup <fd>, dup2 <old> <new>           dup(2), dup2(2)
 //	clock-settime [clockid]              sets the clock to its current reading
 //	unshare <ns> <subcommand> [args...]  unshare(2) of uts, ipc, mnt, net or cgroup, then the subcommand
+//	capset-drop <cap> <subcommand> [args...]
+//	                                     capset(2) without the capabilities (CAP_X, a number or "all", joined by "|"),
+//	                                     then the subcommand
+//	capset-drop-effective <cap> <subcommand> [args...]
+//	                                     the same for the effective set only
 //
 // Flags are names joined by "|" (rdonly, wronly, rdwr, creat, excl, trunc,
 // append, nonblock, directory, nofollow, cloexec) or a number. Mount flags
 // are ro, nosuid, nodev, noexec, remount, bind, or a number.
+//
+// unshare and capset-drop change the calling thread only, and run the
+// subcommand on it. After the change the helper reads the thread's namespaces
+// and capability sets into the report's State, because Tetragon's export shows
+// the process as it was at exec.
 //
 // The report is a [scenario.HelperResult]. Its Ret and Errno are those of the
 // first call that failed, else of the last call. The process exits with 0

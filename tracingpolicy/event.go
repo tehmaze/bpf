@@ -117,8 +117,21 @@ type Process struct {
 
 	// Namespaces maps a namespace type in Tetragon's export spelling
 	// ("mnt", "pid", "net", "uts", "ipc", "cgroup", "user", "time",
-	// "pid_for_children", "time_for_children") to the namespace.
+	// "pid_for_children", "time_for_children") to the namespace. They are
+	// the namespaces the filters see when the hook fires. Tetragon's export
+	// shows those of the exec instead (see ReadExport).
 	Namespaces map[string]Namespace
+
+	// ExecNamespaces are the namespaces matchNamespaceChanges compares
+	// Namespaces with: the ones Tetragon recorded at the first exec of the
+	// process after its fork. Nil means unknown, which is not the same as
+	// a process without namespaces.
+	ExecNamespaces map[string]Namespace
+
+	// ExecCaps are the capability sets matchCapabilityChanges compares
+	// Caps with, recorded at the same point as ExecNamespaces. Nil means
+	// unknown.
+	ExecCaps *Capabilities
 
 	// Caps are the capability sets.
 	Caps Capabilities
@@ -126,7 +139,7 @@ type Process struct {
 	// CapsKnown reports that the event carried the capability sets. Tetragon
 	// leaves them out of exported processes unless it runs with the
 	// matching option, so empty Caps with CapsKnown false means unknown, not
-	// "no capabilities".
+	// "no capabilities". Caps are those at the hook, like Namespaces.
 	CapsKnown bool
 
 	// Pod is the Kubernetes pod name and Namespace its namespace; empty
@@ -239,4 +252,8 @@ type EventSet struct {
 
 	// Processes maps an exec ID to the process started by that exec.
 	Processes map[string]*Process
+
+	// baseline maps a PID to the process of its first exec event seen so
+	// far; ReadExport uses it for Process.ExecNamespaces and ExecCaps.
+	baseline map[uint32]*Process
 }

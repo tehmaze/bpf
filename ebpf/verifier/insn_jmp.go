@@ -180,6 +180,10 @@ func (w *walker) condJump(st *verifierState, in *ebpf.Instruction, pc int) (*ver
 			if x && in.Src != in.Dst {
 				sf.Regs[in.Src].Var = b
 			}
+			s.syncLinked(d, w.c.linksAnyOffset())
+			if x && in.Src != in.Dst {
+				s.syncLinked(int(in.Src), w.c.linksAnyOffset())
+			}
 			s.InsnIdx = next
 		}
 		switch {

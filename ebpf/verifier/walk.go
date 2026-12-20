@@ -249,6 +249,7 @@ func (w *walker) snapshot(st *verifierState, pc int) *verifierState {
 			}
 		}
 	}
+	c.clearSingularIDs()
 	return c
 }
 

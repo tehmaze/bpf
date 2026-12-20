@@ -177,3 +177,21 @@ func FuzzLoadExt(f *testing.F) {
 		}
 	})
 }
+
+func FuzzMeet(f *testing.F) {
+	f.Add(uint8(0), uint8(3), uint64(1), uint64(2), uint64(0xff), uint64(3), uint64(4), uint64(1))
+	f.Fuzz(func(t *testing.T, ka, kb uint8, a1, a2, am, b1, b2, bm uint64) {
+		sa, ma := gen(ka, a1, a2, am)
+		sb, mb := gen(kb, b1, b2, bm)
+		r, ok := sa.Meet(sb)
+		if ok {
+			checkValid(t, "meet", r)
+		}
+		// A value of both is a value of the meet.
+		for _, v := range append(append([]uint64(nil), ma...), mb...) {
+			if sa.Contains(v) && sb.Contains(v) && (!ok || !r.Contains(v)) {
+				t.Fatalf("%#x is in %+v and %+v, but not in their meet %+v (ok=%v)", v, sa, sb, r, ok)
+			}
+		}
+	})
+}

@@ -49,6 +49,11 @@ type regState struct {
 	// Frame is the call frame a PtrToStack points into.
 	Frame int
 
+	// Link says how a Scalar with an ID relates to the other scalars that
+	// share it. For a Link other than linkEqual, Off is the constant that
+	// the relation adds.
+	Link linkKind
+
 	// Precise marks a scalar whose exact bounds matter to the safety
 	// proof. Nothing sets it yet.
 	Precise bool
@@ -353,7 +358,13 @@ func regCovers(old, cur *regState, ids map[uint32]uint32) bool {
 		return false
 	}
 	if old.Type == Scalar {
-		return cur.Var.Within(old.Var)
+		if !cur.Var.Within(old.Var) {
+			return false
+		}
+		if old.ID == 0 {
+			return true
+		}
+		return idCovers(old.ID, cur.ID, ids) && old.Link == cur.Link && old.Off == cur.Off
 	}
 	if old.Off != cur.Off || !cur.Var.Within(old.Var) {
 		return false

@@ -89,7 +89,7 @@ func (w *walker) alu(st *verifierState, in *ebpf.Instruction) error {
 		} else {
 			dst.Var = scalar.End(dst.Var, int(in.Imm), x, is64)
 		}
-		dst.ID = 0
+		dst.ID, dst.Link, dst.Off = 0, linkEqual, 0
 		return nil
 	}
 	if err := st.checkRegRead(d); err != nil {
@@ -124,6 +124,7 @@ func (w *walker) alu(st *verifierState, in *ebpf.Instruction) error {
 	}
 	dst := &f.Regs[d]
 	if dst.Type == Scalar && src.Type == Scalar {
+		id, link, off := w.linkAfterALU(dst, &src, op, is64)
 		if (op == ebpf.ALUDiv || op == ebpf.ALUMod) && !w.c.tracksDivMod() {
 			dst.Var = unknownResult(is64)
 		} else if in.Off == 1 && (op == ebpf.ALUDiv || op == ebpf.ALUMod) {
@@ -131,10 +132,17 @@ func (w *walker) alu(st *verifierState, in *ebpf.Instruction) error {
 		} else {
 			dst.Var = scalar.ALU(op, dst.Var, src.Var, is64)
 		}
-		dst.ID = 0
+		dst.ID, dst.Link, dst.Off = id, link, off
 		return nil
 	}
 	return w.ptrALU(st, d, op, is64, src)
+}
+
+// isKnown reports whether r holds one value, which needs no link to be
+// tracked.
+func isKnown(r *regState) bool {
+	_, ok := r.Var.IsConst()
+	return ok
 }
 
 // unknownResult is the scalar an operation yields that the verifier does not
@@ -166,6 +174,10 @@ func (w *walker) mov(st *verifierState, in *ebpf.Instruction, is64, x bool) erro
 	switch in.Off {
 	case 0:
 		if is64 {
+			if src.Type == Scalar && src.ID == 0 && !isKnown(&src) && w.c.linksScalars() && d != s {
+				src.ID = w.newID()
+				f.Regs[s].ID = src.ID
+			}
 			f.Regs[d] = src
 			return nil
 		}
@@ -176,7 +188,16 @@ func (w *walker) mov(st *verifierState, in *ebpf.Instruction, is64, x bool) erro
 			f.Regs[d] = regState{Type: Scalar, Var: scalar.ZeroExt(4)}
 			return nil
 		}
-		f.Regs[d] = regState{Type: Scalar, Var: scalar.ALU(ebpf.ALUMov, src.Var, src.Var, false)}
+		res := regState{Type: Scalar, Var: scalar.ALU(ebpf.ALUMov, src.Var, src.Var, false)}
+		if src.Var.UMax <= math.MaxUint32 && w.c.linksSubregCopies() {
+			// The copy is the source itself, so they stay linked.
+			if src.ID == 0 && !isKnown(&src) && d != s {
+				src.ID = w.newID()
+				f.Regs[s].ID = src.ID
+			}
+			res.ID, res.Link, res.Off = src.ID, src.Link, src.Off
+		}
+		f.Regs[d] = res
 	case 8, 16, 32:
 		if src.isPtr() {
 			if !w.c.privileged {

@@ -113,9 +113,13 @@ const (
 	typeSize    = 4
 	typeString  = 6
 	typeSock    = 7
+	typeS64     = 10
+	typeU64     = 11
+	typeS32     = 12
 	typeU32     = 13
 	typePath    = 15
 	typeFile    = 16
+	typeSyscall = 28
 	typeNop     = -1
 	typeUnset   = 0
 	metaRetCopy = 1 << 4
@@ -145,6 +149,8 @@ func unsupported(format string, args ...any) error {
 type buf struct{ b []byte }
 
 func (w *buf) u32(v uint32) { w.b = binary.LittleEndian.AppendUint32(w.b, v) }
+
+func (w *buf) u64(v uint64) { w.b = binary.LittleEndian.AppendUint64(w.b, v) }
 
 // skip reserves a length field and returns its offset.
 func (w *buf) skip() int {
@@ -236,6 +242,9 @@ type Hook struct {
 
 	// Mode is the value of policy_conf, ModeEnforce when it is not set.
 	Mode uint8
+
+	// lists are the lists of the policy the InMap values name.
+	lists func(name string) *tracingpolicy.List
 }
 
 // Modes of a policy, the values of the policy_conf map: whether the
@@ -259,10 +268,13 @@ func PolicyMode(p *tracingpolicy.Policy) uint8 {
 // HookArg is one argument as the event_config holds it.
 type HookArg struct {
 	// Type is the kernel type number, Index the position in the function's
-	// arguments.
+	// arguments, or for a tracepoint the index of the field in its format.
 	Type  int32
 	Meta  uint32
 	Index int32
+
+	// Offset is the offset of the field of a tracepoint in its record.
+	Offset uint32
 }
 
 // Feature bits of FEATURE_MASK, which switch code of the programs on.
@@ -287,13 +299,10 @@ const (
 // buffer and the maps it refers to, and the arguments.
 func Encode(h *tracingpolicy.Hook) (*Hook, error) {
 	if h.Kind != tracingpolicy.HookKprobe {
-		return nil, unsupported("hook kind %s", h.Kind)
+		return nil, unsupported("hook kind %s (see EncodeTracepoint)", h.Kind)
 	}
 	if h.ReturnArgAction != "" {
 		return nil, unsupported("returnArgAction")
-	}
-	if len(h.Selectors) > maxSelectors {
-		return nil, fmt.Errorf("bpfpolicy: %d selectors, at most %d", len(h.Selectors), maxSelectors)
 	}
 	out := &Hook{
 		Syscall:     h.Syscall,
@@ -327,7 +336,15 @@ func Encode(h *tracingpolicy.Hook) (*Hook, error) {
 		}
 		out.Return, out.ReturnArg = true, typeInt
 	}
+	return out.selectorBuffers(h)
+}
 
+// selectorBuffers writes the selector buffer of the hook, and with a return
+// probe that of the return program, after the arguments are set.
+func (out *Hook) selectorBuffers(h *tracingpolicy.Hook) (*Hook, error) {
+	if len(h.Selectors) > maxSelectors {
+		return nil, fmt.Errorf("bpfpolicy: %d selectors, at most %d", len(h.Selectors), maxSelectors)
+	}
 	var w buf
 	w.u32(uint32(len(h.Selectors)))
 	offs := make([]int, len(h.Selectors))
@@ -562,16 +579,14 @@ func (o *Hook) matchArg(w *buf, args []HookArg, targs []tracingpolicy.Arg, f tra
 	if ty == typeSock {
 		return o.matchSock(w, pos, f)
 	}
+	if nt, ok := numTypes[ty]; ok {
+		return o.matchNumber(w, pos, ty, nt, f)
+	}
 	op, ok := operators[f.Operator]
 	if !ok {
 		return unsupported("operator %s on %s", f.Operator, targs[pos].Type)
 	}
-	stringy := ty == typeFile || ty == typePath || ty == typeString
-	numeric := ty == typeInt || ty == typeU32
-	switch {
-	case stringy:
-	case numeric && slices.Contains([]uint32{opEQ, opNEQ, opGT, opLT, opMask}, op):
-	default:
+	if ty != typeFile && ty != typePath && ty != typeString {
 		return unsupported("operator %s on %s", f.Operator, targs[pos].Type)
 	}
 	w.u32(uint32(pos))
@@ -592,45 +607,13 @@ func (o *Hook) matchArg(w *buf, args []HookArg, targs []tracingpolicy.Arg, f tra
 		}
 		w.u32(id)
 	case tracingpolicy.OpEqual, tracingpolicy.OpNotEqual:
-		if !stringy {
-			if err := intValues(w, f.Values, ty == typeU32); err != nil {
-				return err
-			}
-			break
-		}
 		if err := o.strings(w, f.Values, ty == typeString); err != nil {
 			return err
 		}
 	default:
-		if err := intValues(w, f.Values, ty == typeU32); err != nil {
-			return err
-		}
+		return unsupported("operator %s on %s", f.Operator, targs[pos].Type)
 	}
 	w.close(length)
-	return nil
-}
-
-// intValues writes the values of a filter on an int argument, one 32-bit
-// number each.
-func intValues(w *buf, values []string, unsigned bool) error {
-	if len(values) > maxMatchValues {
-		return fmt.Errorf("%d values, at most %d", len(values), maxMatchValues)
-	}
-	for _, v := range values {
-		if unsigned {
-			n, err := strconv.ParseUint(v, 0, 32)
-			if err != nil {
-				return fmt.Errorf("value %q: %w", v, err)
-			}
-			w.u32(uint32(n))
-			continue
-		}
-		n, err := strconv.ParseInt(v, 0, 32)
-		if err != nil {
-			return fmt.Errorf("value %q: %w", v, err)
-		}
-		w.u32(uint32(n)) //nolint:gosec // the bits of the 32-bit number.
-	}
 	return nil
 }
 

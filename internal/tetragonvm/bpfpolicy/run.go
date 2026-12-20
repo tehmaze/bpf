@@ -107,6 +107,11 @@ func (m *Machine) enter(c Call, cookie uint64, result *uint64) (*Outcome, error)
 	if err != nil {
 		return nil, err
 	}
+	if c.Process.Compat {
+		if err := obj.Set("thread_info.status", tsCompat); err != nil {
+			return nil, err
+		}
+	}
 	fs, err := w.fs()
 	if err != nil {
 		return nil, err
@@ -160,7 +165,18 @@ func (m *Machine) enter(c Call, cookie uint64, result *uint64) (*Outcome, error)
 		}
 	}
 	regs := ctx.NewRegs(ctx.ArchX86_64)
-	if c.Syscall {
+	var progCtx ctx.Context = regs
+	if m.format != nil {
+		// A tracepoint program gets the record of the event, not the
+		// registers.
+		rec := ctx.NewTracepoint(m.format)
+		for name, v := range c.Fields {
+			if err := rec.Set(name, v); err != nil {
+				return nil, err
+			}
+		}
+		progCtx = rec
+	} else if c.Syscall {
 		// A system call hook sees the wrapper, whose only argument is the
 		// pt_regs of the user space caller; the programs read the
 		// arguments from there, in the registers of the syscall ABI.
@@ -207,7 +223,7 @@ func (m *Machine) enter(c Call, cookie uint64, result *uint64) (*Outcome, error)
 	if result != nil {
 		regs.SetReturn(*result)
 	}
-	if out.Return, err = m.entry.RunCtx(regs, env); err != nil {
+	if out.Return, err = m.entry.RunCtx(progCtx, env); err != nil {
 		return out, fmt.Errorf("entry program: %w", err)
 	}
 	if m.overKprobe != nil {
@@ -246,6 +262,10 @@ func (m *Machine) override(c Call, regs *ctx.Regs, env *ctx.Env, out *Outcome) e
 	}
 	return nil
 }
+
+// tsCompat is TS_COMPAT in the status word of the thread_info of an x86 task:
+// the task makes a system call of the 32-bit ABI.
+const tsCompat = 0x2
 
 // syscallRegs are the registers of the arguments of a system call on x86_64.
 var syscallRegs = [...]string{"di", "si", "dx", "r10", "r8", "r9"}

@@ -66,13 +66,33 @@
 // look an address up by the family of the socket, without unmapping IPv4-mapped
 // IPv6 addresses.
 //
+// A tracepoint hook runs in the generic tracepoint object, which the sensor
+// loads once for each tracepoint ([NewTracepointMachine]). Its program gets the
+// record of the event as its context, laid out by the format of the
+// tracepoint from tracefs, and [Call.Fields] sets the fields of the record by
+// name. [EncodeTracepoint] builds the state from the hook and that format. An
+// argument names a field by its index in the format, the common fields
+// included; the configuration holds the offset of the field and a type, the
+// one the policy names or, without one, the one of the size and sign of an
+// integer field of 4 or 8 bytes. The sensor rewrites the index of a matchArgs
+// filter from the index of the field to the position of the argument, one
+// argument at a time, so an index that an earlier rewrite produced is
+// rewritten again. A syscall64 argument is the number of a system call in a
+// 64-bit word: for a task that makes a call of the 32-bit ABI ([Process.Compat],
+// TS_COMPAT in the status word of its thread_info) the programs set bit 31.
+// The system calls of a list in an InMap filter are numbers of the x86_64
+// table, unless the entry says another ABI, as "i386/sys_dup" does; those of the
+// 32-bit ABIs carry bit 31.
+//
 // Only what a policy needs is modelled so far: kprobes on a function or a
 // system call whose arguments are int, uint32, size_t, char_buf, string, file,
-// path or sock values, or nop; an int return value; matchArgs and
+// path or sock values, or nop; tracepoints, not raw ones, whose arguments are
+// numbers of 4 or 8 bytes or syscall64; an int return value; matchArgs and
 // matchReturnArgs with the Equal, NotEqual, Prefix, Postfix, GreaterThan,
-// LessThan and Mask operators and the socket operators; matchBinaries;
-// matchPIDs, matchNamespaces, matchCapabilities and the two changes filters;
-// and the Post, NoPost, Sigkill, Signal and Override actions (also as
+// LessThan and Mask operators, InRange, NotInRange, InMap and NotInMap on
+// numbers, and the socket operators; matchBinaries; matchPIDs,
+// matchNamespaces, matchCapabilities and the two changes filters; and the
+// Post, NoPost, Sigkill, Signal and Override actions (also as
 // matchReturnActions), in enforce and monitor mode. A policy outside that
 // fails to encode with [ErrUnsupported]; a program that reads memory the model
 // lacks fails the run instead of seeing zeros.

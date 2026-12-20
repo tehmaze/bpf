@@ -248,9 +248,9 @@ func (m *Machine) eventConfig(h *Hook) ([]byte, error) {
 	for i := range 5 {
 		idx := int32(-1)
 		var ty int32
-		var meta uint32
+		var meta, off uint32
 		if i < len(h.Args) {
-			ty, meta, idx = h.Args[i].Type, h.Args[i].Meta, h.Args[i].Index
+			ty, meta, idx, off = h.Args[i].Type, h.Args[i].Meta, h.Args[i].Index, h.Args[i].Offset
 		}
 		for _, f := range []struct {
 			path string
@@ -259,6 +259,7 @@ func (m *Machine) eventConfig(h *Hook) ([]byte, error) {
 			{fmt.Sprintf("arg[%d]", i), uint64(uint32(ty))},
 			{fmt.Sprintf("arm[%d]", i), uint64(meta)},
 			{fmt.Sprintf("idx[%d]", i), uint64(uint32(idx))},
+			{fmt.Sprintf("off[%d]", i), uint64(off)},
 		} {
 			if err := r.set(f.path, f.v); err != nil {
 				return nil, err

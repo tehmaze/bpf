@@ -20,6 +20,11 @@ const entryProgram = "generic_kprobe_event"
 // returnProgram is the entry point of the return probe object.
 const returnProgram = "generic_retkprobe_event"
 
+// tracepointProgram is the entry point of the generic tracepoint object, which
+// the sensor attaches to the tracepoint; the others are reached through its
+// tail call array.
+const tracepointProgram = "generic_tracepoint_event"
+
 // The programs that carry out an Override action: the sensor attaches the
 // kprobe one to system calls, which the kernel lets a kprobe override, and
 // the fmod_ret one to the other functions.
@@ -48,6 +53,13 @@ type Machine struct {
 	maps   []maps.Map
 	byName map[string]int
 	entry  *ebpf.VM
+
+	// progType is the program type of the object: kprobe, or tracepoint.
+	progType progs.Type
+
+	// format is the record layout of the tracepoint of a tracepoint
+	// machine, nil for the others.
+	format *ctx.Format
 
 	// overKprobe and overFmod are the programs that carry out an override.
 	overKprobe, overFmod *ebpf.VM
@@ -113,6 +125,19 @@ func NewReturnMachine(path string, target *btf.Spec, hooks int, entry *Machine) 
 	return m, nil
 }
 
+// NewTracepointMachine loads the generic tracepoint object at path against the
+// BTF of the target kernel, for the tracepoint whose record has the layout
+// format, and makes its maps. The sensor loads one object for each tracepoint
+// of a policy, so the machine has room for the configuration of one hook.
+func NewTracepointMachine(path string, target *btf.Spec, format *ctx.Format) (*Machine, error) {
+	m, err := newMachine(path, target, 1, tracepointProgram, nil)
+	if err != nil {
+		return nil, err
+	}
+	m.format = format
+	return m, nil
+}
+
 func newMachine(path string, target *btf.Spec, hooks int, entry string, shared map[string]maps.Map) (*Machine, error) {
 	stubs := map[string][]ebpf.Instruction{}
 	for i := range 8 {
@@ -122,7 +147,10 @@ func newMachine(path string, target *btf.Spec, hooks int, entry string, shared m
 	if err != nil {
 		return nil, err
 	}
-	m := &Machine{Collection: c, Kernel: ctx.NewKernel(target), byName: map[string]int{}, cpus: modelCPUs, names: nameBase}
+	m := &Machine{Collection: c, Kernel: ctx.NewKernel(target), byName: map[string]int{}, cpus: modelCPUs, names: nameBase, progType: progs.TypeKprobe}
+	if entry == tracepointProgram {
+		m.progType = progs.TypeTracepoint
+	}
 	for i, s := range c.Maps {
 		m.byName[s.Name] = i
 	}
@@ -148,7 +176,7 @@ func newMachine(path string, target *btf.Spec, hooks int, entry string, shared m
 			s.Inner.Flags |= maps.FlagInnerMap
 		}
 	}
-	ms, mapsErr := c.NewMaps(m.options(progs.TypeKprobe)...)
+	ms, mapsErr := c.NewMaps(m.options(m.progType)...)
 	for i, x := range ms {
 		if x == nil {
 			return nil, fmt.Errorf("map %q was not created: %w", c.Maps[i].Name, mapsErr)
@@ -159,12 +187,12 @@ func newMachine(path string, target *btf.Spec, hooks int, entry string, shared m
 	}
 	m.maps = ms
 
-	opts := m.options(progs.TypeKprobe)
+	opts := m.options(m.progType)
 	vms := map[string]*ebpf.VM{}
 	if m.entry, err = m.program(entry, opts, vms); err != nil {
 		return nil, err
 	}
-	if entry == returnProgram {
+	if entry != entryProgram {
 		return m, nil
 	}
 	if m.overKprobe, err = m.program(overrideKprobe, opts, vms); err != nil {

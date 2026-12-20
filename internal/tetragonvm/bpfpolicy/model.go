@@ -42,6 +42,11 @@ type Process struct {
 	// means the same.
 	Namespaces, ExecNamespaces map[string]uint32
 
+	// Compat says that the task runs a system call of the 32-bit ABI: the
+	// programs read it from the status word of its thread_info (TS_COMPAT)
+	// and set bit 31 of the system call identifier they match.
+	Compat bool
+
 	// Caps are the capability sets of the task, ExecCaps those recorded at
 	// exec, which matchCapabilityChanges compares them with; nil means the
 	// same.
@@ -88,6 +93,10 @@ type Call struct {
 
 	// Args are the arguments of the function by index.
 	Args []Arg
+
+	// Fields are the fields of the record of a tracepoint call by name,
+	// "id" for raw_syscalls/sys_enter; the others are zero.
+	Fields map[string]uint64
 
 	// Syscall says that the function is a system call entry point, which
 	// gets the arguments in the registers of the user space caller.

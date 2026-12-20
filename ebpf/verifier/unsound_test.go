@@ -19,6 +19,7 @@ type unsoundCase struct {
 	kernel string
 	flags  uint32
 	prog   func(a *ebpf.Assembler)
+	maps   []MapSpec
 	want   string
 	kind   Kind
 }
@@ -41,6 +42,9 @@ func runUnsound(t *testing.T, cases []unsoundCase) {
 			p := &Program{
 				Instructions: build(t, tc.prog), Type: tc.typ, AttachType: tc.attach,
 				Maps: testMaps(), GPL: true, Flags: tc.flags,
+			}
+			if tc.maps != nil {
+				p.Maps = tc.maps
 			}
 			var opts []Option
 			if tc.kernel != "" {
@@ -223,5 +227,71 @@ func TestHelperSizeMayBeZero(t *testing.T) {
 	runUnsound(t, []unsoundCase{
 		{name: "size 0 to 7", typ: progs.TypeSocketFilter, prog: load(7), want: "invalid zero-sized read", kind: KindMemAccess},
 		{name: "size 0 or 8", typ: progs.TypeSocketFilter, prog: load(0x8), want: "invalid zero-sized read", kind: KindMemAccess},
+	})
+}
+
+func TestBackEdgeKinds(t *testing.T) {
+	// A loop that is entered in the middle and closes by falling through.
+	middle := func(a *ebpf.Assembler) {
+		a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Instruction{Op: ebpf.OpJA, Off: 1}, ebpf.Add64Imm(r0, 1), ebpf.JltImm(r0, 4, -2), ebpf.Exit())
+	}
+	// The usual shape: the loop closes with a conditional jump.
+	usual := func(a *ebpf.Assembler) {
+		a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Add64Imm(r0, 1), ebpf.JltImm(r0, 4, -2), ebpf.Exit())
+	}
+	// A loop that closes with a goto.
+	gotoLoop := func(a *ebpf.Assembler) {
+		a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Add64Imm(r0, 1), ebpf.JgtImm(r0, 4, 1), ebpf.Instruction{Op: ebpf.OpJA, Off: -3}, ebpf.Exit())
+	}
+	runUnsound(t, []unsoundCase{
+		{name: "goto loop on 5.4", typ: progs.TypeSocketFilter, kernel: "5.4", prog: gotoLoop},
+		{name: "middle entry on 6.1", typ: progs.TypeSocketFilter, kernel: "6.1", prog: middle, want: "back-edge from insn", kind: KindLoop},
+		{name: "middle entry on 6.6", typ: progs.TypeSocketFilter, kernel: "6.6", prog: middle},
+		{name: "usual loop on 5.4", typ: progs.TypeSocketFilter, kernel: "5.4", prog: usual},
+		{name: "usual loop on 4.19", typ: progs.TypeSocketFilter, kernel: "4.19", prog: usual, want: "back-edge from insn", kind: KindLoop},
+	})
+}
+
+func TestSleepableMaps(t *testing.T) {
+	progArray := func(a *ebpf.Assembler) {
+		a.Emit(ebpf.LdMapFD(r2, 4), ebpf.Mov64Imm(r3, 0), ebpf.CallImm(hTailCall), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}
+	array := func(a *ebpf.Assembler) {
+		a.Emit(ebpf.LdMapFD(r2, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}
+	runUnsound(t, []unsoundCase{
+		{name: "syscall program with a program array on 7.3", typ: progs.TypeSyscall, kernel: "7.3", prog: progArray},
+		{name: "syscall program with a program array", typ: progs.TypeSyscall, kernel: "6.12", prog: progArray, want: "Sleepable programs can only use"},
+		{name: "sleepable program with a program array", typ: progs.TypeSocketFilter, kernel: "6.12", flags: FlagSleepable, prog: progArray, want: "Sleepable programs can only use"},
+		{name: "sleepable program with an array", typ: progs.TypeSocketFilter, flags: FlagSleepable, prog: array},
+		{name: "plain program with a program array", typ: progs.TypeSocketFilter, prog: progArray},
+	})
+}
+
+func TestRingbufReservationOffset(t *testing.T) {
+	reserve := func(a *ebpf.Assembler) {
+		a.Emit(ebpf.LdMapFD(r1, 3), ebpf.Mov64Imm(r2, 16), ebpf.Mov64Imm(r3, 0), ebpf.CallImm(hRingReserv))
+		a.Jump(ebpf.JeqImm(r0, 0, 0), "out")
+	}
+	tail := func(a *ebpf.Assembler) {
+		a.Label("out")
+		a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}
+	moved := func(a *ebpf.Assembler) {
+		reserve(a)
+		a.Emit(ebpf.Add64Imm(r0, 8), ebpf.LdxW(r1, r0, 0))
+		tail(a)
+	}
+	release := func(off int32) func(a *ebpf.Assembler) {
+		return func(a *ebpf.Assembler) {
+			reserve(a)
+			a.Emit(ebpf.Mov64Reg(r1, r0), ebpf.Add64Imm(r1, off), ebpf.Mov64Imm(r2, 0), ebpf.CallImm(hRingSubmit))
+			tail(a)
+		}
+	}
+	runUnsound(t, []unsoundCase{
+		{name: "load through a moved reservation", typ: progs.TypeSocketFilter, prog: moved, want: "dereference of modified alloc_mem ptr", kind: KindMemAccess},
+		{name: "submit a moved reservation", typ: progs.TypeSocketFilter, prog: release(8), want: "must have zero offset when passed to release func", kind: KindMemAccess},
+		{name: "submit the reservation", typ: progs.TypeSocketFilter, prog: release(0)},
 	})
 }

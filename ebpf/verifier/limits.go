@@ -81,3 +81,16 @@ func (c *config) boundedLoops() bool {
 	v := c.features.Kernel()
 	return v.IsZero() || v.AtLeast(bpf.KernelVersion{Major: 5, Minor: 3})
 }
+
+// backEdgeAnySince is the first kernel whose control flow check accepts a
+// back-edge of any kind. The older ones that have bounded loops accept it
+// only as the target edge of a jump, so a loop that closes by falling
+// through, as one does that is entered in the middle, is rejected.
+var backEdgeAnySince = bpf.KernelVersion{Major: 6, Minor: 6}
+
+// anyBackEdge reports whether the target kernel accepts back-edges of every
+// kind.
+func (c *config) anyBackEdge() bool {
+	v := c.features.Kernel()
+	return v.IsZero() || v.AtLeast(backEdgeAnySince)
+}

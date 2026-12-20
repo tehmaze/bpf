@@ -825,5 +825,5 @@ func caseFlags(c *selftests.Case) uint32 {
 	if c.Expect == nil {
 		return 0
 	}
-	return c.Expect.Flags & (verifier.FlagStrictAlignment | verifier.FlagAnyAlignment)
+	return c.Expect.Flags & (verifier.FlagStrictAlignment | verifier.FlagAnyAlignment | verifier.FlagSleepable)
 }

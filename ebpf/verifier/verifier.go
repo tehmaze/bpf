@@ -38,9 +38,11 @@ type Program struct {
 	// GPL reports a GPL-compatible licence, which gpl_only helpers need.
 	GPL bool
 
-	// Flags are the prog_flags of BPF_PROG_LOAD. Only the alignment flags
-	// matter: [FlagStrictAlignment] makes the walk refuse a misaligned
-	// access on any architecture, [FlagAnyAlignment] lets it accept one.
+	// Flags are the prog_flags of BPF_PROG_LOAD. Three of them matter:
+	// [FlagStrictAlignment] makes the walk refuse a misaligned access on any
+	// architecture, [FlagAnyAlignment] lets it accept one, and
+	// [FlagSleepable] limits the program to the maps a sleeping program may
+	// use.
 	Flags uint32
 }
 
@@ -51,6 +53,9 @@ const (
 
 	// FlagAnyAlignment is BPF_F_ANY_ALIGNMENT.
 	FlagAnyAlignment uint32 = 1 << 1
+
+	// FlagSleepable is BPF_F_SLEEPABLE.
+	FlagSleepable uint32 = 1 << 4
 )
 
 // MapSpec is what the verifier needs to know about a map.

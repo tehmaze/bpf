@@ -92,7 +92,7 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 				return typeMismatch(regno, r, "map_ptr")
 			}
 			m = r.Map
-			if m != nil && !mapAllowed(proto.Name, m.Type) {
+			if m != nil && !(mapAllowed(proto.Name, m.Type) && w.c.mapHelperAllowed(w.p.Type, proto.Name, m.Type)) {
 				return errf(KindHelper, "cannot pass map_type %d into func %s", m.Type, helperLabel(id))
 			}
 		case ebpf.ArgPtrToMapKey, ebpf.ArgPtrToMapValue, ebpf.ArgPtrToUninitMapValue:
@@ -145,6 +145,9 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 		case ebpf.ArgPtrToAllocMem:
 			if r.Type != PtrToMem {
 				return typeMismatch(regno, r, "alloc_mem")
+			}
+			if c, ok := r.Var.IsConst(); (r.Off != 0 || !ok || c != 0) && w.c.allocMemOffsetChecked() {
+				return errf(KindMemAccess, "R%d must have zero offset when passed to release func or trusted arg to kfunc", regno)
 			}
 		}
 	}

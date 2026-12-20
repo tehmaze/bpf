@@ -65,6 +65,9 @@ var helperSet = sync.OnceValue(func() *ebpf.HelperSet {
 // instructions that the later walk models in place of the ones the checks
 // reject.
 func structure(p *Program, c *config) error {
+	if err := checkMapCompat(p, c); err != nil {
+		return err
+	}
 	insns := slices.Clone(p.Instructions)
 	for i, in := range insns {
 		switch {
@@ -304,7 +307,7 @@ func (g *graph) walkEdges(c *config, roots []int) error {
 			}
 			switch color[t] {
 			case grey:
-				if !loops {
+				if !loops || !c.anyBackEdge() && !isJumpEdge(g.at[f.pc], f.pc, t) {
 					return &Error{Insn: f.pc, Msg: fmt.Sprintf("back-edge from insn %d to %d", f.pc, t), Kind: KindLoop}
 				}
 			case white:
@@ -319,6 +322,16 @@ func (g *graph) walkEdges(c *config, roots []int) error {
 		}
 	}
 	return nil
+}
+
+// isJumpEdge reports whether the edge from pc to t is the target edge of a
+// jump, as against the edge to the next instruction.
+func isJumpEdge(in *ebpf.Instruction, pc, t int) bool {
+	if in == nil {
+		return false
+	}
+	target, ok := jumpTarget(in, pc)
+	return ok && target == t
 }
 
 // markPrune marks the jump targets, the instructions after a conditional

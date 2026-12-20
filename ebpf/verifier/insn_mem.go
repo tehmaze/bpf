@@ -245,6 +245,11 @@ func (w *walker) memAccess(st *verifierState, regno, insnOff, size int, write bo
 			return regState{}, errf(KindPointerArith, "R%d leaks addr into packet", regno)
 		}
 	case PtrToMem:
+		if r.ID != 0 && r.Off != 0 && w.c.allocMemOffsetChecked() {
+			// Memory reserved from a ring buffer must be used through the
+			// pointer the helper returned.
+			return regState{}, errf(KindMemAccess, "dereference of modified alloc_mem ptr R%d off=%d disallowed", regno, r.Off)
+		}
 		if err := checkMem(regno, r, insnOff, size); err != nil {
 			return regState{}, err
 		}
@@ -455,8 +460,10 @@ func (w *walker) atomic(st *verifierState, in *ebpf.Instruction) error {
 		if err := st.checkRegRead(s); err != nil {
 			return err
 		}
-		if err := w.atomicBase(&f.Regs[s], s, "loads from", int(in.Off), size); err != nil {
-			return err
+		if !(in.Dst == in.Src && w.c.loadAcquireSameRegQuirk()) {
+			if err := w.atomicBase(&f.Regs[s], s, "loads from", int(in.Off), size); err != nil {
+				return err
+			}
 		}
 		v, err := w.memAccess(st, s, int(in.Off), size, false, regState{}, false, false)
 		if err != nil {
@@ -509,6 +516,19 @@ func (w *walker) atomic(st *verifierState, in *ebpf.Instruction) error {
 		f.Regs[s] = res
 	}
 	return nil
+}
+
+// The kernels from 6.19 to 7.1 accept a load-acquire from the context when
+// the destination and the source register are the same one, where the
+// others reject it.
+var (
+	loadAcquireQuirkFrom  = bpf.KernelVersion{Major: 6, Minor: 19}
+	loadAcquireQuirkUntil = bpf.KernelVersion{Major: 7, Minor: 2}
+)
+
+func (c *config) loadAcquireSameRegQuirk() bool {
+	v := c.features.Kernel()
+	return !v.IsZero() && v.AtLeast(loadAcquireQuirkFrom) && !v.AtLeast(loadAcquireQuirkUntil)
 }
 
 // atomicBase checks the register that an atomic operation addresses through:

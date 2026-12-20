@@ -15,6 +15,7 @@ import (
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/object"
+	"github.com/tehmaze/bpf/ebpf/progs"
 )
 
 // objectFiles returns the BPF ELF objects of the repository, whichever
@@ -364,10 +365,20 @@ func TestAgainstObject(t *testing.T) {
 			}
 			ours := loadOurs(t, file)
 
+			// libbpf (and so the object reader) creates a map for every
+			// .rodata* section, referenced or not; cilium only keeps the
+			// ones a program uses. Internal maps that no program references
+			// may therefore be missing on either side.
 			mapNames := func(c *object.Collection) []string {
+				referenced := make(map[int]bool)
+				for _, p := range c.Programs {
+					for _, i := range p.Maps {
+						referenced[i] = true
+					}
+				}
 				var names []string
-				for _, m := range c.Maps {
-					if !m.Internal || len(m.Init) > 0 {
+				for i, m := range c.Maps {
+					if !m.Internal || referenced[i] {
 						names = append(names, m.Name)
 					}
 				}
@@ -401,6 +412,11 @@ func TestAgainstObject(t *testing.T) {
 					op.AttachTo != tp.AttachTo || op.Sleepable != tp.Sleepable {
 					t.Errorf("program %q: object reader has %+v, cilium has %+v", tp.Name, op, tp)
 				}
+				if unknownSectionOnly(op) && tp.Err == nil && tp.Type == progs.TypeUnspec {
+					// cilium has no error for a section it cannot name; it
+					// leaves the type unspecified, as the object reader does.
+					continue
+				}
 				if (op.Err == nil) != (tp.Err == nil) {
 					t.Errorf("program %q: Err is %v for the object reader and %v for cilium", tp.Name, op.Err, tp.Err)
 					continue
@@ -408,44 +424,151 @@ func TestAgainstObject(t *testing.T) {
 				if tp.Err != nil {
 					continue
 				}
-				if !slices.Equal(op.Subprograms, tp.Subprograms) {
-					t.Errorf("program %q: Subprograms %v, cilium has %v", tp.Name, op.Subprograms, tp.Subprograms)
-				}
-				a, b := normalise(ours, op.Instructions), normalise(theirs, tp.Instructions)
-				if len(a) != len(b) {
-					t.Errorf("program %q: %d instructions, cilium has %d", tp.Name, len(a), len(b))
-					continue
-				}
-				for i := range a {
-					if a[i] != b[i] {
-						t.Errorf("program %q insn %d: object reader has %+v, cilium has %+v", tp.Name, i, a[i], b[i])
-						break
-					}
-				}
+				comparePrograms(t, ours, theirs, op, tp, spec.Programs[tp.Name])
 			}
 		})
 	}
 }
 
-// normalisedInstruction is an instruction with the map index of a map load
-// replaced by the map's name.
-type normalisedInstruction struct {
-	ebpf.Instruction
-	Map string
-}
-
-func normalise(c *object.Collection, prog []ebpf.Instruction) []normalisedInstruction {
-	out := make([]normalisedInstruction, len(prog))
-	for i, ins := range prog {
-		out[i].Instruction = ins
-		if ins.Op == ebpf.OpLdImm64 && (ins.Src == ebpf.PseudoMapFD || ins.Src == ebpf.PseudoMapValue) {
-			idx := int(int32(ins.Imm64))
-			if idx >= 0 && idx < len(c.Maps) {
-				out[i].Map = c.Maps[idx].Name
-			}
-			out[i].Imm = 0
-			out[i].Imm64 &^= 0xffffffff
+// unknownSectionOnly reports whether the only problem of p is that its
+// section name gives no program type.
+func unknownSectionOnly(p *object.Program) bool {
+	if !errors.Is(p.Err, object.ErrUnknownSection) || p.Type != progs.TypeUnspec {
+		return false
+	}
+	for _, other := range []error{
+		object.ErrCORE, object.ErrKfunc, object.ErrKsym, object.ErrKconfig,
+		object.ErrUnsupportedReloc, object.ErrUnsupportedMap,
+	} {
+		if errors.Is(p.Err, other) {
+			return false
 		}
 	}
-	return out
+	return true
+}
+
+// comparePrograms compares two linkings of one program. Both are valid: the
+// object reader appends the subprograms in the order of the calls, cilium
+// in breadth-first order of the references. The subprograms are compared as
+// a set, and every function copy by name, with the targets of calls and
+// function pointers replaced by the function they land in and the offset in
+// it.
+func comparePrograms(t *testing.T, ours, theirs *object.Collection, op, tp *object.Program, ps *cebpf.ProgramSpec) {
+	t.Helper()
+
+	a, b := slices.Clone(op.Subprograms), slices.Clone(tp.Subprograms)
+	slices.Sort(a)
+	slices.Sort(b)
+	if !slices.Equal(a, b) {
+		t.Errorf("program %q: Subprograms %v, cilium has %v", tp.Name, op.Subprograms, tp.Subprograms)
+		return
+	}
+
+	// Function sizes in slots, from the symbols of the spec.
+	sizes := make(map[string]int)
+	var prev string
+	var prevAt, end int
+	for iter := ps.Instructions.Iterate(); iter.Next(); {
+		end = int(iter.Offset) + int(iter.Ins.Width())
+		if sym := iter.Ins.Symbol(); sym != "" {
+			if prev != "" {
+				sizes[prev] = int(iter.Offset) - prevAt
+			}
+			prev, prevAt = sym, int(iter.Offset)
+		}
+	}
+	sizes[prev] = end - prevAt
+
+	x, err := splitFunctions(ours, op, sizes)
+	if err != nil {
+		t.Errorf("program %q: object reader: %v", tp.Name, err)
+		return
+	}
+	y, err := splitFunctions(theirs, tp, sizes)
+	if err != nil {
+		t.Errorf("program %q: cilium: %v", tp.Name, err)
+		return
+	}
+	for name, fa := range x {
+		fb := y[name]
+		if len(fa) != len(fb) {
+			t.Errorf("program %q function %q: %d instructions, cilium has %d", tp.Name, name, len(fa), len(fb))
+			continue
+		}
+		for i := range fa {
+			if fa[i] != fb[i] {
+				t.Errorf("program %q function %q insn %d: object reader has %+v, cilium has %+v", tp.Name, name, i, fa[i], fb[i])
+				break
+			}
+		}
+	}
+}
+
+// normalisedInstruction is an instruction with the map index of a map load
+// replaced by the map's name, and the target of a call or function pointer
+// by the function and offset it lands at.
+type normalisedInstruction struct {
+	ebpf.Instruction
+	Map    string
+	Target string
+}
+
+// splitFunctions cuts the linked program into its functions by name, with
+// the instructions normalised. sizes are the function sizes in slots.
+func splitFunctions(c *object.Collection, p *object.Program, sizes map[string]int) (map[string][]normalisedInstruction, error) {
+	order := append([]string{p.Name}, p.Subprograms...)
+
+	// Slot range of every function, and the function of every slot.
+	type span struct {
+		name       string
+		start, end int
+	}
+	var spans []span
+	at := 0
+	for _, name := range order {
+		n, ok := sizes[name]
+		if !ok {
+			return nil, fmt.Errorf("function %q has no size", name)
+		}
+		spans = append(spans, span{name, at, at + n})
+		at += n
+	}
+	locate := func(slot int) string {
+		for _, s := range spans {
+			if slot >= s.start && slot < s.end {
+				return fmt.Sprintf("%s+%d", s.name, slot-s.start)
+			}
+		}
+		return fmt.Sprintf("?%d", slot)
+	}
+
+	out := make(map[string][]normalisedInstruction)
+	slot := 0
+	for _, ins := range p.Instructions {
+		n := normalisedInstruction{Instruction: ins}
+		switch {
+		case ins.Op == ebpf.OpLdImm64 && (ins.Src == ebpf.PseudoMapFD || ins.Src == ebpf.PseudoMapValue):
+			if idx := int(int32(ins.Imm64)); idx >= 0 && idx < len(c.Maps) {
+				n.Map = c.Maps[idx].Name
+			}
+			n.Imm = 0
+			n.Imm64 &^= 0xffffffff
+		case ins.Op == ebpf.OpLdImm64 && ins.Src == ebpf.PseudoFunc:
+			n.Target = locate(slot + 1 + int(ins.Imm))
+			n.Imm, n.Imm64 = 0, 0
+		case ins.Op == ebpf.OpCall && ins.Src == ebpf.CallPseudo:
+			n.Target = locate(slot + 1 + int(ins.Imm))
+			n.Imm = 0
+		}
+		for _, s := range spans {
+			if slot >= s.start && slot < s.end {
+				out[s.name] = append(out[s.name], n)
+			}
+		}
+		slot += ins.Slots()
+	}
+	if slot != at {
+		return nil, fmt.Errorf("%d slots, the functions have %d", slot, at)
+	}
+	return out, nil
 }

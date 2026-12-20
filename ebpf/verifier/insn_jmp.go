@@ -282,7 +282,7 @@ func (w *walker) exit(st *verifierState) (bool, error) {
 		if ret.isPtr() && !w.c.privileged {
 			return false, errf(KindReturn, "R0 leaks addr as return value")
 		}
-		return true, nil
+		return true, w.checkReturn(&ret)
 	}
 	if ret.Type == PtrToStack && ret.Frame == st.Cur {
 		return false, errf(KindMemAccess, "cannot return stack pointer to the caller")

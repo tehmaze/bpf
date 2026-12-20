@@ -1,0 +1,117 @@
+package verifier
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/progs"
+)
+
+// unsoundCase is a small program the kernel rejects (or accepts, when want
+// is empty) and the walk must judge the same way.
+type unsoundCase struct {
+	name   string
+	typ    progs.Type
+	attach progs.AttachType
+	kernel string
+	flags  uint32
+	prog   func(a *ebpf.Assembler)
+	want   string
+	kind   Kind
+}
+
+func kernelOf(t *testing.T, s string) bpf.KernelVersion {
+	t.Helper()
+	var v bpf.KernelVersion
+	var maj, min int
+	if _, err := fmt.Sscanf(s, "%d.%d", &maj, &min); err != nil {
+		t.Fatalf("bad kernel %q", s)
+	}
+	v.Major, v.Minor = uint16(maj), uint16(min)
+	return v
+}
+
+func runUnsound(t *testing.T, cases []unsoundCase) {
+	t.Helper()
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p := &Program{
+				Instructions: build(t, tc.prog), Type: tc.typ, AttachType: tc.attach,
+				Maps: testMaps(), GPL: true, Flags: tc.flags,
+			}
+			var opts []Option
+			if tc.kernel != "" {
+				opts = append(opts, WithKernel(kernelOf(t, tc.kernel)))
+			}
+			_, err := Verify(p, opts...)
+			if tc.want == "" {
+				if err != nil {
+					t.Fatalf("want accepted, got %v", err)
+				}
+				return
+			}
+			if err == nil {
+				t.Fatalf("accepted, want rejection %q", tc.want)
+			}
+			if !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("got %q, want it to contain %q", err, tc.want)
+			}
+			if e, ok := err.(*Error); ok && e.Kind != tc.kind {
+				t.Fatalf("kind %v, want %v", e.Kind, tc.kind)
+			}
+		})
+	}
+}
+
+func retConst(v int32) func(a *ebpf.Assembler) {
+	return func(a *ebpf.Assembler) { a.Emit(ebpf.Mov64Imm(r0, v), ebpf.Exit()) }
+}
+
+func TestReturnValueRange(t *testing.T) {
+	retCtx := func(a *ebpf.Assembler) { a.Emit(ebpf.Mov64Reg(r0, r1), ebpf.Exit()) }
+	retUnknown := func(a *ebpf.Assembler) {
+		a.Emit(ebpf.LdxW(r0, r10, -8), ebpf.Exit())
+	}
+	retMasked := func(mask int32) func(a *ebpf.Assembler) {
+		return func(a *ebpf.Assembler) {
+			a.Emit(ebpf.CallImm(hKtime), ebpf.And64Imm(r0, mask), ebpf.Exit())
+		}
+	}
+	ret := "At program exit the register R0"
+	runUnsound(t, []unsoundCase{
+		{name: "cgroup_sock returns 1", typ: progs.TypeCgroupSock, attach: progs.AttachCgroupInetSockCreate, prog: retConst(1)},
+		{name: "cgroup_sock returns 2", typ: progs.TypeCgroupSock, attach: progs.AttachCgroupInetSockCreate, prog: retConst(2),
+			want: ret + " has smin=2 smax=2 should have been in [0, 1]", kind: KindReturn},
+		{name: "cgroup_sock returns -1", typ: progs.TypeCgroupSock, prog: retConst(-1), want: ret, kind: KindReturn},
+		{name: "cgroup_sock returns the context", typ: progs.TypeCgroupSock, prog: retCtx,
+			want: ret + " is not a known value (ctx)", kind: KindReturn},
+		{name: "cgroup_sock returns an unknown value", typ: progs.TypeCgroupSock, prog: retUnknown, want: ret, kind: KindReturn},
+		{name: "cgroup_sock returns a masked value", typ: progs.TypeCgroupSock, prog: retMasked(1)},
+		{name: "cgroup_sock returns a value masked to 3", typ: progs.TypeCgroupSock, prog: retMasked(3), want: ret, kind: KindReturn},
+		{name: "cgroup_sock returns a value masked to 3 on 5.4", typ: progs.TypeCgroupSock, kernel: "5.4", prog: retMasked(3), want: ret, kind: KindReturn},
+		{name: "cgroup_skb ingress returns 2", typ: progs.TypeCgroupSKB, attach: progs.AttachCgroupInetIngress, prog: retConst(2), want: ret, kind: KindReturn},
+		{name: "cgroup_skb egress returns 3 on 6.1", typ: progs.TypeCgroupSKB, attach: progs.AttachCgroupInetEgress, kernel: "6.1", prog: retConst(3)},
+		{name: "cgroup_skb egress returns 4", typ: progs.TypeCgroupSKB, attach: progs.AttachCgroupInetEgress, prog: retConst(4), want: ret, kind: KindReturn},
+		{name: "cgroup_sysctl returns 2", typ: progs.TypeCgroupSysctl, prog: retConst(2), want: ret, kind: KindReturn},
+		{name: "cgroup_device returns 1", typ: progs.TypeCgroupDevice, prog: retConst(1)},
+		{name: "cgroup_sockopt returns 2", typ: progs.TypeCgroupSockopt, prog: retConst(2), want: ret, kind: KindReturn},
+		{name: "sk_lookup returns 2", typ: progs.TypeSKLookup, prog: retConst(2), want: ret, kind: KindReturn},
+		{name: "netfilter returns 2", typ: progs.TypeNetfilter, prog: retConst(2), want: ret, kind: KindReturn},
+		{name: "bind4 returns 3 on 6.1", typ: progs.TypeCgroupSockAddr, attach: progs.AttachCgroupInet4Bind, kernel: "6.1", prog: retConst(3)},
+		{name: "bind4 returns 3 on 5.10", typ: progs.TypeCgroupSockAddr, attach: progs.AttachCgroupInet4Bind, kernel: "5.10", prog: retConst(3),
+			want: ret, kind: KindReturn},
+		{name: "bind6 returns 4", typ: progs.TypeCgroupSockAddr, attach: progs.AttachCgroupInet6Bind, prog: retConst(4),
+			want: ret + " has smin=4 smax=4 should have been in [0, 3]", kind: KindReturn},
+		{name: "connect4 returns 2", typ: progs.TypeCgroupSockAddr, attach: progs.AttachCgroupInet4Connect, prog: retConst(2), want: ret, kind: KindReturn},
+		{name: "sendmsg6 returns 0", typ: progs.TypeCgroupSockAddr, attach: progs.AttachCgroupUDP6Sendmsg, prog: retConst(0)},
+		{name: "recvmsg4 returns 0", typ: progs.TypeCgroupSockAddr, attach: progs.AttachCgroupUDP4Recvmsg, prog: retConst(0),
+			want: ret + " has smin=0 smax=0 should have been in [1, 1]", kind: KindReturn},
+		{name: "recvmsg4 returns 1", typ: progs.TypeCgroupSockAddr, attach: progs.AttachCgroupUDP4Recvmsg, prog: retConst(1)},
+		{name: "getpeername6 returns 0", typ: progs.TypeCgroupSockAddr, attach: progs.AttachCgroupInet6Getpeername, prog: retConst(0), want: ret, kind: KindReturn},
+		{name: "getsockname4 returns 1", typ: progs.TypeCgroupSockAddr, attach: progs.AttachCgroupInet4Getsockname, prog: retConst(1)},
+		{name: "socket filter may return anything", typ: progs.TypeSocketFilter, prog: retConst(1234)},
+	})
+}

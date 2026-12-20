@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"unsafe"
@@ -45,8 +46,32 @@ const (
 	npSKBMark     = 8
 	npSKBPriority = 32
 	npSKBCtxIn    = 36 // bytes of ctx_in: up to the end of priority
-	npSKBCtxOut   = 256
 )
+
+// npCtxSize returns sizeof(struct __sk_buff) as the running kernel defines it,
+// or 0 when its test run does not take a ctx_in. The kernel refuses (EINVAL) a
+// ctx_size_out above that size and answers ENOSPC to one below it, so the size
+// is found with a program that does nothing, trying ctx_size_out upwards: the
+// first size the run accepts is the kernel's. Probing with the real program
+// would run it once per try.
+var npCtxSize = sync.OnceValue(func() int {
+	p, _, err := LoadProgram(ProgramSpec{Type: progs.TypeSchedCLS, Name: "ctxsize",
+		Instructions: []ebpf.Instruction{ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit()}}, WithLogLevel(0))
+	if err != nil || p == nil {
+		return 0
+	}
+	defer func() { _ = p.Close() }()
+	frame := make([]byte, 64)
+	for size := npSKBCtxIn; size <= 512; size += 4 {
+		in := make([]byte, npSKBCtxIn)
+		binary.NativeEndian.PutUint32(in[npSKBMark:], npMarkIn)
+		binary.NativeEndian.PutUint32(in[npSKBPriority:], npPriorityIn)
+		if _, err := npTestRun(p, frame, in, size); err == nil {
+			return size
+		}
+	}
+	return 0
+})
 
 // npProgram is one program of the netprog fixtures.
 type npProgram struct {
@@ -155,8 +180,21 @@ func npCompare(t *testing.T, k bpf.KernelVersion, np npProgram, c npCapture) {
 	}
 
 	ncpu := possibleCPUs(t)
-	useCtx := np.typ == progs.TypeSchedCLS
-	reported := 0
+	ctxSize := 0
+	if np.typ == progs.TypeSchedCLS {
+		if ctxSize = npCtxSize(); ctxSize == 0 {
+			t.Logf("kernel %v: no ctx_in for %v test runs, mark and priority are not compared", k, np.typ)
+		}
+	}
+	useCtx := ctxSize > 0
+	reported, compared := 0, 0
+	var skipped []string
+	defer func() {
+		t.Logf("kernel %v %s/%s: %d frames compared, %d refused by the kernel's test run %v", k, np.name, c.name, compared, len(skipped), skipped)
+		if compared == 0 {
+			t.Skipf("the kernel's test run refused every frame")
+		}
+	}()
 	for i, frame := range c.frames[:min(len(c.frames), npMaxFrames)] {
 		var ctxIn []byte
 		if useCtx {
@@ -164,21 +202,16 @@ func npCompare(t *testing.T, k bpf.KernelVersion, np npProgram, c npCapture) {
 			binary.NativeEndian.PutUint32(ctxIn[npSKBMark:], npMarkIn)
 			binary.NativeEndian.PutUint32(ctxIn[npSKBPriority:], npPriorityIn)
 		}
-		kr, err := npTestRun(kp, frame, ctxIn)
-		if err != nil && useCtx {
-			// A kernel without the context fields of the test run refuses
-			// a non-zero ctx_in. Go on without it: the interpreter then
-			// starts with mark and priority 0 too.
-			t.Logf("kernel %v: no ctx_in for %v test runs (%v), mark and priority are not compared", k, np.typ, err)
-			useCtx, ctxIn = false, nil
-			kr, err = npTestRun(kp, frame, nil)
-		}
+		kr, err := npTestRun(kp, frame, ctxIn, ctxSize)
 		if err != nil {
-			if len(frame) < 14 {
-				continue // the kernel needs a whole Ethernet header
-			}
-			t.Skipf("kernel %v cannot test-run %v programs here: %v", k, np.typ, err)
+			// The kernel's test run refuses some frames (shorter than an
+			// Ethernet header, or ones it cannot build an skb from). The
+			// program did not run, so neither side's maps change: skip the
+			// frame, say which, and go on.
+			skipped = append(skipped, fmt.Sprintf("#%d(%d bytes: %v)", i+1, len(frame), err))
+			continue
 		}
+		compared++
 		kRet := uint64(kr.retval)
 		if retvalMap >= 0 {
 			m := &kmap{fd: kp.maps[retvalMap], keySize: 4, valueSize: 8}
@@ -296,7 +329,7 @@ type npResult struct {
 
 // npTestRun runs kp once on data, with ctxIn as ctx_in when it is not nil,
 // and returns the return value, data_out and ctx_out.
-func npTestRun(kp *Program, data, ctxIn []byte) (npResult, error) {
+func npTestRun(kp *Program, data, ctxIn []byte, ctxOutSize int) (npResult, error) {
 	out := make([]byte, 8192)
 	attr := bpfTestRunAttr{
 		ProgFD: uint32(kp.fd), Repeat: 1,
@@ -305,7 +338,7 @@ func npTestRun(kp *Program, data, ctxIn []byte) (npResult, error) {
 	}
 	var ctxOut []byte
 	if ctxIn != nil {
-		ctxOut = make([]byte, npSKBCtxOut)
+		ctxOut = make([]byte, ctxOutSize)
 		attr.CtxSizeIn, attr.CtxIn = uint32(len(ctxIn)), ptr(ctxIn)
 		attr.CtxSizeOut, attr.CtxOut = uint32(len(ctxOut)), ptr(ctxOut)
 	}

@@ -44,15 +44,27 @@ SEC("xdp") int xdp_tail_shrink(struct xdp_md *ctx)
 
 SEC("xdp") int xdp_tail_grow(struct xdp_md *ctx)
 {
-	long rc = bpf_xdp_adjust_tail(ctx, 48);
+	u32 old_len = length(ctx) & 0xfff;
+	long rc;
+
+	/* Make clang compute the length now. Left alone it keeps data_end
+	 * and data in registers across the call and subtracts them after
+	 * it, and the verifier refuses arithmetic on the stale data_end. */
+	asm volatile("" : "+r"(old_len));
+	rc = bpf_xdp_adjust_tail(ctx, 48);
 
 	rec(0, rc);
 	rec(1, length(ctx));
 	if (rc == 0) {
+		/* Every packet pointer loaded before the call is invalid.
+		 * Without the barrier clang reuses the data pointer it loaded
+		 * before the call, which the verifier then refuses. Load data
+		 * and data_end again and find the new bytes from data:
+		 * arithmetic on data_end is not allowed. */
+		asm volatile("" ::: "memory");
+		void *data = (void *)(long)ctx->data;
 		void *end = (void *)(long)ctx->data_end;
-		/* The pointers loaded before the call are stale: take the
-		 * start of the new bytes from the new end. */
-		u8 *p = end - 48;
+		u8 *p = data + old_len;
 
 		if ((void *)(p + 48) <= end)
 			__builtin_memset(p, 0xa5, 48);

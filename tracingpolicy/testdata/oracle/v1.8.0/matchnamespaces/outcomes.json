@@ -21,13 +21,15 @@
       "info",
       "--log-format",
       "text",
-      "--disable-kprobe-multi"
+      "--disable-kprobe-multi",
+      "--enable-process-cred",
+      "--enable-process-ns"
     ],
     "pid": 66,
-    "started": "2026-12-20T15:08:42.854156244Z",
-    "ready": "2026-12-20T15:10:18.381054625Z",
-    "start_seconds": 95.526893381,
-    "stopped": "2026-12-20T15:10:21.716967509Z",
+    "started": "2026-12-20T15:49:49.992522044Z",
+    "ready": "2026-12-20T15:50:22.006587044Z",
+    "start_seconds": 32.014061,
+    "stopped": "2026-12-20T15:50:25.335452044Z",
     "exit_code": 0
   },
   "steps": [
@@ -39,8 +41,8 @@
         "/tmp/ns-a"
       ],
       "pid": 77,
-      "start": "2026-12-20T15:10:18.890799663Z",
-      "end": "2026-12-20T15:10:19.00930337Z",
+      "start": "2026-12-20T15:50:22.529028044Z",
+      "end": "2026-12-20T15:50:22.640117044Z",
       "exit_code": 0,
       "stdout": "{\"op\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
       "result": {
@@ -68,8 +70,8 @@
         "/tmp/ns-b"
       ],
       "pid": 81,
-      "start": "2026-12-20T15:10:19.315103193Z",
-      "end": "2026-12-20T15:10:19.339071335Z",
+      "start": "2026-12-20T15:50:22.951208044Z",
+      "end": "2026-12-20T15:50:22.982198044Z",
       "exit_code": 0,
       "stdout": "{\"op\":\"unshare\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unshare\",\"ret\":0,\"errno\":0},{\"name\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
       "result": {
@@ -102,8 +104,8 @@
         "/tmp/ns-c"
       ],
       "pid": 86,
-      "start": "2026-12-20T15:10:19.641327137Z",
-      "end": "2026-12-20T15:10:19.6686133Z",
+      "start": "2026-12-20T15:50:23.284298044Z",
+      "end": "2026-12-20T15:50:23.332355044Z",
       "exit_code": 0,
       "stdout": "{\"op\":\"unshare\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unshare\",\"ret\":0,\"errno\":0},{\"name\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
       "result": {
@@ -135,9 +137,9 @@
         "unlink",
         "/tmp/ns-d"
       ],
-      "pid": 91,
-      "start": "2026-12-20T15:10:19.97241011Z",
-      "end": "2026-12-20T15:10:19.999752273Z",
+      "pid": 92,
+      "start": "2026-12-20T15:50:23.643657044Z",
+      "end": "2026-12-20T15:50:23.667779044Z",
       "exit_code": 0,
       "stdout": "{\"op\":\"unshare\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unshare\",\"ret\":0,\"errno\":0},{\"name\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
       "result": {

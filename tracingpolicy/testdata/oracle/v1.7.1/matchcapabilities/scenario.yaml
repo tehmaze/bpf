@@ -3,7 +3,7 @@ description: >
   The same unlink as root (all capabilities) and as uid 1000 (none after the
   exec).
 # Several hooks on one function need the single-kprobe interface.
-agent_args: [--disable-kprobe-multi]
+agent_args: [--disable-kprobe-multi, --enable-process-cred, --enable-process-ns]
 steps:
   - name: unlink-root
     args: [unlink, /tmp/cap-a]

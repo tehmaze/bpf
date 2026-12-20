@@ -3,7 +3,7 @@ description: >
   An unlink in the host namespaces and unlinks after unshare of the uts, net
   and mnt namespaces (root may unshare).
 # Several hooks on one function need the single-kprobe interface.
-agent_args: [--disable-kprobe-multi]
+agent_args: [--disable-kprobe-multi, --enable-process-cred, --enable-process-ns]
 steps:
   - name: unlink-host-namespaces
     args: [unlink, /tmp/ns-a]

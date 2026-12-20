@@ -21,13 +21,15 @@
       "info",
       "--log-format",
       "text",
-      "--disable-kprobe-multi"
+      "--disable-kprobe-multi",
+      "--enable-process-cred",
+      "--enable-process-ns"
     ],
-    "pid": 67,
-    "started": "2026-12-20T15:08:06.681964498Z",
-    "ready": "2026-12-20T15:08:32.296890926Z",
-    "start_seconds": 25.614917428,
-    "stopped": "2026-12-20T15:08:35.544847024Z",
+    "pid": 64,
+    "started": "2026-12-20T15:48:14.897453965Z",
+    "ready": "2026-12-20T15:49:27.885055878Z",
+    "start_seconds": 72.987597913,
+    "stopped": "2026-12-20T15:49:32.89470603Z",
     "exit_code": 0
   },
   "steps": [
@@ -38,9 +40,9 @@
         "unlink",
         "/tmp/cap-a"
       ],
-      "pid": 78,
-      "start": "2026-12-20T15:08:32.826856432Z",
-      "end": "2026-12-20T15:08:33.05556465Z",
+      "pid": 76,
+      "start": "2026-12-20T15:49:28.416085954Z",
+      "end": "2026-12-20T15:49:29.23791262Z",
       "exit_code": 0,
       "stdout": "{\"op\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
       "result": {
@@ -65,9 +67,9 @@
         "unlink",
         "/tmp/cap-b"
       ],
-      "pid": 82,
-      "start": "2026-12-20T15:08:33.370841951Z",
-      "end": "2026-12-20T15:08:33.411157989Z",
+      "pid": 80,
+      "start": "2026-12-20T15:49:29.638259431Z",
+      "end": "2026-12-20T15:49:29.718536594Z",
       "exit_code": 0,
       "stdout": "{\"op\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
       "result": {
@@ -92,9 +94,9 @@
         "unlink",
         "/tmp/cap-c"
       ],
-      "pid": 86,
-      "start": "2026-12-20T15:08:33.719400283Z",
-      "end": "2026-12-20T15:08:33.827337386Z",
+      "pid": 84,
+      "start": "2026-12-20T15:49:30.021183207Z",
+      "end": "2026-12-20T15:49:30.390744956Z",
       "exit_code": 0,
       "stdout": "{\"op\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
       "result": {

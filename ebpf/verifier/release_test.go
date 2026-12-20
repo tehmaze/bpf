@@ -97,3 +97,23 @@ func TestReleaseNullCheckByRegister(t *testing.T) {
 		{name: "7.1 accepts a zero register", typ: progs.TypeSocketFilter, kernel: "7.1", prog: prog},
 	})
 }
+
+func TestReleaseLoopDetection(t *testing.T) {
+	// The counter lives on the stack and stays within the range it had when
+	// the loop was entered. Older kernels take that for a loop that never
+	// ends.
+	prog := func(a *ebpf.Assembler) {
+		a.Emit(ebpf.CallImm(hKtime), ebpf.And64Imm(r0, 0xff), ebpf.StxDW(r10, r0, -8), ebpf.Mov64Imm(r0, 0))
+		a.Label("loop")
+		a.Emit(ebpf.LdxDW(r0, r10, -8))
+		a.Jump(ebpf.JgtImm(r0, 10, 0), "out")
+		a.Emit(ebpf.Add64Imm(r0, 1), ebpf.StxDW(r10, r0, -8), ebpf.Mov64Imm(r0, 0))
+		a.Jump(ebpf.JA(0), "loop")
+		a.Label("out")
+		a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}
+	runUnsound(t, []unsoundCase{
+		{name: "6.6 sees a loop", typ: progs.TypeXDP, kernel: "6.6", prog: prog, want: "infinite loop detected", kind: KindLoop},
+		{name: "6.12 follows the counter", typ: progs.TypeXDP, kernel: "6.12", prog: prog},
+	})
+}

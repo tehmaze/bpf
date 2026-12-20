@@ -87,6 +87,10 @@ type release struct {
 	// nullByReg: a register that holds zero works as the null operand of a
 	// null check, not only the immediate 0 (Linux 7.1 on).
 	nullByReg bool
+
+	// exactLoops: the infinite loop check compares states exactly (Linux
+	// 6.12 on). Older kernels compare by range.
+	exactLoops bool
 }
 
 // quirks returns the scalar-package view of the release.
@@ -100,5 +104,6 @@ func releaseFor(c *config) release {
 		excludeEnds: c.since(6, 12),
 		endBounds:   c.since(6, 18),
 		nullByReg:   c.since(7, 1),
+		exactLoops:  c.since(6, 12),
 	}
 }

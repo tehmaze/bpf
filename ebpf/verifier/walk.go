@@ -246,11 +246,7 @@ func (w *walker) prune(cur *branch, pc int) (bool, error) {
 	snap := w.snapshot(st, pc)
 	fp := w.fingerprint(snap)
 	for _, s := range list {
-		if s.live == 0 || s.fp != fp || s.st.MayGotoDepth != snap.MayGotoDepth {
-			continue
-		}
-		w.compares++
-		if identical(s.st, snap) {
+		if s.live > 0 && s.st.MayGotoDepth == snap.MayGotoDepth && w.sameLoopState(s, snap, fp) {
 			return false, &Error{Insn: pc, Msg: fmt.Sprintf("infinite loop detected at insn %d", pc), Kind: KindLoop}
 		}
 	}
@@ -261,6 +257,22 @@ func (w *walker) prune(cur *branch, pc int) (bool, error) {
 		cur.anc = s
 	}
 	return false, nil
+}
+
+// sameLoopState reports whether the state s that is still being explored at
+// this instruction shows that the path came around to where it was. Linux
+// 6.12 on compares exactly; older kernels take any state that lies within the
+// earlier one, which stops some loops that do terminate.
+func (w *walker) sameLoopState(s *stored, snap *verifierState, fp uint64) bool {
+	if w.c.rel.exactLoops {
+		if s.fp != fp {
+			return false
+		}
+		w.compares++
+		return identical(s.st, snap)
+	}
+	w.compares++
+	return s.st.covers(snap)
 }
 
 // snapshot copies st for the pruning cache and clears the registers that no

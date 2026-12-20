@@ -2,6 +2,8 @@ package tracingpolicy
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -410,6 +412,21 @@ func compileSockCmp(typ string, op Operator, values []string, adjust func(*sockP
 	}, nil
 }
 
+// autoCompileTypes are autoTypes and then every other numeric type name, as
+// the export names the type of a tracepoint argument by its field, such as
+// "long" for an int64 and "ulong" for a uint64, and autoType takes that name.
+func autoCompileTypes() []string {
+	types := slices.Clone(autoTypes)
+
+	for _, t := range slices.Sorted(maps.Keys(numKinds)) {
+		if !slices.Contains(types, t) {
+			types = append(types, t)
+		}
+	}
+
+	return types
+}
+
 // compileAutoCmp compiles a filter on an argument without a type for each
 // type it can compile for, and picks one from the event.
 func compileAutoCmp(p *Policy, f ArgFilter, values []string) (cmp, error) {
@@ -417,7 +434,7 @@ func compileAutoCmp(p *Policy, f ArgFilter, values []string) (cmp, error) {
 
 	var firstErr error
 
-	for _, t := range autoTypes {
+	for _, t := range autoCompileTypes() {
 		fn, err := compileCmp(p, t, f, values)
 		if err != nil {
 			if firstErr == nil {

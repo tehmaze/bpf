@@ -77,7 +77,9 @@ var numKinds = map[string]numKind{
 // numRange is an inclusive range of raw values.
 type numRange struct{ lo, hi uint64 }
 
-// sysEntry is a system call named by a list: abi is "" for any ABI.
+// sysEntry is a system call named by a list: abi is "" for a name without
+// ABI, which Tetragon resolves to the default ABI of the host (x64 or arm64),
+// never to the 32-bit ones.
 type sysEntry struct{ abi, name string }
 
 // numPlan is a compiled numeric filter.
@@ -292,12 +294,25 @@ func (np *numPlan) find(x uint64, o obsNum) int {
 	}
 
 	for i, e := range np.sys {
-		if e.name == name && (e.abi == "" || e.abi == o.abi) {
+		if e.name == name && e.matchesABI(o.abi) {
 			return len(np.ranges) + i
 		}
 	}
 
 	return -1
+}
+
+// matchesABI reports whether a call of ABI abi is the one the entry names. An
+// entry without ABI names the default ABI of the host, so it matches the
+// 64-bit ABIs and not i386 or arm32 (SyscallVal.ID in Tetragon takes the
+// identifier from the default table and sets bit 31 only for an explicit
+// 32-bit ABI).
+func (e sysEntry) matchesABI(abi string) bool {
+	if e.abi == "" {
+		return abi == "x64" || abi == "arm64"
+	}
+
+	return e.abi == abi
 }
 
 // syscallArches maps the ABI names of Tetragon's syscall_id to tables.
@@ -364,6 +379,12 @@ func numObserved(k numKind, t string, v *Value) (obsNum, string, bool) {
 			o.abi = v.Str
 		} else if k.syscall && v.Uint&abiBit != 0 {
 			o.abi = "i386"
+		}
+
+		// The programs compare the identifier with bit 31 set for the
+		// 32-bit ABIs, which the export of the id leaves out.
+		if k.syscall && (o.abi == "i386" || o.abi == "arm32") {
+			o.raw |= abiBit
 		}
 
 		return o, fmtNum(k, v.Uint), true

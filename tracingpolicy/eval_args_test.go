@@ -251,6 +251,93 @@ func TestSyscall64(t *testing.T) {
 	}
 }
 
+func sysID(id uint64, abi string) Value {
+	return Value{Kind: ValueUint, Type: "syscall_id", Uint: id, Str: abi}
+}
+
+// A name without ABI in a list is a system call of the default ABI of the
+// host, so a call of a 32-bit ABI does not match it even when the number
+// is the same call by name; the export of the id has no bit 31 and the
+// numeric filters see it set.
+func TestSyscall64ABI(t *testing.T) {
+	listed := func(values ...string) *Policy {
+		p := policyOf("kill", tracepoint("raw_syscalls", "sys_enter",
+			[]Arg{arg(4, "syscall64")},
+			&Selector{MatchArgs: []ArgFilter{af(4, OpInMap, "list:l")}}))
+		p.Spec.Lists = []*List{{Name: "l", Type: "syscalls", Values: values}}
+
+		return p
+	}
+	numeric := func(op Operator, values ...string) *Policy {
+		return policyOf("kill", tracepoint("raw_syscalls", "sys_enter",
+			[]Arg{arg(4, "syscall64")},
+			&Selector{MatchArgs: []ArgFilter{af(4, op, values...)}}))
+	}
+
+	tests := []struct {
+		name string
+		pol  *Policy
+		obs  Value
+		want bool
+	}{
+		{"bare name, x64 call", listed("sys_dup", "sys_dup2"), sysID(33, "x64"), true},
+		{"bare name, arm64 call", listed("sys_dup"), sysID(23, "arm64"), true},
+		{"bare name, i386 call of the same name", listed("sys_dup", "sys_dup2"), sysID(63, "i386"), false},
+		{"bare name, arm32 call of the same name", listed("sys_dup"), sysID(41, "arm32"), false},
+		{"i386 entry, i386 call", listed("i386/sys_dup2"), sysID(63, "i386"), true},
+		{"i386 entry, x64 call", listed("i386/sys_dup2"), sysID(33, "x64"), false},
+		{"ia32 prefix, i386 call", listed("__ia32_sys_dup2"), sysID(63, "i386"), true},
+		{"x64 entry, i386 call", listed("x64/sys_dup2"), sysID(63, "i386"), false},
+		{"equal with bit 31, i386 call", numeric(OpEqual, "2147483711"), sysID(63, "i386"), true},
+		{"equal without bit 31, i386 call", numeric(OpEqual, "63"), sysID(63, "i386"), false},
+		{"equal, x64 call", numeric(OpEqual, "63"), sysID(63, "x64"), true},
+		{"greater than 2^31, i386 call", numeric(OpGreaterThan, "2147483648"), sysID(63, "i386"), true},
+		{"greater than 2^31, x64 call", numeric(OpGreaterThan, "2147483648"), sysID(63, "x64"), false},
+		{"inmap number with bit 31, i386 call", numeric(OpInMap, "2147483711"), sysID(63, "i386"), true},
+		{"inmap number without bit 31, i386 call", numeric(OpInMap, "63"), sysID(63, "i386"), false},
+		{"bit 31 already in the id", numeric(OpEqual, "2147483711"), sysID(63|abiBit, "i386"), true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			v := evaluate(t, tt.pol, tev("raw_syscalls", "sys_enter", tt.obs))
+			if got := v.Selector == 0; got != tt.want {
+				t.Errorf("matched = %v, want %v\n%s", got, tt.want, explainString(v))
+			}
+		})
+	}
+}
+
+// The export names an untyped 64-bit argument by its field: long for a
+// signed and ulong for an unsigned one.
+func TestAutoTypedTracepointArgsByName(t *testing.T) {
+	tests := []struct {
+		name string
+		op   Operator
+		vals []string
+		obs  Value
+		want bool
+	}{
+		{"long equal", OpEqual, []string{"-5"}, Value{Kind: ValueInt, Type: "long", Int: -5}, true},
+		{"long miss", OpEqual, []string{"5"}, Value{Kind: ValueInt, Type: "long", Int: -5}, false},
+		{"long signed less", OpLessThan, []string{"0"}, Value{Kind: ValueInt, Type: "long", Int: -5}, true},
+		{"ulong greater", OpGreaterThan, []string{"5"}, Value{Kind: ValueUint, Type: "ulong", Uint: 1 << 63}, true},
+		{"ulong equal", OpEqual, []string{"9"}, Value{Kind: ValueUint, Type: "ulong", Uint: 9}, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := policyOf("p", tracepoint("sched", "sched_process_exec",
+				[]Arg{{Index: 0}}, &Selector{MatchArgs: []ArgFilter{af(0, tt.op, tt.vals...)}}))
+
+			v := evaluate(t, p, tev("sched", "sched_process_exec", tt.obs))
+			if got := v.Selector == 0; got != tt.want {
+				t.Errorf("matched = %v, want %v\n%s", got, tt.want, explainString(v))
+			}
+		})
+	}
+}
+
 func TestAutoTypedTracepointArgs(t *testing.T) {
 	p := policyOf("p", tracepoint("sched", "sched_process_exec",
 		[]Arg{{Index: 0}}, &Selector{MatchArgs: []ArgFilter{af(0, OpEqual, "5")}}))

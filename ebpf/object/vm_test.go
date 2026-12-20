@@ -156,7 +156,12 @@ func TestNewVMErrors(t *testing.T) {
 	if _, err := c.NewVM("nonexistent"); err == nil {
 		t.Error("missing program: want an error")
 	}
-	for _, name := range []string{"core_user", "kfunc_user", "ksym_user", "kconfig_user", "jt_bad"} {
+	for _, name := range []string{"kfunc_user", "ksym_user"} {
+		if _, err := c.NewVM(name); !errors.Is(err, ErrUnboundExtern) {
+			t.Errorf("%s: err = %v, want ErrUnboundExtern", name, err)
+		}
+	}
+	for _, name := range []string{"core_user", "kconfig_user", "jt_bad"} {
 		_, err := c.NewVM(name)
 		if err == nil {
 			t.Errorf("%s: want an error", name)
@@ -191,12 +196,12 @@ func TestNewVMErrors(t *testing.T) {
 	}
 }
 
-// TestKernelErrors checks that the kfunc, ksym and kconfig fixtures report
-// their reasons and that the other programs of the object load.
+// TestKernelErrors checks that the CO-RE and kconfig fixtures report their
+// reasons and that the other programs of the object load.
 func TestKernelErrors(t *testing.T) {
 	c := mustLoad(t, "errors", "bpfel")
 	for name, want := range map[string]error{
-		"kfunc_user": ErrKfunc, "ksym_user": ErrKsym, "kconfig_user": ErrKconfig, "core_user": ErrCORE,
+		"kconfig_user": ErrKconfig, "core_user": ErrCORE,
 	} {
 		p := c.Program(name)
 		if p == nil || !errors.Is(p.Err, want) || p.Instructions != nil {

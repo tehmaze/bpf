@@ -62,6 +62,9 @@ func (c *Collection) slotVM(name string, ms []maps.Map, opts []ebpf.Option) (*eb
 		}
 		return nil, fmt.Errorf("no program %q", name)
 	}
+	if err := c.unbound(p); err != nil {
+		return nil, err
+	}
 	return ebpf.New(p.Instructions, append([]ebpf.Option{ebpf.WithMaps(ms...)}, opts...)...)
 }
 

@@ -87,6 +87,10 @@ type prep struct {
 	// section, and slots the length of its body in slots.
 	secSlot, slots int
 
+	// externs are the kfunc calls and ksym loads of the function, by
+	// instruction index.
+	externs map[int]externRef
+
 	// relocd are the instructions a relocation record applies to.
 	relocd map[int]bool
 
@@ -94,6 +98,15 @@ type prep struct {
 
 	// unknown is set for a program whose section name gives no type.
 	unknown bool
+}
+
+// externRef is a reference to a kfunc or ksym before it has an index in
+// [Collection.Externs].
+type externRef struct {
+	name string
+	kind ExternKind
+	typ  uint32
+	weak bool
 }
 
 // jtRef is a load of a jump table: the table's offset in .jumptables and its
@@ -117,6 +130,13 @@ type loader struct {
 	kconfig  map[string]bool
 	byKey    map[key]*prep
 
+	// ksyms are the FUNC and VAR types of the .ksyms section of the BTF, by
+	// name.
+	ksyms map[string]*btf.Type
+
+	// externIdx maps a kfunc or ksym to its index in Collection.Externs.
+	externIdx map[externKey]int
+
 	// dataMap maps a global data section index to its map index.
 	dataMap map[int]int
 
@@ -134,6 +154,12 @@ type loader struct {
 	// coreCache holds the fixups of CO-RE relocations already resolved
 	// against the target BTF.
 	coreCache map[coreKey]coreResult
+}
+
+// externKey identifies an extern by kind and name.
+type externKey struct {
+	kind ExternKind
+	name string
 }
 
 // jtKey identifies the jump table map of a table in a linked program.
@@ -157,6 +183,7 @@ func load(f *elf.File, cfg *config) (*Collection, error) {
 		f: f, cfg: cfg, order: f.ByteOrder, syms: syms,
 		coll:     &Collection{ByteOrder: f.ByteOrder},
 		mapIndex: map[int]int{}, kconfig: map[string]bool{}, byKey: map[key]*prep{},
+		ksyms: map[string]*btf.Type{}, externIdx: map[externKey]int{},
 		dataMap: map[int]int{}, jtSec: -1, valuesOff: map[int]uint32{}, jtMaps: map[jtKey]int{},
 	}
 	if err := l.readMeta(); err != nil {
@@ -251,6 +278,13 @@ func (l *loader) readBTF() error {
 		for _, si := range ks.Secs {
 			if v := l.coll.BTF.Type(si.Type); v != nil && v.Kind == btf.KindVar {
 				l.kconfig[v.Name] = true
+			}
+		}
+	}
+	if ks := l.coll.BTF.Datasec(".ksyms"); ks != nil {
+		for _, si := range ks.Secs {
+			if t := l.coll.BTF.Type(si.Type); t != nil && (t.Kind == btf.KindVar || t.Kind == btf.KindFunc) {
+				l.ksyms[t.Name] = t
 			}
 		}
 	}

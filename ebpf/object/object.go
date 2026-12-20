@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/btf"
@@ -23,11 +24,21 @@ var (
 	// instruction is poisoned.
 	ErrCORE = errors.New("object: CO-RE relocation")
 
-	// ErrKfunc marks a call to a kernel function (kfunc).
+	// ErrKfunc marks a call to a kernel function (kfunc) that cannot be
+	// expressed as an [Extern]. A normal kfunc call is not an error: it is
+	// recorded in [Collection.Externs].
 	ErrKfunc = errors.New("object: kfunc call")
 
-	// ErrKsym marks a reference to a kernel symbol (a __ksym extern).
+	// ErrKsym marks a reference to a kernel symbol (a __ksym extern) that
+	// cannot be expressed as an [Extern], such as a load with an addend. A
+	// normal ksym reference is not an error: it is recorded in
+	// [Collection.Externs].
 	ErrKsym = errors.New("object: ksym reference")
+
+	// ErrUnboundExtern is returned by [Collection.NewVM] for a program that
+	// refers to kfuncs or ksyms, which the interpreter has no way to bind
+	// yet. The error names them.
+	ErrUnboundExtern = errors.New("object: unbound kfunc or ksym")
 
 	// ErrKconfig marks a reference to a .kconfig extern.
 	ErrKconfig = errors.New("object: kconfig extern")
@@ -273,8 +284,10 @@ func (c *Collection) NewMaps() ([]maps.Map, error) {
 // name, with the maps prepended to opts. A program with poisoned CO-RE
 // relocations also gets the default helpers plus [PoisonHelper], which fails
 // the run with the reason of the relocations; an [ebpf.WithHelpers] in opts
-// replaces that set, and the interpreter then refuses the program. It fails if the program does not
-// exist or cannot run, or if a map it uses cannot be created; problems with
+// replaces that set, and the interpreter then refuses the program. It fails
+// with [ErrUnboundExtern] for a program that refers to kfuncs or ksyms, which
+// the interpreter cannot bind yet. It fails if the program does not exist or
+// cannot run, or if a map it uses cannot be created; problems with
 // maps it does not use are ignored.
 func (c *Collection) NewVM(name string, opts ...ebpf.Option) (*ebpf.VM, error) {
 	p := c.Program(name)
@@ -283,6 +296,9 @@ func (c *Collection) NewVM(name string, opts ...ebpf.Option) (*ebpf.VM, error) {
 	}
 	if p.Instructions == nil {
 		return nil, fmt.Errorf("object: program %q cannot run: %w", name, p.Err)
+	}
+	if err := c.unbound(p); err != nil {
+		return nil, err
 	}
 	ms, mapsErr := c.newMaps(opts)
 	for _, mi := range p.Maps {
@@ -295,6 +311,22 @@ func (c *Collection) NewVM(name string, opts ...ebpf.Option) (*ebpf.VM, error) {
 		pre = append(pre, ebpf.WithHelpers(poisonHelpers(p.Name, poison)))
 	}
 	return ebpf.New(p.Instructions, append(pre, opts...)...)
+}
+
+// unbound returns an [ErrUnboundExtern] error naming the externs of p, or
+// nil when it has none. Until package ebpf can bind them, a program with
+// externs cannot run: a kfunc call is rejected by [ebpf.New] and an untyped
+// ksym load would be taken for a constant.
+func (c *Collection) unbound(p *Program) error {
+	if len(p.Externs) == 0 {
+		return nil
+	}
+	names := make([]string, len(p.Externs))
+	for i, xi := range p.Externs {
+		x := c.Externs[xi]
+		names[i] = x.Kind.String() + " " + x.Name
+	}
+	return fmt.Errorf("object: program %q: %w: %s", p.Name, ErrUnboundExtern, strings.Join(names, ", "))
 }
 
 // poisoned returns the CO-RE fixups of p that have no match in the target.

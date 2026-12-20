@@ -63,6 +63,8 @@ type ExternSite struct {
 	// Program is the name of the program in [Collection.Programs].
 	Program string
 
-	// Insn is the instruction slot in that program's Instructions.
+	// Insn is the instruction slot in that program's Instructions, counted
+	// as in [Program.FuncInfo]: an LD_IMM64 takes two slots, and Insn is its
+	// first.
 	Insn int
 }

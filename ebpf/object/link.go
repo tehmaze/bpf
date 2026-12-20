@@ -82,9 +82,28 @@ func (l *loader) link(root *prep) error {
 		return nil
 	}
 
+	used := map[int]bool{}
 	for n, r := range refs {
 		if k, ok := r.p.calls[r.i]; ok {
 			out[n].Imm = int32(start[l.byKey[k]] - slotOf[n] - 1)
+			if out[n].Op == ebpf.OpLdImm64 {
+				out[n].Imm64 = uint64(uint32(out[n].Imm))
+			}
+		}
+		if ref, ok := r.p.externs[r.i]; ok {
+			xi := l.extern(ref)
+			ex := l.coll.Externs[xi]
+			ex.Sites = append(ex.Sites, ExternSite{Program: root.name, Insn: slotOf[n]})
+			used[xi] = true
+			out[n].Imm = int32(xi)
+			switch {
+			case ref.kind == ExternKfunc:
+				out[n].Src = ebpf.CallKfunc
+			case ref.typ != 0:
+				out[n].Src = ebpf.PseudoBTFID
+			default:
+				out[n].Src = 0
+			}
 			if out[n].Op == ebpf.OpLdImm64 {
 				out[n].Imm64 = uint64(uint32(out[n].Imm))
 			}
@@ -104,6 +123,10 @@ func (l *loader) link(root *prep) error {
 		prog.Maps = append(prog.Maps, m)
 	}
 	sort.Ints(prog.Maps)
+	for xi := range used {
+		prog.Externs = append(prog.Externs, xi)
+	}
+	sort.Ints(prog.Externs)
 	prog.core = core
 	if len(core) > 0 && l.cfg.target != nil {
 		patched, applied, err := l.applyCORE(root, out, slotOf, core)
@@ -120,6 +143,24 @@ func (l *loader) link(root *prep) error {
 	}
 	prog.Instructions = out
 	return nil
+}
+
+// extern returns the index in Collection.Externs of the kfunc or ksym ref,
+// adding it on first reference. A later reference that disagrees on the type
+// or weakness keeps the first declaration, except that a strong declaration
+// wins over a weak one.
+func (l *loader) extern(ref externRef) int {
+	k := externKey{ref.kind, ref.name}
+	if xi, ok := l.externIdx[k]; ok {
+		if x := l.coll.Externs[xi]; !ref.weak {
+			x.Weak = false
+		}
+		return xi
+	}
+	xi := len(l.coll.Externs)
+	l.externIdx[k] = xi
+	l.coll.Externs = append(l.coll.Externs, &Extern{Name: ref.name, Kind: ref.kind, Type: ref.typ, Weak: ref.weak})
+	return xi
 }
 
 // debugInfo fills prog.FuncInfo and prog.Lines from the .BTF.ext records of

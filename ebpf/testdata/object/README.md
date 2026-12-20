@@ -15,6 +15,8 @@ clang is not needed to run the tests.
 | maps.c       | legacy `struct bpf_map_def`, BTF maps (array, hash, percpu array, LRU hash, ringbuf), prog array with initial values, array of maps with an inner template; a program that looks up, updates, submits to a ringbuf and tail-calls |
 | globals.c    | `.data`, `.rodata` (const array and const string), `.bss`, `.data.custom`; a static noinline subprogram, a global subprogram called from two XDP programs, and a `bpf_loop` callback |
 | core.c       | CO-RE relocations against kernel-shaped structs: byte offset, byte size, field exists, signedness, bitfield shifts, type exists and size, type id local and target, enum value exists and value; two programs that return only relocated constants, for runs in the interpreter |
+| externs.c    | kfunc calls (plain and weak), untyped ksyms (plain and weak), and a static subprogram that calls a kfunc, used by two programs; clang places the declarations in `.ksyms` |
+| externs_typed.c | typed ksyms (a struct variable of the kernel), plain and weak; separate from externs.c because cilium/ebpf reads only untyped ksyms |
 | lines.c      | a multi-line program with a loop, a static subprogram and a branch, for line-info tests |
 
 ## Outputs

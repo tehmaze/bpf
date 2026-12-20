@@ -142,6 +142,8 @@ var categories = []struct {
 
 type stats struct {
 	progs, maps int
+	kfuncs      int
+	ksyms       int
 	ptypes      map[string]int
 	mtypes      map[string]int
 	errs        map[string]int
@@ -149,8 +151,19 @@ type stats struct {
 
 func summarize(c *Collection, t *testing.T, name string) *stats {
 	s := &stats{progs: len(c.Programs), maps: len(c.Maps), ptypes: map[string]int{}, mtypes: map[string]int{}, errs: map[string]int{}}
+	for _, x := range c.Externs {
+		switch x.Kind {
+		case ExternKfunc:
+			s.kfuncs++
+		case ExternKsym:
+			s.ksyms++
+		}
+	}
 	for _, p := range c.Programs {
 		s.ptypes[p.Type.String()]++
+		if errors.Is(p.Err, ErrKfunc) || errors.Is(p.Err, ErrKsym) {
+			t.Errorf("%s: program %q (section %q): %v", name, p.Name, p.Section, p.Err)
+		}
 		for _, cat := range categories {
 			if errors.Is(p.Err, cat.err) {
 				s.errs[cat.name]++
@@ -208,7 +221,7 @@ func TestTetragonObjects(t *testing.T) {
 	}
 
 	var rows []string
-	var total, totalCoreWith, totalCoreAfter int
+	var total, totalCoreWith, totalCoreAfter, totalKfuncs, totalKsyms, okWithout, okWith int
 	for _, file := range files {
 		name := filepath.Base(file)
 		c, err := LoadFile(file)
@@ -233,22 +246,36 @@ func TestTetragonObjects(t *testing.T) {
 						n++
 					}
 				}
+				for _, p := range ct.Programs {
+					if p.Err == nil {
+						okWith++
+					}
+				}
 				after = fmt.Sprint(n)
 				totalCoreAfter += n
 			}
 		}
 		total += s.progs
+		for _, p := range c.Programs {
+			if p.Err == nil {
+				okWithout++
+			}
+		}
+		totalKfuncs += s.kfuncs
+		totalKsyms += s.ksyms
 		totalCoreWith += s.errs["core"]
-		rows = append(rows, fmt.Sprintf("%s\t%d\t%s\t%d\t%s\t%s\t%s", name, s.progs, counts(s.ptypes), s.maps, counts(s.mtypes), counts(s.errs), after))
+		rows = append(rows, fmt.Sprintf("%s\t%d\t%s\t%d\t%s\t%d\t%d\t%s\t%s", name, s.progs, counts(s.ptypes), s.maps, counts(s.mtypes), s.kfuncs, s.ksyms, counts(s.errs), after))
 	}
 
 	var sb strings.Builder
 	w := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
-	_, _ = fmt.Fprintln(w, "object\tprogs\tprogram types\tmaps\tmap types\tprogram errors\tcore with target")
+	_, _ = fmt.Fprintln(w, "object\tprogs\tprogram types\tmaps\tmap types\tkfuncs\tksyms\tprogram errors\tcore with target")
 	for _, r := range rows {
 		_, _ = fmt.Fprintln(w, r)
 	}
 	_ = w.Flush()
 	t.Logf("%s:%s@%s, %d objects\n%s", tetragonRepo, tetragonTag, tetragonIndex, len(files), sb.String())
+	t.Logf("%d kfunc externs and %d ksym externs, summed over the objects", totalKfuncs, totalKsyms)
+	t.Logf("%d programs without an Err: %d without a target, %d with the 6.12 kernel BTF as target", total, okWithout, okWith)
 	t.Logf("%d programs, %d with ErrCORE without a target, %d with the 6.12 kernel BTF as target", total, totalCoreWith, totalCoreAfter)
 }

@@ -468,8 +468,8 @@ func TestPerProgramErrors(t *testing.T) {
 		"ok_sub":        nil,
 		"ok_map":        nil,
 		"core_user":     ErrCORE,
-		"kfunc_user":    ErrKfunc,
-		"ksym_user":     ErrKsym,
+		"kfunc_user":    nil, // an extern: recorded for the VM to bind
+		"ksym_user":     nil,
 		"kconfig_user":  ErrKconfig, // an extern: its value is not in the object
 		"bss_user":      nil,
 		"rodata_user":   nil,

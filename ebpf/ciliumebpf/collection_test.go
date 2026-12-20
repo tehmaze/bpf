@@ -128,6 +128,14 @@ func TestFromCollectionSpec(t *testing.T) {
 					}
 					continue
 				}
+				if hasExterns(ps) {
+					// cilium resolves kfuncs and ksyms when it loads; the
+					// adapter reports them as unresolved.
+					if p.Err == nil || p.Instructions != nil {
+						t.Errorf("program %q has kfunc or ksym references: Err = %v, Instructions = %d", p.Name, p.Err, len(p.Instructions))
+					}
+					continue
+				}
 				if p.Err != nil {
 					t.Errorf("program %q: %v", p.Name, p.Err)
 					continue
@@ -417,6 +425,14 @@ func TestAgainstObject(t *testing.T) {
 					// leaves the type unspecified, as the object reader does.
 					continue
 				}
+				if len(op.Externs) > 0 {
+					// The object reader records kfunc calls and ksym loads
+					// as externs. cilium keeps them as references to be
+					// resolved at load time, which this adapter cannot
+					// convert; compare the references by name and kind.
+					compareExterns(t, ours, op, tp, spec.Programs[tp.Name])
+					continue
+				}
 				if (op.Err == nil) != (tp.Err == nil) {
 					t.Errorf("program %q: Err is %v for the object reader and %v for cilium", tp.Name, op.Err, tp.Err)
 					continue
@@ -445,6 +461,52 @@ func unknownSectionOnly(p *object.Program) bool {
 		}
 	}
 	return true
+}
+
+// hasExterns reports whether a program of the spec calls a kfunc or loads a
+// ksym.
+func hasExterns(ps *cebpf.ProgramSpec) bool {
+	for iter := ps.Instructions.Iterate(); iter.Next(); {
+		ins := iter.Ins
+		if ins.Reference() != "" && (ins.IsKfuncCall() || ins.OpCode.IsDWordLoad() && !ins.IsLoadFromMap() && !ins.IsLoadOfFunctionPointer()) {
+			return true
+		}
+	}
+	return false
+}
+
+// compareExterns checks that the externs of a program of the object reader
+// are the kfunc calls and ksym loads of the spec, as a multiset of kind and
+// name.
+func compareExterns(t *testing.T, c *object.Collection, op, tp *object.Program, ps *cebpf.ProgramSpec) {
+	t.Helper()
+
+	var want []string
+	for iter := ps.Instructions.Iterate(); iter.Next(); {
+		ins := iter.Ins
+		switch ref := ins.Reference(); {
+		case ref != "" && ins.IsKfuncCall():
+			want = append(want, "kfunc "+ref)
+		case ref != "" && ins.OpCode.IsDWordLoad() && !ins.IsLoadFromMap() && !ins.IsLoadOfFunctionPointer():
+			want = append(want, "ksym "+ref)
+		}
+	}
+	var got []string
+	for _, x := range c.Externs {
+		for _, site := range x.Sites {
+			if site.Program == op.Name {
+				got = append(got, x.Kind.String()+" "+x.Name)
+			}
+		}
+	}
+	slices.Sort(want)
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Errorf("program %q: externs %v, cilium has references %v", tp.Name, got, want)
+	}
+	if !errors.Is(tp.Err, object.ErrKfunc) && !errors.Is(tp.Err, object.ErrUnsupportedReloc) {
+		t.Errorf("program %q: cilium adapter err %v, want one for the unresolved references", tp.Name, tp.Err)
+	}
 }
 
 // comparePrograms compares two linkings of one program. Both are valid: the

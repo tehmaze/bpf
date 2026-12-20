@@ -20,6 +20,9 @@ typedef long long __s64;
 #define __type(name, val) __typeof__(val) * name
 #define __array(name, val) __typeof__(val) * name[]
 #define __noinline __attribute__((noinline))
+#define __weak __attribute__((weak))
+/* Declares a symbol that the kernel provides: a kfunc or a kernel variable. */
+#define __ksym __attribute__((section(".ksyms")))
 #define __always_inline inline __attribute__((always_inline))
 
 enum bpf_map_type {

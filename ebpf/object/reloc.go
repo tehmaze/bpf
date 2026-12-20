@@ -74,7 +74,7 @@ func (l *loader) prepare() ([]*prep, error) {
 			p := &prep{
 				prog: pr, name: fn.name, sec: s.Name, key: key{i, fn.off}, lo: lo,
 				insns: append([]ebpf.Instruction(nil), insns[lo:hi]...),
-				calls: map[int]key{}, maps: map[int]bool{}, relocd: map[int]bool{}, jts: map[int]jtRef{},
+				calls: map[int]key{}, maps: map[int]bool{}, relocd: map[int]bool{}, jts: map[int]jtRef{}, externs: map[int]externRef{},
 				secSlot: int(fn.off / ebpf.SlotSize),
 			}
 			for _, ins := range p.insns {
@@ -240,7 +240,7 @@ func (l *loader) relocOne(p *prep, n int, typ uint32, symNo int) {
 		case undef && l.kconfig[sym.Name]:
 			p.fail(fmt.Errorf("%w: %q", ErrKconfig, sym.Name))
 		case undef:
-			p.fail(fmt.Errorf("%w: undefined symbol %q", ErrKsym, sym.Name))
+			l.ksym(p, n, sym)
 		case int(sym.Section) < len(l.f.Sections) && l.f.Sections[sym.Section].Flags&elf.SHF_EXECINSTR != 0:
 			// The address of a function (a callback): BPF_PSEUDO_FUNC, with
 			// the offset to the function filled in at link time.
@@ -256,7 +256,7 @@ func (l *loader) relocOne(p *prep, n int, typ uint32, symNo int) {
 			return
 		}
 		if undef {
-			p.fail(fmt.Errorf("%w: %q", ErrKfunc, sym.Name))
+			l.kfunc(p, n, sym)
 			return
 		}
 		if int(sym.Section) >= len(l.f.Sections) || l.f.Sections[sym.Section].Flags&elf.SHF_EXECINSTR == 0 {
@@ -271,6 +271,38 @@ func (l *loader) relocOne(p *prep, n int, typ uint32, symNo int) {
 	default:
 		p.fail(fmt.Errorf("%w: type %d against %q", ErrUnsupportedReloc, typ, sym.Name))
 	}
+}
+
+// kfunc records that instruction n of p, a call, refers to the kernel
+// function sym. The type is the FUNC of the BTF .ksyms section, as declared
+// by the object.
+func (l *loader) kfunc(p *prep, n int, sym elf.Symbol) {
+	if ins := p.insns[n]; ins.Imm != -1 {
+		p.fail(fmt.Errorf("%w: call to %q has immediate %d, want -1", ErrKfunc, sym.Name, ins.Imm))
+		return
+	}
+	ref := externRef{name: sym.Name, kind: ExternKfunc, weak: elf.ST_BIND(sym.Info) == elf.STB_WEAK}
+	if t := l.ksyms[sym.Name]; t != nil && t.Kind == btf.KindFunc {
+		ref.typ = t.ID
+	}
+	p.externs[n] = ref
+}
+
+// ksym records that instruction n of p, an LD_IMM64, refers to the kernel
+// variable sym. A variable whose BTF type is not void is typed.
+func (l *loader) ksym(p *prep, n int, sym elf.Symbol) {
+	ins := p.insns[n]
+	if ins.Imm != 0 || ins.Imm64 != 0 {
+		p.fail(fmt.Errorf("%w: load of %q has a non-zero addend", ErrKsym, sym.Name))
+		return
+	}
+	ref := externRef{name: sym.Name, kind: ExternKsym, weak: elf.ST_BIND(sym.Info) == elf.STB_WEAK}
+	if t := l.ksyms[sym.Name]; t != nil && t.Kind == btf.KindVar {
+		if u := l.coll.BTF.Strip(t.Ref); u != nil && u.Kind != btf.KindVoid {
+			ref.typ = t.Ref
+		}
+	}
+	p.externs[n] = ref
 }
 
 // jumpTable records that instruction n of p loads the jump table sym of the

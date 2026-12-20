@@ -1,0 +1,469 @@
+package verifier
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"sort"
+	"sync"
+
+	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf"
+)
+
+// regMask is a set of registers, bit n for Rn.
+type regMask uint16
+
+const (
+	// callerSaved is R0 to R5, which a call clobbers.
+	callerSaved regMask = 0x3f
+
+	// calleeSaved is R6 to R9, which a call preserves.
+	calleeSaved regMask = 0x3c0
+)
+
+func bit(r ebpf.Register) regMask { return 1 << r }
+
+// graph is the control flow graph of a program in raw slots.
+type graph struct {
+	// at holds the instruction that starts at each slot, nil on the second
+	// slot of an LD_IMM64.
+	at []*ebpf.Instruction
+
+	// n is the number of slots.
+	n int
+
+	// starts are the first slots of the subprograms, in order; starts[0]
+	// is 0, the main program.
+	starts []int
+
+	// sub gives the subprogram that each slot belongs to.
+	sub []int
+
+	// prune marks the slots where the walk stores and compares states.
+	prune []bool
+
+	// liveIn is the set of registers that may still be read, before each
+	// slot, from the slot to the end of its subprogram.
+	liveIn []regMask
+}
+
+// helperSet is the helper table that the structural check runs with: every
+// helper that the kernel has ever had, so that an ID is only unknown when no
+// kernel knows it.
+var helperSet = sync.OnceValue(func() *ebpf.HelperSet {
+	hs := ebpf.NewHelperSet()
+	for id := int32(1); id < 400; id++ {
+		if _, ok := ebpf.HelperName(id); ok {
+			hs.Register(id, func(*ebpf.Call) (uint64, error) { return 0, nil })
+		}
+	}
+	return hs
+})
+
+// structure runs the structural checks of package ebpf on p, with the
+// instructions that the later walk models in place of the ones the checks
+// reject.
+func structure(p *Program, c *config) error {
+	insns := slices.Clone(p.Instructions)
+	for i, in := range insns {
+		switch {
+		case in.Op == ebpf.OpLdImm64 && in.Src != 0 && in.Src != ebpf.PseudoFunc:
+			insns[i] = ebpf.LdImm64(in.Dst, 0)
+		case in.Op == ebpf.OpCall && in.Src == ebpf.CallKfunc:
+			insns[i] = ebpf.Mov64Imm(ebpf.R0, 0)
+		}
+	}
+	opts := []ebpf.Option{ebpf.WithHelpers(helperSet())}
+	if c.features != nil {
+		opts = append(opts, ebpf.WithFeatures(c.features))
+	}
+	err := ebpf.Verify(insns, opts...)
+	if err == nil {
+		return nil
+	}
+	e := &Error{Insn: -1, Kind: KindStructure, Msg: err.Error()}
+	var ie *bpf.InstructionError
+	if errors.As(err, &ie) {
+		e.Insn = ie.PC
+		e.Msg = ie.Err.Error()
+	}
+	var call *ebpf.Instruction
+	if e.Insn >= 0 {
+		slot := 0
+		for i := range p.Instructions {
+			if slot == e.Insn {
+				call = &p.Instructions[i]
+				break
+			}
+			slot += p.Instructions[i].Slots()
+		}
+	}
+	isHelper := call != nil && call.Op == ebpf.OpCall && call.Src == ebpf.CallHelper
+	switch {
+	case errors.Is(err, ebpf.ErrUnsupportedByKernel):
+		e.Kind = KindUnsupported
+		if isHelper {
+			e.Msg = fmt.Sprintf("invalid func %s", helperLabel(call.Imm))
+		}
+	case errors.Is(err, bpf.ErrUnknownHelper):
+		e.Kind = KindHelper
+		if isHelper {
+			e.Msg = fmt.Sprintf("invalid func %s", helperLabel(call.Imm))
+		}
+	}
+	return e
+}
+
+// helperLabel is the kernel's "name#id" for a helper.
+func helperLabel(id int32) string {
+	if name, ok := ebpf.HelperName(id); ok {
+		return fmt.Sprintf("%s#%d", name, id)
+	}
+	return fmt.Sprintf("unknown#%d", id)
+}
+
+// isCondJump reports whether in is a conditional jump with two successors.
+func isCondJump(in *ebpf.Instruction) bool {
+	switch in.Op.Class() {
+	case ebpf.ClassJMP:
+		switch in.Op.JumpOp() {
+		case ebpf.JumpA, ebpf.JumpCALL, ebpf.JumpEXIT:
+			return false
+		}
+		return true
+	case ebpf.ClassJMP32:
+		return in.Op.JumpOp() != ebpf.JumpA
+	}
+	return false
+}
+
+// jumpTarget returns the target slot of a jump or gotol at slot pc.
+func jumpTarget(in *ebpf.Instruction, pc int) (int, bool) {
+	switch in.Op.Class() {
+	case ebpf.ClassJMP:
+		switch in.Op.JumpOp() {
+		case ebpf.JumpCALL, ebpf.JumpEXIT:
+			return 0, false
+		}
+		if in.Op.Source() == ebpf.SourceX && in.Op.JumpOp() == ebpf.JumpA {
+			return 0, false // gotox
+		}
+		return pc + 1 + int(in.Off), true
+	case ebpf.ClassJMP32:
+		if in.Op.JumpOp() == ebpf.JumpA {
+			return pc + 1 + int(in.Imm), true
+		}
+		return pc + 1 + int(in.Off), true
+	}
+	return 0, false
+}
+
+// isPseudoCall reports whether in is a bpf-to-bpf call.
+func isPseudoCall(in *ebpf.Instruction) bool {
+	return in.Op == ebpf.OpCall && in.Src == ebpf.CallPseudo
+}
+
+// isFuncLoad reports whether in loads the address of a subprogram.
+func isFuncLoad(in *ebpf.Instruction) bool {
+	return in.Op == ebpf.OpLdImm64 && in.Src == ebpf.PseudoFunc
+}
+
+// edges returns the successors of the instruction at pc. With calls, a
+// bpf-to-bpf call also leads to its callee; without, the callee is left
+// out, which is what the liveness of one subprogram needs.
+func (g *graph) edges(pc int, calls bool) []int {
+	in := g.at[pc]
+	next := pc + in.Slots()
+	switch {
+	case in.Op == ebpf.OpExit:
+		return nil
+	case in.Op.Class() == ebpf.ClassJMP && in.Op.JumpOp() == ebpf.JumpA && in.Op.Source() == ebpf.SourceX:
+		return nil
+	case isPseudoCall(in):
+		if calls {
+			return []int{next, pc + 1 + int(in.Imm)}
+		}
+		return []int{next}
+	}
+	if t, ok := jumpTarget(in, pc); ok {
+		if in.Op.JumpOp() == ebpf.JumpA {
+			return []int{t}
+		}
+		return []int{next, t}
+	}
+	return []int{next}
+}
+
+// buildGraph checks the control flow of p and returns its graph. It rejects
+// jumps between subprograms, a subprogram that can run into the next one,
+// code that nothing reaches and, for a kernel that has no bounded loops,
+// every back-edge.
+func buildGraph(p *Program, c *config, lim limits) (*graph, error) {
+	g := &graph{}
+	for i := range p.Instructions {
+		in := &p.Instructions[i]
+		g.at = append(g.at, in)
+		if in.Slots() == 2 {
+			g.at = append(g.at, nil)
+		}
+	}
+	g.n = len(g.at)
+	starts := map[int]bool{0: true}
+	var roots []int
+	for pc, in := range g.at {
+		switch {
+		case in == nil:
+		case isPseudoCall(in):
+			starts[pc+1+int(in.Imm)] = true
+		case isFuncLoad(in):
+			t := pc + 1 + int(in.Imm)
+			starts[t] = true
+			roots = append(roots, t)
+		}
+	}
+	for s := range starts {
+		g.starts = append(g.starts, s)
+	}
+	sort.Ints(g.starts)
+	if len(g.starts) > lim.subprogs {
+		return nil, &Error{Insn: -1, Msg: fmt.Sprintf("too many subprograms %d", len(g.starts)), Kind: KindLimit}
+	}
+	g.sub = make([]int, g.n)
+	for i, s := range g.starts {
+		end := g.n
+		if i+1 < len(g.starts) {
+			end = g.starts[i+1]
+		}
+		for pc := s; pc < end; pc++ {
+			g.sub[pc] = i
+		}
+	}
+	// Each subprogram ends in an exit or a jump, and jumps stay inside it.
+	for i, s := range g.starts {
+		end := g.n
+		if i+1 < len(g.starts) {
+			end = g.starts[i+1]
+		}
+		last := s
+		for pc := s; pc < end; pc++ {
+			if g.at[pc] == nil {
+				continue
+			}
+			last = pc
+			if t, ok := jumpTarget(g.at[pc], pc); ok && g.sub[t] != i {
+				return nil, &Error{Insn: pc, Msg: fmt.Sprintf("jump out of range from insn %d to %d", pc, t), Kind: KindStructure}
+			}
+		}
+		in := g.at[last]
+		if in.Op != ebpf.OpExit && in.Op != ebpf.OpJA && in.Op != ebpf.OpGotol {
+			return nil, &Error{Insn: last, Msg: "last insn is not an exit or jmp", Kind: KindStructure}
+		}
+	}
+	if err := g.walkEdges(c, roots); err != nil {
+		return nil, err
+	}
+	g.markPrune()
+	g.computeLiveness(c)
+	return g, nil
+}
+
+// walkEdges searches the graph depth first from the main program and from
+// each function address, rejects unreachable code and, when the kernel has
+// no bounded loops, back-edges.
+func (g *graph) walkEdges(c *config, roots []int) error {
+	const (
+		white = iota
+		grey
+		black
+	)
+	color := make([]uint8, g.n)
+	loops := c.boundedLoops()
+	type frame struct {
+		pc    int
+		edges []int
+		next  int
+	}
+	for _, root := range append([]int{0}, roots...) {
+		if color[root] != white {
+			continue
+		}
+		color[root] = grey
+		stack := []frame{{pc: root, edges: g.edges(root, true)}}
+		for len(stack) > 0 {
+			f := &stack[len(stack)-1]
+			if f.next == len(f.edges) {
+				color[f.pc] = black
+				stack = stack[:len(stack)-1]
+				continue
+			}
+			t := f.edges[f.next]
+			f.next++
+			if t < 0 || t >= g.n || g.at[t] == nil {
+				continue
+			}
+			switch color[t] {
+			case grey:
+				if !loops {
+					return &Error{Insn: f.pc, Msg: fmt.Sprintf("back-edge from insn %d to %d", f.pc, t), Kind: KindLoop}
+				}
+			case white:
+				color[t] = grey
+				stack = append(stack, frame{pc: t, edges: g.edges(t, true)})
+			}
+		}
+	}
+	for pc, in := range g.at {
+		if in != nil && color[pc] == white {
+			return &Error{Insn: pc, Msg: fmt.Sprintf("unreachable insn %d", pc), Kind: KindStructure}
+		}
+	}
+	return nil
+}
+
+// markPrune marks the jump targets, the instructions after a conditional
+// jump or a call, and the subprogram entries.
+func (g *graph) markPrune() {
+	g.prune = make([]bool, g.n)
+	for _, s := range g.starts {
+		g.prune[s] = true
+	}
+	for pc, in := range g.at {
+		if in == nil {
+			continue
+		}
+		next := pc + in.Slots()
+		if t, ok := jumpTarget(in, pc); ok && t < g.n {
+			g.prune[t] = true
+			if isCondJump(in) && next < g.n {
+				g.prune[next] = true
+			}
+		}
+		if in.Op == ebpf.OpCall && next < g.n {
+			g.prune[next] = true
+		}
+		if in.Op == ebpf.OpMayGoto {
+			g.prune[pc] = true
+		}
+	}
+}
+
+// computeLiveness finds, for every slot, the registers that some path from
+// it to the end of its subprogram reads before writing.
+func (g *graph) computeLiveness(c *config) {
+	g.liveIn = make([]regMask, g.n)
+	use := make([]regMask, g.n)
+	def := make([]regMask, g.n)
+	for pc, in := range g.at {
+		if in != nil {
+			use[pc], def[pc] = c.usesDefs(in)
+		}
+	}
+	for changed := true; changed; {
+		changed = false
+		for pc := g.n - 1; pc >= 0; pc-- {
+			in := g.at[pc]
+			if in == nil {
+				continue
+			}
+			var out regMask
+			for _, t := range g.edges(pc, false) {
+				if t >= 0 && t < g.n && g.at[t] != nil {
+					out |= g.liveIn[t]
+				}
+			}
+			live := use[pc] | out&^def[pc]
+			if live != g.liveIn[pc] {
+				g.liveIn[pc] = live
+				changed = true
+			}
+		}
+	}
+}
+
+// usesDefs returns the registers an instruction reads and the registers it
+// overwrites. A read is counted when the instruction may read the register.
+func (c *config) usesDefs(in *ebpf.Instruction) (use, def regMask) {
+	switch in.Op.Class() {
+	case ebpf.ClassLD:
+		if in.Op == ebpf.OpLdImm64 {
+			return 0, bit(in.Dst)
+		}
+		use = bit(ebpf.R6)
+		if in.Op.Mode() == ebpf.ModeIND {
+			use |= bit(in.Src)
+		}
+		return use, callerSaved
+	case ebpf.ClassLDX:
+		return bit(in.Src), bit(in.Dst)
+	case ebpf.ClassST:
+		return bit(in.Dst), 0
+	case ebpf.ClassSTX:
+		use = bit(in.Dst) | bit(in.Src)
+		if in.Op.Mode() == ebpf.ModeATOMIC {
+			switch op := ebpf.AtomicOp(in.Imm); {
+			case op == ebpf.AtomicCmpXchg:
+				use |= bit(ebpf.R0)
+				def = bit(ebpf.R0)
+			case op == ebpf.AtomicLoadAcq:
+				return bit(in.Src), bit(in.Dst)
+			case op == ebpf.AtomicStoreRel:
+			case op&ebpf.AtomicFetch != 0:
+				def = bit(in.Src)
+			}
+		}
+		return use, def
+	case ebpf.ClassALU, ebpf.ClassALU64:
+		x := in.Op.Source() == ebpf.SourceX
+		switch in.Op.ALUOp() {
+		case ebpf.ALUMov:
+			if x {
+				use = bit(in.Src)
+			}
+			return use, bit(in.Dst)
+		case ebpf.ALUNeg, ebpf.ALUEnd:
+			return bit(in.Dst), bit(in.Dst)
+		}
+		use = bit(in.Dst)
+		if x {
+			use |= bit(in.Src)
+		}
+		return use, bit(in.Dst)
+	}
+	switch {
+	case in.Op == ebpf.OpExit:
+		return bit(ebpf.R0), 0
+	case in.Op == ebpf.OpCall:
+		use = bit(ebpf.R1) | bit(ebpf.R2) | bit(ebpf.R3) | bit(ebpf.R4) | bit(ebpf.R5)
+		if in.Src == ebpf.CallHelper {
+			if proto, ok := c.helper(in.Imm); ok {
+				use = 0
+				for i, a := range proto.Args {
+					if a != ebpf.ArgNone {
+						use |= bit(ebpf.Register(i + 1))
+					}
+				}
+			}
+		}
+		return use, callerSaved
+	case in.Op == ebpf.OpMayGoto:
+		return 0, 0
+	case isCondJump(in):
+		use = bit(in.Dst)
+		if in.Op.Source() == ebpf.SourceX {
+			use |= bit(in.Src)
+		}
+		return use, 0
+	}
+	return 0, 0
+}
+
+// lineFor returns the source line of slot, or nil.
+func lineFor(lines []LineInfo, slot int) *LineInfo {
+	i := sort.Search(len(lines), func(i int) bool { return lines[i].Insn > slot })
+	if i == 0 {
+		return nil
+	}
+	l := lines[i-1]
+	return &l
+}

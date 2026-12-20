@@ -50,7 +50,7 @@ import (
 // The export does not show the change: a kprobe event carries the ns and
 // cap of the process_exec event (see ReadExport). Process.Namespaces and
 // Process.Caps are what the filters see at the hook; for an export they equal
-// the baseline unless the line carries the tvm_current annotation.
+// the baseline unless EventSet.ApplyCurrent overlays the state at the hook.
 
 // nsTypeBits are the bits of the namespace types in the mask Tetragon builds
 // from the values (ns_* in bpf/lib/process.h:224-234), with the export key

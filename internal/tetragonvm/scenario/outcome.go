@@ -126,8 +126,8 @@ type HelperResult struct {
 // ThreadState is the namespaces and capability sets of one thread. Tetragon's
 // export shows a process by its exec, so this is the only record of what the
 // hooked thread had when a policy filtered on its namespaces or capabilities.
-// The JSON form is the one of the "tvm_current" annotation that
-// tetragonvm-record adds to the export of an oracle case.
+// The members are those of the lines of current.jsonl that
+// tetragonvm-record writes next to the export of an oracle case.
 type ThreadState struct {
 	// NS maps a namespace type, in the spelling of Tetragon's export, to
 	// the namespace.

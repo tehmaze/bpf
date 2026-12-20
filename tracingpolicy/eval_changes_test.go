@@ -255,14 +255,21 @@ events:
 
 func TestReadExportBaseline(t *testing.T) {
 	const export = `{"process_exec":{"process":{"exec_id":"a","pid":5,"binary":"/usr/bin/tvw","cap":{"effective":["CAP_KILL","CAP_SYS_ADMIN"]},"ns":{"uts":{"inum":100,"is_host":true},"net":{"inum":200,"is_host":true}}}}}
-{"process_kprobe":{"process":{"exec_id":"a","pid":5,"binary":"/usr/bin/tvw","cap":{"effective":["CAP_KILL","CAP_SYS_ADMIN"]},"ns":{"uts":{"inum":100,"is_host":true},"net":{"inum":200,"is_host":true}}},"function_name":"fn","policy_name":"p","action":"KPROBE_ACTION_POST"},"tvm_current":{"ns":{"uts":{"inum":101}},"cap_masks":{"permitted":"0x0","effective":"0x1","inheritable":"0x0"}}}
+{"process_kprobe":{"process":{"exec_id":"a","pid":5,"binary":"/usr/bin/tvw","cap":{"effective":["CAP_KILL","CAP_SYS_ADMIN"]},"ns":{"uts":{"inum":100,"is_host":true},"net":{"inum":200,"is_host":true}}},"function_name":"fn","policy_name":"p","action":"KPROBE_ACTION_POST"},"time":"2026-12-20T10:00:00.5Z"}
 {"process_exec":{"process":{"exec_id":"b","pid":5,"binary":"/usr/bin/other","cap":{"effective":[]},"ns":{"uts":{"inum":300}}}}}
 {"process_kprobe":{"process":{"exec_id":"b","pid":5,"binary":"/usr/bin/other","cap":{"effective":[]},"ns":{"uts":{"inum":300}}},"function_name":"fn","policy_name":"p","action":"KPROBE_ACTION_POST"}}
 {"process_kprobe":{"process":{"exec_id":"c","pid":9,"binary":"/usr/bin/x"},"function_name":"fn","policy_name":"p","action":"KPROBE_ACTION_POST"}}
 `
 
+	const current = `{"exec_id":"a","time":"2026-12-20T10:00:00.5Z","ns":{"uts":{"inum":101}},"cap_masks":{"permitted":"0x0","effective":"0x1","inheritable":"0x0"}}
+`
+
 	set, err := ReadExport(strings.NewReader(export), "export.json")
 	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := set.ApplyCurrent(strings.NewReader(current), "current.jsonl"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -309,13 +316,62 @@ func TestReadExportBaseline(t *testing.T) {
 		t.Errorf("unknown baseline: %v %+v", third.ExecNamespaces, third.ExecCaps)
 	}
 
-	for _, bad := range []string{
-		`"tvm_current":{"cap_masks":{"permitted":"zz","effective":"0","inheritable":"0"}}`,
-		`"tvm_current":[]`,
-	} {
-		line := `{"process_kprobe":{"process":{"pid":1},"function_name":"fn"},` + bad + "}\n"
-		if _, err := ReadExport(strings.NewReader(line), "bad.json"); err == nil {
-			t.Errorf("%s must be reported", bad)
-		}
+	// The export is what the agent wrote: the old inline annotation is
+	// rejected, not silently ignored.
+	line := `{"process_kprobe":{"process":{"pid":1},"function_name":"fn"},"tvm_current":{}}` + "\n"
+	if _, err := ReadExport(strings.NewReader(line), "old.json"); err == nil || !strings.Contains(err.Error(), "current.jsonl") {
+		t.Errorf("an inline tvm_current must be rejected with a pointer to the sidecar: %v", err)
+	}
+}
+
+func TestApplyCurrentErrors(t *testing.T) {
+	const export = `{"process_kprobe":{"process":{"exec_id":"a","pid":5},"function_name":"fn"},"time":"2026-12-20T10:00:00Z"}
+{"process_kprobe":{"process":{"exec_id":"b","pid":6},"function_name":"fn"},"time":"2026-12-20T10:00:01Z"}
+{"process_kprobe":{"process":{"exec_id":"b","pid":6},"function_name":"fn"},"time":"2026-12-20T10:00:01Z"}
+`
+
+	tests := map[string]string{
+		"no such event":   `{"exec_id":"a","time":"2026-12-20T10:00:09Z","ns":{}}`,
+		"unknown exec":    `{"exec_id":"zz","time":"2026-12-20T10:00:00Z","ns":{}}`,
+		"ambiguous event": `{"exec_id":"b","time":"2026-12-20T10:00:01Z","ns":{}}`,
+		"repeated line":   "{\"exec_id\":\"a\",\"time\":\"2026-12-20T10:00:00Z\"}\n{\"exec_id\":\"a\",\"time\":\"2026-12-20T10:00:00Z\"}",
+		"missing time":    `{"exec_id":"a"}`,
+		"bad mask":        `{"exec_id":"a","time":"2026-12-20T10:00:00Z","cap_masks":{"permitted":"zz","effective":"0","inheritable":"0"}}`,
+		"unknown member":  `{"exec_id":"a","time":"2026-12-20T10:00:00Z","caps":{}}`,
+		"not an object":   `[]`,
+	}
+
+	for name, in := range tests {
+		t.Run(name, func(t *testing.T) {
+			set, err := ReadExport(strings.NewReader(export), "export.json")
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if err := set.ApplyCurrent(strings.NewReader(in+"\n"), "current.jsonl"); err == nil {
+				t.Error("no error")
+			}
+		})
+	}
+
+	// An error leaves the other lines applied and the other events at exec.
+	set, err := ReadExport(strings.NewReader(export), "export.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	in := `{"exec_id":"a","time":"2026-12-20T10:00:00Z","ns":{"uts":{"inum":7}}}
+{"exec_id":"zz","time":"2026-12-20T10:00:00Z"}
+`
+	if err := set.ApplyCurrent(strings.NewReader(in), "current.jsonl"); err == nil {
+		t.Fatal("no error")
+	}
+
+	if e := set.Events[0]; e.Process.StateAtExec || e.Process.Namespaces["uts"].Inum != 7 {
+		t.Errorf("annotated event: %+v", e.Process)
+	}
+
+	if !set.Events[1].Process.StateAtExec {
+		t.Error("an event without a line shows the state at exec")
 	}
 }

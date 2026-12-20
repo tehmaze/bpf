@@ -1,6 +1,8 @@
 package tracingpolicy
 
 import (
+	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -108,16 +110,7 @@ func oracleCase(t *testing.T, dir string, rel Release) []string {
 		return []string{fmt.Sprintf("the agent loaded the policy, but here: %v", err)}
 	}
 
-	f, err := os.Open(filepath.Join(dir, "export.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = f.Close() }()
-
-	set, err := ReadExport(f, filepath.Join(dir, "export.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	set := readOracleExport(t, dir)
 
 	var diffs []string
 
@@ -178,4 +171,57 @@ func eventWhat(e *Event) string {
 	}
 
 	return s
+}
+
+// readOracleExport reads the export.json of a corpus case, and the
+// current.jsonl next to it when there is one.
+func readOracleExport(t *testing.T, dir string) *EventSet {
+	t.Helper()
+
+	f, err := os.Open(filepath.Join(dir, "export.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+
+	set, err := ReadExport(f, filepath.Join(dir, "export.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cf, err := os.Open(filepath.Join(dir, "current.jsonl"))
+
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return set
+	case err != nil:
+		t.Fatal(err)
+	}
+	defer func() { _ = cf.Close() }()
+
+	if err := set.ApplyCurrent(cf, filepath.Join(dir, "current.jsonl")); err != nil {
+		t.Fatal(err)
+	}
+
+	return set
+}
+
+// The corpus is what the agent wrote: the state the helper observed at the
+// hook is in current.jsonl, never in export.json.
+func TestOracleExportsAreUnannotated(t *testing.T) {
+	files, err := filepath.Glob("testdata/oracle*/v*/*/export.json")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no exports: %v", err)
+	}
+
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if bytes.Contains(b, []byte("tvm_current")) {
+			t.Errorf("%s has the retired tvm_current annotation; it belongs in current.jsonl", f)
+		}
+	}
 }

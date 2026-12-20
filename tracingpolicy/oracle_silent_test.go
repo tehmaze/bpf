@@ -124,16 +124,7 @@ func silentCase(t *testing.T, dir string, rel Release) (diffs []string, tl silen
 		t.Fatal(err)
 	}
 
-	f, err := os.Open(filepath.Join(dir, "export.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = f.Close() }()
-
-	set, err := ReadExport(f, "export.json")
-	if err != nil {
-		t.Fatal(err)
-	}
+	set := readOracleExport(t, dir)
 
 	steps, err := loadSynthSteps(dir, set)
 	if err != nil {

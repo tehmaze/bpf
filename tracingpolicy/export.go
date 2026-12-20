@@ -36,7 +36,8 @@ const maxAncestors = 4096
 // The export shows a process by its exec: the ns and cap of a kprobe event
 // are those of the process_exec event, whatever the process did afterwards.
 // Process.Namespaces and Caps therefore hold the exec-time values, unless
-// the line has the optional tvm_current annotation (see currentKey). The
+// a sidecar overlays them (see EventSet.ApplyCurrent). A line with the
+// "tvm_current" key of an earlier recorder is rejected. The
 // baseline of matchNamespaceChanges and matchCapabilityChanges
 // (Process.ExecNamespaces and ExecCaps) is that of the first process_exec
 // event of the event's PID in the file; it stays unknown when the file has
@@ -199,13 +200,12 @@ func readExportLine(set *EventSet, data []byte, pos Pos) error {
 
 	applyBaseline(set, &ev.Process)
 
-	if c, ok := top[currentKey]; ok {
-		if err := applyCurrent(ev, c); err != nil {
-			return fmt.Errorf("%s: %s: %w", kind, currentKey, err)
-		}
-	} else {
-		ev.Process.StateAtExec = true
+	if _, ok := top[retiredCurrentKey]; ok {
+		return fmt.Errorf("%s: %q is not part of Tetragon's export; the observed state belongs in current.jsonl (see ApplyCurrent)",
+			kind, retiredCurrentKey)
 	}
+
+	ev.Process.StateAtExec = true
 
 	ev.Time = when
 	set.Events = append(set.Events, ev)

@@ -3,6 +3,7 @@ package tracingpolicy
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -96,6 +97,17 @@ func TestOracleChangesFilters(t *testing.T) {
 			// Silent steps: a kprobe line from the exec's process.
 			synth := strings.TrimRight(string(raw), "\n") + "\n"
 
+			// The state at the hook of the recorded events, and of the
+			// rebuilt ones below, comes as a sidecar.
+			var sidecar bytes.Buffer
+
+			if cur, err := os.ReadFile(filepath.Join(dir, "current.jsonl")); err == nil {
+				sidecar.Write(bytes.TrimRight(cur, "\n"))
+				sidecar.WriteByte('\n')
+			}
+
+			silentN := 0
+
 			for _, s := range out.Steps {
 				fn := ""
 
@@ -112,27 +124,56 @@ func TestOracleChangesFilters(t *testing.T) {
 				}
 
 				var ex struct {
+					Process struct {
+						ExecID string `json:"exec_id"`
+					} `json:"process"`
+				}
+
+				var exRaw struct {
 					Process json.RawMessage `json:"process"`
 				}
 
+				_ = json.Unmarshal(execs[s.PID], &exRaw)
+
 				_ = json.Unmarshal(execs[s.PID], &ex)
 
-				var proc, state bytes.Buffer
+				var proc bytes.Buffer
 
-				_ = json.Compact(&proc, ex.Process)
+				_ = json.Compact(&proc, exRaw.Process)
+
+				silentN++
+				when := fmt.Sprintf("2001-01-01T00:00:%02dZ", silentN)
 
 				line := `{"process_kprobe":{"process":` + proc.String() + `,"function_name":"` + fn +
-					`","policy_name":"` + ps[0].Name + `","action":"KPROBE_ACTION_POST","message":"silent:` + s.Name + `"}`
+					`","policy_name":"` + ps[0].Name + `","action":"KPROBE_ACTION_POST","message":"silent:` + s.Name + `"},"time":"` + when + `"}`
+
 				if s.Result != nil && s.Result.State != nil {
-					_ = json.Compact(&state, s.Result.State)
-					line += `,"tvm_current":` + state.String()
+					cur := map[string]json.RawMessage{}
+					if err := json.Unmarshal(s.Result.State, &cur); err != nil {
+						t.Fatal(err)
+					}
+
+					cur["exec_id"], _ = json.Marshal(ex.Process.ExecID)
+					cur["time"], _ = json.Marshal(when)
+
+					b, err := json.Marshal(cur)
+					if err != nil {
+						t.Fatal(err)
+					}
+
+					sidecar.Write(b)
+					sidecar.WriteByte('\n')
 				}
 
-				synth += line + "}\n"
+				synth += line + "\n"
 			}
 
 			set, err := ReadExport(strings.NewReader(synth), "synth")
 			if err != nil {
+				t.Fatal(err)
+			}
+
+			if err := set.ApplyCurrent(&sidecar, "synth-current"); err != nil {
 				t.Fatal(err)
 			}
 

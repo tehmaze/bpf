@@ -131,8 +131,9 @@ func fail(stderr io.Writer, err error) int {
 	return 1
 }
 
-// writeCorpus writes the two files of an oracle corpus case: the export reduced
-// to the processes the steps started, and the outcomes.
+// writeCorpus writes the files of an oracle corpus case: the export reduced
+// to the processes the steps started, as the agent wrote it, the sidecar with
+// the state at the hook (when a step reported one), and the outcomes.
 func writeCorpus(dir string, r *tetragonvm.Result) error {
 	if r.Outcomes == nil {
 		return errors.New("no outcomes to write")
@@ -144,12 +145,17 @@ func writeCorpus(dir string, r *tetragonvm.Result) error {
 	if err != nil {
 		return err
 	}
-	steps, err := tetragonvm.AnnotateCurrent(tetragonvm.FilterToSteps(r.Export, r.Outcomes), r.Outcomes)
+	steps := tetragonvm.FilterToSteps(r.Export, r.Outcomes)
+	current, err := tetragonvm.CurrentLines(steps, r.Outcomes)
 	if err != nil {
 		return err
 	}
-	kept := tetragonvm.JoinRaw(steps)
-	if err := os.WriteFile(filepath.Join(dir, guest.ExportFile), kept, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, guest.ExportFile), tetragonvm.JoinRaw(steps), 0o644); err != nil {
+		return err
+	}
+	// The sidecar is only there when a step reported a state, and a rerecord
+	// must not leave a stale one behind.
+	if err := writeOptional(filepath.Join(dir, tetragonvm.CurrentFile), current); err != nil {
 		return err
 	}
 	if err := os.WriteFile(filepath.Join(dir, guest.OutcomesFile), append(b, '\n'), 0o644); err != nil {
@@ -170,6 +176,17 @@ func writeCorpus(dir string, r *tetragonvm.Result) error {
 		return nil
 	}
 	return os.WriteFile(refusal, []byte(line+"\n"), 0o644)
+}
+
+// writeOptional writes data to path, or removes the file when data is empty.
+func writeOptional(path string, data []byte) error {
+	if len(data) == 0 {
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		return nil
+	}
+	return os.WriteFile(path, data, 0o644)
 }
 
 func write(dir string, r *tetragonvm.Result) error {

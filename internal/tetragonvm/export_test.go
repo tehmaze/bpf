@@ -9,7 +9,7 @@ import (
 
 const exportSample = `{"process_exec":{"process":{"pid":86,"binary":"/usr/bin/tvw","arguments":"open /x"}},"node_name":"tvm","time":"2026-12-20T14:30:52.964232810Z"}
 
-{"process_kprobe":{"process":{"pid":86,"uid":0,"binary":"/usr/bin/tvw"},"function_name":"security_file_open","policy_name":"p","action":"KPROBE_ACTION_SIGKILL","args":[{"file_arg":{"path":"/x"}}]},"node_name":"tvm","time":"2026-12-20T14:30:53.121218128Z"}
+{"process_kprobe":{"process":{"exec_id":"a","pid":86,"uid":0,"binary":"/usr/bin/tvw"},"function_name":"security_file_open","policy_name":"p","action":"KPROBE_ACTION_SIGKILL","args":[{"file_arg":{"path":"/x"}}]},"node_name":"tvm","time":"2026-12-20T14:30:53.121218128Z"}
 {"process_exit":{"process":{"pid":86,"binary":"/usr/bin/tvw"},"signal":"SIGKILL"},"node_name":"tvm","time":"2026-12-20T14:30:53.139219164Z"}
 `
 
@@ -68,7 +68,7 @@ func TestReadExportErrors(t *testing.T) {
 	}
 }
 
-func TestAnnotateCurrent(t *testing.T) {
+func TestCurrentLines(t *testing.T) {
 	evs, err := ReadExport(strings.NewReader(exportSample))
 	if err != nil {
 		t.Fatal(err)
@@ -81,24 +81,13 @@ func TestAnnotateCurrent(t *testing.T) {
 		},
 	}}}}
 
-	got, err := AnnotateCurrent(evs, out)
+	got, err := CurrentLines(evs, out)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(got[0].Raw) != string(evs[0].Raw) || string(got[2].Raw) != string(evs[2].Raw) {
-		t.Error("only kprobe and tracepoint events are annotated")
-	}
-	want := `"tvm_current":{"ns":{"uts":{"inum":4026532500,"is_host":false}},"cap_masks":{"permitted":"0x1","effective":"0x1","inheritable":"0x0"}}}`
-	if !strings.HasSuffix(string(got[1].Raw), want) {
-		t.Errorf("annotation: %s", got[1].Raw)
-	}
-	// The annotated line is still one event of the same kind, and the input
-	// is not changed.
-	back, err := ParseEvent(got[1].Raw)
-	if err != nil || back.Type != "process_kprobe" || strings.Contains(string(evs[1].Raw), CurrentKey) {
-		t.Errorf("%+v, %v", back, err)
-	}
-	if k, err := back.Kprobe(); err != nil || k.FunctionName != "security_file_open" {
-		t.Errorf("%+v, %v", k, err)
+	// Only the kprobe event is annotated, and the export is not touched.
+	want := `{"exec_id":"a","time":"2026-12-20T14:30:53.121218128Z","ns":{"uts":{"inum":4026532500,"is_host":false}},"cap_masks":{"permitted":"0x1","effective":"0x1","inheritable":"0x0"}}` + "\n"
+	if string(got) != want {
+		t.Errorf("sidecar:\n%s\nwant:\n%s", got, want)
 	}
 }

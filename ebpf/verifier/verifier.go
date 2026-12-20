@@ -1,0 +1,158 @@
+package verifier
+
+import (
+	"io"
+
+	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/maps"
+	"github.com/tehmaze/bpf/ebpf/progs"
+	"github.com/tehmaze/bpf/features"
+)
+
+// Program is a program as the kernel's BPF_PROG_LOAD sees it: the
+// instructions after relocation, the program type and the maps that its
+// LD_IMM64 instructions refer to.
+type Program struct {
+	// Instructions are the decoded instructions. Jump offsets count raw
+	// 8-byte slots, as in package ebpf.
+	Instructions []ebpf.Instruction
+
+	// Type is the program type. It selects the context layout and the
+	// helpers the program may call.
+	Type progs.Type
+
+	// AttachType is the expected attach type, 0 when the type has none.
+	AttachType progs.AttachType
+
+	// Maps describes the maps. An LD_IMM64 with source register
+	// PseudoMapFD or PseudoMapValue names Maps[Imm]; PseudoMapIdx and
+	// PseudoMapIdxValue name them the same way.
+	Maps []MapSpec
+
+	// Lines maps instruction slots to source lines, sorted by Insn. It is
+	// optional and only used to annotate an [*Error].
+	Lines []LineInfo
+
+	// GPL reports a GPL-compatible licence, which gpl_only helpers need.
+	GPL bool
+}
+
+// MapSpec is what the verifier needs to know about a map.
+type MapSpec struct {
+	// Name is the map's name, for messages only.
+	Name string
+
+	// Type is the map type.
+	Type maps.Type
+
+	// KeySize, ValueSize and MaxEntries are the map's dimensions in bytes
+	// and entries.
+	KeySize    uint32
+	ValueSize  uint32
+	MaxEntries uint32
+
+	// Flags are the map flags (BPF_F_RDONLY_PROG and so on).
+	Flags uint32
+
+	// Inner is the template of the inner map of a map of maps.
+	Inner *MapSpec
+}
+
+// LineInfo ties an instruction slot to a source line, from the BTF line
+// info of an object.
+type LineInfo struct {
+	// Insn is the raw slot index of the first instruction of the line.
+	Insn int
+
+	// File, Line and Column locate the line; Text is the source text.
+	File   string
+	Line   int
+	Column int
+	Text   string
+}
+
+// Option configures [Verify].
+type Option func(*config)
+
+type config struct {
+	features   *features.Set
+	privileged bool
+	complexity int
+	log        io.Writer
+	ctx        ContextRules
+	helpers    HelperTable
+}
+
+func newConfig(opts []Option) config {
+	c := config{privileged: true}
+	for _, o := range opts {
+		o(&c)
+	}
+	return c
+}
+
+// WithFeatures makes Verify judge the program as a kernel with feature set
+// fs would: its limits (complexity, stack, tail calls, call frames), its
+// instruction set and the helpers it offers. A nil set means the newest
+// kernel. A later WithFeatures or WithKernel replaces an earlier one.
+func WithFeatures(fs *features.Set) Option {
+	return func(c *config) { c.features = fs }
+}
+
+// WithKernel is WithFeatures with the feature set of mainline release v.
+func WithKernel(v bpf.KernelVersion) Option {
+	return WithFeatures(features.Mainline(v))
+}
+
+// WithUnprivileged judges the program as a load without CAP_BPF and
+// CAP_PERFMON would be judged. The default is a privileged load.
+func WithUnprivileged() Option {
+	return func(c *config) { c.privileged = false }
+}
+
+// WithComplexityLimit overrides the number of instructions the walk may
+// process before it gives up, which otherwise comes from the feature set.
+func WithComplexityLimit(n int) Option {
+	return func(c *config) { c.complexity = n }
+}
+
+// WithLog writes a verifier log to w, one line per processed instruction
+// with the register state, in the style of the kernel's log level 2.
+func WithLog(w io.Writer) Option {
+	return func(c *config) { c.log = w }
+}
+
+// WithContextRules replaces the context layout of the program type.
+func WithContextRules(r ContextRules) Option {
+	return func(c *config) { c.ctx = r }
+}
+
+// WithHelpers replaces the table of helper prototypes.
+func WithHelpers(t HelperTable) Option {
+	return func(c *config) { c.helpers = t }
+}
+
+// Result describes an accepted program.
+type Result struct {
+	// Processed is the number of instructions the walk processed, the
+	// kernel's "processed N insns".
+	Processed int
+
+	// States and PeakStates count the states the walk stored for pruning,
+	// in total and at most at once.
+	States     int
+	PeakStates int
+
+	// StackDepth is the stack depth of each subprogram in bytes, the main
+	// program first.
+	StackDepth []int
+}
+
+// Verify walks every path of p and checks that each instruction is safe on
+// each of them, as the kernel's verifier does. It returns a [*Result] for a
+// program the kernel would accept and an [*Error] for one it would reject.
+func Verify(p *Program, opts ...Option) (*Result, error) {
+	c := newConfig(opts)
+	return verify(p, &c)
+}

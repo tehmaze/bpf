@@ -1,0 +1,110 @@
+package verifier
+
+import (
+	"errors"
+	"fmt"
+)
+
+// Kind classifies a rejection. A kind is coarser than the message: the
+// agreement matrix compares kinds, since the kernel's wording changes
+// between releases.
+type Kind uint8
+
+// Kinds of rejection.
+const (
+	// KindOther is a rejection that fits no other kind.
+	KindOther Kind = iota
+
+	// KindStructure is a malformed program: a bad opcode, a jump out of
+	// range, unreachable code, a missing exit.
+	KindStructure
+
+	// KindUninit is a read of an uninitialised register or stack slot.
+	KindUninit
+
+	// KindMemAccess is a load or store outside the bounds of the memory a
+	// pointer may reach, or through a value that is no pointer.
+	KindMemAccess
+
+	// KindPointerArith is arithmetic that the verifier does not allow on a
+	// pointer, or a pointer leak.
+	KindPointerArith
+
+	// KindHelper is a bad helper call: an unknown or unavailable helper, or
+	// an argument of the wrong type.
+	KindHelper
+
+	// KindContext is a bad access to the program context.
+	KindContext
+
+	// KindReturn is a bad return value for the program type.
+	KindReturn
+
+	// KindLoop is an infinite loop or a back-edge the kernel refuses.
+	KindLoop
+
+	// KindComplexity is a program that exceeds the complexity limit.
+	KindComplexity
+
+	// KindLimit is a program over another limit: stack size, call depth,
+	// subprograms, tail calls.
+	KindLimit
+
+	// KindUnsupported is a feature the kernel does not have.
+	KindUnsupported
+)
+
+var kindNames = [...]string{
+	KindOther:        "other",
+	KindStructure:    "structure",
+	KindUninit:       "uninit",
+	KindMemAccess:    "mem-access",
+	KindPointerArith: "pointer-arith",
+	KindHelper:       "helper",
+	KindContext:      "context",
+	KindReturn:       "return",
+	KindLoop:         "loop",
+	KindComplexity:   "complexity",
+	KindLimit:        "limit",
+	KindUnsupported:  "unsupported",
+}
+
+// String returns the kind's short name, as used in the agreement matrix.
+func (k Kind) String() string {
+	if int(k) < len(kindNames) {
+		return kindNames[k]
+	}
+	return fmt.Sprintf("kind(%d)", uint8(k))
+}
+
+// ErrNotImplemented is returned for a program that uses something the
+// verifier cannot judge yet. It is neither an acceptance nor a rejection.
+var ErrNotImplemented = errors.New("verifier: not implemented")
+
+// Error is a rejection. Msg is worded as the kernel words it in its log,
+// for example "R1 invalid mem access 'scalar'".
+type Error struct {
+	// Insn is the raw slot index of the offending instruction, or -1 for a
+	// rejection of the whole program.
+	Insn int
+
+	// Msg is the kernel's message.
+	Msg string
+
+	// Kind classifies the message.
+	Kind Kind
+
+	// Line is the source line of Insn when the program has line info.
+	Line *LineInfo
+}
+
+func (e *Error) Error() string {
+	s := e.Msg
+	if e.Insn >= 0 {
+		s = fmt.Sprintf("insn %d: %s", e.Insn, e.Msg)
+	}
+	if e.Line != nil {
+		s += fmt.Sprintf(" (%s:%d)", e.Line.File, e.Line.Line)
+	}
+	return s
+}

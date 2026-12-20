@@ -69,8 +69,10 @@ const (
 // them in r15 to di, ip and sp (any aligned size inside the register), and
 // from 6.19 to 7.2 in orig_ax, cs, flags and ss as well; 7.3 closes those
 // four again. These are the rules of the oracle runs on 6.18, 6.19, 7.0 to
-// 7.3; releases between 6.12 and 6.18 were not run. The arm64 layout is
-// read-only: no arm64 kernel has been checked.
+// 7.3; releases between 6.12 and 6.18 were not run. The wider 6.19 to 7.2
+// window is what those kernels' verifiers accepted; nothing found so far
+// explains it, and 7.3 narrowing it again suggests it was not intended. The
+// arm64 layout is read-only: no arm64 kernel has been checked.
 func RegsLayout(a Arch) *Layout {
 	l := &Layout{Type: progs.TypeKprobe, Struct: "pt_regs", Direct: true}
 	add := func(name string, off, size uint32) {

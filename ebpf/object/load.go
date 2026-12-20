@@ -189,7 +189,7 @@ func load(f *elf.File, cfg *config) (*Collection, error) {
 	}
 	l := &loader{
 		f: f, cfg: cfg, order: f.ByteOrder, syms: syms,
-		coll:     &Collection{ByteOrder: f.ByteOrder, cpus: cfg.cpus},
+		coll:     &Collection{ByteOrder: f.ByteOrder, cpus: cfg.cpus, vmOpts: cfg.vmOpts},
 		mapIndex: map[int]int{}, kconfig: map[string]bool{}, byKey: map[key]*prep{}, supplied: map[string]*prep{},
 		ksyms: map[string]*btf.Type{}, externIdx: map[externKey]int{},
 		dataMap: map[int]int{}, jtSec: -1, valuesOff: map[int]uint32{}, jtMaps: map[jtKey]int{},

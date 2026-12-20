@@ -90,6 +90,9 @@ type Collection struct {
 
 	// cpus is the CPU count of the maps, from [WithCPUs]; 0 for the host's.
 	cpus int
+
+	// vmOpts are the options of every VM, from [WithVMOptions].
+	vmOpts []ebpf.Option
 }
 
 // Program is one loadable program of an object.
@@ -243,6 +246,18 @@ type config struct {
 	target *btf.Spec
 	funcs  map[string][]ebpf.Instruction
 	cpus   int
+	vmOpts []ebpf.Option
+}
+
+// WithVMOptions gives opts to every VM that the collection makes: the one
+// [Collection.NewVM] returns and the VMs of the programs that
+// [Collection.NewMaps] and NewVM put in program arrays, so that a tail call
+// lands in a program bound the same way as its caller. Use it for the
+// options that hold for the whole object, such as [ebpf.WithKfuncs],
+// [ebpf.WithKsyms] or [ebpf.WithHelpers]; the options of a NewVM or NewMaps
+// call come after them and win where they conflict. Repeated uses add up.
+func WithVMOptions(opts ...ebpf.Option) Option {
+	return func(c *config) { c.vmOpts = append(c.vmOpts, opts...) }
 }
 
 // WithCPUs sets the CPU count of the maps that [Collection.NewMaps] and
@@ -320,16 +335,18 @@ func (c *Collection) Map(name string) *MapSpec {
 // CPU, as many as [WithCPUs] gave, or the CPU count of the host.
 //
 // The programs in program arrays are VMs made with [ebpf.New] over the
-// returned maps and no options, so one with a strong kfunc or ksym cannot be
-// made; a program that cannot be made is reported and its slot stays empty.
-// [Collection.NewVM] passes its options on.
-func (c *Collection) NewMaps() ([]maps.Map, error) {
-	ms, errs := c.newMaps(nil)
+// returned maps, with the options of [WithVMOptions] followed by opts: the
+// same options a program that tail-calls them gets from [Collection.NewVM].
+// A program that cannot be made, such as one with a strong kfunc or ksym that
+// the options do not bind, is reported and its slot stays empty.
+func (c *Collection) NewMaps(opts ...ebpf.Option) ([]maps.Map, error) {
+	ms, errs := c.newMaps(c.vmOptions(opts))
 	return ms, errors.Join(errs...)
 }
 
 // NewVM is shorthand for NewMaps followed by [ebpf.New] on the program named
-// name, with the maps prepended to opts. A program with poisoned CO-RE
+// name, with the maps and the options of [WithVMOptions] prepended to opts,
+// which the VMs of program array slots get too. A program with poisoned CO-RE
 // relocations also gets the default helpers plus [PoisonHelper], which fails
 // the run with the reason of the relocations; an [ebpf.WithHelpers] in opts
 // replaces that set, and the interpreter then refuses the program. It fails
@@ -348,6 +365,7 @@ func (c *Collection) NewVM(name string, opts ...ebpf.Option) (*ebpf.VM, error) {
 	if p.Instructions == nil {
 		return nil, fmt.Errorf("object: program %q cannot run: %w", name, p.Err)
 	}
+	opts = c.vmOptions(opts)
 	ms, mapsErr := c.newMaps(opts)
 	for _, mi := range p.Maps {
 		if ms[mi] == nil {
@@ -355,6 +373,14 @@ func (c *Collection) NewVM(name string, opts ...ebpf.Option) (*ebpf.VM, error) {
 		}
 	}
 	return ebpf.New(p.Instructions, append(c.options(p, ms), opts...)...)
+}
+
+// vmOptions returns the options of [WithVMOptions] followed by opts.
+func (c *Collection) vmOptions(opts []ebpf.Option) []ebpf.Option {
+	if len(c.vmOpts) == 0 {
+		return opts
+	}
+	return append(append([]ebpf.Option(nil), c.vmOpts...), opts...)
 }
 
 // poisoned returns the CO-RE fixups of p that have no match in the target.

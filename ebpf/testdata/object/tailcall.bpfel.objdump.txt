@@ -1,0 +1,19 @@
+
+tailcall.bpfel.o:	file format elf64-bpf
+
+Disassembly of section xdp:
+
+0000000000000000 <tail_kfunc>:
+       0:	w1 = 0x28
+       1:	w2 = 0x2
+       2:	call -0x1
+		0000000000000010:  R_BPF_64_32	bpf_fixture_add
+       3:	exit
+
+0000000000000020 <tail_entry>:
+       4:	r2 = 0x0 ll
+		0000000000000020:  R_BPF_64_64	tail_progs
+       6:	w3 = 0x0
+       7:	call 0xc
+       8:	w0 = 0x1
+       9:	exit

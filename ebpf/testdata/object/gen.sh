@@ -18,7 +18,7 @@ CC=$LLVM_BIN/clang
 OBJDUMP=$LLVM_BIN/llvm-objdump
 READELF=$LLVM_BIN/llvm-readelf
 
-NAMES='progtypes maps globals core lines externs externs_typed funcs'
+NAMES='progtypes maps globals core lines externs externs_typed funcs tailcall'
 TARGETS='bpfel bpfeb'
 
 HERE=$(cd "$(dirname "$0")" && pwd)

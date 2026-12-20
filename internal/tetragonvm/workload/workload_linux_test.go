@@ -164,3 +164,21 @@ func TestSnapshot(t *testing.T) {
 		t.Errorf("%+v", r.state)
 	}
 }
+
+func TestSeq(t *testing.T) {
+	dir := t.TempDir()
+	f := filepath.Join(dir, "missing")
+
+	r, code := call(t, "seq", "unlink", f, "--", "unlink", f, "--", "noop")
+	if code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+
+	if len(r.Calls) != 3 || r.Calls[2].Name != "noop" {
+		t.Fatalf("calls %+v, want three with noop last", r.Calls)
+	}
+
+	if _, code := call(t, "seq"); code != 2 {
+		t.Errorf("seq without a subcommand exits %d, want 2", code)
+	}
+}

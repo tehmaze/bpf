@@ -28,6 +28,8 @@
 //	                                     then the subcommand
 //	capset-drop-effective <cap> <subcommand> [args...]
 //	                                     the same for the effective set only
+//	seq <subcommand> [args...] [-- <subcommand> [args...]]...
+//	                                     runs the subcommands in turn on the same thread
 //
 // Flags are names joined by "|" (rdonly, wronly, rdwr, creat, excl, trunc,
 // append, nonblock, directory, nofollow, cloexec) or a number. Mount flags

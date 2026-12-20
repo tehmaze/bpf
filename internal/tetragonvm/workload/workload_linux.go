@@ -154,6 +154,8 @@ func run(r *recorder, op string, a []string) error {
 		return doClockSettime(r, a)
 	case "unshare":
 		return doUnshare(r, a)
+	case "seq":
+		return doSeq(r, a)
 	case "capset-drop", "capset-drop-effective":
 		return doCapsetDrop(r, op, a)
 	default:
@@ -549,6 +551,52 @@ func doUnshare(r *recorder, a []string) error {
 		return err
 	}
 	return run(r, a[1], a[2:])
+}
+
+// doSeq runs several subcommands one after the other on the calling thread,
+// as in "seq unlink /tmp/a -- dup 1". It lets a process change its state once
+// (after unshare or capset-drop) and then call hooked functions repeatedly.
+func doSeq(r *recorder, a []string) error {
+	cmds := splitSeq(a)
+	if len(cmds) == 0 {
+		return usage("seq <subcommand> [args...] [-- <subcommand> [args...]]...")
+	}
+
+	for _, c := range cmds {
+		if err := run(r, c[0], c[1:]); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// splitSeq splits the arguments of seq at each "--". Empty commands are
+// dropped.
+func splitSeq(a []string) [][]string {
+	var cmds [][]string
+
+	cur := []string{}
+
+	for _, s := range a {
+		if s == "--" {
+			if len(cur) > 0 {
+				cmds = append(cmds, cur)
+			}
+
+			cur = []string{}
+
+			continue
+		}
+
+		cur = append(cur, s)
+	}
+
+	if len(cur) > 0 {
+		cmds = append(cmds, cur)
+	}
+
+	return cmds
 }
 
 func doDup(r *recorder, op string, a []string) error {

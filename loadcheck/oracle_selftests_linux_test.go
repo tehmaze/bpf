@@ -491,6 +491,9 @@ func (r *corpusRunner) run(c *selftests.Case) loadcheck.Record {
 		rec.Detail = clip(res.Errno.Error())
 		if len(res.Errors) > 0 {
 			rec.Detail = clip(res.Errors[len(res.Errors)-1].String())
+			for _, e := range res.Errors {
+				rec.VerifierErrors = append(rec.VerifierErrors, clip(e.String()))
+			}
 		}
 	}
 	if !res.Loaded && !exp.Priv.Failure {

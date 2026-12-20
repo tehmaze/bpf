@@ -88,6 +88,9 @@ func TestVerifierClangFixtures(t *testing.T) {
 				rec.Detail = clip(res.Errno.Error())
 				if len(res.Errors) > 0 {
 					rec.Detail = clip(res.Errors[len(res.Errors)-1].String())
+					for _, e := range res.Errors {
+						rec.VerifierErrors = append(rec.VerifierErrors, clip(e.String()))
+					}
 				} else if res.Errno == syscall.EINVAL && res.Log == "" {
 					rec.Detail = clip("EINVAL without a verifier log")
 				}

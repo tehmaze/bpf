@@ -65,6 +65,12 @@ type Record struct {
 	// check is inconclusive.
 	Detail string `json:"detail,omitempty"`
 
+	// VerifierErrors are all the error lines of a rejecting verifier log,
+	// in order, as [ParseLog] found them. A kernel that words a complaint
+	// over several lines yields several entries; the first is the start of
+	// the message. Detail keeps the last one.
+	VerifierErrors []string `json:"verifier_errors,omitempty"`
+
 	// Reason is a machine-readable cause for an inconclusive verdict, one
 	// of the Reason constants. The oracle suites leave it empty.
 	Reason string `json:"reason,omitempty"`

@@ -181,6 +181,13 @@
 // fail at run time, but it cannot read or write outside the regions it was
 // given. A program that the kernel verifier would reject may run here.
 //
+// [WithVerifier] adds that tracking to [New]: after the structural checks it
+// runs a verifier such as the one in package
+// [github.com/tehmaze/bpf/ebpf/verifier], and New fails when that verifier
+// rejects the program. A program it cannot judge, such as one of a program
+// type whose rules it lacks, still loads, and [VM.Unverified] returns the
+// reason, an error wrapping [ErrNotVerified].
+//
 // # Kernel versions
 //
 // [WithKernel] makes [Verify] and [New] reject instructions and helpers that
@@ -206,7 +213,7 @@
 // given kernel. They cannot tell you whether the program loads there, because
 // the kernel verifier also changed between releases (limits, pointer
 // tracking, and for a mainline set which helpers a program type may call) and
-// none of that is modelled. [HelperName] and [HelperSince] expose the helper
+// none of that is modelled here. The verifier of [WithVerifier] models it. [HelperName] and [HelperSince] expose the helper
 // table.
 //
 // Classic BPF needs no such option: every ancillary load that package

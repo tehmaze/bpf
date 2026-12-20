@@ -40,6 +40,9 @@ type config struct {
 	// it is set.
 	netOff int
 	hasNet bool
+
+	// verifier is the tracking verifier of WithVerifier, or nil.
+	verifier Verifier
 }
 
 // Option configures a [VM] created by [New].
@@ -128,6 +131,10 @@ type VM struct {
 
 	// netOff is the network header index, or -1.
 	netOff int
+
+	// unverified is why the verifier of WithVerifier did not judge the
+	// program, or nil.
+	unverified error
 }
 
 // New compiles a program into a VM.
@@ -135,6 +142,7 @@ type VM struct {
 // New runs [Verify] on the program (with the same options) and compiles it.
 // With [WithFeatures] or [WithKernel] it also rejects maps whose type the
 // target kernel does not have, with an error wrapping [ErrUnsupportedByKernel].
+// With [WithVerifier] it then runs that verifier too.
 func New(insns []Instruction, opts ...Option) (*VM, error) {
 	cfg := newConfig(opts)
 	if err := cfg.checkMaps(); err != nil {
@@ -144,7 +152,11 @@ func New(insns []Instruction, opts ...Option) (*VM, error) {
 	if err != nil {
 		return nil, err
 	}
-	vm := &VM{ops: ops, limit: cfg.limit, maps: cfg.maps, fns: fns, helpers: cfg.helpers.snapshot(), netOff: -1}
+	reject, unverified := cfg.track(insns)
+	if reject != nil {
+		return nil, reject
+	}
+	vm := &VM{ops: ops, limit: cfg.limit, maps: cfg.maps, fns: fns, helpers: cfg.helpers.snapshot(), netOff: -1, unverified: unverified}
 	if cfg.hasNet {
 		vm.netOff = cfg.netOff
 	}

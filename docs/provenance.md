@@ -19,7 +19,7 @@ rewritten, **c** is unsure.
 
 | Verdict | Count | Items |
 |---|---|---|
-| a | 66 | the rows below marked a |
+| a | 67 | the rows below marked a |
 | b | 3 | all rewritten or removed, see "Rewritten items" |
 | c | 2 | both resolved, see "Rewritten items" 4 and 5 |
 

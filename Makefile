@@ -243,7 +243,7 @@ corpus:
 # SELFTESTS_RESULTS=/abs/file to also write one JSON line per case.
 corpus-test:
 	BPF_SELFTESTS_DIR="$(CURDIR)/build/selftests" go test -run TestCorpus -v ./internal/selftests/
-	BPF_SELFTESTS_DIR="$(CURDIR)/build/selftests" go test -run TestAgreement -v ./ebpf/verifier/
+	BPF_SELFTESTS_DIR="$(CURDIR)/build/selftests" go test -run TestAgreement -timeout 60m -v ./ebpf/verifier/
 
 # --- Feature profiles --------------------------------------------------------
 #

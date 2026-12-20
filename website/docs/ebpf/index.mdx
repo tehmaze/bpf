@@ -12,8 +12,8 @@ them, and runs them in an interpreter with maps, helpers and tail calls.
 It never talks to the kernel. `ebpf/object` loads clang-built ELF objects,
 with BTF and CO-RE relocations. `ebpf.Validate` checks structure only, and
 memory safety comes from bounds checks at run time; `ebpf/verifier` adds type
-and range tracking for socket filter, tc, XDP, kprobe and some cgroup
-programs. The interpreter has 18 map types and 62 helpers.
+and range tracking for socket filter, tc, XDP, kprobe, tracepoint and some
+cgroup programs. The interpreter has 18 map types and 62 helpers.
 
 The API reference, with runnable examples, is on
 [pkg.go.dev](https://pkg.go.dev/github.com/tehmaze/bpf/ebpf).

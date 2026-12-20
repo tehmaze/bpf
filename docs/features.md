@@ -158,7 +158,7 @@ program counter, and `KernelVersion`.
   refuse may run here, and a program `Validate` accepts can still fail at run
   time. Memory safety rests on run-time bounds checks and the instruction
   limit. `ebpf/verifier` does the tracking, but only for socket filter, tc,
-  XDP, kprobe and some cgroup programs.
+  XDP, kprobe, tracepoint and some cgroup programs.
 - The eBPF guest is little endian regardless of the host. Big-endian bytecode
   can be decoded and disassembled (the clang fixtures cover `bpfeb`), but
   memory accesses are little endian.

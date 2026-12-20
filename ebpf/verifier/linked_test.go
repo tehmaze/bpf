@@ -149,3 +149,21 @@ func TestLinkedScalarsPrune(t *testing.T) {
 	runPrecision(t, []precisionCase{{name: "a join of linked and unlinked paths", prog: prog,
 		reject: "invalid mem access 'scalar'"}})
 }
+
+func TestNullInferredFromPointerEquality(t *testing.T) {
+	prog := func(a *ebpf.Assembler) {
+		lookup(a, 1)
+		a.Emit(ebpf.Mov64Reg(r6, r0))
+		lookup(a, 1)
+		a.Emit(ebpf.Mov64Reg(r7, r0))
+		a.Jump(ebpf.JeqImm(r6, 0, 0), "out")
+		a.Jump(ebpf.JneReg(r6, r7, 0), "out")
+		a.Emit(ebpf.LdxDW(r0, r7, 0))
+		a.Label("out")
+		a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}
+	runPrecision(t, []precisionCase{
+		{name: "equal to a non-null pointer", prog: prog, opts: []Option{k66}},
+		{name: "not inferred before Linux 6.6", prog: prog, opts: []Option{k510}, reject: "map_value_or_null"},
+	})
+}

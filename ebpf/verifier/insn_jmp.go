@@ -238,7 +238,37 @@ func (w *walker) condJump(st *verifierState, in *ebpf.Instruction, pc int) (*ver
 	}
 	alt := st.clone()
 	alt.InsnIdx, st.InsnIdx = target, fall
+	if x && !is32 && (op == ebpf.JumpEQ || op == ebpf.JumpNE) && w.c.infersNotNull() {
+		// Where two pointers are equal and one of them is known to be
+		// non-null, the other is not null either.
+		if id, ok := nonNullPeer(&dst, &src); ok {
+			if op == ebpf.JumpEQ {
+				alt.resolveNull(id, false)
+			} else {
+				st.resolveNull(id, false)
+			}
+		}
+	}
 	return alt, nil
+}
+
+// nonNullPeer returns the ID of the maybe-null pointer among a and b when the
+// other one is a non-null pointer of the matching type with a bounded offset.
+func nonNullPeer(a, b *regState) (uint32, bool) {
+	if isOrNull(b.Type) {
+		a, b = b, a
+	}
+	// Now a may be null, if either is.
+	if !isOrNull(a.Type) || isOrNull(b.Type) || a.ID == 0 || b.Var.UMax >= maxVarOff {
+		return 0, false
+	}
+	switch {
+	case a.Type == PtrToMapValueOrNull && b.Type == PtrToMapValue:
+		return a.ID, sameMap(a.Map, b.Map)
+	case a.Type == PtrToMemOrNull && b.Type == PtrToMem:
+		return a.ID, true
+	}
+	return 0, false
 }
 
 // exit runs EXIT. It reports whether the program ended.

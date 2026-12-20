@@ -35,3 +35,7 @@ func (c *config) linksAnyOffset() bool {
 // linksSubregCopies reports whether a 32-bit move of a value that fits in 32
 // bits links the copy to its source (Linux 6.6 on).
 func (c *config) linksSubregCopies() bool { return c.since(6, 6) }
+
+// infersNotNull reports whether a comparison of a maybe-null pointer with a
+// non-null one tells the null check of the first (Linux 6.6 on).
+func (c *config) infersNotNull() bool { return c.since(6, 6) }

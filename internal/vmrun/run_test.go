@@ -33,6 +33,101 @@ func TestQEMUArgs(t *testing.T) {
 	}
 }
 
+// TestQEMUArgsAMD64Pinned fixes the amd64 command line exactly: a change to it
+// changes every loadcheck result, so it must be deliberate.
+func TestQEMUArgsAMD64Pinned(t *testing.T) {
+	c := Config{Kernel: "/k/bzImage", Memory: "2G", CPUs: 3}
+	tests := []struct {
+		name string
+		cfg  Config
+		acc  string
+		data string
+		want string
+	}{
+		{"tcg with data", c, "tcg", "/tmp/data.log", "-machine q35,accel=tcg -cpu max -m 2G -smp 3 -display none -monitor none -serial stdio -no-reboot -kernel /k/bzImage -initrd /tmp/i.cpio -append console=ttyS0 loglevel=4 panic=-1 rdinit=/init -serial file:/tmp/data.log"},
+		{"kvm without data", c, "kvm", "", "-machine q35,accel=kvm -cpu host -m 2G -smp 3 -display none -monitor none -serial stdio -no-reboot -kernel /k/bzImage -initrd /tmp/i.cpio -append console=ttyS0 loglevel=4 panic=-1 rdinit=/init"},
+		{"defaults", Config{Kernel: "k", Arch: "amd64"}, "tcg", "", "-machine q35,accel=tcg -cpu max -m 1G -smp 2 -display none -monitor none -serial stdio -no-reboot -kernel k -initrd /tmp/i.cpio -append console=ttyS0 loglevel=4 panic=-1 rdinit=/init"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := strings.Join(QEMUArgs(tt.cfg, tt.acc, "/tmp/i.cpio", tt.data), " "); got != tt.want {
+				t.Errorf("args =\n%s\nwant\n%s", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestQEMUArgsARM64(t *testing.T) {
+	c := Config{Arch: "arm64", Kernel: "/k/Image", Memory: "3G", CPUs: 2}
+	tests := []struct {
+		accel, want string
+	}{
+		{"hvf", "-machine virt,accel=hvf -cpu host -m 3G -smp 2 -display none -monitor none -serial stdio -no-reboot -kernel /k/Image -initrd /tmp/i.cpio -append console=ttyAMA0 loglevel=4 panic=-1 rdinit=/init"},
+		{"kvm", "-machine virt,accel=kvm -cpu host -m 3G -smp 2 -display none -monitor none -serial stdio -no-reboot -kernel /k/Image -initrd /tmp/i.cpio -append console=ttyAMA0 loglevel=4 panic=-1 rdinit=/init"},
+		{"tcg", "-machine virt,accel=tcg -cpu max -m 3G -smp 2 -display none -monitor none -serial stdio -no-reboot -kernel /k/Image -initrd /tmp/i.cpio -append console=ttyAMA0 loglevel=4 panic=-1 rdinit=/init"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.accel, func(t *testing.T) {
+			// A data file is ignored: the PL011 console is the only serial port.
+			if got := strings.Join(QEMUArgs(c, tt.accel, "/tmp/i.cpio", "/tmp/data.log"), " "); got != tt.want {
+				t.Errorf("args =\n%s\nwant\n%s", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestResolveAccel(t *testing.T) {
+	for _, tt := range []struct {
+		arch, accel, want string
+		err               bool
+	}{
+		{"amd64", "tcg", "tcg", false},
+		{"amd64", "kvm", "kvm", false},
+		{"arm64", "hvf", "hvf", false},
+		{"amd64", "hvf", "", true},
+		{"arm64", "bogus", "", true},
+	} {
+		got, err := ResolveAccelFor(tt.arch, tt.accel)
+		if (err != nil) != tt.err || got != tt.want {
+			t.Errorf("ResolveAccelFor(%s, %s) = %q, %v", tt.arch, tt.accel, got, err)
+		}
+	}
+	// Auto never fails: it falls back to TCG when the host cannot run the guest.
+	for _, arch := range []string{"", "amd64", "arm64"} {
+		for _, accel := range []string{"", "auto"} {
+			got, err := ResolveAccelFor(arch, accel)
+			if err != nil || (got != "tcg" && got != "kvm" && got != "hvf") {
+				t.Errorf("ResolveAccelFor(%q, %q) = %q, %v", arch, accel, got, err)
+			}
+			if arch != "arm64" && got == "hvf" {
+				t.Errorf("an %q guest resolved to hvf", arch)
+			}
+		}
+	}
+	if got, err := ResolveAccel("tcg"); err != nil || got != "tcg" {
+		t.Errorf("ResolveAccel(tcg) = %q, %v", got, err)
+	}
+}
+
+func TestRunARM64UsesAarch64QEMU(t *testing.T) {
+	var console bytes.Buffer
+	console.WriteString(Marker + " START 6.12\n" + Marker + " EXIT 0 \n")
+	qemu, argsFile := fakeQEMU(t, console.String(), "")
+	cfg := testConfig(t, qemu)
+	cfg.Arch = "arm64"
+	if _, err := Run(context.Background(), cfg); err != nil {
+		t.Fatal(err)
+	}
+	args, _ := os.ReadFile(argsFile)
+	if !strings.Contains(string(args), "virt,accel=tcg") || !strings.Contains(string(args), "console=ttyAMA0") {
+		t.Errorf("qemu args = %s", args)
+	}
+	cfg.Arch = "riscv"
+	if _, err := Run(context.Background(), cfg); err == nil {
+		t.Error("an unknown architecture ran")
+	}
+}
+
 func TestFrameFilter(t *testing.T) {
 	var out bytes.Buffer
 	f := &frameFilter{w: &out}

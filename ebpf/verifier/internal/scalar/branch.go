@@ -102,7 +102,7 @@ func BranchWith(op ebpf.JumpOp, a, b Scalar, is32 bool, q Quirks) (ta, tb, fa, f
 	// value, and an equality or bit test only when the first one is too.
 	_, ca := constOf(a, is32)
 	_, cb := constOf(b, is32)
-	if cb && (ca || !(op == ebpf.JumpEQ || op == ebpf.JumpNE || op == ebpf.JumpSET)) {
+	if cb && (ca || op != ebpf.JumpEQ && op != ebpf.JumpNE && op != ebpf.JumpSET) {
 		return
 	}
 	if !taken {

@@ -3,6 +3,7 @@ package verifier
 import (
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/verifier/internal/scalar"
 )
 
 // since reports whether the target kernel has the behaviour that Linux
@@ -63,5 +64,36 @@ func (w *walker) assignSpillID(st *verifierState, in *ebpf.Instruction) {
 	r := &f.Regs[in.Src]
 	if r.Type == Scalar && r.ID == 0 && !isKnown(r) {
 		r.ID = w.newID()
+	}
+}
+
+// release is the set of behaviours that differ between kernel releases and
+// that the walk reproduces. It is computed once from the target kernel.
+type release struct {
+	// rangeBranch: a comparison with == or != (and a bit test) that the
+	// value ranges prove impossible prunes the path (Linux 6.6 on). Older
+	// kernels prune only when both operands are single values.
+	rangeBranch bool
+
+	// excludeEnds: a != or == test against a single value removes that value
+	// from the end of the other operand's range (Linux 6.12 on).
+	excludeEnds bool
+
+	// endBounds: the byte-swap and endianness instructions keep what is
+	// known about the operand (Linux 6.18 on). Older kernels yield an
+	// unknown scalar.
+	endBounds bool
+}
+
+// quirks returns the scalar-package view of the release.
+func (r release) quirks() scalar.Quirks {
+	return scalar.Quirks{RangeBranch: r.rangeBranch, ExcludeEnds: r.excludeEnds, EndBounds: r.endBounds}
+}
+
+func releaseFor(c *config) release {
+	return release{
+		rangeBranch: c.since(6, 6),
+		excludeEnds: c.since(6, 12),
+		endBounds:   c.since(6, 18),
 	}
 }

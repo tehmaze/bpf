@@ -104,6 +104,8 @@ type config struct {
 	helpers    HelperTable
 	anyType    bool
 
+	rel release
+
 	// stats, when set, receives the walk's work counts, for tests.
 	stats *walkStats
 }
@@ -113,6 +115,7 @@ func newConfig(opts []Option) config {
 	for _, o := range opts {
 		o(&c)
 	}
+	c.rel = releaseFor(&c)
 	return c
 }
 

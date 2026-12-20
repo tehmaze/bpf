@@ -17,6 +17,10 @@ func TestConstFolding(t *testing.T) {
 				}
 				for _, a := range vals {
 					for _, b := range vals {
+						if (op == ebpf.ALULsh || op == ebpf.ALURsh || op == ebpf.ALUArsh) && b >= width(is64) {
+							// Oversized shifts are not modelled: see TestOversizedShift.
+							continue
+						}
 						var off int16
 						var got Scalar
 						if signed {
@@ -282,5 +286,25 @@ func TestTnum(t *testing.T) {
 	}
 	if r := TnumUnknown().ClearSubreg(); r.Mask != 0xffffffff00000000 {
 		t.Errorf("ClearSubreg: %v", r)
+	}
+}
+
+func width(is64 bool) uint64 {
+	if is64 {
+		return 64
+	}
+	return 32
+}
+
+func TestOversizedShift(t *testing.T) {
+	for _, op := range []ebpf.ALUOp{ebpf.ALULsh, ebpf.ALURsh, ebpf.ALUArsh} {
+		got := ALU(op, Const(1), Const(32), false)
+		if _, ok := got.IsConst(); ok || got.UMax != math.MaxUint32 {
+			t.Errorf("op %#x 32-bit by 32: %v, want unknown 32-bit", op, got)
+		}
+		got = ALU(op, Const(1), Const(64), true)
+		if _, ok := got.IsConst(); ok || got.UMax != math.MaxUint64 {
+			t.Errorf("op %#x 64-bit by 64: %v, want unknown", op, got)
+		}
 	}
 }

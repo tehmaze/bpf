@@ -173,7 +173,7 @@ func (w *walker) condJump(st *verifierState, in *ebpf.Instruction, pc int) (*ver
 	fall := pc + in.Slots()
 
 	if dst.Type == Scalar && src.Type == Scalar {
-		ta, tb, fa, fb, taken, fell := scalar.Branch(op, dst.Var, src.Var, is32)
+		ta, tb, fa, fb, taken, fell := scalar.BranchWith(op, dst.Var, src.Var, is32, w.c.rel.quirks())
 		set := func(s *verifierState, a, b scalar.Scalar, next int) {
 			sf := s.cur()
 			sf.Regs[d].Var = a

@@ -91,8 +91,10 @@ func (w *walker) alu(st *verifierState, in *ebpf.Instruction) error {
 		}
 		if op == ebpf.ALUNeg {
 			dst.Var = scalar.ALU(ebpf.ALUNeg, dst.Var, scalar.Const(0), is64)
-		} else {
+		} else if w.c.rel.endBounds {
 			dst.Var = scalar.End(dst.Var, int(in.Imm), x, is64)
+		} else {
+			dst.Var = scalar.Unknown()
 		}
 		dst.ID, dst.Link, dst.Off = 0, linkEqual, 0
 		return nil
@@ -276,6 +278,9 @@ func (w *walker) ptrALU(st *verifierState, d int, op ebpf.ALUOp, is64 bool, src 
 	}
 	if op != ebpf.ALUAdd && op != ebpf.ALUSub {
 		return ptrOpError(d, op, &dst)
+	}
+	if op == ebpf.ALUSub && dst.Type == PtrToStack {
+		return errf(KindPointerArith, "R%d subtraction from stack pointer prohibited", d)
 	}
 	return w.addPtr(f, d, &dst, src.Var, op)
 }

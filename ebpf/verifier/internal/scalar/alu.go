@@ -40,6 +40,17 @@ func ALUWith(op ebpf.ALUOp, dst, src Scalar, is64, signMasks bool) Scalar {
 	if op == ebpf.ALUMov {
 		return settle(src)
 	}
+	if op == ebpf.ALULsh || op == ebpf.ALURsh || op == ebpf.ALUArsh {
+		// A shift by the width or more is undefined, and the verifier
+		// does not model it.
+		width := uint64(32)
+		if is64 {
+			width = 64
+		}
+		if src.UMax >= width {
+			return zextIf(Unknown(), !is64)
+		}
+	}
 	if d, ok := dst.IsConst(); ok {
 		if s, ok := src.IsConst(); ok {
 			return Const(concrete(op, d, s, is64, false))
@@ -478,4 +489,12 @@ func extra32(op ebpf.ALUOp, a, b, r Scalar, signMasks bool) Scalar {
 		r.S32Min, r.S32Max = int32(lo), int32(hi)
 	}
 	return r
+}
+
+// zextIf returns s zero-extended from 32 bits when narrow is set.
+func zextIf(s Scalar, narrow bool) Scalar {
+	if narrow {
+		return zext32(s)
+	}
+	return s
 }

@@ -40,9 +40,6 @@ func init() {
 		h.Register(HelperMapPeekElem, helperMapPeek)
 	}
 	registrars = append(registrars, register)
-	// defaultHelpers is built before any init function runs, so it needs
-	// the helpers added by hand.
-	register(defaultHelpers, nil)
 	addProtos(
 		HelperProto{ID: HelperMapPushElem, Name: "map_push_elem", Args: [5]ArgKind{ArgConstMapPtr, ArgPtrToMapValue, ArgAnything}},
 		HelperProto{ID: HelperMapPopElem, Name: "map_pop_elem", Args: [5]ArgKind{ArgConstMapPtr, ArgPtrToUninitMapValue}},

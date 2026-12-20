@@ -1,0 +1,22 @@
+# want: none
+---
+---
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  kprobes:
+  - call: security_file_open
+    syscall: false
+---
+# only a comment
+---
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: second
+spec:
+  kprobes:
+  - call: security_file_open
+    syscall: false

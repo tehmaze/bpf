@@ -1,0 +1,13 @@
+# allow-unsupported: true
+# want: warning TP1005 spec.uprobes
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  uprobes:
+  - path: /bin/x
+    symbols: [a]
+  kprobes:
+  - call: "security_file_open"
+    syscall: false

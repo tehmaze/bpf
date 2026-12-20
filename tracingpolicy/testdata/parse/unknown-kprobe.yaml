@@ -1,0 +1,15 @@
+# want: error TP1002 spec.kprobes[0].sycall
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  kprobes:
+  - call: "security_file_open"
+    syscall: false
+    sycall: true
+    args:
+    - index: 0
+      type: "file"
+    - index: 1
+      type: "int"

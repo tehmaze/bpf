@@ -1,0 +1,3 @@
+# want: error TP1001 
+apiVersion: cilium.io/v1alpha1
+kind: [

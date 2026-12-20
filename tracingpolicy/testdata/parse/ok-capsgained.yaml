@@ -1,0 +1,18 @@
+# want: none
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  kprobes:
+  - call: "security_file_open"
+    syscall: false
+    args:
+    - index: 0
+      type: "cap_effective"
+    - index: 1
+      type: "cap_permitted"
+    selectors:
+    - matchArgs:
+      - operator: CapabilitiesGained
+        args: [0, 1]

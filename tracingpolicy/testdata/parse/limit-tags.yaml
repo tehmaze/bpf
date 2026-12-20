@@ -1,0 +1,15 @@
+# want: error TP1014 spec.kprobes[0].tags
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  kprobes:
+  - call: "security_file_open"
+    syscall: false
+    tags: ["tag0","tag1","tag2","tag3","tag4","tag5","tag6","tag7","tag8","tag9","tag10","tag11","tag12","tag13","tag14","tag15","tag16"]
+    args:
+    - index: 0
+      type: "file"
+    - index: 1
+      type: "int"

@@ -1,0 +1,8 @@
+# release: v1.7.1
+# want: error TP1002 spec.nodeSelector
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  nodeSelector: {}

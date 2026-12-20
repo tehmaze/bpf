@@ -1,0 +1,12 @@
+# want: none
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  lists:
+  - name: a
+    type: syscalls
+    values: [sys_dup, "x64/sys_dup2"]
+  kprobes:
+  - call: "list:a"

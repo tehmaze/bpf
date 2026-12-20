@@ -1,0 +1,12 @@
+# want: error TP1005 spec.selectorsMacros
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  selectorsMacros:
+    m:
+      matchPIDs: []
+  kprobes:
+  - call: "security_file_open"
+    syscall: false

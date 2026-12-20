@@ -1,0 +1,7 @@
+# want: error TP1003 apiVersion
+apiVersion: cilium.io/v1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  kprobes: []

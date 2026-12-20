@@ -1,0 +1,11 @@
+# want: none
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+  uid: abc
+  generation: 1
+spec:
+  kprobes:
+  - call: security_file_open
+    syscall: false

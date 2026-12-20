@@ -1,0 +1,6 @@
+# want: error TP1004 kind
+apiVersion: cilium.io/v1alpha1
+metadata:
+  name: test
+spec:
+  kprobes: []

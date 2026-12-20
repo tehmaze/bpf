@@ -1,0 +1,10 @@
+# want: error TP1001 spec.kprobes[0].selectors
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  kprobes:
+  - call: "security_file_open"
+    selectors:
+      matchPIDs: []

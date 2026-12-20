@@ -1,0 +1,13 @@
+# release: v1.7.1
+# want: warning TP1022 spec.options[0].name
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  options:
+  - name: "uprobe-heap-size"
+    value: "100"
+  kprobes:
+  - call: "security_file_open"
+    syscall: false

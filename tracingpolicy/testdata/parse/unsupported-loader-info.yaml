@@ -1,0 +1,10 @@
+# want: info TP1005 spec.loader
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  loader: true
+  kprobes:
+  - call: "security_file_open"
+    syscall: false

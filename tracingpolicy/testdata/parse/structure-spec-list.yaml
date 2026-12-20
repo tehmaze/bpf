@@ -1,0 +1,7 @@
+# want: error TP1001 spec
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+- a

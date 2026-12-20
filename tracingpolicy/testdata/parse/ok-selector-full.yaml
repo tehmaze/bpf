@@ -1,0 +1,44 @@
+# want: none
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  kprobes:
+  - call: "security_file_open"
+    syscall: false
+    args:
+    - index: 0
+      type: "file"
+    - index: 1
+      type: "int"
+    selectors:
+    - matchPIDs:
+      - operator: NotIn
+        values: [0, 1]
+        isNamespacePID: true
+        followForks: true
+      matchBinaries:
+      - operator: In
+        values: ["/usr/bin/sh"]
+        followChildren: true
+      matchParentBinaries:
+      - operator: Prefix
+        values: ["/usr"]
+      matchNamespaces:
+      - namespace: Pid
+        operator: In
+        values: ["host_ns"]
+      matchNamespaceChanges:
+      - operator: In
+        values: ["Mnt"]
+      matchCapabilities:
+      - operator: In
+        values: ["CAP_SYS_ADMIN"]
+      matchCapabilityChanges:
+      - operator: NotIn
+        values: ["cap_net_raw"]
+      matchActions:
+      - action: Post
+        rateLimit: "1m"
+      - action: Sigkill

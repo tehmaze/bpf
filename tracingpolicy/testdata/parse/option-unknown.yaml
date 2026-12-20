@@ -1,0 +1,12 @@
+# want: warning TP1022 spec.options[0].name
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  options:
+  - name: "frobnicate"
+    value: "1"
+  kprobes:
+  - call: "security_file_open"
+    syscall: false

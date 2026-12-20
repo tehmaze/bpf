@@ -12,12 +12,14 @@
 // calls the sensor links, and reports whether an event was posted, which
 // action it carries, and the signals and overrides the programs asked for.
 //
-// Only what a policy needs is modelled so far: kprobes on a function whose
-// arguments are int, string, file or path values, matchBinaries and string
-// matchArgs with prefix or postfix operators, and the Post, NoPost, Sigkill,
-// Signal and Override actions. A policy outside that fails to encode with
-// [ErrUnsupported]; a program that reads memory the model lacks fails the
-// run instead of seeing zeros.
+// Only what a policy needs is modelled so far: kprobes on a function or a
+// system call whose arguments are int, string, file or path values; matchArgs
+// with the Equal, NotEqual, Prefix, Postfix, GreaterThan, LessThan and Mask
+// operators; matchBinaries; matchPIDs, matchNamespaces, matchCapabilities and
+// the two changes filters; and the Post, NoPost, Sigkill, Signal and Override
+// actions, in enforce and monitor mode. A policy outside that fails to encode
+// with [ErrUnsupported]; a program that reads memory the model lacks fails
+// the run instead of seeing zeros.
 //
 // The objects are GPL-licensed and are not part of this repository. The tests
 // get them, and the BTF of the 6.12 test kernel, from internal/tetragonobj,

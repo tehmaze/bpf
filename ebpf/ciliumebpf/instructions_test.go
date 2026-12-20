@@ -270,6 +270,25 @@ func TestFromInstructionsReferences(t *testing.T) {
 		t.Errorf("func ptr = %+v, want imm %d", f, 11-7-1)
 	}
 
+	t.Run("agrees with cilium marshal", func(t *testing.T) {
+		// cilium resolves function references relative to the first slot of
+		// the instruction, for function pointers as for calls. The map
+		// loads are left out: marshalling keeps their placeholder.
+		var buf bytes.Buffer
+		if err := insns.Marshal(&buf, binary.LittleEndian); err != nil {
+			t.Fatal(err)
+		}
+		raw, err := ebpf.Decode(buf.Bytes(), binary.LittleEndian)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, i := range []int{3, 4, 5} {
+			if raw[i].Imm != got[i].Imm || raw[i].Off != got[i].Off || raw[i].Imm64 != got[i].Imm64 {
+				t.Errorf("instruction %d: cilium marshals %+v, converted %+v", i, raw[i], got[i])
+			}
+		}
+	})
+
 	t.Run("no MapIndex", func(t *testing.T) {
 		_, err := FromInstructions(insns)
 		if !errors.Is(err, ErrUnresolved) {

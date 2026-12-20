@@ -10,6 +10,7 @@ import (
 
 	cebpf "github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/asm"
+	cbtf "github.com/cilium/ebpf/btf"
 
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
@@ -37,6 +38,22 @@ func objectFiles(t *testing.T) []string {
 	return files
 }
 
+// testName names a subtest after an object, with its directory so that
+// objects of different directories do not collide.
+func testName(file string) string {
+	return filepath.Base(filepath.Dir(file)) + "/" + filepath.Base(file)
+}
+
+// hasCORE reports whether a program of the spec carries CO-RE relocations.
+func hasCORE(ps *cebpf.ProgramSpec) bool {
+	for iter := ps.Instructions.Iterate(); iter.Next(); {
+		if cbtf.CORERelocationMetadata(iter.Ins) != nil {
+			return true
+		}
+	}
+	return false
+}
+
 // loadSpec reads an object with cilium, skipping the test for objects it
 // cannot read (global data with extra sections and jump tables).
 func loadSpec(t *testing.T, file string) *cebpf.CollectionSpec {
@@ -52,7 +69,7 @@ func loadSpec(t *testing.T, file string) *cebpf.CollectionSpec {
 // no help of this repository's object reader.
 func TestFromCollectionSpec(t *testing.T) {
 	for _, file := range objectFiles(t) {
-		t.Run(filepath.Base(file), func(t *testing.T) {
+		t.Run(testName(file), func(t *testing.T) {
 			spec := loadSpec(t, file)
 			c, err := FromCollectionSpec(spec)
 			if err != nil {
@@ -102,6 +119,13 @@ func TestFromCollectionSpec(t *testing.T) {
 					t.Errorf("program %q = %q %v %v %q, spec has %q %v %v %q", p.Name,
 						p.Section, p.Type, p.AttachType, p.AttachTo,
 						ps.SectionName, ps.Type, ps.AttachType, ps.AttachTo)
+				}
+				if hasCORE(ps) {
+					// No target BTF: the program must say so and carry no code.
+					if !errors.Is(p.Err, object.ErrCORE) || p.Instructions != nil {
+						t.Errorf("program %q has CO-RE relocations: Err = %v, Instructions = %d", p.Name, p.Err, len(p.Instructions))
+					}
+					continue
 				}
 				if p.Err != nil {
 					t.Errorf("program %q: %v", p.Name, p.Err)
@@ -160,7 +184,10 @@ func checkProgram(t *testing.T, c *object.Collection, p *object.Program, ps *ceb
 				t.Errorf("program %q insn %d: value offset %d, spec has %d", p.Name, iter.Index, got.Imm64>>32, uint64(want.Constant)>>32)
 			}
 		case ref != "" && want.IsLoadOfFunctionPointer():
-			if target := at + 2 + int(got.Imm); target != symbols[ref] {
+			// Like a call, the immediate is relative to the slot after the
+			// first slot of the instruction (the kernel's rule, and the one
+			// cilium encodes with), not to the slot after the second.
+			if target := at + 1 + int(got.Imm); target != symbols[ref] {
 				t.Errorf("program %q insn %d: function pointer reaches slot %d, %q is at %d", p.Name, iter.Index, target, ref, symbols[ref])
 			}
 		case ref != "" && want.IsFunctionCall():
@@ -329,7 +356,7 @@ func loadOurs(t *testing.T, path string) (c *object.Collection) {
 // reading of ebpf/object.
 func TestAgainstObject(t *testing.T) {
 	for _, file := range objectFiles(t) {
-		t.Run(filepath.Base(file), func(t *testing.T) {
+		t.Run(testName(file), func(t *testing.T) {
 			spec := loadSpec(t, file)
 			theirs, err := FromCollectionSpec(spec)
 			if err != nil {

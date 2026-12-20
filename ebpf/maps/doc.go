@@ -2,9 +2,12 @@
 //
 // These are the maps a program run by [github.com/tehmaze/bpf/ebpf] can reach
 // through helpers: arrays ([Array]), hash tables ([Hash]), program arrays
-// ([ProgArray]) and the jump tables of gotox ([InsnArray]). [Type] names the
-// kernel's BPF_MAP_TYPE_* numbering, but only these four types are
-// implemented.
+// ([ProgArray]), the jump tables of gotox ([InsnArray]), longest-prefix-match
+// tries ([LPMTrie]), queues ([Queue]), stacks ([Stack]) and Bloom filters
+// ([BloomFilter]). Programs send records to the host through ring buffers
+// ([RingBuf]) and perf event arrays ([PerfEventArray]), which the host reads
+// with a [RingBufReader] or a [PerfReader]. [Type] names the kernel's
+// BPF_MAP_TYPE_* numbering, but only these types are implemented.
 //
 // # Using maps
 //
@@ -22,7 +25,10 @@
 // error corresponds to a Linux errno. [Errno] converts an error to the
 // positive errno, and a helper returns its negation to the program. Test
 // errors with [errors.Is] against [ErrKeyExist], [ErrKeyNotExist], [ErrFull]
-// and the other sentinels.
+// and the other sentinels. A full LPM trie answers ENOSPC ([ErrNoSpace]) where
+// a hash table answers E2BIG, and a Bloom filter refuses pop with the
+// kernel-internal ENOTSUPP (524, [ErrNotSupp]) and delete with EOPNOTSUPP
+// ([ErrNotSupported]).
 //
 // # Concurrency
 //

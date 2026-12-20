@@ -230,7 +230,7 @@ func TestOracleMapBloomFilter(t *testing.T) {
 			sameErrno(t, "pop", kerr, oerr)
 			sameErrno(t, "delete", k.delete(nil), o.Delete(nil))
 			_, kerr = k.nextKey(nil)
-			sameErrno(t, "get_next_key", kerr, maps.ErrNotSupp)
+			sameErrno(t, "get_next_key", kerr, maps.ErrNotSupported)
 		})
 	}
 }

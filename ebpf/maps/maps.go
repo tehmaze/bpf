@@ -5,13 +5,9 @@ import (
 	"fmt"
 )
 
-// Type is a map type, using the Linux BPF_MAP_TYPE_* numbering. Only
-// [TypeHash], [TypeArray], [TypeProgArray] and [TypeInsnArray] have
-// implementations in this package; the others exist so that code can name the
-// kernel types.
-//
-// [TypeQueue], [TypeStack], [TypeBloomFilter] and [TypeLPMTrie] have
-// implementations as well.
+// Type is a map type, using the Linux BPF_MAP_TYPE_* numbering. It names
+// every kernel type; the package documentation lists the ones this package
+// implements.
 type Type uint32
 
 // Map types (include/uapi/linux/bpf.h, enum bpf_map_type).
@@ -191,6 +187,10 @@ var (
 	// the kernel-internal errno 524 that no libc names, such as popping from
 	// a Bloom filter.
 	ErrNotSupp = errors.New("maps: operation not supported (ENOTSUPP)")
+
+	// ErrNotSupported reports an operation that the map type refuses with
+	// EOPNOTSUPP, such as deleting from a Bloom filter.
+	ErrNotSupported = errors.New("maps: operation not supported")
 )
 
 // Linux errno values.
@@ -221,6 +221,8 @@ func Errno(err error) int {
 		return eNOSPC
 	case errors.Is(err, ErrNotSupp):
 		return eNOTSUPP
+	case errors.Is(err, ErrNotSupported):
+		return eOPNOTS
 	default:
 		return eINVAL
 	}

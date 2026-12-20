@@ -90,7 +90,7 @@ func TestBloomOperations(t *testing.T) {
 	if _, err := b.Pop(); Errno(err) != 524 {
 		t.Errorf("pop: %v", err)
 	}
-	if err := b.Delete(nil); Errno(err) != 524 {
+	if err := b.Delete(nil); Errno(err) != 95 {
 		t.Errorf("delete: %v", err)
 	}
 	if b.Lookup(nil) != nil || b.KeySize() != 0 || b.ValueSize() != 4 || b.MaxEntries() != 10 || b.Type() != TypeBloomFilter {

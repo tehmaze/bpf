@@ -34,7 +34,8 @@ const bloomMaxBits = 1 << 32
 //   - Peek (BPF_MAP_LOOKUP_ELEM with the value in the value buffer,
 //     bpf_map_peek_elem) returns success when the value is possibly present
 //     and ENOENT when it is definitely absent.
-//   - Pop, delete and get_next_key fail with ENOTSUPP (524).
+//   - Pop fails with ENOTSUPP (524); delete and get_next_key fail with
+//     EOPNOTSUPP (95).
 //
 // The filter never reports an added value as absent. Its hash functions and
 // the size of its bit array are its own, not the kernel's, so the set of
@@ -176,5 +177,5 @@ func (b *BloomFilter) Update(key, value []byte, flags uint64) error {
 	return b.Push(value, flags)
 }
 
-// Delete fails with [ErrNotSupp]: values cannot be removed.
-func (*BloomFilter) Delete([]byte) error { return ErrNotSupp }
+// Delete fails with [ErrNotSupported]: values cannot be removed.
+func (*BloomFilter) Delete([]byte) error { return ErrNotSupported }

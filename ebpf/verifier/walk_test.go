@@ -30,14 +30,15 @@ const (
 
 // Helper IDs used by the tests.
 const (
-	hMapLookup  = 1
-	hMapUpdate  = 2
-	hProbeRead  = 4
-	hKtime      = 5
-	hTailCall   = 12
-	hXdpAdjMeta = 54
-	hRingReserv = 131
-	hRingSubmit = 132
+	hMapLookup   = 1
+	hMapUpdate   = 2
+	hProbeRead   = 4
+	hTracePrintk = 6
+	hKtime       = 5
+	hTailCall    = 12
+	hXdpAdjMeta  = 54
+	hRingReserv  = 131
+	hRingSubmit  = 132
 )
 
 // testMaps are the maps the test programs use: 0 is an array of 16 byte
@@ -263,18 +264,23 @@ var walkCases = []walkCase{
 	{name: "unknown helper", prog: func(a *ebpf.Assembler) {
 		a.Emit(ebpf.CallImm(9999), ebpf.Exit())
 	}, want: "invalid func unknown#9999", insn: 0, kind: KindHelper},
+	// bpf_trace_printk is GPL-only and open to socket filters.
 	{name: "gpl helper without gpl", prog: func(a *ebpf.Assembler) {
-		a.Emit(ebpf.Mov64Reg(r1, r10), ebpf.Add64Imm(r1, -8), ebpf.Mov64Imm(r2, 8), ebpf.Mov64Imm(r3, 0),
-			ebpf.CallImm(hProbeRead), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		a.Emit(ebpf.StDW(r10, -8, 0), ebpf.Mov64Reg(r1, r10), ebpf.Add64Imm(r1, -8), ebpf.Mov64Imm(r2, 8),
+			ebpf.CallImm(hTracePrintk), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
 	}, want: "cannot call GPL-restricted function from non-GPL compatible program", insn: 4, kind: KindHelper},
 	{name: "gpl helper with gpl", gpl: true, prog: func(a *ebpf.Assembler) {
-		a.Emit(ebpf.Mov64Reg(r1, r10), ebpf.Add64Imm(r1, -8), ebpf.Mov64Imm(r2, 8), ebpf.Mov64Imm(r3, 0),
-			ebpf.CallImm(hProbeRead), ebpf.LdxDW(r0, r10, -8), ebpf.Exit())
+		a.Emit(ebpf.StDW(r10, -8, 0), ebpf.Mov64Reg(r1, r10), ebpf.Add64Imm(r1, -8), ebpf.Mov64Imm(r2, 8),
+			ebpf.CallImm(hTracePrintk), ebpf.LdxDW(r0, r10, -8), ebpf.Exit())
 	}, noRun: true},
 	{name: "helper size unbounded", gpl: true, prog: func(a *ebpf.Assembler) {
-		a.Emit(ebpf.LdxW(r2, r1, 0), ebpf.Mov64Reg(r1, r10), ebpf.Add64Imm(r1, -8), ebpf.Mov64Imm(r3, 0),
+		a.Emit(ebpf.StDW(r10, -8, 0), ebpf.LdxW(r2, r1, 0), ebpf.Or64Imm(r2, 1), ebpf.Mov64Reg(r1, r10),
+			ebpf.Add64Imm(r1, -8), ebpf.CallImm(hTracePrintk), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}, want: "R2 unbounded memory access, use 'var &= const' or 'if (var < const)'", insn: 5, kind: KindMemAccess},
+	{name: "helper the program type may not call", prog: func(a *ebpf.Assembler) {
+		a.Emit(ebpf.Mov64Reg(r1, r10), ebpf.Add64Imm(r1, -8), ebpf.Mov64Imm(r2, 8), ebpf.Mov64Imm(r3, 0),
 			ebpf.CallImm(hProbeRead), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
-	}, want: "R2 unbounded memory access, use 'var &= const' or 'if (var < const)'", insn: 4, kind: KindMemAccess},
+	}, want: "program of this type cannot use helper probe_read#4", insn: 4, kind: KindHelper},
 	{name: "ring buffer reserve and submit", prog: func(a *ebpf.Assembler) {
 		a.Emit(ebpf.LdMapFD(r1, 3), ebpf.Mov64Imm(r2, 8), ebpf.Mov64Imm(r3, 0), ebpf.CallImm(hRingReserv))
 		a.Jump(ebpf.JeqImm(r0, 0, 0), "out")

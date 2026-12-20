@@ -18,7 +18,7 @@ selftests	verifier_bounds.bpf.o:deduce64_from_32_before_block_start	-	-	-	-	-	-	
 selftests	verifier_bounds.bpf.o:deduce64_from_32_wrapping_32bit	-	-	-	-	-	-	.	.	.	.	.	x	x
 selftests	verifier_bounds.bpf.o:jeq_disagreeing_tnums	-	.	.	.	.	n	n	n	n	n	n	n	n
 selftests	verifier_bounds.bpf.o:jne_disagreeing_tnums	-	.	.	.	.	n	n	n	n	n	n	n	n
-selftests	verifier_bounds.bpf.o:jset_range_analysis	-	.	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_bounds.bpf.o:jset_range_analysis	-	.	.	.	.	.	.	n	n	n	n	n	n
 selftests	verifier_bounds.bpf.o:refinement_32bounds_not_overwriting_64bounds	-	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_bounds.bpf.o:reg32_0_reg32_xor_1	-	U	.	.	.	.	.	.	.	.	.	.	.
 selftests	verifier_bounds.bpf.o:reg_0_reg_xor_1	-	U	.	.	.	.	.	.	.	.	.	.	.
@@ -80,9 +80,9 @@ selftests	verifier_cgroup_storage.bpf.o:invalid_cgroup_storage_access_6	n	n	n	n	
 selftests	verifier_cgroup_storage.bpf.o:non_zero_flags_on_a_pruned_path	-	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_cgroup_storage.bpf.o:per_cpu_cgroup_storage_access	-	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_cgroup_storage.bpf.o:valid_cgroup_storage_access	n	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_const.bpf.o:tcx1	-	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_const.bpf.o:tcx2	-	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_const.bpf.o:tcx3	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_const.bpf.o:tcx1	-	.	.	.	n	n	n	n	n	n	n	n	n
+selftests	verifier_const.bpf.o:tcx2	-	.	.	.	n	n	n	n	n	n	n	n	n
+selftests	verifier_const.bpf.o:tcx3	-	.	.	.	n	n	n	n	n	n	n	n	n
 selftests	verifier_const_or.bpf.o:constant_should_keep_constant_type	-	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_const_or.bpf.o:not_bypass_stack_boundary_checks_1	n	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_const_or.bpf.o:not_bypass_stack_boundary_checks_2	n	n	n	n	n	n	n	n	n	n	n	n	n
@@ -346,8 +346,8 @@ selftests	verifier_helper_value_access.bpf.o:via_variable_wrong_max_check_1	n	n	
 selftests	verifier_helper_value_access.bpf.o:via_variable_wrong_max_check_2	n	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_int_ptr.bpf.o:arg_ptr_to_long_initialized	-	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_int_ptr.bpf.o:arg_ptr_to_long_misaligned	-	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_int_ptr.bpf.o:arg_ptr_to_long_uninitialized	-	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_int_ptr.bpf.o:ptr_to_long_half_uninitialized	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_int_ptr.bpf.o:arg_ptr_to_long_uninitialized	-	.	.	.	n	n	n	n	n	n	n	n	n
+selftests	verifier_int_ptr.bpf.o:ptr_to_long_half_uninitialized	-	.	.	.	n	n	n	n	n	n	n	n	n
 selftests	verifier_int_ptr.bpf.o:to_long_size_sizeof_long	-	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_iterating_callbacks.bpf.o:bpf_loop_iter_limit_nested	-	.	-	.	n	n	n	n	n	n	n	n	n
 selftests	verifier_iterating_callbacks.bpf.o:bpf_loop_iter_limit_ok	-	n	-	n	n	n	n	n	n	n	n	n	n

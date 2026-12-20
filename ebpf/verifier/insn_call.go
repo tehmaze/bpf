@@ -88,6 +88,9 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 	if w.p.Type != progs.TypeUnspec && w.c.features.ProgramHelper(w.p.Type, id) == features.Absent {
 		return errf(KindHelper, "program of this type cannot use helper %s", helperLabel(id))
 	}
+	if w.c.typeDeniesHelper(w.p.Type, id) {
+		return errf(KindHelper, "program of this type cannot use helper %s", helperLabel(id))
+	}
 	if name, named := ebpf.HelperName(id); named && !w.c.helperAllowed(w.p.Type, name) {
 		return errf(KindHelper, "program of this type cannot use helper %s", helperLabel(id))
 	}

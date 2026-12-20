@@ -302,7 +302,7 @@ func TestRingbufReservationOffset(t *testing.T) {
 
 func TestZeroSizedVariableStackArg(t *testing.T) {
 	// probe_read of size zero into a stack pointer whose offset may point
-	// above the frame.
+	// above the frame, from a kprobe, which may call probe_read.
 	prog := func(mask int32) func(a *ebpf.Assembler) {
 		return func(a *ebpf.Assembler) {
 			a.Emit(ebpf.StDW(r10, -16, 0), ebpf.StDW(r10, -8, 0), ebpf.LdxW(r1, r1, 0), ebpf.And64Imm(r1, mask),
@@ -311,8 +311,8 @@ func TestZeroSizedVariableStackArg(t *testing.T) {
 		}
 	}
 	runUnsound(t, []unsoundCase{
-		{name: "offset reaches above the frame", typ: progs.TypeSocketFilter, prog: prog(0x3f),
+		{name: "offset reaches above the frame", typ: progs.TypeKprobe, prog: prog(0x3f),
 			want: "invalid variable-offset", kind: KindMemAccess},
-		{name: "offset stays in the frame", typ: progs.TypeSocketFilter, prog: prog(0x7)},
+		{name: "offset stays in the frame", typ: progs.TypeKprobe, prog: prog(0x7)},
 	})
 }

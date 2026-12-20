@@ -37,19 +37,19 @@ func TestFalseRejects(t *testing.T) {
 	const nullMap = "R0 invalid mem access 'map_value_or_null'"
 	runUnsound(t, []unsoundCase{
 		{
-			name: "scalar for a nullable pointer on 6.1", typ: progs.TypeSocketFilter, kernel: "6.1",
+			name: "scalar for a nullable pointer on 6.1", typ: progs.TypeSchedCLS, kernel: "6.1",
 			prog: csumDiffNullMem(42),
 		},
 		{
-			name: "scalar for a nullable pointer on 6.12", typ: progs.TypeSocketFilter, kernel: "6.12",
+			name: "scalar for a nullable pointer on 6.12", typ: progs.TypeSchedCLS, kernel: "6.12",
 			prog: csumDiffNullMem(42), want: "R1 type=scalar expected=", kind: KindHelper,
 		},
 		{
-			name: "scalar for a nullable pointer on 6.19", typ: progs.TypeSocketFilter, kernel: "6.19",
+			name: "scalar for a nullable pointer on 6.19", typ: progs.TypeSchedCLS, kernel: "6.19",
 			prog: csumDiffNullMem(42),
 		},
 		{
-			name: "NULL for a nullable pointer", typ: progs.TypeSocketFilter, kernel: "6.12",
+			name: "NULL for a nullable pointer", typ: progs.TypeSchedCLS, kernel: "6.12",
 			prog: csumDiffNullMem(0),
 		},
 		{

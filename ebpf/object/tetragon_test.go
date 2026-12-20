@@ -1,14 +1,10 @@
 package object
 
 import (
-	"context"
 	"debug/elf"
 	"errors"
 	"fmt"
-	"io"
 	stdmaps "maps"
-	"os"
-	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -16,93 +12,12 @@ import (
 	"strings"
 	"testing"
 	"text/tabwriter"
-	"time"
 
 	"github.com/tehmaze/bpf/ebpf"
-	"github.com/tehmaze/bpf/ebpf/btf"
 	"github.com/tehmaze/bpf/ebpf/ctx"
 	"github.com/tehmaze/bpf/ebpf/maps"
-	"github.com/tehmaze/bpf/ebpf/object/internal/ociimage"
+	"github.com/tehmaze/bpf/internal/tetragonobj"
 )
-
-// Tetragon's eBPF objects are GPL-licensed. This test fetches them at run
-// time from the public release image and reads them in place; nothing
-// derived from them is committed, and they are never loaded into a kernel.
-//
-// It is opt-in: set BPF_TETRAGON_OBJECTS=1 to run it. The first run
-// downloads the image layers (a few hundred MB) and keeps the extracted
-// objects in os.UserCacheDir()/bpf-tetragon/<digest>/, so later runs are
-// offline.
-//
-// When the vmlinux BTF of the pinned 6.12 CI kernel is in the cache of the
-// VM runner (os.UserCacheDir()/bpf-loadcheck/<digest>-amd64/vmlinux.btf),
-// the objects are also read with it as CO-RE target, and the number of
-// programs that still carry ErrCORE is logged.
-const (
-	// tetragonRepo is the repository and tetragonTag the release the digest
-	// below was resolved from on 2026-12-20, the latest stable release then.
-	tetragonRepo = "cilium/tetragon"
-	tetragonTag  = "v1.8.0"
-
-	// tetragonIndex is the digest of the multi-platform image index of
-	// tetragonRepo:tetragonTag.
-	tetragonIndex = "sha256:5ed9088a1582131d71b06c98e0d549a37a71ae63ab13aabefc7a47553c822a9d"
-
-	// kernel612BTF is the cache directory, below the vmrun cache, of the
-	// 6.12 ci-kernel (internal/vmrun/kernels.txt).
-	kernel612BTF = "0845b631b4396741-amd64"
-)
-
-// tetragonObjects returns the directory with the extracted bpf_*.o files,
-// fetching them when the cache has none.
-func tetragonObjects(t *testing.T) string {
-	t.Helper()
-	cache, err := os.UserCacheDir()
-	if err != nil {
-		t.Skipf("no user cache dir: %v", err)
-	}
-	dir := filepath.Join(cache, "bpf-tetragon", strings.TrimPrefix(tetragonIndex, "sha256:")[:16])
-	if m, _ := filepath.Glob(filepath.Join(dir, "bpf_*.o")); len(m) > 0 {
-		return dir
-	}
-
-	tmp := dir + ".partial"
-	_ = os.RemoveAll(tmp)
-	if err := os.MkdirAll(tmp, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = os.RemoveAll(tmp) }()
-
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
-	defer cancel()
-	c := &ociimage.Client{BaseURL: "https://quay.io", Repo: tetragonRepo}
-	err = c.Extract(ctx, tetragonIndex, "amd64",
-		func(name string) bool {
-			base := path.Base(name)
-			return path.Dir(name) == "var/lib/tetragon" && strings.HasPrefix(base, "bpf_") && strings.HasSuffix(base, ".o")
-		},
-		func(name string, r io.Reader) error {
-			f, err := os.Create(filepath.Join(tmp, path.Base(name)))
-			if err != nil {
-				return err
-			}
-			if _, err := io.Copy(f, r); err != nil {
-				_ = f.Close()
-				return err
-			}
-			return f.Close()
-		})
-	if err != nil {
-		t.Fatalf("fetching %s:%s@%s: %v", tetragonRepo, tetragonTag, tetragonIndex, err)
-	}
-	if m, _ := filepath.Glob(filepath.Join(tmp, "bpf_*.o")); len(m) == 0 {
-		t.Fatalf("no /var/lib/tetragon/bpf_*.o in %s@%s", tetragonRepo, tetragonIndex)
-	}
-	if err := os.Rename(tmp, dir); err != nil {
-		t.Fatal(err)
-	}
-	return dir
-}
 
 // funcSymbols counts the global and local functions outside ".text" that
 // the symbol table of an object defines: the programs a loader must find.
@@ -201,18 +116,20 @@ func counts(m map[string]int) string {
 	return strings.Join(parts, " ")
 }
 
+// TestTetragonObjects reads every BPF object of the pinned Tetragon release
+// (see internal/tetragonobj; opt-in), with and without the 6.12 kernel BTF
+// as CO-RE target, and checks that every program is found and that none
+// hits a relocation or map shape the reader does not handle.
 func TestTetragonObjects(t *testing.T) {
-	if os.Getenv("BPF_TETRAGON_OBJECTS") != "1" {
-		t.Skip("set BPF_TETRAGON_OBJECTS=1 to fetch and read Tetragon's BPF objects")
-	}
-	dir := tetragonObjects(t)
+	tetragonobj.Require(t)
+	dir := tetragonobj.Dir(t)
 	files, err := filepath.Glob(filepath.Join(dir, "bpf_*.o"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no objects in %s: %v", dir, err)
 	}
 	slices.Sort(files)
 
-	target := tetragonTarget(t)
+	target := tetragonobj.KernelBTF(t, "6.12")
 	if target == nil {
 		t.Log("no 6.12 kernel BTF in the loadcheck cache; CO-RE is not resolved")
 	}
@@ -309,7 +226,7 @@ func TestTetragonObjects(t *testing.T) {
 		_, _ = fmt.Fprintln(w, r)
 	}
 	_ = w.Flush()
-	t.Logf("%s:%s@%s, %d objects\n%s", tetragonRepo, tetragonTag, tetragonIndex, len(files), sb.String())
+	t.Logf("%s:%s@%s, %d objects\n%s", tetragonobj.Repo, tetragonobj.Tag, tetragonobj.Index, len(files), sb.String())
 	t.Logf("%d kfunc externs and %d ksym externs, summed over the objects", totalKfuncs, totalKsyms)
 	t.Logf("%d programs without an Err: %d without a target, %d with the 6.12 kernel BTF as target", total, okWithout, okWith)
 	t.Logf("%d programs with ErrUnresolvedFunc; with cel_expr_* stubs and the target BTF %d programs without an Err, %d of them linking a stub", unresolved, okStubbed, celPrograms)
@@ -383,13 +300,11 @@ func causesOf(err error) []string {
 // kfuncs of [ebpf.DefaultKfuncs], an address for every ksym and stubs for
 // the cel_expr_* functions, and checks that each failure is a known gap.
 func TestTetragonVMs(t *testing.T) {
-	if os.Getenv("BPF_TETRAGON_OBJECTS") != "1" {
-		t.Skip("set BPF_TETRAGON_OBJECTS=1 to fetch and read Tetragon's BPF objects")
-	}
-	dir := tetragonObjects(t)
+	tetragonobj.Require(t)
+	dir := tetragonobj.Dir(t)
 	files, _ := filepath.Glob(filepath.Join(dir, "bpf_*.o"))
 	slices.Sort(files)
-	target := tetragonTarget(t)
+	target := tetragonobj.KernelBTF(t, "6.12")
 	if target == nil {
 		t.Skip("no 6.12 kernel BTF in the loadcheck cache")
 	}
@@ -464,24 +379,4 @@ func TestTetragonVMs(t *testing.T) {
 	report("programs", failed)
 	report("program array slots", slots)
 	report("behind a map gap", hidden)
-}
-
-// tetragonTarget returns the vmlinux BTF of the 6.12 kernel from the cache of
-// the VM runner, or nil.
-func tetragonTarget(t *testing.T) *btf.Spec {
-	t.Helper()
-	cache, err := os.UserCacheDir()
-	if err != nil {
-		return nil
-	}
-	p := filepath.Join(cache, "bpf-loadcheck", kernel612BTF, "vmlinux.btf")
-	if _, err := os.Stat(p); err != nil {
-		return nil
-	}
-	target, err := btf.LoadFile(p)
-	if err != nil {
-		t.Logf("target BTF %s: %v", p, err)
-		return nil
-	}
-	return target
 }

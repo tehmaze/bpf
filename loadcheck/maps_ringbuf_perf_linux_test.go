@@ -537,15 +537,21 @@ func TestOraclePerfEventOutput(t *testing.T) {
 		}
 	}
 	o.run(n)
-	rd := ours.Reader()
-	for cpu, ev := range events {
-		var got [][]byte
-		for rec := range rd.All() {
-			if rec.CPU != uint32(cpu) {
-				t.Errorf("sample for cpu %d read while looking at cpu %d", rec.CPU, cpu)
+	// The reader serves all CPUs, so drain it once and sort the samples by
+	// CPU before comparing them with each CPU's kernel ring.
+	byCPU := map[uint32][][]byte{}
+	for rec := range ours.Reader().All() {
+		byCPU[rec.CPU] = append(byCPU[rec.CPU], rec.Raw)
+	}
+	for cpu := range perfSlots {
+		ev, ok := events[cpu]
+		if !ok {
+			if len(byCPU[uint32(cpu)]) != 0 {
+				t.Errorf("cpu %d: interpreter has samples for a slot without an event", cpu)
 			}
-			got = append(got, rec.Raw)
+			continue
 		}
+		got := byCPU[uint32(cpu)]
 		want := ev.read()
 		if len(got) != len(want) {
 			t.Errorf("cpu %d: interpreter has %d samples, kernel %d", cpu, len(got), len(want))

@@ -9,7 +9,7 @@ import (
 const slotSize = 8
 
 // byteKind is what the verifier knows about one stack byte.
-type byteKind uint8
+type byteKind = uint8
 
 const (
 	// byteInvalid was never written.

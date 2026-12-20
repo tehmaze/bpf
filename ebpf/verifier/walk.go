@@ -1,8 +1,11 @@
 package verifier
 
 import (
+	"bytes"
+	"encoding/binary"
 	"errors"
 	"fmt"
+	"hash/maphash"
 	"io"
 	"slices"
 
@@ -44,6 +47,9 @@ type stored struct {
 	// live counts the unfinished paths that descend from this state. Until
 	// it drops to zero the state is still being explored and cannot prune.
 	live int
+
+	// fp is the fingerprint of st: identical states have equal ones.
+	fp uint64
 }
 
 // branch is a path that waits for its turn.
@@ -71,6 +77,7 @@ type walker struct {
 
 	processed int
 	nextID    uint32
+	scratch   []byte
 
 	// states are the stored states by instruction.
 	states  [][]*stored
@@ -215,13 +222,14 @@ func (w *walker) prune(cur *branch, pc int) (bool, error) {
 		}
 	}
 	snap := w.snapshot(st, pc)
+	fp := w.fingerprint(snap)
 	for _, s := range list {
-		if s.live > 0 && s.st.MayGotoDepth == snap.MayGotoDepth && identical(s.st, snap) {
+		if s.live > 0 && s.fp == fp && s.st.MayGotoDepth == snap.MayGotoDepth && identical(s.st, snap) {
 			return false, &Error{Insn: pc, Msg: fmt.Sprintf("infinite loop detected at insn %d", pc), Kind: KindLoop}
 		}
 	}
 	if w.nstates < maxStoredStates && len(list) < maxStatesPerInsn {
-		s := &stored{st: snap, parent: cur.anc, pc: pc, live: 1}
+		s := &stored{st: snap, parent: cur.anc, pc: pc, live: 1, fp: fp}
 		w.states[pc] = append(list, s)
 		w.nstates++
 		cur.anc = s
@@ -271,7 +279,7 @@ func identical(a, b *verifierState) bool {
 				return false
 			}
 		}
-		if af.Stack.limit != bf.Stack.limit || !slices.Equal(af.Stack.kinds, bf.Stack.kinds) {
+		if af.Stack.limit != bf.Stack.limit || !bytes.Equal(af.Stack.kinds, bf.Stack.kinds) {
 			return false
 		}
 		for s, ar := range af.Stack.spills {
@@ -282,6 +290,51 @@ func identical(a, b *verifierState) bool {
 		}
 	}
 	return true
+}
+
+// fingerprintSeed seeds the fingerprints of one process.
+var fingerprintSeed = maphash.MakeSeed()
+
+// fingerprint hashes what identical compares, so that states that differ
+// are told apart without comparing every stack byte. IDs are left out, as
+// identical matches them up to a renaming.
+func (w *walker) fingerprint(s *verifierState) uint64 {
+	var h maphash.Hash
+	h.SetSeed(fingerprintSeed)
+	buf := w.scratch[:0]
+	buf = binary.LittleEndian.AppendUint64(buf, uint64(len(s.Frames))<<32|uint64(s.Cur))
+	for _, f := range s.Frames {
+		buf = binary.LittleEndian.AppendUint64(buf, uint64(f.CallSite+1)<<32|uint64(f.Subprog)<<16|uint64(f.Frame))
+		for i := range f.Regs {
+			buf = appendReg(buf, &f.Regs[i])
+		}
+		_, _ = h.Write(buf)
+		buf = buf[:0]
+		_, _ = h.Write(f.Stack.kinds)
+		for _, r := range f.Stack.spills {
+			if r != nil {
+				buf = appendReg(buf, r)
+			}
+		}
+		_, _ = h.Write(buf)
+		buf = buf[:0]
+	}
+	w.scratch = buf
+	return h.Sum64()
+}
+
+// appendReg appends the fields of r that identical compares.
+func appendReg(buf []byte, r *regState) []byte {
+	buf = append(buf, byte(r.Type))
+	if r.Type == NotInit {
+		return buf
+	}
+	v := &r.Var
+	for _, x := range [...]uint64{v.Var.Value, v.Var.Mask, uint64(v.SMin), uint64(v.SMax), v.UMin, v.UMax,
+		uint64(v.S32Min)<<32 | uint64(uint32(v.S32Max)), uint64(v.U32Min)<<32 | uint64(v.U32Max)} {
+		buf = binary.LittleEndian.AppendUint64(buf, x)
+	}
+	return buf
 }
 
 func regIdentical(a, b *regState, ids, back map[uint32]uint32) bool {

@@ -1,8 +1,11 @@
 package verifier
 
 import (
+	"errors"
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
@@ -111,3 +114,36 @@ func TestDivModBounds(t *testing.T) {
 		}, opts: []Option{k70}},
 	})
 }
+
+// TestWalkGivesUpOnExponentialCalls checks that a program whose calls fan
+// out into more paths than the complexity limit allows is cut off by that
+// limit, quickly, instead of being walked for minutes.
+func TestWalkGivesUpOnExponentialCalls(t *testing.T) {
+	const fan, depth = 12, 7
+	insns := build(t, func(a *ebpf.Assembler) {
+		for level := range depth {
+			if level > 0 {
+				a.Label(subName(level))
+			}
+			for i := 1; i <= fan; i++ {
+				a.Emit(ebpf.Mov64Reg(r1, r10), ebpf.Add64Imm(r1, int32(-8*i)))
+				a.Call(subName(level + 1))
+			}
+			a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		}
+		a.Label(subName(depth))
+		a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	})
+	p := &Program{Instructions: insns, Type: progs.TypeSocketFilter, GPL: true}
+	start := time.Now()
+	_, err := Verify(p, WithComplexityLimit(200_000))
+	var e *Error
+	if !errors.As(err, &e) || e.Kind != KindComplexity {
+		t.Fatalf("got %v, want a complexity rejection", err)
+	}
+	if d := time.Since(start); d > 10*time.Second {
+		t.Errorf("took %v to give up", d)
+	}
+}
+
+func subName(level int) string { return fmt.Sprintf("sub%d", level) }

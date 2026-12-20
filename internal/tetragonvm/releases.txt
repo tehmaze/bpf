@@ -1,0 +1,10 @@
+# Pinned Tetragon release tarballs (linux/amd64):
+# https://github.com/cilium/tetragon/releases/download/<tag>/tetragon-<tag>-amd64.tar.gz
+#
+# tag  sha256 of the tarball
+#
+# Nothing from a tarball is committed: the BPF objects are GPL-2.0. A run
+# fetches the tarball into the user cache directory, checks it against this
+# table and keeps only the tetragon binary and the BPF objects.
+v1.8.0 sha256:e88691c5f05a2a61aba58974a080603050b924c7f13ecc06f3d05172feb05f59
+v1.7.1 sha256:2f36a7bbb2b3d77a011383a01c8f804fe7761d934a76ff2fdf99ebad6f3e89ae

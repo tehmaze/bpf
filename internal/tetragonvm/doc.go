@@ -1,0 +1,52 @@
+// Package tetragonvm runs the real Tetragon agent in a disposable qemu guest
+// and records what it does, so that a pure-Go TracingPolicy evaluator can be
+// checked against it.
+//
+// [Run] takes a TracingPolicy and a [scenario.Scenario]. It boots a pinned
+// kernel through internal/vmrun with an initramfs that holds the pinned
+// Tetragon release (the tetragon binary and its BPF objects), a driver
+// ([guest]) and the workload helper (tvw). In the guest the driver starts the
+// agent with the policy, waits until the agent reports that it is listening,
+// runs the scenario steps and stops the agent with SIGTERM. The [Result] has
+// the agent's JSON export ([Event]), the per-step outcomes (argv, pid, exit
+// status or killing signal, and the helper's return value and errno), the
+// agent log and the console. An enforcement shows in the outcomes as a
+// SIGKILL or an overridden errno, and in the export as a process_kprobe event
+// with the policy name and action.
+//
+// The agent is started as a plain process:
+//
+//	tetragon --bpf-lib /usr/local/lib/tetragon/bpf/ \
+//	    --export-filename /tmp/tvm-out/export.json \
+//	    --tracing-policy /tetragonvm/policy.yaml \
+//	    --server-address unix:///var/run/tetragon/tetragon.sock \
+//	    --metrics-server "" --gops-address "" \
+//	    --enable-k8s-api=false --enable-cri=false \
+//	    --log-level info --log-format text
+//
+// plus the scenario's agent_args.
+//
+// # Releases
+//
+// The Tetragon releases are pinned by tarball digest in releases.txt. A
+// [Fetcher] downloads one into the user cache directory (CacheDir), verifies
+// the digest and unpacks only the tetragon binary and the BPF objects. Nothing
+// from a tarball is committed, because the BPF objects are GPL-2.0. Normal
+// tests do not touch the network; the VM test runs only with TETRAGONVM=1.
+//
+// # Recording
+//
+// The tetragonvm-record command runs one policy and scenario and writes
+// export.json, agent.log, outcomes.json, console.log and meta.json to a
+// directory. testdata/smoke holds a small policy with a Sigkill and an
+// Override action, its scenario, and a recorded run that the unit tests
+// parse. To record it again:
+//
+//	go run ./internal/tetragonvm/cmd/tetragonvm-record \
+//	    -policy internal/tetragonvm/testdata/smoke/policy.yaml \
+//	    -scenario internal/tetragonvm/testdata/smoke/scenario.yaml \
+//	    -out internal/tetragonvm/testdata/smoke/recorded
+//
+// The guest needs an x86_64 qemu; KVM is used when /dev/kvm is usable, else
+// TCG emulation, which is slower but works.
+package tetragonvm

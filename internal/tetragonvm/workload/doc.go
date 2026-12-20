@@ -1,0 +1,29 @@
+// Package workload is the guest-side workload helper of the Tetragon VM
+// harness (the tvw command).
+//
+// Each subcommand performs one syscall-level action with the raw system call
+// (no libc, no retry, no Go runtime wrapper that changes the result) and
+// prints one JSON line with the return value and errno, so a policy that kills
+// the process or overrides the return value shows up in the report:
+//
+//	noop                                 does nothing, ret 0
+//	open <path> [flags] [mode]           open(2)
+//	openat <dirfd|cwd> <path> [flags] [mode]
+//	write <path> <data>                  openat(O_WRONLY|O_CREAT|O_TRUNC), then write(2)
+//	read <path> [n]                      openat(O_RDONLY), then read(2)
+//	unlink <path>                        unlink(2)
+//	setuid <uid>                         setuid(2)
+//	connect tcp|udp <ip:port>            socket(2), then connect(2)
+//	mount <source> <target> <fstype> [flags] [data]
+//	ptrace-attach <pid|child>            PTRACE_ATTACH, then detach; "child" starts a sleeper
+//	exec <path> [args...]                execve(2); the new program prints its own report
+//	sleep <duration>                     waits, ret 0
+//
+// Flags are names joined by "|" (rdonly, wronly, rdwr, creat, excl, trunc,
+// append, nonblock, directory, nofollow, cloexec) or a number. Mount flags
+// are ro, nosuid, nodev, noexec, remount, bind, or a number.
+//
+// The report is a [scenario.HelperResult]. Its Ret and Errno are those of the
+// first call that failed, else of the last call. The process exits with 0
+// whatever the syscalls returned; an unusable command line exits with 2.
+package workload

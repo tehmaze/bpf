@@ -1,0 +1,142 @@
+package tetragonvm
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"sort"
+	"time"
+)
+
+// Event is one line of Tetragon's JSON export.
+//
+// The export wraps each event in an object with one key naming the event
+// kind (process_exec, process_exit, process_kprobe, process_tracepoint, ...)
+// next to the node name and the time. Raw is the whole line.
+type Event struct {
+	// Type is the event key, such as "process_kprobe".
+	Type string
+
+	// Time is the event time reported by the agent.
+	Time time.Time
+
+	// NodeName is the agent's node name.
+	NodeName string
+
+	// Body is the object under the event key.
+	Body json.RawMessage
+
+	// Raw is the complete export line.
+	Raw json.RawMessage
+}
+
+// nonEventKeys are the top-level keys that are not the event body.
+var nonEventKeys = map[string]bool{
+	"node_name": true, "time": true, "node_labels": true, "cluster_name": true, "aggregation_options": true,
+}
+
+// ParseEvent parses one export line.
+func ParseEvent(line []byte) (Event, error) {
+	var top map[string]json.RawMessage
+	if err := json.Unmarshal(line, &top); err != nil {
+		return Event{}, fmt.Errorf("export line: %w", err)
+	}
+	e := Event{Raw: append(json.RawMessage(nil), line...)}
+	var kinds []string
+	for k := range top {
+		if !nonEventKeys[k] {
+			kinds = append(kinds, k)
+		}
+	}
+	if len(kinds) != 1 {
+		sort.Strings(kinds)
+		return Event{}, fmt.Errorf("export line: want one event key, got %v", kinds)
+	}
+	e.Type = kinds[0]
+	e.Body = top[e.Type]
+	if raw, ok := top["time"]; ok {
+		if err := json.Unmarshal(raw, &e.Time); err != nil {
+			return Event{}, fmt.Errorf("export line: time: %w", err)
+		}
+	}
+	if raw, ok := top["node_name"]; ok {
+		_ = json.Unmarshal(raw, &e.NodeName)
+	}
+	return e, nil
+}
+
+// ReadExport parses an export file: one JSON event per line. Blank lines are
+// skipped.
+func ReadExport(r io.Reader) ([]Event, error) {
+	var evs []Event
+	sc := bufio.NewReaderSize(r, 1<<20)
+	for n := 1; ; n++ {
+		line, err := sc.ReadBytes('\n')
+		if t := bytes.TrimSpace(line); len(t) > 0 {
+			e, perr := ParseEvent(t)
+			if perr != nil {
+				return evs, fmt.Errorf("line %d: %w", n, perr)
+			}
+			evs = append(evs, e)
+		}
+		if err != nil {
+			if err == io.EOF {
+				return evs, nil
+			}
+			return evs, err
+		}
+	}
+}
+
+// Process is the process part of an event, reduced to the fields the policy
+// comparisons need.
+type Process struct {
+	ExecID    string `json:"exec_id"`
+	PID       uint32 `json:"pid"`
+	UID       uint32 `json:"uid"`
+	Binary    string `json:"binary"`
+	Arguments string `json:"arguments"`
+	Flags     string `json:"flags"`
+	StartTime string `json:"start_time"`
+	CWD       string `json:"cwd"`
+}
+
+// Kprobe is the body of a process_kprobe event, reduced to the fields that
+// identify the policy and the enforcement action. The full body is in
+// [Event.Body].
+type Kprobe struct {
+	Process      Process         `json:"process"`
+	Parent       Process         `json:"parent"`
+	FunctionName string          `json:"function_name"`
+	PolicyName   string          `json:"policy_name"`
+	Action       string          `json:"action"`
+	Message      string          `json:"message"`
+	Tags         []string        `json:"tags"`
+	Args         json.RawMessage `json:"args"`
+	Return       json.RawMessage `json:"return"`
+}
+
+// Kprobe decodes the body of a process_kprobe event.
+func (e Event) Kprobe() (Kprobe, error) {
+	var k Kprobe
+	if e.Type != "process_kprobe" {
+		return k, fmt.Errorf("event is %s, not process_kprobe", e.Type)
+	}
+	if err := json.Unmarshal(e.Body, &k); err != nil {
+		return k, err
+	}
+	return k, nil
+}
+
+// ProcessOf decodes the process of any event that has one.
+func (e Event) ProcessOf() (Process, error) {
+	var b struct {
+		Process Process `json:"process"`
+	}
+	if err := json.Unmarshal(e.Body, &b); err != nil {
+		return Process{}, err
+	}
+	return b.Process, nil
+}

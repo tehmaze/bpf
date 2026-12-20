@@ -1,0 +1,28 @@
+name: smoke
+description: >
+  The policy kills /usr/bin/tvw when it opens a file under /tmp/tvm-protected
+  and makes its open of a file under /tmp/tvm-denied fail with EPERM. The same
+  opens from another binary path, and opens of other files from /usr/bin/tvw,
+  are left alone.
+# Override on a non-syscall function needs the single-kprobe interface.
+agent_args: [--disable-kprobe-multi]
+steps:
+  - name: open-protected-matching-binary
+    bin: /usr/bin/tvw
+    args: [open, /tmp/tvm-protected-a, "rdonly|creat"]
+
+  - name: open-protected-other-binary
+    bin: /opt/tvm/other/tvw
+    args: [open, /tmp/tvm-protected-b, "rdonly|creat"]
+
+  - name: open-denied-matching-binary
+    bin: /usr/bin/tvw
+    args: [open, /tmp/tvm-denied-a, "rdonly|creat"]
+
+  - name: open-denied-other-binary
+    bin: /opt/tvm/other/tvw
+    args: [open, /tmp/tvm-denied-b, "rdonly|creat"]
+
+  - name: open-unlisted-matching-binary
+    bin: /usr/bin/tvw
+    args: [open, /tmp/tvm-unlisted, "rdonly|creat"]

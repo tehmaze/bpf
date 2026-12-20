@@ -1,4 +1,4 @@
-//go:build linux && amd64
+//go:build linux && (amd64 || arm64)
 
 package workload
 
@@ -124,7 +124,7 @@ func run(r *recorder, op string, a []string) error {
 		if err != nil {
 			return err
 		}
-		r.sys("unlink", unix.SYS_UNLINK, uintptr(unsafe.Pointer(p)))
+		unlinkCall(p).do(r.sys)
 		runtime.KeepAlive(p)
 	case "setuid":
 		if len(a) != 1 {
@@ -246,7 +246,7 @@ func doOpen(r *recorder, op string, a []string) error {
 	}
 	var fd int64
 	if op == "open" {
-		fd = r.sys("open", unix.SYS_OPEN, uintptr(unsafe.Pointer(p)), uintptr(flags), m)
+		fd = openCall(p, uintptr(flags), m).do(r.sys)
 	} else {
 		fd = r.sys("openat", unix.SYS_OPENAT, dirfd, uintptr(unsafe.Pointer(p)), uintptr(flags), m)
 	}
@@ -550,6 +550,6 @@ func doDup(r *recorder, op string, a []string) error {
 		}
 		return nil
 	}
-	r.sys("dup2", unix.SYS_DUP2, fds[0], fds[1])
+	dup2Call(fds[0], fds[1]).do(r.sys)
 	return nil
 }

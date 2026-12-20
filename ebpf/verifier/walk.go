@@ -95,6 +95,13 @@ type walker struct {
 	// calls seen from each.
 	depth []int
 	calls [][]callEdge
+
+	// globals are the global functions by first slot, globalQueue the ones
+	// still to walk, and root the one being walked, nil for the main
+	// program.
+	globals     map[int]*globalFunc
+	globalQueue []*globalFunc
+	root        *globalFunc
 }
 
 // walkStats are the work counts of one walk, kept whether it accepts or
@@ -141,6 +148,7 @@ func verify(p *Program, c *config) (*Result, error) {
 		calls:  make([][]callEdge, len(g.starts)),
 	}
 	w.ctx = contextFor(p, c)
+	w.globals = globalsOf(p, c, g)
 	err = w.run()
 	if c.stats != nil {
 		*c.stats = walkStats{processed: w.processed, compares: w.compares}
@@ -165,10 +173,19 @@ func verify(p *Program, c *config) (*Result, error) {
 	}, nil
 }
 
-// run explores every path, depth first.
+// run explores every path of the main program and then of the global
+// functions, depth first.
 func (w *walker) run() error {
 	init := newVerifierState(w.lim.stack, !w.c.privileged)
 	init.cur().Regs[1] = newPtr(PtrToCtx, 0)
+	if err := w.walkFrom(init); err != nil {
+		return err
+	}
+	return w.runGlobals()
+}
+
+// walkFrom explores every path from the state init.
+func (w *walker) walkFrom(init *verifierState) error {
 	cur := branch{st: init}
 	var pending []branch
 	for {

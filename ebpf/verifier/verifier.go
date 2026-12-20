@@ -5,6 +5,7 @@ import (
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/btf"
 	"github.com/tehmaze/bpf/ebpf/ctx"
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
@@ -34,6 +35,15 @@ type Program struct {
 	// Lines maps instruction slots to source lines, sorted by Insn. It is
 	// optional and only used to annotate an [*Error].
 	Lines []LineInfo
+
+	// BTF and FuncInfo describe the functions of the program, as the BTF
+	// and func_info of BPF_PROG_LOAD do; FuncInfo's InsnOff counts slots.
+	// They are optional. With them, a subprogram of global linkage is
+	// checked on its own from the types of its arguments, as the kernel
+	// does from Linux 5.6; without them every subprogram is checked as a
+	// static one, in the state of each call.
+	BTF      *btf.Spec
+	FuncInfo []btf.FuncInfo
 
 	// GPL reports a GPL-compatible licence, which gpl_only helpers need.
 	GPL bool

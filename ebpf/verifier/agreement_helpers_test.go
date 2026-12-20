@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	stdmaps "maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/btf"
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/ebpf/verifier"
@@ -405,21 +407,65 @@ func selftestPrograms(dir string) ([]program, error) {
 		return nil, err
 	}
 	var out []program
+	specs := map[string]*btf.Spec{}
 	for _, c := range corpus.Cases {
 		typ, ok := progType(c.Type)
 		if !ok {
 			continue
 		}
-		insns, specs := compactMaps(c.Insns, c.Maps, c.Used)
-		out = append(out, program{
-			Suite: suiteSelftests, Case: c.Name(),
-			Prog: &verifier.Program{
-				Instructions: insns, Type: typ, AttachType: attachTypes[c.Attach],
-				Maps: specs, GPL: true, Flags: caseFlags(c),
-			},
-		})
+		spec, seen := specs[c.File]
+		if !seen {
+			// An object without BTF leaves every subprogram static.
+			spec, _ = btf.LoadFile(filepath.Join(dir, c.File))
+			specs[c.File] = spec
+		}
+		insns, maps := compactMaps(c.Insns, c.Maps, c.Used)
+		prog := &verifier.Program{
+			Instructions: insns, Type: typ, AttachType: attachTypes[c.Attach],
+			Maps: maps, GPL: true, Flags: caseFlags(c),
+		}
+		if fi := funcInfo(spec, c); fi != nil {
+			prog.BTF, prog.FuncInfo = spec, fi
+		}
+		out = append(out, program{Suite: suiteSelftests, Case: c.Name(), Prog: prog})
 	}
 	return out, nil
+}
+
+// funcInfo builds the func_info records of a case from the BTF of its
+// object: the subprograms follow the main function in the order of
+// Subprogs, and each starts at a call target. It returns nil when the
+// records cannot be matched up.
+func funcInfo(spec *btf.Spec, c *selftests.Case) []btf.FuncInfo {
+	if spec == nil {
+		return nil
+	}
+	targets := map[int]bool{}
+	slot := 0
+	for _, in := range c.Insns {
+		if in.Op == ebpf.OpCall && in.Src == ebpf.CallPseudo ||
+			in.Op == ebpf.OpLdImm64 && in.Src == ebpf.PseudoFunc {
+			targets[slot+1+int(in.Imm)] = true
+		}
+		slot += in.Slots()
+	}
+	starts := slices.Sorted(stdmaps.Keys(targets))
+	if len(starts) != len(c.Subprogs) {
+		return nil
+	}
+	main := spec.Func(c.Func)
+	if main == nil {
+		return nil
+	}
+	out := []btf.FuncInfo{{InsnOff: 0, TypeID: main.ID}}
+	for i, name := range c.Subprogs {
+		f := spec.Func(name)
+		if f == nil {
+			return nil
+		}
+		out = append(out, btf.FuncInfo{InsnOff: uint32(starts[i]), TypeID: f.ID})
+	}
+	return out
 }
 
 func isMapLoad(ins ebpf.Instruction) bool {

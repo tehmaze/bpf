@@ -567,9 +567,14 @@ func (w *walker) legacyLoad(st *verifierState, in *ebpf.Instruction) error {
 		return errf(KindOther, "BPF_LD_[ABS|IND] instructions cannot be mixed with bpf-to-bpf calls")
 	}
 	if f.Subprog != 0 {
-		// The kernel only lets a subprogram that returns int use these,
-		// which the function's BTF says and the program does not carry.
-		return notImpl("BPF_LD_[ABS|IND] in a subprogram needs its return type")
+		// The kernel only lets a subprogram that returns a scalar use
+		// these, which the function's BTF says. How it then treats the
+		// implicit exit inside the subprogram changes between releases and
+		// is not modelled.
+		if scalar, known := w.returnsScalar(f.Subprog); known && !scalar {
+			return errf(KindOther, "LD_ABS is only allowed in functions that return 'int'.")
+		}
+		return notImpl("BPF_LD_[ABS|IND] in a subprogram")
 	}
 	if err := st.checkRegRead(6); err != nil {
 		return err

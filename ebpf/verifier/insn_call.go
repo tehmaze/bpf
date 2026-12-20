@@ -25,6 +25,9 @@ func (w *walker) callLocal(st *verifierState, in *ebpf.Instruction, pc int) erro
 		return errf(KindLimit, "the call stack of %d frames is too deep", len(st.Frames)+1)
 	}
 	target := pc + 1 + int(in.Imm)
+	if gf := w.globals[target]; gf != nil {
+		return w.callGlobal(st, gf, pc)
+	}
 	caller := st.cur()
 	callee := newFuncState(len(st.Frames), pc, w.g.sub[target], w.lim.stack, !w.c.privileged)
 	copy(callee.Regs[1:6], caller.Regs[1:6])

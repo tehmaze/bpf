@@ -1,0 +1,369 @@
+package verifier
+
+import (
+	"slices"
+
+	"github.com/tehmaze/bpf/ebpf/btf"
+	"github.com/tehmaze/bpf/ebpf/progs"
+)
+
+// paramKind is how a global function sees one of its arguments.
+type paramKind uint8
+
+const (
+	// paramScalar is an integer argument: the function gets an unknown
+	// scalar.
+	paramScalar paramKind = iota
+
+	// paramCtx is a pointer to the program's context: the caller passes
+	// the context pointer unmoved, the function gets it back.
+	paramCtx
+)
+
+// globalFunc is a subprogram with global linkage. The kernel checks one on
+// its own, from the argument types in its BTF, and a call to it only checks
+// the arguments: the caller gets an unknown scalar back, whatever the body
+// does.
+type globalFunc struct {
+	start  int
+	sub    int
+	name   string
+	params []paramKind
+
+	// void marks a function without a return value.
+	void bool
+
+	// err is why the function cannot be checked: a rejection the kernel
+	// makes for its declaration, or a shape the walk does not model. It is
+	// returned when the function is checked or called.
+	err error
+
+	// queued is set once the function waits for its own walk.
+	queued bool
+}
+
+// globalsSince is the first release that checks global functions on their
+// own. Older kernels treat every subprogram as static.
+const globalsMajor, globalsMinor = 5, 6
+
+// lazyGlobalsSince: from this release the kernel checks only the global
+// functions that a call reaches, and it knows the arg: declaration tags of
+// their arguments. Older ones check every global function.
+const lazyGlobalsMajor, lazyGlobalsMinor = 6, 8
+
+// globalsOf finds the global functions of p from its BTF and func_info. It
+// returns nil when the program has none or the kernel predates them.
+func globalsOf(p *Program, c *config, g *graph) map[int]*globalFunc {
+	if p.BTF == nil || len(p.FuncInfo) == 0 || !c.since(globalsMajor, globalsMinor) {
+		return nil
+	}
+	var out map[int]*globalFunc
+	for _, fi := range p.FuncInfo {
+		start := int(fi.InsnOff)
+		if start == 0 || start >= g.n || g.at[start] == nil {
+			continue
+		}
+		fn := p.BTF.Type(fi.TypeID)
+		if fn == nil || fn.Kind != btf.KindFunc || fn.Linkage != btf.LinkageGlobal {
+			continue
+		}
+		sub, ok := slices.BinarySearch(g.starts, start)
+		if !ok {
+			continue
+		}
+		if out == nil {
+			out = map[int]*globalFunc{}
+		}
+		out[start] = describeGlobal(p, c, fn, start, sub)
+	}
+	return out
+}
+
+// describeGlobal reads the prototype of the global function fn.
+func describeGlobal(p *Program, c *config, fn *btf.Type, start, sub int) *globalFunc {
+	gf := &globalFunc{start: start, sub: sub, name: fn.Name}
+	proto := p.BTF.Type(fn.Ref)
+	if proto == nil || proto.Kind != btf.KindFuncProto {
+		gf.err = notImpl("global function %s() has no prototype", fn.Name)
+		return gf
+	}
+	if len(proto.Params) > 5 {
+		gf.err = notImpl("global function %s() has %d arguments", fn.Name, len(proto.Params))
+		return gf
+	}
+	gf.void = proto.Ref == 0
+	tagged := c.since(lazyGlobalsMajor, lazyGlobalsMinor)
+	for i, prm := range proto.Params {
+		var tags []string
+		if tagged {
+			tags = paramTags(p.BTF, fn.ID, i)
+		}
+		k, err := classifyParam(p, c, fn.Name, i, prm.Type, tags)
+		if err != nil {
+			gf.err = err
+			return gf
+		}
+		gf.params = append(gf.params, k)
+	}
+	return gf
+}
+
+// paramTags returns the declaration tags of argument i of the function fn.
+func paramTags(spec *btf.Spec, fn uint32, i int) []string {
+	var out []string
+	for _, t := range spec.Types {
+		if t.Kind == btf.KindDeclTag && t.Ref == fn && t.CompIdx == int32(i) {
+			out = append(out, t.Name)
+		}
+	}
+	return out
+}
+
+// argTagSince gives the first release that knows each arg: tag.
+var argTagSince = map[string][2]uint16{
+	"arg:ctx":       {6, 8},
+	"arg:nonnull":   {6, 8},
+	"arg:nullable":  {6, 8},
+	"arg:trusted":   {6, 8},
+	"arg:arena":     {6, 9},
+	"arg:untrusted": {6, 13},
+}
+
+// classifyParam decides how a global function sees argument i of type id.
+func classifyParam(p *Program, c *config, fn string, i int, id uint32, tags []string) (paramKind, error) {
+	ctxTag := false
+	for _, tag := range tags {
+		since, known := argTagSince[tag]
+		if len(tag) < 4 || tag[:4] != "arg:" {
+			continue
+		}
+		if !known || !c.since(since[0], since[1]) {
+			return 0, errf(KindHelper, "arg#%d has unsupported set of tags", i)
+		}
+		if tag != "arg:ctx" {
+			return 0, notImpl("argument %d of global function %s() is tagged %s", i, fn, tag)
+		}
+		ctxTag = true
+	}
+	t := p.BTF.Strip(id)
+	if t == nil {
+		return 0, notImpl("argument %d of global function %s() has a dangling type", i, fn)
+	}
+	switch t.Kind {
+	case btf.KindInt, btf.KindEnum, btf.KindEnum64:
+		if ctxTag {
+			return 0, notImpl("argument %d of global function %s() is a scalar tagged arg:ctx", i, fn)
+		}
+		return paramScalar, nil
+	case btf.KindPtr:
+	default:
+		return 0, notImpl("argument %d of global function %s() is a %s", i, fn, t.Kind)
+	}
+	name, void := pointeeName(p.BTF, t.Ref)
+	if ctxTag {
+		if void || slices.Contains(taggedCtxNames(p.Type), name) || p.Type == progs.TypeTracepoint && name != "" {
+			return paramCtx, nil
+		}
+		return 0, notImpl("argument %d of global function %s() points to %q, tagged arg:ctx", i, fn, name)
+	}
+	if name != "" && name == canonicalCtxName(p.Type) {
+		return paramCtx, nil
+	}
+	if void && !c.since(lazyGlobalsMajor, lazyGlobalsMinor) {
+		return 0, errf(KindHelper, "Validating %s() func: arg#%d pointer type void must point to a scalar or a struct with scalar members", fn, i)
+	}
+	return 0, notImpl("argument %d of global function %s() points to %q", i, fn, name)
+}
+
+// pointeeName returns the name that a pointer to type id points to: the
+// name of the first typedef, struct or union on the way, or of the integer.
+// void reports a pointer to void.
+func pointeeName(spec *btf.Spec, id uint32) (name string, void bool) {
+	for range 16 {
+		if id == 0 {
+			return "", true
+		}
+		t := spec.Type(id)
+		if t == nil {
+			return "", false
+		}
+		switch t.Kind {
+		case btf.KindConst, btf.KindVolatile, btf.KindRestrict, btf.KindTypeTag:
+			id = t.Ref
+			continue
+		}
+		return t.Name, false
+	}
+	return "", false
+}
+
+// canonicalCtxName is the uapi name of the context struct of a program type
+// whose global functions may take it untagged, on every release that has
+// global functions.
+func canonicalCtxName(t progs.Type) string {
+	switch t {
+	case progs.TypeSocketFilter, progs.TypeSchedCLS, progs.TypeSchedACT, progs.TypeCgroupSKB,
+		progs.TypeLWTIn, progs.TypeLWTOut, progs.TypeLWTXmit, progs.TypeLWTSeg6Local, progs.TypeSKSKB:
+		return "__sk_buff"
+	case progs.TypeXDP:
+		return "xdp_md"
+	}
+	return ""
+}
+
+// taggedCtxNames are the pointee names that an argument tagged arg:ctx may
+// have besides void, by program type.
+func taggedCtxNames(t progs.Type) []string {
+	switch t {
+	case progs.TypeKprobe:
+		return []string{"pt_regs", "bpf_user_pt_regs_t"}
+	case progs.TypePerfEvent:
+		return []string{"bpf_perf_event_data", "pt_regs", "bpf_user_pt_regs_t"}
+	case progs.TypeRawTracepoint, progs.TypeRawTracepointWritable:
+		return []string{"bpf_raw_tracepoint_args", "u64", "__u64"}
+	}
+	if n := canonicalCtxName(t); n != "" {
+		return []string{n}
+	}
+	return nil
+}
+
+// callGlobal runs a call of the global function gf: it checks the arguments
+// and leaves an unknown scalar in R0, and queues the function for its own
+// walk.
+func (w *walker) callGlobal(st *verifierState, gf *globalFunc, pc int) error {
+	if gf.err != nil {
+		return gf.err
+	}
+	caller := st.cur()
+	for i, k := range gf.params {
+		reg := i + 1
+		if err := st.checkRegRead(reg); err != nil {
+			return err
+		}
+		r := &caller.Regs[reg]
+		switch k {
+		case paramScalar:
+			if r.Type != Scalar {
+				return notImpl("a pointer passed as scalar argument %d of %s()", i, gf.name)
+			}
+		case paramCtx:
+			if r.Type != PtrToCtx {
+				return errf(KindHelper, "arg#%d expected pointer to ctx, but got %s", i, typeName(r))
+			}
+			if v, ok := r.Var.IsConst(); r.Off != 0 || !ok || v != 0 {
+				return errf(KindMemAccess, "dereference of modified ctx ptr R%d off=%d disallowed", reg, r.Off)
+			}
+		}
+	}
+	w.noteCall(caller.Subprog, gf.sub, pc)
+	if gf.void && w.c.since(7, 1) {
+		caller.Regs[0] = notInit()
+	} else {
+		caller.Regs[0] = unknownScalar()
+	}
+	for r := 1; r <= 5; r++ {
+		caller.Regs[r] = notInit()
+	}
+	w.queueGlobal(gf)
+	st.InsnIdx = pc + 1
+	return nil
+}
+
+// queueGlobal adds gf to the functions that still need their own walk.
+func (w *walker) queueGlobal(gf *globalFunc) {
+	if !gf.queued {
+		gf.queued = true
+		w.globalQueue = append(w.globalQueue, gf)
+	}
+}
+
+// runGlobals walks the queued global functions, each from the state its
+// arguments give it. Before Linux 6.8 the kernel checks every global
+// function, called or not.
+func (w *walker) runGlobals() error {
+	if !w.c.since(lazyGlobalsMajor, lazyGlobalsMinor) {
+		starts := make([]int, 0, len(w.globals))
+		for s := range w.globals {
+			starts = append(starts, s)
+		}
+		slices.Sort(starts)
+		for _, s := range starts {
+			w.queueGlobal(w.globals[s])
+		}
+	}
+	for len(w.globalQueue) > 0 {
+		gf := w.globalQueue[0]
+		w.globalQueue = w.globalQueue[1:]
+		if gf.err != nil {
+			return gf.err
+		}
+		init := newVerifierState(w.lim.stack, !w.c.privileged)
+		f := newFuncState(0, -1, gf.sub, w.lim.stack, !w.c.privileged)
+		init.Frames[0] = f
+		for i, k := range gf.params {
+			switch k {
+			case paramScalar:
+				f.Regs[i+1] = unknownScalar()
+			case paramCtx:
+				f.Regs[i+1] = newPtr(PtrToCtx, 0)
+			}
+		}
+		init.InsnIdx = gf.start
+		w.root = gf
+		if err := w.walkFrom(init); err != nil {
+			return err
+		}
+	}
+	w.root = nil
+	return nil
+}
+
+// exitGlobal checks the return of a global function at the end of its own
+// walk: R0 must hold a scalar, unless the function returns nothing (Linux
+// 7.1 on).
+func (w *walker) exitGlobal(st *verifierState) error {
+	gf := w.root
+	if gf.void && w.c.since(7, 1) {
+		return nil
+	}
+	if err := st.checkRegRead(0); err != nil {
+		return err
+	}
+	if r := st.cur().Regs[0]; r.Type != Scalar {
+		return errf(KindReturn, "At subprogram exit the register R0 is not a scalar value (%s)", typeName(&r))
+	}
+	return nil
+}
+
+// returnsScalar reports whether subprogram sub returns an integer or an
+// enum, by its BTF. known is false when the program has no BTF for it.
+func (w *walker) returnsScalar(sub int) (scalar, known bool) {
+	if w.p.BTF == nil {
+		return false, false
+	}
+	start := w.g.starts[sub]
+	for _, fi := range w.p.FuncInfo {
+		if int(fi.InsnOff) != start {
+			continue
+		}
+		fn := w.p.BTF.Type(fi.TypeID)
+		if fn == nil || fn.Kind != btf.KindFunc {
+			return false, false
+		}
+		proto := w.p.BTF.Type(fn.Ref)
+		if proto == nil || proto.Kind != btf.KindFuncProto {
+			return false, false
+		}
+		ret := w.p.BTF.Strip(proto.Ref)
+		if ret == nil {
+			return false, false
+		}
+		switch ret.Kind {
+		case btf.KindInt, btf.KindEnum, btf.KindEnum64:
+			return true, true
+		}
+		return false, true
+	}
+	return false, false
+}

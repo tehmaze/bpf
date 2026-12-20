@@ -275,6 +275,9 @@ func nonNullPeer(a, b *regState) (uint32, bool) {
 // exit runs EXIT. It reports whether the program ended.
 func (w *walker) exit(st *verifierState) (bool, error) {
 	f := st.cur()
+	if st.Cur == 0 && w.root != nil {
+		return true, w.exitGlobal(st)
+	}
 	if err := st.checkRegRead(0); err != nil {
 		return false, err
 	}

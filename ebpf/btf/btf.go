@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 )
 
 // ErrMalformed is wrapped by the errors that report a .BTF or .BTF.ext
@@ -111,6 +112,11 @@ type Type struct {
 	// Enums are the enumerators of an ENUM or ENUM64.
 	Enums []Enumerator
 
+	// KindFlag is the kind flag bit of the type's info word. For a FWD it
+	// marks a forward-declared union; for STRUCT, UNION and ENUM it changes
+	// how members and enumerators are encoded, which Parse already undoes.
+	KindFlag bool
+
 	// Vlen is the length of the variable-sized part (members, enumerators,
 	// parameters, sections entries) as recorded in the type.
 	Vlen uint32
@@ -158,8 +164,14 @@ type Spec struct {
 	// Order is the byte order the section was written in.
 	Order binary.ByteOrder
 
-	strs []byte
+	// strs is the string section, converted once so that every name is a
+	// substring of it and costs no allocation.
+	strs string
 	raw  []byte
+
+	// names indexes the types by name, built on first use.
+	namesOnce sync.Once
+	names     map[string][]uint32
 }
 
 // Parse parses a .BTF section. The byte order is taken from the header's
@@ -191,11 +203,39 @@ func Parse(data []byte) (*Spec, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: string section: %w", ErrMalformed, err)
 	}
-	b := &Spec{Order: order, strs: strSec, raw: data, Types: []Type{{}}}
+	b := &Spec{Order: order, strs: string(strSec), raw: data, Types: make([]Type, 1, countTypes(order, typeSec)+1)}
 	if err := b.parseTypes(typeSec); err != nil {
 		return nil, err
 	}
 	return b, nil
+}
+
+// countTypes counts the types of a type section so that Parse can size the
+// type table once. A section that does not walk cleanly counts as far as it
+// does; parseTypes reports the error.
+func countTypes(o binary.ByteOrder, sec []byte) int {
+	n := 0
+	for len(sec) >= 12 {
+		info := o.Uint32(sec[4:])
+		vlen := uint64(info & 0xffff)
+		var extra uint64
+		switch Kind(info >> 24 & 0x1f) {
+		case KindInt, KindVar, KindDeclTag:
+			extra = 4
+		case KindArray:
+			extra = 12
+		case KindStruct, KindUnion, KindDatasec, KindEnum64:
+			extra = 12 * vlen
+		case KindEnum, KindFuncProto:
+			extra = 8 * vlen
+		}
+		if 12+extra > uint64(len(sec)) {
+			break
+		}
+		sec = sec[12+extra:]
+		n++
+	}
+	return n
 }
 
 // section slices [hdr+off, hdr+off+n) out of data.
@@ -213,11 +253,8 @@ func (b *Spec) StringAt(off uint32) (string, error) {
 	if uint64(off) >= uint64(len(b.strs)) {
 		return "", fmt.Errorf("%w: string offset %d outside %d bytes", ErrMalformed, off, len(b.strs))
 	}
-	s := b.strs[off:]
-	for i, c := range s {
-		if c == 0 {
-			return string(s[:i]), nil
-		}
+	if i := strings.IndexByte(b.strs[off:], 0); i >= 0 {
+		return b.strs[off : int(off)+i], nil
 	}
 	return "", fmt.Errorf("%w: unterminated string at %d", ErrMalformed, off)
 }
@@ -237,6 +274,7 @@ func (b *Spec) parseTypes(sec []byte) error {
 		}
 		t.Name = name
 		kindFlag := info>>31 != 0
+		t.KindFlag = kindFlag
 
 		// Bytes of the trailing part, checked before anything is allocated.
 		var extra uint64
@@ -271,6 +309,9 @@ func (b *Spec) parseTypes(sec []byte) error {
 			if t.Kind == KindEnum64 {
 				step = 12
 			}
+			if t.Vlen > 0 {
+				t.Enums = make([]Enumerator, 0, t.Vlen)
+			}
 			for i := uint32(0); i < t.Vlen; i++ {
 				e := body[i*step:]
 				en, err := b.StringAt(o.Uint32(e))
@@ -290,6 +331,9 @@ func (b *Spec) parseTypes(sec []byte) error {
 			t.Size = sizeType
 		case KindStruct, KindUnion:
 			t.Size = sizeType
+			if t.Vlen > 0 {
+				t.Members = make([]Member, 0, t.Vlen)
+			}
 			for i := uint32(0); i < t.Vlen; i++ {
 				m := body[i*12:]
 				mn, err := b.StringAt(o.Uint32(m))
@@ -311,6 +355,9 @@ func (b *Spec) parseTypes(sec []byte) error {
 			t.Ref, t.IndexType, t.Nelems = o.Uint32(body), o.Uint32(body[4:]), o.Uint32(body[8:])
 		case KindFuncProto:
 			t.Ref = sizeType
+			if t.Vlen > 0 {
+				t.Params = make([]Param, 0, t.Vlen)
+			}
 			for i := uint32(0); i < t.Vlen; i++ {
 				p := body[i*8:]
 				pn, err := b.StringAt(o.Uint32(p))
@@ -324,6 +371,9 @@ func (b *Spec) parseTypes(sec []byte) error {
 			t.Linkage = o.Uint32(body)
 		case KindDatasec:
 			t.Size = sizeType
+			if t.Vlen > 0 {
+				t.Secs = make([]SecInfo, 0, t.Vlen)
+			}
 			for i := uint32(0); i < t.Vlen; i++ {
 				s := body[i*12:]
 				t.Secs = append(t.Secs, SecInfo{Type: o.Uint32(s), Offset: o.Uint32(s[4:]), Size: o.Uint32(s[8:])})
@@ -410,22 +460,16 @@ func (b *Spec) DeclTags(id uint32) []string {
 
 // Func returns the FUNC type with the given name, or nil.
 func (b *Spec) Func(name string) *Type {
-	for i := range b.Types {
-		t := &b.Types[i]
-		if t.Kind == KindFunc && t.Name == name {
-			return t
-		}
+	if ts := b.TypesByName(name, KindFunc); len(ts) > 0 {
+		return ts[0]
 	}
 	return nil
 }
 
 // Datasec returns the DATASEC type with the given name, or nil.
 func (b *Spec) Datasec(name string) *Type {
-	for i := range b.Types {
-		t := &b.Types[i]
-		if t.Kind == KindDatasec && t.Name == name {
-			return t
-		}
+	if ts := b.TypesByName(name, KindDatasec); len(ts) > 0 {
+		return ts[0]
 	}
 	return nil
 }
@@ -549,6 +593,9 @@ func extSections(b *Spec, o binary.ByteOrder, sec []byte, min uint32, what strin
 
 // ParseExt parses a .BTF.ext section; btf supplies the strings.
 func ParseExt(ext []byte, btf *Spec) (*Ext, error) {
+	if btf == nil {
+		return nil, fmt.Errorf("%w: .BTF.ext needs the .BTF section for its strings", ErrMalformed)
+	}
 	o, hdrLen, err := extOrder(ext)
 	if err != nil {
 		return nil, err

@@ -19,6 +19,13 @@ var supportedTypes = map[progs.Type]bool{
 	progs.TypeSchedACT:     true,
 	progs.TypeXDP:          true,
 	progs.TypeCgroupSKB:    true,
+
+	// The cgroup types whose return ranges retval.go has. Their contexts
+	// have no layout yet, so a program that reads its context is left
+	// unjudged.
+	progs.TypeCgroupSock:     true,
+	progs.TypeCgroupSockAddr: true,
+	progs.TypeCgroupDevice:   true,
 }
 
 // Supported reports whether Verify judges programs of type t. For other

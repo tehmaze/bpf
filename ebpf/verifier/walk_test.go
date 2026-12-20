@@ -748,7 +748,8 @@ func TestWalkCustomHelpers(t *testing.T) {
 }
 
 func TestSupported(t *testing.T) {
-	for _, typ := range []progs.Type{progs.TypeSocketFilter, progs.TypeSchedCLS, progs.TypeSchedACT, progs.TypeXDP, progs.TypeCgroupSKB} {
+	for _, typ := range []progs.Type{progs.TypeSocketFilter, progs.TypeSchedCLS, progs.TypeSchedACT, progs.TypeXDP,
+		progs.TypeCgroupSKB, progs.TypeCgroupSock, progs.TypeCgroupSockAddr, progs.TypeCgroupDevice} {
 		if !Supported(typ) {
 			t.Errorf("Supported(%v) = false", typ)
 		}
@@ -757,6 +758,47 @@ func TestSupported(t *testing.T) {
 	// its own stays unsupported.
 	if Supported(progs.TypeKprobe) {
 		t.Error("Supported(kprobe) = true")
+	}
+}
+
+func TestCgroupTypes(t *testing.T) {
+	ret := func(v int32) []ebpf.Instruction {
+		return build(t, func(a *ebpf.Assembler) { a.Emit(ebpf.Mov64Imm(r0, v), ebpf.Exit()) })
+	}
+	readCtx := build(t, func(a *ebpf.Assembler) { a.Emit(ebpf.LdxW(r0, r1, 0), ebpf.Mov64Imm(r0, 1), ebpf.Exit()) })
+	connect := progs.AttachCgroupInet4Connect
+	for _, tc := range []struct {
+		name   string
+		typ    progs.Type
+		attach progs.AttachType
+		insns  []ebpf.Instruction
+		want   string
+		unimpl bool
+	}{
+		{name: "sock allows", typ: progs.TypeCgroupSock, insns: ret(1)},
+		{name: "sock returns 2", typ: progs.TypeCgroupSock, insns: ret(2),
+			want: "At program exit the register R0 has smin=2 smax=2 should have been in [0, 1]"},
+		{name: "sock_addr connect denies", typ: progs.TypeCgroupSockAddr, attach: connect, insns: ret(0)},
+		{name: "sock_addr connect returns 3", typ: progs.TypeCgroupSockAddr, attach: connect, insns: ret(3),
+			want: "should have been in [0, 1]"},
+		{name: "device allows", typ: progs.TypeCgroupDevice, insns: ret(1)},
+		{name: "device context", typ: progs.TypeCgroupDevice, insns: readCtx, unimpl: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := Verify(&Program{Instructions: tc.insns, Type: tc.typ, AttachType: tc.attach, GPL: true})
+			switch {
+			case tc.unimpl:
+				if !errors.Is(err, ErrNotImplemented) {
+					t.Fatalf("got %v, want ErrNotImplemented", err)
+				}
+			case tc.want == "":
+				if err != nil {
+					t.Fatalf("rejected: %v", err)
+				}
+			case err == nil || !strings.Contains(err.Error(), tc.want):
+				t.Fatalf("got %v, want %q", err, tc.want)
+			}
+		})
 	}
 }
 

@@ -233,7 +233,9 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 	}
 	if changesPacket[proto.Name] {
 		st.eachReg(func(x *regState) bool {
-			if x.Type != PtrToPacket && x.Type != PtrToPacketMeta {
+			switch x.Type {
+			case PtrToPacket, PtrToPacketMeta, PtrToPacketEnd:
+			default:
 				return false
 			}
 			*x = unknownScalar()

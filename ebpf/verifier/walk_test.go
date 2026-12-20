@@ -23,6 +23,8 @@ const (
 	r5  = ebpf.R5
 	r6  = ebpf.R6
 	r7  = ebpf.R7
+	r8  = ebpf.R8
+	r9  = ebpf.R9
 	r10 = ebpf.R10
 )
 
@@ -33,6 +35,7 @@ const (
 	hProbeRead  = 4
 	hKtime      = 5
 	hTailCall   = 12
+	hXdpAdjMeta = 54
 	hRingReserv = 131
 	hRingSubmit = 132
 )
@@ -305,6 +308,21 @@ var walkCases = []walkCase{
 	{name: "xdp pkt_end arithmetic", typ: progs.TypeXDP, prog: func(a *ebpf.Assembler) {
 		a.Emit(ebpf.LdxW(r3, r1, 4), ebpf.Add64Imm(r3, 1), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
 	}, want: "R3 pointer arithmetic on pkt_end prohibited", insn: 1, kind: KindPointerArith},
+	{name: "xdp length from end minus start", typ: progs.TypeXDP, prog: func(a *ebpf.Assembler) {
+		a.Emit(ebpf.LdxW(r2, r1, 0), ebpf.LdxW(r3, r1, 4), ebpf.Sub64Reg(r3, r2), ebpf.Mov64Reg(r0, r3), ebpf.Exit())
+	}, noRun: true},
+	{name: "xdp length from pointers loaded before adjust_meta", typ: progs.TypeXDP, prog: func(a *ebpf.Assembler) {
+		a.Emit(ebpf.Mov64Reg(r6, r1), ebpf.LdxW(r9, r6, 0), ebpf.LdxW(r8, r6, 4), ebpf.Mov64Imm(r2, -4),
+			ebpf.CallImm(hXdpAdjMeta), ebpf.Sub64Reg(r8, r9), ebpf.Mov64Imm(r0, 2), ebpf.Exit())
+	}, noRun: true},
+	{name: "xdp pkt_end loaded before adjust_meta", typ: progs.TypeXDP, prog: func(a *ebpf.Assembler) {
+		a.Emit(ebpf.Mov64Reg(r6, r1), ebpf.LdxW(r8, r6, 4), ebpf.Mov64Imm(r2, -4),
+			ebpf.CallImm(hXdpAdjMeta), ebpf.LdxW(r2, r6, 0), ebpf.Add64Imm(r2, 1))
+		a.Jump(ebpf.JgtReg(r2, r8, 0), "out")
+		a.Emit(ebpf.LdxB(r0, r2, -1))
+		a.Label("out")
+		a.Emit(ebpf.Mov64Imm(r0, 2), ebpf.Exit())
+	}, want: "invalid access to packet, off=0 size=1, R2(id=0,off=1,r=0)", insn: 7, kind: KindMemAccess},
 	{name: "xdp pkt_end dereference", typ: progs.TypeXDP, prog: func(a *ebpf.Assembler) {
 		a.Emit(ebpf.LdxW(r3, r1, 4), ebpf.LdxB(r0, r3, 0), ebpf.Exit())
 	}, want: "R3 invalid mem access 'pkt_end'", insn: 1, kind: KindMemAccess},

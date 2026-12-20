@@ -102,7 +102,7 @@ var builtinDefs = []helperDef{
 }
 
 // changesPacket names the helpers that may move or rewrite packet data,
-// which makes every packet pointer stale.
+// which makes every packet pointer stale, the end pointer included.
 var changesPacket = map[string]bool{
 	"skb_store_bytes": true, "l3_csum_replace": true, "l4_csum_replace": true,
 	"clone_redirect": true, "skb_vlan_push": true, "skb_vlan_pop": true,

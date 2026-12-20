@@ -1,0 +1,2 @@
+policy p: 1 events, 1 of 1 items fired (100.0%)
+all items fired

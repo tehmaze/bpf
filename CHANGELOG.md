@@ -50,6 +50,32 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `seccomp`: `Policy.CompileReport` returns the compiled program with a
   `Report` of the layout, skipped, duplicate and shadowed rules, rules the
   unknown-syscall stub overrides, and the number ranges answered as unknown.
+- `ebpf/object`: reads clang `.o` files and cilium/ebpf-style objects into
+  programs, maps, global data and relocations, and builds VMs from them.
+- `ebpf/object`: `WithTargetBTF` resolves CO-RE relocations against a kernel's
+  BTF; `WithFuncs`, `WithCPUs`, `WithVMOptions` and `KernelKsyms` bind the
+  rest of what a program needs.
+- `ebpf/btf`: reads BTF types, function info and line info.
+- `ebpf/ciliumebpf` (separate module): converts cilium/ebpf instructions and
+  collection specs to and from this module's types.
+- `ebpf/maps`: LRU, per-CPU, LPM trie, ring buffer, perf event array, queue,
+  stack, bloom filter, stack trace, task storage, and array and hash of maps.
+- `ebpf/ctx`: XDP, skb, kprobe, tracepoint, raw tracepoint, perf event and
+  fentry/fexit contexts, and kernel memory modelled from BTF.
+- `ebpf`: kfuncs by name, ksyms and externs, and helpers for tracing, task
+  storage, stack traces and IMA; `HelperSet.Lookup` and `KfuncSet.Lookup`.
+- `ebpf`: XDP, tc and socket filter programs give the same results in the
+  interpreter as `BPF_PROG_TEST_RUN` on Linux 4.19 to 7.3.
+- `ebpf/verifier`: a tracking verifier that judges programs as a chosen
+  kernel release would, with its agreement against 13 kernels published.
+- `ebpf`: `WithVerifier` makes `New` run a tracking verifier such as
+  `verifier.New()`; programs it cannot judge still load, and
+  `VM.Unverified` says why.
+- `tracingpolicy`: reads Tetragon TracingPolicy resources and exported
+  events, evaluates kprobe and tracepoint hooks, explains each verdict, and
+  reports which selectors, values and actions never fired.
+- `bpf-tracing`: `test`, `explain` and `coverage` commands for TracingPolicy
+  files and recorded events.
 
 ### Changed
 

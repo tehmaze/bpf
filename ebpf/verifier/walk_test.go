@@ -408,7 +408,7 @@ var walkCases = []walkCase{
 		Type: progs.TypeSocketFilter, Struct: "test", Size: 8,
 		Fields: []ctx.Field{{Name: "flow_keys", Off: 0, Size: 8, Kind: ctx.KindFlowKeys, Read: true, Narrow: 1 << 3}},
 	})}, want: "not implemented"},
-	{name: "unsupported program type", typ: progs.TypeTracepoint, prog: exit0, want: "not implemented"},
+	{name: "unsupported program type", typ: progs.TypeRawTracepoint, prog: exit0, want: "not implemented"},
 
 	// ALU and pointer arithmetic.
 	{name: "divide by zero constant", prog: func(a *ebpf.Assembler) {
@@ -750,15 +750,15 @@ func TestWalkCustomHelpers(t *testing.T) {
 func TestSupported(t *testing.T) {
 	for _, typ := range []progs.Type{progs.TypeSocketFilter, progs.TypeSchedCLS, progs.TypeSchedACT, progs.TypeXDP,
 		progs.TypeCgroupSKB, progs.TypeCgroupSock, progs.TypeCgroupSockAddr, progs.TypeCgroupDevice,
-		progs.TypeKprobe} {
+		progs.TypeKprobe, progs.TypeTracepoint} {
 		if !Supported(typ) {
 			t.Errorf("Supported(%v) = false", typ)
 		}
 	}
 	// A type with a context layout in package ctx but without the rules of
 	// its own stays unsupported.
-	if Supported(progs.TypeTracepoint) {
-		t.Error("Supported(tracepoint) = true")
+	if Supported(progs.TypeRawTracepoint) {
+		t.Error("Supported(raw_tracepoint) = true")
 	}
 }
 
@@ -889,7 +889,7 @@ func TestWalkTimeRules(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := &Program{Instructions: build(t, tc.prog), Type: progs.TypeTracepoint, GPL: true}
-			_, err := Verify(p, append([]Option{withAnyProgramType()}, tc.opts...)...)
+			_, err := Verify(p, tc.opts...)
 			switch {
 			case tc.want == "":
 				if err != nil {

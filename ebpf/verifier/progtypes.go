@@ -29,7 +29,8 @@ var supportedTypes = map[progs.Type]bool{
 
 	// The tracing types. They have no return range and read their context
 	// through the layouts of package ctx.
-	progs.TypeKprobe: true,
+	progs.TypeKprobe:     true,
+	progs.TypeTracepoint: true,
 }
 
 // Supported reports whether Verify judges programs of type t. For other

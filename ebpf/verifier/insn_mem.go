@@ -460,7 +460,7 @@ func (w *walker) atomic(st *verifierState, in *ebpf.Instruction) error {
 		if err := st.checkRegRead(s); err != nil {
 			return err
 		}
-		if !(in.Dst == in.Src && w.c.loadAcquireSameRegQuirk()) {
+		if in.Dst != in.Src || !w.c.loadAcquireSameRegQuirk() {
 			if err := w.atomicBase(&f.Regs[s], s, "loads from", int(in.Off), size); err != nil {
 				return err
 			}

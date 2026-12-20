@@ -1,6 +1,7 @@
 package verifier
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -63,7 +64,8 @@ func runUnsound(t *testing.T, cases []unsoundCase) {
 			if !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("got %q, want it to contain %q", err, tc.want)
 			}
-			if e, ok := err.(*Error); ok && e.Kind != tc.kind {
+			var e *Error
+			if errors.As(err, &e) && e.Kind != tc.kind {
 				t.Fatalf("kind %v, want %v", e.Kind, tc.kind)
 			}
 		})
@@ -293,5 +295,22 @@ func TestRingbufReservationOffset(t *testing.T) {
 		{name: "load through a moved reservation", typ: progs.TypeSocketFilter, prog: moved, want: "dereference of modified alloc_mem ptr", kind: KindMemAccess},
 		{name: "submit a moved reservation", typ: progs.TypeSocketFilter, prog: release(8), want: "must have zero offset when passed to release func", kind: KindMemAccess},
 		{name: "submit the reservation", typ: progs.TypeSocketFilter, prog: release(0)},
+	})
+}
+
+func TestZeroSizedVariableStackArg(t *testing.T) {
+	// probe_read of size zero into a stack pointer whose offset may point
+	// above the frame.
+	prog := func(mask int32) func(a *ebpf.Assembler) {
+		return func(a *ebpf.Assembler) {
+			a.Emit(ebpf.StDW(r10, -16, 0), ebpf.StDW(r10, -8, 0), ebpf.LdxW(r1, r1, 0), ebpf.And64Imm(r1, mask),
+				ebpf.Add64Imm(r1, -16), ebpf.Add64Reg(r1, r10), ebpf.Mov64Imm(r2, 0), ebpf.Mov64Imm(r3, 0),
+				ebpf.CallImm(hProbeRead), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		}
+	}
+	runUnsound(t, []unsoundCase{
+		{name: "offset reaches above the frame", typ: progs.TypeSocketFilter, prog: prog(0x3f),
+			want: "invalid variable-offset", kind: KindMemAccess},
+		{name: "offset stays in the frame", typ: progs.TypeSocketFilter, prog: prog(0x7)},
 	})
 }

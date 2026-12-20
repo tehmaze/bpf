@@ -40,7 +40,7 @@ func checkMapCompat(p *Program, c *config) error {
 			switch in.Src {
 			case ebpf.PseudoMapFD, ebpf.PseudoMapIdx, ebpf.PseudoMapValue, ebpf.PseudoMapIdxValue:
 				if m := int(in.Imm); m >= 0 && m < len(p.Maps) && !slices.Contains(sleepableMaps, p.Maps[m].Type) &&
-					!(progArray && p.Maps[m].Type == maps.TypeProgArray) {
+					(!progArray || p.Maps[m].Type != maps.TypeProgArray) {
 					return &Error{Insn: slot, Kind: KindOther,
 						Msg: "Sleepable programs can only use array, hash, ringbuf and local storage maps"}
 				}

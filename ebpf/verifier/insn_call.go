@@ -92,7 +92,7 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 				return typeMismatch(regno, r, "map_ptr")
 			}
 			m = r.Map
-			if m != nil && !(mapAllowed(proto.Name, m.Type) && w.c.mapHelperAllowed(w.p.Type, proto.Name, m.Type)) {
+			if m != nil && (!mapAllowed(proto.Name, m.Type) || !w.c.mapHelperAllowed(w.p.Type, proto.Name, m.Type)) {
 				return errf(KindHelper, "cannot pass map_type %d into func %s", m.Type, helperLabel(id))
 			}
 		case ebpf.ArgPtrToMapKey, ebpf.ArgPtrToMapValue, ebpf.ArgPtrToUninitMapValue:
@@ -266,7 +266,7 @@ func (w *walker) helperStack(st *verifierState, regno int, r *regState, size int
 	if err != nil {
 		return err
 	}
-	if size == 0 {
+	if size == 0 && !variable {
 		return nil
 	}
 	if lo < -int64(fs.Stack.limit) || hi+int64(size) > 0 {

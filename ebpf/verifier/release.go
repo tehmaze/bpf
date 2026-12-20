@@ -83,6 +83,10 @@ type release struct {
 	// known about the operand (Linux 6.18 on). Older kernels yield an
 	// unknown scalar.
 	endBounds bool
+
+	// nullByReg: a register that holds zero works as the null operand of a
+	// null check, not only the immediate 0 (Linux 7.1 on).
+	nullByReg bool
 }
 
 // quirks returns the scalar-package view of the release.
@@ -95,5 +99,6 @@ func releaseFor(c *config) release {
 		rangeBranch: c.since(6, 6),
 		excludeEnds: c.since(6, 12),
 		endBounds:   c.since(6, 18),
+		nullByReg:   c.since(7, 1),
 	}
 }

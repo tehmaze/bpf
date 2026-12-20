@@ -200,7 +200,8 @@ func (w *walker) condJump(st *verifierState, in *ebpf.Instruction, pc int) (*ver
 		return nil, nil
 	}
 
-	nullForm := !is32 && (op == ebpf.JumpEQ || op == ebpf.JumpNE) && isZero(&src)
+	nullForm := !is32 && (op == ebpf.JumpEQ || op == ebpf.JumpNE) && isZero(&src) &&
+		(!x || w.c.rel.nullByReg)
 	switch {
 	case nullForm && isOrNull(dst.Type):
 		alt := st.clone()

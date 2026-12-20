@@ -82,3 +82,18 @@ func TestStackPointerSubtraction(t *testing.T) {
 		{name: "fp -= 8", typ: progs.TypeSocketFilter, prog: prog, want: "R1 subtraction from stack pointer prohibited", kind: KindPointerArith},
 	})
 }
+
+func TestReleaseNullCheckByRegister(t *testing.T) {
+	prog := func(a *ebpf.Assembler) {
+		lookup(a, 0)
+		a.Emit(ebpf.Mov64Imm(r1, 0))
+		a.Jump(ebpf.JeqReg(r0, r1, 0), "out")
+		a.Emit(ebpf.LdxW(r0, r0, 0))
+		a.Label("out")
+		a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}
+	runUnsound(t, []unsoundCase{
+		{name: "7.0 needs the immediate", typ: progs.TypeSocketFilter, kernel: "7.0", prog: prog, want: "map_value_or_null", kind: KindMemAccess},
+		{name: "7.1 accepts a zero register", typ: progs.TypeSocketFilter, kernel: "7.1", prog: prog},
+	})
+}

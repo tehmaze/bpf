@@ -112,6 +112,14 @@ func newMachine(path string, target *btf.Spec, hooks int, entry string) (*Machin
 	for _, name := range []string{"config_map", "filter_map"} {
 		c.Maps[m.byName[name]].MaxEntries = uint32(max(hooks, 1)) //nolint:gosec // a small count.
 	}
+	// The kernel (5.10 and later) lets the inner maps of a map of maps differ
+	// in size when the template says so, which the sensor relies on: the
+	// filter maps have a size of their own for each filter.
+	for _, s := range c.Maps {
+		if s.Inner != nil {
+			s.Inner.Flags |= maps.FlagInnerMap
+		}
+	}
 	ms, mapsErr := c.NewMaps(m.options(progs.TypeKprobe)...)
 	for i, x := range ms {
 		if x == nil {

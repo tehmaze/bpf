@@ -68,6 +68,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   interpreter as `BPF_PROG_TEST_RUN` on Linux 4.19 to 7.3.
 - `ebpf/verifier`: a tracking verifier that judges programs as a chosen
   kernel release would, with its agreement against 13 kernels published.
+- `ebpf/verifier`: judges socket filter, tc, XDP and cgroup programs, and
+  refuses helpers that the program type may not call.
 - `ebpf`: `WithVerifier` makes `New` run a tracking verifier such as
   `verifier.New()`; programs it cannot judge still load, and
   `VM.Unverified` says why.
@@ -94,6 +96,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `features`: the mainline-7.3 profile said every program type may call every
+  helper.
 - `seccomp`: `Policy.MarshalOCI` rewrites overlapping rules with different
   actions so that runc and crun apply the most restrictive one, as the policy
   does. It fails with `ErrNotRepresentable` where OCI cannot say that exactly,

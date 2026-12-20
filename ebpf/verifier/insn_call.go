@@ -1,7 +1,9 @@
 package verifier
 
 import (
+	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/features"
 )
@@ -31,6 +33,48 @@ func (w *walker) callLocal(st *verifierState, in *ebpf.Instruction, pc int) erro
 	st.Cur++
 	st.InsnIdx = target
 	return nil
+}
+
+// rejectsScalarNullMem reports whether the target kernel refuses a scalar
+// other than zero for an argument that may be a NULL pointer. Linux 6.6 to
+// 6.18 and 7.2 on do; the releases in between and before accept it.
+func (c *config) rejectsScalarNullMem() bool {
+	v := c.features.Kernel()
+	if v.IsZero() {
+		return true
+	}
+	at := func(major, minor uint16) bool { return v.AtLeast(bpf.KernelVersion{Major: major, Minor: minor}) }
+	return at(6, 6) && !at(6, 19) || at(7, 2)
+}
+
+// constArrayKey reports whether a lookup in the array m with the key that
+// register key points at is known to find an element: from Linux 6.18 a
+// constant key on the stack that is below the array's size makes the result
+// non-null.
+func (w *walker) constArrayKey(st *verifierState, key *regState, m *MapSpec) bool {
+	if m == nil || !w.c.since(6, 18) || key.Type != PtrToStack || m.KeySize != 4 {
+		return false
+	}
+	if m.Type != maps.TypeArray && m.Type != maps.TypePerCPUArray {
+		return false
+	}
+	if c, ok := key.Var.IsConst(); !ok || c != 0 || key.Frame < 0 || key.Frame >= len(st.Frames) {
+		return false
+	}
+	// The key must be a spill of exactly the key size: a narrower one
+	// leaves other bytes of the key unknown.
+	stk := &st.Frames[key.Frame].Stack
+	off := int(key.Off)
+	if off%slotSize != 0 || off >= 0 || -off > stk.limit {
+		return false
+	}
+	slot := stk.slotOf(off)
+	v := stk.spills[slot]
+	if v == nil || stk.sizes[slot] != 4 {
+		return false
+	}
+	c, ok := v.Var.IsConst()
+	return v.Type == Scalar && ok && c < uint64(m.MaxEntries)
 }
 
 // typeMismatch is the error for an argument of the wrong type.
@@ -73,6 +117,7 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 	}
 	var (
 		m        *MapSpec
+		key      regState
 		memReg   int
 		memWrite bool
 		alloc    = -1
@@ -96,6 +141,12 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 				return errf(KindHelper, "cannot pass map_type %d into func %s", m.Type, helperLabel(id))
 			}
 		case ebpf.ArgPtrToMapKey, ebpf.ArgPtrToMapValue, ebpf.ArgPtrToUninitMapValue:
+			if m != nil && (m.Type == maps.TypeArrayOfMaps || m.Type == maps.TypeHashOfMaps) && proto.Name == "map_lookup_elem" {
+				return notImpl("lookup in a map of maps")
+			}
+			if a == ebpf.ArgPtrToMapKey {
+				key = *r
+			}
 			size := 0
 			if m != nil {
 				size = int(m.KeySize)
@@ -116,6 +167,13 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 			}
 		case ebpf.ArgPtrToMem, ebpf.ArgPtrToMemOrNull, ebpf.ArgPtrToUninitMem:
 			if a == ebpf.ArgPtrToMemOrNull && isZero(r) {
+				memReg = 0
+				continue
+			}
+			if a == ebpf.ArgPtrToMemOrNull && r.Type == Scalar && !w.c.rejectsScalarNullMem() {
+				// Some releases let any scalar through for a pointer that
+				// may be NULL, and then check the pointed-to memory only
+				// when the size is not zero.
 				memReg = 0
 				continue
 			}
@@ -179,9 +237,17 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 		f.Regs[0] = unknownScalar()
 	case ebpf.RetVoid:
 		f.Regs[0] = notInit()
+		if proto.Name == "tail_call" && w.c.since(5, 10) {
+			// The call falls through when the tail call fails, with the
+			// error in R0; a subprogram may return it.
+			f.Regs[0] = unknownScalar()
+		}
 	case ebpf.RetPtrToMapValueOrNull:
 		r := newPtr(PtrToMapValueOrNull, 0)
 		r.Map, r.ID = m, w.newID()
+		if proto.Name == "map_lookup_elem" && w.constArrayKey(st, &key, m) {
+			r.Type, r.ID = PtrToMapValue, 0
+		}
 		f.Regs[0] = r
 	case ebpf.RetPtrToAllocMemOrNull:
 		r := newPtr(PtrToMemOrNull, 0)

@@ -21,8 +21,9 @@ const (
 )
 
 // uninitStackSince is the first kernel whose verifier lets a privileged
-// program read stack bytes that it never wrote.
-var uninitStackSince = bpf.KernelVersion{Major: 6, Minor: 2}
+// program read stack bytes that it never wrote: Linux 6.2, which the 6.1
+// stable series took over.
+var uninitStackSince = bpf.KernelVersion{Major: 6, Minor: 1}
 
 // allowUninitStack reports whether the target kernel lets a privileged
 // program read uninitialised stack.
@@ -258,6 +259,8 @@ func (w *walker) memAccess(st *verifierState, regno, insnOff, size int, write bo
 		}
 	case PtrToBTFID:
 		return regState{}, notImpl("access through a BTF pointer")
+	case ConstPtrToMap:
+		return regState{}, notImpl("access to a field of struct bpf_map")
 	default:
 		return regState{}, errf(KindMemAccess, "R%d invalid mem access '%s'", regno, typeName(r))
 	}
@@ -353,7 +356,16 @@ func (w *walker) stackAccess(st *verifierState, regno int, r *regState, insnOff,
 		return regState{}, err
 	}
 	if signed && v.Type == Scalar {
+		if v.ID != 0 && !w.c.since(7, 2) {
+			// Before Linux 7.2 the extended value kept the ID of the
+			// spilled scalar, and with it bounds that do not hold for it.
+			// A program that relies on that is not judged.
+			return regState{}, notImpl("sign-extending fill of a scalar that shares an ID")
+		}
+		// The extended value is a new one: it shares nothing with the
+		// spilled scalar that it came from.
 		v.Var = scalar.Movsx(v.Var, 8*size, true)
+		v.ID, v.Link = 0, 0
 	}
 	return v, nil
 }

@@ -1,0 +1,161 @@
+package bpfpolicy
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+
+	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/btf"
+	"github.com/tehmaze/bpf/ebpf/ctx"
+	"github.com/tehmaze/bpf/ebpf/maps"
+	"github.com/tehmaze/bpf/ebpf/object"
+	"github.com/tehmaze/bpf/ebpf/progs"
+)
+
+// entryProgram is the program the sensor attaches to the hooked function; the
+// others are reached through the tail call array.
+const entryProgram = "generic_kprobe_event"
+
+// callsMap is the program array the generic kprobe programs tail call through.
+// ctxAddr is the pointer the VM passes as the context: region 1.
+const ctxAddr = 1 << 32
+
+const callsMap = "kprobe_calls"
+
+// Machine is a generic kprobe object with its maps, ready to run.
+type Machine struct {
+	// Collection is the object as loaded.
+	Collection *object.Collection
+
+	// Kernel is the modelled kernel memory the programs read.
+	Kernel *ctx.Kernel
+
+	maps   []maps.Map
+	byName map[string]int
+	entry  *ebpf.VM
+	cpus   int
+	regs   []byte
+	ksyms  ebpf.Option
+
+	// names is where the next name of a dentry goes.
+	names uint64
+}
+
+// NewMachine loads the generic kprobe object at path against the BTF of the
+// target kernel, makes its maps and links the programs of the tail call
+// array. Tetragon links the cel_expr_* functions in at load time; stub
+// bodies that match nothing stand in for them.
+func NewMachine(path string, target *btf.Spec) (*Machine, error) {
+	stubs := map[string][]ebpf.Instruction{}
+	for i := range 8 {
+		stubs[fmt.Sprintf("cel_expr_%d", i)] = []ebpf.Instruction{ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit()}
+	}
+	c, err := object.LoadFile(path, object.WithTargetBTF(target), object.WithFuncs(stubs), object.WithCPUs(1))
+	if err != nil {
+		return nil, err
+	}
+	m := &Machine{Collection: c, Kernel: ctx.NewKernel(target), byName: map[string]int{}, cpus: 1, names: nameBase}
+	for i, s := range c.Maps {
+		m.byName[s.Name] = i
+	}
+	m.Kernel.PerCPU(m.cpus)
+	ksyms, err := c.KernelKsyms(m.Kernel)
+	if err != nil {
+		return nil, err
+	}
+	m.ksyms = ksyms
+
+	// The programs of the tail call array it makes lack the kernel and the
+	// kfuncs; they are made again below. Only the maps are wanted here, so
+	// the error matters only for a map that was not created.
+	ms, mapsErr := c.NewMaps()
+	for i, x := range ms {
+		if x == nil {
+			return nil, fmt.Errorf("map %q was not created: %w", c.Maps[i].Name, mapsErr)
+		}
+	}
+	m.maps = ms
+
+	opts := m.options()
+	calls, ok := m.Map(callsMap).(*maps.ProgArray)
+	if !ok {
+		return nil, fmt.Errorf("no program array %q", callsMap)
+	}
+	vms := map[string]*ebpf.VM{}
+	for _, sl := range c.Maps[m.byName[callsMap]].Slots {
+		vm, err := m.program(sl.Program, opts, vms)
+		if err != nil {
+			return nil, fmt.Errorf("tail call slot %d: %w", sl.Index, err)
+		}
+		if err := calls.Set(sl.Index, vm); err != nil {
+			return nil, err
+		}
+	}
+	if m.entry, err = m.program(entryProgram, opts, vms); err != nil {
+		return nil, err
+	}
+	return m, nil
+}
+
+func (m *Machine) options() []ebpf.Option {
+	var ex []ebpf.Extern
+	for _, x := range m.Collection.Externs {
+		ex = append(ex, x.Extern)
+	}
+	// An instruction that a CO-RE relocation poisoned calls this helper.
+	// The kernel the objects are checked against may lack what such a
+	// relocation asks for (the pre-5.x layouts of a namespace, say); a run
+	// that gets there fails instead of going on.
+	helpers := ebpf.DefaultHelpers()
+	helpers.Register(object.PoisonHelper, func(*ebpf.Call) (uint64, error) {
+		return 0, errors.New("reached an instruction poisoned by an unresolved CO-RE relocation")
+	})
+	registerProbeReads(helpers)
+	return []ebpf.Option{
+		ebpf.WithHelpers(helpers),
+		ebpf.WithMaps(m.maps...),
+		ebpf.WithExterns(ex),
+		ebpf.WithKfuncs(ebpf.DefaultKfuncs()),
+		m.ksyms,
+		ebpf.WithProgramType(progs.TypeKprobe),
+		ebpf.WithInstructionLimit(50_000_000),
+	}
+}
+
+func (m *Machine) program(name string, opts []ebpf.Option, cache map[string]*ebpf.VM) (*ebpf.VM, error) {
+	if vm, ok := cache[name]; ok {
+		return vm, nil
+	}
+	p := m.Collection.Program(name)
+	if p == nil {
+		return nil, fmt.Errorf("no program %q", name)
+	}
+	if p.Err != nil {
+		return nil, fmt.Errorf("program %q: %w", name, p.Err)
+	}
+	vm, err := ebpf.New(slices.Clone(p.Instructions), opts...)
+	if err != nil {
+		return nil, fmt.Errorf("program %q: %w", name, err)
+	}
+	cache[name] = vm
+	return vm, nil
+}
+
+// Map returns the map called name, or nil.
+func (m *Machine) Map(name string) maps.Map {
+	i, ok := m.byName[name]
+	if !ok {
+		return nil
+	}
+	return m.maps[i]
+}
+
+// MapSpec returns the definition of the map called name, or nil.
+func (m *Machine) MapSpec(name string) *object.MapSpec {
+	i, ok := m.byName[name]
+	if !ok {
+		return nil
+	}
+	return m.Collection.Maps[i]
+}

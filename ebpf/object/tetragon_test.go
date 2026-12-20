@@ -20,6 +20,7 @@ import (
 
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/btf"
+	"github.com/tehmaze/bpf/ebpf/ctx"
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/object/internal/ociimage"
 )
@@ -321,18 +322,6 @@ func TestTetragonObjects(t *testing.T) {
 	t.Logf("%d programs, %d with ErrCORE without a target, %d with the 6.12 kernel BTF as target", total, totalCoreWith, totalCoreAfter)
 }
 
-// tetragonKsyms gives every ksym of the collection an address; the values
-// do not matter for constructing a VM.
-func tetragonKsyms(c *Collection, table map[string]uint64) {
-	for _, x := range c.Externs {
-		if x.Kind == ebpf.ExternKsym {
-			if _, ok := table[x.Name]; !ok {
-				table[x.Name] = 0x1000 * uint64(len(table)+1)
-			}
-		}
-	}
-}
-
 // Causes that stop a Tetragon program from being constructed, which belong
 // to other packages. A cause is the key of the failure after classify; the
 // test fails for any program whose failure is not listed, so that a
@@ -408,7 +397,8 @@ func TestTetragonVMs(t *testing.T) {
 	for i := range 8 {
 		stubs[fmt.Sprintf("cel_expr_%d", i)] = []ebpf.Instruction{ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit()}
 	}
-	ksyms := map[string]uint64{}
+	kernel := ctx.NewKernel(target)
+	kernel.PerCPU(2)
 	var total, ok int
 	failed := map[string][]string{} // cause to programs
 	slots := map[string][]string{}  // cause of a program array slot to objects
@@ -420,8 +410,12 @@ func TestTetragonVMs(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 			continue
 		}
-		tetragonKsyms(c, ksyms)
-		opts := []ebpf.Option{ebpf.WithKfuncs(ebpf.DefaultKfuncs()), ebpf.WithKsyms(ksyms)}
+		ksyms, err := c.KernelKsyms(kernel)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		opts := []ebpf.Option{ebpf.WithKfuncs(ebpf.DefaultKfuncs()), ksyms}
 		_, mapErrs := c.newMaps(opts)
 		for i, err := range mapErrs {
 			for _, cause := range causesOf(err) {

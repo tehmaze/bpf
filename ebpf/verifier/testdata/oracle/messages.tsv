@@ -272,36 +272,6 @@ selftests	verifier_array_access.bpf.o:with_a_invalid_max_check_2	7.0	insn 17: R0
 selftests	verifier_array_access.bpf.o:with_a_invalid_max_check_2	7.1	insn 17: R0 pointer += pointer prohibited
 selftests	verifier_array_access.bpf.o:with_a_invalid_max_check_2	7.2	insn 17: R0 pointer += pointer prohibited
 selftests	verifier_array_access.bpf.o:with_a_invalid_max_check_2	7.3	insn 17: R0 pointer += pointer prohibited
-selftests	verifier_async_cb_context.bpf.o:timer_btf_find_prog	5.15	insn 13: map 'timer_map' has to have BTF in order to use bpf_timer
-selftests	verifier_async_cb_context.bpf.o:timer_btf_find_prog	6.1	insn 13: map 'timer_map' has to have BTF in order to use bpf_timer
-selftests	verifier_async_cb_context.bpf.o:timer_btf_find_prog	6.6	insn 13: map 'timer_map' has to have BTF in order to use bpf_timer
-selftests	verifier_async_cb_context.bpf.o:timer_btf_find_prog	6.12	insn 13: map 'timer_map' has to have BTF in order to use bpf_timer
-selftests	verifier_async_cb_context.bpf.o:timer_btf_find_prog	6.18	insn 13: map 'timer_map' has to have BTF in order to use bpf_timer
-selftests	verifier_async_cb_context.bpf.o:timer_btf_find_prog	6.19	insn 13: map 'timer_map' has to have BTF in order to use bpf_timer
-selftests	verifier_async_cb_context.bpf.o:timer_btf_find_prog	7.0	insn 13: map 'timer_map' has to have BTF in order to use bpf_timer
-selftests	verifier_async_cb_context.bpf.o:timer_btf_find_prog	7.1	insn 13: map 'timer_map' has to have BTF in order to use bpf_timer
-selftests	verifier_async_cb_context.bpf.o:timer_btf_find_prog	7.2	insn 13: map 'timer_map' has to have BTF in order to use bpf_timer
-selftests	verifier_async_cb_context.bpf.o:timer_btf_find_prog	7.3	insn 13: map 'timer_map' has to have BTF in order to use bpf_timer
-selftests	verifier_async_cb_context.bpf.o:timer_sys_bpf_prog	5.15	insn 13: map 'timer_map' has to have BTF in order to use bpf_timer
-selftests	verifier_async_cb_context.bpf.o:timer_sys_bpf_prog	6.1	insn 13: map 'timer_map' has to have BTF in order to use bpf_timer
-selftests	verifier_async_cb_context.bpf.o:timer_sys_bpf_prog	6.6	insn 13: map 'timer_map' has to have BTF in order to use bpf_timer
-selftests	verifier_async_cb_context.bpf.o:timer_sys_bpf_prog	6.12	insn 13: map 'timer_map' has to have BTF in order to use bpf_timer
-selftests	verifier_async_cb_context.bpf.o:timer_sys_bpf_prog	6.18	insn 13: map 'timer_map' has to have BTF in order to use bpf_timer
-selftests	verifier_async_cb_context.bpf.o:timer_sys_bpf_prog	6.19	insn 13: map 'timer_map' has to have BTF in order to use bpf_timer
-selftests	verifier_async_cb_context.bpf.o:timer_sys_bpf_prog	7.0	insn 13: map 'timer_map' has to have BTF in order to use bpf_timer
-selftests	verifier_async_cb_context.bpf.o:timer_sys_bpf_prog	7.1	insn 13: map 'timer_map' has to have BTF in order to use bpf_timer
-selftests	verifier_async_cb_context.bpf.o:timer_sys_bpf_prog	7.2	insn 13: map 'timer_map' has to have BTF in order to use bpf_timer
-selftests	verifier_async_cb_context.bpf.o:timer_sys_bpf_prog	7.3	insn 13: map 'timer_map' has to have BTF in order to use bpf_timer
-selftests	verifier_async_cb_context.bpf.o:timer_sys_close_prog	5.15	insn 13: map 'timer_map' has to have BTF in order to use bpf_timer
-selftests	verifier_async_cb_context.bpf.o:timer_sys_close_prog	6.1	insn 13: map 'timer_map' has to have BTF in order to use bpf_timer
-selftests	verifier_async_cb_context.bpf.o:timer_sys_close_prog	6.6	insn 13: map 'timer_map' has to have BTF in order to use bpf_timer
-selftests	verifier_async_cb_context.bpf.o:timer_sys_close_prog	6.12	insn 13: map 'timer_map' has to have BTF in order to use bpf_timer
-selftests	verifier_async_cb_context.bpf.o:timer_sys_close_prog	6.18	insn 13: map 'timer_map' has to have BTF in order to use bpf_timer
-selftests	verifier_async_cb_context.bpf.o:timer_sys_close_prog	6.19	insn 13: map 'timer_map' has to have BTF in order to use bpf_timer
-selftests	verifier_async_cb_context.bpf.o:timer_sys_close_prog	7.0	insn 13: map 'timer_map' has to have BTF in order to use bpf_timer
-selftests	verifier_async_cb_context.bpf.o:timer_sys_close_prog	7.1	insn 13: map 'timer_map' has to have BTF in order to use bpf_timer
-selftests	verifier_async_cb_context.bpf.o:timer_sys_close_prog	7.2	insn 13: map 'timer_map' has to have BTF in order to use bpf_timer
-selftests	verifier_async_cb_context.bpf.o:timer_sys_close_prog	7.3	insn 13: map 'timer_map' has to have BTF in order to use bpf_timer
 selftests	verifier_basic_stack.bpf.o:invalid_fp_arithmetic	4.19	insn 2: R1 subtraction from stack pointer prohibited
 selftests	verifier_basic_stack.bpf.o:invalid_fp_arithmetic	5.4	insn 2: R1 subtraction from stack pointer prohibited
 selftests	verifier_basic_stack.bpf.o:invalid_fp_arithmetic	5.10	insn 2: R1 subtraction from stack pointer prohibited
@@ -1135,10 +1105,8 @@ selftests	verifier_bpf_fastcall.bpf.o:bad_helper_write	5.4	insn 8: invalid func 
 selftests	verifier_bpf_fastcall.bpf.o:bad_varying_read	5.4	insn 11: variable stack access var_off=(0xfffffffffffffff0; 0xf) off=-16 size=1
 selftests	verifier_bpf_fastcall.bpf.o:bad_varying_write	5.4	insn 11: variable stack access var_off=(0xfffffffffffffff0; 0xf) off=-16 size=1
 selftests	verifier_bpf_fastcall.bpf.o:bpf_loop_interaction1	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_bpf_fastcall.bpf.o:bpf_loop_interaction1	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_bpf_fastcall.bpf.o:bpf_loop_interaction1	5.15	invalid func unknown#181
 selftests	verifier_bpf_fastcall.bpf.o:bpf_loop_interaction2	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_bpf_fastcall.bpf.o:bpf_loop_interaction2	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_bpf_fastcall.bpf.o:bpf_loop_interaction2	5.15	invalid func unknown#181
 selftests	verifier_bpf_fastcall.bpf.o:cumulative_stack_depth	5.4	combined stack size of 2 calls is 544. Too large
 selftests	verifier_bpf_fastcall.bpf.o:cumulative_stack_depth	5.10	combined stack size of 2 calls is 544. Too large
@@ -3459,7 +3427,6 @@ selftests	verifier_global_ptr_args.bpf.o:flavor_ptr_nullable	6.1	insn 12: R4 typ
 selftests	verifier_global_ptr_args.bpf.o:flavor_ptr_nullable	6.6	insn 12: R4 type=mem expected=ptr_, trusted_ptr_, rcu_ptr_
 selftests	verifier_global_subprogs.bpf.o:anon_user_mem_huge_size_invalid	4.19	insn 11: invalid stack off=0 size=4
 selftests	verifier_global_subprogs.bpf.o:anon_user_mem_huge_size_invalid	5.4	insn 11: invalid stack off=0 size=4
-selftests	verifier_global_subprogs.bpf.o:anon_user_mem_huge_size_invalid	5.10	Arg#0 type PTR in subprog_user_anon_mem_huge() is not supported yet.
 selftests	verifier_global_subprogs.bpf.o:anon_user_mem_huge_size_invalid	5.15	insn 4: Caller passes invalid args into func#1
 selftests	verifier_global_subprogs.bpf.o:anon_user_mem_huge_size_invalid	6.1	insn 4: Caller passes invalid args into func#1
 selftests	verifier_global_subprogs.bpf.o:anon_user_mem_huge_size_invalid	6.6	insn 4: Caller passes invalid args into func#1
@@ -3471,7 +3438,6 @@ selftests	verifier_global_subprogs.bpf.o:anon_user_mem_huge_size_invalid	7.2	ins
 selftests	verifier_global_subprogs.bpf.o:anon_user_mem_huge_size_invalid	7.3	insn 4: Caller passes invalid args into func#1 ('subprog_user_anon_mem_huge')
 selftests	verifier_global_subprogs.bpf.o:anon_user_mem_invalid	4.19	insn 4: invalid bpf_context access off=0 size=4
 selftests	verifier_global_subprogs.bpf.o:anon_user_mem_invalid	5.4	insn 4: invalid bpf_context access off=0 size=4
-selftests	verifier_global_subprogs.bpf.o:anon_user_mem_invalid	5.10	Arg#0 type PTR in subprog_user_anon_mem() is not supported yet.
 selftests	verifier_global_subprogs.bpf.o:anon_user_mem_invalid	5.15	insn 0: Caller passes invalid args into func#1
 selftests	verifier_global_subprogs.bpf.o:anon_user_mem_invalid	6.1	insn 0: Caller passes invalid args into func#1
 selftests	verifier_global_subprogs.bpf.o:anon_user_mem_invalid	6.6	insn 0: Caller passes invalid args into func#1
@@ -3482,20 +3448,15 @@ selftests	verifier_global_subprogs.bpf.o:anon_user_mem_invalid	7.0	insn 0: Calle
 selftests	verifier_global_subprogs.bpf.o:anon_user_mem_invalid	7.1	insn 0: Caller passes invalid args into func#1 ('subprog_user_anon_mem')
 selftests	verifier_global_subprogs.bpf.o:anon_user_mem_invalid	7.2	insn 0: Caller passes invalid args into func#1 ('subprog_user_anon_mem')
 selftests	verifier_global_subprogs.bpf.o:anon_user_mem_invalid	7.3	insn 0: Caller passes invalid args into func#1 ('subprog_user_anon_mem')
-selftests	verifier_global_subprogs.bpf.o:anon_user_mem_valid	5.10	Arg#0 type PTR in subprog_user_anon_mem() is not supported yet.
-selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_kprobe	5.10	Arg#0 type PTR in subprog_ctx_tag() is not supported yet.
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_kprobe	5.15	arg#0 reference type('UNKNOWN ') size cannot be determined: -22
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_kprobe	6.1	arg#0 reference type('UNKNOWN ') size cannot be determined: -22
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_kprobe	6.6	arg#0 reference type('UNKNOWN ') size cannot be determined: -22
-selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_perf	5.10	Arg#0 type PTR in subprog_ctx_tag() is not supported yet.
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_perf	5.15	arg#0 reference type('UNKNOWN ') size cannot be determined: -22
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_perf	6.1	arg#0 reference type('UNKNOWN ') size cannot be determined: -22
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_perf	6.6	arg#0 reference type('UNKNOWN ') size cannot be determined: -22
-selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_raw_tp	5.10	Arg#0 type PTR in subprog_ctx_tag() is not supported yet.
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_raw_tp	5.15	arg#0 reference type('UNKNOWN ') size cannot be determined: -22
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_raw_tp	6.1	arg#0 reference type('UNKNOWN ') size cannot be determined: -22
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_raw_tp	6.6	arg#0 reference type('UNKNOWN ') size cannot be determined: -22
-selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_raw_tp_writable	5.10	Arg#0 type PTR in subprog_ctx_tag() is not supported yet.
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_raw_tp_writable	5.15	arg#0 reference type('UNKNOWN ') size cannot be determined: -22
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_raw_tp_writable	6.1	arg#0 reference type('UNKNOWN ') size cannot be determined: -22
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_raw_tp_writable	6.6	arg#0 reference type('UNKNOWN ') size cannot be determined: -22
@@ -3548,23 +3509,19 @@ selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_syscall_var_off_bad	7.0	ins
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_syscall_var_off_bad	7.1	insn 5: Caller passes invalid args into func#1 ('subprog_ctx_tag')
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_syscall_var_off_bad	7.2	insn 5: Caller passes invalid args into func#1 ('subprog_ctx_tag')
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_syscall_var_off_bad	7.3	insn 5: Caller passes invalid args into func#1 ('subprog_ctx_tag')
-selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_tp	5.10	Arg#0 type PTR in subprog_ctx_tag() is not supported yet.
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_tp	5.15	arg#0 reference type('UNKNOWN ') size cannot be determined: -22
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_tp	6.1	arg#0 reference type('UNKNOWN ') size cannot be determined: -22
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_tp	6.6	arg#0 reference type('UNKNOWN ') size cannot be determined: -22
-selftests	verifier_global_subprogs.bpf.o:arg_tag_nonnull_ptr_good	5.10	Arg#0 type PTR in subprog_nonnull_ptr_good() is not supported yet.
 selftests	verifier_global_subprogs.bpf.o:arg_tag_nonnull_ptr_good	5.15	insn 8: R1 invalid mem access 'mem_or_null'
 selftests	verifier_global_subprogs.bpf.o:arg_tag_nonnull_ptr_good	6.1	insn 8: R1 invalid mem access 'mem_or_null'
 selftests	verifier_global_subprogs.bpf.o:arg_tag_nonnull_ptr_good	6.6	insn 8: R1 invalid mem access 'mem_or_null'
 selftests	verifier_global_subprogs.bpf.o:arg_tag_nonnull_ptr_null_bad	4.19	insn 7: R1 invalid mem access 'inv'
 selftests	verifier_global_subprogs.bpf.o:arg_tag_nonnull_ptr_null_bad	5.4	insn 7: R1 invalid mem access 'inv'
-selftests	verifier_global_subprogs.bpf.o:arg_tag_nonnull_ptr_null_bad	5.10	Arg#0 type PTR in subprog_nonnull_ptr_good() is not supported yet.
 selftests	verifier_global_subprogs.bpf.o:arg_tag_nonnull_ptr_null_bad	5.15	insn 7: R1 invalid mem access 'mem_or_null'
 selftests	verifier_global_subprogs.bpf.o:arg_tag_nonnull_ptr_null_bad	6.1	insn 7: R1 invalid mem access 'mem_or_null'
 selftests	verifier_global_subprogs.bpf.o:arg_tag_nonnull_ptr_null_bad	6.6	insn 7: R1 invalid mem access 'mem_or_null'
 selftests	verifier_global_subprogs.bpf.o:arg_tag_nonnull_ptr_null_bad	7.2	insn 5: Caller passes invalid args into func#1 ('subprog_nonnull_ptr_good')
 selftests	verifier_global_subprogs.bpf.o:arg_tag_nonnull_ptr_null_bad	7.3	insn 5: Caller passes invalid args into func#1 ('subprog_nonnull_ptr_good')
-selftests	verifier_global_subprogs.bpf.o:arg_tag_nullable_ptr_fail	5.10	Arg#0 type PTR in subprog_nullable_ptr_bad() is not supported yet.
 selftests	verifier_global_subprogs.bpf.o:arg_tag_nullable_ptr_fail	5.15	insn 6: R1 invalid mem access 'mem_or_null'
 selftests	verifier_global_subprogs.bpf.o:arg_tag_nullable_ptr_fail	6.1	insn 6: R1 invalid mem access 'mem_or_null'
 selftests	verifier_global_subprogs.bpf.o:arg_tag_nullable_ptr_fail	6.6	insn 6: R1 invalid mem access 'mem_or_null'
@@ -3602,7 +3559,6 @@ selftests	verifier_global_subprogs.bpf.o:return_from_void_global	7.2	insn 1: R0 
 selftests	verifier_global_subprogs.bpf.o:return_from_void_global	7.3	insn 1: Initialize R0 on every path before this instruction.
 selftests	verifier_global_subprogs.bpf.o:unguarded_unsupp_global_called	4.19	insn 8: invalid stack off=396 size=4
 selftests	verifier_global_subprogs.bpf.o:unguarded_unsupp_global_called	5.4	insn 8: invalid stack off=396 size=4
-selftests	verifier_global_subprogs.bpf.o:unguarded_unsupp_global_called	5.10	Arg#0 type PTR in global_unsupp() is not supported yet.
 selftests	verifier_global_subprogs.bpf.o:unguarded_unsupp_global_called	5.15	insn 8: R1 min value is outside of the allowed memory range
 selftests	verifier_global_subprogs.bpf.o:unguarded_unsupp_global_called	6.1	insn 8: R1 min value is outside of the allowed memory range
 selftests	verifier_global_subprogs.bpf.o:unguarded_unsupp_global_called	6.6	insn 8: R1 min value is outside of the allowed memory range
@@ -4040,16 +3996,6 @@ selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_1	7.3	insn 0
 selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_3	4.19	insn 9: invalid func unknown#93
 selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_3	5.4	insn 9: unknown func bpf_spin_lock#93
 selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_3	5.10	insn 9: unknown func bpf_spin_lock#93
-selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_3	5.15	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_3	6.1	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_3	6.6	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_3	6.12	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_3	6.18	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_3	6.19	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_3	7.0	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_3	7.1	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_3	7.2	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_3	7.3	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
 selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_1	4.19	insn 0: invalid func unknown#160
 selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_1	5.4	insn 0: invalid func unknown#160
 selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_1	5.10	insn 0: invalid func unknown#160
@@ -4066,16 +4012,6 @@ selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_1	7.3	in
 selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_3	4.19	insn 9: invalid func unknown#93
 selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_3	5.4	insn 9: unknown func bpf_spin_lock#93
 selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_3	5.10	insn 9: unknown func bpf_spin_lock#93
-selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_3	5.15	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_3	6.1	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_3	6.6	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_3	6.12	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_3	6.18	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_3	6.19	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_3	7.0	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_3	7.1	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_3	7.2	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_3	7.3	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
 selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_1	4.19	insn 0: invalid func unknown#160
 selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_1	5.4	insn 0: invalid func unknown#160
 selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_1	5.10	insn 0: invalid func unknown#160
@@ -4092,16 +4028,6 @@ selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_1	7.3	insn 0:
 selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_3	4.19	insn 9: invalid func unknown#93
 selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_3	5.4	insn 9: unknown func bpf_spin_lock#93
 selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_3	5.10	insn 9: unknown func bpf_spin_lock#93
-selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_3	5.15	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_3	6.1	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_3	6.6	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_3	6.12	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_3	6.18	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_3	6.19	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_3	7.0	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_3	7.1	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_3	7.2	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_3	7.3	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
 selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_1	4.19	insn 0: invalid func unknown#160
 selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_1	5.4	insn 0: invalid func unknown#160
 selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_1	5.10	insn 0: invalid func unknown#160
@@ -4118,16 +4044,6 @@ selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_1	7.3	ins
 selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_3	4.19	insn 9: invalid func unknown#93
 selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_3	5.4	insn 9: unknown func bpf_spin_lock#93
 selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_3	5.10	insn 9: unknown func bpf_spin_lock#93
-selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_3	5.15	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_3	6.1	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_3	6.6	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_3	6.12	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_3	6.18	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_3	6.19	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_3	7.0	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_3	7.1	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_3	7.2	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_3	7.3	insn 9: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
 selftests	verifier_helper_value_access.bpf.o:access_to_map_empty_range	4.19	insn 10: R1 min value is outside of the array range
 selftests	verifier_helper_value_access.bpf.o:access_to_map_empty_range	5.4	insn 10: R1 min value is outside of the array range
 selftests	verifier_helper_value_access.bpf.o:access_to_map_empty_range	5.10	insn 10: R1 min value is outside of the allowed memory range
@@ -4505,13 +4421,10 @@ selftests	verifier_int_ptr.bpf.o:to_long_size_sizeof_long	7.1	insn 10: invalid w
 selftests	verifier_int_ptr.bpf.o:to_long_size_sizeof_long	7.2	insn 10: invalid write to stack R4 off=-4 size=8
 selftests	verifier_int_ptr.bpf.o:to_long_size_sizeof_long	7.3	insn 10: invalid write to stack R4 off=-4 size=8
 selftests	verifier_iterating_callbacks.bpf.o:bpf_loop_iter_limit_nested	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_iterating_callbacks.bpf.o:bpf_loop_iter_limit_nested	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_iterating_callbacks.bpf.o:bpf_loop_iter_limit_nested	5.15	insn 11: invalid func unknown#181
 selftests	verifier_iterating_callbacks.bpf.o:bpf_loop_iter_limit_ok	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_iterating_callbacks.bpf.o:bpf_loop_iter_limit_ok	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_iterating_callbacks.bpf.o:bpf_loop_iter_limit_ok	5.15	insn 9: invalid func unknown#181
 selftests	verifier_iterating_callbacks.bpf.o:bpf_loop_iter_limit_overflow	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_iterating_callbacks.bpf.o:bpf_loop_iter_limit_overflow	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_iterating_callbacks.bpf.o:bpf_loop_iter_limit_overflow	5.15	insn 9: invalid func unknown#181
 selftests	verifier_iterating_callbacks.bpf.o:bpf_loop_iter_limit_overflow	6.6	insn 14: R1 min value is outside of the allowed memory range
 selftests	verifier_iterating_callbacks.bpf.o:bpf_loop_iter_limit_overflow	6.12	insn 14: R1 min value is outside of the allowed memory range
@@ -4523,7 +4436,6 @@ selftests	verifier_iterating_callbacks.bpf.o:bpf_loop_iter_limit_overflow	7.2	in
 selftests	verifier_iterating_callbacks.bpf.o:bpf_loop_iter_limit_overflow	7.3	insn 14: Add or adjust a bounds check that proves offset + access_size stays within the object.
 selftests	verifier_iterating_callbacks.bpf.o:bpf_loop_reject_pointer	4.19	unrecognized bpf_ld_imm64 insn
 selftests	verifier_iterating_callbacks.bpf.o:bpf_loop_reject_pointer	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_iterating_callbacks.bpf.o:bpf_loop_reject_pointer	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_iterating_callbacks.bpf.o:bpf_loop_reject_pointer	5.15	insn 5: invalid func unknown#181
 selftests	verifier_iterating_callbacks.bpf.o:bpf_loop_reject_pointer	6.1	insn 7: R2 invalid mem access 'scalar'
 selftests	verifier_iterating_callbacks.bpf.o:bpf_loop_reject_pointer	6.6	insn 5: R1 type=ctx expected=scalar
@@ -4606,7 +4518,6 @@ selftests	verifier_iterating_callbacks.bpf.o:gotol_and_may_goto	5.15	unknown opc
 selftests	verifier_iterating_callbacks.bpf.o:gotol_and_may_goto	6.1	unknown opcode e5
 selftests	verifier_iterating_callbacks.bpf.o:gotol_and_may_goto	6.6	unknown opcode e5
 selftests	verifier_iterating_callbacks.bpf.o:iter_limit_bug	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_iterating_callbacks.bpf.o:iter_limit_bug	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_iterating_callbacks.bpf.o:iter_limit_bug	5.15	insn 10: invalid func unknown#181
 selftests	verifier_iterating_callbacks.bpf.o:iter_limit_bug	6.6	insn 17: div by zero
 selftests	verifier_iterating_callbacks.bpf.o:iter_limit_bug	6.12	insn 17: div by zero
@@ -4650,7 +4561,6 @@ selftests	verifier_iterating_callbacks.bpf.o:jlt_and_may_goto	6.1	unknown opcode
 selftests	verifier_iterating_callbacks.bpf.o:jlt_and_may_goto	6.6	unknown opcode e5
 selftests	verifier_iterating_callbacks.bpf.o:loop_detection	4.19	unrecognized bpf_ld_imm64 insn
 selftests	verifier_iterating_callbacks.bpf.o:loop_detection	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_iterating_callbacks.bpf.o:loop_detection	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_iterating_callbacks.bpf.o:loop_detection	5.15	insn 9: invalid func unknown#181
 selftests	verifier_iterating_callbacks.bpf.o:loop_detection	6.1	insn 12: infinite loop detected at insn 12
 selftests	verifier_iterating_callbacks.bpf.o:loop_detection	6.6	insn 12: old state: frame1: R1=scalar() R2=fp-16 R10=fp0 cb
@@ -4700,7 +4610,6 @@ selftests	verifier_iterating_callbacks.bpf.o:test4	5.15	unknown opcode e5
 selftests	verifier_iterating_callbacks.bpf.o:test4	6.1	unknown opcode e5
 selftests	verifier_iterating_callbacks.bpf.o:test4	6.6	unknown opcode e5
 selftests	verifier_iterating_callbacks.bpf.o:unsafe_find_vma	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_iterating_callbacks.bpf.o:unsafe_find_vma	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_iterating_callbacks.bpf.o:unsafe_find_vma	5.15	insn 11: invalid func unknown#180
 selftests	verifier_iterating_callbacks.bpf.o:unsafe_find_vma	6.6	insn 16: R1 min value is outside of the allowed memory range
 selftests	verifier_iterating_callbacks.bpf.o:unsafe_find_vma	6.12	insn 16: R1 min value is outside of the allowed memory range
@@ -4711,7 +4620,6 @@ selftests	verifier_iterating_callbacks.bpf.o:unsafe_find_vma	7.1	insn 16: R1 min
 selftests	verifier_iterating_callbacks.bpf.o:unsafe_find_vma	7.2	insn 16: R1 min value is outside of the allowed memory range
 selftests	verifier_iterating_callbacks.bpf.o:unsafe_find_vma	7.3	insn 16: Add or adjust a bounds check that proves offset + access_size stays within the object.
 selftests	verifier_iterating_callbacks.bpf.o:unsafe_for_each_map_elem	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_iterating_callbacks.bpf.o:unsafe_for_each_map_elem	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_iterating_callbacks.bpf.o:unsafe_for_each_map_elem	6.6	insn 15: R1 min value is outside of the allowed memory range
 selftests	verifier_iterating_callbacks.bpf.o:unsafe_for_each_map_elem	6.12	insn 15: R1 min value is outside of the allowed memory range
 selftests	verifier_iterating_callbacks.bpf.o:unsafe_for_each_map_elem	6.18	insn 15: R1 min value is outside of the allowed memory range
@@ -4722,7 +4630,6 @@ selftests	verifier_iterating_callbacks.bpf.o:unsafe_for_each_map_elem	7.2	insn 1
 selftests	verifier_iterating_callbacks.bpf.o:unsafe_for_each_map_elem	7.3	insn 15: Add or adjust a bounds check that proves offset + access_size stays within the object.
 selftests	verifier_iterating_callbacks.bpf.o:unsafe_on_2nd_iter	4.19	unrecognized bpf_ld_imm64 insn
 selftests	verifier_iterating_callbacks.bpf.o:unsafe_on_2nd_iter	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_iterating_callbacks.bpf.o:unsafe_on_2nd_iter	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_iterating_callbacks.bpf.o:unsafe_on_2nd_iter	5.15	insn 9: invalid func unknown#181
 selftests	verifier_iterating_callbacks.bpf.o:unsafe_on_2nd_iter	6.1	insn 20: invalid indirect access to stack R1 off=-4 size=8
 selftests	verifier_iterating_callbacks.bpf.o:unsafe_on_2nd_iter	6.6	insn 20: R1 type=scalar expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
@@ -4734,7 +4641,6 @@ selftests	verifier_iterating_callbacks.bpf.o:unsafe_on_2nd_iter	7.1	insn 20: R1 
 selftests	verifier_iterating_callbacks.bpf.o:unsafe_on_2nd_iter	7.2	insn 20: R1 type=scalar expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_, ctx
 selftests	verifier_iterating_callbacks.bpf.o:unsafe_on_2nd_iter	7.3	insn 20: Pass a value with one of the accepted pointer or scalar types for this call.
 selftests	verifier_iterating_callbacks.bpf.o:unsafe_on_zero_iter	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_iterating_callbacks.bpf.o:unsafe_on_zero_iter	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_iterating_callbacks.bpf.o:unsafe_on_zero_iter	5.15	insn 10: invalid func unknown#181
 selftests	verifier_iterating_callbacks.bpf.o:unsafe_on_zero_iter	6.6	insn 15: R1 min value is outside of the allowed memory range
 selftests	verifier_iterating_callbacks.bpf.o:unsafe_on_zero_iter	6.12	insn 15: R1 min value is outside of the allowed memory range
@@ -4745,7 +4651,6 @@ selftests	verifier_iterating_callbacks.bpf.o:unsafe_on_zero_iter	7.1	insn 15: R1
 selftests	verifier_iterating_callbacks.bpf.o:unsafe_on_zero_iter	7.2	insn 15: R1 min value is outside of the allowed memory range
 selftests	verifier_iterating_callbacks.bpf.o:unsafe_on_zero_iter	7.3	insn 15: Add or adjust a bounds check that proves offset + access_size stays within the object.
 selftests	verifier_iterating_callbacks.bpf.o:widening	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_iterating_callbacks.bpf.o:widening	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_iterating_callbacks.bpf.o:widening	5.15	insn 10: invalid func unknown#181
 selftests	verifier_jeq_infer_not_null.bpf.o:bounded_offset_infers_map_value_non_null	5.4	insn 20: R7 invalid mem access 'map_value_or_null'
 selftests	verifier_jeq_infer_not_null.bpf.o:bounded_offset_infers_map_value_non_null	5.10	insn 20: R7 invalid mem access 'map_value_or_null'
@@ -4836,7 +4741,6 @@ selftests	verifier_jeq_infer_not_null.bpf.o:unchanged_for_jne_true_branch	7.1	in
 selftests	verifier_jeq_infer_not_null.bpf.o:unchanged_for_jne_true_branch	7.2	insn 10: R7 invalid mem access 'sock_or_null'
 selftests	verifier_jeq_infer_not_null.bpf.o:unchanged_for_jne_true_branch	7.3	insn 10: Add a NULL check before the access and dereference the pointer only on the non-NULL path.
 selftests	verifier_kfunc_perfmon.bpf.o:arg_untrusted_read_noperfmon	5.4	insn 3: R1 invalid mem access 'inv'
-selftests	verifier_kfunc_perfmon.bpf.o:arg_untrusted_read_noperfmon	5.10	Arg#0 type PTR in subprog_untrusted_read() is not supported yet.
 selftests	verifier_kfunc_perfmon.bpf.o:arg_untrusted_read_noperfmon	5.15	arg#0 reference type('UNKNOWN ') size cannot be determined: -22
 selftests	verifier_kfunc_perfmon.bpf.o:arg_untrusted_read_noperfmon	6.1	arg#0 reference type('UNKNOWN ') size cannot be determined: -22
 selftests	verifier_kfunc_perfmon.bpf.o:arg_untrusted_read_noperfmon	6.6	arg#0 reference type('UNKNOWN ') size cannot be determined: -22
@@ -4908,7 +4812,6 @@ selftests	verifier_ld_ind.bpf.o:ind_check_calling_conv_r5	7.2	insn 3: R5 !read_o
 selftests	verifier_ld_ind.bpf.o:ind_check_calling_conv_r5	7.3	insn 3: Avoid using the register after it is invalidated, or initialize it again before this instruction.
 selftests	verifier_ld_ind.bpf.o:ld_abs_callback_reject	4.19	unrecognized bpf_ld_imm64 insn
 selftests	verifier_ld_ind.bpf.o:ld_abs_callback_reject	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_ld_ind.bpf.o:ld_abs_callback_reject	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_ld_ind.bpf.o:ld_abs_callback_reject	5.15	insn 7: invalid func unknown#181
 selftests	verifier_ld_ind.bpf.o:ld_abs_callback_reject	6.6	insn 11: BUG regs 1
 selftests	verifier_ld_ind.bpf.o:ld_abs_callback_reject	6.12	insn 11: cannot use BPF_LD_[ABS|IND] within callback
@@ -4945,7 +4848,6 @@ selftests	verifier_ld_ind.bpf.o:ld_abs_void_subprog_reject	7.2	LD_ABS is only al
 selftests	verifier_ld_ind.bpf.o:ld_abs_void_subprog_reject	7.3	LD_ABS is only allowed in functions that return 'int'.
 selftests	verifier_ld_ind.bpf.o:ld_ind_callback_subprog_reject	4.19	unrecognized bpf_ld_imm64 insn
 selftests	verifier_ld_ind.bpf.o:ld_ind_callback_subprog_reject	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_ld_ind.bpf.o:ld_ind_callback_subprog_reject	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_ld_ind.bpf.o:ld_ind_callback_subprog_reject	5.15	insn 7: invalid func unknown#181
 selftests	verifier_ld_ind.bpf.o:ld_ind_callback_subprog_reject	6.12	insn 15: cannot use BPF_LD_[ABS|IND] within callback
 selftests	verifier_ld_ind.bpf.o:ld_ind_callback_subprog_reject	6.18	insn 15: cannot use BPF_LD_[ABS|IND] within callback
@@ -4953,7 +4855,6 @@ selftests	verifier_ld_ind.bpf.o:ld_ind_callback_subprog_reject	7.2	insn 15: cann
 selftests	verifier_ld_ind.bpf.o:ld_ind_callback_subprog_reject	7.3	insn 15: cannot use BPF_LD_[ABS|IND] within callback
 selftests	verifier_ld_ind.bpf.o:ld_ind_global_callback_reject	4.19	unrecognized bpf_ld_imm64 insn
 selftests	verifier_ld_ind.bpf.o:ld_ind_global_callback_reject	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_ld_ind.bpf.o:ld_ind_global_callback_reject	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_ld_ind.bpf.o:ld_ind_global_callback_reject	5.15	insn 7: invalid func unknown#181
 selftests	verifier_ld_ind.bpf.o:ld_ind_global_callback_reject	6.12	cannot use BPF_LD_[ABS|IND] within callback
 selftests	verifier_ld_ind.bpf.o:ld_ind_global_callback_reject	6.18	cannot use BPF_LD_[ABS|IND] within callback
@@ -5317,22 +5218,16 @@ selftests	verifier_linked_scalars.bpf.o:sync_linked_regs_preserves_id	6.1	insn 8
 selftests	verifier_linked_scalars.bpf.o:sync_linked_regs_preserves_id	6.6	insn 8: div by zero
 selftests	verifier_linked_scalars.bpf.o:sync_linked_regs_preserves_id	6.12	insn 7: REG INVARIANTS VIOLATION (false_reg1): range bounds violation u64=[0xa, 0x9] s64=[0xa, 0x9] u32=[0xa, 0x9] s32=[0xa, 0x9] var_off=(0x8, 0x3)
 selftests	verifier_live_stack.bpf.o:bpf_loop_two_callbacks	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_live_stack.bpf.o:bpf_loop_two_callbacks	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_live_stack.bpf.o:bpf_loop_two_callbacks	5.15	insn 28: invalid func unknown#181
 selftests	verifier_live_stack.bpf.o:callback_conditional_read_beyond_ctx	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_live_stack.bpf.o:callback_conditional_read_beyond_ctx	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_live_stack.bpf.o:callback_conditional_read_beyond_ctx	5.15	insn 9: invalid func unknown#181
 selftests	verifier_live_stack.bpf.o:callback_conditional_write_preserves	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_live_stack.bpf.o:callback_conditional_write_preserves	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_live_stack.bpf.o:callback_conditional_write_preserves	5.15	insn 9: invalid func unknown#181
 selftests	verifier_live_stack.bpf.o:callback_two_calls_different_ctx	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_live_stack.bpf.o:callback_two_calls_different_ctx	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_live_stack.bpf.o:callback_two_calls_different_ctx	5.15	insn 8: invalid func unknown#181
 selftests	verifier_live_stack.bpf.o:callback_write_before_read_kills	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_live_stack.bpf.o:callback_write_before_read_kills	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_live_stack.bpf.o:callback_write_before_read_kills	5.15	insn 9: invalid func unknown#181
 selftests	verifier_live_stack.bpf.o:caller_stack_pruning_callback	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_live_stack.bpf.o:caller_stack_pruning_callback	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_live_stack.bpf.o:caller_stack_pruning_callback	5.15	insn 9: invalid func unknown#181
 selftests	verifier_live_stack.bpf.o:caller_stack_pruning_callback	6.6	insn 17: R1 type=scalar expected=map_ptr
 selftests	verifier_live_stack.bpf.o:caller_stack_pruning_callback	6.12	insn 17: R1 type=scalar expected=map_ptr
@@ -6291,7 +6186,6 @@ selftests	verifier_precision.bpf.o:bpf_store_release	6.1	insn 0: BPF_ATOMIC uses
 selftests	verifier_precision.bpf.o:bpf_store_release	6.6	insn 0: BPF_ATOMIC uses invalid atomic opcode 110
 selftests	verifier_precision.bpf.o:bpf_store_release	6.12	insn 0: BPF_ATOMIC uses invalid atomic opcode 110
 selftests	verifier_precision.bpf.o:null_mem_arg_global_subprog	5.4	insn 9: R1 invalid mem access 'inv'
-selftests	verifier_precision.bpf.o:null_mem_arg_global_subprog	5.10	Arg#0 type PTR in subprog_mem_arg() is not supported yet.
 selftests	verifier_precision.bpf.o:null_mem_arg_global_subprog	7.3	insn 4: Caller passes invalid args into func#1 ('subprog_mem_arg')
 selftests	verifier_precision.bpf.o:null_mem_arg_zero_size	6.6	insn 8: R1 type=scalar expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
 selftests	verifier_precision.bpf.o:null_mem_arg_zero_size	6.12	insn 8: R1 type=scalar expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
@@ -6325,7 +6219,6 @@ selftests	verifier_prevent_map_lookup.bpf.o:map_lookup_in_stack_trace	7.1	insn 6
 selftests	verifier_prevent_map_lookup.bpf.o:map_lookup_in_stack_trace	7.2	insn 6: cannot pass map_type 7 into func bpf_map_lookup_elem#1
 selftests	verifier_prevent_map_lookup.bpf.o:map_lookup_in_stack_trace	7.3	insn 6: cannot pass map_type 7 into func bpf_map_lookup_elem#1
 selftests	verifier_private_stack.bpf.o:private_stack_callback	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_private_stack.bpf.o:private_stack_callback	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_private_stack.bpf.o:private_stack_callback	5.15	insn 6: invalid func unknown#181
 selftests	verifier_private_stack.bpf.o:private_stack_callback	6.1	combined stack size of 2 calls is 544. Too large
 selftests	verifier_private_stack.bpf.o:private_stack_callback	6.6	combined stack size of 2 calls is 544. Too large
@@ -8142,7 +8035,6 @@ selftests	verifier_spill_fill.bpf.o:spill_8bit_of_8bit_ok	5.15	insn 7: R9 !read_
 selftests	verifier_spill_fill.bpf.o:spill_8bit_of_8bit_ok	6.1	insn 7: R9 !read_ok
 selftests	verifier_spill_fill.bpf.o:spill_8bit_of_8bit_ok	6.6	insn 7: R9 !read_ok
 selftests	verifier_spill_fill.bpf.o:spill_fill_const_ptr_to_dynptr	5.4	insn 7: invalid func unknown#197
-selftests	verifier_spill_fill.bpf.o:spill_fill_const_ptr_to_dynptr	5.10	Arg#0 type PTR in spill_fill_dynptr_subprog() is not supported yet.
 selftests	verifier_spill_fill.bpf.o:spill_fill_const_ptr_to_dynptr	5.15	insn 16: invalid func unknown#203
 selftests	verifier_spill_fill.bpf.o:spill_fill_const_ptr_to_dynptr	6.1	insn 16: R1 type=mem_or_null expected=fp, dynptr_ptr
 selftests	verifier_spill_fill.bpf.o:spill_fill_const_ptr_to_dynptr	6.6	insn 16: R1 type=mem_or_null expected=fp, dynptr_ptr
@@ -8216,134 +8108,14 @@ selftests	verifier_spill_fill.bpf.o:with_invalid_reg_offset_0	7.1	insn 8: R0 poi
 selftests	verifier_spill_fill.bpf.o:with_invalid_reg_offset_0	7.2	insn 8: R0 pointer arithmetic on ringbuf_mem_or_null prohibited, null-check it first
 selftests	verifier_spill_fill.bpf.o:with_invalid_reg_offset_0	7.3	insn 8: Make sure that a NULL check precedes any arithmetic performed on the pointer.
 selftests	verifier_spin_lock.bpf.o:call_within_a_locked_region	4.19	insn 12: invalid func unknown#93
-selftests	verifier_spin_lock.bpf.o:call_within_a_locked_region	5.4	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:call_within_a_locked_region	5.10	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:call_within_a_locked_region	5.15	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:call_within_a_locked_region	6.1	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:call_within_a_locked_region	6.6	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:call_within_a_locked_region	6.12	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:call_within_a_locked_region	6.18	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:call_within_a_locked_region	6.19	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:call_within_a_locked_region	7.0	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:call_within_a_locked_region	7.1	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:call_within_a_locked_region	7.2	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:call_within_a_locked_region	7.3	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
 selftests	verifier_spin_lock.bpf.o:lock_test2_direct_ld_st	4.19	insn 12: invalid func unknown#93
-selftests	verifier_spin_lock.bpf.o:lock_test2_direct_ld_st	5.4	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test2_direct_ld_st	5.10	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test2_direct_ld_st	5.15	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test2_direct_ld_st	6.1	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test2_direct_ld_st	6.6	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test2_direct_ld_st	6.12	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test2_direct_ld_st	6.18	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test2_direct_ld_st	6.19	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test2_direct_ld_st	7.0	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test2_direct_ld_st	7.1	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test2_direct_ld_st	7.2	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test2_direct_ld_st	7.3	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
 selftests	verifier_spin_lock.bpf.o:lock_test3_direct_ld_st	4.19	insn 12: invalid func unknown#93
-selftests	verifier_spin_lock.bpf.o:lock_test3_direct_ld_st	5.4	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test3_direct_ld_st	5.10	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test3_direct_ld_st	5.15	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test3_direct_ld_st	6.1	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test3_direct_ld_st	6.6	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test3_direct_ld_st	6.12	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test3_direct_ld_st	6.18	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test3_direct_ld_st	6.19	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test3_direct_ld_st	7.0	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test3_direct_ld_st	7.1	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test3_direct_ld_st	7.2	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test3_direct_ld_st	7.3	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
 selftests	verifier_spin_lock.bpf.o:lock_test4_direct_ld_st	4.19	insn 12: invalid func unknown#93
-selftests	verifier_spin_lock.bpf.o:lock_test4_direct_ld_st	5.4	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test4_direct_ld_st	5.10	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test4_direct_ld_st	5.15	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test4_direct_ld_st	6.1	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test4_direct_ld_st	6.6	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test4_direct_ld_st	6.12	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test4_direct_ld_st	6.18	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test4_direct_ld_st	6.19	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test4_direct_ld_st	7.0	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test4_direct_ld_st	7.1	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test4_direct_ld_st	7.2	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test4_direct_ld_st	7.3	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
 selftests	verifier_spin_lock.bpf.o:lock_test7_unlock_without_lock	4.19	insn 13: invalid func unknown#93
-selftests	verifier_spin_lock.bpf.o:lock_test7_unlock_without_lock	5.4	insn 13: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test7_unlock_without_lock	5.10	insn 17: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test7_unlock_without_lock	5.15	insn 17: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test7_unlock_without_lock	6.1	insn 17: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test7_unlock_without_lock	6.6	insn 17: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test7_unlock_without_lock	6.12	insn 17: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test7_unlock_without_lock	6.18	insn 17: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test7_unlock_without_lock	6.19	insn 17: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test7_unlock_without_lock	7.0	insn 17: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test7_unlock_without_lock	7.1	insn 17: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test7_unlock_without_lock	7.2	insn 17: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:lock_test7_unlock_without_lock	7.3	insn 17: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:reg_id_for_map_value	5.4	insn 22: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:reg_id_for_map_value	5.10	insn 22: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:reg_id_for_map_value	5.15	insn 22: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:reg_id_for_map_value	6.1	insn 22: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:reg_id_for_map_value	6.6	insn 22: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:reg_id_for_map_value	6.12	insn 22: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:reg_id_for_map_value	6.18	insn 22: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:reg_id_for_map_value	6.19	insn 22: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:reg_id_for_map_value	7.0	insn 22: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:reg_id_for_map_value	7.1	insn 22: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:reg_id_for_map_value	7.2	insn 22: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:reg_id_for_map_value	7.3	insn 22: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
 selftests	verifier_spin_lock.bpf.o:spin_lock_test6_missing_unlock	4.19	insn 12: invalid func unknown#93
-selftests	verifier_spin_lock.bpf.o:spin_lock_test6_missing_unlock	5.4	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test6_missing_unlock	5.10	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test6_missing_unlock	5.15	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test6_missing_unlock	6.1	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test6_missing_unlock	6.6	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test6_missing_unlock	6.12	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test6_missing_unlock	6.18	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test6_missing_unlock	6.19	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test6_missing_unlock	7.0	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test6_missing_unlock	7.1	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test6_missing_unlock	7.2	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test6_missing_unlock	7.3	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
 selftests	verifier_spin_lock.bpf.o:spin_lock_test8_double_lock	4.19	insn 12: invalid func unknown#93
-selftests	verifier_spin_lock.bpf.o:spin_lock_test8_double_lock	5.4	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test8_double_lock	5.10	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test8_double_lock	5.15	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test8_double_lock	6.1	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test8_double_lock	6.6	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test8_double_lock	6.12	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test8_double_lock	6.18	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test8_double_lock	6.19	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test8_double_lock	7.0	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test8_double_lock	7.1	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test8_double_lock	7.2	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test8_double_lock	7.3	insn 12: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
 selftests	verifier_spin_lock.bpf.o:spin_lock_test9_different_lock	4.19	insn 20: invalid func unknown#93
-selftests	verifier_spin_lock.bpf.o:spin_lock_test9_different_lock	5.4	insn 20: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test9_different_lock	5.10	insn 20: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test9_different_lock	5.15	insn 20: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test9_different_lock	6.1	insn 20: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test9_different_lock	6.6	insn 20: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test9_different_lock	6.12	insn 20: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test9_different_lock	6.18	insn 20: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test9_different_lock	6.19	insn 20: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test9_different_lock	7.0	insn 20: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test9_different_lock	7.1	insn 20: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test9_different_lock	7.2	insn 20: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:spin_lock_test9_different_lock	7.3	insn 20: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
 selftests	verifier_spin_lock.bpf.o:test11_ld_abs_under_lock	4.19	insn 13: invalid func unknown#93
-selftests	verifier_spin_lock.bpf.o:test11_ld_abs_under_lock	5.4	insn 13: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:test11_ld_abs_under_lock	5.10	insn 13: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:test11_ld_abs_under_lock	5.15	insn 13: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:test11_ld_abs_under_lock	6.1	insn 13: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:test11_ld_abs_under_lock	6.6	insn 13: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:test11_ld_abs_under_lock	6.12	insn 13: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:test11_ld_abs_under_lock	6.18	insn 13: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:test11_ld_abs_under_lock	6.19	insn 13: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:test11_ld_abs_under_lock	7.0	insn 13: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:test11_ld_abs_under_lock	7.1	insn 13: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:test11_ld_abs_under_lock	7.2	insn 13: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
-selftests	verifier_spin_lock.bpf.o:test11_ld_abs_under_lock	7.3	insn 13: map 'map_spin_lock' has to have BTF in order to use bpf_spin_lock
 selftests	verifier_stack_ptr.bpf.o:load_bad_alignment_on_off	4.19	insn 3: misaligned stack access off (0x0; 0x0)+-8+2 size 8
 selftests	verifier_stack_ptr.bpf.o:load_bad_alignment_on_off	5.4	insn 3: misaligned stack access off (0x0; 0x0)+-8+2 size 8
 selftests	verifier_stack_ptr.bpf.o:load_bad_alignment_on_off	5.10	insn 3: misaligned stack access off (0x0; 0x0)+-8+2 size 8
@@ -8684,11 +8456,8 @@ selftests	verifier_store_release.bpf.o:store_release_with_uninitialized_src_reg	
 selftests	verifier_store_release.bpf.o:store_release_with_uninitialized_src_reg	7.2	insn 0: R2 !read_ok
 selftests	verifier_store_release.bpf.o:store_release_with_uninitialized_src_reg	7.3	insn 0: Initialize R2 on every path before this instruction.
 selftests	verifier_subprog_insn_stats.bpf.o:stats_async_direct	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_subprog_insn_stats.bpf.o:stats_async_direct	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_subprog_insn_stats.bpf.o:stats_async_nested	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_subprog_insn_stats.bpf.o:stats_async_nested	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_subprog_precision.bpf.o:callback_precise_return_fail	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_subprog_precision.bpf.o:callback_precise_return_fail	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_subprog_precision.bpf.o:callback_precise_return_fail	5.15	insn 6: invalid func unknown#181
 selftests	verifier_subprog_precision.bpf.o:callback_precise_return_fail	6.1	insn 13: At callback return the register R0 has value (0x0; 0x7fffffffffffffff) should have been in (0x0; 0x1)
 selftests	verifier_subprog_precision.bpf.o:callback_precise_return_fail	6.6	insn 13: At callback return the register R0 has value (0x0; 0x7fffffffffffffff) should have been in (0x0; 0x1)
@@ -8700,7 +8469,6 @@ selftests	verifier_subprog_precision.bpf.o:callback_precise_return_fail	7.1	insn
 selftests	verifier_subprog_precision.bpf.o:callback_precise_return_fail	7.2	insn 13: At callback return the register R0 has smin=1001 should have been in [0, 1]
 selftests	verifier_subprog_precision.bpf.o:callback_precise_return_fail	7.3	insn 13: At callback return the register R0 has smin=1001 should have been in [0, 1]
 selftests	verifier_subprog_precision.bpf.o:callback_result_precise	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_subprog_precision.bpf.o:callback_result_precise	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_subprog_precision.bpf.o:callback_result_precise	5.15	insn 9: invalid func unknown#181
 selftests	verifier_subprog_precision.bpf.o:fp_precise_subprog_result	5.4	insn 9: BPF_MOV uses reserved fields
 selftests	verifier_subprog_precision.bpf.o:fp_precise_subprog_result	5.10	insn 9: BPF_MOV uses reserved fields
@@ -8708,10 +8476,8 @@ selftests	verifier_subprog_precision.bpf.o:fp_precise_subprog_result	5.15	insn 9
 selftests	verifier_subprog_precision.bpf.o:fp_precise_subprog_result	6.1	insn 9: BPF_MOV uses reserved fields
 selftests	verifier_subprog_precision.bpf.o:ld_abs_backtrack_both_paths	5.4	insn 9: BPF_LD_[ABS|IND] instructions cannot be mixed with bpf-to-bpf calls
 selftests	verifier_subprog_precision.bpf.o:parent_callee_saved_reg_precise_with_callback	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_subprog_precision.bpf.o:parent_callee_saved_reg_precise_with_callback	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_subprog_precision.bpf.o:parent_callee_saved_reg_precise_with_callback	5.15	insn 9: invalid func unknown#181
 selftests	verifier_subprog_precision.bpf.o:parent_stack_slot_precise_with_callback	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_subprog_precision.bpf.o:parent_stack_slot_precise_with_callback	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_subprog_precision.bpf.o:parent_stack_slot_precise_with_callback	5.15	insn 10: invalid func unknown#181
 selftests	verifier_subprog_precision.bpf.o:sneaky_fp_precise_subprog_result	5.4	insn 10: BPF_MOV uses reserved fields
 selftests	verifier_subprog_precision.bpf.o:sneaky_fp_precise_subprog_result	5.10	insn 10: BPF_MOV uses reserved fields
@@ -8726,10 +8492,8 @@ selftests	verifier_subprog_precision.bpf.o:subprog_result_tail_call	7.1	insn 6: 
 selftests	verifier_subprog_precision.bpf.o:subprog_result_tail_call	7.2	insn 6: math between map_value pointer and register with unbounded min value is not allowed
 selftests	verifier_subprog_precision.bpf.o:subprog_result_tail_call	7.3	insn 6: Clamp or bounds-check the scalar offset before applying it to the pointer.
 selftests	verifier_subprog_topo.bpf.o:topo_loop_cb	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_subprog_topo.bpf.o:topo_loop_cb	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_subprog_topo.bpf.o:topo_loop_cb	5.15	insn 5: invalid func unknown#181
 selftests	verifier_subprog_topo.bpf.o:topo_loop_cb_chain	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_subprog_topo.bpf.o:topo_loop_cb_chain	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_subprog_topo.bpf.o:topo_loop_cb_chain	5.15	insn 5: invalid func unknown#181
 selftests	verifier_subreg.bpf.o:arsh_31_and	5.4	insn 6: div by zero
 selftests	verifier_subreg.bpf.o:arsh_31_and	5.10	insn 6: div by zero
@@ -8950,7 +8714,6 @@ selftests	verifier_unpriv.bpf.o:unpriv_add_pointer_to_pointer	7.1	insn 0: R1 poi
 selftests	verifier_unpriv.bpf.o:unpriv_add_pointer_to_pointer	7.2	insn 0: R1 pointer += pointer prohibited
 selftests	verifier_unpriv.bpf.o:unpriv_add_pointer_to_pointer	7.3	insn 0: R1 pointer += pointer prohibited
 selftests	verifier_unpriv.bpf.o:unpriv_pseudo_func_policy	5.4	unrecognized bpf_ld_imm64 insn
-selftests	verifier_unpriv.bpf.o:unpriv_pseudo_func_policy	5.10	number of funcs in func_info doesn't match number of subprogs
 selftests	verifier_unpriv.bpf.o:unpriv_pseudo_func_policy	5.15	insn 5: invalid func unknown#181
 selftests	verifier_unpriv.bpf.o:unpriv_spill_fill_frame_pointer	4.19	insn 3: frame pointer is read only
 selftests	verifier_unpriv.bpf.o:unpriv_spill_fill_frame_pointer	5.4	insn 3: frame pointer is read only

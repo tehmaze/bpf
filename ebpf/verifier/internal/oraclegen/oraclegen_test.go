@@ -1,0 +1,76 @@
+package main
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/tehmaze/bpf/loadcheck"
+)
+
+const sample4 = `{"suite":"selftests","feature":"a.bpf.o:ok","kernel":"4.19","loaded":true,"verdict":"present"}
+{"suite":"selftests","feature":"a.bpf.o:bad","kernel":"4.19","errno":13,"verdict":"absent","detail":"insn 12: R3 invalid mem access 'scalar'"}
+{"suite":"selftests","feature":"a.bpf.o:map","kernel":"4.19","verdict":"inconclusive","reason":"map-create-failed","detail":"x"}
+{"suite":"verifier-clang","feature":"arith.bpfel.v1.socket","kernel":"4.19","loaded":true,"verdict":"present"}
+`
+
+const sample6 = `{"suite":"selftests","feature":"a.bpf.o:ok","kernel":"6.1","loaded":true,"verdict":"present"}
+{"suite":"selftests","feature":"a.bpf.o:bad","kernel":"6.1","errno":13,"verdict":"absent","detail":"insn 7: R1 invalid mem access 'map_value_or_null'"}
+{"suite":"selftests","feature":"a.bpf.o:bad","kernel":"6.1","errno":13,"verdict":"absent","detail":"insn 9: R0 !read_ok"}
+`
+
+func TestBuild(t *testing.T) {
+	r4, err := Read(strings.NewReader(sample4))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r6, err := Read(strings.NewReader(sample6))
+	if err != nil {
+		t.Fatal(err)
+	}
+	kernels := []Kernel{{"4.19", "4.19.322"}, {"5.4", "5.4.296"}, {"6.1", "6.1.194"}}
+	tables, counts, err := Build(kernels, map[string][]loadcheck.Record{"4.19": r4, "6.1": r6})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantV := "#suite\tfeature\t4.19.322\t5.4.296\t6.1.194\n" +
+		"selftests\ta.bpf.o:bad\tR:invalid-mem-access\t-\tR:read_ok\n" +
+		"selftests\ta.bpf.o:map\tI:map-create-failed\t-\t-\n" +
+		"selftests\ta.bpf.o:ok\tA\t-\tA\n" +
+		"verifier-clang\tarith.bpfel.v1.socket\tA\t-\t-\n"
+	if got := string(tables.Verdicts); got != wantV {
+		t.Errorf("verdicts:\n%q\nwant\n%q", got, wantV)
+	}
+	wantM := "#suite\tfeature\tkernel\tmessage\n" +
+		"selftests\ta.bpf.o:bad\t4.19\tinsn 12: R3 invalid mem access 'scalar'\n" +
+		"selftests\ta.bpf.o:bad\t6.1\tinsn 9: R0 !read_ok\n"
+	if got := string(tables.Messages); got != wantM {
+		t.Errorf("messages:\n%q\nwant\n%q", got, wantM)
+	}
+	if c := counts["selftests"]["4.19"]; *c != (Counts{Accepted: 1, Rejected: 1, Inconclusive: 1}) {
+		t.Errorf("counts 4.19 = %+v", *c)
+	}
+	if c := counts["selftests"]["5.4"]; c.Missing != 3 {
+		t.Errorf("counts 5.4 = %+v", *c)
+	}
+}
+
+func TestBuildUnpinned(t *testing.T) {
+	r, _ := Read(strings.NewReader(sample4))
+	if _, _, err := Build([]Kernel{{"6.1", "6.1.194"}}, map[string][]loadcheck.Record{"4.19": r}); err == nil {
+		t.Error("results of an unpinned kernel were accepted")
+	}
+}
+
+func TestKind(t *testing.T) {
+	for in, want := range map[string]string{
+		"insn 3: R1 invalid mem access 'scalar'":                    "invalid-mem-access",
+		"R10 !read_ok":                                              "read_ok",
+		"insn 5: invalid indirect read from stack off -8+0 size 16": "invalid-indirect-read-from-stack-off",
+		"":                 "unknown",
+		"Invalid argument": "invalid-argument",
+	} {
+		if got := Kind(in); got != want {
+			t.Errorf("Kind(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

@@ -851,10 +851,12 @@ func (p *parser) mapValue(v string, nd *yaml.Node, vp string, h *hookCtx, ty typ
 			return false
 		case ty&tfAuto == 0 && ty&tfSyscall == 0:
 			// Tetragon's list reader fails the load for any other type
-			// (sensors/tracing/lists_linux.go Read), yet its own example
-			// list-syscalls-tracepoint.yaml reads a list into a uint64
-			// argument, so this stays a warning.
-			p.warnf(CodeList, nd, vp, "list %q needs a syscall64 argument; the type is %s and Tetragon fails to load the list for it", name, tyName)
+			// (sensors/tracing/lists_linux.go Read). The real agent refuses
+			// its own example list-syscalls-tracepoint.yaml, which reads a
+			// list into a uint64 argument (testdata/oracle).
+			p.errorf(CodeList, nd, vp, "list %q needs a syscall64 argument; the type is %s and Tetragon fails to load the list for it", name, tyName)
+
+			return false
 		}
 
 		return true

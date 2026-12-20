@@ -44,6 +44,15 @@ func TestParseExamples(t *testing.T) {
 		for _, f := range exampleFiles(t, rel) {
 			t.Run(string(rel)+"/"+strings.TrimPrefix(filepath.ToSlash(f), "testdata/tetragon/"+string(rel)+"/"), func(t *testing.T) {
 				pols, err := ParseFile(f, ParseOptions{Release: rel, AllowUnsupported: true})
+				if why, ok := agentRefuses[filepath.Base(f)]; ok {
+					var ds Diagnostics
+					if !errors.As(err, &ds) || ds[0].Code != CodeList {
+						t.Fatalf("want a %s error, as the agent refuses it (%s); got %v", CodeList, why, err)
+					}
+
+					return
+				}
+
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -221,12 +230,26 @@ func TestParseNeverPanicsOnEmpty(t *testing.T) {
 	}
 }
 
+// agentRefuses lists Tetragon's example policies that the real agent refuses
+// to load (see testdata/oracle), with why.
+var agentRefuses = map[string]string{
+	"list-syscalls-tracepoint.yaml": "a syscalls list read into a uint64 argument",
+}
+
 // TestParseExamplesEvaluate checks that every parsed example policy can be
 // prepared for evaluation.
 func TestParseExamplesEvaluate(t *testing.T) {
 	for _, rel := range []Release{"v1.8.0", "v1.7.1"} {
 		for _, f := range exampleFiles(t, rel) {
 			pols, err := ParseFile(f, ParseOptions{Release: rel, AllowUnsupported: true})
+			if why, ok := agentRefuses[filepath.Base(f)]; ok {
+				if err == nil {
+					t.Errorf("%s: parses, but the agent refuses it (%s)", f, why)
+				}
+
+				continue
+			}
+
 			if err != nil {
 				t.Errorf("%s: %v", f, err)
 
@@ -235,15 +258,6 @@ func TestParseExamplesEvaluate(t *testing.T) {
 
 			for _, p := range pols {
 				if _, err := NewEvaluator(p); err != nil {
-					// The example reads a syscalls list into a uint64
-					// argument; the parser warns about it and the evaluator
-					// cannot compile the syscall names for that type.
-					if filepath.Base(f) == "list-syscalls-tracepoint.yaml" {
-						t.Logf("%s: known rejection: %v", f, err)
-
-						continue
-					}
-
 					t.Errorf("%s: NewEvaluator: %v", f, err)
 				}
 			}

@@ -9,6 +9,7 @@ import (
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/ctx"
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
 )
@@ -374,9 +375,15 @@ var walkCases = []walkCase{
 	{name: "socket filter packet pointer", prog: func(a *ebpf.Assembler) {
 		a.Emit(ebpf.LdxW(r2, r1, 76), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
 	}, want: "invalid bpf_context access off=76 size=4", insn: 0, kind: KindContext},
-	{name: "unsupported program type with ctx access", typ: progs.TypeKprobe, prog: func(a *ebpf.Assembler) {
+	// A context field the verifier cannot model yet. The layout is given
+	// explicitly, so the case does not depend on which program types the
+	// default context tables cover.
+	{name: "unmodelled context field", prog: func(a *ebpf.Assembler) {
 		a.Emit(ebpf.LdxDW(r2, r1, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
-	}, want: "not implemented"},
+	}, opts: []Option{WithContext(&ctx.Layout{
+		Type: progs.TypeSocketFilter, Struct: "test", Size: 8,
+		Fields: []ctx.Field{{Name: "flow_keys", Off: 0, Size: 8, Kind: ctx.KindFlowKeys, Read: true, Narrow: 1 << 3}},
+	})}, want: "not implemented"},
 	{name: "unsupported program type without ctx access", typ: progs.TypeKprobe, prog: exit0, noRun: true},
 
 	// ALU and pointer arithmetic.

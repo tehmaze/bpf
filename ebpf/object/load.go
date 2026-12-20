@@ -108,7 +108,7 @@ type prep struct {
 // [Collection.Externs].
 type externRef struct {
 	name string
-	kind ExternKind
+	kind ebpf.ExternKind
 	typ  uint32
 	weak bool
 }
@@ -166,7 +166,7 @@ type loader struct {
 
 // externKey identifies an extern by kind and name.
 type externKey struct {
-	kind ExternKind
+	kind ebpf.ExternKind
 	name string
 }
 

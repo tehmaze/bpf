@@ -96,7 +96,7 @@ func (l *loader) link(root *prep) error {
 			ex.Sites = append(ex.Sites, ExternSite{Program: root.name, Insn: slotOf[n]})
 			used[xi] = true
 			out[n].Imm = int32(xi)
-			if ref.kind == ExternKfunc {
+			if ref.kind == ebpf.ExternKfunc {
 				out[n].Src = ebpf.CallKfunc
 			} else {
 				out[n].Src = ebpf.PseudoBTFID
@@ -156,7 +156,7 @@ func (l *loader) extern(ref externRef) int {
 	}
 	xi := len(l.coll.Externs)
 	l.externIdx[k] = xi
-	l.coll.Externs = append(l.coll.Externs, &Extern{Name: ref.name, Kind: ref.kind, Type: ref.typ, Weak: ref.weak})
+	l.coll.Externs = append(l.coll.Externs, &Extern{Extern: ebpf.Extern{Name: ref.name, Kind: ref.kind, Weak: ref.weak, Typed: ref.typ != 0}, Type: ref.typ})
 	return xi
 }
 

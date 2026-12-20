@@ -325,7 +325,7 @@ func (l *loader) kfunc(p *prep, n int, sym elf.Symbol) {
 		p.fail(fmt.Errorf("%w: call to %q has immediate %d, want -1", ErrKfunc, sym.Name, ins.Imm))
 		return
 	}
-	ref := externRef{name: sym.Name, kind: ExternKfunc, weak: elf.ST_BIND(sym.Info) == elf.STB_WEAK}
+	ref := externRef{name: sym.Name, kind: ebpf.ExternKfunc, weak: elf.ST_BIND(sym.Info) == elf.STB_WEAK}
 	if t := l.ksyms[sym.Name]; t != nil && t.Kind == btf.KindFunc {
 		ref.typ = t.ID
 	}
@@ -340,7 +340,7 @@ func (l *loader) ksym(p *prep, n int, sym elf.Symbol) {
 		p.fail(fmt.Errorf("%w: load of %q has a non-zero addend", ErrKsym, sym.Name))
 		return
 	}
-	ref := externRef{name: sym.Name, kind: ExternKsym, weak: elf.ST_BIND(sym.Info) == elf.STB_WEAK}
+	ref := externRef{name: sym.Name, kind: ebpf.ExternKsym, weak: elf.ST_BIND(sym.Info) == elf.STB_WEAK}
 	if t := l.ksyms[sym.Name]; t != nil && t.Kind == btf.KindVar {
 		if u := l.coll.BTF.Strip(t.Ref); u != nil && u.Kind != btf.KindVoid {
 			ref.typ = t.Ref

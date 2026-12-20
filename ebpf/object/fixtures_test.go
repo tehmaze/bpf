@@ -175,22 +175,20 @@ func TestObjectMaps(t *testing.T) {
 			t.Errorf("maps_entry uses %v, want %v", used, w)
 		}
 
-		// Maps the package cannot create are nil, the others exist, and
-		// the tail call targets are in the program array.
+		// The only map type ebpf/maps cannot create yet is the map of maps;
+		// the others exist, and the tail call targets are in the program
+		// array.
 		ms, err := c.NewMaps()
 		if !errors.Is(err, ErrUnsupportedMap) {
 			t.Fatalf("err = %v, want ErrUnsupportedMap", err)
 		}
 		for i, m := range c.Maps {
-			switch m.Type {
-			case maps.TypeHash, maps.TypeArray, maps.TypeProgArray:
-				if ms[i] == nil {
-					t.Errorf("%s: not created", m.Name)
-				}
-			case maps.TypeRingBuf, maps.TypePerCPUArray, maps.TypeLRUHash, maps.TypeArrayOfMaps:
+			if m.Type == maps.TypeArrayOfMaps {
 				if ms[i] != nil || !strings.Contains(err.Error(), m.Name) {
 					t.Errorf("%s: %v, want nil and a mention in %v", m.Name, ms[i], err)
 				}
+			} else if ms[i] == nil {
+				t.Errorf("%s: not created", m.Name)
 			}
 		}
 		pa := ms[idx("jumps")].(*maps.ProgArray)
@@ -203,9 +201,9 @@ func TestObjectMaps(t *testing.T) {
 				t.Errorf("%s via the program array: %d, %v", name, got, err)
 			}
 		}
-		// maps_entry needs a ring buffer, which cannot be made.
-		if _, err := c.NewVM("maps_entry"); !errors.Is(err, ErrUnsupportedMap) {
-			t.Errorf("NewVM(maps_entry) = %v, want ErrUnsupportedMap", err)
+		// maps_entry uses no map of maps, so it can be made.
+		if _, err := c.NewVM("maps_entry"); err != nil {
+			t.Errorf("NewVM(maps_entry): %v", err)
 		}
 	})
 }

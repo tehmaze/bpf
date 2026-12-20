@@ -3,23 +3,24 @@ package object
 import (
 	"errors"
 	"fmt"
+	"runtime"
 
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
 )
 
-// maxMapBytes is the largest array a collection creates.
-const maxMapBytes = 1 << 28
-
 // newMaps implements [Collection.NewMaps]; opts are given to the VMs of the
 // programs that program arrays hold.
-func (c *Collection) newMaps(opts []ebpf.Option) ([]maps.Map, error) {
+//
+// The second result holds, by map index, what went wrong with each map: its
+// creation, or the programs of its slots.
+func (c *Collection) newMaps(opts []ebpf.Option) ([]maps.Map, []error) {
 	ms := make([]maps.Map, len(c.Maps))
-	var errs []error
+	errs := make([]error, len(c.Maps))
 	for i, spec := range c.Maps {
 		m, err := newMap(spec)
 		if err != nil {
-			errs = append(errs, fmt.Errorf("map %q: %w", spec.Name, err))
+			errs[i] = fmt.Errorf("map %q: %w", spec.Name, err)
 			continue
 		}
 		ms[i] = m
@@ -38,7 +39,7 @@ func (c *Collection) newMaps(opts []ebpf.Option) ([]maps.Map, error) {
 			if !ok {
 				var err error
 				if vm, err = c.slotVM(sl.Program, ms, opts); err != nil {
-					errs = append(errs, fmt.Errorf("map %q slot %d: %w", spec.Name, sl.Index, err))
+					errs[i] = errors.Join(errs[i], fmt.Errorf("map %q slot %d: %w", spec.Name, sl.Index, err))
 				}
 				vms[sl.Program] = vm
 			}
@@ -46,11 +47,11 @@ func (c *Collection) newMaps(opts []ebpf.Option) ([]maps.Map, error) {
 				continue
 			}
 			if err := pa.Set(sl.Index, vm); err != nil {
-				errs = append(errs, fmt.Errorf("map %q slot %d: %w", spec.Name, sl.Index, err))
+				errs[i] = errors.Join(errs[i], fmt.Errorf("map %q slot %d: %w", spec.Name, sl.Index, err))
 			}
 		}
 	}
-	return ms, errors.Join(errs...)
+	return ms, errs
 }
 
 // slotVM makes the VM of the program a program array slot names.
@@ -62,10 +63,7 @@ func (c *Collection) slotVM(name string, ms []maps.Map, opts []ebpf.Option) (*eb
 		}
 		return nil, fmt.Errorf("no program %q", name)
 	}
-	if err := c.unbound(p); err != nil {
-		return nil, err
-	}
-	return ebpf.New(p.Instructions, append([]ebpf.Option{ebpf.WithMaps(ms...)}, opts...)...)
+	return ebpf.New(p.Instructions, append(c.options(p, ms), opts...)...)
 }
 
 // newMap creates the map of spec, without its program array entries.
@@ -73,37 +71,36 @@ func newMap(spec *MapSpec) (maps.Map, error) {
 	if spec.Err != nil {
 		return nil, spec.Err
 	}
-	unsupported := func(format string, args ...any) error {
-		return fmt.Errorf("%w: %s", ErrUnsupportedMap, fmt.Sprintf(format, args...))
-	}
 	switch spec.Type {
-	case maps.TypeArray:
-		if spec.KeySize != 4 {
-			return nil, unsupported("array with key size %d", spec.KeySize)
+	case maps.TypeInsnArray:
+		return maps.NewInsnArray(spec.JumpTable...), nil
+	case maps.TypeArrayOfMaps, maps.TypeHashOfMaps:
+		return nil, fmt.Errorf("%w: map type %v (ebpf/maps has no map of maps)", ErrUnsupportedMap, spec.Type)
+	}
+	if spec.Type == maps.TypePerfEventArray && spec.MaxEntries == 0 {
+		// libbpf sizes a perf event array that has no size by the CPU count.
+		spec.MaxEntries = uint32(runtime.NumCPU())
+	}
+	m, err := maps.New(maps.Spec{
+		Type:       spec.Type,
+		KeySize:    spec.KeySize,
+		ValueSize:  spec.ValueSize,
+		MaxEntries: spec.MaxEntries,
+		Flags:      spec.Flags,
+		MapExtra:   spec.MapExtra,
+	})
+	if err != nil {
+		if errors.Is(err, maps.ErrUnsupportedType) || errors.Is(err, maps.ErrInvalidSpec) {
+			return nil, fmt.Errorf("%w: %w", ErrUnsupportedMap, err)
 		}
-		if spec.ValueSize == 0 || uint64(spec.ValueSize)*uint64(spec.MaxEntries) > maxMapBytes {
-			return nil, unsupported("array of %d entries of %d bytes", spec.MaxEntries, spec.ValueSize)
-		}
-		a := maps.NewArray(spec.ValueSize, spec.MaxEntries)
-		if spec.Internal {
+		return nil, err
+	}
+	if spec.Internal {
+		if a, ok := m.(*maps.Array); ok {
 			if err := a.Update(make([]byte, 4), spec.Init, maps.UpdateAny); err != nil {
 				return nil, fmt.Errorf("initial value: %w", err)
 			}
 		}
-		return a, nil
-	case maps.TypeHash:
-		if spec.KeySize == 0 || spec.ValueSize == 0 {
-			return nil, unsupported("hash with key size %d and value size %d", spec.KeySize, spec.ValueSize)
-		}
-		return maps.NewHash(spec.KeySize, spec.ValueSize, spec.MaxEntries), nil
-	case maps.TypeProgArray:
-		if uint64(spec.MaxEntries)*16 > maxMapBytes {
-			return nil, unsupported("program array of %d entries", spec.MaxEntries)
-		}
-		return maps.NewProgArray(spec.MaxEntries), nil
-	case maps.TypeInsnArray:
-		return maps.NewInsnArray(spec.JumpTable...), nil
-	default:
-		return nil, unsupported("map type %v", spec.Type)
 	}
+	return m, nil
 }

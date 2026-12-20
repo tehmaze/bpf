@@ -21,6 +21,13 @@
 // BTF, a program that needs relocations reports [ErrCORE] and the rest of the
 // object still loads.
 //
+// Calls of kernel functions (kfuncs) and loads of kernel symbols (ksyms) are
+// recorded in [Collection.Externs]. [Collection.NewVM] hands them to the VM
+// with [ebpf.WithExterns]; the caller supplies what they resolve to with
+// [ebpf.WithKfuncs] and [ebpf.WithKsyms]. A strong extern left unresolved
+// makes the VM fail with [ebpf.ErrUnknownKfunc] or [ebpf.ErrUnresolvedKsym],
+// a weak one stays unresolved (a ksym reads 0).
+//
 // To run a program:
 //
 //	coll, err := object.LoadFile("prog.o")

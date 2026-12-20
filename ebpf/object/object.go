@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/btf"
@@ -35,11 +34,6 @@ var (
 	// normal ksym reference is not an error: it is recorded in
 	// [Collection.Externs].
 	ErrKsym = errors.New("object: ksym reference")
-
-	// ErrUnboundExtern is returned by [Collection.NewVM] for a program that
-	// refers to kfuncs or ksyms, which the interpreter has no way to bind
-	// yet. The error names them.
-	ErrUnboundExtern = errors.New("object: unbound kfunc or ksym")
 
 	// ErrKconfig marks a reference to a .kconfig extern.
 	ErrKconfig = errors.New("object: kconfig extern")
@@ -301,14 +295,17 @@ func (c *Collection) Map(name string) *MapSpec {
 // [Collection.Maps] order, with global data maps holding their initial
 // contents and program arrays holding the programs of their initializers.
 // The result is meant for [ebpf.WithMaps]. A map whose type ebpf/maps cannot
-// create is nil in the result and reported, wrapping [ErrUnsupportedMap], in
-// the joined error; the other maps are still created.
+// create (today the maps of maps, stack trace and task storage maps) is nil
+// in the result and reported, wrapping [ErrUnsupportedMap], in the joined
+// error; the other maps are still created. Per-CPU maps have one slot per
+// CPU of the host, as [maps.New] does by default.
 //
 // The programs in program arrays are VMs made with [ebpf.New] over the
-// returned maps and no options; a program that cannot be made is reported
-// and its slot stays empty. [Collection.NewVM] passes its options on.
+// returned maps and no options, so one with a strong kfunc or ksym cannot be
+// made; a program that cannot be made is reported and its slot stays empty. [Collection.NewVM] passes its options on.
 func (c *Collection) NewMaps() ([]maps.Map, error) {
-	return c.newMaps(nil)
+	ms, errs := c.newMaps(nil)
+	return ms, errors.Join(errs...)
 }
 
 // NewVM is shorthand for NewMaps followed by [ebpf.New] on the program named
@@ -316,8 +313,11 @@ func (c *Collection) NewMaps() ([]maps.Map, error) {
 // relocations also gets the default helpers plus [PoisonHelper], which fails
 // the run with the reason of the relocations; an [ebpf.WithHelpers] in opts
 // replaces that set, and the interpreter then refuses the program. It fails
-// with [ErrUnboundExtern] for a program that refers to kfuncs or ksyms, which
-// the interpreter cannot bind yet. It fails if the program does not exist or
+// with [Collection.Externs] bound through [ebpf.WithExterns]; the caller
+// supplies what they resolve to, with [ebpf.WithKfuncs] and
+// [ebpf.WithKsyms]. A strong kfunc or ksym that the caller does not supply
+// makes [ebpf.New] fail with [ebpf.ErrUnknownKfunc] or
+// [ebpf.ErrUnresolvedKsym]; a weak one stays unresolved (a ksym reads 0). It fails if the program does not exist or
 // cannot run, or if a map it uses cannot be created; problems with
 // maps it does not use are ignored.
 func (c *Collection) NewVM(name string, opts ...ebpf.Option) (*ebpf.VM, error) {
@@ -328,36 +328,13 @@ func (c *Collection) NewVM(name string, opts ...ebpf.Option) (*ebpf.VM, error) {
 	if p.Instructions == nil {
 		return nil, fmt.Errorf("object: program %q cannot run: %w", name, p.Err)
 	}
-	if err := c.unbound(p); err != nil {
-		return nil, err
-	}
 	ms, mapsErr := c.newMaps(opts)
 	for _, mi := range p.Maps {
 		if ms[mi] == nil {
-			return nil, fmt.Errorf("object: program %q uses map %q: %w", name, c.Maps[mi].Name, mapsErr)
+			return nil, fmt.Errorf("object: program %q uses map %q: %w", name, c.Maps[mi].Name, mapsErr[mi])
 		}
 	}
-	pre := []ebpf.Option{ebpf.WithMaps(ms...)}
-	if poison := p.poisoned(); len(poison) > 0 {
-		pre = append(pre, ebpf.WithHelpers(poisonHelpers(p.Name, poison)))
-	}
-	return ebpf.New(p.Instructions, append(pre, opts...)...)
-}
-
-// unbound returns an [ErrUnboundExtern] error naming the externs of p, or
-// nil when it has none. Until package ebpf can bind them, a program with
-// externs cannot run: a kfunc call is rejected by [ebpf.New] and a ksym
-// load would be taken for a constant.
-func (c *Collection) unbound(p *Program) error {
-	if len(p.Externs) == 0 {
-		return nil
-	}
-	names := make([]string, len(p.Externs))
-	for i, xi := range p.Externs {
-		x := c.Externs[xi]
-		names[i] = x.Kind.String() + " " + x.Name
-	}
-	return fmt.Errorf("object: program %q: %w: %s", p.Name, ErrUnboundExtern, strings.Join(names, ", "))
+	return ebpf.New(p.Instructions, append(c.options(p, ms), opts...)...)
 }
 
 // poisoned returns the CO-RE fixups of p that have no match in the target.
@@ -386,4 +363,24 @@ func poisonHelpers(name string, poison []COREApplied) *ebpf.HelperSet {
 		return 0, fmt.Errorf("object: %s reached an instruction poisoned by an unresolved CO-RE relocation: %w", name, errors.Join(errs...))
 	})
 	return hs
+}
+
+// externOption binds the externs of the collection, in index order, which is
+// what the immediates of their sites index.
+func (c *Collection) externOption() ebpf.Option {
+	ex := make([]ebpf.Extern, len(c.Externs))
+	for i, x := range c.Externs {
+		ex[i] = x.Extern
+	}
+	return ebpf.WithExterns(ex)
+}
+
+// options returns the options that bind p to its maps and externs, and that
+// let a poisoned CO-RE relocation fail the run.
+func (c *Collection) options(p *Program, ms []maps.Map) []ebpf.Option {
+	pre := []ebpf.Option{ebpf.WithMaps(ms...), c.externOption()}
+	if poison := p.poisoned(); len(poison) > 0 {
+		pre = append(pre, ebpf.WithHelpers(poisonHelpers(p.Name, poison)))
+	}
+	return pre
 }

@@ -1,52 +1,25 @@
 package object
 
-// ExternKind tells what an [Extern] names.
-type ExternKind uint8
-
-// The kinds of extern.
-const (
-	// ExternKfunc is a kernel function called from a program (a __ksym
-	// function declaration). A call to it is a CALL instruction with source
-	// [ebpf.CallKfunc].
-	ExternKfunc ExternKind = iota + 1
-
-	// ExternKsym is a kernel variable (a __ksym variable declaration). A
-	// reference to it is an LD_IMM64 instruction with source
-	// [ebpf.PseudoBTFID], typed or not; [Extern.Type] is 0 for an untyped
-	// ksym, whose address is the value.
-	ExternKsym
-)
-
-// String returns "kfunc" or "ksym".
-func (k ExternKind) String() string {
-	switch k {
-	case ExternKfunc:
-		return "kfunc"
-	case ExternKsym:
-		return "ksym"
-	}
-	return "unknown"
-}
+import "github.com/tehmaze/bpf/ebpf"
 
 // Extern is a named reference from the object to the kernel: a kfunc or a
-// ksym. The object reader does not resolve it; the VM binds it by name.
+// ksym. The object reader does not resolve it; [Collection.NewVM] hands
+// the list to the VM, which binds it by name.
 type Extern struct {
-	// Name is the symbol name, such as "bpf_rcu_read_lock" or
-	// "bpf_prog_active".
-	Name string
-
-	// Kind is [ExternKfunc] or [ExternKsym].
-	Kind ExternKind
+	// Extern is the part the VM binds: the symbol name (such as
+	// "bpf_rcu_read_lock" or "bpf_prog_active"), whether it is a kfunc
+	// ([ebpf.ExternKfunc], a __ksym function declaration, called with a CALL
+	// of source [ebpf.CallKfunc]) or a ksym ([ebpf.ExternKsym], a __ksym
+	// variable declaration, loaded with an LD_IMM64 of source
+	// [ebpf.PseudoBTFID]), and whether the declaration is weak (__weak). An
+	// unresolved weak kfunc or ksym is 0; an unresolved strong one makes
+	// [ebpf.New] fail. Typed is set when Type is not 0.
+	ebpf.Extern
 
 	// Type is the BTF type in [Collection.BTF] that the object declares for
 	// the symbol: the FUNC of a kfunc, or the type of a typed ksym's VAR.
 	// It is 0 for an untyped ksym or an object without BTF.
 	Type uint32
-
-	// Weak is set for a weak declaration (__weak). An unresolved weak
-	// kfunc or ksym is 0; an unresolved strong one is an error when the
-	// program is bound.
-	Weak bool
 
 	// Sites are the instructions that refer to the symbol. In
 	// [Program.Instructions] each site carries the index of the Extern in

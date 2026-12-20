@@ -14,7 +14,7 @@ import (
 // wantExtern is an extern of externs.c, in order of first reference.
 type wantExtern struct {
 	name  string
-	kind  ExternKind
+	kind  ebpf.ExternKind
 	typed bool
 	weak  bool
 }
@@ -27,12 +27,12 @@ var externFixtures = []struct {
 	programs map[string][]string
 }{
 	{"externs", []wantExtern{
-		{"bpf_rcu_read_lock", ExternKfunc, false, false},
-		{"bpf_fixture_add", ExternKfunc, false, false},
-		{"bpf_rcu_read_unlock", ExternKfunc, false, false},
-		{"bpf_fixture_optional", ExternKfunc, false, true},
-		{"bpf_prog_active", ExternKsym, false, false},
-		{"bpf_fixture_weak_var", ExternKsym, false, true},
+		{"bpf_rcu_read_lock", ebpf.ExternKfunc, false, false},
+		{"bpf_fixture_add", ebpf.ExternKfunc, false, false},
+		{"bpf_rcu_read_unlock", ebpf.ExternKfunc, false, false},
+		{"bpf_fixture_optional", ebpf.ExternKfunc, false, true},
+		{"bpf_prog_active", ebpf.ExternKsym, false, false},
+		{"bpf_fixture_weak_var", ebpf.ExternKsym, false, true},
 	}, map[string][]string{
 		"kfunc_prog":        {"bpf_rcu_read_lock", "bpf_fixture_add", "bpf_rcu_read_unlock"},
 		"weak_kfunc_prog":   {"bpf_fixture_optional"},
@@ -41,8 +41,8 @@ var externFixtures = []struct {
 		"untyped_ksym_prog": {"bpf_prog_active", "bpf_fixture_weak_var"},
 	}},
 	{"externs_typed", []wantExtern{
-		{"runqueues", ExternKsym, true, false},
-		{"weak_runqueues", ExternKsym, true, true},
+		{"runqueues", ebpf.ExternKsym, true, false},
+		{"weak_runqueues", ebpf.ExternKsym, true, true},
 	}, map[string][]string{
 		"typed_ksym_prog":      {"runqueues"},
 		"weak_typed_ksym_prog": {"weak_runqueues"},
@@ -86,7 +86,7 @@ func checkExterns(t *testing.T, name, endian string, externsC []wantExtern, want
 				t.Errorf("extern %d = %s %v weak=%v, want %s %v weak=%v", i, x.Name, x.Kind, x.Weak, w.name, w.kind, w.weak)
 			}
 			switch {
-			case w.kind == ExternKfunc:
+			case w.kind == ebpf.ExternKfunc:
 				f := c.BTF.Func(w.name)
 				if f == nil || f.Linkage != btf.LinkageExtern || x.Type != f.ID {
 					t.Errorf("%s: type %d, want the extern FUNC %+v", w.name, x.Type, f)
@@ -199,7 +199,7 @@ func checkEncoding(t *testing.T, c *Collection, p *Program, at int, name string)
 		t.Errorf("%s: %s at %d has Imm %d, want %d", p.Name, name, at, ins.Imm, xi)
 	}
 	switch x.Kind {
-	case ExternKfunc:
+	case ebpf.ExternKfunc:
 		if ins.Op != ebpf.OpCall || ins.Src != ebpf.CallKfunc {
 			t.Errorf("%s: %s is %v, want a kfunc call", p.Name, name, ins)
 		}
@@ -210,13 +210,73 @@ func checkEncoding(t *testing.T, c *Collection, p *Program, at int, name string)
 	}
 }
 
-// TestExternsUnbound checks that a program with externs does not run until
-// they can be bound, and that the error names them.
+// fixtureKfuncs registers the kfuncs of externs.c: bpf_fixture_add adds its
+// arguments, the others do nothing.
+func fixtureKfuncs() *ebpf.KfuncSet {
+	ks := ebpf.NewKfuncSet()
+	ks.Register("bpf_fixture_add", func(c *ebpf.Call) (uint64, error) { return uint64(uint32(c.R1) + uint32(c.R2)), nil })
+	ks.Register("bpf_rcu_read_lock", func(*ebpf.Call) (uint64, error) { return 0, nil })
+	ks.Register("bpf_rcu_read_unlock", func(*ebpf.Call) (uint64, error) { return 0, nil })
+	return ks
+}
+
+// TestExternsBound runs the programs of externs.c with their kfuncs and
+// ksyms bound through [Collection.NewVM].
+func TestExternsBound(t *testing.T) {
+	c := loadObject(t, "externs", "bpfel")
+	ksyms := ebpf.WithKsyms(map[string]uint64{"bpf_prog_active": 0x1000})
+	tests := []struct {
+		prog string
+		opts []ebpf.Option
+		want uint64
+	}{
+		{"kfunc_prog", nil, 5},
+		{"shared_a", nil, 11},
+		{"shared_b", nil, 21 + 0x1000},
+		// The weak ksym is unresolved and reads 0.
+		{"untyped_ksym_prog", nil, 0x1000},
+	}
+	for _, tt := range tests {
+		t.Run(tt.prog, func(t *testing.T) {
+			opts := append([]ebpf.Option{ebpf.WithKfuncs(fixtureKfuncs()), ksyms}, tt.opts...)
+			vm, err := c.NewVM(tt.prog, opts...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := vm.Run(make([]byte, 64))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if uint32(got) != uint32(tt.want) {
+				t.Errorf("got %#x, want %#x", got, tt.want)
+			}
+		})
+	}
+
+	t.Run("weak kfunc is not called", func(t *testing.T) {
+		vm, err := c.NewVM("weak_kfunc_prog", ebpf.WithKfuncs(fixtureKfuncs()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := vm.Run(make([]byte, 64)); !errors.Is(err, ebpf.ErrUnknownKfunc) {
+			t.Errorf("run: %v, want ErrUnknownKfunc", err)
+		}
+	})
+}
+
+// TestExternsUnbound checks that a strong kfunc or ksym that the caller does
+// not supply makes NewVM fail with the VM's errors, and a weak one does not.
 func TestExternsUnbound(t *testing.T) {
 	c := loadObject(t, "externs", "bpfel")
-	_, err := c.NewVM("shared_b")
-	if !errors.Is(err, ErrUnboundExtern) || !strings.Contains(err.Error(), "kfunc bpf_fixture_add") || !strings.Contains(err.Error(), "ksym bpf_prog_active") {
-		t.Errorf("err = %v", err)
+	ksyms := ebpf.WithKsyms(map[string]uint64{"bpf_prog_active": 0x1000})
+	if _, err := c.NewVM("kfunc_prog", ksyms); !errors.Is(err, ebpf.ErrUnknownKfunc) {
+		t.Errorf("kfunc_prog without kfuncs: %v, want ErrUnknownKfunc", err)
+	}
+	if _, err := c.NewVM("shared_b", ebpf.WithKfuncs(fixtureKfuncs())); !errors.Is(err, ebpf.ErrUnresolvedKsym) {
+		t.Errorf("shared_b without ksyms: %v, want ErrUnresolvedKsym", err)
+	}
+	if _, err := c.NewVM("weak_kfunc_prog"); err != nil {
+		t.Errorf("weak_kfunc_prog: %v, want a VM", err)
 	}
 }
 

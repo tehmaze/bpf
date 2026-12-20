@@ -156,10 +156,13 @@ func TestNewVMErrors(t *testing.T) {
 	if _, err := c.NewVM("nonexistent"); err == nil {
 		t.Error("missing program: want an error")
 	}
-	for _, name := range []string{"kfunc_user", "ksym_user"} {
-		if _, err := c.NewVM(name); !errors.Is(err, ErrUnboundExtern) {
-			t.Errorf("%s: err = %v, want ErrUnboundExtern", name, err)
-		}
+	// A strong kfunc that the caller does not supply fails New; the weak
+	// ksym of ksym_user reads 0.
+	if _, err := c.NewVM("kfunc_user"); !errors.Is(err, ebpf.ErrUnknownKfunc) {
+		t.Errorf("kfunc_user: err = %v, want ErrUnknownKfunc", err)
+	}
+	if _, err := c.NewVM("ksym_user"); err != nil {
+		t.Errorf("ksym_user: %v", err)
 	}
 	for _, name := range []string{"core_user", "kconfig_user", "jt_bad"} {
 		_, err := c.NewVM(name)

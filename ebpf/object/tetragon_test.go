@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	stdmaps "maps"
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -18,6 +20,7 @@ import (
 
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/btf"
+	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/object/internal/ociimage"
 )
 
@@ -155,9 +158,9 @@ func summarize(c *Collection, t *testing.T, name string) *stats {
 	s := &stats{progs: len(c.Programs), maps: len(c.Maps), ptypes: map[string]int{}, mtypes: map[string]int{}, errs: map[string]int{}}
 	for _, x := range c.Externs {
 		switch x.Kind {
-		case ExternKfunc:
+		case ebpf.ExternKfunc:
 			s.kfuncs++
-		case ExternKsym:
+		case ebpf.ExternKsym:
 			s.ksyms++
 		}
 	}
@@ -208,16 +211,7 @@ func TestTetragonObjects(t *testing.T) {
 	}
 	slices.Sort(files)
 
-	var target *btf.Spec
-	if cache, err := os.UserCacheDir(); err == nil {
-		p := filepath.Join(cache, "bpf-loadcheck", kernel612BTF, "vmlinux.btf")
-		if _, err := os.Stat(p); err == nil {
-			if target, err = btf.LoadFile(p); err != nil {
-				t.Logf("target BTF %s: %v", p, err)
-				target = nil
-			}
-		}
-	}
+	target := tetragonTarget(t)
 	if target == nil {
 		t.Log("no 6.12 kernel BTF in the loadcheck cache; CO-RE is not resolved")
 	}
@@ -325,4 +319,188 @@ func TestTetragonObjects(t *testing.T) {
 		t.Errorf("%d of %d programs without an Err with the cel_expr_* stubs and the target BTF", okStubbed, total)
 	}
 	t.Logf("%d programs, %d with ErrCORE without a target, %d with the 6.12 kernel BTF as target", total, totalCoreWith, totalCoreAfter)
+}
+
+// tetragonKsyms gives every ksym of the collection an address; the values
+// do not matter for constructing a VM.
+func tetragonKsyms(c *Collection, table map[string]uint64) {
+	for _, x := range c.Externs {
+		if x.Kind == ebpf.ExternKsym {
+			if _, ok := table[x.Name]; !ok {
+				table[x.Name] = 0x1000 * uint64(len(table)+1)
+			}
+		}
+	}
+}
+
+// Causes that stop a Tetragon program from being constructed, which belong
+// to other packages. A cause is the key of the failure after classify; the
+// test fails for any program whose failure is not listed, so that a
+// regression is caught and the list shrinks as the packages gain the feature.
+var tetragonGaps = map[string]string{
+	"map type array_of_maps": "ebpf/maps has no map of maps",
+	"map type hash_of_maps":  "ebpf/maps has no map of maps",
+	"map type stack_trace":   "ebpf/maps has no stack trace map",
+	"map type task_storage":  "ebpf/maps has no task storage map",
+
+	"helper 27 (get_stackid)":           "Runtime: helper not implemented",
+	"helper 36 (probe_write_user)":      "Runtime: helper not implemented",
+	"helper 67 (get_stack)":             "Runtime: helper not implemented",
+	"helper 127 (seq_write)":            "Runtime: helper not implemented",
+	"helper 158 (get_current_task_btf)": "Runtime: helper not implemented",
+	"helper 184 (get_func_ret)":         "Runtime: helper not implemented",
+	"helper 193 (ima_file_hash)":        "Runtime: helper not implemented",
+}
+
+var (
+	reMapType = regexp.MustCompile(`(?:not implemented: |map type )(?:not implemented: )?(\w+)`)
+	reHelper  = regexp.MustCompile(`unknown helper: helper (-?\d+)`)
+	reKfunc   = regexp.MustCompile(`unknown kfunc: (\S+)`)
+	reKsym    = regexp.MustCompile(`unresolved ksym: (\S+)`)
+)
+
+// classify names the cause of err, such as "map type stack_trace" or
+// "helper 27 (bpf_get_stack)".
+func classify(err error) string {
+	s := err.Error()
+	switch {
+	case reMapType.MatchString(s):
+		return "map type " + reMapType.FindStringSubmatch(s)[1]
+	case reHelper.MatchString(s):
+		var id int32
+		_, _ = fmt.Sscan(reHelper.FindStringSubmatch(s)[1], &id)
+		name, _ := ebpf.HelperName(id)
+		return fmt.Sprintf("helper %d (%s)", id, name)
+	case reKfunc.MatchString(s):
+		return "kfunc " + reKfunc.FindStringSubmatch(s)[1]
+	case reKsym.MatchString(s):
+		return "ksym " + reKsym.FindStringSubmatch(s)[1]
+	}
+	return "other: " + s
+}
+
+// causesOf returns the distinct causes in a joined error, one per line.
+func causesOf(err error) []string {
+	seen := map[string]bool{}
+	var out []string
+	var walk func(error)
+	walk = func(err error) {
+		if j, ok := err.(interface{ Unwrap() []error }); ok {
+			for _, e := range j.Unwrap() {
+				walk(e)
+			}
+			return
+		}
+		if err == nil {
+			return
+		}
+		if c := classify(err); !seen[c] {
+			seen[c] = true
+			out = append(out, c)
+		}
+	}
+	walk(err)
+	return out
+}
+
+// TestTetragonVMs makes a VM of every program of the objects, with the
+// kfuncs of [ebpf.DefaultKfuncs], an address for every ksym and stubs for
+// the cel_expr_* functions, and checks that each failure is a known gap.
+func TestTetragonVMs(t *testing.T) {
+	if os.Getenv("BPF_TETRAGON_OBJECTS") != "1" {
+		t.Skip("set BPF_TETRAGON_OBJECTS=1 to fetch and read Tetragon's BPF objects")
+	}
+	dir := tetragonObjects(t)
+	files, _ := filepath.Glob(filepath.Join(dir, "bpf_*.o"))
+	slices.Sort(files)
+	target := tetragonTarget(t)
+	if target == nil {
+		t.Skip("no 6.12 kernel BTF in the loadcheck cache")
+	}
+	stubs := map[string][]ebpf.Instruction{}
+	for i := range 8 {
+		stubs[fmt.Sprintf("cel_expr_%d", i)] = []ebpf.Instruction{ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit()}
+	}
+	ksyms := map[string]uint64{}
+	var total, ok int
+	failed := map[string][]string{} // cause to programs
+	slots := map[string][]string{}  // cause of a program array slot to objects
+	hidden := map[string][]string{} // causes behind a map that cannot be made
+	for _, file := range files {
+		name := filepath.Base(file)
+		c, err := LoadFile(file, WithTargetBTF(target), WithFuncs(stubs))
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		tetragonKsyms(c, ksyms)
+		opts := []ebpf.Option{ebpf.WithKfuncs(ebpf.DefaultKfuncs()), ebpf.WithKsyms(ksyms)}
+		_, mapErrs := c.newMaps(opts)
+		for i, err := range mapErrs {
+			for _, cause := range causesOf(err) {
+				if errors.Is(err, ErrUnsupportedMap) && strings.HasPrefix(cause, "map type") {
+					continue // reported by the programs that use the map
+				}
+				slots[cause] = append(slots[cause], name+":"+c.Maps[i].Name)
+			}
+		}
+		for _, p := range c.Programs {
+			total++
+			if _, err := c.NewVM(p.Name, opts...); err != nil {
+				for _, cause := range causesOf(err) {
+					failed[cause] = append(failed[cause], name+":"+p.Name)
+				}
+				// A map that cannot be made hides what comes after it:
+				// construct the program over placeholder maps to see.
+				ms, _ := c.newMaps(opts)
+				for i := range ms {
+					if ms[i] == nil {
+						ms[i] = maps.NewHash(4, 4, 1)
+					}
+				}
+				if _, err := ebpf.New(p.Instructions, append(c.options(p, ms), opts...)...); err != nil {
+					for _, cause := range causesOf(err) {
+						hidden[cause] = append(hidden[cause], name+":"+p.Name)
+					}
+				}
+				continue
+			}
+			ok++
+		}
+	}
+	t.Logf("%d of %d programs construct", ok, total)
+	report := func(title string, m map[string][]string) {
+		for _, cause := range slices.Sorted(stdmaps.Keys(m)) {
+			ps := m[cause]
+			why, isGap := tetragonGaps[cause]
+			if isGap {
+				t.Logf("%s: %d x %s: %s (e.g. %s)", title, len(ps), cause, why, ps[0])
+			} else {
+				t.Errorf("%s: %d x %s (e.g. %s): not a known gap", title, len(ps), cause, ps[0])
+			}
+		}
+	}
+	report("programs", failed)
+	report("program array slots", slots)
+	report("behind a map gap", hidden)
+}
+
+// tetragonTarget returns the vmlinux BTF of the 6.12 kernel from the cache of
+// the VM runner, or nil.
+func tetragonTarget(t *testing.T) *btf.Spec {
+	t.Helper()
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		return nil
+	}
+	p := filepath.Join(cache, "bpf-loadcheck", kernel612BTF, "vmlinux.btf")
+	if _, err := os.Stat(p); err != nil {
+		return nil
+	}
+	target, err := btf.LoadFile(p)
+	if err != nil {
+		t.Logf("target BTF %s: %v", p, err)
+		return nil
+	}
+	return target
 }

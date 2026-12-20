@@ -33,6 +33,9 @@ flags (test, explain, coverage):
   -format FORMAT      read every events file as export or fixtures, instead of
                       going by the extension (.json and .jsonl are exports,
                       .yaml and .yml fixtures; "-" is an export on standard input)
+  -no-kprobe-multi    the agent ran with --disable-kprobe-multi (or on a kernel
+                      before 5.18), which changes how matchBinaries is shared
+                      between the kprobes of a policy
 
 flags (test):
   -all-policies       check exported events against every policy, not only the
@@ -118,6 +121,7 @@ type common struct {
 	allowUnsupported bool
 	policies         listFlag
 	format           string
+	noKprobeMulti    bool
 }
 
 func (c *common) register(fs *flag.FlagSet, withPolicy bool) {
@@ -127,6 +131,7 @@ func (c *common) register(fs *flag.FlagSet, withPolicy bool) {
 	if withPolicy {
 		fs.Var(&c.policies, "policy", "the policy `FILE` (repeatable)")
 		fs.StringVar(&c.format, "format", "", "events file format: export or fixtures")
+		fs.BoolVar(&c.noKprobeMulti, "no-kprobe-multi", false, "the agent attaches kprobes one by one (--disable-kprobe-multi)")
 	}
 }
 

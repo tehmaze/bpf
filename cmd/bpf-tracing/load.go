@@ -176,11 +176,11 @@ func formatOf(forced, file string) (string, error) {
 }
 
 // evaluators prepares one evaluator per policy.
-func evaluators(ps []*tracingpolicy.Policy, stderr io.Writer) ([]*tracingpolicy.Evaluator, bool) {
+func evaluators(ps []*tracingpolicy.Policy, opts tracingpolicy.EvalOptions, stderr io.Writer) ([]*tracingpolicy.Evaluator, bool) {
 	var out []*tracingpolicy.Evaluator
 
 	for _, p := range ps {
-		ev, err := tracingpolicy.NewEvaluator(p)
+		ev, err := tracingpolicy.NewEvaluatorOptions(p, opts)
 		if err != nil {
 			say(stderr, "bpf-tracing: policy %s: %v\n", p.Name, err)
 

@@ -27,7 +27,10 @@
 // or tetra getevents; a YAML file (.yaml, .yml) holds hand-written fixtures,
 // described in tracingpolicy/testdata/fixtures/README.md. -format export or
 // -format fixtures overrides the extension. -policy names the policy and may
-// be repeated.
+// be repeated. -no-kprobe-multi says the agent attached kprobes one by one
+// (--disable-kprobe-multi, or a kernel before 5.18); by default the kprobes
+// of a policy share one kprobe-multi program, where Tetragon keeps a single
+// matchBinaries per selector index for all of them.
 //
 // test compares each event that carries an expectation with the verdict of
 // the policy. A fixture states its expectation in expect: the deciding

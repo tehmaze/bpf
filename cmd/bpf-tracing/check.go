@@ -90,7 +90,7 @@ func prepare(c *common, fs *flag.FlagSet, stdin io.Reader, stderr io.Writer) ([]
 		return nil, nil, exitUsage
 	}
 
-	evals, ok := evaluators(policies, stderr)
+	evals, ok := evaluators(policies, tracingpolicy.EvalOptions{NoKprobeMulti: c.noKprobeMulti}, stderr)
 	if !ok {
 		return nil, nil, exitUsage
 	}

@@ -40,24 +40,50 @@ program counter, and `KernelVersion`.
   function pseudo sources, legacy `LD_ABS`/`LD_IND` (including the
   `SKF_LL_OFF` and `SKF_NET_OFF` offsets), bpf-to-bpf calls, `may_goto`,
   `addr_space_cast` (without an arena) and `gotox` through jump table maps.
-- `Verify`: structural verifier (see Limitations).
+- `Validate`: structural checks, run by `New` (see Limitations).
+- `WithVerifier`: runs a tracking verifier such as `ebpf/verifier` in `New`.
 - Bounds-checked memory model; per-run instruction limit (default 1,000,000);
   at most 8 call frames of 512 bytes each.
-- Helpers: map lookup, update and delete, `ktime_get_ns`, `trace_printk`,
-  `get_prandom_u32`, `get_smp_processor_id`, `tail_call`, `get_current_pid_tgid`,
-  and `loop` and `for_each_map_elem`, which call a subprogram through a
-  function address; custom helpers via `HelperSet.Register`; `Call.Bytes`,
-  `CString`, `Map`, `MapValue`, `Exit` and `Callback` for helper authors.
+- Helpers (`DefaultHelpers`, 62 in all):
+  - maps: `map_lookup_elem`, `map_update_elem`, `map_delete_elem`,
+    `map_push_elem`, `map_pop_elem`, `map_peek_elem`,
+    `map_lookup_percpu_elem`, `for_each_map_elem`, `tail_call`;
+  - ring buffer and perf: `ringbuf_output`, `ringbuf_reserve`,
+    `ringbuf_submit`, `ringbuf_discard`, `ringbuf_query`,
+    `perf_event_output`;
+  - packets: `skb_load_bytes`, `skb_store_bytes`, `csum_diff`,
+    `xdp_adjust_head`, `xdp_adjust_meta`, `xdp_adjust_tail`;
+  - memory reads: `probe_read`, `probe_read_str`, `probe_read_user`,
+    `probe_read_user_str`, `probe_read_kernel`, `probe_read_kernel_str`,
+    `copy_from_user`, `probe_write_user`, `per_cpu_ptr`, `this_cpu_ptr`;
+  - the current task: `get_current_pid_tgid`, `get_current_uid_gid`,
+    `get_current_comm`, `get_current_task`, `get_current_task_btf`,
+    `get_current_cgroup_id`, `get_ns_current_pid_tgid`, `task_storage_get`,
+    `task_storage_delete`, `send_signal`, `send_signal_thread`;
+  - tracing: `get_stackid`, `get_stack`, `override_return`, `get_func_ip`,
+    `get_attach_cookie`, `get_func_arg`, `get_func_ret`, `get_func_arg_cnt`,
+    `seq_write`, `ima_inode_hash`, `ima_file_hash`, `trace_printk`;
+  - time and other: `ktime_get_ns`, `ktime_get_boot_ns`, `jiffies64`,
+    `get_prandom_u32`, `get_smp_processor_id`, and `loop`, which calls a
+    subprogram through a function address.
+- Custom helpers via `HelperSet.Register`, and `HelperSet.Lookup` to wrap
+  one; `Call.Bytes`, `CString`, `Map`, `MapValue`, `Exit` and `Callback` for
+  helper authors. kfuncs by name with `KfuncSet`, and ksyms with
+  `WithKsyms`.
 - `VM` is immutable and safe for concurrent use.
 
-## `ebpf/maps`: array, hash, program array and jump table maps
+## `ebpf/maps`: 18 map types
 
-- `Array`, `Hash`, `ProgArray` and `InsnArray` (the jump tables of `gotox`)
-  behind a common `Map` interface, with the
+- `Array`, `PerCPUArray`, `Hash`, `PerCPUHash`, `LRUHash`, `LRUPerCPUHash`,
+  `LPMTrie`, `ProgArray`, `PerfEventArray`, `RingBuf`, `Queue`, `Stack`,
+  `BloomFilter`, `StackTrace`, `TaskStorage`, array and hash of maps
+  (`MapOfMaps`), and `InsnArray` (the jump tables of `gotox`), behind a
+  common `Map` interface. `New` creates one from a `Spec`. They have the
   kernel's update flags (`UpdateAny`, `UpdateNoExist`, `UpdateExist`) and
   error conditions, and `Errno` to map errors to Linux errno values.
 - Safe for concurrent use; `Array.All` and `Hash.All` iterate with `iter.Seq2`.
-- `Type` names the kernel map types, but only the four above are implemented.
+- `RingBufReader` and `PerfReader` read what programs write, as user space
+  does.
 
 ## `seccomp`: filters, policies, compiler and decompiler
 
@@ -114,7 +140,7 @@ program counter, and `KernelVersion`.
   answer as 4.19.
 - `Builder` for producers, `Intersect` and `Diff`, and a JSON codec with a
   stable key order, ID ranges and no timestamps.
-- `ebpf.WithFeatures(set)` makes `Verify` and `New` reject the instruction set
+- `ebpf.WithFeatures(set)` makes `Validate` and `New` reject the instruction set
   features, helper IDs (per program type with `ebpf.WithProgramType`), kfunc
   calls and map-value loads that the set marks `Absent`, and `New` the maps of
   `WithMaps` whose type is `Absent`; `Unknown` is allowed unless
@@ -124,19 +150,15 @@ program counter, and `KernelVersion`.
 
 ## Limitations
 
-- No ELF loader and no tcpdump-expression (pcap filter) compiler in the
-  public API. Obtain cBPF bytecode from `tcpdump -dd` or libpcap, or build
-  it with `cbpf.Assembler`; for eBPF, build it with `ebpf.Assembler` or
-  extract the instructions yourself and pass them to `ebpf.Decode`. The ELF
-  loader and the text assembler used by the tests are internal packages
-  (`internal/testelf`, `internal/testasm`).
-- No BTF: `PseudoBTFID` loads are not supported, and kfunc calls are
-  rejected.
-- The eBPF verifier is structural only. It does no type, range or
-  reachability tracking and accepts loops and back edges, so a program the
-  kernel would refuse may run here, and a program `Verify` accepts can still
-  fail at run time. Memory safety rests on run-time bounds checks and the
-  instruction limit.
+- No tcpdump-expression (pcap filter) compiler. Obtain cBPF bytecode from
+  `tcpdump -dd` or libpcap, or build it with `cbpf.Assembler`. eBPF programs
+  come from `ebpf.Assembler`, `ebpf.Decode` or `ebpf/object`.
+- `ebpf.Validate` is structural only. It does no type, range or reachability
+  tracking and accepts loops and back edges, so a program the kernel would
+  refuse may run here, and a program `Validate` accepts can still fail at run
+  time. Memory safety rests on run-time bounds checks and the instruction
+  limit. `ebpf/verifier` does the tracking, but only for socket filter, tc,
+  XDP and some cgroup programs.
 - The eBPF guest is little endian regardless of the host. Big-endian bytecode
   can be decoded and disassembled (the clang fixtures cover `bpfeb`), but
   memory accesses are little endian.

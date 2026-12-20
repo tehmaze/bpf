@@ -3,15 +3,19 @@
 </p>
 
 `bpf` runs classic BPF, eBPF and seccomp programs in pure Go. Use it to test
-packet filters and seccomp policies in CI on any operating system, to decode,
-assemble and inspect bytecode, or to compile a seccomp policy and decompile
-one back. Where Linux and a naive implementation disagree, it does what Linux
-does.
+packet filters, seccomp policies and Tetragon TracingPolicies in CI on any
+operating system, to decode, assemble and inspect bytecode, to load clang-built
+eBPF objects and check them as a given kernel's verifier would, or to compile
+a seccomp policy and decompile one back. Where Linux and a naive
+implementation disagree, it does what Linux does.
 
 | Package | What it does |
 |---|---|
 | [`cbpf`](cbpf) | classic BPF: decode, validate, assemble, run |
-| [`ebpf`](ebpf) | eBPF: decode, verify, assemble, run, with maps, helpers and tail calls |
+| [`ebpf`](ebpf) | eBPF: decode, validate, assemble, run, with maps, helpers and tail calls |
+| [`ebpf/object`](ebpf/object) | clang ELF objects: programs, maps, BTF and CO-RE relocations |
+| [`ebpf/verifier`](ebpf/verifier) | a tracking verifier that judges programs as a given kernel release would |
+| [`tracingpolicy`](tracingpolicy) | Tetragon TracingPolicies: parse, evaluate events, explain verdicts, measure coverage |
 | [`seccomp`](seccomp) | seccomp filters, and policies that compile to classic BPF and decompile back |
 
 ## Install
@@ -21,8 +25,10 @@ go get github.com/tehmaze/bpf
 ```
 
 Go 1.26 or later. The dependencies are `golang.org/x/net`, `golang.org/x/sys`
-(package `loadcheck` and its VM tooling) and `go.yaml.in/yaml/v3` (package
-`seccomp/yamlprofile` and `seccomp/policy`).
+(package `loadcheck` and its VM tooling) and `go.yaml.in/yaml/v3` (packages
+`seccomp/yamlprofile`, `seccomp/policy` and `tracingpolicy`). The cilium/ebpf
+adapter, `ebpf/ciliumebpf`, is a separate module so that the main module does
+not depend on cilium/ebpf.
 
 The module is in development: every v0 release can change the API, and
 [CHANGELOG.md](CHANGELOG.md) lists what changed. The API becomes stable with
@@ -99,6 +105,36 @@ sum, err := vm.Run([]byte{1, 2, 3, 4})
 fmt.Println(sum, err) // 10 <nil>
 ```
 
+`object.Load` reads a clang-built `.o` file. `Collection.NewVM` creates its
+maps and returns a VM for one program. `ebpf.WithVerifier(verifier.New())`
+makes `ebpf.New` judge the program as the kernel release set with
+`ebpf.WithKernel` would.
+
+## Tetragon policies
+
+`bpf-tracing` reads a TracingPolicy as Tetragon does and checks events against
+it: events exported by a Tetragon agent, or events written by hand in YAML.
+`explain` shows which selector decided and why:
+
+```
+$ bpf-tracing explain -policy deny-shadow.yaml -name "cat reads shadow" events.yaml
+== events.yaml:4: cat reads shadow (security_file_permission)
+policy deny-shadow, kprobe security_file_permission (spec.kprobes[0], deny-shadow.yaml:7:7)
+  selector 0: no match
+    matchBinaries[0] In [/usr/bin/less]: "/usr/bin/cat" no match
+    matchArgs[0] arg 0 (file) Equal [/etc/shadow]: "/etc/shadow" match
+  selector 1: match  <- decides
+    matchBinaries[0] In [/usr/bin/cat]: "/usr/bin/cat" match
+    matchArgs[0] arg 0 (file) Equal [/etc/shadow]: "/etc/shadow" match
+  actions: Sigkill
+  result: posted, process killed
+```
+
+`test` compares each event with its expected verdict and exits non-zero on a
+mismatch. `coverage` lists the selectors, values and actions that no event
+exercised. Kprobes and tracepoints are evaluated; uprobes, LSM hooks and USDT
+are reported as not supported yet.
+
 [docs/usage.md](docs/usage.md) has longer examples: running `tcpdump -dd`
 output, ancillary data such as VLAN tags, seccomp filters, maps, helpers and
 tail calls. Each package also has runnable examples in `example_test.go`.
@@ -117,8 +153,18 @@ interpreter runs the 313 cases of
 programs compiled for BPF must compute what the same code computes natively.
 
 Beyond the unit tests, `bpf-loadcheck` boots Linux 4.19 to 7.3 under qemu and
-loads what the library produces into each kernel, and a separate run counts
-how often `ebpf.Verify` agrees with the kernel's verifier selftests.
+loads what the library produces into each kernel. The new map types and
+program contexts are checked there, and XDP, tc and socket filter programs
+must give the same results as `BPF_PROG_TEST_RUN`. The verdicts of
+`ebpf/verifier` are compared with the kernel verifier on the selftests and our
+clang fixtures for 13 kernels, and CI fails if a program's result gets
+worse than the recorded baseline.
+
+The `tracingpolicy` evaluator is checked two ways. A real Tetragon agent
+(v1.8.0 and v1.7.1) runs recorded workloads under qemu, and its exported
+events must match. Tetragon's own BPF programs also run in the eBPF
+interpreter with the maps its sensor would fill, and their verdicts must
+match too.
 
 The fixtures are committed, so `go test ./...` needs none of these tools.
 [docs/testing.md](docs/testing.md) has the counts, where each fixture comes
@@ -142,14 +188,17 @@ kernel, is in [docs/semantics.md](docs/semantics.md).
 
 ## Limitations
 
-- The eBPF verifier is structural only. It does no type or range tracking
-  and accepts loops, so it passes programs the kernel would refuse; memory
-  safety comes from run-time bounds checks and an instruction limit.
-- No public ELF loader, no BTF or kfunc calls, and no pcap-expression
-  compiler.
+- `ebpf.Validate` is structural only. `ebpf/verifier` tracks types and ranges,
+  but it judges socket filter, tc, XDP and some cgroup programs only, and
+  returns not implemented for the other program types. Both checkers still
+  disagree with the kernel on some programs.
+- No pcap-expression compiler.
 - eBPF memory accesses are little endian, whatever the byte order of the
   bytecode.
-- Four map types (array, hash, program array, jump table) and eleven helpers.
+- Many helpers are still missing: a program that calls one fails when it is
+  loaded.
+- `tracingpolicy` evaluates kprobes and tracepoints only. It judges each
+  event on its own, so Post rate limits are not applied.
 - The seccomp compiler does not optimise for size the way libseccomp does:
   Docker's default profile compiles to 653 instructions on x86_64.
 

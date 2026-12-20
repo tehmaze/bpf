@@ -348,7 +348,7 @@ func (m *Machine) execve(p Process) error {
 			"pkey.pid":        uint64(ppid),
 			"pkey.ktime":      1,
 			"nspid":           uint64(p.NSPID),
-			"bin.path_length": uint64(len(bin)),
+			"bin.path_length": uint64(len(bin) + 1),
 		} {
 			if err := r.set(path, v); err != nil {
 				return err

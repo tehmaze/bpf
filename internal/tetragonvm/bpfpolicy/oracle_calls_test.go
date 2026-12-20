@@ -218,6 +218,25 @@ func stepCalls(args []string, errno int) []scenarioCall {
 		if len(a) == 1 {
 			out = append(out, sys("unlink", str(a[0])))
 		}
+	case "setuid":
+		if len(a) == 1 {
+			uid, _ := strconv.ParseInt(a[0], 10, 64)
+			out = append(out, sys("setuid", num(uid)))
+		}
+	case "clock-settime":
+		clock := int64(0)
+		if len(a) == 1 {
+			clock, _ = strconv.ParseInt(a[0], 10, 64)
+		}
+		out = append(out, sys("clock_settime", num(clock), num(0)))
+	case "mount":
+		if len(a) >= 3 {
+			out = append(out, sys("mount", str(a[0]), str(a[1]), str(a[2]), num(0), num(0)))
+		}
+	case "ptrace-attach":
+		// PTRACE_ATTACH of a child, or of the pid given.
+		pid, _ := strconv.ParseInt(a[0], 10, 64)
+		out = append(out, sys("ptrace", num(16), num(pid), num(0), num(0)))
 	case "symlink":
 		if len(a) == 2 {
 			out = append(out, sys("symlinkat", str(a[0]), num(atFDCWD), str(a[1])))

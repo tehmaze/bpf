@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strings"
 	"sync"
 
 	"github.com/tehmaze/bpf"
@@ -122,6 +123,11 @@ func structure(p *Program, c *config) (map[int]*Error, error) {
 				insns[idx] = ebpf.Mov64Imm(ebpf.R0, 0)
 			}
 			continue
+		}
+		if errors.Is(err, bpf.ErrInvalidInstruction) && !errors.Is(err, ebpf.ErrUnsupportedByKernel) && strings.Contains(e.Msg, "gotox ") {
+			// The structural check follows jump tables loosely; the kernel
+			// models them through the map. Leave the verdict open.
+			return nil, notImpl("indirect jump through a jump table: %s", e.Msg)
 		}
 		isHelper := call != nil && call.Op == ebpf.OpCall && call.Src == ebpf.CallHelper
 		switch {

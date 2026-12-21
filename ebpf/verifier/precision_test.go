@@ -151,3 +151,16 @@ func TestWalkGivesUpOnExponentialCalls(t *testing.T) {
 }
 
 func subName(level int) string { return fmt.Sprintf("sub%d", level) }
+
+// TestNegBounds checks that negation keeps the bounds of a constant from
+// Linux 6.18 only.
+func TestNegBounds(t *testing.T) {
+	neg := func(a *ebpf.Assembler) { a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Neg64(r0), ebpf.Exit()) }
+	runWalkCases(t, []walkCase{
+		{name: "known from 6.18", prog: neg, typ: progs.TypeCgroupSKB,
+			opts: []Option{WithKernel(bpf.KernelVersion{Major: 6, Minor: 18})}},
+		{name: "unknown on 6.12", prog: neg, typ: progs.TypeCgroupSKB,
+			opts: []Option{WithKernel(bpf.KernelVersion{Major: 6, Minor: 12})},
+			want: "R0 has unknown scalar value should have been in [0, 1]", insn: 2, kind: KindReturn},
+	})
+}

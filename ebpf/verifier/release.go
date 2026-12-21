@@ -111,6 +111,10 @@ type release struct {
 	// unknown scalar.
 	endBounds bool
 
+	// negBounds: negation keeps what is known about the operand (Linux
+	// 6.18 on). Linux 6.12 yields an unknown scalar.
+	negBounds bool
+
 	// nullByReg: a register that holds zero works as the null operand of a
 	// null check, not only the immediate 0 (Linux 7.1 on).
 	nullByReg bool
@@ -134,6 +138,7 @@ func releaseFor(c *config) release {
 		rangeBranch: c.since(6, 6),
 		excludeEnds: c.since(6, 12),
 		endBounds:   c.since(6, 18),
+		negBounds:   c.since(6, 18),
 		nullByReg:   c.since(7, 1),
 		exactLoops:  c.since(6, 12),
 		anyFrame:    c.since(7, 1) && !c.since(7, 3),

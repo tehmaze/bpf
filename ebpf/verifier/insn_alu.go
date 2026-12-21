@@ -90,11 +90,14 @@ func (w *walker) alu(st *verifierState, in *ebpf.Instruction) error {
 			}
 			return errf(KindPointerArith, "R%d pointer arithmetic prohibited", d)
 		}
-		if op == ebpf.ALUNeg {
+		switch {
+		case op == ebpf.ALUNeg && w.c.rel.negBounds:
 			dst.Var = scalar.ALU(ebpf.ALUNeg, dst.Var, scalar.Const(0), is64)
-		} else if w.c.rel.endBounds {
+		case op == ebpf.ALUNeg:
+			dst.Var = scalar.Unknown()
+		case w.c.rel.endBounds:
 			dst.Var = scalar.End(dst.Var, int(in.Imm), x, is64)
-		} else {
+		default:
 			dst.Var = scalar.Unknown()
 		}
 		dst.ID, dst.Link, dst.Off = 0, linkEqual, 0

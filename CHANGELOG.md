@@ -161,6 +161,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `schema/tracingpolicy.v1.8.0.json`, `v1.7.1.json` and `v1.7.0.json`: JSON
   Schemas for TracingPolicy files, for editors and CI.
 - `support/tetragon`: checks policies against Tetragon v1.7.0 as well.
+- `support/tetragon`: rejects uprobes in a `TracingPolicyNamespaced` from
+  Tetragon v1.7.1 on; v1.7.0 still loads them, with a warning.
 - `bpf-tracing lint` flags a uprobe `Override` on kernels without uprobe
   register writes (Linux 6.18).
 - `kernel`: a `Feature` category for kernel behaviour that a release

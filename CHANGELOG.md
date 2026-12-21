@@ -117,6 +117,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   `skb_load_bytes_relative` and `xdp_store_bytes`.
 - `ebpf/verifier`: judges `bpf_skc_to_tcp_sock` and
   `bpf_skc_to_tcp_request_sock`, and `bpf_sk_release` of their result.
+- `ebpf/verifier`: judges the dynptr helpers: `bpf_dynptr_from_mem`, the ring
+  buffer dynptr helpers, and `bpf_dynptr_read`, `_write` and `_data`.
 - `ebpf/verifier`: judges programs that call `bpf_loop`, checking every
   callback iteration as Linux 6.6 and later do.
 - `ebpf/verifier`: judges `bpf_get_local_storage`, `bpf_spin_lock` and

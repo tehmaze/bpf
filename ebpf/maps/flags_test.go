@@ -64,6 +64,25 @@ func TestMapFlags(t *testing.T) {
 	}
 }
 
+// TestFieldsRefuseAccessFlags checks that a value with a field that only
+// helpers may change does not go with the program access flags, as on Linux
+// 6.6 to 7.3.
+func TestFieldsRefuseAccessFlags(t *testing.T) {
+	base := Spec{Type: TypeArray, KeySize: 4, ValueSize: 24, MaxEntries: 1}
+	lock, timer, kptr := base, base, base
+	lock.HasSpinLock = true
+	timer.HasTimer, timer.TimerOff = true, 8
+	kptr.Kptrs = []KptrField{{Offset: 8}}
+	for name, s := range map[string]Spec{"spin lock": lock, "timer": timer, "kptr": kptr} {
+		for flags, ok := range map[uint32]bool{0: true, flagRdonly: true, flagWronly: true, FlagRdonlyProg: false, FlagWronlyProg: false} {
+			s.Flags = flags
+			if _, err := New(s); (err == nil) != ok || !ok && !errors.Is(err, ErrInvalidSpec) {
+				t.Errorf("%s, flags %#x: %v, want it accepted: %v", name, flags, err, ok)
+			}
+		}
+	}
+}
+
 // TestInnerMapFlags checks that a map of maps refuses an inner map whose
 // flags differ from the template, also for the types whose flags have no
 // other effect here.

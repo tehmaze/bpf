@@ -79,5 +79,5 @@ func helperGetLocalStorage(c *Call) (uint64, error) {
 	default:
 		return 0, fmt.Errorf("%w: bpf_get_local_storage on a %v map", bpf.ErrInvalidProgram, mp.Type())
 	}
-	return c.MapValue(v)
+	return c.valueOf(mp, v)
 }

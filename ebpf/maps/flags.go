@@ -60,5 +60,10 @@ func checkAccessFlags(s Spec) string {
 			return "the type takes neither BPF_F_RDONLY_PROG nor BPF_F_WRONLY_PROG"
 		}
 	}
+	if s.Flags&(FlagRdonlyProg|FlagWronlyProg) != 0 && (s.HasSpinLock || s.HasTimer || len(s.Kptrs) > 0) {
+		// EACCES from Linux 6.6 on. Before, some combinations were taken:
+		// FlagWronlyProg with a lock or a timer, and either with a kptr.
+		return "a value with a spin lock, a timer or a kptr takes neither BPF_F_RDONLY_PROG nor BPF_F_WRONLY_PROG"
+	}
 	return ""
 }

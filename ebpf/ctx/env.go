@@ -81,6 +81,16 @@ type Env struct {
 	// [Socket] and [Env.FindSocket]. Empty means every lookup returns
 	// NULL.
 	Sockets []*Socket
+
+	// Tasks are the tasks other than [Env.Task] that helpers taking a task
+	// pointer can find, by [Task.Addr]: bpf_get_task_stack,
+	// bpf_find_vma and bpf_copy_from_user_task. See [Env.FindTask].
+	Tasks []*Task
+
+	// Paths maps the kernel address of a struct path to the string that
+	// bpf_d_path writes for it. [Env.SetPath] adds one. The file of a
+	// [VMA] needs no entry.
+	Paths map[uint64]string
 }
 
 // ErrSeqOverflow is the error that [Env.Seq] returns when the seq_file is
@@ -116,6 +126,20 @@ type Task struct {
 	// namespace; when both are zero the PID and TGID above are used.
 	NSDev, NSIno  uint64
 	NSPID, NSTGID uint32
+
+	// KernelStack and UserStack are the call stacks of this task that
+	// bpf_get_task_stack returns, innermost call first. For the current
+	// task, an empty stack falls back to the one in [Env].
+	KernelStack, UserStack []uint64
+
+	// User is the user address space of this task, read by
+	// bpf_copy_from_user_task. For the current task, nil falls back to
+	// [Env.User].
+	User *Memory
+
+	// VMAs is the memory map of the task, searched by bpf_find_vma. See
+	// [Kernel.AddVMA]. Empty means the task has no mm.
+	VMAs []*VMA
 }
 
 // ActionKind says what a recorded [Action] would do to the system.

@@ -88,6 +88,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `ebpf`: the packet helpers of Cilium's tc and XDP datapath (checksum
   replace, tunnel key, redirect, change tail and type, XDP load bytes and
   buffer length).
+- `ebpf`: iterator programs run on a `ctx.Iter` through `VM.RunIter`, with
+  `bpf_seq_printf` and the `bpf_sock_destroy` kfunc.
 - `ebpf`: the `bpf_timer` helpers; map values can hold a `struct bpf_timer`,
   and `WithTimers` with `Timers.Advance` fires due callbacks on the host's
   schedule.

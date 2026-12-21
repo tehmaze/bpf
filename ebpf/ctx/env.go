@@ -3,6 +3,7 @@ package ctx
 import (
 	"errors"
 	"io"
+	"net/netip"
 	"sync"
 )
 
@@ -118,9 +119,20 @@ type Env struct {
 	// Devices are the network devices that bpf_check_mtu knows by ifindex.
 	// Empty means a single loopback device, see [Device].
 	Devices []Device
+
+	// Routes are the routes that bpf_fib_lookup searches: a list that the
+	// host fills, matched by longest prefix, see [Route] and
+	// [Env.FindRoute]. There are no rules and no route cache. Empty
+	// means every lookup finds no route.
+	Routes []Route
+
+	// Neighbours are the entries of the neighbour table that
+	// bpf_fib_lookup resolves a next hop with, see [Neighbour]. A next hop
+	// without an entry gives BPF_FIB_LKUP_RET_NO_NEIGH.
+	Neighbours []Neighbour
 }
 
-// Device describes a network device for bpf_check_mtu.
+// Device describes a network device for bpf_check_mtu and bpf_fib_lookup.
 type Device struct {
 	// Ifindex is the interface index, above zero.
 	Ifindex uint32
@@ -132,6 +144,24 @@ type Device struct {
 	// HardHeaderLen is the length of the device's link layer header, 14
 	// for Ethernet.
 	HardHeaderLen uint32
+
+	// MAC is the device's link layer address, the source address that
+	// bpf_fib_lookup returns in smac. The default is all zero.
+	MAC [6]byte
+
+	// Forwarding says that IPv4 forwarding is on for the device
+	// (net.ipv4.conf.<dev>.forwarding). A bpf_fib_lookup without
+	// BPF_FIB_LOOKUP_OUTPUT on a device that has it off gives
+	// BPF_FIB_LKUP_RET_FWD_DISABLED. The default is off, as in the kernel.
+	Forwarding bool
+
+	// Forwarding6 is Forwarding for IPv6 (net.ipv6.conf.<dev>.forwarding).
+	Forwarding6 bool
+
+	// Addrs are the addresses of the device, with their prefix lengths.
+	// bpf_fib_lookup treats each as a local address, and
+	// BPF_FIB_LOOKUP_SRC picks the source address from them.
+	Addrs []netip.Prefix
 }
 
 // Loopback is the device that a run without [Env.Devices] has, as the

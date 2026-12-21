@@ -3,6 +3,7 @@ package ctx
 import (
 	"encoding/binary"
 	"fmt"
+	"net/netip"
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/progs"
@@ -139,14 +140,45 @@ func (s *SKB) ResizeTail(n int) {
 	s.buf = append(s.buf, make([]byte, end-len(s.buf))...)
 }
 
-// Redirect is the target a bpf_redirect call recorded.
+// RedirectKind says which helper recorded a [Redirect].
+type RedirectKind uint8
+
+// Kinds of redirect. The zero value is bpf_redirect.
+const (
+	// RedirectDevice is bpf_redirect: the packet goes to the device, and
+	// the program has set its link layer header.
+	RedirectDevice RedirectKind = iota
+
+	// RedirectNeigh is bpf_redirect_neigh: the packet goes to the device
+	// after the kernel has filled in the link layer header from the
+	// neighbour table, for the next hop in [Redirect.Nexthop] or, without
+	// one, the route of the packet.
+	RedirectNeigh
+
+	// RedirectPeer is bpf_redirect_peer: the packet goes to the ingress
+	// path of the peer of the device, a veth, skipping the backlog queue.
+	RedirectPeer
+)
+
+// Redirect is the target a bpf_redirect, bpf_redirect_neigh or
+// bpf_redirect_peer call recorded.
 type Redirect struct {
 	// Ifindex is the interface to send the packet to.
 	Ifindex uint32
 
 	// Flags are the flags of the call; BPF_F_INGRESS (1) sends the packet
-	// to the ingress path of the interface instead of its egress.
+	// to the ingress path of the interface instead of its egress. The other
+	// two helpers accept none.
 	Flags uint64
+
+	// Kind is the helper that made the redirect.
+	Kind RedirectKind
+
+	// NexthopFamily is the nh_family of the struct bpf_redir_neigh that a
+	// bpf_redirect_neigh call passed, 0 when it passed none. Nexthop is
+	// its address, valid when the family is AF_INET (2) or AF_INET6 (10).
+	NexthopFamily uint32
+	Nexthop       netip.Addr
 }
 
 // TunnelKey is the tunnel metadata of a packet, struct ip_tunnel_info as the

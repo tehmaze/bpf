@@ -59,6 +59,22 @@ const (
 	// PtrToFlowKeys points to the struct bpf_flow_keys a flow dissector
 	// fills, from __sk_buff.flow_keys.
 	PtrToFlowKeys
+
+	// PtrToSockCommon points to the part of a socket that every kind of
+	// socket has, read as struct bpf_sock; PtrToSockCommonOrNull before
+	// its null check, as __sk_buff.sk loads it.
+	PtrToSockCommon
+	PtrToSockCommonOrNull
+
+	// PtrToSocket points to a full socket, read as struct bpf_sock;
+	// PtrToSocketOrNull before its null check.
+	PtrToSocket
+	PtrToSocketOrNull
+
+	// PtrToTCPSock points to a TCP socket, read as struct bpf_tcp_sock;
+	// PtrToTCPSockOrNull before its null check.
+	PtrToTCPSock
+	PtrToTCPSockOrNull
 )
 
 // HelperTable looks up helper prototypes by helper ID.

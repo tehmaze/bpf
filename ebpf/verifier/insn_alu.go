@@ -60,7 +60,8 @@ func typeName(r *regState) string {
 // isOrNull reports whether t is a pointer that may still be null.
 func isOrNull(t ValueType) bool {
 	switch t {
-	case PtrToMapValueOrNull, PtrToMemOrNull, PtrToBTFIDOrNull:
+	case PtrToMapValueOrNull, PtrToMemOrNull, PtrToBTFIDOrNull,
+		PtrToSockCommonOrNull, PtrToSocketOrNull, PtrToTCPSockOrNull:
 		return true
 	}
 	return false
@@ -301,9 +302,10 @@ func ptrOpError(d int, op ebpf.ALUOp, ptr *regState) error {
 // ptrTypeError rejects the pointer types that allow no arithmetic.
 func ptrTypeError(d int, ptr *regState) error {
 	switch ptr.Type {
-	case PtrToMapValueOrNull, PtrToMemOrNull, PtrToBTFIDOrNull:
+	case PtrToMapValueOrNull, PtrToMemOrNull, PtrToBTFIDOrNull,
+		PtrToSockCommonOrNull, PtrToSocketOrNull, PtrToTCPSockOrNull:
 		return errf(KindPointerArith, "R%d pointer arithmetic on %s prohibited, null-check it first", d, typeName(ptr))
-	case ConstPtrToMap, PtrToPacketEnd, PtrToFunc:
+	case ConstPtrToMap, PtrToPacketEnd, PtrToFunc, PtrToSockCommon, PtrToSocket, PtrToTCPSock:
 		return errf(KindPointerArith, "R%d pointer arithmetic on %s prohibited", d, typeName(ptr))
 	}
 	return nil

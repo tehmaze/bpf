@@ -304,6 +304,13 @@ func (w *walker) memAccess(st *verifierState, regno, insnOff, size int, write bo
 		if write && !w.c.privileged && val.isPtr() {
 			return regState{}, errf(KindPointerArith, "R%d leaks addr into flow keys", regno)
 		}
+	case PtrToSockCommon, PtrToSocket, PtrToTCPSock:
+		if signed {
+			return regState{}, notImpl("sign-extending load through %s", typeName(r))
+		}
+		if err := w.checkSock(regno, r, insnOff, size, write); err != nil {
+			return regState{}, err
+		}
 	case PtrToBTFID:
 		return regState{}, notImpl("access through a BTF pointer")
 	case ConstPtrToMap:
@@ -348,7 +355,11 @@ func (w *walker) ctxAccess(st *verifierState, regno int, r *regState, insnOff, s
 		// A sign-extending load cannot yield a pointer.
 		return regState{}, errf(KindContext, "invalid bpf_context access off=%d size=%d", insnOff, size)
 	}
-	return newPtr(a.Type, 0), nil
+	p := newPtr(a.Type, 0)
+	if isOrNull(a.Type) {
+		p.ID = w.newID()
+	}
+	return p, nil
 }
 
 // stackWindow works out which stack bytes an access can touch: the lowest

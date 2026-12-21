@@ -399,14 +399,14 @@ var walkCases = []walkCase{
 	{name: "socket filter packet pointer", prog: func(a *ebpf.Assembler) {
 		a.Emit(ebpf.LdxW(r2, r1, 76), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
 	}, want: "invalid bpf_context access off=76 size=4", insn: 0, kind: KindContext},
-	// A context field the verifier cannot model yet. The layout is given
-	// explicitly, so the case does not depend on which program types the
-	// default context tables cover.
+	// A context field of a kind the verifier does not know. The layout is
+	// given explicitly, so the case does not depend on which program types
+	// the default context tables cover.
 	{name: "unmodelled context field", prog: func(a *ebpf.Assembler) {
 		a.Emit(ebpf.LdxDW(r2, r1, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
 	}, opts: []Option{WithContext(&ctx.Layout{
 		Type: progs.TypeSocketFilter, Struct: "test", Size: 8,
-		Fields: []ctx.Field{{Name: "sk", Off: 0, Size: 8, Kind: ctx.KindSocketOrNull, Read: true, Narrow: 1 << 3}},
+		Fields: []ctx.Field{{Name: "future", Off: 0, Size: 8, Kind: ctx.FieldKind(250), Read: true, Narrow: 1 << 3}},
 	})}, want: "not implemented"},
 	{name: "unsupported program type", typ: progs.TypeSockOps, prog: exit0, want: "not implemented"},
 

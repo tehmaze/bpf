@@ -54,6 +54,8 @@ func (r layoutRules) Access(off, size int, write bool) (ctxAccess, bool) {
 		a.Type = PtrToTPBuffer
 	case ctx.KindFlowKeys:
 		a.Type = PtrToFlowKeys
+	case ctx.KindSocketOrNull:
+		a.Type = PtrToSockCommonOrNull
 	case ctx.KindScalar:
 	default:
 		a.Unsupported = true

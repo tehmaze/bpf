@@ -1,0 +1,218 @@
+package verifier
+
+import "github.com/tehmaze/bpf/ebpf/maps"
+
+// Offsets and sizes in struct bpf_sock and struct bpf_tcp_sock, from the
+// UAPI header.
+const (
+	sockBoundDevIf     = 0
+	sockFamily         = 4
+	sockType           = 8
+	sockProtocol       = 12
+	sockMark           = 16
+	sockPriority       = 20
+	sockSrcIP4         = 24
+	sockSrcIP6         = 28
+	sockSrcPort        = 44
+	sockDstPort        = 48
+	sockDstIP4         = 52
+	sockDstIP6         = 56
+	sockState          = 72
+	sockRxQueueMapping = 76
+	sockSize           = 80
+
+	tcpSockBytesReceived = 80
+	tcpSockBytesAcked    = 88
+	tcpSockDsackDups     = 96
+	tcpSockSize          = 112
+)
+
+// sockAccess is what the verifier makes of a load through a socket pointer.
+type sockAccess uint8
+
+const (
+	sockRefuse sockAccess = iota
+	sockAllow
+	sockUnknown
+)
+
+// checkSock checks a load or store through a pointer to a socket. Such
+// pointers allow no arithmetic, so the offset is the instruction's. Rules
+// that the oracle runs do not pin down are left unjudged rather than
+// guessed.
+func (w *walker) checkSock(regno int, r *regState, insnOff, size int, write bool) error {
+	name := typeName(r)
+	off := int(r.Off) + insnOff
+	if c, ok := r.Var.IsConst(); !ok || c != 0 {
+		return notImpl("access through %s at a variable offset", name)
+	}
+	a := sockRefuse
+	switch {
+	case write:
+		// Socket fields are read-only.
+	case r.Type == PtrToTCPSock:
+		a = w.tcpSockAccess(off, size)
+	case r.Type == PtrToSockCommon:
+		a = w.sockCommonAccess(off, size)
+	default:
+		a = w.sockFieldAccess(off, size)
+	}
+	switch a {
+	case sockUnknown:
+		return notImpl("load of %d bytes at offset %d of %s", size, off, name)
+	case sockRefuse:
+		return errf(KindContext, "R%d invalid %s access off=%d size=%d", regno, name, off, size)
+	}
+	return nil
+}
+
+// sockFieldAccess judges a load from struct bpf_sock through a pointer to
+// a full socket.
+func (w *walker) sockFieldAccess(off, size int) sockAccess {
+	end := sockSize
+	if !w.c.since(5, 10) {
+		// rx_queue_mapping is newer.
+		end = sockRxQueueMapping
+	}
+	switch {
+	case off < 0 || off+size > end:
+		return sockRefuse
+	case size != 1 && size != 2 && size != 4 && size != 8:
+		return sockRefuse
+	case off%size != 0:
+		return sockRefuse
+	case off >= sockDstPort && off < sockDstIP4:
+		// dst_port is a 16-bit field followed by two bytes of padding.
+		// A load of the field or of either byte works, and so does a
+		// 4-byte load of the whole word, kept for older programs.
+		switch {
+		case off == sockDstPort && size <= 4:
+			return sockAllow
+		case off == sockDstPort+1 && size == 1:
+			return sockAllow
+		}
+		return sockRefuse
+	case size == 8:
+		return sockRefuse
+	case size == 4:
+		return sockAllow
+	}
+	// Narrow loads of the 32-bit fields: the oracle runs show them for
+	// type, protocol, state and rx_queue_mapping only.
+	switch {
+	case off&^3 == sockType, off&^3 == sockProtocol, off&^3 == sockState, off&^3 == sockRxQueueMapping:
+		return sockAllow
+	case off >= sockDstIP6 && off < sockState:
+		return sockAllow
+	}
+	return sockUnknown
+}
+
+// sockCommonAccess judges a load from struct bpf_sock through a pointer to
+// the common part of a socket, which lacks the fields of a full socket.
+func (w *walker) sockCommonAccess(off, size int) sockAccess {
+	switch {
+	case off < sockFamily:
+		return sockUnknown
+	case off < sockSrcIP4:
+		if off < sockFamily+4 {
+			return w.sockFieldAccess(off, size)
+		}
+		// type, protocol, mark and priority need a full socket.
+		return sockRefuse
+	case off >= sockRxQueueMapping && off < sockSize && !w.c.since(5, 10):
+		return sockRefuse
+	}
+	return w.sockFieldAccess(off, size)
+}
+
+// tcpSockAccess judges a load from struct bpf_tcp_sock. The 64-bit
+// counters take 8-byte loads, every other field 4-byte ones.
+func (w *walker) tcpSockAccess(off, size int) sockAccess {
+	switch {
+	case off < 0 || off+size > tcpSockSize || size <= 0 || off%size != 0:
+		return sockRefuse
+	case size == 8 && off != tcpSockBytesReceived && off != tcpSockBytesAcked:
+		return sockRefuse
+	case off >= tcpSockDsackDups && !w.c.since(5, 10):
+		// The fields from dsack_dups on are newer.
+		return sockUnknown
+	case off == tcpSockBytesReceived || off == tcpSockBytesAcked:
+		if size == 8 {
+			return sockAllow
+		}
+		return sockUnknown
+	case off > tcpSockBytesReceived && off < tcpSockBytesAcked+8:
+		return sockUnknown
+	case size == 4:
+		return sockAllow
+	}
+	return sockUnknown
+}
+
+// sockMapValue reports whether r may stand for the value of map m, which
+// it can when m holds sockets and r points to one: Linux 5.10 to 7.2 take
+// a socket for the value of a socket map update. Linux 7.3 refuses such
+// updates from most program types, which is not modelled.
+func (w *walker) sockMapValue(m *MapSpec, r *regState) bool {
+	if m == nil || (m.Type != maps.TypeSockMap && m.Type != maps.TypeSockHash) {
+		return false
+	}
+	switch r.Type {
+	case PtrToSockCommon, PtrToSocket, PtrToTCPSock:
+		return w.c.since(5, 10) && !w.c.since(7, 3)
+	}
+	return false
+}
+
+// Helpers that take or give socket pointers.
+const (
+	helperSkRelease       = 86
+	helperSkFullsock      = 95
+	helperTCPSock         = 96
+	helperGetListenerSock = 98
+)
+
+// sockHelper runs the helpers of socket pointers that hand out no
+// references: bpf_sk_fullsock, bpf_tcp_sock and bpf_get_listener_sock. It
+// also refuses bpf_sk_release of such a pointer, which holds no reference.
+// The bool reports whether the call was one of these.
+func (w *walker) sockHelper(st *verifierState, id int32) (bool, error) {
+	var ret ValueType
+	switch id {
+	case helperSkFullsock, helperGetListenerSock:
+		ret = PtrToSocketOrNull
+	case helperTCPSock:
+		ret = PtrToTCPSockOrNull
+	case helperSkRelease:
+		if err := st.checkRegRead(1); err != nil {
+			return true, err
+		}
+		switch st.cur().Regs[1].Type {
+		case PtrToSockCommon, PtrToSocket, PtrToTCPSock:
+			return true, errf(KindHelper, "R1 must be referenced when passed to release function")
+		}
+		return false, nil
+	default:
+		return false, nil
+	}
+	if err := st.checkRegRead(1); err != nil {
+		return true, err
+	}
+	f := st.cur()
+	r := &f.Regs[1]
+	switch r.Type {
+	case PtrToSockCommon, PtrToSocket, PtrToTCPSock:
+	case PtrToBTFID, PtrToBTFIDOrNull:
+		return true, notImpl("socket helper %s on a BTF pointer", helperLabel(id))
+	default:
+		return true, typeMismatch(1, r, "sock_common")
+	}
+	for i := 1; i <= 5; i++ {
+		f.Regs[i] = notInit()
+	}
+	p := newPtr(ret, 0)
+	p.ID = w.newID()
+	f.Regs[0] = p
+	return true, nil
+}

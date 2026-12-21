@@ -50,6 +50,12 @@ func (s *verifierState) resolveNull(id uint32, isNull bool) {
 			r.Type = PtrToMem
 		case PtrToBTFIDOrNull:
 			r.Type = PtrToBTFID
+		case PtrToSockCommonOrNull:
+			r.Type = PtrToSockCommon
+		case PtrToSocketOrNull:
+			r.Type = PtrToSocket
+		case PtrToTCPSockOrNull:
+			r.Type = PtrToTCPSock
 		}
 		return true
 	})
@@ -294,7 +300,10 @@ func nonNullPeer(a, b *regState) (uint32, bool) {
 	switch {
 	case a.Type == PtrToMapValueOrNull && b.Type == PtrToMapValue:
 		return a.ID, sameMap(a.Map, b.Map)
-	case a.Type == PtrToMemOrNull && b.Type == PtrToMem:
+	case a.Type == PtrToMemOrNull && b.Type == PtrToMem,
+		a.Type == PtrToSockCommonOrNull && b.Type == PtrToSockCommon,
+		a.Type == PtrToSocketOrNull && b.Type == PtrToSocket,
+		a.Type == PtrToTCPSockOrNull && b.Type == PtrToTCPSock:
 		return a.ID, true
 	}
 	return 0, false

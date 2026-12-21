@@ -157,6 +157,13 @@ var ptrNames = map[ValueType]string{
 	PtrToFunc:           "func",
 	PtrToTPBuffer:       "tp_buffer",
 	PtrToFlowKeys:       "flow_keys",
+
+	PtrToSockCommon:       "sock_common",
+	PtrToSockCommonOrNull: "sock_common_or_null",
+	PtrToSocket:           "sock",
+	PtrToSocketOrNull:     "sock_or_null",
+	PtrToTCPSock:          "tcp_sock",
+	PtrToTCPSockOrNull:    "tcp_sock_or_null",
 }
 
 func varOffString(r regState) string {
@@ -388,6 +395,8 @@ func regCovers(old, cur *regState, ids map[uint32]uint32) bool {
 		return old.BTFID == cur.BTFID
 	case PtrToBTFIDOrNull:
 		return old.BTFID == cur.BTFID && idCovers(old.ID, cur.ID, ids)
+	case PtrToSockCommonOrNull, PtrToSocketOrNull, PtrToTCPSockOrNull:
+		return idCovers(old.ID, cur.ID, ids)
 	}
 	return true
 }

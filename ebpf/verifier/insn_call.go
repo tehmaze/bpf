@@ -104,6 +104,9 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 	if name, named := ebpf.HelperName(id); named && !w.c.helperAllowed(w.p.Type, name) {
 		return errf(KindHelper, "program of this type cannot use helper %s", helperLabel(id))
 	}
+	if done, err := w.sockHelper(st, id); done {
+		return err
+	}
 	proto, ok := w.c.helper(id)
 	if !ok {
 		if _, named := ebpf.HelperName(id); named {
@@ -161,6 +164,9 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 			}
 			if a == ebpf.ArgPtrToMapKey {
 				key = *r
+			}
+			if a == ebpf.ArgPtrToMapValue && w.sockMapValue(m, r) {
+				continue
 			}
 			size := 0
 			if m != nil {

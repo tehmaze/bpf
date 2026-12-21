@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/tehmaze/bpf"
+
 	"github.com/tehmaze/bpf/ebpf/btf"
 	"github.com/tehmaze/bpf/ebpf/progs"
 )
@@ -70,7 +72,7 @@ func NewTracing(args []uint64, ret uint64, hasRet bool) *Tracing {
 	if hasRet {
 		t.ret = ret
 	}
-	t.layout = tracingLayout(len(args), hasRet, nil)
+	t.layout = tracingLayout(len(args), hasRet, nil, false)
 	return t
 }
 
@@ -117,10 +119,27 @@ func (t *Tracing) Load(off, size uint32) (Value, error) {
 	return Value{Kind: KindScalar, V: v}, nil
 }
 
-// Store refuses every write: tracing programs cannot store to their
-// context. The error wraps [ErrAccess].
+// Store writes the low size bytes of v into the slot at off, for a context
+// whose layout lets the program store (an lsm context built by
+// [NewTracingFunc]); every other context refuses with an error wrapping
+// [ErrAccess]. The interpreter checks the access with the layout first.
 func (t *Tracing) Store(off, size uint32, v uint64) error {
-	return fmt.Errorf("%w: tracing context is read-only (%d bytes at %d)", ErrAccess, size, off)
+	f, ok := t.layout.FieldAt(off)
+	if !ok || !f.Write || (size != 1 && size != 2 && size != 4 && size != 8) || off%size != 0 {
+		return fmt.Errorf("%w: tracing context is read-only here (%d bytes at %d)", ErrAccess, size, off)
+	}
+	slot := &t.ret
+	if i := int(off / 8); i < len(t.args) {
+		slot = &t.args[i]
+	}
+	if size == 8 {
+		*slot = v
+		return nil
+	}
+	shift := off % 8 * 8
+	mask := uint64(1)<<(size*8) - 1
+	*slot = *slot&^(mask<<shift) | v&mask<<shift
+	return nil
 }
 
 // frameSize is the part of a trampoline frame that [Tracing.ReadFrame]
@@ -162,20 +181,65 @@ func (t *Tracing) ReadFrame(dst []byte, off uint32) bool {
 // Packet returns nil, false: a tracing program has no packet.
 func (t *Tracing) Packet() ([]byte, bool) { return nil, false }
 
-// narrowScalar is the load widths of a scalar slot of a trampoline context:
-// 1, 2 and 4 bytes, besides the whole slot. The kernel's btf_ctx_access takes
-// a load of any size at an offset that is a multiple of the size when the
-// argument is an integer or an enum, and refuses everything but an 8-byte
-// load of a pointer. This is the documented behaviour; the oracle cells
-// "fentry", "fexit" and "lsm" of TestOracleCtxAccess check it per kernel
-// release, and the layout is unverified until they have run.
+// slotKind is what a slot of a trampoline context holds, as far as the
+// verifier's rules for the slot differ.
+type slotKind uint8
+
+const (
+	// slotOther is a slot that the layout gives no narrow access: a struct
+	// passed by value, or a slot past the prototype.
+	slotOther slotKind = iota
+
+	// slotScalar is an integer or an enum.
+	slotScalar
+
+	// slotPointer is a pointer.
+	slotPointer
+
+	// slotPointerWide is a pointer to an integer wider than a byte, such
+	// as the loff_t * of vfs_read. Kernels before 6.1 refuse every access
+	// to such a slot.
+	slotPointerWide
+)
+
+// The releases that change what a trampoline context takes, from the oracle
+// runs on 5.10, 5.15, 6.1, 6.6, 6.12, 6.18, 6.19 and 7.0 to 7.3. The
+// releases between those tested ones are not known: each constant is the
+// first tested release that behaves differently from the one before it.
+var (
+	// tracingPointerWideV61 is the first release that loads a pointer to an
+	// integer wider than a byte (5.10 and 5.15 refuse it).
+	tracingPointerWideV61 = bpf.KernelVersion{Major: 6, Minor: 1}
+
+	// tracingPointerNarrowEnd is the first release that refuses narrow
+	// loads of a pointer slot (5.10 to 6.1 take them at the start of the
+	// slot).
+	tracingPointerNarrowEnd = bpf.KernelVersion{Major: 6, Minor: 6}
+
+	// lsmStoreEnd is the first release that closes the first window in
+	// which an lsm program stores to its arguments and return value slot
+	// (5.10 and 5.15 take stores, 6.1 to 6.18 refuse them).
+	lsmStoreEnd = bpf.KernelVersion{Major: 6, Minor: 1}
+
+	// lsmStoreAgain and lsmStoreAgainEnd are the second window: 6.19, 7.0,
+	// 7.1 and 7.2 take stores again, 7.3 refuses them.
+	lsmStoreAgain    = bpf.KernelVersion{Major: 6, Minor: 19}
+	lsmStoreAgainEnd = bpf.KernelVersion{Major: 7, Minor: 3}
+)
+
+// narrowScalar is the load widths of a typed slot of a trampoline context:
+// 1, 2 and 4 bytes, besides the whole slot. The oracle runs on the kernels
+// from 5.10 to 7.3 show that the verifier takes them at the start of the
+// slot only, never at +4 of an 8-byte slot, for integer and enum slots on
+// all of them and for pointer slots up to 6.1.
 const narrowScalar = 1<<1 | 1<<2 | 1<<4
 
 // tracingLayout returns the layout of nargs argument slots and, with hasRet,
-// a return value slot after them. scalar, when not nil, says per slot whether
-// the slot holds an integer or an enum, which takes narrow loads; the slots
-// past its end do not.
-func tracingLayout(nargs int, hasRet bool, scalar []bool) *Layout {
+// a return value slot after them. slots, when not nil, says what each slot
+// holds; the slots past its end and those of kind [slotOther] take no narrow
+// loads. With lsm the slots also take stores in the releases where lsm
+// programs may write their context.
+func tracingLayout(nargs int, hasRet bool, slots []slotKind, lsm bool) *Layout {
 	n := nargs
 	if hasRet {
 		n++
@@ -187,40 +251,58 @@ func tracingLayout(nargs int, hasRet bool, scalar []bool) *Layout {
 			name = "ret"
 		}
 		f := Field{Name: name, Off: uint32(i) * 8, Size: 8, Kind: KindScalar, Read: true}
-		if i < len(scalar) && scalar[i] {
-			f.Narrow = narrowScalar
+		if i < len(slots) && slots[i] != slotOther {
+			f.Narrow, f.Low = narrowScalar, true
+			switch slots[i] {
+			case slotPointer:
+				f.NarrowUntil = tracingPointerNarrowEnd
+			case slotPointerWide:
+				f.NarrowUntil = tracingPointerNarrowEnd
+				f.Since = tracingPointerWideV61
+			}
+		}
+		if lsm {
+			f.Write, f.NarrowStore = true, true
+			f.WriteUntil = lsmStoreEnd
+			f.WriteAgain, f.WriteAgainUntil = lsmStoreAgain, lsmStoreAgainEnd
 		}
 		l.Fields = append(l.Fields, f)
 	}
 	return l
 }
 
-// slotScalars returns, for each argument slot of proto and then the return
-// value slot, whether the slot holds an integer (any width up to 8 bytes) or
-// an enum. A struct passed by value, a pointer and anything else is not.
-func slotScalars(spec *btf.Spec, proto *btf.Type) []bool {
-	isScalar := func(id uint32) bool {
+// slotKinds returns, for each argument slot of proto and then the return
+// value slot, what the slot holds.
+func slotKinds(spec *btf.Spec, proto *btf.Type) []slotKind {
+	kind := func(id uint32) slotKind {
 		t := spec.Strip(id)
 		if t == nil {
-			return false
+			return slotOther
 		}
 		switch t.Kind {
 		case btf.KindInt:
-			return t.Size <= 8
+			if t.Size <= 8 {
+				return slotScalar
+			}
 		case btf.KindEnum, btf.KindEnum64:
-			return true
+			return slotScalar
+		case btf.KindPtr:
+			if e := spec.Strip(t.Ref); e != nil && e.Kind == btf.KindInt && e.Size > 1 {
+				return slotPointerWide
+			}
+			return slotPointer
 		}
-		return false
+		return slotOther
 	}
-	var out []bool
+	var out []slotKind
 	for _, p := range proto.Params {
 		pt := spec.Strip(p.Type)
-		out = append(out, isScalar(p.Type))
+		out = append(out, kind(p.Type))
 		if pt != nil && (pt.Kind == btf.KindStruct || pt.Kind == btf.KindUnion) && pt.Size > 8 {
-			out = append(out, false)
+			out = append(out, slotOther)
 		}
 	}
-	return append(out, isScalar(proto.Ref))
+	return append(out, kind(proto.Ref))
 }
 
 // Errors returned by [NewTracingFunc].
@@ -315,7 +397,7 @@ func NewTracingFunc(spec *btf.Spec, at progs.AttachType, fn string, args ...uint
 		hasRet = false
 	}
 	t := NewTracing(args, 0, hasRet)
-	t.layout = tracingLayout(len(args), hasRet, slotScalars(spec, proto))
+	t.layout = tracingLayout(len(args), hasRet, slotKinds(spec, proto), at == progs.AttachLSMMAC)
 	return t, nil
 }
 

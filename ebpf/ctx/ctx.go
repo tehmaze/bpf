@@ -97,6 +97,17 @@ type Field struct {
 	// Since.
 	NarrowSince bpf.KernelVersion
 
+	// NarrowUntil is the first release that refuses the narrow loads of
+	// Narrow again, when an older one took them. Zero means they stay
+	// allowed. A zero release in a query means the newest one, which
+	// refuses them.
+	NarrowUntil bpf.KernelVersion
+
+	// NarrowStore says that a store follows the rules of a narrow load
+	// (Narrow, Low, NarrowSince, NarrowUntil) instead of having to cover
+	// the whole field.
+	NarrowStore bool
+
 	// Low limits the narrow loads to the start of the field: the load must
 	// begin at Off. The 4-byte scalars of struct bpf_sock (family, state and
 	// the like) take narrow loads only there, never at +1 to +3.
@@ -133,6 +144,16 @@ type Field struct {
 	// to the field again, after a window that opened at WriteSince. Zero
 	// means the window never closes.
 	WriteUntil bpf.KernelVersion
+
+	// WriteAgain is the first release of a second window in which the
+	// program type can store to the field, after WriteUntil closed the
+	// first. Zero means there is no second window.
+	WriteAgain bpf.KernelVersion
+
+	// WriteAgainUntil is the first release that closes the second window.
+	// Zero means it never closes. A zero release in a query means the
+	// newest one, which is then outside the window.
+	WriteAgainUntil bpf.KernelVersion
 }
 
 // Layout is the context of one program type: the struct the program's r1
@@ -223,7 +244,7 @@ func (l *Layout) Access(off, size uint32, write bool, v bpf.KernelVersion) (Fiel
 				return Field{}, l.refuse(off, size, write, "stores to "+f.Name+" take 4 or 8 bytes")
 			}
 			f.Size = size
-		case size != f.Size:
+		case size != f.Size && !(f.NarrowStore && narrowOK(f, off, size, v)):
 			return Field{}, l.refuse(off, size, write, "stores to "+f.Name+" take all "+fmt.Sprint(f.Size)+" bytes")
 		}
 		return f, nil
@@ -235,9 +256,7 @@ func (l *Layout) Access(off, size uint32, write bool, v bpf.KernelVersion) (Fiel
 	case f.Span, size == f.Size:
 	case wide:
 		f.Size = 8
-	case f.Narrow&(1<<size) != 0 && (!f.Low || off == f.Off) &&
-		(f.NarrowLen == 0 || off+size <= f.Off+f.NarrowLen) &&
-		(v.IsZero() || f.NarrowSince.IsZero() || v.Compare(f.NarrowSince) >= 0):
+	case narrowOK(f, off, size, v):
 		if f.Wide {
 			f.Size = 4
 		}
@@ -293,12 +312,30 @@ func (l *Layout) accessDirect(off, size uint32, write bool, v bpf.KernelVersion)
 	return f, nil
 }
 
+// narrowOK reports whether f takes a narrow access of size bytes at off at
+// release v.
+func narrowOK(f Field, off, size uint32, v bpf.KernelVersion) bool {
+	return f.Narrow&(1<<size) != 0 && (!f.Low || off == f.Off) &&
+		(f.NarrowLen == 0 || off+size <= f.Off+f.NarrowLen) &&
+		(v.IsZero() || f.NarrowSince.IsZero() || v.Compare(f.NarrowSince) >= 0) &&
+		(f.NarrowUntil.IsZero() || (!v.IsZero() && v.Compare(f.NarrowUntil) < 0))
+}
+
 // checkWrite checks that f takes a store at release v.
 func (l *Layout) checkWrite(off, size uint32, f Field, v bpf.KernelVersion) error {
 	if !f.Write {
 		return l.refuse(off, size, true, f.Name+" is read-only")
 	}
 	if v.IsZero() {
+		if !f.WriteAgainUntil.IsZero() {
+			return l.refuse(off, size, true, "stores to "+f.Name+" stop at kernel "+f.WriteAgainUntil.String())
+		}
+		return nil
+	}
+	if !f.WriteAgain.IsZero() && v.Compare(f.WriteAgain) >= 0 {
+		if !f.WriteAgainUntil.IsZero() && v.Compare(f.WriteAgainUntil) >= 0 {
+			return l.refuse(off, size, true, "stores to "+f.Name+" stop at kernel "+f.WriteAgainUntil.String())
+		}
 		return nil
 	}
 	since := f.WriteSince

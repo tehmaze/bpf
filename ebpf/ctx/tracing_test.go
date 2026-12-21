@@ -263,30 +263,35 @@ func TestTracingReadFrame(t *testing.T) {
 }
 
 // TestTracingNarrowLoad checks the narrow loads of a context built from a
-// prototype: an integer argument takes loads of 1, 2 and 4 bytes at the
-// offsets that are a multiple of the size, a pointer argument takes only the
-// 8-byte load.
+// prototype, as the oracle runs show them: an integer slot takes loads of
+// 1, 2 and 4 bytes at the start of the slot and nowhere else; a pointer slot
+// takes them up to Linux 6.1.
 func TestTracingNarrowLoad(t *testing.T) {
 	spec := trampolineSpec(t)
 	const slot = 0x1122334455667788
+	v61 := bpf.KernelVersion{Major: 6, Minor: 1}
+	v66 := bpf.KernelVersion{Major: 6, Minor: 6}
 	tests := []struct {
 		name      string
 		at        progs.AttachType
 		fn        string
+		v         bpf.KernelVersion
 		off, size uint32
 		want      uint64
 		refused   bool
 	}{
-		{"int arg, 4 bytes at 0", progs.AttachTraceFentry, "bpf_fentry_test1", 0, 4, 0x55667788, false},
-		{"int arg, 4 bytes at 4", progs.AttachTraceFentry, "bpf_fentry_test1", 4, 4, 0x11223344, false},
-		{"int arg, 2 bytes at 6", progs.AttachTraceFentry, "bpf_fentry_test1", 6, 2, 0x1122, false},
-		{"int arg, 1 byte at 1", progs.AttachTraceFentry, "bpf_fentry_test1", 1, 1, 0x77, false},
-		{"int arg, 8 bytes at 4 is misaligned", progs.AttachTraceFentry, "bpf_fentry_test1", 4, 8, 0, true},
-		{"int arg, 4 bytes at 2 is misaligned", progs.AttachTraceFentry, "bpf_fentry_test1", 2, 4, 0, true},
-		{"pointer arg, 4 bytes at 0", progs.AttachLSMMAC, "file_open", 0, 4, 0, true},
-		{"pointer arg, 1 byte at 4", progs.AttachLSMMAC, "file_open", 4, 1, 0, true},
-		{"pointer arg, 8 bytes", progs.AttachLSMMAC, "file_open", 0, 8, slot, false},
-		{"int return slot, 4 bytes at 12", progs.AttachTraceFexit, "bpf_fentry_test1", 12, 4, 0x11223344, false},
+		{"int arg, 4 bytes at 0", progs.AttachTraceFentry, "bpf_fentry_test1", v66, 0, 4, 0x55667788, false},
+		{"int arg, 2 bytes at 0", progs.AttachTraceFentry, "bpf_fentry_test1", v66, 0, 2, 0x7788, false},
+		{"int arg, 1 byte at 0", progs.AttachTraceFentry, "bpf_fentry_test1", v66, 0, 1, 0x88, false},
+		{"int arg, 4 bytes at 4", progs.AttachTraceFentry, "bpf_fentry_test1", v66, 4, 4, 0, true},
+		{"int arg, 1 byte at 1", progs.AttachTraceFentry, "bpf_fentry_test1", v66, 1, 1, 0, true},
+		{"int arg, 8 bytes at 4", progs.AttachTraceFentry, "bpf_fentry_test1", v66, 4, 8, 0, true},
+		{"pointer arg, 4 bytes at 0 on 6.1", progs.AttachLSMMAC, "file_open", v61, 0, 4, 0x55667788, false},
+		{"pointer arg, 4 bytes at 0 on 6.6", progs.AttachLSMMAC, "file_open", v66, 0, 4, 0, true},
+		{"pointer arg, 4 bytes at 0 on the newest", progs.AttachLSMMAC, "file_open", bpf.KernelVersion{}, 0, 4, 0, true},
+		{"pointer arg, 4 bytes at 4 on 6.1", progs.AttachLSMMAC, "file_open", v61, 4, 4, 0, true},
+		{"pointer arg, 8 bytes", progs.AttachLSMMAC, "file_open", v66, 0, 8, slot, false},
+		{"int return slot, 4 bytes at 8", progs.AttachTraceFexit, "bpf_fentry_test1", v66, 8, 4, 0x55667788, false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -297,7 +302,7 @@ func TestTracingNarrowLoad(t *testing.T) {
 			if tc.off >= 8 {
 				c.SetRet(slot)
 			}
-			_, err = c.Layout().Access(tc.off, tc.size, false, bpf.KernelVersion{})
+			_, err = c.Layout().Access(tc.off, tc.size, false, tc.v)
 			if tc.refused {
 				if !errors.Is(err, ErrAccess) {
 					t.Fatalf("Access = %v, want ErrAccess", err)
@@ -313,7 +318,52 @@ func TestTracingNarrowLoad(t *testing.T) {
 		})
 	}
 	untyped := NewTracing([]uint64{slot}, 0, false)
-	if _, err := untyped.Layout().Access(0, 4, false, bpf.KernelVersion{}); !errors.Is(err, ErrAccess) {
+	if _, err := untyped.Layout().Access(0, 4, false, v61); !errors.Is(err, ErrAccess) {
 		t.Errorf("a context without types takes a narrow load: %v", err)
 	}
+}
+
+// TestTracingLSMStore checks the windows in which an lsm context takes
+// stores, and that a store changes the slot.
+func TestTracingLSMStore(t *testing.T) {
+	spec := trampolineSpec(t)
+	c, err := NewTracingFunc(spec, progs.AttachLSMMAC, "file_open", 0x1122334455667788)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		v    bpf.KernelVersion
+		want bool
+	}{
+		{bpf.KernelVersion{Major: 5, Minor: 10}, true},
+		{bpf.KernelVersion{Major: 6, Minor: 1}, false},
+		{bpf.KernelVersion{Major: 6, Minor: 18}, false},
+		{bpf.KernelVersion{Major: 6, Minor: 19}, true},
+		{bpf.KernelVersion{Major: 7, Minor: 2}, true},
+		{bpf.KernelVersion{Major: 7, Minor: 3}, false},
+		{bpf.KernelVersion{}, false},
+	} {
+		_, err := c.Layout().Access(8, 4, true, tc.v)
+		if (err == nil) != tc.want {
+			t.Errorf("store of 4 bytes into ret on %v: %v, want accepted %v", tc.v, err, tc.want)
+		}
+	}
+	if err := c.Store(8, 2, 0xbeef1234); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := c.Load(8, 8); v.V != 0x1234 {
+		t.Errorf("ret after the store = %#x", v.V)
+	}
+	if _, err := mustTracingFentry(t, spec).Layout().Access(0, 8, true, bpf.KernelVersion{Major: 5, Minor: 10}); !errors.Is(err, ErrAccess) {
+		t.Errorf("fentry takes a store: %v", err)
+	}
+}
+
+func mustTracingFentry(t *testing.T, spec *btf.Spec) *Tracing {
+	t.Helper()
+	c, err := NewTracingFunc(spec, progs.AttachTraceFentry, "bpf_fentry_test1", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
 }

@@ -226,13 +226,16 @@ var sockOpsTCPWords = [...]string{
 // skSKBLayout is the __sk_buff of a BPF_PROG_TYPE_SK_SKB program, the
 // stream parser and the stream verdict programs of a socket map. It reads
 // the fields that every packet program reads, the packet pointers and the
-// control buffer, and writes priority and tc_index, as the kernel lets it on
-// every release from 4.19 to 7.3. Every field but the packet pointers
-// takes loads of one, two and four bytes, and the control buffer loads of
-// eight bytes at 8-byte boundaries too. It leaves out mark, which the kernel
-// refuses sk_skb programs on every release from 4.19 to 7.3, the socket
-// addresses and ports, the sk field and the fields that tc and cgroup
-// programs have.
+// control buffer, the socket fields napi_id, family, remote_ip4, local_ip4,
+// remote_ip6, local_ip6, remote_port and local_port, and gso_segs (from
+// Linux 5.4) and gso_size (from 5.10). It writes priority and tc_index, as
+// the kernel lets it on every release from 4.19 to 7.3. Every field but the
+// packet pointers and the addresses takes loads of one, two and four bytes;
+// the addresses take loads of four bytes (the words of the IPv6 ones), and
+// the control buffer loads of eight bytes at 8-byte boundaries too. It
+// leaves out mark, which the kernel refuses sk_skb programs on every release
+// from 4.19 to 7.3, the sk pointer at offset 168, and the fields that tc and
+// cgroup programs have.
 var skSKBLayout = newSKSKBLayout()
 
 func newSKSKBLayout() *Layout {
@@ -262,6 +265,18 @@ func newSKSKBLayout() *Layout {
 		}
 		l.Fields = append(l.Fields, field)
 	}
+	l.Fields = append(l.Fields,
+		Field{Name: "napi_id", Off: skbNapiID, Size: 4, Read: true, Narrow: narrow12},
+		Field{Name: "family", Off: skbFamily, Size: 4, Read: true, Narrow: narrow12},
+		Field{Name: "remote_ip4", Off: skbRemoteIP4, Size: 4, Read: true},
+		Field{Name: "local_ip4", Off: skbLocalIP4, Size: 4, Read: true},
+		Field{Name: "remote_ip6", Off: skbRemoteIP6, Size: 16, Read: true, Narrow: narrowWord},
+		Field{Name: "local_ip6", Off: skbLocalIP6, Size: 16, Read: true, Narrow: narrowWord},
+		Field{Name: "remote_port", Off: skbRemotePort, Size: 4, Read: true, Narrow: narrow12},
+		Field{Name: "local_port", Off: skbLocalPort, Size: 4, Read: true, Narrow: narrow12},
+		Field{Name: "gso_segs", Off: skbGSOSegs, Size: 4, Read: true, Narrow: narrow12, Since: sockV54},
+		Field{Name: "gso_size", Off: skbGSOSize, Size: 4, Read: true, Narrow: narrow12, Since: sockV510},
+	)
 	return l
 }
 

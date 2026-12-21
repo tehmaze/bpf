@@ -164,7 +164,30 @@ func TestSockSKSKB(t *testing.T) {
 			ebpf.LdxW(r0, r1, 44), ebpf.LdxW(r0, r1, 48), ebpf.LdxW(r0, r1, 52), ebpf.LdxW(r0, r1, 56), ebpf.Exit()})},
 		{name: "sk_skb reads len and hash", typ: sk, insns: concat([]ebpf.Instruction{ebpf.LdxW(r2, r1, 0), ebpf.LdxW(r2, r1, 68)}, ctrl())},
 		{name: "sk_skb stores cb", typ: sk, insns: stx(48), want: "invalid bpf_context access off=48 size=4"},
-		{name: "sk_skb reads the family", typ: sk, insns: ldx(4, 88), want: "invalid bpf_context access off=88 size=4"},
+		{name: "sk_skb reads the family", typ: sk, kernel: "4.19", insns: ldx(4, 88)},
+		{name: "sk_skb reads napi_id", typ: sk, kernel: "4.19", insns: ldx(4, 84)},
+		{name: "sk_skb reads the family byte", typ: sk, kernel: "7.3", insns: ldx(1, 91)},
+		{name: "sk_skb reads the napi_id half", typ: sk, kernel: "6.1", insns: ldx(2, 86)},
+		{name: "sk_skb reads remote_ip4", typ: sk, kernel: "4.19", insns: ldx(4, 92)},
+		{name: "sk_skb reads local_ip4", typ: sk, kernel: "7.3", insns: ldx(4, 96)},
+		{name: "sk_skb reads an ip6 word", typ: sk, kernel: "5.4", insns: ldx(4, 128)},
+		{name: "sk_skb reads remote_port", typ: sk, kernel: "4.19", insns: ldx(4, 132)},
+		{name: "sk_skb reads local_port half", typ: sk, kernel: "4.19", insns: ldx(2, 138)},
+		{name: "sk_skb reads local_port byte", typ: sk, kernel: "7.3", insns: ldx(1, 139)},
+		{name: "sk_skb reads a byte of remote_ip4", typ: sk, kernel: "7.3", insns: ldx(1, 92), want: "invalid bpf_context access off=92 size=1"},
+		{name: "sk_skb reads a half of local_ip4", typ: sk, kernel: "7.3", insns: ldx(2, 96), want: "invalid bpf_context access off=96 size=2"},
+		{name: "sk_skb reads a half of an ip6 word", typ: sk, kernel: "7.3", insns: ldx(2, 100), want: "invalid bpf_context access off=100 size=2"},
+		{name: "sk_skb reads a double of an ip6 address", typ: sk, kernel: "7.3", insns: ldx(8, 104), want: "invalid bpf_context access off=104 size=8"},
+		{name: "sk_skb reads a double of the ports", typ: sk, kernel: "7.3", insns: ldx(8, 132), want: "invalid bpf_context access off=132 size=8"},
+		{name: "sk_skb reads gso_segs on 5.4", typ: sk, kernel: "5.4", insns: ldx(4, 164)},
+		{name: "sk_skb reads a gso_segs byte on 6.1", typ: sk, kernel: "6.1", insns: ldx(1, 166)},
+		{name: "sk_skb reads gso_segs on 4.19", typ: sk, kernel: "4.19", insns: ldx(4, 164), want: "invalid bpf_context access off=164 size=4"},
+		{name: "sk_skb reads gso_size on 5.10", typ: sk, kernel: "5.10", insns: ldx(4, 176)},
+		{name: "sk_skb reads a gso_size half on 7.3", typ: sk, kernel: "7.3", insns: ldx(2, 178)},
+		{name: "sk_skb reads gso_size on 5.4", typ: sk, kernel: "5.4", insns: ldx(4, 176), want: "invalid bpf_context access off=176 size=4"},
+		{name: "sk_skb reads the sk pointer", typ: sk, kernel: "7.3", insns: ldx(8, 168), want: "invalid bpf_context access off=168 size=8"},
+		{name: "sk_skb stores the family", typ: sk, kernel: "7.3", insns: stx(88), want: "invalid bpf_context access off=88 size=4"},
+		{name: "sk_skb stores gso_size", typ: sk, kernel: "7.3", insns: stx(176), want: "invalid bpf_context access off=176 size=4"},
 		{name: "sk_skb reads tc_classid", typ: sk, insns: ldx(4, 72), want: "invalid bpf_context access off=72 size=4"},
 		{name: "sk_skb reads data_meta", typ: sk, insns: ldx(4, 140), want: "invalid bpf_context access off=140 size=4"},
 		{name: "sk_skb narrow load", typ: sk, insns: ldx(2, 28)},
@@ -503,6 +526,20 @@ func TestSockSKSKBRuns(t *testing.T) {
 		}
 	}
 	insns = append(insns, ebpf.LdxDW(r2, r1, 48), ebpf.LdxDW(r2, r1, 56))
+	// The socket fields, from napi_id to local_port (offsets 84 to 139):
+	// every word, the bytes and halves of the 8-byte stretch at 84 and of
+	// the ports, then gso_segs and gso_size, whole and narrow.
+	for off := int16(84); off < 140; off += 4 {
+		insns = append(insns, ebpf.LdxW(r2, r1, off))
+	}
+	for _, off := range []int16{84, 85, 86, 87, 88, 89, 90, 91, 132, 133, 134, 135, 136, 137, 138, 139, 164, 165, 166, 167, 176, 177, 178, 179} {
+		insns = append(insns, ebpf.LdxB(r2, r1, off))
+		if off%2 == 0 {
+			insns = append(insns, ebpf.LdxH(r2, r1, off))
+		}
+	}
+	insns = append(insns, ebpf.LdxW(r2, r1, 164), ebpf.LdxW(r2, r1, 176))
+	insns = append(insns, ebpf.Mov64Imm(r2, 5), ebpf.StxW(r1, r2, 32), ebpf.StxW(r1, r2, 44))
 	insns = append(insns,
 		ebpf.LdxW(r2, r1, 68), ebpf.LdxW(r2, r1, 76), ebpf.LdxW(r3, r1, 80), ebpf.Mov64Reg(r4, r2), ebpf.Add64Imm(r4, 1),
 		ebpf.JgtReg(r4, r3, 1), ebpf.LdxB(r5, r2, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
@@ -520,6 +557,62 @@ func TestSockSKSKBRuns(t *testing.T) {
 	}
 	if _, err := vm.RunContext(ctx.NewSKB(progs.TypeSKSKB, frame), nil); err != nil {
 		t.Fatalf("run: %v", err)
+	}
+}
+
+// TestSockSKSKBSocketFields records what ctx.SKB answers for the socket
+// fields that sk_skb programs read. The verifier accepts the loads, and the
+// context returns the value that its SKB field holds: zero for a field that
+// the host did not set, which for the addresses, the ports, napi_id and the
+// gso fields is every field of a new context, and the family of the frame's
+// EtherType (2 for IPv4) from Linux 5.10. These are not the values of a
+// socket, so a program that decides on them runs on zeros.
+func TestSockSKSKBSocketFields(t *testing.T) {
+	frame := make([]byte, 64)
+	frame[12], frame[13] = 0x08, 0x00
+	fields := []struct {
+		name string
+		off  int16
+		size int
+		set  func(*ctx.SKB)
+		want uint64 // after set
+		zero uint64 // in a new context
+	}{
+		{"napi_id", 84, 4, func(s *ctx.SKB) { s.NapiID = 7 }, 7, 0},
+		{"family", 88, 4, func(s *ctx.SKB) { s.Family = 10 }, 10, 2},
+		{"remote_ip4", 92, 4, func(s *ctx.SKB) { s.RemoteIP4 = 0x0a0b0c0d }, 0x0a0b0c0d, 0},
+		{"local_ip4", 96, 4, func(s *ctx.SKB) { s.LocalIP4 = 0x01020304 }, 0x01020304, 0},
+		{"remote_ip6[0]", 100, 4, func(s *ctx.SKB) { s.RemoteIP6[0] = 1 }, 1, 0},
+		{"remote_ip6[3]", 112, 4, func(s *ctx.SKB) { s.RemoteIP6[3] = 4 }, 4, 0},
+		{"local_ip6[0]", 116, 4, func(s *ctx.SKB) { s.LocalIP6[0] = 5 }, 5, 0},
+		{"local_ip6[3]", 128, 4, func(s *ctx.SKB) { s.LocalIP6[3] = 8 }, 8, 0},
+		{"remote_port", 132, 4, func(s *ctx.SKB) { s.RemotePort = 0x5000 }, 0x5000, 0},
+		{"local_port", 136, 4, func(s *ctx.SKB) { s.LocalPort = 443 }, 443, 0},
+		{"local_port high byte", 137, 1, func(s *ctx.SKB) { s.LocalPort = 0x0100 }, 1, 0},
+		{"gso_segs", 164, 4, func(s *ctx.SKB) { s.GSOSegs = 3 }, 3, 0},
+		{"gso_size", 176, 4, func(s *ctx.SKB) { s.GSOSize = 1448 }, 1448, 0},
+	}
+	for _, f := range fields {
+		t.Run(f.name, func(t *testing.T) {
+			load := map[int]func(ebpf.Register, ebpf.Register, int16) ebpf.Instruction{1: ebpf.LdxB, 4: ebpf.LdxW}[f.size]
+			insns := []ebpf.Instruction{load(r0, r1, f.off), ebpf.Exit()}
+			vm, err := ebpf.New(insns, ebpf.WithProgramType(progs.TypeSKSKB))
+			if err != nil {
+				t.Fatal(err)
+			}
+			s := ctx.NewSKB(progs.TypeSKSKB, frame)
+			got, err := vm.RunContext(s, nil)
+			if err != nil {
+				t.Fatalf("run: %v", err)
+			}
+			if got != f.zero {
+				t.Errorf("a new context gives %d, want %d", got, f.zero)
+			}
+			f.set(s)
+			if got, err = vm.RunContext(s, nil); err != nil || got != f.want {
+				t.Errorf("after the host set it: %d, %v, want %d", got, err, f.want)
+			}
+		})
 	}
 }
 

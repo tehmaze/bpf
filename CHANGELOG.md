@@ -74,6 +74,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   `BPF_F_LOCK`; `LookupElem` gives user space a copy with the lock cleared.
 - `ebpf/ctx`: XDP, skb, kprobe, tracepoint, raw tracepoint, perf event and
   fentry/fexit contexts, and kernel memory modelled from BTF.
+- `ebpf/ctx`: `NewTracingFunc` builds an fentry, fexit, fmod_ret or LSM
+  context from the BTF prototype of the attached function, with its return
+  value.
 - `ebpf`: kfuncs by name, ksyms and externs, and helpers for tracing, task
   storage, stack traces and IMA; `HelperSet.Lookup` and `KfuncSet.Lookup`.
 - `ebpf`: socket lookup helpers over a socket table in `ctx.Env.Sockets`, the

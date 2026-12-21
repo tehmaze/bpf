@@ -9,8 +9,8 @@ name: ci
 #                        ├─▶ test-32bit
 #                        ├─▶ coverage
 #                        ├─▶ schema
-#                        ├─▶ modsize
-#                        ├─▶ harness (the test harness module: build, vet, lint, test, vuln)
+#                        ├─▶ harness (the test harness module: build, vet, lint, test, vuln;
+#                        │   a test fails on test data in the module download)
 #                        ├─▶ loadcheck-host
 #                        ├─▶ builtin-tests (only when a builtin changed)
 #                        └─▶ docs (only when the site or its examples changed)
@@ -67,7 +67,7 @@ jobs:
     # Build, vet and test with the Go of go.mod's "go" line, the oldest version
     # a user of the module may have, instead of the newer "toolchain" line
     # that the other jobs switch to. GOTOOLCHAIN=local keeps the go command
-    # from switching. The tools and the schema test are modules of their own
+    # from switching. The harness and the schema test are modules of their own
     # that need the newer toolchain, so this job leaves them out.
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
@@ -169,18 +169,6 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: make schema-test
-
-  modsize:
-    # The module zip must not grow back: test data lives in nested modules.
-    needs: build
-    if: github.event_name != 'schedule'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-      - run: make modsize
 
   harness:
     # The test harness module (internal/harness): loadcheck, the VM runner,
@@ -348,7 +336,7 @@ jobs:
   ci-ok:
     # One status to require in branch protection. Runs even when something
     # failed, and fails unless every job it needs succeeded.
-    needs: [build, go-minimum, cross, lint, vuln, test, test-32bit, coverage, schema, modsize, harness, loadcheck-host, builtin-tests, docs]
+    needs: [build, go-minimum, cross, lint, vuln, test, test-32bit, coverage, schema, harness, loadcheck-host, builtin-tests, docs]
     if: always() && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:

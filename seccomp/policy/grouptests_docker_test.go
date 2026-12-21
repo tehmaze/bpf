@@ -79,8 +79,10 @@ func scallBinary(t testing.TB) string {
 
 		scallPath = filepath.Join(dir, "scall")
 
-		cmd := exec.Command("go", "build", "-o", scallPath, "./testdata/scall")
-		cmd.Env = append(os.Environ(), "CGO_ENABLED=0", "GOOS=linux", "GOARCH="+arch)
+		// scall has a module of its own (testdata/go.mod).
+		cmd := exec.Command("go", "build", "-o", scallPath, ".")
+		cmd.Dir = filepath.Join("testdata", "scall")
+		cmd.Env = append(os.Environ(), "CGO_ENABLED=0", "GOOS=linux", "GOARCH="+arch, "GOWORK=off")
 
 		if out, err := cmd.CombinedOutput(); err != nil {
 			scallErr = fmt.Errorf("building scall: %w\n%s", err, out)

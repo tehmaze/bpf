@@ -10,15 +10,15 @@ export GOWORK := off
 COVER_FLOOR ?= 90.0
 FUZZTIME    ?= 30s
 
-.PHONY: ci docs-version release-check dist deps deps-check build vet lint test cover cover-check test-32bit cross vuln fuzz fixtures bench schema-test modsize grouptests \
+.PHONY: ci docs-version release-check dist deps deps-check build vet lint test cover cover-check test-32bit cross vuln fuzz fixtures bench schema-test grouptests \
 	docs docs-serve
 
-ci: build vet deps-check lint test cover-check test-32bit cross vuln schema-test modsize
+ci: build vet deps-check lint test cover-check test-32bit cross vuln schema-test
 
 deps:
 	go version # switches to go.mod's toolchain line first, if needed
 	go mod download
-	cd tools && go mod download
+	cd internal/harness && go mod download
 	cd seccomp/policy/schematest && go mod download
 
 # deps-check keeps the low-level packages free of the heavier ones: seccomp
@@ -95,13 +95,6 @@ coverage.out:
 schema-test:
 	cd seccomp/policy/schematest && go test $(TESTFLAGS) -shuffle=on ./...
 
-# modsize builds the module zip the proxy would serve for HEAD and fails when
-# it is larger than MODSIZE_MAX megabytes. Test data lives in nested modules
-# (directories with a go.mod file), which the zip leaves out.
-MODSIZE_MAX ?= 3
-modsize:
-	go run -C tools ./cmd/modsize -max $(MODSIZE_MAX) $(MODSIZE_FLAGS) ..
-
 # The real-command tests of the built-in groups and baselines: containers and
 # systemd containers with ordinary seccomp profiles (see
 # seccomp/policy/testdata/grouptests.yaml). They need Docker and the network
@@ -127,7 +120,7 @@ cross:
 	GOOS=darwin GOARCH=arm64 go test -c -o build/cross-darwin/ ./...
 
 vuln:
-	cd tools && go tool govulncheck -C .. ./...
+	cd internal/harness && go tool govulncheck -C $(CURDIR) ./...
 
 # Run every fuzz target in the module for FUZZTIME each.
 fuzz:
@@ -147,7 +140,7 @@ fixtures:
 
 bench:
 	go test -run='^$$' -bench=. -benchmem -count=6 ./... | tee bench.txt
-	cd tools && go tool benchstat ../testdata/bench/baseline.txt ../bench.txt
+	cd internal/harness && go tool benchstat $(CURDIR)/testdata/bench/baseline.txt $(CURDIR)/bench.txt
 
 # --- Documentation site -----------------------------------------------------
 #

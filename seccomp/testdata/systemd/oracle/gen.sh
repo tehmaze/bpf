@@ -67,8 +67,8 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 # The helper is static, so it runs in every distro image.
-(cd "$root" && CGO_ENABLED=0 GOOS=linux GOARCH=$goarch go build -o "$tmp/oraclectl" ./seccomp/testdata/systemd/oracle/oraclectl)
-(cd "$root" && go run ./seccomp/testdata/systemd/oracle/oraclectl sleeper "$machine" "$tmp/sleeper")
+(cd "$root/seccomp/testdata/systemd/oracle/oraclectl" && GOWORK=off CGO_ENABLED=0 GOOS=linux GOARCH=$goarch go build -o "$tmp/oraclectl" .)
+(cd "$root/seccomp/testdata/systemd/oracle/oraclectl" && GOWORK=off go run . sleeper "$machine" "$tmp/sleeper")
 
 want=("$@")
 

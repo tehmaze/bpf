@@ -31,9 +31,9 @@ The fixtures live in directories with their own `go.mod` file, so Go leaves
 them out of the module that users download. In a checkout of this repository
 a missing fixture fails its test. In a module download, where the fixtures
 were never present, the packages that read them skip their tests
-(`internal/testenv`). `make modsize` builds the module zip and fails when it
-grows past a limit, which catches test data that ends up back in the
-download.
+(`internal/testenv`). A test in the harness module fails on any file under a
+`testdata` directory that would end up in the download, so a new fixture
+directory needs a `go.mod` of its own.
 
 ### Provenance
 

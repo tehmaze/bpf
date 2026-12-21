@@ -49,7 +49,6 @@ jobs:
           cache: true
           cache-dependency-path: |
             go.sum
-            tools/go.sum
             internal/harness/go.sum
       - name: Download modules
         run: |
@@ -239,7 +238,6 @@ jobs:
           cache: true
           cache-dependency-path: |
             go.sum
-            tools/go.sum
       - name: Download modules
         run: make deps
       - run: make grouptests

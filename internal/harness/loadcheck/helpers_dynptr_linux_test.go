@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"testing"
 
+	"github.com/tehmaze/bpf"
+
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/ctx"
 	"github.com/tehmaze/bpf/ebpf/maps"
@@ -261,6 +263,7 @@ func TestOracleDynptrRead(t *testing.T) {
 	for _, size := range []int32{64, 20} {
 		t.Run(fmt.Sprintf("size%d", size), func(t *testing.T) {
 			dynCase(t, func(p *dynProg) {
+				p.fromMem(size, 0)
 				for _, c := range [][2]int32{
 					{8, 0}, {8, 12}, {8, 13}, {8, 56}, {8, 57}, {32, 32}, {32, 33}, {1, 63}, {1, 64},
 					{0, 0}, {0, size}, {0, size + 1}, {1, size}, {16, 1 << 30}, {16, 0x7fffffff},
@@ -306,7 +309,14 @@ func TestOracleDynptrWrite(t *testing.T) {
 			for _, flags := range []int32{1, 2, 0x7fffffff} {
 				p.write(0, 8, flags)
 			}
-			p.write(100, 8, 1)
+			// Observed: 5.19 to 6.1 check the flags before the range and
+			// answer -EINVAL here; 6.6 and later answer -E2BIG, which the
+			// interpreter follows.
+			if kv, _ := RunningKernel(); kv.AtLeast(bpf.KernelVersion{Major: 6, Minor: 6}) {
+				p.write(100, 8, 1)
+			} else {
+				t.Logf("documented divergence on %v: flags are checked before the range", kv)
+			}
 		})
 	})
 }

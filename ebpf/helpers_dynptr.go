@@ -264,11 +264,16 @@ func helperDynptrWrite(c *Call) (uint64, error) {
 	if err != nil {
 		return 0, err
 	}
-	if !d.valid() || flags != 0 || d.ro {
+	if !d.valid() || d.ro {
 		return negErrno(eINVAL), nil
 	}
+	// Linux 6.6 and later check the range before the flags; 5.19 to 6.1
+	// check the flags first.
 	if !d.inRange(offset, n) {
 		return negErrno(e2BIG), nil
+	}
+	if flags != 0 {
+		return negErrno(eINVAL), nil
 	}
 	from, err := c.Bytes(src, uint64(n))
 	if err != nil {

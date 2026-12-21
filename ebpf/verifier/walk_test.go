@@ -633,40 +633,44 @@ func TestWalk(t *testing.T) { runWalkCases(t, walkCases) }
 // runWalkCases verifies each case and checks the verdict it wants.
 func runWalkCases(t *testing.T, cases []walkCase) {
 	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			res, err := Verify(c.program(t), c.opts...)
-			if c.want == "" {
-				if err != nil {
-					t.Fatalf("rejected: %v", err)
-				}
-				if res.Processed == 0 {
-					t.Error("no instruction processed")
-				}
-				return
-			}
-			if err == nil {
-				t.Fatalf("accepted, want %q", c.want)
-			}
-			if c.want == "not implemented" {
-				if !errors.Is(err, ErrNotImplemented) {
-					t.Fatalf("got %v, want ErrNotImplemented", err)
-				}
-				return
-			}
-			var e *Error
-			if !errors.As(err, &e) {
-				t.Fatalf("error %v is not an *Error", err)
-			}
-			if !strings.Contains(e.Msg, c.want) {
-				t.Errorf("message %q does not contain %q", e.Msg, c.want)
-			}
-			if e.Insn != c.insn {
-				t.Errorf("insn %d, want %d (%v)", e.Insn, c.insn, e)
-			}
-			if e.Kind != c.kind {
-				t.Errorf("kind %v, want %v (%v)", e.Kind, c.kind, e)
-			}
-		})
+		t.Run(c.name, func(t *testing.T) { checkWalk(t, c, c.program(t)) })
+	}
+}
+
+// checkWalk verifies p and checks the verdict that c wants.
+func checkWalk(t *testing.T, c walkCase, p *Program) {
+	t.Helper()
+	res, err := Verify(p, c.opts...)
+	if c.want == "" {
+		if err != nil {
+			t.Fatalf("rejected: %v", err)
+		}
+		if res.Processed == 0 {
+			t.Error("no instruction processed")
+		}
+		return
+	}
+	if err == nil {
+		t.Fatalf("accepted, want %q", c.want)
+	}
+	if c.want == "not implemented" {
+		if !errors.Is(err, ErrNotImplemented) {
+			t.Fatalf("got %v, want ErrNotImplemented", err)
+		}
+		return
+	}
+	var e *Error
+	if !errors.As(err, &e) {
+		t.Fatalf("error %v is not an *Error", err)
+	}
+	if !strings.Contains(e.Msg, c.want) {
+		t.Errorf("message %q does not contain %q", e.Msg, c.want)
+	}
+	if e.Insn != c.insn {
+		t.Errorf("insn %d, want %d (%v)", e.Insn, c.insn, e)
+	}
+	if e.Kind != c.kind {
+		t.Errorf("kind %v, want %v (%v)", e.Kind, c.kind, e)
 	}
 }
 

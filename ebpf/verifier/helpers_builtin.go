@@ -213,6 +213,9 @@ func (c *config) helperAllowed(t progs.Type, name string) bool {
 // mapAllowed reports whether the helper may be given a map of type t, as the
 // kernel's map and helper compatibility check decides it.
 func mapAllowed(helper string, t maps.Type) bool {
+	if isCgroupStorage(t) {
+		return false
+	}
 	switch helper {
 	case "tail_call":
 		return t == maps.TypeProgArray

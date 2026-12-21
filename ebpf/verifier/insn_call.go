@@ -121,6 +121,9 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 	if id == helperLoop {
 		return w.loopHelper(st)
 	}
+	if id == helperGetLocalStorage {
+		return w.localStorageHelper(st)
+	}
 	proto, ok := w.c.helper(id)
 	if !ok {
 		if _, named := ebpf.HelperName(id); named {

@@ -127,6 +127,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `ebpf/verifier`: packet pointers go stale after a call of a global function
   that changes packet data, or after a tail call from a subprogram, on every
   release.
+- `ebpf/verifier`: judges LD_ABS and LD_IND in subprograms, following the path
+  where a failed load returns 0 to the caller.
 - `ebpf/verifier`: judges programs that call `bpf_loop`, checking every
   callback iteration as Linux 6.6 and later do.
 - `ebpf/verifier`: judges `bpf_get_local_storage`, `bpf_spin_lock` and

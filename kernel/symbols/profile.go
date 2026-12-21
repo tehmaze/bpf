@@ -169,7 +169,7 @@ func WriteProfile(w io.Writer, p *Profile) error {
 func ReadProfile(r io.Reader) (*Profile, error) {
 	zr, err := gzip.NewReader(r)
 	if err != nil {
-		return nil, fmt.Errorf("tetragonkern: profile: %w", err)
+		return nil, fmt.Errorf("symbols: profile: %w", err)
 	}
 
 	defer func() { _ = zr.Close() }()
@@ -180,16 +180,16 @@ func ReadProfile(r io.Reader) (*Profile, error) {
 	dec.DisallowUnknownFields()
 
 	if err := dec.Decode(&p); err != nil {
-		return nil, fmt.Errorf("tetragonkern: profile: %w", err)
+		return nil, fmt.Errorf("symbols: profile: %w", err)
 	}
 
 	if _, err := io.Copy(io.Discard, zr); err != nil {
-		return nil, fmt.Errorf("tetragonkern: profile: %w", err)
+		return nil, fmt.Errorf("symbols: profile: %w", err)
 	}
 
 	p = *p.normalize()
 	if p.Format != FormatVersion {
-		return nil, fmt.Errorf("tetragonkern: profile: %w (got %d, want %d)", ErrFormat, p.Format, FormatVersion)
+		return nil, fmt.Errorf("symbols: profile: %w (got %d, want %d)", ErrFormat, p.Format, FormatVersion)
 	}
 
 	return &p, nil

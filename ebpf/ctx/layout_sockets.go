@@ -65,17 +65,18 @@ const (
 // the packet that a reuseport group is to receive. data and data_end bound
 // the packet, which the program may read. sk is the socket that the packet
 // was addressed to, never NULL. Every field is read-only and takes whole
-// loads only. Bytes 36 to 39 are padding. migrating_sk, which follows sk, is
-// left out.
+// loads, except that len, ip_protocol and bind_inany also take loads of one
+// and two bytes and eth_protocol of two. Bytes 36 to 39 are padding.
+// migrating_sk, which follows sk, is left out.
 var reuseportLayout = &Layout{
 	Type: progs.TypeSKReuseport, Struct: "sk_reuseport_md", Size: reuseportStructSize,
 	Fields: []Field{
 		{Name: "data", Off: reuseportData, Size: 8, Kind: KindPacket, Read: true},
 		{Name: "data_end", Off: reuseportDataEnd, Size: 8, Kind: KindPacketEnd, Read: true},
-		{Name: "len", Off: reuseportLen, Size: 4, Read: true},
-		{Name: "eth_protocol", Off: reuseportEthProtocol, Size: 4, Read: true},
-		{Name: "ip_protocol", Off: reuseportIPProtocol, Size: 4, Read: true},
-		{Name: "bind_inany", Off: reuseportBindInany, Size: 4, Read: true},
+		{Name: "len", Off: reuseportLen, Size: 4, Read: true, Narrow: narrow12},
+		{Name: "eth_protocol", Off: reuseportEthProtocol, Size: 4, Read: true, Narrow: 1 << 2},
+		{Name: "ip_protocol", Off: reuseportIPProtocol, Size: 4, Read: true, Narrow: narrow12},
+		{Name: "bind_inany", Off: reuseportBindInany, Size: 4, Read: true, Narrow: narrow12},
 		{Name: "hash", Off: reuseportHash, Size: 4, Read: true},
 		{Name: "sk", Off: reuseportSk, Size: 8, Kind: KindSocket, Read: true, Since: sockV515},
 	},
@@ -99,20 +100,21 @@ const (
 // connection attempt that the program may steer to a socket. sk is the
 // socket that an earlier program chose, or NULL. remote_port is a 16-bit
 // value in a 4-byte slot, which a program may load as the two halves of the
-// slot too. Every field is read-only. The ingress_ifindex that newer
-// releases have after local_port is left out.
+// slot too. Every field is read-only and, but for sk, takes loads of one and
+// two bytes as well as whole ones; the addresses of IPv6 also take words.
+// The ingress_ifindex that newer releases have after local_port is left out.
 var lookupLayout = &Layout{
 	Type: progs.TypeSKLookup, Struct: "bpf_sk_lookup", Size: lookupStructSize,
 	Fields: []Field{
 		{Name: "sk", Off: lookupSk, Size: 8, Kind: KindFullSocketOrNull, Read: true},
-		{Name: "family", Off: lookupFamily, Size: 4, Read: true},
-		{Name: "protocol", Off: lookupProtocol, Size: 4, Read: true},
-		{Name: "remote_ip4", Off: lookupRemoteIP4, Size: 4, Read: true},
-		{Name: "remote_ip6", Off: lookupRemoteIP6, Size: 16, Read: true, Narrow: narrowWord},
-		{Name: "remote_port", Off: lookupRemotePort, Size: 4, Read: true, Narrow: 1 << 2},
-		{Name: "local_ip4", Off: lookupLocalIP4, Size: 4, Read: true},
-		{Name: "local_ip6", Off: lookupLocalIP6, Size: 16, Read: true, Narrow: narrowWord},
-		{Name: "local_port", Off: lookupLocalPort, Size: 4, Read: true},
+		{Name: "family", Off: lookupFamily, Size: 4, Read: true, Narrow: narrow12},
+		{Name: "protocol", Off: lookupProtocol, Size: 4, Read: true, Narrow: narrow12},
+		{Name: "remote_ip4", Off: lookupRemoteIP4, Size: 4, Read: true, Narrow: narrow12},
+		{Name: "remote_ip6", Off: lookupRemoteIP6, Size: 16, Read: true, Narrow: narrow12 | narrowWord},
+		{Name: "remote_port", Off: lookupRemotePort, Size: 4, Read: true, Narrow: narrow12},
+		{Name: "local_ip4", Off: lookupLocalIP4, Size: 4, Read: true, Narrow: narrow12},
+		{Name: "local_ip6", Off: lookupLocalIP6, Size: 16, Read: true, Narrow: narrow12 | narrowWord},
+		{Name: "local_port", Off: lookupLocalPort, Size: 4, Read: true, Narrow: narrow12},
 	},
 }
 
@@ -187,11 +189,13 @@ var sockOpsTCPWords = [...]string{
 // skSKBLayout is the __sk_buff of a BPF_PROG_TYPE_SK_SKB program, the
 // stream parser and the stream verdict programs of a socket map. It reads
 // the fields that every packet program reads, the packet pointers and the
-// control buffer, whole and word by word, and writes priority and tc_index,
-// as the kernel lets it on every release from 4.19 to 7.3. It leaves
-// out mark, which the kernel refuses sk_skb programs on every release from
-// 4.19 to 7.3, the socket addresses and ports, the sk field and the fields
-// that tc and cgroup programs have.
+// control buffer, and writes priority and tc_index, as the kernel lets it on
+// every release from 4.19 to 7.3. Every field but the packet pointers
+// takes loads of one, two and four bytes, and the control buffer loads of
+// eight bytes at 8-byte boundaries too. It leaves out mark, which the kernel
+// refuses sk_skb programs on every release from 4.19 to 7.3, the socket
+// addresses and ports, the sk field and the fields that tc and cgroup
+// programs have.
 var skSKBLayout = newSKSKBLayout()
 
 func newSKSKBLayout() *Layout {
@@ -207,13 +211,19 @@ func newSKSKBLayout() *Layout {
 		{"vlan_proto", skbVlanProto, KindScalar}, {"priority", skbPriority, KindScalar},
 		{"ingress_ifindex", skbIngressIfindex, KindScalar}, {"ifindex", skbIfindex, KindScalar},
 		{"tc_index", skbTCIndex, KindScalar},
-		{"cb[0]", skbCB, KindScalar}, {"cb[1]", skbCB + 4, KindScalar}, {"cb[2]", skbCB + 8, KindScalar},
-		{"cb[3]", skbCB + 12, KindScalar}, {"cb[4]", skbCB + 16, KindScalar},
+		{"cb", skbCB, KindScalar},
 		{"hash", skbHash, KindScalar},
 		{"data", skbData, KindPacket}, {"data_end", skbDataEnd, KindPacketEnd},
 	} {
-		write := f.off == skbPriority || f.off == skbTCIndex
-		l.Fields = append(l.Fields, Field{Name: f.name, Off: f.off, Size: 4, Kind: f.kind, Read: true, Write: write})
+		field := Field{Name: f.name, Off: f.off, Size: 4, Kind: f.kind, Read: true,
+			Write: f.off == skbPriority || f.off == skbTCIndex}
+		if f.kind == KindScalar {
+			field.Narrow = narrow12
+		}
+		if f.name == "cb" {
+			field.Size, field.Span = 20, true
+		}
+		l.Fields = append(l.Fields, field)
 	}
 	return l
 }

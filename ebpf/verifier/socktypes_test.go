@@ -167,7 +167,16 @@ func TestSockSKSKB(t *testing.T) {
 		{name: "sk_skb reads the family", typ: sk, insns: ldx(4, 88), want: "invalid bpf_context access off=88 size=4"},
 		{name: "sk_skb reads tc_classid", typ: sk, insns: ldx(4, 72), want: "invalid bpf_context access off=72 size=4"},
 		{name: "sk_skb reads data_meta", typ: sk, insns: ldx(4, 140), want: "invalid bpf_context access off=140 size=4"},
-		{name: "sk_skb narrow load", typ: sk, insns: ldx(2, 28), want: "invalid bpf_context access off=28 size=2"},
+		{name: "sk_skb narrow load", typ: sk, insns: ldx(2, 28)},
+		{name: "sk_skb byte load of cb", typ: sk, insns: ldx(1, 51)},
+		{name: "sk_skb double load of cb", typ: sk, insns: ldx(8, 56)},
+		{name: "sk_skb narrow load of mark", typ: sk, insns: ldx(2, 8), want: "invalid bpf_context access off=8 size=2"},
+		{name: "sk_skb narrow load of data", typ: sk, insns: ldx(2, 76), want: "invalid bpf_context access off=76 size=2"},
+		{name: "sk_skb double load across cb", typ: sk, insns: ldx(8, 64), want: "invalid bpf_context access off=64 size=8"},
+		{name: "sk_skb byte store to priority", typ: sk, insns: []ebpf.Instruction{ebpf.Mov64Imm(r2, 0), ebpf.StxB(r1, r2, 32), ebpf.Mov64Imm(r0, 0), ebpf.Exit()},
+			want: "invalid bpf_context access off=32 size=1"},
+		{name: "sk_skb stores priority", typ: sk, insns: stx(32), want: "invalid bpf_context access off=32 size=4"},
+		{name: "sk_skb stores tc_index", typ: sk, insns: stx(44), want: "invalid bpf_context access off=44 size=4"},
 		{name: "sk_skb stream parser", typ: sk, attach: progs.AttachSKSKBStreamParser, insns: ldx(4, 0)},
 		{name: "sk_skb reads the packet", typ: sk, insns: packetRead},
 		{name: "sk_skb packet read without a bounds check", typ: sk, insns: concat([]ebpf.Instruction{
@@ -253,6 +262,11 @@ func TestSockSKReuseport(t *testing.T) {
 	runSocketCases(t, []socketCase{
 		{name: "reuseport len", typ: rp, insns: ldx(4, 16)},
 		{name: "reuseport hash", typ: rp, insns: ldx(4, 32)},
+		{name: "reuseport len byte", typ: rp, kernel: "4.19", insns: ldx(1, 17)},
+		{name: "reuseport ip_protocol half", typ: rp, kernel: "7.3", insns: ldx(2, 26)},
+		{name: "reuseport eth_protocol half", typ: rp, insns: ldx(2, 22)},
+		{name: "reuseport eth_protocol byte", typ: rp, insns: ldx(1, 20), want: "invalid bpf_context access off=20 size=1"},
+		{name: "reuseport hash half", typ: rp, insns: ldx(2, 32), want: "invalid bpf_context access off=32 size=2"},
 		{name: "reuseport padding", typ: rp, insns: ldx(4, 36), want: "invalid bpf_context access off=36 size=4"},
 		{name: "reuseport store", typ: rp, insns: stx(16), want: "invalid bpf_context access off=16 size=4"},
 		{name: "reuseport sk on 5.15", typ: rp, attach: sel, kernel: "5.15", insns: ldx(8, 40)},
@@ -312,6 +326,10 @@ func TestSockSKLookup(t *testing.T) {
 		{name: "sk_lookup padding half", typ: lk, attach: at, kernel: "5.10", insns: ldx(2, 38)},
 		{name: "sk_lookup remote_port", typ: lk, attach: at, insns: ldx(4, 36)},
 		{name: "sk_lookup local_port", typ: lk, attach: at, insns: ldx(4, 60)},
+		{name: "sk_lookup family byte", typ: lk, attach: at, kernel: "5.10", insns: ldx(1, 11)},
+		{name: "sk_lookup remote_ip6 half", typ: lk, attach: at, kernel: "7.3", insns: ldx(2, 34)},
+		{name: "sk_lookup local_port byte", typ: lk, attach: at, insns: ldx(1, 63)},
+		{name: "sk_lookup byte of sk", typ: lk, attach: at, insns: ldx(1, 0), want: "invalid bpf_context access off=0 size=1"},
 		{name: "sk_lookup past the end", typ: lk, attach: at, insns: ldx(4, 64), want: "invalid bpf_context access off=64 size=4"},
 		{name: "sk_lookup store", typ: lk, attach: at, insns: stx(8), want: "invalid bpf_context access off=8 size=4"},
 		{name: "sk_lookup sk narrow", typ: lk, attach: at, insns: ldx(4, 0), want: "invalid bpf_context access off=0 size=4"},
@@ -418,6 +436,18 @@ func TestSockSKSKBRuns(t *testing.T) {
 		}
 		insns = append(insns, ebpf.LdxW(r2, r1, off))
 	}
+	// The narrow loads that the layout takes: every byte and half of the
+	// scalar words, and the double words of the control buffer.
+	for off := int16(0); off < 72; off++ {
+		if off >= 8 && off < 12 {
+			continue // mark
+		}
+		insns = append(insns, ebpf.LdxB(r2, r1, off))
+		if off%2 == 0 {
+			insns = append(insns, ebpf.LdxH(r2, r1, off))
+		}
+	}
+	insns = append(insns, ebpf.LdxDW(r2, r1, 48), ebpf.LdxDW(r2, r1, 56))
 	insns = append(insns,
 		ebpf.LdxW(r2, r1, 68), ebpf.LdxW(r2, r1, 76), ebpf.LdxW(r3, r1, 80), ebpf.Mov64Reg(r4, r2), ebpf.Add64Imm(r4, 1),
 		ebpf.JgtReg(r4, r3, 1), ebpf.LdxB(r5, r2, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
@@ -473,6 +503,21 @@ func TestSockScalarFieldsRun(t *testing.T) {
 					}
 				default:
 					insns = append(insns, ebpf.LdxW(r2, r1, int16(f.Off)))
+				}
+			}
+			// The narrow loads of every scalar field that takes them: each
+			// byte and each half.
+			for _, f := range l.Fields {
+				if f.Kind != ctx.KindScalar || f.Size == 8 {
+					continue
+				}
+				for off := f.Off; off < f.Off+f.Size; off++ {
+					if f.Narrow&(1<<1) != 0 {
+						insns = append(insns, ebpf.LdxB(r2, r1, int16(off)))
+					}
+					if f.Narrow&(1<<2) != 0 && off%2 == 0 {
+						insns = append(insns, ebpf.LdxH(r2, r1, int16(off)))
+					}
 				}
 			}
 			insns = append(insns, ebpf.Mov64Imm(r0, 1), ebpf.Exit())

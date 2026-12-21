@@ -88,7 +88,8 @@ var ctxProgTypes = []ctxProgType{
 		fn: "file_fcntl", since: bpf.KernelVersion{Major: 5, Minor: 7}},
 
 	// The socket program types. Their layouts are narrower than the
-	// kernel: they leave out stores and most narrow loads.
+	// kernel: they leave out the stores that the kernel takes (sk_skb
+	// priority and tc_index, sock_ops args and sk_txhash).
 	{name: "sock_ops", typ: progs.TypeSockOps, narrower: true},
 	{name: "sk_skb", typ: progs.TypeSKSKB, narrower: true},
 	{name: "sk_msg", typ: progs.TypeSKMsg, narrower: true},

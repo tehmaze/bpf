@@ -92,6 +92,11 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   reports which selectors, values and actions never fired.
 - `bpf-tracing`: `test`, `explain` and `coverage` commands for TracingPolicy
   files and recorded events.
+- `bpf-tracing lint` checks a policy against a recorded kernel profile: that
+  its hooks exist, that Override targets allow error injection, and that the
+  kernel has the features the policy needs.
+- `bpf-tracing diff` searches for events on which two policies act
+  differently and prints a counterexample for each.
 
 ### Changed
 

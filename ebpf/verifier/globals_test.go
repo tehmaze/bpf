@@ -167,6 +167,53 @@ func TestGlobalFunctions(t *testing.T) {
 
 // TestGlobalFunctionsChecked checks which global functions are walked: all
 // of them before Linux 6.8, the ones a path calls from then on.
+// TestPartialFuncInfo checks that func_info that leaves a subprogram out, or
+// that does not fit the program, is not taken for a program without global
+// functions.
+func TestPartialFuncInfo(t *testing.T) {
+	// The function returns its second argument, which a static call passes
+	// and a global function does not see.
+	insns := []ebpf.Instruction{
+		ebpf.Mov64Imm(r1, 1), ebpf.Mov64Imm(r2, 0), ebpf.CallRel(1), ebpf.Exit(),
+		ebpf.Mov64Reg(r0, r2), ebpf.Exit(),
+	}
+	full := withFunc(insns, 4, fScalar)
+	for _, tc := range []struct {
+		name string
+		edit func(p *Program)
+		opts []Option
+
+		// want is "" for a program that is accepted.
+		want string
+	}{
+		{name: "complete", edit: func(*Program) {}, want: "R2 !read_ok"},
+		{name: "none", edit: func(p *Program) { p.BTF, p.FuncInfo = nil, nil }},
+		{name: "main function only", edit: func(p *Program) { p.FuncInfo = []btf.FuncInfo{{InsnOff: 0, TypeID: fMain}} },
+			want: "no record for the subprogram at 4"},
+		{name: "main function only before Linux 5.6", opts: []Option{WithKernel(bpf.KernelVersion{Major: 5, Minor: 4})},
+			edit: func(p *Program) { p.FuncInfo = []btf.FuncInfo{{InsnOff: 0, TypeID: fMain}} }},
+		{name: "without BTF", edit: func(p *Program) { p.BTF = nil }, want: "func_info without BTF"},
+		{name: "record inside the function", want: "starts no subprogram",
+			edit: func(p *Program) { p.FuncInfo = []btf.FuncInfo{{InsnOff: 5, TypeID: fScalar}} }},
+		{name: "record of no function", want: "names no function",
+			edit: func(p *Program) { p.FuncInfo = []btf.FuncInfo{{InsnOff: 4, TypeID: 0}} }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := *full
+			tc.edit(&p)
+			_, err := Verify(&p, tc.opts...)
+			switch {
+			case tc.want == "" && err != nil:
+				t.Errorf("rejected: %v", err)
+			case tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)):
+				t.Errorf("got %v, want %q", err, tc.want)
+			case tc.want != "" && tc.name != "complete" && !errors.Is(err, ErrNotImplemented):
+				t.Errorf("got %v, want ErrNotImplemented", err)
+			}
+		})
+	}
+}
+
 func TestGlobalFunctionsChecked(t *testing.T) {
 	// The call sits behind a branch that the walk proves is never taken,
 	// and the function reads a register nothing sets.

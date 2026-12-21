@@ -76,7 +76,7 @@ func TestLegacyLoadInGlobalFunctions(t *testing.T) {
 	}
 
 	// g reaching LD_IND through a static function it calls.
-	insns = append(insns[:15], ebpf.CallRel(2), ebpf.Mov64Imm(r0, 1), ebpf.Exit(), // g, at 15
+	insns = append(insns[:14], ebpf.CallRel(2), ebpf.Mov64Imm(r0, 1), ebpf.Exit(), // g, at 15
 		ebpf.Mov64Reg(r6, r1), ebpf.Mov64Imm(r7, 0), ebpf.LdIndB(r7, 0), ebpf.Mov64Imm(r0, 1), ebpf.Exit()) // at 18
 	p = withFunc(insns, 15, fCtx)
 	p.FuncInfo = []btf.FuncInfo{

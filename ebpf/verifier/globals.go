@@ -52,23 +52,33 @@ const globalsMajor, globalsMinor = 5, 6
 const lazyGlobalsMajor, lazyGlobalsMinor = 6, 8
 
 // globalsOf finds the global functions of p from its BTF and func_info. It
-// returns nil when the program has none or the kernel predates them.
-func globalsOf(p *Program, c *config, g *graph) map[int]*globalFunc {
-	if p.BTF == nil || len(p.FuncInfo) == 0 || !c.since(globalsMajor, globalsMinor) {
-		return nil
+// returns nil when the program has none or the kernel predates them. func_info
+// that does not name the function of every subprogram leaves the program
+// unjudged: a subprogram without a record may be a global function.
+func globalsOf(p *Program, c *config, g *graph) (map[int]*globalFunc, error) {
+	if len(p.FuncInfo) == 0 || !c.since(globalsMajor, globalsMinor) {
+		return nil, nil
+	}
+	if p.BTF == nil {
+		return nil, notImpl("func_info without BTF")
 	}
 	var out map[int]*globalFunc
+	named := make([]bool, len(g.starts))
 	for _, fi := range p.FuncInfo {
 		start := int(fi.InsnOff)
-		if start == 0 || start >= g.n || g.at[start] == nil {
-			continue
-		}
-		fn := p.BTF.Type(fi.TypeID)
-		if fn == nil || fn.Kind != btf.KindFunc || fn.Linkage != btf.LinkageGlobal {
+		if start == 0 {
 			continue
 		}
 		sub, ok := slices.BinarySearch(g.starts, start)
 		if !ok {
+			return nil, notImpl("func_info for instruction %d, which starts no subprogram", start)
+		}
+		fn := p.BTF.Type(fi.TypeID)
+		if fn == nil || fn.Kind != btf.KindFunc {
+			return nil, notImpl("func_info for the subprogram at %d names no function", start)
+		}
+		named[sub] = true
+		if fn.Linkage != btf.LinkageGlobal {
 			continue
 		}
 		if out == nil {
@@ -76,7 +86,12 @@ func globalsOf(p *Program, c *config, g *graph) map[int]*globalFunc {
 		}
 		out[start] = describeGlobal(p, c, fn, start, sub)
 	}
-	return out
+	for sub, start := range g.starts {
+		if start != 0 && !named[sub] {
+			return nil, notImpl("func_info has no record for the subprogram at %d", start)
+		}
+	}
+	return out, nil
 }
 
 // describeGlobal reads the prototype of the global function fn.

@@ -188,7 +188,9 @@ func verify(p *Program, c *config) (*Result, error) {
 		}
 		w.trace, w.ctx = t, tracingContext{t: t, c: c}
 	}
-	w.globals = globalsOf(p, c, g)
+	if w.globals, err = globalsOf(p, c, g); err != nil {
+		return nil, p.annotate(err)
+	}
 	err = w.run()
 	var e *Error
 	if w.callbacks > 0 && errors.As(err, &e) && e.Kind == KindComplexity {

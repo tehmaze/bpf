@@ -146,13 +146,38 @@ var builtinHelpers = sync.OnceValue(func() builtinTable {
 	return t
 })
 
+// reviewedHelpers names the helpers whose prototype in package ebpf the
+// verifier takes as it is: the walk has the rules their arguments and
+// results need, and the oracle checked them. Package ebpf adds prototypes
+// for its interpreter; a helper outside this list is judged only once the
+// verifier has rules for it.
+var reviewedHelpers = map[string]bool{
+	"map_lookup_elem": true, "map_update_elem": true, "map_delete_elem": true, "probe_read": true,
+	"ktime_get_ns": true, "trace_printk": true, "get_prandom_u32": true, "get_smp_processor_id": true,
+	"skb_store_bytes": true, "tail_call": true, "get_current_pid_tgid": true, "get_current_uid_gid": true,
+	"get_current_comm": true, "perf_event_output": true, "skb_load_bytes": true, "get_stackid": true,
+	"csum_diff": true, "get_current_task": true, "probe_write_user": true, "xdp_adjust_head": true,
+	"probe_read_str": true, "xdp_adjust_meta": true, "override_return": true, "xdp_adjust_tail": true,
+	"get_stack": true, "get_current_cgroup_id": true, "sk_lookup_tcp": true, "sk_lookup_udp": true,
+	"map_push_elem": true, "map_pop_elem": true, "map_peek_elem": true, "skc_lookup_tcp": true,
+	"send_signal": true, "probe_read_user": true, "probe_read_kernel": true, "probe_read_user_str": true,
+	"probe_read_kernel_str": true, "send_signal_thread": true, "jiffies64": true,
+	"get_ns_current_pid_tgid": true, "ktime_get_boot_ns": true, "seq_write": true, "ringbuf_output": true,
+	"ringbuf_reserve": true, "ringbuf_submit": true, "ringbuf_discard": true, "ringbuf_query": true,
+	"copy_from_user": true, "per_cpu_ptr": true, "this_cpu_ptr": true, "task_storage_get": true,
+	"task_storage_delete": true, "get_current_task_btf": true, "ima_inode_hash": true,
+	"for_each_map_elem": true, "get_func_ip": true, "get_attach_cookie": true, "loop": true,
+	"get_func_arg": true, "get_func_ret": true, "get_func_arg_cnt": true, "ima_file_hash": true,
+	"map_lookup_percpu_elem": true,
+}
+
 // helper looks a helper prototype up: in the configured table, else in
-// package ebpf, else in the fallback table.
+// package ebpf when the helper is reviewed, else in the fallback table.
 func (c *config) helper(id int32) (ebpf.HelperProto, bool) {
 	if c.helpers != nil {
 		return c.helpers.Helper(id)
 	}
-	if p, ok := ebpf.HelperPrototype(id); ok {
+	if p, ok := ebpf.HelperPrototype(id); ok && reviewedHelpers[p.Name] {
 		return p, true
 	}
 	return builtinHelpers().Helper(id)

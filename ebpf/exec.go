@@ -23,7 +23,7 @@ func (vm *VM) exec(m *machine) (uint64, error) {
 	m.frame = 0
 	m.enterFrame(0)
 	m.regs[10] = stackPtr(0)
-	return m.loop(0, 0)
+	return m.settleRefs(m.loop(0, 0))
 }
 
 // loop runs the instructions from pc, which is in the frame base, until that

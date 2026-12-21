@@ -138,6 +138,10 @@ type machine struct {
 	// loops are the may_goto counters, one per frame.
 	loops [maxFrames]uint32
 
+	// held counts the references to tasks that the program owns: the
+	// address of the task and how many. See settleRefs.
+	held map[uint64]int
+
 	// env and ctx are those of a run started by VM.RunContext; env is never
 	// nil during a run (the zero Env when the caller gave none), ctx is nil
 	// for VM.Run and VM.RunRaw.
@@ -210,6 +214,7 @@ func (m *machine) release() {
 	m.inner = m.inner[:0]
 	clear(m.regions)
 	m.regions = m.regions[:regionDynamic]
+	clear(m.held)
 	m.vm = nil
 	m.halted, m.haltVal = false, 0
 	m.env, m.ctx, m.layout, m.hdrs = &zeroEnv, nil, nil, nil

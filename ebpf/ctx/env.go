@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/netip"
 	"sync"
+	"sync/atomic"
 )
 
 // Env is the world a run of a tracing or networking program sees outside
@@ -175,6 +176,32 @@ var Loopback = Device{Ifindex: 1, MTU: 65536, HardHeaderLen: 14}
 // becomes -EIO.
 var ErrSeqOverflow = errors.New("ctx: seq_file buffer overflow")
 
+// Refs returns the number of references on the task that bpf_task_acquire,
+// bpf_task_from_pid and bpf_kptr_xchg handed out and nobody has released: the
+// ones a running program holds and the ones that map values hold in their
+// kptr slots. A task that nothing holds has zero. The task's own reference,
+// which keeps it alive, is not counted.
+func (t *Task) Refs() int64 { return atomic.LoadInt64(&t.refs) }
+
+// Acquire takes a reference on the task, as bpf_task_acquire does, and
+// returns the new count. A host that wants to store a task in a map value
+// itself takes the reference this way.
+func (t *Task) Acquire() int64 { return atomic.AddInt64(&t.refs, 1) }
+
+// Release drops a reference taken with [Task.Acquire] or by a program. It
+// reports false, and changes nothing, when the task has none.
+func (t *Task) Release() bool {
+	for {
+		n := atomic.LoadInt64(&t.refs)
+		if n <= 0 {
+			return false
+		}
+		if atomic.CompareAndSwapInt64(&t.refs, n, n-1) {
+			return true
+		}
+	}
+}
+
 // Task describes the current task for the bpf_get_current_* helpers.
 type Task struct {
 	// PID is the thread ID (the kernel's pid), TGID the process ID.
@@ -183,6 +210,10 @@ type Task struct {
 	// UID and GID are the real user and group IDs as seen from the initial
 	// user namespace.
 	UID, GID uint32
+
+	// refs counts the references that programs and maps hold on the task,
+	// see [Task.Refs].
+	refs int64
 
 	// Comm is the task's command name; the kernel keeps 16 bytes including
 	// the NUL.

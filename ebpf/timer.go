@@ -398,6 +398,6 @@ func (vm *VM) runTimer(t *Timers, st *timerState, fn uint64, mp maps.Map, key, v
 	m.enterFrame(0)
 	m.enterFrame(1)
 	m.regs[10] = stackPtr(1)
-	_, err := m.loop(int(uint32(fn)), 1)
+	_, err := m.settleRefs(m.loop(int(uint32(fn)), 1))
 	return err
 }

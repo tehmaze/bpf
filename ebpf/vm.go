@@ -138,6 +138,9 @@ type VM struct {
 	// timers is the table of the timer helpers, or nil.
 	timers *Timers
 
+	// kver is the mainline release of WithKernel, zero for the newest.
+	kver bpf.KernelVersion
+
 	// unverified is why the verifier of WithVerifier did not judge the
 	// program, or nil.
 	unverified error
@@ -163,6 +166,7 @@ func New(insns []Instruction, opts ...Option) (*VM, error) {
 		return nil, reject
 	}
 	vm := &VM{ops: ops, limit: cfg.limit, maps: cfg.maps, fns: fns, helpers: cfg.helpers.snapshot(), netOff: -1, timers: cfg.timers, unverified: unverified}
+	vm.kver, _ = cfg.features.Mainline()
 	if cfg.hasNet {
 		vm.netOff = cfg.netOff
 	}

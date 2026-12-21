@@ -12,12 +12,14 @@ import (
 // Checker is the [ebpf.Verifier] of this package, for [ebpf.WithVerifier]:
 // it runs [Verify] on the programs that [ebpf.New] creates.
 //
-// ebpf.New does not say how a program is loaded. The Checker therefore takes
-// every subprogram as a static function, where Verify with [Program.BTF] and
-// [Program.FuncInfo] checks a global one on its own, and it assumes no load
-// flags. It leaves a program unverified when the verdict depends on an
-// attach type, or when a map has a field in its values that [MapSpec] cannot
-// describe.
+// Without [ebpf.WithLoadInfo], ebpf.New does not say how a program is
+// loaded. The Checker then takes every subprogram as a static function,
+// where Verify with [Program.BTF] and [Program.FuncInfo] checks a global one
+// on its own, and it assumes no load flags. With it, the Checker uses the
+// attach type, flags, license, BTF and func_info it gives. The Checker
+// leaves a program unverified when the verdict depends on an attach type it
+// was not told, or when a map has a field in its values that [MapSpec]
+// cannot describe.
 type Checker struct {
 	// GPL says the programs are under a GPL-compatible license, which
 	// gives them the GPL-only helpers.
@@ -38,13 +40,21 @@ func New(opts ...Option) *Checker {
 }
 
 // Verify runs [Verify] on the program described by insns and in. The program
-// type, the feature set, the maps and the externs come from in. An error that wraps
+// type, the feature set, the maps and the externs come from in, and so do,
+// when in.Load is set, the attach type and point, the flags, the BTF and the
+// func_info; the program is then GPL-compatible only if GPL is set and the
+// license is one the kernel counts as GPL-compatible. An error that wraps
 // [ErrNotImplemented] also wraps [ebpf.ErrNotVerified], so that ebpf.New
 // creates the VM and leaves the reason in [ebpf.VM.Unverified]. The output
 // carries [Result.CtxSize].
 func (c *Checker) Verify(insns []ebpf.Instruction, in ebpf.VerifyInput) (ebpf.VerifyOutput, error) {
 	p := &Program{Instructions: insns, Type: in.ProgramType, GPL: c.GPL, Maps: make([]MapSpec, len(in.Maps)),
 		Externs: in.Externs}
+	if l := in.Load; l != nil {
+		p.AttachType, p.AttachTo, p.Flags = l.AttachType, l.AttachTo, l.Flags
+		p.BTF, p.FuncInfo = l.BTF, l.FuncInfo
+		p.GPL = c.GPL && gplCompatible(l.License)
+	}
 	for i, m := range in.Maps {
 		p.Maps[i] = mapSpecOf(m)
 	}
@@ -67,14 +77,16 @@ func (c *Checker) Verify(insns []ebpf.Instruction, in ebpf.VerifyInput) (ebpf.Ve
 				notImpl("map %d has a %s in its value", insns[i].Imm, field))
 		}
 	}
-	if err := unknownHook(p, opts); err != nil {
-		return ebpf.VerifyOutput{}, fmt.Errorf("%w: %w", ebpf.ErrNotVerified, err)
+	if in.Load == nil {
+		if err := unknownHook(p, opts); err != nil {
+			return ebpf.VerifyOutput{}, fmt.Errorf("%w: %w", ebpf.ErrNotVerified, err)
+		}
 	}
 	return ebpf.VerifyOutput{CtxSize: res.CtxSize}, nil
 }
 
-// unknownHook returns an error for a program that Verify accepted without an
-// attach type and that some hook of its type refuses. Verify takes attach
+// unknownHook returns an error for a program that Verify accepted without
+// load information, so without an attach type, and that some hook of its type refuses. Verify takes attach
 // type 0 as the kernel does when a loader sends it, which for cgroup_sock
 // means the sock_create hook. That hook gives access to three fields that the
 // post_bind hooks do not have, so a program whose hook is not known must do
@@ -90,6 +102,17 @@ func unknownHook(p *Program, opts []Option) error {
 		return notImpl("a %v program that not every hook takes, without its attach type: %v", p.Type, err)
 	}
 	return nil
+}
+
+// gplCompatible reports whether the kernel counts license as
+// GPL-compatible: one of the MODULE_LICENSE strings that the kernel's
+// license rules documentation lists as GPL-compatible, matched exactly.
+func gplCompatible(license string) bool {
+	switch license {
+	case "GPL", "GPL v2", "GPL and additional rights", "Dual BSD/GPL", "Dual MIT/GPL", "Dual MPL/GPL":
+		return true
+	}
+	return false
 }
 
 // mapSpecOf describes the map m for Verify.

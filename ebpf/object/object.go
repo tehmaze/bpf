@@ -381,7 +381,11 @@ func (c *Collection) NewMaps(opts ...ebpf.Option) ([]maps.Map, error) {
 
 // NewVM is shorthand for NewMaps followed by [ebpf.New] on the program named
 // name, with the maps and the options of [WithVMOptions] prepended to opts,
-// which the VMs of program array slots get too. A program with poisoned CO-RE
+// which the VMs of program array slots get too. The prepended options also
+// give the program's type, when its section names one, with
+// [ebpf.WithProgramType], and then also its attach type, attach point,
+// sleepable flag, license, BTF and func_info with [ebpf.WithLoadInfo], for
+// the verifier of [ebpf.WithVerifier]. A program with poisoned CO-RE
 // relocations also gets the default helpers plus [PoisonHelper], which fails
 // the run with the reason of the relocations; an [ebpf.WithHelpers] in opts
 // replaces that set, and the interpreter then refuses the program. It fails
@@ -456,12 +460,34 @@ func (c *Collection) externOption() ebpf.Option {
 	return ebpf.WithExterns(ex)
 }
 
-// options returns the options that bind p to its maps and externs, and that
-// let a poisoned CO-RE relocation fail the run.
+// bpfFSleepable is BPF_F_SLEEPABLE, the prog_flags bit of a sleepable
+// program.
+const bpfFSleepable = 1 << 4
+
+// options returns the options that bind p to its maps and externs, that
+// tell the verifier its type and load information, and that let a poisoned
+// CO-RE relocation fail the run.
 func (c *Collection) options(p *Program, ms []maps.Map) []ebpf.Option {
 	pre := []ebpf.Option{ebpf.WithMaps(ms...), c.externOption()}
+	if p.Type != progs.TypeUnspec {
+		pre = append(pre, ebpf.WithProgramType(p.Type), ebpf.WithLoadInfo(c.loadInfo(p)))
+	}
 	if poison := p.poisoned(); len(poison) > 0 {
 		pre = append(pre, ebpf.WithHelpers(poisonHelpers(p.Name, poison)))
 	}
 	return pre
+}
+
+// loadInfo is the load information of p: what libbpf would pass to
+// BPF_PROG_LOAD for it. The license is the license section as it is, empty
+// when the object has none.
+func (c *Collection) loadInfo(p *Program) ebpf.LoadInfo {
+	li := ebpf.LoadInfo{AttachType: p.AttachType, AttachTo: p.AttachTo, License: c.License}
+	if p.Sleepable {
+		li.Flags |= bpfFSleepable
+	}
+	if c.BTF != nil && len(p.FuncInfo) > 0 {
+		li.BTF, li.FuncInfo = c.BTF, p.FuncInfo
+	}
+	return li
 }

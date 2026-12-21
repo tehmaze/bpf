@@ -31,6 +31,11 @@ type VerifyInput struct {
 	// Externs are the externs of [WithExterns]; kfunc calls and ksym loads
 	// name them by index.
 	Externs []Extern
+
+	// Load is the load information of [WithLoadInfo], or nil when New was
+	// given none: then nothing is known about the attach type, flags and
+	// functions, which is not the same as attach type 0.
+	Load *LoadInfo
 }
 
 // VerifyOutput is what a [Verifier] learned about a program it accepted.
@@ -58,11 +63,13 @@ type Verifier interface {
 // [VM.Run] and [VM.RunRaw] refuse a context buffer that is shorter than the
 // [VerifyOutput.CtxSize] of an accepted program.
 //
-// v judges the instructions that New is given, and sees every subprogram as
-// a static function, checked at each call with the arguments of that call.
-// The kernel checks a global function on its own, for any argument its type
-// allows, and may refuse an object that has one although v accepts its
-// instructions.
+// v judges the instructions that New is given. Without [WithLoadInfo] it
+// sees every subprogram as a static function, checked at each call with the
+// arguments of that call, and no load flags. The kernel checks a global
+// function on its own, for any argument its type allows, and may refuse an
+// object that has one although v accepts its instructions. With the BTF and
+// func_info of WithLoadInfo, v can check global functions as the kernel
+// does.
 //
 // [Validate] itself does not run v.
 func WithVerifier(v Verifier) Option {
@@ -81,7 +88,7 @@ func (c *config) track(insns []Instruction) (out VerifyOutput, reject, unverifie
 	if c.verifier == nil {
 		return VerifyOutput{}, nil, nil
 	}
-	in := VerifyInput{Features: c.features, Maps: c.maps, Externs: c.externs}
+	in := VerifyInput{Features: c.features, Maps: c.maps, Externs: c.externs, Load: c.load}
 	if c.hasProgType {
 		in.ProgramType = c.progType
 	}

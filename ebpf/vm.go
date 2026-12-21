@@ -44,6 +44,9 @@ type config struct {
 	// verifier is the tracking verifier of WithVerifier, or nil.
 	verifier Verifier
 
+	// load is the load information of WithLoadInfo, or nil.
+	load *LoadInfo
+
 	// timers is the table of WithTimers, or nil.
 	timers *Timers
 }
@@ -182,6 +185,9 @@ func probesBTFLoads(t progs.Type) bool {
 func New(insns []Instruction, opts ...Option) (*VM, error) {
 	cfg := newConfig(opts)
 	if err := cfg.checkMaps(); err != nil {
+		return nil, err
+	}
+	if err := cfg.checkLoadInfo(insns); err != nil {
 		return nil, err
 	}
 	ops, fns, err := compile(insns, &cfg)

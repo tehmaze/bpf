@@ -208,9 +208,9 @@ func (r *corpusRunner) btf(file, fn string) (blob []byte, fi []loadcheck.FuncInf
 	}
 	blob, ok := r.blobs[file]
 	if !ok {
-		layout, err := elfLayout(filepath.Join(r.dir, file))
+		layout, err := loadcheck.ELFLayout(filepath.Join(r.dir, file))
 		if err == nil {
-			blob, err = fixupBTF(slices.Clone(obj.RawBTF), layout, runningKernel())
+			blob, err = loadcheck.FixupBTF(slices.Clone(obj.RawBTF), layout, runningKernel())
 		}
 		if err != nil {
 			// The kernel will refuse what is left, and the record says so.

@@ -1,6 +1,6 @@
 //go:build linux
 
-package loadcheck_test
+package loadcheck
 
 import (
 	"encoding/binary"
@@ -61,7 +61,7 @@ func TestFixupBTF(t *testing.T) {
 		}
 		return 0, nil, false
 	}
-	blob, err := fixupBTF(blob, layout, kern73)
+	blob, err := FixupBTF(blob, layout, kern73)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestFixupBTF(t *testing.T) {
 
 func TestFixupBTFUnknownSection(t *testing.T) {
 	blob := withDatasec()
-	blob, err := fixupBTF(blob, func(string) (uint32, map[string]uint32, bool) { return 0, nil, false }, kern73)
+	blob, err := FixupBTF(blob, func(string) (uint32, map[string]uint32, bool) { return 0, nil, false }, kern73)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,11 +100,11 @@ func TestFixupBTFUnknownSection(t *testing.T) {
 }
 
 func TestFixupBTFBadBlob(t *testing.T) {
-	if _, err := fixupBTF([]byte("nope"), nil, kern73); err == nil {
+	if _, err := FixupBTF([]byte("nope"), nil, kern73); err == nil {
 		t.Error("garbage was accepted")
 	}
-	b := tinyBTF()
-	if _, err := fixupBTF(b[:len(b)-30], nil, kern73); err == nil {
+	b := withDatasec()
+	if _, err := FixupBTF(b[:len(b)-30], nil, kern73); err == nil {
 		t.Error("a truncated blob was accepted")
 	}
 }
@@ -127,7 +127,7 @@ func TestFixupBTFNamesParams(t *testing.T) {
 		hdr = le.AppendUint32(hdr, v)
 	}
 	blob := append(append(hdr, types...), strs...)
-	out, err := fixupBTF(blob, func(string) (uint32, map[string]uint32, bool) { return 0, nil, false }, kern73)
+	out, err := FixupBTF(blob, func(string) (uint32, map[string]uint32, bool) { return 0, nil, false }, kern73)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +148,7 @@ func TestFixupBTFNamesParams(t *testing.T) {
 func TestFixupBTFDropsFuncMembers(t *testing.T) {
 	le := binary.LittleEndian
 	in := datasecBlob(true)
-	out, err := fixupBTF(slices.Clone(in), func(string) (uint32, map[string]uint32, bool) { return 0, nil, false }, kern73)
+	out, err := FixupBTF(slices.Clone(in), func(string) (uint32, map[string]uint32, bool) { return 0, nil, false }, kern73)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +190,7 @@ func TestFixupBTFNoTags(t *testing.T) {
 		hdr = le.AppendUint32(hdr, v)
 	}
 	blob := append(append(hdr, types...), strs...)
-	out, err := fixupBTF(blob, func(string) (uint32, map[string]uint32, bool) { return 0, nil, false }, kern510)
+	out, err := FixupBTF(blob, func(string) (uint32, map[string]uint32, bool) { return 0, nil, false }, kern510)
 	if err != nil {
 		t.Fatal(err)
 	}

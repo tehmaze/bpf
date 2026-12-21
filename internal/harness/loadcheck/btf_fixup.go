@@ -1,6 +1,4 @@
-//go:build linux
-
-package loadcheck_test
+package loadcheck
 
 import (
 	"debug/elf"
@@ -38,10 +36,10 @@ func isAlnum(c byte) bool {
 	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
 }
 
-// datasecLayout says where a data section puts its variables: the size of
+// DatasecLayout says where a data section puts its variables: the size of
 // the section and the offset of each variable by name. ok is false for a
 // section that the object file does not have.
-type datasecLayout func(section string) (size uint32, offsets map[string]uint32, ok bool)
+type DatasecLayout func(section string) (size uint32, offsets map[string]uint32, ok bool)
 
 // btfType is where a type of a blob starts, for the fixup.
 type btfType struct {
@@ -98,7 +96,7 @@ func btfTypes(blob []byte) (types []byte, index []btfType, err error) {
 	return types, index, nil
 }
 
-// fixupBTF does what libbpf does before it hands the BTF of an object
+// FixupBTF does what libbpf does before it hands the BTF of an object
 // to the kernel (btf_fixup_datasec and the extern fix-ups of
 // bpf_object__resolve_externs): the compiler leaves the size of every DATASEC
 // and the offset of its variables at 0, which the kernel refuses. It sets
@@ -109,7 +107,7 @@ func btfTypes(blob []byte) (types []byte, index []btfType, err error) {
 // not know, the variables are laid out one after the other. The blob is
 // modified in place, and the result is longer than it when parameters needed a
 // name.
-func fixupBTF(blob []byte, layout datasecLayout, kernel bpf.KernelVersion) ([]byte, error) {
+func FixupBTF(blob []byte, layout DatasecLayout, kernel bpf.KernelVersion) ([]byte, error) {
 	noTags := !kernel.AtLeast(bpf.KernelVersion{Major: 5, Minor: 17})
 	noSignedEnums := !kernel.AtLeast(bpf.KernelVersion{Major: 6, Minor: 0})
 	le := binary.LittleEndian
@@ -262,9 +260,9 @@ func fixupBTF(blob []byte, layout datasecLayout, kernel bpf.KernelVersion) ([]by
 	return out, nil
 }
 
-// elfLayout reads the layout of the data sections from the object file: the
+// ELFLayout reads the layout of the data sections from the object file: the
 // size of each section and the symbols in it.
-func elfLayout(path string) (datasecLayout, error) {
+func ELFLayout(path string) (DatasecLayout, error) {
 	f, err := elf.Open(path)
 	if err != nil {
 		return nil, err

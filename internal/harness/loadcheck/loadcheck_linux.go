@@ -368,6 +368,23 @@ func LoadProgram(spec ProgramSpec, opts ...Option) (*Program, Result, error) {
 		fds = append(fds, fd)
 	}
 
+	fd, res, err := loadInsns(spec, cfg, res, btfFD, fds)
+	if err != nil || fd < 0 {
+		return nil, res, err
+	}
+	if err := fillSlots(spec.Maps, fds, opts); err != nil {
+		_ = unix.Close(fd)
+		return nil, res, err
+	}
+	keep = true
+	return &Program{fd: fd, maps: fds}, res, nil
+}
+
+// loadInsns loads the program of spec against maps that exist already: the
+// map loads of its instructions name an entry of fds by index, and btfFD is
+// the loaded BTF of the program or -1. It returns the program's file
+// descriptor, or -1 with res.Errno set when the kernel rejected it.
+func loadInsns(spec ProgramSpec, cfg config, res Result, btfFD int, fds []int) (int, Result, error) {
 	insns := make([]ebpf.Instruction, len(spec.Instructions))
 	copy(insns, spec.Instructions)
 	for i, ins := range insns {
@@ -376,7 +393,7 @@ func LoadProgram(spec ProgramSpec, opts ...Option) (*Program, Result, error) {
 		}
 		idx := int(ins.Imm)
 		if idx < 0 || idx >= len(fds) {
-			return nil, res, fmt.Errorf("loadcheck: instruction %d refers to map %d, but the spec has %d maps", i, idx, len(fds))
+			return -1, res, fmt.Errorf("loadcheck: instruction %d refers to map %d, but the spec has %d maps", i, idx, len(fds))
 		}
 		// The map index sits in the low half, the value offset of a
 		// map-value load in the high half of the 64-bit immediate.
@@ -386,7 +403,7 @@ func LoadProgram(spec ProgramSpec, opts ...Option) (*Program, Result, error) {
 	}
 	code, err := ebpf.Encode(insns, binary.NativeEndian)
 	if err != nil {
-		return nil, res, fmt.Errorf("loadcheck: %w", err)
+		return -1, res, fmt.Errorf("loadcheck: %w", err)
 	}
 
 	license := spec.License
@@ -457,22 +474,17 @@ func LoadProgram(spec ProgramSpec, opts ...Option) (*Program, Result, error) {
 	res.Log = log
 	if errno == 0 {
 		res.Loaded = true
-		if err := fillSlots(spec.Maps, fds, opts); err != nil {
-			_ = unix.Close(fd)
-			return nil, res, err
-		}
-		keep = true
-		return &Program{fd: fd, maps: fds}, res, nil
+		return fd, res, nil
 	}
 	switch errno {
 	case syscall.ENOSYS:
-		return nil, res, fmt.Errorf("%w: bpf(2) is not implemented by this kernel: %w", ErrEBPFUnavailable, errno)
+		return -1, res, fmt.Errorf("%w: bpf(2) is not implemented by this kernel: %w", ErrEBPFUnavailable, errno)
 	case syscall.EPERM:
-		return nil, res, fmt.Errorf("%w: %s: %w", ErrEBPFUnavailable, privilegeHint(), errno)
+		return -1, res, fmt.Errorf("%w: %s: %w", ErrEBPFUnavailable, privilegeHint(), errno)
 	}
 	res.Errno = errno
 	res.Errors = ParseLog(res.Log)
-	return nil, res, nil
+	return -1, res, nil
 }
 
 // encodeInfo packs n records of size bytes, filled in by put.

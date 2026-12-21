@@ -13,6 +13,9 @@ name: profiles
 #   pull-request  push the fixed branch chore/profiles-refresh and create or
 #                 update the one pull request; close it when nothing differs
 #
+# A manual run with dry_run does everything up to verify, whose summary shows
+# the diff, and skips pull-request. It may run on any branch.
+#
 # Only pull-request has a token that can write, and it is the short-lived
 # token of a GitHub App (not GITHUB_TOKEN, whose events would not start ci.yml
 # on the pull request). profiles-merge.yml merges the pull request when CI is
@@ -32,6 +35,10 @@ on:
     inputs:
       all:
         description: "Probe every profile, not only the ones whose kernel changed"
+        type: boolean
+        default: false
+      dry_run:
+        description: "Dry run: probe, verify and show the diff, but push no branch and open or close no pull request"
         type: boolean
         default: false
 
@@ -248,25 +255,25 @@ jobs:
           go run -C internal/harness ./cmd/bpf-loadcheck profile table -root ../.. -write docs/profiles.md
       - name: Test the profiles
         run: |
-          go test ./features/...
+          go test ./support/kernel/...
           go test -C internal/harness ./distro/... ./profilesbot/... ./profiles/... ./cmd/bpf-loadcheck/...
       - name: Write the diff
         run: |
           set -e
           mkdir -p build/refresh
-          go run -C internal/harness ./cmd/bpf-loadcheck profile diff -markdown "$PWD/build/old/profiles" "$PWD/features/profiles" > build/refresh/diff-full.md
-          go run -C internal/harness ./cmd/bpf-loadcheck profile diff -markdown -max 60000 "$PWD/build/old/profiles" "$PWD/features/profiles" > build/refresh/body.md
+          go run -C internal/harness ./cmd/bpf-loadcheck profile diff -markdown "$PWD/build/old/profiles" "$PWD/support/kernel/profiles" > build/refresh/diff-full.md
+          go run -C internal/harness ./cmd/bpf-loadcheck profile diff -markdown -max 60000 "$PWD/build/old/profiles" "$PWD/support/kernel/profiles" > build/refresh/body.md
           {
             echo '### Profile changes'
             echo
             cat build/refresh/body.md
           } >> "$GITHUB_STEP_SUMMARY"
           cp internal/harness/distro/kernels.txt build/refresh/kernels.txt
-          mkdir -p build/refresh/features/profiles build/refresh/features/testdata/crosscheck build/refresh/docs build/refresh/internal/harness/distro
+          mkdir -p build/refresh/support/kernel/profiles build/refresh/support/kernel/testdata/crosscheck build/refresh/docs build/refresh/internal/harness/distro
           cp internal/harness/distro/kernels.txt build/refresh/internal/harness/distro/
-          cp support/kernel/profiles/*.json build/refresh/features/profiles/
-          cp support/kernel/testdata/crosscheck/*.json build/refresh/features/testdata/crosscheck/
-          cp support/kernel/testdata/backports.txt support/kernel/testdata/profile_exceptions.txt build/refresh/features/testdata/
+          cp support/kernel/profiles/*.json build/refresh/support/kernel/profiles/
+          cp support/kernel/testdata/crosscheck/*.json build/refresh/support/kernel/testdata/crosscheck/
+          cp support/kernel/testdata/backports.txt support/kernel/testdata/profile_exceptions.txt build/refresh/support/kernel/testdata/
           cp docs/profiles.md build/refresh/docs/
           cp build/manifest/build/refresh.log build/refresh/refresh.log
       - uses: actions/upload-artifact@v7.0.2
@@ -281,7 +288,7 @@ jobs:
     # Also when nothing changed, to close a pull request that is now stale;
     # never when the probes or the checks failed, and only on main: the branch
     # is rebuilt from the checkout.
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.resolve.result == 'success' && needs.probe.result != 'failure' && needs.verify.result != 'failure' }}
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.resolve.result == 'success' && needs.probe.result != 'failure' && needs.verify.result != 'failure' && !inputs.dry_run }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -310,7 +317,7 @@ jobs:
       - name: Apply the refresh to a checkout of main
         if: needs.verify.result == 'success'
         run: |
-          cp -r build/refresh/internal build/refresh/features build/refresh/docs .
+          cp -r build/refresh/internal build/refresh/support build/refresh/docs .
       - name: Decide
         id: decide
         env:

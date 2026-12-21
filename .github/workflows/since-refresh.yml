@@ -34,11 +34,19 @@ name: since-refresh
 #
 # A run on a branch other than main opens the pull request against that
 # branch, from chore/since-refresh-<branch>.
+#
+# A manual run with dry_run does everything up to verify, whose summary shows
+# the diff, and skips pull-request.
 
 on:
   schedule:
     - cron: "13 5 * * 1"
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: refresh, probe, verify and show the diff, but push no branch, open or close no pull request and dispatch nothing"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -267,12 +275,12 @@ jobs:
       - name: Regenerate what follows from the tables and profiles
         run: |
           go run -C internal/harness ./cmd/bpf-loadcheck profile aliases -root ../..
-          go test ./features -run TestGolden -update
+          go test ./support/kernel -run TestGolden -update
           go test -C internal/harness ./profiles -run "TestBackports|TestNonBackporting" -update
           go run -C internal/harness ./cmd/bpf-loadcheck profile table -root ../.. -write docs/profiles.md
       - name: Test the tables and profiles
         run: |
-          go test ./internal/since/... ./internal/mksince/... ./ebpf/... ./seccomp/... ./features/...
+          go test ./internal/since/... ./internal/mksince/... ./ebpf/... ./seccomp/... ./support/kernel/...
           go test -C internal/harness ./vmrun/... ./distro/... ./profiles/... ./cmd/bpf-loadcheck/...
       - name: Describe the changes
         env:
@@ -302,7 +310,7 @@ jobs:
             echo
             echo "Profile changes:"
             echo
-            go run -C internal/harness ./cmd/bpf-loadcheck profile diff -markdown -max 40000 "$PWD/build/old/profiles" "$PWD/features/profiles"
+            go run -C internal/harness ./cmd/bpf-loadcheck profile diff -markdown -max 40000 "$PWD/build/old/profiles" "$PWD/support/kernel/profiles"
           } > build/refresh/body.md
           cat build/refresh/body.md >> "$GITHUB_STEP_SUMMARY"
           git add -A -- internal/since internal/harness/vmrun/kernels.txt internal/harness/distro/kernels.txt support/kernel/profiles support/kernel/testdata docs/profiles.md
@@ -320,7 +328,7 @@ jobs:
     needs: [refresh, verify]
     # Also when nothing changed, to close a pull request that is now stale;
     # never when the probes or the checks failed.
-    if: ${{ !cancelled() && needs.refresh.result == 'success' && (needs.refresh.outputs.changed != 'true' || needs.verify.result == 'success') }}
+    if: ${{ !cancelled() && needs.refresh.result == 'success' && (needs.refresh.outputs.changed != 'true' || needs.verify.result == 'success') && !inputs.dry_run }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -272,6 +272,18 @@ func (m *machine) ctxLoad(addr, n uint64, signed bool) (uint64, error) {
 	switch val.Kind {
 	case ctx.KindPacket, ctx.KindPacketEnd, ctx.KindPacketMeta:
 		v = uint64(regionPacket)<<32 | uint64(uint32(v))
+	case ctx.KindSocket:
+		// A pointer to the context's socket: a read-only image of
+		// struct bpf_sock.
+		h, ok := m.ctx.(ctx.SocketHolder)
+		if !ok || h.Socket() == nil {
+			return 0, fmt.Errorf("%w: the context has no socket", bpf.ErrOutOfBounds)
+		}
+		p, err := m.mapRegion(h.Socket().SockImage(), false)
+		if err != nil {
+			return 0, err
+		}
+		v = p
 	}
 	if signed {
 		switch n {

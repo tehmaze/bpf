@@ -229,13 +229,21 @@ func helperSkbChangeHead(c *Call) (uint64, error) {
 // it returns the cookie of the packet's socket. With a [ctx.Iter] (iter/tcp,
 // iter/udp) r1 is a struct sock_common pointer and the result is the Cookie
 // of the [ctx.Socket] of Env.Sockets with that Addr, 0 for NULL or an unknown
-// pointer.
+// pointer. With a [ctx.SockAddr] or a [ctx.CgroupSock] it is the Cookie of
+// the context's socket.
 func helperGetSocketCookie(c *Call) (uint64, error) {
 	if _, ok := c.Context().(*ctx.Iter); ok {
 		for _, sk := range c.Env().Sockets {
 			if sk != nil && c.R1 != 0 && sk.Addr == c.R1 {
 				return sk.Cookie, nil
 			}
+		}
+		return 0, nil
+	}
+	if h, ok := c.Context().(ctx.SocketHolder); ok {
+		// The sock_addr and sock contexts of the cgroup hooks.
+		if sk := h.Socket(); sk != nil {
+			return sk.Cookie, nil
 		}
 		return 0, nil
 	}

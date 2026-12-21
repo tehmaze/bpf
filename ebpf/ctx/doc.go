@@ -10,8 +10,12 @@
 // [Lookup] finds it. The verifier in package ebpf/verifier reads the same
 // layouts.
 //
-// [Context] is the run-time side. [XDP], [SKB], [Regs] and [Tracepoint]
-// build the context of one run, and ebpf.VM.RunContext runs a program on it.
+// [Context] is the run-time side. [XDP], [SKB], [Regs], [Tracepoint],
+// [SockAddr] and [CgroupSock] build the context of one run, and
+// ebpf.VM.RunContext runs a program on it. The two cgroup contexts, struct
+// bpf_sock_addr and struct bpf_sock, have a layout for each attach type, and
+// [CgroupVerdict] turns the program's return value into the error of the
+// system call.
 //
 // [Env] describes the rest of the world a run sees: the current task, the
 // CPU, the clock, and a modelled kernel and user [Memory] that the

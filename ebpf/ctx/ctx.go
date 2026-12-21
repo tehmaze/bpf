@@ -44,9 +44,14 @@ const (
 	// kernel refuses a load that starts at the field and is not the whole
 	// field.
 	KindBuffer
+
+	// KindSocket is a pointer to a socket that is never NULL
+	// (PTR_TO_SOCKET): bpf_sock_addr.sk. A context that has such a field
+	// implements [SocketLoader].
+	KindSocket
 )
 
-var kindNames = [...]string{"scalar", "packet", "packet_end", "packet_meta", "sock_common_or_null", "flow_keys", "tp_buffer"}
+var kindNames = [...]string{"scalar", "packet", "packet_end", "packet_meta", "sock_common_or_null", "flow_keys", "tp_buffer", "socket"}
 
 // String returns a lower-case name of the kind.
 func (k FieldKind) String() string {
@@ -86,6 +91,19 @@ type Field struct {
 	// of 1, 2, 4 or 8 bytes inside it, loads and stores alike:
 	// __sk_buff.cb. Narrow is ignored then.
 	Span bool
+
+	// Wide is set for an address field of 16 bytes (the four words of an
+	// IPv6 address in bpf_sock_addr) whose words a program reads with
+	// loads of 1, 2 and 4 bytes (Narrow), reads with aligned 8-byte loads
+	// and writes with 4-byte stores to any word or aligned 8-byte stores.
+	// [Layout.Access] returns the field with its Size set to the size that
+	// the kernel converts the access to, 4 or 8 bytes. The 8-byte accesses
+	// start at WideSince.
+	Wide bool
+
+	// WideSince is the first release that takes the 8-byte accesses of a
+	// Wide field. Zero means Since.
+	WideSince bpf.KernelVersion
 
 	// Since is the first kernel release where the program type can access
 	// the field. Zero means the field is as old as the program type.
@@ -177,11 +195,19 @@ func (l *Layout) Access(off, size uint32, write bool, v bpf.KernelVersion) (Fiel
 	if !v.IsZero() && !f.Since.IsZero() && v.Compare(f.Since) < 0 {
 		return Field{}, l.refuse(off, size, write, f.Name+" needs kernel "+f.Since.String())
 	}
+	wide := f.Wide && size == 8 && (v.IsZero() || f.WideSince.IsZero() || v.Compare(f.WideSince) >= 0)
 	if write {
 		if err := l.checkWrite(off, size, f, v); err != nil {
 			return Field{}, err
 		}
-		if !f.Span && size != f.Size {
+		switch {
+		case f.Span:
+		case f.Wide:
+			if size != 4 && !wide {
+				return Field{}, l.refuse(off, size, write, "stores to "+f.Name+" take 4 or 8 bytes")
+			}
+			f.Size = size
+		case size != f.Size:
 			return Field{}, l.refuse(off, size, write, "stores to "+f.Name+" take all "+fmt.Sprint(f.Size)+" bytes")
 		}
 		return f, nil
@@ -191,7 +217,12 @@ func (l *Layout) Access(off, size uint32, write bool, v bpf.KernelVersion) (Fiel
 	}
 	switch {
 	case f.Span, size == f.Size:
+	case wide:
+		f.Size = 8
 	case f.Narrow&(1<<size) != 0:
+		if f.Wide {
+			f.Size = 4
+		}
 	default:
 		return Field{}, l.refuse(off, size, write, "load size does not fit "+f.Name)
 	}

@@ -11,7 +11,8 @@ import (
 
 // helperTypes are the program types a helper is tried in. Between them they
 // allow nearly every helper; the tracing, LSM, struct_ops and ext types are
-// left out because they need a BTF attach target. The order matters for the
+// left out because they need a BTF attach target (targetedProbes covers
+// tracing and LSM). The order matters for the
 // global probe: it stops at the first type that decides, so the types most
 // helpers are allowed in come first.
 func helperTypes() []progProbe {
@@ -39,10 +40,66 @@ func helperTypes() []progProbe {
 // verifier looks at the call, and either refuses the helper or the
 // arguments.
 func helperSpec(pp progProbe, id int32) ProgramSpec {
+	return targetedHelperSpec(pp, 0, id)
+}
+
+// targetedHelperSpec is helperSpec for a program that attaches to the BTF
+// type attachID.
+func targetedHelperSpec(pp progProbe, attachID uint32, id int32) ProgramSpec {
 	return ProgramSpec{
-		Type: pp.typ, AttachType: uint32(pp.attach), Flags: pp.flags,
+		Type: pp.typ, AttachType: uint32(pp.attach), Flags: pp.flags, AttachBTFID: attachID,
 		Instructions: []ebpf.Instruction{ebpf.CallImm(id), ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit()},
 	}
+}
+
+// targetedProbe is a program type that needs a BTF attach target, as a
+// section names it: the helpers it allows are probed with a program that
+// attaches to that target. Their records are keyed by name, because fentry,
+// fexit and tp_btf are one program type; the feature set, which keys helpers
+// by program type, does not get them.
+type targetedProbe struct {
+	name    string
+	section string
+	probe   progProbe
+}
+
+// targetedProbes are the attach-target types whose helpers are probed. Each
+// target is in every kernel that has vmlinux BTF and the type:
+// bpf_fentry_test1 is the function that BPF_PROG_TEST_RUN calls for
+// fentry and fexit programs.
+var targetedProbes = []targetedProbe{
+	{"fentry", "fentry/bpf_fentry_test1", progProbe{progs.TypeTracing, progs.AttachTraceFentry, 0}},
+	{"fexit", "fexit/bpf_fentry_test1", progProbe{progs.TypeTracing, progs.AttachTraceFexit, 0}},
+	{"tp_btf", "tp_btf/sched_switch", progProbe{progs.TypeTracing, progs.AttachTraceRawTP, 0}},
+	{"lsm", "lsm/file_open", progProbe{progs.TypeLSM, progs.AttachLSMMAC, 0}},
+}
+
+// targetedHelperKey names a helper for a targeted probe.
+func targetedHelperKey(name string, id int32) string {
+	return "helper:" + name + tableKey("helper", since.Helpers, int64(id))[len("helper"):]
+}
+
+// resolvedProbe is a targeted probe with its attach target found.
+type resolvedProbe struct {
+	targetedProbe
+	attachID uint32
+}
+
+// resolveTargets returns the targeted probes whose program type the kernel
+// has and whose target its vmlinux BTF describes.
+func (p *prober) resolveTargets() []resolvedProbe {
+	var out []resolvedProbe
+	for _, tp := range targetedProbes {
+		if p.state[progKey(tp.probe.typ)] != kernel.Present {
+			continue
+		}
+		id, ok, err := VmlinuxAttachID(tp.section)
+		if err != nil || !ok {
+			continue
+		}
+		out = append(out, resolvedProbe{tp, id})
+	}
+	return out
 }
 
 // helperKey names a helper, for one program type when typ is not zero.
@@ -85,6 +142,7 @@ func (p *prober) probeHelpers() error {
 			types = append(types, pp)
 		}
 	}
+	targets := p.resolveTargets()
 	for _, e := range since.Helpers {
 		id := int32(e.ID)
 		rec, tried, err := p.helperGlobal(helperKey(0, id), id, types)
@@ -110,6 +168,16 @@ func (p *prober) probeHelpers() error {
 			if tv.State != kernel.Unknown {
 				p.b.SetProgramHelper(pp.typ, id, tv.State)
 			}
+		}
+		for _, rp := range targets {
+			o, err := p.loadObs(targetedHelperSpec(rp.probe, rp.attachID, id))
+			if err != nil {
+				return err
+			}
+			p.finish(probeRecord{
+				Key: targetedHelperKey(rp.name, id), Kind: kindHelperTyp,
+				Obs: []namedObs{{"probe", o}},
+			})
 		}
 	}
 	// An ID no kernel has.

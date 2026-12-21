@@ -315,3 +315,36 @@ func pinnedMainline(t *testing.T, release string) bool {
 
 	return false
 }
+
+// targetedHelperTypes are the names that the probe keys the helpers of the
+// attach-target program types by ("helper:fentry:get_func_ip").
+var targetedHelperTypes = []string{"fentry", "fexit", "tp_btf", "lsm"}
+
+// TestOracleTargetedHelpers records, for the program types that need an
+// attach target, which helpers the probe found each may call. There is no
+// table to compare with: the records are evidence for the verifier's
+// per-type helper lists. A kernel without vmlinux BTF, or without the type,
+// has no such results.
+func TestOracleTargetedHelpers(t *testing.T) {
+	_, report := runProbe(t)
+	counts := map[string]int{}
+	for _, r := range report.Results {
+		parts := strings.SplitN(r.Key, ":", 3)
+		if len(parts) != 3 || parts[0] != "helper" || !slices.Contains(targetedHelperTypes, parts[1]) {
+			continue
+		}
+		verdict := loadcheck.VerdictInconclusive
+		switch r.State {
+		case kernel.Present:
+			verdict = loadcheck.VerdictPresent
+		case kernel.Absent:
+			verdict = loadcheck.VerdictAbsent
+		}
+		counts[parts[1]+" "+verdict]++
+		emit(t, loadcheck.Record{
+			Suite: "helper-target", Feature: r.Key, Verdict: verdict,
+			Errno: int(r.Errno), Detail: r.Detail,
+		}, false)
+	}
+	t.Logf("targeted helper results: %v", counts)
+}

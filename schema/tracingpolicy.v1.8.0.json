@@ -99,7 +99,15 @@
           }
         },
         "loader": {},
-        "uprobes": {},
+        "uprobes": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/uprobe"
+          }
+        },
         "lsmhooks": {
           "type": [
             "array",
@@ -305,6 +313,83 @@
       },
       "required": [
         "hook"
+      ]
+    },
+    "uprobe": {
+      "title": "uprobe",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "symbols": {
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "offsets": {
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "addrs": {
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "refCtrOffsets": {
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "message": {},
+        "args": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/argument"
+          }
+        },
+        "return": {},
+        "returnArg": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/argument"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "returnArgAction": {},
+        "selectors": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/selector"
+          }
+        },
+        "tags": {
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "path"
       ]
     },
     "ignore": {

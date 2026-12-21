@@ -87,14 +87,16 @@ var ctxProgTypes = []ctxProgType{
 	{name: "lsm_ptr_int_ulong_args", typ: progs.TypeLSM, attach: progs.AttachLSMMAC, loadAttach: attachLSMMac,
 		fn: "file_fcntl", since: bpf.KernelVersion{Major: 5, Minor: 7}},
 
-	// The socket program types. The sock_ops layout is narrower than the
-	// kernel: it leaves out the stores of args and sk_txhash.
+	// The socket program types. Their layouts are narrower than the
+	// kernel: sock_ops leaves out the stores of args and sk_txhash, and
+	// the others leave out fields the kernel reads, such as the socket
+	// addresses and ports of sk_skb and the sk pointers.
 	{name: "sock_ops", typ: progs.TypeSockOps, narrower: true},
-	{name: "sk_skb", typ: progs.TypeSKSKB},
-	{name: "sk_msg", typ: progs.TypeSKMsg},
-	{name: "sk_reuseport", typ: progs.TypeSKReuseport},
+	{name: "sk_skb", typ: progs.TypeSKSKB, narrower: true},
+	{name: "sk_msg", typ: progs.TypeSKMsg, narrower: true},
+	{name: "sk_reuseport", typ: progs.TypeSKReuseport, narrower: true},
 	{name: "sk_lookup", typ: progs.TypeSKLookup, attach: progs.AttachSKLookup, loadAttach: uint32(progs.AttachSKLookup),
-		since: bpf.KernelVersion{Major: 5, Minor: 9}},
+		since: bpf.KernelVersion{Major: 5, Minor: 9}, narrower: true},
 }
 
 // ctxLayoutFor returns the layout the cell checks, and for a trampoline cell

@@ -65,8 +65,9 @@ const (
 // skbRow is one field of __sk_buff and what each program type may do with
 // it. The columns follow the is_valid_access callbacks of the kernel:
 // sk_filter_is_valid_access (socket filters), tc_cls_act_is_valid_access
-// (tc classifiers and actions), cg_skb_is_valid_access (cgroup skb) and the
-// common bpf_skb_is_valid_access behind them.
+// (tc classifiers and actions), cg_skb_is_valid_access (cgroup skb),
+// lwt_is_valid_access (lwt_in, lwt_out and lwt_xmit) and the common
+// bpf_skb_is_valid_access behind them.
 type skbRow struct {
 	name      string
 	off, size uint32
@@ -75,9 +76,9 @@ type skbRow struct {
 	span      bool
 	since     bpf.KernelVersion
 
-	// sock, tc and cgroup are the access of socket filters, tc programs
-	// and cgroup skb programs.
-	sock, tc, cgroup int
+	// sock, tc, cgroup and lwt are the access of socket filters, tc
+	// programs, cgroup skb programs and lightweight tunnel programs.
+	sock, tc, cgroup, lwt int
 
 	// cgSince is the release where cgroup skb programs got the field
 	// (since is the release of the field itself), cgWrSince where they
@@ -107,24 +108,24 @@ const (
 // only readable by tc programs from 6.1 on; whether 5.18 and 5.19 let the
 // others read it is not known.
 var skbRows = []skbRow{
-	{name: "len", off: skbLen, size: 4, narrow: narrow12, sock: accRO, tc: accRO, cgroup: accRO},
-	{name: "pkt_type", off: skbPktType, size: 4, narrow: narrow12, sock: accRO, tc: accRO, cgroup: accRO},
-	{name: "mark", off: skbMark, size: 4, narrow: narrow12, sock: accRO, tc: accRW, cgroup: accRW, cgWrSince: skbV54},
-	{name: "queue_mapping", off: skbQueueMapping, size: 4, narrow: narrow12, sock: accRO, tc: accRW, cgroup: accRO, tcWrSince: skbV54},
-	{name: "protocol", off: skbProtocol, size: 4, narrow: narrow12, sock: accRO, tc: accRO, cgroup: accRO},
-	{name: "vlan_present", off: skbVlanPresent, size: 4, narrow: narrow12, sock: accRO, tc: accRO, cgroup: accRO},
-	{name: "vlan_tci", off: skbVlanTCI, size: 4, narrow: narrow12, sock: accRO, tc: accRO, cgroup: accRO},
-	{name: "vlan_proto", off: skbVlanProto, size: 4, narrow: narrow12, sock: accRO, tc: accRO, cgroup: accRO},
-	{name: "priority", off: skbPriority, size: 4, narrow: narrow12, sock: accRO, tc: accRW, cgroup: accRW, cgWrSince: skbV54},
-	{name: "ingress_ifindex", off: skbIngressIfindex, size: 4, narrow: narrow12, sock: accRO, tc: accRO, cgroup: accRO},
-	{name: "ifindex", off: skbIfindex, size: 4, narrow: narrow12, sock: accRO, tc: accRO, cgroup: accRO},
-	{name: "tc_index", off: skbTCIndex, size: 4, narrow: narrow12, sock: accRO, tc: accRW, cgroup: accRO},
-	{name: "cb", off: skbCB, size: 20, span: true, sock: accRW, tc: accRW, cgroup: accRW},
-	{name: "hash", off: skbHash, size: 4, narrow: narrow12, sock: accRO, tc: accRO, cgroup: accRO},
+	{name: "len", off: skbLen, size: 4, narrow: narrow12, sock: accRO, tc: accRO, cgroup: accRO, lwt: accRO},
+	{name: "pkt_type", off: skbPktType, size: 4, narrow: narrow12, sock: accRO, tc: accRO, cgroup: accRO, lwt: accRO},
+	{name: "mark", off: skbMark, size: 4, narrow: narrow12, sock: accRO, tc: accRW, cgroup: accRW, cgWrSince: skbV54, lwt: accRW},
+	{name: "queue_mapping", off: skbQueueMapping, size: 4, narrow: narrow12, sock: accRO, tc: accRW, cgroup: accRO, tcWrSince: skbV54, lwt: accRO},
+	{name: "protocol", off: skbProtocol, size: 4, narrow: narrow12, sock: accRO, tc: accRO, cgroup: accRO, lwt: accRO},
+	{name: "vlan_present", off: skbVlanPresent, size: 4, narrow: narrow12, sock: accRO, tc: accRO, cgroup: accRO, lwt: accRO},
+	{name: "vlan_tci", off: skbVlanTCI, size: 4, narrow: narrow12, sock: accRO, tc: accRO, cgroup: accRO, lwt: accRO},
+	{name: "vlan_proto", off: skbVlanProto, size: 4, narrow: narrow12, sock: accRO, tc: accRO, cgroup: accRO, lwt: accRO},
+	{name: "priority", off: skbPriority, size: 4, narrow: narrow12, sock: accRO, tc: accRW, cgroup: accRW, cgWrSince: skbV54, lwt: accRW},
+	{name: "ingress_ifindex", off: skbIngressIfindex, size: 4, narrow: narrow12, sock: accRO, tc: accRO, cgroup: accRO, lwt: accRO},
+	{name: "ifindex", off: skbIfindex, size: 4, narrow: narrow12, sock: accRO, tc: accRO, cgroup: accRO, lwt: accRO},
+	{name: "tc_index", off: skbTCIndex, size: 4, narrow: narrow12, sock: accRO, tc: accRW, cgroup: accRO, lwt: accRO},
+	{name: "cb", off: skbCB, size: 20, span: true, sock: accRW, tc: accRW, cgroup: accRW, lwt: accRW},
+	{name: "hash", off: skbHash, size: 4, narrow: narrow12, sock: accRO, tc: accRO, cgroup: accRO, lwt: accRO},
 	{name: "tc_classid", off: skbTCClassid, size: 4, narrow: narrow12, tc: accRW},
-	{name: "data", off: skbData, size: 4, kind: KindPacket, tc: accRO, cgroup: accRO, cgSince: skbV54},
-	{name: "data_end", off: skbDataEnd, size: 4, kind: KindPacketEnd, tc: accRO, cgroup: accRO, cgSince: skbV54},
-	{name: "napi_id", off: skbNapiID, size: 4, narrow: narrow12, sock: accRO, tc: accRO, cgroup: accRO},
+	{name: "data", off: skbData, size: 4, kind: KindPacket, tc: accRO, cgroup: accRO, cgSince: skbV54, lwt: accRO},
+	{name: "data_end", off: skbDataEnd, size: 4, kind: KindPacketEnd, tc: accRO, cgroup: accRO, cgSince: skbV54, lwt: accRO},
+	{name: "napi_id", off: skbNapiID, size: 4, narrow: narrow12, sock: accRO, tc: accRO, cgroup: accRO, lwt: accRO},
 	{name: "family", off: skbFamily, size: 4, narrow: narrow12, cgroup: accRO, cgSince: skbV54},
 	{name: "remote_ip4", off: skbRemoteIP4, size: 4, cgroup: accRO, cgSince: skbV54},
 	{name: "local_ip4", off: skbLocalIP4, size: 4, cgroup: accRO, cgSince: skbV54},
@@ -135,9 +136,9 @@ var skbRows = []skbRow{
 	{name: "data_meta", off: skbDataMeta, size: 4, kind: KindPacketMeta, tc: accRO},
 	{name: "tstamp", off: skbTstamp, size: 8, since: skbV50, tc: accRW, cgroup: accRW},
 	{name: "wire_len", off: skbWireLen, size: 4, narrow: narrow12, since: skbV50, tc: accRO},
-	{name: "gso_segs", off: skbGSOSegs, size: 4, narrow: narrow12, since: skbV51, sock: accRO, tc: accRO, cgroup: accRO},
-	{name: "sk", off: skbSk, size: 8, kind: KindSocketOrNull, since: skbV51, sock: accRO, tc: accRO, cgroup: accRO},
-	{name: "gso_size", off: skbGSOSize, size: 4, narrow: narrow12, since: skbV57, sock: accRO, tc: accRO, cgroup: accRO},
+	{name: "gso_segs", off: skbGSOSegs, size: 4, narrow: narrow12, since: skbV51, sock: accRO, tc: accRO, cgroup: accRO, lwt: accRO},
+	{name: "sk", off: skbSk, size: 8, kind: KindSocketOrNull, since: skbV51, sock: accRO, tc: accRO, cgroup: accRO, lwt: accRO},
+	{name: "gso_size", off: skbGSOSize, size: 4, narrow: narrow12, since: skbV57, sock: accRO, tc: accRO, cgroup: accRO, lwt: accRO},
 	{name: "tstamp_type", off: skbTstampType, size: 1, since: skbV518, tc: accRO},
 	{name: "hwtstamp", off: skbHwtstamp, size: 8, since: skbV516, tc: accRO, cgroup: accRO},
 }
@@ -190,6 +191,13 @@ var (
 	skbActLayout    = skbLayout(progs.TypeSchedACT, func(r skbRow) int { return r.tc })
 	skbCgroupLayout = skbLayout(progs.TypeCgroupSKB, func(r skbRow) int { return r.cgroup })
 
+	// The lightweight tunnel types share one column. Which of them may
+	// write packet data is a rule of the program type, not of the layout:
+	// only lwt_xmit may.
+	skbLWTInLayout   = skbLayout(progs.TypeLWTIn, func(r skbRow) int { return r.lwt })
+	skbLWTOutLayout  = skbLayout(progs.TypeLWTOut, func(r skbRow) int { return r.lwt })
+	skbLWTXmitLayout = skbLayout(progs.TypeLWTXmit, func(r skbRow) int { return r.lwt })
+
 	// flowDissectorLayout is the __sk_buff of a flow dissector, which reads
 	// data, data_end and flow_keys, whole, and nothing else. The verifier
 	// oracle agrees on Linux 5.4 to 7.3.
@@ -214,6 +222,12 @@ func lookupSKB(t progs.Type, _ progs.AttachType) (*Layout, bool) {
 		return skbActLayout, true
 	case progs.TypeCgroupSKB:
 		return skbCgroupLayout, true
+	case progs.TypeLWTIn:
+		return skbLWTInLayout, true
+	case progs.TypeLWTOut:
+		return skbLWTOutLayout, true
+	case progs.TypeLWTXmit:
+		return skbLWTXmitLayout, true
 	case progs.TypeFlowDissector:
 		return flowDissectorLayout, true
 	}

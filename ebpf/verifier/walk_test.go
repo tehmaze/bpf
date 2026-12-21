@@ -759,7 +759,7 @@ func TestWalkCustomHelpers(t *testing.T) {
 func TestSupported(t *testing.T) {
 	for _, typ := range []progs.Type{progs.TypeSocketFilter, progs.TypeSchedCLS, progs.TypeSchedACT, progs.TypeXDP,
 		progs.TypeCgroupSKB, progs.TypeCgroupSock, progs.TypeCgroupSockAddr, progs.TypeCgroupDevice,
-		progs.TypeKprobe, progs.TypeTracepoint, progs.TypeRawTracepoint, progs.TypePerfEvent,
+		progs.TypeLWTIn, progs.TypeLWTOut, progs.TypeLWTXmit, progs.TypeKprobe, progs.TypeTracepoint, progs.TypeRawTracepoint, progs.TypePerfEvent,
 		progs.TypeRawTracepointWritable, progs.TypeFlowDissector} {
 		if !Supported(typ) {
 			t.Errorf("Supported(%v) = false", typ)

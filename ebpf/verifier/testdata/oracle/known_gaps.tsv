@@ -200,15 +200,6 @@ selftests	verifier_live_stack.bpf.o:callback_write_before_read_kills	-	.	-	.	n	.
 selftests	verifier_live_stack.bpf.o:caller_stack_pruning_callback	-	.	-	.	n	.	.	.	.	.	.	.	.
 selftests	verifier_live_stack.bpf.o:helper_arg_fallback_keeps_scanning	-	.	.	.	n	n	n	n	n	n	n	n	n
 selftests	verifier_load_acquire.bpf.o:load_acquire_from_sock_pointer	n	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_lwt.bpf.o:checks_for_direct_packet_access	n	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_lwt.bpf.o:make_headroom_for_lwt_xmit	n	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_lwt.bpf.o:not_permitted_for_lwt_prog	n	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_lwt.bpf.o:packet_read_for_lwt_in	n	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_lwt.bpf.o:packet_read_for_lwt_out	n	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_lwt.bpf.o:packet_read_for_lwt_xmit	n	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_lwt.bpf.o:packet_write_for_lwt_in	n	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_lwt.bpf.o:packet_write_for_lwt_out	n	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_lwt.bpf.o:packet_write_for_lwt_xmit	n	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_map_in_map.bpf.o:invalid_inner_map_pointer	n	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_map_in_map.bpf.o:map_in_map_access	n	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_map_in_map.bpf.o:map_in_map_dynamic_inner_array_lookup_is_nullable	-	-	n	n	n	n	n	n	n	n	n	n	n
@@ -253,7 +244,6 @@ selftests	verifier_scalar_ids.bpf.o:check_ids_in_regsafe	-	.	x	x	x	.	.	.	.	.	.	.
 selftests	verifier_scalar_ids.bpf.o:ldsx_fill_scalar_id_not_shared	.	.	.	.	.	n	n	n	n	n	n	.	.
 selftests	verifier_search_pruning.bpf.o:and_register_parent_chain_bug	-	.	x	x	.	.	.	.	.	.	.	.	.
 selftests	verifier_search_pruning.bpf.o:be_verified_invalid_stack_access	-	.	x	x	.	.	.	.	.	.	.	.	.
-selftests	verifier_search_pruning.bpf.o:liveness_pruning_and_write_screening	n	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_sock.bpf.o:ctx_reuseport_array_key_flags	n	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_sock.bpf.o:field_bpf_sk_release_sk_1	-	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_sock.bpf.o:field_bpf_sk_release_sk_2	-	n	n	n	n	n	n	n	n	n	n	n	n
@@ -293,13 +283,9 @@ selftests	verifier_unpriv.bpf.o:unpriv_pseudo_func_policy	-	.	-	.	n	.	.	.	.	.	.	
 selftests	verifier_value_illegal_alu.bpf.o:flow_keys_illegal_variable_offset_alu	-	n	n	.	.	.	.	.	.	.	.	.	.
 selftests	verifier_value_or_null.bpf.o:lookup_and_null_branch_prediction	-	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_value_or_null.bpf.o:null_check_ids_in_regsafe	-	x	x	x	x	.	.	.	.	.	.	.	.
-selftests	verifier_var_off.bpf.o:access_max_out_of_bound	n	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_var_off.bpf.o:access_min_out_of_bound	n	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_var_off.bpf.o:stack_read_var_off_preserves_partial_spilled_zero	-	.	x	x	x	.	.	.	.	.	.	.	x
 selftests	verifier_var_off.bpf.o:stack_read_var_off_preserves_spilled_zero	-	.	x	x	x	.	.	.	.	.	.	.	x
 selftests	verifier_var_off.bpf.o:stack_read_var_off_preserves_spilled_zero_across_slots	-	.	x	x	x	.	.	.	.	.	.	.	x
 selftests	verifier_var_off.bpf.o:stack_write_followed_by_read	-	.	x	x	.	.	.	.	.	.	.	.	.
-selftests	verifier_var_off.bpf.o:variable_offset_ctx_access	n	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_var_off.bpf.o:variable_offset_stack_access_ok	n	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_var_off.bpf.o:variable_offset_stack_access_unbounded	n	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_xdp_direct_packet_access.bpf.o:pkt_regsafe_class_displacement	-	.	.	.	.	.	.	.	.	.	x	x	.

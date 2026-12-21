@@ -34,6 +34,9 @@ var ctxProgTypes = []ctxProgType{
 	{name: "sched_cls", typ: progs.TypeSchedCLS},
 	{name: "sched_act", typ: progs.TypeSchedACT},
 	{name: "cgroup_skb", typ: progs.TypeCgroupSKB},
+	{name: "lwt_in", typ: progs.TypeLWTIn},
+	{name: "lwt_out", typ: progs.TypeLWTOut},
+	{name: "lwt_xmit", typ: progs.TypeLWTXmit},
 	{name: "xdp", typ: progs.TypeXDP},
 	{name: "xdp_devmap", typ: progs.TypeXDP, attach: progs.AttachXDPDevMap, loadAttach: uint32(progs.AttachXDPDevMap)},
 }

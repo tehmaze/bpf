@@ -20,6 +20,13 @@ var supportedTypes = map[progs.Type]bool{
 	progs.TypeXDP:          true,
 	progs.TypeCgroupSKB:    true,
 
+	// The lightweight tunnel types read __sk_buff through the layouts of
+	// package ctx; only lwt_xmit may write packet data. Their return value
+	// is not checked.
+	progs.TypeLWTIn:   true,
+	progs.TypeLWTOut:  true,
+	progs.TypeLWTXmit: true,
+
 	// The cgroup types whose return ranges retval.go has. Their contexts
 	// have no layout yet, so a program that reads its context is left
 	// unjudged.

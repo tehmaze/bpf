@@ -290,6 +290,23 @@ func kernelKind(slug string) verifier.Kind {
 type program struct {
 	Suite, Case string
 	Prog        *verifier.Program
+
+	// Values describes the values of Prog.Maps beyond what a MapSpec says.
+	Values []valueFields
+}
+
+// valueFields are the special fields of a map's values, from its BTF.
+type valueFields struct {
+	HasTimer bool
+	TimerOff uint32
+	Kptrs    []maps.KptrField
+
+	// Other names the first field of a kernel type that package maps has no
+	// way to describe, such as "bpf_wq".
+	Other string
+
+	// Inner are the fields of the inner maps of a map of maps.
+	Inner *valueFields
 }
 
 // clangSectionTypes maps the section of a clang fixture (the last part of
@@ -426,7 +443,7 @@ func selftestPrograms(dir string) ([]program, error) {
 			spec, _ = btf.LoadFile(filepath.Join(dir, c.File))
 			specs[c.File] = spec
 		}
-		insns, maps := compactMaps(c.Insns, c.Maps, c.Used, spec)
+		insns, maps, values := compactMaps(c.Insns, c.Maps, c.Used, spec)
 		prog := &verifier.Program{
 			Instructions: insns, Type: typ, AttachType: attachTypes[c.Attach], AttachTo: attachTarget(c.Section),
 			Maps: maps, GPL: true, Flags: caseFlags(c), Externs: c.Externs,
@@ -434,7 +451,7 @@ func selftestPrograms(dir string) ([]program, error) {
 		if fi := funcInfo(spec, c); fi != nil {
 			prog.BTF, prog.FuncInfo = spec, fi
 		}
-		out = append(out, program{Suite: suiteSelftests, Case: c.Name(), Prog: prog})
+		out = append(out, program{Suite: suiteSelftests, Case: c.Name(), Prog: prog, Values: values})
 	}
 	return out, nil
 }
@@ -515,7 +532,7 @@ func isMapLoad(ins ebpf.Instruction) bool {
 
 // compactMaps keeps the maps that the program uses, in order, and renumbers
 // the map loads, as loadcheck does before it creates the maps.
-func compactMaps(code []ebpf.Instruction, defs []testelf.MapDef, used []int, spec *btf.Spec) ([]ebpf.Instruction, []verifier.MapSpec) {
+func compactMaps(code []ebpf.Instruction, defs []testelf.MapDef, used []int, spec *btf.Spec) ([]ebpf.Instruction, []verifier.MapSpec, []valueFields) {
 	want := map[int]bool{}
 	for _, i := range used {
 		want[i] = true
@@ -547,9 +564,11 @@ func compactMaps(code []ebpf.Instruction, defs []testelf.MapDef, used []int, spe
 	slices.Sort(orig)
 	renum := map[int]int{}
 	var specs []verifier.MapSpec
+	var values []valueFields
 	for n, i := range orig {
 		renum[i] = n
 		specs = append(specs, mapSpec(defs[i], spec))
+		values = append(values, mapValue(defs[i], spec))
 	}
 	insns := slices.Clone(code)
 	for i, ins := range insns {
@@ -562,7 +581,7 @@ func compactMaps(code []ebpf.Instruction, defs []testelf.MapDef, used []int, spe
 			insns[i] = ins
 		}
 	}
-	return insns, specs
+	return insns, specs, values
 }
 
 func mapSpec(d testelf.MapDef, spec *btf.Spec) verifier.MapSpec {
@@ -585,6 +604,68 @@ func mapSpec(d testelf.MapDef, spec *btf.Spec) verifier.MapSpec {
 		s.Inner = &in
 	}
 	return s
+}
+
+// mapValue finds the special fields in the values of the map d.
+func mapValue(d testelf.MapDef, spec *btf.Spec) valueFields {
+	var f valueFields
+	f.add(spec, d.Value, 0)
+	if d.Inner != nil {
+		in := mapValue(*d.Inner, spec)
+		f.Inner = &in
+	}
+	return f
+}
+
+// add records the special fields of type id of spec, which lies off bytes
+// into the value: in the members of a struct, the elements of an array and
+// the variables of a data section.
+func (f *valueFields) add(spec *btf.Spec, id, off uint32) {
+	t := resolveType(spec, id)
+	if t == nil {
+		return
+	}
+	switch t.Kind {
+	case btf.KindStruct:
+		switch t.Name {
+		case "bpf_spin_lock":
+			return // MapSpec has it.
+		case "bpf_timer":
+			f.HasTimer, f.TimerOff = true, off
+			return
+		case "bpf_wq", "bpf_task_work", "bpf_res_spin_lock", "bpf_list_head", "bpf_list_node",
+			"bpf_rb_root", "bpf_rb_node", "bpf_refcount":
+			if f.Other == "" {
+				f.Other = t.Name
+			}
+			return
+		}
+		for _, m := range t.Members {
+			f.add(spec, m.Type, off+m.Offset/8)
+		}
+	case btf.KindDatasec:
+		for _, v := range t.Secs {
+			if vt := &spec.Types[v.Type]; vt.Kind == btf.KindVar {
+				f.add(spec, vt.Ref, off+v.Offset)
+			}
+		}
+	case btf.KindArray:
+		// The first element is enough to know that there is a field.
+		f.add(spec, t.Ref, off)
+	case btf.KindPtr:
+		tag := &spec.Types[t.Ref]
+		if tag.Kind != btf.KindTypeTag {
+			return
+		}
+		switch tag.Name {
+		case "kptr", "kptr_ref", "kptr_untrusted", "percpu_kptr":
+			f.Kptrs = append(f.Kptrs, maps.KptrField{Offset: off, Tag: tag.Name, Type: tag.Ref, BTF: spec})
+		case "uptr":
+			if f.Other == "" {
+				f.Other = tag.Name
+			}
+		}
+	}
 }
 
 // spinLock finds the struct bpf_spin_lock in the value type id of spec, in

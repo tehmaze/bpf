@@ -77,8 +77,13 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `ebpf/verifier`: judges socket filter, tc, XDP, cgroup, kprobe, tracepoint,
   raw tracepoint (also writable), perf event and flow dissector programs,
   checks global functions on their own from their BTF, and refuses helpers
-  that the program type may not call. `MapSpec.Frozen` and `MapSpec.Value` let it check
-  snprintf and strncmp calls whose strings live in read-only maps.
+  that the program type may not call. `MapSpec.Frozen` and `MapSpec.Value`
+  let it check snprintf and strncmp calls whose strings live in read-only
+  maps.
+- `ebpf/verifier`: follows socket pointers from `__sk_buff.sk` through
+  `bpf_sk_fullsock`, `bpf_tcp_sock` and `bpf_get_listener_sock`, and tracks
+  the references that socket lookups and ring buffer reservations take,
+  rejecting programs that leak or misuse them.
 - `ebpf`: `WithVerifier` makes `New` run a tracking verifier such as
   `verifier.New()`; programs it cannot judge still load, and
   `VM.Unverified` says why.

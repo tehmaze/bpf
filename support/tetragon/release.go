@@ -6,12 +6,14 @@ type Release string
 // The supported Tetragon releases. A policy is checked against the fields
 // and values of one of them.
 //
-// v1.7.0 differs from v1.7.1 in two places this package models:
+// v1.7.0 differs from v1.7.1 in three places this package models:
 //
 //   - btfTypeModule, an argument field, is new in v1.7.1. A v1.7.0 policy
 //     that sets it is rejected.
 //   - returnArgAction: Post was removed in v1.7.1. v1.7.0 still takes it, so
 //     it is accepted there with a warning and rejected from v1.7.1 on.
+//   - A TracingPolicyNamespaced with uprobes loads on v1.7.0 but is rejected
+//     from v1.7.1 on, so it is accepted there with a warning.
 const (
 	// ReleaseLatest is the newest supported release.
 	ReleaseLatest Release = "v1.8.0"

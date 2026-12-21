@@ -94,3 +94,38 @@ spec:
 		}
 	}
 }
+
+func TestParseNamespacedUprobe(t *testing.T) {
+	doc := `apiVersion: cilium.io/v1alpha1
+kind: TracingPolicyNamespaced
+metadata: {name: x, namespace: ns}
+spec:
+  uprobes:
+  - path: /bin/bash
+    symbols: [readline]
+`
+
+	ps, err := Parse([]byte(doc), ParseOptions{Release: "v1.7.0"})
+	if err != nil {
+		t.Fatalf("v1.7.0: %v", err)
+	}
+
+	var warned bool
+
+	for _, d := range ps[0].Diagnostics {
+		warned = warned || (d.Severity == SeverityWarning && d.Code == CodeRelease && strings.Contains(d.Message, "rejected from v1.7.1"))
+	}
+
+	if !warned {
+		t.Errorf("v1.7.0: no warning: %v", ps[0].Diagnostics)
+	}
+
+	for _, rel := range []Release{"v1.7.1", "v1.8.0"} {
+		_, err := Parse([]byte(doc), ParseOptions{Release: rel})
+
+		var diags Diagnostics
+		if !errors.As(err, &diags) || !hasDiag(diags, "error", CodeRelease, "spec.uprobes") {
+			t.Errorf("%s: want a release error on spec.uprobes, got %v", rel, err)
+		}
+	}
+}

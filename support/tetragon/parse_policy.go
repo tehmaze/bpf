@@ -229,6 +229,16 @@ func (p *parser) spec(n *yaml.Node, pol *Policy) {
 			pol.Spec.LSMHooks = p.hooks(e.val, fpath, HookLSM, sc)
 		case "uprobes":
 			pol.Spec.UProbes = p.hooks(e.val, fpath, HookUprobe, sc)
+
+			if pol.Kind == KindTracingPolicyNamespaced {
+				if p.rel == relV170 {
+					p.warnf(CodeRelease, p.resolve(e.val), fpath,
+						"a TracingPolicyNamespaced carrying uprobes loads on Tetragon v1.7.0 but is rejected from v1.7.1 on")
+				} else {
+					p.errorf(CodeRelease, p.resolve(e.val), fpath,
+						"a TracingPolicyNamespaced must not carry uprobes; Tetragon v1.7.1 and later reject them")
+				}
+			}
 		case "options":
 			pol.Spec.Options = p.options(e.val, fpath)
 		case "podSelector":

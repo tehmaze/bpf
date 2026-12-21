@@ -232,7 +232,7 @@ type Result struct {
 func Verify(p *Program, opts ...Option) (*Result, error) {
 	c := newConfig(opts)
 	if !c.anyType {
-		if err := checkSupported(p); err != nil {
+		if err := checkSupported(p, &c); err != nil {
 			return nil, err
 		}
 	}

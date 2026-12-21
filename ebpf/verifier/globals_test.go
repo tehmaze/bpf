@@ -24,7 +24,8 @@ const (
 	fVoid     = 18 // void g(void)
 	fStaticV  = 19 // static void g(void)
 	fStaticI  = 20 // static int g(void)
-	nGlobalsT = 21
+	fU64Ctx   = 24 // int g(u64 *ctx __arg_ctx)
+	nGlobalsT = 26
 )
 
 // globalsBTF is the BTF of the functions the tests call.
@@ -51,6 +52,11 @@ func globalsBTF() *btf.Spec {
 	set(fVoid, btf.Type{Kind: btf.KindFunc, Name: "g_void", Ref: 17, Linkage: btf.LinkageGlobal})
 	set(fStaticV, btf.Type{Kind: btf.KindFunc, Name: "s_void", Ref: 17, Linkage: btf.LinkageStatic})
 	set(fStaticI, btf.Type{Kind: btf.KindFunc, Name: "s_int", Ref: 5, Linkage: btf.LinkageStatic})
+	set(21, btf.Type{Kind: btf.KindInt, Name: "u64", Size: 8})
+	set(22, btf.Type{Kind: btf.KindPtr, Ref: 21})
+	set(23, btf.Type{Kind: btf.KindFuncProto, Ref: tInt, Params: []btf.Param{{Name: "ctx", Type: 22}}})
+	set(fU64Ctx, btf.Type{Kind: btf.KindFunc, Name: "g_u64_ctx", Ref: 23, Linkage: btf.LinkageGlobal})
+	set(25, btf.Type{Kind: btf.KindDeclTag, Name: "arg:ctx", Ref: fU64Ctx, CompIdx: 0})
 	return &btf.Spec{Types: ts}
 }
 
@@ -62,6 +68,12 @@ func withFunc(insns []ebpf.Instruction, start int, fn uint32) *Program {
 		BTF:      globalsBTF(),
 		FuncInfo: []btf.FuncInfo{{InsnOff: 0, TypeID: fMain}, {InsnOff: uint32(start), TypeID: fn}},
 	}
+}
+
+// asSyscall makes p a syscall program.
+func asSyscall(p *Program) *Program {
+	p.Type = progs.TypeSyscall
+	return p
 }
 
 func TestGlobalFunctions(t *testing.T) {
@@ -106,6 +118,17 @@ func TestGlobalFunctions(t *testing.T) {
 		{name: "tagged void pointer before Linux 6.8", prog: withFunc(call(nil, ret0...), 2, fVoidCtx),
 			opts: []Option{v(6, 6)}, want: "must point to a scalar"},
 		{name: "tagged void pointer", prog: withFunc(call(nil, ret0...), 2, fVoidCtx), opts: []Option{v(6, 12)}},
+		{name: "tagged u64 pointer in a socket filter", prog: withFunc(call(nil, ret0...), 2, fU64Ctx),
+			opts: []Option{v(6, 12)}, unimpl: true},
+		{name: "tagged u64 pointer in a syscall program", prog: asSyscall(withFunc(call(nil, ret0...), 2, fU64Ctx)),
+			opts: []Option{v(6, 12)}},
+		{name: "tagged void pointer in a syscall program", prog: asSyscall(withFunc(call(nil, ret0...), 2, fVoidCtx)),
+			opts: []Option{v(6, 12)}},
+		{name: "tagged pointer moved by a variable in a syscall program", opts: []Option{v(7, 3)},
+			prog: asSyscall(withFunc(call([]ebpf.Instruction{
+				ebpf.Mov64Reg(r6, r1), ebpf.CallImm(hKtime), ebpf.And64Imm(r0, 4), ebpf.Add64Reg(r6, r0), ebpf.Mov64Reg(r1, r6),
+			}, ret0...), 7, fVoidCtx)),
+			want: "variable ctx access var_off=(0x0; 0x4) disallowed"},
 		{name: "tag the kernel does not know", prog: withFunc(call(nil, ret0...), 2, fUntrust),
 			opts: []Option{v(6, 12)}, want: "arg#0 has unsupported set of tags"},
 		{name: "tag the walk does not model", prog: withFunc(call(nil, ret0...), 2, fUntrust),

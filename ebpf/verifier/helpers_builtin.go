@@ -120,6 +120,14 @@ var builtinDefs = []helperDef{
 	{"sysctl_get_new_value", []ebpf.ArgKind{aCtx, aUninit, aSize}, ebpf.RetInteger, false},
 	{"sysctl_set_new_value", []ebpf.ArgKind{aCtx, aMem, aSize}, ebpf.RetInteger, false},
 
+	// The helpers of syscall programs. The oracle's programs pass each of
+	// them a constant size and initialised stack memory; bpf_sys_bpf takes
+	// the attribute union and its size, bpf_btf_find_by_name_kind a name
+	// with its length, a kind and flags.
+	{"sys_bpf", []ebpf.ArgKind{aAny, aMem, aSize}, ebpf.RetInteger, false},
+	{"sys_close", []ebpf.ArgKind{aAny}, ebpf.RetInteger, false},
+	{"btf_find_by_name_kind", []ebpf.ArgKind{aMem, aSize, aAny, aAny}, ebpf.RetInteger, false},
+
 	// strtol and strtoul read a string, take the base in the flags and
 	// store the number through a pointer to eight bytes.
 	{"strtol", []ebpf.ArgKind{aMem, aSize, aAny, aLong}, ebpf.RetInteger, false},

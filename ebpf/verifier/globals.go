@@ -221,6 +221,12 @@ func taggedCtxNames(t progs.Type) []string {
 		return []string{"bpf_perf_event_data", "pt_regs", "bpf_user_pt_regs_t"}
 	case progs.TypeRawTracepoint, progs.TypeRawTracepointWritable:
 		return []string{"bpf_raw_tracepoint_args", "u64", "__u64"}
+	case progs.TypeSyscall:
+		// The oracle's syscall programs pass the context to functions that
+		// take it as void *, as u64 * and as a pointer to an unrelated
+		// struct. Only the types seen there are taken; other pointees are
+		// not judged.
+		return []string{"u64", "__u64", "whatever"}
 	}
 	if n := canonicalCtxName(t); n != "" {
 		return []string{n}
@@ -251,7 +257,10 @@ func (w *walker) callGlobal(st *verifierState, gf *globalFunc, pc int) error {
 			if r.Type != PtrToCtx {
 				return errf(KindHelper, "arg#%d expected pointer to ctx, but got %s", i, typeName(r))
 			}
-			if v, ok := r.Var.IsConst(); r.Off != 0 || !ok || v != 0 {
+			if _, ok := r.Var.IsConst(); !ok {
+				return errf(KindContext, "variable ctx access var_off=%s disallowed", r.Var.Var)
+			}
+			if v, _ := r.Var.IsConst(); r.Off != 0 || v != 0 {
 				return errf(KindMemAccess, "dereference of modified ctx ptr R%d off=%d disallowed", reg, r.Off)
 			}
 		}

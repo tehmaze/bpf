@@ -3,6 +3,7 @@ package verifier
 import (
 	"fmt"
 
+	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
 )
 
@@ -64,6 +65,10 @@ var supportedTypes = map[progs.Type]bool{
 	progs.TypeSKReuseport: true,
 	progs.TypeSKLookup:    true,
 	progs.TypeSockOps:     true,
+
+	// A syscall program reads a buffer of the caller's as its context;
+	// syscall.go has what the oracle settled about it.
+	progs.TypeSyscall: true,
 }
 
 // Supported reports whether Verify judges programs of type t. For other
@@ -72,9 +77,25 @@ func Supported(t progs.Type) bool { return supportedTypes[t] }
 
 // checkSupported reports a program type that Verify cannot judge yet. It
 // rejects nothing.
-func checkSupported(p *Program) error {
+func checkSupported(p *Program, c *config) error {
 	if !supportedTypes[p.Type] {
 		return fmt.Errorf("%w: rules of %v programs", ErrNotImplemented, p.Type)
+	}
+	if p.Type == progs.TypeSyscall {
+		if !c.since(5, 14) {
+			// The type came with Linux 5.14. The oracle's kernels before
+			// 5.15 refused every syscall program as an unknown type, which
+			// says nothing about the verifier's rules.
+			return fmt.Errorf("%w: syscall programs before Linux 5.14", ErrNotImplemented)
+		}
+		// Arena maps come with address space casts and arena kfuncs that
+		// the walk has no rules for, and the programs of the oracle that
+		// use them are syscall programs.
+		for i := range p.Maps {
+			if p.Maps[i].Type == maps.TypeArena {
+				return fmt.Errorf("%w: arena maps", ErrNotImplemented)
+			}
+		}
 	}
 	return nil
 }

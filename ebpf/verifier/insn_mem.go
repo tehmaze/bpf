@@ -341,6 +341,9 @@ func (w *walker) memAccess(st *verifierState, regno, insnOff, size int, write bo
 
 // ctxAccess checks an access to the program context.
 func (w *walker) ctxAccess(st *verifierState, regno int, r *regState, insnOff, size int, write bool, val regState, signed bool) (regState, error) {
+	if syscallProgram(w.p.Type) && w.c.layout == nil {
+		return w.syscallCtxAccess(regno, r, insnOff, size, write, val, signed)
+	}
 	if _, ok := w.ctx.(unsupportedContext); ok {
 		return regState{}, notImpl("context of %v programs", w.p.Type)
 	}

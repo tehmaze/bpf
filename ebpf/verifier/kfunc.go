@@ -23,6 +23,10 @@ var kfuncs = map[string]kfuncDef{
 	"bpf_strnstr":            {6, 17, (*walker).strSearch},
 	"bpf_strncasestr":        {6, 19, (*walker).strSearch},
 
+	// A test kfunc of the kernel's own, which takes memory and its length.
+	// The oracle ran it from 6.1 on, in syscall programs.
+	"bpf_kfunc_call_test_mem_len_pass1": {6, 1, (*walker).syscallMemLen},
+
 	"bpf_dynptr_from_skb":      {6, 4, (*walker).dynptrFromSkb},
 	"bpf_dynptr_from_xdp":      {6, 4, (*walker).dynptrFromXdp},
 	"bpf_dynptr_from_skb_meta": {6, 18, (*walker).dynptrFromSkbMeta},
@@ -140,6 +144,11 @@ func (w *walker) strSearch(st *verifierState, _ int) error {
 // flags), which only a sleepable program may call. It writes up to dst__sz
 // bytes at dst; the user pointer is not checked.
 func (w *walker) copyFromUserStr(st *verifierState, _ int) error {
+	if syscallProgram(w.p.Type) {
+		// A syscall program sleeps, but no oracle program calls the kfunc
+		// from one.
+		return notImpl("bpf_copy_from_user_str in %v programs", w.p.Type)
+	}
 	if w.p.Flags&FlagSleepable == 0 {
 		return errf(KindHelper, "program must be sleepable to call sleepable kfunc bpf_copy_from_user_str")
 	}

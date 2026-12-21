@@ -510,6 +510,10 @@ func (w *walker) helperMem(st *verifierState, regno, size int, write bool) error
 			return nil
 		}
 		return checkMem(regno, r, 0, size)
+	case PtrToCtx:
+		if syscallProgram(w.p.Type) {
+			return w.syscallHelperMem(regno, r, size)
+		}
 	}
 	return typeMismatch(regno, r, "fp, pkt, pkt_meta, map_key, map_value, mem")
 }

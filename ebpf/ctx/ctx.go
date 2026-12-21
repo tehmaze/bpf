@@ -244,7 +244,7 @@ func (l *Layout) Access(off, size uint32, write bool, v bpf.KernelVersion) (Fiel
 				return Field{}, l.refuse(off, size, write, "stores to "+f.Name+" take 4 or 8 bytes")
 			}
 			f.Size = size
-		case size != f.Size && !(f.NarrowStore && narrowOK(f, off, size, v)):
+		case size != f.Size && (!f.NarrowStore || !narrowOK(f, off, size, v)):
 			return Field{}, l.refuse(off, size, write, "stores to "+f.Name+" take all "+fmt.Sprint(f.Size)+" bytes")
 		}
 		return f, nil

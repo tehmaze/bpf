@@ -7,10 +7,12 @@ import (
 
 // Releases that added socket context fields, as the verifier oracle saw
 // them: sockV515 is the first one that has sk_reuseport_md.sk (Linux 5.10
-// refuses it) and sockV66 the first with bpf_sock_ops.skb_hwtstamp. Linux 5.4
-// is sockV54 and 5.10 sockV510.
+// refuses it), sockV61 the first with bpf_sk_lookup.ingress_ifindex and
+// sockV66 the first with bpf_sock_ops.skb_hwtstamp. Linux 5.4 is sockV54
+// and 5.10 sockV510.
 var (
 	sockV515 = bpf.KernelVersion{Major: 5, Minor: 15}
+	sockV61  = bpf.KernelVersion{Major: 6, Minor: 1}
 	sockV66  = bpf.KernelVersion{Major: 6, Minor: 6}
 )
 
@@ -101,7 +103,10 @@ const (
 	lookupLocalIP4   = 40
 	lookupLocalIP6   = 44
 	lookupLocalPort  = 60
-	lookupStructSize = 64
+	lookupIngressIf  = 64
+	// bpf_sk_lookup is 8-byte aligned (it opens with an 8-byte union), so the
+	// four bytes after ingress_ifindex are tail padding and sizeof is 72.
+	lookupStructSize = 72
 )
 
 // lookupLayout is the context of a BPF_PROG_TYPE_SK_LOOKUP program: the
@@ -110,7 +115,8 @@ const (
 // value in a 4-byte slot, which a program may load as the two halves of the
 // slot too. Every field is read-only and, but for sk, takes loads of one and
 // two bytes as well as whole ones; the addresses of IPv6 also take words.
-// The ingress_ifindex that newer releases have after local_port is left out.
+// ingress_ifindex, the interface the packet arrived on, is there from Linux
+// 6.1. No field of the struct is left out.
 var lookupLayout = &Layout{
 	Type: progs.TypeSKLookup, Struct: "bpf_sk_lookup", Size: lookupStructSize,
 	Fields: []Field{
@@ -123,6 +129,7 @@ var lookupLayout = &Layout{
 		{Name: "local_ip4", Off: lookupLocalIP4, Size: 4, Read: true, Narrow: narrow12},
 		{Name: "local_ip6", Off: lookupLocalIP6, Size: 16, Read: true, Narrow: narrow12 | narrowWord},
 		{Name: "local_port", Off: lookupLocalPort, Size: 4, Read: true, Narrow: narrow12},
+		{Name: "ingress_ifindex", Off: lookupIngressIf, Size: 4, Read: true, Narrow: narrow12, Since: sockV61},
 	},
 }
 

@@ -44,7 +44,7 @@ program counter, and `KernelVersion`.
 - `WithVerifier`: runs a tracking verifier such as `ebpf/verifier` in `New`.
 - Bounds-checked memory model; per-run instruction limit (default 1,000,000);
   at most 8 call frames of 512 bytes each.
-- Helpers (`DefaultHelpers`, 62 in all):
+- Helpers (`DefaultHelpers`, 76 in all):
   - maps: `map_lookup_elem`, `map_update_elem`, `map_delete_elem`,
     `map_push_elem`, `map_pop_elem`, `map_peek_elem`,
     `map_lookup_percpu_elem`, `for_each_map_elem`, `tail_call`;
@@ -53,6 +53,11 @@ program counter, and `KernelVersion`.
     `perf_event_output`;
   - packets: `skb_load_bytes`, `skb_store_bytes`, `csum_diff`,
     `xdp_adjust_head`, `xdp_adjust_meta`, `xdp_adjust_tail`;
+  - sockets, over a table in `ctx.Env.Sockets`: `sk_lookup_tcp`,
+    `sk_lookup_udp`, `skc_lookup_tcp`, `sk_release`, `sk_fullsock`,
+    `tcp_sock`, `skc_to_tcp_sock`, `get_listener_sock`;
+  - strings: `strncmp`, `snprintf`, `strtol`, `strtoul`;
+  - locks and storage: `spin_lock`, `spin_unlock`, `get_local_storage`;
   - memory reads: `probe_read`, `probe_read_str`, `probe_read_user`,
     `probe_read_user_str`, `probe_read_kernel`, `probe_read_kernel_str`,
     `copy_from_user`, `probe_write_user`, `per_cpu_ptr`, `this_cpu_ptr`;
@@ -63,24 +68,28 @@ program counter, and `KernelVersion`.
   - tracing: `get_stackid`, `get_stack`, `override_return`, `get_func_ip`,
     `get_attach_cookie`, `get_func_arg`, `get_func_ret`, `get_func_arg_cnt`,
     `seq_write`, `ima_inode_hash`, `ima_file_hash`, `trace_printk`;
-  - time and other: `ktime_get_ns`, `ktime_get_boot_ns`, `jiffies64`,
-    `get_prandom_u32`, `get_smp_processor_id`, and `loop`, which calls a
-    subprogram through a function address.
+  - time and other: `ktime_get_ns`, `ktime_get_boot_ns`,
+    `ktime_get_coarse_ns`, `jiffies64`, `get_prandom_u32`,
+    `get_smp_processor_id`, and `loop`, which calls a subprogram through a
+    function address.
 - Custom helpers via `HelperSet.Register`, and `HelperSet.Lookup` to wrap
   one; `Call.Bytes`, `CString`, `Map`, `MapValue`, `Exit` and `Callback` for
   helper authors. kfuncs by name with `KfuncSet`, and ksyms with
   `WithKsyms`.
 - `VM` is immutable and safe for concurrent use.
 
-## `ebpf/maps`: 18 map types
+## `ebpf/maps`: 20 map types
 
 - `Array`, `PerCPUArray`, `Hash`, `PerCPUHash`, `LRUHash`, `LRUPerCPUHash`,
   `LPMTrie`, `ProgArray`, `PerfEventArray`, `RingBuf`, `Queue`, `Stack`,
-  `BloomFilter`, `StackTrace`, `TaskStorage`, array and hash of maps
+  `BloomFilter`, `StackTrace`, `TaskStorage`, `CgroupStorage`,
+  `PerCPUCgroupStorage`, array and hash of maps
   (`MapOfMaps`), and `InsnArray` (the jump tables of `gotox`), behind a
   common `Map` interface. `New` creates one from a `Spec`. They have the
   kernel's update flags (`UpdateAny`, `UpdateNoExist`, `UpdateExist`) and
   error conditions, and `Errno` to map errors to Linux errno values.
+- A value's `struct bpf_spin_lock` is left alone by updates, which accept
+  `BPF_F_LOCK`; `LookupElem` returns user space a copy with the lock cleared.
 - Safe for concurrent use; `Array.All` and `Hash.All` iterate with `iter.Seq2`.
 - `RingBufReader` and `PerfReader` read what programs write, as user space
   does.

@@ -239,7 +239,7 @@ func (w *KernelWorld) load(dir string, o *Object) (*kernelObject, error) {
 		}
 		// A tail call target the kernel refuses stays out of its array, on
 		// both sides: a step that reaches it misses the tail call.
-		w.Plan.logf("kernel %s refused %s: %s; its slot stays empty on both sides", o.Name, name, tailLines([]byte(r.Log), 1))
+		w.Plan.logf("kernel %s refused %s: %s; its slot stays empty on both sides", o.Name, name, verifierReason([]byte(r.Log)))
 		refused = append(refused, name)
 	}
 	if len(refused) > 0 {
@@ -473,6 +473,21 @@ func tailLines(log []byte, n int) string {
 	}
 	lines := strings.Split(strings.TrimRight(string(log), "\n"), "\n")
 	return strings.Join(lines[max(0, len(lines)-n):], "\n")
+}
+
+// verifierReason returns the last line of a verifier log that is not the
+// statistics line ("processed N insns ...") or blank: the reason it refused.
+func verifierReason(log []byte) string {
+	if i := bytes.IndexByte(log, 0); i >= 0 {
+		log = log[:i]
+	}
+	lines := strings.Split(strings.TrimRight(string(log), "\n"), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		if l := strings.TrimSpace(lines[i]); l != "" && !strings.HasPrefix(l, "processed ") {
+			return l
+		}
+	}
+	return ""
 }
 
 // monotonicSeconds is the whole seconds of CLOCK_MONOTONIC, the clock of

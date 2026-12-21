@@ -333,6 +333,9 @@ func (w *walker) exit(st *verifierState) (bool, error) {
 		return true, w.exitGlobal(st)
 	}
 	ret := f.Regs[0]
+	if f.Callback {
+		return false, w.exitCallback(st)
+	}
 	if st.Cur > 0 && len(st.Refs) > 0 {
 		return false, notImpl("return from a subprogram with references held")
 	}

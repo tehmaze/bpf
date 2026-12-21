@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"math/rand/v2"
+	"slices"
 	"testing"
 
 	"github.com/tehmaze/bpf"
@@ -53,7 +54,7 @@ func checkRun(t testing.TB, raw, ctx []byte) bool {
 
 func acceptedCorpus(t testing.TB) [][]byte {
 	var out [][]byte
-	for _, c := range walkCases {
+	for _, c := range slices.Concat(walkCases, callbackCases) {
 		if c.want != "" || c.noRun || c.typ != 0 || len(c.opts) > 0 {
 			continue
 		}

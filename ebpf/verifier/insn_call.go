@@ -100,6 +100,9 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 	if w.p.Type != progs.TypeUnspec && w.c.features.ProgramHelper(w.p.Type, id) == kernel.Absent {
 		return errf(KindHelper, "program of this type cannot use helper %s", helperLabel(id))
 	}
+	if id == helperTailCall && st.inCallback() {
+		return notImpl("tail call in a callback")
+	}
 	if id == helperTailCall && len(st.Refs) > 0 {
 		return errf(KindHelper, "tail_call would lead to reference leak")
 	}
@@ -114,6 +117,9 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 	}
 	if done, err := w.sockHelper(st, id); done {
 		return err
+	}
+	if id == helperLoop {
+		return w.loopHelper(st)
 	}
 	proto, ok := w.c.helper(id)
 	if !ok {

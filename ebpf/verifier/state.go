@@ -228,6 +228,14 @@ type funcState struct {
 
 	// Subprog is the index of the subprogram the frame runs.
 	Subprog int
+
+	// Callback marks a frame that a helper such as bpf_loop called. Its
+	// exit returns to the call, which may run it again.
+	Callback bool
+
+	// CallbackDepth counts the callback iterations that this frame has
+	// walked since its last call of the helper went on past it.
+	CallbackDepth int
 }
 
 // newFuncState returns a frame with R10 set to the frame pointer and every
@@ -381,7 +389,9 @@ func (old *verifierState) covers(cur *verifierState) bool {
 	ids := map[uint32]uint32{}
 	for i, of := range old.Frames {
 		cf := cur.Frames[i]
-		if of.CallSite != cf.CallSite || of.Subprog != cf.Subprog || of.Frame != cf.Frame {
+		if of.CallSite != cf.CallSite || of.Subprog != cf.Subprog || of.Frame != cf.Frame ||
+			of.CallbackDepth > cf.CallbackDepth {
+			// A frame with fewer iterations behind it has more ahead.
 			return false
 		}
 		for r := range of.Regs {

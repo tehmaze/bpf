@@ -437,7 +437,7 @@ func (g *graph) markPrune() {
 		if in.Op == ebpf.OpCall && next < g.n {
 			g.prune[next] = true
 		}
-		if in.Op == ebpf.OpMayGoto {
+		if in.Op == ebpf.OpMayGoto || isCallbackSite(in) {
 			g.prune[pc] = true
 		}
 	}

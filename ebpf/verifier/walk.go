@@ -106,6 +106,11 @@ type walker struct {
 	globals     map[int]*globalFunc
 	globalQueue []*globalFunc
 	root        *globalFunc
+
+	// spawn is the path into a callback that the last helper call
+	// started, callbacks the number of those paths.
+	spawn     *verifierState
+	callbacks int
 }
 
 // walkStats are the work counts of one walk, kept whether it accepts or
@@ -154,6 +159,13 @@ func verify(p *Program, c *config) (*Result, error) {
 	w.ctx = contextFor(p, c)
 	w.globals = globalsOf(p, c, g)
 	err = w.run()
+	var e *Error
+	if w.callbacks > 0 && errors.As(err, &e) && e.Kind == KindComplexity {
+		// Linux leaves out the scalars whose bounds no safety check
+		// used when it compares callback iterations, so its walk ends
+		// where this one, which compares every bound, may run on.
+		err = notImpl("callback iterations that do not converge")
+	}
 	if c.stats != nil {
 		*c.stats = walkStats{processed: w.processed, compares: w.compares}
 	}
@@ -283,10 +295,15 @@ func (w *walker) prune(cur *branch, pc int) (bool, error) {
 	st := cur.st
 	list := w.states[pc]
 	mayGoto := w.g.at[pc].Op == ebpf.OpMayGoto
+	callback := isCallbackSite(w.g.at[pc])
 	for i := len(list) - 1; i >= 0; i-- {
 		s := list[i]
 		switch {
-		case s.live == 0:
+		case s.live == 0, callback:
+			// At a call that runs a callback, a state still being
+			// explored also covers: the callback iterations have
+			// converged. A state identical to one still being explored
+			// never gets to the loop check below.
 			w.compares++
 			if s.st.covers(st) {
 				return true, nil
@@ -369,7 +386,7 @@ func sameRegs(a, b *verifierState) bool {
 	back := map[uint32]uint32{}
 	for i, af := range a.Frames {
 		bf := b.Frames[i]
-		if af.CallSite != bf.CallSite || af.Subprog != bf.Subprog || af.Frame != bf.Frame {
+		if !sameFrame(af, bf) {
 			return false
 		}
 		for r := range af.Regs {
@@ -392,7 +409,7 @@ func identical(a, b *verifierState, anyFrame bool) bool {
 	back := map[uint32]uint32{}
 	for i, af := range a.Frames {
 		bf := b.Frames[i]
-		if af.CallSite != bf.CallSite || af.Subprog != bf.Subprog || af.Frame != bf.Frame {
+		if !sameFrame(af, bf) {
 			return false
 		}
 		for r := range af.Regs {
@@ -423,6 +440,13 @@ func identical(a, b *verifierState, anyFrame bool) bool {
 	return true
 }
 
+// sameFrame reports whether two frames run the same call of the same
+// subprogram.
+func sameFrame(a, b *funcState) bool {
+	return a.CallSite == b.CallSite && a.Subprog == b.Subprog && a.Frame == b.Frame &&
+		a.CallbackDepth == b.CallbackDepth
+}
+
 // fingerprintSeed seeds the fingerprints of one process.
 var fingerprintSeed = maphash.MakeSeed()
 
@@ -438,6 +462,7 @@ func (w *walker) fingerprint(s *verifierState) (full, regs uint64) {
 	buf = binary.LittleEndian.AppendUint64(buf, uint64(len(s.Frames))<<32|uint64(s.Cur)<<16|uint64(len(s.Refs)))
 	for _, f := range s.Frames {
 		buf = binary.LittleEndian.AppendUint64(buf, uint64(f.CallSite+1)<<32|uint64(f.Subprog)<<16|uint64(f.Frame))
+		buf = binary.LittleEndian.AppendUint64(buf, uint64(f.CallbackDepth))
 		for i := range f.Regs {
 			buf = appendReg(buf, &f.Regs[i])
 		}
@@ -555,9 +580,14 @@ func (w *walker) jumpInsn(st *verifierState, in *ebpf.Instruction, pc int) (alt 
 	case ebpf.OpCall:
 		err = w.call(st, in, pc)
 		if err != nil || in.Src == ebpf.CallPseudo {
+			w.spawn = nil
 			return nil, false, err
 		}
 		st.InsnIdx = next
+		if w.spawn != nil {
+			alt, w.spawn = w.spawn, nil
+			return alt, false, nil
+		}
 		if in.Src == ebpf.CallHelper && in.Imm == helperTailCall && st.Cur > 0 && w.c.since(6, 19) {
 			// A tail call that succeeds ends the subprogram: the caller
 			// resumes with what the program it jumped to returns. Linux
@@ -626,7 +656,8 @@ func (w *walker) ldImm64(st *verifierState, in *ebpf.Instruction, pc int) error 
 		r.Map = m
 		f.Regs[d] = r
 	case ebpf.PseudoFunc:
-		f.Regs[d] = newPtr(PtrToFunc, 0)
+		// Off holds the first instruction of the subprogram.
+		f.Regs[d] = newPtr(PtrToFunc, int32(pc+1+int(in.Imm)))
 	case ebpf.PseudoBTFID:
 		r := newPtr(PtrToBTFID, 0)
 		r.BTFID = uint32(in.Imm)

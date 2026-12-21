@@ -628,8 +628,11 @@ func (c walkCase) program(t testing.TB) *Program {
 	return &Program{Instructions: build(t, c.prog), Type: typ, Maps: testMaps(), GPL: c.gpl}
 }
 
-func TestWalk(t *testing.T) {
-	for _, c := range walkCases {
+func TestWalk(t *testing.T) { runWalkCases(t, walkCases) }
+
+// runWalkCases verifies each case and checks the verdict it wants.
+func runWalkCases(t *testing.T, cases []walkCase) {
+	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			res, err := Verify(c.program(t), c.opts...)
 			if c.want == "" {

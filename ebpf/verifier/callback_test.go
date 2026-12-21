@@ -1,0 +1,177 @@
+package verifier
+
+import (
+	"testing"
+
+	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf"
+)
+
+// loopCall calls bpf_loop with n iterations of the callback at label cb and
+// the stack slot at fp-16 as its context, then returns the 8 bytes there.
+func loopCall(n int32) func(a *ebpf.Assembler) {
+	return func(a *ebpf.Assembler) {
+		a.Emit(ebpf.StDW(r10, -16, 0), ebpf.StDW(r10, -8, 0), ebpf.Mov64Imm(r1, n))
+		a.LdFunc(r2, "cb")
+		a.Emit(ebpf.Mov64Reg(r3, r10), ebpf.Add64Imm(r3, -16), ebpf.Mov64Imm(r4, 0), ebpf.CallImm(helperLoop),
+			ebpf.LdxDW(r0, r10, -16), ebpf.Exit())
+		a.Label("cb")
+	}
+}
+
+// withCallback returns a program that calls bpf_loop n times with the
+// callback body.
+func withCallback(n int32, body ...ebpf.Instruction) func(a *ebpf.Assembler) {
+	return func(a *ebpf.Assembler) {
+		loopCall(n)(a)
+		a.Emit(body...)
+	}
+}
+
+// callbackCases are the walk cases of bpf_loop callbacks.
+var callbackCases = []walkCase{
+	{name: "counting callback", prog: withCallback(4,
+		ebpf.LdxDW(r0, r2, 0), ebpf.Add64Imm(r0, 1), ebpf.StxDW(r2, r0, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())},
+	{name: "callback that stops the loop", prog: withCallback(4, ebpf.Mov64Imm(r0, 1), ebpf.Exit())},
+	{name: "loop count from a helper", prog: func(a *ebpf.Assembler) {
+		a.Emit(ebpf.CallImm(hKtime), ebpf.Mov64Reg(r1, r0))
+		a.LdFunc(r2, "cb")
+		a.Emit(ebpf.Mov64Imm(r3, 0), ebpf.Mov64Imm(r4, 0), ebpf.CallImm(helperLoop), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		a.Label("cb")
+		a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}},
+	// The callback indexes a 16-byte map value with a counter that it
+	// keeps in its context: 16 iterations stay inside, 17 do not.
+	{name: "iterations bounded by the loop count", prog: indexedLoop(16)},
+	{name: "one iteration too many", prog: indexedLoop(17), want: "invalid access to map value", insn: 23, kind: KindMemAccess},
+	// The first iteration replaces the pointer in the context with the
+	// scalar it points to, which the second iteration dereferences.
+	{name: "unsafe on the second iteration", prog: func(a *ebpf.Assembler) {
+		a.Emit(ebpf.StDW(r10, -16, 0), ebpf.Mov64Reg(r1, r10), ebpf.Add64Imm(r1, -16), ebpf.StxDW(r10, r1, -8),
+			ebpf.Mov64Imm(r1, 2))
+		a.LdFunc(r2, "cb")
+		a.Emit(ebpf.Mov64Reg(r3, r10), ebpf.Add64Imm(r3, -8), ebpf.Mov64Imm(r4, 0), ebpf.CallImm(helperLoop),
+			ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		a.Label("cb")
+		a.Emit(ebpf.LdxDW(r1, r2, 0), ebpf.LdxDW(r0, r1, 0), ebpf.StxDW(r2, r0, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}, want: "R1 invalid mem access 'scalar'", insn: 14, kind: KindMemAccess},
+	{name: "callback returns 2", prog: withCallback(1, ebpf.Mov64Imm(r0, 2), ebpf.Exit()),
+		want: "At callback return the register R0", insn: 12, kind: KindReturn},
+	{name: "callback returns a pointer", prog: withCallback(1, ebpf.Mov64Reg(r0, r2), ebpf.Exit()),
+		want: "R0 not a scalar value", insn: 12, kind: KindReturn},
+	{name: "callback without R0", prog: withCallback(1, ebpf.Exit()), want: "R0 !read_ok", insn: 11, kind: KindUninit},
+	{name: "infinite loop in a callback", prog: withCallback(1, ebpf.JA(-1)),
+		want: "infinite loop detected", insn: 11, kind: KindLoop},
+	{name: "loop count is a pointer", prog: func(a *ebpf.Assembler) {
+		a.LdFunc(r2, "cb")
+		a.Emit(ebpf.Mov64Imm(r3, 0), ebpf.Mov64Imm(r4, 0), ebpf.CallImm(helperLoop), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		a.Label("cb")
+		a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}, want: "R1 type=ctx expected=scalar", insn: 4, kind: KindHelper},
+	{name: "callback is not a function", prog: func(a *ebpf.Assembler) {
+		a.Emit(ebpf.Mov64Imm(r1, 1), ebpf.Mov64Imm(r2, 0), ebpf.Mov64Imm(r3, 0), ebpf.Mov64Imm(r4, 0),
+			ebpf.CallImm(helperLoop), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}, want: "R2 type=scalar expected=func", insn: 4, kind: KindHelper},
+	{name: "context is the program context", prog: func(a *ebpf.Assembler) {
+		a.Emit(ebpf.Mov64Reg(r3, r1), ebpf.Mov64Imm(r1, 1))
+		a.LdFunc(r2, "cb")
+		a.Emit(ebpf.Mov64Imm(r4, 0), ebpf.CallImm(helperLoop), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		a.Label("cb")
+		a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}, want: "R3 type=ctx expected=fp", insn: 5, kind: KindHelper},
+	{name: "null context read", prog: func(a *ebpf.Assembler) {
+		a.Emit(ebpf.Mov64Imm(r1, 1))
+		a.LdFunc(r2, "cb")
+		a.Emit(ebpf.Mov64Imm(r3, 0), ebpf.Mov64Imm(r4, 0), ebpf.CallImm(helperLoop), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		a.Label("cb")
+		a.Emit(ebpf.LdxDW(r0, r2, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}, want: "R2 invalid mem access 'scalar'", insn: 8, kind: KindMemAccess},
+	{name: "pointer flags unprivileged", prog: func(a *ebpf.Assembler) {
+		a.Emit(ebpf.Mov64Reg(r4, r10), ebpf.Mov64Imm(r1, 1))
+		a.LdFunc(r2, "cb")
+		a.Emit(ebpf.Mov64Imm(r3, 0), ebpf.CallImm(helperLoop), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		a.Label("cb")
+		a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}, opts: []Option{WithUnprivileged()}, want: "R4 leaks addr into helper function", insn: 5, kind: KindPointerArith},
+	// The first loop sets a flag that makes the second loop index the map
+	// value. Past the first loop the second starts counting afresh, so it
+	// reaches index 16.
+	{name: "second loop after a callback ran", prog: func(a *ebpf.Assembler) {
+		lookupValue(a)
+		a.Emit(ebpf.StDW(r10, -8, 0), ebpf.Mov64Imm(r1, 1))
+		a.LdFunc(r2, "set")
+		a.Emit(ebpf.Mov64Reg(r3, r10), ebpf.Add64Imm(r3, -24), ebpf.Mov64Imm(r4, 0), ebpf.CallImm(helperLoop),
+			ebpf.Mov64Imm(r1, 17))
+		a.LdFunc(r2, "cb")
+		a.Emit(ebpf.Mov64Reg(r3, r10), ebpf.Add64Imm(r3, -24), ebpf.Mov64Imm(r4, 0), ebpf.CallImm(helperLoop),
+			ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		a.Label("set")
+		a.Emit(ebpf.StDW(r2, 16, 1), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		a.Label("cb")
+		a.Emit(ebpf.LdxDW(r4, r2, 16), ebpf.JneImm(r4, 0, 2), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		indexStep(a, 0)
+	}, want: "invalid access to map value", insn: 38, kind: KindMemAccess},
+	// A second path reaches the loop with the counter at 1, as a stored
+	// state from the first path's iterations has it, but with both
+	// iterations still ahead: the second one writes past the value.
+	{name: "path with more iterations ahead", prog: func(a *ebpf.Assembler) {
+		lookupValue(a)
+		a.Emit(ebpf.CallImm(hKtime))
+		a.Jump(ebpf.JeqImm(r0, 0, 0), "one")
+		a.Jump(ebpf.JA(0), "loop")
+		a.Label("one")
+		a.Emit(ebpf.StDW(r10, -16, 1))
+		a.Label("loop")
+		a.Emit(ebpf.Mov64Imm(r1, 2))
+		a.LdFunc(r2, "cb")
+		a.Emit(ebpf.Mov64Reg(r3, r10), ebpf.Add64Imm(r3, -24), ebpf.Mov64Imm(r4, 0), ebpf.CallImm(helperLoop),
+			ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		a.Label("cb")
+		indexStep(a, 14)
+	}, want: "invalid access to map value", insn: 27, kind: KindMemAccess},
+	// A counter that grows each iteration keeps the states apart, and
+	// Linux would leave it out of the comparison.
+	{name: "iterations that do not converge", prog: func(a *ebpf.Assembler) {
+		a.Emit(ebpf.StDW(r10, -16, 0), ebpf.CallImm(hKtime), ebpf.Mov64Reg(r1, r0))
+		a.LdFunc(r2, "cb")
+		a.Emit(ebpf.Mov64Reg(r3, r10), ebpf.Add64Imm(r3, -16), ebpf.Mov64Imm(r4, 0), ebpf.CallImm(helperLoop),
+			ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		a.Label("cb")
+		a.Emit(ebpf.LdxDW(r0, r2, 0), ebpf.Add64Imm(r0, 1), ebpf.StxDW(r2, r0, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}, opts: []Option{WithComplexityLimit(5000)}, want: "not implemented"},
+	{name: "callback on 6.1", prog: withCallback(1, ebpf.Mov64Imm(r0, 0), ebpf.Exit()),
+		opts: []Option{WithKernel(bpf.KernelVersion{Major: 6, Minor: 1})}, want: "not implemented"},
+}
+
+// lookupValue looks up key 0 of the array, returns when it is absent and
+// otherwise stores the value pointer at fp-24 and a zero counter at fp-16.
+func lookupValue(a *ebpf.Assembler) {
+	a.Emit(ebpf.StW(r10, -4, 0), ebpf.LdMapFD(r1, 0), ebpf.Mov64Reg(r2, r10), ebpf.Add64Imm(r2, -4),
+		ebpf.CallImm(hMapLookup), ebpf.JneImm(r0, 0, 2), ebpf.Mov64Imm(r0, 0), ebpf.Exit(),
+		ebpf.StxDW(r10, r0, -24), ebpf.StDW(r10, -16, 0))
+}
+
+// indexStep is a callback body that writes the byte off past the counter
+// into the map value and counts up; R2 points to the value pointer, then
+// the counter.
+func indexStep(a *ebpf.Assembler, off int16) {
+	a.Emit(ebpf.LdxDW(r1, r2, 0), ebpf.LdxDW(r3, r2, 8), ebpf.Add64Reg(r1, r3), ebpf.StB(r1, off, 1),
+		ebpf.Add64Imm(r3, 1), ebpf.StxDW(r2, r3, 8), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+}
+
+// indexedLoop stores a map value pointer and a counter in the callback
+// context and runs n iterations that each write the byte the counter
+// indexes and count up.
+func indexedLoop(n int32) func(a *ebpf.Assembler) {
+	return func(a *ebpf.Assembler) {
+		lookupValue(a)
+		a.Emit(ebpf.Mov64Imm(r1, n))
+		a.LdFunc(r2, "cb")
+		a.Emit(ebpf.Mov64Reg(r3, r10), ebpf.Add64Imm(r3, -24), ebpf.Mov64Imm(r4, 0), ebpf.CallImm(helperLoop),
+			ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		a.Label("cb")
+		indexStep(a, 0)
+	}
+}
+
+func TestCallbacks(t *testing.T) { runWalkCases(t, callbackCases) }

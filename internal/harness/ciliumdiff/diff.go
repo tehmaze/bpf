@@ -211,8 +211,9 @@ func (r *Report) String() string {
 
 // Compare diffs the run of the kernel with that of the interpreter: the
 // return value, the packet, the ctx_out fields and the contents of every map.
-// Per-CPU values are compared as sums over the CPUs, because the CPU that a
-// test run uses differs between the two.
+// The interpreter has one CPU, so the kernel's CPU 0 is compared with it and
+// every other CPU of a per-CPU map must be as it was before the run; the
+// kernel run is pinned to CPU 0.
 func Compare(kernel, interp *Result, ty Types, masks Masks) *Report {
 	r := &Report{}
 	if kernel.Ret != interp.Ret {
@@ -242,7 +243,7 @@ func Compare(kernel, interp *Result, ty Types, masks Masks) *Report {
 		if line := summary(name, kernel.Before[name], km, interp.Before[name], im); line != "" {
 			r.Changes = append(r.Changes, line)
 		}
-		if d := diffMap(name, km, im, mt, ty.Fields, masks, used, clocks); d != "" {
+		if d := diffMap(name, kernel.Before[name], km, im, mt, ty.Fields, masks, used, clocks); d != "" {
 			r.Diffs = append(r.Diffs, d)
 		}
 	}
@@ -358,8 +359,12 @@ func equalValues(a, b Entry) bool {
 }
 
 // diffMap compares two dumps of one map and describes the differences.
-func diffMap(name string, k, v *MapDump, mt MapTypes, f *Fields, masks Masks, used map[int]bool, c clocks) string {
+func diffMap(name string, kb, k, v *MapDump, mt MapTypes, f *Fields, masks Masks, used map[int]bool, c clocks) string {
 	ke, ve := entryMap(k), entryMap(v)
+	var be map[string]Entry
+	if kb != nil {
+		be = entryMap(kb)
+	}
 	keys := map[string]bool{}
 	for key := range ke {
 		keys[key] = true
@@ -374,11 +379,11 @@ func diffMap(name string, k, v *MapDump, mt MapTypes, f *Fields, masks Masks, us
 		label := describeKey(f, mt.Key, []byte(key))
 		switch {
 		case !kok:
-			blocks = append(blocks, fmt.Sprintf("  key %s: only in the interpreter%s", label, describeValue(f, mt, vEnt, v.PerCPU)))
+			blocks = append(blocks, fmt.Sprintf("  key %s: only in the interpreter%s", label, describeValue(f, mt, vEnt)))
 		case !vok:
-			blocks = append(blocks, fmt.Sprintf("  key %s: only in the kernel%s", label, describeValue(f, mt, kEnt, k.PerCPU)))
+			blocks = append(blocks, fmt.Sprintf("  key %s: only in the kernel%s", label, describeValue(f, mt, kEnt)))
 		default:
-			if lines := diffValue(name, f, mt, kEnt, vEnt, k.PerCPU || v.PerCPU, masks, used, c); len(lines) > 0 {
+			if lines := diffValue(name, f, mt, kEnt, vEnt, be[key], k.PerCPU || v.PerCPU, masks, used, c); len(lines) > 0 {
 				blocks = append(blocks, fmt.Sprintf("  key %s differs:\n    %s", label, strings.Join(lines, "\n    ")))
 			}
 		}
@@ -422,14 +427,14 @@ func leafText(l Leaf) string {
 	return fmt.Sprintf("%s=%d", l.Path, l.Value)
 }
 
-func describeValue(f *Fields, mt MapTypes, e Entry, perCPU bool) string {
+func describeValue(f *Fields, mt MapTypes, e Entry) string {
 	if !mt.typed() || f == nil || len(e.Values) == 0 {
 		if len(e.Values) == 1 {
 			return " = " + hex.EncodeToString(e.Values[0])
 		}
 		return ""
 	}
-	leaves, err := summed(f, mt, e, perCPU)
+	leaves, err := mt.leaves(f, e.Values[0])
 	if err != nil {
 		return ""
 	}
@@ -453,42 +458,6 @@ func allZero(b []byte) bool {
 		}
 	}
 	return true
-}
-
-// summed decodes an entry's value; for a per-CPU map the integer leaves are
-// the sums over the CPUs (modulo the width of the field) and byte strings the
-// byte-wise sums.
-func summed(f *Fields, mt MapTypes, e Entry, perCPU bool) ([]Leaf, error) {
-	var total []Leaf
-	for i, val := range e.Values {
-		leaves, err := mt.leaves(f, val)
-		if err != nil {
-			return nil, err
-		}
-		if i == 0 {
-			total = leaves
-			continue
-		}
-		if !perCPU {
-			break
-		}
-		for j := range total {
-			if total[j].Bytes != nil {
-				for x := range total[j].Bytes {
-					total[j].Bytes[x] += leaves[j].Bytes[x]
-				}
-				continue
-			}
-			total[j].Value += leaves[j].Value
-			if w := total[j].Bits; w < 64 {
-				total[j].Value &= 1<<w - 1
-				if total[j].Signed && total[j].Value>>(w-1)&1 != 0 {
-					total[j].Value |= ^uint64(0) << w
-				}
-			}
-		}
-	}
-	return total, nil
 }
 
 // clocks are the clocks of the two runs, in seconds.
@@ -526,15 +495,31 @@ func sameRelative(kv, iv uint64, c clocks) bool {
 
 // diffValue compares two entries with the same key and returns one line for
 // every field that differs.
-func diffValue(name string, f *Fields, mt MapTypes, k, v Entry, perCPU bool, masks Masks, used map[int]bool, c clocks) []string {
+// For a per-CPU map the interpreter has one CPU: the kernel's CPU 0 is compared
+// with it, and every other CPU of the kernel must hold what it held before the
+// run (before; all zero if the key was not there).
+func diffValue(name string, f *Fields, mt MapTypes, k, v, before Entry, perCPU bool, masks Masks, used map[int]bool, c clocks) []string {
+	var other []string
+	if perCPU {
+		other = otherCPUs(k, before)
+	}
 	if !mt.typed() || f == nil {
+		if perCPU {
+			if len(k.Values) > 0 && len(v.Values) > 0 && bytes.Equal(k.Values[0], v.Values[0]) {
+				return other
+			}
+			return append([]string{fmt.Sprintf("per CPU: kernel %x, interpreter %x", k.Values, v.Values)}, other...)
+		}
 		if slices.EqualFunc(k.Values, v.Values, bytes.Equal) {
 			return nil
 		}
 		return []string{fmt.Sprintf("kernel %x, interpreter %x", k.Values, v.Values)}
 	}
-	kl, kerr := summed(f, mt, k, perCPU)
-	vl, verr := summed(f, mt, v, perCPU)
+	if len(k.Values) == 0 || len(v.Values) == 0 {
+		return []string{"no value"}
+	}
+	kl, kerr := mt.leaves(f, k.Values[0])
+	vl, verr := mt.leaves(f, v.Values[0])
 	if kerr != nil || verr != nil || len(kl) != len(vl) {
 		return []string{fmt.Sprintf("cannot decode: kernel %v, interpreter %v", kerr, verr)}
 	}
@@ -558,7 +543,10 @@ func diffValue(name string, f *Fields, mt MapTypes, k, v Entry, perCPU bool, mas
 		}
 		lines = append(lines, fmt.Sprintf("%s: kernel %s, interpreter %s", a.Path, leafValue(a), leafValue(b)))
 	}
-	if len(lines) > 0 || perCPU {
+	if perCPU {
+		return append(lines, other...)
+	}
+	if len(lines) > 0 {
 		return lines
 	}
 	// The fields agree: look at the bytes between them, which no field names,
@@ -595,4 +583,21 @@ func clearBits(b []byte, l Leaf) {
 			b[bit/8] &^= 1 << (bit % 8)
 		}
 	}
+}
+
+// otherCPUs describes the CPUs of the kernel other than CPU 0 whose value
+// changed in the run: the interpreter models one CPU, and the test run is
+// pinned to CPU 0.
+func otherCPUs(after, before Entry) []string {
+	var out []string
+	for i := 1; i < len(after.Values); i++ {
+		was := make([]byte, len(after.Values[i]))
+		if i < len(before.Values) {
+			was = before.Values[i]
+		}
+		if !bytes.Equal(was, after.Values[i]) {
+			out = append(out, fmt.Sprintf("kernel CPU %d changed: before %x, after %x", i, was, after.Values[i]))
+		}
+	}
+	return out
 }

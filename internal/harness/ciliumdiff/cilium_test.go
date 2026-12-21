@@ -85,7 +85,7 @@ func runInterpreter(t *testing.T, p *Plan) []*Result {
 			}
 			for _, e := range m.Entries {
 				if !before[string(e.Key)+fmt.Sprint(e.Values)] {
-					t.Logf("  metric %s%s", describeKey(ty.Fields, ty.Maps["cilium_metrics"].Key, e.Key), describeValue(ty.Fields, ty.Maps["cilium_metrics"], e, true))
+					t.Logf("  metric %s%s", describeKey(ty.Fields, ty.Maps["cilium_metrics"].Key, e.Key), describeValue(ty.Fields, ty.Maps["cilium_metrics"], e))
 				}
 			}
 		}

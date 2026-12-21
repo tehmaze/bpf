@@ -158,6 +158,11 @@ type KernelWorld struct {
 	carry  map[string]*MapDump
 	ncpu   int
 	ctxOut int
+
+	// Pinned is nil once a run has been confirmed to run on CPU 0, or the
+	// reason it was not. It is set by the first Run.
+	Pinned error
+	pinned bool
 }
 
 type kernelObject struct {
@@ -279,7 +284,7 @@ func (w *KernelWorld) Run(i int) (*Result, error) {
 			}
 		}
 	}
-	res, err := w.run(ko, st)
+	res, err := w.pinned0(func() (*Result, error) { return w.run(ko, st) })
 	if err != nil {
 		return nil, fmt.Errorf("step %q: %w", st.Name, err)
 	}
@@ -289,6 +294,34 @@ func (w *KernelWorld) Run(i int) (*Result, error) {
 		}
 	}
 	return res, nil
+}
+
+// pinned0 runs fn on an OS thread that is bound to CPU 0, as the interpreter's
+// one CPU is, so that the per-CPU maps of the run are CPU 0's. The first call
+// checks that the affinity was taken and keeps the answer in Pinned.
+func (w *KernelWorld) pinned0(fn func() (*Result, error)) (*Result, error) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	var old unix.CPUSet
+	if err := unix.SchedGetaffinity(0, &old); err != nil {
+		return nil, fmt.Errorf("sched_getaffinity: %w", err)
+	}
+	var one unix.CPUSet
+	one.Set(0)
+	if err := unix.SchedSetaffinity(0, &one); err != nil {
+		return nil, fmt.Errorf("pinning the test run to CPU 0: %w", err)
+	}
+	defer func() { _ = unix.SchedSetaffinity(0, &old) }()
+	if !w.pinned {
+		w.pinned = true
+		var got unix.CPUSet
+		if err := unix.SchedGetaffinity(0, &got); err != nil {
+			w.Pinned = err
+		} else if got.Count() != 1 || !got.IsSet(0) {
+			w.Pinned = fmt.Errorf("the thread's affinity is %d CPUs, not CPU 0 alone", got.Count())
+		}
+	}
+	return fn()
 }
 
 // replace makes the contents of a map those of d.

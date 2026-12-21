@@ -97,15 +97,21 @@ func TestCompare(t *testing.T) {
 			want: []string{"bytes outside the fields differ"},
 		},
 		{
-			name: "per-CPU values compare as sums",
-			k:    result(dumpOf(true), dumpOf(true, Entry{Key: key(1), Values: [][]byte{enc(Set("id", 3)), enc(Set("id", 4))}})),
-			v:    result(dumpOf(true), dumpOf(true, Entry{Key: key(1), Values: [][]byte{enc(Set("id", 7))}})),
+			name: "per-CPU: CPU 0 against the interpreter, other CPUs unchanged",
+			k:    result(dumpOf(true), dumpOf(true, Entry{Key: key(1), Values: [][]byte{enc(Set("id", 3)), enc()}})),
+			v:    result(dumpOf(true), dumpOf(true, Entry{Key: key(1), Values: [][]byte{enc(Set("id", 3))}})),
 		},
 		{
-			name: "per-CPU sums differ",
-			k:    result(dumpOf(true), dumpOf(true, Entry{Key: key(1), Values: [][]byte{enc(Set("id", 3)), enc(Set("id", 4))}})),
+			name: "per-CPU: CPU 0 differs",
+			k:    result(dumpOf(true), dumpOf(true, Entry{Key: key(1), Values: [][]byte{enc(Set("id", 3)), enc()}})),
 			v:    result(dumpOf(true), dumpOf(true, Entry{Key: key(1), Values: [][]byte{enc(Set("id", 8))}})),
-			want: []string{"id: kernel 7", "interpreter 8"},
+			want: []string{"id: kernel 3", "interpreter 8"},
+		},
+		{
+			name: "per-CPU: another CPU changed",
+			k:    result(dumpOf(true), dumpOf(true, Entry{Key: key(1), Values: [][]byte{enc(Set("id", 3)), enc(Set("id", 4))}})),
+			v:    result(dumpOf(true), dumpOf(true, Entry{Key: key(1), Values: [][]byte{enc(Set("id", 3))}})),
+			want: []string{"CPU 1 changed"},
 		},
 	}
 	for _, tc := range tests {

@@ -59,6 +59,12 @@ func TestCiliumDifferential(t *testing.T) {
 		if err != nil {
 			t.Fatalf("kernel %v: %v", k, err)
 		}
+		if i == 0 {
+			if kw.Pinned != nil {
+				t.Fatalf("the test runs are not pinned to CPU 0: %v", kw.Pinned)
+			}
+			t.Logf("test runs are pinned to CPU 0 (the kernel has %d possible CPUs)", kw.ncpu)
+		}
 		ir, err := iw.Run(i)
 		if err != nil {
 			t.Fatal(err)

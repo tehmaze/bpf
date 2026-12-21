@@ -48,13 +48,20 @@ func be32(a netip.Addr) BE32 {
 	return BE32(binary.BigEndian.Uint32(b[:]))
 }
 
+// Flags of an lb4_service value, in its flags field. They are facts about the
+// map value format: 0x02 marks a NodePort service and 0x40 a routable one.
+const (
+	svcFlagNodePort = 0x02
+	svcFlagRoutable = 0x40
+)
+
 // serviceFill is the master entry of a service and its one backend slot.
-func serviceFill(addr netip.Addr, port uint16, revNAT uint16, backendID uint32) []Fill {
+func serviceFill(addr netip.Addr, port uint16, revNAT uint16, backendID uint32, flags uint8) []Fill {
 	key := func(slot uint16) []Assign {
 		return []Assign{Set("address", be32(addr)), Set("dport", BE16(port)), Set("backend_slot", slot), Set("proto", tcpProto)}
 	}
 	return []Fill{
-		{Map: "cilium_lb4_services_v2", Key: key(0), Value: []Assign{Set("count", 1), Set("rev_nat_index", revNAT)}},
+		{Map: "cilium_lb4_services_v2", Key: key(0), Value: []Assign{Set("count", 1), Set("rev_nat_index", revNAT), Set("flags", flags)}},
 		{Map: "cilium_lb4_services_v2", Key: key(1), Value: []Assign{Set("backend_id", backendID), Set("rev_nat_index", revNAT)}},
 	}
 }
@@ -263,8 +270,8 @@ func nodeConfig() Config {
 // the node's address and the backend of pod B, which the lxc objects use
 // for the ClusterIP too.
 func nodePortFills() []Fill {
-	f := serviceFill(nodeAddr, nodePort, 2, 1)
-	f = append(f, serviceFill(netip.IPv4Unspecified(), nodePort, 2, 1)...)
+	f := serviceFill(nodeAddr, nodePort, 2, 1, svcFlagNodePort|svcFlagRoutable)
+	f = append(f, serviceFill(netip.IPv4Unspecified(), nodePort, 2, 1, svcFlagNodePort|svcFlagRoutable)...)
 	return append(f, revNATFill(2, nodeAddr, nodePort), ipcacheFill(nodeAddr, 1))
 }
 
@@ -272,7 +279,7 @@ func nodePortFills() []Fill {
 // through the objects of the datapath.
 func ElevenSteps() *Plan {
 	p := basePlan("pods, service, remote pod, node port")
-	p.Fills = append(p.Fills, serviceFill(svcAddr, svcPort, 1, 1)...)
+	p.Fills = append(p.Fills, serviceFill(svcAddr, svcPort, 1, 1, 0)...)
 	p.Fills = append(p.Fills, remoteFills()...)
 	p.Fills = append(p.Fills, nodePortFills()...)
 	p.Fills = append(p.Fills,

@@ -57,8 +57,15 @@ type hsOutcome struct {
 // that does not know the helper or cannot test-run the program.
 func hsKernelRun(t *testing.T, insns []ebpf.Instruction, ro []byte) (o hsOutcome, rejected string) {
 	t.Helper()
+	// BPF_F_RDONLY_PROG and BPF_MAP_FREEZE are from Linux 5.2; before it the
+	// map is plain, which the programs cannot tell apart (those that load
+	// a value of it directly need 5.2 too and are rejected below).
+	flags, freeze := uint32(hsRdonlyProg), true
+	if k, _ := RunningKernel(); !k.AtLeast(bpf.KernelVersion{Major: 5, Minor: 2}) {
+		flags, freeze = 0, false
+	}
 	specs := []MapSpec{
-		{Name: "rodata", Type: maps.TypeArray, KeySize: 4, ValueSize: hsRoSize, MaxEntries: 1, Flags: hsRdonlyProg, Init: ro, Freeze: true},
+		{Name: "rodata", Type: maps.TypeArray, KeySize: 4, ValueSize: hsRoSize, MaxEntries: 1, Flags: flags, Init: ro, Freeze: freeze},
 		{Name: "out", Type: maps.TypeArray, KeySize: 4, ValueSize: hsOutSize, MaxEntries: 1},
 	}
 	prog, res, err := LoadProgram(ProgramSpec{Type: ProgRawTracepoint, Name: "hstr", Instructions: insns, Maps: specs})

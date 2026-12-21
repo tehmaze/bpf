@@ -1,6 +1,7 @@
 package ebpf
 
 import (
+	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/ctx"
 )
 
@@ -123,7 +124,10 @@ func init() {
 //
 // A size of 0 reads nothing and returns 0 for all of them. The _str helpers
 // copy at most size-1 bytes, add a NUL and return the number of bytes
-// written including it, size for a string that was cut; they do not pad dst.
+// written including it, size for a string that was cut. The kernel-memory
+// forms do not pad dst; the user-memory forms zero the rest of the word that
+// holds the NUL and return 0 for an empty string on 6.12 and older (see
+// userStrTail, as measured on 5.10 to 7.3).
 // A fault zeroes all size bytes of dst. The unsuffixed 4 and 45 are the
 // compat helpers of Linux 5.5 and later: on the split address spaces of
 // x86_64 and arm64 they read kernel or user memory by the address, which
@@ -295,11 +299,48 @@ func probeReadStr(c *Call, src probeSrc) (uint64, error) {
 	}
 	for _, m := range src.spaces(c.Env()) {
 		if n, err := m.ReadString(dst, c.R3); err == nil {
+			if m != nil && m == c.Env().User && m != c.Env().Kernel {
+				n = c.userStrTail(dst, n, c.R3, m)
+			}
 			return uint64(n), nil
 		}
 	}
 	clear(dst)
 	return negErrno(c.probeFault(src)), nil
+}
+
+// emptyUserStrNewest is the first release measured to return 1 for an empty
+// string read from user memory; 4.19 to 6.12 return 0.
+var emptyUserStrNewest = bpf.KernelVersion{Major: 6, Minor: 18}
+
+// userStrTail applies what the helpers do differently on user memory, as
+// measured on Linux 5.10 to 7.3 (older releases cannot test-run the
+// programs): n is the count that ReadString returned, including the NUL, for
+// the string at addr, and the result is what the helper returns.
+//
+//   - With room for a whole word (size 8 or more), the copy goes a word of
+//     eight source bytes at a time and zeroes what follows the NUL up to the
+//     end of that word, so a string whose terminator ends in an eight byte
+//     aligned word has its destination zeroed to the end of the word
+//     ("" and size 16 gives 8 zero bytes, "ab" gives 61 62 and 6 zeroes).
+//     The kernel-memory helpers do not pad. Measured with sources at
+//     addresses that are a multiple of 8; with 1 or 2 bytes of room nothing
+//     is padded.
+//   - An empty string returns 0 instead of 1 on 6.12 and older (the NUL is
+//     still written), and 1 from 6.18.
+func (c *Call) userStrTail(dst []byte, n int, addr uint64, m *ctx.Memory) int {
+	if size := uint64(len(dst)); size >= 8 {
+		last := addr + uint64(n-1)
+		if end := (last&^7 + 8) - addr; end <= size && end > uint64(n) {
+			clear(dst[n:end])
+		}
+	}
+	var first [1]byte
+	empty := m.Read(first[:], addr) == nil && first[0] == 0
+	if empty && !c.m.vm.kver.IsZero() && !c.m.vm.kver.AtLeast(emptyUserStrNewest) {
+		return 0
+	}
+	return n
 }
 
 // userSpaceEnd is the end of the x86_64 user half of the address space.

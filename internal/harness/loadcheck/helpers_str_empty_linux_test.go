@@ -19,10 +19,6 @@ import (
 // TestOracleProbeReadStrEmpty prefill with 0xff and copy to the output map.
 const hseDstLen = 16
 
-// hseNewest is the release whose behaviour the interpreter follows. On
-// older kernels a difference is logged and not failed.
-var hseNewest = bpf.KernelVersion{Major: 6, Minor: 18}
-
 // hseProgram calls helper id with a hseDstLen byte destination at fp-32,
 // prefilled with 0xff, and size. The source is the address in rodata at
 // hsDataOff (rodata), the stack (fp-48) or the user address addr. The
@@ -91,11 +87,10 @@ func hseOurRun(t *testing.T, k bpf.KernelVersion, insns []ebpf.Instruction, ro [
 // kernel memory (a map value) and on the stack, with a destination prefilled
 // with 0xff and sizes of 1, 2, 8 and 16. It compares the result and every
 // byte of the destination with the interpreter under
-// WithKernel(running kernel). Tetragon's string arguments are copied by
-// bpf_probe_read_str, and its kernel differential saw the bytes after the
-// terminator of an empty string differ between Linux 6.12 and 6.18. A
-// difference on a kernel before 6.18, the release the interpreter follows,
-// is logged as a documented divergence; on 6.18 and later it fails.
+// WithKernel(running kernel), on every kernel that can test-run the program.
+// Tetragon's string arguments are copied by bpf_probe_read_str. The user
+// forms zero the rest of the word that holds the NUL, and return 0 for an
+// empty string before 6.18; the interpreter models both.
 //
 // Run with: go test ./loadcheck -run TestOracleProbeReadStrEmpty -v
 func TestOracleProbeReadStrEmpty(t *testing.T) {
@@ -106,8 +101,10 @@ func TestOracleProbeReadStrEmpty(t *testing.T) {
 	// The user strings live in memory of this process. The kernel test run
 	// executes the program in the context of the calling thread, so the user
 	// helpers read it.
+	// The bytes after each string are not zero, so that a zeroed tail shows.
 	userMem := make([]byte, 64)
-	copy(userMem[8:], "ab")
+	copy(userMem, "\x00ZZZZZZZ")
+	copy(userMem[8:], "ab\x00YYYYY")
 	emptyAddr := uint64(uintptr(unsafe.Pointer(&userMem[0])))
 	abAddr := uint64(uintptr(unsafe.Pointer(&userMem[8])))
 	defer runtime.KeepAlive(userMem)
@@ -141,16 +138,10 @@ func TestOracleProbeReadStrEmpty(t *testing.T) {
 						}
 						ours := hseOurRun(t, k, insns, ro, addr, mem)
 						kd, od := kern.out[:hseDstLen], ours.out[:hseDstLen]
-						if kern.ret == ours.ret && bytes.Equal(kd, od) {
-							return
+						if kern.ret != ours.ret || !bytes.Equal(kd, od) {
+							t.Errorf("kernel result %d, destination % x; interpreter result %d, destination % x",
+								int32(kern.ret), kd, int32(ours.ret), od)
 						}
-						msg := fmt.Sprintf("kernel result %d, destination % x; interpreter result %d, destination % x",
-							int32(kern.ret), kd, int32(ours.ret), od)
-						if k.AtLeast(hseNewest) {
-							t.Error(msg)
-							return
-						}
-						t.Logf("documented divergence on Linux %s, before %v: %s", rel, hseNewest, msg)
 					})
 				}
 			}

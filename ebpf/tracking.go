@@ -57,6 +57,13 @@ type Verifier interface {
 // cannot judge it, New creates the VM anyway and [VM.Unverified] says why.
 // [VM.Run] and [VM.RunRaw] refuse a context buffer that is shorter than the
 // [VerifyOutput.CtxSize] of an accepted program.
+//
+// v judges the instructions that New is given, and sees every subprogram as
+// a static function, checked at each call with the arguments of that call.
+// The kernel checks a global function on its own, for any argument its type
+// allows, and may refuse an object that has one although v accepts its
+// instructions.
+//
 // [Validate] itself does not run v.
 func WithVerifier(v Verifier) Option {
 	return func(c *config) { c.verifier = v }

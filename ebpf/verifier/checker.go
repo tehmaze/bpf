@@ -10,6 +10,13 @@ import (
 
 // Checker is the [ebpf.Verifier] of this package, for [ebpf.WithVerifier]:
 // it runs [Verify] on the programs that [ebpf.New] creates.
+//
+// ebpf.New does not say how a program is loaded. The Checker therefore takes
+// every subprogram as a static function, where Verify with [Program.BTF] and
+// [Program.FuncInfo] checks a global one on its own, and it assumes no load
+// flags. It leaves a program unverified when the verdict depends on an
+// attach type, or when a map has a field in its values that [MapSpec] cannot
+// describe.
 type Checker struct {
 	// GPL says the programs are under a GPL-compatible license, which
 	// gives them the GPL-only helpers.

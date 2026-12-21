@@ -1,4 +1,844 @@
 #suite	feature	kernel	message
+selftests	dynptr_fail.bpf.o:add_dynptr_to_map1	5.10	insn 11: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:add_dynptr_to_map1	5.15	insn 11: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:add_dynptr_to_map1	6.1	insn 18: invalid indirect read from stack R3 off -16+0 size 16
+selftests	dynptr_fail.bpf.o:add_dynptr_to_map1	6.6	insn 18: invalid indirect read from stack R3 off -16+0 size 16
+selftests	dynptr_fail.bpf.o:add_dynptr_to_map1	6.12	insn 18: invalid indirect read from stack R3 off -16+0 size 16
+selftests	dynptr_fail.bpf.o:add_dynptr_to_map1	6.18	insn 18: invalid read from stack R3 off -16+0 size 16
+selftests	dynptr_fail.bpf.o:add_dynptr_to_map1	6.19	insn 18: invalid read from stack R3 off -16+0 size 16
+selftests	dynptr_fail.bpf.o:add_dynptr_to_map1	7.0	insn 18: invalid read from stack R3 off -16+0 size 16
+selftests	dynptr_fail.bpf.o:add_dynptr_to_map1	7.1	insn 18: invalid read from stack R3 off -16+0 size 16
+selftests	dynptr_fail.bpf.o:add_dynptr_to_map1	7.2	insn 18: invalid read from stack R3 off -16+0 size 16
+selftests	dynptr_fail.bpf.o:add_dynptr_to_map1	7.3	insn 18: invalid read from stack R3 off -16+0 size 16
+selftests	dynptr_fail.bpf.o:add_dynptr_to_map2	5.10	insn 11: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:add_dynptr_to_map2	5.15	insn 11: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:add_dynptr_to_map2	6.1	insn 19: invalid indirect read from stack R3 off -24+8 size 24
+selftests	dynptr_fail.bpf.o:add_dynptr_to_map2	6.6	insn 19: invalid indirect read from stack R3 off -24+8 size 24
+selftests	dynptr_fail.bpf.o:add_dynptr_to_map2	6.12	insn 19: invalid indirect read from stack R3 off -24+8 size 24
+selftests	dynptr_fail.bpf.o:add_dynptr_to_map2	6.18	insn 19: invalid read from stack R3 off -24+8 size 24
+selftests	dynptr_fail.bpf.o:add_dynptr_to_map2	6.19	insn 19: invalid read from stack R3 off -24+8 size 24
+selftests	dynptr_fail.bpf.o:add_dynptr_to_map2	7.0	insn 19: invalid read from stack R3 off -24+8 size 24
+selftests	dynptr_fail.bpf.o:add_dynptr_to_map2	7.1	insn 19: invalid read from stack R3 off -24+8 size 24
+selftests	dynptr_fail.bpf.o:add_dynptr_to_map2	7.2	insn 19: invalid read from stack R3 off -24+8 size 24
+selftests	dynptr_fail.bpf.o:add_dynptr_to_map2	7.3	insn 19: invalid read from stack R3 off -24+8 size 24
+selftests	dynptr_fail.bpf.o:clone_invalid1	6.6	insn 7: Expected an initialized dynptr as arg #1
+selftests	dynptr_fail.bpf.o:clone_invalid1	6.12	insn 7: Expected an initialized dynptr as arg #0
+selftests	dynptr_fail.bpf.o:clone_invalid1	6.18	insn 7: Expected an initialized dynptr as arg #0
+selftests	dynptr_fail.bpf.o:clone_invalid1	6.19	insn 7: Expected an initialized dynptr as arg #0
+selftests	dynptr_fail.bpf.o:clone_invalid1	7.0	insn 7: Expected an initialized dynptr as arg #0
+selftests	dynptr_fail.bpf.o:clone_invalid1	7.1	insn 7: Expected an initialized dynptr as arg #0
+selftests	dynptr_fail.bpf.o:clone_invalid1	7.2	insn 7: Expected an initialized dynptr as R1
+selftests	dynptr_fail.bpf.o:clone_invalid1	7.3	insn 7: Expected an initialized dynptr as R1
+selftests	dynptr_fail.bpf.o:clone_invalid2	6.6	insn 15: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:clone_invalid2	6.12	insn 15: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:clone_invalid2	6.18	insn 15: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:clone_invalid2	6.19	insn 15: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:clone_invalid2	7.0	insn 15: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:clone_invalid2	7.1	insn 15: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:clone_invalid2	7.2	insn 15: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:clone_invalid2	7.3	insn 15: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:clone_invalidate1	6.6	insn 24: Expected an initialized dynptr as arg #3
+selftests	dynptr_fail.bpf.o:clone_invalidate1	6.12	insn 24: Expected an initialized dynptr as arg #2
+selftests	dynptr_fail.bpf.o:clone_invalidate1	6.18	insn 24: Expected an initialized dynptr as arg #2
+selftests	dynptr_fail.bpf.o:clone_invalidate1	6.19	insn 24: Expected an initialized dynptr as arg #2
+selftests	dynptr_fail.bpf.o:clone_invalidate1	7.0	insn 24: Expected an initialized dynptr as arg #2
+selftests	dynptr_fail.bpf.o:clone_invalidate1	7.1	insn 24: Expected an initialized dynptr as arg #2
+selftests	dynptr_fail.bpf.o:clone_invalidate1	7.2	insn 24: Expected an initialized dynptr as R3
+selftests	dynptr_fail.bpf.o:clone_invalidate1	7.3	insn 24: Expected an initialized dynptr as R3
+selftests	dynptr_fail.bpf.o:clone_invalidate2	6.6	insn 24: Expected an initialized dynptr as arg #3
+selftests	dynptr_fail.bpf.o:clone_invalidate2	6.12	insn 24: Expected an initialized dynptr as arg #2
+selftests	dynptr_fail.bpf.o:clone_invalidate2	6.18	insn 24: Expected an initialized dynptr as arg #2
+selftests	dynptr_fail.bpf.o:clone_invalidate2	6.19	insn 24: Expected an initialized dynptr as arg #2
+selftests	dynptr_fail.bpf.o:clone_invalidate2	7.0	insn 24: Expected an initialized dynptr as arg #2
+selftests	dynptr_fail.bpf.o:clone_invalidate2	7.1	insn 24: Expected an initialized dynptr as arg #2
+selftests	dynptr_fail.bpf.o:clone_invalidate2	7.2	insn 24: Expected an initialized dynptr as R3
+selftests	dynptr_fail.bpf.o:clone_invalidate2	7.3	insn 24: Expected an initialized dynptr as R3
+selftests	dynptr_fail.bpf.o:clone_invalidate3	6.6	insn 29: Expected an initialized dynptr as arg #3
+selftests	dynptr_fail.bpf.o:clone_invalidate3	6.12	insn 29: Expected an initialized dynptr as arg #2
+selftests	dynptr_fail.bpf.o:clone_invalidate3	6.18	insn 29: Expected an initialized dynptr as arg #2
+selftests	dynptr_fail.bpf.o:clone_invalidate3	6.19	insn 29: Expected an initialized dynptr as arg #2
+selftests	dynptr_fail.bpf.o:clone_invalidate3	7.0	insn 29: Expected an initialized dynptr as arg #2
+selftests	dynptr_fail.bpf.o:clone_invalidate3	7.1	insn 29: Expected an initialized dynptr as arg #2
+selftests	dynptr_fail.bpf.o:clone_invalidate3	7.2	insn 29: Expected an initialized dynptr as R3
+selftests	dynptr_fail.bpf.o:clone_invalidate3	7.3	insn 29: Expected an initialized dynptr as R3
+selftests	dynptr_fail.bpf.o:clone_invalidate4	6.6	insn 26: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_invalidate4	6.12	insn 26: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_invalidate4	6.18	insn 26: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_invalidate4	6.19	insn 26: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_invalidate4	7.0	insn 26: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_invalidate4	7.1	insn 26: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_invalidate4	7.2	insn 26: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_invalidate4	7.3	insn 26: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_invalidate5	6.6	insn 26: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_invalidate5	6.12	insn 26: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_invalidate5	6.18	insn 26: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_invalidate5	6.19	insn 26: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_invalidate5	7.0	insn 26: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_invalidate5	7.1	insn 26: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_invalidate5	7.2	insn 26: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_invalidate5	7.3	insn 26: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_invalidate6	6.6	insn 30: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_invalidate6	6.12	insn 30: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_invalidate6	6.18	insn 30: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_invalidate6	6.19	insn 30: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_invalidate6	7.0	insn 30: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_invalidate6	7.1	insn 30: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_invalidate6	7.2	insn 30: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_invalidate6	7.3	insn 30: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_skb_packet_data	6.6	insn 30: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_skb_packet_data	6.12	insn 30: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_skb_packet_data	6.18	insn 30: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_skb_packet_data	6.19	insn 30: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_skb_packet_data	7.0	insn 30: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_skb_packet_data	7.1	insn 30: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_skb_packet_data	7.2	insn 30: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_skb_packet_data	7.3	insn 30: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_skb_packet_meta	6.18	insn 23: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_skb_packet_meta	6.19	insn 23: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_skb_packet_meta	7.0	insn 23: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_skb_packet_meta	7.1	insn 23: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_skb_packet_meta	7.2	insn 23: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_skb_packet_meta	7.3	insn 23: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_xdp_packet_data	6.6	insn 28: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_xdp_packet_data	6.12	insn 28: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_xdp_packet_data	6.18	insn 28: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_xdp_packet_data	6.19	insn 28: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_xdp_packet_data	7.0	insn 28: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_xdp_packet_data	7.1	insn 28: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_xdp_packet_data	7.2	insn 28: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:clone_xdp_packet_data	7.3	insn 28: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:data_slice_missing_null_check1	5.10	insn 7: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:data_slice_missing_null_check1	5.15	insn 7: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:data_slice_missing_null_check1	6.1	insn 13: R0 invalid mem access 'mem_or_null'
+selftests	dynptr_fail.bpf.o:data_slice_missing_null_check1	6.6	insn 13: R0 invalid mem access 'mem_or_null'
+selftests	dynptr_fail.bpf.o:data_slice_missing_null_check1	6.12	insn 13: R0 invalid mem access 'mem_or_null'
+selftests	dynptr_fail.bpf.o:data_slice_missing_null_check1	6.18	insn 13: R0 invalid mem access 'mem_or_null'
+selftests	dynptr_fail.bpf.o:data_slice_missing_null_check1	6.19	insn 13: R0 invalid mem access 'mem_or_null'
+selftests	dynptr_fail.bpf.o:data_slice_missing_null_check1	7.0	insn 13: R0 invalid mem access 'mem_or_null'
+selftests	dynptr_fail.bpf.o:data_slice_missing_null_check1	7.1	insn 13: R0 invalid mem access 'mem_or_null'
+selftests	dynptr_fail.bpf.o:data_slice_missing_null_check1	7.2	insn 13: R0 invalid mem access 'mem_or_null'
+selftests	dynptr_fail.bpf.o:data_slice_missing_null_check1	7.3	insn 13: R0 invalid mem access 'mem_or_null'
+selftests	dynptr_fail.bpf.o:data_slice_missing_null_check2	5.10	insn 7: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:data_slice_missing_null_check2	5.15	insn 7: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:data_slice_missing_null_check2	6.1	insn 19: R0 invalid mem access 'mem_or_null'
+selftests	dynptr_fail.bpf.o:data_slice_missing_null_check2	6.6	insn 19: R0 invalid mem access 'mem_or_null'
+selftests	dynptr_fail.bpf.o:data_slice_missing_null_check2	6.12	insn 19: R0 invalid mem access 'mem_or_null'
+selftests	dynptr_fail.bpf.o:data_slice_missing_null_check2	6.18	insn 19: R0 invalid mem access 'mem_or_null'
+selftests	dynptr_fail.bpf.o:data_slice_missing_null_check2	6.19	insn 19: R0 invalid mem access 'mem_or_null'
+selftests	dynptr_fail.bpf.o:data_slice_missing_null_check2	7.0	insn 19: R0 invalid mem access 'mem_or_null'
+selftests	dynptr_fail.bpf.o:data_slice_missing_null_check2	7.1	insn 19: R0 invalid mem access 'mem_or_null'
+selftests	dynptr_fail.bpf.o:data_slice_missing_null_check2	7.2	insn 19: R0 invalid mem access 'mem_or_null'
+selftests	dynptr_fail.bpf.o:data_slice_missing_null_check2	7.3	insn 19: R0 invalid mem access 'mem_or_null'
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_map_value	5.4	insn 21: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_map_value	5.10	insn 21: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_map_value	5.15	insn 21: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_map_value	6.1	insn 28: invalid access to memory, mem_size=4 off=5 size=1
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_map_value	6.6	insn 28: invalid access to memory, mem_size=4 off=5 size=1
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_map_value	6.12	insn 28: invalid access to memory, mem_size=4 off=5 size=1
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_map_value	6.18	insn 28: invalid access to memory, mem_size=4 off=5 size=1
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_map_value	6.19	insn 28: invalid access to memory, mem_size=4 off=5 size=1
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_map_value	7.0	insn 28: invalid access to memory, mem_size=4 off=5 size=1
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_map_value	7.1	insn 28: invalid access to memory, mem_size=4 off=5 size=1
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_map_value	7.2	insn 28: invalid access to memory, mem_size=4 off=5 size=1
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_map_value	7.3	insn 28: invalid access to memory, mem_size=4 off=5 size=1
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_ringbuf	5.10	insn 7: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_ringbuf	5.15	insn 7: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_ringbuf	6.1	insn 13: invalid access to memory, mem_size=8 off=8 size=1
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_ringbuf	6.6	insn 13: invalid access to memory, mem_size=8 off=8 size=1
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_ringbuf	6.12	insn 13: invalid access to memory, mem_size=8 off=8 size=1
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_ringbuf	6.18	insn 13: invalid access to memory, mem_size=8 off=8 size=1
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_ringbuf	6.19	insn 13: invalid access to memory, mem_size=8 off=8 size=1
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_ringbuf	7.0	insn 13: invalid access to memory, mem_size=8 off=8 size=1
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_ringbuf	7.1	insn 13: invalid access to memory, mem_size=8 off=8 size=1
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_ringbuf	7.2	insn 13: invalid access to memory, mem_size=8 off=8 size=1
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_ringbuf	7.3	insn 13: invalid access to memory, mem_size=8 off=8 size=1
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_skb	6.6	insn 17: invalid access to memory, mem_size=14 off=14 size=1
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_skb	6.12	insn 17: invalid access to memory, mem_size=14 off=14 size=1
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_skb	6.18	insn 17: invalid access to memory, mem_size=14 off=14 size=1
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_skb	6.19	insn 17: invalid access to memory, mem_size=14 off=14 size=1
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_skb	7.0	insn 17: invalid access to memory, mem_size=14 off=14 size=1
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_skb	7.1	insn 17: invalid access to memory, mem_size=14 off=14 size=1
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_skb	7.2	insn 17: invalid access to memory, mem_size=14 off=14 size=1
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_skb	7.3	insn 17: invalid access to memory, mem_size=14 off=14 size=1
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_skb_meta	6.18	insn 13: invalid access to memory, mem_size=1 off=1 size=1
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_skb_meta	6.19	insn 13: invalid access to memory, mem_size=1 off=1 size=1
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_skb_meta	7.0	insn 13: invalid access to memory, mem_size=1 off=1 size=1
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_skb_meta	7.1	insn 13: invalid access to memory, mem_size=1 off=1 size=1
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_skb_meta	7.2	insn 13: invalid access to memory, mem_size=1 off=1 size=1
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_skb_meta	7.3	insn 13: invalid access to memory, mem_size=1 off=1 size=1
+selftests	dynptr_fail.bpf.o:data_slice_use_after_release1	5.10	insn 7: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:data_slice_use_after_release1	5.15	insn 7: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:data_slice_use_after_release1	6.1	insn 20: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:data_slice_use_after_release1	6.6	insn 20: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:data_slice_use_after_release1	6.12	insn 20: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:data_slice_use_after_release1	6.18	insn 20: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:data_slice_use_after_release1	6.19	insn 20: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:data_slice_use_after_release1	7.0	insn 20: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:data_slice_use_after_release1	7.1	insn 20: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:data_slice_use_after_release1	7.2	insn 20: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:data_slice_use_after_release1	7.3	insn 20: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:data_slice_use_after_release2	5.10	insn 6: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:data_slice_use_after_release2	5.15	insn 6: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:data_slice_use_after_release2	6.1	insn 27: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:data_slice_use_after_release2	6.6	insn 27: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:data_slice_use_after_release2	6.12	insn 27: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:data_slice_use_after_release2	6.18	insn 27: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:data_slice_use_after_release2	6.19	insn 27: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:data_slice_use_after_release2	7.0	insn 27: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:data_slice_use_after_release2	7.1	insn 27: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:data_slice_use_after_release2	7.2	insn 27: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:data_slice_use_after_release2	7.3	insn 27: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:dynptr_adjust_invalid	6.6	insn 7: Expected an initialized dynptr as arg #1
+selftests	dynptr_fail.bpf.o:dynptr_adjust_invalid	6.12	insn 7: Expected an initialized dynptr as arg #0
+selftests	dynptr_fail.bpf.o:dynptr_adjust_invalid	6.18	insn 7: Expected an initialized dynptr as arg #0
+selftests	dynptr_fail.bpf.o:dynptr_adjust_invalid	6.19	insn 7: Expected an initialized dynptr as arg #0
+selftests	dynptr_fail.bpf.o:dynptr_adjust_invalid	7.0	insn 7: Expected an initialized dynptr as arg #0
+selftests	dynptr_fail.bpf.o:dynptr_adjust_invalid	7.1	insn 7: Expected an initialized dynptr as arg #0
+selftests	dynptr_fail.bpf.o:dynptr_adjust_invalid	7.2	insn 7: Expected an initialized dynptr as R1
+selftests	dynptr_fail.bpf.o:dynptr_adjust_invalid	7.3	insn 7: Expected an initialized dynptr as R1
+selftests	dynptr_fail.bpf.o:dynptr_from_dynptr_data	5.4	insn 23: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:dynptr_from_dynptr_data	5.10	insn 23: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:dynptr_from_dynptr_data	5.15	insn 23: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:dynptr_from_dynptr_data	6.1	insn 34: Unsupported reg type mem for bpf_dynptr_from_mem data
+selftests	dynptr_fail.bpf.o:dynptr_from_dynptr_data	6.6	insn 34: Unsupported reg type mem for bpf_dynptr_from_mem data
+selftests	dynptr_fail.bpf.o:dynptr_from_dynptr_data	6.12	insn 34: Unsupported reg type mem for bpf_dynptr_from_mem data
+selftests	dynptr_fail.bpf.o:dynptr_from_dynptr_data	6.18	insn 34: Unsupported reg type mem for bpf_dynptr_from_mem data
+selftests	dynptr_fail.bpf.o:dynptr_from_dynptr_data	6.19	insn 34: Unsupported reg type mem for bpf_dynptr_from_mem data
+selftests	dynptr_fail.bpf.o:dynptr_from_dynptr_data	7.0	insn 34: Unsupported reg type mem for bpf_dynptr_from_mem data
+selftests	dynptr_fail.bpf.o:dynptr_from_dynptr_data	7.1	insn 34: Unsupported reg type mem for bpf_dynptr_from_mem data
+selftests	dynptr_fail.bpf.o:dynptr_from_dynptr_data	7.2	insn 34: Unsupported reg type mem for bpf_dynptr_from_mem data
+selftests	dynptr_fail.bpf.o:dynptr_from_dynptr_data	7.3	insn 34: Unsupported reg type mem for bpf_dynptr_from_mem data
+selftests	dynptr_fail.bpf.o:dynptr_from_dynptr_slice	6.6	insn 21: Unsupported reg type mem for bpf_dynptr_from_mem data
+selftests	dynptr_fail.bpf.o:dynptr_from_dynptr_slice	6.12	insn 21: Unsupported reg type mem for bpf_dynptr_from_mem data
+selftests	dynptr_fail.bpf.o:dynptr_from_dynptr_slice	6.18	insn 21: Unsupported reg type mem for bpf_dynptr_from_mem data
+selftests	dynptr_fail.bpf.o:dynptr_from_dynptr_slice	6.19	insn 21: Unsupported reg type mem for bpf_dynptr_from_mem data
+selftests	dynptr_fail.bpf.o:dynptr_from_dynptr_slice	7.0	insn 21: Unsupported reg type mem for bpf_dynptr_from_mem data
+selftests	dynptr_fail.bpf.o:dynptr_from_dynptr_slice	7.1	insn 21: Unsupported reg type mem for bpf_dynptr_from_mem data
+selftests	dynptr_fail.bpf.o:dynptr_from_dynptr_slice	7.2	insn 21: Unsupported reg type mem for bpf_dynptr_from_mem data
+selftests	dynptr_fail.bpf.o:dynptr_from_dynptr_slice	7.3	insn 21: Unsupported reg type mem for bpf_dynptr_from_mem data
+selftests	dynptr_fail.bpf.o:dynptr_from_mem_invalid_api	4.19	insn 8: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:dynptr_from_mem_invalid_api	5.4	insn 8: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:dynptr_from_mem_invalid_api	5.10	insn 8: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:dynptr_from_mem_invalid_api	5.15	insn 8: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:dynptr_from_mem_invalid_api	6.1	insn 8: Unsupported reg type fp for bpf_dynptr_from_mem data
+selftests	dynptr_fail.bpf.o:dynptr_from_mem_invalid_api	6.6	insn 8: Unsupported reg type fp for bpf_dynptr_from_mem data
+selftests	dynptr_fail.bpf.o:dynptr_from_mem_invalid_api	6.12	insn 8: Unsupported reg type fp for bpf_dynptr_from_mem data
+selftests	dynptr_fail.bpf.o:dynptr_from_mem_invalid_api	6.18	insn 8: Unsupported reg type fp for bpf_dynptr_from_mem data
+selftests	dynptr_fail.bpf.o:dynptr_from_mem_invalid_api	6.19	insn 8: Unsupported reg type fp for bpf_dynptr_from_mem data
+selftests	dynptr_fail.bpf.o:dynptr_from_mem_invalid_api	7.0	insn 8: Unsupported reg type fp for bpf_dynptr_from_mem data
+selftests	dynptr_fail.bpf.o:dynptr_from_mem_invalid_api	7.1	insn 8: Unsupported reg type fp for bpf_dynptr_from_mem data
+selftests	dynptr_fail.bpf.o:dynptr_from_mem_invalid_api	7.2	insn 8: Unsupported reg type fp for bpf_dynptr_from_mem data
+selftests	dynptr_fail.bpf.o:dynptr_from_mem_invalid_api	7.3	insn 8: Unsupported reg type fp for bpf_dynptr_from_mem data
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_failure	5.4	insn 22: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_failure	5.10	insn 22: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_failure	5.15	insn 22: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_failure	6.6	insn 62: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_failure	6.12	insn 62: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_failure	6.18	insn 62: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_failure	6.19	insn 62: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_failure	7.0	insn 62: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_failure	7.1	insn 62: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_failure	7.2	insn 62: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_failure	7.3	insn 62: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_or_null	5.4	insn 23: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_or_null	5.10	insn 23: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_or_null	5.15	insn 23: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_or_null	6.1	insn 30: R1 type=mem_or_null expected=percpu_ptr_
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_or_null	6.6	insn 30: R1 type=scalar expected=percpu_ptr_, percpu_trusted_ptr_
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_or_null	6.12	insn 30: R1 type=scalar expected=percpu_ptr_, percpu_rcu_ptr_, percpu_trusted_ptr_
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_or_null	6.18	insn 30: R1 type=scalar expected=percpu_ptr_, percpu_rcu_ptr_, percpu_trusted_ptr_
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_or_null	6.19	insn 30: R1 type=scalar expected=percpu_ptr_, percpu_rcu_ptr_, percpu_trusted_ptr_
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_or_null	7.0	insn 30: R1 type=scalar expected=percpu_ptr_, percpu_rcu_ptr_, percpu_trusted_ptr_
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_or_null	7.1	insn 30: R1 type=scalar expected=percpu_ptr_, percpu_rcu_ptr_, percpu_trusted_ptr_
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_or_null	7.2	insn 30: R1 type=scalar expected=percpu_ptr_, percpu_rcu_ptr_, percpu_trusted_ptr_
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_or_null	7.3	insn 30: R1 type=scalar expected=percpu_ptr_, percpu_rcu_ptr_, percpu_trusted_ptr_
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_reinit	5.4	insn 23: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_reinit	5.10	insn 23: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_reinit	5.15	insn 23: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_reinit	6.1	insn 51: Dynptr has to be an uninitialized dynptr
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_reinit	6.6	insn 52: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_reinit	6.12	insn 52: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_reinit	6.18	insn 52: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_reinit	6.19	insn 52: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_reinit	7.0	insn 52: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_reinit	7.1	insn 52: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_reinit	7.2	insn 52: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_reinit	7.3	insn 52: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_success	5.4	insn 23: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_success	5.10	insn 23: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_success	5.15	insn 23: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:dynptr_is_null_invalid	6.6	insn 5: Expected an initialized dynptr as arg #1
+selftests	dynptr_fail.bpf.o:dynptr_is_null_invalid	6.12	insn 5: Expected an initialized dynptr as arg #0
+selftests	dynptr_fail.bpf.o:dynptr_is_null_invalid	6.18	insn 5: Expected an initialized dynptr as arg #0
+selftests	dynptr_fail.bpf.o:dynptr_is_null_invalid	6.19	insn 5: Expected an initialized dynptr as arg #0
+selftests	dynptr_fail.bpf.o:dynptr_is_null_invalid	7.0	insn 5: Expected an initialized dynptr as arg #0
+selftests	dynptr_fail.bpf.o:dynptr_is_null_invalid	7.1	insn 5: Expected an initialized dynptr as arg #0
+selftests	dynptr_fail.bpf.o:dynptr_is_null_invalid	7.2	insn 5: Expected an initialized dynptr as R1
+selftests	dynptr_fail.bpf.o:dynptr_is_null_invalid	7.3	insn 5: Expected an initialized dynptr as R1
+selftests	dynptr_fail.bpf.o:dynptr_is_rdonly_invalid	6.6	insn 5: Expected an initialized dynptr as arg #1
+selftests	dynptr_fail.bpf.o:dynptr_is_rdonly_invalid	6.12	insn 5: Expected an initialized dynptr as arg #0
+selftests	dynptr_fail.bpf.o:dynptr_is_rdonly_invalid	6.18	insn 5: Expected an initialized dynptr as arg #0
+selftests	dynptr_fail.bpf.o:dynptr_is_rdonly_invalid	6.19	insn 5: Expected an initialized dynptr as arg #0
+selftests	dynptr_fail.bpf.o:dynptr_is_rdonly_invalid	7.0	insn 5: Expected an initialized dynptr as arg #0
+selftests	dynptr_fail.bpf.o:dynptr_is_rdonly_invalid	7.1	insn 5: Expected an initialized dynptr as arg #0
+selftests	dynptr_fail.bpf.o:dynptr_is_rdonly_invalid	7.2	insn 5: Expected an initialized dynptr as R1
+selftests	dynptr_fail.bpf.o:dynptr_is_rdonly_invalid	7.3	insn 5: Expected an initialized dynptr as R1
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_clone_with_original	6.6	insn 13: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_clone_with_original	6.12	insn 13: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_clone_with_original	6.18	insn 13: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_clone_with_original	6.19	insn 13: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_clone_with_original	7.0	insn 13: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref	5.10	insn 6: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref	5.15	insn 6: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref	6.1	insn 28: Dynptr has to be an uninitialized dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref	6.6	insn 28: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref	6.12	insn 28: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref	6.18	insn 28: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref	6.19	insn 28: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref	7.0	insn 28: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref	7.1	insn 28: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref	7.2	insn 28: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref	7.3	insn 28: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref_clone_slice_valid	6.6	insn 21: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref_clone_slice_valid	6.12	insn 21: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref_clone_slice_valid	6.18	insn 21: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref_clone_slice_valid	6.19	insn 21: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref_clone_slice_valid	7.0	insn 21: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref_invalidate_slice	6.6	insn 22: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref_invalidate_slice	6.12	insn 22: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref_invalidate_slice	6.18	insn 22: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref_invalidate_slice	6.19	insn 22: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref_invalidate_slice	7.0	insn 22: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref_invalidate_slice	7.1	insn 24: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref_invalidate_slice	7.2	insn 24: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref_invalidate_slice	7.3	insn 24: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref_last_clone	6.6	insn 13: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref_last_clone	6.12	insn 13: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref_last_clone	6.18	insn 13: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref_last_clone	6.19	insn 13: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref_last_clone	7.0	insn 13: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref_last_clone	7.1	insn 14: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref_last_clone	7.2	insn 14: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref_last_clone	7.3	insn 14: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref_with_clone	6.6	insn 14: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref_with_clone	6.12	insn 14: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref_with_clone	6.18	insn 14: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref_with_clone	6.19	insn 14: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref_with_clone	7.0	insn 14: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_unref	5.4	insn 22: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_unref	5.10	insn 22: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_unref	5.15	insn 22: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_unref	6.1	insn 44: Dynptr has to be an uninitialized dynptr
+selftests	dynptr_fail.bpf.o:dynptr_partial_slot_invalidate	5.10	insn 24: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:dynptr_partial_slot_invalidate	5.15	insn 24: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:dynptr_partial_slot_invalidate	6.6	insn 25: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_partial_slot_invalidate	6.12	insn 25: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_partial_slot_invalidate	6.18	insn 25: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_partial_slot_invalidate	6.19	insn 25: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_partial_slot_invalidate	7.0	insn 25: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_partial_slot_invalidate	7.1	insn 25: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_partial_slot_invalidate	7.2	insn 25: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_partial_slot_invalidate	7.3	insn 25: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_pruning_overwrite	5.10	insn 8: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:dynptr_pruning_overwrite	5.15	insn 8: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:dynptr_pruning_overwrite	6.6	insn 11: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_pruning_overwrite	6.12	insn 11: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_pruning_overwrite	6.18	insn 11: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_pruning_overwrite	6.19	insn 11: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_pruning_overwrite	7.0	insn 11: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_pruning_overwrite	7.1	insn 11: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_pruning_overwrite	7.2	insn 11: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_pruning_overwrite	7.3	insn 11: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_pruning_stacksafe	5.10	insn 8: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:dynptr_pruning_stacksafe	5.15	insn 8: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:dynptr_pruning_type_confusion	5.10	insn 30: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:dynptr_pruning_type_confusion	5.15	insn 30: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:dynptr_pruning_type_confusion	6.6	insn 40: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_pruning_type_confusion	6.12	insn 40: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_pruning_type_confusion	6.18	insn 40: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_pruning_type_confusion	6.19	insn 40: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_pruning_type_confusion	7.0	insn 40: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_pruning_type_confusion	7.1	insn 40: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_pruning_type_confusion	7.2	insn 40: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_pruning_type_confusion	7.3	insn 40: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_read_into_slot	5.10	insn 7: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:dynptr_read_into_slot	5.15	insn 7: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:dynptr_read_into_slot	6.1	insn 16: Unreleased reference id=1 alloc_insn=7
+selftests	dynptr_fail.bpf.o:dynptr_read_into_slot	6.6	insn 14: potential write to dynptr at off=-16 disallowed
+selftests	dynptr_fail.bpf.o:dynptr_read_into_slot	6.12	insn 14: potential write to dynptr at off=-16 disallowed
+selftests	dynptr_fail.bpf.o:dynptr_read_into_slot	6.18	insn 14: potential write to dynptr at off=-16 disallowed
+selftests	dynptr_fail.bpf.o:dynptr_read_into_slot	6.19	insn 14: potential write to dynptr at off=-16 disallowed
+selftests	dynptr_fail.bpf.o:dynptr_read_into_slot	7.0	insn 14: potential write to dynptr at off=-16 disallowed
+selftests	dynptr_fail.bpf.o:dynptr_read_into_slot	7.1	insn 14: potential write to dynptr at off=-16 disallowed
+selftests	dynptr_fail.bpf.o:dynptr_read_into_slot	7.2	insn 14: potential write to dynptr at off=-16 disallowed
+selftests	dynptr_fail.bpf.o:dynptr_read_into_slot	7.3	insn 14: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:dynptr_size_invalid	6.6	insn 5: Expected an initialized dynptr as arg #1
+selftests	dynptr_fail.bpf.o:dynptr_size_invalid	6.12	insn 5: Expected an initialized dynptr as arg #0
+selftests	dynptr_fail.bpf.o:dynptr_size_invalid	6.18	insn 5: Expected an initialized dynptr as arg #0
+selftests	dynptr_fail.bpf.o:dynptr_size_invalid	6.19	insn 5: Expected an initialized dynptr as arg #0
+selftests	dynptr_fail.bpf.o:dynptr_size_invalid	7.0	insn 5: Expected an initialized dynptr as arg #0
+selftests	dynptr_fail.bpf.o:dynptr_size_invalid	7.1	insn 5: Expected an initialized dynptr as arg #0
+selftests	dynptr_fail.bpf.o:dynptr_size_invalid	7.2	insn 5: Expected an initialized dynptr as R1
+selftests	dynptr_fail.bpf.o:dynptr_size_invalid	7.3	insn 5: Expected an initialized dynptr as R1
+selftests	dynptr_fail.bpf.o:dynptr_slice_commuted_invalidate	5.10	insn 7: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:dynptr_slice_commuted_invalidate	5.15	insn 7: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:dynptr_slice_commuted_invalidate	6.1	insn 20: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:dynptr_slice_commuted_invalidate	6.6	insn 20: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:dynptr_slice_commuted_invalidate	6.12	insn 20: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:dynptr_slice_commuted_invalidate	6.18	insn 20: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:dynptr_slice_commuted_invalidate	7.1	insn 20: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:dynptr_slice_commuted_invalidate	7.2	insn 20: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:dynptr_slice_commuted_invalidate	7.3	insn 20: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:dynptr_slice_var_len1	6.6	insn 16: R4 unbounded memory access, use 'var &= const' or 'if (var < const)'
+selftests	dynptr_fail.bpf.o:dynptr_slice_var_len1	6.12	insn 16: R4 unbounded memory access, use 'var &= const' or 'if (var < const)'
+selftests	dynptr_fail.bpf.o:dynptr_slice_var_len1	6.18	insn 16: R4 unbounded memory access, use 'var &= const' or 'if (var < const)'
+selftests	dynptr_fail.bpf.o:dynptr_slice_var_len1	6.19	insn 16: R4 unbounded memory access, use 'var &= const' or 'if (var < const)'
+selftests	dynptr_fail.bpf.o:dynptr_slice_var_len1	7.0	insn 16: R4 unbounded memory access, use 'var &= const' or 'if (var < const)'
+selftests	dynptr_fail.bpf.o:dynptr_slice_var_len1	7.1	insn 16: R4 unbounded memory access, use 'var &= const' or 'if (var < const)'
+selftests	dynptr_fail.bpf.o:dynptr_slice_var_len1	7.2	insn 16: R4 unbounded memory access, use 'var &= const' or 'if (var < const)'
+selftests	dynptr_fail.bpf.o:dynptr_slice_var_len1	7.3	insn 16: R4 must be a known constant
+selftests	dynptr_fail.bpf.o:dynptr_slice_var_len2	6.6	insn 18: R4 must be a known constant
+selftests	dynptr_fail.bpf.o:dynptr_slice_var_len2	6.12	insn 18: R4 must be a known constant
+selftests	dynptr_fail.bpf.o:dynptr_slice_var_len2	6.18	insn 18: R4 must be a known constant
+selftests	dynptr_fail.bpf.o:dynptr_slice_var_len2	6.19	insn 18: R4 must be a known constant
+selftests	dynptr_fail.bpf.o:dynptr_slice_var_len2	7.0	insn 18: R4 must be a known constant
+selftests	dynptr_fail.bpf.o:dynptr_slice_var_len2	7.1	insn 18: R4 must be a known constant
+selftests	dynptr_fail.bpf.o:dynptr_slice_var_len2	7.2	insn 18: R4 must be a known constant
+selftests	dynptr_fail.bpf.o:dynptr_slice_var_len2	7.3	insn 18: R4 must be a known constant
+selftests	dynptr_fail.bpf.o:dynptr_var_off_overwrite	5.10	insn 17: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:dynptr_var_off_overwrite	5.15	insn 17: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:dynptr_var_off_overwrite	6.6	insn 17: dynptr has to be at a constant offset
+selftests	dynptr_fail.bpf.o:dynptr_var_off_overwrite	6.12	insn 17: dynptr has to be at a constant offset
+selftests	dynptr_fail.bpf.o:dynptr_var_off_overwrite	6.18	insn 17: dynptr has to be at a constant offset
+selftests	dynptr_fail.bpf.o:dynptr_var_off_overwrite	6.19	insn 17: dynptr has to be at a constant offset
+selftests	dynptr_fail.bpf.o:dynptr_var_off_overwrite	7.0	insn 17: dynptr has to be at a constant offset
+selftests	dynptr_fail.bpf.o:dynptr_var_off_overwrite	7.1	insn 17: dynptr has to be at a constant offset
+selftests	dynptr_fail.bpf.o:dynptr_var_off_overwrite	7.2	insn 17: dynptr has to be at a constant offset
+selftests	dynptr_fail.bpf.o:dynptr_var_off_overwrite	7.3	insn 17: dynptr has to be at a constant offset
+selftests	dynptr_fail.bpf.o:global	5.10	insn 6: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:global	5.15	insn 6: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:global	6.1	insn 6: R4 type=map_value expected=fp, dynptr_ptr
+selftests	dynptr_fail.bpf.o:global	6.6	insn 6: R4 type=map_value expected=fp, dynptr_ptr
+selftests	dynptr_fail.bpf.o:global	6.12	insn 6: R4 type=map_value expected=fp, dynptr_ptr
+selftests	dynptr_fail.bpf.o:global	6.18	insn 6: R4 type=map_value expected=fp, dynptr_ptr
+selftests	dynptr_fail.bpf.o:global	6.19	insn 6: R4 type=map_value expected=fp, dynptr_ptr
+selftests	dynptr_fail.bpf.o:global	7.0	insn 6: R4 type=map_value expected=fp, dynptr_ptr
+selftests	dynptr_fail.bpf.o:global	7.1	insn 6: R4 type=map_value expected=fp, dynptr_ptr
+selftests	dynptr_fail.bpf.o:global	7.2	insn 6: R4 type=map_value expected=fp, dynptr_ptr
+selftests	dynptr_fail.bpf.o:global	7.3	insn 6: R4 type=map_value expected=fp, dynptr_ptr
+selftests	dynptr_fail.bpf.o:invalid_data_slices	5.4	unrecognized bpf_ld_imm64 insn
+selftests	dynptr_fail.bpf.o:invalid_data_slices	5.15	insn 23: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:invalid_data_slices	6.6	insn 38: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:invalid_data_slices	6.12	insn 38: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:invalid_data_slices	6.18	insn 38: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:invalid_data_slices	6.19	insn 38: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:invalid_data_slices	7.0	insn 38: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:invalid_data_slices	7.1	insn 38: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:invalid_data_slices	7.2	insn 38: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:invalid_data_slices	7.3	insn 38: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:invalid_helper1	5.4	insn 21: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:invalid_helper1	5.10	insn 21: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:invalid_helper1	5.15	insn 21: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:invalid_helper1	6.1	insn 27: invalid indirect read from stack R1 off -24+0 size 16
+selftests	dynptr_fail.bpf.o:invalid_helper1	6.6	insn 27: invalid indirect read from stack R1 off -24+0 size 16
+selftests	dynptr_fail.bpf.o:invalid_helper1	6.12	insn 27: invalid indirect read from stack R1 off -24+0 size 16
+selftests	dynptr_fail.bpf.o:invalid_helper1	6.18	insn 27: invalid read from stack R1 off -24+0 size 16
+selftests	dynptr_fail.bpf.o:invalid_helper1	6.19	insn 27: invalid read from stack R1 off -24+0 size 16
+selftests	dynptr_fail.bpf.o:invalid_helper1	7.0	insn 27: invalid read from stack R1 off -24+0 size 16
+selftests	dynptr_fail.bpf.o:invalid_helper1	7.1	insn 27: invalid read from stack R1 off -24+0 size 16
+selftests	dynptr_fail.bpf.o:invalid_helper1	7.2	insn 27: invalid read from stack R1 off -24+0 size 16
+selftests	dynptr_fail.bpf.o:invalid_helper1	7.3	insn 27: invalid read from stack R1 off -24+0 size 16
+selftests	dynptr_fail.bpf.o:invalid_helper2	5.4	insn 21: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:invalid_helper2	5.10	insn 21: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:invalid_helper2	5.15	insn 21: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:invalid_helper2	6.1	insn 29: Expected an initialized dynptr as arg #3
+selftests	dynptr_fail.bpf.o:invalid_helper2	6.6	insn 29: cannot pass in dynptr at an offset=-8
+selftests	dynptr_fail.bpf.o:invalid_helper2	6.12	insn 29: cannot pass in dynptr at an offset=-8
+selftests	dynptr_fail.bpf.o:invalid_helper2	6.18	insn 29: cannot pass in dynptr at an offset=-8
+selftests	dynptr_fail.bpf.o:invalid_helper2	6.19	insn 29: cannot pass in dynptr at an offset=-8
+selftests	dynptr_fail.bpf.o:invalid_helper2	7.0	insn 29: cannot pass in dynptr at an offset=-8
+selftests	dynptr_fail.bpf.o:invalid_helper2	7.1	insn 29: cannot pass in dynptr at an offset=-8
+selftests	dynptr_fail.bpf.o:invalid_helper2	7.2	insn 29: cannot pass in dynptr at an offset=-8
+selftests	dynptr_fail.bpf.o:invalid_helper2	7.3	insn 29: cannot pass in dynptr at an offset=-8
+selftests	dynptr_fail.bpf.o:invalid_offset	5.10	insn 6: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:invalid_offset	5.15	insn 6: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:invalid_offset	6.1	insn 6: invalid write to stack R4 off=0 size=8
+selftests	dynptr_fail.bpf.o:invalid_offset	6.6	insn 6: cannot pass in dynptr at an offset=0
+selftests	dynptr_fail.bpf.o:invalid_offset	6.12	insn 6: cannot pass in dynptr at an offset=0
+selftests	dynptr_fail.bpf.o:invalid_offset	6.18	insn 6: cannot pass in dynptr at an offset=0
+selftests	dynptr_fail.bpf.o:invalid_offset	6.19	insn 6: cannot pass in dynptr at an offset=0
+selftests	dynptr_fail.bpf.o:invalid_offset	7.0	insn 6: cannot pass in dynptr at an offset=0
+selftests	dynptr_fail.bpf.o:invalid_offset	7.1	insn 6: cannot pass in dynptr at an offset=0
+selftests	dynptr_fail.bpf.o:invalid_offset	7.2	insn 6: cannot pass in dynptr at an offset=0
+selftests	dynptr_fail.bpf.o:invalid_offset	7.3	insn 6: cannot pass in dynptr at an offset=0
+selftests	dynptr_fail.bpf.o:invalid_read1	5.10	insn 7: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:invalid_read1	5.15	insn 7: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:invalid_read1	6.1	insn 10: invalid read from stack off -16+0 size 4
+selftests	dynptr_fail.bpf.o:invalid_read1	6.6	insn 10: invalid read from stack off -16+0 size 4
+selftests	dynptr_fail.bpf.o:invalid_read1	6.12	insn 10: invalid read from stack off -16+0 size 4
+selftests	dynptr_fail.bpf.o:invalid_read1	6.18	insn 10: invalid read from stack off -16+0 size 4
+selftests	dynptr_fail.bpf.o:invalid_read1	6.19	insn 10: invalid read from stack off -16+0 size 4
+selftests	dynptr_fail.bpf.o:invalid_read1	7.0	insn 10: invalid read from stack off -16+0 size 4
+selftests	dynptr_fail.bpf.o:invalid_read1	7.1	insn 10: invalid read from stack off -16+0 size 4
+selftests	dynptr_fail.bpf.o:invalid_read1	7.2	insn 10: invalid read from stack off -16+0 size 4
+selftests	dynptr_fail.bpf.o:invalid_read1	7.3	insn 10: invalid read from stack off -16+0 size 4
+selftests	dynptr_fail.bpf.o:invalid_read2	5.4	insn 21: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:invalid_read2	5.10	insn 21: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:invalid_read2	5.15	insn 21: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:invalid_read2	6.1	insn 29: cannot pass in dynptr at an offset
+selftests	dynptr_fail.bpf.o:invalid_read2	6.6	insn 29: cannot pass in dynptr at an offset=-15
+selftests	dynptr_fail.bpf.o:invalid_read2	6.12	insn 29: cannot pass in dynptr at an offset=-15
+selftests	dynptr_fail.bpf.o:invalid_read2	6.18	insn 29: cannot pass in dynptr at an offset=-15
+selftests	dynptr_fail.bpf.o:invalid_read2	6.19	insn 29: cannot pass in dynptr at an offset=-15
+selftests	dynptr_fail.bpf.o:invalid_read2	7.0	insn 29: cannot pass in dynptr at an offset=-15
+selftests	dynptr_fail.bpf.o:invalid_read2	7.1	insn 29: cannot pass in dynptr at an offset=-15
+selftests	dynptr_fail.bpf.o:invalid_read2	7.2	insn 29: cannot pass in dynptr at an offset=-15
+selftests	dynptr_fail.bpf.o:invalid_read2	7.3	insn 29: cannot pass in dynptr at an offset=-15
+selftests	dynptr_fail.bpf.o:invalid_read3	5.10	insn 7: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:invalid_read3	5.15	insn 7: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:invalid_read3	6.1	insn 18: invalid read from stack off -8+0 size 4
+selftests	dynptr_fail.bpf.o:invalid_read3	6.6	insn 18: invalid read from stack off -8+0 size 4
+selftests	dynptr_fail.bpf.o:invalid_read3	6.12	insn 18: invalid read from stack off -8+0 size 4
+selftests	dynptr_fail.bpf.o:invalid_read3	6.18	insn 18: invalid read from stack off -8+0 size 4
+selftests	dynptr_fail.bpf.o:invalid_read3	6.19	insn 18: invalid read from stack off -8+0 size 4
+selftests	dynptr_fail.bpf.o:invalid_read3	7.0	insn 18: invalid read from stack off -8+0 size 4
+selftests	dynptr_fail.bpf.o:invalid_read3	7.1	insn 18: invalid read from stack off -8+0 size 4
+selftests	dynptr_fail.bpf.o:invalid_read3	7.2	insn 18: invalid read from stack off -8+0 size 4
+selftests	dynptr_fail.bpf.o:invalid_read3	7.3	insn 18: invalid read from stack off -8+0 size 4
+selftests	dynptr_fail.bpf.o:invalid_read4	5.15	insn 7: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:invalid_read4	6.1	insn 19: invalid read from stack off -16+0 size 4
+selftests	dynptr_fail.bpf.o:invalid_read4	6.6	insn 19: invalid read from stack off -16+0 size 4
+selftests	dynptr_fail.bpf.o:invalid_read4	6.12	insn 19: invalid read from stack off -16+0 size 4
+selftests	dynptr_fail.bpf.o:invalid_read4	6.18	insn 19: invalid read from stack off -16+0 size 4
+selftests	dynptr_fail.bpf.o:invalid_read4	6.19	insn 19: invalid read from stack off -16+0 size 4
+selftests	dynptr_fail.bpf.o:invalid_read4	7.0	insn 19: invalid read from stack off -16+0 size 4
+selftests	dynptr_fail.bpf.o:invalid_read4	7.1	insn 19: invalid read from stack off -16+0 size 4
+selftests	dynptr_fail.bpf.o:invalid_read4	7.2	insn 19: invalid read from stack off -16+0 size 4
+selftests	dynptr_fail.bpf.o:invalid_read4	7.3	insn 19: invalid read from stack off -16+0 size 4
+selftests	dynptr_fail.bpf.o:invalid_slice_rdwr_rdonly	6.6	insn 14: the prog does not allow writes to packet data
+selftests	dynptr_fail.bpf.o:invalid_slice_rdwr_rdonly	6.12	insn 14: the prog does not allow writes to packet data
+selftests	dynptr_fail.bpf.o:invalid_slice_rdwr_rdonly	6.18	insn 14: the prog does not allow writes to packet data
+selftests	dynptr_fail.bpf.o:invalid_slice_rdwr_rdonly	6.19	insn 14: the prog does not allow writes to packet data
+selftests	dynptr_fail.bpf.o:invalid_slice_rdwr_rdonly	7.0	insn 14: the prog does not allow writes to packet data
+selftests	dynptr_fail.bpf.o:invalid_slice_rdwr_rdonly	7.1	insn 14: the prog does not allow writes to packet data
+selftests	dynptr_fail.bpf.o:invalid_slice_rdwr_rdonly	7.2	insn 14: the prog does not allow writes to packet data
+selftests	dynptr_fail.bpf.o:invalid_slice_rdwr_rdonly	7.3	insn 14: the prog does not allow writes to packet data
+selftests	dynptr_fail.bpf.o:invalid_write1	5.4	insn 21: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:invalid_write1	5.10	insn 21: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:invalid_write1	5.15	insn 21: invalid func unknown#197
+selftests	dynptr_fail.bpf.o:invalid_write1	6.1	insn 27: Expected an initialized dynptr as arg #1
+selftests	dynptr_fail.bpf.o:invalid_write1	6.6	insn 27: Expected an initialized dynptr as arg #1
+selftests	dynptr_fail.bpf.o:invalid_write1	6.12	insn 27: Expected an initialized dynptr as arg #0
+selftests	dynptr_fail.bpf.o:invalid_write1	6.18	insn 27: Expected an initialized dynptr as arg #0
+selftests	dynptr_fail.bpf.o:invalid_write1	6.19	insn 27: Expected an initialized dynptr as arg #0
+selftests	dynptr_fail.bpf.o:invalid_write1	7.0	insn 27: Expected an initialized dynptr as arg #0
+selftests	dynptr_fail.bpf.o:invalid_write1	7.1	insn 27: Expected an initialized dynptr as arg #0
+selftests	dynptr_fail.bpf.o:invalid_write1	7.2	insn 27: Expected an initialized dynptr as R1
+selftests	dynptr_fail.bpf.o:invalid_write1	7.3	insn 27: Expected an initialized dynptr as R1
+selftests	dynptr_fail.bpf.o:invalid_write2	5.10	insn 7: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:invalid_write2	5.15	insn 7: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:invalid_write2	6.1	insn 16: Expected an initialized dynptr as arg #3
+selftests	dynptr_fail.bpf.o:invalid_write2	6.6	insn 9: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:invalid_write2	6.12	insn 9: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:invalid_write2	6.18	insn 9: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:invalid_write2	6.19	insn 9: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:invalid_write2	7.0	insn 9: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:invalid_write2	7.1	insn 9: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:invalid_write2	7.2	insn 9: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:invalid_write2	7.3	insn 9: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:invalid_write3	5.10	insn 7: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:invalid_write3	5.15	insn 7: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:invalid_write3	6.1	insn 18: Expected an initialized dynptr as arg #1
+selftests	dynptr_fail.bpf.o:invalid_write3	6.6	insn 15: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:invalid_write3	6.12	insn 15: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:invalid_write3	6.18	insn 15: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:invalid_write3	6.19	insn 15: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:invalid_write3	7.0	insn 15: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:invalid_write3	7.1	insn 15: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:invalid_write3	7.2	insn 15: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:invalid_write3	7.3	insn 15: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:invalid_write4	5.15	insn 7: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:invalid_write4	6.1	insn 16: arg 1 is an unacquired reference
+selftests	dynptr_fail.bpf.o:invalid_write4	6.6	insn 20: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:invalid_write4	6.12	insn 20: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:invalid_write4	6.18	insn 20: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:invalid_write4	6.19	insn 20: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:invalid_write4	7.0	insn 20: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:invalid_write4	7.1	insn 20: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:invalid_write4	7.2	insn 20: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:invalid_write4	7.3	insn 20: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:release_twice	5.10	insn 7: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:release_twice	5.15	insn 7: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:release_twice	6.1	insn 13: arg 1 is an unacquired reference
+selftests	dynptr_fail.bpf.o:release_twice	6.6	insn 13: arg 1 is an unacquired reference
+selftests	dynptr_fail.bpf.o:release_twice	6.12	insn 13: arg 1 is an unacquired reference
+selftests	dynptr_fail.bpf.o:release_twice	6.18	insn 13: arg 1 is an unacquired reference
+selftests	dynptr_fail.bpf.o:release_twice	6.19	insn 13: arg 1 is an unacquired reference
+selftests	dynptr_fail.bpf.o:release_twice	7.0	insn 13: arg 1 is an unacquired reference
+selftests	dynptr_fail.bpf.o:release_twice	7.1	insn 13: arg 1 is an unacquired reference
+selftests	dynptr_fail.bpf.o:release_twice	7.2	insn 13: Expected an initialized dynptr as R1
+selftests	dynptr_fail.bpf.o:release_twice	7.3	insn 13: Expected an initialized dynptr as R1
+selftests	dynptr_fail.bpf.o:release_twice_callback	5.15	insn 7: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:release_twice_callback	6.1	insn 21: arg 1 is an unacquired reference
+selftests	dynptr_fail.bpf.o:release_twice_callback	6.6	insn 21: arg 1 is an unacquired reference
+selftests	dynptr_fail.bpf.o:release_twice_callback	6.12	insn 21: arg 1 is an unacquired reference
+selftests	dynptr_fail.bpf.o:release_twice_callback	6.18	insn 21: arg 1 is an unacquired reference
+selftests	dynptr_fail.bpf.o:release_twice_callback	6.19	insn 21: arg 1 is an unacquired reference
+selftests	dynptr_fail.bpf.o:release_twice_callback	7.0	insn 21: arg 1 is an unacquired reference
+selftests	dynptr_fail.bpf.o:release_twice_callback	7.1	insn 21: arg 1 is an unacquired reference
+selftests	dynptr_fail.bpf.o:release_twice_callback	7.2	insn 21: Expected an initialized dynptr as R1
+selftests	dynptr_fail.bpf.o:release_twice_callback	7.3	insn 21: Expected an initialized dynptr as R1
+selftests	dynptr_fail.bpf.o:ringbuf_invalid_api	5.10	insn 7: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:ringbuf_invalid_api	5.15	insn 7: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:ringbuf_invalid_api	6.1	insn 17: R1 type=mem expected=alloc_mem
+selftests	dynptr_fail.bpf.o:ringbuf_invalid_api	6.6	insn 17: R1 type=mem expected=ringbuf_mem
+selftests	dynptr_fail.bpf.o:ringbuf_invalid_api	6.12	insn 17: R1 type=mem expected=ringbuf_mem
+selftests	dynptr_fail.bpf.o:ringbuf_invalid_api	6.18	insn 17: R1 type=mem expected=ringbuf_mem
+selftests	dynptr_fail.bpf.o:ringbuf_invalid_api	6.19	insn 17: R1 type=mem expected=ringbuf_mem
+selftests	dynptr_fail.bpf.o:ringbuf_invalid_api	7.0	insn 17: R1 type=mem expected=ringbuf_mem
+selftests	dynptr_fail.bpf.o:ringbuf_invalid_api	7.1	insn 17: R1 type=mem expected=ringbuf_mem
+selftests	dynptr_fail.bpf.o:ringbuf_invalid_api	7.2	insn 17: R1 type=mem expected=ringbuf_mem
+selftests	dynptr_fail.bpf.o:ringbuf_invalid_api	7.3	insn 17: R1 type=mem expected=ringbuf_mem
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release1	5.10	insn 11: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release1	5.15	insn 11: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release1	6.1	insn 13: Unreleased reference id=1 alloc_insn=11
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release1	6.6	insn 13: Unreleased reference id=2 alloc_insn=11
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release1	6.12	insn 13: Unreleased reference id=2 alloc_insn=11
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release1	6.18	insn 13: Unreleased reference id=2 alloc_insn=11
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release1	6.19	insn 13: Unreleased reference id=2 alloc_insn=11
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release1	7.0	insn 13: Unreleased reference id=2 alloc_insn=11
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release1	7.1	insn 13: Unreleased reference id=2 alloc_insn=11
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release1	7.2	insn 13: Unreleased reference id=1 alloc_insn=11
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release1	7.3	insn 13: Unreleased reference id=1 alloc_insn=11
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release2	5.10	insn 7: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release2	5.15	insn 7: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release2	6.1	insn 34: Unreleased reference id=2 alloc_insn=14
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release2	6.6	insn 34: Unreleased reference id=4 alloc_insn=14
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release2	6.12	insn 34: Unreleased reference id=4 alloc_insn=14
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release2	6.18	insn 34: Unreleased reference id=4 alloc_insn=14
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release2	6.19	insn 34: Unreleased reference id=4 alloc_insn=14
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release2	7.0	insn 34: Unreleased reference id=4 alloc_insn=14
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release2	7.1	insn 34: Unreleased reference id=4 alloc_insn=14
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release2	7.2	insn 34: Unreleased reference id=3 alloc_insn=14
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release2	7.3	insn 34: Unreleased reference id=3 alloc_insn=14
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release_callback	5.15	insn 5: invalid func unknown#181
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release_callback	6.1	insn 18: Unreleased reference id=1 alloc_insn=16
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release_callback	6.6	insn 18: Unreleased reference id=2 alloc_insn=16
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release_callback	6.12	insn 18: Unreleased reference id=2 alloc_insn=16
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release_callback	6.18	insn 7: Unreleased reference id=2 alloc_insn=16
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release_callback	6.19	insn 7: Unreleased reference id=2 alloc_insn=16
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release_callback	7.0	insn 7: Unreleased reference id=2 alloc_insn=16
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release_callback	7.1	insn 7: Unreleased reference id=2 alloc_insn=16
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release_callback	7.2	insn 7: Unreleased reference id=1 alloc_insn=16
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release_callback	7.3	insn 18: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:ringbuf_release_uninit_dynptr	4.19	insn 3: invalid func unknown#199
+selftests	dynptr_fail.bpf.o:ringbuf_release_uninit_dynptr	5.4	insn 3: invalid func unknown#199
+selftests	dynptr_fail.bpf.o:ringbuf_release_uninit_dynptr	5.10	insn 3: invalid func unknown#199
+selftests	dynptr_fail.bpf.o:ringbuf_release_uninit_dynptr	5.15	insn 3: invalid func unknown#199
+selftests	dynptr_fail.bpf.o:ringbuf_release_uninit_dynptr	6.1	insn 3: arg 1 is an unacquired reference
+selftests	dynptr_fail.bpf.o:ringbuf_release_uninit_dynptr	6.6	insn 3: arg 1 is an unacquired reference
+selftests	dynptr_fail.bpf.o:ringbuf_release_uninit_dynptr	6.12	insn 3: arg 1 is an unacquired reference
+selftests	dynptr_fail.bpf.o:ringbuf_release_uninit_dynptr	6.18	insn 3: arg 1 is an unacquired reference
+selftests	dynptr_fail.bpf.o:ringbuf_release_uninit_dynptr	6.19	insn 3: arg 1 is an unacquired reference
+selftests	dynptr_fail.bpf.o:ringbuf_release_uninit_dynptr	7.0	insn 3: arg 1 is an unacquired reference
+selftests	dynptr_fail.bpf.o:ringbuf_release_uninit_dynptr	7.1	insn 3: arg 1 is an unacquired reference
+selftests	dynptr_fail.bpf.o:ringbuf_release_uninit_dynptr	7.2	insn 3: Expected an initialized dynptr as R1
+selftests	dynptr_fail.bpf.o:ringbuf_release_uninit_dynptr	7.3	insn 3: Expected an initialized dynptr as R1
+selftests	dynptr_fail.bpf.o:ro_skb_meta_slice_invalid_after_metadata_write	6.18	insn 21: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:ro_skb_meta_slice_invalid_after_metadata_write	6.19	insn 21: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:ro_skb_meta_slice_invalid_after_metadata_write	7.0	insn 21: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:ro_skb_meta_slice_invalid_after_metadata_write	7.1	insn 21: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:ro_skb_meta_slice_invalid_after_metadata_write	7.2	insn 21: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:ro_skb_meta_slice_invalid_after_metadata_write	7.3	insn 21: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:ro_skb_meta_slice_invalid_after_payload_helper	6.18	insn 18: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:ro_skb_meta_slice_invalid_after_payload_helper	6.19	insn 18: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:ro_skb_meta_slice_invalid_after_payload_helper	7.0	insn 18: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:ro_skb_meta_slice_invalid_after_payload_helper	7.1	insn 18: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:ro_skb_meta_slice_invalid_after_payload_helper	7.2	insn 18: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:ro_skb_meta_slice_invalid_after_payload_helper	7.3	insn 18: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:ro_skb_meta_slice_invalid_after_payload_write	6.18	insn 27: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:ro_skb_meta_slice_invalid_after_payload_write	6.19	insn 27: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:ro_skb_meta_slice_invalid_after_payload_write	7.0	insn 27: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:ro_skb_meta_slice_invalid_after_payload_write	7.1	insn 27: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:ro_skb_meta_slice_invalid_after_payload_write	7.2	insn 27: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:ro_skb_meta_slice_invalid_after_payload_write	7.3	insn 27: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:ro_skb_slice_invalid_after_metadata_write	6.18	insn 27: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:ro_skb_slice_invalid_after_metadata_write	6.19	insn 27: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:ro_skb_slice_invalid_after_metadata_write	7.0	insn 27: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:ro_skb_slice_invalid_after_metadata_write	7.1	insn 27: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:ro_skb_slice_invalid_after_metadata_write	7.2	insn 27: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:ro_skb_slice_invalid_after_metadata_write	7.3	insn 27: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:rw_skb_meta_slice_invalid_after_metadata_write	6.18	insn 22: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:rw_skb_meta_slice_invalid_after_metadata_write	6.19	insn 22: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:rw_skb_meta_slice_invalid_after_metadata_write	7.0	insn 22: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:rw_skb_meta_slice_invalid_after_metadata_write	7.1	insn 22: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:rw_skb_meta_slice_invalid_after_metadata_write	7.2	insn 22: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:rw_skb_meta_slice_invalid_after_metadata_write	7.3	insn 22: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:rw_skb_meta_slice_invalid_after_payload_helper	6.18	insn 19: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:rw_skb_meta_slice_invalid_after_payload_helper	6.19	insn 19: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:rw_skb_meta_slice_invalid_after_payload_helper	7.0	insn 19: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:rw_skb_meta_slice_invalid_after_payload_helper	7.1	insn 19: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:rw_skb_meta_slice_invalid_after_payload_helper	7.2	insn 19: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:rw_skb_meta_slice_invalid_after_payload_helper	7.3	insn 19: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:rw_skb_meta_slice_invalid_after_payload_write	6.18	insn 28: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:rw_skb_meta_slice_invalid_after_payload_write	6.19	insn 28: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:rw_skb_meta_slice_invalid_after_payload_write	7.0	insn 28: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:rw_skb_meta_slice_invalid_after_payload_write	7.1	insn 28: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:rw_skb_meta_slice_invalid_after_payload_write	7.2	insn 28: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:rw_skb_meta_slice_invalid_after_payload_write	7.3	insn 28: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:rw_skb_slice_invalid_after_metadata_write	6.18	insn 28: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:rw_skb_slice_invalid_after_metadata_write	6.19	insn 28: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:rw_skb_slice_invalid_after_metadata_write	7.0	insn 28: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:rw_skb_slice_invalid_after_metadata_write	7.1	insn 28: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:rw_skb_slice_invalid_after_metadata_write	7.2	insn 28: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:rw_skb_slice_invalid_after_metadata_write	7.3	insn 28: R6 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_ctx	6.6	insn 3: calling kernel function bpf_dynptr_from_skb is not allowed
+selftests	dynptr_fail.bpf.o:skb_invalid_ctx	6.12	insn 3: calling kernel function bpf_dynptr_from_skb is not allowed
+selftests	dynptr_fail.bpf.o:skb_invalid_ctx	6.18	insn 3: calling kernel function bpf_dynptr_from_skb is not allowed
+selftests	dynptr_fail.bpf.o:skb_invalid_ctx	6.19	insn 3: calling kernel function bpf_dynptr_from_skb is not allowed
+selftests	dynptr_fail.bpf.o:skb_invalid_ctx	7.0	insn 3: calling kernel function bpf_dynptr_from_skb is not allowed
+selftests	dynptr_fail.bpf.o:skb_invalid_ctx	7.1	insn 3: calling kernel function bpf_dynptr_from_skb is not allowed
+selftests	dynptr_fail.bpf.o:skb_invalid_ctx	7.2	insn 3: calling kernel function bpf_dynptr_from_skb is not allowed
+selftests	dynptr_fail.bpf.o:skb_invalid_ctx	7.3	insn 3: calling kernel function bpf_dynptr_from_skb is not allowed
+selftests	dynptr_fail.bpf.o:skb_invalid_ctx_fentry	6.6	insn 4: calling kernel function bpf_dynptr_from_skb is not allowed
+selftests	dynptr_fail.bpf.o:skb_invalid_ctx_fentry	6.12	insn 4: R1 must be referenced or trusted
+selftests	dynptr_fail.bpf.o:skb_invalid_ctx_fentry	6.18	insn 4: R1 must be referenced or trusted
+selftests	dynptr_fail.bpf.o:skb_invalid_ctx_fentry	6.19	insn 4: R1 must be referenced or trusted
+selftests	dynptr_fail.bpf.o:skb_invalid_ctx_fentry	7.0	insn 4: R1 must be referenced or trusted
+selftests	dynptr_fail.bpf.o:skb_invalid_ctx_fentry	7.1	insn 4: R1 must be referenced or trusted
+selftests	dynptr_fail.bpf.o:skb_invalid_ctx_fentry	7.2	insn 4: R1 must be referenced or trusted
+selftests	dynptr_fail.bpf.o:skb_invalid_ctx_fentry	7.3	insn 4: R1 must be referenced or trusted
+selftests	dynptr_fail.bpf.o:skb_invalid_ctx_fexit	6.6	insn 4: calling kernel function bpf_dynptr_from_skb is not allowed
+selftests	dynptr_fail.bpf.o:skb_invalid_ctx_fexit	6.12	insn 4: R1 must be referenced or trusted
+selftests	dynptr_fail.bpf.o:skb_invalid_ctx_fexit	6.18	insn 4: R1 must be referenced or trusted
+selftests	dynptr_fail.bpf.o:skb_invalid_ctx_fexit	6.19	insn 4: R1 must be referenced or trusted
+selftests	dynptr_fail.bpf.o:skb_invalid_ctx_fexit	7.0	insn 4: R1 must be referenced or trusted
+selftests	dynptr_fail.bpf.o:skb_invalid_ctx_fexit	7.1	insn 4: R1 must be referenced or trusted
+selftests	dynptr_fail.bpf.o:skb_invalid_ctx_fexit	7.2	insn 4: R1 must be referenced or trusted
+selftests	dynptr_fail.bpf.o:skb_invalid_ctx_fexit	7.3	insn 4: R1 must be referenced or trusted
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice1	6.6	insn 31: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice1	6.12	insn 31: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice1	6.18	insn 31: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice1	6.19	insn 31: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice1	7.0	insn 31: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice1	7.1	insn 31: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice1	7.2	insn 31: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice1	7.3	insn 31: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice2	6.6	insn 28: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice2	6.12	insn 28: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice2	6.18	insn 28: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice2	6.19	insn 28: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice2	7.0	insn 28: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice2	7.1	insn 28: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice2	7.2	insn 28: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice2	7.3	insn 28: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice3	6.6	insn 45: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice3	6.12	insn 45: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice3	6.18	insn 45: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice3	6.19	insn 45: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice3	7.0	insn 45: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice3	7.1	insn 45: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice3	7.2	insn 45: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice3	7.3	insn 45: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice4	6.6	insn 41: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice4	6.12	insn 41: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice4	6.18	insn 41: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice4	6.19	insn 41: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice4	7.0	insn 41: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice4	7.1	insn 41: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice4	7.2	insn 41: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice4	7.3	insn 41: R7 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:skb_invalid_slice_write	6.6	insn 17: R0 cannot write into rdonly_mem
+selftests	dynptr_fail.bpf.o:skb_invalid_slice_write	6.12	insn 17: R0 cannot write into rdonly_mem
+selftests	dynptr_fail.bpf.o:skb_invalid_slice_write	6.18	insn 17: R0 cannot write into rdonly_mem
+selftests	dynptr_fail.bpf.o:skb_invalid_slice_write	6.19	insn 17: R0 cannot write into rdonly_mem
+selftests	dynptr_fail.bpf.o:skb_invalid_slice_write	7.0	insn 17: R0 cannot write into rdonly_mem
+selftests	dynptr_fail.bpf.o:skb_invalid_slice_write	7.1	insn 17: R0 cannot write into rdonly_mem
+selftests	dynptr_fail.bpf.o:skb_invalid_slice_write	7.2	insn 17: R0 cannot write into rdonly_mem
+selftests	dynptr_fail.bpf.o:skb_invalid_slice_write	7.3	insn 17: R0 cannot write into rdonly_mem
+selftests	dynptr_fail.bpf.o:skb_meta_invalid_ctx	6.18	insn 3: calling kernel function bpf_dynptr_from_skb_meta is not allowed
+selftests	dynptr_fail.bpf.o:skb_meta_invalid_ctx	6.19	insn 3: calling kernel function bpf_dynptr_from_skb_meta is not allowed
+selftests	dynptr_fail.bpf.o:skb_meta_invalid_ctx	7.0	insn 3: calling kernel function bpf_dynptr_from_skb_meta is not allowed
+selftests	dynptr_fail.bpf.o:skb_meta_invalid_ctx	7.1	insn 3: calling kernel function bpf_dynptr_from_skb_meta is not allowed
+selftests	dynptr_fail.bpf.o:skb_meta_invalid_ctx	7.2	insn 3: calling kernel function bpf_dynptr_from_skb_meta is not allowed
+selftests	dynptr_fail.bpf.o:skb_meta_invalid_ctx	7.3	insn 3: calling kernel function bpf_dynptr_from_skb_meta is not allowed
+selftests	dynptr_fail.bpf.o:skb_meta_invalid_slice_write	6.18	insn 13: R0 cannot write into rdonly_mem
+selftests	dynptr_fail.bpf.o:skb_meta_invalid_slice_write	6.19	insn 13: R0 cannot write into rdonly_mem
+selftests	dynptr_fail.bpf.o:skb_meta_invalid_slice_write	7.0	insn 13: R0 cannot write into rdonly_mem
+selftests	dynptr_fail.bpf.o:skb_meta_invalid_slice_write	7.1	insn 13: R0 cannot write into rdonly_mem
+selftests	dynptr_fail.bpf.o:skb_meta_invalid_slice_write	7.2	insn 13: R0 cannot write into rdonly_mem
+selftests	dynptr_fail.bpf.o:skb_meta_invalid_slice_write	7.3	insn 13: R0 cannot write into rdonly_mem
+selftests	dynptr_fail.bpf.o:test_dynptr_reg_type	5.15	insn 0: R1 type=ctx expected=fp
+selftests	dynptr_fail.bpf.o:test_dynptr_reg_type	6.1	insn 0: invalid bpf_context access off=15 size=1
+selftests	dynptr_fail.bpf.o:test_dynptr_reg_type	6.6	insn 0: invalid bpf_context access off=15 size=1
+selftests	dynptr_fail.bpf.o:test_dynptr_reg_type	6.12	insn 0: arg#0 expected pointer to stack or const struct bpf_dynptr
+selftests	dynptr_fail.bpf.o:test_dynptr_reg_type	6.18	insn 0: arg#0 expected pointer to stack or const struct bpf_dynptr
+selftests	dynptr_fail.bpf.o:test_dynptr_reg_type	6.19	insn 0: arg#0 expected pointer to stack or const struct bpf_dynptr
+selftests	dynptr_fail.bpf.o:test_dynptr_reg_type	7.0	insn 0: arg#0 expected pointer to stack or const struct bpf_dynptr
+selftests	dynptr_fail.bpf.o:test_dynptr_reg_type	7.1	insn 0: arg#0 expected pointer to stack or const struct bpf_dynptr
+selftests	dynptr_fail.bpf.o:test_dynptr_reg_type	7.2	insn 0: R1 expected pointer to stack or const struct bpf_dynptr
+selftests	dynptr_fail.bpf.o:test_dynptr_reg_type	7.3	insn 0: R1 expected pointer to stack or const struct bpf_dynptr
+selftests	dynptr_fail.bpf.o:test_dynptr_skb_small_buff	6.6	insn 17: invalid indirect read from stack R3 off -24+8 size 9
+selftests	dynptr_fail.bpf.o:test_dynptr_skb_small_buff	6.12	insn 17: invalid indirect read from stack R3 off -24+8 size 9
+selftests	dynptr_fail.bpf.o:test_dynptr_skb_small_buff	6.18	insn 17: invalid read from stack R3 off -24+8 size 9
+selftests	dynptr_fail.bpf.o:test_dynptr_skb_small_buff	6.19	insn 17: invalid read from stack R3 off -24+8 size 9
+selftests	dynptr_fail.bpf.o:test_dynptr_skb_small_buff	7.0	insn 17: invalid read from stack R3 off -24+8 size 9
+selftests	dynptr_fail.bpf.o:test_dynptr_skb_small_buff	7.1	insn 17: invalid read from stack R3 off -24+8 size 9
+selftests	dynptr_fail.bpf.o:test_dynptr_skb_small_buff	7.2	insn 17: invalid read from stack R3 off -24+8 size 9
+selftests	dynptr_fail.bpf.o:test_dynptr_skb_small_buff	7.3	insn 17: invalid read from stack R3 off -24+8 size 9
+selftests	dynptr_fail.bpf.o:uninit_write_into_slot	5.10	insn 6: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:uninit_write_into_slot	5.15	insn 6: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:uninit_write_into_slot	6.1	insn 12: Unreleased reference id=1 alloc_insn=6
+selftests	dynptr_fail.bpf.o:uninit_write_into_slot	6.6	insn 10: potential write to dynptr at off=-16 disallowed
+selftests	dynptr_fail.bpf.o:uninit_write_into_slot	6.12	insn 10: potential write to dynptr at off=-16 disallowed
+selftests	dynptr_fail.bpf.o:uninit_write_into_slot	6.18	insn 10: potential write to dynptr at off=-16 disallowed
+selftests	dynptr_fail.bpf.o:uninit_write_into_slot	6.19	insn 10: potential write to dynptr at off=-16 disallowed
+selftests	dynptr_fail.bpf.o:uninit_write_into_slot	7.0	insn 10: potential write to dynptr at off=-16 disallowed
+selftests	dynptr_fail.bpf.o:uninit_write_into_slot	7.1	insn 10: potential write to dynptr at off=-16 disallowed
+selftests	dynptr_fail.bpf.o:uninit_write_into_slot	7.2	insn 10: potential write to dynptr at off=-16 disallowed
+selftests	dynptr_fail.bpf.o:uninit_write_into_slot	7.3	insn 10: cannot overwrite referenced dynptr
+selftests	dynptr_fail.bpf.o:use_after_invalid	5.10	insn 7: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:use_after_invalid	5.15	insn 7: invalid func unknown#198
+selftests	dynptr_fail.bpf.o:use_after_invalid	6.1	insn 24: Expected an initialized dynptr as arg #3
+selftests	dynptr_fail.bpf.o:use_after_invalid	6.6	insn 24: Expected an initialized dynptr as arg #3
+selftests	dynptr_fail.bpf.o:use_after_invalid	6.12	insn 24: Expected an initialized dynptr as arg #2
+selftests	dynptr_fail.bpf.o:use_after_invalid	6.18	insn 24: Expected an initialized dynptr as arg #2
+selftests	dynptr_fail.bpf.o:use_after_invalid	6.19	insn 24: Expected an initialized dynptr as arg #2
+selftests	dynptr_fail.bpf.o:use_after_invalid	7.0	insn 24: Expected an initialized dynptr as arg #2
+selftests	dynptr_fail.bpf.o:use_after_invalid	7.1	insn 24: Expected an initialized dynptr as arg #2
+selftests	dynptr_fail.bpf.o:use_after_invalid	7.2	insn 24: Expected an initialized dynptr as R3
+selftests	dynptr_fail.bpf.o:use_after_invalid	7.3	insn 24: Expected an initialized dynptr as R3
+selftests	dynptr_fail.bpf.o:xdp_invalid_ctx	6.6	insn 3: calling kernel function bpf_dynptr_from_xdp is not allowed
+selftests	dynptr_fail.bpf.o:xdp_invalid_ctx	6.12	insn 3: calling kernel function bpf_dynptr_from_xdp is not allowed
+selftests	dynptr_fail.bpf.o:xdp_invalid_ctx	6.18	insn 3: calling kernel function bpf_dynptr_from_xdp is not allowed
+selftests	dynptr_fail.bpf.o:xdp_invalid_ctx	6.19	insn 3: calling kernel function bpf_dynptr_from_xdp is not allowed
+selftests	dynptr_fail.bpf.o:xdp_invalid_ctx	7.0	insn 3: calling kernel function bpf_dynptr_from_xdp is not allowed
+selftests	dynptr_fail.bpf.o:xdp_invalid_ctx	7.1	insn 3: calling kernel function bpf_dynptr_from_xdp is not allowed
+selftests	dynptr_fail.bpf.o:xdp_invalid_ctx	7.2	insn 3: calling kernel function bpf_dynptr_from_xdp is not allowed
+selftests	dynptr_fail.bpf.o:xdp_invalid_ctx	7.3	insn 3: calling kernel function bpf_dynptr_from_xdp is not allowed
+selftests	dynptr_fail.bpf.o:xdp_invalid_data_slice1	6.6	insn 32: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:xdp_invalid_data_slice1	6.12	insn 32: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:xdp_invalid_data_slice1	6.18	insn 32: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:xdp_invalid_data_slice1	6.19	insn 32: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:xdp_invalid_data_slice1	7.0	insn 32: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:xdp_invalid_data_slice1	7.1	insn 32: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:xdp_invalid_data_slice1	7.2	insn 32: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:xdp_invalid_data_slice1	7.3	insn 32: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:xdp_invalid_data_slice2	6.6	insn 29: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:xdp_invalid_data_slice2	6.12	insn 29: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:xdp_invalid_data_slice2	6.18	insn 29: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:xdp_invalid_data_slice2	6.19	insn 29: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:xdp_invalid_data_slice2	7.0	insn 29: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:xdp_invalid_data_slice2	7.1	insn 29: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:xdp_invalid_data_slice2	7.2	insn 29: R8 invalid mem access 'scalar'
+selftests	dynptr_fail.bpf.o:xdp_invalid_data_slice2	7.3	insn 29: R8 invalid mem access 'scalar'
+selftests	dynptr_success.bpf.o:test_dynptr_data	5.4	insn 33: invalid func unknown#197
+selftests	dynptr_success.bpf.o:test_dynptr_data	5.10	insn 33: invalid func unknown#197
+selftests	dynptr_success.bpf.o:test_dynptr_data	5.15	insn 33: invalid func unknown#197
+selftests	dynptr_success.bpf.o:test_dynptr_skb_tp_btf	6.6	insn 6: calling kernel function bpf_dynptr_from_skb is not allowed
+selftests	dynptr_success.bpf.o:test_read_write	5.10	insn 37: invalid func unknown#198
+selftests	dynptr_success.bpf.o:test_read_write	5.15	insn 37: invalid func unknown#198
+selftests	dynptr_success.bpf.o:test_ringbuf	5.15	insn 17: invalid func unknown#198
 selftests	verifier_align.bpf.o:dubious_pointer_arithmetic	4.19	insn 15: invalid access to packet, off=0 size=4, R6(id=1,off=0,r=0)
 selftests	verifier_align.bpf.o:dubious_pointer_arithmetic	5.4	insn 15: invalid access to packet, off=0 size=4, R6(id=1,off=0,r=0)
 selftests	verifier_align.bpf.o:dubious_pointer_arithmetic	5.10	insn 15: invalid access to packet, off=0 size=4, R6(id=1,off=0,r=0)
@@ -5133,6 +5973,14 @@ selftests	verifier_iterating_callbacks.bpf.o:unsafe_on_zero_iter	7.0	insn 15: in
 selftests	verifier_iterating_callbacks.bpf.o:unsafe_on_zero_iter	7.1	insn 15: invalid access to map value, value_size=2 off=32 size=1
 selftests	verifier_iterating_callbacks.bpf.o:unsafe_on_zero_iter	7.2	insn 15: invalid access to map value, value_size=2 off=32 size=1
 selftests	verifier_iterating_callbacks.bpf.o:unsafe_on_zero_iter	7.3	insn 15: invalid access to map value, value_size=2 off=32 size=1
+selftests	verifier_iterating_callbacks.bpf.o:unsafe_ringbuf_drain	6.6	insn 15: invalid access to map value, value_size=2 off=32 size=1
+selftests	verifier_iterating_callbacks.bpf.o:unsafe_ringbuf_drain	6.12	insn 15: invalid access to map value, value_size=2 off=32 size=1
+selftests	verifier_iterating_callbacks.bpf.o:unsafe_ringbuf_drain	6.18	insn 15: invalid access to map value, value_size=2 off=32 size=1
+selftests	verifier_iterating_callbacks.bpf.o:unsafe_ringbuf_drain	6.19	insn 15: invalid access to map value, value_size=2 off=32 size=1
+selftests	verifier_iterating_callbacks.bpf.o:unsafe_ringbuf_drain	7.0	insn 15: invalid access to map value, value_size=2 off=32 size=1
+selftests	verifier_iterating_callbacks.bpf.o:unsafe_ringbuf_drain	7.1	insn 15: invalid access to map value, value_size=2 off=32 size=1
+selftests	verifier_iterating_callbacks.bpf.o:unsafe_ringbuf_drain	7.2	insn 15: invalid access to map value, value_size=2 off=32 size=1
+selftests	verifier_iterating_callbacks.bpf.o:unsafe_ringbuf_drain	7.3	insn 15: invalid access to map value, value_size=2 off=32 size=1
 selftests	verifier_iterating_callbacks.bpf.o:widening	5.4	unrecognized bpf_ld_imm64 insn
 selftests	verifier_iterating_callbacks.bpf.o:widening	5.15	insn 10: invalid func unknown#181
 selftests	verifier_jeq_infer_not_null.bpf.o:bounded_offset_infers_map_value_non_null	5.4	insn 20: R7 invalid mem access 'map_value_or_null'

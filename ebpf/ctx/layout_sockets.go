@@ -5,10 +5,13 @@ import (
 	"github.com/tehmaze/bpf/ebpf/progs"
 )
 
-// sockV515 is the first release of the verifier oracle that has
-// sk_reuseport_md.sk; Linux 5.10 refuses it. Linux 5.4 is sockV54.
+// Releases that added socket context fields, as the verifier oracle saw
+// them: sockV515 is the first one that has sk_reuseport_md.sk (Linux 5.10
+// refuses it) and sockV66 the first with bpf_sock_ops.skb_hwtstamp. Linux 5.4
+// is sockV54 and 5.10 sockV510.
 var (
 	sockV515 = bpf.KernelVersion{Major: 5, Minor: 15}
+	sockV66  = bpf.KernelVersion{Major: 6, Minor: 6}
 )
 
 // Offsets of the fields of struct sk_msg_md (include/uapi/linux/bpf.h).
@@ -134,17 +137,22 @@ const (
 	sockOpsBytesReceived = 168
 	sockOpsBytesAcked    = 176
 	sockOpsSk            = 184
+	sockOpsSKBLen        = 208
+	sockOpsSKBHwtstamp   = 216
 	sockOpsStructSize    = 224
 )
 
 // sockOpsLayout is the context of a BPF_PROG_TYPE_SOCK_OPS program: a
 // change of state of a TCP connection. op says which, args are its
-// arguments, and the fields after them describe the connection. Every
-// field the layout lists is read-only; the 32-bit ones take whole loads
-// only, bytes_received and bytes_acked 8-byte loads, and sk, the socket,
-// which is NULL until the connection has one, only a load of all 8 bytes.
-// The fields that a program writes (reply and sk_txhash) and the packet
-// pointers and skb_* fields of the header option callbacks are left out.
+// arguments, and the fields after them describe the connection. The layout
+// is read-only except for two 32-bit stores: the first word of args, which
+// the kernel calls reply and a program sets to answer the callback, and
+// sk_txhash. The other 32-bit fields take whole loads only, bytes_received
+// and bytes_acked 8-byte loads, and sk, the socket, which is NULL until the
+// connection has one, only a load of all 8 bytes. skb_len (from Linux 5.10)
+// and skb_hwtstamp (from 6.6) describe the packet of a header option
+// callback. Its flags, skb_tcp_flags, and the packet pointers skb_data and
+// skb_data_end are left out.
 var sockOpsLayout = newSockOpsLayout()
 
 func newSockOpsLayout() *Layout {
@@ -155,6 +163,11 @@ func newSockOpsLayout() *Layout {
 	word("op", sockOpsOp)
 	for i := range uint32(4) {
 		word("args", sockOpsArgs+4*i)
+		if i == 0 {
+			// The kernel lets a program store only to reply, which shares
+			// its offset with args[0].
+			l.Fields[len(l.Fields)-1].Write = true
+		}
 	}
 	word("family", sockOpsFamily)
 	word("remote_ip4", sockOpsRemoteIP4)
@@ -168,11 +181,16 @@ func newSockOpsLayout() *Layout {
 	// is_fullsock to sk_txhash are 24 words of TCP state, in this order.
 	for i, name := range sockOpsTCPWords {
 		word(name, sockOpsIsFullsock+4*uint32(i))
+		if name == "sk_txhash" {
+			l.Fields[len(l.Fields)-1].Write = true
+		}
 	}
 	l.Fields = append(l.Fields,
 		Field{Name: "bytes_received", Off: sockOpsBytesReceived, Size: 8, Read: true},
 		Field{Name: "bytes_acked", Off: sockOpsBytesAcked, Size: 8, Read: true},
 		Field{Name: "sk", Off: sockOpsSk, Size: 8, Kind: KindFullSocketOrNull, Read: true, Since: sockV54},
+		Field{Name: "skb_len", Off: sockOpsSKBLen, Size: 4, Read: true, Since: sockV510},
+		Field{Name: "skb_hwtstamp", Off: sockOpsSKBHwtstamp, Size: 8, Read: true, Since: sockV66},
 	)
 	return l
 }

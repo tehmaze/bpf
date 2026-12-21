@@ -393,7 +393,22 @@ func TestSockSockOps(t *testing.T) {
 		{name: "invalid_narrow_loadbpf_sock_opsskb_data", typ: so, insns: retCtx(196, 4), want: "invalid bpf_context access off=196 size=4"},
 		{name: "invalid_narrow_loadbpf_sock_opsskb_data_end", typ: so, insns: retCtx(204, 4), want: "invalid bpf_context access off=204 size=4"},
 		{name: "invalid_narrow_loadbpf_sock_opsskb_hwtstamp", typ: so, insns: retCtx(220, 4), want: "invalid bpf_context access off=220 size=4"},
-		{name: "sock_ops store", typ: so, insns: stx(4), want: "invalid bpf_context access off=4 size=4"},
+		{name: "sock_ops stores reply", typ: so, kernel: "4.19", insns: stx(4)},
+		{name: "sock_ops stores reply on 7.3", typ: so, kernel: "7.3", insns: stx(4)},
+		{name: "sock_ops stores sk_txhash", typ: so, kernel: "5.4", insns: stx(164)},
+		{name: "sock_ops stores sk_txhash on 7.3", typ: so, kernel: "7.3", insns: stx(164)},
+		{name: "sock_ops stores an immediate to reply on 7.3", typ: so, kernel: "7.3",
+			insns: []ebpf.Instruction{ebpf.StW(r1, 4, 1), ebpf.Mov64Imm(r0, 1), ebpf.Exit()}},
+		{name: "sock_ops stores an immediate to sk_txhash on 6.6", typ: so, kernel: "6.6",
+			insns: []ebpf.Instruction{ebpf.StW(r1, 164, 1), ebpf.Mov64Imm(r0, 1), ebpf.Exit()}},
+		{name: "sock_ops stores to args[1]", typ: so, insns: stx(8), want: "invalid bpf_context access off=8 size=4"},
+		{name: "sock_ops stores to snd_cwnd", typ: so, insns: stx(76), want: "invalid bpf_context access off=76 size=4"},
+		{name: "sock_ops skb_len", typ: so, kernel: "5.10", insns: retCtx(208, 4)},
+		{name: "sock_ops skb_len on 5.4", typ: so, kernel: "5.4", insns: retCtx(208, 4), want: "invalid bpf_context access off=208 size=4"},
+		{name: "sock_ops skb_hwtstamp", typ: so, kernel: "6.6", insns: retCtx(216, 8)},
+		{name: "sock_ops skb_hwtstamp on 6.1", typ: so, kernel: "6.1", insns: retCtx(216, 8), want: "invalid bpf_context access off=216 size=8"},
+		{name: "sock_ops skb_data is left out", typ: so, kernel: "7.3", insns: retCtx(192, 8), want: "invalid bpf_context access off=192 size=8"},
+		{name: "sock_ops skb_data_end is left out", typ: so, kernel: "7.3", insns: retCtx(200, 8), want: "invalid bpf_context access off=200 size=8"},
 		{name: "sock_ops returns 1", typ: so, insns: []ebpf.Instruction{ebpf.Mov64Imm(r0, 1), ebpf.Exit()}},
 		{name: "sock_ops returns 2", typ: so, insns: []ebpf.Instruction{ebpf.Mov64Imm(r0, 2), ebpf.Exit()}, want: "not implemented"},
 		{name: "sock_ops returns an unknown value", typ: so, insns: []ebpf.Instruction{ebpf.LdxW(r0, r1, 0), ebpf.Exit()}, want: "not implemented"},
@@ -512,6 +527,9 @@ func TestSockScalarFieldsRun(t *testing.T) {
 					continue
 				}
 				for off := f.Off; off < f.Off+f.Size; off++ {
+					if f.Low && off != f.Off {
+						continue // the narrow loads start at the field
+					}
 					if f.Narrow&(1<<1) != 0 {
 						insns = append(insns, ebpf.LdxB(r2, r1, int16(off)))
 					}
@@ -531,6 +549,61 @@ func TestSockScalarFieldsRun(t *testing.T) {
 			}
 			if _, err := vm.RunRaw(make([]byte, l.Size), nil); err != nil {
 				t.Fatalf("run: %v", err)
+			}
+		})
+	}
+}
+
+// TestSockWritableFieldsRun checks that a sock_ops program that stores a
+// register and then an immediate to every writable field of the layout is
+// accepted at 7.3, runs on a raw buffer, and leaves the stored words in it.
+func TestSockWritableFieldsRun(t *testing.T) {
+	l, ok := ctx.Lookup(progs.TypeSockOps, progs.AttachCgroupSockOps)
+	if !ok {
+		t.Fatal("no layout")
+	}
+	var offs []int16
+	for _, f := range l.Fields {
+		if f.Write {
+			offs = append(offs, int16(f.Off))
+		}
+	}
+	if len(offs) != 2 || offs[0] != 4 || offs[1] != 164 {
+		t.Fatalf("writable fields at %v, want [4 164]", offs)
+	}
+	for _, tc := range []struct {
+		name  string
+		store func(off int16) ebpf.Instruction
+		want  byte
+	}{
+		{"register", func(off int16) ebpf.Instruction { return ebpf.StxW(r1, r2, off) }, 0x34},
+		{"immediate", func(off int16) ebpf.Instruction { return ebpf.StW(r1, off, 0x55) }, 0x55},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			insns := []ebpf.Instruction{ebpf.Mov64Imm(r2, 0x1234)}
+			for _, off := range offs {
+				insns = append(insns, tc.store(off))
+			}
+			insns = append(insns, ebpf.Mov64Imm(r0, 1), ebpf.Exit())
+			p := &Program{Instructions: insns, Type: progs.TypeSockOps, AttachType: progs.AttachCgroupSockOps, GPL: true}
+			if _, err := Verify(p, WithKernel(kernelOf(t, "7.3"))); err != nil {
+				t.Fatalf("rejected: %v", err)
+			}
+			vm, err := ebpf.New(insns)
+			if err != nil {
+				t.Fatal(err)
+			}
+			buf := make([]byte, l.Size)
+			if _, err := vm.RunRaw(buf, nil); err != nil {
+				t.Fatalf("run: %v", err)
+			}
+			for _, off := range offs {
+				if buf[off] != tc.want {
+					t.Errorf("byte at %d is %#x, want %#x", off, buf[off], tc.want)
+				}
+			}
+			if buf[8] != 0 || buf[168] != 0 {
+				t.Errorf("a store reached a read-only field: %#x %#x", buf[8], buf[168])
 			}
 		})
 	}

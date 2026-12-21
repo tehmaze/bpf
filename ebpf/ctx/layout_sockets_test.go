@@ -155,9 +155,30 @@ func TestSocketLayoutAccess(t *testing.T) {
 		{name: "invalid_narrow_loadbpf_sock_opsskb_data", typ: progs.TypeSockOps, off: 196, size: 4},
 		{name: "invalid_narrow_loadbpf_sock_opsskb_data_end", typ: progs.TypeSockOps, off: 204, size: 4},
 		{name: "invalid_narrow_loadbpf_sock_opsskb_hwtstamp", typ: progs.TypeSockOps, off: 220, size: 4},
-		{name: "sock_ops store", typ: progs.TypeSockOps, off: 4, size: 4, write: true},
-		{name: "sock_ops args[0] store", typ: progs.TypeSockOps, off: 4, size: 4, write: true},
-		{name: "sock_ops sk_txhash store", typ: progs.TypeSockOps, off: 164, size: 4, write: true},
+		{name: "sock_ops args[0] store", typ: progs.TypeSockOps, off: 4, size: 4, write: true, ok: true},
+		{name: "sock_ops args[0] store on 4.19", typ: progs.TypeSockOps, off: 4, size: 4, write: true, kern: v(4, 19), ok: true},
+		{name: "sock_ops args[0] store on 7.3", typ: progs.TypeSockOps, off: 4, size: 4, write: true, kern: v(7, 3), ok: true},
+		{name: "sock_ops args[1] store", typ: progs.TypeSockOps, off: 8, size: 4, write: true},
+		{name: "sock_ops args[3] store", typ: progs.TypeSockOps, off: 16, size: 4, write: true},
+		{name: "sock_ops args[0] byte store", typ: progs.TypeSockOps, off: 4, size: 1, write: true},
+		{name: "sock_ops args[0] double store", typ: progs.TypeSockOps, off: 4, size: 8, write: true},
+		{name: "sock_ops sk_txhash store", typ: progs.TypeSockOps, off: 164, size: 4, write: true, kern: v(4, 19), ok: true},
+		{name: "sock_ops sk_txhash store on 7.3", typ: progs.TypeSockOps, off: 164, size: 4, write: true, kern: v(7, 3), ok: true},
+		{name: "sock_ops sk_txhash half store", typ: progs.TypeSockOps, off: 164, size: 2, write: true},
+		{name: "sock_ops op store", typ: progs.TypeSockOps, off: 0, size: 4, write: true},
+		{name: "sock_ops snd_cwnd store", typ: progs.TypeSockOps, off: 76, size: 4, write: true},
+		{name: "sock_ops bytes_acked store", typ: progs.TypeSockOps, off: 176, size: 8, write: true},
+		{name: "sock_ops skb_len", typ: progs.TypeSockOps, off: 208, size: 4, kern: v(5, 10), ok: true},
+		{name: "sock_ops skb_len on 7.3", typ: progs.TypeSockOps, off: 208, size: 4, kern: v(7, 3), ok: true},
+		{name: "sock_ops skb_len on 5.4", typ: progs.TypeSockOps, off: 208, size: 4, kern: v(5, 4)},
+		{name: "sock_ops skb_len byte", typ: progs.TypeSockOps, off: 208, size: 1, kern: v(7, 3)},
+		{name: "sock_ops skb_len store", typ: progs.TypeSockOps, off: 208, size: 4, write: true, kern: v(7, 3)},
+		{name: "sock_ops skb_hwtstamp", typ: progs.TypeSockOps, off: 216, size: 8, kern: v(6, 6), ok: true},
+		{name: "sock_ops skb_hwtstamp on 7.3", typ: progs.TypeSockOps, off: 216, size: 8, kern: v(7, 3), ok: true},
+		{name: "sock_ops skb_hwtstamp on 6.1", typ: progs.TypeSockOps, off: 216, size: 8, kern: v(6, 1)},
+		{name: "sock_ops skb_hwtstamp word", typ: progs.TypeSockOps, off: 216, size: 4, kern: v(7, 3)},
+		{name: "sock_ops skb_data", typ: progs.TypeSockOps, off: 192, size: 8, kern: v(7, 3)},
+		{name: "sock_ops skb_data_end", typ: progs.TypeSockOps, off: 200, size: 8, kern: v(7, 3)},
 		{name: "sock_ops op byte", typ: progs.TypeSockOps, off: 0, size: 1},
 		{name: "sock_ops sk_txhash half", typ: progs.TypeSockOps, off: 164, size: 2},
 		{name: "sock_ops cgroup hook", typ: progs.TypeSockOps, at: progs.AttachCgroupSockOps, off: 0, size: 4, ok: true},
@@ -206,6 +227,28 @@ func TestSocketLayoutHooks(t *testing.T) {
 	} {
 		if _, ok := Lookup(tc.typ, tc.at); ok != tc.ok {
 			t.Errorf("Lookup(%v, %v) = %v, want %v", tc.typ, tc.at, ok, tc.ok)
+		}
+	}
+}
+
+// TestSockOpsStoreImm checks the stores of an immediate that sock_ops
+// programs make: the kernel takes them from Linux 6.6, for the fields that a
+// register store may write.
+func TestSockOpsStoreImm(t *testing.T) {
+	v := func(major, minor uint16) bpf.KernelVersion { return bpf.KernelVersion{Major: major, Minor: minor} }
+	l, _ := Lookup(progs.TypeSockOps, 0)
+	for _, tc := range []struct {
+		off  uint32
+		kern bpf.KernelVersion
+		ok   bool
+	}{
+		{4, v(6, 6), true}, {4, v(7, 3), true}, {4, v(6, 1), false}, {4, v(4, 19), false},
+		{164, v(6, 6), true}, {164, v(7, 3), true}, {164, v(6, 1), false},
+		{8, v(7, 3), false}, {72, v(7, 3), false},
+	} {
+		_, err := l.AccessImm(tc.off, 4, tc.kern)
+		if (err == nil) != tc.ok {
+			t.Errorf("AccessImm(%d, 4) on %v = %v, want ok=%v", tc.off, tc.kern, err, tc.ok)
 		}
 	}
 }

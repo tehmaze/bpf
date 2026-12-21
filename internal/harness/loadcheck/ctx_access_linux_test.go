@@ -88,8 +88,8 @@ var ctxProgTypes = []ctxProgType{
 		fn: "file_fcntl", since: bpf.KernelVersion{Major: 5, Minor: 7}},
 
 	// The socket program types. Their layouts are narrower than the
-	// kernel: sock_ops leaves out the stores of args and sk_txhash, and
-	// the others leave out fields the kernel reads, such as the socket
+	// kernel: sock_ops leaves out skb_data and skb_data_end, and the
+	// others leave out fields the kernel reads, such as the socket
 	// addresses and ports of sk_skb and the sk pointers.
 	{name: "sock_ops", typ: progs.TypeSockOps, narrower: true},
 	{name: "sk_skb", typ: progs.TypeSKSKB, narrower: true},

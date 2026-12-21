@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/ctx"
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
@@ -91,6 +92,26 @@ func TestCgroupProgramsInterpret(t *testing.T) {
 	}
 }
 
+// TestCgroupProgramsPerKernel builds the interpreter for each release the
+// oracle models, as the sweeps do: a recorder that uses nothing the release
+// lacks must still run.
+func TestCgroupProgramsPerKernel(t *testing.T) {
+	for _, k := range []bpf.KernelVersion{{Major: 5, Minor: 4}, {Major: 5, Minor: 15}, {Major: 6, Minor: 1}, {Major: 7, Minor: 3}} {
+		for _, tc := range cgOfflineCases() {
+			t.Run(k.String()+"/"+tc.name, func(t *testing.T) {
+				tc.p.kernel = k
+				_, _, err := tc.p.model(tc.c(t), &ctx.Env{})
+				if errors.Is(err, ebpf.ErrUnsupportedByKernel) {
+					t.Skipf("the release lacks something the recorder uses: %v", err)
+				}
+				if err != nil {
+					t.Fatalf("interpreter on %v: %v", k, err)
+				}
+			})
+		}
+	}
+}
+
 func TestCgroupProgramsVerify(t *testing.T) {
 	for _, tc := range cgOfflineCases() {
 		t.Run(tc.name, func(t *testing.T) {
@@ -130,7 +151,7 @@ func TestCgroupProgramRecord(t *testing.T) {
 	}
 	for name, want := range map[string]int64{
 		"level": 1, "optname": 36, "optlen": 4, "sk family": 2, "sk protocol": 6,
-		"value reaches 4": 1, "value reaches 32": 1, "value reaches 33": 0, "value[0:4]": 1, "value[4:8]": 0, "value[0:4] after": 0x5678,
+		"value reaches 4": 1, "value reaches 16": 1, "value reaches 17": 0, "value[0:4]": 1, "value[4:8]": 0, "value[0:4] after": 0x5678,
 	} {
 		if got, ok := p.slotValue(value, name); !ok || got != want {
 			t.Errorf("slot %q = %d, %v, want %d", name, got, ok, want)

@@ -104,7 +104,7 @@ func TestOracleCgroupDevice(t *testing.T) {
 			if merr != nil {
 				t.Fatalf("interpreter: %v", merr)
 			}
-			ld.compare(t, "record", rec, model, nil)
+			ld.compare(t, "record", rec, model)
 
 			// The verdict.
 			verdict, _ := ctx.CgroupVerdict(ret, 0)

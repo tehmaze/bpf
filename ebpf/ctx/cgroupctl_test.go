@@ -112,11 +112,11 @@ func TestNewSockopt(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// A setsockopt program reaches 32 bytes of a short value, a
+		// A setsockopt program reaches 16 bytes of a short value, a
 		// getsockopt program only the buffer it was given.
 		want := 4
 		if at == progs.AttachCgroupSetsockopt {
-			want = 32
+			want = 16
 		}
 		if len(short.Optval()) != want || short.Optlen != 4 || !bytes.Equal(short.Optval()[:4], []byte{1, 2, 3, 4}) {
 			t.Errorf("%v: a 4-byte value gives %d visible bytes and optlen %d, want %d and 4", at, len(short.Optval()), short.Optlen, want)
@@ -201,7 +201,7 @@ func TestSockoptLoadStore(t *testing.T) {
 	if err := set.Store(24, 4, 41); err != nil || set.Level != 41 {
 		t.Errorf("Store level: %v, %d", err, set.Level)
 	}
-	if v, err := set.Load(16, 8); err != nil || v.Kind != ctx.KindPacketEnd || v.V != 32 {
+	if v, err := set.Load(16, 8); err != nil || v.Kind != ctx.KindPacketEnd || v.V != 16 {
 		t.Errorf("optval_end of an empty value: %+v, %v", v, err)
 	}
 }

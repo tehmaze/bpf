@@ -3,10 +3,14 @@ package ebpf
 import (
 	"bytes"
 	"encoding/binary"
+	"fmt"
 	"math"
 	"math/bits"
 	"strconv"
 	"sync"
+
+	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf/ctx"
 )
 
 // Helper IDs of the string helpers in helpers_str.go, matching enum
@@ -39,6 +43,11 @@ const (
 	printfStrMax = 512
 )
 
+// strtoxAnyCgroup is the first release in which every cgroup program type
+// can call bpf_strtol and bpf_strtoul, and in which they store 0 in *res
+// after an error.
+var strtoxAnyCgroup = bpf.KernelVersion{Major: 6, Minor: 1}
+
 func init() {
 	registrars = append(registrars, registerStrHelpers)
 }
@@ -54,10 +63,13 @@ func init() {
 //	    s2 and 1 when it sorts after. The result is a signed 32-bit value
 //	    sign-extended into r0. Architectures with an assembly strncmp
 //	    return the byte difference instead.
-//	105, 106 bpf_strtol, bpf_strtoul(buf, buf_len, flags, res)  Linux 5.2,
-//	    cgroup_sysctl programs only. They return the number of bytes
-//	    consumed and store the number in *res (8 bytes); *res is 0 after
-//	    an error.
+//	105, 106 bpf_strtol, bpf_strtoul(buf, buf_len, flags, res)  Linux 5.2.
+//	    Releases before 6.1 offer them to cgroup_sysctl programs only (the
+//	    others fail to load with EINVAL); from 6.1 every cgroup program
+//	    type can call them. They return the number of bytes consumed and
+//	    store the number in *res (8 bytes). After an error from 6.1 *res
+//	    is 0; before 6.1 it is left as it was. The oracle measured both
+//	    on 5.4 to 7.3.
 //	    The low five bits of flags are the base: 0, 8, 10 or 16; other
 //	    bits or bases give -EINVAL, as does buf_len 0. Leading white space
 //	    is consumed. bpf_strtol takes a minus sign; bpf_strtoul gives
@@ -71,11 +83,9 @@ func init() {
 //	165 bpf_snprintf(str, str_size, fmt, data, data_len)  Linux 5.13, every
 //	    program type; see helperSnprintf.
 //
-// The kernel exposes strtol and strtoul only to cgroup_sysctl programs,
-// which BPF_PROG_TEST_RUN cannot run, so their run-time behaviour here
-// follows the documentation of the helpers and the kernel's parsing
-// routines, not an observation of a running kernel. The interpreter does not
-// check the program type; the verifier does.
+// With [WithKernel] set to a release before 6.1, strtol and strtoul refuse
+// every context but [ctx.Sysctl]. Otherwise the interpreter does not check
+// the program type; the verifier does.
 func registerStrHelpers(h *HelperSet, _ *helperConfig) {
 	h.Register(HelperStrncmp, helperStrncmp)
 	h.Register(HelperStrtol, func(c *Call) (uint64, error) { return helperStrtox(c, true) })
@@ -122,6 +132,10 @@ func helperStrncmp(c *Call) (uint64, error) {
 // helperStrtox implements bpf_strtol (signed) and bpf_strtoul: r1 buffer, r2
 // its length, r3 flags, r4 the result.
 func helperStrtox(c *Call, signed bool) (uint64, error) {
+	k := c.m.vm.kver
+	if _, ok := c.Context().(*ctx.Sysctl); !ok && !k.IsZero() && k.Compare(strtoxAnyCgroup) < 0 {
+		return 0, fmt.Errorf("%w: bpf_strtol and bpf_strtoul are only for cgroup_sysctl programs before Linux %v", bpf.ErrInvalidProgram, strtoxAnyCgroup)
+	}
 	res, err := c.WritableBytes(c.R4, 8)
 	if err != nil {
 		return 0, err
@@ -135,7 +149,10 @@ func helperStrtox(c *Call, signed bool) (uint64, error) {
 	}
 	used, val, errno := parseInteger(buf, c.R3, signed)
 	if errno != 0 {
-		clear(res)
+		// Before 6.1 the kernel leaves *res alone on an error.
+		if k.IsZero() || k.Compare(strtoxAnyCgroup) >= 0 {
+			clear(res)
+		}
 		return negErrno(errno), nil
 	}
 	binary.NativeEndian.PutUint64(res, val)

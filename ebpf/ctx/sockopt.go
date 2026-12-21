@@ -14,9 +14,11 @@ const (
 	sockoptBufMax = 4096
 
 	// sockoptBufMin is the least bytes a setsockopt program can reach through
-	// optval: the kernel hands a short value over in a 32-byte buffer, so the
-	// program reaches 32 bytes (zeros after the value) from Linux 5.4 on.
-	sockoptBufMin = 32
+	// optval: the oracle saw a 4-byte value reach 16 bytes (zeros after the
+	// value) but not 31 or 32, on every release from Linux 5.4. The exact
+	// size between 16 and 30 is decided by the byte-by-byte ladder of the
+	// next sweep.
+	sockoptBufMin = 16
 )
 
 // Sockopt is the context of a BPF_PROG_TYPE_CGROUP_SOCKOPT program, struct
@@ -71,7 +73,7 @@ var (
 // the option's value: the bytes the caller passes to setsockopt, or at
 // getsockopt the buffer the kernel's value is in, whose length is the size of
 // the caller's buffer. The context copies at most 4096 bytes of it, the part
-// the program can see, and pads a setsockopt value to 32. nil sk makes a TCP socket. It fails with
+// the program can see, and pads a setsockopt value to 16. nil sk makes a TCP socket. It fails with
 // [ErrAttachType] for any other attach type.
 func NewSockopt(at progs.AttachType, sk *Socket, level, optname int32, optval []byte) (*Sockopt, error) {
 	if at != progs.AttachCgroupGetsockopt && at != progs.AttachCgroupSetsockopt {

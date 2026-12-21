@@ -612,3 +612,58 @@ func TestSockoptSocket(t *testing.T) {
 		t.Errorf("error = %v, want ErrAttachType", err)
 	}
 }
+
+// TestStrtoxPerRelease checks what a failed bpf_strtol leaves in *res and
+// which contexts may call it, per the release given to WithKernel.
+func TestStrtoxPerRelease(t *testing.T) {
+	insns := prog(
+		st(SizeDW, R10, -8, 0x5a5a5a5a),
+		st(SizeB, R10, -16, 'x'),
+		movX(R1, R10),
+		alu64K(ALUAdd, R1, -16),
+		movK(R2, 1),
+		movK(R3, 10),
+		movX(R4, R10),
+		alu64K(ALUAdd, R4, -8),
+		callH(HelperStrtol),
+		ldx(SizeDW, R0, R10, -8),
+		exit(),
+	)
+	kv := func(maj, min uint16) bpf.KernelVersion { return bpf.KernelVersion{Major: maj, Minor: min} }
+	for _, tc := range []struct {
+		name    string
+		k       bpf.KernelVersion
+		c       ctx.Context
+		want    uint64
+		refused bool
+	}{
+		{"5.4 sysctl", kv(5, 4), &ctx.Sysctl{}, 0x5a5a5a5a, false},
+		{"5.15 sysctl", kv(5, 15), &ctx.Sysctl{}, 0x5a5a5a5a, false},
+		{"6.1 sysctl", kv(6, 1), &ctx.Sysctl{}, 0, false},
+		{"newest sysctl", bpf.KernelVersion{}, &ctx.Sysctl{}, 0, false},
+		{"5.15 device", kv(5, 15), &ctx.CgroupDevice{}, 0, true},
+		{"6.1 device", kv(6, 1), &ctx.CgroupDevice{}, 0, false},
+		{"newest device", bpf.KernelVersion{}, &ctx.CgroupDevice{}, 0, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var opts []Option
+			if !tc.k.IsZero() {
+				opts = append(opts, WithKernel(tc.k))
+			}
+			vm, err := New(insns, opts...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := vm.RunContext(tc.c, &ctx.Env{})
+			if tc.refused {
+				if !errors.Is(err, bpf.ErrInvalidProgram) {
+					t.Fatalf("got %v, want ErrInvalidProgram", err)
+				}
+				return
+			}
+			if err != nil || got != tc.want {
+				t.Fatalf("got %#x, %v, want %#x", got, err, tc.want)
+			}
+		})
+	}
+}

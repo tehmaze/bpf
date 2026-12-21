@@ -11,7 +11,6 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/ctx"
 	"github.com/tehmaze/bpf/ebpf/progs"
 )
@@ -95,17 +94,6 @@ type sysctlOutcome struct {
 // the context that the access implies.
 func compareSysctl(t *testing.T, cg *sockCgroup, f *sysctlFile, p *cgProg, name string, runs []sysctlRun) []sysctlOutcome {
 	t.Helper()
-	k, _ := RunningKernel()
-	// Before Linux 6.1 (observed on 5.4, 5.10 and 5.15) bpf_strtol and
-	// bpf_strtoul leave the number alone when they fail; from 6.1 on they
-	// store 0. The interpreter follows the newer kernels.
-	tolerate := func(r cgRegion, kern, model []byte) string {
-		if k.Compare(bpf.KernelVersion{Major: 6, Minor: 1}) < 0 && strings.HasSuffix(r.name, " result") &&
-			leU64(kern) == 0x5a5a5a5a && leU64(model) == 0 {
-			return "kernel before 6.1 leaves the number alone on an error"
-		}
-		return ""
-	}
 	ld := loadCgroupProg(t, p, name, progs.TypeCgroupSysctl, progs.AttachCgroupSysctl)
 	var out []sysctlOutcome
 	for _, r := range runs {
@@ -129,7 +117,7 @@ func compareSysctl(t *testing.T, cg *sockCgroup, f *sysctlFile, p *cgProg, name 
 		if merr != nil {
 			t.Fatalf("%s: interpreter: %v", what, merr)
 		}
-		ld.compare(t, what, rec, model, tolerate)
+		ld.compare(t, what, rec, model)
 		verdict, _ := ctx.CgroupVerdict(ret, 0)
 		switch {
 		case verdict == 0 && err != nil && !errors.Is(err, syscall.EINVAL):

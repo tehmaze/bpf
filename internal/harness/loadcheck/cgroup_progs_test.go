@@ -42,6 +42,10 @@ type cgProg struct {
 	parts  []cgRegion
 	useSrc bool
 	labels int
+
+	// kernel is the release the interpreter models, zero for the newest;
+	// loadCgroupProg sets it to the running kernel.
+	kernel bpf.KernelVersion
 }
 
 // newCgProg starts a recorder. A lookup that fails (it cannot) returns the
@@ -178,7 +182,13 @@ func (p *cgProg) model(c ctx.Context, env *ctx.Env) (value []byte, ret uint64, e
 	if p.useSrc {
 		ms = append(ms, maps.NewArray(cgSrcSize, 1))
 	}
-	vm, err := ebpf.New(p.insns(), ebpf.WithMaps(ms...))
+	opts := []ebpf.Option{ebpf.WithMaps(ms...)}
+	if !p.kernel.IsZero() {
+		// The helpers that changed between releases follow the kernel the
+		// recorder ran on.
+		opts = append(opts, ebpf.WithKernel(p.kernel))
+	}
+	vm, err := ebpf.New(p.insns(), opts...)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -482,7 +492,7 @@ func cgPtr[T any](v T) *T { return &v }
 
 // sockoptLadder are the sizes at which the program tests whether the value
 // is that long.
-var sockoptLadder = []int32{1, 2, 4, 8, 16, 31, 32, 33, 64, 128, 256, 512, 1024, 2048, 4095, 4096, 4097}
+var sockoptLadder = []int32{1, 2, 4, 8, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 64, 128, 256, 512, 1024, 2048, 4095, 4096, 4097}
 
 // cgSockopt records the context, the socket, the reach of the value and its
 // first bytes, acts, and records the fields again.

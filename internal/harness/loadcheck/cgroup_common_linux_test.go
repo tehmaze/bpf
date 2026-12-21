@@ -51,6 +51,7 @@ func loadCgroupProg(t *testing.T, p *cgProg, name string, typ progs.Type, at pro
 		t.Fatalf("kernel %v refused %s: %v\n%s", res.Kernel, name, res.Errno, tailLog(res.Log, 12))
 	}
 	t.Cleanup(func() { _ = prog.Close() })
+	p.kernel, _ = RunningKernel()
 	return &cgLoaded{cgProg: p, prog: prog, vals: &kmap{fd: prog.maps[0], keySize: 4, valueSize: uint32(max(p.size, 8))}}
 }
 
@@ -79,20 +80,12 @@ func (l *cgLoaded) clear(t *testing.T) {
 }
 
 // compare checks that the kernel's record and the interpreter's agree, and
-// reports each recorded part that differs. A part that tolerate explains
-// (it returns the reason) is logged as a documented divergence of older
-// kernels instead.
-func (l *cgLoaded) compare(t *testing.T, what string, kernel, model []byte, tolerate func(r cgRegion, kernel, model []byte) string) bool {
+// reports each recorded part that differs.
+func (l *cgLoaded) compare(t *testing.T, what string, kernel, model []byte) bool {
 	t.Helper()
 	same := true
 	for _, r := range l.differing(kernel, model) {
 		k, m := kernel[r.off:r.off+r.n], model[r.off:r.off+r.n]
-		if tolerate != nil {
-			if why := tolerate(r, k, m); why != "" {
-				t.Logf("%s: %s: kernel %s, interpreter %s: %s", what, r.name, cgShow(k, r.num), cgShow(m, r.num), why)
-				continue
-			}
-		}
 		same = false
 		t.Errorf("%s: %s: kernel %s, interpreter %s", what, r.name, cgShow(k, r.num), cgShow(m, r.num))
 	}

@@ -194,7 +194,11 @@ func soCases() []soCase {
 		set("optlen 0", soLE32(0x1234), sockoptAct{rewrite: cgPtr(uint32(0x5678)), optlen: cgPtr(int32(0)), ret: 1}),
 		set("optlen -1", soLE32(0x1234), sockoptAct{rewrite: cgPtr(uint32(0x5678)), optlen: cgPtr(int32(-1)), ret: 1}),
 		set("optlen grows past the value", soLE32(0x1234), sockoptAct{optlen: cgPtr(int32(8)), ret: 1}),
-		set("optlen grows past 32", soLE32(0x1234), sockoptAct{optlen: cgPtr(int32(40)), ret: 1}),
+		set("optlen grows to 16", soLE32(0x1234), sockoptAct{optlen: cgPtr(int32(16)), ret: 1}),
+		set("optlen grows to 17", soLE32(0x1234), sockoptAct{optlen: cgPtr(int32(17)), ret: 1}),
+		set("optlen grows to 32", soLE32(0x1234), sockoptAct{optlen: cgPtr(int32(32)), ret: 1}),
+		set("optlen grows to 33", soLE32(0x1234), sockoptAct{optlen: cgPtr(int32(33)), ret: 1}),
+		set("optlen grows to 40", soLE32(0x1234), sockoptAct{optlen: cgPtr(int32(40)), ret: 1}),
 		set("optlen below -1", soLE32(0x1234), sockoptAct{optlen: cgPtr(int32(-5)), ret: 1}),
 		set("optlen shrinks to 2", soLE32(0x1234), sockoptAct{rewrite: cgPtr(uint32(0x5678)), optlen: cgPtr(int32(2)), ret: 1}),
 		set("5000 bytes", big, sockoptAct{ret: 1}),
@@ -380,7 +384,7 @@ func TestOracleSockopt(t *testing.T) {
 			if v, _ := ld.slotValue(rec, "sk family"); v == 0 {
 				t.Fatalf("the program did not run (the call: %s)", describe(callErr))
 			}
-			ld.compare(t, "record", rec, model, nil)
+			ld.compare(t, "record", rec, model)
 
 			// The effect of the call.
 			if !tc.get {

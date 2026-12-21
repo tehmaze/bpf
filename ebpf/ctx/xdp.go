@@ -61,6 +61,10 @@ type XDP struct {
 	// [XDP.AdjustTail] and [XDP.Output].
 	Kernel bpf.KernelVersion
 
+	// Redirect is the target of the last bpf_redirect call of the run, nil
+	// when the program made none.
+	Redirect *Redirect
+
 	buf             []byte
 	data, end, meta int
 	hardEnd         int

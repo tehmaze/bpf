@@ -60,6 +60,16 @@ type SKB struct {
 	Csum         uint32
 	CsumComplete bool
 
+	// Tunnel is the tunnel metadata of the packet, what bpf_skb_get_tunnel_key
+	// reads and bpf_skb_set_tunnel_key replaces. nil means the packet has
+	// none, as in the kernel's test run.
+	Tunnel *TunnelKey
+
+	// Redirect is the target of the last bpf_redirect call of the run, nil
+	// when the program made none. The helper does not move the packet; the
+	// host reads the target after the run.
+	Redirect *Redirect
+
 	typ  progs.Type
 	buf  []byte
 	data int
@@ -116,6 +126,54 @@ func (s *SKB) PushHead(n int) {
 	grown = append(grown, make([]byte, n)...)
 	s.buf = append(grown, s.buf[s.data:]...)
 	s.net += n
+}
+
+// ResizeTail makes the data n bytes long, as bpf_skb_change_tail does: the
+// packet is cut at n, or grown with zero bytes. It does not check the size.
+func (s *SKB) ResizeTail(n int) {
+	end := s.data + n
+	if end <= len(s.buf) {
+		s.buf = s.buf[:end]
+		return
+	}
+	s.buf = append(s.buf, make([]byte, end-len(s.buf))...)
+}
+
+// Redirect is the target a bpf_redirect call recorded.
+type Redirect struct {
+	// Ifindex is the interface to send the packet to.
+	Ifindex uint32
+
+	// Flags are the flags of the call; BPF_F_INGRESS (1) sends the packet
+	// to the ingress path of the interface instead of its egress.
+	Flags uint64
+}
+
+// TunnelKey is the tunnel metadata of a packet, struct ip_tunnel_info as the
+// tunnel key helpers see it. Src and Dst are the outer addresses as four
+// words each, every word the host-order number of a network-order word, as
+// the program sees them in struct bpf_tunnel_key: an IPv4 address is Src[0].
+// bpf_skb_set_tunnel_key stores the key's remote address as Dst and its local
+// address as Src, and bpf_skb_get_tunnel_key returns Src as the remote
+// address, as the kernel does, so a set followed by a get swaps them.
+type TunnelKey struct {
+	// ID is the tunnel id, the VNI of a VXLAN tunnel.
+	ID uint32
+
+	// IPv6 says that the outer addresses are IPv6.
+	IPv6 bool
+
+	// Src and Dst are the outer addresses.
+	Src, Dst [4]uint32
+
+	// TOS and TTL are the outer type of service and time to live.
+	TOS, TTL uint8
+
+	// Label is the IPv6 flow label, 20 bits.
+	Label uint32
+
+	// Flags are the flags the key was set with.
+	Flags uint64
 }
 
 func isZero(mac []byte) bool {

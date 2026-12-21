@@ -750,7 +750,7 @@ func TestWalkCustomHelpers(t *testing.T) {
 func TestSupported(t *testing.T) {
 	for _, typ := range []progs.Type{progs.TypeSocketFilter, progs.TypeSchedCLS, progs.TypeSchedACT, progs.TypeXDP,
 		progs.TypeCgroupSKB, progs.TypeCgroupSock, progs.TypeCgroupSockAddr, progs.TypeCgroupDevice,
-		progs.TypeKprobe, progs.TypeTracepoint, progs.TypeRawTracepoint} {
+		progs.TypeKprobe, progs.TypeTracepoint, progs.TypeRawTracepoint, progs.TypePerfEvent} {
 		if !Supported(typ) {
 			t.Errorf("Supported(%v) = false", typ)
 		}
@@ -988,6 +988,67 @@ func TestStackAndCallRules(t *testing.T) {
 				if !errors.Is(err, ErrNotImplemented) {
 					t.Fatalf("got %v, want ErrNotImplemented", err)
 				}
+			case tc.want == "":
+				if err != nil {
+					t.Fatalf("rejected: %v", err)
+				}
+			case err == nil || !strings.Contains(err.Error(), tc.want):
+				t.Fatalf("got %v, want %q", err, tc.want)
+			}
+		})
+	}
+}
+
+// TestPerfEvent checks the context and helpers of perf_event programs on
+// x86_64, where struct bpf_perf_event_data is pt_regs (168 bytes), then
+// sample_period and addr.
+func TestPerfEvent(t *testing.T) {
+	const (
+		samplePeriod      = 168
+		readBranchRecords = 119
+	)
+	v73 := WithKernel(bpf.KernelVersion{Major: 7, Minor: 3})
+	for _, tc := range []struct {
+		name string
+		typ  progs.Type
+		prog func(a *ebpf.Assembler)
+		want string
+	}{
+		{name: "register read", prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.LdxDW(r0, r1, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		}},
+		{name: "narrow register read", want: "invalid bpf_context access", prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.LdxW(r0, r1, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		}},
+		{name: "narrow sample_period read", prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.LdxW(r0, r1, samplePeriod+4), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		}},
+		{name: "store to the context", want: "invalid bpf_context access", prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.StDW(r1, samplePeriod, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		}},
+		{name: "read past the end", want: "invalid bpf_context access", prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.LdxDW(r0, r1, samplePeriod+16), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		}},
+		// The helper is open to perf_event programs, but has no prototype
+		// to judge its arguments by.
+		{name: "branch records", want: "not implemented", prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.Mov64Imm(r2, 0), ebpf.Mov64Imm(r3, 0), ebpf.Mov64Imm(r4, 0),
+				ebpf.CallImm(readBranchRecords), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		}},
+		{name: "branch records in a kprobe", typ: progs.TypeKprobe, want: "program of this type cannot use helper",
+			prog: func(a *ebpf.Assembler) {
+				a.Emit(ebpf.Mov64Imm(r2, 0), ebpf.Mov64Imm(r3, 0), ebpf.Mov64Imm(r4, 0),
+					ebpf.CallImm(readBranchRecords), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+			}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			typ := tc.typ
+			if typ == progs.TypeUnspec {
+				typ = progs.TypePerfEvent
+			}
+			p := &Program{Instructions: build(t, tc.prog), Type: typ, GPL: true}
+			_, err := Verify(p, v73)
+			switch {
 			case tc.want == "":
 				if err != nil {
 					t.Fatalf("rejected: %v", err)

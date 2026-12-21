@@ -164,7 +164,6 @@ selftests	verifier_global_ptr_args.bpf.o:flavor_ptr_nullable	-	-	.	.	n	n	n	n	n	n
 selftests	verifier_global_subprogs.bpf.o:anon_user_mem_huge_size_invalid	.	.	-	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_global_subprogs.bpf.o:anon_user_mem_invalid	.	.	-	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_global_subprogs.bpf.o:anon_user_mem_valid	.	.	-	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_perf	-	n	-	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_raw_tp_writable	-	n	-	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_syscall	-	-	-	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_syscall_fixed_off_bad	-	-	-	n	n	n	n	n	n	n	n	n	n
@@ -210,8 +209,6 @@ selftests	verifier_gotox.bpf.o:spill_fill_ptr_to_insn	-	-	-	-	-	-	-	-	n	n	n	n	n
 selftests	verifier_helper_access_var_len.bpf.o:stack_bitwise_and_zero_included	-	-	x	x	.	.	.	.	.	.	.	.	.
 selftests	verifier_helper_access_var_len.bpf.o:stack_jmp_no_min_check	-	-	x	x	.	.	.	.	.	.	.	.	.
 selftests	verifier_helper_access_var_len.bpf.o:variable_memory_8_bytes_leak	-	-	x	x	.	.	.	.	.	.	.	.	.
-selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_1	n	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_3	n	n	n	-	-	-	-	-	-	-	-	-	-
 selftests	verifier_int_ptr.bpf.o:arg_ptr_to_long_initialized	-	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_int_ptr.bpf.o:arg_ptr_to_long_misaligned	-	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_int_ptr.bpf.o:arg_ptr_to_long_uninitialized	-	.	.	.	n	n	n	n	n	n	n	n	n
@@ -307,7 +304,6 @@ selftests	verifier_netfilter_retcode.bpf.o:with_valid_return_code_test2	-	-	-	-	
 selftests	verifier_netfilter_retcode.bpf.o:with_valid_return_code_test3	-	-	-	-	-	n	n	n	n	n	n	n	n
 selftests	verifier_percpu_addr.bpf.o:percpu_addr	-	.	.	.	.	.	.	.	.	.	.	.	x
 selftests	verifier_precision.bpf.o:null_mem_arg_global_subprog	-	.	-	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_prevent_map_lookup.bpf.o:map_lookup_in_stack_trace	n	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_private_stack.bpf.o:private_stack_callback	-	.	-	.	n	n	n	n	n	n	n	n	n
 selftests	verifier_raw_tp_writable.bpf.o:tracepoint_writable_reject_negative_const_offset	-	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_raw_tp_writable.bpf.o:tracepoint_writable_reject_variable_offset	-	n	n	n	n	n	n	n	n	n	n	n	n
@@ -450,7 +446,6 @@ selftests	verifier_unpriv.bpf.o:pointers_stx_ctx_and_sock	.	n	n	n	n	n	n	n	n	n	n	
 selftests	verifier_unpriv.bpf.o:stx_sock_and_ctx_read	.	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_unpriv.bpf.o:stx_sock_and_ctx_write	.	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_unpriv.bpf.o:unpriv_pseudo_func_policy	-	.	-	.	n	n	n	n	n	n	n	n	n
-selftests	verifier_unpriv_perf.bpf.o:fill_of_different_pointers_ldx	n	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_value_illegal_alu.bpf.o:flow_keys_illegal_variable_offset_alu	-	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_value_or_null.bpf.o:lookup_and_null_branch_prediction	-	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_value_or_null.bpf.o:null_check_ids_in_regsafe	-	x	x	x	x	.	.	.	.	.	.	.	.

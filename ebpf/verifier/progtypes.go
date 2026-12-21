@@ -32,6 +32,7 @@ var supportedTypes = map[progs.Type]bool{
 	progs.TypeKprobe:        true,
 	progs.TypeTracepoint:    true,
 	progs.TypeRawTracepoint: true,
+	progs.TypePerfEvent:     true,
 }
 
 // Supported reports whether Verify judges programs of type t. For other

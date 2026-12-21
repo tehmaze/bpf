@@ -86,16 +86,16 @@ func ctxTaint(insns []ebpf.Instruction) (derefs []bool) {
 }
 
 func evalRetval(c *Case, built []maps.Map, res *Result) {
-	vm, err := ebpf.New(c.Insns, ebpf.WithMaps(built...))
+	vm, err := ebpf.New(c.Insns, caseOptions(c, built)...)
 	if err != nil {
 		res.RetvalErr = err.Error()
 		if errors.Is(err, bpf.ErrUnknownHelper) {
 			res.Retval = RetvalUnsupportedHelper
-			res.RetvalCategory, res.RetvalDetail = verifyCategory(c.Insns, err)
+			res.RetvalCategory, res.RetvalDetail = verifyCategory(c, err)
 			return
 		}
 		res.Retval = RetvalVerifyRejected
-		res.RetvalCategory, res.RetvalDetail = verifyCategory(c.Insns, err)
+		res.RetvalCategory, res.RetvalDetail = verifyCategory(c, err)
 		return
 	}
 	r0, err := vm.RunRaw(nil, packet())

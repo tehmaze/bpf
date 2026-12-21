@@ -57,6 +57,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   rest of what a program needs.
 - `ebpf/object`: `WithSharedMaps` shares maps between collections by name,
   checked against each map's definition.
+- `ebpf/object`: accepts section names with a leading `?` and marks those
+  programs as not loaded automatically.
 - `ebpf/btf`: reads BTF types, function info and line info.
 - `ebpf/ciliumebpf` (separate module): converts cilium/ebpf instructions and
   collection specs to and from this module's types.

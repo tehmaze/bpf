@@ -9,6 +9,7 @@ import (
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
+	"github.com/tehmaze/bpf/ebpf/object"
 )
 
 // Verify outcomes: how ebpf.Validate compares with the annotation.
@@ -159,9 +160,22 @@ func helperTable(all bool) *ebpf.HelperSet {
 	return h
 }
 
+// stubKfuncs returns the default kfuncs with every other kfunc of c
+// registered as a stub, as helperTable(true) does for helpers.
+func stubKfuncs(c *Case) *ebpf.KfuncSet {
+	s := ebpf.DefaultKfuncs()
+	for _, e := range c.Externs {
+		if e.Kind == ebpf.ExternKfunc && !s.Has(e.Name) {
+			s.Register(e.Name, func(*ebpf.Call) (uint64, error) { return 0, nil })
+		}
+	}
+	return s
+}
+
 // verifyCategory classifies an error of ebpf.Validate. The category is a short
 // stable name, the detail the specifics.
-func verifyCategory(insns []ebpf.Instruction, err error) (category, detail string) {
+func verifyCategory(c *Case, err error) (category, detail string) {
+	insns := c.Insns
 	pc, hasPC := pcOf(err)
 	idx := -1
 	if hasPC {
@@ -177,6 +191,12 @@ func verifyCategory(insns []ebpf.Instruction, err error) (category, detail strin
 	case errors.Is(err, bpf.ErrUnknownHelper):
 		if idx >= 0 {
 			id := insns[idx].Imm
+			if insns[idx].Src == ebpf.CallKfunc && id >= 0 && int(id) < len(c.Externs) {
+				return "helper-unsupported", "kfunc " + c.Externs[id].Name
+			}
+			if c.Object && id == object.PoisonHelper {
+				return "helper-unsupported", "poisoned CO-RE relocation"
+			}
 			if name, ok := ebpf.HelperName(id); ok {
 				return "helper-unsupported", fmt.Sprintf("bpf_%s (%d)", name, id)
 			}
@@ -341,7 +361,7 @@ func outcome(err error, expectFailure bool) string {
 }
 
 func evalVerify(c *Case, built []maps.Map, res *Result) {
-	err := ebpf.Validate(c.Insns, ebpf.WithMaps(built...))
+	err := ebpf.Validate(c.Insns, caseOptions(c, built)...)
 	res.Verify = outcome(err, res.ExpectFailure)
 	res.VerifyStubbedOutcome = res.Verify
 	switch {
@@ -352,17 +372,17 @@ func evalVerify(c *Case, built []maps.Map, res *Result) {
 		}
 		return
 	case errors.Is(err, bpf.ErrUnknownHelper):
-		err2 := ebpf.Validate(c.Insns, ebpf.WithMaps(built...), ebpf.WithHelpers(helperTable(true)))
+		err2 := ebpf.Validate(c.Insns, append(caseOptions(c, built), ebpf.WithHelpers(helperTable(true)), ebpf.WithKfuncs(stubKfuncs(c)))...)
 		res.VerifyStubbedOutcome = outcome(err2, res.ExpectFailure)
 		if err2 == nil {
 			res.VerifyStubbed = "accept"
 		} else {
-			cat, d := verifyCategory(c.Insns, err2)
+			cat, d := verifyCategory(c, err2)
 			res.VerifyStubbed = cat + ": " + d
 		}
 	}
 	res.VerifyErr = err.Error()
-	res.VerifyCategory, res.VerifyDetail = verifyCategory(c.Insns, err)
+	res.VerifyCategory, res.VerifyDetail = verifyCategory(c, err)
 }
 
 func firstMsg(msgs []Msg) string {
@@ -372,4 +392,14 @@ func firstMsg(msgs []Msg) string {
 		}
 	}
 	return ""
+}
+
+// caseOptions are the options of a VM for c: its maps and, for a program
+// that ebpf/object loaded, its externs.
+func caseOptions(c *Case, built []maps.Map) []ebpf.Option {
+	opts := []ebpf.Option{ebpf.WithMaps(built...)}
+	if len(c.Externs) > 0 {
+		opts = append(opts, ebpf.WithExterns(c.Externs))
+	}
+	return opts
 }

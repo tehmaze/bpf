@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -62,15 +63,26 @@ func TestAgreement(t *testing.T) {
 	} else {
 		t.Log("BPF_SELFTESTS_DIR is not set: judging the clang suite only, ignoring the selftests rows of known_gaps.tsv")
 	}
-	// Keep the programs that verdicts.tsv knows.
+	// Keep the programs that verdicts.tsv knows and that some kernel gave a
+	// verdict on: the others have no cell to judge.
 	known := progs[:0]
+	unknown, inconclusive := 0, 0
 	for _, p := range progs {
-		if _, ok := byCase[[2]string{p.Suite, p.Case}]; ok {
+		cells, ok := byCase[[2]string{p.Suite, p.Case}]
+		switch {
+		case !ok:
+			unknown++
+		case !slices.ContainsFunc(cells, func(v verdict) bool { return v.Accepted || v.Rejected }):
+			inconclusive++
+		default:
 			known = append(known, p)
 		}
 	}
-	if skipped := len(progs) - len(known); skipped > 0 {
-		t.Logf("%d programs are not in verdicts.tsv and are skipped", skipped)
+	if unknown > 0 {
+		t.Logf("%d programs are not in verdicts.tsv and are skipped", unknown)
+	}
+	if inconclusive > 0 {
+		t.Logf("%d programs have no verdict from any kernel and are skipped", inconclusive)
 	}
 
 	start := time.Now()

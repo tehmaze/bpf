@@ -22,6 +22,7 @@ import (
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/ebpf/verifier"
+	"github.com/tehmaze/bpf/internal/harness/kernelbtf"
 	"github.com/tehmaze/bpf/internal/harness/selftests"
 	"github.com/tehmaze/bpf/internal/testelf"
 )
@@ -400,9 +401,15 @@ func progType(name selftests.ProgType) (progs.Type, bool) {
 }
 
 // selftestPrograms loads the corpus in dir and converts every case whose
-// program type is known.
+// program type is known. What testelf cannot load goes through ebpf/object,
+// with CO-RE relocated against the cached 7.3 BTF (the corpus's release)
+// when there is one.
 func selftestPrograms(dir string) ([]program, error) {
-	corpus, err := selftests.Load(dir)
+	opt := selftests.WithObject()
+	if spec, err := kernelbtf.Cached("7.3"); err == nil {
+		opt = selftests.WithTargetBTF(spec)
+	}
+	corpus, err := selftests.Load(dir, opt)
 	if err != nil {
 		return nil, err
 	}

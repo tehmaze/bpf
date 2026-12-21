@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/tehmaze/bpf/ebpf/progs"
@@ -196,7 +197,7 @@ func TestLoadSectionNames(t *testing.T) {
 			{name: "license", flags: shfAlloc, data: []byte("Dual MIT/GPL\x00")},
 			{name: "version", flags: shfAlloc, data: order.(binary.AppendByteOrder).AppendUint32(nil, 0x060102)},
 		}
-		for _, name := range []string{"xdp", "kprobe/sys_execve", "uprobe.s//bin/sh:f", "tracepoint/syscalls/sys_enter_openat", "cgroup/bind4", "oddly_named"} {
+		for _, name := range []string{"xdp", "kprobe/sys_execve", "uprobe.s//bin/sh:f", "tracepoint/syscalls/sys_enter_openat", "cgroup/bind4", "?tc", "oddly_named"} {
 			secs = append(secs, testSection{name: name, flags: shfAlloc | shfExecInstr, data: returnZero})
 		}
 		c, err := Load(bytes.NewReader(buildELF(order, machineBPF, secs)))
@@ -206,11 +207,15 @@ func TestLoadSectionNames(t *testing.T) {
 		if c.License != "Dual MIT/GPL" || c.KernelVersion != 0x060102 || c.ByteOrder != order || c.BTF != nil {
 			t.Errorf("%v: license %q, version %#x, BTF %v", order, c.License, c.KernelVersion, c.BTF)
 		}
-		if len(c.Programs) != 6 {
-			t.Fatalf("%v: %d programs, want 6", order, len(c.Programs))
+		if len(c.Programs) != 7 {
+			t.Fatalf("%v: %d programs, want 7", order, len(c.Programs))
 		}
 		for _, p := range c.Programs {
-			info, known := parseSection(p.Section)
+			// A leading "?" only stops libbpf from loading the program.
+			info, known := parseSection(strings.TrimPrefix(p.Section, "?"))
+			if p.NoAutoload != strings.HasPrefix(p.Section, "?") {
+				t.Errorf("%v: %s: NoAutoload %v", order, p.Name, p.NoAutoload)
+			}
 			if p.Name != p.Section || p.Type != info.typ || p.AttachType != info.attach || p.AttachTo != info.attachTo || p.Sleepable != info.sleepable {
 				t.Errorf("%v: %+v does not follow its section", order, p)
 			}
@@ -221,6 +226,9 @@ func TestLoadSectionNames(t *testing.T) {
 			if len(p.Instructions) != 2 || len(p.Raw) != 2 {
 				t.Errorf("%v: %s: %d instructions", order, p.Name, len(p.Instructions))
 			}
+		}
+		if p := c.Program("?tc"); p == nil || p.Type != progs.TypeSchedCLS || p.Err != nil {
+			t.Errorf("?tc: %+v", p)
 		}
 		if p := c.Program("oddly_named"); p == nil || p.Type != progs.TypeUnspec {
 			t.Errorf("oddly_named: %+v", p)

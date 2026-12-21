@@ -122,6 +122,11 @@ type Program struct {
 	// Sleepable is set for the sleepable section variants (".s" suffix).
 	Sleepable bool
 
+	// NoAutoload is set for a section name with a leading "?", such as
+	// SEC("?tc"): libbpf then does not load the program unless asked to.
+	// The rest of the name decides the type as usual.
+	NoAutoload bool
+
 	// Instructions is the runnable program, ready for [ebpf.New]: the
 	// function's body with map, global data and CO-RE relocations applied,
 	// followed by a copy of every subprogram it calls, transitively and once

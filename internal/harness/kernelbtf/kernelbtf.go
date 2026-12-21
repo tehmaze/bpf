@@ -3,6 +3,7 @@ package kernelbtf
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -128,6 +129,29 @@ func Spec(t testing.TB, version string) *btf.Spec {
 		t.Fatalf("kernelbtf: parse BTF of %s: %v", version, err)
 	}
 	return s
+}
+
+// ErrNotCached is returned by [Cached] for a kernel whose BTF is not in the
+// cache.
+var ErrNotCached = errors.New("kernelbtf: kernel BTF is not cached")
+
+// Cached returns the parsed vmlinux BTF of the kernel series version when
+// [Raw] has cached it before, and [ErrNotCached] otherwise. It never fetches
+// or extracts, so it suits a test that runs with or without the BTF.
+func Cached(version string) (*btf.Spec, error) {
+	k, ok := kernel(version)
+	if !ok {
+		return nil, fmt.Errorf("kernelbtf: unknown kernel series %q", version)
+	}
+	dir := filepath.Join(CacheDir(), strings.TrimPrefix(k.Digest, "sha256:")[:16]+"-"+arch)
+	raw, err := os.ReadFile(filepath.Join(dir, rawName))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("%w: %s in %s", ErrNotCached, version, CacheDir())
+	}
+	if err != nil {
+		return nil, err
+	}
+	return btf.Parse(raw)
 }
 
 func kernel(version string) (vmrun.Kernel, bool) {

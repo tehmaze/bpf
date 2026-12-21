@@ -48,6 +48,17 @@ func (c *Checker) Verify(insns []ebpf.Instruction, in ebpf.VerifyInput) (ebpf.Ve
 	if err != nil {
 		return ebpf.VerifyOutput{}, err
 	}
+	for i := range insns {
+		if loadedMap(p, &insns[i]) == nil {
+			continue
+		}
+		if field := unseenField(in.Maps[insns[i].Imm]); field != "" {
+			// Verify could not tell an access to the field, which the
+			// kernel may refuse, from one to plain data.
+			return ebpf.VerifyOutput{}, fmt.Errorf("%w: %w", ebpf.ErrNotVerified,
+				notImpl("map %d has a %s in its value", insns[i].Imm, field))
+		}
+	}
 	return ebpf.VerifyOutput{CtxSize: res.CtxSize}, nil
 }
 
@@ -60,7 +71,11 @@ func mapSpecOf(m maps.Map) MapSpec {
 	if t, ok := m.(interface{ Template() maps.Spec }); ok {
 		inner := t.Template()
 		s.Inner = &MapSpec{Type: inner.Type, KeySize: inner.KeySize, ValueSize: inner.ValueSize,
-			MaxEntries: inner.MaxEntries, Flags: inner.Flags}
+			MaxEntries: inner.MaxEntries, Flags: inner.Flags,
+			HasSpinLock: inner.HasSpinLock, SpinLockOff: inner.SpinLockOff}
+	}
+	if l, ok := m.(interface{ SpinLock() (uint32, bool) }); ok {
+		s.SpinLockOff, s.HasSpinLock = l.SpinLock()
 	}
 	if j, ok := m.(interface{ Slots() []uint32 }); ok && m.Type() == maps.TypeInsnArray {
 		// The VM copies the table when it is created, so an update of the
@@ -68,4 +83,28 @@ func mapSpecOf(m maps.Map) MapSpec {
 		s.JumpTable, s.Frozen = j.Slots(), true
 	}
 	return s
+}
+
+// unseenField names a field in the values of m, or of its inner maps, that
+// the kernel treats specially and [MapSpec] cannot describe, and is empty
+// when there is none.
+func unseenField(m maps.Map) string {
+	var timer, kptr bool
+	if t, ok := m.(maps.TimerMap); ok {
+		_, timer = t.Timer()
+	}
+	if k, ok := m.(maps.KptrMap); ok {
+		kptr = len(k.Kptrs()) > 0
+	}
+	if t, ok := m.(interface{ Template() maps.Spec }); ok {
+		inner := t.Template()
+		timer, kptr = timer || inner.HasTimer, kptr || len(inner.Kptrs) > 0
+	}
+	switch {
+	case timer:
+		return "timer"
+	case kptr:
+		return "kptr"
+	}
+	return ""
 }

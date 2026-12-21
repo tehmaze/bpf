@@ -1,6 +1,7 @@
 package verifier
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/tehmaze/bpf/ebpf"
@@ -69,6 +70,59 @@ func TestCheckerDynptrOverData(t *testing.T) {
 			}
 			if (rejected == nil) != tc.valid {
 				t.Errorf("rejected: %v, want valid %v", rejected, tc.valid)
+			}
+		})
+	}
+}
+
+// TestCheckerMapFields checks that the special fields of a map value reach
+// the verifier through ebpf.New: the lock as itself, and a field that it does
+// not know as a program that is not verified.
+func TestCheckerMapFields(t *testing.T) {
+	ofMaps := func(inner maps.Spec) maps.Map {
+		inner.Type, inner.KeySize, inner.ValueSize, inner.MaxEntries = maps.TypeHash, 4, 32, 1
+		m, err := maps.NewArrayOfMaps(inner, 1, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	store := func(off int16, inner bool) []ebpf.Instruction {
+		return build(t, func(a *ebpf.Assembler) {
+			lookupZero(a)
+			if inner {
+				a.Emit(ebpf.Mov64Reg(r1, r0), ebpf.Mov64Reg(r2, r10), ebpf.Add64Imm(r2, -4), ebpf.CallImm(1))
+				a.Jump(ebpf.JeqImm(r0, 0, 0), "out")
+			}
+			a.Emit(ebpf.StDW(r0, off, 1))
+			a.Label("out")
+			a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		})
+	}
+	unused := []ebpf.Instruction{ebpf.Mov64Imm(r0, 0), ebpf.Exit()}
+	for _, tc := range []struct {
+		name                 string
+		m                    maps.Map
+		insns                []ebpf.Instruction
+		rejected, unverified bool
+	}{
+		{name: "plain value", m: maps.NewArray(32, 1), insns: store(0, false)},
+		{name: "store over the lock", m: maps.NewArray(32, 1, maps.WithSpinLock(0)), insns: store(0, false), rejected: true},
+		{name: "store beside the lock", m: maps.NewArray(32, 1, maps.WithSpinLock(0)), insns: store(8, false)},
+		{name: "store over a timer", m: maps.NewArray(32, 1, maps.WithTimer(0)), insns: store(0, false), unverified: true},
+		{name: "timer in a map not used", m: maps.NewArray(32, 1, maps.WithTimer(0)), insns: unused},
+		{name: "store over the lock of an inner map", m: ofMaps(maps.Spec{HasSpinLock: true}), insns: store(0, true), rejected: true},
+		{name: "store into a plain inner map", m: ofMaps(maps.Spec{}), insns: store(0, true)},
+		{name: "store over the timer of an inner map", m: ofMaps(maps.Spec{HasTimer: true}), insns: store(0, true), unverified: true},
+		{name: "store over a kptr", m: maps.NewArray(32, 1, maps.WithKptrs(maps.KptrField{Tag: "kptr", Name: "task_struct"})), insns: store(0, false), unverified: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rejected, unverified := newVerified(tc.insns, tc.m)
+			if (rejected != nil) != tc.rejected {
+				t.Errorf("rejected: %v, want %v", rejected, tc.rejected)
+			}
+			if (unverified != nil) != tc.unverified || unverified != nil && !errors.Is(unverified, ErrNotImplemented) {
+				t.Errorf("unverified: %v, want %v", unverified, tc.unverified)
 			}
 		})
 	}

@@ -100,6 +100,14 @@ func TestCheckerMapFields(t *testing.T) {
 		})
 	}
 	unused := []ebpf.Instruction{ebpf.Mov64Imm(r0, 0), ebpf.Exit()}
+	kptr := []maps.KptrField{{Tag: "kptr", Name: "task_struct"}}
+	newMap := func(typ maps.Type, flags uint32) maps.Map {
+		m, err := maps.New(maps.Spec{Type: typ, KeySize: 4, ValueSize: 32, MaxEntries: 1, Flags: flags, Kptrs: kptr})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
 	for _, tc := range []struct {
 		name                 string
 		m                    maps.Map
@@ -115,6 +123,11 @@ func TestCheckerMapFields(t *testing.T) {
 		{name: "store into a plain inner map", m: ofMaps(maps.Spec{}), insns: store(0, true)},
 		{name: "store over the timer of an inner map", m: ofMaps(maps.Spec{HasTimer: true}), insns: store(0, true), unverified: true},
 		{name: "store over a kptr", m: maps.NewArray(32, 1, maps.WithKptrs(maps.KptrField{Tag: "kptr", Name: "task_struct"})), insns: store(0, false), unverified: true},
+		{name: "store over a kptr of a per-CPU map", m: newMap(maps.TypePerCPUArray, 0), insns: store(0, false), unverified: true},
+		{name: "store beside a kptr of a per-CPU map", m: newMap(maps.TypePerCPUArray, 0), insns: store(8, false), unverified: true},
+		{name: "store over a kptr of a hash map", m: newMap(maps.TypeHash, 0), insns: store(0, false), unverified: true},
+		{name: "store over a kptr of a read-only map", m: newMap(maps.TypeArray, 1<<7), insns: store(0, false), rejected: true},
+		{name: "store beside a kptr of a read-only map", m: newMap(maps.TypeArray, 1<<7), insns: store(8, false), rejected: true},
 		{name: "store beside a kptr", m: maps.NewArray(32, 1, maps.WithKptrs(maps.KptrField{Tag: "kptr", Name: "task_struct"})), insns: store(8, false)},
 		{name: "store half over a kptr", m: maps.NewArray(32, 1, maps.WithKptrs(maps.KptrField{Tag: "kptr", Name: "task_struct", Offset: 8})), insns: store(4, false), unverified: true},
 		{name: "kptr in a map not used", m: maps.NewArray(32, 1, maps.WithKptrs(maps.KptrField{Tag: "kptr", Name: "task_struct"})), insns: unused},

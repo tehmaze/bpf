@@ -226,10 +226,16 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 				size = 4
 			}
 			// bpf_check_mtu reads the length it is given before it
-			// writes the MTU back, so the length must be set.
+			// writes the MTU back, so the length must be set. From 6.1 the
+			// write back is checked too: read-only memory is refused.
 			write := proto.Name != "check_mtu"
 			if err := w.helperMem(st, regno, size, write); err != nil {
 				return err
+			}
+			if !write && r.Type != PtrToStack && w.c.since(6, 1) {
+				if err := w.helperMem(st, regno, size, true); err != nil {
+					return err
+				}
 			}
 		case ebpf.ArgPtrToMem, ebpf.ArgPtrToMemOrNull, ebpf.ArgPtrToUninitMem:
 			if a == ebpf.ArgPtrToMemOrNull && isZero(r) {
@@ -316,16 +322,8 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 		}
 		st.release(r.Ref, w.c.privileged)
 	}
-	if changesPacket[proto.Name] {
-		st.eachReg(func(x *regState) bool {
-			switch x.Type {
-			case PtrToPacket, PtrToPacketMeta, PtrToPacketEnd:
-			default:
-				return false
-			}
-			*x = unknownScalar()
-			return true
-		})
+	if changesPacket[proto.Name] || id == helperTailCall && w.tailCallChangesPacket(st) {
+		clearPacketPointers(st)
 	}
 	for r := 1; r <= 5; r++ {
 		f.Regs[r] = notInit()
@@ -547,4 +545,29 @@ func (w *walker) boundBySize(r *regState, size uint64) {
 	if v, ok := r.Var.Meet(b); ok {
 		r.Var = v
 	}
+}
+
+// clearPacketPointers turns every packet pointer of st, the end pointer
+// included, into an unknown scalar: the packet data may have moved.
+func clearPacketPointers(st *verifierState) {
+	st.eachReg(func(x *regState) bool {
+		switch x.Type {
+		case PtrToPacket, PtrToPacketMeta, PtrToPacketEnd:
+		default:
+			return false
+		}
+		*x = unknownScalar()
+		return true
+	})
+}
+
+// tailCallChangesPacket reports whether a tail call made in the current
+// frame of st makes the packet pointers stale. A tail call that succeeds
+// from a subprogram returns to its caller after the program it jumped to
+// ran, which may have changed the packet; that holds on every release, so
+// the walk stays strict where older kernels did not look. One made by the
+// main program never returns, but Linux 6.6 and 6.12 still clear the
+// packet pointers there.
+func (w *walker) tailCallChangesPacket(st *verifierState) bool {
+	return st.Cur > 0 || w.c.since(6, 6) && !w.c.since(6, 18)
 }

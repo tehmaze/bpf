@@ -109,6 +109,10 @@ var batch2Cases = []walkCase{
 				ebpf.Mov64Imm(r5, 0), ebpf.CallImm(hCheckMTU))
 			exit0(a)
 		}},
+	{name: "check_mtu writing its length into a read-only map", typ: progs.TypeSchedCLS, prog: checkMTURdonly,
+		want: "write into map forbidden, value_size=8 off=0 size=4", insn: 5, kind: KindMemAccess},
+	{name: "check_mtu writing its length into a read-only map on Linux 5.15", typ: progs.TypeSchedCLS,
+		opts: []Option{WithKernel(bpf.KernelVersion{Major: 5, Minor: 15})}, prog: checkMTURdonly, noRun: true},
 	{name: "relative load into the packet", typ: progs.TypeSchedCLS, prog: func(a *ebpf.Assembler) {
 		a.Emit(ebpf.LdxW(r3, r1, skbData), ebpf.LdxW(r4, r1, skbDataEnd), ebpf.Mov64Reg(r5, r3),
 			ebpf.Add64Imm(r5, 8), ebpf.JgtReg(r5, r4, 4), ebpf.Mov64Imm(r2, 0), ebpf.Mov64Imm(r4, 8),
@@ -150,4 +154,12 @@ func TestBatch2Helpers(t *testing.T) {
 			checkWalk(t, c, p)
 		})
 	}
+}
+
+// checkMTURdonly passes a value of the read-only map as the length of
+// bpf_check_mtu.
+func checkMTURdonly(a *ebpf.Assembler) {
+	a.Emit(ebpf.LdxW(r2, r1, 40), ebpf.LdMapValue(r3, 2, 0), ebpf.Mov64Imm(r4, 0), ebpf.Mov64Imm(r5, 0),
+		ebpf.CallImm(hCheckMTU))
+	exit0(a)
 }

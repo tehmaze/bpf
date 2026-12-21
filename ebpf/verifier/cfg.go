@@ -51,28 +51,41 @@ type graph struct {
 	// tailCalls marks the subprograms that make a tail call, themselves or
 	// through a subprogram they call.
 	tailCalls []bool
+
+	// changesPkt marks the subprograms that may change packet data,
+	// themselves or through a subprogram they call: they call a helper of
+	// changesPacket or make a tail call, whose target may change it.
+	changesPkt []bool
 }
 
-// markTailCalls fills g.tailCalls.
-func (g *graph) markTailCalls() {
+// markCalls fills g.tailCalls and g.changesPkt.
+func (g *graph) markCalls() {
 	g.tailCalls = make([]bool, len(g.starts))
+	g.changesPkt = make([]bool, len(g.starts))
 	var edges [][2]int
 	for pc, in := range g.at {
 		switch {
 		case in == nil:
 		case in.Op == ebpf.OpCall && in.Src == ebpf.CallHelper && in.Imm == helperTailCall:
 			g.tailCalls[g.sub[pc]] = true
+			g.changesPkt[g.sub[pc]] = true
+		case in.Op == ebpf.OpCall && in.Src == ebpf.CallHelper:
+			if name, ok := ebpf.HelperName(in.Imm); ok && changesPacket[name] {
+				g.changesPkt[g.sub[pc]] = true
+			}
 		case isPseudoCall(in):
 			if t := pc + 1 + int(in.Imm); t >= 0 && t < g.n {
 				edges = append(edges, [2]int{g.sub[pc], g.sub[t]})
 			}
 		}
 	}
-	for changed := true; changed; {
-		changed = false
-		for _, e := range edges {
-			if g.tailCalls[e[1]] && !g.tailCalls[e[0]] {
-				g.tailCalls[e[0]], changed = true, true
+	for _, marks := range [][]bool{g.tailCalls, g.changesPkt} {
+		for changed := true; changed; {
+			changed = false
+			for _, e := range edges {
+				if marks[e[1]] && !marks[e[0]] {
+					marks[e[0]], changed = true, true
+				}
 			}
 		}
 	}
@@ -349,7 +362,7 @@ func buildGraph(p *Program, c *config, lim limits) (*graph, error) {
 	}
 	g.markPrune()
 	g.computeLiveness(c)
-	g.markTailCalls()
+	g.markCalls()
 	return g, nil
 }
 

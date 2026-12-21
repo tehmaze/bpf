@@ -188,7 +188,6 @@ selftests	verifier_gotol.bpf.o:gotol_small_imm	-	.	.	.	x	.	.	.	.	.	.	.	.
 selftests	verifier_helper_access_var_len.bpf.o:stack_bitwise_and_zero_included	-	-	x	x	.	.	.	.	.	.	.	.	.
 selftests	verifier_helper_access_var_len.bpf.o:stack_jmp_no_min_check	-	-	x	x	.	.	.	.	.	.	.	.	.
 selftests	verifier_helper_access_var_len.bpf.o:variable_memory_8_bytes_leak	-	-	x	x	.	.	.	.	.	.	.	.	.
-selftests	verifier_int_ptr.bpf.o:arg_ptr_to_long_misaligned	-	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_iterating_callbacks.bpf.o:bpf_loop_iter_limit_nested	-	.	-	.	n	.	.	.	.	.	.	.	.
 selftests	verifier_iterating_callbacks.bpf.o:bpf_loop_iter_limit_ok	-	.	-	.	n	.	.	.	.	.	.	.	.
 selftests	verifier_iterating_callbacks.bpf.o:bpf_loop_iter_limit_overflow	-	.	-	.	n	.	.	.	.	.	.	.	.

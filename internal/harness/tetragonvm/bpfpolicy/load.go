@@ -28,17 +28,27 @@ func (m *Machine) Load(h *Hook) error {
 // itself: the matchBinaries of selector 2 of a hook replaces that of selector
 // 2 of the hooks before it, and the feature mask adds up.
 func (m *Machine) LoadAt(index uint32, h *Hook) error {
+	if err := m.WriteHookTo(machineWriter{m}, index, h); err != nil {
+		return err
+	}
+	m.features |= h.Features
+	return m.rodata()
+}
+
+// WriteHookTo writes the maps of LoadAt for the hook to w, leaving the feature
+// mask and .rodata, a load-time concern of the pure-Go machine, to the caller.
+func (m *Machine) WriteHookTo(w MapWriter, index uint32, h *Hook) error {
 	cfg, err := m.eventConfig(h)
 	if err != nil {
 		return err
 	}
-	if err := m.update("config_map", key32(index), cfg); err != nil {
+	if err := w.Update("config_map", key32(index), cfg); err != nil {
 		return err
 	}
-	if err := m.update("filter_map", key32(index), h.Selectors); err != nil {
+	if err := w.Update("filter_map", key32(index), h.Selectors); err != nil {
 		return err
 	}
-	if err := m.update("policy_conf", key32(0), []byte{h.Mode}); err != nil {
+	if err := w.Update("policy_conf", key32(0), []byte{h.Mode}); err != nil {
 		return err
 	}
 
@@ -59,101 +69,100 @@ func (m *Machine) LoadAt(index uint32, h *Hook) error {
 		if err != nil {
 			return err
 		}
-		if err := m.update("tg_mb_sel_opts", key32(key), b); err != nil {
+		if err := w.Update("tg_mb_sel_opts", key32(key), b); err != nil {
 			return err
 		}
 	}
 	for key, paths := range h.BinaryPaths {
-		inner, err := m.inner("tg_mb_paths", len(paths))
+		iw, err := w.Inner("tg_mb_paths", key, len(paths))
 		if err != nil {
 			return err
 		}
 		for _, p := range paths {
-			if err := inner.Update(p[:], []byte{1}, maps.UpdateAny); err != nil {
+			if err := iw.Update(p[:], []byte{1}); err != nil {
 				return err
 			}
 		}
-		if err := m.slot("tg_mb_paths", key, inner); err != nil {
+		if err := iw.Store(); err != nil {
 			return err
 		}
 	}
 	for id, entries := range h.Prefixes {
-		inner, err := m.inner("string_prefix_maps", len(entries))
+		iw, err := w.Inner("string_prefix_maps", uint32(id), len(entries))
 		if err != nil {
 			return err
 		}
 		for _, e := range entries {
-			if err := inner.Update(lpmKey(e.bits, e.data[:]), []byte{1}, maps.UpdateAny); err != nil {
+			if err := iw.Update(lpmKey(e.bits, e.data[:]), []byte{1}); err != nil {
 				return err
 			}
 		}
-		if err := m.slot("string_prefix_maps", uint32(id), inner); err != nil {
+		if err := iw.Store(); err != nil {
 			return err
 		}
 	}
 	for id, entries := range h.Postfixes {
-		inner, err := m.inner("string_postfix_maps", len(entries))
+		iw, err := w.Inner("string_postfix_maps", uint32(id), len(entries))
 		if err != nil {
 			return err
 		}
 		for _, e := range entries {
-			if err := inner.Update(lpmKey(e.bits, e.data[:]), []byte{1}, maps.UpdateAny); err != nil {
+			if err := iw.Update(lpmKey(e.bits, e.data[:]), []byte{1}); err != nil {
 				return err
 			}
 		}
-		if err := m.slot("string_postfix_maps", uint32(id), inner); err != nil {
+		if err := iw.Store(); err != nil {
 			return err
 		}
 	}
 	for class, inners := range h.Strings {
 		outer := fmt.Sprintf("string_maps_%d", class)
 		for id, keys := range inners {
-			inner, err := m.inner(outer, len(keys))
+			iw, err := w.Inner(outer, uint32(id), len(keys))
 			if err != nil {
 				return err
 			}
 			for _, k := range keys {
-				if err := inner.Update(k, []byte{1}, maps.UpdateAny); err != nil {
+				if err := iw.Update(k, []byte{1}); err != nil {
 					return err
 				}
 			}
-			if err := m.slot(outer, uint32(id), inner); err != nil {
+			if err := iw.Store(); err != nil {
 				return err
 			}
 		}
 	}
 	for id, nums := range h.ValueMaps {
-		inner, err := m.inner("argfilter_maps", len(nums))
+		iw, err := w.Inner("argfilter_maps", uint32(id), len(nums)) //nolint:gosec // a small count.
 		if err != nil {
 			return err
 		}
 		for _, n := range nums {
-			if err := inner.Update(binary.LittleEndian.AppendUint64(nil, n), []byte{1}, maps.UpdateAny); err != nil {
+			if err := iw.Update(binary.LittleEndian.AppendUint64(nil, n), []byte{1}); err != nil {
 				return err
 			}
 		}
-		if err := m.slot("argfilter_maps", uint32(id), inner); err != nil { //nolint:gosec // a small count.
+		if err := iw.Store(); err != nil {
 			return err
 		}
 	}
 	for name, lists := range map[string][][][]byte{"addr4lpm_maps": h.Addr4, "addr6lpm_maps": h.Addr6} {
 		for id, keys := range lists {
-			inner, err := m.inner(name, len(keys))
+			iw, err := w.Inner(name, uint32(id), len(keys)) //nolint:gosec // a small count.
 			if err != nil {
 				return err
 			}
 			for _, k := range keys {
-				if err := inner.Update(k, []byte{1}, maps.UpdateAny); err != nil {
+				if err := iw.Update(k, []byte{1}); err != nil {
 					return err
 				}
 			}
-			if err := m.slot(name, uint32(id), inner); err != nil { //nolint:gosec // a small count.
+			if err := iw.Store(); err != nil {
 				return err
 			}
 		}
 	}
-	m.features |= h.Features
-	return m.rodata()
+	return nil
 }
 
 // LoadReturnAt puts what the sensor loads for the return probe of a hook
@@ -165,21 +174,31 @@ func (m *Machine) LoadReturnAt(index uint32, h *Hook) error {
 	if r == nil {
 		return errors.New("bpfpolicy: the machine has no return probe object")
 	}
-	cfg, err := r.eventConfig(h)
-	if err != nil {
-		return err
-	}
-	if err := r.update("config_map", key32(index), cfg); err != nil {
-		return err
-	}
-	if err := r.update("filter_map", key32(index), h.ReturnSelectors); err != nil {
-		return err
-	}
-	if err := r.update("policy_conf", key32(0), []byte{h.Mode}); err != nil {
+	if err := r.WriteReturnHookTo(machineWriter{r}, index, h); err != nil {
 		return err
 	}
 	r.features |= h.ReturnFeatures
 	return r.rodata()
+}
+
+// WriteReturnHookTo writes the maps of LoadReturnAt for the hook to w; like
+// WriteHookTo it leaves the feature mask and .rodata to the caller. m is the
+// machine of the return probes.
+func (m *Machine) WriteReturnHookTo(w MapWriter, index uint32, h *Hook) error {
+	cfg, err := m.eventConfig(h)
+	if err != nil {
+		return err
+	}
+	if err := w.Update("config_map", key32(index), cfg); err != nil {
+		return err
+	}
+	if err := w.Update("filter_map", key32(index), h.ReturnSelectors); err != nil {
+		return err
+	}
+	if err := w.Update("policy_conf", key32(0), []byte{h.Mode}); err != nil {
+		return err
+	}
+	return nil
 }
 
 func lpmKey(bits uint32, data []byte) []byte {

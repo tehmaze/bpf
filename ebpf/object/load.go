@@ -206,6 +206,7 @@ func load(f *elf.File, cfg *config) (*Collection, error) {
 	if err := l.readBTF(); err != nil {
 		return nil, err
 	}
+	l.fixDatasecs()
 	if err := l.legacyMaps(); err != nil {
 		return nil, err
 	}
@@ -218,6 +219,7 @@ func load(f *elf.File, cfg *config) (*Collection, error) {
 	if err := l.arenaData(); err != nil {
 		return nil, err
 	}
+	l.variables()
 	preps, err := l.prepare()
 	if err != nil {
 		return nil, err

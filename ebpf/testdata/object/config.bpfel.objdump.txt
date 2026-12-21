@@ -1,0 +1,39 @@
+
+config.bpfel.o:	file format elf64-bpf
+
+Disassembly of section tc:
+
+0000000000000000 <config_sum>:
+       0:	w0 = 0x0
+       1:	r1 = 0x0 ll
+		0000000000000008:  R_BPF_64_64	cfg_base
+       3:	r1 = *(u64 *)(r1 + 0x0)
+       4:	r2 = 0x0 ll
+		0000000000000020:  R_BPF_64_64	cfg_enable
+       6:	w2 = *(u8 *)(r2 + 0x0)
+       7:	if w2 == 0x0 goto +0x17 <L0>
+       8:	r2 = 0x0 ll
+		0000000000000040:  R_BPF_64_64	cfg_port
+      10:	w2 = *(u16 *)(r2 + 0x0)
+      11:	r3 = 0x0 ll
+		0000000000000058:  R_BPF_64_64	cfg_mul
+      13:	w0 = *(u32 *)(r3 + 0x0)
+      14:	w0 *= w2
+      15:	w0 += w1
+      16:	r1 = 0x0 ll
+		0000000000000080:  R_BPF_64_64	cfg_mac
+      18:	w2 = *(u8 *)(r1 + 0x0)
+      19:	w0 += w2
+      20:	w1 = *(u8 *)(r1 + 0x5)
+      21:	w0 += w1
+      22:	r1 = 0x0 ll
+		00000000000000b0:  R_BPF_64_64	data_add
+      24:	w1 = *(u32 *)(r1 + 0x0)
+      25:	w0 += w1
+      26:	r1 = 0x0 ll
+		00000000000000d0:  R_BPF_64_64	bss_flag
+      28:	w1 = *(u32 *)(r1 + 0x0)
+      29:	if w1 == 0x0 goto +0x1 <L0>
+      30:	w0 += 0x186a0
+<L0>:
+      31:	exit

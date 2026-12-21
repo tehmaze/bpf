@@ -96,6 +96,9 @@ type Collection struct {
 
 	// shared are the maps of [WithSharedMaps], by name.
 	shared map[string]maps.Map
+
+	// vars are the global variables, see [Collection.Variables].
+	vars []*VariableSpec
 }
 
 // Program is one loadable program of an object.

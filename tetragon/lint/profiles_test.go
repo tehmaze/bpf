@@ -16,9 +16,9 @@ var recordedProfiles = []struct {
 	release string
 	syscall string
 }{
-	{"oraclelinux-9-uek8-x86_64", "x86_64", "6.12.0-204.92.4.2.el9uek.x86_64", "__x64_sys_write"},
-	{"oraclelinux-9-uek8-arm64", "arm64", "6.12.0-204.92.4.2.el9uek.aarch64", "__arm64_sys_write"},
-	{"oraclelinux-10-uek8-x86_64", "x86_64", "6.12.0-202.76.4.4.el10uek.x86_64", "__x64_sys_write"},
+	{"oracle-9-uek8", "x86_64", "6.12.0-204.92.4.2.el9uek.x86_64", "__x64_sys_write"},
+	{"oracle-9-uek8-arm64", "arm64", "6.12.0-204.92.4.2.el9uek.aarch64", "__arm64_sys_write"},
+	{"oracle-10-uek8", "x86_64", "6.12.0-202.76.4.4.el10uek.x86_64", "__x64_sys_write"},
 }
 
 func TestRecordedProfilesLoad(t *testing.T) {

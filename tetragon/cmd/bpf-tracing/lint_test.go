@@ -51,12 +51,12 @@ func TestLint(t *testing.T) {
 		},
 		{
 			name: "features of another architecture", code: exitOK,
-			args:   []string{"lint", "-profile", "oraclelinux-9-uek8-arm64", "-features", "oracle-9-uek8", lintdata + "/override-ok.yaml"},
+			args:   []string{"lint", "-profile", "oracle-9-uek8-arm64", "-features", "oracle-9-uek8", lintdata + "/override-ok.yaml"},
 			stdout: []string{"warning override-ok: cannot tell: the features are those of a kernel for x86_64 and the kernel profile is for arm64"},
 		},
 		{
 			name: "syscall override on a kernel that has it", code: exitOK,
-			args:    []string{"lint", "-profile", "oraclelinux-9-uek8-x86_64", "-features", "oracle-9-uek8", lintdata + "/override-ok.yaml"},
+			args:    []string{"lint", "-profile", "oracle-9-uek8", "-features", "oracle-9-uek8", lintdata + "/override-ok.yaml"},
 			noStdio: []string{"warning", "error"},
 		},
 		{

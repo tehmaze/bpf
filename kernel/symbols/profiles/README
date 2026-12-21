@@ -1,30 +1,34 @@
-Recorded kernel profiles, one NAME.json.gz per kernel. NAME matches a profile
-of the kernel package.
+Recorded kernel profiles, one NAME.json.gz per kernel. NAME is that of the
+kernel's profile in the kernel package, which has its features. A profile of an
+arm64 kernel ends in -arm64; one without a suffix is of an x86_64 kernel. The
+features of oracle-9-uek8-arm64 and oracle-10-uek8 are not recorded, so the
+kernel package has no profile of those names.
 
 mainline-* profiles are written by cmd/tetragonkern-record on a running kernel.
 
-The oraclelinux-* profiles were built offline with symbols.BuildProfile from
+The oracle-* profiles were built offline with symbols.BuildProfile from
 the available_filter_functions, available_events, error_injection/list and
 kprobes/blacklist files of each kernel, with the Release taken from uname -r.
 The files were captured on 2026-12-21 on a QEMU guest booted from the
-vendor's Oracle Linux UEK8 KVM image, with no network. The kprobe blacklist is kept by symbol name; its addresses are not recorded. The
-SHA-256 of each captured input, for audit:
+vendor's Oracle Linux UEK8 KVM image, with no network. The kprobe blacklist is
+kept by symbol name; its addresses are not recorded. The SHA-256 of each
+captured input, for audit:
 
-oraclelinux-9-uek8-x86_64  (6.12.0-204.92.4.2.el9uek.x86_64, from the OL 9.8 image)
+oracle-9-uek8  (6.12.0-204.92.4.2.el9uek.x86_64, from the OL 9.8 image)
   f50d73eb593a226a8837242d5d1f0a56999e446fe80be7f891b952638ff7594e  available_filter_functions
   ace5fec859aa7746e08bcb3beb2d148e655d5845ddbdabb2e73a94b1ebf033b9  available_events
   ce1986392e176cd9059c944efb46e7b5e98de5d26694ce1b0c6b5524a791dbed  error_injection_list
   15ccc4dcb4f4c2c32a24de42f72b8191f685dfaac08034cfe4bf017858ed88a1  kprobes_blacklist
   a814df1ae35fc99f11c89eba5a1c65da940ba22ccb382dd98ac6416483652253  uname-r
 
-oraclelinux-9-uek8-arm64  (6.12.0-204.92.4.2.el9uek.aarch64, from the OL 9.8 image)
+oracle-9-uek8-arm64  (6.12.0-204.92.4.2.el9uek.aarch64, from the OL 9.8 image)
   42c294d09fea06c33fb6b14bb2c4567b3d437deee81b2087e354f0d278b59d68  available_filter_functions
   c836d09c0b733e6b669787072a693e839b9aa0845eec741f7717774b75bf5643  available_events
   a9f890f5c847af555cd4fb6dcc57de913f95f887bd21badf417fa972b3758608  error_injection_list
   aa54d5238911c6c95eecdef75a6940876676b6052cccfe47c0306e01ab872911  kprobes_blacklist
   5b7ceee6a49957d1ce7f6debbc26ee59d8b3369e6bceba2eb5a574df9bd96168  uname-r
 
-oraclelinux-10-uek8-x86_64  (6.12.0-202.76.4.4.el10uek.x86_64, from the OL 10.1 image)
+oracle-10-uek8  (6.12.0-202.76.4.4.el10uek.x86_64, from the OL 10.1 image)
   6fc9bd041fbe26049cd4517410c4653bf780a086deb0b7928b49880995c5af47  available_filter_functions
   e90f51e9ae14830a8f98e382ec232a9bd6aba6e0e486694fd64ed496f6fc9dc6  available_events
   ce1986392e176cd9059c944efb46e7b5e98de5d26694ce1b0c6b5524a791dbed  error_injection_list

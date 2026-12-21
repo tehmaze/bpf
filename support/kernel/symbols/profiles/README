@@ -1,0 +1,5 @@
+Recorded kernel profiles, one NAME.json.gz per kernel, written by
+cmd/tetragonkern-record. NAME matches a profile of the features package.
+
+This file keeps the directory non-empty so that go:embed accepts it before
+any profile is recorded.

@@ -1,0 +1,13 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: ignore-missing
+spec:
+  kprobes:
+    - call: no_such_function
+      syscall: false
+      ignore:
+        callNotFound: true
+      args:
+        - index: 0
+          type: int

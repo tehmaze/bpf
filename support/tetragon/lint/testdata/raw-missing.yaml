@@ -1,0 +1,12 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: raw-missing
+spec:
+  tracepoints:
+    - subsystem: sched
+      event: no_such_event
+      raw: true
+      args:
+        - index: 0
+          type: auto

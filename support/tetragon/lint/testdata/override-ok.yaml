@@ -1,0 +1,15 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: override-ok
+spec:
+  kprobes:
+    - call: sys_openat
+      syscall: true
+      args:
+        - index: 0
+          type: int
+      selectors:
+        - matchActions:
+            - action: Override
+              argError: -1

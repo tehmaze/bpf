@@ -11,6 +11,7 @@
 //	bpf-tracing test     [flags] -policy FILE EVENTS...
 //	bpf-tracing explain  [flags] -policy FILE EVENTS...
 //	bpf-tracing coverage [flags] -policy FILE EVENTS...
+//	bpf-tracing lint     [flags] POLICY...
 //	bpf-tracing version
 //
 // -release v1.8.0 or v1.7.1 picks the Tetragon release whose schema and
@@ -65,6 +66,15 @@
 // share of fired items is under RATIO, a number from 0 to 1; -min-kind
 // selector=1,action=0.5 does so per kind of item (hook, selector, value,
 // filter, binary or action).
+//
+// lint checks a policy against a recorded kernel, named by -profile (which
+// also picks the feature set) or read from a file with -kernel-profile;
+// -features overrides the feature set. It reports hooks whose kprobe symbol or
+// tracepoint the kernel does not have, Override actions whose target is not on
+// the kernel's error-injection list, and actions the kernel has no helper,
+// program type or attach type for. -no-kprobe-multi says the agent attaches
+// kprobes one by one. -W adds warnings, which cover what the check cannot
+// settle. The exit status is 1 when a policy cannot work on the kernel.
 //
 // The exit status is 0 on success, 1 when a policy has errors, an event
 // fails or the coverage is under the limit, and 2 for a usage error or a

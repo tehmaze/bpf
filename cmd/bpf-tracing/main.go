@@ -18,6 +18,7 @@ commands:
   test       check recorded or hand-written events against a policy
   explain    show how a policy decides on each event
   coverage   report which parts of a policy the events exercise
+  lint       check a policy against a recorded kernel profile
   version    print the version
 
 flags (all commands that read a policy):
@@ -53,6 +54,14 @@ flags (coverage):
   -min-kind K=RATIO   exit 1 when less than RATIO of the items of kind K fired;
                       kinds are hook, selector, value, filter, binary and
                       action; separate several with commas
+
+flags (lint):
+  -profile NAME       the recorded kernel to check against; names both the
+                      kernel facts and the features profile
+  -kernel-profile FILE  read the kernel facts from FILE instead of NAME
+  -features NAME      use this features profile instead of NAME
+  -no-kprobe-multi    the agent attaches kprobes one by one
+  -W                  print warnings besides errors
 `
 
 const (
@@ -81,6 +90,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return runExplain(args[1:], stdin, stdout, stderr)
 	case "coverage":
 		return runCoverage(args[1:], stdin, stdout, stderr)
+	case "lint":
+		return runLint(args[1:], stdout, stderr)
 	case "version", "-version", "--version":
 		sayln(stdout, "bpf-tracing", version())
 

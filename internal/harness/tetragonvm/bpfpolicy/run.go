@@ -263,12 +263,17 @@ func (m *Machine) enter(c Call, cookie uint64, result *uint64) (*Outcome, error)
 // override runs the program that carries out an Override action, as the
 // kernel does after the entry program: the kprobe of the sensor for a system
 // call, which sets the return value itself, and the fmod_ret program for the
-// other functions, whose return value replaces that of the function.
+// other functions, whose return value replaces that of the function. A target
+// before 5.5 has no fmod_ret program, so an Override on a function that is not
+// a system call is a no-op, as it is in such a kernel.
 func (m *Machine) override(c Call, regs *ctx.Regs, env *ctx.Env, out *Outcome) error {
 	if c.Syscall {
 		if _, err := m.overKprobe.RunContext(regs, env); err != nil {
 			return fmt.Errorf("override program: %w", err)
 		}
+		return nil
+	}
+	if m.overFmod == nil {
 		return nil
 	}
 	ret, err := m.overFmod.RunContext(ctx.NewTracing(nil, 0, true), env)

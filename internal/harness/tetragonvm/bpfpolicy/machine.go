@@ -48,6 +48,10 @@ const (
 	overrideFmod   = "generic_fmodret_override"
 )
 
+// fmodRetKernel is the first kernel with fmod_ret tracing programs; on a target
+// before it the sensor loads no fmod_ret override, so neither do we.
+var fmodRetKernel = bpf.KernelVersion{Major: 5, Minor: 5}
+
 // modelCPUs is the number of CPUs of the modelled machine. The per-CPU maps,
 // the scratch heap of the programs among them, have one slot for each, which
 // [Call.CPU] picks.
@@ -355,8 +359,10 @@ func newMachine(path string, target *btf.Spec, hooks int, entry string, shared m
 	if m.overKprobe, err = m.program(overrideKprobe, vmOpts, vms); err != nil {
 		return nil, err
 	}
-	if m.overFmod, err = m.program(overrideFmod, m.options(progs.TypeTracing), vms); err != nil {
-		return nil, err
+	if m.kernel.IsZero() || m.kernel.AtLeast(fmodRetKernel) {
+		if m.overFmod, err = m.program(overrideFmod, m.options(progs.TypeTracing), vms); err != nil {
+			return nil, err
+		}
 	}
 	return m, nil
 }

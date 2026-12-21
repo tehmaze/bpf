@@ -4,6 +4,7 @@ package loadcheck
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"slices"
 	"sort"
@@ -31,6 +32,13 @@ type ctxProgType struct {
 	// since is the first release that loads the type with loadAttach, when
 	// the kernel has the program type but not the attach type before it.
 	since bpf.KernelVersion
+
+	// fn is the kernel function a trampoline program (fentry, fexit, lsm)
+	// attaches to, without the "bpf_lsm_" prefix of an lsm hook; the cell
+	// loads with its BTF ID and builds the layout from its prototype with
+	// ctx.NewTracingFunc. btfID is the resolved ID.
+	fn    string
+	btfID uint32
 }
 
 var ctxProgTypes = []ctxProgType{
@@ -50,6 +58,65 @@ var ctxProgTypes = []ctxProgType{
 		loadAttach: uint32(progs.AttachCgroupGetsockopt)},
 	{name: "cgroup_setsockopt", typ: progs.TypeCgroupSockopt, attach: progs.AttachCgroupSetsockopt,
 		loadAttach: uint32(progs.AttachCgroupSetsockopt)},
+
+	// Trampoline contexts: argument slots of the target, narrow loads of
+	// integer and pointer arguments at offsets 0 and 4 of a slot. The
+	// targets are bpf_fentry_test1 (int), bpf_fentry_test2 (int, u64),
+	// bpf_fentry_test6 (u64, void *, short, int, void *, u64), vfs_read
+	// (struct file *, char *, size_t, loff_t *) and the lsm hooks file_open
+	// (struct file *) and file_fcntl (struct file *, unsigned int, unsigned
+	// long). Without vmlinux BTF or the function the cell is skipped.
+	{name: "fentry_int_arg", typ: progs.TypeTracing, attach: progs.AttachTraceFentry, loadAttach: attachTraceFentry,
+		fn: "bpf_fentry_test1", since: bpf.KernelVersion{Major: 5, Minor: 5}},
+	{name: "fentry_int_u64_args", typ: progs.TypeTracing, attach: progs.AttachTraceFentry, loadAttach: attachTraceFentry,
+		fn: "bpf_fentry_test2", since: bpf.KernelVersion{Major: 5, Minor: 5}},
+	{name: "fentry_mixed_args", typ: progs.TypeTracing, attach: progs.AttachTraceFentry, loadAttach: attachTraceFentry,
+		fn: "bpf_fentry_test6", since: bpf.KernelVersion{Major: 5, Minor: 5}},
+	{name: "fentry_ptr_arg", typ: progs.TypeTracing, attach: progs.AttachTraceFentry, loadAttach: attachTraceFentry,
+		fn: "vfs_read", since: bpf.KernelVersion{Major: 5, Minor: 5}},
+	{name: "fexit_int_arg_and_ret", typ: progs.TypeTracing, attach: progs.AttachTraceFexit, loadAttach: attachTraceFexit,
+		fn: "bpf_fentry_test1", since: bpf.KernelVersion{Major: 5, Minor: 5}},
+	{name: "lsm_ptr_arg_and_ret", typ: progs.TypeLSM, attach: progs.AttachLSMMAC, loadAttach: attachLSMMac,
+		fn: "file_open", since: bpf.KernelVersion{Major: 5, Minor: 7}},
+	{name: "lsm_ptr_int_ulong_args", typ: progs.TypeLSM, attach: progs.AttachLSMMAC, loadAttach: attachLSMMac,
+		fn: "file_fcntl", since: bpf.KernelVersion{Major: 5, Minor: 7}},
+}
+
+// ctxLayoutFor returns the layout the cell checks, and for a trampoline cell
+// resolves its BTF ID into pt.btfID and builds the layout from the
+// prototype in the running kernel's BTF. It skips the test when the kernel
+// lacks the target.
+func ctxLayoutFor(t *testing.T, pt *ctxProgType) *ctx.Layout {
+	t.Helper()
+	if pt.fn == "" {
+		l, ok := ctx.Lookup(pt.typ, pt.attach)
+		if !ok {
+			t.Fatalf("no layout for %s", pt.name)
+		}
+		return l
+	}
+	kfn := pt.fn
+	if pt.typ == progs.TypeLSM {
+		kfn = "bpf_lsm_" + pt.fn
+	}
+	id, err := VmlinuxFuncID(kfn)
+	if err != nil {
+		t.Skipf("%v", err)
+	}
+	pt.btfID = id
+	s := kernelBTF(t)
+	for n := 0; n <= 12; n++ {
+		tc, err := ctx.NewTracingFunc(s, pt.attach, pt.fn, make([]uint64, n)...)
+		if errors.Is(err, ctx.ErrArgCount) {
+			continue
+		}
+		if err != nil {
+			t.Fatalf("NewTracingFunc(%q): %v", pt.fn, err)
+		}
+		return tc.Layout()
+	}
+	t.Fatalf("NewTracingFunc(%q): no argument count fits", pt.fn)
+	return nil
 }
 
 // ctxForm is the way a program touches the context.
@@ -87,7 +154,7 @@ func ctxAccessProgram(form ctxForm, off int16, size uint32) []ebpf.Instruction {
 // Any other failure than the verifier's EACCES ends the test.
 func ctxKernelAccepts(t *testing.T, pt ctxProgType, prog []ebpf.Instruction) bool {
 	t.Helper()
-	p, res, err := LoadProgram(ProgramSpec{Type: pt.typ, AttachType: pt.loadAttach, Instructions: prog}, WithLogLevel(0))
+	p, res, err := LoadProgram(ProgramSpec{Type: pt.typ, AttachType: pt.loadAttach, AttachBTFID: pt.btfID, Instructions: prog}, WithLogLevel(0))
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
@@ -116,14 +183,11 @@ func TestOracleCtxAccess(t *testing.T) {
 	k, _ := RunningKernel()
 	for _, pt := range ctxProgTypes {
 		t.Run(pt.name, func(t *testing.T) {
-			l, ok := ctx.Lookup(pt.typ, pt.attach)
-			if !ok {
-				t.Fatalf("no layout for %s", pt.name)
-			}
 			if !pt.since.IsZero() && !k.AtLeast(pt.since) {
 				t.Skipf("attach type %d needs Linux %v", pt.loadAttach, pt.since)
 			}
-			p, res, err := LoadProgram(ProgramSpec{Type: pt.typ, AttachType: pt.loadAttach,
+			l := ctxLayoutFor(t, &pt)
+			p, res, err := LoadProgram(ProgramSpec{Type: pt.typ, AttachType: pt.loadAttach, AttachBTFID: pt.btfID,
 				Instructions: []ebpf.Instruction{ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit()}}, WithLogLevel(0))
 			if err != nil {
 				t.Fatalf("baseline load: %v", err)

@@ -70,8 +70,7 @@ func NewTracing(args []uint64, ret uint64, hasRet bool) *Tracing {
 	if hasRet {
 		t.ret = ret
 	}
-	l := tracingLayout(len(args), hasRet)
-	t.layout = l
+	t.layout = tracingLayout(len(args), hasRet, nil)
 	return t
 }
 
@@ -94,17 +93,28 @@ func (t *Tracing) Ret() (uint64, bool) { return t.ret, t.hasRet }
 // value.
 func (t *Tracing) Layout() *Layout { return t.layout }
 
-// Load returns the 8-byte element at off. The interpreter checks the
-// access with the layout first, which allows nothing else.
+// Load returns the element at off: the whole 8-byte slot, or for a load of
+// 1, 2 or 4 bytes the little-endian bytes of the slot at off, zero-extended.
+// The interpreter checks the access with the layout first, which allows a
+// narrow load only in a scalar slot of a context built by [NewTracingFunc].
 func (t *Tracing) Load(off, size uint32) (Value, error) {
-	if size != 8 || off%8 != 0 || uint64(off) >= uint64(t.layout.Size) {
+	switch size {
+	case 1, 2, 4, 8:
+	default:
+		return Value{}, fmt.Errorf("%w: load of %d bytes at offset %d of tracing args", ErrAccess, size, off)
+	}
+	if off%size != 0 || uint64(off)+uint64(size) > uint64(t.layout.Size) {
 		return Value{}, fmt.Errorf("%w: load of %d bytes at offset %d of tracing args", ErrAccess, size, off)
 	}
 	i := int(off / 8)
+	v := t.ret
 	if i < len(t.args) {
-		return Value{Kind: KindScalar, V: t.args[i]}, nil
+		v = t.args[i]
 	}
-	return Value{Kind: KindScalar, V: t.ret}, nil
+	if size < 8 {
+		v = v >> (off % 8 * 8) & (1<<(size*8) - 1)
+	}
+	return Value{Kind: KindScalar, V: v}, nil
 }
 
 // Store refuses every write: tracing programs cannot store to their
@@ -152,9 +162,20 @@ func (t *Tracing) ReadFrame(dst []byte, off uint32) bool {
 // Packet returns nil, false: a tracing program has no packet.
 func (t *Tracing) Packet() ([]byte, bool) { return nil, false }
 
+// narrowScalar is the load widths of a scalar slot of a trampoline context:
+// 1, 2 and 4 bytes, besides the whole slot. The kernel's btf_ctx_access takes
+// a load of any size at an offset that is a multiple of the size when the
+// argument is an integer or an enum, and refuses everything but an 8-byte
+// load of a pointer. This is the documented behaviour; the oracle cells
+// "fentry", "fexit" and "lsm" of TestOracleCtxAccess check it per kernel
+// release, and the layout is unverified until they have run.
+const narrowScalar = 1<<1 | 1<<2 | 1<<4
+
 // tracingLayout returns the layout of nargs argument slots and, with hasRet,
-// a return value slot after them.
-func tracingLayout(nargs int, hasRet bool) *Layout {
+// a return value slot after them. scalar, when not nil, says per slot whether
+// the slot holds an integer or an enum, which takes narrow loads; the slots
+// past its end do not.
+func tracingLayout(nargs int, hasRet bool, scalar []bool) *Layout {
 	n := nargs
 	if hasRet {
 		n++
@@ -165,9 +186,41 @@ func tracingLayout(nargs int, hasRet bool) *Layout {
 		if i == nargs {
 			name = "ret"
 		}
-		l.Fields = append(l.Fields, Field{Name: name, Off: uint32(i) * 8, Size: 8, Kind: KindScalar, Read: true})
+		f := Field{Name: name, Off: uint32(i) * 8, Size: 8, Kind: KindScalar, Read: true}
+		if i < len(scalar) && scalar[i] {
+			f.Narrow = narrowScalar
+		}
+		l.Fields = append(l.Fields, f)
 	}
 	return l
+}
+
+// slotScalars returns, for each argument slot of proto and then the return
+// value slot, whether the slot holds an integer (any width up to 8 bytes) or
+// an enum. A struct passed by value, a pointer and anything else is not.
+func slotScalars(spec *btf.Spec, proto *btf.Type) []bool {
+	isScalar := func(id uint32) bool {
+		t := spec.Strip(id)
+		if t == nil {
+			return false
+		}
+		switch t.Kind {
+		case btf.KindInt:
+			return t.Size <= 8
+		case btf.KindEnum, btf.KindEnum64:
+			return true
+		}
+		return false
+	}
+	var out []bool
+	for _, p := range proto.Params {
+		pt := spec.Strip(p.Type)
+		out = append(out, isScalar(p.Type))
+		if pt != nil && (pt.Kind == btf.KindStruct || pt.Kind == btf.KindUnion) && pt.Size > 8 {
+			out = append(out, false)
+		}
+	}
+	return append(out, isScalar(proto.Ref))
 }
 
 // Errors returned by [NewTracingFunc].
@@ -261,7 +314,9 @@ func NewTracingFunc(spec *btf.Spec, at progs.AttachType, fn string, args ...uint
 	if rt := spec.Strip(proto.Ref); rt == nil || rt.Kind == btf.KindVoid {
 		hasRet = false
 	}
-	return NewTracing(args, 0, hasRet), nil
+	t := NewTracing(args, 0, hasRet)
+	t.layout = tracingLayout(len(args), hasRet, slotScalars(spec, proto))
+	return t, nil
 }
 
 // SetRet sets the return value slot, for an fexit program that runs after

@@ -51,8 +51,8 @@ var (
 
 	// The widest trampoline contexts: 12 argument slots, with a return
 	// value slot after them for fexit, fmod_ret and lsm.
-	fentryLayout = tracingLayout(maxTracingArgs, false)
-	fexitLayout  = tracingLayout(maxTracingArgs, true)
+	fentryLayout = tracingLayout(maxTracingArgs, false, nil)
+	fexitLayout  = tracingLayout(maxTracingArgs, true, nil)
 
 	// Layouts per architecture, built once so that Lookup can share them.
 	kprobeLayouts    = map[Arch]*Layout{}

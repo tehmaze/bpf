@@ -261,3 +261,59 @@ func TestTracingReadFrame(t *testing.T) {
 		t.Errorf("fentry frame after the arguments = %x, want zeros", dst)
 	}
 }
+
+// TestTracingNarrowLoad checks the narrow loads of a context built from a
+// prototype: an integer argument takes loads of 1, 2 and 4 bytes at the
+// offsets that are a multiple of the size, a pointer argument takes only the
+// 8-byte load.
+func TestTracingNarrowLoad(t *testing.T) {
+	spec := trampolineSpec(t)
+	const slot = 0x1122334455667788
+	tests := []struct {
+		name      string
+		at        progs.AttachType
+		fn        string
+		off, size uint32
+		want      uint64
+		refused   bool
+	}{
+		{"int arg, 4 bytes at 0", progs.AttachTraceFentry, "bpf_fentry_test1", 0, 4, 0x55667788, false},
+		{"int arg, 4 bytes at 4", progs.AttachTraceFentry, "bpf_fentry_test1", 4, 4, 0x11223344, false},
+		{"int arg, 2 bytes at 6", progs.AttachTraceFentry, "bpf_fentry_test1", 6, 2, 0x1122, false},
+		{"int arg, 1 byte at 1", progs.AttachTraceFentry, "bpf_fentry_test1", 1, 1, 0x77, false},
+		{"int arg, 8 bytes at 4 is misaligned", progs.AttachTraceFentry, "bpf_fentry_test1", 4, 8, 0, true},
+		{"int arg, 4 bytes at 2 is misaligned", progs.AttachTraceFentry, "bpf_fentry_test1", 2, 4, 0, true},
+		{"pointer arg, 4 bytes at 0", progs.AttachLSMMAC, "file_open", 0, 4, 0, true},
+		{"pointer arg, 1 byte at 4", progs.AttachLSMMAC, "file_open", 4, 1, 0, true},
+		{"pointer arg, 8 bytes", progs.AttachLSMMAC, "file_open", 0, 8, slot, false},
+		{"int return slot, 4 bytes at 12", progs.AttachTraceFexit, "bpf_fentry_test1", 12, 4, 0x11223344, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			c, err := NewTracingFunc(spec, tc.at, tc.fn, slot)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.off >= 8 {
+				c.SetRet(slot)
+			}
+			_, err = c.Layout().Access(tc.off, tc.size, false, bpf.KernelVersion{})
+			if tc.refused {
+				if !errors.Is(err, ErrAccess) {
+					t.Fatalf("Access = %v, want ErrAccess", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Access: %v", err)
+			}
+			if v, err := c.Load(tc.off, tc.size); err != nil || v.V != tc.want {
+				t.Errorf("Load = %#x, %v; want %#x", v.V, err, tc.want)
+			}
+		})
+	}
+	untyped := NewTracing([]uint64{slot}, 0, false)
+	if _, err := untyped.Layout().Access(0, 4, false, bpf.KernelVersion{}); !errors.Is(err, ErrAccess) {
+		t.Errorf("a context without types takes a narrow load: %v", err)
+	}
+}

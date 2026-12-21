@@ -41,8 +41,10 @@ on:
 permissions:
   contents: read
 
+# A newer push cancels the run of a branch or pull request. Each commit on main
+# gets a group of its own, so every run on main finishes.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: true
 
 # Verbose go test in CI so the logs show progress; the Makefile passes
@@ -68,7 +70,8 @@ jobs:
     # a user of the module may have, instead of the newer "toolchain" line
     # that the other jobs switch to. GOTOOLCHAIN=local keeps the go command
     # from switching. The harness and the schema test are modules of their own
-    # that need the newer toolchain, so this job leaves them out.
+    # that need the newer toolchain, so this job leaves them out. The race
+    # detector runs in the test job, so this one tests without it.
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     env:
@@ -83,7 +86,7 @@ jobs:
           cache: true
           cache-dependency-path: go.sum
       - run: go version
-      - run: make build vet test
+      - run: make build vet test RACE=
 
   cross:
     # Vet for big-endian Linux and for darwin, and compile darwin's tests.

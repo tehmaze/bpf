@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/internal/testenv"
 )
 
 func kver(major, minor uint16) bpf.KernelVersion {
@@ -457,6 +458,7 @@ func runcDiff(t testing.TB, p *Policy, arch Arch, nr int32) Action {
 // TestUnknownSyscallsAgainstRunc compares random policies and calls with the
 // ported runc stub in front of the plain filter.
 func TestUnknownSyscallsAgainstRunc(t *testing.T) {
+	testenv.SkipUnderRace(t)
 	rng := rand.New(rand.NewPCG(5, 8))
 	for range 600 {
 		p := randomPolicy(rng)

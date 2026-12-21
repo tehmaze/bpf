@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+
+	"github.com/tehmaze/bpf/internal/testenv"
 )
 
 // asmFixture assembles a with opts and compares the little-endian encoding
@@ -810,6 +812,7 @@ func FuzzAssemble(f *testing.F) {
 }
 
 func TestAssembleFuzzSeeds(t *testing.T) {
+	testenv.SkipUnderRace(t)
 	// A deterministic pass of the generator with a plain PRNG, so the
 	// property is checked even when the fuzzer is not running.
 	x := uint32(12345)

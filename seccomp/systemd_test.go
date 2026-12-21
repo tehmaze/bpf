@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/internal/testenv"
 )
 
 // sdSame reports the first call on which two policies differ, over every
@@ -58,6 +59,7 @@ func fixtureUnits(t testing.TB) []string {
 // pinned release, encodes the policy back and decodes that again: the two
 // policies must agree on every call.
 func TestSystemdRoundTripFixtures(t *testing.T) {
+	testenv.SkipUnderRace(t)
 	type table struct {
 		rel   int
 		build string

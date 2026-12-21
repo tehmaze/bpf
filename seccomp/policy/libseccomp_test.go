@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/tehmaze/bpf/cbpf"
+	"github.com/tehmaze/bpf/internal/testenv"
 	"github.com/tehmaze/bpf/seccomp"
 )
 
@@ -83,6 +84,7 @@ func compileCase(t *testing.T, file, builtin string, target Target) *Compiled {
 // TestOCIGolden checks the OCI output of the oracle policies against the
 // files that libseccomp is given.
 func TestOCIGolden(t *testing.T) {
+	testenv.SkipUnderRace(t)
 	for _, tc := range oracleCases {
 		t.Run(tc.name, func(t *testing.T) {
 			c := compileCase(t, tc.file, tc.builtin, tc.target)
@@ -147,6 +149,7 @@ func loadBin(t *testing.T, path string) *seccomp.Filter {
 // architecture of the target. Names libseccomp does not know are skipped by
 // libseccomp, as by runc; the numbers of those calls are left out.
 func TestLibseccompOracle(t *testing.T) {
+	testenv.SkipUnderRace(t)
 	for _, tc := range oracleCases {
 		t.Run(tc.name, func(t *testing.T) {
 			c := compileCase(t, tc.file, tc.builtin, tc.target)

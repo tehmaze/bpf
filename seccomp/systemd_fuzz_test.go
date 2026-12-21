@@ -6,12 +6,15 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/tehmaze/bpf/internal/testenv"
 )
 
 // FuzzSystemdDirectives: whatever text parses must encode (the model only
 // builds what systemd can express, apart from a few corner cases that must
 // fail cleanly) and decode back to the same policy.
 func FuzzSystemdDirectives(f *testing.F) {
+	testenv.SkipUnderRace(f)
 	files, _ := filepath.Glob("testdata/systemd/units/*.conf")
 	if len(files) == 0 {
 		f.Fatal("no seed files match testdata/systemd/units/*.conf")

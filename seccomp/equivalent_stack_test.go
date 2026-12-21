@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/tehmaze/bpf/cbpf"
+	"github.com/tehmaze/bpf/internal/testenv"
 )
 
 // compileLayersFor compiles each layer to a program; ok is false for a layer
@@ -333,6 +334,7 @@ func callSampler(rng *rand.Rand) func() Data {
 }
 
 func TestEquivalentStackSystemd(t *testing.T) {
+	testenv.SkipUnderRace(t)
 	names, stacks := fixtureStacks(t)
 	rng := rand.New(rand.NewPCG(21, 22))
 	multi := 0

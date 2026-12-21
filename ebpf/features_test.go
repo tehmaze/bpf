@@ -15,6 +15,7 @@ import (
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/internal/since"
+	"github.com/tehmaze/bpf/internal/testenv"
 	"github.com/tehmaze/bpf/support/kernel"
 )
 
@@ -95,6 +96,7 @@ func oracleGolden(opt func(bpf.KernelVersion) Option) []byte {
 // to 7.3 (and some targets off the tables), over every instruction feature
 // and the helper IDs -2 to 400.
 func TestWithKernelGolden(t *testing.T) {
+	testenv.SkipUnderRace(t)
 	const path = "testdata/kernel/withkernel.golden"
 	if *updateGolden {
 		if err := os.WriteFile(path, oracleGolden(WithKernel), 0o644); err != nil {

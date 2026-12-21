@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/tehmaze/bpf/internal/testenv"
 )
 
 // sshUnit is a systemd golden of an ssh-shell baseline.
@@ -51,6 +53,7 @@ func sshDropIn(t testing.TB, builtin string, rel int, arches []string, groups bo
 // testdata/systemd/<distro>/<unit>.<machine>.conf. Before systemd 252 the
 // namespace rules have no directive, and the drop-in fails with SP1040.
 func TestSystemdSSHGolden(t *testing.T) {
+	testenv.SkipUnderRace(t)
 	for _, row := range sdRows(t) {
 		for _, m := range sdMachines {
 			for _, u := range sshUnits {

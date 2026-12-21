@@ -15,6 +15,7 @@ import (
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/cbpf"
+	"github.com/tehmaze/bpf/internal/testenv"
 	"github.com/tehmaze/bpf/seccomp"
 )
 
@@ -467,6 +468,7 @@ func sdOracleUnits() []sdOracleUnit {
 // policy has argument rules for, on every argument value that its
 // conditions tell apart, the upper half of the 64-bit ones included.
 func TestSystemdOracle(t *testing.T) {
+	testenv.SkipUnderRace(t)
 	var ran int
 
 	for _, row := range sdRows(t) {

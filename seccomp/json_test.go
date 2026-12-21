@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/internal/testenv"
 )
 
 func TestParseOCI(t *testing.T) {
@@ -91,6 +92,7 @@ func canonical(p *Policy) []string {
 }
 
 func TestOCIRoundTrip(t *testing.T) {
+	testenv.SkipUnderRace(t)
 	rng := rand.New(rand.NewPCG(5, 6))
 	written, rewritten := 0, 0
 	for i := range 300 {

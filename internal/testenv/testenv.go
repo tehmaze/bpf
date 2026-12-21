@@ -86,3 +86,15 @@ func moduleRoot(dir string) (string, bool) {
 		dir = parent
 	}
 }
+
+// SkipUnderRace skips a slow, single-goroutine test when the race detector is
+// on. Such a test checks thousands of results against recorded ones, which
+// the race detector slows down several times without anything to find. The
+// test still runs in every build without -race, as in the coverage and
+// 32-bit jobs of CI.
+func SkipUnderRace(t testing.TB) {
+	t.Helper()
+	if race {
+		t.Skip("slow single-goroutine test; it runs without -race")
+	}
+}

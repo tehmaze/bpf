@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/tehmaze/bpf/cbpf"
+	"github.com/tehmaze/bpf/internal/testenv"
 )
 
 // determinismRuns is the number of compilations per case.
@@ -156,6 +157,7 @@ func TestDeterminismRepeat(t *testing.T) {
 // (Policy.Rules documents that their order does not matter) and requires the
 // same program every time.
 func TestDeterminismRuleOrder(t *testing.T) {
+	testenv.SkipUnderRace(t)
 	for _, pol := range determinismPolicies(t) {
 		for _, o := range determinismOptions() {
 			t.Run(pol.name+"/"+o.name, func(t *testing.T) {

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/tehmaze/bpf/internal/testenv"
 	"github.com/tehmaze/bpf/seccomp"
 )
 
@@ -42,6 +43,7 @@ func strconv_itoa(n int) string { return fmt.Sprint(n) }
 // and 249 know no time namespace, and 249 and older no clone3 rule), and the
 // drop-in fails the way any policy that systemd cannot express does.
 func TestSystemdBaselineArgs(t *testing.T) {
+	testenv.SkipUnderRace(t)
 	for _, row := range sdRows(t) {
 		for _, m := range sdMachines {
 			for _, v := range argVariants {

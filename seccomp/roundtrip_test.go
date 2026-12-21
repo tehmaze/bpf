@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/tehmaze/bpf/internal/testenv"
 )
 
 // byteSource hands out the fuzzer's bytes as choices, zero once exhausted.
@@ -282,6 +284,7 @@ func FuzzDecompileRoundTrip(f *testing.F) {
 
 // TestDecompileRoundTripRandom runs many random policies without the fuzzer.
 func TestDecompileRoundTripRandom(t *testing.T) {
+	testenv.SkipUnderRace(t)
 	n := 300
 	if testing.Short() {
 		n = 30

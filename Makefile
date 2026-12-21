@@ -55,6 +55,8 @@ deps-check:
 # TESTFLAGS is passed to every go test run below; CI sets it to -v so the
 # logs show each test as it runs. Locally the default stays quiet.
 TESTFLAGS ?=
+# RACE is the race detector flag of make test; RACE= turns it off.
+RACE      ?= -race
 
 # build lists the packages it built: go build -v prints nothing when the
 # build cache is warm.
@@ -72,7 +74,7 @@ lint:
 # The race detector and coverage instrumentation are run separately: together
 # they are several times slower than both runs combined.
 test:
-	go test $(TESTFLAGS) -race -shuffle=on -timeout=20m ./...
+	go test $(TESTFLAGS) $(RACE) -shuffle=on -timeout=20m ./...
 
 cover:
 	go test $(TESTFLAGS) -shuffle=on -coverprofile=coverage.out ./...

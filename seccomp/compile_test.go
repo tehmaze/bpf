@@ -9,6 +9,7 @@ import (
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/cbpf"
+	"github.com/tehmaze/bpf/internal/testenv"
 )
 
 var orders = []binary.ByteOrder{binary.LittleEndian, binary.BigEndian}
@@ -363,6 +364,7 @@ func TestTooLong(t *testing.T) {
 // TestLongJumps builds policies that need far jumps: a chain longer than 255
 // instructions between a condition and its failure target, and a wide tree.
 func TestLongJumps(t *testing.T) {
+	testenv.SkipUnderRace(t)
 	var rules []Rule
 	// Many conditional rules on one syscall: the first rule's failure jump
 	// has to skip a very long chain tail? No: failures go to the next rule,

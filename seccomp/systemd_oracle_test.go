@@ -15,6 +15,7 @@ import (
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/cbpf"
+	"github.com/tehmaze/bpf/internal/testenv"
 )
 
 // sdOracle is one distro build of systemd on one machine, with its dumped
@@ -378,6 +379,7 @@ func sdData(a Arch, nr int32) *Data {
 // that its policy gives the verdicts of the filters the distro's systemd
 // installed for the same unit.
 func TestSystemdOracle(t *testing.T) {
+	testenv.SkipUnderRace(t)
 	oracles := loadSystemdOracles(t)
 	if len(oracles) == 0 {
 		t.Skip("no oracle goldens in testdata/systemd")

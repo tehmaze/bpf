@@ -137,6 +137,10 @@ func compileHook(p *Policy, h *Hook, shared map[int]sharedBinaries, socks *share
 		hp.calls = []string{h.Call}
 	}
 
+	if len(h.Unsupported) > 0 {
+		hp.notes = append(hp.notes, fmt.Sprintf("the hook has %s, which is not evaluated, so the verdict can differ from Tetragon's", strings.Join(h.Unsupported, ", ")))
+	}
+
 	for i, s := range h.Selectors {
 		bins, binBase := s.MatchBinaries, fmt.Sprintf("%s.selectors[%d]", hookPath(h), i)
 

@@ -54,6 +54,8 @@ func (e *Evaluator) run(v *Verdict, actions []Action, ret bool) (post bool, last
 			v.Notes = append(v.Notes, "Set writes into the arguments or registers of the probed function; it does not change matching and is not applied offline")
 		case ActionTrackSock, ActionUntrackSock:
 			v.Notes = append(v.Notes, fmt.Sprintf("%s changes the socket map and does not affect matching", a.Name))
+		case ActionFollowFd, ActionUnfollowFd, ActionCopyFd:
+			v.Notes = append(v.Notes, fmt.Sprintf("%s changes the file names Tetragon keeps for file descriptors, which is not evaluated; a later match on an fd argument can differ", a.Name))
 		default:
 			v.Notes = append(v.Notes, fmt.Sprintf("action %s has no offline effect", a.Name))
 		}

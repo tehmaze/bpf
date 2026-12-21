@@ -111,6 +111,10 @@ func (g *gen) collect() {
 				g.notes = append(g.notes, fmt.Sprintf("%s %s has %d args where %s has %d: events follow the longer list", g.id.desc, hookPath(h), len(h.Args), hookPath(g.base), len(g.base.Args)))
 			}
 
+			if len(h.Unsupported) > 0 {
+				g.skip(h, "%s is not evaluated", strings.Join(h.Unsupported, ", "))
+			}
+
 			for _, s := range h.Selectors {
 				g.selector(side.p, h, s)
 			}

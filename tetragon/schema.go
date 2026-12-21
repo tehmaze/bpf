@@ -197,6 +197,9 @@ func buildSchema(rel Release) ([]byte, error) {
 			"args":          arrayOf("argument"),
 			"selectors":     arrayOf("selector"),
 			"returnArg":     schemaNullable(schemaRef("argument")),
+			"ignore":        schemaNullable(schemaRef("uprobeIgnore")),
+			"btfPath":       nullableStr,
+			"binaryDigests": nullableArr,
 			"tags":          nullableArr,
 		}).with("required", []string{"path"})},
 		{"ignore", def(schemaIgnore, "ignore", nil)},
@@ -236,6 +239,10 @@ func buildSchema(rel Release) ([]byte, error) {
 			"matchExpressions": arrayOf("labelRequirement"),
 		})},
 		{"labelRequirement", def(schemaLabelRequirement, "label requirement", nil)},
+	}
+
+	if len(names(schemaUprobeIgnore)) > 0 {
+		defs = append(defs, kv{"uprobeIgnore", def(schemaUprobeIgnore, "uprobe ignore", nil)})
 	}
 
 	root := omap{

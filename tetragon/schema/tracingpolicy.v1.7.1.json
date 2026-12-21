@@ -362,6 +362,7 @@
             "$ref": "#/$defs/argument"
           }
         },
+        "data": {},
         "return": {},
         "returnArg": {
           "anyOf": [
@@ -373,7 +374,6 @@
             }
           ]
         },
-        "returnArgAction": {},
         "selectors": {
           "type": [
             "array",
@@ -386,6 +386,12 @@
         "tags": {
           "type": [
             "array",
+            "null"
+          ]
+        },
+        "btfPath": {
+          "type": [
+            "string",
             "null"
           ]
         }
@@ -621,9 +627,9 @@
             "NotifyEnforcer",
             "CleanupEnforcerNotification",
             "Set",
-            "FollowFd",
-            "UnfollowFd",
-            "CopyFd"
+            "FollowFD",
+            "UnfollowFD",
+            "CopyFD"
           ]
         },
         "argUrl": {},

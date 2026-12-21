@@ -23,12 +23,14 @@ commands:
   version    print the version
 
 flags (all commands that read a policy):
-  -release REL        Tetragon release to check against: v1.8.0 (default) or v1.7.1
+  -release REL        Tetragon release to check against: v1.8.0 (default), v1.7.1
+                      or v1.7.0
   -allow-unsupported  turn the errors for what is not evaluated (USDT, some
                       filters) into warnings
 
 flags (validate):
-  -W                  print warnings besides errors
+  -W                  print all warnings; those for what is not evaluated are
+                      printed without it
 
 flags (test, explain, coverage):
   -policy FILE        the policy; repeat the flag for several
@@ -67,7 +69,8 @@ flags (lint):
   -kernel-profile FILE  read the kernel facts from FILE instead of NAME
   -features NAME      use this features profile instead of NAME
   -no-kprobe-multi    the agent attaches kprobes one by one
-  -W                  print warnings besides errors
+  -W                  print all warnings; those for what is not evaluated are
+                      printed without it
 `
 
 const (

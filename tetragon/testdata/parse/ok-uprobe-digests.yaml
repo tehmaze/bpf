@@ -1,0 +1,10 @@
+# want: warning TP1005 spec.uprobes[0].binaryDigests
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  uprobes:
+  - path: /bin/bash
+    symbols: [readline]
+    binaryDigests: ["sha256:00"]

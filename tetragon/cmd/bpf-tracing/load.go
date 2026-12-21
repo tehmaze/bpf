@@ -87,10 +87,32 @@ func loadPolicies(c *common, stderr io.Writer) ([]*tetragon.Policy, bool) {
 			continue
 		}
 
+		for _, p := range ps {
+			for _, d := range p.Diagnostics {
+				if shown(d, false) {
+					sayln(stderr, d.String())
+				}
+			}
+		}
+
 		out = append(out, ps...)
 	}
 
 	return out, ok
+}
+
+// shown reports whether a diagnostic is printed. A warning about a part of the
+// policy that is not evaluated always is, since a verdict can be wrong for it;
+// the other warnings are only with warnings set.
+func shown(d tetragon.Diagnostic, warnings bool) bool {
+	switch d.Severity {
+	case tetragon.SeverityError:
+		return true
+	case tetragon.SeverityWarning:
+		return warnings || d.Code == tetragon.CodeUnsupported
+	}
+
+	return false
 }
 
 // loadEvents reads the events files. Problems are printed to stderr.

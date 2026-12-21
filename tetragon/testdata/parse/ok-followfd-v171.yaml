@@ -1,5 +1,6 @@
 # release: v1.7.1
 # want: warning TP1020 spec.kprobes[0].selectors[0].matchActions[0].action
+# want: warning TP1005 spec.kprobes[0].selectors[0].matchActions[0]
 apiVersion: cilium.io/v1alpha1
 kind: TracingPolicy
 metadata:

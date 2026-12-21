@@ -13,7 +13,7 @@ import (
 // unsupportedSelectorFields are the selector fields that are read (and
 // checked against the release) but not evaluated.
 var unsupportedSelectorFields = map[string]string{
-	"matchData":        "matchData reads the data fields of a kprobe, which are not supported yet",
+	"matchData":        "matchData reads the data fields of a hook, which are not supported yet",
 	"matchCmdArgs":     "matchCmdArgs is not supported yet",
 	"matchCEL":         "matchCEL is not supported yet",
 	"matchUserCallers": "matchUserCallers needs the user stack of the event, which is not supported yet",

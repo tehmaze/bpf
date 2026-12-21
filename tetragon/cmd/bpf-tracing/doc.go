@@ -15,14 +15,15 @@
 //	bpf-tracing diff     [flags] POLICY_A POLICY_B
 //	bpf-tracing version
 //
-// -release v1.8.0 or v1.7.1 picks the Tetragon release whose schema and
+// -release v1.8.0, v1.7.1 or v1.7.0 picks the Tetragon release whose schema and
 // limits apply; the default is the newest. -allow-unsupported turns the
 // errors for what is not evaluated (USDT, some filters) into
 // warnings and drops those parts.
 //
 // validate prints the diagnostics of each policy file as
 // FILE:LINE:COL: error TPxxxx: PATH: message, and exits 1 if any file has
-// an error. -W adds the warnings.
+// an error. A warning for a part of the policy that is not evaluated is always
+// printed; -W adds the other warnings.
 //
 // EVENTS are files of events. A JSON or JSON-lines file (.json, .jsonl, or "-"
 // for standard input) is Tetragon's export, as written by --export-filename

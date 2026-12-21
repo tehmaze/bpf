@@ -360,6 +360,7 @@
             "$ref": "#/$defs/argument"
           }
         },
+        "data": {},
         "return": {},
         "returnArg": {
           "anyOf": [
@@ -371,7 +372,6 @@
             }
           ]
         },
-        "returnArgAction": {},
         "selectors": {
           "type": [
             "array",
@@ -385,6 +385,28 @@
           "type": [
             "array",
             "null"
+          ]
+        },
+        "btfPath": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "binaryDigests": {
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "ignore": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/uprobeIgnore"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       },
@@ -720,6 +742,14 @@
         "key": {},
         "operator": {},
         "values": {}
+      }
+    },
+    "uprobeIgnore": {
+      "title": "uprobe ignore",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "digestVerificationFailure": {}
       }
     }
   }

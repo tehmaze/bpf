@@ -266,8 +266,27 @@ func (p *parser) uprobe(n *yaml.Node, path string, index int, sc *specCtx) *Hook
 			h.Args = p.hookArgs(e.val, fpath, HookUprobe, false)
 		case "returnArg":
 			returnArgNode, returnPath = e.val, fpath
-		case "returnArgAction":
-			h.ReturnArgAction = p.returnArgAction(e.val, fpath)
+		case "data":
+			items, _ := p.sequence(e.val, fpath)
+			for i, it := range items {
+				p.object(it, at(fpath, i), schemaArg)
+			}
+
+			p.notEvaluated(h, e, fpath, "the data it adds to an event is left out")
+		case "btfPath":
+			p.str(e.val, fpath)
+			p.notEvaluated(h, e, fpath, "an argument with resolve has the value the event gives it")
+		case "binaryDigests":
+			p.strings(e.val, fpath)
+			p.notEvaluated(h, e, fpath, "Tetragon attaches the uprobe only when the digest of the binary is in the list")
+		case "ignore":
+			if io := p.object(e.val, fpath, schemaUprobeIgnore); io != nil {
+				if de, ok := io.get("digestVerificationFailure"); ok && !p.isNull(de.val) {
+					p.boolean(de.val, join(fpath, "digestVerificationFailure"))
+				}
+			}
+
+			p.notEvaluated(h, e, fpath, "it decides what a failed check of binaryDigests does")
 		case "tags":
 			h.Tags = p.tags(e.val, fpath)
 		case "selectors":
@@ -308,6 +327,13 @@ func (p *parser) uprobe(n *yaml.Node, path string, index int, sc *specCtx) *Hook
 	}
 
 	return h
+}
+
+// notEvaluated warns about a field of h that is read but has no part in a
+// verdict, and lists it in h.
+func (p *parser) notEvaluated(h *Hook, e entry, path, why string) {
+	h.Unsupported = append(h.Unsupported, e.name)
+	p.warnf(CodeUnsupported, p.resolve(e.val), path, "%s is not evaluated: %s", e.name, why)
 }
 
 // uint64s reads a list of unsigned 64-bit integers.

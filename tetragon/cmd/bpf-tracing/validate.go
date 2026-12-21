@@ -57,7 +57,7 @@ func runValidate(args []string, stdout, stderr io.Writer) int {
 		}
 
 		for _, d := range ds {
-			if d.Severity == tetragon.SeverityError || (warnings && d.Severity == tetragon.SeverityWarning) {
+			if shown(d, warnings) {
 				sayln(stdout, d.String())
 			}
 		}

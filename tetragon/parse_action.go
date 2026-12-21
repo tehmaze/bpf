@@ -243,6 +243,11 @@ func (p *parser) checkAction(a *Action, o *object, path string, h *hookCtx, ret 
 		p.unsupported(n, path, "the UpdateState action needs spec.state, which is not supported yet")
 
 		return false
+	case ActionFollowFd, ActionUnfollowFd, ActionCopyFd:
+		p.warnf(CodeUnsupported, n, path, "%s is not evaluated: it changes the file names Tetragon keeps for file descriptors, so a later match on an fd argument can differ", def.crdName())
+	}
+
+	switch a.Name {
 	case ActionPost:
 	default:
 		if a.RateLimit != "" {

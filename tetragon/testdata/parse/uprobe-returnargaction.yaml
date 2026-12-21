@@ -1,0 +1,14 @@
+# want: error TP1002 spec.uprobes[0].returnArgAction
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  uprobes:
+  - path: /bin/bash
+    symbols: [readline]
+    return: true
+    returnArg:
+      index: 0
+      type: string
+    returnArgAction: TrackSock

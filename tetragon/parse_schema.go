@@ -22,7 +22,8 @@ const (
 	relV171
 	relV170
 
-	relAll = relV180 | relV171 | relV170
+	relV17X = relV171 | relV170
+	relAll  = relV180 | relV17X
 )
 
 // releaseMasks maps each supported release to its bit.
@@ -127,11 +128,15 @@ var (
 
 	schemaUprobe = newSchema("uprobe",
 		f("path"), f("symbols"), f("offsets"), f("addrs"), f("refCtrOffsets"),
-		f("message"), f("args"), f("return"), f("returnArg"),
-		f("returnArgAction"), f("selectors"), f("tags"),
+		f("message"), f("args"), f("data"), f("return"), f("returnArg"),
+		f("selectors"), f("tags"), f("btfPath"),
+		since(relV180, "binaryDigests"),
+		since(relV180, "ignore"),
 	)
 
 	schemaIgnore = newSchema("ignore", f("callNotFound"))
+
+	schemaUprobeIgnore = newSchema("uprobe ignore", since(relV180, "digestVerificationFailure"))
 
 	schemaArg = newSchema("argument",
 		f("index"), f("type"), f("resolve"), f("sizeArgIndex"), f("returnCopy"),
@@ -182,8 +187,8 @@ var (
 		f("argSock"), f("argIndex"), f("argValue"), f("argRegs"),
 		f("rateLimit"), f("rateLimitScope"), f("kernelStackTrace"),
 		f("userStackTrace"), f("imaHash"),
-		since(relV171, "argFd"),
-		since(relV171, "argName"),
+		since(relV17X, "argFd"),
+		since(relV17X, "argName"),
 		since(relV180, "argNewSymbol"),
 		since(relV180, "argNewAddr"),
 		since(relV180, "argNewOffset"),
@@ -322,9 +327,9 @@ var actionDefs = []actionDef{
 	{name: ActionUpdateState, in: relV180},
 	// The fd actions were deprecated for removal in v1.5 and are gone from
 	// v1.8.0.
-	{name: ActionFollowFd, crd: "FollowFD", in: relV171, deprecated: relV171, note: "deprecated since v1.5 and removed in v1.8.0"},
-	{name: ActionUnfollowFd, crd: "UnfollowFD", in: relV171, deprecated: relV171, note: "deprecated since v1.5 and removed in v1.8.0"},
-	{name: ActionCopyFd, crd: "CopyFD", in: relV171, deprecated: relV171, note: "deprecated since v1.5 and removed in v1.8.0"},
+	{name: ActionFollowFd, crd: "FollowFD", in: relV17X, deprecated: relV17X, note: "deprecated since v1.5 and removed in v1.8.0"},
+	{name: ActionUnfollowFd, crd: "UnfollowFD", in: relV17X, deprecated: relV17X, note: "deprecated since v1.5 and removed in v1.8.0"},
+	{name: ActionCopyFd, crd: "CopyFD", in: relV17X, deprecated: relV17X, note: "deprecated since v1.5 and removed in v1.8.0"},
 }
 
 var actionByLower = func() map[string]*actionDef {
@@ -337,13 +342,14 @@ var actionByLower = func() map[string]*actionDef {
 	return m
 }()
 
-// actionSpellings lists the action names a release accepts.
+// actionSpellings lists the action names a release accepts, spelled as in its
+// CRD.
 func actionSpellings(rel Release) []string {
 	var names []string
 
 	for _, d := range actionDefs {
 		if d.in&releaseOf(rel) != 0 {
-			names = append(names, string(d.name))
+			names = append(names, d.crdName())
 		}
 	}
 

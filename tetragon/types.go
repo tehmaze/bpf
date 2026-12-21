@@ -155,7 +155,7 @@ type Hook struct {
 	// ReturnArg is the return value the return probe reads.
 	ReturnArg *Arg
 
-	// ReturnArgAction is the action on the return value, such as
+	// ReturnArgAction is the action of a kprobe on the return value, such as
 	// "TrackSock".
 	ReturnArgAction string
 
@@ -164,6 +164,10 @@ type Hook struct {
 
 	// IgnoreCallNotFound is ignore.callNotFound.
 	IgnoreCallNotFound bool
+
+	// Unsupported names the fields present but not evaluated, such as the
+	// binaryDigests of a uprobe. Every verdict of the hook has a note on them.
+	Unsupported []string
 
 	// Pos is where the hook starts.
 	Pos Pos

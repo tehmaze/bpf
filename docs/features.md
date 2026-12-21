@@ -44,7 +44,7 @@ program counter, and `KernelVersion`.
 - `WithVerifier`: runs a tracking verifier such as `ebpf/verifier` in `New`.
 - Bounds-checked memory model; per-run instruction limit (default 1,000,000);
   at most 8 call frames of 512 bytes each.
-- Helpers (`DefaultHelpers`, 124 in all):
+- Helpers (`DefaultHelpers`, 128 in all):
   - maps: `map_lookup_elem`, `map_update_elem`, `map_delete_elem`,
     `map_push_elem`, `map_pop_elem`, `map_peek_elem`,
     `map_lookup_percpu_elem`, `for_each_map_elem`, `tail_call`;
@@ -73,7 +73,9 @@ program counter, and `KernelVersion`.
   - dynptrs: `dynptr_from_mem`, `dynptr_read`, `dynptr_write`,
     `dynptr_data`, `ringbuf_reserve_dynptr`, `ringbuf_submit_dynptr`,
     `ringbuf_discard_dynptr`;
-  - cgroup return values: `get_retval`, `set_retval`;
+  - cgroup: `get_retval`, `set_retval`, `sysctl_get_name`,
+    `sysctl_get_current_value`, `sysctl_get_new_value`,
+    `sysctl_set_new_value`;
   - memory reads: `probe_read`, `probe_read_str`, `probe_read_user`,
     `probe_read_user_str`, `probe_read_kernel`, `probe_read_kernel_str`,
     `copy_from_user`, `probe_write_user`, `per_cpu_ptr`, `this_cpu_ptr`;

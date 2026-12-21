@@ -80,6 +80,10 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `ebpf/ctx`: context layouts for the socket program types.
 - `ebpf/ctx`: sk_skb programs may write `priority` and `tc_index`, as the
   kernel allows.
+- Run cgroup device, sysctl and sockopt programs: `ctx.CgroupDevice`,
+  `ctx.Sysctl`, `ctx.Sockopt` and the `bpf_sysctl_*` helpers.
+- `bpf_strtol` and `bpf_strtoul` follow the target kernel: before Linux 6.1
+  they are for sysctl programs only and leave the result alone on an error.
 - `ebpf/ctx`: fentry, fexit and LSM contexts take narrow loads at the start
   of an argument slot, and LSM contexts take stores, where the kernel does.
 - `ebpf`: loads through BTF pointers in tracing, LSM and struct_ops programs

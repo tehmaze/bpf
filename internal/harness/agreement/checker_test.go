@@ -18,11 +18,12 @@ import (
 )
 
 // TestCheckerAgreement gives the programs of [TestAgreement] to ebpf.New with
-// a verifier attached. ebpf.New knows less about a program than
-// verifier.Verify is told in TestAgreement: its maps have no names and no BTF,
-// and there is no func_info, attach type or load flag. A program it calls
-// verified must still be one that verifier.Verify does not reject and that the
-// kernel accepts; what it cannot tell it has to leave unverified.
+// a verifier attached, and their attach type, load flags, BTF and func_info
+// with ebpf.WithLoadInfo. ebpf.New still knows less about a program than
+// verifier.Verify is told in TestAgreement: its maps have no names and no BTF.
+// A program it calls verified must still be one that verifier.Verify does not
+// reject and that the kernel accepts; what it cannot tell it has to leave
+// unverified.
 func TestCheckerAgreement(t *testing.T) {
 	oracle := filepath.Join(verifierDir, "testdata", "oracle")
 	ks, rows, err := readVerdicts(filepath.Join(oracle, "verdicts.tsv"))
@@ -131,8 +132,15 @@ func checkNew(p program, built []maps.Map, v bpf.KernelVersion, k verdict, known
 		externs[i].Weak = true
 	}
 	rec := &recorder{Checker: verifier.Checker{GPL: p.Prog.GPL, Options: []verifier.Option{verifier.WithKernelBTF(kernelSpec(v))}}}
+	// The program records only whether its license is GPL-compatible.
+	license := ""
+	if p.Prog.GPL {
+		license = "GPL"
+	}
+	load := ebpf.LoadInfo{AttachType: p.Prog.AttachType, AttachTo: p.Prog.AttachTo, Flags: p.Prog.Flags,
+		License: license, BTF: p.Prog.BTF, FuncInfo: p.Prog.FuncInfo}
 	vm, err := ebpf.New(p.Prog.Instructions, ebpf.WithProgramType(p.Prog.Type), ebpf.WithKernel(v),
-		ebpf.WithMaps(built...), ebpf.WithExterns(externs), ebpf.WithVerifier(rec))
+		ebpf.WithMaps(built...), ebpf.WithExterns(externs), ebpf.WithLoadInfo(load), ebpf.WithVerifier(rec))
 	switch {
 	case err != nil && !rec.asked:
 		return "refused before the verifier", ""
@@ -148,8 +156,6 @@ func checkNew(p program, built []maps.Map, v bpf.KernelVersion, k verdict, known
 		return "verified", ""
 	case dropsMapFlags(p, built):
 		return "verified, but package maps drops a map's read-only or write-only flag", ""
-	case !told(p.Prog, v):
-		return "verified, for a program whose global functions or load flags ebpf.New cannot be told", ""
 	case k.Rejected:
 		return "wrongly verified", "verified, but the kernel refuses it: " + k.Kind
 	default:
@@ -164,21 +170,6 @@ func verdictOf(p *verifier.Program, v bpf.KernelVersion) string {
 		return clipMsg(o.Err.Error())
 	}
 	return ""
-}
-
-// told reports whether ebpf.New is told all that the verdict on p rests on. It
-// takes the instructions alone: without func_info every subprogram is a static
-// one, which the kernel checks at each call and not on its own, and there is
-// no option for the load flags. When verifier.Verify accepts p without them as
-// well, ebpf.New is right about the program that it was given.
-func told(p *verifier.Program, v bpf.KernelVersion) bool {
-	if p.FuncInfo == nil && p.Flags == 0 {
-		return true
-	}
-	bare := *p
-	bare.BTF, bare.FuncInfo, bare.Flags = nil, nil, 0
-	o := guarded(&bare, v)
-	return o.Err != nil
 }
 
 // mapAccessFlags are BPF_F_RDONLY_PROG and BPF_F_WRONLY_PROG.

@@ -116,6 +116,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   that ends holding a reference fails.
 - `ebpf`: iterator programs run on a `ctx.Iter` through `VM.RunIter`, with
   `bpf_seq_printf` and the `bpf_sock_destroy` kfunc.
+- `ebpf`: runs the dynptr kfuncs (`bpf_dynptr_from_skb`, `bpf_dynptr_slice`,
+  `bpf_dynptr_adjust`, `bpf_dynptr_copy` and others), gated by `WithKernel`;
+  `KfuncSince` names the release that added one.
 - `ebpf`: the `bpf_timer` helpers; map values can hold a `struct bpf_timer`,
   and `WithTimers` with `Timers.Advance` fires due callbacks on the host's
   schedule.

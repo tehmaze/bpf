@@ -131,14 +131,22 @@ func (r *rig) buildKprobe(dir string, enc *bpfpolicy.Hook, target *btf.Spec, kv 
 
 	// The machine: one program set for the hook, as the agent loads them with
 	// kprobe multi disabled.
-	if r.m, err = bpfpolicy.NewMachine(entryPath, target, bpfpolicy.WithKernel(kv)); err != nil {
+	rwEntry, err := LegacyRewrite(target, kv, entryPath)
+	if err != nil {
+		return err
+	}
+	rwRet, err := LegacyRewrite(target, kv, retPath)
+	if err != nil {
+		return err
+	}
+	if r.m, err = bpfpolicy.NewMachine(entryPath, target, bpfpolicy.WithKernel(kv), bpfpolicy.WithInstructions(rwEntry)); err != nil {
 		return fmt.Errorf("the machine: %w", err)
 	}
 	if err = r.m.LoadAt(0, enc); err != nil {
 		return fmt.Errorf("the machine: %w", err)
 	}
 	if h.Return {
-		if _, err = bpfpolicy.NewReturnMachine(retPath, target, 1, r.m); err != nil {
+		if _, err = bpfpolicy.NewReturnMachine(retPath, target, 1, r.m, bpfpolicy.WithInstructions(rwRet)); err != nil {
 			return fmt.Errorf("the machine of the return probe: %w", err)
 		}
 		if err = r.m.LoadReturnAt(0, enc); err != nil {

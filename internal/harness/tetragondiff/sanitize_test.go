@@ -73,7 +73,7 @@ func TestLegacyRewriteObjects(t *testing.T) {
 		t.Run(tc.ver, func(t *testing.T) {
 			target := kernelbtf.Spec(t, tc.ver)
 			path := filepath.Join(dir, tc.object)
-			rw, err := LegacyRewrite(path, target, tc.kv)
+			rw, err := LegacyRewrite(target, tc.kv, path)
 			if err != nil {
 				t.Fatal(err)
 			}

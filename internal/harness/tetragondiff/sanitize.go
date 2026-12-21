@@ -67,35 +67,42 @@ func PoisonWeakKfunc(kv bpf.KernelVersion) bool {
 	return !kv.IsZero() && !kv.AtLeast(weakKfuncSince)
 }
 
-// LegacyRewrite returns the function that adapts the programs of the object at
-// path to kernel kv, for the option of a machine that transforms the
+// LegacyRewrite returns the function that adapts the programs of the objects
+// at paths to kernel kv, for the option of a machine that transforms the
 // instructions before it builds a program, and that the kernel loader applies
 // to the same instructions: [LegacyHelpers], and for every call of a weak
 // kfunc that the BTF of the target kernel lacks, a call of [PoisonHelper]
 // where [PoisonWeakKfunc] says the kernel needs it. Both sides then run the
-// same code.
-func LegacyRewrite(path string, target *btf.Spec, kv bpf.KernelVersion) (func(prog string, insns []ebpf.Instruction) ([]ebpf.Instruction, error), error) {
-	coll, err := object.LoadFile(path, object.WithTargetBTF(target), object.WithFuncs(stubs()))
-	if err != nil {
-		return nil, err
-	}
-	missing := map[int32]bool{}
-	for i, e := range coll.Externs {
-		if e.Kind != ebpf.ExternKfunc || !e.Weak {
-			continue
+// same code. The programs are told apart by name, so the objects of one
+// sensor (the core and the output object of the LSM sensor) go in one call.
+func LegacyRewrite(target *btf.Spec, kv bpf.KernelVersion, paths ...string) (func(prog string, insns []ebpf.Instruction) ([]ebpf.Instruction, error), error) {
+	// missing are the extern indices of the weak kfuncs the kernel lacks, by
+	// program: the index is that of the object the program is in.
+	missing := map[string]map[int32]bool{}
+	for _, path := range paths {
+		coll, err := object.LoadFile(path, object.WithTargetBTF(target), object.WithFuncs(stubs()))
+		if err != nil {
+			return nil, err
 		}
-		if len(target.TypesByName(e.Name, btf.KindFunc)) == 0 {
-			missing[int32(i)] = true //nolint:gosec // an extern index.
+		gone := map[int32]bool{}
+		for i, e := range coll.Externs {
+			if e.Kind == ebpf.ExternKfunc && e.Weak && len(target.TypesByName(e.Name, btf.KindFunc)) == 0 {
+				gone[int32(i)] = true //nolint:gosec // an extern index.
+			}
+		}
+		for _, p := range coll.Programs {
+			missing[p.Name] = gone
 		}
 	}
 	return func(prog string, insns []ebpf.Instruction) ([]ebpf.Instruction, error) {
 		out := LegacyHelpers(kv, insns)
-		if !PoisonWeakKfunc(kv) || len(missing) == 0 {
+		gone := missing[prog]
+		if !PoisonWeakKfunc(kv) || len(gone) == 0 {
 			return out, nil
 		}
 		cloned := false
 		for i, ins := range out {
-			if ins.Op != ebpf.OpCall || ins.Src != ebpf.CallKfunc || !missing[ins.Imm] {
+			if ins.Op != ebpf.OpCall || ins.Src != ebpf.CallKfunc || !gone[ins.Imm] {
 				continue
 			}
 			if !cloned {

@@ -44,17 +44,19 @@
 // # Known gaps
 //
 // Kernels before 6.1 take the v511 object (5.11 and later) or the v53 object
-// (5.3 to 5.10). The loader adapts them as libbpf does: before 5.5 the probe
-// read helpers become bpf_probe_read and bpf_probe_read_str, and before 6.1 a
-// call of a weak kfunc that the kernel lacks becomes a call of a helper that
-// does not exist, which the verifier ignores in code it never reaches. The
-// machine has to run the same instructions, which needs an option of the
-// machine that transforms the instructions of a program, which [LegacyRewrite]
-// provides the function for; until then the machine refuses these objects
-// against a kernel before 5.13 and the test skips. The LSM and uprobe sensors
-// take the v61 object from 6.1 and the v511 object from 5.11; below that the
-// agent loads other objects, which the differential does not compare for LSM
-// and, for the uprobe, only as far as the machine accepts them.
+// (5.3 to 5.10). Both sides run the instructions that libbpf's rules leave for
+// the kernel: before 5.5 the probe read helpers become bpf_probe_read and
+// bpf_probe_read_str, and before 6.1 a call of a weak kfunc that the kernel
+// lacks becomes a call of a helper that does not exist, which the verifier
+// ignores in code it never reaches. [LegacyRewrite] makes the function that
+// the kernel loader and the machine (through its instruction option) apply.
+// On 5.11 and later only the weak kfunc rewrite applies, and only below 6.1; on
+// 6.1 and later nothing changes.
+//
+// The LSM sensor takes the v61 object from 6.1 and the v511 object from 5.11.
+// Below that the agent loads plain objects, which the differential does not
+// compare, so the LSM case skips on 5.4 and 5.10. The uprobe sensor takes v61,
+// v511 and, below 5.11, the v53 object.
 //
 // The uprobe case attaches to the test binary, which go test strips. The offset
 // of the target comes from the symbol table if there is one and else from the

@@ -14,7 +14,7 @@ import (
 
 func main() {
 	results := flag.String("results", "build/loadcheck", "directory with the <series>.jsonl files of a sweep")
-	out := flag.String("out", "ebpf/verifier/testdata/oracle", "directory to write verdicts.tsv and messages.tsv to")
+	out := flag.String("out", "ebpf/verifier/testdata/oracle", "directory to write verdicts.tsv, messages.tsv and helpers.tsv to")
 	root := rootdir.Flag(flag.CommandLine)
 	flag.Parse()
 	if err := rootdir.Check(*root); err != nil {
@@ -70,6 +70,12 @@ func run(results, out string) error {
 	}
 	if err := os.WriteFile(filepath.Join(out, "messages.tsv"), tables.Messages, 0o644); err != nil {
 		return err
+	}
+	// A sweep without the helper probes leaves helpers.tsv as it is.
+	if h := Helpers(kernels, records); h != nil {
+		if err := os.WriteFile(filepath.Join(out, "helpers.tsv"), h, 0o644); err != nil {
+			return err
+		}
 	}
 	var suites []string
 	for s := range counts {

@@ -39,6 +39,18 @@ There are two suites:
   kernel rejects every one of them. The messages still show which check
   fires first.
 
+`helpers.tsv` records which helpers a program of each BTF attach kind may
+call on each release: one row per kind (`fentry`, `fexit`, `tp_btf`,
+`lsm`) and helper, with one cell per kernel. `y` means the kernel offers the helper to that kind. `n` means it
+refuses it, or offers it and then fails every load with ENOTSUPP, as
+`bpf_get_func_ip` does in `tp_btf` and `lsm` programs. `-` means the
+release has no record. Each probe calls the helper with no arguments from
+a program that is not sleepable, so `y` only means the kernel offers the
+helper. A helper that may sleep shows `y`, yet the kernel refuses it in a
+program that is not sleepable.
+`TestTraceHelpersCallable` checks the tracing and LSM helpers that the
+verifier judges against this table.
+
 ## How it was made
 
 `TestSelftestCorpus` and `TestVerifierClangFixtures` in package `loadcheck`
@@ -53,7 +65,12 @@ LSM and iterator programs load against the vmlinux BTF of their release:
         LOADCHECK_FLAGS='<the Makefile flags> -data build/selftests -data ebpf/testdata/clang'
 
 Programs known to crash a release (`knownCrashes` in the test) are not
-loaded there and show as `I:kernel-crash`. No guest crashed or timed out.
+loaded there and show as `I:kernel-crash`. No guest crashed or timed out. On 7.0 to 7.3 the
+guests also load `bpf_testmod`, so the selftests that call its kfuncs
+load. The helper probe of `loadcheck` ran in the same guests: on 5.10 and
+later, it loads every helper the release has in fentry and fexit programs
+attached to `bpf_fentry_test1`, a `tp_btf` program on `sched_switch` and an
+`lsm` program on `file_open`.
 
 ## Regenerating
 
@@ -61,7 +78,8 @@ After a sweep, with the `<series>.jsonl` files in a directory:
 
     go run -C internal/harness ./cmd/oraclegen -root ../.. -results build/loadcheck
 
-The command rewrites both files and prints the accepted, rejected,
+The command rewrites `verdicts.tsv` and `messages.tsv`, and
+`helpers.tsv` when the sweep has helper probes, and prints the accepted, rejected,
 inconclusive and missing counts of each suite and kernel.
 
 ## Agreement matrix and known gaps

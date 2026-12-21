@@ -119,3 +119,26 @@ func TestHarnessLimit(t *testing.T) {
 		}
 	}
 }
+
+func TestHelpers(t *testing.T) {
+	recs, err := Read(strings.NewReader(`{"suite":"helper-target","feature":"helper:fentry:bind","kernel":"6.1","errno":22,"verdict":"absent","detail":"x"}
+{"suite":"helper-target","feature":"helper:fentry:ktime_get_ns","kernel":"6.1","errno":13,"verdict":"present"}
+{"suite":"helper-target","feature":"helper:lsm:get_func_ip","kernel":"6.1","errno":524,"verdict":"present"}
+{"suite":"selftests","feature":"a.bpf.o:ok","kernel":"6.1","loaded":true,"verdict":"present"}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	kernels := []Kernel{{"5.10", "5.10.270"}, {"6.1", "6.1.194"}}
+	got := string(Helpers(kernels, map[string][]loadcheck.Record{"6.1": recs}))
+	want := "#kind\thelper\t5.10.270\t6.1.194\n" +
+		"fentry\tbind\t-\tn\n" +
+		"fentry\tktime_get_ns\t-\ty\n" +
+		"lsm\tget_func_ip\t-\tn\n"
+	if got != want {
+		t.Errorf("helpers:\n%q\nwant\n%q", got, want)
+	}
+	if h := Helpers(kernels, map[string][]loadcheck.Record{}); h != nil {
+		t.Errorf("no probes gave %q, want nil", h)
+	}
+}

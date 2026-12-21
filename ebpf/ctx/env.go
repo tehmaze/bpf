@@ -91,6 +91,16 @@ type Env struct {
 	// bpf_d_path writes for it. [Env.SetPath] adds one. The file of a
 	// [VMA] needs no entry.
 	Paths map[uint64]string
+
+	// Retval is the return value that the hook of a cgroup program reports
+	// to the system call, what bpf_get_retval returns and bpf_set_retval
+	// replaces: the kernel keeps it in the run context of the cgroup
+	// programs and starts every hook at 0. The helpers read and write it
+	// through the *Env of the run, so the host sees the last value a
+	// program set when the run ends. What the kernel does with it
+	// afterwards (a program that returns 0 and left Retval at 0 makes the
+	// system call fail with -EPERM) is the host's business.
+	Retval int32
 }
 
 // ErrSeqOverflow is the error that [Env.Seq] returns when the seq_file is

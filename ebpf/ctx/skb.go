@@ -66,6 +66,11 @@ type SKB struct {
 	// none, as in the kernel's test run.
 	Tunnel *TunnelKey
 
+	// Encapsulation is skb->encapsulation: the packet has been through
+	// bpf_skb_adjust_room with an encapsulation flag, and a second such
+	// call fails with -EALREADY. A new context does not have it.
+	Encapsulation bool
+
 	// Redirect is the target of the last bpf_redirect call of the run, nil
 	// when the program made none. The helper does not move the packet; the
 	// host reads the target after the run.
@@ -127,6 +132,25 @@ func (s *SKB) PushHead(n int) {
 	grown = append(grown, make([]byte, n)...)
 	s.buf = append(grown, s.buf[s.data:]...)
 	s.net += n
+}
+
+// InsertRoom makes room for n zero bytes at off, an index in [SKB.Packet]
+// (so 14 for the first byte after the Ethernet header of a tc program), as
+// bpf_skb_adjust_room and bpf_skb_change_proto do: the bytes in front of off
+// stay where they are relative to the start of the data and the rest moves
+// back. It does not check the size, and off must lie inside the packet.
+func (s *SKB) InsertRoom(off, n int) {
+	grown := make([]byte, 0, len(s.buf)+n)
+	grown = append(grown, s.buf[:off]...)
+	grown = append(grown, make([]byte, n)...)
+	s.buf = append(grown, s.buf[off:]...)
+}
+
+// RemoveRoom cuts the n bytes at off, an index in [SKB.Packet]: the bytes in
+// front of off stay and the rest moves forward. It does not check the size,
+// and off+n must lie inside the packet.
+func (s *SKB) RemoveRoom(off, n int) {
+	s.buf = append(s.buf[:off:off], s.buf[off+n:]...)
 }
 
 // ResizeTail makes the data n bytes long, as bpf_skb_change_tail does: the
@@ -206,6 +230,21 @@ type TunnelKey struct {
 
 	// Flags are the flags the key was set with.
 	Flags uint64
+
+	// Opts are the tunnel options, the Geneve or VXLAN-GBP option bytes
+	// that bpf_skb_set_tunnel_opt stores and bpf_skb_get_tunnel_opt reads,
+	// a multiple of four bytes; empty means the metadata has none. A host
+	// sets them on a received packet's metadata and reads the ones a
+	// program set.
+	Opts []byte
+
+	// Received says that the host gave the packet this metadata, as the
+	// tunnel device does on a received packet, rather than the program
+	// making it with bpf_skb_set_tunnel_key. The kernel keeps the program's
+	// metadata in a per-CPU object that bpf_skb_set_tunnel_opt alone may
+	// change, so on Received metadata that helper fails with -EINVAL, as it
+	// does on a packet without metadata; bpf_skb_get_tunnel_opt reads both.
+	Received bool
 }
 
 // TunnelFlags returns the tunnel flags of the key as the kernel keeps them

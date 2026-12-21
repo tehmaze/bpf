@@ -194,9 +194,6 @@ selftests	verifier_btf_flex_array.bpf.o:stash_and_peek	-	-	-	-	-	-	-	-	-	-	-	-	n
 selftests	verifier_call_large_imm.bpf.o:call_large_imm_test	-	-	-	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_cgroup_storage.bpf.o:non_zero_flags_on_a_pruned_path	-	x	x	x	x	.	.	.	x	x	x	.	.
 selftests	verifier_const.bpf.o:bprm	-	-	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_const.bpf.o:tcx1	-	.	.	.	n	n	n	n	n	n	n	n	n
-selftests	verifier_const.bpf.o:tcx2	-	.	.	.	n	n	n	n	n	n	n	n	n
-selftests	verifier_const.bpf.o:tcx3	-	.	.	.	n	n	n	n	n	n	n	n	n
 selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_kfunc_fixed	-	-	-	-	n	-	-	-	-	n	n	n	n
 selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_kfunc_var	-	-	-	-	n	-	-	-	-	n	n	n	n
 selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_kfunc_zero	-	-	-	-	n	-	-	-	-	n	n	n	n
@@ -349,11 +346,7 @@ selftests	verifier_gotox.bpf.o:spill_fill_ptr_to_insn	-	-	-	-	-	-	-	-	n	n	n	n	n
 selftests	verifier_helper_access_var_len.bpf.o:stack_bitwise_and_zero_included	-	-	x	x	.	.	.	.	.	.	.	.	.
 selftests	verifier_helper_access_var_len.bpf.o:stack_jmp_no_min_check	-	-	x	x	.	.	.	.	.	.	.	.	.
 selftests	verifier_helper_access_var_len.bpf.o:variable_memory_8_bytes_leak	-	-	x	x	.	.	.	.	.	.	.	.	.
-selftests	verifier_int_ptr.bpf.o:arg_ptr_to_long_initialized	-	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_int_ptr.bpf.o:arg_ptr_to_long_misaligned	-	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_int_ptr.bpf.o:arg_ptr_to_long_uninitialized	-	.	.	.	n	n	n	n	n	n	n	n	n
-selftests	verifier_int_ptr.bpf.o:ptr_to_long_half_uninitialized	-	.	.	.	n	n	n	n	n	n	n	n	n
-selftests	verifier_int_ptr.bpf.o:to_long_size_sizeof_long	-	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_iterating_callbacks.bpf.o:bpf_loop_iter_limit_nested	-	.	-	.	n	.	.	.	.	.	.	.	.
 selftests	verifier_iterating_callbacks.bpf.o:bpf_loop_iter_limit_ok	-	.	-	.	n	.	.	.	.	.	.	.	.
 selftests	verifier_iterating_callbacks.bpf.o:bpf_loop_iter_limit_overflow	-	.	-	.	n	.	.	.	.	.	.	.	.

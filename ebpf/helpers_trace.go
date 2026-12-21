@@ -382,8 +382,12 @@ func (c *Call) readVMString(dst []byte, addr uint64) (int, bool) {
 
 // ctxRead copies len(dst) raw bytes at off of the typed context into dst. It
 // is the memory view that the kernel's probe_read has of a context pointer: no
-// verifier rules, only the Size of a Direct layout. Anything else fails.
+// verifier rules, only the Size of a Direct layout, or the trampoline frame
+// of a [ctx.Tracing] (see [ctx.Tracing.ReadFrame]). Anything else fails.
 func (m *machine) ctxRead(dst []byte, off uint32) bool {
+	if f, ok := m.ctx.(interface{ ReadFrame([]byte, uint32) bool }); ok {
+		return f.ReadFrame(dst, off)
+	}
 	l := m.layout
 	if l == nil || !l.Direct || len(dst) == 0 {
 		return false

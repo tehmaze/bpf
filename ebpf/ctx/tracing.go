@@ -1,6 +1,7 @@
 package ctx
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
 
@@ -110,6 +111,38 @@ func (t *Tracing) Load(off, size uint32) (Value, error) {
 // context. The error wraps [ErrAccess].
 func (t *Tracing) Store(off, size uint32, v uint64) error {
 	return fmt.Errorf("%w: tracing context is read-only (%d bytes at %d)", ErrAccess, size, off)
+}
+
+// frameSize is the part of a trampoline frame that [Tracing.ReadFrame]
+// models: the 12 argument slots of MAX_BPF_FUNC_ARGS and the return value
+// slot after them.
+const frameSize = (maxTracingArgs + 1) * 8
+
+// ReadFrame copies len(dst) bytes at off of the trampoline frame into dst,
+// as bpf_probe_read and its kin see the context pointer of an fentry, fexit,
+// fmod_ret or lsm program. That pointer points into the trampoline's stack
+// frame, and those helpers are not bound by the verifier's view of the
+// context: a program may read past the arguments of the traced function,
+// as Tetragon's generic programs do when they read a fixed number of
+// argument slots whatever the hook. The frame holds the arguments, then
+// the return value slot (when the context has one), then zeros up to 104
+// bytes, the widest context. In the kernel the bytes after the arguments
+// are other trampoline state; programs that read them ignore them. A read
+// past 104 bytes fails, as one outside any mapped memory would.
+func (t *Tracing) ReadFrame(dst []byte, off uint32) bool {
+	end := uint64(off) + uint64(len(dst))
+	if len(dst) == 0 || end > frameSize {
+		return false
+	}
+	var frame [frameSize]byte
+	for i, a := range t.args {
+		binary.LittleEndian.PutUint64(frame[i*8:], a)
+	}
+	if t.hasRet {
+		binary.LittleEndian.PutUint64(frame[len(t.args)*8:], t.ret)
+	}
+	copy(dst, frame[off:end])
+	return true
 }
 
 // Packet returns nil, false: a tracing program has no packet.

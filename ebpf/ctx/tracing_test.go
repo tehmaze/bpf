@@ -226,3 +226,38 @@ func TestTracingSetRet(t *testing.T) {
 	}()
 	NewTracing([]uint64{1}, 0, false).SetRet(1)
 }
+
+func TestTracingReadFrame(t *testing.T) {
+	tc := NewTracing([]uint64{0x1122334455667788}, 0xfffffffffffffff3, true)
+	tests := []struct {
+		name string
+		off  uint32
+		n    int
+		want []byte
+		ok   bool
+	}{
+		{"argument", 0, 8, []byte{0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11}, true},
+		{"return value", 8, 8, []byte{0xf3, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff}, true},
+		{"unaligned", 4, 4, []byte{0x44, 0x33, 0x22, 0x11}, true},
+		{"past the arguments", 16, 24, make([]byte, 24), true},
+		{"last byte of the frame", 103, 1, []byte{0}, true},
+		{"past the frame", 100, 8, nil, false},
+		{"empty", 0, 0, nil, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dst := make([]byte, tt.n)
+			if ok := tc.ReadFrame(dst, tt.off); ok != tt.ok {
+				t.Fatalf("ReadFrame = %v, want %v", ok, tt.ok)
+			}
+			if tt.ok && string(dst) != string(tt.want) {
+				t.Errorf("ReadFrame = %x, want %x", dst, tt.want)
+			}
+		})
+	}
+	fentry := NewTracing([]uint64{1, 2}, 99, false)
+	dst := make([]byte, 8)
+	if !fentry.ReadFrame(dst, 16) || string(dst) != string(make([]byte, 8)) {
+		t.Errorf("fentry frame after the arguments = %x, want zeros", dst)
+	}
+}

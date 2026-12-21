@@ -176,6 +176,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   in `tetragon/CHANGELOG.md`.
 - `kernel`: a `Feature` category for kernel behaviour that a release
   introduced, starting with uprobe register writes.
+- `kernel/symbols`: `BuildProfile` builds a kernel profile from a kernel's raw
+  tracefs files, with a format version and the kprobe blacklist.
 
 ### Changed
 

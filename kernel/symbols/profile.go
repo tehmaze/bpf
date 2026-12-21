@@ -53,8 +53,9 @@ const FormatVersion = 1
 var ErrFormat = errors.New("kernel: symbols profile: bad format")
 
 // ProfileInput is the raw content of a kernel's own files, as read from
-// tracefs, debugfs and sysfs. Functions, Tracepoints and ErrorInjection are
-// required; Blacklist is optional.
+// tracefs, debugfs and sysfs. Functions and Tracepoints are required;
+// ErrorInjection is empty on a kernel without error injection, and Blacklist
+// is optional.
 type ProfileInput struct {
 	Name, Arch, Release string // metadata the files do not carry
 

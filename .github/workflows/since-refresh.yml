@@ -146,7 +146,7 @@ jobs:
           echo "profiles to probe: $(tr '\n' ' ' < build/profiles.txt)"
       - name: Keep the tables and pins
         if: steps.what.outputs.changed == 'true'
-        run: tar -cf build/tables.tar internal/since internal/harness/vmrun/kernels.txt internal/harness/distro/kernels.txt
+        run: tar -cf build/tables.tar internal/since/testdata internal/since/ztables.go internal/since/zsyscalls.go internal/harness/vmrun/kernels.txt internal/harness/distro/kernels.txt
       - uses: actions/upload-artifact@v7.0.2
         if: steps.what.outputs.changed == 'true'
         with:
@@ -258,30 +258,15 @@ jobs:
           pattern: since-profile-*
           merge-multiple: true
           path: build/new
+      # internal/harness/refresh.sh holds these steps, so that
+      # make -C internal/harness refresh-replay RUN=<id> runs them locally on
+      # the artifacts of a run.
       - name: Apply the tables and the profiles
-        run: |
-          tar -xf build/tables.tar
-          # A pin that is gone takes its mainline profile with it.
-          for f in support/kernel/profiles/mainline-*.json; do
-            s=$(basename "$f" .json); s=${s#mainline-}
-            grep -q "^$s " internal/harness/vmrun/kernels.txt || git rm -q "$f"
-          done
-          if ls build/new/profiles/*.json > /dev/null 2>&1; then
-            cp build/new/profiles/*.json support/kernel/profiles/
-          fi
-          if ls build/new/crosscheck/*.json > /dev/null 2>&1; then
-            cp build/new/crosscheck/*.json support/kernel/testdata/crosscheck/
-          fi
+        run: internal/harness/refresh.sh apply since build
       - name: Regenerate what follows from the tables and profiles
-        run: |
-          go run -C internal/harness ./cmd/bpf-loadcheck profile aliases -root ../..
-          go test ./support/kernel -run TestGolden -update
-          go test -C internal/harness ./profiles -run "TestBackports|TestNonBackporting" -update
-          go run -C internal/harness ./cmd/bpf-loadcheck profile table -root ../.. -write docs/profiles.md
+        run: internal/harness/refresh.sh regenerate since
       - name: Test the tables and profiles
-        run: |
-          go test ./internal/since/... ./internal/mksince/... ./ebpf/... ./seccomp/... ./support/kernel/...
-          go test -C internal/harness ./vmrun/... ./distro/... ./profiles/... ./cmd/bpf-loadcheck/...
+        run: internal/harness/refresh.sh test since
       - name: Describe the changes
         env:
           TAGS: ${{ needs.refresh.outputs.tags }}

@@ -234,29 +234,15 @@ jobs:
           pattern: profile-*
           merge-multiple: true
           path: build/new
+      # internal/harness/refresh.sh holds these steps, so that
+      # make -C internal/harness refresh-replay RUN=<id> runs them locally on
+      # the artifacts of a run.
       - name: Apply the manifest and the profiles
-        run: |
-          cp build/manifest/internal/harness/distro/kernels.txt internal/harness/distro/kernels.txt
-          if ls build/new/profiles/*.json > /dev/null 2>&1; then
-            cp build/new/profiles/*.json support/kernel/profiles/
-          fi
-          if ls build/new/crosscheck/*.json > /dev/null 2>&1; then
-            cp build/new/crosscheck/*.json support/kernel/testdata/crosscheck/
-          fi
-      # The aliases follow the manifest: a new newest RHEL minor release takes
-      # "rhel-9" from the previous one, whose file was not probed again. An
-      # exception of profile_exceptions.txt that no profile needs any more
-      # (the probe now decides it) is removed; a difference that nothing
-      # explains still fails the tests, as its reason needs a person.
+        run: internal/harness/refresh.sh apply profiles build
       - name: Regenerate what follows from the profiles
-        run: |
-          go run -C internal/harness ./cmd/bpf-loadcheck profile aliases -root ../..
-          go test -C internal/harness ./profiles -run "TestBackports|TestNonBackporting" -update
-          go run -C internal/harness ./cmd/bpf-loadcheck profile table -root ../.. -write docs/profiles.md
+        run: internal/harness/refresh.sh regenerate profiles
       - name: Test the profiles
-        run: |
-          go test ./support/kernel/...
-          go test -C internal/harness ./distro/... ./profilesbot/... ./profiles/... ./cmd/bpf-loadcheck/...
+        run: internal/harness/refresh.sh test profiles
       - name: Write the diff
         run: |
           set -e

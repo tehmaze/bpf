@@ -15,7 +15,7 @@ BUILD     := $(ROOT)/build
 TESTFLAGS ?=
 
 .PHONY: ci build vet lint test vuln loadcheck-host loadcheck loadcheck-matrix loadcheck-refresh loadcheck-clean \
-	corpus corpus-test profiles profiles-refresh profiles-docs tetragonvm-smoke tetragonvm-smoke-arm64
+	corpus corpus-test profiles profiles-refresh profiles-docs refresh-replay tetragonvm-smoke tetragonvm-smoke-arm64
 
 ci: build vet lint test vuln
 
@@ -198,3 +198,13 @@ profiles-refresh: $(BUILD)/bpf-distro $(BUILD)/profiles-bot
 profiles-docs:
 	go test ./profiles -run TestBackports -update
 	go run ./cmd/bpf-loadcheck profile table -root $(ROOT) -write docs/profiles.md
+
+# refresh-replay RUN=ID runs the verify job of a since-refresh or profiles run
+# on this checkout's HEAD, with the tables and profiles that run produced:
+# minutes instead of a new dry run, and every failure in one go. It needs an
+# authenticated gh. A failing replay keeps its tree and says where.
+RUN ?=
+
+refresh-replay:
+	@test -n "$(RUN)" || { echo "usage: make -C internal/harness refresh-replay RUN=<run id>"; exit 2; }
+	GOFLAGS=-p=4 ./refresh.sh replay $(RUN)

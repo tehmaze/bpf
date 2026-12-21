@@ -95,9 +95,10 @@ const (
 // 6.6. The releases in between were not tested, and the gates name the first
 // release that was seen to accept.
 var (
-	csumIPv6Since    = bpf.KernelVersion{Major: 5, Minor: 10}
-	tunnelKey44Since = bpf.KernelVersion{Major: 6, Minor: 1}
-	tunnelNoKeySince = bpf.KernelVersion{Major: 6, Minor: 6}
+	csumIPv6Since       = bpf.KernelVersion{Major: 5, Minor: 10}
+	tunnelKey44Since    = bpf.KernelVersion{Major: 6, Minor: 1}
+	tunnelNoKeySince    = bpf.KernelVersion{Major: 6, Minor: 6}
+	tunnelGetFlagsSince = bpf.KernelVersion{Major: 6, Minor: 1}
 )
 
 const (
@@ -159,8 +160,9 @@ func init() {
 // sizes 8, 22, 24 and 28 are accepted by every release, and a shorter key is
 // zero-extended on a set. A get without tunnel metadata, or with flags other
 // than BPF_F_TUNINFO_IPV6 and BPF_F_TUNINFO_FLAGS (16), gives -EINVAL, an
-// address family that differs from the flag -EPROTO, and the sizes 8, 22 and
-// 24 for an IPv6 key -EINVAL. BPF_F_TUNINFO_FLAGS returns the tunnel flags in
+// address family that differs from the flag -EPROTO, and the size 8 for an
+// IPv6 key -EINVAL. BPF_F_TUNINFO_FLAGS is -EINVAL up to 5.15 and accepted
+// from 6.1 (releases in between untested); it returns the tunnel flags in
 // the two bytes at offset 22 (see [ctx.TunnelKey.TunnelFlags]); without it
 // they are 0. On a set, BPF_F_NO_TUNNEL_KEY (16) gives -EINVAL up to 6.1 and
 // is accepted from 6.6. See [ctx.TunnelKey] for how a set and a get see the
@@ -360,15 +362,18 @@ func helperSkbGetTunnelKey(c *Call) (uint64, error) {
 		return negErrno(errno), nil
 	}
 	t := s.Tunnel
-	if t == nil || flags&^uint64(tunInfoIPv6|tunGetFlags) != 0 {
+	allowed := uint64(tunInfoIPv6)
+	if s.Kernel.IsZero() || s.Kernel.AtLeast(tunnelGetFlagsSince) {
+		allowed |= tunGetFlags
+	}
+	if t == nil || flags&^allowed != 0 {
 		return fail(eINVAL)
 	}
 	if t.IPv6 != (flags&tunInfoIPv6 != 0) {
 		return fail(skbEPROTO)
 	}
-	// The layouts that predate the IPv6 addresses (8, 22 and 24 bytes) hold
-	// IPv4 keys only; 28 bytes is a layout of both.
-	if !tunnelSize(s.Kernel, size) || (t.IPv6 && size < 28) {
+	// The 8-byte layout holds one IPv4 address, so an IPv6 key does not fit.
+	if !tunnelSize(s.Kernel, size) || (t.IPv6 && size == 8) {
 		return fail(eINVAL)
 	}
 	var key [tunnelKeySize]byte

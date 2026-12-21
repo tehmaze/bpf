@@ -371,7 +371,7 @@ func TestTunnelKey(t *testing.T) {
 	}{
 		{"get without a tunnel", 44, 0, 0, false, errnoOf(22)},
 		{"get with a bad flag", 44, 0, 2, true, errnoOf(22)},
-		{"get of an IPv6 key at 22 bytes", 22, 1, 1, true, errnoOf(22)},
+		{"get of an IPv6 key at 8 bytes", 8, 1, 1, true, errnoOf(22)},
 		{"get of the other family", 44, 0, 1, true, errnoOf(skbEPROTO)},
 		{"get with an odd size", 12, 0, 0, true, errnoOf(22)},
 		{"set with a bad flag", 44, 1 << 8, 0, true, errnoOf(22)},

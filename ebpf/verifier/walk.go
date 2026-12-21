@@ -463,7 +463,7 @@ func identical(a, b *verifierState, anyFrame bool) bool {
 			// compares them on its own.
 			ai, bi := af.Stack.obj(s), bf.Stack.obj(s)
 			if ai.Drained != bi.Drained || ai.Dyn != bi.Dyn || ai.First != bi.First ||
-				!sameID(ai.Ref, bi.Ref, ids, back) {
+				!sameID(ai.Ref, bi.Ref, ids, back) || !sameID(ai.DID, bi.DID, ids, back) {
 				return false
 			}
 		}
@@ -552,12 +552,12 @@ func regIdentical(a, b *regState, ids, back map[uint32]uint32) bool {
 	if a.Type == Scalar {
 		return true
 	}
-	if a.Off != b.Off || a.Range != b.Range || a.MemSize != b.MemSize || a.ReadOnly != b.ReadOnly || a.Alloc != b.Alloc || a.BTFID != b.BTFID ||
+	if a.Off != b.Off || a.Range != b.Range || a.MemSize != b.MemSize || a.ReadOnly != b.ReadOnly || a.Alloc != b.Alloc || a.DynPkt != b.DynPkt || a.BTFID != b.BTFID ||
 		a.BTFKernel != b.BTFKernel || a.BTFWalked != b.BTFWalked || a.BTFWeak != b.BTFWeak ||
 		a.Frame != b.Frame || !sameMap(a.Map, b.Map) {
 		return false
 	}
-	return sameID(a.ID, b.ID, ids, back) && sameID(a.Ref, b.Ref, ids, back)
+	return sameID(a.ID, b.ID, ids, back) && sameID(a.Ref, b.Ref, ids, back) && sameID(a.Dyn, b.Dyn, ids, back)
 }
 
 // sameID reports whether ID a of one state is ID b of the other under the

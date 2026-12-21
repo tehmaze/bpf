@@ -329,7 +329,7 @@ func (old *stackState) covers(cur *stackState, ids map[uint32]uint32) bool {
 		// comparison of the references catches it.
 		if oi, ci := old.obj(slot), cur.obj(slot); oi.Ref != 0 &&
 			(oi.Drained != ci.Drained || !idCovers(oi.Ref, ci.Ref, ids)) ||
-			oi.Dyn != 0 && (oi.Dyn != ci.Dyn || oi.First != ci.First) {
+			oi.Dyn != 0 && (oi.Dyn != ci.Dyn || oi.First != ci.First || !idCovers(oi.DID, ci.DID, ids)) {
 			return false
 		}
 		if or != nil {

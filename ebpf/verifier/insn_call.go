@@ -536,7 +536,9 @@ func (w *walker) helperStack(st *verifierState, regno int, r *regState, size int
 	w.noteDepth(fs, -int(lo))
 	end := int(hi) + size
 	if fs.Stack.holdsObj(int(lo), end) {
-		return notImpl("helper access to the stack slot of an iterator or a dynptr")
+		if err := w.helperOver(st, fs, regno, int(lo), end, write); err != nil {
+			return err
+		}
 	}
 	if write {
 		if variable {
@@ -596,6 +598,11 @@ func clearPacketPointers(st *verifierState) {
 	st.eachReg(func(x *regState) bool {
 		switch x.Type {
 		case PtrToPacket, PtrToPacketMeta, PtrToPacketEnd:
+		case PtrToMem, PtrToMemOrNull:
+			// A slice of a dynptr over packet data goes the same way.
+			if !x.DynPkt {
+				return false
+			}
 		default:
 			return false
 		}

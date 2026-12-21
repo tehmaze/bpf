@@ -17,6 +17,10 @@ type stackObj struct {
 	// First marks the slot of a dynptr at the lower address.
 	First bool
 
+	// DID identifies the dynptr: its slices carry it in [regState.Dyn]. A
+	// clone has an ID of its own and shares the reference of its original.
+	DID uint32
+
 	// Drained marks an iterator whose next call returned NULL: further
 	// calls return NULL too.
 	Drained bool

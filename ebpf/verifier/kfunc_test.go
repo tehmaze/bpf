@@ -1,6 +1,7 @@
 package verifier
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/tehmaze/bpf"
@@ -19,6 +20,19 @@ var testExterns = []ebpf.Extern{
 	{Name: "bpf_copy_from_user_str", Kind: ebpf.ExternKfunc},
 	{Name: "bpf_rdonly_cast", Kind: ebpf.ExternKfunc, Weak: true},
 	{Name: "bpf_prog_active", Kind: ebpf.ExternKsym, Weak: true},
+	{Name: "bpf_dynptr_from_skb", Kind: ebpf.ExternKfunc, Weak: true},
+	{Name: "bpf_dynptr_from_xdp", Kind: ebpf.ExternKfunc, Weak: true},
+	{Name: "bpf_dynptr_from_skb_meta", Kind: ebpf.ExternKfunc, Weak: true},
+	{Name: "bpf_dynptr_slice", Kind: ebpf.ExternKfunc, Weak: true},
+	{Name: "bpf_dynptr_slice_rdwr", Kind: ebpf.ExternKfunc, Weak: true},
+	{Name: "bpf_dynptr_adjust", Kind: ebpf.ExternKfunc, Weak: true},
+	{Name: "bpf_dynptr_is_null", Kind: ebpf.ExternKfunc, Weak: true},
+	{Name: "bpf_dynptr_is_rdonly", Kind: ebpf.ExternKfunc, Weak: true},
+	{Name: "bpf_dynptr_size", Kind: ebpf.ExternKfunc, Weak: true},
+	{Name: "bpf_dynptr_clone", Kind: ebpf.ExternKfunc, Weak: true},
+	{Name: "bpf_dynptr_memset", Kind: ebpf.ExternKfunc, Weak: true},
+	{Name: "bpf_dynptr_copy", Kind: ebpf.ExternKfunc, Weak: true},
+	{Name: "bpf_probe_read_kernel_dynptr", Kind: ebpf.ExternKfunc, Weak: true},
 }
 
 // Indexes into testExterns.
@@ -31,6 +45,19 @@ const (
 	kCopyFromUserStr
 	kRdonlyCast
 	kKsym
+	kDynFromSkb
+	kDynFromXdp
+	kDynFromSkbMeta
+	kDynSlice
+	kDynSliceRdwr
+	kDynAdjust
+	kDynIsNull
+	kDynIsRdonly
+	kDynSize
+	kDynClone
+	kDynMemset
+	kDynCopy
+	kProbeReadKernelDynptr
 )
 
 // hSkbLoadBytes is bpf_skb_load_bytes, which writes the memory its third
@@ -282,7 +309,7 @@ var kfuncCases = []walkCase{
 	{name: "extern out of range", gpl: true, prog: func(a *ebpf.Assembler) {
 		a.Emit(kcall(99))
 		exit0(a)
-	}, want: "kfunc call names extern 99 of 8", insn: 0, kind: KindStructure},
+	}, want: fmt.Sprintf("kfunc call names extern 99 of %d", len(testExterns)), insn: 0, kind: KindStructure},
 	{name: "call of a ksym", gpl: true, prog: func(a *ebpf.Assembler) {
 		a.Emit(kcall(kKsym))
 		exit0(a)

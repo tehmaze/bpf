@@ -22,6 +22,24 @@ var kfuncs = map[string]kfuncDef{
 	"bpf_copy_from_user_str": {6, 12, (*walker).copyFromUserStr},
 	"bpf_strnstr":            {6, 17, (*walker).strSearch},
 	"bpf_strncasestr":        {6, 19, (*walker).strSearch},
+
+	"bpf_dynptr_from_skb":      {6, 4, (*walker).dynptrFromSkb},
+	"bpf_dynptr_from_xdp":      {6, 4, (*walker).dynptrFromXdp},
+	"bpf_dynptr_from_skb_meta": {6, 18, (*walker).dynptrFromSkbMeta},
+	"bpf_dynptr_slice":         {6, 4, (*walker).dynptrSlice},
+	"bpf_dynptr_slice_rdwr":    {6, 4, (*walker).dynptrSliceRdwr},
+	"bpf_dynptr_adjust":        {6, 5, (*walker).dynptrAdjust},
+	"bpf_dynptr_is_null":       {6, 5, (*walker).dynptrQuery},
+	"bpf_dynptr_is_rdonly":     {6, 5, (*walker).dynptrQuery},
+	"bpf_dynptr_size":          {6, 5, (*walker).dynptrQuery},
+	"bpf_dynptr_clone":         {6, 5, (*walker).dynptrClone},
+	"bpf_dynptr_memset":        {6, 18, (*walker).dynptrMemset},
+	"bpf_dynptr_copy":          {6, 18, (*walker).dynptrCopy},
+
+	"bpf_probe_read_user_dynptr":       {6, 18, (*walker).dynptrProbeRead},
+	"bpf_probe_read_kernel_dynptr":     {6, 18, (*walker).dynptrProbeRead},
+	"bpf_probe_read_user_str_dynptr":   {6, 18, (*walker).dynptrProbeRead},
+	"bpf_probe_read_kernel_str_dynptr": {6, 18, (*walker).dynptrProbeRead},
 }
 
 // kfuncName returns the name of the kfunc that the call in names: the

@@ -51,6 +51,14 @@ type regState struct {
 	// ReadOnly marks a PtrToMem the program may only read.
 	ReadOnly bool
 
+	// Dyn is the ID of the dynptr that a slice of its memory came from. The
+	// slice stops being usable when that dynptr is destroyed. Zero is none.
+	Dyn uint32
+
+	// DynPkt marks a slice of a dynptr over packet data, which every call
+	// that changes the packet invalidates, as it does packet pointers.
+	DynPkt bool
+
 	// Alloc marks a PtrToMem(OrNull) that bpf_ringbuf_reserve returned,
 	// the memory that bpf_ringbuf_submit and bpf_ringbuf_discard take
 	// back. A slice of a dynptr is memory too, but not this kind.
@@ -352,6 +360,15 @@ func (s *verifierState) dropRef(id uint32) {
 // leaves nothing readable.
 func (s *verifierState) release(id uint32, privileged bool) {
 	s.dropRef(id)
+	// The dynptrs that hold the reference end with it: the original and
+	// its clones.
+	for _, f := range s.Frames {
+		for slot, o := range f.Stack.objs {
+			if o.Dyn != 0 && o.Ref == id {
+				f.Stack.clearSlot(slot)
+			}
+		}
+	}
 	s.eachReg(func(r *regState) bool {
 		if r.Ref != id || !r.isPtr() {
 			return false
@@ -465,6 +482,13 @@ func sameMap(a, b *MapSpec) bool {
 		a.ValueSize == b.ValueSize && a.MaxEntries == b.MaxEntries && a.Flags == b.Flags
 }
 
+// sliceCovers reports whether the dynptr that cur's slice came from relates to
+// it as old's does: a slice that a later event may invalidate is not covered
+// by one that survives it.
+func sliceCovers(old, cur *regState, ids map[uint32]uint32) bool {
+	return (old.Dyn == 0) == (cur.Dyn == 0) && old.DynPkt == cur.DynPkt && idCovers(old.Dyn, cur.Dyn, ids)
+}
+
 // regCovers reports whether everything cur may hold is explored from old.
 func regCovers(old, cur *regState, ids map[uint32]uint32) bool {
 	if old.Type == NotInit {
@@ -502,9 +526,11 @@ func regCovers(old, cur *regState, ids map[uint32]uint32) bool {
 	case PtrToPacket, PtrToPacketMeta:
 		return cur.Range >= old.Range && idCovers(old.ID, cur.ID, ids)
 	case PtrToMem:
-		return old.MemSize == cur.MemSize && old.ReadOnly == cur.ReadOnly && old.Alloc == cur.Alloc
+		return old.MemSize == cur.MemSize && old.ReadOnly == cur.ReadOnly && old.Alloc == cur.Alloc &&
+			sliceCovers(old, cur, ids)
 	case PtrToMemOrNull:
-		return old.MemSize == cur.MemSize && old.Alloc == cur.Alloc && idCovers(old.ID, cur.ID, ids)
+		return old.MemSize == cur.MemSize && old.Alloc == cur.Alloc && idCovers(old.ID, cur.ID, ids) &&
+			old.ReadOnly == cur.ReadOnly && sliceCovers(old, cur, ids)
 	case PtrToBTFID:
 		return old.BTFID == cur.BTFID && old.BTFKernel == cur.BTFKernel && old.BTFWalked == cur.BTFWalked
 	case PtrToBTFIDOrNull:

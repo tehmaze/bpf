@@ -421,10 +421,15 @@ func (w *walker) stackAccess(st *verifierState, regno int, r *regState, insnOff,
 			return regState{}, errf(KindMemAccess, "invalid variable-offset %s stack R%d var_off=%s off=%d size=%d", verb, regno, r.Var.Var, r.Off, size)
 		}
 		w.noteDepth(fs, -int(lo))
-		return w.stackVar(fs, regno, int(lo), int(hi), size, write, val, signed)
+		return w.stackVar(st, fs, regno, int(lo), int(hi), size, write, val, signed)
 	}
 	if write {
 		w.noteDepth(fs, -int(lo))
+		if fs.Stack.holdsObj(int(lo), int(lo)+size) {
+			if err := w.storeOver(st, fs, int(lo), size); err != nil {
+				return regState{}, err
+			}
+		}
 		return regState{}, fs.Stack.write(regno, int(lo), size, val, zero)
 	}
 	if w.c.allowUninitStack() {
@@ -480,9 +485,12 @@ func (s *stackState) markMisc(off, size int) {
 
 // stackVar is a stack access at a variable offset: the bytes at lo to
 // hi+size may be touched.
-func (w *walker) stackVar(fs *funcState, regno, lo, hi, size int, write bool, val regState, signed bool) (regState, error) {
+func (w *walker) stackVar(st *verifierState, fs *funcState, regno, lo, hi, size int, write bool, val regState, signed bool) (regState, error) {
 	s := &fs.Stack
 	if s.holdsObj(lo, hi+size) {
+		if write {
+			return regState{}, w.varStoreOver(st, fs, lo, hi+size)
+		}
 		return regState{}, notImpl("variable-offset access that may touch an iterator or a dynptr")
 	}
 	if write {

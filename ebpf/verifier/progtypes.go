@@ -55,6 +55,15 @@ var supportedTypes = map[progs.Type]bool{
 	// [WithKernelBTF] describes. Without that BTF they are not judged.
 	progs.TypeTracing: true,
 	progs.TypeLSM:     true,
+
+	// The socket program types. They read their contexts through the
+	// layouts of package ctx and call only the helpers that socktypes.go
+	// lists; anything else in them is not judged.
+	progs.TypeSKSKB:       true,
+	progs.TypeSKMsg:       true,
+	progs.TypeSKReuseport: true,
+	progs.TypeSKLookup:    true,
+	progs.TypeSockOps:     true,
 }
 
 // Supported reports whether Verify judges programs of type t. For other

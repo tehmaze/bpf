@@ -106,6 +106,10 @@ var builtinDefs = []helperDef{
 	{"loop", []ebpf.ArgKind{aAny, aFunc, aAny, aAny}, ebpf.RetInteger, false},
 	{"snprintf", []ebpf.ArgKind{aMemZ, aSizeZ, aStr, aMemZ, aSizeZ}, ebpf.RetInteger, true},
 	{"strncmp", []ebpf.ArgKind{aMem, aSize, aStr}, ebpf.RetInteger, false},
+	{"sock_map_update", []ebpf.ArgKind{aCtx, aMap, aKey, aAny}, ebpf.RetInteger, false},
+	{"sock_hash_update", []ebpf.ArgKind{aCtx, aMap, aKey, aAny}, ebpf.RetInteger, false},
+	{"sk_select_reuseport", []ebpf.ArgKind{aCtx, aMap, aKey, aAny}, ebpf.RetInteger, false},
+	{"getsockopt", []ebpf.ArgKind{aCtx, aAny, aAny, aUninit, aSize}, ebpf.RetInteger, false},
 }
 
 // changesPacket names the helpers that may move or rewrite packet data,

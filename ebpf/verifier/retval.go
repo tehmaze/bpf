@@ -32,6 +32,11 @@ type retRange struct {
 	// sub32 compares the bounds of the low 32 bits, as Linux 6.18 does
 	// for the int that an LSM hook returns.
 	sub32 bool
+
+	// soft leaves a value outside the range unjudged instead of
+	// rejecting it: the oracle shows that the kernel takes the range, not
+	// that it refuses the rest.
+	soft bool
 }
 
 // retvalRange returns the range the kernel enforces on the R0 of the main
@@ -40,6 +45,8 @@ func retvalRange(p *Program, c *config) (retRange, bool) {
 	v := c.features.Kernel()
 	atLeast := func(k bpf.KernelVersion) bool { return v.IsZero() || v.AtLeast(k) }
 	switch p.Type {
+	case progs.TypeSockOps:
+		return retRange{lo: 0, hi: 1, soft: true}, true
 	case progs.TypeCgroupSKB:
 		if p.AttachType == progs.AttachCgroupInetEgress && atLeast(egressRangeSince) {
 			return retRange{lo: 0, hi: 3}, true
@@ -98,6 +105,9 @@ func (w *walker) checkReturn(ret *regState) error {
 	}
 	if within {
 		return nil
+	}
+	if r.soft {
+		return notImpl("a return value outside [%d, %d] from a %v program", r.lo, r.hi, w.p.Type)
 	}
 	if _, isConst := s.IsConst(); !isConst && s.SMin == -1<<63 && s.SMax == 1<<63-1 {
 		return errf(KindReturn, "At program exit the register R0 has unknown scalar value should have been in [%d, %d]", r.lo, r.hi)

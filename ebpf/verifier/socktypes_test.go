@@ -1,0 +1,485 @@
+package verifier
+
+import (
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/ctx"
+	"github.com/tehmaze/bpf/ebpf/maps"
+	"github.com/tehmaze/bpf/ebpf/progs"
+)
+
+// Helper IDs of the socket program types.
+const (
+	hGetsockopt        = 57
+	hSetsockopt        = 49
+	hSockMapUpdate     = 53
+	hSockHashUpdate    = 70
+	hSkSelectReuseport = 82
+	hSkRelease         = 86
+	hMapDeleteSock     = 3
+)
+
+// socketMaps are the maps of the socket cases: a socket map, a socket hash,
+// a reuseport socket array, an array with a 4-byte value and a hash.
+const (
+	mSockMap = iota
+	mSockHash
+	mReuseport
+	mArray
+	mHash
+)
+
+func socketMaps() []MapSpec {
+	return []MapSpec{
+		{Name: "sockmap", Type: maps.TypeSockMap, KeySize: 4, ValueSize: 4, MaxEntries: 1},
+		{Name: "sockhash", Type: maps.TypeSockHash, KeySize: 4, ValueSize: 4, MaxEntries: 1},
+		{Name: "reuseport", Type: maps.TypeReusePortSockArray, KeySize: 4, ValueSize: 8, MaxEntries: 1},
+		{Name: "array", Type: maps.TypeArray, KeySize: 4, ValueSize: 4, MaxEntries: 1},
+		{Name: "hash", Type: maps.TypeHash, KeySize: 4, ValueSize: 4, MaxEntries: 1},
+	}
+}
+
+// socketCase is a program of a socket program type, the kernel it is judged
+// for and the verdict wanted: empty for an accepted program, "not
+// implemented" for one that is not judged, else a part of the message.
+type socketCase struct {
+	name   string
+	typ    progs.Type
+	attach progs.AttachType
+	kernel string
+	insns  []ebpf.Instruction
+	want   string
+}
+
+func runSocketCases(t *testing.T, cases []socketCase) {
+	t.Helper()
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p := &Program{Instructions: tc.insns, Type: tc.typ, AttachType: tc.attach, Maps: socketMaps(), GPL: true}
+			var opts []Option
+			if tc.kernel != "" {
+				opts = append(opts, WithKernel(kernelOf(t, tc.kernel)))
+			}
+			_, err := Verify(p, opts...)
+			switch {
+			case tc.want == "":
+				if err != nil {
+					t.Fatalf("rejected: %v", err)
+				}
+			case err == nil:
+				t.Fatalf("accepted, want %q", tc.want)
+			case tc.want == "not implemented":
+				if !errors.Is(err, ErrNotImplemented) {
+					t.Fatalf("got %v, want ErrNotImplemented", err)
+				}
+			case errors.Is(err, ErrNotImplemented):
+				t.Fatalf("not judged (%v), want %q", err, tc.want)
+			case !strings.Contains(err.Error(), tc.want):
+				t.Fatalf("got %q, want it to contain %q", err, tc.want)
+			}
+		})
+	}
+}
+
+// ldx loads size bytes at off of the context into r2 and returns.
+func ldx(size int, off int16) []ebpf.Instruction {
+	load := map[int]func(ebpf.Register, ebpf.Register, int16) ebpf.Instruction{
+		1: ebpf.LdxB, 2: ebpf.LdxH, 4: ebpf.LdxW, 8: ebpf.LdxDW,
+	}[size]
+	return []ebpf.Instruction{load(r2, r1, off), ebpf.Mov64Imm(r0, 0), ebpf.Exit()}
+}
+
+// stx stores r2 at off of the context.
+func stx(off int16) []ebpf.Instruction {
+	return []ebpf.Instruction{ebpf.Mov64Imm(r2, 0), ebpf.StxW(r1, r2, off), ebpf.Mov64Imm(r0, 0), ebpf.Exit()}
+}
+
+// concat joins instruction lists.
+func concat(parts ...[]ebpf.Instruction) []ebpf.Instruction {
+	var out []ebpf.Instruction
+	for _, p := range parts {
+		out = append(out, p...)
+	}
+	return out
+}
+
+// key stores the key 0 on the stack at fp-4 and points r2 to it.
+func key() []ebpf.Instruction {
+	return []ebpf.Instruction{ebpf.StW(r10, -4, 0), ebpf.Mov64Reg(r2, r10), ebpf.Add64Imm(r2, -4)}
+}
+
+// mapCall calls helper id with the map m in r1 and the key at fp-4 in r2; r3
+// and r4 are 0, or r6 for r3 when withSock is set.
+func mapCall(id int32, m int32, withSock bool) []ebpf.Instruction {
+	out := append(key(), ebpf.LdMapFD(r1, m))
+	if withSock {
+		out = append(out, ebpf.Mov64Reg(r3, r6))
+	} else {
+		out = append(out, ebpf.Mov64Imm(r3, 0))
+	}
+	return append(out, ebpf.Mov64Imm(r4, 0), ebpf.CallImm(id))
+}
+
+// ctrl returns r0 = 0 and exit.
+func ctrl() []ebpf.Instruction { return []ebpf.Instruction{ebpf.Mov64Imm(r0, 0), ebpf.Exit()} }
+
+// sockFromCtx loads the socket pointer at off of the context into r6 and,
+// when null is set, leaves the program when it is NULL.
+func sockFromCtx(off int16, null bool) []ebpf.Instruction {
+	out := []ebpf.Instruction{ebpf.LdxDW(r6, r1, off)}
+	if null {
+		out = append(out, ebpf.JneImm(r6, 0, 2), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}
+	return out
+}
+
+func TestSockSKSKB(t *testing.T) {
+	sk := progs.TypeSKSKB
+	// packetRead bounds-checks one byte at data and reads it.
+	packetRead := []ebpf.Instruction{
+		ebpf.LdxW(r2, r1, 76), ebpf.LdxW(r3, r1, 80), ebpf.Mov64Reg(r4, r2), ebpf.Add64Imm(r4, 1),
+		ebpf.JgtReg(r4, r3, 1), ebpf.LdxB(r5, r2, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit(),
+	}
+	packetWrite := []ebpf.Instruction{
+		ebpf.LdxW(r2, r1, 76), ebpf.LdxW(r3, r1, 80), ebpf.Mov64Reg(r4, r2), ebpf.Add64Imm(r4, 1),
+		ebpf.JgtReg(r4, r3, 1), ebpf.StB(r2, 0, 7), ebpf.Mov64Imm(r0, 0), ebpf.Exit(),
+	}
+	// lookupRelease is the field_bpf_sk_release selftest: a lookup in a
+	// socket map, a read of the socket and its release.
+	lookupRelease := func(m int32) []ebpf.Instruction {
+		return concat(key(), []ebpf.Instruction{
+			ebpf.LdMapFD(r1, m), ebpf.CallImm(hMapLookup), ebpf.JneImm(r0, 0, 1), ebpf.Exit(),
+			ebpf.Mov64Reg(r1, r0), ebpf.LdxW(r0, r0, 8), ebpf.CallImm(hSkRelease), ebpf.Exit(),
+		})
+	}
+	lookupLeak := concat(key(), []ebpf.Instruction{
+		ebpf.LdMapFD(r1, mSockMap), ebpf.CallImm(hMapLookup), ebpf.Mov64Imm(r0, 0), ebpf.Exit(),
+	})
+	runSocketCases(t, []socketCase{
+		{name: "sk_skb reads the ip6 selftest words", typ: sk, insns: concat([]ebpf.Instruction{
+			ebpf.LdxW(r0, r1, 28), ebpf.LdxW(r0, r1, 32), ebpf.LdxW(r0, r1, 36), ebpf.LdxW(r0, r1, 40),
+			ebpf.LdxW(r0, r1, 44), ebpf.LdxW(r0, r1, 48), ebpf.LdxW(r0, r1, 52), ebpf.LdxW(r0, r1, 56), ebpf.Exit()})},
+		{name: "sk_skb reads len and hash", typ: sk, insns: concat([]ebpf.Instruction{ebpf.LdxW(r2, r1, 0), ebpf.LdxW(r2, r1, 68)}, ctrl())},
+		{name: "sk_skb stores cb", typ: sk, insns: stx(48), want: "invalid bpf_context access off=48 size=4"},
+		{name: "sk_skb reads the family", typ: sk, insns: ldx(4, 88), want: "invalid bpf_context access off=88 size=4"},
+		{name: "sk_skb reads tc_classid", typ: sk, insns: ldx(4, 72), want: "invalid bpf_context access off=72 size=4"},
+		{name: "sk_skb reads data_meta", typ: sk, insns: ldx(4, 140), want: "invalid bpf_context access off=140 size=4"},
+		{name: "sk_skb narrow load", typ: sk, insns: ldx(2, 28), want: "invalid bpf_context access off=28 size=2"},
+		{name: "sk_skb stream parser", typ: sk, attach: progs.AttachSKSKBStreamParser, insns: ldx(4, 0)},
+		{name: "sk_skb reads the packet", typ: sk, insns: packetRead},
+		{name: "sk_skb packet read without a bounds check", typ: sk, insns: concat([]ebpf.Instruction{
+			ebpf.LdxW(r2, r1, 76), ebpf.LdxB(r3, r2, 0)}, ctrl()), want: "invalid access to packet"},
+		{name: "sk_skb writes the packet", typ: sk, insns: packetWrite, want: "not implemented"},
+		{name: "sk_skb calls an unmodelled helper", typ: sk, insns: concat([]ebpf.Instruction{ebpf.CallImm(hSkbLoadBytes)}, ctrl()),
+			want: "not implemented"},
+		{name: "sk_skb calls a helper the kernel lacks", typ: sk, kernel: "6.1", insns: concat([]ebpf.Instruction{ebpf.CallImm(hProbeRead)}, ctrl()),
+			want: "program of this type cannot use helper"},
+		{name: "sk_skb calls the clock", typ: sk, insns: concat([]ebpf.Instruction{ebpf.CallImm(hKtime)}, ctrl())},
+		{name: "sk_skb socket map lookup on 5.4", typ: sk, kernel: "5.4", insns: lookupRelease(mSockMap), want: "cannot pass map_type"},
+		{name: "sk_skb socket map lookup on 5.10", typ: sk, kernel: "5.10", insns: lookupRelease(mSockMap)},
+		{name: "sk_skb socket hash lookup on 7.3", typ: sk, kernel: "7.3", insns: lookupRelease(mSockHash)},
+		{name: "sk_skb socket map lookup leaks the reference", typ: sk, kernel: "6.1", insns: lookupLeak, want: "Unreleased reference"},
+		{name: "sk_skb socket map update", typ: sk, kernel: "6.1", insns: concat([]ebpf.Instruction{ebpf.Mov64Reg(r6, r1)},
+			mapCall(hMapUpdate, mSockMap, true), ctrl()), want: "not implemented"},
+		{name: "sk_skb socket map delete", typ: sk, kernel: "6.1", insns: concat(mapCall(hMapDeleteSock, mSockMap, false), ctrl()),
+			want: "not implemented"},
+	})
+}
+
+func TestSockSKMsg(t *testing.T) {
+	msg := progs.TypeSKMsg
+	packetRead := []ebpf.Instruction{
+		ebpf.LdxDW(r2, r1, 0), ebpf.LdxDW(r3, r1, 8), ebpf.Mov64Reg(r4, r2), ebpf.Add64Imm(r4, 8),
+		ebpf.JgtReg(r4, r3, 1), ebpf.LdxB(r5, r2, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit(),
+	}
+	packetWrite := []ebpf.Instruction{
+		ebpf.LdxDW(r2, r1, 0), ebpf.LdxDW(r3, r1, 8), ebpf.Mov64Reg(r4, r2), ebpf.Add64Imm(r4, 8),
+		ebpf.JgtReg(r4, r3, 1), ebpf.StxB(r2, r2, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit(),
+	}
+	// A scalar that the program returns as it loaded it: the kernel does
+	// not range-check the verdict of an sk_msg program.
+	retLoaded := func(off int16) []ebpf.Instruction {
+		return []ebpf.Instruction{ebpf.LdxW(r0, r1, off), ebpf.Exit()}
+	}
+	runSocketCases(t, []socketCase{
+		{name: "sk_msg family", typ: msg, insns: retLoaded(16)},
+		{name: "sk_msg remote_ip4", typ: msg, insns: retLoaded(20)},
+		{name: "sk_msg local_ip4", typ: msg, insns: retLoaded(24)},
+		{name: "sk_msg remote_ip6", typ: msg, insns: retLoaded(40)},
+		{name: "sk_msg local_ip6", typ: msg, insns: retLoaded(56)},
+		{name: "sk_msg remote_port", typ: msg, insns: retLoaded(60)},
+		{name: "sk_msg local_port", typ: msg, insns: retLoaded(64)},
+		{name: "sk_msg size", typ: msg, kernel: "5.4", insns: retLoaded(68)},
+		{name: "sk_msg size on 4.19", typ: msg, kernel: "4.19", insns: retLoaded(68), want: "invalid bpf_context access off=68 size=4"},
+		{name: "sk_msg size as a double word", typ: msg, insns: concat([]ebpf.Instruction{ebpf.LdxDW(r2, r1, 68)}, ctrl()),
+			want: "invalid bpf_context access off=68 size=8"},
+		{name: "sk_msg past the end", typ: msg, insns: concat([]ebpf.Instruction{ebpf.LdxW(r2, r1, 72)}, ctrl()),
+			want: "invalid bpf_context access off=72 size=4"},
+		{name: "sk_msg unaligned", typ: msg, insns: concat([]ebpf.Instruction{ebpf.LdxW(r2, r1, 17)}, ctrl()),
+			want: "invalid bpf_context access off=17 size=4"},
+		{name: "sk_msg store", typ: msg, insns: stx(16), want: "invalid bpf_context access off=16 size=4"},
+		{name: "sk_msg hook", typ: msg, attach: progs.AttachSKMsgVerdict, insns: retLoaded(16)},
+		{name: "sk_msg reads the message", typ: msg, insns: packetRead},
+		{name: "sk_msg writes the message", typ: msg, insns: packetWrite},
+		{name: "sk_msg reads the message without a bounds check", typ: msg, insns: concat([]ebpf.Instruction{
+			ebpf.LdxDW(r2, r1, 0), ebpf.LdxB(r3, r2, 0)}, ctrl()), want: "invalid access to packet"},
+		{name: "sk_msg unmodelled helper", typ: msg, insns: concat([]ebpf.Instruction{ebpf.CallImm(hSkbLoadBytes)}, ctrl()),
+			want: "program of this type cannot use helper"},
+		{name: "sk_msg socket map lookup", typ: msg, kernel: "6.1", insns: concat(key(), []ebpf.Instruction{
+			ebpf.LdMapFD(r1, mSockMap), ebpf.CallImm(hMapLookup)}, ctrl()), want: "not implemented"},
+		{name: "sk_msg array lookup", typ: msg, kernel: "6.1", insns: concat(key(), []ebpf.Instruction{
+			ebpf.LdMapFD(r1, mArray), ebpf.CallImm(hMapLookup)}, ctrl())},
+	})
+}
+
+func TestSockSKReuseport(t *testing.T) {
+	rp := progs.TypeSKReuseport
+	sel := progs.AttachSKReuseportSelect
+	selectKey := func(m int32) []ebpf.Instruction {
+		return concat(key(), []ebpf.Instruction{ebpf.Mov64Reg(r6, r1), ebpf.Mov64Reg(r1, r6), ebpf.LdMapFD(r2, m),
+			ebpf.Mov64Reg(r3, r10), ebpf.Add64Imm(r3, -4), ebpf.Mov64Imm(r4, 0), ebpf.CallImm(hSkSelectReuseport), ebpf.Exit()})
+	}
+	updateSock := func(id int32, m int32) []ebpf.Instruction {
+		return concat(sockFromCtx(40, false), key(), []ebpf.Instruction{ebpf.LdMapFD(r1, m), ebpf.Mov64Reg(r3, r6),
+			ebpf.Mov64Imm(r4, 0), ebpf.CallImm(id)}, ctrl())
+	}
+	runSocketCases(t, []socketCase{
+		{name: "reuseport len", typ: rp, insns: ldx(4, 16)},
+		{name: "reuseport hash", typ: rp, insns: ldx(4, 32)},
+		{name: "reuseport padding", typ: rp, insns: ldx(4, 36), want: "invalid bpf_context access off=36 size=4"},
+		{name: "reuseport store", typ: rp, insns: stx(16), want: "invalid bpf_context access off=16 size=4"},
+		{name: "reuseport sk on 5.15", typ: rp, attach: sel, kernel: "5.15", insns: ldx(8, 40)},
+		{name: "reuseport sk on 5.10", typ: rp, attach: sel, kernel: "5.10", insns: ldx(8, 40),
+			want: "invalid bpf_context access off=40 size=8"},
+		{name: "reuseport sk, narrow", typ: rp, attach: sel, kernel: "6.1", insns: ldx(4, 40),
+			want: "invalid bpf_context access off=40 size=4"},
+		{name: "reuseport reads the socket without a NULL check", typ: rp, attach: sel, kernel: "6.1",
+			insns: concat(sockFromCtx(40, false), []ebpf.Instruction{ebpf.LdxW(r2, r6, 4)}, ctrl())},
+		{name: "reuseport writes the socket", typ: rp, attach: sel, kernel: "6.1",
+			insns: concat(sockFromCtx(40, false), []ebpf.Instruction{ebpf.StW(r6, 4, 1)}, ctrl()), want: "invalid sock access off=4 size=4"},
+		{name: "reuseport has no sk_release", typ: rp, attach: sel, kernel: "6.1",
+			insns: concat(sockFromCtx(40, false), []ebpf.Instruction{ebpf.Mov64Reg(r1, r6), ebpf.CallImm(hSkRelease)}, ctrl()),
+			want:  "program of this type cannot use helper"},
+		{name: "reuseport load-acquire from the socket", typ: rp, attach: sel, kernel: "7.3",
+			insns: concat(sockFromCtx(40, false), []ebpf.Instruction{ebpf.AtomicLoadAcq8(r0, r6, 4), ebpf.Exit()}),
+			want:  "invalid mem access 'sock'"},
+		{name: "reuseport store-release to the socket", typ: rp, attach: sel, kernel: "7.3",
+			insns: concat(sockFromCtx(40, false), []ebpf.Instruction{ebpf.Mov64Imm(r0, 0), ebpf.AtomicStoreRel8(r6, r0, 0), ebpf.Exit()}),
+			want:  "invalid mem access 'sock'"},
+		{name: "reuseport reads the packet", typ: rp, insns: []ebpf.Instruction{
+			ebpf.LdxDW(r2, r1, 0), ebpf.LdxDW(r3, r1, 8), ebpf.Mov64Reg(r4, r2), ebpf.Add64Imm(r4, 1),
+			ebpf.JgtReg(r4, r3, 1), ebpf.LdxB(r5, r2, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit()}},
+		{name: "reuseport writes the packet", typ: rp, insns: []ebpf.Instruction{
+			ebpf.LdxDW(r2, r1, 0), ebpf.LdxDW(r3, r1, 8), ebpf.Mov64Reg(r4, r2), ebpf.Add64Imm(r4, 1),
+			ebpf.JgtReg(r4, r3, 1), ebpf.StB(r2, 0, 1), ebpf.Mov64Imm(r0, 0), ebpf.Exit()}, want: "cannot write into packet"},
+		{name: "select from a reuseport array", typ: rp, attach: sel, kernel: "4.19", insns: selectKey(mReuseport)},
+		{name: "select from a socket map on 5.4", typ: rp, attach: sel, kernel: "5.4", insns: selectKey(mSockMap),
+			want: "cannot pass map_type"},
+		{name: "select from a socket map on 5.10", typ: rp, attach: sel, kernel: "5.10", insns: selectKey(mSockMap)},
+		{name: "select from a socket hash on 5.4", typ: rp, attach: sel, kernel: "5.4", insns: selectKey(mSockHash),
+			want: "cannot pass map_type"},
+		{name: "select from a socket hash on 7.3", typ: rp, attach: sel, kernel: "7.3", insns: selectKey(mSockHash)},
+		{name: "select from a hash", typ: rp, attach: sel, kernel: "6.1", insns: selectKey(mHash), want: "not implemented"},
+		{name: "reuseport updates a socket map on 5.15", typ: rp, attach: sel, kernel: "5.15", insns: updateSock(hMapUpdate, mSockMap)},
+		{name: "reuseport updates a socket hash on 7.3", typ: rp, attach: sel, kernel: "7.3", insns: updateSock(hMapUpdate, mSockHash)},
+		{name: "reuseport deletes from a socket map", typ: rp, attach: sel, kernel: "7.3", insns: concat(mapCall(hMapDeleteSock, mSockMap, false), ctrl())},
+		{name: "reuseport looks up a socket map", typ: rp, attach: sel, kernel: "6.1",
+			insns: concat(key(), []ebpf.Instruction{ebpf.LdMapFD(r1, mSockMap), ebpf.CallImm(hMapLookup)}, ctrl()), want: "not implemented"},
+		{name: "reuseport calls the dedicated update", typ: rp, attach: sel, kernel: "6.1",
+			insns: concat([]ebpf.Instruction{ebpf.CallImm(hSockMapUpdate)}, ctrl()), want: "program of this type cannot use helper"},
+		{name: "select_reuseport in sk_skb", typ: progs.TypeSKSKB, kernel: "6.1",
+			insns: concat([]ebpf.Instruction{ebpf.CallImm(hSkSelectReuseport)}, ctrl()), want: "program of this type cannot use helper"},
+	})
+}
+
+func TestSockSKLookup(t *testing.T) {
+	lk := progs.TypeSKLookup
+	at := progs.AttachSKLookup
+	updateSock := func(id int32, m int32, null bool) []ebpf.Instruction {
+		return concat(sockFromCtx(0, null), key(), []ebpf.Instruction{ebpf.LdMapFD(r1, m), ebpf.Mov64Reg(r3, r6),
+			ebpf.Mov64Imm(r4, 0), ebpf.CallImm(id)}, ctrl())
+	}
+	runSocketCases(t, []socketCase{
+		{name: "sk_lookup without its hook", typ: lk, insns: ldx(8, 0), want: "not implemented"},
+		{name: "sk_lookup sk", typ: lk, attach: at, insns: ldx(8, 0)},
+		{name: "sk_lookup padding half", typ: lk, attach: at, kernel: "5.10", insns: ldx(2, 38)},
+		{name: "sk_lookup remote_port", typ: lk, attach: at, insns: ldx(4, 36)},
+		{name: "sk_lookup local_port", typ: lk, attach: at, insns: ldx(4, 60)},
+		{name: "sk_lookup past the end", typ: lk, attach: at, insns: ldx(4, 64), want: "invalid bpf_context access off=64 size=4"},
+		{name: "sk_lookup store", typ: lk, attach: at, insns: stx(8), want: "invalid bpf_context access off=8 size=4"},
+		{name: "sk_lookup sk narrow", typ: lk, attach: at, insns: ldx(4, 0), want: "invalid bpf_context access off=0 size=4"},
+		{name: "sk_lookup reads sk without a NULL check", typ: lk, attach: at, kernel: "6.1",
+			insns: concat(sockFromCtx(0, false), []ebpf.Instruction{ebpf.LdxW(r2, r6, 4)}, ctrl()), want: "sock_or_null"},
+		{name: "sk_lookup reads sk after a NULL check", typ: lk, attach: at, kernel: "6.1",
+			insns: concat(sockFromCtx(0, true), []ebpf.Instruction{ebpf.LdxW(r2, r6, 4)}, ctrl())},
+		{name: "sk_lookup updates a socket map on 5.10", typ: lk, attach: at, kernel: "5.10", insns: updateSock(hMapUpdate, mSockMap, true)},
+		{name: "sk_lookup updates a socket hash on 6.1", typ: lk, attach: at, kernel: "6.1", insns: updateSock(hMapUpdate, mSockHash, true)},
+		{name: "sk_lookup updates a socket map on 7.3", typ: lk, attach: at, kernel: "7.3", insns: updateSock(hMapUpdate, mSockMap, true)},
+		{name: "sk_lookup updates with a socket that may be NULL", typ: lk, attach: at, kernel: "6.1",
+			insns: updateSock(hMapUpdate, mSockMap, false), want: "sock_or_null"},
+		{name: "sk_lookup deletes from a socket map on 7.3", typ: lk, attach: at, kernel: "7.3",
+			insns: concat(mapCall(hMapDeleteSock, mSockMap, false), ctrl())},
+		{name: "sk_lookup releases the context's socket", typ: lk, attach: at, kernel: "6.1",
+			insns: concat(sockFromCtx(0, true), []ebpf.Instruction{ebpf.Mov64Reg(r1, r6), ebpf.CallImm(hSkRelease)}, ctrl()),
+			want:  "must be referenced"},
+		{name: "sk_lookup returns 2", typ: lk, attach: at, insns: []ebpf.Instruction{ebpf.Mov64Imm(r0, 2), ebpf.Exit()},
+			want: "At program exit the register R0"},
+		{name: "sk_lookup looks up a socket map", typ: lk, attach: at, kernel: "6.1",
+			insns: concat(key(), []ebpf.Instruction{ebpf.LdMapFD(r1, mSockMap), ebpf.CallImm(hMapLookup)}, ctrl()), want: "not implemented"},
+	})
+}
+
+func TestSockSockOps(t *testing.T) {
+	so := progs.TypeSockOps
+	at := progs.AttachCgroupSockOps
+	retCtx := func(off int16, size int) []ebpf.Instruction {
+		return concat(ldx(size, off)[:1], []ebpf.Instruction{ebpf.Mov64Imm(r0, 1), ebpf.Exit()})
+	}
+	// unboundedGetsockopt is the variable_offset_stack_access_unbounded
+	// selftest: the buffer of bpf_getsockopt is at a variable offset
+	// that the program never bounded.
+	unboundedGetsockopt := []ebpf.Instruction{
+		ebpf.Mov64Imm(r2, 6), ebpf.Mov64Imm(r3, 0x1c), ebpf.Mov64Imm(r4, 0), ebpf.StxDW(r10, r4, -16),
+		ebpf.Mov64Imm(r4, 0), ebpf.StxDW(r10, r4, -8), ebpf.LdxDW(r4, r1, 168), ebpf.JsltImm(r4, 0, 4),
+		ebpf.Sub64Imm(r4, 16), ebpf.Add64Reg(r4, r10), ebpf.Mov64Imm(r5, 8), ebpf.CallImm(hGetsockopt),
+		ebpf.Mov64Imm(r0, 0), ebpf.Exit(),
+	}
+	boundedGetsockopt := []ebpf.Instruction{
+		ebpf.Mov64Imm(r2, 6), ebpf.Mov64Imm(r3, 1), ebpf.Mov64Reg(r4, r10), ebpf.Add64Imm(r4, -8), ebpf.Mov64Imm(r5, 8),
+		ebpf.CallImm(hGetsockopt), ebpf.Mov64Imm(r0, 0), ebpf.Exit(),
+	}
+	dedicated := func(id int32, m int32) []ebpf.Instruction {
+		return concat([]ebpf.Instruction{ebpf.Mov64Reg(r6, r1)}, key(), []ebpf.Instruction{ebpf.Mov64Reg(r1, r6),
+			ebpf.LdMapFD(r2, m), ebpf.Mov64Reg(r3, r10), ebpf.Add64Imm(r3, -4), ebpf.Mov64Imm(r4, 0), ebpf.CallImm(id)}, ctrl())
+	}
+	updateSk := func(id int32, m int32) []ebpf.Instruction {
+		return concat(sockFromCtx(184, true), key(), []ebpf.Instruction{ebpf.LdMapFD(r1, m), ebpf.Mov64Reg(r3, r6),
+			ebpf.Mov64Imm(r4, 0), ebpf.CallImm(id)}, []ebpf.Instruction{ebpf.Mov64Imm(r0, 1), ebpf.Exit()})
+	}
+	runSocketCases(t, []socketCase{
+		{name: "sock_ops op", typ: so, insns: retCtx(0, 4)},
+		{name: "sock_ops hook", typ: so, attach: at, insns: retCtx(0, 4)},
+		{name: "sock_ops local_ip6", typ: so, insns: retCtx(60, 4)},
+		{name: "sock_ops bytes_received", typ: so, kernel: "4.19", insns: retCtx(168, 8)},
+		{name: "sock_ops bytes_received, narrow", typ: so, insns: retCtx(168, 4), want: "invalid bpf_context access off=168 size=4"},
+		{name: "sock_ops sk on 5.4", typ: so, kernel: "5.4", insns: retCtx(184, 8)},
+		{name: "sock_ops sk on 4.19", typ: so, kernel: "4.19", insns: retCtx(184, 8), want: "invalid bpf_context access off=184 size=8"},
+		{name: "invalid_narrow_loadbpf_sock_opssk", typ: so, insns: retCtx(188, 4), want: "invalid bpf_context access off=188 size=4"},
+		{name: "invalid_narrow_loadbpf_sock_opsskb_data", typ: so, insns: retCtx(196, 4), want: "invalid bpf_context access off=196 size=4"},
+		{name: "invalid_narrow_loadbpf_sock_opsskb_data_end", typ: so, insns: retCtx(204, 4), want: "invalid bpf_context access off=204 size=4"},
+		{name: "invalid_narrow_loadbpf_sock_opsskb_hwtstamp", typ: so, insns: retCtx(220, 4), want: "invalid bpf_context access off=220 size=4"},
+		{name: "sock_ops store", typ: so, insns: stx(4), want: "invalid bpf_context access off=4 size=4"},
+		{name: "sock_ops returns 1", typ: so, insns: []ebpf.Instruction{ebpf.Mov64Imm(r0, 1), ebpf.Exit()}},
+		{name: "sock_ops returns 2", typ: so, insns: []ebpf.Instruction{ebpf.Mov64Imm(r0, 2), ebpf.Exit()}, want: "not implemented"},
+		{name: "sock_ops returns an unknown value", typ: so, insns: []ebpf.Instruction{ebpf.LdxW(r0, r1, 0), ebpf.Exit()}, want: "not implemented"},
+		{name: "sock_ops updates a socket map with map_update_elem on 5.10", typ: so, attach: at, kernel: "5.10",
+			insns: updateSk(hMapUpdate, mSockMap), want: "cannot update sockmap in this context"},
+		{name: "sock_ops updates a socket hash with map_update_elem on 7.3", typ: so, attach: at, kernel: "7.3",
+			insns: updateSk(hMapUpdate, mSockHash), want: "cannot update sockmap in this context"},
+		{name: "sock_ops updates a socket map with map_update_elem on 5.4", typ: so, attach: at, kernel: "5.4",
+			insns: updateSk(hMapUpdate, mSockMap), want: "R3 type=sock"},
+		{name: "sock_ops deletes from a socket map", typ: so, attach: at, kernel: "5.4", insns: concat(mapCall(hMapDeleteSock, mSockMap, false), []ebpf.Instruction{ebpf.Mov64Imm(r0, 1), ebpf.Exit()})},
+		{name: "sock_ops deletes from a socket hash on 7.3", typ: so, attach: at, kernel: "7.3", insns: concat(mapCall(hMapDeleteSock, mSockHash, false), []ebpf.Instruction{ebpf.Mov64Imm(r0, 1), ebpf.Exit()})},
+		{name: "sock_ops looks up a socket map", typ: so, attach: at, kernel: "6.1",
+			insns: concat(key(), []ebpf.Instruction{ebpf.LdMapFD(r1, mSockMap), ebpf.CallImm(hMapLookup)}, ctrl()), want: "not implemented"},
+		{name: "sock_ops sock_map_update", typ: so, attach: at, kernel: "5.4", insns: dedicated(hSockMapUpdate, mSockMap)},
+		{name: "sock_ops sock_hash_update", typ: so, attach: at, kernel: "7.3", insns: dedicated(hSockHashUpdate, mSockHash)},
+		{name: "sock_ops sock_map_update with a socket hash", typ: so, attach: at, kernel: "6.1", insns: dedicated(hSockMapUpdate, mSockHash),
+			want: "not implemented"},
+		{name: "sock_ops sock_hash_update with a socket map", typ: so, attach: at, kernel: "6.1", insns: dedicated(hSockHashUpdate, mSockMap),
+			want: "not implemented"},
+		{name: "sock_ops sock_map_update with an array", typ: so, attach: at, kernel: "6.1", insns: dedicated(hSockMapUpdate, mArray),
+			want: "not implemented"},
+		{name: "sock_map_update in sk_msg", typ: progs.TypeSKMsg, kernel: "6.1", insns: dedicated(hSockMapUpdate, mSockMap),
+			want: "program of this type cannot use helper"},
+		{name: "sock_ops getsockopt at an unbounded offset", typ: so, attach: at, insns: unboundedGetsockopt, want: "unbounded"},
+		{name: "sock_ops getsockopt at an unbounded offset on 4.19", typ: so, attach: at, kernel: "4.19", insns: unboundedGetsockopt, want: "unbounded"},
+		{name: "sock_ops getsockopt is not accepted", typ: so, attach: at, insns: boundedGetsockopt, want: "not implemented"},
+		{name: "sock_ops setsockopt", typ: so, attach: at, insns: concat([]ebpf.Instruction{ebpf.CallImm(hSetsockopt)}, ctrl()),
+			want: "not implemented"},
+	})
+}
+
+// TestSockSKSKBRuns checks that an sk_skb program that the verifier accepts
+// runs on the interpreter's __sk_buff without a fault: it reads every field
+// that the layout lists and the first byte of the packet.
+func TestSockSKSKBRuns(t *testing.T) {
+	var insns []ebpf.Instruction
+	for off := int16(0); off < 68; off += 4 {
+		insns = append(insns, ebpf.LdxW(r2, r1, off))
+	}
+	insns = append(insns,
+		ebpf.LdxW(r2, r1, 68), ebpf.LdxW(r2, r1, 76), ebpf.LdxW(r3, r1, 80), ebpf.Mov64Reg(r4, r2), ebpf.Add64Imm(r4, 1),
+		ebpf.JgtReg(r4, r3, 1), ebpf.LdxB(r5, r2, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	p := &Program{Instructions: insns, Type: progs.TypeSKSKB, GPL: true}
+	if _, err := Verify(p); err != nil {
+		t.Fatalf("rejected: %v", err)
+	}
+	vm, err := ebpf.New(insns, ebpf.WithProgramType(progs.TypeSKSKB))
+	if err != nil {
+		t.Fatal(err)
+	}
+	frame := make([]byte, 64)
+	for i := range frame {
+		frame[i] = byte(i)
+	}
+	if _, err := vm.RunContext(ctx.NewSKB(progs.TypeSKSKB, frame), nil); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+}
+
+// TestSockScalarFieldsRun checks, for the socket types that have no
+// interpreter context, that a program reading each scalar field of the
+// layout is accepted and runs on a raw buffer of the struct's size without a
+// fault. The pointer fields need a context that the interpreter has no model
+// of, so programs that follow them are not run.
+func TestSockScalarFieldsRun(t *testing.T) {
+	for _, tc := range []struct {
+		typ    progs.Type
+		attach progs.AttachType
+		kernel string
+	}{
+		{progs.TypeSKMsg, 0, "7.3"},
+		{progs.TypeSKReuseport, progs.AttachSKReuseportSelect, "7.3"},
+		{progs.TypeSKLookup, progs.AttachSKLookup, "7.3"},
+		{progs.TypeSockOps, progs.AttachCgroupSockOps, "7.3"},
+	} {
+		t.Run(tc.typ.String(), func(t *testing.T) {
+			l, ok := ctx.Lookup(tc.typ, tc.attach)
+			if !ok {
+				t.Fatal("no layout")
+			}
+			var insns []ebpf.Instruction
+			for _, f := range l.Fields {
+				if f.Kind != ctx.KindScalar {
+					continue
+				}
+				switch {
+				case f.Size == 8:
+					insns = append(insns, ebpf.LdxDW(r2, r1, int16(f.Off)))
+				case f.Narrow&(1<<4) != 0:
+					for off := f.Off; off < f.Off+f.Size; off += 4 {
+						insns = append(insns, ebpf.LdxW(r2, r1, int16(off)))
+					}
+				default:
+					insns = append(insns, ebpf.LdxW(r2, r1, int16(f.Off)))
+				}
+			}
+			insns = append(insns, ebpf.Mov64Imm(r0, 1), ebpf.Exit())
+			p := &Program{Instructions: insns, Type: tc.typ, AttachType: tc.attach, GPL: true}
+			if _, err := Verify(p, WithKernel(kernelOf(t, tc.kernel))); err != nil {
+				t.Fatalf("rejected: %v", err)
+			}
+			vm, err := ebpf.New(insns)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := vm.RunRaw(make([]byte, l.Size), nil); err != nil {
+				t.Fatalf("run: %v", err)
+			}
+		})
+	}
+}

@@ -77,7 +77,7 @@ func TestCheckerLeavesUnsupportedTypesUnverified(t *testing.T) {
 		name string
 		opts []ebpf.Option
 	}{
-		{"sock_ops", []ebpf.Option{ebpf.WithProgramType(progs.TypeSockOps)}},
+		{"lwt_seg6local", []ebpf.Option{ebpf.WithProgramType(progs.TypeLWTSeg6Local)}},
 		{"no program type", nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

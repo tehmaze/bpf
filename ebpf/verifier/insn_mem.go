@@ -40,7 +40,7 @@ func (c *config) allowUninitStack() bool {
 func packetWritable(t progs.Type) bool {
 	switch t {
 	case progs.TypeXDP, progs.TypeSchedCLS, progs.TypeSchedACT, progs.TypeLWTXmit,
-		progs.TypeLWTSeg6Local, progs.TypeSKSKB, progs.TypeCgroupSockopt:
+		progs.TypeLWTSeg6Local, progs.TypeSKSKB, progs.TypeSKMsg, progs.TypeCgroupSockopt:
 		return true
 	}
 	return false
@@ -277,6 +277,9 @@ func (w *walker) memAccess(st *verifierState, regno, insnOff, size int, write bo
 	case PtrToPacket, PtrToPacketMeta:
 		if write && !packetWritable(w.p.Type) {
 			return regState{}, errf(KindMemAccess, "cannot write into packet")
+		}
+		if write && packetWriteUnjudged(w.p.Type) {
+			return regState{}, notImpl("packet write in %v programs", w.p.Type)
 		}
 		if err := checkPacket(regno, r, insnOff, size); err != nil {
 			return regState{}, err

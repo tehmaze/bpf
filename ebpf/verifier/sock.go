@@ -1,6 +1,9 @@
 package verifier
 
-import "github.com/tehmaze/bpf/ebpf/maps"
+import (
+	"github.com/tehmaze/bpf/ebpf/maps"
+	"github.com/tehmaze/bpf/ebpf/progs"
+)
 
 // Offsets and sizes in struct bpf_sock and struct bpf_tcp_sock, from the
 // UAPI header.
@@ -153,13 +156,17 @@ func (w *walker) tcpSockAccess(off, size int) sockAccess {
 // sockMapValue reports whether r may stand for the value of map m, which
 // it can when m holds sockets and r points to one: Linux 5.10 to 7.2 take
 // a socket for the value of a socket map update. Linux 7.3 refuses such
-// updates from most program types, which is not modelled.
+// updates from most program types: only sk_lookup and sk_reuseport programs
+// still make them, and the others are refused, which is not modelled further.
 func (w *walker) sockMapValue(m *MapSpec, r *regState) bool {
 	if m == nil || (m.Type != maps.TypeSockMap && m.Type != maps.TypeSockHash) {
 		return false
 	}
 	switch r.Type {
 	case PtrToSockCommon, PtrToSocket, PtrToTCPSock:
+		if w.p.Type == progs.TypeSKLookup || w.p.Type == progs.TypeSKReuseport {
+			return w.c.since(5, 10)
+		}
 		return w.c.since(5, 10) && !w.c.since(7, 3)
 	}
 	return false

@@ -65,6 +65,8 @@ func (r layoutRules) Access(off, size int, write bool) (ctxAccess, bool) {
 		a.Type = PtrToSockCommonOrNull
 	case ctx.KindSocket:
 		a.Type = PtrToSocket
+	case ctx.KindFullSocketOrNull:
+		a.Type = PtrToSocketOrNull
 	case ctx.KindScalar:
 	default:
 		a.Unsupported = true

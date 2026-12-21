@@ -123,6 +123,9 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 	} else if err := w.traceHelper(name); named && err != nil {
 		return err
 	}
+	if err := socketTypeHelper(w.p.Type, id); err != nil {
+		return err
+	}
 	if done, err := w.sockHelper(st, id); done {
 		return err
 	}
@@ -199,6 +202,9 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 				return typeMismatch(regno, r, "map_ptr")
 			}
 			m = r.Map
+			if err := w.socketMapUse(proto.Name, m); err != nil {
+				return err
+			}
 			if m != nil && (!mapAllowed(proto.Name, m.Type) || !w.c.mapHelperAllowed(w.p.Type, proto.Name, m.Type)) {
 				return errf(KindHelper, "cannot pass map_type %d into func %s", m.Type, helperLabel(id))
 			}
@@ -315,6 +321,11 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 			return errf(KindReturn, "At bpf_set_retval the register R1 has smin=%d smax=%d should have been in [-4095, 0]",
 				v.S32Min, v.S32Max)
 		}
+	}
+	if proto.Name == "getsockopt" {
+		// The oracle has a refusal that needs the arguments judged but
+		// no program that the kernel took.
+		return notImpl("accepting a call of %s", helperLabel(id))
 	}
 	if proto.Name == "snprintf" {
 		// The kernel goes on to check the format string against the
@@ -460,6 +471,9 @@ func (w *walker) helperMem(st *verifierState, regno, size int, write bool) error
 	case PtrToPacket, PtrToPacketMeta:
 		if write && !packetWritable(w.p.Type) {
 			return errf(KindMemAccess, "cannot write into packet")
+		}
+		if write && packetWriteUnjudged(w.p.Type) {
+			return notImpl("packet write in %v programs", w.p.Type)
 		}
 		if size == 0 {
 			return nil

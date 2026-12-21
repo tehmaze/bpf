@@ -409,7 +409,7 @@ var walkCases = []walkCase{
 		Type: progs.TypeSocketFilter, Struct: "test", Size: 8,
 		Fields: []ctx.Field{{Name: "future", Off: 0, Size: 8, Kind: ctx.FieldKind(250), Read: true, Narrow: 1 << 3}},
 	})}, want: "not implemented"},
-	{name: "unsupported program type", typ: progs.TypeSockOps, prog: exit0, want: "not implemented"},
+	{name: "unsupported program type", typ: progs.TypeLWTSeg6Local, prog: exit0, want: "not implemented"},
 
 	// ALU and pointer arithmetic.
 	{name: "divide by zero constant", prog: func(a *ebpf.Assembler) {
@@ -760,15 +760,15 @@ func TestSupported(t *testing.T) {
 	for _, typ := range []progs.Type{progs.TypeSocketFilter, progs.TypeSchedCLS, progs.TypeSchedACT, progs.TypeXDP,
 		progs.TypeCgroupSKB, progs.TypeCgroupSock, progs.TypeCgroupSockAddr, progs.TypeCgroupDevice,
 		progs.TypeLWTIn, progs.TypeLWTOut, progs.TypeLWTXmit, progs.TypeKprobe, progs.TypeTracepoint, progs.TypeRawTracepoint, progs.TypePerfEvent,
-		progs.TypeRawTracepointWritable, progs.TypeFlowDissector} {
+		progs.TypeRawTracepointWritable, progs.TypeFlowDissector,
+		progs.TypeSKSKB, progs.TypeSKMsg, progs.TypeSKReuseport, progs.TypeSKLookup, progs.TypeSockOps} {
 		if !Supported(typ) {
 			t.Errorf("Supported(%v) = false", typ)
 		}
 	}
-	// A type with a context layout in package ctx but without the rules of
-	// its own stays unsupported.
-	if Supported(progs.TypeSockOps) {
-		t.Error("Supported(sock_ops) = true")
+	// A type without the rules of its own stays unsupported.
+	if Supported(progs.TypeLWTSeg6Local) {
+		t.Error("Supported(lwt_seg6local) = true")
 	}
 }
 

@@ -6,6 +6,7 @@ import (
 
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
+	"github.com/tehmaze/bpf/ebpf/progs"
 )
 
 // Checker is the [ebpf.Verifier] of this package, for [ebpf.WithVerifier]:
@@ -66,7 +67,29 @@ func (c *Checker) Verify(insns []ebpf.Instruction, in ebpf.VerifyInput) (ebpf.Ve
 				notImpl("map %d has a %s in its value", insns[i].Imm, field))
 		}
 	}
+	if err := unknownHook(p, opts); err != nil {
+		return ebpf.VerifyOutput{}, fmt.Errorf("%w: %w", ebpf.ErrNotVerified, err)
+	}
 	return ebpf.VerifyOutput{CtxSize: res.CtxSize}, nil
+}
+
+// unknownHook returns an error for a program that Verify accepted without an
+// attach type and that some hook of its type refuses. Verify takes attach
+// type 0 as the kernel does when a loader sends it, which for cgroup_sock
+// means the sock_create hook. That hook gives access to three fields that the
+// post_bind hooks do not have, so a program whose hook is not known must do
+// without them. For the other types 0 is as strict as any hook, or not
+// judged.
+func unknownHook(p *Program, opts []Option) error {
+	if p.Type != progs.TypeCgroupSock {
+		return nil
+	}
+	at := *p
+	at.AttachType = progs.AttachCgroupInet4PostBind
+	if _, err := Verify(&at, opts...); err != nil {
+		return notImpl("a %v program that not every hook takes, without its attach type: %v", p.Type, err)
+	}
+	return nil
 }
 
 // mapSpecOf describes the map m for Verify.

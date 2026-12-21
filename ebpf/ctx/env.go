@@ -33,7 +33,8 @@ type Env struct {
 
 	// CPUs is the number of CPUs of the modelled machine. When it is not
 	// zero, bpf_per_cpu_ptr returns NULL for a CPU at or above it, as the
-	// kernel does for a CPU that is not possible. Zero means no limit.
+	// kernel does for a CPU that is not possible, and a cpumask has no bit
+	// for it. Zero means no limit, which for a cpumask is 8192 CPUs.
 	CPUs uint32
 
 	// PerCPUBase returns the address, in [Env.Kernel], of the per-CPU

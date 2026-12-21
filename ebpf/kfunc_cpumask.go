@@ -114,9 +114,8 @@ func kfuncCpumaskRelease(c *Call) (uint64, error) {
 // kfuncCpumaskSetCPU implements bpf_cpumask_set_cpu(cpu, mask), Linux 6.3: it
 // sets the bit of cpu, a 32-bit number. It returns nothing; a cpu at or above
 // the number of CPUs ([ctx.Env.CPUs], 8192 when 0) sets nothing. The mask must
-// be one the program holds a reference to.
-//
-// Unverified: the bound the kernel uses (nr_cpu_ids, the possible CPUs).
+// be one the program holds a reference to. The bound is the kernel's: the
+// CPUs that are possible on the machine, not the most the build allows.
 func kfuncCpumaskSetCPU(c *Call) (uint64, error) {
 	mask, err := c.cpumaskAt("bpf_cpumask_set_cpu", c.R2)
 	if err != nil {

@@ -13,7 +13,8 @@
 // arrays ([PerfEventArray]), which the host reads with a [RingBufReader] or
 // a [PerfReader]. Task storage ([TaskStorage]) keeps a value per task for
 // the bpf_task_storage_* helpers; the syscall side keys it by a pidfd that
-// the host maps to a task with [WithTaskFD]. [Type] names the kernel's BPF_MAP_TYPE_* numbering, but
+// the host maps to a task with [WithTaskFD]. Cgroup storage ([CgroupStorage],
+// [PerCPUCgroupStorage]) keeps a value per cgroup for bpf_get_local_storage. [Type] names the kernel's BPF_MAP_TYPE_* numbering, but
 // only these types are implemented.
 //
 // # Using maps

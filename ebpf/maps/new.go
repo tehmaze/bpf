@@ -171,6 +171,23 @@ func New(s Spec) (Map, error) {
 			return bad("key size must be 4, max entries 0, value size non-zero, and BPF_F_NO_PREALLOC set")
 		}
 		return NewTaskStorage(s.ValueSize), nil
+	case TypeCgroupStorage, TypePerCPUCgroupStorage:
+		if s.KeySize != CgroupStorageKeySize && s.KeySize != CgroupStorageIDKeySize {
+			return bad("key size must be 16, or 8 from Linux 5.9")
+		}
+		if s.ValueSize == 0 || s.ValueSize > CgroupStorageMaxValueSize {
+			return bad("value size must be 1 to 4096")
+		}
+		if s.MaxEntries != 0 {
+			return bad("max entries must be 0")
+		}
+		if s.Flags&^cgroupStorageFlagMask != 0 {
+			return bad("only BPF_F_NUMA_NODE and the access flags are allowed")
+		}
+		if s.Type == TypeCgroupStorage {
+			return NewCgroupStorage(s.KeySize, s.ValueSize), nil
+		}
+		return NewPerCPUCgroupStorage(s.KeySize, s.ValueSize, cpus), nil
 	case TypeRingBuf:
 		if s.KeySize != 0 || s.ValueSize != 0 {
 			return bad("key and value size must be 0")

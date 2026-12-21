@@ -469,7 +469,10 @@ func (m *Machine) execve(p Process) error {
 // WriteProcessTo writes the execve map entries for p, its parent and PID 1 to
 // w, as the exec sensor leaves them before any program ran. It reads the
 // binary sets of the hooks written so far, so it comes after them; the
-// machine itself does the same for each call that starts a process.
+// machine itself does the same for each call that starts a process. The entry
+// always has the sets that list Binary; the agent's entry of a process that
+// was running before the policy loaded has none, which gives the same
+// verdict, because the filter also looks up the path.
 func (m *Machine) WriteProcessTo(w MapWriter, p Process) error {
 	if p.Parent != "" && (p.PPID == 0 || p.PPID == p.TGID) {
 		return fmt.Errorf("bpfpolicy: Parent %q needs a PPID other than the process itself", p.Parent)

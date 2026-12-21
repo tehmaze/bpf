@@ -7,8 +7,9 @@ import (
 	"slices"
 )
 
-// maxBinarySets is the number of sets a policy can have: each set is a bit of
-// the u64 in tg_mbset_map.
+// maxBinarySets is the number of sets: each set is a bit of the u64 in
+// tg_mbset_map. The agent shares them among all loaded policies; a machine
+// has one policy.
 const maxBinarySets = 64
 
 // setKey names a matchBinaries section with followChildren: the hook and the

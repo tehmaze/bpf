@@ -120,6 +120,8 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 	}
 	if name, named := ebpf.HelperName(id); named && !w.c.helperAllowed(w.p.Type, name) {
 		return errf(KindHelper, "program of this type cannot use helper %s", helperLabel(id))
+	} else if err := w.traceHelper(name); named && err != nil {
+		return err
 	}
 	if done, err := w.sockHelper(st, id); done {
 		return err

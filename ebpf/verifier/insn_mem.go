@@ -343,6 +343,9 @@ func (w *walker) ctxAccess(st *verifierState, regno int, r *regState, insnOff, s
 	}
 	a, ok := w.ctx.Access(insnOff, size, write)
 	if !ok {
+		if a.Err != nil {
+			return regState{}, a.Err
+		}
 		return regState{}, errf(KindContext, "invalid bpf_context access off=%d size=%d", insnOff, size)
 	}
 	if write {
@@ -362,6 +365,7 @@ func (w *walker) ctxAccess(st *verifierState, regno int, r *regState, insnOff, s
 		return regState{}, errf(KindContext, "invalid bpf_context access off=%d size=%d", insnOff, size)
 	}
 	p := newPtr(a.Type, 0)
+	p.BTFID = a.BTFID
 	if isOrNull(a.Type) {
 		p.ID = w.newID()
 	}

@@ -27,6 +27,13 @@ type Program struct {
 	// AttachType is the expected attach type, 0 when the type has none.
 	AttachType progs.AttachType
 
+	// AttachTo names the kernel function that a tracing or LSM program
+	// attaches to, as the part of its ELF section after the prefix does:
+	// "bpf_fentry_test1" for fentry/bpf_fentry_test1, "file_open" for
+	// lsm/file_open. Verify looks it up in the BTF that [WithKernelBTF]
+	// gives.
+	AttachTo string
+
 	// Maps describes the maps. An LD_IMM64 with source register
 	// PseudoMapFD or PseudoMapValue names Maps[Imm]; PseudoMapIdx and
 	// PseudoMapIdxValue name them the same way.
@@ -131,6 +138,7 @@ type config struct {
 	layout     *ctx.Layout
 	helpers    HelperTable
 	anyType    bool
+	kernelBTF  *btf.Spec
 
 	rel release
 
@@ -158,6 +166,14 @@ func WithFeatures(fs *kernel.Set) Option {
 // WithKernel is WithFeatures with the feature set of mainline release v.
 func WithKernel(v bpf.KernelVersion) Option {
 	return WithFeatures(kernel.Mainline(v))
+}
+
+// WithKernelBTF gives the BTF of the kernel that loads the program, the
+// vmlinux BTF of /sys/kernel/btf/vmlinux. Tracing and LSM programs take their
+// context and return value from the function they attach to, which Verify
+// finds in it; without it they are not judged.
+func WithKernelBTF(spec *btf.Spec) Option {
+	return func(c *config) { c.kernelBTF = spec }
 }
 
 // WithUnprivileged judges the program as a load without CAP_BPF and

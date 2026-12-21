@@ -47,6 +47,9 @@ func (w *walker) callKfunc(st *verifierState, in *ebpf.Instruction, pc int) erro
 	if !ok {
 		return notImpl("kfunc %s", name)
 	}
+	if w.trace != nil {
+		return notImpl("kfunc %s in %v programs", name, w.p.Type)
+	}
 	if !w.c.since(k.major, k.minor) {
 		return notImpl("kfunc %s before Linux %d.%d", name, k.major, k.minor)
 	}

@@ -28,6 +28,10 @@ var (
 // retRange is the interval of values a program may return.
 type retRange struct {
 	lo, hi int64
+
+	// sub32 compares the bounds of the low 32 bits, as Linux 6.18 does
+	// for the int that an LSM hook returns.
+	sub32 bool
 }
 
 // retvalRange returns the range the kernel enforces on the R0 of the main
@@ -38,24 +42,24 @@ func retvalRange(p *Program, c *config) (retRange, bool) {
 	switch p.Type {
 	case progs.TypeCgroupSKB:
 		if p.AttachType == progs.AttachCgroupInetEgress && atLeast(egressRangeSince) {
-			return retRange{0, 3}, true
+			return retRange{lo: 0, hi: 3}, true
 		}
-		return retRange{0, 1}, true
+		return retRange{lo: 0, hi: 1}, true
 	case progs.TypeCgroupSock, progs.TypeCgroupDevice, progs.TypeCgroupSysctl,
 		progs.TypeCgroupSockopt, progs.TypeSKLookup, progs.TypeNetfilter:
-		return retRange{0, 1}, true
+		return retRange{lo: 0, hi: 1}, true
 	case progs.TypeCgroupSockAddr:
 		switch p.AttachType {
 		case progs.AttachCgroupInet4Bind, progs.AttachCgroupInet6Bind:
 			if atLeast(bindRangeSince) {
-				return retRange{0, 3}, true
+				return retRange{lo: 0, hi: 3}, true
 			}
 		case progs.AttachCgroupUDP4Recvmsg, progs.AttachCgroupUDP6Recvmsg, progs.AttachCgroupUnixRecvmsg,
 			progs.AttachCgroupInet4Getpeername, progs.AttachCgroupInet6Getpeername, progs.AttachCgroupUnixGetpeername,
 			progs.AttachCgroupInet4Getsockname, progs.AttachCgroupInet6Getsockname, progs.AttachCgroupUnixGetsockname:
-			return retRange{1, 1}, true
+			return retRange{lo: 1, hi: 1}, true
 		}
-		return retRange{0, 1}, true
+		return retRange{lo: 0, hi: 1}, true
 	}
 	return retRange{}, false
 }
@@ -74,6 +78,9 @@ func tnumRange(lo, hi uint64) scalar.Tnum {
 // the EXIT of the main program.
 func (w *walker) checkReturn(ret *regState) error {
 	r, ok := retvalRange(w.p, w.c)
+	if w.trace != nil {
+		r, ok = w.trace.retRange(w.p, w.c)
+	}
 	if !ok {
 		return nil
 	}
@@ -82,7 +89,9 @@ func (w *walker) checkReturn(ret *regState) error {
 	}
 	s := ret.Var
 	var within bool
-	if v := w.c.features.Kernel(); v.IsZero() || v.AtLeast(boundsRetvalSince) {
+	if r.sub32 {
+		within = int64(s.S32Min) >= r.lo && int64(s.S32Max) <= r.hi
+	} else if v := w.c.features.Kernel(); v.IsZero() || v.AtLeast(boundsRetvalSince) {
 		within = s.SMin >= r.lo && s.SMax <= r.hi
 	} else {
 		within = s.Var.In(tnumRange(uint64(r.lo), uint64(r.hi)))

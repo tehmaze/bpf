@@ -1,0 +1,326 @@
+package verifier
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/btf"
+	"github.com/tehmaze/bpf/ebpf/ctx"
+	"github.com/tehmaze/bpf/ebpf/maps"
+	"github.com/tehmaze/bpf/ebpf/progs"
+)
+
+// Type IDs of kernelBTF.
+const (
+	ktInt       = 1
+	ktU32       = 2
+	ktBool      = 3
+	ktFile      = 4
+	ktFilePtr   = 5
+	ktU32Ptr    = 6
+	ktVoidPtr   = 7
+	ktConstVoid = 8
+	ktCVoidPtr  = 9
+	ktVoidPtrP  = 10
+	ktPair      = 11
+	ktIntPtr    = 12
+)
+
+// kernelBTF is a small stand-in for the vmlinux BTF of a kernel, with the
+// functions the tests attach to.
+func kernelBTF() *btf.Spec {
+	ts := []btf.Type{{}}
+	add := func(t btf.Type) uint32 {
+		t.ID = uint32(len(ts))
+		ts = append(ts, t)
+		return t.ID
+	}
+	add(btf.Type{Kind: btf.KindInt, Name: "int", Size: 4, Encoding: 1, Bits: 32})
+	add(btf.Type{Kind: btf.KindInt, Name: "u32", Size: 4, Bits: 32})
+	add(btf.Type{Kind: btf.KindInt, Name: "_Bool", Size: 1, Encoding: btfIntBool, Bits: 8})
+	add(btf.Type{Kind: btf.KindStruct, Name: "file", Size: 200})
+	add(btf.Type{Kind: btf.KindPtr, Ref: ktFile})
+	add(btf.Type{Kind: btf.KindPtr, Ref: ktU32})
+	add(btf.Type{Kind: btf.KindPtr})
+	add(btf.Type{Kind: btf.KindConst})
+	add(btf.Type{Kind: btf.KindPtr, Ref: ktConstVoid})
+	add(btf.Type{Kind: btf.KindPtr, Ref: ktVoidPtr})
+	add(btf.Type{Kind: btf.KindStruct, Name: "pair", Size: 16})
+	add(btf.Type{Kind: btf.KindPtr, Ref: ktInt})
+	fn := func(name string, ret uint32, params ...uint32) {
+		proto := btf.Type{Kind: btf.KindFuncProto, Ref: ret}
+		for _, p := range params {
+			proto.Params = append(proto.Params, btf.Param{Type: p})
+		}
+		add(btf.Type{Kind: btf.KindFunc, Name: name, Ref: add(proto)})
+	}
+	fn("vfs_fn", ktInt, ktFilePtr)
+	fn("bpf_fentry_test9", ktInt, ktU32Ptr)
+	fn("bpf_modify_return_test", ktInt, ktInt, ktIntPtr)
+	fn("pair_fn", ktInt, ktPair, ktInt)
+	fn("pp_fn", ktInt, ktVoidPtrP)
+	fn("cvoid_fn", ktInt, ktCVoidPtr)
+	fn("bpf_lsm_file_open", ktInt, ktFilePtr)
+	fn("bpf_lsm_file_permission", ktInt, ktFilePtr, ktInt)
+	fn("bpf_lsm_file_free_security", 0, ktFilePtr)
+	fn("bpf_lsm_file_is_ok", ktBool, ktFilePtr)
+	fn("bpf_lsm_audit_rule_known", ktInt, ktVoidPtr)
+	fn("bpf_lsm_getprocattr", ktInt, ktVoidPtr)
+	fn("bpf_lsm_socket_connect", ktInt, ktVoidPtr)
+	fn("bpf_lsm_vm_enough_memory", ktInt, ktVoidPtr)
+	return &btf.Spec{Types: ts}
+}
+
+// traceCase is a tracing or LSM program and the verdict it wants on one
+// kernel.
+type traceCase struct {
+	walkCase
+	attach    progs.AttachType
+	to        string
+	sleepable bool
+	kernel    [2]uint16
+	noBTF     bool
+}
+
+func (c traceCase) program(t testing.TB) *Program {
+	typ := progs.TypeTracing
+	if c.attach == progs.AttachLSMMAC || c.attach == progs.AttachLSMCgroup {
+		typ = progs.TypeLSM
+	}
+	p := &Program{Instructions: build(t, c.prog), Type: typ, AttachType: c.attach, AttachTo: c.to, GPL: true}
+	if c.sleepable {
+		p.Flags = FlagSleepable
+	}
+	return p
+}
+
+func (c traceCase) options(spec *btf.Spec) []Option {
+	k := c.kernel
+	if k == [2]uint16{} {
+		k = [2]uint16{7, 3}
+	}
+	opts := []Option{WithKernel(bpf.KernelVersion{Major: k[0], Minor: k[1]})}
+	if !c.noBTF {
+		opts = append(opts, WithKernelBTF(spec))
+	}
+	return opts
+}
+
+// readCtx loads size bytes of the context at off into R2 and returns 0.
+func readCtx(size, off int16) func(a *ebpf.Assembler) {
+	return func(a *ebpf.Assembler) {
+		switch size {
+		case 1:
+			a.Emit(ebpf.LdxB(r2, r1, off))
+		case 2:
+			a.Emit(ebpf.LdxH(r2, r1, off))
+		case 4:
+			a.Emit(ebpf.LdxW(r2, r1, off))
+		default:
+			a.Emit(ebpf.LdxDW(r2, r1, off))
+		}
+		exit0(a)
+	}
+}
+
+// ret returns v.
+func ret(v int32) func(a *ebpf.Assembler) {
+	return func(a *ebpf.Assembler) { a.Emit(ebpf.Mov64Imm(r0, v), ebpf.Exit()) }
+}
+
+var (
+	fentry = progs.AttachTraceFentry
+	fexit  = progs.AttachTraceFexit
+	lsm    = progs.AttachLSMMAC
+)
+
+func tc(name string, attach progs.AttachType, to string, prog func(a *ebpf.Assembler)) traceCase {
+	return traceCase{walkCase: walkCase{name: name, prog: prog}, attach: attach, to: to}
+}
+
+func (c traceCase) on(major, minor uint16) traceCase { c.kernel = [2]uint16{major, minor}; return c }
+
+func (c traceCase) rejects(want string, insn int, kind Kind) traceCase {
+	c.want, c.insn, c.kind = want, insn, kind
+	return c
+}
+
+func (c traceCase) unjudged() traceCase { c.want = "not implemented"; return c }
+
+func (c traceCase) sleeps() traceCase { c.sleepable = true; return c }
+
+var traceCases = []traceCase{
+	// The context is one u64 per argument of the target.
+	tc("struct pointer argument", fentry, "vfs_fn", readCtx(8, 0)),
+	tc("read through a struct pointer argument", fentry, "vfs_fn", func(a *ebpf.Assembler) {
+		a.Emit(ebpf.LdxDW(r2, r1, 0), ebpf.LdxDW(r0, r2, 0), ebpf.Exit())
+	}).unjudged(),
+	tc("beyond the arguments", fentry, "vfs_fn", readCtx(8, 8)).
+		rejects("func 'vfs_fn' doesn't have 1-th argument", 0, KindContext),
+	tc("inside a slot", fentry, "vfs_fn", readCtx(4, 4)).
+		rejects("func 'vfs_fn' offset 4 is not multiple of 8", 0, KindContext),
+	tc("negative offset", fentry, "vfs_fn", readCtx(8, -8)).
+		rejects("invalid bpf_context access off=-8 size=8", 0, KindContext),
+	tc("store", fentry, "vfs_fn", ctxOp(ebpf.StDW(r1, 0, 0))).
+		rejects("invalid bpf_context access off=0 size=8", 0, KindContext),
+	tc("narrow pointer", fentry, "vfs_fn", readCtx(4, 0)).
+		rejects("func 'vfs_fn' size 4 must be 8", 0, KindContext),
+	tc("int", fentry, "bpf_modify_return_test", readCtx(8, 0)),
+	tc("narrow int", fentry, "bpf_modify_return_test", readCtx(4, 0)).unjudged(),
+	tc("int pointer before 6.1", fentry, "bpf_modify_return_test", readCtx(8, 8)).on(5, 15).
+		rejects("func 'bpf_modify_return_test' arg1 type INT is not a struct", 0, KindContext),
+	tc("int pointer from 6.1", fentry, "bpf_modify_return_test", readCtx(8, 8)).on(6, 1),
+	tc("u32 pointer", fentry, "bpf_fentry_test9", readCtx(8, 0)).on(6, 6),
+	tc("void pointer", fexit, "bpf_lsm_audit_rule_known", readCtx(8, 0)).on(5, 10),
+	tc("u32 pointer byte", fentry, "bpf_fentry_test9", readCtx(1, 0)).on(6, 6).
+		rejects("func 'bpf_fentry_test9' size 1 must be 8", 0, KindContext),
+	tc("return value of fexit", fexit, "vfs_fn", readCtx(8, 8)),
+	tc("return value of fentry", fentry, "vfs_fn", readCtx(8, 8)).
+		rejects("doesn't have 1-th argument", 0, KindContext),
+	tc("void return value", fexit, "bpf_lsm_file_free_security", readCtx(8, 8)),
+	tc("second slot of a struct", fentry, "pair_fn", readCtx(8, 8)),
+	tc("argument after a struct", fentry, "pair_fn", readCtx(8, 16)),
+	tc("beyond a struct and an int", fentry, "pair_fn", readCtx(8, 24)).
+		rejects("func 'pair_fn' doesn't have 2-th argument", 0, KindContext),
+	tc("pointer to pointer from 7.1", fentry, "pp_fn", readCtx(8, 0)).on(7, 1),
+	tc("pointer to pointer before 7.1", fentry, "pp_fn", readCtx(8, 0)).on(7, 0).unjudged(),
+	tc("const void pointer from 6.18", fentry, "cvoid_fn", readCtx(8, 0)).on(6, 18),
+	tc("const void pointer before 6.18", fentry, "cvoid_fn", readCtx(8, 0)).on(6, 12).unjudged(),
+
+	// Return values.
+	tc("fentry returns 1 on 6.12", fentry, "vfs_fn", ret(1)).on(6, 12).
+		rejects("smin=1 smax=1 should have been in [0, 0]", 1, KindReturn),
+	tc("fexit returns 1 on 6.12", fexit, "vfs_fn", ret(1)).on(6, 12).
+		rejects("should have been in [0, 0]", 1, KindReturn),
+	tc("fentry returns 1 on 6.6", fentry, "vfs_fn", ret(1)).on(6, 6),
+	tc("fentry returns 1 on 6.18", fentry, "vfs_fn", ret(1)).on(6, 18),
+	tc("null check of an argument", fentry, "vfs_fn", func(a *ebpf.Assembler) {
+		a.Emit(ebpf.LdxDW(r2, r1, 0), ebpf.Mov64Imm(r0, 0), ebpf.JneImm(r2, 0, 1), ebpf.Mov64Imm(r0, 1), ebpf.Exit())
+	}).on(6, 12).rejects("should have been in [0, 0]", 4, KindReturn),
+	tc("lsm returns an errno", lsm, "file_open", ret(-1)).on(6, 12),
+	tc("lsm returns 1", lsm, "file_open", ret(1)).on(6, 12).
+		rejects("smin=1 smax=1 should have been in [-4095, 0]", 1, KindReturn),
+	tc("lsm returns 1 before 6.12", lsm, "file_open", ret(1)).on(6, 6),
+	tc("lsm returns below -4095", lsm, "file_open", ret(-4096)).on(7, 3).
+		rejects("should have been in [-4095, 0]", 1, KindReturn),
+	tc("bool hook returns 1", lsm, "file_is_ok", ret(1)).on(6, 12),
+	tc("bool hook returns 2", lsm, "file_is_ok", ret(2)).on(6, 12).
+		rejects("should have been in [0, 1]", 1, KindReturn),
+	tc("int hook checked as a bool", lsm, "audit_rule_known", ret(-1)).on(6, 12).
+		rejects("should have been in [0, 1]", 1, KindReturn),
+	tc("void hook", lsm, "file_free_security", ret(5)).on(6, 12),
+	tc("32-bit errno from 6.18", lsm, "file_open", func(a *ebpf.Assembler) {
+		a.Emit(ebpf.Mov32Imm(r0, -1), ebpf.Exit())
+	}).on(6, 18),
+	tc("32-bit errno on 6.12", lsm, "file_open", func(a *ebpf.Assembler) {
+		a.Emit(ebpf.Mov32Imm(r0, -1), ebpf.Exit())
+	}).on(6, 12).rejects("smin=4294967295 smax=4294967295 should have been in [-4095, 0]", 1, KindReturn),
+
+	// Attach targets.
+	tc("disabled hook", lsm, "getprocattr", ret(0)).on(6, 1).
+		rejects("points to disabled hook bpf_lsm_getprocattr", -1, KindOther),
+	tc("disabled hook before 6.1", lsm, "getprocattr", ret(0)).on(5, 15),
+	tc("hook that later releases refuse", lsm, "vm_enough_memory", ret(0)).unjudged(),
+	tc("sleepable hook", lsm, "socket_connect", ret(0)).on(5, 15).sleeps(),
+	tc("hook not sleepable yet", lsm, "socket_connect", ret(0)).on(5, 10).sleeps().
+		rejects("bpf_lsm_socket_connect is not sleepable", -1, KindOther),
+	tc("hook not known to sleep", lsm, "file_permission", ret(0)).sleeps().unjudged(),
+	tc("sleepable fentry", fentry, "vfs_fn", ret(0)).sleeps().unjudged(),
+	tc("target not in the BTF", fentry, "no_such_fn", ret(0)).unjudged(),
+	tc("no target", fentry, "", ret(0)).unjudged(),
+	tc("lsm_cgroup", progs.AttachLSMCgroup, "file_open", ret(0)).unjudged(),
+	tc("before 5.10", fentry, "vfs_fn", ret(0)).on(5, 4).unjudged(),
+
+	// Calls.
+	tc("helper on the list", fentry, "vfs_fn", func(a *ebpf.Assembler) {
+		a.Emit(ebpf.CallImm(hKtime))
+		exit0(a)
+	}),
+	tc("helper off the list", fentry, "vfs_fn", func(a *ebpf.Assembler) {
+		a.Emit(ebpf.CallImm(hSkbLoadBytes))
+		exit0(a)
+	}).unjudged(),
+	tc("kfunc", fentry, "vfs_fn", func(a *ebpf.Assembler) {
+		a.Emit(ebpf.Mov64Reg(r1, r10), ebpf.Add64Imm(r1, -8), ebpf.Mov64Imm(r2, 0), ebpf.Mov64Imm(r3, 1),
+			kcall(kIterNew))
+		exit0(a)
+	}).unjudged(),
+}
+
+func TestTracing(t *testing.T) {
+	spec := kernelBTF()
+	for _, c := range traceCases {
+		t.Run(c.attach.String()+"/"+c.name, func(t *testing.T) {
+			c.opts = c.options(spec)
+			p := c.program(t)
+			p.Externs = testExterns
+			checkWalk(t, c.walkCase, p)
+		})
+	}
+}
+
+func TestTracingNeedsKernelBTF(t *testing.T) {
+	c := tc("no kernel BTF", fentry, "vfs_fn", ret(0))
+	c.noBTF = true
+	_, err := Verify(c.program(t), c.options(nil)...)
+	if !errors.Is(err, ErrNotImplemented) {
+		t.Fatalf("got %v, want ErrNotImplemented", err)
+	}
+}
+
+func TestTracingNotJudged(t *testing.T) {
+	spec := kernelBTF()
+	base := tc("", fentry, "vfs_fn", ret(0))
+	for name, edit := range map[string]func(p *Program){
+		"licence": func(p *Program) { p.GPL = false },
+		"spin lock": func(p *Program) {
+			p.Maps = []MapSpec{{Type: maps.TypeArray, KeySize: 4, ValueSize: 8, MaxEntries: 1, HasSpinLock: true}}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := base.program(t)
+			edit(p)
+			if _, err := Verify(p, base.options(spec)...); !errors.Is(err, ErrNotImplemented) {
+				t.Fatalf("got %v, want ErrNotImplemented", err)
+			}
+		})
+	}
+}
+
+// TestTracingRuns runs the accepted fentry and fexit programs on the
+// interpreter with random arguments: none may touch memory outside its
+// bounds.
+func TestTracingRuns(t *testing.T) {
+	spec := kernelBTF()
+	ran := 0
+	for _, c := range traceCases {
+		if c.want != "" || c.attach == lsm {
+			continue
+		}
+		p := c.program(t)
+		if _, err := Verify(p, c.options(spec)...); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		target, err := resolveTarget(p, &config{kernelBTF: spec})
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		args := make([]uint64, len(target.args))
+		for i := range args {
+			args[i] = uint64(0x9e3779b97f4a7c15) * uint64(i+1)
+		}
+		vm, err := ebpf.New(p.Instructions)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if _, err := vm.RunContext(ctx.NewTracing(args, 7, c.attach == fexit), nil); errors.Is(err, bpf.ErrOutOfBounds) {
+			t.Fatalf("%s: accepted program faulted: %v", c.name, err)
+		}
+		ran++
+	}
+	if ran == 0 {
+		t.Fatal("no program ran")
+	}
+}

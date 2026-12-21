@@ -79,6 +79,9 @@ type walker struct {
 	ctx ctxRules
 	log io.Writer
 
+	// trace is the attach target of a tracing or LSM program.
+	trace *traceTarget
+
 	processed int
 	nextID    uint32
 	scratch   []byte
@@ -163,6 +166,13 @@ func verify(p *Program, c *config) (*Result, error) {
 		calls:  make([][]callEdge, len(g.starts)),
 	}
 	w.ctx = contextFor(p, c)
+	if isTraceType(p.Type) {
+		t, err := resolveTarget(p, c)
+		if err != nil {
+			return nil, p.annotate(err)
+		}
+		w.trace, w.ctx = t, tracingContext{t: t, c: c}
+	}
 	w.globals = globalsOf(p, c, g)
 	err = w.run()
 	var e *Error

@@ -49,6 +49,12 @@ var supportedTypes = map[progs.Type]bool{
 
 	// The flow dissector reads the packet and fills the flow keys.
 	progs.TypeFlowDissector: true,
+
+	// fentry, fexit and lsm programs read the arguments of the function
+	// they attach to, which [Program.AttachTo] names and the BTF of
+	// [WithKernelBTF] describes. Without that BTF they are not judged.
+	progs.TypeTracing: true,
+	progs.TypeLSM:     true,
 }
 
 // Supported reports whether Verify judges programs of type t. For other

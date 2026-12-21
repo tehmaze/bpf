@@ -18,6 +18,13 @@ type ctxAccess struct {
 	// Unsupported marks a field the verifier cannot model yet, such as a
 	// socket pointer.
 	Unsupported bool
+
+	// BTFID is the BTF type ID of a PtrToBTFID.
+	BTFID uint32
+
+	// Err, when set on a refused access, is the error to report in place
+	// of the generic one.
+	Err error
 }
 
 // ctxRules describes the context of one program type.

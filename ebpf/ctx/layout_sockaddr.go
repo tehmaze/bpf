@@ -155,11 +155,14 @@ var sockHooks = []sockHook{
 // only in the create and release hooks, with whole 4-byte loads and stores;
 // src_ip4, src_ip6 and src_port only in the post_bind hooks of their family,
 // read-only; the other fields read-only in every hook. src_ip4 and src_ip6
-// take 1- and 2-byte loads from the first release tested. From Linux 5.4 the
-// fields family, type, protocol, src_port, dst_ip4, dst_ip6 and state take
-// them too, and rx_queue_mapping from 5.10; dst_port takes loads of 1 and 2
-// bytes at its start and a whole 4-byte load. The model refuses what
-// the oracle never saw accepted.
+// take aligned 1- and 2-byte loads anywhere in the field from the first
+// release tested (src_ip6 also 4-byte words). From Linux 5.4 dst_ip4 and
+// dst_ip6 take them too. The 4-byte scalars family, type, protocol,
+// src_port and state take 1- and 2-byte loads from 5.4, and
+// rx_queue_mapping from 5.10, only at the start of the field. dst_port
+// takes 1-byte loads at +0 and +1, a 2-byte load at +0 and a whole 4-byte
+// load. The oracle saw each of these sets on every kernel from 5.4 to 7.3
+// and refuses what it never saw accepted.
 func cgroupSockLayout(h sockHook) *Layout {
 	l := &Layout{Type: progs.TypeCgroupSock, Struct: "bpf_sock", Size: SockImageSize}
 	add := func(f Field, since bpf.KernelVersion) {
@@ -172,9 +175,9 @@ func cgroupSockLayout(h sockHook) *Layout {
 	if h.create {
 		add(Field{Name: "bound_dev_if", Off: sockBoundDevIf, Size: 4, Write: true}, zero)
 	}
-	add(Field{Name: "family", Off: sockFamily, Size: 4, Narrow: narrow12, NarrowSince: sockV54}, zero)
-	add(Field{Name: "type", Off: sockType, Size: 4, Narrow: narrow12, NarrowSince: sockV54}, zero)
-	add(Field{Name: "protocol", Off: sockProtocol, Size: 4, Narrow: narrow12, NarrowSince: sockV54}, zero)
+	add(Field{Name: "family", Off: sockFamily, Size: 4, Narrow: narrow12, Low: true, NarrowSince: sockV54}, zero)
+	add(Field{Name: "type", Off: sockType, Size: 4, Narrow: narrow12, Low: true, NarrowSince: sockV54}, zero)
+	add(Field{Name: "protocol", Off: sockProtocol, Size: 4, Narrow: narrow12, Low: true, NarrowSince: sockV54}, zero)
 	if h.create {
 		add(Field{Name: "mark", Off: sockMark, Size: 4, Write: true}, zero)
 		add(Field{Name: "priority", Off: sockPriority, Size: 4, Write: true}, zero)
@@ -186,13 +189,13 @@ func cgroupSockLayout(h sockHook) *Layout {
 		add(Field{Name: "src_ip6", Off: sockSrcIP6, Size: 16, Narrow: narrow12 | narrowWord}, zero)
 	}
 	if h.postBind != 0 {
-		add(Field{Name: "src_port", Off: sockSrcPort, Size: 4, Narrow: narrow12, NarrowSince: sockV54}, zero)
+		add(Field{Name: "src_port", Off: sockSrcPort, Size: 4, Narrow: narrow12, Low: true, NarrowSince: sockV54}, zero)
 	}
-	add(Field{Name: "dst_port", Off: sockDstPort, Size: 4, Narrow: narrow12, Low: true}, sockV54)
+	add(Field{Name: "dst_port", Off: sockDstPort, Size: 4, Narrow: narrow12, NarrowLen: 2}, sockV54)
 	add(Field{Name: "dst_ip4", Off: sockDstIP4, Size: 4, Narrow: narrow12, NarrowSince: sockV54}, sockV54)
 	add(Field{Name: "dst_ip6", Off: sockDstIP6, Size: 16, Narrow: narrow12 | narrowWord, NarrowSince: sockV54}, sockV54)
-	add(Field{Name: "state", Off: sockState, Size: 4, Narrow: narrow12, NarrowSince: sockV54}, sockV54)
-	add(Field{Name: "rx_queue_mapping", Off: sockRxQueueMapping, Size: 4, Narrow: narrow12, NarrowSince: sockV510}, sockV510)
+	add(Field{Name: "state", Off: sockState, Size: 4, Narrow: narrow12, Low: true, NarrowSince: sockV54}, sockV54)
+	add(Field{Name: "rx_queue_mapping", Off: sockRxQueueMapping, Size: 4, Narrow: narrow12, Low: true, NarrowSince: sockV510}, sockV510)
 	return l
 }
 

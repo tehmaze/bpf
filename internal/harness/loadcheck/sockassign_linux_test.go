@@ -10,9 +10,11 @@ import (
 	"syscall"
 	"testing"
 	"time"
+	"unsafe"
 
 	"golang.org/x/sys/unix"
 
+	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/ctx"
 	"github.com/tehmaze/bpf/ebpf/maps"
@@ -26,8 +28,8 @@ import (
 // helper's result and whether the lookup found the socket in an array map.
 // TestOracleSkAssignTestRun runs it with BPF_PROG_TEST_RUN and records what
 // the kernel makes of a test run (whether it is "at ingress"); the second
-// test attaches the program to the ingress of lo with a clsact qdisc, built
-// with rtnetlink, and sends real datagrams.
+// test attaches the program to the ingress of lo, with a TCX link from 6.6 or
+// else a clsact qdisc built with rtnetlink, and sends real datagrams.
 
 const (
 	skAssignSlots = 2 * 8
@@ -333,8 +335,32 @@ func attachTCIngress(t *testing.T, p *Program) {
 	}
 }
 
-// TestOracleSkAssignIngress attaches the program at the ingress of lo with a
-// clsact qdisc and sends datagrams to a port nothing listens on. With
+// attachTCXIngress is the attach type of a TCX link at ingress (BPF_TCX_INGRESS,
+// Linux 6.6): it needs no qdisc, so it works on kernels built without clsact.
+const attachTCXIngress = 46
+
+// tcxSince is the first release with TCX links.
+var tcxSince = bpf.KernelVersion{Major: 6, Minor: 6}
+
+// attachTCX links the program at the ingress of lo with BPF_LINK_CREATE and
+// closes the link when the test ends. It reports false when the kernel is
+// older than 6.6, and skips the test when the kernel refuses the link.
+func attachTCX(t *testing.T, p *Program) bool {
+	t.Helper()
+	if k, _ := RunningKernel(); !k.AtLeast(tcxSince) {
+		return false
+	}
+	attr := bpfLinkCreateAttr{ProgFD: uint32(p.fd), TargetFD: 1, AttachType: attachTCXIngress} //nolint:gosec // descriptor, ifindex of lo
+	fd, errno := bpfSyscall(unix.BPF_LINK_CREATE, unsafe.Pointer(&attr), unsafe.Sizeof(attr))
+	if errno != 0 {
+		t.Skipf("cannot link the program at tcx ingress of lo: %v", errno)
+	}
+	t.Cleanup(func() { _ = unix.Close(fd) })
+	return true
+}
+
+// TestOracleSkAssignIngress attaches the program at the ingress of lo, with a
+// TCX link from Linux 6.6 and otherwise a clsact qdisc, and sends datagrams to a port nothing listens on. With
 // flags 0 the program assigns the datagram to a UDP socket bound to another
 // port, and that socket receives it; with a nonzero flags argument the
 // helper fails with -EINVAL and nothing is delivered. The interpreter, set
@@ -367,7 +393,9 @@ func TestOracleSkAssignIngress(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			prog := skAssignProgram(ebpf.HelperSkLookupUDP, rxPort, match, tc.flags)
 			p, m := loadSkAssign(t, prog)
-			attachTCIngress(t, p)
+			if !attachTCX(t, p) {
+				attachTCIngress(t, p)
+			}
 
 			tx, err := net.DialUDP("udp4", nil, &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: int(match)})
 			if err != nil {

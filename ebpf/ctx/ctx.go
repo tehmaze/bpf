@@ -97,11 +97,16 @@ type Field struct {
 	// Since.
 	NarrowSince bpf.KernelVersion
 
-	// Low limits the narrow loads to the start of the field. It is for a
-	// field whose first two bytes are the value and whose last two are
-	// padding (bpf_sock.dst_port): the kernel takes no narrow load after the
-	// first byte.
+	// Low limits the narrow loads to the start of the field: the load must
+	// begin at Off. The 4-byte scalars of struct bpf_sock (family, state and
+	// the like) take narrow loads only there, never at +1 to +3.
 	Low bool
+
+	// NarrowLen, when not zero, limits the narrow loads to the first
+	// NarrowLen bytes of the field. bpf_sock.dst_port is a 16-bit value in a
+	// 4-byte slot, so it takes 1-byte loads at +0 and +1 and a 2-byte load
+	// at +0.
+	NarrowLen uint32
 
 	// Wide is set for an address field of 16 bytes (the four words of an
 	// IPv6 address in bpf_sock_addr) whose words a program reads with
@@ -231,6 +236,7 @@ func (l *Layout) Access(off, size uint32, write bool, v bpf.KernelVersion) (Fiel
 	case wide:
 		f.Size = 8
 	case f.Narrow&(1<<size) != 0 && (!f.Low || off == f.Off) &&
+		(f.NarrowLen == 0 || off+size <= f.Off+f.NarrowLen) &&
 		(v.IsZero() || f.NarrowSince.IsZero() || v.Compare(f.NarrowSince) >= 0):
 		if f.Wide {
 			f.Size = 4

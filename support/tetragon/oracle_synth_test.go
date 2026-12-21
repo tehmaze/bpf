@@ -904,6 +904,18 @@ func hookMatches(h *Hook, e *synthFn) bool {
 		return false
 	}
 
+	if h.Kind == HookLSM {
+		// A BPF LSM hook attaches at the security_<hook> LSM hook point, the
+		// same kernel function a kprobe on security_<hook> reaches.
+		for _, c := range h.Calls {
+			if e.fn == c || e.fn == "security_"+c {
+				return true
+			}
+		}
+
+		return false
+	}
+
 	for _, c := range h.Calls {
 		c = strings.TrimPrefix(c, "__x64_")
 		if c == e.fn {
@@ -1005,10 +1017,14 @@ func synthEvent(h *Hook, e *synthFn, ph *synthPhase, c *synthCall) (*Event, stri
 		ev.Process.Namespaces = ns
 	}
 
-	if e.tp {
+	switch {
+	case e.tp:
 		ev.Kind = EventTracepoint
 		ev.Subsystem, ev.Event, _ = strings.Cut(e.fn, "/")
-	} else {
+	case h.Kind == HookLSM:
+		ev.Kind = EventLSM
+		ev.Function = h.Call
+	default:
 		ev.Kind = EventKprobe
 		ev.Function = e.fn
 

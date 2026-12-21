@@ -1,0 +1,74 @@
+{
+  "scenario": "lsm-file-open-sigkill",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text"
+    ],
+    "pid": 65,
+    "started": "2026-12-21T10:51:51.897933566Z",
+    "ready": "2026-12-21T10:52:02.508829196Z",
+    "start_seconds": 10.61089263,
+    "stopped": "2026-12-21T10:52:04.961863449Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "open-killed",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/lsm-kill-1",
+        "rdonly|creat"
+      ],
+      "pid": 78,
+      "start": "2026-12-21T10:52:03.015083756Z",
+      "end": "2026-12-21T10:52:03.098688344Z",
+      "exit_code": -1,
+      "signal": "SIGKILL"
+    },
+    {
+      "name": "open-other",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/lsm-none",
+        "rdonly|creat"
+      ],
+      "pid": 82,
+      "start": "2026-12-21T10:52:03.406254508Z",
+      "end": "2026-12-21T10:52:03.437261726Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"open\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "open",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "open",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    }
+  ]
+}

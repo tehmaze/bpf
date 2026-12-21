@@ -1,0 +1,7 @@
+name: lsm-file-open-override
+description: An open under the watched prefix is refused with EPERM; an open elsewhere succeeds.
+steps:
+  - name: open-eperm
+    args: [open, /tmp/lsm-ov-1, "rdonly|creat"]
+  - name: open-other
+    args: [open, /tmp/lsm-none, "rdonly|creat"]

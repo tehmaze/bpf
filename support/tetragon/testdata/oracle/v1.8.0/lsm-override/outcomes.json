@@ -1,0 +1,88 @@
+{
+  "scenario": "lsm-file-open-override",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text"
+    ],
+    "pid": 65,
+    "started": "2026-12-21T10:49:55.199335651Z",
+    "ready": "2026-12-21T10:50:19.109482818Z",
+    "start_seconds": 23.910141167,
+    "stopped": "2026-12-21T10:50:21.606870383Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "open-eperm",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/lsm-ov-1",
+        "rdonly|creat"
+      ],
+      "pid": 76,
+      "start": "2026-12-21T10:50:19.619611406Z",
+      "end": "2026-12-21T10:50:19.732802202Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":-1,\"errno\":1,\"errname\":\"EPERM\",\"calls\":[{\"name\":\"open\",\"ret\":-1,\"errno\":1,\"errname\":\"EPERM\"}]}\n",
+      "result": {
+        "op": "open",
+        "ret": -1,
+        "errno": 1,
+        "errname": "EPERM",
+        "calls": [
+          {
+            "name": "open",
+            "ret": -1,
+            "errno": 1,
+            "errname": "EPERM"
+          }
+        ]
+      }
+    },
+    {
+      "name": "open-other",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/lsm-none",
+        "rdonly|creat"
+      ],
+      "pid": 80,
+      "start": "2026-12-21T10:50:20.041982376Z",
+      "end": "2026-12-21T10:50:20.061082511Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"open\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "open",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "open",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -11,7 +11,8 @@ without a VM. Each case directory `<release>/<case>/` holds:
   `/usr/local/sbin/tvw-third` "third").
 - `export.json`: the agent's JSON export, reduced to the step processes (and
   processes they started): their `process_exec`, `process_exit`,
-  `process_kprobe` and `process_tracepoint` events, in agent order.
+  `process_kprobe`, `process_tracepoint` and `process_lsm` events, in agent
+  order.
 - `outcomes.json`: per step the argv, pid, exit status or killing signal, and
   the helper's own report (return value and errno of its syscalls).
 - `refusal.txt`: only where the agent refused the policy; the agent's error
@@ -132,6 +133,9 @@ several hooks apart.
 | `tcp-connect-with-selectors` | example `tcp-connect-with-selectors.yaml` (DAddr 127.0.0.1/8 and 192.168.0.0/16) | |
 | `tcp-connect-only-local-addrs-adapted` | example `tcp-connect-only-local-addrs.yaml` with Sigkill | ADAPTED: binary `/usr/bin/tvw`, excluded range 127.0.0.1/32 (the guest has only the loopback); `--disable-kprobe-multi`; also v1.7.1 |
 | `sys_clock_settime` | example `sys_clock_settime.yaml` (two matchPIDs NotIn entries with followForks) | no kprobe event for any step |
+| `lsm-observe` | own; `lsmhooks` `file_open`, matchBinaries In `/usr/bin/tvw`, matchArgs file Prefix; an open under the watched prefix is posted, another is left alone | `process_lsm` event, `function_name` `file_open`, action POST; also v1.7.1 |
+| `lsm-sigkill` | own; the same hook with a Sigkill action | the watched open is killed (SIGKILL), the other survives; action SIGKILL; also v1.7.1 |
+| `lsm-override` | own; the same hook with an Override `argError: -1` | the watched open returns EPERM (the LSM hook returns the error), the other succeeds; action OVERRIDE; enforced on both releases; also v1.7.1 |
 
 Not recorded: the Override examples on `sys_*` (`hardlink-override.yaml`,
 `symlink-override.yaml`), which the agent refuses on this kernel (no

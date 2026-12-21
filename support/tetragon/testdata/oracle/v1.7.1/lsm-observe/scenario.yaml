@@ -1,0 +1,7 @@
+name: lsm-file-open-observe
+description: One open under the watched prefix is observed via the LSM file_open hook; another is left alone.
+steps:
+  - name: open-watched
+    args: [open, /tmp/lsm-obs-1, "rdonly|creat"]
+  - name: open-other
+    args: [open, /tmp/lsm-none, "rdonly|creat"]

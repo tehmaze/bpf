@@ -44,6 +44,7 @@ func TestSocketLayoutAccess(t *testing.T) {
 		{name: "sk_msg verdict hook", typ: progs.TypeSKMsg, at: progs.AttachSKMsgVerdict, off: 16, size: 4, ok: true},
 
 		{name: "sk_skb vlan_proto", typ: progs.TypeSKSKB, off: 28, size: 4, ok: true},
+		{name: "sk_skb mark", typ: progs.TypeSKSKB, off: 8, size: 4},
 		{name: "sk_skb priority", typ: progs.TypeSKSKB, off: 32, size: 4, ok: true},
 		{name: "sk_skb ingress_ifindex", typ: progs.TypeSKSKB, off: 36, size: 4, ok: true},
 		{name: "sk_skb ifindex", typ: progs.TypeSKSKB, off: 40, size: 4, ok: true},

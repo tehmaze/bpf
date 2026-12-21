@@ -187,9 +187,10 @@ var sockOpsTCPWords = [...]string{
 // skSKBLayout is the __sk_buff of a BPF_PROG_TYPE_SK_SKB program, the
 // stream parser and the stream verdict programs of a socket map. It reads
 // the fields that every packet program reads, the packet pointers and the
-// control buffer, whole and word by word, and writes nothing. The socket
-// addresses and ports, the sk field and the fields that tc and cgroup
-// programs have are left out.
+// control buffer, whole and word by word, and writes nothing. It leaves
+// out mark, which the kernel refuses sk_skb programs on every release from
+// 4.19 to 7.3, the socket addresses and ports, the sk field and the fields
+// that tc and cgroup programs have.
 var skSKBLayout = newSKSKBLayout()
 
 func newSKSKBLayout() *Layout {
@@ -199,7 +200,7 @@ func newSKSKBLayout() *Layout {
 		off  uint32
 		kind FieldKind
 	}{
-		{"len", skbLen, KindScalar}, {"pkt_type", skbPktType, KindScalar}, {"mark", skbMark, KindScalar},
+		{"len", skbLen, KindScalar}, {"pkt_type", skbPktType, KindScalar},
 		{"queue_mapping", skbQueueMapping, KindScalar}, {"protocol", skbProtocol, KindScalar},
 		{"vlan_present", skbVlanPresent, KindScalar}, {"vlan_tci", skbVlanTCI, KindScalar},
 		{"vlan_proto", skbVlanProto, KindScalar}, {"priority", skbPriority, KindScalar},

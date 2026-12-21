@@ -413,6 +413,9 @@ func TestSockSockOps(t *testing.T) {
 func TestSockSKSKBRuns(t *testing.T) {
 	var insns []ebpf.Instruction
 	for off := int16(0); off < 68; off += 4 {
+		if off == 8 {
+			continue // mark, which sk_skb programs may not read
+		}
 		insns = append(insns, ebpf.LdxW(r2, r1, off))
 	}
 	insns = append(insns,

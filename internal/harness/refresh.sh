@@ -141,7 +141,9 @@ replay() {
 	# Each step runs as its own process: set -e does not hold in a function
 	# whose status is tested.
 	local self="$wt/internal/harness/refresh.sh" status=0
-	"$self" apply "$kind" "$dir" && "$self" regenerate "$kind" && "$self" test "$kind" || status=$?
+	# They run in the scratch tree: each goes to the top of the checkout it
+	# starts in.
+	(cd "$wt" && "$self" apply "$kind" "$dir" && "$self" regenerate "$kind" && "$self" test "$kind") || status=$?
 	if [ "$status" -eq 0 ]; then
 		echo "refresh.sh: run $run verifies on $(git rev-parse --short HEAD)" >&2
 		git worktree remove --force "$wt"

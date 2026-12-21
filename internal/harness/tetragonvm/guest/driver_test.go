@@ -143,3 +143,21 @@ func TestAgentArgs(t *testing.T) {
 		}
 	}
 }
+
+func TestSaveLSM(t *testing.T) {
+	dir := t.TempDir()
+	d := &Driver{Dir: dir, LSM: filepath.Join(dir, "none")}
+	d.saveLSM()
+	if _, err := os.Stat(filepath.Join(dir, LSMFile)); err == nil {
+		t.Error("a file for a kernel without a list")
+	}
+	src := filepath.Join(t.TempDir(), "lsm")
+	if err := os.WriteFile(src, []byte("lockdown,bpf"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	d.LSM = src
+	d.saveLSM()
+	if b, err := os.ReadFile(filepath.Join(dir, LSMFile)); err != nil || string(b) != "lockdown,bpf" {
+		t.Errorf("got %q, %v", b, err)
+	}
+}

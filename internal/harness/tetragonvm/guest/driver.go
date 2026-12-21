@@ -43,6 +43,9 @@ type Driver struct {
 	// Policy is the policy file; empty means [PolicyPath].
 	Policy string
 
+	// LSM is the kernel's list of security modules; empty means [LSMPath].
+	LSM string
+
 	// Now returns the time; nil means time.Now.
 	Now func() time.Time
 }
@@ -89,6 +92,7 @@ func (d *Driver) run(ctx context.Context, out *scenario.Outcomes) error {
 	if d.Config.Help {
 		d.saveHelp()
 	}
+	d.saveLSM()
 	agent, err := d.startAgent(&out.Tetragon)
 	if err != nil {
 		return err
@@ -148,6 +152,21 @@ func (d *Driver) saveHelp() {
 		b = append(b, fmt.Sprintf("\n(%v)\n", err)...)
 	}
 	_ = os.WriteFile(filepath.Join(d.dir(), HelpFile), b, 0o644)
+}
+
+// saveLSM copies the kernel's list of active security modules. There is no file
+// when the kernel has no list.
+func (d *Driver) saveLSM() {
+	path := d.LSM
+	if path == "" {
+		path = LSMPath
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		d.logf("no list of security modules: %v", err)
+		return
+	}
+	_ = os.WriteFile(filepath.Join(d.dir(), LSMFile), b, 0o644)
 }
 
 // agentProc is a running agent.

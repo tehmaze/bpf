@@ -21,6 +21,11 @@ func Prepare() error {
 		_ = os.WriteFile("/etc/hostname", []byte("tvm\n"), 0o644)
 	}
 	_ = unix.Sethostname([]byte("tvm"))
+	// The list of active security modules is in securityfs. A kernel without it
+	// has none to list.
+	if _, err := os.Stat(LSMPath); err != nil {
+		_ = unix.Mount("securityfs", "/sys/kernel/security", "securityfs", 0, "")
+	}
 	if err := loopbackUp(); err != nil {
 		return fmt.Errorf("lo up: %w", err)
 	}

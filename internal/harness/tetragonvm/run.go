@@ -11,10 +11,12 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/tehmaze/bpf/internal/harness/distro"
 	"github.com/tehmaze/bpf/internal/harness/tetragonvm/guest"
 	"github.com/tehmaze/bpf/internal/harness/vmrun"
 	"github.com/tehmaze/bpf/internal/tetragon/scenario"
@@ -78,6 +80,16 @@ type Config struct {
 	// Kernel is the pinned kernel series from vmrun's kernels.txt, such as
 	// "6.12". Ignored if KernelImage is set.
 	Kernel string
+
+	// Distro is a profile of the distro kernel manifest, such as
+	// "centos-stream-9", to boot the kernel of instead of a pinned one. The
+	// command bpf-distro fetch has to have put it in DistroCache. The kernels
+	// are for amd64. It cannot be combined with KernelImage.
+	Distro string
+
+	// DistroCache is the cache directory of bpf-distro; empty means
+	// $LOADCHECK_CACHE or <user cache dir>/bpf-loadcheck, as for that command.
+	DistroCache string
 
 	// KernelImage is the path of a kernel image to boot instead of a pinned
 	// one: a bzImage for amd64, an uncompressed Image for arm64.
@@ -179,15 +191,29 @@ type Meta struct {
 	KernelTag     string `json:"kernel_tag,omitempty"`
 	KernelRelease string `json:"kernel_release,omitempty"`
 
+	// KernelProfile, KernelPackage and KernelPackageDigest name the distro
+	// kernel: its profile, and the package it is from with its digest.
+	KernelProfile       string `json:"kernel_profile,omitempty"`
+	KernelPackage       string `json:"kernel_package,omitempty"`
+	KernelPackageDigest string `json:"kernel_package_digest,omitempty"`
+
+	// LSM is the kernel's list of active security modules, as in
+	// /sys/kernel/security/lsm; empty when the kernel has none.
+	LSM string `json:"lsm,omitempty"`
+
+	// AgentFeatures are the features of the kernel that the agent detected and
+	// logged at its start, such as "kprobe_multi", with "true" or "false".
+	AgentFeatures map[string]string `json:"agent_features,omitempty"`
+
 	// Accel is the accelerator qemu used.
-	Accel string `json:"accel"`
+	Accel string `json:"accel,omitempty"`
 
 	// BootSeconds is the time from qemu start to the guest init's first
 	// message; TotalSeconds is the whole VM run; AgentStartSeconds is the
 	// time from starting the agent to its readiness marker.
-	BootSeconds       float64 `json:"boot_seconds"`
-	TotalSeconds      float64 `json:"total_seconds"`
-	AgentStartSeconds float64 `json:"agent_start_seconds"`
+	BootSeconds       float64 `json:"boot_seconds,omitempty"`
+	TotalSeconds      float64 `json:"total_seconds,omitempty"`
+	AgentStartSeconds float64 `json:"agent_start_seconds,omitempty"`
 
 	// AgentArgv is the agent's command line in the guest.
 	AgentArgv []string `json:"agent_argv"`
@@ -199,7 +225,7 @@ type Meta struct {
 // Guest paths of the staged files.
 func stagedFiles() []string {
 	var fs []string
-	for _, f := range []string{guest.ExportFile, guest.AgentLogFile, guest.OutcomesFile, guest.HelpFile} {
+	for _, f := range []string{guest.ExportFile, guest.AgentLogFile, guest.OutcomesFile, guest.HelpFile, guest.LSMFile} {
 		fs = append(fs, guest.OutDir+"/"+f)
 	}
 	return fs
@@ -244,6 +270,11 @@ func Run(ctx context.Context, c Config) (*Result, error) {
 	}
 	meta := Meta{Arch: arch, Release: rel.Tag, ReleaseDigest: rel.Digest}
 	vmlinuz := c.KernelImage
+	if c.Distro != "" {
+		if vmlinuz, err = c.distroKernel(arch, &meta); err != nil {
+			return nil, err
+		}
+	}
 	if vmlinuz == "" {
 		if vmlinuz, err = c.fetchKernel(ctx, arch, &meta); err != nil {
 			return nil, err
@@ -315,6 +346,8 @@ func Run(ctx context.Context, c Config) (*Result, error) {
 	res.ExportRaw = file(guest.ExportFile)
 	res.AgentLog = string(file(guest.AgentLogFile))
 	res.Help = string(file(guest.HelpFile))
+	res.Meta.LSM = strings.TrimSpace(string(file(guest.LSMFile)))
+	res.Meta.AgentFeatures = agentFeatures(res.AgentLog)
 	if raw := file(guest.OutcomesFile); raw != nil {
 		if res.Outcomes, err = scenario.ReadOutcomes(raw); err != nil {
 			return res, err
@@ -332,6 +365,67 @@ func Run(ctx context.Context, c Config) (*Result, error) {
 		return res, fmt.Errorf("tetragonvm: guest driver: %s", res.Outcomes.Error)
 	}
 	return res, nil
+}
+
+// distroKernel returns the image of the distro kernel c names.
+func (c Config) distroKernel(arch string, meta *Meta) (string, error) {
+	switch {
+	case c.KernelImage != "":
+		return "", errors.New("tetragonvm: Distro and KernelImage are both set")
+	case arch != "amd64":
+		return "", fmt.Errorf("tetragonvm: the distro kernels are for amd64, not %s", arch)
+	}
+	m, err := distro.Embedded()
+	if err != nil {
+		return "", err
+	}
+	es := m.Profile(c.Distro)
+	if len(es) == 0 {
+		return "", fmt.Errorf("tetragonvm: no distro kernel %q in the manifest", c.Distro)
+	}
+	cache := c.DistroCache
+	if cache == "" {
+		cache = os.Getenv("LOADCHECK_CACHE")
+	}
+	if cache == "" {
+		base, err := os.UserCacheDir()
+		if err != nil {
+			return "", err
+		}
+		cache = filepath.Join(base, "bpf-loadcheck")
+	}
+	img := filepath.Join(distro.KernelDir(cache, es[0].SHA256), distro.KernelImageFile)
+	if _, err := os.Stat(img); err != nil {
+		return "", fmt.Errorf("tetragonvm: %w: run \"bpf-distro fetch %s\"", err, c.Distro)
+	}
+	meta.KernelProfile, meta.KernelPackage, meta.KernelPackageDigest = c.Distro, es[0].Package, "sha256:"+es[0].SHA256
+	return img, nil
+}
+
+var (
+	featuresRE = regexp.MustCompile(`BPF detected features: ([^"\n]*)`)
+	featureRE  = regexp.MustCompile(`([a-z0-9_]+): ([a-z0-9]+)`)
+)
+
+// agentFeatures reads the line in the agent's log with the features it
+// detected; nil when there is none.
+func agentFeatures(log string) map[string]string {
+	line := featuresRE.FindStringSubmatch(log)
+	if line == nil {
+		return nil
+	}
+	fs := map[string]string{}
+	for _, f := range featureRE.FindAllStringSubmatch(line[1], -1) {
+		fs[f[1]] = f[2]
+	}
+	return fs
+}
+
+// Recording returns the part of m that says what was recorded, without what
+// differs from run to run: the timings and the accelerator.
+func (m Meta) Recording() Meta {
+	m.Accel, m.BootSeconds, m.TotalSeconds, m.AgentStartSeconds = "", 0, 0, 0
+	return m
 }
 
 func (c Config) fetchKernel(ctx context.Context, arch string, meta *Meta) (string, error) {

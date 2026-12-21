@@ -29,6 +29,9 @@ const (
 	// BPFLib is the directory with the agent's BPF objects.
 	BPFLib = "/usr/local/lib/tetragon/bpf/"
 
+	// LSMPath is the kernel's list of active security modules.
+	LSMPath = "/sys/kernel/security/lsm"
+
 	// OutDir receives the files the host copies back.
 	OutDir = "/tmp/tvm-out"
 )
@@ -39,6 +42,7 @@ const (
 	AgentLogFile = "agent.log"
 	OutcomesFile = "outcomes.json"
 	HelpFile     = "tetragon-help.txt"
+	LSMFile      = "lsm"
 )
 
 // DefaultReadyMarker is the agent log text that means the agent is loaded and

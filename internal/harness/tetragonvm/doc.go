@@ -48,6 +48,19 @@
 //	    -scenario ../tetragon/testdata/smoke/scenario.yaml \
 //	    -out ../tetragon/testdata/smoke/recorded
 //
+// meta.json says what the run used: the release and the kernel with their
+// digests, the agent's command line, the features of the kernel that the agent
+// detected, and the active security modules. With -corpus-out a case gets one
+// without the timings.
+//
+// # Distribution kernels
+//
+// -distro NAME ([Config.Distro]) boots a kernel of the manifest in
+// internal/harness/distro, such as centos-stream-9, which "bpf-distro fetch NAME"
+// downloads and unpacks first. Only the kernel is the distribution's: the guest
+// has the same small initramfs, without its userspace, such as systemd or an
+// SELinux policy.
+//
 // The guest is x86_64 by default and needs qemu-system-x86_64; KVM is used
 // when /dev/kvm is usable, else TCG emulation, which is slower but works.
 // With -arch arm64 ([Config.Arch]) the guest is an arm64 virt machine under

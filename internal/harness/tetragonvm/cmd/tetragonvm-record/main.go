@@ -10,8 +10,8 @@
 // The output directory gets export.json (the agent's JSON events),
 // agent.log, outcomes.json (per step: argv, pid, exit status or signal, the
 // helper's ret and errno), console.log and meta.json. With -corpus-out the
-// export reduced to the step processes and their children, and the outcomes,
-// are also written to a second directory.
+// export reduced to the step processes and their children, the outcomes, and
+// meta.json without the timings are also written to a second directory.
 package main
 
 import (
@@ -48,6 +48,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	arch := fs.String("arch", "amd64", "guest architecture: amd64 or arm64")
 	kernel := fs.String("kernel", "6.12", "pinned kernel series")
 	kernelImage := fs.String("kernel-image", "", "boot this kernel image instead of a pinned kernel")
+	distroName := fs.String("distro", "", "boot this kernel of the distro manifest, such as centos-stream-9, instead of a pinned kernel; \"bpf-distro fetch\" gets it")
+	distroCache := fs.String("distro-cache", "", "bpf-distro cache directory (default $LOADCHECK_CACHE or <user cache>/bpf-loadcheck)")
 	kernelCache := fs.String("kernel-cache", "", "kernel cache directory (default <user cache>/bpf/vmrun)")
 	release := fs.String("release", tetragonvm.DefaultRelease, "Tetragon release tag")
 	releaseCache := fs.String("release-cache", "", "Tetragon cache directory (default <user cache>/bpf/tetragon)")
@@ -61,7 +63,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var extra listFlag
 	fs.Var(&extra, "agent-arg", "extra agent flag, e.g. --disable-kprobe-multi (repeatable)")
 	verbose := fs.Bool("v", false, "show the guest console")
-	corpus := fs.String("corpus-out", "", "also write export.json, reduced to the step processes and their children, and outcomes.json to this directory")
+	corpus := fs.String("corpus-out", "", "also write export.json, reduced to the step processes and their children, outcomes.json and meta.json to this directory")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -84,6 +86,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	cfg := tetragonvm.Config{
 		Arch:   *arch,
 		Kernel: *kernel, KernelImage: *kernelImage, KernelCache: *kernelCache,
+		Distro: *distroName, DistroCache: *distroCache,
 		Release: *release, ReleaseCache: *releaseCache,
 		Policy: pol, Scenario: sc,
 		Agent:   guest.Config{LogLevel: *logLevel, Help: *help, ExtraArgs: extra},
@@ -161,6 +164,9 @@ func writeCorpus(dir string, r *tetragonvm.Result) error {
 	if err := os.WriteFile(filepath.Join(dir, guest.OutcomesFile), append(b, '\n'), 0o644); err != nil {
 		return err
 	}
+	if err := writeMeta(dir, r.Meta.Recording()); err != nil {
+		return err
+	}
 	refusal := filepath.Join(dir, "refusal.txt")
 	var line string
 	for _, l := range strings.Split(r.AgentLog, "\n") {
@@ -189,6 +195,14 @@ func writeOptional(path string, data []byte) error {
 	return os.WriteFile(path, data, 0o644)
 }
 
+func writeMeta(dir string, m tetragonvm.Meta) error {
+	b, err := json.MarshalIndent(m, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, "meta.json"), append(b, '\n'), 0o644)
+}
+
 func write(dir string, r *tetragonvm.Result) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -208,11 +222,9 @@ func write(dir string, r *tetragonvm.Result) error {
 		}
 		files[guest.OutcomesFile] = append(b, '\n')
 	}
-	meta, err := json.MarshalIndent(r.Meta, "", "  ")
-	if err != nil {
+	if err := writeMeta(dir, r.Meta); err != nil {
 		return err
 	}
-	files["meta.json"] = append(meta, '\n')
 	for name, data := range files {
 		if err := os.WriteFile(filepath.Join(dir, name), data, 0o644); err != nil {
 			return err

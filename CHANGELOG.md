@@ -60,6 +60,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   rest of what a program needs.
 - `ebpf/object`: `WithSharedMaps` shares maps between collections by name,
   checked against each map's definition.
+- `ebpf/object`: `WithSectionPrefixes` types programs in sections named after
+  a known one, such as `tc/entry` or `xdp/tail`, as cilium/ebpf does.
 - `ebpf/object`: accepts section names with a leading `?` and marks those
   programs as not loaded automatically.
 - `ebpf/object`: relocates `__arena` global variables into the object's arena

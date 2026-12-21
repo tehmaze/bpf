@@ -64,6 +64,11 @@ const (
 // existing VMs. A HelperSet must not be modified concurrently.
 type HelperSet struct {
 	fns map[int32]HelperFunc
+
+	// builtin marks the helpers that a default set installed itself and that
+	// no Register has replaced since, for checks that apply only to the
+	// package's own helpers (see [WithTimers]).
+	builtin map[int32]bool
 }
 
 // NewHelperSet returns an empty helper set.
@@ -74,11 +79,27 @@ func NewHelperSet() *HelperSet {
 // Register installs fn as helper id, replacing any previous helper; a nil fn
 // removes it.
 func (h *HelperSet) Register(id int32, fn HelperFunc) {
+	delete(h.builtin, id)
 	if fn == nil {
 		delete(h.fns, id)
 		return
 	}
 	h.fns[id] = fn
+}
+
+// registerBuiltin installs one of the package's own helpers and marks it so.
+func (h *HelperSet) registerBuiltin(id int32, fn HelperFunc) {
+	h.fns[id] = fn
+	if h.builtin == nil {
+		h.builtin = make(map[int32]bool)
+	}
+	h.builtin[id] = true
+}
+
+// isBuiltin reports whether helper id is the package's own, as a default set
+// installed it.
+func (h *HelperSet) isBuiltin(id int32) bool {
+	return h.builtin[id]
 }
 
 // Has reports whether helper id is registered.

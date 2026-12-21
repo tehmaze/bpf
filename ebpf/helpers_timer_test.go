@@ -523,6 +523,27 @@ func TestTimerWithoutTimersIsRefused(t *testing.T) {
 	}
 }
 
+// TestTimerOwnHelperIsNotRefused checks that the refusal without a timer
+// table is for the package's own helpers only: a host helper registered under
+// a timer helper's number runs, also when it wraps the package's helper.
+func TestTimerOwnHelperIsNotRefused(t *testing.T) {
+	for _, id := range []int32{HelperTimerInit, HelperTimerSetCallback, HelperTimerStart, HelperTimerCancel} {
+		h := DefaultHelpers()
+		builtin, _ := h.Lookup(id)
+		h.Register(id, func(c *Call) (uint64, error) { return 0, nil })
+		insns := prog(movK(R1, 0), callH(id), exit())
+		if _, err := New(insns, WithHelpers(h)); err != nil {
+			t.Errorf("helper %d of the host: %v", id, err)
+		}
+
+		h = DefaultHelpers()
+		h.Register(id, func(c *Call) (uint64, error) { return builtin(c) })
+		if _, err := New(insns, WithHelpers(h)); err != nil {
+			t.Errorf("helper %d wrapped by the host: %v", id, err)
+		}
+	}
+}
+
 func TestTimerKernelGate(t *testing.T) {
 	m := newTimerArray(1)
 	insns := prog(movK(R1, 0), callH(HelperTimerCancel), exit())

@@ -3,7 +3,6 @@ package ebpf
 import (
 	"fmt"
 	"math"
-	"reflect"
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
@@ -100,39 +99,15 @@ func registerTimerHelpers(h *HelperSet, cfg *helperConfig) {
 		}
 		return cfg.clock()
 	}
-	h.Register(HelperTimerInit, helperTimerInit)
-	h.Register(HelperTimerSetCallback, helperTimerSetCallback)
-	h.Register(HelperTimerStart, timerStartHelper(now))
-	h.Register(HelperTimerCancel, helperTimerCancel)
+	h.registerBuiltin(HelperTimerInit, helperTimerInit)
+	h.registerBuiltin(HelperTimerSetCallback, helperTimerSetCallback)
+	h.registerBuiltin(HelperTimerStart, timerStartHelper(now))
+	h.registerBuiltin(HelperTimerCancel, helperTimerCancel)
 }
 
 // timerStartHelper returns bpf_timer_start reading the time with now.
 func timerStartHelper(now func(*Call) uint64) HelperFunc {
 	return func(c *Call) (uint64, error) { return helperTimerStart(c, now) }
-}
-
-// isBuiltinTimerHelper reports whether fn, registered as helper id, is one of
-// the helpers of this file, as opposed to a helper of the host's own with the
-// same number. It compares code addresses, which is what identifies a
-// function, closures of one literal included.
-func isBuiltinTimerHelper(id int32, fn HelperFunc) bool {
-	if fn == nil {
-		return false
-	}
-	var want HelperFunc
-	switch id {
-	case HelperTimerInit:
-		want = helperTimerInit
-	case HelperTimerSetCallback:
-		want = helperTimerSetCallback
-	case HelperTimerStart:
-		want = timerStartHelper(nil)
-	case HelperTimerCancel:
-		want = helperTimerCancel
-	default:
-		return false
-	}
-	return reflect.ValueOf(fn).Pointer() == reflect.ValueOf(want).Pointer()
 }
 
 // timerValue resolves a pointer to a struct bpf_timer to the storage of the

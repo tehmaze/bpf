@@ -92,3 +92,18 @@ func TestFindSocketNilEnv(t *testing.T) {
 		t.Error("a nil Env finds sockets")
 	}
 }
+
+func TestSocketImageMappedAddresses(t *testing.T) {
+	conn := &Socket{Family: AFInet, Protocol: ProtoTCP, LocalIP: netip.MustParseAddr("127.0.0.1"), RemoteIP: netip.MustParseAddr("10.1.2.3")}
+	img := conn.SockImage()
+	if string(img[36:44]) != "\x00\x00\xff\xff\x7f\x00\x00\x01" || string(img[64:72]) != "\x00\x00\xff\xff\x0a\x01\x02\x03" || string(img[24:28]) != "\x7f\x00\x00\x01" {
+		t.Errorf("connected socket: %x", img[24:72])
+	}
+	lis := &Socket{Family: AFInet, Protocol: ProtoTCP, LocalIP: netip.MustParseAddr("127.0.0.1")}
+	udp := &Socket{Family: AFInet, Protocol: ProtoUDP, LocalIP: netip.MustParseAddr("127.0.0.1"), RemoteIP: netip.MustParseAddr("10.1.2.3")}
+	for name, s := range map[string]*Socket{"listener": lis, "udp": udp} {
+		if img := s.SockImage(); string(img[28:44]) != string(make([]byte, 16)) {
+			t.Errorf("%s: ip6 fields %x", name, img[28:44])
+		}
+	}
+}

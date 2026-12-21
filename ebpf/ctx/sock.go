@@ -125,6 +125,12 @@ type Socket struct {
 // network byte order (src_port is in host order, dst_port a 16-bit field
 // followed by 2 bytes of padding), the other fields in host order. The
 // image is built once; callers must not modify it.
+//
+// Known divergence: when a socket has no receive queue mapping, the
+// kernel's rewritten load of rx_queue_mapping yields -1 as a 64-bit value,
+// so even a 4-byte load sets all 64 bits. A load from the image
+// zero-extends and yields 0xffffffff. Programs that treat the field as the
+// __s32 it is see the same value.
 func (s *Socket) SockImage() []byte {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -139,10 +145,14 @@ func (s *Socket) SockImage() []byte {
 	le.PutUint32(b[12:], s.Protocol)
 	le.PutUint32(b[16:], s.Mark)
 	le.PutUint32(b[20:], s.Priority)
-	putAddr(b[24:28], b[28:44], s.LocalIP, s.Family)
+	// An IPv4 TCP socket with a peer (connected or accepted) shows both
+	// addresses v4-mapped in the ip6 fields, as observed on kernels 6.19
+	// to 7.3; listeners and UDP sockets show zero there.
+	mapped := s.Family == AFInet && s.Protocol == ProtoTCP && s.RemoteIP.IsValid()
+	putAddr(b[24:28], b[28:44], s.LocalIP, s.Family, mapped)
 	le.PutUint32(b[44:], uint32(s.LocalPort))
 	binary.BigEndian.PutUint16(b[48:], s.RemotePort)
-	putAddr(b[52:56], b[56:72], s.RemoteIP, s.Family)
+	putAddr(b[52:56], b[56:72], s.RemoteIP, s.Family, mapped)
 	le.PutUint32(b[72:], s.State)
 	le.PutUint32(b[76:], uint32(s.RxQueueMapping))
 	s.sock, s.sockOnce = b, true
@@ -180,8 +190,15 @@ func (s *Socket) TCPSockImage() []byte {
 // bytes of an IPv4 address in ip4, the sixteen of an IPv6 address in ip6,
 // each in network byte order. A socket of the other family has zero there;
 // a v4-mapped address of an AF_INET6 socket fills ip4 too.
-func putAddr(ip4, ip6 []byte, a netip.Addr, family uint32) {
+func putAddr(ip4, ip6 []byte, a netip.Addr, family uint32, mapped bool) {
 	if !a.IsValid() {
+		return
+	}
+	if mapped && a.Is4() {
+		b := a.As4()
+		copy(ip4, b[:])
+		ip6[10], ip6[11] = 0xff, 0xff
+		copy(ip6[12:], b[:])
 		return
 	}
 	if a.Is4() || a.Is4In6() {

@@ -642,8 +642,15 @@ func TestOracleSockLookup(t *testing.T) {
 				if i >= slotFirstField && name == "" {
 					continue
 				}
-				if kslots[i] != oslots[i] {
-					t.Errorf("%s: kernel %#x, interpreter %#x", name, kslots[i], oslots[i])
+				kv, ov := kslots[i], oslots[i]
+				if name == "bpf_sock.rx_queue_mapping" {
+					// The kernel's rewritten load writes a 64-bit -1 for "no
+					// queue"; a load from our byte image zero-extends. Only
+					// the low 32 bits (the __s32 field) are comparable.
+					kv, ov = uint64(uint32(kv)), uint64(uint32(ov))
+				}
+				if kv != ov {
+					t.Errorf("%s: kernel %#x, interpreter %#x", name, kv, ov)
 				}
 			}
 			t.Logf("kernel: found=%d full=%d tcp=%d listener=%d toTCP=%d", kslots[slotLookup], kslots[slotFull], kslots[slotTCP], kslots[slotListener], kslots[slotToTCP])

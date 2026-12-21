@@ -140,6 +140,9 @@ type Plan struct {
 	// told apart by the function of the event. Two hooks on one function
 	// cannot be told apart, and both are listed.
 	RecordedHooks map[string][]int
+
+	// AgentArgs are the extra flags the recorded run gave the agent.
+	AgentArgs []string
 }
 
 // LoadPlan reads the case called name from the corpus in dir.
@@ -160,7 +163,7 @@ func LoadPlan(dir, name string) (*Plan, error) {
 	if err != nil {
 		return nil, fmt.Errorf("case %s: %w", name, err)
 	}
-	p := &Plan{Name: name, Dir: cdir, Policy: pols[0], Hooks: pols[0].Hooks(), Skipped: map[string]string{}}
+	p := &Plan{Name: name, Dir: cdir, Policy: pols[0], Hooks: pols[0].Hooks(), Skipped: map[string]string{}, AgentArgs: slices.Clone(sc.AgentArgs)}
 	for _, s := range sc.Steps {
 		st := Step{Name: s.Name, Bin: s.Bin, Args: slices.Clone(s.Args)}
 		fn, raw, err := stepCall(s.Args)

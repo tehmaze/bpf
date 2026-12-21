@@ -95,6 +95,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   helpers, with tunnel options on `ctx.TunnelKey`.
 - `ebpf`: cgroup sock_addr and cgroup sock programs run on `ctx.SockAddr` and
   `ctx.CgroupSock`, and `bpf_sk_assign` works at tc ingress.
+- `ebpf`: kptr fields in map values, `bpf_kptr_xchg`, and the
+  `bpf_task_acquire`, `bpf_task_release` and `bpf_task_from_pid` kfuncs; a run
+  that ends holding a reference fails.
 - `ebpf`: iterator programs run on a `ctx.Iter` through `VM.RunIter`, with
   `bpf_seq_printf` and the `bpf_sock_destroy` kfunc.
 - `ebpf`: the `bpf_timer` helpers; map values can hold a `struct bpf_timer`,

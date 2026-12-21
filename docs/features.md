@@ -44,7 +44,7 @@ program counter, and `KernelVersion`.
 - `WithVerifier`: runs a tracking verifier such as `ebpf/verifier` in `New`.
 - Bounds-checked memory model; per-run instruction limit (default 1,000,000);
   at most 8 call frames of 512 bytes each.
-- Helpers (`DefaultHelpers`, 123 in all):
+- Helpers (`DefaultHelpers`, 124 in all):
   - maps: `map_lookup_elem`, `map_update_elem`, `map_delete_elem`,
     `map_push_elem`, `map_pop_elem`, `map_peek_elem`,
     `map_lookup_percpu_elem`, `for_each_map_elem`, `tail_call`;
@@ -66,7 +66,8 @@ program counter, and `KernelVersion`.
     `tcp_sock`, `skc_to_tcp_sock`, `skc_to_tcp_request_sock`,
     `get_listener_sock`, `sk_storage_get`, `sk_storage_delete`;
   - strings: `strncmp`, `snprintf`, `seq_printf`, `strtol`, `strtoul`;
-  - locks and storage: `spin_lock`, `spin_unlock`, `get_local_storage`;
+  - locks and storage: `spin_lock`, `spin_unlock`, `get_local_storage`,
+    `kptr_xchg`;
   - timers, fired by `Timers.Advance` (see `WithTimers`): `timer_init`,
     `timer_set_callback`, `timer_start`, `timer_cancel`;
   - dynptrs: `dynptr_from_mem`, `dynptr_read`, `dynptr_write`,
@@ -90,7 +91,8 @@ program counter, and `KernelVersion`.
     function address.
 - Custom helpers via `HelperSet.Register`, and `HelperSet.Lookup` to wrap
   one; `Call.Bytes`, `CString`, `Map`, `MapValue`, `Exit` and `Callback` for
-  helper authors. kfuncs by name with `KfuncSet`, and ksyms with
+  helper authors. kfuncs by name with `KfuncSet` (`bpf_task_acquire`,
+  `bpf_task_release` and `bpf_task_from_pid` are built in), and ksyms with
   `WithKsyms`.
 - Iterator programs run on a `ctx.Iter` through `VM.RunIter`, once per
   object, with the `bpf_sock_destroy` kfunc.
@@ -108,6 +110,9 @@ program counter, and `KernelVersion`.
   error conditions, and `Errno` to map errors to Linux errno values.
 - A value's `struct bpf_spin_lock` is left alone by updates, which accept
   `BPF_F_LOCK`; `LookupElem` returns user space a copy with the lock cleared.
+- Values can hold kptrs (`Spec.Kptrs`, found from BTF by `ebpf/object`). Only
+  `task_struct` references are modelled; user-space updates release them as
+  each kernel release does, and other pointees are refused.
 - Safe for concurrent use; `Array.All` and `Hash.All` iterate with `iter.Seq2`.
 - `RingBufReader` and `PerfReader` read what programs write, as user space
   does.

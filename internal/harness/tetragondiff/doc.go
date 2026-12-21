@@ -19,7 +19,8 @@
 // VM harness, after the execve map of the kernel got the entry that the machine
 // built for the child. The programs are attached as kprobes (and kretprobes)
 // through the kprobe PMU, and they send their events to the ring buffer of the
-// object, as they do in the machine. LSM programs attach to their bpf_lsm_
+// object, or, for the objects of kernels before 5.11 that have none, to a perf
+// event on CPU 0 in the slot 0 of its perf event array. LSM programs attach to their bpf_lsm_
 // hook and need a kernel booted with bpf in its lsm= list; uprobe programs
 // attach through the uprobe PMU to a function of the test binary.
 // [Compare] reports every difference in what the programs did: whether they

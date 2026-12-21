@@ -32,6 +32,10 @@ const (
 // eventMap is the ring buffer the programs send their records to.
 const eventMap = "tg_rb_events"
 
+// perfMap is the perf event array the objects without a ring buffer send
+// their records to.
+const perfMap = "tcpmon_map"
+
 // SkipError says that the kernel lacks something the differential needs. The
 // test skips on it.
 type SkipError struct{ Reason string }
@@ -53,7 +57,7 @@ type rig struct {
 	// follows the core program; it shares the maps of entry.
 	output *kernelObject
 
-	entryRing, retRing *ring
+	entryRing, retRing source
 	links              []int
 	layout             *Layout
 
@@ -263,17 +267,28 @@ func (r *rig) loadKernel(path, entry string, target *btf.Spec, m *bpfpolicy.Mach
 	return k, nil
 }
 
-func (r *rig) openRing(k *kernelObject) (*ring, error) {
-	fd, ok := k.maps[eventMap]
-	spec := k.coll.Map(eventMap)
-	if !ok || spec == nil {
-		return nil, fmt.Errorf("the object has no map %s", eventMap)
+func (r *rig) openRing(k *kernelObject) (source, error) {
+	if fd, ok := k.maps[eventMap]; ok && k.coll.Map(eventMap) != nil {
+		n, err := ringSize(k.coll.Map(eventMap))
+		if err != nil {
+			return nil, err
+		}
+		rg, err := openRing(fd, n)
+		if err != nil {
+			return nil, err
+		}
+		return rg, nil
 	}
-	n, err := ringSize(spec)
-	if err != nil {
-		return nil, err
+	// The objects for kernels before 5.8 have no ring buffer: they write to
+	// the perf event array, with one event on CPU 0, where the child runs.
+	if fd, ok := k.maps[perfMap]; ok {
+		pr, err := openPerf(fd)
+		if err != nil {
+			return nil, err
+		}
+		return pr, nil
 	}
-	return openRing(fd, n)
+	return nil, fmt.Errorf("the object has neither map %s nor %s", eventMap, perfMap)
 }
 
 func ringSize(spec *object.MapSpec) (uint32, error) {
@@ -321,7 +336,7 @@ func (r *rig) close() {
 		_ = unix.Close(fd)
 	}
 	r.links = nil
-	for _, rg := range []*ring{r.entryRing, r.retRing} {
+	for _, rg := range []source{r.entryRing, r.retRing} {
 		if rg != nil {
 			rg.close()
 		}
@@ -480,9 +495,13 @@ func (r *rig) refineSock(p *pending, out *bpfpolicy.Outcome, entries []Event, re
 }
 
 // events reads the records of a ring that the process pid sent.
-func (r *rig) events(rg *ring, pid uint32) ([]Event, error) {
+func (r *rig) events(rg source, pid uint32) ([]Event, error) {
 	var out []Event
-	for _, rec := range rg.drain() {
+	recs := rg.drain()
+	if n := rg.lost(); n != 0 {
+		return nil, fmt.Errorf("the kernel lost %d records of the programs", n)
+	}
+	for _, rec := range recs {
 		e, err := r.layout.Decode(rec)
 		if err != nil {
 			return nil, err

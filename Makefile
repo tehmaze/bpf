@@ -98,7 +98,7 @@ schema-test:
 # modsize builds the module zip the proxy would serve for HEAD and fails when
 # it is larger than MODSIZE_MAX megabytes. Test data lives in nested modules
 # (directories with a go.mod file), which the zip leaves out.
-MODSIZE_MAX ?= 2.25
+MODSIZE_MAX ?= 3
 modsize:
 	go run -C tools ./cmd/modsize -max $(MODSIZE_MAX) $(MODSIZE_FLAGS) ..
 

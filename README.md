@@ -189,8 +189,9 @@ kernel, is in [docs/semantics.md](docs/semantics.md).
 ## Limitations
 
 - `ebpf.Validate` is structural only. `ebpf/verifier` tracks types and ranges,
-  but it judges socket filter, tc, XDP, kprobe, tracepoint and some cgroup
-  programs only, and returns not implemented for the other program types.
+  but it judges socket filter, tc, XDP, some cgroup, kprobe, tracepoint and
+  raw tracepoint programs only, and returns not implemented for the other
+  program types.
   Both checkers still disagree with the kernel on some programs.
 - No pcap-expression compiler.
 - eBPF memory accesses are little endian, whatever the byte order of the

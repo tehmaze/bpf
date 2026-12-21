@@ -115,7 +115,7 @@ func runLint(args []string, stdout, stderr io.Writer) int {
 				if status == exitOK {
 					status = exitError
 				}
-			} else if !warnings {
+			} else if !warnings && !fd.Unknown {
 				continue
 			}
 

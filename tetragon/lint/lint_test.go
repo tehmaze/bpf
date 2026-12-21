@@ -99,6 +99,10 @@ func TestLint(t *testing.T) {
 
 	new612 := mainline(t, "mainline-6.12")
 	uek8 := mainline(t, "oracle-9-uek8")
+
+	// The feature profiles are all of x86_64 kernels.
+	const otherArch = "warning: cannot tell: the features are those of a kernel for x86_64"
+
 	stream9 := mainline(t, "centos-stream-9")
 	old419 := mainline(t, "mainline-4.19")
 
@@ -124,10 +128,12 @@ func TestLint(t *testing.T) {
 		{
 			name: "syscall resolved through the arm64 wrapper", policy: "syscall-wrapper", feat: new612,
 			kern: mp(kern, func(p *symbols.Profile) { p.Arch = "arm64"; p.Functions = []string{"__arm64_sys_write"} }),
+			want: []string{otherArch},
 		},
 		{
 			name: "syscall resolved through __se_", policy: "syscall-wrapper", feat: new612,
 			kern: mp(kern, func(p *symbols.Profile) { p.Arch = "riscv64"; p.Functions = []string{"__se_sys_write"} }),
+			want: []string{otherArch},
 		},
 		{
 			name: "syscall resolved by the bare name", policy: "syscall-wrapper", feat: new612,
@@ -170,16 +176,17 @@ func TestLint(t *testing.T) {
 		{
 			name: "override on a security function of an older arm64 kernel", policy: "override-security", feat: new612,
 			kern: mp(kern, func(p *symbols.Profile) { p.Arch, p.Release = "arm64", "6.1.0" }),
-			want: []string{"warning: cannot tell: Override on a function that is not a system call needs fmod_ret programs"},
+			want: []string{otherArch, "warning: cannot tell: Override on a function that is not a system call needs fmod_ret programs"},
 		},
 		{
 			name: "override on a security function of an arm64 kernel without a release", policy: "override-security", feat: new612,
 			kern: mp(kern, func(p *symbols.Profile) { p.Arch, p.Release = "arm64", "" }),
-			want: []string{"warning: cannot tell: Override on a function that is not a system call needs fmod_ret programs"},
+			want: []string{otherArch, "warning: cannot tell: Override on a function that is not a system call needs fmod_ret programs"},
 		},
 		{
 			name: "override on a security function of an arm64 kernel", policy: "override-security", feat: new612,
 			kern: mp(kern, func(p *symbols.Profile) { p.Arch, p.Release = "arm64", "6.12.0-204.92.4.2.el9uek.aarch64" }),
+			want: []string{otherArch},
 		},
 		{
 			name: "override target not on the list", policy: "override-not-injectable", kern: kern, feat: uek8,

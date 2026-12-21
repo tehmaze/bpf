@@ -55,7 +55,8 @@ func TestRecordedProfilesLoad(t *testing.T) {
 // TestLintRecordedProfiles lints clean policies against the recorded profiles,
 // so a kprobe, a tracepoint and a syscall kprobe all resolve against a real
 // kernel's symbols. The syscall kprobe resolves through the arch-specific
-// wrapper, which on the arm64 profile is __arm64_sys_write.
+// wrapper, which on the arm64 profile is __arm64_sys_write. The features are of
+// an x86_64 kernel, which the lint points out for the arm64 profile.
 func TestLintRecordedProfiles(t *testing.T) {
 	feat := mainline(t, "mainline-6.12")
 
@@ -69,6 +70,14 @@ func TestLintRecordedProfiles(t *testing.T) {
 			for _, name := range []string{"ok", "syscall-wrapper"} {
 				t.Run(name, func(t *testing.T) {
 					got := Lint(policy(t, name), p, feat, LintOptions{})
+					if rp.arch == "arm64" {
+						if len(got) == 0 || !got[0].Unknown || !strings.Contains(got[0].Message, "kernel for x86_64") {
+							t.Fatalf("no word on features of another architecture: %v", got)
+						}
+
+						got = got[1:]
+					}
+
 					if len(got) == 0 {
 						return
 					}

@@ -79,9 +79,10 @@
 // LSM hook or tracepoint the kernel does not have, uprobes the kernel cannot
 // run, Override actions the kernel cannot carry out on their function, and
 // actions the kernel has no helper, program type or attach type for.
-// -no-kprobe-multi says the agent attaches kprobes one by one. -W adds
-// warnings, which cover what the check cannot settle. The exit status is 1
-// when a policy cannot work on the kernel.
+// -no-kprobe-multi says the agent attaches kprobes one by one. What the kernel's
+// data does not settle is printed as a warning; -W adds the other warnings. The
+// exit status is 1 when a policy cannot work on the kernel, and not for a
+// warning.
 //
 // diff looks for an event on which two policy files act differently. It is a
 // bounded search, not a proof of equivalence: for each hook either policy

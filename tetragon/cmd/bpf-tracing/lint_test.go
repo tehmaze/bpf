@@ -46,6 +46,20 @@ func TestLint(t *testing.T) {
 			stdout: []string{`warning ignore-missing/kprobe no_such_function: function "no_such_function" not in this kernel`},
 		},
 		{
+			name: "what cannot be told is shown without -W", args: with(lintdata + "/override-ok.yaml"), code: exitOK,
+			stdout: []string{"warning override-ok: cannot tell: Override on a system call needs a kernel built with CONFIG_BPF_KPROBE_OVERRIDE"},
+		},
+		{
+			name: "features of another architecture", code: exitOK,
+			args:   []string{"lint", "-profile", "oraclelinux-9-uek8-arm64", "-features", "oracle-9-uek8", lintdata + "/override-ok.yaml"},
+			stdout: []string{"warning override-ok: cannot tell: the features are those of a kernel for x86_64 and the kernel profile is for arm64"},
+		},
+		{
+			name: "syscall override on a kernel that has it", code: exitOK,
+			args:    []string{"lint", "-profile", "oraclelinux-9-uek8-x86_64", "-features", "oracle-9-uek8", lintdata + "/override-ok.yaml"},
+			noStdio: []string{"warning", "error"},
+		},
+		{
 			name: "old features profile", args: []string{"lint", "-kernel-profile", symdata + "/synthetic.json.gz", "-features", "mainline-4.19", lintdata + "/sigkill.yaml"},
 			code:   exitError,
 			stdout: []string{"error sigkill/kprobe security_file_open: kernel has no kprobe-multi attach", "error sigkill: Sigkill/Signal needs bpf_send_signal"},

@@ -20,7 +20,8 @@ const (
 	// SeverityError is a policy that cannot work on the kernel.
 	SeverityError Severity = iota
 
-	// SeverityWarning is something the lint could not settle.
+	// SeverityWarning is something the lint could not settle, or that the
+	// policy says to ignore.
 	SeverityWarning
 )
 
@@ -48,6 +49,10 @@ type Finding struct {
 
 	// Message says what is wrong.
 	Message string
+
+	// Unknown is set for a warning that the lint cannot tell whether the policy
+	// works, because the kernel's data does not say.
+	Unknown bool
 }
 
 // LintOptions tune [Lint].
@@ -83,19 +88,29 @@ func (l *linter) add(sev Severity, hook, format string, args ...any) {
 	l.out = append(l.out, Finding{Severity: sev, Policy: l.pol.Name, Hook: hook, Message: fmt.Sprintf(format, args...)})
 }
 
+// cannotTell reports what the kernel's data does not settle.
+func (l *linter) cannotTell(hook, format string, args ...any) {
+	l.add(SeverityWarning, hook, format, args...)
+	l.out[len(l.out)-1].Unknown = true
+}
+
 // need reports a missing feature: an error if absent, a warning if unknown.
 func (l *linter) need(hook string, st kernel.State, format string, args ...any) {
 	switch st {
 	case kernel.Absent:
 		l.add(SeverityError, hook, format, args...)
 	case kernel.Unknown:
-		l.add(SeverityWarning, hook, "cannot tell: "+format, args...)
+		l.cannotTell(hook, "cannot tell: "+format, args...)
 	case kernel.Present:
 	}
 }
 
 func (l *linter) policy() {
 	var override, signal bool
+
+	if l.kern != nil && l.kern.Arch != "" && l.feat.Arch() != "" && l.kern.Arch != l.feat.Arch() {
+		l.cannotTell("", "cannot tell: the features are those of a kernel for %s and the kernel profile is for %s, which can lack some of them", l.feat.Arch(), l.kern.Arch)
+	}
 
 	// A kprobe on a function that is not a system call overrides through an
 	// fmod_ret program, which kprobe checks.
@@ -229,7 +244,7 @@ func (l *linter) overrideReturn() {
 	if st == kernel.Present && l.feat != nil {
 		switch v, ok := l.feat.Config("BPF_KPROBE_OVERRIDE"); {
 		case !ok:
-			l.add(SeverityWarning, "", "cannot tell: Override on a system call needs a kernel built with CONFIG_BPF_KPROBE_OVERRIDE, and its configuration is not known")
+			l.cannotTell("", "cannot tell: Override on a system call needs a kernel built with CONFIG_BPF_KPROBE_OVERRIDE, and its configuration is not known")
 		case v != "y":
 			l.add(SeverityError, "", "Override on a system call needs bpf_override_return, but the kernel is built without CONFIG_BPF_KPROBE_OVERRIDE")
 		}
@@ -290,7 +305,7 @@ func (l *linter) resolve(h *tetragon.Hook, name string) []string {
 func (l *linter) tracepoint(h *tetragon.Hook, label string) {
 	if !l.kern.HasTracepoint(h.Subsystem, h.Event) {
 		if h.Raw {
-			l.add(SeverityWarning, label, "raw tracepoint %s:%s not found; cannot be fully verified offline", h.Subsystem, h.Event)
+			l.cannotTell(label, "raw tracepoint %s:%s not found; cannot be fully verified offline", h.Subsystem, h.Event)
 		} else {
 			l.add(SeverityError, label, "tracepoint %s:%s not in this kernel", h.Subsystem, h.Event)
 		}
@@ -331,7 +346,7 @@ func (l *linter) uprobe(h *tetragon.Hook, label string, override bool) {
 	case kernel.Absent:
 		l.add(SeverityError, label, "Override on a uprobe needs the kernel's uprobe register-write support (Linux 6.18+), which this kernel lacks")
 	case kernel.Unknown:
-		l.add(SeverityWarning, label, "kernel's uprobe register-write support is unknown (distros may backport it); Override cannot be verified offline")
+		l.cannotTell(label, "kernel's uprobe register-write support is unknown (distros may backport it); Override cannot be verified offline")
 	case kernel.Present:
 	}
 }
@@ -370,7 +385,7 @@ func (l *linter) lsmHook(h *tetragon.Hook, label string) {
 	}
 
 	if !slices.ContainsFunc(l.kern.Functions, func(f string) bool { return strings.HasPrefix(f, lsmFuncPrefix) }) {
-		l.add(SeverityWarning, label, "cannot tell: the kernel profile lists no %s functions, so LSM hook %q is not checked", lsmFuncPrefix, h.Call)
+		l.cannotTell(label, "cannot tell: the kernel profile lists no %s functions, so LSM hook %q is not checked", lsmFuncPrefix, h.Call)
 
 		return
 	}

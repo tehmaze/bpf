@@ -4,7 +4,7 @@
   "aliases": [],
   "distro": {"id":"oracle","version":"9","flavor":"rhck","build":""},
   "arch": "x86_64",
-  "kernel": {"version":"5.14","mainline":false,"release":"5.14.0-741.35.1.el9_9.x86_64","package":"kernel-core-5.14.0-741.35.1.el9_9.x86_64.rpm","sha256":"13566d1c42711a3b73e9f6cc82b7aced4b1f6c5a809d5f24af2d1871c3b33c8f","url":"https://yum.oracle.com/repo/OracleLinux/OL9/baseos/latest/x86_64/getPackage/kernel-core-5.14.0-741.35.1.el9_9.x86_64.rpm"},
+  "kernel": {"version":"5.14","mainline":false,"release":"5.14.0-741.37.1.el9_9.x86_64","package":"kernel-core-5.14.0-741.37.1.el9_9.x86_64.rpm","sha256":"b65df7f8cc15b067764bef95a7642e4c2db6ac2173805d58bf04bb0b4e8d12cf","url":"https://yum.oracle.com/repo/OracleLinux/OL9/baseos/latest/x86_64/getPackage/kernel-core-5.14.0-741.37.1.el9_9.x86_64.rpm"},
   "userspace": {"systemd":"252-79.0.1.el9_9.1","libseccomp":"2.5.6-1.el9","runc":"1.4.2-3.el9_9","crun":"1.29.1-1.0.1.el9","defaultRuntime":"crun"},
   "config": {
     "ARCH_HAS_SYSCALL_WRAPPER": "y",

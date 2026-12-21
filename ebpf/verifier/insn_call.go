@@ -296,12 +296,16 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 					return err
 				}
 			}
-			if proto.Name == "strtol" || proto.Name == "strtoul" {
-				// Whether the kernel takes a result that is not aligned to
-				// eight bytes is not settled.
-				if lo, _, variable, err := stackWindow(r, 0); err == nil && r.Type == PtrToStack && (variable || lo%8 != 0) {
-					return notImpl("unaligned result of %s", helperLabel(id))
+			// The result must be aligned to its size wherever it is, also
+			// where a load or store need not be.
+			if err := w.checkAlignment(r, 0, size, true); err != nil {
+				if proto.Name == "check_mtu" {
+					return notImpl("unaligned argument of %s", helperLabel(id))
 				}
+				return err
+			}
+			if _, isConst := r.Var.IsConst(); r.Type == PtrToStack && !isConst {
+				return notImpl("result of %s at a variable stack offset", helperLabel(id))
 			}
 		case ebpf.ArgPtrToMem, ebpf.ArgPtrToMemOrNull, ebpf.ArgPtrToUninitMem:
 			if a == ebpf.ArgPtrToMemOrNull && isZero(r) {

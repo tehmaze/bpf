@@ -196,7 +196,7 @@ func strtoxCases() []socketCase {
 					ebpf.Mov64Imm(r4, 0), ebpf.CallImm(h.id)}, ctrl()), "expected=fp")
 			add(pre+"result slot of four bytes", sc, at, k, call(-16, 8, 10, -4), "invalid")
 			add(pre+"result slot beyond the frame", sc, at, k, call(-16, 8, 10, -520), "invalid")
-			add(pre+"misaligned result", sc, at, k, concat([]ebpf.Instruction{ebpf.StDW(r10, -32, 0)}, call(-16, 8, 10, -28)), "not implemented")
+			add(pre+"misaligned result", sc, at, k, concat([]ebpf.Instruction{ebpf.StDW(r10, -32, 0)}, call(-16, 8, 10, -28)), "misaligned stack access")
 			add(pre+"return value used", sc, at, k, concat(sysctlBuf(), strtoxRes(), strtoxCall(h.id, -16, 8, 10, -24),
 				[]ebpf.Instruction{ebpf.Mov64Reg(r6, r0)}, ctrl()), "")
 			add(pre+"result in the buffer", sc, at, k, call(-16, 8, 10, -16), "")

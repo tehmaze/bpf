@@ -94,8 +94,8 @@ program counter, and `KernelVersion`.
 - Custom helpers via `HelperSet.Register`, and `HelperSet.Lookup` to wrap
   one; `Call.Bytes`, `CString`, `Map`, `MapValue`, `Exit` and `Callback` for
   helper authors. kfuncs by name with `KfuncSet` (`bpf_task_acquire`,
-  `bpf_task_release`, `bpf_task_from_pid` and the dynptr kfuncs are built
-  in), and ksyms with `WithKsyms`.
+  `bpf_task_release`, `bpf_task_from_pid`, the dynptr kfuncs and five cpumask
+  kfuncs are built in), and ksyms with `WithKsyms`.
 - Iterator programs run on a `ctx.Iter` through `VM.RunIter`, once per
   object, with the `bpf_sock_destroy` kfunc.
 - `VM` is immutable and safe for concurrent use.

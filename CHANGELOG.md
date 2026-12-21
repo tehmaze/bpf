@@ -124,6 +124,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `ebpf`: runs the dynptr kfuncs (`bpf_dynptr_from_skb`, `bpf_dynptr_slice`,
   `bpf_dynptr_adjust`, `bpf_dynptr_copy` and others), gated by `WithKernel`;
   `KfuncSince` names the release that added one.
+- `ebpf`: runs `bpf_cpumask_create`, `bpf_cpumask_acquire`,
+  `bpf_cpumask_release`, `bpf_cpumask_set_cpu` and `bpf_cpumask_test_cpu`.
 - `ebpf`: `bpf_kallsyms_lookup_name` looks symbols up in the table of
   `WithKsyms`.
 - `ebpf`: the `bpf_timer` helpers; map values can hold a `struct bpf_timer`,
@@ -203,6 +205,10 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   field, and cgroup socket and socket address programs whose attach type is
   not known and decides the verdict. A verified syscall program refuses to run
   with a context shorter than it needs.
+- `ebpf`: `WithLoadInfo` gives the verifier a program's attach type, flags,
+  license, BTF and func_info, so that it checks global functions on their own
+  as the kernel does. `ebpf/object` passes them for every program, with the
+  program type.
 - The Tetragon TracingPolicy layer, `bpf-tracing` and their schemas are a
   separate module, `github.com/tehmaze/bpf/tetragon`, with its own changelog
   in `tetragon/CHANGELOG.md`.

@@ -12,8 +12,9 @@ import (
 // verifier of [WithVerifier] as [VerifyInput.Load]; the interpreter does not
 // use it. Every field means what the kernel would get: a zero field is a
 // zero the kernel sees, not a value left unknown. A caller that knows
-// nothing does not use [WithLoadInfo]. Package [github.com/tehmaze/bpf/ebpf/object] fills it in for the
-// programs of an object.
+// nothing does not use [WithLoadInfo]. Package
+// [github.com/tehmaze/bpf/ebpf/object] fills it in for the programs of an
+// object.
 type LoadInfo struct {
 	// AttachType is the expected attach type. 0 is a real attach type,
 	// [progs.AttachCgroupInetIngress], as it is for the kernel.

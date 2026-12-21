@@ -37,6 +37,8 @@ and the module intends to follow [Semantic Versioning](https://semver.org/).
   process whose baseline is in doubt, and `bpf-tracing test` does not count
   it as passed.
 - `bpf-tracing lint` checks an `Override` by how it is carried out: fmod_ret
-  for `security_` functions, `bpf_override_return` for system calls.
+  for `security_` functions, `bpf_override_return` for system calls. It
+  always prints what it cannot tell from the kernel's data, and warns about
+  features of another architecture.
 - `bpf-tracing lint` flags a uprobe `Override` on kernels without uprobe
   register writes (Linux 6.18).

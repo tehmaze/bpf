@@ -154,8 +154,13 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   kernel has the features the policy needs.
 - `bpf-tracing diff` searches for events on which two policies act
   differently and prints a counterexample for each.
-- `schema/tracingpolicy.v1.8.0.json` and `v1.7.1.json`: JSON Schemas for
-  TracingPolicy files, for editors and CI.
+- `schema/tracingpolicy.v1.8.0.json`, `v1.7.1.json` and `v1.7.0.json`: JSON
+  Schemas for TracingPolicy files, for editors and CI.
+- `support/tetragon`: checks policies against Tetragon v1.7.0 as well.
+- `bpf-tracing lint` flags a uprobe `Override` on kernels without uprobe
+  register writes (Linux 6.18).
+- `support/kernel`: a `Feature` category for kernel behaviour that a release
+  introduced, starting with uprobe register writes.
 
 ### Changed
 

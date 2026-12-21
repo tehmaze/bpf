@@ -46,6 +46,13 @@ var kfuncs = map[string]kfuncDef{
 	"bpf_probe_read_kernel_str_dynptr": {6, 18, (*walker).dynptrProbeRead},
 }
 
+func init() {
+	for name, k := range refKfuncs {
+		// The cells start at Linux 6.6; refKfuncTarget keeps to its releases.
+		kfuncs[name] = kfuncDef{6, 6, k.call}
+	}
+}
+
 // kfuncName returns the name of the kfunc that the call in names: the
 // extern its immediate indexes.
 func (w *walker) kfuncName(in *ebpf.Instruction) (string, error) {

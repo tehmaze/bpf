@@ -304,7 +304,7 @@ func ptrOpError(d int, op ebpf.ALUOp, ptr *regState) error {
 
 // ptrTypeError rejects the pointer types that allow no arithmetic.
 func ptrTypeError(d int, ptr *regState) error {
-	if ptr.BTFWalked || ptr.BTFWeak {
+	if ptr.kernelObject() {
 		return notImpl("pointer arithmetic on a pointer to a kernel object")
 	}
 	switch ptr.Type {

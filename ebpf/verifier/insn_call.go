@@ -219,7 +219,7 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 			return err
 		}
 		r := &f.Regs[regno]
-		if r.BTFWalked || r.BTFWeak {
+		if r.kernelObject() {
 			return notImpl("helper %s takes a pointer to a kernel object", helperLabel(id))
 		}
 		if r.Type == PtrToInsn || r.Type == PtrToMapValue && r.Map != nil && r.Map.Type == maps.TypeInsnArray {
@@ -464,6 +464,11 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 		r.Ref = r.ID
 		st.acquire(r.Ref, st.InsnIdx)
 		f.Regs[0] = r
+	case ebpf.RetPtrToBTFID:
+		if proto.Name == "get_current_task_btf" {
+			return w.currentTask(st)
+		}
+		return notImpl("helper %s returns a kernel object", helperLabel(id))
 	default:
 		return notImpl("helper %s returns a kernel object", helperLabel(id))
 	}

@@ -82,6 +82,11 @@ type regState struct {
 	// pointer produced.
 	BTFWalked bool
 
+	// BTFTrusted marks a BTF pointer that the kernel vouches for without a
+	// reference: the result of bpf_get_current_task_btf. A pointer that holds
+	// a reference is told by Ref instead.
+	BTFTrusted bool
+
 	// BTFWeak marks a PtrToBTFIDOrNull whose null check the kernels do
 	// not all ask for, or that no oracle run covers: a program that
 	// loads through it before the check is not judged.
@@ -535,10 +540,11 @@ func regCovers(old, cur *regState, ids map[uint32]uint32) bool {
 		return old.MemSize == cur.MemSize && old.Alloc == cur.Alloc && idCovers(old.ID, cur.ID, ids) &&
 			old.ReadOnly == cur.ReadOnly && sliceCovers(old, cur, ids)
 	case PtrToBTFID:
-		return old.BTFID == cur.BTFID && old.BTFKernel == cur.BTFKernel && old.BTFWalked == cur.BTFWalked
+		return old.BTFID == cur.BTFID && old.BTFKernel == cur.BTFKernel && old.BTFWalked == cur.BTFWalked &&
+			old.BTFTrusted == cur.BTFTrusted
 	case PtrToBTFIDOrNull:
 		return old.BTFID == cur.BTFID && old.BTFKernel == cur.BTFKernel && old.BTFWalked == cur.BTFWalked &&
-			old.BTFWeak == cur.BTFWeak && idCovers(old.ID, cur.ID, ids)
+			old.BTFTrusted == cur.BTFTrusted && old.BTFWeak == cur.BTFWeak && idCovers(old.ID, cur.ID, ids)
 	case PtrToSockCommonOrNull, PtrToSocketOrNull, PtrToTCPSockOrNull:
 		return idCovers(old.ID, cur.ID, ids)
 	}

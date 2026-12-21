@@ -233,7 +233,7 @@ func (w *walker) btfLoad(regno int, r *regState, insnOff, size int, signed bool)
 		return regState{}, errf(KindMemAccess, "R%d invalid mem access '%s'", regno, typeName(r))
 	}
 	spec := w.c.kernelBTF
-	if spec == nil || w.trace == nil {
+	if spec == nil || w.trace == nil && !r.BTFTrusted {
 		return regState{}, notImpl("load through a BTF pointer without the kernel's BTF")
 	}
 	if !w.c.since(5, 10) {
@@ -251,6 +251,11 @@ func (w *walker) btfLoad(regno int, r *regState, insnOff, size int, signed bool)
 		return regState{}, notImpl("load of %d bytes through a BTF pointer", size)
 	}
 	res := btfWalk(spec, r.BTFID, insnOff, size)
+	if r.BTFTrusted && w.trace == nil && res.kind != walkScalar {
+		// The cells show scalar members only: a pointer member of a
+		// trusted pointer, or a refused load, is not judged.
+		return regState{}, notImpl("load through the pointer of bpf_get_current_task_btf that is not of a scalar member")
+	}
 	switch res.kind {
 	case walkScalar:
 		return loadedScalar(size, signed), nil

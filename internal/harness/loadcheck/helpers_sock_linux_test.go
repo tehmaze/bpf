@@ -378,13 +378,17 @@ func tupleBytes(src netip.AddrPort, dst netip.AddrPort) []byte {
 }
 
 func ap(a net.Addr) netip.AddrPort {
+	var p netip.AddrPort
 	switch v := a.(type) {
 	case *net.TCPAddr:
-		return v.AddrPort()
+		p = v.AddrPort()
 	case *net.UDPAddr:
-		return v.AddrPort()
+		p = v.AddrPort()
+	default:
+		panic("address type")
 	}
-	panic("address type")
+	// IPv4 addresses held in 16 bytes (net.IPv4zero) come back mapped.
+	return netip.AddrPortFrom(p.Addr().Unmap(), p.Port())
 }
 
 // realSocket describes a socket of this process as the interpreter's table

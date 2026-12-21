@@ -44,7 +44,7 @@ program counter, and `KernelVersion`.
 - `WithVerifier`: runs a tracking verifier such as `ebpf/verifier` in `New`.
 - Bounds-checked memory model; per-run instruction limit (default 1,000,000);
   at most 8 call frames of 512 bytes each.
-- Helpers (`DefaultHelpers`, 115 in all):
+- Helpers (`DefaultHelpers`, 118 in all):
   - maps: `map_lookup_elem`, `map_update_elem`, `map_delete_elem`,
     `map_push_elem`, `map_pop_elem`, `map_peek_elem`,
     `map_lookup_percpu_elem`, `for_each_map_elem`, `tail_call`;
@@ -55,6 +55,8 @@ program counter, and `KernelVersion`.
     `skb_pull_data`, `skb_change_head`, `skb_change_tail`,
     `skb_change_type`, `csum_diff`, `csum_update`, `l3_csum_replace`,
     `l4_csum_replace`, `skb_get_tunnel_key`, `skb_set_tunnel_key`, `redirect`,
+    `redirect_neigh`, `redirect_peer`, `fib_lookup` (over routes and
+    neighbours in `ctx.Env`),
     `get_hash_recalc`, `check_mtu`, `get_netns_cookie`, `get_socket_cookie`,
     `xdp_adjust_head`, `xdp_adjust_meta`, `xdp_adjust_tail`,
     `xdp_load_bytes`, `xdp_store_bytes`, `xdp_get_buff_len`;

@@ -119,6 +119,11 @@ type kernelObject struct {
 	progs   map[string]int
 	refused map[string]string
 
+	// stats are the verifier's statistics of every program that was asked
+	// for, loaded or refused, by name. A kernel that does not report them
+	// leaves the program out.
+	stats map[string]VerifierStats
+
 	// inner are the inner maps made through the writer.
 	inner []int
 }
@@ -129,7 +134,7 @@ type kernelObject struct {
 // rejects is not an error: see refused.
 func loadKernelObject(coll *object.Collection, names []string, shared map[string]int) (*kernelObject, error) {
 	raiseMemlock()
-	k := &kernelObject{coll: coll, btfFD: -1, maps: map[string]int{}, progs: map[string]int{}, refused: map[string]string{}}
+	k := &kernelObject{coll: coll, btfFD: -1, maps: map[string]int{}, progs: map[string]int{}, refused: map[string]string{}, stats: map[string]VerifierStats{}}
 	ok := false
 	defer func() {
 		if !ok {
@@ -187,8 +192,16 @@ func loadKernelObject(coll *object.Collection, names []string, shared map[string
 			return nil, err
 		}
 		fd, log, errno := k.loadProgram(p, insns, fi)
+		st, haveStats := ParseStats(log)
+		if haveStats {
+			k.stats[name] = st
+		}
 		if errno != 0 {
-			k.refused[name] = fmt.Sprintf("%v:\n%s", errno, tailLines(log, 30))
+			why := fmt.Sprintf("%v:\n%s", errno, tailLines(log, 30))
+			if haveStats {
+				why += "\nverifier: " + st.String()
+			}
+			k.refused[name] = why
 			continue
 		}
 		k.progs[name] = fd
@@ -392,8 +405,9 @@ func (k *kernelObject) extern(i int32) (object.Extern, error) {
 	return *k.coll.Externs[i], nil
 }
 
-// loadProgram loads a program. It tries without a log and loads it again with
-// the log of the verifier when the kernel refuses it.
+// loadProgram loads a program and returns the log of the verifier: the line
+// of statistics for a program that loads, the whole log for one that the
+// kernel refuses.
 func (k *kernelObject) loadProgram(p *object.Program, insns []ebpf.Instruction, fi []btf.FuncInfo) (fd int, log []byte, errno syscall.Errno) {
 	code, err := ebpf.Encode(insns, binary.NativeEndian)
 	if err != nil {
@@ -433,20 +447,28 @@ func (k *kernelObject) loadProgram(p *object.Program, insns []ebpf.Instruction, 
 	defer runtime.KeepAlive(lic)
 	defer runtime.KeepAlive(funcInfo)
 
+	// First with the statistics only (BPF_LOG_STATS): the log is the one
+	// line, so a small buffer does, and an accepted program reports it too.
+	// A refusal is loaded again below, with the whole log.
+	const logStats, logBasic = 4, 1
+	stats := make([]byte, 64<<10)
+	attr.LogLevel, attr.LogSize = logStats, uint32(len(stats))
+	attr.LogBuf = uint64(uintptr(unsafe.Pointer(&stats[0])))
 	fd, errno = bpfCall(unix.BPF_PROG_LOAD, unsafe.Pointer(&attr), unsafe.Sizeof(attr))
+	runtime.KeepAlive(stats)
 	if errno == 0 {
-		return fd, nil, 0
+		return fd, stats, 0
 	}
-	// Ask again with the log; the end of it says what the verifier did not
-	// like. The kernel keeps the end of a log that does not fit.
+	// Ask again with the whole log; the end of it says what the verifier did
+	// not like. The kernel keeps the end of a log that does not fit.
 	for size := 16 << 20; size <= 256<<20; size *= 4 {
 		buf := make([]byte, size)
-		attr.LogLevel, attr.LogSize = 1, uint32(size)
+		attr.LogLevel, attr.LogSize = logBasic|logStats, uint32(size)
 		attr.LogBuf = uint64(uintptr(unsafe.Pointer(&buf[0])))
 		fd, e := bpfCall(unix.BPF_PROG_LOAD, unsafe.Pointer(&attr), unsafe.Sizeof(attr))
 		runtime.KeepAlive(buf)
 		if e == 0 {
-			return fd, nil, 0
+			return fd, buf, 0
 		}
 		errno, log = e, buf
 		if e != syscall.ENOSPC {

@@ -190,6 +190,9 @@ func (r *rig) loadKernel(path, entry string, target *btf.Spec, m *bpfpolicy.Mach
 	}
 	var refused []string
 	for _, n := range names {
+		if st, ok := k.stats[n]; ok {
+			r.notes = append(r.notes, fmt.Sprintf("verifier %s %s: %s", filepath.Base(path), n, st))
+		}
 		if why, bad := k.refused[n]; bad {
 			if n == overrideProgram {
 				note := fmt.Sprintf("the kernel refused %s: %s; an override is not applied", n, refusalSummary(why))

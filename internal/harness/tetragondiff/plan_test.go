@@ -204,3 +204,99 @@ func TestObjectFamilies(t *testing.T) {
 		}
 	}
 }
+
+func TestUnexec(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		bin   string
+		args  []string
+		execs []string
+		last  string
+		rest  []string
+	}{
+		{"no exec", "/a", []string{"unlink", "/x"}, nil, "/a", []string{"unlink", "/x"}},
+		{"one exec", "/a", []string{"exec", "/b", "unlink", "/x"}, []string{"/a"}, "/b", []string{"unlink", "/x"}},
+		{"two execs", "/a", []string{"exec", "/b", "exec", "/c", "unlink", "/x"}, []string{"/a", "/b"}, "/c", []string{"unlink", "/x"}},
+		{"exec without a command", "/a", []string{"exec", "/b"}, nil, "/a", []string{"exec", "/b"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			execs, last, rest := unexec(c.bin, c.args)
+			if !slices.Equal(execs, c.execs) || last != c.last || !slices.Equal(rest, c.rest) {
+				t.Errorf("got %v %s %v, want %v %s %v", execs, last, rest, c.execs, c.last, c.rest)
+			}
+		})
+	}
+}
+
+func TestFollowChildrenPlan(t *testing.T) {
+	p, err := LoadPlan(CorpusDir(), "followchildren")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Every step of the case is made now, the ones that exec as well.
+	if len(p.Skipped) != 0 {
+		t.Errorf("skipped steps: %v", p.Skipped)
+	}
+	want := map[string]struct {
+		execs []string
+		bin   string
+		fn    string
+	}{
+		"unlink-first-direct":       {nil, "/usr/bin/tvw", "sys_unlink"},
+		"link-first-direct":         {nil, "/usr/bin/tvw", "sys_linkat"},
+		"unlink-second-direct":      {nil, "/opt/tvm/other/tvw", "sys_unlink"},
+		"unlink-first-execs-second": {[]string{"/usr/bin/tvw"}, "/opt/tvm/other/tvw", "sys_unlink"},
+		"link-first-execs-second":   {[]string{"/usr/bin/tvw"}, "/opt/tvm/other/tvw", "sys_linkat"},
+		"unlink-first-execs-third":  {[]string{"/usr/bin/tvw"}, "/usr/local/sbin/tvw-third", "sys_unlink"},
+		"unlink-second-execs-third": {[]string{"/opt/tvm/other/tvw"}, "/usr/local/sbin/tvw-third", "sys_unlink"},
+	}
+	if len(p.Steps) != len(want) {
+		t.Errorf("%d steps, want %d", len(p.Steps), len(want))
+	}
+	for _, st := range p.Steps {
+		w, ok := want[st.Name]
+		if !ok {
+			t.Errorf("unexpected step %s", st.Name)
+			continue
+		}
+		if !slices.Equal(st.Execs, w.execs) || st.Bin != w.bin || st.Function != w.fn {
+			t.Errorf("step %s: execs %v, binary %s, function %s; want %v, %s, %s", st.Name, st.Execs, st.Bin, st.Function, w.execs, w.bin, w.fn)
+		}
+		// The call carries them to the machine as the process it describes.
+		c := st.Call(p.Hooks[0], 1000, 0, 0)
+		if c.Process.Binary != w.bin || !slices.Equal(c.Process.Execs, w.execs) {
+			t.Errorf("step %s: process %+v", st.Name, c.Process)
+		}
+	}
+}
+
+func TestOwnPlans(t *testing.T) {
+	for _, name := range OwnMultiCases {
+		t.Run(name, func(t *testing.T) {
+			p, err := LoadPlan(CorpusDir(), name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(p.Hooks) != 1 || p.RecordedKnown || len(p.Skipped) != 0 {
+				t.Fatalf("%d hooks, recorded %v, skipped %v; want one hook, no record and no skipped step", len(p.Hooks), p.RecordedKnown, p.Skipped)
+			}
+			if use, why := p.MultiUse(); !use {
+				t.Errorf("the case does not run with kprobe multi: %s", why)
+			}
+			for _, st := range p.Steps {
+				if !st.Own {
+					t.Errorf("step %s is not marked as ours", st.Name)
+				}
+				if _, ok := ownPosts[name][st.Name]; !ok {
+					t.Errorf("step %s has no expectation", st.Name)
+				}
+				if got := p.HooksFor(st); !slices.Equal(got, []int{0}) {
+					t.Errorf("step %s reaches hooks %v, want hook 0", st.Name, got)
+				}
+			}
+			if len(ownPosts[name]) != len(p.Steps) {
+				t.Errorf("%d expectations for %d steps", len(ownPosts[name]), len(p.Steps))
+			}
+		})
+	}
+}

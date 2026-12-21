@@ -116,6 +116,19 @@ var multiPosts = map[string]map[string][]int{
 }
 
 func init() {
+	// The recorded run shows the first binary posting for its own unlink and
+	// link, and nothing else: no step that execs another binary posts. The
+	// second hook has no followChildren and the hooks share the options of
+	// selector 0, so the recording does not show a section that follows.
+	multiPosts["followchildren"] = map[string][]int{
+		"unlink-first-direct":       {0},
+		"link-first-direct":         {1},
+		"unlink-second-direct":      nil,
+		"unlink-first-execs-second": nil,
+		"link-first-execs-second":   nil,
+		"unlink-first-execs-third":  nil,
+		"unlink-second-execs-third": nil,
+	}
 	// connect and close are two hooks on one step: the connect hook is DPort
 	// 8080 in its first selector and DAddr 127.0.0.1/32 in its second, the close
 	// hook DPort 9090 and DAddr 127.0.0.2/32. At close the socket has no remote
@@ -247,7 +260,7 @@ func TestMultiMachineMatchesRecord(t *testing.T) {
 	if !ok {
 		t.Fatal(why)
 	}
-	for _, name := range MultiCases {
+	for _, name := range slices.Concat(MultiCases, OwnMultiCases) {
 		t.Run(name, func(t *testing.T) {
 			plan, err := LoadPlan(CorpusDir(), name)
 			if err != nil {

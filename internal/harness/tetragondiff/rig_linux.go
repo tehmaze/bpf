@@ -3,7 +3,6 @@
 package tetragondiff
 
 import (
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"os"
@@ -376,11 +375,14 @@ func (r *rig) close() {
 	}
 }
 
-// prepare enters the hooked function in the machine for the process pid, and
-// gives the kernel the execve map entry the machine made for it: the programs
-// look the process up there, and an entry of the machine is what they find.
-// The entry the machine has after its entry program ran is copied, which is
-// the entry it made unless a filter moved a baseline in it.
+// prepare enters the hooked function in the machine for the process pid. The
+// process the step starts is described to the kernel and to the machine by the
+// same code ([bpfpolicy.Machine.WriteProcessTo]) before any program ran, so
+// that the programs of both look at one entry that nothing derived from what
+// the programs did. The machine's own entry is the one its entry program finds
+// when it enters. The kernel's entry is not touched between here and the call:
+// the differential loads no exec sensor, and no program it loads writes to the
+// execve map.
 func (r *rig) prepare(st Step, pid, uid uint32) error {
 	if r.owner != nil {
 		r.owner.cache = nil
@@ -391,26 +393,19 @@ func (r *rig) prepare(st Step, pid, uid uint32) error {
 	}
 	call := st.Call(r.hook, pid, uid, 0)
 	call.Hook, call.ReturnHook = r.index, r.retIndex
+	for _, k := range []*kernelObject{r.entry, r.ret} {
+		if k == nil {
+			continue
+		}
+		if err := r.m.WriteProcessTo(kernelWriter{k}, call.Process); err != nil {
+			return fmt.Errorf("writing the execve map entries: %w", err)
+		}
+	}
 	out, err := r.m.Enter(call)
 	if err != nil {
 		return fmt.Errorf("the machine: %w", err)
 	}
 	r.pending = &pending{call: call, out: out}
-
-	mp := r.m.Map("execve_map")
-	entry := mp.Lookup(binary.NativeEndian.AppendUint32(nil, pid))
-	if entry == nil {
-		return errors.New("the machine has no execve map entry for the process")
-	}
-	key := binary.NativeEndian.AppendUint32(nil, pid)
-	for _, k := range []*kernelObject{r.entry, r.ret} {
-		if k == nil {
-			continue
-		}
-		if errno := updateElem(k.maps["execve_map"], key, slices.Clone(entry)); errno != 0 {
-			return fmt.Errorf("writing the execve map entry: %w", errno)
-		}
-	}
 	return nil
 }
 

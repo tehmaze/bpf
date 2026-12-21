@@ -203,7 +203,7 @@ func loopbackUp() error {
 // each hook as its cookie.
 func TestKernelDiffMulti(t *testing.T) {
 	dir, target, kv := kernelEnv(t)
-	for _, name := range MultiCases {
+	for _, name := range slices.Concat(MultiCases, OwnMultiCases) {
 		t.Run(name, func(t *testing.T) {
 			plan, err := LoadPlan(CorpusDir(), name)
 			if err != nil {

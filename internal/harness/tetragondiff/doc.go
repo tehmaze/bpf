@@ -16,8 +16,9 @@
 // A step of a corpus case is then run twice. The machine enters the hooked
 // function with the call the step makes. A child process, pinned to CPU 0 and
 // held on a pipe, makes the real system call with the workload helper of the
-// VM harness, after the execve map of the kernel got the entry that the machine
-// built for the child. The programs are attached as kprobes (and kretprobes)
+// VM harness, after the execve map of the kernel got the entry for the child
+// from the same code that fills the machine's ([bpfpolicy.Machine.WriteProcessTo]),
+// before any program ran. The programs are attached as kprobes (and kretprobes)
 // through the kprobe PMU, and they send their events to the ring buffer of the
 // object, or, for the objects of kernels before 5.11 that have none, to a perf
 // event on CPU 0 in the slot 0 of its perf event array. LSM programs attach to their bpf_lsm_
@@ -99,8 +100,21 @@
 // verifier's limit on 6.19 and fails on any other refusal, or on this one on
 // another release.
 //
-// The policy followchildren is not a multi case: the encoder of the machine does
-// not support followChildren. The two filename_monitoring cases have two
+// The policy followchildren is a multi case. Its steps that exec run in a
+// helper that execs the test binary again ([RunChild], operation exec): the
+// process keeps its pid, the entry describes it as it is when it makes the
+// call (the binary it ended in, and the ones it ran before in Step.Execs), and
+// no program the differential loads writes to the execve map, so the kernel's
+// entry stays as it was written. The recording is silent for those steps,
+// because the second hook has no followChildren and the hooks share the
+// options of selector 0; it shows that sharing, not a section that follows.
+// followchildren-own-in and followchildren-own-notin ([OwnMultiCases]) have
+// one hook that follows and steps of our own, with no recorded run: the kernel
+// and the machine are compared with each other, given the same entry, and the
+// machine is checked against what the policy says. They test the filter of the
+// programs and the contents of the maps that the model writes. They do not test
+// what the exec sensor of the agent writes into the entry when a process
+// execs, which no recording shows yet. The two filename_monitoring cases have two
 // hooks that both return, with the ranks 0 and 1 as cookies of the return
 // link. The steps of their scenarios (a write or a read of a file) reach only
 // the first hook, security_file_permission, so the plan adds steps of its own

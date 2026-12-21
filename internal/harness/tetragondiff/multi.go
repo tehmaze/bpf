@@ -61,6 +61,9 @@ func (p *Plan) MultiUse() (ok bool, why string) {
 // the program set, its maps and its link between several. The other cases of
 // the differential name a function more than once or are not kprobes, and the
 // recorded run of the agent used one program set for each hook for them.
-// followchildren would be a fourth, but the encoder of the machine does not
-// support followChildren yet.
-var MultiCases = []string{"openat_write", "matchbinaries-in-notin-mixed", "matchbinaries-mixed-operators", "filename_monitoring-adapted", "filename_monitoring_filtered-adapted", "sock-multi-shared-maps"}
+// followchildren has two hooks on different functions, and the second does not
+// follow children: the selectors share their options, which is what its record
+// shows. Its steps that exec run in a helper that execs itself, so that the
+// process keeps its pid and the entry of the programs describes it as it is
+// when it calls.
+var MultiCases = []string{"openat_write", "matchbinaries-in-notin-mixed", "matchbinaries-mixed-operators", "filename_monitoring-adapted", "filename_monitoring_filtered-adapted", "sock-multi-shared-maps", "followchildren"}

@@ -82,9 +82,17 @@ type Step struct {
 	// Name is the name of the step in the scenario.
 	Name string
 
-	// Bin is the path of the helper the agent saw, which the programs find
-	// in the execve map as the binary of the process.
+	// Bin is the path of the helper the agent saw when the call is made,
+	// which the programs find in the execve map as the binary of the
+	// process. A step that execs other binaries before the call has the last
+	// of them here and the earlier ones in Execs.
 	Bin string
+
+	// Execs are the binaries the helper ran before Bin, oldest first: the
+	// first is the one the step started with. The helper execs itself for
+	// each (see [RunChild]), so the process keeps its pid, and the entry the
+	// programs find describes it as it is when it makes the call.
+	Execs []string
 
 	// Args is the command line of the helper after its name.
 	Args []string
@@ -159,6 +167,9 @@ type Plan struct {
 
 // LoadPlan reads the case called name from the corpus in dir.
 func LoadPlan(dir, name string) (*Plan, error) {
+	if o, ok := ownPlans[name]; ok {
+		return loadOwn(name, o)
+	}
 	cdir := filepath.Join(dir, name)
 	pols, err := tetragon.ParseFile(filepath.Join(cdir, "policy.yaml"), tetragon.ParseOptions{Release: tetragon.ReleaseLatest})
 	if err != nil {
@@ -177,12 +188,13 @@ func LoadPlan(dir, name string) (*Plan, error) {
 	}
 	p := &Plan{Name: name, Dir: cdir, Policy: pols[0], Hooks: pols[0].Hooks(), Skipped: map[string]string{}, AgentArgs: slices.Clone(sc.AgentArgs)}
 	for _, s := range sc.Steps {
-		st := Step{Name: s.Name, Bin: s.Bin, Args: slices.Clone(s.Args)}
-		fn, raw, err := stepCall(s.Args)
+		execs, bin, rest := unexec(s.Bin, s.Args)
+		st := Step{Name: s.Name, Bin: bin, Execs: execs, Args: slices.Clone(s.Args)}
+		fn, raw, err := stepCall(rest)
 		if err != nil {
 			p.Skipped[s.Name] = err.Error()
 		} else {
-			st.Function, st.Raw, st.Also = fn, raw, alsoCalls(s.Args)
+			st.Function, st.Raw, st.Also = fn, raw, alsoCalls(rest)
 		}
 		p.Steps = append(p.Steps, st)
 	}
@@ -190,15 +202,39 @@ func LoadPlan(dir, name string) (*Plan, error) {
 		return nil, err
 	}
 	for _, args := range ownSteps[name] {
-		st := Step{Name: args[0], Bin: scenario.HelperPaths[0], Args: slices.Clone(args[1:]), Own: true}
-		fn, raw, err := stepCall(st.Args)
+		st, err := ownStep(name, scenario.HelperPaths[0], args)
 		if err != nil {
-			return nil, fmt.Errorf("case %s: own step %s: %w", name, st.Name, err)
+			return nil, err
 		}
-		st.Function, st.Raw, st.Also = fn, raw, alsoCalls(st.Args)
 		p.Steps = append(p.Steps, st)
 	}
 	return p, nil
+}
+
+// ownStep makes the step of a plan that the corpus does not have, from its
+// name and command line, as the helper path bin runs it.
+func ownStep(plan, bin string, args []string) (Step, error) {
+	execs, last, rest := unexec(bin, args[1:])
+	st := Step{Name: args[0], Bin: last, Execs: execs, Args: slices.Clone(args[1:]), Own: true}
+	fn, raw, err := stepCall(rest)
+	if err != nil {
+		return st, fmt.Errorf("case %s: own step %s: %w", plan, st.Name, err)
+	}
+	st.Function, st.Raw, st.Also = fn, raw, alsoCalls(rest)
+	return st, nil
+}
+
+// unexec follows the exec operations at the start of the command line args of
+// a helper that starts as bin: it returns the binaries the helper ran before
+// the one that makes the call, oldest first, that binary, and the command
+// line it runs. A command line without exec is returned as it is.
+func unexec(bin string, args []string) (execs []string, last string, rest []string) {
+	last, rest = bin, args
+	for len(rest) >= 3 && rest[0] == "exec" {
+		execs = append(execs, last)
+		last, rest = rest[1], rest[2:]
+	}
+	return execs, last, rest
 }
 
 // ownSteps are the steps the plan adds to the cases of the corpus, each as its
@@ -474,7 +510,7 @@ func (st Step) rawFor(h *tetragon.Hook) ([]Arg, bool) {
 // register image; it matters for a hook with a return probe.
 func (st Step) Call(h *tetragon.Hook, pid, uid uint32, result uint64) bpfpolicy.Call {
 	c := bpfpolicy.Call{
-		Process: bpfpolicy.Process{PID: pid, TGID: pid, UID: uid, Binary: st.Bin, Comm: commOf(st.Bin)},
+		Process: bpfpolicy.Process{PID: pid, TGID: pid, UID: uid, Binary: st.Bin, Comm: commOf(st.Bin), Execs: slices.Clone(st.Execs)},
 		Syscall: h.Syscall,
 		Return:  h.Return,
 		Result:  result,

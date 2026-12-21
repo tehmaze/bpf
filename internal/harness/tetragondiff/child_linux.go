@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"strings"
 	"syscall"
 	"time"
 
@@ -24,6 +25,10 @@ import (
 // childEnv makes the test binary act as the workload helper: it waits for a
 // byte on descriptor 3, then runs the command line of its arguments.
 const childEnv = "TETRAGON_DIFF_CHILD"
+
+// childResumed is the value of childEnv in a helper that ran another program
+// of its own command line with exec: it already passed its gate.
+const childResumed = "resumed"
 
 // childGate is the descriptor of the pipe the helper waits on: the first of
 // ExtraFiles.
@@ -40,25 +45,70 @@ const childTimeout = 30 * time.Second
 // whether it did; the caller exits with the status. A test binary calls it
 // first in TestMain.
 func RunChild() (status int, ok bool) {
-	if os.Getenv(childEnv) == "" {
+	mode := os.Getenv(childEnv)
+	if mode == "" {
 		return 0, false
 	}
+	if mode != childResumed {
+		if status, ok := passGate(); !ok {
+			return status, true
+		}
+	}
+	switch {
+	case len(os.Args) > 1 && os.Args[1] == "exec":
+		return doExec(os.Args[2:]), true
+	case len(os.Args) > 1 && os.Args[1] == "mmap":
+		return doMmap(os.Args[2:]), true
+	}
+	return workload.Main(os.Args[1:], os.Stdout, os.Stderr), true
+}
+
+// passGate tells the parent that the helper is at its gate and waits for the
+// gate to open. It reports false, with the status of the helper, when it
+// failed.
+func passGate() (status int, ok bool) {
 	ready := os.NewFile(childReady, "ready")
 	if _, err := ready.Write([]byte{1}); err != nil {
 		fmt.Fprintln(os.Stderr, "helper: telling the parent:", err)
-		return 2, true
+		return 2, false
 	}
 	_ = ready.Close()
 	gate := os.NewFile(childGate, "gate")
 	var b [1]byte
 	if _, err := gate.Read(b[:]); err != nil {
 		fmt.Fprintln(os.Stderr, "helper: the gate closed:", err)
-		return 2, true
+		return 2, false
 	}
-	if len(os.Args) > 1 && os.Args[1] == "mmap" {
-		return doMmap(os.Args[2:]), true
+	return 0, true
+}
+
+// doExec is the helper operation the plan adds to those of the workload
+// helper: exec <path> <command line...> runs the test binary again, in the
+// same process, with the command line after the path. The path is the one the
+// agent saw in the recording and the step names, which the process does not
+// have here: the programs find it in the execve map, where the differential
+// put it, and not in the kernel. The new image does not wait at the gate
+// again, and reports like the helper does.
+func doExec(a []string) int {
+	if len(a) < 2 {
+		fmt.Fprintln(os.Stderr, "usage: exec <path> <command line...>")
+		return 2
 	}
-	return workload.Main(os.Args[1:], os.Stdout, os.Stderr), true
+	self, err := os.Executable()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "helper:", err)
+		return 2
+	}
+	var env []string
+	for _, e := range os.Environ() {
+		if !strings.HasPrefix(e, childEnv+"=") {
+			env = append(env, e)
+		}
+	}
+	env = append(env, childEnv+"="+childResumed)
+	err = syscall.Exec(self, append([]string{self}, a[1:]...), env)
+	fmt.Fprintln(os.Stderr, "helper: exec:", err)
+	return 2
 }
 
 // doMmap is the helper operation the plan adds to those of the workload

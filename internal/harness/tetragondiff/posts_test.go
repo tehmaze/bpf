@@ -49,6 +49,27 @@ var ownPosts = map[string]map[string][]int{
 	},
 }
 
+func init() {
+	// The own followchildren cases have one hook, on sys_unlink, which lists
+	// /usr/bin/tvw with followChildren. By the model, a process that ran
+	// the listed binary before the one that calls has its set, and one that
+	// ran only another binary does not.
+	ownPosts["followchildren-own-in"] = map[string][]int{
+		"listed-direct":                  {0},
+		"other-direct":                   nil,
+		"listed-execs-other":             {0},
+		"other-execs-third":              nil,
+		"listed-execs-other-execs-third": {0},
+	}
+	ownPosts["followchildren-own-notin"] = map[string][]int{
+		"listed-direct":                  nil,
+		"other-direct":                   {0},
+		"listed-execs-other":             nil,
+		"other-execs-third":              {0},
+		"listed-execs-other-execs-third": nil,
+	}
+}
+
 // TestReturnHooksMatchPolicy loads each hook of return-matchreturnargs in a
 // machine of its own, as the agent does with kprobe multi disabled, and checks
 // the hooks that post for each step against the policy.

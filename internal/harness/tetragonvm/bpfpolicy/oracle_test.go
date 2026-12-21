@@ -68,6 +68,10 @@ var oracleCases = []struct {
 	// objects.
 	lsm bool
 
+	// uprobe says that the hook is a uprobe, which runs in the generic
+	// uprobe object.
+	uprobe bool
+
 	// refused says that the agent refuses to load the policy: the case has
 	// no calls, and the parser must refuse it too.
 	refused bool
@@ -129,6 +133,8 @@ var oracleCases = []struct {
 	{name: "tcp-connect-only-local-addrs-adapted"},
 	{name: "tcp-connect-with-selectors"},
 	{name: "tracepoint-long-auto", tracepoint: true},
+	{name: "uprobe-observe", uprobe: true},
+	{name: "uprobe-sigkill", uprobe: true},
 	{name: "write"},
 }
 
@@ -174,6 +180,8 @@ func TestBPFOracle(t *testing.T) {
 				oracle = oracleTracepoint
 			case c.lsm:
 				oracle = oracleLSM
+			case c.uprobe:
+				oracle = oracleUprobe
 			}
 			n, p := oracle(t, dir)
 			covered++

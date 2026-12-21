@@ -34,6 +34,11 @@ const lsmProgram = "generic_lsm_event"
 // after the core program, and it sends the event the core program prepared.
 const lsmOutput = "generic_lsm_output"
 
+// uprobeProgram is the program the sensor attaches to the uprobe of the generic
+// uprobe object; the others are reached through its tail call array. The
+// object is one kprobe-type program set, with no output program of its own.
+const uprobeProgram = "generic_uprobe_event"
+
 // The programs that carry out an Override action: the sensor attaches the
 // kprobe one to system calls, which the kernel lets a kprobe override, and
 // the fmod_ret one to the other functions.
@@ -159,6 +164,16 @@ func NewTracepointMachine(path string, target *btf.Spec, format *ctx.Format) (*M
 	}
 	m.format = format
 	return m, nil
+}
+
+// NewUprobeMachine loads the generic uprobe object at path against the BTF of
+// the target kernel and makes its maps. The sensor loads one object for each
+// uprobe of a policy, so the machine has room for the configuration of one
+// hook. The programs are of the kprobe type and get the registers of the
+// user space caller; a run enters the entry program, which reaches the others
+// through the tail call array.
+func NewUprobeMachine(path string, target *btf.Spec) (*Machine, error) {
+	return newMachine(path, target, 1, uprobeProgram, nil)
 }
 
 // NewLSMMachine loads the generic LSM objects, the core one at corePath and

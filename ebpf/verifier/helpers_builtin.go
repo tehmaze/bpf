@@ -128,6 +128,10 @@ var builtinDefs = []helperDef{
 	{"sys_close", []ebpf.ArgKind{aAny}, ebpf.RetInteger, false},
 	{"btf_find_by_name_kind", []ebpf.ArgKind{aMem, aSize, aAny, aAny}, ebpf.RetInteger, false},
 
+	// kallsyms_lookup_name reads a name of any length and stores the
+	// address through a pointer to eight bytes.
+	{"kallsyms_lookup_name", []ebpf.ArgKind{aMem, aSizeZ, aAny, aLong}, ebpf.RetInteger, false},
+
 	// strtol and strtoul read a string, take the base in the flags and
 	// store the number through a pointer to eight bytes.
 	{"strtol", []ebpf.ArgKind{aMem, aSize, aAny, aLong}, ebpf.RetInteger, false},

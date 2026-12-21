@@ -304,9 +304,6 @@ func TestSyscallHelpers(t *testing.T) {
 		{name: "helper of another type", kernel: "6.12", want: "cannot use helper", prog: func(a *ebpf.Assembler) {
 			a.Emit(ebpf.Mov64Imm(r2, 0), ebpf.CallImm(hSkbLoadBytes), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
 		}},
-		{name: "kallsyms lookup is not judged", kernel: "6.12", want: "not implemented", prog: func(a *ebpf.Assembler) {
-			a.Emit(ebpf.CallImm(hKallsymsLookup), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
-		}},
 		{name: "tail call needs a sleepable map before 7.0", kernel: "6.12", want: "Sleepable programs can only use", prog: func(a *ebpf.Assembler) {
 			a.Emit(ebpf.LdMapFD(r2, 4), ebpf.Mov64Imm(r3, 0), ebpf.CallImm(hTailCall), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
 		}},

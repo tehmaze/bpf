@@ -354,22 +354,23 @@ func (p *parser) checkLSMAction(a *Action, n *yaml.Node, path string) bool {
 func (p *parser) checkOverride(a *Action, o *object, path string, h *hookCtx, ret bool, set map[string]bool) bool {
 	good := true
 
+	if h.hook.Kind == HookUprobe {
+		// A uprobe has no return value to replace: Tetragon maps Override to
+		// its register-change action, which both releases attempt and which
+		// needs the kernel's uprobe register-change support. Tetragon refuses
+		// to load the policy when the kernel lacks that support, and the policy
+		// alone does not say whether the target kernel has it.
+		p.warnf(CodeActionArgs, o.node, path, "Override on a uprobe changes registers and needs the kernel's uprobe register-change support; Tetragon refuses the policy when the kernel lacks it")
+
+		return good
+	}
+
 	if !set["argError"] {
 		p.warnf(CodeActionArgs, o.node, path, "Override without argError makes the call return 0")
 	}
 
 	if h.hook.Kind == HookLSM {
 		// An LSM hook returns the error to the kernel, whatever the hook.
-		return good
-	}
-
-	if h.hook.Kind == HookUprobe {
-		// A uprobe has no return value to replace. Tetragon v1.8.0 redirects
-		// it with argRegs, argNewSymbol, argNewAddr or argNewOffset.
-		if p.rel&relV180 == 0 {
-			p.warnf(CodeActionArgs, o.node, path, "Override on a uprobe needs Tetragon v1.8.0; %s ignores it", p.release)
-		}
-
 		return good
 	}
 

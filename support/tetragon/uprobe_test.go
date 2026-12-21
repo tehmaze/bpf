@@ -105,19 +105,24 @@ spec:
 
 	override := strings.Replace(doc, "{action: Set, argNewSymbol: other}", "{action: Override, argError: -1}", 1)
 
-	ps, err := Parse([]byte(override), ParseOptions{Release: "v1.7.1"})
-	if err != nil {
-		t.Fatalf("v1.7.1 override: %v", err)
-	}
+	// Override on a uprobe warns, release-independently, that it needs the
+	// kernel's register-change support (recorded: Tetragon v1.7.1 and v1.8.0
+	// both reject it on a 6.12 kernel without uprobe_regs_change).
+	for _, rel := range []Release{"v1.7.1", "v1.8.0"} {
+		ps, err := Parse([]byte(override), ParseOptions{Release: rel})
+		if err != nil {
+			t.Fatalf("%s override: %v", rel, err)
+		}
 
-	var found bool
+		var found bool
 
-	for _, d := range ps[0].Diagnostics {
-		found = found || strings.Contains(d.Message, "needs Tetragon v1.8.0")
-	}
+		for _, d := range ps[0].Diagnostics {
+			found = found || strings.Contains(d.Message, "register-change support")
+		}
 
-	if !found {
-		t.Errorf("no warning about Override on v1.7.1: %v", ps[0].Diagnostics)
+		if !found {
+			t.Errorf("%s: no warning about Override on a uprobe: %v", rel, ps[0].Diagnostics)
+		}
 	}
 }
 

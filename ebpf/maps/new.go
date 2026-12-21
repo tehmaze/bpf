@@ -63,16 +63,24 @@ type Spec struct {
 	// the BTF of the value, sorted by offset; see [KptrField]. New accepts
 	// them for [TypeHash], [TypePerCPUHash], [TypeLRUHash],
 	// [TypeLRUPerCPUHash], [TypeArray], [TypePerCPUArray],
-	// [TypeTaskStorage] and [TypeSkStorage], the types that the newest
-	// kernels allow; every other type fails with [ErrNotSupported]
-	// (EOPNOTSUPP). A slot that is not 8-aligned, that does not fit in the
+	// [TypeTaskStorage], [TypeSkStorage], [TypeInodeStorage] and
+	// [TypeCgrpStorage], the types that the newest kernels allow (the last
+	// two have no implementation here and then fail with
+	// [ErrUnsupportedType]); every other type fails with [ErrNotSupported]
+	// (EOPNOTSUPP). Observed on 6.1: the per-CPU maps, the task, socket
+	// and inode storages take kptrs; 6.6 adds the cgroup storage. A slot that is not 8-aligned, that does not fit in the
 	// value, or that overlaps another slot, the spin lock or the timer
 	// fails with [ErrInvalidSpec]. Only [TypeHash], [TypeLRUHash] and
 	// [TypeArray] hold the references a program stores in a slot, see
 	// [KptrMap]; the others check the fields and then ignore them, and a
 	// program cannot store a reference in them. Updates leave the slots
 	// alone, and release the references of the old value as the kernel
-	// does when it frees the old element.
+	// does when it frees the old element: an array update and a hash or LRU
+	// update, a delete, an eviction and the map's own release. That is the
+	// behaviour of Linux 6.12 to 7.0. Linux 7.1 to 7.3 keep the reference on
+	// an array update, on a hash update with BPF_EXIST and on a delete
+	// (a new element for the key has the old reference), which looks like a
+	// leak in the kernel; this package does not copy it.
 	Kptrs []KptrField
 
 	// CPUs is the CPU count of the per-CPU maps and of the LRU maps; zero
@@ -141,7 +149,7 @@ func New(s Spec) (Map, error) {
 	}
 	if len(s.Kptrs) > 0 {
 		switch s.Type {
-		case TypeHash, TypePerCPUHash, TypeLRUHash, TypeLRUPerCPUHash, TypeArray, TypePerCPUArray, TypeTaskStorage, TypeSkStorage:
+		case TypeHash, TypePerCPUHash, TypeLRUHash, TypeLRUPerCPUHash, TypeArray, TypePerCPUArray, TypeTaskStorage, TypeSkStorage, TypeInodeStorage, TypeCgrpStorage:
 		default:
 			return nil, fmt.Errorf("%w: %v cannot have kptrs in its value", ErrNotSupported, s.Type)
 		}

@@ -61,6 +61,8 @@ func TestNewKptrs(t *testing.T) {
 		{"lock overlap", with(Spec{Type: TypeArray, KeySize: 4, ValueSize: 64, MaxEntries: 2, HasSpinLock: true, SpinLockOff: 8}, slot(8)), ErrInvalidSpec},
 		{"timer overlap", with(Spec{Type: TypeArray, KeySize: 4, ValueSize: 64, MaxEntries: 2, HasTimer: true, TimerOff: 16}, slot(24)), ErrInvalidSpec},
 		{"next to the timer", with(Spec{Type: TypeArray, KeySize: 4, ValueSize: 64, MaxEntries: 2, HasTimer: true, TimerOff: 16}, slot(32)), nil},
+		{"inode storage has no implementation", with(Spec{Type: TypeInodeStorage, KeySize: 4, ValueSize: 64, Flags: taskStorageNoPrealloc}, slot(0)), ErrUnsupportedType},
+		{"cgroup local storage has no implementation", with(Spec{Type: TypeCgrpStorage, KeySize: 4, ValueSize: 64, Flags: taskStorageNoPrealloc}, slot(0)), ErrUnsupportedType},
 		{"ring buffer", with(Spec{Type: TypeRingBuf, MaxEntries: 4096}, slot(0)), ErrNotSupported},
 		{"LPM trie", with(Spec{Type: TypeLPMTrie, KeySize: 8, ValueSize: 64, MaxEntries: 2, Flags: LPMNoPrealloc}, slot(0)), ErrNotSupported},
 		{"cgroup storage", with(Spec{Type: TypeCgroupStorage, KeySize: CgroupStorageKeySize, ValueSize: 64}, slot(0)), ErrNotSupported},

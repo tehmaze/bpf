@@ -109,9 +109,9 @@ func TestKptrFieldsBTF(t *testing.T) {
 		{"other tag ignored", val("v2", member("p", ptr(userTag), 0)), nil, false},
 		{"untagged", val("v3", member("p", ptr(task), 0)), nil, false},
 		{"const before pointee", val("v4", member("p", ptr(kptrConst), 8)), []maps.KptrField{{Offset: 8, Tag: "kptr", Type: task, Name: "task_struct"}}, false},
-		{"forward declaration", val("v5", member("n", u64, 0), member("p", ptr(fwdTag), 8)), nil, true},
-		{"two kptr tags", val("v6", member("p", ptr(both), 0)), nil, true},
-		{"not a struct", val("v7", member("p", ptr(intTag), 0)), nil, true},
+		{"forward declaration", val("v5", member("n", u64, 0), member("p", ptr(fwdTag), 8)), nil, false},
+		{"two kptr tags", val("v6", member("p", ptr(both), 0)), nil, false},
+		{"not a struct", val("v7", member("p", ptr(intTag), 0)), nil, false},
 	}
 	b.Types = ts
 	for _, tt := range tests {

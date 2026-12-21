@@ -285,30 +285,25 @@ func walkValue(b *btf.Spec, value uint32, fn func(t *btf.Type, base uint32) bool
 // [maps.KptrField.Kind] tells what it means in a release. The fields are
 // sorted by offset.
 //
-// A member that has a kptr tag but whose pointee is not a named, complete
-// struct or union (a forward declaration is not), or that has two kptr tags,
-// is an error: the kernel refuses to create the map (EINVAL).
+// A kptr tag on a pointee that is not a named struct or union (an integer, a
+// forward declaration), and a pointer with two kptr tags, are skipped, so
+// the member is a plain pointer. Observed on Linux 6.1 to 7.3: the kernel
+// creates the map with a kptr tag on a pointer to a u64 and does not refuse
+// it; whether it treats the member as a kptr is not known, and the
+// interpreter never stores a reference in a slot it has no field for.
 func kptrFields(b *btf.Spec, value uint32) ([]maps.KptrField, error) {
 	var out []maps.KptrField
-	var errs []error
 	walkValue(b, value, func(t *btf.Type, base uint32) bool {
 		if t.Kind != btf.KindPtr {
 			return false
 		}
-		tag, pointee, err := kptrTag(b, t.Ref)
-		if err != nil {
-			errs = append(errs, fmt.Errorf("offset %d: %w", base, err))
-			return true
-		}
+		tag, pointee := kptrTag(b, t.Ref)
 		if tag == "" {
 			return true
 		}
 		out = append(out, maps.KptrField{Offset: base, Tag: tag, Type: pointee.ID, BTF: b, Name: pointee.Name})
 		return true
 	})
-	if err := errors.Join(errs...); err != nil {
-		return nil, err
-	}
 	slices.SortFunc(out, func(x, y maps.KptrField) int { return cmp.Compare(x.Offset, y.Offset) })
 	return out, nil
 }
@@ -317,12 +312,14 @@ func kptrFields(b *btf.Spec, value uint32) ([]maps.KptrField, error) {
 var kptrTags = []string{maps.TagKptr, maps.TagKptrRef, maps.TagKptrUntrusted, maps.TagPercpuKptr}
 
 // kptrTag reads the chain of qualifiers and type tags in front of the
-// pointee of a pointer, starting at id. It returns the kptr tag, if any, and
-// the pointee type with the qualifiers and tags stripped.
-func kptrTag(b *btf.Spec, id uint32) (tag string, pointee *btf.Type, err error) {
+// pointee of a pointer, starting at id. It returns the kptr tag and the
+// pointee type with the qualifiers and tags stripped, or an empty tag when
+// the pointer is not a kptr: no kptr tag, two of them, or a pointee that is
+// not a named struct or union.
+func kptrTag(b *btf.Spec, id uint32) (tag string, pointee *btf.Type) {
 	for range maxSpinLockDepth * 4 {
 		if int(id) >= len(b.Types) {
-			return "", nil, nil
+			return "", nil
 		}
 		t := &b.Types[id]
 		switch t.Kind {
@@ -330,28 +327,25 @@ func kptrTag(b *btf.Spec, id uint32) (tag string, pointee *btf.Type, err error) 
 		case btf.KindTypeTag:
 			if slices.Contains(kptrTags, t.Name) {
 				if tag != "" {
-					return "", nil, fmt.Errorf("the pointer has two kptr tags, %q and %q", tag, t.Name)
+					return "", nil
 				}
 				tag = t.Name
 			}
 		case btf.KindTypedef:
 			if tag == "" {
-				return "", nil, nil
+				return "", nil
 			}
 		case btf.KindStruct, btf.KindUnion:
-			if tag != "" && t.Name == "" {
-				return "", nil, fmt.Errorf("the pointee of a %q pointer is an anonymous struct", tag)
+			if tag == "" || t.Name == "" {
+				return "", nil
 			}
-			return tag, t, nil
+			return tag, t
 		default:
-			if tag != "" {
-				return "", nil, fmt.Errorf("the pointee of a %q pointer is a %v, not a struct", tag, t.Kind)
-			}
-			return "", nil, nil
+			return "", nil
 		}
 		id = t.Ref
 	}
-	return "", nil, nil
+	return "", nil
 }
 
 // stripModifiers follows typedefs and const, volatile, restrict and type

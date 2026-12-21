@@ -44,7 +44,7 @@ program counter, and `KernelVersion`.
 - `WithVerifier`: runs a tracking verifier such as `ebpf/verifier` in `New`.
 - Bounds-checked memory model; per-run instruction limit (default 1,000,000);
   at most 8 call frames of 512 bytes each.
-- Helpers (`DefaultHelpers`, 128 in all):
+- Helpers (`DefaultHelpers`, 129 in all):
   - maps: `map_lookup_elem`, `map_update_elem`, `map_delete_elem`,
     `map_push_elem`, `map_pop_elem`, `map_peek_elem`,
     `map_lookup_percpu_elem`, `for_each_map_elem`, `tail_call`;
@@ -89,8 +89,8 @@ program counter, and `KernelVersion`.
     `seq_write`, `ima_inode_hash`, `ima_file_hash`, `trace_printk`;
   - time and other: `ktime_get_ns`, `ktime_get_boot_ns`,
     `ktime_get_coarse_ns`, `jiffies64`, `get_prandom_u32`,
-    `get_smp_processor_id`, and `loop`, which calls a subprogram through a
-    function address.
+    `get_smp_processor_id`, `kallsyms_lookup_name` (over the `WithKsyms`
+    table), and `loop`, which calls a subprogram through a function address.
 - Custom helpers via `HelperSet.Register`, and `HelperSet.Lookup` to wrap
   one; `Call.Bytes`, `CString`, `Map`, `MapValue`, `Exit` and `Callback` for
   helper authors. kfuncs by name with `KfuncSet` (`bpf_task_acquire`,

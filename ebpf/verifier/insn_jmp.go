@@ -1,6 +1,8 @@
 package verifier
 
 import (
+	"math"
+
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/verifier/internal/scalar"
 )
@@ -108,6 +110,15 @@ func packetCompare(op ebpf.JumpOp, dst, src *regState) (ptr *regState, taken, fa
 	return nil, proofNone, proofNone
 }
 
+// low32Known reports whether v's 64-bit bounds also bound its low 32 bits:
+// v fits in 32 bits, or both ends share the high half and the low one.
+func low32Known(v scalar.Scalar) bool {
+	if v.UMax <= math.MaxUint32 {
+		return true
+	}
+	return v.UMin>>32 == v.UMax>>32 && uint32(v.UMin) == uint32(v.UMax)
+}
+
 // grantRange records that p bytes beyond the packet pointer ptr are valid, on
 // every pointer derived from the same base.
 func (s *verifierState) grantRange(ptr regState, p proof) {
@@ -173,6 +184,11 @@ func (w *walker) condJump(st *verifierState, in *ebpf.Instruction, pc int) (*ver
 	fall := pc + in.Slots()
 
 	if dst.Type == Scalar && src.Type == Scalar {
+		if _, c := dst.Var.IsConst(); x && in.Src == in.Dst && op != ebpf.JumpEQ && op != ebpf.JumpSET && !c && w.c.since(6, 12) && !w.c.since(6, 18) {
+			// Linux 6.12 can trip over its own register invariants on the
+			// branch of such a comparison that cannot be taken.
+			return nil, notImpl("comparison of R%d with itself", d)
+		}
 		ta, tb, fa, fb, taken, fell := scalar.BranchWith(op, dst.Var, src.Var, is32, w.c.rel.quirks())
 		set := func(s *verifierState, a, b scalar.Scalar, next int) {
 			sf := s.cur()
@@ -185,6 +201,18 @@ func (w *walker) condJump(st *verifierState, in *ebpf.Instruction, pc int) (*ver
 				s.syncLinked(int(in.Src), w.c.linksAnyOffset())
 			}
 			s.InsnIdx = next
+		}
+		if is32 && taken != fell && !w.c.since(5, 7) && (!low32Known(dst.Var) || !low32Known(src.Var)) {
+			// Before Linux 5.7 a 32-bit jump judges the low halves by the
+			// 64-bit bounds alone, so it follows both branches unless
+			// those bounds pin the halves down. The branch it cannot rule
+			// out keeps the registers unrefined.
+			if taken {
+				fa, fb = dst.Var, src.Var
+			} else {
+				ta, tb = dst.Var, src.Var
+			}
+			taken, fell = true, true
 		}
 		switch {
 		case taken && fell:

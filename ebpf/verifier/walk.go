@@ -326,7 +326,7 @@ func (w *walker) sameLoopState(s *stored, snap *verifierState, fp, regFP uint64)
 			return false
 		}
 		w.compares++
-		return identical(s.st, snap)
+		return identical(s.st, snap, w.c.rel.anyFrame)
 	}
 	if s.regFP != regFP {
 		return false
@@ -359,8 +359,6 @@ func (w *walker) snapshot(st *verifierState, pc int) *verifierState {
 	return c
 }
 
-// identical reports whether two states hold the same values in every
-// register and stack byte, up to a renaming of IDs.
 // sameRegs reports whether a and b have the same frames holding the same
 // registers, IDs mapped one to one. Stack slots are not compared.
 func sameRegs(a, b *verifierState) bool {
@@ -383,7 +381,10 @@ func sameRegs(a, b *verifierState) bool {
 	return true
 }
 
-func identical(a, b *verifierState) bool {
+// identical reports whether two states hold the same values in every
+// register and stack byte, up to a renaming of IDs. With anyFrame, stack
+// pointers into different frames count as the same.
+func identical(a, b *verifierState, anyFrame bool) bool {
 	if len(a.Frames) != len(b.Frames) || a.Cur != b.Cur {
 		return false
 	}
@@ -395,7 +396,11 @@ func identical(a, b *verifierState) bool {
 			return false
 		}
 		for r := range af.Regs {
-			if !regIdentical(&af.Regs[r], &bf.Regs[r], ids, back) {
+			ar, br := af.Regs[r], bf.Regs[r]
+			if anyFrame && ar.Type == PtrToStack && br.Type == PtrToStack {
+				br.Frame = ar.Frame
+			}
+			if !regIdentical(&ar, &br, ids, back) {
 				return false
 			}
 		}
@@ -535,10 +540,21 @@ func (w *walker) jumpInsn(st *verifierState, in *ebpf.Instruction, pc int) (alt 
 		return nil, done, err
 	case ebpf.OpCall:
 		err = w.call(st, in, pc)
-		if err == nil && in.Src != ebpf.CallPseudo {
-			st.InsnIdx = next
+		if err != nil || in.Src == ebpf.CallPseudo {
+			return nil, false, err
 		}
-		return nil, false, err
+		st.InsnIdx = next
+		if in.Src == ebpf.CallHelper && in.Imm == helperTailCall && st.Cur > 0 && w.c.since(6, 19) {
+			// A tail call that succeeds ends the subprogram: the caller
+			// resumes with what the program it jumped to returns. Linux
+			// 6.19 follows that path too.
+			alt = st.clone()
+			if _, err := w.exit(alt); err != nil {
+				return nil, false, err
+			}
+			return alt, false, nil
+		}
+		return nil, false, nil
 	case ebpf.OpJA:
 		st.InsnIdx = pc + 1 + int(in.Off)
 		return nil, false, nil

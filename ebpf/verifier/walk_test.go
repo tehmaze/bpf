@@ -1259,3 +1259,103 @@ func TestFlowDissector(t *testing.T) {
 		})
 	}
 }
+
+// TestReleaseRules covers rules that tie a judgement to a kernel release.
+func TestReleaseRules(t *testing.T) {
+	v := func(major, minor uint16) Option { return WithKernel(bpf.KernelVersion{Major: major, Minor: minor}) }
+	// useR2 adds R2 to a pointer into the 16-byte value of map 0, which
+	// needs R2 bounded and small.
+	useR2 := func(a *ebpf.Assembler) {
+		a.Emit(ebpf.Mov64Reg(r9, r2))
+		lookup(a, 0)
+		a.Emit(ebpf.JeqImm(r0, 0, 2), ebpf.Add64Reg(r0, r9), ebpf.LdxB(r0, r0, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}
+	xor := func(a *ebpf.Assembler) {
+		a.Emit(ebpf.Mov64Imm(r2, 0), ebpf.Xor64Imm(r2, 1))
+		useR2(a)
+	}
+	// jmp32 makes R0 a value whose low half is 1, then reads R4, which
+	// is never set, where that low half is not 1.
+	jmp32 := func(a *ebpf.Assembler) {
+		a.Emit(ebpf.CallImm(hKtime), ebpf.Lsh64Imm(r0, 32), ebpf.Or64Imm(r0, 1), ebpf.Jne32Imm(r0, 1, 2),
+			ebpf.Mov64Imm(r0, 0), ebpf.Exit(), ebpf.Mov64Reg(r0, r4), ebpf.Exit())
+	}
+	// narrow32 reads R4 only where a value below 4 is not below 4.
+	narrow32 := func(a *ebpf.Assembler) {
+		a.Emit(ebpf.CallImm(hKtime), ebpf.And32Imm(r0, 3), ebpf.Jlt32Imm(r0, 4, 2), ebpf.Mov64Reg(r0, r4), ebpf.Exit(),
+			ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}
+	ptrKey := func(a *ebpf.Assembler) {
+		a.Emit(ebpf.Mov64Reg(r1, r10), ebpf.StxDW(r10, r1, -16), ebpf.LdMapFD(r1, 1), ebpf.Mov64Reg(r2, r10),
+			ebpf.Add64Imm(r2, -16), ebpf.CallImm(hMapLookup), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}
+	sub32 := func(a *ebpf.Assembler) {
+		a.Emit(ebpf.Mov64Reg(r1, r10), ebpf.Mov64Imm(r2, 0), ebpf.Sub32Reg(r1, r2), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}
+	selfCmp := func(a *ebpf.Assembler) {
+		a.Emit(ebpf.CallImm(hKtime), ebpf.JgeReg(r0, r0, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}
+	// tailStore hands the subprogram a pointer to a caller slot that
+	// holds 100. The subprogram makes a tail call, then stores 1 there,
+	// and the caller indexes map 0 with the slot. Where the tail call
+	// succeeds, the slot still holds 100.
+	tailStore := func(a *ebpf.Assembler) {
+		a.Emit(ebpf.Mov64Reg(r6, r1), ebpf.StDW(r10, -16, 100), ebpf.Mov64Reg(r1, r6), ebpf.Mov64Reg(r2, r10),
+			ebpf.Add64Imm(r2, -16), ebpf.CallRel(13), ebpf.LdxDW(r2, r10, -16))
+		useR2(a)
+		a.Emit(ebpf.Mov64Reg(r6, r2), ebpf.LdMapFD(r2, 4), ebpf.Mov64Imm(r3, 0), ebpf.CallImm(hTailCall),
+			ebpf.StDW(r6, 0, 1), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}
+	// frameLoop passes a caller slot holding 0 to a subprogram that
+	// loops until the slot R1 points to is nonzero, pointing R1 at its own
+	// slot, which holds 3, after the first round.
+	frameLoop := func(a *ebpf.Assembler) {
+		a.Emit(ebpf.StDW(r10, -16, 0), ebpf.Mov64Reg(r1, r10), ebpf.Add64Imm(r1, -16), ebpf.CallRel(1), ebpf.Exit(),
+			ebpf.StDW(r10, -16, 3), ebpf.LdxDW(r0, r1, 0), ebpf.JneImm(r0, 0, 3), ebpf.Mov64Reg(r1, r10),
+			ebpf.Add64Imm(r1, -16), ebpf.JA(-5), ebpf.Exit())
+	}
+	for _, tc := range []struct {
+		name   string
+		prog   func(a *ebpf.Assembler)
+		opts   []Option
+		want   string
+		unimpl bool
+	}{
+		{name: "xor of constants", opts: []Option{v(5, 10)}, prog: xor},
+		{name: "xor of constants on 5.4", opts: []Option{v(5, 4)}, want: "unbounded", prog: xor},
+		{name: "32-bit jump on a known low half", opts: []Option{v(5, 10)}, prog: jmp32},
+		{name: "32-bit jump on a known low half on 5.4", opts: []Option{v(5, 4)}, want: "R4 !read_ok", prog: jmp32},
+		{name: "32-bit jump on a 32-bit value on 5.4", opts: []Option{v(5, 4)}, prog: narrow32},
+		{name: "spilled pointer as helper memory", opts: []Option{v(5, 10)}, prog: ptrKey},
+		{name: "spilled pointer as helper memory on 5.4", opts: []Option{v(5, 4)},
+			want: "invalid indirect read from stack", prog: ptrKey},
+		{name: "32-bit subtraction from a pointer", opts: []Option{v(5, 10)}, prog: sub32},
+		{name: "32-bit subtraction from a pointer on 5.4", opts: []Option{v(5, 4)},
+			want: "32-bit pointer arithmetic prohibited", prog: sub32},
+		{name: "register compared with itself", opts: []Option{v(6, 18)}, prog: selfCmp},
+		{name: "register compared with itself on 6.12", opts: []Option{v(6, 12)}, unimpl: true, prog: selfCmp},
+		{name: "store after a tail call", opts: []Option{v(6, 18)}, prog: tailStore},
+		{name: "store after a tail call on 6.19", opts: []Option{v(6, 19)}, want: "invalid access to map value",
+			prog: tailStore},
+		{name: "loop over slots of two frames", opts: []Option{v(7, 3)}, prog: frameLoop},
+		{name: "loop over slots of two frames on 7.1", opts: []Option{v(7, 1)}, want: "infinite loop detected",
+			prog: frameLoop},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := &Program{Instructions: build(t, tc.prog), Type: progs.TypeKprobe, Maps: testMaps(), GPL: true}
+			_, err := Verify(p, tc.opts...)
+			switch {
+			case tc.unimpl:
+				if !errors.Is(err, ErrNotImplemented) {
+					t.Fatalf("got %v, want ErrNotImplemented", err)
+				}
+			case tc.want == "":
+				if err != nil {
+					t.Fatalf("rejected: %v", err)
+				}
+			case err == nil || !strings.Contains(err.Error(), tc.want):
+				t.Fatalf("got %v, want %q", err, tc.want)
+			}
+		})
+	}
+}

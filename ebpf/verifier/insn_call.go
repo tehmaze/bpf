@@ -424,6 +424,10 @@ func (w *walker) helperStack(st *verifierState, regno int, r *regState, size int
 		if fs.Stack.kinds[-a-1] == byteInvalid {
 			return errf(KindUninit, "invalid indirect read from stack R%d off %d+%d size %d", regno, lo, a-int(lo), size)
 		}
+		if !w.c.since(5, 10) && fs.Stack.kinds[-a-1] == byteSpill && fs.Stack.spills[fs.Stack.slotOf(a)].isPtr() {
+			// Linux 5.4 lets a helper read spilled scalars only.
+			return errf(KindUninit, "invalid indirect read from stack off %d+%d size %d", lo, a-int(lo), size)
+		}
 	}
 	return nil
 }

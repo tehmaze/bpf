@@ -132,7 +132,7 @@ func (w *walker) alu(st *verifierState, in *ebpf.Instruction) error {
 	dst := &f.Regs[d]
 	if dst.Type == Scalar && src.Type == Scalar {
 		id, link, off := w.linkAfterALU(dst, &src, op, is64)
-		if (op == ebpf.ALUDiv || op == ebpf.ALUMod) && !w.c.tracksDivMod() {
+		if (op == ebpf.ALUDiv || op == ebpf.ALUMod) && !w.c.tracksDivMod() || op == ebpf.ALUXor && !w.c.tracksXor() {
 			dst.Var = unknownResult(is64)
 		} else if in.Off == 1 && (op == ebpf.ALUDiv || op == ebpf.ALUMod) {
 			dst.Var = scalar.ALUSigned(op, dst.Var, src.Var, is64)
@@ -270,7 +270,7 @@ func (w *walker) ptrALU(st *verifierState, d int, op ebpf.ALUOp, is64 bool, src 
 		return w.addPtr(f, d, &src, off.Var, op)
 	}
 	if !is64 {
-		if op == ebpf.ALUSub && w.c.privileged {
+		if op == ebpf.ALUSub && w.c.privileged && w.c.since(5, 10) {
 			f.Regs[d] = regState{Type: Scalar, Var: scalar.ZeroExt(4)}
 			return nil
 		}

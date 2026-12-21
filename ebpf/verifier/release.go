@@ -20,6 +20,10 @@ func (c *config) since(major, minor uint16) bool {
 // scalar.
 func (c *config) tracksDivMod() bool { return c.since(7, 0) }
 
+// tracksXor reports whether the kernel keeps bounds through exclusive or
+// (Linux 5.10 on). Linux 5.4 makes the result unknown, constants included.
+func (c *config) tracksXor() bool { return c.since(5, 10) }
+
 // linksScalars reports whether the kernel gives the copies of a scalar one
 // ID and refines them together when a branch narrows one of them (Linux
 // 5.10 on).
@@ -114,6 +118,10 @@ type release struct {
 	// exactLoops: the infinite loop check compares states exactly (Linux
 	// 6.12 on). Older kernels compare by range.
 	exactLoops bool
+
+	// anyFrame: the infinite loop check takes stack pointers into
+	// different frames for the same (Linux 7.1 and 7.2).
+	anyFrame bool
 }
 
 // quirks returns the scalar-package view of the release.
@@ -128,5 +136,6 @@ func releaseFor(c *config) release {
 		endBounds:   c.since(6, 18),
 		nullByReg:   c.since(7, 1),
 		exactLoops:  c.since(6, 12),
+		anyFrame:    c.since(7, 1) && !c.since(7, 3),
 	}
 }

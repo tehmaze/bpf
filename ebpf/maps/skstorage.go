@@ -11,11 +11,10 @@ import (
 // bpf_sk_storage_get that creates the element when the socket has none.
 const SkStorageGetCreate uint64 = 1
 
-// SkStorageMaxValueSize is the largest value size of a sk storage map: the
-// kernel limits a value to 65535 bytes less the header of an element. The
-// exact number is 65447 here; the oracle test
-// TestOracleSkStorageCreate measures it against the kernel.
-const SkStorageMaxValueSize = 65535 - 88
+// SkStorageMaxValueSize is the largest value size of a sk storage map: 65407,
+// measured on Linux 5.4 to 7.3 (the same limit as
+// [CgroupStorageMaxValueSize]).
+const SkStorageMaxValueSize = 65407
 
 const (
 	// skStorageNoPrealloc is BPF_F_NO_PREALLOC, which a sk storage map
@@ -23,8 +22,11 @@ const (
 	skStorageNoPrealloc = 1 << 0
 
 	// skStorageFlagMask is what the kernel accepts in map_flags:
-	// BPF_F_NO_PREALLOC, BPF_F_CLONE (1<<9) and the four access flags.
-	skStorageFlagMask = 1<<0 | 1<<3 | 1<<4 | 1<<7 | 1<<8 | 1<<9
+	// BPF_F_NO_PREALLOC and BPF_F_CLONE (1<<9). The access flags
+	// BPF_F_RDONLY, BPF_F_WRONLY and the two _PROG variants are refused with
+	// EINVAL (measured on 5.4 to 7.3 for the first; the _PROG ones are
+	// checked by the oracle).
+	skStorageFlagMask = 1<<0 | 1<<9
 )
 
 // SkStorageOption configures a [SkStorage].

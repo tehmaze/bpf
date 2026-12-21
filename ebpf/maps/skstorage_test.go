@@ -111,12 +111,16 @@ func TestNewSkStorage(t *testing.T) {
 		t.Errorf("BPF_F_CLONE: %v", err)
 	}
 	for name, mod := range map[string]func(*Spec){
-		"prealloc":      func(s *Spec) { s.Flags = 0 },
-		"max entries":   func(s *Spec) { s.MaxEntries = 1 },
-		"key size":      func(s *Spec) { s.KeySize = 8 },
-		"value size 0":  func(s *Spec) { s.ValueSize = 0 },
-		"value too big": func(s *Spec) { s.ValueSize = SkStorageMaxValueSize + 1 },
-		"numa node":     func(s *Spec) { s.Flags |= 1 << 2 },
+		"prealloc":        func(s *Spec) { s.Flags = 0 },
+		"max entries":     func(s *Spec) { s.MaxEntries = 1 },
+		"key size":        func(s *Spec) { s.KeySize = 8 },
+		"value size 0":    func(s *Spec) { s.ValueSize = 0 },
+		"value too big":   func(s *Spec) { s.ValueSize = SkStorageMaxValueSize + 1 },
+		"numa node":       func(s *Spec) { s.Flags |= 1 << 2 },
+		"read-only":       func(s *Spec) { s.Flags |= 1 << 3 },
+		"write-only":      func(s *Spec) { s.Flags |= 1 << 4 },
+		"read-only prog":  func(s *Spec) { s.Flags |= 1 << 7 },
+		"write-only prog": func(s *Spec) { s.Flags |= 1 << 8 },
 	} {
 		s := ok
 		mod(&s)

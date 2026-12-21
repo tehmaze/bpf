@@ -202,9 +202,9 @@ func New(s Spec) (Map, error) {
 		return NewTaskStorage(s.ValueSize), nil
 	case TypeSkStorage:
 		// BPF_MAP_TYPE_SK_STORAGE: like task storage, plus BPF_F_CLONE and
-		// a value size limit. The BTF type ids are not checked.
+		// a value size limit; the access flags are refused. The BTF type ids are not checked.
 		if s.KeySize != 4 || s.ValueSize == 0 || s.MaxEntries != 0 || s.Flags&skStorageNoPrealloc == 0 || s.Flags&^skStorageFlagMask != 0 {
-			return bad("key size must be 4, max entries 0, value size non-zero, BPF_F_NO_PREALLOC set, and only BPF_F_CLONE and the access flags otherwise")
+			return bad("key size must be 4, max entries 0, value size non-zero, BPF_F_NO_PREALLOC set, and no flag but BPF_F_CLONE otherwise")
 		}
 		if s.ValueSize > SkStorageMaxValueSize {
 			return bad(fmt.Sprintf("value size must be at most %d", SkStorageMaxValueSize))

@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/tehmaze/bpf/ebpf/ctx"
-	"github.com/tehmaze/bpf/ebpf/progs"
 )
 
 func TestRetvalHelpers(t *testing.T) {
@@ -26,7 +25,7 @@ func TestRetvalHelpers(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			env := &ctx.Env{Retval: tc.start}
-			got := runWith(t, tc.insns, ctx.NewSKB(progs.TypeCgroupSKB, make([]byte, 64)), env)
+			got := runWith(t, tc.insns, ctx.NewRawTracepoint(), env)
 			if got != tc.want {
 				t.Errorf("returned %#x, want %#x", got, tc.want)
 			}

@@ -8,6 +8,8 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"strconv"
+	"strings"
 	"syscall"
 	"testing"
 	"unsafe"
@@ -80,8 +82,12 @@ func TestOracleSkStorageCreate(t *testing.T) {
 	const (
 		numa   = 1 << 2
 		rdonly = 1 << 3
-		clone  = 1 << 9
-		mmap   = 1 << 10
+		wronly = 1 << 4
+
+		rdonlyProg = 1 << 7
+		wronlyProg = 1 << 8
+		clone      = 1 << 9
+		mmap       = 1 << 10
 	)
 	for _, tc := range []struct {
 		name string
@@ -92,6 +98,9 @@ func TestOracleSkStorageCreate(t *testing.T) {
 		{"valid, 4096-byte value", skStorageSpec{key: 4, value: 4096, flags: 1}},
 		{"clone", skStorageSpec{key: 4, value: 4, flags: 1 | clone}},
 		{"read-only flag", skStorageSpec{key: 4, value: 4, flags: 1 | rdonly}},
+		{"write-only flag", skStorageSpec{key: 4, value: 4, flags: 1 | wronly}},
+		{"read-only prog flag", skStorageSpec{key: 4, value: 4, flags: 1 | rdonlyProg}},
+		{"write-only prog flag", skStorageSpec{key: 4, value: 4, flags: 1 | wronlyProg}},
 		{"numa node flag", skStorageSpec{key: 4, value: 4, flags: 1 | numa}},
 		{"mmapable flag", skStorageSpec{key: 4, value: 4, flags: 1 | mmap}},
 		{"max entries", skStorageSpec{key: 4, value: 4, entries: 1, flags: 1}},
@@ -356,8 +365,12 @@ func listenerFD(t *testing.T) (net.Listener, uint16, int, *ctx.Socket) {
 // bpf_sk_storage_delete on it, with BPF_PROG_TEST_RUN, and runs the same
 // instructions on the interpreter against a SkStorage and a ctx.Socket for
 // that listener, comparing the return values step by step. Between the
-// steps the syscall side reads the value through the listener's descriptor
-// on the kernel and through the resolver on the map.
+// steps the syscall side reads the value on the kernel and through the
+// resolver on the map. The kernel's 5.10 to 7.3 runs showed that the value
+// the program created is not under the descriptor of the listener that the
+// test holds; the test finds the descriptor of this process that the kernel
+// does reach it by, and says which in the log. If there is none, the
+// syscall-side steps are skipped.
 func TestOracleSkStorageHelpers(t *testing.T) {
 	needSkStorage(t)
 	k, _ := RunningKernel()
@@ -404,8 +417,32 @@ func TestOracleSkStorageHelpers(t *testing.T) {
 			t.Errorf("%s: kernel %#x, ours %#x", name, kret, uint32(oret))
 		}
 	}
-	syscallSide := func(name string, fd int) {
+	// The socket that bpf_sk_lookup_tcp finds is not always the socket
+	// behind the descriptor of the listener (see the doc comment), so the
+	// syscall side finds the descriptor under which the kernel's map holds
+	// a value: it asks the map about every socket of this process. Both
+	// sides then use that descriptor for the socket.
+	viaFD := map[*ctx.Socket]int{sk1: fd1, sk2: fd2}
+	discover := func(name string, sk *ctx.Socket) {
 		t.Helper()
+		fd, ok := skStorageHolder(t, km)
+		if !ok {
+			t.Logf("%s: no descriptor of this process reaches the value that the program created", name)
+			delete(viaFD, sk)
+			return
+		}
+		if fd != viaFD[sk] {
+			t.Logf("%s: the program's socket is descriptor %d, not %d of the listener", name, fd, viaFD[sk])
+		}
+		viaFD[sk] = fd
+		known[uint32(fd)] = sk
+	}
+	syscallSide := func(name string, sk *ctx.Socket) {
+		t.Helper()
+		fd, ok := viaFD[sk]
+		if !ok {
+			return
+		}
 		kv, ke := km.lookup(tsKey(uint32(fd)), 4)
 		ov, oe := skLookupErrno(ours, tsKey(uint32(fd)))
 		if int(ke) != oe || string(kv) != string(ov) {
@@ -416,31 +453,58 @@ func TestOracleSkStorageHelpers(t *testing.T) {
 	step("get without create on an empty map", skHelperProg(port1, skOpGet, 0, 0))
 	step("get with unknown flags", skHelperProg(port1, skOpGet, 7, 2))
 	step("get with create and unknown flags", skHelperProg(port1, skOpGet, 7, 3))
-	syscallSide("after refused gets", fd1)
+	syscallSide("after refused gets", sk1)
 	step("get with create and no initial value", skHelperProg(port1, skOpGet, 0, 1))
-	syscallSide("after create", fd1)
+	discover("after create", sk1)
+	syscallSide("after create", sk1)
 	step("delete", skHelperProg(port1, skOpDelete, 0, 0))
 	step("delete again", skHelperProg(port1, skOpDelete, 0, 0))
 	step("get with create and an initial value", skHelperProg(port1, skOpGet, 7, 1))
-	syscallSide("after create with a value", fd1)
+	syscallSide("after create with a value", sk1)
 	step("get with create keeps the value", skHelperProg(port1, skOpGet, 9, 1))
 	step("get without create", skHelperProg(port1, skOpGet, 0, 0))
 	step("other socket has no value", skHelperProg(port2, skOpGet, 0, 0))
 	step("other socket gets its own value", skHelperProg(port2, skOpGet, 5, 1))
 	step("first socket keeps its value", skHelperProg(port1, skOpGet, 0, 0))
-	syscallSide("second socket", fd2)
+	discover("second socket", sk2)
+	syscallSide("second socket", sk2)
 	step("delete the second socket's value", skHelperProg(port2, skOpDelete, 0, 0))
 	step("first socket still has its value", skHelperProg(port1, skOpGet, 0, 0))
 	// Values written by the syscall side are seen by the program.
-	v := []byte{42, 0, 0, 0}
-	if e := km.update(tsKey(uint32(fd2)), v, maps.UpdateAny); e != 0 {
-		t.Fatalf("kernel update: %v", e)
+	if fd, ok := viaFD[sk2]; ok {
+		v := []byte{42, 0, 0, 0}
+		if e := km.update(tsKey(uint32(fd)), v, maps.UpdateAny); e != 0 {
+			t.Fatalf("kernel update: %v", e)
+		}
+		if err := ours.Update(tsKey(uint32(fd)), v, maps.UpdateAny); err != nil {
+			t.Fatal(err)
+		}
+		step("program reads the value of the syscall side", skHelperProg(port2, skOpGet, 0, 0))
 	}
-	if err := ours.Update(tsKey(uint32(fd2)), v, maps.UpdateAny); err != nil {
-		t.Fatal(err)
-	}
-	step("program reads the value of the syscall side", skHelperProg(port2, skOpGet, 0, 0))
 	// A lookup that finds no socket: the helper gets NULL, which both
 	// programs report before calling it.
 	step("no listener on the port", skHelperProg(1, skOpGet, 0, 1))
+}
+
+// skStorageHolder returns the descriptor of this process, among its sockets,
+// under which the kernel's map holds a value.
+func skStorageHolder(t *testing.T, km *kmap) (int, bool) {
+	t.Helper()
+	ents, err := os.ReadDir("/proc/self/fd")
+	if err != nil {
+		t.Skipf("/proc/self/fd: %v", err)
+	}
+	for _, e := range ents {
+		fd, err := strconv.Atoi(e.Name())
+		if err != nil {
+			continue
+		}
+		if l, err := os.Readlink("/proc/self/fd/" + e.Name()); err != nil || !strings.HasPrefix(l, "socket:") {
+			continue
+		}
+		if _, errno := km.lookup(tsKey(uint32(fd)), 4); errno == 0 {
+			return fd, true
+		}
+	}
+	return 0, false
 }

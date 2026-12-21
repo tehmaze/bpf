@@ -100,6 +100,12 @@ type Env struct {
 	// program set when the run ends. What the kernel does with it
 	// afterwards (a program that returns 0 and left Retval at 0 makes the
 	// system call fail with -EPERM) is the host's business.
+	//
+	// The helpers exist from Linux 5.18 in the cgroup sock, sock_addr,
+	// sockopt, sysctl and device programs; the kernel refuses them in
+	// cgroup skb programs (6.1 to 7.3) and in sched_cls. No cgroup program
+	// type can be run with BPF_PROG_TEST_RUN apart from cgroup skb, so these
+	// semantics are not verified against a kernel run.
 	Retval int32
 }
 

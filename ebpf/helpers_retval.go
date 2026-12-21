@@ -19,7 +19,8 @@ func init() {
 
 // registerRetvalHelpers installs the helpers of the hook return value into a
 // default set (Linux 5.18). They are for the cgroup program types: cgroup
-// skb, sock, sock_addr, sockopt, sysctl and device, and cgroup LSM.
+// sock, sock_addr, sockopt, sysctl and device, and cgroup LSM; the kernel
+// refuses them in cgroup skb (measured on 6.1 to 7.3) and in sched_cls.
 //
 //	186 bpf_get_retval  [ctx.Env.Retval] as a sign-extended 32-bit number:
 //	                    0 until a program sets it, and what the hook
@@ -32,7 +33,9 @@ func init() {
 // hook honours the value after the run, and the -EPERM that cgroup skb
 // reports for a program that returns 0 without setting one, are not
 // modelled. Where BPF_PROG_TEST_RUN reports only the program's return
-// value, set_retval is visible to the program itself and nowhere else.
+// value, set_retval is visible to the program itself and nowhere else. The
+// semantics are checked by unit tests only: the kernel's test run supports
+// no cgroup type that accepts the helpers.
 func registerRetvalHelpers(h *HelperSet, _ *helperConfig) {
 	h.Register(HelperGetRetval, func(c *Call) (uint64, error) {
 		return uint64(int64(c.Env().Retval)), nil

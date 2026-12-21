@@ -1,4 +1,4 @@
-# Verifier and loader limits from Linux v4.19 to v7.3, derived by mksince.
+# Verifier and loader limits from Linux v4.19 to v7.4, derived by mksince.
 # Format: <name> <value> <first release with that value> <evidence at that release>. A limit has one row per value. Generated; do not edit.
 # max_insns: instructions of a program with CAP_BPF or CAP_SYS_ADMIN (the check in bpf_prog_load)
 max_insns 4096 4.19 kernel/bpf/syscall.c: bpf_prog_load rejects insn_cnt above BPF_MAXINSNS (4096) for every caller

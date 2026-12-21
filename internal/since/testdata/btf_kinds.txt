@@ -18,3 +18,6 @@
 17 decl_tag 5.16
 18 type_tag 5.17
 19 enum64 6.0
+20 loc_param 7.4
+21 loc_proto 7.4
+22 locsec 7.4

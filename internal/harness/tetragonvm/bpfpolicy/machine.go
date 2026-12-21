@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/btf"
 	"github.com/tehmaze/bpf/ebpf/ctx"
@@ -100,6 +101,22 @@ type Machine struct {
 	// features are the feature bits of the hooks loaded so far; the sensor
 	// keeps one mask for all hooks of a program.
 	features uint32
+
+	// kernel is the release the programs are checked and run against; the
+	// zero value, the default, is the newest kernel the model knows.
+	kernel bpf.KernelVersion
+}
+
+// Option configures a [Machine] at construction. The constructors apply the
+// options in order, after the defaults and before the object is loaded.
+type Option func(*Machine)
+
+// WithKernel sets the kernel release the machine's programs are checked and
+// run against, passed through to the programs as [ebpf.WithKernel]: the model
+// gates features and follows per-release behaviour by that release rather than
+// the newest kernel. The zero value, the default, restricts nothing.
+func WithKernel(v bpf.KernelVersion) Option {
+	return func(m *Machine) { m.kernel = v }
 }
 
 // NewMachine loads the generic kprobe object at path against the BTF of the
@@ -107,8 +124,8 @@ type Machine struct {
 // array. Tetragon links the cel_expr_* functions in at load time; stub
 // bodies that match nothing stand in for them. The machine has room for the
 // configuration of one hook.
-func NewMachine(path string, target *btf.Spec) (*Machine, error) {
-	return NewMultiMachine(path, target, 1)
+func NewMachine(path string, target *btf.Spec, opts ...Option) (*Machine, error) {
+	return NewMultiMachine(path, target, 1, opts...)
 }
 
 // NewMultiMachine is NewMachine for the kprobe-multi object of a policy with
@@ -117,8 +134,8 @@ func NewMachine(path string, target *btf.Spec) (*Machine, error) {
 // programs find by the attach cookie, the index of the hook; the maps of the
 // matchBinaries filters and the other filter maps are shared. [Machine.LoadAt]
 // fills the entry of one hook and [Call.Hook] says which hook a call enters.
-func NewMultiMachine(path string, target *btf.Spec, hooks int) (*Machine, error) {
-	return newMachine(path, target, hooks, entryProgram, nil)
+func NewMultiMachine(path string, target *btf.Spec, hooks int, opts ...Option) (*Machine, error) {
+	return newMachine(path, target, hooks, entryProgram, nil, opts...)
 }
 
 // sharedMaps are the maps the sensor creates once, as sensor maps, and loads
@@ -138,14 +155,17 @@ var sharedMaps = []string{"retprobe_map", "process_call_heap", "socktrack_map"}
 // their tail call arrays, use the same map objects, so that any number of
 // calls can be between an entry and its return. [Machine.LoadReturnAt] fills
 // the machine.
-func NewReturnMachine(path string, target *btf.Spec, hooks int, entry *Machine) (*Machine, error) {
+func NewReturnMachine(path string, target *btf.Spec, hooks int, entry *Machine, opts ...Option) (*Machine, error) {
 	shared := map[string]maps.Map{}
 	for _, name := range sharedMaps {
 		if i, ok := entry.byName[name]; ok {
 			shared[name] = entry.maps[i]
 		}
 	}
-	m, err := newMachine(path, target, hooks, returnProgram, shared)
+	// A return probe runs on the same kernel as its entry; default to the
+	// entry's release, which an explicit option still overrides.
+	opts = append([]Option{WithKernel(entry.kernel)}, opts...)
+	m, err := newMachine(path, target, hooks, returnProgram, shared, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -157,8 +177,8 @@ func NewReturnMachine(path string, target *btf.Spec, hooks int, entry *Machine) 
 // BTF of the target kernel, for the tracepoint whose record has the layout
 // format, and makes its maps. The sensor loads one object for each tracepoint
 // of a policy, so the machine has room for the configuration of one hook.
-func NewTracepointMachine(path string, target *btf.Spec, format *ctx.Format) (*Machine, error) {
-	m, err := newMachine(path, target, 1, tracepointProgram, nil)
+func NewTracepointMachine(path string, target *btf.Spec, format *ctx.Format, opts ...Option) (*Machine, error) {
+	m, err := newMachine(path, target, 1, tracepointProgram, nil, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -172,8 +192,8 @@ func NewTracepointMachine(path string, target *btf.Spec, format *ctx.Format) (*M
 // hook. The programs are of the kprobe type and get the registers of the
 // user space caller; a run enters the entry program, which reaches the others
 // through the tail call array.
-func NewUprobeMachine(path string, target *btf.Spec) (*Machine, error) {
-	return newMachine(path, target, 1, uprobeProgram, nil)
+func NewUprobeMachine(path string, target *btf.Spec, opts ...Option) (*Machine, error) {
+	return newMachine(path, target, 1, uprobeProgram, nil, opts...)
 }
 
 // NewLSMMachine loads the generic LSM objects, the core one at corePath and
@@ -183,8 +203,8 @@ func NewUprobeMachine(path string, target *btf.Spec) (*Machine, error) {
 // for the configuration of one hook. The two objects share their maps, as the
 // sensor makes them; the output program runs after the core program, on the
 // same hook, as it does in the kernel.
-func NewLSMMachine(corePath, outputPath string, target *btf.Spec, hook string) (*Machine, error) {
-	m, err := newMachine(corePath, target, 1, lsmProgram, nil)
+func NewLSMMachine(corePath, outputPath string, target *btf.Spec, hook string, opts ...Option) (*Machine, error) {
+	m, err := newMachine(corePath, target, 1, lsmProgram, nil, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -265,12 +285,15 @@ func tune(c *object.Collection, hooks int) {
 	}
 }
 
-func newMachine(path string, target *btf.Spec, hooks int, entry string, shared map[string]maps.Map) (*Machine, error) {
+func newMachine(path string, target *btf.Spec, hooks int, entry string, shared map[string]maps.Map, opts ...Option) (*Machine, error) {
 	c, err := loadObject(path, target, shared)
 	if err != nil {
 		return nil, err
 	}
 	m := &Machine{Collection: c, Kernel: ctx.NewKernel(target), byName: map[string]int{}, cpus: modelCPUs, names: nameBase, progType: progs.TypeKprobe}
+	for _, opt := range opts {
+		opt(m)
+	}
 	switch entry {
 	case tracepointProgram:
 		m.progType = progs.TypeTracepoint
@@ -299,15 +322,15 @@ func newMachine(path string, target *btf.Spec, hooks int, entry string, shared m
 	}
 	m.maps = ms
 
-	opts := m.options(m.progType)
+	vmOpts := m.options(m.progType)
 	vms := map[string]*ebpf.VM{}
-	if m.entry, err = m.program(entry, opts, vms); err != nil {
+	if m.entry, err = m.program(entry, vmOpts, vms); err != nil {
 		return nil, err
 	}
 	if entry != entryProgram {
 		return m, nil
 	}
-	if m.overKprobe, err = m.program(overrideKprobe, opts, vms); err != nil {
+	if m.overKprobe, err = m.program(overrideKprobe, vmOpts, vms); err != nil {
 		return nil, err
 	}
 	if m.overFmod, err = m.program(overrideFmod, m.options(progs.TypeTracing), vms); err != nil {
@@ -341,6 +364,9 @@ func (m *Machine) optionsOf(c *object.Collection, ksyms ebpf.Option, ms []maps.M
 		ksyms,
 		ebpf.WithProgramType(t),
 		ebpf.WithInstructionLimit(50_000_000),
+	}
+	if !m.kernel.IsZero() {
+		opts = append(opts, ebpf.WithKernel(m.kernel))
 	}
 	if ms != nil {
 		opts = append(opts, ebpf.WithMaps(ms...))

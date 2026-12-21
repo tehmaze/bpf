@@ -91,6 +91,20 @@ type Step struct {
 
 	// Raw are the arguments of the call, by index.
 	Raw []Arg
+
+	// Also are the other functions the helper's call passes through, which
+	// a hook may be on: the open operation calls sys_open as well as the
+	// file_open of the kernel.
+	Also []Alt
+}
+
+// Alt is a hooked function that a step passes through besides its first one.
+type Alt struct {
+	// Function is the function, named as [Step.Function] is.
+	Function string
+
+	// Raw are the arguments of the call, by index.
+	Raw []Arg
 }
 
 // Plan is a corpus case: the policy and the steps of its scenario.
@@ -120,6 +134,12 @@ type Plan struct {
 	// export to tell.
 	Recorded      map[string]bool
 	RecordedKnown bool
+
+	// RecordedHooks is, by step name, the hooks of the policy (by index
+	// into Hooks) that posted an event for the step in the recorded run,
+	// told apart by the function of the event. Two hooks on one function
+	// cannot be told apart, and both are listed.
+	RecordedHooks map[string][]int
 }
 
 // LoadPlan reads the case called name from the corpus in dir.
@@ -147,7 +167,7 @@ func LoadPlan(dir, name string) (*Plan, error) {
 		if err != nil {
 			p.Skipped[s.Name] = err.Error()
 		} else {
-			st.Function, st.Raw = fn, raw
+			st.Function, st.Raw, st.Also = fn, raw, alsoCalls(s.Args)
 		}
 		p.Steps = append(p.Steps, st)
 	}
@@ -181,14 +201,22 @@ func (p *Plan) readRecorded() error {
 		return fmt.Errorf("case %s: %w", p.Name, err)
 	}
 	posted := map[uint32]bool{}
+	functions := map[uint32][]string{}
 	for _, e := range set.Events {
 		if (e.Kind == tetragon.EventKprobe || e.Kind == tetragon.EventLSM || e.Kind == tetragon.EventUprobe) && e.Observed != nil && e.Observed.PolicyName == p.Policy.Name {
 			posted[e.Process.PID] = true
+			functions[e.Process.PID] = append(functions[e.Process.PID], normFn(e.Function))
 		}
 	}
-	p.Recorded, p.RecordedKnown = map[string]bool{}, true
+	p.Recorded, p.RecordedKnown, p.RecordedHooks = map[string]bool{}, true, map[string][]int{}
 	for _, s := range out.Steps {
-		p.Recorded[s.Name] = posted[uint32(s.PID)] //nolint:gosec // a pid.
+		pid := uint32(s.PID) //nolint:gosec // a pid.
+		p.Recorded[s.Name] = posted[pid]
+		for i, h := range p.Hooks {
+			if h.Kind == tetragon.HookKprobe && slices.Contains(functions[pid], normFn(h.Call)) {
+				p.RecordedHooks[s.Name] = append(p.RecordedHooks[s.Name], i)
+			}
+		}
 	}
 	return nil
 }
@@ -245,6 +273,16 @@ func stepCall(args []string) (fn string, raw []Arg, err error) {
 			return "", nil, errors.New("open takes a path")
 		}
 		return "file_open", []Arg{{Kind: argFile, Str: a[0]}}, nil
+	case "link":
+		if len(a) != 2 {
+			return "", nil, errors.New("link takes the old and the new path")
+		}
+		return "sys_linkat", []Arg{{Num: atFDCWD}, {Kind: argStr, Str: a[0]}, {Num: atFDCWD}, {Kind: argStr, Str: a[1]}, {}}, nil
+	case "symlink":
+		if len(a) != 2 {
+			return "", nil, errors.New("symlink takes the target and the new path")
+		}
+		return "sys_symlinkat", []Arg{{Kind: argStr, Str: a[0]}, {Num: atFDCWD}, {Kind: argStr, Str: a[1]}}, nil
 	case "uprobe":
 		return uprobeFunction, nil, nil
 	case "connect":
@@ -260,6 +298,24 @@ func stepCall(args []string) (fn string, raw []Arg, err error) {
 		return "tcp_connect", []Arg{{Kind: argSock, Str: a[1]}}, nil
 	}
 	return "", nil, fmt.Errorf("the operation %q is outside this differential", op)
+}
+
+// alsoCalls are the other hooked functions a call passes through: open is
+// the system call sys_open too, which a syscall kprobe hooks, with the path
+// the flags and the mode as arguments.
+func alsoCalls(args []string) []Alt {
+	if len(args) < 2 || args[0] != "open" {
+		return nil
+	}
+	var flags int64
+	if len(args) > 2 {
+		f, err := openFlags(args[2])
+		if err != nil {
+			return nil
+		}
+		flags = f
+	}
+	return []Alt{{Function: "sys_open", Raw: []Arg{{Kind: argStr, Str: args[1]}, {Num: flags}, {}}}}
 }
 
 // uprobeFunction is the function of the step that calls the target of a
@@ -296,7 +352,7 @@ func (p *Plan) HooksFor(st Step) []int {
 		}
 		switch h.Kind {
 		case tetragon.HookKprobe:
-			if normFn(h.Call) == st.Function {
+			if _, ok := st.rawFor(h); ok {
 				out = append(out, i)
 			}
 		case tetragon.HookLSM:
@@ -312,6 +368,24 @@ func (p *Plan) HooksFor(st Step) []int {
 	return out
 }
 
+// rawFor are the arguments of the call of the step as the function of the
+// kprobe hook h sees it, and false when the step does not pass through it.
+func (st Step) rawFor(h *tetragon.Hook) ([]Arg, bool) {
+	if h.Kind != tetragon.HookKprobe {
+		return st.Raw, true
+	}
+	fn := normFn(h.Call)
+	if st.Function == fn {
+		return st.Raw, true
+	}
+	for _, a := range st.Also {
+		if a.Function == fn {
+			return a.Raw, true
+		}
+	}
+	return nil, false
+}
+
 // Call builds the call of the step as the machine of hook h runs it, for the
 // process with the given pid. result is the value the function returns, as a
 // register image; it matters for a hook with a return probe.
@@ -322,7 +396,8 @@ func (st Step) Call(h *tetragon.Hook, pid, uid uint32, result uint64) bpfpolicy.
 		Return:  h.Return,
 		Result:  result,
 	}
-	for _, r := range st.Raw {
+	raw, _ := st.rawFor(h)
+	for _, r := range raw {
 		switch r.Kind {
 		case argStr:
 			c.Args = append(c.Args, bpfpolicy.Arg{Str: r.Str, Text: true})

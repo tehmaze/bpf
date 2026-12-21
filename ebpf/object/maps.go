@@ -1,10 +1,12 @@
 package object
 
 import (
+	"cmp"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"runtime"
+	"slices"
 
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/btf"
@@ -166,6 +168,9 @@ func newMap(spec *MapSpec, cpus int, b *btf.Spec) (maps.Map, error) {
 			return nil, fmt.Errorf("%w: %w", ErrUnsupportedMap, err)
 		}
 		ms.HasTimer, ms.TimerOff = ok, off
+		if ms.Kptrs, err = kptrFields(b, spec.Value); err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrUnsupportedMap, err)
+		}
 	}
 	m, err := maps.New(ms)
 	if err != nil {
@@ -219,10 +224,37 @@ func timerOffset(b *btf.Spec, value uint32) (off uint32, ok bool, err error) {
 // specialOffset finds the struct called name of size bytes in a map value.
 func specialOffset(b *btf.Spec, value uint32, name string, size uint32) (off uint32, ok bool, err error) {
 	var offs []uint32
+	walkValue(b, value, func(t *btf.Type, base uint32) bool {
+		if t.Kind == btf.KindStruct && t.Name == name && t.Size == size {
+			offs = append(offs, base)
+			return true
+		}
+		return false
+	})
+	switch len(offs) {
+	case 0:
+		return 0, false, nil
+	case 1:
+		return offs[0], true, nil
+	}
+	return 0, false, fmt.Errorf("the value has %d struct %s members, at most one is allowed", len(offs), name)
+}
+
+// walkValue visits the members of a map value in BTF order. fn is called for
+// the type of each variable of a DATASEC and each member of a struct, at its
+// absolute byte offset, with the typedefs and qualifiers stripped; fn returns
+// true when it has taken the member and the walk must not look inside it.
+// The walk goes into struct members, at any depth up to maxSpinLockDepth, and
+// the variables of a DATASEC; it skips bitfields, unions and arrays. The
+// value itself is visited too, at offset 0.
+func walkValue(b *btf.Spec, value uint32, fn func(t *btf.Type, base uint32) bool) {
 	var walk func(id, base uint32, depth int)
 	walk = func(id, base uint32, depth int) {
 		t := stripModifiers(b, id)
 		if t == nil || depth > maxSpinLockDepth {
+			return
+		}
+		if fn(t, base) {
 			return
 		}
 		switch t.Kind {
@@ -233,10 +265,6 @@ func specialOffset(b *btf.Spec, value uint32, name string, size uint32) (off uin
 				}
 			}
 		case btf.KindStruct:
-			if t.Name == name && t.Size == size {
-				offs = append(offs, base)
-				return
-			}
 			for _, m := range t.Members {
 				if m.BitfieldSize == 0 && m.Offset%8 == 0 {
 					walk(m.Type, base+m.Offset/8, depth+1)
@@ -245,13 +273,85 @@ func specialOffset(b *btf.Spec, value uint32, name string, size uint32) (off uin
 		}
 	}
 	walk(value, 0, 0)
-	switch len(offs) {
-	case 0:
-		return 0, false, nil
-	case 1:
-		return offs[0], true, nil
+}
+
+// kptrFields finds the kptr slots in the BTF type of a map value: pointer
+// members, found the way the spin lock is, whose pointee carries one of the
+// type tags "kptr", "kptr_ref", "kptr_untrusted" or "percpu_kptr". Clang
+// writes __kptr and the like as PTR, TYPE_TAG, pointee, with const or
+// volatile in between at times; the tags are read before the qualifiers are
+// stripped, because stripping them loses the tag. A pointer whose tags are
+// none of these is a plain pointer and is skipped. The tag is the raw tag;
+// [maps.KptrField.Kind] tells what it means in a release. The fields are
+// sorted by offset.
+//
+// A member that has a kptr tag but whose pointee is not a named, complete
+// struct or union (a forward declaration is not), or that has two kptr tags,
+// is an error: the kernel refuses to create the map (EINVAL).
+func kptrFields(b *btf.Spec, value uint32) ([]maps.KptrField, error) {
+	var out []maps.KptrField
+	var errs []error
+	walkValue(b, value, func(t *btf.Type, base uint32) bool {
+		if t.Kind != btf.KindPtr {
+			return false
+		}
+		tag, pointee, err := kptrTag(b, t.Ref)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("offset %d: %w", base, err))
+			return true
+		}
+		if tag == "" {
+			return true
+		}
+		out = append(out, maps.KptrField{Offset: base, Tag: tag, Type: pointee.ID, BTF: b, Name: pointee.Name})
+		return true
+	})
+	if err := errors.Join(errs...); err != nil {
+		return nil, err
 	}
-	return 0, false, fmt.Errorf("the value has %d struct %s members, at most one is allowed", len(offs), name)
+	slices.SortFunc(out, func(x, y maps.KptrField) int { return cmp.Compare(x.Offset, y.Offset) })
+	return out, nil
+}
+
+// kptrTags are the type tags that mark a kptr.
+var kptrTags = []string{maps.TagKptr, maps.TagKptrRef, maps.TagKptrUntrusted, maps.TagPercpuKptr}
+
+// kptrTag reads the chain of qualifiers and type tags in front of the
+// pointee of a pointer, starting at id. It returns the kptr tag, if any, and
+// the pointee type with the qualifiers and tags stripped.
+func kptrTag(b *btf.Spec, id uint32) (tag string, pointee *btf.Type, err error) {
+	for range maxSpinLockDepth * 4 {
+		if int(id) >= len(b.Types) {
+			return "", nil, nil
+		}
+		t := &b.Types[id]
+		switch t.Kind {
+		case btf.KindConst, btf.KindVolatile, btf.KindRestrict:
+		case btf.KindTypeTag:
+			if slices.Contains(kptrTags, t.Name) {
+				if tag != "" {
+					return "", nil, fmt.Errorf("the pointer has two kptr tags, %q and %q", tag, t.Name)
+				}
+				tag = t.Name
+			}
+		case btf.KindTypedef:
+			if tag == "" {
+				return "", nil, nil
+			}
+		case btf.KindStruct, btf.KindUnion:
+			if tag != "" && t.Name == "" {
+				return "", nil, fmt.Errorf("the pointee of a %q pointer is an anonymous struct", tag)
+			}
+			return tag, t, nil
+		default:
+			if tag != "" {
+				return "", nil, fmt.Errorf("the pointee of a %q pointer is a %v, not a struct", tag, t.Kind)
+			}
+			return "", nil, nil
+		}
+		id = t.Ref
+	}
+	return "", nil, nil
 }
 
 // stripModifiers follows typedefs and const, volatile, restrict and type

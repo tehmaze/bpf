@@ -12,6 +12,7 @@ clang is not needed to run the tests.
 | source       | covers                                                                                  |
 |--------------|-----------------------------------------------------------------------------------------|
 | progtypes.c  | one program per section name (socket, xdp, xdp.frags, tc, kprobe, tp_btf, lsm, cgroup, uprobe, iter, ...) and one unknown section |
+| kptr.c       | kptr fields in array and hash map values: the four type tags, a tag behind const, a plain pointer, a nested struct and a global variable; two programs that stash a task by PID in a slot with bpf_kptr_xchg and take it out again |
 | maps.c       | legacy `struct bpf_map_def`, BTF maps (array, hash, percpu array, LRU hash, ringbuf), prog array with initial values, array of maps with an inner template; a program that looks up, updates, submits to a ringbuf and tail-calls |
 | globals.c    | `.data`, `.rodata` (const array and const string), `.bss`, `.data.custom`; a static noinline subprogram, a global subprogram called from two XDP programs, and a `bpf_loop` callback |
 | core.c       | CO-RE relocations against kernel-shaped structs: byte offset, byte size, field exists, signedness, bitfield shifts, type exists and size, type id local and target, enum value exists and value; two programs that return only relocated constants, for runs in the interpreter |

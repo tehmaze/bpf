@@ -1,0 +1,261 @@
+
+kptr.bpfel.o:	file format elf64-bpf
+
+Disassembly of section xdp:
+
+0000000000000000 <stash_prog>:
+       0:	w6 = 0x0
+       1:	*(u32 *)(r10 - 0x4) = w6
+       2:	r2 = r10
+       3:	r2 += -0x4
+       4:	r1 = 0x0 ll
+		0000000000000020:  R_BPF_64_64	stash_map
+       6:	call 0x1
+       7:	r7 = r0
+       8:	if r7 == 0x0 goto +0xc <L0>
+       9:	w1 = 0x64
+      10:	call -0x1
+		0000000000000050:  R_BPF_64_32	bpf_task_from_pid
+      11:	w6 = 0x1
+      12:	if r0 == 0x0 goto +0x8 <L0>
+      13:	r7 += 0x8
+      14:	r1 = r7
+      15:	r2 = r0
+      16:	call 0xc2
+      17:	w6 = 0x2
+      18:	if r0 == 0x0 goto +0x2 <L0>
+      19:	r1 = r0
+      20:	call -0x1
+		00000000000000a0:  R_BPF_64_32	bpf_task_release
+<L0>:
+      21:	w0 = w6
+      22:	exit
+
+00000000000000b8 <unstash_prog>:
+      23:	w6 = 0x0
+      24:	*(u32 *)(r10 - 0x4) = w6
+      25:	r2 = r10
+      26:	r2 += -0x4
+      27:	r1 = 0x0 ll
+		00000000000000d8:  R_BPF_64_64	stash_map
+      29:	call 0x1
+      30:	if r0 == 0x0 goto +0x9 <L0>
+      31:	r0 += 0x8
+      32:	r1 = r0
+      33:	r2 = 0x0
+      34:	call 0xc2
+      35:	w6 = 0x1
+      36:	if r0 == 0x0 goto +0x3 <L0>
+      37:	r1 = r0
+      38:	call -0x1
+		0000000000000130:  R_BPF_64_32	bpf_task_release
+      39:	w6 = 0x2
+<L0>:
+      40:	w0 = w6
+      41:	exit
+
+0000000000000150 <leak_prog>:
+      42:	w1 = 0x64
+      43:	call -0x1
+		0000000000000158:  R_BPF_64_32	bpf_task_from_pid
+      44:	r1 = r0
+      45:	w0 = 0x1
+      46:	if r1 != 0x0 goto +0x1 <L0>
+      47:	w0 = 0x0
+<L0>:
+      48:	exit
+
+0000000000000188 <stash_peek_prog>:
+      49:	w6 = 0x0
+      50:	*(u32 *)(r10 - 0x4) = w6
+      51:	r2 = r10
+      52:	r2 += -0x4
+      53:	r1 = 0x0 ll
+		00000000000001a8:  R_BPF_64_64	stash_map
+      55:	call 0x1
+      56:	r7 = r0
+      57:	if r7 == 0x0 goto +0xc <L0>
+      58:	w1 = 0x64
+      59:	call -0x1
+		00000000000001d8:  R_BPF_64_32	bpf_task_from_pid
+      60:	w6 = 0x1
+      61:	if r0 == 0x0 goto +0x8 <L0>
+      62:	r7 += 0x10
+      63:	r1 = r7
+      64:	r2 = r0
+      65:	call 0xc2
+      66:	w6 = 0x2
+      67:	if r0 == 0x0 goto +0x2 <L0>
+      68:	r1 = r0
+      69:	call -0x1
+		0000000000000228:  R_BPF_64_32	bpf_task_release
+<L0>:
+      70:	w0 = w6
+      71:	exit
+
+0000000000000240 <stash_plain_prog>:
+      72:	w6 = 0x0
+      73:	*(u32 *)(r10 - 0x4) = w6
+      74:	r2 = r10
+      75:	r2 += -0x4
+      76:	r1 = 0x0 ll
+		0000000000000260:  R_BPF_64_64	stash_map
+      78:	call 0x1
+      79:	r7 = r0
+      80:	if r7 == 0x0 goto +0xc <L0>
+      81:	w1 = 0x64
+      82:	call -0x1
+		0000000000000290:  R_BPF_64_32	bpf_task_from_pid
+      83:	w6 = 0x1
+      84:	if r0 == 0x0 goto +0x8 <L0>
+      85:	r7 += 0x18
+      86:	r1 = r7
+      87:	r2 = r0
+      88:	call 0xc2
+      89:	w6 = 0x2
+      90:	if r0 == 0x0 goto +0x2 <L0>
+      91:	r1 = r0
+      92:	call -0x1
+		00000000000002e0:  R_BPF_64_32	bpf_task_release
+<L0>:
+      93:	w0 = w6
+      94:	exit
+
+00000000000002f8 <stash_nested_prog>:
+      95:	w6 = 0x0
+      96:	*(u32 *)(r10 - 0x4) = w6
+      97:	r2 = r10
+      98:	r2 += -0x4
+      99:	r1 = 0x0 ll
+		0000000000000318:  R_BPF_64_64	stash_map
+     101:	call 0x1
+     102:	r7 = r0
+     103:	if r7 == 0x0 goto +0xc <L0>
+     104:	w1 = 0x64
+     105:	call -0x1
+		0000000000000348:  R_BPF_64_32	bpf_task_from_pid
+     106:	w6 = 0x1
+     107:	if r0 == 0x0 goto +0x8 <L0>
+     108:	r7 += 0x30
+     109:	r1 = r7
+     110:	r2 = r0
+     111:	call 0xc2
+     112:	w6 = 0x2
+     113:	if r0 == 0x0 goto +0x2 <L0>
+     114:	r1 = r0
+     115:	call -0x1
+		0000000000000398:  R_BPF_64_32	bpf_task_release
+<L0>:
+     116:	w0 = w6
+     117:	exit
+
+00000000000003b0 <stash_hash_prog>:
+     118:	w6 = 0x0
+     119:	*(u32 *)(r10 - 0x4) = w6
+     120:	r2 = r10
+     121:	r2 += -0x4
+     122:	r1 = 0x0 ll
+		00000000000003d0:  R_BPF_64_64	stash_hash
+     124:	call 0x1
+     125:	r7 = r0
+     126:	if r7 == 0x0 goto +0xc <L0>
+     127:	w1 = 0x64
+     128:	call -0x1
+		0000000000000400:  R_BPF_64_32	bpf_task_from_pid
+     129:	w6 = 0x1
+     130:	if r0 == 0x0 goto +0x8 <L0>
+     131:	r7 += 0x8
+     132:	r1 = r7
+     133:	r2 = r0
+     134:	call 0xc2
+     135:	w6 = 0x2
+     136:	if r0 == 0x0 goto +0x2 <L0>
+     137:	r1 = r0
+     138:	call -0x1
+		0000000000000450:  R_BPF_64_32	bpf_task_release
+<L0>:
+     139:	w0 = w6
+     140:	exit
+
+0000000000000468 <old_ref_prog>:
+     141:	w6 = 0x0
+     142:	*(u32 *)(r10 - 0x4) = w6
+     143:	r2 = r10
+     144:	r2 += -0x4
+     145:	r1 = 0x0 ll
+		0000000000000488:  R_BPF_64_64	old_map
+     147:	call 0x1
+     148:	r7 = r0
+     149:	if r7 == 0x0 goto +0xb <L0>
+     150:	w1 = 0x64
+     151:	call -0x1
+		00000000000004b8:  R_BPF_64_32	bpf_task_from_pid
+     152:	w6 = 0x1
+     153:	if r0 == 0x0 goto +0x7 <L0>
+     154:	r1 = r7
+     155:	r2 = r0
+     156:	call 0xc2
+     157:	w6 = 0x2
+     158:	if r0 == 0x0 goto +0x2 <L0>
+     159:	r1 = r0
+     160:	call -0x1
+		0000000000000500:  R_BPF_64_32	bpf_task_release
+<L0>:
+     161:	w0 = w6
+     162:	exit
+
+0000000000000518 <old_unref_prog>:
+     163:	w6 = 0x0
+     164:	*(u32 *)(r10 - 0x4) = w6
+     165:	r2 = r10
+     166:	r2 += -0x4
+     167:	r1 = 0x0 ll
+		0000000000000538:  R_BPF_64_64	old_map
+     169:	call 0x1
+     170:	r7 = r0
+     171:	if r7 == 0x0 goto +0xc <L0>
+     172:	w1 = 0x64
+     173:	call -0x1
+		0000000000000568:  R_BPF_64_32	bpf_task_from_pid
+     174:	w6 = 0x1
+     175:	if r0 == 0x0 goto +0x8 <L0>
+     176:	r7 += 0x8
+     177:	r1 = r7
+     178:	r2 = r0
+     179:	call 0xc2
+     180:	w6 = 0x2
+     181:	if r0 == 0x0 goto +0x2 <L0>
+     182:	r1 = r0
+     183:	call -0x1
+		00000000000005b8:  R_BPF_64_32	bpf_task_release
+<L0>:
+     184:	w0 = w6
+     185:	exit
+
+00000000000005d0 <old_pcpu_prog>:
+     186:	w6 = 0x0
+     187:	*(u32 *)(r10 - 0x4) = w6
+     188:	r2 = r10
+     189:	r2 += -0x4
+     190:	r1 = 0x0 ll
+		00000000000005f0:  R_BPF_64_64	old_map
+     192:	call 0x1
+     193:	r7 = r0
+     194:	if r7 == 0x0 goto +0xc <L0>
+     195:	w1 = 0x64
+     196:	call -0x1
+		0000000000000620:  R_BPF_64_32	bpf_task_from_pid
+     197:	w6 = 0x1
+     198:	if r0 == 0x0 goto +0x8 <L0>
+     199:	r7 += 0x10
+     200:	r1 = r7
+     201:	r2 = r0
+     202:	call 0xc2
+     203:	w6 = 0x2
+     204:	if r0 == 0x0 goto +0x2 <L0>
+     205:	r1 = r0
+     206:	call -0x1
+		0000000000000670:  R_BPF_64_32	bpf_task_release
+<L0>:
+     207:	w0 = w6
+     208:	exit

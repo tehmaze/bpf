@@ -40,6 +40,9 @@ type helperDef struct {
 // the documentation of include/uapi/linux/bpf.h.
 var builtinDefs = []helperDef{
 	{"map_lookup_elem", []ebpf.ArgKind{aMap, aKey}, ebpf.RetPtrToMapValueOrNull, false},
+	{"sk_lookup_tcp", []ebpf.ArgKind{aCtx, aMem, aSize, aAny, aAny}, ebpf.RetPtrToSocketOrNull, false},
+	{"sk_lookup_udp", []ebpf.ArgKind{aCtx, aMem, aSize, aAny, aAny}, ebpf.RetPtrToSocketOrNull, false},
+	{"skc_lookup_tcp", []ebpf.ArgKind{aCtx, aMem, aSize, aAny, aAny}, ebpf.RetPtrToSocketOrNull, false},
 	{"map_update_elem", []ebpf.ArgKind{aMap, aKey, aVal, aAny}, ebpf.RetInteger, false},
 	{"map_delete_elem", []ebpf.ArgKind{aMap, aKey}, ebpf.RetInteger, false},
 	{"map_push_elem", []ebpf.ArgKind{aMap, aVal, aAny}, ebpf.RetInteger, false},

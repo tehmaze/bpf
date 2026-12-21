@@ -188,11 +188,24 @@ func (w *walker) sockHelper(st *verifierState, id int32) (bool, error) {
 		if err := st.checkRegRead(1); err != nil {
 			return true, err
 		}
-		switch st.cur().Regs[1].Type {
+		f := st.cur()
+		r := f.Regs[1]
+		switch r.Type {
 		case PtrToSockCommon, PtrToSocket, PtrToTCPSock:
+		case PtrToBTFID, PtrToBTFIDOrNull:
+			return true, notImpl("socket release of R1 of type %s", typeName(&r))
+		default:
+			return true, typeMismatch(1, &r, "sock_common")
+		}
+		if r.Ref == 0 || !st.holds(r.Ref) {
 			return true, errf(KindHelper, "R1 must be referenced when passed to release function")
 		}
-		return false, nil
+		st.release(r.Ref, w.c.privileged)
+		for i := 1; i <= 5; i++ {
+			f.Regs[i] = notInit()
+		}
+		f.Regs[0] = unknownScalar()
+		return true, nil
 	default:
 		return false, nil
 	}
@@ -208,11 +221,19 @@ func (w *walker) sockHelper(st *verifierState, id int32) (bool, error) {
 	default:
 		return true, typeMismatch(1, r, "sock_common")
 	}
+	// bpf_sk_fullsock and bpf_tcp_sock cast the socket they get, so their
+	// result holds the argument's reference: releasing either ends both.
+	// bpf_get_listener_sock finds another socket and holds none.
+	ref := r.Ref
+	if id == helperGetListenerSock {
+		ref = 0
+	}
 	for i := 1; i <= 5; i++ {
 		f.Regs[i] = notInit()
 	}
 	p := newPtr(ret, 0)
 	p.ID = w.newID()
+	p.Ref = ref
 	f.Regs[0] = p
 	return true, nil
 }

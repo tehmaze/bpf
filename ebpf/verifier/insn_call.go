@@ -29,6 +29,11 @@ func (w *walker) callLocal(st *verifierState, in *ebpf.Instruction, pc int) erro
 		return errf(KindLimit, "the call stack of %d frames is too deep", len(st.Frames)+1)
 	}
 	target := pc + 1 + int(in.Imm)
+	if len(st.Refs) > 0 {
+		// Which releases let references cross a call, and how they
+		// account for them, is not modelled.
+		return notImpl("call with references held")
+	}
 	if gf := w.globals[target]; gf != nil {
 		return w.callGlobal(st, gf, pc)
 	}
@@ -94,6 +99,9 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 	id := in.Imm
 	if w.p.Type != progs.TypeUnspec && w.c.features.ProgramHelper(w.p.Type, id) == kernel.Absent {
 		return errf(KindHelper, "program of this type cannot use helper %s", helperLabel(id))
+	}
+	if id == helperTailCall && len(st.Refs) > 0 {
+		return errf(KindHelper, "tail_call would lead to reference leak")
 	}
 	if id == helperTailCall && len(w.g.starts) > 1 && !w.c.since(5, 10) {
 		return errf(KindHelper, "tail_calls are not allowed in programs with bpf-to-bpf calls")
@@ -251,15 +259,11 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 		return notImpl("format string of helper %s", helperLabel(id))
 	}
 	if n := proto.Releases; n >= 1 && n <= 5 {
-		if r := f.Regs[n]; r.ID != 0 {
-			st.eachReg(func(x *regState) bool {
-				if x.ID != r.ID || (x.Type != PtrToMem && x.Type != PtrToMemOrNull) {
-					return false
-				}
-				*x = unknownScalar()
-				return true
-			})
+		r := f.Regs[n]
+		if r.Ref == 0 || !st.holds(r.Ref) {
+			return errf(KindHelper, "R%d must be referenced when passed to release function", n)
 		}
+		st.release(r.Ref, w.c.privileged)
 	}
 	if changesPacket[proto.Name] {
 		st.eachReg(func(x *regState) bool {
@@ -289,6 +293,16 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 			f.Regs[0] = unknownScalar()
 		}
 	case ebpf.RetPtrToMapValueOrNull:
+		if m != nil && (m.Type == maps.TypeSockMap || m.Type == maps.TypeSockHash) {
+			// A socket map lookup takes a reference to the socket it
+			// finds.
+			r := newPtr(PtrToSocketOrNull, 0)
+			r.ID = w.newID()
+			r.Ref = r.ID
+			st.acquire(r.Ref, st.InsnIdx)
+			f.Regs[0] = r
+			return nil
+		}
 		r := newPtr(PtrToMapValueOrNull, 0)
 		r.Map, r.ID = m, w.newID()
 		if proto.Name == "map_lookup_elem" && w.constArrayKey(st, &key, m) {
@@ -298,6 +312,19 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 	case ebpf.RetPtrToAllocMemOrNull:
 		r := newPtr(PtrToMemOrNull, 0)
 		r.MemSize, r.ID = max(alloc, 0), w.newID()
+		r.Ref = r.ID
+		st.acquire(r.Ref, st.InsnIdx)
+		f.Regs[0] = r
+	case ebpf.RetPtrToSocketOrNull:
+		// The lookup takes a reference to the socket it finds, which the
+		// program must give back with bpf_sk_release.
+		r := newPtr(PtrToSocketOrNull, 0)
+		if proto.Name == "skc_lookup_tcp" {
+			r.Type = PtrToSockCommonOrNull
+		}
+		r.ID = w.newID()
+		r.Ref = r.ID
+		st.acquire(r.Ref, st.InsnIdx)
 		f.Regs[0] = r
 	default:
 		return notImpl("helper %s returns a kernel object", helperLabel(id))

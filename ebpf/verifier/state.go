@@ -31,6 +31,11 @@ type regState struct {
 	// relation.
 	ID uint32
 
+	// Ref is the reference a pointer holds: the ID of the acquisition
+	// that a release helper must end, shared by every copy of the pointer
+	// and by the pointers derived from it. Zero is none.
+	Ref uint32
+
 	// Map is the map a ConstPtrToMap, PtrToMapValue(OrNull) or
 	// PtrToMapKey belongs to.
 	Map *MapSpec
@@ -266,6 +271,64 @@ type verifierState struct {
 
 	// Speculative marks a path the CPU may only run speculatively. Unused.
 	Speculative bool
+
+	// Refs are the references the path holds, in the order it acquired
+	// them.
+	Refs []heldRef
+}
+
+// heldRef is a reference that the program acquired and must release.
+type heldRef struct {
+	// ID is the reference, as the pointers holding it carry it in Ref.
+	ID uint32
+
+	// Insn is the instruction that acquired it.
+	Insn int
+}
+
+// acquire records a new reference taken at instruction insn.
+func (s *verifierState) acquire(id uint32, insn int) {
+	s.Refs = append(s.Refs, heldRef{ID: id, Insn: insn})
+}
+
+// holds reports whether the path holds reference id.
+func (s *verifierState) holds(id uint32) bool {
+	for _, r := range s.Refs {
+		if r.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+// dropRef forgets reference id, as a null check that finds the pointer
+// null does.
+func (s *verifierState) dropRef(id uint32) {
+	for i, r := range s.Refs {
+		if r.ID == id {
+			s.Refs = append(s.Refs[:i:i], s.Refs[i+1:]...)
+			return
+		}
+	}
+}
+
+// release ends reference id: it is dropped and every pointer that holds
+// it, in a register or spilled, becomes unusable. Privileged programs may
+// still move the old value around as a number; for the others the kernel
+// leaves nothing readable.
+func (s *verifierState) release(id uint32, privileged bool) {
+	s.dropRef(id)
+	s.eachReg(func(r *regState) bool {
+		if r.Ref != id || !r.isPtr() {
+			return false
+		}
+		if privileged {
+			*r = unknownScalar()
+		} else {
+			*r = notInit()
+		}
+		return true
+	})
 }
 
 // newVerifierState returns the state at the start of the main program.
@@ -280,6 +343,7 @@ func (s *verifierState) cur() *funcState { return s.Frames[s.Cur] }
 // Parent is s.Parent.
 func (s *verifierState) clone() *verifierState {
 	c := *s
+	c.Refs = append([]heldRef(nil), s.Refs...)
 	c.Frames = make([]*funcState, len(s.Frames))
 	for i, f := range s.Frames {
 		c.Frames[i] = f.clone()
@@ -311,7 +375,7 @@ func (s *verifierState) checkRegRead(r int) error {
 // separates registers old related is not covered; a cur that relates more
 // is.
 func (old *verifierState) covers(cur *verifierState) bool {
-	if len(old.Frames) != len(cur.Frames) || old.Cur != cur.Cur {
+	if len(old.Frames) != len(cur.Frames) || old.Cur != cur.Cur || len(old.Refs) != len(cur.Refs) {
 		return false
 	}
 	ids := map[uint32]uint32{}
@@ -326,6 +390,13 @@ func (old *verifierState) covers(cur *verifierState) bool {
 			}
 		}
 		if !of.Stack.covers(&cf.Stack, ids) {
+			return false
+		}
+	}
+	// The references must match one to one, in order, under the same
+	// renaming as the pointers that hold them.
+	for i, r := range old.Refs {
+		if !idCovers(r.ID, cur.Refs[i].ID, ids) {
 			return false
 		}
 	}
@@ -376,6 +447,9 @@ func regCovers(old, cur *regState, ids map[uint32]uint32) bool {
 		return idCovers(old.ID, cur.ID, ids) && old.Link == cur.Link && old.Off == cur.Off
 	}
 	if old.Off != cur.Off || !cur.Var.Within(old.Var) {
+		return false
+	}
+	if (old.Ref == 0) != (cur.Ref == 0) || !idCovers(old.Ref, cur.Ref, ids) {
 		return false
 	}
 	switch old.Type {

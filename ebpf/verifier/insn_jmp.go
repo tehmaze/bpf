@@ -40,6 +40,10 @@ func (s *verifierState) resolveNull(id uint32, isNull bool) {
 			return false
 		}
 		if isNull {
+			if r.Ref == id {
+				// A lookup that found nothing holds no reference.
+				s.dropRef(id)
+			}
 			*r = constScalar(0)
 			return true
 		}
@@ -159,6 +163,16 @@ func isNotNull(t ValueType) bool {
 	return false
 }
 
+// isSockPtr reports whether t points to a socket and is not null. From
+// Linux 5.10 a comparison of such a pointer with zero takes one branch only.
+func isSockPtr(t ValueType) bool {
+	switch t {
+	case PtrToSockCommon, PtrToSocket, PtrToTCPSock:
+		return true
+	}
+	return false
+}
+
 // isZero reports whether r is the scalar zero.
 func isZero(r *regState) bool {
 	c, ok := r.Var.IsConst()
@@ -246,7 +260,7 @@ func (w *walker) condJump(st *verifierState, in *ebpf.Instruction, pc int) (*ver
 		}
 		alt.InsnIdx, st.InsnIdx = target, fall
 		return alt, nil
-	case nullForm && isNotNull(dst.Type):
+	case nullForm && (isNotNull(dst.Type) || isSockPtr(dst.Type) && w.c.since(5, 10)):
 		if op == ebpf.JumpEQ {
 			st.InsnIdx = fall
 		} else {
@@ -313,10 +327,20 @@ func nonNullPeer(a, b *regState) (uint32, bool) {
 func (w *walker) exit(st *verifierState) (bool, error) {
 	f := st.cur()
 	if st.Cur == 0 && w.root != nil {
+		if len(st.Refs) > 0 {
+			return false, notImpl("global function returns with references held")
+		}
 		return true, w.exitGlobal(st)
 	}
 	ret := f.Regs[0]
+	if st.Cur > 0 && len(st.Refs) > 0 {
+		return false, notImpl("return from a subprogram with references held")
+	}
 	if st.Cur == 0 {
+		if len(st.Refs) > 0 {
+			r := st.Refs[0]
+			return false, errf(KindHelper, "Unreleased reference id=%d alloc_insn=%d", r.ID, r.Insn)
+		}
 		if err := st.checkRegRead(0); err != nil {
 			return false, err
 		}

@@ -663,6 +663,9 @@ func (w *walker) legacyLoad(st *verifierState, in *ebpf.Instruction) error {
 	if len(w.g.starts) > 1 && !w.c.legacyLoadInSubprogs() {
 		return errf(KindOther, "BPF_LD_[ABS|IND] instructions cannot be mixed with bpf-to-bpf calls")
 	}
+	if len(st.Refs) > 0 {
+		return errf(KindOther, "BPF_LD_[ABS|IND] cannot be mixed with socket references")
+	}
 	if f.Subprog != 0 {
 		// The kernel only lets a subprogram that returns a scalar use
 		// these, which the function's BTF says. How it then treats the

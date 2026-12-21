@@ -385,7 +385,7 @@ func sameRegs(a, b *verifierState) bool {
 // register and stack byte, up to a renaming of IDs. With anyFrame, stack
 // pointers into different frames count as the same.
 func identical(a, b *verifierState, anyFrame bool) bool {
-	if len(a.Frames) != len(b.Frames) || a.Cur != b.Cur {
+	if len(a.Frames) != len(b.Frames) || a.Cur != b.Cur || len(a.Refs) != len(b.Refs) {
 		return false
 	}
 	ids := map[uint32]uint32{}
@@ -415,6 +415,11 @@ func identical(a, b *verifierState, anyFrame bool) bool {
 			}
 		}
 	}
+	for i, r := range a.Refs {
+		if !sameID(r.ID, b.Refs[i].ID, ids, back) {
+			return false
+		}
+	}
 	return true
 }
 
@@ -430,7 +435,7 @@ func (w *walker) fingerprint(s *verifierState) (full, regs uint64) {
 	h.SetSeed(fingerprintSeed)
 	hr.SetSeed(fingerprintSeed)
 	buf := w.scratch[:0]
-	buf = binary.LittleEndian.AppendUint64(buf, uint64(len(s.Frames))<<32|uint64(s.Cur))
+	buf = binary.LittleEndian.AppendUint64(buf, uint64(len(s.Frames))<<32|uint64(s.Cur)<<16|uint64(len(s.Refs)))
 	for _, f := range s.Frames {
 		buf = binary.LittleEndian.AppendUint64(buf, uint64(f.CallSite+1)<<32|uint64(f.Subprog)<<16|uint64(f.Frame))
 		for i := range f.Regs {
@@ -458,6 +463,9 @@ func appendReg(buf []byte, r *regState) []byte {
 	if r.Type == NotInit {
 		return buf
 	}
+	if r.Ref != 0 {
+		buf = append(buf, 1)
+	}
 	v := &r.Var
 	for _, x := range [...]uint64{v.Var.Value, v.Var.Mask, uint64(v.SMin), uint64(v.SMax), v.UMin, v.UMax,
 		uint64(v.S32Min)<<32 | uint64(uint32(v.S32Max)), uint64(v.U32Min)<<32 | uint64(v.U32Max)} {
@@ -483,16 +491,22 @@ func regIdentical(a, b *regState, ids, back map[uint32]uint32) bool {
 		a.Frame != b.Frame || !sameMap(a.Map, b.Map) {
 		return false
 	}
-	if a.ID == 0 || b.ID == 0 {
-		return a.ID == b.ID
+	return sameID(a.ID, b.ID, ids, back) && sameID(a.Ref, b.Ref, ids, back)
+}
+
+// sameID reports whether ID a of one state is ID b of the other under the
+// renaming in ids and back, which it extends. Zero matches only zero.
+func sameID(a, b uint32, ids, back map[uint32]uint32) bool {
+	if a == 0 || b == 0 {
+		return a == b
 	}
-	if m, ok := ids[a.ID]; ok {
-		return m == b.ID
+	if m, ok := ids[a]; ok {
+		return m == b
 	}
-	if _, ok := back[b.ID]; ok {
+	if _, ok := back[b]; ok {
 		return false
 	}
-	ids[a.ID], back[b.ID] = b.ID, a.ID
+	ids[a], back[b] = b, a
 	return true
 }
 

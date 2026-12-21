@@ -1,0 +1,503 @@
+package ciliumdiff
+
+import (
+	"bytes"
+	"encoding/hex"
+	"fmt"
+	"slices"
+	"sort"
+	"strings"
+
+	"github.com/tehmaze/bpf/ebpf/ctx"
+)
+
+// Entry is one element of a map: its key and its value. A per-CPU map has one
+// value per CPU, in CPU order; every other map has one.
+type Entry struct {
+	Key    []byte
+	Values [][]byte
+}
+
+// MapDump is the contents of one map. Entries are sorted by key.
+type MapDump struct {
+	Name    string
+	PerCPU  bool
+	Entries []Entry
+}
+
+// Dump is the contents of the maps of a run, by map name.
+type Dump map[string]*MapDump
+
+// Sort orders the entries of every map by key, so that two dumps of the same
+// contents are equal whatever order the map iterated in.
+func (d Dump) Sort() {
+	for _, m := range d {
+		sort.Slice(m.Entries, func(i, j int) bool { return bytes.Compare(m.Entries[i].Key, m.Entries[j].Key) < 0 })
+	}
+}
+
+// CtxOut is the part of the skb that BPF_PROG_TEST_RUN returns and that the
+// comparison covers.
+type CtxOut struct {
+	Mark, QueueMapping, Priority, TCIndex uint32
+	CB                                    [5]uint32
+	Tstamp                                uint64
+}
+
+// Result is what one side, the kernel or the interpreter, made of a scenario.
+type Result struct {
+	// Ret is the return value of the program.
+	Ret uint32
+
+	// DataOut is the packet after the run, Ethernet header included.
+	DataOut []byte
+
+	// Ctx is the skb as the run left it.
+	Ctx CtxOut
+
+	// Before and After are the maps before and after the run.
+	Before, After Dump
+
+	// Redirect is the target of the last bpf_redirect of the interpreter's
+	// run; the kernel's test run does not show it. It is nil when the program
+	// made none, and it is not compared.
+	Redirect *ctx.Redirect
+}
+
+// MapTypes tells the differ how to read the keys and values of one map.
+type MapTypes struct {
+	// Key and Value are BTF type ids; 0 compares and prints raw bytes.
+	Key, Value uint32
+}
+
+// Types are the BTF types of the maps of an object, by map name.
+type Types struct {
+	Fields *Fields
+	Maps   map[string]MapTypes
+}
+
+// Mask excludes fields of a map value from the comparison. Path is a field
+// path of the value type; it covers everything below it. The reason is
+// required: a mask is a statement that the two sides cannot agree on the
+// field, and it says why.
+type Mask struct {
+	Map    string
+	Path   string
+	Reason string
+}
+
+// CtxMask excludes a field of [CtxOut] ("Mark", "Tstamp", "CB[2]") from the
+// comparison, with the reason.
+type CtxMask struct {
+	Field  string
+	Reason string
+}
+
+// Masks are the exclusions of a comparison.
+type Masks struct {
+	Values []Mask
+	Ctx    []CtxMask
+}
+
+// Report is the outcome of [Compare].
+type Report struct {
+	// Diffs are the differences, one block of text each, in the order the
+	// report lists them: return value, packet, ctx_out, maps by name.
+	Diffs []string
+
+	// Changes summarises, for every map that either side changed, what the
+	// run did to it on each side.
+	Changes []string
+
+	// Unused are the masks that hid nothing: the sides agreed on the field
+	// anyway, or the field does not exist.
+	Unused []string
+}
+
+// Equal reports whether the two sides agree on everything outside the masks.
+func (r *Report) Equal() bool { return len(r.Diffs) == 0 }
+
+// String formats the report.
+func (r *Report) String() string {
+	var sb strings.Builder
+	if len(r.Diffs) == 0 {
+		sb.WriteString("kernel and interpreter agree\n")
+	}
+	for _, d := range r.Diffs {
+		sb.WriteString(d)
+		sb.WriteByte('\n')
+	}
+	if len(r.Changes) > 0 {
+		sb.WriteString("changes of the run (kernel | interpreter):\n")
+		for _, c := range r.Changes {
+			sb.WriteString("  " + c + "\n")
+		}
+	}
+	for _, u := range r.Unused {
+		sb.WriteString("unused mask: " + u + "\n")
+	}
+	return sb.String()
+}
+
+// Compare diffs the run of the kernel with that of the interpreter: the
+// return value, the packet, the ctx_out fields and the contents of every map.
+// Per-CPU values are compared as sums over the CPUs, because the CPU that a
+// test run uses differs between the two.
+func Compare(kernel, interp *Result, ty Types, masks Masks) *Report {
+	r := &Report{}
+	if kernel.Ret != interp.Ret {
+		r.Diffs = append(r.Diffs, fmt.Sprintf("return value: kernel %d, interpreter %d", kernel.Ret, interp.Ret))
+	}
+	if d := diffBytes("data_out", kernel.DataOut, interp.DataOut); d != "" {
+		r.Diffs = append(r.Diffs, d)
+	}
+	r.diffCtx(kernel.Ctx, interp.Ctx, masks)
+
+	used := map[int]bool{}
+	names := map[string]bool{}
+	for n := range kernel.After {
+		names[n] = true
+	}
+	for n := range interp.After {
+		names[n] = true
+	}
+	for _, name := range slices.Sorted(mapsKeys(names)) {
+		km, im := kernel.After[name], interp.After[name]
+		if km == nil || im == nil {
+			r.Diffs = append(r.Diffs, fmt.Sprintf("map %s: dumped by the %s only", name, map[bool]string{true: "kernel", false: "interpreter"}[km != nil]))
+			continue
+		}
+		mt := ty.Maps[name]
+		if line := summary(name, kernel.Before[name], km, interp.Before[name], im); line != "" {
+			r.Changes = append(r.Changes, line)
+		}
+		if d := diffMap(name, km, im, mt, ty.Fields, masks, used); d != "" {
+			r.Diffs = append(r.Diffs, d)
+		}
+	}
+	for i, m := range masks.Values {
+		if !used[i] {
+			r.Unused = append(r.Unused, fmt.Sprintf("%s %s (%s)", m.Map, m.Path, m.Reason))
+		}
+	}
+	return r
+}
+
+func mapsKeys[V any](m map[string]V) func(yield func(string) bool) {
+	return func(yield func(string) bool) {
+		for k := range m {
+			if !yield(k) {
+				return
+			}
+		}
+	}
+}
+
+// diffBytes describes how two byte strings differ, or returns "" when equal.
+func diffBytes(what string, k, v []byte) string {
+	if bytes.Equal(k, v) {
+		return ""
+	}
+	n := min(len(k), len(v))
+	first := n
+	for i := range n {
+		if k[i] != v[i] {
+			first = i
+			break
+		}
+	}
+	lo := max(first-8, 0)
+	window := func(b []byte) string { return hex.EncodeToString(b[min(lo, len(b)):min(first+24, len(b))]) }
+	return fmt.Sprintf("%s: kernel %d bytes, interpreter %d bytes, first difference at offset %d\n  kernel      from %d: %s\n  interpreter from %d: %s",
+		what, len(k), len(v), first, lo, window(k), lo, window(v))
+}
+
+func (r *Report) diffCtx(k, v CtxOut, masks Masks) {
+	type field struct {
+		name string
+		k, v uint64
+	}
+	fields := []field{
+		{"Mark", uint64(k.Mark), uint64(v.Mark)},
+		{"Priority", uint64(k.Priority), uint64(v.Priority)},
+		{"TCIndex", uint64(k.TCIndex), uint64(v.TCIndex)},
+		{"QueueMapping", uint64(k.QueueMapping), uint64(v.QueueMapping)},
+		{"Tstamp", k.Tstamp, v.Tstamp},
+	}
+	for i := range k.CB {
+		fields = append(fields, field{fmt.Sprintf("CB[%d]", i), uint64(k.CB[i]), uint64(v.CB[i])})
+	}
+	var lines []string
+	for _, f := range fields {
+		if f.k == f.v || slices.ContainsFunc(masks.Ctx, func(m CtxMask) bool { return m.Field == f.name }) {
+			continue
+		}
+		lines = append(lines, fmt.Sprintf("  %s: kernel %#x, interpreter %#x", f.name, f.k, f.v))
+	}
+	if len(lines) > 0 {
+		r.Diffs = append(r.Diffs, "ctx_out:\n"+strings.Join(lines, "\n"))
+	}
+}
+
+// summary says what the run did to a map on each side: keys added, removed
+// and changed against the dump before the run. It is empty when neither side
+// changed the map.
+func summary(name string, kb, ka, ib, ia *MapDump) string {
+	ka1, ki1, kc := churn(kb, ka)
+	ia1, ii1, ic := churn(ib, ia)
+	if ka1+ki1+kc+ia1+ii1+ic == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%s: +%d -%d ~%d | +%d -%d ~%d", name, ka1, ki1, kc, ia1, ii1, ic)
+}
+
+func churn(before, after *MapDump) (added, removed, changed int) {
+	if before == nil || after == nil {
+		return
+	}
+	b := entryMap(before)
+	a := entryMap(after)
+	for k, av := range a {
+		bv, ok := b[k]
+		switch {
+		case !ok:
+			added++
+		case !equalValues(av, bv):
+			changed++
+		}
+	}
+	for k := range b {
+		if _, ok := a[k]; !ok {
+			removed++
+		}
+	}
+	return
+}
+
+func entryMap(m *MapDump) map[string]Entry {
+	out := make(map[string]Entry, len(m.Entries))
+	for _, e := range m.Entries {
+		out[string(e.Key)] = e
+	}
+	return out
+}
+
+func equalValues(a, b Entry) bool {
+	return slices.EqualFunc(a.Values, b.Values, bytes.Equal)
+}
+
+// diffMap compares two dumps of one map and describes the differences.
+func diffMap(name string, k, v *MapDump, mt MapTypes, f *Fields, masks Masks, used map[int]bool) string {
+	ke, ve := entryMap(k), entryMap(v)
+	keys := map[string]bool{}
+	for key := range ke {
+		keys[key] = true
+	}
+	for key := range ve {
+		keys[key] = true
+	}
+	var blocks []string
+	for _, key := range slices.Sorted(mapsKeys(keys)) {
+		kEnt, kok := ke[key]
+		vEnt, vok := ve[key]
+		label := describeKey(f, mt.Key, []byte(key))
+		switch {
+		case !kok:
+			blocks = append(blocks, fmt.Sprintf("  key %s: only in the interpreter%s", label, describeValue(f, mt.Value, vEnt, v.PerCPU)))
+		case !vok:
+			blocks = append(blocks, fmt.Sprintf("  key %s: only in the kernel%s", label, describeValue(f, mt.Value, kEnt, k.PerCPU)))
+		default:
+			if lines := diffValue(name, f, mt.Value, kEnt, vEnt, k.PerCPU || v.PerCPU, masks, used); len(lines) > 0 {
+				blocks = append(blocks, fmt.Sprintf("  key %s differs:\n    %s", label, strings.Join(lines, "\n    ")))
+			}
+		}
+	}
+	if len(blocks) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("map %s (%d entries in the kernel, %d in the interpreter):\n%s", name, len(k.Entries), len(v.Entries), strings.Join(blocks, "\n"))
+}
+
+func describeKey(f *Fields, id uint32, key []byte) string {
+	if id != 0 && f != nil {
+		if leaves, err := f.Leaves(id, key); err == nil && len(leaves) > 0 {
+			parts := make([]string, len(leaves))
+			for i, l := range leaves {
+				parts[i] = leafText(l)
+			}
+			return "{" + strings.Join(parts, ", ") + "}"
+		}
+	}
+	return hex.EncodeToString(key)
+}
+
+// leafText is a leaf as "path=value", short enough for a key.
+func leafText(l Leaf) string {
+	if l.Path == "" {
+		if l.Bytes != nil {
+			return fmt.Sprintf("%x", l.Bytes)
+		}
+		if l.Signed {
+			return fmt.Sprintf("%d", int64(l.Value))
+		}
+		return fmt.Sprintf("%d", l.Value)
+	}
+	if l.Bytes != nil {
+		return fmt.Sprintf("%s=%x", l.Path, l.Bytes)
+	}
+	if l.Signed {
+		return fmt.Sprintf("%s=%d", l.Path, int64(l.Value))
+	}
+	return fmt.Sprintf("%s=%d", l.Path, l.Value)
+}
+
+func describeValue(f *Fields, id uint32, e Entry, perCPU bool) string {
+	if id == 0 || f == nil || len(e.Values) == 0 {
+		if len(e.Values) == 1 {
+			return " = " + hex.EncodeToString(e.Values[0])
+		}
+		return ""
+	}
+	leaves, err := summed(f, id, e, perCPU)
+	if err != nil {
+		return ""
+	}
+	var parts []string
+	for _, l := range leaves {
+		if l.Bytes == nil && l.Value == 0 || l.Bytes != nil && allZero(l.Bytes) {
+			continue
+		}
+		parts = append(parts, leafText(l))
+	}
+	if len(parts) == 0 {
+		return " = all zero"
+	}
+	return " = {" + strings.Join(parts, ", ") + "}"
+}
+
+func allZero(b []byte) bool {
+	for _, c := range b {
+		if c != 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// summed decodes an entry's value; for a per-CPU map the integer leaves are
+// the sums over the CPUs (modulo the width of the field) and byte strings the
+// byte-wise sums.
+func summed(f *Fields, id uint32, e Entry, perCPU bool) ([]Leaf, error) {
+	var total []Leaf
+	for i, val := range e.Values {
+		leaves, err := f.Leaves(id, val)
+		if err != nil {
+			return nil, err
+		}
+		if i == 0 {
+			total = leaves
+			continue
+		}
+		if !perCPU {
+			break
+		}
+		for j := range total {
+			if total[j].Bytes != nil {
+				for x := range total[j].Bytes {
+					total[j].Bytes[x] += leaves[j].Bytes[x]
+				}
+				continue
+			}
+			total[j].Value += leaves[j].Value
+			if w := total[j].Bits; w < 64 {
+				total[j].Value &= 1<<w - 1
+				if total[j].Signed && total[j].Value>>(w-1)&1 != 0 {
+					total[j].Value |= ^uint64(0) << w
+				}
+			}
+		}
+	}
+	return total, nil
+}
+
+// masked reports whether the leaf is under a mask of the map, and records
+// in used which masks applied.
+func masked(name, path string, masks Masks, used map[int]bool) bool {
+	hit := false
+	for i, m := range masks.Values {
+		if m.Map != name {
+			continue
+		}
+		if m.Path == "" || path == m.Path || strings.HasPrefix(path, m.Path+".") || strings.HasPrefix(path, m.Path+"[") {
+			hit = true
+			used[i] = true
+		}
+	}
+	return hit
+}
+
+// diffValue compares two entries with the same key and returns one line for
+// every field that differs.
+func diffValue(name string, f *Fields, id uint32, k, v Entry, perCPU bool, masks Masks, used map[int]bool) []string {
+	if id == 0 || f == nil {
+		if slices.EqualFunc(k.Values, v.Values, bytes.Equal) {
+			return nil
+		}
+		return []string{fmt.Sprintf("kernel %x, interpreter %x", k.Values, v.Values)}
+	}
+	kl, kerr := summed(f, id, k, perCPU)
+	vl, verr := summed(f, id, v, perCPU)
+	if kerr != nil || verr != nil || len(kl) != len(vl) {
+		return []string{fmt.Sprintf("cannot decode: kernel %v, interpreter %v", kerr, verr)}
+	}
+	var lines []string
+	for i := range kl {
+		a, b := kl[i], vl[i]
+		if a.Value == b.Value && bytes.Equal(a.Bytes, b.Bytes) {
+			continue
+		}
+		if masked(name, a.Path, masks, used) {
+			continue
+		}
+		{
+			lines = append(lines, fmt.Sprintf("%s: kernel %s, interpreter %s", a.Path, leafValue(a), leafValue(b)))
+		}
+	}
+	if len(lines) > 0 || perCPU {
+		return lines
+	}
+	// The fields agree: look at the bytes between them, which no field names,
+	// with the masked fields cleared.
+	if len(k.Values) == 1 && len(v.Values) == 1 {
+		kb, vb := slices.Clone(k.Values[0]), slices.Clone(v.Values[0])
+		for _, l := range kl {
+			if masked(name, l.Path, masks, map[int]bool{}) {
+				clearBits(kb, l)
+				clearBits(vb, l)
+			}
+		}
+		if !bytes.Equal(kb, vb) {
+			lines = append(lines, "bytes outside the fields differ: "+diffBytes("value", kb, vb))
+		}
+	}
+	return lines
+}
+
+func leafValue(l Leaf) string {
+	if l.Bytes != nil {
+		return hex.EncodeToString(l.Bytes)
+	}
+	if l.Signed {
+		return fmt.Sprintf("%d", int64(l.Value))
+	}
+	return fmt.Sprintf("%d (%#x)", l.Value, l.Value)
+}
+
+func clearBits(b []byte, l Leaf) {
+	for i := range l.Bits {
+		bit := l.Bit + i
+		if int(bit/8) < len(b) {
+			b[bit/8] &^= 1 << (bit % 8)
+		}
+	}
+}

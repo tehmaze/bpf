@@ -203,7 +203,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - run: make -C tetragon build vet lint test
+      - run: make -C tetragon build vet test
       - uses: golangci/golangci-lint-action@v9.3.0
         with:
           version: v2.15.0

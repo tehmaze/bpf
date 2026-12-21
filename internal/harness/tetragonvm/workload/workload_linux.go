@@ -601,10 +601,6 @@ func splitSeq(a []string) [][]string {
 	return cmds
 }
 
-// uprobeSink keeps uprobeTarget's result live so the compiler cannot elide
-// the call.
-var uprobeSink uint64
-
 // uprobeTarget is a stable, non-inlined function of the helper binary that the
 // "uprobe" subcommand calls, so an oracle uprobe can attach to a known symbol
 // (github.com/tehmaze/bpf/internal/harness/tetragonvm/workload.uprobeTarget).
@@ -641,9 +637,13 @@ func doUprobe(r *recorder, a []string) error {
 		hold = d
 	}
 
+	// The sum keeps the calls live, so the compiler cannot elide them.
+	var sum uint64
 	for i := uint64(0); i < count; i++ {
-		uprobeSink += uprobeTarget(i)
+		sum += uprobeTarget(i)
 	}
+
+	runtime.KeepAlive(sum)
 
 	if hold > 0 {
 		time.Sleep(hold)

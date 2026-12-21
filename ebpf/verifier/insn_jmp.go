@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/verifier/internal/scalar"
 )
 
@@ -50,6 +51,10 @@ func (s *verifierState) resolveNull(id uint32, isNull bool) {
 		switch r.Type {
 		case PtrToMapValueOrNull:
 			r.Type = PtrToMapValue
+			if isMapOfMaps(r.Map) {
+				// The lookup in a map of maps finds an inner map.
+				r.Type, r.Map, r.ID, r.Inner = ConstPtrToMap, r.Map.Inner, 0, true
+			}
 		case PtrToMemOrNull:
 			r.Type = PtrToMem
 		case PtrToBTFIDOrNull:
@@ -164,6 +169,11 @@ func isNotNull(t ValueType) bool {
 	return false
 }
 
+// isMapOfMaps reports whether m is a map whose values are maps.
+func isMapOfMaps(m *MapSpec) bool {
+	return m != nil && (m.Type == maps.TypeArrayOfMaps || m.Type == maps.TypeHashOfMaps)
+}
+
 // isSockPtr reports whether t points to a socket and is not null. From
 // Linux 5.10 a comparison of such a pointer with zero takes one branch only.
 func isSockPtr(t ValueType) bool {
@@ -185,6 +195,10 @@ func isZero(r *regState) bool {
 func (w *walker) condJump(st *verifierState, in *ebpf.Instruction, pc int) (*verifierState, error) {
 	f := st.cur()
 	d := int(in.Dst)
+	if w.condVisits == nil {
+		w.condVisits = map[int]int{}
+	}
+	w.condVisits[pc]++
 	if err := st.checkRegRead(d); err != nil {
 		return nil, err
 	}
@@ -264,11 +278,21 @@ func (w *walker) condJump(st *verifierState, in *ebpf.Instruction, pc int) (*ver
 		}
 		alt.InsnIdx, st.InsnIdx = target, fall
 		return alt, nil
-	case nullForm && (isNotNull(dst.Type) || isSockPtr(dst.Type) && w.c.since(5, 10)):
+	case nullForm && dst.Type == ConstPtrToMap && !w.c.since(6, 6) && !w.c.privileged:
+		return nil, notImpl("null check of a map pointer in an unprivileged program")
+	case nullForm && (isNotNull(dst.Type) && (dst.Type != ConstPtrToMap || w.c.since(6, 6)) || isSockPtr(dst.Type) && w.c.since(5, 10)):
+		cut := target
 		if op == ebpf.JumpEQ {
 			st.InsnIdx = fall
 		} else {
-			st.InsnIdx = target
+			st.InsnIdx, cut = target, fall
+		}
+		if dst.Type == ConstPtrToMap {
+			if w.mapCuts == nil {
+				w.mapCuts, w.mapCutVisits = map[int]int{}, map[int]int{}
+			}
+			w.mapCuts[pc] = cut
+			w.mapCutVisits[pc]++
 		}
 		return nil, nil
 	}

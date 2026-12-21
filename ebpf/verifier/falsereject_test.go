@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/tehmaze/bpf/ebpf"
-	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
 )
 
@@ -77,16 +76,6 @@ func TestFalseRejects(t *testing.T) {
 			prog: func(a *ebpf.Assembler) {
 				a.Emit(ebpf.Mov64Reg(r2, r10), ebpf.Add64Imm(r2, -8), ebpf.LdxDW(r0, r2, 0), ebpf.Exit())
 			},
-		},
-		{
-			name: "lookup in a map of maps is left open", typ: progs.TypeSocketFilter,
-			maps: []MapSpec{{Name: "outer", Type: maps.TypeArrayOfMaps, KeySize: 4, ValueSize: 4, MaxEntries: 1,
-				Inner: &MapSpec{Name: "inner", Type: maps.TypeArray, KeySize: 4, ValueSize: 8, MaxEntries: 1}}},
-			prog: func(a *ebpf.Assembler) {
-				lookup(a, 0)
-				a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
-			},
-			want: "not implemented", kind: KindOther,
 		},
 		{
 			name: "tail call result may be returned", typ: progs.TypeSchedCLS, kernel: "6.1",

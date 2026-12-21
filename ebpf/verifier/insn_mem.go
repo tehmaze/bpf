@@ -336,6 +336,14 @@ func (w *walker) memAccess(st *verifierState, regno, insnOff, size int, write bo
 		}
 		return w.btfLoad(regno, r, insnOff, size, signed)
 	case ConstPtrToMap:
+		if write {
+			// The kernel lets a program read the fields of the struct behind
+			// a map pointer and nothing else.
+			if !w.c.since(5, 10) {
+				return regState{}, errf(KindMemAccess, "R%d invalid mem access 'map_ptr'", regno)
+			}
+			return regState{}, errf(KindMemAccess, "only read from bpf_array is supported")
+		}
 		return regState{}, notImpl("access to a field of struct bpf_map")
 	default:
 		return regState{}, errf(KindMemAccess, "R%d invalid mem access '%s'", regno, typeName(r))

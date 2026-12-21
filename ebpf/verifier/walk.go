@@ -119,6 +119,13 @@ type walker struct {
 	spawn     *verifierState
 	callbacks int
 
+	// condVisits counts the visits of each conditional jump, mapCutVisits
+	// those where a null check of a map pointer took one branch only, and
+	// mapCuts the branch it left out.
+	condVisits   map[int]int
+	mapCutVisits map[int]int
+	mapCuts      map[int]int
+
 	// more are the paths that the last instruction started besides the one
 	// it returned, such as the other targets of a gotox.
 	more []*verifierState
@@ -208,9 +215,13 @@ func verify(p *Program, c *config) (*Result, error) {
 			// No path reached the malformed instruction. Whether the
 			// kernel's bounds tracking of that release proves the code
 			// dead the way this walk does is not known, so the verdict is
-			// left open. A call of a missing helper that no path reaches
-			// is accepted: the kernel never looks it up, and it never
-			// runs.
+			// left open, unless only the null checks of map pointers cut
+			// the paths to it. A call of a missing helper that no path
+			// reaches is accepted: the kernel never looks it up, and it
+			// never runs.
+			if !w.reachableWithoutCuts(e.Insn) {
+				continue
+			}
 			return nil, notImpl("a malformed instruction sits in code that no path reaches")
 		}
 	}
@@ -221,6 +232,32 @@ func verify(p *Program, c *config) (*Result, error) {
 		StackDepth: slices.Clone(w.depth),
 		CtxSize:    w.ctxEnd,
 	}, nil
+}
+
+// reachableWithoutCuts reports whether the instruction at slot target is
+// reachable in the control flow graph once the branches that every visit of
+// a null check of a map pointer left out are removed. An instruction that is
+// not reachable lies behind those checks alone, whose branches the oracle
+// shows the kernel to cut as well.
+func (w *walker) reachableWithoutCuts(target int) bool {
+	seen := make([]bool, w.g.n)
+	work := slices.Clone(w.g.starts)
+	for len(work) > 0 {
+		pc := work[len(work)-1]
+		work = work[:len(work)-1]
+		if pc < 0 || pc >= w.g.n || seen[pc] || w.g.at[pc] == nil {
+			continue
+		}
+		seen[pc] = true
+		cut, isCut := w.mapCuts[pc]
+		isCut = isCut && w.mapCutVisits[pc] == w.condVisits[pc]
+		for _, t := range w.g.edges(pc, true) {
+			if !isCut || t != cut {
+				work = append(work, t)
+			}
+		}
+	}
+	return seen[target]
 }
 
 // missingHelper turns a verdict the walk left open into the rejection of the

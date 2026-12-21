@@ -92,6 +92,30 @@ func (w *walker) constArrayKey(st *verifierState, key *regState, m *MapSpec) boo
 	return v.Type == Scalar && ok && c < uint64(m.MaxEntries)
 }
 
+// mapFlagInnerMap is BPF_F_INNER_MAP: the template of the inner maps of a
+// map of maps stands for maps of any size.
+const mapFlagInnerMap = 1 << 12
+
+// innerLookup is the lookup in an inner map of a map of maps, whose result
+// stays nullable. For a template of any size (BPF_F_INNER_MAP) the oracle
+// has Linux 5.10 to 6.18 and 7.1 on refuse the value of an array lookup
+// that was read without a null check, and 6.19 and 7.0 accept it, which is
+// left open. For a template of a fixed size, a lookup that a top-level
+// array would settle from 6.18 on (a constant key in range) may be settled
+// for the inner array too, which no cell shows.
+func (w *walker) innerLookup(st *verifierState, key *regState, m *MapSpec) error {
+	if m.Flags&mapFlagInnerMap != 0 {
+		if w.c.since(6, 19) && !w.c.since(7, 1) {
+			return notImpl("lookup in an inner map of any size on Linux 6.19 and 7.0")
+		}
+		return nil
+	}
+	if w.constArrayKey(st, key, m) {
+		return notImpl("lookup of a constant key in an inner array map")
+	}
+	return nil
+}
+
 // typeMismatch is the error for an argument of the wrong type.
 func typeMismatch(regno int, r *regState, expected string) error {
 	return errf(KindHelper, "R%d type=%s expected=%s", regno, typeName(r), expected)
@@ -167,6 +191,7 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 	}
 	var (
 		m        *MapSpec
+		mInner   bool
 		key      regState
 		memReg   int
 		memWrite bool
@@ -207,7 +232,10 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 			if r.Type != ConstPtrToMap {
 				return typeMismatch(regno, r, "map_ptr")
 			}
-			m = r.Map
+			m, mInner = r.Map, r.Inner
+			if isMapOfMaps(m) && (r.Inner || proto.Name != "map_lookup_elem") {
+				return notImpl("helper %s on a map of maps", helperLabel(id))
+			}
 			if err := w.socketMapUse(proto.Name, m); err != nil {
 				return err
 			}
@@ -215,8 +243,8 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 				return errf(KindHelper, "cannot pass map_type %d into func %s", m.Type, helperLabel(id))
 			}
 		case ebpf.ArgPtrToMapKey, ebpf.ArgPtrToMapValue, ebpf.ArgPtrToUninitMapValue:
-			if m != nil && (m.Type == maps.TypeArrayOfMaps || m.Type == maps.TypeHashOfMaps) && proto.Name == "map_lookup_elem" {
-				return notImpl("lookup in a map of maps")
+			if isMapOfMaps(m) && m.Inner == nil {
+				return notImpl("lookup in a map of maps that has no inner map template")
 			}
 			if a == ebpf.ArgPtrToMapKey {
 				key = *r
@@ -397,7 +425,11 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 		}
 		r := newPtr(PtrToMapValueOrNull, 0)
 		r.Map, r.ID = m, w.newID()
-		if proto.Name == "map_lookup_elem" && w.constArrayKey(st, &key, m) {
+		if proto.Name == "map_lookup_elem" && mInner {
+			if err := w.innerLookup(st, &key, m); err != nil {
+				return err
+			}
+		} else if proto.Name == "map_lookup_elem" && w.constArrayKey(st, &key, m) {
 			r.Type, r.ID = PtrToMapValue, 0
 		}
 		f.Regs[0] = r
@@ -516,6 +548,13 @@ func (w *walker) helperMem(st *verifierState, regno, size int, write bool) error
 	case PtrToCtx:
 		if syscallProgram(w.p.Type) {
 			return w.syscallHelperMem(regno, r, size)
+		}
+	case PtrToMapValueOrNull:
+		if isMapOfMaps(r.Map) {
+			// Linux 5.15 to 7.2 take the result of a lookup in a map of
+			// maps, before its null check, as memory the size of the
+			// outer value; what is allowed beyond that is not recorded.
+			return notImpl("lookup result of a map of maps as helper memory")
 		}
 	}
 	return typeMismatch(regno, r, "fp, pkt, pkt_meta, map_key, map_value, mem")

@@ -41,6 +41,11 @@ type regState struct {
 	// PtrToMapKey belongs to.
 	Map *MapSpec
 
+	// Inner marks a ConstPtrToMap that a lookup in a map of maps found:
+	// Map is then the template of the inner maps, not a map the program
+	// names.
+	Inner bool
+
 	// Range is the number of bytes beyond the pointer, including Off,
 	// that a comparison with pkt_end has proven valid. It is the "r=" of
 	// the kernel's log.
@@ -522,7 +527,9 @@ func regCovers(old, cur *regState, ids map[uint32]uint32) bool {
 		// The ID of a pointer to a value with a spin lock names the
 		// lock it may take or release.
 		return sameMap(old.Map, cur.Map) && (old.Map == nil || !old.Map.HasSpinLock || idCovers(old.ID, cur.ID, ids))
-	case ConstPtrToMap, PtrToMapKey, PtrToInsn:
+	case ConstPtrToMap:
+		return old.Inner == cur.Inner && sameMap(old.Map, cur.Map)
+	case PtrToMapKey, PtrToInsn:
 		return sameMap(old.Map, cur.Map)
 	case PtrToMapValueOrNull:
 		return sameMap(old.Map, cur.Map) && idCovers(old.ID, cur.ID, ids)

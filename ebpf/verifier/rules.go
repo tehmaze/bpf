@@ -50,6 +50,11 @@ const (
 
 	// PtrToFunc is the address of a subprogram, a callback argument.
 	PtrToFunc
+
+	// PtrToTPBuffer points into the writable buffer of a tracepoint, which
+	// a raw_tracepoint_writable program finds in args[0]. Its size is known
+	// only when the program is attached.
+	PtrToTPBuffer
 )
 
 // HelperTable looks up helper prototypes by helper ID.

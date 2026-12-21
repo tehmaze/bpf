@@ -150,6 +150,20 @@ func checkPacket(regno int, r *regState, insnOff, size int) error {
 	return nil
 }
 
+// checkTPBuffer checks an access to the buffer of a writable tracepoint. The
+// kernel takes any access at a constant offset that is not negative; the
+// attach checks the furthest one against the size of the buffer.
+func checkTPBuffer(regno int, r *regState, insnOff, size int) error {
+	off := int64(r.Off) + int64(insnOff)
+	if off < 0 {
+		return errf(KindMemAccess, "R%d invalid tracepoint buffer access: off=%d, size=%d", regno, off, size)
+	}
+	if c, ok := r.Var.IsConst(); !ok || c != 0 {
+		return errf(KindMemAccess, "R%d invalid variable buffer offset: off=%d, var_off=%s", regno, off, r.Var.Var)
+	}
+	return nil
+}
+
 // checkMem checks an access to a PtrToMem region.
 func checkMem(regno int, r *regState, insnOff, size int) error {
 	return regionCheck(regno, r, insnOff, size, r.MemSize, func(off, size int) string {
@@ -256,6 +270,10 @@ func (w *walker) memAccess(st *verifierState, regno, insnOff, size int, write bo
 		}
 		if write && !w.c.privileged && val.isPtr() {
 			return regState{}, errf(KindPointerArith, "R%d leaks addr into mem", regno)
+		}
+	case PtrToTPBuffer:
+		if err := checkTPBuffer(regno, r, insnOff, size); err != nil {
+			return regState{}, err
 		}
 	case PtrToBTFID:
 		return regState{}, notImpl("access through a BTF pointer")

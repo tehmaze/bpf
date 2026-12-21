@@ -67,6 +67,10 @@ type stackOpts struct {
 	// bytes count the spilled ones as zero. Linux 6.6 to 7.2 count them as
 	// unknown, and keep a narrow store of a zero register as such a spill.
 	mixedZero bool
+
+	// bufferSpill keeps a pointer to a tracepoint buffer stored on the
+	// stack as a spill. Before Linux 7.3 its bytes become plain data.
+	bufferSpill bool
 }
 
 // newStack returns an empty stack of limit bytes, rounded up to a slot.
@@ -185,13 +189,14 @@ func (s *stackState) write(reg, off, size int, val regState, zero bool) error {
 		return &Error{Insn: -1, Msg: fmt.Sprintf("R%d !read_ok", reg), Kind: KindUninit}
 	}
 	aligned8 := size == slotSize && off%slotSize == 0
-	if val.isPtr() && !aligned8 {
+	spillable := val.isPtr() && (val.Type != PtrToTPBuffer || s.opts.bufferSpill)
+	if spillable && !aligned8 {
 		return &Error{Insn: -1, Msg: "invalid size of register spill", Kind: KindMemAccess}
 	}
 	for a := off; a < off+size; a++ {
 		s.demote(s.slotOf(a))
 	}
-	if aligned8 {
+	if aligned8 && (spillable || !val.isPtr()) {
 		slot := s.slotOf(off)
 		r := val
 		s.spills[slot] = &r

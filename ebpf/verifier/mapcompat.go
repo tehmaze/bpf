@@ -85,7 +85,8 @@ func (c *config) mapHelperAllowed(t progs.Type, helper string, mt maps.Type) boo
 		return atLeast(sockMapLookupSince)
 	case "map_update_elem", "map_delete_elem":
 		switch t {
-		case progs.TypeKprobe, progs.TypeTracepoint, progs.TypeRawTracepoint, progs.TypePerfEvent:
+		case progs.TypeKprobe, progs.TypeTracepoint, progs.TypeRawTracepoint, progs.TypeRawTracepointWritable,
+			progs.TypePerfEvent:
 			return !atLeast(sockMapMutateSince)
 		}
 	}

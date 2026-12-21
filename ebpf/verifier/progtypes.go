@@ -33,6 +33,10 @@ var supportedTypes = map[progs.Type]bool{
 	progs.TypeTracepoint:    true,
 	progs.TypeRawTracepoint: true,
 	progs.TypePerfEvent:     true,
+
+	// raw_tracepoint_writable finds a pointer to the tracepoint's buffer in
+	// args[0].
+	progs.TypeRawTracepointWritable: true,
 }
 
 // Supported reports whether Verify judges programs of type t. For other

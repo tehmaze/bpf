@@ -155,6 +155,7 @@ var ptrNames = map[ValueType]string{
 	PtrToBTFID:          "ptr_",
 	PtrToBTFIDOrNull:    "ptr_or_null_",
 	PtrToFunc:           "func",
+	PtrToTPBuffer:       "tp_buffer",
 }
 
 func varOffString(r regState) string {

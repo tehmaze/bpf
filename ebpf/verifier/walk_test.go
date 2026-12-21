@@ -750,7 +750,8 @@ func TestWalkCustomHelpers(t *testing.T) {
 func TestSupported(t *testing.T) {
 	for _, typ := range []progs.Type{progs.TypeSocketFilter, progs.TypeSchedCLS, progs.TypeSchedACT, progs.TypeXDP,
 		progs.TypeCgroupSKB, progs.TypeCgroupSock, progs.TypeCgroupSockAddr, progs.TypeCgroupDevice,
-		progs.TypeKprobe, progs.TypeTracepoint, progs.TypeRawTracepoint, progs.TypePerfEvent} {
+		progs.TypeKprobe, progs.TypeTracepoint, progs.TypeRawTracepoint, progs.TypePerfEvent,
+		progs.TypeRawTracepointWritable} {
 		if !Supported(typ) {
 			t.Errorf("Supported(%v) = false", typ)
 		}
@@ -1048,6 +1049,58 @@ func TestPerfEvent(t *testing.T) {
 			}
 			p := &Program{Instructions: build(t, tc.prog), Type: typ, GPL: true}
 			_, err := Verify(p, v73)
+			switch {
+			case tc.want == "":
+				if err != nil {
+					t.Fatalf("rejected: %v", err)
+				}
+			case err == nil || !strings.Contains(err.Error(), tc.want):
+				t.Fatalf("got %v, want %q", err, tc.want)
+			}
+		})
+	}
+}
+
+// TestTracepointBuffer checks the buffer a raw_tracepoint_writable program
+// finds in args[0]: any access at a constant offset that is not negative,
+// nothing else, and a spill of the pointer kept only from Linux 7.3.
+func TestTracepointBuffer(t *testing.T) {
+	v := func(major, minor uint16) Option { return WithKernel(bpf.KernelVersion{Major: major, Minor: minor}) }
+	for _, tc := range []struct {
+		name string
+		opts []Option
+		prog func(a *ebpf.Assembler)
+		want string
+	}{
+		{name: "read and write", prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.LdxDW(r6, r1, 0), ebpf.LdxW(r0, r6, 12), ebpf.StxDW(r6, r0, 64), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		}},
+		{name: "narrow load of the pointer", want: "invalid bpf_context access", prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.LdxW(r6, r1, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		}},
+		{name: "negative offset", want: "invalid tracepoint buffer access: off=-8, size=8", prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.LdxDW(r6, r1, 0), ebpf.Add64Imm(r6, -8), ebpf.LdxDW(r0, r6, 0), ebpf.Exit())
+		}},
+		{name: "variable offset", want: "invalid variable buffer offset: off=0", prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.LdxDW(r6, r1, 0), ebpf.CallImm(7), ebpf.And64Imm(r0, 8), ebpf.Add64Reg(r6, r0),
+				ebpf.StDW(r6, 0, 1), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		}},
+		{name: "spilled pointer", opts: []Option{v(7, 3)}, prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.LdxDW(r6, r1, 0), ebpf.StxDW(r10, r6, -8), ebpf.LdxDW(r7, r10, -8),
+				ebpf.StDW(r7, 0, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		}},
+		{name: "spilled pointer before Linux 7.3", opts: []Option{v(7, 2)}, want: "invalid mem access", prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.LdxDW(r6, r1, 0), ebpf.StxDW(r10, r6, -8), ebpf.LdxDW(r7, r10, -8),
+				ebpf.StDW(r7, 0, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		}},
+		{name: "pointer to a helper", want: "type=tp_buffer", prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.LdxDW(r1, r1, 0), ebpf.Mov64Imm(r2, 8), ebpf.Mov64Imm(r3, 0),
+				ebpf.CallImm(hProbeRead), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := &Program{Instructions: build(t, tc.prog), Type: progs.TypeRawTracepointWritable, GPL: true}
+			_, err := Verify(p, tc.opts...)
 			switch {
 			case tc.want == "":
 				if err != nil {

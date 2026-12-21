@@ -194,6 +194,10 @@ func (e *Evaluator) evaluateHook(ev *Event, hp *hookPlan, base *baseline) *Verdi
 	} else {
 		sp := e.decide(c)
 		if sp == nil {
+			if base != nil && len(v.Unknown) > 0 {
+				_, v.mayTouch = touchedBy(c)
+			}
+
 			return v
 		}
 
@@ -215,12 +219,10 @@ func (e *Evaluator) evaluateHook(ev *Event, hp *hookPlan, base *baseline) *Verdi
 	if len(hp.gates) > 0 {
 		// The hook acts on the event, if Tetragon runs it at all.
 		v.unknown(hp.gates...)
-
-		return v
 	}
 
 	if base != nil {
-		v.touched = touchedBy(c)
+		v.touched, v.mayTouch = touchedBy(c)
 	}
 
 	return v
@@ -246,7 +248,16 @@ func (e *Evaluator) decide(c *evalCtx) *selPlan {
 		tr := SelectorTrace{Selector: sp.sel}
 		all := true
 
+		var doubts []string
+
 		for _, ck := range sp.checks {
+			if why := c.doubt(ck.field); why != "" {
+				tr.Filters = append(tr.Filters, ck.trace(outcome{value: -1, observed: "unknown", note: why}))
+				doubts = append(doubts, fmt.Sprintf("selector %d %s: %s", i, ck.field, why))
+
+				continue
+			}
+
 			oc := ck.run(c)
 			tr.Filters = append(tr.Filters, ck.trace(oc))
 
@@ -268,21 +279,24 @@ func (e *Evaluator) decide(c *evalCtx) *selPlan {
 			})
 		}
 
-		// A filter that fails settles it, whatever the unsupported ones say,
-		// except that macros can add values to it.
-		open := len(sp.sel.Unsupported) > 0 && (all || slices.Contains(sp.sel.Unsupported, "macros"))
+		// A filter that fails settles it, whatever the unsupported ones and
+		// those with a baseline in doubt say, except that macros can add
+		// values to it.
+		open := all && len(sp.sel.Unsupported)+len(doubts) > 0 || slices.Contains(sp.sel.Unsupported, "macros")
 
 		tr.Matched = all && !open
 		v.Selectors = append(v.Selectors, tr)
 
 		if open {
-			v.unknown(fmt.Sprintf("selector %d uses %s, which cannot be evaluated offline", i, strings.Join(sp.sel.Unsupported, ", ")))
+			v.Selectors[len(v.Selectors)-1].undecided = true
+
+			if len(sp.sel.Unsupported) > 0 {
+				v.unknown(fmt.Sprintf("selector %d uses %s, which cannot be evaluated offline", i, strings.Join(sp.sel.Unsupported, ", ")))
+			}
+
+			v.unknown(doubts...)
 
 			return nil
-		}
-
-		if len(sp.sel.Unsupported) > 0 {
-			all = false
 		}
 
 		if all {
@@ -412,6 +426,9 @@ type Verdict struct {
 	// touched is what the changes filters of the hook asked Tetragon to
 	// record when the event is posted; see Session.
 	touched touched
+
+	// mayTouch is what they may have asked, where that is not certain.
+	mayTouch touched
 }
 
 // SelectorTrace is how one selector fared.
@@ -424,6 +441,9 @@ type SelectorTrace struct {
 
 	// Filters has one entry per filter, in the order they were checked.
 	Filters []FilterTrace
+
+	// undecided is set for the selector that left the verdict unknown.
+	undecided bool
 }
 
 // FilterTrace is how one filter fared.

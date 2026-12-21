@@ -1,6 +1,7 @@
 package tetragon
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"sync"
@@ -27,6 +28,10 @@ import (
 //
 // An event from a fixture file (one with a Name) stands alone: it carries its
 // own baseline and neither reads nor changes the Session.
+//
+// An event whose verdict is unknown can leave the baseline of its process in
+// doubt. From then on, until the process execs, a verdict that depends on that
+// baseline is unknown as well.
 //
 // All hooks that match one event see the baseline from before the event. The
 // real order of two programs attached to the same function is not known.
@@ -56,6 +61,29 @@ type baseline struct {
 	capsExec *Capabilities
 	capsFn   string
 	capsAt   time.Time
+
+	// nsDoubt and capsDoubt say why the baseline is not known, or are empty.
+	nsDoubt, capsDoubt string
+}
+
+// The selector fields that compare with a baseline.
+const (
+	fieldNamespaceChanges  = "matchNamespaceChanges"
+	fieldCapabilityChanges = "matchCapabilityChanges"
+)
+
+// doubt says why the baseline that a filter of field compares with is not
+// known. It is empty when it is, and for a field that compares with none.
+func (c *evalCtx) doubt(field string) string {
+	switch {
+	case c.base == nil:
+	case field == fieldNamespaceChanges:
+		return c.base.nsDoubt
+	case field == fieldCapabilityChanges:
+		return c.base.capsDoubt
+	}
+
+	return ""
 }
 
 // touched says which baselines the changes filters of a hook marked for an
@@ -89,27 +117,30 @@ func (s *Session) lookup(ev *Event) *baseline {
 
 	p := &ev.Process
 
-	if b.ns != nil && maps.Equal(b.nsExec, p.ExecNamespaces) {
-		out.ns, out.nsFn, out.nsAt = b.ns, b.nsFn, b.nsAt
+	if maps.Equal(b.nsExec, p.ExecNamespaces) {
+		out.ns, out.nsFn, out.nsAt, out.nsDoubt = b.ns, b.nsFn, b.nsAt, b.nsDoubt
 	}
 
-	if b.caps != nil && capsEqual(b.capsExec, p.ExecCaps) {
-		out.caps, out.capsFn, out.capsAt = b.caps, b.capsFn, b.capsAt
+	if capsEqual(b.capsExec, p.ExecCaps) {
+		out.caps, out.capsFn, out.capsAt, out.capsDoubt = b.caps, b.capsFn, b.capsAt, b.capsDoubt
 	}
 
 	return out
 }
 
-// update records the baselines that the posted verdicts of ev replace.
+// update records the baselines that the posted verdicts of ev replace, and the
+// doubt about those that they may have replaced.
 func (s *Session) update(ev *Event, vs []*Verdict) {
-	var t touched
+	var t, may touched
 
 	for _, v := range vs {
 		t.ns = t.ns || v.touched.ns
 		t.caps = t.caps || v.touched.caps
+		may.ns = may.ns || v.mayTouch.ns
+		may.caps = may.caps || v.mayTouch.caps
 	}
 
-	if !t.ns && !t.caps {
+	if t == (touched{}) && may == (touched{}) {
 		return
 	}
 
@@ -134,14 +165,31 @@ func (s *Session) update(ev *Event, vs []*Verdict) {
 
 		merged := maps.Clone(was)
 		maps.Copy(merged, p.Namespaces)
-		b.ns, b.nsExec, b.nsFn, b.nsAt = merged, maps.Clone(p.ExecNamespaces), ev.Function, ev.Time
+		b.ns, b.nsExec, b.nsFn, b.nsAt, b.nsDoubt = merged, maps.Clone(p.ExecNamespaces), ev.Function, ev.Time, ""
+	} else if may.ns && (b.nsDoubt == "" || !maps.Equal(b.nsExec, p.ExecNamespaces)) {
+		b.ns, b.nsExec, b.nsDoubt = nil, maps.Clone(p.ExecNamespaces), doubtFrom(ev, "namespaces")
 	}
 
 	if t.caps && p.CapsKnown && p.ExecCaps != nil {
 		// All three sets, whichever one the filter looked at.
 		c := cloneCaps(&p.Caps)
-		b.caps, b.capsExec, b.capsFn, b.capsAt = &c, ptrTo(cloneCaps(p.ExecCaps)), ev.Function, ev.Time
+		b.caps, b.capsExec, b.capsFn, b.capsAt, b.capsDoubt = &c, ptrTo(cloneCaps(p.ExecCaps)), ev.Function, ev.Time, ""
+	} else if may.caps && (b.capsDoubt == "" || !capsEqual(b.capsExec, p.ExecCaps)) {
+		b.caps, b.capsExec, b.capsDoubt = nil, nil, doubtFrom(ev, "capabilities")
+		if p.ExecCaps != nil {
+			b.capsExec = ptrTo(cloneCaps(p.ExecCaps))
+		}
 	}
+}
+
+// doubtFrom is the reason for a baseline in doubt after the call of ev.
+func doubtFrom(ev *Event, what string) string {
+	call := ev.Function
+	if call == "" {
+		call = string(ev.Kind)
+	}
+
+	return fmt.Sprintf("the verdict for an earlier %s call of the process (%s) is unknown, and that call may have made its %s then the new baseline", call, ev.Time.Format(time.RFC3339Nano), what)
 }
 
 func ptrTo[T any](v T) *T { return &v }
@@ -201,23 +249,31 @@ func (c *evalCtx) capsBaseline() (*Capabilities, string) {
 // another selector that posts still leads to the update. The update happens
 // where the event is sent: not for a call that is not posted, and not at a
 // return probe.
-func touchedBy(c *evalCtx) touched {
-	var t touched
-
-	if !c.v.Posted || c.plan.hook.Return {
-		return t
+//
+// may has what is not certain: all of it when the verdict is unknown, what a
+// selector with an unsupported filter would mark, and what depends on a baseline
+// that is in doubt already.
+func touchedBy(c *evalCtx) (sure, may touched) {
+	known := len(c.v.Unknown) == 0
+	if known && !c.v.Posted || c.plan.hook.Return {
+		return sure, may
 	}
 
 	for _, sp := range c.plan.sels {
+		if slices.Contains(sp.sel.Unsupported, "macros") {
+			// The macros can bring changes filters of their own.
+			may.ns, may.caps = true, true
+		}
+
 		var ns, caps *check
 
 		ok := true
 
 		for _, ck := range sp.checks {
 			switch ck.field {
-			case "matchNamespaceChanges":
+			case fieldNamespaceChanges:
 				ns = ck
-			case "matchCapabilityChanges":
+			case fieldCapabilityChanges:
 				caps = ck
 			case "matchBinaries", "matchParentBinaries", "matchPIDs", "matchNamespaces", "matchCapabilities":
 				if ok && !ck.run(c).matched {
@@ -230,9 +286,16 @@ func touchedBy(c *evalCtx) touched {
 			continue
 		}
 
-		if ns != nil {
+		// An unsupported filter can stop the selector before its changes
+		// filters, whether or not it is the one that decides.
+		certain := known && len(sp.sel.Unsupported) == 0
+
+		if ns != nil && c.doubt(ns.field) != "" {
+			may.ns, certain = true, false
+		} else if ns != nil {
 			oc := ns.run(c)
-			t.ns = t.ns || oc.touch
+			sure.ns = sure.ns || certain && oc.touch
+			may.ns = may.ns || !certain && oc.touch
 
 			if !oc.matched {
 				continue
@@ -240,9 +303,16 @@ func touchedBy(c *evalCtx) touched {
 		}
 
 		if caps != nil {
-			t.caps = t.caps || caps.run(c).touch
+			switch touch := caps.run(c).touch; {
+			case c.doubt(caps.field) != "":
+				may.caps = true
+			case touch && certain:
+				sure.caps = true
+			case touch:
+				may.caps = true
+			}
 		}
 	}
 
-	return t
+	return sure, may
 }

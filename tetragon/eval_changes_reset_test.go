@@ -53,6 +53,99 @@ func TestOracleChangesReset(t *testing.T) {
 	}
 }
 
+// TestUnknownBaseline makes one hook of each reset case undecided and replays
+// the calls. What the unsupported filter would have said is not known, so a
+// verdict that is given as known has to hold in both worlds: the one where the
+// filter always matches, which is the recorded policy, and the one where it never
+// does.
+func TestUnknownBaseline(t *testing.T) {
+	dirs, err := filepath.Glob("testdata/oracle*/v*/match*changes-reset")
+	if err != nil || len(dirs) < 4 {
+		t.Fatalf("cases: %v %v", dirs, err)
+	}
+
+	var known, unknown, carried int
+
+	for _, dir := range dirs {
+		rel := Release(filepath.Base(filepath.Dir(dir)))
+
+		for _, unsupported := range []string{"matchCEL", "macros"} {
+			for h := range replaySteps(t, dir, rel)[0].ev.policy.Spec.KProbes {
+				// Each world has a policy of its own to change.
+				always, never, open := replaySteps(t, dir, rel), replaySteps(t, dir, rel), replaySteps(t, dir, rel)
+
+				for i := range open {
+					recompile(t, &never[i], func(p *Policy) {
+						for _, s := range p.Spec.KProbes[h].Selectors {
+							s.MatchPIDs = []PIDFilter{{Operator: OpIn, Values: []uint32{4194303}}}
+						}
+					})
+					recompile(t, &open[i], func(p *Policy) {
+						for _, s := range p.Spec.KProbes[h].Selectors {
+							s.Unsupported = []string{unsupported}
+						}
+					})
+
+					sa, sn, so := NewSession(), NewSession(), NewSession()
+
+					for j := range open[i].calls {
+						va, vn, vo := all(t, always[i], sa, j), all(t, never[i], sn, j), all(t, open[i], so, j)
+
+						for k, v := range vo {
+							if len(v.Unknown) > 0 {
+								unknown++
+
+								if strings.Contains(v.Unknown[0], "an earlier") {
+									carried++
+								}
+
+								continue
+							}
+
+							known++
+
+							if v.Posted != va[k].Posted || v.Posted != vn[k].Posted {
+								t.Errorf("%s, hook %d %s, step %s call %d: hook %s is given as posted %v, but it is %v or %v", dir, h, unsupported, open[i].name, j, hookPath(v.Hook), v.Posted, va[k].Posted, vn[k].Posted)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	t.Logf("%d known, %d unknown, %d of them for the baseline", known, unknown, carried)
+
+	if known == 0 || carried == 0 {
+		t.Error("the cases do not show both a known verdict and a baseline in doubt")
+	}
+}
+
+func all(t *testing.T, st replayStep, s *Session, call int) []*Verdict {
+	t.Helper()
+
+	vs, err := st.ev.EvaluateAllIn(s, st.calls[call])
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return vs
+}
+
+// recompile changes the policy of a step and makes an evaluator for it.
+func recompile(t *testing.T, st *replayStep, change func(*Policy)) {
+	t.Helper()
+
+	change(st.ev.policy)
+
+	ev, err := NewEvaluator(st.ev.policy)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	st.ev = ev
+}
+
 // replayStep is one step of a reset case.
 type replayStep struct {
 	name  string

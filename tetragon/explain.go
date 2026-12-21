@@ -47,7 +47,7 @@ func (v *Verdict) explain(sb *strings.Builder) {
 		}
 
 		result := "no match"
-		if len(v.Unknown) > 0 && i == len(v.Selectors)-1 && tr.Selector != nil && len(tr.Selector.Unsupported) > 0 {
+		if tr.undecided {
 			result = "unknown"
 		}
 

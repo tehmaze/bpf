@@ -257,3 +257,71 @@ func TestSessionSharedBetweenPolicies(t *testing.T) {
 		t.Errorf("the second policy posted %s", got)
 	}
 }
+
+// TestSessionBaselineInDoubt checks when a baseline is in doubt, and for how
+// long. The first hook posts by its first selector; only its second one, which
+// does not get its turn, has a changes filter, behind a filter that cannot be
+// evaluated.
+func TestSessionBaselineInDoubt(t *testing.T) {
+	changes := []ChangesFilter{{Operator: OpIn, Values: []string{"Uts"}}}
+
+	ev, err := NewEvaluator(policyOf("p",
+		kprobe("a", nil, &Selector{}, &Selector{Unsupported: []string{"matchWorkloads"}, MatchNamespaceChanges: changes}),
+		kprobe("b", nil, &Selector{MatchNamespaceChanges: changes}),
+		kprobe("c", nil, &Selector{Unsupported: []string{"matchWorkloads"}}),
+	))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	call := func(fn string, exec, now uint32) *Event {
+		e := kev(fn)
+		e.Process.ExecNamespaces = map[string]Namespace{"uts": {Inum: exec}}
+		e.Process.Namespaces = map[string]Namespace{"uts": {Inum: now}}
+
+		return e
+	}
+
+	eval := func(s *Session, e *Event) *Verdict {
+		t.Helper()
+
+		v, err := ev.EvaluateIn(s, e)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return v
+	}
+
+	s := NewSession()
+	if v := eval(s, call("a", 1, 2)); !v.Posted || len(v.Unknown) > 0 {
+		t.Errorf("a: posted %v unknown %q", v.Posted, v.Unknown)
+	}
+
+	if v := eval(s, call("b", 1, 2)); len(v.Unknown) != 1 || !strings.Contains(v.Unknown[0], "an earlier a call") {
+		t.Errorf("b after a: posted %v unknown %q", v.Posted, v.Unknown)
+	}
+
+	// Another exec has a baseline of its own.
+	if v := eval(s, call("b", 3, 4)); !v.Posted || len(v.Unknown) > 0 {
+		t.Errorf("b after an exec: posted %v unknown %q", v.Posted, v.Unknown)
+	}
+
+	// A call without a change has nothing to record.
+	s = NewSession()
+	eval(s, call("a", 1, 1))
+
+	if v := eval(s, call("b", 1, 2)); !v.Posted || len(v.Unknown) > 0 {
+		t.Errorf("b after a without a change: posted %v unknown %q", v.Posted, v.Unknown)
+	}
+
+	// Nor has an unknown verdict of a hook without a changes filter.
+	s = NewSession()
+	if v := eval(s, call("c", 1, 2)); len(v.Unknown) == 0 {
+		t.Error("c is known")
+	}
+
+	if v := eval(s, call("b", 1, 2)); !v.Posted || len(v.Unknown) > 0 {
+		t.Errorf("b after c: posted %v unknown %q", v.Posted, v.Unknown)
+	}
+}

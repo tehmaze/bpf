@@ -55,6 +55,9 @@ func TestSocketLayoutAccess(t *testing.T) {
 		{name: "sk_skb data_meta", typ: progs.TypeSKSKB, off: 140, size: 4},
 		{name: "sk_skb tc_classid", typ: progs.TypeSKSKB, off: 72, size: 4},
 		{name: "sk_skb store", typ: progs.TypeSKSKB, off: 48, size: 4, write: true},
+		{name: "sk_skb store priority", typ: progs.TypeSKSKB, off: 32, size: 4, write: true, ok: true},
+		{name: "sk_skb store tc_index", typ: progs.TypeSKSKB, off: 44, size: 4, write: true, ok: true},
+		{name: "sk_skb store len", typ: progs.TypeSKSKB, off: 0, size: 4, write: true},
 		{name: "sk_skb stream parser", typ: progs.TypeSKSKB, at: progs.AttachSKSKBStreamParser, off: 0, size: 4, ok: true},
 		{name: "sk_skb verdict", typ: progs.TypeSKSKB, at: progs.AttachSKSKBVerdict, off: 0, size: 4, ok: true},
 

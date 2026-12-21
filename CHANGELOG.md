@@ -61,6 +61,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   a known one, such as `tc/entry` or `xdp/tail`, as cilium/ebpf does.
 - `ebpf/object`: accepts section names with a leading `?` and marks those
   programs as not loaded automatically.
+- `ebpf/object`: set global variables, `.rodata` included, before load with
+  `VariableSpec.Set`.
 - `ebpf/object`: relocates `__arena` global variables into the object's arena
   map.
 - `ebpf/btf`: reads BTF types, function info and line info.

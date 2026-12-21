@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/kernel"
@@ -96,9 +97,11 @@ func (l *linter) need(hook string, st kernel.State, format string, args ...any) 
 func (l *linter) policy() {
 	var override, signal bool
 
+	// A kprobe on a function that is not a system call overrides through an
+	// fmod_ret program, which kprobe checks.
 	for _, h := range l.pol.Spec.KProbes {
 		o, s := l.hook(h)
-		override, signal = override || o, signal || s
+		override, signal = override || o && h.Syscall, signal || s
 	}
 
 	for _, h := range l.pol.Spec.Tracepoints {
@@ -122,7 +125,7 @@ func (l *linter) policy() {
 	}
 
 	if override {
-		l.need("", l.feat.Helper(ebpf.HelperOverrideReturn), "Override needs bpf_override_return, which this kernel lacks")
+		l.overrideReturn()
 	}
 
 	if signal {
@@ -194,7 +197,7 @@ func (l *linter) kprobe(h *tetragon.Hook, label string, override bool) {
 			l.add(SeverityWarning, label, "function %q not in this kernel (ignored by callNotFound)", name)
 		case len(found) == 0:
 			l.add(SeverityError, label, "function %q not in this kernel", name)
-		case override:
+		case override && h.Syscall:
 			if !slices.ContainsFunc(found, l.kern.CanOverride) {
 				l.add(SeverityError, label, "Override target %q is not on the kernel's error-injection list", name)
 			}
@@ -207,11 +210,54 @@ func (l *linter) kprobe(h *tetragon.Hook, label string, override bool) {
 		}
 	}
 
+	if override && !h.Syscall {
+		l.need(label, l.fmodRet(), "Override on a function that is not a system call needs fmod_ret programs, which this kernel lacks")
+	}
+
 	if l.opts.NoKprobeMulti {
 		l.need(label, l.feat.ProgramType(progs.TypeKprobe), "kernel has no kprobe programs")
 	} else {
 		l.need(label, l.feat.AttachType(progs.TypeKprobe, progs.AttachTraceKprobeMulti), "kernel has no kprobe-multi attach")
 	}
+}
+
+// overrideReturn checks that the kernel has bpf_override_return, which an
+// Override on a system call needs. The helper is known to every kernel since
+// 4.16, but only one built with CONFIG_BPF_KPROBE_OVERRIDE lets a program use it.
+func (l *linter) overrideReturn() {
+	st := l.feat.Helper(ebpf.HelperOverrideReturn)
+	if st == kernel.Present && l.feat != nil {
+		switch v, ok := l.feat.Config("BPF_KPROBE_OVERRIDE"); {
+		case !ok:
+			l.add(SeverityWarning, "", "cannot tell: Override on a system call needs a kernel built with CONFIG_BPF_KPROBE_OVERRIDE, and its configuration is not known")
+		case v != "y":
+			l.add(SeverityError, "", "Override on a system call needs bpf_override_return, but the kernel is built without CONFIG_BPF_KPROBE_OVERRIDE")
+		}
+
+		return
+	}
+
+	l.need("", st, "Override needs bpf_override_return, which this kernel lacks")
+}
+
+// fmodRetARM64 is a release whose arm64 kernel is known to run fmod_ret
+// programs; that of 6.1 does not.
+var fmodRetARM64 = bpf.KernelVersion{Major: 6, Minor: 12}
+
+// fmodRet is the state of fmod_ret programs in the kernel. arm64 has had them
+// for a shorter time than x86_64, so a feature set that is not for arm64 says
+// nothing about it.
+func (l *linter) fmodRet() kernel.State {
+	st := l.feat.AttachType(progs.TypeTracing, progs.AttachModifyReturn)
+	if l.feat == nil || l.kern.Arch != "arm64" || l.feat.Arch() == "arm64" || st == kernel.Absent {
+		return st
+	}
+
+	if v, err := bpf.ParseKernelVersion(l.kern.Release); err == nil && !v.IsZero() && v.AtLeast(fmodRetARM64) {
+		return st
+	}
+
+	return kernel.Unknown
 }
 
 // resolve returns the symbols that name denotes in the kernel: the function

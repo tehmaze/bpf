@@ -98,6 +98,8 @@ func TestLint(t *testing.T) {
 	}
 
 	new612 := mainline(t, "mainline-6.12")
+	uek8 := mainline(t, "oracle-9-uek8")
+	stream9 := mainline(t, "centos-stream-9")
 	old419 := mainline(t, "mainline-4.19")
 
 	tests := []struct {
@@ -148,9 +150,39 @@ func TestLint(t *testing.T) {
 			name: "missing raw tracepoint is a warning", policy: "raw-missing", kern: kern, feat: new612,
 			want: []string{"warning: raw tracepoint sched:no_such_event"},
 		},
-		{name: "override target on the list", policy: "override-ok", kern: kern, feat: new612},
+		{name: "override target on the list", policy: "override-ok", kern: kern, feat: uek8},
 		{
-			name: "override target not on the list", policy: "override-not-injectable", kern: kern, feat: new612,
+			name: "override on a syscall without the kernel configuration", policy: "override-ok", kern: kern, feat: new612,
+			want: []string{"warning: cannot tell: Override on a system call needs a kernel built with CONFIG_BPF_KPROBE_OVERRIDE"},
+		},
+		{
+			name: "override on a syscall without BPF_KPROBE_OVERRIDE", policy: "override-ok", kern: kern, feat: stream9,
+			want: []string{"error: Override on a system call needs bpf_override_return, but the kernel is built without CONFIG_BPF_KPROBE_OVERRIDE"},
+		},
+		{name: "override on a security function", policy: "override-security", kern: kern, feat: new612},
+		{name: "override on a security function without BPF_KPROBE_OVERRIDE", policy: "override-security", kern: kern, feat: stream9},
+		{name: "override on a security function with nil features", policy: "override-security", kern: kern},
+		{
+			name: "override on a security function without fmod_ret", policy: "override-security", kern: kern,
+			feat: mainline(t, "mainline-5.4"), opts: LintOptions{NoKprobeMulti: true},
+			want: []string{"error: Override on a function that is not a system call needs fmod_ret programs"},
+		},
+		{
+			name: "override on a security function of an older arm64 kernel", policy: "override-security", feat: new612,
+			kern: mp(kern, func(p *symbols.Profile) { p.Arch, p.Release = "arm64", "6.1.0" }),
+			want: []string{"warning: cannot tell: Override on a function that is not a system call needs fmod_ret programs"},
+		},
+		{
+			name: "override on a security function of an arm64 kernel without a release", policy: "override-security", feat: new612,
+			kern: mp(kern, func(p *symbols.Profile) { p.Arch, p.Release = "arm64", "" }),
+			want: []string{"warning: cannot tell: Override on a function that is not a system call needs fmod_ret programs"},
+		},
+		{
+			name: "override on a security function of an arm64 kernel", policy: "override-security", feat: new612,
+			kern: mp(kern, func(p *symbols.Profile) { p.Arch, p.Release = "arm64", "6.12.0-204.92.4.2.el9uek.aarch64" }),
+		},
+		{
+			name: "override target not on the list", policy: "override-not-injectable", kern: kern, feat: uek8,
 			want: []string{`error: Override target "sys_write" is not on the kernel's error-injection list`},
 		},
 		{

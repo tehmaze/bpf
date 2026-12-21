@@ -1,0 +1,35 @@
+# matchCapabilities on the effective set of the calling process.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-matchcapabilities
+spec:
+  kprobes:
+    - call: sys_unlink
+      syscall: true
+      message: in-sys-admin
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchCapabilities:
+            - type: Effective
+              operator: In
+              values: [CAP_SYS_ADMIN]
+          matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+    - call: sys_unlink
+      syscall: true
+      message: notin-sys-admin
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchCapabilities:
+            - type: Effective
+              operator: NotIn
+              values: [CAP_SYS_ADMIN]
+          matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]

@@ -1,0 +1,30 @@
+# matchBinaries In /usr/bin/tvw, once with followChildren and once without.
+# A process that exec'd the listed binary and then execs another keeps the
+# match only when followChildren is set.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-followchildren
+spec:
+  kprobes:
+    - call: sys_unlink
+      syscall: true
+      message: follow
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchBinaries:
+            - operator: In
+              followChildren: true
+              values: [/usr/bin/tvw]
+    - call: sys_linkat
+      syscall: true
+      message: nofollow
+      args:
+        - index: 1
+          type: string
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]

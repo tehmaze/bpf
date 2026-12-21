@@ -1,0 +1,13 @@
+name: filename_monitoring-adapted
+description: >
+  Writes and reads of /etc/passwd and a write outside /etc.
+steps:
+  - name: write-etc-passwd
+    args: ["write", "/etc/passwd", "root"]
+  - name: read-etc-passwd
+    args: ["read", "/etc/passwd", "16"]
+  - name: write-outside-etc
+    args: ["write", "/tmp/not-etc", "x"]
+  - name: read-etc-passwd-other-binary
+    bin: /opt/tvm/other/tvw
+    args: ["read", "/etc/passwd", "16"]

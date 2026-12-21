@@ -1,0 +1,165 @@
+{
+  "scenario": "tcp-connect-with-selectors",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text",
+      "--parents-map-enabled"
+    ],
+    "pid": 209,
+    "started": "2026-12-21T22:24:33.989174Z",
+    "ready": "2026-12-21T22:25:20.513485Z",
+    "start_seconds": 46.524303,
+    "stopped": "2026-12-21T22:25:24.030018Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "connect-127-0-0-1",
+      "argv": [
+        "/usr/bin/tvw",
+        "connect",
+        "tcp",
+        "127.0.0.1:8080"
+      ],
+      "pid": 222,
+      "start": "2026-12-21T22:25:21.017395Z",
+      "end": "2026-12-21T22:25:21.22181Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"connect\",\"ret\":-1,\"errno\":111,\"errname\":\"ECONNREFUSED\",\"calls\":[{\"name\":\"socket\",\"ret\":3,\"errno\":0},{\"name\":\"connect\",\"ret\":-1,\"errno\":111,\"errname\":\"ECONNREFUSED\"}]}\n",
+      "result": {
+        "op": "connect",
+        "ret": -1,
+        "errno": 111,
+        "errname": "ECONNREFUSED",
+        "calls": [
+          {
+            "name": "socket",
+            "ret": 3,
+            "errno": 0
+          },
+          {
+            "name": "connect",
+            "ret": -1,
+            "errno": 111,
+            "errname": "ECONNREFUSED"
+          }
+        ]
+      }
+    },
+    {
+      "name": "connect-127-0-0-2",
+      "argv": [
+        "/usr/bin/tvw",
+        "connect",
+        "tcp",
+        "127.0.0.2:9090"
+      ],
+      "pid": 226,
+      "start": "2026-12-21T22:25:21.539338Z",
+      "end": "2026-12-21T22:25:21.673787Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"connect\",\"ret\":-1,\"errno\":111,\"errname\":\"ECONNREFUSED\",\"calls\":[{\"name\":\"socket\",\"ret\":3,\"errno\":0},{\"name\":\"connect\",\"ret\":-1,\"errno\":111,\"errname\":\"ECONNREFUSED\"}]}\n",
+      "result": {
+        "op": "connect",
+        "ret": -1,
+        "errno": 111,
+        "errname": "ECONNREFUSED",
+        "calls": [
+          {
+            "name": "socket",
+            "ret": 3,
+            "errno": 0
+          },
+          {
+            "name": "connect",
+            "ret": -1,
+            "errno": 111,
+            "errname": "ECONNREFUSED"
+          }
+        ]
+      }
+    },
+    {
+      "name": "connect-udp",
+      "argv": [
+        "/usr/bin/tvw",
+        "connect",
+        "udp",
+        "127.0.0.1:8080"
+      ],
+      "pid": 231,
+      "start": "2026-12-21T22:25:21.980899Z",
+      "end": "2026-12-21T22:25:22.059985Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"connect\",\"ret\":0,\"errno\":0,\"calls\":[{\"name\":\"socket\",\"ret\":3,\"errno\":0},{\"name\":\"connect\",\"ret\":0,\"errno\":0}]}\n",
+      "result": {
+        "op": "connect",
+        "ret": 0,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "socket",
+            "ret": 3,
+            "errno": 0
+          },
+          {
+            "name": "connect",
+            "ret": 0,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "connect-unroutable",
+      "argv": [
+        "/usr/bin/tvw",
+        "connect",
+        "tcp",
+        "10.255.255.1:80"
+      ],
+      "pid": 236,
+      "start": "2026-12-21T22:25:22.361617Z",
+      "end": "2026-12-21T22:25:22.410699Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"connect\",\"ret\":-1,\"errno\":101,\"errname\":\"ENETUNREACH\",\"calls\":[{\"name\":\"socket\",\"ret\":3,\"errno\":0},{\"name\":\"connect\",\"ret\":-1,\"errno\":101,\"errname\":\"ENETUNREACH\"}]}\n",
+      "result": {
+        "op": "connect",
+        "ret": -1,
+        "errno": 101,
+        "errname": "ENETUNREACH",
+        "calls": [
+          {
+            "name": "socket",
+            "ret": 3,
+            "errno": 0
+          },
+          {
+            "name": "connect",
+            "ret": -1,
+            "errno": 101,
+            "errname": "ENETUNREACH"
+          }
+        ]
+      }
+    }
+  ]
+}

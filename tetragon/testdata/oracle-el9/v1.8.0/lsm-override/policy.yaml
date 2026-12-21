@@ -1,0 +1,23 @@
+# Refuse opens under the watched prefix with EPERM, via the LSM file_open hook.
+# An LSM hook enforces by returning the error from the program.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-lsm-file-open-override
+spec:
+  lsmhooks:
+    - hook: file_open
+      args:
+        - index: 0
+          type: file
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: Prefix
+              values: [/tmp/lsm-ov]
+          matchActions:
+            - action: Override
+              argError: -1

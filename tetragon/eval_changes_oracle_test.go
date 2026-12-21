@@ -23,7 +23,7 @@ func TestOracleChangesFilters(t *testing.T) {
 		"link": "__x64_sys_linkat", "dup": "__x64_sys_dup",
 	}
 
-	dirs, err := filepath.Glob("testdata/oracle/v*/match*changes")
+	dirs, err := filepath.Glob("testdata/oracle*/v*/match*changes")
 	if err != nil || len(dirs) == 0 {
 		t.Fatalf("no cases: %v", err)
 	}
@@ -31,7 +31,7 @@ func TestOracleChangesFilters(t *testing.T) {
 	for _, dir := range dirs {
 		rel := Release(filepath.Base(filepath.Dir(dir)))
 
-		t.Run(string(rel)+"/"+filepath.Base(dir), func(t *testing.T) {
+		t.Run(filepath.Base(filepath.Dir(filepath.Dir(dir)))+"/"+string(rel)+"/"+filepath.Base(dir), func(t *testing.T) {
 			ps, err := ParseFile(filepath.Join(dir, "policy.yaml"), ParseOptions{Release: rel})
 			if err != nil {
 				t.Fatal(err)

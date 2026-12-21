@@ -1,0 +1,7 @@
+name: uprobe-observe
+description: One step calls uprobeTarget and is observed; another makes an unrelated syscall and is not.
+steps:
+  - name: call-target
+    args: [uprobe, "1"]
+  - name: no-target
+    args: [open, /tmp/uprobe-none, "rdonly|creat"]

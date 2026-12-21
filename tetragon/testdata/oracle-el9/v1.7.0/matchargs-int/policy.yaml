@@ -1,0 +1,98 @@
+# Integer comparisons on sys_openat(dirfd, path, flags). The int type is
+# signed. Each hook has its own message so the events tell which one fired.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-matchargs-int
+spec:
+  kprobes:
+    - call: sys_openat
+      syscall: true
+      message: eq-neg
+      args:
+        - index: 0
+          type: int
+        - index: 1
+          type: string
+        - index: 2
+          type: int
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: Equal
+              values: ["-100"]
+    - call: sys_openat
+      syscall: true
+      message: lt-neg
+      args:
+        - index: 0
+          type: int
+        - index: 1
+          type: string
+        - index: 2
+          type: int
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: LT
+              values: ["-50"]
+    - call: sys_openat
+      syscall: true
+      message: gt-zero
+      args:
+        - index: 0
+          type: int
+        - index: 1
+          type: string
+        - index: 2
+          type: int
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: GT
+              values: ["0"]
+    - call: sys_openat
+      syscall: true
+      message: neq-neg
+      args:
+        - index: 0
+          type: int
+        - index: 1
+          type: string
+        - index: 2
+          type: int
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: NotEqual
+              values: ["-100"]
+    - call: sys_openat
+      syscall: true
+      message: mask-creat
+      args:
+        - index: 0
+          type: int
+        - index: 1
+          type: string
+        - index: 2
+          type: int
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 2
+              operator: Mask
+              values: ["0x40"]

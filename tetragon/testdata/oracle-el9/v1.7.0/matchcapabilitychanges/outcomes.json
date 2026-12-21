@@ -1,0 +1,1051 @@
+{
+  "scenario": "matchcapabilitychanges",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text",
+      "--parents-map-enabled",
+      "--enable-process-cred",
+      "--enable-process-ns"
+    ],
+    "pid": 210,
+    "started": "2026-12-21T21:32:56.303314Z",
+    "ready": "2026-12-21T21:33:44.426823Z",
+    "start_seconds": 48.123503,
+    "stopped": "2026-12-21T21:33:52.130187Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "unlink-no-change",
+      "argv": [
+        "/usr/bin/tvw",
+        "unlink",
+        "/tmp/cc-1"
+      ],
+      "pid": 223,
+      "start": "2026-12-21T21:33:44.93391Z",
+      "end": "2026-12-21T21:33:45.110764Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
+      "result": {
+        "op": "unlink",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "unlink",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ]
+      }
+    },
+    {
+      "name": "unlink-drop-sys-admin",
+      "argv": [
+        "/usr/bin/tvw",
+        "capset-drop",
+        "CAP_SYS_ADMIN",
+        "unlink",
+        "/tmp/cc-2"
+      ],
+      "pid": 227,
+      "start": "2026-12-21T21:33:45.418469Z",
+      "end": "2026-12-21T21:33:45.47294Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"capset-drop\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"capset\",\"ret\":0,\"errno\":0},{\"name\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}],\"state\":{\"ns\":{\"cgroup\":{\"inum\":4026531835,\"is_host\":true},\"ipc\":{\"inum\":4026531839,\"is_host\":true},\"mnt\":{\"inum\":4026531841,\"is_host\":true},\"net\":{\"inum\":4026531840,\"is_host\":true},\"pid\":{\"inum\":4026531836,\"is_host\":true},\"pid_for_children\":{\"inum\":4026531836,\"is_host\":true},\"time\":{\"inum\":4026531834,\"is_host\":true},\"time_for_children\":{\"inum\":4026531834,\"is_host\":true},\"user\":{\"inum\":4026531837,\"is_host\":true},\"uts\":{\"inum\":4026531838,\"is_host\":true}},\"cap_masks\":{\"permitted\":\"0x1ffffdfffff\",\"effective\":\"0x1ffffdfffff\",\"inheritable\":\"0x0\"}}}\n",
+      "result": {
+        "op": "capset-drop",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "capset",
+            "ret": 0,
+            "errno": 0
+          },
+          {
+            "name": "unlink",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ],
+        "state": {
+          "ns": {
+            "cgroup": {
+              "inum": 4026531835,
+              "is_host": true
+            },
+            "ipc": {
+              "inum": 4026531839,
+              "is_host": true
+            },
+            "mnt": {
+              "inum": 4026531841,
+              "is_host": true
+            },
+            "net": {
+              "inum": 4026531840,
+              "is_host": true
+            },
+            "pid": {
+              "inum": 4026531836,
+              "is_host": true
+            },
+            "pid_for_children": {
+              "inum": 4026531836,
+              "is_host": true
+            },
+            "time": {
+              "inum": 4026531834,
+              "is_host": true
+            },
+            "time_for_children": {
+              "inum": 4026531834,
+              "is_host": true
+            },
+            "user": {
+              "inum": 4026531837,
+              "is_host": true
+            },
+            "uts": {
+              "inum": 4026531838,
+              "is_host": true
+            }
+          },
+          "cap_masks": {
+            "permitted": "0x1ffffdfffff",
+            "effective": "0x1ffffdfffff",
+            "inheritable": "0x0"
+          }
+        }
+      }
+    },
+    {
+      "name": "unlink-drop-net-raw",
+      "argv": [
+        "/usr/bin/tvw",
+        "capset-drop",
+        "CAP_NET_RAW",
+        "unlink",
+        "/tmp/cc-3"
+      ],
+      "pid": 232,
+      "start": "2026-12-21T21:33:45.780708Z",
+      "end": "2026-12-21T21:33:45.854796Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"capset-drop\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"capset\",\"ret\":0,\"errno\":0},{\"name\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}],\"state\":{\"ns\":{\"cgroup\":{\"inum\":4026531835,\"is_host\":true},\"ipc\":{\"inum\":4026531839,\"is_host\":true},\"mnt\":{\"inum\":4026531841,\"is_host\":true},\"net\":{\"inum\":4026531840,\"is_host\":true},\"pid\":{\"inum\":4026531836,\"is_host\":true},\"pid_for_children\":{\"inum\":4026531836,\"is_host\":true},\"time\":{\"inum\":4026531834,\"is_host\":true},\"time_for_children\":{\"inum\":4026531834,\"is_host\":true},\"user\":{\"inum\":4026531837,\"is_host\":true},\"uts\":{\"inum\":4026531838,\"is_host\":true}},\"cap_masks\":{\"permitted\":\"0x1ffffffdfff\",\"effective\":\"0x1ffffffdfff\",\"inheritable\":\"0x0\"}}}\n",
+      "result": {
+        "op": "capset-drop",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "capset",
+            "ret": 0,
+            "errno": 0
+          },
+          {
+            "name": "unlink",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ],
+        "state": {
+          "ns": {
+            "cgroup": {
+              "inum": 4026531835,
+              "is_host": true
+            },
+            "ipc": {
+              "inum": 4026531839,
+              "is_host": true
+            },
+            "mnt": {
+              "inum": 4026531841,
+              "is_host": true
+            },
+            "net": {
+              "inum": 4026531840,
+              "is_host": true
+            },
+            "pid": {
+              "inum": 4026531836,
+              "is_host": true
+            },
+            "pid_for_children": {
+              "inum": 4026531836,
+              "is_host": true
+            },
+            "time": {
+              "inum": 4026531834,
+              "is_host": true
+            },
+            "time_for_children": {
+              "inum": 4026531834,
+              "is_host": true
+            },
+            "user": {
+              "inum": 4026531837,
+              "is_host": true
+            },
+            "uts": {
+              "inum": 4026531838,
+              "is_host": true
+            }
+          },
+          "cap_masks": {
+            "permitted": "0x1ffffffdfff",
+            "effective": "0x1ffffffdfff",
+            "inheritable": "0x0"
+          }
+        }
+      }
+    },
+    {
+      "name": "unlink-drop-sys-admin-effective-only",
+      "argv": [
+        "/usr/bin/tvw",
+        "capset-drop-effective",
+        "CAP_SYS_ADMIN",
+        "unlink",
+        "/tmp/cc-4"
+      ],
+      "pid": 237,
+      "start": "2026-12-21T21:33:46.160758Z",
+      "end": "2026-12-21T21:33:46.243617Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"capset-drop-effective\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"capset\",\"ret\":0,\"errno\":0},{\"name\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}],\"state\":{\"ns\":{\"cgroup\":{\"inum\":4026531835,\"is_host\":true},\"ipc\":{\"inum\":4026531839,\"is_host\":true},\"mnt\":{\"inum\":4026531841,\"is_host\":true},\"net\":{\"inum\":4026531840,\"is_host\":true},\"pid\":{\"inum\":4026531836,\"is_host\":true},\"pid_for_children\":{\"inum\":4026531836,\"is_host\":true},\"time\":{\"inum\":4026531834,\"is_host\":true},\"time_for_children\":{\"inum\":4026531834,\"is_host\":true},\"user\":{\"inum\":4026531837,\"is_host\":true},\"uts\":{\"inum\":4026531838,\"is_host\":true}},\"cap_masks\":{\"permitted\":\"0x1ffffffffff\",\"effective\":\"0x1ffffdfffff\",\"inheritable\":\"0x0\"}}}\n",
+      "result": {
+        "op": "capset-drop-effective",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "capset",
+            "ret": 0,
+            "errno": 0
+          },
+          {
+            "name": "unlink",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ],
+        "state": {
+          "ns": {
+            "cgroup": {
+              "inum": 4026531835,
+              "is_host": true
+            },
+            "ipc": {
+              "inum": 4026531839,
+              "is_host": true
+            },
+            "mnt": {
+              "inum": 4026531841,
+              "is_host": true
+            },
+            "net": {
+              "inum": 4026531840,
+              "is_host": true
+            },
+            "pid": {
+              "inum": 4026531836,
+              "is_host": true
+            },
+            "pid_for_children": {
+              "inum": 4026531836,
+              "is_host": true
+            },
+            "time": {
+              "inum": 4026531834,
+              "is_host": true
+            },
+            "time_for_children": {
+              "inum": 4026531834,
+              "is_host": true
+            },
+            "user": {
+              "inum": 4026531837,
+              "is_host": true
+            },
+            "uts": {
+              "inum": 4026531838,
+              "is_host": true
+            }
+          },
+          "cap_masks": {
+            "permitted": "0x1ffffffffff",
+            "effective": "0x1ffffdfffff",
+            "inheritable": "0x0"
+          }
+        }
+      }
+    },
+    {
+      "name": "unlink-uid-1000",
+      "argv": [
+        "/usr/bin/tvw",
+        "unlink",
+        "/tmp/cc-5"
+      ],
+      "pid": 242,
+      "start": "2026-12-21T21:33:46.546578Z",
+      "end": "2026-12-21T21:33:46.594296Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
+      "result": {
+        "op": "unlink",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "unlink",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ]
+      }
+    },
+    {
+      "name": "symlink-no-change",
+      "argv": [
+        "/usr/bin/tvw",
+        "symlink",
+        "/tmp/cc-6",
+        "/tmp/cc-6-link"
+      ],
+      "pid": 247,
+      "start": "2026-12-21T21:33:46.905438Z",
+      "end": "2026-12-21T21:33:47.068631Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"symlink\",\"ret\":0,\"errno\":0,\"calls\":[{\"name\":\"symlinkat\",\"ret\":0,\"errno\":0}]}\n",
+      "result": {
+        "op": "symlink",
+        "ret": 0,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "symlinkat",
+            "ret": 0,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "symlink-drop-net-raw",
+      "argv": [
+        "/usr/bin/tvw",
+        "capset-drop",
+        "CAP_NET_RAW",
+        "symlink",
+        "/tmp/cc-7",
+        "/tmp/cc-7-link"
+      ],
+      "pid": 251,
+      "start": "2026-12-21T21:33:47.371305Z",
+      "end": "2026-12-21T21:33:47.440292Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"capset-drop\",\"ret\":0,\"errno\":0,\"calls\":[{\"name\":\"capset\",\"ret\":0,\"errno\":0},{\"name\":\"symlinkat\",\"ret\":0,\"errno\":0}],\"state\":{\"ns\":{\"cgroup\":{\"inum\":4026531835,\"is_host\":true},\"ipc\":{\"inum\":4026531839,\"is_host\":true},\"mnt\":{\"inum\":4026531841,\"is_host\":true},\"net\":{\"inum\":4026531840,\"is_host\":true},\"pid\":{\"inum\":4026531836,\"is_host\":true},\"pid_for_children\":{\"inum\":4026531836,\"is_host\":true},\"time\":{\"inum\":4026531834,\"is_host\":true},\"time_for_children\":{\"inum\":4026531834,\"is_host\":true},\"user\":{\"inum\":4026531837,\"is_host\":true},\"uts\":{\"inum\":4026531838,\"is_host\":true}},\"cap_masks\":{\"permitted\":\"0x1ffffffdfff\",\"effective\":\"0x1ffffffdfff\",\"inheritable\":\"0x0\"}}}\n",
+      "result": {
+        "op": "capset-drop",
+        "ret": 0,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "capset",
+            "ret": 0,
+            "errno": 0
+          },
+          {
+            "name": "symlinkat",
+            "ret": 0,
+            "errno": 0
+          }
+        ],
+        "state": {
+          "ns": {
+            "cgroup": {
+              "inum": 4026531835,
+              "is_host": true
+            },
+            "ipc": {
+              "inum": 4026531839,
+              "is_host": true
+            },
+            "mnt": {
+              "inum": 4026531841,
+              "is_host": true
+            },
+            "net": {
+              "inum": 4026531840,
+              "is_host": true
+            },
+            "pid": {
+              "inum": 4026531836,
+              "is_host": true
+            },
+            "pid_for_children": {
+              "inum": 4026531836,
+              "is_host": true
+            },
+            "time": {
+              "inum": 4026531834,
+              "is_host": true
+            },
+            "time_for_children": {
+              "inum": 4026531834,
+              "is_host": true
+            },
+            "user": {
+              "inum": 4026531837,
+              "is_host": true
+            },
+            "uts": {
+              "inum": 4026531838,
+              "is_host": true
+            }
+          },
+          "cap_masks": {
+            "permitted": "0x1ffffffdfff",
+            "effective": "0x1ffffffdfff",
+            "inheritable": "0x0"
+          }
+        }
+      }
+    },
+    {
+      "name": "symlink-drop-sys-admin",
+      "argv": [
+        "/usr/bin/tvw",
+        "capset-drop",
+        "CAP_SYS_ADMIN",
+        "symlink",
+        "/tmp/cc-8",
+        "/tmp/cc-8-link"
+      ],
+      "pid": 256,
+      "start": "2026-12-21T21:33:47.753829Z",
+      "end": "2026-12-21T21:33:47.817628Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"capset-drop\",\"ret\":0,\"errno\":0,\"calls\":[{\"name\":\"capset\",\"ret\":0,\"errno\":0},{\"name\":\"symlinkat\",\"ret\":0,\"errno\":0}],\"state\":{\"ns\":{\"cgroup\":{\"inum\":4026531835,\"is_host\":true},\"ipc\":{\"inum\":4026531839,\"is_host\":true},\"mnt\":{\"inum\":4026531841,\"is_host\":true},\"net\":{\"inum\":4026531840,\"is_host\":true},\"pid\":{\"inum\":4026531836,\"is_host\":true},\"pid_for_children\":{\"inum\":4026531836,\"is_host\":true},\"time\":{\"inum\":4026531834,\"is_host\":true},\"time_for_children\":{\"inum\":4026531834,\"is_host\":true},\"user\":{\"inum\":4026531837,\"is_host\":true},\"uts\":{\"inum\":4026531838,\"is_host\":true}},\"cap_masks\":{\"permitted\":\"0x1ffffdfffff\",\"effective\":\"0x1ffffdfffff\",\"inheritable\":\"0x0\"}}}\n",
+      "result": {
+        "op": "capset-drop",
+        "ret": 0,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "capset",
+            "ret": 0,
+            "errno": 0
+          },
+          {
+            "name": "symlinkat",
+            "ret": 0,
+            "errno": 0
+          }
+        ],
+        "state": {
+          "ns": {
+            "cgroup": {
+              "inum": 4026531835,
+              "is_host": true
+            },
+            "ipc": {
+              "inum": 4026531839,
+              "is_host": true
+            },
+            "mnt": {
+              "inum": 4026531841,
+              "is_host": true
+            },
+            "net": {
+              "inum": 4026531840,
+              "is_host": true
+            },
+            "pid": {
+              "inum": 4026531836,
+              "is_host": true
+            },
+            "pid_for_children": {
+              "inum": 4026531836,
+              "is_host": true
+            },
+            "time": {
+              "inum": 4026531834,
+              "is_host": true
+            },
+            "time_for_children": {
+              "inum": 4026531834,
+              "is_host": true
+            },
+            "user": {
+              "inum": 4026531837,
+              "is_host": true
+            },
+            "uts": {
+              "inum": 4026531838,
+              "is_host": true
+            }
+          },
+          "cap_masks": {
+            "permitted": "0x1ffffdfffff",
+            "effective": "0x1ffffdfffff",
+            "inheritable": "0x0"
+          }
+        }
+      }
+    },
+    {
+      "name": "symlink-drop-sys-admin-and-net-raw",
+      "argv": [
+        "/usr/bin/tvw",
+        "capset-drop",
+        "CAP_SYS_ADMIN|CAP_NET_RAW",
+        "symlink",
+        "/tmp/cc-9",
+        "/tmp/cc-9-link"
+      ],
+      "pid": 261,
+      "start": "2026-12-21T21:33:48.125197Z",
+      "end": "2026-12-21T21:33:48.185328Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"capset-drop\",\"ret\":0,\"errno\":0,\"calls\":[{\"name\":\"capset\",\"ret\":0,\"errno\":0},{\"name\":\"symlinkat\",\"ret\":0,\"errno\":0}],\"state\":{\"ns\":{\"cgroup\":{\"inum\":4026531835,\"is_host\":true},\"ipc\":{\"inum\":4026531839,\"is_host\":true},\"mnt\":{\"inum\":4026531841,\"is_host\":true},\"net\":{\"inum\":4026531840,\"is_host\":true},\"pid\":{\"inum\":4026531836,\"is_host\":true},\"pid_for_children\":{\"inum\":4026531836,\"is_host\":true},\"time\":{\"inum\":4026531834,\"is_host\":true},\"time_for_children\":{\"inum\":4026531834,\"is_host\":true},\"user\":{\"inum\":4026531837,\"is_host\":true},\"uts\":{\"inum\":4026531838,\"is_host\":true}},\"cap_masks\":{\"permitted\":\"0x1ffffdfdfff\",\"effective\":\"0x1ffffdfdfff\",\"inheritable\":\"0x0\"}}}\n",
+      "result": {
+        "op": "capset-drop",
+        "ret": 0,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "capset",
+            "ret": 0,
+            "errno": 0
+          },
+          {
+            "name": "symlinkat",
+            "ret": 0,
+            "errno": 0
+          }
+        ],
+        "state": {
+          "ns": {
+            "cgroup": {
+              "inum": 4026531835,
+              "is_host": true
+            },
+            "ipc": {
+              "inum": 4026531839,
+              "is_host": true
+            },
+            "mnt": {
+              "inum": 4026531841,
+              "is_host": true
+            },
+            "net": {
+              "inum": 4026531840,
+              "is_host": true
+            },
+            "pid": {
+              "inum": 4026531836,
+              "is_host": true
+            },
+            "pid_for_children": {
+              "inum": 4026531836,
+              "is_host": true
+            },
+            "time": {
+              "inum": 4026531834,
+              "is_host": true
+            },
+            "time_for_children": {
+              "inum": 4026531834,
+              "is_host": true
+            },
+            "user": {
+              "inum": 4026531837,
+              "is_host": true
+            },
+            "uts": {
+              "inum": 4026531838,
+              "is_host": true
+            }
+          },
+          "cap_masks": {
+            "permitted": "0x1ffffdfdfff",
+            "effective": "0x1ffffdfdfff",
+            "inheritable": "0x0"
+          }
+        }
+      }
+    },
+    {
+      "name": "dup-no-change",
+      "argv": [
+        "/usr/bin/tvw",
+        "dup",
+        "1"
+      ],
+      "pid": 266,
+      "start": "2026-12-21T21:33:48.491Z",
+      "end": "2026-12-21T21:33:48.596053Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"dup\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"dup\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "dup",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "dup",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "dup-drop-all",
+      "argv": [
+        "/usr/bin/tvw",
+        "capset-drop",
+        "all",
+        "dup",
+        "1"
+      ],
+      "pid": 271,
+      "start": "2026-12-21T21:33:48.899845Z",
+      "end": "2026-12-21T21:33:49.065045Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"capset-drop\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"capset\",\"ret\":0,\"errno\":0},{\"name\":\"dup\",\"ret\":3,\"errno\":0}],\"state\":{\"ns\":{\"cgroup\":{\"inum\":4026531835,\"is_host\":false},\"ipc\":{\"inum\":4026531839,\"is_host\":false},\"mnt\":{\"inum\":4026531841,\"is_host\":false},\"net\":{\"inum\":4026531840,\"is_host\":false},\"pid\":{\"inum\":4026531836,\"is_host\":false},\"pid_for_children\":{\"inum\":4026531836,\"is_host\":false},\"time\":{\"inum\":4026531834,\"is_host\":false},\"time_for_children\":{\"inum\":4026531834,\"is_host\":false},\"user\":{\"inum\":4026531837,\"is_host\":false},\"uts\":{\"inum\":4026531838,\"is_host\":false}},\"cap_masks\":{\"permitted\":\"0x0\",\"effective\":\"0x0\",\"inheritable\":\"0x0\"}}}\n",
+      "result": {
+        "op": "capset-drop",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "capset",
+            "ret": 0,
+            "errno": 0
+          },
+          {
+            "name": "dup",
+            "ret": 3,
+            "errno": 0
+          }
+        ],
+        "state": {
+          "ns": {
+            "cgroup": {
+              "inum": 4026531835,
+              "is_host": false
+            },
+            "ipc": {
+              "inum": 4026531839,
+              "is_host": false
+            },
+            "mnt": {
+              "inum": 4026531841,
+              "is_host": false
+            },
+            "net": {
+              "inum": 4026531840,
+              "is_host": false
+            },
+            "pid": {
+              "inum": 4026531836,
+              "is_host": false
+            },
+            "pid_for_children": {
+              "inum": 4026531836,
+              "is_host": false
+            },
+            "time": {
+              "inum": 4026531834,
+              "is_host": false
+            },
+            "time_for_children": {
+              "inum": 4026531834,
+              "is_host": false
+            },
+            "user": {
+              "inum": 4026531837,
+              "is_host": false
+            },
+            "uts": {
+              "inum": 4026531838,
+              "is_host": false
+            }
+          },
+          "cap_masks": {
+            "permitted": "0x0",
+            "effective": "0x0",
+            "inheritable": "0x0"
+          }
+        }
+      }
+    },
+    {
+      "name": "dup-drop-sys-admin",
+      "argv": [
+        "/usr/bin/tvw",
+        "capset-drop",
+        "CAP_SYS_ADMIN",
+        "dup",
+        "1"
+      ],
+      "pid": 277,
+      "start": "2026-12-21T21:33:49.370635Z",
+      "end": "2026-12-21T21:33:49.424489Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"capset-drop\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"capset\",\"ret\":0,\"errno\":0},{\"name\":\"dup\",\"ret\":3,\"errno\":0}],\"state\":{\"ns\":{\"cgroup\":{\"inum\":4026531835,\"is_host\":true},\"ipc\":{\"inum\":4026531839,\"is_host\":true},\"mnt\":{\"inum\":4026531841,\"is_host\":true},\"net\":{\"inum\":4026531840,\"is_host\":true},\"pid\":{\"inum\":4026531836,\"is_host\":true},\"pid_for_children\":{\"inum\":4026531836,\"is_host\":true},\"time\":{\"inum\":4026531834,\"is_host\":true},\"time_for_children\":{\"inum\":4026531834,\"is_host\":true},\"user\":{\"inum\":4026531837,\"is_host\":true},\"uts\":{\"inum\":4026531838,\"is_host\":true}},\"cap_masks\":{\"permitted\":\"0x1ffffdfffff\",\"effective\":\"0x1ffffdfffff\",\"inheritable\":\"0x0\"}}}\n",
+      "result": {
+        "op": "capset-drop",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "capset",
+            "ret": 0,
+            "errno": 0
+          },
+          {
+            "name": "dup",
+            "ret": 3,
+            "errno": 0
+          }
+        ],
+        "state": {
+          "ns": {
+            "cgroup": {
+              "inum": 4026531835,
+              "is_host": true
+            },
+            "ipc": {
+              "inum": 4026531839,
+              "is_host": true
+            },
+            "mnt": {
+              "inum": 4026531841,
+              "is_host": true
+            },
+            "net": {
+              "inum": 4026531840,
+              "is_host": true
+            },
+            "pid": {
+              "inum": 4026531836,
+              "is_host": true
+            },
+            "pid_for_children": {
+              "inum": 4026531836,
+              "is_host": true
+            },
+            "time": {
+              "inum": 4026531834,
+              "is_host": true
+            },
+            "time_for_children": {
+              "inum": 4026531834,
+              "is_host": true
+            },
+            "user": {
+              "inum": 4026531837,
+              "is_host": true
+            },
+            "uts": {
+              "inum": 4026531838,
+              "is_host": true
+            }
+          },
+          "cap_masks": {
+            "permitted": "0x1ffffdfffff",
+            "effective": "0x1ffffdfffff",
+            "inheritable": "0x0"
+          }
+        }
+      }
+    },
+    {
+      "name": "link-drop-sys-admin",
+      "argv": [
+        "/usr/bin/tvw",
+        "capset-drop",
+        "CAP_SYS_ADMIN",
+        "link",
+        "/tmp/cc-10",
+        "/tmp/cc-10-link"
+      ],
+      "pid": 282,
+      "start": "2026-12-21T21:33:49.727817Z",
+      "end": "2026-12-21T21:33:49.776981Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"capset-drop\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"capset\",\"ret\":0,\"errno\":0},{\"name\":\"linkat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}],\"state\":{\"ns\":{\"cgroup\":{\"inum\":4026531835,\"is_host\":true},\"ipc\":{\"inum\":4026531839,\"is_host\":true},\"mnt\":{\"inum\":4026531841,\"is_host\":true},\"net\":{\"inum\":4026531840,\"is_host\":true},\"pid\":{\"inum\":4026531836,\"is_host\":true},\"pid_for_children\":{\"inum\":4026531836,\"is_host\":true},\"time\":{\"inum\":4026531834,\"is_host\":true},\"time_for_children\":{\"inum\":4026531834,\"is_host\":true},\"user\":{\"inum\":4026531837,\"is_host\":true},\"uts\":{\"inum\":4026531838,\"is_host\":true}},\"cap_masks\":{\"permitted\":\"0x1ffffdfffff\",\"effective\":\"0x1ffffdfffff\",\"inheritable\":\"0x0\"}}}\n",
+      "result": {
+        "op": "capset-drop",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "capset",
+            "ret": 0,
+            "errno": 0
+          },
+          {
+            "name": "linkat",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ],
+        "state": {
+          "ns": {
+            "cgroup": {
+              "inum": 4026531835,
+              "is_host": true
+            },
+            "ipc": {
+              "inum": 4026531839,
+              "is_host": true
+            },
+            "mnt": {
+              "inum": 4026531841,
+              "is_host": true
+            },
+            "net": {
+              "inum": 4026531840,
+              "is_host": true
+            },
+            "pid": {
+              "inum": 4026531836,
+              "is_host": true
+            },
+            "pid_for_children": {
+              "inum": 4026531836,
+              "is_host": true
+            },
+            "time": {
+              "inum": 4026531834,
+              "is_host": true
+            },
+            "time_for_children": {
+              "inum": 4026531834,
+              "is_host": true
+            },
+            "user": {
+              "inum": 4026531837,
+              "is_host": true
+            },
+            "uts": {
+              "inum": 4026531838,
+              "is_host": true
+            }
+          },
+          "cap_masks": {
+            "permitted": "0x1ffffdfffff",
+            "effective": "0x1ffffdfffff",
+            "inheritable": "0x0"
+          }
+        }
+      }
+    },
+    {
+      "name": "link-drop-sys-admin-effective-only",
+      "argv": [
+        "/usr/bin/tvw",
+        "capset-drop-effective",
+        "CAP_SYS_ADMIN",
+        "link",
+        "/tmp/cc-11",
+        "/tmp/cc-11-link"
+      ],
+      "pid": 288,
+      "start": "2026-12-21T21:33:50.079024Z",
+      "end": "2026-12-21T21:33:50.124509Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"capset-drop-effective\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"capset\",\"ret\":0,\"errno\":0},{\"name\":\"linkat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}],\"state\":{\"ns\":{\"cgroup\":{\"inum\":4026531835,\"is_host\":true},\"ipc\":{\"inum\":4026531839,\"is_host\":true},\"mnt\":{\"inum\":4026531841,\"is_host\":true},\"net\":{\"inum\":4026531840,\"is_host\":true},\"pid\":{\"inum\":4026531836,\"is_host\":true},\"pid_for_children\":{\"inum\":4026531836,\"is_host\":true},\"time\":{\"inum\":4026531834,\"is_host\":true},\"time_for_children\":{\"inum\":4026531834,\"is_host\":true},\"user\":{\"inum\":4026531837,\"is_host\":true},\"uts\":{\"inum\":4026531838,\"is_host\":true}},\"cap_masks\":{\"permitted\":\"0x1ffffffffff\",\"effective\":\"0x1ffffdfffff\",\"inheritable\":\"0x0\"}}}\n",
+      "result": {
+        "op": "capset-drop-effective",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "capset",
+            "ret": 0,
+            "errno": 0
+          },
+          {
+            "name": "linkat",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ],
+        "state": {
+          "ns": {
+            "cgroup": {
+              "inum": 4026531835,
+              "is_host": true
+            },
+            "ipc": {
+              "inum": 4026531839,
+              "is_host": true
+            },
+            "mnt": {
+              "inum": 4026531841,
+              "is_host": true
+            },
+            "net": {
+              "inum": 4026531840,
+              "is_host": true
+            },
+            "pid": {
+              "inum": 4026531836,
+              "is_host": true
+            },
+            "pid_for_children": {
+              "inum": 4026531836,
+              "is_host": true
+            },
+            "time": {
+              "inum": 4026531834,
+              "is_host": true
+            },
+            "time_for_children": {
+              "inum": 4026531834,
+              "is_host": true
+            },
+            "user": {
+              "inum": 4026531837,
+              "is_host": true
+            },
+            "uts": {
+              "inum": 4026531838,
+              "is_host": true
+            }
+          },
+          "cap_masks": {
+            "permitted": "0x1ffffffffff",
+            "effective": "0x1ffffdfffff",
+            "inheritable": "0x0"
+          }
+        }
+      }
+    },
+    {
+      "name": "link-drop-net-raw",
+      "argv": [
+        "/usr/bin/tvw",
+        "capset-drop",
+        "CAP_NET_RAW",
+        "link",
+        "/tmp/cc-12",
+        "/tmp/cc-12-link"
+      ],
+      "pid": 294,
+      "start": "2026-12-21T21:33:50.434397Z",
+      "end": "2026-12-21T21:33:50.478249Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"capset-drop\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"capset\",\"ret\":0,\"errno\":0},{\"name\":\"linkat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}],\"state\":{\"ns\":{\"cgroup\":{\"inum\":4026531835,\"is_host\":true},\"ipc\":{\"inum\":4026531839,\"is_host\":true},\"mnt\":{\"inum\":4026531841,\"is_host\":true},\"net\":{\"inum\":4026531840,\"is_host\":true},\"pid\":{\"inum\":4026531836,\"is_host\":true},\"pid_for_children\":{\"inum\":4026531836,\"is_host\":true},\"time\":{\"inum\":4026531834,\"is_host\":true},\"time_for_children\":{\"inum\":4026531834,\"is_host\":true},\"user\":{\"inum\":4026531837,\"is_host\":true},\"uts\":{\"inum\":4026531838,\"is_host\":true}},\"cap_masks\":{\"permitted\":\"0x1ffffffdfff\",\"effective\":\"0x1ffffffdfff\",\"inheritable\":\"0x0\"}}}\n",
+      "result": {
+        "op": "capset-drop",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "capset",
+            "ret": 0,
+            "errno": 0
+          },
+          {
+            "name": "linkat",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ],
+        "state": {
+          "ns": {
+            "cgroup": {
+              "inum": 4026531835,
+              "is_host": true
+            },
+            "ipc": {
+              "inum": 4026531839,
+              "is_host": true
+            },
+            "mnt": {
+              "inum": 4026531841,
+              "is_host": true
+            },
+            "net": {
+              "inum": 4026531840,
+              "is_host": true
+            },
+            "pid": {
+              "inum": 4026531836,
+              "is_host": true
+            },
+            "pid_for_children": {
+              "inum": 4026531836,
+              "is_host": true
+            },
+            "time": {
+              "inum": 4026531834,
+              "is_host": true
+            },
+            "time_for_children": {
+              "inum": 4026531834,
+              "is_host": true
+            },
+            "user": {
+              "inum": 4026531837,
+              "is_host": true
+            },
+            "uts": {
+              "inum": 4026531838,
+              "is_host": true
+            }
+          },
+          "cap_masks": {
+            "permitted": "0x1ffffffdfff",
+            "effective": "0x1ffffffdfff",
+            "inheritable": "0x0"
+          }
+        }
+      }
+    }
+  ]
+}

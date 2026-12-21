@@ -1,0 +1,35 @@
+# policy-mode monitor: Sigkill and Override are recorded but not enforced.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-monitor
+spec:
+  options:
+    - name: policy-mode
+      value: monitor
+  kprobes:
+    - call: security_file_open
+      syscall: false
+      args:
+        - index: 0
+          type: file
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: Prefix
+              values: [/tmp/mon-kill]
+          matchActions:
+            - action: Sigkill
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: Prefix
+              values: [/tmp/mon-deny]
+          matchActions:
+            - action: Override
+              argError: -1

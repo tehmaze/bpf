@@ -1,0 +1,14 @@
+name: syscall-abi-explicit
+description: >
+  A list with ABIs: dup of x64 and dup2 of i386 post.
+steps:
+  - name: dup
+    args: ["dup", "1"]
+  - name: dup-i386
+    args: ["dup-i386", "1"]
+  - name: dup2
+    args: ["dup2", "1", "9"]
+  - name: dup2-i386
+    args: ["dup2-i386", "1", "9"]
+  - name: unlink
+    args: ["unlink", "/tmp/abi-x"]

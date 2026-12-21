@@ -1,0 +1,12 @@
+name: no-selectors-posts-all
+description: Every unlink is posted, from every helper copy, failing or not.
+steps:
+  - name: unlink-first-binary
+    args: [unlink, /tmp/nosel-a]
+  - name: unlink-second-binary
+    bin: /opt/tvm/other/tvw
+    args: [unlink, /tmp/nosel-b]
+  - name: unlink-empty-name
+    args: [unlink, ""]
+  - name: no-unlink
+    args: [noop]

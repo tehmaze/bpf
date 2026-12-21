@@ -1,0 +1,50 @@
+# Two hooks with socket filters under kprobe multi, which numbers the filter
+# maps of each hook from zero in maps the hooks share.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-sock
+spec:
+  kprobes:
+    - call: tcp_connect
+      syscall: false
+      message: connect
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: DPort
+              values: ["8080"]
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: DAddr
+              values: ["127.0.0.1/32"]
+    - call: tcp_close
+      syscall: false
+      message: close
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: DPort
+              values: ["9090"]
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: DAddr
+              values: ["127.0.0.2/32"]

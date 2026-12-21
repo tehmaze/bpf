@@ -1,0 +1,16 @@
+# matchBinaries Postfix on its own.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-matchbinaries-postfix
+spec:
+  kprobes:
+    - call: sys_unlink
+      syscall: true
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchBinaries:
+            - operator: Postfix
+              values: [/tvw]

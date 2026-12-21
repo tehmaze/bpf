@@ -1,0 +1,145 @@
+{
+  "scenario": "openat_write",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text",
+      "--parents-map-enabled"
+    ],
+    "pid": 212,
+    "started": "2026-12-21T21:48:44.224901Z",
+    "ready": "2026-12-21T21:50:14.241777Z",
+    "start_seconds": 90.016865,
+    "stopped": "2026-12-21T21:50:17.497727Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "openat-create-wronly",
+      "argv": [
+        "/usr/bin/tvw",
+        "openat",
+        "cwd",
+        "/etc/passwd",
+        "wronly|creat"
+      ],
+      "pid": 223,
+      "start": "2026-12-21T21:50:14.750295Z",
+      "end": "2026-12-21T21:50:14.865614Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"openat\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"openat\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "openat",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "openat",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "openat-rdonly",
+      "argv": [
+        "/usr/bin/tvw",
+        "openat",
+        "cwd",
+        "/etc/passwd",
+        "rdonly"
+      ],
+      "pid": 227,
+      "start": "2026-12-21T21:50:15.169052Z",
+      "end": "2026-12-21T21:50:15.190027Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"openat\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"openat\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "openat",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "openat",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "openat-wronly-missing",
+      "argv": [
+        "/usr/bin/tvw",
+        "openat",
+        "cwd",
+        "/etc/missing",
+        "wronly"
+      ],
+      "pid": 231,
+      "start": "2026-12-21T21:50:15.49168Z",
+      "end": "2026-12-21T21:50:15.524533Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"openat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"openat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
+      "result": {
+        "op": "openat",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "openat",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ]
+      }
+    },
+    {
+      "name": "openat-wronly-again",
+      "argv": [
+        "/usr/bin/tvw",
+        "openat",
+        "cwd",
+        "/etc/passwd",
+        "wronly"
+      ],
+      "pid": 235,
+      "start": "2026-12-21T21:50:15.826939Z",
+      "end": "2026-12-21T21:50:15.855073Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"openat\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"openat\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "openat",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "openat",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    }
+  ]
+}

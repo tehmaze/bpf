@@ -1,0 +1,16 @@
+name: sock-mapped-addr
+description: >
+  tcp connects over the loopback, which has no listener (ECONNREFUSED; the
+  hook runs before that): to 127.0.0.1 on an IPv4 socket, to ::ffff:127.0.0.1
+  on an IPv6 socket, and to ::1.
+# Several hooks on one function need the single-kprobe interface.
+agent_args: [--disable-kprobe-multi]
+steps:
+  - name: connect-v4
+    args: [connect, tcp, "127.0.0.1:8080"]
+  - name: connect-mapped
+    args: [connect, tcp, "[::ffff:127.0.0.1]:8080"]
+  - name: connect-mapped-other
+    args: [connect, tcp, "[::ffff:127.0.0.2]:9090"]
+  - name: connect-v6
+    args: [connect, tcp, "[::1]:8080"]

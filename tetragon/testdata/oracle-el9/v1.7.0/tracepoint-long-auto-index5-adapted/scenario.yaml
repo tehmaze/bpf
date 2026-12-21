@@ -1,0 +1,11 @@
+name: tracepoint-long-auto-index5-adapted
+description: >
+  An argument of a tracepoint without a type is typed by the sensor from the
+  field: the id of raw_syscalls/sys_enter is a long. dup and dup2 post, unlink does not.
+steps:
+  - name: dup
+    args: ["dup", "1"]
+  - name: dup2
+    args: ["dup2", "1", "9"]
+  - name: unlink
+    args: ["unlink", "/tmp/abi-x"]

@@ -1,0 +1,159 @@
+{
+  "scenario": "filename_monitoring-adapted",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text",
+      "--parents-map-enabled"
+    ],
+    "pid": 210,
+    "started": "2026-12-21T20:45:35.288814Z",
+    "ready": "2026-12-21T20:46:21.604336Z",
+    "start_seconds": 46.315511,
+    "stopped": "2026-12-21T20:46:25.092768Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "write-etc-passwd",
+      "argv": [
+        "/usr/bin/tvw",
+        "write",
+        "/etc/passwd",
+        "root"
+      ],
+      "pid": 220,
+      "start": "2026-12-21T20:46:22.111141Z",
+      "end": "2026-12-21T20:46:22.274752Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"write\",\"ret\":4,\"errno\":0,\"calls\":[{\"name\":\"openat\",\"ret\":3,\"errno\":0},{\"name\":\"write\",\"ret\":4,\"errno\":0}]}\n",
+      "result": {
+        "op": "write",
+        "ret": 4,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "openat",
+            "ret": 3,
+            "errno": 0
+          },
+          {
+            "name": "write",
+            "ret": 4,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "read-etc-passwd",
+      "argv": [
+        "/usr/bin/tvw",
+        "read",
+        "/etc/passwd",
+        "16"
+      ],
+      "pid": 225,
+      "start": "2026-12-21T20:46:22.584997Z",
+      "end": "2026-12-21T20:46:22.634973Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"read\",\"ret\":4,\"errno\":0,\"calls\":[{\"name\":\"openat\",\"ret\":3,\"errno\":0},{\"name\":\"read\",\"ret\":4,\"errno\":0}]}\n",
+      "result": {
+        "op": "read",
+        "ret": 4,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "openat",
+            "ret": 3,
+            "errno": 0
+          },
+          {
+            "name": "read",
+            "ret": 4,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "write-outside-etc",
+      "argv": [
+        "/usr/bin/tvw",
+        "write",
+        "/tmp/not-etc",
+        "x"
+      ],
+      "pid": 229,
+      "start": "2026-12-21T20:46:22.937624Z",
+      "end": "2026-12-21T20:46:22.95996Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"write\",\"ret\":1,\"errno\":0,\"calls\":[{\"name\":\"openat\",\"ret\":3,\"errno\":0},{\"name\":\"write\",\"ret\":1,\"errno\":0}]}\n",
+      "result": {
+        "op": "write",
+        "ret": 1,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "openat",
+            "ret": 3,
+            "errno": 0
+          },
+          {
+            "name": "write",
+            "ret": 1,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "read-etc-passwd-other-binary",
+      "argv": [
+        "/opt/tvm/other/tvw",
+        "read",
+        "/etc/passwd",
+        "16"
+      ],
+      "pid": 233,
+      "start": "2026-12-21T20:46:23.263428Z",
+      "end": "2026-12-21T20:46:23.378677Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"read\",\"ret\":4,\"errno\":0,\"calls\":[{\"name\":\"openat\",\"ret\":3,\"errno\":0},{\"name\":\"read\",\"ret\":4,\"errno\":0}]}\n",
+      "result": {
+        "op": "read",
+        "ret": 4,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "openat",
+            "ret": 3,
+            "errno": 0
+          },
+          {
+            "name": "read",
+            "ret": 4,
+            "errno": 0
+          }
+        ]
+      }
+    }
+  ]
+}

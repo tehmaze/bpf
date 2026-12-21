@@ -13,10 +13,12 @@ import (
 	"github.com/tehmaze/bpf/internal/tetragon/scenario"
 )
 
-// oracleDirs are the corpora: the amd64 reference set and the arm64 one.
+// oracleDirs are the corpora: the amd64 reference set, the arm64 one and the
+// one of an EL9 kernel.
 var oracleDirs = []string{
 	"../../../tetragon/testdata/oracle",
 	"../../../tetragon/testdata/oracle-arm64",
+	"../../../tetragon/testdata/oracle-el9",
 }
 
 // oracleCases lists the case directories <release>/<case> of one corpus.

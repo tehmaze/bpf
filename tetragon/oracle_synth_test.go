@@ -141,6 +141,11 @@ type synthStep struct {
 
 	// note is the helper's own note of its report.
 	note string
+
+	// el9 says that the guest runs the EL9 kernel, which has transparent
+	// hugepages and one more common tracepoint field; the 6.12 test kernel
+	// has neither.
+	el9 bool
 }
 
 // syscall ids of x86_64.
@@ -677,9 +682,14 @@ func (b *phaseBuilder) doUnshare(a []string) {
 	b.run(a[1], a[2:])
 }
 
+// hugepageSize is the file the Go runtime reads the hugepage size from.
+const hugepageSize = "/sys/kernel/mm/transparent_hugepage/hpage_pmd_size"
+
 // runtimeNoise adds the calls every Go helper makes at startup: the hugepage
 // size probe (a path the agent cannot read) and the cgroup-aware GOMAXPROCS
 // reads.
+//
+// The probed file exists only on a kernel with transparent hugepages.
 func (b *phaseBuilder) runtimeNoise() {
 	pid := b.st.pid
 
@@ -714,7 +724,12 @@ func (b *phaseBuilder) runtimeNoise() {
 		b.add(c)
 	}
 
-	noisy("", -2, 2, true)
+	if b.st.el9 {
+		noisy(hugepageSize, 3, 0, true)
+	} else {
+		noisy(hugepageSize, -2, 2, true)
+	}
+
 	noisy("/proc/self/cgroup", 3, 0, false)
 	noisy("/proc/self/mountinfo", 3, 0, false)
 	noisy("/sys/fs/cgroup/cpu.max", -2, 2, false)
@@ -763,6 +778,9 @@ func loadSynthSteps(dir string, set *EventSet) ([]*synthStep, error) {
 		}
 
 		st := &synthStep{name: so.Name, pid: uint32(so.PID), bin: so.Argv[0], uid: spec.UID, signal: so.Signal} //nolint:gosec // pid.
+
+		st.el9 = strings.Contains(dir, "oracle-el9")
+
 		steps = append(steps, st)
 
 		ids := execs[st.pid]
@@ -773,9 +791,28 @@ func loadSynthSteps(dir string, set *EventSet) ([]*synthStep, error) {
 		}
 
 		st.build(set, ids, so)
+
+		if st.el9 {
+			st.addEL9Index()
+		}
 	}
 
 	return steps, nil
+}
+
+// addEL9Index adds the system call number of raw_syscalls/sys_enter at its
+// index on EL9, 5. It stays at index 4 too, where the evaluator takes it from:
+// silentKnown has the cases that use that index.
+func (st *synthStep) addEL9Index() {
+	for _, ph := range st.phases {
+		for _, c := range ph.calls {
+			for _, e := range c.evs {
+				if e.tp {
+					e.args[5] = e.args[4]
+				}
+			}
+		}
+	}
 }
 
 // execIDs maps a pid to the exec IDs of its process_exec events, in order.
@@ -1142,7 +1179,10 @@ func canonValue(v Value) string {
 		s := v.Sock
 		return fmt.Sprintf("k%s>%s:%d/%s", s.Saddr, s.Daddr, s.Dport, s.State)
 	default:
-		return "o" + string(bytes.TrimSpace(v.Raw))
+		// v1.7.0 has the shorter message for an argument that cannot be read.
+		raw := bytes.ReplaceAll(v.Raw, []byte(`"Bad address"`), []byte(`"Bad address for basic type"`))
+
+		return "o" + string(bytes.TrimSpace(raw))
 	}
 }
 

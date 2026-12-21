@@ -1,0 +1,11 @@
+name: write
+description: >
+  Every helper prints its report on fd 1, which is what the policy selects. The file write goes to another fd.
+steps:
+  - name: noop
+    args: ["noop"]
+  - name: write-file
+    args: ["write", "/tmp/w", "hello"]
+  - name: noop-other-binary
+    bin: /opt/tvm/other/tvw
+    args: ["noop"]

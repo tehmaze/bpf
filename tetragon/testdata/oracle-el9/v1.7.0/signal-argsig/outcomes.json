@@ -1,0 +1,102 @@
+{
+  "scenario": "signal-argsig",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text",
+      "--parents-map-enabled",
+      "--disable-kprobe-multi"
+    ],
+    "pid": 210,
+    "started": "2026-12-21T21:59:19.19218Z",
+    "ready": "2026-12-21T21:59:45.104562Z",
+    "start_seconds": 25.912376,
+    "stopped": "2026-12-21T21:59:48.007658Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "open-sigterm",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/sg-term-1",
+        "rdonly|creat"
+      ],
+      "pid": 222,
+      "start": "2026-12-21T21:59:45.608067Z",
+      "end": "2026-12-21T21:59:45.695949Z",
+      "exit_code": -1,
+      "signal": "SIGTERM"
+    },
+    {
+      "name": "open-sigusr1",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/sg-usr1-1",
+        "rdonly|creat"
+      ],
+      "pid": 227,
+      "start": "2026-12-21T21:59:45.999687Z",
+      "end": "2026-12-21T21:59:46.039842Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"open\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "open",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "open",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "open-other-binary",
+      "argv": [
+        "/opt/tvm/other/tvw",
+        "open",
+        "/tmp/sg-term-2",
+        "rdonly|creat"
+      ],
+      "pid": 231,
+      "start": "2026-12-21T21:59:46.343291Z",
+      "end": "2026-12-21T21:59:46.438482Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"open\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "open",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "open",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    }
+  ]
+}

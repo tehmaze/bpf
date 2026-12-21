@@ -1,0 +1,10 @@
+name: matchpids
+description: NotIn pid 1 posts every step of the first copy, In pid 1 posts none.
+# Several hooks on one function need the single-kprobe interface.
+agent_args: [--disable-kprobe-multi]
+steps:
+  - name: unlink-first-binary
+    args: [unlink, /tmp/pid-a]
+  - name: unlink-second-binary
+    bin: /opt/tvm/other/tvw
+    args: [unlink, /tmp/pid-b]

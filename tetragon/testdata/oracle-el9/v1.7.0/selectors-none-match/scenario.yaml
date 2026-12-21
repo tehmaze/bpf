@@ -1,0 +1,13 @@
+name: selectors-none-match
+description: >
+  With selectors present, a call that passes none of them posts nothing; only
+  the third helper copy is posted.
+steps:
+  - name: unlink-first-binary
+    args: [unlink, /tmp/none-a]
+  - name: unlink-second-binary
+    bin: /opt/tvm/other/tvw
+    args: [unlink, /tmp/none-b]
+  - name: unlink-third-binary
+    bin: /usr/local/sbin/tvw-third
+    args: [unlink, /tmp/none-c]

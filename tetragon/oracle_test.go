@@ -13,13 +13,22 @@ import (
 // The oracle corpus under testdata/oracle holds what the real Tetragon agent
 // exported for a policy and a scripted workload (see its README); the one
 // under testdata/oracle-arm64 holds the same for an arm64 guest, where the
-// syscall hooks report __arm64_sys_* symbols. Every event
+// syscall hooks report __arm64_sys_* symbols, and the one under
+// testdata/oracle-el9 for the kernel of an EL9 distribution. Every event
 // the agent posted must have a hook whose verdict posts it with the same
 // action, and every policy the agent refused must be refused here too.
 
 // oracleKnown lists cases where the evaluator is known to differ from the
 // agent, with why. They are checked to still differ, so a fix shows up.
-var oracleKnown = map[string]string{}
+var oracleKnown = map[string]string{
+	"el9/v1.7.0/syscall-i386-greater": el9SyscallIndex,
+	"el9/v1.7.0/tracepoint-long-auto": el9SyscallIndex,
+}
+
+// el9SyscallIndex is why the raw_syscalls cases differ on EL9: they give the
+// system call number by its position in the record, which the evaluator takes
+// from the mainline format.
+const el9SyscallIndex = "EL9 has the field common_preempt_lazy_count in front of the fields of a tracepoint, so index 4 of raw_syscalls/sys_enter is that field and the system call number is index 5"
 
 // agentArg reports whether the case's scenario passed flag to the agent.
 func agentArg(t *testing.T, dir, flag string) bool {
@@ -58,15 +67,28 @@ func TestOracleCorpus(t *testing.T) {
 		t.Fatal("no arm64 oracle cases")
 	}
 
+	el9, err := filepath.Glob("testdata/oracle-el9/v*/*/policy.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(el9) == 0 {
+		t.Fatal("no EL9 oracle cases")
+	}
+
 	cases = append(cases, arm...)
+	cases = append(cases, el9...)
 
 	for _, pf := range cases {
 		dir := filepath.Dir(pf)
 		rel := Release(filepath.Base(filepath.Dir(dir)))
 		name := string(rel) + "/" + filepath.Base(dir)
 
-		if strings.Contains(pf, "oracle-arm64") {
+		switch {
+		case strings.Contains(pf, "oracle-arm64"):
 			name = "arm64/" + name
+		case strings.Contains(pf, "oracle-el9"):
+			name = "el9/" + name
 		}
 
 		t.Run(name, func(t *testing.T) {

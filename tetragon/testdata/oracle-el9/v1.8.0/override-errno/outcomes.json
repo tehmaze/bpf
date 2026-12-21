@@ -1,0 +1,172 @@
+{
+  "scenario": "override-errno",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text",
+      "--parents-map-enabled",
+      "--disable-kprobe-multi"
+    ],
+    "pid": 209,
+    "started": "2026-12-21T22:39:25.201932Z",
+    "ready": "2026-12-21T22:41:48.364473Z",
+    "start_seconds": 143.16254,
+    "stopped": "2026-12-21T22:41:53.176978Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "open-eperm",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/ov-eperm-1",
+        "rdonly|creat"
+      ],
+      "pid": 220,
+      "start": "2026-12-21T22:41:48.89343Z",
+      "end": "2026-12-21T22:41:49.48276Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":-1,\"errno\":1,\"errname\":\"EPERM\",\"calls\":[{\"name\":\"open\",\"ret\":-1,\"errno\":1,\"errname\":\"EPERM\"}]}\n",
+      "result": {
+        "op": "open",
+        "ret": -1,
+        "errno": 1,
+        "errname": "EPERM",
+        "calls": [
+          {
+            "name": "open",
+            "ret": -1,
+            "errno": 1,
+            "errname": "EPERM"
+          }
+        ]
+      }
+    },
+    {
+      "name": "open-eacces",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/ov-eacces-1",
+        "rdonly|creat"
+      ],
+      "pid": 225,
+      "start": "2026-12-21T22:41:49.800875Z",
+      "end": "2026-12-21T22:41:49.884531Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":-1,\"errno\":13,\"errname\":\"EACCES\",\"calls\":[{\"name\":\"open\",\"ret\":-1,\"errno\":13,\"errname\":\"EACCES\"}]}\n",
+      "result": {
+        "op": "open",
+        "ret": -1,
+        "errno": 13,
+        "errname": "EACCES",
+        "calls": [
+          {
+            "name": "open",
+            "ret": -1,
+            "errno": 13,
+            "errname": "EACCES"
+          }
+        ]
+      }
+    },
+    {
+      "name": "open-enospc",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/ov-enospc-1",
+        "rdonly|creat"
+      ],
+      "pid": 229,
+      "start": "2026-12-21T22:41:50.189114Z",
+      "end": "2026-12-21T22:41:50.265799Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":-1,\"errno\":28,\"errname\":\"ENOSPC\",\"calls\":[{\"name\":\"open\",\"ret\":-1,\"errno\":28,\"errname\":\"ENOSPC\"}]}\n",
+      "result": {
+        "op": "open",
+        "ret": -1,
+        "errno": 28,
+        "errname": "ENOSPC",
+        "calls": [
+          {
+            "name": "open",
+            "ret": -1,
+            "errno": 28,
+            "errname": "ENOSPC"
+          }
+        ]
+      }
+    },
+    {
+      "name": "open-other-binary",
+      "argv": [
+        "/opt/tvm/other/tvw",
+        "open",
+        "/tmp/ov-eperm-2",
+        "rdonly|creat"
+      ],
+      "pid": 234,
+      "start": "2026-12-21T22:41:50.57887Z",
+      "end": "2026-12-21T22:41:50.866968Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"open\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "open",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "open",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "open-other-file",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/ov-none",
+        "rdonly|creat"
+      ],
+      "pid": 239,
+      "start": "2026-12-21T22:41:51.17011Z",
+      "end": "2026-12-21T22:41:51.255091Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"open\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "open",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "open",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    }
+  ]
+}

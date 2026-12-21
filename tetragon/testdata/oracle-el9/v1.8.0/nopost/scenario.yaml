@@ -1,0 +1,15 @@
+name: nopost
+description: >
+  np-quiet matches the NoPost selector (no event), np-kill kills without an
+  event, np-loud falls to the last selector and is posted.
+agent_args: [--disable-kprobe-multi]
+steps:
+  - name: open-quiet
+    args: [open, /tmp/np-quiet-1, "rdonly|creat"]
+  - name: open-kill
+    args: [open, /tmp/np-kill-1, "rdonly|creat"]
+  - name: open-loud
+    args: [open, /tmp/np-loud-1, "rdonly|creat"]
+  - name: open-other-binary
+    bin: /opt/tvm/other/tvw
+    args: [open, /tmp/np-loud-2, "rdonly|creat"]

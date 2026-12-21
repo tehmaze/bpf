@@ -1,0 +1,87 @@
+{
+  "scenario": "uprobe-observe",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text",
+      "--parents-map-enabled"
+    ],
+    "pid": 210,
+    "started": "2026-12-21T22:26:18.189053Z",
+    "ready": "2026-12-21T22:26:58.834667Z",
+    "start_seconds": 40.645607,
+    "stopped": "2026-12-21T22:27:01.454301Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "call-target",
+      "argv": [
+        "/usr/bin/tvw",
+        "uprobe",
+        "1"
+      ],
+      "pid": 219,
+      "start": "2026-12-21T22:26:59.345679Z",
+      "end": "2026-12-21T22:26:59.483735Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"uprobe\",\"ret\":0,\"errno\":0,\"calls\":[{\"name\":\"uprobe\",\"ret\":0,\"errno\":0}],\"note\":\"uprobeTarget called 1 time(s)\"}\n",
+      "result": {
+        "op": "uprobe",
+        "ret": 0,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "uprobe",
+            "ret": 0,
+            "errno": 0
+          }
+        ],
+        "note": "uprobeTarget called 1 time(s)"
+      }
+    },
+    {
+      "name": "no-target",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/uprobe-none",
+        "rdonly|creat"
+      ],
+      "pid": 224,
+      "start": "2026-12-21T22:26:59.789405Z",
+      "end": "2026-12-21T22:26:59.85509Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"open\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "open",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "open",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+# Ranges written from the high end to the low end, on the sock argument of tcp_connect.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-sock
+spec:
+  kprobes:
+    - call: tcp_connect
+      syscall: false
+      message: dport
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: DPort
+              values: ["9090:8079"]
+    - call: tcp_connect
+      syscall: false
+      message: notdport
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: NotDPort
+              values: ["9090:8079"]
+    - call: tcp_connect
+      syscall: false
+      message: protocol
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: Protocol
+              values: ["17:6"]
+    - call: tcp_connect
+      syscall: false
+      message: family
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: Family
+              values: ["10:2"]
+    - call: tcp_connect
+      syscall: false
+      message: state
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: State
+              values: ["3:1"]

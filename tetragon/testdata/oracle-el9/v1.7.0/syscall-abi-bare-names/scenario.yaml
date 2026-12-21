@@ -1,0 +1,14 @@
+name: syscall-abi-bare-names
+description: >
+  A list of names without ABI names the default ABI: dup and dup2 of x64 post, the same calls of i386 do not.
+steps:
+  - name: dup
+    args: ["dup", "1"]
+  - name: dup-i386
+    args: ["dup-i386", "1"]
+  - name: dup2
+    args: ["dup2", "1", "9"]
+  - name: dup2-i386
+    args: ["dup2-i386", "1", "9"]
+  - name: unlink
+    args: ["unlink", "/tmp/abi-x"]

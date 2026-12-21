@@ -1,0 +1,90 @@
+{
+  "scenario": "sigkill-post-order",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text",
+      "--parents-map-enabled",
+      "--disable-kprobe-multi"
+    ],
+    "pid": 209,
+    "started": "2026-12-21T21:58:36.056766Z",
+    "ready": "2026-12-21T21:59:06.867519Z",
+    "start_seconds": 30.810747,
+    "stopped": "2026-12-21T21:59:09.971243Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "open-sigkill-then-post",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/ko-first-1",
+        "rdonly|creat"
+      ],
+      "pid": 219,
+      "start": "2026-12-21T21:59:07.380763Z",
+      "end": "2026-12-21T21:59:07.557067Z",
+      "exit_code": -1,
+      "signal": "SIGKILL"
+    },
+    {
+      "name": "open-post-then-sigkill",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/ko-last-1",
+        "rdonly|creat"
+      ],
+      "pid": 224,
+      "start": "2026-12-21T21:59:07.861884Z",
+      "end": "2026-12-21T21:59:07.904943Z",
+      "exit_code": -1,
+      "signal": "SIGKILL"
+    },
+    {
+      "name": "open-other-file",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/ko-none",
+        "rdonly|creat"
+      ],
+      "pid": 228,
+      "start": "2026-12-21T21:59:08.207864Z",
+      "end": "2026-12-21T21:59:08.258822Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"open\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "open",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "open",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,93 @@
+{
+  "scenario": "sys_mount",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text",
+      "--parents-map-enabled"
+    ],
+    "pid": 209,
+    "started": "2026-12-21T22:10:49.828629Z",
+    "ready": "2026-12-21T22:12:27.544009Z",
+    "start_seconds": 97.715378,
+    "stopped": "2026-12-21T22:12:30.427757Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "mount-missing-target",
+      "argv": [
+        "/usr/bin/tvw",
+        "mount",
+        "none",
+        "/tmp/mnt-x",
+        "tmpfs"
+      ],
+      "pid": 221,
+      "start": "2026-12-21T22:12:28.054818Z",
+      "end": "2026-12-21T22:12:28.330382Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"mount\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"mount\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
+      "result": {
+        "op": "mount",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "mount",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ]
+      }
+    },
+    {
+      "name": "mount-as-uid-1000",
+      "argv": [
+        "/usr/bin/tvw",
+        "mount",
+        "none",
+        "/tmp",
+        "tmpfs"
+      ],
+      "pid": 225,
+      "start": "2026-12-21T22:12:28.655134Z",
+      "end": "2026-12-21T22:12:28.743335Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"mount\",\"ret\":-1,\"errno\":1,\"errname\":\"EPERM\",\"calls\":[{\"name\":\"mount\",\"ret\":-1,\"errno\":1,\"errname\":\"EPERM\"}]}\n",
+      "result": {
+        "op": "mount",
+        "ret": -1,
+        "errno": 1,
+        "errname": "EPERM",
+        "calls": [
+          {
+            "name": "mount",
+            "ret": -1,
+            "errno": 1,
+            "errname": "EPERM"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,138 @@
+{
+  "scenario": "list-syscalls-tracepoint-index5-adapted",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text",
+      "--parents-map-enabled"
+    ],
+    "pid": 209,
+    "started": "2026-12-21T22:58:05.47741Z",
+    "ready": "2026-12-21T23:00:11.997287Z",
+    "start_seconds": 126.519876,
+    "stopped": "2026-12-21T23:00:15.9441Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "dup",
+      "argv": [
+        "/usr/bin/tvw",
+        "dup",
+        "1"
+      ],
+      "pid": 221,
+      "start": "2026-12-21T23:00:12.529499Z",
+      "end": "2026-12-21T23:00:13.038386Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"dup\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"dup\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "dup",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "dup",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "dup2",
+      "argv": [
+        "/usr/bin/tvw",
+        "dup2",
+        "1",
+        "9"
+      ],
+      "pid": 225,
+      "start": "2026-12-21T23:00:13.360074Z",
+      "end": "2026-12-21T23:00:13.416599Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"dup2\",\"ret\":9,\"errno\":0,\"calls\":[{\"name\":\"dup2\",\"ret\":9,\"errno\":0}]}\n",
+      "result": {
+        "op": "dup2",
+        "ret": 9,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "dup2",
+            "ret": 9,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "unlink",
+      "argv": [
+        "/usr/bin/tvw",
+        "unlink",
+        "/tmp/ls-x"
+      ],
+      "pid": 229,
+      "start": "2026-12-21T23:00:13.722321Z",
+      "end": "2026-12-21T23:00:13.762285Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
+      "result": {
+        "op": "unlink",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "unlink",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ]
+      }
+    },
+    {
+      "name": "setuid",
+      "argv": [
+        "/usr/bin/tvw",
+        "setuid",
+        "1000"
+      ],
+      "pid": 233,
+      "start": "2026-12-21T23:00:14.064518Z",
+      "end": "2026-12-21T23:00:14.109852Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"setuid\",\"ret\":0,\"errno\":0,\"calls\":[{\"name\":\"setuid\",\"ret\":0,\"errno\":0}]}\n",
+      "result": {
+        "op": "setuid",
+        "ret": 0,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "setuid",
+            "ret": 0,
+            "errno": 0
+          }
+        ]
+      }
+    }
+  ]
+}

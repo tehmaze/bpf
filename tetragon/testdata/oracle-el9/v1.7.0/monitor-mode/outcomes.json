@@ -1,0 +1,114 @@
+{
+  "scenario": "monitor-mode",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text",
+      "--parents-map-enabled",
+      "--disable-kprobe-multi"
+    ],
+    "pid": 209,
+    "started": "2026-12-21T21:46:17.087839Z",
+    "ready": "2026-12-21T21:46:52.803539Z",
+    "start_seconds": 35.715695,
+    "stopped": "2026-12-21T21:46:56.13677Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "open-kill-path",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/mon-kill-1",
+        "rdonly|creat"
+      ],
+      "pid": 220,
+      "start": "2026-12-21T21:46:53.320465Z",
+      "end": "2026-12-21T21:46:53.508624Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"open\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "open",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "open",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "open-deny-path",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/mon-deny-1",
+        "rdonly|creat"
+      ],
+      "pid": 224,
+      "start": "2026-12-21T21:46:53.816034Z",
+      "end": "2026-12-21T21:46:53.86043Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"open\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "open",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "open",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "open-other-path",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/mon-none",
+        "rdonly|creat"
+      ],
+      "pid": 228,
+      "start": "2026-12-21T21:46:54.16273Z",
+      "end": "2026-12-21T21:46:54.19634Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"open\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "open",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "open",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    }
+  ]
+}

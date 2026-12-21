@@ -1,0 +1,33 @@
+# matchPIDs on pid 1 (the guest init), which none of the steps is.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-matchpids
+spec:
+  kprobes:
+    - call: sys_unlink
+      syscall: true
+      message: notin-1
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchPIDs:
+            - operator: NotIn
+              values: [1]
+          matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+    - call: sys_unlink
+      syscall: true
+      message: in-1
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchPIDs:
+            - operator: In
+              values: [1]
+          matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]

@@ -21,7 +21,14 @@ import (
 
 // silentKnown lists cases where the evaluator differs from the agent in what
 // it posts, with why. They are checked to still differ, so a fix shows up.
-var silentKnown = map[string]string{}
+var silentKnown = map[string]string{
+	"el9/v1.7.0/list-syscalls-tracepoint-adapted": el9SyscallIndex,
+	"el9/v1.7.0/syscall-abi-bare-names":           el9SyscallIndex,
+	"el9/v1.7.0/syscall-abi-explicit":             el9SyscallIndex,
+	"el9/v1.7.0/syscall-i386-equal":               el9SyscallIndex,
+	"el9/v1.7.0/syscall-i386-greater":             el9SyscallIndex,
+	"el9/v1.7.0/syscall-i386-inmap":               el9SyscallIndex,
+}
 
 // silentTally counts the (step, hook, call) triples of a case.
 type silentTally struct {
@@ -61,12 +68,27 @@ func TestOracleSilence(t *testing.T) {
 		t.Fatal("no oracle cases")
 	}
 
+	el9, err := filepath.Glob("testdata/oracle-el9/v*/*/policy.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(el9) == 0 {
+		t.Fatal("no EL9 oracle cases")
+	}
+
+	cases = append(cases, el9...)
+
 	var total silentTally
 
 	for _, pf := range cases {
 		dir := filepath.Dir(pf)
 		rel := Release(filepath.Base(filepath.Dir(dir)))
 		name := string(rel) + "/" + filepath.Base(dir)
+
+		if strings.Contains(pf, "oracle-el9") {
+			name = "el9/" + name
+		}
 
 		t.Run(name, func(t *testing.T) {
 			diffs, tl, skips := silentCase(t, dir, rel)

@@ -1,0 +1,14 @@
+name: syscall-i386-inmap
+description: >
+  InMap with the i386 dup2 number with bit 31: only dup2 of i386 posts.
+steps:
+  - name: dup
+    args: ["dup", "1"]
+  - name: dup-i386
+    args: ["dup-i386", "1"]
+  - name: dup2
+    args: ["dup2", "1", "9"]
+  - name: dup2-i386
+    args: ["dup2-i386", "1", "9"]
+  - name: unlink
+    args: ["unlink", "/tmp/abi-x"]

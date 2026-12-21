@@ -1,0 +1,12 @@
+name: tcp-connect-with-selectors
+description: >
+  Connects inside and outside 127.0.0.1/8 and 192.168.0.0/16.
+steps:
+  - name: connect-127-0-0-1
+    args: ["connect", "tcp", "127.0.0.1:8080"]
+  - name: connect-127-0-0-2
+    args: ["connect", "tcp", "127.0.0.2:9090"]
+  - name: connect-udp
+    args: ["connect", "udp", "127.0.0.1:8080"]
+  - name: connect-unroutable
+    args: ["connect", "tcp", "10.255.255.1:80"]

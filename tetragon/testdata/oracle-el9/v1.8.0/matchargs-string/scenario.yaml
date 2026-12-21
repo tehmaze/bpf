@@ -1,0 +1,22 @@
+name: matchargs-string
+description: >
+  Unlink of paths that match some operators and not others, including an
+  empty name and a longer name that merely starts with the Equal value.
+# Several hooks on one function need the single-kprobe interface.
+agent_args: [--disable-kprobe-multi]
+steps:
+  - name: unlink-prefix-and-postfix
+    args: [unlink, /tmp/pre-1.log]
+  - name: unlink-exact
+    args: [unlink, /tmp/exact]
+  - name: unlink-exact-longer
+    args: [unlink, /tmp/exact-more]
+  - name: unlink-other-dir
+    args: [unlink, /var/tmp/z]
+  - name: unlink-plain
+    args: [unlink, /tmp/plain]
+  - name: unlink-empty
+    args: [unlink, ""]
+  - name: unlink-other-binary
+    bin: /opt/tvm/other/tvw
+    args: [unlink, /tmp/pre-2.log]

@@ -1,0 +1,1 @@
+level=error msg="Failed to execute tetragon" error="failed to unmarshal into typed object: error unmarshaling JSON: while decoding JSON: json: unknown field \"sizeFromArgIndex\""

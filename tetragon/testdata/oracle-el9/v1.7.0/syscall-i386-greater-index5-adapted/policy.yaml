@@ -1,0 +1,22 @@
+# ADAPTED: the argument index is 5 where the 6.12 case has 4; EL9 has one more
+# common field in front of the fields of a tracepoint.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: "syscall-i386-greater"
+spec:
+  tracepoints:
+  - subsystem: "raw_syscalls"
+    event: "sys_enter"
+    args:
+    - index: 5
+      type: "syscall64"
+    selectors:
+    - matchBinaries:
+      - operator: In
+        values: [/usr/bin/tvw]
+      matchArgs:
+      - index: 0
+        operator: "GreaterThan"
+        values:
+        - "2147483648"

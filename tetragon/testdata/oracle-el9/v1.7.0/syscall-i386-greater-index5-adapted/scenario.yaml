@@ -1,0 +1,14 @@
+name: syscall-i386-greater-index5-adapted
+description: >
+  GreaterThan 2^31: both calls of the 32-bit ABI post, those of x64 do not.
+steps:
+  - name: dup
+    args: ["dup", "1"]
+  - name: dup-i386
+    args: ["dup-i386", "1"]
+  - name: dup2
+    args: ["dup2", "1", "9"]
+  - name: dup2-i386
+    args: ["dup2-i386", "1", "9"]
+  - name: unlink
+    args: ["unlink", "/tmp/abi-x"]

@@ -49,7 +49,7 @@ func ciliumDir(t testing.TB) string { return filepath.Dir(ciliumPath(t)) }
 
 // runInterpreter runs the plan in the interpreter and logs, per step, what
 // the program did.
-func runInterpreter(t *testing.T, p *Plan) []*Result {
+func runInterpreter(t *testing.T, p *Plan) ([]*Result, *InterpWorld) {
 	t.Helper()
 	var w *InterpWorld
 	var err error
@@ -72,6 +72,7 @@ func runInterpreter(t *testing.T, p *Plan) []*Result {
 		res, err := w.Run(i)
 		if errors.Is(err, ErrObject) {
 			t.Logf("step %s: BLOCKED: %v", st.Name, err)
+			out = append(out, nil)
 			continue
 		}
 		if err != nil {
@@ -99,45 +100,38 @@ func runInterpreter(t *testing.T, p *Plan) []*Result {
 		}
 		out = append(out, res)
 	}
-	return out
+	return out, w
+}
+
+// verifyExpect holds the results of the interpreter to the expectation of each
+// step: the return value its purpose calls for and the evidence of its path.
+// A step that the interpreter could not load is skipped.
+func verifyExpect(t *testing.T, p *Plan, res []*Result, w *InterpWorld) {
+	t.Helper()
+	for i, st := range p.Steps {
+		if res[i] == nil {
+			continue
+		}
+		if err := st.Expect.Verify(res[i], w.Types(st.Object), true); err != nil {
+			t.Errorf("step %s: %v", st.Name, err)
+		}
+	}
 }
 
 // TestPlanInterpreter runs the plan in the interpreter alone and checks that
-// each step reaches what the plan expects of it.
+// each step reaches what the plan expects of it. The two XDP steps need the
+// BTF of a kernel (CILIUM_DIFF_BTF) and are left out without it.
 func TestPlanInterpreter(t *testing.T) {
 	p := ElevenSteps(ciliumSet())
 	p.Log = t.Logf
-	runInterpreter(t, p)
+	res, w := runInterpreter(t, p)
+	verifyExpect(t, p, res, w)
 }
 
-// TestPlanInterpreterIPv6 runs the IPv6 plan in the interpreter alone and
-// checks the return values of the steps that run without a target BTF, which
-// are those of the IPv4 plan over IPv6: a redirect for a packet that leaves
-// the pod towards a pod, the service or the tunnel (7), a pass for the
-// packets that arrive or are handed to the stack (0), a drop for the policy
-// denial and for the overlay packet without a tunnel key (2). The gateway
-// solicitation, the echo request and the packet behind a hop-by-hop header
-// are redirects: the first to the answer, the others to pod B. The two XDP
-// steps need the BTF of a kernel for the object's CO-RE relocations; where
-// there is none they are blocked and left out.
+// TestPlanInterpreterIPv6 is the same over IPv6.
 func TestPlanInterpreterIPv6(t *testing.T) {
 	p := IPv6Steps(ciliumSet())
 	p.Log = t.Logf
-	res := runInterpreter(t, p)
-	head := []uint32{7, 0, 0, 7, 0, 2, 7, 0, 2}
-	tail := []uint32{7, 7, 7}
-	if len(res) != len(head)+len(tail) && len(res) != len(p.Steps) {
-		t.Fatalf("%d results for %d steps", len(res), len(p.Steps))
-	}
-	for i, want := range head {
-		if res[i].Ret != want {
-			t.Errorf("step %s: return %d, want %d", p.Steps[i].Name, res[i].Ret, want)
-		}
-	}
-	for i, want := range tail {
-		got, st := res[len(res)-len(tail)+i], p.Steps[len(p.Steps)-len(tail)+i]
-		if got.Ret != want {
-			t.Errorf("step %s: return %d, want %d", st.Name, got.Ret, want)
-		}
-	}
+	res, w := runInterpreter(t, p)
+	verifyExpect(t, p, res, w)
 }

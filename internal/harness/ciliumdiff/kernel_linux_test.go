@@ -90,6 +90,17 @@ func runDifferential(t *testing.T, plan func(set string) *Plan) {
 			if !rep.Equal() {
 				t.Errorf("kernel %v and the interpreter disagree", k)
 			}
+			// What the step is for is judged on each side by itself: a
+			// kernel and an interpreter that agree on a wrong answer fail.
+			ty := iw.Types(st.Object)
+			t.Run("expected", func(t *testing.T) {
+				if err := st.Expect.Verify(kr, ty, false); err != nil {
+					t.Errorf("kernel %v: %v", k, err)
+				}
+				if err := st.Expect.Verify(ir, ty, true); err != nil {
+					t.Errorf("interpreter: %v", err)
+				}
+			})
 		})
 	}
 }

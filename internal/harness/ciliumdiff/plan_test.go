@@ -5,26 +5,63 @@ import (
 	"encoding/binary"
 	"fmt"
 	"net/netip"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/tehmaze/bpf"
 )
 
+// stepView and planView are the plan without its expectations, which hold
+// functions and have no stable rendering (they are tested on their own); the
+// fields are those of [Step] and [Plan] before the expectations were added, in
+// the same order, so that the rendering is the one the pins were taken from.
+type stepView struct {
+	Name, Object, Entry string
+	Frame               []byte
+	Ctx                 CtxIn
+	Masks               Masks
+}
+
+type planView struct {
+	Name    string
+	Kernel  bpf.KernelVersion
+	Objects []Object
+	Fills   []Fill
+	Carry   []string
+	Steps   []stepView
+	Refused map[string][]string
+	Log     func(format string, args ...any)
+	Masks   Masks
+}
+
+func view(p *Plan) planView {
+	v := planView{p.Name, p.Kernel, p.Objects, p.Fills, p.Carry, nil, p.Refused, p.Log, p.Masks}
+	for _, st := range p.Steps {
+		v.Steps = append(v.Steps, stepView{st.Name, st.Object, st.Entry, st.Frame, st.Ctx, st.Masks})
+	}
+	return v
+}
+
 // TestIPv4PlanUnchanged pins the IPv4 plans: the digest covers the objects,
-// variables, fills, masks and every frame of the plan as the IPv4 scenario
-// built it before the scenario was made to take a family. A change to the
-// cast, to a fill or to a packet shows up here.
+// variables, fills, masks and every frame of the plan. The first pin was taken
+// from the scenario as it was before it took a family. The digests of the
+// eleven steps changed once, on purpose, when the prefilter prefix moved from
+// the fixed-prefix hash map to the longest-prefix trie that the program
+// looks it up in; the pod-to-pod digest did not change. A change to the cast,
+// to a fill or to a packet shows up here.
 func TestIPv4PlanUnchanged(t *testing.T) {
 	tests := []struct {
 		name string
 		plan *Plan
 		want string
 	}{
-		{"eleven steps, 6.1", ElevenSteps(Set61), "2a5a008d1bbefdfaf760a68621335310bc0a74d98780fd0ad4738e1e6a457302"},
-		{"eleven steps, 5.10", ElevenSteps(Set510), "251680f69803611ea258aebd628508afd6dc3a90955128fb272554f6caf2b78b"},
+		{"eleven steps, 6.1", ElevenSteps(Set61), "4f4e3dd4388e106e78c328a284c348eb5722ad7d0e576b5ea80ff8093f560fed"},
+		{"eleven steps, 5.10", ElevenSteps(Set510), "b4915b27c0849b0262e55d02d490b0f0c97f8da6b279987e7c35170dff9cdf2e"},
 		{"pod to pod", PodToPodSYN(Set61), "43bbcb346ccebc7da33d1e46d19e51769a75605cf9506a50bbe29d7d666d5cd2"},
 	}
 	for _, tc := range tests {
-		got := fmt.Sprintf("%x", sha256.Sum256(fmt.Appendf(nil, "%v", *tc.plan)))
+		got := fmt.Sprintf("%x", sha256.Sum256(fmt.Appendf(nil, "%v", view(tc.plan))))
 		if got != tc.want {
 			t.Errorf("%s: digest %s, want %s", tc.name, got, tc.want)
 		}
@@ -143,12 +180,102 @@ func TestIPv6PlanFamilyNames(t *testing.T) {
 		c    cast
 		want []string
 	}{
-		{castV4, []string{"cilium_lb4_services_v2", "cilium_ct4_global", "cilium_cidr_v4_fix"}},
-		{castV6, []string{"cilium_lb6_services_v2", "cilium_ct6_global", "cilium_cidr_v6_fix"}},
+		{castV4, []string{"cilium_lb4_services_v2", "cilium_ct4_global", "cilium_cidr_v4_dyn"}},
+		{castV6, []string{"cilium_lb6_services_v2", "cilium_ct6_global", "cilium_cidr_v6_dyn"}},
 	} {
 		got := []string{tc.c.mapName("cilium_lb%d_services_v2"), tc.c.mapName("cilium_ct%d_global"), tc.c.prefilterFill().Map}
 		if strings.Join(got, " ") != strings.Join(tc.want, " ") {
 			t.Errorf("got %v, want %v", got, tc.want)
 		}
+	}
+}
+
+// TestStepsStateTheirExpectation: every step of both plans says what it is
+// for and has a check of its path; a step without one would pass whatever it
+// returned.
+func TestStepsStateTheirExpectation(t *testing.T) {
+	for name, p := range map[string]*Plan{"IPv4": ElevenSteps(Set61), "IPv6": IPv6Steps(Set61)} {
+		for _, st := range p.Steps {
+			e := st.Expect
+			if e.Why == "" || e.Path == "" || e.Check == nil {
+				t.Errorf("%s step %q: expectation %+v is incomplete", name, st.Name, e)
+			}
+			isXDP := st.Object == "xdp"
+			valid := []uint32{tcOK, tcShot, tcRedirect}
+			if isXDP {
+				valid = []uint32{xdpDrop, xdpPass}
+			}
+			if !slices.Contains(valid, e.Ret) {
+				t.Errorf("%s step %q: return value %d is no verdict of its program type", name, st.Name, e.Ret)
+			}
+		}
+	}
+}
+
+func TestExpectVerify(t *testing.T) {
+	r := &Result{Ret: 7}
+	fail := func(*Result, Types, bool) error { return fmt.Errorf("nothing there") }
+	if err := (Expect{Ret: 7, Why: "w"}).Verify(r, Types{}, false); err != nil {
+		t.Errorf("matching return value: %v", err)
+	}
+	err := (Expect{Ret: 2, Why: "because", Path: "p", Check: fail}).Verify(r, Types{}, false)
+	if err == nil || !strings.Contains(err.Error(), "return value 7, want 2 (because)") || !strings.Contains(err.Error(), "path (p): nothing there") {
+		t.Errorf("both failures should be reported: %v", err)
+	}
+}
+
+func TestParsePacket(t *testing.T) {
+	a, b := netip.MustParseAddr("fd00:10:1::10"), netip.MustParseAddr("fd00:10:1::20")
+	p, err := parsePacket(TCPv6{SrcMAC: podAMAC, DstMAC: nodeMAC, Src: a, Dst: b, SrcPort: 1, DstPort: 2, Ext: []ExtHdr{{Kind: ipv6HopByHop}, {Kind: ipv6DestOpts}}}.Frame())
+	if err != nil || p.src != a || p.dst != b || p.sport != 1 || p.dport != 2 || p.proto != tcpProto || p.next != ipv6HopByHop || p.hop != 64 {
+		t.Errorf("IPv6 behind two headers: %+v, %v", p, err)
+	}
+	a4, b4 := netip.MustParseAddr("10.0.1.10"), netip.MustParseAddr("10.0.1.20")
+	p, err = parsePacket(TCPv4{SrcMAC: podAMAC, DstMAC: nodeMAC, Src: a4, Dst: b4, SrcPort: 3, DstPort: 4}.Frame())
+	if err != nil || p.src != a4 || p.dst != b4 || p.sport != 3 || p.dport != 4 {
+		t.Errorf("IPv4: %+v, %v", p, err)
+	}
+	p, err = parsePacket(NeighborSolicitation(podAMAC, a, b).Frame())
+	if err != nil || p.proto != ipv6ICMPv6 || p.icmpType != icmp6NeighborSolicit || p.hop != 255 {
+		t.Errorf("ICMPv6: %+v, %v", p, err)
+	}
+	if _, err := parsePacket([]byte{1, 2, 3}); err == nil {
+		t.Error("a short frame parses")
+	}
+}
+
+func TestTupleMatch(t *testing.T) {
+	a4, b4 := netip.MustParseAddr("10.0.1.10"), netip.MustParseAddr("10.0.1.20")
+	le := func(a netip.Addr) Leaf {
+		x := a.As4()
+		return Leaf{Bits: 32, Value: uint64(binary.LittleEndian.Uint32(x[:]))}
+	}
+	port := func(p uint16) Leaf { return Leaf{Bits: 16, Value: uint64(p>>8 | p<<8)} }
+	key := map[string]Leaf{"daddr": le(a4), "saddr": le(b4), "dport": port(8080), "sport": port(40000), "nexthdr": {Value: 6}}
+	for n, l := range key {
+		l.Path = n
+		key[n] = l
+	}
+	for _, tc := range []struct {
+		name string
+		tup  tuple
+		want bool
+	}{
+		{"as keyed", tuple{a: a4, b: b4, pa: 8080, pb: 40000, proto: 6}, true},
+		{"addresses swapped", tuple{a: b4, b: a4, pa: 40000, pb: 8080, proto: 6}, true},
+		{"other port", tuple{a: a4, b: b4, pa: 8081, pb: 40000, proto: 6}, false},
+		{"other address", tuple{a: a4, b: netip.MustParseAddr("10.0.1.21"), pa: 8080, pb: 40000, proto: 6}, false},
+		{"other protocol", tuple{a: a4, b: b4, pa: 8080, pb: 40000, proto: 17}, false},
+		{"ports ignored", tuple{a: a4, b: b4, proto: 6}, true},
+	} {
+		if got := tc.tup.match(key); got != tc.want {
+			t.Errorf("%s: %v", tc.name, got)
+		}
+	}
+	v6a, v6b := netip.MustParseAddr("fd00::1"), netip.MustParseAddr("fd00::2")
+	x, y := v6a.As16(), v6b.As16()
+	k6 := map[string]Leaf{"daddr.addr": {Bytes: x[:]}, "saddr.addr": {Bytes: y[:]}, "nexthdr": {Value: 58}}
+	if !(tuple{a: v6b, b: v6a, proto: 58}).match(k6) || (tuple{a: v6a, b: netip.MustParseAddr("fd00::3"), proto: 58}).match(k6) {
+		t.Error("IPv6 tuple")
 	}
 }

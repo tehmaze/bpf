@@ -19,6 +19,7 @@ const (
 const (
 	icmp6EchoRequest       = 128
 	icmp6NeighborSolicit   = 135
+	icmp6NeighborAdvert    = 136
 	icmp6OptSourceLinkAddr = 1
 )
 

@@ -2,6 +2,7 @@ package ciliumdiff
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"net"
 	"net/netip"
@@ -332,7 +333,44 @@ func PodToPodSYN(set string) *Plan {
 
 func (c cast) stepAtoB() Step {
 	return c.tcpStep("1 A to B SYN (from-container A)", "lxcA", "cil_from_container",
-		podAMAC, nodeMAC, c.podA, c.podB, 40000, podBPort, TCPSyn, 0)
+		podAMAC, nodeMAC, c.podA, c.podB, 40000, podBPort, TCPSyn, 0).
+		expect(Expect{Ret: tcRedirect, Why: "B is a pod on this node: the packet is redirected to B's device",
+			Path: "an entry for A and B", Check: ctAdded(c.mapName("cilium_ct%d_global"), tcpTuple(c.podA, c.podB, 40000, podBPort))})
+}
+
+// tcpTuple is the connection of a TCP segment between two addresses.
+func tcpTuple(a, b netip.Addr, pa, pb uint16) tuple {
+	return tuple{a: a, b: b, pa: pa, pb: pb, proto: tcpProto}
+}
+
+// expect returns the step with its expectation.
+func (s Step) expect(e Expect) Step {
+	s.Expect = e
+	return s
+}
+
+// policyDenied is the drop reason that the programs count and store in cb[2]
+// when no policy entry allows a packet. It is not named in the object's BTF.
+// It was established with the plan's own scenario: with the policy entries of
+// step 13 left out, the programs looked the packet up, found nothing, returned
+// a drop and counted reason 133; with the entries in, the same packet was
+// redirected and 133 was not counted.
+const policyDenied = 133
+
+// tunnelKey checks the key that the interpreter's run set for the tunnel: the
+// identity of the source pod and the family of the tunnel endpoint. The
+// kernel's test run does not report it.
+func (c cast) tunnelKey(r *Result, _ Types, interp bool) error {
+	if !interp {
+		return nil
+	}
+	if r.Tunnel == nil {
+		return errors.New("the program set no tunnel key")
+	}
+	if r.Tunnel.ID != podAIdentity || r.Tunnel.IPv6 != c.v6 {
+		return fmt.Errorf("tunnel key id %d, IPv6 %v; want %d, %v", r.Tunnel.ID, r.Tunnel.IPv6, podAIdentity, c.v6)
+	}
+	return nil
 }
 
 // basePlan is the cast of the plan: the pods, their endpoints, the IP cache
@@ -438,39 +476,72 @@ func (c cast) elevenSteps(set, name string) *Plan {
 		Object{Name: "xdp", File: ObjectFile("xdp", set), Config: append(nodeConfig(), Var{"__config_enable_xdp_prefilter", true})},
 	)
 	p.Fills = append(p.Fills, policyAllowFill(remoteID, true, svcPort))
+	ct, tcp := c.mapName("cilium_ct%d_global"), tcpTuple
 	p.Steps = []Step{
 		c.stepAtoB(),
 		c.tcpStep("2 A to B SYN (to-container B)", "lxcB", "cil_to_container",
-			nodeMAC, podBMAC, c.podA, c.podB, 40000, podBPort, TCPSyn, 0),
+			nodeMAC, podBMAC, c.podA, c.podB, 40000, podBPort, TCPSyn, 0).
+			expect(Expect{Ret: tcOK, Why: "B's policy allows A on TCP 8080, so the packet goes into the pod",
+				Path: "no policy denial is counted", Check: noMetricReason(policyDenied)}),
 		c.tcpStep("3 B to A SYN-ACK (to-container A)", "lxcA", "cil_to_container",
-			nodeMAC, podAMAC, c.podB, c.podA, podBPort, 40000, TCPSyn|TCPAck, 1),
+			nodeMAC, podAMAC, c.podB, c.podA, podBPort, 40000, TCPSyn|TCPAck, 1).
+			expect(Expect{Ret: tcOK, Why: "the reply of a tracked connection goes into the pod",
+				Path:  "the entry of step 1 changed and none was added",
+				Check: allOf(ctChanged(ct, tcp(c.podA, c.podB, 40000, podBPort)), ctNone(ct))}),
 		c.tcpStep("4 A to service SYN (from-container A)", "lxcA", "cil_from_container",
-			podAMAC, nodeMAC, c.podA, c.svc, 40001, svcPort, TCPSyn, 0),
+			podAMAC, nodeMAC, c.podA, c.svc, 40001, svcPort, TCPSyn, 0).
+			expect(Expect{Ret: tcRedirect, Why: "the service's backend is pod B on this node: the packet is translated and redirected to B's device",
+				Path:  "destination B:8080 in the packet, entry for A and B",
+				Check: allOf(packetIs(c.podA, c.podB, 40001, podBPort), ctAdded(ct, tcp(c.podA, c.podB, 40001, podBPort)))}),
 		c.tcpStep("5 B to A reply of the service (to-container A)", "lxcA", "cil_to_container",
-			nodeMAC, podAMAC, c.podB, c.podA, podBPort, 40001, TCPSyn|TCPAck, 1),
+			nodeMAC, podAMAC, c.podB, c.podA, podBPort, 40001, TCPSyn|TCPAck, 1).
+			expect(Expect{Ret: tcOK, Why: "the reply goes into the pod, with the service's address as its source",
+				Path: "source svc:80 in the packet", Check: packetIs(c.svc, c.podA, svcPort, 40001)}),
 		c.tcpStep("6 R to B SYN, no policy for R (to-container B)", "lxcB", "cil_to_container",
-			nodeMAC, podBMAC, c.remote, c.podB, 41000, podBPort, TCPSyn, 0),
+			nodeMAC, podBMAC, c.remote, c.podB, 41000, podBPort, TCPSyn, 0).
+			expect(Expect{Ret: tcShot, Why: "no policy allows R's identity to B, so the packet is dropped",
+				Path: "policy denial counted, in cb[2], no entry added", Check: allOf(metricDrop(policyDenied), ctNone(ct))}),
 		c.tcpStep("7 A to R SYN, through the tunnel (from-container A)", "lxcA", "cil_from_container",
-			podAMAC, nodeMAC, c.podA, c.remote, 40002, svcPort, TCPSyn, 0),
+			podAMAC, nodeMAC, c.podA, c.remote, 40002, svcPort, TCPSyn, 0).
+			expect(Expect{Ret: tcRedirect, Why: "R is behind another node: the packet is redirected to the tunnel device",
+				Path:  "entry for A and R; in the interpreter the tunnel key names A's identity and the family",
+				Check: allOf(ctAdded(ct, tcp(c.podA, c.remote, 40002, svcPort)), c.tunnelKey)}),
 		c.tcpStep("8 world to node port (from-netdev host)", "host", "cil_from_netdev",
-			worldMAC, nodeMAC, c.world, c.node, 42000, nodePort, TCPSyn, 0),
+			worldMAC, nodeMAC, c.world, c.node, 42000, nodePort, TCPSyn, 0).
+			expect(Expect{Ret: tcOK, Why: "the node port's backend is pod B on this node: the packet is translated and left to the stack to route",
+				Path:  "destination B:8080 in the packet, entry for the world and B",
+				Check: allOf(packetIs(c.world, c.podB, 42000, podBPort), ctAdded(ct, tcp(c.world, c.podB, 42000, podBPort)))}),
 		c.tcpStep("9 R to B SYN decapsulated (from-overlay)", "overlay", "cil_from_overlay",
-			nodeMAC, nodeMAC, c.remote, c.podB, 41001, podBPort, TCPSyn, 0),
-		c.tcpStep("10 prefiltered source to node (xdp)", "xdp", "cil_xdp_entry",
-			worldMAC, nodeMAC, c.blocked, c.node, 43000, 22, TCPSyn, 0),
-		c.tcpStep("11 world to node port (xdp)", "xdp", "cil_xdp_entry",
-			worldMAC, nodeMAC, c.world, c.node, 42001, nodePort, TCPSyn, 0),
+			nodeMAC, nodeMAC, c.remote, c.podB, 41001, podBPort, TCPSyn, 0).
+			expect(Expect{Ret: tcShot, Why: "a test run cannot attach a tunnel key, so the packet has no tunnel identity and the overlay program drops it",
+				Path: "a drop reason counted, equal to the one in cb[2], no entry added", Check: allOf(metricDrop(0), ctNone(ct))}),
 	}
+	prefiltered := c.tcpStep("10 prefiltered source to node (xdp)", "xdp", "cil_xdp_entry",
+		worldMAC, nodeMAC, c.blocked, c.node, 43000, 22, TCPSyn, 0)
+	nodePortXDP := c.tcpStep("11 world to node port (xdp)", "xdp", "cil_xdp_entry",
+		worldMAC, nodeMAC, c.world, c.node, 42001, nodePort, TCPSyn, 0)
+	p.Steps = append(p.Steps,
+		prefiltered.expect(Expect{Ret: xdpDrop, Why: "the source is inside the prefix that the prefilter denies",
+			Path:  "the packet is untouched and no entry was added",
+			Check: allOf(packetIs(c.blocked, c.node, 43000, 22), ctNone(ct))}),
+		nodePortXDP.expect(Expect{Ret: xdpPass, Why: "the node port's backend is pod B on this node, which XDP cannot deliver to: the translated packet goes to the stack",
+			Path:  "destination B:8080 in the packet, behind the 8 bytes of metadata the program put in front of it",
+			Check: allOf(packetIsBehind(len(nodePortXDP.Frame), c.world, c.podB, 42001, podBPort), ctAdded(ct, tcp(c.world, c.podB, 42001, podBPort)))}),
+	)
 	return p
 }
 
-// prefilterFill is the prefix that the XDP prefilter denies. The key of the
-// fixed-prefix map starts with the 32-bit prefix length field, which the
-// length counts, then the address bits of the prefix.
+// prefilterFill is the prefix that the XDP prefilter denies. The program
+// looks the packet's source up in the dynamic map, a longest-prefix-match
+// trie, with the key of a whole address (prefix length 32 or 128) and then
+// in the fixed map, a hash, with the same key; the offline trace of the
+// program shows both lookups and the keys. Only the trie can hold a prefix
+// shorter than the address, and its keys count the prefix bits alone, so the
+// fill goes there with the prefix length of the prefix.
 func (c cast) prefilterFill() Fill {
 	return Fill{
-		Map:   c.mapName("cilium_cidr_v%d_fix"),
-		Key:   []Assign{Set("lpm.prefixlen", 32+c.prefix.Bits()), Set("addr", c.prefix.Addr().AsSlice())},
+		Map:   c.mapName("cilium_cidr_v%d_dyn"),
+		Key:   []Assign{Set("lpm.prefixlen", c.prefix.Bits()), Set("addr", c.prefix.Addr().AsSlice())},
 		Value: []Assign{Set("flags", 0)},
 	}
 }
@@ -489,14 +560,43 @@ func IPv6Steps(set string) *Plan {
 	p.Fills = append(p.Fills,
 		policyProtoFill(podBIdentity, true, ipv6ICMPv6, 0),
 		policyProtoFill(podAIdentity, false, ipv6ICMPv6, 0))
+	anyCT := c.mapName("cilium_ct_any%d_global")
+	ct := c.mapName("cilium_ct%d_global")
 	p.Steps = append(p.Steps,
 		Step{Name: "12 A asks for its gateway, neighbour solicitation (from-container A)", Object: "lxcA", Entry: "cil_from_container",
-			Frame: NeighborSolicitation(podAMAC, c.podA, c.router).Frame()},
+			Frame: NeighborSolicitation(podAMAC, c.podA, c.router).Frame()}.
+			expect(Expect{Ret: tcRedirect, Why: "the gateway's address is the node's: the program answers with an advertisement and sends it back out of the pod's device",
+				Path: "the packet that came back is a neighbour advertisement from the gateway to A",
+				Check: func(r *Result, _ Types, _ bool) error {
+					q, err := parsePacket(r.DataOut)
+					if err != nil {
+						return err
+					}
+					if q.proto != ipv6ICMPv6 || q.icmpType != icmp6NeighborAdvert || q.src != c.router || q.dst != c.podA {
+						return fmt.Errorf("packet %v to %v, protocol %d, ICMPv6 type %d", q.src, q.dst, q.proto, q.icmpType)
+					}
+					return nil
+				}}),
 		Step{Name: "13 A to B echo request (from-container A)", Object: "lxcA", Entry: "cil_from_container",
-			Frame: EchoRequestV6(podAMAC, nodeMAC, c.podA, c.podB, 0x1234, 1).Frame()},
+			Frame: EchoRequestV6(podAMAC, nodeMAC, c.podA, c.podB, 0x1234, 1).Frame()}.
+			expect(Expect{Ret: tcRedirect, Why: "both policies allow ICMPv6 between A and B, and B is a pod on this node: the packet is redirected to B's device",
+				Path:  "an entry for A and B, protocol 58, in the any-protocol map",
+				Check: ctAdded(anyCT, tuple{a: c.podA, b: c.podB, pa: 0x1234, proto: ipv6ICMPv6})}),
 		Step{Name: "14 A to B SYN behind a hop-by-hop header (from-container A)", Object: "lxcA", Entry: "cil_from_container",
 			Frame: TCPv6{SrcMAC: podAMAC, DstMAC: nodeMAC, Src: c.podA, Dst: c.podB, SrcPort: 40003, DstPort: podBPort, Flags: TCPSyn,
-				Ext: []ExtHdr{{Kind: ipv6HopByHop}}}.Frame()},
+				Ext: []ExtHdr{{Kind: ipv6HopByHop}}}.Frame()}.
+			expect(Expect{Ret: tcRedirect, Why: "the header is skipped and the segment behind it is handled as in step 1: redirected to B's device",
+				Path: "an entry for A and B with the ports behind the header; the header is still there and the hop limit went down by one",
+				Check: allOf(ctAdded(ct, tcpTuple(c.podA, c.podB, 40003, podBPort)), func(r *Result, _ Types, _ bool) error {
+					q, err := parsePacket(r.DataOut)
+					if err != nil {
+						return err
+					}
+					if q.next != ipv6HopByHop || q.hop != 63 || q.dst != c.podB || q.dport != podBPort {
+						return fmt.Errorf("next header %d, hop limit %d, to %v:%d", q.next, q.hop, q.dst, q.dport)
+					}
+					return nil
+				})}),
 	)
 	return p
 }

@@ -74,6 +74,10 @@ type Step struct {
 
 	// Masks are the exclusions of this step, added to the plan's.
 	Masks Masks
+
+	// Expect is what the step is for: its return value, and the evidence
+	// of its path. Both sides are held to it, apart from the comparison.
+	Expect Expect
 }
 
 // Plan is a sequence of steps over a set of objects. Every object is loaded

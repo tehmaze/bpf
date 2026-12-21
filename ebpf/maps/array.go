@@ -179,7 +179,7 @@ func (a *Array) Update(key, value []byte, flags uint64) error {
 	}
 	a.mu.Lock()
 	if !inPlace {
-		a.sp.freeValue(&a.rel, a.elem(i))
+		a.sp.freeValue(&a.rel, a.elem(i), a.sp.keepsOnUpdate())
 	}
 	a.sp.copyValue(a.elem(i), value)
 	a.mu.Unlock()

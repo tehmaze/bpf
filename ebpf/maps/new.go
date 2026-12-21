@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"runtime"
 	"slices"
+
+	"github.com/tehmaze/bpf"
 )
 
 // Spec describes a map to create with [New], with the fields of the
@@ -76,12 +78,21 @@ type Spec struct {
 	// program cannot store a reference in them. Updates leave the slots
 	// alone, and release the references of the old value as the kernel
 	// does when it frees the old element: an array update and a hash or LRU
-	// update, a delete, an eviction and the map's own release. That is the
-	// behaviour of Linux 6.12 to 7.0. Linux 7.1 to 7.3 keep the reference on
-	// an array update, on a hash update with BPF_EXIST and on a delete
-	// (a new element for the key has the old reference), which looks like a
-	// leak in the kernel; this package does not copy it.
+	// update, a delete, an eviction and the map's own release. Linux 7.1
+	// and later keep the reference on some updates, see Kernel.
 	Kptrs []KptrField
+
+	// Kernel selects the release whose kptr semantics the map follows; the
+	// zero value means the newest. It matters for what an update does to a
+	// reference stored in a slot: Linux 6.12 to 7.0 release it, and 7.1
+	// and later keep it for an array update (any flag) and for a hash or LRU
+	// hash update with BPF_EXIST, see the series "Fix kptr dtor deadlock".
+	// A hash or LRU hash update with BPF_ANY, an eviction and the map's
+	// release drop the reference on every release, and so does a delete,
+	// though 7.1 and later may show a new element for the key the old
+	// pointer, which this package does not model. It has no effect without
+	// Kptrs.
+	Kernel bpf.KernelVersion
 
 	// CPUs is the CPU count of the per-CPU maps and of the LRU maps; zero
 	// means [runtime.NumCPU].
@@ -166,7 +177,7 @@ func New(s Spec) (Map, error) {
 		}
 		switch s.Type {
 		case TypeHash, TypeLRUHash, TypeArray:
-			lockOpts = append(lockOpts, WithKptrs(s.Kptrs...))
+			lockOpts = append(lockOpts, WithKptrs(s.Kptrs...), WithKptrKernel(s.Kernel))
 		}
 	}
 	fixed := func(key, value uint32) bool { return s.KeySize == key && s.ValueSize == value }

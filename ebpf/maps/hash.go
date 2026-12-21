@@ -168,7 +168,7 @@ func (h *Hash) Update(key, value []byte, flags uint64) error {
 			return ErrKeyExist
 		}
 		if h.owner != nil && !inPlace {
-			h.sp.freeValue(&h.rel, old)
+			h.sp.freeValue(&h.rel, old, flags == UpdateExist && h.sp.keepsOnUpdate())
 		}
 		h.sp.copyValue(old, value)
 		return nil
@@ -199,7 +199,7 @@ func (h *Hash) Delete(key []byte) error {
 		return ErrKeyNotExist
 	}
 	if h.owner != nil {
-		h.sp.freeValue(&h.rel, old)
+		h.sp.freeValue(&h.rel, old, false)
 		delete(h.owner, &old[0])
 	}
 	delete(h.m, string(key))

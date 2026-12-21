@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+
+	"github.com/tehmaze/bpf"
 )
 
 const (
@@ -51,6 +53,10 @@ type specials struct {
 	// they hold; kp is set by newSpecials.
 	kptrs []KptrField
 	kp    *kptrTable
+
+	// kernel is the release whose update semantics the kptr slots follow;
+	// zero means the newest, see [kptrKeepVersion].
+	kernel bpf.KernelVersion
 }
 
 // newSpecials applies options and checks the result against a value size. It

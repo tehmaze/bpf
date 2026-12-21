@@ -118,14 +118,17 @@ func TestKptrStash(t *testing.T) {
 			t.Errorf("slot holds %#x", got)
 		}
 	})
-	t.Run("user space update releases", func(t *testing.T) {
+	t.Run("user space update keeps the reference", func(t *testing.T) {
+		// A collection's maps follow the newest kernel, 7.1 and later,
+		// where an array update leaves the reference in the slot.
 		r := newKptrRig(t)
 		r.mustRun("stash_prog", 2)
 		if err := r.m("stash_map").Update(key0, make([]byte, r.m("stash_map").ValueSize()), maps.UpdateAny); err != nil {
 			t.Fatal(err)
 		}
+		r.refs(1)
+		r.mustRun("unstash_prog", 2)
 		r.refs(0)
-		r.mustRun("unstash_prog", 1)
 	})
 	t.Run("hash delete releases", func(t *testing.T) {
 		r := newKptrRig(t)
@@ -147,7 +150,7 @@ func TestKptrStash(t *testing.T) {
 			t.Fatal(err)
 		}
 		r.mustRun("stash_hash_prog", 2)
-		if err := h.Update(key0, make([]byte, h.ValueSize()), maps.UpdateExist); err != nil {
+		if err := h.Update(key0, make([]byte, h.ValueSize()), maps.UpdateAny); err != nil {
 			t.Fatal(err)
 		}
 		r.refs(0)

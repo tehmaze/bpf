@@ -86,7 +86,7 @@ func TestKptrRelease(t *testing.T) {
 	slots := []KptrField{{Offset: 8, Tag: "kptr", Name: "task_struct"}, {Offset: 24, Tag: "kptr", Name: "task_struct"}}
 	key := func(i uint32) []byte { return binary.LittleEndian.AppendUint32(nil, i) }
 	spec := func(typ Type, max uint32) Spec {
-		return Spec{Type: typ, KeySize: 4, ValueSize: 32, MaxEntries: max, Kptrs: slots}
+		return Spec{Type: typ, KeySize: 4, ValueSize: 32, MaxEntries: max, Kptrs: slots, Kernel: bpf.KernelVersion{Major: 6, Minor: 12}}
 	}
 	for _, typ := range []Type{TypeArray, TypeHash, TypeLRUHash} {
 		t.Run(typ.String(), func(t *testing.T) {
@@ -193,5 +193,67 @@ func TestKptrLRUEviction(t *testing.T) {
 	}
 	if released != 1 {
 		t.Errorf("eviction released %d references, want 1", released)
+	}
+}
+
+// TestKptrKeepOnUpdate checks which updates leave a stored reference in
+// place: all of them release before 7.1, and from 7.1 (and by default) an
+// array update and a hash or LRU update with UpdateExist keep it, while an
+// update with UpdateAny and a delete still release.
+func TestKptrKeepOnUpdate(t *testing.T) {
+	slots := []KptrField{{Offset: 8, Tag: "kptr", Name: "task_struct"}}
+	key := binary.LittleEndian.AppendUint32(nil, 1)
+	kernels := []struct {
+		name string
+		v    bpf.KernelVersion
+		keep bool
+	}{
+		{"7.0", bpf.KernelVersion{Major: 7, Minor: 0}, false},
+		{"7.1", bpf.KernelVersion{Major: 7, Minor: 1}, true},
+		{"default", bpf.KernelVersion{}, true},
+	}
+	for _, k := range kernels {
+		for _, typ := range []Type{TypeArray, TypeHash, TypeLRUHash} {
+			for _, flags := range []uint64{UpdateAny, UpdateExist} {
+				name := k.name + "/" + typ.String() + "/any"
+				keep := k.keep && typ == TypeArray
+				if flags == UpdateExist {
+					name = k.name + "/" + typ.String() + "/exist"
+					keep = k.keep
+				}
+				t.Run(name, func(t *testing.T) {
+					m, err := New(Spec{Type: typ, KeySize: 4, ValueSize: 16, MaxEntries: 2, Kptrs: slots, Kernel: k.v})
+					if err != nil {
+						t.Fatal(err)
+					}
+					km := m.(KptrMap)
+					zero := make([]byte, 16)
+					if typ != TypeArray {
+						if err := m.Update(key, zero, UpdateAny); err != nil {
+							t.Fatal(err)
+						}
+					}
+					released := 0
+					km.KptrXchg(m.Lookup(key), 8, 0x1000, countRef{&released})
+					if err := m.Update(key, zero, flags); err != nil {
+						t.Fatal(err)
+					}
+					if kept := released == 0; kept != keep {
+						t.Errorf("update released %d references, kept = %v, want kept = %v", released, kept, keep)
+					}
+					if keep {
+						old, ref, ok := km.KptrXchg(m.Lookup(key), 8, 0, nil)
+						if !ok || old != 0x1000 || ref == nil {
+							t.Errorf("slot after update: %#x, %v, %v", old, ref, ok)
+						}
+						ref.Release()
+					}
+					km.Close()
+					if released != 1 {
+						t.Errorf("%d releases in all, want 1", released)
+					}
+				})
+			}
+		}
 	}
 }

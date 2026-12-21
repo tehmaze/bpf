@@ -143,7 +143,7 @@ func (c *lruCore) put(key, value []byte, cpu, slot int, flags uint64, all bool) 
 		}
 		n.ref = true
 		if c.byBuf != nil {
-			c.sp.freeValue(&c.rel, n.buf)
+			c.sp.freeValue(&c.rel, n.buf, flags == UpdateExist && c.sp.keepsOnUpdate())
 		}
 	} else {
 		if flags == UpdateExist {
@@ -196,7 +196,7 @@ func (c *lruCore) remove(n *lruNode) {
 	c.lists[n.li].Remove(n.el)
 	delete(c.m, n.key)
 	if c.byBuf != nil {
-		c.sp.freeValue(&c.rel, n.buf)
+		c.sp.freeValue(&c.rel, n.buf, false)
 		delete(c.byBuf, &n.buf[0])
 	}
 }

@@ -11,7 +11,6 @@ import (
 	"strings"
 	"syscall"
 	"testing"
-	"time"
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
@@ -720,7 +719,7 @@ func TestOracleKptrStore(t *testing.T) {
 			spec.Name, spec.BTFKey, spec.BTFValue = "kptr", k.u32, val
 			kp := kpLoad(t, rs, ids, &spec, k)
 			krn := &kmap{fd: kp.maps[0], keySize: spec.KeySize, valueSize: spec.ValueSize}
-			ours, err := maps.New(maps.Spec{Type: spec.Type, KeySize: spec.KeySize, ValueSize: spec.ValueSize, MaxEntries: spec.MaxEntries, CPUs: 1,
+			ours, err := maps.New(maps.Spec{Type: spec.Type, KeySize: spec.KeySize, ValueSize: spec.ValueSize, MaxEntries: spec.MaxEntries, CPUs: 1, Kernel: kv,
 				Kptrs: []maps.KptrField{{Offset: kpSlot, Tag: tag, Name: "task_struct"}}})
 			if err != nil {
 				t.Fatalf("maps.New: %v", err)
@@ -745,6 +744,9 @@ func TestOracleKptrStore(t *testing.T) {
 					t.Errorf("%s: update: kernel %v, ours %v", label, kerr, syscallErrno(oerr))
 				}
 			}
+			// unmodelled marks the steps whose kernel result is logged
+			// and not compared.
+			unmodelled := false
 			run := func(label string, sel int, want uint32, wantRefs int64) {
 				t.Helper()
 				kret := kpRun(t, kp, uint32(sel)) //nolint:gosec // small
@@ -754,14 +756,11 @@ func TestOracleKptrStore(t *testing.T) {
 				}
 				t.Logf("%s: %s returns %d in the kernel, %d here", label, rs[sel].name, kret, uint32(oret))
 				switch {
-				case kret == uint32(oret):
-				case kv.AtLeast(bpf.KernelVersion{Major: 7, Minor: 1}) && strings.HasPrefix(label, "take after"):
-					// Observed on 7.1 to 7.3: an array update, a hash
-					// update with BPF_EXIST and a delete leave the
-					// reference in the map. 6.12 to 7.0 release it, as
-					// the interpreter does.
-					t.Logf("DIVERGENCE %s: %v keeps the reference that the interpreter releases", label, kv)
-				default:
+				case unmodelled:
+					// The kernel's answer depends on how it recycles the
+					// freed element; see maps.kptrKeepVersion.
+					t.Logf("DIVERGENCE %s: not compared on %v (kernel %d, ours %d): the allocator is not modelled", label, kv, kret, uint32(oret))
+				case kret != uint32(oret):
 					t.Errorf("%s: %s returns %d in the kernel, %d in the interpreter", label, rs[sel].name, kret, uint32(oret))
 				}
 				if uint32(oret) != want {
@@ -769,28 +768,6 @@ func TestOracleKptrStore(t *testing.T) {
 				}
 				if got := task.Refs(); got != wantRefs {
 					t.Errorf("%s: the task has %d references in the interpreter, want %d", label, got, wantRefs)
-				}
-			}
-			// drain waits for the kernel to release the reference of a
-			// replaced or deleted element, which Linux 7.1 and later may
-			// do after an RCU grace period. takePut does not consume what
-			// it finds, so polling it is safe; the wait is logged.
-			drain := func(label string) {
-				t.Helper()
-				if !kv.AtLeast(bpf.KernelVersion{Major: 7, Minor: 1}) {
-					return
-				}
-				start := time.Now()
-				for {
-					if kpRun(t, kp, takePut) == 0 {
-						t.Logf("%s: the kernel's slot was empty %v after the step", label, time.Since(start))
-						return
-					}
-					if time.Since(start) > 2*time.Second {
-						t.Logf("DIVERGENCE %s: the kernel still holds the reference after 2s", label)
-						return
-					}
-					time.Sleep(10 * time.Millisecond)
 				}
 			}
 			state := func(label string) {
@@ -821,16 +798,23 @@ func TestOracleKptrStore(t *testing.T) {
 			run("take", take, 1, 0)
 			run("take from the empty slot", take, 0, 0)
 
+			// From 7.1 an array update, and a hash or LRU hash update with
+			// BPF_EXIST, leave the reference in the slot (maps.Spec.Kernel).
+			keeps := kv.AtLeast(bpf.KernelVersion{Major: 7, Minor: 1})
+			wantTake := func(keep bool) uint32 {
+				if keep {
+					return 1
+				}
+				return 0
+			}
 			run("stash before the update", stash, 0, 1)
 			update("update", value(0xaa, 0xdead, 0xbb), maps.UpdateAny)
 			state("after update")
-			drain("after the update")
-			run("take after the update", take, 0, 0)
+			run("take after the update", take, wantTake(keeps && spec.Type == maps.TypeArray), 0)
 
 			run("stash before the exist update", stash, 0, 1)
 			update("exist update", value(0xcc, 0, 0xdd), maps.UpdateExist)
-			drain("after the exist update")
-			run("take after the exist update", take, 0, 0)
+			run("take after the exist update", take, wantTake(keeps), 0)
 
 			run("stash before the delete", stash, 0, 1)
 			kerr, oerr := krn.delete(key), maps.Errno(ours.Delete(key))
@@ -840,7 +824,9 @@ func TestOracleKptrStore(t *testing.T) {
 			}
 			if spec.Type != maps.TypeArray {
 				update("create again", value(0x33, 0, 0x44), maps.UpdateNoExist)
-				drain("after the delete")
+				// Known divergence on 7.1 and later: the kernel may give
+				// the new element the old pointer.
+				unmodelled = keeps
 				run("take after the delete", take, 0, 0)
 			} else {
 				run("take after the refused delete", take, 1, 0)

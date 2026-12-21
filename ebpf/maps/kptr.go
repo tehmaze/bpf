@@ -42,6 +42,24 @@ var (
 
 	// kptrPercpuVersion is the first release that knows "percpu_kptr".
 	kptrPercpuVersion = bpf.KernelVersion{Major: 6, Minor: 7}
+
+	// kptrKeepVersion is the first release whose updates leave the
+	// referenced kptrs of an element in place. The bpf-next series "Fix kptr
+	// dtor deadlock" (June 2026) replaced the bpf_obj_free_fields call of
+	// the update paths with a cancel of the timers and the other special
+	// fields, so a user-space update no longer drops the reference stored
+	// in a slot, and a later bpf_kptr_xchg takes the old pointer. Measured
+	// on 7.1 to 7.3: an array update (any flag), a hash or LRU hash update
+	// with BPF_EXIST. A hash or LRU hash update with BPF_ANY still frees
+	// the old element and releases the reference; before 7.1 (measured on
+	// 6.12 to 7.0) every update releases.
+	//
+	// A delete followed by a new element for the key is not modelled from
+	// 7.1 on: the kernel may show the new element the old pointer, which
+	// depends on how the allocator recycles the freed element. This package
+	// releases on delete on every release, so the two differ there (a known
+	// divergence). Close releases every reference on every release.
+	kptrKeepVersion = bpf.KernelVersion{Major: 7, Minor: 1}
 )
 
 // KptrField is a pointer member of a map value that the kernel manages as a
@@ -302,11 +320,27 @@ func mapsKeys(m map[uint32]KptrRef) func(func(uint32) bool) {
 	}
 }
 
+// WithKptrKernel selects the release whose update semantics the kptr slots
+// follow: from Linux 7.1 an update leaves the references in place (see
+// [Spec.Kernel]). The zero version means the newest release.
+func WithKptrKernel(v bpf.KernelVersion) Option {
+	return func(s *specials) { s.kernel = v }
+}
+
+// keepsOnUpdate reports whether an update that overwrites an element in
+// place leaves the references in its kptr slots, as Linux 7.1 and later do.
+func (s specials) keepsOnUpdate() bool {
+	return s.kernel == (bpf.KernelVersion{}) || s.kernel.AtLeast(kptrKeepVersion)
+}
+
 // freeValue tells the watchers and the kptr table that the map stops
-// holding the element at v.
-func (s specials) freeValue(r *releaser, v []byte) {
+// holding the element at v. With keep the element lives on, so its
+// references stay: only the watchers hear of it.
+func (s specials) freeValue(r *releaser, v []byte, keep bool) {
 	r.release(v)
-	s.kp.drop(v)
+	if !keep {
+		s.kp.drop(v)
+	}
 }
 
 // tracked reports whether the map must find elements by their storage, to

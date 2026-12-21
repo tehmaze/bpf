@@ -20,7 +20,8 @@ and the module intends to follow [Semantic Versioning](https://semver.org/).
   its hooks exist, that Override targets allow error injection, and that the
   kernel has the features the policy needs.
 - `bpf-tracing diff` searches for events on which two policies act differently
-  and prints a counterexample for each.
+  and prints a counterexample for each. `DiffReport.Capped` tells when the
+  per-identity cap cut that search short.
 - `schema/tracingpolicy.v1.8.0.json`, `v1.7.1.json` and `v1.7.0.json`: JSON
   Schemas for TracingPolicy files, for editors and CI.
 - `tetragon`: checks policies against Tetragon v1.7.0 as well.

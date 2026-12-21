@@ -80,6 +80,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `ebpf/ctx`: context layouts for the socket program types.
 - `ebpf/ctx`: sk_skb programs may write `priority` and `tc_index`, as the
   kernel allows.
+- `ebpf/ctx`: the socket program contexts take the byte and half-word loads
+  the kernel takes, and 8-byte loads of the sk_skb control buffer.
 - Run cgroup device, sysctl and sockopt programs: `ctx.CgroupDevice`,
   `ctx.Sysctl`, `ctx.Sockopt` and the `bpf_sysctl_*` helpers.
 - `bpf_strtol` and `bpf_strtoul` follow the target kernel: before Linux 6.1
@@ -142,6 +144,10 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   programs.
 - `ebpf/verifier`: judges fentry, fexit and LSM programs given the attach
   target (`Program.AttachTo`) and the kernel's BTF (`WithKernelBTF`).
+- `ebpf/verifier`: judges loads through BTF pointers and narrow argument
+  loads in fentry, fexit and LSM programs.
+- `ebpf/verifier`: a load through `mmap_file`'s first argument needs a null
+  check from Linux 7.0.
 - `ebpf/verifier`: negation keeps its bounds only from Linux 6.18, as the
   kernel does.
 - `ebpf/verifier`: `bpf_ringbuf_submit` and `bpf_ringbuf_discard` take only

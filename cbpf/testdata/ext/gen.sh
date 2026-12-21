@@ -13,7 +13,8 @@ TZ=UTC
 export TZ
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$here"
-TCPDUMP=${TCPDUMP:-/usr/sbin/tcpdump}
+. "$here/../../../scripts/lib/tools.sh"
+TCPDUMP=${TCPDUMP:-$(find_tool tcpdump)}
 PYTHON=${PYTHON:-python3}
 # debian:bookworm-20250520-slim, linux/arm64 index digest.
 IMAGE=${IMAGE:-debian@sha256:90522eeb7e5923ee2b871c639059537b30521272f10ca86fdbbbb2b75a8c40cd}

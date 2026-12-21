@@ -1,9 +1,11 @@
 #!/bin/sh
-# Regenerate the clang/llvm-objdump fixtures. Needs Homebrew LLVM (or set LLVM_BIN).
+# Regenerate the clang/llvm-objdump fixtures. Needs LLVM with the BPF target
+# (found by scripts/lib/tools.sh, or set LLVM_BIN).
 # Output is deterministic; the committed files are what the tests consume.
 set -eu
 
-LLVM_BIN=${LLVM_BIN:-/opt/homebrew/opt/llvm/bin}
+. "$(cd "$(dirname "$0")" && pwd)/../../../scripts/lib/tools.sh"
+LLVM_BIN=${LLVM_BIN:-$(find_llvm_bin)}
 HERE=$(cd "$(dirname "$0")" && pwd)
 CC=$LLVM_BIN/clang
 OBJDUMP=$LLVM_BIN/llvm-objdump

@@ -8,12 +8,13 @@
 #   NAME.TARGET.readelf.txt   llvm-readelf -S -s -r (host-path lines dropped)
 #   NAME.TARGET.btfext.txt    llvm-readelf -x .BTF.ext (hex dump of the CO-RE and line info)
 #
-# Needs Homebrew LLVM (or set LLVM_BIN). Output is deterministic: paths are
-# remapped with -fdebug-prefix-map and the tools run on relative names. The
-# committed files are what the tests consume; clang is not needed to run them.
+# Needs LLVM with the BPF target (found by scripts/lib/tools.sh, or set
+# LLVM_BIN). Output is deterministic: paths are remapped with
+# -fdebug-prefix-map and the tools run on relative names. The committed files are what the tests consume; clang is not needed to run them.
 set -eu
 
-LLVM_BIN=${LLVM_BIN:-/opt/homebrew/opt/llvm/bin}
+. "$(cd "$(dirname "$0")" && pwd)/../../../scripts/lib/tools.sh"
+LLVM_BIN=${LLVM_BIN:-$(find_llvm_bin)}
 CC=$LLVM_BIN/clang
 OBJDUMP=$LLVM_BIN/llvm-objdump
 READELF=$LLVM_BIN/llvm-readelf

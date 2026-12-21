@@ -7,7 +7,7 @@
 # Usage (from the repo root, this directory, or anywhere else):
 #   sh cbpf/testdata/gen.sh
 #
-# Needs tcpdump (TCPDUMP= overrides /usr/sbin/tcpdump).
+# Needs tcpdump (found on PATH by scripts/lib/tools.sh; TCPDUMP= overrides).
 #
 # Outputs:
 #   filters/<name>.filter            one-line filter expression
@@ -28,7 +28,8 @@ pcapdir=$(cd "$here/../../testdata/pcap" && pwd) || {
 	exit 1
 }
 
-TCPDUMP=${TCPDUMP:-/usr/sbin/tcpdump}
+. "$here/../../scripts/lib/tools.sh"
+TCPDUMP=${TCPDUMP:-$(find_tool tcpdump)}
 
 # Filter table: name|expression. The name becomes the file basename.
 FILTERS='tcp_port_80|tcp port 80

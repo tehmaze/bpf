@@ -1,13 +1,15 @@
 #!/bin/sh
 # Regenerate llvm.golden and builders.golden with llvm-mc, from the assembler
 # lines in mnemonics.txt and builders.txt (written by internal/mkopcodes).
-# Needs Homebrew LLVM (or set LLVM_BIN). Output is deterministic.
+# Needs LLVM with the BPF target
+# (found by scripts/lib/tools.sh, or set LLVM_BIN). Output is deterministic.
 #
 #   llvm.golden:     ConstName 0xNN mnemonic
 #   builders.golden: BuilderName <hex bytes of the full encoding> <objdump text>
 set -eu
 
-LLVM_BIN=${LLVM_BIN:-/opt/homebrew/opt/llvm/bin}
+. "$(cd "$(dirname "$0")" && pwd)/../../../scripts/lib/tools.sh"
+LLVM_BIN=${LLVM_BIN:-$(find_llvm_bin)}
 MC=$LLVM_BIN/llvm-mc
 OBJDUMP=$LLVM_BIN/llvm-objdump
 HERE=$(cd "$(dirname "$0")" && pwd)

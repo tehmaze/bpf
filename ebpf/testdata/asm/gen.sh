@@ -2,7 +2,8 @@
 # Regenerate the .bin oracle files next to each .s with llvm-mc: the same
 # programs, assembled by LLVM, that asm_test.go builds with ebpf.Assembler and
 # compares byte for byte. Little-endian, cpu v4 (gotol needs it). Output is
-# deterministic. Needs Homebrew LLVM (or set LLVM_BIN).
+# deterministic. Needs LLVM with the BPF target
+# (found by scripts/lib/tools.sh, or set LLVM_BIN).
 #
 # llvm-mc resolves jump and call labels itself: a bpf-to-bpf call to a label in
 # the same section is a direct pc-relative immediate (no relocation is left in
@@ -10,7 +11,8 @@
 # fails if a relocation shows up.
 set -eu
 
-LLVM_BIN=${LLVM_BIN:-/opt/homebrew/opt/llvm/bin}
+. "$(cd "$(dirname "$0")" && pwd)/../../../scripts/lib/tools.sh"
+LLVM_BIN=${LLVM_BIN:-$(find_llvm_bin)}
 HERE=$(cd "$(dirname "$0")" && pwd)
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT

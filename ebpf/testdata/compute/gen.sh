@@ -2,17 +2,22 @@
 # Regenerate the compute fixtures: <name>.<cpu>.bin (bpfel bytecode for
 # -mcpu=v1..v4) and <name>.golden (natively computed expected results).
 #
-# Needs a clang with the BPF target and llvm-objcopy (Homebrew LLVM by
-# default) and a host C compiler. Override with BPF_CC, OBJCOPY, LLVM_NM and
-# HOST_CC. The output is deterministic; the same inputs give identical bytes.
+# Needs a clang with the BPF target and llvm-objcopy (found by
+# scripts/lib/tools.sh) and a host C compiler. Override with BPF_CC, OBJCOPY,
+# LLVM_NM and HOST_CC. The output is deterministic; the same inputs give
+# identical bytes.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
 src=$here/src
-BPF_CC=${BPF_CC:-/opt/homebrew/opt/llvm/bin/clang}
-OBJCOPY=${OBJCOPY:-/opt/homebrew/opt/llvm/bin/llvm-objcopy}
-LLVM_NM=${LLVM_NM:-/opt/homebrew/opt/llvm/bin/llvm-nm}
-HOST_CC=${HOST_CC:-/usr/bin/clang}
+. "$here/../../../scripts/lib/tools.sh"
+if [ -z "${BPF_CC:-}" ] || [ -z "${OBJCOPY:-}" ] || [ -z "${LLVM_NM:-}" ]; then
+	LLVM_BIN=${LLVM_BIN:-$(find_llvm_bin)}
+fi
+BPF_CC=${BPF_CC:-$LLVM_BIN/clang}
+OBJCOPY=${OBJCOPY:-$LLVM_BIN/llvm-objcopy}
+LLVM_NM=${LLVM_NM:-$LLVM_BIN/llvm-nm}
+HOST_CC=${HOST_CC:-$(find_tool cc)}
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

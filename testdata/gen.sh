@@ -21,7 +21,8 @@ export TZ
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$here"
 
-TEXT2PCAP=${TEXT2PCAP:-text2pcap}
+. "$here/../scripts/lib/tools.sh"
+TEXT2PCAP=${TEXT2PCAP:-$(find_tool text2pcap)}
 PYTHON=${PYTHON:-python3}
 
 # Pcap captures built from pcap/<name>.txt.

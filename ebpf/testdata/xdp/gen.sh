@@ -10,8 +10,9 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 src=$here/src
 pcaps=$(cd "$here/../../../testdata/pcap" && pwd)
-BPF_CC=${BPF_CC:-/opt/homebrew/opt/llvm/bin/clang}
-TSHARK=${TSHARK:-/opt/homebrew/bin/tshark}
+. "$here/../../../scripts/lib/tools.sh"
+BPF_CC=${BPF_CC:-$(find_llvm_bin)/clang}
+TSHARK=${TSHARK:-$(find_tool tshark)}
 export LC_ALL=C
 
 tmp=$(mktemp -d)

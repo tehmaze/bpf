@@ -210,9 +210,9 @@ Each script can also be run on its own from the repository root:
 | `sh seccomp/testdata/libseccomp/gen.sh` | docker (libseccomp 2.5.5 is built in the image defined by `seccomp/testdata/libseccomp/Dockerfile`) |
 | `sh cbpf/testdata/asm/gen.sh` | docker (the kernel's `bpf_asm` at v6.12 is built in the image defined by `cbpf/testdata/asm/Dockerfile`) |
 | `sh cbpf/testdata/ext/gen.sh` | docker, a host `tcpdump`, `python3` |
-| `sh ebpf/testdata/clang/gen.sh` | clang, `llvm-objcopy`, `llvm-objdump` with the BPF target (default path `/opt/homebrew/opt/llvm/bin`, override with `LLVM_BIN`) |
+| `sh ebpf/testdata/clang/gen.sh` | clang, `llvm-objcopy`, `llvm-objdump` with the BPF target (found by `scripts/lib/tools.sh`, override with `LLVM_BIN`) |
 | `sh ebpf/testdata/compute/gen.sh` | the same LLVM tools plus `llvm-nm` and a host C compiler (`BPF_CC`, `OBJCOPY`, `LLVM_NM`, `HOST_CC`) |
 | `sh ebpf/testdata/xdp/gen.sh` | clang with the BPF target and `tshark` (`BPF_CC`, `TSHARK`) |
 | `sh ebpf/testdata/conformance/gen.sh [sha]` | `git` and network access; update the pin in `SOURCES.md` if you change it |
 
-Outputs are deterministic. Several defaults are Homebrew paths on macOS.
+Outputs are deterministic. The scripts find their tools with `scripts/lib/tools.sh`: first on `PATH`, then in Homebrew and other well-known directories. For LLVM it takes the first installation whose clang has the BPF target, so the clang that ships with Xcode is skipped.

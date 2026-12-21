@@ -1,12 +1,13 @@
 #!/bin/sh
 # Regenerate the netprog fixtures: one .o per source in src/, built with
 # clang for the little-endian BPF target. Needs clang with the BPF target
-# (Homebrew LLVM, or set BPF_CC). The output is deterministic: paths are
-# remapped and clang runs on relative names.
+# (found by scripts/lib/tools.sh, or set BPF_CC). The output is deterministic:
+# paths are remapped and clang runs on relative names.
 set -eu
 
 HERE=$(cd "$(dirname "$0")" && pwd)
-BPF_CC=${BPF_CC:-/opt/homebrew/opt/llvm/bin/clang}
+. "$HERE/../../../scripts/lib/tools.sh"
+BPF_CC=${BPF_CC:-$(find_llvm_bin)/clang}
 NAMES='xdp_parse xdp_rewrite xdp_encap xdp_tail tc_classify socket_filter'
 
 cd "$HERE/src"

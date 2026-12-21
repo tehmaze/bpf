@@ -43,7 +43,7 @@ names, so the output does not depend on where the checkout lives.
 ./gen.sh
 ```
 
-Set `LLVM_BIN` if the LLVM tools are not in `/opt/homebrew/opt/llvm/bin`.
+`scripts/lib/tools.sh` finds the LLVM tools; set `LLVM_BIN` to use other ones.
 The script needs `clang`, `llvm-objdump` and `llvm-readelf` from the same
 LLVM install.
 

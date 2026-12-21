@@ -24,7 +24,7 @@ import (
 // it formatted into a second map, and returns the helper's result.
 
 const (
-	hsRdonlyProg = 1 << 3 // BPF_F_RDONLY_PROG
+	hsRdonlyProg = 1 << 7 // BPF_F_RDONLY_PROG
 	hsRoSize     = 1024
 	hsOutSize    = 128
 
@@ -63,7 +63,7 @@ func hsKernelRun(t *testing.T, insns []ebpf.Instruction, ro []byte) (o hsOutcome
 	}
 	prog, res, err := LoadProgram(ProgramSpec{Type: ProgRawTracepoint, Name: "hstr", Instructions: insns, Maps: specs})
 	if err != nil {
-		t.Skipf("the kernel cannot create the maps: %v", err)
+		t.Fatalf("creating the maps: %v", err)
 	}
 	if !res.Loaded {
 		if regexp.MustCompile(`unknown func|invalid func|cannot use helper`).MatchString(res.Log) {
@@ -412,10 +412,16 @@ func hsStrtoxProg(id int32) []ebpf.Instruction {
 	}
 }
 
+// hsStrtoxBaseSince is the kernel from which bpf_strtol and bpf_strtoul are
+// base helpers that every program type may call. Before it only
+// cgroup_sysctl programs (Linux 5.2) have them. This is observed, not taken
+// from a table: the verifier refuses them in sched_cls on 5.15 and older and
+// offers them on every pinned kernel from 6.1 to 7.3.
+var hsStrtoxBaseSince = bpf.KernelVersion{Major: 6, Minor: 1}
+
 // TestOracleHelperStrtoxVerifier checks where bpf_strtol and bpf_strtoul are
-// offered: the verifier accepts them in a cgroup_sysctl program (Linux 5.2)
-// and refuses them in a sched_cls program. A test run cannot run a sysctl
-// program, so what they return is not checked here.
+// offered: to cgroup_sysctl programs from Linux 5.2, to sched_cls programs
+// only from [hsStrtoxBaseSince].
 //
 // Run with: go test ./loadcheck -run TestOracleHelperStrtoxVerifier
 func TestOracleHelperStrtoxVerifier(t *testing.T) {
@@ -449,11 +455,98 @@ func TestOracleHelperStrtoxVerifier(t *testing.T) {
 			if err != nil {
 				t.Skipf("load: %v", err)
 			}
-			if res.Loaded {
-				t.Errorf("the verifier offers bpf_%s to sched_cls programs", h.name)
-			} else if !refused.MatchString(res.Log) {
+			switch {
+			case k.AtLeast(hsStrtoxBaseSince) && !res.Loaded:
+				t.Errorf("the verifier does not offer bpf_%s to sched_cls programs on %v: %s", h.name, k, lastLogLine(res.Log))
+			case !k.AtLeast(hsStrtoxBaseSince) && res.Loaded:
+				t.Errorf("the verifier offers bpf_%s to sched_cls programs on %v", h.name, k)
+			case !res.Loaded && !refused.MatchString(res.Log):
 				t.Errorf("rejected for another reason: %s", lastLogLine(res.Log))
 			}
 		})
+	}
+}
+
+// hsStrtoxRunProg calls the helper on rodata+0 with a constant length and
+// flags, a result slot at fp-8 preset to 0x5a5a..., copies the slot to the
+// output map and returns the helper's result.
+func hsStrtoxRunProg(id, length, flags int32) []ebpf.Instruction {
+	return []ebpf.Instruction{
+		ebpf.LdImm64(ebpf.R1, 0x5a5a5a5a5a5a5a5a),
+		ebpf.StxDW(ebpf.R10, ebpf.R1, -8),
+		ebpf.LdMapValue(ebpf.R1, 0, 0),
+		ebpf.Mov64Imm(ebpf.R2, length),
+		ebpf.Mov64Imm(ebpf.R3, flags),
+		ebpf.Mov64Reg(ebpf.R4, ebpf.R10), ebpf.Add64Imm(ebpf.R4, -8),
+		ebpf.CallImm(id),
+		ebpf.Mov64Reg(ebpf.R6, ebpf.R0),
+		ebpf.LdMapValue(ebpf.R9, 1, 0),
+		ebpf.LdxDW(ebpf.R8, ebpf.R10, -8), ebpf.StxDW(ebpf.R9, ebpf.R8, 0),
+		ebpf.Mov64Reg(ebpf.R0, ebpf.R6),
+		ebpf.Exit(),
+	}
+}
+
+// TestOracleHelperStrtoxRun compares what bpf_strtol and bpf_strtoul return
+// and store in *res, over bases, signs, white space, prefixes, overflow,
+// missing digits, a cut length and bad flags. They are base helpers from
+// [hsStrtoxBaseSince], so a raw tracepoint test run can call them.
+//
+// Run with: go test ./loadcheck -run TestOracleHelperStrtoxRun
+func TestOracleHelperStrtoxRun(t *testing.T) {
+	needDisposableMaps(t)
+	if k, _ := RunningKernel(); !k.AtLeast(hsStrtoxBaseSince) {
+		t.Skipf("bpf_strtol is not callable from raw tracepoint programs before Linux %v, this is %v", hsStrtoxBaseSince, k)
+	}
+	cases := []struct {
+		in     string
+		length int32 // 0: len(in)+1
+		flags  int32
+	}{
+		{"123", 0, 10}, {"42abc", 0, 10}, {"99", 0, 0}, {"  \t\n7", 0, 10}, {"\v\f\r5", 0, 10},
+		{"-15", 0, 10}, {" -15", 0, 10}, {"- 15", 0, 10}, {"--1", 0, 10}, {"+5", 0, 10}, {"-", 0, 10},
+		{"abc", 0, 10}, {"", 1, 10}, {"   ", 0, 10},
+		{"ff", 0, 16}, {"0xFF", 0, 16}, {"0Xff", 0, 16}, {"0xg", 0, 16}, {"0x", 0, 16}, {"-0x10", 0, 16},
+		{"0x1f", 0, 0}, {"017", 0, 0}, {"0", 0, 0}, {"0x", 0, 0}, {"078", 0, 0}, {"08", 0, 0}, {"-017", 0, 0},
+		{"17", 0, 8}, {"9", 0, 8}, {"0x10", 0, 8}, {"1f", 0, 10}, {"0x10", 0, 10},
+		{"12345", 3, 10}, {"12345", 1, 10}, {"12345", 5, 10}, {"0x1f", 3, 16}, {"0x1f", 2, 16}, {"- 1", 1, 10},
+		{"18446744073709551615", 0, 10}, {"18446744073709551616", 0, 10},
+		{"9223372036854775807", 0, 10}, {"9223372036854775808", 0, 10},
+		{"-9223372036854775808", 0, 10}, {"-9223372036854775809", 0, 10},
+		{"0xffffffffffffffff", 0, 16}, {"0x10000000000000000", 0, 16}, {"99999999999999999999999999", 0, 10},
+		{"1", 0, 2}, {"1", 0, 3}, {"1", 0, 36}, {"1", 0, 0x20 | 10}, {"1", 0, 1 << 20}, {"1", 0, -1},
+		{"1", -1, 10},
+	}
+	for _, h := range []struct {
+		id   int32
+		name string
+	}{{ebpf.HelperStrtol, "strtol"}, {ebpf.HelperStrtoul, "strtoul"}} {
+		for _, c := range cases {
+			length := c.length
+			switch length {
+			case 0:
+				length = int32(len(c.in)) + 1
+			case -1:
+				length = 0
+			}
+			t.Run(fmt.Sprintf("%s/%q_len%d_flags%#x", h.name, c.in, length, uint32(c.flags)), func(t *testing.T) {
+				ro := hsRodata(map[int][]byte{0: append([]byte(c.in), 0)})
+				ours := hsOurRun(t, hsStrtoxRunProg(h.id, length, c.flags), ro)
+				kern, rejected := hsKernelRun(t, hsStrtoxRunProg(h.id, length, c.flags), ro)
+				if rejected != "" {
+					t.Logf("the kernel rejects the program at load: %s", rejected)
+					if int32(ours.ret) >= 0 {
+						t.Errorf("the kernel rejects the program but the interpreter returns %d", int32(ours.ret))
+					}
+					return
+				}
+				if kern.ret != ours.ret {
+					t.Errorf("return value: kernel %d, interpreter %d", int32(kern.ret), int32(ours.ret))
+				}
+				if !bytes.Equal(kern.out[:8], ours.out[:8]) {
+					t.Errorf("*res: kernel %x, interpreter %x", kern.out[:8], ours.out[:8])
+				}
+			})
+		}
 	}
 }

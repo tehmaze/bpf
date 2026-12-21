@@ -385,6 +385,7 @@ func TestOracleLSMProbeLoadWalk(t *testing.T) {
 	var loads []walkLoad
 	accepted := map[string]int{}
 	tried := map[string]int{}
+	offsets := map[string][]int32{}
 	for _, l := range cands {
 		class := fmt.Sprintf("%d bytes", l.size)
 		if l.signed {
@@ -403,10 +404,11 @@ func TestOracleLSMProbeLoadWalk(t *testing.T) {
 		}
 		_ = p.Close()
 		accepted[class]++
+		offsets[class] = append(offsets[class], l.off)
 		loads = append(loads, l)
 	}
 	for class, n := range tried {
-		t.Logf("kernel %v: %d of %d loads of %s accepted by the verifier", kv, accepted[class], n, class)
+		t.Logf("kernel %v: %d of %d loads of %s accepted by the verifier, at offsets %v", kv, accepted[class], n, class, offsets[class])
 	}
 	if len(loads) == 0 {
 		t.Skip("the verifier refuses every load through the inode pointer")

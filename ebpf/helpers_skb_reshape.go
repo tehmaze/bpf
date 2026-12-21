@@ -83,10 +83,11 @@ const (
 	adjRoomDecapL3 = AdjRoomDecapL3IPv4 | AdjRoomDecapL3IPv6
 	adjRoomDecapL4 = AdjRoomDecapL4GRE | AdjRoomDecapL4UDP
 
-	// adjRoomEarlyBad are the unknown flags that even the newest releases
-	// refuse before the length, protocol and mode checks: the sweep saw bit 20
-	// refused early and bit 12 late, so the boundary is a guess (bit 16).
-	adjRoomEarlyBad = 0x00ffffffffff0000
+	// adjRoomUnnamed are two flags (bits 11 and 12) that 7.3 knows, along
+	// with the L4 decap flags, and whose meaning the sweep did not show: the
+	// kernel accepts them like any known flag, and the model gives them no
+	// effect.
+	adjRoomUnnamed = 3 << 11
 
 	// adjRoomMaxDiff is the largest len_diff, in either direction.
 	adjRoomMaxDiff = 0xfff
@@ -106,20 +107,16 @@ const (
 	skbProtoIPv6 = 0xdd86
 )
 
-// Releases where the flags of bpf_skb_adjust_room appeared, as the first
-// pinned release that accepts them (the first sweep saw NO_CSUM_RESET accepted
-// on 5.10 and ENCAP_L2_ETH refused there and accepted on 5.15; adjRoomFlagsLate
-// is the release that checks unknown flags after the length, protocol and mode
-// checks, where earlier ones check them first): before the first of these only flags 0
-// is accepted, and MAC mode gives -ENOTSUPP. The dates come from the kernel
-// history and are first guesses that the oracle corrects: the encapsulation
-// flags, FIXED_GSO and BPF_ADJ_ROOM_MAC from 5.4, NO_CSUM_RESET from 5.15,
-// the L3 decap flags from 6.6 and the L4 decap flags from 7.3.
+// Releases where the flags of bpf_skb_adjust_room appeared, as the sweeps saw
+// them on the pinned releases: before 5.4 only flags 0 is accepted and MAC mode
+// gives -ENOTSUPP (the mode is also checked before the length there). The
+// encapsulation flags, FIXED_GSO and MAC mode come with 5.4, NO_CSUM_RESET with
+// 5.10, ENCAP_L2_ETH with 5.15, the L3 decap flags with 6.6, and the L4 decap
+// flags and two unnamed flags (bits 11 and 12) with 7.3.
 var (
 	adjRoomFlagsSince   = bpf.KernelVersion{Major: 5, Minor: 4}
 	adjRoomNoCsumSince  = bpf.KernelVersion{Major: 5, Minor: 10}
 	adjRoomL2EthSince   = bpf.KernelVersion{Major: 5, Minor: 15}
-	adjRoomFlagsLate    = bpf.KernelVersion{Major: 7, Minor: 3}
 	adjRoomDecapL3Since = bpf.KernelVersion{Major: 6, Minor: 6}
 	adjRoomDecapL4Since = bpf.KernelVersion{Major: 7, Minor: 3}
 	adjRoomModeMACSince = bpf.KernelVersion{Major: 5, Minor: 4}
@@ -179,10 +176,9 @@ func skbSince(s *ctx.SKB, v bpf.KernelVersion) bool {
 // skb->protocol to that of the flag, and a grow with ENCAP_L3_IPV4 or _IPV6
 // to the protocol of the outer header the flag names. A shrink that would cut
 // past the end of the packet gives -ENOMEM (unverified). Both DECAP_L3 flags
-// give -EINVAL, and so does a DECAP_L4 flag in MAC mode without a DECAP_L3
-// flag (the sweep saw both on 6.6 and 7.3). From
-// [adjRoomFlagsLate] the unknown flags are checked after the mode instead of
-// before the length. The GSO state and the inner header
+// give -EINVAL (6.6 on), and so does a DECAP_L4 flag without a DECAP_L3 flag
+// (7.3) unless the shrink leaves just the network header. Bits 11 and 12 are
+// known flags of 7.3 that the model gives no effect. The GSO state and the inner header
 // offsets that the helper keeps are not visible to a program in a test run
 // and are not modelled, nor is the checksum state that NO_CSUM_RESET
 // preserves. Releases before [adjRoomFlagsSince] accept flags 0 only and
@@ -233,7 +229,7 @@ func adjRoomFlagsOf(s *ctx.SKB) uint64 {
 		f |= adjRoomDecapL3
 	}
 	if skbSince(s, adjRoomDecapL4Since) {
-		f |= adjRoomDecapL4
+		f |= adjRoomDecapL4 | adjRoomUnnamed
 	}
 	return f
 }
@@ -269,12 +265,8 @@ func helperSkbAdjustRoom(c *Call) (uint64, error) {
 	if shrink {
 		abs = -uint64(int64(diff))
 	}
-	late := skbSince(s, adjRoomFlagsLate)
 	old := !skbSince(s, adjRoomFlagsSince)
-	if !late && flags&^adjRoomFlagsOf(s) != 0 {
-		return negErrno(eINVAL), nil
-	}
-	if late && flags&adjRoomEarlyBad != 0 {
+	if flags&^adjRoomFlagsOf(s) != 0 {
 		return negErrno(eINVAL), nil
 	}
 	modeOK := mode == AdjRoomNet || (mode == AdjRoomMAC && skbSince(s, adjRoomModeMACSince))
@@ -302,16 +294,11 @@ func helperSkbAdjustRoom(c *Call) (uint64, error) {
 		off += base
 	}
 
-	if late && flags&^adjRoomFlagsOf(s) != 0 {
-		return negErrno(eINVAL), nil
-	}
-
 	minLen := base
 	if flags&(adjRoomDecapL3|adjRoomDecapL4) != 0 {
 		switch {
 		case !shrink,
-			flags&adjRoomDecapL3 == adjRoomDecapL3,
-			flags&adjRoomDecapL3 == 0 && mode == AdjRoomMAC:
+			flags&adjRoomDecapL3 == adjRoomDecapL3:
 			return negErrno(eINVAL), nil
 		}
 		switch flags & adjRoomDecapL3 {
@@ -329,6 +316,12 @@ func helperSkbAdjustRoom(c *Call) (uint64, error) {
 	}
 
 	if shrink {
+		// A DECAP_L4 flag without a DECAP_L3 flag is refused (-EINVAL) unless
+		// the shrink takes everything after the network header; the
+		// sweep saw 8 bytes refused in both modes and 66 accepted.
+		if flags&adjRoomDecapL4 != 0 && flags&adjRoomDecapL3 == 0 && uint64(curLen)-abs != uint64(minLen) {
+			return negErrno(eINVAL), nil
+		}
 		if flags&^(AdjRoomFixedGSO|AdjRoomNoCsumReset|adjRoomDecapL3|adjRoomDecapL4) != 0 {
 			return negErrno(eINVAL), nil
 		}

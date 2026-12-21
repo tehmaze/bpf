@@ -342,22 +342,28 @@ func TestSkbReshapeShortPackets(t *testing.T) {
 	}
 }
 
-func TestSkbAdjustRoomFlagOrder(t *testing.T) {
+func TestSkbAdjustRoomUnnamedFlags(t *testing.T) {
 	arp := metaFrame("10.0.0.1", "10.0.0.2", 1, 2, 4)
 	arp[12], arp[13] = 0x08, 0x06
 	for _, tc := range []struct {
 		name  string
+		k     bpf.KernelVersion
 		flags uint64
 		want  uint64
 	}{
-		{"bit 12 is checked after the protocol", 1 << 12, errnoOf(skbENOTSUPP)},
-		{"bit 20 is checked before it", 1 << 20, errnoOf(eINVAL)},
+		{"bit 11 on 7.3", bpf.KernelVersion{Major: 7, Minor: 3}, 1 << 11, errnoOf(skbENOTSUPP)},
+		{"bit 12 on 7.3", bpf.KernelVersion{Major: 7, Minor: 3}, 1 << 12, errnoOf(skbENOTSUPP)},
+		{"bit 12 on 7.2", bpf.KernelVersion{Major: 7, Minor: 2}, 1 << 12, errnoOf(eINVAL)},
+		{"bit 13 on 7.3", bpf.KernelVersion{Major: 7, Minor: 3}, 1 << 13, errnoOf(eINVAL)},
+		{"bit 20 on 7.3", bpf.KernelVersion{Major: 7, Minor: 3}, 1 << 20, errnoOf(eINVAL)},
 	} {
-		s := tcSKB(arp)
-		s.Kernel = bpf.KernelVersion{Major: 7, Minor: 3}
-		if got := callMeta(t, s, nil, HelperSkbAdjustRoom, ctxToR1, movK(R2, 8), movK(R3, 0), LdImm64(R4, tc.flags)); got != tc.want {
-			t.Errorf("%s: returned %#x", tc.name, got)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			s := tcSKB(arp)
+			s.Kernel = tc.k
+			if got := callMeta(t, s, nil, HelperSkbAdjustRoom, ctxToR1, movK(R2, 8), movK(R3, 0), LdImm64(R4, tc.flags)); got != tc.want {
+				t.Errorf("returned %#x", got)
+			}
+		})
 	}
 }
 
@@ -388,11 +394,11 @@ func TestSkbAdjustRoomReleases(t *testing.T) {
 		{"encap l2 eth on 5.15", kv(5, 15), 28, eth, 0, skbProtoIPv4},
 		{"encap v6 sets the protocol", kv(6, 1), 40, AdjRoomEncapL3IPv6, 0, skbProtoIPv6},
 		{"unknown flag and bad length, 7.2", kv(7, 2), 5000, 1 << 12, errnoOf(eINVAL), skbProtoIPv4},
-		{"unknown flag and bad length, 7.3", kv(7, 3), 5000, 1 << 12, errnoOf(eFAULT), skbProtoIPv4},
-		{"unknown flag, 7.3", kv(7, 3), 8, 1 << 12, errnoOf(eINVAL), skbProtoIPv4},
+		{"unknown flag, 7.3", kv(7, 3), 8, 1 << 13, errnoOf(eINVAL), skbProtoIPv4},
 		{"both decap l3 flags", kv(6, 6), -20, AdjRoomDecapL3IPv4 | AdjRoomDecapL3IPv6, errnoOf(eINVAL), skbProtoIPv4},
 		{"decap l4 on 7.2", kv(7, 2), -8, AdjRoomDecapL4UDP, errnoOf(eINVAL), skbProtoIPv4},
-		{"decap l4 alone in mac mode on 7.3", kv(7, 3), -8, AdjRoomDecapL4UDP, errnoOf(eINVAL), skbProtoIPv4},
+		{"decap l4 alone on 7.3", kv(7, 3), -8, AdjRoomDecapL4UDP, errnoOf(eINVAL), skbProtoIPv4},
+		{"decap l4 alone to the header on 7.3", kv(7, 3), -40, AdjRoomDecapL4UDP, 0, skbProtoIPv4},
 		{"decap l4 with l3 in mac mode on 7.3", kv(7, 3), -28, AdjRoomDecapL3IPv4 | AdjRoomDecapL4UDP, 0, skbProtoIPv4},
 		{"bad length and bad mode on 4.19", kv(4, 19), 5000, 0, errnoOf(skbENOTSUPP), skbProtoIPv4},
 	} {

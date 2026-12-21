@@ -20,12 +20,16 @@ const (
 	// shared by every attach type.
 	CgroupStorageIDKeySize = 8
 
-	// CgroupStorageMaxValueSize is the largest value that [New] accepts.
-	// The kernel's limit grew: 4.19 to 5.10 refuse more than 4096 bytes
-	// (E2BIG), 5.15 and later accept more, and 65536 is refused
-	// everywhere. The exact limit of the newer kernels is not known yet,
-	// so this is the largest size that is not known to fail.
-	CgroupStorageMaxValueSize = 65535
+	// CgroupStorageMaxValueSize is the largest value of a
+	// [TypeCgroupStorage] map that [New] accepts: 65471, measured on Linux
+	// 5.15 to 7.3 (Linux 4.19 to 5.10 stop at 4096 bytes and answer E2BIG
+	// above it).
+	CgroupStorageMaxValueSize = 65471
+
+	// PerCPUCgroupStorageMaxValueSize is the same limit for a
+	// [TypePerCPUCgroupStorage] map: 32768, measured on Linux 5.15 to 7.3
+	// (4096 before).
+	PerCPUCgroupStorageMaxValueSize = 32768
 
 	// cgroupStorageFlagMask is what the newest kernels accept in
 	// map_flags: BPF_F_NUMA_NODE and the access flags BPF_F_RDONLY,
@@ -136,9 +140,9 @@ func (s *cgroupStorage) attachStorage(id uint64, attach uint32) []byte {
 }
 
 // Detach frees the storage of a cgroup and attach type. It is the host's
-// way to drop a storage: the kernel does not free one when the program is
-// detached, the storage stays readable until the cgroup or the map goes
-// away. It reports [ErrKeyNotExist] if there is none.
+// way to drop a storage: Linux 5.10 and later do not free one when the
+// program is detached and keep it readable until the cgroup or the map
+// goes away, and so do we; Linux 4.19 and 5.4 free it at the detach. It reports [ErrKeyNotExist] if there is none.
 func (s *cgroupStorage) Detach(cgroup uint64, attachType uint32) error {
 	k := s.norm(cgroup, attachType)
 	s.mu.Lock()
@@ -236,8 +240,8 @@ func cgroupUpdateFlags(flags uint64) error {
 // each cgroup (and attach type) that a program using the map is attached to,
 // which a program reaches with bpf_get_local_storage.
 //
-// The kernel creates the storage when the program is attached and keeps it
-// after the detach; the syscall side can only read and overwrite a
+// The kernel creates the storage when the program is attached and, from
+// Linux 5.10, keeps it after the detach (4.19 and 5.4 free it); the syscall side can only read and overwrite a
 // storage that exists. [CgroupStorage.Attach] and [CgroupStorage.Detach] do
 // the attaching for the host, and bpf_get_local_storage calls
 // [CgroupStorage.Local], which creates a missing storage: that is the
@@ -248,7 +252,8 @@ func cgroupUpdateFlags(flags uint64) error {
 // the 8-byte cgroup id from Linux 5.9. max_entries must be 0. Lookup of a
 // cgroup without storage fails with ENOENT, update with ENOENT, and with
 // EINVAL for BPF_NOEXIST and for BPF_F_LOCK on a value without a spin lock.
-// Delete fails with EINVAL.
+// Delete fails with EINVAL. The largest value is [CgroupStorageMaxValueSize]
+// from Linux 5.15, 4096 bytes before.
 type CgroupStorage struct {
 	*cgroupStorage
 }
@@ -308,7 +313,9 @@ func (s *CgroupStorage) Update(key, value []byte, flags uint64) error {
 // PerCPUCgroupStorage is a BPF_MAP_TYPE_PERCPU_CGROUP_STORAGE (Linux 4.20):
 // a [CgroupStorage] with one value per CPU. bpf_get_local_storage gives the
 // program the slot of its CPU; the syscall side reads and writes all CPUs in
-// the layout of the other per-CPU maps. It implements [PerCPU].
+// the layout of the other per-CPU maps. The largest value is
+// [PerCPUCgroupStorageMaxValueSize] from Linux 5.15, 4096 bytes before. It
+// implements [PerCPU].
 type PerCPUCgroupStorage struct {
 	*cgroupStorage
 }

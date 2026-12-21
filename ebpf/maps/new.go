@@ -175,8 +175,12 @@ func New(s Spec) (Map, error) {
 		if s.KeySize != CgroupStorageKeySize && s.KeySize != CgroupStorageIDKeySize {
 			return bad("key size must be 16, or 8 from Linux 5.9")
 		}
-		if s.ValueSize == 0 || s.ValueSize > CgroupStorageMaxValueSize {
-			return bad("value size must be 1 to 65535")
+		limit := uint32(CgroupStorageMaxValueSize)
+		if s.Type == TypePerCPUCgroupStorage {
+			limit = PerCPUCgroupStorageMaxValueSize
+		}
+		if s.ValueSize == 0 || s.ValueSize > limit {
+			return bad(fmt.Sprintf("value size must be 1 to %d", limit))
 		}
 		if s.MaxEntries != 0 {
 			return bad("max entries must be 0")

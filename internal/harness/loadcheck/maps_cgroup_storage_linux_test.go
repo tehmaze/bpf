@@ -214,16 +214,56 @@ func TestOracleCgroupStorageCreate(t *testing.T) {
 					_, kerr := lsCreateMap(t, tc.spec)
 					_, oerr := maps.New(maps.Spec{Type: st.typ, KeySize: tc.spec.key, ValueSize: tc.spec.value, MaxEntries: tc.spec.entries, Flags: tc.spec.flags})
 					t.Logf("kernel: %v, ours: %v", kerr, oerr)
-					// The value size limit differs between releases and
-					// ours is provisional: sizes above a page are logged
-					// for the sweep to read, not compared.
-					if (kerr == 0) != (oerr == nil) && tc.spec.value <= 4096 {
-						t.Errorf("kernel %v, ours %v", kerr, oerr)
+					// Linux 4.19 to 5.10 refuse values above 4096 bytes; ours
+					// follows the newer kernels, so on the old ones the
+					// answer is a documented divergence, not an error.
+					if (kerr == 0) != (oerr == nil) {
+						if tc.spec.value > 4096 && !kv.AtLeast(bpf.KernelVersion{Major: 5, Minor: 15}) {
+							t.Logf("documented divergence on Linux before 5.15: kernel %v, ours %v", kerr, oerr)
+						} else {
+							t.Errorf("kernel %v, ours %v", kerr, oerr)
+						}
 					}
 					if kerr != 0 && oerr != nil && !errors.Is(oerr, maps.ErrInvalidSpec) {
 						t.Errorf("ours %v is not ErrInvalidSpec", oerr)
 					}
 				})
+			}
+		})
+	}
+}
+
+// TestOracleCgroupStorageMaxValueSize finds the largest value size that the
+// kernel accepts for each type, by bisection between 4096 (accepted on
+// every kernel) and 65536 (refused on every kernel), and logs it as "max
+// value size N". It fails when the answer differs from the limit of ours on
+// a kernel from 5.15; older kernels stop at 4096.
+func TestOracleCgroupStorageMaxValueSize(t *testing.T) {
+	kv, _ := RunningKernel()
+	for _, st := range lsStorageTypes {
+		t.Run(st.name, func(t *testing.T) {
+			needCgroupStorage(t, st.typ)
+			lo, hi := uint32(4096), uint32(65536)
+			for hi-lo > 1 {
+				mid := lo + (hi-lo)/2
+				if _, errno := lsCreateMap(t, lsMapSpec{typ: st.typ, key: 16, value: mid}); errno == 0 {
+					lo = mid
+				} else {
+					hi = mid
+				}
+			}
+			t.Logf("max value size %d", lo)
+			ours := uint32(maps.CgroupStorageMaxValueSize)
+			if st.percpu {
+				ours = maps.PerCPUCgroupStorageMaxValueSize
+			}
+			switch {
+			case !kv.AtLeast(bpf.KernelVersion{Major: 5, Minor: 15}):
+				if lo != 4096 {
+					t.Errorf("max value size %d on a kernel before 5.15, want 4096", lo)
+				}
+			case lo != ours:
+				t.Errorf("kernel max value size %d, ours %d", lo, ours)
 			}
 		})
 	}
@@ -450,13 +490,22 @@ func TestOracleCgroupStorageAttached(t *testing.T) {
 				cg.attach(t, p)
 				attachOurs(42, 1)
 			})
-			// The storage outlives the detach: it is freed with the cgroup
-			// or the map.
+			// Linux 5.10 and later keep the storage after the detach, and
+			// so do we. 4.19 and 5.4 free it: a documented divergence.
 			if errno := cg.detach(p); errno != 0 {
 				t.Fatalf("detach: %v", errno)
 			}
-			if _, e := km.lookup(lsKey(cg.id, 1), n); e != 0 {
-				t.Errorf("lookup after detach: %v, want 0", e)
+			_, e := km.lookup(lsKey(cg.id, 1), n)
+			kv, _ := RunningKernel()
+			if kv.AtLeast(bpf.KernelVersion{Major: 5, Minor: 10}) {
+				if e != 0 {
+					t.Errorf("lookup after detach: %v, want 0", e)
+				}
+			} else {
+				t.Logf("documented divergence on Linux before 5.10: lookup after detach is %v", e)
+				if e != unix.ENOENT {
+					t.Errorf("lookup after detach: %v, want ENOENT", e)
+				}
 			}
 		})
 	}

@@ -191,7 +191,8 @@ program counter, and `KernelVersion`.
   time. Memory safety rests on run-time bounds checks and the instruction
   limit. `ebpf/verifier` does the tracking, but only for socket filter, tc,
   XDP, cgroup, kprobe, tracepoint, raw tracepoint (also writable), perf
-  event, flow dissector and LWT programs.
+  event, flow dissector, LWT, fentry, fexit and LSM programs (the last three
+  given the attach target and the kernel's BTF).
 - The eBPF guest is little endian regardless of the host. Big-endian bytecode
   can be decoded and disassembled (the clang fixtures cover `bpfeb`), but
   memory accesses are little endian.

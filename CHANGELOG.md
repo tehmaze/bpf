@@ -127,6 +127,10 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   `get_netns_cookie`, `check_mtu`, `set_retval`, `get_retval`, `csum_update`,
   `skb_load_bytes_relative` and `xdp_store_bytes`.
 - `ebpf/verifier`: judges cgroup device, sysctl and sockopt programs.
+- `ebpf/verifier`: judges fentry, fexit and LSM programs given the attach
+  target (`Program.AttachTo`) and the kernel's BTF (`WithKernelBTF`).
+- `ebpf/verifier`: negation keeps its bounds only from Linux 6.18, as the
+  kernel does.
 - `ebpf/verifier`: judges `bpf_skc_to_tcp_sock` and
   `bpf_skc_to_tcp_request_sock`, and `bpf_sk_release` of their result.
 - `ebpf/verifier`: judges the dynptr helpers: `bpf_dynptr_from_mem`, the ring

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/object"
 	"github.com/tehmaze/bpf/internal/harness/kernelbtf"
@@ -242,3 +243,52 @@ func TestDescribeKernel(t *testing.T) {
 		}
 	}
 }
+
+// TestKsymResolution says how each ksym of the LSM and uprobe objects
+// resolves against the BTF of several kernels. A variable that the kernel
+// has resolves to its VAR, and the verifier types it; one it lacks is 0, and
+// the program must then not use it. Which of the per-CPU variables the
+// objects look for exists depends on the release (pcpu_hot on 6.6 and 6.12,
+// __preempt_count and local_interrupt_disable_state on 7.3), and an object
+// that checks for one only loads when the loader resolves it where it exists.
+func TestKsymResolution(t *testing.T) {
+	tetragonobj.Require(t)
+	dir := tetragonobj.Dir(t)
+	want := map[string]map[string]bool{
+		"6.6":  {"pcpu_hot": true, "__preempt_count": false, "local_interrupt_disable_state": false, "nmi_nesting": false},
+		"6.12": {"pcpu_hot": true, "__preempt_count": false, "local_interrupt_disable_state": false, "nmi_nesting": false},
+		"7.3":  {"pcpu_hot": false, "__preempt_count": true, "local_interrupt_disable_state": true, "nmi_nesting": false},
+	}
+	for ver, exp := range want {
+		t.Run(ver, func(t *testing.T) {
+			target := kernelbtf.Spec(t, ver)
+			seen := map[string]bool{}
+			for _, name := range []string{lsmCoreName, lsmOutputName} {
+				c, err := object.LoadFile(filepath.Join(dir, name), object.WithTargetBTF(target), object.WithFuncs(stubs()))
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, e := range c.Externs {
+					if e.Kind != ebpf.ExternKsym {
+						continue
+					}
+					id, ok := KsymID(target, e.Name)
+					t.Logf("%s: ksym %s (weak %v, typed %v): resolved %v (id %d)", name, e.Name, e.Weak, e.Typed, ok, id)
+					seen[e.Name] = ok
+				}
+			}
+			for sym, ok := range exp {
+				if got, found := seen[sym]; !found {
+					t.Errorf("the LSM objects have no ksym %s", sym)
+				} else if got != ok {
+					t.Errorf("ksym %s resolves %v, want %v", sym, got, ok)
+				}
+			}
+		})
+	}
+}
+
+const (
+	lsmCoreName   = "bpf_generic_lsm_core_v61.o"
+	lsmOutputName = "bpf_generic_lsm_output_v61.o"
+)

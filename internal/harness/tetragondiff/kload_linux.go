@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"unsafe"
 
@@ -396,11 +397,17 @@ func (k *kernelObject) prepare(p *object.Program) ([]ebpf.Instruction, error) {
 			if err != nil {
 				return nil, fmt.Errorf("instruction %d: %w", i, err)
 			}
-			if !ext.Weak {
-				return nil, fmt.Errorf("instruction %d: the ksym %s is not weak, and the loader does not resolve ksyms", i, ext.Name)
+			// libbpf resolves a ksym to the VAR of the BTF of the kernel,
+			// which the verifier types (a per-CPU variable is a per-CPU
+			// pointer). One the kernel lacks is 0 if the declaration is weak,
+			// and the verifier then drops the code that checks for it.
+			if id, found := kernelKsym(ext.Name); found {
+				ins.Imm, ins.Imm64 = int32(id), uint64(id) //nolint:gosec // a BTF id.
+			} else if ext.Weak {
+				ins.Src, ins.Imm, ins.Imm64 = 0, 0, 0
+			} else {
+				return nil, fmt.Errorf("instruction %d: the kernel has no variable %s", i, ext.Name)
 			}
-			// A weak ksym that is not resolved reads as 0, as in libbpf.
-			ins.Src, ins.Imm, ins.Imm64 = 0, 0, 0
 		default:
 			continue
 		}
@@ -543,3 +550,17 @@ func tailLines(log []byte, n int) string {
 
 // errNoVmlinuxBTF is returned when the kernel has no BTF of its own.
 var errNoVmlinuxBTF = errors.New("the kernel has no /sys/kernel/btf/vmlinux")
+
+var kernelBTF struct {
+	once sync.Once
+	spec *btf.Spec
+}
+
+// kernelKsym resolves a ksym against the BTF of the running kernel.
+func kernelKsym(name string) (uint32, bool) {
+	kernelBTF.once.Do(func() { kernelBTF.spec, _ = btf.LoadFile(btf.KernelPath) })
+	if kernelBTF.spec == nil {
+		return 0, false
+	}
+	return KsymID(kernelBTF.spec, name)
+}

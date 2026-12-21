@@ -242,8 +242,8 @@ func (r *rig) loadKernel(path, entry string, target *btf.Spec, m *bpfpolicy.Mach
 			}
 			if st, ok := k.stats[n]; ok && knownRegression(runningKernel(), why, st) {
 				k.Close()
-				return nil, skipf("Linux 6.19 refuses %s at the verifier's complexity limit after %d instructions "+
-					"(24780 on 6.18 and 20122 on 7.0 with the same object): see the known gaps of the package", n, st.Insns)
+				return nil, skipf("Linux 6.19 refuses %s at the verifier's complexity limit, after %d instructions: "+
+					"a known gap, with the measured numbers in the package documentation", n, st.Insns)
 			}
 			refused = append(refused, n+": "+why)
 		}

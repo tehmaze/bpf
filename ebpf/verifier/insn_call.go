@@ -116,6 +116,17 @@ func (w *walker) innerLookup(st *verifierState, key *regState, m *MapSpec) error
 	return nil
 }
 
+// changesMap holds the helpers that a program may not call on a map that it
+// can only read (BPF_F_RDONLY_PROG). The kernels from 5.4 to 7.3 take
+// map_lookup_elem and map_peek_elem on such a map, and all of them on one
+// that the program can only write.
+var changesMap = map[string]bool{
+	"map_update_elem": true,
+	"map_delete_elem": true,
+	"map_push_elem":   true,
+	"map_pop_elem":    true,
+}
+
 // typeMismatch is the error for an argument of the wrong type.
 func typeMismatch(regno int, r *regState, expected string) error {
 	return errf(KindHelper, "R%d type=%s expected=%s", regno, typeName(r), expected)
@@ -365,6 +376,9 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 				return errf(KindMemAccess, "R%d must have zero offset when passed to release func or trusted arg to kfunc", regno)
 			}
 		}
+	}
+	if m != nil && m.Flags&mapFlagRdonlyProg != 0 && changesMap[proto.Name] {
+		return errf(KindMemAccess, "write into map forbidden")
 	}
 	if proto.Name == "set_retval" && w.c.since(7, 2) {
 		// Linux 7.2 holds the value, an int, to the range of an errno.

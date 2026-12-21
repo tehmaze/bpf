@@ -150,10 +150,6 @@ func TestOracleMapAccessFlagsProgram(t *testing.T) {
 				switch {
 				case err == nil && vm.Unverified() != nil:
 					t.Logf("flags %#x: not judged by the verifier: %v", f, vm.Unverified())
-				case err == nil && !loaded && strings.Contains(res.Log, "write into map forbidden"):
-					// The verifier does not check the helpers that change
-					// a map; the run below does.
-					t.Logf("flags %#x: the verifier accepts a helper call that the kernel refuses", f)
 				case (err == nil) != loaded:
 					t.Errorf("flags %#x: kernel loaded it: %v, verifier: %v", f, loaded, err)
 				}

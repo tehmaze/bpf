@@ -59,6 +59,15 @@ func LoadCollection(coll *object.Collection, names []string, opts ...Option) (*C
 			return nil, fmt.Errorf("loadcheck: fixing up the BTF: %w", err)
 		}
 		fd, errno, log := loadBTF(blob)
+		if errno == unix.EINVAL {
+			// A kernel before 5.6 knows no global functions in BTF.
+			if err := SanitizeBTF(blob, BTFSanitize{AllStatic: true}); err != nil {
+				return nil, fmt.Errorf("loadcheck: sanitizing the BTF: %w", err)
+			}
+			if again, e, _ := loadBTF(blob); e == 0 {
+				fd, errno = again, 0
+			}
+		}
 		if errno != 0 {
 			btfRes.BTF, btfRes.BTFErrno, btfRes.BTFLog = BTFDropped, errno, log
 		} else {

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/object"
 	"github.com/tehmaze/bpf/internal/harness/loadcheck"
 )
@@ -43,6 +44,9 @@ func TestOracleCollectionVariables(t *testing.T) {
 	}
 	if err := loadcheck.AvailableEBPF(); err != nil {
 		t.Skipf("eBPF is not available here: %v", err)
+	}
+	if k, _ := loadcheck.RunningKernel(); !k.AtLeast(bpf.KernelVersion{Major: 5, Minor: 2}) {
+		t.Skipf("Linux %d.%d has no global data: neither BPF_F_RDONLY_PROG nor direct loads of a map value", k.Major, k.Minor)
 	}
 	if binary.NativeEndian.Uint16([]byte{1, 0}) != 1 {
 		t.Skip("the fixture is little endian")

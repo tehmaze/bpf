@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/tehmaze/bpf/internal/kernelbtf"
 )
 
 // TestCorpus evaluates the whole kernel selftest corpus. Disagreements with
@@ -19,7 +21,7 @@ func TestCorpus(t *testing.T) {
 		t.Skip("BPF_SELFTESTS_DIR is not set; build the corpus with internal/selftests/build.sh")
 	}
 	start := time.Now()
-	corpus, err := Load(dir)
+	corpus, err := Load(dir, corpusOptions(t)...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,4 +88,20 @@ func TestCorpus(t *testing.T) {
 	if sum.Retval[RetvalMatch] == 0 {
 		t.Error("no retval matches; the interpreter run is broken")
 	}
+}
+
+// corpusKernel is the kernel series whose BTF the CO-RE programs of the
+// corpus are relocated against: the release that the corpus is built from.
+const corpusKernel = "7.3"
+
+// corpusOptions loads what testelf cannot with ebpf/object, against the
+// cached BTF of corpusKernel when there is one (the CO-RE programs are
+// skipped without it).
+func corpusOptions(t *testing.T) []Option {
+	spec, err := kernelbtf.Cached(corpusKernel)
+	if err != nil {
+		t.Logf("CO-RE programs stay skipped: %v (bpf-loadcheck or BPF_FETCH_KERNELS=1 go test ./ebpf/btf caches it)", err)
+		return []Option{WithObject()}
+	}
+	return []Option{WithTargetBTF(spec)}
 }

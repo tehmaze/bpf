@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/tehmaze/bpf/ebpf/btf"
-	"github.com/tehmaze/bpf/ebpf/btf/internal/kernelbtf"
+	"github.com/tehmaze/bpf/internal/kernelbtf"
 )
 
 // TestCORERelocateKernelIdentity relocates every named member of some large

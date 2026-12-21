@@ -11,7 +11,8 @@
 // skipped. The extracted BTF is cached next to the vmlinuz as vmlinux.btf, so
 // the kernel is decompressed once. A series without BTF (before 5.2, so 4.19)
 // is recorded as vmlinux.nobtf and skips the test with a message; use [HasBTF]
-// to assert it.
+// to assert it. [Cached] returns the BTF only when it is already extracted,
+// for a test that should run, with less coverage, without it.
 //
 // Only gzip-compressed payloads are supported, which is what the pinned
 // images use. The package is test support and lives under internal.

@@ -42,6 +42,16 @@ type Case struct {
 	// Subprogs are the names of the functions appended to Insns.
 	Subprogs []string
 
+	// Externs are the kfuncs and ksyms of the object, for a program that
+	// ebpf/object loaded: the immediate of a kfunc call (CALL with source
+	// ebpf.CallKfunc) or a ksym load (LD_IMM64 with source
+	// ebpf.PseudoBTFID) is an index into it. It is nil otherwise.
+	Externs []ebpf.Extern
+
+	// Object is set when ebpf/object loaded the program because testelf
+	// could not (see [WithObject]).
+	Object bool
+
 	// Expect is what the tags say.
 	Expect *Expect
 }
@@ -86,15 +96,17 @@ type Skip struct {
 	// Reason is one of the Skip* constants.
 	Reason string
 
-	// Kind refines SkipLoad with the testelf error: "core", "kfunc",
-	// "ksym", "global-data", "unsupported-reloc", "unsupported-map" or
-	// "other". It is "" for the other reasons.
+	// Kind refines SkipLoad with the loader's error: "core", "kfunc",
+	// "ksym", "kconfig", "global-data", "unsupported-reloc",
+	// "unsupported-map" or "other". With [WithObject] it is the error of
+	// ebpf/object, the second loader that was tried. It is "" for the other
+	// reasons.
 	Kind string
 
 	// Detail is the error text or the tag that caused the skip.
 	Detail string
 
-	// Err is the testelf error for SkipLoad, or the parse error.
+	// Err is the loader's error for SkipLoad, or the parse error.
 	Err error
 }
 
@@ -147,7 +159,7 @@ func loadKind(err error) string {
 // Load reads every *.bpf.o in dir, in name order. It fails when dir cannot
 // be read or holds no object. An object that testelf rejects becomes a
 // SkipObject entry and the others are still loaded.
-func Load(dir string) (*Corpus, error) {
+func Load(dir string, opts ...Option) (*Corpus, error) {
 	paths, err := filepath.Glob(filepath.Join(dir, "*.bpf.o"))
 	if err != nil {
 		return nil, err
@@ -158,7 +170,7 @@ func Load(dir string) (*Corpus, error) {
 	sort.Strings(paths)
 	c := &Corpus{}
 	for _, p := range paths {
-		cases, skips, n, err := LoadFile(p)
+		cases, skips, n, err := LoadFile(p, opts...)
 		c.Objects++
 		if err != nil {
 			c.Skips = append(c.Skips, Skip{
@@ -176,12 +188,17 @@ func Load(dir string) (*Corpus, error) {
 // LoadFile loads one object. It returns the cases, the skips and the number
 // of program functions the object has (subprograms in ".text" are not
 // programs). It fails only when testelf cannot read the file.
-func LoadFile(path string) (cases []*Case, skips []Skip, programs int, err error) {
+func LoadFile(path string, opts ...Option) (cases []*Case, skips []Skip, programs int, err error) {
+	var o options
+	for _, opt := range opts {
+		opt(&o)
+	}
 	obj, err := testelf.Load(path)
 	if err != nil {
 		return nil, nil, 0, err
 	}
 	file := filepath.Base(path)
+	objLoader := &objectLoader{path: path, opts: &o}
 	for _, f := range obj.Funcs {
 		if f.IsSubprogram() {
 			continue
@@ -212,6 +229,22 @@ func LoadFile(path string) (cases []*Case, skips []Skip, programs int, err error
 			skip.Reason, skip.Detail = SkipArch, strings.Join(exp.Arch, ",")
 		case exp.Load == LoadNoJITed:
 			skip.Reason = SkipLoadMode
+		case f.Err != nil && o.object:
+			p, oerr := objLoader.program(f.Name, obj.Maps)
+			if oerr != nil {
+				skip.Reason, skip.Kind = SkipLoad, objectKind(oerr)
+				skip.Detail, skip.Err = oerr.Error(), oerr
+				break
+			}
+			typ, attach := SectionType(f.Section)
+			cases = append(cases, &Case{
+				File: file, Func: f.Name, Section: f.Section,
+				Type: typ, Attach: attach,
+				Insns: p.insns, Maps: obj.Maps, Used: p.used, Subprogs: p.subprogs,
+				Externs: p.externs, Object: true,
+				Expect: exp,
+			})
+			continue
 		case f.Err != nil:
 			skip.Reason, skip.Kind = SkipLoad, loadKind(f.Err)
 			skip.Detail, skip.Err = f.Err.Error(), f.Err

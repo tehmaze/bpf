@@ -7,7 +7,13 @@
 // directory with internal/testelf and returns one [Case] per runnable
 // program, with the expectations that the kernel's test_loader derives from
 // the BTF decl tags ([Expect]), and one [Skip] per function that the
-// kernel would not run or that testelf cannot load.
+// kernel would not run or that cannot be loaded.
+//
+// testelf has no CO-RE, kfunc or ksym support. With [WithObject], Load
+// hands the functions that testelf rejects to ebpf/object, which handles all
+// three; [WithTargetBTF] gives it the kernel BTF that CO-RE needs. The case
+// keeps testelf's map definitions, so its maps are built the same way either
+// way.
 //
 // # Tags
 //

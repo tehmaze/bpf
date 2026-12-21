@@ -8,7 +8,7 @@ The pages are in `docs/` and the examples they show are in `examples/`.
 You need Node.js 24 (`.nvmrc`) and Go. From the repository root:
 
 ```bash
-make docs        # check the examples, then build the site into website/build
+make docs        # check the examples, then build the site into docs/pages/build
 make docs-serve  # serve the site at http://localhost:3000/bpf/ with live reload
 ```
 
@@ -43,7 +43,7 @@ extension so that the policy test skips them.
 ## Versions
 
 The root of the site shows the latest release, the first entry of
-`versions.json`. `website/docs` is the documentation of `main`, which the site
+`versions.json`. `docs/pages/docs` is the documentation of `main`, which the site
 shows under `/next` with a banner that it is unreleased. The version menu in
 the navigation bar switches between them.
 
@@ -53,7 +53,7 @@ pages show, under `versioned_docs`, `versioned_sidebars` and
 keeps the output of its release. Edit a frozen page only to fix it for readers
 of that release.
 
-[docs/releasing.md](../docs/releasing.md) has the steps of a release,
+[docs/releasing.md](../releasing.md) has the steps of a release,
 including `make docs-version VERSION=1.2.3`.
 
 `make docs-version VERSION=1.2.3 REF=v1.2.3` snapshots an existing tag

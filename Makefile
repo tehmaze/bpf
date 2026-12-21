@@ -151,21 +151,21 @@ bench:
 
 # --- Documentation site -----------------------------------------------------
 #
-#   make docs        check the examples of the site, then build it into website/build
+#   make docs        check the examples of the site, then build it into docs/pages/build
 #   make docs-serve  preview the site at http://localhost:3000/bpf/ with live reload
 #
-# The site is Docusaurus in website/ and needs Node.js (the version in
-# website/.nvmrc). Its pages show the policies, command transcripts and Go
+# The site is Docusaurus in docs/pages/ and needs Node.js (the version in
+# docs/pages/.nvmrc). Its pages show the policies, command transcripts and Go
 # programs that these tests check, so the build fails on a broken link and the
 # tests fail when an example drifts from the code.
 
-docs: website/node_modules
+docs: docs/pages/node_modules
 	go test $(TESTFLAGS) -run 'TestWebsite' ./cmd/bpf-seccomp
 	go test $(TESTFLAGS) ./internal/docexamples
-	cd website && npm run build
+	cd docs/pages && npm run build
 
-docs-serve: website/node_modules
-	cd website && npm run start
+docs-serve: docs/pages/node_modules
+	cd docs/pages && npm run start
 
 # release-check fails unless the tree is ready to be tagged vVERSION and
 # prints the release notes; the release workflow runs it again on the tag.
@@ -183,8 +183,8 @@ dist:
 # make docs-version VERSION=0.2.0.
 docs-version:
 	@test -n "$(VERSION)" || { echo "usage: make docs-version VERSION=x.y.z [REF=ref]"; exit 2; }
-	website/scripts/snapshot-version.sh $(VERSION) $(REF)
+	docs/pages/scripts/snapshot-version.sh $(VERSION) $(REF)
 
-website/node_modules: website/package.json website/package-lock.json
-	cd website && npm ci --no-audit --no-fund
+docs/pages/node_modules: docs/pages/package.json docs/pages/package-lock.json
+	cd docs/pages && npm ci --no-audit --no-fund
 	@touch $@

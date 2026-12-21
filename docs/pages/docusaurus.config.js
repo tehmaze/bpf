@@ -43,11 +43,11 @@ const config = {
           sidebarPath: './sidebars.js',
           // The root shows the latest release (the first entry of
           // versions.json); main is "Next" under /next. make docs-version
-          // adds a release, see website/README.md.
+          // adds a release, see docs/pages/README.md.
           versions: {
             current: {label: 'Next', path: 'next', banner: 'unreleased'},
           },
-          editUrl: 'https://github.com/tehmaze/bpf/edit/main/website/',
+          editUrl: 'https://github.com/tehmaze/bpf/edit/main/docs/pages/',
         },
         blog: false,
         theme: {

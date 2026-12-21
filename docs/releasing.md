@@ -14,8 +14,8 @@ For version 1.2.3:
    are the release notes, so read them as a reader of the release would: one
    or two lines per user-visible change, plain sentences, no design notes.
 2. Point the docs at the release: `` `@v1.2.3` `` in
-   `website/docs/seccomp/getting-started.mdx` and `BPF_REF: v1.2.3` in
-   `website/examples/testing/seccomp-workflow.yml`.
+   `docs/pages/docs/seccomp/getting-started.mdx` and `BPF_REF: v1.2.3` in
+   `docs/pages/examples/testing/seccomp-workflow.yml`.
 3. Freeze the documentation as version 1.2.3:
 
    ```bash

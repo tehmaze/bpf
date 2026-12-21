@@ -13,7 +13,7 @@ name: pages
 # the upload and the deployment, and ends green, so a tag push never turns red
 # because of it. Once Pages is enabled the same run publishes.
 #
-# The documentation site (website/) goes out in the same deployment, because
+# The documentation site (docs/pages/) goes out in the same deployment, because
 # a repository has one Pages site: the site at the root and the schema under
 # schema/. It is off until the repository variable PAGES_DOCS is "true".
 # To publish it:
@@ -72,16 +72,16 @@ jobs:
       - uses: actions/setup-node@v7.2.0
         if: steps.configure.outcome == 'success' && vars.PAGES_DOCS == 'true'
         with:
-          node-version-file: website/.nvmrc
+          node-version-file: docs/pages/.nvmrc
           cache: npm
-          cache-dependency-path: website/package-lock.json
+          cache-dependency-path: docs/pages/package-lock.json
 
       - name: Build the documentation site
         if: steps.configure.outcome == 'success' && vars.PAGES_DOCS == 'true'
         run: |
           make docs
           mkdir -p _site
-          cp -R website/build/. _site/
+          cp -R docs/pages/build/. _site/
 
       - name: Stage the schema
         if: steps.configure.outcome == 'success'

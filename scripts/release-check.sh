@@ -44,26 +44,26 @@ if [ -z "$(printf '%s' "$notes" | tr -d '[:space:]')" ]; then
 	err "CHANGELOG.md has no section \"## [$version] - YYYY-MM-DD\" with entries"
 fi
 
-first=$(sed -n 's/^ *"\([^"]*\)".*/\1/p' website/versions.json 2>/dev/null | head -n 1)
+first=$(sed -n 's/^ *"\([^"]*\)".*/\1/p' docs/pages/versions.json 2>/dev/null | head -n 1)
 if [ "$first" != "$version" ]; then
-	err "website/versions.json starts with \"$first\", not \"$version\": run make docs-version VERSION=$version"
+	err "docs/pages/versions.json starts with \"$first\", not \"$version\": run make docs-version VERSION=$version"
 fi
-if [ ! -d "website/versioned_docs/version-$version" ]; then
-	err "website/versioned_docs/version-$version is missing: run make docs-version VERSION=$version"
+if [ ! -d "docs/pages/versioned_docs/version-$version" ]; then
+	err "docs/pages/versioned_docs/version-$version is missing: run make docs-version VERSION=$version"
 fi
 
-if ! grep -q "\`@$tag\`" website/docs/seccomp/getting-started.mdx; then
-	err "website/docs/seccomp/getting-started.mdx does not name \`@$tag\`"
+if ! grep -q "\`@$tag\`" docs/pages/docs/seccomp/getting-started.mdx; then
+	err "docs/pages/docs/seccomp/getting-started.mdx does not name \`@$tag\`"
 fi
-if ! grep -q "BPF_REF: $tag\$" website/examples/testing/seccomp-workflow.yml; then
-	err "website/examples/testing/seccomp-workflow.yml does not set BPF_REF: $tag"
+if ! grep -q "BPF_REF: $tag\$" docs/pages/examples/testing/seccomp-workflow.yml; then
+	err "docs/pages/examples/testing/seccomp-workflow.yml does not set BPF_REF: $tag"
 fi
-if [ -d "website/versioned_docs/version-$version" ] &&
-	! grep -q "\`@$tag\`" "website/versioned_docs/version-$version/seccomp/getting-started.mdx"; then
+if [ -d "docs/pages/versioned_docs/version-$version" ] &&
+	! grep -q "\`@$tag\`" "docs/pages/versioned_docs/version-$version/seccomp/getting-started.mdx"; then
 	err "the $version snapshot was made before the pins were updated: remove it and run make docs-version again"
 fi
 
-stale=$(grep -rlE 'no tagged release|has no release' website/docs README.md docs 2>/dev/null || true)
+stale=$(grep -rlE 'no tagged release|has no release' docs/pages/docs README.md docs/*.md 2>/dev/null || true)
 if [ -n "$stale" ]; then
 	err "these files still say there is no release: $stale"
 fi

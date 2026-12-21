@@ -36,7 +36,7 @@ func verdict(path string, nr int32) seccomp.Action {
 // the raw BPF program applies it only when the default action denies. An
 // allow list denies such a number, with ENOSYS when the option is set.
 func Example_unknownCalls() {
-	const dir = "../../website/examples/concepts/"
+	const dir = "../../docs/pages/examples/concepts/"
 
 	mount, _ := seccomp.ArchX86_64.Syscall("mount")
 	read, _ := seccomp.ArchX86_64.Syscall("read")

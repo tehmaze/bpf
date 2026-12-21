@@ -278,7 +278,7 @@ jobs:
         run: make grouptests
 
   docs:
-    # Builds the documentation site (website/) after checking its examples:
+    # Builds the documentation site (docs/pages/) after checking its examples:
     # make docs runs the tests of the policies, command transcripts and Go
     # programs the pages show, then the Docusaurus build, which fails on a
     # broken link. Like builtin-tests the job always starts and finishes at
@@ -320,7 +320,7 @@ jobs:
             exit 0
           fi
           changed=$(git diff --name-only "$base" HEAD -- \
-            'website/**' \
+            'docs/pages/**' \
             'internal/docexamples/**' \
             cmd/bpf-seccomp/website_test.go)
           if [ -n "$changed" ]; then
@@ -336,9 +336,9 @@ jobs:
       - uses: actions/setup-node@v7.2.0
         if: steps.changes.outputs.run == 'true'
         with:
-          node-version-file: website/.nvmrc
+          node-version-file: docs/pages/.nvmrc
           cache: npm
-          cache-dependency-path: website/package-lock.json
+          cache-dependency-path: docs/pages/package-lock.json
       - name: Check the examples and build the site
         if: steps.changes.outputs.run == 'true'
         run: make docs

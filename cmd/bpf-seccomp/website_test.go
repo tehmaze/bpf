@@ -15,7 +15,7 @@ import (
 	"github.com/tehmaze/bpf/seccomp/policy"
 )
 
-// The examples of the documentation site live in website/examples, and its
+// The examples of the documentation site live in docs/pages/examples, and its
 // pages show them from there. These tests keep them true to the code:
 //
 //   - every policy (*.yaml) validates and compiles to classic BPF, except
@@ -26,9 +26,9 @@ import (
 // Run with -update to rewrite the transcripts after a change that alters
 // output on purpose, then review the diff.
 
-var update = flag.Bool("update", false, "rewrite the transcripts of website/examples")
+var update = flag.Bool("update", false, "rewrite the transcripts of docs/pages/examples")
 
-const examplesDir = "../../website/examples"
+const examplesDir = "../../docs/pages/examples"
 
 func TestWebsitePolicies(t *testing.T) {
 	var n int
@@ -128,7 +128,7 @@ func TestWebsiteTranscripts(t *testing.T) {
 	})
 }
 
-// walkExamples calls fn for every file under website/examples with the
+// walkExamples calls fn for every file under docs/pages/examples with the
 // extension ext, with its path and its path relative to the examples.
 func walkExamples(t *testing.T, ext string, fn func(path, rel string)) {
 	t.Helper()

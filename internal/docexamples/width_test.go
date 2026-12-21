@@ -43,10 +43,10 @@ func Example_widthBypass() {
 	)
 
 	for _, path := range []string{
-		"../../website/examples/concepts/width-default.yaml",
-		"../../website/examples/concepts/width-64.yaml",
+		"../../docs/pages/examples/concepts/width-default.yaml",
+		"../../docs/pages/examples/concepts/width-64.yaml",
 	} {
-		fmt.Printf("%s\n", path[len("../../website/examples/concepts/"):])
+		fmt.Printf("%s\n", path[len("../../docs/pages/examples/concepts/"):])
 		fmt.Printf("  socket(%#x) = %v\n", uint64(unix), socketVerdict(path, unix))
 		fmt.Printf("  socket(%#x) = %v\n", uint64(unixHidden), socketVerdict(path, unixHidden))
 	}

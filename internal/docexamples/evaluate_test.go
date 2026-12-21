@@ -12,7 +12,7 @@ import (
 // Example_evaluate parses a policy, compiles it for x86_64 and asks what the
 // filter does with a few calls, without installing anything.
 func Example_evaluate() {
-	file, err := policy.ParseFile("../../website/examples/testing/socket-guard.yaml", policy.ParseOptions{})
+	file, err := policy.ParseFile("../../docs/pages/examples/testing/socket-guard.yaml", policy.ParseOptions{})
 	if err != nil {
 		log.Fatal(err)
 	}

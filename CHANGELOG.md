@@ -164,6 +164,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   passed to helpers and kfuncs, and the `bpf_sys_bpf`, `bpf_sys_close` and
   `bpf_btf_find_by_name_kind` helpers. `Result.CtxSize` gives the smallest
   context buffer such a program may run with.
+- `ebpf/verifier`: judges the kfuncs that take and release task, cgroup and
+  cpumask references, and programs that use maps with kptrs as long as they
+  leave the kptr fields alone (`MapSpec.Kptrs`).
 - `ebpf/verifier`: leaves a program unjudged when its func_info does not
   cover every function.
 - `ebpf/verifier`: judges `gotox` through jump tables from Linux 6.19
@@ -196,7 +199,7 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `ebpf`: `WithVerifier` makes `New` run a tracking verifier such as
   `verifier.New()`; programs it cannot judge still load, and
   `VM.Unverified` says why. Those include programs that use a map with a
-  timer or kptr, and cgroup socket and socket address programs whose attach
+  timer or touch a kptr field, and cgroup socket and socket address programs whose attach
   type is not known and decides the verdict.
   A verified syscall program refuses to run with a context shorter than it
   needs.

@@ -61,9 +61,17 @@ func (rs *rigs) runStep(st Step) ([]StepReport, error) {
 		return nil, nil
 	}
 	if rs.base != nil && len(idxs) > 1 {
-		// The programs of the set send to one ring, and an event does not
-		// say which hook it is for.
-		return nil, skipf("the step reaches %d hooks, whose events share the ring of the set", len(idxs))
+		// The programs of the set send to one ring. The events carry the
+		// func_id of their hook, which tells hooks on different functions
+		// apart; hooks on one function cannot be (and the agent refuses them).
+		seen := map[string]bool{}
+		for _, i := range idxs {
+			fn := normFn(rs.plan.Hooks[i].Call)
+			if seen[fn] {
+				return nil, skipf("the step reaches several hooks on %s", fn)
+			}
+			seen[fn] = true
+		}
 	}
 	c, err := startChild(st.Args)
 	if err != nil {

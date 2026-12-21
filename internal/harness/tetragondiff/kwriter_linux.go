@@ -5,6 +5,7 @@ package tetragondiff
 import (
 	"encoding/binary"
 	"fmt"
+	"slices"
 
 	"github.com/tehmaze/bpf/internal/harness/tetragonvm/bpfpolicy"
 )
@@ -97,4 +98,22 @@ func fits(keySize, valueSize uint32, key, value []byte) error {
 		return fmt.Errorf("a value of %d bytes for a map with values of %d", len(value), valueSize)
 	}
 	return nil
+}
+
+// idWriter is a [kernelWriter] that gives the configs of the hooks an id for
+// their events: the value of config_map, an event_config, has the func_id of
+// its events at off, and id says what to put there for the entry at key.
+type idWriter struct {
+	kernelWriter
+	off int
+	id  func(key uint32) uint32
+}
+
+// Update implements [bpfpolicy.MapWriter].
+func (w idWriter) Update(name string, key, value []byte) error {
+	if name == "config_map" && len(key) == 4 && w.off+4 <= len(value) {
+		value = slices.Clone(value)
+		binary.NativeEndian.PutUint32(value[w.off:], w.id(binary.NativeEndian.Uint32(key)))
+	}
+	return w.kernelWriter.Update(name, key, value)
 }

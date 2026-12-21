@@ -28,6 +28,9 @@ type Layout struct {
 	action span
 	args   span
 
+	// funcID is the id the config of the hook gives its events.
+	funcID span
+
 	// header are the fields of the header that a difference report masks.
 	header []span
 }
@@ -56,6 +59,7 @@ func LayoutOf(spec *btf.Spec) (*Layout, error) {
 		{&l.size, "common.size"},
 		{&l.pid, "current.pid"},
 		{&l.action, "action"},
+		{&l.funcID, "func_id"},
 		{&l.args, "args"},
 	} {
 		s, err := fieldSpan(spec, eventStruct, f.path)
@@ -140,6 +144,10 @@ type Event struct {
 	// PID is the process that made the call, the TGID of the kernel.
 	PID uint32
 
+	// FuncID is the func_id of the event: the one the config of the hook
+	// gave it.
+	FuncID uint64
+
 	// Action is the action the record carries, in the numbering of the
 	// selector encoding.
 	Action uint64
@@ -178,6 +186,7 @@ func (l *Layout) Decode(rec []byte) (Event, error) {
 	}
 	return Event{
 		PID:    binary.LittleEndian.Uint32(rec[l.pid.off:]),
+		FuncID: binary.LittleEndian.Uint64(rec[l.funcID.off:]),
 		Action: binary.LittleEndian.Uint64(rec[l.action.off:]),
 		Args:   rec[l.args.off:],
 		Raw:    rec,

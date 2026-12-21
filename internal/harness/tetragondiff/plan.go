@@ -62,6 +62,10 @@ const (
 	// argSock is the struct sock of a connecting TCP socket, named by the
 	// "host:port" it connects to.
 	argSock
+
+	// argSockClosed is the same socket when the process closes it: in state
+	// TCP_CLOSE, which a refused or failed connect leaves it in.
+	argSockClosed
 )
 
 // Arg is one argument of the hooked function before the type of a hook
@@ -336,6 +340,11 @@ func stepCall(args []string) (fn string, raw []Arg, err error) {
 // the system call sys_open too, which a syscall kprobe hooks, with the path
 // the flags and the mode as arguments.
 func alsoCalls(args []string) []Alt {
+	if len(args) == 3 && args[0] == "connect" && args[1] == "tcp" {
+		// The helper closes the socket after the connect, which calls tcp_close
+		// once, whether the connect got to tcp_connect or not.
+		return []Alt{{Function: "tcp_close", Raw: []Arg{{Kind: argSockClosed, Str: args[2]}}}}
+	}
 	if len(args) < 2 || args[0] != "open" {
 		return nil
 	}
@@ -437,16 +446,32 @@ func (st Step) Call(h *tetragon.Hook, pid, uid uint32, result uint64) bpfpolicy.
 			c.Args = append(c.Args, bpfpolicy.Arg{Int: uint64(r.Num)}) //nolint:gosec // register image.
 		case argFile:
 			c.Args = append(c.Args, bpfpolicy.Arg{File: &bpfpolicy.File{Path: r.Str, Mode: 0o100644}})
-		case argSock:
+		case argSock, argSockClosed:
 			sk, err := ConnectingSock(r.Str)
 			if err != nil {
 				// stepCall checked the address.
 				panic(err)
 			}
+			if r.Kind == argSockClosed {
+				sk = closedSock(sk)
+			}
 			c.Args = append(c.Args, bpfpolicy.Arg{Sock: &sk})
 		}
 	}
 	return c
+}
+
+// tcpClose is TCP_CLOSE, the state of a socket that is closed.
+const tcpClose = 7
+
+// closedSock is the socket of a connect to sk's address that the kernel refused
+// when tcp_close sees it, as the recorded run of sock-multi-shared-maps shows:
+// in state TCP_CLOSE, with the remote address it had and no remote port, and
+// no local address or port. Nothing of it comes from the kernel's event.
+func closedSock(sk bpfpolicy.Sock) bpfpolicy.Sock {
+	sk.State = tcpClose
+	sk.Saddr, sk.Sport, sk.Dport = netip.AddrFrom4([4]byte{}), 0, 0
+	return sk
 }
 
 // ConnectingSock is the struct sock that tcp_connect sees for a connect to

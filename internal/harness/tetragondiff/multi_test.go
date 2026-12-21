@@ -1,6 +1,7 @@
 package tetragondiff
 
 import (
+	"encoding/binary"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -47,6 +48,7 @@ func TestMultiUse(t *testing.T) {
 		{"matchbinaries-in-notin-mixed", true, ""},
 		{"matchbinaries-mixed-operators", true, ""},
 		{"followchildren", true, ""},
+		{"sock-multi-shared-maps", true, ""},
 		{"filename_monitoring-adapted", true, ""},
 		{"filename_monitoring_filtered-adapted", true, ""},
 		{"return-matchreturnargs", false, "--disable-kprobe-multi"},
@@ -114,6 +116,19 @@ var multiPosts = map[string]map[string][]int{
 }
 
 func init() {
+	// connect and close are two hooks on one step: the connect hook is DPort
+	// 8080 in its first selector and DAddr 127.0.0.1/32 in its second, the close
+	// hook DPort 9090 and DAddr 127.0.0.2/32. At close the socket has no remote
+	// port, so only the DAddr selector of the close hook can match. The record
+	// shows no post for the connect to 127.0.0.1:8080, which the connect hook's
+	// DPort selector alone would post: the hooks share their filter maps, which
+	// the machine reproduces.
+	multiPosts["sock-multi-shared-maps"] = map[string][]int{
+		"connect-1-8080": nil,
+		"connect-2-8080": {0, 1},
+		"connect-1-9090": {0},
+		"connect-2-9090": {0, 1},
+	}
 	// Both hooks return. Only the first is reached: no step calls
 	// security_mmap_file, which the second hooks. The record shows one
 	// event for each write or read of /etc/passwd; the helper's other file
@@ -161,8 +176,16 @@ func TestMultiRecordedPosts(t *testing.T) {
 					t.Errorf("step %s: the recorded run posted hooks %v, the expectation says %v", st.Name, got, posts)
 				}
 				reach := plan.HooksFor(st)
-				if len(reach) != 1 {
-					t.Errorf("step %s reaches hooks %v, want one", st.Name, reach)
+				seen := map[string]bool{}
+				for _, i := range reach {
+					if fn := normFn(plan.Hooks[i].Call); seen[fn] {
+						t.Errorf("step %s reaches two hooks on %s", st.Name, fn)
+					} else {
+						seen[fn] = true
+					}
+				}
+				if len(reach) == 0 {
+					t.Errorf("step %s reaches no hook", st.Name)
 				}
 				for _, h := range got {
 					if !slices.Contains(reach, h) {
@@ -265,5 +288,79 @@ func TestMultiMachineMatchesRecord(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestEventsCarryFuncID checks what the kernel side relies on to tell the
+// events of the hooks of a set apart: the event holds the func_id of the config
+// of its hook. The configs of two hooks get ids 11 and 12, and the events of
+// each hook's call carry its own.
+func TestEventsCarryFuncID(t *testing.T) {
+	tetragonobj.Require(t)
+	dir := tetragonobj.Dir(t)
+	kv := bpf.KernelVersion{Major: 6, Minor: 12}
+	target := kernelbtf.Spec(t, "6.12")
+	entry, _, _, _ := MultiObjects(kv)
+	plan, err := LoadPlan(CorpusDir(), "matchbinaries-in-notin-mixed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := bpfpolicy.NewMultiMachine(filepath.Join(dir, entry), target, len(plan.Hooks))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, h := range plan.Hooks {
+		enc, err := bpfpolicy.Encode(h)
+		if err != nil {
+			t.Fatal(err)
+		}
+		enc.Mode = bpfpolicy.PolicyMode(plan.Policy)
+		if err := m.LoadAt(uint32(i), enc); err != nil { //nolint:gosec // a small count
+			t.Fatal(err)
+		}
+	}
+	off, err := fieldSpan(m.Collection.BTF, "event_config", "func_id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := m.Map("config_map")
+	for i := range plan.Hooks {
+		key := binary.NativeEndian.AppendUint32(nil, uint32(i)) //nolint:gosec // a small count
+		v := slices.Clone(cfg.Lookup(key))
+		binary.NativeEndian.PutUint32(v[off.off:], uint32(11+i)) //nolint:gosec // a small count
+		if err := cfg.Update(key, v, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	l, err := LayoutOf(m.Collection.BTF)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// unlink-second-binary posts for hook 0 and open-second-binary for hook 1.
+	for _, tc := range []struct {
+		step string
+		hook int
+	}{{"unlink-second-binary", 0}, {"open-second-binary", 1}} {
+		for _, st := range plan.Steps {
+			if st.Name != tc.step {
+				continue
+			}
+			call := st.Call(plan.Hooks[tc.hook], 3000, 0, 0)
+			call.Hook = uint32(tc.hook) //nolint:gosec // a small count
+			out, err := m.Run(call)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(out.Events) != 1 {
+				t.Fatalf("%s: %d events, want 1", tc.step, len(out.Events))
+			}
+			e, err := l.Decode(out.Events[0])
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := uint64(11 + tc.hook); e.FuncID != want { //nolint:gosec // a small count
+				t.Errorf("%s: func_id %d, want %d", tc.step, e.FuncID, want)
+			}
+		}
 	}
 }

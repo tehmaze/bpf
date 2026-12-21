@@ -202,8 +202,17 @@ func newMultiRigs(dir string, plan *Plan, target *btf.Spec, kv bpf.KernelVersion
 	if base.entry, err = base.loadKernel(entryPath, entryProgram, target, base.m, nil, ""); err != nil {
 		return nil, err
 	}
+	// The kernel's configs carry the index of the hook plus one as the id of
+	// its events, which is the only thing in an event that names its hook
+	// (the machine's configs have none, and its events are not read for it).
+	idOff, err := fieldSpan(base.m.Collection.BTF, "event_config", "func_id")
+	if err != nil {
+		return nil, err
+	}
+	base.tagged = true
 	for i := range encs {
-		if err = base.m.WriteHookTo(kernelWriter{base.entry}, uint32(i), encs[i]); err != nil { //nolint:gosec // a small count
+		w := idWriter{kernelWriter{base.entry}, idOff.off, func(key uint32) uint32 { return key + 1 }}
+		if err = base.m.WriteHookTo(w, uint32(i), encs[i]); err != nil { //nolint:gosec // a small count
 			return nil, fmt.Errorf("writing the maps of hook %d to the kernel: %w", i, err)
 		}
 	}
@@ -220,7 +229,9 @@ func newMultiRigs(dir string, plan *Plan, target *btf.Spec, kv bpf.KernelVersion
 		}
 		for i, h := range plan.Hooks {
 			if h.Return {
-				if err = base.m.Return.WriteReturnHookTo(kernelWriter{base.ret}, rank[i], encs[i]); err != nil {
+				hook := uint32(i) //nolint:gosec // a small count
+				w := idWriter{kernelWriter{base.ret}, idOff.off, func(uint32) uint32 { return hook + 1 }}
+				if err = base.m.Return.WriteReturnHookTo(w, rank[i], encs[i]); err != nil {
 					return nil, fmt.Errorf("writing the maps of the return probe of hook %d to the kernel: %w", i, err)
 				}
 			}

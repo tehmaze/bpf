@@ -84,6 +84,15 @@ type rig struct {
 	// rig shares with the other hooks of a kprobe-multi set; nil for a rig
 	// of its own.
 	owner *rig
+
+	// cache holds, for the base rig of a set, the events of the rings that
+	// were read for the step being finished, by ring: the hooks of a set
+	// send to one ring, and each takes its own, by func_id.
+	cache map[source][]Event
+
+	// tagged says that the config of each hook of the kernel's set carries
+	// the hook's index plus one as func_id, which tells the events apart.
+	tagged bool
 }
 
 // pending is a call whose entry program ran in the machine.
@@ -373,6 +382,9 @@ func (r *rig) close() {
 // The entry the machine has after its entry program ran is copied, which is
 // the entry it made unless a filter moved a baseline in it.
 func (r *rig) prepare(st Step, pid, uid uint32) error {
+	if r.owner != nil {
+		r.owner.cache = nil
+	}
 	r.entryRing.drain()
 	if r.retRing != nil {
 		r.retRing.drain()
@@ -421,7 +433,7 @@ func (r *rig) finish(pid uint32, returned uint64, killed, known bool) (kernel, m
 	if err != nil {
 		return kernel, machine, err
 	}
-	if r.sockHook() {
+	if r.sockHook() && r.hook.Call == "tcp_connect" {
 		if out, err = r.refineSock(p, out, entries, returned); err != nil {
 			return kernel, machine, err
 		}
@@ -489,7 +501,7 @@ func (r *rig) finish(pid uint32, returned uint64, killed, known bool) (kernel, m
 // socket: the machine cannot know its source port, which the kernel picks.
 func (r *rig) sockHook() bool {
 	h := r.hook
-	return h.Kind == tetragon.HookKprobe && !h.Syscall && h.Call == "tcp_connect" && len(h.Args) > 0 && h.Args[0].Type == "sock"
+	return h.Kind == tetragon.HookKprobe && !h.Syscall && (h.Call == "tcp_connect" || h.Call == "tcp_close") && len(h.Args) > 0 && h.Args[0].Type == "sock"
 }
 
 // refineSock runs the call of a connecting socket in the machine again, with
@@ -498,7 +510,8 @@ func (r *rig) sockHook() bool {
 // A connect that failed before it reached tcp_connect (no route) made no call
 // in the kernel, and the machine makes none either.
 func (r *rig) refineSock(p *pending, out *bpfpolicy.Outcome, entries []Event, returned uint64) (*bpfpolicy.Outcome, error) {
-	if int64(returned) == -int64(unix.ENETUNREACH) { //nolint:gosec // register image.
+	unreachable := int64(returned) == -int64(unix.ENETUNREACH) //nolint:gosec // register image.
+	if unreachable {
 		return &bpfpolicy.Outcome{}, nil
 	}
 	if len(entries) == 0 || len(p.call.Args) == 0 || p.call.Args[0].Sock == nil {
@@ -521,6 +534,31 @@ func (r *rig) refineSock(p *pending, out *bpfpolicy.Outcome, entries []Event, re
 
 // events reads the records of a ring that the process pid sent.
 func (r *rig) events(rg source, pid uint32) ([]Event, error) {
+	if o := r.owner; o != nil && o.tagged {
+		all, ok := o.cache[rg]
+		if !ok {
+			var err error
+			if all, err = r.readEvents(rg, pid); err != nil {
+				return nil, err
+			}
+			if o.cache == nil {
+				o.cache = map[source][]Event{}
+			}
+			o.cache[rg] = all
+		}
+		var out []Event
+		for _, e := range all {
+			if e.FuncID == uint64(r.index)+1 {
+				out = append(out, e)
+			}
+		}
+		return out, nil
+	}
+	return r.readEvents(rg, pid)
+}
+
+// readEvents reads the records the process pid sent to the ring.
+func (r *rig) readEvents(rg source, pid uint32) ([]Event, error) {
 	var out []Event
 	recs := rg.drain()
 	if err := rg.lost(); err != nil {

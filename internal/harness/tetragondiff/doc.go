@@ -110,9 +110,18 @@
 // return-matchreturnargs is compared with one program set per hook, as the
 // agent ran it; its recorded events include those of the helper's startup, so
 // the posts of each step come from the policy. The sock cases of the corpus
-// name tcp_connect more than once, and sock-multi-shared-maps has a tcp_close
-// hook, whose events the kernel sends in the same step and the machine does not
-// model.
+// name tcp_connect more than once, which kprobe multi refuses.
+//
+// sock-multi-shared-maps hooks tcp_connect and tcp_close, so a connect step
+// makes two calls: the connect, then the close of the socket, which the
+// machine enters on the second hook with the socket as the recorded run shows
+// it at close (state TCP_CLOSE, the remote address, no remote port, no local
+// address or port: [closedSock]). Nothing of that socket is read from the
+// kernel's event, so the whole record of it is compared. The events of the two
+// hooks share a ring and are told apart by func_id: the kernel's configs get the
+// index of the hook plus one there, which the machine's events are not read
+// for. A step may reach several hooks of a set when they are on different
+// functions.
 //
 // The guest kernels are built without CONFIG_BPF_KPROBE_OVERRIDE, so the
 // kernel refuses the override program. The test notes the refusal and

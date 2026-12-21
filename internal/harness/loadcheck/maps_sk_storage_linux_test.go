@@ -162,9 +162,8 @@ func skSocket(t *testing.T) (int, *ctx.Socket) {
 // TestOracleSkStorageSyscalls runs the same map syscalls on the kernel's map,
 // keyed by real socket descriptors, and on maps.SkStorage whose
 // WithSocketFD resolver knows those descriptors, and compares the errno and
-// the value of every step. For a key that is an open file but not a socket
-// the kernel answers ENOTSOCK where the map answers EBADF: a documented
-// divergence, logged, not an error.
+// the value of every step, including ENOTSOCK for a key that is an open
+// file but not a socket.
 func TestOracleSkStorageSyscalls(t *testing.T) {
 	needSkStorage(t)
 	fd1, sk1 := skSocket(t)
@@ -176,10 +175,7 @@ func TestOracleSkStorageSyscalls(t *testing.T) {
 	defer func() { _ = plain.Close() }()
 
 	known := map[uint32]*ctx.Socket{uint32(fd1): sk1, uint32(fd2): sk2}
-	ours := maps.NewSkStorage(8, maps.WithSocketFD(func(fd uint32) (*ctx.Socket, bool) {
-		sk, ok := known[fd]
-		return sk, ok
-	}))
+	ours := maps.NewSkStorage(8, maps.WithSocketFD(skResolve(known)))
 	km, kerr := createSkStorage(t, skStorageSpec{key: 4, value: 8, flags: 1})
 	if kerr != 0 {
 		t.Fatalf("create: %v", kerr)
@@ -200,11 +196,7 @@ func TestOracleSkStorageSyscalls(t *testing.T) {
 
 	check := func(name string, ke, oe int) {
 		t.Helper()
-		switch {
-		case ke == oe:
-		case ke == int(unix.ENOTSOCK) && oe == int(unix.EBADF):
-			t.Logf("%s: documented divergence: kernel ENOTSOCK, ours EBADF", name)
-		default:
+		if ke != oe {
 			t.Errorf("%s: kernel errno %d (%v), ours %d (%v)", name, ke, syscall.Errno(ke), oe, syscall.Errno(oe))
 		}
 	}
@@ -261,7 +253,7 @@ func skLookupErrno(m *maps.SkStorage, key []byte) ([]byte, int) {
 	if v := m.Lookup(key); v != nil {
 		return append([]byte(nil), v...), 0
 	}
-	if err := m.Update(key, make([]byte, m.ValueSize()), maps.UpdateExist); errors.Is(err, maps.ErrBadFD) {
+	if err := m.Update(key, make([]byte, m.ValueSize()), maps.UpdateExist); errors.Is(err, maps.ErrBadFD) || errors.Is(err, maps.ErrNotSocket) {
 		return nil, maps.Errno(err)
 	}
 	return nil, int(unix.ENOENT)
@@ -385,10 +377,7 @@ func TestOracleSkStorageHelpers(t *testing.T) {
 	if kerr != 0 {
 		t.Fatalf("create: %v", kerr)
 	}
-	ours := maps.NewSkStorage(4, maps.WithSocketFD(func(fd uint32) (*ctx.Socket, bool) {
-		sk, ok := known[fd]
-		return sk, ok
-	}))
+	ours := maps.NewSkStorage(4, maps.WithSocketFD(skResolve(known)))
 	env := &ctx.Env{Sockets: []*ctx.Socket{sk1, sk2}}
 	frame := lsFrame()
 
@@ -509,4 +498,20 @@ func skStorageHolder(t *testing.T, km *kmap) (int, bool) {
 		}
 	}
 	return 0, false
+}
+
+// skResolve resolves a sk storage key as the kernel's sockfd_lookup does: a
+// socket of known, ENOTSOCK for an open file that is not a socket, EBADF
+// otherwise.
+func skResolve(known map[uint32]*ctx.Socket) func(uint32) (*ctx.Socket, error) {
+	return func(fd uint32) (*ctx.Socket, error) {
+		if sk, ok := known[fd]; ok {
+			return sk, nil
+		}
+		var st unix.Stat_t
+		if err := unix.Fstat(int(fd), &st); err == nil && st.Mode&unix.S_IFMT != unix.S_IFSOCK {
+			return nil, maps.ErrNotSocket
+		}
+		return nil, maps.ErrBadFD
+	}
 }

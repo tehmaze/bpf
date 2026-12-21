@@ -57,8 +57,19 @@ func TestSkStorageTypedAPI(t *testing.T) {
 
 func TestSkStorageSyscallSide(t *testing.T) {
 	sk := &ctx.Socket{}
-	m := NewSkStorage(2, WithSocketFD(func(fd uint32) (*ctx.Socket, bool) { return sk, fd == 7 }))
+	m := NewSkStorage(2, WithSocketFD(func(fd uint32) (*ctx.Socket, error) {
+		switch fd {
+		case 7:
+			return sk, nil
+		case 9:
+			return nil, ErrNotSocket
+		}
+		return nil, ErrBadFD
+	}))
 	key, other := fdKey(7), fdKey(8)
+	if err := m.Update(fdKey(9), []byte{1, 2}, UpdateAny); Errno(err) != 88 {
+		t.Errorf("Update of a file that is not a socket: %v (errno %d), want ENOTSOCK", err, Errno(err))
+	}
 	if m.Lookup(key) != nil {
 		t.Error("lookup of a socket without a value")
 	}

@@ -35,13 +35,12 @@ type SkStorageOption func(*SkStorage)
 // WithSocketFD sets the function that turns the 4-byte key of the bpf(2)
 // side of a sk storage map into the socket the descriptor refers to, as
 // the kernel does with sockfd_lookup. fd is the key as a little-endian
-// number; ok false means the descriptor is not an open socket and the
-// operation fails with [ErrBadFD]. Without the option every key fails that
-// way.
-//
-// Known divergence: for an open file that is not a socket the kernel
-// answers ENOTSOCK (88) where the map answers EBADF (9).
-func WithSocketFD(f func(fd uint32) (sk *ctx.Socket, ok bool)) SkStorageOption {
+// number. f returns an error for a descriptor that is not an open socket:
+// [ErrNotSocket] for an open file that is not a socket, which the operation
+// answers with ENOTSOCK as the kernel does, and [ErrBadFD] for a closed
+// descriptor (EBADF). A nil socket with a nil error counts as ErrBadFD.
+// Without the option every key fails with ErrBadFD.
+func WithSocketFD(f func(fd uint32) (*ctx.Socket, error)) SkStorageOption {
 	return func(m *SkStorage) { m.resolve = f }
 }
 
@@ -64,7 +63,7 @@ type SkStorage struct {
 	mu        sync.RWMutex
 	valueSize uint32
 	m         map[*ctx.Socket][]byte
-	resolve   func(uint32) (*ctx.Socket, bool)
+	resolve   func(uint32) (*ctx.Socket, error)
 }
 
 // NewSkStorage returns a sk storage map with values of valueSize bytes. It
@@ -169,7 +168,11 @@ func (s *SkStorage) socket(key []byte) (*ctx.Socket, error) {
 	}
 	if s.resolve != nil {
 		fd := uint32(key[0]) | uint32(key[1])<<8 | uint32(key[2])<<16 | uint32(key[3])<<24
-		if sk, ok := s.resolve(fd); ok && sk != nil {
+		sk, err := s.resolve(fd)
+		if err != nil {
+			return nil, err
+		}
+		if sk != nil {
 			return sk, nil
 		}
 	}

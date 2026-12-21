@@ -195,6 +195,10 @@ var (
 	// ErrBadFD reports a key that is not a usable file descriptor, as the
 	// pidfd key of a task storage map (EBADF).
 	ErrBadFD = errors.New("maps: key is not a valid file descriptor")
+
+	// ErrNotSocket reports a key that is an open file descriptor but not a
+	// socket, as the key of a sk storage map (ENOTSOCK).
+	ErrNotSocket = errors.New("maps: key is not a socket")
 )
 
 // Linux errno values.
@@ -207,6 +211,7 @@ const (
 	eOPNOTS  = 95
 	eNOTSUPP = 524
 	eNOSPC   = 28
+	eNOTSOCK = 88
 )
 
 // Errno converts a map error to the positive Linux errno it corresponds to,
@@ -232,6 +237,8 @@ func Errno(err error) int {
 		return eOPNOTS
 	case errors.Is(err, ErrBadFD):
 		return eBADF
+	case errors.Is(err, ErrNotSocket):
+		return eNOTSOCK
 	default:
 		return eINVAL
 	}

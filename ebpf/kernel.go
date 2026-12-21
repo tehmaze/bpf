@@ -34,7 +34,8 @@ var kernelFloor = since.Floor
 //
 // The check answers "does the program use anything missing from kernel v?",
 // not "will the kernel v load it": the kernel verifier has changed between
-// releases too. See the package documentation.
+// releases too. See the package documentation. Code that a branch on a
+// constant makes unreachable is not checked, as in the kernel.
 func WithKernel(v bpf.KernelVersion) Option {
 	return WithFeatures(kernel.Mainline(v))
 }
@@ -48,7 +49,8 @@ func WithKernel(v bpf.KernelVersion) Option {
 //
 // The errors wrap [ErrUnsupportedByKernel]; those about instructions are
 // [*bpf.InstructionError] values. A later WithKernel or WithFeatures replaces
-// an earlier one.
+// an earlier one. Code that a branch on a constant makes unreachable is not
+// checked, as in the kernel.
 func WithFeatures(fs *kernel.Set) Option {
 	return func(c *config) { c.features = fs }
 }

@@ -53,18 +53,27 @@ func compile(insns []Instruction, cfg *config) ([]op, []HelperFunc, error) {
 	if n == 0 {
 		return nil, nil, fmt.Errorf("%w: empty program", bpf.ErrInvalidProgram)
 	}
+	var reach []bool
+	if cfg.features != nil {
+		reach = reachable(insns)
+	}
 	ops := make([]op, n)
 	var fns []HelperFunc
 	fnIndex := map[int32]int32{}
 	pc := 0
 	last := 0
 	for _, ins := range insns {
-		o, err := checkInsn(pc, ins, cfg)
+		// Code a constant branch makes unreachable is not gated, as in the
+		// kernel.
+		gated := reach != nil && reach[pc]
+		o, err := checkInsn(pc, ins, cfg, gated)
 		if err != nil {
 			return nil, nil, err
 		}
-		if err := cfg.gate(pc, ins); err != nil {
-			return nil, nil, err
+		if gated {
+			if err := cfg.gate(pc, ins); err != nil {
+				return nil, nil, err
+			}
 		}
 		if o.code == uint8(OpCall) && o.src == uint8(CallHelper) {
 			if cfg.timers == nil && isTimerHelper(o.imm) && cfg.helpers.isBuiltin(o.imm) {
@@ -183,8 +192,9 @@ func validAtomic(size Size, imm int32) bool {
 }
 
 // checkInsn validates one instruction and converts it to an op. Jump targets
-// are resolved by the caller.
-func checkInsn(pc int, ins Instruction, cfg *config) (op, error) {
+// are resolved by the caller. gated says the kernel gate applies to the
+// instruction, which compile decides from reachability.
+func checkInsn(pc int, ins Instruction, cfg *config, gated bool) (op, error) {
 	bad := func(format string, args ...any) (op, error) {
 		return op{}, insnError(pc, bpf.ErrInvalidInstruction, format, args...)
 	}
@@ -311,7 +321,7 @@ func checkInsn(pc int, ins Instruction, cfg *config) (op, error) {
 		if err := checkJump(ins, code); err != "" {
 			return bad("%s", err)
 		}
-		if err := checkCall(pc, ins, code, cfg); err != nil {
+		if err := checkCall(pc, ins, code, cfg, gated); err != nil {
 			return op{}, err
 		}
 	}
@@ -406,7 +416,7 @@ func checkJump(ins Instruction, code Opcode) string {
 // checkCall validates a CALL instruction. A CALL with the source bit set is
 // the indirect call of the ubpf conformance suite (CALLX: the helper ID is in
 // the dst register); its target can only be checked at run time.
-func checkCall(pc int, ins Instruction, code Opcode, cfg *config) error {
+func checkCall(pc int, ins Instruction, code Opcode, cfg *config, gated bool) error {
 	if code == OpCall|Opcode(SourceX) {
 		if ins.Src != 0 || ins.Off != 0 || ins.Imm != 0 {
 			return insnError(pc, bpf.ErrInvalidInstruction, "reserved fields set in indirect call")
@@ -429,8 +439,10 @@ func checkCall(pc int, ins Instruction, code Opcode, cfg *config) error {
 		return nil
 	default:
 		if ins.Src == CallKfunc {
-			if err := cfg.gate(pc, ins); err != nil {
-				return err
+			if gated {
+				if err := cfg.gate(pc, ins); err != nil {
+					return err
+				}
 			}
 			if len(cfg.externs) > 0 {
 				// Resolved by compile.

@@ -8,7 +8,7 @@ go 1.26.0
 toolchain go1.27.5
 
 require (
-	github.com/tehmaze/bpf v0.2.1-0.20261221193118-c31b04b37d81
+	github.com/tehmaze/bpf v0.2.1-0.20261221204811-4ff31ecff3a2
 	go.yaml.in/yaml/v3 v3.0.6
 )
 

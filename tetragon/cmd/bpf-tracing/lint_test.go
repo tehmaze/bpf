@@ -56,8 +56,18 @@ func TestLint(t *testing.T) {
 		},
 		{
 			name: "syscall override on a kernel that has it", code: exitOK,
-			args:    []string{"lint", "-profile", "oracle-9-uek8", "-features", "oracle-9-uek8", lintdata + "/override-ok.yaml"},
+			args:    []string{"lint", "-profile", "oracle-9-uek8", lintdata + "/override-ok.yaml"},
 			noStdio: []string{"warning", "error"},
+		},
+		{
+			name: "kernel without recorded features", code: exitUsage,
+			args:   []string{"lint", "-profile", "oracle-10-uek8", lintdata + "/ok.yaml"},
+			stderr: []string{"the features of kernel oracle-10-uek8 are not recorded; -features NAME takes those of another profile"},
+		},
+		{
+			name: "unknown features profile", code: exitUsage,
+			args:   []string{"lint", "-profile", "oracle-10-uek8", "-features", "none", lintdata + "/ok.yaml"},
+			stderr: []string{`unknown profile "none"`},
 		},
 		{
 			name: "old features profile", args: []string{"lint", "-kernel-profile", symdata + "/synthetic.json.gz", "-features", "mainline-4.19", lintdata + "/sigkill.yaml"},

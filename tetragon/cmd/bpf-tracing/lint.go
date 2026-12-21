@@ -61,11 +61,18 @@ func runLint(args []string, stdout, stderr io.Writer) int {
 		return exitUsage
 	}
 
-	if featuresName == "" {
+	own := featuresName == ""
+	if own {
 		featuresName = profile
 	}
 
 	feat, err := kernel.Profile(featuresName)
+	if own && errors.Is(err, kernel.ErrUnknownProfile) {
+		say(stderr, "bpf-tracing: lint: the features of kernel %s are not recorded; -features NAME takes those of another profile, which can differ\n", profile)
+
+		return exitUsage
+	}
+
 	if err != nil {
 		say(stderr, "bpf-tracing: lint: %v\n", err)
 

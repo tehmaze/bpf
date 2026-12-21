@@ -50,6 +50,10 @@ type stored struct {
 
 	// fp is the fingerprint of st: identical states have equal ones.
 	fp uint64
+
+	// regFP is the fingerprint of the registers of st: states whose
+	// registers sameRegs matches have equal ones.
+	regFP uint64
 }
 
 // branch is a path that waits for its turn.
@@ -297,14 +301,14 @@ func (w *walker) prune(cur *branch, pc int) (bool, error) {
 		}
 	}
 	snap := w.snapshot(st, pc)
-	fp := w.fingerprint(snap)
+	fp, regFP := w.fingerprint(snap)
 	for _, s := range list {
-		if s.live > 0 && s.st.MayGotoDepth == snap.MayGotoDepth && w.sameLoopState(s, snap, fp) {
+		if s.live > 0 && s.st.MayGotoDepth == snap.MayGotoDepth && w.sameLoopState(s, snap, fp, regFP) {
 			return false, &Error{Insn: pc, Msg: fmt.Sprintf("infinite loop detected at insn %d", pc), Kind: KindLoop}
 		}
 	}
 	if w.nstates < maxStoredStates && len(list) < maxStatesPerInsn {
-		s := &stored{st: snap, parent: cur.anc, pc: pc, live: 1, fp: fp}
+		s := &stored{st: snap, parent: cur.anc, pc: pc, live: 1, fp: fp, regFP: regFP}
 		w.states[pc] = append(list, s)
 		w.nstates++
 		cur.anc = s
@@ -316,13 +320,16 @@ func (w *walker) prune(cur *branch, pc int) (bool, error) {
 // this instruction shows that the path came around to where it was. Linux
 // 6.12 on compares exactly; older kernels take a state whose registers match
 // the earlier ones exactly and whose stack lies within the earlier one.
-func (w *walker) sameLoopState(s *stored, snap *verifierState, fp uint64) bool {
+func (w *walker) sameLoopState(s *stored, snap *verifierState, fp, regFP uint64) bool {
 	if w.c.rel.exactLoops {
 		if s.fp != fp {
 			return false
 		}
 		w.compares++
 		return identical(s.st, snap)
+	}
+	if s.regFP != regFP {
+		return false
 	}
 	w.compares++
 	return sameRegs(s.st, snap) && s.st.covers(snap)
@@ -411,10 +418,12 @@ var fingerprintSeed = maphash.MakeSeed()
 
 // fingerprint hashes what identical compares, so that states that differ
 // are told apart without comparing every stack byte. IDs are left out, as
-// identical matches them up to a renaming.
-func (w *walker) fingerprint(s *verifierState) uint64 {
-	var h maphash.Hash
+// identical matches them up to a renaming. regs covers the frames and
+// their registers alone, what sameRegs compares.
+func (w *walker) fingerprint(s *verifierState) (full, regs uint64) {
+	var h, hr maphash.Hash
 	h.SetSeed(fingerprintSeed)
+	hr.SetSeed(fingerprintSeed)
 	buf := w.scratch[:0]
 	buf = binary.LittleEndian.AppendUint64(buf, uint64(len(s.Frames))<<32|uint64(s.Cur))
 	for _, f := range s.Frames {
@@ -423,6 +432,7 @@ func (w *walker) fingerprint(s *verifierState) uint64 {
 			buf = appendReg(buf, &f.Regs[i])
 		}
 		_, _ = h.Write(buf)
+		_, _ = hr.Write(buf)
 		buf = buf[:0]
 		_, _ = h.Write(f.Stack.kinds)
 		for _, r := range f.Stack.spills {
@@ -434,7 +444,7 @@ func (w *walker) fingerprint(s *verifierState) uint64 {
 		buf = buf[:0]
 	}
 	w.scratch = buf
-	return h.Sum64()
+	return h.Sum64(), hr.Sum64()
 }
 
 // appendReg appends the fields of r that identical compares.

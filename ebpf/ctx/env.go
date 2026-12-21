@@ -107,7 +107,37 @@ type Env struct {
 	// type can be run with BPF_PROG_TEST_RUN apart from cgroup skb, so these
 	// semantics are not verified against a kernel run.
 	Retval int32
+
+	// NetNSCookie is what bpf_get_netns_cookie returns: the cookie of the
+	// network namespace of the program, which the kernel assigns when the
+	// namespace is created. A program that passes a NULL context gets the
+	// same value, the kernel's answer for init_net being what a model of
+	// the initial namespace names. The default is 0.
+	NetNSCookie uint64
+
+	// Devices are the network devices that bpf_check_mtu knows by ifindex.
+	// Empty means a single loopback device, see [Device].
+	Devices []Device
 }
+
+// Device describes a network device for bpf_check_mtu.
+type Device struct {
+	// Ifindex is the interface index, above zero.
+	Ifindex uint32
+
+	// MTU is the device's maximum transmission unit, the size of the
+	// largest layer 3 packet.
+	MTU uint32
+
+	// HardHeaderLen is the length of the device's link layer header, 14
+	// for Ethernet.
+	HardHeaderLen uint32
+}
+
+// Loopback is the device that a run without [Env.Devices] has, as the
+// kernel's BPF_PROG_TEST_RUN sees it: the loopback device, ifindex 1, with
+// an MTU of 65536 and an Ethernet-sized link header.
+var Loopback = Device{Ifindex: 1, MTU: 65536, HardHeaderLen: 14}
 
 // ErrSeqOverflow is the error that [Env.Seq] returns when the seq_file is
 // full. bpf_seq_write turns it into -EOVERFLOW; the iterator stops and

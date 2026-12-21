@@ -107,9 +107,16 @@ type Socket struct {
 	NetNS uint32
 
 	// Addr is the address of the struct sock in [Env.Kernel], which
-	// bpf_skc_to_tcp_sock returns for a TCP socket. Zero means the helper
-	// returns NULL.
+	// bpf_skc_to_tcp_sock returns for a TCP socket and
+	// bpf_skc_to_tcp_request_sock for a request socket. Zero means the
+	// helpers return NULL.
 	Addr uint64
+
+	// Cookie is what bpf_get_socket_cookie returns for the socket: the
+	// kernel generates it when it is first asked for, so a model names
+	// the value its program should see. Zero is a valid value for the
+	// model, though a kernel never hands it out.
+	Cookie uint64
 
 	// TCP are the counters of a TCP socket.
 	TCP TCPInfo

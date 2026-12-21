@@ -49,6 +49,17 @@ type SKB struct {
 	// newest. See [Versioned].
 	Kernel bpf.KernelVersion
 
+	// Sk is the socket of the packet, skb->sk: what bpf_get_socket_cookie
+	// reads. nil means the packet has none. The sk field of __sk_buff
+	// stays NULL for programs.
+	Sk *Socket
+
+	// Csum is skb->csum and CsumComplete says whether skb->ip_summed is
+	// CHECKSUM_COMPLETE, the one state in which bpf_csum_update works. A
+	// new context has neither, like the kernel's test run.
+	Csum         uint32
+	CsumComplete bool
+
 	typ  progs.Type
 	buf  []byte
 	data int
@@ -93,6 +104,18 @@ func NewSKB(t progs.Type, pkt []byte) *SKB {
 		}
 	}
 	return s
+}
+
+// PushHead makes room for n bytes in front of the data, as bpf_skb_change_head
+// does: n zero bytes, which become the start of the data and the new link
+// layer header, and the network header keeps its place relative to the
+// payload. It does not check the size.
+func (s *SKB) PushHead(n int) {
+	grown := make([]byte, 0, len(s.buf)+n)
+	grown = append(grown, s.buf[:s.data]...)
+	grown = append(grown, make([]byte, n)...)
+	s.buf = append(grown, s.buf[s.data:]...)
+	s.net += n
 }
 
 func isZero(mac []byte) bool {

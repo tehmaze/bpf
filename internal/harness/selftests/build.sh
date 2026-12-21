@@ -1,7 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
 #
-# Compile the Linux BPF verifier selftests (progs/verifier_*.c) into BPF
+# Compile the Linux BPF verifier selftests (progs/verifier_*.c, and the
+# dynptr tests progs/dynptr_success.c and progs/dynptr_fail.c) into BPF
 # objects, inside a pinned Docker image.
 #
 #   sh internal/harness/selftests/build.sh OUTDIR
@@ -210,7 +211,15 @@ else
 	rm -f "$WORK/include/vmlinux.h"
 fi
 
-# 4. Compile every progs/verifier_*.c separately.
+# 4. Compile every source separately.
+
+# sources lists the sources to compile, relative to BPFDIR, one per line.
+sources() {
+	find progs -name "verifier_*.c"
+	for f in progs/dynptr_success.c progs/dynptr_fail.c; do
+		[ -f "$f" ] && echo "$f"
+	done
+}
 sysinc=$(clang -v -E - </dev/null 2>&1 |
 	sed -n '/<...> search starts here:/,/End of search list./{ s| \(/.*\)|-idirafter \1|p }' |
 	tr '\n' ' ')
@@ -226,9 +235,9 @@ cd "$BPFDIR"
 
 jobs=${SELFTESTS_JOBS:-}
 [ -n "$jobs" ] || jobs=$(nproc)
-log "compiling $(find progs -name "verifier_*.c" | wc -l | tr -d ' ') sources with $jobs jobs"
+log "compiling $(sources | wc -l | tr -d ' ') sources with $jobs jobs"
 export CFLAGS OUT WORK
-find progs -name "verifier_*.c" -print0 | sort -z |
+sources | sort | tr '\n' '\0' |
 	xargs -0 -n 1 -P "$jobs" sh /build.sh __compile
 
 # 5. BUILD.txt and SOURCES.txt, free of timestamps so reruns are comparable.
@@ -242,7 +251,7 @@ find progs -name "verifier_*.c" -print0 | sort -z |
 	echo "# bpftool $(bpftool version | sed -n 1p)"
 	echo "# flags $CFLAGS"
 	echo "# vmlinux.h $VMLINUX (ci-kernels:$KVER $KDIGEST, linux/amd64)"
-	for src in $(find progs -name "verifier_*.c" | sort); do
+	for src in $(sources | sort); do
 		name=$(basename "$src" .c)
 		if [ -f "$OUT/$name.bpf.o" ]; then
 			echo "ok $name"

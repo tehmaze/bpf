@@ -1,7 +1,8 @@
 // Package selftests checks this module against the kernel's verifier selftests.
 //
 // It loads the Linux BPF verifier selftests and compares them with this
-// module's verifier and interpreter. The corpus is the verifier_*.c programs of the kernel's
+// module's verifier and interpreter. The corpus is the verifier_*.c programs
+// and the dynptr tests (dynptr_success.c, dynptr_fail.c) of the kernel's
 // tools/testing/selftests/bpf, compiled by build.sh into BPF objects that are
 // kept outside the repository (they are GPL-2.0). [Load] reads such a
 // directory with internal/testelf and returns one [Case] per runnable

@@ -39,7 +39,8 @@ Inside the container the script:
    image is read straight from the registry and checked against its digest.
    The kernel is unpacked with the kernel's own `scripts/extract-vmlinux` and
    dumped with `bpftool btf dump file ... format c`.
-4. Compiles every `progs/verifier_*.c` separately with the flags of the
+4. Compiles every `progs/verifier_*.c`, and the dynptr tests
+   `progs/dynptr_success.c` and `progs/dynptr_fail.c`, separately with the flags of the
    default `test_progs` runner in the selftests Makefile: `-O2 --target=bpfel
    -mcpu=v3 -DENABLE_ATOMICS_TESTS -D__TARGET_ARCH_x86` and the rest of
    `BPF_CFLAGS` (v7.3 adds `-fms-extensions`, which `vmlinux.h` needs, and the
@@ -61,7 +62,7 @@ All paths are relative to `OUTDIR`.
 
 | Path | Contents |
 | --- | --- |
-| `verifier_*.bpf.o` | One BPF ELF object per source file that compiled. |
+| `verifier_*.bpf.o`, `dynptr_*.bpf.o` | One BPF ELF object per source file that compiled. |
 | `BUILD.txt` | Commit, clang version, image id, package versions and flags as `#` lines, then one line per source: `ok NAME` or `fail NAME REASON`. |
 | `SOURCES.txt` | Upstream URL, tag, commit, fetched paths, vmlinux source image and a license note. |
 | `src/` | Cached sparse checkout of the kernel sources. |

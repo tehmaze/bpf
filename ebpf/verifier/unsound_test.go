@@ -243,6 +243,12 @@ func TestBackEdgeKinds(t *testing.T) {
 	usual := func(a *ebpf.Assembler) {
 		a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Add64Imm(r0, 1), ebpf.JltImm(r0, 4, -2), ebpf.Exit())
 	}
+	// A loop that is entered in the middle and closes by the fall-through
+	// of a conditional jump, insn 3 to 4.
+	fallThrough := func(a *ebpf.Assembler) {
+		a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Instruction{Op: ebpf.OpJA, Off: 2}, ebpf.Add64Imm(r0, 1), ebpf.JgtImm(r0, 4, 2),
+			ebpf.Mov64Reg(r1, r0), ebpf.JltImm(r0, 8, -4), ebpf.Exit())
+	}
 	// A loop that closes with a goto.
 	gotoLoop := func(a *ebpf.Assembler) {
 		a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Add64Imm(r0, 1), ebpf.JgtImm(r0, 4, 1), ebpf.Instruction{Op: ebpf.OpJA, Off: -3}, ebpf.Exit())
@@ -253,6 +259,9 @@ func TestBackEdgeKinds(t *testing.T) {
 		{name: "middle entry on 6.6", typ: progs.TypeSocketFilter, kernel: "6.6", prog: middle},
 		{name: "usual loop on 5.4", typ: progs.TypeSocketFilter, kernel: "5.4", prog: usual},
 		{name: "usual loop on 4.19", typ: progs.TypeSocketFilter, kernel: "4.19", prog: usual, want: "back-edge from insn", kind: KindLoop},
+		{name: "fall-through loop on 6.1", typ: progs.TypeSocketFilter, kernel: "6.1", prog: fallThrough},
+		{name: "fall-through loop on 5.10", typ: progs.TypeSocketFilter, kernel: "5.10", prog: fallThrough, want: "not implemented"},
+		{name: "fall-through loop on 4.19", typ: progs.TypeSocketFilter, kernel: "4.19", prog: fallThrough, want: "back-edge from insn", kind: KindLoop},
 	})
 }
 

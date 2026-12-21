@@ -409,7 +409,15 @@ func (g *graph) walkEdges(c *config, roots []int) error {
 			}
 			switch color[t] {
 			case grey:
-				if !loops || !c.anyBackEdge() && !isJumpEdge(g.at[f.pc], f.pc, t) {
+				in := g.at[f.pc]
+				switch {
+				case loops && (c.anyBackEdge() || isJumpEdge(in, f.pc, t)):
+				case loops && isCondJump(in) && c.since(6, 1):
+					// Linux 6.1 takes the edge to the next instruction
+					// of a conditional jump as a back-edge too.
+				case loops && isCondJump(in):
+					return notImpl("loop closed by the fall-through of a conditional jump")
+				default:
 					return &Error{Insn: f.pc, Msg: fmt.Sprintf("back-edge from insn %d to %d", f.pc, t), Kind: KindLoop}
 				}
 			case white:

@@ -154,6 +154,11 @@ func TestLint(t *testing.T) {
 			want: []string{`error: Override target "sys_write" is not on the kernel's error-injection list`},
 		},
 		{
+			name: "kprobe on a blacklisted function", policy: "ok", feat: new612,
+			kern: mp(kern, func(p *symbols.Profile) { p.Blacklist = []string{"security_file_open"} }),
+			want: []string{`error: function "security_file_open" is on the kernel's kprobe blacklist and cannot be probed`},
+		},
+		{
 			name: "override without the helper", policy: "override-ok", kern: kern,
 			feat: helperSet(ebpf.HelperOverrideReturn, kernel.Absent),
 			want: []string{"error: Override needs bpf_override_return"},

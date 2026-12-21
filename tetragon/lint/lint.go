@@ -199,6 +199,12 @@ func (l *linter) kprobe(h *tetragon.Hook, label string, override bool) {
 				l.add(SeverityError, label, "Override target %q is not on the kernel's error-injection list", name)
 			}
 		}
+
+		// A function on the kernel's kprobe blacklist cannot be probed; the
+		// attach fails. This holds whether or not the hook overrides.
+		if i := slices.IndexFunc(found, l.kern.Blacklisted); i >= 0 {
+			l.add(SeverityError, label, "function %q is on the kernel's kprobe blacklist and cannot be probed", found[i])
+		}
 	}
 
 	if l.opts.NoKprobeMulti {

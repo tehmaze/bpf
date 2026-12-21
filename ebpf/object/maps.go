@@ -160,7 +160,7 @@ func newMap(spec *MapSpec, cpus int, b *btf.Spec) (maps.Map, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%w: %w", ErrUnsupportedMap, err)
 		}
-		ms.SpinLock, ms.SpinLockOffset = ok, off
+		ms.HasSpinLock, ms.SpinLockOff = ok, off
 	}
 	m, err := maps.New(ms)
 	if err != nil {

@@ -145,16 +145,16 @@ func TestNewSpinLock(t *testing.T) {
 		ok   bool
 		want error
 	}{
-		{"array", Spec{Type: TypeArray, KeySize: 4, ValueSize: 8, MaxEntries: 1, SpinLock: true, SpinLockOffset: 4}, true, nil},
-		{"hash", Spec{Type: TypeHash, KeySize: 4, ValueSize: 8, MaxEntries: 1, SpinLock: true}, true, nil},
-		{"cgroup storage", Spec{Type: TypeCgroupStorage, KeySize: 16, ValueSize: 8, SpinLock: true}, true, nil},
-		{"unaligned", Spec{Type: TypeArray, KeySize: 4, ValueSize: 8, MaxEntries: 1, SpinLock: true, SpinLockOffset: 2}, false, ErrInvalidSpec},
-		{"out of range", Spec{Type: TypeArray, KeySize: 4, ValueSize: 8, MaxEntries: 1, SpinLock: true, SpinLockOffset: 8}, false, ErrInvalidSpec},
-		{"partly out of range", Spec{Type: TypeArray, KeySize: 4, ValueSize: 6, MaxEntries: 1, SpinLock: true, SpinLockOffset: 4}, false, ErrInvalidSpec},
-		{"per-CPU array", Spec{Type: TypePerCPUArray, KeySize: 4, ValueSize: 8, MaxEntries: 1, SpinLock: true}, false, ErrNotSupported},
-		{"LRU hash", Spec{Type: TypeLRUHash, KeySize: 4, ValueSize: 8, MaxEntries: 1, SpinLock: true}, false, ErrNotSupported},
-		{"per-CPU cgroup storage", Spec{Type: TypePerCPUCgroupStorage, KeySize: 16, ValueSize: 8, SpinLock: true}, false, ErrNotSupported},
-		{"offset ignored without the flag", Spec{Type: TypeArray, KeySize: 4, ValueSize: 8, MaxEntries: 1, SpinLockOffset: 3}, true, nil},
+		{"array", Spec{Type: TypeArray, KeySize: 4, ValueSize: 8, MaxEntries: 1, HasSpinLock: true, SpinLockOff: 4}, true, nil},
+		{"hash", Spec{Type: TypeHash, KeySize: 4, ValueSize: 8, MaxEntries: 1, HasSpinLock: true}, true, nil},
+		{"cgroup storage", Spec{Type: TypeCgroupStorage, KeySize: 16, ValueSize: 8, HasSpinLock: true}, true, nil},
+		{"unaligned", Spec{Type: TypeArray, KeySize: 4, ValueSize: 8, MaxEntries: 1, HasSpinLock: true, SpinLockOff: 2}, false, ErrInvalidSpec},
+		{"out of range", Spec{Type: TypeArray, KeySize: 4, ValueSize: 8, MaxEntries: 1, HasSpinLock: true, SpinLockOff: 8}, false, ErrInvalidSpec},
+		{"partly out of range", Spec{Type: TypeArray, KeySize: 4, ValueSize: 6, MaxEntries: 1, HasSpinLock: true, SpinLockOff: 4}, false, ErrInvalidSpec},
+		{"per-CPU array", Spec{Type: TypePerCPUArray, KeySize: 4, ValueSize: 8, MaxEntries: 1, HasSpinLock: true}, false, ErrNotSupported},
+		{"LRU hash", Spec{Type: TypeLRUHash, KeySize: 4, ValueSize: 8, MaxEntries: 1, HasSpinLock: true}, false, ErrNotSupported},
+		{"per-CPU cgroup storage", Spec{Type: TypePerCPUCgroupStorage, KeySize: 16, ValueSize: 8, HasSpinLock: true}, false, ErrNotSupported},
+		{"offset ignored without the flag", Spec{Type: TypeArray, KeySize: 4, ValueSize: 8, MaxEntries: 1, SpinLockOff: 3}, true, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -163,7 +163,7 @@ func TestNewSpinLock(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if off, has := m.(spinLocker).SpinLock(); has != tt.spec.SpinLock || (has && off != tt.spec.SpinLockOffset) {
+				if off, has := m.(spinLocker).SpinLock(); has != tt.spec.HasSpinLock || (has && off != tt.spec.SpinLockOff) {
 					t.Errorf("SpinLock() = %d, %v", off, has)
 				}
 				return

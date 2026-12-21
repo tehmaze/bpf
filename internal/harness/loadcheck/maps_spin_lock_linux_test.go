@@ -182,7 +182,7 @@ func TestOracleMapSpinLock(t *testing.T) {
 			if errno := km.update(slKey(0), slValue(0, 0), maps.FlagLock); errno == unix.EINVAL {
 				t.Skip("the kernel has no BPF_F_LOCK for map updates")
 			}
-			ours, err := maps.New(maps.Spec{Type: c.typ, KeySize: 4, ValueSize: 8, MaxEntries: c.entries, SpinLock: true})
+			ours, err := maps.New(maps.Spec{Type: c.typ, KeySize: 4, ValueSize: 8, MaxEntries: c.entries, HasSpinLock: true})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -259,7 +259,7 @@ func TestOracleMapSpinLockCreate(t *testing.T) {
 			if errno == unix.EINVAL && c.lockOff == 0 && (c.typ == maps.TypeCgroupStorage || c.typ == maps.TypePerCPUCgroupStorage) {
 				needCgroupStorage(t, c.typ)
 			}
-			_, err := maps.New(maps.Spec{Type: c.typ, KeySize: c.key, ValueSize: 8, MaxEntries: c.entries, Flags: c.flags, SpinLock: true, SpinLockOffset: c.lockOff})
+			_, err := maps.New(maps.Spec{Type: c.typ, KeySize: c.key, ValueSize: 8, MaxEntries: c.entries, Flags: c.flags, HasSpinLock: true, SpinLockOff: c.lockOff})
 			t.Logf("kernel errno %d (%v), ours %v", int(errno), errno, err)
 			if c.lockOff%4 != 0 && errno == 0 && err != nil {
 				// Observed: Linux 5.4 to 6.1 accept a lock at an unaligned
@@ -298,7 +298,7 @@ func TestOracleMapSpinLockProgram(t *testing.T) {
 	insns := lsCounterProg(lsFromArray, true)
 	p := lsLoadProg(t, ProgSchedCLS, insns, km.fd, out.fd)
 
-	ours, err := maps.New(maps.Spec{Type: maps.TypeArray, KeySize: 4, ValueSize: 8, MaxEntries: 1, SpinLock: true})
+	ours, err := maps.New(maps.Spec{Type: maps.TypeArray, KeySize: 4, ValueSize: 8, MaxEntries: 1, HasSpinLock: true})
 	if err != nil {
 		t.Fatal(err)
 	}

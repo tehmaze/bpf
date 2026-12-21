@@ -29,18 +29,20 @@ type Spec struct {
 	// unless Flags has [FlagInnerMap]. It cannot be a map of maps.
 	Inner *Spec
 
-	// SpinLock says that the value holds a struct bpf_spin_lock at byte
-	// offset SpinLockOffset, which the kernel learns from the BTF of the
-	// value. New accepts it for [TypeHash], [TypeArray] and
-	// [TypeCgroupStorage] and refuses it for every other type, for an
-	// offset that is not a multiple of 4 and for a lock that does not fit
-	// in the value, all with [ErrInvalidSpec]. Updates then leave the lock
-	// word alone and take [FlagLock]; see [LookupElem] for the lookup.
-	SpinLock bool
+	// HasSpinLock says that the value holds a struct bpf_spin_lock at byte
+	// offset SpinLockOff, which the kernel learns from the BTF of the
+	// value; the names match
+	// [github.com/tehmaze/bpf/ebpf/verifier.MapSpec]. New accepts it for
+	// [TypeHash], [TypeArray] and [TypeCgroupStorage]; other types fail with
+	// [ErrNotSupported] (EOPNOTSUPP), and an offset that is not a multiple
+	// of 4 or a lock that does not fit in the value with [ErrInvalidSpec].
+	// Updates then leave the lock word alone and take [FlagLock]; see
+	// [LookupElem] for the lookup.
+	HasSpinLock bool
 
-	// SpinLockOffset is the byte offset of the lock in the value. It is
-	// ignored unless SpinLock is set.
-	SpinLockOffset uint32
+	// SpinLockOff is the byte offset of the lock in the value. It is
+	// ignored unless HasSpinLock is set.
+	SpinLockOff uint32
 
 	// CPUs is the CPU count of the per-CPU maps and of the LRU maps; zero
 	// means [runtime.NumCPU].
@@ -77,7 +79,7 @@ func New(s Spec) (Map, error) {
 			ErrInvalidSpec, s.Type, why, s.KeySize, s.ValueSize, s.MaxEntries, s.Flags)
 	}
 	var lockOpts []Option
-	if s.SpinLock {
+	if s.HasSpinLock {
 		switch s.Type {
 		case TypeHash, TypeArray, TypeCgroupStorage:
 		default:
@@ -85,10 +87,10 @@ func New(s Spec) (Map, error) {
 			// ENOTSUPP (524).
 			return nil, fmt.Errorf("%w: %v cannot have a spin lock in its value", ErrNotSupported, s.Type)
 		}
-		if err := (spinLock{ok: true, off: s.SpinLockOffset}).check(s.ValueSize); err != nil {
+		if err := (spinLock{ok: true, off: s.SpinLockOff}).check(s.ValueSize); err != nil {
 			return bad(err.Error())
 		}
-		lockOpts = []Option{WithSpinLock(s.SpinLockOffset)}
+		lockOpts = []Option{WithSpinLock(s.SpinLockOff)}
 	}
 	fixed := func(key, value uint32) bool { return s.KeySize == key && s.ValueSize == value }
 	switch s.Type {
@@ -217,8 +219,8 @@ func New(s Spec) (Map, error) {
 		}
 		if s.Type == TypeCgroupStorage {
 			var co []CgroupStorageOption
-			if s.SpinLock {
-				co = append(co, WithCgroupSpinLock(s.SpinLockOffset))
+			if s.HasSpinLock {
+				co = append(co, WithCgroupSpinLock(s.SpinLockOff))
 			}
 			return NewCgroupStorage(s.KeySize, s.ValueSize, co...), nil
 		}

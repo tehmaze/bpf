@@ -417,11 +417,12 @@ func TestOracleSkStorageHelpers(t *testing.T) {
 			t.Errorf("%s: kernel %#x, ours %#x", name, kret, uint32(oret))
 		}
 	}
-	// The socket that bpf_sk_lookup_tcp finds is not always the socket
-	// behind the descriptor of the listener (see the doc comment), so the
-	// syscall side finds the descriptor under which the kernel's map holds
-	// a value: it asks the map about every socket of this process. Both
-	// sides then use that descriptor for the socket.
+	// Observed on 5.4 to 7.3: the socket that bpf_sk_lookup_tcp finds in
+	// a test run is not the socket behind the listener's descriptor, and
+	// from 5.10 on no descriptor of this process reaches its value. The
+	// syscall-side steps run only when the kernel's map holds the value
+	// under the listener's own descriptor; otherwise the test logs that and
+	// leaves the syscall side to TestOracleSkStorageSyscalls.
 	viaFD := map[*ctx.Socket]int{sk1: fd1, sk2: fd2}
 	discover := func(name string, sk *ctx.Socket) {
 		t.Helper()
@@ -432,9 +433,10 @@ func TestOracleSkStorageHelpers(t *testing.T) {
 			return
 		}
 		if fd != viaFD[sk] {
-			t.Logf("%s: the program's socket is descriptor %d, not %d of the listener", name, fd, viaFD[sk])
+			t.Logf("%s: the value is under descriptor %d, not %d of the listener; syscall side not compared", name, fd, viaFD[sk])
+			delete(viaFD, sk)
+			return
 		}
-		viaFD[sk] = fd
 		known[uint32(fd)] = sk
 	}
 	syscallSide := func(name string, sk *ctx.Socket) {

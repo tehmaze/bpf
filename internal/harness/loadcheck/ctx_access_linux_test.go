@@ -27,6 +27,10 @@ type ctxProgType struct {
 
 	// loadAttach is the expected_attach_type of the load.
 	loadAttach uint32
+
+	// since is the first release that loads the type with loadAttach, when
+	// the kernel has the program type but not the attach type before it.
+	since bpf.KernelVersion
 }
 
 var ctxProgTypes = []ctxProgType{
@@ -38,7 +42,14 @@ var ctxProgTypes = []ctxProgType{
 	{name: "lwt_out", typ: progs.TypeLWTOut},
 	{name: "lwt_xmit", typ: progs.TypeLWTXmit},
 	{name: "xdp", typ: progs.TypeXDP},
-	{name: "xdp_devmap", typ: progs.TypeXDP, attach: progs.AttachXDPDevMap, loadAttach: uint32(progs.AttachXDPDevMap)},
+	{name: "xdp_devmap", typ: progs.TypeXDP, attach: progs.AttachXDPDevMap, loadAttach: uint32(progs.AttachXDPDevMap),
+		since: bpf.KernelVersion{Major: 5, Minor: 8}},
+	{name: "cgroup_device", typ: progs.TypeCgroupDevice},
+	{name: "cgroup_sysctl", typ: progs.TypeCgroupSysctl},
+	{name: "cgroup_getsockopt", typ: progs.TypeCgroupSockopt, attach: progs.AttachCgroupGetsockopt,
+		loadAttach: uint32(progs.AttachCgroupGetsockopt)},
+	{name: "cgroup_setsockopt", typ: progs.TypeCgroupSockopt, attach: progs.AttachCgroupSetsockopt,
+		loadAttach: uint32(progs.AttachCgroupSetsockopt)},
 }
 
 // ctxForm is the way a program touches the context.
@@ -109,8 +120,8 @@ func TestOracleCtxAccess(t *testing.T) {
 			if !ok {
 				t.Fatalf("no layout for %s", pt.name)
 			}
-			if pt.loadAttach != 0 && !k.AtLeast(bpf.KernelVersion{Major: 5, Minor: 8}) {
-				t.Skipf("attach type %d needs Linux 5.8", pt.loadAttach)
+			if !pt.since.IsZero() && !k.AtLeast(pt.since) {
+				t.Skipf("attach type %d needs Linux %v", pt.loadAttach, pt.since)
 			}
 			p, res, err := LoadProgram(ProgramSpec{Type: pt.typ, AttachType: pt.loadAttach,
 				Instructions: []ebpf.Instruction{ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit()}}, WithLogLevel(0))

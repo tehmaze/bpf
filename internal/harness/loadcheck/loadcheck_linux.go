@@ -192,6 +192,15 @@ func raiseMemlock() {
 // createMap creates one map, with its inner template, initial value and
 // freezing, and returns its file descriptor.
 func createMap(m MapSpec) (int, syscall.Errno) {
+	fd, _, errno := createMapBTF(m, -1)
+	return fd, errno
+}
+
+// createMapBTF is createMap with the BTF loaded as btfFD (-1 for none): a
+// map with a BTFValue is created with its BTF types, and when the kernel
+// refuses that, without them, as libbpf retries. withBTF says which
+// happened.
+func createMapBTF(m MapSpec, btfFD int) (fd int, withBTF bool, errno syscall.Errno) {
 	attr := bpfMapCreateAttr{
 		MapType: uint32(m.Type), KeySize: m.KeySize, ValueSize: m.ValueSize,
 		MaxEntries: m.MaxEntries, MapFlags: m.Flags, MapExtra: m.MapExtra,
@@ -200,37 +209,48 @@ func createMap(m MapSpec) (int, syscall.Errno) {
 	if m.Inner != nil {
 		inner, errno := createMap(*m.Inner)
 		if errno != 0 {
-			return -1, errno
+			return -1, false, errno
 		}
 		defer func() { _ = unix.Close(inner) }()
 		attr.InnerMapFD = uint32(inner)
 	}
-	fd, errno := bpfSyscall(unix.BPF_MAP_CREATE, unsafe.Pointer(&attr), unsafe.Sizeof(attr))
-	if errno != 0 {
-		return -1, errno
+	if btfFD >= 0 && m.BTFValue != 0 {
+		withBTF = true
+		attr.BTFFD, attr.BTFKeyType, attr.BTFValType = uint32(btfFD), m.BTFKey, m.BTFValue
+		fd, errno = bpfSyscall(unix.BPF_MAP_CREATE, unsafe.Pointer(&attr), unsafe.Sizeof(attr))
+		if errno != 0 {
+			withBTF = false
+			attr.BTFFD, attr.BTFKeyType, attr.BTFValType = 0, 0, 0
+		}
+	}
+	if !withBTF {
+		fd, errno = bpfSyscall(unix.BPF_MAP_CREATE, unsafe.Pointer(&attr), unsafe.Sizeof(attr))
+		if errno != 0 {
+			return -1, false, errno
+		}
 	}
 	if len(m.Init) > 0 {
 		key := make([]byte, max(m.KeySize, 4))
 		if errno := updateElem(fd, key, m.Init); errno != 0 {
 			_ = unix.Close(fd)
-			return -1, errno
+			return -1, false, errno
 		}
 	}
 	for i, v := range m.Elems {
 		key := binary.NativeEndian.AppendUint32(nil, uint32(i))
 		if errno := updateElem(fd, key, v); errno != 0 {
 			_ = unix.Close(fd)
-			return -1, errno
+			return -1, false, errno
 		}
 	}
 	if m.Freeze {
 		freeze := struct{ fd uint32 }{uint32(fd)}
 		if _, errno := bpfSyscall(unix.BPF_MAP_FREEZE, unsafe.Pointer(&freeze), unsafe.Sizeof(freeze)); errno != 0 {
 			_ = unix.Close(fd)
-			return -1, errno
+			return -1, false, errno
 		}
 	}
-	return fd, 0
+	return fd, withBTF, 0
 }
 
 // updateElem stores value under key with BPF_ANY.
@@ -325,10 +345,25 @@ func LoadProgram(spec ProgramSpec, opts ...Option) (*Program, Result, error) {
 			_ = unix.Close(fd)
 		}
 	}()
+	// The BTF comes first: the maps are created with their types in it.
+	btfFD := -1
+	if len(spec.BTF) > 0 {
+		fd, errno, log := loadBTF(spec.BTF)
+		if errno != 0 {
+			res.BTF, res.BTFErrno, res.BTFLog = BTFDropped, errno, log
+		} else {
+			btfFD = fd
+			defer func() { _ = unix.Close(btfFD) }()
+			res.BTF = BTFUsed
+		}
+	}
 	for i, m := range spec.Maps {
-		fd, errno := createMap(m)
+		fd, withBTF, errno := createMapBTF(m, btfFD)
 		if errno != 0 {
 			return nil, res, mapError(i, m, errno)
+		}
+		if btfFD >= 0 && m.BTFValue != 0 && !withBTF {
+			res.MapBTFDropped = append(res.MapBTFDropped, i)
 		}
 		fds = append(fds, fd)
 	}
@@ -378,37 +413,28 @@ func LoadProgram(spec ProgramSpec, opts ...Option) (*Program, Result, error) {
 		_, _, attr.KernVersion = release()
 	}
 
-	btfFD := -1
 	var funcInfo, lineInfo []byte
-	if len(spec.BTF) > 0 {
-		fd, errno, log := loadBTF(spec.BTF)
-		if errno != 0 {
-			res.BTF, res.BTFErrno, res.BTFLog = BTFDropped, errno, log
-		} else {
-			btfFD = fd
-			defer func() { _ = unix.Close(btfFD) }()
-			res.BTF = BTFUsed
-			attr.ProgBTFFD = uint32(fd)
-			if len(spec.FuncInfo) > 0 {
-				funcInfo = encodeInfo(len(spec.FuncInfo), func(b []byte, i int) {
-					f := spec.FuncInfo[i]
-					binary.NativeEndian.PutUint32(b, f.InsnOff)
-					binary.NativeEndian.PutUint32(b[4:], f.TypeID)
-				}, 8)
-				attr.FuncInfoRecSize, attr.FuncInfoCnt = 8, uint32(len(spec.FuncInfo))
-				attr.FuncInfo = uint64(uintptr(unsafe.Pointer(&funcInfo[0])))
-			}
-			if len(spec.LineInfo) > 0 {
-				lineInfo = encodeInfo(len(spec.LineInfo), func(b []byte, i int) {
-					l := spec.LineInfo[i]
-					binary.NativeEndian.PutUint32(b, l.InsnOff)
-					binary.NativeEndian.PutUint32(b[4:], l.FileNameOff)
-					binary.NativeEndian.PutUint32(b[8:], l.LineOff)
-					binary.NativeEndian.PutUint32(b[12:], l.LineCol)
-				}, 16)
-				attr.LineInfoRecSize, attr.LineInfoCnt = 16, uint32(len(spec.LineInfo))
-				attr.LineInfo = uint64(uintptr(unsafe.Pointer(&lineInfo[0])))
-			}
+	if btfFD >= 0 {
+		attr.ProgBTFFD = uint32(btfFD)
+		if len(spec.FuncInfo) > 0 {
+			funcInfo = encodeInfo(len(spec.FuncInfo), func(b []byte, i int) {
+				f := spec.FuncInfo[i]
+				binary.NativeEndian.PutUint32(b, f.InsnOff)
+				binary.NativeEndian.PutUint32(b[4:], f.TypeID)
+			}, 8)
+			attr.FuncInfoRecSize, attr.FuncInfoCnt = 8, uint32(len(spec.FuncInfo))
+			attr.FuncInfo = uint64(uintptr(unsafe.Pointer(&funcInfo[0])))
+		}
+		if len(spec.LineInfo) > 0 {
+			lineInfo = encodeInfo(len(spec.LineInfo), func(b []byte, i int) {
+				l := spec.LineInfo[i]
+				binary.NativeEndian.PutUint32(b, l.InsnOff)
+				binary.NativeEndian.PutUint32(b[4:], l.FileNameOff)
+				binary.NativeEndian.PutUint32(b[8:], l.LineOff)
+				binary.NativeEndian.PutUint32(b[12:], l.LineCol)
+			}, 16)
+			attr.LineInfoRecSize, attr.LineInfoCnt = 16, uint32(len(spec.LineInfo))
+			attr.LineInfo = uint64(uintptr(unsafe.Pointer(&lineInfo[0])))
 		}
 	}
 

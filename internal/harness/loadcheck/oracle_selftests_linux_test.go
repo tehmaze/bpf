@@ -17,6 +17,7 @@ import (
 
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
+	"github.com/tehmaze/bpf/ebpf/object"
 	"github.com/tehmaze/bpf/internal/harness/loadcheck"
 	"github.com/tehmaze/bpf/internal/harness/selftests"
 	"github.com/tehmaze/bpf/internal/testelf"
@@ -153,6 +154,33 @@ type corpusRunner struct {
 	probes map[probeKey]bool
 	objs   map[string]*testelf.Object
 	blobs  map[string][]byte // the BTF of an object, fixed up
+
+	// colls are the objects read with ebpf/object, for the BTF types of
+	// their maps; nil for an object it cannot read.
+	colls map[string]*object.Collection
+}
+
+// mapBTF returns the BTF key and value types of the map name of a corpus
+// file, as ebpf/object reads them and libbpf creates the map: for a
+// BTF-defined map the types of its key and value, for a global data map its
+// DATASEC and no key. Both are 0 when the object or the map has no BTF.
+func (r *corpusRunner) mapBTF(file, name string) (key, value uint32) {
+	c, ok := r.colls[file]
+	if !ok {
+		var err error
+		if c, err = object.LoadFile(filepath.Join(r.dir, file)); err != nil {
+			r.t.Logf("%s: reading the map BTF: %v", file, err)
+		}
+		r.colls[file] = c
+	}
+	if c == nil {
+		return 0, 0
+	}
+	m := c.Map(name)
+	if m == nil {
+		return 0, 0
+	}
+	return m.Key, m.Value
 }
 
 // object returns the object of a corpus file, read with testelf (the corpus
@@ -459,6 +487,11 @@ func (r *corpusRunner) run(c *selftests.Case) loadcheck.Record {
 		Instructions: insns, Maps: specs,
 	}
 	spec.BTF, spec.FuncInfo, spec.LineInfo = r.btf(c.File, c.Func)
+	if len(spec.BTF) > 0 {
+		for i := range specs {
+			specs[i].BTFKey, specs[i].BTFValue = r.mapBTF(c.File, c.Maps[orig[i]].Name)
+		}
+	}
 	if c.Object {
 		// testelf could not load the function, so it has no records:
 		// ebpf/object's func_info, against the same BTF, and no line_info.
@@ -710,7 +743,7 @@ func TestSelftestCorpus(t *testing.T) {
 		t.Fatal(err)
 	}
 	start := time.Now()
-	run := &corpusRunner{t: t, dir: dir, syms: syms, probes: map[probeKey]bool{}, objs: map[string]*testelf.Object{}, blobs: map[string][]byte{}}
+	run := &corpusRunner{t: t, dir: dir, syms: syms, probes: map[probeKey]bool{}, objs: map[string]*testelf.Object{}, blobs: map[string][]byte{}, colls: map[string]*object.Collection{}}
 	run.flags = run.defaultFlags()
 
 	for _, s := range corpus.Skips {

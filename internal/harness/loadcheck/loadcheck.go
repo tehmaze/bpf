@@ -57,6 +57,11 @@ type Result struct {
 	// BTFLog is the kernel's log of the refusal of the BTF itself.
 	BTFLog string
 
+	// MapBTFDropped are the indices in ProgramSpec.Maps of the maps that
+	// the kernel would not create with their BTF types, and that were
+	// created without them, as libbpf retries.
+	MapBTFDropped []int
+
 	// Errors is Log parsed by [ParseLog], on a rejection. It is best effort.
 	Errors []LogError
 }
@@ -227,6 +232,15 @@ type MapSpec struct {
 	// Inner is the template of the maps inside a map of maps: a map of this
 	// shape is created first and its descriptor given as inner_map_fd.
 	Inner *MapSpec
+
+	// BTFKey and BTFValue are the BTF types of the key and the value in
+	// ProgramSpec.BTF, 0 for none. When BTFValue is set and the kernel takes
+	// the BTF, the map is created with them (btf_fd, btf_key_type_id,
+	// btf_value_type_id), as libbpf creates a map: the verifier needs them
+	// to allow a value with a bpf_spin_lock, bpf_timer or kptr. A global
+	// data map has its DATASEC as the value and no key. They are ignored
+	// for the inner template of a map of maps.
+	BTFKey, BTFValue uint32
 
 	// Init is stored under key 0 once the map is created, the way libbpf
 	// fills the map of a global data section. Freeze then freezes the map

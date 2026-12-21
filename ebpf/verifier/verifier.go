@@ -9,7 +9,7 @@ import (
 	"github.com/tehmaze/bpf/ebpf/ctx"
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
-	"github.com/tehmaze/bpf/features"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // Program is a program as the kernel's BPF_PROG_LOAD sees it: the
@@ -112,7 +112,7 @@ type LineInfo struct {
 type Option func(*config)
 
 type config struct {
-	features   *features.Set
+	features   *kernel.Set
 	privileged bool
 	complexity int
 	log        io.Writer
@@ -139,13 +139,13 @@ func newConfig(opts []Option) config {
 // fs would: its limits (complexity, stack, tail calls, call frames), its
 // instruction set and the helpers it offers. A nil set means the newest
 // kernel. A later WithFeatures or WithKernel replaces an earlier one.
-func WithFeatures(fs *features.Set) Option {
+func WithFeatures(fs *kernel.Set) Option {
 	return func(c *config) { c.features = fs }
 }
 
 // WithKernel is WithFeatures with the feature set of mainline release v.
 func WithKernel(v bpf.KernelVersion) Option {
-	return WithFeatures(features.Mainline(v))
+	return WithFeatures(kernel.Mainline(v))
 }
 
 // WithUnprivileged judges the program as a load without CAP_BPF and

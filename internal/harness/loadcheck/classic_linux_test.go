@@ -56,7 +56,7 @@ func TestOracleClassicFixtures(t *testing.T) {
 					rec.Detail = res.Errno.Error()
 				}
 				if record(t, rec) {
-					t.Errorf("%s (%d instructions) rejected by kernel %v: %v", name, len(prog), kernel(), res.Errno)
+					t.Errorf("%s (%d instructions) rejected by kernel %v: %v", name, len(prog), runningKernel(), res.Errno)
 				}
 			})
 		}
@@ -303,10 +303,10 @@ func (s *diffStats) report(t *testing.T, mode string) {
 	t.Logf("%s: %d programs: %d accepted by both, %d rejected by both, %d inconclusive, %d accepted only by Validate, %d accepted only by the kernel",
 		mode, s.total, s.bothAccept, s.bothReject, s.skipped, len(s.validateOnly), len(s.kernelOnly))
 	for _, l := range s.validateOnly[:min(25, len(s.validateOnly))] {
-		t.Errorf("%s: Validate accepts, kernel %v rejects: %s", mode, kernel(), l)
+		t.Errorf("%s: Validate accepts, kernel %v rejects: %s", mode, runningKernel(), l)
 	}
 	for _, l := range s.kernelOnly[:min(25, len(s.kernelOnly))] {
-		t.Errorf("%s: Validate rejects, kernel %v accepts: %s", mode, kernel(), l)
+		t.Errorf("%s: Validate rejects, kernel %v accepts: %s", mode, runningKernel(), l)
 	}
 }
 

@@ -1,0 +1,81 @@
+# Differences between a probed set and kernel.Mainline, explained.
+#
+# loadcheck's TestProbeMatchesMainline (oracle 3) compares what Probe finds on
+# each kernel of the matrix with Mainline of its series, on every entry the
+# mainline tables cover. A difference that is not listed here is a failure.
+#
+# One line per difference:
+#
+#   key | kernels | probed state | reason
+#
+# key is the feature key of kernel.Difference ("prog:lirc_mode2"); kernels
+# is a comma separated list of series ("5.4,5.10") or * for every kernel;
+# the probed state is present, absent or unknown, as the probe saw it, while
+# Mainline says the opposite or knows what the probe could not tell. The
+# reason says why the kernel is right and the table is not, or why the
+# probe cannot decide.
+
+prog:unspec | * | unknown | BPF_PROG_TYPE_UNSPEC is the zero value of the enum, a placeholder that no kernel loads; the probe does not try.
+map:unspec | * | unknown | BPF_MAP_TYPE_UNSPEC is the zero value of the enum, a placeholder that no kernel creates; the probe does not try.
+btf:unkn | * | unknown | BTF_KIND_UNKN (0) is the kind of the void type, which a blob cannot contain; the probe does not try.
+
+# Stable backports.
+
+isa:gotol | 6.1 | present | linux-6.1.y took the 32-bit offset jump as the dependency of a check_cfg fix (commit 2c795ce09042, a backport of 4cd58e9af8b9; in v6.1.80, not in v6.1.70), so the 6.1 series has it though mainline got it in 6.6.
+attach:cgroup_udp4_recvmsg | 4.19 | present | linux-4.19.y backported the UDP recvmsg hooks of mainline 5.2: the verifier loads a cgroup_sock_addr program with the attach type, applies its return value check (R0 must be 1), and BPF_PROG_ATTACH gets as far as the descriptors.
+attach:cgroup_udp6_recvmsg | 4.19 | present | same backport as cgroup_udp4_recvmsg.
+
+# Attach types that the probe cannot tell apart from absent. An attach type
+# is probed with BPF_PROG_ATTACH on invalid descriptors (EBADF: known) and by
+# loading a program of its type with the attach type next to a bogus one
+# (strict kernels refuse the bogus one). Where neither works, the feature is
+# unknown, never guessed.
+
+attach:xdp_devmap | * | unknown | the kernel does not check the expected attach type of an XDP program at load (a bogus one loads too); BPF_XDP_DEVMAP is checked when the program is put into a devmap, which needs a devmap and a second program.
+attach:xdp_cpumap | * | unknown | same as xdp_devmap, for a cpumap.
+attach:xdp | 4.19,5.4 | unknown | BPF_XDP is only for links; the attach type is not checked at load, and bpf_prog_attach of these kernels does not list it.
+attach:perf_event | * | unknown | BPF_PERF_EVENT is only for links (BPF_LINK_CREATE on a perf event descriptor); neither PROG_ATTACH nor the load of a perf_event program checks it.
+attach:trace_kprobe_multi | * | unknown | checked only at BPF_LINK_CREATE; the load of a kprobe program takes any expected attach type, and bpf_prog_attach never listed it.
+attach:trace_uprobe_multi | * | unknown | same as trace_kprobe_multi.
+attach:trace_kprobe_session | * | unknown | same as trace_kprobe_multi.
+attach:trace_uprobe_session | * | unknown | same as trace_kprobe_multi.
+attach:struct_ops | 5.10,5.15,6.1,6.6,6.12,6.18,6.19,7.0,7.1,7.2,7.3 | unknown | BPF_STRUCT_OPS is only for links; a struct_ops program takes no expected attach type at load.
+attach:sk_reuseport_select | 4.19,5.4,5.10 | unknown | before 5.14 the load of an sk_reuseport program does not check the expected attach type, so a bogus one loads too, and PROG_ATTACH does not take the type.
+attach:sk_reuseport_select_or_migrate | 4.19,5.4,5.10 | unknown | same as sk_reuseport_select.
+attach:trace_raw_tp | 5.10,5.15 | unknown | the tracing family needs a BTF attach target to get past the verifier, which Probe does not set up, and bpf_prog_attach of these kernels has no case for it (6.1 and later answer EBADF).
+attach:trace_fentry | 5.10,5.15 | unknown | same as trace_raw_tp.
+attach:trace_fexit | 5.10,5.15 | unknown | same as trace_raw_tp.
+attach:modify_return | 5.10,5.15 | unknown | same as trace_raw_tp.
+attach:lsm_mac | 5.10,5.15 | unknown | same as trace_raw_tp, for LSM programs.
+attach:lsm_cgroup | 5.10,5.15 | unknown | same as trace_raw_tp, for LSM programs.
+attach:trace_fsession | 5.10,5.15,6.1,6.6,6.12,6.18,6.19 | unknown | same as trace_raw_tp: the kernel is too old to know the attach type, and answers as it does for any unknown one (EINVAL), which the probe cannot tell from the missing switch case.
+attach:trace_fentry_multi | 5.10,5.15,6.1,6.6,6.12,6.18,6.19,7.0,7.1 | unknown | same as trace_fsession.
+attach:trace_fexit_multi | 5.10,5.15,6.1,6.6,6.12,6.18,6.19,7.0,7.1 | unknown | same as trace_fsession.
+attach:trace_fsession_multi | 5.10,5.15,6.1,6.6,6.12,6.18,6.19,7.0,7.1 | unknown | same as trace_fsession.
+
+# System calls (x86_64, the architecture the matrix runs). The probe finds a
+# call by the event that tracefs has for it, which exists only for calls the
+# kernel was built with; the execution method (calls it with invalid
+# arguments) says the same for each of these, so the kernels are right and
+# the tables, which know nothing about the build, are not. Only the
+# architecture of the running kernel is probed, so the other tables are left
+# out of the comparison.
+
+syscall:x86_64:kcmp | * | absent | built only with CONFIG_KCMP, which the ci-kernels configuration leaves off; the execution answers ENOSYS too.
+syscall:x86_64:kexec_file_load | * | absent | built only with CONFIG_KEXEC_FILE, which the configuration leaves off; the execution answers ENOSYS too.
+syscall:x86_64:userfaultfd | * | absent | built only with CONFIG_USERFAULTFD, which the configuration leaves off; the execution answers ENOSYS too.
+syscall:x86_64:fanotify_init | 4.19 | absent | built only with CONFIG_FANOTIFY, which the 4.19 configuration leaves off; the execution answers ENOSYS too.
+syscall:x86_64:fanotify_mark | 4.19 | absent | same as fanotify_init.
+syscall:x86_64:landlock_create_ruleset | 5.15,6.1,6.6,6.12,6.18,6.19,7.0,7.1,7.2,7.3 | absent | built only with CONFIG_SECURITY_LANDLOCK, which the configuration leaves off; the execution answers ENOSYS too.
+syscall:x86_64:landlock_add_rule | 5.15,6.1,6.6,6.12,6.18,6.19,7.0,7.1,7.2,7.3 | absent | same as landlock_create_ruleset.
+syscall:x86_64:landlock_restrict_self | 5.15,6.1,6.6,6.12,6.18,6.19,7.0,7.1,7.2,7.3 | absent | same as landlock_create_ruleset.
+syscall:x86_64:map_shadow_stack | 6.6,6.12,6.18,6.19,7.0,7.1,7.2,7.3 | absent | built only with CONFIG_X86_USER_SHADOW_STACK, which the configuration leaves off; the execution answers ENOSYS too.
+syscall:x86_64:sysfs | 6.18,6.19,7.0,7.1,7.2,7.3 | absent | built only with CONFIG_SYSFS_SYSCALL, which these configurations leave off; the execution answers ENOSYS too.
+syscall:x86_64:rseq_slice_yield | 7.0,7.1,7.2,7.3 | absent | built only with the optional rseq time slice extension, which the configuration leaves off; the execution answers ENOSYS too.
+
+# Calls that the newest syscall table no longer implements (it marks them as
+# never implemented, and Mainline says absent for every release), but that
+# older kernels still had.
+
+syscall:x86_64:lookup_dcookie | 4.19,5.4,5.10 | present | the call belongs to oprofile, which was removed in 5.12: the kernel still has it, and tracefs, kallsyms and execution agree.
+syscall:x86_64:_sysctl | 4.19,5.4 | present | the binary sysctl interface was removed in 5.5: the kernel still has it (tracefs has the event sys_enter_sysctl, and the execution gets EFAULT).

@@ -7,14 +7,14 @@ import (
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/progs"
-	"github.com/tehmaze/bpf/features"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // probedRelease is a mainline profile whose helpers per program type were
 // measured on a kernel of the test matrix.
 type probedRelease struct {
 	v   bpf.KernelVersion
-	set *features.Set
+	set *kernel.Set
 }
 
 // probedReleases are the usable mainline profiles, oldest first. A profile
@@ -23,12 +23,12 @@ type probedRelease struct {
 // allows it there was not measured.
 var probedReleases = sync.OnceValue(func() []probedRelease {
 	var out []probedRelease
-	for _, info := range features.Profiles() {
+	for _, info := range kernel.Profiles() {
 		if !strings.HasPrefix(info.Name, "mainline-") {
 			continue
 		}
-		s, err := features.Profile(info.Name)
-		if err != nil || s.ProgramHelper(progs.TypeSocketFilter, helperProbeRead) != features.Absent {
+		s, err := kernel.Profile(info.Name)
+		if err != nil || s.ProgramHelper(progs.TypeSocketFilter, helperProbeRead) != kernel.Absent {
 			continue
 		}
 		out = append(out, probedRelease{v: s.Kernel(), set: s})
@@ -42,7 +42,7 @@ const helperProbeRead = 4
 
 // probedFor returns the newest usable profile of a release no newer than the
 // mainline kernel v, the newest of all for the zero version, or nil.
-func probedFor(v bpf.KernelVersion) *features.Set {
+func probedFor(v bpf.KernelVersion) *kernel.Set {
 	list := probedReleases()
 	for i := len(list) - 1; i >= 0; i-- {
 		if v.IsZero() || !list[i].v.AtLeast(bpf.KernelVersion{Major: v.Major, Minor: v.Minor + 1}) {
@@ -63,8 +63,8 @@ func (c *config) typeDeniesHelper(t progs.Type, id int32) bool {
 		return false
 	}
 	s := probedFor(v)
-	if s == nil || s.Helper(id) != features.Present {
+	if s == nil || s.Helper(id) != kernel.Present {
 		return false
 	}
-	return s.ProgramHelper(t, id) == features.Absent
+	return s.ProgramHelper(t, id) == kernel.Absent
 }

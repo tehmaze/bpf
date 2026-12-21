@@ -2,7 +2,7 @@ package verifier
 
 import (
 	"github.com/tehmaze/bpf"
-	"github.com/tehmaze/bpf/features"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // Limits of the kernels that the feature set does not date, and bounds the
@@ -52,15 +52,15 @@ type limits struct {
 // set, else the latest kernel's.
 func (c *config) limits() limits {
 	l := limits{complexity: defaultComplexity, stack: defaultStack, frames: defaultFrames, subprogs: defaultSubprogs}
-	from := func(lim features.Limit, dst *int) {
-		if v, st := c.features.Limit(lim); st == features.Present && v > 0 {
+	from := func(lim kernel.Limit, dst *int) {
+		if v, st := c.features.Limit(lim); st == kernel.Present && v > 0 {
 			*dst = int(v)
 		}
 	}
-	from(features.LimitComplexity, &l.complexity)
-	from(features.LimitStack, &l.stack)
-	from(features.LimitCallFrames, &l.frames)
-	from(features.LimitSubprogs, &l.subprogs)
+	from(kernel.LimitComplexity, &l.complexity)
+	from(kernel.LimitStack, &l.stack)
+	from(kernel.LimitCallFrames, &l.frames)
+	from(kernel.LimitSubprogs, &l.subprogs)
 	if c.complexity > 0 {
 		l.complexity = c.complexity
 	}
@@ -72,10 +72,10 @@ func (c *config) limits() limits {
 // the feature decides; otherwise the kernel version does, and a set with no
 // version is the latest kernel.
 func (c *config) boundedLoops() bool {
-	switch c.features.ISA(features.ISABoundedLoops) {
-	case features.Present:
+	switch c.features.ISA(kernel.ISABoundedLoops) {
+	case kernel.Present:
 		return true
-	case features.Absent:
+	case kernel.Absent:
 		return false
 	}
 	v := c.features.Kernel()

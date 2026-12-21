@@ -80,7 +80,7 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `ebpf`: `WithVerifier` makes `New` run a tracking verifier such as
   `verifier.New()`; programs it cannot judge still load, and
   `VM.Unverified` says why.
-- `tracingpolicy`: reads Tetragon TracingPolicy resources and exported
+- `support/tetragon`: reads Tetragon TracingPolicy resources and exported
   events, evaluates kprobe and tracepoint hooks, explains each verdict, and
   reports which selectors, values and actions never fired.
 - `bpf-tracing`: `test`, `explain` and `coverage` commands for TracingPolicy
@@ -105,11 +105,12 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   filters read back from runc or Docker on i386 hosts, with
   `ErrNotRepresentable`. Use `DecompileLossy`, or `Equivalent` to compare such
   programs without decompiling them.
+- `features` is now `support/kernel` (package `kernel`).
 
 ### Fixed
 
-- `features`: the mainline-7.3 profile said every program type may call every
-  helper.
+- `support/kernel`: the mainline-7.3 profile said every program type may
+  call every helper.
 - `seccomp`: `Policy.MarshalOCI` rewrites overlapping rules with different
   actions so that runc and crun apply the most restrictive one, as the policy
   does. It fails with `ErrNotRepresentable` where OCI cannot say that exactly,

@@ -125,9 +125,9 @@ program counter, and `KernelVersion`.
   says otherwise; on 32-bit ABIs (i386, arm, x32) only the low 32 bits of
   arguments are compared; nr -1 is native on an x86_64-only filter.
 
-## `features`: what a kernel has
+## `support/kernel`: what a kernel has
 
-- `*features.Set`: an immutable, three-state (`Unknown`, `Absent`, `Present`)
+- `*kernel.Set`: an immutable, three-state (`Unknown`, `Absent`, `Present`)
   description of a kernel: instruction set features, program, map and attach
   types, map flags, helper IDs (global and per program type), BTF kinds,
   verifier limits (program size, processed instructions, stack, call depth,
@@ -145,7 +145,7 @@ program counter, and `KernelVersion`.
   calls and map-value loads that the set marks `Absent`, and `New` the maps of
   `WithMaps` whose type is `Absent`; `Unknown` is allowed unless
   `ebpf.WithStrictFeatures()` is set. `ebpf.WithKernel(v)` is
-  `WithFeatures(features.Mainline(v))`. `seccomp` does not take a `Set` in this
+  `WithFeatures(kernel.Mainline(v))`. `seccomp` does not take a `Set` in this
   release.
 
 ## Limitations

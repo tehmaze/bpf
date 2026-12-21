@@ -11,24 +11,24 @@ import (
 	"time"
 
 	"github.com/tehmaze/bpf/ebpf/progs"
-	"github.com/tehmaze/bpf/features"
 	"github.com/tehmaze/bpf/internal/since"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // Probe measures the running kernel and returns what it found as a
-// [features.Set], with the evidence behind it. The eBPF part loads small
+// [kernel.Set], with the evidence behind it. The eBPF part loads small
 // programs and creates small maps, and closes them again: nothing is
 // attached and nothing runs. It needs the privileges of [LoadEBPF]; without
 // them it returns an error and no set.
 //
-// A probe that cannot decide leaves its feature [features.Unknown] and says
+// A probe that cannot decide leaves its feature [kernel.Unknown] and says
 // why in the report. Every program-type probe has a control: a rejection is
 // taken as absence only when the control program loads. A probe that takes
 // longer than [ProbeOptions.Timeout] is given up.
 //
 // Probe is not cached: it takes seconds (about 6,000 program loads), and
 // callers keep the set or marshal it.
-func Probe(ctx context.Context, opts ProbeOptions) (*features.Set, *ProbeReport, error) {
+func Probe(ctx context.Context, opts ProbeOptions) (*kernel.Set, *ProbeReport, error) {
 	if opts.Syscalls == SyscallExecute && opts.Skip&ProbeSyscalls == 0 {
 		if err := checkDisposable(); err != nil {
 			return nil, nil, err
@@ -49,7 +49,7 @@ type prober struct {
 	ctx     context.Context
 	opts    ProbeOptions
 	timeout time.Duration
-	b       *features.Builder
+	b       *kernel.Builder
 	report  *ProbeReport
 
 	// record, when set, sees every probe with its evidence: the recordings of
@@ -61,14 +61,14 @@ type prober struct {
 
 	// state remembers the result of the probes by key, for the probes that
 	// depend on another (an attach type on its program type).
-	state map[string]features.State
+	state map[string]kernel.State
 }
 
 func newProber(ctx context.Context, opts ProbeOptions) *prober {
 	p := &prober{
 		ctx: ctx, opts: opts, timeout: opts.Timeout,
-		b:     features.NewBuilder("probe"),
-		state: map[string]features.State{},
+		b:     kernel.NewBuilder("probe"),
+		state: map[string]kernel.State{},
 	}
 	if p.timeout <= 0 {
 		p.timeout = defaultProbeTimeout
@@ -104,7 +104,7 @@ func (p *prober) logf(format string, args ...any) {
 }
 
 // run runs the categories that are not skipped.
-func (p *prober) run() (*features.Set, *ProbeReport, error) {
+func (p *prober) run() (*kernel.Set, *ProbeReport, error) {
 	steps := []struct {
 		cat  ProbeCategory
 		name string
@@ -142,7 +142,7 @@ func (p *prober) run() (*features.Set, *ProbeReport, error) {
 func (p *prober) addResult(r ProbeResult) {
 	p.report.Results = append(p.report.Results, r)
 	p.state[r.Key] = r.State
-	if r.State == features.Unknown {
+	if r.State == kernel.Unknown {
 		p.b.Note(r.Key, r.Detail)
 	}
 }
@@ -164,7 +164,7 @@ func (p *prober) finish(rec probeRecord) verdict {
 	res := ProbeResult{Key: rec.Key, State: v.State, Detail: v.Why}
 	if o, ok := rec.obs("probe"); ok {
 		res.Errno = o.Errno
-		if v.State != features.Unknown && !o.Loaded && o.Log != "" {
+		if v.State != kernel.Unknown && !o.Loaded && o.Log != "" {
 			res.Detail = lastLine(o.Log)
 		}
 	}

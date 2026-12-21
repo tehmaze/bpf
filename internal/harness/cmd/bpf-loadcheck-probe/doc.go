@@ -2,7 +2,7 @@
 // finds as a feature set in JSON.
 //
 // It calls loadcheck.Probe and writes the set that Probe returns, in the JSON
-// format of the features package, to standard output or a file. The probe
+// format of the kernel package, to standard output or a file. The probe
 // loads small eBPF programs and maps into the kernel it runs on and closes
 // them again. The seccomp probes install filters, but only in child
 // processes that exit at once, and the system call probes read tracefs and

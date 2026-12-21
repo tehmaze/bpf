@@ -20,11 +20,11 @@ import (
 	"time"
 
 	"github.com/tehmaze/bpf"
-	"github.com/tehmaze/bpf/features"
 	"github.com/tehmaze/bpf/internal/harness/distro"
 	"github.com/tehmaze/bpf/internal/harness/profilediff"
 	"github.com/tehmaze/bpf/internal/harness/rootdir"
 	"github.com/tehmaze/bpf/internal/harness/vmrun"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // Where the guest program writes what it finds.
@@ -107,8 +107,8 @@ func cmdProfileGenerate(ctx context.Context, args []string, stdout, stderr io.Wr
 	fs := newFlagSet("profile generate", stderr)
 	cache, _ := os.UserCacheDir()
 	fs.StringVar(&o.cache, "cache", filepath.Join(cache, "bpf-loadcheck"), "cache directory of bpf-distro (distro kernels) and of bpf-loadcheck run (mainline kernels)")
-	fs.StringVar(&o.out, "out", "features/profiles", "directory the profiles are written to")
-	fs.StringVar(&o.cross, "cross-out", "features/testdata/crosscheck", "directory the cross-check builds (a profile with a /suffix, such as rhel-9.4/rocky) are written to")
+	fs.StringVar(&o.out, "out", "support/kernel/profiles", "directory the profiles are written to")
+	fs.StringVar(&o.cross, "cross-out", "support/kernel/testdata/crosscheck", "directory the cross-check builds (a profile with a /suffix, such as rhel-9.4/rocky) are written to")
 	fs.StringVar(&o.work, "work", "build/profiles", "directory for console logs and probe reports")
 	fs.StringVar(&o.manifest, "manifest", "", "kernels.txt of distro kernels (default: the one compiled in)")
 	fs.StringVar(&o.kernelFile, "kernels", "", "kernels file of the mainline kernels (default: the one compiled in)")
@@ -488,18 +488,18 @@ func baseVersion(release string) (bpf.KernelVersion, error) {
 
 // describe derives the distribution of a profile from its name and the
 // source of its kernel package: "rhel-9.4", "oracle-9-uek8", "ubuntu-24.04-hwe".
-func describe(name, source string) features.Distro {
+func describe(name, source string) kernel.Distro {
 	base, suffix, _ := strings.Cut(name, "/")
-	var d features.Distro
+	var d kernel.Distro
 	switch {
 	case strings.HasPrefix(base, "centos-stream-"):
-		d = features.Distro{ID: "centos-stream", Version: strings.TrimPrefix(base, "centos-stream-")}
+		d = kernel.Distro{ID: "centos-stream", Version: strings.TrimPrefix(base, "centos-stream-")}
 	case strings.HasPrefix(base, "oracle-"):
-		d = features.Distro{ID: "oracle"}
+		d = kernel.Distro{ID: "oracle"}
 		d.Version, d.Flavor, _ = strings.Cut(strings.TrimPrefix(base, "oracle-"), "-")
 	default:
 		id, rest, _ := strings.Cut(base, "-")
-		d = features.Distro{ID: id}
+		d = kernel.Distro{ID: id}
 		d.Version, d.Flavor, _ = strings.Cut(rest, "-")
 	}
 	switch {
@@ -546,7 +546,7 @@ func rhelVersion(name string) (major, minor int, ok bool) {
 func cmdProfileAliases(args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("profile aliases", stderr)
 	root := rootdir.Flag(fs)
-	dir := fs.String("dir", "features/profiles", "directory of profile files")
+	dir := fs.String("dir", "support/kernel/profiles", "directory of profile files")
 	manifest := fs.String("manifest", "", "kernels.txt (default: the one compiled in)")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -629,7 +629,7 @@ func canonical(doc map[string]json.RawMessage) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	var s features.Set
+	var s kernel.Set
 	if err := s.UnmarshalJSON(norm); err != nil {
 		return nil, err
 	}
@@ -676,7 +676,7 @@ func cmdProfileShow(args []string, stdout, stderr io.Writer) int {
 
 // loadProfile reads a profile by name, from dir when given, else from the
 // compiled-in profiles; a name ending in .json is a file.
-func loadProfile(name, dir string) (*features.Set, error) {
+func loadProfile(name, dir string) (*kernel.Set, error) {
 	var raw []byte
 	var err error
 	switch {
@@ -685,19 +685,19 @@ func loadProfile(name, dir string) (*features.Set, error) {
 	case dir != "":
 		raw, err = os.ReadFile(filepath.Join(dir, strings.ReplaceAll(name, "/", "-")+".json"))
 	default:
-		return features.Profile(name)
+		return kernel.Profile(name)
 	}
 	if err != nil {
 		return nil, err
 	}
-	s := new(features.Set)
+	s := new(kernel.Set)
 	if err := s.UnmarshalJSON(raw); err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
 	return s, nil
 }
 
-func writeProfileSummary(w io.Writer, s *features.Set) {
+func writeProfileSummary(w io.Writer, s *kernel.Set) {
 	d, p, u := s.Distro(), s.Package(), s.Userspace()
 	_, _ = fmt.Fprintf(w, "profile   %s", s.Name())
 	if a := s.Aliases(); len(a) > 0 {
@@ -706,7 +706,7 @@ func writeProfileSummary(w io.Writer, s *features.Set) {
 	_, _ = fmt.Fprintf(w, "\ndistro    %s %s %s %s\n", d.ID, d.Version, d.Flavor, d.Build)
 	_, _ = fmt.Fprintf(w, "kernel    %s (mainline base %s)\npackage   %s\nsha256    %s\n", s.Release(), s.Kernel(), p.Name, p.SHA256)
 	_, _ = fmt.Fprintf(w, "userspace systemd %s, libseccomp %s, runc %s, crun %s, default runtime %s\n", dash(u.Systemd), dash(u.Libseccomp), dash(u.Runc), dash(u.Crun), dash(u.DefaultRuntime))
-	if base := features.Mainline(s.Kernel()); base != nil {
+	if base := kernel.Mainline(s.Kernel()); base != nil {
 		_, _ = fmt.Fprintf(w, "\nagainst %s, on what both know:\n", base.Name())
 		undecided := 0
 		n := 0
@@ -777,7 +777,7 @@ func cmdProfileDiff(args []string, stdout, stderr io.Writer) int {
 }
 
 // side is one side of a diff: profiles by name.
-type side map[string]*features.Set
+type side map[string]*kernel.Set
 
 // loadSide reads a directory of profiles, a file, or a compiled-in profile.
 func loadSide(arg string) (side, error) {
@@ -869,7 +869,7 @@ func diffSides(a, b side) diffReport {
 }
 
 // compareSets returns nil for two sets that are the same.
-func compareSets(name string, x, y *features.Set) *profileChange {
+func compareSets(name string, x, y *kernel.Set) *profileChange {
 	c := profileChange{name: name}
 	if x.Release() != y.Release() {
 		c.meta = append(c.meta, fmt.Sprintf("kernel %s -> %s", dash(x.Release()), dash(y.Release())))
@@ -990,7 +990,7 @@ func cutAtBoundary(text string, n int) string {
 func cmdProfileTable(args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("profile table", stderr)
 	root := rootdir.Flag(fs)
-	backports := fs.String("backports", "features/testdata/backports.txt", "the backports list written by the profile test")
+	backports := fs.String("backports", "support/kernel/testdata/backports.txt", "the backports list written by the profile test")
 	write := fs.String("write", "", "rewrite the table between the "+tableBegin+" and "+tableEnd+" markers of this Markdown file instead of printing it")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -1013,7 +1013,7 @@ func cmdProfileTable(args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintln(stderr, "bpf-loadcheck:", err)
 		return exitUsage
 	}
-	table := profileTable(features.Profiles(), counts)
+	table := profileTable(kernel.Profiles(), counts)
 	if *write == "" {
 		_, _ = io.WriteString(stdout, table)
 		return exitOK
@@ -1083,7 +1083,7 @@ func parseBackports(text string) (map[string]backportCount, error) {
 }
 
 // profileTable renders the Markdown table of docs/profiles.md.
-func profileTable(infos []features.ProfileInfo, counts map[string]backportCount) string {
+func profileTable(infos []kernel.ProfileInfo, counts map[string]backportCount) string {
 	var b strings.Builder
 	b.WriteString("| Profile | Aliases | Kernel | Base | Backported | Missing |\n|---|---|---|---|---|---|\n")
 	for _, p := range infos {

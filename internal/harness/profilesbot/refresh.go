@@ -19,21 +19,21 @@ const Manifest = "internal/harness/distro/kernels.txt"
 // Generated files that follow from the profiles, which the tests regenerate
 // when a profile changes: the backports list and the profile table.
 const (
-	BackportsFile = "features/testdata/backports.txt"
+	BackportsFile = "support/kernel/testdata/backports.txt"
 	TableFile     = "docs/profiles.md"
 )
 
 // ExceptionsFile explains the differences of the profiles from mainline. The
 // refresh only removes from it the exceptions that no profile needs any more;
 // a new one needs a person to write its reason.
-const ExceptionsFile = "features/testdata/profile_exceptions.txt"
+const ExceptionsFile = "support/kernel/testdata/profile_exceptions.txt"
 
 // The directories of the profile files: the published profiles, and the
 // cross-check builds (the same release built by another project) that the
 // oracles compare them with.
 const (
-	ProfilesDir   = "features/profiles/"
-	CrossCheckDir = "features/testdata/crosscheck/"
+	ProfilesDir   = "support/kernel/profiles/"
+	CrossCheckDir = "support/kernel/testdata/crosscheck/"
 )
 
 // Allowed reports whether the refresh may change the file: the manifest, the
@@ -123,8 +123,8 @@ func DecideRefresh(in RefreshInput) RefreshDecision {
 }
 
 // Profiles returns the names of the profiles among the changed files, sorted:
-// "features/profiles/rhel-9.4.json" is "rhel-9.4", and a cross-check build
-// "features/testdata/crosscheck/rhel-9.4-rocky.json" is "rhel-9.4-rocky".
+// "support/kernel/profiles/rhel-9.4.json" is "rhel-9.4", and a cross-check build
+// "support/kernel/testdata/crosscheck/rhel-9.4-rocky.json" is "rhel-9.4-rocky".
 func Profiles(changed []string) []string {
 	var out []string
 	for _, f := range changed {

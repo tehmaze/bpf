@@ -40,7 +40,7 @@ func file(t *testing.T, body string) string {
 }
 
 func TestRefresh(t *testing.T) {
-	good := file(t, "internal/harness/distro/kernels.txt\nfeatures/profiles/rhel-9.4.json\n\n")
+	good := file(t, "internal/harness/distro/kernels.txt\nsupport/kernel/profiles/rhel-9.4.json\n\n")
 	for name, tc := range map[string]struct {
 		args []string
 		code int
@@ -68,7 +68,7 @@ const runJSON = `{"conclusion":"success","head_branch":"chore/profiles-refresh",
 func green() *fakeClient {
 	return &fakeClient{ciok: "success", pulls: []profilesbot.Pull{{
 		Number: 12, Author: "bpf-profiles[bot]", HeadSHA: "abc", HeadRepo: "tehmaze/bpf", HeadRef: profilesbot.Branch, Base: "main",
-		Files: []string{"features/profiles/rhel-9.4.json"},
+		Files: []string{"support/kernel/profiles/rhel-9.4.json"},
 	}}}
 }
 

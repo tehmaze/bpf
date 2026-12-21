@@ -12,7 +12,7 @@ import (
 
 	"github.com/tehmaze/bpf/internal/harness/kernelbtf"
 	"github.com/tehmaze/bpf/internal/tetragonobj"
-	"github.com/tehmaze/bpf/tracingpolicy"
+	"github.com/tehmaze/bpf/support/tetragon"
 )
 
 // The generic kprobe objects for kernels from 6.1: the one for a program per
@@ -25,7 +25,7 @@ const (
 	returnMultiName  = "bpf_multi_retkprobe_v61.o"
 )
 
-const corpus = "../../../../tracingpolicy/testdata/oracle/v1.8.0"
+const corpus = "../../../../support/tetragon/testdata/oracle/v1.8.0"
 
 // machine loads the object, or skips the test when the objects or the
 // kernel BTF are not available.
@@ -187,7 +187,7 @@ func checkRefused(t *testing.T, dir string) {
 	if !strings.Contains(string(msg), "level=error") {
 		t.Errorf("refusal.txt is not an error of the agent: %q", msg)
 	}
-	if _, err := tracingpolicy.ParseFile(filepath.Join(dir, "policy.yaml"), tracingpolicy.ParseOptions{Release: tracingpolicy.ReleaseLatest}); err == nil {
+	if _, err := tetragon.ParseFile(filepath.Join(dir, "policy.yaml"), tetragon.ParseOptions{Release: tetragon.ReleaseLatest}); err == nil {
 		t.Error("the agent refuses the policy, but it parses")
 	}
 }
@@ -205,9 +205,9 @@ func encodeAll(t *testing.T, dir string) error {
 	return nil
 }
 
-func parse(t *testing.T, dir string) *tracingpolicy.Policy {
+func parse(t *testing.T, dir string) *tetragon.Policy {
 	t.Helper()
-	ps, err := tracingpolicy.ParseFile(filepath.Join(dir, "policy.yaml"), tracingpolicy.ParseOptions{Release: tracingpolicy.ReleaseLatest})
+	ps, err := tetragon.ParseFile(filepath.Join(dir, "policy.yaml"), tetragon.ParseOptions{Release: tetragon.ReleaseLatest})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,7 +235,7 @@ func agentArg(t *testing.T, dir, flag string) bool {
 // agent runs without kprobe multi. With it, one program set serves all hooks,
 // so the machines of the hooks are one: the hooks find their configuration by
 // index and share the filter maps.
-func policyMachines(t *testing.T, dir string, pol *tracingpolicy.Policy) (machines []*Machine, multi bool, rank []uint32) {
+func policyMachines(t *testing.T, dir string, pol *tetragon.Policy) (machines []*Machine, multi bool, rank []uint32) {
 	t.Helper()
 	multi = !agentArg(t, dir, "--disable-kprobe-multi")
 	machines, rank = loadMachines(t, pol, multi)
@@ -244,7 +244,7 @@ func policyMachines(t *testing.T, dir string, pol *tracingpolicy.Policy) (machin
 
 // loadMachines is policyMachines for a policy with or without kprobe multi.
 // rank is the position of each hook among those with a return probe.
-func loadMachines(t *testing.T, pol *tracingpolicy.Policy, multi bool) (machines []*Machine, rank []uint32) {
+func loadMachines(t *testing.T, pol *tetragon.Policy, multi bool) (machines []*Machine, rank []uint32) {
 	t.Helper()
 	hooks := pol.Hooks()
 	machines = make([]*Machine, len(hooks))
@@ -312,7 +312,7 @@ func oracleCase(t *testing.T, dir string) (agree, posted int) {
 	pol := parse(t, dir)
 	hooks := pol.Hooks()
 	machines, multi, rank := policyMachines(t, dir, pol)
-	ev, err := tracingpolicy.NewEvaluatorOptions(pol, tracingpolicy.EvalOptions{NoKprobeMulti: !multi})
+	ev, err := tetragon.NewEvaluatorOptions(pol, tetragon.EvalOptions{NoKprobeMulti: !multi})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -322,7 +322,7 @@ func oracleCase(t *testing.T, dir string) (agree, posted int) {
 		t.Fatal(err)
 	}
 	defer func() { _ = f.Close() }()
-	set, err := tracingpolicy.ReadExport(f, "export.json")
+	set, err := tetragon.ReadExport(f, "export.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -390,7 +390,7 @@ func fmtArgs(args []rawArg) string {
 
 // compare runs call c in the programs of a hook and asks the evaluator about
 // it.
-func compare(ev *tracingpolicy.Evaluator, m *Machine, h *tracingpolicy.Hook, c scenarioCall, multi bool, idx int, rank uint32) (want, got result, err error) {
+func compare(ev *tetragon.Evaluator, m *Machine, h *tetragon.Hook, c scenarioCall, multi bool, idx int, rank uint32) (want, got result, err error) {
 	e, err := eventOf(h, c)
 	if err != nil {
 		return want, got, err
@@ -471,19 +471,19 @@ func outcomeOf(o *Outcome) result {
 	return r
 }
 
-func verdictOf(v *tracingpolicy.Verdict) result {
+func verdictOf(v *tetragon.Verdict) result {
 	var r result
 	if v.Posted {
 		r.posted = true
 		r.action = string(v.Action)
 		if r.action == "" {
-			r.action = string(tracingpolicy.ActionPost)
+			r.action = string(tetragon.ActionPost)
 		}
 	}
 	if v.Posted && v.Hook != nil && v.Hook.Return {
 		r.retAction = string(v.ReturnAction)
 		if r.retAction == "" {
-			r.retAction = string(tracingpolicy.ActionPost)
+			r.retAction = string(tetragon.ActionPost)
 		}
 	}
 	r.signal = int64(v.Signal)
@@ -494,9 +494,9 @@ func verdictOf(v *tracingpolicy.Verdict) result {
 }
 
 // eventOf is call c as the evaluator sees it at hook h.
-func eventOf(h *tracingpolicy.Hook, c scenarioCall) (*tracingpolicy.Event, error) {
-	e := &tracingpolicy.Event{
-		Kind:     tracingpolicy.EventKprobe,
+func eventOf(h *tetragon.Hook, c scenarioCall) (*tetragon.Event, error) {
+	e := &tetragon.Event{
+		Kind:     tetragon.EventKprobe,
 		Function: c.fn,
 		Process:  c.proc,
 		Parent:   c.parent,
@@ -512,34 +512,34 @@ func eventOf(h *tracingpolicy.Hook, c scenarioCall) (*tracingpolicy.Event, error
 			return nil, fmt.Errorf("the call has no argument %d", a.Index)
 		}
 		r := c.args[int(a.Index)]
-		var v tracingpolicy.Value
+		var v tetragon.Value
 		switch a.Type {
 		case "int":
-			v = tracingpolicy.Value{Kind: tracingpolicy.ValueInt, Type: a.Type, Int: int64(int32(r.n))} //nolint:gosec // an int argument is 32 bits.
+			v = tetragon.Value{Kind: tetragon.ValueInt, Type: a.Type, Int: int64(int32(r.n))} //nolint:gosec // an int argument is 32 bits.
 		case "uint32", "size_t":
-			v = tracingpolicy.Value{Kind: tracingpolicy.ValueUint, Type: a.Type, Uint: uint64(uint32(r.n))} //nolint:gosec // 32 bits.
+			v = tetragon.Value{Kind: tetragon.ValueUint, Type: a.Type, Uint: uint64(uint32(r.n))} //nolint:gosec // 32 bits.
 		case "char_buf":
-			v = tracingpolicy.Value{Kind: tracingpolicy.ValueBytes, Type: a.Type, Bytes: []byte(r.s)}
+			v = tetragon.Value{Kind: tetragon.ValueBytes, Type: a.Type, Bytes: []byte(r.s)}
 		case "string":
-			v = tracingpolicy.Value{Kind: tracingpolicy.ValueString, Type: a.Type, Str: r.s}
+			v = tetragon.Value{Kind: tetragon.ValueString, Type: a.Type, Str: r.s}
 		case "file", "path":
-			v = tracingpolicy.Value{Kind: tracingpolicy.ValuePath, Type: a.Type, Str: r.s, Permission: "-rw-r--r--"}
+			v = tetragon.Value{Kind: tetragon.ValuePath, Type: a.Type, Str: r.s, Permission: "-rw-r--r--"}
 		case "sock":
 			sk := r.sock
-			v = tracingpolicy.Value{Kind: tracingpolicy.ValueSock, Type: a.Type, Sock: &sk}
+			v = tetragon.Value{Kind: tetragon.ValueSock, Type: a.Type, Sock: &sk}
 		default:
 			return nil, fmt.Errorf("argument type %q", a.Type)
 		}
 		e.Args = append(e.Args, v)
 	}
 	if h.Return {
-		e.Return = &tracingpolicy.Value{Kind: tracingpolicy.ValueInt, Type: "int", Int: int64(int32(c.ret))} //nolint:gosec // an int return value is 32 bits.
+		e.Return = &tetragon.Value{Kind: tetragon.ValueInt, Type: "int", Int: int64(int32(c.ret))} //nolint:gosec // an int return value is 32 bits.
 	}
 	return e, nil
 }
 
 // callOf is call c as the machine of hook h sees it.
-func callOf(h *tracingpolicy.Hook, c scenarioCall) Call {
+func callOf(h *tetragon.Hook, c scenarioCall) Call {
 	p := c.proc
 	out := Call{
 		Process: Process{PID: p.PID, TGID: p.PID, UID: p.UID, Binary: p.Binary, Comm: commOf(p.Binary)},
@@ -587,7 +587,7 @@ func commOf(binary string) string {
 // passed. Each argument starts with a status word, zero when it could be
 // read; then an int is its 32 bits, a string a length and the bytes, and a
 // file the same followed by its flags and permission bits.
-func checkArgs(h *tracingpolicy.Hook, c scenarioCall, b []byte) error {
+func checkArgs(h *tetragon.Hook, c scenarioCall, b []byte) error {
 	word := func() (uint32, error) {
 		if len(b) < 4 {
 			return 0, fmt.Errorf("the event has %d bytes left of its arguments", len(b))
@@ -688,7 +688,7 @@ func checkArgs(h *tracingpolicy.Hook, c scenarioCall, b []byte) error {
 }
 
 // inums are the inode numbers of namespaces.
-func inums(ns map[string]tracingpolicy.Namespace) map[string]uint32 {
+func inums(ns map[string]tetragon.Namespace) map[string]uint32 {
 	if ns == nil {
 		return nil
 	}
@@ -699,7 +699,7 @@ func inums(ns map[string]tracingpolicy.Namespace) map[string]uint32 {
 	return out
 }
 
-func capsOf(c tracingpolicy.Capabilities) Capabilities {
+func capsOf(c tetragon.Capabilities) Capabilities {
 	mask := func(names []string) uint64 {
 		m, err := CapabilityMask(names)
 		if err != nil {

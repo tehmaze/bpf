@@ -199,9 +199,9 @@
 // [ErrUnsupportedByKernel]. The oldest kernel covered is 4.19, and the zero
 // [bpf.KernelVersion] means the latest kernel, with no restriction.
 //
-// [WithFeatures] takes any [features.Set] instead of a release: a probe of a
+// [WithFeatures] takes any [kernel.Set] instead of a release: a probe of a
 // running kernel, or the profile of a distribution kernel that backports the
-// BPF subsystem. [WithKernel](v) is WithFeatures of [features.Mainline](v).
+// BPF subsystem. [WithKernel](v) is WithFeatures of [kernel.Mainline](v).
 // A set marks each feature present, absent or unknown. Absent is rejected,
 // and unknown is allowed unless [WithStrictFeatures] is set. [WithProgramType]
 // makes the helper check per program type, for the sets that have that data,

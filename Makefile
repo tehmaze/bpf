@@ -26,7 +26,7 @@ deps:
 # module, directly or through another package. cbpf must not import seccomp
 # either. No package of the module, tests included, may import the test
 # harness module.
-DEPS_FORBIDDEN = github.com/tehmaze/bpf/ebpf github.com/tehmaze/bpf/features \
+DEPS_FORBIDDEN = github.com/tehmaze/bpf/ebpf github.com/tehmaze/bpf/support/kernel \
 	github.com/tehmaze/bpf/seccomp/policy \
 	github.com/tehmaze/bpf/seccomp/yamlprofile go.yaml.in gopkg.in/yaml
 HARNESS = github.com/tehmaze/bpf/internal/harness

@@ -14,12 +14,12 @@ import (
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
-	"github.com/tehmaze/bpf/features"
 	"github.com/tehmaze/bpf/internal/since"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // mainlineOption is the other spelling of [WithKernel].
-func mainlineOption(v bpf.KernelVersion) Option { return WithFeatures(features.Mainline(v)) }
+func mainlineOption(v bpf.KernelVersion) Option { return WithFeatures(kernel.Mainline(v)) }
 
 var updateGolden = flag.Bool("update-withkernel", false, "rewrite testdata/kernel/withkernel.golden")
 
@@ -169,13 +169,13 @@ func TestMapTypeOracle(t *testing.T) {
 	}
 }
 
-func loadGateProfile(t testing.TB) *features.Set {
+func loadGateProfile(t testing.TB) *kernel.Set {
 	t.Helper()
-	b, err := os.ReadFile("../features/testdata/ebpf-gate.json")
+	b, err := os.ReadFile("../support/kernel/testdata/ebpf-gate.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var s features.Set
+	var s kernel.Set
 	if err := s.UnmarshalJSON(b); err != nil {
 		t.Fatal(err)
 	}

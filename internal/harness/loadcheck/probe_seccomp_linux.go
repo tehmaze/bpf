@@ -14,8 +14,8 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/tehmaze/bpf/features"
 	"github.com/tehmaze/bpf/internal/since"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // notifyChildEnv marks a re-executed copy of the current binary as the helper
@@ -68,7 +68,7 @@ func (p *prober) probeSeccompActions() error {
 	ev := readActionEvidence()
 	for _, e := range since.SeccompActions {
 		st, errno, why := classifyAction(e, ev)
-		p.b.SetSeccompAction(features.SeccompAction(e.ID), st)
+		p.b.SetSeccompAction(kernel.SeccompAction(e.ID), st)
 		p.addResult(ProbeResult{Key: "seccompAction:" + e.Name, State: st, Errno: errno, Detail: why})
 	}
 	return nil
@@ -108,10 +108,10 @@ type flagTry struct {
 
 func (p *prober) probeSeccompFlags() error {
 	control := p.tryFlags(0)
-	tried := map[string]features.State{}
+	tried := map[string]kernel.State{}
 	for _, e := range since.SeccompFlags {
 		flags := uint32(e.ID)
-		dep := features.Present // no dependency: the same as a present one
+		dep := kernel.Present // no dependency: the same as a present one
 		if c, ok := flagCombos[e.Name]; ok {
 			flags, dep = c.flags, tried[c.needs]
 		}
@@ -135,7 +135,7 @@ func (p *prober) probeSeccompNotify() error {
 	if errno == 0 {
 		ev.Child, ev.Send, ev.SendControl, ev.AddFD, ev.Failed = p.notifyChildEvidence()
 	}
-	for n := features.SeccompNotify(0); n <= features.NotifyContinue; n++ {
+	for n := kernel.SeccompNotify(0); n <= kernel.NotifyContinue; n++ {
 		st, errno, why := classifyNotify(n, ev)
 		p.b.SetSeccompNotify(n, st)
 		p.addResult(ProbeResult{Key: "seccompNotify:" + n.String(), State: st, Errno: errno, Detail: why})

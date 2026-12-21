@@ -4,7 +4,7 @@ import (
 	"flag"
 	"io"
 
-	"github.com/tehmaze/bpf/tracingpolicy"
+	"github.com/tehmaze/bpf/support/tetragon"
 )
 
 func runExplain(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
@@ -69,10 +69,10 @@ func runExplain(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 // explainEvent prints the verdict of every hook of every policy the event
 // belongs to; an event that no hook matches gets one line from the first
 // policy.
-func explainEvent(w io.Writer, evals []*tracingpolicy.Evaluator, s *tracingpolicy.Session, ev *tracingpolicy.Event) error {
+func explainEvent(w io.Writer, evals []*tetragon.Evaluator, s *tetragon.Session, ev *tetragon.Event) error {
 	var (
-		hooked []*tracingpolicy.Verdict
-		none   *tracingpolicy.Verdict
+		hooked []*tetragon.Verdict
+		none   *tetragon.Verdict
 	)
 
 	for _, e := range evals {

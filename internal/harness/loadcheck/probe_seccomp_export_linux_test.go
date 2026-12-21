@@ -10,15 +10,15 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/tehmaze/bpf/features"
 	"github.com/tehmaze/bpf/internal/since"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // This file gives the tests of package loadcheck_test (the oracles) access to
 // the shared seccomp and system call probes.
 
 // RunSeccompProbe runs the seccomp part of [Probe] alone.
-func RunSeccompProbe(ctx context.Context) ([]ProbeResult, *features.Set, error) {
+func RunSeccompProbe(ctx context.Context) ([]ProbeResult, *kernel.Set, error) {
 	p := newProber(ctx, ProbeOptions{})
 	if err := p.probeSeccompPart(); err != nil {
 		return nil, nil, err
@@ -27,7 +27,7 @@ func RunSeccompProbe(ctx context.Context) ([]ProbeResult, *features.Set, error) 
 }
 
 // RunSyscallProbe runs the system call part of [Probe] alone with a method.
-func RunSyscallProbe(ctx context.Context, method SyscallMethod) ([]ProbeResult, *features.Set, error) {
+func RunSyscallProbe(ctx context.Context, method SyscallMethod) ([]ProbeResult, *kernel.Set, error) {
 	p := newProber(ctx, ProbeOptions{Syscalls: method})
 	if err := p.probeSyscallsPart(); err != nil {
 		return nil, nil, err

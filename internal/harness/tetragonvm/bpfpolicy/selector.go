@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/tehmaze/bpf/tracingpolicy"
+	"github.com/tehmaze/bpf/support/tetragon"
 )
 
 // Sizes and limits of the selector encoding that the generic kprobe programs
@@ -63,38 +63,38 @@ const (
 	opNotPostfix = 27
 )
 
-var operators = map[tracingpolicy.Operator]uint32{
-	tracingpolicy.OpIn:          opIn,
-	tracingpolicy.OpNotIn:       opNotIn,
-	tracingpolicy.OpPrefix:      opPrefix,
-	tracingpolicy.OpNotPrefix:   opNotPrefix,
-	tracingpolicy.OpPostfix:     opPostfix,
-	tracingpolicy.OpNotPostfix:  opNotPostfix,
-	tracingpolicy.OpEqual:       opEQ,
-	tracingpolicy.OpNotEqual:    opNEQ,
-	tracingpolicy.OpGreaterThan: opGT,
-	tracingpolicy.OpLessThan:    opLT,
-	tracingpolicy.OpMask:        opMask,
+var operators = map[tetragon.Operator]uint32{
+	tetragon.OpIn:          opIn,
+	tetragon.OpNotIn:       opNotIn,
+	tetragon.OpPrefix:      opPrefix,
+	tetragon.OpNotPrefix:   opNotPrefix,
+	tetragon.OpPostfix:     opPostfix,
+	tetragon.OpNotPostfix:  opNotPostfix,
+	tetragon.OpEqual:       opEQ,
+	tetragon.OpNotEqual:    opNEQ,
+	tetragon.OpGreaterThan: opGT,
+	tetragon.OpLessThan:    opLT,
+	tetragon.OpMask:        opMask,
 }
 
 // Socket operators of the selector encoding, which the filters on a sock
 // argument use.
-var sockOperators = map[tracingpolicy.Operator]uint32{
-	tracingpolicy.OpSAddr:        13,
-	tracingpolicy.OpDAddr:        14,
-	tracingpolicy.OpSPort:        15,
-	tracingpolicy.OpDPort:        16,
-	tracingpolicy.OpProtocol:     17,
-	tracingpolicy.OpNotSPort:     18,
-	tracingpolicy.OpNotDPort:     19,
-	tracingpolicy.OpSPortPriv:    20,
-	tracingpolicy.OpNotSPortPriv: 21,
-	tracingpolicy.OpDPortPriv:    22,
-	tracingpolicy.OpNotDPortPriv: 23,
-	tracingpolicy.OpNotSAddr:     24,
-	tracingpolicy.OpNotDAddr:     25,
-	tracingpolicy.OpFamily:       28,
-	tracingpolicy.OpState:        29,
+var sockOperators = map[tetragon.Operator]uint32{
+	tetragon.OpSAddr:        13,
+	tetragon.OpDAddr:        14,
+	tetragon.OpSPort:        15,
+	tetragon.OpDPort:        16,
+	tetragon.OpProtocol:     17,
+	tetragon.OpNotSPort:     18,
+	tetragon.OpNotDPort:     19,
+	tetragon.OpSPortPriv:    20,
+	tetragon.OpNotSPortPriv: 21,
+	tetragon.OpDPortPriv:    22,
+	tetragon.OpNotDPortPriv: 23,
+	tetragon.OpNotSAddr:     24,
+	tetragon.OpNotDAddr:     25,
+	tetragon.OpFamily:       28,
+	tetragon.OpState:        29,
 }
 
 // Action numbers of the selector encoding.
@@ -244,7 +244,7 @@ type Hook struct {
 	Mode uint8
 
 	// lists are the lists of the policy the InMap values name.
-	lists func(name string) *tracingpolicy.List
+	lists func(name string) *tetragon.List
 }
 
 // Modes of a policy, the values of the policy_conf map: whether the
@@ -256,7 +256,7 @@ const (
 
 // PolicyMode returns the mode of the policy option policy-mode, ModeEnforce
 // without one.
-func PolicyMode(p *tracingpolicy.Policy) uint8 {
+func PolicyMode(p *tetragon.Policy) uint8 {
 	for _, o := range p.Spec.Options {
 		if o.Name == "policy-mode" && (o.Value == "monitor" || o.Value == "monitor_only") {
 			return ModeMonitor
@@ -297,8 +297,8 @@ const (
 
 // Encode makes the state the sensor builds for a kprobe hook: the selector
 // buffer and the maps it refers to, and the arguments.
-func Encode(h *tracingpolicy.Hook) (*Hook, error) {
-	if h.Kind != tracingpolicy.HookKprobe {
+func Encode(h *tetragon.Hook) (*Hook, error) {
+	if h.Kind != tetragon.HookKprobe {
 		return nil, unsupported("hook kind %s (see EncodeTracepoint)", h.Kind)
 	}
 	if h.ReturnArgAction != "" {
@@ -341,7 +341,7 @@ func Encode(h *tracingpolicy.Hook) (*Hook, error) {
 
 // selectorBuffers writes the selector buffer of the hook, and with a return
 // probe that of the return program, after the arguments are set.
-func (out *Hook) selectorBuffers(h *tracingpolicy.Hook) (*Hook, error) {
+func (out *Hook) selectorBuffers(h *tetragon.Hook) (*Hook, error) {
 	if len(h.Selectors) > maxSelectors {
 		return nil, fmt.Errorf("bpfpolicy: %d selectors, at most %d", len(h.Selectors), maxSelectors)
 	}
@@ -376,7 +376,7 @@ func (out *Hook) selectorBuffers(h *tracingpolicy.Hook) (*Hook, error) {
 // selector it has the matchStates section, the matchCmdArgs section, the
 // matchReturnArgs filters over the one return argument, and the
 // matchReturnActions.
-func (o *Hook) returnSelectors(h *tracingpolicy.Hook) error {
+func (o *Hook) returnSelectors(h *tetragon.Hook) error {
 	arg := []HookArg{{Type: o.ReturnArg, Index: int32(h.ReturnArg.Index)}}
 	var w buf
 	w.u32(uint32(len(h.Selectors)))
@@ -393,7 +393,7 @@ func (o *Hook) returnSelectors(h *tracingpolicy.Hook) error {
 			w.u32(0)
 		}
 		w.close(cmd)
-		if err := o.matchFilters(&w, arg, []tracingpolicy.Arg{*h.ReturnArg}, s.MatchReturnArgs, &o.ReturnFeatures); err != nil {
+		if err := o.matchFilters(&w, arg, []tetragon.Arg{*h.ReturnArg}, s.MatchReturnArgs, &o.ReturnFeatures); err != nil {
 			return fmt.Errorf("selector %d: %w", i, err)
 		}
 		if err := o.actions(&w, s.MatchReturnActions); err != nil {
@@ -410,7 +410,7 @@ func (o *Hook) returnSelectors(h *tracingpolicy.Hook) error {
 }
 
 // selector writes one selector in the order the programs read its sections.
-func (o *Hook) selector(w *buf, h *tracingpolicy.Hook, s *tracingpolicy.Selector, idx int) error {
+func (o *Hook) selector(w *buf, h *tetragon.Hook, s *tetragon.Selector, idx int) error {
 	if len(s.Unsupported) > 0 {
 		return unsupported("%s", strings.Join(s.Unsupported, ", "))
 	}
@@ -460,7 +460,7 @@ func (o *Hook) selector(w *buf, h *tracingpolicy.Hook, s *tracingpolicy.Selector
 	return o.actions(w, s.MatchActions)
 }
 
-func (o *Hook) matchBinaries(s *tracingpolicy.Selector, idx int) error {
+func (o *Hook) matchBinaries(s *tetragon.Selector, idx int) error {
 	if len(s.MatchBinaries) > 1 {
 		return errors.New("only a single matchBinaries per selector")
 	}
@@ -478,7 +478,7 @@ func (o *Hook) matchBinaries(s *tracingpolicy.Selector, idx int) error {
 		sel := binarySel{op: op, mbset: invalidMBSet}
 		key := uint32(idx)
 		switch b.Operator {
-		case tracingpolicy.OpIn, tracingpolicy.OpNotIn:
+		case tetragon.OpIn, tetragon.OpNotIn:
 			for _, v := range b.Values {
 				if len(v) > binaryPathLen-1 {
 					return fmt.Errorf("binary %q is longer than %d", v, binaryPathLen-1)
@@ -487,13 +487,13 @@ func (o *Hook) matchBinaries(s *tracingpolicy.Selector, idx int) error {
 				copy(p[:], v)
 				o.BinaryPaths[key] = append(o.BinaryPaths[key], p)
 			}
-		case tracingpolicy.OpPrefix, tracingpolicy.OpNotPrefix:
+		case tetragon.OpPrefix, tetragon.OpNotPrefix:
 			id, err := o.prefixes(b.Values)
 			if err != nil {
 				return err
 			}
 			sel.mapID = id
-		case tracingpolicy.OpPostfix, tracingpolicy.OpNotPostfix:
+		case tetragon.OpPostfix, tetragon.OpNotPostfix:
 			id, err := o.postfixes(b.Values)
 			if err != nil {
 				return err
@@ -543,7 +543,7 @@ func (o *Hook) postfixes(values []string) (uint32, error) {
 // offsets of five filters, then the filters. args are the arguments the
 // filters can name and targs their definitions; the feature bit of the
 // filters is added to features.
-func (o *Hook) matchFilters(w *buf, args []HookArg, targs []tracingpolicy.Arg, fs []tracingpolicy.ArgFilter, features *uint32) error {
+func (o *Hook) matchFilters(w *buf, args []HookArg, targs []tetragon.Arg, fs []tetragon.ArgFilter, features *uint32) error {
 	if len(fs) > 5 {
 		return errors.New("at most five matchArgs")
 	}
@@ -564,7 +564,7 @@ func (o *Hook) matchFilters(w *buf, args []HookArg, targs []tracingpolicy.Arg, f
 	return nil
 }
 
-func (o *Hook) matchArg(w *buf, args []HookArg, targs []tracingpolicy.Arg, f tracingpolicy.ArgFilter) error {
+func (o *Hook) matchArg(w *buf, args []HookArg, targs []tetragon.Arg, f tetragon.ArgFilter) error {
 	pos := -1
 	for i, a := range targs {
 		if a.Index == f.Index {
@@ -594,19 +594,19 @@ func (o *Hook) matchArg(w *buf, args []HookArg, targs []tracingpolicy.Arg, f tra
 	length := w.skip()
 	w.u32(uint32(ty))
 	switch f.Operator {
-	case tracingpolicy.OpPrefix, tracingpolicy.OpNotPrefix:
+	case tetragon.OpPrefix, tetragon.OpNotPrefix:
 		id, err := o.prefixes(f.Values)
 		if err != nil {
 			return err
 		}
 		w.u32(id)
-	case tracingpolicy.OpPostfix, tracingpolicy.OpNotPostfix:
+	case tetragon.OpPostfix, tetragon.OpNotPostfix:
 		id, err := o.postfixes(f.Values)
 		if err != nil {
 			return err
 		}
 		w.u32(id)
-	case tracingpolicy.OpEqual, tracingpolicy.OpNotEqual:
+	case tetragon.OpEqual, tetragon.OpNotEqual:
 		if err := o.strings(w, f.Values, ty == typeString); err != nil {
 			return err
 		}
@@ -692,14 +692,14 @@ func (o *Hook) strings(w *buf, values []string, trimNUL bool) error {
 
 // actions writes the actions of a selector, matchActions or
 // matchReturnActions.
-func (o *Hook) actions(w *buf, list []tracingpolicy.Action) error {
+func (o *Hook) actions(w *buf, list []tetragon.Action) error {
 	if len(list) > 3 {
 		return errors.New("at most three actions per selector")
 	}
 	start := w.skip()
 	for _, a := range list {
 		switch a.Name {
-		case tracingpolicy.ActionPost:
+		case tetragon.ActionPost:
 			if a.RateLimit != "" || a.KernelStackTrace || a.UserStackTrace || a.ImaHash {
 				return unsupported("options of Post")
 			}
@@ -707,14 +707,14 @@ func (o *Hook) actions(w *buf, list []tracingpolicy.Action) error {
 			for range 5 {
 				w.u32(0) // rate limit, its scope, kernel and user stack, IMA hash
 			}
-		case tracingpolicy.ActionSigkill:
+		case tetragon.ActionSigkill:
 			w.u32(actionSigkill)
-		case tracingpolicy.ActionNoPost:
+		case tetragon.ActionNoPost:
 			w.u32(actionNoPost)
-		case tracingpolicy.ActionSignal:
+		case tetragon.ActionSignal:
 			w.u32(actionSignal)
 			w.u32(a.ArgSig)
-		case tracingpolicy.ActionOverride:
+		case tetragon.ActionOverride:
 			w.u32(actionOver)
 			w.u32(uint32(a.ArgError))
 		default:
@@ -731,7 +731,7 @@ const (
 	pidFollowForks  = 0x2
 )
 
-func (o *Hook) matchPIDs(w *buf, fs []tracingpolicy.PIDFilter) error {
+func (o *Hook) matchPIDs(w *buf, fs []tetragon.PIDFilter) error {
 	sec := w.skip()
 	for _, f := range fs {
 		op, ok := operators[f.Operator]
@@ -778,7 +778,7 @@ var HostNamespaces = map[string]uint32{
 	"time_for_children": 4026531834, "cgroup": 4026531835, "user": 4026531837,
 }
 
-func (o *Hook) matchNamespaces(w *buf, fs []tracingpolicy.NamespaceFilter) error {
+func (o *Hook) matchNamespaces(w *buf, fs []tetragon.NamespaceFilter) error {
 	sec := w.skip()
 	for _, f := range fs {
 		name := strings.ToLower(f.Namespace)
@@ -807,7 +807,7 @@ func (o *Hook) matchNamespaces(w *buf, fs []tracingpolicy.NamespaceFilter) error
 	return nil
 }
 
-func (o *Hook) matchNamespaceChanges(w *buf, fs []tracingpolicy.ChangesFilter) error {
+func (o *Hook) matchNamespaceChanges(w *buf, fs []tetragon.ChangesFilter) error {
 	if len(fs) > 1 {
 		return errors.New("only a single matchNamespaceChanges")
 	}
@@ -863,7 +863,7 @@ func CapabilityMask(names []string) (uint64, error) {
 // encoding.
 var capabilityTypes = map[string]uint32{"permitted": 0, "effective": 1, "inheritable": 2}
 
-func (o *Hook) matchCapabilities(w *buf, fs []tracingpolicy.CapabilityFilter, feature uint32) error {
+func (o *Hook) matchCapabilities(w *buf, fs []tetragon.CapabilityFilter, feature uint32) error {
 	sec := w.skip()
 	for _, f := range fs {
 		ty, ok := capabilityTypes[strings.ToLower(f.Type)]
@@ -892,7 +892,7 @@ func (o *Hook) matchCapabilities(w *buf, fs []tracingpolicy.CapabilityFilter, fe
 // IDs of an IPv4 and an IPv6 map of networks, all ones for a family without
 // a network; the port, protocol, family and state filters hold the ID of a
 // map of numbers; the privileged port filters hold nothing.
-func (o *Hook) matchSock(w *buf, pos int, f tracingpolicy.ArgFilter) error {
+func (o *Hook) matchSock(w *buf, pos int, f tetragon.ArgFilter) error {
 	op, ok := sockOperators[f.Operator]
 	if !ok {
 		return unsupported("operator %s on sock", f.Operator)
@@ -902,14 +902,14 @@ func (o *Hook) matchSock(w *buf, pos int, f tracingpolicy.ArgFilter) error {
 	length := w.skip()
 	w.u32(typeSock)
 	switch f.Operator {
-	case tracingpolicy.OpSAddr, tracingpolicy.OpDAddr, tracingpolicy.OpNotSAddr, tracingpolicy.OpNotDAddr:
+	case tetragon.OpSAddr, tetragon.OpDAddr, tetragon.OpNotSAddr, tetragon.OpNotDAddr:
 		v4, v6, err := o.networks(f.Values)
 		if err != nil {
 			return err
 		}
 		w.u32(v4)
 		w.u32(v6)
-	case tracingpolicy.OpSPortPriv, tracingpolicy.OpDPortPriv, tracingpolicy.OpNotSPortPriv, tracingpolicy.OpNotDPortPriv:
+	case tetragon.OpSPortPriv, tetragon.OpDPortPriv, tetragon.OpNotSPortPriv, tetragon.OpNotDPortPriv:
 	default:
 		id, err := o.numbers(f.Operator, f.Values)
 		if err != nil {
@@ -956,7 +956,7 @@ const maxRange = 1 << 20
 // numbers makes the map of the numbers of a port, protocol, family or state
 // filter and returns its ID. A value is a number or a range "low:high"; a
 // lone Protocol, Family or State value can be a name.
-func (o *Hook) numbers(op tracingpolicy.Operator, values []string) (uint32, error) {
+func (o *Hook) numbers(op tetragon.Operator, values []string) (uint32, error) {
 	var set []uint64
 	seen := map[uint64]bool{}
 	for _, v := range values {
@@ -999,13 +999,13 @@ func (o *Hook) numbers(op tracingpolicy.Operator, values []string) (uint32, erro
 
 // nameTable is the table of names that a socket filter accepts, nil for a
 // filter on ports.
-func nameTable(op tracingpolicy.Operator) map[uint64]string {
+func nameTable(op tetragon.Operator) map[uint64]string {
 	switch op {
-	case tracingpolicy.OpProtocol:
+	case tetragon.OpProtocol:
 		return protocolNames
-	case tracingpolicy.OpFamily:
+	case tetragon.OpFamily:
 		return familyNames
-	case tracingpolicy.OpState:
+	case tetragon.OpState:
 		return stateNames
 	}
 	return nil

@@ -5,7 +5,7 @@ import (
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/progs"
-	"github.com/tehmaze/bpf/features"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 func TestProbedFor(t *testing.T) {
@@ -35,7 +35,7 @@ func TestProbedFor(t *testing.T) {
 }
 
 func TestTypeDeniesHelper(t *testing.T) {
-	mainline := config{features: features.Mainline(bpf.KernelVersion{Major: 6, Minor: 1})}
+	mainline := config{features: kernel.Mainline(bpf.KernelVersion{Major: 6, Minor: 1})}
 	latest := config{}
 	for _, c := range []*config{&mainline, &latest} {
 		if !c.typeDeniesHelper(progs.TypeSocketFilter, helperProbeRead) {
@@ -49,7 +49,7 @@ func TestTypeDeniesHelper(t *testing.T) {
 		}
 	}
 	// A distribution profile answers for itself through ProgramHelper.
-	s, err := features.Profile("rhel-9.4")
+	s, err := kernel.Profile("rhel-9.4")
 	if err != nil {
 		t.Fatal(err)
 	}

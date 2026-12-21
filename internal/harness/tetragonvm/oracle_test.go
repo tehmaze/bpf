@@ -15,8 +15,8 @@ import (
 
 // oracleDirs are the corpora: the amd64 reference set and the arm64 one.
 var oracleDirs = []string{
-	"../../../tracingpolicy/testdata/oracle",
-	"../../../tracingpolicy/testdata/oracle-arm64",
+	"../../../support/tetragon/testdata/oracle",
+	"../../../support/tetragon/testdata/oracle-arm64",
 }
 
 // oracleCases lists the case directories <release>/<case> of one corpus.

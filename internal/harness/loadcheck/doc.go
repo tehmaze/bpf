@@ -20,7 +20,7 @@
 //     map flags, helpers (also per program type), instruction set features,
 //     BTF kinds and program size limit it has, which seccomp actions, filter
 //     flags and user notification features it has, and which system calls it
-//     implements. It returns a [features.Set] and the evidence behind it.
+//     implements. It returns a [kernel.Set] and the evidence behind it.
 //   - [Available] probes whether the process may do any of this, and says what
 //     to change when it may not.
 //
@@ -35,7 +35,7 @@
 // type with a valid attach type reaches. A helper is present when the
 // verifier gets to the call, absent on "invalid func", and for a program type
 // absent when the type has no prototype for it. What a probe cannot decide
-// stays [features.Unknown], with the reason in [ProbeReport] and in the notes
+// stays [kernel.Unknown], with the reason in [ProbeReport] and in the notes
 // of the set. A probe that does not come back within [ProbeOptions.Timeout] is
 // given up; three in a row end the run.
 //
@@ -57,8 +57,8 @@
 // environment variable LOADCHECK_DISPOSABLE_KERNEL is 1. Only the system
 // calls of the architecture the kernel runs are probed.
 //
-// On a mainline kernel the probed set equals [features.Mainline] of its
-// series, except for the differences that features/testdata/mainline_exceptions.txt
+// On a mainline kernel the probed set equals [kernel.Mainline] of its
+// series, except for the differences that support/kernel/testdata/mainline_exceptions.txt
 // explains: stable backports, and attach types that only a link can tell.
 // The tests check this on every pinned kernel. The command
 // cmd/bpf-loadcheck-probe runs Probe and writes the set as JSON, which is how

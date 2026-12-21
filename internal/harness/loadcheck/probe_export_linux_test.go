@@ -10,7 +10,7 @@ import (
 	"sort"
 
 	"github.com/tehmaze/bpf/ebpf"
-	"github.com/tehmaze/bpf/features"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // This file gives the tests of package loadcheck_test (the oracles) access to
@@ -38,7 +38,7 @@ func ISAChecks() []ISACheck {
 
 // ISAOutcome is what the shared probe made of a check.
 type ISAOutcome struct {
-	State features.State
+	State kernel.State
 
 	// Why is the classifier's reason for the state.
 	Why string
@@ -82,7 +82,7 @@ func lastError(res Result) string {
 
 // HelperOutcome is what the shared probe made of a helper ID.
 type HelperOutcome struct {
-	State features.State
+	State kernel.State
 	Why   string
 }
 
@@ -100,7 +100,7 @@ func ProbeHelperGlobal(id int32) (HelperOutcome, error) {
 
 // ProbeRecorded runs [Probe] and returns, with its results, the recordings of
 // every probe by file name: the fixtures of testdata/probe.
-func ProbeRecorded(ctx context.Context, opts ProbeOptions) (*features.Set, *ProbeReport, map[string][]byte, error) {
+func ProbeRecorded(ctx context.Context, opts ProbeOptions) (*kernel.Set, *ProbeReport, map[string][]byte, error) {
 	if err := availableEBPF(); err != nil {
 		return nil, nil, nil, err
 	}

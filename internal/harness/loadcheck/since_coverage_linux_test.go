@@ -47,7 +47,7 @@ func TestSinceTablesCoverKernel(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the kernel's BTF does not parse, perhaps a kind newer than the parser: %v", err)
 	}
-	k := kernel()
+	k := runningKernel()
 	enums := map[string]*testelf.Type{}
 	for i := range btf.Types {
 		if ty := &btf.Types[i]; ty.Kind == testelf.KindEnum && ty.Name != "" {

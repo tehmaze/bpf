@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/tehmaze/bpf/ebpf/ctx"
-	"github.com/tehmaze/bpf/tracingpolicy"
+	"github.com/tehmaze/bpf/support/tetragon"
 )
 
 // tracepointTypes are the names a tracepoint argument can give its type, by
@@ -37,8 +37,8 @@ var tracepointTypes = map[string]int32{
 // fields included. The filters name the arguments the same way; the sensor
 // rewrites them to the position of the argument in the hook, as the evaluator
 // does.
-func EncodeTracepoint(p *tracingpolicy.Policy, h *tracingpolicy.Hook, f *ctx.Format) (*Hook, error) {
-	if h.Kind != tracingpolicy.HookTracepoint {
+func EncodeTracepoint(p *tetragon.Policy, h *tetragon.Hook, f *ctx.Format) (*Hook, error) {
+	if h.Kind != tetragon.HookTracepoint {
 		return nil, unsupported("hook kind %s", h.Kind)
 	}
 	if h.Raw {
@@ -68,7 +68,7 @@ func EncodeTracepoint(p *tracingpolicy.Policy, h *tracingpolicy.Hook, f *ctx.For
 		out.Args = append(out.Args, HookArg{Type: ty, Index: int32(a.Index), Offset: field.Off}) //nolint:gosec // a field index.
 		cp.Args[pos].Index = uint32(pos)                                                         //nolint:gosec // a small position.
 	}
-	cp.Selectors = make([]*tracingpolicy.Selector, len(h.Selectors))
+	cp.Selectors = make([]*tetragon.Selector, len(h.Selectors))
 	for i, s := range h.Selectors {
 		c := *s
 		c.MatchArgs = slices.Clone(s.MatchArgs)

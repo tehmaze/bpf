@@ -114,7 +114,7 @@ func (e LogError) String() string {
 }
 
 // ProgType is an eBPF program type, using the BPF_PROG_TYPE_* numbering of
-// include/uapi/linux/bpf.h. It is [progs.Type], which the features package
+// include/uapi/linux/bpf.h. It is [progs.Type], which the kernel package
 // and the ebpf package share.
 type ProgType = progs.Type
 

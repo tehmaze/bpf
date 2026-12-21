@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"github.com/tehmaze/bpf"
-	"github.com/tehmaze/bpf/features"
 	"github.com/tehmaze/bpf/internal/since"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 func TestClassifyAction(t *testing.T) {
@@ -33,16 +33,16 @@ func TestClassifyAction(t *testing.T) {
 		name   string
 		action string
 		ev     actionEvidence
-		want   features.State
+		want   kernel.State
 	}{
-		{"listed", "log", actionEvidence{List: list, Listed: true}, features.Present},
-		{"not listed", "user_notif", actionEvidence{List: list, Listed: true}, features.Absent},
-		{"query ok", "user_notif", actionEvidence{Query: query(0)}, features.Present},
-		{"query not supported", "user_notif", actionEvidence{Query: query(syscall.EOPNOTSUPP)}, features.Absent},
-		{"before the query, original action", "errno", actionEvidence{Query: query(syscall.EINVAL)}, features.Present},
-		{"before the query, newer action", "log", actionEvidence{Query: query(syscall.EINVAL)}, features.Absent},
-		{"no seccomp(2)", "allow", actionEvidence{Query: query(syscall.ENOSYS)}, features.Unknown},
-		{"nothing asked", "allow", actionEvidence{}, features.Unknown},
+		{"listed", "log", actionEvidence{List: list, Listed: true}, kernel.Present},
+		{"not listed", "user_notif", actionEvidence{List: list, Listed: true}, kernel.Absent},
+		{"query ok", "user_notif", actionEvidence{Query: query(0)}, kernel.Present},
+		{"query not supported", "user_notif", actionEvidence{Query: query(syscall.EOPNOTSUPP)}, kernel.Absent},
+		{"before the query, original action", "errno", actionEvidence{Query: query(syscall.EINVAL)}, kernel.Present},
+		{"before the query, newer action", "log", actionEvidence{Query: query(syscall.EINVAL)}, kernel.Absent},
+		{"no seccomp(2)", "allow", actionEvidence{Query: query(syscall.ENOSYS)}, kernel.Unknown},
+		{"nothing asked", "allow", actionEvidence{}, kernel.Unknown},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -61,16 +61,16 @@ func TestClassifyFlag(t *testing.T) {
 		name    string
 		obs     flagObs
 		control flagObs
-		dep     features.State
-		want    features.State
+		dep     kernel.State
+		want    kernel.State
 	}{
-		{"loads", ok, ok, features.Present, features.Present},
-		{"refused", einval, ok, features.Present, features.Absent},
-		{"refused, the control too", einval, einval, features.Present, features.Unknown},
-		{"other errno", flagObs{Errno: syscall.EPERM}, ok, features.Present, features.Unknown},
-		{"needs a flag that is absent", einval, ok, features.Absent, features.Absent},
-		{"needs a flag nobody knows", einval, ok, features.Unknown, features.Unknown},
-		{"the child failed", flagObs{Failed: "no child"}, ok, features.Present, features.Unknown},
+		{"loads", ok, ok, kernel.Present, kernel.Present},
+		{"refused", einval, ok, kernel.Present, kernel.Absent},
+		{"refused, the control too", einval, einval, kernel.Present, kernel.Unknown},
+		{"other errno", flagObs{Errno: syscall.EPERM}, ok, kernel.Present, kernel.Unknown},
+		{"needs a flag that is absent", einval, ok, kernel.Absent, kernel.Absent},
+		{"needs a flag nobody knows", einval, ok, kernel.Unknown, kernel.Unknown},
+		{"the child failed", flagObs{Failed: "no child"}, ok, kernel.Present, kernel.Unknown},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -88,21 +88,21 @@ func TestClassifyNotify(t *testing.T) {
 	odd := notifyEvidence{Child: true, Send: syscall.ENOENT, SendControl: syscall.EPERM, AddFD: syscall.ENOTTY}
 	cases := []struct {
 		name string
-		n    features.SeccompNotify
+		n    kernel.SeccompNotify
 		ev   notifyEvidence
-		want features.State
+		want kernel.State
 	}{
-		{"sizes", features.NotifySizes, full, features.Present},
-		{"continue", features.NotifyContinue, full, features.Present},
-		{"addfd", features.NotifyAddFD, full, features.Present},
-		{"no continue flag", features.NotifyContinue, noContinue, features.Absent},
-		{"no addfd", features.NotifyAddFD, noContinue, features.Absent},
-		{"no sizes", features.NotifySizes, preListener, features.Absent},
-		{"no listener, no continue", features.NotifyContinue, preListener, features.Absent},
-		{"no listener, no addfd", features.NotifyAddFD, preListener, features.Absent},
-		{"the control fails", features.NotifyContinue, odd, features.Unknown},
-		{"unknown ioctl", features.NotifyAddFD, odd, features.Absent},
-		{"the child failed", features.NotifyAddFD, notifyEvidence{Failed: "no child"}, features.Unknown},
+		{"sizes", kernel.NotifySizes, full, kernel.Present},
+		{"continue", kernel.NotifyContinue, full, kernel.Present},
+		{"addfd", kernel.NotifyAddFD, full, kernel.Present},
+		{"no continue flag", kernel.NotifyContinue, noContinue, kernel.Absent},
+		{"no addfd", kernel.NotifyAddFD, noContinue, kernel.Absent},
+		{"no sizes", kernel.NotifySizes, preListener, kernel.Absent},
+		{"no listener, no continue", kernel.NotifyContinue, preListener, kernel.Absent},
+		{"no listener, no addfd", kernel.NotifyAddFD, preListener, kernel.Absent},
+		{"the control fails", kernel.NotifyContinue, odd, kernel.Unknown},
+		{"unknown ioctl", kernel.NotifyAddFD, odd, kernel.Absent},
+		{"the child failed", kernel.NotifyAddFD, notifyEvidence{Failed: "no child"}, kernel.Unknown},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -132,20 +132,20 @@ func TestClassifySyscall(t *testing.T) {
 		method SyscallMethod
 		call   since.Syscall
 		ev     syscallEvidence
-		want   features.State
+		want   kernel.State
 	}{
-		{"tracefs, entry point name", SyscallTracefs, stat, ev, features.Present},
-		{"tracefs, no event", SyscallTracefs, uselib, ev, features.Absent},
-		{"tracefs missing", SyscallTracefs, read, syscallEvidence{}, features.Unknown},
-		{"kallsyms, function", SyscallKallsyms, read, ev, features.Present},
-		{"kallsyms, weak stub", SyscallKallsyms, stat, ev, features.Absent},
-		{"kallsyms, no symbol", SyscallKallsyms, uselib, ev, features.Unknown},
-		{"kallsyms missing", SyscallKallsyms, read, syscallEvidence{}, features.Unknown},
-		{"execute, an errno", SyscallExecute, read, ev, features.Present},
-		{"execute, ENOSYS", SyscallExecute, stat, ev, features.Absent},
-		{"execute, skipped, falls back on tracefs", SyscallExecute, uselib, ev, features.Absent},
-		{"execute, did not run", SyscallExecute, read, syscallEvidence{}, features.Unknown},
-		{"execute, did not return", SyscallExecute, read, syscallEvidence{Exec: map[string]execOutcome{"read": {NoReturn: true}}}, features.Present},
+		{"tracefs, entry point name", SyscallTracefs, stat, ev, kernel.Present},
+		{"tracefs, no event", SyscallTracefs, uselib, ev, kernel.Absent},
+		{"tracefs missing", SyscallTracefs, read, syscallEvidence{}, kernel.Unknown},
+		{"kallsyms, function", SyscallKallsyms, read, ev, kernel.Present},
+		{"kallsyms, weak stub", SyscallKallsyms, stat, ev, kernel.Absent},
+		{"kallsyms, no symbol", SyscallKallsyms, uselib, ev, kernel.Unknown},
+		{"kallsyms missing", SyscallKallsyms, read, syscallEvidence{}, kernel.Unknown},
+		{"execute, an errno", SyscallExecute, read, ev, kernel.Present},
+		{"execute, ENOSYS", SyscallExecute, stat, ev, kernel.Absent},
+		{"execute, skipped, falls back on tracefs", SyscallExecute, uselib, ev, kernel.Absent},
+		{"execute, did not run", SyscallExecute, read, syscallEvidence{}, kernel.Unknown},
+		{"execute, did not return", SyscallExecute, read, syscallEvidence{Exec: map[string]execOutcome{"read": {NoReturn: true}}}, kernel.Present},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -254,14 +254,14 @@ func TestProbeSeccompReplay(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			mainline := features.Mainline(v)
+			mainline := kernel.Mainline(v)
 			ev := actionEvidence{List: string(raw), Listed: true}
 			for _, e := range since.SeccompActions {
 				st, _, why := classifyAction(e, ev)
 				if st.String() != recorded["seccompAction:"+e.Name] {
 					t.Errorf("action %s: %v (%s), recorded %s", e.Name, st, why, recorded["seccompAction:"+e.Name])
 				}
-				if m := mainline.SeccompAction(features.SeccompAction(e.ID)); m != st {
+				if m := mainline.SeccompAction(kernel.SeccompAction(e.ID)); m != st {
 					t.Errorf("action %s: %v, mainline %v says %v", e.Name, st, series, m)
 				}
 				replayed++
@@ -271,12 +271,12 @@ func TestProbeSeccompReplay(t *testing.T) {
 					t.Errorf("flag %s: recorded %s, mainline %v says %v", e.Name, recorded["seccompFlag:"+e.Name], series, m)
 				}
 			}
-			for n, first := range map[features.SeccompNotify]bpf.KernelVersion{
-				features.NotifySizes: {Major: 5, Minor: 0}, features.NotifyContinue: {Major: 5, Minor: 5}, features.NotifyAddFD: {Major: 5, Minor: 9},
+			for n, first := range map[kernel.SeccompNotify]bpf.KernelVersion{
+				kernel.NotifySizes: {Major: 5, Minor: 0}, kernel.NotifyContinue: {Major: 5, Minor: 5}, kernel.NotifyAddFD: {Major: 5, Minor: 9},
 			} {
-				want := features.Absent
+				want := kernel.Absent
 				if v.AtLeast(first) {
-					want = features.Present
+					want = kernel.Present
 				}
 				if got := recorded["seccompNotify:"+n.String()]; got != want.String() {
 					t.Errorf("notify %v: recorded %s, want %v on %v", n, got, want, series)

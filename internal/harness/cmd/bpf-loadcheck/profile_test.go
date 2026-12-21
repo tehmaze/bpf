@@ -12,9 +12,9 @@ import (
 	"testing"
 
 	"github.com/tehmaze/bpf"
-	"github.com/tehmaze/bpf/features"
 	"github.com/tehmaze/bpf/internal/harness/distro"
 	"github.com/tehmaze/bpf/internal/harness/vmrun"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 var updateDocs = flag.Bool("update", false, "rewrite docs/profiles.md")
@@ -22,15 +22,15 @@ var updateDocs = flag.Bool("update", false, "rewrite docs/profiles.md")
 func TestDescribe(t *testing.T) {
 	for _, tc := range []struct {
 		name, source string
-		want         features.Distro
+		want         kernel.Distro
 	}{
-		{"rhel-9.4", "almalinux", features.Distro{ID: "rhel", Version: "9.4", Build: "almalinux"}},
-		{"rhel-9.4/rocky", "rocky", features.Distro{ID: "rhel", Version: "9.4", Build: "rocky"}},
-		{"centos-stream-9", "centos", features.Distro{ID: "centos-stream", Version: "9"}},
-		{"oracle-9-uek8", "oracle", features.Distro{ID: "oracle", Version: "9", Flavor: "uek8"}},
-		{"oracle-9-rhck", "oracle", features.Distro{ID: "oracle", Version: "9", Flavor: "rhck"}},
-		{"debian-12", "debian", features.Distro{ID: "debian", Version: "12"}},
-		{"ubuntu-24.04-hwe", "launchpad", features.Distro{ID: "ubuntu", Version: "24.04", Flavor: "hwe"}},
+		{"rhel-9.4", "almalinux", kernel.Distro{ID: "rhel", Version: "9.4", Build: "almalinux"}},
+		{"rhel-9.4/rocky", "rocky", kernel.Distro{ID: "rhel", Version: "9.4", Build: "rocky"}},
+		{"centos-stream-9", "centos", kernel.Distro{ID: "centos-stream", Version: "9"}},
+		{"oracle-9-uek8", "oracle", kernel.Distro{ID: "oracle", Version: "9", Flavor: "uek8"}},
+		{"oracle-9-rhck", "oracle", kernel.Distro{ID: "oracle", Version: "9", Flavor: "rhck"}},
+		{"debian-12", "debian", kernel.Distro{ID: "debian", Version: "12"}},
+		{"ubuntu-24.04-hwe", "launchpad", kernel.Distro{ID: "ubuntu", Version: "24.04", Flavor: "hwe"}},
 	} {
 		if got := describe(tc.name, tc.source); got != tc.want {
 			t.Errorf("describe(%q) = %+v, want %+v", tc.name, got, tc.want)
@@ -79,7 +79,7 @@ func TestBaseVersion(t *testing.T) {
 // probed returns the JSON a probe of a kernel like mainline 5.14 would write.
 func probed(t *testing.T) []byte {
 	t.Helper()
-	raw, err := features.Mainline(bpf.KernelVersion{Major: 5, Minor: 14}).MarshalJSON()
+	raw, err := kernel.Mainline(bpf.KernelVersion{Major: 5, Minor: 14}).MarshalJSON()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,14 +101,14 @@ func TestAssemble(t *testing.T) {
 	if raw[len(raw)-1] != '\n' || bytes.HasSuffix(raw, []byte("\n\n")) {
 		t.Error("the profile does not end in exactly one newline")
 	}
-	var s features.Set
+	var s kernel.Set
 	if err := s.UnmarshalJSON(raw); err != nil {
 		t.Fatal(err)
 	}
 	if s.Name() != "rhel-9.4" || s.Release() != "5.14.0-1.el9.x86_64" || s.Kernel().String() != "5.14" {
 		t.Errorf("identity: %q %q %v", s.Name(), s.Release(), s.Kernel())
 	}
-	if d := s.Distro(); d != (features.Distro{ID: "rhel", Version: "9.4", Build: "almalinux"}) {
+	if d := s.Distro(); d != (kernel.Distro{ID: "rhel", Version: "9.4", Build: "almalinux"}) {
 		t.Errorf("distro %+v", d)
 	}
 	if p := s.Package(); p.Name != "kernel-core-5.14.0-1.el9.x86_64.rpm" || p.SHA256 != tg.entry.SHA256 || p.URL != tg.entry.URL {
@@ -124,7 +124,7 @@ func TestAssemble(t *testing.T) {
 		t.Errorf("aliases %v", got)
 	}
 	// What the probe measured is kept.
-	if d := s.Diff(features.Mainline(bpf.KernelVersion{Major: 5, Minor: 14})); len(d) != 0 {
+	if d := s.Diff(kernel.Mainline(bpf.KernelVersion{Major: 5, Minor: 14})); len(d) != 0 {
 		t.Errorf("assemble changed the measurement: %v", d)
 	}
 	// Assembling twice gives the same bytes.
@@ -146,7 +146,7 @@ func TestAssembleMainline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var s features.Set
+	var s kernel.Set
 	if err := s.UnmarshalJSON(raw); err != nil {
 		t.Fatal(err)
 	}
@@ -237,7 +237,7 @@ func TestProfileGenerate(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var s features.Set
+		var s kernel.Set
 		if err := s.UnmarshalJSON(raw); err != nil {
 			t.Fatalf("%s: %v", file, err)
 		}
@@ -338,7 +338,7 @@ func TestProfileGenerateMainline(t *testing.T) {
 	}
 	t.Cleanup(func() { fetchMainline = oldFetch })
 	f.answer = func(c vmrun.Config) (*vmrun.Outcome, error) {
-		set, _ := features.Mainline(bpf.KernelVersion{Major: 6, Minor: 1}).MarshalJSON()
+		set, _ := kernel.Mainline(bpf.KernelVersion{Major: 6, Minor: 1}).MarshalJSON()
 		return &vmrun.Outcome{Console: &vmrun.Console{Started: true, Exited: true, Release: "6.1.194", Files: map[string][]byte{guestProbeSet: set}}}, nil
 	}
 	code, stdout, stderr := f.generate("-mainline", "mainline-6.1")
@@ -383,7 +383,7 @@ func TestProfileShow(t *testing.T) {
 // copyProfile writes a profile to dir, changing it with edit.
 func copyProfile(t *testing.T, dir, name string, edit func(string) string) {
 	t.Helper()
-	s, err := features.Profile(name)
+	s, err := kernel.Profile(name)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -514,14 +514,14 @@ func TestReplaceTable(t *testing.T) {
 }
 
 // TestProfilesDoc checks docs/profiles.md: its table is the one the profiles
-// and features/testdata/backports.txt produce. "go test ./cmd/bpf-loadcheck
+// and support/kernel/testdata/backports.txt produce. "go test ./cmd/bpf-loadcheck
 // -run TestProfilesDoc -update" in internal/harness (or "make profiles-docs") rewrites it.
 func TestProfilesDoc(t *testing.T) {
 	doc, err := os.ReadFile(filepath.Join(repoRoot, "docs", "profiles.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile(filepath.Join(repoRoot, "features", "testdata", "backports.txt"))
+	raw, err := os.ReadFile(filepath.Join(repoRoot, "support", "kernel", "testdata", "backports.txt"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -529,7 +529,7 @@ func TestProfilesDoc(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	table := profileTable(features.Profiles(), counts)
+	table := profileTable(kernel.Profiles(), counts)
 	want, err := replaceTable(string(doc), table)
 	if err != nil {
 		t.Fatal(err)
@@ -543,7 +543,7 @@ func TestProfilesDoc(t *testing.T) {
 	if want != string(doc) {
 		t.Error("docs/profiles.md is out of date: run make profiles-docs")
 	}
-	for _, p := range features.Profiles() {
+	for _, p := range kernel.Profiles() {
 		if p.Distro != "mainline" && !strings.Contains(table, "`"+p.Name+"`") {
 			t.Errorf("the table lacks %s", p.Name)
 		}

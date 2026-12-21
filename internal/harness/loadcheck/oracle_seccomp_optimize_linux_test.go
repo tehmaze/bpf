@@ -165,7 +165,7 @@ func TestOracleSeccompOptimizer(t *testing.T) {
 				rec.Expected = loadcheck.VerdictPresent
 				rec.Detail += " (" + strconv.Itoa(len(prog)) + " instructions)"
 				if record(t, rec) {
-					t.Fatalf("%s: %d instructions rejected by kernel %v: %v", v.name, len(prog), kernel(), res.Errno)
+					t.Fatalf("%s: %d instructions rejected by kernel %v: %v", v.name, len(prog), runningKernel(), res.Errno)
 				}
 				got := errnosUnderFilters(t, [][]cbpf.RawInstruction{prog}, calls)
 				if want == nil {

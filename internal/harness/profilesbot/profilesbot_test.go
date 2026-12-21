@@ -15,24 +15,24 @@ import (
 
 func TestAllowed(t *testing.T) {
 	for file, want := range map[string]bool{
-		"internal/harness/distro/kernels.txt":              true,
-		"features/profiles/rhel-9.4.json":                  true,
-		"features/testdata/profile_exceptions.txt":         true,
-		"features/testdata/mainline_exceptions.txt":        false,
-		"features/profiles/mainline-6.1.json":              true,
-		"features/testdata/crosscheck/rhel-9.4-rocky.json": true,
-		"features/testdata/crosscheck/x/y.json":            false,
-		"features/testdata/mainline-6.1.json":              false,
-		"features/testdata/backports.txt":                  true,
-		"docs/profiles.md":                                 true,
-		"internal/harness/vmrun/kernels.txt":               false,
-		"features/profiles/.json":                          false,
-		"features/profiles/x/y.json":                       false,
-		"features/profiles/rhel-9.4.txt":                   false,
-		"features/profile.go":                              false,
-		".github/workflows/ci.yml":                         false,
-		"features/profiles/../../go.mod":                   false,
-		"go.mod":                                           false,
+		"internal/harness/distro/kernels.txt":                    true,
+		"support/kernel/profiles/rhel-9.4.json":                  true,
+		"support/kernel/testdata/profile_exceptions.txt":         true,
+		"support/kernel/testdata/mainline_exceptions.txt":        false,
+		"support/kernel/profiles/mainline-6.1.json":              true,
+		"support/kernel/testdata/crosscheck/rhel-9.4-rocky.json": true,
+		"support/kernel/testdata/crosscheck/x/y.json":            false,
+		"support/kernel/testdata/mainline-6.1.json":              false,
+		"support/kernel/testdata/backports.txt":                  true,
+		"docs/profiles.md":                                       true,
+		"internal/harness/vmrun/kernels.txt":                     false,
+		"support/kernel/profiles/.json":                          false,
+		"support/kernel/profiles/x/y.json":                       false,
+		"support/kernel/profiles/rhel-9.4.txt":                   false,
+		"support/kernel/profile.go":                              false,
+		".github/workflows/ci.yml":                               false,
+		"support/kernel/profiles/../../go.mod":                   false,
+		"go.mod":                                                 false,
 	} {
 		if got := profilesbot.Allowed(file); got != want {
 			t.Errorf("Allowed(%q) = %v, want %v", file, got, want)
@@ -45,7 +45,7 @@ func TestAllowed(t *testing.T) {
 }
 
 func TestDecideRefresh(t *testing.T) {
-	changed := []string{"internal/harness/distro/kernels.txt", "features/profiles/rhel-9.4.json"}
+	changed := []string{"internal/harness/distro/kernels.txt", "support/kernel/profiles/rhel-9.4.json"}
 	for _, tc := range []struct {
 		name string
 		in   profilesbot.RefreshInput
@@ -67,7 +67,7 @@ func TestDecideRefresh(t *testing.T) {
 }
 
 func TestProfiles(t *testing.T) {
-	got := profilesbot.Profiles([]string{"internal/harness/distro/kernels.txt", "features/profiles/rhel-9.4.json", "features/profiles/debian-12.json", "features/testdata/crosscheck/rhel-9.4-rocky.json", "docs/profiles.md"})
+	got := profilesbot.Profiles([]string{"internal/harness/distro/kernels.txt", "support/kernel/profiles/rhel-9.4.json", "support/kernel/profiles/debian-12.json", "support/kernel/testdata/crosscheck/rhel-9.4-rocky.json", "docs/profiles.md"})
 	if want := []string{"debian-12", "rhel-9.4", "rhel-9.4-rocky"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Profiles = %v, want %v", got, want)
 	}
@@ -90,7 +90,7 @@ func green() profilesbot.MergeInput {
 		Pulls: []profilesbot.Pull{{
 			Number: 12, Title: "chore(features): refresh distro profiles", Author: app, HeadSHA: sha, HeadRepo: repo,
 			HeadRef: profilesbot.Branch, Base: "main",
-			Files: []string{"internal/harness/distro/kernels.txt", "features/profiles/rhel-9.4.json"},
+			Files: []string{"internal/harness/distro/kernels.txt", "support/kernel/profiles/rhel-9.4.json"},
 		}},
 		CIOK: "success",
 	}

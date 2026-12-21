@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/tehmaze/bpf/features"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // A Change is one feature that two sets answer differently, with the scopes
@@ -18,7 +18,7 @@ type Change struct {
 	Name string
 
 	// From and To are the states in the first and in the second set.
-	From, To features.State
+	From, To kernel.State
 
 	// FromValue and ToValue are the values of a limit, zero otherwise.
 	FromValue, ToValue uint64
@@ -35,10 +35,10 @@ var scoped = map[string]bool{"helper": true, "attach": true, "syscall": true}
 // Group merges the differences of a diff by feature: the per program type and
 // per architecture entries of one feature with the same change become one
 // Change. The order of the differences is kept, by first appearance.
-func Group(ds []features.Difference) []Change {
+func Group(ds []kernel.Difference) []Change {
 	type groupKey struct {
 		cat, name string
-		from, to  features.State
+		from, to  kernel.State
 		fv, tv    uint64
 	}
 	var out []Change
@@ -101,8 +101,8 @@ func (c Change) Format(maxScope int) string {
 // String is Format with every scope entry listed.
 func (c Change) String() string { return c.Format(0) }
 
-func limitText(st features.State, v uint64) string {
-	if st != features.Present {
+func limitText(st kernel.State, v uint64) string {
+	if st != kernel.Present {
 		return st.String()
 	}
 	return fmt.Sprint(v)
@@ -111,15 +111,15 @@ func limitText(st features.State, v uint64) string {
 // Backported reports whether the change is the second set having what the
 // first lacks: Absent before, Present after.
 func (c Change) Backported() bool {
-	return c.From == features.Absent && c.To == features.Present
+	return c.From == kernel.Absent && c.To == kernel.Present
 }
 
 // Removed reports whether the second set lacks what the first has.
 func (c Change) Removed() bool {
-	return c.From == features.Present && c.To == features.Absent
+	return c.From == kernel.Present && c.To == kernel.Absent
 }
 
 // Decided reports whether both states are known: no Unknown on either side.
 func (c Change) Decided() bool {
-	return c.From != features.Unknown && c.To != features.Unknown
+	return c.From != kernel.Unknown && c.To != kernel.Unknown
 }

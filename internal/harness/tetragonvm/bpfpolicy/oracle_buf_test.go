@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tehmaze/bpf/tracingpolicy"
+	"github.com/tehmaze/bpf/support/tetragon"
 )
 
 // bufPolicy selects the writes to descriptor 1 and reports their buffer,
@@ -64,9 +64,9 @@ spec:
               values: ["0"]
 `
 
-func syntheticPolicy(t *testing.T, yaml string) *tracingpolicy.Policy {
+func syntheticPolicy(t *testing.T, yaml string) *tetragon.Policy {
 	t.Helper()
-	ps, err := tracingpolicy.Parse([]byte(yaml), tracingpolicy.ParseOptions{Release: tracingpolicy.ReleaseLatest})
+	ps, err := tetragon.Parse([]byte(yaml), tetragon.ParseOptions{Release: tetragon.ReleaseLatest})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func syntheticCall(fn string, ret int64, args ...rawArg) scenarioCall {
 	return scenarioCall{
 		where: fn,
 		fn:    fn,
-		proc:  tracingpolicy.Process{PID: 70, TID: 70, Binary: "/usr/bin/tvw"},
+		proc:  tetragon.Process{PID: 70, TID: 70, Binary: "/usr/bin/tvw"},
 		args:  args, ret: uint64(ret), //nolint:gosec // register image.
 		syscall: true,
 	}
@@ -88,7 +88,7 @@ func syntheticCall(fn string, ret int64, args ...rawArg) scenarioCall {
 func TestBuffers(t *testing.T) {
 	pol := syntheticPolicy(t, bufPolicy)
 	machines, rank := loadMachines(t, pol, false)
-	ev, err := tracingpolicy.NewEvaluator(pol)
+	ev, err := tetragon.NewEvaluator(pol)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +184,7 @@ spec:
 func TestReturnActions(t *testing.T) {
 	pol := syntheticPolicy(t, returnActionPolicy)
 	machines, rank := loadMachines(t, pol, false)
-	ev, err := tracingpolicy.NewEvaluator(pol)
+	ev, err := tetragon.NewEvaluator(pol)
 	if err != nil {
 		t.Fatal(err)
 	}

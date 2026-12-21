@@ -10,8 +10,8 @@ import (
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
-	"github.com/tehmaze/bpf/features"
 	"github.com/tehmaze/bpf/internal/harness/loadcheck"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // releases is every kernel release the library's tables know, oldest first.
@@ -57,7 +57,7 @@ var backports = map[string]map[string]string{
 // loadcheck.Probe.
 func TestOracleISA(t *testing.T) {
 	needEBPF(t)
-	k := kernel()
+	k := runningKernel()
 	for _, c := range loadcheck.ISAChecks() {
 		t.Run(c.Name, func(t *testing.T) {
 			var mm []maps.Map
@@ -79,9 +79,9 @@ func TestOracleISA(t *testing.T) {
 			res := out.Result
 			rec.Loaded, rec.Errno = res.Loaded, int(res.Errno)
 			switch out.State {
-			case features.Present:
+			case kernel.Present:
 				rec.Verdict = loadcheck.VerdictPresent
-			case features.Absent:
+			case kernel.Absent:
 				rec.Verdict = loadcheck.VerdictAbsent
 				rec.Detail = out.Detail
 			default:

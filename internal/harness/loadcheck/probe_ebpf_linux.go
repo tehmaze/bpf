@@ -14,8 +14,8 @@ import (
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
-	"github.com/tehmaze/bpf/features"
 	"github.com/tehmaze/bpf/internal/since"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // The probes of the eBPF part of [Probe]. Each runs its attempts, wraps what
@@ -230,7 +230,7 @@ func bpfProgAttach(a progs.AttachType) probeObs {
 func (p *prober) probeAttachTypes() error {
 	for _, ap := range attachProbes {
 		rec := probeRecord{Key: tableKey("attach", since.AttachTypes, int64(ap.attach)), Kind: kindAttach, Params: map[string]string{}}
-		if p.state[progKey(ap.typ)] == features.Absent {
+		if p.state[progKey(ap.typ)] == kernel.Absent {
 			rec.Params["typeAbsent"] = "1"
 		}
 		if ap.sw {
@@ -582,7 +582,7 @@ func (p *prober) probeMapFlags() error {
 			Obs:    []namedObs{{"probe", probe}, {"control", ctl}},
 			Params: map[string]string{"mode": with.mode},
 		}
-		if p.state[mapKey(fp.gate)] == features.Absent {
+		if p.state[mapKey(fp.gate)] == kernel.Absent {
 			rec.Params["gateAbsent"] = "1"
 		}
 		v := p.finish(rec)
@@ -617,13 +617,13 @@ func (p *prober) probeBTFKinds() error {
 			return probeObs{Errno: errno, Log: logTail(log)}, nil
 		})
 	}
-	base, _ := btfKindBlob(features.BTFInt)
+	base, _ := btfKindBlob(kernel.BTFInt)
 	ctl, err := load(base)
 	if err != nil {
 		return err
 	}
 	for _, e := range since.BTFKinds {
-		blob, ok := btfKindBlob(features.BTFKind(e.ID))
+		blob, ok := btfKindBlob(kernel.BTFKind(e.ID))
 		if !ok {
 			continue
 		}
@@ -635,7 +635,7 @@ func (p *prober) probeBTFKinds() error {
 			Key: tableKey("btf", since.BTFKinds, e.ID), Kind: kindBTF,
 			Obs: []namedObs{{"probe", probe}, {"control", ctl}},
 		})
-		p.b.SetBTFKind(features.BTFKind(e.ID), v.State)
+		p.b.SetBTFKind(kernel.BTFKind(e.ID), v.State)
 	}
 	return nil
 }
@@ -739,7 +739,7 @@ func straightProgram(n int) []ebpf.Instruction {
 // probeLimits measures the largest program a privileged load may have: one
 // that is 4096 instructions long, one of 4097 and, if that loads, one of
 // 1,000,001. Only two limits have existed, 4096 and 1,000,000. The program
-// of 4097 instructions is also the probe of [features.ISALargePrograms].
+// of 4097 instructions is also the probe of [kernel.ISALargePrograms].
 func (p *prober) probeLimits() error {
 	var obs []namedObs
 	for _, step := range []struct {
@@ -762,11 +762,11 @@ func (p *prober) probeLimits() error {
 	rec := probeRecord{Key: "limit:max_insns", Kind: kindLimit, Obs: obs}
 	v := p.decide(rec)
 	p.addResult(ProbeResult{Key: "isa:large_programs", State: v.State, Detail: v.Why})
-	p.b.SetISA(features.ISALargePrograms, v.State)
+	p.b.SetISA(kernel.ISALargePrograms, v.State)
 	res := ProbeResult{Key: "limit:max_insns", Detail: v.Why}
 	if v.Value != 0 {
-		res.State = features.Present
-		p.b.SetLimit(features.LimitMaxInsns, v.Value)
+		res.State = kernel.Present
+		p.b.SetLimit(kernel.LimitMaxInsns, v.Value)
 	} else {
 		p.b.Note("limit:max_insns", v.Why)
 	}

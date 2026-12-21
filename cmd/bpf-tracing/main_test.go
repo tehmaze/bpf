@@ -9,13 +9,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tehmaze/bpf/tracingpolicy"
+	"github.com/tehmaze/bpf/support/tetragon"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files of testdata/golden")
 
 const (
-	lib   = "../../tracingpolicy/testdata"
+	lib   = "../../support/tetragon/testdata"
 	smoke = "../../internal/tetragon/testdata/smoke"
 )
 
@@ -237,7 +237,7 @@ func TestExportAction(t *testing.T) {
 	}
 
 	for in, want := range tests {
-		got, ok := tracingpolicy.ExportAction(in)
+		got, ok := tetragon.ExportAction(in)
 		if string(got) != want || ok != (want != "") {
 			t.Errorf("ExportAction(%q) = %q, %t; want %q", in, got, ok, want)
 		}

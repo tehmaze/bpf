@@ -1,0 +1,231 @@
+package tetragon
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// The oracle corpus under testdata/oracle holds what the real Tetragon agent
+// exported for a policy and a scripted workload (see its README); the one
+// under testdata/oracle-arm64 holds the same for an arm64 guest, where the
+// syscall hooks report __arm64_sys_* symbols. Every event
+// the agent posted must have a hook whose verdict posts it with the same
+// action, and every policy the agent refused must be refused here too.
+
+// oracleKnown lists cases where the evaluator is known to differ from the
+// agent, with why. They are checked to still differ, so a fix shows up.
+var oracleKnown = map[string]string{}
+
+// agentArg reports whether the case's scenario passed flag to the agent.
+func agentArg(t *testing.T, dir, flag string) bool {
+	t.Helper()
+
+	b, err := os.ReadFile(filepath.Join(dir, "scenario.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, line := range strings.Split(string(b), "\n") {
+		if strings.HasPrefix(line, "agent_args:") && strings.Contains(line, flag) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func TestOracleCorpus(t *testing.T) {
+	cases, err := filepath.Glob("testdata/oracle/v*/*/policy.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(cases) == 0 {
+		t.Fatal("no oracle cases")
+	}
+
+	arm, err := filepath.Glob("testdata/oracle-arm64/v*/*/policy.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(arm) == 0 {
+		t.Fatal("no arm64 oracle cases")
+	}
+
+	cases = append(cases, arm...)
+
+	for _, pf := range cases {
+		dir := filepath.Dir(pf)
+		rel := Release(filepath.Base(filepath.Dir(dir)))
+		name := string(rel) + "/" + filepath.Base(dir)
+
+		if strings.Contains(pf, "oracle-arm64") {
+			name = "arm64/" + name
+		}
+
+		t.Run(name, func(t *testing.T) {
+			diffs := oracleCase(t, dir, rel)
+
+			why, known := oracleKnown[name]
+			switch {
+			case known && len(diffs) == 0:
+				t.Errorf("listed as a known difference (%s), but the evaluator now agrees with the agent", why)
+			case !known:
+				for _, d := range diffs {
+					t.Error(d)
+				}
+			}
+		})
+	}
+}
+
+// oracleCase returns how the evaluator disagrees with the agent on one case.
+func oracleCase(t *testing.T, dir string, rel Release) []string {
+	t.Helper()
+
+	refused := false
+	if _, err := os.Stat(filepath.Join(dir, "refusal.txt")); err == nil {
+		refused = true
+	}
+
+	ps, err := ParseFile(filepath.Join(dir, "policy.yaml"), ParseOptions{Release: rel})
+
+	var ev *Evaluator
+	if err == nil {
+		ev, err = NewEvaluatorOptions(ps[0], EvalOptions{NoKprobeMulti: agentArg(t, dir, "--disable-kprobe-multi")})
+	}
+
+	switch {
+	case refused && err == nil:
+		return []string{"the agent refused the policy, but it parses and compiles here"}
+	case refused:
+		return nil
+	case err != nil:
+		return []string{fmt.Sprintf("the agent loaded the policy, but here: %v", err)}
+	}
+
+	set := readOracleExport(t, dir)
+
+	var diffs []string
+
+	// The agent updates the baseline of the changes filters as it posts
+	// events, so the events are evaluated in its order.
+	sess := NewSession()
+
+	for _, e := range set.Events {
+		if e.Observed == nil || e.Observed.PolicyName != ps[0].Name {
+			continue
+		}
+
+		want, ok := ExportAction(e.Observed.Action)
+		if !ok {
+			want = ActionPost
+		}
+
+		vs, err := ev.EvaluateAllIn(sess, e)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		var got []string
+
+		match := false
+
+		for _, v := range vs {
+			act := v.Action
+			if act == "" && v.Posted {
+				act = ActionPost
+			}
+
+			if v.Posted && act == want {
+				match = true
+			}
+
+			hook := "no hook"
+			if v.Hook != nil {
+				hook = fmt.Sprintf("hook %d", v.Hook.Index)
+			}
+
+			got = append(got, fmt.Sprintf("%s: posted=%v action=%s", hook, v.Posted, act))
+		}
+
+		if !match {
+			diffs = append(diffs, fmt.Sprintf("%s: %s pid %d %s: agent posted %s; evaluator: %s",
+				e.Pos, eventWhat(e), e.Process.PID, e.Process.Binary, want, strings.Join(got, "; ")))
+		}
+	}
+
+	return diffs
+}
+
+func eventWhat(e *Event) string {
+	s := e.Function
+	if e.Kind == EventTracepoint {
+		s = e.Subsystem + "/" + e.Event
+	}
+
+	if len(e.Args) > 0 && e.Args[0].Str != "" {
+		s += " " + e.Args[0].Str
+	}
+
+	return s
+}
+
+// readOracleExport reads the export.json of a corpus case, and the
+// current.jsonl next to it when there is one.
+func readOracleExport(t *testing.T, dir string) *EventSet {
+	t.Helper()
+
+	f, err := os.Open(filepath.Join(dir, "export.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+
+	set, err := ReadExport(f, filepath.Join(dir, "export.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cf, err := os.Open(filepath.Join(dir, "current.jsonl"))
+
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return set
+	case err != nil:
+		t.Fatal(err)
+	}
+	defer func() { _ = cf.Close() }()
+
+	if err := set.ApplyCurrent(cf, filepath.Join(dir, "current.jsonl")); err != nil {
+		t.Fatal(err)
+	}
+
+	return set
+}
+
+// The corpus is what the agent wrote: the state the helper observed at the
+// hook is in current.jsonl, never in export.json.
+func TestOracleExportsAreUnannotated(t *testing.T) {
+	files, err := filepath.Glob("testdata/oracle*/v*/*/export.json")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no exports: %v", err)
+	}
+
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if bytes.Contains(b, []byte("tvm_current")) {
+			t.Errorf("%s has the retired tvm_current annotation; it belongs in current.jsonl", f)
+		}
+	}
+}

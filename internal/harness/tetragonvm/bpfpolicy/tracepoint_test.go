@@ -5,12 +5,12 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/tehmaze/bpf/tracingpolicy"
+	"github.com/tehmaze/bpf/support/tetragon"
 )
 
-func tpPolicy(t *testing.T, body string) *tracingpolicy.Policy {
+func tpPolicy(t *testing.T, body string) *tetragon.Policy {
 	t.Helper()
-	ps, err := tracingpolicy.Parse([]byte(fmtPolicy("unit", body)), tracingpolicy.ParseOptions{Release: tracingpolicy.ReleaseLatest})
+	ps, err := tetragon.Parse([]byte(fmtPolicy("unit", body)), tetragon.ParseOptions{Release: tetragon.ReleaseLatest})
 	if err != nil {
 		t.Fatal(err)
 	}

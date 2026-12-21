@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/tehmaze/bpf/tracingpolicy"
+	"github.com/tehmaze/bpf/support/tetragon"
 )
 
 // tpHeader starts the tracepoints of a synthetic policy.
@@ -290,7 +290,7 @@ var tpSynth = []struct {
 func TestBPFTracepointSynthetic(t *testing.T) {
 	for _, c := range tpSynth {
 		t.Run(c.name, func(t *testing.T) {
-			ps, err := tracingpolicy.Parse([]byte(fmtPolicy(c.name, c.policy)), tracingpolicy.ParseOptions{Release: tracingpolicy.ReleaseLatest})
+			ps, err := tetragon.Parse([]byte(fmtPolicy(c.name, c.policy)), tetragon.ParseOptions{Release: tetragon.ReleaseLatest})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -298,7 +298,7 @@ func TestBPFTracepointSynthetic(t *testing.T) {
 			s := newTPSetup(t, pol)
 			base := tpCall{
 				where: "base",
-				proc:  tracingpolicy.Process{PID: 100, TID: 100, Binary: "/usr/bin/tvw"},
+				proc:  tetragon.Process{PID: 100, TID: 100, Binary: "/usr/bin/tvw"},
 				rec:   map[string]uint64{},
 			}
 			var calls []tpCall

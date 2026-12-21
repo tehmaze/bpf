@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"github.com/tehmaze/bpf/internal/tetragon/scenario"
-	"github.com/tehmaze/bpf/tracingpolicy"
+	"github.com/tehmaze/bpf/support/tetragon"
 )
 
 // rawKind says what a raw argument of a kernel function is.
@@ -38,14 +38,14 @@ type rawArg struct {
 	kind rawKind
 	n    uint64
 	s    string
-	sock tracingpolicy.Sock
+	sock tetragon.Sock
 }
 
 func num(v int64) rawArg   { return rawArg{kind: rawNum, n: uint64(v)} } //nolint:gosec // register image.
 func str(s string) rawArg  { return rawArg{kind: rawStr, s: s} }
 func file(s string) rawArg { return rawArg{kind: rawFile, s: s} }
 
-func sock(s tracingpolicy.Sock) rawArg { return rawArg{kind: rawSock, sock: s} }
+func sock(s tetragon.Sock) rawArg { return rawArg{kind: rawSock, sock: s} }
 
 // atFDCWD is AT_FDCWD as a register value.
 const atFDCWD = int64(-100)
@@ -60,8 +60,8 @@ type scenarioCall struct {
 	fn      string
 	syscall bool
 
-	proc   tracingpolicy.Process
-	parent *tracingpolicy.Process
+	proc   tetragon.Process
+	parent *tetragon.Process
 	args   []rawArg
 
 	// ret is the value the function returns, as a register image.
@@ -79,7 +79,7 @@ func normFn(s string) string {
 
 // callsOf lists the calls of a recorded case: the events the agent posted,
 // and the calls of the steps it did not post.
-func callsOf(t *testing.T, dir string, pol *tracingpolicy.Policy, set *tracingpolicy.EventSet) []scenarioCall {
+func callsOf(t *testing.T, dir string, pol *tetragon.Policy, set *tetragon.EventSet) []scenarioCall {
 	t.Helper()
 	var out []scenarioCall
 	seen := map[string]bool{}
@@ -93,11 +93,11 @@ func callsOf(t *testing.T, dir string, pol *tracingpolicy.Policy, set *tracingpo
 
 	// The calls the agent posted.
 	for _, e := range set.Events {
-		if e.Kind != tracingpolicy.EventKprobe || e.Observed == nil || e.Observed.PolicyName != pol.Name {
+		if e.Kind != tetragon.EventKprobe || e.Observed == nil || e.Observed.PolicyName != pol.Name {
 			continue
 		}
 		fn := normFn(e.Function)
-		var h *tracingpolicy.Hook
+		var h *tetragon.Hook
 		for _, x := range hooks {
 			if x.Call == fn && (h == nil || x.Message == e.Observed.Message) {
 				h = x
@@ -107,7 +107,7 @@ func callsOf(t *testing.T, dir string, pol *tracingpolicy.Policy, set *tracingpo
 			continue
 		}
 		// Tetragon leaves the arguments of type nop out of the export.
-		var named []tracingpolicy.Arg
+		var named []tetragon.Arg
 		for _, a := range h.Args {
 			if a.Type != "nop" {
 				named = append(named, a)
@@ -125,17 +125,17 @@ func callsOf(t *testing.T, dir string, pol *tracingpolicy.Policy, set *tracingpo
 				c.args = append(c.args, num(0))
 			}
 			switch v := e.Args[i]; v.Kind {
-			case tracingpolicy.ValueBytes:
+			case tetragon.ValueBytes:
 				c.args[int(a.Index)] = str(string(v.Bytes))
-			case tracingpolicy.ValueInt:
+			case tetragon.ValueInt:
 				c.args[int(a.Index)] = num(v.Int)
-			case tracingpolicy.ValueUint:
+			case tetragon.ValueUint:
 				c.args[int(a.Index)] = rawArg{n: v.Uint}
-			case tracingpolicy.ValueString:
+			case tetragon.ValueString:
 				c.args[int(a.Index)] = str(v.Str)
-			case tracingpolicy.ValuePath:
+			case tetragon.ValuePath:
 				c.args[int(a.Index)] = file(v.Str)
-			case tracingpolicy.ValueSock:
+			case tetragon.ValueSock:
 				c.args[int(a.Index)] = sock(*v.Sock)
 			}
 		}
@@ -162,7 +162,7 @@ func callsOf(t *testing.T, dir string, pol *tracingpolicy.Policy, set *tracingpo
 			// binary; that exec is the process the calls belong to.
 			args = args[2:]
 		}
-		var proc *tracingpolicy.Process
+		var proc *tetragon.Process
 		for _, id := range slices.Sorted(maps.Keys(set.Processes)) {
 			// The driver forks before it execs the helper, so the pid
 			// can have two processes; the helper is the one wanted.
@@ -208,12 +208,12 @@ func callsOf(t *testing.T, dir string, pol *tracingpolicy.Policy, set *tracingpo
 // unshared is p as the hook sees it when its helper ran "unshare TYPES op
 // ...": the export shows the namespaces of the exec, but the helper has
 // unshared the named ones before it makes its calls.
-func unshared(p tracingpolicy.Process) tracingpolicy.Process {
+func unshared(p tetragon.Process) tetragon.Process {
 	f := strings.Fields(p.Arguments)
 	if !p.StateAtExec || len(f) < 2 || f[0] != "unshare" {
 		return p
 	}
-	ns := map[string]tracingpolicy.Namespace{}
+	ns := map[string]tetragon.Namespace{}
 	for k, v := range p.Namespaces {
 		ns[k] = v
 	}
@@ -224,7 +224,7 @@ func unshared(p tracingpolicy.Process) tracingpolicy.Process {
 		if name == "pid" || name == "time" {
 			name += "_for_children"
 		}
-		ns[name] = tracingpolicy.Namespace{Inum: 4026539000 + uint32(i), IsHost: false} //nolint:gosec // small.
+		ns[name] = tetragon.Namespace{Inum: 4026539000 + uint32(i), IsHost: false} //nolint:gosec // small.
 	}
 	p.Namespaces = ns
 	p.StateAtExec = false
@@ -372,7 +372,7 @@ func variants(c scenarioCall) []scenarioCall {
 
 // sized makes the size argument of every buffer of the hook the length of the
 // buffer, which a call that passes the buffer and its size keeps true.
-func sized(h *tracingpolicy.Hook, c scenarioCall) scenarioCall {
+func sized(h *tetragon.Hook, c scenarioCall) scenarioCall {
 	var args []rawArg
 	for _, a := range h.Args {
 		if a.Type != "char_buf" || a.SizeArgIndex == 0 || a.ReturnCopy {

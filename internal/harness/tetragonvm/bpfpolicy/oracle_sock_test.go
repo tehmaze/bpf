@@ -8,11 +8,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tehmaze/bpf/tracingpolicy"
+	"github.com/tehmaze/bpf/support/tetragon"
 )
 
 // sockOf is a socket of an exported event as the machine models it.
-func sockOf(s tracingpolicy.Sock) (Sock, error) {
+func sockOf(s tetragon.Sock) (Sock, error) {
 	out, err := SockFromNames(s.Family, s.Type, s.Protocol, s.State)
 	if err != nil {
 		return out, err
@@ -36,7 +36,7 @@ func sockOf(s tracingpolicy.Sock) (Sock, error) {
 // look at.
 type sockVariant struct {
 	what string
-	sock tracingpolicy.Sock
+	sock tetragon.Sock
 }
 
 // v4Or returns a if it is an IPv4 address and a loopback address otherwise.
@@ -50,9 +50,9 @@ func v4Or(a string) string {
 // sockVariants are sockets around the edges of the filters: other ports,
 // addresses inside and outside the networks the policies list, other
 // families, protocols and states.
-func sockVariants(base tracingpolicy.Sock) []sockVariant {
+func sockVariants(base tetragon.Sock) []sockVariant {
 	var out []sockVariant
-	add := func(what string, f func(*tracingpolicy.Sock)) {
+	add := func(what string, f func(*tetragon.Sock)) {
 		s := base
 		f(&s)
 		if s != base {
@@ -60,36 +60,36 @@ func sockVariants(base tracingpolicy.Sock) []sockVariant {
 		}
 	}
 	for _, p := range []uint32{0, 1, 22, 80, 1023, 1024, 8078, 8079, 8080, 8081, 9090, 9091, 59090, 65535} {
-		add(fmt.Sprintf("dport %d", p), func(s *tracingpolicy.Sock) { s.Dport = p })
-		add(fmt.Sprintf("sport %d", p), func(s *tracingpolicy.Sock) { s.Sport = p })
+		add(fmt.Sprintf("dport %d", p), func(s *tetragon.Sock) { s.Dport = p })
+		add(fmt.Sprintf("sport %d", p), func(s *tetragon.Sock) { s.Sport = p })
 	}
 	for _, a := range []string{
 		"127.0.0.1", "127.0.0.2", "127.255.255.255", "128.0.0.1", "126.255.255.255", "10.0.0.1",
 		"192.168.0.1", "192.168.255.255", "192.169.0.0", "192.167.255.255", "0.0.0.0", "255.255.255.255",
 	} {
 		// An IPv4 socket has IPv4 addresses on both ends.
-		add("daddr "+a, func(s *tracingpolicy.Sock) { s.Family, s.Daddr, s.Saddr = "AF_INET", a, v4Or(s.Saddr) })
-		add("saddr "+a, func(s *tracingpolicy.Sock) { s.Family, s.Daddr, s.Saddr = "AF_INET", v4Or(s.Daddr), a })
+		add("daddr "+a, func(s *tetragon.Sock) { s.Family, s.Daddr, s.Saddr = "AF_INET", a, v4Or(s.Saddr) })
+		add("saddr "+a, func(s *tetragon.Sock) { s.Family, s.Daddr, s.Saddr = "AF_INET", v4Or(s.Daddr), a })
 	}
 	for _, a := range []string{"::1", "::", "2001:db8::1", "fe80::1"} {
 		// An IPv6 socket has IPv6 addresses on both ends.
-		add("daddr "+a, func(s *tracingpolicy.Sock) { s.Family, s.Daddr, s.Saddr = "AF_INET6", a, "::" })
-		add("saddr "+a, func(s *tracingpolicy.Sock) { s.Family, s.Daddr, s.Saddr = "AF_INET6", "::", a })
-		add("both "+a, func(s *tracingpolicy.Sock) { s.Family, s.Daddr, s.Saddr = "AF_INET6", a, a })
+		add("daddr "+a, func(s *tetragon.Sock) { s.Family, s.Daddr, s.Saddr = "AF_INET6", a, "::" })
+		add("saddr "+a, func(s *tetragon.Sock) { s.Family, s.Daddr, s.Saddr = "AF_INET6", "::", a })
+		add("both "+a, func(s *tetragon.Sock) { s.Family, s.Daddr, s.Saddr = "AF_INET6", a, a })
 	}
 	// A dual-stack socket has IPv4-mapped addresses on both ends.
 	for _, a := range []string{"::ffff:127.0.0.1", "::ffff:127.0.0.2", "::ffff:10.0.0.1", "::ffff:192.168.0.1", "::ffff:0.0.0.0"} {
-		add("daddr "+a, func(s *tracingpolicy.Sock) { s.Family, s.Daddr, s.Saddr = "AF_INET6", a, "::ffff:127.0.0.1" })
-		add("saddr "+a, func(s *tracingpolicy.Sock) { s.Family, s.Daddr, s.Saddr = "AF_INET6", "::ffff:127.0.0.1", a })
+		add("daddr "+a, func(s *tetragon.Sock) { s.Family, s.Daddr, s.Saddr = "AF_INET6", a, "::ffff:127.0.0.1" })
+		add("saddr "+a, func(s *tetragon.Sock) { s.Family, s.Daddr, s.Saddr = "AF_INET6", "::ffff:127.0.0.1", a })
 	}
-	add("family AF_UNIX", func(s *tracingpolicy.Sock) { s.Family = "AF_UNIX" })
-	add("family AF_UNSPEC", func(s *tracingpolicy.Sock) { s.Family = "AF_UNSPEC" })
+	add("family AF_UNIX", func(s *tetragon.Sock) { s.Family = "AF_UNIX" })
+	add("family AF_UNSPEC", func(s *tetragon.Sock) { s.Family = "AF_UNSPEC" })
 	for _, p := range []string{"IPPROTO_UDP", "IPPROTO_SCTP", "IPPROTO_IP", "IPPROTO_MPTCP"} {
-		add("protocol "+p, func(s *tracingpolicy.Sock) { s.Protocol = p })
+		add("protocol "+p, func(s *tetragon.Sock) { s.Protocol = p })
 	}
-	add("type SOCK_DGRAM", func(s *tracingpolicy.Sock) { s.Type = "SOCK_DGRAM" })
+	add("type SOCK_DGRAM", func(s *tetragon.Sock) { s.Type = "SOCK_DGRAM" })
 	for _, st := range []string{"TCP_ESTABLISHED", "TCP_SYN_SENT", "TCP_CLOSE", "TCP_LISTEN", "TCP_TIME_WAIT", "TCP_NEW_SYN_RECV"} {
-		add("state "+st, func(s *tracingpolicy.Sock) { s.State = st })
+		add("state "+st, func(s *tetragon.Sock) { s.State = st })
 	}
 	return out
 }
@@ -98,7 +98,7 @@ func sockVariants(base tracingpolicy.Sock) []sockVariant {
 // call passed and returns what follows it. The program writes the tuple
 // (source and destination address, ports, protocol and family), the address
 // of the struct sock, the mark and priority, the type and the state.
-func checkSock(index uint32, want tracingpolicy.Sock, b []byte) ([]byte, error) {
+func checkSock(index uint32, want tetragon.Sock, b []byte) ([]byte, error) {
 	const size = 64
 	if len(b) < size {
 		return nil, fmt.Errorf("argument %d: %d bytes for a socket", index, len(b))
@@ -239,11 +239,11 @@ spec:
 // sockCalls are the calls of tcp_connect and tcp_sendmsg on the sockets of
 // a recorded connect and around it.
 func sockCalls() []scenarioCall {
-	base := tracingpolicy.Sock{
+	base := tetragon.Sock{
 		Family: "AF_INET", Type: "SOCK_STREAM", Protocol: "IPPROTO_TCP", State: "TCP_SYN_SENT",
 		Saddr: "127.0.0.1", Daddr: "127.0.0.1", Sport: 37074, Dport: 8080,
 	}
-	socks := []tracingpolicy.Sock{base}
+	socks := []tetragon.Sock{base}
 	for _, v := range sockVariants(base) {
 		socks = append(socks, v.sock)
 	}
@@ -254,7 +254,7 @@ func sockCalls() []scenarioCall {
 			scenarioCall{where: "sendmsg " + fmt.Sprintf("%+v", s), fn: "tcp_sendmsg", args: []rawArg{sock(s), num(0), num(100)}})
 	}
 	for i := range out {
-		out[i].proc = tracingpolicy.Process{PID: 70, TID: 70, Binary: "/usr/bin/tvw"}
+		out[i].proc = tetragon.Process{PID: 70, TID: 70, Binary: "/usr/bin/tvw"}
 	}
 	return out
 }
@@ -268,7 +268,7 @@ func TestSockFilters(t *testing.T) {
 	}
 	pol := syntheticPolicy(t, sockPolicy(all...))
 	machines, rank := loadMachines(t, pol, false)
-	ev, err := tracingpolicy.NewEvaluatorOptions(pol, tracingpolicy.EvalOptions{NoKprobeMulti: true})
+	ev, err := tetragon.NewEvaluatorOptions(pol, tetragon.EvalOptions{NoKprobeMulti: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -393,7 +393,7 @@ func TestSockMultiSharedMaps(t *testing.T) {
 			t.Run(fmt.Sprintf("%s multi %v", tc.name, multi), func(t *testing.T) {
 				pol := syntheticPolicy(t, sockHooksPolicy(tc.hooks...))
 				machines, rank := loadMachines(t, pol, multi)
-				ev, err := tracingpolicy.NewEvaluatorOptions(pol, tracingpolicy.EvalOptions{NoKprobeMulti: !multi})
+				ev, err := tetragon.NewEvaluatorOptions(pol, tetragon.EvalOptions{NoKprobeMulti: !multi})
 				if err != nil {
 					t.Fatal(err)
 				}

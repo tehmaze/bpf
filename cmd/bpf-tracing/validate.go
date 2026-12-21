@@ -5,7 +5,7 @@ import (
 	"flag"
 	"io"
 
-	"github.com/tehmaze/bpf/tracingpolicy"
+	"github.com/tehmaze/bpf/support/tetragon"
 )
 
 func runValidate(args []string, stdout, stderr io.Writer) int {
@@ -38,9 +38,9 @@ func runValidate(args []string, stdout, stderr io.Writer) int {
 	status := exitOK
 
 	for _, f := range fs.Args() {
-		ps, err := tracingpolicy.ParseFile(f, c.options(f))
+		ps, err := tetragon.ParseFile(f, c.options(f))
 
-		var ds tracingpolicy.Diagnostics
+		var ds tetragon.Diagnostics
 
 		switch {
 		case err == nil:
@@ -57,7 +57,7 @@ func runValidate(args []string, stdout, stderr io.Writer) int {
 		}
 
 		for _, d := range ds {
-			if d.Severity == tracingpolicy.SeverityError || (warnings && d.Severity == tracingpolicy.SeverityWarning) {
+			if d.Severity == tetragon.SeverityError || (warnings && d.Severity == tetragon.SeverityWarning) {
 				sayln(stdout, d.String())
 			}
 		}

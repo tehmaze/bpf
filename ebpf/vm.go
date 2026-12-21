@@ -9,7 +9,7 @@ import (
 	"github.com/tehmaze/bpf/ebpf/ctx"
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
-	"github.com/tehmaze/bpf/features"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // DefaultInstructionLimit is the default number of instructions a single run
@@ -31,7 +31,7 @@ type config struct {
 	// features gates what the program may use; nil restricts nothing. strict
 	// also rejects what it marks Unknown, and progType, when hasProgType is
 	// set, selects the helpers of that program type.
-	features    *features.Set
+	features    *kernel.Set
 	strict      bool
 	progType    progs.Type
 	hasProgType bool

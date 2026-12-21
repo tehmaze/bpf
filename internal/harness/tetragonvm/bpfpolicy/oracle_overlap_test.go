@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/tehmaze/bpf/tracingpolicy"
+	"github.com/tehmaze/bpf/support/tetragon"
 )
 
 // overlapCall is a call of the thread tid to sys_read.
@@ -27,7 +27,7 @@ var overlapOrders = []struct {
 
 // runOverlap runs the calls a and b of the hook in the machine in the order
 // given, A on CPU 0 and B on cpuB, and returns the merged outcome of each.
-func runOverlap(t *testing.T, m *Machine, h *tracingpolicy.Hook, steps []string, a, b scenarioCall, cpuB uint32) (outA, outB *Outcome) {
+func runOverlap(t *testing.T, m *Machine, h *tetragon.Hook, steps []string, a, b scenarioCall, cpuB uint32) (outA, outB *Outcome) {
 	t.Helper()
 	calls := map[string]Call{"A": callOf(h, a), "B": callOf(h, b)}
 	calls["B"] = withCPU(calls["B"], cpuB)
@@ -59,7 +59,7 @@ func TestOverlappingReturns(t *testing.T) {
 	t.Run("copy", func(t *testing.T) {
 		pol := syntheticPolicy(t, returnCopyPolicy)
 		h := pol.Hooks()[0]
-		ev, err := tracingpolicy.NewEvaluator(pol)
+		ev, err := tetragon.NewEvaluator(pol)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -103,7 +103,7 @@ func TestOverlappingReturns(t *testing.T) {
 	t.Run("actions", func(t *testing.T) {
 		pol := syntheticPolicy(t, returnActionPolicy)
 		h := pol.Hooks()[0]
-		ev, err := tracingpolicy.NewEvaluator(pol)
+		ev, err := tetragon.NewEvaluator(pol)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -178,7 +178,7 @@ func TestNestedReturns(t *testing.T) {
 }
 
 // verdictFor is the verdict of the evaluator for call c at hook h.
-func verdictFor(t *testing.T, ev *tracingpolicy.Evaluator, h *tracingpolicy.Hook, c scenarioCall) result {
+func verdictFor(t *testing.T, ev *tetragon.Evaluator, h *tetragon.Hook, c scenarioCall) result {
 	t.Helper()
 	e, err := eventOf(h, c)
 	if err != nil {

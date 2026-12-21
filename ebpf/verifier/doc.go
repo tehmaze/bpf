@@ -8,7 +8,7 @@
 // message worded as the kernel words it, and the source line when the
 // program carries line info.
 //
-// The limits and the helpers on offer come from a [features.Set], so the
+// The limits and the helpers on offer come from a [kernel.Set], so the
 // same program can be judged as different kernel releases judge it
 // ([WithKernel], [WithFeatures]). The verdicts are checked against real
 // kernels from 4.19 to 7.3; the programs on which they still differ are

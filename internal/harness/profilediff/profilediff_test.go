@@ -4,20 +4,20 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/tehmaze/bpf/features"
 	"github.com/tehmaze/bpf/internal/harness/profilediff"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 func TestGroupMergesScopes(t *testing.T) {
-	ds := []features.Difference{
-		{Key: "isa:may_goto", A: features.Absent, B: features.Present},
-		{Key: "helper:loop", A: features.Absent, B: features.Present},
-		{Key: "helper:xdp:loop", A: features.Absent, B: features.Present},
-		{Key: "helper:sched_cls:loop", A: features.Absent, B: features.Present},
-		{Key: "helper:xdp:redirect", A: features.Present, B: features.Absent},
-		{Key: "syscall:x86_64:clone3", A: features.Absent, B: features.Present},
-		{Key: "syscall:i386:clone3", A: features.Absent, B: features.Present},
-		{Key: "limit:tail_calls", A: features.Present, B: features.Present, AValue: 32, BValue: 33},
+	ds := []kernel.Difference{
+		{Key: "isa:may_goto", A: kernel.Absent, B: kernel.Present},
+		{Key: "helper:loop", A: kernel.Absent, B: kernel.Present},
+		{Key: "helper:xdp:loop", A: kernel.Absent, B: kernel.Present},
+		{Key: "helper:sched_cls:loop", A: kernel.Absent, B: kernel.Present},
+		{Key: "helper:xdp:redirect", A: kernel.Present, B: kernel.Absent},
+		{Key: "syscall:x86_64:clone3", A: kernel.Absent, B: kernel.Present},
+		{Key: "syscall:i386:clone3", A: kernel.Absent, B: kernel.Present},
+		{Key: "limit:tail_calls", A: kernel.Present, B: kernel.Present, AValue: 32, BValue: 33},
 	}
 	got := profilediff.Group(ds)
 	var lines []string
@@ -37,7 +37,7 @@ func TestGroupMergesScopes(t *testing.T) {
 }
 
 func TestFormatCutsLongScopes(t *testing.T) {
-	c := profilediff.Change{Category: "helper", Name: "loop", From: features.Absent, To: features.Present, Scope: []string{"a", "b", "c", "d"}}
+	c := profilediff.Change{Category: "helper", Name: "loop", From: kernel.Absent, To: kernel.Present, Scope: []string{"a", "b", "c", "d"}}
 	if got, want := c.Format(2), "helper loop: absent -> present (a, b, and 2 more)"; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
@@ -51,14 +51,14 @@ func TestFormatCutsLongScopes(t *testing.T) {
 
 func TestChangeKinds(t *testing.T) {
 	for _, tc := range []struct {
-		from, to                         features.State
+		from, to                         kernel.State
 		backported, removed, decidedOnly bool
 	}{
-		{features.Absent, features.Present, true, false, true},
-		{features.Present, features.Absent, false, true, true},
-		{features.Unknown, features.Present, false, false, false},
-		{features.Present, features.Unknown, false, false, false},
-		{features.Present, features.Present, false, false, true},
+		{kernel.Absent, kernel.Present, true, false, true},
+		{kernel.Present, kernel.Absent, false, true, true},
+		{kernel.Unknown, kernel.Present, false, false, false},
+		{kernel.Present, kernel.Unknown, false, false, false},
+		{kernel.Present, kernel.Present, false, false, true},
 	} {
 		c := profilediff.Change{From: tc.from, To: tc.to}
 		if c.Backported() != tc.backported || c.Removed() != tc.removed || c.Decided() != tc.decidedOnly {

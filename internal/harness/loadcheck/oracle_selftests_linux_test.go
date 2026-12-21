@@ -180,7 +180,7 @@ func (r *corpusRunner) btf(file, fn string) (blob []byte, fi []loadcheck.FuncInf
 	if !ok {
 		layout, err := elfLayout(filepath.Join(r.dir, file))
 		if err == nil {
-			blob, err = fixupBTF(slices.Clone(obj.RawBTF), layout, kernel())
+			blob, err = fixupBTF(slices.Clone(obj.RawBTF), layout, runningKernel())
 		}
 		if err != nil {
 			// The kernel will refuse what is left, and the record says so.
@@ -422,8 +422,8 @@ func (r *corpusRunner) run(c *selftests.Case) loadcheck.Record {
 		return rec
 	}
 
-	if series, ok := knownCrashes[c.Name()]; ok && slices.Contains(series, kernel().String()) {
-		return inconclusive(loadcheck.ReasonKernelCrash, "known to crash Linux "+kernel().String())
+	if series, ok := knownCrashes[c.Name()]; ok && slices.Contains(series, runningKernel().String()) {
+		return inconclusive(loadcheck.ReasonKernelCrash, "known to crash Linux "+runningKernel().String())
 	}
 
 	typ, ok := progType(c.Type)

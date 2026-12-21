@@ -7,8 +7,8 @@ import (
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
-	"github.com/tehmaze/bpf/features"
 	"github.com/tehmaze/bpf/internal/harness/selftests"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // TestFeaturesCorpus is oracle 2 on the kernel selftest corpus: for every
@@ -33,7 +33,7 @@ func TestFeaturesCorpus(t *testing.T) {
 		built, _ := selftests.BuildMaps(c.Maps)
 		for _, v := range targets {
 			a := ebpf.Validate(c.Insns, ebpf.WithMaps(built...), ebpf.WithKernel(v))
-			b := ebpf.Validate(c.Insns, ebpf.WithMaps(built...), ebpf.WithFeatures(features.Mainline(v)))
+			b := ebpf.Validate(c.Insns, ebpf.WithMaps(built...), ebpf.WithFeatures(kernel.Mainline(v)))
 			if fmt.Sprint(a) != fmt.Sprint(b) {
 				t.Fatalf("%s %s at %v: WithKernel %v, WithFeatures %v", c.File, c.Func, v, a, b)
 			}

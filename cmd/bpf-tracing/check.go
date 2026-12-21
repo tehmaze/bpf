@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/tehmaze/bpf/tracingpolicy"
+	"github.com/tehmaze/bpf/support/tetragon"
 )
 
 func runTest(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
@@ -63,11 +63,11 @@ func runTest(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 // prepared is what test, explain and coverage start from.
 type prepared struct {
 	events []loaded
-	evals  []*tracingpolicy.Evaluator
+	evals  []*tetragon.Evaluator
 }
 
 // prepare checks the flags and loads the policies and events.
-func prepare(c *common, fs *flag.FlagSet, stdin io.Reader, stderr io.Writer) ([]*tracingpolicy.Policy, *prepared, int) {
+func prepare(c *common, fs *flag.FlagSet, stdin io.Reader, stderr io.Writer) ([]*tetragon.Policy, *prepared, int) {
 	if err := c.check(true); err != nil {
 		say(stderr, "bpf-tracing: %v\n", err)
 
@@ -90,7 +90,7 @@ func prepare(c *common, fs *flag.FlagSet, stdin io.Reader, stderr io.Writer) ([]
 		return nil, nil, exitUsage
 	}
 
-	evals, ok := evaluators(policies, tracingpolicy.EvalOptions{NoKprobeMulti: c.noKprobeMulti}, stderr)
+	evals, ok := evaluators(policies, tetragon.EvalOptions{NoKprobeMulti: c.noKprobeMulti}, stderr)
 	if !ok {
 		return nil, nil, exitUsage
 	}
@@ -99,8 +99,8 @@ func prepare(c *common, fs *flag.FlagSet, stdin io.Reader, stderr io.Writer) ([]
 }
 
 type tester struct {
-	policies []*tracingpolicy.Policy
-	evs      []*tracingpolicy.Evaluator
+	policies []*tetragon.Policy
+	evs      []*tetragon.Evaluator
 
 	// sessions has one session per input file: the changes filters depend
 	// on the events of the same process before.
@@ -126,7 +126,7 @@ func (t *tester) check(l loaded) error {
 		return nil
 	}
 
-	var verdicts []*tracingpolicy.Verdict
+	var verdicts []*tetragon.Verdict
 
 	for i, e := range t.evs {
 		if obs.PolicyName != "" && !t.all && t.policies[i].Name != obs.PolicyName {
@@ -149,7 +149,7 @@ func (t *tester) check(l loaded) error {
 
 	// A hook that does not match the event is only an answer when no hook
 	// does.
-	if hooked := slices.DeleteFunc(slices.Clone(verdicts), func(v *tracingpolicy.Verdict) bool { return v.Hook == nil }); len(hooked) > 0 {
+	if hooked := slices.DeleteFunc(slices.Clone(verdicts), func(v *tetragon.Verdict) bool { return v.Hook == nil }); len(hooked) > 0 {
 		verdicts = hooked
 	} else if t.all && !t.named(obs.PolicyName) {
 		t.skip(l, "no hook of any policy matches")
@@ -192,7 +192,7 @@ func (t *tester) check(l loaded) error {
 }
 
 func (t *tester) named(name string) bool {
-	return slices.ContainsFunc(t.policies, func(p *tracingpolicy.Policy) bool { return p.Name == name })
+	return slices.ContainsFunc(t.policies, func(p *tetragon.Policy) bool { return p.Name == name })
 }
 
 func (t *tester) skip(l loaded, why string) {
@@ -203,7 +203,7 @@ func (t *tester) skip(l loaded, why string) {
 	}
 }
 
-func explainLines(v *tracingpolicy.Verdict) []string {
+func explainLines(v *tetragon.Verdict) []string {
 	var sb strings.Builder
 
 	_ = v.Explain(&sb)
@@ -213,7 +213,7 @@ func explainLines(v *tracingpolicy.Verdict) []string {
 
 // differences lists where the verdict departs from the expectation of the
 // event, as "name: want X, got Y".
-func differences(l loaded, v *tracingpolicy.Verdict) []string {
+func differences(l loaded, v *tetragon.Verdict) []string {
 	if l.fixture {
 		return fixtureDifferences(l.ev.Observed, v)
 	}
@@ -221,7 +221,7 @@ func differences(l loaded, v *tracingpolicy.Verdict) []string {
 	return exportDifferences(l.ev.Observed, v)
 }
 
-func fixtureDifferences(o *tracingpolicy.Observed, v *tracingpolicy.Verdict) []string {
+func fixtureDifferences(o *tetragon.Observed, v *tetragon.Verdict) []string {
 	var d []string
 
 	if o.PolicyName != "" && o.PolicyName != v.Policy {
@@ -260,13 +260,13 @@ func fixtureDifferences(o *tracingpolicy.Observed, v *tracingpolicy.Verdict) []s
 	return d
 }
 
-func exportDifferences(o *tracingpolicy.Observed, v *tracingpolicy.Verdict) []string {
+func exportDifferences(o *tetragon.Observed, v *tetragon.Verdict) []string {
 	var d []string
 
-	if want, ok := tracingpolicy.ExportAction(o.Action); ok {
+	if want, ok := tetragon.ExportAction(o.Action); ok {
 		got := v.Action
 		if got == "" && v.Posted {
-			got = tracingpolicy.ActionPost
+			got = tetragon.ActionPost
 		}
 
 		if want != got {
@@ -289,7 +289,7 @@ func selectorName(i int) string {
 	return fmt.Sprint(i)
 }
 
-func nameOrNone(a tracingpolicy.ActionName) string {
+func nameOrNone(a tetragon.ActionName) string {
 	if a == "" {
 		return "none"
 	}
@@ -299,12 +299,12 @@ func nameOrNone(a tracingpolicy.ActionName) string {
 
 // withoutPost drops Post: a posted event runs it whether or not the policy
 // lists it, and the posted check covers it.
-func withoutPost(as []tracingpolicy.ActionName) []tracingpolicy.ActionName {
-	return slices.DeleteFunc(slices.Clone(as), func(a tracingpolicy.ActionName) bool { return a == tracingpolicy.ActionPost })
+func withoutPost(as []tetragon.ActionName) []tetragon.ActionName {
+	return slices.DeleteFunc(slices.Clone(as), func(a tetragon.ActionName) bool { return a == tetragon.ActionPost })
 }
 
-func actionNames(as []tracingpolicy.Action) []tracingpolicy.ActionName {
-	var out []tracingpolicy.ActionName
+func actionNames(as []tetragon.Action) []tetragon.ActionName {
+	var out []tetragon.ActionName
 
 	for _, a := range as {
 		out = append(out, a.Name)

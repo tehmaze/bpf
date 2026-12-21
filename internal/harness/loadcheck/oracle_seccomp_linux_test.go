@@ -13,9 +13,9 @@ import (
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/cbpf"
-	"github.com/tehmaze/bpf/features"
 	"github.com/tehmaze/bpf/internal/harness/loadcheck"
 	"github.com/tehmaze/bpf/seccomp"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // loadSeccomp loads prog and turns the answer into a record.
@@ -82,7 +82,7 @@ func TestOracleSeccompPolicies(t *testing.T) {
 			rec.Expected = loadcheck.VerdictPresent
 			rec.Detail += " (" + strconv.Itoa(len(prog)) + " instructions; newest action needs " + maxSince(p).String() + ")"
 			if record(t, rec) {
-				t.Errorf("%s: %d instructions rejected by kernel %v: %v", name, len(prog), kernel(), res.Errno)
+				t.Errorf("%s: %d instructions rejected by kernel %v: %v", name, len(prog), runningKernel(), res.Errno)
 			}
 		})
 	}
@@ -114,7 +114,7 @@ func TestOracleSeccompFixtures(t *testing.T) {
 			rec, res := loadSeccompRecord(t, "seccomp-fixture", "seccomp-fixture:"+name, prog, 0)
 			rec.Expected = loadcheck.VerdictPresent
 			if record(t, rec) {
-				t.Errorf("%s: rejected by kernel %v: %v", name, kernel(), res.Errno)
+				t.Errorf("%s: rejected by kernel %v: %v", name, runningKernel(), res.Errno)
 			}
 		})
 	}
@@ -129,7 +129,7 @@ func TestOracleSeccompFixtures(t *testing.T) {
 // as it is what the kernel really does.
 func TestOracleSeccompActions(t *testing.T) {
 	needSeccomp(t)
-	k := kernel()
+	k := runningKernel()
 	probed := seccompResults(t)
 	avail, listed := loadcheck.SeccompActions()
 	t.Logf("kernel %v lists %v (file present: %v)", k, avail, listed)
@@ -147,9 +147,9 @@ func TestOracleSeccompActions(t *testing.T) {
 			rec := loadcheck.Record{Suite: "seccomp-action", Feature: "seccomp-action:" + a.name, Since: since.String(), Expected: expectation(since, k)}
 			pr := probed["seccompAction:"+a.name]
 			switch pr.State {
-			case features.Present:
+			case kernel.Present:
 				rec.Verdict = loadcheck.VerdictPresent
-			case features.Absent:
+			case kernel.Absent:
 				rec.Verdict = loadcheck.VerdictAbsent
 			default:
 				rec.Verdict = loadcheck.VerdictInconclusive
@@ -194,7 +194,7 @@ var seccompFlags = []struct {
 
 func TestOracleSeccompFlags(t *testing.T) {
 	needSeccomp(t)
-	k := kernel()
+	k := runningKernel()
 	probed := seccompResults(t)
 	for _, f := range seccompFlags {
 		t.Run(f.name, func(t *testing.T) {
@@ -202,12 +202,12 @@ func TestOracleSeccompFlags(t *testing.T) {
 			rec := loadcheck.Record{
 				Suite: "seccomp-flag", Feature: "seccomp-flag:" + f.name,
 				Since: f.since.String(), Expected: expectation(f.since, k),
-				Loaded: pr.State == features.Present, Errno: int(pr.Errno), Detail: pr.Detail,
+				Loaded: pr.State == kernel.Present, Errno: int(pr.Errno), Detail: pr.Detail,
 			}
 			switch pr.State {
-			case features.Present:
+			case kernel.Present:
 				rec.Verdict = loadcheck.VerdictPresent
-			case features.Absent:
+			case kernel.Absent:
 				rec.Verdict = loadcheck.VerdictAbsent
 			default:
 				rec.Verdict = loadcheck.VerdictInconclusive

@@ -3,7 +3,7 @@ package loadcheck
 import (
 	"encoding/binary"
 
-	"github.com/tehmaze/bpf/features"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // btfBlob builds the minimal BTF blobs that the BTF kind probes load: a
@@ -32,7 +32,7 @@ func (b *btfBlob) name(s string) uint32 {
 
 // add appends a type: struct btf_type (name, info, size or type) and the
 // words that follow it. It returns the id of the type.
-func (b *btfBlob) add(name string, kind features.BTFKind, flag bool, vlen, sizeOrType uint32, extra ...uint32) uint32 {
+func (b *btfBlob) add(name string, kind kernel.BTFKind, flag bool, vlen, sizeOrType uint32, extra ...uint32) uint32 {
 	info := uint32(kind)<<24 | vlen
 	if flag {
 		info |= 1 << 31
@@ -64,7 +64,7 @@ func btfBase() *btfBlob {
 	b := newBTFBlob()
 	// BTF_INT_SIGNED is bit 0 of the encoding, which sits in the top byte;
 	// 32 bits.
-	b.add("int", features.BTFInt, false, 0, 4, 1<<24|32)
+	b.add("int", kernel.BTFInt, false, 0, 4, 1<<24|32)
 	return b
 }
 
@@ -72,48 +72,48 @@ func btfBase() *btfBlob {
 // false for a kind that no blob can have (BTF_KIND_UNKN). It is the approach
 // of libbpf's feature probes: an integer, and the type under test built on
 // it.
-func btfKindBlob(k features.BTFKind) ([]byte, bool) {
+func btfKindBlob(k kernel.BTFKind) ([]byte, bool) {
 	b := btfBase()
 	switch k {
-	case features.BTFInt:
-	case features.BTFPtr:
-		b.add("", features.BTFPtr, false, 0, 1)
-	case features.BTFArray:
+	case kernel.BTFInt:
+	case kernel.BTFPtr:
+		b.add("", kernel.BTFPtr, false, 0, 1)
+	case kernel.BTFArray:
 		// struct btf_array: type, index_type, nelems.
-		b.add("", features.BTFArray, false, 0, 0, 1, 1, 2)
-	case features.BTFStruct, features.BTFUnion:
+		b.add("", kernel.BTFArray, false, 0, 0, 1, 1, 2)
+	case kernel.BTFStruct, kernel.BTFUnion:
 		// One member: name, type, bit offset.
 		b.add("s", k, false, 1, 4, b.name("a"), 1, 0)
-	case features.BTFEnum:
-		b.add("e", features.BTFEnum, false, 1, 4, b.name("A"), 0)
-	case features.BTFFwd:
-		b.add("fwd", features.BTFFwd, false, 0, 0)
-	case features.BTFTypedef:
-		b.add("t", features.BTFTypedef, false, 0, 1)
-	case features.BTFVolatile, features.BTFConst, features.BTFRestrict:
+	case kernel.BTFEnum:
+		b.add("e", kernel.BTFEnum, false, 1, 4, b.name("A"), 0)
+	case kernel.BTFFwd:
+		b.add("fwd", kernel.BTFFwd, false, 0, 0)
+	case kernel.BTFTypedef:
+		b.add("t", kernel.BTFTypedef, false, 0, 1)
+	case kernel.BTFVolatile, kernel.BTFConst, kernel.BTFRestrict:
 		b.add("", k, false, 0, 1)
-	case features.BTFFunc:
-		proto := b.add("", features.BTFFuncProto, false, 0, 0) // void f(void)
-		b.add("f", features.BTFFunc, false, 0, proto)          // vlen is the linkage: static
-	case features.BTFFuncProto:
-		b.add("", features.BTFFuncProto, false, 0, 0)
-	case features.BTFVar:
-		b.add("v", features.BTFVar, false, 0, 1, 0) // linkage: static
-	case features.BTFDatasec:
-		v := b.add("v", features.BTFVar, false, 0, 1, 0)
+	case kernel.BTFFunc:
+		proto := b.add("", kernel.BTFFuncProto, false, 0, 0) // void f(void)
+		b.add("f", kernel.BTFFunc, false, 0, proto)          // vlen is the linkage: static
+	case kernel.BTFFuncProto:
+		b.add("", kernel.BTFFuncProto, false, 0, 0)
+	case kernel.BTFVar:
+		b.add("v", kernel.BTFVar, false, 0, 1, 0) // linkage: static
+	case kernel.BTFDatasec:
+		v := b.add("v", kernel.BTFVar, false, 0, 1, 0)
 		// struct btf_var_secinfo: type, offset, size.
-		b.add(".data", features.BTFDatasec, false, 1, 4, v, 0, 4)
-	case features.BTFFloat:
-		b.add("float", features.BTFFloat, false, 0, 4)
-	case features.BTFDeclTag:
-		v := b.add("v", features.BTFVar, false, 0, 1, 0)
-		b.add("tag", features.BTFDeclTag, false, 0, v, ^uint32(0)) // component_idx -1: the variable itself
-	case features.BTFTypeTag:
-		tag := b.add("tag", features.BTFTypeTag, false, 0, 1)
-		b.add("", features.BTFPtr, false, 0, tag)
-	case features.BTFEnum64:
+		b.add(".data", kernel.BTFDatasec, false, 1, 4, v, 0, 4)
+	case kernel.BTFFloat:
+		b.add("float", kernel.BTFFloat, false, 0, 4)
+	case kernel.BTFDeclTag:
+		v := b.add("v", kernel.BTFVar, false, 0, 1, 0)
+		b.add("tag", kernel.BTFDeclTag, false, 0, v, ^uint32(0)) // component_idx -1: the variable itself
+	case kernel.BTFTypeTag:
+		tag := b.add("tag", kernel.BTFTypeTag, false, 0, 1)
+		b.add("", kernel.BTFPtr, false, 0, tag)
+	case kernel.BTFEnum64:
 		// struct btf_enum64: name, val_lo32, val_hi32.
-		b.add("e", features.BTFEnum64, false, 1, 8, b.name("A"), 0, 1)
+		b.add("e", kernel.BTFEnum64, false, 1, 8, b.name("A"), 0, 1)
 	default:
 		return nil, false
 	}

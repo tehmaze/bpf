@@ -8,7 +8,7 @@ import (
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
-	"github.com/tehmaze/bpf/features"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // fakeVerifier records what New passed it and returns err.
@@ -32,7 +32,7 @@ func TestWithVerifier(t *testing.T) {
 	t.Run("accept", func(t *testing.T) {
 		v := &fakeVerifier{}
 		m := maps.NewArray(4, 1)
-		fs := features.Mainline(bpf.KernelVersion{Major: 6, Minor: 1})
+		fs := kernel.Mainline(bpf.KernelVersion{Major: 6, Minor: 1})
 		vm, err := New(ok, WithVerifier(v), WithProgramType(progs.TypeXDP), WithFeatures(fs), WithMaps(m))
 		if err != nil {
 			t.Fatal(err)

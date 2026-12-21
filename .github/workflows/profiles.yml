@@ -216,8 +216,8 @@ jobs:
       - name: Keep the profiles of main for the diff
         run: |
           mkdir -p build/old
-          cp -r features/profiles build/old/profiles
-          cp -r features/testdata/crosscheck build/old/crosscheck
+          cp -r support/kernel/profiles build/old/profiles
+          cp -r support/kernel/testdata/crosscheck build/old/crosscheck
       - uses: actions/download-artifact@v8.0.2
         with:
           name: manifest
@@ -231,10 +231,10 @@ jobs:
         run: |
           cp build/manifest/internal/harness/distro/kernels.txt internal/harness/distro/kernels.txt
           if ls build/new/profiles/*.json > /dev/null 2>&1; then
-            cp build/new/profiles/*.json features/profiles/
+            cp build/new/profiles/*.json support/kernel/profiles/
           fi
           if ls build/new/crosscheck/*.json > /dev/null 2>&1; then
-            cp build/new/crosscheck/*.json features/testdata/crosscheck/
+            cp build/new/crosscheck/*.json support/kernel/testdata/crosscheck/
           fi
       # The aliases follow the manifest: a new newest RHEL minor release takes
       # "rhel-9" from the previous one, whose file was not probed again. An
@@ -264,9 +264,9 @@ jobs:
           cp internal/harness/distro/kernels.txt build/refresh/kernels.txt
           mkdir -p build/refresh/features/profiles build/refresh/features/testdata/crosscheck build/refresh/docs build/refresh/internal/harness/distro
           cp internal/harness/distro/kernels.txt build/refresh/internal/harness/distro/
-          cp features/profiles/*.json build/refresh/features/profiles/
-          cp features/testdata/crosscheck/*.json build/refresh/features/testdata/crosscheck/
-          cp features/testdata/backports.txt features/testdata/profile_exceptions.txt build/refresh/features/testdata/
+          cp support/kernel/profiles/*.json build/refresh/features/profiles/
+          cp support/kernel/testdata/crosscheck/*.json build/refresh/features/testdata/crosscheck/
+          cp support/kernel/testdata/backports.txt support/kernel/testdata/profile_exceptions.txt build/refresh/features/testdata/
           cp docs/profiles.md build/refresh/docs/
           cp build/manifest/build/refresh.log build/refresh/refresh.log
       - uses: actions/upload-artifact@v7.0.2
@@ -345,7 +345,7 @@ jobs:
           git config user.name "${APP_SLUG}[bot]"
           git config user.email "${APP_SLUG}[bot]@users.noreply.github.com"
           git switch -C chore/profiles-refresh
-          git add -A -- internal/harness/distro/kernels.txt features/profiles features/testdata/crosscheck features/testdata/backports.txt features/testdata/profile_exceptions.txt docs/profiles.md
+          git add -A -- internal/harness/distro/kernels.txt support/kernel/profiles support/kernel/testdata/crosscheck support/kernel/testdata/backports.txt support/kernel/testdata/profile_exceptions.txt docs/profiles.md
           git commit -q -m "chore(features): refresh distro profiles" -m "Profiles: ${PROFILES:-none}"
           # The branch is rebuilt from main on every run, so it is forced.
           git push --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" chore/profiles-refresh

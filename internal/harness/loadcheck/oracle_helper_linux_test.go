@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/tehmaze/bpf/ebpf"
-	"github.com/tehmaze/bpf/features"
 	"github.com/tehmaze/bpf/internal/harness/loadcheck"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // probeHelper finds out whether the kernel has the helper with the given ID
@@ -24,9 +24,9 @@ func probeHelper(t testing.TB, id int32) helperProbe {
 		t.Skipf("harness: %v", err)
 	}
 	switch out.State {
-	case features.Present:
+	case kernel.Present:
 		return helperProbe{verdict: loadcheck.VerdictPresent, detail: out.Why}
-	case features.Absent:
+	case kernel.Absent:
 		return helperProbe{verdict: loadcheck.VerdictAbsent, detail: out.Why}
 	}
 	return helperProbe{verdict: loadcheck.VerdictInconclusive, detail: out.Why}
@@ -46,7 +46,7 @@ var reAbsent = regexp.MustCompile(`invalid func`)
 // kernel is at least as new as the table says.
 func TestOracleHelpers(t *testing.T) {
 	needEBPF(t)
-	k := kernel()
+	k := runningKernel()
 	var counts = map[string]int{}
 	for id := int32(1); id < 1000; id++ {
 		name, ok := ebpf.HelperName(id)

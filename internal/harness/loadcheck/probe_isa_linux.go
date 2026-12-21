@@ -6,7 +6,7 @@ import (
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
-	"github.com/tehmaze/bpf/features"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // isaCheck is one instruction set feature, as a program that uses it and a
@@ -15,7 +15,7 @@ import (
 // rejection only counts when the control loads.
 type isaCheck struct {
 	name    string
-	feature features.ISA
+	feature kernel.ISA
 
 	// legacy marks the checks of the Phase 8c oracle, the ones that the
 	// library's verifier predicts a release for.
@@ -52,7 +52,7 @@ func probeRet0() []ebpf.Instruction {
 }
 
 // isaChecks returns the instruction set checks, in the order of
-// [features.ISA].
+// [kernel.ISA].
 func isaChecks() []isaCheck {
 	r0, r1, r2, r3, r4, r10 := ebpf.R0, ebpf.R1, ebpf.R2, ebpf.R3, ebpf.R4, ebpf.R10
 	// A stack slot, initialised, and a source register for the atomics.
@@ -61,7 +61,7 @@ func isaChecks() []isaCheck {
 			ebpf.StDW(r10, -8, 0), ebpf.Mov64Imm(r0, 0), ebpf.Mov64Imm(r2, 1), op, ebpf.Mov64Imm(r0, 0), ebpf.Exit(),
 		}
 	}
-	atomic := func(name string, f features.ISA, op ebpf.Instruction, plain ebpf.Instruction) isaCheck {
+	atomic := func(name string, f kernel.ISA, op ebpf.Instruction, plain ebpf.Instruction) isaCheck {
 		return isaCheck{name: name, feature: f, legacy: true, prog: atomicProg(op), control: atomicProg(plain)}
 	}
 	stxw, stxdw := ebpf.StxW(r10, r2, -8), ebpf.StxDW(r10, r2, -8)
@@ -88,24 +88,24 @@ func isaChecks() []isaCheck {
 	loopBTF, loopInfo := funcs(8)
 	return []isaCheck{
 		{
-			name: "jmp32", feature: features.ISAJmp32, legacy: true,
+			name: "jmp32", feature: kernel.ISAJmp32, legacy: true,
 			prog:    []ebpf.Instruction{ebpf.Mov64Imm(r0, 0), ebpf.Jeq32Imm(r0, 0, 0), ebpf.Exit()},
 			control: []ebpf.Instruction{ebpf.Mov64Imm(r0, 0), ebpf.JeqImm(r0, 0, 0), ebpf.Exit()},
 		},
 		{
-			name: "call_local", feature: features.ISACallLocal, legacy: true,
+			name: "call_local", feature: kernel.ISACallLocal, legacy: true,
 			prog:    []ebpf.Instruction{ebpf.Mov64Imm(r0, 0), ebpf.CallRel(1), ebpf.Exit(), ebpf.Mov64Imm(r0, 0), ebpf.Exit()},
 			control: probeRet0(),
 			blocked: jit,
 		},
 		{
-			name: "ldimm64_map_value", feature: features.ISALdImm64MapValue, legacy: true,
+			name: "ldimm64_map_value", feature: kernel.ISALdImm64MapValue, legacy: true,
 			prog:    []ebpf.Instruction{ebpf.LdMapValue(r1, 0, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit()},
 			control: []ebpf.Instruction{ebpf.LdMapFD(r1, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit()},
 			maps:    []MapSpec{{Type: maps.TypeArray, KeySize: 4, ValueSize: 8, MaxEntries: 1}},
 		},
 		{
-			name: "call_kfunc", feature: features.ISACallKfunc, legacy: true,
+			name: "call_kfunc", feature: kernel.ISACallKfunc, legacy: true,
 			prog: []ebpf.Instruction{
 				ebpf.Mov64Imm(r0, 0), {Op: ebpf.OpCall, Src: ebpf.CallKfunc, Imm: 1}, ebpf.Mov64Imm(r0, 0), ebpf.Exit(),
 			},
@@ -114,13 +114,13 @@ func isaChecks() []isaCheck {
 			// BTF or the function, one without them about the helper.
 			present: `(?i)btf|kernel function|kfunc|kernel func`,
 		},
-		atomic("atomic_add32", features.ISAAtomicAdd32, ebpf.AtomicAdd32(r10, r2, -8), stxw),
-		atomic("atomic_logic", features.ISAAtomicLogic, ebpf.AtomicOr64(r10, r2, -8), stxdw),
-		atomic("atomic_fetch", features.ISAAtomicFetch, ebpf.AtomicFetchAdd64(r10, r2, -8), stxdw),
-		atomic("atomic_xchg", features.ISAAtomicXchg, ebpf.AtomicXchg64(r10, r2, -8), stxdw),
-		atomic("atomic_cmpxchg", features.ISAAtomicCmpxchg, ebpf.AtomicCmpXchg64(r10, r2, -8), stxdw),
+		atomic("atomic_add32", kernel.ISAAtomicAdd32, ebpf.AtomicAdd32(r10, r2, -8), stxw),
+		atomic("atomic_logic", kernel.ISAAtomicLogic, ebpf.AtomicOr64(r10, r2, -8), stxdw),
+		atomic("atomic_fetch", kernel.ISAAtomicFetch, ebpf.AtomicFetchAdd64(r10, r2, -8), stxdw),
+		atomic("atomic_xchg", kernel.ISAAtomicXchg, ebpf.AtomicXchg64(r10, r2, -8), stxdw),
+		atomic("atomic_cmpxchg", kernel.ISAAtomicCmpxchg, ebpf.AtomicCmpXchg64(r10, r2, -8), stxdw),
 		{
-			name: "memsx", feature: features.ISAMemsx, legacy: true,
+			name: "memsx", feature: kernel.ISAMemsx, legacy: true,
 			prog: []ebpf.Instruction{
 				ebpf.StDW(r10, -8, 0), ebpf.LdxsB(r2, r10, -8), ebpf.Mov64Imm(r0, 0), ebpf.Exit(),
 			},
@@ -129,22 +129,22 @@ func isaChecks() []isaCheck {
 			},
 		},
 		{
-			name: "sdiv", feature: features.ISASdiv, legacy: true,
+			name: "sdiv", feature: kernel.ISASdiv, legacy: true,
 			prog:    []ebpf.Instruction{ebpf.Mov64Imm(r0, 6), ebpf.SDiv64Imm(r0, 2), ebpf.Exit()},
 			control: []ebpf.Instruction{ebpf.Mov64Imm(r0, 6), ebpf.Div64Imm(r0, 2), ebpf.Exit()},
 		},
 		{
-			name: "movsx", feature: features.ISAMovsx, legacy: true,
+			name: "movsx", feature: kernel.ISAMovsx, legacy: true,
 			prog:    []ebpf.Instruction{ebpf.Mov64Imm(r2, 5), ebpf.MovSX64(r0, r2, 8), ebpf.Exit()},
 			control: []ebpf.Instruction{ebpf.Mov64Imm(r2, 5), ebpf.Mov64Reg(r0, r2), ebpf.Exit()},
 		},
 		{
-			name: "bswap", feature: features.ISABswap, legacy: true,
+			name: "bswap", feature: kernel.ISABswap, legacy: true,
 			prog:    []ebpf.Instruction{ebpf.Mov64Imm(r0, 0), ebpf.Bswap(r0, 64), ebpf.Exit()},
 			control: []ebpf.Instruction{ebpf.Mov64Imm(r0, 0), ebpf.Be(r0, 64), ebpf.Exit()},
 		},
 		{
-			name: "gotol", feature: features.ISAGotol, legacy: true,
+			name: "gotol", feature: kernel.ISAGotol, legacy: true,
 			// A "gotol +0" would verify as a no-op even where the jump
 			// is not understood; this program only verifies if the
 			// jump skips a read of the uninitialised r9. The jeq is
@@ -161,7 +161,7 @@ func isaChecks() []isaCheck {
 			// The address of a function in a register: the function is the
 			// two instructions after the exit, which only the load makes
 			// reachable. The offset counts from the second slot of the load.
-			name: "ldimm64_func", feature: features.ISALdImm64Func,
+			name: "ldimm64_func", feature: kernel.ISALdImm64Func,
 			prog: []ebpf.Instruction{
 				ebpf.LdFunc(r1, 3), ebpf.Mov64Imm(r0, 0), ebpf.Exit(),
 				ebpf.Mov64Imm(r0, 0), ebpf.Exit(),
@@ -171,13 +171,13 @@ func isaChecks() []isaCheck {
 			blocked: jit,
 		},
 		{
-			name: "may_goto", feature: features.ISAMayGoto,
+			name: "may_goto", feature: kernel.ISAMayGoto,
 			prog:    []ebpf.Instruction{ebpf.Mov64Imm(r0, 0), ebpf.MayGoto(1), ebpf.Mov64Imm(r0, 0), ebpf.Exit()},
 			control: []ebpf.Instruction{ebpf.Mov64Imm(r0, 0), ebpf.JA(0), ebpf.Mov64Imm(r0, 0), ebpf.Exit()},
 			blocked: jit,
 		},
 		{
-			name: "load_acquire", feature: features.ISALoadAcquire,
+			name: "load_acquire", feature: kernel.ISALoadAcquire,
 			prog: []ebpf.Instruction{
 				ebpf.StDW(r10, -8, 0), ebpf.AtomicLoadAcq64(r0, r10, -8), ebpf.Mov64Imm(r0, 0), ebpf.Exit(),
 			},
@@ -186,13 +186,13 @@ func isaChecks() []isaCheck {
 			},
 		},
 		{
-			name: "store_release", feature: features.ISAStoreRelease,
+			name: "store_release", feature: kernel.ISAStoreRelease,
 			prog:    atomicProg(ebpf.AtomicStoreRel64(r10, r2, -8)),
 			control: atomicProg(stxdw),
 		},
 		{
 			// The cast is only valid in a program that uses an arena.
-			name: "addr_space_cast", feature: features.ISAAddrSpaceCast, mapGated: true,
+			name: "addr_space_cast", feature: kernel.ISAAddrSpaceCast, mapGated: true,
 			prog: []ebpf.Instruction{
 				ebpf.LdMapFD(r1, 0), ebpf.Mov64Imm(r2, 1), ebpf.AddrSpaceCast(r3, r2, 0, 1), ebpf.Mov64Imm(r0, 0), ebpf.Exit(),
 			},
@@ -204,7 +204,7 @@ func isaChecks() []isaCheck {
 		{
 			// The jump table is two returns: gotox takes the second entry,
 			// the control just loads it.
-			name: "gotox", feature: features.ISAGotox, mapGated: true,
+			name: "gotox", feature: kernel.ISAGotox, mapGated: true,
 			prog: []ebpf.Instruction{
 				ebpf.LdMapValue(r0, 0, 8), ebpf.LdxDW(r0, r0, 0), ebpf.Gotox(r0),
 				ebpf.Mov64Imm(r0, 0), ebpf.Exit(), ebpf.Mov64Imm(r0, 1), ebpf.Exit(),
@@ -218,7 +218,7 @@ func isaChecks() []isaCheck {
 		{
 			// A loop that counts down: kernels before 5.3 refuse back
 			// edges.
-			name: "bounded_loops", feature: features.ISABoundedLoops,
+			name: "bounded_loops", feature: kernel.ISABoundedLoops,
 			prog:    []ebpf.Instruction{ebpf.Mov64Imm(r0, 3), ebpf.Sub64Imm(r0, 1), ebpf.JsgtImm(r0, 0, -2), ebpf.Exit()},
 			control: []ebpf.Instruction{ebpf.Mov64Imm(r0, 3), ebpf.Sub64Imm(r0, 1), ebpf.JsgtImm(r0, 0, 0), ebpf.Exit()},
 		},
@@ -226,7 +226,7 @@ func isaChecks() []isaCheck {
 			// bpf_loop(1, callback, 0, 0): the callback is verified as a
 			// function of its own. The control has no call, so a kernel
 			// without bpf_loop or callbacks is Absent.
-			name: "callbacks", feature: features.ISACallbacks,
+			name: "callbacks", feature: kernel.ISACallbacks,
 			prog: []ebpf.Instruction{
 				ebpf.Mov64Imm(r1, 1), ebpf.LdFunc(r2, 6), ebpf.Mov64Imm(r3, 0), ebpf.Mov64Imm(r4, 0),
 				ebpf.CallImm(bpfLoopID), ebpf.Mov64Imm(r0, 0), ebpf.Exit(),
@@ -249,10 +249,10 @@ const isaProgType = progs.TypeSocketFilter
 // program with subprograms needs where the verifier wants func_info.
 func btfFuncs(names ...string) ([]byte, []uint32) {
 	b := btfBase()
-	proto := b.add("", features.BTFFuncProto, false, 0, 1)
+	proto := b.add("", kernel.BTFFuncProto, false, 0, 1)
 	ids := make([]uint32, len(names))
 	for i, n := range names {
-		ids[i] = b.add(n, features.BTFFunc, false, 0, proto)
+		ids[i] = b.add(n, kernel.BTFFunc, false, 0, proto)
 	}
 	return b.bytes(), ids
 }

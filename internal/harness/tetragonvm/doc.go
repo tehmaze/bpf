@@ -55,6 +55,6 @@
 // tarball; it runs natively under HVF on an arm64 Mac and under KVM on an
 // arm64 Linux host. amd64 stays the reference. The arm64 recordings add to
 // it: the smoke run is in internal/tetragon/testdata/smoke/recorded-arm64, and the oracle cases
-// in tracingpolicy/testdata/oracle-arm64. TETRAGONVM_ARCH=arm64 selects the
+// in support/tetragon/testdata/oracle-arm64. TETRAGONVM_ARCH=arm64 selects the
 // arm64 guest for the VM test.
 package tetragonvm

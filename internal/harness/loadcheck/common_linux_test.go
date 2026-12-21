@@ -37,7 +37,7 @@ func needSeccomp(t testing.TB) {
 	}
 }
 
-func kernel() bpf.KernelVersion {
+func runningKernel() bpf.KernelVersion {
 	k, _ := loadcheck.RunningKernel()
 	return k
 }

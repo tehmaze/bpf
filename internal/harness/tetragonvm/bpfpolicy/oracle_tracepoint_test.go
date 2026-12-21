@@ -14,7 +14,7 @@ import (
 	"github.com/tehmaze/bpf/internal/harness/kernelbtf"
 	"github.com/tehmaze/bpf/internal/tetragonobj"
 	"github.com/tehmaze/bpf/seccomp"
-	"github.com/tehmaze/bpf/tracingpolicy"
+	"github.com/tehmaze/bpf/support/tetragon"
 )
 
 // The generic tracepoint object for kernels from 6.1, and the formats of the
@@ -60,8 +60,8 @@ type tpCall struct {
 
 	// hook is the index of the hook the call fires.
 	hook   int
-	proc   tracingpolicy.Process
-	parent *tracingpolicy.Process
+	proc   tetragon.Process
+	parent *tetragon.Process
 
 	// rec holds the fields of the record by name.
 	rec map[string]uint64
@@ -73,15 +73,15 @@ type tpCall struct {
 // tpSetup is a policy of tracepoint hooks loaded into one machine per hook,
 // next to the evaluator of the policy.
 type tpSetup struct {
-	pol      *tracingpolicy.Policy
-	hooks    []*tracingpolicy.Hook
+	pol      *tetragon.Policy
+	hooks    []*tetragon.Hook
 	formats  []*ctx.Format
 	encoded  []*Hook
 	machines []*Machine
-	ev       *tracingpolicy.Evaluator
+	ev       *tetragon.Evaluator
 }
 
-func newTPSetup(t *testing.T, pol *tracingpolicy.Policy) *tpSetup {
+func newTPSetup(t *testing.T, pol *tetragon.Policy) *tpSetup {
 	t.Helper()
 	s := &tpSetup{pol: pol, hooks: pol.Hooks()}
 	for i, h := range s.hooks {
@@ -97,7 +97,7 @@ func newTPSetup(t *testing.T, pol *tracingpolicy.Policy) *tpSetup {
 		}
 		s.formats, s.encoded, s.machines = append(s.formats, f), append(s.encoded, enc), append(s.machines, m)
 	}
-	ev, err := tracingpolicy.NewEvaluatorOptions(pol, tracingpolicy.EvalOptions{})
+	ev, err := tetragon.NewEvaluatorOptions(pol, tetragon.EvalOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,8 +109,8 @@ func newTPSetup(t *testing.T, pol *tracingpolicy.Policy) *tpSetup {
 // it.
 func (s *tpSetup) compare(i int, c tpCall) (want, got result, err error) {
 	h, f, enc := s.hooks[i], s.formats[i], s.encoded[i]
-	e := &tracingpolicy.Event{
-		Kind:      tracingpolicy.EventTracepoint,
+	e := &tetragon.Event{
+		Kind:      tetragon.EventTracepoint,
 		Subsystem: h.Subsystem,
 		Event:     h.Event,
 		Process:   c.proc,
@@ -128,7 +128,7 @@ func (s *tpSetup) compare(i int, c tpCall) (want, got result, err error) {
 		return want, got, err
 	}
 	for _, v := range vs {
-		if v.Hook != nil && v.Hook.Kind == tracingpolicy.HookTracepoint && v.Hook.Index == h.Index {
+		if v.Hook != nil && v.Hook.Kind == tetragon.HookTracepoint && v.Hook.Index == h.Index {
 			want = verdictOf(v)
 		}
 	}
@@ -159,25 +159,25 @@ func fieldValue(f ctx.FormatField, c tpCall) uint64 {
 // tpValue is the argument of type ty that field f of the record of c holds,
 // as the export of an event shows it: a syscall64 argument names its ABI, and
 // the identifier has no bit for the 32-bit ABIs.
-func tpValue(ty int32, f ctx.FormatField, c tpCall) (tracingpolicy.Value, error) {
+func tpValue(ty int32, f ctx.FormatField, c tpCall) (tetragon.Value, error) {
 	raw := fieldValue(f, c)
 	switch ty {
 	case typeInt, typeS32:
-		return tracingpolicy.Value{Kind: tracingpolicy.ValueInt, Type: "int", Int: int64(int32(raw))}, nil //nolint:gosec // 32 bits.
+		return tetragon.Value{Kind: tetragon.ValueInt, Type: "int", Int: int64(int32(raw))}, nil //nolint:gosec // 32 bits.
 	case typeU32:
-		return tracingpolicy.Value{Kind: tracingpolicy.ValueUint, Type: "uint", Uint: uint64(uint32(raw))}, nil //nolint:gosec // 32 bits.
+		return tetragon.Value{Kind: tetragon.ValueUint, Type: "uint", Uint: uint64(uint32(raw))}, nil //nolint:gosec // 32 bits.
 	case typeS64:
-		return tracingpolicy.Value{Kind: tracingpolicy.ValueInt, Type: "long", Int: int64(raw)}, nil //nolint:gosec // register image.
+		return tetragon.Value{Kind: tetragon.ValueInt, Type: "long", Int: int64(raw)}, nil //nolint:gosec // register image.
 	case typeU64:
-		return tracingpolicy.Value{Kind: tracingpolicy.ValueUint, Type: "size", Uint: raw}, nil
+		return tetragon.Value{Kind: tetragon.ValueUint, Type: "size", Uint: raw}, nil
 	case typeSyscall:
 		abi := "x64"
 		if c.compat {
 			abi = "i386"
 		}
-		return tracingpolicy.Value{Kind: tracingpolicy.ValueUint, Type: "syscall_id", Uint: raw, Str: abi}, nil
+		return tetragon.Value{Kind: tetragon.ValueUint, Type: "syscall_id", Uint: raw, Str: abi}, nil
 	}
-	return tracingpolicy.Value{}, fmt.Errorf("type %d", ty)
+	return tetragon.Value{}, fmt.Errorf("type %d", ty)
 }
 
 // checkTPArgs compares the arguments in a posted event with the record: each
@@ -218,7 +218,7 @@ func checkTPArgs(enc *Hook, f *ctx.Format, c tpCall, b []byte) error {
 
 // tpNumbers are the numbers of the filters of the hook, and the ones next to
 // them, which a record is tried with.
-func tpNumbers(pol *tracingpolicy.Policy, h *tracingpolicy.Hook) []uint64 {
+func tpNumbers(pol *tetragon.Policy, h *tetragon.Hook) []uint64 {
 	var out []uint64
 	add := func(s string) {
 		if n, err := strconv.ParseInt(s, 0, 64); err == nil {
@@ -257,7 +257,7 @@ func tpNumbers(pol *tracingpolicy.Policy, h *tracingpolicy.Hook) []uint64 {
 // tpVariants are the calls that differ from the base calls in what the
 // filters look at: the processes, the values of the fields the hook reads, and
 // the ABI.
-func tpVariants(pol *tracingpolicy.Policy, h *tracingpolicy.Hook, enc *Hook, f *ctx.Format, base []tpCall) []tpCall {
+func tpVariants(pol *tetragon.Policy, h *tetragon.Hook, enc *Hook, f *ctx.Format, base []tpCall) []tpCall {
 	// The values a field takes: round numbers, the edges of the sizes, and
 	// the numbers of the filters.
 	values := []uint64{0, 1, 2, 3, 5, 10, 64, 100, 1 << 31, 1<<31 - 1, 1 << 32, 1<<32 + 1, 1<<63 - 1, 1 << 63}
@@ -375,7 +375,7 @@ func oracleTracepoint(t *testing.T, dir string) (agree, posted int) {
 	var calls []tpCall
 	// The tracepoint events the agent posted.
 	for _, e := range set.Events {
-		if e.Kind != tracingpolicy.EventTracepoint || e.Observed == nil || e.Observed.PolicyName != pol.Name {
+		if e.Kind != tetragon.EventTracepoint || e.Observed == nil || e.Observed.PolicyName != pol.Name {
 			continue
 		}
 		for i, h := range s.hooks {

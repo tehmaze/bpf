@@ -6,22 +6,22 @@ gained up to 6.x: bpf_loop, timers, dynptrs, the BTF kinds, the bloom filter
 map. Gating on "5.14" would reject programs that load there, and "6.1" would
 accept programs that do not. This module gates on features instead.
 
-A `features.Set` says, for one kernel, whether each feature is present,
+A `kernel.Set` says, for one kernel, whether each feature is present,
 absent or unknown. A profile is a set that was measured, in a virtual machine,
-on the kernel package of a distribution. `features.Profile` returns one by
+on the kernel package of a distribution. `kernel.Profile` returns one by
 name:
 
 ```go
-rhel, err := features.Profile("rhel-9") // the newest RHEL 9 minor release
+rhel, err := kernel.Profile("rhel-9") // the newest RHEL 9 minor release
 if err != nil {
-	return err // wraps features.ErrUnknownProfile, and lists the names there are
+	return err // wraps kernel.ErrUnknownProfile, and lists the names there are
 }
 err = ebpf.Validate(prog, ebpf.WithFeatures(rhel), ebpf.WithProgramType(progs.TypeXDP))
 ```
 
-`features.Mainline(v)` is the same kind of set for a mainline release, computed
+`kernel.Mainline(v)` is the same kind of set for a mainline release, computed
 from the tables of the kernel sources, and `ebpf.WithKernel(v)` is
-`ebpf.WithFeatures(features.Mainline(v))`. `features.Intersect` answers "runs
+`ebpf.WithFeatures(kernel.Mainline(v))`. `kernel.Intersect` answers "runs
 on all of these": a program that passes `Intersect(rhel9, ubuntu2404,
 debian12)` loads on each of them.
 
@@ -54,7 +54,7 @@ distribution kernels are compared with.
 "missing" counts the features that base has and the profile lacks, mostly
 configuration the distribution leaves out (`BPF_LIRC_MODE2`, the BPF LSM in
 the boot list). Only features that both sides know are counted. The full list,
-by feature, is in `features/testdata/backports.txt`.
+by feature, is in `support/kernel/testdata/backports.txt`.
 
 <!-- profiles:begin -->
 
@@ -100,7 +100,7 @@ crun from the package index pinned next to the kernel. The probe loads small
 programs and never attaches anything. It needs a kernel that can be lost, so
 it runs only in the VM (`LOADCHECK_DISPOSABLE_KERNEL=1`).
 
-The files are `features/profiles/<name>.json`, embedded in the package. They
+The files are `support/kernel/profiles/<name>.json`, embedded in the package. They
 have no timestamps, so probing the same kernel again gives the same bytes.
 
 Run in `internal/harness`, the harness command shows and compares them:
@@ -142,13 +142,13 @@ and Pull requests read and write; its ID as the repository variable
 - Every profile parses, matches its manifest line (name and sha256) or its
   pinned mainline kernel, and round-trips byte for byte.
 - Builds of one RHEL minor release by different projects (AlmaLinux and
-  Rocky) have identical sets (`features/testdata/crosscheck`).
+  Rocky) have identical sets (`support/kernel/testdata/crosscheck`).
 - The distributions that do not backport (Debian, Ubuntu, UEK 8) equal the
   mainline set of their base release, apart from the differences listed with
-  a reason in `features/testdata/profile_exceptions.txt`. An entry that no
+  a reason in `support/kernel/testdata/profile_exceptions.txt`. An entry that no
   difference needs fails too; `go test ./profiles -run TestNonBackporting
   -update` in `internal/harness` removes it.
-- `features/testdata/backports.txt` and the table above are what the profiles
+- `support/kernel/testdata/backports.txt` and the table above are what the profiles
   say.
 
 ## Limits

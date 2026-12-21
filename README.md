@@ -15,7 +15,7 @@ implementation disagree, it does what Linux does.
 | [`ebpf`](ebpf) | eBPF: decode, validate, assemble, run, with maps, helpers and tail calls |
 | [`ebpf/object`](ebpf/object) | clang ELF objects: programs, maps, BTF and CO-RE relocations |
 | [`ebpf/verifier`](ebpf/verifier) | a tracking verifier that judges programs as a given kernel release would |
-| [`tracingpolicy`](tracingpolicy) | Tetragon TracingPolicies: parse, evaluate events, explain verdicts, measure coverage |
+| [`support/tetragon`](support/tetragon) | Tetragon TracingPolicies: parse, evaluate events, explain verdicts, measure coverage |
 | [`seccomp`](seccomp) | seccomp filters, and policies that compile to classic BPF and decompile back |
 
 ## Install
@@ -26,7 +26,7 @@ go get github.com/tehmaze/bpf
 
 Go 1.26 or later. The dependencies are `golang.org/x/net` and
 `go.yaml.in/yaml/v3` (packages `seccomp/yamlprofile`, `seccomp/policy` and
-`tracingpolicy`). The cilium/ebpf adapter, `ebpf/ciliumebpf`, is a separate
+`support/tetragon`). The cilium/ebpf adapter, `ebpf/ciliumebpf`, is a separate
 module so that the main module does not depend on cilium/ebpf.
 
 The module is in development: every v0 release can change the API, and
@@ -159,7 +159,7 @@ programs must give the same results as `BPF_PROG_TEST_RUN`. The verdicts of
 clang fixtures for 13 kernels, and CI fails if a program's result gets worse
 than the recorded baseline. The harness is not part of the module.
 
-The `tracingpolicy` evaluator is checked two ways. A real Tetragon agent
+The `support/tetragon` evaluator is checked two ways. A real Tetragon agent
 (v1.8.0 and v1.7.1) runs recorded workloads under qemu, and its exported
 events must match. Tetragon's own BPF programs also run in the eBPF
 interpreter with the maps its sensor would fill, and their verdicts must
@@ -197,7 +197,7 @@ kernel, is in [docs/semantics.md](docs/semantics.md).
   bytecode.
 - Many helpers are still missing: a program that calls one fails when it is
   loaded.
-- `tracingpolicy` evaluates kprobes and tracepoints only. It judges each
+- `support/tetragon` evaluates kprobes and tracepoints only. It judges each
   event on its own, so Post rate limits are not applied.
 - The seccomp compiler does not optimise for size the way libseccomp does:
   Docker's default profile compiles to 653 instructions on x86_64.

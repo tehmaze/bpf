@@ -15,8 +15,8 @@ import (
 	"time"
 
 	"github.com/tehmaze/bpf"
-	"github.com/tehmaze/bpf/features"
 	"github.com/tehmaze/bpf/internal/harness/loadcheck"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // seccompRun is the one run of the seccomp probes of the process: it starts
@@ -51,19 +51,19 @@ func seccompResults(t testing.TB) map[string]loadcheck.ProbeResult {
 func TestProbeSeccompNotify(t *testing.T) {
 	needSeccomp(t)
 	res := seccompResults(t)
-	k := kernel()
+	k := runningKernel()
 	for _, n := range []struct {
-		feature features.SeccompNotify
+		feature kernel.SeccompNotify
 		since   bpf.KernelVersion
 	}{
-		{features.NotifySizes, bpf.KernelVersion{Major: 5, Minor: 0}},
-		{features.NotifyContinue, bpf.KernelVersion{Major: 5, Minor: 5}},
-		{features.NotifyAddFD, bpf.KernelVersion{Major: 5, Minor: 9}},
+		{kernel.NotifySizes, bpf.KernelVersion{Major: 5, Minor: 0}},
+		{kernel.NotifyContinue, bpf.KernelVersion{Major: 5, Minor: 5}},
+		{kernel.NotifyAddFD, bpf.KernelVersion{Major: 5, Minor: 9}},
 	} {
 		r, ok := res["seccompNotify:"+n.feature.String()]
-		want := features.Absent
+		want := kernel.Absent
 		if k.AtLeast(n.since) {
-			want = features.Present
+			want = kernel.Present
 		}
 		switch {
 		case !ok:
@@ -102,13 +102,13 @@ func TestProbeSyscallMethodsAgree(t *testing.T) {
 		}
 		t.Logf("%v: %d results in %v", m, len(res), time.Since(start).Round(time.Millisecond))
 		by := map[string]loadcheck.ProbeResult{}
-		counts := map[features.State]int{}
+		counts := map[kernel.State]int{}
 		for _, r := range res {
 			by[r.Key] = r
 			counts[r.State]++
 		}
 		byMethod[m] = by
-		t.Logf("%v: %d present, %d absent, %d unknown", m, counts[features.Present], counts[features.Absent], counts[features.Unknown])
+		t.Logf("%v: %d present, %d absent, %d unknown", m, counts[kernel.Present], counts[kernel.Absent], counts[kernel.Unknown])
 	}
 	keys := make([]string, 0, len(byMethod[loadcheck.SyscallTracefs]))
 	for k := range byMethod[loadcheck.SyscallTracefs] {
@@ -123,7 +123,7 @@ func TestProbeSyscallMethodsAgree(t *testing.T) {
 		}
 		var decided []loadcheck.SyscallMethod
 		for _, m := range methods {
-			if byMethod[m][key].State != features.Unknown {
+			if byMethod[m][key].State != kernel.Unknown {
 				decided = append(decided, m)
 			}
 		}

@@ -8,7 +8,7 @@ import (
 	"runtime/debug"
 	"strings"
 
-	"github.com/tehmaze/bpf/tracingpolicy"
+	"github.com/tehmaze/bpf/support/tetragon"
 )
 
 const usage = `usage: bpf-tracing COMMAND [flags] [FILE...]
@@ -137,8 +137,8 @@ func (c *common) register(fs *flag.FlagSet, withPolicy bool) {
 
 // check validates the flags that do not depend on a file.
 func (c *common) check(needPolicy bool) error {
-	if c.release != "" && !tracingpolicy.Release(c.release).Supported() {
-		return fmt.Errorf("-release: unknown release %q (known: %v)", c.release, tracingpolicy.Releases)
+	if c.release != "" && !tetragon.Release(c.release).Supported() {
+		return fmt.Errorf("-release: unknown release %q (known: %v)", c.release, tetragon.Releases)
 	}
 
 	switch c.format {
@@ -154,10 +154,10 @@ func (c *common) check(needPolicy bool) error {
 	return nil
 }
 
-func (c *common) options(file string) tracingpolicy.ParseOptions {
-	return tracingpolicy.ParseOptions{
+func (c *common) options(file string) tetragon.ParseOptions {
+	return tetragon.ParseOptions{
 		File:             file,
-		Release:          tracingpolicy.Release(c.release),
+		Release:          tetragon.Release(c.release),
 		AllowUnsupported: c.allowUnsupported,
 	}
 }

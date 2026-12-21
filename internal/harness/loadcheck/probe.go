@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/tehmaze/bpf"
-	"github.com/tehmaze/bpf/features"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // ProbeCategory is a group of probes, for [ProbeOptions.Skip].
@@ -72,7 +72,7 @@ const (
 // everything that is safe on the host.
 type ProbeOptions struct {
 	// Skip is the categories not to probe. Their features stay
-	// [features.Unknown].
+	// [kernel.Unknown].
 	Skip ProbeCategory
 
 	// Syscalls is the method to probe system calls with.
@@ -83,14 +83,14 @@ type ProbeOptions struct {
 	Log io.Writer
 
 	// Timeout is how long one probe may take before it is given up and its
-	// feature is left [features.Unknown]. A kernel that hangs in a system
+	// feature is left [kernel.Unknown]. A kernel that hangs in a system
 	// call keeps that thread, but the run goes on. The default is 30
 	// seconds. Probe stops with an error after three timeouts in a row,
 	// since the kernel is then most likely stuck.
 	Timeout time.Duration
 }
 
-// ProbeReport is the evidence behind the [features.Set] that [Probe]
+// ProbeReport is the evidence behind the [kernel.Set] that [Probe]
 // returns.
 type ProbeReport struct {
 	// Release is the kernel release (uname -r).
@@ -102,7 +102,7 @@ type ProbeReport struct {
 	// Results has one entry for every feature probed, in a stable order:
 	// by category, then by number. It also has a few canaries, probes of
 	// IDs no kernel has ("helper:99999", "map:9999", "prog:9999"), which
-	// must be [features.Absent] and which the set does not contain.
+	// must be [kernel.Absent] and which the set does not contain.
 	Results []ProbeResult
 }
 
@@ -121,8 +121,8 @@ func (r *ProbeReport) Result(key string) (ProbeResult, bool) {
 
 // ProbeResult is the outcome of one probe.
 type ProbeResult struct {
-	// Key names the feature in the form that [features.Difference] and
-	// [features.Set.Notes] use: "prog:xdp", "map:arena", "mapFlag:mmapable",
+	// Key names the feature in the form that [kernel.Difference] and
+	// [kernel.Set.Notes] use: "prog:xdp", "map:arena", "mapFlag:mmapable",
 	// "attach:cgroup_inet_ingress", "helper:ktime_get_ns" for the kernel's
 	// helper and "helper:xdp:redirect_map" for one program type's,
 	// "isa:may_goto", "btf:float", "limit:max_insns", and for the seccomp
@@ -130,7 +130,7 @@ type ProbeResult struct {
 	Key string
 
 	// State is what the probe decided.
-	State features.State
+	State kernel.State
 
 	// Errno is the errno of the decisive attempt, zero when it succeeded.
 	Errno syscall.Errno
@@ -138,6 +138,6 @@ type ProbeResult struct {
 	// Detail is the last line of the verifier log of the decisive attempt,
 	// or a sentence that says why the state is what it is: the evidence
 	// path for the syscall probes, the reason a feature is
-	// [features.Unknown].
+	// [kernel.Unknown].
 	Detail string
 }

@@ -9,7 +9,7 @@ import (
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/ebpf/verifier/internal/scalar"
-	"github.com/tehmaze/bpf/features"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // call runs a CALL instruction.
@@ -92,7 +92,7 @@ func typeMismatch(regno int, r *regState, expected string) error {
 // callHelper runs a call of a kernel helper.
 func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 	id := in.Imm
-	if w.p.Type != progs.TypeUnspec && w.c.features.ProgramHelper(w.p.Type, id) == features.Absent {
+	if w.p.Type != progs.TypeUnspec && w.c.features.ProgramHelper(w.p.Type, id) == kernel.Absent {
 		return errf(KindHelper, "program of this type cannot use helper %s", helperLabel(id))
 	}
 	if id == helperTailCall && len(w.g.starts) > 1 && !w.c.since(5, 10) {

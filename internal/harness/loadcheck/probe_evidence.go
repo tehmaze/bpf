@@ -10,8 +10,8 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/tehmaze/bpf/features"
 	"github.com/tehmaze/bpf/internal/since"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // This file holds the pure part of the seccomp and system call probes: what
@@ -71,32 +71,32 @@ var legacyActions = map[string]bool{"kill_thread": true, "trap": true, "errno": 
 // classifyAction decides whether the kernel has an action: from the list of
 // the kernel when it has one, else from the query, else (a kernel that
 // predates the query too) from the original set.
-func classifyAction(e since.Enum, ev actionEvidence) (features.State, syscall.Errno, string) {
+func classifyAction(e since.Enum, ev actionEvidence) (kernel.State, syscall.Errno, string) {
 	if ev.Listed {
 		for _, name := range strings.Fields(ev.List) {
 			if name == e.Name {
-				return features.Present, 0, "listed in actions_avail"
+				return kernel.Present, 0, "listed in actions_avail"
 			}
 		}
-		return features.Absent, 0, "not listed in actions_avail"
+		return kernel.Absent, 0, "not listed in actions_avail"
 	}
 	errno, ok := ev.Query[uint32(e.ID)]
 	switch {
 	case !ok:
-		return features.Unknown, 0, "actions_avail is not readable and the action query was not made"
+		return kernel.Unknown, 0, "actions_avail is not readable and the action query was not made"
 	case errno == 0:
-		return features.Present, 0, "SECCOMP_GET_ACTION_AVAIL succeeds"
+		return kernel.Present, 0, "SECCOMP_GET_ACTION_AVAIL succeeds"
 	case errno == syscall.EOPNOTSUPP:
-		return features.Absent, errno, "SECCOMP_GET_ACTION_AVAIL says it is not supported"
+		return kernel.Absent, errno, "SECCOMP_GET_ACTION_AVAIL says it is not supported"
 	case errno == syscall.EINVAL:
 		// The operation itself is unknown: the kernel predates Linux 4.14
 		// and has the original actions.
 		if legacyActions[e.Name] {
-			return features.Present, errno, "the kernel predates SECCOMP_GET_ACTION_AVAIL and has the original actions"
+			return kernel.Present, errno, "the kernel predates SECCOMP_GET_ACTION_AVAIL and has the original actions"
 		}
-		return features.Absent, errno, "the kernel predates SECCOMP_GET_ACTION_AVAIL and has only the original actions"
+		return kernel.Absent, errno, "the kernel predates SECCOMP_GET_ACTION_AVAIL and has only the original actions"
 	}
-	return features.Unknown, errno, "SECCOMP_GET_ACTION_AVAIL answered " + errno.Error()
+	return kernel.Unknown, errno, "SECCOMP_GET_ACTION_AVAIL answered " + errno.Error()
 }
 
 // The state of a flag attempt, as the child saw it.
@@ -116,22 +116,22 @@ type flagObs struct {
 // are refused (EINVAL) without the flag they modify, tsync_esrch without tsync
 // and wait_killable_recv without new_listener, so they are tried together
 // and are absent where the flag they need is.
-func classifyFlag(obs, control flagObs, dep features.State) (features.State, string) {
+func classifyFlag(obs, control flagObs, dep kernel.State) (kernel.State, string) {
 	switch {
 	case obs.Failed != "":
-		return features.Unknown, obs.Failed
+		return kernel.Unknown, obs.Failed
 	case obs.Loaded:
-		return features.Present, "a filter with the flag is installed"
+		return kernel.Present, "a filter with the flag is installed"
 	case !control.Loaded:
-		return features.Unknown, "the control filter without flags was refused (" + control.Errno.Error() + ")"
+		return kernel.Unknown, "the control filter without flags was refused (" + control.Errno.Error() + ")"
 	case obs.Errno != syscall.EINVAL:
-		return features.Unknown, "the kernel answered " + obs.Errno.Error()
-	case dep == features.Absent:
-		return features.Absent, "EINVAL, and the flag it needs is absent"
-	case dep == features.Unknown:
-		return features.Unknown, "EINVAL, which the flag it needs may have caused"
+		return kernel.Unknown, "the kernel answered " + obs.Errno.Error()
+	case dep == kernel.Absent:
+		return kernel.Absent, "EINVAL, and the flag it needs is absent"
+	case dep == kernel.Unknown:
+		return kernel.Unknown, "EINVAL, which the flag it needs may have caused"
 	}
-	return features.Absent, "EINVAL, while the control filter loads"
+	return kernel.Absent, "EINVAL, while the control filter loads"
 }
 
 // notifyEvidence is what the notification probes saw.
@@ -153,45 +153,45 @@ type notifyEvidence struct {
 }
 
 // classifyNotify decides a user notification feature.
-func classifyNotify(n features.SeccompNotify, ev notifyEvidence) (features.State, syscall.Errno, string) {
-	if n == features.NotifySizes {
+func classifyNotify(n kernel.SeccompNotify, ev notifyEvidence) (kernel.State, syscall.Errno, string) {
+	if n == kernel.NotifySizes {
 		switch ev.SizesErrno {
 		case 0:
-			return features.Present, 0, "SECCOMP_GET_NOTIF_SIZES succeeds"
+			return kernel.Present, 0, "SECCOMP_GET_NOTIF_SIZES succeeds"
 		case syscall.EINVAL:
-			return features.Absent, ev.SizesErrno, "SECCOMP_GET_NOTIF_SIZES is an unknown operation"
+			return kernel.Absent, ev.SizesErrno, "SECCOMP_GET_NOTIF_SIZES is an unknown operation"
 		}
-		return features.Unknown, ev.SizesErrno, "SECCOMP_GET_NOTIF_SIZES answered " + ev.SizesErrno.Error()
+		return kernel.Unknown, ev.SizesErrno, "SECCOMP_GET_NOTIF_SIZES answered " + ev.SizesErrno.Error()
 	}
 	if ev.SizesErrno == syscall.EINVAL {
-		return features.Absent, 0, "the kernel has no listener to call it on (no user notification)"
+		return kernel.Absent, 0, "the kernel has no listener to call it on (no user notification)"
 	}
 	if !ev.Child {
-		return features.Unknown, 0, "no listener: " + ev.Failed
+		return kernel.Unknown, 0, "no listener: " + ev.Failed
 	}
 	// ENOENT is the answer for an id no notification has: the ioctl got as
 	// far as the lookup.
 	switch n {
-	case features.NotifyAddFD:
+	case kernel.NotifyAddFD:
 		switch ev.AddFD {
 		case syscall.ENOENT:
-			return features.Present, ev.AddFD, "NOTIF_ADDFD reaches the lookup of the id (ENOENT)"
+			return kernel.Present, ev.AddFD, "NOTIF_ADDFD reaches the lookup of the id (ENOENT)"
 		case syscall.ENOTTY, syscall.EINVAL:
-			return features.Absent, ev.AddFD, "NOTIF_ADDFD is an unknown ioctl"
+			return kernel.Absent, ev.AddFD, "NOTIF_ADDFD is an unknown ioctl"
 		}
-		return features.Unknown, ev.AddFD, "NOTIF_ADDFD answered " + ev.AddFD.Error()
-	case features.NotifyContinue:
+		return kernel.Unknown, ev.AddFD, "NOTIF_ADDFD answered " + ev.AddFD.Error()
+	case kernel.NotifyContinue:
 		switch {
 		case ev.SendControl != syscall.ENOENT:
-			return features.Unknown, ev.SendControl, "NOTIF_SEND without flags answered " + ev.SendControl.Error() + ", not ENOENT"
+			return kernel.Unknown, ev.SendControl, "NOTIF_SEND without flags answered " + ev.SendControl.Error() + ", not ENOENT"
 		case ev.Send == syscall.ENOENT:
-			return features.Present, ev.Send, "NOTIF_SEND with the CONTINUE flag reaches the lookup of the id (ENOENT)"
+			return kernel.Present, ev.Send, "NOTIF_SEND with the CONTINUE flag reaches the lookup of the id (ENOENT)"
 		case ev.Send == syscall.EINVAL:
-			return features.Absent, ev.Send, "NOTIF_SEND refuses the CONTINUE flag (EINVAL) while it accepts none"
+			return kernel.Absent, ev.Send, "NOTIF_SEND refuses the CONTINUE flag (EINVAL) while it accepts none"
 		}
-		return features.Unknown, ev.Send, "NOTIF_SEND with the CONTINUE flag answered " + ev.Send.Error()
+		return kernel.Unknown, ev.Send, "NOTIF_SEND with the CONTINUE flag answered " + ev.Send.Error()
 	}
-	return features.Unknown, 0, "not probed"
+	return kernel.Unknown, 0, "not probed"
 }
 
 // symKind is what /proc/kallsyms says about a symbol.
@@ -309,7 +309,7 @@ func entryName(c since.Syscall) string {
 
 // classifySyscall decides one system call by the method. The result is
 // Unknown when the evidence of the method cannot decide.
-func classifySyscall(method SyscallMethod, arch since.Arch, c since.Syscall, ev syscallEvidence) (features.State, string) {
+func classifySyscall(method SyscallMethod, arch since.Arch, c since.Syscall, ev syscallEvidence) (kernel.State, string) {
 	switch method {
 	case SyscallKallsyms:
 		return classifyKallsyms(arch, c, ev)
@@ -317,7 +317,7 @@ func classifySyscall(method SyscallMethod, arch since.Arch, c since.Syscall, ev 
 		o, ok := ev.Exec[c.Name]
 		switch {
 		case !ok:
-			return features.Unknown, "not executed"
+			return kernel.Unknown, "not executed"
 		case o.Skipped:
 			// A call that ignores its arguments is not executed. The
 			// evidence of the other methods stands for it.
@@ -328,23 +328,23 @@ func classifySyscall(method SyscallMethod, arch since.Arch, c since.Syscall, ev 
 			st, why := classifyKallsyms(arch, c, ev)
 			return st, "not executed: " + why
 		case o.NoReturn:
-			return features.Present, "the call did not return, so the kernel has it"
+			return kernel.Present, "the call did not return, so the kernel has it"
 		case o.Errno == syscall.ENOSYS:
-			return features.Absent, "executed: ENOSYS"
+			return kernel.Absent, "executed: ENOSYS"
 		}
 		if o.Errno == 0 {
-			return features.Present, "executed: succeeded"
+			return kernel.Present, "executed: succeeded"
 		}
-		return features.Present, "executed: " + o.Errno.Error()
+		return kernel.Present, "executed: " + o.Errno.Error()
 	}
 	return classifyTracefs(c, ev)
 }
 
 // classifyTracefs decides a call from the events of tracefs: the kernel has an
 // event for every call it implements, and none for COND_SYSCALL stubs.
-func classifyTracefs(c since.Syscall, ev syscallEvidence) (features.State, string) {
+func classifyTracefs(c since.Syscall, ev syscallEvidence) (kernel.State, string) {
 	if ev.Events == nil {
-		return features.Unknown, "tracefs has no events/syscalls"
+		return kernel.Unknown, "tracefs has no events/syscalls"
 	}
 	names := []string{entryName(c)}
 	if names[0] == "" || c.Never {
@@ -356,30 +356,30 @@ func classifyTracefs(c since.Syscall, ev syscallEvidence) (features.State, strin
 	}
 	for _, name := range names {
 		if ev.Events[name] {
-			return features.Present, ev.EventsPath + "/sys_enter_" + name
+			return kernel.Present, ev.EventsPath + "/sys_enter_" + name
 		}
 	}
-	return features.Absent, "no " + ev.EventsPath + "/sys_enter_" + names[0]
+	return kernel.Absent, "no " + ev.EventsPath + "/sys_enter_" + names[0]
 }
 
 // classifyKallsyms decides a call from kallsyms. A strong symbol of the entry
 // point is the call; a weak one is the stub of a call that was not built; no
 // symbol could be a call by another name, so it stays unknown.
-func classifyKallsyms(arch since.Arch, c since.Syscall, ev syscallEvidence) (features.State, string) {
+func classifyKallsyms(arch since.Arch, c since.Syscall, ev syscallEvidence) (kernel.State, string) {
 	if ev.Symbols == nil {
-		return features.Unknown, "kallsyms has no symbols"
+		return kernel.Unknown, "kallsyms has no symbols"
 	}
 	name := entryName(c)
 	if name == "" || c.Never {
-		return features.Unknown, "the table maps the call to sys_ni_syscall: no entry point to look for"
+		return kernel.Unknown, "the table maps the call to sys_ni_syscall: no entry point to look for"
 	}
 	for _, prefix := range kallsymsPrefixes[arch] {
 		switch ev.Symbols[prefix+name] {
 		case symStrong:
-			return features.Present, "kallsyms has " + prefix + name
+			return kernel.Present, "kallsyms has " + prefix + name
 		case symWeak:
-			return features.Absent, "kallsyms has only the weak stub " + prefix + name
+			return kernel.Absent, "kallsyms has only the weak stub " + prefix + name
 		}
 	}
-	return features.Unknown, "kallsyms has no " + kallsymsPrefixes[arch][0] + name
+	return kernel.Unknown, "kallsyms has no " + kallsymsPrefixes[arch][0] + name
 }

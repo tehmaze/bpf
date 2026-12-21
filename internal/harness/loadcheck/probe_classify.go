@@ -6,7 +6,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/tehmaze/bpf/features"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // This file is the classifier of [Probe]: pure functions from what the kernel
@@ -160,17 +160,17 @@ func (r probeRecord) obs(name string) (probeObs, bool) {
 
 // verdict is a state with the reason for it and a value for the limits.
 type verdict struct {
-	State features.State
+	State kernel.State
 	Why   string
 	Value uint64
 }
 
 func unknown(format string, args ...any) verdict {
-	return verdict{State: features.Unknown, Why: fmt.Sprintf(format, args...)}
+	return verdict{State: kernel.Unknown, Why: fmt.Sprintf(format, args...)}
 }
 
-func present(why string) verdict { return verdict{State: features.Present, Why: why} }
-func absent(why string) verdict  { return verdict{State: features.Absent, Why: why} }
+func present(why string) verdict { return verdict{State: kernel.Present, Why: why} }
+func absent(why string) verdict  { return verdict{State: kernel.Absent, Why: why} }
 
 // Kinds of probe records.
 const (
@@ -314,7 +314,7 @@ func classifyAttach(r probeRecord) verdict {
 	if v, ok := attachByLink(r); ok {
 		all = append(all, v)
 	}
-	pick := func(st features.State) (verdict, bool) {
+	pick := func(st kernel.State) (verdict, bool) {
 		for _, v := range all {
 			if v.State == st {
 				return v, true
@@ -326,8 +326,8 @@ func classifyAttach(r probeRecord) verdict {
 	for i, v := range all {
 		whys[i] = v.Why
 	}
-	p, hasPresent := pick(features.Present)
-	a, hasAbsent := pick(features.Absent)
+	p, hasPresent := pick(kernel.Present)
+	a, hasAbsent := pick(kernel.Absent)
 	switch {
 	case hasPresent && hasAbsent:
 		return unknown("the probes disagree: %s", strings.Join(whys, "; "))

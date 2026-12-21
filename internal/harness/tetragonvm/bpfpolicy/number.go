@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/tehmaze/bpf/seccomp"
-	"github.com/tehmaze/bpf/tracingpolicy"
+	"github.com/tehmaze/bpf/support/tetragon"
 )
 
 // numType is how the programs compare an argument of a numeric type: the
@@ -38,16 +38,16 @@ const (
 	opNotInRange = 32
 )
 
-var numOperators = map[tracingpolicy.Operator]uint32{
-	tracingpolicy.OpEqual:       opEQ,
-	tracingpolicy.OpNotEqual:    opNEQ,
-	tracingpolicy.OpGreaterThan: opGT,
-	tracingpolicy.OpLessThan:    opLT,
-	tracingpolicy.OpMask:        opMask,
-	tracingpolicy.OpInMap:       opInMap,
-	tracingpolicy.OpNotInMap:    opNotInMap,
-	tracingpolicy.OpInRange:     opInRange,
-	tracingpolicy.OpNotInRange:  opNotInRange,
+var numOperators = map[tetragon.Operator]uint32{
+	tetragon.OpEqual:       opEQ,
+	tetragon.OpNotEqual:    opNEQ,
+	tetragon.OpGreaterThan: opGT,
+	tetragon.OpLessThan:    opLT,
+	tetragon.OpMask:        opMask,
+	tetragon.OpInMap:       opInMap,
+	tetragon.OpNotInMap:    opNotInMap,
+	tetragon.OpInRange:     opInRange,
+	tetragon.OpNotInRange:  opNotInRange,
 }
 
 // is32Bit is the bit the sensor sets in the identifier of a system call of the
@@ -55,7 +55,7 @@ var numOperators = map[tracingpolicy.Operator]uint32{
 const is32Bit = 0x80000000
 
 // matchNumber writes a filter on an argument of a numeric type.
-func (o *Hook) matchNumber(w *buf, pos int, ty int32, nt numType, f tracingpolicy.ArgFilter) error {
+func (o *Hook) matchNumber(w *buf, pos int, ty int32, nt numType, f tetragon.ArgFilter) error {
 	op, ok := numOperators[f.Operator]
 	if !ok {
 		return unsupported("operator %s on a number", f.Operator)
@@ -66,12 +66,12 @@ func (o *Hook) matchNumber(w *buf, pos int, ty int32, nt numType, f tracingpolic
 	w.u32(uint32(ty)) //nolint:gosec // a kernel type number.
 	var err error
 	switch f.Operator {
-	case tracingpolicy.OpInMap, tracingpolicy.OpNotInMap:
+	case tetragon.OpInMap, tetragon.OpNotInMap:
 		var id uint32
 		if id, err = o.valueMap(ty, nt, f.Values); err == nil {
 			w.u32(id)
 		}
-	case tracingpolicy.OpInRange, tracingpolicy.OpNotInRange:
+	case tetragon.OpInRange, tetragon.OpNotInRange:
 		err = numRanges(w, nt, f.Values)
 	default:
 		err = numValues(w, nt, f.Values)

@@ -14,24 +14,24 @@ import (
 	"testing"
 
 	"github.com/tehmaze/bpf"
-	"github.com/tehmaze/bpf/features"
 	"github.com/tehmaze/bpf/internal/harness/distro"
 	"github.com/tehmaze/bpf/internal/harness/profilediff"
 	"github.com/tehmaze/bpf/internal/harness/vmrun"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
-// featuresDir is package features in the root module, whose profiles and
+// kernelDir is package kernel in the root module, whose profiles and
 // test data these tests check.
-const featuresDir = "../../../features"
+const kernelDir = "../../../support/kernel"
 
-var update = flag.Bool("update", false, "rewrite the golden files of features/testdata")
+var update = flag.Bool("update", false, "rewrite the golden files of support/kernel/testdata")
 
-// golden compares data with the file name of features/testdata, rewriting it
+// golden compares data with the file name of support/kernel/testdata, rewriting it
 // first with -update.
 func golden(t *testing.T, name string, data []byte) {
 	t.Helper()
 
-	path := filepath.Join(featuresDir, "testdata", name)
+	path := filepath.Join(kernelDir, "testdata", name)
 	if *update {
 		if err := os.WriteFile(path, data, 0o644); err != nil {
 			t.Fatal(err)
@@ -95,7 +95,7 @@ func mustDecide(key string) bool {
 type exception struct {
 	key     string
 	kernels []string
-	state   features.State
+	state   kernel.State
 	reason  string
 
 	// line is the line of the file the exception is on, counted from 1.
@@ -104,13 +104,13 @@ type exception struct {
 	used bool
 }
 
-func (e *exception) covers(key, kernel string, st features.State) bool {
+func (e *exception) covers(key, kernel string, st kernel.State) bool {
 	return e.key == key && e.state == st && (slices.Contains(e.kernels, "*") || slices.Contains(e.kernels, kernel))
 }
 
 func loadExceptions(t *testing.T, file string) []*exception {
 	t.Helper()
-	f, err := os.Open(filepath.Join(featuresDir, "testdata", file))
+	f, err := os.Open(filepath.Join(kernelDir, "testdata", file))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,11 +132,11 @@ func loadExceptions(t *testing.T, file string) []*exception {
 		}
 		switch s := strings.TrimSpace(fields[2]); s {
 		case "present":
-			e.state = features.Present
+			e.state = kernel.Present
 		case "absent":
-			e.state = features.Absent
+			e.state = kernel.Absent
 		case "unknown":
-			e.state = features.Unknown
+			e.state = kernel.Unknown
 		default:
 			t.Fatalf("%s:%d: state %q", file, n, s)
 		}
@@ -167,7 +167,7 @@ func TestProfileValidation(t *testing.T) {
 	mainlineExceptions := loadExceptions(t, "mainline_exceptions.txt")
 	profileExceptions := loadExceptions(t, "profile_exceptions.txt")
 
-	infos := features.Profiles()
+	infos := kernel.Profiles()
 	if len(infos) == 0 {
 		t.Fatal("no profiles")
 	}
@@ -175,14 +175,14 @@ func TestProfileValidation(t *testing.T) {
 	for _, info := range infos {
 		seen[info.Name] = true
 		t.Run(info.Name, func(t *testing.T) {
-			s, err := features.Profile(info.Name)
+			s, err := kernel.Profile(info.Name)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if s.Name() != info.Name || s.Release() != info.Release || s.Package() != info.Kernel {
 				t.Errorf("Profiles and Profile disagree: %+v and %q %q %+v", info, s.Name(), s.Release(), s.Package())
 			}
-			raw := profileJSON(t, filepath.Join(featuresDir, "profiles"), info.Name)
+			raw := profileJSON(t, filepath.Join(kernelDir, "profiles"), info.Name)
 			again, err := s.MarshalJSON()
 			if err != nil {
 				t.Fatal(err)
@@ -223,9 +223,9 @@ func TestProfileValidation(t *testing.T) {
 			}
 
 			// Decided where it must be.
-			base := features.Mainline(s.Kernel())
+			base := kernel.Mainline(s.Kernel())
 			for _, d := range s.Diff(base) {
-				if d.A != features.Unknown || d.B == features.Unknown || !mustDecide(d.Key) || !compared(d.Key) {
+				if d.A != kernel.Unknown || d.B == kernel.Unknown || !mustDecide(d.Key) || !compared(d.Key) {
 					continue
 				}
 				if explained(d.Key, series(s.Kernel()), info.Name, d.A, mainlineExceptions, profileExceptions) {
@@ -234,7 +234,7 @@ func TestProfileValidation(t *testing.T) {
 				t.Errorf("%s is unknown, where mainline %s says %v", d.Key, series(s.Kernel()), d.B)
 			}
 			for _, a := range info.Aliases {
-				if got, err := features.Profile(a); err != nil || got != s {
+				if got, err := kernel.Profile(a); err != nil || got != s {
 					t.Errorf("alias %q: %v, %v", a, got, err)
 				}
 			}
@@ -243,7 +243,7 @@ func TestProfileValidation(t *testing.T) {
 	// Every manifest profile has its file, except the cross-check builds.
 	for _, name := range m.Profiles() {
 		if !strings.Contains(name, "/") && !seen[name] {
-			t.Errorf("manifest profile %s has no file in features/profiles", name)
+			t.Errorf("manifest profile %s has no file in support/kernel/profiles", name)
 		}
 	}
 	for _, k := range pinned {
@@ -255,7 +255,7 @@ func TestProfileValidation(t *testing.T) {
 
 // explained reports whether an exception covers a difference, and marks it
 // used.
-func explained(key, ser, profile string, st features.State, mainline, profiles []*exception) bool {
+func explained(key, ser, profile string, st kernel.State, mainline, profiles []*exception) bool {
 	for _, e := range mainline {
 		if e.covers(key, ser, st) {
 			e.used = true
@@ -274,7 +274,7 @@ func explained(key, ser, profile string, st features.State, mainline, profiles [
 func TestProfileAliases(t *testing.T) {
 	newest := func(major string) string {
 		var best string
-		for _, p := range features.Profiles() {
+		for _, p := range kernel.Profiles() {
 			if p.Distro == "rhel" && p.Build != "" && strings.HasPrefix(p.Version, major+".") {
 				if best == "" || distro.CompareRPM(p.Version, strings.TrimPrefix(best, "rhel-")) > 0 {
 					best = p.Name
@@ -284,11 +284,11 @@ func TestProfileAliases(t *testing.T) {
 		return best
 	}
 	for _, major := range []string{"9", "10"} {
-		want, err := features.Profile(newest(major))
+		want, err := kernel.Profile(newest(major))
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, err := features.Profile("rhel-" + major)
+		got, err := kernel.Profile("rhel-" + major)
 		if err != nil {
 			t.Fatalf("rhel-%s: %v", major, err)
 		}
@@ -300,28 +300,28 @@ func TestProfileAliases(t *testing.T) {
 		}
 	}
 	// An alias is on the newest minor release only.
-	s, err := features.Profile("rhel-9.4")
+	s, err := kernel.Profile("rhel-9.4")
 	if err != nil || len(s.Aliases()) != 0 {
 		t.Errorf("rhel-9.4: %v %v", s.Aliases(), err)
 	}
 
-	_, err = features.Profile("rhel-99")
-	if !errors.Is(err, features.ErrUnknownProfile) || !strings.Contains(err.Error(), "rhel-9.4") {
+	_, err = kernel.Profile("rhel-99")
+	if !errors.Is(err, kernel.ErrUnknownProfile) || !strings.Contains(err.Error(), "rhel-9.4") {
 		t.Errorf("unknown profile: %v", err)
 	}
 	// The same set every time, and a copy of the list.
-	a, _ := features.Profile("debian-12")
-	b, _ := features.Profile("debian-12")
+	a, _ := kernel.Profile("debian-12")
+	b, _ := kernel.Profile("debian-12")
 	if a != b {
 		t.Error("Profile returns a different set on each call")
 	}
-	list := features.Profiles()
+	list := kernel.Profiles()
 	if !sort.SliceIsSorted(list, func(i, j int) bool { return list[i].Name < list[j].Name }) {
 		t.Error("Profiles is not sorted by name")
 	}
 	list[0].Name = "changed"
 	list[0].Aliases = append(list[0].Aliases, "x")
-	if features.Profiles()[0].Name == "changed" {
+	if kernel.Profiles()[0].Name == "changed" {
 		t.Error("Profiles returns its own slice")
 	}
 }
@@ -329,7 +329,7 @@ func TestProfileAliases(t *testing.T) {
 // TestRebuildAgreement is oracle 5: kernels of one RHEL minor release built
 // independently from one source (AlmaLinux and Rocky) have the same features.
 func TestRebuildAgreement(t *testing.T) {
-	files, err := filepath.Glob(filepath.Join(featuresDir, "testdata", "crosscheck", "*.json"))
+	files, err := filepath.Glob(filepath.Join(kernelDir, "testdata", "crosscheck", "*.json"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no cross-check builds: %v", err)
 	}
@@ -338,7 +338,7 @@ func TestRebuildAgreement(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var cross features.Set
+		var cross kernel.Set
 		if err := cross.UnmarshalJSON(raw); err != nil {
 			t.Fatalf("%s: %v", f, err)
 		}
@@ -347,7 +347,7 @@ func TestRebuildAgreement(t *testing.T) {
 			t.Fatalf("%s: %q is not a cross-check build", f, cross.Name())
 		}
 		t.Run(cross.Name(), func(t *testing.T) {
-			ref, err := features.Profile(name)
+			ref, err := kernel.Profile(name)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -388,20 +388,20 @@ func TestNonBackporting(t *testing.T) {
 	profileExceptions := loadExceptions(t, "profile_exceptions.txt")
 	for _, name := range nonBackporting {
 		t.Run(name, func(t *testing.T) {
-			s, err := features.Profile(name)
+			s, err := kernel.Profile(name)
 			if err != nil {
 				t.Fatal(err)
 			}
 			ser := series(s.Kernel())
-			base := features.Mainline(s.Kernel())
+			base := kernel.Mainline(s.Kernel())
 			for _, d := range s.Diff(base) {
-				if !compared(d.Key) || d.B == features.Unknown {
+				if !compared(d.Key) || d.B == kernel.Unknown {
 					continue
 				}
 				if explained(d.Key, ser, name, d.A, mainlineExceptions, profileExceptions) {
 					continue
 				}
-				t.Errorf("%s: %s says %v, mainline %s says %v: add it to features/testdata/profile_exceptions.txt with a reason, or fix the probe",
+				t.Errorf("%s: %s says %v, mainline %s says %v: add it to support/kernel/testdata/profile_exceptions.txt with a reason, or fix the probe",
 					d.Key, name, d.A, ser, d.B)
 			}
 		})
@@ -427,7 +427,7 @@ func TestNonBackporting(t *testing.T) {
 // exceptions, and folds the blank lines that leaves into one.
 func removeExceptions(t *testing.T, file string, drop []*exception) {
 	t.Helper()
-	name := filepath.Join(featuresDir, "testdata", file)
+	name := filepath.Join(kernelDir, "testdata", file)
 	data, err := os.ReadFile(name)
 	if err != nil {
 		t.Fatal(err)
@@ -461,7 +461,7 @@ func backportsText(t testing.TB) string {
 # kernel is based on ("+": absent from the base, present in the profile), and
 # what it lacks of that release ("-": present in the base, absent from the
 # profile). Differences of the features the mainline tables cover, in
-# features.Mainline of the base against the probed profile; a feature that
+# kernel.Mainline of the base against the probed profile; a feature that
 # either side does not know is not listed.
 #
 # Generated by the oracle of the non-backporting distributions:
@@ -470,16 +470,16 @@ func backportsText(t testing.TB) string {
 #
 # A "## profile base B backported N missing M" line starts each profile.
 `)
-	for _, info := range features.Profiles() {
+	for _, info := range kernel.Profiles() {
 		if info.Distro == "mainline" {
 			continue
 		}
-		s, err := features.Profile(info.Name)
+		s, err := kernel.Profile(info.Name)
 		if err != nil {
 			t.Fatal(err)
 		}
-		base := features.Mainline(s.Kernel())
-		var diffs []features.Difference
+		base := kernel.Mainline(s.Kernel())
+		var diffs []kernel.Difference
 		for _, d := range base.Diff(s) {
 			if compared(d.Key) {
 				diffs = append(diffs, d)

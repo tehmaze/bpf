@@ -17,23 +17,23 @@ import (
 	"time"
 
 	"github.com/tehmaze/bpf"
-	"github.com/tehmaze/bpf/features"
 	"github.com/tehmaze/bpf/internal/harness/loadcheck"
 	"github.com/tehmaze/bpf/internal/harness/vmrun"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // probeRun is the one run of loadcheck.Probe that the tests of a process
 // share: it takes a while, and every test wants the same answer.
 var probeRun struct {
 	once   sync.Once
-	set    *features.Set
+	set    *kernel.Set
 	report *loadcheck.ProbeReport
 	files  map[string][]byte
 	took   time.Duration
 	err    error
 }
 
-func runProbe(t *testing.T) (*features.Set, *loadcheck.ProbeReport) {
+func runProbe(t *testing.T) (*kernel.Set, *loadcheck.ProbeReport) {
 	t.Helper()
 	needEBPF(t)
 	probeRun.once.Do(func() {
@@ -84,24 +84,24 @@ func dumpProbe() {
 }
 
 // An exception explains one difference between the probed set and
-// features.Mainline on a kernel series.
+// kernel.Mainline on a kernel series.
 type exception struct {
 	key     string
 	kernels []string // series, or "*"
-	probed  features.State
+	probed  kernel.State
 	reason  string
 }
 
-func (e exception) covers(key, series string, probed features.State) bool {
+func (e exception) covers(key, series string, probed kernel.State) bool {
 	return e.key == key && e.probed == probed && (slices.Contains(e.kernels, "*") || slices.Contains(e.kernels, series))
 }
 
-// loadExceptions reads features/testdata/mainline_exceptions.txt: one
+// loadExceptions reads support/kernel/testdata/mainline_exceptions.txt: one
 // exception per line, "key | kernels | probed state | reason", with #
 // comments and blank lines.
 func loadExceptions(t *testing.T) []exception {
 	t.Helper()
-	f, err := os.Open(repoPath("features", "testdata", "mainline_exceptions.txt"))
+	f, err := os.Open(repoPath("support", "kernel", "testdata", "mainline_exceptions.txt"))
 	if err != nil {
 		t.Fatalf("exceptions: %v", err)
 	}
@@ -123,11 +123,11 @@ func loadExceptions(t *testing.T) []exception {
 		}
 		switch s := strings.TrimSpace(fields[2]); s {
 		case "present":
-			e.probed = features.Present
+			e.probed = kernel.Present
 		case "absent":
-			e.probed = features.Absent
+			e.probed = kernel.Absent
 		case "unknown":
-			e.probed = features.Unknown
+			e.probed = kernel.Unknown
 		default:
 			t.Fatalf("mainline_exceptions.txt:%d: state %q", n, s)
 		}
@@ -159,23 +159,23 @@ func compared(key string) bool {
 }
 
 // TestProbeMatchesMainline is oracle 3: on a mainline kernel, the probed set
-// equals features.Mainline of its series on every entry the mainline tables
+// equals kernel.Mainline of its series on every entry the mainline tables
 // cover. A difference is a failure unless mainline_exceptions.txt lists it
 // with a reason (a config option that the kernel image leaves out, a fix
 // that a stable series backported, a probe that cannot decide).
 func TestProbeMatchesMainline(t *testing.T) {
 	set, report := runProbe(t)
-	k := kernel()
+	k := runningKernel()
 	series := fmt.Sprintf("%d.%d", k.Major, k.Minor)
 	t.Logf("kernel %s (%s): %d probes in %v", series, report.Release, len(report.Results), probeRun.took.Round(time.Second))
 
-	byState := map[features.State]int{}
+	byState := map[kernel.State]int{}
 	for _, r := range report.Results {
 		byState[r.State]++
 	}
-	t.Logf("results: %d present, %d absent, %d unknown", byState[features.Present], byState[features.Absent], byState[features.Unknown])
+	t.Logf("results: %d present, %d absent, %d unknown", byState[kernel.Present], byState[kernel.Absent], byState[kernel.Unknown])
 
-	// features.Mainline and mainline_exceptions.txt describe the pinned
+	// kernel.Mainline and mainline_exceptions.txt describe the pinned
 	// ci-kernels builds of internal/harness/vmrun/kernels.txt. Another kernel of
 	// the same series (a distro or cloud kernel, such as a CI runner's) has
 	// its own configuration and backports, which its profile describes. On
@@ -186,12 +186,12 @@ func TestProbeMatchesMainline(t *testing.T) {
 		t.Logf("kernel %s is not a pinned mainline kernel: differences from Mainline are skipped, not failed", report.Release)
 	}
 
-	mainline := features.Mainline(bpf.KernelVersion{Major: k.Major, Minor: k.Minor})
+	mainline := kernel.Mainline(bpf.KernelVersion{Major: k.Major, Minor: k.Minor})
 	exceptions := loadExceptions(t)
 	used := make([]bool, len(exceptions))
 	explained, skipped, unexplained := 0, 0, 0
 	for _, d := range set.Diff(mainline) {
-		if !compared(d.Key) || d.B == features.Unknown {
+		if !compared(d.Key) || d.B == kernel.Unknown {
 			continue
 		}
 		matched := -1
@@ -221,7 +221,7 @@ func TestProbeMatchesMainline(t *testing.T) {
 			continue
 		}
 		unexplained++
-		t.Errorf("%s: probe says %v, mainline %v says %v (%s): add it to features/testdata/mainline_exceptions.txt with a reason, or fix the probe",
+		t.Errorf("%s: probe says %v, mainline %v says %v (%s): add it to support/kernel/testdata/mainline_exceptions.txt with a reason, or fix the probe",
 			d.Key, d.A, series, d.B, detail)
 	}
 	for i, e := range exceptions {
@@ -241,7 +241,7 @@ func TestProbeCanaries(t *testing.T) {
 		switch {
 		case !ok:
 			t.Errorf("%s: no result", key)
-		case r.State != features.Absent:
+		case r.State != kernel.Absent:
 			t.Errorf("%s: %v (%s), want absent", key, r.State, r.Detail)
 		}
 	}
@@ -254,15 +254,15 @@ func TestProbeSetShape(t *testing.T) {
 	if set.Name() != "probe" || set.Release() != report.Release || set.Release() == "" {
 		t.Errorf("set %q, release %q, report release %q", set.Name(), set.Release(), report.Release)
 	}
-	if set.Kernel() != kernel() {
-		t.Errorf("kernel %v, running %v", set.Kernel(), kernel())
+	if set.Kernel() != runningKernel() {
+		t.Errorf("kernel %v, running %v", set.Kernel(), runningKernel())
 	}
 	if _, ok := set.Mainline(); ok {
 		t.Error("a probed set claims to be a mainline one")
 	}
 	// A result that is Unknown has the reason in the notes.
 	for _, r := range report.Results {
-		if r.State != features.Unknown || strings.HasPrefix(r.Key, "helper:") && strings.Count(r.Key, ":") > 1 {
+		if r.State != kernel.Unknown || strings.HasPrefix(r.Key, "helper:") && strings.Count(r.Key, ":") > 1 {
 			continue
 		}
 		if set.Notes()[r.Key] == "" {
@@ -274,7 +274,7 @@ func TestProbeSetShape(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var back features.Set
+	var back kernel.Set
 	if err := json.Unmarshal(raw, &back); err != nil {
 		t.Fatal(err)
 	}

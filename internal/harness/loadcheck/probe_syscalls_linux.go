@@ -19,8 +19,8 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/tehmaze/bpf/features"
 	"github.com/tehmaze/bpf/internal/since"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // syscallChildEnv marks a re-executed copy of the current binary as the
@@ -62,7 +62,7 @@ func archOf(name string) (since.Arch, bool) {
 func (p *prober) probeSyscallsPart() error {
 	arch, ok := archOf(goArchName())
 	if !ok {
-		p.addResult(ProbeResult{Key: "syscalls", State: features.Unknown, Detail: "no system call table for " + goArchName()})
+		p.addResult(ProbeResult{Key: "syscalls", State: kernel.Unknown, Detail: "no system call table for " + goArchName()})
 		return nil
 	}
 	method := p.opts.Syscalls
@@ -111,14 +111,14 @@ func (p *prober) recordSyscalls(method SyscallMethod, arch since.Arch, ev syscal
 	for _, c := range since.Syscalls(arch) {
 		st, detail := classifySyscall(method, arch, c, ev)
 		if why != "" {
-			st, detail = features.Unknown, why
+			st, detail = kernel.Unknown, why
 		}
 		p.b.SetSyscall(name, c.Name, st)
 		p.addResult(ProbeResult{Key: "syscall:" + name + ":" + c.Name, State: st, Detail: detail})
 		switch st {
-		case features.Present:
+		case kernel.Present:
 			present++
-		case features.Absent:
+		case kernel.Absent:
 			absent++
 		default:
 			unknown++

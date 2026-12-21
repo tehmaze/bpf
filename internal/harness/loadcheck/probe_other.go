@@ -5,10 +5,10 @@ package loadcheck
 import (
 	"context"
 
-	"github.com/tehmaze/bpf/features"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // Probe always returns [ErrUnsupportedOS] on this operating system.
-func Probe(ctx context.Context, opts ProbeOptions) (*features.Set, *ProbeReport, error) {
+func Probe(ctx context.Context, opts ProbeOptions) (*kernel.Set, *ProbeReport, error) {
 	return nil, nil, ErrUnsupportedOS
 }

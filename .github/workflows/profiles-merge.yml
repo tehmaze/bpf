@@ -14,10 +14,10 @@ name: profiles-merge
 #   - its head is the commit that ci tested: nothing was pushed since (the
 #     merge call repeats this check with the sha parameter);
 #   - the ci-ok check run of that commit, made by GitHub Actions, succeeded;
-#   - it changes only internal/harness/distro/kernels.txt, features/profiles/*.json,
-#     the cross-check builds in features/testdata/crosscheck, the two
+#   - it changes only internal/harness/distro/kernels.txt, support/kernel/profiles/*.json,
+#     the cross-check builds in support/kernel/testdata/crosscheck, the two
 #     files generated from the profiles (backports.txt, docs/profiles.md)
-#     and features/testdata/profile_exceptions.txt, from which the refresh
+#     and support/kernel/testdata/profile_exceptions.txt, from which the refresh
 #     only removes the exceptions no profile needs any more.
 #
 # Anything else leaves the pull request open for a person, with the reason in

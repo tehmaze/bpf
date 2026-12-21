@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/tehmaze/bpf/tracingpolicy"
+	"github.com/tehmaze/bpf/support/tetragon"
 )
 
 // The events file formats.
@@ -20,7 +20,7 @@ const (
 
 // loaded is an event with where it came from.
 type loaded struct {
-	ev *tracingpolicy.Event
+	ev *tetragon.Event
 
 	// fixture reports that the event, and its expectation, are from a
 	// fixture file and not from Tetragon's export.
@@ -54,8 +54,8 @@ func (l loaded) label() string {
 	return sb.String()
 }
 
-func hookOf(ev *tracingpolicy.Event) string {
-	if ev.Kind == tracingpolicy.EventTracepoint {
+func hookOf(ev *tetragon.Event) string {
+	if ev.Kind == tetragon.EventTracepoint {
 		return ev.Subsystem + "/" + ev.Event
 	}
 
@@ -63,18 +63,18 @@ func hookOf(ev *tracingpolicy.Event) string {
 }
 
 // loadPolicies parses the -policy files. Parse errors are printed to stderr.
-func loadPolicies(c *common, stderr io.Writer) ([]*tracingpolicy.Policy, bool) {
-	var out []*tracingpolicy.Policy
+func loadPolicies(c *common, stderr io.Writer) ([]*tetragon.Policy, bool) {
+	var out []*tetragon.Policy
 
 	ok := true
 
 	for _, f := range c.policies {
-		ps, err := tracingpolicy.ParseFile(f, c.options(f))
+		ps, err := tetragon.ParseFile(f, c.options(f))
 		if err != nil {
-			var ds tracingpolicy.Diagnostics
+			var ds tetragon.Diagnostics
 			if errors.As(err, &ds) {
 				for _, d := range ds {
-					if d.Severity == tracingpolicy.SeverityError {
+					if d.Severity == tetragon.SeverityError {
 						sayln(stderr, d.String())
 					}
 				}
@@ -125,16 +125,16 @@ func loadEvents(c *common, files []string, stdin io.Reader, stderr io.Writer) ([
 			continue
 		}
 
-		var set *tracingpolicy.EventSet
+		var set *tetragon.EventSet
 
 		if format == formatFixtures {
-			set, err = tracingpolicy.ReadFixtures(data, f)
+			set, err = tetragon.ReadFixtures(data, f)
 		} else {
-			set, err = tracingpolicy.ReadExport(bytes.NewReader(data), f)
+			set, err = tetragon.ReadExport(bytes.NewReader(data), f)
 		}
 
 		if err != nil {
-			var ds tracingpolicy.Diagnostics
+			var ds tetragon.Diagnostics
 			if errors.As(err, &ds) {
 				for _, d := range ds {
 					sayln(stderr, d.String())
@@ -176,11 +176,11 @@ func formatOf(forced, file string) (string, error) {
 }
 
 // evaluators prepares one evaluator per policy.
-func evaluators(ps []*tracingpolicy.Policy, opts tracingpolicy.EvalOptions, stderr io.Writer) ([]*tracingpolicy.Evaluator, bool) {
-	var out []*tracingpolicy.Evaluator
+func evaluators(ps []*tetragon.Policy, opts tetragon.EvalOptions, stderr io.Writer) ([]*tetragon.Evaluator, bool) {
+	var out []*tetragon.Evaluator
 
 	for _, p := range ps {
-		ev, err := tracingpolicy.NewEvaluatorOptions(p, opts)
+		ev, err := tetragon.NewEvaluatorOptions(p, opts)
 		if err != nil {
 			say(stderr, "bpf-tracing: policy %s: %v\n", p.Name, err)
 

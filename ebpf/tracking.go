@@ -5,7 +5,7 @@ import (
 
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
-	"github.com/tehmaze/bpf/features"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // ErrNotVerified is wrapped by the error of a [Verifier] that cannot judge a
@@ -23,7 +23,7 @@ type VerifyInput struct {
 
 	// Features is the set of [WithKernel] or [WithFeatures]; nil means the
 	// newest kernel.
-	Features *features.Set
+	Features *kernel.Set
 
 	// Maps are the maps of [WithMaps]; LD_IMM64 map loads name them by index.
 	Maps []maps.Map

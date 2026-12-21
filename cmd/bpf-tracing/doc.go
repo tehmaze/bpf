@@ -3,7 +3,7 @@
 // It parses a policy the way Tetragon does, evaluates recorded or
 // hand-written events against it, and reports what the policy decides and
 // which of its parts the events exercise. Nothing is loaded into a kernel.
-// The policies are read by package tracingpolicy.
+// The policies are read by package tetragon.
 //
 // Usage:
 //
@@ -25,7 +25,7 @@
 // EVENTS are files of events. A JSON or JSON-lines file (.json, .jsonl, or "-"
 // for standard input) is Tetragon's export, as written by --export-filename
 // or tetra getevents; a YAML file (.yaml, .yml) holds hand-written fixtures,
-// described in tracingpolicy/testdata/fixtures/README.md. -format export or
+// described in support/tetragon/testdata/fixtures/README.md. -format export or
 // -format fixtures overrides the extension. -policy names the policy and may
 // be repeated. -no-kprobe-multi says the agent attached kprobes one by one
 // (--disable-kprobe-multi, or a kernel before 5.18); by default the kprobes

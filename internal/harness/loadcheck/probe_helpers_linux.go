@@ -5,8 +5,8 @@ package loadcheck
 import (
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/progs"
-	"github.com/tehmaze/bpf/features"
 	"github.com/tehmaze/bpf/internal/since"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // helperTypes are the program types a helper is tried in. Between them they
@@ -69,7 +69,7 @@ func (p *prober) helperGlobal(key string, id int32, types []progProbe) (probeRec
 		}
 		tried[pp.typ] = o
 		rec.Obs = append(rec.Obs, namedObs{pp.typ.String(), o})
-		if classify(rec).State != features.Unknown {
+		if classify(rec).State != kernel.Unknown {
 			break
 		}
 	}
@@ -81,7 +81,7 @@ func (p *prober) helperGlobal(key string, id int32, types []progProbe) (probeRec
 func (p *prober) probeHelpers() error {
 	var types []progProbe
 	for _, pp := range helperTypes() {
-		if p.state[progKey(pp.typ)] != features.Absent {
+		if p.state[progKey(pp.typ)] != kernel.Absent {
 			types = append(types, pp)
 		}
 	}
@@ -93,7 +93,7 @@ func (p *prober) probeHelpers() error {
 		}
 		v := p.finish(rec)
 		p.b.SetHelper(id, v.State)
-		if v.State != features.Present {
+		if v.State != kernel.Present {
 			continue
 		}
 		for _, pp := range types {
@@ -107,7 +107,7 @@ func (p *prober) probeHelpers() error {
 				Key: helperKey(pp.typ, id), Kind: kindHelperTyp,
 				Obs: []namedObs{{"probe", o}},
 			})
-			if tv.State != features.Unknown {
+			if tv.State != kernel.Unknown {
 				p.b.SetProgramHelper(pp.typ, id, tv.State)
 			}
 		}

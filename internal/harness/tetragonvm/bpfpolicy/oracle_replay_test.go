@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/tehmaze/bpf/internal/tetragon/scenario"
-	"github.com/tehmaze/bpf/tracingpolicy"
+	"github.com/tehmaze/bpf/support/tetragon"
 )
 
 // oracleReplay runs a case whose steps are one process each that changes its
@@ -26,7 +26,7 @@ func oracleReplay(t *testing.T, dir string) (agree, posted int) {
 	pol := parse(t, dir)
 	hooks := pol.Hooks()
 	machines, multi, _ := policyMachines(t, dir, pol)
-	ev, err := tracingpolicy.NewEvaluatorOptions(pol, tracingpolicy.EvalOptions{NoKprobeMulti: !multi})
+	ev, err := tetragon.NewEvaluatorOptions(pol, tetragon.EvalOptions{NoKprobeMulti: !multi})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +49,7 @@ func oracleReplay(t *testing.T, dir string) (agree, posted int) {
 	for _, s := range outcomes.Steps {
 		calls, proc := replayCalls(t, set, s)
 		steps++
-		session := tracingpolicy.NewSession()
+		session := tetragon.NewSession()
 		for n, c := range calls {
 			idx := byFn[c.fn]
 			if len(idx) != 1 {
@@ -115,14 +115,14 @@ func oracleReplay(t *testing.T, dir string) (agree, posted int) {
 }
 
 // readExport reads the export of a case.
-func readExport(t *testing.T, dir string) *tracingpolicy.EventSet {
+func readExport(t *testing.T, dir string) *tetragon.EventSet {
 	t.Helper()
 	f, err := os.Open(filepath.Join(dir, "export.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = f.Close() }()
-	set, err := tracingpolicy.ReadExport(f, "export.json")
+	set, err := tetragon.ReadExport(f, "export.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func readExport(t *testing.T, dir string) *tracingpolicy.EventSet {
 // line "[unshare TYPES | capset-drop CAPS] seq CALL [-- CALL]...", and the
 // process that makes them: the exec of the helper with the state the helper
 // reported after it changed its namespaces or capabilities.
-func replayCalls(t *testing.T, set *tracingpolicy.EventSet, s scenario.StepOutcome) ([]scenarioCall, tracingpolicy.Process) {
+func replayCalls(t *testing.T, set *tetragon.EventSet, s scenario.StepOutcome) ([]scenarioCall, tetragon.Process) {
 	t.Helper()
 	argv := s.Argv[1:]
 	i := slices.Index(argv, "seq")
@@ -152,7 +152,7 @@ func replayCalls(t *testing.T, set *tracingpolicy.EventSet, s scenario.StepOutco
 
 	// The driver forks before it execs the helper: the exec of the helper
 	// is the first process of its PID that has a baseline.
-	var proc *tracingpolicy.Process
+	var proc *tetragon.Process
 	for _, id := range slices.Sorted(maps.Keys(set.Processes)) {
 		p := set.Processes[id]
 		if int(p.PID) == s.PID && path.Base(p.Binary) == "tvw" && p.ExecNamespaces != nil {
@@ -172,18 +172,18 @@ func replayCalls(t *testing.T, set *tracingpolicy.EventSet, s scenario.StepOutco
 }
 
 // applyState gives p the namespaces and capabilities that the helper saw.
-func applyState(t *testing.T, p *tracingpolicy.Process, st *scenario.ThreadState) {
+func applyState(t *testing.T, p *tetragon.Process, st *scenario.ThreadState) {
 	t.Helper()
 	ns := maps.Clone(p.Namespaces)
 	if ns == nil {
-		ns = map[string]tracingpolicy.Namespace{}
+		ns = map[string]tetragon.Namespace{}
 	}
 	for name, n := range st.NS {
-		ns[name] = tracingpolicy.Namespace{Inum: uint32(n.Inum), IsHost: n.IsHost} //nolint:gosec // an inode number of 32 bits.
+		ns[name] = tetragon.Namespace{Inum: uint32(n.Inum), IsHost: n.IsHost} //nolint:gosec // an inode number of 32 bits.
 	}
 	p.Namespaces = ns
 
-	var c tracingpolicy.Capabilities
+	var c tetragon.Capabilities
 	for _, f := range []struct {
 		in  string
 		dst *[]string

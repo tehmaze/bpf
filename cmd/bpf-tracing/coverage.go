@@ -8,12 +8,12 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/tehmaze/bpf/tracingpolicy"
+	"github.com/tehmaze/bpf/support/tetragon"
 )
 
 var coverageKinds = []string{
-	tracingpolicy.CoverageHook, tracingpolicy.CoverageSelector, tracingpolicy.CoverageValue,
-	tracingpolicy.CoverageFilter, tracingpolicy.CoverageBinary, tracingpolicy.CoverageProcess, tracingpolicy.CoverageAction,
+	tetragon.CoverageHook, tetragon.CoverageSelector, tetragon.CoverageValue,
+	tetragon.CoverageFilter, tetragon.CoverageBinary, tetragon.CoverageProcess, tetragon.CoverageAction,
 }
 
 func runCoverage(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
@@ -51,7 +51,7 @@ func runCoverage(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return code
 	}
 
-	events := make([]*tracingpolicy.Event, len(p.events))
+	events := make([]*tetragon.Event, len(p.events))
 	for i, l := range p.events {
 		events[i] = l.ev
 	}
@@ -59,7 +59,7 @@ func runCoverage(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	status := exitOK
 
 	for i, pol := range policies {
-		rep, err := tracingpolicy.CoverageOf(pol, p.evals[i], events)
+		rep, err := tetragon.CoverageOf(pol, p.evals[i], events)
 		if err != nil {
 			say(stderr, "bpf-tracing: policy %s: %v\n", pol.Name, err)
 

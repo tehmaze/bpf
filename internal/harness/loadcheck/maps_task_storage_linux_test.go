@@ -16,7 +16,7 @@ import (
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/ctx"
 	"github.com/tehmaze/bpf/ebpf/maps"
-	"github.com/tehmaze/bpf/features"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // taskStorageSpec is one BPF_MAP_CREATE of a task storage map.
@@ -42,11 +42,11 @@ func createTaskStorage(t testing.TB, s taskStorageSpec) (*kmap, syscall.Errno) {
 		// Types: 1 is int (4 bytes, 32 bits); the value is an array of
 		// ints that has the value size.
 		b := newBTFBlob()
-		intID := b.add("int", features.BTFInt, false, 0, 4, 32)
+		intID := b.add("int", kernel.BTFInt, false, 0, 4, 32)
 		valID := intID
 		if s.value != 4 && s.value != 0 {
 			// A struct with one member per word: name, type, offset.
-			valID = b.add("val", features.BTFStruct, false, 1, s.value, b.name("a"), uint32(intID), 0)
+			valID = b.add("val", kernel.BTFStruct, false, 1, s.value, b.name("a"), uint32(intID), 0)
 		}
 		fd, errno, log := loadBTF(b.bytes())
 		if errno != 0 {

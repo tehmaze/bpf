@@ -6,8 +6,8 @@ import (
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/progs"
-	"github.com/tehmaze/bpf/features"
 	"github.com/tehmaze/bpf/internal/since"
+	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // ErrUnsupportedByKernel is wrapped by the errors that [Validate] and [New]
@@ -27,7 +27,7 @@ var kernelFloor = since.Floor
 // WithKernel makes [Validate] and [New] reject what the mainline kernel v does
 // not have: instruction set features and helper functions introduced after v,
 // and map types ([WithMaps]) that are newer. It is [WithFeatures] of
-// [features.Mainline](v). The errors are [*bpf.InstructionError] values
+// [kernel.Mainline](v). The errors are [*bpf.InstructionError] values
 // wrapping [ErrUnsupportedByKernel]. The zero version means the latest kernel
 // and restricts nothing; versions older than 4.19, the oldest the tables
 // cover, are treated as 4.19.
@@ -36,26 +36,26 @@ var kernelFloor = since.Floor
 // not "will the kernel v load it": the kernel verifier has changed between
 // releases too. See the package documentation.
 func WithKernel(v bpf.KernelVersion) Option {
-	return WithFeatures(features.Mainline(v))
+	return WithFeatures(kernel.Mainline(v))
 }
 
 // WithFeatures makes [Validate] and [New] reject what the set fs marks
-// [features.Absent]: instruction set features, helper IDs (for the program
+// [kernel.Absent]: instruction set features, helper IDs (for the program
 // type given by [WithProgramType], those that type may not call), kfunc calls,
 // map-value loads and, in [New], the types of the maps of [WithMaps]. What the
-// set marks [features.Unknown] is allowed, unless [WithStrictFeatures] is set.
+// set marks [kernel.Unknown] is allowed, unless [WithStrictFeatures] is set.
 // A nil set means the latest kernel and restricts nothing.
 //
 // The errors wrap [ErrUnsupportedByKernel]; those about instructions are
 // [*bpf.InstructionError] values. A later WithKernel or WithFeatures replaces
 // an earlier one.
-func WithFeatures(fs *features.Set) Option {
+func WithFeatures(fs *kernel.Set) Option {
 	return func(c *config) { c.features = fs }
 }
 
 // WithStrictFeatures makes [WithFeatures] also reject what the set marks
-// [features.Unknown], with an error wrapping [ErrUnsupportedByKernel] that
-// says the feature was not measured. The sets of [features.Mainline] do not
+// [kernel.Unknown], with an error wrapping [ErrUnsupportedByKernel] that
+// says the feature was not measured. The sets of [kernel.Mainline] do not
 // date everything (the helpers per program type, for one), so strict checks
 // against them are stricter than the version tables can satisfy for IDs they
 // do not name.
@@ -66,7 +66,7 @@ func WithStrictFeatures() Option {
 // WithProgramType tells [Validate] and [New] the type of the program, which
 // makes the helper check per type: a helper that the set marks Absent for
 // programs of type t is rejected, though the kernel has it. Sets with no data
-// per type, such as those of [features.Mainline], answer from the global
+// per type, such as those of [kernel.Mainline], answer from the global
 // helper IDs. Without the option only the global answer is used.
 func WithProgramType(t progs.Type) Option {
 	return func(c *config) { c.progType, c.hasProgType = t, true }
@@ -122,29 +122,29 @@ var featureNames = [numFeatures]string{
 	featGotox:           "gotox",
 }
 
-// featureISA maps each feature to the feature of package features. The
+// featureISA maps each feature to the feature of package kernel. The
 // atomic load and store share one feature here and are told apart by the
 // opcode (see gate).
-var featureISA = [numFeatures]features.ISA{
-	featJmp32:           features.ISAJmp32,
-	featCallLocal:       features.ISACallLocal,
-	featLdimm64MapValue: features.ISALdImm64MapValue,
-	featCallKfunc:       features.ISACallKfunc,
-	featAtomicAdd32:     features.ISAAtomicAdd32,
-	featAtomicLogic:     features.ISAAtomicLogic,
-	featAtomicFetch:     features.ISAAtomicFetch,
-	featAtomicXchg:      features.ISAAtomicXchg,
-	featAtomicCmpxchg:   features.ISAAtomicCmpxchg,
-	featMemsx:           features.ISAMemsx,
-	featSdiv:            features.ISASdiv,
-	featMovsx:           features.ISAMovsx,
-	featBswap:           features.ISABswap,
-	featGotol:           features.ISAGotol,
-	featLdimm64Func:     features.ISALdImm64Func,
-	featMayGoto:         features.ISAMayGoto,
-	featAddrSpaceCast:   features.ISAAddrSpaceCast,
-	featAtomicLoadStore: features.ISALoadAcquire,
-	featGotox:           features.ISAGotox,
+var featureISA = [numFeatures]kernel.ISA{
+	featJmp32:           kernel.ISAJmp32,
+	featCallLocal:       kernel.ISACallLocal,
+	featLdimm64MapValue: kernel.ISALdImm64MapValue,
+	featCallKfunc:       kernel.ISACallKfunc,
+	featAtomicAdd32:     kernel.ISAAtomicAdd32,
+	featAtomicLogic:     kernel.ISAAtomicLogic,
+	featAtomicFetch:     kernel.ISAAtomicFetch,
+	featAtomicXchg:      kernel.ISAAtomicXchg,
+	featAtomicCmpxchg:   kernel.ISAAtomicCmpxchg,
+	featMemsx:           kernel.ISAMemsx,
+	featSdiv:            kernel.ISASdiv,
+	featMovsx:           kernel.ISAMovsx,
+	featBswap:           kernel.ISABswap,
+	featGotol:           kernel.ISAGotol,
+	featLdimm64Func:     kernel.ISALdImm64Func,
+	featMayGoto:         kernel.ISAMayGoto,
+	featAddrSpaceCast:   kernel.ISAAddrSpaceCast,
+	featAtomicLoadStore: kernel.ISALoadAcquire,
+	featGotox:           kernel.ISAGotox,
 }
 
 // featureTable has the introducing kernel of every feature, indexed by
@@ -212,11 +212,11 @@ const (
 	verdictNotMeasured
 )
 
-func (c *config) verdict(st features.State) verdict {
+func (c *config) verdict(st kernel.State) verdict {
 	switch {
-	case st == features.Absent:
+	case st == kernel.Absent:
 		return verdictAbsent
-	case st == features.Unknown && c.strict:
+	case st == kernel.Unknown && c.strict:
 		return verdictNotMeasured
 	}
 	return verdictOK
@@ -244,7 +244,7 @@ func (c *config) rejection(v verdict, what string, introduced bpf.KernelVersion,
 	return fmt.Sprintf("%s was not measured on %s", what, c.features.Name())
 }
 
-func (c *config) needs(pc int, f feature, isa features.ISA) error {
+func (c *config) needs(pc int, f feature, isa kernel.ISA) error {
 	v := c.verdict(c.features.ISA(isa))
 	if v == verdictOK {
 		return nil
@@ -277,7 +277,7 @@ func (c *config) gate(pc int, ins Instruction) error {
 			f := atomicFeature(code, ins.Imm)
 			isa := featureISA[f]
 			if AtomicOp(ins.Imm) == AtomicStoreRel {
-				isa = features.ISAStoreRelease
+				isa = kernel.ISAStoreRelease
 			}
 			return c.needs(pc, f, isa)
 		}
@@ -363,7 +363,7 @@ func (c *config) gateHelper(pc int, id int32) error {
 	if named {
 		what = "helper bpf_" + h.Name
 	}
-	if !c.hasProgType || c.features.Helper(id) == features.Absent {
+	if !c.hasProgType || c.features.Helper(id) == kernel.Absent {
 		introduced, known := c.features.HelperSince(id)
 		return c.reject(pc, v, what, introduced, known)
 	}
@@ -372,7 +372,7 @@ func (c *config) gateHelper(pc int, id int32) error {
 	if v == verdictNotMeasured {
 		return insnError(pc, ErrUnsupportedByKernel, "%s was not measured for %v programs on %s", what, c.progType, c.features.Name())
 	}
-	if target, ok := c.mainline(); ok && c.features.ProgramType(c.progType) == features.Absent {
+	if target, ok := c.mainline(); ok && c.features.ProgramType(c.progType) == kernel.Absent {
 		if e, found := since.ByID(since.ProgTypes, int64(c.progType)); found {
 			return insnError(pc, ErrUnsupportedByKernel, "program type %v requires kernel %v (target %v)", c.progType, e.Since, target)
 		}

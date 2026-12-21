@@ -48,6 +48,9 @@ type regState struct {
 	// MemSize is the size of the memory a PtrToMem(OrNull) points to.
 	MemSize int
 
+	// ReadOnly marks a PtrToMem the program may only read.
+	ReadOnly bool
+
 	// BTFID is the BTF type ID of a PtrToBTFID(OrNull).
 	BTFID uint32
 
@@ -479,7 +482,7 @@ func regCovers(old, cur *regState, ids map[uint32]uint32) bool {
 	case PtrToPacket, PtrToPacketMeta:
 		return cur.Range >= old.Range && idCovers(old.ID, cur.ID, ids)
 	case PtrToMem:
-		return old.MemSize == cur.MemSize
+		return old.MemSize == cur.MemSize && old.ReadOnly == cur.ReadOnly
 	case PtrToMemOrNull:
 		return old.MemSize == cur.MemSize && idCovers(old.ID, cur.ID, ids)
 	case PtrToBTFID:

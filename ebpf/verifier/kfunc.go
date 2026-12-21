@@ -1,0 +1,137 @@
+package verifier
+
+import (
+	"github.com/tehmaze/bpf/ebpf"
+)
+
+// kfuncDef is a kfunc the walk has rules for.
+type kfuncDef struct {
+	// major and minor are the release that added the kfunc.
+	major, minor uint16
+
+	// call runs a call of the kfunc at instruction pc.
+	call func(w *walker, st *verifierState, pc int) error
+}
+
+// kfuncs are the kfuncs the walk judges, the ones the interpreter runs. A
+// call of any other kfunc leaves the program unjudged.
+var kfuncs = map[string]kfuncDef{
+	"bpf_iter_num_new":       {6, 4, (*walker).iterNumNew},
+	"bpf_iter_num_next":      {6, 4, (*walker).iterNumNext},
+	"bpf_iter_num_destroy":   {6, 4, (*walker).iterNumDestroy},
+	"bpf_copy_from_user_str": {6, 12, (*walker).copyFromUserStr},
+	"bpf_strnstr":            {6, 17, (*walker).strSearch},
+	"bpf_strncasestr":        {6, 19, (*walker).strSearch},
+}
+
+// kfuncName returns the name of the kfunc that the call in names: the
+// extern its immediate indexes.
+func (w *walker) kfuncName(in *ebpf.Instruction) (string, error) {
+	if in.Imm < 0 || int(in.Imm) >= len(w.p.Externs) {
+		return "", errf(KindStructure, "kfunc call names extern %d of %d", in.Imm, len(w.p.Externs))
+	}
+	x := w.p.Externs[in.Imm]
+	if x.Kind != ebpf.ExternKfunc {
+		return "", errf(KindStructure, "kfunc call names %s %s", x.Kind, x.Name)
+	}
+	return x.Name, nil
+}
+
+// callKfunc runs a call of a kernel function.
+func (w *walker) callKfunc(st *verifierState, in *ebpf.Instruction, pc int) error {
+	name, err := w.kfuncName(in)
+	if err != nil {
+		return err
+	}
+	k, ok := kfuncs[name]
+	if !ok {
+		return notImpl("kfunc %s", name)
+	}
+	if !w.c.since(k.major, k.minor) {
+		return notImpl("kfunc %s before Linux %d.%d", name, k.major, k.minor)
+	}
+	if !w.p.GPL {
+		return notImpl("kfunc call from a program that is not GPL-compatible")
+	}
+	if st.Lock.Map != nil {
+		// Linux 7.3 lets a program run an iterator under a spin lock;
+		// the release that started to is not known.
+		return notImpl("kfunc call while holding a spin lock")
+	}
+	return k.call(w, st, pc)
+}
+
+// isIterNext reports whether the instruction at pc calls the next function
+// of an open-coded iterator.
+func (w *walker) isIterNext(pc int) bool {
+	in := w.g.at[pc]
+	if in == nil || in.Op != ebpf.OpCall || in.Src != ebpf.CallKfunc {
+		return false
+	}
+	name, err := w.kfuncName(in)
+	return err == nil && name == "bpf_iter_num_next"
+}
+
+// kfuncResult ends a kfunc call: R0 becomes r0 and R1 to R5 unreadable.
+func kfuncResult(st *verifierState, r0 regState) {
+	f := st.cur()
+	f.Regs[0] = r0
+	for r := 1; r <= 5; r++ {
+		f.Regs[r] = notInit()
+	}
+}
+
+// kfuncArgsSet checks that R1 to Rn hold something. The kernel does not
+// read some of the arguments that the kfuncs here take, so an unset one is
+// not judged.
+func kfuncArgsSet(st *verifierState, n int) error {
+	for regno := 1; regno <= n; regno++ {
+		if st.cur().Regs[regno].Type == NotInit {
+			return notImpl("kfunc argument R%d not set", regno)
+		}
+	}
+	return nil
+}
+
+// scalarArg checks that Rregno holds a scalar.
+func scalarArg(st *verifierState, regno int) error {
+	if st.cur().Regs[regno].Type != Scalar {
+		return errf(KindHelper, "R%d is not a scalar", regno)
+	}
+	return nil
+}
+
+// strSearch runs bpf_strnstr(s1, s2, len) or bpf_strncasestr. The kernel
+// does not check either string pointer, and reads them as the kernel reads
+// unsafe memory; the interpreter does the same.
+func (w *walker) strSearch(st *verifierState, _ int) error {
+	if err := kfuncArgsSet(st, 3); err != nil {
+		return err
+	}
+	if err := scalarArg(st, 3); err != nil {
+		return err
+	}
+	kfuncResult(st, unknownScalar())
+	return nil
+}
+
+// copyFromUserStr runs bpf_copy_from_user_str(dst, dst__sz, unsafe_ptr,
+// flags), which only a sleepable program may call. It writes up to dst__sz
+// bytes at dst; the user pointer is not checked.
+func (w *walker) copyFromUserStr(st *verifierState, _ int) error {
+	if w.p.Flags&FlagSleepable == 0 {
+		return errf(KindHelper, "program must be sleepable to call sleepable kfunc bpf_copy_from_user_str")
+	}
+	if err := kfuncArgsSet(st, 4); err != nil {
+		return err
+	}
+	alloc := -1
+	if err := w.sizeArg(st, 2, false, 1, true, &alloc); err != nil {
+		return err
+	}
+	if err := scalarArg(st, 4); err != nil {
+		return err
+	}
+	kfuncResult(st, unknownScalar())
+	return nil
+}

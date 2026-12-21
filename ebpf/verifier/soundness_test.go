@@ -35,11 +35,11 @@ func checkRun(t testing.TB, raw, ctx []byte) bool {
 	if err != nil || len(insns) == 0 || len(insns) > 512 {
 		return false
 	}
-	p := &Program{Instructions: insns, Type: progs.TypeSocketFilter, Maps: testMaps()}
+	p := &Program{Instructions: insns, Type: progs.TypeSocketFilter, Maps: testMaps(), GPL: true, Externs: testExterns}
 	if _, err := Verify(p, WithComplexityLimit(20000)); err != nil {
 		return false
 	}
-	vm, err := ebpf.New(insns, ebpf.WithMaps(runMaps()...), ebpf.WithInstructionLimit(100000))
+	vm, err := ebpf.New(insns, ebpf.WithMaps(runMaps()...), ebpf.WithInstructionLimit(100000), ebpf.WithExterns(testExterns))
 	if err != nil {
 		return false
 	}
@@ -54,8 +54,8 @@ func checkRun(t testing.TB, raw, ctx []byte) bool {
 
 func acceptedCorpus(t testing.TB) [][]byte {
 	var out [][]byte
-	for _, c := range slices.Concat(walkCases, callbackCases) {
-		if c.want != "" || c.noRun || c.typ != 0 || len(c.opts) > 0 {
+	for _, c := range slices.Concat(walkCases, callbackCases, kfuncCases) {
+		if c.want != "" || c.noRun || c.typ != 0 || len(c.opts) > 0 || c.flags != 0 {
 			continue
 		}
 		raw, err := ebpf.Encode(build(t, c.prog), binary.LittleEndian)

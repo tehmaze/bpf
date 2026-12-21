@@ -111,6 +111,12 @@ type walker struct {
 	// started, callbacks the number of those paths.
 	spawn     *verifierState
 	callbacks int
+
+	// iterPrev is the state of the previous iteration of the iterator
+	// loop whose next call the path is at, iterLoops the number of
+	// iterations walked.
+	iterPrev  *verifierState
+	iterLoops int
 }
 
 // walkStats are the work counts of one walk, kept whether it accepts or
@@ -165,6 +171,10 @@ func verify(p *Program, c *config) (*Result, error) {
 		// used when it compares callback iterations, so its walk ends
 		// where this one, which compares every bound, may run on.
 		err = notImpl("callback iterations that do not converge")
+	}
+	if w.iterLoops > 0 && errors.As(err, &e) && e.Kind == KindComplexity {
+		// The same holds for the iterations of an iterator loop.
+		err = notImpl("iterator loops that do not converge")
 	}
 	if c.stats != nil {
 		*c.stats = walkStats{processed: w.processed, compares: w.compares}
@@ -296,10 +306,11 @@ func (w *walker) prune(cur *branch, pc int) (bool, error) {
 	list := w.states[pc]
 	mayGoto := w.g.at[pc].Op == ebpf.OpMayGoto
 	callback := isCallbackSite(w.g.at[pc])
+	iterNext := w.isIterNext(pc)
 	for i := len(list) - 1; i >= 0; i-- {
 		s := list[i]
 		switch {
-		case s.live == 0, callback:
+		case s.live == 0, callback, iterNext:
 			// At a call that runs a callback, a state still being
 			// explored also covers: the callback iterations have
 			// converged. A state identical to one still being explored
@@ -319,8 +330,16 @@ func (w *walker) prune(cur *branch, pc int) (bool, error) {
 	}
 	snap := w.snapshot(st, pc)
 	fp, regFP := w.fingerprint(snap)
+	if iterNext {
+		// The state of the previous iteration tells the call which
+		// scalars to widen.
+		w.iterPrev = prevIteration(cur.anc, pc)
+	}
 	for _, s := range list {
-		if s.live > 0 && s.st.MayGotoDepth == snap.MayGotoDepth && w.sameLoopState(s, snap, fp, regFP) {
+		// An iterator ends its loop, so the kernel does not look for an
+		// infinite one at its next call, nor between iterations.
+		if s.live > 0 && s.st.MayGotoDepth == snap.MayGotoDepth && w.sameLoopState(s, snap, fp, regFP) &&
+			!itersDiffer(s.st, snap) {
 			return false, &Error{Insn: pc, Msg: fmt.Sprintf("infinite loop detected at insn %d", pc), Kind: KindLoop}
 		}
 	}
@@ -430,6 +449,12 @@ func identical(a, b *verifierState, anyFrame bool) bool {
 			if (ar == nil) != (br == nil) || ar != nil && !regIdentical(ar, br, ids, back) {
 				return false
 			}
+			// The depths of iterators tell iterations apart; prune
+			// compares them on its own.
+			ai, bi := af.Stack.iter(s), bf.Stack.iter(s)
+			if ai.Drained != bi.Drained || !sameID(ai.Ref, bi.Ref, ids, back) {
+				return false
+			}
 		}
 	}
 	for i, r := range a.Refs {
@@ -516,7 +541,7 @@ func regIdentical(a, b *regState, ids, back map[uint32]uint32) bool {
 	if a.Type == Scalar {
 		return true
 	}
-	if a.Off != b.Off || a.Range != b.Range || a.MemSize != b.MemSize || a.BTFID != b.BTFID ||
+	if a.Off != b.Off || a.Range != b.Range || a.MemSize != b.MemSize || a.ReadOnly != b.ReadOnly || a.BTFID != b.BTFID ||
 		a.Frame != b.Frame || !sameMap(a.Map, b.Map) {
 		return false
 	}

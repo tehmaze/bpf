@@ -149,6 +149,11 @@ var lockCases = []walkCase{
 		a.Emit(lockCall(r0, helperSpinLock)...)
 		a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
 	}, want: "not implemented"},
+	// Linux 7.3 lets an iterator run under the lock; when that started
+	// is not known.
+	{name: "kfunc call under the lock", prog: locked(lockCall(r6, helperSpinLock),
+		[]ebpf.Instruction{ebpf.Mov64Imm(r1, 0), ebpf.Mov64Imm(r2, 0), ebpf.Mov64Imm(r3, 0), kcall(kStrnstr)},
+		lockCall(r6, helperSpinUnlock)), want: "not implemented"},
 	{name: "tracing program", typ: progs.TypeKprobe, prog: locked(lock, unlock),
 		want: "tracing progs cannot use bpf_spin_lock yet", insn: 1, kind: KindOther},
 }
@@ -165,7 +170,7 @@ func TestSpinLock(t *testing.T) {
 			if typ == progs.TypeUnspec {
 				typ = progs.TypeSchedCLS
 			}
-			checkWalk(t, c, &Program{Instructions: build(t, c.prog), Type: typ, Maps: ms, GPL: true})
+			checkWalk(t, c, &Program{Instructions: build(t, c.prog), Type: typ, Maps: ms, GPL: true, Externs: testExterns})
 		})
 	}
 }

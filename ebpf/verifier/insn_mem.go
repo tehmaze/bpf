@@ -285,6 +285,9 @@ func (w *walker) memAccess(st *verifierState, regno, insnOff, size int, write bo
 			return regState{}, errf(KindPointerArith, "R%d leaks addr into packet", regno)
 		}
 	case PtrToMem:
+		if write && r.ReadOnly {
+			return regState{}, errf(KindMemAccess, "R%d cannot write into rdonly_mem", regno)
+		}
 		if r.ID != 0 && r.Off != 0 && w.c.allocMemOffsetChecked() {
 			// Memory reserved from a ring buffer must be used through the
 			// pointer the helper returned.
@@ -463,6 +466,9 @@ func (s *stackState) markMisc(off, size int) {
 // hi+size may be touched.
 func (w *walker) stackVar(fs *funcState, regno, lo, hi, size int, write bool, val regState, signed bool) (regState, error) {
 	s := &fs.Stack
+	if s.holdsIter(lo, hi+size) {
+		return regState{}, notImpl("variable-offset access that may touch an iterator")
+	}
 	if write {
 		if val.isPtr() {
 			return regState{}, errf(KindMemAccess, "invalid size of register spill")

@@ -27,6 +27,10 @@ type VerifyInput struct {
 
 	// Maps are the maps of [WithMaps]; LD_IMM64 map loads name them by index.
 	Maps []maps.Map
+
+	// Externs are the externs of [WithExterns]; kfunc calls and ksym loads
+	// name them by index.
+	Externs []Extern
 }
 
 // Verifier judges a program the way the kernel's verifier does, tracking
@@ -58,7 +62,7 @@ func (c *config) track(insns []Instruction) (reject, unverified error) {
 	if c.verifier == nil {
 		return nil, nil
 	}
-	in := VerifyInput{Features: c.features, Maps: c.maps}
+	in := VerifyInput{Features: c.features, Maps: c.maps, Externs: c.externs}
 	if c.hasProgType {
 		in.ProgramType = c.progType
 	}

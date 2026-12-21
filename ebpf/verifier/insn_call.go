@@ -19,8 +19,10 @@ func (w *walker) call(st *verifierState, in *ebpf.Instruction, pc int) error {
 		return w.callHelper(st, in)
 	case ebpf.CallPseudo:
 		return w.callLocal(st, in, pc)
+	case ebpf.CallKfunc:
+		return w.callKfunc(st, in, pc)
 	}
-	return notImpl("kernel function call")
+	return notImpl("call with source %d", in.Src)
 }
 
 // callLocal runs a bpf-to-bpf call: it pushes a frame for the callee.
@@ -427,6 +429,9 @@ func (w *walker) helperMem(st *verifierState, regno, size int, write bool) error
 		}
 		return checkPacket(regno, r, 0, size)
 	case PtrToMem:
+		if write && r.ReadOnly {
+			return errf(KindMemAccess, "R%d cannot write into rdonly_mem", regno)
+		}
 		if size == 0 {
 			return nil
 		}
@@ -456,6 +461,9 @@ func (w *walker) helperStack(st *verifierState, regno int, r *regState, size int
 	}
 	w.noteDepth(fs, -int(lo))
 	end := int(hi) + size
+	if fs.Stack.holdsIter(int(lo), end) {
+		return notImpl("helper access to the stack slot of an iterator")
+	}
 	if write {
 		if variable {
 			for a := int(lo); a < end; a++ {

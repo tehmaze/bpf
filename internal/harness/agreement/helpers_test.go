@@ -429,7 +429,7 @@ func selftestPrograms(dir string) ([]program, error) {
 		insns, maps := compactMaps(c.Insns, c.Maps, c.Used, spec)
 		prog := &verifier.Program{
 			Instructions: insns, Type: typ, AttachType: attachTypes[c.Attach],
-			Maps: maps, GPL: true, Flags: caseFlags(c),
+			Maps: maps, GPL: true, Flags: caseFlags(c), Externs: c.Externs,
 		}
 		if fi := funcInfo(spec, c); fi != nil {
 			prog.BTF, prog.FuncInfo = spec, fi

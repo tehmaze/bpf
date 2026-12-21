@@ -77,11 +77,12 @@ func lookup(a *ebpf.Assembler, m int32) {
 }
 
 type walkCase struct {
-	name string
-	prog func(a *ebpf.Assembler)
-	typ  progs.Type
-	opts []Option
-	gpl  bool
+	name  string
+	prog  func(a *ebpf.Assembler)
+	typ   progs.Type
+	opts  []Option
+	gpl   bool
+	flags uint32
 
 	// want is empty for an accepted program, else the message the rejection
 	// contains.
@@ -625,7 +626,8 @@ func (c walkCase) program(t testing.TB) *Program {
 	if typ == 0 {
 		typ = progs.TypeSocketFilter
 	}
-	return &Program{Instructions: build(t, c.prog), Type: typ, Maps: testMaps(), GPL: c.gpl}
+	return &Program{Instructions: build(t, c.prog), Type: typ, Maps: testMaps(), GPL: c.gpl, Flags: c.flags,
+		Externs: testExterns}
 }
 
 func TestWalk(t *testing.T) { runWalkCases(t, walkCases) }

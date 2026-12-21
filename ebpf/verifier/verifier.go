@@ -32,6 +32,13 @@ type Program struct {
 	// PseudoMapIdxValue name them the same way.
 	Maps []MapSpec
 
+	// Externs are the kfuncs and ksyms the program references, as
+	// [ebpf.WithExterns] takes them: a CALL with source [ebpf.CallKfunc]
+	// names Externs[Imm]. The walk judges the calls of the kfuncs the
+	// interpreter implements, from the release that added each one, and
+	// leaves a program that calls any other kfunc unjudged.
+	Externs []ebpf.Extern
+
 	// Lines maps instruction slots to source lines, sorted by Insn. It is
 	// optional and only used to annotate an [*Error].
 	Lines []LineInfo

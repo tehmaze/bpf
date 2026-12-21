@@ -509,10 +509,11 @@ func TestOracleSockLookup(t *testing.T) {
 	// calibrate fills the fields that the interpreter cannot know.
 	calibrate := func(name string, s *ctx.Socket, helper int32) {
 		t.Helper()
-		tuple := tupleBytes(netip.AddrPortFrom(s.RemoteIP, s.RemotePort), netip.AddrPortFrom(s.LocalIP, s.LocalPort))
-		if !s.RemoteIP.IsValid() {
-			tuple = tupleBytes(netip.MustParseAddrPort("203.0.113.9:4"), netip.AddrPortFrom(s.LocalIP, s.LocalPort))
+		src := netip.MustParseAddrPort("203.0.113.9:4")
+		if s.RemoteIP.IsValid() {
+			src = netip.AddrPortFrom(s.RemoteIP, s.RemotePort)
 		}
+		tuple := tupleBytes(src, netip.AddrPortFrom(s.LocalIP, s.LocalPort))
 		kp := newSockProgram(k, helper, tuple, 12, curNetNS, 0)
 		slots, err := kernelSlots(t, kp)
 		dropped := kp.drop

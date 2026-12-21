@@ -19,7 +19,7 @@ import (
 )
 
 // releases are the releases that have a schema file.
-var releases = []tetragon.Release{"v1.8.0", "v1.7.1"}
+var releases = []tetragon.Release{"v1.8.0", "v1.7.1", "v1.7.0"}
 
 func schemaPath(rel tetragon.Release) string {
 	return "../schema/tracingpolicy." + string(rel) + ".json"

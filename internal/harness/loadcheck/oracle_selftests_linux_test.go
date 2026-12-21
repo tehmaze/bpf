@@ -519,6 +519,12 @@ func (r *corpusRunner) run(c *selftests.Case) loadcheck.Record {
 			}
 		}
 	}
+	if c.Object && !res.Loaded && res.BTF == loadcheck.BTFDropped {
+		// Loaded without the BTF that the kernel refused, the program has
+		// no func_info either, which global functions and kfunc calls
+		// need: the rejection is the harness's.
+		return inconclusive(reasonObjectBTFDropped, "BTF refused: "+st.BTFErr+"; "+rec.Detail)
+	}
 	if c.Object && !res.Loaded && objectBTFRejected(rec.Detail) {
 		// The kernel refused the debug information or an extern's BTF ID
 		// that this harness made, not the program.

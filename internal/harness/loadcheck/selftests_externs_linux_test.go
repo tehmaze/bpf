@@ -38,6 +38,11 @@ const (
 	// reasonObjectBTF: the kernel refused such a program over its BTF,
 	// func_info, line_info or an extern's BTF ID: records this harness made.
 	reasonObjectBTF = "object-btf-rejected"
+
+	// reasonObjectBTFDropped: the kernel refused the BTF of such a
+	// program, and the program, loaded without it and its func_info, was
+	// rejected.
+	reasonObjectBTFDropped = "object-btf-dropped"
 )
 
 // checkObjectFuncInfo checks that each func_info record of a program that

@@ -380,8 +380,13 @@ func (m *Machine) setupTask(w *world, task *ctx.Object, p Process) error {
 	if err != nil {
 		return err
 	}
-	if err := mm.SetPtr("user_ns", userns); err != nil {
-		return err
+	// struct mm_struct carried user_ns through 7.0 but not 7.3; where the
+	// member is gone the task's user namespace is read from the cred instead,
+	// so set it only where mm still has it.
+	if mm.Has("user_ns") {
+		if err := mm.SetPtr("user_ns", userns); err != nil {
+			return err
+		}
 	}
 	if err := task.SetPtr("mm", mm); err != nil {
 		return err
@@ -396,9 +401,30 @@ func (m *Machine) setupTask(w *world, task *ctx.Object, p Process) error {
 		v    uint64
 	}{
 		{"uid.val", uint64(p.UID)}, {"euid.val", uint64(p.UID)}, {"suid.val", uint64(p.UID)}, {"fsuid.val", uint64(p.UID)},
-		{"cap_permitted.val", p.Caps.Permitted}, {"cap_effective.val", p.Caps.Effective}, {"cap_inheritable.val", p.Caps.Inheritable},
 	} {
 		if err := cred.Set(f.path, f.v); err != nil {
+			return err
+		}
+	}
+	// kernel_cap_t is { u64 val } from 6.3 on and { u32 cap[2] } before it;
+	// write whichever layout the BTF has, splitting the value into its low and
+	// high words for the older one.
+	setCap := func(member string, v uint64) error {
+		if cred.Has(member + ".val") {
+			return cred.Set(member+".val", v)
+		}
+		if err := cred.Set(member+".cap[0]", v&0xffffffff); err != nil {
+			return err
+		}
+		return cred.Set(member+".cap[1]", v>>32)
+	}
+	for _, c := range []struct {
+		member string
+		v      uint64
+	}{
+		{"cap_permitted", p.Caps.Permitted}, {"cap_effective", p.Caps.Effective}, {"cap_inheritable", p.Caps.Inheritable},
+	} {
+		if err := setCap(c.member, c.v); err != nil {
 			return err
 		}
 	}

@@ -97,6 +97,10 @@ func (p *Policy) Evaluator(opts CompileOptions) (*Evaluator, error) {
 	if err := p.Validate(); err != nil {
 		return nil, err
 	}
+	p, err := p.expandGroups(true)
+	if err != nil {
+		return nil, err
+	}
 	if err := p.checkMultiplexed(opts); err != nil {
 		return nil, err
 	}
@@ -125,7 +129,7 @@ func (p *Policy) Evaluator(opts CompileOptions) (*Evaluator, error) {
 		ea := &evalArch{narrow: is32bit(a), rules: map[uint32][]evalRule{}}
 		for i, r := range rp.Rules {
 			for _, t := range ruleTargetsMux(a, r, opts.Syscalls, opts.Multiplexed) {
-				ea.rules[t.nr] = append(ea.rules[t.nr], evalRule{rule: i, action: r.Action, conds: t.conds})
+				ea.rules[t.nr] = append(ea.rules[t.nr], evalRule{rule: rp.origIndex(i), action: r.Action, conds: t.conds})
 			}
 		}
 		e.arches[a] = ea

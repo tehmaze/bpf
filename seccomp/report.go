@@ -177,15 +177,15 @@ func (p *Policy) report(opts CompileOptions) *Report {
 		for i, rule := range p.Rules {
 			ts := ruleTargetsMux(a, rule, opts.Syscalls, opts.Multiplexed)
 			if len(ts) == 0 {
-				if applies(rule, a) {
-					r.Skipped = append(r.Skipped, SkippedRule{Rule: i, Syscall: rule.Syscall, Arch: a})
+				if applies(rule, a) && !p.fromGroup(i) {
+					r.Skipped = append(r.Skipped, SkippedRule{Rule: p.origIndex(i), Syscall: rule.Syscall, Arch: a})
 				}
 				continue
 			}
 			for _, t := range ts {
 				byNR[t.nr] = append(byNR[t.nr], reportEntry{i, rule.Action, condKey(t.conds)})
 				if stub.answers(a, t.nr) {
-					r.Stubbed = append(r.Stubbed, StubbedRule{Rule: i, Syscall: rule.Syscall, Arch: a, Number: t.nr})
+					r.Stubbed = append(r.Stubbed, StubbedRule{Rule: p.origIndex(i), Syscall: rule.Syscall, Arch: a, Number: t.nr})
 				}
 			}
 		}
@@ -193,6 +193,10 @@ func (p *Policy) report(opts CompileOptions) *Report {
 			r.pairs(a, nr, es)
 		}
 		r.Unknown = append(r.Unknown, p.unknownRanges(a, opts, stub, byNR)...)
+	}
+	if p.groups != nil {
+		r.Duplicates = p.originalPairs(r.Duplicates)
+		r.Shadowed = p.originalPairs(r.Shadowed)
 	}
 	sortPairs := func(s []RulePair) {
 		slices.SortFunc(s, func(x, y RulePair) int {
@@ -332,6 +336,19 @@ func (p *Policy) holeNumbers(a Arch, opts CompileOptions, byNR map[uint32][]repo
 	}
 	if next <= hi {
 		out = append(out, [2]uint32{uint32(next), uint32(hi)})
+	}
+	return out
+}
+
+// originalPairs gives the pairs the indices of the original policy. Two
+// members of one group rule make no pair.
+func (p *Policy) originalPairs(pairs []RulePair) []RulePair {
+	out := pairs[:0]
+	for _, x := range pairs {
+		x.Rule, x.Other = p.origIndex(x.Rule), p.origIndex(x.Other)
+		if x.Rule != x.Other {
+			out = append(out, x)
+		}
 	}
 	return out
 }

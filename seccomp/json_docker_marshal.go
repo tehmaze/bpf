@@ -54,6 +54,10 @@ func (p *Policy) MarshalDockerWith(opts DockerMarshalOptions) ([]byte, error) {
 	if err := p.Validate(); err != nil {
 		return nil, err
 	}
+	p, err := p.expandGroups(true)
+	if err != nil {
+		return nil, err
+	}
 	var prof dockerProfile
 	name, errno, err := ociActionName(p.DefaultAction)
 	if err != nil {
@@ -80,11 +84,11 @@ func (p *Policy) MarshalDockerWith(opts DockerMarshalOptions) ([]byte, error) {
 	for i, r := range p.Rules {
 		inc, exc, err := p.dockerArchFilter(r.Arches)
 		if err != nil {
-			return nil, fmt.Errorf("%w: rule %d (%s): %w", ErrNotRepresentable, i, r.Syscall, err)
+			return nil, fmt.Errorf("%w: %s: %w", ErrNotRepresentable, p.ruleLabel(i), err)
 		}
 		conds, err := ociConds(r.Conds)
 		if err != nil {
-			return nil, fmt.Errorf("rule %d (%s): %w", i, r.Syscall, err)
+			return nil, fmt.Errorf("%s: %w", p.ruleLabel(i), err)
 		}
 		ck := condKey(conds)
 		k := fmt.Sprintf("%08x|%s|%s|%s", uint32(r.Action), ck, strings.Join(inc, ","), strings.Join(exc, ","))

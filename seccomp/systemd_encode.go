@@ -163,6 +163,11 @@ func (p *Policy) encodeSystemd(opts SystemdOptions) (*SystemdDirectives, error) 
 		return nil, err
 	}
 
+	p, err = p.expandGroups(true)
+	if err != nil {
+		return nil, err
+	}
+
 	e := &sdEncoder{opts: opts, rel: rel, native: native, local: local, p: p}
 
 	return e.encode()
@@ -362,7 +367,7 @@ func (e *sdEncoder) verdicts() (*sdWant, error) {
 	}
 
 	for i, r := range e.p.Rules {
-		what := fmt.Sprintf("rule %d (%s)", i, r.Syscall)
+		what := e.p.ruleLabel(i)
 
 		a, err := e.action(r.Action, what)
 		if err != nil {
@@ -385,7 +390,7 @@ func (e *sdEncoder) verdicts() (*sdWant, error) {
 		if !sdOnAny(r.Syscall, e.p.Arches, e.opts.Kernel) {
 			// Unknown to systemd's libseccomp, or to no architecture: a
 			// deny of it cannot be enforced.
-			if sdOnAny(r.Syscall, e.p.Arches, bpf.KernelVersion{}) && permits(a) < 2 {
+			if sdOnAny(r.Syscall, e.p.Arches, bpf.KernelVersion{}) && permits(a) < 2 && !e.p.fromGroup(i) {
 				return nil, e.unrepresentable("%s: a call systemd's libseccomp does not know at the target kernel", what)
 			}
 

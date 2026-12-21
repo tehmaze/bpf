@@ -93,8 +93,13 @@ func Stack(layers ...*Policy) (*Policy, error) {
 	if len(layers) == 0 {
 		return nil, fmt.Errorf("%w: no layers", ErrNotStackable)
 	}
+	layers = slices.Clone(layers)
 	for i, l := range layers {
 		if err := l.Validate(); err != nil {
+			return nil, fmt.Errorf("seccomp: layer %d: %w", i, err)
+		}
+		var err error
+		if layers[i], err = l.expandGroups(true); err != nil {
 			return nil, fmt.Errorf("seccomp: layer %d: %w", i, err)
 		}
 		if i > 0 && !sameArches(l.Arches, layers[0].Arches) {

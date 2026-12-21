@@ -189,7 +189,7 @@ func (p *Policy) forTarget(opts CompileOptions) (*Policy, error) {
 	}
 	q.Rules = make([]Rule, len(p.Rules))
 	for i, r := range p.Rules {
-		if r.Action, err = fix(r.Action, fmt.Sprintf("action of rule %d (%s)", i, r.Syscall)); err != nil {
+		if r.Action, err = fix(r.Action, "action of "+p.ruleLabel(i)); err != nil {
 			return nil, err
 		}
 		q.Rules[i] = r
@@ -322,6 +322,10 @@ func (p *Policy) EvaluateWith(arch Arch, d *Data, opts CompileOptions) (Action, 
 		return 0, err
 	}
 	if err := p.Validate(); err != nil {
+		return 0, err
+	}
+	p, err := p.expandGroups(true)
+	if err != nil {
 		return 0, err
 	}
 	if err := p.checkMultiplexed(opts); err != nil {

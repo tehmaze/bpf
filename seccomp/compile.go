@@ -217,13 +217,17 @@ func (p *Policy) compileWith(opts CompileOptions) ([]cbpf.RawInstruction, *Polic
 	if err := opts.validateKernelOptions(); err != nil {
 		return nil, nil, 0, err
 	}
+	p, err := p.expandGroups(true)
+	if err != nil {
+		return nil, nil, 0, err
+	}
 	if err := p.checkMultiplexed(opts); err != nil {
 		return nil, nil, 0, err
 	}
 	if err := p.checkResolved(opts); err != nil {
 		return nil, nil, 0, err
 	}
-	p, err := p.forTarget(opts)
+	p, err = p.forTarget(opts)
 	if err != nil {
 		return nil, nil, 0, err
 	}
@@ -274,7 +278,8 @@ var errTooLong = errors.New("seccomp: program too long")
 // ambiguous: no architecture, an unknown or duplicate architecture, an
 // unknown action, an empty syscall name, a rule architecture that is not in
 // the policy, an argument index above 5, an unknown comparison operator or a
-// width other than 0, 32 and 64. It is called by [Policy.Compile].
+// width other than 0, 32 and 64, and a group name ("@...") that is not a
+// group (see [ErrUnknownGroup]). It is called by [Policy.Compile].
 func (p *Policy) Validate() error {
 	if len(p.Arches) == 0 {
 		return fmt.Errorf("seccomp: policy has no architectures")
@@ -299,6 +304,11 @@ func (p *Policy) Validate() error {
 	for i, r := range p.Rules {
 		if r.Syscall == "" {
 			return fmt.Errorf("seccomp: rule %d has no syscall name", i)
+		}
+		if strings.HasPrefix(r.Syscall, "@") {
+			if _, err := ExpandGroup(r.Syscall); err != nil {
+				return fmt.Errorf("seccomp: rule %d: %w", i, err)
+			}
 		}
 		if err := validAction(r.Action); err != nil {
 			return fmt.Errorf("seccomp: rule %d (%s): %w", i, r.Syscall, err)

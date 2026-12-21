@@ -108,8 +108,8 @@ func (p *Policy) checkMultiplexed(opts CompileOptions) error {
 		if m.nr == i386IPC {
 			mux = "ipc"
 		}
-		return fmt.Errorf("%w: rule %d (%s) has conditions and i386 routes %s through %s; limit the rule to other architectures with Rule.Arches or set CompileOptions.Multiplexed to MultiplexLibseccomp",
-			ErrMultiplexedConds, i, r.Syscall, r.Syscall, mux)
+		return fmt.Errorf("%w: %s has conditions and i386 routes %s through %s; limit the rule to other architectures with Rule.Arches or set CompileOptions.Multiplexed to MultiplexLibseccomp",
+			ErrMultiplexedConds, p.ruleLabel(i), r.Syscall, mux)
 	}
 	return nil
 }
@@ -147,6 +147,10 @@ func (p *Policy) checkResolved(opts CompileOptions) error {
 		return nil
 	}
 	for i, r := range p.Rules {
+		if p.fromGroup(i) {
+			// A group names what an architecture has, not what it must have.
+			continue
+		}
 		for _, a := range p.Arches {
 			if !applies(r, a) {
 				continue
@@ -157,7 +161,7 @@ func (p *Policy) checkResolved(opts CompileOptions) error {
 			if _, ok := i386Mux[r.Syscall]; ok && a == ArchI386 {
 				continue
 			}
-			return &UnresolvedSyscallError{Rule: i, Syscall: r.Syscall, Arch: a}
+			return &UnresolvedSyscallError{Rule: p.origIndex(i), Syscall: r.Syscall, Arch: a}
 		}
 	}
 	return nil
@@ -260,7 +264,9 @@ func condHolds(cd Cond, arg uint64) bool {
 // that the default mode refuses to compile. Use [Policy.EvaluateWith] to get
 // [ErrMultiplexedConds].
 func (p *Policy) Evaluate(arch Arch, d *Data) Action {
-	return p.evaluate(arch, d, evalEnv{})
+	// A group that does not exist matches no call; Validate reports it.
+	q, _ := p.expandGroups(false)
+	return q.evaluate(arch, d, evalEnv{})
 }
 
 // evalEnv is the part of [CompileOptions] the reference interpreter needs.

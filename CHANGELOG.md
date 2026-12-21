@@ -9,12 +9,6 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- `ebpf`: the packet helpers of Cilium's tc and XDP datapath (checksum
-  replace, tunnel key, redirect, change tail and type, XDP load bytes and
-  buffer length).
-- `ebpf/ctx`: `NewTracingFunc` builds the fentry, fexit, fmod_ret or lsm
-  context from the BTF prototype of the attached function, and `Lookup` returns
-  the widest layout for those attach types.
 - `seccomp`: `EquivalentStack` compares two stacks of filters, as the kernel
   runs them, and returns an input on which they differ.
 - `seccomp`: `DecompilePaths` and `DecompileMemory` bound the paths and the
@@ -91,6 +85,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   `ctx.Env`, `get_retval` and `set_retval`, socket storage, dynptrs, and
   `d_path`, `get_task_stack`, `find_vma` and `copy_from_user_task` over
   per-task stacks, memory and memory maps in `ctx.Task`.
+- `ebpf`: the packet helpers of Cilium's tc and XDP datapath (checksum
+  replace, tunnel key, redirect, change tail and type, XDP load bytes and
+  buffer length).
 - `ebpf`: the `bpf_timer` helpers; map values can hold a `struct bpf_timer`,
   and `WithTimers` with `Timers.Advance` fires due callbacks on the host's
   schedule.

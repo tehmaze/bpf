@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"slices"
 	"strings"
 	"syscall"
@@ -391,9 +390,9 @@ func mapSpec(d testelf.MapDef, renum map[int]int, slotProgram func(name string) 
 	// libbpf fills in what the definition leaves out.
 	if d.Type == 4 { // BPF_MAP_TYPE_PERF_EVENT_ARRAY
 		spec.KeySize, spec.ValueSize = 4, 4
-		if spec.MaxEntries == 0 {
-			spec.MaxEntries = uint32(runtime.NumCPU())
-		}
+	}
+	if n, err := loadcheck.LibbpfMaxEntries(spec.Type, spec.MaxEntries); err == nil {
+		spec.MaxEntries = n
 	}
 	// A jump table is an array of struct bpf_insn_array_value (orig_off,
 	// xlated_off, jitted_off, padding): the kernel wants the original

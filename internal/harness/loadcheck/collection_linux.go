@@ -13,7 +13,6 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/tehmaze/bpf/ebpf/btf"
-	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/object"
 	"github.com/tehmaze/bpf/ebpf/progs"
 )
@@ -73,15 +72,11 @@ func LoadCollection(coll *object.Collection, names []string, opts ...Option) (*C
 			continue
 		}
 		spec := objectMapSpec(m)
-		if spec.Type == maps.TypePerfEventArray && spec.MaxEntries == 0 {
-			// libbpf gives a perf event array without a size one slot per
-			// possible CPU; the kernel refuses zero entries.
-			n, err := numPossibleCPUs()
-			if err != nil {
-				return nil, fmt.Errorf("loadcheck: sizing map %s: %w", m.Name, err)
-			}
-			spec.MaxEntries = uint32(n)
+		n, err := LibbpfMaxEntries(spec.Type, spec.MaxEntries)
+		if err != nil {
+			return nil, fmt.Errorf("loadcheck: sizing map %s: %w", m.Name, err)
 		}
+		spec.MaxEntries = n
 		fd, withBTF, errno := createMapBTF(spec, c.btfFD)
 		if errno != 0 {
 			return nil, mapError(i, spec, errno)

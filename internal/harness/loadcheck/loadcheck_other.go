@@ -83,3 +83,6 @@ func VmlinuxFuncID(name string) (uint32, error) { return 0, ErrUnsupportedOS }
 
 // AttachTracing always returns [ErrUnsupportedOS] on this operating system.
 func (p *Program) AttachTracing() (io.Closer, error) { return nil, ErrUnsupportedOS }
+
+// IterRead always returns [ErrUnsupportedOS] on this operating system.
+func (p *Program) IterRead() ([]byte, error) { return nil, ErrUnsupportedOS }

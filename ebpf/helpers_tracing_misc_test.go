@@ -2,6 +2,7 @@ package ebpf
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"syscall"
 	"testing"
@@ -221,5 +222,77 @@ func TestSeqWrite(t *testing.T) {
 	r := newTraceRun(t, nil, nil, 4)
 	if got := r.call(HelperSeqWrite, 0, r.ptr, 4); got != negE(eNOTSUP) {
 		t.Errorf("no Seq: %#x", got)
+	}
+}
+
+func TestSeqPrintf(t *testing.T) {
+	const (
+		dataOff = 32
+		strOff  = 192
+	)
+	tests := []struct {
+		name    string
+		fmt     string
+		args    []uint64 // a value of 1<<62 stands for the pointer to the string
+		fmtSize int      // 0: len(fmt)+1
+		dataLen int      // 0: 8*len(args)
+		seq     *overflowWriter
+		want    int64
+		out     string
+	}{
+		{name: "integers", fmt: "%d %u %x %%", args: []uint64{^uint64(41), 7, 255}, want: 0, out: "-42 7 ff %"},
+		{name: "string", fmt: "pid=%s;", args: []uint64{1 << 62}, want: 0, out: "pid=init;"},
+		{name: "long modifier", fmt: "%llu", args: []uint64{1 << 40}, want: 0, out: "1099511627776"},
+		{name: "plain text", fmt: "no args\n", want: 0, out: "no args\n"},
+		{name: "empty", fmt: "", want: 0, out: ""},
+		{name: "unknown conversion", fmt: "%q", args: []uint64{1}, want: -22},
+		{name: "too few arguments", fmt: "%d %d", args: []uint64{1}, want: -22},
+		{name: "data length not a multiple of 8", fmt: "%d", args: []uint64{1}, dataLen: 12, want: -22},
+		{name: "data length above 96", fmt: "x", args: make([]uint64, 13), want: -22},
+		{name: "format without NUL", fmt: "ab", fmtSize: 2, want: -22},
+		{name: "overflow", fmt: "abcdefgh", seq: &overflowWriter{limit: 4, err: ctx.ErrSeqOverflow}, want: -errnoOverflow},
+		{name: "other write error", fmt: "abc", seq: &overflowWriter{err: errors.New("disk")}, want: -errnoIO},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			w := tc.seq
+			if w == nil {
+				w = &overflowWriter{limit: 1 << 10}
+			}
+			r := newTraceRun(t, &ctx.Env{Seq: w}, nil, 256)
+			copy(r.buf, tc.fmt)
+			copy(r.buf[strOff:], "init")
+			for i, a := range tc.args {
+				if a == 1<<62 {
+					a = r.ptr + strOff
+				}
+				binary.NativeEndian.PutUint64(r.buf[dataOff+8*i:], a)
+			}
+			fmtSize := uint64(len(tc.fmt) + 1)
+			if tc.fmtSize != 0 {
+				fmtSize = uint64(tc.fmtSize)
+			}
+			dataLen := uint64(8 * len(tc.args))
+			if tc.dataLen != 0 {
+				dataLen = uint64(tc.dataLen)
+			}
+			data := r.ptr + dataOff
+			if dataLen == 0 {
+				data = 0
+			}
+			got := int64(r.call(HelperSeqPrintf, 0, r.ptr, fmtSize, data, dataLen))
+			if got != tc.want {
+				t.Errorf("result = %d, want %d", got, tc.want)
+			}
+			if tc.want == 0 && w.buf.String() != tc.out {
+				t.Errorf("seq = %q, want %q", w.buf.String(), tc.out)
+			}
+		})
+	}
+
+	r := newTraceRun(t, nil, nil, 16)
+	copy(r.buf, "x")
+	if got := int64(r.call(HelperSeqPrintf, 0, r.ptr, 2, 0, 0)); got != -eNOTSUP {
+		t.Errorf("without Seq: %d, want -EOPNOTSUPP", got)
 	}
 }

@@ -121,10 +121,29 @@ type Socket struct {
 	// TCP are the counters of a TCP socket.
 	TCP TCPInfo
 
-	mu       sync.Mutex
-	sock     []byte
-	tcp      []byte
-	sockOnce bool
+	mu        sync.Mutex
+	destroyed bool
+	sock      []byte
+	tcp       []byte
+	sockOnce  bool
+}
+
+// Destroy aborts the socket, as bpf_sock_destroy does: the owner sees
+// ECONNABORTED on its next operation and a TCP peer gets a reset. It is the
+// state change that the kfunc makes, and may be called by the host as well.
+// It is safe for concurrent use; the socket's images do not change.
+func (s *Socket) Destroy() {
+	s.mu.Lock()
+	s.destroyed = true
+	s.mu.Unlock()
+}
+
+// Destroyed reports whether [Socket.Destroy] was called, which a host reads
+// after a run to learn which sockets a program aborted.
+func (s *Socket) Destroyed() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.destroyed
 }
 
 // SockImage returns the socket as struct bpf_sock, 80 bytes, as a program

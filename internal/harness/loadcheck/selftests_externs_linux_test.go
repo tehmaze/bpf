@@ -2,7 +2,6 @@ package loadcheck_test
 
 import (
 	"bufio"
-	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -14,20 +13,41 @@ import (
 	"github.com/tehmaze/bpf/internal/harness/selftests"
 )
 
-// reasonExternUnresolved marks a selftest whose kfunc or ksym the running
-// kernel does not have in its vmlinux BTF or /proc/kallsyms. Most are the
-// bpf_testmod kfuncs: the test module is not loaded in the guests.
-const reasonExternUnresolved = "extern-unresolved"
+// The reasons of a selftest whose externs cannot be resolved the way
+// libbpf would. Most strong ones are the bpf_testmod kfuncs: the test module
+// is not loaded in the guests.
+const (
+	// reasonExternUnresolved: a strong kfunc or ksym that the running
+	// kernel's vmlinux BTF or /proc/kallsyms does not have.
+	reasonExternUnresolved = "extern-unresolved"
 
-// errExternUnresolved wraps the name of a strong extern that the kernel
-// does not provide.
-var errExternUnresolved = errors.New("extern not in the running kernel")
+	// reasonWeakKfunc: a weak kfunc that the kernel does not have. libbpf
+	// turns its calls into poisoned ones, which this harness does not.
+	reasonWeakKfunc = "weak-kfunc-unresolved"
+
+	// reasonKallsymsHidden: an untyped ksym, but /proc/kallsyms shows no
+	// addresses (kptr_restrict), so a found symbol would read as 0.
+	reasonKallsymsHidden = "kallsyms-hidden"
+)
+
+// externError is why an extern could not be resolved; reason is one of the
+// constants above.
+type externError struct {
+	reason string
+	msg    string
+}
+
+func (e *externError) Error() string { return e.msg }
 
 // kernelSyms is what the running kernel offers for resolving externs: its
 // vmlinux BTF (nil before 5.2) and the addresses of /proc/kallsyms.
 type kernelSyms struct {
 	btf      *btf.Spec
 	kallsyms map[string]uint64
+
+	// kallsymsShown is set when /proc/kallsyms gave at least one address
+	// that is not 0: with kptr_restrict hiding them, every address is 0.
+	kallsymsShown bool
 }
 
 // readKernelSyms reads /sys/kernel/btf/vmlinux and /proc/kallsyms. Either may
@@ -55,6 +75,7 @@ func readKernelSyms(t testing.TB) *kernelSyms {
 		if err != nil || addr == 0 {
 			continue
 		}
+		k.kallsymsShown = true
 		if _, dup := k.kallsyms[fields[2]]; !dup {
 			k.kallsyms[fields[2]] = addr
 		}
@@ -89,8 +110,9 @@ func (k *kernelSyms) btfID(name string, kind btf.Kind) (uint32, bool) {
 // gets the ID of the FUNC in vmlinux BTF (offset 0, so vmlinux itself), a
 // typed ksym the ID of its VAR, an untyped ksym becomes a plain LD_IMM64 of
 // its kallsyms address, and a weak ksym that the kernel lacks loads 0. A
-// strong extern that the kernel lacks, and a weak kfunc (libbpf turns its
-// call into a poisoned one), is an error wrapping errExternUnresolved.
+// strong extern that the kernel lacks, a weak kfunc that it lacks (libbpf
+// turns its call into a poisoned one) and an untyped ksym when kallsyms
+// hides its addresses are an *externError that names the reason.
 func (k *kernelSyms) resolveExterns(insns []ebpf.Instruction, externs []ebpf.Extern) ([]ebpf.Instruction, error) {
 	out := append([]ebpf.Instruction(nil), insns...)
 	for i, in := range out {
@@ -106,8 +128,11 @@ func (k *kernelSyms) resolveExterns(insns []ebpf.Instruction, externs []ebpf.Ext
 		switch {
 		case isCall:
 			id, ok := k.btfID(e.Name, btf.KindFunc)
-			if !ok {
-				return nil, fmt.Errorf("%w: kfunc %s", errExternUnresolved, e.Name)
+			switch {
+			case !ok && e.Weak:
+				return nil, &externError{reasonWeakKfunc, "weak kfunc " + e.Name + " not in vmlinux BTF"}
+			case !ok:
+				return nil, &externError{reasonExternUnresolved, "kfunc " + e.Name + " not in vmlinux BTF"}
 			}
 			out[i].Imm, out[i].Off = int32(id), 0 //nolint:gosec // a BTF type ID
 		case e.Typed:
@@ -118,12 +143,15 @@ func (k *kernelSyms) resolveExterns(insns []ebpf.Instruction, externs []ebpf.Ext
 			case e.Weak:
 				out[i].Src, out[i].Imm, out[i].Imm64 = 0, 0, 0
 			default:
-				return nil, fmt.Errorf("%w: typed ksym %s", errExternUnresolved, e.Name)
+				return nil, &externError{reasonExternUnresolved, "typed ksym " + e.Name + " not in vmlinux BTF"}
 			}
 		default:
+			if !k.kallsymsShown {
+				return nil, &externError{reasonKallsymsHidden, "ksym " + e.Name + ": /proc/kallsyms shows no addresses"}
+			}
 			addr, ok := k.kallsyms[e.Name]
 			if !ok && !e.Weak {
-				return nil, fmt.Errorf("%w: ksym %s", errExternUnresolved, e.Name)
+				return nil, &externError{reasonExternUnresolved, "ksym " + e.Name + " not in /proc/kallsyms"}
 			}
 			out[i].Src, out[i].Imm, out[i].Imm64 = 0, int32(uint32(addr)), addr //nolint:gosec // the low half, as decoded
 		}

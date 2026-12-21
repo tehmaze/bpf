@@ -447,6 +447,10 @@ func (r *corpusRunner) run(c *selftests.Case) loadcheck.Record {
 	if len(c.Externs) > 0 {
 		var err error
 		if insns, err = r.syms.resolveExterns(insns, c.Externs); err != nil {
+			var ee *externError
+			if errors.As(err, &ee) {
+				return inconclusive(ee.reason, ee.msg)
+			}
 			return inconclusive(reasonExternUnresolved, err.Error())
 		}
 	}

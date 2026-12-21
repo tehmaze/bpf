@@ -124,6 +124,11 @@ func (w *walker) slice(st *verifierState, readOnly bool) error {
 			return err
 		}
 	} else {
+		if buf.Type == Scalar && !w.c.since(7, 3) {
+			// Linux 7.3 rejects a buffer that is a scalar but not NULL;
+			// the releases before it take one.
+			return notImpl("a non-NULL scalar as the buffer of a slice before Linux 7.3")
+		}
 		// The kernel checks the buffer both as a read and as a write.
 		if err := w.sizeArg(st, 4, true, 3, false, nil); err != nil {
 			return err

@@ -20,6 +20,8 @@ const (
 var (
 	k64 = WithKernel(bpf.KernelVersion{Major: 6, Minor: 4})
 	k65 = WithKernel(bpf.KernelVersion{Major: 6, Minor: 5})
+	k72 = WithKernel(bpf.KernelVersion{Major: 7, Minor: 2})
+	k73 = WithKernel(bpf.KernelVersion{Major: 7, Minor: 3})
 	k71 = WithKernel(bpf.KernelVersion{Major: 7, Minor: 1})
 )
 
@@ -134,7 +136,11 @@ var dynKfuncCases = []walkCase{
 		prog: ctxProg(bufInit(), localDynptr(16), sliceOf(kDynSliceRdwr, dynOff, 4, true)), want: "not implemented"},
 	{name: "slice without a buffer", typ: progs.TypeSchedCLS, gpl: true,
 		prog: ctxProg(fromCtx(kDynFromSkb, dynOff), sliceOf(kDynSlice, dynOff, 14, false), keepSlice(), useSlice(13))},
-	{name: "slice with a scalar buffer", typ: progs.TypeSchedCLS, gpl: true,
+	{name: "slice with a scalar buffer before Linux 7.3", typ: progs.TypeSchedCLS, gpl: true, opts: []Option{k72},
+		prog: ctxProg(fromCtx(kDynFromSkb, dynOff), at(r1, dynOff), ins(ebpf.Mov64Imm(r2, 0), ebpf.Mov64Imm(r3, 8),
+			ebpf.Mov64Imm(r4, 4), kcall(kDynSlice))),
+		want: "not implemented"},
+	{name: "slice with a scalar buffer on Linux 7.3", typ: progs.TypeSchedCLS, gpl: true, opts: []Option{k73},
 		prog: ctxProg(fromCtx(kDynFromSkb, dynOff), at(r1, dynOff), ins(ebpf.Mov64Imm(r2, 0), ebpf.Mov64Imm(r3, 8),
 			ebpf.Mov64Imm(r4, 4), kcall(kDynSlice))),
 		want: "R3 type=scalar expected=", insn: 11, kind: KindHelper},

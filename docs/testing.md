@@ -215,4 +215,4 @@ Each script can also be run on its own from the repository root:
 | `sh ebpf/testdata/xdp/gen.sh` | clang with the BPF target and `tshark` (`BPF_CC`, `TSHARK`) |
 | `sh ebpf/testdata/conformance/gen.sh [sha]` | `git` and network access; update the pin in `SOURCES.md` if you change it |
 
-Outputs are deterministic. The scripts find their tools with `scripts/lib/tools.sh`: first on `PATH`, then in Homebrew and other well-known directories. For LLVM it takes the first installation whose clang has the BPF target, so the clang that ships with Xcode is skipped.
+Outputs are deterministic. The scripts find their tools with `scripts/lib/tools.sh`: first on `PATH`, then in `~/.local/bin`, Homebrew and other well-known directories. For LLVM it takes the first directory whose clang and `llvm-mc` handle BPF `-mcpu=v4` and that has the other `llvm-*` tools, so the clang that ships with Xcode is skipped.

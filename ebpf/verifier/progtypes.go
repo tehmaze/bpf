@@ -27,12 +27,14 @@ var supportedTypes = map[progs.Type]bool{
 	progs.TypeLWTOut:  true,
 	progs.TypeLWTXmit: true,
 
-	// The cgroup types whose return ranges retval.go has. Their contexts
-	// have no layout yet, so a program that reads its context is left
-	// unjudged.
+	// The cgroup types, whose return ranges retval.go has and whose
+	// contexts package ctx describes. A sockopt program reads and writes
+	// the option's value as packet data.
 	progs.TypeCgroupSock:     true,
 	progs.TypeCgroupSockAddr: true,
 	progs.TypeCgroupDevice:   true,
+	progs.TypeCgroupSysctl:   true,
+	progs.TypeCgroupSockopt:  true,
 
 	// The tracing types. They have no return range and read their context
 	// through the layouts of package ctx.

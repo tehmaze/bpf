@@ -40,7 +40,7 @@ func (c *config) allowUninitStack() bool {
 func packetWritable(t progs.Type) bool {
 	switch t {
 	case progs.TypeXDP, progs.TypeSchedCLS, progs.TypeSchedACT, progs.TypeLWTXmit,
-		progs.TypeLWTSeg6Local, progs.TypeSKSKB:
+		progs.TypeLWTSeg6Local, progs.TypeSKSKB, progs.TypeCgroupSockopt:
 		return true
 	}
 	return false

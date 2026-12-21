@@ -778,6 +778,18 @@ func TestCgroupTypes(t *testing.T) {
 	}
 	readCtx := build(t, func(a *ebpf.Assembler) { a.Emit(ebpf.LdxW(r0, r1, 0), ebpf.Mov64Imm(r0, 1), ebpf.Exit()) })
 	connect := progs.AttachCgroupInet4Connect
+	getsockopt, setsockopt := progs.AttachCgroupGetsockopt, progs.AttachCgroupSetsockopt
+	// ctxStore stores a word at off of the context and allows.
+	ctxStore := func(off int16) []ebpf.Instruction {
+		return build(t, func(a *ebpf.Assembler) {
+			a.Emit(ebpf.Mov64Imm(r2, 0), ebpf.StxW(r1, r2, off), ebpf.Mov64Imm(r0, 1), ebpf.Exit())
+		})
+	}
+	// optvalWrite bounds-checks one byte of the option's value and writes it.
+	optvalWrite := build(t, func(a *ebpf.Assembler) {
+		a.Emit(ebpf.LdxDW(r2, r1, 8), ebpf.LdxDW(r3, r1, 16), ebpf.Mov64Reg(r4, r2), ebpf.Add64Imm(r4, 1),
+			ebpf.JgtReg(r4, r3, 1), ebpf.StB(r2, 0, 7), ebpf.Mov64Imm(r0, 1), ebpf.Exit())
+	})
 	for _, tc := range []struct {
 		name   string
 		typ    progs.Type
@@ -793,7 +805,18 @@ func TestCgroupTypes(t *testing.T) {
 		{name: "sock_addr connect returns 3", typ: progs.TypeCgroupSockAddr, attach: connect, insns: ret(3),
 			want: "should have been in [0, 1]"},
 		{name: "device allows", typ: progs.TypeCgroupDevice, insns: ret(1)},
-		{name: "device context", typ: progs.TypeCgroupDevice, insns: readCtx, unimpl: true},
+		{name: "device context", typ: progs.TypeCgroupDevice, insns: readCtx},
+		{name: "device context write", typ: progs.TypeCgroupDevice, insns: ctxStore(4),
+			want: "invalid bpf_context access off=4 size=4"},
+		{name: "sysctl file_pos write", typ: progs.TypeCgroupSysctl, insns: ctxStore(4)},
+		{name: "sysctl write field write", typ: progs.TypeCgroupSysctl, insns: ctxStore(0),
+			want: "invalid bpf_context access off=0 size=4"},
+		{name: "getsockopt retval write", typ: progs.TypeCgroupSockopt, attach: getsockopt, insns: ctxStore(36)},
+		{name: "setsockopt retval write", typ: progs.TypeCgroupSockopt, attach: setsockopt, insns: ctxStore(36),
+			want: "invalid bpf_context access off=36 size=4"},
+		{name: "setsockopt level write", typ: progs.TypeCgroupSockopt, attach: setsockopt, insns: ctxStore(24)},
+		{name: "getsockopt optval write", typ: progs.TypeCgroupSockopt, attach: getsockopt, insns: optvalWrite},
+		{name: "sockopt without a hook", typ: progs.TypeCgroupSockopt, insns: readCtx, unimpl: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := Verify(&Program{Instructions: tc.insns, Type: tc.typ, AttachType: tc.attach, GPL: true})

@@ -1,12 +1,21 @@
 package verifier
 
-// iterState is an open-coded iterator, struct bpf_iter_num, in a stack
-// slot. The kernel tracks it as a reference that bpf_iter_num_destroy must
-// end on every path.
-type iterState struct {
-	// Ref is the reference the iterator holds; zero for a slot without an
-	// iterator.
+// stackObj is what a stack slot holds besides data: part of an open-coded
+// iterator, struct bpf_iter_num, or of a dynptr, struct bpf_dynptr. The
+// kernel tracks an iterator as a reference that bpf_iter_num_destroy must
+// end on every path, and a ring buffer dynptr as one that the submit or
+// discard of the dynptr must end.
+type stackObj struct {
+	// Ref is the reference the object holds; zero for a slot without an
+	// iterator and for a local dynptr.
 	Ref uint32
+
+	// Dyn is the type of the dynptr the slot is part of; zero for a slot
+	// without one.
+	Dyn dynptrType
+
+	// First marks the slot of a dynptr at the lower address.
+	First bool
 
 	// Drained marks an iterator whose next call returned NULL: further
 	// calls return NULL too.
@@ -46,7 +55,11 @@ func (w *walker) iterSlot(st *verifierState, regno int, init bool) (int, error) 
 	}
 	w.noteDepth(f, -off)
 	slot := s.slotOf(off)
-	has := s.iter(slot).Ref != 0
+	o := s.obj(slot)
+	if o.Dyn != 0 {
+		return 0, notImpl("iterator over a dynptr")
+	}
+	has := o.Ref != 0
 	switch {
 	case init && !has:
 		return 0, errf(KindHelper, "expected an initialized iter_num as arg #0")
@@ -79,7 +92,7 @@ func (w *walker) iterNumNew(st *verifierState, pc int) error {
 	for i := base; i < base+slotSize; i++ {
 		s.kinds[i] = byteIter
 	}
-	s.setIter(slot, iterState{Ref: id})
+	s.setObj(slot, stackObj{Ref: id})
 	kfuncResult(st, unknownScalar())
 	return nil
 }
@@ -96,9 +109,9 @@ func (w *walker) iterNumNext(st *verifierState, pc int) error {
 	if err != nil {
 		return err
 	}
-	if !st.cur().Stack.iter(slot).Drained {
+	if !st.cur().Stack.obj(slot).Drained {
 		alt := st.clone()
-		it := &alt.cur().Stack.iters[slot]
+		it := &alt.cur().Stack.objs[slot]
 		it.Depth++
 		elem := newPtr(PtrToMem, 0)
 		elem.MemSize, elem.ReadOnly = 4, true
@@ -111,7 +124,7 @@ func (w *walker) iterNumNext(st *verifierState, pc int) error {
 		w.iterLoops++
 	}
 	w.iterPrev = nil
-	st.cur().Stack.iters[slot].Drained = true
+	st.cur().Stack.objs[slot].Drained = true
 	kfuncResult(st, constScalar(0))
 	return nil
 }
@@ -127,8 +140,8 @@ func (w *walker) iterNumDestroy(st *verifierState, _ int) error {
 		return err
 	}
 	s := &st.cur().Stack
-	st.release(s.iter(slot).Ref, w.c.privileged)
-	s.setIter(slot, iterState{})
+	st.release(s.obj(slot).Ref, w.c.privileged)
+	s.setObj(slot, stackObj{})
 	base := slot * slotSize
 	for i := base; i < base+slotSize; i++ {
 		s.kinds[i] = byteInvalid
@@ -200,8 +213,8 @@ func itersDiffer(a, b *verifierState) bool {
 		return false
 	}
 	for i, af := range a.Frames {
-		bi := b.Frames[i].Stack.iters
-		for slot, it := range af.Stack.iters {
+		bi := b.Frames[i].Stack.objs
+		for slot, it := range af.Stack.objs {
 			if slot < len(bi) && it.Ref != 0 && bi[slot].Ref != 0 && it.Depth != bi[slot].Depth {
 				return true
 			}

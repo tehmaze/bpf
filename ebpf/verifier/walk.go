@@ -451,8 +451,9 @@ func identical(a, b *verifierState, anyFrame bool) bool {
 			}
 			// The depths of iterators tell iterations apart; prune
 			// compares them on its own.
-			ai, bi := af.Stack.iter(s), bf.Stack.iter(s)
-			if ai.Drained != bi.Drained || !sameID(ai.Ref, bi.Ref, ids, back) {
+			ai, bi := af.Stack.obj(s), bf.Stack.obj(s)
+			if ai.Drained != bi.Drained || ai.Dyn != bi.Dyn || ai.First != bi.First ||
+				!sameID(ai.Ref, bi.Ref, ids, back) {
 				return false
 			}
 		}

@@ -30,9 +30,14 @@ const (
 	byteSpill
 
 	// byteIter is part of an open-coded iterator. All eight bytes of a
-	// slot are iterator or none are, and the slot's iterState describes
+	// slot are iterator or none are, and the slot's stackObj describes
 	// it.
 	byteIter
+
+	// byteDynptr is part of a dynptr, which takes two slots. All eight
+	// bytes of a slot are dynptr or none are, and the slot's stackObj
+	// describes it.
+	byteDynptr
 )
 
 // stackState is the stack of one frame. Address a (a negative offset from
@@ -49,7 +54,7 @@ type stackState struct {
 	kinds  []byteKind
 	spills []*regState // per slot, set while the slot is spilled
 	sizes  []uint8     // per slot, the bytes the spill covers, from the lowest address
-	iters  []iterState // per slot, the iterator it holds; nil until one does
+	objs   []stackObj  // per slot, the iterator or dynptr it holds; nil until one does
 	limit  int
 	strict bool
 	deep   int // deepest byte touched, as a positive distance from fp
@@ -98,7 +103,7 @@ func (s stackState) clone() stackState {
 	c.kinds = append([]byteKind(nil), s.kinds...)
 	c.spills = append([]*regState(nil), s.spills...)
 	c.sizes = append([]uint8(nil), s.sizes...)
-	c.iters = append([]iterState(nil), s.iters...)
+	c.objs = append([]stackObj(nil), s.objs...)
 	return c
 }
 
@@ -195,8 +200,8 @@ func (s *stackState) write(reg, off, size int, val regState, zero bool) error {
 	if val.Type == NotInit {
 		return &Error{Insn: -1, Msg: fmt.Sprintf("R%d !read_ok", reg), Kind: KindUninit}
 	}
-	if s.holdsIter(off, off+size) {
-		return notImpl("store to the stack slot of an iterator")
+	if s.holdsObj(off, off+size) {
+		return notImpl("store to the stack slot of an iterator or a dynptr")
 	}
 	aligned8 := size == slotSize && off%slotSize == 0
 	spillable := val.isPtr() && (val.Type != PtrToTPBuffer || s.opts.bufferSpill)
@@ -291,7 +296,7 @@ func (s *stackState) read(reg, off, size int) (regState, error) {
 	mixed := !s.opts.mixedZero && s.mixesSpill(off, size)
 	for k := range size {
 		idx := -(off + k) - 1
-		if s.kinds[idx] == byteInvalid || s.kinds[idx] == byteIter {
+		if b := s.kinds[idx]; b == byteInvalid || b == byteIter || b == byteDynptr {
 			return regState{}, &Error{
 				Insn: -1,
 				Msg:  fmt.Sprintf("invalid read from stack off %d+%d size %d", off, k, size),
@@ -319,10 +324,12 @@ func (old *stackState) covers(cur *stackState, ids map[uint32]uint32) bool {
 		return false
 	}
 	for slot, or := range old.spills {
-		// An iterator that only cur has holds a reference that old does
-		// not, which the comparison of the references catches.
-		if oi, ci := old.iter(slot), cur.iter(slot); oi.Ref != 0 &&
-			(oi.Drained != ci.Drained || !idCovers(oi.Ref, ci.Ref, ids)) {
+		// An object that only cur has is one that old's paths never
+		// used; when it holds a reference, which old does not, the
+		// comparison of the references catches it.
+		if oi, ci := old.obj(slot), cur.obj(slot); oi.Ref != 0 &&
+			(oi.Drained != ci.Drained || !idCovers(oi.Ref, ci.Ref, ids)) ||
+			oi.Dyn != 0 && (oi.Dyn != ci.Dyn || oi.First != ci.First) {
 			return false
 		}
 		if or != nil {
@@ -350,27 +357,27 @@ func (old *stackState) covers(cur *stackState, ids map[uint32]uint32) bool {
 	return true
 }
 
-// iter returns the iterator in slot, the zero iterState when there is none.
-func (s *stackState) iter(slot int) iterState {
-	if s.iters == nil {
-		return iterState{}
+// obj returns the object in slot, the zero stackObj when there is none.
+func (s *stackState) obj(slot int) stackObj {
+	if s.objs == nil {
+		return stackObj{}
 	}
-	return s.iters[slot]
+	return s.objs[slot]
 }
 
-// setIter puts the iterator it in slot.
-func (s *stackState) setIter(slot int, it iterState) {
-	if s.iters == nil {
-		s.iters = make([]iterState, len(s.spills))
+// setObj puts the object it in slot.
+func (s *stackState) setObj(slot int, it stackObj) {
+	if s.objs == nil {
+		s.objs = make([]stackObj, len(s.spills))
 	}
-	s.iters[slot] = it
+	s.objs[slot] = it
 }
 
-// holdsIter reports whether any of the bytes from lo to end belongs to an
-// iterator.
-func (s *stackState) holdsIter(lo, end int) bool {
+// holdsObj reports whether any of the bytes from lo to end belongs to an
+// iterator or a dynptr.
+func (s *stackState) holdsObj(lo, end int) bool {
 	for a := lo; a < end; a++ {
-		if i := -a - 1; i >= 0 && i < len(s.kinds) && s.kinds[i] == byteIter {
+		if i := -a - 1; i >= 0 && i < len(s.kinds) && (s.kinds[i] == byteIter || s.kinds[i] == byteDynptr) {
 			return true
 		}
 	}

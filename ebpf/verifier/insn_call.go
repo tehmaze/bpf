@@ -124,6 +124,9 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 	if done, err := w.sockHelper(st, id); done {
 		return err
 	}
+	if done, err := w.dynptrHelper(st, id); done {
+		return err
+	}
 	if id == helperLoop {
 		return w.loopHelper(st)
 	}
@@ -491,8 +494,8 @@ func (w *walker) helperStack(st *verifierState, regno int, r *regState, size int
 	}
 	w.noteDepth(fs, -int(lo))
 	end := int(hi) + size
-	if fs.Stack.holdsIter(int(lo), end) {
-		return notImpl("helper access to the stack slot of an iterator")
+	if fs.Stack.holdsObj(int(lo), end) {
+		return notImpl("helper access to the stack slot of an iterator or a dynptr")
 	}
 	if write {
 		if variable {

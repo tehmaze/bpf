@@ -466,8 +466,8 @@ func (s *stackState) markMisc(off, size int) {
 // hi+size may be touched.
 func (w *walker) stackVar(fs *funcState, regno, lo, hi, size int, write bool, val regState, signed bool) (regState, error) {
 	s := &fs.Stack
-	if s.holdsIter(lo, hi+size) {
-		return regState{}, notImpl("variable-offset access that may touch an iterator")
+	if s.holdsObj(lo, hi+size) {
+		return regState{}, notImpl("variable-offset access that may touch an iterator or a dynptr")
 	}
 	if write {
 		if val.isPtr() {

@@ -17,11 +17,15 @@ import (
 func runMaps() []maps.Map {
 	hash := maps.NewHash(4, 8, 8)
 	_ = hash.Update([]byte{0, 0, 0, 0}, make([]byte, 8), maps.UpdateAny)
+	ring, err := maps.NewRingBuf(4096)
+	if err != nil {
+		panic(err)
+	}
 	return []maps.Map{
 		maps.NewArray(16, 4),
 		hash,
 		maps.NewArray(8, 1),
-		maps.NewArray(8, 1),
+		ring,
 		maps.NewProgArray(4),
 		maps.NewArray(8, 1),
 	}
@@ -54,7 +58,7 @@ func checkRun(t testing.TB, raw, ctx []byte) bool {
 
 func acceptedCorpus(t testing.TB) [][]byte {
 	var out [][]byte
-	for _, c := range slices.Concat(walkCases, callbackCases, kfuncCases, batch2Cases) {
+	for _, c := range slices.Concat(walkCases, callbackCases, kfuncCases, batch2Cases, dynptrCases) {
 		if c.want != "" || c.noRun || c.typ != 0 || len(c.opts) > 0 || c.flags != 0 {
 			continue
 		}

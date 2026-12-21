@@ -21,10 +21,10 @@ const (
 	CgroupStorageIDKeySize = 8
 
 	// CgroupStorageMaxValueSize is the largest value of a
-	// [TypeCgroupStorage] map that [New] accepts: 65471, measured on Linux
+	// [TypeCgroupStorage] map that [New] accepts: 65407, measured on Linux
 	// 5.15 to 7.3 (Linux 4.19 to 5.10 stop at 4096 bytes and answer E2BIG
 	// above it).
-	CgroupStorageMaxValueSize = 65471
+	CgroupStorageMaxValueSize = 65407
 
 	// PerCPUCgroupStorageMaxValueSize is the same limit for a
 	// [TypePerCPUCgroupStorage] map: 32768, measured on Linux 5.15 to 7.3

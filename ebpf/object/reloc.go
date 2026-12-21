@@ -84,7 +84,11 @@ func (l *loader) prepare() ([]*prep, error) {
 			}
 			if s.Name != ".text" {
 				pr.NoAutoload = strings.HasPrefix(s.Name, "?")
-				if si, ok := parseSection(strings.TrimPrefix(s.Name, "?")); ok {
+				si, ok := parseSection(strings.TrimPrefix(s.Name, "?"))
+				if !ok && l.cfg.sectionPrefixes {
+					si, ok = parseSectionPrefix(strings.TrimPrefix(s.Name, "?"))
+				}
+				if ok {
 					pr.Type, pr.AttachType, pr.AttachTo, pr.Sleepable = si.typ, si.attach, si.attachTo, si.sleepable
 				} else {
 					p.unknown = true

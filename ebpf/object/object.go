@@ -266,6 +266,19 @@ type config struct {
 	cpus   int
 	vmOpts []ebpf.Option
 	shared map[string]maps.Map
+
+	sectionPrefixes bool
+}
+
+// WithSectionPrefixes types a program whose section name the table of
+// libbpf does not know, but that starts with the name of a section without
+// an attach point, as that section: "tc/entry" and "tc/tail" become
+// [progs.TypeSchedCLS], "xdp/entry" [progs.TypeXDP]. It is how cilium/ebpf
+// reads section names, and what loaders such as Cilium's, which name their
+// own sections, rely on. Without it, as with libbpf, such a program has
+// [progs.TypeUnspec] and carries [ErrUnknownSection].
+func WithSectionPrefixes() Option {
+	return func(c *config) { c.sectionPrefixes = true }
 }
 
 // WithVMOptions gives opts to every VM that the collection makes: the one

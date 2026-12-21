@@ -362,7 +362,9 @@ func loadOurs(t *testing.T, path string) (c *object.Collection) {
 			panic(r)
 		}
 	}()
-	c, err := object.LoadFile(path)
+	// cilium/ebpf types a section by the prefix of its name, as the
+	// option does.
+	c, err := object.LoadFile(path, object.WithSectionPrefixes())
 	if err != nil {
 		t.Skipf("object reader cannot read the object: %v", err)
 	}

@@ -177,3 +177,23 @@ func parseSection(sec string) (sectionInfo, bool) {
 	}
 	return sectionInfo{typ: best.typ, attach: best.attach, attachTo: rest, sleepable: bestS || best.always}, true
 }
+
+// parseSectionPrefix is the rule of [WithSectionPrefixes] for a name that
+// parseSection does not know: the longest name in the table, of a section
+// without an attach point, that sec starts with.
+func parseSectionPrefix(sec string) (sectionInfo, bool) {
+	var best *sectionDef
+	for i := range sectionDefs {
+		d := &sectionDefs[i]
+		if d.target || !strings.HasPrefix(sec, d.name) {
+			continue
+		}
+		if best == nil || len(d.name) > len(best.name) {
+			best = d
+		}
+	}
+	if best == nil {
+		return sectionInfo{}, false
+	}
+	return sectionInfo{typ: best.typ, attach: best.attach, sleepable: best.always}, true
+}

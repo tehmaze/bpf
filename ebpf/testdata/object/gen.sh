@@ -19,7 +19,7 @@ CC=$LLVM_BIN/clang
 OBJDUMP=$LLVM_BIN/llvm-objdump
 READELF=$LLVM_BIN/llvm-readelf
 
-NAMES='progtypes maps globals core lines externs externs_typed funcs tailcall shared_writer shared_reader arena'
+NAMES='progtypes maps globals core lines externs externs_typed funcs tailcall shared_writer shared_reader arena sections'
 TARGETS='bpfel bpfeb'
 
 HERE=$(cd "$(dirname "$0")" && pwd)

@@ -1,0 +1,138 @@
+There are 30 section headers, starting at offset 0xe30:
+
+Section Headers:
+  [Nr] Name              Type            Address          Off    Size   ES Flg Lk Inf Al
+  [ 0]                   NULL            0000000000000000 000000 000000 00      0   0  0
+  [ 1] .strtab           STRTAB          0000000000000000 000cfc 000134 00      0   0  1
+  [ 2] .text             PROGBITS        0000000000000000 000040 000000 00  AX  0   0  4
+  [ 3] tc/tail           PROGBITS        0000000000000000 000040 000010 00  AX  0   0  8
+  [ 4] tc/entry          PROGBITS        0000000000000000 000050 000030 00  AX  0   0  8
+  [ 5] .reltc/entry      REL             0000000000000000 0009c8 000010 10   I 29   4  8
+  [ 6] xdp/entry         PROGBITS        0000000000000000 000080 000010 00  AX  0   0  8
+  [ 7] .maps             PROGBITS        0000000000000000 000090 000020 00  WA  0   0  8
+  [ 8] .rel.maps         REL             0000000000000000 0009d8 000010 10   I 29   7  8
+  [ 9] .debug_loclists   PROGBITS        0000000000000000 0000b0 000016 00      0   0  1
+  [10] .debug_abbrev     PROGBITS        0000000000000000 0000c6 0000e2 00      0   0  1
+  [11] .debug_info       PROGBITS        0000000000000000 0001a8 00012b 00      0   0  1
+  [12] .rel.debug_info   REL             0000000000000000 0009e8 000060 10   I 29  11  8
+  [13] .debug_rnglists   PROGBITS        0000000000000000 0002d3 00001a 00      0   0  1
+  [14] .debug_str_offsets PROGBITS       0000000000000000 0002ed 000050 00      0   0  1
+  [15] .rel.debug_str_offsets REL        0000000000000000 000a48 000120 10   I 29  14  8
+  [16] .debug_str        PROGBITS        0000000000000000 00033d 000094 01  MS  0   0  1
+  [17] .debug_addr       PROGBITS        0000000000000000 0003d1 000028 00      0   0  1
+  [18] .rel.debug_addr   REL             0000000000000000 000b68 000040 10   I 29  17  8
+  [19] .BTF              PROGBITS        0000000000000000 0003fc 000252 00      0   0  4
+  [20] .rel.BTF          REL             0000000000000000 000ba8 000010 10   I 29  19  8
+  [21] .BTF.ext          PROGBITS        0000000000000000 000650 0000b0 00      0   0  4
+  [22] .rel.BTF.ext      REL             0000000000000000 000bb8 000070 10   I 29  21  8
+  [23] .debug_frame      PROGBITS        0000000000000000 000700 000058 00      0   0  8
+  [24] .rel.debug_frame  REL             0000000000000000 000c28 000060 10   I 29  23  8
+  [25] .debug_line       PROGBITS        0000000000000000 000758 0000a5 00      0   0  1
+  [26] .rel.debug_line   REL             0000000000000000 000c88 000070 10   I 29  25  8
+  [27] .debug_line_str   PROGBITS        0000000000000000 0007fd 000019 01  MS  0   0  1
+  [28] .llvm_addrsig     LLVM_ADDRSIG    0000000000000000 000cf8 000004 00   E 29   0  1
+  [29] .symtab           SYMTAB          0000000000000000 000818 0001b0 18      1  14  8
+Key to Flags:
+  W (write), A (alloc), X (execute), M (merge), S (strings), I (info),
+  L (link order), O (extra OS processing required), G (group), T (TLS),
+  C (compressed), x (unknown), o (OS specific), E (exclude),
+  R (retain), p (processor specific)
+
+Relocation section '.reltc/entry' at offset 0x9c8 contains 1 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name
+0000000000000000  0000001000000001 R_BPF_64_64            0000000000000000 tc_tails
+
+Relocation section '.rel.maps' at offset 0x9d8 contains 1 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name
+0000000000000018  0000000e00000002 R_BPF_64_ABS64         0000000000000000 tc_tail
+
+Relocation section '.rel.debug_info' at offset 0x9e8 contains 6 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name
+0000000000000008  0000000600000003 R_BPF_64_ABS32         0000000000000000 .debug_abbrev
+0000000000000011  0000000800000003 R_BPF_64_ABS32         0000000000000000 .debug_str_offsets
+0000000000000015  0000000c00000003 R_BPF_64_ABS32         0000000000000000 .debug_line
+0000000000000023  0000000a00000003 R_BPF_64_ABS32         0000000000000000 .debug_addr
+0000000000000027  0000000700000003 R_BPF_64_ABS32         0000000000000000 .debug_rnglists
+000000000000002b  0000000500000003 R_BPF_64_ABS32         0000000000000000 .debug_loclists
+
+Relocation section '.rel.debug_str_offsets' at offset 0xa48 contains 18 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name
+0000000000000008  0000000900000003 R_BPF_64_ABS32         0000000000000000 .debug_str
+000000000000000c  0000000900000003 R_BPF_64_ABS32         0000000000000000 .debug_str
+0000000000000010  0000000900000003 R_BPF_64_ABS32         0000000000000000 .debug_str
+0000000000000014  0000000900000003 R_BPF_64_ABS32         0000000000000000 .debug_str
+0000000000000018  0000000900000003 R_BPF_64_ABS32         0000000000000000 .debug_str
+000000000000001c  0000000900000003 R_BPF_64_ABS32         0000000000000000 .debug_str
+0000000000000020  0000000900000003 R_BPF_64_ABS32         0000000000000000 .debug_str
+0000000000000024  0000000900000003 R_BPF_64_ABS32         0000000000000000 .debug_str
+0000000000000028  0000000900000003 R_BPF_64_ABS32         0000000000000000 .debug_str
+000000000000002c  0000000900000003 R_BPF_64_ABS32         0000000000000000 .debug_str
+0000000000000030  0000000900000003 R_BPF_64_ABS32         0000000000000000 .debug_str
+0000000000000034  0000000900000003 R_BPF_64_ABS32         0000000000000000 .debug_str
+0000000000000038  0000000900000003 R_BPF_64_ABS32         0000000000000000 .debug_str
+000000000000003c  0000000900000003 R_BPF_64_ABS32         0000000000000000 .debug_str
+0000000000000040  0000000900000003 R_BPF_64_ABS32         0000000000000000 .debug_str
+0000000000000044  0000000900000003 R_BPF_64_ABS32         0000000000000000 .debug_str
+0000000000000048  0000000900000003 R_BPF_64_ABS32         0000000000000000 .debug_str
+000000000000004c  0000000900000003 R_BPF_64_ABS32         0000000000000000 .debug_str
+
+Relocation section '.rel.debug_addr' at offset 0xb68 contains 4 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name
+0000000000000008  0000000200000002 R_BPF_64_ABS64         0000000000000000 tc/tail
+0000000000000010  0000000300000002 R_BPF_64_ABS64         0000000000000000 tc/entry
+0000000000000018  0000000400000002 R_BPF_64_ABS64         0000000000000000 xdp/entry
+0000000000000020  0000001000000002 R_BPF_64_ABS64         0000000000000000 tc_tails
+
+Relocation section '.rel.BTF' at offset 0xba8 contains 1 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name
+00000000000001a8  0000001000000004 R_BPF_64_NODYLD32      0000000000000000 tc_tails
+
+Relocation section '.rel.BTF.ext' at offset 0xbb8 contains 7 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name
+000000000000002c  0000000200000004 R_BPF_64_NODYLD32      0000000000000000 tc/tail
+000000000000003c  0000000300000004 R_BPF_64_NODYLD32      0000000000000000 tc/entry
+000000000000004c  0000000400000004 R_BPF_64_NODYLD32      0000000000000000 xdp/entry
+0000000000000060  0000000200000004 R_BPF_64_NODYLD32      0000000000000000 tc/tail
+0000000000000078  0000000300000004 R_BPF_64_NODYLD32      0000000000000000 tc/entry
+0000000000000088  0000000300000004 R_BPF_64_NODYLD32      0000000000000000 tc/entry
+00000000000000a0  0000000400000004 R_BPF_64_NODYLD32      0000000000000000 xdp/entry
+
+Relocation section '.rel.debug_frame' at offset 0xc28 contains 6 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name
+0000000000000014  0000000b00000003 R_BPF_64_ABS32         0000000000000000 .debug_frame
+0000000000000018  0000000200000002 R_BPF_64_ABS64         0000000000000000 tc/tail
+000000000000002c  0000000b00000003 R_BPF_64_ABS32         0000000000000000 .debug_frame
+0000000000000030  0000000300000002 R_BPF_64_ABS64         0000000000000000 tc/entry
+0000000000000044  0000000b00000003 R_BPF_64_ABS32         0000000000000000 .debug_frame
+0000000000000048  0000000400000002 R_BPF_64_ABS64         0000000000000000 xdp/entry
+
+Relocation section '.rel.debug_line' at offset 0xc88 contains 7 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name
+0000000000000022  0000000d00000003 R_BPF_64_ABS32         0000000000000000 .debug_line_str
+0000000000000026  0000000d00000003 R_BPF_64_ABS32         0000000000000000 .debug_line_str
+0000000000000032  0000000d00000003 R_BPF_64_ABS32         0000000000000000 .debug_line_str
+0000000000000047  0000000d00000003 R_BPF_64_ABS32         0000000000000000 .debug_line_str
+0000000000000064  0000000200000002 R_BPF_64_ABS64         0000000000000000 tc/tail
+000000000000007c  0000000300000002 R_BPF_64_ABS64         0000000000000000 tc/entry
+0000000000000095  0000000400000002 R_BPF_64_ABS64         0000000000000000 xdp/entry
+
+Symbol table '.symtab' contains 18 entries:
+   Num:    Value          Size Type    Bind   Vis       Ndx Name
+     0: 0000000000000000     0 NOTYPE  LOCAL  DEFAULT   UND 
+     1: 0000000000000000     0 FILE    LOCAL  DEFAULT   ABS sections.c
+     2: 0000000000000000     0 SECTION LOCAL  DEFAULT     3 tc/tail
+     3: 0000000000000000     0 SECTION LOCAL  DEFAULT     4 tc/entry
+     4: 0000000000000000     0 SECTION LOCAL  DEFAULT     6 xdp/entry
+     5: 0000000000000000     0 SECTION LOCAL  DEFAULT     9 .debug_loclists
+     6: 0000000000000000     0 SECTION LOCAL  DEFAULT    10 .debug_abbrev
+     7: 0000000000000000     0 SECTION LOCAL  DEFAULT    13 .debug_rnglists
+     8: 0000000000000000     0 SECTION LOCAL  DEFAULT    14 .debug_str_offsets
+     9: 0000000000000000     0 SECTION LOCAL  DEFAULT    16 .debug_str
+    10: 0000000000000000     0 SECTION LOCAL  DEFAULT    17 .debug_addr
+    11: 0000000000000000     0 SECTION LOCAL  DEFAULT    23 .debug_frame
+    12: 0000000000000000     0 SECTION LOCAL  DEFAULT    25 .debug_line
+    13: 0000000000000000     0 SECTION LOCAL  DEFAULT    27 .debug_line_str
+    14: 0000000000000000    16 FUNC    GLOBAL DEFAULT     3 tc_tail
+    15: 0000000000000000    48 FUNC    GLOBAL DEFAULT     4 tc_entry
+    16: 0000000000000000    32 OBJECT  GLOBAL DEFAULT     7 tc_tails
+    17: 0000000000000000    16 FUNC    GLOBAL DEFAULT     6 xdp_entry

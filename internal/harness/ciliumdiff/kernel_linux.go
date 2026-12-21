@@ -325,8 +325,11 @@ func monotonicSeconds() uint64 {
 // does not report the field leaves it 0, so the comparison of a program that
 // sets the field is not meaningful and the differ drops it.
 func KernelReportsQueueMapping() (reported bool, got uint32, err error) {
+	// The verifier refuses an immediate store (BPF_ST) into the context, so
+	// the value goes through a register.
 	fd, err := loadKernelProgram("qmap", "GPL", []ebpf.Instruction{
-		ebpf.StW(ebpf.R1, skbQueueMapping, 5), ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit(),
+		ebpf.Mov64Imm(ebpf.R2, 5), ebpf.StxW(ebpf.R1, ebpf.R2, skbQueueMapping),
+		ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit(),
 	})
 	if err != nil {
 		return false, 0, err

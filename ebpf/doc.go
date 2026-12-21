@@ -125,9 +125,18 @@
 // (164) in [DefaultHelpers] after the kernel: flags must be 0, the callback
 // returns 0 to continue and non-zero to stop, and nr_loops is at most 1<<23.
 // bpf_find_vma (180) runs its callback once with the mapping of
-// [ctx.Task.VMAs] that holds the address. The timer helpers are not
-// implemented, so their callbacks never run. The address is a value of the region that is never mapped, so a
-// program cannot read or write through it.
+// [ctx.Task.VMAs] that holds the address. The address is a value of the
+// region that is never mapped, so a program cannot read or write through it.
+//
+// # Timers
+//
+// The bpf_timer helpers (169 to 172, Linux 5.15) arm a callback that runs
+// later. Nothing runs by itself here: [WithTimers] gives a VM a [Timers]
+// table, and the host moves time forward with [Timers.Advance], which runs
+// the callbacks of the timers that are due, earliest first, each as a run of
+// its own. A VM without the table refuses a program that calls the helpers
+// ([ErrNoTimers]). The map values that hold a timer are created with a
+// struct bpf_timer at a known offset, see [github.com/tehmaze/bpf/ebpf/maps.Spec].
 //
 // # Bounded loops and jump tables
 //

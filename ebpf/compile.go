@@ -67,6 +67,9 @@ func compile(insns []Instruction, cfg *config) ([]op, []HelperFunc, error) {
 			return nil, nil, err
 		}
 		if o.code == uint8(OpCall) && o.src == uint8(CallHelper) {
+			if cfg.timers == nil && isTimerHelper(o.imm) && isBuiltinTimerHelper(o.imm, cfg.helpers.fns[o.imm]) {
+				return nil, nil, insnError(pc, ErrNoTimers, "helper %d", o.imm)
+			}
 			idx, ok := fnIndex[o.imm]
 			if !ok {
 				idx = int32(len(fns))

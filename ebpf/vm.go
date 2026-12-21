@@ -43,6 +43,9 @@ type config struct {
 
 	// verifier is the tracking verifier of WithVerifier, or nil.
 	verifier Verifier
+
+	// timers is the table of WithTimers, or nil.
+	timers *Timers
 }
 
 // Option configures a [VM] created by [New].
@@ -132,6 +135,9 @@ type VM struct {
 	// netOff is the network header index, or -1.
 	netOff int
 
+	// timers is the table of the timer helpers, or nil.
+	timers *Timers
+
 	// unverified is why the verifier of WithVerifier did not judge the
 	// program, or nil.
 	unverified error
@@ -156,7 +162,7 @@ func New(insns []Instruction, opts ...Option) (*VM, error) {
 	if reject != nil {
 		return nil, reject
 	}
-	vm := &VM{ops: ops, limit: cfg.limit, maps: cfg.maps, fns: fns, helpers: cfg.helpers.snapshot(), netOff: -1, unverified: unverified}
+	vm := &VM{ops: ops, limit: cfg.limit, maps: cfg.maps, fns: fns, helpers: cfg.helpers.snapshot(), netOff: -1, timers: cfg.timers, unverified: unverified}
 	if cfg.hasNet {
 		vm.netOff = cfg.netOff
 	}

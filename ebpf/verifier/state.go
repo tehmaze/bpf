@@ -3,7 +3,6 @@ package verifier
 import (
 	"fmt"
 	"math"
-	"slices"
 	"strings"
 
 	"github.com/tehmaze/bpf/ebpf/verifier/internal/scalar"
@@ -478,17 +477,11 @@ func idCovers(o, c uint32, ids map[uint32]uint32) bool {
 	return true
 }
 
-func sameMap(a, b *MapSpec) bool {
-	if a == b {
-		return true
-	}
-	if a == nil || b == nil {
-		return false
-	}
-	return a.Name == b.Name && a.Type == b.Type && a.KeySize == b.KeySize &&
-		a.ValueSize == b.ValueSize && a.MaxEntries == b.MaxEntries && a.Flags == b.Flags &&
-		slices.Equal(a.JumpTable, b.JumpTable)
-}
+// sameMap reports whether a and b are the same map. Two maps of the same
+// shape are not: they may differ in the template of their inner maps, in a
+// lock or in frozen contents, which later instructions depend on. Every
+// register names its map by the entry in the program's map list.
+func sameMap(a, b *MapSpec) bool { return a == b }
 
 // sliceCovers reports whether the dynptr that cur's slice came from relates to
 // it as old's does: a slice that a later event may invalidate is not covered

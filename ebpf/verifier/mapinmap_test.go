@@ -1,6 +1,7 @@
 package verifier
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/tehmaze/bpf/ebpf"
@@ -181,4 +182,45 @@ func TestMalformedInstructionInCallback(t *testing.T) {
 	runGotoxCases(t, []gotoxCase{
 		{name: "malformed instruction in a function that nothing calls", kernel: "6.6", insns: insns, tables: nil, want: "not implemented"},
 	})
+}
+
+// TestMapsOfOneShapeAreDistinct joins two paths that hold different outer
+// maps of the same shape and without a name. Their inner maps differ in the
+// value size, so the path with the small value must be walked as well, in
+// whichever order the walk takes them.
+func TestMapsOfOneShapeAreDistinct(t *testing.T) {
+	outer := func(valueSize uint32) MapSpec {
+		return MapSpec{Type: maps.TypeArrayOfMaps, KeySize: 4, ValueSize: 4, MaxEntries: 1,
+			Inner: &MapSpec{Type: maps.TypeHash, KeySize: 4, ValueSize: valueSize, MaxEntries: 1}}
+	}
+	insns := build(t, func(a *ebpf.Assembler) {
+		a.Emit(ebpf.StW(r10, -4, 0), ebpf.CallImm(7), ebpf.Mov64Reg(r2, r10), ebpf.Add64Imm(r2, -4))
+		a.Jump(ebpf.JeqImm(r0, 0, 0), "second")
+		a.Emit(ebpf.LdMapFD(r1, 0))
+		a.Jump(ebpf.JA(0), "join")
+		a.Label("second")
+		a.Emit(ebpf.LdMapFD(r1, 1))
+		a.Label("join")
+		a.Emit(ebpf.CallImm(1))
+		a.Jump(ebpf.JeqImm(r0, 0, 0), "out")
+		a.Emit(ebpf.Mov64Reg(r1, r0), ebpf.Mov64Reg(r2, r10), ebpf.Add64Imm(r2, -4), ebpf.CallImm(1))
+		a.Jump(ebpf.JeqImm(r0, 0, 0), "out")
+		a.Emit(ebpf.LdxDW(r1, r0, 32))
+		a.Label("out")
+		a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	})
+	for _, tc := range []struct {
+		first, second uint32
+		ok            bool
+	}{{64, 64, true}, {64, 8, false}, {8, 64, false}} {
+		p := &Program{Instructions: insns, Type: progs.TypeSocketFilter, GPL: true, Maps: []MapSpec{outer(tc.first), outer(tc.second)}}
+		_, err := Verify(p)
+		var e *Error
+		switch {
+		case tc.ok && err != nil:
+			t.Errorf("inner values of %d and %d bytes: rejected: %v", tc.first, tc.second, err)
+		case !tc.ok && (!errors.As(err, &e) || e.Kind != KindMemAccess):
+			t.Errorf("inner values of %d and %d bytes: got %v, want a memory access error", tc.first, tc.second, err)
+		}
+	}
 }

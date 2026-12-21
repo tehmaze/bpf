@@ -139,7 +139,7 @@ func TestRegCovers(t *testing.T) {
 		{"ctx other offset", newPtr(PtrToCtx, 4), newPtr(PtrToCtx, 8), false},
 		{"map value same map", mkMV(m1, 0), mkMV(m1, 0), true},
 		{"map value other map", mkMV(m1, 0), mkMV(m2, 0), false},
-		{"map value equal spec", mkMV(m1, 0), mkMV(&MapSpec{Name: "a", KeySize: 4, ValueSize: 8}, 0), true},
+		{"map value of another map of the same shape", mkMV(m1, 0), mkMV(&MapSpec{Name: "a", KeySize: 4, ValueSize: 8}, 0), false},
 		{"map value other offset", mkMV(m1, 0), mkMV(m1, 4), false},
 		{"var offset contained", varOff, fixed, true},
 		{"var offset wider in cur", fixed, varOff, false},
@@ -166,9 +166,12 @@ func withRegs(regs map[int]regState) *verifierState {
 	return s
 }
 
+// orNullMap is the map of every pointer that orNull makes.
+var orNullMap = &MapSpec{Name: "m", KeySize: 4, ValueSize: 8}
+
 func orNull(id uint32) regState {
 	r := newPtr(PtrToMapValueOrNull, 0)
-	r.Map = &MapSpec{Name: "m", KeySize: 4, ValueSize: 8}
+	r.Map = orNullMap
 	r.ID = id
 	return r
 }

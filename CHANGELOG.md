@@ -99,8 +99,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   `verifier.New()`; programs it cannot judge still load, and
   `VM.Unverified` says why.
 - `support/tetragon`: reads Tetragon TracingPolicy resources and exported
-  events, evaluates kprobe and tracepoint hooks, explains each verdict, and
-  reports which selectors, values and actions never fired.
+  events, evaluates kprobe, tracepoint and LSM hooks, explains each verdict,
+  and reports which selectors, values and actions never fired.
 - `bpf-tracing`: `test`, `explain` and `coverage` commands for TracingPolicy
   files and recorded events.
 - `bpf-tracing lint` checks a policy against a recorded kernel profile: that

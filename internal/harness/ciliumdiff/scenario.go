@@ -103,6 +103,12 @@ type Plan struct {
 
 	Steps []Step
 
+	// Refused names, by object, the tail call targets that the kernel
+	// refused to load. [NewKernelWorld] fills it; the interpreter leaves the
+	// same programs out of their arrays, so that both sides miss the tail
+	// call. Create the kernel world first.
+	Refused map[string][]string
+
 	// Log, if not nil, is told what a plan leaves out of an object that
 	// lacks it: a variable, or a map that a fill or a slot names. A plan
 	// that is made for one release runs over the objects of another this

@@ -215,6 +215,9 @@ func newInterp(path string, p *Plan, o *Object, step *string, trace TraceFunc) (
 		arrays = append(arrays, Tail{Program: sl.Program, Map: sl.Map, Index: sl.Index})
 	}
 	for _, t := range arrays {
+		if slices.Contains(p.Refused[o.Name], t.Program) {
+			continue
+		}
 		pa, ok := in.Maps[t.Map].(*maps.ProgArray)
 		if !ok {
 			return nil, fmt.Errorf("tail %s: map %s is not a program array", t.Program, t.Map)

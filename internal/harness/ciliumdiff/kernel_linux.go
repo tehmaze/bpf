@@ -226,11 +226,27 @@ func (w *KernelWorld) load(dir string, o *Object) (*kernelObject, error) {
 		return nil, err
 	}
 	ko := &kernelObject{coll: coll, lc: lc}
+	entries := w.Plan.entries(o.Name)
+	var refused []string
 	for _, name := range names {
-		if r := lc.Results[name]; !r.Loaded {
+		r := lc.Results[name]
+		if r.Loaded {
+			continue
+		}
+		if slices.Contains(entries, name) {
 			_ = lc.Close()
 			return nil, fmt.Errorf("the kernel refused %s: %w\n%s", name, r.Errno, tailLines([]byte(r.Log), 12))
 		}
+		// A tail call target the kernel refuses stays out of its array, on
+		// both sides: a step that reaches it misses the tail call.
+		w.Plan.logf("kernel %s refused %s: %s; its slot stays empty on both sides", o.Name, name, tailLines([]byte(r.Log), 1))
+		refused = append(refused, name)
+	}
+	if len(refused) > 0 {
+		if w.Plan.Refused == nil {
+			w.Plan.Refused = map[string][]string{}
+		}
+		w.Plan.Refused[o.Name] = refused
 	}
 	for _, f := range w.Plan.fills(coll, o) {
 		key, value, err := encodeFill(coll, f)
@@ -249,6 +265,9 @@ func (w *KernelWorld) load(dir string, o *Object) (*kernelObject, error) {
 		}
 	}
 	for _, t := range arrays {
+		if slices.Contains(refused, t.Program) {
+			continue
+		}
 		val := binary.NativeEndian.AppendUint32(nil, uint32(lc.ProgramFD(t.Program)))
 		if err := lc.UpdateMap(t.Map, binary.NativeEndian.AppendUint32(nil, t.Index), val); err != nil {
 			_ = lc.Close()

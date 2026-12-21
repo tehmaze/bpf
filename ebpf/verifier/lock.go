@@ -97,6 +97,26 @@ func checkLockBytes(r *regState, insnOff, size int) error {
 	return nil
 }
 
+// checkKptrBytes leaves unjudged an access of size bytes at the map value
+// pointer in r plus insnOff that may touch a kptr field of the value.
+func checkKptrBytes(r *regState, insnOff, size int) error {
+	m := mapOf(r)
+	if len(m.Kptrs) == 0 {
+		return nil
+	}
+	off := int64(r.Off) + int64(insnOff)
+	lo, hi := off+r.Var.SMin, off+int64(r.Var.UMax)+int64(size)
+	for _, k := range m.Kptrs {
+		if lo < int64(k)+kptrSize && int64(k) < hi {
+			return notImpl("access to a kptr field of a map value")
+		}
+	}
+	return nil
+}
+
+// kptrSize is the size of a kptr field.
+const kptrSize = 8
+
 // checkLockMaps rejects a tracing program that loads a map whose values
 // hold a spin lock.
 func checkLockMaps(p *Program) error {

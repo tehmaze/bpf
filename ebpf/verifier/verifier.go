@@ -117,6 +117,12 @@ type MapSpec struct {
 	// the map's BTF places at SpinLockOff bytes into the value.
 	HasSpinLock bool
 	SpinLockOff uint32
+
+	// Kptrs are the byte offsets of the kptr fields of the value, each 8
+	// bytes wide, which the map's BTF marks with a type tag such as
+	// kptr_untrusted. The walk does not judge an access that may touch
+	// one: it leaves the program unjudged.
+	Kptrs []uint32
 }
 
 // LineInfo ties an instruction slot to a source line, from the BTF line

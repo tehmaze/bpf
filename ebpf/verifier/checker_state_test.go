@@ -115,6 +115,11 @@ func TestCheckerMapFields(t *testing.T) {
 		{name: "store into a plain inner map", m: ofMaps(maps.Spec{}), insns: store(0, true)},
 		{name: "store over the timer of an inner map", m: ofMaps(maps.Spec{HasTimer: true}), insns: store(0, true), unverified: true},
 		{name: "store over a kptr", m: maps.NewArray(32, 1, maps.WithKptrs(maps.KptrField{Tag: "kptr", Name: "task_struct"})), insns: store(0, false), unverified: true},
+		{name: "store beside a kptr", m: maps.NewArray(32, 1, maps.WithKptrs(maps.KptrField{Tag: "kptr", Name: "task_struct"})), insns: store(8, false)},
+		{name: "store half over a kptr", m: maps.NewArray(32, 1, maps.WithKptrs(maps.KptrField{Tag: "kptr", Name: "task_struct", Offset: 8})), insns: store(4, false), unverified: true},
+		{name: "kptr in a map not used", m: maps.NewArray(32, 1, maps.WithKptrs(maps.KptrField{Tag: "kptr", Name: "task_struct"})), insns: unused},
+		{name: "store over the kptr of an inner map", m: ofMaps(maps.Spec{Kptrs: []maps.KptrField{{Tag: "kptr", Name: "task_struct"}}}), insns: store(0, true), unverified: true},
+		{name: "store beside the kptr of an inner map", m: ofMaps(maps.Spec{Kptrs: []maps.KptrField{{Tag: "kptr", Name: "task_struct"}}}), insns: store(8, true)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rejected, unverified := newVerified(tc.insns, tc.m)
@@ -141,5 +146,39 @@ func TestCheckerSockAddr(t *testing.T) {
 		if !errors.Is(vm.Unverified(), ErrNotImplemented) {
 			t.Errorf("returning %d: unverified: %v, want ErrNotImplemented", ret, vm.Unverified())
 		}
+	}
+}
+
+// TestCheckerKptrJoin joins a path over a map with a kptr and one over a map
+// without, which differ in nothing but the field, and stores over the first
+// word of the value after the join. The program is unverified, whichever map
+// the first path takes.
+func TestCheckerKptrJoin(t *testing.T) {
+	withKptr := maps.NewArray(32, 1, maps.WithKptrs(maps.KptrField{Tag: "kptr", Name: "task_struct"}))
+	for _, order := range []struct {
+		name string
+		m    []maps.Map
+	}{
+		{"kptr first", []maps.Map{withKptr, maps.NewArray(32, 1)}},
+		{"kptr second", []maps.Map{maps.NewArray(32, 1), withKptr}},
+	} {
+		t.Run(order.name, func(t *testing.T) {
+			insns := build(t, func(a *ebpf.Assembler) {
+				a.Emit(ebpf.StW(r10, -4, 0), ebpf.LdMapFD(r1, 0), ebpf.JeqImm(r6, 0, 2), ebpf.LdMapFD(r1, 1))
+				a.Emit(ebpf.Mov64Reg(r2, r10), ebpf.Add64Imm(r2, -4), ebpf.CallImm(1))
+				a.Jump(ebpf.JeqImm(r0, 0, 0), "out")
+				a.Emit(ebpf.StDW(r0, 0, 1))
+				a.Label("out")
+				a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+			})
+			insns = append([]ebpf.Instruction{ebpf.LdxW(r6, r1, 0)}, insns...)
+			rejected, unverified := newVerified(insns, order.m...)
+			if rejected != nil {
+				t.Fatalf("rejected: %v", rejected)
+			}
+			if unverified == nil || !errors.Is(unverified, ErrNotImplemented) {
+				t.Errorf("unverified: %v, want a program that is not judged", unverified)
+			}
+		})
 	}
 }

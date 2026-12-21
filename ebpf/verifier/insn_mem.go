@@ -137,7 +137,10 @@ func checkMapValue(regno int, r *regState, insnOff, size int, write bool) error 
 	if err := regionCheck(regno, r, insnOff, size, int(m.ValueSize), mapValueDesc(m)); err != nil {
 		return err
 	}
-	return checkLockBytes(r, insnOff, size)
+	if err := checkLockBytes(r, insnOff, size); err != nil {
+		return err
+	}
+	return checkKptrBytes(r, insnOff, size)
 }
 
 // checkPacket checks an access to the packet or its metadata against the

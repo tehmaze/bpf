@@ -102,10 +102,13 @@ func mapSpecOf(m maps.Map) MapSpec {
 		inner := t.Template()
 		s.Inner = &MapSpec{Type: inner.Type, KeySize: inner.KeySize, ValueSize: inner.ValueSize,
 			MaxEntries: inner.MaxEntries, Flags: inner.Flags,
-			HasSpinLock: inner.HasSpinLock, SpinLockOff: inner.SpinLockOff}
+			HasSpinLock: inner.HasSpinLock, SpinLockOff: inner.SpinLockOff, Kptrs: kptrOffsets(inner.Kptrs)}
 	}
 	if l, ok := m.(interface{ SpinLock() (uint32, bool) }); ok {
 		s.SpinLockOff, s.HasSpinLock = l.SpinLock()
+	}
+	if k, ok := m.(interface{ Kptrs() []maps.KptrField }); ok {
+		s.Kptrs = kptrOffsets(k.Kptrs())
 	}
 	if j, ok := m.(interface{ Slots() []uint32 }); ok && m.Type() == maps.TypeInsnArray {
 		// The VM copies the table when it is created, so an update of the
@@ -113,6 +116,27 @@ func mapSpecOf(m maps.Map) MapSpec {
 		s.JumpTable, s.Frozen = j.Slots(), true
 	}
 	return s
+}
+
+// kptrOffsets returns the offsets of the kptr fields.
+func kptrOffsets(fields []maps.KptrField) []uint32 {
+	var out []uint32
+	for _, f := range fields {
+		out = append(out, f.Offset)
+	}
+	return out
+}
+
+// kptrJudged reports whether the walk judges the accesses to a value with
+// kptr fields in a map of type t: the types whose kptrs the oracle and the
+// interpreter know, the array and the hash maps. Fields in the values of any
+// other type are not described to the walk.
+func kptrJudged(t maps.Type) bool {
+	switch t {
+	case maps.TypeArray, maps.TypeHash, maps.TypeLRUHash:
+		return true
+	}
+	return false
 }
 
 // unseenField names a field in the values of m, or of its inner maps, that
@@ -124,11 +148,12 @@ func unseenField(m maps.Map) string {
 		_, timer = t.Timer()
 	}
 	if k, ok := m.(interface{ Kptrs() []maps.KptrField }); ok {
-		kptr = len(k.Kptrs()) > 0
+		kptr = len(k.Kptrs()) > 0 && !kptrJudged(m.Type())
 	}
 	if t, ok := m.(interface{ Template() maps.Spec }); ok {
 		inner := t.Template()
-		timer, kptr = timer || inner.HasTimer, kptr || len(inner.Kptrs) > 0
+		timer = timer || inner.HasTimer
+		kptr = kptr || len(inner.Kptrs) > 0 && !kptrJudged(inner.Type)
 	}
 	switch {
 	case timer:

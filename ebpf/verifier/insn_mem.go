@@ -6,6 +6,7 @@ import (
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/ctx"
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/ebpf/verifier/internal/scalar"
@@ -588,6 +589,9 @@ func (w *walker) stx(st *verifierState, in *ebpf.Instruction) error {
 		if !w.c.since(5, 10) {
 			val, zero = unknownScalar(), false
 		}
+		if err := w.ctxStoreImm(st, int(in.Dst)); err != nil {
+			return err
+		}
 		_, err := w.memAccess(st, int(in.Dst), int(in.Off), size, true, val, zero, false)
 		return err
 	}
@@ -604,6 +608,22 @@ func (w *walker) stx(st *verifierState, in *ebpf.Instruction) error {
 	}
 	_, err := w.memAccess(st, int(in.Dst), int(in.Off), size, true, val, zero, false)
 	return err
+}
+
+// ctxStoreImm refuses a store of an immediate through a context pointer on
+// the kernels that take none, whatever the field: the oracle runs have it
+// refused up to Linux 6.1 and accepted from [ctx.StoreImmSince].
+func (w *walker) ctxStoreImm(st *verifierState, regno int) error {
+	if st.cur().Regs[regno].Type != PtrToCtx || w.c.since(ctx.StoreImmSince.Major, ctx.StoreImmSince.Minor) {
+		return nil
+	}
+	if w.c.since(6, 2) {
+		return notImpl("store of an immediate into the context between Linux 6.1 and %v", ctx.StoreImmSince)
+	}
+	if syscallProgram(w.p.Type) {
+		return notImpl("store of an immediate into the context of a syscall program before Linux %v", ctx.StoreImmSince)
+	}
+	return errf(KindContext, "BPF_ST stores into R%d ctx is not allowed", regno)
 }
 
 // atomic runs an atomic read-modify-write.

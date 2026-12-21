@@ -77,7 +77,7 @@ func runSyscallCases(t *testing.T, cases []syscallCase) {
 func ctxWord(insnOff int16, store bool) func(a *ebpf.Assembler) {
 	return func(a *ebpf.Assembler) {
 		if store {
-			a.Emit(ebpf.StW(r1, insnOff, 0))
+			a.Emit(ebpf.Mov64Imm(r2, 0), ebpf.StxW(r1, r2, insnOff))
 		} else {
 			a.Emit(ebpf.LdxW(r2, r1, insnOff))
 		}

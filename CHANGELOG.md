@@ -70,8 +70,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   interpreter as `BPF_PROG_TEST_RUN` on Linux 4.19 to 7.3.
 - `ebpf/verifier`: a tracking verifier that judges programs as a chosen
   kernel release would, with its agreement against 13 kernels published.
-- `ebpf/verifier`: judges socket filter, tc, XDP, cgroup, kprobe, tracepoint
-  and raw tracepoint programs, checks global functions on their own from their BTF, and refuses
+- `ebpf/verifier`: judges socket filter, tc, XDP, cgroup, kprobe, tracepoint,
+  raw tracepoint and perf event programs, checks global functions on their own from their BTF, and refuses
   helpers that the program type may not call.
 - `ebpf`: `WithVerifier` makes `New` run a tracking verifier such as
   `verifier.New()`; programs it cannot judge still load, and

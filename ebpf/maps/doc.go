@@ -40,6 +40,18 @@
 // was not used recently instead. The victim is chosen by a model of the
 // kernel's second chance lists, see [LRUHash] for what matches the kernel.
 //
+// # Timers and spin locks in values
+//
+// The values of an [Array] and a [Hash] can hold a struct bpf_spin_lock, and
+// those of an [Array], a [Hash] and an [LRUHash] a struct bpf_timer
+// ([TimerMap]). The kernel finds them in the BTF of the value; here the map
+// is told their offsets ([WithSpinLock], [WithTimer], or [Spec]). An update
+// copies the value around them, [LookupElem] zeroes them, and for a timer the
+// map tells the table of the timer helpers when an element goes away: on
+// delete, eviction, and for a hash or an LRU map on an update that gives the
+// key a new value, but not for an array, whose timers the kernel keeps
+// armed across updates.
+//
 // # Kernel semantics
 //
 // The behaviour follows Linux kernel/bpf (arraymap.c, hashtab.c): the Update

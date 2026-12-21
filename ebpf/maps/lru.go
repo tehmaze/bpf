@@ -39,6 +39,14 @@ type lruCore struct {
 	cap   int
 
 	m map[string]*lruNode
+
+	// sp are the lock and timer bytes of the values, which an update
+	// leaves alone; only plain (not per-CPU) maps have them. rel hears of
+	// the elements that go away, and byBuf finds the element of a value
+	// storage; byBuf is kept only when the values have a timer.
+	sp    specials
+	rel   releaser
+	byBuf map[*byte]*lruNode
 }
 
 type lruNode struct {
@@ -49,14 +57,20 @@ type lruNode struct {
 	el  *list.Element
 }
 
-func newLRUCore(keySize uint32, l layout, maxEntries, flags uint32, cpus int) *lruCore {
+func newLRUCore(keySize uint32, l layout, maxEntries, flags uint32, cpus int, sp specials) *lruCore {
 	if keySize == 0 {
 		panic("maps: hash key size must be non-zero")
 	}
 	if maxEntries == 0 {
 		panic("maps: LRU map needs at least one entry")
 	}
-	c := &lruCore{keySize: keySize, l: l, max: maxEntries, m: make(map[string]*lruNode)}
+	if err := sp.check(l.valueSize); err != nil {
+		panic(err.Error())
+	}
+	c := &lruCore{keySize: keySize, l: l, max: maxEntries, m: make(map[string]*lruNode), sp: sp}
+	if sp.timer.ok {
+		c.byBuf = make(map[*byte]*lruNode)
+	}
 	n := 1
 	if flags&FlagNoCommonLRU != 0 && cpus > 1 {
 		n = cpus
@@ -128,6 +142,9 @@ func (c *lruCore) put(key, value []byte, cpu, slot int, flags uint64, all bool) 
 			return ErrKeyExist
 		}
 		n.ref = true
+		if c.byBuf != nil {
+			c.rel.release(n.buf)
+		}
 	} else {
 		if flags == UpdateExist {
 			return ErrKeyNotExist
@@ -140,10 +157,15 @@ func (c *lruCore) put(key, value []byte, cpu, slot int, flags uint64, all bool) 
 		n = &lruNode{key: string(key), buf: make([]byte, c.l.size()), li: li}
 		n.el = c.lists[li].PushBack(n)
 		c.m[n.key] = n
+		if c.byBuf != nil {
+			c.byBuf[&n.buf[0]] = n
+		}
 	}
 	switch {
 	case all:
 		c.l.setAll(n.buf, value)
+	case slot < 0 && (c.sp.lock.ok || c.sp.timer.ok):
+		c.sp.copyValue(n.buf, value)
 	case slot < 0:
 		c.l.fill(n.buf, value)
 	default:
@@ -173,6 +195,10 @@ func (c *lruCore) evict(li int) {
 func (c *lruCore) remove(n *lruNode) {
 	c.lists[n.li].Remove(n.el)
 	delete(c.m, n.key)
+	if c.byBuf != nil {
+		c.rel.release(n.buf)
+		delete(c.byBuf, &n.buf[0])
+	}
 }
 
 func (c *lruCore) delete(key []byte) error {

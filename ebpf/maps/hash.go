@@ -16,16 +16,26 @@ type Hash struct {
 	valueSize uint32
 	max       uint32
 	m         map[string][]byte
-	lock      spinLock
+	sp        specials
+	rel       releaser
+
+	// owner maps the storage of an element to its key; it is kept only
+	// when the values have a timer.
+	owner map[*byte]string
 }
 
 // NewHash returns a hash map. It panics if keySize or valueSize is zero, or
-// if [WithSpinLock] names an offset that is unaligned or outside the value.
+// if [WithSpinLock] or [WithTimer] names an offset that is unaligned or
+// outside the value.
 func NewHash(keySize, valueSize, maxEntries uint32, opts ...Option) *Hash {
 	if keySize == 0 || valueSize == 0 {
 		panic("maps: hash key and value sizes must be non-zero")
 	}
-	return &Hash{keySize: keySize, valueSize: valueSize, max: maxEntries, m: make(map[string][]byte), lock: newSpinLock(valueSize, opts)}
+	h := &Hash{keySize: keySize, valueSize: valueSize, max: maxEntries, m: make(map[string][]byte), sp: newSpecials(valueSize, opts)}
+	if h.sp.timer.ok {
+		h.owner = make(map[*byte]string)
+	}
+	return h
 }
 
 // Type returns [TypeHash].
@@ -49,7 +59,28 @@ func (h *Hash) Len() int {
 
 // SpinLock returns the offset of the struct bpf_spin_lock in a value, and
 // false if the values have none.
-func (h *Hash) SpinLock() (uint32, bool) { return h.lock.off, h.lock.ok }
+func (h *Hash) SpinLock() (uint32, bool) { return h.sp.lock.off, h.sp.lock.ok }
+
+// Timer returns the offset of the struct bpf_timer in a value, and false if
+// the values have none.
+func (h *Hash) Timer() (uint32, bool) { return h.sp.timer.off, h.sp.timer.ok }
+
+// KeyOf returns a copy of the key of the element whose storage is value, as
+// returned by Lookup. It finds elements only in a map with a timer.
+func (h *Hash) KeyOf(value []byte) ([]byte, bool) {
+	if len(value) == 0 {
+		return nil, false
+	}
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	k, ok := h.owner[&value[0]]
+	return []byte(k), ok
+}
+
+// WatchRelease registers fn for [TimerMap.WatchRelease]: it is called for
+// an element that Delete removes and for one that Update overwrites without
+// [FlagLock].
+func (h *Hash) WatchRelease(fn func(value []byte)) (stop func()) { return h.rel.watch(fn) }
 
 // Lookup returns the value stored under key, or nil. The slice aliases the
 // storage of the entry.
@@ -66,11 +97,17 @@ func (h *Hash) Lookup(key []byte) []byte {
 // Update stores value under key. A new key in a full map fails with
 // [ErrFull], UpdateNoExist on a present key with [ErrKeyExist] and
 // UpdateExist on an absent key with [ErrKeyNotExist]. The bytes of a spin
-// lock in the value are not copied: the stored word stays as it is, and is
-// zero in a new entry. [FlagLock] is accepted, and combines with the other
-// flags, only where the values have a spin lock.
+// lock and of a timer in the value are not copied: the stored bytes stay as
+// they are, and are zero in a new entry. [FlagLock] is accepted, and
+// combines with the other flags, only where the values have a spin lock.
+//
+// The kernel gives a key that is updated a new element, so the timer of the
+// old one is cancelled; with [FlagLock] it copies in place and the timer
+// keeps running. Here the storage stays, but the watchers of
+// [Hash.WatchRelease] hear of the old element in the same cases.
 func (h *Hash) Update(key, value []byte, flags uint64) error {
-	flags, err := h.lock.updateFlags(flags)
+	inPlace := flags&FlagLock != 0
+	flags, err := h.sp.lock.updateFlags(flags)
 	if err != nil {
 		return err
 	}
@@ -86,7 +123,10 @@ func (h *Hash) Update(key, value []byte, flags uint64) error {
 		if flags == UpdateNoExist {
 			return ErrKeyExist
 		}
-		h.lock.copyValue(old, value)
+		if h.owner != nil && !inPlace {
+			h.rel.release(old)
+		}
+		h.sp.copyValue(old, value)
 		return nil
 	}
 	if flags == UpdateExist {
@@ -95,7 +135,11 @@ func (h *Hash) Update(key, value []byte, flags uint64) error {
 	if uint32(len(h.m)) >= h.max {
 		return ErrFull
 	}
-	h.m[string(key)] = h.lock.fresh(value)
+	v := h.sp.fresh(value)
+	h.m[string(key)] = v
+	if h.owner != nil {
+		h.owner[&v[0]] = string(key)
+	}
 	return nil
 }
 
@@ -106,8 +150,13 @@ func (h *Hash) Delete(key []byte) error {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if _, ok := h.m[string(key)]; !ok {
+	old, ok := h.m[string(key)]
+	if !ok {
 		return ErrKeyNotExist
+	}
+	if h.owner != nil {
+		h.rel.release(old)
+		delete(h.owner, &old[0])
 	}
 	delete(h.m, string(key))
 	return nil

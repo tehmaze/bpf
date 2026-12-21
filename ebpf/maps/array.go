@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"iter"
 	"sync"
+	"unsafe"
 )
 
 // Array is a BPF_MAP_TYPE_ARRAY: a fixed number of zero-initialised values
@@ -16,13 +17,14 @@ type Array struct {
 	valueSize uint32
 	max       uint32
 	buf       []byte
-	lock      spinLock
+	sp        specials
+	rel       releaser
 }
 
 // NewArray returns an array map with maxEntries values of valueSize bytes.
 // It panics if the total size does not fit in memory-sane limits (more than
-// 1<<31 bytes) or valueSize is zero, or if [WithSpinLock] names an offset
-// that is unaligned or outside the value.
+// 1<<31 bytes) or valueSize is zero, or if [WithSpinLock] or [WithTimer] names
+// an offset that is unaligned or outside the value.
 func NewArray(valueSize, maxEntries uint32, opts ...Option) *Array {
 	if valueSize == 0 {
 		panic("maps: array value size must be non-zero")
@@ -30,7 +32,7 @@ func NewArray(valueSize, maxEntries uint32, opts ...Option) *Array {
 	if uint64(valueSize)*uint64(maxEntries) > 1<<31 {
 		panic("maps: array too large")
 	}
-	return &Array{valueSize: valueSize, max: maxEntries, buf: make([]byte, int(valueSize)*int(maxEntries)), lock: newSpinLock(valueSize, opts)}
+	return &Array{valueSize: valueSize, max: maxEntries, buf: make([]byte, int(valueSize)*int(maxEntries)), sp: newSpecials(valueSize, opts)}
 }
 
 // Type returns [TypeArray].
@@ -70,15 +72,40 @@ func (a *Array) Lookup(key []byte) []byte {
 
 // SpinLock returns the offset of the struct bpf_spin_lock in a value, and
 // false if the values have none.
-func (a *Array) SpinLock() (uint32, bool) { return a.lock.off, a.lock.ok }
+func (a *Array) SpinLock() (uint32, bool) { return a.sp.lock.off, a.sp.lock.ok }
+
+// Timer returns the offset of the struct bpf_timer in a value, and false if
+// the values have none.
+func (a *Array) Timer() (uint32, bool) { return a.sp.timer.off, a.sp.timer.ok }
+
+// KeyOf returns the index of the element whose storage is value, as a 4-byte
+// key, and false if value is not the storage of an element.
+func (a *Array) KeyOf(value []byte) ([]byte, bool) {
+	if len(value) == 0 || len(a.buf) == 0 {
+		return nil, false
+	}
+	base := uintptr(unsafe.Pointer(&a.buf[0]))
+	p := uintptr(unsafe.Pointer(&value[0]))
+	if p < base || p-base >= uintptr(len(a.buf)) || (p-base)%uintptr(a.valueSize) != 0 {
+		return nil, false
+	}
+	return binary.LittleEndian.AppendUint32(nil, uint32((p-base)/uintptr(a.valueSize))), true
+}
+
+// WatchRelease registers fn for [TimerMap.WatchRelease]. An array never
+// releases an element before the map itself is dropped, which this package
+// does not model: an update leaves a timer running, as in the kernel, so fn
+// is never called.
+func (a *Array) WatchRelease(fn func(value []byte)) (stop func()) { return a.rel.watch(fn) }
 
 // Update overwrites the value at an index. Index at or above the capacity
 // fails with [ErrFull] (the kernel's E2BIG), UpdateNoExist with
-// [ErrKeyExist]. The bytes of a spin lock in the value are not copied: the
-// stored word stays as it is. [FlagLock] is accepted, and combines with the
+// [ErrKeyExist]. The bytes of a spin lock and of a timer in the value are not
+// copied: the stored bytes stay as they are, and an armed timer keeps running.
+// [FlagLock] is accepted, and combines with the
 // other flags, only where the values have a spin lock.
 func (a *Array) Update(key, value []byte, flags uint64) error {
-	flags, err := a.lock.updateFlags(flags)
+	flags, err := a.sp.lock.updateFlags(flags)
 	if err != nil {
 		return err
 	}
@@ -96,7 +123,7 @@ func (a *Array) Update(key, value []byte, flags uint64) error {
 		return ErrKeyExist
 	}
 	a.mu.Lock()
-	a.lock.copyValue(a.elem(i), value)
+	a.sp.copyValue(a.elem(i), value)
 	a.mu.Unlock()
 	return nil
 }

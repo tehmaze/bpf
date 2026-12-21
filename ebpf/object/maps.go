@@ -139,7 +139,7 @@ func fillSlots(spec *MapSpec, outer maps.Map, ms []maps.Map) error {
 
 // newMap creates the map of spec, without the entries of its slots. b is the
 // BTF of the object, which tells where the value holds a struct
-// bpf_spin_lock; it may be nil.
+// bpf_spin_lock or a struct bpf_timer; it may be nil.
 func newMap(spec *MapSpec, cpus int, b *btf.Spec) (maps.Map, error) {
 	if spec.Err != nil {
 		return nil, spec.Err
@@ -161,6 +161,11 @@ func newMap(spec *MapSpec, cpus int, b *btf.Spec) (maps.Map, error) {
 			return nil, fmt.Errorf("%w: %w", ErrUnsupportedMap, err)
 		}
 		ms.HasSpinLock, ms.SpinLockOff = ok, off
+		off, ok, err = timerOffset(b, spec.Value)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrUnsupportedMap, err)
+		}
+		ms.HasTimer, ms.TimerOff = ok, off
 	}
 	m, err := maps.New(ms)
 	if err != nil {
@@ -179,8 +184,14 @@ func newMap(spec *MapSpec, cpus int, b *btf.Spec) (maps.Map, error) {
 	return m, nil
 }
 
-// spinLockName is the name of the struct that marks a lock.
-const spinLockName = "bpf_spin_lock"
+const (
+	// spinLockName is the name of the struct that marks a lock.
+	spinLockName = "bpf_spin_lock"
+
+	// timerName is the name of the struct that marks a timer; it is 16
+	// bytes.
+	timerName = "bpf_timer"
+)
 
 // maxSpinLockDepth bounds the nesting of structs that spinLockOffset
 // follows.
@@ -196,6 +207,17 @@ const maxSpinLockDepth = 8
 // found. More than one lock is an error, as the kernel refuses it (E2BIG).
 // It returns the byte offset of the lock.
 func spinLockOffset(b *btf.Spec, value uint32) (off uint32, ok bool, err error) {
+	return specialOffset(b, value, spinLockName, 4)
+}
+
+// timerOffset finds the struct bpf_timer in the BTF type of a map value, the
+// way spinLockOffset finds a lock: a struct named bpf_timer of 16 bytes.
+func timerOffset(b *btf.Spec, value uint32) (off uint32, ok bool, err error) {
+	return specialOffset(b, value, timerName, 16)
+}
+
+// specialOffset finds the struct called name of size bytes in a map value.
+func specialOffset(b *btf.Spec, value uint32, name string, size uint32) (off uint32, ok bool, err error) {
 	var offs []uint32
 	var walk func(id, base uint32, depth int)
 	walk = func(id, base uint32, depth int) {
@@ -211,7 +233,7 @@ func spinLockOffset(b *btf.Spec, value uint32) (off uint32, ok bool, err error) 
 				}
 			}
 		case btf.KindStruct:
-			if t.Name == spinLockName && t.Size == 4 {
+			if t.Name == name && t.Size == size {
 				offs = append(offs, base)
 				return
 			}
@@ -229,7 +251,7 @@ func spinLockOffset(b *btf.Spec, value uint32) (off uint32, ok bool, err error) 
 	case 1:
 		return offs[0], true, nil
 	}
-	return 0, false, fmt.Errorf("the value has %d struct bpf_spin_lock members, at most one is allowed", len(offs))
+	return 0, false, fmt.Errorf("the value has %d struct %s members, at most one is allowed", len(offs), name)
 }
 
 // stripModifiers follows typedefs and const, volatile, restrict and type

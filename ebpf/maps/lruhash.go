@@ -32,9 +32,15 @@ type LRUHash struct {
 // [FlagNoCommonLRU] is meaningful. cpus is the number of CPUs, which only
 // matters with FlagNoCommonLRU, where each CPU evicts from a list of its own
 // and MaxEntries is rounded up to a multiple of cpus. It panics if keySize,
-// valueSize or maxEntries is zero.
-func NewLRUHash(keySize, valueSize, maxEntries, flags uint32, cpus int) *LRUHash {
-	return &LRUHash{c: newLRUCore(keySize, plainLayout(valueSize), maxEntries, flags, cpus)}
+// valueSize or maxEntries is zero, or if [WithTimer] names an offset that is
+// unaligned or outside the value or [WithSpinLock] is given: this package
+// has no spin lock in an LRU map.
+func NewLRUHash(keySize, valueSize, maxEntries, flags uint32, cpus int, opts ...Option) *LRUHash {
+	sp := newSpecials(valueSize, opts)
+	if sp.lock.ok {
+		panic("maps: an LRU hash cannot have a spin lock")
+	}
+	return &LRUHash{c: newLRUCore(keySize, plainLayout(valueSize), maxEntries, flags, cpus, sp)}
 }
 
 // Type returns [TypeLRUHash].
@@ -51,6 +57,29 @@ func (h *LRUHash) MaxEntries() uint32 { return h.c.max }
 
 // Len returns the number of entries.
 func (h *LRUHash) Len() int { return h.c.len() }
+
+// Timer returns the offset of the struct bpf_timer in a value, and false if
+// the values have none.
+func (h *LRUHash) Timer() (uint32, bool) { return h.c.sp.timer.off, h.c.sp.timer.ok }
+
+// KeyOf returns a copy of the key of the element whose storage is value, as
+// returned by Lookup. It finds elements only in a map with a timer.
+func (h *LRUHash) KeyOf(value []byte) ([]byte, bool) {
+	if len(value) == 0 {
+		return nil, false
+	}
+	h.c.mu.Lock()
+	defer h.c.mu.Unlock()
+	n := h.c.byBuf[&value[0]]
+	if n == nil {
+		return nil, false
+	}
+	return []byte(n.key), true
+}
+
+// WatchRelease registers fn for [TimerMap.WatchRelease]: it is called for an
+// element that is deleted, evicted, or overwritten by an update.
+func (h *LRUHash) WatchRelease(fn func(value []byte)) (stop func()) { return h.c.rel.watch(fn) }
 
 // Lookup returns the value stored under key, or nil, and marks it recently
 // used. The slice aliases the storage of the entry.
@@ -98,7 +127,7 @@ var _ PerCPU = (*LRUPerCPUHash)(nil)
 // is as for [NewLRUHash]. It panics if keySize, valueSize, maxEntries or cpus
 // is zero.
 func NewLRUPerCPUHash(keySize, valueSize, maxEntries, flags uint32, cpus int) *LRUPerCPUHash {
-	return &LRUPerCPUHash{c: newLRUCore(keySize, newPerCPULayout(valueSize, cpus), maxEntries, flags, cpus)}
+	return &LRUPerCPUHash{c: newLRUCore(keySize, newPerCPULayout(valueSize, cpus), maxEntries, flags, cpus, specials{})}
 }
 
 // Type returns [TypeLRUPerCPUHash].

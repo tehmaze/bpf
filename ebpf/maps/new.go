@@ -44,6 +44,20 @@ type Spec struct {
 	// ignored unless HasSpinLock is set.
 	SpinLockOff uint32
 
+	// HasTimer says that the value holds a struct bpf_timer (16 bytes) at
+	// byte offset TimerOff, which the kernel learns from the BTF of the
+	// value; the names match
+	// [github.com/tehmaze/bpf/ebpf/verifier.MapSpec]. New accepts it for
+	// [TypeHash], [TypeArray] and [TypeLRUHash]; every other type, the
+	// per-CPU ones included, fails with [ErrNotSupported] (EOPNOTSUPP), and
+	// an offset that is not a multiple of 8, a timer that does not fit in
+	// the value or one that overlaps the spin lock with [ErrInvalidSpec].
+	HasTimer bool
+
+	// TimerOff is the byte offset of the timer in the value. It is ignored
+	// unless HasTimer is set.
+	TimerOff uint32
+
 	// CPUs is the CPU count of the per-CPU maps and of the LRU maps; zero
 	// means [runtime.NumCPU].
 	CPUs int
@@ -92,6 +106,22 @@ func New(s Spec) (Map, error) {
 		}
 		lockOpts = []Option{WithSpinLock(s.SpinLockOff)}
 	}
+	if s.HasTimer {
+		switch s.Type {
+		case TypeHash, TypeArray, TypeLRUHash:
+		default:
+			return nil, fmt.Errorf("%w: %v cannot have a timer in its value", ErrNotSupported, s.Type)
+		}
+		if err := (timerField{ok: true, off: s.TimerOff}).check(s.ValueSize); err != nil {
+			return bad(err.Error())
+		}
+		if s.HasSpinLock {
+			if err := (specials{lock: spinLock{ok: true, off: s.SpinLockOff}, timer: timerField{ok: true, off: s.TimerOff}}).check(s.ValueSize); err != nil {
+				return bad(err.Error())
+			}
+		}
+		lockOpts = append(lockOpts, WithTimer(s.TimerOff))
+	}
 	fixed := func(key, value uint32) bool { return s.KeySize == key && s.ValueSize == value }
 	switch s.Type {
 	case TypeHash, TypePerCPUHash, TypeLRUHash, TypeLRUPerCPUHash:
@@ -104,7 +134,7 @@ func New(s Spec) (Map, error) {
 		case TypePerCPUHash:
 			return NewPerCPUHash(s.KeySize, s.ValueSize, s.MaxEntries, cpus), nil
 		case TypeLRUHash:
-			return NewLRUHash(s.KeySize, s.ValueSize, s.MaxEntries, s.Flags, cpus), nil
+			return NewLRUHash(s.KeySize, s.ValueSize, s.MaxEntries, s.Flags, cpus, lockOpts...), nil
 		default:
 			return NewLRUPerCPUHash(s.KeySize, s.ValueSize, s.MaxEntries, s.Flags, cpus), nil
 		}

@@ -22,27 +22,17 @@ type spinLock struct {
 	off uint32
 }
 
-// Option configures [NewArray] and [NewHash].
-type Option func(*spinLock)
+// Option configures [NewArray], [NewHash] and [NewLRUHash]: where the value
+// holds a struct bpf_spin_lock ([WithSpinLock]) or a struct bpf_timer
+// ([WithTimer]).
+type Option func(*specials)
 
 // WithSpinLock tells the map that every value holds a struct bpf_spin_lock
 // at byte offset off, which the kernel learns from the BTF of the value. It
 // panics if off is not a multiple of 4 or the lock does not fit in the
 // value.
 func WithSpinLock(off uint32) Option {
-	return func(l *spinLock) { *l = spinLock{ok: true, off: off} }
-}
-
-// newSpinLock applies options and checks the result against a value size.
-func newSpinLock(valueSize uint32, opts []Option) spinLock {
-	var l spinLock
-	for _, o := range opts {
-		o(&l)
-	}
-	if err := l.check(valueSize); err != nil {
-		panic(err.Error())
-	}
-	return l
+	return func(s *specials) { s.lock = spinLock{ok: true, off: off} }
 }
 
 // check reports a lock that does not fit in a value of valueSize bytes or is
@@ -85,13 +75,7 @@ func (l spinLock) updateFlags(flags uint64) (uint64, error) {
 // copyValue copies src into dst except for the lock word, which stays as it
 // is in dst: what the kernel's copy_map_value does.
 func (l spinLock) copyValue(dst, src []byte) {
-	if !l.ok {
-		copy(dst, src)
-		return
-	}
-	copy(dst[:l.off], src[:l.off])
-	end := l.off + spinLockSize
-	copy(dst[end:], src[end:])
+	specials{lock: l}.copyValue(dst, src)
 }
 
 // clear zeroes the lock word of v.
@@ -101,16 +85,9 @@ func (l spinLock) clear(v []byte) {
 	}
 }
 
-// fresh returns a new stored value for src: a copy with a zero lock word.
-func (l spinLock) fresh(src []byte) []byte {
-	v := bytes.Clone(src)
-	l.clear(v)
-	return v
-}
-
 // LookupElem is the lookup of the BPF_MAP_LOOKUP_ELEM syscall, the view of
 // user space: it returns a copy of the value under key, never the live
-// storage, and with the bytes of a spin lock zeroed, however the lock is
+// storage, and with the bytes of a spin lock and a timer zeroed, however the lock is
 // held by a program at that moment. A missing key fails with
 // [ErrKeyNotExist]. For a per-CPU map the copy holds the values of all CPUs
 // in the layout of [PerCPU.LookupAll].
@@ -125,6 +102,10 @@ func LookupElem(m Map, key []byte, flags uint64) ([]byte, error) {
 	var l spinLock
 	if sl, ok := m.(spinLocker); ok {
 		l.off, l.ok = sl.SpinLock()
+	}
+	var t timerField
+	if tm, ok := m.(TimerMap); ok {
+		t.off, t.ok = tm.Timer()
 	}
 	if flags&^FlagLock != 0 {
 		return nil, fmt.Errorf("%w: %#x", ErrInvalidFlags, flags)
@@ -142,5 +123,6 @@ func LookupElem(m Map, key []byte, flags uint64) ([]byte, error) {
 		return nil, ErrKeyNotExist
 	}
 	l.clear(v)
+	t.clear(v)
 	return v, nil
 }

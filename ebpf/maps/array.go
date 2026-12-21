@@ -92,10 +92,10 @@ func (a *Array) KeyOf(value []byte) ([]byte, bool) {
 	return binary.LittleEndian.AppendUint32(nil, uint32((p-base)/uintptr(a.valueSize))), true
 }
 
-// WatchRelease registers fn for [TimerMap.WatchRelease]. An array never
-// releases an element before the map itself is dropped, which this package
-// does not model: an update leaves a timer running, as in the kernel, so fn
-// is never called.
+// WatchRelease registers fn for [TimerMap.WatchRelease]. An array keeps its
+// elements, but an update without [FlagLock] frees the timer of the element
+// it overwrites, as the kernel's array update does (observed on 5.15 to 7.3),
+// and fn hears of that element.
 func (a *Array) WatchRelease(fn func(value []byte)) (stop func()) { return a.rel.watch(fn) }
 
 // Update overwrites the value at an index. Index at or above the capacity
@@ -105,6 +105,7 @@ func (a *Array) WatchRelease(fn func(value []byte)) (stop func()) { return a.rel
 // [FlagLock] is accepted, and combines with the
 // other flags, only where the values have a spin lock.
 func (a *Array) Update(key, value []byte, flags uint64) error {
+	inPlace := flags&FlagLock != 0
 	flags, err := a.sp.lock.updateFlags(flags)
 	if err != nil {
 		return err
@@ -123,6 +124,9 @@ func (a *Array) Update(key, value []byte, flags uint64) error {
 		return ErrKeyExist
 	}
 	a.mu.Lock()
+	if !inPlace {
+		a.rel.release(a.elem(i))
+	}
 	a.sp.copyValue(a.elem(i), value)
 	a.mu.Unlock()
 	return nil

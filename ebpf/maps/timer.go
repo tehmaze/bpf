@@ -8,11 +8,9 @@ import (
 
 const (
 	// TimerSize is sizeof(struct bpf_timer), 16 bytes. The struct is 8-byte
-	// aligned.
+	// aligned in C, but the kernel accepts a timer at any offset of a value
+	// (observed on 5.15 to 7.3), and so does this package.
 	TimerSize = 16
-
-	// timerAlign is the alignment of struct bpf_timer.
-	timerAlign = 8
 )
 
 // timerField is where a map's values hold their struct bpf_timer. The zero
@@ -22,14 +20,11 @@ type timerField struct {
 	off uint32
 }
 
-// check reports a timer that does not fit in a value of valueSize bytes or is
-// not aligned to 8 bytes.
+// check reports a timer that does not fit in a value of valueSize bytes. The
+// kernel accepts a timer at any offset (observed on 5.15 to 7.3).
 func (t timerField) check(valueSize uint32) error {
 	if !t.ok {
 		return nil
-	}
-	if t.off%timerAlign != 0 {
-		return fmt.Errorf("maps: timer offset %d is not 8-byte aligned", t.off)
 	}
 	if uint64(t.off)+TimerSize > uint64(valueSize) {
 		return fmt.Errorf("maps: timer at offset %d does not fit in a value of %d bytes", t.off, valueSize)
@@ -53,7 +48,7 @@ type specials struct {
 }
 
 // newSpecials applies options and checks the result against a value size. It
-// panics on a field that does not fit, is not aligned or overlaps the other.
+// panics on a field that does not fit or overlaps the other.
 func newSpecials(valueSize uint32, opts []Option) specials {
 	var s specials
 	for _, o := range opts {

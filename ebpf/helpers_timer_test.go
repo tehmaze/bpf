@@ -369,9 +369,14 @@ func TestTimerCancelBeforeFiring(t *testing.T) {
 	if n, err := e.tm.Advance(100, nil); n != 0 || err != nil || e.word(0, 0) != 0 {
 		t.Errorf("a cancelled timer fired: %d, %v", n, err)
 	}
-	// Armed again, it fires.
-	if r := e.step(0, timerStep{op: "start", a: 5}); r != 0 {
-		t.Fatal(r)
+	// Cancel dropped the callback: start fails until it is set again.
+	if r := e.step(0, timerStep{op: "start", a: 5}); r != negE(eINVAL) {
+		t.Fatalf("start after cancel = %#x, want -EINVAL", r)
+	}
+	for _, s := range []timerStep{{op: "cb", label: "count"}, {op: "start", a: 5}} {
+		if r := e.step(0, s); r != 0 {
+			t.Fatalf("%s = %#x", s.op, r)
+		}
 	}
 	if n, _ := e.tm.Advance(100, nil); n != 1 {
 		t.Errorf("fired %d, want 1", n)
@@ -452,7 +457,7 @@ func TestTimerElementRemovalCancels(t *testing.T) {
 		{"lru delete", maps.NewLRUHash(4, tvSize, 4, 0, 1, maps.WithTimer(tvTimerOff)), func(m maps.Map) error { return m.Delete(key(0)) }, 0},
 		{"lru update", maps.NewLRUHash(4, tvSize, 4, 0, 1, maps.WithTimer(tvTimerOff)), func(m maps.Map) error { return m.Update(key(0), val, maps.UpdateAny) }, 0},
 		{"lru eviction", maps.NewLRUHash(4, tvSize, 1, 0, 1, maps.WithTimer(tvTimerOff)), func(m maps.Map) error { return m.Update(key(1), val, maps.UpdateAny) }, 0},
-		{"array update", newTimerArray(1), func(m maps.Map) error { return m.Update(key(0), val, maps.UpdateAny) }, 1},
+		{"array update", newTimerArray(1), func(m maps.Map) error { return m.Update(key(0), val, maps.UpdateAny) }, 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -472,7 +477,7 @@ func TestTimerElementRemovalCancels(t *testing.T) {
 				t.Errorf("Advance = %d, %v, want %d", n, err, tt.want)
 			}
 			// After a removal the element, if it is back, has a fresh timer.
-			if tt.want == 0 && tt.m.Type() != maps.TypeArray {
+			if tt.want == 0 {
 				if err := tt.m.Update(key(0), val, maps.UpdateAny); err != nil {
 					t.Fatal(err)
 				}

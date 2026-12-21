@@ -50,8 +50,8 @@ type Spec struct {
 	// [github.com/tehmaze/bpf/ebpf/verifier.MapSpec]. New accepts it for
 	// [TypeHash], [TypeArray] and [TypeLRUHash]; every other type, the
 	// per-CPU ones included, fails with [ErrNotSupported] (EOPNOTSUPP), and
-	// an offset that is not a multiple of 8, a timer that does not fit in
-	// the value or one that overlaps the spin lock with [ErrInvalidSpec].
+	// a timer that does not fit in the value or overlaps the spin lock with
+	// [ErrInvalidSpec]. Like the kernel, any offset is accepted.
 	HasTimer bool
 
 	// TimerOff is the byte offset of the timer in the value. It is ignored

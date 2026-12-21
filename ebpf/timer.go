@@ -342,6 +342,9 @@ func (t *Timers) cancel(value []byte, m *machine) uint64 {
 	if st == t.running[m] {
 		return negErrno(eDEADLK)
 	}
+	// The kernel drops the callback on cancel: a later bpf_timer_start
+	// needs bpf_timer_set_callback first (observed on 5.15 to 7.3).
+	st.vm, st.fn = nil, 0
 	if !st.armed {
 		return 0
 	}

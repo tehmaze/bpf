@@ -118,7 +118,7 @@ func TestTimerRelease(t *testing.T) {
 		{"lru delete", func() Map { return NewLRUHash(4, 32, 2, 0, 1, WithTimer(16)) }, func(m Map) error { return m.Delete(k0) }, true},
 		{"lru update", func() Map { return NewLRUHash(4, 32, 2, 0, 1, WithTimer(16)) }, func(m Map) error { return m.Update(k0, v, UpdateAny) }, true},
 		{"lru eviction", func() Map { return NewLRUHash(4, 32, 1, 0, 1, WithTimer(16)) }, func(m Map) error { return m.Update(k2, v, UpdateAny) }, true},
-		{"array update", func() Map { return NewArray(32, 2, WithTimer(16)) }, func(m Map) error { return m.Update(k0, v, UpdateAny) }, false},
+		{"array update", func() Map { return NewArray(32, 2, WithTimer(16)) }, func(m Map) error { return m.Update(k0, v, UpdateAny) }, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -163,7 +163,7 @@ func TestNewTimer(t *testing.T) {
 		{"per-CPU array", with(func(s *Spec) { s.Type = TypePerCPUArray }), ErrNotSupported},
 		{"per-CPU hash", with(func(s *Spec) { s.Type = TypePerCPUHash }), ErrNotSupported},
 		{"LRU per-CPU hash", with(func(s *Spec) { s.Type = TypeLRUPerCPUHash }), ErrNotSupported},
-		{"unaligned", with(func(s *Spec) { s.Type = TypeArray; s.TimerOff = 4 }), ErrInvalidSpec},
+		{"unaligned", with(func(s *Spec) { s.Type = TypeArray; s.TimerOff = 1 }), nil},
 		{"out of range", with(func(s *Spec) { s.Type = TypeArray; s.TimerOff = 24 }), ErrInvalidSpec},
 		{"overlaps the lock", with(func(s *Spec) { s.Type = TypeHash; s.HasSpinLock = true; s.SpinLockOff = 12 }), ErrInvalidSpec},
 		{"next to the lock", with(func(s *Spec) { s.Type = TypeHash; s.HasSpinLock = true; s.SpinLockOff = 24 }), nil},
@@ -191,7 +191,6 @@ func TestNewTimer(t *testing.T) {
 
 func TestWithTimerPanics(t *testing.T) {
 	for name, f := range map[string]func(){
-		"unaligned":    func() { NewArray(32, 1, WithTimer(4)) },
 		"out of range": func() { NewHash(4, 16, 1, WithTimer(8)) },
 		"lru lock":     func() { NewLRUHash(4, 32, 1, 0, 1, WithSpinLock(0)) },
 	} {

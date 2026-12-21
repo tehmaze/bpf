@@ -634,8 +634,10 @@ func TestOracleTimerMapCreate(t *testing.T) {
 		{"per-CPU array", maps.TypePerCPUArray, 4, 1, 0, 8},
 		{"per-CPU hash", maps.TypePerCPUHash, 4, 1, 0, 8},
 		{"LRU per-CPU hash", maps.TypeLRUPerCPUHash, 4, 4, 0, 8},
-		{"array with an unaligned timer", maps.TypeArray, 4, 1, 0, 4},
-		{"hash with an unaligned timer", maps.TypeHash, 4, 1, 0, 4},
+		{"array with a timer at 4", maps.TypeArray, 4, 1, 0, 4},
+		{"hash with a timer at 4", maps.TypeHash, 4, 1, 0, 4},
+		{"array with a timer at 2", maps.TypeArray, 4, 1, 0, 2},
+		{"array with a timer at 1", maps.TypeArray, 4, 1, 0, 1},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -644,8 +646,6 @@ func TestOracleTimerMapCreate(t *testing.T) {
 			_, err := maps.New(maps.Spec{Type: c.typ, KeySize: c.key, ValueSize: tmValueSize, MaxEntries: c.entries, Flags: c.flags, HasTimer: true, TimerOff: c.timerOff, CPUs: 1})
 			t.Logf("kernel errno %d (%v), ours %v", int(errno), errno, err)
 			switch {
-			case c.timerOff%8 != 0 && errno == 0 && err != nil:
-				t.Logf("documented divergence on %v: the kernel accepts an unaligned timer", kv)
 			case (errno == 0) != (err == nil):
 				t.Errorf("kernel refuses: %v (errno %d), ours refuses: %v", errno != 0, int(errno), err != nil)
 			case errno == 524 && maps.Errno(err) == int(unix.EOPNOTSUPP):

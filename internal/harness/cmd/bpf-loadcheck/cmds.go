@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -486,15 +485,11 @@ func printSummary(w io.Writer, s vmrun.RunSummary) {
 		s.Series, rel, s.Accel, s.BootSeconds, s.RunSeconds, s.Pass, s.Fail, s.Skip, status)
 }
 
-// buildInit cross-compiles the guest init from the module the command runs
-// in. Releases of this tool built outside the repository pass -init-binary.
+// buildInit cross-compiles the guest init in the harness module, found from
+// the working directory (see [rootdir.Harness]); a run from elsewhere passes
+// -init-binary.
 func buildInit(ctx context.Context, dest string) error {
-	cmd := exec.CommandContext(ctx, "go", "build", "-trimpath", "-o", dest, "github.com/tehmaze/bpf/internal/harness/cmd/bpf-loadcheck-init")
-	cmd.Env = append(os.Environ(), "GOOS=linux", "GOARCH=amd64", "CGO_ENABLED=0")
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("build guest init (run from the repository, or pass -init-binary): %w\n%s", err, out)
-	}
-	return nil
+	return buildGuest(ctx, rootdir.Harness(""), dest, "github.com/tehmaze/bpf/internal/harness/cmd/bpf-loadcheck-init")
 }
 
 // prefixWriter prefixes each console line, so parallel kernels can be told

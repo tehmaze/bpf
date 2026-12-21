@@ -166,7 +166,7 @@ func cmdProfileGenerate(ctx context.Context, args []string, stdout, stderr io.Wr
 				continue
 			}
 			*b.dest = filepath.Join(dir, filepath.Base(b.pkg))
-			if err := buildGuest(ctx, *b.dest, b.pkg); err != nil {
+			if err := buildGuest(ctx, rootdir.Harness(*root), *b.dest, b.pkg); err != nil {
 				_, _ = fmt.Fprintln(stderr, "bpf-loadcheck:", err)
 				return exitUsage
 			}
@@ -213,12 +213,17 @@ func cmdProfileGenerate(ctx context.Context, args []string, stdout, stderr io.Wr
 	return exitOK
 }
 
-// buildGuest cross-compiles a guest program of this module.
-func buildGuest(ctx context.Context, dest, pkg string) error {
+// buildGuest cross-compiles a guest program of the harness module. The go
+// command runs in dir, the harness module's directory (see [rootdir.Harness]).
+func buildGuest(ctx context.Context, dir, dest, pkg string) error {
+	if abs, err := filepath.Abs(dest); err == nil {
+		dest = abs
+	}
 	cmd := exec.CommandContext(ctx, "go", "build", "-trimpath", "-o", dest, pkg)
-	cmd.Env = append(os.Environ(), "GOOS=linux", "GOARCH=amd64", "CGO_ENABLED=0")
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "GOOS=linux", "GOARCH=amd64", "CGO_ENABLED=0", "GOWORK=off")
 	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("build %s (run from the repository, or pass -init-binary and -probe-binary): %w\n%s", pkg, err, out)
+		return fmt.Errorf("build %s (run from the repository or the harness module, or pass -init-binary and -probe-binary): %w\n%s", pkg, err, out)
 	}
 	return nil
 }

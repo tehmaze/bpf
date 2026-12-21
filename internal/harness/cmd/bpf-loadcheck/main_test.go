@@ -398,3 +398,22 @@ func TestRootRequired(t *testing.T) {
 		t.Errorf("wrote %d files without a valid -root", len(ents))
 	}
 }
+
+// TestBuildGuestFromRoot builds the guest init as profile generate does with
+// -root, from the checkout's root: the go command must run in the harness
+// module, which holds the package.
+func TestBuildGuestFromRoot(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds a program")
+	}
+
+	dest := filepath.Join(t.TempDir(), "bpf-loadcheck-init")
+	err := buildGuest(t.Context(), rootdir.Harness(repoRoot), dest, "github.com/tehmaze/bpf/internal/harness/cmd/bpf-loadcheck-init")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := os.Stat(dest); err != nil {
+		t.Fatal(err)
+	}
+}

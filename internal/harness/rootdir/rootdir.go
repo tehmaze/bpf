@@ -61,3 +61,20 @@ func Join(root, p string) string {
 
 	return filepath.Join(root, p)
 }
+
+// Harness returns the directory of the harness module, where the go command
+// must run to build the harness's own programs (the guest init and probes):
+// below root when it is given, else below the working directory when that is
+// the checkout's root. Otherwise it returns "", the working directory, which
+// is then expected to lie in the harness module.
+func Harness(root string) string {
+	if root != "" {
+		return filepath.Join(root, "internal", "harness")
+	}
+
+	if Check(".") == nil {
+		return filepath.Join("internal", "harness")
+	}
+
+	return ""
+}

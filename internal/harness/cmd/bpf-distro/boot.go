@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/tehmaze/bpf/internal/harness/distro"
+	"github.com/tehmaze/bpf/internal/harness/rootdir"
 	"github.com/tehmaze/bpf/internal/harness/vmrun"
 )
 
@@ -125,12 +126,18 @@ func (e *env) bootOne(ctx context.Context, cfg vmrun.Config, profile, release st
 	return problem
 }
 
-// goBuildGuest cross-compiles a package for the guest.
+// goBuildGuest cross-compiles a package of the harness module for the guest,
+// in the harness module found from the working directory (see
+// [rootdir.Harness]).
 func goBuildGuest(ctx context.Context, dest, pkg string) error {
+	if abs, err := filepath.Abs(dest); err == nil {
+		dest = abs
+	}
 	cmd := exec.CommandContext(ctx, "go", "build", "-trimpath", "-o", dest, pkg)
-	cmd.Env = append(os.Environ(), "GOOS=linux", "GOARCH=amd64", "CGO_ENABLED=0")
+	cmd.Dir = rootdir.Harness("")
+	cmd.Env = append(os.Environ(), "GOOS=linux", "GOARCH=amd64", "CGO_ENABLED=0", "GOWORK=off")
 	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("build %s (run from the tools module, or pass -init-binary and -test-binary): %w\n%s", pkg, err, out)
+		return fmt.Errorf("build %s (run from the repository or the harness module, or pass -init-binary and -test-binary): %w\n%s", pkg, err, out)
 	}
 	return nil
 }

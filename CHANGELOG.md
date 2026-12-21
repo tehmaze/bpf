@@ -80,6 +80,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   `ctx.Env`, `get_retval` and `set_retval`, socket storage, dynptrs, and
   `d_path`, `get_task_stack`, `find_vma` and `copy_from_user_task` over
   per-task stacks, memory and memory maps in `ctx.Task`.
+- `ebpf`: the `bpf_timer` helpers; map values can hold a `struct bpf_timer`,
+  and `WithTimers` with `Timers.Advance` fires due callbacks on the host's
+  schedule.
 - `ebpf`: XDP, tc and socket filter programs give the same results in the
   interpreter as `BPF_PROG_TEST_RUN` on Linux 4.19 to 7.3.
 - `ebpf/verifier`: a tracking verifier that judges programs as a chosen

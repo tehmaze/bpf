@@ -66,7 +66,9 @@ func helperSet(id int32, st kernel.State) *kernel.Set {
 	b.SetProgramType(progs.TypeKprobe, kernel.Present)
 	b.SetProgramType(progs.TypeTracepoint, kernel.Present)
 	b.SetProgramType(progs.TypeRawTracepoint, kernel.Present)
+	b.SetProgramType(progs.TypeLSM, kernel.Present)
 	b.SetProgramAttachType(progs.TypeKprobe, progs.AttachTraceKprobeMulti, kernel.Present)
+	b.SetProgramAttachType(progs.TypeLSM, progs.AttachLSMMAC, kernel.Present)
 
 	return b.Set()
 }
@@ -78,6 +80,20 @@ func TestLint(t *testing.T) {
 		f(&c)
 
 		return &c
+	}
+
+	withLSM := mp(kern, func(p *symbols.Profile) {
+		p.Functions = []string{"bpf_lsm_file_open", "bpf_lsm_task_alloc", "security_file_open"}
+	})
+
+	lsmSet := func(f func(b *kernel.Builder)) *kernel.Set {
+		b := kernel.NewBuilder("lsm")
+		b.SetProgramType(progs.TypeLSM, kernel.Present)
+		b.SetProgramAttachType(progs.TypeLSM, progs.AttachLSMMAC, kernel.Present)
+		b.SetHelper(ebpf.HelperSendSignal, kernel.Present)
+		f(b)
+
+		return b.Set()
 	}
 
 	new612 := mainline(t, "mainline-6.12")
@@ -201,6 +217,52 @@ func TestLint(t *testing.T) {
 			}(),
 			want: []string{"warning: raw tracepoint", "error: kernel has no raw tracepoint programs"},
 		},
+		{name: "lsm hook ok", policy: "lsm-ok", kern: withLSM, feat: new612},
+		{name: "lsm hook with nil features", policy: "lsm-ok", kern: withLSM},
+		{
+			name: "lsm override needs no bpf_override_return", policy: "lsm-ok", kern: withLSM,
+			feat: helperSet(ebpf.HelperOverrideReturn, kernel.Absent),
+		},
+		{
+			name: "lsm hook missing", policy: "lsm-missing", kern: withLSM, feat: new612,
+			want: []string{`error: LSM hook "no_such_hook" not in this kernel (no bpf_lsm_no_such_hook function)`},
+		},
+		{
+			name: "lsm hook with a profile that has no bpf_lsm functions", policy: "lsm-ok", kern: kern, feat: new612,
+			want: []string{`warning: cannot tell: the kernel profile lists no bpf_lsm_ functions`},
+		},
+		{
+			name: "lsm programs absent", policy: "lsm-ok", kern: withLSM, feat: old419,
+			want: []string{"error: kernel has no LSM programs"},
+		},
+		{
+			name: "lsm programs unknown", policy: "lsm-ok", kern: withLSM, feat: kernel.NewBuilder("empty").Set(),
+			want: []string{"warning: cannot tell: kernel has no LSM programs"},
+		},
+		{
+			name: "lsm attach absent", policy: "lsm-ok", kern: withLSM,
+			feat: lsmSet(func(b *kernel.Builder) { b.SetProgramAttachType(progs.TypeLSM, progs.AttachLSMMAC, kernel.Absent) }),
+			want: []string{"error: kernel has no BPF LSM attach"},
+		},
+		{
+			name: "lsm attach unknown", policy: "lsm-ok", kern: withLSM,
+			feat: lsmSet(func(b *kernel.Builder) { b.SetProgramAttachType(progs.TypeLSM, progs.AttachLSMMAC, kernel.Unknown) }),
+			want: []string{"warning: cannot tell: kernel has no BPF LSM attach"},
+		},
+		{
+			name: "lsm built without BPF_LSM", policy: "lsm-ok", kern: withLSM,
+			feat: lsmSet(func(b *kernel.Builder) { b.SetConfig("BPF_LSM", "n") }),
+			want: []string{"error: kernel is built without CONFIG_BPF_LSM"},
+		},
+		{
+			name: "lsm built with BPF_LSM", policy: "lsm-ok", kern: withLSM,
+			feat: lsmSet(func(b *kernel.Builder) { b.SetConfig("BPF_LSM", "y") }),
+		},
+		{
+			name: "lsm sigkill without send_signal", policy: "lsm-sigkill", kern: withLSM,
+			feat: lsmSet(func(b *kernel.Builder) { b.SetHelper(ebpf.HelperSendSignal, kernel.Absent) }),
+			want: []string{"error: Sigkill/Signal needs bpf_send_signal"},
+		},
 	}
 
 	for _, tc := range tests {
@@ -243,6 +305,11 @@ func TestLintHookLabels(t *testing.T) {
 		t.Errorf("tracepoint finding = %+v", got)
 	}
 
+	got = Lint(policy(t, "lsm-missing"), mpLSM(kern), nil, LintOptions{})
+	if len(got) != 1 || got[0].Hook != "lsm no_such_hook" {
+		t.Errorf("lsm finding = %+v", got)
+	}
+
 	got = Lint(policy(t, "override-ok"), kern, helperSet(ebpf.HelperOverrideReturn, kernel.Absent), LintOptions{})
 	if len(got) != 1 || got[0].Hook != "" || got[0].Severity != SeverityError {
 		t.Errorf("policy-wide finding = %+v", got)
@@ -272,4 +339,11 @@ spec:
 	if len(got) != 1 || got[0].Severity != SeverityError || !strings.Contains(got[0].Message, "sys_nosuchcall") {
 		t.Errorf("findings = %+v, want one error about sys_nosuchcall", got)
 	}
+}
+
+func mpLSM(m *symbols.Profile) *symbols.Profile {
+	c := *m
+	c.Functions = []string{"bpf_lsm_file_open"}
+
+	return &c
 }

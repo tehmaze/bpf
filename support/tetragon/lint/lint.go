@@ -3,6 +3,7 @@ package lint
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/progs"
@@ -105,6 +106,13 @@ func (l *linter) policy() {
 		override, signal = override || o, signal || s
 	}
 
+	// An LSM hook overrides by returning the error from the program, not
+	// through bpf_override_return, so only its signals count.
+	for _, h := range l.pol.Spec.LSMHooks {
+		_, s := l.hook(h)
+		signal = signal || s
+	}
+
 	if override {
 		l.need("", l.feat.Helper(ebpf.HelperOverrideReturn), "Override needs bpf_override_return, which this kernel lacks")
 	}
@@ -143,14 +151,19 @@ func (l *linter) hook(h *tetragon.Hook) (override, signal bool) {
 		l.kprobe(h, label, override)
 	case tetragon.HookTracepoint:
 		l.tracepoint(h, label)
+	case tetragon.HookLSM:
+		l.lsm(h, label)
 	}
 
 	return override, signal
 }
 
 func hookLabel(h *tetragon.Hook) string {
-	if h.Kind == tetragon.HookTracepoint {
+	switch h.Kind {
+	case tetragon.HookTracepoint:
 		return "tracepoint " + h.Subsystem + "/" + h.Event
+	case tetragon.HookLSM:
+		return "lsm " + h.Call
 	}
 
 	if len(h.Calls) == 1 || len(h.Calls) == 0 {
@@ -223,5 +236,49 @@ func (l *linter) tracepoint(h *tetragon.Hook, label string) {
 
 	if h.Raw {
 		l.need(label, l.feat.ProgramType(progs.TypeRawTracepoint), "kernel has no raw tracepoint programs")
+	}
+}
+
+// lsmFuncPrefix starts the kernel function behind each BPF LSM hook: Tetragon
+// attaches an LSM hook to bpf_lsm_<hook>, which exists only for the hooks a
+// BPF program can attach to.
+const lsmFuncPrefix = "bpf_lsm_"
+
+// lsm checks that the kernel can run BPF LSM programs and has the hook.
+//
+// Override needs no error-injection entry: the hook returns the error.
+func (l *linter) lsm(h *tetragon.Hook, label string) {
+	if v, ok := l.feat.Config("BPF_LSM"); ok && v != "y" {
+		l.add(SeverityError, label, "kernel is built without CONFIG_BPF_LSM (BPF_LSM=%s)", v)
+
+		return
+	}
+
+	switch st := l.feat.ProgramType(progs.TypeLSM); st {
+	case kernel.Present:
+		l.need(label, l.feat.AttachType(progs.TypeLSM, progs.AttachLSMMAC), "kernel has no BPF LSM attach")
+	default:
+		l.need(label, st, "kernel has no LSM programs")
+	}
+
+	l.lsmHook(h, label)
+}
+
+// lsmHook checks the hook name against the kernel's bpf_lsm_ functions. A
+// profile that lists none was recorded on a kernel without BPF LSM or
+// without the function list, so the name cannot be checked.
+func (l *linter) lsmHook(h *tetragon.Hook, label string) {
+	if l.kern == nil || h.Call == "" {
+		return
+	}
+
+	if !slices.ContainsFunc(l.kern.Functions, func(f string) bool { return strings.HasPrefix(f, lsmFuncPrefix) }) {
+		l.add(SeverityWarning, label, "cannot tell: the kernel profile lists no %s functions, so LSM hook %q is not checked", lsmFuncPrefix, h.Call)
+
+		return
+	}
+
+	if !l.kern.HasFunction(lsmFuncPrefix + h.Call) {
+		l.add(SeverityError, label, "LSM hook %q not in this kernel (no %s%s function)", h.Call, lsmFuncPrefix, h.Call)
 	}
 }

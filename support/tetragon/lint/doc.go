@@ -3,7 +3,9 @@
 // [Lint] compares the policy with a [symbols.Profile] and a [kernel.Set]: the
 // kprobe symbols and tracepoints the hooks name must exist, the functions an
 // Override action targets must be on the error-injection list, and the program
-// types, attach types and helpers the actions need must be present. Each
+// types, attach types and helpers the actions need must be present. An LSM
+// hook needs a kernel with BPF LSM programs and the bpf_lsm_ function of its
+// name in the profile. Each
 // [Finding] is an error, meaning the policy cannot work on the kernel, or a
 // warning, meaning something the lint could not settle.
 //

@@ -1,0 +1,7 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: lsm-missing
+spec:
+  lsmhooks:
+    - hook: no_such_hook

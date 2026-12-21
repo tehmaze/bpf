@@ -12,7 +12,7 @@ import (
 
 // objectFixtures holds the MIT fixtures of ebpf/object, which use the
 // features that testelf lacks.
-var objectFixtures = filepath.Join("..", "..", "ebpf", "testdata", "object")
+var objectFixtures = filepath.Join("..", "..", "..", "ebpf", "testdata", "object")
 
 func TestLoadFileObjectExterns(t *testing.T) {
 	path := filepath.Join(objectFixtures, "externs.bpfel.o")

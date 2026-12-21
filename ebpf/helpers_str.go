@@ -296,7 +296,8 @@ var printfBufs = sync.Pool{New: func() any { b := make([]byte, 0, 256); return &
 // pads with spaces, with zeros for the integers when the "0" flag is given
 // and "-" does not left-align. Precision, "*", "#" and every other
 // conversion give -EINVAL, as does a control byte in the format; bytes above
-// 0x7f are copied. A string or address argument that cannot be read prints
+// 0x7f are copied, as Linux 6.1 to 6.18 and 7.0 to 7.3 do (5.15 and 6.19
+// refuse such a format when the program is loaded). A string or address argument that cannot be read prints
 // as an empty string, or zeros for the addresses; a string is cut after 511
 // bytes. The kernel prints plain %p and %pK as a hash of the pointer that
 // changes with every boot, which is not reproduced: here they print the

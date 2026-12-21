@@ -393,6 +393,15 @@ func TestOracleHelperSnprintf(t *testing.T) {
 				t.Skip("kptr_restrict is 2: the kernel prints zeros for the K extension")
 			}
 			insns, ro := hsSnprintfProg(t, c)
+			if c.name == "non-ASCII byte" {
+				// Observed: 5.15 and 6.19 refuse bytes above 0x7f in the
+				// format at load; 6.1 to 6.18 and 7.0 to 7.3 copy them, and
+				// the interpreter follows those.
+				if _, rejected := hsKernelRun(t, insns, ro); rejected != "" {
+					t.Logf("this kernel refuses the format at load; the interpreter copies the byte")
+					return
+				}
+			}
 			kern, ours, loaded := hsCompare(t, insns, ro, !c.hashed)
 			if c.hashed && loaded {
 				shape := regexp.MustCompile(`^[0-9a-f]{16}\|?\x00`)

@@ -33,19 +33,30 @@ type VerifyInput struct {
 	Externs []Extern
 }
 
+// VerifyOutput is what a [Verifier] learned about a program it accepted.
+type VerifyOutput struct {
+	// CtxSize is, for a syscall program, the smallest context buffer it may
+	// run with: the end of the furthest context access on any path. It is
+	// zero for the other program types.
+	CtxSize int
+}
+
 // Verifier judges a program the way the kernel's verifier does, tracking
 // what each register and stack slot holds on every path. Package
 // [github.com/tehmaze/bpf/ebpf/verifier] provides one.
 //
 // Verify returns nil to accept the program, an error wrapping
 // [ErrNotVerified] when it cannot judge it, and any other error to reject it.
+// The output counts only with a nil error.
 type Verifier interface {
-	Verify(insns []Instruction, in VerifyInput) error
+	Verify(insns []Instruction, in VerifyInput) (VerifyOutput, error)
 }
 
 // WithVerifier makes [New] run v after the structural checks of [Validate]
 // pass. New fails with the error of v when v rejects the program. When v
 // cannot judge it, New creates the VM anyway and [VM.Unverified] says why.
+// [VM.Run] and [VM.RunRaw] refuse a context buffer that is shorter than the
+// [VerifyOutput.CtxSize] of an accepted program.
 // [Validate] itself does not run v.
 func WithVerifier(v Verifier) Option {
 	return func(c *config) { c.verifier = v }
@@ -56,19 +67,23 @@ func WithVerifier(v Verifier) Option {
 // when that verifier accepted the program or when none was set.
 func (vm *VM) Unverified() error { return vm.unverified }
 
-// track runs the verifier of [WithVerifier], if any. It returns the error
-// that fails New, and the error that leaves the program unverified.
-func (c *config) track(insns []Instruction) (reject, unverified error) {
+// track runs the verifier of [WithVerifier], if any. It returns what the
+// verifier learned about an accepted program, the error that fails New, and
+// the error that leaves the program unverified.
+func (c *config) track(insns []Instruction) (out VerifyOutput, reject, unverified error) {
 	if c.verifier == nil {
-		return nil, nil
+		return VerifyOutput{}, nil, nil
 	}
 	in := VerifyInput{Features: c.features, Maps: c.maps, Externs: c.externs}
 	if c.hasProgType {
 		in.ProgramType = c.progType
 	}
-	err := c.verifier.Verify(insns, in)
-	if errors.Is(err, ErrNotVerified) {
-		return nil, err
+	out, err := c.verifier.Verify(insns, in)
+	switch {
+	case errors.Is(err, ErrNotVerified):
+		return VerifyOutput{}, nil, err
+	case err != nil:
+		return VerifyOutput{}, err, nil
 	}
-	return err, nil
+	return out, nil, nil
 }

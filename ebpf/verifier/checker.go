@@ -32,19 +32,23 @@ func New(opts ...Option) *Checker {
 // Verify runs [Verify] on the program described by insns and in. The program
 // type, the feature set, the maps and the externs come from in. An error that wraps
 // [ErrNotImplemented] also wraps [ebpf.ErrNotVerified], so that ebpf.New
-// creates the VM and leaves the reason in [ebpf.VM.Unverified].
-func (c *Checker) Verify(insns []ebpf.Instruction, in ebpf.VerifyInput) error {
+// creates the VM and leaves the reason in [ebpf.VM.Unverified]. The output
+// carries [Result.CtxSize].
+func (c *Checker) Verify(insns []ebpf.Instruction, in ebpf.VerifyInput) (ebpf.VerifyOutput, error) {
 	p := &Program{Instructions: insns, Type: in.ProgramType, GPL: c.GPL, Maps: make([]MapSpec, len(in.Maps)),
 		Externs: in.Externs}
 	for i, m := range in.Maps {
 		p.Maps[i] = mapSpecOf(m)
 	}
 	opts := append([]Option{WithFeatures(in.Features)}, c.Options...)
-	_, err := Verify(p, opts...)
+	res, err := Verify(p, opts...)
 	if errors.Is(err, ErrNotImplemented) {
-		return fmt.Errorf("%w: %w", ebpf.ErrNotVerified, err)
+		return ebpf.VerifyOutput{}, fmt.Errorf("%w: %w", ebpf.ErrNotVerified, err)
 	}
-	return err
+	if err != nil {
+		return ebpf.VerifyOutput{}, err
+	}
+	return ebpf.VerifyOutput{CtxSize: res.CtxSize}, nil
 }
 
 // mapSpecOf describes the map m for Verify.

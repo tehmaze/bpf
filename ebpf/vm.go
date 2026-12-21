@@ -145,6 +145,13 @@ type VM struct {
 	// program, or nil.
 	unverified error
 
+	// ctxSize is the smallest context buffer that the verifier of
+	// WithVerifier lets the program run with.
+	ctxSize int
+
+	// ksyms is the table of WithKsyms, nil when there is none.
+	ksyms map[string]uint64
+
 	// probeMem is set for the program types whose loads through BTF
 	// pointers the kernel rewrites into probe loads: see probesBTFLoads.
 	probeMem bool
@@ -181,11 +188,11 @@ func New(insns []Instruction, opts ...Option) (*VM, error) {
 	if err != nil {
 		return nil, err
 	}
-	reject, unverified := cfg.track(insns)
+	out, reject, unverified := cfg.track(insns)
 	if reject != nil {
 		return nil, reject
 	}
-	vm := &VM{ops: ops, limit: cfg.limit, maps: cfg.maps, fns: fns, helpers: cfg.helpers.snapshot(), netOff: -1, timers: cfg.timers, unverified: unverified}
+	vm := &VM{ops: ops, limit: cfg.limit, maps: cfg.maps, fns: fns, helpers: cfg.helpers.snapshot(), netOff: -1, timers: cfg.timers, ksyms: cfg.ksyms, unverified: unverified, ctxSize: out.CtxSize}
 	vm.kver, _ = cfg.features.Mainline()
 	vm.probeMem = cfg.hasProgType && probesBTFLoads(cfg.progType)
 	if cfg.hasNet {
@@ -258,6 +265,10 @@ func newConfig(opts []Option) config {
 //
 // Errors are [*bpf.InstructionError] values whose PC is the raw slot index of
 // the failing instruction. Run is safe for concurrent use.
+//
+// When the verifier of [WithVerifier] found that the program needs a longer
+// context, Run fails before the first instruction with an error wrapping
+// [bpf.ErrShortBuffer].
 func (vm *VM) Run(mem []byte) (uint64, error) {
 	return vm.run(mem, mem, uint64(len(clampRegion(mem))))
 }
@@ -265,7 +276,8 @@ func (vm *VM) Run(mem []byte) (uint64, error) {
 // RunRaw executes the program with r1 holding a pointer to ctx (0 if ctx
 // is empty); the other argument registers are zero. ctx is read-write. pkt is
 // the read-only packet region read by the legacy LD_ABS and LD_IND
-// instructions.
+// instructions. A ctx that is too short for a verified program is refused as
+// in [VM.Run].
 func (vm *VM) RunRaw(ctx, pkt []byte) (uint64, error) {
 	return vm.run(ctx, pkt, 0)
 }
@@ -316,6 +328,9 @@ func clampRegion(b []byte) []byte {
 var machines = sync.Pool{New: func() any { return newMachine() }}
 
 func (vm *VM) run(ctxBuf, pkt []byte, r2 uint64) (uint64, error) {
+	if len(ctxBuf) < vm.ctxSize {
+		return 0, fmt.Errorf("%w: context is %d bytes, the program needs %d", bpf.ErrShortBuffer, len(ctxBuf), vm.ctxSize)
+	}
 	m := machines.Get().(*machine)
 	m.regions[regionCtx] = region{buf: clampRegion(ctxBuf), writable: true}
 	m.regions[regionPacket] = region{buf: clampRegion(pkt)}

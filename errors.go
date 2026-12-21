@@ -29,7 +29,7 @@ var (
 	ErrUnknownHelper = errors.New("bpf: unknown helper")
 
 	// ErrShortBuffer reports bytecode whose length is not a whole number
-	// of instructions.
+	// of instructions, or a context that is too short for the program.
 	ErrShortBuffer = errors.New("bpf: short buffer")
 )
 

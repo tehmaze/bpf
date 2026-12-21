@@ -14,14 +14,15 @@ import (
 // fakeVerifier records what New passed it and returns err.
 type fakeVerifier struct {
 	err   error
+	out   VerifyOutput
 	calls int
 	in    VerifyInput
 }
 
-func (f *fakeVerifier) Verify(_ []Instruction, in VerifyInput) error {
+func (f *fakeVerifier) Verify(_ []Instruction, in VerifyInput) (VerifyOutput, error) {
 	f.calls++
 	f.in = in
-	return f.err
+	return f.out, f.err
 }
 
 func TestWithVerifier(t *testing.T) {
@@ -42,6 +43,26 @@ func TestWithVerifier(t *testing.T) {
 		}
 		if vm.Unverified() != nil {
 			t.Errorf("Unverified() = %v", vm.Unverified())
+		}
+	})
+	t.Run("context size", func(t *testing.T) {
+		vm, err := New(ok, WithVerifier(&fakeVerifier{out: VerifyOutput{CtxSize: 8}}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, n := range []int{0, 7, 8, 9} {
+			for name, run := range map[string]func() (uint64, error){
+				"Run":    func() (uint64, error) { return vm.Run(make([]byte, n)) },
+				"RunRaw": func() (uint64, error) { return vm.RunRaw(make([]byte, n), nil) },
+			} {
+				r, err := run()
+				if n < 8 && !errors.Is(err, bpf.ErrShortBuffer) {
+					t.Errorf("%s with %d bytes = %v, want ErrShortBuffer", name, n, err)
+				}
+				if n >= 8 && (err != nil || r != 7) {
+					t.Errorf("%s with %d bytes = %d, %v", name, n, r, err)
+				}
+			}
 		}
 	})
 	t.Run("reject", func(t *testing.T) {

@@ -158,11 +158,11 @@ func newMultiRigs(dir string, plan *Plan, target *btf.Spec, kv bpf.KernelVersion
 	}
 
 	base := &rig{multi: true, index: 0}
-	out = &rigs{plan: plan, base: base}
+	// Not the named result: a return of nil sets that before the cleanup.
+	set := &rigs{plan: plan, base: base}
 	defer func() {
 		if err != nil {
-			out.close()
-			out = nil
+			set.close()
 		}
 	}()
 
@@ -275,7 +275,7 @@ func newMultiRigs(dir string, plan *Plan, target *btf.Spec, kv bpf.KernelVersion
 		if h.Return {
 			v.ret, v.retRing = base.ret, base.retRing
 		}
-		out.rigs = append(out.rigs, v)
+		set.rigs = append(set.rigs, v)
 	}
-	return out, nil
+	return set, nil
 }

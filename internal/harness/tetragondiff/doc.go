@@ -49,11 +49,12 @@
 // return program. The agent uses kprobe multi where a program with the expected
 // attach type kprobe_multi loads and can be linked to vprintk; the test makes
 // that probe, and skips with the value of CONFIG_FPROBE when it fails, which is
-// the case below Linux 5.18 ([MultiMinKernel]). It skips a policy the agent
-// loads one program set per hook for: [Plan.MultiUse] names the cases, which are
-// those without --disable-kprobe-multi in the recorded run, whose hooks are
-// kprobes on distinct functions (the agent refuses a symbol twice). The
-// hooks of one set send to one ring, so a step must reach one hook. The recorded
+// the case below Linux 5.18 ([MultiMinKernel]). [Plan.MultiUse] says whether the
+// agent loads a policy this way. It does not when the recorded run has
+// --disable-kprobe-multi, when a hook is not a kprobe, or when two hooks name
+// the same function, which the agent refuses with kprobe multi; the test
+// skips those. The hooks of one set send to one ring and an event does not
+// name its hook, so a step must reach one hook only. The recorded
 // run says which hooks post for each step.
 //
 // The kernel side is Linux only. On other systems the test skips.

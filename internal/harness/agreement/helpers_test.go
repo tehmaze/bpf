@@ -428,7 +428,7 @@ func selftestPrograms(dir string) ([]program, error) {
 		}
 		insns, maps := compactMaps(c.Insns, c.Maps, c.Used, spec)
 		prog := &verifier.Program{
-			Instructions: insns, Type: typ, AttachType: attachTypes[c.Attach],
+			Instructions: insns, Type: typ, AttachType: attachTypes[c.Attach], AttachTo: attachTarget(c.Section),
 			Maps: maps, GPL: true, Flags: caseFlags(c), Externs: c.Externs,
 		}
 		if fi := funcInfo(spec, c); fi != nil {
@@ -437,6 +437,40 @@ func selftestPrograms(dir string) ([]program, error) {
 		out = append(out, program{Suite: suiteSelftests, Case: c.Name(), Prog: prog})
 	}
 	return out, nil
+}
+
+// attachTarget returns the part of an ELF section after its prefix, which
+// names the attach target of a tracing or LSM program: "file_open" for
+// "lsm.s/file_open".
+func attachTarget(section string) string {
+	_, target, _ := strings.Cut(section, "/")
+	return target
+}
+
+var kernelSpecs struct {
+	sync.Mutex
+	byRelease map[bpf.KernelVersion]*btf.Spec
+}
+
+// kernelSpec returns the cached vmlinux BTF of the oracle's kernel of
+// release v, and nil when it is not cached: tracing and LSM programs are then
+// not judged.
+func kernelSpec(v bpf.KernelVersion) *btf.Spec {
+	key := bpf.KernelVersion{Major: v.Major, Minor: v.Minor}
+	kernelSpecs.Lock()
+	defer kernelSpecs.Unlock()
+	if s, ok := kernelSpecs.byRelease[key]; ok {
+		return s
+	}
+	if kernelSpecs.byRelease == nil {
+		kernelSpecs.byRelease = map[bpf.KernelVersion]*btf.Spec{}
+	}
+	s, err := kernelbtf.Cached(fmt.Sprintf("%d.%d", v.Major, v.Minor))
+	if err != nil {
+		s = nil
+	}
+	kernelSpecs.byRelease[key] = s
+	return s
 }
 
 // funcInfo builds the func_info records of a case from the BTF of its
@@ -608,7 +642,7 @@ func guarded(p *verifier.Program, v bpf.KernelVersion) outcome {
 				done <- outcome{Panicked: true, Detail: fmt.Sprint(r)}
 			}
 		}()
-		res, err := verifier.Verify(p, verifier.WithKernel(v))
+		res, err := verifier.Verify(p, verifier.WithKernel(v), verifier.WithKernelBTF(kernelSpec(v)))
 		done <- outcome{Res: res, Err: err}
 	}()
 	select {
@@ -911,10 +945,17 @@ func regressions(cells []cell, gaps map[gapKey]category) (bad []string, improved
 	return bad, improved
 }
 
-// caseFlags returns the prog_flags a case's __flag tags ask for.
+// caseFlags returns the prog_flags that the oracle loaded a case with: those
+// its section implies (a ".s" section is sleepable) and those its __flag tags
+// set or clear.
 func caseFlags(c *selftests.Case) uint32 {
-	if c.Expect == nil {
-		return 0
+	var flags uint32
+	class, _, _ := strings.Cut(strings.TrimPrefix(c.Section, "?"), "/")
+	if strings.HasSuffix(class, ".s") {
+		flags |= verifier.FlagSleepable
 	}
-	return c.Expect.Flags & (verifier.FlagStrictAlignment | verifier.FlagAnyAlignment | verifier.FlagSleepable)
+	if c.Expect != nil {
+		flags = (flags | c.Expect.Flags) &^ c.Expect.ClearFlags
+	}
+	return flags & (verifier.FlagStrictAlignment | verifier.FlagAnyAlignment | verifier.FlagSleepable)
 }

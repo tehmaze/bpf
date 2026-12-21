@@ -90,6 +90,10 @@ walk that hangs. Its cells count as `timeout` in the matrix and never fail the
 test.
 
 The selftest suite takes part only when `BPF_SELFTESTS_DIR` names the corpus
-directory, and not in `-short` mode. Both files are generated:
+directory, and not in `-short` mode. Tracing and LSM programs are judged
+against the vmlinux BTF of each release, read from the kernel cache of
+`internal/harness/kernelbtf`. A release whose BTF is not cached leaves those
+cells not judged, so record the matrix with the cache full. Both files are
+generated:
 
     BPF_SELFTESTS_DIR=$PWD/build/selftests go test -C internal/harness ./agreement -run 'TestAgreement$' -update-agreement

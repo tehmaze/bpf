@@ -528,6 +528,7 @@ func mapSpec(d testelf.MapDef) verifier.MapSpec {
 	s := verifier.MapSpec{
 		Name: d.Name, Type: maps.Type(d.Type), KeySize: d.KeySize,
 		ValueSize: d.ValueSize, MaxEntries: d.MaxEntries, Flags: d.Flags,
+		Frozen: d.ReadOnly, Value: d.Init,
 	}
 	// libbpf fills in what the definition leaves out.
 	if d.Type == 4 { // BPF_MAP_TYPE_PERF_EVENT_ARRAY

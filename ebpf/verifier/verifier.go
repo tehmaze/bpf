@@ -85,6 +85,12 @@ type MapSpec struct {
 	// Flags are the map flags (BPF_F_RDONLY_PROG and so on).
 	Flags uint32
 
+	// Frozen marks a map that user space froze before the load, as loaders
+	// do with .rodata. Value is then the value of its key 0, which string
+	// arguments of helpers point into; nil when not known.
+	Frozen bool
+	Value  []byte
+
 	// Inner is the template of the inner map of a map of maps.
 	Inner *MapSpec
 }

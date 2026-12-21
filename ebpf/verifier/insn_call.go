@@ -1,6 +1,7 @@
 package verifier
 
 import (
+	"bytes"
 	"math"
 
 	"github.com/tehmaze/bpf"
@@ -115,8 +116,8 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 	}
 	for _, a := range proto.Args {
 		switch a {
-		case ebpf.ArgPtrToFunc, ebpf.ArgPtrToStackOrNull, ebpf.ArgPtrToBTFID, ebpf.ArgPtrToConstStr:
-			return notImpl("helper %s takes a callback, string or kernel object", helperLabel(id))
+		case ebpf.ArgPtrToFunc, ebpf.ArgPtrToStackOrNull, ebpf.ArgPtrToBTFID:
+			return notImpl("helper %s takes a callback or kernel object", helperLabel(id))
 		}
 	}
 	f := st.cur()
@@ -225,6 +226,10 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 			if r.Type != PtrToStack {
 				return typeMismatch(regno, r, "fp")
 			}
+		case ebpf.ArgPtrToConstStr:
+			if err := constStr(regno, r); err != nil {
+				return err
+			}
 		case ebpf.ArgPtrToAllocMem:
 			if r.Type != PtrToMem {
 				return typeMismatch(regno, r, "alloc_mem")
@@ -233,6 +238,11 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 				return errf(KindMemAccess, "R%d must have zero offset when passed to release func or trusted arg to kfunc", regno)
 			}
 		}
+	}
+	if proto.Name == "snprintf" {
+		// The kernel goes on to check the format string against the
+		// arguments, which is not modelled.
+		return notImpl("format string of helper %s", helperLabel(id))
 	}
 	if n := proto.Releases; n >= 1 && n <= 5 {
 		if r := f.Regs[n]; r.ID != 0 {
@@ -285,6 +295,30 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 		f.Regs[0] = r
 	default:
 		return notImpl("helper %s returns a kernel object", helperLabel(id))
+	}
+	return nil
+}
+
+// constStr checks a string argument in register regno: a constant offset
+// into the value of a frozen, read-only array of one entry, with a NUL byte
+// before the end of the value. Anything else is left unjudged, since the
+// kernel's refusals are not modelled.
+func constStr(regno int, r *regState) error {
+	if r.Type != PtrToMapValue || r.Map == nil {
+		return notImpl("string argument R%d of type %s", regno, typeName(r))
+	}
+	m := r.Map
+	if m.Type != maps.TypeArray || m.MaxEntries != 1 || m.Flags&mapFlagRdonlyProg == 0 || !m.Frozen || m.Value == nil {
+		return notImpl("string argument R%d in a map that is not a frozen read-only array", regno)
+	}
+	c, ok := r.Var.IsConst()
+	if !ok {
+		return notImpl("string argument R%d at a variable offset", regno)
+	}
+	off := int64(r.Off) + int64(c)
+	end := min(int64(len(m.Value)), int64(m.ValueSize))
+	if off < 0 || off >= end || bytes.IndexByte(m.Value[off:end], 0) < 0 {
+		return notImpl("string argument R%d without a NUL in the map value", regno)
 	}
 	return nil
 }

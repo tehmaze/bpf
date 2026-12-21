@@ -25,6 +25,8 @@ const (
 	aCtx    = ebpf.ArgPtrToCtx
 	aFunc   = ebpf.ArgPtrToFunc
 	aRel    = ebpf.ArgPtrToAllocMem
+	aMemZ   = ebpf.ArgPtrToMemOrNull
+	aStr    = ebpf.ArgPtrToConstStr
 )
 
 type helperDef struct {
@@ -99,6 +101,8 @@ var builtinDefs = []helperDef{
 	{"ringbuf_discard", []ebpf.ArgKind{aRel, aAny}, ebpf.RetVoid, false},
 	{"for_each_map_elem", []ebpf.ArgKind{aMap, aFunc, aAny, aAny}, ebpf.RetInteger, false},
 	{"loop", []ebpf.ArgKind{aAny, aFunc, aAny, aAny}, ebpf.RetInteger, false},
+	{"snprintf", []ebpf.ArgKind{aMemZ, aSizeZ, aStr, aMemZ, aSizeZ}, ebpf.RetInteger, true},
+	{"strncmp", []ebpf.ArgKind{aMem, aSize, aStr}, ebpf.RetInteger, false},
 }
 
 // changesPacket names the helpers that may move or rewrite packet data,

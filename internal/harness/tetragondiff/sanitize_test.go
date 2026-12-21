@@ -87,6 +87,12 @@ func TestLegacyRewriteObjects(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
+				if tc.ver == "5.4" && len(p.Subprograms) > 0 {
+					if n := len(callTargets(out)); n != 0 || len(out) >= len(p.Instructions) {
+						t.Errorf("%s: %d of %d instructions and %d subprograms are left", p.Name, len(out), len(p.Instructions), n)
+					}
+					continue
+				}
 				if len(out) != len(p.Instructions) {
 					t.Fatalf("%s: %d instructions became %d", p.Name, len(p.Instructions), len(out))
 				}
@@ -115,5 +121,34 @@ func TestLegacyRewriteObjects(t *testing.T) {
 				t.Error("no weak kfunc call was poisoned")
 			}
 		})
+	}
+}
+
+// TestDropCEL checks that the calls of cel_expr become r0 = 0 and that the
+// functions are gone, only on the kernels that need it.
+func TestDropCEL(t *testing.T) {
+	old, mixed := bpf.KernelVersion{Major: 5, Minor: 4}, bpf.KernelVersion{Major: 5, Minor: 10}
+	prog := []ebpf.Instruction{
+		ebpf.LdImm64(ebpf.R1, 1), // two slots
+		ebpf.CallRel(1),
+		ebpf.Exit(),
+		ebpf.CallRel(1), // cel_expr, at slot 4
+		ebpf.Exit(),
+		ebpf.Mov64Imm(ebpf.R0, 0), // cel_expr_0, at slot 6
+		ebpf.Exit(),
+	}
+	subs := []string{"cel_expr", "cel_expr_0"}
+	want := []ebpf.Instruction{ebpf.LdImm64(ebpf.R1, 1), ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit()}
+
+	if got, err := DropCEL(old, subs, prog); err != nil || !slices.Equal(got, want) {
+		t.Errorf("5.4: %v, %v, want %v", got, err, want)
+	}
+	for _, kv := range []bpf.KernelVersion{{}, mixed} {
+		if got, err := DropCEL(kv, subs, prog); err != nil || !slices.Equal(got, prog) {
+			t.Errorf("%v: the program changed: %v, %v", kv, got, err)
+		}
+	}
+	if _, err := DropCEL(old, []string{"cel_expr", "other"}, prog); err == nil {
+		t.Error("a program with another subprogram was cut")
 	}
 }

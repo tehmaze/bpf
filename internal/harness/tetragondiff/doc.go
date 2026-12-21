@@ -49,7 +49,9 @@
 // the kernel: before 5.5 the probe read helpers become bpf_probe_read and
 // bpf_probe_read_str, and before 6.1 a call of a weak kfunc that the kernel
 // lacks becomes a call of a helper that does not exist, which the verifier
-// ignores in code it never reaches. [LegacyRewrite] makes the function that
+// ignores in code it never reaches. Before 5.10 a program cannot have both
+// bpf-to-bpf calls and tail calls, so the CEL functions are left out, as the
+// agent does: see [DropCEL]. [LegacyRewrite] makes the function that
 // the kernel loader and the machine (through its instruction option) apply.
 // On 5.11 and later only the weak kfunc rewrite applies, and only below 6.1; on
 // 6.1 and later nothing changes.

@@ -190,7 +190,7 @@ func TestFuncInfo(t *testing.T) {
 				t.Errorf("%s: %v", name, err)
 				continue
 			}
-			targets := callTargets(p)
+			targets := callTargets(p.Instructions)
 			if len(fi) != len(targets)+1 {
 				t.Errorf("%s: %s: %d records for %d call targets", name, p.Name, len(fi), len(targets))
 			}

@@ -191,6 +191,15 @@ func loadKernelObject(coll *object.Collection, names []string, shared map[string
 		if p.Err != nil {
 			return nil, fmt.Errorf("program %s: %w", name, p.Err)
 		}
+		kv, _ := loadcheck.RunningKernel()
+		main, err := DropCEL(kv, p.Subprograms, p.Instructions)
+		if err != nil {
+			return nil, fmt.Errorf("program %s: %w", name, err)
+		}
+		if len(main) != len(p.Instructions) {
+			// Only the record of the program itself is left.
+			p.Instructions, p.Subprograms, p.FuncInfo = main, nil, p.FuncInfo[:min(1, len(p.FuncInfo))]
+		}
 		insns, err := k.prepare(p)
 		if err != nil {
 			return nil, fmt.Errorf("program %s: %w", name, err)

@@ -17,10 +17,10 @@ const stubPrefix = "cel_expr_"
 // callTargets returns the instruction slots, ascending, that the
 // bpf-to-bpf calls and function pointers of a linked program refer to: the
 // start of each subprogram.
-func callTargets(p *object.Program) []uint32 {
+func callTargets(insns []ebpf.Instruction) []uint32 {
 	seen := map[uint32]bool{}
 	slot := 0
-	for _, ins := range p.Instructions {
+	for _, ins := range insns {
 		if (ins.Op == ebpf.OpCall && ins.Src == ebpf.CallPseudo) || (ins.Op == ebpf.OpLdImm64 && ins.Src == ebpf.PseudoFunc) {
 			seen[uint32(slot+1+int(ins.Imm))] = true //nolint:gosec // a slot.
 		}
@@ -42,7 +42,7 @@ func callTargets(p *object.Program) []uint32 {
 // object declares under its name. The subprograms are placed in the order of
 // [object.Program.Subprograms], which names the stubs.
 func FuncInfoOf(c *object.Collection, p *object.Program) ([]btf.FuncInfo, error) {
-	targets := callTargets(p)
+	targets := callTargets(p.Instructions)
 	if len(p.Subprograms) != len(targets) {
 		return nil, fmt.Errorf("%s has %d subprograms but %d call targets", p.Name, len(p.Subprograms), len(targets))
 	}
@@ -74,7 +74,7 @@ func FuncInfoOf(c *object.Collection, p *object.Program) ([]btf.FuncInfo, error)
 // every target of a call, ascending, the first at offset 0, all inside the
 // program.
 func CheckFuncInfo(p *object.Program, fi []btf.FuncInfo) error {
-	targets := callTargets(p)
+	targets := callTargets(p.Instructions)
 	if len(fi) != len(targets)+1 {
 		return fmt.Errorf("%s: %d func_info records for %d subprograms", p.Name, len(fi), len(targets)+1)
 	}

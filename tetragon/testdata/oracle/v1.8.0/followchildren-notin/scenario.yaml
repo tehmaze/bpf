@@ -1,0 +1,20 @@
+name: followchildren-notin
+description: >
+  Direct runs of each binary, then chains where a helper copy execs another
+  one that unlinks. The hook follows children.
+steps:
+  - name: unlink-first-direct
+    args: [unlink, /tmp/fc-1]
+  - name: unlink-second-direct
+    bin: /opt/tvm/other/tvw
+    args: [unlink, /tmp/fc-2]
+  - name: unlink-first-execs-second
+    args: [exec, /opt/tvm/other/tvw, unlink, /tmp/fc-3]
+  - name: unlink-first-execs-third
+    args: [exec, /usr/local/sbin/tvw-third, unlink, /tmp/fc-4]
+  - name: unlink-second-execs-third
+    bin: /opt/tvm/other/tvw
+    args: [exec, /usr/local/sbin/tvw-third, unlink, /tmp/fc-5]
+  - name: unlink-second-execs-first
+    bin: /opt/tvm/other/tvw
+    args: [exec, /usr/bin/tvw, unlink, /tmp/fc-6]

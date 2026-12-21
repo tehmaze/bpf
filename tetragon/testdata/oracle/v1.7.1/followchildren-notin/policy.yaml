@@ -1,0 +1,19 @@
+# matchBinaries NotIn /usr/bin/tvw with followChildren, on the only hook of the
+# policy, so that no other hook replaces its options.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-followchildren-notin
+spec:
+  kprobes:
+    - call: sys_unlink
+      syscall: true
+      message: follow
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchBinaries:
+            - operator: NotIn
+              followChildren: true
+              values: [/usr/bin/tvw]

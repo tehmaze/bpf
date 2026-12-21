@@ -306,3 +306,36 @@ func ELFLayout(path string) (DatasecLayout, error) {
 		return s.size, s.offs, true
 	}, nil
 }
+
+// BTFSanitize says which functions of an object's BTF are to be sent to the
+// kernel as static (BTF_FUNC_STATIC) functions.
+type BTFSanitize struct {
+	// AllStatic is for a kernel whose BTF loader refuses global functions,
+	// which is every kernel before 5.6: libbpf sends them as static there.
+	AllStatic bool
+
+	// Static, when set, names more functions to send as static. The verifier
+	// checks the arguments of a global function against its BTF prototype and
+	// takes a static one as part of its caller.
+	Static func(name string) bool
+}
+
+// SanitizeBTF changes the linkage of the functions of blob as o says, in
+// place. A function that is not global is left as it is.
+func SanitizeBTF(blob []byte, o BTFSanitize) error {
+	types, index, err := btfTypes(blob)
+	if err != nil {
+		return err
+	}
+	le := binary.LittleEndian
+	for _, t := range index {
+		if t.kind != btfKindFunc || t.vlen != btfLinkageGlobal {
+			continue
+		}
+		if o.AllStatic || (o.Static != nil && o.Static(t.name)) {
+			info := le.Uint32(types[t.pos+4:])
+			le.PutUint32(types[t.pos+4:], info&^0xffff)
+		}
+	}
+	return nil
+}

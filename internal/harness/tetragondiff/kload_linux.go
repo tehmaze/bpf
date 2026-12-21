@@ -16,6 +16,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/btf"
 	"github.com/tehmaze/bpf/ebpf/maps"
@@ -151,6 +152,9 @@ func loadKernelObject(coll *object.Collection, names []string, shared map[string
 		blob, err := loadcheck.FixupBTF(slices.Clone(coll.BTF.Raw()), datasecLayout(coll.BTF), kv)
 		if err != nil {
 			return nil, fmt.Errorf("fixing up the BTF: %w", err)
+		}
+		if err := loadcheck.SanitizeBTF(blob, btfSanitizeFor(kv)); err != nil {
+			return nil, fmt.Errorf("sanitizing the BTF: %w", err)
 		}
 		fd, log, err := loadBTF(blob)
 		if err != nil {
@@ -570,3 +574,48 @@ func kernelKsym(name string) (uint32, bool) {
 	}
 	return KsymID(kernelBTF.spec, name)
 }
+
+// btfSanitizeFor says how the BTF of an object is changed for the running
+// kernel. Global functions are probed, as libbpf does, by loading a small BTF
+// with one: a kernel that refuses it (before 5.6) gets every function static.
+func btfSanitizeFor(_ bpf.KernelVersion) loadcheck.BTFSanitize {
+	o := loadcheck.BTFSanitize{AllStatic: !btfGlobalFuncs()}
+	return o
+}
+
+var globalFuncProbe struct {
+	once sync.Once
+	ok   bool
+}
+
+// btfGlobalFuncs reports whether the kernel takes a BTF with a global
+// function: int f(void), with the linkage global.
+func btfGlobalFuncs() bool {
+	globalFuncProbe.once.Do(func() {
+		le := binary.LittleEndian
+		strs := "\x00int\x00f\x00"
+		var types []byte
+		for _, v := range []uint32{
+			1, 1 << 24, 4, 0x20, // [1] int
+			0, 13 << 24, 1, // [2] int (void)
+			5, 12<<24 | 1, 2, // [3] a global function with that prototype
+		} {
+			types = le.AppendUint32(types, v)
+		}
+		var b []byte
+		b = le.AppendUint16(b, 0xeb9f)
+		b = append(b, 1, 0)
+		for _, v := range []uint32{24, 0, uint32(len(types)), uint32(len(types)), uint32(len(strs))} { //nolint:gosec // small
+			b = le.AppendUint32(b, v)
+		}
+		b = append(b, types...)
+		b = append(b, strs...)
+		fd, _, err := loadBTF(b)
+		if err == nil {
+			_ = unix.Close(fd)
+			globalFuncProbe.ok = true
+		}
+	})
+	return globalFuncProbe.ok
+}
+

@@ -442,6 +442,22 @@ func (k *kernelObject) extern(i int32) (object.Extern, error) {
 	return *k.coll.Externs[i], nil
 }
 
+// maxAgain is how often a load that fails with EAGAIN is tried again.
+const maxAgain = 20
+
+// progLoad is BPF_PROG_LOAD. The verifier gives up with EAGAIN when a signal
+// arrives, and the Go runtime sends itself signals to preempt goroutines, so a
+// program that takes long to verify needs another try.
+func progLoad(attr *progLoadAttr) (fd int, errno syscall.Errno) {
+	for range maxAgain {
+		fd, errno = bpfCall(unix.BPF_PROG_LOAD, unsafe.Pointer(attr), unsafe.Sizeof(*attr))
+		if errno != syscall.EAGAIN && errno != syscall.EINTR {
+			break
+		}
+	}
+	return fd, errno
+}
+
 // loadProgram loads a program and returns the log of the verifier: the line
 // of statistics for a program that loads, the whole log for one that the
 // kernel refuses.
@@ -492,7 +508,7 @@ func (k *kernelObject) loadProgram(p *object.Program, insns []ebpf.Instruction, 
 	stats := make([]byte, 64<<10)
 	attr.LogLevel, attr.LogSize = logStats, uint32(len(stats))
 	attr.LogBuf = uint64(uintptr(unsafe.Pointer(&stats[0])))
-	fd, errno = bpfCall(unix.BPF_PROG_LOAD, unsafe.Pointer(&attr), unsafe.Sizeof(attr))
+	fd, errno = progLoad(&attr)
 	runtime.KeepAlive(stats)
 	if errno == 0 {
 		return fd, stats, 0
@@ -503,13 +519,14 @@ func (k *kernelObject) loadProgram(p *object.Program, insns []ebpf.Instruction, 
 		buf := make([]byte, size)
 		attr.LogLevel, attr.LogSize = logBasic|logStats, uint32(size)
 		attr.LogBuf = uint64(uintptr(unsafe.Pointer(&buf[0])))
-		fd, e := bpfCall(unix.BPF_PROG_LOAD, unsafe.Pointer(&attr), unsafe.Sizeof(attr))
+		fd, e := progLoad(&attr)
 		runtime.KeepAlive(buf)
 		if e == 0 {
 			return fd, buf, 0
 		}
-		errno, log = e, buf
+		log = buf
 		if e != syscall.ENOSPC {
+			errno = e
 			break
 		}
 	}

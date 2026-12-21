@@ -11,7 +11,6 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/btf"
 	"github.com/tehmaze/bpf/internal/harness/loadcheck"
 	"github.com/tehmaze/bpf/internal/tetragonobj"
@@ -83,11 +82,6 @@ func TestKernelDiff(t *testing.T) {
 				var skip *SkipError
 				if errors.As(err, &skip) {
 					t.Skipf("hook %d: %v", i, err)
-				}
-				if err != nil && kv.Compare(bpf.KernelVersion{Major: 6, Minor: 1}) < 0 {
-					// The objects of kernels before 6.1 are not the v61 ones
-					// the machine is checked against.
-					t.Skipf("hook %d: the objects for kernel %d.%d did not load: %v", i, kv.Major, kv.Minor, err)
 				}
 				if err != nil {
 					t.Fatalf("hook %d: %v", i, err)

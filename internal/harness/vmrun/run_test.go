@@ -129,6 +129,15 @@ func TestResolveAccel(t *testing.T) {
 			}
 		}
 	}
+	// An empty arch is amd64, the default of Config.Arch: it resolves as
+	// amd64 does, so that Run uses KVM where the progress line says so.
+	for _, accel := range []string{"", "auto"} {
+		empty, _ := ResolveAccelFor("", accel)
+		amd64, _ := ResolveAccelFor("amd64", accel)
+		if empty != amd64 {
+			t.Errorf("ResolveAccelFor(\"\", %q) = %q, but %q for amd64", accel, empty, amd64)
+		}
+	}
 	if got, err := ResolveAccel("tcg"); err != nil || got != "tcg" {
 		t.Errorf("ResolveAccel(tcg) = %q, %v", got, err)
 	}

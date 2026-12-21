@@ -130,6 +130,9 @@ func ResolveAccel(accel string) (string, error) { return ResolveAccelFor("amd64"
 // (an arm64 guest needs an arm64 host), and for an arm64 guest on an arm64
 // macOS host HVF, if the kernel reports hypervisor support.
 func ResolveAccelFor(arch, accel string) (string, error) {
+	if arch == "" {
+		arch = "amd64" // the default of Config.Arch
+	}
 	switch accel {
 	case "", "auto":
 		switch {

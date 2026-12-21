@@ -63,7 +63,8 @@ func mapSpecOf(m maps.Map) MapSpec {
 			MaxEntries: inner.MaxEntries, Flags: inner.Flags}
 	}
 	if j, ok := m.(interface{ Slots() []uint32 }); ok && m.Type() == maps.TypeInsnArray {
-		// A program may only read a jump table.
+		// The VM copies the table when it is created, so an update of the
+		// map after that does not reach the program.
 		s.JumpTable, s.Frozen = j.Slots(), true
 	}
 	return s

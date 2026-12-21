@@ -318,3 +318,35 @@ func TestGotoxOtherUses(t *testing.T) {
 			tables: []MapSpec{jumpTable(0, 0)}, want: "not implemented"},
 	})
 }
+
+// TestGotoxTableUpdateAfterNew checks that a jump table changed after the VM
+// was created does not lead the program to a target that was not verified.
+func TestGotoxTableUpdateAfterNew(t *testing.T) {
+	insns := []ebpf.Instruction{
+		ebpf.LdMapValue(r1, 0, 0),
+		ebpf.LdxDW(r1, r1, 0),
+		{Op: ebpf.OpGotox, Dst: r1},
+		ebpf.Mov64Imm(r0, 7), // slot 4
+		ebpf.Exit(),
+		ebpf.Mov64Imm(r0, 9), // slot 6
+		ebpf.Exit(),
+	}
+	table := maps.NewInsnArray(4, 6)
+	vm, err := ebpf.New(insns, ebpf.WithProgramType(progs.TypeSocketFilter), ebpf.WithMaps(table), ebpf.WithVerifier(New()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if vm.Unverified() != nil {
+		t.Fatal(vm.Unverified())
+	}
+	for _, slot := range []byte{4, 6, 5, 99} {
+		value := make([]byte, maps.InsnArraySize)
+		value[0] = slot
+		if err := table.Update(make([]byte, 4), value, 0); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := vm.RunRaw(nil, nil); err != nil || got != 7 {
+			t.Errorf("entry 0 set to slot %d: returned %d, %v, want 7", slot, got, err)
+		}
+	}
+}

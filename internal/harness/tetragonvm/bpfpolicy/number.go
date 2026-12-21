@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/tehmaze/bpf/seccomp"
-	"github.com/tehmaze/bpf/support/tetragon"
+	"github.com/tehmaze/bpf/tetragon"
 )
 
 // numType is how the programs compare an argument of a numeric type: the

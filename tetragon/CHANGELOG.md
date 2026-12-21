@@ -1,0 +1,30 @@
+# Changelog
+
+All notable changes to the `tetragon` module are documented in this file. The
+module versions on its own, tagged `tetragon/vX.Y.Z`, so that it tracks
+Tetragon's releases and not the core library's.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and the module intends to follow [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+
+- `tetragon`: reads Tetragon TracingPolicy resources and exported events,
+  evaluates kprobe, tracepoint, LSM and uprobe hooks, explains each verdict,
+  and reports which selectors, values and actions never fired.
+- `bpf-tracing`: `test`, `explain` and `coverage` commands for TracingPolicy
+  files and recorded events.
+- `bpf-tracing lint` checks a policy against a recorded kernel profile: that
+  its hooks exist, that Override targets allow error injection, and that the
+  kernel has the features the policy needs.
+- `bpf-tracing diff` searches for events on which two policies act differently
+  and prints a counterexample for each.
+- `schema/tracingpolicy.v1.8.0.json`, `v1.7.1.json` and `v1.7.0.json`: JSON
+  Schemas for TracingPolicy files, for editors and CI.
+- `tetragon`: checks policies against Tetragon v1.7.0 as well.
+- `tetragon`: rejects uprobes in a `TracingPolicyNamespaced` from Tetragon
+  v1.7.1 on; v1.7.0 still loads them, with a warning.
+- `bpf-tracing lint` flags a uprobe `Override` on kernels without uprobe
+  register writes (Linux 6.18).

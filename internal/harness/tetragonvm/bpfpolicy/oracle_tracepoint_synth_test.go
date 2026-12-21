@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/tehmaze/bpf/support/tetragon"
+	"github.com/tehmaze/bpf/tetragon"
 )
 
 // tpHeader starts the tracepoints of a synthetic policy.

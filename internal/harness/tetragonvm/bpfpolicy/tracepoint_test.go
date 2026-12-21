@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/tehmaze/bpf/support/tetragon"
+	"github.com/tehmaze/bpf/tetragon"
 )
 
 func tpPolicy(t *testing.T, body string) *tetragon.Policy {

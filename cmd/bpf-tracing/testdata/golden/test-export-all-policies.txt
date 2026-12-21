@@ -1,3 +1,0 @@
-skip ../../support/tetragon/testdata/export/enforcement.jsonl:1 (security_file_permission): no hook of any policy matches
-ok   ../../support/tetragon/testdata/export/enforcement.jsonl:2 (__x64_sys_openat)
-2 events, 1 passed, 0 failed, 1 skipped

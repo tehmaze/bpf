@@ -8,4 +8,5 @@ toolchain go1.27.5
 use (
 	.
 	./internal/harness
+	./tetragon
 )

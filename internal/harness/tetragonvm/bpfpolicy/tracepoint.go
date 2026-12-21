@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/tehmaze/bpf/ebpf/ctx"
-	"github.com/tehmaze/bpf/support/tetragon"
+	"github.com/tehmaze/bpf/tetragon"
 )
 
 // tracepointTypes are the names a tracepoint argument can give its type, by

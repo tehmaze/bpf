@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"github.com/tehmaze/bpf/internal/tetragon/scenario"
-	"github.com/tehmaze/bpf/support/tetragon"
+	"github.com/tehmaze/bpf/tetragon"
 )
 
 // rawKind says what a raw argument of a kernel function is.

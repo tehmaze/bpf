@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/tehmaze/bpf/internal/tetragon/scenario"
-	"github.com/tehmaze/bpf/support/tetragon"
+	"github.com/tehmaze/bpf/tetragon"
 )
 
 // oracleReplay runs a case whose steps are one process each that changes its

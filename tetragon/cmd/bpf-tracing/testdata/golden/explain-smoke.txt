@@ -1,0 +1,15 @@
+== ../../../internal/tetragon/testdata/smoke/recorded/export.json:11 (security_file_open)
+-- verdict 1 of 2
+policy tvm-smoke, kprobe security_file_open (spec.kprobes[0], ../../../internal/tetragon/testdata/smoke/policy.yaml:12:7)
+  selector 0: no match
+    matchBinaries[0] In [/usr/bin/tvw]: "/usr/bin/tvw" match
+    matchArgs[0] arg 0 (file) Prefix [/tmp/tvm-protected]: "/tmp/tvm-denied-a" no match
+  no selector matches
+  result: not posted
+-- verdict 2 of 2
+policy tvm-smoke, kprobe security_file_open (spec.kprobes[1], ../../../internal/tetragon/testdata/smoke/policy.yaml:29:7)
+  selector 0: match  <- decides
+    matchBinaries[0] In [/usr/bin/tvw]: "/usr/bin/tvw" match
+    matchArgs[0] arg 0 (file) Prefix [/tmp/tvm-denied]: "/tmp/tvm-denied-a" match
+  actions: Override(-1)
+  result: posted, call overridden, returns -1

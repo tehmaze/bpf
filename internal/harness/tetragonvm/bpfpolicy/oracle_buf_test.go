@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tehmaze/bpf/support/tetragon"
+	"github.com/tehmaze/bpf/tetragon"
 )
 
 // bufPolicy selects the writes to descriptor 1 and reports their buffer,

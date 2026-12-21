@@ -12,7 +12,7 @@ import (
 
 	"github.com/tehmaze/bpf/internal/harness/kernelbtf"
 	"github.com/tehmaze/bpf/internal/tetragonobj"
-	"github.com/tehmaze/bpf/support/tetragon"
+	"github.com/tehmaze/bpf/tetragon"
 )
 
 // The generic kprobe objects for kernels from 6.1: the one for a program per
@@ -25,7 +25,7 @@ const (
 	returnMultiName  = "bpf_multi_retkprobe_v61.o"
 )
 
-const corpus = "../../../../support/tetragon/testdata/oracle/v1.8.0"
+const corpus = "../../../../tetragon/testdata/oracle/v1.8.0"
 
 // machine loads the object, or skips the test when the objects or the
 // kernel BTF are not available.

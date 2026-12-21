@@ -1,11 +1,11 @@
 // Package bpfpolicy runs the kprobe programs of Tetragon in the pure-Go eBPF
 // VM and compares what they do with the verdicts of a
-// [github.com/tehmaze/bpf/support/tetragon.Evaluator].
+// [github.com/tehmaze/bpf/tetragon.Evaluator].
 //
 // The sensor of Tetragon turns a TracingPolicy into map contents: the
 // configuration of the hook, a buffer that encodes the selectors, and maps
 // that the buffer refers to. [Encode] builds the same state from a
-// [github.com/tehmaze/bpf/support/tetragon.Hook] and [Machine.Load] puts it in
+// [github.com/tehmaze/bpf/tetragon.Hook] and [Machine.Load] puts it in
 // the maps of a loaded generic kprobe object. [Machine.Run] then enters the
 // hooked function: it models the task, the execve map entry of the process
 // and the arguments in kernel memory, runs the entry program with the tail

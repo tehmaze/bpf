@@ -12,7 +12,7 @@ import (
 	"github.com/tehmaze/bpf/internal/harness/kernelbtf"
 	"github.com/tehmaze/bpf/internal/tetragon/scenario"
 	"github.com/tehmaze/bpf/internal/tetragonobj"
-	"github.com/tehmaze/bpf/support/tetragon"
+	"github.com/tehmaze/bpf/tetragon"
 )
 
 // uprobeName is the generic uprobe object for kernels from 6.1.

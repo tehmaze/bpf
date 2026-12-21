@@ -11,6 +11,7 @@ name: ci
 #                        ├─▶ schema
 #                        ├─▶ harness (the test harness module: build, vet, lint, test, vuln;
 #                        │   a test fails on test data in the module download)
+#                        ├─▶ tetragon (the Tetragon module: build, vet, lint, test)
 #                        ├─▶ loadcheck-host
 #                        ├─▶ builtin-tests (only when a builtin changed)
 #                        └─▶ docs (only when the site or its examples changed)
@@ -191,6 +192,24 @@ jobs:
           working-directory: internal/harness
           args: --config ../../.golangci.yml
 
+  tetragon:
+    # The Tetragon module (tetragon): TracingPolicy parser, evaluator and
+    # the bpf-tracing command, with their own tests.
+    needs: build
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: make -C tetragon build vet lint test
+      - uses: golangci/golangci-lint-action@v9.3.0
+        with:
+          version: v2.15.0
+          working-directory: tetragon
+          args: --config ../.golangci.yml
+
   loadcheck-host:
     # The loadcheck tests against the runner's own kernel, as root. The
     # weekly loadcheck workflow covers the other kernels.
@@ -339,7 +358,7 @@ jobs:
   ci-ok:
     # One status to require in branch protection. Runs even when something
     # failed, and fails unless every job it needs succeeded.
-    needs: [build, go-minimum, cross, lint, vuln, test, test-32bit, coverage, schema, harness, loadcheck-host, builtin-tests, docs]
+    needs: [build, go-minimum, cross, lint, vuln, test, test-32bit, coverage, schema, harness, tetragon, loadcheck-host, builtin-tests, docs]
     if: always() && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:

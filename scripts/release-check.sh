@@ -16,6 +16,7 @@
 #     page of seccomp and BPF_REF: vVERSION in the example CI workflow.
 #   - No page says that the module has no release.
 #   - go.mod has no replace directive.
+#   - The tetragon module builds and passes its tests.
 #
 # Run from the repository root.
 
@@ -70,6 +71,12 @@ fi
 
 if grep -qE '^[[:space:]]*replace[[:space:](]' go.mod; then
 	err "go.mod has a replace directive"
+fi
+
+# The tetragon module builds against the checkout; a root release must not be
+# cut while it is broken. Its own replace directive stays until its own tag.
+if ! (cd tetragon && GOWORK=off go build ./... && GOWORK=off go test ./...); then
+	err "the tetragon module does not build and pass its tests"
 fi
 
 if [ "$fail" -ne 0 ]; then

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tehmaze/bpf/support/tetragon"
+	"github.com/tehmaze/bpf/tetragon"
 )
 
 // sockOf is a socket of an exported event as the machine models it.

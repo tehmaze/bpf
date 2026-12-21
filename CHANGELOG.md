@@ -65,8 +65,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `ebpf/ciliumebpf` (separate module): converts cilium/ebpf instructions and
   collection specs to and from this module's types.
 - `ebpf/maps`: LRU, per-CPU, LPM trie, ring buffer, perf event array, queue,
-  stack, bloom filter, stack trace, task storage, cgroup storage, and array
-  and hash of maps.
+  stack, bloom filter, stack trace, task storage, cgroup storage, socket
+  storage, and array and hash of maps.
 - `ebpf/maps`: updates leave a value's `struct bpf_spin_lock` alone and accept
   `BPF_F_LOCK`; `LookupElem` gives user space a copy with the lock cleared.
 - `ebpf/ctx`: XDP, skb, kprobe, tracepoint, raw tracepoint, perf event and
@@ -76,6 +76,10 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `ebpf`: socket lookup helpers over a socket table in `ctx.Env.Sockets`, the
   string helpers `strncmp`, `snprintf`, `strtol` and `strtoul`, spin locks,
   `get_local_storage` and `ktime_get_coarse_ns`.
+- `ebpf`: packet metadata helpers with network devices and a netns cookie in
+  `ctx.Env`, `get_retval` and `set_retval`, socket storage, dynptrs, and
+  `d_path`, `get_task_stack`, `find_vma` and `copy_from_user_task` over
+  per-task stacks, memory and memory maps in `ctx.Task`.
 - `ebpf`: XDP, tc and socket filter programs give the same results in the
   interpreter as `BPF_PROG_TEST_RUN` on Linux 4.19 to 7.3.
 - `ebpf/verifier`: a tracking verifier that judges programs as a chosen

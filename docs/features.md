@@ -44,27 +44,36 @@ program counter, and `KernelVersion`.
 - `WithVerifier`: runs a tracking verifier such as `ebpf/verifier` in `New`.
 - Bounds-checked memory model; per-run instruction limit (default 1,000,000);
   at most 8 call frames of 512 bytes each.
-- Helpers (`DefaultHelpers`, 76 in all):
+- Helpers (`DefaultHelpers`, 101 in all):
   - maps: `map_lookup_elem`, `map_update_elem`, `map_delete_elem`,
     `map_push_elem`, `map_pop_elem`, `map_peek_elem`,
     `map_lookup_percpu_elem`, `for_each_map_elem`, `tail_call`;
   - ring buffer and perf: `ringbuf_output`, `ringbuf_reserve`,
     `ringbuf_submit`, `ringbuf_discard`, `ringbuf_query`,
     `perf_event_output`;
-  - packets: `skb_load_bytes`, `skb_store_bytes`, `csum_diff`,
-    `xdp_adjust_head`, `xdp_adjust_meta`, `xdp_adjust_tail`;
+  - packets: `skb_load_bytes`, `skb_store_bytes`, `skb_load_bytes_relative`,
+    `skb_pull_data`, `skb_change_head`, `csum_diff`, `csum_update`,
+    `get_hash_recalc`, `check_mtu`, `get_netns_cookie`, `get_socket_cookie`,
+    `xdp_adjust_head`, `xdp_adjust_meta`, `xdp_adjust_tail`,
+    `xdp_store_bytes`;
   - sockets, over a table in `ctx.Env.Sockets`: `sk_lookup_tcp`,
     `sk_lookup_udp`, `skc_lookup_tcp`, `sk_release`, `sk_fullsock`,
-    `tcp_sock`, `skc_to_tcp_sock`, `get_listener_sock`;
+    `tcp_sock`, `skc_to_tcp_sock`, `skc_to_tcp_request_sock`,
+    `get_listener_sock`, `sk_storage_get`, `sk_storage_delete`;
   - strings: `strncmp`, `snprintf`, `strtol`, `strtoul`;
   - locks and storage: `spin_lock`, `spin_unlock`, `get_local_storage`;
+  - dynptrs: `dynptr_from_mem`, `dynptr_read`, `dynptr_write`,
+    `dynptr_data`, `ringbuf_reserve_dynptr`, `ringbuf_submit_dynptr`,
+    `ringbuf_discard_dynptr`;
+  - cgroup return values: `get_retval`, `set_retval`;
   - memory reads: `probe_read`, `probe_read_str`, `probe_read_user`,
     `probe_read_user_str`, `probe_read_kernel`, `probe_read_kernel_str`,
     `copy_from_user`, `probe_write_user`, `per_cpu_ptr`, `this_cpu_ptr`;
   - the current task: `get_current_pid_tgid`, `get_current_uid_gid`,
     `get_current_comm`, `get_current_task`, `get_current_task_btf`,
     `get_current_cgroup_id`, `get_ns_current_pid_tgid`, `task_storage_get`,
-    `task_storage_delete`, `send_signal`, `send_signal_thread`;
+    `task_storage_delete`, `send_signal`, `send_signal_thread`, `d_path`,
+    `get_task_stack`, `find_vma`, `copy_from_user_task`;
   - tracing: `get_stackid`, `get_stack`, `override_return`, `get_func_ip`,
     `get_attach_cookie`, `get_func_arg`, `get_func_ret`, `get_func_arg_cnt`,
     `seq_write`, `ima_inode_hash`, `ima_file_hash`, `trace_printk`;
@@ -78,12 +87,12 @@ program counter, and `KernelVersion`.
   `WithKsyms`.
 - `VM` is immutable and safe for concurrent use.
 
-## `ebpf/maps`: 20 map types
+## `ebpf/maps`: 21 map types
 
 - `Array`, `PerCPUArray`, `Hash`, `PerCPUHash`, `LRUHash`, `LRUPerCPUHash`,
   `LPMTrie`, `ProgArray`, `PerfEventArray`, `RingBuf`, `Queue`, `Stack`,
   `BloomFilter`, `StackTrace`, `TaskStorage`, `CgroupStorage`,
-  `PerCPUCgroupStorage`, array and hash of maps
+  `PerCPUCgroupStorage`, `SkStorage`, array and hash of maps
   (`MapOfMaps`), and `InsnArray` (the jump tables of `gotox`), behind a
   common `Map` interface. `New` creates one from a `Spec`. They have the
   kernel's update flags (`UpdateAny`, `UpdateNoExist`, `UpdateExist`) and

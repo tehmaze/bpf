@@ -319,7 +319,7 @@ func TestCheckMTU(t *testing.T) {
 		{"unknown flag", 1, 0, 0, 2, -22, 0},
 		{"segment flag without gso", 1, 0, 0, 1, 0, 140},
 		{"segment flag with len_diff", 1, 0, 1, 1, -22, 0},
-		{"segment flag with mtu_len", 1, 1, 0, 1, -22, 0},
+		{"segment flag with mtu_len", 1, 1, 0, 1, -22, 1},
 	} {
 		t.Run("skb/"+tc.name, func(t *testing.T) {
 			ret, mtu := mtuCheck(t, tcSKB(pkt), eth, tc.ifindex, tc.in, tc.dif, tc.flags)

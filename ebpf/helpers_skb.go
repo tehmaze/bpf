@@ -139,8 +139,8 @@ func init() {
 // whole fits, unless BPF_MTU_CHK_SEGS (1) is set and its segments do not,
 // which gives 2. The flag is only for skb and needs *mtu_len and len_diff to
 // be 0. Other flags, and any flag for XDP, give -EINVAL; an unknown device
-// -ENODEV. The skb variant stores *mtu_len also on an error (0), the XDP one
-// does not. The devices are [ctx.Env.Devices], by default the loopback of the
+// -ENODEV; on an error *mtu_len keeps its value (observed on 5.15 to 7.3).
+// The devices are [ctx.Env.Devices], by default the loopback of the
 // test run ([ctx.Loopback]). The GSO segment length is the headers from the
 // network header to the payload plus gso_size.
 //
@@ -402,14 +402,10 @@ func helperCheckMTU(c *Call) (uint64, error) {
 			return negErrno(eINVAL), nil
 		}
 	} else if flags&^MTUCheckSegs != 0 || (flags&MTUCheckSegs != 0 && (lenDiff != 0 || mtuLen != 0)) {
-		set(0)
 		return negErrno(eINVAL), nil
 	}
 	dev, ok := deviceOf(c.Env(), uint32(c.R2), cur)
 	if !ok {
-		if isSKB {
-			set(0)
-		}
 		return negErrno(skbENODEV), nil
 	}
 	devLen := int32(dev.MTU + dev.HardHeaderLen)

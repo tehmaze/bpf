@@ -198,16 +198,15 @@ program counter, and `KernelVersion`.
 - The eBPF guest is little endian regardless of the host. Big-endian bytecode
   can be decoded and disassembled (the clang fixtures cover `bpfeb`), but
   memory accesses are little endian.
-- Only the array, hash, program array and jump table map types are
-  implemented, and tail calls follow only `*ebpf.VM` entries. There are no
-  arenas: `addr_space_cast` only converts the register, and nothing can be
-  dereferenced through the result.
+- Only the map types listed above are implemented, and tail calls follow only
+  `*ebpf.VM` entries. There are no arenas: `addr_space_cast` only converts
+  the register, and nothing can be dereferenced through the result.
 - `may_goto` allows 8M passes per frame (`BPF_MAX_LOOPS`); the timed variant
   that the kernel's JITs use is not modelled. The check that `gotox` jumps
   through a jump table entry follows loads and additions only, so an entry
   spilled to the stack first is rejected.
-- There are only the eleven helpers listed above; `get_smp_processor_id` and
-  `get_current_pid_tgid` always return 0.
+- Only the helpers listed above are implemented. `get_smp_processor_id` and
+  `get_current_pid_tgid` return what the run's `ctx.Env` says.
 - The built-in payload-offset dissector for `SKF_AD_PAY_OFFSET` does not parse
   tunnels, MPLS or PPPoE; set `Metadata.PayloadOffset` to override it.
 - `ErrRegionLimit`: one run can map at most 256 distinct map values.

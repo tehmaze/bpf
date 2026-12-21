@@ -33,7 +33,10 @@ and the module intends to follow [Semantic Versioning](https://semver.org/).
   `ignore` and the fd actions, and reports them as not evaluated;
   `bpf-tracing` always prints such warnings.
 - `tetragon`: a verdict that depends on a part of the policy that is not
-  evaluated is unknown (`Verdict.Unknown`), and `bpf-tracing test` does not
-  count it as passed.
+  evaluated is unknown (`Verdict.Unknown`), also for later events of a
+  process whose baseline is in doubt, and `bpf-tracing test` does not count
+  it as passed.
+- `bpf-tracing lint` checks an `Override` by how it is carried out: fmod_ret
+  for `security_` functions, `bpf_override_return` for system calls.
 - `bpf-tracing lint` flags a uprobe `Override` on kernels without uprobe
   register writes (Linux 6.18).

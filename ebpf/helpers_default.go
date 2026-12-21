@@ -74,9 +74,9 @@ var defaultHelpers = sync.OnceValue(func() *HelperSet { return DefaultHelpers() 
 //	 5 bpf_ktime_get_ns      monotonic nanoseconds
 //	 6 bpf_trace_printk      printf subset, at most 3 arguments
 //	 7 bpf_get_prandom_u32
-//	 8 bpf_get_smp_processor_id  always 0
+//	 8 bpf_get_smp_processor_id  Env.CPU, see helpers_trace.go
 //	12 bpf_tail_call         see below
-//	14 bpf_get_current_pid_tgid  always 0
+//	14 bpf_get_current_pid_tgid  the task of the run, see helpers_trace.go
 //	153 bpf_per_cpu_ptr      Env.PerCPUBase(cpu) + ptr, or 0 (see helpers_percpu_ptr.go)
 //	154 bpf_this_cpu_ptr     as 153 for the CPU of the run
 //	164 bpf_for_each_map_elem  calls a subprogram for each element

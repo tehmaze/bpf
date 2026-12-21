@@ -192,7 +192,11 @@ func (r *rig) loadKernel(path, entry string, target *btf.Spec, m *bpfpolicy.Mach
 	for _, n := range names {
 		if why, bad := k.refused[n]; bad {
 			if n == overrideProgram {
-				r.notes = append(r.notes, fmt.Sprintf("the kernel refused %s (%s); an override is not applied", n, why))
+				note := fmt.Sprintf("the kernel refused %s: %s; an override is not applied", n, refusalSummary(why))
+				if v, ok := ConfigOption(KernelConfig(), "CONFIG_BPF_KPROBE_OVERRIDE"); ok {
+					note += "; CONFIG_BPF_KPROBE_OVERRIDE is " + v
+				}
+				r.notes = append(r.notes, note)
 				continue
 			}
 			refused = append(refused, n+": "+why)
@@ -380,4 +384,16 @@ func (r *rig) events(rg *ring, pid uint32) ([]Event, error) {
 		}
 	}
 	return out, nil
+}
+
+// refusalSummary is the line of a refusal that says what the verifier did not
+// like: the line about the helper if there is one, else the first line.
+func refusalSummary(why string) string {
+	lines := strings.Split(why, "\n")
+	for _, l := range lines {
+		if strings.Contains(l, "cannot use helper") || strings.Contains(l, "unknown func") {
+			return strings.TrimSpace(l)
+		}
+	}
+	return strings.TrimSpace(lines[0])
 }

@@ -210,3 +210,35 @@ func TestFuncInfo(t *testing.T) {
 		t.Logf("%s: %d stub records added", name, stubbed)
 	}
 }
+
+// TestDescribeKernel checks the model members against the BTF of kernels
+// whose layouts differ: kernel_cap_t before and after 6.3 and mm_struct
+// without user_ns.
+func TestDescribeKernel(t *testing.T) {
+	for _, tc := range []struct {
+		version string
+		want    []string
+		absent  []string
+	}{
+		{"6.1", []string{"cred has member cap_permitted.cap[0]", "mm_struct has member user_ns"}, []string{"cred has member cap_permitted.val"}},
+		{"6.12", []string{"cred has member cap_permitted.val", "mm_struct has member user_ns"}, []string{"cred has member cap_permitted.cap[0]"}},
+		{"7.3", []string{"cred has member user_ns"}, []string{"mm_struct has member user_ns"}},
+	} {
+		spec, err := kernelbtf.Cached(tc.version)
+		if err != nil {
+			t.Logf("kernel %s: %v", tc.version, err)
+			continue
+		}
+		got := strings.Join(DescribeKernel(spec, nil), "\n")
+		for _, w := range tc.want {
+			if !strings.Contains(got, "struct "+w) {
+				t.Errorf("kernel %s: no %q in\n%s", tc.version, w, got)
+			}
+		}
+		for _, a := range tc.absent {
+			if strings.Contains(got, "struct "+a) {
+				t.Errorf("kernel %s: unexpected %q in\n%s", tc.version, a, got)
+			}
+		}
+	}
+}

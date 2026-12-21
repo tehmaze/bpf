@@ -50,6 +50,16 @@ func TestKernelDiff(t *testing.T) {
 	}
 	kv, release := loadcheck.RunningKernel()
 	t.Logf("kernel %s, objects from %s", release, dir)
+	for _, l := range DescribeKernel(target, KernelConfig()) {
+		t.Log(l)
+	}
+	// The disposable kernel may have no /etc/passwd, which openat_write opens.
+	if _, err := os.Stat("/etc/passwd"); err != nil {
+		_ = os.MkdirAll("/etc", 0o755)
+		if err := os.WriteFile("/etc/passwd", []byte("root:x:0:0::/:/bin/sh\n"), 0o644); err != nil {
+			t.Logf("no /etc/passwd, and it cannot be made: %v", err)
+		}
+	}
 
 	for _, name := range diffCases {
 		t.Run(name, func(t *testing.T) {

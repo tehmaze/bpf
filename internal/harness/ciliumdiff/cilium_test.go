@@ -109,3 +109,35 @@ func TestPlanInterpreter(t *testing.T) {
 	p.Log = t.Logf
 	runInterpreter(t, p)
 }
+
+// TestPlanInterpreterIPv6 runs the IPv6 plan in the interpreter alone and
+// checks the return values of the steps that run without a target BTF, which
+// are those of the IPv4 plan over IPv6: a redirect for a packet that leaves
+// the pod towards a pod, the service or the tunnel (7), a pass for the
+// packets that arrive or are handed to the stack (0), a drop for the policy
+// denial and for the overlay packet without a tunnel key (2). The gateway
+// solicitation, the echo request and the packet behind a hop-by-hop header
+// are redirects: the first to the answer, the others to pod B. The two XDP
+// steps need the BTF of a kernel for the object's CO-RE relocations; where
+// there is none they are blocked and left out.
+func TestPlanInterpreterIPv6(t *testing.T) {
+	p := IPv6Steps(ciliumSet())
+	p.Log = t.Logf
+	res := runInterpreter(t, p)
+	head := []uint32{7, 0, 0, 7, 0, 2, 7, 0, 2}
+	tail := []uint32{7, 7, 7}
+	if len(res) != len(head)+len(tail) && len(res) != len(p.Steps) {
+		t.Fatalf("%d results for %d steps", len(res), len(p.Steps))
+	}
+	for i, want := range head {
+		if res[i].Ret != want {
+			t.Errorf("step %s: return %d, want %d", p.Steps[i].Name, res[i].Ret, want)
+		}
+	}
+	for i, want := range tail {
+		got, st := res[len(res)-len(tail)+i], p.Steps[len(p.Steps)-len(tail)+i]
+		if got.Ret != want {
+			t.Errorf("step %s: return %d, want %d", st.Name, got.Ret, want)
+		}
+	}
+}

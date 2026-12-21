@@ -25,15 +25,29 @@ func needKernel(t *testing.T) string {
 	return path
 }
 
-// TestCiliumDifferential runs the plan in the kernel and in the interpreter,
-// step by step, and fails where they differ: in the return value, the
-// packet, the ctx_out fields or the contents of any map. The report names
-// every field. The interpreter models the running kernel.
+// TestCiliumDifferential runs the IPv4 plan in the kernel and in the
+// interpreter, step by step, and fails where they differ: in the return
+// value, the packet, the ctx_out fields or the contents of any map. The report
+// names every field. The interpreter models the running kernel.
 func TestCiliumDifferential(t *testing.T) {
+	runDifferential(t, ElevenSteps)
+}
+
+// TestCiliumDifferentialIPv6 is the same over IPv6: the eleven steps on IPv6
+// addresses, then the neighbour solicitation, the echo request and the
+// extension header.
+func TestCiliumDifferentialIPv6(t *testing.T) {
+	runDifferential(t, IPv6Steps)
+}
+
+// runDifferential runs the plan of the object set in the kernel and in the
+// interpreter. The steps run in order in the parent, because the maps carry
+// over from one to the next; each step's comparison is a subtest.
+func runDifferential(t *testing.T, plan func(set string) *Plan) {
 	path := needKernel(t)
 	dir := filepath.Dir(path)
 	k, _ := loadcheck.RunningKernel()
-	p := ElevenSteps(ciliumSet())
+	p := plan(ciliumSet())
 	p.Log = t.Logf
 	p.Kernel = k
 	// The comparison of queue_mapping is only meaningful if the kernel's
@@ -58,7 +72,7 @@ func TestCiliumDifferential(t *testing.T) {
 	for i, st := range p.Steps {
 		kr, err := kw.Run(i)
 		if err != nil {
-			t.Fatalf("kernel %v: %v", k, err)
+			t.Fatalf("kernel %v: step %s: %v", k, st.Name, err)
 		}
 		if i == 0 {
 			if kw.Pinned != nil {
@@ -68,12 +82,14 @@ func TestCiliumDifferential(t *testing.T) {
 		}
 		ir, err := iw.Run(i)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("step %s: %v", st.Name, err)
 		}
-		rep := Compare(kr, ir, iw.Types(st.Object), p.StepMasks(st))
-		t.Logf("step %s, kernel %v, return value %d (interpreter %d, prandom calls %d):\n%s", st.Name, k, kr.Ret, ir.Ret, ir.Prandom, rep)
-		if !rep.Equal() {
-			t.Errorf("step %s: kernel %v and the interpreter disagree", st.Name, k)
-		}
+		t.Run(st.Name, func(t *testing.T) {
+			rep := Compare(kr, ir, iw.Types(st.Object), p.StepMasks(st))
+			t.Logf("kernel %v, return value %d (interpreter %d, prandom calls %d):\n%s", k, kr.Ret, ir.Ret, ir.Prandom, rep)
+			if !rep.Equal() {
+				t.Errorf("kernel %v and the interpreter disagree", k)
+			}
+		})
 	}
 }

@@ -15,6 +15,12 @@
 // at test time: no type definition, constant table or fixture of the object
 // is kept in this repository.
 //
+// The plans are [ElevenSteps] over IPv4 and [IPv6Steps], which runs the same
+// eleven steps over IPv6 addresses and adds the cases that only IPv6 has: a
+// neighbour solicitation, an echo request and a segment behind an extension
+// header. Both are built from one cast of pods, service, remote pod, node and
+// world, so the maps are filled by the same code.
+//
 // The tests that use a real object are opt-in. They skip unless CILIUM_DIFF is
 // 1 and CILIUM_DIFF_DIR names a directory with the built objects; the kernel
 // side also needs LOADCHECK_DISPOSABLE_KERNEL=1, which the loadcheck VM runner

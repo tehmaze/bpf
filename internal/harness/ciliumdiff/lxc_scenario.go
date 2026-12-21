@@ -2,6 +2,7 @@ package ciliumdiff
 
 import (
 	"encoding/binary"
+	"fmt"
 	"net"
 	"net/netip"
 
@@ -44,6 +45,83 @@ var (
 	worldAddr  = netip.MustParseAddr("203.0.113.5")
 )
 
+// cast is the addresses of one scenario and the way its family names things
+// in the object: the IPv4 and the IPv6 plans have the same cast of pods,
+// service, remote pod, node and world, on addresses of their own family.
+type cast struct {
+	v6 bool
+
+	podA, podB, svc, remote, node, remoteNode, world netip.Addr
+
+	// blocked is the source of step 10, inside the prefix the XDP
+	// prefilter denies; prefix is that prefix.
+	blocked netip.Addr
+	prefix  netip.Prefix
+
+	// router is the address of the pod's gateway (IPv6 only).
+	router netip.Addr
+}
+
+var (
+	castV4 = cast{
+		podA: podAAddr, podB: podBAddr, svc: svcAddr, remote: remoteAddr,
+		node: nodeAddr, remoteNode: remoteNode, world: worldAddr,
+		blocked: netip.MustParseAddr("198.51.100.7"), prefix: netip.MustParsePrefix("198.51.100.0/24"),
+	}
+
+	// castV6 uses a unique local range for the pods, the service and the
+	// nodes, and the documentation range for the world.
+	castV6 = cast{
+		v6:   true,
+		podA: netip.MustParseAddr("fd00:10:1::10"), podB: netip.MustParseAddr("fd00:10:1::20"),
+		svc: netip.MustParseAddr("fd00:96::10"), remote: netip.MustParseAddr("fd00:10:2::30"),
+		node: netip.MustParseAddr("fd00:192:168::1"), remoteNode: netip.MustParseAddr("fd00:192:168::2"),
+		world:   netip.MustParseAddr("2001:db8::5"),
+		blocked: netip.MustParseAddr("2001:db8:bad::7"), prefix: netip.MustParsePrefix("2001:db8:bad::/48"),
+		router: netip.MustParseAddr("fd00:10:1::1"),
+	}
+)
+
+// family is the value of the family field of the keys of the endpoint, IP
+// cache and node maps. The IPv4 value 1 comes from the existing plan; the
+// IPv6 value 2 is the one the programs put in the key of their own lookups
+// when they handle an IPv6 packet, which the offline run shows in its trace.
+func (c cast) family() int {
+	if c.v6 {
+		return 2
+	}
+	return 1
+}
+
+// ver is the number in the names of the family's maps: "lb4_services".
+func (c cast) ver() int {
+	if c.v6 {
+		return 6
+	}
+	return 4
+}
+
+// mapName fills the family's number into a map name with one %d.
+func (c cast) mapName(format string) string { return fmt.Sprintf(format, c.ver()) }
+
+// keyAddr sets the address member of a key or value that holds it in a union
+// of an IPv4 and an IPv6 member, under prefix ("" or "tunnel_endpoint.").
+func (c cast) keyAddr(prefix string, a netip.Addr) Assign {
+	if c.v6 {
+		return Set(prefix+"ip6.addr", a)
+	}
+	return Set(prefix+"ip4", a)
+}
+
+// lbAddr sets an address field of the load balancer's maps: a plain __be32
+// for IPv4, a struct with an addr member for IPv6.
+func (c cast) lbAddr(path string, a netip.Addr) Assign {
+	if c.v6 {
+		return Set(path+".addr", a)
+	}
+	return Set(path, be32(a))
+}
+
 // be32 is an IPv4 address as the integer a __be32 field holds.
 func be32(a netip.Addr) BE32 {
 	b := a.As4()
@@ -58,33 +136,34 @@ const (
 )
 
 // serviceFill is the master entry of a service and its one backend slot.
-func serviceFill(addr netip.Addr, port uint16, revNAT uint16, backendID uint32, flags uint8) []Fill {
+func (c cast) serviceFill(addr netip.Addr, port uint16, revNAT uint16, backendID uint32, flags uint8) []Fill {
+	name := c.mapName("cilium_lb%d_services_v2")
 	key := func(slot uint16) []Assign {
-		return []Assign{Set("address", be32(addr)), Set("dport", BE16(port)), Set("backend_slot", slot), Set("proto", tcpProto)}
+		return []Assign{c.lbAddr("address", addr), Set("dport", BE16(port)), Set("backend_slot", slot), Set("proto", tcpProto)}
 	}
 	return []Fill{
-		{Map: "cilium_lb4_services_v2", Key: key(0), Value: []Assign{Set("count", 1), Set("rev_nat_index", revNAT), Set("flags", flags)}},
-		{Map: "cilium_lb4_services_v2", Key: key(1), Value: []Assign{Set("backend_id", backendID), Set("rev_nat_index", revNAT)}},
+		{Map: name, Key: key(0), Value: []Assign{Set("count", 1), Set("rev_nat_index", revNAT), Set("flags", flags)}},
+		{Map: name, Key: key(1), Value: []Assign{Set("backend_id", backendID), Set("rev_nat_index", revNAT)}},
 	}
 }
 
 // backendFill is a backend of the services: pod B.
-func backendFill(id uint32, addr netip.Addr, port uint16) Fill {
-	return Fill{Map: "cilium_lb4_backends_v3", Key: []Assign{Set("", id)},
-		Value: []Assign{Set("address", be32(addr)), Set("port", BE16(port)), Set("proto", tcpProto)}}
+func (c cast) backendFill(id uint32, addr netip.Addr, port uint16) Fill {
+	return Fill{Map: c.mapName("cilium_lb%d_backends_v3"), Key: []Assign{Set("", id)},
+		Value: []Assign{c.lbAddr("address", addr), Set("port", BE16(port)), Set("proto", tcpProto)}}
 }
 
 // revNATFill is the reverse translation of a service's address.
-func revNATFill(index uint16, addr netip.Addr, port uint16) Fill {
-	return Fill{Map: "cilium_lb4_reverse_nat", Key: []Assign{Set("", index)},
-		Value: []Assign{Set("address", be32(addr)), Set("port", BE16(port))}}
+func (c cast) revNATFill(index uint16, addr netip.Addr, port uint16) Fill {
+	return Fill{Map: c.mapName("cilium_lb%d_reverse_nat"), Key: []Assign{Set("", index)},
+		Value: []Assign{c.lbAddr("address", addr), Set("port", BE16(port))}}
 }
 
 // endpointFill is an entry of the endpoint map for a local pod.
-func endpointFill(addr netip.Addr, ifindex, id uint32, mac net.HardwareAddr, identity uint32) Fill {
+func (c cast) endpointFill(addr netip.Addr, ifindex, id uint32, mac net.HardwareAddr, identity uint32) Fill {
 	return Fill{
 		Map: "cilium_lxc",
-		Key: []Assign{Set("ip4", addr), Set("family", 1)},
+		Key: []Assign{c.keyAddr("", addr), Set("family", c.family())},
 		Value: []Assign{
 			Set("ifindex", ifindex), Set("lxc_id", id), Set("sec_id", identity),
 			Set("mac", macWord(mac)), Set("node_mac", macWord(nodeMAC)),
@@ -102,29 +181,36 @@ func macWord(mac net.HardwareAddr) uint64 {
 	return w
 }
 
-// ipcacheFill is an entry of the IP cache for a host address.
-func ipcacheFill(addr netip.Addr, identity uint32) Fill {
+// ipcacheFill is an entry of the IP cache for a host address. The prefix
+// length of the key counts the 32 bits of the key in front of the address
+// (cluster id, padding, family) and the address bits, which is 64 for an IPv4
+// host and 160 for an IPv6 host.
+func (c cast) ipcacheFill(addr netip.Addr, identity uint32) Fill {
 	return Fill{
 		Map:   "cilium_ipcache_v2",
-		Key:   []Assign{Set("lpm_key.prefixlen", 64), Set("family", 1), Set("ip4", addr)},
+		Key:   []Assign{Set("lpm_key.prefixlen", 32+addr.BitLen()), Set("family", c.family()), c.keyAddr("", addr)},
 		Value: []Assign{Set("sec_identity", identity)},
 	}
 }
 
 // remoteFills describe pod R behind the remote node: its IP cache entry
 // names the tunnel endpoint, and the node map knows the node.
-func remoteFills() []Fill {
+func (c cast) remoteFills() []Fill {
+	tunnel := []Assign{
+		Set("sec_identity", remoteID), c.keyAddr("tunnel_endpoint.", c.remoteNode), Set("flag_has_tunnel_ep", 1),
+	}
+	if c.v6 {
+		tunnel = append(tunnel, Set("flag_ipv6_tunnel_ep", 1))
+	}
 	return []Fill{
 		{
-			Map: "cilium_ipcache_v2",
-			Key: []Assign{Set("lpm_key.prefixlen", 64), Set("family", 1), Set("ip4", remoteAddr)},
-			Value: []Assign{
-				Set("sec_identity", remoteID), Set("tunnel_endpoint.ip4", remoteNode), Set("flag_has_tunnel_ep", 1),
-			},
+			Map:   "cilium_ipcache_v2",
+			Key:   []Assign{Set("lpm_key.prefixlen", 32+c.remote.BitLen()), Set("family", c.family()), c.keyAddr("", c.remote)},
+			Value: tunnel,
 		},
 		{
 			Map:   "cilium_node_map_v2",
-			Key:   []Assign{Set("family", 1), Set("ip4", remoteNode)},
+			Key:   []Assign{Set("family", c.family()), c.keyAddr("", c.remoteNode)},
 			Value: []Assign{Set("id", 2)},
 		},
 	}
@@ -133,11 +219,20 @@ func remoteFills() []Fill {
 // policyAllowFill allows an identity on TCP and a port in one direction of
 // the endpoint's policy map.
 func policyAllowFill(identity uint32, egress bool, port uint16) Fill {
+	return policyProtoFill(identity, egress, tcpProto, port)
+}
+
+// policyProtoFill allows an identity on one IP protocol and one port in one
+// direction. The prefix length 64 is a full match of the 64 bits after the
+// length field (label, direction, protocol, port); the programs look up
+// that length, which their traces show. ICMPv6 has no port: the program looks
+// up port 0.
+func policyProtoFill(identity uint32, egress bool, proto uint8, port uint16) Fill {
 	return Fill{
 		Map: "cilium_policy",
 		Key: []Assign{
 			Set("lpm_key.prefixlen", 64), Set("sec_label", identity), Set("egress", egress),
-			Set("protocol", tcpProto), Set("dport", BE16(port)),
+			Set("protocol", proto), Set("dport", BE16(port)),
 		},
 		Value: []Assign{},
 	}
@@ -149,11 +244,15 @@ func policyAllowFill(identity uint32, egress bool, port uint16) Fill {
 // policy lookups is 0) and the interface index (it is the target of the
 // redirect to the pod); the rest keep the run faithful to what the agent
 // sets.
-func lxcConfig(id uint16, addr netip.Addr, ifindex, identity uint32, mac net.HardwareAddr) Config {
-	return Config{
+func (c cast) lxcConfig(id uint16, addr netip.Addr, ifindex, identity uint32, mac net.HardwareAddr) Config {
+	endpoint := Var{"__config_endpoint_ipv4", addr}
+	if c.v6 {
+		endpoint.Name = "__config_endpoint_ipv6"
+	}
+	cfg := Config{
 		{"__config_security_label", identity},
 		{"__config_endpoint_id", id},
-		{"__config_endpoint_ipv4", addr},
+		endpoint,
 		{"__config_interface_ifindex", ifindex},
 		{"__config_interface_mac", []byte(append(append([]byte{}, mac...), 0, 0))},
 		{"__config_cilium_host_ifindex", uint32(3)},
@@ -163,14 +262,20 @@ func lxcConfig(id uint16, addr netip.Addr, ifindex, identity uint32, mac net.Har
 		{"__config_tunnel_protocol", uint8(tunnelVXLAN)},
 		{"__config_tunnel_port", BE16(tunnelPort)},
 	}
+	if c.v6 {
+		// The gateway's address, which the pod asks for with a neighbour
+		// solicitation.
+		cfg = append(cfg, Var{"__config_router_ipv6", c.router})
+	}
+	return cfg
 }
 
 // lxcObject is bpf_lxc loaded for one pod. The agent installs the policy
 // programs of the endpoints in the call maps under their ids.
-func lxcObject(set, name string, id uint16, addr netip.Addr, ifindex, identity uint32, mac net.HardwareAddr) Object {
+func (c cast) lxcObject(set, name string, id uint16, addr netip.Addr, ifindex, identity uint32, mac net.HardwareAddr) Object {
 	return Object{
 		Name: name, File: ObjectFile("lxc", set),
-		Config: lxcConfig(id, addr, ifindex, identity, mac),
+		Config: c.lxcConfig(id, addr, ifindex, identity, mac),
 		Slots: []Slot{
 			{Map: "cilium_call_policy", Index: podBEndpoint, Program: "cil_lxc_policy"},
 			{Map: "cilium_egresscall_policy", Index: podAEndpoint, Program: "cil_lxc_policy_egress"},
@@ -203,8 +308,16 @@ func SetKernel(set string) bpf.KernelVersion {
 	return bpf.KernelVersion{}
 }
 
-func tcpStep(name, object, entry string, p TCPv4) Step {
-	return Step{Name: name, Object: object, Entry: entry, Frame: p.Frame()}
+// tcpStep is a step with a TCP segment of the cast's family, without
+// payload, from src to dst.
+func (c cast) tcpStep(name, object, entry string, srcMAC, dstMAC net.HardwareAddr, src, dst netip.Addr, sport, dport uint16, flags byte, ack uint32) Step {
+	var frame []byte
+	if c.v6 {
+		frame = TCPv6{SrcMAC: srcMAC, DstMAC: dstMAC, Src: src, Dst: dst, SrcPort: sport, DstPort: dport, Flags: flags, Ack: ack}.Frame()
+	} else {
+		frame = TCPv4{SrcMAC: srcMAC, DstMAC: dstMAC, Src: src, Dst: dst, SrcPort: sport, DstPort: dport, Flags: flags, Ack: ack}.Frame()
+	}
+	return Step{Name: name, Object: object, Entry: entry, Frame: frame}
 }
 
 // PodToPodSYN is the first plan: a TCP SYN from pod A to port 8080 of pod B
@@ -212,38 +325,38 @@ func tcpStep(name, object, entry string, p TCPv4) Step {
 // finds B in the IP cache, finds that A's egress policy allows B's identity on
 // TCP 8080, and creates the connection tracking entries.
 func PodToPodSYN(set string) *Plan {
-	p := basePlan(set, "pod A to pod B, SYN, egress allowed")
-	p.Steps = []Step{stepAtoB()}
+	p := castV4.basePlan(set, "pod A to pod B, SYN, egress allowed")
+	p.Steps = []Step{castV4.stepAtoB()}
 	return p
 }
 
-func stepAtoB() Step {
-	return tcpStep("1 A to B SYN (from-container A)", "lxcA", "cil_from_container", TCPv4{
-		SrcMAC: podAMAC, DstMAC: nodeMAC, Src: podAAddr, Dst: podBAddr,
-		SrcPort: 40000, DstPort: podBPort, Flags: TCPSyn})
+func (c cast) stepAtoB() Step {
+	return c.tcpStep("1 A to B SYN (from-container A)", "lxcA", "cil_from_container",
+		podAMAC, nodeMAC, c.podA, c.podB, 40000, podBPort, TCPSyn, 0)
 }
 
 // basePlan is the cast of the plan: the pods, their endpoints, the IP cache
 // and the policy, with the connection tracking maps carried between objects.
-func basePlan(set, name string) *Plan {
+func (c cast) basePlan(set, name string) *Plan {
+	ct := []string{c.mapName("cilium_ct%d_global"), c.mapName("cilium_ct_any%d_global")}
 	return &Plan{
 		Name: name, Kernel: SetKernel(set),
 		Objects: []Object{
-			lxcObject(set, "lxcA", podAEndpoint, podAAddr, podAIfindex, podAIdentity, podAMAC),
-			lxcObject(set, "lxcB", podBEndpoint, podBAddr, podBIfindex, podBIdentity, podBMAC),
+			c.lxcObject(set, "lxcA", podAEndpoint, c.podA, podAIfindex, podAIdentity, podAMAC),
+			c.lxcObject(set, "lxcB", podBEndpoint, c.podB, podBIfindex, podBIdentity, podBMAC),
 		},
 		Fills: []Fill{
-			ipcacheFill(podAAddr, podAIdentity),
-			ipcacheFill(podBAddr, podBIdentity),
-			endpointFill(podAAddr, podAIfindex, podAEndpoint, podAMAC, podAIdentity),
-			endpointFill(podBAddr, podBIfindex, podBEndpoint, podBMAC, podBIdentity),
+			c.ipcacheFill(c.podA, podAIdentity),
+			c.ipcacheFill(c.podB, podBIdentity),
+			c.endpointFill(c.podA, podAIfindex, podAEndpoint, podAMAC, podAIdentity),
+			c.endpointFill(c.podB, podBIfindex, podBEndpoint, podBMAC, podBIdentity),
 			policyAllowFill(podBIdentity, true, podBPort),
 			policyAllowFill(podAIdentity, false, podBPort),
-			backendFill(1, podBAddr, podBPort),
-			revNATFill(1, svcAddr, svcPort),
+			c.backendFill(1, c.podB, podBPort),
+			c.revNATFill(1, c.svc, svcPort),
 		},
-		Carry: []string{"cilium_ct4_global", "cilium_ct_any4_global"},
-		Masks: Masks{Values: ctMasks("cilium_ct4_global", "cilium_ct_any4_global")},
+		Carry: ct,
+		Masks: Masks{Values: ctMasks(ct...)},
 	}
 }
 
@@ -293,22 +406,31 @@ func nodeConfig() Config {
 // nodePortFills expose NodePort 30080 of the node to pod B: the service on
 // the node's address and the backend of pod B, which the lxc objects use
 // for the ClusterIP too.
-func nodePortFills() []Fill {
-	f := serviceFill(nodeAddr, nodePort, 2, 1, svcFlagNodePort|svcFlagRoutable)
-	f = append(f, serviceFill(netip.IPv4Unspecified(), nodePort, 2, 1, svcFlagNodePort|svcFlagRoutable)...)
-	return append(f, revNATFill(2, nodeAddr, nodePort), ipcacheFill(nodeAddr, 1))
+func (c cast) nodePortFills() []Fill {
+	unspec := netip.IPv4Unspecified()
+	if c.v6 {
+		unspec = netip.IPv6Unspecified()
+	}
+	f := c.serviceFill(c.node, nodePort, 2, 1, svcFlagNodePort|svcFlagRoutable)
+	f = append(f, c.serviceFill(unspec, nodePort, 2, 1, svcFlagNodePort|svcFlagRoutable)...)
+	return append(f, c.revNATFill(2, c.node, nodePort), c.ipcacheFill(c.node, 1))
 }
 
 // ElevenSteps is the plan: the eleven steps of a pod, a service and a node
-// through the objects of the datapath.
+// through the objects of the datapath, over IPv4.
 func ElevenSteps(set string) *Plan {
-	p := basePlan(set, "pods, service, remote pod, node port")
-	p.Fills = append(p.Fills, serviceFill(svcAddr, svcPort, 1, 1, 0)...)
-	p.Fills = append(p.Fills, remoteFills()...)
-	p.Fills = append(p.Fills, nodePortFills()...)
+	return castV4.elevenSteps(set, "pods, service, remote pod, node port")
+}
+
+// elevenSteps is the plan of the cast's family.
+func (c cast) elevenSteps(set, name string) *Plan {
+	p := c.basePlan(set, name)
+	p.Fills = append(p.Fills, c.serviceFill(c.svc, svcPort, 1, 1, 0)...)
+	p.Fills = append(p.Fills, c.remoteFills()...)
+	p.Fills = append(p.Fills, c.nodePortFills()...)
 	p.Fills = append(p.Fills,
 		Fill{Map: "cilium_devices", Key: []Assign{Set("", uint32(nodeIfindex))}, Value: []Assign{Set("mac.addr", []byte(nodeMAC)), Set("l3", 0)}},
-		Fill{Map: "cilium_cidr_v4_fix", Key: []Assign{Set("lpm.prefixlen", 32+24), Set("addr", []byte{198, 51, 100, 0})}, Value: []Assign{Set("flags", 0)}},
+		c.prefilterFill(),
 	)
 	p.Objects = append(p.Objects,
 		Object{Name: "host", File: ObjectFile("host", set), Config: append(nodeConfig(), Var{"__config_security_label", uint32(1)}, Var{"__config_host_ep_id", uint16(hostEndpoint)})},
@@ -317,37 +439,64 @@ func ElevenSteps(set string) *Plan {
 	)
 	p.Fills = append(p.Fills, policyAllowFill(remoteID, true, svcPort))
 	p.Steps = []Step{
-		stepAtoB(),
-		tcpStep("2 A to B SYN (to-container B)", "lxcB", "cil_to_container", TCPv4{
-			SrcMAC: nodeMAC, DstMAC: podBMAC, Src: podAAddr, Dst: podBAddr,
-			SrcPort: 40000, DstPort: podBPort, Flags: TCPSyn}),
-		tcpStep("3 B to A SYN-ACK (to-container A)", "lxcA", "cil_to_container", TCPv4{
-			SrcMAC: nodeMAC, DstMAC: podAMAC, Src: podBAddr, Dst: podAAddr,
-			SrcPort: podBPort, DstPort: 40000, Flags: TCPSyn | TCPAck, Ack: 1}),
-		tcpStep("4 A to service SYN (from-container A)", "lxcA", "cil_from_container", TCPv4{
-			SrcMAC: podAMAC, DstMAC: nodeMAC, Src: podAAddr, Dst: svcAddr,
-			SrcPort: 40001, DstPort: svcPort, Flags: TCPSyn}),
-		tcpStep("5 B to A reply of the service (to-container A)", "lxcA", "cil_to_container", TCPv4{
-			SrcMAC: nodeMAC, DstMAC: podAMAC, Src: podBAddr, Dst: podAAddr,
-			SrcPort: podBPort, DstPort: 40001, Flags: TCPSyn | TCPAck, Ack: 1}),
-		tcpStep("6 R to B SYN, no policy for R (to-container B)", "lxcB", "cil_to_container", TCPv4{
-			SrcMAC: nodeMAC, DstMAC: podBMAC, Src: remoteAddr, Dst: podBAddr,
-			SrcPort: 41000, DstPort: podBPort, Flags: TCPSyn}),
-		tcpStep("7 A to R SYN, through the tunnel (from-container A)", "lxcA", "cil_from_container", TCPv4{
-			SrcMAC: podAMAC, DstMAC: nodeMAC, Src: podAAddr, Dst: remoteAddr,
-			SrcPort: 40002, DstPort: svcPort, Flags: TCPSyn}),
-		tcpStep("8 world to node port (from-netdev host)", "host", "cil_from_netdev", TCPv4{
-			SrcMAC: worldMAC, DstMAC: nodeMAC, Src: worldAddr, Dst: nodeAddr,
-			SrcPort: 42000, DstPort: nodePort, Flags: TCPSyn}),
-		tcpStep("9 R to B SYN decapsulated (from-overlay)", "overlay", "cil_from_overlay", TCPv4{
-			SrcMAC: nodeMAC, DstMAC: nodeMAC, Src: remoteAddr, Dst: podBAddr,
-			SrcPort: 41001, DstPort: podBPort, Flags: TCPSyn}),
-		tcpStep("10 prefiltered source to node (xdp)", "xdp", "cil_xdp_entry", TCPv4{
-			SrcMAC: worldMAC, DstMAC: nodeMAC, Src: netip.MustParseAddr("198.51.100.7"), Dst: nodeAddr,
-			SrcPort: 43000, DstPort: 22, Flags: TCPSyn}),
-		tcpStep("11 world to node port (xdp)", "xdp", "cil_xdp_entry", TCPv4{
-			SrcMAC: worldMAC, DstMAC: nodeMAC, Src: worldAddr, Dst: nodeAddr,
-			SrcPort: 42001, DstPort: nodePort, Flags: TCPSyn}),
+		c.stepAtoB(),
+		c.tcpStep("2 A to B SYN (to-container B)", "lxcB", "cil_to_container",
+			nodeMAC, podBMAC, c.podA, c.podB, 40000, podBPort, TCPSyn, 0),
+		c.tcpStep("3 B to A SYN-ACK (to-container A)", "lxcA", "cil_to_container",
+			nodeMAC, podAMAC, c.podB, c.podA, podBPort, 40000, TCPSyn|TCPAck, 1),
+		c.tcpStep("4 A to service SYN (from-container A)", "lxcA", "cil_from_container",
+			podAMAC, nodeMAC, c.podA, c.svc, 40001, svcPort, TCPSyn, 0),
+		c.tcpStep("5 B to A reply of the service (to-container A)", "lxcA", "cil_to_container",
+			nodeMAC, podAMAC, c.podB, c.podA, podBPort, 40001, TCPSyn|TCPAck, 1),
+		c.tcpStep("6 R to B SYN, no policy for R (to-container B)", "lxcB", "cil_to_container",
+			nodeMAC, podBMAC, c.remote, c.podB, 41000, podBPort, TCPSyn, 0),
+		c.tcpStep("7 A to R SYN, through the tunnel (from-container A)", "lxcA", "cil_from_container",
+			podAMAC, nodeMAC, c.podA, c.remote, 40002, svcPort, TCPSyn, 0),
+		c.tcpStep("8 world to node port (from-netdev host)", "host", "cil_from_netdev",
+			worldMAC, nodeMAC, c.world, c.node, 42000, nodePort, TCPSyn, 0),
+		c.tcpStep("9 R to B SYN decapsulated (from-overlay)", "overlay", "cil_from_overlay",
+			nodeMAC, nodeMAC, c.remote, c.podB, 41001, podBPort, TCPSyn, 0),
+		c.tcpStep("10 prefiltered source to node (xdp)", "xdp", "cil_xdp_entry",
+			worldMAC, nodeMAC, c.blocked, c.node, 43000, 22, TCPSyn, 0),
+		c.tcpStep("11 world to node port (xdp)", "xdp", "cil_xdp_entry",
+			worldMAC, nodeMAC, c.world, c.node, 42001, nodePort, TCPSyn, 0),
 	}
+	return p
+}
+
+// prefilterFill is the prefix that the XDP prefilter denies. The key of the
+// fixed-prefix map starts with the 32-bit prefix length field, which the
+// length counts, then the address bits of the prefix.
+func (c cast) prefilterFill() Fill {
+	return Fill{
+		Map:   c.mapName("cilium_cidr_v%d_fix"),
+		Key:   []Assign{Set("lpm.prefixlen", 32+c.prefix.Bits()), Set("addr", c.prefix.Addr().AsSlice())},
+		Value: []Assign{Set("flags", 0)},
+	}
+}
+
+// IPv6Steps is the IPv6 plan: the eleven steps of [ElevenSteps] on IPv6
+// addresses, then the cases that only IPv6 has, which a test run reaches: the
+// pod's neighbour solicitation for its gateway, an echo request from pod A to
+// pod B, and a SYN with an extension header before the TCP header.
+func IPv6Steps(set string) *Plan {
+	c := castV6
+	p := c.elevenSteps(set, "IPv6: pods, service, remote pod, node port, neighbour discovery, echo, extension header")
+	// The echo request is looked up as protocol 58, port 0: in the egress
+	// policy of pod A for the identity of pod B, and then, since B is on the
+	// node, in the ingress policy of pod B for the identity of A. The first
+	// run showed each lookup and each denial; these two allow them.
+	p.Fills = append(p.Fills,
+		policyProtoFill(podBIdentity, true, ipv6ICMPv6, 0),
+		policyProtoFill(podAIdentity, false, ipv6ICMPv6, 0))
+	p.Steps = append(p.Steps,
+		Step{Name: "12 A asks for its gateway, neighbour solicitation (from-container A)", Object: "lxcA", Entry: "cil_from_container",
+			Frame: NeighborSolicitation(podAMAC, c.podA, c.router).Frame()},
+		Step{Name: "13 A to B echo request (from-container A)", Object: "lxcA", Entry: "cil_from_container",
+			Frame: EchoRequestV6(podAMAC, nodeMAC, c.podA, c.podB, 0x1234, 1).Frame()},
+		Step{Name: "14 A to B SYN behind a hop-by-hop header (from-container A)", Object: "lxcA", Entry: "cil_from_container",
+			Frame: TCPv6{SrcMAC: podAMAC, DstMAC: nodeMAC, Src: c.podA, Dst: c.podB, SrcPort: 40003, DstPort: podBPort, Flags: TCPSyn,
+				Ext: []ExtHdr{{Kind: ipv6HopByHop}}}.Frame()},
+	)
 	return p
 }

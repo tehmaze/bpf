@@ -282,3 +282,113 @@ func TestOracleLSMFileOpen(t *testing.T) {
 	}
 	t.Logf("ret slot seen by the first lsm program: %#x", kernelRet)
 }
+
+// lsmFuncRetProg calls bpf_get_func_ret in an lsm program on file_open for
+// the thread group in the first word of the map value, and stores the
+// helper's answer in the second word and the value it wrote in the third.
+func lsmFuncRetProg() []ebpf.Instruction {
+	return []ebpf.Instruction{
+		ebpf.Mov64Reg(ebpf.R6, ebpf.R1),
+		ebpf.CallImm(ebpf.HelperGetCurrentPidTgid),
+		ebpf.Rsh64Imm(ebpf.R0, 32),
+		ebpf.LdMapValue(ebpf.R7, 0, 0),
+		ebpf.LdxW(ebpf.R1, ebpf.R7, 0),
+		ebpf.JneReg(ebpf.R0, ebpf.R1, 8),
+		ebpf.StDW(ebpf.R10, -8, 0x5a5a),
+		ebpf.Mov64Reg(ebpf.R1, ebpf.R6),
+		ebpf.Mov64Reg(ebpf.R2, ebpf.R10),
+		ebpf.Add64Imm(ebpf.R2, -8),
+		ebpf.CallImm(ebpf.HelperGetFuncRet),
+		ebpf.StxDW(ebpf.R7, ebpf.R0, 8),
+		ebpf.LdxDW(ebpf.R1, ebpf.R10, -8),
+		ebpf.StxDW(ebpf.R7, ebpf.R1, 16),
+		ebpf.Mov64Imm(ebpf.R0, 0),
+		ebpf.Exit(),
+	}
+}
+
+// TestOracleLSMGetFuncRet checks bpf_get_func_ret (Linux 5.17) in an lsm
+// program attached with BPF_LSM_MAC: the kernel runs the out-of-line helper,
+// which returns 0 and writes the hook's return value so far, 0 for the first
+// program. The interpreter must give the same answers on the context of
+// ctx.NewTracingFunc.
+func TestOracleLSMGetFuncRet(t *testing.T) {
+	needDisposableMaps(t)
+	kv, _ := RunningKernel()
+	if !kv.AtLeast(bpf.KernelVersion{Major: 5, Minor: 17}) {
+		t.Skipf("bpf_get_func_ret is in Linux 5.17, this is %v", kv)
+	}
+	s := kernelBTF(t)
+	id, err := VmlinuxFuncID("bpf_lsm_file_open")
+	if err != nil {
+		t.Skipf("%v", err)
+	}
+	if !bpfLSMActive(t) {
+		t.Skip("the BPF LSM is not active: boot with lsm=...,bpf")
+	}
+	p, res, err := LoadProgram(ProgramSpec{
+		Type: ProgLSM, AttachType: attachLSMMac, AttachBTFID: id, Name: "lsm_funcret",
+		Maps:         []MapSpec{{Name: "cfg", Type: maps.TypeArray, KeySize: 4, ValueSize: 24, MaxEntries: 1}},
+		Instructions: lsmFuncRetProg(),
+	})
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if p == nil {
+		t.Fatalf("load refused with %v:\n%s", res.Errno, res.Log)
+	}
+	defer func() { _ = p.Close() }()
+	km := &kmap{fd: p.maps[0], keySize: 4, valueSize: 24}
+	key := make([]byte, 4)
+	cfg := make([]byte, 24)
+	binary.NativeEndian.PutUint32(cfg, uint32(os.Getpid()))
+	binary.NativeEndian.PutUint64(cfg[8:], 0xdead)
+	binary.NativeEndian.PutUint64(cfg[16:], 0xdead)
+	if errno := km.update(key, cfg, 0); errno != 0 {
+		t.Fatalf("update: %v", errno)
+	}
+	link, err := p.AttachTracing()
+	if err != nil {
+		t.Fatalf("attach: %v", err)
+	}
+	f, openErr := os.Open("/proc/self/stat")
+	if f != nil {
+		_ = f.Close()
+	}
+	_ = link.Close()
+	if openErr != nil {
+		t.Fatalf("open: %v", openErr)
+	}
+	v, errno := km.lookup(key, 24)
+	if errno != 0 {
+		t.Fatalf("lookup: %v", errno)
+	}
+	kRC, kVal := binary.NativeEndian.Uint64(v[8:]), binary.NativeEndian.Uint64(v[16:])
+	t.Logf("kernel: bpf_get_func_ret returned %d, wrote %#x", int64(kRC), kVal)
+
+	kernel := ctx.NewKernel(s)
+	file, err := kernel.Alloc("file")
+	if err != nil {
+		t.Fatalf("alloc struct file: %v", err)
+	}
+	tc, err := ctx.NewTracingFunc(s, progs.AttachLSMMAC, "file_open", file.Addr())
+	if err != nil {
+		t.Fatalf("NewTracingFunc: %v", err)
+	}
+	m := maps.NewArray(24, 1)
+	if err := m.Update(key, cfg, 0); err != nil {
+		t.Fatalf("interpreter map update: %v", err)
+	}
+	vm, err := ebpf.New(lsmFuncRetProg(), ebpf.WithMaps(m), ebpf.WithProgramType(progs.TypeLSM))
+	if err != nil {
+		t.Fatalf("interpreter: %v", err)
+	}
+	env := &ctx.Env{Kernel: kernel.Memory(), Task: &ctx.Task{PID: uint32(os.Getpid()), TGID: uint32(os.Getpid())}}
+	if _, err := vm.RunContext(tc, env); err != nil {
+		t.Fatalf("interpreter run: %v", err)
+	}
+	got := m.Lookup(key)
+	if rc, val := binary.NativeEndian.Uint64(got[8:]), binary.NativeEndian.Uint64(got[16:]); rc != kRC || val != kVal {
+		t.Errorf("interpreter: returned %d, wrote %#x; kernel: returned %d, wrote %#x", int64(rc), val, int64(kRC), kVal)
+	}
+}

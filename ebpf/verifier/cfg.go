@@ -60,6 +60,12 @@ type graph struct {
 	// legacyLoads marks the subprograms that use LD_ABS or LD_IND,
 	// themselves or through a subprogram they call.
 	legacyLoads []bool
+
+	// jumpTables holds, for each gotox by slot, the indexes of the jump
+	// table maps that its subprogram loads, and jumpEdges the slots those
+	// tables lead to, sorted and without duplicates.
+	jumpTables map[int][]int
+	jumpEdges  map[int][]int
 }
 
 // markCalls fills g.tailCalls, g.changesPkt and g.legacyLoads.
@@ -140,6 +146,31 @@ func structure(p *Program, c *config) (map[int]*Error, error) {
 	if c.features != nil {
 		opts = append(opts, ebpf.WithFeatures(c.features))
 	}
+	slot := 0
+	for i, in := range insns {
+		if in.Op == ebpf.OpGotox {
+			// The structural check of package ebpf follows jump tables
+			// loosely; the walk models them. What remains for it to
+			// check is the encoding and the release, which a program of
+			// the gotox and an exit shows.
+			if err := ebpf.Validate([]ebpf.Instruction{in, ebpf.Exit()}, opts...); err != nil && !strings.Contains(err.Error(), "does not hold a jump table entry") {
+				e := &Error{Insn: slot, Kind: KindStructure, Msg: err.Error()}
+				var ie *bpf.InstructionError
+				if errors.As(err, &ie) {
+					e.Msg = ie.Err.Error()
+				}
+				switch {
+				case errors.Is(err, ebpf.ErrUnsupportedByKernel):
+					e.Kind = KindUnsupported
+				case strings.Contains(e.Msg, "gotox encoding"):
+					e.Msg = "BPF_JA|BPF_X uses reserved fields"
+				}
+				return nil, e
+			}
+			insns[i] = ebpf.Exit()
+		}
+		slot += in.Slots()
+	}
 	var deferred map[int]*Error
 	for {
 		err := ebpf.Validate(insns, opts...)
@@ -187,11 +218,6 @@ func structure(p *Program, c *config) (map[int]*Error, error) {
 				insns[idx] = ebpf.Mov64Imm(ebpf.R0, 0)
 			}
 			continue
-		}
-		if errors.Is(err, bpf.ErrInvalidInstruction) && !errors.Is(err, ebpf.ErrUnsupportedByKernel) && strings.Contains(e.Msg, "gotox ") {
-			// The structural check follows jump tables loosely; the kernel
-			// models them through the map. Leave the verdict open.
-			return nil, notImpl("indirect jump through a jump table: %s", e.Msg)
 		}
 		switch {
 		case errors.Is(err, ebpf.ErrUnsupportedByKernel):
@@ -282,8 +308,8 @@ func (g *graph) edges(pc int, calls bool) []int {
 	switch {
 	case in.Op == ebpf.OpExit:
 		return nil
-	case in.Op.Class() == ebpf.ClassJMP && in.Op.JumpOp() == ebpf.JumpA && in.Op.Source() == ebpf.SourceX:
-		return nil
+	case in.Op == ebpf.OpGotox:
+		return g.jumpEdges[pc]
 	case isPseudoCall(in):
 		if calls {
 			return []int{next, pc + 1 + int(in.Imm)}
@@ -355,14 +381,24 @@ func buildGraph(p *Program, c *config, lim limits) (*graph, error) {
 				continue
 			}
 			last = pc
+			if g.at[pc].Op == ebpf.OpGotox && c.since(6, 19) && !c.since(7, 3) {
+				// Linux 6.19 to 7.2 give gotox the edge to the next
+				// instruction as well, which must stay in the subprogram.
+				if t := pc + 1; t >= end {
+					return nil, &Error{Insn: pc, Msg: fmt.Sprintf("jump out of range from insn %d to %d", pc, t), Kind: KindStructure}
+				}
+			}
 			if t, ok := jumpTarget(g.at[pc], pc); ok && g.sub[t] != i {
 				return nil, &Error{Insn: pc, Msg: fmt.Sprintf("jump out of range from insn %d to %d", pc, t), Kind: KindStructure}
 			}
 		}
 		in := g.at[last]
-		if in.Op != ebpf.OpExit && in.Op != ebpf.OpJA && in.Op != ebpf.OpGotol {
+		if in.Op != ebpf.OpExit && in.Op != ebpf.OpJA && in.Op != ebpf.OpGotol && in.Op != ebpf.OpGotox {
 			return nil, &Error{Insn: last, Msg: "last insn is not an exit or jmp", Kind: KindStructure}
 		}
+	}
+	if err := g.collectJumpTables(p); err != nil {
+		return nil, err
 	}
 	if err := g.walkEdges(c, roots); err != nil {
 		return nil, err
@@ -411,6 +447,8 @@ func (g *graph) walkEdges(c *config, roots []int) error {
 			case grey:
 				in := g.at[f.pc]
 				switch {
+				case in.Op == ebpf.OpGotox:
+					return notImpl("loop closed by an indirect jump")
 				case loops && (c.anyBackEdge() || isJumpEdge(in, f.pc, t)):
 				case loops && isCondJump(in) && c.since(6, 1):
 					// Linux 6.1 takes the edge to the next instruction
@@ -428,6 +466,12 @@ func (g *graph) walkEdges(c *config, roots []int) error {
 	}
 	for pc, in := range g.at {
 		if in != nil && color[pc] == white {
+			if len(g.jumpEdges) > 0 {
+				// Linux 6.19 to 7.2 count the instruction after a gotox
+				// as reached, and what Linux 7.3 says about it is not
+				// recorded.
+				return notImpl("code that no jump table entry or jump reaches, in a program with gotox")
+			}
 			return &Error{Insn: pc, Msg: fmt.Sprintf("unreachable insn %d", pc), Kind: KindStructure}
 		}
 	}
@@ -464,6 +508,11 @@ func (g *graph) markPrune() {
 		}
 		if in.Op == ebpf.OpCall && next < g.n {
 			g.prune[next] = true
+		}
+		if in.Op == ebpf.OpGotox {
+			for _, t := range g.jumpEdges[pc] {
+				g.prune[t] = true
+			}
 		}
 		if in.Op == ebpf.OpMayGoto || isCallbackSite(in) || in.Op == ebpf.OpCall && in.Src == ebpf.CallKfunc {
 			g.prune[pc] = true
@@ -571,6 +620,8 @@ func (c *config) usesDefs(in *ebpf.Instruction) (use, def regMask) {
 		return use, callerSaved
 	case in.Op == ebpf.OpMayGoto:
 		return 0, 0
+	case in.Op == ebpf.OpGotox:
+		return bit(in.Dst), 0
 	case isCondJump(in):
 		use = bit(in.Dst)
 		if in.Op.Source() == ebpf.SourceX {

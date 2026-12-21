@@ -313,6 +313,8 @@ func ptrTypeError(d int, ptr *regState) error {
 		return errf(KindPointerArith, "R%d pointer arithmetic on %s prohibited, null-check it first", d, typeName(ptr))
 	case ConstPtrToMap, PtrToPacketEnd, PtrToFunc, PtrToSockCommon, PtrToSocket, PtrToTCPSock:
 		return errf(KindPointerArith, "R%d pointer arithmetic on %s prohibited", d, typeName(ptr))
+	case PtrToInsn:
+		return notImpl("pointer arithmetic on a jump table entry")
 	}
 	return nil
 }

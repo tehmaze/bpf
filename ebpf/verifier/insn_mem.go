@@ -6,6 +6,7 @@ import (
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/ebpf/verifier/internal/scalar"
 )
@@ -258,12 +259,18 @@ func (w *walker) memAccess(st *verifierState, regno, insnOff, size int, write bo
 	if err := w.checkAlignment(r, insnOff, size, false); err != nil {
 		return regState{}, err
 	}
+	if write && val.Type == PtrToInsn && r.Type != PtrToStack {
+		return regState{}, notImpl("store of a jump table entry outside the stack")
+	}
 	switch r.Type {
 	case PtrToStack:
 		return w.stackAccess(st, regno, r, insnOff, size, write, val, zero, signed)
 	case PtrToCtx:
 		return w.ctxAccess(st, regno, r, insnOff, size, write, val, signed)
 	case PtrToMapValue:
+		if r.Map != nil && r.Map.Type == maps.TypeInsnArray {
+			return w.jumpTableRead(r, insnOff, size, write)
+		}
 		if err := checkMapValue(regno, r, insnOff, size, write); err != nil {
 			return regState{}, err
 		}

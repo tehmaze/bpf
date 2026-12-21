@@ -82,6 +82,11 @@ type stackOpts struct {
 	// bufferSpill keeps a pointer to a tracepoint buffer stored on the
 	// stack as a spill. Before Linux 7.3 its bytes become plain data.
 	bufferSpill bool
+
+	// insnSpill keeps a jump table entry stored on the stack as a spill.
+	// Before Linux 7.3 its bytes become plain data, and the register that
+	// reads them back holds an unknown scalar.
+	insnSpill bool
 }
 
 // newStack returns an empty stack of limit bytes, rounded up to a slot.
@@ -204,7 +209,8 @@ func (s *stackState) write(reg, off, size int, val regState, zero bool) error {
 		return notImpl("store to the stack slot of an iterator or a dynptr")
 	}
 	aligned8 := size == slotSize && off%slotSize == 0
-	spillable := val.isPtr() && (val.Type != PtrToTPBuffer || s.opts.bufferSpill)
+	spillable := val.isPtr() && (val.Type != PtrToTPBuffer || s.opts.bufferSpill) &&
+		(val.Type != PtrToInsn || s.opts.insnSpill)
 	if spillable && !aligned8 {
 		return &Error{Insn: -1, Msg: "invalid size of register spill", Kind: KindMemAccess}
 	}

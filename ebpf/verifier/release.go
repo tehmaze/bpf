@@ -77,6 +77,7 @@ func (w *walker) stackOpts() stackOpts {
 		wideFill:    w.c.since(6, 12),
 		mixedZero:   !w.c.since(6, 6) || w.c.since(7, 3),
 		bufferSpill: w.c.since(7, 3),
+		insnSpill:   w.c.since(7, 3),
 	}
 }
 

@@ -119,6 +119,10 @@ type walker struct {
 	spawn     *verifierState
 	callbacks int
 
+	// more are the paths that the last instruction started besides the one
+	// it returned, such as the other targets of a gotox.
+	more []*verifierState
+
 	// iterPrev is the state of the previous iteration of the iterator
 	// loop whose next call the path is at, iterLoops the number of
 	// iterations walked.
@@ -308,6 +312,14 @@ func (w *walker) path(cur *branch, pending *[]branch) error {
 			w.settle(cur.anc, 1)
 			*pending = append(*pending, branch{st: alt, anc: cur.anc})
 		}
+		for _, m := range w.more {
+			if len(*pending) >= maxJmpSeq {
+				return &Error{Insn: pc, Msg: fmt.Sprintf("The sequence of %d jumps is too complex.", len(*pending)), Kind: KindComplexity}
+			}
+			w.settle(cur.anc, 1)
+			*pending = append(*pending, branch{st: m, anc: cur.anc})
+		}
+		w.more = nil
 		if done {
 			return nil
 		}
@@ -664,7 +676,8 @@ func (w *walker) jumpInsn(st *verifierState, in *ebpf.Instruction, pc int) (alt 
 		st.MayGotoDepth++
 		return alt, false, nil
 	case ebpf.OpGotox:
-		return nil, false, notImpl("indirect jump")
+		alt, err = w.gotox(st, in, pc)
+		return alt, false, err
 	case ebpf.OpCall | ebpf.Opcode(ebpf.SourceX):
 		return nil, false, errf(KindStructure, "invalid BPF_CALL: indirect calls are not supported")
 	}
@@ -684,6 +697,9 @@ func (w *walker) ldImm64(st *verifierState, in *ebpf.Instruction, pc int) error 
 		if err != nil {
 			return err
 		}
+		if m.Type == maps.TypeInsnArray {
+			return notImpl("jump table map loaded as a map")
+		}
 		r := newPtr(ConstPtrToMap, 0)
 		r.Map = m
 		f.Regs[d] = r
@@ -693,6 +709,9 @@ func (w *walker) ldImm64(st *verifierState, in *ebpf.Instruction, pc int) error 
 			return err
 		}
 		off := int64(int32(in.Imm64 >> 32))
+		if m.Type == maps.TypeInsnArray {
+			return w.jumpTableValue(st, in, m, off)
+		}
 		if m.Type != maps.TypeArray {
 			return errf(KindOther, "no direct value access support for this map type")
 		}

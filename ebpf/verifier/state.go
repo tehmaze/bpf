@@ -3,6 +3,7 @@ package verifier
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/tehmaze/bpf/ebpf/verifier/internal/scalar"
@@ -193,6 +194,7 @@ var ptrNames = map[ValueType]string{
 	PtrToFunc:           "func",
 	PtrToTPBuffer:       "tp_buffer",
 	PtrToFlowKeys:       "flow_keys",
+	PtrToInsn:           "insn",
 
 	PtrToSockCommon:       "sock_common",
 	PtrToSockCommonOrNull: "sock_common_or_null",
@@ -479,7 +481,8 @@ func sameMap(a, b *MapSpec) bool {
 		return false
 	}
 	return a.Name == b.Name && a.Type == b.Type && a.KeySize == b.KeySize &&
-		a.ValueSize == b.ValueSize && a.MaxEntries == b.MaxEntries && a.Flags == b.Flags
+		a.ValueSize == b.ValueSize && a.MaxEntries == b.MaxEntries && a.Flags == b.Flags &&
+		slices.Equal(a.JumpTable, b.JumpTable)
 }
 
 // sliceCovers reports whether the dynptr that cur's slice came from relates to
@@ -519,7 +522,7 @@ func regCovers(old, cur *regState, ids map[uint32]uint32) bool {
 		// The ID of a pointer to a value with a spin lock names the
 		// lock it may take or release.
 		return sameMap(old.Map, cur.Map) && (old.Map == nil || !old.Map.HasSpinLock || idCovers(old.ID, cur.ID, ids))
-	case ConstPtrToMap, PtrToMapKey:
+	case ConstPtrToMap, PtrToMapKey, PtrToInsn:
 		return sameMap(old.Map, cur.Map)
 	case PtrToMapValueOrNull:
 		return sameMap(old.Map, cur.Map) && idCovers(old.ID, cur.ID, ids)

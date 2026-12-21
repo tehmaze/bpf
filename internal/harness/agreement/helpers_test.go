@@ -579,6 +579,7 @@ func mapSpec(d testelf.MapDef, spec *btf.Spec) verifier.MapSpec {
 			s.MaxEntries = uint32(runtime.NumCPU())
 		}
 	}
+	s.JumpTable = d.JumpTable
 	if d.Inner != nil {
 		in := mapSpec(*d.Inner, spec)
 		s.Inner = &in

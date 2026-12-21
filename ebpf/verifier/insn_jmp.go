@@ -199,6 +199,9 @@ func (w *walker) condJump(st *verifierState, in *ebpf.Instruction, pc int) (*ver
 		src = constScalar(uint64(int64(in.Imm)))
 	}
 	dst := f.Regs[d]
+	if dst.Type == PtrToInsn || src.Type == PtrToInsn {
+		return nil, notImpl("comparison of a jump table entry")
+	}
 	op := in.Op.JumpOp()
 	is32 := in.Op.Class() == ebpf.ClassJMP32
 	target := pc + 1 + int(in.Off)

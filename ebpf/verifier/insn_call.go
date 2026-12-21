@@ -186,6 +186,9 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 		if r.BTFWalked || r.BTFWeak {
 			return notImpl("helper %s takes a pointer to a kernel object", helperLabel(id))
 		}
+		if r.Type == PtrToInsn || r.Type == PtrToMapValue && r.Map != nil && r.Map.Type == maps.TypeInsnArray {
+			return notImpl("helper %s takes a jump table", helperLabel(id))
+		}
 		if done, err := w.skStorageArg(st, proto.Name, regno, m); done {
 			if err != nil {
 				return err

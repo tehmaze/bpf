@@ -62,5 +62,9 @@ func mapSpecOf(m maps.Map) MapSpec {
 		s.Inner = &MapSpec{Type: inner.Type, KeySize: inner.KeySize, ValueSize: inner.ValueSize,
 			MaxEntries: inner.MaxEntries, Flags: inner.Flags}
 	}
+	if j, ok := m.(interface{ Slots() []uint32 }); ok && m.Type() == maps.TypeInsnArray {
+		// A program may only read a jump table.
+		s.JumpTable, s.Frozen = j.Slots(), true
+	}
 	return s
 }

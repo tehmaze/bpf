@@ -75,6 +75,10 @@ const (
 	// PtrToTCPSockOrNull before its null check.
 	PtrToTCPSock
 	PtrToTCPSockOrNull
+
+	// PtrToInsn is an entry of a jump table, which gotox jumps to. A
+	// 64-bit load from the value of a [maps.TypeInsnArray] map yields it.
+	PtrToInsn
 )
 
 // HelperTable looks up helper prototypes by helper ID.

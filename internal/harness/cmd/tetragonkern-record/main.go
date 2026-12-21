@@ -24,7 +24,6 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/tehmaze/bpf/internal/harness/vmrun"
@@ -148,7 +147,7 @@ func record(ctx context.Context, c recordConfig) (*symbols.Profile, error) {
 		}
 	}
 
-	files := []string{guestDir + "/functions", guestDir + "/events", guestDir + "/errinj"}
+	files := []string{guestDir + "/functions", guestDir + "/events", guestDir + "/errinj", guestDir + "/blacklist"}
 
 	res, err := vmrun.Run(ctx, vmrun.Config{
 		Arch:       c.arch,
@@ -176,15 +175,16 @@ func record(ctx context.Context, c recordConfig) (*symbols.Profile, error) {
 		return nil, fmt.Errorf("probe exited %d: %s", cons.ExitCode, cons.ExitMessage)
 	}
 
-	lists := make([][]string, len(files))
+	// The blacklist is optional; the others must arrive.
+	raw := make([][]byte, len(files))
 
 	for i, f := range files {
-		raw, ok := cons.Files[f]
-		if !ok {
+		b, ok := cons.Files[f]
+		if !ok && f != guestDir+"/blacklist" {
 			return nil, fmt.Errorf("guest did not send %s (%s)", f, cons.FileErrors[f])
 		}
 
-		lists[i] = lines(raw)
+		raw[i] = b
 	}
 
 	rel := c.release
@@ -192,22 +192,10 @@ func record(ctx context.Context, c recordConfig) (*symbols.Profile, error) {
 		rel = cons.Release
 	}
 
-	return &symbols.Profile{
+	return symbols.BuildProfile(symbols.ProfileInput{
 		Name: c.name, Arch: karch, Release: rel,
-		Functions: lists[0], Tracepoints: lists[1], ErrorInjection: lists[2],
-	}, nil
-}
-
-func lines(raw []byte) []string {
-	var out []string
-
-	for _, l := range strings.Split(string(raw), "\n") {
-		if l = strings.TrimSpace(l); l != "" {
-			out = append(out, l)
-		}
-	}
-
-	return out
+		Functions: raw[0], Tracepoints: raw[1], ErrorInjection: raw[2], Blacklist: raw[3],
+	})
 }
 
 // build compiles pkg as a static linux program for the guest architecture.

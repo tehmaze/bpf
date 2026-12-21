@@ -35,6 +35,67 @@ type Profile struct {
 	// ErrorInjection are the functions on the error-injection list, which
 	// the Override action can target, sorted and without duplicates.
 	ErrorInjection []string `json:"error_injection"`
+
+	// Format is the schema version of the recorded profile, [FormatVersion].
+	Format int `json:"format"`
+
+	// Blacklist are the functions a kprobe is refused (the kprobe blacklist),
+	// sorted and without duplicates.
+	Blacklist []string `json:"blacklist"`
+}
+
+// FormatVersion is the schema version of a recorded profile. It is not a
+// stability promise before v1.
+const FormatVersion = 1
+
+// ErrFormat is wrapped by the error [ReadProfile] returns for a profile of
+// another format version.
+var ErrFormat = errors.New("kernel: symbols profile: bad format")
+
+// ProfileInput is the raw content of a kernel's own files, as read from
+// tracefs, debugfs and sysfs. Functions, Tracepoints and ErrorInjection are
+// required; Blacklist is optional.
+type ProfileInput struct {
+	Name, Arch, Release string // metadata the files do not carry
+
+	Functions      []byte // available_filter_functions
+	Tracepoints    []byte // available_events
+	ErrorInjection []byte // the error-injection list
+	Blacklist      []byte // optional: the kprobe blacklist
+}
+
+// BuildProfile parses the raw kernel files in in and returns a normalized
+// Profile stamped with FormatVersion. It reads nothing from a running
+// kernel. A missing or empty Functions or Tracepoints input is an error;
+// ErrorInjection and Blacklist may be empty.
+func BuildProfile(in ProfileInput) (*Profile, error) {
+	p := Profile{Name: in.Name, Arch: in.Arch, Release: in.Release, Format: FormatVersion}
+
+	for _, f := range []struct {
+		what     string
+		raw      []byte
+		pick     func(string) string
+		dst      *[]string
+		required bool
+	}{
+		{"functions", in.Functions, filterFunction, &p.Functions, true},
+		{"tracepoints", in.Tracepoints, event, &p.Tracepoints, true},
+		{"error injection", in.ErrorInjection, injectable, &p.ErrorInjection, false},
+		{"blacklist", in.Blacklist, blacklist, &p.Blacklist, false},
+	} {
+		list, err := names(f.raw, f.pick)
+		if err != nil {
+			return nil, fmt.Errorf("symbols: %s: %w", f.what, err)
+		}
+
+		if f.required && len(list) == 0 {
+			return nil, fmt.Errorf("symbols: %s: input is empty", f.what)
+		}
+
+		*f.dst = list
+	}
+
+	return p.normalize(), nil
 }
 
 // HasFunction reports whether a kprobe can attach to the function.
@@ -48,6 +109,9 @@ func (p *Profile) HasTracepoint(subsys, event string) bool {
 // CanOverride reports whether the function is on the error-injection list.
 func (p *Profile) CanOverride(fn string) bool { return has(p.ErrorInjection, fn) }
 
+// Blacklisted reports whether a kprobe is refused on the function.
+func (p *Profile) Blacklisted(fn string) bool { return has(p.Blacklist, fn) }
+
 func has(sorted []string, s string) bool {
 	_, ok := slices.BinarySearch(sorted, s)
 
@@ -60,6 +124,7 @@ func (p *Profile) normalize() *Profile {
 	q.Functions = sortedSet(p.Functions)
 	q.Tracepoints = sortedSet(p.Tracepoints)
 	q.ErrorInjection = sortedSet(p.ErrorInjection)
+	q.Blacklist = sortedSet(p.Blacklist)
 
 	return &q
 }
@@ -121,7 +186,12 @@ func ReadProfile(r io.Reader) (*Profile, error) {
 		return nil, fmt.Errorf("tetragonkern: profile: %w", err)
 	}
 
-	return p.normalize(), nil
+	p = *p.normalize()
+	if p.Format != FormatVersion {
+		return nil, fmt.Errorf("tetragonkern: profile: %w (got %d, want %d)", ErrFormat, p.Format, FormatVersion)
+	}
+
+	return &p, nil
 }
 
 // profileFS holds the recorded profiles. The directory also holds a README so

@@ -40,6 +40,10 @@ func TestReadSynthetic(t *testing.T) {
 		t.Errorf("Functions not sorted and unique: %v", p.Functions)
 	}
 
+	if p.Format != FormatVersion || !slices.Equal(p.Blacklist, []string{"do_int3", "native_sched_clock"}) {
+		t.Errorf("Format = %d, Blacklist = %v", p.Format, p.Blacklist)
+	}
+
 	if len(p.Tracepoints) != 2 {
 		t.Errorf("Tracepoints = %v, want 2", p.Tracepoints)
 	}
@@ -61,6 +65,8 @@ func TestLookups(t *testing.T) {
 		{"tracepoint absent", p.HasTracepoint("sched", "nope"), false},
 		{"override present", p.CanOverride("do_unlinkat"), true},
 		{"override absent", p.CanOverride("vfs_read"), false},
+		{"blacklisted present", p.Blacklisted("do_int3"), true},
+		{"blacklisted absent", p.Blacklisted("vfs_read"), false},
 	}
 
 	for _, tc := range tests {
@@ -108,7 +114,7 @@ func TestWriteDeterministic(t *testing.T) {
 
 func TestRoundTrip(t *testing.T) {
 	in := &Profile{
-		Name: "k", Arch: "x86_64", Release: "6.12.1",
+		Name: "k", Arch: "x86_64", Release: "6.12.1", Format: FormatVersion,
 		Functions:      []string{"z", "a", "a"},
 		Tracepoints:    []string{"s:e"},
 		ErrorInjection: nil,
@@ -130,6 +136,72 @@ func TestRoundTrip(t *testing.T) {
 
 	if out.Name != "k" || out.Arch != "x86_64" || out.Release != "6.12.1" {
 		t.Errorf("header = %+v", out)
+	}
+}
+
+func TestReadProfileFormat(t *testing.T) {
+	for _, format := range []int{0, FormatVersion + 1} {
+		var buf bytes.Buffer
+		if err := WriteProfile(&buf, &Profile{Name: "k", Format: format}); err != nil {
+			t.Fatal(err)
+		}
+
+		if _, err := ReadProfile(&buf); !errors.Is(err, ErrFormat) {
+			t.Errorf("format %d: err = %v, want ErrFormat", format, err)
+		}
+	}
+}
+
+func TestBuildProfile(t *testing.T) {
+	in := ProfileInput{
+		Name: "k", Arch: "x86_64", Release: "6.12.1",
+		Functions:      []byte("vfs_read\nnf_hook_slow [nf_tables]\nvfs_read\n"),
+		Tracepoints:    []byte("sched:sched_process_exec\n"),
+		ErrorInjection: []byte("ffffffff81234560\tdo_unlinkat\tERRNO\n"),
+		Blacklist:      []byte("ffffffff81000100-ffffffff81000180\tdo_int3+0x0/0x80\n"),
+	}
+
+	p, err := BuildProfile(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if p.Format != FormatVersion || p.Name != "k" || p.Arch != "x86_64" || p.Release != "6.12.1" {
+		t.Errorf("header = %+v", p)
+	}
+
+	if !slices.Equal(p.Functions, []string{"nf_hook_slow", "vfs_read"}) ||
+		!p.HasTracepoint("sched", "sched_process_exec") || !p.CanOverride("do_unlinkat") || !p.Blacklisted("do_int3") {
+		t.Errorf("profile = %+v", p)
+	}
+
+	var buf bytes.Buffer
+	if err := WriteProfile(&buf, p); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := ReadProfile(&buf); err != nil {
+		t.Errorf("round trip: %v", err)
+	}
+
+	in.ErrorInjection, in.Blacklist = nil, nil
+
+	if p, err = BuildProfile(in); err != nil || len(p.ErrorInjection) != 0 || len(p.Blacklist) != 0 {
+		t.Errorf("optional inputs empty: %+v, %v", p, err)
+	}
+}
+
+func TestBuildProfileRequired(t *testing.T) {
+	ok := ProfileInput{Functions: []byte("f\n"), Tracepoints: []byte("s:e\n")}
+
+	noFunctions, noEvents := ok, ok
+	noFunctions.Functions = []byte("\n  \n")
+	noEvents.Tracepoints = nil
+
+	for name, in := range map[string]ProfileInput{"functions": noFunctions, "tracepoints": noEvents} {
+		if _, err := BuildProfile(in); err == nil {
+			t.Errorf("empty %s: no error", name)
+		}
 	}
 }
 

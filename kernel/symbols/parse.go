@@ -1,18 +1,18 @@
-package main
+package symbols
 
 import (
 	"bufio"
-	"io"
+	"bytes"
 	"slices"
 	"strings"
 )
 
-// names reads r line by line, maps each non-blank line through pick and
+// names reads raw line by line, maps each non-blank line through pick and
 // returns the results sorted and without duplicates.
-func names(r io.Reader, pick func(line string) string) ([]string, error) {
+func names(raw []byte, pick func(line string) string) ([]string, error) {
 	var out []string
 
-	sc := bufio.NewScanner(r)
+	sc := bufio.NewScanner(bytes.NewReader(raw))
 	sc.Buffer(make([]byte, 0, 64<<10), 1<<20)
 
 	for sc.Scan() {
@@ -81,4 +81,19 @@ func isAddress(s string) bool {
 	}
 
 	return true
+}
+
+// blacklist takes the symbol of a kprobes/blacklist line, "start-end symbol",
+// where the addresses are hexadecimal. The symbol may carry a "+offset/size"
+// suffix, and a module symbol a trailing "[module]". A line without a symbol
+// gives "".
+func blacklist(line string) string {
+	f := strings.Fields(line)
+	if len(f) < 2 {
+		return ""
+	}
+
+	sym, _, _ := strings.Cut(f[1], "+")
+
+	return sym
 }

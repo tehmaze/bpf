@@ -1,8 +1,7 @@
-package main
+package symbols
 
 import (
 	"slices"
-	"strings"
 	"testing"
 )
 
@@ -43,12 +42,22 @@ func TestNames(t *testing.T) {
 			in:   "deadbeef\nfeed ERRNO\n",
 			want: []string{"deadbeef", "feed"},
 		},
+		{
+			name: "blacklist, plain, offset and module",
+			pick: blacklist,
+			in: "ffffffff81000000-ffffffff81000050\tnative_sched_clock\n" +
+				"ffffffff81000100-ffffffff81000180\tdo_int3+0x0/0x80\n" +
+				"ffffffffc0001000-ffffffffc0001040\tmod_fn [mymod]\n" +
+				"ffffffff81000200-ffffffff81000240\n" +
+				"ffffffff81000000-ffffffff81000050\tnative_sched_clock\n",
+			want: []string{"do_int3", "mod_fn", "native_sched_clock"},
+		},
 		{name: "empty", pick: filterFunction, in: "", want: nil},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := names(strings.NewReader(tc.in), tc.pick)
+			got, err := names([]byte(tc.in), tc.pick)
 			if err != nil {
 				t.Fatal(err)
 			}

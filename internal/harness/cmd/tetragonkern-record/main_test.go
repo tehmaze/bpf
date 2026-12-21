@@ -1,20 +1,6 @@
 package main
 
-import (
-	"slices"
-	"testing"
-)
-
-func TestLines(t *testing.T) {
-	got := lines([]byte("a\n\n b \nc"))
-	if !slices.Equal(got, []string{"a", "b", "c"}) {
-		t.Errorf("lines = %q", got)
-	}
-
-	if lines(nil) != nil {
-		t.Error("lines(nil) is not nil")
-	}
-}
+import "testing"
 
 func TestProfileArch(t *testing.T) {
 	for in, want := range map[string]string{"amd64": "x86_64", "arm64": "arm64"} {

@@ -528,16 +528,22 @@ func UprobeObject(k bpf.KernelVersion) string {
 
 // LSMObjects are the core and the output object of the generic LSM sensor for
 // kernel k. The agent has v61 from 6.1 and v511 from 5.11, and the plain
-// objects below that; it loads the sensor only where programs may be large,
-// which BPF LSM needs anyway, and it is the v61 and v511 objects that the
-// differential compares. ok is false for a kernel whose objects are the plain
-// ones, with the reason in why.
+// objects below that (pkg/config, GenericLsmObjs). It loads the sensor only
+// where BPF LSM programs load and attach and large programs are available
+// (HasLSMPrograms and EnableLargeProgs, from Linux 5.3), so the plain objects
+// run on 5.7 to 5.10, where BPF LSM begins. ok is false for an older kernel,
+// with the reason in why.
 func LSMObjects(k bpf.KernelVersion) (core, output string, ok bool, why string) {
-	switch s := objectSuffix(k); s {
-	case "_v61", "_v511":
-		return "bpf_generic_lsm_core" + s + ".o", "bpf_generic_lsm_output" + s + ".o", true, ""
+	if k.Compare(bpf.KernelVersion{Major: 5, Minor: 7}) < 0 {
+		return "", "", false, fmt.Sprintf("BPF LSM programs begin with Linux 5.7; this is %d.%d", k.Major, k.Minor)
 	}
-	return "", "", false, fmt.Sprintf("the agent loads the plain LSM objects below Linux 5.11, which the differential does not compare; this is %d.%d", k.Major, k.Minor)
+	s := objectSuffix(k)
+	if s == "_v53" {
+		// The v53 family is for kprobes and uprobes: the LSM objects have
+		// no such family and the plain ones are used.
+		s = ""
+	}
+	return "bpf_generic_lsm_core" + s + ".o", "bpf_generic_lsm_output" + s + ".o", true, ""
 }
 
 // objectSuffix is the suffix of the objects of kernel k: "_v61", "_v511",

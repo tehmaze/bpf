@@ -186,7 +186,8 @@ func TestObjectFamilies(t *testing.T) {
 		{bpf.KernelVersion{Major: 6, Minor: 1}, "_v61", "_v61", "bpf_generic_lsm_core_v61.o", true},
 		{bpf.KernelVersion{Major: 5, Minor: 15}, "_v511", "_v511", "bpf_generic_lsm_core_v511.o", true},
 		{bpf.KernelVersion{Major: 5, Minor: 11}, "_v511", "_v511", "bpf_generic_lsm_core_v511.o", true},
-		{bpf.KernelVersion{Major: 5, Minor: 10}, "_v53", "_v53", "", false},
+		{bpf.KernelVersion{Major: 5, Minor: 10}, "_v53", "_v53", "bpf_generic_lsm_core.o", true},
+		{bpf.KernelVersion{Major: 5, Minor: 7}, "_v53", "_v53", "bpf_generic_lsm_core.o", true},
 		{bpf.KernelVersion{Major: 5, Minor: 4}, "_v53", "_v53", "", false},
 		{bpf.KernelVersion{Major: 4, Minor: 19}, "", "", "", false},
 	} {

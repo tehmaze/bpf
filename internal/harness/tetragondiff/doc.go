@@ -75,10 +75,13 @@
 // On 5.11 and later only the weak kfunc rewrite applies, and only below 6.1; on
 // 6.1 and later nothing changes.
 //
-// The LSM sensor takes the v61 object from 6.1 and the v511 object from 5.11.
-// Below that the agent loads plain objects, which the differential does not
-// compare, so the LSM case skips on 5.4 and 5.10. The uprobe sensor takes v61,
-// v511 and, below 5.11, the v53 object.
+// The LSM sensor takes the v61 object from 6.1 and the v511 object from 5.11,
+// and below that the plain objects, which have no ring buffer (the events go
+// to the perf event array) and no IMA hash map. The agent loads the sensor
+// where a BPF LSM program loads and attaches, which is from Linux 5.7, so the
+// plain objects run on 5.7 to 5.10 and the LSM case skips on 5.4. The kernel
+// also needs bpf in its lsm= list. The uprobe sensor takes v61, v511 and,
+// below 5.11, the v53 object.
 //
 // The uprobe case attaches to the test binary, which go test strips. The offset
 // of the target comes from the symbol table if there is one and else from the

@@ -136,6 +136,18 @@ type Cond struct {
 // (shmget) matches the low 16 bits, as the kernel dispatches, so a call that
 // sets version bits above them is still matched. Name the call, not ipc.
 type Rule struct {
+	// Syscall is the name of a system call, or of a group of them. A name
+	// that starts with "@" is a group, spelled as in the policy language:
+	// "@fd" is one of the built-in groups (see [Groups]) and
+	// "@systemd:basic-io" one of systemd, from the newest release this
+	// package knows (see [SystemdGroup] for a pinned one). The rule then
+	// stands for one rule per member, with the same Action, Conds and
+	// Arches. A member an architecture does not have, such as dup2 on arm64,
+	// is skipped there, and [UnresolvedError] does not apply to it. The
+	// tables follow the version of this package, so a group can gain or lose
+	// members on an upgrade. An unknown group is an error wrapping
+	// [ErrUnknownGroup]. The indices that reports and errors give are those
+	// of [Policy.Rules].
 	Syscall string
 	Action  Action
 	Conds   []Cond
@@ -167,4 +179,7 @@ type Policy struct {
 
 	// Rules are the syscall rules. Their order does not matter.
 	Rules []Rule
+
+	// groups is set on the copy of a policy whose group rules were expanded.
+	groups *groupMap
 }

@@ -561,8 +561,11 @@ func (p *Policy) MarshalOCI() ([]byte, error) {
 	if err := p.Validate(); err != nil {
 		return nil, err
 	}
+	p, err := p.expandGroups(true)
+	if err != nil {
+		return nil, err
+	}
 	var s ociSeccomp
-	var err error
 	s.DefaultAction, s.DefaultErrnoRet, err = ociActionName(p.DefaultAction)
 	if err != nil {
 		return nil, err
@@ -583,13 +586,13 @@ func (p *Policy) MarshalOCI() ([]byte, error) {
 		if len(r.Arches) > 0 && len(p.Arches) > 1 {
 			for _, a := range p.Arches {
 				if !slices.Contains(r.Arches, a) {
-					return nil, fmt.Errorf("%w: rule %d (%s) is limited to some of the policy's architectures, which OCI cannot say", ErrNotRepresentable, i, r.Syscall)
+					return nil, fmt.Errorf("%w: %s is limited to some of the policy's architectures, which OCI cannot say", ErrNotRepresentable, p.ruleLabel(i))
 				}
 			}
 		}
 		conds, err := ociConds(r.Conds)
 		if err != nil {
-			return nil, fmt.Errorf("rule %d (%s): %w", i, r.Syscall, err)
+			return nil, fmt.Errorf("%s: %w", p.ruleLabel(i), err)
 		}
 		r.Conds = conds
 		rules = append(rules, r)

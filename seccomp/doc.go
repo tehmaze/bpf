@@ -38,6 +38,15 @@
 // resolved per architecture, and when several rules match a call the most
 // restrictive action wins.
 //
+// A name that starts with "@" stands for a group of calls, such as "@fd" or
+// "@systemd:basic-io". "@name" is one of the groups listed by [Groups] and
+// "@systemd:name" one of systemd's, from the newest release this package
+// knows; [SystemdGroup] gives the members of a pinned release, and
+// [ExpandGroup] those of either kind. The rule applies to every member, and a
+// member an architecture does not have is skipped there, so "@fd" works on
+// arm64, which has no dup2. The tables follow the version of this package,
+// so a group can gain or lose members when you upgrade it.
+//
 // [Policy.Compile] and [Policy.CompileWith] turn a policy into a classic BPF
 // program that passes [ValidateFilter]. The [CompileOptions] set the byte
 // order, the target kernel with the fallback for actions it lacks, and the

@@ -179,3 +179,28 @@ func TestUserGroupsNest(t *testing.T) {
 		t.Errorf("read: %v (removed inside the group)", got)
 	}
 }
+
+// TestBuiltinGroupsMatchSeccomp checks that package seccomp, which has its
+// own generated copy of groups.yaml, expands every group as this package does.
+func TestBuiltinGroupsMatchSeccomp(t *testing.T) {
+	groups := BuiltinGroups()
+	if got := seccomp.Groups(); len(got) != len(groups) {
+		t.Fatalf("seccomp has %d groups, groups.yaml %d", len(got), len(groups))
+	}
+
+	for _, g := range groups {
+		want, err := Expand(g.Name)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		got, err := seccomp.ExpandGroup("@" + g.Name)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if !slices.Equal(got, want) {
+			t.Errorf("@%s: seccomp.ExpandGroup = %v, policy.Expand = %v", g.Name, got, want)
+		}
+	}
+}

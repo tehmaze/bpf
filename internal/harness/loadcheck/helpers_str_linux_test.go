@@ -108,16 +108,16 @@ func hsOurRun(t *testing.T, insns []ebpf.Instruction, ro []byte) hsOutcome {
 // that the kernel rejects (the verifier checks the format string of
 // bpf_snprintf at load time) is only required to give a negative result in
 // the interpreter. With compareOut false only the return value counts.
-func hsCompare(t *testing.T, insns []ebpf.Instruction, ro []byte, compareOut bool) {
+func hsCompare(t *testing.T, insns []ebpf.Instruction, ro []byte, compareOut bool) (kern, ours hsOutcome, loaded bool) {
 	t.Helper()
-	ours := hsOurRun(t, insns, ro)
+	ours = hsOurRun(t, insns, ro)
 	kern, rejected := hsKernelRun(t, insns, ro)
 	if rejected != "" {
 		t.Logf("the kernel rejects the program at load: %s", rejected)
 		if int32(ours.ret) >= 0 {
 			t.Errorf("the kernel rejects the program but the interpreter returns %d", int32(ours.ret))
 		}
-		return
+		return kern, ours, false
 	}
 	if kern.ret != ours.ret {
 		t.Errorf("return value: kernel %d (%#x), interpreter %d (%#x)", int32(kern.ret), kern.ret, int32(ours.ret), ours.ret)
@@ -125,6 +125,7 @@ func hsCompare(t *testing.T, insns []ebpf.Instruction, ro []byte, compareOut boo
 	if compareOut && !bytes.Equal(kern.out, ours.out) {
 		t.Errorf("output: kernel %q, interpreter %q", kern.out[:96], ours.out[:96])
 	}
+	return kern, ours, true
 }
 
 func hsRodata(parts map[int][]byte) []byte {
@@ -189,9 +190,11 @@ type hsSnprintfCase struct {
 	// nullStr and nullData pass NULL for the output and the data.
 	nullStr, nullData bool
 
-	// retOnly compares the return value only, for output the kernel does
-	// not make reproducible (the hashed plain %p).
-	retOnly bool
+	// hashed marks a format whose output is a pointer that the kernel
+	// hashes with a boot-time key (plain %p, %pK): only the return value and
+	// the shape of the output (16 hex digits, then the rest of the format) are
+	// compared.
+	hashed bool
 }
 
 // hsSnprintfProg builds the program and the read-only contents of c: a
@@ -338,8 +341,8 @@ func TestOracleHelperSnprintf(t *testing.T) {
 		{name: "px", fmt: "%px", size: 32, args: []any{0x1234}},
 		{name: "px null", fmt: "%px", size: 32, args: []any{0}},
 		{name: "px width", fmt: "%20px|", size: 40, args: []any{0x1234}},
-		{name: "pK", fmt: "%pK", size: 32, args: []any{0x1234}},
-		{name: "p", fmt: "%p|", size: 32, args: []any{0xab}, retOnly: true},
+		{name: "pK", fmt: "%pK", size: 32, args: []any{0x1234}, hashed: true},
+		{name: "p", fmt: "%p|", size: 32, args: []any{0xab}, hashed: true},
 		{name: "pS", fmt: "%pS", size: 32, args: []any{0x1000}},
 		{name: "ps", fmt: "%ps", size: 32, args: []any{0x1000}},
 		{name: "pB", fmt: "%pB", size: 32, args: []any{0x1000}},
@@ -390,7 +393,15 @@ func TestOracleHelperSnprintf(t *testing.T) {
 				t.Skip("kptr_restrict is 2: the kernel prints zeros for the K extension")
 			}
 			insns, ro := hsSnprintfProg(t, c)
-			hsCompare(t, insns, ro, !c.retOnly)
+			kern, ours, loaded := hsCompare(t, insns, ro, !c.hashed)
+			if c.hashed && loaded {
+				shape := regexp.MustCompile(`^[0-9a-f]{16}\|?\x00`)
+				for who, o := range map[string]hsOutcome{"kernel": kern, "interpreter": ours} {
+					if !shape.Match(o.out) {
+						t.Errorf("%s output %q is not 16 hex digits", who, o.out[:20])
+					}
+				}
+			}
 		})
 	}
 }

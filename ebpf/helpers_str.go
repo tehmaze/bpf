@@ -5,7 +5,6 @@ import (
 	"encoding/binary"
 	"math"
 	"math/bits"
-	"net/netip"
 	"strconv"
 	"sync"
 )
@@ -57,12 +56,15 @@ func init() {
 //	    return the byte difference instead.
 //	105, 106 bpf_strtol, bpf_strtoul(buf, buf_len, flags, res)  Linux 5.2,
 //	    cgroup_sysctl programs only. They return the number of bytes
-//	    consumed and store the number in *res (8 bytes) only on success.
+//	    consumed and store the number in *res (8 bytes); *res is 0 after
+//	    an error.
 //	    The low five bits of flags are the base: 0, 8, 10 or 16; other
 //	    bits or bases give -EINVAL, as does buf_len 0. Leading white space
 //	    is consumed. bpf_strtol takes a minus sign; bpf_strtoul gives
-//	    -EINVAL for one. A base of 0 reads "0x" as 16, a leading 0 as 8 and
-//	    anything else as 10; base 16 skips an optional "0x". No digits give
+//	    -EINVAL for one. A base of 0 reads "0x" followed by a hex digit as
+//	    16, a leading 0 as 8 and anything else as 10; base 16 skips an
+//	    optional "0x", so "0x" with no hex digit after it gives -EINVAL. No
+//	    digits give
 //	    -EINVAL, a value that does not fit 64 bits (strtoul) or a signed
 //	    64-bit integer (strtol) gives -ERANGE. Parsing stops at the first
 //	    byte that is no digit, a NUL included, or at buf_len.
@@ -120,21 +122,21 @@ func helperStrncmp(c *Call) (uint64, error) {
 // helperStrtox implements bpf_strtol (signed) and bpf_strtoul: r1 buffer, r2
 // its length, r3 flags, r4 the result.
 func helperStrtox(c *Call, signed bool) (uint64, error) {
-	n := uint64(uint32(c.R2))
-	if n == 0 {
-		return negErrno(eINVAL), nil
-	}
-	buf, err := c.Bytes(c.R1, n)
-	if err != nil {
-		return 0, err
-	}
-	used, val, errno := parseInteger(buf, c.R3, signed)
-	if errno != 0 {
-		return negErrno(errno), nil
-	}
 	res, err := c.WritableBytes(c.R4, 8)
 	if err != nil {
 		return 0, err
+	}
+	n := uint64(uint32(c.R2))
+	var buf []byte
+	if n > 0 {
+		if buf, err = c.Bytes(c.R1, n); err != nil {
+			return 0, err
+		}
+	}
+	used, val, errno := parseInteger(buf, c.R3, signed)
+	if errno != 0 {
+		clear(res)
+		return negErrno(errno), nil
 	}
 	binary.NativeEndian.PutUint64(res, val)
 	return uint64(used), nil
@@ -144,7 +146,7 @@ func helperStrtox(c *Call, signed bool) (uint64, error) {
 // or bpf_strtoul do. It returns the bytes used and the value, which for a
 // signed parse is the two's complement of the integer, or an errno.
 func parseInteger(buf []byte, flags uint64, signed bool) (used int, val uint64, errno int) {
-	if flags&^strtoxBaseMask != 0 {
+	if len(buf) == 0 || flags&^strtoxBaseMask != 0 {
 		return 0, 0, eINVAL
 	}
 	base := int(flags & strtoxBaseMask)
@@ -164,15 +166,17 @@ func parseInteger(buf []byte, flags uint64, signed bool) (used int, val uint64, 
 		return 0, 0, eINVAL
 	}
 	rest := buf[i:]
-	hexPrefix := len(rest) >= 3 && rest[0] == '0' && (rest[1]|0x20) == 'x' && isXDigit(rest[2])
+	hexPrefix := len(rest) >= 2 && rest[0] == '0' && (rest[1]|0x20) == 'x'
 	switch {
-	case base == 0 && hexPrefix:
+	case base == 0 && hexPrefix && len(rest) >= 3 && isXDigit(rest[2]):
 		base = 16
 	case base == 0 && len(rest) > 0 && rest[0] == '0':
 		base = 8
 	case base == 0:
 		base = 10
 	}
+	// A base 16 number skips "0x" even when no hex digit follows, which
+	// then leaves no digits.
 	if base == 16 && hexPrefix {
 		i += 2
 	}
@@ -258,11 +262,13 @@ var printfBufs = sync.Pool{New: func() any { b := make([]byte, 0, 256); return &
 // helperSnprintf implements bpf_snprintf: r1 output, r2 its size, r3 the
 // format, r4 an array of u64 arguments, r5 its size in bytes.
 //
-// The format is a NUL-terminated string in a read-only map value. data_len
-// must be a multiple of 8 and at most 96, and r4 must not be NULL unless
+// The format is a NUL-terminated string in a read-only map value. str may be
+// NULL with a str_size of 0, and data NULL with a data_len of 0. data_len
+// must be a multiple of 8 and at most 96, and data must not be NULL unless
 // data_len is 0; otherwise the result is -EINVAL. Each conversion consumes
-// one u64 of data, and their number must equal data_len/8 (-EINVAL
-// otherwise; -E2BIG for a thirteenth conversion). The result is the length
+// one u64 of data. Fewer u64s than conversions give -EINVAL (the kernel's
+// verifier refuses such a call at load time when it can see it); extra data is
+// ignored, and a thirteenth conversion gives -E2BIG. The result is the length
 // of the whole string plus one for the NUL. At most str_size bytes are
 // written, the last of them a NUL, so a result above str_size means the
 // output was cut; with a str_size of 0 nothing is written.
@@ -274,27 +280,27 @@ var printfBufs = sync.Pool{New: func() any { b := make([]byte, 0, 256); return &
 //	c          one byte
 //	s          the string the argument points to, read as kernel memory
 //	pks, pus   as s, from kernel and user memory
-//	p, px, pK  the pointer as 16 zero-padded hex digits, without "0x"
-//	pS, ps     "0x" and the address in hex, as the kernel prints an address
+//	p, px, pK  the pointer as 16 hex digits, without "0x"; with a width
+//	           it is not zero-padded but padded with spaces
+//	pS, ps, pB "0x" and the address in hex, as the kernel prints an address
 //	           that kallsyms does not know
-//	pB         as pS for the address minus one, the return address of a
-//	           backtrace
 //	pi4, pI4   an IPv4 address that the argument points to: 4 bytes, as
 //	           "1.2.3.4" for I and "001.002.003.004" for i
 //	pi6, pI6   an IPv6 address, 16 bytes, as eight groups of four hex
-//	           digits, separated by colons for I; pI6c is the compressed
-//	           form
+//	           digits, separated by colons for I; pI6c prints the same
+//	           uncompressed form
 //	%          a percent sign, which takes no argument
 //
-// The integer conversions take the modifiers l, ll, z (64 bits), h
-// (16 bits) and hh (8 bits); with none the argument is 32 bits. A width
-// pads with spaces, with zeros when the "0" flag is given and "-" does not
-// left-align. Precision, "*", "#" and every other conversion give -EINVAL,
-// as does a format with a control or non-ASCII byte. A string or address
-// argument that cannot be read prints as an empty string, or zeros for the
-// addresses; a string is cut after 511 bytes. The kernel hashes a plain %p
-// with a boot-time key; here it prints like %px, as there is no key to
-// share.
+// The integer conversions take the modifiers l and ll (64 bits); with none
+// the argument is 32 bits. The modifiers h, hh and z are refused. A width
+// pads with spaces, with zeros for the integers when the "0" flag is given
+// and "-" does not left-align. Precision, "*", "#" and every other
+// conversion give -EINVAL, as does a control byte in the format; bytes above
+// 0x7f are copied. A string or address argument that cannot be read prints
+// as an empty string, or zeros for the addresses; a string is cut after 511
+// bytes. The kernel prints plain %p and %pK as a hash of the pointer that
+// changes with every boot, which is not reproduced: here they print the
+// pointer like %px does.
 func helperSnprintf(c *Call) (uint64, error) {
 	size := uint64(uint32(c.R2))
 	dataLen := uint64(uint32(c.R5))
@@ -348,7 +354,7 @@ func formatPrintf(out *printfOut, c *Call, f []byte, args []uint64) int {
 	for i := 0; i < len(f); i++ {
 		ch := f[i]
 		if ch != '%' {
-			if (ch < 0x20 || ch >= 0x7f) && !isSpace(ch) {
+			if (ch < 0x20 || ch == 0x7f) && !isSpace(ch) {
 				return eINVAL
 			}
 			out.write(ch)
@@ -405,7 +411,7 @@ func formatPrintf(out *printfOut, c *Call, f []byte, args []uint64) int {
 
 		switch f[i] {
 		case 'p':
-			n, errno := formatPointer(out, c, f[i+1:], a, pad)
+			n, errno := formatPointer(out, c, f[i+1:], a, width, pad)
 			if errno != 0 {
 				return errno
 			}
@@ -425,14 +431,8 @@ func formatPrintf(out *printfOut, c *Call, f []byte, args []uint64) int {
 		case f[i] == 'l' && i+1 < len(f) && f[i+1] == 'l':
 			bitsWide = 64
 			i += 2
-		case f[i] == 'l', f[i] == 'z':
+		case f[i] == 'l':
 			bitsWide = 64
-			i++
-		case f[i] == 'h' && i+1 < len(f) && f[i+1] == 'h':
-			bitsWide = 8
-			i += 2
-		case f[i] == 'h':
-			bitsWide = 16
 			i++
 		}
 		if i >= len(f) {
@@ -446,13 +446,8 @@ func formatPrintf(out *printfOut, c *Call, f []byte, args []uint64) int {
 		case 'd', 'i':
 			signedConv = true
 			v := int64(a)
-			switch bitsWide {
-			case 32:
+			if bitsWide == 32 {
 				v = int64(int32(a))
-			case 16:
-				v = int64(int16(a))
-			case 8:
-				v = int64(int8(a))
 			}
 			neg = v < 0
 			s = strconv.AppendUint(num[:0], uint64(v), 10)
@@ -512,19 +507,19 @@ func formatPrintf(out *printfOut, c *Call, f []byte, args []uint64) int {
 			out.writeBytes(s)
 		}
 	}
-	if next != len(args) {
-		return eINVAL
-	}
 	return 0
 }
 
 // formatPointer formats the %p conversion whose extension starts at f, which
 // follows the "p". It returns how many bytes of f it consumed.
-func formatPointer(out *printfOut, c *Call, f []byte, a uint64, pad func([]byte, byte)) (int, int) {
+func formatPointer(out *printfOut, c *Call, f []byte, a uint64, width int, pad func([]byte, byte)) (int, int) {
 	hex := func(v uint64, prefix bool) []byte {
 		s := strconv.AppendUint(nil, v, 16)
 		if prefix {
 			return append([]byte("0x"), s...)
+		}
+		if width > 0 {
+			return s
 		}
 		return append(bytes.Repeat([]byte{'0'}, 16-len(s)), s...)
 	}
@@ -534,13 +529,13 @@ func formatPointer(out *printfOut, c *Call, f []byte, a uint64, pad func([]byte,
 	}
 	switch {
 	case ext == 'K', ext == 'x':
-		pad(hex(a, false), '0')
+		pad(hex(a, false), ' ')
 		return 1, 0
 	case ext == 'S', ext == 's':
 		pad(hex(a, true), ' ')
 		return 1, 0
 	case ext == 'B':
-		pad(hex(a-1, true), ' ')
+		pad(hex(a, true), ' ')
 		return 1, 0
 	case (ext == 'k' || ext == 'u') && len(f) > 1 && f[1] == 's':
 		src := probeKernel
@@ -561,8 +556,8 @@ func formatPointer(out *printfOut, c *Call, f []byte, a uint64, pad func([]byte,
 		c.readProbe(raw[:n], a, probeKernel)
 		used := 2
 		var s []byte
-		switch {
-		case n == 4:
+		switch n {
+		case 4:
 			for j := range 4 {
 				if j > 0 {
 					s = append(s, '.')
@@ -575,10 +570,10 @@ func formatPointer(out *printfOut, c *Call, f []byte, a uint64, pad func([]byte,
 				}
 				s = append(s, d...)
 			}
-		case ext == 'I' && len(f) > 2 && f[2] == 'c':
-			used = 3
-			s = []byte(netip.AddrFrom16(raw).String())
 		default:
+			if ext == 'I' && len(f) > 2 && f[2] == 'c' {
+				used = 3
+			}
 			for j := range 8 {
 				if j > 0 && ext == 'I' {
 					s = append(s, ':')
@@ -589,7 +584,7 @@ func formatPointer(out *printfOut, c *Call, f []byte, a uint64, pad func([]byte,
 		out.writeBytes(s)
 		return used, 0
 	case ext == 0 || !isAlnum(ext):
-		pad(hex(a, false), '0')
+		pad(hex(a, false), ' ')
 		return 0, 0
 	}
 	return 0, eINVAL

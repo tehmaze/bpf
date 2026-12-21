@@ -132,15 +132,15 @@ func TestSnprintf(t *testing.T) {
 		{name: "i", fmt: "%i", size: 16, args: []any{42}, want: 3, out: "42\x00"},
 		{name: "u", fmt: "%u", size: 16, args: []any{uint64(0xffffffff)}, want: 11, out: "4294967295\x00"},
 		{name: "lu max", fmt: "%lu", size: 32, args: []any{^uint64(0)}, want: 21, out: "18446744073709551615\x00"},
-		{name: "zu", fmt: "%zu", size: 16, args: []any{7}, want: 2, out: "7\x00"},
+		{name: "z is refused", fmt: "%zu", size: 16, args: []any{7}, want: einval},
 		{name: "x", fmt: "%x", size: 16, args: []any{255}, want: 3, out: "ff\x00"},
 		{name: "X", fmt: "%X", size: 16, args: []any{0xabc}, want: 4, out: "ABC\x00"},
 		{name: "llx", fmt: "%llx", size: 32, args: []any{^uint64(0)}, want: 17, out: "ffffffffffffffff\x00"},
 		{name: "x is 32 bits", fmt: "%x", size: 16, args: []any{-1}, want: 9, out: "ffffffff\x00"},
-		{name: "hhd", fmt: "%hhd", size: 16, args: []any{0x1ff}, want: 3, out: "-1\x00"},
-		{name: "hd", fmt: "%hd", size: 16, args: []any{0x18000}, want: 7, out: "-32768\x00"},
-		{name: "hhx", fmt: "%hhx", size: 16, args: []any{0x1ff}, want: 3, out: "ff\x00"},
-		{name: "hu", fmt: "%hu", size: 16, args: []any{0x1ffff}, want: 6, out: "65535\x00"},
+		{name: "hhd is refused", fmt: "%hhd", size: 16, args: []any{0x1ff}, want: einval},
+		{name: "hd is refused", fmt: "%hd", size: 16, args: []any{0x18000}, want: einval},
+		{name: "hhx is refused", fmt: "%hhx", size: 16, args: []any{0x1ff}, want: einval},
+		{name: "hu is refused", fmt: "%hu", size: 16, args: []any{0x1ffff}, want: einval},
 		{name: "width", fmt: "%5d|", size: 16, args: []any{-42}, want: 7, out: "  -42|\x00"},
 		{name: "left", fmt: "%-5d|", size: 16, args: []any{7}, want: 7, out: "7    |\x00"},
 		{name: "zero pad", fmt: "%05d", size: 16, args: []any{-42}, want: 6, out: "-0042\x00"},
@@ -164,12 +164,12 @@ func TestSnprintf(t *testing.T) {
 		{name: "p prints like px", fmt: "%p|", size: 32, args: []any{0xab}, want: 18, out: "00000000000000ab|\x00"},
 		{name: "pS", fmt: "%pS", size: 32, args: []any{0x1000}, want: 7, out: "0x1000\x00"},
 		{name: "ps", fmt: "%ps", size: 32, args: []any{0x1000}, want: 7, out: "0x1000\x00"},
-		{name: "pB is the address minus one", fmt: "%pB", size: 32, args: []any{0x1000}, want: 6, out: "0xfff\x00"},
+		{name: "pB", fmt: "%pB", size: 32, args: []any{0x1000}, want: 7, out: "0x1000\x00"},
 		{name: "pI4", fmt: "%pI4", size: 32, args: []any{[]byte{10, 0, 0, 1}}, want: 9, out: "10.0.0.1\x00"},
 		{name: "pi4", fmt: "%pi4", size: 32, args: []any{[]byte{10, 0, 0, 1}}, want: 16, out: "010.000.000.001\x00"},
 		{name: "pI6", fmt: "%pI6", size: 64, args: []any{ip6}, want: 40, out: "2001:0db8:0000:0000:0000:0000:0000:0001\x00"},
 		{name: "pi6", fmt: "%pi6", size: 64, args: []any{ip6}, want: 33, out: "20010db8000000000000000000000001\x00"},
-		{name: "pI6c", fmt: "%pI6c", size: 64, args: []any{ip6}, want: 12, out: "2001:db8::1\x00"},
+		{name: "pI6c is not compressed", fmt: "%pI6c", size: 64, args: []any{ip6}, want: 40, out: "2001:0db8:0000:0000:0000:0000:0000:0001\x00"},
 		{name: "ip address unreadable is zeros", fmt: "%pI4", size: 32, args: []any{uint64(0)}, want: 8, out: "0.0.0.0\x00"},
 		{name: "truncation", fmt: "abcdef", size: 4, want: 7, out: "abc\x00"},
 		{name: "size 1", fmt: "abc", size: 1, want: 4, out: "\x00"},
@@ -178,7 +178,8 @@ func TestSnprintf(t *testing.T) {
 		{name: "size 0 writes nothing", fmt: "abc", size: 0, want: 4},
 		{name: "size 0 still checks the format", fmt: "%o", size: 0, args: []any{1}, want: einval},
 		{name: "no argument", fmt: "%d", size: 16, want: einval},
-		{name: "too many arguments", fmt: "x", size: 16, args: []any{1}, want: einval},
+		{name: "extra arguments are ignored", fmt: "x", size: 16, args: []any{1}, want: 2, out: "x\x00"},
+		{name: "percent with an argument", fmt: "%%", size: 16, args: []any{1}, want: 2, out: "%\x00"},
 		{name: "too few arguments", fmt: "%d %d", size: 16, args: []any{1}, want: einval},
 		{name: "unknown conversion", fmt: "%o", size: 16, args: []any{1}, want: einval},
 		{name: "float", fmt: "%f", size: 16, args: []any{1}, want: einval},
@@ -189,10 +190,10 @@ func TestSnprintf(t *testing.T) {
 		{name: "unknown pointer extension", fmt: "%pZ", size: 16, args: []any{1}, want: einval},
 		{name: "bad ip family", fmt: "%pI5", size: 16, args: []any{1}, want: einval},
 		{name: "control byte in format", fmt: "a\x01b", size: 16, want: einval},
-		{name: "non-ASCII byte in format", fmt: "a\xffb", size: 16, want: einval},
+		{name: "non-ASCII byte in format is copied", fmt: "a\xffb", size: 16, want: 4, out: "a\xffb\x00"},
 		{name: "data_len not a multiple of 8", fmt: "%d", size: 16, args: []any{1}, dataLen: 4, want: einval},
 		{name: "data_len too large", fmt: "x", size: 16, dataLen: 104, want: einval},
-		{name: "data_len without data", fmt: "x", size: 16, dataLen: 8, want: einval},
+		{name: "px width pads with spaces", fmt: "%20px|", size: 32, args: []any{0x1234}, want: 22, out: "                1234|\x00"},
 		{name: "twelve arguments", fmt: "%d%d%d%d%d%d%d%d%d%d%d%d", size: 32, args: []any{1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2}, want: 13, out: "123456789012\x00"},
 		{name: "thirteen conversions", fmt: "%d%d%d%d%d%d%d%d%d%d%d%d%d", size: 32, args: []any{1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2}, want: e2big},
 	}
@@ -338,7 +339,9 @@ func TestStrtox(t *testing.T) {
 		{name: "only spaces", signed: true, in: "   ", flags: 10, ret: einval},
 		{name: "hex", signed: false, in: "ff", flags: 16, ret: 2, val: 255},
 		{name: "hex with prefix", signed: false, in: "0xFF", flags: 16, ret: 4, val: 255},
-		{name: "hex prefix without digits", signed: false, in: "0xg", flags: 16, ret: 1, val: 0},
+		{name: "hex prefix without digits", signed: false, in: "0xg", flags: 16, ret: einval},
+		{name: "hex prefix alone", signed: false, in: "0x", flags: 16, ret: einval},
+		{name: "hex prefix cut", signed: false, in: "0x1f", length: 2, flags: 16, ret: einval},
 		{name: "base 0 hex", signed: false, in: "0x1f", ret: 4, val: 31},
 		{name: "base 0 octal", signed: false, in: "017", ret: 3, val: 15},
 		{name: "base 0 zero", signed: false, in: "0", ret: 1, val: 0},
@@ -393,7 +396,7 @@ func TestStrtox(t *testing.T) {
 			got := binary.NativeEndian.Uint64(out)
 			want := tc.val
 			if tc.ret < 0 {
-				want = 0x5a5a5a5a // untouched on failure
+				want = 0 // cleared on failure
 			}
 			if got != want {
 				t.Errorf("*res = %#x, want %#x", got, want)

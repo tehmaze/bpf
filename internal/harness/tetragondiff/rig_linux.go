@@ -65,6 +65,25 @@ type rig struct {
 	notes []string
 
 	pending *pending
+
+	// index and retIndex are the attach cookies of the entry and the return
+	// program of the hook: its position among the hooks, and among the hooks
+	// that return, of a kprobe-multi set. A rig of one hook has 0 for both.
+	index, retIndex uint32
+
+	// mapEntries is the size of the maps that hold an entry for each hook
+	// of the object being loaded (config_map and filter_map), 0 for one.
+	mapEntries int
+
+	// multi says that the kernel objects are the kprobe-multi ones, whose
+	// override programs are attached by their own links, which a differential
+	// does not model.
+	multi bool
+
+	// owner is the rig that holds the kernel objects, rings and links the
+	// rig shares with the other hooks of a kprobe-multi set; nil for a rig
+	// of its own.
+	owner *rig
 }
 
 // pending is a call whose entry program ran in the machine.
@@ -210,7 +229,7 @@ func (r *rig) loadKernel(path, entry string, target *btf.Spec, m *bpfpolicy.Mach
 			// the same.
 			s.MaxEntries = 16
 		case "config_map", "filter_map":
-			s.MaxEntries = 1
+			s.MaxEntries = uint32(max(r.mapEntries, 1)) //nolint:gosec // a small count.
 		}
 		// The data sections hold what the machine patched: the feature mask
 		// that the selectors switch on.
@@ -226,7 +245,7 @@ func (r *rig) loadKernel(path, entry string, target *btf.Spec, m *bpfpolicy.Mach
 	tails, slots := tailTargets(coll)
 	names := slices.Clone(tails)
 	names = append(names, entry)
-	hasOverride := coll.Program(overrideProgram) != nil
+	hasOverride := !r.multi && coll.Program(overrideProgram) != nil
 	if hasOverride {
 		names = append(names, overrideProgram)
 	}
@@ -329,7 +348,7 @@ func (r *rig) attach() error {
 }
 
 func (r *rig) close() {
-	if r == nil {
+	if r == nil || r.owner != nil {
 		return
 	}
 	for _, fd := range r.links {
@@ -359,6 +378,7 @@ func (r *rig) prepare(st Step, pid, uid uint32) error {
 		r.retRing.drain()
 	}
 	call := st.Call(r.hook, pid, uid, 0)
+	call.Hook, call.ReturnHook = r.index, r.retIndex
 	out, err := r.m.Enter(call)
 	if err != nil {
 		return fmt.Errorf("the machine: %w", err)

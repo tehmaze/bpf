@@ -6,11 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
 	"golang.org/x/sys/unix"
 
+	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/btf"
 	"github.com/tehmaze/bpf/internal/harness/loadcheck"
 	"github.com/tehmaze/bpf/internal/tetragonobj"
@@ -30,8 +32,39 @@ var diffCases = []string{"openat_write", "matchargs-string", "lsm-observe", "upr
 
 // TestKernelDiff loads the generic kprobe objects of Tetragon in the pure-Go
 // machine and in the running kernel, makes the call of each step of a corpus
-// case in both, and compares what the programs did.
+// case in both, and compares what the programs did. Each hook has a program
+// set of its own, as the agent loads them with kprobe multi disabled.
 func TestKernelDiff(t *testing.T) {
+	dir, target, kv := kernelEnv(t)
+	for _, name := range diffCases {
+		t.Run(name, func(t *testing.T) {
+			plan, err := LoadPlan(CorpusDir(), name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			set := &rigs{plan: plan}
+			defer set.close()
+			for i := range plan.Hooks {
+				r, err := newRig(dir, plan, i, target, kv)
+				var skip *SkipError
+				if errors.As(err, &skip) {
+					t.Skipf("hook %d: %v", i, err)
+				}
+				if err != nil {
+					t.Fatalf("hook %d: %v", i, err)
+				}
+				set.rigs = append(set.rigs, r)
+			}
+			runSteps(t, plan, set)
+		})
+	}
+}
+
+// kernelEnv checks that the differential may run here and returns what it
+// loads: the directory of the objects, the BTF of the running kernel and its
+// release.
+func kernelEnv(t *testing.T) (string, *btf.Spec, bpf.KernelVersion) {
+	t.Helper()
 	if os.Getenv(EnvOptIn) != "1" {
 		t.Skipf("set %s=1 to run the kernel differential", EnvOptIn)
 	}
@@ -68,55 +101,50 @@ func TestKernelDiff(t *testing.T) {
 	if err := loopbackUp(); err != nil {
 		t.Logf("the loopback interface: %v", err)
 	}
+	return dir, target, kv
+}
 
-	for _, name := range diffCases {
-		t.Run(name, func(t *testing.T) {
-			plan, err := LoadPlan(CorpusDir(), name)
+// runSteps makes each step of the plan in the rigs and compares the sides.
+func runSteps(t *testing.T, plan *Plan, set *rigs) {
+	t.Helper()
+	for _, n := range set.notes() {
+		t.Log(n)
+	}
+	for _, st := range plan.Steps {
+		t.Run(st.Name, func(t *testing.T) {
+			if why, ok := plan.Skipped[st.Name]; ok {
+				t.Skip(why)
+			}
+			reports, err := set.runStep(st)
+			var skip *SkipError
+			if errors.As(err, &skip) {
+				t.Skip(skip.Reason)
+			}
 			if err != nil {
 				t.Fatal(err)
 			}
-			set := &rigs{plan: plan}
-			defer set.close()
-			for i := range plan.Hooks {
-				r, err := newRig(dir, plan, i, target, kv)
-				var skip *SkipError
-				if errors.As(err, &skip) {
-					t.Skipf("hook %d: %v", i, err)
-				}
-				if err != nil {
-					t.Fatalf("hook %d: %v", i, err)
-				}
-				set.rigs = append(set.rigs, r)
+			if len(reports) == 0 {
+				t.Skip(errNothing)
 			}
-			for _, n := range set.notes() {
-				t.Log(n)
-			}
-			for _, st := range plan.Steps {
-				t.Run(st.Name, func(t *testing.T) {
-					if why, ok := plan.Skipped[st.Name]; ok {
-						t.Skip(why)
+			for _, rep := range reports {
+				t.Logf("hook %d: kernel %s; machine %s", rep.Hook, describe(rep.Kernel), describe(rep.Machine))
+				if len(rep.Diffs) > 0 {
+					t.Errorf("hook %d (%s) differs:\n%s", rep.Hook, plan.Hooks[rep.Hook].Message, strings.Join(rep.Diffs, "\n"))
+				}
+				// The recorded run of the agent is a check of the machine
+				// alone: the kernel is compared with the machine above. With
+				// one program set for all hooks it says which hooks posted.
+				if plan.RecordedKnown {
+					want := slices.Contains(plan.RecordedHooks[st.Name], rep.Hook)
+					if set.base == nil && len(plan.Hooks) == 1 {
+						want = plan.Recorded[st.Name]
 					}
-					reports, err := set.runStep(st)
-					if err != nil {
-						t.Fatal(err)
-					}
-					if len(reports) == 0 {
-						t.Skip(errNothing)
-					}
-					for _, rep := range reports {
-						t.Logf("hook %d: kernel %s; machine %s", rep.Hook, describe(rep.Kernel), describe(rep.Machine))
-						if len(rep.Diffs) > 0 {
-							t.Errorf("hook %d (%s) differs:\n%s", rep.Hook, plan.Hooks[rep.Hook].Message, strings.Join(rep.Diffs, "\n"))
-						}
-						// The recorded run of the agent is a check of the machine
-						// alone: the kernel is compared with the machine above.
-						if plan.RecordedKnown && len(plan.Hooks) == 1 {
-							if want, ok := plan.Recorded[st.Name]; ok && want != rep.Machine.Posted {
-								t.Errorf("the machine posted %v, the recorded agent run posted %v", rep.Machine.Posted, want)
-							}
+					if set.base != nil || len(plan.Hooks) == 1 {
+						if want != rep.Machine.Posted {
+							t.Errorf("hook %d: the machine posted %v, the recorded agent run posted %v", rep.Hook, rep.Machine.Posted, want)
 						}
 					}
-				})
+				}
 			}
 		})
 	}
@@ -160,4 +188,29 @@ func loopbackUp() error {
 	}
 	ifr.SetUint16(ifr.Uint16() | unix.IFF_UP)
 	return unix.IoctlIfreq(fd, unix.SIOCSIFFLAGS, ifr)
+}
+
+// TestKernelDiffMulti is [TestKernelDiff] with one program set of the
+// kprobe-multi objects for all hooks of a case, linked once with the index of
+// each hook as its cookie.
+func TestKernelDiffMulti(t *testing.T) {
+	dir, target, kv := kernelEnv(t)
+	for _, name := range MultiCases {
+		t.Run(name, func(t *testing.T) {
+			plan, err := LoadPlan(CorpusDir(), name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			set, err := newMultiRigs(dir, plan, target, kv)
+			var skip *SkipError
+			if errors.As(err, &skip) {
+				t.Skip(err)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer set.close()
+			runSteps(t, plan, set)
+		})
+	}
 }

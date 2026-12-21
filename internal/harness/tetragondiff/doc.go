@@ -40,6 +40,22 @@
 // the step names are the ones of its scenario. The recorded outcomes of the
 // real agent are only a sanity check on the machine.
 //
+// TestKernelDiffMulti does the same for the kprobe-multi objects, which the
+// agent uses by default. All hooks of a policy share one program set: the
+// machine is filled hook by hook with the index of the hook (LoadAt), and
+// the kernel maps get the same bytes (WriteHookTo). One kprobe_multi link
+// attaches the entry program to the symbols of all hooks, each with the index
+// of its hook as cookie, and a second link with the return flag attaches the
+// return program. The agent uses kprobe multi where a program with the expected
+// attach type kprobe_multi loads and can be linked to vprintk; the test makes
+// that probe, and skips with the value of CONFIG_FPROBE when it fails, which is
+// the case below Linux 5.18 ([MultiMinKernel]). It skips a policy the agent
+// loads one program set per hook for: [Plan.MultiUse] names the cases, which are
+// those without --disable-kprobe-multi in the recorded run, whose hooks are
+// kprobes on distinct functions (the agent refuses a symbol twice). The
+// hooks of one set send to one ring, so a step must reach one hook. The recorded
+// run says which hooks post for each step.
+//
 // The kernel side is Linux only. On other systems the test skips.
 //
 // # Known gaps
@@ -78,6 +94,13 @@
 // last release, 6.19.14, was not measured. The test skips a refusal at the
 // verifier's limit on 6.19 and fails on any other refusal, or on this one on
 // another release.
+//
+// The policy followchildren is not a multi case: the encoder of the machine does
+// not support followChildren. The multi cases do not cover hooks with return
+// probes, and the loading of the return side is untested in a kernel. The sock
+// cases of the corpus name tcp_connect more than once, and sock-multi-shared-maps
+// has a tcp_close hook, whose events the kernel sends in the same step and the
+// machine does not model.
 //
 // The guest kernels are built without CONFIG_BPF_KPROBE_OVERRIDE, so the
 // kernel refuses the override program. The test notes the refusal and

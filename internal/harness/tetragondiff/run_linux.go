@@ -24,11 +24,20 @@ type StepReport struct {
 type rigs struct {
 	plan *Plan
 	rigs []*rig
+
+	// base is the rig that owns what the rigs of a kprobe-multi set share;
+	// nil when each hook has its own program set.
+	base *rig
 }
 
 // Notes are what the loader left out, by hook.
 func (rs *rigs) notes() []string {
 	var out []string
+	if rs.base != nil {
+		for _, n := range rs.base.notes {
+			out = append(out, "set: "+n)
+		}
+	}
 	for i, r := range rs.rigs {
 		for _, n := range r.notes {
 			out = append(out, fmt.Sprintf("hook %d: %s", i, n))
@@ -41,6 +50,7 @@ func (rs *rigs) close() {
 	for _, r := range rs.rigs {
 		r.close()
 	}
+	rs.base.close()
 }
 
 // runStep makes the call of the step in a helper process and in the machines,
@@ -49,6 +59,11 @@ func (rs *rigs) runStep(st Step) ([]StepReport, error) {
 	idxs := rs.plan.HooksFor(st)
 	if len(idxs) == 0 {
 		return nil, nil
+	}
+	if rs.base != nil && len(idxs) > 1 {
+		// The programs of the set send to one ring, and an event does not
+		// say which hook it is for.
+		return nil, skipf("the step reaches %d hooks, whose events share the ring of the set", len(idxs))
 	}
 	c, err := startChild(st.Args)
 	if err != nil {

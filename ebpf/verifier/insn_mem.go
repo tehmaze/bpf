@@ -133,7 +133,10 @@ func checkMapValue(regno int, r *regState, insnOff, size int, write bool) error 
 	if !write && m.Flags&mapFlagWronlyProg != 0 {
 		return errf(KindMemAccess, "read from map forbidden, value_size=%d off=%d size=%d", m.ValueSize, int(r.Off)+insnOff, size)
 	}
-	return regionCheck(regno, r, insnOff, size, int(m.ValueSize), mapValueDesc(m))
+	if err := regionCheck(regno, r, insnOff, size, int(m.ValueSize), mapValueDesc(m)); err != nil {
+		return err
+	}
+	return checkLockBytes(r, insnOff, size)
 }
 
 // checkPacket checks an access to the packet or its metadata against the
@@ -665,6 +668,9 @@ func (w *walker) legacyLoad(st *verifierState, in *ebpf.Instruction) error {
 	}
 	if len(st.Refs) > 0 {
 		return errf(KindOther, "BPF_LD_[ABS|IND] cannot be mixed with socket references")
+	}
+	if st.Lock.Map != nil {
+		return errf(KindOther, "BPF_LD_[ABS|IND] cannot be used inside bpf_spin_lock-ed region")
 	}
 	if f.Subprog != 0 {
 		// The kernel only lets a subprogram that returns a scalar use

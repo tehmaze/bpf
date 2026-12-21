@@ -273,6 +273,9 @@ type verifierState struct {
 	// of the pruning cache.
 	Parent *verifierState
 
+	// Lock is the spin lock the path holds.
+	Lock heldLock
+
 	// MayGotoDepth counts the may_goto instructions the path has passed
 	// without jumping, which tells the iterations of a may_goto loop apart.
 	MayGotoDepth int
@@ -410,7 +413,7 @@ func (old *verifierState) covers(cur *verifierState) bool {
 			return false
 		}
 	}
-	return true
+	return lockCovers(old.Lock, cur.Lock, ids)
 }
 
 // idCovers records that old ID o stands for cur ID c.
@@ -465,7 +468,11 @@ func regCovers(old, cur *regState, ids map[uint32]uint32) bool {
 	switch old.Type {
 	case PtrToStack:
 		return old.Frame == cur.Frame
-	case ConstPtrToMap, PtrToMapValue, PtrToMapKey:
+	case PtrToMapValue:
+		// The ID of a pointer to a value with a spin lock names the
+		// lock it may take or release.
+		return sameMap(old.Map, cur.Map) && (old.Map == nil || !old.Map.HasSpinLock || idCovers(old.ID, cur.ID, ids))
+	case ConstPtrToMap, PtrToMapKey:
 		return sameMap(old.Map, cur.Map)
 	case PtrToMapValueOrNull:
 		return sameMap(old.Map, cur.Map) && idCovers(old.ID, cur.ID, ids)

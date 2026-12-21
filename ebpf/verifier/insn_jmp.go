@@ -333,6 +333,14 @@ func (w *walker) exit(st *verifierState) (bool, error) {
 		return true, w.exitGlobal(st)
 	}
 	ret := f.Regs[0]
+	if st.Lock.Map != nil {
+		if st.Cur > 0 || w.root != nil {
+			// Linux 6.6 lets a static subprogram run under a lock;
+			// older releases refuse the call.
+			return false, notImpl("return from a subprogram with a spin lock held")
+		}
+		return false, errf(KindHelper, "bpf_spin_unlock is missing")
+	}
 	if f.Callback {
 		return false, w.exitCallback(st)
 	}

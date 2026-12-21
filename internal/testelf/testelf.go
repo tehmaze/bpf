@@ -75,6 +75,10 @@ type MapDef struct {
 	// bytes, or zeros for .bss. It is nil for other maps.
 	Init []byte
 
+	// Value is the BTF type of the value of a map defined in .maps; 0 for
+	// other maps.
+	Value uint32
+
 	// Inner is the template of the maps inside a map-in-map, from
 	// __array(values, struct {...}); nil for other maps. Its Name is empty.
 	Inner *MapDef
@@ -555,6 +559,7 @@ func parseBTFMap(b *BTF, st *Type, def *MapDef, inner bool) (valuesOff int64, er
 		{"key", keyType, haveKeySize, &def.KeySize},
 		{"value", valType, haveValSize, &def.ValueSize},
 	} {
+		def.Value = valType
 		if c.id == 0 {
 			continue
 		}

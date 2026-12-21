@@ -28,6 +28,9 @@ func (p *Program) sleepable() bool {
 // against the program, which the kernel makes for all instructions before
 // the walk.
 func checkMapCompat(p *Program, c *config) error {
+	if err := checkLockMaps(p); err != nil {
+		return err
+	}
 	if !p.sleepable() {
 		return nil
 	}

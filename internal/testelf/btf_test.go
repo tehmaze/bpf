@@ -252,6 +252,9 @@ func TestMaps(t *testing.T) {
 					m.Slots[i].Map = 0
 				}
 			}
+			// Value names a type of the value's size; which ID it has
+			// depends on the compiler.
+			valueTyped(t, obj, &m)
 			got = append(got, m)
 		}
 		// The order is the linker's; the definitions are the source's.
@@ -718,4 +721,21 @@ func FuzzLoad(f *testing.F) {
 			}
 		}
 	})
+}
+
+// valueTyped checks that the Value of m and of its inner map, when set,
+// names a type of ValueSize bytes, and clears it.
+func valueTyped(t *testing.T, obj *Object, m *MapDef) {
+	t.Helper()
+	if m.Value != 0 {
+		if n, err := obj.BTF.Sizeof(m.Value); err != nil || n != m.ValueSize {
+			t.Errorf("%s: value type %d has size %d (%v), want %d", m.Name, m.Value, n, err, m.ValueSize)
+		}
+		m.Value = 0
+	}
+	if m.Inner != nil {
+		in := *m.Inner
+		valueTyped(t, obj, &in)
+		m.Inner = &in
+	}
 }

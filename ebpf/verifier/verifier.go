@@ -93,6 +93,11 @@ type MapSpec struct {
 
 	// Inner is the template of the inner map of a map of maps.
 	Inner *MapSpec
+
+	// HasSpinLock says that the value holds a struct bpf_spin_lock, which
+	// the map's BTF places at SpinLockOff bytes into the value.
+	HasSpinLock bool
+	SpinLockOff uint32
 }
 
 // LineInfo ties an instruction slot to a source line, from the BTF line

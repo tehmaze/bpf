@@ -34,6 +34,7 @@ func (w *walker) callLocal(st *verifierState, in *ebpf.Instruction, pc int) erro
 		// account for them, is not modelled.
 		return notImpl("call with references held")
 	}
+
 	if gf := w.globals[target]; gf != nil {
 		return w.callGlobal(st, gf, pc)
 	}
@@ -97,6 +98,9 @@ func typeMismatch(regno int, r *regState, expected string) error {
 // callHelper runs a call of a kernel helper.
 func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 	id := in.Imm
+	if st.Lock.Map != nil && id != helperSpinUnlock {
+		return errf(KindHelper, "function calls are not allowed while holding a lock")
+	}
 	if w.p.Type != progs.TypeUnspec && w.c.features.ProgramHelper(w.p.Type, id) == kernel.Absent {
 		return errf(KindHelper, "program of this type cannot use helper %s", helperLabel(id))
 	}
@@ -120,6 +124,9 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 	}
 	if id == helperLoop {
 		return w.loopHelper(st)
+	}
+	if done, err := w.lockHelper(st, id); done {
+		return err
 	}
 	if id == helperGetLocalStorage {
 		return w.localStorageHelper(st)

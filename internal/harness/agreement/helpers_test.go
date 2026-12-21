@@ -426,7 +426,7 @@ func selftestPrograms(dir string) ([]program, error) {
 			spec, _ = btf.LoadFile(filepath.Join(dir, c.File))
 			specs[c.File] = spec
 		}
-		insns, maps := compactMaps(c.Insns, c.Maps, c.Used)
+		insns, maps := compactMaps(c.Insns, c.Maps, c.Used, spec)
 		prog := &verifier.Program{
 			Instructions: insns, Type: typ, AttachType: attachTypes[c.Attach],
 			Maps: maps, GPL: true, Flags: caseFlags(c),
@@ -481,7 +481,7 @@ func isMapLoad(ins ebpf.Instruction) bool {
 
 // compactMaps keeps the maps that the program uses, in order, and renumbers
 // the map loads, as loadcheck does before it creates the maps.
-func compactMaps(code []ebpf.Instruction, defs []testelf.MapDef, used []int) ([]ebpf.Instruction, []verifier.MapSpec) {
+func compactMaps(code []ebpf.Instruction, defs []testelf.MapDef, used []int, spec *btf.Spec) ([]ebpf.Instruction, []verifier.MapSpec) {
 	want := map[int]bool{}
 	for _, i := range used {
 		want[i] = true
@@ -515,7 +515,7 @@ func compactMaps(code []ebpf.Instruction, defs []testelf.MapDef, used []int) ([]
 	var specs []verifier.MapSpec
 	for n, i := range orig {
 		renum[i] = n
-		specs = append(specs, mapSpec(defs[i]))
+		specs = append(specs, mapSpec(defs[i], spec))
 	}
 	insns := slices.Clone(code)
 	for i, ins := range insns {
@@ -531,12 +531,13 @@ func compactMaps(code []ebpf.Instruction, defs []testelf.MapDef, used []int) ([]
 	return insns, specs
 }
 
-func mapSpec(d testelf.MapDef) verifier.MapSpec {
+func mapSpec(d testelf.MapDef, spec *btf.Spec) verifier.MapSpec {
 	s := verifier.MapSpec{
 		Name: d.Name, Type: maps.Type(d.Type), KeySize: d.KeySize,
 		ValueSize: d.ValueSize, MaxEntries: d.MaxEntries, Flags: d.Flags,
 		Frozen: d.ReadOnly, Value: d.Init,
 	}
+	s.SpinLockOff, s.HasSpinLock = spinLock(spec, d.Value)
 	// libbpf fills in what the definition leaves out.
 	if d.Type == 4 { // BPF_MAP_TYPE_PERF_EVENT_ARRAY
 		s.KeySize, s.ValueSize = 4, 4
@@ -545,10 +546,46 @@ func mapSpec(d testelf.MapDef) verifier.MapSpec {
 		}
 	}
 	if d.Inner != nil {
-		in := mapSpec(*d.Inner)
+		in := mapSpec(*d.Inner, spec)
 		s.Inner = &in
 	}
 	return s
+}
+
+// spinLock finds the struct bpf_spin_lock in the value type id of spec, in
+// a member or a member of a nested struct, and returns its byte offset.
+func spinLock(spec *btf.Spec, id uint32) (uint32, bool) {
+	t := resolveType(spec, id)
+	if t == nil || t.Kind != btf.KindStruct {
+		return 0, false
+	}
+	for _, m := range t.Members {
+		mt := resolveType(spec, m.Type)
+		if mt == nil || mt.Kind != btf.KindStruct {
+			continue
+		}
+		if mt.Name == "bpf_spin_lock" {
+			return m.Offset / 8, true
+		}
+		if off, ok := spinLock(spec, mt.ID); ok {
+			return m.Offset/8 + off, true
+		}
+	}
+	return 0, false
+}
+
+// resolveType returns type id of spec past its typedefs and qualifiers.
+func resolveType(spec *btf.Spec, id uint32) *btf.Type {
+	for spec != nil && id != 0 && int(id) < len(spec.Types) {
+		t := &spec.Types[id]
+		switch t.Kind {
+		case btf.KindTypedef, btf.KindVolatile, btf.KindConst, btf.KindRestrict, btf.KindTypeTag:
+			id = t.Ref
+			continue
+		}
+		return t
+	}
+	return nil
 }
 
 // outcome is what one guarded Verify call did.

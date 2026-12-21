@@ -437,7 +437,7 @@ func identical(a, b *verifierState, anyFrame bool) bool {
 			return false
 		}
 	}
-	return true
+	return a.Lock.Map == b.Lock.Map && sameID(a.Lock.ID, b.Lock.ID, ids, back)
 }
 
 // sameFrame reports whether two frames run the same call of the same
@@ -459,7 +459,11 @@ func (w *walker) fingerprint(s *verifierState) (full, regs uint64) {
 	h.SetSeed(fingerprintSeed)
 	hr.SetSeed(fingerprintSeed)
 	buf := w.scratch[:0]
-	buf = binary.LittleEndian.AppendUint64(buf, uint64(len(s.Frames))<<32|uint64(s.Cur)<<16|uint64(len(s.Refs)))
+	var locked uint64
+	if s.Lock.Map != nil {
+		locked = 1 << 63
+	}
+	buf = binary.LittleEndian.AppendUint64(buf, locked|uint64(len(s.Frames))<<32|uint64(s.Cur)<<16|uint64(len(s.Refs)))
 	for _, f := range s.Frames {
 		buf = binary.LittleEndian.AppendUint64(buf, uint64(f.CallSite+1)<<32|uint64(f.Subprog)<<16|uint64(f.Frame))
 		buf = binary.LittleEndian.AppendUint64(buf, uint64(f.CallbackDepth))

@@ -110,6 +110,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `ebpf/verifier`: judges open-coded numeric iterators and the `bpf_strnstr`,
   `bpf_strncasestr` and `bpf_copy_from_user_str` kfuncs; `Program.Externs`
   names the kfuncs a program calls, and `ebpf.New` passes them on.
+- `ebpf/verifier`: judges `sk_storage_get`, `sk_storage_delete`,
+  `get_netns_cookie`, `check_mtu`, `set_retval`, `get_retval`, `csum_update`,
+  `skb_load_bytes_relative` and `xdp_store_bytes`.
 - `ebpf/verifier`: judges programs that call `bpf_loop`, checking every
   callback iteration as Linux 6.6 and later do.
 - `ebpf/verifier`: judges `bpf_get_local_storage`, `bpf_spin_lock` and

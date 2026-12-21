@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strings"
 	"syscall"
 	"testing"
 	"unsafe"
@@ -39,6 +40,11 @@ type ctxProgType struct {
 	// ctx.NewTracingFunc. btfID is the resolved ID.
 	fn    string
 	btfID uint32
+
+	// narrower marks a layout that refuses some accesses the kernel takes,
+	// on purpose: the cell logs those and fails only where the layout
+	// accepts what the kernel refuses.
+	narrower bool
 }
 
 var ctxProgTypes = []ctxProgType{
@@ -80,6 +86,15 @@ var ctxProgTypes = []ctxProgType{
 		fn: "file_open", since: bpf.KernelVersion{Major: 5, Minor: 7}},
 	{name: "lsm_ptr_int_ulong_args", typ: progs.TypeLSM, attach: progs.AttachLSMMAC, loadAttach: attachLSMMac,
 		fn: "file_fcntl", since: bpf.KernelVersion{Major: 5, Minor: 7}},
+
+	// The socket program types. Their layouts are narrower than the
+	// kernel: they leave out stores and most narrow loads.
+	{name: "sock_ops", typ: progs.TypeSockOps, narrower: true},
+	{name: "sk_skb", typ: progs.TypeSKSKB, narrower: true},
+	{name: "sk_msg", typ: progs.TypeSKMsg, narrower: true},
+	{name: "sk_reuseport", typ: progs.TypeSKReuseport, narrower: true},
+	{name: "sk_lookup", typ: progs.TypeSKLookup, attach: progs.AttachSKLookup, loadAttach: uint32(progs.AttachSKLookup),
+		since: bpf.KernelVersion{Major: 5, Minor: 9}, narrower: true},
 }
 
 // ctxLayoutFor returns the layout the cell checks, and for a trampoline cell
@@ -232,6 +247,10 @@ func TestOracleCtxAccess(t *testing.T) {
 			}
 			sort.Strings(keys)
 			for _, key := range keys {
+				if pt.narrower && strings.HasSuffix(key, "kernel accepts, layout refuses") {
+					t.Logf("kernel %v: %s at offsets %v", k, key, diffs[key])
+					continue
+				}
 				t.Errorf("kernel %v: %s at offsets %v", k, key, diffs[key])
 			}
 		})

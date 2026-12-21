@@ -8,7 +8,7 @@ import (
 )
 
 // schemaReleases are the releases that have a schema file.
-var schemaReleases = []Release{"v1.8.0", "v1.7.1"}
+var schemaReleases = []Release{"v1.8.0", "v1.7.1", "v1.7.0"}
 
 func TestSchemaGolden(t *testing.T) {
 	for _, rel := range schemaReleases {

@@ -20,14 +20,16 @@ type relMask uint8
 const (
 	relV180 relMask = 1 << iota
 	relV171
+	relV170
 
-	relAll = relV180 | relV171
+	relAll = relV180 | relV171 | relV170
 )
 
 // releaseMasks maps each supported release to its bit.
 var releaseMasks = map[Release]relMask{
 	"v1.8.0": relV180,
 	"v1.7.1": relV171,
+	"v1.7.0": relV170,
 }
 
 // releaseOf returns the release bit of r, or 0.
@@ -133,7 +135,8 @@ var (
 
 	schemaArg = newSchema("argument",
 		f("index"), f("type"), f("resolve"), f("sizeArgIndex"), f("returnCopy"),
-		f("maxData"), f("label"), f("source"), f("btfType"), f("btfTypeModule"),
+		f("maxData"), f("label"), f("source"), f("btfType"),
+		since(relV180|relV171, "btfTypeModule"),
 		since(relV180, "sizeFromArgIndex"),
 	)
 
@@ -399,4 +402,5 @@ type releaseLimits struct {
 var limitsByRelease = map[Release]releaseLimits{
 	"v1.8.0": {pidValuesFatal: true, tracepointNamePattern: true, emptyPostfixFatal: true, argValueBits: 64},
 	"v1.7.1": {argValueBits: 32},
+	"v1.7.0": {argValueBits: 32},
 }

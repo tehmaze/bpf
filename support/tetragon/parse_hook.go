@@ -466,7 +466,8 @@ func (p *parser) tags(n *yaml.Node, path string) []string {
 }
 
 // returnArgAction reads returnArgAction: TrackSock or UntrackSock
-// (sensors/tracing/generickprobe.go).
+// (sensors/tracing/generickprobe.go). Tetragon v1.7.0 also takes Post, which
+// v1.7.1 removed.
 func (p *parser) returnArgAction(n *yaml.Node, path string) string {
 	s, ok := p.str(n, path)
 	if !ok {
@@ -478,6 +479,12 @@ func (p *parser) returnArgAction(n *yaml.Node, path string) string {
 		return string(ActionTrackSock)
 	case "untracksock":
 		return string(ActionUntrackSock)
+	case "post":
+		if p.rel == relV170 {
+			p.warnf(CodeAction, p.resolve(n), path, "returnArgAction: Post is removed in Tetragon v1.7.1 and later; omit it or use TrackSock or UntrackSock")
+
+			return string(ActionPost)
+		}
 	}
 
 	if def, ok := actionByLower[strings.ToLower(s)]; ok && def.in&p.rel != 0 {

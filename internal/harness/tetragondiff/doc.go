@@ -44,6 +44,8 @@
 //
 // # Known gaps
 //
+// Linux 4.19 is not compared: the test skips there.
+//
 // Kernels before 6.1 take the v511 object (5.11 and later) or the v53 object
 // (5.3 to 5.10). Both sides run the instructions that libbpf's rules leave for
 // the kernel: before 5.5 the probe read helpers become bpf_probe_read and

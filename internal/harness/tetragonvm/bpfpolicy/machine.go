@@ -25,6 +25,15 @@ const returnProgram = "generic_retkprobe_event"
 // tail call array.
 const tracepointProgram = "generic_tracepoint_event"
 
+// lsmProgram is the program the sensor attaches to the LSM hook of the generic
+// LSM core object; the others are reached through its tail call array.
+const lsmProgram = "generic_lsm_event"
+
+// lsmOutput is the program of the output object of the generic LSM sensor. It
+// is not in the tail call array: the sensor attaches it to the same hook,
+// after the core program, and it sends the event the core program prepared.
+const lsmOutput = "generic_lsm_output"
+
 // The programs that carry out an Override action: the sensor attaches the
 // kprobe one to system calls, which the kernel lets a kprobe override, and
 // the fmod_ret one to the other functions.
@@ -54,8 +63,22 @@ type Machine struct {
 	byName map[string]int
 	entry  *ebpf.VM
 
-	// progType is the program type of the object: kprobe, or tracepoint.
+	// progType is the program type of the object: kprobe, tracepoint or
+	// LSM.
 	progType progs.Type
+
+	// lsmHook is the name of the LSM hook of an LSM machine, such as
+	// "file_open", empty for the others.
+	lsmHook string
+
+	// output is the machine of the output object of an LSM machine, which has
+	// its own constants but shares the maps, and outputVM its program.
+	output   *Machine
+	outputVM *ebpf.VM
+
+	// target is the BTF of the kernel the machine models, which has the
+	// prototypes of the LSM hooks.
+	target *btf.Spec
 
 	// format is the record layout of the tracepoint of a tracepoint
 	// machine, nil for the others.
@@ -138,18 +161,106 @@ func NewTracepointMachine(path string, target *btf.Spec, format *ctx.Format) (*M
 	return m, nil
 }
 
-func newMachine(path string, target *btf.Spec, hooks int, entry string, shared map[string]maps.Map) (*Machine, error) {
+// NewLSMMachine loads the generic LSM objects, the core one at corePath and
+// the output one at outputPath, against the BTF of the target kernel, for the
+// LSM hook called hook, such as "file_open", and makes their maps. The sensor
+// loads one pair of objects for each hook of a policy, so the machine has room
+// for the configuration of one hook. The two objects share their maps, as the
+// sensor makes them; the output program runs after the core program, on the
+// same hook, as it does in the kernel.
+func NewLSMMachine(corePath, outputPath string, target *btf.Spec, hook string) (*Machine, error) {
+	m, err := newMachine(corePath, target, 1, lsmProgram, nil)
+	if err != nil {
+		return nil, err
+	}
+	m.lsmHook, m.target = hook, target
+	if err := m.loadOutput(outputPath, target); err != nil {
+		return nil, err
+	}
+	return m, nil
+}
+
+// loadOutput loads the output object of an LSM machine over the maps of the
+// core object.
+func (m *Machine) loadOutput(path string, target *btf.Spec) error {
+	// The maps both objects have are shared, but for the global data, which
+	// each object has of its own.
+	probe, err := loadObject(path, target, nil)
+	if err != nil {
+		return err
+	}
+	all := m.Collection.MapsByName(m.maps)
+	shared := map[string]maps.Map{}
+	for _, s := range probe.Maps {
+		if x, ok := all[s.Name]; ok && !s.Internal {
+			shared[s.Name] = x
+		}
+	}
+	c, err := loadObject(path, target, shared)
+	if err != nil {
+		return err
+	}
+	tune(c, 1)
+	ksyms, err := c.KernelKsyms(m.Kernel)
+	if err != nil {
+		return err
+	}
+	ms, err := c.NewMaps(m.optionsOf(c, ksyms, nil, progs.TypeLSM)...)
+	if err != nil {
+		return fmt.Errorf("output maps: %w", err)
+	}
+	out := &Machine{Collection: c, byName: map[string]int{}, maps: ms}
+	for i, s := range c.Maps {
+		out.byName[s.Name] = i
+	}
+	m.output = out
+	m.outputVM, err = out.program(lsmOutput, m.optionsOf(c, ksyms, ms, progs.TypeLSM), map[string]*ebpf.VM{})
+	return err
+}
+
+// loadObject loads the object at path with stand-ins for the functions the
+// sensor links in.
+func loadObject(path string, target *btf.Spec, shared map[string]maps.Map) (*object.Collection, error) {
 	stubs := map[string][]ebpf.Instruction{}
 	for i := range 8 {
 		stubs[fmt.Sprintf("cel_expr_%d", i)] = []ebpf.Instruction{ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit()}
 	}
-	c, err := object.LoadFile(path, object.WithTargetBTF(target), object.WithFuncs(stubs), object.WithCPUs(modelCPUs), object.WithSharedMaps(shared))
+	return object.LoadFile(path, object.WithTargetBTF(target), object.WithFuncs(stubs), object.WithCPUs(modelCPUs), object.WithSharedMaps(shared))
+}
+
+// tune sizes the maps of an object as the sensor does when it loads it, with
+// room for the configuration of hooks hooks.
+func tune(c *object.Collection, hooks int) {
+	for _, s := range c.Maps {
+		switch s.Name {
+		case "execve_map":
+			// The sensor sizes the execve map when it loads the object; a
+			// run needs the entries of the process and of its ancestors.
+			s.MaxEntries = 16
+		case "config_map", "filter_map":
+			// So does it size the maps that hold an entry per hook.
+			s.MaxEntries = uint32(max(hooks, 1)) //nolint:gosec // a small count.
+		}
+		// The kernel (5.10 and later) lets the inner maps of a map of maps
+		// differ in size when the template says so, which the sensor relies
+		// on: the filter maps have a size of their own for each filter.
+		if s.Inner != nil {
+			s.Inner.Flags |= maps.FlagInnerMap
+		}
+	}
+}
+
+func newMachine(path string, target *btf.Spec, hooks int, entry string, shared map[string]maps.Map) (*Machine, error) {
+	c, err := loadObject(path, target, shared)
 	if err != nil {
 		return nil, err
 	}
 	m := &Machine{Collection: c, Kernel: ctx.NewKernel(target), byName: map[string]int{}, cpus: modelCPUs, names: nameBase, progType: progs.TypeKprobe}
-	if entry == tracepointProgram {
+	switch entry {
+	case tracepointProgram:
 		m.progType = progs.TypeTracepoint
+	case lsmProgram:
+		m.progType = progs.TypeLSM
 	}
 	for i, s := range c.Maps {
 		m.byName[s.Name] = i
@@ -161,21 +272,7 @@ func newMachine(path string, target *btf.Spec, hooks int, entry string, shared m
 	}
 	m.ksyms = ksyms
 
-	// The sensor sizes the execve map when it loads the object; a run needs
-	// the entries of the process and of its ancestors.
-	c.Maps[m.byName["execve_map"]].MaxEntries = 16
-	// So does it size the maps that hold an entry per hook.
-	for _, name := range []string{"config_map", "filter_map"} {
-		c.Maps[m.byName[name]].MaxEntries = uint32(max(hooks, 1)) //nolint:gosec // a small count.
-	}
-	// The kernel (5.10 and later) lets the inner maps of a map of maps differ
-	// in size when the template says so, which the sensor relies on: the
-	// filter maps have a size of their own for each filter.
-	for _, s := range c.Maps {
-		if s.Inner != nil {
-			s.Inner.Flags |= maps.FlagInnerMap
-		}
-	}
+	tune(c, hooks)
 	ms, mapsErr := c.NewMaps(m.options(m.progType)...)
 	for i, x := range ms {
 		if x == nil {
@@ -205,8 +302,13 @@ func newMachine(path string, target *btf.Spec, hooks int, entry string, shared m
 }
 
 func (m *Machine) options(t progs.Type) []ebpf.Option {
+	return m.optionsOf(m.Collection, m.ksyms, m.maps, t)
+}
+
+// optionsOf is the options of the programs of the object c, whose maps are ms.
+func (m *Machine) optionsOf(c *object.Collection, ksyms ebpf.Option, ms []maps.Map, t progs.Type) []ebpf.Option {
 	var ex []ebpf.Extern
-	for _, x := range m.Collection.Externs {
+	for _, x := range c.Externs {
 		ex = append(ex, x.Extern)
 	}
 	// An instruction that a CO-RE relocation poisoned calls this helper.
@@ -221,12 +323,12 @@ func (m *Machine) options(t progs.Type) []ebpf.Option {
 		ebpf.WithHelpers(helpers),
 		ebpf.WithExterns(ex),
 		ebpf.WithKfuncs(ebpf.DefaultKfuncs()),
-		m.ksyms,
+		ksyms,
 		ebpf.WithProgramType(t),
 		ebpf.WithInstructionLimit(50_000_000),
 	}
-	if m.maps != nil {
-		opts = append(opts, ebpf.WithMaps(m.maps...))
+	if ms != nil {
+		opts = append(opts, ebpf.WithMaps(ms...))
 	}
 	return opts
 }

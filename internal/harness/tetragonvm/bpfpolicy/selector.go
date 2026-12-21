@@ -298,7 +298,7 @@ const (
 // Encode makes the state the sensor builds for a kprobe hook: the selector
 // buffer and the maps it refers to, and the arguments.
 func Encode(h *tetragon.Hook) (*Hook, error) {
-	if h.Kind != tetragon.HookKprobe {
+	if h.Kind != tetragon.HookKprobe && h.Kind != tetragon.HookLSM {
 		return nil, unsupported("hook kind %s (see EncodeTracepoint)", h.Kind)
 	}
 	if h.ReturnArgAction != "" {

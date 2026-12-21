@@ -275,6 +275,12 @@ func (m *Machine) rodata() error {
 	if err := m.patch(".rodata", "FEATURE_MASK", uint64(m.features), 4); err != nil {
 		return err
 	}
+	if m.output != nil {
+		m.output.features = m.features
+		if err := m.output.rodata(); err != nil {
+			return err
+		}
+	}
 	// The unrolled loops stand in for the iterator kfuncs, and events go to
 	// the ring buffer; the options that add environment variables, parent
 	// binaries and debug output stay off.

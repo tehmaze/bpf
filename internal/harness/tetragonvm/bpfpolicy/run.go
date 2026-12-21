@@ -7,6 +7,7 @@ import (
 	"github.com/tehmaze/bpf/ebpf/btf"
 	"github.com/tehmaze/bpf/ebpf/ctx"
 	"github.com/tehmaze/bpf/ebpf/maps"
+	"github.com/tehmaze/bpf/ebpf/progs"
 )
 
 // Outcome is what the programs did for one call.
@@ -166,7 +167,16 @@ func (m *Machine) enter(c Call, cookie uint64, result *uint64) (*Outcome, error)
 	}
 	regs := ctx.NewRegs(ctx.ArchX86_64)
 	var progCtx ctx.Context = regs
-	if m.format != nil {
+	if m.lsmHook != "" {
+		// An LSM program gets the arguments of the hook in the slots of a
+		// trampoline, and the return value of the program before it, 0 for
+		// the first.
+		tc, err := ctx.NewTracingFunc(m.target, progs.AttachLSMMAC, m.lsmHook, vals...)
+		if err != nil {
+			return nil, err
+		}
+		progCtx = tc
+	} else if m.format != nil {
 		// A tracepoint program gets the record of the event, not the
 		// registers.
 		rec := ctx.NewTracepoint(m.format)
@@ -225,6 +235,14 @@ func (m *Machine) enter(c Call, cookie uint64, result *uint64) (*Outcome, error)
 	}
 	if out.Return, err = m.entry.RunContext(progCtx, env); err != nil {
 		return out, fmt.Errorf("entry program: %w", err)
+	}
+	if m.outputVM != nil && int32(out.Return) == 0 { //nolint:gosec // the 32-bit answer of the hook.
+		// The kernel runs the programs of an LSM hook in turn and stops at
+		// the first that refuses; the output program follows the core
+		// program, which has left the event for it.
+		if out.Return, err = m.outputVM.RunContext(progCtx, env); err != nil {
+			return out, fmt.Errorf("output program: %w", err)
+		}
 	}
 	if m.overKprobe != nil {
 		if err := m.override(c, regs, env, out); err != nil {
@@ -480,8 +498,8 @@ func (m *Machine) execve(p Process) error {
 	return nil
 }
 
-// decode reads the fields of a generic kprobe event that the comparison
-// uses.
+// decode reads the fields of a generic kprobe event that the comparison uses.
+// The tracepoint and LSM objects send the same struct.
 func (m *Machine) decode(out *Outcome, rec []byte) error {
 	spec := m.Collection.BTF
 	t := firstStruct(spec, "msg_generic_kprobe")

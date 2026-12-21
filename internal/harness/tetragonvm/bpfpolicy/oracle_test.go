@@ -64,6 +64,10 @@ var oracleCases = []struct {
 	// generic tracepoint object.
 	tracepoint bool
 
+	// lsm says that the hook is an LSM hook, which runs in the generic LSM
+	// objects.
+	lsm bool
+
 	// refused says that the agent refuses to load the policy: the case has
 	// no calls, and the parser must refuse it too.
 	refused bool
@@ -74,6 +78,9 @@ var oracleCases = []struct {
 	{name: "hardlink-observe"},
 	{name: "list-syscalls-tracepoint", refused: true},
 	{name: "list-syscalls-tracepoint-adapted", tracepoint: true},
+	{name: "lsm-observe", lsm: true},
+	{name: "lsm-override", lsm: true},
+	{name: "lsm-sigkill", lsm: true},
 	{name: "matchargs-file"},
 	{name: "matchargs-int"},
 	{name: "matchargs-string"},
@@ -165,6 +172,8 @@ func TestBPFOracle(t *testing.T) {
 				oracle = oracleReplay
 			case c.tracepoint:
 				oracle = oracleTracepoint
+			case c.lsm:
+				oracle = oracleLSM
 			}
 			n, p := oracle(t, dir)
 			covered++

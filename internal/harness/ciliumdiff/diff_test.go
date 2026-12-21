@@ -181,6 +181,33 @@ func TestCompareRelativeClock(t *testing.T) {
 	}
 }
 
+func TestCompareRelativeClockUnchanged(t *testing.T) {
+	ty, enc := diffFixture(t)
+	one := func(id uint32) Dump {
+		return dumpOf(false, Entry{Key: key(1), Values: [][]byte{enc(Set("id", id))}})
+	}
+	rel := Masks{Values: []Mask{{Map: "m", Path: "id", Reason: "clock seconds", Relative: true}}}
+	// The entry was written in an earlier step, at kernel 5 and interpreter
+	// 1000; now the clocks are 6 and 1000, which is a different distance.
+	run := func(kid, iid uint32) (*Result, *Result) {
+		k := result(one(kid), one(kid))
+		k.Now = [2]uint64{6, 6}
+		v := result(one(iid), one(iid))
+		v.Now = [2]uint64{1000, 1000}
+		return k, v
+	}
+	k, v := run(65, 1060)
+	if r := Compare(k, v, ty, rel); !r.Equal() {
+		t.Errorf("fields that neither side changed disagree:\n%s", r)
+	}
+	// Changed in this step, the field is judged against the clocks.
+	k, v = run(65, 1060)
+	k.After = one(70)
+	if r := Compare(k, v, ty, rel); r.Equal() {
+		t.Errorf("a field that changed in this step agrees at a different distance")
+	}
+}
+
 func TestCompareDataSectionVariables(t *testing.T) {
 	ty, enc := diffFixture(t)
 	outer := ty.Maps["m"].Value

@@ -243,7 +243,7 @@ func Compare(kernel, interp *Result, ty Types, masks Masks) *Report {
 		if line := summary(name, kernel.Before[name], km, interp.Before[name], im); line != "" {
 			r.Changes = append(r.Changes, line)
 		}
-		if d := diffMap(name, kernel.Before[name], km, im, mt, ty.Fields, masks, used, clocks); d != "" {
+		if d := diffMap(name, kernel.Before[name], interp.Before[name], km, im, mt, ty.Fields, masks, used, clocks); d != "" {
 			r.Diffs = append(r.Diffs, d)
 		}
 	}
@@ -359,11 +359,14 @@ func equalValues(a, b Entry) bool {
 }
 
 // diffMap compares two dumps of one map and describes the differences.
-func diffMap(name string, kb, k, v *MapDump, mt MapTypes, f *Fields, masks Masks, used map[int]bool, c clocks) string {
+func diffMap(name string, kb, ib, k, v *MapDump, mt MapTypes, f *Fields, masks Masks, used map[int]bool, c clocks) string {
 	ke, ve := entryMap(k), entryMap(v)
-	var be map[string]Entry
+	var be, ibe map[string]Entry
 	if kb != nil {
 		be = entryMap(kb)
+	}
+	if ib != nil {
+		ibe = entryMap(ib)
 	}
 	keys := map[string]bool{}
 	for key := range ke {
@@ -383,7 +386,7 @@ func diffMap(name string, kb, k, v *MapDump, mt MapTypes, f *Fields, masks Masks
 		case !vok:
 			blocks = append(blocks, fmt.Sprintf("  key %s: only in the kernel%s", label, describeValue(f, mt, kEnt)))
 		default:
-			if lines := diffValue(name, f, mt, kEnt, vEnt, be[key], k.PerCPU || v.PerCPU, masks, used, c); len(lines) > 0 {
+			if lines := diffValue(name, f, mt, kEnt, vEnt, be[key], ibe[key], k.PerCPU || v.PerCPU, masks, used, c); len(lines) > 0 {
 				blocks = append(blocks, fmt.Sprintf("  key %s differs:\n    %s", label, strings.Join(lines, "\n    ")))
 			}
 		}
@@ -498,7 +501,7 @@ func sameRelative(kv, iv uint64, c clocks) bool {
 // For a per-CPU map the interpreter has one CPU: the kernel's CPU 0 is compared
 // with it, and every other CPU of the kernel must hold what it held before the
 // run (before; all zero if the key was not there).
-func diffValue(name string, f *Fields, mt MapTypes, k, v, before Entry, perCPU bool, masks Masks, used map[int]bool, c clocks) []string {
+func diffValue(name string, f *Fields, mt MapTypes, k, v, before, ibefore Entry, perCPU bool, masks Masks, used map[int]bool, c clocks) []string {
 	var other []string
 	if perCPU {
 		other = otherCPUs(k, before)
@@ -523,6 +526,9 @@ func diffValue(name string, f *Fields, mt MapTypes, k, v, before Entry, perCPU b
 	if kerr != nil || verr != nil || len(kl) != len(vl) {
 		return []string{fmt.Sprintf("cannot decode: kernel %v, interpreter %v", kerr, verr)}
 	}
+	// A relative field that neither side changed in this run was judged in
+	// the run that wrote it: it is not judged again against this run's clocks.
+	kb0, ib0 := beforeLeaves(f, mt, before), beforeLeaves(f, mt, ibefore)
 	var lines []string
 	for i := range kl {
 		a, b := kl[i], vl[i]
@@ -534,7 +540,7 @@ func diffValue(name string, f *Fields, mt MapTypes, k, v, before Entry, perCPU b
 				used[mi] = true
 				continue
 			}
-			if a.Bytes == nil && sameRelative(a.Value, b.Value, c) {
+			if a.Bytes == nil && (sameRelative(a.Value, b.Value, c) || unchanged(kb0, ib0, i, a, b)) {
 				used[mi] = true
 				continue
 			}
@@ -600,4 +606,23 @@ func otherCPUs(after, before Entry) []string {
 		}
 	}
 	return out
+}
+
+// beforeLeaves decodes the value an entry had before the run, or nil.
+func beforeLeaves(f *Fields, mt MapTypes, e Entry) []Leaf {
+	if len(e.Values) == 0 {
+		return nil
+	}
+	l, err := mt.leaves(f, e.Values[0])
+	if err != nil {
+		return nil
+	}
+	return l
+}
+
+// unchanged says whether field i has, on each side, the value it had before
+// the run.
+func unchanged(kb, ib []Leaf, i int, a, b Leaf) bool {
+	return i < len(kb) && i < len(ib) && kb[i].Path == a.Path && ib[i].Path == b.Path &&
+		kb[i].Value == a.Value && ib[i].Value == b.Value
 }

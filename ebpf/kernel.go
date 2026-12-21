@@ -70,6 +70,13 @@ func WithStrictFeatures() Option {
 // programs of type t is rejected, though the kernel has it. Sets with no data
 // per type, such as those of [kernel.Mainline], answer from the global
 // helper IDs. Without the option only the global answer is used.
+//
+// The type also decides what a load through a kernel pointer does when no
+// memory is mapped there. For the types whose BTF pointer loads the kernel
+// rewrites into probe loads (tracing, LSM and struct_ops programs), such a
+// load reads 0 instead of failing the run, with or without [ctx.Env.Kernel]:
+// NULL, near-NULL and out-of-object addresses included. Stores and the other
+// types still fail with [bpf.ErrOutOfBounds].
 func WithProgramType(t progs.Type) Option {
 	return func(c *config) { c.progType, c.hasProgType = t, true }
 }

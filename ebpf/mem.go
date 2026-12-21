@@ -307,6 +307,8 @@ func (m *machine) ctxLoad(addr, n uint64, signed bool) (uint64, error) {
 // is not in one of the VM's regions, in a run whose Env has kernel memory. Like
 // the kernel's PROBE_MEM loads of BTF pointers it never fails: an address that
 // the modelled kernel memory does not map yields 0.
+// Programs of the types in [probesBTFLoads] get the same 0 for the addresses
+// that this function never sees, see the load instruction of the interpreter.
 func (m *machine) kernelLoad(addr, n uint64, signed bool) uint64 {
 	var buf [8]byte
 	if m.env.Kernel.Read(buf[:n], addr) != nil {

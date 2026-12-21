@@ -144,6 +144,26 @@ type VM struct {
 	// unverified is why the verifier of WithVerifier did not judge the
 	// program, or nil.
 	unverified error
+
+	// probeMem is set for the program types whose loads through BTF
+	// pointers the kernel rewrites into probe loads: see probesBTFLoads.
+	probeMem bool
+}
+
+// probesBTFLoads reports whether the kernel rewrites a load through a
+// PTR_TO_BTF_ID register of a program of type t into a probe load
+// (BPF_PROBE_MEM). Such a load never faults: when the address is not
+// readable, which includes NULL, a near-NULL address and one past the
+// object, the load reads 0 and the program goes on. The types are tracing
+// (fentry, fexit, fmod_ret, iter and tp_btf, which is a raw tracepoint
+// attach type of the tracing program type), LSM and struct_ops. A raw
+// tracepoint program without BTF has scalar arguments and no such loads.
+func probesBTFLoads(t progs.Type) bool {
+	switch t {
+	case progs.TypeTracing, progs.TypeLSM, progs.TypeStructOps:
+		return true
+	}
+	return false
 }
 
 // New compiles a program into a VM.
@@ -167,6 +187,7 @@ func New(insns []Instruction, opts ...Option) (*VM, error) {
 	}
 	vm := &VM{ops: ops, limit: cfg.limit, maps: cfg.maps, fns: fns, helpers: cfg.helpers.snapshot(), netOff: -1, timers: cfg.timers, unverified: unverified}
 	vm.kver, _ = cfg.features.Mainline()
+	vm.probeMem = cfg.hasProgType && probesBTFLoads(cfg.progType)
 	if cfg.hasNet {
 		vm.netOff = cfg.netOff
 	}

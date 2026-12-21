@@ -385,6 +385,19 @@ func (m *machine) loop(pc, base int) (uint64, error) {
 					pc++
 					continue
 				}
+				if m.vm.probeMem {
+					// A load through a BTF pointer that no region maps:
+					// the kernel's probe load faults quietly and yields 0
+					// (0 is its own sign extension). That covers NULL and
+					// near-NULL pointers (region 0), addresses past the
+					// regions, and a load that starts in a region and
+					// runs past its end: the probe read of such a load
+					// fails as a whole, it does not return the bytes that
+					// are inside.
+					r[o.dst&15] = 0
+					pc++
+					continue
+				}
 				return 0, pcError(pc, bpf.ErrOutOfBounds, "load of %d bytes at %#x", n, addr)
 			}
 			var v uint64

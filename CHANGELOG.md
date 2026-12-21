@@ -71,8 +71,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   storage, and array and hash of maps.
 - `ebpf/maps`: updates leave a value's `struct bpf_spin_lock` alone and accept
   `BPF_F_LOCK`; `LookupElem` gives user space a copy with the lock cleared.
-- `ebpf/ctx`: XDP, skb, kprobe, tracepoint, raw tracepoint, perf event and
-  fentry/fexit contexts, and kernel memory modelled from BTF.
+- `ebpf/ctx`: XDP, skb (also for LWT programs), kprobe, tracepoint, raw
+  tracepoint, perf event and fentry/fexit contexts, and kernel memory modelled
+  from BTF.
 - `ebpf/ctx`: `NewTracingFunc` builds an fentry, fexit, fmod_ret or LSM
   context from the BTF prototype of the attached function, with its return
   value.
@@ -102,7 +103,7 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `ebpf/verifier`: a tracking verifier that judges programs as a chosen
   kernel release would, with its agreement against 13 kernels published.
 - `ebpf/verifier`: judges socket filter, tc, XDP, cgroup, kprobe, tracepoint,
-  raw tracepoint (also writable), perf event and flow dissector programs,
+  raw tracepoint (also writable), perf event, flow dissector and LWT programs,
   checks global functions on their own from their BTF, and refuses helpers
   that the program type may not call. `MapSpec.Frozen` and `MapSpec.Value`
   let it check snprintf and strncmp calls whose strings live in read-only

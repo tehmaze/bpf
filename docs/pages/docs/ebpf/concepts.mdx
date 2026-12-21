@@ -65,7 +65,8 @@ proves that each memory access is safe and that each loop ends.
 `ebpf.Validate` does neither: it accepts loops and passes programs the kernel
 refuses. The `ebpf/verifier` package does that tracking for socket filter, tc,
 XDP, some cgroup, kprobe, tracepoint, raw tracepoint (also writable), perf
-event and flow dissector programs, and `ebpf.WithVerifier(verifier.New())`
+event, flow dissector and LWT programs, and
+`ebpf.WithVerifier(verifier.New())`
 makes `ebpf.New` run it. For the other program types, only loading the
 program into a real kernel answers whether the kernel accepts it.
 

@@ -91,11 +91,12 @@ cover-check: coverage.out
 coverage.out:
 	$(MAKE) cover
 
-# The JSON Schema of the policy language is checked with a third-party
+# The JSON Schemas of the policy language and of Tetragon policies are checked with a third-party
 # validator that lives in a module of its own, so the library has no such
 # dependency.
 schema-test:
 	cd seccomp/policy/schematest && go test $(TESTFLAGS) -shuffle=on ./...
+	cd support/tetragon/schematest && go test $(TESTFLAGS) -shuffle=on ./...
 
 # The real-command tests of the built-in groups and baselines: containers and
 # systemd containers with ordinary seccomp profiles (see

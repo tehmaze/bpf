@@ -330,9 +330,6 @@ func (old *stackState) covers(cur *stackState, ids map[uint32]uint32) bool {
 		return false
 	}
 	for slot, or := range old.spills {
-		// An object that only cur has is one that old's paths never
-		// used; when it holds a reference, which old does not, the
-		// comparison of the references catches it.
 		if oi, ci := old.obj(slot), cur.obj(slot); oi.Ref != 0 &&
 			(oi.Drained != ci.Drained || !idCovers(oi.Ref, ci.Ref, ids)) ||
 			oi.Dyn != 0 && (oi.Dyn != ci.Dyn || oi.First != ci.First || !idCovers(oi.DID, ci.DID, ids)) {
@@ -346,6 +343,11 @@ func (old *stackState) covers(cur *stackState, ids map[uint32]uint32) bool {
 		}
 		base := slot * slotSize
 		for i := base; i < base+slotSize; i++ {
+			if k := cur.kinds[i]; (k == byteIter || k == byteDynptr) && old.kinds[i] != k {
+				// A path from old may read these bytes as data, which
+				// a program may not do with an iterator or a dynptr.
+				return false
+			}
 			switch old.kinds[i] {
 			case byteInvalid:
 			case byteMisc:

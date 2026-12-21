@@ -251,6 +251,9 @@ func (m *Machine) loadOutput(path string, target *btf.Spec) error {
 	if err != nil {
 		return err
 	}
+	if err := m.rewriteObject(c); err != nil {
+		return err
+	}
 	tune(c, 1)
 	ksyms, err := c.KernelKsyms(m.Kernel)
 	if err != nil {
@@ -309,6 +312,9 @@ func newMachine(path string, target *btf.Spec, hooks int, entry string, shared m
 	m := &Machine{Collection: c, Kernel: ctx.NewKernel(target), byName: map[string]int{}, cpus: modelCPUs, names: nameBase, progType: progs.TypeKprobe}
 	for _, opt := range opts {
 		opt(m)
+	}
+	if err := m.rewriteObject(c); err != nil {
+		return nil, err
 	}
 	switch entry {
 	case tracepointProgram:
@@ -390,6 +396,27 @@ func (m *Machine) optionsOf(c *object.Collection, ksyms ebpf.Option, ms []maps.M
 	return opts
 }
 
+// rewriteObject applies the machine's instruction rewrite to every loadable
+// program of the collection, on a cloned slice, before the maps are made. The
+// tail-call slots are validated inside NewMaps, so the rewrite has to reach
+// the collection's own programs, not only those [Machine.program] loads.
+func (m *Machine) rewriteObject(c *object.Collection) error {
+	if m.rewrite == nil {
+		return nil
+	}
+	for _, p := range c.Programs {
+		if p.Err != nil {
+			continue
+		}
+		insns, err := m.rewrite(p.Name, slices.Clone(p.Instructions))
+		if err != nil {
+			return fmt.Errorf("program %q: rewrite: %w", p.Name, err)
+		}
+		p.Instructions = insns
+	}
+	return nil
+}
+
 func (m *Machine) program(name string, opts []ebpf.Option, cache map[string]*ebpf.VM) (*ebpf.VM, error) {
 	if vm, ok := cache[name]; ok {
 		return vm, nil
@@ -401,14 +428,7 @@ func (m *Machine) program(name string, opts []ebpf.Option, cache map[string]*ebp
 	if p.Err != nil {
 		return nil, fmt.Errorf("program %q: %w", name, p.Err)
 	}
-	insns := slices.Clone(p.Instructions)
-	if m.rewrite != nil {
-		var rErr error
-		if insns, rErr = m.rewrite(name, insns); rErr != nil {
-			return nil, fmt.Errorf("program %q: rewrite: %w", name, rErr)
-		}
-	}
-	vm, err := ebpf.New(insns, opts...)
+	vm, err := ebpf.New(slices.Clone(p.Instructions), opts...)
 	if err != nil {
 		return nil, fmt.Errorf("program %q: %w", name, err)
 	}

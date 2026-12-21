@@ -3,69 +3,176 @@ package ciliumdiff
 import (
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/btf"
 	"github.com/tehmaze/bpf/ebpf/ctx"
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/object"
 	"github.com/tehmaze/bpf/ebpf/progs"
 )
 
-// Interp is an object loaded into the interpreter for one scenario.
+// fixedClock is the time of the interpreter's run, in nanoseconds. The
+// kernel's clock cannot be fixed, so fields derived from it are compared
+// relative to each side's clock (see [Mask]).
+const fixedClock = 1_000_000_000_000
+
+// targetBTF is the BTF that CO-RE relocations of the objects resolve against:
+// the file named by CILIUM_DIFF_BTF, or else the running kernel's.
+var targetBTF = sync.OnceValue(func() *btf.Spec {
+	path := os.Getenv("CILIUM_DIFF_BTF")
+	if path == "" {
+		path = btf.KernelPath
+	}
+	spec, err := btf.LoadFile(path)
+	if err != nil {
+		return nil
+	}
+	return spec
+})
+
+// objectOptions are the options that read an object of Cilium's kind.
+func objectOptions() []object.Option {
+	opts := []object.Option{object.WithSectionPrefixes(), object.WithCPUs(1)}
+	if t := targetBTF(); t != nil {
+		opts = append(opts, object.WithTargetBTF(t))
+	}
+	return opts
+}
+
+// ErrObject marks a step whose object could not be loaded into the
+// interpreter.
+var ErrObject = errors.New("ciliumdiff: object not loaded")
+
+// TraceFunc is told about the lookups, updates and deletes that the
+// programs of the interpreter make on a map: the step, the object, the
+// operation, the map, the key, and whether it found or did the thing. Only
+// hash, LRU hash and LPM maps are traced.
+type TraceFunc func(step, object, op, name string, key []byte, ok bool)
+
+// Interp is one object loaded into the interpreter.
 type Interp struct {
-	// Coll is the object, with the scenario's variables applied.
+	// Coll is the object, with the variables of the plan applied.
 	Coll *object.Collection
 
 	// Maps are the runtime maps by name.
 	Maps map[string]maps.Map
 
-	sc    *Scenario
-	vm    *ebpf.VM
-	slots []maps.Map
-	tails []Tail
-	ty    Types
+	// Skipped lists the tail call programs that could not be loaded into the
+	// interpreter and are missing from their arrays.
+	Skipped []error
+
+	name     string
+	plan     *Plan
+	vms      map[string]*ebpf.VM
+	slots    []maps.Map
+	prandom  int
+	step     *string
+	traceFn  TraceFunc
+	typesVal Types
 }
 
-// fixedClock is the time of the interpreter's run, in nanoseconds: the
-// kernel's cannot be fixed, so every field derived from it is masked.
-const fixedClock = 1_000_000_000_000
+// InterpWorld is a plan loaded into the interpreter: one [Interp] per
+// object, sharing the state that the plan carries between them.
+type InterpWorld struct {
+	// Plan is the plan.
+	Plan *Plan
 
-// objectOptions are the options that read an object of Cilium's kind.
-func objectOptions() []object.Option {
-	return []object.Option{object.WithSectionPrefixes(), object.WithCPUs(1)}
+	// Objects are the loaded objects by name.
+	Objects map[string]*Interp
+
+	// Failed lists the objects that could not be loaded, with the reason;
+	// a step of such an object fails with [ErrObject].
+	Failed map[string]error
+
+	carry map[string]*MapDump
+	step  string
 }
 
-// NewInterp loads the object at path, sets the scenario's variables, creates
-// its maps, fills them, puts the tail call programs in their prog arrays and
-// builds the VM of the entry program.
-func NewInterp(path string, sc *Scenario) (*Interp, error) {
+// NewInterpWorld loads every object of the plan from dir, applies its
+// variables, creates and fills its maps, and puts the tail call programs in
+// their arrays. trace may be nil.
+func NewInterpWorld(dir string, p *Plan, trace TraceFunc) (*InterpWorld, error) {
+	w := &InterpWorld{Plan: p, Objects: map[string]*Interp{}, Failed: map[string]error{}, carry: map[string]*MapDump{}}
+	for i := range p.Objects {
+		o := &p.Objects[i]
+		in, err := newInterp(filepath.Join(dir, o.File), p, o, &w.step, trace)
+		if err != nil {
+			w.Failed[o.Name] = fmt.Errorf("ciliumdiff: object %s: %w", o.Name, err)
+			continue
+		}
+		w.Objects[o.Name] = in
+	}
+	return w, nil
+}
+
+// Types returns the BTF types of the maps of an object.
+func (w *InterpWorld) Types(object string) Types {
+	if in := w.Objects[object]; in != nil {
+		return in.typesVal
+	}
+	return Types{}
+}
+
+// Run runs step i: it brings the shared maps of the step's object up to date
+// with the previous steps, runs the program, and keeps the shared maps for
+// the next step.
+func (w *InterpWorld) Run(i int) (*Result, error) {
+	st := w.Plan.Steps[i]
+	in, ok := w.Objects[st.Object]
+	if err := w.Failed[st.Object]; err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrObject, err)
+	}
+	if !ok {
+		return nil, fmt.Errorf("ciliumdiff: step %q: no object %q", st.Name, st.Object)
+	}
+	w.step = st.Name
+	for _, name := range w.Plan.Carry {
+		if d := w.carry[name]; d != nil && in.Maps[name] != nil {
+			if err := in.replace(name, d); err != nil {
+				return nil, err
+			}
+		}
+	}
+	res, err := in.run(st)
+	if err != nil {
+		return nil, fmt.Errorf("ciliumdiff: step %q: %w", st.Name, err)
+	}
+	for _, name := range w.Plan.Carry {
+		if d := res.After[name]; d != nil {
+			w.carry[name] = d
+		}
+	}
+	return res, nil
+}
+
+func newInterp(path string, p *Plan, o *Object, step *string, trace TraceFunc) (*Interp, error) {
 	coll, err := object.LoadFile(path, objectOptions()...)
 	if err != nil {
 		return nil, err
 	}
 	CapEntries(coll)
-	if err := sc.Config.Apply(coll); err != nil {
+	if err := o.Config.Apply(coll); err != nil {
 		return nil, err
 	}
-	in := &Interp{Coll: coll, sc: sc, Maps: map[string]maps.Map{}, ty: typesOf(coll)}
-	entry := coll.Program(sc.Entry)
-	if entry == nil || entry.Instructions == nil {
-		return nil, fmt.Errorf("ciliumdiff: no runnable program %q: %w", sc.Entry, entryErr(entry))
-	}
+	in := &Interp{Coll: coll, name: o.Name, plan: p, Maps: map[string]maps.Map{}, vms: map[string]*ebpf.VM{},
+		step: step, traceFn: trace, typesVal: typesOf(coll)}
 	ms, err := coll.NewMaps()
 	if err != nil {
-		// Maps the programs do not use may fail; the ones they use are
-		// checked below.
+		// Maps that no program of the plan uses may fail; report the rest.
 		var missing []string
-		for _, i := range allMaps(coll) {
+		for i := range coll.Maps {
 			if ms[i] == nil {
 				missing = append(missing, coll.Maps[i].Name)
 			}
 		}
 		if len(missing) > 0 {
-			return nil, fmt.Errorf("ciliumdiff: maps not created: %s: %w", strings.Join(missing, ", "), err)
+			return nil, fmt.Errorf("maps not created: %s: %w", strings.Join(missing, ", "), err)
 		}
 	}
 	in.slots = ms
@@ -74,58 +181,63 @@ func NewInterp(path string, sc *Scenario) (*Interp, error) {
 			in.Maps[coll.Maps[i].Name] = m
 		}
 	}
-	if sc.Trace != nil {
+	if trace != nil {
 		// The program sees the traced maps; the fills and the dumps use the
 		// maps themselves.
 		in.slots = make([]maps.Map, len(ms))
 		for i, m := range ms {
-			if m != nil && !traceable(coll.Maps[i]) {
+			switch {
+			case m == nil:
+			case !traceable(coll.Maps[i]):
 				in.slots[i] = m
-			} else if m != nil {
-				in.slots[i] = &tracedMap{Map: m, name: coll.Maps[i].Name, fn: sc.Trace}
+			default:
+				in.slots[i] = &tracedMap{Map: m, name: coll.Maps[i].Name, fn: func(op, name string, key []byte, ok bool) {
+					trace(*step, o.Name, op, name, key, ok)
+				}}
 			}
 		}
 	}
-	for _, f := range sc.Fills {
+	for _, f := range p.fills(coll, o) {
 		key, value, err := encodeFill(coll, f)
 		if err != nil {
 			return nil, err
 		}
 		if err := in.Maps[f.Map].Update(key, value, maps.UpdateAny); err != nil {
-			return nil, fmt.Errorf("ciliumdiff: fill %s: %w", f.Map, err)
+			return nil, fmt.Errorf("fill %s: %w", f.Map, err)
 		}
 	}
-	if in.tails, err = Tails(coll); err != nil {
+	tails, err := Tails(coll)
+	if err != nil {
 		return nil, err
 	}
-	opts := in.vmOptions()
-	progs := slices.Clone(in.tails)
-	for _, sl := range sc.Slots {
-		progs = append(progs, Tail{Program: sl.Program, Map: sl.Map, Index: sl.Index})
+	arrays := slices.Clone(tails)
+	for _, sl := range o.Slots {
+		arrays = append(arrays, Tail{Program: sl.Program, Map: sl.Map, Index: sl.Index})
 	}
-	vms := map[string]*ebpf.VM{}
-	for _, t := range progs {
+	for _, t := range arrays {
 		pa, ok := in.Maps[t.Map].(*maps.ProgArray)
 		if !ok {
-			return nil, fmt.Errorf("ciliumdiff: tail %s: map %s is not a program array", t.Program, t.Map)
+			return nil, fmt.Errorf("tail %s: map %s is not a program array", t.Program, t.Map)
 		}
-		vm := vms[t.Program]
-		if vm == nil {
-			p := coll.Program(t.Program)
-			if p == nil || p.Instructions == nil {
-				return nil, fmt.Errorf("ciliumdiff: tail %s: %w", t.Program, entryErr(p))
+		vm, err := in.vm(t.Program)
+		if err != nil {
+			if p := coll.Program(t.Program); p != nil && p.Err != nil {
+				// A program the interpreter cannot load (CO-RE against
+				// a kernel BTF it was not given) is left out of its
+				// array: reaching it is a missed tail call.
+				in.Skipped = append(in.Skipped, err)
+				continue
 			}
-			if vm, err = ebpf.New(p.Instructions, in.options(p, opts)...); err != nil {
-				return nil, fmt.Errorf("ciliumdiff: tail %s: %w", t.Program, err)
-			}
-			vms[t.Program] = vm
+			return nil, err
 		}
 		if err := pa.Set(t.Index, vm); err != nil {
-			return nil, fmt.Errorf("ciliumdiff: tail %s: %w", t.Program, err)
+			return nil, fmt.Errorf("tail %s: %w", t.Program, err)
 		}
 	}
-	if in.vm, err = ebpf.New(entry.Instructions, in.options(entry, opts)...); err != nil {
-		return nil, fmt.Errorf("ciliumdiff: %s: %w", sc.Entry, err)
+	for _, e := range p.entries(o.Name) {
+		if _, err := in.vm(e); err != nil {
+			return nil, err
+		}
 	}
 	return in, nil
 }
@@ -137,54 +249,94 @@ func entryErr(p *object.Program) error {
 	return p.Err
 }
 
-func allMaps(c *object.Collection) []int {
-	out := make([]int, len(c.Maps))
-	for i := range out {
-		out[i] = i
+// vm returns the VM of the named program, making it on first use.
+func (in *Interp) vm(name string) (*ebpf.VM, error) {
+	if vm := in.vms[name]; vm != nil {
+		return vm, nil
 	}
-	return out
-}
-
-// vmOptions are the options of every VM of the run.
-func (in *Interp) vmOptions() []ebpf.Option {
-	hs := ebpf.DefaultHelpers(ebpf.WithClock(func() uint64 { return fixedClock }))
-	return []ebpf.Option{
-		ebpf.WithKernel(in.sc.Kernel),
-		ebpf.WithProgramType(progs.TypeSchedCLS),
-		ebpf.WithHelpers(hs),
+	p := in.Coll.Program(name)
+	if p == nil || p.Instructions == nil {
+		return nil, fmt.Errorf("no runnable program %q: %w", name, entryErr(p))
 	}
-}
-
-// options returns the options that bind a program to the maps and externs of
-// the collection.
-func (in *Interp) options(p *object.Program, opts []ebpf.Option) []ebpf.Option {
 	ex := make([]ebpf.Extern, len(in.Coll.Externs))
 	for i, x := range in.Coll.Externs {
 		ex[i] = x.Extern
 	}
-	return append([]ebpf.Option{ebpf.WithMaps(in.slots...), ebpf.WithExterns(ex)}, opts...)
+	hs := ebpf.DefaultHelpers(
+		ebpf.WithClock(func() uint64 { return fixedClock }),
+		ebpf.WithRand(func() uint32 { in.prandom++; return 0 }),
+	)
+	vm, err := ebpf.New(p.Instructions,
+		ebpf.WithMaps(in.slots...), ebpf.WithExterns(ex),
+		ebpf.WithKernel(in.plan.Kernel), ebpf.WithProgramType(p.Type), ebpf.WithHelpers(hs))
+	if err != nil {
+		return nil, fmt.Errorf("program %s: %w", name, err)
+	}
+	in.vms[name] = vm
+	return vm, nil
 }
 
-// Run runs the entry program once on the scenario's frame and returns what it
-// did.
-func (in *Interp) Run() (*Result, error) {
-	res := &Result{Before: in.Dump()}
-	s := ctx.NewSKB(progs.TypeSchedCLS, in.sc.Frame)
-	s.Kernel = in.sc.Kernel
-	s.Mark, s.Priority, s.TCIndex = in.sc.Ctx.Mark, in.sc.Ctx.Priority, in.sc.Ctx.TCIndex
-	s.CB = in.sc.Ctx.CB
-	env := &ctx.Env{Now: func() uint64 { return fixedClock }, CPUs: 1}
-	ret, err := in.vm.RunContext(s, env)
+// run runs one step.
+func (in *Interp) run(st Step) (*Result, error) {
+	vm, err := in.vm(st.Entry)
 	if err != nil {
-		return nil, fmt.Errorf("ciliumdiff: interpreter: %w", err)
+		return nil, err
 	}
-	res.Ret = uint32(ret)
-	res.DataOut = append([]byte(nil), s.Data()...)
-	res.Ctx = CtxOut{Mark: s.Mark, QueueMapping: s.QueueMapping, Priority: s.Priority, TCIndex: s.TCIndex, CB: s.CB, Tstamp: s.Tstamp}
+	typ := in.Coll.Program(st.Entry).Type
+	res := &Result{Before: in.Dump(), Now: [2]uint64{fixedClock / 1e9, fixedClock / 1e9}}
+	env := &ctx.Env{Now: func() uint64 { return fixedClock }, CPUs: 1}
+	before := in.prandom
+	switch typ {
+	case progs.TypeXDP:
+		x := ctx.NewXDP(st.Frame)
+		x.Kernel = in.plan.Kernel
+		ret, err := vm.RunContext(x, env)
+		if err != nil {
+			return nil, fmt.Errorf("interpreter: %w", err)
+		}
+		res.Ret, res.DataOut = uint32(ret), append([]byte(nil), x.Output()...)
+	default:
+		s := ctx.NewSKB(typ, st.Frame)
+		s.Kernel = in.plan.Kernel
+		s.Mark, s.Priority, s.TCIndex = st.Ctx.Mark, st.Ctx.Priority, st.Ctx.TCIndex
+		s.CB = st.Ctx.CB
+		ret, err := vm.RunContext(s, env)
+		if err != nil {
+			return nil, fmt.Errorf("interpreter: %w", err)
+		}
+		res.Ret, res.DataOut = uint32(ret), append([]byte(nil), s.Data()...)
+		res.Ctx = CtxOut{Mark: s.Mark, QueueMapping: s.QueueMapping, Priority: s.Priority, TCIndex: s.TCIndex, CB: s.CB, Tstamp: s.Tstamp}
+		res.Redirect = s.Redirect
+		res.Tunnel = s.Tunnel
+	}
+	res.Prandom = in.prandom - before
 	res.After = in.Dump()
-	res.Now = [2]uint64{fixedClock / 1e9, fixedClock / 1e9}
-	res.Redirect = s.Redirect
 	return res, nil
+}
+
+// replace makes the contents of a map those of d.
+func (in *Interp) replace(name string, d *MapDump) error {
+	m := in.Maps[name]
+	if d.PerCPU {
+		return fmt.Errorf("ciliumdiff: carrying the per-CPU map %s is not supported", name)
+	}
+	want := map[string]bool{}
+	for _, e := range d.Entries {
+		want[string(e.Key)] = true
+	}
+	for _, k := range mapKeys(m) {
+		if !want[string(k)] {
+			if err := m.Delete(k); err != nil {
+				return fmt.Errorf("ciliumdiff: carrying %s: %w", name, err)
+			}
+		}
+	}
+	for _, e := range d.Entries {
+		if err := m.Update(e.Key, e.Values[0], maps.UpdateAny); err != nil {
+			return fmt.Errorf("ciliumdiff: carrying %s: %w", name, err)
+		}
+	}
+	return nil
 }
 
 // Dump lists the contents of every map whose type can be listed.

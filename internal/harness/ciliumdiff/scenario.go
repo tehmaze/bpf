@@ -2,6 +2,7 @@ package ciliumdiff
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
@@ -36,42 +37,105 @@ type Slot struct {
 	Program string
 }
 
-// Scenario is one run of one program.
-type Scenario struct {
-	// Name labels the run in reports.
+// Object is one load of an object file: its own maps, programs and
+// variables. The same file can be loaded twice, as the agent loads bpf_lxc
+// for every endpoint, with different variables.
+type Object struct {
+	// Name identifies the object in steps.
 	Name string
 
-	// Entry is the program that runs, by function name.
-	Entry string
+	// File is the object file in the object directory.
+	File string
+
+	// Config sets the object's variables.
+	Config Config
+
+	// Slots are the programs put in program arrays besides the tail call
+	// targets, which every load installs from the object's decl tags.
+	Slots []Slot
+
+	// Fills are the map elements only this object gets, after the plan's.
+	Fills []Fill
+}
+
+// Step is one packet run through one program of one object.
+type Step struct {
+	// Name labels the step in reports.
+	Name string
+
+	// Object and Entry say which program runs.
+	Object, Entry string
 
 	// Frame is the packet, an Ethernet frame.
 	Frame []byte
 
-	// Ctx is ctx_in.
+	// Ctx is ctx_in, for the programs that take one (tc).
 	Ctx CtxIn
 
-	// Config sets the object's variables before its maps are created.
-	Config Config
+	// Masks are the exclusions of this step, added to the plan's.
+	Masks Masks
+}
 
-	// Fills are the map elements that exist before the run, in order.
-	Fills []Fill
-
-	// Slots are the programs put in program arrays besides the tail call
-	// targets, which every run installs from the object's decl tags.
-	Slots []Slot
+// Plan is a sequence of steps over a set of objects. Every object is loaded
+// once on each side, and the maps keep their contents from step to step. The
+// objects of Cilium share their global maps, which are pinned; the plan does
+// the same with Carry, and the fills it applies to every object that has the
+// map.
+type Plan struct {
+	// Name labels the plan.
+	Name string
 
 	// Kernel is the release that the interpreter models, and the one the
-	// scenario is compared with; the zero value is the newest.
+	// plan is compared with; the zero value is the newest.
 	Kernel bpf.KernelVersion
 
-	// Masks are the exclusions of the comparison.
-	Masks Masks
+	Objects []Object
 
-	// Trace, if set, is called for every lookup, update and delete that the
-	// interpreter's programs make on a map, with whether it found or did
-	// the thing. It is how a scenario's author finds the maps a path reads.
-	// Only hash, LRU hash and LPM maps are traced.
-	Trace func(op, name string, key []byte, ok bool)
+	// Fills are map elements that every object with the map gets before the
+	// first step.
+	Fills []Fill
+
+	// Carry names the maps that the steps change and that the objects
+	// share: after each step the contents of these maps, in the object that
+	// ran, replace the contents in the next object to run. A map that an
+	// object does not have is skipped.
+	Carry []string
+
+	Steps []Step
+
+	// Masks are the exclusions of every step.
+	Masks Masks
+}
+
+// entries lists the programs that the steps run in the object.
+func (p *Plan) entries(obj string) []string {
+	var out []string
+	for _, st := range p.Steps {
+		if st.Object == obj && !slices.Contains(out, st.Entry) {
+			out = append(out, st.Entry)
+		}
+	}
+	return out
+}
+
+// StepMasks returns the exclusions of a step: the plan's and its own.
+func (p *Plan) StepMasks(st Step) Masks {
+	return Masks{
+		Values: append(slices.Clone(p.Masks.Values), st.Masks.Values...),
+		Ctx:    append(slices.Clone(p.Masks.Ctx), st.Masks.Ctx...),
+	}
+}
+
+// fills returns what an object gets before the first step: the plan's fills
+// for the maps it has, then its own.
+func (p *Plan) fills(coll *object.Collection, o *Object) []Fill {
+	var out []Fill
+	for _, f := range p.Fills {
+		if coll.Map(f.Map) != nil {
+			out = append(out, f)
+		}
+	}
+	return append(out, o.Fills...)
 }
 
 // typesOf collects the BTF types of the maps of an object.

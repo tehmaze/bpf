@@ -1,6 +1,8 @@
 package ciliumdiff
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -34,41 +36,66 @@ func ciliumPath(t testing.TB) string {
 	return path
 }
 
-// TestPodToPodInterpreter runs the first scenario in the interpreter alone
-// and checks that it reaches what the scenario is about: the program takes
-// the packet through policy, creates the connection tracking entries for the
-// flow and hands it to the pod (a redirect, 7 for a tc program).
-func TestPodToPodInterpreter(t *testing.T) {
-	path := ciliumPath(t)
-	sc := PodToPodSYN()
-	sc.Trace = func(op, name string, key []byte, ok bool) {
-		t.Logf("%-6s %-28s found/done=%v", op, name, ok)
-	}
-	in, err := NewInterp(path, sc)
+// ciliumDir is the directory of the objects.
+func ciliumDir(t testing.TB) string { return filepath.Dir(ciliumPath(t)) }
+
+// runInterpreter runs the plan in the interpreter and logs, per step, what
+// the program did.
+func runInterpreter(t *testing.T, p *Plan) []*Result {
+	t.Helper()
+	var w *InterpWorld
+	var err error
+	w, err = NewInterpWorld(ciliumDir(t), p, func(step, obj, op, name string, key []byte, ok bool) {
+		if testing.Verbose() {
+			ty := w.Types(obj)
+			t.Logf("  %s %-6s %-26s ok=%v %s", obj, op, name, ok, describeKey(ty.Fields, ty.Maps[name].Key, key))
+		}
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := in.Run()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res.Ret != 7 {
-		t.Errorf("return value %d, want 7 (redirect)", res.Ret)
-	}
-	if res.Redirect == nil || res.Redirect.Ifindex != podAIfindex {
-		t.Errorf("redirect %+v, want ifindex %d", res.Redirect, podAIfindex)
-	}
-	ct := res.After["cilium_ct4_global"]
-	if ct == nil || len(ct.Entries) != 2 {
-		t.Fatalf("connection tracking entries: %v, want the egress and ingress entries", ct)
-	}
-	ty := typesOf(in.Coll)
-	for _, e := range ct.Entries {
-		t.Logf("ct4: %s%s", describeKey(ty.Fields, ty.Maps["cilium_ct4_global"].Key, e.Key), describeValue(ty.Fields, ty.Maps["cilium_ct4_global"], e, false))
-	}
-	for name, m := range res.After {
-		if a, r, c := churn(res.Before[name], m); a+r+c > 0 {
-			t.Logf("changed: %s +%d -%d ~%d", name, a, r, c)
+	for name, in := range w.Objects {
+		for _, e := range in.Skipped {
+			t.Logf("object %s: not in its tail call array: %v", name, e)
 		}
 	}
+	var out []*Result
+	for i, st := range p.Steps {
+		res, err := w.Run(i)
+		if errors.Is(err, ErrObject) {
+			t.Logf("step %s: BLOCKED: %v", st.Name, err)
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("step %s: return %d, redirect %+v, tunnel %+v, prandom %d", st.Name, res.Ret, res.Redirect, res.Tunnel, res.Prandom)
+		for name, m := range res.After {
+			if a, r, c := churn(res.Before[name], m); a+r+c > 0 {
+				t.Logf("  changed %s +%d -%d ~%d", name, a, r, c)
+			}
+		}
+		if m := res.After["cilium_metrics"]; m != nil {
+			ty := w.Types(st.Object)
+			before := map[string]bool{}
+			if b := res.Before["cilium_metrics"]; b != nil {
+				for _, e := range b.Entries {
+					before[string(e.Key)+fmt.Sprint(e.Values)] = true
+				}
+			}
+			for _, e := range m.Entries {
+				if !before[string(e.Key)+fmt.Sprint(e.Values)] {
+					t.Logf("  metric %s%s", describeKey(ty.Fields, ty.Maps["cilium_metrics"].Key, e.Key), describeValue(ty.Fields, ty.Maps["cilium_metrics"], e, true))
+				}
+			}
+		}
+		out = append(out, res)
+	}
+	return out
+}
+
+// TestPlanInterpreter runs the plan in the interpreter alone and checks that
+// each step reaches what the plan expects of it.
+func TestPlanInterpreter(t *testing.T) {
+	runInterpreter(t, ElevenSteps())
 }

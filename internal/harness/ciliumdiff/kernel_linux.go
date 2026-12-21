@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strconv"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/object"
+	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/internal/harness/loadcheck"
 )
 
@@ -145,18 +147,59 @@ func testRunSyscall(attr *testRunAttr) syscall.Errno {
 	return e
 }
 
-// RunKernel runs the scenario in the running kernel: it loads the object at
-// path, sets the scenario's variables, loads the entry program and the
-// programs of the program arrays against one set of maps, fills the maps and
-// the arrays, runs the entry program once with BPF_PROG_TEST_RUN and dumps
-// the maps.
-func RunKernel(path string, sc *Scenario) (*Result, error) {
-	coll, err := object.LoadFile(path, objectOptions()...)
+// KernelWorld is a plan loaded into the running kernel: one
+// [loadcheck.Collection] per object, whose programs share its maps, and the
+// state that the plan carries between objects.
+type KernelWorld struct {
+	// Plan is the plan.
+	Plan *Plan
+
+	objs   map[string]*kernelObject
+	carry  map[string]*MapDump
+	ncpu   int
+	ctxOut int
+}
+
+type kernelObject struct {
+	coll *object.Collection
+	lc   *loadcheck.Collection
+}
+
+// NewKernelWorld loads every object of the plan from dir into the kernel:
+// it applies the variables, loads the programs the steps run and their
+// tail call targets against one set of maps per object, fills the maps and
+// puts the programs in their arrays. Close it when done.
+func NewKernelWorld(dir string, p *Plan) (*KernelWorld, error) {
+	w := &KernelWorld{Plan: p, objs: map[string]*kernelObject{}, carry: map[string]*MapDump{}, ncpu: possibleCPUs()}
+	ok := false
+	defer func() {
+		if !ok {
+			w.Close()
+		}
+	}()
+	var err error
+	if w.ctxOut, err = kernelCtxOutSize(); err != nil {
+		return nil, err
+	}
+	for i := range p.Objects {
+		o := &p.Objects[i]
+		ko, err := w.load(dir, o)
+		if err != nil {
+			return nil, fmt.Errorf("object %s: %w", o.Name, err)
+		}
+		w.objs[o.Name] = ko
+	}
+	ok = true
+	return w, nil
+}
+
+func (w *KernelWorld) load(dir string, o *Object) (*kernelObject, error) {
+	coll, err := object.LoadFile(filepath.Join(dir, o.File), objectOptions()...)
 	if err != nil {
 		return nil, err
 	}
 	CapEntries(coll)
-	if err := sc.Config.Apply(coll); err != nil {
+	if err := o.Config.Apply(coll); err != nil {
 		return nil, err
 	}
 	tails, err := Tails(coll)
@@ -164,67 +207,136 @@ func RunKernel(path string, sc *Scenario) (*Result, error) {
 		return nil, err
 	}
 	arrays := slices.Clone(tails)
-	for _, sl := range sc.Slots {
+	for _, sl := range o.Slots {
 		arrays = append(arrays, Tail{Program: sl.Program, Map: sl.Map, Index: sl.Index})
 	}
-	names := []string{sc.Entry}
+	names := w.Plan.entries(o.Name)
 	for _, t := range arrays {
 		if !slices.Contains(names, t.Program) {
 			names = append(names, t.Program)
 		}
 	}
-	ko, err := loadcheck.LoadCollection(coll, names)
+	lc, err := loadcheck.LoadCollection(coll, names)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = ko.Close() }()
+	ko := &kernelObject{coll: coll, lc: lc}
 	for _, name := range names {
-		if r := ko.Results[name]; !r.Loaded {
+		if r := lc.Results[name]; !r.Loaded {
+			_ = lc.Close()
 			return nil, fmt.Errorf("the kernel refused %s: %w\n%s", name, r.Errno, tailLines([]byte(r.Log), 12))
 		}
 	}
-
-	ncpu := possibleCPUs()
-	for _, f := range sc.Fills {
+	for _, f := range w.Plan.fills(coll, o) {
 		key, value, err := encodeFill(coll, f)
 		if err != nil {
+			_ = lc.Close()
 			return nil, err
 		}
 		if perCPU(coll.Map(f.Map).Type) {
 			// Every CPU gets the value, as the interpreter's Update does.
 			one := append(value, make([]byte, round8(uint32(len(value)))-uint32(len(value)))...)
-			value = bytes.Repeat(one, ncpu)
+			value = bytes.Repeat(one, w.ncpu)
 		}
-		if err := ko.UpdateMap(f.Map, key, value); err != nil {
+		if err := lc.UpdateMap(f.Map, key, value); err != nil {
+			_ = lc.Close()
 			return nil, fmt.Errorf("fill %s: %w", f.Map, err)
 		}
 	}
 	for _, t := range arrays {
-		val := binary.NativeEndian.AppendUint32(nil, uint32(ko.ProgramFD(t.Program)))
-		if err := ko.UpdateMap(t.Map, binary.NativeEndian.AppendUint32(nil, t.Index), val); err != nil {
+		val := binary.NativeEndian.AppendUint32(nil, uint32(lc.ProgramFD(t.Program)))
+		if err := lc.UpdateMap(t.Map, binary.NativeEndian.AppendUint32(nil, t.Index), val); err != nil {
+			_ = lc.Close()
 			return nil, fmt.Errorf("program array %s[%d] = %s: %w", t.Map, t.Index, t.Program, err)
 		}
 	}
+	return ko, nil
+}
 
-	ctxOutSize, err := kernelCtxOutSize()
-	if err != nil {
-		return nil, err
+// Close releases the programs and maps.
+func (w *KernelWorld) Close() {
+	for _, ko := range w.objs {
+		_ = ko.lc.Close()
 	}
-	res := &Result{Before: dumpKernel(coll, ko.Maps)}
+	w.objs = nil
+}
+
+// Types returns the BTF types of the maps of an object.
+func (w *KernelWorld) Types(object string) Types { return typesOf(w.objs[object].coll) }
+
+// Run runs step i with BPF_PROG_TEST_RUN, after bringing the shared maps of
+// the step's object up to date with the previous steps.
+func (w *KernelWorld) Run(i int) (*Result, error) {
+	st := w.Plan.Steps[i]
+	ko, ok := w.objs[st.Object]
+	if !ok {
+		return nil, fmt.Errorf("step %q: no object %q", st.Name, st.Object)
+	}
+	for _, name := range w.Plan.Carry {
+		if d := w.carry[name]; d != nil && ko.lc.Maps[name] != 0 {
+			if err := w.replace(ko, name, d); err != nil {
+				return nil, err
+			}
+		}
+	}
+	res, err := w.run(ko, st)
+	if err != nil {
+		return nil, fmt.Errorf("step %q: %w", st.Name, err)
+	}
+	for _, name := range w.Plan.Carry {
+		if d := res.After[name]; d != nil {
+			w.carry[name] = d
+		}
+	}
+	return res, nil
+}
+
+// replace makes the contents of a map those of d.
+func (w *KernelWorld) replace(ko *kernelObject, name string, d *MapDump) error {
+	if d.PerCPU {
+		return fmt.Errorf("carrying the per-CPU map %s is not supported", name)
+	}
+	fd := ko.lc.Maps[name]
+	want := map[string]bool{}
+	for _, e := range d.Entries {
+		want[string(e.Key)] = true
+	}
+	for _, e := range dumpKernel(ko.coll, map[string]int{name: fd})[name].Entries {
+		if !want[string(e.Key)] {
+			attr := elemAttr{MapFD: uint32(fd), Key: addr(e.Key)}
+			if errno := bpfCall(unix.BPF_MAP_DELETE_ELEM, unsafe.Pointer(&attr), unsafe.Sizeof(attr)); errno != 0 {
+				return fmt.Errorf("carrying %s: delete: %w", name, errno)
+			}
+			runtime.KeepAlive(e.Key)
+		}
+	}
+	for _, e := range d.Entries {
+		if err := ko.lc.UpdateMap(name, e.Key, e.Values[0]); err != nil {
+			return fmt.Errorf("carrying %s: %w", name, err)
+		}
+	}
+	return nil
+}
+
+func (w *KernelWorld) run(ko *kernelObject, st Step) (*Result, error) {
+	typ := ko.coll.Program(st.Entry).Type
+	res := &Result{Before: dumpKernel(ko.coll, ko.lc.Maps)}
 	in := make([]byte, ctxInSize)
-	binary.NativeEndian.PutUint32(in[skbMark:], sc.Ctx.Mark)
-	binary.NativeEndian.PutUint32(in[skbPriority:], sc.Ctx.Priority)
-	binary.NativeEndian.PutUint32(in[skbTCIndex:], sc.Ctx.TCIndex)
-	for i, v := range sc.Ctx.CB {
+	binary.NativeEndian.PutUint32(in[skbMark:], st.Ctx.Mark)
+	binary.NativeEndian.PutUint32(in[skbPriority:], st.Ctx.Priority)
+	binary.NativeEndian.PutUint32(in[skbTCIndex:], st.Ctx.TCIndex)
+	for i, v := range st.Ctx.CB {
 		binary.NativeEndian.PutUint32(in[skbCB+4*i:], v)
 	}
-	out := make([]byte, ctxOutSize)
-	data := slices.Clone(sc.Frame)
+	out := make([]byte, w.ctxOut)
+	data := slices.Clone(st.Frame)
 	dout := make([]byte, 64<<10)
 	attr := testRunAttr{
-		ProgFD: uint32(ko.ProgramFD(sc.Entry)), Repeat: 1,
+		ProgFD: uint32(ko.lc.ProgramFD(st.Entry)), Repeat: 1,
 		DataSizeIn: uint32(len(data)), DataIn: addr(data), DataSizeOut: uint32(len(dout)), DataOut: addr(dout),
-		CtxSizeIn: uint32(len(in)), CtxIn: addr(in), CtxSizeOut: uint32(len(out)), CtxOut: addr(out),
+	}
+	if typ != progs.TypeXDP {
+		attr.CtxSizeIn, attr.CtxIn, attr.CtxSizeOut, attr.CtxOut = uint32(len(in)), addr(in), uint32(len(out)), addr(out)
 	}
 	now0 := monotonicSeconds()
 	e := testRunSyscall(&attr)
@@ -238,21 +350,23 @@ func RunKernel(path string, sc *Scenario) (*Result, error) {
 	}
 	res.Ret = attr.Retval
 	res.DataOut = dout[:min(int(attr.DataSizeOut), len(dout))]
-	out = out[:min(int(attr.CtxSizeOut), len(out))]
-	field := func(off int) uint32 {
-		if off+4 > len(out) {
-			return 0
+	if typ != progs.TypeXDP {
+		out = out[:min(int(attr.CtxSizeOut), len(out))]
+		field := func(off int) uint32 {
+			if off+4 > len(out) {
+				return 0
+			}
+			return binary.NativeEndian.Uint32(out[off:])
 		}
-		return binary.NativeEndian.Uint32(out[off:])
+		res.Ctx = CtxOut{Mark: field(skbMark), QueueMapping: field(skbQueueMapping), Priority: field(skbPriority), TCIndex: field(skbTCIndex)}
+		for i := range res.Ctx.CB {
+			res.Ctx.CB[i] = field(skbCB + 4*i)
+		}
+		if skbTstamp+8 <= len(out) {
+			res.Ctx.Tstamp = binary.NativeEndian.Uint64(out[skbTstamp:])
+		}
 	}
-	res.Ctx = CtxOut{Mark: field(skbMark), QueueMapping: field(skbQueueMapping), Priority: field(skbPriority), TCIndex: field(skbTCIndex)}
-	for i := range res.Ctx.CB {
-		res.Ctx.CB[i] = field(skbCB + 4*i)
-	}
-	if skbTstamp+8 <= len(out) {
-		res.Ctx.Tstamp = binary.NativeEndian.Uint64(out[skbTstamp:])
-	}
-	res.After = dumpKernel(coll, ko.Maps)
+	res.After = dumpKernel(ko.coll, ko.lc.Maps)
 	return res, nil
 }
 

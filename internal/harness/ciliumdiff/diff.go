@@ -63,6 +63,16 @@ type Result struct {
 	// program ran. A [Mask] with Relative set uses it.
 	Now [2]uint64
 
+	// Prandom is the number of times the program called bpf_get_prandom_u32.
+	// Only the interpreter counts them; the kernel's answers cannot be
+	// controlled, so a step with a non-zero count is reported, and agrees
+	// with the kernel only where the value does not matter.
+	Prandom int
+
+	// Tunnel is the tunnel key the program set on the packet, as the
+	// interpreter saw it. A kernel test run does not report it.
+	Tunnel *ctx.TunnelKey
+
 	// Redirect is the target of the last bpf_redirect of the interpreter's
 	// run; the kernel's test run does not show it. It is nil when the program
 	// made none, and it is not compared.

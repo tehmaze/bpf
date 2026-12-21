@@ -77,6 +77,10 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   tracepoint, perf event and fentry/fexit contexts, and kernel memory modelled
   from BTF.
 - `ebpf/ctx`: layouts for the cgroup device, sysctl and sockopt contexts.
+- `ebpf/ctx`: fentry, fexit and LSM contexts take narrow loads at the start
+  of an argument slot, and LSM contexts take stores, where the kernel does.
+- `ebpf`: loads through BTF pointers in tracing, LSM and struct_ops programs
+  read 0 for NULL and unmapped addresses, as the kernel's probe loads do.
 - `ebpf/ctx`: `NewTracingFunc` builds an fentry, fexit, fmod_ret or LSM
   context from the BTF prototype of the attached function, with its return
   value.

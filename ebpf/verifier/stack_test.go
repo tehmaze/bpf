@@ -63,22 +63,29 @@ func TestStackNarrowRead(t *testing.T) {
 	if err := s.write(10, -8, 8, constScalar(0x1122334455667788), false); err != nil {
 		t.Fatal(err)
 	}
+	// A read at the start of the spill yields its low part; one that starts
+	// inside it yields an unknown value of its size, as in the kernel.
 	tests := []struct {
 		off, size int
 		want      uint64
+		known     bool
 	}{
-		{-8, 4, 0x55667788},
-		{-4, 4, 0x11223344},
-		{-8, 1, 0x88},
-		{-7, 2, 0x6677},
+		{-8, 4, 0x55667788, true},
+		{-4, 4, 0, false},
+		{-8, 1, 0x88, true},
+		{-7, 2, 0, false},
 	}
 	for _, tc := range tests {
 		got, err := s.read(10, tc.off, tc.size)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if v, ok := got.Var.IsConst(); !ok || v != tc.want {
+		v, ok := got.Var.IsConst()
+		switch {
+		case tc.known && (!ok || v != tc.want):
 			t.Errorf("read %d+%d = %v, want const %#x", tc.off, tc.size, got, tc.want)
+		case !tc.known && (ok || got.Var.UMax != uint64(1)<<(8*tc.size)-1):
+			t.Errorf("read %d+%d = %v, want an unknown %d-byte value", tc.off, tc.size, got, tc.size)
 		}
 	}
 
@@ -351,19 +358,20 @@ func TestStackNarrowSpill(t *testing.T) {
 	if got, _ := old.read(10, -8, 4); got.ID != 0 {
 		t.Errorf("a kernel without narrow spills kept an ID: %v", got)
 	}
-	// A partial overwrite of a constant spill keeps the byte order right.
+	// Only a spill of zero has known zero bytes, as in the kernel: the zero
+	// high bytes of another constant are not known.
 	c := newStack(64, false)
 	if err := c.write(10, -8, 8, constScalar(0xff), false); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.write(10, -1, 1, unknownScalar(), false); err != nil {
+	if c.byteZeroKnown(7) || c.byteZeroKnown(1) {
+		t.Error("a byte of a nonzero spill is reported as zero")
+	}
+	if err := c.write(10, -16, 8, constScalar(0), false); err != nil {
 		t.Fatal(err)
 	}
-	if c.byteZeroKnown(7) { // the byte at -8 holds 0xff
-		t.Error("the low byte of the spilled value is reported as zero")
-	}
-	if !c.byteZeroKnown(1) { // the byte at -2 holds 0
-		t.Error("a high zero byte of the spilled value is not known")
+	if !c.byteZeroKnown(9) || !c.byteZeroKnown(15) {
+		t.Error("a byte of a zero spill is not known")
 	}
 }
 

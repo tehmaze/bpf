@@ -94,6 +94,9 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 	if w.p.Type != progs.TypeUnspec && w.c.features.ProgramHelper(w.p.Type, id) == features.Absent {
 		return errf(KindHelper, "program of this type cannot use helper %s", helperLabel(id))
 	}
+	if id == helperTailCall && len(w.g.starts) > 1 && !w.c.since(5, 10) {
+		return errf(KindHelper, "tail_calls are not allowed in programs with bpf-to-bpf calls")
+	}
 	if w.c.typeDeniesHelper(w.p.Type, id) {
 		return errf(KindHelper, "program of this type cannot use helper %s", helperLabel(id))
 	}

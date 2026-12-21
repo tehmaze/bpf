@@ -901,3 +901,100 @@ func TestWalkTimeRules(t *testing.T) {
 		})
 	}
 }
+
+// TestStackAndCallRules checks rules on the stack, subprogram returns, tail
+// calls and may_goto that differ between releases.
+func TestStackAndCallRules(t *testing.T) {
+	v := func(major, minor uint16) Option { return WithKernel(bpf.KernelVersion{Major: major, Minor: minor}) }
+	// useR2 adds R2 to a pointer into the 16-byte value of map 0, which
+	// needs R2 bounded.
+	useR2 := func(a *ebpf.Assembler) {
+		a.Emit(ebpf.Mov64Reg(r9, r2))
+		lookup(a, 0)
+		a.Emit(ebpf.JeqImm(r0, 0, 2), ebpf.Add64Reg(r0, r9), ebpf.LdxB(r0, r0, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}
+	// tailSub calls a subprogram that makes a tail call and returns 1,
+	// then indexes map 0 with the result.
+	tailSub := func(a *ebpf.Assembler) {
+		a.Emit(ebpf.Mov64Reg(r6, r1), ebpf.CallRel(12), ebpf.Mov64Reg(r9, r0))
+		lookup(a, 0)
+		a.Emit(ebpf.JeqImm(r0, 0, 2), ebpf.Add64Reg(r0, r9), ebpf.LdxB(r0, r0, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		a.Emit(ebpf.LdMapFD(r2, 4), ebpf.Mov64Imm(r3, 0), ebpf.CallImm(hTailCall), ebpf.Mov64Imm(r0, 1), ebpf.Exit())
+	}
+	for _, tc := range []struct {
+		name   string
+		prog   func(a *ebpf.Assembler)
+		opts   []Option
+		want   string
+		unimpl bool
+	}{
+		// The high half of a spilled nonzero constant is unknown.
+		{name: "read inside a constant spill", want: "unbounded memory access", prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.LdImm64(r1, 0x1_0000_0000), ebpf.StxDW(r10, r1, -16), ebpf.LdxW(r2, r10, -12))
+			useR2(a)
+		}},
+		// A narrow zero spill next to zero bytes reads as zero except on
+		// Linux 6.6 to 7.2.
+		{name: "zero spill next to zero bytes", opts: []Option{v(6, 1)}, prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.StW(r10, -12, 0), ebpf.Mov64Imm(r1, 0), ebpf.StxW(r10, r1, -16), ebpf.LdxDW(r2, r10, -16))
+			useR2(a)
+		}},
+		{name: "zero spill next to zero bytes on 6.12", opts: []Option{v(6, 12)}, want: "unbounded min value",
+			prog: func(a *ebpf.Assembler) {
+				a.Emit(ebpf.StW(r10, -12, 0), ebpf.Mov64Imm(r1, 0), ebpf.StxW(r10, r1, -16), ebpf.LdxDW(r2, r10, -16))
+				useR2(a)
+			}},
+		{name: "stored immediate", opts: []Option{v(5, 10)}, prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.StDW(r10, -16, 1), ebpf.LdxDW(r2, r10, -16))
+			useR2(a)
+		}},
+		{name: "stored immediate on 5.4", opts: []Option{v(5, 4)}, want: "unbounded min value", prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.StDW(r10, -16, 1), ebpf.LdxDW(r2, r10, -16))
+			useR2(a)
+		}},
+		{name: "atomic fetch of a spilled constant", prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.Mov64Imm(r1, 8), ebpf.StxDW(r10, r1, -16), ebpf.Mov64Imm(r2, 0), ebpf.AtomicFetchAdd64(r10, r2, -16))
+			useR2(a)
+		}},
+		{name: "variable stack access on 5.4", opts: []Option{v(5, 4)}, want: "variable stack access", prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.CallImm(hKtime), ebpf.And64Imm(r0, 4), ebpf.Mov64Reg(r1, r10), ebpf.Add64Reg(r1, r0),
+				ebpf.StW(r1, -8, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		}},
+		{name: "variable write over part of a spill", opts: []Option{v(6, 6)}, unimpl: true, prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.StDW(r10, -16, 1), ebpf.CallImm(hKtime), ebpf.And64Imm(r0, 4), ebpf.Mov64Reg(r1, r10),
+				ebpf.Add64Reg(r1, r0), ebpf.StW(r1, -12, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		}},
+		// A subprogram need not set R0 when its caller does not read it.
+		{name: "subprogram without a result", prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.CallRel(2), ebpf.Mov64Imm(r0, 0), ebpf.Exit(), ebpf.Exit())
+		}},
+		{name: "subprogram result read", want: "R0 !read_ok", prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.CallRel(1), ebpf.Exit(), ebpf.Exit())
+		}},
+		{name: "tail call in a subprogram on 6.12", opts: []Option{v(6, 12)}, prog: tailSub},
+		{name: "tail call in a subprogram", opts: []Option{v(6, 13)}, want: "unbounded min value", prog: tailSub},
+		{name: "tail call next to subprograms on 5.4", opts: []Option{v(5, 4)},
+			want: "tail_calls are not allowed in programs with bpf-to-bpf calls", prog: tailSub},
+		{name: "may_goto to the next instruction on 6.12", opts: []Option{v(6, 12)}, want: "invalid may_goto off 0",
+			prog: func(a *ebpf.Assembler) { a.Emit(ebpf.MayGoto(0), ebpf.Mov64Imm(r0, 0), ebpf.Exit()) }},
+		{name: "may_goto to the next instruction", opts: []Option{v(6, 14)},
+			prog: func(a *ebpf.Assembler) { a.Emit(ebpf.MayGoto(0), ebpf.Mov64Imm(r0, 0), ebpf.Exit()) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := &Program{Instructions: build(t, tc.prog), Type: progs.TypeKprobe, Maps: testMaps(), GPL: true}
+			_, err := Verify(p, tc.opts...)
+			switch {
+			case tc.unimpl:
+				if !errors.Is(err, ErrNotImplemented) {
+					t.Fatalf("got %v, want ErrNotImplemented", err)
+				}
+			case tc.want == "":
+				if err != nil {
+					t.Fatalf("rejected: %v", err)
+				}
+			case err == nil || !strings.Contains(err.Error(), tc.want):
+				t.Fatalf("got %v, want %q", err, tc.want)
+			}
+		})
+	}
+}

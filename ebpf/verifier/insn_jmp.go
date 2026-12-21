@@ -278,11 +278,11 @@ func (w *walker) exit(st *verifierState) (bool, error) {
 	if st.Cur == 0 && w.root != nil {
 		return true, w.exitGlobal(st)
 	}
-	if err := st.checkRegRead(0); err != nil {
-		return false, err
-	}
 	ret := f.Regs[0]
 	if st.Cur == 0 {
+		if err := st.checkRegRead(0); err != nil {
+			return false, err
+		}
 		if ret.isPtr() && !w.c.privileged {
 			return false, errf(KindReturn, "R0 leaks addr as return value")
 		}
@@ -292,6 +292,11 @@ func (w *walker) exit(st *verifierState) (bool, error) {
 		return false, errf(KindMemAccess, "cannot return stack pointer to the caller")
 	}
 	caller := st.Frames[st.Cur-1]
+	if ret.Type == Scalar && w.g.tailCalls[f.Subprog] && w.c.since(6, 13) {
+		// A tail call replaces the frame of the subprogram, so the caller
+		// gets what the program it jumped to returns.
+		ret = unknownScalar()
+	}
 	caller.Regs[0] = ret
 	for r := 1; r <= 5; r++ {
 		caller.Regs[r] = notInit()

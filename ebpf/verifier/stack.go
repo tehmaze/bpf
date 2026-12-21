@@ -62,6 +62,11 @@ type stackOpts struct {
 	// wideFill lets a read that is narrower than a spill return the low part
 	// of the spilled value.
 	wideFill bool
+
+	// mixedZero lets a read that covers the bytes of a zero spill and other
+	// bytes count the spilled ones as zero. Linux 6.6 to 7.2 count them as
+	// unknown, and keep a narrow store of a zero register as such a spill.
+	mixedZero bool
 }
 
 // newStack returns an empty stack of limit bytes, rounded up to a slot.
@@ -126,12 +131,27 @@ func (s *stackState) byteZeroKnown(idx int) bool {
 		if r.Type != Scalar {
 			return false
 		}
+		// The kernel knows the bytes of a spill to be zero only when the
+		// whole spilled value is zero, not the zero bytes of another
+		// constant.
 		v, ok := r.Var.IsConst()
-		// Byte j of the value, least significant first, is at the lowest
-		// address of the slot plus j, which is index 7-j.
-		return ok && (v>>(8*uint(slotSize-1-idx%slotSize)))&0xff == 0
+		return ok && v == 0
 	}
 	return false
+}
+
+// mixesSpill reports whether the size bytes at off hold both spilled bytes
+// and bytes of another kind.
+func (s *stackState) mixesSpill(off, size int) bool {
+	spill, other := false, false
+	for k := range size {
+		if s.kinds[-(off+k)-1] == byteSpill {
+			spill = true
+		} else {
+			other = true
+		}
+	}
+	return spill && other
 }
 
 // demote turns a spilled slot into plain bytes, keeping known zeros.
@@ -182,7 +202,10 @@ func (s *stackState) write(reg, off, size int, val regState, zero bool) error {
 		}
 		return nil
 	}
-	if !zero && val.Type == Scalar && off%slotSize == 0 && size < slotSize && s.narrowAllowed(&val) {
+	// Linux 6.6 to 7.2 keep a narrow store of a zero register as a spill,
+	// like any other scalar; the others mark its bytes zero.
+	spillZero := s.opts.narrowSpill && !s.opts.mixedZero
+	if (!zero || spillZero) && val.Type == Scalar && off%slotSize == 0 && size < slotSize && s.narrowAllowed(&val) {
 		slot := s.slotOf(off)
 		r := narrowSpilled(val, size)
 		s.spills[slot] = &r
@@ -250,6 +273,7 @@ func (s *stackState) read(reg, off, size int) (regState, error) {
 		}
 	}
 	allZero := true
+	mixed := !s.opts.mixedZero && s.mixesSpill(off, size)
 	for k := range size {
 		idx := -(off + k) - 1
 		if s.kinds[idx] == byteInvalid {
@@ -262,23 +286,12 @@ func (s *stackState) read(reg, off, size int) (regState, error) {
 		if s.kinds[idx] == byteSpill && s.spills[idx/slotSize].isPtr() {
 			return regState{}, &Error{Insn: -1, Msg: "invalid size of register fill", Kind: KindMemAccess}
 		}
-		if !s.byteZeroKnown(idx) {
+		if !s.byteZeroKnown(idx) || mixed && s.kinds[idx] == byteSpill {
 			allZero = false
 		}
 	}
 	if allZero {
 		return constScalar(0), nil
-	}
-	first, last := s.slotOf(off), s.slotOf(off+size-1)
-	if first == last && s.spills[first] != nil && off+size-(-(first+1)*slotSize) <= int(s.sizes[first]) {
-		if v, ok := s.spills[first].Var.IsConst(); ok && s.opts.wideFill {
-			shift := uint(off + (first+1)*slotSize)
-			v >>= 8 * shift
-			if size < slotSize {
-				v &= uint64(1)<<(8*uint(size)) - 1
-			}
-			return constScalar(v), nil
-		}
 	}
 	r := unknownScalar()
 	r.Var = sizedUnknown(size)

@@ -536,6 +536,11 @@ func (w *walker) jumpInsn(st *verifierState, in *ebpf.Instruction, pc int) (alt 
 		st.InsnIdx = pc + 1 + int(in.Imm)
 		return nil, false, nil
 	case ebpf.OpMayGoto:
+		if in.Off == 0 && !w.c.since(6, 14) {
+			// Linux 6.14 drops a may_goto that jumps to the next
+			// instruction; older releases refuse it.
+			return nil, false, errf(KindStructure, "invalid may_goto off %d imm %d", in.Off, in.Imm)
+		}
 		alt = st.clone()
 		alt.InsnIdx = pc + 1 + int(in.Off)
 		st.InsnIdx = next

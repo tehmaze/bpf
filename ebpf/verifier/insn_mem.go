@@ -334,6 +334,9 @@ func (w *walker) stackAccess(st *verifierState, regno int, r *regState, insnOff,
 		verb = "write to"
 	}
 	if variable {
+		if !w.c.since(5, 10) {
+			return regState{}, errf(KindMemAccess, "variable stack access var_off=%s off=%d size=%d", r.Var.Var, int(r.Off)+insnOff, size)
+		}
 		if lo < -int64(fs.Stack.limit) || hi+int64(size) > 0 {
 			return regState{}, errf(KindMemAccess, "invalid variable-offset %s stack R%d var_off=%s off=%d size=%d", verb, regno, r.Var.Var, r.Off, size)
 		}
@@ -403,6 +406,9 @@ func (w *walker) stackVar(fs *funcState, regno, lo, hi, size int, write bool, va
 		if val.isPtr() {
 			return regState{}, errf(KindMemAccess, "invalid size of register spill")
 		}
+		if w.splitsSpill(s, lo, hi+size) {
+			return regState{}, notImpl("a variable-offset write over part of a spilled register")
+		}
 		for a := lo; a < hi+size; a++ {
 			slot := s.slotOf(a)
 			s.demote(slot)
@@ -427,6 +433,27 @@ func (w *walker) stackVar(fs *funcState, regno, lo, hi, size int, write bool, va
 	return loadedScalar(size, signed), nil
 }
 
+// splitsSpill reports whether a variable-offset write to the bytes from lo
+// to end leaves part of a spilled scalar standing, on a release whose
+// handling of the rest is not modelled: the kernel refuses a later fill of
+// it before Linux 6.12 and on 6.19, and accepts it on the others.
+func (w *walker) splitsSpill(s *stackState, lo, end int) bool {
+	v := w.c.features.Kernel()
+	if w.c.since(6, 12) && (v.Major != 6 || v.Minor != 19) {
+		return false
+	}
+	for slot := s.slotOf(lo); slot >= s.slotOf(end-1); slot-- {
+		if s.spills[slot] == nil {
+			continue
+		}
+		base := -(slot + 1) * slotSize
+		if lo > base || end < base+slotSize {
+			return true
+		}
+	}
+	return false
+}
+
 // ldx runs a load.
 func (w *walker) ldx(st *verifierState, in *ebpf.Instruction) error {
 	size := in.Op.Size().Bytes()
@@ -443,7 +470,13 @@ func (w *walker) ldx(st *verifierState, in *ebpf.Instruction) error {
 func (w *walker) stx(st *verifierState, in *ebpf.Instruction) error {
 	size := in.Op.Size().Bytes()
 	if in.Op.Class() == ebpf.ClassST {
-		_, err := w.memAccess(st, int(in.Dst), int(in.Off), size, true, constScalar(uint64(int64(in.Imm))), in.Imm == 0, false)
+		// The stored immediate stays known from Linux 5.10 on; 5.4 marks
+		// the bytes as written with an unknown value.
+		val, zero := constScalar(uint64(int64(in.Imm))), in.Imm == 0
+		if !w.c.since(5, 10) {
+			val, zero = unknownScalar(), false
+		}
+		_, err := w.memAccess(st, int(in.Dst), int(in.Off), size, true, val, zero, false)
 		return err
 	}
 	if in.Op.Mode() == ebpf.ModeATOMIC {
@@ -514,13 +547,19 @@ func (w *walker) atomic(st *verifierState, in *ebpf.Instruction) error {
 	if f.Regs[s].isPtr() && !w.c.privileged {
 		return errf(KindPointerArith, "R%d leaks addr into mem", s)
 	}
-	if _, err := w.memAccess(st, d, int(in.Off), size, false, regState{}, false, false); err != nil {
+	old, err := w.memAccess(st, d, int(in.Off), size, false, regState{}, false, false)
+	if err != nil {
 		return err
 	}
 	if _, err := w.memAccess(st, d, int(in.Off), size, true, unknownScalar(), false, false); err != nil {
 		return err
 	}
+	// The fetched value is what a load of the same bytes gives, a spilled
+	// constant included.
 	res := regState{Type: Scalar, Var: scalar.ZeroExt(size)}
+	if old.Type == Scalar {
+		res = regState{Type: Scalar, Var: old.Var}
+	}
 	switch {
 	case op == ebpf.AtomicCmpXchg:
 		f.Regs[0] = res

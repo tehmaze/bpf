@@ -47,7 +47,39 @@ type graph struct {
 	// liveIn is the set of registers that may still be read, before each
 	// slot, from the slot to the end of its subprogram.
 	liveIn []regMask
+
+	// tailCalls marks the subprograms that make a tail call, themselves or
+	// through a subprogram they call.
+	tailCalls []bool
 }
+
+// markTailCalls fills g.tailCalls.
+func (g *graph) markTailCalls() {
+	g.tailCalls = make([]bool, len(g.starts))
+	var edges [][2]int
+	for pc, in := range g.at {
+		switch {
+		case in == nil:
+		case in.Op == ebpf.OpCall && in.Src == ebpf.CallHelper && in.Imm == helperTailCall:
+			g.tailCalls[g.sub[pc]] = true
+		case isPseudoCall(in):
+			if t := pc + 1 + int(in.Imm); t >= 0 && t < g.n {
+				edges = append(edges, [2]int{g.sub[pc], g.sub[t]})
+			}
+		}
+	}
+	for changed := true; changed; {
+		changed = false
+		for _, e := range edges {
+			if g.tailCalls[e[1]] && !g.tailCalls[e[0]] {
+				g.tailCalls[e[0]], changed = true, true
+			}
+		}
+	}
+}
+
+// helperTailCall is the ID of bpf_tail_call.
+const helperTailCall = 12
 
 // helperSet is the helper table that the structural check runs with: every
 // helper that the kernel has ever had, so that an ID is only unknown when no
@@ -317,6 +349,7 @@ func buildGraph(p *Program, c *config, lim limits) (*graph, error) {
 	}
 	g.markPrune()
 	g.computeLiveness(c)
+	g.markTailCalls()
 	return g, nil
 }
 

@@ -392,3 +392,133 @@ func TestOracleLSMGetFuncRet(t *testing.T) {
 		t.Errorf("interpreter: returned %d, wrote %#x; kernel: returned %d, wrote %#x", int64(rc), val, int64(kRC), kVal)
 	}
 }
+
+// lsmFrameReadProg reads five 8-byte slots of its context with
+// bpf_probe_read_kernel, as Tetragon's generic programs do whatever the
+// hook, for the thread group in the first word of the map value. It stores
+// the five return codes at words 1-5 and the first two slots (the file and
+// the return value of file_open) at words 6 and 7.
+func lsmFrameReadProg() []ebpf.Instruction {
+	prog := []ebpf.Instruction{
+		ebpf.Mov64Reg(ebpf.R6, ebpf.R1),
+		ebpf.CallImm(ebpf.HelperGetCurrentPidTgid),
+		ebpf.Rsh64Imm(ebpf.R0, 32),
+		ebpf.LdMapValue(ebpf.R7, 0, 0),
+		ebpf.LdxW(ebpf.R1, ebpf.R7, 0),
+		ebpf.JneReg(ebpf.R0, ebpf.R1, 5*7+4),
+	}
+	for i := range 5 {
+		prog = append(prog,
+			ebpf.Mov64Reg(ebpf.R1, ebpf.R10),
+			ebpf.Add64Imm(ebpf.R1, int32(-8*(i+1))),
+			ebpf.Mov64Imm(ebpf.R2, 8),
+			ebpf.Mov64Reg(ebpf.R3, ebpf.R6),
+			ebpf.Add64Imm(ebpf.R3, int32(8*i)),
+			ebpf.CallImm(ebpf.HelperProbeReadKernel),
+			ebpf.StxDW(ebpf.R7, ebpf.R0, int16(8*(i+1))),
+		)
+	}
+	return append(prog,
+		ebpf.LdxDW(ebpf.R1, ebpf.R10, -8),
+		ebpf.StxDW(ebpf.R7, ebpf.R1, 48),
+		ebpf.LdxDW(ebpf.R1, ebpf.R10, -16),
+		ebpf.StxDW(ebpf.R7, ebpf.R1, 56),
+		ebpf.Mov64Imm(ebpf.R0, 0),
+		ebpf.Exit(),
+	)
+}
+
+// TestOracleLSMFrameRead checks bpf_probe_read_kernel of the context of an
+// lsm program past the arguments of its hook: file_open has one argument
+// and a return value slot, and the kernel still reads the next three slots
+// of the trampoline frame. The interpreter must succeed on the same reads,
+// and give the same first argument (non-zero) and return value slot.
+func TestOracleLSMFrameRead(t *testing.T) {
+	needDisposableMaps(t)
+	kv, _ := RunningKernel()
+	if !kv.AtLeast(bpf.KernelVersion{Major: 5, Minor: 7}) {
+		t.Skipf("lsm programs are in Linux 5.7, this is %v", kv)
+	}
+	s := kernelBTF(t)
+	id, err := VmlinuxFuncID("bpf_lsm_file_open")
+	if err != nil {
+		t.Skipf("%v", err)
+	}
+	if !bpfLSMActive(t) {
+		t.Skip("the BPF LSM is not active: boot with lsm=...,bpf")
+	}
+	const size = 64
+	p, res, err := LoadProgram(ProgramSpec{
+		Type: ProgLSM, AttachType: attachLSMMac, AttachBTFID: id, Name: "lsm_frame",
+		Maps:         []MapSpec{{Name: "cfg", Type: maps.TypeArray, KeySize: 4, ValueSize: size, MaxEntries: 1}},
+		Instructions: lsmFrameReadProg(),
+	})
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if p == nil {
+		t.Fatalf("load refused with %v:\n%s", res.Errno, res.Log)
+	}
+	defer func() { _ = p.Close() }()
+	km := &kmap{fd: p.maps[0], keySize: 4, valueSize: size}
+	key := make([]byte, 4)
+	cfg := make([]byte, size)
+	binary.NativeEndian.PutUint32(cfg, uint32(os.Getpid()))
+	for i := 1; i < size/8; i++ {
+		binary.NativeEndian.PutUint64(cfg[8*i:], 0xdead)
+	}
+	if errno := km.update(key, cfg, 0); errno != 0 {
+		t.Fatalf("update: %v", errno)
+	}
+	link, err := p.AttachTracing()
+	if err != nil {
+		t.Fatalf("attach: %v", err)
+	}
+	f, openErr := os.Open("/proc/self/stat")
+	if f != nil {
+		_ = f.Close()
+	}
+	_ = link.Close()
+	if openErr != nil {
+		t.Fatalf("open: %v", openErr)
+	}
+	kv2, errno := km.lookup(key, size)
+	if errno != 0 {
+		t.Fatalf("lookup: %v", errno)
+	}
+
+	kernel := ctx.NewKernel(s)
+	file, err := kernel.Alloc("file")
+	if err != nil {
+		t.Fatalf("alloc struct file: %v", err)
+	}
+	tc, err := ctx.NewTracingFunc(s, progs.AttachLSMMAC, "file_open", file.Addr())
+	if err != nil {
+		t.Fatalf("NewTracingFunc: %v", err)
+	}
+	m := maps.NewArray(size, 1)
+	if err := m.Update(key, cfg, 0); err != nil {
+		t.Fatalf("interpreter map update: %v", err)
+	}
+	vm, err := ebpf.New(lsmFrameReadProg(), ebpf.WithMaps(m), ebpf.WithProgramType(progs.TypeLSM))
+	if err != nil {
+		t.Fatalf("interpreter: %v", err)
+	}
+	env := &ctx.Env{Kernel: kernel.Memory(), Task: &ctx.Task{PID: uint32(os.Getpid()), TGID: uint32(os.Getpid())}}
+	if _, err := vm.RunContext(tc, env); err != nil {
+		t.Fatalf("interpreter run: %v", err)
+	}
+	got := m.Lookup(key)
+	word := func(b []byte, i int) uint64 { return binary.NativeEndian.Uint64(b[8*i:]) }
+	for i := 1; i <= 5; i++ {
+		if k, v := word(kv2, i), word(got, i); k != v {
+			t.Errorf("probe read of slot %d: kernel %d, interpreter %d", i-1, int64(k), int64(v))
+		}
+	}
+	if word(kv2, 6) == 0 || word(got, 6) == 0 {
+		t.Errorf("slot 0 (the file): kernel %#x, interpreter %#x, want both non-zero", word(kv2, 6), word(got, 6))
+	}
+	if k, v := word(kv2, 7), word(got, 7); k != v {
+		t.Errorf("slot 1 (the return value): kernel %#x, interpreter %#x", k, v)
+	}
+}

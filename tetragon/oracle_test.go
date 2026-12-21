@@ -25,9 +25,10 @@ var oracleKnown = map[string]string{
 	"el9/v1.7.0/tracepoint-long-auto": el9SyscallIndex,
 }
 
-// el9SyscallIndex is why the raw_syscalls cases differ on EL9: they give the
-// system call number by its position in the record, which the evaluator takes
-// from the mainline format.
+// el9SyscallIndex is why the raw_syscalls cases differ on EL9: the agent
+// compares what it reads at the index the policy gives, which is not the system
+// call number there. The evaluator compares the number, or what the export
+// shows of it.
 const el9SyscallIndex = "EL9 has the field common_preempt_lazy_count in front of the fields of a tracepoint, so index 4 of raw_syscalls/sys_enter is that field and the system call number is index 5"
 
 // agentArg reports whether the case's scenario passed flag to the agent.

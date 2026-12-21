@@ -801,8 +801,8 @@ func loadSynthSteps(dir string, set *EventSet) ([]*synthStep, error) {
 }
 
 // addEL9Index adds the system call number of raw_syscalls/sys_enter at its
-// index on EL9, 5. It stays at index 4 too, where the evaluator takes it from:
-// silentKnown has the cases that use that index.
+// index on EL9, 5. It stays at index 4 too, although the agent reads another
+// field there: silentKnown has the cases that use that index.
 func (st *synthStep) addEL9Index() {
 	for _, ph := range st.phases {
 		for _, c := range ph.calls {

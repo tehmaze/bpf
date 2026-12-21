@@ -96,7 +96,7 @@ several hooks apart.
 | `matchbinaries-in-notin-mixed` | own; In and NotIn on two hooks of one policy | kprobe-multi keeps one matchBinaries per selector index: every hook behaves as the last one (NotIn); also v1.7.1 |
 | `matchbinaries-mixed-operators` | own; In, NotIn, Prefix and Postfix on four hooks | kprobe-multi: every hook behaves as the last one (Postfix /tvw) |
 | `matchbinaries-mixed-operators-no-multi` | own; the same policy | `--disable-kprobe-multi`: each hook keeps its own matchBinaries |
-| `followchildren` | own; followChildren on one hook, none on another; helper execs another helper | an exec from the listed binary into another copy does not keep the match; also v1.7.1 |
+| `followchildren` | own; followChildren on one hook, none on another; helper execs another helper | an exec from the listed binary into another copy posts nothing; the second hook probably replaces the options of the first, see below; also v1.7.1 |
 | `matchargs-int` | own; signed int Equal, NotEqual, LT, GT, Mask on `sys_openat` (negative dirfd, 4294967196 reads as -100) | `--disable-kprobe-multi` |
 | `matchargs-string` | own; string Prefix, Postfix, Equal, NotPrefix, NotEqual incl. the empty string | `--disable-kprobe-multi`; also v1.7.1 |
 | `matchargs-file` | own; file arg Prefix, Postfix, Equal, NotPrefix, NotPostfix, NotEqual on `security_file_open` | `--disable-kprobe-multi` |
@@ -185,11 +185,15 @@ agent's events; without a session the evaluator posts the later calls too.
 - A matchBinaries operator is shared by all hooks of one policy: with In and
   NotIn, or Prefix and Postfix, on different hooks, the later hook's operator
   applies to all of them.
-- `followChildren` does not carry the match over an exec of another listed or
-  unlisted helper copy by the same process.
 - The agent refuses a syscall list InMap on a tracepoint arg that is not
   typed `syscall64`.
 - `rateLimit` with `rateLimitScope: global` posted every event.
+
+Not settled: whether `followChildren` carries the match over an exec. In
+`followchildren` it does not, but the policy has a second hook without the
+option. With kprobe-multi the hooks of a policy share the matchBinaries options
+of a selector index, so the second hook probably switches the option off for
+the first. The case does not show what the option does on its own.
 
 ## Calls the agent did not post
 

@@ -55,8 +55,10 @@ RHEL 9.3 to 9.8, in CentOS Stream 9 and in the Red Hat compatible kernel of
 Oracle Linux 9. RHEL 9.0 to 9.2, RHEL 10.0 to 10.2, CentOS Stream 10 and the
 UEK 7 and UEK 8 kernels of Oracle Linux 9 do not have it.
 
-The evaluator reads positions as mainline has them. The index 4 cases are
-listed as known differences in the tests.
+The evaluator does not read positions: it compares the values an event brings
+for the arguments of the hook. The agent does not export the value it read at
+index 4, and the tests that build the events themselves give the system call
+number, so the index 4 cases are listed as known differences.
 
 ### Hugepage size file
 

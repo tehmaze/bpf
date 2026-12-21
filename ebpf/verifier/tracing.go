@@ -1,6 +1,8 @@
 package verifier
 
 import (
+	"strings"
+
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/btf"
 	"github.com/tehmaze/bpf/ebpf/progs"
@@ -30,6 +32,9 @@ type traceTarget struct {
 	// nparams is the number of parameters.
 	param   []int
 	nparams int
+
+	// names are the parameter names of the prototype.
+	names []string
 
 	// ret is the type ID of the return value, 0 for void.
 	ret uint32
@@ -167,6 +172,9 @@ func resolveTarget(p *Program, c *config) (*traceTarget, error) {
 	t.name = name
 	t.ret = proto.Ref
 	t.nparams = len(proto.Params)
+	for _, prm := range proto.Params {
+		t.names = append(t.names, prm.Name)
+	}
 	for i, prm := range proto.Params {
 		if prm.Type == 0 {
 			return nil, notImpl("attach target %s is variadic", name)
@@ -230,21 +238,31 @@ func (tc tracingContext) Access(off, size int, write bool) (ctxAccess, bool) {
 		return ctxAccess{Unsupported: true}, true
 	}
 	switch typ.Kind {
-	case btf.KindInt, btf.KindEnum, btf.KindEnum64, btf.KindStruct, btf.KindUnion:
+	case btf.KindInt, btf.KindEnum, btf.KindEnum64:
 		if typ.Kind == btf.KindInt && typ.Size > 8 {
 			return ctxAccess{Unsupported: true}, true
 		}
+		return narrowSlot(size)
+	case btf.KindStruct, btf.KindUnion:
 		return scalarSlot(size)
 	case btf.KindPtr:
 	default:
 		return ctxAccess{Unsupported: true}, true
 	}
-	if size != 8 {
+	// A load of 1, 2 or 4 bytes at the start of a pointer slot reads part of
+	// the pointer. The oracle runs take it from Linux 5.10 up to 6.1, and
+	// refuse it from 6.6.
+	narrow := size != 8
+	if narrow && tc.c.since(6, 6) {
 		return fail("func '%s' size %d must be 8", t.name, size)
+	}
+	scalar := ctxAccess{Type: Scalar, Size: 8, Kernel: true}
+	if narrow {
+		scalar.Size = size
 	}
 	if typ.Ref == 0 {
 		// A pointer to void is as good as a scalar.
-		return ctxAccess{Type: Scalar, Size: 8}, true
+		return scalar, true
 	}
 	to := t.spec.Strip(typ.Ref)
 	if to == nil {
@@ -252,22 +270,88 @@ func (tc tracingContext) Access(off, size int, write bool) (ctxAccess, bool) {
 	}
 	switch to.Kind {
 	case btf.KindStruct, btf.KindUnion:
-		return ctxAccess{Type: PtrToBTFID, Size: 8, BTFID: to.ID}, true
+		if narrow {
+			return scalar, true
+		}
+		// A returned pointer may be NULL or an error value, which no
+		// run covers: a load through it is not judged.
+		a := ctxAccess{Type: PtrToBTFID, Size: 8, BTFID: to.ID, Kernel: slot < len(t.args)}
+		if slot < len(t.args) && tc.nullable(arg) {
+			a.Type, a.Weak = PtrToBTFIDOrNull, !tc.strictNullable(arg)
+		}
+		return a, true
 	case btf.KindInt:
+		if narrow && to.Size == 1 {
+			// The layouts take a pointer to a byte before Linux 6.1; this
+			// check does not, and the runs do not say which is right.
+			return ctxAccess{Unsupported: true}, true
+		}
 		if tc.c.since(6, 1) {
-			return ctxAccess{Type: Scalar, Size: 8}, true
+			return scalar, true
 		}
 		return fail("func '%s' arg%d type %s is not a struct", t.name, arg, to.Kind)
 	case btf.KindVoid:
 		// A pointer to const void: the releases before 6.18 have not
 		// been seen to take it.
-		if tc.c.since(6, 18) {
-			return ctxAccess{Type: Scalar, Size: 8}, true
+		if tc.c.since(6, 18) && !narrow {
+			return scalar, true
 		}
 	case btf.KindPtr:
-		if tc.c.since(7, 1) {
-			return ctxAccess{Type: Scalar, Size: 8}, true
+		if tc.c.since(7, 1) && !narrow {
+			return scalar, true
 		}
+	}
+	return ctxAccess{Unsupported: true}, true
+}
+
+// nullableSuffix is what the BTF of the kernel from Linux 7.0 on puts at the
+// end of the name of an argument that the hook may pass as NULL.
+const nullableSuffix = "__nullable"
+
+// lsmNullableLater lists the arguments of LSM hooks that the BTF of Linux 7.0
+// to 7.3 marks nullable and the BTF of the releases before does not: the
+// first argument of mmap_file, which the oracle runs show can be NULL on
+// every release (5.10 to 6.1 read zero through it, 6.6 to 6.19 take an
+// unchecked load and oops, 7.0 and later refuse one; upstream marked it in
+// 94e948b7e684). No other LSM hook argument carries the marker in those four
+// releases.
+var lsmNullableLater = map[string]int{"mmap_file": 0}
+
+// nullable reports whether the pointer in a slot may be NULL, as far as
+// anything shows: the BTF marks it, or a later release does.
+func (tc tracingContext) nullable(arg int) bool {
+	t := tc.t
+	if arg < len(t.names) && len(t.names[arg]) > len(nullableSuffix) && t.names[arg][len(t.names[arg])-len(nullableSuffix):] == nullableSuffix {
+		return true
+	}
+	if tc.lsm() {
+		if i, ok := lsmNullableLater[strings.TrimPrefix(t.name, "bpf_lsm_")]; ok && i == arg {
+			return true
+		}
+	}
+	return false
+}
+
+// strictNullable reports that a program has to check the pointer of an
+// argument before it loads through it: the oracle runs show the releases
+// from 7.0 refuse a load through an LSM hook's marked argument. Anywhere
+// else the pointer is nullable without a rule that the runs back, so a load
+// through it before the check is not judged.
+func (tc tracingContext) strictNullable(arg int) bool {
+	t := tc.t
+	return tc.lsm() && tc.c.since(7, 0) && arg < len(t.names) && strings.HasSuffix(t.names[arg], nullableSuffix)
+}
+
+// lsm reports whether the context is the one of an LSM hook.
+func (tc tracingContext) lsm() bool { return strings.HasPrefix(tc.t.name, "bpf_lsm_") }
+
+// narrowSlot is the load of size bytes of an argument slot that holds an
+// integer or an enum: the oracle runs take 1, 2, 4 and 8 bytes at the start
+// of the slot on every release from 5.10 to 7.3.
+func narrowSlot(size int) (ctxAccess, bool) {
+	switch size {
+	case 1, 2, 4, 8:
+		return ctxAccess{Type: Scalar, Size: size, Kernel: true}, true
 	}
 	return ctxAccess{Unsupported: true}, true
 }

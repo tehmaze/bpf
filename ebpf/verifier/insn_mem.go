@@ -320,8 +320,14 @@ func (w *walker) memAccess(st *verifierState, regno, insnOff, size int, write bo
 		if err := w.checkSock(regno, r, insnOff, size, write); err != nil {
 			return regState{}, err
 		}
-	case PtrToBTFID:
-		return regState{}, notImpl("access through a BTF pointer")
+	case PtrToBTFID, PtrToBTFIDOrNull:
+		if !r.BTFKernel || write {
+			if r.Type == PtrToBTFID {
+				return regState{}, notImpl("access through a BTF pointer")
+			}
+			return regState{}, errf(KindMemAccess, "R%d invalid mem access '%s'", regno, typeName(r))
+		}
+		return w.btfLoad(regno, r, insnOff, size, signed)
 	case ConstPtrToMap:
 		return regState{}, notImpl("access to a field of struct bpf_map")
 	default:
@@ -360,6 +366,9 @@ func (w *walker) ctxAccess(st *verifierState, regno int, r *regState, insnOff, s
 	if a.Unsupported {
 		return regState{}, notImpl("context field of type %s", typeName(&regState{Type: a.Type}))
 	}
+	if signed && size < 8 && a.Kernel {
+		return regState{}, notImpl("sign-extending load of a narrow trampoline argument")
+	}
 	if a.Type == Scalar || a.Type == NotInit {
 		return loadedScalar(size, signed), nil
 	}
@@ -368,7 +377,7 @@ func (w *walker) ctxAccess(st *verifierState, regno int, r *regState, insnOff, s
 		return regState{}, errf(KindContext, "invalid bpf_context access off=%d size=%d", insnOff, size)
 	}
 	p := newPtr(a.Type, 0)
-	p.BTFID = a.BTFID
+	p.BTFID, p.BTFKernel, p.BTFWeak = a.BTFID, a.Kernel, a.Weak
 	if isOrNull(a.Type) {
 		p.ID = w.newID()
 	}

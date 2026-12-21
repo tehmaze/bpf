@@ -22,6 +22,13 @@ type ctxAccess struct {
 	// BTFID is the BTF type ID of a PtrToBTFID.
 	BTFID uint32
 
+	// Kernel says that BTFID is a type of the kernel's BTF.
+	Kernel bool
+
+	// Weak marks a PtrToBTFIDOrNull whose null check is not judged: see
+	// [regState.BTFWeak].
+	Weak bool
+
 	// Err, when set on a refused access, is the error to report in place
 	// of the generic one.
 	Err error

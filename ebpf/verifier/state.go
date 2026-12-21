@@ -59,6 +59,21 @@ type regState struct {
 	// BTFID is the BTF type ID of a PtrToBTFID(OrNull).
 	BTFID uint32
 
+	// BTFKernel says that BTFID is a type of the kernel's BTF, which is
+	// what a tracing or LSM program's context and a load through such a
+	// pointer give. Other BTF pointers, such as a kernel symbol's, name a
+	// type of the program's own BTF.
+	BTFKernel bool
+
+	// BTFWalked marks a BTF pointer that a load through another BTF
+	// pointer produced.
+	BTFWalked bool
+
+	// BTFWeak marks a PtrToBTFIDOrNull whose null check the kernels do
+	// not all ask for, or that no oracle run covers: a program that
+	// loads through it before the check is not judged.
+	BTFWeak bool
+
 	// Frame is the call frame a PtrToStack points into.
 	Frame int
 
@@ -491,9 +506,10 @@ func regCovers(old, cur *regState, ids map[uint32]uint32) bool {
 	case PtrToMemOrNull:
 		return old.MemSize == cur.MemSize && old.Alloc == cur.Alloc && idCovers(old.ID, cur.ID, ids)
 	case PtrToBTFID:
-		return old.BTFID == cur.BTFID
+		return old.BTFID == cur.BTFID && old.BTFKernel == cur.BTFKernel && old.BTFWalked == cur.BTFWalked
 	case PtrToBTFIDOrNull:
-		return old.BTFID == cur.BTFID && idCovers(old.ID, cur.ID, ids)
+		return old.BTFID == cur.BTFID && old.BTFKernel == cur.BTFKernel && old.BTFWalked == cur.BTFWalked &&
+			old.BTFWeak == cur.BTFWeak && idCovers(old.ID, cur.ID, ids)
 	case PtrToSockCommonOrNull, PtrToSocketOrNull, PtrToTCPSockOrNull:
 		return idCovers(old.ID, cur.ID, ids)
 	}

@@ -54,6 +54,7 @@ func (s *verifierState) resolveNull(id uint32, isNull bool) {
 			r.Type = PtrToMem
 		case PtrToBTFIDOrNull:
 			r.Type = PtrToBTFID
+			r.BTFWeak = false
 		case PtrToSockCommonOrNull:
 			r.Type = PtrToSockCommon
 		case PtrToSocketOrNull:

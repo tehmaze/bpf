@@ -12,10 +12,10 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/tehmaze/bpf/internal/since"
-
+	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/ctx"
 	"github.com/tehmaze/bpf/ebpf/progs"
+	"github.com/tehmaze/bpf/internal/since"
 )
 
 // The sockopt oracle runs cgroup getsockopt and setsockopt programs on real
@@ -194,6 +194,7 @@ func soCases() []soCase {
 		set("optlen 0", soLE32(0x1234), sockoptAct{rewrite: cgPtr(uint32(0x5678)), optlen: cgPtr(int32(0)), ret: 1}),
 		set("optlen -1", soLE32(0x1234), sockoptAct{rewrite: cgPtr(uint32(0x5678)), optlen: cgPtr(int32(-1)), ret: 1}),
 		set("optlen grows past the value", soLE32(0x1234), sockoptAct{optlen: cgPtr(int32(8)), ret: 1}),
+		set("optlen grows past 32", soLE32(0x1234), sockoptAct{optlen: cgPtr(int32(40)), ret: 1}),
 		set("optlen below -1", soLE32(0x1234), sockoptAct{optlen: cgPtr(int32(-5)), ret: 1}),
 		set("optlen shrinks to 2", soLE32(0x1234), sockoptAct{rewrite: cgPtr(uint32(0x5678)), optlen: cgPtr(int32(2)), ret: 1}),
 		set("5000 bytes", big, sockoptAct{ret: 1}),
@@ -252,7 +253,7 @@ type soHostRule struct {
 
 // soPredictSet applies the documented rules for a setsockopt hook to the
 // context after the run.
-func soPredictSet(c *ctx.Sockopt, orig []byte, ret uint64, before soState) soHostRule {
+func soPredictSet(k bpf.KernelVersion, c *ctx.Sockopt, orig []byte, ret uint64, before soState) soHostRule {
 	if verdict, _ := ctx.CgroupVerdict(ret, 0); verdict != 0 {
 		return soHostRule{errno: syscall.Errno(-verdict), state: before}
 	}
@@ -265,7 +266,9 @@ func soPredictSet(c *ctx.Sockopt, orig []byte, ret uint64, before soState) soHos
 	case c.Optlen == -1:
 		return soHostRule{state: before}
 	case c.Optlen < -1 || int(c.Optlen) > visible:
-		if len(orig) > 4096 && c.Optlen >= 0 {
+		// From Linux 5.15 (5.10 still fails) a caller's value beyond one page
+		// makes the kernel ignore the program's buffer instead.
+		if len(orig) > 4096 && c.Optlen >= 0 && k.AtLeast(soIgnoresBigBuffer) {
 			return apply(c.Level, c.Optname, orig)
 		}
 		return soHostRule{errno: syscall.EFAULT, state: before}
@@ -275,16 +278,34 @@ func soPredictSet(c *ctx.Sockopt, orig []byte, ret uint64, before soState) soHos
 	return apply(c.Level, c.Optname, c.Optval()[:c.Optlen])
 }
 
-// soPredictGet applies the documented rules for a getsockopt hook.
-func soPredictGet(c *ctx.Sockopt, ret uint64, bufLen int) soHostRule {
+// soPredictGet applies the rules for a getsockopt hook. The program's buffer
+// is capped at one page, so an optlen above 4096 fails whatever the caller's
+// buffer. Before Linux 5.18 a program that returns 0 always fails with
+// EPERM, and a retval that it changed to another error than the kernel's
+// fails with EFAULT (observed on 5.4, 5.10 and 5.15).
+func soPredictGet(k bpf.KernelVersion, c *ctx.Sockopt, ret uint64, bufLen int, kretval int32) soHostRule {
+	if k.Compare(soRetvalHelpers) < 0 {
+		switch {
+		case ret&1 == 0:
+			return soHostRule{errno: syscall.EPERM}
+		case c.Retval != 0 && c.Retval != kretval:
+			return soHostRule{errno: syscall.EFAULT}
+		}
+	}
 	if verdict, _ := ctx.CgroupVerdict(ret, c.Retval); verdict != 0 {
 		return soHostRule{errno: syscall.Errno(-verdict)}
 	}
-	if c.Optlen < 0 || int(c.Optlen) > bufLen {
+	if c.Optlen < 0 || int(c.Optlen) > min(bufLen, 4096) {
 		return soHostRule{errno: syscall.EFAULT}
 	}
 	return soHostRule{n: int(c.Optlen), val: bytes.Clone(c.Optval()[:min(int(c.Optlen), len(c.Optval()))])}
 }
+
+// Releases where the rules of the sockopt hooks change.
+var (
+	soIgnoresBigBuffer = bpf.KernelVersion{Major: 5, Minor: 15}
+	soRetvalHelpers    = bpf.KernelVersion{Major: 5, Minor: 18}
+)
 
 // TestOracleSockopt runs the scenarios of soCases, see the comment at the top
 // of the file for the two comparisons it makes.
@@ -350,24 +371,21 @@ func TestOracleSockopt(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			orig := bytes.Clone(c.Optval())
-			if !tc.get && len(tc.val) > len(orig) {
-				orig = tc.val
-			}
+			orig := tc.val
 			env := &ctx.Env{}
 			model, ret, merr := ld.model(c, env)
 			if merr != nil {
 				t.Fatalf("interpreter: %v", merr)
 			}
-			if v, _ := ld.slotValue(rec, "level"); v == 0 {
+			if v, _ := ld.slotValue(rec, "sk family"); v == 0 {
 				t.Fatalf("the program did not run (the call: %s)", describe(callErr))
 			}
-			ld.compare(t, "record", rec, model)
+			ld.compare(t, "record", rec, model, nil)
 
 			// The effect of the call.
 			if !tc.get {
 				after := soObserve(t, fd)
-				want := soPredictSet(c, orig, ret, before)
+				want := soPredictSet(k, c, orig, ret, before)
 				t.Logf("kernel %v: %s: call %s, mark %#x tos %#x ttl %d; the host rule says %s, mark %#x tos %#x ttl %d",
 					k, tc.name, describe(callErr), after.mark, after.tos, after.ttl, describe(orNil(want.errno)),
 					want.state.mark, want.state.tos, want.state.ttl)
@@ -379,7 +397,7 @@ func TestOracleSockopt(t *testing.T) {
 						after.mark, after.tos, after.ttl, want.state.mark, want.state.tos, want.state.ttl)
 				}
 			} else {
-				want := soPredictGet(c, ret, tc.bufLen)
+				want := soPredictGet(k, c, ret, tc.bufLen, tc.kretval)
 				t.Logf("kernel %v: %s: call %s, optlen %d, value % x; the host rule says %s, optlen %d, value % x",
 					k, tc.name, describe(callErr), gotN, gotBuf[:min(len(gotBuf), 8)], describe(orNil(want.errno)), want.n, want.val[:min(len(want.val), 8)])
 				if !soSameErrno(callErr, want.errno) {

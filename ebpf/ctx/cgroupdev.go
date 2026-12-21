@@ -2,21 +2,6 @@ package ctx
 
 import "fmt"
 
-// The access and device type bits of [CgroupDevice.AccessType]
-// (BPF_DEVCG_ACC_* and BPF_DEVCG_DEV_* in include/uapi/linux/bpf.h).
-const (
-	// DevcgAccMknod, DevcgAccRead and DevcgAccWrite are the accesses a
-	// device hook decides on. A request can carry several: opening a device
-	// for reading and writing is read and write together.
-	DevcgAccMknod uint32 = 1 << 0
-	DevcgAccRead  uint32 = 1 << 1
-	DevcgAccWrite uint32 = 1 << 2
-
-	// DevcgDevBlock and DevcgDevChar are the device types.
-	DevcgDevBlock uint32 = 1 << 0
-	DevcgDevChar  uint32 = 1 << 1
-)
-
 // CgroupDevice is the context of a BPF_PROG_TYPE_CGROUP_DEVICE program,
 // struct bpf_cgroup_dev_ctx: an access to a device node that the cgroup
 // controls, as open and mknod make it. The program reads the fields and
@@ -26,8 +11,8 @@ const (
 // see [CgroupVerdict].
 type CgroupDevice struct {
 	// AccessType is access_type as the kernel exposes it: the access bits
-	// (the Devcg Acc constants) in the upper 16 bits and the device type
-	// (the Devcg Dev constants) in the lower 16, so a 2-byte load at
+	// (BPF_DEVCG_ACC_MKNOD 1, READ 2, WRITE 4) in the upper 16 bits and the
+	// device type (BPF_DEVCG_DEV_BLOCK 1, CHAR 2) in the lower 16, so a 2-byte load at
 	// offset 0 gives the type and one at offset 2 the access.
 	AccessType uint32
 

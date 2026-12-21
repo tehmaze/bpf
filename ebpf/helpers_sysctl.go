@@ -2,6 +2,7 @@ package ebpf
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/ctx"
@@ -57,8 +58,8 @@ func init() {
 //	    base name ("tcp_mem"), and a NUL into buf. It returns the length of
 //	    the name without the NUL. A buffer that is too small gets the name
 //	    truncated and a NUL at its end, and the result is -E2BIG; buf_len 0
-//	    writes nothing and gives -E2BIG too. Flags other than the base name
-//	    flag give -EINVAL and a zeroed buffer.
+//	    writes nothing and gives -E2BIG too. Flag bits other than the base
+//	    name flag are ignored (measured on Linux 5.4 to 7.3).
 //	102 bpf_sysctl_get_current_value(ctx, buf, buf_len)  copies the whole
 //	    current value as /proc/sys presents it, newline included,
 //	    whatever file_pos is, followed by a NUL, and returns its length. A
@@ -145,13 +146,10 @@ func helperSysctlGetName(c *Call) (uint64, error) {
 	if err != nil {
 		return 0, err
 	}
-	if c.R4&^SysctlBaseName != 0 {
-		clear(buf)
-		return negErrno(eINVAL), nil
-	}
+	// The kernel tests the one flag it knows and ignores the other bits.
 	name := s.Name
 	if c.R4&SysctlBaseName != 0 {
-		name = s.BaseName()
+		name = name[strings.LastIndexByte(name, '/')+1:]
 	}
 	return negOrLen(copySysctlValue(buf, []byte(name))), nil
 }

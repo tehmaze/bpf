@@ -10,7 +10,7 @@ import (
 )
 
 func TestCgroupDeviceLoads(t *testing.T) {
-	d := &ctx.CgroupDevice{AccessType: (ctx.DevcgAccRead|ctx.DevcgAccWrite)<<16 | ctx.DevcgDevChar, Major: 0x01020304, Minor: 5}
+	d := &ctx.CgroupDevice{AccessType: (2|4)<<16 | 2, Major: 0x01020304, Minor: 5}
 	for _, tc := range []struct {
 		off, size uint32
 		want      uint64
@@ -67,15 +67,6 @@ func TestSysctlContext(t *testing.T) {
 	if _, err := s.Load(8, 4); !errors.Is(err, ctx.ErrAccess) {
 		t.Errorf("Load past the struct: %v", err)
 	}
-	if got := s.BaseName(); got != "ip_local_port_range" {
-		t.Errorf("BaseName = %q", got)
-	}
-	if got := (&ctx.Sysctl{Name: "domainname"}).BaseName(); got != "domainname" {
-		t.Errorf("BaseName without a slash = %q", got)
-	}
-	if got := (&ctx.Sysctl{}).BaseName(); got != "" {
-		t.Errorf("BaseName of an empty name = %q", got)
-	}
 	if l, ok := ctx.Lookup(progs.TypeCgroupSysctl, progs.AttachCgroupSysctl); !ok || s.Layout() != l {
 		t.Error("Layout is not the lookup's layout")
 	}
@@ -111,11 +102,24 @@ func TestNewSockopt(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if s.AttachType() != at || s.Level != 6 || s.Optname != 13 || s.Optlen != 6000 || s.Retval != 0 {
+		if s.Level != 6 || s.Optname != 13 || s.Optlen != 6000 || s.Retval != 0 {
 			t.Errorf("%v: %+v", at, s)
 		}
 		if len(s.Optval()) != 4096 {
 			t.Errorf("%v: the program sees %d bytes, want 4096", at, len(s.Optval()))
+		}
+		short, err := ctx.NewSockopt(at, nil, 6, 13, []byte{1, 2, 3, 4})
+		if err != nil {
+			t.Fatal(err)
+		}
+		// A setsockopt program reaches 32 bytes of a short value, a
+		// getsockopt program only the buffer it was given.
+		want := 4
+		if at == progs.AttachCgroupSetsockopt {
+			want = 32
+		}
+		if len(short.Optval()) != want || short.Optlen != 4 || !bytes.Equal(short.Optval()[:4], []byte{1, 2, 3, 4}) {
+			t.Errorf("%v: a 4-byte value gives %d visible bytes and optlen %d, want %d and 4", at, len(short.Optval()), short.Optlen, want)
 		}
 		if p, w := s.Packet(); !w || len(p) != 4096 || &p[0] != &s.Optval()[0] {
 			t.Errorf("%v: Packet is not the writable value", at)
@@ -133,7 +137,7 @@ func TestNewSockopt(t *testing.T) {
 		t.Fatal(err)
 	}
 	val[1] = 9
-	if !bytes.Equal(s.Optval(), []byte{1, 7, 7, 7}) {
+	if !bytes.Equal(s.Optval()[:4], []byte{1, 7, 7, 7}) {
 		t.Errorf("Optval = %v: NewSockopt must copy", s.Optval())
 	}
 	for _, at := range []progs.AttachType{0, progs.AttachCgroupInet4Bind, progs.AttachCgroupDevice} {
@@ -197,7 +201,7 @@ func TestSockoptLoadStore(t *testing.T) {
 	if err := set.Store(24, 4, 41); err != nil || set.Level != 41 {
 		t.Errorf("Store level: %v, %d", err, set.Level)
 	}
-	if v, err := set.Load(16, 8); err != nil || v.Kind != ctx.KindPacketEnd || v.V != 0 {
+	if v, err := set.Load(16, 8); err != nil || v.Kind != ctx.KindPacketEnd || v.V != 32 {
 		t.Errorf("optval_end of an empty value: %+v, %v", v, err)
 	}
 }

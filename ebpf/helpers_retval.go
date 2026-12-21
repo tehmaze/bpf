@@ -2,7 +2,6 @@ package ebpf
 
 import (
 	"github.com/tehmaze/bpf/ebpf/ctx"
-	"github.com/tehmaze/bpf/ebpf/progs"
 )
 
 // Helper IDs of the return value helpers in helpers_retval.go.
@@ -57,8 +56,15 @@ func registerRetvalHelpers(h *HelperSet, _ *helperConfig) {
 // field of a getsockopt context, which the kernel makes the same value as the
 // helpers' (Linux 5.18), else [ctx.Env.Retval].
 func retvalOf(c *Call) *int32 {
-	if s, ok := c.Context().(*ctx.Sockopt); ok && s.AttachType() == progs.AttachCgroupGetsockopt {
+	if s, ok := c.Context().(*ctx.Sockopt); ok && hasRetval(s) {
 		return &s.Retval
 	}
 	return &c.Env().Retval
+}
+
+// hasRetval reports whether the context is a getsockopt one, the only layout
+// with a retval field (at offset 36).
+func hasRetval(s *ctx.Sockopt) bool {
+	_, ok := s.Layout().FieldAt(36)
+	return ok
 }

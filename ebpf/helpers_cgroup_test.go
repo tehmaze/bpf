@@ -42,6 +42,14 @@ func wantBuf(prefix string, rest byte) []byte {
 	return b
 }
 
+// The access and device type bits of access_type (BPF_DEVCG_*).
+const (
+	devAccRead  uint32 = 1 << 1
+	devAccWrite uint32 = 1 << 2
+	devChar     uint32 = 1 << 1
+	devBlock    uint32 = 1 << 0
+)
+
 func TestSysctlGetName(t *testing.T) {
 	const full, base = "net/ipv4/tcp_mem", "tcp_mem"
 	for _, tc := range []struct {
@@ -60,8 +68,9 @@ func TestSysctlGetName(t *testing.T) {
 		{"truncated", full, 8, 0, negE(e2BIG), wantBuf("net/ipv\x00", 0xaa)},
 		{"one byte buffer holds the NUL", full, 1, 0, negE(e2BIG), wantBuf("\x00", 0xaa)},
 		{"empty buffer", full, 0, 0, negE(e2BIG), wantBuf("", 0xaa)},
-		{"unknown flag", full, 32, 2, negE(eINVAL), wantBuf("", 0)},
-		{"base flag with another", full, 16, 3, negE(eINVAL), wantBuf(string(make([]byte, 16)), 0xaa)},
+		{"unknown flag is ignored", full, 32, 2, uint64(len(full)), wantBuf(full, 0)},
+		{"base flag with another", full, 32, 3, uint64(len(base)), wantBuf(base, 0)},
+		{"unknown flag with a short buffer", full, 16, 2, negE(e2BIG), wantBuf("net/ipv4/tcp_me\x00", 0xaa)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := &ctx.Sysctl{Name: tc.sysct}
@@ -320,9 +329,9 @@ func TestCgroupDevice(t *testing.T) {
 		ldx(SizeW, R4, R1, 4), // major
 		ldx(SizeW, R5, R1, 8), // minor
 		movK(R0, 0),
-		jmpK(JumpNE, R3, int32(ctx.DevcgDevChar), 5),
+		jmpK(JumpNE, R3, int32(devChar), 5),
 		jmpK(JumpNE, R4, 1, 4),
-		jmpK(JumpNE, R2, int32(ctx.DevcgAccRead), 3),
+		jmpK(JumpNE, R2, int32(devAccRead), 3),
 		jmpK(JumpGT, R5, 5, 2),
 		jmpK(JumpLT, R5, 3, 1),
 		movK(R0, 1),
@@ -333,12 +342,12 @@ func TestCgroupDevice(t *testing.T) {
 		d    ctx.CgroupDevice
 		want uint64
 	}{
-		{"read null", ctx.CgroupDevice{AccessType: ctx.DevcgAccRead<<16 | ctx.DevcgDevChar, Major: 1, Minor: 3}, 1},
-		{"read zero", ctx.CgroupDevice{AccessType: ctx.DevcgAccRead<<16 | ctx.DevcgDevChar, Major: 1, Minor: 5}, 1},
-		{"read random", ctx.CgroupDevice{AccessType: ctx.DevcgAccRead<<16 | ctx.DevcgDevChar, Major: 1, Minor: 8}, 0},
-		{"write null", ctx.CgroupDevice{AccessType: ctx.DevcgAccWrite<<16 | ctx.DevcgDevChar, Major: 1, Minor: 3}, 0},
-		{"block device", ctx.CgroupDevice{AccessType: ctx.DevcgAccRead<<16 | ctx.DevcgDevBlock, Major: 1, Minor: 3}, 0},
-		{"another major", ctx.CgroupDevice{AccessType: ctx.DevcgAccRead<<16 | ctx.DevcgDevChar, Major: 4, Minor: 3}, 0},
+		{"read null", ctx.CgroupDevice{AccessType: devAccRead<<16 | devChar, Major: 1, Minor: 3}, 1},
+		{"read zero", ctx.CgroupDevice{AccessType: devAccRead<<16 | devChar, Major: 1, Minor: 5}, 1},
+		{"read random", ctx.CgroupDevice{AccessType: devAccRead<<16 | devChar, Major: 1, Minor: 8}, 0},
+		{"write null", ctx.CgroupDevice{AccessType: devAccWrite<<16 | devChar, Major: 1, Minor: 3}, 0},
+		{"block device", ctx.CgroupDevice{AccessType: devAccRead<<16 | devBlock, Major: 1, Minor: 3}, 0},
+		{"another major", ctx.CgroupDevice{AccessType: devAccRead<<16 | devChar, Major: 4, Minor: 3}, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d := tc.d
@@ -397,22 +406,25 @@ func optvalProg() []Instruction {
 func TestSockoptOptval(t *testing.T) {
 	for _, tc := range []struct {
 		name string
+		at   progs.AttachType
 		val  []byte
 		want uint64
-		left []byte
+		left []byte // the first bytes of the value after the run
 	}{
-		{"four bytes", []byte{9, 8, 7, 6}, 0x06070809, []byte{1, 8, 7, 6}},
-		{"longer", []byte{9, 8, 7, 6, 5}, 0x06070809, []byte{1, 8, 7, 6, 5}},
-		{"too short to read", []byte{9, 8, 7}, 0, []byte{9, 8, 7}},
-		{"empty", nil, 0, []byte{}},
+		{"four bytes", progs.AttachCgroupSetsockopt, []byte{9, 8, 7, 6}, 0x06070809, []byte{1, 8, 7, 6}},
+		{"longer", progs.AttachCgroupSetsockopt, []byte{9, 8, 7, 6, 5}, 0x06070809, []byte{1, 8, 7, 6, 5}},
+		{"short value is padded at setsockopt", progs.AttachCgroupSetsockopt, []byte{9, 8, 7}, 0x00070809, []byte{1, 8, 7, 0}},
+		{"empty is padded at setsockopt", progs.AttachCgroupSetsockopt, nil, 0, []byte{1, 0, 0, 0}},
+		{"too short to read at getsockopt", progs.AttachCgroupGetsockopt, []byte{9, 8, 7}, 0, []byte{9, 8, 7}},
+		{"empty at getsockopt", progs.AttachCgroupGetsockopt, nil, 0, []byte{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s := mustSockopt(t, progs.AttachCgroupSetsockopt, 1, 2, tc.val)
+			s := mustSockopt(t, tc.at, 1, 2, tc.val)
 			if got := runWith(t, optvalProg(), s, nil); got != tc.want {
 				t.Errorf("returned %#x, want %#x", got, tc.want)
 			}
-			if !bytes.Equal(s.Optval(), tc.left) {
-				t.Errorf("Optval = %v, want %v", s.Optval(), tc.left)
+			if !bytes.HasPrefix(s.Optval(), tc.left) {
+				t.Errorf("Optval = %v, want it to start with %v", s.Optval(), tc.left)
 			}
 		})
 	}

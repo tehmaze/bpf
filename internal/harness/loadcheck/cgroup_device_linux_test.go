@@ -57,9 +57,9 @@ func TestOracleCgroupDevice(t *testing.T) {
 		}
 	}
 	const (
-		rd = ctx.DevcgAccRead
-		wr = ctx.DevcgAccWrite
-		mk = ctx.DevcgAccMknod
+		rd = devAccRead
+		wr = devAccWrite
+		mk = devAccMknod
 	)
 	for _, tc := range []struct {
 		name         string
@@ -67,16 +67,16 @@ func TestOracleCgroupDevice(t *testing.T) {
 		access, kind uint32
 		major, minor uint32
 	}{
-		{"open null O_RDONLY", open("/dev/null", unix.O_RDONLY), rd, ctx.DevcgDevChar, 1, 3},
-		{"open null O_WRONLY", open("/dev/null", unix.O_WRONLY), wr, ctx.DevcgDevChar, 1, 3},
-		{"open null O_RDWR", open("/dev/null", unix.O_RDWR), rd | wr, ctx.DevcgDevChar, 1, 3},
-		{"open zero O_RDONLY", open("/dev/zero", unix.O_RDONLY), rd, ctx.DevcgDevChar, 1, 5},
-		{"open zero O_RDWR", open("/dev/zero", unix.O_RDWR), rd | wr, ctx.DevcgDevChar, 1, 5},
-		{"mknod char 1:3", mknod("null", unix.S_IFCHR, 1, 3), mk, ctx.DevcgDevChar, 1, 3},
-		{"mknod char 1:5", mknod("zero", unix.S_IFCHR, 1, 5), mk, ctx.DevcgDevChar, 1, 5},
-		{"mknod block 7:0", mknod("loop0", unix.S_IFBLK, 7, 0), mk, ctx.DevcgDevBlock, 7, 0},
-		{"mknod block 1:5", mknod("blk15", unix.S_IFBLK, 1, 5), mk, ctx.DevcgDevBlock, 1, 5},
-		{"mknod char 259:70000", mknod("big", unix.S_IFCHR, 259, 70000), mk, ctx.DevcgDevChar, 259, 70000},
+		{"open null O_RDONLY", open("/dev/null", unix.O_RDONLY), rd, devChar, 1, 3},
+		{"open null O_WRONLY", open("/dev/null", unix.O_WRONLY), wr, devChar, 1, 3},
+		{"open null O_RDWR", open("/dev/null", unix.O_RDWR), rd | wr, devChar, 1, 3},
+		{"open zero O_RDONLY", open("/dev/zero", unix.O_RDONLY), rd, devChar, 1, 5},
+		{"open zero O_RDWR", open("/dev/zero", unix.O_RDWR), rd | wr, devChar, 1, 5},
+		{"mknod char 1:3", mknod("null", unix.S_IFCHR, 1, 3), mk, devChar, 1, 3},
+		{"mknod char 1:5", mknod("zero", unix.S_IFCHR, 1, 5), mk, devChar, 1, 5},
+		{"mknod block 7:0", mknod("loop0", unix.S_IFBLK, 7, 0), mk, devBlock, 7, 0},
+		{"mknod block 1:5", mknod("blk15", unix.S_IFBLK, 1, 5), mk, devBlock, 1, 5},
+		{"mknod char 259:70000", mknod("big", unix.S_IFCHR, 259, 70000), mk, devChar, 259, 70000},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ld.clear(t)
@@ -104,7 +104,7 @@ func TestOracleCgroupDevice(t *testing.T) {
 			if merr != nil {
 				t.Fatalf("interpreter: %v", merr)
 			}
-			ld.compare(t, "record", rec, model)
+			ld.compare(t, "record", rec, model, nil)
 
 			// The verdict.
 			verdict, _ := ctx.CgroupVerdict(ret, 0)

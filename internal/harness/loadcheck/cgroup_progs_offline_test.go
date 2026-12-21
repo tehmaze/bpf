@@ -43,7 +43,7 @@ func cgOfflineCases() []cgOfflineCase {
 	cases := []cgOfflineCase{
 		{"device", cgDeviceProgram(dev, bpf.KernelVersion{}, 1, 5), progs.TypeCgroupDevice, progs.AttachCgroupDevice,
 			func(*testing.T) ctx.Context {
-				return &ctx.CgroupDevice{AccessType: ctx.DevcgAccRead<<16 | ctx.DevcgDevChar, Major: 1, Minor: 3}
+				return &ctx.CgroupDevice{AccessType: devAccRead<<16 | devChar, Major: 1, Minor: 3}
 			}},
 		{"sysctl helpers", cgSysctlHelpers(), progs.TypeCgroupSysctl, progs.AttachCgroupSysctl, sysctl},
 		{"sysctl override", cgSysctlOverride("viaBPF\n", 0), progs.TypeCgroupSysctl, progs.AttachCgroupSysctl, sysctl},
@@ -130,7 +130,7 @@ func TestCgroupProgramRecord(t *testing.T) {
 	}
 	for name, want := range map[string]int64{
 		"level": 1, "optname": 36, "optlen": 4, "sk family": 2, "sk protocol": 6,
-		"value reaches 4": 1, "value reaches 8": 0, "value[0:4]": 1, "value[4:8]": 0, "value[0:4] after": 0x5678,
+		"value reaches 4": 1, "value reaches 32": 1, "value reaches 33": 0, "value[0:4]": 1, "value[4:8]": 0, "value[0:4] after": 0x5678,
 	} {
 		if got, ok := p.slotValue(value, name); !ok || got != want {
 			t.Errorf("slot %q = %d, %v, want %d", name, got, ok, want)

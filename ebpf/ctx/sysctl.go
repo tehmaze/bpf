@@ -3,7 +3,6 @@ package ctx
 import (
 	"bytes"
 	"fmt"
-	"strings"
 )
 
 // Sysctl is the context of a BPF_PROG_TYPE_CGROUP_SYSCTL program, struct
@@ -27,8 +26,9 @@ type Sysctl struct {
 	FilePos uint32
 
 	// Name is the full name of the sysctl, the path below /proc/sys with
-	// slashes, for example "net/ipv4/ip_local_port_range". The base name is
-	// the part after the last slash.
+	// slashes, for example "net/ipv4/ip_local_port_range". The base name
+	// that bpf_sysctl_get_name gives with a flag is the part after the last
+	// slash.
 	Name string
 
 	// Current is the value as a read of the file presents it, newline
@@ -46,11 +46,6 @@ type Sysctl struct {
 }
 
 var _ Context = (*Sysctl)(nil)
-
-// BaseName returns the part of [Sysctl.Name] after its last slash.
-func (s *Sysctl) BaseName() string {
-	return s.Name[strings.LastIndexByte(s.Name, '/')+1:]
-}
 
 // NewValue returns the value that a write goes on with after the run: what
 // bpf_sysctl_set_new_value stored if a program called it, else [Sysctl.New].

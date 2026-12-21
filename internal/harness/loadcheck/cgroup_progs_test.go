@@ -189,10 +189,19 @@ func (p *cgProg) model(c ctx.Context, env *ctx.Env) (value []byte, ret uint64, e
 // diff describes where two values of the map differ, by recorded name.
 func (p *cgProg) diff(kernel, model []byte) []string {
 	var out []string
-	for _, r := range p.parts {
+	for _, r := range p.differing(kernel, model) {
 		k, m := kernel[r.off:r.off+r.n], model[r.off:r.off+r.n]
-		if !bytes.Equal(k, m) {
-			out = append(out, fmt.Sprintf("%s: kernel %s, interpreter %s", r.name, cgShow(k, r.num), cgShow(m, r.num)))
+		out = append(out, fmt.Sprintf("%s: kernel %s, interpreter %s", r.name, cgShow(k, r.num), cgShow(m, r.num)))
+	}
+	return out
+}
+
+// differing returns the recorded parts that differ.
+func (p *cgProg) differing(kernel, model []byte) []cgRegion {
+	var out []cgRegion
+	for _, r := range p.parts {
+		if !bytes.Equal(kernel[r.off:r.off+r.n], model[r.off:r.off+r.n]) {
+			out = append(out, r)
 		}
 	}
 	return out
@@ -226,6 +235,15 @@ func (p *cgProg) slotValue(value []byte, name string) (int64, bool) {
 }
 
 // ---- device ----
+
+// The access and device type bits of access_type (BPF_DEVCG_*).
+const (
+	devAccMknod uint32 = 1 << 0
+	devAccRead  uint32 = 1 << 1
+	devAccWrite uint32 = 1 << 2
+	devBlock    uint32 = 1 << 0
+	devChar     uint32 = 1 << 1
+)
 
 // cgOp is a load of size bytes at off of a context.
 type cgOp struct{ off, size uint32 }
@@ -464,7 +482,7 @@ func cgPtr[T any](v T) *T { return &v }
 
 // sockoptLadder are the sizes at which the program tests whether the value
 // is that long.
-var sockoptLadder = []int32{1, 2, 4, 8, 16, 4096, 4097}
+var sockoptLadder = []int32{1, 2, 4, 8, 16, 31, 32, 33, 64, 128, 256, 512, 1024, 2048, 4095, 4096, 4097}
 
 // cgSockopt records the context, the socket, the reach of the value and its
 // first bytes, acts, and records the fields again.

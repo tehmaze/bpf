@@ -71,6 +71,10 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `ebpf/maps`: LRU, per-CPU, LPM trie, ring buffer, perf event array, queue,
   stack, bloom filter, stack trace, task storage, cgroup storage, socket
   storage, and array and hash of maps.
+- `ebpf/maps`: maps keep their flags, so a program can no longer store into a
+  map with `BPF_F_RDONLY_PROG`, such as `.rodata`, or load from one with
+  `BPF_F_WRONLY_PROG`. A map of maps refuses an inner map whose flags differ
+  from the template's.
 - `ebpf/maps`: updates leave a value's `struct bpf_spin_lock` alone and accept
   `BPF_F_LOCK`; `LookupElem` gives user space a copy with the lock cleared.
 - `ebpf/ctx`: XDP, skb (also for LWT programs), kprobe, tracepoint, raw

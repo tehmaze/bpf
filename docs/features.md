@@ -112,6 +112,8 @@ program counter, and `KernelVersion`.
   error conditions, and `Errno` to map errors to Linux errno values.
 - A value's `struct bpf_spin_lock` is left alone by updates, which accept
   `BPF_F_LOCK`; `LookupElem` returns user space a copy with the lock cleared.
+- Maps with `FlagRdonlyProg` or `FlagWronlyProg` refuse a program's stores or
+  loads, for the map types that take these flags in the kernel.
 - Values can hold kptrs (`Spec.Kptrs`, found from BTF by `ebpf/object`). Only
   `task_struct` references are modelled; user-space updates release them as
   each kernel release does, and other pointees are refused.

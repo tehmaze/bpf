@@ -296,7 +296,7 @@ func (k *kernelObject) createMap(m *object.MapSpec) (int, error) {
 	}
 	attr := mapCreateAttr{
 		MapType: uint32(m.Type), KeySize: m.KeySize, ValueSize: m.ValueSize,
-		MaxEntries: n, MapFlags: m.Flags, MapExtra: m.MapExtra,
+		MaxEntries: n, MapFlags: noPreallocFor(m), MapExtra: m.MapExtra,
 	}
 	copy(attr.MapName[:len(attr.MapName)-1], m.Name)
 	if m.Inner != nil {
@@ -629,3 +629,24 @@ func btfGlobalFuncs() bool {
 	return globalFuncProbe.ok
 }
 
+// tracingMapsFree is the first release whose verifier lets a tracing program
+// use a hash map that allocates its elements at run time: before it, a kprobe
+// or uprobe program is refused with "trace type programs with run-time
+// allocated hash maps are unsafe".
+var tracingMapsFree = bpf.KernelVersion{Major: 5, Minor: 11}
+
+// noPreallocFor is the flags of the map of a spec. Before 5.11 a hash map the
+// objects declare with BPF_F_NO_PREALLOC is made without the flag: the flag
+// only says when the memory of the elements is taken, so the contents of the
+// map are the same.
+func noPreallocFor(m *object.MapSpec) uint32 {
+	const noPrealloc = 1 // BPF_F_NO_PREALLOC
+	kv, _ := loadcheck.RunningKernel()
+	switch m.Type {
+	case maps.TypeHash, maps.TypePerCPUHash:
+		if kv.Compare(tracingMapsFree) < 0 {
+			return m.Flags &^ noPrealloc
+		}
+	}
+	return m.Flags
+}

@@ -95,7 +95,17 @@ var (
 	fibTBIDSince      = bpf.KernelVersion{Major: 6, Minor: 6}
 	fibSrcSince       = bpf.KernelVersion{Major: 6, Minor: 12}
 	fibMarkSince      = bpf.KernelVersion{Major: 6, Minor: 12}
+
+	// redirectPeerFlag2Since is the first release where bpf_redirect_peer
+	// accepts a flag at bit 1: the oracle saw TC_ACT_REDIRECT for flags 2
+	// on 7.3, and TC_ACT_SHOT on 7.2 and every older kernel. What the flag
+	// does is not known; the model keeps it in [ctx.Redirect.Flags].
+	redirectPeerFlag2Since = bpf.KernelVersion{Major: 7, Minor: 3}
 )
+
+// redirectPeerFlag2 is the bpf_redirect_peer flag of bit 1, accepted from
+// 7.3.
+const redirectPeerFlag2 = 1 << 1
 
 func init() {
 	registrars = append(registrars, registerFibHelpers)
@@ -164,7 +174,9 @@ func init() {
 // and address from it.
 //
 // bpf_redirect_peer records a [ctx.Redirect] of kind [ctx.RedirectPeer]
-// and returns TC_ACT_REDIRECT, or TC_ACT_SHOT for a nonzero flags. The
+// and returns TC_ACT_REDIRECT, or TC_ACT_SHOT for a nonzero flags, except
+// that 7.3 and later accept flags 2 (what it does is not known), which
+// [ctx.Redirect.Flags] keeps. The
 // kernel only carries out a peer redirect at tc ingress, where the test run
 // cannot tell, so the model does not check.
 func registerFibHelpers(h *HelperSet, _ *helperConfig) {
@@ -428,9 +440,13 @@ func helperRedirectPeer(c *Call) (uint64, error) {
 	if err != nil {
 		return 0, err
 	}
-	if c.R2 != 0 {
+	allowed := uint64(0)
+	if s.Kernel.IsZero() || s.Kernel.AtLeast(redirectPeerFlag2Since) {
+		allowed = redirectPeerFlag2
+	}
+	if c.R2&^allowed != 0 {
 		return tcActShot, nil
 	}
-	s.Redirect = &ctx.Redirect{Ifindex: uint32(c.R1), Kind: ctx.RedirectPeer}
+	s.Redirect = &ctx.Redirect{Ifindex: uint32(c.R1), Flags: c.R2, Kind: ctx.RedirectPeer}
 	return tcActRedirect, nil
 }

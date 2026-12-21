@@ -202,7 +202,7 @@ func TestEvaluateOutcomes(t *testing.T) {
 		},
 		{
 			name:   "a helper we lack is a false reject, and the stubbed verdict is recorded",
-			c:      caseOf([]ebpf.Instruction{ebpf.CallImm(152), ebpf.Mov64Imm(ebpf.R0, 0), exit}, success, retval("0")),
+			c:      caseOf([]ebpf.Instruction{ebpf.CallImm(52), ebpf.Mov64Imm(ebpf.R0, 0), exit}, success, retval("0")),
 			verify: FalseReject, category: "helper-unsupported", retval: RetvalUnsupportedHelper, rcat: "helper-unsupported",
 		},
 		{
@@ -295,12 +295,12 @@ func TestEvaluateOutcomes(t *testing.T) {
 }
 
 func TestEvaluateHelperStub(t *testing.T) {
-	c := caseOf([]ebpf.Instruction{ebpf.CallImm(152), ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit()}, "comment:test_expect_success")
+	c := caseOf([]ebpf.Instruction{ebpf.CallImm(52), ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit()}, "comment:test_expect_success")
 	r := Evaluate(c)
 	if r.Verify != FalseReject || r.VerifyStubbed != "accept" || r.VerifyStubbedOutcome != AgreeAccept {
 		t.Errorf("verify %s stubbed %q outcome %s; the program is fine once the helper exists", r.Verify, r.VerifyStubbed, r.VerifyStubbedOutcome)
 	}
-	if r.VerifyDetail != "bpf_redirect_neigh (152)" {
+	if r.VerifyDetail != "bpf_sk_redirect_map (52)" {
 		t.Errorf("detail %q", r.VerifyDetail)
 	}
 }

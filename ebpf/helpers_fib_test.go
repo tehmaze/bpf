@@ -455,6 +455,32 @@ func TestRedirectNeighPeer(t *testing.T) {
 			t.Errorf("ret %d, redirect %+v", ret, s.Redirect)
 		}
 	})
+	for _, tc := range []struct {
+		name   string
+		kernel bpf.KernelVersion
+		want   uint64
+	}{
+		{"peer flags 2 on 7.2", bpf.KernelVersion{Major: 7, Minor: 2}, tcActShot},
+		{"peer flags 2 on 7.3", bpf.KernelVersion{Major: 7, Minor: 3}, tcActRedirect},
+		{"peer flags 2 on the newest", bpf.KernelVersion{}, tcActRedirect},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := tcSKB(ipFrame())
+			s.Kernel = tc.kernel
+			ret := runWith(t, callPeer(2), s, nil)
+			if ret != tc.want {
+				t.Fatalf("ret %d, want %d", ret, tc.want)
+			}
+			if tc.want == tcActRedirect && (s.Redirect == nil || s.Redirect.Flags != 2) {
+				t.Errorf("redirect %+v", s.Redirect)
+			}
+		})
+	}
+	t.Run("peer flags 3 on the newest", func(t *testing.T) {
+		if ret, s := run(t, callPeer(3)); ret != tcActShot || s.Redirect != nil {
+			t.Errorf("ret %d, redirect %+v", ret, s.Redirect)
+		}
+	})
 	t.Run("not for XDP", func(t *testing.T) {
 		vm, err := New(callPeer(0))
 		if err != nil {

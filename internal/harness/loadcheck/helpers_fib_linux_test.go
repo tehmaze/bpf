@@ -21,8 +21,8 @@ import (
 
 // The oracle tests of this file compare bpf_fib_lookup, bpf_redirect_neigh
 // and bpf_redirect_peer with the kernel's. The test builds a routing setup
-// in the guest with rtnetlink (two dummy devices, or veth pairs where the
-// kernel has no dummy driver; addresses; gateway, blackhole, unreachable and
+// in the guest with rtnetlink (two dummy devices, or veth pairs or vxlan
+// devices where the kernel has no dummy driver; addresses; gateway, blackhole, unreachable and
 // prohibit routes; a route in table 100; permanent neighbour entries), and
 // the interpreter gets the same setup as ctx.Env.Routes, Neighbours and
 // Devices, with the ifindexes and MAC addresses read back from the kernel.
@@ -38,6 +38,11 @@ import (
 // and <linux/neighbour.h>.
 const (
 	nlVethInfoPeer = 1 // VETH_INFO_PEER
+
+	// IFLA_VXLAN_* attributes.
+	nlVxlanID       = 1
+	nlVxlanLearning = 7
+	nlVxlanPort     = 15
 
 	nlRTAXLockMTU = 1 << unix.RTAX_MTU
 
@@ -139,10 +144,12 @@ type fibLink struct {
 	mtu   uint32
 }
 
-// newFibLink creates a dummy device, or a veth pair, with the given MAC
+// newFibLink creates a dummy device, a veth pair or a vxlan device, with the given MAC
 // address and MTU, and brings it up. It returns false when the kernel has
-// neither driver.
-func newFibLink(t *testing.T, name string, mac [6]byte, mtu uint32) (fibLink, bool) {
+// no such driver. A vxlan device is an Ethernet device with ARP; its hard
+// header is 14 bytes like Ethernet's, and its needed_headroom does not enter
+// the MTU checks of the helper, which use dev->mtu and hard_header_len.
+func newFibLink(t *testing.T, name string, id uint32, mac [6]byte, mtu uint32) (fibLink, bool) {
 	t.Helper()
 	attrs := nlCat(nlAttr(unix.IFLA_IFNAME, nlStr(name)), nlAttr(unix.IFLA_ADDRESS, mac[:]), nlAttr(unix.IFLA_MTU, nlU32(mtu)))
 	create := func(info []byte) error {
@@ -151,13 +158,23 @@ func newFibLink(t *testing.T, name string, mac [6]byte, mtu uint32) (fibLink, bo
 	peer := name + "p"
 	err := create(nlAttr(unix.IFLA_INFO_KIND, nlStr("dummy")))
 	veth := false
+	dummyErr := err
 	if err != nil {
 		veth = true
 		peerMsg := nlCat(nlIfinfo(0, 0, 0), nlAttr(unix.IFLA_IFNAME, nlStr(peer)), nlAttr(unix.IFLA_MTU, nlU32(mtu)))
 		err = create(nlCat(nlAttr(unix.IFLA_INFO_KIND, nlStr("veth")), nlAttr(unix.IFLA_INFO_DATA, nlAttr(nlVethInfoPeer, peerMsg))))
 	}
+	vethErr := err
 	if err != nil {
-		t.Logf("no dummy or veth device here: %v", err)
+		// The ci-kernels have neither driver; they have vxlan from 5.10, an
+		// Ethernet device with ARP that needs a VNI, no learning and a port.
+		veth = false
+		port := binary.BigEndian.AppendUint16(nil, 4789)
+		err = create(nlCat(nlAttr(unix.IFLA_INFO_KIND, nlStr("vxlan")), nlAttr(unix.IFLA_INFO_DATA,
+			nlAttr(nlVxlanID, nlU32(id)), nlAttr(nlVxlanLearning, []byte{0}), nlAttr(nlVxlanPort, port))))
+	}
+	if err != nil {
+		t.Logf("no device kind here: dummy: %v, veth: %v, vxlan: %v", dummyErr, vethErr, err)
 		return fibLink{}, false
 	}
 	t.Cleanup(func() {
@@ -271,13 +288,13 @@ var fibMAC = func(last byte) [6]byte { return [6]byte{0xaa, 0, 0, 0, 0, last} }
 func setupFibNet(t *testing.T) *fibNet {
 	t.Helper()
 	needDisposableMaps(t)
-	a, ok := newFibLink(t, fibDevA, [6]byte{2, 0, 0, 0, 0xfb, 1}, 1400)
+	a, ok := newFibLink(t, fibDevA, 4201, [6]byte{2, 0, 0, 0, 0xfb, 1}, 1400)
 	if !ok {
-		t.Skip("the kernel has neither a dummy nor a veth driver")
+		t.Skip("the kernel has none of the device kinds dummy, veth and vxlan")
 	}
-	b, ok := newFibLink(t, fibDevB, [6]byte{2, 0, 0, 0, 0xfb, 2}, 1500)
+	b, ok := newFibLink(t, fibDevB, 4202, [6]byte{2, 0, 0, 0, 0xfb, 2}, 1500)
 	if !ok {
-		t.Skip("the kernel has neither a dummy nor a veth driver")
+		t.Skip("the kernel has none of the device kinds dummy, veth and vxlan")
 	}
 	pf := netip.MustParsePrefix
 	pa := netip.MustParseAddr
@@ -630,6 +647,8 @@ func TestOracleRedirectNeighPeer(t *testing.T) {
 		{"flags 1", 1, 1},
 		{"flags 1<<32", 1, 1 << 32},
 		{"flags 2", 1, 2},
+		{"flags 3", 1, 3},
+		{"flags 4", 1, 4},
 	} {
 		t.Run("peer/"+tc.name, func(t *testing.T) {
 			body := metaCall(ebpf.HelperRedirectPeer, 0, ebpf.Mov64Imm(ebpf.R1, tc.ifx), metaImm64(ebpf.R2, tc.flags))

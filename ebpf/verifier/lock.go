@@ -52,6 +52,12 @@ func (w *walker) lockHelper(st *verifierState, id int32) (bool, error) {
 	if !m.HasSpinLock {
 		return true, errf(KindHelper, "map '%s' has no valid bpf_spin_lock", m.Name)
 	}
+	if m.Flags&mapFlagRdonlyProg != 0 {
+		// Taking the lock writes the lock word, which the program
+		// cannot write; whether the kernel takes such a map is not
+		// known.
+		return true, notImpl("spin lock in a map the program cannot write")
+	}
 	if off := int64(r.Off) + int64(c); off != int64(m.SpinLockOff) {
 		return true, errf(KindHelper, "off %d doesn't point to 'struct bpf_spin_lock' that is at %d", off, m.SpinLockOff)
 	}

@@ -9,10 +9,12 @@ import (
 )
 
 // lockMap is the index of the hash map whose 16-byte values hold a spin lock
-// at offset 4, after testMaps; lockArray is an array of one such value.
+// at offset 4, after testMaps; lockArray is an array of one such value and
+// lockReadOnly one the program cannot write.
 const (
-	lockMap   = 6
-	lockArray = 7
+	lockMap      = 6
+	lockArray    = 7
+	lockReadOnly = 8
 )
 
 // lookupLock looks up key k of the lock map into dst, returning when it is
@@ -141,6 +143,12 @@ var lockCases = []walkCase{
 		a.Emit(unlock...)
 		a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
 	}, want: "bpf_spin_unlock of different lock", insn: 29, kind: KindHelper},
+	{name: "read-only map", prog: func(a *ebpf.Assembler) {
+		a.Emit(ebpf.StW(r10, -4, 0), ebpf.LdMapFD(r1, lockReadOnly), ebpf.Mov64Reg(r2, r10), ebpf.Add64Imm(r2, -4),
+			ebpf.CallImm(hMapLookup), ebpf.JneImm(r0, 0, 2), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		a.Emit(lockCall(r0, helperSpinLock)...)
+		a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}, want: "not implemented"},
 	{name: "tracing program", typ: progs.TypeKprobe, prog: locked(lock, unlock),
 		want: "tracing progs cannot use bpf_spin_lock yet", insn: 1, kind: KindOther},
 }
@@ -148,7 +156,9 @@ var lockCases = []walkCase{
 func TestSpinLock(t *testing.T) {
 	ms := append(testMaps(),
 		MapSpec{Name: "locks", Type: maps.TypeHash, KeySize: 4, ValueSize: 16, MaxEntries: 2, HasSpinLock: true, SpinLockOff: 4},
-		MapSpec{Name: "lock", Type: maps.TypeArray, KeySize: 4, ValueSize: 16, MaxEntries: 1, HasSpinLock: true, SpinLockOff: 4})
+		MapSpec{Name: "lock", Type: maps.TypeArray, KeySize: 4, ValueSize: 16, MaxEntries: 1, HasSpinLock: true, SpinLockOff: 4},
+		MapSpec{Name: "rolock", Type: maps.TypeArray, KeySize: 4, ValueSize: 16, MaxEntries: 1, HasSpinLock: true, SpinLockOff: 4,
+			Flags: mapFlagRdonlyProg})
 	for _, c := range lockCases {
 		t.Run(c.name, func(t *testing.T) {
 			typ := c.typ

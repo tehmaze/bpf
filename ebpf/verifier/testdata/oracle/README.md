@@ -41,7 +41,9 @@ There are two suites:
 
 `TestSelftestCorpus` and `TestVerifierClangFixtures` in package `loadcheck`
 ran once in the qemu guests of `bpf-loadcheck` (one disposable VM per kernel,
-KVM, 20 minute limit each) on an amd64 Linux machine with KVM, on 2026-12-20:
+20 minute limit each) on an amd64 Linux machine with KVM, on 2026-12-21. The
+6.1 and 7.2 guests ran under KVM and the others under software emulation,
+which takes longer but gives the same verdicts:
 
     make -C internal/harness loadcheck-matrix LOADCHECK_DOCKER=1 \
         LOADCHECK_ARGS='-test.v -test.run "TestSelftestCorpus|TestVerifierClangFixtures"' \

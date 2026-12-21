@@ -39,12 +39,44 @@ selftests	verifier_and.bpf.o:invalid_range_check	7.1	insn 19: invalid access to 
 selftests	verifier_and.bpf.o:invalid_range_check	7.2	insn 19: invalid access to map value, value_size=48 off=268435456 size=4
 selftests	verifier_and.bpf.o:invalid_range_check	7.3	insn 19: invalid access to map value, value_size=48 off=268435456 size=4
 selftests	verifier_and.bpf.o:known_subreg_with_unknown_reg	5.4	insn 5: R1 !read_ok
+selftests	verifier_arena.bpf.o:arena_kfuncs_under_bpf_lock	6.18	insn 9: function calls are not allowed while holding a lock
+selftests	verifier_arena.bpf.o:arena_kfuncs_under_bpf_lock	6.19	insn 9: function calls are not allowed while holding a lock
+selftests	verifier_arena.bpf.o:arena_ptr_add_to_non_arena_ptr	6.19	insn 6: R4 pointer += pointer prohibited
+selftests	verifier_arena.bpf.o:basic_alloc1_nosleep	6.12	insn 7: program must be sleepable to call sleepable kfunc bpf_arena_alloc_pages
+selftests	verifier_arena.bpf.o:basic_alloc1_nosleep	6.18	insn 7: program must be sleepable to call sleepable kfunc bpf_arena_alloc_pages
+selftests	verifier_arena.bpf.o:basic_alloc1_nosleep	6.19	insn 7: program must be sleepable to call sleepable kfunc bpf_arena_alloc_pages
+selftests	verifier_arena.bpf.o:basic_alloc2_nosleep	6.12	insn 7: program must be sleepable to call sleepable kfunc bpf_arena_alloc_pages
+selftests	verifier_arena.bpf.o:basic_alloc2_nosleep	6.18	insn 7: program must be sleepable to call sleepable kfunc bpf_arena_alloc_pages
+selftests	verifier_arena.bpf.o:basic_alloc2_nosleep	6.19	insn 7: program must be sleepable to call sleepable kfunc bpf_arena_alloc_pages
+selftests	verifier_arena.bpf.o:basic_alloc3_nosleep	6.12	insn 10: program must be sleepable to call sleepable kfunc bpf_arena_alloc_pages
+selftests	verifier_arena.bpf.o:basic_alloc3_nosleep	6.18	insn 10: program must be sleepable to call sleepable kfunc bpf_arena_alloc_pages
+selftests	verifier_arena.bpf.o:basic_alloc3_nosleep	6.19	insn 10: program must be sleepable to call sleepable kfunc bpf_arena_alloc_pages
+selftests	verifier_arena.bpf.o:basic_reserve1_nosleep	6.18	insn 7: program must be sleepable to call sleepable kfunc bpf_arena_alloc_pages
+selftests	verifier_arena.bpf.o:basic_reserve1_nosleep	6.19	insn 7: program must be sleepable to call sleepable kfunc bpf_arena_alloc_pages
+selftests	verifier_arena.bpf.o:basic_reserve2_nosleep	6.18	insn 6: program must be sleepable to call sleepable kfunc bpf_arena_reserve_pages
+selftests	verifier_arena.bpf.o:basic_reserve2_nosleep	6.19	insn 6: program must be sleepable to call sleepable kfunc bpf_arena_reserve_pages
+selftests	verifier_arena.bpf.o:check_arena_arg_ret	6.12	insn 13: Global function check_arena_arg_global() doesn't return scalar. Only those are supported.
+selftests	verifier_arena.bpf.o:check_arena_arg_ret	6.18	insn 13: Global function check_arena_arg_global() doesn't return scalar. Only those are supported.
+selftests	verifier_arena.bpf.o:check_arena_arg_ret	6.19	insn 13: Global function check_arena_arg_global() doesn't return scalar. Only those are supported.
+selftests	verifier_arena.bpf.o:check_arena_arg_ret	7.0	insn 13: Global function check_arena_arg_global() doesn't return scalar. Only those are supported.
+selftests	verifier_arena.bpf.o:check_arena_arg_ret	7.1	insn 13: Global function check_arena_arg_global() return value not void or scalar. Only those are supported.
 selftests	verifier_arena.bpf.o:mixed_arena_scalar_alu64_arena_first	7.3	insn 11: same insn cannot be used with and without arena pointer
 selftests	verifier_arena.bpf.o:mixed_arena_scalar_alu64_scalar_first	7.3	insn 11: same insn cannot be used with and without arena pointer
 selftests	verifier_arena.bpf.o:mixed_arena_stack_atomic	6.12	insn 14: same insn cannot be used with different pointers
 selftests	verifier_arena.bpf.o:mixed_arena_stack_atomic	6.18	insn 14: same insn cannot be used with different pointers
 selftests	verifier_arena.bpf.o:mixed_arena_stack_atomic	7.2	insn 14: same insn cannot be used with different pointers
 selftests	verifier_arena.bpf.o:mixed_arena_stack_atomic	7.3	insn 14: same insn cannot be used with different pointers
+selftests	verifier_arena.bpf.o:reserve_invalid_region_nosleep	6.18	insn 6: program must be sleepable to call sleepable kfunc bpf_arena_reserve_pages
+selftests	verifier_arena.bpf.o:reserve_invalid_region_nosleep	6.19	insn 6: program must be sleepable to call sleepable kfunc bpf_arena_reserve_pages
+selftests	verifier_arena.bpf.o:reserve_twice_nosleep	6.18	insn 6: program must be sleepable to call sleepable kfunc bpf_arena_reserve_pages
+selftests	verifier_arena.bpf.o:reserve_twice_nosleep	6.19	insn 6: program must be sleepable to call sleepable kfunc bpf_arena_reserve_pages
+selftests	verifier_arena.bpf.o:scalar_add_arena_ptr	6.19	insn 6: R1 pointer arithmetic on arena prohibited
+selftests	verifier_arena.bpf.o:scalar_xor_arena_ptr	6.19	insn 6: R1 pointer arithmetic on arena prohibited
+selftests	verifier_arena_globals1.bpf.o:check_relocation	6.12	direct value offset of 4294901760 is not allowed
+selftests	verifier_arena_globals1.bpf.o:check_relocation	6.18	direct value offset of 4294901760 is not allowed
+selftests	verifier_arena_globals1.bpf.o:check_relocation	6.19	direct value offset of 4294901760 is not allowed
+selftests	verifier_arena_globals1.bpf.o:check_reserve1	6.18	direct value offset of 4294901760 is not allowed
+selftests	verifier_arena_globals1.bpf.o:check_reserve1	6.19	direct value offset of 4294901760 is not allowed
 selftests	verifier_array_access.bpf.o:a_pcpu_array_with_a_constant_no_nullness	5.4	insn 8: R0 invalid mem access 'map_value_or_null'
 selftests	verifier_array_access.bpf.o:a_pcpu_array_with_a_constant_no_nullness	5.10	insn 8: R0 invalid mem access 'map_value_or_null'
 selftests	verifier_array_access.bpf.o:a_pcpu_array_with_a_constant_no_nullness	5.15	insn 8: R0 invalid mem access 'map_value_or_null'
@@ -272,6 +304,15 @@ selftests	verifier_array_access.bpf.o:with_a_invalid_max_check_2	7.0	insn 17: R0
 selftests	verifier_array_access.bpf.o:with_a_invalid_max_check_2	7.1	insn 17: R0 pointer += pointer prohibited
 selftests	verifier_array_access.bpf.o:with_a_invalid_max_check_2	7.2	insn 17: R0 pointer += pointer prohibited
 selftests	verifier_array_access.bpf.o:with_a_invalid_max_check_2	7.3	insn 17: R0 pointer += pointer prohibited
+selftests	verifier_async_cb_context.bpf.o:timer_btf_find_prog	6.18	insn 30: helper call might sleep in a non-sleepable prog
+selftests	verifier_async_cb_context.bpf.o:timer_btf_find_prog	7.2	insn 30: sleepable helper bpf_btf_find_by_name_kind#167 in non-sleepable prog
+selftests	verifier_async_cb_context.bpf.o:timer_btf_find_prog	7.3	insn 30: sleepable helper bpf_btf_find_by_name_kind#167 in non-sleepable prog
+selftests	verifier_async_cb_context.bpf.o:timer_sys_bpf_prog	6.18	insn 26: helper call might sleep in a non-sleepable prog
+selftests	verifier_async_cb_context.bpf.o:timer_sys_bpf_prog	7.2	insn 26: sleepable helper bpf_sys_bpf#166 in non-sleepable prog
+selftests	verifier_async_cb_context.bpf.o:timer_sys_bpf_prog	7.3	insn 26: sleepable helper bpf_sys_bpf#166 in non-sleepable prog
+selftests	verifier_async_cb_context.bpf.o:timer_sys_close_prog	6.18	insn 21: helper call might sleep in a non-sleepable prog
+selftests	verifier_async_cb_context.bpf.o:timer_sys_close_prog	7.2	insn 21: sleepable helper bpf_sys_close#168 in non-sleepable prog
+selftests	verifier_async_cb_context.bpf.o:timer_sys_close_prog	7.3	insn 21: sleepable helper bpf_sys_close#168 in non-sleepable prog
 selftests	verifier_basic_stack.bpf.o:invalid_fp_arithmetic	4.19	insn 2: R1 subtraction from stack pointer prohibited
 selftests	verifier_basic_stack.bpf.o:invalid_fp_arithmetic	5.4	insn 2: R1 subtraction from stack pointer prohibited
 selftests	verifier_basic_stack.bpf.o:invalid_fp_arithmetic	5.10	insn 2: R1 subtraction from stack pointer prohibited
@@ -326,6 +367,50 @@ selftests	verifier_basic_stack.bpf.o:uninitialized_stack1	5.15	invalid indirect 
 selftests	verifier_basic_stack.bpf.o:uninitialized_stack2	5.4	invalid read from stack off -8+0 size 8
 selftests	verifier_basic_stack.bpf.o:uninitialized_stack2	5.10	invalid read from stack R2 off=-8 size=8
 selftests	verifier_basic_stack.bpf.o:uninitialized_stack2	5.15	invalid read from stack R2 off=-8 size=8
+selftests	verifier_bitfield_write.bpf.o:adjacent_field_roundtrip	5.10	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:adjacent_field_roundtrip	5.15	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:adjacent_field_roundtrip	6.1	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:adjacent_field_roundtrip	6.6	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:adjacent_field_roundtrip	6.12	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:adjacent_field_roundtrip	6.18	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:adjacent_field_roundtrip	6.19	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:adjacent_field_roundtrip	7.0	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:adjacent_field_roundtrip	7.1	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:adjacent_field_roundtrip	7.2	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:adjacent_field_roundtrip	7.3	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:multibyte_field_roundtrip	5.10	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:multibyte_field_roundtrip	5.15	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:multibyte_field_roundtrip	6.1	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:multibyte_field_roundtrip	6.6	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:multibyte_field_roundtrip	6.12	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:multibyte_field_roundtrip	6.18	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:multibyte_field_roundtrip	6.19	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:multibyte_field_roundtrip	7.0	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:multibyte_field_roundtrip	7.1	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:multibyte_field_roundtrip	7.2	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:multibyte_field_roundtrip	7.3	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:multiple_field_roundtrip	5.10	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:multiple_field_roundtrip	5.15	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:multiple_field_roundtrip	6.1	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:multiple_field_roundtrip	6.6	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:multiple_field_roundtrip	6.12	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:multiple_field_roundtrip	6.18	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:multiple_field_roundtrip	6.19	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:multiple_field_roundtrip	7.0	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:multiple_field_roundtrip	7.1	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:multiple_field_roundtrip	7.2	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:multiple_field_roundtrip	7.3	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:single_field_roundtrip	5.10	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:single_field_roundtrip	5.15	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:single_field_roundtrip	6.1	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:single_field_roundtrip	6.6	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:single_field_roundtrip	6.12	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:single_field_roundtrip	6.18	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:single_field_roundtrip	6.19	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:single_field_roundtrip	7.0	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:single_field_roundtrip	7.1	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:single_field_roundtrip	7.2	insn 3: invalid func unknown#195896080
+selftests	verifier_bitfield_write.bpf.o:single_field_roundtrip	7.3	insn 3: invalid func unknown#195896080
 selftests	verifier_bounds.bpf.o:bounds_deduct_negative_overlap	5.4	insn 2: BPF_MOV uses reserved fields
 selftests	verifier_bounds.bpf.o:bounds_deduct_negative_overlap	5.10	insn 2: BPF_MOV uses reserved fields
 selftests	verifier_bounds.bpf.o:bounds_deduct_negative_overlap	5.15	insn 2: BPF_MOV uses reserved fields
@@ -1128,6 +1213,24 @@ selftests	verifier_bpf_fastcall.bpf.o:unconditional_jump_to_fill	5.4	invalid rea
 selftests	verifier_bpf_fastcall.bpf.o:unconditional_jump_to_fill	5.10	invalid read from stack R10 off=-8 size=8
 selftests	verifier_bpf_fastcall.bpf.o:unconditional_jump_to_fill	5.15	invalid read from stack R10 off=-8 size=8
 selftests	verifier_bpf_get_stack.bpf.o:stack_return_r0_within_range	5.4	insn 23: value -2147483648 makes map_value pointer be out of bounds
+selftests	verifier_bpf_trap.bpf.o:bpf_trap_at_func_end	6.18	insn 1: unexpected __bpf_trap() due to uninitialized variable?
+selftests	verifier_bpf_trap.bpf.o:bpf_trap_at_func_end	6.19	insn 1: unexpected __bpf_trap() due to uninitialized variable?
+selftests	verifier_bpf_trap.bpf.o:bpf_trap_at_func_end	7.0	insn 1: unexpected __bpf_trap() due to uninitialized variable?
+selftests	verifier_bpf_trap.bpf.o:bpf_trap_at_func_end	7.1	insn 1: unexpected __bpf_trap() due to uninitialized variable?
+selftests	verifier_bpf_trap.bpf.o:bpf_trap_at_func_end	7.2	insn 1: unexpected __bpf_trap() due to uninitialized variable?
+selftests	verifier_bpf_trap.bpf.o:bpf_trap_at_func_end	7.3	insn 1: unexpected __bpf_trap() due to uninitialized variable?
+selftests	verifier_bpf_trap.bpf.o:bpf_trap_with_simple_c	6.18	insn 0: unexpected __bpf_trap() due to uninitialized variable?
+selftests	verifier_bpf_trap.bpf.o:bpf_trap_with_simple_c	6.19	insn 0: unexpected __bpf_trap() due to uninitialized variable?
+selftests	verifier_bpf_trap.bpf.o:bpf_trap_with_simple_c	7.0	insn 0: unexpected __bpf_trap() due to uninitialized variable?
+selftests	verifier_bpf_trap.bpf.o:bpf_trap_with_simple_c	7.1	insn 0: unexpected __bpf_trap() due to uninitialized variable?
+selftests	verifier_bpf_trap.bpf.o:bpf_trap_with_simple_c	7.2	insn 0: unexpected __bpf_trap() due to uninitialized variable?
+selftests	verifier_bpf_trap.bpf.o:bpf_trap_with_simple_c	7.3	insn 0: unexpected __bpf_trap() due to uninitialized variable?
+selftests	verifier_bpf_trap.bpf.o:live_bpf_trap_in_middle	6.18	insn 2: unexpected __bpf_trap() due to uninitialized variable?
+selftests	verifier_bpf_trap.bpf.o:live_bpf_trap_in_middle	6.19	insn 2: unexpected __bpf_trap() due to uninitialized variable?
+selftests	verifier_bpf_trap.bpf.o:live_bpf_trap_in_middle	7.0	insn 2: unexpected __bpf_trap() due to uninitialized variable?
+selftests	verifier_bpf_trap.bpf.o:live_bpf_trap_in_middle	7.1	insn 2: unexpected __bpf_trap() due to uninitialized variable?
+selftests	verifier_bpf_trap.bpf.o:live_bpf_trap_in_middle	7.2	insn 2: unexpected __bpf_trap() due to uninitialized variable?
+selftests	verifier_bpf_trap.bpf.o:live_bpf_trap_in_middle	7.3	insn 2: unexpected __bpf_trap() due to uninitialized variable?
 selftests	verifier_bswap.bpf.o:be16_range	5.4	insn 9: R1 invalid mem access 'inv'
 selftests	verifier_bswap.bpf.o:be16_range	5.10	insn 9: R1 invalid mem access 'inv'
 selftests	verifier_bswap.bpf.o:be16_range	5.15	insn 9: R1 invalid mem access 'inv'
@@ -1207,6 +1310,7 @@ selftests	verifier_bswap.bpf.o:le64_range	5.15	insn 9: R1 invalid mem access 'in
 selftests	verifier_bswap.bpf.o:le64_range	6.1	insn 9: R1 invalid mem access 'scalar'
 selftests	verifier_bswap.bpf.o:le64_range	6.6	insn 9: R1 invalid mem access 'scalar'
 selftests	verifier_bswap.bpf.o:le64_range	6.12	insn 9: R1 invalid mem access 'scalar'
+selftests	verifier_btf_flex_array.bpf.o:stash_and_peek	7.3	insn 24: access beyond struct test_flex_batch at off 4 size 1
 selftests	verifier_cfg.bpf.o:conditional_loop	4.19	insn 3: back-edge from insn 3 to 1
 selftests	verifier_cfg.bpf.o:conditional_loop	5.4	insn 3: infinite loop detected at insn 3
 selftests	verifier_cfg.bpf.o:conditional_loop	5.10	insn 3: infinite loop detected at insn 3
@@ -1634,6 +1738,29 @@ selftests	verifier_const.bpf.o:tcx2	5.15	insn 10: unknown func bpf_strtol#105
 selftests	verifier_const.bpf.o:tcx3	5.4	insn 10: unknown func bpf_strtol#105
 selftests	verifier_const.bpf.o:tcx3	5.10	insn 10: unknown func bpf_strtol#105
 selftests	verifier_const.bpf.o:tcx3	5.15	insn 10: unknown func bpf_strtol#105
+selftests	verifier_const.bpf.o:tcx4	5.10	insn 5: invalid func unknown#163
+selftests	verifier_const.bpf.o:tcx4	6.1	insn 5: write into map forbidden, value_size=8 off=0 size=4
+selftests	verifier_const.bpf.o:tcx4	6.6	insn 5: write into map forbidden, value_size=8 off=0 size=4
+selftests	verifier_const.bpf.o:tcx4	6.12	insn 5: write into map forbidden, value_size=8 off=0 size=4
+selftests	verifier_const.bpf.o:tcx4	6.18	insn 5: write into map forbidden, value_size=8 off=0 size=4
+selftests	verifier_const.bpf.o:tcx4	6.19	insn 5: write into map forbidden, value_size=8 off=0 size=4
+selftests	verifier_const.bpf.o:tcx4	7.0	insn 5: write into map forbidden, value_size=8 off=0 size=4
+selftests	verifier_const.bpf.o:tcx4	7.1	insn 5: write into map forbidden, value_size=8 off=0 size=4
+selftests	verifier_const.bpf.o:tcx4	7.2	insn 5: write into map forbidden, value_size=8 off=0 size=4
+selftests	verifier_const.bpf.o:tcx4	7.3	insn 5: write into map forbidden, value_size=8 off=0 size=4
+selftests	verifier_const.bpf.o:tcx5	5.10	insn 5: invalid func unknown#163
+selftests	verifier_const.bpf.o:tcx6	5.10	insn 5: invalid func unknown#163
+selftests	verifier_const.bpf.o:tcx7	5.10	insn 3: write into map forbidden, value_size=8 off=0 size=4
+selftests	verifier_const.bpf.o:tcx7	5.15	insn 3: write into map forbidden, value_size=8 off=0 size=4
+selftests	verifier_const.bpf.o:tcx7	6.1	insn 3: write into map forbidden, value_size=8 off=0 size=4
+selftests	verifier_const.bpf.o:tcx7	6.6	insn 3: write into map forbidden, value_size=8 off=0 size=4
+selftests	verifier_const.bpf.o:tcx7	6.12	insn 3: write into map forbidden, value_size=8 off=0 size=4
+selftests	verifier_const.bpf.o:tcx7	6.18	insn 3: write into map forbidden, value_size=8 off=0 size=4
+selftests	verifier_const.bpf.o:tcx7	6.19	insn 3: write into map forbidden, value_size=8 off=0 size=4
+selftests	verifier_const.bpf.o:tcx7	7.0	insn 3: write into map forbidden, value_size=8 off=0 size=4
+selftests	verifier_const.bpf.o:tcx7	7.1	insn 3: write into map forbidden, value_size=8 off=0 size=4
+selftests	verifier_const.bpf.o:tcx7	7.2	insn 3: write into map forbidden, value_size=8 off=0 size=4
+selftests	verifier_const.bpf.o:tcx7	7.3	insn 3: write into map forbidden, value_size=8 off=0 size=4
 selftests	verifier_const_or.bpf.o:constant_should_keep_constant_type	5.4	insn 5: invalid func unknown#113
 selftests	verifier_const_or.bpf.o:not_bypass_stack_boundary_checks_1	4.19	insn 5: invalid func unknown#113
 selftests	verifier_const_or.bpf.o:not_bypass_stack_boundary_checks_1	5.4	insn 5: invalid func unknown#113
@@ -1916,6 +2043,9 @@ selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_helper_write_zero	7.0	insn 2:
 selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_helper_write_zero	7.1	insn 2: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_helper_write_zero	7.2	insn 2: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_helper_write_zero	7.3	insn 2: R1 type=ctx expected=fp
+selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_kfunc_fixed	6.1	insn 2: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_kfunc_var	6.1	insn 6: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_kfunc_zero	6.1	insn 1: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
 selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_neg	4.19	insn 0: invalid bpf_context access off=-612 size=4
 selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_neg	5.4	insn 0: invalid bpf_context access off=-612 size=4
 selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_neg	5.10	insn 0: invalid bpf_context access off=-612 size=4
@@ -2017,6 +2147,9 @@ selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_helper_write_zero	7.0	insn 2: R1 
 selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_helper_write_zero	7.1	insn 2: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_helper_write_zero	7.2	insn 2: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_helper_write_zero	7.3	insn 2: R1 type=ctx expected=fp
+selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_kfunc_fixed	6.1	insn 2: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_kfunc_var	6.1	insn 6: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_kfunc_zero	6.1	insn 1: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
 selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_neg	4.19	insn 0: invalid bpf_context access off=-612 size=8
 selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_neg	5.4	insn 0: invalid bpf_context access off=-612 size=8
 selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_neg	5.10	insn 0: invalid bpf_context access off=-612 size=8
@@ -2043,6 +2176,22 @@ selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_var	7.0	insn 4: variable ctx acce
 selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_var	7.1	insn 4: variable ctx access var_off=(0x0; 0x4) disallowed
 selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_var	7.2	insn 4: variable ctx access var_off=(0x0; 0x4) disallowed
 selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_var	7.3	insn 4: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_fixed	6.6	insn 0: invalid func unknown#195896080
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_fixed	6.12	insn 0: invalid func unknown#195896080
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_fixed	6.18	insn 0: invalid func unknown#195896080
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_fixed	6.19	insn 0: invalid func unknown#195896080
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_fixed	7.0	insn 0: invalid func unknown#195896080
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_fixed	7.1	insn 0: invalid func unknown#195896080
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_fixed	7.2	insn 0: invalid func unknown#195896080
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_fixed	7.3	insn 0: invalid func unknown#195896080
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_fixed	6.6	insn 0: invalid func unknown#195896080
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_fixed	6.12	insn 0: invalid func unknown#195896080
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_fixed	6.18	insn 0: invalid func unknown#195896080
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_fixed	6.19	insn 0: invalid func unknown#195896080
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_fixed	7.0	insn 0: invalid func unknown#195896080
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_fixed	7.1	insn 0: invalid func unknown#195896080
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_fixed	7.2	insn 0: invalid func unknown#195896080
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_fixed	7.3	insn 0: invalid func unknown#195896080
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_var	6.6	insn 8: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_var	6.12	insn 8: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_var	6.18	insn 8: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
@@ -2059,6 +2208,14 @@ selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_zero	7.0	insn 6: R
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_zero	7.1	insn 6: R4 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_zero	7.2	insn 6: R4 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_zero	7.3	insn 6: R4 type=ctx expected=fp
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_fixed	6.6	insn 0: invalid func unknown#195896080
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_fixed	6.12	insn 0: invalid func unknown#195896080
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_fixed	6.18	insn 0: invalid func unknown#195896080
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_fixed	6.19	insn 0: invalid func unknown#195896080
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_fixed	7.0	insn 0: invalid func unknown#195896080
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_fixed	7.1	insn 0: invalid func unknown#195896080
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_fixed	7.2	insn 0: invalid func unknown#195896080
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_fixed	7.3	insn 0: invalid func unknown#195896080
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_var	6.6	insn 7: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_var	6.12	insn 7: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_var	6.18	insn 7: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
@@ -2166,6 +2323,9 @@ selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_helper_write_zero	7.0	insn 2: R1 
 selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_helper_write_zero	7.1	insn 2: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_helper_write_zero	7.2	insn 2: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_helper_write_zero	7.3	insn 2: R1 type=ctx expected=fp
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_kfunc_fixed	6.1	insn 2: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_kfunc_var	6.1	insn 6: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_kfunc_zero	6.1	insn 1: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
 selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_neg	4.19	insn 0: invalid bpf_context access off=-612 size=8
 selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_neg	5.4	insn 0: invalid bpf_context access off=-612 size=8
 selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_neg	5.10	insn 0: invalid bpf_context access off=-612 size=8
@@ -2264,6 +2424,9 @@ selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_helper_write_zero	7.0	insn 2: R
 selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_helper_write_zero	7.1	insn 2: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_helper_write_zero	7.2	insn 2: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_helper_write_zero	7.3	insn 2: R1 type=ctx expected=fp
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_kfunc_fixed	6.1	insn 2: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_kfunc_var	6.1	insn 6: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_kfunc_zero	6.1	insn 1: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
 selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_neg	5.4	insn 0: invalid bpf_context access off=-612 size=8
 selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_neg	5.10	insn 0: invalid bpf_context access off=-612 size=8
 selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_neg	5.15	insn 0: invalid bpf_context access off=-612 size=8
@@ -2363,6 +2526,9 @@ selftests	verifier_ctx.bpf.o:no_rewrite_tp_helper_write_zero	7.0	insn 2: R1 type
 selftests	verifier_ctx.bpf.o:no_rewrite_tp_helper_write_zero	7.1	insn 2: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_tp_helper_write_zero	7.2	insn 2: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_tp_helper_write_zero	7.3	insn 2: R1 type=ctx expected=fp
+selftests	verifier_ctx.bpf.o:no_rewrite_tp_kfunc_fixed	6.1	insn 2: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_tp_kfunc_var	6.1	insn 6: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_tp_kfunc_zero	6.1	insn 1: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
 selftests	verifier_ctx.bpf.o:no_rewrite_tp_neg	4.19	insn 0: invalid bpf_context access off=-612 size=8
 selftests	verifier_ctx.bpf.o:no_rewrite_tp_neg	5.4	insn 0: invalid bpf_context access off=-612 size=8
 selftests	verifier_ctx.bpf.o:no_rewrite_tp_neg	5.10	insn 0: invalid bpf_context access off=-612 size=8
@@ -2595,6 +2761,12 @@ selftests	verifier_ctx.bpf.o:syscall_ctx_helper_zero_sized_write	6.12	insn 2: R1
 selftests	verifier_ctx.bpf.o:syscall_ctx_helper_zero_sized_write	6.18	insn 2: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
 selftests	verifier_ctx.bpf.o:syscall_ctx_helper_zero_sized_write	6.19	insn 2: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
 selftests	verifier_ctx.bpf.o:syscall_ctx_helper_zero_sized_write	7.0	insn 2: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:syscall_ctx_kfunc_fixed_off	6.1	insn 2: dereference of modified ctx ptr R1 off=4 disallowed
+selftests	verifier_ctx.bpf.o:syscall_ctx_kfunc_u16_max_fixed_off	6.1	insn 2: dereference of modified ctx ptr R1 off=65535 disallowed
+selftests	verifier_ctx.bpf.o:syscall_ctx_kfunc_u16_max_var_off	6.1	insn 7: dereference of modified ctx ptr R1 off=1 disallowed
+selftests	verifier_ctx.bpf.o:syscall_ctx_kfunc_unaligned_fixed_off	6.1	insn 2: dereference of modified ctx ptr R1 off=2 disallowed
+selftests	verifier_ctx.bpf.o:syscall_ctx_kfunc_unaligned_var_off	6.1	insn 7: variable ctx access var_off=(0x2; 0xfc) disallowed
+selftests	verifier_ctx.bpf.o:syscall_ctx_kfunc_var_off	6.1	insn 6: variable ctx access var_off=(0x0; 0xfc) disallowed
 selftests	verifier_ctx.bpf.o:syscall_ctx_neg_var_off	5.15	insn 4: variable ctx access var_off=(0x0; 0xfffffffffffffffc) disallowed
 selftests	verifier_ctx.bpf.o:syscall_ctx_neg_var_off	6.1	insn 4: variable ctx access var_off=(0x0; 0xfffffffffffffffc) disallowed
 selftests	verifier_ctx.bpf.o:syscall_ctx_neg_var_off	6.6	insn 4: variable ctx access var_off=(0x0; 0xfffffffffffffffc) disallowed
@@ -3425,6 +3597,20 @@ selftests	verifier_global_ptr_args.bpf.o:flavor_ptr_nullable	5.10	Only fentry/fe
 selftests	verifier_global_ptr_args.bpf.o:flavor_ptr_nullable	5.15	Only fentry/fexit/fmod_ret and lsm programs can be sleepable
 selftests	verifier_global_ptr_args.bpf.o:flavor_ptr_nullable	6.1	insn 12: R4 type=mem expected=ptr_
 selftests	verifier_global_ptr_args.bpf.o:flavor_ptr_nullable	6.6	insn 12: R4 type=mem expected=ptr_, trusted_ptr_, rcu_ptr_
+selftests	verifier_global_ptr_args.bpf.o:pkt_ptr_to_global_mem_arg_changes_data	7.3	insn 6: R2 is a packet pointer, but func#1 may change packet data
+selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull	5.15	insn 4: R1 invalid mem access 'mem_or_null'
+selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull	6.1	insn 4: R1 invalid mem access 'mem_or_null'
+selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull	6.6	insn 4: R1 invalid mem access 'mem_or_null'
+selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull_fail1	5.15	insn 3: R1 invalid mem access 'mem_or_null'
+selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull_fail1	6.1	insn 3: R1 invalid mem access 'mem_or_null'
+selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull_fail1	6.6	insn 3: R1 invalid mem access 'mem_or_null'
+selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull_fail1	6.12	insn 1: R1 type=scalar expected=ptr_, trusted_ptr_, rcu_ptr_
+selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull_fail1	6.18	insn 1: R1 type=scalar expected=ptr_, trusted_ptr_, rcu_ptr_
+selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull_fail1	6.19	insn 1: R1 type=scalar expected=ptr_, trusted_ptr_, rcu_ptr_
+selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull_fail1	7.0	insn 1: R1 type=scalar expected=ptr_, trusted_ptr_, rcu_ptr_
+selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull_fail1	7.1	insn 1: R1 type=scalar expected=ptr_, trusted_ptr_, rcu_ptr_
+selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull_fail1	7.2	insn 1: R1 type=scalar expected=ptr_, trusted_ptr_, rcu_ptr_
+selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull_fail1	7.3	insn 1: R1 type=scalar expected=ptr_, trusted_ptr_, rcu_ptr_
 selftests	verifier_global_subprogs.bpf.o:anon_user_mem_huge_size_invalid	4.19	insn 11: invalid stack off=0 size=4
 selftests	verifier_global_subprogs.bpf.o:anon_user_mem_huge_size_invalid	5.4	insn 11: invalid stack off=0 size=4
 selftests	verifier_global_subprogs.bpf.o:anon_user_mem_huge_size_invalid	5.15	insn 4: invalid indirect access to stack R1 off=-4 size=-4
@@ -3463,6 +3649,11 @@ selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_raw_tp_writable	6.6	Validat
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_syscall	5.15	Validating tracing_subprog_void() func#1...
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_syscall	6.1	Validating tracing_subprog_void() func#1...
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_syscall	6.6	Validating tracing_subprog_void() func#1...
+selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_syscall_bpf_for	6.6	Validating syscall_array_bpf_for() func#1...
+selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_syscall_bpf_for	6.12	insn 23: variable ctx access var_off=(0x0; 0x1fc) disallowed
+selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_syscall_bpf_for	6.18	insn 23: variable ctx access var_off=(0x0; 0x1fc) disallowed
+selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_syscall_bpf_for	6.19	insn 23: variable ctx access var_off=(0x0; 0x1fc) disallowed
+selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_syscall_bpf_for	7.0	insn 23: variable ctx access var_off=(0x0; 0x1fc) disallowed
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_syscall_fixed_off_bad	5.15	Validating subprog_ctx_tag() func#1...
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_syscall_fixed_off_bad	6.1	Validating subprog_ctx_tag() func#1...
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_syscall_fixed_off_bad	6.6	Validating subprog_ctx_tag() func#1...
@@ -3512,6 +3703,7 @@ selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_syscall_var_off_bad	7.3	ins
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_tp	5.15	Validating subprog_ctx_tag() func#1...
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_tp	6.1	Validating subprog_ctx_tag() func#1...
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_tp	6.6	Validating subprog_ctx_tag() func#1...
+selftests	verifier_global_subprogs.bpf.o:arg_tag_dynptr	6.6	insn 14: R1 type=mem_or_null expected=fp, dynptr_ptr
 selftests	verifier_global_subprogs.bpf.o:arg_tag_nonnull_ptr_good	5.15	insn 8: R1 invalid mem access 'mem_or_null'
 selftests	verifier_global_subprogs.bpf.o:arg_tag_nonnull_ptr_good	6.1	insn 8: R1 invalid mem access 'mem_or_null'
 selftests	verifier_global_subprogs.bpf.o:arg_tag_nonnull_ptr_good	6.6	insn 8: R1 invalid mem access 'mem_or_null'
@@ -3995,7 +4187,17 @@ selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_1	7.2	insn 0
 selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_1	7.3	insn 0: program of this type cannot use helper bpf_ktime_get_coarse_ns#160
 selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_3	4.19	insn 9: invalid func unknown#93
 selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_3	5.4	insn 9: unknown func bpf_spin_lock#93
-selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_3	5.10	insn 9: unknown func bpf_spin_lock#93
+selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_3	5.10	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_3	5.15	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_3	6.1	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_3	6.6	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_3	6.12	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_3	6.18	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_3	6.19	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_3	7.0	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_3	7.1	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_3	7.2	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_perf_event_3	7.3	tracing progs cannot use bpf_spin_lock yet
 selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_1	4.19	insn 0: invalid func unknown#160
 selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_1	5.4	insn 0: invalid func unknown#160
 selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_1	5.10	insn 0: invalid func unknown#160
@@ -4011,7 +4213,17 @@ selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_1	7.2	in
 selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_1	7.3	insn 0: program of this type cannot use helper bpf_ktime_get_coarse_ns#160
 selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_3	4.19	insn 9: invalid func unknown#93
 selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_3	5.4	insn 9: unknown func bpf_spin_lock#93
-selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_3	5.10	insn 9: unknown func bpf_spin_lock#93
+selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_3	5.10	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_3	5.15	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_3	6.1	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_3	6.6	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_3	6.12	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_3	6.18	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_3	6.19	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_3	7.0	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_3	7.1	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_3	7.2	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:bpf_prog_type_raw_tracepoint_3	7.3	tracing progs cannot use bpf_spin_lock yet
 selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_1	4.19	insn 0: invalid func unknown#160
 selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_1	5.4	insn 0: invalid func unknown#160
 selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_1	5.10	insn 0: invalid func unknown#160
@@ -4027,7 +4239,17 @@ selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_1	7.2	insn 0:
 selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_1	7.3	insn 0: program of this type cannot use helper bpf_ktime_get_coarse_ns#160
 selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_3	4.19	insn 9: invalid func unknown#93
 selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_3	5.4	insn 9: unknown func bpf_spin_lock#93
-selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_3	5.10	insn 9: unknown func bpf_spin_lock#93
+selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_3	5.10	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_3	5.15	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_3	6.1	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_3	6.6	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_3	6.12	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_3	6.18	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_3	6.19	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_3	7.0	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_3	7.1	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_3	7.2	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_kprobe_3	7.3	tracing progs cannot use bpf_spin_lock yet
 selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_1	4.19	insn 0: invalid func unknown#160
 selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_1	5.4	insn 0: invalid func unknown#160
 selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_1	5.10	insn 0: invalid func unknown#160
@@ -4043,7 +4265,17 @@ selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_1	7.2	ins
 selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_1	7.3	insn 0: program of this type cannot use helper bpf_ktime_get_coarse_ns#160
 selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_3	4.19	insn 9: invalid func unknown#93
 selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_3	5.4	insn 9: unknown func bpf_spin_lock#93
-selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_3	5.10	insn 9: unknown func bpf_spin_lock#93
+selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_3	5.10	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_3	5.15	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_3	6.1	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_3	6.6	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_3	6.12	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_3	6.18	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_3	6.19	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_3	7.0	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_3	7.1	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_3	7.2	tracing progs cannot use bpf_spin_lock yet
+selftests	verifier_helper_restricted.bpf.o:in_bpf_prog_type_tracepoint_3	7.3	tracing progs cannot use bpf_spin_lock yet
 selftests	verifier_helper_value_access.bpf.o:access_to_map_empty_range	4.19	insn 10: invalid access to map value, value_size=48 off=0 size=0
 selftests	verifier_helper_value_access.bpf.o:access_to_map_empty_range	5.4	insn 10: invalid access to map value, value_size=48 off=0 size=0
 selftests	verifier_helper_value_access.bpf.o:access_to_map_empty_range	5.10	insn 10: invalid access to map value, value_size=48 off=0 size=0
@@ -4740,11 +4972,39 @@ selftests	verifier_jeq_infer_not_null.bpf.o:unchanged_for_jne_true_branch	7.0	in
 selftests	verifier_jeq_infer_not_null.bpf.o:unchanged_for_jne_true_branch	7.1	insn 10: R7 invalid mem access 'sock_or_null'
 selftests	verifier_jeq_infer_not_null.bpf.o:unchanged_for_jne_true_branch	7.2	insn 10: R7 invalid mem access 'sock_or_null'
 selftests	verifier_jeq_infer_not_null.bpf.o:unchanged_for_jne_true_branch	7.3	insn 10: R7 invalid mem access 'sock_or_null'
+selftests	verifier_jeq_infer_not_null.bpf.o:untrusted_mem_does_not_infer_map_value_non_null	6.6	insn 2: kfunc bpf_rdonly_cast type ID argument must be of a struct
+selftests	verifier_jeq_infer_not_null.bpf.o:untrusted_mem_does_not_infer_map_value_non_null	6.12	insn 2: kfunc bpf_rdonly_cast type ID argument must be of a struct
+selftests	verifier_jeq_infer_not_null.bpf.o:untrusted_mem_does_not_infer_map_value_non_null	6.18	insn 11: R0 invalid mem access 'map_value_or_null'
+selftests	verifier_jeq_infer_not_null.bpf.o:untrusted_mem_does_not_infer_map_value_non_null	7.2	insn 11: R0 invalid mem access 'map_value_or_null'
+selftests	verifier_jeq_infer_not_null.bpf.o:untrusted_mem_does_not_infer_map_value_non_null	7.3	insn 11: R0 invalid mem access 'map_value_or_null'
 selftests	verifier_kfunc_perfmon.bpf.o:arg_untrusted_read_noperfmon	5.4	insn 3: R1 invalid mem access 'inv'
 selftests	verifier_kfunc_perfmon.bpf.o:arg_untrusted_read_noperfmon	5.15	Validating subprog_untrusted_read() func#1...
 selftests	verifier_kfunc_perfmon.bpf.o:arg_untrusted_read_noperfmon	6.1	Validating subprog_untrusted_read() func#1...
 selftests	verifier_kfunc_perfmon.bpf.o:arg_untrusted_read_noperfmon	6.6	Validating subprog_untrusted_read() func#1...
 selftests	verifier_kfunc_perfmon.bpf.o:arg_untrusted_read_noperfmon	6.12	insn 1: arg#0 has unsupported set of tags
+selftests	verifier_kfunc_perfmon.bpf.o:rdonly_cast_noperfmon	6.6	insn 2: kfunc bpf_rdonly_cast type ID argument must be of a struct
+selftests	verifier_kfunc_perfmon.bpf.o:rdonly_cast_noperfmon	6.12	insn 2: kfunc bpf_rdonly_cast type ID argument must be of a struct
+selftests	verifier_kfunc_prog_types.bpf.o:cgrp_kfunc_perf_event	6.6	insn 1: calling kernel function bpf_cgroup_from_id is not allowed
+selftests	verifier_kfunc_prog_types.bpf.o:cgrp_kfunc_raw_tp	6.6	insn 1: calling kernel function bpf_cgroup_from_id is not allowed
+selftests	verifier_kfunc_prog_types.bpf.o:cgrp_kfunc_raw_tp	6.12	insn 1: calling kernel function bpf_cgroup_from_id is not allowed
+selftests	verifier_kfunc_prog_types.bpf.o:cgrp_kfunc_raw_tp	6.18	insn 1: calling kernel function bpf_cgroup_from_id is not allowed
+selftests	verifier_kfunc_prog_types.bpf.o:cgrp_kfunc_raw_tp	6.19	insn 1: calling kernel function bpf_cgroup_from_id is not allowed
+selftests	verifier_kfunc_prog_types.bpf.o:cgrp_kfunc_syscall	6.6	insn 1: calling kernel function bpf_cgroup_from_id is not allowed
+selftests	verifier_kfunc_prog_types.bpf.o:cgrp_kfunc_tracepoint	6.6	insn 1: calling kernel function bpf_cgroup_from_id is not allowed
+selftests	verifier_kfunc_prog_types.bpf.o:cpumask_kfunc_perf_event	6.6	insn 0: calling kernel function bpf_cpumask_create is not allowed
+selftests	verifier_kfunc_prog_types.bpf.o:cpumask_kfunc_raw_tp	6.6	insn 0: calling kernel function bpf_cpumask_create is not allowed
+selftests	verifier_kfunc_prog_types.bpf.o:cpumask_kfunc_raw_tp	6.12	insn 0: calling kernel function bpf_cpumask_create is not allowed
+selftests	verifier_kfunc_prog_types.bpf.o:cpumask_kfunc_raw_tp	6.18	insn 0: calling kernel function bpf_cpumask_create is not allowed
+selftests	verifier_kfunc_prog_types.bpf.o:cpumask_kfunc_raw_tp	6.19	insn 0: calling kernel function bpf_cpumask_create is not allowed
+selftests	verifier_kfunc_prog_types.bpf.o:cpumask_kfunc_syscall	6.6	insn 0: calling kernel function bpf_cpumask_create is not allowed
+selftests	verifier_kfunc_prog_types.bpf.o:cpumask_kfunc_tracepoint	6.6	insn 0: calling kernel function bpf_cpumask_create is not allowed
+selftests	verifier_kfunc_prog_types.bpf.o:task_kfunc_perf_event	6.6	insn 2: calling kernel function bpf_task_from_pid is not allowed
+selftests	verifier_kfunc_prog_types.bpf.o:task_kfunc_raw_tp	6.6	insn 2: calling kernel function bpf_task_from_pid is not allowed
+selftests	verifier_kfunc_prog_types.bpf.o:task_kfunc_raw_tp	6.12	insn 2: calling kernel function bpf_task_from_pid is not allowed
+selftests	verifier_kfunc_prog_types.bpf.o:task_kfunc_raw_tp	6.18	insn 2: calling kernel function bpf_task_from_pid is not allowed
+selftests	verifier_kfunc_prog_types.bpf.o:task_kfunc_raw_tp	6.19	insn 2: calling kernel function bpf_task_from_pid is not allowed
+selftests	verifier_kfunc_prog_types.bpf.o:task_kfunc_syscall	6.6	insn 2: calling kernel function bpf_task_from_pid is not allowed
+selftests	verifier_kfunc_prog_types.bpf.o:task_kfunc_tracepoint	6.6	insn 2: calling kernel function bpf_task_from_pid is not allowed
 selftests	verifier_ld_ind.bpf.o:ind_check_calling_conv_r1	4.19	insn 3: R1 !read_ok
 selftests	verifier_ld_ind.bpf.o:ind_check_calling_conv_r1	5.4	insn 3: R1 !read_ok
 selftests	verifier_ld_ind.bpf.o:ind_check_calling_conv_r1	5.10	insn 3: R1 !read_ok
@@ -5469,6 +5729,11 @@ selftests	verifier_load_acquire.bpf.o:load_acquire_from_pkt_pointer	7.0	insn 5: 
 selftests	verifier_load_acquire.bpf.o:load_acquire_from_pkt_pointer	7.1	insn 5: BPF_ATOMIC loads from R2 pkt is not allowed
 selftests	verifier_load_acquire.bpf.o:load_acquire_from_pkt_pointer	7.2	insn 5: BPF_ATOMIC loads from R2 pkt is not allowed
 selftests	verifier_load_acquire.bpf.o:load_acquire_from_pkt_pointer	7.3	insn 5: BPF_ATOMIC loads from R2 pkt is not allowed
+selftests	verifier_load_acquire.bpf.o:load_acquire_from_rdonly_untrusted_mem	6.6	insn 5: kfunc bpf_rdonly_cast type ID argument must be of a struct
+selftests	verifier_load_acquire.bpf.o:load_acquire_from_rdonly_untrusted_mem	6.12	insn 5: kfunc bpf_rdonly_cast type ID argument must be of a struct
+selftests	verifier_load_acquire.bpf.o:load_acquire_from_rdonly_untrusted_mem	6.18	insn 8: BPF_ATOMIC loads from R1 rdonly_untrusted_mem is not allowed
+selftests	verifier_load_acquire.bpf.o:load_acquire_from_rdonly_untrusted_mem	7.2	insn 8: BPF_ATOMIC loads from R1 rdonly_untrusted_mem is not allowed
+selftests	verifier_load_acquire.bpf.o:load_acquire_from_rdonly_untrusted_mem	7.3	insn 8: BPF_ATOMIC loads from R1 rdonly_untrusted_mem is not allowed
 selftests	verifier_load_acquire.bpf.o:load_acquire_from_sock_pointer	4.19	BPF_STX uses reserved fields
 selftests	verifier_load_acquire.bpf.o:load_acquire_from_sock_pointer	5.4	BPF_STX uses reserved fields
 selftests	verifier_load_acquire.bpf.o:load_acquire_from_sock_pointer	5.10	BPF_STX uses reserved fields
@@ -5739,6 +6004,16 @@ selftests	verifier_map_lookup_refine.bpf.o:mapofmaps_value_as_helper_fixed_mem	7
 selftests	verifier_map_lookup_refine.bpf.o:mapofmaps_value_as_helper_fixed_mem	7.1	insn 14: R1 type=map_value_or_null expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_, ctx
 selftests	verifier_map_lookup_refine.bpf.o:mapofmaps_value_as_helper_fixed_mem	7.2	insn 14: R1 type=map_value_or_null expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_, ctx
 selftests	verifier_map_lookup_refine.bpf.o:mapofmaps_value_as_helper_fixed_mem	7.3	insn 14: R1 type=map_ptr_or_null expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_, ctx
+selftests	verifier_map_lookup_refine.bpf.o:mapofmaps_value_as_helper_mem_buf	5.10	insn 13: R1 type=map_value_or_null expected=fp, pkt, pkt_meta, map_value, mem, rdonly_buf, rdwr_buf
+selftests	verifier_map_lookup_refine.bpf.o:mapofmaps_value_as_helper_mem_buf	7.3	insn 13: R1 type=map_ptr_or_null expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_, ctx
+selftests	verifier_map_lookup_refine.bpf.o:mapofmaps_value_as_kfunc_mem_buf	6.6	insn 19: R3 type=map_ptr expected=fp
+selftests	verifier_map_lookup_refine.bpf.o:mapofmaps_value_as_kfunc_mem_buf	6.12	insn 19: R3 type=map_ptr expected=fp
+selftests	verifier_map_lookup_refine.bpf.o:mapofmaps_value_as_kfunc_mem_buf	6.18	insn 19: R3 type=map_ptr expected=fp
+selftests	verifier_map_lookup_refine.bpf.o:mapofmaps_value_as_kfunc_mem_buf	6.19	insn 19: R3 type=map_ptr expected=fp
+selftests	verifier_map_lookup_refine.bpf.o:mapofmaps_value_as_kfunc_mem_buf	7.0	insn 19: R3 type=map_ptr expected=fp
+selftests	verifier_map_lookup_refine.bpf.o:mapofmaps_value_as_kfunc_mem_buf	7.1	insn 19: R3 type=map_ptr expected=fp
+selftests	verifier_map_lookup_refine.bpf.o:mapofmaps_value_as_kfunc_mem_buf	7.2	insn 19: R3 type=map_ptr expected=fp
+selftests	verifier_map_lookup_refine.bpf.o:mapofmaps_value_as_kfunc_mem_buf	7.3	insn 19: R3 type=map_ptr_or_null expected=fp
 selftests	verifier_map_ptr.bpf.o:bpf_map_ptr_write_rejected	4.19	insn 6: R1 invalid mem access 'map_ptr'
 selftests	verifier_map_ptr.bpf.o:bpf_map_ptr_write_rejected	5.4	insn 6: R1 invalid mem access 'map_ptr'
 selftests	verifier_map_ptr.bpf.o:bpf_map_ptr_write_rejected	5.10	insn 6: only read from bpf_array is supported
@@ -6073,6 +6348,38 @@ selftests	verifier_movsx.bpf.o:mov64sx_s8_range_check	6.1	insn 3: BPF_MOV uses r
 selftests	verifier_mtu.bpf.o:tc_uninit_mtu	5.4	insn 5: invalid func unknown#163
 selftests	verifier_mtu.bpf.o:tc_uninit_mtu	5.10	insn 5: invalid func unknown#163
 selftests	verifier_mtu.bpf.o:tc_uninit_mtu	5.15	insn 5: invalid indirect read from stack R3 off -4+0 size 4
+selftests	verifier_netfilter_ctx.bpf.o:skb_data_write	6.6	insn 3: R1 invalid mem access 'scalar'
+selftests	verifier_netfilter_ctx.bpf.o:skb_data_write	6.12	insn 3: R1 invalid mem access 'scalar'
+selftests	verifier_netfilter_ctx.bpf.o:skb_data_write	6.18	insn 3: R1 cannot write into rdonly_untrusted_mem
+selftests	verifier_netfilter_ctx.bpf.o:skb_data_write	6.19	insn 3: R1 cannot write into rdonly_untrusted_mem
+selftests	verifier_netfilter_ctx.bpf.o:skb_data_write	7.0	insn 3: R1 cannot write into rdonly_untrusted_mem
+selftests	verifier_netfilter_ctx.bpf.o:skb_data_write	7.1	insn 3: R1 cannot write into rdonly_untrusted_mem
+selftests	verifier_netfilter_ctx.bpf.o:skb_data_write	7.2	insn 3: R1 cannot write into rdonly_untrusted_mem
+selftests	verifier_netfilter_ctx.bpf.o:skb_data_write	7.3	insn 3: R1 cannot write into rdonly_untrusted_mem
+selftests	verifier_netfilter_ctx.bpf.o:skb_len_write	6.6	insn 2: only read is supported
+selftests	verifier_netfilter_ctx.bpf.o:skb_len_write	6.12	insn 2: only read is supported
+selftests	verifier_netfilter_ctx.bpf.o:skb_len_write	6.18	insn 2: only read is supported
+selftests	verifier_netfilter_ctx.bpf.o:skb_len_write	6.19	insn 2: only read is supported
+selftests	verifier_netfilter_ctx.bpf.o:skb_len_write	7.0	insn 2: only read is supported
+selftests	verifier_netfilter_ctx.bpf.o:skb_len_write	7.1	insn 2: only read is supported
+selftests	verifier_netfilter_ctx.bpf.o:skb_len_write	7.2	insn 2: only read is supported
+selftests	verifier_netfilter_ctx.bpf.o:skb_len_write	7.3	insn 2: only read is supported
+selftests	verifier_netfilter_ctx.bpf.o:with_dynptr_rdwr	6.6	insn 18: the prog does not allow writes to packet data
+selftests	verifier_netfilter_ctx.bpf.o:with_dynptr_rdwr	6.12	insn 18: the prog does not allow writes to packet data
+selftests	verifier_netfilter_ctx.bpf.o:with_dynptr_rdwr	6.18	insn 18: the prog does not allow writes to packet data
+selftests	verifier_netfilter_ctx.bpf.o:with_dynptr_rdwr	6.19	insn 18: the prog does not allow writes to packet data
+selftests	verifier_netfilter_ctx.bpf.o:with_dynptr_rdwr	7.0	insn 18: the prog does not allow writes to packet data
+selftests	verifier_netfilter_ctx.bpf.o:with_dynptr_rdwr	7.1	insn 18: the prog does not allow writes to packet data
+selftests	verifier_netfilter_ctx.bpf.o:with_dynptr_rdwr	7.2	insn 18: the prog does not allow writes to packet data
+selftests	verifier_netfilter_ctx.bpf.o:with_dynptr_rdwr	7.3	insn 18: the prog does not allow writes to packet data
+selftests	verifier_netfilter_ctx.bpf.o:with_dynptr_store	6.6	insn 23: R1 cannot write into rdonly_mem
+selftests	verifier_netfilter_ctx.bpf.o:with_dynptr_store	6.12	insn 23: R1 cannot write into rdonly_mem
+selftests	verifier_netfilter_ctx.bpf.o:with_dynptr_store	6.18	insn 23: R1 cannot write into rdonly_mem
+selftests	verifier_netfilter_ctx.bpf.o:with_dynptr_store	6.19	insn 23: R1 cannot write into rdonly_mem
+selftests	verifier_netfilter_ctx.bpf.o:with_dynptr_store	7.0	insn 23: R1 cannot write into rdonly_mem
+selftests	verifier_netfilter_ctx.bpf.o:with_dynptr_store	7.1	insn 23: R1 cannot write into rdonly_mem
+selftests	verifier_netfilter_ctx.bpf.o:with_dynptr_store	7.2	insn 23: R1 cannot write into rdonly_mem
+selftests	verifier_netfilter_ctx.bpf.o:with_dynptr_store	7.3	insn 23: R1 cannot write into rdonly_mem
 selftests	verifier_netfilter_ctx.bpf.o:with_invalid_ctx_access_test1	6.6	insn 0: invalid bpf_context access off=0 size=1
 selftests	verifier_netfilter_ctx.bpf.o:with_invalid_ctx_access_test1	6.12	insn 0: invalid bpf_context access off=0 size=1
 selftests	verifier_netfilter_ctx.bpf.o:with_invalid_ctx_access_test1	6.18	insn 0: invalid bpf_context access off=0 size=1
@@ -6105,6 +6412,14 @@ selftests	verifier_netfilter_ctx.bpf.o:with_invalid_ctx_access_test4	7.0	insn 1:
 selftests	verifier_netfilter_ctx.bpf.o:with_invalid_ctx_access_test4	7.1	insn 1: invalid bpf_context access off=0 size=8
 selftests	verifier_netfilter_ctx.bpf.o:with_invalid_ctx_access_test4	7.2	insn 1: invalid bpf_context access off=0 size=8
 selftests	verifier_netfilter_ctx.bpf.o:with_invalid_ctx_access_test4	7.3	insn 1: invalid bpf_context access off=0 size=8
+selftests	verifier_netfilter_ctx.bpf.o:with_invalid_ctx_access_test5	6.6	insn 2: only read is supported
+selftests	verifier_netfilter_ctx.bpf.o:with_invalid_ctx_access_test5	6.12	insn 2: only read is supported
+selftests	verifier_netfilter_ctx.bpf.o:with_invalid_ctx_access_test5	6.18	insn 2: only read is supported
+selftests	verifier_netfilter_ctx.bpf.o:with_invalid_ctx_access_test5	6.19	insn 2: only read is supported
+selftests	verifier_netfilter_ctx.bpf.o:with_invalid_ctx_access_test5	7.0	insn 2: only read is supported
+selftests	verifier_netfilter_ctx.bpf.o:with_invalid_ctx_access_test5	7.1	insn 2: only read is supported
+selftests	verifier_netfilter_ctx.bpf.o:with_invalid_ctx_access_test5	7.2	insn 2: only read is supported
+selftests	verifier_netfilter_ctx.bpf.o:with_invalid_ctx_access_test5	7.3	insn 2: only read is supported
 selftests	verifier_netfilter_retcode.bpf.o:with_invalid_return_code_test1	6.6	insn 1: At program exit the register R0 is not a known value (trusted_ptr_)
 selftests	verifier_netfilter_retcode.bpf.o:with_invalid_return_code_test1	6.12	insn 1: At program exit the register R0 is not a known value (trusted_ptr_)
 selftests	verifier_netfilter_retcode.bpf.o:with_invalid_return_code_test1	6.18	insn 1: At program exit the register R0 is not a known value (trusted_ptr_)
@@ -6185,6 +6500,7 @@ selftests	verifier_precision.bpf.o:bpf_store_release	5.15	insn 0: BPF_ATOMIC use
 selftests	verifier_precision.bpf.o:bpf_store_release	6.1	insn 0: BPF_ATOMIC uses invalid atomic opcode 110
 selftests	verifier_precision.bpf.o:bpf_store_release	6.6	insn 0: BPF_ATOMIC uses invalid atomic opcode 110
 selftests	verifier_precision.bpf.o:bpf_store_release	6.12	insn 0: BPF_ATOMIC uses invalid atomic opcode 110
+selftests	verifier_precision.bpf.o:null_kfunc_arg_dynptr_slice	7.3	insn 12: R3 type=scalar expected=fp
 selftests	verifier_precision.bpf.o:null_mem_arg_global_subprog	5.4	insn 9: R1 invalid mem access 'inv'
 selftests	verifier_precision.bpf.o:null_mem_arg_global_subprog	7.3	insn 4: R1 type=scalar expected=fp
 selftests	verifier_precision.bpf.o:null_mem_arg_zero_size	6.6	insn 8: R1 type=scalar expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
@@ -7444,6 +7760,55 @@ selftests	verifier_sock.bpf.o:dst_port_half_load_invalid_2	7.2	insn 8: R0 invali
 selftests	verifier_sock.bpf.o:dst_port_half_load_invalid_2	7.3	insn 8: R0 invalid sock access off=50 size=2
 selftests	verifier_sock.bpf.o:field_bpf_sk_release_sk_1	5.4	insn 6: cannot pass map_type 15 into func bpf_map_lookup_elem#1
 selftests	verifier_sock.bpf.o:field_bpf_sk_release_sk_2	5.4	insn 6: cannot pass map_type 18 into func bpf_map_lookup_elem#1
+selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_by_global_tail_call	6.6	insn 8: R6 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_by_global_tail_call	6.12	insn 8: R6 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_by_global_tail_call	6.18	insn 8: R6 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_by_global_tail_call	6.19	insn 8: R6 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_by_global_tail_call	7.0	insn 8: R6 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_by_global_tail_call	7.1	insn 8: R6 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_by_global_tail_call	7.2	insn 8: R6 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_by_global_tail_call	7.3	insn 8: R6 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_by_static_tail_call	6.6	insn 11: R6 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_by_static_tail_call	6.12	insn 11: R6 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_by_static_tail_call	6.18	insn 11: R6 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_by_static_tail_call	6.19	insn 11: R6 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_by_static_tail_call	7.0	insn 11: R6 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_by_static_tail_call	7.1	insn 11: R6 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_by_static_tail_call	7.2	insn 11: R6 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_by_static_tail_call	7.3	insn 11: R6 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_by_tail_call	6.6	insn 14: R7 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_by_tail_call	6.12	insn 14: R7 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_from_global_func	6.6	insn 10: R7 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_from_global_func	6.12	insn 10: R7 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_from_global_func	6.18	insn 10: R7 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_from_global_func	6.19	insn 10: R7 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_from_global_func	7.0	insn 10: R7 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_from_global_func	7.1	insn 10: R7 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_from_global_func	7.2	insn 10: R7 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_from_global_func	7.3	insn 10: R7 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_xdp_pkt_pointers	6.18	insn 9: R6 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_xdp_pkt_pointers	6.19	insn 9: R6 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_xdp_pkt_pointers	7.0	insn 9: R6 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_xdp_pkt_pointers	7.1	insn 9: R6 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_xdp_pkt_pointers	7.2	insn 9: R6 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_xdp_pkt_pointers	7.3	insn 9: R6 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_xdp_pkt_pointers_from_global_func	6.18	insn 9: R6 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_xdp_pkt_pointers_from_global_func	6.19	insn 9: R6 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_xdp_pkt_pointers_from_global_func	7.0	insn 9: R6 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_xdp_pkt_pointers_from_global_func	7.1	insn 9: R6 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_xdp_pkt_pointers_from_global_func	7.2	insn 9: R6 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:invalidate_xdp_pkt_pointers_from_global_func	7.3	insn 9: R6 invalid mem access 'scalar'
+selftests	verifier_sock.bpf.o:map_lookup_elem_smap_key	5.10	insn 6: cannot pass map_type 24 into func bpf_map_lookup_elem#1
+selftests	verifier_sock.bpf.o:map_lookup_elem_smap_key	5.15	insn 6: cannot pass map_type 24 into func bpf_map_lookup_elem#1
+selftests	verifier_sock.bpf.o:map_lookup_elem_smap_key	6.1	insn 6: cannot pass map_type 24 into func bpf_map_lookup_elem#1
+selftests	verifier_sock.bpf.o:map_lookup_elem_smap_key	6.6	insn 6: cannot pass map_type 24 into func bpf_map_lookup_elem#1
+selftests	verifier_sock.bpf.o:map_lookup_elem_smap_key	6.12	insn 6: cannot pass map_type 24 into func bpf_map_lookup_elem#1
+selftests	verifier_sock.bpf.o:map_lookup_elem_smap_key	6.18	insn 6: cannot pass map_type 24 into func bpf_map_lookup_elem#1
+selftests	verifier_sock.bpf.o:map_lookup_elem_smap_key	6.19	insn 6: cannot pass map_type 24 into func bpf_map_lookup_elem#1
+selftests	verifier_sock.bpf.o:map_lookup_elem_smap_key	7.0	insn 6: cannot pass map_type 24 into func bpf_map_lookup_elem#1
+selftests	verifier_sock.bpf.o:map_lookup_elem_smap_key	7.1	insn 6: cannot pass map_type 24 into func bpf_map_lookup_elem#1
+selftests	verifier_sock.bpf.o:map_lookup_elem_smap_key	7.2	insn 6: cannot pass map_type 24 into func bpf_map_lookup_elem#1
+selftests	verifier_sock.bpf.o:map_lookup_elem_smap_key	7.3	insn 6: cannot pass map_type 24 into func bpf_map_lookup_elem#1
 selftests	verifier_sock.bpf.o:map_lookup_elem_sockhash_key	4.19	insn 6: cannot pass map_type 18 into func bpf_map_lookup_elem#1
 selftests	verifier_sock.bpf.o:map_lookup_elem_sockhash_key	5.4	insn 6: cannot pass map_type 18 into func bpf_map_lookup_elem#1
 selftests	verifier_sock.bpf.o:map_lookup_elem_sockhash_key	5.10	insn 8: Unreleased reference id=2 alloc_insn=6
@@ -7550,6 +7915,17 @@ selftests	verifier_sock.bpf.o:post_bind6_read_src_ip4	7.2	insn 1: invalid bpf_co
 selftests	verifier_sock.bpf.o:post_bind6_read_src_ip4	7.3	insn 1: invalid bpf_context access off=24 size=2
 selftests	verifier_sock.bpf.o:reuseport_ctx_sockhash_key_flags	5.4	insn 7: cannot pass map_type 15 into func bpf_sk_select_reuseport#82
 selftests	verifier_sock.bpf.o:reuseport_ctx_sockmap_key_flags	5.4	insn 7: cannot pass map_type 15 into func bpf_sk_select_reuseport#82
+selftests	verifier_sock.bpf.o:sk_1_1_value_1	5.10	insn 13: R3 type=inv expected=fp, pkt, pkt_meta, map_value
+selftests	verifier_sock.bpf.o:sk_1_1_value_1	5.15	insn 13: R3 type=inv expected=fp, pkt, pkt_meta, map_key, map_value
+selftests	verifier_sock.bpf.o:sk_1_1_value_1	6.1	insn 13: R3 type=scalar expected=fp, pkt, pkt_meta, map_key, map_value
+selftests	verifier_sock.bpf.o:sk_1_1_value_1	6.6	insn 13: R3 type=scalar expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_sock.bpf.o:sk_1_1_value_1	6.12	insn 13: R3 type=scalar expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_sock.bpf.o:sk_1_1_value_1	6.18	insn 13: R3 type=scalar expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_sock.bpf.o:sk_1_1_value_1	6.19	insn 13: R3 type=scalar expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_sock.bpf.o:sk_1_1_value_1	7.0	insn 13: R3 type=scalar expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_sock.bpf.o:sk_1_1_value_1	7.1	insn 13: R3 type=scalar expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_, ctx
+selftests	verifier_sock.bpf.o:sk_1_1_value_1	7.2	insn 13: R3 type=scalar expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_, ctx
+selftests	verifier_sock.bpf.o:sk_1_1_value_1	7.3	insn 13: R3 type=scalar expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_, ctx
 selftests	verifier_sock.bpf.o:sk_no_skb_sk_check_1	4.19	insn 0: invalid bpf_context access off=168 size=8
 selftests	verifier_sock.bpf.o:sk_no_skb_sk_check_1	5.4	insn 1: R1 type=sock_common_or_null expected=sock_common
 selftests	verifier_sock.bpf.o:sk_no_skb_sk_check_1	5.10	insn 1: R1 type=sock_common_or_null expected=sock_common, sock, tcp_sock, xdp_sock
@@ -8107,15 +8483,128 @@ selftests	verifier_spill_fill.bpf.o:with_invalid_reg_offset_0	7.0	insn 8: R0 poi
 selftests	verifier_spill_fill.bpf.o:with_invalid_reg_offset_0	7.1	insn 8: R0 pointer arithmetic on ringbuf_mem_or_null prohibited, null-check it first
 selftests	verifier_spill_fill.bpf.o:with_invalid_reg_offset_0	7.2	insn 8: R0 pointer arithmetic on ringbuf_mem_or_null prohibited, null-check it first
 selftests	verifier_spill_fill.bpf.o:with_invalid_reg_offset_0	7.3	insn 8: R0 pointer arithmetic on ringbuf_mem_or_null prohibited, null-check it first
+selftests	verifier_spin_lock.bpf.o:bpf_loop_inside_locked_region	6.6	insn 17: function calls are not allowed while holding a lock
+selftests	verifier_spin_lock.bpf.o:bpf_loop_inside_locked_region	6.12	insn 17: function calls are not allowed while holding a lock
 selftests	verifier_spin_lock.bpf.o:call_within_a_locked_region	4.19	insn 12: invalid func unknown#93
+selftests	verifier_spin_lock.bpf.o:call_within_a_locked_region	5.10	insn 13: function calls are not allowed while holding a lock
+selftests	verifier_spin_lock.bpf.o:call_within_a_locked_region	5.15	insn 13: function calls are not allowed while holding a lock
+selftests	verifier_spin_lock.bpf.o:call_within_a_locked_region	6.1	insn 13: function calls are not allowed while holding a lock
+selftests	verifier_spin_lock.bpf.o:call_within_a_locked_region	6.6	insn 13: function calls are not allowed while holding a lock
+selftests	verifier_spin_lock.bpf.o:call_within_a_locked_region	6.12	insn 13: function calls are not allowed while holding a lock
+selftests	verifier_spin_lock.bpf.o:call_within_a_locked_region	6.18	insn 13: function calls are not allowed while holding a lock
+selftests	verifier_spin_lock.bpf.o:call_within_a_locked_region	6.19	insn 13: function calls are not allowed while holding a lock
+selftests	verifier_spin_lock.bpf.o:call_within_a_locked_region	7.0	insn 13: function calls are not allowed while holding a lock
+selftests	verifier_spin_lock.bpf.o:call_within_a_locked_region	7.1	insn 13: function calls are not allowed while holding a lock
+selftests	verifier_spin_lock.bpf.o:call_within_a_locked_region	7.2	insn 13: function calls are not allowed while holding a lock
+selftests	verifier_spin_lock.bpf.o:call_within_a_locked_region	7.3	insn 13: function calls are not allowed while holding a lock
+selftests	verifier_spin_lock.bpf.o:lock_in_subprog_without_unlock	5.10	insn 20: bpf_spin_unlock is missing
+selftests	verifier_spin_lock.bpf.o:lock_in_subprog_without_unlock	5.15	insn 20: bpf_spin_unlock is missing
+selftests	verifier_spin_lock.bpf.o:lock_in_subprog_without_unlock	6.1	insn 20: bpf_spin_unlock is missing
+selftests	verifier_spin_lock.bpf.o:lock_in_subprog_without_unlock	6.6	insn 20: bpf_spin_unlock is missing
 selftests	verifier_spin_lock.bpf.o:lock_test2_direct_ld_st	4.19	insn 12: invalid func unknown#93
+selftests	verifier_spin_lock.bpf.o:lock_test2_direct_ld_st	5.10	insn 15: bpf_spin_lock cannot be accessed directly by load/store
+selftests	verifier_spin_lock.bpf.o:lock_test2_direct_ld_st	5.15	insn 15: bpf_spin_lock cannot be accessed directly by load/store
+selftests	verifier_spin_lock.bpf.o:lock_test2_direct_ld_st	6.1	insn 15: bpf_spin_lock cannot be accessed directly by load/store
+selftests	verifier_spin_lock.bpf.o:lock_test2_direct_ld_st	6.6	insn 15: bpf_spin_lock cannot be accessed directly by load/store
+selftests	verifier_spin_lock.bpf.o:lock_test2_direct_ld_st	6.12	insn 15: bpf_spin_lock cannot be accessed directly by load/store
+selftests	verifier_spin_lock.bpf.o:lock_test2_direct_ld_st	6.18	insn 15: bpf_spin_lock cannot be accessed directly by load/store
+selftests	verifier_spin_lock.bpf.o:lock_test2_direct_ld_st	6.19	insn 15: bpf_spin_lock cannot be accessed directly by load/store
+selftests	verifier_spin_lock.bpf.o:lock_test2_direct_ld_st	7.0	insn 15: bpf_spin_lock cannot be accessed directly by load/store
+selftests	verifier_spin_lock.bpf.o:lock_test2_direct_ld_st	7.1	insn 15: bpf_spin_lock cannot be accessed directly by load/store
+selftests	verifier_spin_lock.bpf.o:lock_test2_direct_ld_st	7.2	insn 15: bpf_spin_lock cannot be accessed directly by load/store
+selftests	verifier_spin_lock.bpf.o:lock_test2_direct_ld_st	7.3	insn 15: bpf_spin_lock cannot be accessed directly by load/store
 selftests	verifier_spin_lock.bpf.o:lock_test3_direct_ld_st	4.19	insn 12: invalid func unknown#93
+selftests	verifier_spin_lock.bpf.o:lock_test3_direct_ld_st	5.10	insn 15: bpf_spin_lock cannot be accessed directly by load/store
+selftests	verifier_spin_lock.bpf.o:lock_test3_direct_ld_st	5.15	insn 15: bpf_spin_lock cannot be accessed directly by load/store
+selftests	verifier_spin_lock.bpf.o:lock_test3_direct_ld_st	6.1	insn 15: bpf_spin_lock cannot be accessed directly by load/store
+selftests	verifier_spin_lock.bpf.o:lock_test3_direct_ld_st	6.6	insn 15: bpf_spin_lock cannot be accessed directly by load/store
+selftests	verifier_spin_lock.bpf.o:lock_test3_direct_ld_st	6.12	insn 15: bpf_spin_lock cannot be accessed directly by load/store
+selftests	verifier_spin_lock.bpf.o:lock_test3_direct_ld_st	6.18	insn 15: bpf_spin_lock cannot be accessed directly by load/store
+selftests	verifier_spin_lock.bpf.o:lock_test3_direct_ld_st	6.19	insn 15: bpf_spin_lock cannot be accessed directly by load/store
+selftests	verifier_spin_lock.bpf.o:lock_test3_direct_ld_st	7.0	insn 15: bpf_spin_lock cannot be accessed directly by load/store
+selftests	verifier_spin_lock.bpf.o:lock_test3_direct_ld_st	7.1	insn 15: bpf_spin_lock cannot be accessed directly by load/store
+selftests	verifier_spin_lock.bpf.o:lock_test3_direct_ld_st	7.2	insn 15: bpf_spin_lock cannot be accessed directly by load/store
+selftests	verifier_spin_lock.bpf.o:lock_test3_direct_ld_st	7.3	insn 15: bpf_spin_lock cannot be accessed directly by load/store
 selftests	verifier_spin_lock.bpf.o:lock_test4_direct_ld_st	4.19	insn 12: invalid func unknown#93
+selftests	verifier_spin_lock.bpf.o:lock_test4_direct_ld_st	5.10	insn 15: bpf_spin_lock cannot be accessed directly by load/store
+selftests	verifier_spin_lock.bpf.o:lock_test4_direct_ld_st	5.15	insn 15: bpf_spin_lock cannot be accessed directly by load/store
+selftests	verifier_spin_lock.bpf.o:lock_test4_direct_ld_st	6.1	insn 15: bpf_spin_lock cannot be accessed directly by load/store
+selftests	verifier_spin_lock.bpf.o:lock_test4_direct_ld_st	6.6	insn 15: bpf_spin_lock cannot be accessed directly by load/store
+selftests	verifier_spin_lock.bpf.o:lock_test4_direct_ld_st	6.12	insn 15: bpf_spin_lock cannot be accessed directly by load/store
+selftests	verifier_spin_lock.bpf.o:lock_test4_direct_ld_st	6.18	insn 15: bpf_spin_lock cannot be accessed directly by load/store
+selftests	verifier_spin_lock.bpf.o:lock_test4_direct_ld_st	6.19	insn 15: bpf_spin_lock cannot be accessed directly by load/store
+selftests	verifier_spin_lock.bpf.o:lock_test4_direct_ld_st	7.0	insn 15: bpf_spin_lock cannot be accessed directly by load/store
+selftests	verifier_spin_lock.bpf.o:lock_test4_direct_ld_st	7.1	insn 15: bpf_spin_lock cannot be accessed directly by load/store
+selftests	verifier_spin_lock.bpf.o:lock_test4_direct_ld_st	7.2	insn 15: bpf_spin_lock cannot be accessed directly by load/store
+selftests	verifier_spin_lock.bpf.o:lock_test4_direct_ld_st	7.3	insn 15: bpf_spin_lock cannot be accessed directly by load/store
 selftests	verifier_spin_lock.bpf.o:lock_test7_unlock_without_lock	4.19	insn 13: invalid func unknown#93
+selftests	verifier_spin_lock.bpf.o:lock_test7_unlock_without_lock	5.10	insn 17: bpf_spin_unlock without taking a lock
+selftests	verifier_spin_lock.bpf.o:lock_test7_unlock_without_lock	5.15	insn 17: bpf_spin_unlock without taking a lock
+selftests	verifier_spin_lock.bpf.o:lock_test7_unlock_without_lock	6.1	insn 17: bpf_spin_unlock without taking a lock
+selftests	verifier_spin_lock.bpf.o:lock_test7_unlock_without_lock	6.6	insn 17: bpf_spin_unlock without taking a lock
+selftests	verifier_spin_lock.bpf.o:lock_test7_unlock_without_lock	6.12	insn 17: bpf_spin_unlock without taking a lock
+selftests	verifier_spin_lock.bpf.o:lock_test7_unlock_without_lock	6.18	insn 17: bpf_spin_unlock without taking a lock
+selftests	verifier_spin_lock.bpf.o:lock_test7_unlock_without_lock	6.19	insn 17: bpf_spin_unlock without taking a lock
+selftests	verifier_spin_lock.bpf.o:lock_test7_unlock_without_lock	7.0	insn 17: bpf_spin_unlock without taking a lock
+selftests	verifier_spin_lock.bpf.o:lock_test7_unlock_without_lock	7.1	insn 17: bpf_spin_unlock without taking a lock
+selftests	verifier_spin_lock.bpf.o:lock_test7_unlock_without_lock	7.2	insn 17: bpf_spin_unlock without taking a lock
+selftests	verifier_spin_lock.bpf.o:lock_test7_unlock_without_lock	7.3	insn 17: bpf_spin_unlock without taking a lock
+selftests	verifier_spin_lock.bpf.o:reg_id_for_map_value	6.6	insn 28: bpf_spin_unlock of different lock
+selftests	verifier_spin_lock.bpf.o:reg_id_for_map_value	6.12	insn 28: bpf_spin_unlock of different lock
+selftests	verifier_spin_lock.bpf.o:reg_id_for_map_value	6.18	insn 28: bpf_spin_unlock of different lock
+selftests	verifier_spin_lock.bpf.o:reg_id_for_map_value	6.19	insn 28: bpf_spin_unlock of different lock
+selftests	verifier_spin_lock.bpf.o:reg_id_for_map_value	7.0	insn 28: bpf_spin_unlock of different lock
+selftests	verifier_spin_lock.bpf.o:reg_id_for_map_value	7.1	insn 28: bpf_spin_unlock of different lock
+selftests	verifier_spin_lock.bpf.o:reg_id_for_map_value	7.2	insn 28: bpf_spin_unlock of different lock
+selftests	verifier_spin_lock.bpf.o:reg_id_for_map_value	7.3	insn 28: bpf_spin_unlock of different lock
 selftests	verifier_spin_lock.bpf.o:spin_lock_test6_missing_unlock	4.19	insn 12: invalid func unknown#93
+selftests	verifier_spin_lock.bpf.o:spin_lock_test6_missing_unlock	5.10	insn 19: bpf_spin_unlock is missing
+selftests	verifier_spin_lock.bpf.o:spin_lock_test6_missing_unlock	5.15	insn 19: bpf_spin_unlock is missing
+selftests	verifier_spin_lock.bpf.o:spin_lock_test6_missing_unlock	6.1	insn 19: bpf_spin_unlock is missing
+selftests	verifier_spin_lock.bpf.o:spin_lock_test6_missing_unlock	6.6	insn 19: bpf_spin_unlock is missing
+selftests	verifier_spin_lock.bpf.o:spin_lock_test6_missing_unlock	6.12	insn 19: bpf_spin_unlock is missing
+selftests	verifier_spin_lock.bpf.o:spin_lock_test6_missing_unlock	6.18	insn 19: BPF_EXIT instruction in main prog cannot be used inside bpf_spin_lock-ed region
+selftests	verifier_spin_lock.bpf.o:spin_lock_test6_missing_unlock	6.19	insn 19: BPF_EXIT instruction in main prog cannot be used inside bpf_spin_lock-ed region
+selftests	verifier_spin_lock.bpf.o:spin_lock_test6_missing_unlock	7.0	insn 19: BPF_EXIT instruction in main prog cannot be used inside bpf_spin_lock-ed region
+selftests	verifier_spin_lock.bpf.o:spin_lock_test6_missing_unlock	7.1	insn 19: BPF_EXIT instruction in main prog cannot be used inside bpf_spin_lock-ed region
+selftests	verifier_spin_lock.bpf.o:spin_lock_test6_missing_unlock	7.2	insn 19: BPF_EXIT instruction in main prog cannot be used inside bpf_spin_lock-ed region
+selftests	verifier_spin_lock.bpf.o:spin_lock_test6_missing_unlock	7.3	insn 19: BPF_EXIT instruction in main prog cannot be used inside bpf_spin_lock-ed region
 selftests	verifier_spin_lock.bpf.o:spin_lock_test8_double_lock	4.19	insn 12: invalid func unknown#93
+selftests	verifier_spin_lock.bpf.o:spin_lock_test8_double_lock	5.10	insn 15: function calls are not allowed while holding a lock
+selftests	verifier_spin_lock.bpf.o:spin_lock_test8_double_lock	5.15	insn 15: function calls are not allowed while holding a lock
+selftests	verifier_spin_lock.bpf.o:spin_lock_test8_double_lock	6.1	insn 15: function calls are not allowed while holding a lock
+selftests	verifier_spin_lock.bpf.o:spin_lock_test8_double_lock	6.6	insn 15: function calls are not allowed while holding a lock
+selftests	verifier_spin_lock.bpf.o:spin_lock_test8_double_lock	6.12	insn 15: function calls are not allowed while holding a lock
+selftests	verifier_spin_lock.bpf.o:spin_lock_test8_double_lock	6.18	insn 15: function calls are not allowed while holding a lock
+selftests	verifier_spin_lock.bpf.o:spin_lock_test8_double_lock	6.19	insn 15: function calls are not allowed while holding a lock
+selftests	verifier_spin_lock.bpf.o:spin_lock_test8_double_lock	7.0	insn 15: function calls are not allowed while holding a lock
+selftests	verifier_spin_lock.bpf.o:spin_lock_test8_double_lock	7.1	insn 15: function calls are not allowed while holding a lock
+selftests	verifier_spin_lock.bpf.o:spin_lock_test8_double_lock	7.2	insn 15: function calls are not allowed while holding a lock
+selftests	verifier_spin_lock.bpf.o:spin_lock_test8_double_lock	7.3	insn 15: function calls are not allowed while holding a lock
 selftests	verifier_spin_lock.bpf.o:spin_lock_test9_different_lock	4.19	insn 20: invalid func unknown#93
+selftests	verifier_spin_lock.bpf.o:spin_lock_test9_different_lock	5.10	insn 23: bpf_spin_unlock of different lock
+selftests	verifier_spin_lock.bpf.o:spin_lock_test9_different_lock	5.15	insn 23: bpf_spin_unlock of different lock
+selftests	verifier_spin_lock.bpf.o:spin_lock_test9_different_lock	6.1	insn 23: bpf_spin_unlock of different lock
+selftests	verifier_spin_lock.bpf.o:spin_lock_test9_different_lock	6.6	insn 23: bpf_spin_unlock of different lock
+selftests	verifier_spin_lock.bpf.o:spin_lock_test9_different_lock	6.12	insn 23: bpf_spin_unlock of different lock
+selftests	verifier_spin_lock.bpf.o:spin_lock_test9_different_lock	6.18	insn 23: bpf_spin_unlock of different lock
+selftests	verifier_spin_lock.bpf.o:spin_lock_test9_different_lock	6.19	insn 23: bpf_spin_unlock of different lock
+selftests	verifier_spin_lock.bpf.o:spin_lock_test9_different_lock	7.0	insn 23: bpf_spin_unlock of different lock
+selftests	verifier_spin_lock.bpf.o:spin_lock_test9_different_lock	7.1	insn 23: bpf_spin_unlock of different lock
+selftests	verifier_spin_lock.bpf.o:spin_lock_test9_different_lock	7.2	insn 23: bpf_spin_unlock of different lock
+selftests	verifier_spin_lock.bpf.o:spin_lock_test9_different_lock	7.3	insn 23: bpf_spin_unlock of different lock
 selftests	verifier_spin_lock.bpf.o:test11_ld_abs_under_lock	4.19	insn 13: invalid func unknown#93
+selftests	verifier_spin_lock.bpf.o:test11_ld_abs_under_lock	5.10	insn 14: BPF_LD_[ABS|IND] cannot be used inside bpf_spin_lock-ed region
+selftests	verifier_spin_lock.bpf.o:test11_ld_abs_under_lock	5.15	insn 14: BPF_LD_[ABS|IND] cannot be used inside bpf_spin_lock-ed region
+selftests	verifier_spin_lock.bpf.o:test11_ld_abs_under_lock	6.1	insn 14: BPF_LD_[ABS|IND] cannot be used inside bpf_spin_lock-ed region
+selftests	verifier_spin_lock.bpf.o:test11_ld_abs_under_lock	6.6	insn 14: BPF_LD_[ABS|IND] cannot be used inside bpf_spin_lock-ed region
+selftests	verifier_spin_lock.bpf.o:test11_ld_abs_under_lock	6.12	insn 14: BPF_LD_[ABS|IND] cannot be used inside bpf_spin_lock-ed region
+selftests	verifier_spin_lock.bpf.o:test11_ld_abs_under_lock	6.18	insn 14: BPF_LD_[ABS|IND] cannot be used inside bpf_spin_lock-ed region
+selftests	verifier_spin_lock.bpf.o:test11_ld_abs_under_lock	6.19	insn 14: BPF_LD_[ABS|IND] cannot be used inside bpf_spin_lock-ed region
+selftests	verifier_spin_lock.bpf.o:test11_ld_abs_under_lock	7.0	insn 14: BPF_LD_[ABS|IND] cannot be used inside bpf_spin_lock-ed region
+selftests	verifier_spin_lock.bpf.o:test11_ld_abs_under_lock	7.1	insn 14: BPF_LD_[ABS|IND] cannot be used inside bpf_spin_lock-ed region
+selftests	verifier_spin_lock.bpf.o:test11_ld_abs_under_lock	7.2	insn 14: BPF_LD_[ABS|IND] cannot be used inside bpf_spin_lock-ed region
+selftests	verifier_spin_lock.bpf.o:test11_ld_abs_under_lock	7.3	insn 14: BPF_LD_[ABS|IND] cannot be used inside bpf_spin_lock-ed region
 selftests	verifier_stack_ptr.bpf.o:load_bad_alignment_on_off	4.19	insn 3: misaligned stack access off (0x0; 0x0)+-8+2 size 8
 selftests	verifier_stack_ptr.bpf.o:load_bad_alignment_on_off	5.4	insn 3: misaligned stack access off (0x0; 0x0)+-8+2 size 8
 selftests	verifier_stack_ptr.bpf.o:load_bad_alignment_on_off	5.10	insn 3: misaligned stack access off (0x0; 0x0)+-8+2 size 8
@@ -8456,7 +8945,19 @@ selftests	verifier_store_release.bpf.o:store_release_with_uninitialized_src_reg	
 selftests	verifier_store_release.bpf.o:store_release_with_uninitialized_src_reg	7.2	insn 0: R2 !read_ok
 selftests	verifier_store_release.bpf.o:store_release_with_uninitialized_src_reg	7.3	insn 0: R2 !read_ok
 selftests	verifier_subprog_insn_stats.bpf.o:stats_async_direct	5.4	unrecognized bpf_ld_imm64 insn
+selftests	verifier_subprog_insn_stats.bpf.o:stats_async_direct	5.15	tracing progs cannot use bpf_timer yet
+selftests	verifier_subprog_insn_stats.bpf.o:stats_async_direct	6.1	tracing progs cannot use bpf_timer yet
+selftests	verifier_subprog_insn_stats.bpf.o:stats_async_direct	6.6	tracing progs cannot use bpf_timer yet
+selftests	verifier_subprog_insn_stats.bpf.o:stats_async_direct	6.12	tracing progs cannot use bpf_timer yet
+selftests	verifier_subprog_insn_stats.bpf.o:stats_async_direct	6.18	tracing progs cannot use bpf_timer yet
+selftests	verifier_subprog_insn_stats.bpf.o:stats_async_direct	6.19	tracing progs cannot use bpf_timer yet
 selftests	verifier_subprog_insn_stats.bpf.o:stats_async_nested	5.4	unrecognized bpf_ld_imm64 insn
+selftests	verifier_subprog_insn_stats.bpf.o:stats_async_nested	5.15	tracing progs cannot use bpf_timer yet
+selftests	verifier_subprog_insn_stats.bpf.o:stats_async_nested	6.1	tracing progs cannot use bpf_timer yet
+selftests	verifier_subprog_insn_stats.bpf.o:stats_async_nested	6.6	tracing progs cannot use bpf_timer yet
+selftests	verifier_subprog_insn_stats.bpf.o:stats_async_nested	6.12	tracing progs cannot use bpf_timer yet
+selftests	verifier_subprog_insn_stats.bpf.o:stats_async_nested	6.18	tracing progs cannot use bpf_timer yet
+selftests	verifier_subprog_insn_stats.bpf.o:stats_async_nested	6.19	tracing progs cannot use bpf_timer yet
 selftests	verifier_subprog_precision.bpf.o:callback_precise_return_fail	5.4	unrecognized bpf_ld_imm64 insn
 selftests	verifier_subprog_precision.bpf.o:callback_precise_return_fail	5.15	insn 6: invalid func unknown#181
 selftests	verifier_subprog_precision.bpf.o:callback_precise_return_fail	6.1	insn 13: At callback return the register R0 has value (0x0; 0x7fffffffffffffff) should have been in (0x0; 0x1)

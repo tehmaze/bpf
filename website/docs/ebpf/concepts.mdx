@@ -64,11 +64,10 @@ The kernel's verifier also tracks the type and range of every register, and
 proves that each memory access is safe and that each loop ends.
 `ebpf.Validate` does neither: it accepts loops and passes programs the kernel
 refuses. The `ebpf/verifier` package does that tracking for socket filter, tc,
-XDP, some cgroup, kprobe, tracepoint, raw tracepoint (also writable) and perf
-event programs, and `ebpf.WithVerifier(verifier.New())` makes `ebpf.New` run
-it. For the other
-program types, `bpf-loadcheck` or a real kernel answers whether the kernel
-would load the program.
+XDP, some cgroup, kprobe, tracepoint, raw tracepoint (also writable), perf
+event and flow dissector programs, and `ebpf.WithVerifier(verifier.New())`
+makes `ebpf.New` run it. For the other program types, `bpf-loadcheck` or a
+real kernel answers whether the kernel would load the program.
 
 ## Memory and faults
 

@@ -105,6 +105,10 @@ type Machine struct {
 	// kernel is the release the programs are checked and run against; the
 	// zero value, the default, is the newest kernel the model knows.
 	kernel bpf.KernelVersion
+
+	// rewrite transforms each program's instructions before the interpreter
+	// builds it; nil, the default, leaves them unchanged.
+	rewrite Rewrite
 }
 
 // Option configures a [Machine] at construction. The constructors apply the
@@ -117,6 +121,17 @@ type Option func(*Machine)
 // the newest kernel. The zero value, the default, restricts nothing.
 func WithKernel(v bpf.KernelVersion) Option {
 	return func(m *Machine) { m.kernel = v }
+}
+
+// Rewrite transforms the instructions of the program named prog, as read from
+// the object, and returns the instructions the interpreter builds and runs.
+type Rewrite func(prog string, insns []ebpf.Instruction) ([]ebpf.Instruction, error)
+
+// WithInstructions sets a [Rewrite] the Machine calls for every program it
+// loads, after the object is read and before the interpreter builds it. The
+// zero value, the default, runs each program's instructions unchanged.
+func WithInstructions(fn Rewrite) Option {
+	return func(m *Machine) { m.rewrite = fn }
 }
 
 // NewMachine loads the generic kprobe object at path against the BTF of the
@@ -162,9 +177,10 @@ func NewReturnMachine(path string, target *btf.Spec, hooks int, entry *Machine, 
 			shared[name] = entry.maps[i]
 		}
 	}
-	// A return probe runs on the same kernel as its entry; default to the
-	// entry's release, which an explicit option still overrides.
-	opts = append([]Option{WithKernel(entry.kernel)}, opts...)
+	// A return probe runs on the same kernel as its entry and over the same
+	// instructions; default to the entry's release and rewrite, which explicit
+	// options still override.
+	opts = append([]Option{WithKernel(entry.kernel), WithInstructions(entry.rewrite)}, opts...)
 	m, err := newMachine(path, target, hooks, returnProgram, shared, opts...)
 	if err != nil {
 		return nil, err
@@ -385,7 +401,14 @@ func (m *Machine) program(name string, opts []ebpf.Option, cache map[string]*ebp
 	if p.Err != nil {
 		return nil, fmt.Errorf("program %q: %w", name, p.Err)
 	}
-	vm, err := ebpf.New(slices.Clone(p.Instructions), opts...)
+	insns := slices.Clone(p.Instructions)
+	if m.rewrite != nil {
+		var rErr error
+		if insns, rErr = m.rewrite(name, insns); rErr != nil {
+			return nil, fmt.Errorf("program %q: rewrite: %w", name, rErr)
+		}
+	}
+	vm, err := ebpf.New(insns, opts...)
 	if err != nil {
 		return nil, fmt.Errorf("program %q: %w", name, err)
 	}

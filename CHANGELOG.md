@@ -147,6 +147,10 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `ebpf/verifier`: judges the sysctl helpers in cgroup sysctl programs, and
   `bpf_strtol` and `bpf_strtoul` there and, from Linux 6.1, in the other
   program types that may call them.
+- `ebpf/verifier`: judges the dynptr kfuncs (`bpf_dynptr_from_skb`,
+  `bpf_dynptr_from_xdp`, `bpf_dynptr_slice`, `bpf_dynptr_adjust`,
+  `bpf_dynptr_clone`, `bpf_dynptr_copy` and others) per release, stores over
+  dynptr stack slots, and the end of a dynptr's slices.
 - `ebpf/verifier`: judges loads through BTF pointers and narrow argument
   loads in fentry, fexit and LSM programs.
 - `ebpf/verifier`: a load through `mmap_file`'s first argument needs a null

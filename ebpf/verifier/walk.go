@@ -86,6 +86,10 @@ type walker struct {
 	nextID    uint32
 	scratch   []byte
 
+	// ctxEnd is the end of the furthest access to a syscall program's
+	// context on any path, Result.CtxSize.
+	ctxEnd int
+
 	// states are the stored states by instruction.
 	states  [][]*stored
 	nstates int
@@ -211,6 +215,7 @@ func verify(p *Program, c *config) (*Result, error) {
 		States:     w.nstates,
 		PeakStates: w.nstates,
 		StackDepth: slices.Clone(w.depth),
+		CtxSize:    w.ctxEnd,
 	}, nil
 }
 

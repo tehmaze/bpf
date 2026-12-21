@@ -85,6 +85,7 @@ func (w *walker) syscallCtxRange(regno int, r *regState, insnOff, size int, dire
 		if insnOff+size > syscallDirectEnd {
 			return notImpl("an access at offset %d of a syscall context", insnOff)
 		}
+		w.ctxEnd = max(w.ctxEnd, insnOff+size)
 		return nil
 	}
 	if direct && size != syscallWord {
@@ -111,6 +112,7 @@ func (w *walker) syscallCtxRange(regno int, r *regState, insnOff, size int, dire
 	if hi+int64(size) > syscallVarEnd {
 		return notImpl("an access up to offset %d of a syscall context", hi+int64(size))
 	}
+	w.ctxEnd = max(w.ctxEnd, int(hi)+size)
 	return nil
 }
 

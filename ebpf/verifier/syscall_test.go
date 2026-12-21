@@ -355,14 +355,19 @@ func TestSyscallContextRuns(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			insns := build(t, tc.prog)
 			p := &Program{Instructions: insns, Type: progs.TypeSyscall, GPL: true}
-			if _, err := Verify(p, WithKernel(kernelOf(t, "7.3"))); err != nil {
+			res, err := Verify(p, WithKernel(kernelOf(t, "7.3")))
+			if err != nil {
 				t.Fatalf("rejected: %v", err)
+			}
+			if res.CtxSize == 0 {
+				t.Fatal("CtxSize is zero for a program that reads its context")
 			}
 			vm, err := ebpf.New(insns)
 			if err != nil {
 				t.Fatal(err)
 			}
-			buf := make([]byte, 400)
+			// The smallest buffer the kernel would run the program with.
+			buf := make([]byte, res.CtxSize)
 			for i := range 8 {
 				for j := range buf {
 					buf[j] = byte(i * j)
@@ -383,5 +388,36 @@ func TestSyscallMemLenKfuncOtherTypes(t *testing.T) {
 	}
 	if _, err := Verify(p, WithKernel(kernelOf(t, "7.3"))); !errors.Is(err, ErrNotImplemented) {
 		t.Fatalf("got %v, want ErrNotImplemented", err)
+	}
+}
+
+// TestSyscallCtxSize checks that the result names the end of the furthest
+// context access, the shortest buffer the program may run with.
+func TestSyscallCtxSize(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		kernel string
+		insns  []ebpf.Instruction
+		want   int
+	}{
+		{"no access", "6.1", []ebpf.Instruction{ebpf.Mov64Imm(r0, 0), ebpf.Exit()}, 0},
+		{"word at 4 on 6.1", "6.1", []ebpf.Instruction{
+			ebpf.LdxW(r2, r1, 0), ebpf.LdxW(r2, r1, 4), ebpf.Mov64Imm(r0, 0), ebpf.Exit()}, 8},
+		{"moved pointer on 7.3", "7.3", []ebpf.Instruction{
+			ebpf.Add64Imm(r1, 12), ebpf.LdxW(r2, r1, 4), ebpf.Mov64Imm(r0, 0), ebpf.Exit()}, 20},
+		{"furthest of two paths", "7.3", []ebpf.Instruction{
+			ebpf.JeqImm(r1, 0, 2), ebpf.LdxW(r2, r1, 32), ebpf.JA(1), ebpf.LdxW(r2, r1, 8),
+			ebpf.Mov64Imm(r0, 0), ebpf.Exit()}, 36},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := &Program{Instructions: tc.insns, Type: progs.TypeSyscall, GPL: true}
+			res, err := Verify(p, WithKernel(kernelOf(t, tc.kernel)))
+			if err != nil {
+				t.Fatalf("rejected: %v", err)
+			}
+			if res.CtxSize != tc.want {
+				t.Errorf("CtxSize = %d, want %d", res.CtxSize, tc.want)
+			}
+		})
 	}
 }

@@ -220,6 +220,12 @@ type Result struct {
 	// StackDepth is the stack depth of each subprogram in bytes, the main
 	// program first.
 	StackDepth []int
+
+	// CtxSize is, for a syscall program, the smallest context buffer it
+	// may run with: the end of the furthest context access on any path.
+	// The kernel refuses a run with a shorter buffer. It is zero for the
+	// other program types, whose context has a fixed size.
+	CtxSize int
 }
 
 // Verify walks every path of p and checks that each instruction is safe on

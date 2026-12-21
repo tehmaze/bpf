@@ -319,6 +319,10 @@ func (c *checker) groupTable() {
 			c.diag(SeverityError, CodeGroupName, path, "", "group %s uses the prefix %s, which is for the groups of systemd", g.Name, systemdPrefix)
 
 			continue
+		case strings.HasPrefix(name, callPrefix):
+			c.diag(SeverityError, CodeGroupName, path, "", "group %s uses the prefix %s, which is for call families", g.Name, callPrefix)
+
+			continue
 		case !groupNameRE.MatchString(g.Name):
 			c.diag(SeverityError, CodeGroupName, path, "", "group name %q must be @ followed by lower case letters, digits, - and _", g.Name)
 
@@ -441,6 +445,14 @@ func (c *checker) rules() {
 			c.diag(SeverityError, CodeRequired, base, r.Name, "syscalls is required and must not be empty")
 		} else {
 			c.selectors(r.Syscalls, base+".syscalls", r.Name)
+
+			if len(r.MatchArgs) > 0 {
+				for i, s := range r.Syscalls {
+					if sel, ok := parseSelector(s); ok && sel.group && !sel.neg && strings.HasPrefix(sel.name, callPrefix) {
+						c.diag(SeverityError, CodeSelector, fmt.Sprintf("%s.syscalls[%d]", base, i), r.Name, "@%s is a call family and takes no matchArgs, because the forms of a call do not share an argument layout; name the call and its forms yourself", sel.name)
+					}
+				}
+			}
 		}
 
 		if r.Action == "" {
@@ -575,6 +587,10 @@ func (c *checker) selectors(list []string, path, rule string) {
 		switch {
 		case sel.group && strings.HasPrefix(sel.name, systemdPrefix):
 			c.systemdSelector(sel.name, p, rule)
+		case sel.group && strings.HasPrefix(sel.name, callPrefix):
+			if _, err := seccomp.ExpandGroup("@" + sel.name); err != nil {
+				c.diag(SeverityError, CodeUnknownGroup, p, rule, "unknown call family @%s (see seccomp.Families)", sel.name)
+			}
 		case sel.group:
 			if _, user := c.user[sel.name]; !user && !isBuiltin(sel.name) {
 				c.unknownGroup(sel.name, p, rule)

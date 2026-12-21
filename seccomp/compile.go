@@ -309,6 +309,9 @@ func (p *Policy) Validate() error {
 			if _, err := ExpandGroup(r.Syscall); err != nil {
 				return fmt.Errorf("seccomp: rule %d: %w", i, err)
 			}
+			if len(r.Conds) > 0 && isFamily(r.Syscall) {
+				return fmt.Errorf("seccomp: rule %d (%s): a call family takes no conditions, because the forms of a call do not share an argument layout; name the call and its forms yourself", i, r.Syscall)
+			}
 		}
 		if err := validAction(r.Action); err != nil {
 			return fmt.Errorf("seccomp: rule %d (%s): %w", i, r.Syscall, err)

@@ -20,6 +20,9 @@ type builtinGroup struct {
 // systemdGroupPrefix starts the name of a group of systemd, after the "@".
 const systemdGroupPrefix = "systemd:"
 
+// callPrefix starts the name of a call family, after the "@".
+const callPrefix = "call:"
+
 // Groups lists the names of the built-in system call groups, with the "@" and
 // sorted, as [Rule.Syscall] takes them. The groups of systemd are listed by
 // [SystemdGroups].
@@ -32,8 +35,21 @@ func Groups() []string {
 	return out
 }
 
-// ExpandGroup returns the system call names of a group, such as "@fd" or
-// "@systemd:basic-io", with nested groups expanded, sorted and without
+// Families lists the names of the call families, with the "@call:" and
+// sorted, as [Rule.Syscall] takes them: one call under all its names, such as
+// "@call:mkdir" for mkdir and mkdirat. A rule on a family takes no conditions,
+// because the forms of a call do not share an argument layout.
+func Families() []string {
+	out := make([]string, len(builtinFamilies))
+	for i, g := range builtinFamilies {
+		out[i] = "@" + callPrefix + g.name
+	}
+
+	return out
+}
+
+// ExpandGroup returns the system call names of a group or call family, such as
+// "@fd", "@call:mkdir" or "@systemd:basic-io", with nested groups expanded, sorted and without
 // duplicates. The names of every architecture are included: a name an
 // architecture does not have is skipped there when the group is used in a
 // [Rule]. The groups of systemd are those of the newest release this package
@@ -55,15 +71,23 @@ func ExpandGroup(name string) ([]string, error) {
 		return names, nil
 	}
 
-	i, ok := slices.BinarySearchFunc(builtinGroups, rest, func(g builtinGroup, n string) int {
+	table := builtinGroups
+	if fam, isCall := strings.CutPrefix(rest, callPrefix); isCall {
+		table, rest = builtinFamilies, fam
+	}
+
+	i, ok := slices.BinarySearchFunc(table, rest, func(g builtinGroup, n string) int {
 		return strings.Compare(g.name, n)
 	})
 	if !ok {
 		return nil, fmt.Errorf("%w: %q", ErrUnknownGroup, name)
 	}
 
-	return slices.Clone(builtinGroups[i].syscalls), nil
+	return slices.Clone(table[i].syscalls), nil
 }
+
+// isFamily reports whether name is a call family, such as "@call:mkdir".
+func isFamily(name string) bool { return strings.HasPrefix(name, "@"+callPrefix) }
 
 // groupMap relates the rules of an expanded policy to the rules it was
 // expanded from.

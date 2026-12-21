@@ -36,3 +36,36 @@ func ExampleRule_group() {
 	// aarch64 dup3 ALLOW
 	// aarch64 getpid ERRNO(1)
 }
+
+// A call family names one call by every form it has. @call:mkdir covers mkdir
+// where an architecture has it and mkdirat where that is the only form.
+func ExampleFamilies() {
+	p := &seccomp.Policy{
+		DefaultAction: seccomp.ActAllow,
+		Arches:        []seccomp.Arch{seccomp.ArchX86_64, seccomp.ArchAARCH64},
+		Rules: []seccomp.Rule{
+			{Syscall: "@call:mkdir", Action: seccomp.ActErrno(1)},
+		},
+	}
+
+	names, err := seccomp.ExpandGroup("@call:mkdir")
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	fmt.Println(names)
+
+	for _, a := range p.Arches {
+		for _, name := range names {
+			if nr, ok := a.Syscall(name); ok {
+				fmt.Println(a, name, p.Evaluate(a, &seccomp.Data{NR: nr, Arch: a.AuditArch()}))
+			}
+		}
+	}
+
+	// Output:
+	// [mkdir mkdirat]
+	// x86_64 mkdir ERRNO(1)
+	// x86_64 mkdirat ERRNO(1)
+	// aarch64 mkdirat ERRNO(1)
+}

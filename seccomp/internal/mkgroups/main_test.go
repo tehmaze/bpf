@@ -15,7 +15,12 @@ func TestGenerated(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want, err := generate(data)
+	fams, err := os.ReadFile("../../families.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want, err := generate(data, fams)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +43,7 @@ groups:
   c: {syscalls: ["@b", "!@a", q]}
 `
 
-	out, err := generate([]byte(src))
+	out, err := generate([]byte(src), []byte("families: {}\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +66,27 @@ func TestExpandErrors(t *testing.T) {
 		"unknown": "groups:\n  a: {syscalls: ['@nope']}\n",
 		"shape":   "groups:\n  a: {syscalls: ['@systemd:x']}\n",
 	} {
-		if _, err := generate([]byte(src)); err == nil {
+		if _, err := generate([]byte(src), []byte("families: {}\n")); err == nil {
+			t.Errorf("%s: no error", name)
+		}
+	}
+}
+
+func TestFamilies(t *testing.T) {
+	out, err := generate([]byte("groups: {}\n"), []byte("families:\n  mkdir: [mkdirat, mkdir]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if want := `{name: "mkdir", syscalls: []string{"mkdir", "mkdirat"}}`; !strings.Contains(string(out), want) {
+		t.Errorf("output lacks %s:\n%s", want, out)
+	}
+
+	for name, fam := range map[string]string{
+		"missing call": "families:\n  mkdir: [mkdirat]\n",
+		"duplicate":    "families:\n  mkdir: [mkdir, mkdir]\n",
+	} {
+		if _, err := generate([]byte("groups: {}\n"), []byte(fam)); err == nil {
 			t.Errorf("%s: no error", name)
 		}
 	}

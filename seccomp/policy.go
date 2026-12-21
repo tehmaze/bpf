@@ -140,7 +140,9 @@ type Rule struct {
 	// that starts with "@" is a group, spelled as in the policy language:
 	// "@fd" is one of the built-in groups (see [Groups]) and
 	// "@systemd:basic-io" one of systemd, from the newest release this
-	// package knows (see [SystemdGroup] for a pinned one). The rule then
+	// package knows (see [SystemdGroup] for a pinned one). "@call:mkdir" is a
+	// call family (see [Families]): one call under all its names, mkdir and
+	// mkdirat, with no conditions allowed. The rule then
 	// stands for one rule per member, with the same Action, Conds and
 	// Arches. A member an architecture does not have, such as dup2 on arm64,
 	// is skipped there, and [UnresolvedError] does not apply to it. The

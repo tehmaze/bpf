@@ -387,3 +387,97 @@ func TestGroupStack(t *testing.T) {
 		t.Fatalf("CompileLayers = %d programs, %v", len(progs), err)
 	}
 }
+
+func TestCallFamilies(t *testing.T) {
+	fams := seccomp.Families()
+	if len(fams) < 50 || !slices.IsSorted(fams) {
+		t.Fatalf("Families = %v", fams)
+	}
+
+	for _, f := range fams {
+		names, err := seccomp.ExpandGroup(f)
+		if err != nil || len(names) < 2 {
+			t.Errorf("ExpandGroup(%s) = %v, %v", f, names, err)
+
+			continue
+		}
+
+		if !slices.Contains(names, strings.TrimPrefix(f, "@call:")) {
+			t.Errorf("%s does not list the call itself: %v", f, names)
+		}
+
+		for _, n := range names {
+			known := false
+
+			for _, a := range seccomp.Arches() {
+				if _, ok := a.Syscall(n); ok {
+					known = true
+				}
+			}
+
+			if !known {
+				t.Errorf("%s names %s, which no architecture has", f, n)
+			}
+		}
+	}
+
+	if _, err := seccomp.ExpandGroup("@call:nope"); !errors.Is(err, seccomp.ErrUnknownGroup) {
+		t.Errorf("ExpandGroup(@call:nope) = %v", err)
+	}
+}
+
+func TestCallFamilyReachesEveryForm(t *testing.T) {
+	// One name for the call, whatever the architecture calls it.
+	for _, tc := range []struct {
+		family string
+		arch   seccomp.Arch
+		hits   []string
+	}{
+		{"@call:mkdir", seccomp.ArchX86_64, []string{"mkdir", "mkdirat"}},
+		{"@call:mkdir", seccomp.ArchAARCH64, []string{"mkdirat"}},
+		{"@call:fcntl", seccomp.ArchI386, []string{"fcntl", "fcntl64"}},
+		{"@call:fcntl", seccomp.ArchX86_64, []string{"fcntl"}},
+	} {
+		p := &seccomp.Policy{DefaultAction: seccomp.ActAllow, Arches: []seccomp.Arch{tc.arch}, Rules: []seccomp.Rule{{Syscall: tc.family, Action: seccomp.ActErrno(1)}}}
+
+		for _, n := range tc.hits {
+			nr, ok := tc.arch.Syscall(n)
+			if !ok {
+				t.Fatalf("%v has no %s", tc.arch, n)
+			}
+
+			if got := p.Evaluate(tc.arch, &seccomp.Data{NR: nr, Arch: tc.arch.AuditArch()}); got != seccomp.ActErrno(1) {
+				t.Errorf("%s on %v: %s = %v", tc.family, tc.arch, n, got)
+			}
+		}
+
+		explicitPolicy := &seccomp.Policy{DefaultAction: seccomp.ActAllow, Arches: []seccomp.Arch{tc.arch}, Rules: explicit(t, tc.family, seccomp.Rule{Action: seccomp.ActErrno(1)})}
+		sameFilter(t, p, explicitPolicy)
+
+		if _, err := p.CompileWith(seccomp.CompileOptions{UnresolvedSyscalls: seccomp.UnresolvedError}); err != nil {
+			t.Errorf("%s on %v with UnresolvedError: %v", tc.family, tc.arch, err)
+		}
+	}
+}
+
+func TestCallFamilyTakesNoConditions(t *testing.T) {
+	p := &seccomp.Policy{
+		DefaultAction: seccomp.ActAllow,
+		Arches:        []seccomp.Arch{seccomp.ArchX86_64},
+		Rules: []seccomp.Rule{{
+			Syscall: "@call:mkdir",
+			Action:  seccomp.ActErrno(1),
+			Conds:   []seccomp.Cond{{Arg: 1, Op: seccomp.OpEqual, Value: 1}},
+		}},
+	}
+
+	if err := p.Validate(); err == nil || !strings.Contains(err.Error(), "no conditions") {
+		t.Fatalf("Validate = %v", err)
+	}
+
+	// A purpose group still takes them.
+	p.Rules[0].Syscall = "@fd"
+	if err := p.Validate(); err != nil {
+		t.Fatalf("Validate(@fd with conditions) = %v", err)
+	}
+}

@@ -204,3 +204,91 @@ func TestBuiltinGroupsMatchSeccomp(t *testing.T) {
 		}
 	}
 }
+
+func TestCallFamilySelectors(t *testing.T) {
+	sel, ok := parseSelector("@call:mkdir")
+	if !ok || !sel.group || sel.name != "call:mkdir" {
+		t.Fatalf("parseSelector(@call:mkdir) = %+v, %v", sel, ok)
+	}
+
+	for _, bad := range []string{"call:mkdir", "@foo:mkdir", "!call:mkdir"} {
+		if _, ok := parseSelector(bad); ok {
+			t.Errorf("parseSelector(%q) accepted", bad)
+		}
+	}
+
+	set, ok := (&expander{}).group("call:mkdir")
+	if !ok || len(set) != 2 {
+		t.Fatalf("@call:mkdir = %v, %v", set, ok)
+	}
+
+	if _, ok := (&expander{}).group("call:nope"); ok {
+		t.Error("@call:nope expanded")
+	}
+}
+
+func TestCallFamilyInPolicy(t *testing.T) {
+	c := compileText(t, `
+  defaultAction: Allow
+  rules:
+    - syscalls: ["@call:mkdir"]
+      action: Errno
+      argError: EPERM
+`, Target{Architectures: []string{"x86_64", "aarch64"}})
+
+	// aarch64 has no mkdir: the family reaches the call it has.
+	for _, tc := range []struct {
+		arch seccomp.Arch
+		name string
+	}{{seccomp.ArchX86_64, "mkdir"}, {seccomp.ArchX86_64, "mkdirat"}, {seccomp.ArchAARCH64, "mkdirat"}} {
+		if got := verdict(t, c, tc.arch, tc.name); got != seccomp.ActErrno(1) {
+			t.Errorf("%v %s: %v", tc.arch, tc.name, got)
+		}
+	}
+
+	if got := verdict(t, c, seccomp.ArchAARCH64, "openat"); got != seccomp.ActAllow {
+		t.Errorf("openat: %v", got)
+	}
+
+	for name, src := range map[string]string{
+		"unknown family": `
+  defaultAction: Allow
+  rules:
+    - syscalls: ["@call:nope"]
+      action: Allow
+`,
+		"matchArgs": `
+  defaultAction: Allow
+  rules:
+    - syscalls: ["@call:mkdir"]
+      action: Errno
+      argError: EPERM
+      matchArgs:
+        - index: 1
+          op: Equal
+          values: [1]
+`,
+		"group name": `
+  defaultAction: Allow
+  groups:
+    "@call:mine": [read]
+  rules:
+    - syscalls: [read]
+      action: Allow
+`,
+	} {
+		f, err := Parse([]byte(header+src), ParseOptions{})
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+
+		diags := f.Validate(Target{})
+		if !diags.HasErrors() {
+			t.Errorf("%s: accepted", name)
+		}
+
+		if name == "matchArgs" && !strings.Contains(diags.Error(), "takes no matchArgs") {
+			t.Errorf("matchArgs: %v", diags)
+		}
+	}
+}

@@ -4,6 +4,7 @@ package tetragondiff
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"os"
 	"sync/atomic"
@@ -25,7 +26,11 @@ const (
 	perfDataTailOff   = 1032 // data_tail
 	perfDataOffOff    = 1040 // data_offset
 	perfDataSizeOff   = 1048 // data_size
-	perfRingDataPages = 16
+	perfRingDataPages = 64
+
+	// perfMaxRecord is the largest record: its header holds the length in
+	// 16 bits.
+	perfMaxRecord = 1<<16 - 1
 )
 
 // source is where the records of the programs of an object come from: the
@@ -34,13 +39,19 @@ type source interface {
 	// drain returns the records that arrived since the last call.
 	drain() [][]byte
 
-	// lost is the number of records the kernel dropped for lack of room.
-	lost() uint64
+	// lost says why records may be missing, or is nil when none can be.
+	lost() error
+
+	// padded says that a record can have bytes after the ones that the
+	// program sent.
+	padded() bool
 
 	close()
 }
 
-func (r *ring) lost() uint64 { return 0 }
+func (r *ring) lost() error { return nil }
+
+func (r *ring) padded() bool { return false }
 
 // perfRing reads the samples of one PERF_COUNT_SW_BPF_OUTPUT event, which the
 // programs write with bpf_perf_event_output to the slot of the event in a
@@ -49,6 +60,7 @@ type perfRing struct {
 	fd    int
 	mem   []byte
 	nlost uint64
+	full  bool
 }
 
 // openPerf opens the event on CPU 0, maps its ring and puts it at index 0 of
@@ -92,10 +104,24 @@ func (p *perfRing) close() {
 	_ = unix.Close(p.fd)
 }
 
-func (p *perfRing) lost() uint64 { return p.nlost }
+// lost reports the losses the kernel recorded, and a ring that was so full
+// that it may have dropped a record: the kernel notes a loss only along with
+// the next record that fits, which for the last record of a call never comes.
+func (p *perfRing) lost() error {
+	switch {
+	case p.nlost != 0:
+		return fmt.Errorf("the kernel lost %d records of the programs", p.nlost)
+	case p.full:
+		return errors.New("the perf ring was too full to rule out a lost record")
+	}
+	return nil
+}
+
+func (p *perfRing) padded() bool { return true }
 
 // drain returns the raw data of the samples in the ring, without the length
-// word of the record or its padding, and counts the lost records.
+// word of the record, and counts the lost records. The kernel counts the
+// padding of a sample as data, so it is still there: see [Layout.Unpad].
 func (p *perfRing) drain() [][]byte {
 	head := (*atomic.Uint64)(unsafe.Pointer(&p.mem[perfDataHeadOff]))
 	tail := (*atomic.Uint64)(unsafe.Pointer(&p.mem[perfDataTailOff]))
@@ -111,6 +137,9 @@ func (p *perfRing) drain() [][]byte {
 	}
 	var out [][]byte
 	pos, end := tail.Load(), head.Load()
+	if end-pos+perfMaxRecord > size {
+		p.full = true
+	}
 	for pos+perfHeaderSize <= end {
 		hdr := read(pos, perfHeaderSize)
 		typ, length := binary.NativeEndian.Uint32(hdr), uint64(binary.NativeEndian.Uint16(hdr[6:]))

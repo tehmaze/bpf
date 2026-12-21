@@ -498,10 +498,16 @@ func (r *rig) refineSock(p *pending, out *bpfpolicy.Outcome, entries []Event, re
 func (r *rig) events(rg source, pid uint32) ([]Event, error) {
 	var out []Event
 	recs := rg.drain()
-	if n := rg.lost(); n != 0 {
-		return nil, fmt.Errorf("the kernel lost %d records of the programs", n)
+	if err := rg.lost(); err != nil {
+		return nil, err
 	}
 	for _, rec := range recs {
+		if rg.padded() {
+			var err error
+			if rec, err = r.layout.Unpad(rec); err != nil {
+				return nil, err
+			}
+		}
 		e, err := r.layout.Decode(rec)
 		if err != nil {
 			return nil, err

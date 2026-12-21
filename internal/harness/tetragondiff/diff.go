@@ -152,6 +152,25 @@ type Event struct {
 	Raw []byte
 }
 
+// perfPadding is the most bytes the kernel adds to a perf sample: it rounds
+// the 4-byte size word and the data up to a multiple of 8.
+const perfPadding = 7
+
+// Unpad cuts a record from a perf event down to the bytes the program sent.
+// The kernel's size of a sample includes the padding, so the length comes
+// from the event: its common.size counts the bytes of the arguments. A size
+// that does not fit the sample is an error.
+func (l *Layout) Unpad(rec []byte) ([]byte, error) {
+	if len(rec) < l.args.off {
+		return nil, fmt.Errorf("a record of %d bytes is shorter than the header of %d", len(rec), l.args.off)
+	}
+	n := uint64(l.args.off) + uint64(binary.LittleEndian.Uint32(rec[l.size.off:])) //nolint:gosec // an offset in a struct
+	if got := uint64(len(rec)); n > got || got-n > perfPadding {
+		return nil, fmt.Errorf("the event says it has %d bytes, the sample has %d", n, got)
+	}
+	return rec[:n], nil
+}
+
 // Decode reads the fields of a record. The record is as the program sent it.
 func (l *Layout) Decode(rec []byte) (Event, error) {
 	if len(rec) < l.args.off {

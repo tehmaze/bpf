@@ -185,6 +185,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   introduced, starting with uprobe register writes.
 - `kernel/symbols`: `BuildProfile` builds a kernel profile from a kernel's raw
   tracefs files, with a format version and the kprobe blacklist.
+- `kernel/symbols`: recorded profiles for Oracle Linux 9 and 10 UEK8 kernels
+  (x86_64, and arm64 for Oracle Linux 9).
 
 ### Changed
 

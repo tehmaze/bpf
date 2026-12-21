@@ -1,15 +1,13 @@
 Recorded kernel profiles, one NAME.json.gz per kernel. NAME matches a profile
-of the features package.
+of the kernel package.
 
 mainline-* profiles are written by cmd/tetragonkern-record on a running kernel.
 
 The oraclelinux-* profiles were built offline with symbols.BuildProfile from
 the available_filter_functions, available_events, error_injection/list and
 kprobes/blacklist files of each kernel, with the Release taken from uname -r.
-The files were captured on a QEMU guest booted from the vendor's Oracle Linux
-UEK8 KVM image with the Tetragon RPM added and no network, on 2026-12-21,
-Tetragon 1.7.0 with packaged defaults plus the parents map enabled. The
-kprobe blacklist is kept by symbol name; its addresses are not recorded. The
+The files were captured on 2026-12-21 on a QEMU guest booted from the
+vendor's Oracle Linux UEK8 KVM image, with no network. The kprobe blacklist is kept by symbol name; its addresses are not recorded. The
 SHA-256 of each captured input, for audit:
 
 oraclelinux-9-uek8-x86_64  (6.12.0-204.92.4.2.el9uek.x86_64, from the OL 9.8 image)

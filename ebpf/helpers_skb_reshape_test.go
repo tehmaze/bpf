@@ -297,3 +297,88 @@ func TestSkbTunnelOpt(t *testing.T) {
 		}
 	})
 }
+
+// TestSkbReshapeShortPackets runs every path of the helpers on packets of
+// every length up to the headers and past them, with each protocol: none of
+// them may panic, and the packet must keep a sane length.
+func TestSkbReshapeShortPackets(t *testing.T) {
+	protos := []uint16{0x0800, 0x86dd, 0x0806}
+	diffs := []int32{-4095, -67, -20, -14, -1, 0, 8, 20, 4096}
+	flagSets := []uint64{0, AdjRoomFixedGSO, AdjRoomEncapL3IPv4 | AdjRoomEncapL4UDP, AdjRoomEncapL3IPv6,
+		AdjRoomEncapL3IPv4 | AdjRoomEncapL2Eth | 14<<AdjRoomEncapL2Shift, AdjRoomDecapL3IPv4, AdjRoomDecapL3IPv6,
+		AdjRoomDecapL4UDP, 1 << 40}
+	var lengths []int
+	for n := 0; n <= 60; n++ {
+		lengths = append(lengths, n)
+	}
+	lengths = append(lengths, 74, 130)
+	for _, n := range lengths {
+		for _, p := range protos {
+			frame := make([]byte, n)
+			if n >= 14 {
+				frame[12], frame[13] = byte(p>>8), byte(p)
+			}
+			for _, diff := range diffs {
+				for _, mode := range []int32{AdjRoomNet, AdjRoomMAC, 2} {
+					for _, flags := range flagSets {
+						s := tcSKB(frame)
+						callMeta(t, s, nil, HelperSkbAdjustRoom, ctxToR1, movK(R2, diff), movK(R3, mode), LdImm64(R4, flags))
+						if got := len(s.Data()) - n; got < -4095 || got > 4095 {
+							t.Fatalf("len %d proto %#x diff %d: packet changed by %d", n, p, diff, got)
+						}
+					}
+				}
+			}
+			for _, to := range []uint64{skbProtoIPv4, skbProtoIPv6} {
+				callMeta(t, tcSKB(frame), nil, HelperSkbChangeProto, ctxToR1, LdImm64(R2, to), movK(R3, 0))
+			}
+			for _, size := range []int32{0, 4, 8, 255, 256} {
+				s := tcSKB(frame)
+				s.Tunnel = &ctx.TunnelKey{}
+				callMeta(t, s, nil, HelperSkbSetTunnelOpt, ctxToR1, movX(R2, R10), alu64K(ALUAdd, R2, -256), movK(R3, size))
+				callMeta(t, s, nil, HelperSkbGetTunnelOpt, ctxToR1, movX(R2, R10), alu64K(ALUAdd, R2, -256), movK(R3, size))
+			}
+		}
+	}
+}
+
+func TestSkbAdjustRoomCutsPastTheEnd(t *testing.T) {
+	v6 := make([]byte, 120)
+	v6[12], v6[13] = 0x86, 0xdd
+	s := tcSKB(v6)
+	got := callMeta(t, s, nil, HelperSkbAdjustRoom, ctxToR1, movK(R2, -67), movK(R3, AdjRoomNet), LdImm64(R4, AdjRoomDecapL3IPv4))
+	if got != errnoOf(skbENOMEM) || len(s.Data()) != 120 {
+		t.Errorf("returned %#x, %d bytes", got, len(s.Data()))
+	}
+}
+
+func TestSkbAdjustRoomReleases(t *testing.T) {
+	frame := metaFrame("10.0.0.1", "10.0.0.2", 1000, 80, 20)
+	kv := func(major, minor uint16) bpf.KernelVersion { return bpf.KernelVersion{Major: major, Minor: minor} }
+	eth := uint64(AdjRoomEncapL3IPv4 | AdjRoomEncapL2Eth | 14<<AdjRoomEncapL2Shift)
+	for _, tc := range []struct {
+		name  string
+		k     bpf.KernelVersion
+		diff  int32
+		flags uint64
+		want  uint64
+		proto uint32
+	}{
+		{"no csum reset on 5.10", kv(5, 10), 8, AdjRoomNoCsumReset, 0, skbProtoIPv4},
+		{"encap l2 eth on 5.10", kv(5, 10), 28, eth, errnoOf(eINVAL), skbProtoIPv4},
+		{"encap l2 eth on 5.15", kv(5, 15), 28, eth, 0, skbProtoIPv4},
+		{"encap v6 sets the protocol", kv(6, 1), 40, AdjRoomEncapL3IPv6, 0, skbProtoIPv6},
+		{"unknown flag and bad length, 7.2", kv(7, 2), 5000, 1 << 12, errnoOf(eINVAL), skbProtoIPv4},
+		{"unknown flag and bad length, 7.3", kv(7, 3), 5000, 1 << 12, errnoOf(eFAULT), skbProtoIPv4},
+		{"unknown flag, 7.3", kv(7, 3), 8, 1 << 12, errnoOf(eINVAL), skbProtoIPv4},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := tcSKB(frame)
+			s.Kernel = tc.k
+			got := callMeta(t, s, nil, HelperSkbAdjustRoom, ctxToR1, movK(R2, tc.diff), movK(R3, AdjRoomMAC), LdImm64(R4, tc.flags))
+			if got != tc.want || (got == 0 && s.Protocol != tc.proto) {
+				t.Errorf("returned %#x, protocol %#x; want %#x, %#x", got, s.Protocol, tc.want, tc.proto)
+			}
+		})
+	}
+}

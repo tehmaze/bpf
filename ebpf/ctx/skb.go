@@ -138,8 +138,14 @@ func (s *SKB) PushHead(n int) {
 // (so 14 for the first byte after the Ethernet header of a tc program), as
 // bpf_skb_adjust_room and bpf_skb_change_proto do: the bytes in front of off
 // stay where they are relative to the start of the data and the rest moves
-// back. It does not check the size, and off must lie inside the packet.
+// back. It does not check the size. An off below 0 counts as 0 and one past
+// the end of the packet puts the n zero bytes at the end, so that the packet
+// is always n bytes longer; a negative n does nothing.
 func (s *SKB) InsertRoom(off, n int) {
+	if n <= 0 {
+		return
+	}
+	off = max(0, min(off, len(s.buf)))
 	grown := make([]byte, 0, len(s.buf)+n)
 	grown = append(grown, s.buf[:off]...)
 	grown = append(grown, make([]byte, n)...)
@@ -147,9 +153,15 @@ func (s *SKB) InsertRoom(off, n int) {
 }
 
 // RemoveRoom cuts the n bytes at off, an index in [SKB.Packet]: the bytes in
-// front of off stay and the rest moves forward. It does not check the size,
-// and off+n must lie inside the packet.
+// front of off stay and the rest moves forward. It does not check the size. A
+// range that passes either end of the packet is cut to the packet, and an n
+// of 0 or less does nothing.
 func (s *SKB) RemoveRoom(off, n int) {
+	if n <= 0 {
+		return
+	}
+	off = max(0, min(off, len(s.buf)))
+	n = min(n, len(s.buf)-off)
 	s.buf = append(s.buf[:off:off], s.buf[off+n:]...)
 }
 

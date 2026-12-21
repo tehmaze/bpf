@@ -102,14 +102,19 @@ const (
 )
 
 // Releases where the flags of bpf_skb_adjust_room appeared, as the first
-// pinned release that accepts them: before the first of these only flags 0
+// pinned release that accepts them (the first sweep saw NO_CSUM_RESET accepted
+// on 5.10 and ENCAP_L2_ETH refused there and accepted on 5.15; adjRoomFlagsLate
+// is the release that checks unknown flags after the length, protocol and mode
+// checks, where earlier ones check them first): before the first of these only flags 0
 // is accepted, and MAC mode gives -ENOTSUPP. The dates come from the kernel
 // history and are first guesses that the oracle corrects: the encapsulation
 // flags, FIXED_GSO and BPF_ADJ_ROOM_MAC from 5.4, NO_CSUM_RESET from 5.15,
 // the L3 decap flags from 6.6 and the L4 decap flags from 6.18.
 var (
 	adjRoomFlagsSince   = bpf.KernelVersion{Major: 5, Minor: 4}
-	adjRoomNoCsumSince  = bpf.KernelVersion{Major: 5, Minor: 15}
+	adjRoomNoCsumSince  = bpf.KernelVersion{Major: 5, Minor: 10}
+	adjRoomL2EthSince   = bpf.KernelVersion{Major: 5, Minor: 15}
+	adjRoomFlagsLate    = bpf.KernelVersion{Major: 7, Minor: 3}
 	adjRoomDecapL3Since = bpf.KernelVersion{Major: 6, Minor: 6}
 	adjRoomDecapL4Since = bpf.KernelVersion{Major: 6, Minor: 18}
 	adjRoomModeMACSince = bpf.KernelVersion{Major: 5, Minor: 4}
@@ -166,7 +171,11 @@ func skbSince(s *ctx.SKB, v bpf.KernelVersion) bool {
 //     L3 flag.
 //
 // A shrink with one of BPF_F_ADJ_ROOM_DECAP_L3_IPV4 and _IPV6 sets
-// skb->protocol to that of the flag. The GSO state and the inner header
+// skb->protocol to that of the flag, and a grow with ENCAP_L3_IPV4 or _IPV6
+// to the protocol of the outer header the flag names. A shrink that would cut
+// past the end of the packet gives -ENOMEM (unverified). From
+// [adjRoomFlagsLate] the unknown flags are checked after the mode instead of
+// before the length. The GSO state and the inner header
 // offsets that the helper keeps are not visible to a program in a test run
 // and are not modelled, nor is the checksum state that NO_CSUM_RESET
 // preserves. Releases before [adjRoomFlagsSince] accept flags 0 only and
@@ -206,6 +215,9 @@ func adjRoomFlagsOf(s *ctx.SKB) uint64 {
 	var f uint64
 	if skbSince(s, adjRoomFlagsSince) {
 		f |= adjRoomEncapL3 | adjRoomEncapL4 | adjRoomEncapL2 | AdjRoomFixedGSO
+		if !skbSince(s, adjRoomL2EthSince) {
+			f &^= AdjRoomEncapL2Eth
+		}
 	}
 	if skbSince(s, adjRoomNoCsumSince) {
 		f |= AdjRoomNoCsumReset
@@ -250,7 +262,8 @@ func helperSkbAdjustRoom(c *Call) (uint64, error) {
 	if shrink {
 		abs = -uint64(int64(diff))
 	}
-	if flags&^adjRoomFlagsOf(s) != 0 {
+	late := skbSince(s, adjRoomFlagsLate)
+	if !late && flags&^adjRoomFlagsOf(s) != 0 {
 		return negErrno(eINVAL), nil
 	}
 	if abs > adjRoomMaxDiff {
@@ -275,6 +288,10 @@ func helperSkbAdjustRoom(c *Call) (uint64, error) {
 		return negErrno(skbENOTSUPP), nil
 	}
 
+	if late && flags&^adjRoomFlagsOf(s) != 0 {
+		return negErrno(eINVAL), nil
+	}
+
 	minLen := base
 	if flags&(adjRoomDecapL3|adjRoomDecapL4) != 0 {
 		if !shrink {
@@ -297,6 +314,10 @@ func helperSkbAdjustRoom(c *Call) (uint64, error) {
 	if shrink {
 		if flags&^(AdjRoomFixedGSO|AdjRoomNoCsumReset|adjRoomDecapL3|adjRoomDecapL4) != 0 {
 			return negErrno(eINVAL), nil
+		}
+		// The kernel cannot cut what the packet does not have.
+		if uint64(off)+abs > uint64(len(pkt)) {
+			return negErrno(skbENOMEM), nil
 		}
 		s.RemoveRoom(off, int(abs))
 		switch flags & adjRoomDecapL3 {
@@ -328,6 +349,10 @@ func helperSkbAdjustRoom(c *Call) (uint64, error) {
 	s.InsertRoom(off, int(abs))
 	if encap {
 		s.Encapsulation = true
+		s.Protocol = skbProtoIPv4
+		if flags&AdjRoomEncapL3IPv6 != 0 {
+			s.Protocol = skbProtoIPv6
+		}
 	}
 	repointPacket(c, s)
 	return 0, nil

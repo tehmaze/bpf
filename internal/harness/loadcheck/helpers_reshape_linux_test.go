@@ -22,6 +22,9 @@ import (
 // a behaviour is read off the sweep, and the gates in
 // ebpf/helpers_skb_reshape.go (adjRoom*Since) are set to it.
 //
+// Frames that the kernel's test run refuses (an IPv6 frame under 54 bytes)
+// skip; the interpreter's behaviour on those is covered by the unit tests.
+//
 // What a test run cannot reach stays unverified: the GSO state, the inner
 // header offsets and the checksum state of the packet, which are not fields
 // of __sk_buff.

@@ -19,6 +19,7 @@ commands:
   explain    show how a policy decides on each event
   coverage   report which parts of a policy the events exercise
   lint       check a policy against a recorded kernel profile
+  diff       look for events on which two policies act differently
   version    print the version
 
 flags (all commands that read a policy):
@@ -47,6 +48,11 @@ flags (test):
 flags (explain):
   -event N            only the Nth event, counted from 1
   -name NAME          only the events with this name (fixtures)
+
+flags (diff):
+  -no-kprobe-multi    as for test
+  -max N              cap on the events generated per hook (default 200)
+  -v                  print the number of events and the skipped filters
 
 flags (coverage):
   -json               write JSON instead of text
@@ -92,6 +98,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return runCoverage(args[1:], stdin, stdout, stderr)
 	case "lint":
 		return runLint(args[1:], stdout, stderr)
+	case "diff":
+		return runDiff(args[1:], stdout, stderr)
 	case "version", "-version", "--version":
 		sayln(stdout, "bpf-tracing", version())
 

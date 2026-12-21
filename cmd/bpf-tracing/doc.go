@@ -12,6 +12,7 @@
 //	bpf-tracing explain  [flags] -policy FILE EVENTS...
 //	bpf-tracing coverage [flags] -policy FILE EVENTS...
 //	bpf-tracing lint     [flags] POLICY...
+//	bpf-tracing diff     [flags] POLICY_A POLICY_B
 //	bpf-tracing version
 //
 // -release v1.8.0 or v1.7.1 picks the Tetragon release whose schema and
@@ -75,6 +76,19 @@
 // program type or attach type for. -no-kprobe-multi says the agent attaches
 // kprobes one by one. -W adds warnings, which cover what the check cannot
 // settle. The exit status is 1 when a policy cannot work on the kernel.
+//
+// diff looks for an event on which two policy files act differently. It is a
+// bounded search, not a proof of equivalence: for each hook either policy
+// attaches, it builds events from the values the filters of both policies
+// name (arguments, binaries, PIDs, namespaces, capabilities) and the values
+// just beside them, varying one thing at a time, and compares what each policy
+// does (posted, actions, kill, signal, override). Each file holds one policy.
+// When it finds none, the output says the policies agree on every generated
+// event; it does not say they are equivalent, and filters on socket, byte and
+// capability arguments and the changes filters are skipped (-v lists them).
+// Each difference prints the hook, the dimensions that differ, the event and
+// the outcome of A and B. -max N caps the events per hook (default 200).
+// The exit status is 0 when none is found, 1 when there is one.
 //
 // The exit status is 0 on success, 1 when a policy has errors, an event
 // fails or the coverage is under the limit, and 2 for a usage error or a

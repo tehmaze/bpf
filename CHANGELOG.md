@@ -9,6 +9,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `ebpf/ctx`: `NewTracingFunc` builds the fentry, fexit, fmod_ret or lsm
+  context from the BTF prototype of the attached function, and `Lookup` returns
+  the widest layout for those attach types.
 - `seccomp`: `EquivalentStack` compares two stacks of filters, as the kernel
   runs them, and returns an input on which they differ.
 - `seccomp`: `DecompilePaths` and `DecompileMemory` bound the paths and the

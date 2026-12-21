@@ -1,8 +1,10 @@
 package ctx
 
 import (
+	"errors"
 	"fmt"
 
+	"github.com/tehmaze/bpf/ebpf/btf"
 	"github.com/tehmaze/bpf/ebpf/progs"
 )
 
@@ -10,11 +12,11 @@ import (
 // program sees.
 const maxTracingArgs = 12
 
-// Tracing is the context of a BPF_PROG_TYPE_TRACING program attached with
-// fentry, fexit or fmod_ret: an array of u64, one per argument of the
-// traced function, and for fexit and fmod_ret one more for its return
-// value. A program reads the elements through BTF-typed loads of 8 bytes
-// and cannot store to them.
+// Tracing is the context of a program of type BPF_PROG_TYPE_TRACING attached
+// with fentry, fexit or fmod_ret, or of type BPF_PROG_TYPE_LSM: an array of
+// u64, one per argument slot of the traced function, and for fexit, fmod_ret
+// and lsm programs one more for the return value. A program reads the
+// elements through BTF-typed loads of 8 bytes and cannot store to them.
 //
 // The kernel also stores the number of arguments at ctx-8, where the
 // bpf_get_func_arg, bpf_get_func_ret and bpf_get_func_arg_cnt helpers read
@@ -22,12 +24,28 @@ const maxTracingArgs = 12
 // those helpers take the count from the Tracing value itself and a program
 // cannot load it from ctx-8.
 //
-// The layout of the real context depends on the BTF prototype of the
-// traced function, which is why [Lookup] does not return one for
-// progs.TypeTracing: pass a Tracing to the VM directly. Its [Layout] is
-// built for the number of arguments of the value, so a load beyond them,
-// of a size other than 8 bytes, or of the return value of an fentry
-// program is refused with [ErrAccess].
+// The real context depends on the BTF prototype of the traced function.
+// [NewTracingFunc] builds the context for a function of a BTF spec and
+// checks the arguments against its prototype; [NewTracing] takes the
+// argument slots as they are. [Lookup] returns the widest shape for the
+// attach types of the trampoline programs (12 arguments, and a return value
+// for fexit, fmod_ret and lsm), which suits validation and scanning when
+// the prototype is not known. The [Layout] of a Tracing value is built for
+// its own number of slots, so a load beyond them, of a size other than 8
+// bytes, or of the return value of an fentry program is refused with
+// [ErrAccess].
+//
+// The return value of the program is what the VM's Run and RunContext
+// return. For fmod_ret and lsm programs a non-zero value replaces the return
+// value of the function and the function does not run. The interpreter does
+// not check the range of the value of an lsm program ([-4095, 0], or [0, 1]
+// for a hook that returns bool on newer kernels): the verifier does.
+// Sleepable programs (fentry.s, lsm.s) use the same context.
+//
+// In fexit, fmod_ret and lsm programs the return value slot holds, before
+// the program runs, 0 for the first program in a chain and otherwise the
+// value the previous program returned; for fexit, [Tracing.SetRet] sets it
+// to the value the function returned.
 type Tracing struct {
 	layout *Layout
 	args   []uint64
@@ -48,19 +66,10 @@ func NewTracing(args []uint64, ret uint64, hasRet bool) *Tracing {
 		panic(fmt.Sprintf("ctx: %d tracing arguments, at most %d", len(args), maxTracingArgs))
 	}
 	t := &Tracing{args: append([]uint64(nil), args...), hasRet: hasRet}
-	n := len(args)
 	if hasRet {
 		t.ret = ret
-		n++
 	}
-	l := &Layout{Type: progs.TypeTracing, Struct: "tracing args", Size: uint32(n) * 8}
-	for i := range n {
-		name := fmt.Sprintf("arg%d", i)
-		if i == len(args) {
-			name = "ret"
-		}
-		l.Fields = append(l.Fields, Field{Name: name, Off: uint32(i) * 8, Size: 8, Kind: KindScalar, Read: true})
-	}
+	l := tracingLayout(len(args), hasRet)
 	t.layout = l
 	return t
 }
@@ -105,3 +114,124 @@ func (t *Tracing) Store(off, size uint32, v uint64) error {
 
 // Packet returns nil, false: a tracing program has no packet.
 func (t *Tracing) Packet() ([]byte, bool) { return nil, false }
+
+// tracingLayout returns the layout of nargs argument slots and, with hasRet,
+// a return value slot after them.
+func tracingLayout(nargs int, hasRet bool) *Layout {
+	n := nargs
+	if hasRet {
+		n++
+	}
+	l := &Layout{Type: progs.TypeTracing, Struct: "tracing args", Size: uint32(n) * 8}
+	for i := range n {
+		name := fmt.Sprintf("arg%d", i)
+		if i == nargs {
+			name = "ret"
+		}
+		l.Fields = append(l.Fields, Field{Name: name, Off: uint32(i) * 8, Size: 8, Kind: KindScalar, Read: true})
+	}
+	return l
+}
+
+// Errors returned by [NewTracingFunc].
+var (
+	// ErrNoFunc reports that the BTF spec has no function with the name of
+	// the attach target.
+	ErrNoFunc = errors.New("ctx: no such function")
+
+	// ErrBadProto reports a function prototype that the trampoline cannot
+	// pass to a program: a variadic one, a parameter of more than 16 bytes,
+	// or more than 12 argument slots.
+	ErrBadProto = errors.New("ctx: function prototype not supported by tracing programs")
+
+	// ErrArgCount reports that the number of arguments does not match the
+	// number of slots of the prototype.
+	ErrArgCount = errors.New("ctx: wrong number of arguments")
+)
+
+// NewTracingFunc returns the context of a call to the function fn with the
+// argument slots args, shaped by the BTF prototype of the function in spec.
+// at is the attach type of the program: [progs.AttachTraceFentry],
+// [progs.AttachTraceFexit], [progs.AttachModifyReturn] or
+// [progs.AttachLSMMAC]; another one is an error.
+//
+// For [progs.AttachLSMMAC] fn is the name of the LSM hook, such as
+// "file_open", and the function looked up is "bpf_lsm_" + fn. For the others
+// it is the name of the function itself.
+//
+// Every parameter takes one slot, except a struct or union passed by value
+// of more than 8 and at most 16 bytes, which takes two. The prototype may
+// not be variadic, have a parameter of more than 16 bytes, or need more than
+// 12 slots (all [ErrBadProto]). len(args) must equal the number of slots
+// ([ErrArgCount]); a function that spec does not have gives [ErrNoFunc].
+//
+// The context has a return value slot for fexit, fmod_ret and lsm when the
+// function does not return void, and none for fentry. The slot starts at 0:
+// for lsm and fmod_ret it holds the value the previous program in the chain
+// returned, which is 0 for the first program. Use [Tracing.SetRet] to give
+// an fexit program the value the function returned.
+func NewTracingFunc(spec *btf.Spec, at progs.AttachType, fn string, args ...uint64) (*Tracing, error) {
+	name := fn
+	var wantRet bool
+	switch at {
+	case progs.AttachTraceFentry:
+	case progs.AttachTraceFexit, progs.AttachModifyReturn:
+		wantRet = true
+	case progs.AttachLSMMAC:
+		name = "bpf_lsm_" + fn
+		wantRet = true
+	default:
+		return nil, fmt.Errorf("ctx: attach type %v has no trampoline context", at)
+	}
+	f := spec.Func(name)
+	if f == nil {
+		return nil, fmt.Errorf("%w: %s", ErrNoFunc, name)
+	}
+	proto := spec.Strip(f.Ref)
+	if proto == nil || proto.Kind != btf.KindFuncProto {
+		return nil, fmt.Errorf("%w: %s does not have a function prototype", ErrBadProto, name)
+	}
+	slots := 0
+	for i, p := range proto.Params {
+		if p.Type == 0 {
+			if i == len(proto.Params)-1 {
+				return nil, fmt.Errorf("%w: %s is variadic", ErrBadProto, name)
+			}
+			return nil, fmt.Errorf("%w: %s has a void parameter", ErrBadProto, name)
+		}
+		pt := spec.Strip(p.Type)
+		if pt == nil {
+			return nil, fmt.Errorf("%w: parameter %d of %s does not resolve", ErrBadProto, i, name)
+		}
+		slots++
+		if pt.Kind != btf.KindStruct && pt.Kind != btf.KindUnion {
+			continue
+		}
+		switch {
+		case pt.Size > 16:
+			return nil, fmt.Errorf("%w: parameter %d of %s is %d bytes, at most 16", ErrBadProto, i, name, pt.Size)
+		case pt.Size > 8:
+			slots++
+		}
+	}
+	if slots > maxTracingArgs {
+		return nil, fmt.Errorf("%w: %s needs %d slots, at most %d", ErrBadProto, name, slots, maxTracingArgs)
+	}
+	if len(args) != slots {
+		return nil, fmt.Errorf("%w: %s takes %d slots, got %d", ErrArgCount, name, slots, len(args))
+	}
+	hasRet := wantRet
+	if rt := spec.Strip(proto.Ref); rt == nil || rt.Kind == btf.KindVoid {
+		hasRet = false
+	}
+	return NewTracing(args, 0, hasRet), nil
+}
+
+// SetRet sets the return value slot, for an fexit program that runs after
+// the function returned. It panics if the context has no return value slot.
+func (t *Tracing) SetRet(v uint64) {
+	if !t.hasRet {
+		panic("ctx: SetRet on a tracing context without a return value")
+	}
+	t.ret = v
+}

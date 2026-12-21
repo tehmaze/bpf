@@ -31,7 +31,54 @@ func TestTracingLookup(t *testing.T) {
 		}
 	}
 	if l, ok := Lookup(progs.TypeTracing, 0); ok {
-		t.Errorf("tracing programs have no fixed layout, got %+v", l)
+		t.Errorf("tracing programs without an attach type have no fixed layout, got %+v", l)
+	}
+}
+
+func TestTrampolineLookup(t *testing.T) {
+	for _, tc := range []struct {
+		typ  progs.Type
+		at   progs.AttachType
+		size uint32
+		ret  bool
+	}{
+		{progs.TypeTracing, progs.AttachTraceFentry, 96, false},
+		{progs.TypeTracing, progs.AttachTraceFexit, 104, true},
+		{progs.TypeTracing, progs.AttachModifyReturn, 104, true},
+		{progs.TypeLSM, progs.AttachLSMMAC, 104, true},
+	} {
+		l, ok := Lookup(tc.typ, tc.at)
+		if !ok {
+			t.Errorf("%v/%v: no layout", tc.typ, tc.at)
+			continue
+		}
+		if l.Size != tc.size || len(l.Fields) != int(tc.size/8) {
+			t.Errorf("%v/%v: size %d with %d fields", tc.typ, tc.at, l.Size, len(l.Fields))
+		}
+		for i, f := range l.Fields {
+			if f.Off != uint32(i)*8 || f.Size != 8 || f.Kind != KindScalar || !f.Read || f.Write {
+				t.Errorf("%v/%v: field %d = %+v", tc.typ, tc.at, i, f)
+			}
+		}
+		if last := l.Fields[len(l.Fields)-1].Name; (last == "ret") != tc.ret {
+			t.Errorf("%v/%v: last field %q, return slot want %v", tc.typ, tc.at, last, tc.ret)
+		}
+		if again, _ := Lookup(tc.typ, tc.at); again != l {
+			t.Errorf("%v/%v: layout is not shared", tc.typ, tc.at)
+		}
+		if _, err := l.Access(l.Size, 8, false, bpf.KernelVersion{Major: 6, Minor: 1}); !errors.Is(err, ErrAccess) {
+			t.Errorf("%v/%v: load past the end: %v", tc.typ, tc.at, err)
+		}
+		if _, err := l.Access(0, 8, false, bpf.KernelVersion{Major: 6, Minor: 1}); err != nil {
+			t.Errorf("%v/%v: load of arg0: %v", tc.typ, tc.at, err)
+		}
+	}
+	// Other attach types of the same program types have no trampoline.
+	if _, ok := Lookup(progs.TypeLSM, 0); ok {
+		t.Error("lsm without attach type has a layout")
+	}
+	if _, ok := Lookup(progs.TypeTracing, progs.AttachLSMMAC); ok {
+		t.Error("tracing with the lsm attach type has a layout")
 	}
 }
 

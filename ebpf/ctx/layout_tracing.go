@@ -49,6 +49,11 @@ var (
 	rawTracepointLayout         = rawTPLayout(progs.TypeRawTracepoint, false)
 	rawTracepointWritableLayout = rawTPLayout(progs.TypeRawTracepointWritable, true)
 
+	// The widest trampoline contexts: 12 argument slots, with a return
+	// value slot after them for fexit, fmod_ret and lsm.
+	fentryLayout = tracingLayout(maxTracingArgs, false)
+	fexitLayout  = tracingLayout(maxTracingArgs, true)
+
 	// Layouts per architecture, built once so that Lookup can share them.
 	kprobeLayouts    = map[Arch]*Layout{}
 	perfEventLayouts = map[Arch]*Layout{}
@@ -79,7 +84,7 @@ func rawTPLayout(t progs.Type, writable bool) *Layout {
 	return l
 }
 
-func lookupTracing(t progs.Type, _ progs.AttachType) (*Layout, bool) {
+func lookupTracing(t progs.Type, at progs.AttachType) (*Layout, bool) {
 	switch t {
 	case progs.TypeKprobe:
 		l := kprobeLayouts[DefaultArch]
@@ -93,9 +98,20 @@ func lookupTracing(t progs.Type, _ progs.AttachType) (*Layout, bool) {
 		return rawTracepointLayout, true
 	case progs.TypeRawTracepointWritable:
 		return rawTracepointWritableLayout, true
+	case progs.TypeTracing:
+		switch at {
+		case progs.AttachTraceFentry:
+			return fentryLayout, true
+		case progs.AttachTraceFexit, progs.AttachModifyReturn:
+			return fexitLayout, true
+		}
+	case progs.TypeLSM:
+		if at == progs.AttachLSMMAC {
+			return fexitLayout, true
+		}
 	}
-	// Tracing programs (fentry, fexit, LSM) see BTF-typed arguments, not a
-	// fixed struct.
+	// Without an attach type the arguments of a tracing program follow the
+	// BTF prototype of the traced function, not a fixed struct.
 	return nil, false
 }
 

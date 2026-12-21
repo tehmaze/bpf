@@ -2,10 +2,11 @@ package ctx
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/tehmaze/bpf"
-
+	"github.com/tehmaze/bpf/ebpf/btf"
 	"github.com/tehmaze/bpf/ebpf/progs"
 )
 
@@ -63,4 +64,165 @@ func TestTracingTooManyArgs(t *testing.T) {
 		}
 	}()
 	NewTracing(make([]uint64, 13), 0, false)
+}
+
+// funcProto adds a FUNC_PROTO with the return type ret and the parameter
+// types params (type 0 is void, as a variadic prototype ends in), and a FUNC
+// named name that has it.
+func (b *specBuilder) funcProto(name string, ret uint32, params ...uint32) uint32 {
+	var extra []uint32
+	for i, p := range params {
+		pname := ""
+		if p != 0 {
+			pname = "a" + string(rune('a'+i))
+		}
+		extra = append(extra, b.str(pname), p)
+	}
+	proto := b.add(btf.KindFuncProto, "", false, uint32(len(params)), ret, extra...)
+	return b.add(btf.KindFunc, name, false, 1, proto)
+}
+
+// trampolineSpec has the kernel functions that the tests attach to, as their
+// prototypes are in a kernel's BTF.
+func trampolineSpec(t testing.TB) *btf.Spec {
+	b := newSpecBuilder()
+	i32 := b.int("int", 4)
+	u64 := b.int("unsigned long", 8)
+	file := b.strct("file", 16, member{name: "f_mode", typ: u64})
+	filePtr := b.ptr(file)
+	task := b.strct("task_struct", 16, member{name: "x", typ: u64})
+	taskPtr := b.ptr(task)
+	s8 := b.strct("s8", 8, member{name: "a", typ: u64})
+	s16 := b.strct("s16", 16, member{name: "a", typ: u64}, member{name: "b", typ: u64, bit: 64})
+	s24 := b.strct("s24", 24, member{name: "a", typ: u64})
+	s16T := b.ref(btf.KindTypedef, "s16_t", b.ref(btf.KindConst, "", s16))
+	voidT := b.ref(btf.KindTypedef, "void_t", b.ref(btf.KindConst, "", 0))
+
+	b.funcProto("bpf_lsm_file_open", i32, filePtr)
+	b.funcProto("bpf_lsm_task_free", 0, taskPtr)
+	b.funcProto("bpf_fentry_test1", i32, i32)
+	b.funcProto("bpf_fentry_test8", i32, taskPtr, taskPtr, taskPtr, taskPtr, taskPtr, taskPtr, taskPtr, taskPtr)
+	b.funcProto("bpf_modify_return_test", i32, b.ptr(i32), i32)
+	b.funcProto("by_value8", 0, s8, i32)
+	b.funcProto("by_value16", i32, s16, i32)
+	b.funcProto("by_typedef16", i32, s16T)
+	b.funcProto("by_value24", i32, s24)
+	b.funcProto("variadic", i32, i32, 0)
+	b.funcProto("returns_void_t", voidT, i32)
+	// Six two-slot structs fit exactly, a seventh argument does not.
+	b.funcProto("twelve", i32, s16, s16, s16, s16, s16, s16)
+	b.funcProto("thirteen", i32, s16, s16, s16, s16, s16, s16, i32)
+	return b.spec(t)
+}
+
+func TestNewTracingFunc(t *testing.T) {
+	spec := trampolineSpec(t)
+	tests := []struct {
+		name    string
+		at      progs.AttachType
+		fn      string
+		args    []uint64
+		wantRet bool
+		slots   int
+	}{
+		{"lsm with return", progs.AttachLSMMAC, "file_open", []uint64{1}, true, 1},
+		{"lsm void hook", progs.AttachLSMMAC, "task_free", []uint64{1}, false, 1},
+		{"fentry has no return", progs.AttachTraceFentry, "bpf_fentry_test1", []uint64{1}, false, 1},
+		{"fexit", progs.AttachTraceFexit, "bpf_fentry_test1", []uint64{1}, true, 1},
+		{"fmod_ret", progs.AttachModifyReturn, "bpf_modify_return_test", []uint64{1, 2}, true, 2},
+		{"eight arguments", progs.AttachTraceFexit, "bpf_fentry_test8", make([]uint64, 8), true, 8},
+		{"struct of 8 bytes", progs.AttachTraceFexit, "by_value8", []uint64{1, 2}, false, 2},
+		{"struct of 16 bytes takes two slots", progs.AttachTraceFexit, "by_value16", []uint64{1, 2, 3}, true, 3},
+		{"typedef and const are stripped", progs.AttachTraceFexit, "by_typedef16", []uint64{1, 2}, true, 2},
+		{"void behind a typedef", progs.AttachTraceFexit, "returns_void_t", []uint64{1}, false, 1},
+		{"twelve slots", progs.AttachTraceFentry, "twelve", make([]uint64, 12), false, 12},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			c, err := NewTracingFunc(spec, tc.at, tc.fn, tc.args...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if c.NumArgs() != tc.slots {
+				t.Errorf("NumArgs = %d, want %d", c.NumArgs(), tc.slots)
+			}
+			if _, has := c.Ret(); has != tc.wantRet {
+				t.Errorf("has return = %v, want %v", has, tc.wantRet)
+			}
+			for i, a := range tc.args {
+				if c.Arg(i) != a {
+					t.Errorf("Arg(%d) = %d, want %d", i, c.Arg(i), a)
+				}
+			}
+			want := uint32(tc.slots) * 8
+			if tc.wantRet {
+				want += 8
+			}
+			if c.Layout().Size != want {
+				t.Errorf("layout size = %d, want %d", c.Layout().Size, want)
+			}
+		})
+	}
+}
+
+func TestNewTracingFuncErrors(t *testing.T) {
+	spec := trampolineSpec(t)
+	tests := []struct {
+		name string
+		at   progs.AttachType
+		fn   string
+		args []uint64
+		want error
+	}{
+		{"unknown function", progs.AttachTraceFentry, "nope", nil, ErrNoFunc},
+		{"lsm hook needs no prefix", progs.AttachLSMMAC, "bpf_lsm_file_open", []uint64{1}, ErrNoFunc},
+		{"plain function is not an lsm hook", progs.AttachLSMMAC, "bpf_fentry_test1", []uint64{1}, ErrNoFunc},
+		{"too few arguments", progs.AttachTraceFexit, "bpf_modify_return_test", []uint64{1}, ErrArgCount},
+		{"too many arguments", progs.AttachTraceFexit, "bpf_fentry_test1", []uint64{1, 2}, ErrArgCount},
+		{"two-slot struct counted once", progs.AttachTraceFexit, "by_value16", []uint64{1, 2}, ErrArgCount},
+		{"struct of 24 bytes", progs.AttachTraceFexit, "by_value24", []uint64{1}, ErrBadProto},
+		{"variadic", progs.AttachTraceFexit, "variadic", []uint64{1}, ErrBadProto},
+		{"thirteen slots", progs.AttachTraceFentry, "thirteen", make([]uint64, 13), ErrBadProto},
+		{"kprobe attach type", progs.AttachType(0), "bpf_fentry_test1", []uint64{1}, nil},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			c, err := NewTracingFunc(spec, tc.at, tc.fn, tc.args...)
+			if err == nil {
+				t.Fatalf("got %v, want an error", c)
+			}
+			if tc.want != nil && !errors.Is(err, tc.want) {
+				t.Errorf("error = %v, want %v", err, tc.want)
+			}
+		})
+	}
+	_, err := NewTracingFunc(spec, progs.AttachTraceFexit, "bpf_modify_return_test", 1)
+	if err == nil || !strings.Contains(err.Error(), "2") || !strings.Contains(err.Error(), "1") {
+		t.Errorf("argument count error %v names neither number", err)
+	}
+}
+
+func TestTracingSetRet(t *testing.T) {
+	c, err := NewTracingFunc(trampolineSpec(t), progs.AttachTraceFexit, "bpf_fentry_test1", 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v, has := c.Ret(); !has || v != 0 {
+		t.Errorf("Ret before SetRet = %d, %v; want 0, true", v, has)
+	}
+	c.SetRet(0xfeed)
+	if v, _ := c.Ret(); v != 0xfeed {
+		t.Errorf("Ret = %#x, want 0xfeed", v)
+	}
+	got, err := c.Load(8, 8)
+	if err != nil || got.V != 0xfeed {
+		t.Errorf("Load(8) = %v, %v; want 0xfeed", got, err)
+	}
+
+	defer func() {
+		if recover() == nil {
+			t.Error("SetRet on fentry did not panic")
+		}
+	}()
+	NewTracing([]uint64{1}, 0, false).SetRet(1)
 }

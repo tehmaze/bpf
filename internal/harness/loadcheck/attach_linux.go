@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"sync"
 	"unsafe"
 
@@ -42,15 +43,57 @@ var vmlinux struct {
 // in file order, with id 0 for void, and [btf.Spec.Types] is indexed the same
 // way, so [btf.Type.ID] is the id that bpf(2) expects.
 func VmlinuxFuncID(name string) (uint32, error) {
+	return vmlinuxID(btf.KindFunc, name)
+}
+
+// vmlinuxID returns the id of the type of kind k called name in the running
+// kernel's BTF; see [VmlinuxFuncID].
+func vmlinuxID(k btf.Kind, name string) (uint32, error) {
 	vmlinux.once.Do(func() { vmlinux.spec, vmlinux.err = btf.LoadFile(btf.KernelPath) })
 	if vmlinux.err != nil {
 		return 0, fmt.Errorf("loadcheck: vmlinux BTF: %w", vmlinux.err)
 	}
-	t := vmlinux.spec.Func(name)
-	if t == nil {
-		return 0, fmt.Errorf("loadcheck: vmlinux BTF has no function %q", name)
+	ts := vmlinux.spec.TypesByName(name, k)
+	if len(ts) == 0 {
+		return 0, fmt.Errorf("%w: vmlinux BTF has no %v %q", ErrNoAttachTarget, k, name)
 	}
-	return t.ID, nil
+	return ts[0].ID, nil
+}
+
+// ErrNoAttachTarget marks a target that the running kernel's BTF does not
+// describe: the kernel lacks the function, hook, tracepoint or iterator.
+var ErrNoAttachTarget = errors.New("loadcheck: no attach target")
+
+// VmlinuxAttachID returns the value of [ProgramSpec.AttachBTFID] for a
+// program in the libbpf section sec, by the naming rules libbpf documents:
+// fentry, fexit and fmod_ret (and their sleepable ".s" forms) name a
+// function; lsm, lsm.s and lsm_cgroup a hook, whose function is
+// bpf_lsm_<hook>; tp_btf a raw tracepoint, whose typedef is
+// btf_trace_<name>; iter and iter.s an iterator, whose function is
+// bpf_iter_<name>. A leading "?" is ignored. ok is false for a section of
+// another kind or without a target (freplace, struct_ops, a bare "fentry"),
+// which needs something other than vmlinux BTF. A target the kernel does not
+// have gives an error that wraps [ErrNoAttachTarget], and a kernel without
+// vmlinux BTF one that wraps [os.ErrNotExist].
+func VmlinuxAttachID(sec string) (id uint32, ok bool, err error) {
+	class, name, _ := strings.Cut(strings.TrimPrefix(sec, "?"), "/")
+	if name == "" {
+		return 0, false, nil
+	}
+	k := btf.KindFunc
+	switch class {
+	case "fentry", "fexit", "fmod_ret", "fentry.s", "fexit.s", "fmod_ret.s":
+	case "lsm", "lsm.s", "lsm_cgroup":
+		name = "bpf_lsm_" + name
+	case "tp_btf":
+		k, name = btf.KindTypedef, "btf_trace_"+name
+	case "iter", "iter.s":
+		name = "bpf_iter_" + name
+	default:
+		return 0, false, nil
+	}
+	id, err = vmlinuxID(k, name)
+	return id, true, err
 }
 
 // AttachTracing attaches the loaded fentry, fexit, fmod_ret or LSM program,

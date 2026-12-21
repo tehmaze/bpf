@@ -109,10 +109,15 @@ const (
 	// filled: the tail call target did not load.
 	ReasonSlot = "slot-failed"
 
-	// ReasonNeedsTarget: the program attaches to a kernel function or
-	// another program (fentry, lsm, struct_ops, ...), which needs BTF ids
-	// that the harness does not resolve.
+	// ReasonNeedsTarget: the program attaches to another program or needs
+	// another kind of target (freplace, struct_ops, ...), or the release
+	// has no vmlinux BTF to find its kernel target in.
 	ReasonNeedsTarget = "needs-attach-target"
+
+	// ReasonNoTarget: the program attaches to a kernel function, LSM hook,
+	// raw tracepoint or iterator that the release's BTF does not describe,
+	// so the kernel cannot judge it.
+	ReasonNoTarget = "attach-target-missing"
 
 	// ReasonNeedsBTF: the verifier wants BTF for a map or a function (a
 	// bpf_spin_lock in a map value, an argument tag), which the harness

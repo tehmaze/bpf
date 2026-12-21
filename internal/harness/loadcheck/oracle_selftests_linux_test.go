@@ -460,8 +460,18 @@ func (r *corpusRunner) run(c *selftests.Case) loadcheck.Record {
 	if !ok {
 		return inconclusive(loadcheck.ReasonUnknownSection, c.Section)
 	}
+	var attachID uint32
 	if needsTarget[typ] {
-		return inconclusive(loadcheck.ReasonNeedsTarget, c.Section)
+		id, ok, err := loadcheck.VmlinuxAttachID(c.Section)
+		switch {
+		case !ok || errors.Is(err, os.ErrNotExist):
+			return inconclusive(loadcheck.ReasonNeedsTarget, c.Section)
+		case errors.Is(err, loadcheck.ErrNoAttachTarget):
+			return inconclusive(loadcheck.ReasonNoTarget, err.Error())
+		case err != nil:
+			return inconclusive(loadcheck.ReasonNeedsTarget, err.Error())
+		}
+		attachID = id
 	}
 	attach, flags := attachTypes[c.Attach], (r.flags|exp.Flags|sectionFlags(c.Section))&^exp.ClearFlags
 	st.Flags = flags
@@ -484,7 +494,7 @@ func (r *corpusRunner) run(c *selftests.Case) loadcheck.Record {
 	}
 	spec := loadcheck.ProgramSpec{
 		Type: typ, AttachType: attach, Flags: flags, Name: c.Func,
-		Instructions: insns, Maps: specs,
+		Instructions: insns, Maps: specs, AttachBTFID: attachID,
 	}
 	spec.BTF, spec.FuncInfo, spec.LineInfo = r.btf(c.File, c.Func)
 	if len(spec.BTF) > 0 {

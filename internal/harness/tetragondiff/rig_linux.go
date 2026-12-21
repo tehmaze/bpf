@@ -16,7 +16,6 @@ import (
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/btf"
-	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/object"
 	"github.com/tehmaze/bpf/internal/harness/loadcheck"
 	"github.com/tehmaze/bpf/internal/harness/tetragonvm/bpfpolicy"
@@ -167,11 +166,6 @@ func (r *rig) loadKernel(path, entry string, target *btf.Spec, m *bpfpolicy.Mach
 			s.MaxEntries = 16
 		case "config_map", "filter_map":
 			s.MaxEntries = 1
-		}
-		// The kernel lets the inner maps of a map of maps differ in size when
-		// the template says so (Linux 5.10); the machine's maps do.
-		if s.Inner != nil {
-			s.Inner.Flags |= maps.FlagInnerMap
 		}
 		// The data sections hold what the machine patched: the feature mask
 		// that the selectors switch on.

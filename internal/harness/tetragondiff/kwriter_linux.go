@@ -43,12 +43,16 @@ func (w kernelWriter) Inner(outer string, key uint32, n int) (bpfpolicy.InnerWri
 		return nil, fmt.Errorf("the kernel object has no map of maps %q", outer)
 	}
 	t := spec.Inner
-	fd, err := newMap(t.Type, t.KeySize, t.ValueSize, uint32(max(n, 1)), t.Flags, "") //nolint:gosec // a small count.
+	tkey, tvalue, _, flags, err := Template(t)
+	if err != nil {
+		return nil, fmt.Errorf("an inner map of %s: %w", outer, err)
+	}
+	fd, err := newMap(t.Type, tkey, tvalue, uint32(max(n, 1)), flags, "") //nolint:gosec // a small count.
 	if err != nil {
 		return nil, fmt.Errorf("an inner map of %s: %w", outer, err)
 	}
 	w.k.inner = append(w.k.inner, fd)
-	return &kernelInner{outer: outer, outerFD: ofd, slot: key, fd: fd, keySize: t.KeySize, valueSize: t.ValueSize}, nil
+	return &kernelInner{outer: outer, outerFD: ofd, slot: key, fd: fd, keySize: tkey, valueSize: tvalue}, nil
 }
 
 // kernelInner is an inner map that is not stored in its outer map yet.

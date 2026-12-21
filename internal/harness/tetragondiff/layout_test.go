@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf/maps"
+	"github.com/tehmaze/bpf/ebpf/object"
 	"github.com/tehmaze/bpf/internal/harness/kernelbtf"
 	"github.com/tehmaze/bpf/internal/harness/tetragonvm/bpfpolicy"
 	"github.com/tehmaze/bpf/internal/tetragonobj"
@@ -120,5 +122,45 @@ func TestDecodeMachineEvents(t *testing.T) {
 	}
 	if posted != 2 {
 		t.Errorf("the machine posted for %d steps, want 2", posted)
+	}
+}
+
+// TestTemplates checks that the template of every map of maps in the objects
+// is one the kernel creates: sizes in range, at least one entry, flags that
+// are valid for the type.
+func TestTemplates(t *testing.T) {
+	tetragonobj.Require(t)
+	dir := tetragonobj.Dir(t)
+	target := kernelbtf.Spec(t, "6.12")
+	entry, ret := ObjectNames(bpf.KernelVersion{Major: 6, Minor: 12})
+	for _, name := range []string{entry, ret} {
+		coll, err := object.LoadFile(filepath.Join(dir, name), object.WithTargetBTF(target))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var n int
+		for _, m := range coll.Maps {
+			if m.Inner == nil {
+				continue
+			}
+			n++
+			key, value, entries, flags, err := Template(m.Inner)
+			if err != nil {
+				t.Errorf("%s: %s: %v", name, m.Name, err)
+				continue
+			}
+			if testing.Verbose() {
+				t.Logf("%s: %s: %v template key %d value %d max_entries %d flags %#x", name, m.Name, m.Inner.Type, key, value, entries, flags)
+			}
+			if entries < 1 {
+				t.Errorf("%s: %s: max_entries %d", name, m.Name, entries)
+			}
+			if m.Inner.Type != maps.TypeArray && flags&flagInnerMap != 0 {
+				t.Errorf("%s: %s: BPF_F_INNER_MAP on a %v", name, m.Name, m.Inner.Type)
+			}
+		}
+		if n == 0 {
+			t.Errorf("%s has no map of maps", name)
+		}
 	}
 }

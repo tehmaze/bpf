@@ -268,9 +268,13 @@ func (k *kernelObject) createMap(m *object.MapSpec) (int, error) {
 	copy(attr.MapName[:len(attr.MapName)-1], m.Name)
 	if m.Inner != nil {
 		in := m.Inner
-		tmpl, err := newMap(in.Type, in.KeySize, in.ValueSize, in.MaxEntries, in.Flags, "")
+		key, value, entries, flags, err := Template(in)
 		if err != nil {
 			return -1, fmt.Errorf("inner map template: %w", err)
+		}
+		tmpl, err := newMap(in.Type, key, value, entries, flags, "")
+		if err != nil {
+			return -1, fmt.Errorf("inner map template (type %v, key %d, value %d, max_entries %d, flags %#x): %w", in.Type, key, value, entries, flags, err)
 		}
 		defer func() { _ = unix.Close(tmpl) }()
 		attr.InnerMapFD = uint32(tmpl)

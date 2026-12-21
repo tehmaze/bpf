@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"testing"
 
+	"golang.org/x/sys/unix"
+
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/ctx"
@@ -403,6 +405,28 @@ func realSocket(local, remote net.Addr, tcp bool, state uint32) *ctx.Socket {
 	return s
 }
 
+// upLoopback sets IFF_UP and IFF_RUNNING on "lo": the disposable VM does not
+// bring the interface up, and without it connect fails with ENETUNREACH.
+func upLoopback(t *testing.T) {
+	t.Helper()
+	fd, err := unix.Socket(unix.AF_INET, unix.SOCK_DGRAM, 0)
+	if err != nil {
+		t.Fatalf("bringing up lo: socket: %v", err)
+	}
+	defer func() { _ = unix.Close(fd) }()
+	req, err := unix.NewIfreq("lo")
+	if err != nil {
+		t.Fatalf("bringing up lo: %v", err)
+	}
+	if err := unix.IoctlIfreq(fd, unix.SIOCGIFFLAGS, req); err != nil {
+		t.Fatalf("bringing up lo: SIOCGIFFLAGS: %v", err)
+	}
+	req.SetUint16(req.Uint16() | unix.IFF_UP | unix.IFF_RUNNING)
+	if err := unix.IoctlIfreq(fd, unix.SIOCSIFFLAGS, req); err != nil {
+		t.Fatalf("bringing up lo: SIOCSIFFLAGS (needs CAP_NET_ADMIN): %v", err)
+	}
+}
+
 // TestOracleSockLookup compares the socket helpers with the kernel's on real
 // sockets: a listener, an established connection (both ends), a wildcard
 // listener, a time-wait socket and UDP sockets. For each lookup, the
@@ -422,6 +446,7 @@ func TestOracleSockLookup(t *testing.T) {
 		t.Skipf("kernel %v has no bpf_sk_lookup_tcp", k)
 	}
 
+	upLoopback(t)
 	lis, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		t.Skipf("listen: %v", err)

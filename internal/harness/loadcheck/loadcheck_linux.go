@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -74,8 +75,8 @@ type bpfMapElemAttr struct {
 // bpfProgLoadAttr is the BPF_PROG_LOAD part of union bpf_attr up to
 // attach_prog_fd. Linux 4.19 knows the fields up to expected_attach_type and
 // refuses (E2BIG) a longer attribute with a non-zero tail, so the BTF fields
-// and the attach target stay zero unless the caller asks for them. The fields
-// behind (fd_array, ...) are never set.
+// and the attach target stay zero unless the caller asks for them. Of the
+// fields behind, only fd_array is set, and only when the caller asks for it.
 type bpfProgLoadAttr struct {
 	ProgType           uint32
 	InsnCnt            uint32
@@ -98,6 +99,8 @@ type bpfProgLoadAttr struct {
 	LineInfoCnt        uint32
 	AttachBTFID        uint32
 	AttachProgFD       uint32
+	CoreReloCnt        uint32
+	FDArray            uint64
 }
 
 // bpfBTFLoadAttr is the BPF_BTF_LOAD part of union bpf_attr, without the log.
@@ -455,7 +458,12 @@ func loadInsns(spec ProgramSpec, cfg config, res Result, btfFD int, fds []int) (
 		}
 	}
 
-	pl := progLoader{cfg: cfg, attr: &attr, keep: [][]byte{code, lic, funcInfo, lineInfo}}
+	var fdArray []int32
+	if len(spec.FDArray) > 0 {
+		fdArray = slices.Clone(spec.FDArray)
+		attr.FDArray = uint64(uintptr(unsafe.Pointer(&fdArray[0])))
+	}
+	pl := progLoader{cfg: cfg, attr: &attr, keep: [][]byte{code, lic, funcInfo, lineInfo}, fds: fdArray}
 	fd, errno, log := pl.load()
 	// A kernel that does not know func_info (it refuses the longer
 	// attribute with E2BIG) or that refuses this BTF without saying why
@@ -522,6 +530,7 @@ type progLoader struct {
 	cfg  config
 	attr *bpfProgLoadAttr
 	keep [][]byte // memory the attribute points to
+	fds  []int32  // the fd_array the attribute points to
 }
 
 func (l *progLoader) load() (fd int, errno syscall.Errno, log string) {
@@ -537,6 +546,7 @@ func (l *progLoader) load() (fd int, errno syscall.Errno, log string) {
 		}
 		fd, errno = bpfSyscall(unix.BPF_PROG_LOAD, unsafe.Pointer(l.attr), unsafe.Sizeof(*l.attr))
 		runtime.KeepAlive(l.keep)
+		runtime.KeepAlive(l.fds)
 		runtime.KeepAlive(logBuf)
 		log = cString(logBuf)
 		switch {

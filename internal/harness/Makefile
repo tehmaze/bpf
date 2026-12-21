@@ -116,6 +116,7 @@ LOADCHECK_FLAGS = -test-binary $(LOADCHECK_TEST) -init-binary build/bpf-loadchec
 	-data cbpf/testdata -data seccomp/testdata/libseccomp -data seccomp/testdata/kernel -data seccomp/testdata/docker-default.json \
 	-data internal/harness/loadcheck/testdata/logs -data kernel/testdata -data seccomp/policy/testdata/examples -data seccomp/policy/testdata/layers \
 	$(if $(wildcard $(BUILD)/selftests),-data build/selftests) \
+	$(if $(filter 1,$(BPF_TESTMOD)),-data build/testmod -env BPF_TESTMOD_DIR=/src/build/testmod) \
 	-workdir /src/internal/harness/loadcheck -env LOADCHECK_ROOT=/src -env LOADCHECK_DISPOSABLE_KERNEL=1
 
 loadcheck: $(BUILD)/bpf-loadcheck $(BUILD)/bpf-loadcheck-init $(BUILD)/loadcheck.test loadcheck-tools
@@ -162,6 +163,19 @@ corpus:
 	rm -rf $(BUILD)/selftests
 	mkdir -p $(BUILD)/selftests
 	cp "$(SELFTESTS_CACHE)"/*.bpf.o "$(SELFTESTS_CACHE)"/BUILD.txt "$(SELFTESTS_CACHE)"/SOURCES.txt $(BUILD)/selftests/
+
+# bpf_testmod, the selftests' kernel module, built for the 7.x guest kernels
+# from their kernel.org releases (GPL-2.0, never committed) and staged into
+# build/testmod/<release>. "make loadcheck BPF_TESTMOD=1" inserts it in the
+# guests, so the corpus programs that call its kfuncs are judged.
+TESTMOD_CACHE ?= $(HOME)/.cache/bpf-testmod
+
+testmod:
+	sh selftests/build_testmod.sh "$(TESTMOD_CACHE)"
+	cd "$(TESTMOD_CACHE)" && for ko in */bpf_testmod.ko; do \
+		rel=$${ko%/*}; mkdir -p "$(BUILD)/testmod/$$rel" && \
+		cp "$$rel/bpf_testmod.ko" "$$rel/BUILD.txt" "$(BUILD)/testmod/$$rel/"; \
+	done
 
 # Set SELFTESTS_RESULTS=/abs/file to also write one JSON line per case.
 corpus-test:

@@ -481,9 +481,10 @@ func (r *corpusRunner) run(c *selftests.Case) loadcheck.Record {
 	st.Ours = ours(ev)
 
 	insns, specs, orig := compactMaps(c.Insns, c.Maps, c.Used, r.slotPrograms(c.File))
+	var fdArray []int32
 	if len(c.Externs) > 0 {
 		var err error
-		if insns, err = r.syms.resolveExterns(insns, c.Externs); err != nil {
+		if insns, fdArray, err = r.syms.resolveExterns(insns, c.Externs); err != nil {
 			var ee *externError
 			if errors.As(err, &ee) {
 				return inconclusive(ee.reason, ee.msg)
@@ -493,7 +494,7 @@ func (r *corpusRunner) run(c *selftests.Case) loadcheck.Record {
 	}
 	spec := loadcheck.ProgramSpec{
 		Type: typ, AttachType: attach, Flags: flags, Name: c.Func,
-		Instructions: insns, Maps: specs, AttachBTFID: attachID,
+		Instructions: insns, Maps: specs, AttachBTFID: attachID, FDArray: fdArray,
 	}
 	spec.BTF, spec.FuncInfo, spec.LineInfo = r.btf(c.File, c.Func)
 	if len(spec.BTF) > 0 {
@@ -756,6 +757,7 @@ func TestSelftestCorpus(t *testing.T) {
 		t.Skipf("no selftest corpus at %s (set BPF_SELFTESTS_DIR, or run make corpus)", dir)
 	}
 	syms := readKernelSyms(t)
+	syms.loadTestModules(t)
 	corpus, err := selftests.Load(dir, syms.corpusOptions()...)
 	if err != nil {
 		t.Fatal(err)

@@ -12,8 +12,8 @@ The selftests are part of the Linux kernel and are licensed GPL-2.0. This
 module is MIT. Copying the sources or the compiled objects into the repository
 would put GPL-2.0 material into an MIT tree. Instead the build script fetches
 the sources at build time, compiles them, and leaves the result outside the
-repository. Only `build.sh`, `Dockerfile` and this file are committed. Do not
-commit the output directory.
+repository. Only `build.sh`, `build_testmod.sh`, the two Dockerfiles and this
+file are committed. Do not commit the output directories.
 
 ## Building
 
@@ -108,6 +108,44 @@ way `do_prog_test_run` does it, with a 64-byte zeroed packet; the interpreter
 has no per-program-type context, so a fault through the context pointer is
 reported as `needs-ctx`. Each disagreement carries a category and a detail.
 
+## bpf_testmod
+
+Some corpus programs call kfuncs that only the selftests' kernel module,
+`bpf_testmod`, defines: 30 programs on 7.3. Without the module, loadcheck
+marks them `extern-unresolved`. (One `struct_ops` program also needs the
+module's ops type; loadcheck does not attach it, so it stays
+`needs-attach-target`.) `build_testmod.sh` builds the module for the 7.x guest
+kernels:
+
+```
+sh internal/harness/selftests/build_testmod.sh OUTDIR [SERIES...]
+```
+
+For each series (default: every 7.x line of `internal/harness/vmrun/kernels.txt`)
+it runs in the image of `Dockerfile.testmod`, whose gcc is the one the
+ci-kernels 7.x images were built with, and:
+
+1. Downloads the kernel.org release that the series pins and checks it
+   against kernel.org's `sha256sums.asc`.
+2. Downloads the `vmlinuz` of the pinned ci-kernels image and checks it by
+   digest.
+3. Takes the image's configuration (`scripts/extract-ikconfig`) and runs
+   `make modules_prepare`, with the image's own `vmlinux` as the base of the
+   module's BTF.
+4. Builds `bpf_testmod.ko` from that release's
+   `tools/testing/selftests/bpf/test_kmods`. modpost lacks a `Module.symvers`
+   and only warns; the kernel resolves the symbols when it loads the module.
+
+The output is `OUTDIR/<release>/bpf_testmod.ko` and a `BUILD.txt` with the
+versions, the vermagic and the module's sha256. The module is built only for
+the 7.x kernels: a v7.3 `bpf_testmod` does not compile against older ones, and
+upstream runs it only with the kernel it ships with.
+
+In the guest, `TestSelftestCorpus` reads `BPF_TESTMOD_DIR`. When that
+directory has modules for the running release, it inserts them and resolves
+the kfuncs that vmlinux lacks from their BTF, passing the module's BTF in
+`fd_array` as libbpf does.
+
 ## Make targets
 
 From the repository root:
@@ -115,6 +153,8 @@ From the repository root:
 ```
 make corpus        # build.sh into $(SELFTESTS_CACHE), then stage the objects in build/selftests
 make corpus-test   # BPF_SELFTESTS_DIR=build/selftests go test -run TestCorpus -v ./internal/harness/selftests/
+make testmod       # build_testmod.sh into $(TESTMOD_CACHE), then stage the modules in build/testmod
+make loadcheck-matrix BPF_TESTMOD=1   # also insert bpf_testmod in the 7.x guests
 ```
 
 `SELFTESTS_CACHE` defaults to `~/.cache/bpf-selftests/v7.3` and holds the
@@ -124,3 +164,5 @@ whole `OUTDIR` described above (`src/` and `work/` included), so removing
 and `build/` is ignored by git. The loadcheck targets mount `build/selftests`
 in the guest when it exists. `SELFTESTS_RESULTS=/abs/file make corpus-test`
 writes the JSON lines. The loadcheck workflow builds and tests the corpus in CI.
+`TESTMOD_CACHE` defaults to `~/.cache/bpf-testmod` and holds the kernel
+sources and trees, about 1.5 GB per release.

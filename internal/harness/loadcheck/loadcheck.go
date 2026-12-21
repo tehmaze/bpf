@@ -206,6 +206,12 @@ type ProgramSpec struct {
 	// before 5.5 do not know the field.
 	AttachBTFID uint32
 
+	// FDArray is sent as the fd_array of BPF_PROG_LOAD: a kfunc call with
+	// a non-zero offset N calls a kfunc of the module whose BTF file
+	// descriptor is FDArray[N] (see [ModuleBTF]); entry 0 is not read.
+	// Kernels before 5.13 do not know the field.
+	FDArray []int32
+
 	// KernelVersion is the kern_version field, which kernels before 5.0
 	// compare with their own release for kprobe programs. When it is zero
 	// and Type is [ProgKprobe], the running kernel's release is used.

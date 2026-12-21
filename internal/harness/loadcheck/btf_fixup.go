@@ -50,6 +50,14 @@ type btfType struct {
 // btfTypes indexes the types of a blob (type id 1 is element 0). The types
 // slice of the result aliases blob.
 func btfTypes(blob []byte) (types []byte, index []btfType, err error) {
+	return splitBTFTypes(blob, 0)
+}
+
+// splitBTFTypes is btfTypes for split BTF, such as a kernel module's, whose
+// string offsets from strBase on are in its own string section and below
+// strBase in its base's (the names of those are left empty). Type ids
+// continue after the base's: id base+1 is element 0.
+func splitBTFTypes(blob []byte, strBase uint32) (types []byte, index []btfType, err error) {
 	le := binary.LittleEndian
 	if len(blob) < 24 || le.Uint16(blob) != btfHeaderMagic {
 		return nil, nil, errors.New("not a little-endian BTF blob")
@@ -61,6 +69,10 @@ func btfTypes(blob []byte) (types []byte, index []btfType, err error) {
 	types = blob[hdrLen+typeOff : hdrLen+typeOff+typeLen]
 	strs := blob[hdrLen+strOff : hdrLen+strOff+strLen]
 	str := func(off uint32) string {
+		if off < strBase {
+			return ""
+		}
+		off -= strBase
 		if int(off) >= len(strs) {
 			return ""
 		}

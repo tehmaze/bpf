@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/btf"
 	"github.com/tehmaze/bpf/internal/testelf"
 )
 
@@ -51,6 +52,11 @@ type Case struct {
 	// Object is set when ebpf/object loaded the program because testelf
 	// could not (see [WithObject]).
 	Object bool
+
+	// FuncInfo are the func_info records of Insns for a program that
+	// ebpf/object loaded, with type IDs in the object's BTF; nil otherwise
+	// (testelf's records are on its own Func).
+	FuncInfo []btf.FuncInfo
 
 	// Expect is what the tags say.
 	Expect *Expect
@@ -241,7 +247,7 @@ func LoadFile(path string, opts ...Option) (cases []*Case, skips []Skip, program
 				File: file, Func: f.Name, Section: f.Section,
 				Type: typ, Attach: attach,
 				Insns: p.insns, Maps: obj.Maps, Used: p.used, Subprogs: p.subprogs,
-				Externs: p.externs, Object: true,
+				Externs: p.externs, Object: true, FuncInfo: p.funcInfo,
 				Expect: exp,
 			})
 			continue

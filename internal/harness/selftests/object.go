@@ -71,6 +71,7 @@ type objectProgram struct {
 	used     []int
 	subprogs []string
 	externs  []ebpf.Extern
+	funcInfo []btf.FuncInfo
 }
 
 // program loads the function name and renumbers its map loads to indices of
@@ -150,5 +151,5 @@ func (l *objectLoader) program(name string, defs []testelf.MapDef) (*objectProgr
 			insns[i].Imm64 = uint64(uint32(n))
 		}
 	}
-	return &objectProgram{insns: insns, used: used, subprogs: p.Subprograms, externs: externs}, nil
+	return &objectProgram{insns: insns, used: used, subprogs: p.Subprograms, externs: externs, funcInfo: p.FuncInfo}, nil
 }

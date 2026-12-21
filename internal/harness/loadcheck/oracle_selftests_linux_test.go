@@ -148,6 +148,8 @@ type corpusRunner struct {
 	dir   string // the corpus, to read the BTF of an object again
 	flags uint32 // the default program flags this kernel accepts
 
+	syms *kernelSyms // the running kernel's BTF and kallsyms, for externs
+
 	probes map[probeKey]bool
 	objs   map[string]*testelf.Object
 	blobs  map[string][]byte // the BTF of an object, fixed up
@@ -442,11 +444,25 @@ func (r *corpusRunner) run(c *selftests.Case) loadcheck.Record {
 	st.Ours = ours(ev)
 
 	insns, specs, orig := compactMaps(c.Insns, c.Maps, c.Used, r.slotPrograms(c.File))
+	if len(c.Externs) > 0 {
+		var err error
+		if insns, err = r.syms.resolveExterns(insns, c.Externs); err != nil {
+			return inconclusive(reasonExternUnresolved, err.Error())
+		}
+	}
 	spec := loadcheck.ProgramSpec{
 		Type: typ, AttachType: attach, Flags: flags, Name: c.Func,
 		Instructions: insns, Maps: specs,
 	}
 	spec.BTF, spec.FuncInfo, spec.LineInfo = r.btf(c.File, c.Func)
+	if c.Object {
+		// testelf could not load the function, so it has no records:
+		// ebpf/object's func_info, against the same BTF, and no line_info.
+		spec.FuncInfo, spec.LineInfo = nil, nil
+		for _, x := range c.FuncInfo {
+			spec.FuncInfo = append(spec.FuncInfo, loadcheck.FuncInfo{InsnOff: x.InsnOff, TypeID: x.TypeID})
+		}
+	}
 	load := func(level int) (*loadcheck.Program, loadcheck.Result, error) {
 		return loadcheck.LoadProgram(spec, loadcheck.WithLogLevel(level), loadcheck.WithLogBuffer(1<<20, 1<<27))
 	}
@@ -670,12 +686,13 @@ func TestSelftestCorpus(t *testing.T) {
 	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
 		t.Skipf("no selftest corpus at %s (set BPF_SELFTESTS_DIR, or run make corpus)", dir)
 	}
-	corpus, err := selftests.Load(dir)
+	syms := readKernelSyms(t)
+	corpus, err := selftests.Load(dir, syms.corpusOptions()...)
 	if err != nil {
 		t.Fatal(err)
 	}
 	start := time.Now()
-	run := &corpusRunner{t: t, dir: dir, probes: map[probeKey]bool{}, objs: map[string]*testelf.Object{}, blobs: map[string][]byte{}}
+	run := &corpusRunner{t: t, dir: dir, syms: syms, probes: map[probeKey]bool{}, objs: map[string]*testelf.Object{}, blobs: map[string][]byte{}}
 	run.flags = run.defaultFlags()
 
 	for _, s := range corpus.Skips {

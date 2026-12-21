@@ -76,6 +76,16 @@ type SKB struct {
 	// host reads the target after the run.
 	Redirect *Redirect
 
+	// AtIngress is skb->tc_at_ingress: the program runs on a tc ingress
+	// hook, where bpf_sk_assign works. A new context does not have it.
+	AtIngress bool
+
+	// Assigned is the socket that bpf_sk_assign gave the packet, nil when
+	// it made no assignment. The host delivers the packet to it. A
+	// successful assignment also sets Sk, which bpf_get_socket_cookie
+	// reads.
+	Assigned *Socket
+
 	typ  progs.Type
 	buf  []byte
 	data int

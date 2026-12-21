@@ -35,6 +35,9 @@ const (
 	// netns, flags).
 	HelperSkcLookupTCP int32 = 99
 
+	// HelperSkAssign is bpf_sk_assign(ctx, sk, flags), from Linux 5.7.
+	HelperSkAssign int32 = 124
+
 	// HelperSkcToTCPSock is bpf_skc_to_tcp_sock(sk).
 	HelperSkcToTCPSock int32 = 137
 )
@@ -72,6 +75,7 @@ func init() {
 //	98 bpf_get_listener_sock  the socket as struct bpf_sock if it is a
 //	                       listener, the listener of a request socket,
 //	                       otherwise NULL (5.1)
+//	124 bpf_sk_assign      0 or an error, see below (5.7)
 //	137 bpf_skc_to_tcp_sock  [ctx.Socket.Addr] for a full TCP socket,
 //	                       otherwise NULL (5.9)
 //
@@ -92,6 +96,17 @@ func init() {
 // does. A socket bound to a device is found regardless of the packet's
 // device.
 //
+// bpf_sk_assign gives a packet at tc ingress to a socket that a lookup found:
+// it needs a [ctx.SKB] with [ctx.SKB.AtIngress] and checks, in this order,
+// that flags is 0 (-EINVAL), that the program runs at tc ingress
+// (-EOPNOTSUPP), that the socket is in the program's network namespace
+// ([ctx.Socket.NetNS] 0, else -ENETUNREACH) and that it is a TCP or UDP
+// socket (-ESOCKTNOSUPPORT). Success sets [ctx.SKB.Assigned] and
+// [ctx.SKB.Sk] and returns 0. The kernels refuse a socket with SO_REUSEPORT
+// from 5.7 until a later release with -ESOCKTNOSUPPORT; the model does not
+// know the option and never refuses on it. The bpf_sk_lookup program type
+// has a helper with this number and other semantics, which has no model.
+//
 // The pointers are to read-only images of struct bpf_sock and struct
 // bpf_tcp_sock, see [ctx.Socket.SockImage]; the same socket has the same
 // pointer during a run. A store to them fails the run. Reference counting is
@@ -100,6 +115,7 @@ func registerSockHelpers(h *HelperSet, _ *helperConfig) {
 	h.Register(HelperSkLookupTCP, func(c *Call) (uint64, error) { return helperSockLookup(c, ctx.ProtoTCP, false) })
 	h.Register(HelperSkLookupUDP, func(c *Call) (uint64, error) { return helperSockLookup(c, ctx.ProtoUDP, false) })
 	h.Register(HelperSkcLookupTCP, func(c *Call) (uint64, error) { return helperSockLookup(c, ctx.ProtoTCP, true) })
+	h.Register(HelperSkAssign, helperSkAssign)
 	h.Register(HelperSkRelease, func(*Call) (uint64, error) { return 0, nil })
 	h.Register(HelperSkFullsock, func(c *Call) (uint64, error) {
 		s, _, err := c.sockArg()
@@ -139,14 +155,23 @@ func (c *Call) sockPtr(img []byte) (uint64, error) {
 // other pointer fails the run, where the verifier would have refused the
 // program.
 func (c *Call) sockArg() (s *ctx.Socket, tcp bool, err error) {
-	p := c.R1
+	return c.sockAt(c.R1)
+}
+
+// sockAt is sockArg for the pointer p. It also finds the socket of a
+// context that has one, such as the sk field of struct bpf_sock_addr.
+func (c *Call) sockAt(p uint64) (s *ctx.Socket, tcp bool, err error) {
 	if p == 0 {
 		return nil, false, nil
 	}
 	id := p >> 32
 	if uint32(p) == 0 && id < uint64(len(c.m.regions)) {
 		if buf := c.m.regions[id].buf; len(buf) > 0 {
-			for _, s := range c.Env().Sockets {
+			socks := c.Env().Sockets
+			if h, ok := c.Context().(ctx.SocketHolder); ok && h.Socket() != nil {
+				socks = append([]*ctx.Socket{h.Socket()}, socks...)
+			}
+			for _, s := range socks {
 				if s == nil {
 					continue
 				}
@@ -222,4 +247,36 @@ func helperSockLookup(c *Call, proto uint32, common bool) (uint64, error) {
 		}
 	}
 	return c.sockPtr(s.SockImage())
+}
+
+const (
+	eOPNOTSUPP      = 95
+	eNETUNREACH     = 101
+	eSOCKTNOSUPPORT = 94
+)
+
+func helperSkAssign(c *Call) (uint64, error) {
+	s, err := skbOf(c, "sk_assign")
+	if err != nil {
+		return 0, err
+	}
+	sk, _, err := c.sockAt(c.R2)
+	if err != nil {
+		return 0, err
+	}
+	if sk == nil {
+		return 0, fmt.Errorf("%w: bpf_sk_assign of a NULL socket", bpf.ErrInvalidProgram)
+	}
+	switch {
+	case c.R3 != 0:
+		return negErrno(eINVAL), nil
+	case !s.AtIngress:
+		return negErrno(eOPNOTSUPP), nil
+	case sk.NetNS != 0:
+		return negErrno(eNETUNREACH), nil
+	case sk.Protocol != ctx.ProtoTCP && sk.Protocol != ctx.ProtoUDP:
+		return negErrno(eSOCKTNOSUPPORT), nil
+	}
+	s.Assigned, s.Sk = sk, sk
+	return 0, nil
 }

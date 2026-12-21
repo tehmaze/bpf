@@ -66,7 +66,8 @@ func compile(insns []Instruction, cfg *config) ([]op, []HelperFunc, error) {
 		// Code a constant branch makes unreachable is not gated, as in the
 		// kernel.
 		gated := reach != nil && reach[pc]
-		o, err := checkInsn(pc, ins, cfg, gated)
+		dead := reach != nil && !reach[pc]
+		o, err := checkInsn(pc, ins, cfg, gated, dead)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -83,7 +84,12 @@ func compile(insns []Instruction, cfg *config) ([]op, []HelperFunc, error) {
 			if !ok {
 				idx = int32(len(fns))
 				fnIndex[o.imm] = idx
-				fns = append(fns, cfg.helpers.fns[o.imm])
+				fn := cfg.helpers.fns[o.imm]
+				if fn == nil {
+					id := o.imm
+					fn = func(*Call) (uint64, error) { return 0, fmt.Errorf("%w: helper %d", bpf.ErrUnknownHelper, id) }
+				}
+				fns = append(fns, fn)
 			}
 			o.target = idx
 		}
@@ -194,7 +200,7 @@ func validAtomic(size Size, imm int32) bool {
 // checkInsn validates one instruction and converts it to an op. Jump targets
 // are resolved by the caller. gated says the kernel gate applies to the
 // instruction, which compile decides from reachability.
-func checkInsn(pc int, ins Instruction, cfg *config, gated bool) (op, error) {
+func checkInsn(pc int, ins Instruction, cfg *config, gated, dead bool) (op, error) {
 	bad := func(format string, args ...any) (op, error) {
 		return op{}, insnError(pc, bpf.ErrInvalidInstruction, format, args...)
 	}
@@ -321,7 +327,7 @@ func checkInsn(pc int, ins Instruction, cfg *config, gated bool) (op, error) {
 		if err := checkJump(ins, code); err != "" {
 			return bad("%s", err)
 		}
-		if err := checkCall(pc, ins, code, cfg, gated); err != nil {
+		if err := checkCall(pc, ins, code, cfg, gated, dead); err != nil {
 			return op{}, err
 		}
 	}
@@ -416,7 +422,7 @@ func checkJump(ins Instruction, code Opcode) string {
 // checkCall validates a CALL instruction. A CALL with the source bit set is
 // the indirect call of the ubpf conformance suite (CALLX: the helper ID is in
 // the dst register); its target can only be checked at run time.
-func checkCall(pc int, ins Instruction, code Opcode, cfg *config, gated bool) error {
+func checkCall(pc int, ins Instruction, code Opcode, cfg *config, gated, dead bool) error {
 	if code == OpCall|Opcode(SourceX) {
 		if ins.Src != 0 || ins.Off != 0 || ins.Imm != 0 {
 			return insnError(pc, bpf.ErrInvalidInstruction, "reserved fields set in indirect call")
@@ -433,7 +439,11 @@ func checkCall(pc int, ins Instruction, code Opcode, cfg *config, gated bool) er
 	case CallPseudo:
 		return nil
 	case CallHelper:
-		if !cfg.helpers.Has(ins.Imm) {
+		if !cfg.helpers.Has(ins.Imm) && !dead {
+			// A call of a helper that does not exist in code that a constant
+			// branch makes unreachable is fine, as in the kernel, whose
+			// verifier checks the helper only where it explores; libbpf
+			// relies on it for the calls it poisons.
 			return insnError(pc, bpf.ErrUnknownHelper, "helper %d", ins.Imm)
 		}
 		return nil

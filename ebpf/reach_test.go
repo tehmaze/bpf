@@ -184,9 +184,18 @@ func TestKernelGateDeadKfunc(t *testing.T) {
 	}
 }
 
-func TestKernelGateUnknownHelperStillRefused(t *testing.T) {
-	insns := prog(movK(R0, 0), movK(R1, 0), jmpK(JumpEQ, R1, 0, 1), callH(9999), exit())
-	if err := Validate(insns, WithKernel(mustVersion(t, "5.15"))); !errors.Is(err, bpf.ErrUnknownHelper) {
-		t.Fatalf("err = %v, want ErrUnknownHelper", err)
+// TestKernelGateUnknownHelperDeadAndLive checks that a call of a helper that
+// does not exist is left alone where a constant branch makes it unreachable,
+// as the kernel's verifier does (libbpf poisons the calls it cannot resolve
+// this way), and refused where it can run.
+func TestKernelGateUnknownHelperDeadAndLive(t *testing.T) {
+	dead := prog(movK(R0, 0), movK(R1, 0), jmpK(JumpEQ, R1, 0, 1), callH(9999), exit())
+	live := prog(movK(R0, 0), movK(R1, 1), jmpK(JumpEQ, R1, 0, 1), callH(9999), exit())
+	opt := WithKernel(mustVersion(t, "5.15"))
+	if err := Validate(dead, opt); err != nil {
+		t.Errorf("dead: err = %v, want nil", err)
+	}
+	if err := Validate(live, opt); !errors.Is(err, bpf.ErrUnknownHelper) {
+		t.Errorf("live: err = %v, want ErrUnknownHelper", err)
 	}
 }

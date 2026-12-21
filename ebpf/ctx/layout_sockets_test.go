@@ -88,8 +88,6 @@ func TestSocketLayoutAccess(t *testing.T) {
 		{name: "sk_skb data_end half", typ: progs.TypeSKSKB, off: 80, size: 2},
 		{name: "sk_skb len double", typ: progs.TypeSKSKB, off: 0, size: 8},
 		{name: "sk_skb priority byte store", typ: progs.TypeSKSKB, off: 32, size: 1, write: true},
-		{name: "sk_skb priority word store", typ: progs.TypeSKSKB, off: 32, size: 4, write: true},
-		{name: "sk_skb tc_index word store", typ: progs.TypeSKSKB, off: 44, size: 4, write: true},
 		{name: "sk_skb cb[0] word store", typ: progs.TypeSKSKB, off: 48, size: 4, write: true},
 		{name: "sk_skb cb double store", typ: progs.TypeSKSKB, off: 48, size: 8, write: true},
 

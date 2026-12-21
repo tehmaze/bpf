@@ -175,8 +175,8 @@ func TestSockSKSKB(t *testing.T) {
 		{name: "sk_skb double load across cb", typ: sk, insns: ldx(8, 64), want: "invalid bpf_context access off=64 size=8"},
 		{name: "sk_skb byte store to priority", typ: sk, insns: []ebpf.Instruction{ebpf.Mov64Imm(r2, 0), ebpf.StxB(r1, r2, 32), ebpf.Mov64Imm(r0, 0), ebpf.Exit()},
 			want: "invalid bpf_context access off=32 size=1"},
-		{name: "sk_skb stores priority", typ: sk, insns: stx(32), want: "invalid bpf_context access off=32 size=4"},
-		{name: "sk_skb stores tc_index", typ: sk, insns: stx(44), want: "invalid bpf_context access off=44 size=4"},
+		{name: "sk_skb stores priority", typ: sk, insns: stx(32)},
+		{name: "sk_skb stores tc_index", typ: sk, insns: stx(44)},
 		{name: "sk_skb stream parser", typ: sk, attach: progs.AttachSKSKBStreamParser, insns: ldx(4, 0)},
 		{name: "sk_skb reads the packet", typ: sk, insns: packetRead},
 		{name: "sk_skb packet read without a bounds check", typ: sk, insns: concat([]ebpf.Instruction{

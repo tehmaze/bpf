@@ -74,6 +74,7 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `ebpf/ctx`: XDP, skb (also for LWT programs), kprobe, tracepoint, raw
   tracepoint, perf event and fentry/fexit contexts, and kernel memory modelled
   from BTF.
+- `ebpf/ctx`: layouts for the cgroup device, sysctl and sockopt contexts.
 - `ebpf/ctx`: `NewTracingFunc` builds an fentry, fexit, fmod_ret or LSM
   context from the BTF prototype of the attached function, with its return
   value.
@@ -123,6 +124,7 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `ebpf/verifier`: judges `sk_storage_get`, `sk_storage_delete`,
   `get_netns_cookie`, `check_mtu`, `set_retval`, `get_retval`, `csum_update`,
   `skb_load_bytes_relative` and `xdp_store_bytes`.
+- `ebpf/verifier`: judges cgroup device, sysctl and sockopt programs.
 - `ebpf/verifier`: judges `bpf_skc_to_tcp_sock` and
   `bpf_skc_to_tcp_request_sock`, and `bpf_sk_release` of their result.
 - `ebpf/verifier`: judges the dynptr helpers: `bpf_dynptr_from_mem`, the ring

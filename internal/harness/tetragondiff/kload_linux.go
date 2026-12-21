@@ -575,11 +575,21 @@ func kernelKsym(name string) (uint32, bool) {
 	return KsymID(kernelBTF.spec, name)
 }
 
+// stubStaticBelow is the first release whose verifier takes the stubs of the
+// CEL functions as global functions: it checks the BTF prototype of a global
+// function, and the one the object declares for them (a pointer to a type that
+// is not a struct) is refused by the older verifiers, which inline a static
+// function instead.
+var stubStaticBelow = bpf.KernelVersion{Major: 5, Minor: 15}
+
 // btfSanitizeFor says how the BTF of an object is changed for the running
 // kernel. Global functions are probed, as libbpf does, by loading a small BTF
 // with one: a kernel that refuses it (before 5.6) gets every function static.
-func btfSanitizeFor(_ bpf.KernelVersion) loadcheck.BTFSanitize {
+func btfSanitizeFor(kv bpf.KernelVersion) loadcheck.BTFSanitize {
 	o := loadcheck.BTFSanitize{AllStatic: !btfGlobalFuncs()}
+	if kv.Compare(stubStaticBelow) < 0 {
+		o.Static = func(name string) bool { return strings.HasPrefix(name, "cel_expr_") }
+	}
 	return o
 }
 

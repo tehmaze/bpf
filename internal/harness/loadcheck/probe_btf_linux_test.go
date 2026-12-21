@@ -98,12 +98,24 @@ func probeLoadCandidates(size int32) []probeLoad {
 // program in the interpreter on a context whose file argument is NULL and on
 // one with an address that nothing maps, without kernel memory. Every value
 // must be 0 in all three. Loads the verifier refuses are left out and
-// logged. The BPF LSM must be active.
+// logged. The BPF LSM must be active. The test runs on Linux 5.7 to 6.5 only,
+// see the comment in the body.
 func TestOracleLSMProbeLoadNull(t *testing.T) {
 	needDisposableMaps(t)
 	kv, _ := RunningKernel()
 	if !kv.AtLeast(bpf.KernelVersion{Major: 5, Minor: 7}) {
 		t.Skipf("lsm programs are in Linux 5.7, this is %v", kv)
+	}
+	// The program loads through the file argument without a NULL check.
+	// Linux 6.6 to 6.19 treat that argument as trusted and non-NULL: the JIT
+	// emits a plain load with no exception entry, and the anonymous mapping
+	// of this test oopses the kernel (this is the public state of the
+	// kernel: the file argument of bpf_lsm_mmap_file was later annotated
+	// __nullable). Linux 7.0 and later refuse the program until it checks
+	// for NULL. The probe loads of the NULL case exist before 6.6 only; the
+	// walk test below covers the later kernels without a NULL dereference.
+	if kv.AtLeast(bpf.KernelVersion{Major: 6, Minor: 6}) {
+		t.Skipf("the file argument of mmap_file is trusted and non-NULL on Linux 6.6 to 6.19 and refused unchecked from 7.0: a NULL load oopses, this is %v", kv)
 	}
 	s := kernelBTF(t)
 	id, err := VmlinuxFuncID("bpf_lsm_mmap_file")
@@ -241,4 +253,271 @@ func newMmapFileCtx(s *btf.Spec, file uint64) (*ctx.Tracing, error) {
 		}
 	}
 	return nil, fmt.Errorf("NewTracingFunc(mmap_file): no argument count fits")
+}
+
+// walkLoad is one load through the inode pointer that the walk program reads
+// from struct file: size bytes at off, sign-extended when signed.
+type walkLoad struct {
+	off    int32
+	size   int
+	signed bool
+}
+
+func (l walkLoad) String() string {
+	sign := ""
+	if l.signed {
+		sign = " signed"
+	}
+	return fmt.Sprintf("%d bytes%s at +%d", l.size, sign, l.off)
+}
+
+// walkProg runs on the mmap_file hook for the thread group in the first word
+// of its map value. When the file is not NULL it sets the second word to 1,
+// reads the pointer at fileOff of the file, and when that is not NULL stores
+// the value of each load through it in the words from the third on. It never
+// dereferences a NULL file: an anonymous mapping by another thread of the
+// process gets the hook too, and Linux 6.6 to 6.19 oops on such a load.
+func walkProg(fileOff int16, loads []walkLoad) []ebpf.Instruction {
+	var body []ebpf.Instruction
+	body = append(body,
+		ebpf.Mov64Imm(ebpf.R2, 1),
+		ebpf.StxDW(ebpf.R7, ebpf.R2, 8),
+		ebpf.LdxDW(ebpf.R9, ebpf.R8, fileOff),
+	)
+	var loadInsns []ebpf.Instruction
+	for i, l := range loads {
+		var ldx func(ebpf.Register, ebpf.Register, int16) ebpf.Instruction
+		switch {
+		case l.signed:
+			ldx = map[int]func(ebpf.Register, ebpf.Register, int16) ebpf.Instruction{1: ebpf.LdxsB, 2: ebpf.LdxsH, 4: ebpf.LdxsW}[l.size]
+		default:
+			ldx = map[int]func(ebpf.Register, ebpf.Register, int16) ebpf.Instruction{1: ebpf.LdxB, 2: ebpf.LdxH, 4: ebpf.LdxW, 8: ebpf.LdxDW}[l.size]
+		}
+		loadInsns = append(loadInsns, ldx(ebpf.R2, ebpf.R9, int16(l.off)), ebpf.StxDW(ebpf.R7, ebpf.R2, int16(16+8*i)))
+	}
+	prog := []ebpf.Instruction{
+		ebpf.Mov64Reg(ebpf.R6, ebpf.R1),
+		ebpf.CallImm(ebpf.HelperGetCurrentPidTgid),
+		ebpf.Rsh64Imm(ebpf.R0, 32),
+		ebpf.LdMapValue(ebpf.R7, 0, 0),
+		ebpf.LdxW(ebpf.R1, ebpf.R7, 0),
+	}
+	// Skips: the tgid test jumps over everything to the exit; the file test
+	// over the rest after it; the inode test over the loads.
+	total := 1 + 1 + len(body) + 1 + len(loadInsns)
+	prog = append(prog,
+		ebpf.JneReg(ebpf.R0, ebpf.R1, int16(total)),
+		ebpf.LdxDW(ebpf.R8, ebpf.R6, 0),
+		ebpf.JeqImm(ebpf.R8, 0, int16(len(body)+1+len(loadInsns))),
+	)
+	prog = append(prog, body...)
+	prog = append(prog, ebpf.JeqImm(ebpf.R9, 0, int16(len(loadInsns))))
+	prog = append(prog, loadInsns...)
+	return append(prog, ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit())
+}
+
+// TestOracleLSMProbeLoadWalk compares loads through a pointer that the
+// program walks from the file argument of the mmap_file hook (the inode of
+// the mapped file), on every kernel from 5.7. The pointer is real kernel
+// memory, so the loaded values are the kernel's; the test recovers them
+// byte by byte (the 1-byte loads the verifier takes), maps those bytes into
+// the interpreter's kernel memory model (Env.Kernel) behind a fake file and
+// inode, and compares every other accepted load whose bytes it knows and
+// that did not change between two runs. The loads are 2, 4 and 8 bytes at
+// every offset of the first 96 bytes of struct inode, aligned or not, and
+// on Linux 6.6 and later their sign-extending forms. The verifier refuses
+// loads that cross members or touch pointers; the test logs how many it
+// took per class. The program checks the file for NULL, so it does not
+// oops on Linux 6.6 to 6.19. The BPF LSM must be active.
+func TestOracleLSMProbeLoadWalk(t *testing.T) {
+	needDisposableMaps(t)
+	kv, _ := RunningKernel()
+	if !kv.AtLeast(bpf.KernelVersion{Major: 5, Minor: 7}) {
+		t.Skipf("lsm programs are in Linux 5.7, this is %v", kv)
+	}
+	s := kernelBTF(t)
+	id, err := VmlinuxFuncID("bpf_lsm_mmap_file")
+	if err != nil {
+		t.Skipf("%v", err)
+	}
+	if !bpfLSMActive(t) {
+		t.Skip("the BPF LSM is not active: boot with lsm=...,bpf")
+	}
+	var fileSize int32
+	var inodeOff int32 = -1
+	if sts := s.TypesByName("file", btf.KindStruct); len(sts) > 0 {
+		fileSize = int32(sts[0].Size)
+		for _, m := range sts[0].Members {
+			if m.Name == "f_inode" {
+				inodeOff = int32(m.Offset / 8)
+			}
+		}
+	}
+	if fileSize == 0 || inodeOff < 0 {
+		t.Skip("the kernel BTF has no struct file with f_inode")
+	}
+	const span = 96
+	signedOK := kv.AtLeast(bpf.KernelVersion{Major: 6, Minor: 6})
+
+	spec := func(prog []ebpf.Instruction, valueSize uint32) ProgramSpec {
+		return ProgramSpec{
+			Type: ProgLSM, AttachType: attachLSMMac, AttachBTFID: id, Name: "lsm_walk",
+			Maps:         []MapSpec{{Name: "cfg", Type: maps.TypeArray, KeySize: 4, ValueSize: valueSize, MaxEntries: 1}},
+			Instructions: prog,
+		}
+	}
+	var cands []walkLoad
+	for off := int32(0); off < span; off++ {
+		cands = append(cands, walkLoad{off, 1, false})
+	}
+	for _, size := range []int{2, 4, 8} {
+		for off := int32(0); off+int32(size) <= span; off++ {
+			cands = append(cands, walkLoad{off, size, false})
+		}
+	}
+	if signedOK {
+		for _, size := range []int{1, 2, 4} {
+			for off := int32(0); off+int32(size) <= span; off++ {
+				cands = append(cands, walkLoad{off, size, true})
+			}
+		}
+	}
+	var loads []walkLoad
+	accepted := map[string]int{}
+	tried := map[string]int{}
+	for _, l := range cands {
+		class := fmt.Sprintf("%d bytes", l.size)
+		if l.signed {
+			class += " signed"
+		}
+		if l.size > 1 && l.off%int32(l.size) != 0 {
+			class += " unaligned"
+		}
+		tried[class]++
+		p, _, err := LoadProgram(spec(walkProg(int16(inodeOff), []walkLoad{l}), 32), WithLogLevel(0))
+		if err != nil {
+			t.Fatalf("load %v: %v", l, err)
+		}
+		if p == nil {
+			continue
+		}
+		_ = p.Close()
+		accepted[class]++
+		loads = append(loads, l)
+	}
+	for class, n := range tried {
+		t.Logf("kernel %v: %d of %d loads of %s accepted by the verifier", kv, accepted[class], n, class)
+	}
+	if len(loads) == 0 {
+		t.Skip("the verifier refuses every load through the inode pointer")
+	}
+
+	valueSize := 16 + 8*len(loads)
+	prog := walkProg(int16(inodeOff), loads)
+	p, res, err := LoadProgram(spec(prog, uint32(valueSize)))
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if p == nil {
+		t.Fatalf("load refused with %v:\n%s", res.Errno, res.Log)
+	}
+	defer func() { _ = p.Close() }()
+	km := &kmap{fd: p.maps[0], keySize: 4, valueSize: uint32(valueSize)}
+	key := make([]byte, 4)
+	cfg := make([]byte, valueSize)
+	binary.NativeEndian.PutUint32(cfg, uint32(os.Getpid()))
+	link, err := p.AttachTracing()
+	if err != nil {
+		t.Fatalf("attach: %v", err)
+	}
+	defer func() { _ = link.Close() }()
+	f, err := os.Open("/proc/self/exe")
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	defer func() { _ = f.Close() }()
+
+	// Two runs, to find the bytes that change under us.
+	run := func() []byte {
+		for try := 0; try < 8; try++ {
+			if errno := km.update(key, cfg, 0); errno != 0 {
+				t.Fatalf("update: %v", errno)
+			}
+			mem, err := unix.Mmap(int(f.Fd()), 0, 4096, unix.PROT_READ, unix.MAP_PRIVATE)
+			if err != nil {
+				t.Fatalf("mmap: %v", err)
+			}
+			_ = unix.Munmap(mem)
+			v, errno := km.lookup(key, valueSize)
+			if errno != 0 {
+				t.Fatalf("lookup: %v", errno)
+			}
+			if binary.NativeEndian.Uint64(v[8:]) == 1 {
+				return v
+			}
+		}
+		t.Fatal("the program never saw the mapped file")
+		return nil
+	}
+	first, second := run(), run()
+	word := func(v []byte, i int) uint64 { return binary.NativeEndian.Uint64(v[16+8*i:]) }
+
+	// Recover the bytes of the inode, and mark the ones that changed.
+	known := make([]bool, span)
+	volatile := make([]bool, span)
+	inode := make([]byte, span)
+	for i, l := range loads {
+		if l.size != 1 || l.signed {
+			continue
+		}
+		known[l.off] = true
+		inode[l.off] = byte(word(first, i))
+		volatile[l.off] = word(first, i) != word(second, i)
+	}
+
+	const fileAddr, inodeAddr = 0xffff_8880_1000_0000, 0xffff_8880_2000_0000
+	fileBytes := make([]byte, fileSize)
+	binary.LittleEndian.PutUint64(fileBytes[inodeOff:], inodeAddr)
+	mem := &ctx.Memory{}
+	if err := mem.Map(fileAddr, fileBytes); err != nil {
+		t.Fatal(err)
+	}
+	if err := mem.Map(inodeAddr, inode); err != nil {
+		t.Fatal(err)
+	}
+	tc, err := newMmapFileCtx(s, fileAddr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := maps.NewArray(uint32(valueSize), 1)
+	if err := m.Update(key, cfg, 0); err != nil {
+		t.Fatalf("interpreter map update: %v", err)
+	}
+	vm, err := ebpf.New(prog, ebpf.WithMaps(m), ebpf.WithProgramType(progs.TypeLSM))
+	if err != nil {
+		t.Fatalf("interpreter: %v", err)
+	}
+	env := &ctx.Env{Kernel: mem, Task: &ctx.Task{PID: uint32(os.Getpid()), TGID: uint32(os.Getpid())}}
+	if _, err := vm.RunContext(tc, env); err != nil {
+		t.Fatalf("interpreter run: %v", err)
+	}
+	got := m.Lookup(key)
+	compared, skipped := 0, 0
+	for i, l := range loads {
+		decidable := true
+		for b := l.off; b < l.off+int32(l.size); b++ {
+			if !known[b] || volatile[b] {
+				decidable = false
+			}
+		}
+		if !decidable {
+			skipped++
+			continue
+		}
+		compared++
+		if k, v := word(first, i), word(got, i); k != v {
+			t.Errorf("kernel %v: load of %v: kernel %#x, interpreter %#x", kv, l, k, v)
+		}
+	}
+	t.Logf("kernel %v: %d loads compared, %d skipped (bytes not recovered or changing)", kv, compared, skipped)
 }

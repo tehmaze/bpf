@@ -184,7 +184,7 @@ func loadKernelObject(coll *object.Collection, names []string, shared map[string
 		}
 		fd, log, errno := k.loadProgram(p, insns)
 		if errno != 0 {
-			k.refused[name] = fmt.Sprintf("%v: %s", errno, verifierReason(log))
+			k.refused[name] = fmt.Sprintf("%v:\n%s", errno, tailLines(log, 30))
 			continue
 		}
 		k.progs[name] = fd
@@ -497,21 +497,6 @@ func tailLines(log []byte, n int) string {
 	}
 	lines := strings.Split(strings.TrimRight(string(log), "\n"), "\n")
 	return strings.Join(lines[max(0, len(lines)-n):], "\n")
-}
-
-// verifierReason returns the last line of a verifier log that is not the
-// statistics line, which says why the program was refused.
-func verifierReason(log []byte) string {
-	if i := bytes.IndexByte(log, 0); i >= 0 {
-		log = log[:i]
-	}
-	lines := strings.Split(strings.TrimRight(string(log), "\n"), "\n")
-	for i := len(lines) - 1; i >= 0; i-- {
-		if l := strings.TrimSpace(lines[i]); l != "" && !strings.HasPrefix(l, "processed ") {
-			return l
-		}
-	}
-	return "no log"
 }
 
 // errNoVmlinuxBTF is returned when the kernel has no BTF of its own.

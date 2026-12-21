@@ -70,7 +70,7 @@ type pending struct {
 // newRig loads the hook of a plan in a machine and in the kernel and attaches
 // the kernel programs. dir holds the objects, target is the BTF of the running
 // kernel.
-func newRig(dir string, plan *Plan, idx int, target *btf.Spec, kv bpf.KernelVersion) (r *rig, err error) {
+func newRig(dir string, plan *Plan, idx int, target *btf.Spec, kv bpf.KernelVersion) (out *rig, err error) {
 	h := plan.Hooks[idx]
 	entryName, retName := ObjectNames(kv)
 	entryPath := filepath.Join(dir, entryName)
@@ -80,11 +80,11 @@ func newRig(dir string, plan *Plan, idx int, target *btf.Spec, kv bpf.KernelVers
 			return nil, skipf("the object %s for kernel %d.%d is missing: %v", filepath.Base(p), kv.Major, kv.Minor, err)
 		}
 	}
-	r = &rig{hook: h}
+	r := &rig{hook: h}
 	defer func() {
 		if err != nil {
 			r.close()
-			r = nil
+			out = nil
 		}
 	}()
 
@@ -145,7 +145,10 @@ func newRig(dir string, plan *Plan, idx int, target *btf.Spec, kv bpf.KernelVers
 			return nil, err
 		}
 	}
-	return r, r.attach()
+	if err = r.attach(); err != nil {
+		return nil, err
+	}
+	return r, nil
 }
 
 // loadKernel loads an object into the kernel with what the machine m has for
@@ -274,6 +277,9 @@ func (r *rig) attach() error {
 }
 
 func (r *rig) close() {
+	if r == nil {
+		return
+	}
 	for _, fd := range r.links {
 		_ = unix.Close(fd)
 	}

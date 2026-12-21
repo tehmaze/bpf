@@ -29,6 +29,19 @@ type Spec struct {
 	// unless Flags has [FlagInnerMap]. It cannot be a map of maps.
 	Inner *Spec
 
+	// SpinLock says that the value holds a struct bpf_spin_lock at byte
+	// offset SpinLockOffset, which the kernel learns from the BTF of the
+	// value. New accepts it for [TypeHash], [TypeArray] and
+	// [TypeCgroupStorage] and refuses it for every other type, for an
+	// offset that is not a multiple of 4 and for a lock that does not fit
+	// in the value, all with [ErrInvalidSpec]. Updates then leave the lock
+	// word alone and take [FlagLock]; see [LookupElem] for the lookup.
+	SpinLock bool
+
+	// SpinLockOffset is the byte offset of the lock in the value. It is
+	// ignored unless SpinLock is set.
+	SpinLockOffset uint32
+
 	// CPUs is the CPU count of the per-CPU maps and of the LRU maps; zero
 	// means [runtime.NumCPU].
 	CPUs int
@@ -63,6 +76,18 @@ func New(s Spec) (Map, error) {
 		return nil, fmt.Errorf("%w: %v: %s (key %d, value %d, max entries %d, flags %#x)",
 			ErrInvalidSpec, s.Type, why, s.KeySize, s.ValueSize, s.MaxEntries, s.Flags)
 	}
+	var lockOpts []Option
+	if s.SpinLock {
+		switch s.Type {
+		case TypeHash, TypeArray, TypeCgroupStorage:
+		default:
+			return bad("the type cannot have a spin lock in its value")
+		}
+		if err := (spinLock{ok: true, off: s.SpinLockOffset}).check(s.ValueSize); err != nil {
+			return bad(err.Error())
+		}
+		lockOpts = []Option{WithSpinLock(s.SpinLockOffset)}
+	}
 	fixed := func(key, value uint32) bool { return s.KeySize == key && s.ValueSize == value }
 	switch s.Type {
 	case TypeHash, TypePerCPUHash, TypeLRUHash, TypeLRUPerCPUHash:
@@ -71,7 +96,7 @@ func New(s Spec) (Map, error) {
 		}
 		switch s.Type {
 		case TypeHash:
-			return NewHash(s.KeySize, s.ValueSize, s.MaxEntries), nil
+			return NewHash(s.KeySize, s.ValueSize, s.MaxEntries, lockOpts...), nil
 		case TypePerCPUHash:
 			return NewPerCPUHash(s.KeySize, s.ValueSize, s.MaxEntries, cpus), nil
 		case TypeLRUHash:
@@ -91,7 +116,7 @@ func New(s Spec) (Map, error) {
 			return bad("too large")
 		}
 		if s.Type == TypeArray {
-			return NewArray(s.ValueSize, s.MaxEntries), nil
+			return NewArray(s.ValueSize, s.MaxEntries, lockOpts...), nil
 		}
 		return NewPerCPUArray(s.ValueSize, s.MaxEntries, cpus), nil
 	case TypeProgArray:
@@ -189,7 +214,11 @@ func New(s Spec) (Map, error) {
 			return bad("only BPF_F_NUMA_NODE and the access flags are allowed")
 		}
 		if s.Type == TypeCgroupStorage {
-			return NewCgroupStorage(s.KeySize, s.ValueSize), nil
+			var co []CgroupStorageOption
+			if s.SpinLock {
+				co = append(co, WithCgroupSpinLock(s.SpinLockOffset))
+			}
+			return NewCgroupStorage(s.KeySize, s.ValueSize, co...), nil
 		}
 		return NewPerCPUCgroupStorage(s.KeySize, s.ValueSize, cpus), nil
 	case TypeRingBuf:

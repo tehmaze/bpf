@@ -50,6 +50,14 @@ func WithCgroupAttachType(attachType uint32) CgroupStorageOption {
 	return func(s *cgroupStorage) { s.attach = attachType }
 }
 
+// WithCgroupSpinLock tells a [CgroupStorage] that its value holds a struct
+// bpf_spin_lock at byte offset off. [NewCgroupStorage] panics if off is not
+// a multiple of 4 or the lock does not fit. The kernel refuses a spin lock
+// in a per-CPU storage, and [NewPerCPUCgroupStorage] panics.
+func WithCgroupSpinLock(off uint32) CgroupStorageOption {
+	return func(s *cgroupStorage) { s.lock = spinLock{ok: true, off: off} }
+}
+
 // cgroupKey is the decoded key of a cgroup storage.
 type cgroupKey struct {
 	id     uint64
@@ -64,6 +72,7 @@ type cgroupStorage struct {
 	l       layout // cpus is 0 for the shared type
 	size    uint32 // bytes of one stored value
 	m       map[cgroupKey][]byte
+	lock    spinLock
 }
 
 func newCgroupStorage(keySize uint32, l layout, size uint32, opts []CgroupStorageOption) *cgroupStorage {
@@ -76,6 +85,9 @@ func newCgroupStorage(keySize uint32, l layout, size uint32, opts []CgroupStorag
 	s := &cgroupStorage{keySize: keySize, l: l, size: size, m: make(map[cgroupKey][]byte)}
 	for _, o := range opts {
 		o(s)
+	}
+	if err := s.lock.check(size); err != nil {
+		panic(err.Error())
 	}
 	return s
 }
@@ -227,14 +239,23 @@ func (s *cgroupStorage) NextKey(key []byte) ([]byte, error) {
 }
 
 // cgroupUpdateFlags validates the flags of a syscall update: the kernel takes
-// BPF_ANY and BPF_EXIST only, and a storage that was not created by
-// attaching a program cannot be created by the syscall (ENOENT).
-func cgroupUpdateFlags(flags uint64) error {
-	if flags != UpdateAny && flags != UpdateExist {
+// BPF_ANY and BPF_EXIST only, plus BPF_F_LOCK where the value has a spin
+// lock, and a storage that was not created by attaching a program cannot be
+// created by the syscall (ENOENT).
+func (s *cgroupStorage) cgroupUpdateFlags(flags uint64) error {
+	base, err := s.lock.updateFlags(flags)
+	if err != nil {
+		return err
+	}
+	if base != UpdateAny && base != UpdateExist {
 		return fmt.Errorf("%w: %#x", ErrInvalidFlags, flags)
 	}
 	return nil
 }
+
+// SpinLock returns the offset of the struct bpf_spin_lock in a value, and
+// false if the values have none.
+func (s *cgroupStorage) SpinLock() (uint32, bool) { return s.lock.off, s.lock.ok }
 
 // CgroupStorage is a BPF_MAP_TYPE_CGROUP_STORAGE (Linux 4.19): one value for
 // each cgroup (and attach type) that a program using the map is attached to,
@@ -286,11 +307,12 @@ func (s *CgroupStorage) Local(cgroup uint64) []byte {
 // Lookup returns the storage that key names, or nil if there is none.
 func (s *CgroupStorage) Lookup(key []byte) []byte { return s.get(key) }
 
-// Update overwrites the storage that key names in place. A missing storage
-// fails with [ErrKeyNotExist], flags other than [UpdateAny] and [UpdateExist]
-// with [ErrInvalidFlags].
+// Update overwrites the storage that key names in place, except for the
+// bytes of a spin lock. A missing storage fails with [ErrKeyNotExist], flags
+// other than [UpdateAny] and [UpdateExist], with [FlagLock] added where the
+// value has a spin lock, with [ErrInvalidFlags].
 func (s *CgroupStorage) Update(key, value []byte, flags uint64) error {
-	if err := cgroupUpdateFlags(flags); err != nil {
+	if err := s.cgroupUpdateFlags(flags); err != nil {
 		return err
 	}
 	k, err := s.key(key)
@@ -306,7 +328,7 @@ func (s *CgroupStorage) Update(key, value []byte, flags uint64) error {
 	if !ok {
 		return ErrKeyNotExist
 	}
-	copy(v, value)
+	s.lock.copyValue(v, value)
 	return nil
 }
 
@@ -327,7 +349,11 @@ var _ PerCPU = (*PerCPUCgroupStorage)(nil)
 // another one, and for a zero value size or cpus.
 func NewPerCPUCgroupStorage(keySize, valueSize uint32, cpus int, opts ...CgroupStorageOption) *PerCPUCgroupStorage {
 	l := newPerCPULayout(valueSize, cpus)
-	return &PerCPUCgroupStorage{newCgroupStorage(keySize, l, uint32(l.size()), opts)}
+	s := newCgroupStorage(keySize, l, uint32(l.size()), opts)
+	if s.lock.ok {
+		panic("maps: a per-CPU cgroup storage cannot have a spin lock")
+	}
+	return &PerCPUCgroupStorage{s}
 }
 
 // Type returns [TypePerCPUCgroupStorage].
@@ -397,7 +423,7 @@ func (s *PerCPUCgroupStorage) UpdateAll(key, values []byte, flags uint64) error 
 }
 
 func (s *PerCPUCgroupStorage) update(key, value []byte, cpu int, flags uint64, all bool) error {
-	if err := cgroupUpdateFlags(flags); err != nil {
+	if err := s.cgroupUpdateFlags(flags); err != nil {
 		return err
 	}
 	k, err := s.key(key)

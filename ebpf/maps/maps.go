@@ -257,12 +257,16 @@ type Map interface {
 	// Lookup returns the value stored under key, or nil if there is none or
 	// the key is invalid. The returned slice aliases the map storage and
 	// stays valid, though possibly detached from the map, after the entry is
-	// deleted.
+	// deleted. This is the view of a program: it includes the word of a
+	// struct bpf_spin_lock as a program left it. User space gets a copy with
+	// the lock zeroed from [LookupElem].
 	Lookup(key []byte) []byte
 
 	// Update stores value under key subject to flags ([UpdateAny],
 	// [UpdateNoExist], [UpdateExist]). An existing value is overwritten in
-	// place, so pointers obtained from Lookup observe the new contents.
+	// place, so pointers obtained from Lookup observe the new contents. The
+	// bytes of a struct bpf_spin_lock in the value are not copied, and
+	// [FlagLock] is accepted where the map has one.
 	Update(key, value []byte, flags uint64) error
 
 	// Delete removes key.

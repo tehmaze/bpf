@@ -7,6 +7,7 @@ import (
 	"runtime"
 
 	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/btf"
 	"github.com/tehmaze/bpf/ebpf/maps"
 )
 
@@ -22,7 +23,7 @@ func (c *Collection) newMaps(opts []ebpf.Option) ([]maps.Map, []error) {
 	for i, spec := range c.Maps {
 		m, ok, err := c.sharedMap(spec)
 		if !ok {
-			m, err = newMap(spec, c.cpus)
+			m, err = newMap(spec, c.cpus, c.BTF)
 		}
 		shared[i] = ok
 		if err != nil {
@@ -136,8 +137,10 @@ func fillSlots(spec *MapSpec, outer maps.Map, ms []maps.Map) error {
 	return errors.Join(errs...)
 }
 
-// newMap creates the map of spec, without the entries of its slots.
-func newMap(spec *MapSpec, cpus int) (maps.Map, error) {
+// newMap creates the map of spec, without the entries of its slots. b is the
+// BTF of the object, which tells where the value holds a struct
+// bpf_spin_lock; it may be nil.
+func newMap(spec *MapSpec, cpus int, b *btf.Spec) (maps.Map, error) {
 	if spec.Err != nil {
 		return nil, spec.Err
 	}
@@ -151,6 +154,13 @@ func newMap(spec *MapSpec, cpus int) (maps.Map, error) {
 	ms, err := mapsSpec(spec, cpus)
 	if err != nil {
 		return nil, err
+	}
+	if b != nil && spec.Value != 0 {
+		off, ok, err := spinLockOffset(b, spec.Value)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrUnsupportedMap, err)
+		}
+		ms.SpinLock, ms.SpinLockOffset = ok, off
 	}
 	m, err := maps.New(ms)
 	if err != nil {
@@ -167,4 +177,75 @@ func newMap(spec *MapSpec, cpus int) (maps.Map, error) {
 		}
 	}
 	return m, nil
+}
+
+// spinLockName is the name of the struct that marks a lock.
+const spinLockName = "bpf_spin_lock"
+
+// maxSpinLockDepth bounds the nesting of structs that spinLockOffset
+// follows.
+const maxSpinLockDepth = 8
+
+// spinLockOffset finds the struct bpf_spin_lock in the BTF type of a map
+// value: a struct named bpf_spin_lock of 4 bytes, which is a member of the
+// value, or of a struct member of it, at any depth. The kernel finds the
+// members of the value and, from Linux 6.x, those of nested structs; older
+// kernels refuse a lock in a nested struct when the map is created, which
+// this does not model. The value of a global data map is a DATASEC, whose
+// variables of that type count. A lock inside an array or a union is not
+// found. More than one lock is an error, as the kernel refuses it (E2BIG).
+// It returns the byte offset of the lock.
+func spinLockOffset(b *btf.Spec, value uint32) (off uint32, ok bool, err error) {
+	var offs []uint32
+	var walk func(id, base uint32, depth int)
+	walk = func(id, base uint32, depth int) {
+		t := stripModifiers(b, id)
+		if t == nil || depth > maxSpinLockDepth {
+			return
+		}
+		switch t.Kind {
+		case btf.KindDatasec:
+			for _, sec := range t.Secs {
+				if v := stripModifiers(b, sec.Type); v != nil && v.Kind == btf.KindVar {
+					walk(v.Ref, base+sec.Offset, depth+1)
+				}
+			}
+		case btf.KindStruct:
+			if t.Name == spinLockName && t.Size == 4 {
+				offs = append(offs, base)
+				return
+			}
+			for _, m := range t.Members {
+				if m.BitfieldSize == 0 && m.Offset%8 == 0 {
+					walk(m.Type, base+m.Offset/8, depth+1)
+				}
+			}
+		}
+	}
+	walk(value, 0, 0)
+	switch len(offs) {
+	case 0:
+		return 0, false, nil
+	case 1:
+		return offs[0], true, nil
+	}
+	return 0, false, fmt.Errorf("the value has %d struct bpf_spin_lock members, at most one is allowed", len(offs))
+}
+
+// stripModifiers follows typedefs and const, volatile, restrict and type
+// tags to the type underneath. It returns nil for a bad reference.
+func stripModifiers(b *btf.Spec, id uint32) *btf.Type {
+	for range maxSpinLockDepth * 4 {
+		if int(id) >= len(b.Types) {
+			return nil
+		}
+		t := &b.Types[id]
+		switch t.Kind {
+		case btf.KindTypedef, btf.KindConst, btf.KindVolatile, btf.KindRestrict, btf.KindTypeTag:
+			id = t.Ref
+		default:
+			return t
+		}
+	}
+	return nil
 }

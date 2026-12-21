@@ -16,14 +16,16 @@ type Hash struct {
 	valueSize uint32
 	max       uint32
 	m         map[string][]byte
+	lock      spinLock
 }
 
-// NewHash returns a hash map. It panics if keySize or valueSize is zero.
-func NewHash(keySize, valueSize, maxEntries uint32) *Hash {
+// NewHash returns a hash map. It panics if keySize or valueSize is zero, or
+// if [WithSpinLock] names an offset that is unaligned or outside the value.
+func NewHash(keySize, valueSize, maxEntries uint32, opts ...Option) *Hash {
 	if keySize == 0 || valueSize == 0 {
 		panic("maps: hash key and value sizes must be non-zero")
 	}
-	return &Hash{keySize: keySize, valueSize: valueSize, max: maxEntries, m: make(map[string][]byte)}
+	return &Hash{keySize: keySize, valueSize: valueSize, max: maxEntries, m: make(map[string][]byte), lock: newSpinLock(valueSize, opts)}
 }
 
 // Type returns [TypeHash].
@@ -45,6 +47,10 @@ func (h *Hash) Len() int {
 	return len(h.m)
 }
 
+// SpinLock returns the offset of the struct bpf_spin_lock in a value, and
+// false if the values have none.
+func (h *Hash) SpinLock() (uint32, bool) { return h.lock.off, h.lock.ok }
+
 // Lookup returns the value stored under key, or nil. The slice aliases the
 // storage of the entry.
 func (h *Hash) Lookup(key []byte) []byte {
@@ -59,9 +65,13 @@ func (h *Hash) Lookup(key []byte) []byte {
 
 // Update stores value under key. A new key in a full map fails with
 // [ErrFull], UpdateNoExist on a present key with [ErrKeyExist] and
-// UpdateExist on an absent key with [ErrKeyNotExist].
+// UpdateExist on an absent key with [ErrKeyNotExist]. The bytes of a spin
+// lock in the value are not copied: the stored word stays as it is, and is
+// zero in a new entry. [FlagLock] is accepted, and combines with the other
+// flags, only where the values have a spin lock.
 func (h *Hash) Update(key, value []byte, flags uint64) error {
-	if err := checkFlags(flags); err != nil {
+	flags, err := h.lock.updateFlags(flags)
+	if err != nil {
 		return err
 	}
 	if uint32(len(key)) != h.keySize {
@@ -76,7 +86,7 @@ func (h *Hash) Update(key, value []byte, flags uint64) error {
 		if flags == UpdateNoExist {
 			return ErrKeyExist
 		}
-		copy(old, value)
+		h.lock.copyValue(old, value)
 		return nil
 	}
 	if flags == UpdateExist {
@@ -85,7 +95,7 @@ func (h *Hash) Update(key, value []byte, flags uint64) error {
 	if uint32(len(h.m)) >= h.max {
 		return ErrFull
 	}
-	h.m[string(key)] = bytes.Clone(value)
+	h.m[string(key)] = h.lock.fresh(value)
 	return nil
 }
 

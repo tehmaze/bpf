@@ -214,7 +214,7 @@ func TestOracleSpinLock(t *testing.T) {
 		out := lsNewOut(t)
 		insns := lsCounterProg(lsFromArray, true)
 		p := lsLoadProg(t, ProgSchedCLS, insns, km.fd, out.fd)
-		ours, ourOut := maps.NewArray(8, 1), maps.NewArray(4, 1)
+		ours, ourOut := maps.NewArray(8, 1, maps.WithSpinLock(0)), maps.NewArray(4, 1)
 		for i := 1; i <= 3; i++ {
 			lsRunKernel(t, p, 1)
 			lsRunOurs(t, insns, 1, ours, ourOut)
@@ -227,22 +227,9 @@ func TestOracleSpinLock(t *testing.T) {
 		if ke != 0 {
 			t.Fatalf("lookup: %v", ke)
 		}
-		if ov := ours.Lookup(key); !bytes.Equal(kv, ov) {
-			t.Errorf("value after the runs: kernel %v, ours %v", kv, ov)
+		if ov, err := maps.LookupElem(ours, key, 0); err != nil || !bytes.Equal(kv, ov) {
+			t.Errorf("value after the runs: kernel %v, ours %v, %v", kv, ov, err)
 		}
-
-		// What user space sees of the lock word. The kernel never shows or
-		// stores it; package maps treats the word as data and has no
-		// BPF_F_LOCK. These are gaps, logged and not failed.
-		word := []byte{1, 0, 0, 0, 9, 0, 0, 0}
-		kUpdate := km.update(key, word, maps.UpdateAny)
-		oUpdate := maps.Errno(ours.Update(key, word, maps.UpdateAny))
-		kLook, _ := km.lookup(key, 8)
-		t.Logf("gap check: update with a lock word of 1: kernel errno %d, value after %v; ours errno %d, value after %v",
-			int(kUpdate), kLook, oUpdate, ours.Lookup(key))
-		kLock := km.update(key, word, 4) // BPF_F_LOCK
-		oLock := maps.Errno(ours.Update(key, word, 4))
-		t.Logf("gap check: update with BPF_F_LOCK: kernel errno %d, ours %d", int(kLock), oLock)
 	})
 	t.Run("cgroup storage", func(t *testing.T) {
 		needCgroupStorage(t, maps.TypeCgroupStorage)
@@ -257,7 +244,7 @@ func TestOracleSpinLock(t *testing.T) {
 		for _, repeat := range []int{1, 3} {
 			lsRunKernel(t, p, repeat)
 			ourOut := maps.NewArray(4, 1)
-			lsRunOurs(t, insns, repeat, maps.NewCgroupStorage(16, 8), ourOut)
+			lsRunOurs(t, insns, repeat, maps.NewCgroupStorage(16, 8, maps.WithCgroupSpinLock(0)), ourOut)
 			if k, o := lsOutValue(t, out), lsOurOut(ourOut); k != o || k != uint32(repeat) {
 				t.Errorf("repeat %d: kernel counter %d, ours %d", repeat, k, o)
 			}

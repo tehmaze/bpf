@@ -16,19 +16,21 @@ type Array struct {
 	valueSize uint32
 	max       uint32
 	buf       []byte
+	lock      spinLock
 }
 
 // NewArray returns an array map with maxEntries values of valueSize bytes.
 // It panics if the total size does not fit in memory-sane limits (more than
-// 1<<31 bytes) or valueSize is zero.
-func NewArray(valueSize, maxEntries uint32) *Array {
+// 1<<31 bytes) or valueSize is zero, or if [WithSpinLock] names an offset
+// that is unaligned or outside the value.
+func NewArray(valueSize, maxEntries uint32, opts ...Option) *Array {
 	if valueSize == 0 {
 		panic("maps: array value size must be non-zero")
 	}
 	if uint64(valueSize)*uint64(maxEntries) > 1<<31 {
 		panic("maps: array too large")
 	}
-	return &Array{valueSize: valueSize, max: maxEntries, buf: make([]byte, int(valueSize)*int(maxEntries))}
+	return &Array{valueSize: valueSize, max: maxEntries, buf: make([]byte, int(valueSize)*int(maxEntries)), lock: newSpinLock(valueSize, opts)}
 }
 
 // Type returns [TypeArray].
@@ -66,11 +68,18 @@ func (a *Array) Lookup(key []byte) []byte {
 	return a.elem(i)
 }
 
+// SpinLock returns the offset of the struct bpf_spin_lock in a value, and
+// false if the values have none.
+func (a *Array) SpinLock() (uint32, bool) { return a.lock.off, a.lock.ok }
+
 // Update overwrites the value at an index. Index at or above the capacity
 // fails with [ErrFull] (the kernel's E2BIG), UpdateNoExist with
-// [ErrKeyExist].
+// [ErrKeyExist]. The bytes of a spin lock in the value are not copied: the
+// stored word stays as it is. [FlagLock] is accepted, and combines with the
+// other flags, only where the values have a spin lock.
 func (a *Array) Update(key, value []byte, flags uint64) error {
-	if err := checkFlags(flags); err != nil {
+	flags, err := a.lock.updateFlags(flags)
+	if err != nil {
 		return err
 	}
 	if len(key) != 4 {
@@ -87,7 +96,7 @@ func (a *Array) Update(key, value []byte, flags uint64) error {
 		return ErrKeyExist
 	}
 	a.mu.Lock()
-	copy(a.elem(i), value)
+	a.lock.copyValue(a.elem(i), value)
 	a.mu.Unlock()
 	return nil
 }

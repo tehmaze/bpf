@@ -6,6 +6,7 @@ import (
 	"math"
 	"slices"
 	"sort"
+	"strings"
 
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/btf"
@@ -82,7 +83,8 @@ func (l *loader) prepare() ([]*prep, error) {
 				p.slots += ins.Slots()
 			}
 			if s.Name != ".text" {
-				if si, ok := parseSection(s.Name); ok {
+				pr.NoAutoload = strings.HasPrefix(s.Name, "?")
+				if si, ok := parseSection(strings.TrimPrefix(s.Name, "?")); ok {
 					pr.Type, pr.AttachType, pr.AttachTo, pr.Sleepable = si.typ, si.attach, si.attachTo, si.sleepable
 				} else {
 					p.unknown = true

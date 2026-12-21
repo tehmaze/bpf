@@ -29,10 +29,9 @@ import (
 // Every case compares the return code and all 64 bytes of struct
 // bpf_fib_lookup after the call.
 //
-// The kernel facts that the interpreter models (see helpers_fib.go) are the
-// ones of the uapi header and of what a run showed; the gates of the flags
-// (fibSkipNeighSince and the others) and the details of the bytes written on
-// the error paths were not seen yet, and these tests decide them.
+// The kernel facts that the interpreter models are in helpers_fib.go; the
+// gates of the flags and of mtu_result are what these tests saw on the
+// pinned stable kernels, which carry backports.
 
 // Layout of the netlink messages, from <linux/rtnetlink.h>, <linux/if_link.h>
 // and <linux/neighbour.h>.
@@ -254,6 +253,9 @@ func nlAddRoute(t *testing.T, r nlRoute) {
 	if err := nlRequest(unix.RTM_NEWROUTE, unix.NLM_F_CREATE|unix.NLM_F_EXCL, b); err != nil {
 		t.Fatalf("route %+v: %v", r, err)
 	}
+	// A route without a device (blackhole, unreachable, prohibit) and one
+	// in another table outlive the links, and the next test would find them.
+	t.Cleanup(func() { _ = nlRequest(unix.RTM_DELROUTE, 0, b) })
 }
 
 func nlAddNeigh(t *testing.T, l fibLink, a netip.Addr, mac [6]byte) {

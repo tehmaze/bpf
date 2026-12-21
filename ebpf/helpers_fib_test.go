@@ -154,12 +154,7 @@ func TestFibLookup(t *testing.T) {
 		{name: "address of a device", in: fibParams(2, "", "10.2.0.1"), plen: plen, want: FibRetNotFwded},
 		{name: "no route", in: fibParams(2, "", "172.16.0.1"), plen: plen, want: FibRetNotFwded},
 		{name: "forwarding off", in: fibParams(4, "", "10.2.0.5"), plen: plen, want: FibRetFwdDisabled},
-		{name: "forwarding off, output lookup", in: fibParams(4, "", "10.2.0.5"), plen: plen, flags: out, want: FibRetSuccess, check: func(p *[64]byte) {
-			binary.NativeEndian.PutUint32(p[fibOffIfindex:], 3)
-			binary.NativeEndian.PutUint32(p[fibOffMetric:], 5)
-			smac(p, [6]byte{2, 0, 0, 0, 0, 3})
-			dmac(p, [6]byte{0xaa, 0, 0, 0, 0, 5})
-		}},
+		{name: "forwarding off, output lookup", in: fibParams(4, "", "10.2.0.5"), plen: plen, flags: out, want: FibRetFwdDisabled},
 		{name: "unknown input device", in: fibParams(77, "", "10.2.0.5"), plen: plen, want: -19},
 		{name: "family", in: fibParams(2, "", "10.2.0.5"), edits: []edit{func(p *[64]byte) { p[0] = 17 }}, plen: plen, want: -97},
 		{name: "family 0", in: fibParams(2, "", "10.2.0.5"), edits: []edit{func(p *[64]byte) { p[0] = 0 }}, plen: plen, want: -97},
@@ -182,7 +177,6 @@ func TestFibLookup(t *testing.T) {
 		{name: "skip neighbour", in: fibParams(2, "", "10.8.0.9"), plen: plen, flags: skip, want: FibRetSuccess, check: func(p *[64]byte) {
 			binary.NativeEndian.PutUint32(p[fibOffIfindex:], 2)
 			gw(p, "10.1.0.200")
-			smac(p, [6]byte{2, 0, 0, 0, 0, 2})
 		}},
 		{name: "source from the route", in: fibParams(2, "", "10.9.1.7"), plen: plen, flags: isrc, want: FibRetSuccess, check: func(p *[64]byte) {
 			binary.NativeEndian.PutUint32(p[fibOffIfindex:], 3)
@@ -308,12 +302,12 @@ func TestFibLookupKernelGates(t *testing.T) {
 		want   int64
 	}{
 		{"plain flags, 4.19", bpf.KernelVersion{Major: 4, Minor: 19}, FibLookupDirect | FibLookupOutput, FibRetSuccess},
-		{"skip_neigh, 6.1", bpf.KernelVersion{Major: 6, Minor: 1}, FibLookupSkipNeigh, -22},
-		{"skip_neigh, 6.6", bpf.KernelVersion{Major: 6, Minor: 6}, FibLookupSkipNeigh, FibRetSuccess},
-		{"tbid, 6.1", bpf.KernelVersion{Major: 6, Minor: 1}, FibLookupDirect | FibLookupTBID, -22},
-		{"tbid, 6.6", bpf.KernelVersion{Major: 6, Minor: 6}, FibLookupDirect | FibLookupTBID, FibRetSuccess},
-		{"src, 6.6", bpf.KernelVersion{Major: 6, Minor: 6}, FibLookupSrc, -22},
-		{"src, 6.12", bpf.KernelVersion{Major: 6, Minor: 12}, FibLookupSrc, FibRetSuccess},
+		{"skip_neigh, 5.10", bpf.KernelVersion{Major: 5, Minor: 10}, FibLookupSkipNeigh, -22},
+		{"skip_neigh, 5.15", bpf.KernelVersion{Major: 5, Minor: 15}, FibLookupSkipNeigh, FibRetSuccess},
+		{"tbid, 5.10", bpf.KernelVersion{Major: 5, Minor: 10}, FibLookupDirect | FibLookupTBID, -22},
+		{"tbid, 5.15", bpf.KernelVersion{Major: 5, Minor: 15}, FibLookupDirect | FibLookupTBID, FibRetSuccess},
+		{"src, 5.10", bpf.KernelVersion{Major: 5, Minor: 10}, FibLookupSrc, -22},
+		{"src, 5.15", bpf.KernelVersion{Major: 5, Minor: 15}, FibLookupSrc, FibRetSuccess},
 		{"mark, 6.6", bpf.KernelVersion{Major: 6, Minor: 6}, FibLookupMark, -22},
 		{"mark, 6.12", bpf.KernelVersion{Major: 6, Minor: 12}, FibLookupMark, FibRetSuccess},
 		{"everything, newest", bpf.KernelVersion{}, FibLookupSkipNeigh | FibLookupTBID | FibLookupSrc | FibLookupMark, FibRetSuccess},
@@ -326,6 +320,43 @@ func TestFibLookupKernelGates(t *testing.T) {
 				t.Errorf("result %d, want %d", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestFibLookupMTUResultGate(t *testing.T) {
+	in := fibParams(2, "", "10.2.0.5")
+	binary.NativeEndian.PutUint16(in[fibOffTotLen:], 1401)
+	for _, tc := range []struct {
+		kernel bpf.KernelVersion
+		want   uint16
+	}{
+		{bpf.KernelVersion{Major: 5, Minor: 10}, 1401},
+		{bpf.KernelVersion{Major: 5, Minor: 15}, 1400},
+		{bpf.KernelVersion{}, 1400},
+	} {
+		s := tcSKB(ipFrame())
+		s.Kernel = tc.kernel
+		got, p := fibRun(t, s, fibEnv(), tc.kernel, in, 64, 0)
+		if got != FibRetFragNeeded {
+			t.Fatalf("%v: result %d", tc.kernel, got)
+		}
+		if v := binary.NativeEndian.Uint16(p[fibOffTotLen:]); v != tc.want {
+			t.Errorf("%v: mtu_result %d, want %d", tc.kernel, v, tc.want)
+		}
+	}
+}
+
+func TestFibLookupOutputNeedsForwarding(t *testing.T) {
+	// Device 2 forwards: an output lookup works. Device 4 does not: the
+	// lookup fails and the struct stays as it was.
+	got, _ := fibRun(t, tcSKB(ipFrame()), fibEnv(), bpf.KernelVersion{}, fibParams(2, "", "10.2.0.5"), 64, FibLookupOutput)
+	if got != FibRetSuccess {
+		t.Errorf("forwarding on: %d", got)
+	}
+	in := fibParams(4, "", "10.2.0.5")
+	got, p := fibRun(t, tcSKB(ipFrame()), fibEnv(), bpf.KernelVersion{}, in, 64, FibLookupOutput)
+	if got != FibRetFwdDisabled || p != in {
+		t.Errorf("forwarding off: %d, struct changed: %v", got, p != in)
 	}
 }
 
@@ -372,7 +403,8 @@ func TestFibLookupFragNeededTC(t *testing.T) {
 }
 
 func TestFibLookupWithoutRoutes(t *testing.T) {
-	got, _ := fibRun(t, tcSKB(ipFrame()), &ctx.Env{}, bpf.KernelVersion{}, fibParams(1, "", "10.0.0.2"), 64, FibLookupOutput)
+	forwarding := &ctx.Env{Devices: []ctx.Device{{Ifindex: 1, MTU: 1500, Forwarding: true}}}
+	got, _ := fibRun(t, tcSKB(ipFrame()), forwarding, bpf.KernelVersion{}, fibParams(1, "", "10.0.0.2"), 64, 0)
 	if got != FibRetNotFwded {
 		t.Errorf("result %d, want NOT_FWDED", got)
 	}

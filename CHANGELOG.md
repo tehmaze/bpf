@@ -167,8 +167,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   `bpf_dynptr_clone`, `bpf_dynptr_copy` and others) per release, stores over
   dynptr stack slots, and the end of a dynptr's slices.
 - `ebpf/verifier`: judges syscall programs: context access, the context
-  passed to helpers and kfuncs, and the `bpf_sys_bpf`, `bpf_sys_close` and
-  `bpf_btf_find_by_name_kind` helpers. `Result.CtxSize` gives the smallest
+  passed to helpers and kfuncs, and the `bpf_sys_bpf`, `bpf_sys_close`,
+  `bpf_btf_find_by_name_kind` and `bpf_kallsyms_lookup_name` helpers. `Result.CtxSize` gives the smallest
   context buffer such a program may run with.
 - `ebpf/verifier`: judges the kfuncs that take and release task, cgroup and
   cpumask references, and programs that use maps with kptrs as long as they

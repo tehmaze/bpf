@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes assets/readme/hero.svg. Instruction text is cbpf's own Disassemble()
+"""Writes docs/readme/hero.svg. Instruction text is cbpf's own Disassemble()
 output for the README's TCP port 80 filter; the trace is the path
 the quick-start packet takes (IPv4, TCP, destination port 80)."""
 import os

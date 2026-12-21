@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./assets/readme/hero.svg" width="100%" alt="bpf: classic BPF, eBPF and seccomp, decoded, verified and run in user space. A cBPF filter for TCP port 80, disassembled by the library, with the path of one IPv4 TCP packet traced to ret #262144 (accept).">
+  <img src="./docs/readme/hero.svg" width="100%" alt="bpf: classic BPF, eBPF and seccomp, decoded, verified and run in user space. A cBPF filter for TCP port 80, disassembled by the library, with the path of one IPv4 TCP packet traced to ret #262144 (accept).">
 </p>
 
 `bpf` runs classic BPF, eBPF and seccomp programs in pure Go. Use it to test

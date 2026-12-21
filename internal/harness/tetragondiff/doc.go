@@ -1,5 +1,6 @@
 // Package tetragondiff compares the pure-Go machine that runs Tetragon's
-// generic kprobe programs with a real kernel running the same programs.
+// generic kprobe, LSM and uprobe programs with a real kernel running the same
+// programs.
 //
 // The Tetragon objects are GPL-licensed and are not part of this repository.
 // A test loads the same release object twice. [github.com/tehmaze/bpf/internal/harness/tetragonvm/bpfpolicy.Machine]
@@ -18,10 +19,13 @@
 // VM harness, after the execve map of the kernel got the entry that the machine
 // built for the child. The programs are attached as kprobes (and kretprobes)
 // through the kprobe PMU, and they send their events to the ring buffer of the
-// object, as they do in the machine. [Compare] reports every difference in
-// what the programs did: whether they posted, the action of the event, the
-// bytes of its arguments, whether the process was killed, and the value a
-// system call returned when an action overrides it. The header of an event is
+// object, as they do in the machine. LSM programs attach to their bpf_lsm_
+// hook and need a kernel booted with bpf in its lsm= list; uprobe programs
+// attach through the uprobe PMU to a function of the test binary.
+// [Compare] reports every difference in what the programs did: whether they
+// posted, the action of the event, the bytes of its arguments, whether the
+// process was killed, and the value a system call returned when an action
+// overrides it. The header of an event is
 // compared only to explain a difference, with the fields that differ by nature
 // masked out (see [HeaderMask]).
 //
@@ -43,15 +47,17 @@
 // interpreter's kfunc gate, and Linux 5.15 refuses the v511 object, so the
 // test skips there.
 //
-// Linux 6.19 refuses generic_kprobe_process_event of the v61 object. With the
+// Linux 6.19 refuses generic_kprobe_process_event of the v61 object, and the
+// event programs of the LSM and uprobe objects the same way. With the
 // same object and loader the verifier processes the program in 24,780
 // instructions (1,614 states, peak 741) on 6.18.67 and in 20,122 (1,361
 // states, peak 1,051) on 7.0.13. On 6.19.12 it reaches its limit of 1,000,000
 // instructions (39,543 states, peak 75,092, at most 42 per instruction). The
 // cause is a difference in state pruning in that release. No upstream report
 // or fix that names it was found, and the 6.19.y series is end of life; its
-// last release, 6.19.14, was not measured. The test skips this one refusal on
-// 6.19, and fails on any other refusal or on this one elsewhere.
+// last release, 6.19.14, was not measured. The test skips a refusal at the
+// verifier's limit on 6.19 and fails on any other refusal, or on this one on
+// another release.
 //
 // The guest kernels are built without CONFIG_BPF_KPROBE_OVERRIDE, so the
 // kernel refuses the override program. The test notes the refusal and

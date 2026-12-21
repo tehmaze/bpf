@@ -1,4 +1,4 @@
-# want: error TP1005 spec.kprobes[0].data
+# want: warning TP1005 spec.kprobes[0].data
 apiVersion: cilium.io/v1alpha1
 kind: TracingPolicy
 metadata:

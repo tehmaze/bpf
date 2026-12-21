@@ -220,6 +220,11 @@ func TestExplainExamples(t *testing.T) {
 	e4, _ := NewEvaluator(p)
 	cases["monitor_unsupported"], _ = e4.Evaluate(kev("fn", vStr("/etc/passwd")))
 
+	p.Spec.KProbes[0].Selectors[0] = &Selector{MatchPIDs: []PIDFilter{{Operator: OpIn, Values: []uint32{1}}}}
+
+	e5, _ := NewEvaluator(p)
+	cases["monitor"], _ = e5.Evaluate(kev("fn", vStr("/etc/passwd")))
+
 	for name, v := range cases {
 		t.Run(name, func(t *testing.T) {
 			var sb strings.Builder

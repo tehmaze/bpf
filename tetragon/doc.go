@@ -17,7 +17,9 @@
 // An [Evaluator] gives the [Verdict] Tetragon would reach for an event:
 // selectors are tried in order and the first one whose filters all match
 // decides; its actions run. The verdict records the result of every filter,
-// so it can explain why a selector did or did not match. A [Coverage] collects
+// so it can explain why a selector did or did not match. A verdict that depends
+// on a part of the policy that is not evaluated is unknown, and says why in
+// Verdict.Unknown. A [Coverage] collects
 // verdicts over an event set and lists the selectors, values, binaries, process
 // filter values and actions that never fired.
 //

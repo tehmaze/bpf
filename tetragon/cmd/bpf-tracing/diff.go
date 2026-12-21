@@ -129,6 +129,10 @@ func printDiff(w io.Writer, r *tetragon.DiffReport, verbose bool) int {
 		say(w, "  A: %s\n  B: %s\n", c.A, c.B)
 	}
 
+	if r.Undecided > 0 {
+		say(w, "UNKNOWN: %d of %d generated events could not be compared\n", r.Undecided, r.Generated)
+	}
+
 	say(w, "%d differences found over %d generated events\n", len(r.Counterexamples), r.Generated)
 
 	return exitError

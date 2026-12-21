@@ -62,6 +62,10 @@ type hookPlan struct {
 
 	// notes are added to every verdict of the hook.
 	notes []string
+
+	// gates are the reasons why Tetragon may not run the hook, which make
+	// every verdict unknown in which it would act.
+	gates []string
 }
 
 // sharedBinaries is the matchBinaries that a selector index of every kprobe
@@ -138,7 +142,17 @@ func compileHook(p *Policy, h *Hook, shared map[int]sharedBinaries, socks *share
 	}
 
 	if len(h.Unsupported) > 0 {
-		hp.notes = append(hp.notes, fmt.Sprintf("the hook has %s, which is not evaluated, so the verdict can differ from Tetragon's", strings.Join(h.Unsupported, ", ")))
+		hp.notes = append(hp.notes, fmt.Sprintf("the hook has %s, which is not evaluated", strings.Join(h.Unsupported, ", ")))
+	}
+
+	if slices.Contains(h.Unsupported, "binaryDigests") {
+		hp.gates = append(hp.gates, "the uprobe is attached only when the digest of its binary is in binaryDigests, which is not checked")
+	}
+
+	for _, name := range []string{"hostSelector", "nodeSelector"} {
+		if slices.Contains(p.Spec.Unsupported, name) {
+			hp.gates = append(hp.gates, fmt.Sprintf("spec.%s decides whether the policy applies, which is not evaluated", name))
+		}
 	}
 
 	for i, s := range h.Selectors {

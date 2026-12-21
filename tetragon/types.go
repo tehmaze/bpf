@@ -244,8 +244,8 @@ type Selector struct {
 	MatchReturnActions []Action
 
 	// Unsupported names the filters present but not evaluated, such as
-	// "matchCEL" or "matchUserCallers"; a selector with any of them cannot
-	// be evaluated.
+	// "matchCEL" or "matchUserCallers". When the other filters of the selector
+	// match, the verdict is unknown.
 	Unsupported []string
 
 	// Pos is where the selector starts.

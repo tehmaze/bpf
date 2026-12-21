@@ -1,0 +1,8 @@
+UNKNOWN testdata/unknown-events.yaml:4: cat reads hostname (security_file_open): selector 0 uses matchCEL, which cannot be evaluated offline
+    policy unknown, kprobe security_file_open (spec.kprobes[0], testdata/unknown.yaml:8:5)
+      selector 0: unknown
+        matchCEL: not supported, cannot be evaluated
+      result: unknown: selector 0 uses matchCEL, which cannot be evaluated offline
+1 events, 0 passed, 0 failed, 1 unknown, 0 skipped
+--- stderr ---
+testdata/unknown.yaml:15:9: warning TP1005: spec.kprobes[0].selectors[0].matchCEL: matchCEL is not supported yet

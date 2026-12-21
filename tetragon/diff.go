@@ -192,8 +192,9 @@ type Counterexample struct {
 
 // DiffReport is the result of Diff.
 type DiffReport struct {
-	// Same reports that the policies agreed on every generated event. It
-	// is not a proof that they are equivalent: see Diff.
+	// Same reports that the policies agreed on every generated event, so it is
+	// false when any is Undecided. It is not a proof that they are equivalent:
+	// see Diff.
 	Same bool
 
 	// Generated is the number of events evaluated with both policies.
@@ -201,6 +202,11 @@ type DiffReport struct {
 
 	// Identities names the hooks the events were generated for.
 	Identities []string
+
+	// Undecided is the number of events that were not compared, because the
+	// verdict of one of the policies is not known; see Verdict.Unknown. Notes
+	// has the reasons.
+	Undecided int
 
 	// Counterexamples are the events on which the policies differ, one per
 	// hook and kind of difference.
@@ -269,7 +275,7 @@ func Diff(a, b *Policy, opts DiffOptions) (*DiffReport, error) {
 		}
 	}
 
-	r.Same = len(r.Counterexamples) == 0
+	r.Same = len(r.Counterexamples) == 0 && r.Undecided == 0
 
 	return r, nil
 }
@@ -313,6 +319,18 @@ func diffIdentity(r *DiffReport, id *identity, ea, eb *Evaluator, limit int) err
 		vb, err := eb.Evaluate(ev)
 		if err != nil {
 			return false, fmt.Errorf("second policy: %w", err)
+		}
+
+		if len(va.Unknown)+len(vb.Unknown) > 0 {
+			r.Undecided++
+
+			for _, why := range append(slices.Clone(va.Unknown), vb.Unknown...) {
+				if n := fmt.Sprintf("%s: not compared on every event: %s", id.desc, why); !slices.Contains(r.Notes, n) {
+					r.Notes = append(r.Notes, n)
+				}
+			}
+
+			return true, nil
 		}
 
 		oa, ob := outcomeOf(va), outcomeOf(vb)

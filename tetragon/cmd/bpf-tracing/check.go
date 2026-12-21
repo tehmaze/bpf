@@ -51,9 +51,15 @@ func runTest(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		}
 	}
 
-	say(stdout, "%d events, %d passed, %d failed, %d skipped\n", len(evs.events), t.passed, t.failed, t.skipped)
+	say(stdout, "%d events, %d passed, %d failed, ", len(evs.events), t.passed, t.failed)
 
-	if t.failed > 0 {
+	if t.unknown > 0 {
+		say(stdout, "%d unknown, ", t.unknown)
+	}
+
+	say(stdout, "%d skipped\n", t.skipped)
+
+	if t.failed+t.unknown > 0 {
 		return exitError
 	}
 
@@ -110,7 +116,7 @@ type tester struct {
 	explain  bool
 	out      io.Writer
 
-	passed, failed, skipped int
+	passed, failed, unknown, skipped int
 }
 
 // check evaluates one event and compares it with what it expects.
@@ -157,11 +163,20 @@ func (t *tester) check(l loaded) error {
 		return nil
 	}
 
-	var first []string
+	var (
+		first []string
+		why   []string
+	)
 
 	best := verdicts[0]
 
 	for i, v := range verdicts {
+		if len(v.Unknown) > 0 {
+			why, best = append(why, v.Unknown...), v
+
+			continue
+		}
+
 		d := differences(l, v)
 		if len(d) == 0 {
 			t.passed++
@@ -173,14 +188,21 @@ func (t *tester) check(l loaded) error {
 			return nil
 		}
 
-		if i == 0 || (v.Posted && !best.Posted) {
+		if len(why) == 0 && (i == 0 || (v.Posted && !best.Posted)) {
 			first, best = d, v
 		}
 	}
 
-	t.failed++
+	if len(why) > 0 {
+		// A hook whose verdict is not known may be the one that agrees.
+		t.unknown++
 
-	say(t.out, "FAIL %s: %s\n", l.label(), strings.Join(first, "; "))
+		say(t.out, "UNKNOWN %s: %s\n", l.label(), strings.Join(why, "; "))
+	} else {
+		t.failed++
+
+		say(t.out, "FAIL %s: %s\n", l.label(), strings.Join(first, "; "))
+	}
 
 	if t.explain {
 		for _, line := range explainLines(best) {

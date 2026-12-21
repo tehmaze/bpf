@@ -1,0 +1,6 @@
+note: kprobe security_file_open: not compared on every event: selector 0 uses matchCEL, which cannot be evaluated offline
+UNKNOWN: 1 of 1 generated events could not be compared
+0 differences found over 1 generated events
+--- stderr ---
+testdata/unknown.yaml:15:9: warning TP1005: spec.kprobes[0].selectors[0].matchCEL: matchCEL is not supported yet
+testdata/unknown.yaml:15:9: warning TP1005: spec.kprobes[0].selectors[0].matchCEL: matchCEL is not supported yet

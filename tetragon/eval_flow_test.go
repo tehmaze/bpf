@@ -579,8 +579,8 @@ func TestChangesFiltersAreNotEvaluable(t *testing.T) {
 	}
 }
 
-// Selectors with filters that cannot be evaluated offline never match, and
-// the next selector gets its turn.
+// A selector with a filter that cannot be evaluated offline leaves the verdict
+// unknown, and the next selector does not get its turn.
 func TestUnsupportedSelector(t *testing.T) {
 	p := policyOf("p", kprobe("fn", []Arg{arg(0, "int")},
 		&Selector{Unsupported: []string{"matchCEL"}, MatchActions: []Action{act(ActionSigkill)}},
@@ -588,17 +588,38 @@ func TestUnsupportedSelector(t *testing.T) {
 	))
 
 	v := evaluate(t, p, kev("fn", vInt(1)))
-	if v.Selector != 1 || v.Killed {
-		t.Errorf("selector %d killed %v", v.Selector, v.Killed)
+	if len(v.Unknown) != 1 || !strings.Contains(v.Unknown[0], "matchCEL") || v.Selector != -1 || v.Posted || v.Killed || len(v.Actions) > 0 {
+		t.Errorf("unknown %q selector %d posted %v killed %v", v.Unknown, v.Selector, v.Posted, v.Killed)
 	}
 
 	f := v.Selectors[0].Filters
 	if v.Selectors[0].Matched || len(f) != 1 || f[0].Field != "matchCEL" || f[0].Observed != "not supported" || f[0].Matched {
 		t.Errorf("trace: %+v", v.Selectors[0])
 	}
+}
 
-	if !hasNote(v, "matchCEL") {
-		t.Errorf("notes: %v", v.Notes)
+// A filter that fails settles a selector whatever its unsupported filters say,
+// but for macros, which can add values to it.
+func TestUnsupportedSelectorSettled(t *testing.T) {
+	for _, tc := range []struct {
+		unsupported string
+		arg         int64
+		selector    int
+		unknown     bool
+	}{
+		{"matchData", 1, -1, true},
+		{"matchData", 2, 1, false},
+		{"macros", 2, -1, true},
+	} {
+		first := argSel([]Action{act(ActionSigkill)}, af(0, OpEqual, "1"))
+		first.Unsupported = []string{tc.unsupported}
+
+		p := policyOf("p", kprobe("fn", []Arg{arg(0, "int")}, first, argSel(nil, af(0, OpGreaterThan, "0"))))
+
+		v := evaluate(t, p, kev("fn", vInt(tc.arg)))
+		if v.Selector != tc.selector || (len(v.Unknown) > 0) != tc.unknown || v.Posted == tc.unknown || v.Killed {
+			t.Errorf("%s, arg %d: selector %d unknown %q posted %v killed %v", tc.unsupported, tc.arg, v.Selector, v.Unknown, v.Posted, v.Killed)
+		}
 	}
 }
 

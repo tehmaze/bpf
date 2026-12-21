@@ -47,6 +47,10 @@ func (v *Verdict) explain(sb *strings.Builder) {
 		}
 
 		result := "no match"
+		if len(v.Unknown) > 0 && i == len(v.Selectors)-1 && tr.Selector != nil && len(tr.Selector.Unsupported) > 0 {
+			result = "unknown"
+		}
+
 		if tr.Matched {
 			result = "match"
 			if i == v.Selector {
@@ -64,7 +68,7 @@ func (v *Verdict) explain(sb *strings.Builder) {
 	switch {
 	case v.Hook != nil && len(v.Hook.Selectors) == 0:
 		sb.WriteString("  no selectors: every call is posted\n")
-	case v.Selector < 0:
+	case v.Selector < 0 && len(v.Unknown) == 0:
 		sb.WriteString("  no selector matches\n")
 	}
 
@@ -190,6 +194,10 @@ func actionList(as []Action, implicit bool) string {
 
 // result summarises what happens to the event.
 func (v *Verdict) result() string {
+	if len(v.Unknown) > 0 {
+		return "unknown: " + strings.Join(v.Unknown, "; ")
+	}
+
 	parts := []string{"not posted"}
 	if v.Posted {
 		parts[0] = "posted"

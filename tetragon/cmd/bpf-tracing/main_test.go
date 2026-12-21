@@ -48,6 +48,8 @@ func TestGolden(t *testing.T) {
 		{"test-export-two-policies", []string{"test", "-v", "-policy", "testdata/deny-shadow.yaml", "-policy", "testdata/deny-openat.yaml", lib + "/export/enforcement.jsonl"}, exitOK},
 		{"test-export-one-policy", []string{"test", "-v", "-policy", "testdata/deny-shadow.yaml", lib + "/export/enforcement.jsonl"}, exitOK},
 		{"test-export-all-policies", []string{"test", "-v", "-all-policies", "-policy", "testdata/deny-openat.yaml", lib + "/export/enforcement.jsonl"}, exitOK},
+		{"test-unknown", []string{"test", "-explain", "-allow-unsupported", "-policy", "testdata/unknown.yaml", "testdata/unknown-events.yaml"}, exitError},
+		{"diff-unknown", []string{"diff", "-allow-unsupported", "testdata/unknown.yaml", "testdata/unknown.yaml"}, exitError},
 		{"explain-smoke", []string{"explain", "-policy", smoke + "/policy.yaml", "-event", "2", smoke + "/recorded/export.json"}, exitOK},
 		{"explain-name", []string{"explain", "-policy", "testdata/deny-shadow.yaml", "-name", "less reads shadow", "testdata/pass.yaml"}, exitOK},
 		{"explain-no-hook", []string{"explain", "-policy", "testdata/deny-openat.yaml", "-event", "1", "testdata/pass.yaml"}, exitOK},

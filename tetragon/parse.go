@@ -23,7 +23,8 @@ type ParseOptions struct {
 	// AllowUnsupported turns the CodeUnsupported errors (USDT,
 	// fentries, filters not evaluated yet) into warnings. The unsupported
 	// parts are dropped from the result, and selectors with an unsupported
-	// filter keep it listed in Selector.Unsupported.
+	// filter keep it listed in Selector.Unsupported, which makes the verdicts
+	// that depend on it unknown.
 	AllowUnsupported bool
 }
 

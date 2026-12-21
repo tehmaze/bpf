@@ -3,6 +3,7 @@ package tetragon
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -85,8 +86,9 @@ func (e *Evaluator) Policy() *Policy { return e.policy }
 
 // Evaluate returns the verdict for ev. An event that no hook of the policy
 // matches gives a Verdict with a nil Hook. When several hooks match, it
-// returns the first one that posts the event, or else the first one, with a
-// note naming the others; EvaluateAll returns them all.
+// returns the first one that posts the event, or else the first one whose
+// verdict is unknown, or else the first one, with a note naming the others;
+// EvaluateAll returns them all.
 //
 // Tetragon decides in this order: the process filters of every selector,
 // then the argument filters; the first selector whose filters all match
@@ -111,11 +113,20 @@ func (e *Evaluator) evaluate(ev *Event, s *Session) (*Verdict, error) {
 
 			break
 		}
+
+		if len(v.Unknown) > 0 && len(pick.Unknown) == 0 {
+			pick = v
+		}
 	}
 
 	for _, v := range vs {
 		if v != pick {
-			pick.Notes = append(pick.Notes, fmt.Sprintf("%s also matches the event and is evaluated on its own (posted: %v)", hookPath(v.Hook), v.Posted))
+			posted := fmt.Sprint(v.Posted)
+			if len(v.Unknown) > 0 {
+				posted = "unknown"
+			}
+
+			pick.Notes = append(pick.Notes, fmt.Sprintf("%s also matches the event and is evaluated on its own (posted: %s)", hookPath(v.Hook), posted))
 		}
 	}
 
@@ -201,6 +212,13 @@ func (e *Evaluator) evaluateHook(ev *Event, hp *hookPlan, base *baseline) *Verdi
 
 	v.Posted = post
 
+	if len(hp.gates) > 0 {
+		// The hook acts on the event, if Tetragon runs it at all.
+		v.unknown(hp.gates...)
+
+		return v
+	}
+
 	if base != nil {
 		v.touched = touchedBy(c)
 	}
@@ -208,8 +226,19 @@ func (e *Evaluator) evaluateHook(ev *Event, hp *hookPlan, base *baseline) *Verdi
 	return v
 }
 
+// unknown makes v a verdict that is not known for the given reasons. The traces
+// of the selectors stay.
+func (v *Verdict) unknown(why ...string) {
+	*v = Verdict{
+		Policy: v.Policy, Event: v.Event, Hook: v.Hook, Monitor: v.Monitor,
+		Selector: -1, Selectors: v.Selectors, Unknown: append(v.Unknown, why...), Notes: v.Notes,
+	}
+}
+
 // decide tries the selectors in order and returns the plan of the first one
-// that matches, or nil.
+// that matches, or nil. It stops, with an unknown verdict, at a selector that
+// matches as far as its filters can be evaluated: whether that one or a later
+// one decides is not known.
 func (e *Evaluator) decide(c *evalCtx) *selPlan {
 	v := c.v
 
@@ -237,13 +266,24 @@ func (e *Evaluator) decide(c *evalCtx) *selPlan {
 				Value:    -1,
 				Pos:      sp.sel.Pos,
 			})
-			v.Notes = append(v.Notes, fmt.Sprintf("selector %d uses %s, which cannot be evaluated offline; it counts as not matching, so the verdict can differ from Tetragon's", i, name))
-
-			all = false
 		}
 
-		tr.Matched = all
+		// A filter that fails settles it, whatever the unsupported ones say,
+		// except that macros can add values to it.
+		open := len(sp.sel.Unsupported) > 0 && (all || slices.Contains(sp.sel.Unsupported, "macros"))
+
+		tr.Matched = all && !open
 		v.Selectors = append(v.Selectors, tr)
+
+		if open {
+			v.unknown(fmt.Sprintf("selector %d uses %s, which cannot be evaluated offline", i, strings.Join(sp.sel.Unsupported, ", ")))
+
+			return nil
+		}
+
+		if len(sp.sel.Unsupported) > 0 {
+			all = false
+		}
 
 		if all {
 			v.Selector = i
@@ -312,6 +352,12 @@ type Verdict struct {
 
 	// Hook is the hook the event belongs to; nil when the policy has none.
 	Hook *Hook
+
+	// Unknown says why the verdict is not known, such as a selector filter that
+	// cannot be evaluated offline. It is empty for a verdict that is. When it
+	// is set, the fields below say nothing about what Tetragon does: Selector
+	// is -1 and the results are unset, though Selectors has the traces.
+	Unknown []string
 
 	// Selector is the index of the deciding selector: the first one whose
 	// filters all match. It is -1 when no selector matched or the hook has

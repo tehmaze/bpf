@@ -121,7 +121,7 @@ func (p *parser) kprobe(n *yaml.Node, path string, index int, sc *specCtx) *Hook
 		case "args":
 			h.Args = p.hookArgs(e.val, fpath, HookKprobe, false)
 		case "data":
-			p.unsupported(p.resolve(e.val), fpath, "data arguments are not supported yet; args are")
+			p.data(h, e, fpath)
 		case "returnArg":
 			returnArgNode, returnPath = e.val, fpath
 		case "returnArgAction":
@@ -267,12 +267,7 @@ func (p *parser) uprobe(n *yaml.Node, path string, index int, sc *specCtx) *Hook
 		case "returnArg":
 			returnArgNode, returnPath = e.val, fpath
 		case "data":
-			items, _ := p.sequence(e.val, fpath)
-			for i, it := range items {
-				p.object(it, at(fpath, i), schemaArg)
-			}
-
-			p.notEvaluated(h, e, fpath, "the data it adds to an event is left out")
+			p.data(h, e, fpath)
 		case "btfPath":
 			p.str(e.val, fpath)
 			p.notEvaluated(h, e, fpath, "an argument with resolve has the value the event gives it")
@@ -334,6 +329,17 @@ func (p *parser) uprobe(n *yaml.Node, path string, index int, sc *specCtx) *Hook
 func (p *parser) notEvaluated(h *Hook, e entry, path, why string) {
 	h.Unsupported = append(h.Unsupported, e.name)
 	p.warnf(CodeUnsupported, p.resolve(e.val), path, "%s is not evaluated: %s", e.name, why)
+}
+
+// data reads the data field of a hook. Only matchData filters on it, and a
+// selector with that is not evaluated.
+func (p *parser) data(h *Hook, e entry, path string) {
+	items, _ := p.sequence(e.val, path)
+	for i, it := range items {
+		p.object(it, at(path, i), schemaArg)
+	}
+
+	p.notEvaluated(h, e, path, "the data it adds to an event is left out")
 }
 
 // uint64s reads a list of unsigned 64-bit integers.

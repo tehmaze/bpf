@@ -53,6 +53,10 @@
 //
 //	N events, M passed, K failed, S skipped
 //
+// An event whose verdict depends on a part of the policy that is not evaluated
+// is printed as UNKNOWN, with the reason, and counted on its own. It is not a
+// pass.
+//
 // -v prints the passing and skipped events too, and -explain prints the
 // explanation of each failure.
 //
@@ -89,9 +93,11 @@
 // capability arguments and the changes filters are skipped (-v lists them).
 // Each difference prints the hook, the dimensions that differ, the event and
 // the outcome of A and B. -max N caps the events per hook (default 200).
-// The exit status is 0 when none is found, 1 when there is one.
+// An event on which the verdict of either policy is unknown is not compared,
+// and their number is printed. The exit status is 0 when no difference is
+// found, 1 when there is one or an event could not be compared.
 //
 // The exit status is 0 on success, 1 when a policy has errors, an event
-// fails or the coverage is under the limit, and 2 for a usage error or a
-// file that cannot be read or parsed.
+// fails or has an unknown verdict, or the coverage is under the limit, and 2
+// for a usage error or a file that cannot be read or parsed.
 package main

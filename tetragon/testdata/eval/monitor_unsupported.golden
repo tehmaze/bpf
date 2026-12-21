@@ -1,10 +1,4 @@
 policy monitor, kprobe fn (spec.kprobes[0], policy.yaml:8:5)
-  selector 0: no match
+  selector 0: unknown
     matchCEL: not supported, cannot be evaluated
-  selector 1: match  <- decides
-    matchBinaries[0] In [/usr/bin/cat]: "/usr/bin/cat" match
-    matchArgs[0] arg 0 (string) Prefix [/etc /boot]: "/etc/passwd" match
-  actions: Sigkill
-  result: posted, monitor mode, nothing enforced
-  note: selector 0 uses matchCEL, which cannot be evaluated offline; it counts as not matching, so the verdict can differ from Tetragon's
-  note: monitor mode: Sigkill is reported but not enforced
+  result: unknown: selector 0 uses matchCEL, which cannot be evaluated offline

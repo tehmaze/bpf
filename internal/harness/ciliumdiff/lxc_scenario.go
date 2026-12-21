@@ -4,6 +4,8 @@ import (
 	"encoding/binary"
 	"net"
 	"net/netip"
+
+	"github.com/tehmaze/bpf"
 )
 
 // The cast of the first scenario: two pods on one node. The identities,
@@ -165,9 +167,9 @@ func lxcConfig(id uint16, addr netip.Addr, ifindex, identity uint32, mac net.Har
 
 // lxcObject is bpf_lxc loaded for one pod. The agent installs the policy
 // programs of the endpoints in the call maps under their ids.
-func lxcObject(name string, id uint16, addr netip.Addr, ifindex, identity uint32, mac net.HardwareAddr) Object {
+func lxcObject(set, name string, id uint16, addr netip.Addr, ifindex, identity uint32, mac net.HardwareAddr) Object {
 	return Object{
-		Name: name, File: lxcFile,
+		Name: name, File: ObjectFile("lxc", set),
 		Config: lxcConfig(id, addr, ifindex, identity, mac),
 		Slots: []Slot{
 			{Map: "cilium_call_policy", Index: podBEndpoint, Program: "cil_lxc_policy"},
@@ -176,8 +178,30 @@ func lxcObject(name string, id uint16, addr netip.Addr, ifindex, identity uint32
 	}
 }
 
-// lxcFile is the bpf_lxc object of the 6.1 feature set that the plan uses.
-const lxcFile = "bpf_lxc_61_1.o"
+// Sets are the feature sets of the objects that the plans run over: the
+// objects of Cilium are built once per set of kernel features. SetDefault is
+// the one the scenarios were made for.
+const (
+	Set61      = "61"
+	Set510     = "510"
+	SetDefault = Set61
+)
+
+// ObjectFile is the file of an object of the set: kind is "lxc", "host",
+// "overlay" or "xdp". The permutation is the first of the set, which has the
+// tunnel, IPv4, NodePort tails and (for xdp) prefilter maps that the plan
+// needs; the sets have it in the same place.
+func ObjectFile(kind, set string) string { return "bpf_" + kind + "_" + set + "_1.o" }
+
+// SetKernel returns the kernel release that a set is built for: the
+// interpreter models it in a plan's Kernel. The zero value, for the sets
+// that are not older, means the newest.
+func SetKernel(set string) bpf.KernelVersion {
+	if set == Set510 {
+		return bpf.KernelVersion{Major: 5, Minor: 10}
+	}
+	return bpf.KernelVersion{}
+}
 
 func tcpStep(name, object, entry string, p TCPv4) Step {
 	return Step{Name: name, Object: object, Entry: entry, Frame: p.Frame()}
@@ -187,8 +211,8 @@ func tcpStep(name, object, entry string, p TCPv4) Step {
 // leaves A's lxc device, where the from-container program runs. The program
 // finds B in the IP cache, finds that A's egress policy allows B's identity on
 // TCP 8080, and creates the connection tracking entries.
-func PodToPodSYN() *Plan {
-	p := basePlan("pod A to pod B, SYN, egress allowed")
+func PodToPodSYN(set string) *Plan {
+	p := basePlan(set, "pod A to pod B, SYN, egress allowed")
 	p.Steps = []Step{stepAtoB()}
 	return p
 }
@@ -201,12 +225,12 @@ func stepAtoB() Step {
 
 // basePlan is the cast of the plan: the pods, their endpoints, the IP cache
 // and the policy, with the connection tracking maps carried between objects.
-func basePlan(name string) *Plan {
+func basePlan(set, name string) *Plan {
 	return &Plan{
-		Name: name,
+		Name: name, Kernel: SetKernel(set),
 		Objects: []Object{
-			lxcObject("lxcA", podAEndpoint, podAAddr, podAIfindex, podAIdentity, podAMAC),
-			lxcObject("lxcB", podBEndpoint, podBAddr, podBIfindex, podBIdentity, podBMAC),
+			lxcObject(set, "lxcA", podAEndpoint, podAAddr, podAIfindex, podAIdentity, podAMAC),
+			lxcObject(set, "lxcB", podBEndpoint, podBAddr, podBIfindex, podBIdentity, podBMAC),
 		},
 		Fills: []Fill{
 			ipcacheFill(podAAddr, podAIdentity),
@@ -277,8 +301,8 @@ func nodePortFills() []Fill {
 
 // ElevenSteps is the plan: the eleven steps of a pod, a service and a node
 // through the objects of the datapath.
-func ElevenSteps() *Plan {
-	p := basePlan("pods, service, remote pod, node port")
+func ElevenSteps(set string) *Plan {
+	p := basePlan(set, "pods, service, remote pod, node port")
 	p.Fills = append(p.Fills, serviceFill(svcAddr, svcPort, 1, 1, 0)...)
 	p.Fills = append(p.Fills, remoteFills()...)
 	p.Fills = append(p.Fills, nodePortFills()...)
@@ -287,9 +311,9 @@ func ElevenSteps() *Plan {
 		Fill{Map: "cilium_cidr_v4_fix", Key: []Assign{Set("lpm.prefixlen", 32+24), Set("addr", []byte{198, 51, 100, 0})}, Value: []Assign{Set("flags", 0)}},
 	)
 	p.Objects = append(p.Objects,
-		Object{Name: "host", File: "bpf_host_61_1.o", Config: append(nodeConfig(), Var{"__config_security_label", uint32(1)}, Var{"__config_host_ep_id", uint16(hostEndpoint)})},
-		Object{Name: "overlay", File: "bpf_overlay_61_1.o", Config: nodeConfig()},
-		Object{Name: "xdp", File: "bpf_xdp_61_1.o", Config: append(nodeConfig(), Var{"__config_enable_xdp_prefilter", true})},
+		Object{Name: "host", File: ObjectFile("host", set), Config: append(nodeConfig(), Var{"__config_security_label", uint32(1)}, Var{"__config_host_ep_id", uint16(hostEndpoint)})},
+		Object{Name: "overlay", File: ObjectFile("overlay", set), Config: nodeConfig()},
+		Object{Name: "xdp", File: ObjectFile("xdp", set), Config: append(nodeConfig(), Var{"__config_enable_xdp_prefilter", true})},
 	)
 	p.Fills = append(p.Fills, policyAllowFill(remoteID, true, svcPort))
 	p.Steps = []Step{

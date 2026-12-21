@@ -1,6 +1,7 @@
 package ciliumdiff
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/tehmaze/bpf/ebpf/object"
@@ -23,11 +24,17 @@ type Config []Var
 // are created. The value is laid out from the BTF type of the variable, so
 // it may be a [BE16], a [net/netip.Addr] or a [net.HardwareAddr] as well as
 // an integer; its size must be the variable's. Apply stops at the first
-// error, which names the variable.
-func (c Config) Apply(coll *object.Collection) error {
+// error, which names the variable. A variable the object does not have is an
+// error too, unless skip is not nil: then it is passed the name and left out,
+// for the same plan over objects of different releases.
+func (c Config) Apply(coll *object.Collection, skip func(name string)) error {
 	f := NewFields(coll.BTF)
 	for _, x := range c {
 		v, err := coll.Variable(x.Name)
+		if err != nil && skip != nil && errors.Is(err, object.ErrUnknownVariable) {
+			skip(x.Name)
+			continue
+		}
 		if err != nil {
 			return fmt.Errorf("variable %s: %w", x.Name, err)
 		}

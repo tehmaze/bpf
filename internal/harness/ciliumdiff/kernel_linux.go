@@ -204,7 +204,7 @@ func (w *KernelWorld) load(dir string, o *Object) (*kernelObject, error) {
 		return nil, err
 	}
 	CapEntries(coll)
-	if err := o.Config.Apply(coll); err != nil {
+	if err := w.Plan.applyConfig(coll, o); err != nil {
 		return nil, err
 	}
 	tails, err := Tails(coll)
@@ -212,7 +212,7 @@ func (w *KernelWorld) load(dir string, o *Object) (*kernelObject, error) {
 		return nil, err
 	}
 	arrays := slices.Clone(tails)
-	for _, sl := range o.Slots {
+	for _, sl := range w.Plan.slots(coll, o) {
 		arrays = append(arrays, Tail{Program: sl.Program, Map: sl.Map, Index: sl.Index})
 	}
 	names := w.Plan.entries(o.Name)

@@ -103,6 +103,12 @@ type Plan struct {
 
 	Steps []Step
 
+	// Log, if not nil, is told what a plan leaves out of an object that
+	// lacks it: a variable, or a map that a fill or a slot names. A plan
+	// that is made for one release runs over the objects of another this
+	// way; a step that then cannot reach its path fails on its own.
+	Log func(format string, args ...any)
+
 	// Masks are the exclusions of every step.
 	Masks Masks
 }
@@ -135,7 +141,41 @@ func (p *Plan) fills(coll *object.Collection, o *Object) []Fill {
 			out = append(out, f)
 		}
 	}
-	return append(out, o.Fills...)
+	for _, f := range o.Fills {
+		if coll.Map(f.Map) == nil {
+			p.logf("object %s: no map %s: fill left out", o.Name, f.Map)
+			continue
+		}
+		out = append(out, f)
+	}
+	return out
+}
+
+// slots returns the slots of an object whose program array it has.
+func (p *Plan) slots(coll *object.Collection, o *Object) []Slot {
+	var out []Slot
+	for _, s := range o.Slots {
+		if coll.Map(s.Map) == nil || coll.Program(s.Program) == nil {
+			p.logf("object %s: no %s or program %s: slot left out", o.Name, s.Map, s.Program)
+			continue
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+// applyConfig sets the variables of the object, leaving out the ones it does
+// not have.
+func (p *Plan) applyConfig(coll *object.Collection, o *Object) error {
+	return o.Config.Apply(coll, func(name string) {
+		p.logf("object %s: no variable %s: left out", o.Name, name)
+	})
+}
+
+func (p *Plan) logf(format string, args ...any) {
+	if p.Log != nil {
+		p.Log(format, args...)
+	}
 }
 
 // typesOf collects the BTF types of the maps of an object.

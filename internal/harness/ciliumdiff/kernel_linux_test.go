@@ -33,7 +33,8 @@ func TestCiliumDifferential(t *testing.T) {
 	path := needKernel(t)
 	dir := filepath.Dir(path)
 	k, _ := loadcheck.RunningKernel()
-	p := ElevenSteps()
+	p := ElevenSteps(ciliumSet())
+	p.Log = t.Logf
 	p.Kernel = k
 	// The comparison of queue_mapping is only meaningful if the kernel's
 	// test run reports the field: let the kernel decide.

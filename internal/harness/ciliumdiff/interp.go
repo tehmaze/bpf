@@ -157,7 +157,7 @@ func newInterp(path string, p *Plan, o *Object, step *string, trace TraceFunc) (
 		return nil, err
 	}
 	CapEntries(coll)
-	if err := o.Config.Apply(coll); err != nil {
+	if err := p.applyConfig(coll, o); err != nil {
 		return nil, err
 	}
 	in := &Interp{Coll: coll, name: o.Name, plan: p, Maps: map[string]maps.Map{}, vms: map[string]*ebpf.VM{},
@@ -211,7 +211,7 @@ func newInterp(path string, p *Plan, o *Object, step *string, trace TraceFunc) (
 		return nil, err
 	}
 	arrays := slices.Clone(tails)
-	for _, sl := range o.Slots {
+	for _, sl := range p.slots(coll, o) {
 		arrays = append(arrays, Tail{Program: sl.Program, Map: sl.Map, Index: sl.Index})
 	}
 	for _, t := range arrays {

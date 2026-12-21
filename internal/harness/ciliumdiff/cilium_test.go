@@ -11,7 +11,15 @@ import (
 // The object of the Cilium scenarios: bpf_lxc of the 6.1 feature set. The
 // objects are built at test time and are not part of this repository; the
 // tests that need them skip unless CILIUM_DIFF is 1 and the directory exists.
-const ciliumObject = "bpf_lxc_61_1.o"
+//
+// CILIUM_DIFF_SET picks the feature set of the objects: 61 (the default) or
+// 510.
+func ciliumSet() string {
+	if s := os.Getenv("CILIUM_DIFF_SET"); s != "" {
+		return s
+	}
+	return SetDefault
+}
 
 // ciliumPath returns the path of the object, or skips the test. The
 // directory is CILIUM_DIFF_DIR, or the build cache of the objects under the
@@ -29,7 +37,7 @@ func ciliumPath(t testing.TB) string {
 		}
 		dir = filepath.Join(cache, "bpf-cilium", "1c74d06a0214bb81-ci")
 	}
-	path := filepath.Join(dir, ciliumObject)
+	path := filepath.Join(dir, ObjectFile("lxc", ciliumSet()))
 	if _, err := os.Stat(path); err != nil {
 		t.Skipf("the object is not built: %v", err)
 	}
@@ -97,5 +105,7 @@ func runInterpreter(t *testing.T, p *Plan) []*Result {
 // TestPlanInterpreter runs the plan in the interpreter alone and checks that
 // each step reaches what the plan expects of it.
 func TestPlanInterpreter(t *testing.T) {
-	runInterpreter(t, ElevenSteps())
+	p := ElevenSteps(ciliumSet())
+	p.Log = t.Logf
+	runInterpreter(t, p)
 }

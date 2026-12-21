@@ -180,6 +180,11 @@ const (
 	// the position it has on mainline. Some distribution kernels add the
 	// field common_preempt_lazy_count after the common fields, which moves
 	// every field of the tracepoint itself up by one.
+	//
+	// It is the mainline layout that is the feature, not the extra field, so
+	// that [Intersect] of a kernel with the field and one without says
+	// [Absent]: a position is not the same on all of them. The other way
+	// round, such a mix would look like mainline.
 	FeatureMainlineTracepointFields
 
 	numFeatures

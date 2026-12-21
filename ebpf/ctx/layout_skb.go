@@ -188,6 +188,15 @@ var (
 	skbTCLayout     = skbLayout(progs.TypeSchedCLS, func(r skbRow) int { return r.tc })
 	skbActLayout    = skbLayout(progs.TypeSchedACT, func(r skbRow) int { return r.tc })
 	skbCgroupLayout = skbLayout(progs.TypeCgroupSKB, func(r skbRow) int { return r.cgroup })
+
+	// flowDissectorLayout is the __sk_buff of a flow dissector, which reads
+	// data, data_end and flow_keys, whole, and nothing else. The verifier
+	// oracle agrees on Linux 5.4 to 7.3.
+	flowDissectorLayout = &Layout{Type: progs.TypeFlowDissector, Struct: "__sk_buff", Size: skbSize, Fields: []Field{
+		{Name: "data", Off: skbData, Size: 4, Kind: KindPacket, Read: true},
+		{Name: "data_end", Off: skbDataEnd, Size: 4, Kind: KindPacketEnd, Read: true},
+		{Name: "flow_keys", Off: skbFlowKeys, Size: 8, Kind: KindFlowKeys, Read: true},
+	}}
 )
 
 func init() {
@@ -204,6 +213,8 @@ func lookupSKB(t progs.Type, _ progs.AttachType) (*Layout, bool) {
 		return skbActLayout, true
 	case progs.TypeCgroupSKB:
 		return skbCgroupLayout, true
+	case progs.TypeFlowDissector:
+		return flowDissectorLayout, true
 	}
 	return nil, false
 }

@@ -164,6 +164,28 @@ func checkTPBuffer(regno int, r *regState, insnOff, size int) error {
 	return nil
 }
 
+// flowKeysSize is the size of struct bpf_flow_keys from Linux 5.4 on, with
+// flags and flow_label.
+const flowKeysSize = 56
+
+// checkFlowKeys checks an access to struct bpf_flow_keys. A variable
+// offset only gets here before Linux 5.15, which did not check it; that is
+// not judged, nor are the smaller structs of releases before 5.4.
+func (w *walker) checkFlowKeys(r *regState, insnOff, size int) error {
+	if !w.c.since(5, 4) {
+		return notImpl("struct bpf_flow_keys before Linux 5.4")
+	}
+	c, ok := r.Var.IsConst()
+	if !ok {
+		return notImpl("variable offset into the flow keys")
+	}
+	off := int64(r.Off) + int64(c) + int64(insnOff)
+	if off < 0 || off+int64(size) > flowKeysSize {
+		return errf(KindMemAccess, "invalid access to flow keys off=%d size=%d", off, size)
+	}
+	return nil
+}
+
 // checkMem checks an access to a PtrToMem region.
 func checkMem(regno int, r *regState, insnOff, size int) error {
 	return regionCheck(regno, r, insnOff, size, r.MemSize, func(off, size int) string {
@@ -274,6 +296,13 @@ func (w *walker) memAccess(st *verifierState, regno, insnOff, size int, write bo
 	case PtrToTPBuffer:
 		if err := checkTPBuffer(regno, r, insnOff, size); err != nil {
 			return regState{}, err
+		}
+	case PtrToFlowKeys:
+		if err := w.checkFlowKeys(r, insnOff, size); err != nil {
+			return regState{}, err
+		}
+		if write && !w.c.privileged && val.isPtr() {
+			return regState{}, errf(KindPointerArith, "R%d leaks addr into flow keys", regno)
 		}
 	case PtrToBTFID:
 		return regState{}, notImpl("access through a BTF pointer")
@@ -605,7 +634,7 @@ func (c *config) loadAcquireSameRegQuirk() bool {
 // whatever the program flags say. verb is "loads from" or "stores into".
 func (w *walker) atomicBase(base *regState, regno int, verb string, insnOff, size int) error {
 	switch base.Type {
-	case PtrToCtx, PtrToPacket, PtrToPacketMeta, PtrToPacketEnd:
+	case PtrToCtx, PtrToPacket, PtrToPacketMeta, PtrToPacketEnd, PtrToFlowKeys:
 		return errf(KindMemAccess, "BPF_ATOMIC %s R%d %s is not allowed", verb, regno, typeName(base))
 	case PtrToStack, PtrToMapValue, PtrToMem, Scalar, NotInit:
 	default:

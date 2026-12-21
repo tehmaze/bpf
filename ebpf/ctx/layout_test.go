@@ -53,6 +53,21 @@ func TestLayoutAccess(t *testing.T) {
 			},
 		},
 		{
+			name: "flow dissector reads data, data_end and flow_keys whole",
+			typ:  progs.TypeFlowDissector,
+			do: []access{
+				{76, 4, false, true, "data"},
+				{80, 4, false, true, "data_end"},
+				{144, 8, false, true, "flow_keys"},
+				{76, 2, false, false, ""},
+				{144, 4, false, false, ""},
+				{0, 4, false, false, ""},
+				{77, 4, false, false, ""},
+				{76, 4, true, false, ""},
+				{144, 8, true, false, ""},
+			},
+		},
+		{
 			name: "xdp devmap program reads egress_ifindex",
 			typ:  progs.TypeXDP,
 			at:   progs.AttachXDPDevMap,
@@ -226,7 +241,8 @@ func TestLayoutAccess(t *testing.T) {
 }
 
 func TestLayoutsAreConsistent(t *testing.T) {
-	for _, typ := range []progs.Type{progs.TypeXDP, progs.TypeSocketFilter, progs.TypeSchedCLS, progs.TypeSchedACT, progs.TypeCgroupSKB} {
+	for _, typ := range []progs.Type{progs.TypeXDP, progs.TypeSocketFilter, progs.TypeSchedCLS, progs.TypeSchedACT, progs.TypeCgroupSKB,
+		progs.TypeFlowDissector} {
 		l := mustLookup(t, typ, 0)
 		var end uint32
 		for _, f := range l.Fields {

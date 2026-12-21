@@ -37,6 +37,9 @@ var supportedTypes = map[progs.Type]bool{
 	// raw_tracepoint_writable finds a pointer to the tracepoint's buffer in
 	// args[0].
 	progs.TypeRawTracepointWritable: true,
+
+	// The flow dissector reads the packet and fills the flow keys.
+	progs.TypeFlowDissector: true,
 }
 
 // Supported reports whether Verify judges programs of type t. For other

@@ -52,6 +52,8 @@ func (r layoutRules) Access(off, size int, write bool) (ctxAccess, bool) {
 		a.Type = PtrToPacketMeta
 	case ctx.KindBuffer:
 		a.Type = PtrToTPBuffer
+	case ctx.KindFlowKeys:
+		a.Type = PtrToFlowKeys
 	case ctx.KindScalar:
 	default:
 		a.Unsupported = true

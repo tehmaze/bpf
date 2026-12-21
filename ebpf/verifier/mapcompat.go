@@ -69,6 +69,10 @@ func (c *config) allocMemOffsetChecked() bool {
 var (
 	sockMapLookupSince = bpf.KernelVersion{Major: 5, Minor: 10}
 	sockMapMutateSince = bpf.KernelVersion{Major: 5, Minor: 10}
+
+	// flowDissectorSockMapUntil is the release where flow dissectors lost
+	// the right to change the socket maps.
+	flowDissectorSockMapUntil = bpf.KernelVersion{Major: 7, Minor: 3}
 )
 
 // mapHelperAllowed refines [mapAllowed] with the program type and the
@@ -88,6 +92,8 @@ func (c *config) mapHelperAllowed(t progs.Type, helper string, mt maps.Type) boo
 		case progs.TypeKprobe, progs.TypeTracepoint, progs.TypeRawTracepoint, progs.TypeRawTracepointWritable,
 			progs.TypePerfEvent:
 			return !atLeast(sockMapMutateSince)
+		case progs.TypeFlowDissector:
+			return !atLeast(flowDissectorSockMapUntil)
 		}
 	}
 	return true

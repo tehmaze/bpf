@@ -315,6 +315,9 @@ func (w *walker) addPtr(f *funcState, d int, ptr *regState, off scalar.Scalar, o
 	if err := ptrTypeError(d, ptr); err != nil {
 		return err
 	}
+	if _, ok := off.IsConst(); !ok && ptr.Type == PtrToFlowKeys && w.c.since(5, 15) {
+		return errf(KindPointerArith, "R%d pointer arithmetic on flow_keys prohibited", d)
+	}
 	if err := checkSaneOffset(ptr, off); err != nil {
 		return err
 	}

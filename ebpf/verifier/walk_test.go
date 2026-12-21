@@ -406,7 +406,7 @@ var walkCases = []walkCase{
 		a.Emit(ebpf.LdxDW(r2, r1, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
 	}, opts: []Option{WithContext(&ctx.Layout{
 		Type: progs.TypeSocketFilter, Struct: "test", Size: 8,
-		Fields: []ctx.Field{{Name: "flow_keys", Off: 0, Size: 8, Kind: ctx.KindFlowKeys, Read: true, Narrow: 1 << 3}},
+		Fields: []ctx.Field{{Name: "sk", Off: 0, Size: 8, Kind: ctx.KindSocketOrNull, Read: true, Narrow: 1 << 3}},
 	})}, want: "not implemented"},
 	{name: "unsupported program type", typ: progs.TypeSockOps, prog: exit0, want: "not implemented"},
 
@@ -751,7 +751,7 @@ func TestSupported(t *testing.T) {
 	for _, typ := range []progs.Type{progs.TypeSocketFilter, progs.TypeSchedCLS, progs.TypeSchedACT, progs.TypeXDP,
 		progs.TypeCgroupSKB, progs.TypeCgroupSock, progs.TypeCgroupSockAddr, progs.TypeCgroupDevice,
 		progs.TypeKprobe, progs.TypeTracepoint, progs.TypeRawTracepoint, progs.TypePerfEvent,
-		progs.TypeRawTracepointWritable} {
+		progs.TypeRawTracepointWritable, progs.TypeFlowDissector} {
 		if !Supported(typ) {
 			t.Errorf("Supported(%v) = false", typ)
 		}
@@ -1165,6 +1165,87 @@ func TestConstString(t *testing.T) {
 			switch {
 			case tc.unimpl:
 				t.Log(err)
+				if !errors.Is(err, ErrNotImplemented) {
+					t.Fatalf("got %v, want ErrNotImplemented", err)
+				}
+			case tc.want == "":
+				if err != nil {
+					t.Fatalf("rejected: %v", err)
+				}
+			case err == nil || !strings.Contains(err.Error(), tc.want):
+				t.Fatalf("got %v, want %q", err, tc.want)
+			}
+		})
+	}
+}
+
+// TestFlowDissector checks the context of a flow dissector, data, data_end
+// and flow_keys of __sk_buff, and the struct bpf_flow_keys it fills.
+func TestFlowDissector(t *testing.T) {
+	const (
+		skbData     = 76
+		skbFlowKeys = 144
+		hMapDelete  = 3
+	)
+	v := func(major, minor uint16) Option { return WithKernel(bpf.KernelVersion{Major: major, Minor: minor}) }
+	// keys loads the flow keys pointer into R2, then runs body.
+	keys := func(body ...ebpf.Instruction) func(a *ebpf.Assembler) {
+		return func(a *ebpf.Assembler) {
+			a.Emit(ebpf.LdxDW(r2, r1, skbFlowKeys))
+			a.Emit(body...)
+			a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		}
+	}
+	// sockmapDelete deletes key 0 from a sockmap.
+	sockmapDelete := func(a *ebpf.Assembler) {
+		a.Emit(ebpf.LdMapFD(r1, 0), ebpf.StW(r10, -4, 0), ebpf.Mov64Reg(r2, r10), ebpf.Add64Imm(r2, -4),
+			ebpf.CallImm(hMapDelete), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}
+	// varKeys moves the flow keys pointer by 0 or 8 and stores through it.
+	varKeys := func(a *ebpf.Assembler) {
+		a.Emit(ebpf.Mov64Reg(r6, r1), ebpf.CallImm(7), ebpf.LdxDW(r2, r6, skbFlowKeys), ebpf.And64Imm(r0, 8),
+			ebpf.Add64Reg(r2, r0), ebpf.StW(r2, 0, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}
+	sockmap := []MapSpec{{Name: "sockmap", Type: maps.TypeSockMap, KeySize: 4, ValueSize: 4, MaxEntries: 1}}
+	for _, tc := range []struct {
+		name   string
+		opts   []Option
+		maps   []MapSpec
+		prog   func(a *ebpf.Assembler)
+		want   string
+		unimpl bool
+	}{
+		{name: "packet read", prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.LdxW(r2, r1, skbData), ebpf.LdxW(r3, r1, skbData+4), ebpf.Mov64Reg(r4, r2), ebpf.Add64Imm(r4, 1),
+				ebpf.JgtReg(r4, r3, 1), ebpf.LdxB(r0, r2, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		}},
+		{name: "packet write", want: "cannot write into packet", prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.LdxW(r2, r1, skbData), ebpf.LdxW(r3, r1, skbData+4), ebpf.Mov64Reg(r4, r2), ebpf.Add64Imm(r4, 1),
+				ebpf.JgtReg(r4, r3, 1), ebpf.StB(r2, 0, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		}},
+		{name: "narrow read of data", want: "invalid bpf_context access", prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.LdxH(r2, r1, skbData), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		}},
+		{name: "other field", want: "invalid bpf_context access", prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.LdxW(r2, r1, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		}},
+		{name: "last flow key", prog: keys(ebpf.StW(r2, 52, 0), ebpf.LdxW(r3, r2, 52))},
+		{name: "past the flow keys", want: "invalid access to flow keys off=56 size=1", prog: keys(ebpf.StB(r2, 56, 0))},
+		{name: "constant offset", prog: keys(ebpf.Add64Imm(r2, 48), ebpf.StW(r2, 4, 0))},
+		{name: "constant offset past the end", want: "invalid access to flow keys off=56 size=4",
+			prog: keys(ebpf.Add64Imm(r2, 48), ebpf.StW(r2, 8, 0))},
+		{name: "variable offset", opts: []Option{v(5, 15)}, want: "R2 pointer arithmetic on flow_keys prohibited", prog: varKeys},
+		{name: "variable offset before Linux 5.15", opts: []Option{v(5, 10)}, unimpl: true, prog: varKeys},
+		{name: "atomic", want: "BPF_ATOMIC stores into R2 flow_keys is not allowed",
+			prog: keys(ebpf.Mov64Imm(r3, 1), ebpf.AtomicAdd64(r2, r3, 0))},
+		{name: "sockmap delete on 7.2", opts: []Option{v(7, 2)}, maps: sockmap, prog: sockmapDelete},
+		{name: "sockmap delete on 7.3", opts: []Option{v(7, 3)}, maps: sockmap, want: "cannot pass map_type", prog: sockmapDelete},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := &Program{Instructions: build(t, tc.prog), Type: progs.TypeFlowDissector, Maps: tc.maps, GPL: true}
+			_, err := Verify(p, tc.opts...)
+			switch {
+			case tc.unimpl:
 				if !errors.Is(err, ErrNotImplemented) {
 					t.Fatalf("got %v, want ErrNotImplemented", err)
 				}

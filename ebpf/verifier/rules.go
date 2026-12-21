@@ -55,6 +55,10 @@ const (
 	// a raw_tracepoint_writable program finds in args[0]. Its size is known
 	// only when the program is attached.
 	PtrToTPBuffer
+
+	// PtrToFlowKeys points to the struct bpf_flow_keys a flow dissector
+	// fills, from __sk_buff.flow_keys.
+	PtrToFlowKeys
 )
 
 // HelperTable looks up helper prototypes by helper ID.

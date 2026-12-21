@@ -20,19 +20,19 @@ type Hash struct {
 	rel       releaser
 
 	// owner maps the storage of an element to its key; it is kept only
-	// when the values have a timer.
+	// when the values have a timer or kptrs.
 	owner map[*byte]string
 }
 
 // NewHash returns a hash map. It panics if keySize or valueSize is zero, or
-// if [WithSpinLock] or [WithTimer] names an offset that is unaligned or
-// outside the value.
+// if [WithSpinLock], [WithTimer] or [WithKptrs] names an offset that is
+// unaligned, outside the value or overlaps another field.
 func NewHash(keySize, valueSize, maxEntries uint32, opts ...Option) *Hash {
 	if keySize == 0 || valueSize == 0 {
 		panic("maps: hash key and value sizes must be non-zero")
 	}
 	h := &Hash{keySize: keySize, valueSize: valueSize, max: maxEntries, m: make(map[string][]byte), sp: newSpecials(valueSize, opts)}
-	if h.sp.timer.ok {
+	if h.sp.tracked() {
 		h.owner = make(map[*byte]string)
 	}
 	return h
@@ -75,6 +75,50 @@ func (h *Hash) KeyOf(value []byte) ([]byte, bool) {
 	defer h.mu.RUnlock()
 	k, ok := h.owner[&value[0]]
 	return []byte(k), ok
+}
+
+// Kptrs returns the kptr fields of the values.
+func (h *Hash) Kptrs() []KptrField { return slices.Clone(h.sp.kptrs) }
+
+// KptrOwns implements [KptrMap.KptrOwns].
+func (h *Hash) KptrOwns(value []byte) bool {
+	if h.sp.kp == nil || len(value) == 0 {
+		return false
+	}
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	_, ok := h.owner[&value[0]]
+	return ok
+}
+
+// KptrSlot implements [KptrMap.KptrSlot].
+func (h *Hash) KptrSlot(value []byte, off uint32) (KptrField, bool) {
+	if !h.KptrOwns(value) {
+		return KptrField{}, false
+	}
+	return h.sp.kp.slot(off)
+}
+
+// KptrXchg implements [KptrMap.KptrXchg].
+func (h *Hash) KptrXchg(value []byte, off uint32, addr uint64, ref KptrRef) (uint64, KptrRef, bool) {
+	if _, ok := h.KptrSlot(value, off); !ok {
+		return 0, nil, false
+	}
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	if _, ok := h.owner[&value[0]]; !ok {
+		return 0, nil, false
+	}
+	oldAddr, oldRef := h.sp.kp.xchg(value, off, addr, ref)
+	return oldAddr, oldRef, true
+}
+
+// Close releases the references that the elements hold in their kptr slots,
+// as the kernel does when it frees the map. The entries stay.
+func (h *Hash) Close() {
+	if h.sp.kp != nil {
+		h.sp.kp.closeAll()
+	}
 }
 
 // WatchRelease registers fn for [TimerMap.WatchRelease]: it is called for
@@ -124,7 +168,7 @@ func (h *Hash) Update(key, value []byte, flags uint64) error {
 			return ErrKeyExist
 		}
 		if h.owner != nil && !inPlace {
-			h.rel.release(old)
+			h.sp.freeValue(&h.rel, old)
 		}
 		h.sp.copyValue(old, value)
 		return nil
@@ -155,7 +199,7 @@ func (h *Hash) Delete(key []byte) error {
 		return ErrKeyNotExist
 	}
 	if h.owner != nil {
-		h.rel.release(old)
+		h.sp.freeValue(&h.rel, old)
 		delete(h.owner, &old[0])
 	}
 	delete(h.m, string(key))

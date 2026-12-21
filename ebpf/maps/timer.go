@@ -3,6 +3,7 @@ package maps
 import (
 	"bytes"
 	"fmt"
+	"slices"
 	"sync"
 )
 
@@ -45,6 +46,11 @@ func (t timerField) clear(v []byte) {
 type specials struct {
 	lock  spinLock
 	timer timerField
+
+	// kptrs are the kptr slots, sorted by offset, and kp the references
+	// they hold; kp is set by newSpecials.
+	kptrs []KptrField
+	kp    *kptrTable
 }
 
 // newSpecials applies options and checks the result against a value size. It
@@ -56,6 +62,9 @@ func newSpecials(valueSize uint32, opts []Option) specials {
 	}
 	if err := s.check(valueSize); err != nil {
 		panic(err.Error())
+	}
+	if len(s.kptrs) > 0 {
+		s.kp = newKptrTable(s.kptrs)
 	}
 	return s
 }
@@ -70,41 +79,51 @@ func (s specials) check(valueSize uint32) error {
 	if s.lock.ok && s.timer.ok && s.lock.off < s.timer.off+TimerSize && s.timer.off < s.lock.off+spinLockSize {
 		return fmt.Errorf("maps: the spin lock at offset %d overlaps the timer at offset %d", s.lock.off, s.timer.off)
 	}
-	return nil
+	return s.checkKptrs(valueSize)
 }
 
-// copyValue copies src into dst except for the bytes of the lock and the
-// timer, which stay as they are in dst: what the kernel's copy_map_value
-// does.
-func (s specials) copyValue(dst, src []byte) {
-	type hole struct{ off, n uint32 }
-	var holes [2]hole
-	n := 0
+// hole is a byte range of a value that a copy leaves alone.
+type hole struct{ off, n uint32 }
+
+// holes returns the ranges of the lock, the timer and the kptr slots in
+// ascending order.
+func (s specials) holes() []hole {
+	var buf [4]hole
+	hs := buf[:0]
 	if s.lock.ok {
-		holes[n] = hole{s.lock.off, spinLockSize}
-		n++
+		hs = append(hs, hole{s.lock.off, spinLockSize})
 	}
 	if s.timer.ok {
-		holes[n] = hole{s.timer.off, TimerSize}
-		n++
+		hs = append(hs, hole{s.timer.off, TimerSize})
 	}
-	if n == 2 && holes[1].off < holes[0].off {
-		holes[0], holes[1] = holes[1], holes[0]
+	for _, f := range s.kptrs {
+		hs = append(hs, hole{f.Offset, KptrSize})
 	}
+	slices.SortFunc(hs, func(a, b hole) int { return int(int64(a.off) - int64(b.off)) })
+	return hs
+}
+
+// copyValue copies src into dst except for the bytes of the lock, the timer
+// and the kptr slots, which stay as they are in dst: what the kernel's
+// copy_map_value does.
+func (s specials) copyValue(dst, src []byte) {
 	pos := uint32(0)
-	for _, h := range holes[:n] {
+	for _, h := range s.holes() {
 		copy(dst[pos:h.off], src[pos:h.off])
 		pos = h.off + h.n
 	}
 	copy(dst[pos:], src[pos:])
 }
 
-// fresh returns a new stored value for src: a copy with zero lock and timer
-// bytes.
+// fresh returns a new stored value for src: a copy with zero lock, timer
+// and kptr bytes.
 func (s specials) fresh(src []byte) []byte {
 	v := bytes.Clone(src)
 	s.lock.clear(v)
 	s.timer.clear(v)
+	for _, f := range s.kptrs {
+		clear(v[f.Offset : f.Offset+KptrSize])
+	}
 	return v
 }
 

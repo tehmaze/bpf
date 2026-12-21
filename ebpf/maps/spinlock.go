@@ -87,7 +87,7 @@ func (l spinLock) clear(v []byte) {
 
 // LookupElem is the lookup of the BPF_MAP_LOOKUP_ELEM syscall, the view of
 // user space: it returns a copy of the value under key, never the live
-// storage, and with the bytes of a spin lock and a timer zeroed, however the lock is
+// storage, and with the bytes of a spin lock, a timer and the kptr slots zeroed, however the lock is
 // held by a program at that moment. A missing key fails with
 // [ErrKeyNotExist]. For a per-CPU map the copy holds the values of all CPUs
 // in the layout of [PerCPU.LookupAll].
@@ -124,5 +124,10 @@ func LookupElem(m Map, key []byte, flags uint64) ([]byte, error) {
 	}
 	l.clear(v)
 	t.clear(v)
+	if km, ok := m.(KptrMap); ok {
+		for _, f := range km.Kptrs() {
+			clear(v[f.Offset : f.Offset+KptrSize])
+		}
+	}
 	return v, nil
 }

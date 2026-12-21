@@ -1,6 +1,9 @@
 package maps
 
-import "iter"
+import (
+	"iter"
+	"slices"
+)
 
 // LRUHash is a BPF_MAP_TYPE_LRU_HASH (Linux 4.10): a [Hash] that evicts the
 // least recently used element instead of failing when a new key arrives in a
@@ -75,6 +78,52 @@ func (h *LRUHash) KeyOf(value []byte) ([]byte, bool) {
 		return nil, false
 	}
 	return []byte(n.key), true
+}
+
+// Kptrs returns the kptr fields of the values.
+func (h *LRUHash) Kptrs() []KptrField { return slices.Clone(h.c.sp.kptrs) }
+
+// KptrOwns implements [KptrMap.KptrOwns].
+func (h *LRUHash) KptrOwns(value []byte) bool {
+	if h.c.sp.kp == nil || len(value) == 0 {
+		return false
+	}
+	h.c.mu.Lock()
+	defer h.c.mu.Unlock()
+	return h.c.byBuf[&value[0]] != nil
+}
+
+// KptrSlot implements [KptrMap.KptrSlot].
+func (h *LRUHash) KptrSlot(value []byte, off uint32) (KptrField, bool) {
+	if !h.KptrOwns(value) {
+		return KptrField{}, false
+	}
+	return h.c.sp.kp.slot(off)
+}
+
+// KptrXchg implements [KptrMap.KptrXchg].
+func (h *LRUHash) KptrXchg(value []byte, off uint32, addr uint64, ref KptrRef) (uint64, KptrRef, bool) {
+	if h.c.sp.kp == nil || len(value) == 0 {
+		return 0, nil, false
+	}
+	h.c.mu.Lock()
+	defer h.c.mu.Unlock()
+	if h.c.byBuf[&value[0]] == nil {
+		return 0, nil, false
+	}
+	if _, ok := h.c.sp.kp.slot(off); !ok {
+		return 0, nil, false
+	}
+	oldAddr, oldRef := h.c.sp.kp.xchg(value, off, addr, ref)
+	return oldAddr, oldRef, true
+}
+
+// Close releases the references that the elements hold in their kptr slots,
+// as the kernel does when it frees the map. The entries stay.
+func (h *LRUHash) Close() {
+	if h.c.sp.kp != nil {
+		h.c.sp.kp.closeAll()
+	}
 }
 
 // WatchRelease registers fn for [TimerMap.WatchRelease]: it is called for an

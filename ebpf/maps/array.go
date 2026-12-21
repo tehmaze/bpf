@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"iter"
+	"slices"
 	"sync"
 	"unsafe"
 )
@@ -24,7 +25,8 @@ type Array struct {
 // NewArray returns an array map with maxEntries values of valueSize bytes.
 // It panics if the total size does not fit in memory-sane limits (more than
 // 1<<31 bytes) or valueSize is zero, or if [WithSpinLock] or [WithTimer] names
-// an offset that is unaligned or outside the value.
+// an offset that is unaligned or outside the value, or if [WithKptrs]
+// names a slot that is.
 func NewArray(valueSize, maxEntries uint32, opts ...Option) *Array {
 	if valueSize == 0 {
 		panic("maps: array value size must be non-zero")
@@ -92,6 +94,58 @@ func (a *Array) KeyOf(value []byte) ([]byte, bool) {
 	return binary.LittleEndian.AppendUint32(nil, uint32((p-base)/uintptr(a.valueSize))), true
 }
 
+// Kptrs returns the kptr fields of the values.
+func (a *Array) Kptrs() []KptrField { return slices.Clone(a.sp.kptrs) }
+
+// owns returns the index of the element whose storage is value.
+func (a *Array) owns(value []byte) (uint32, bool) {
+	if len(value) == 0 || len(a.buf) == 0 {
+		return 0, false
+	}
+	base := uintptr(unsafe.Pointer(&a.buf[0]))
+	p := uintptr(unsafe.Pointer(&value[0]))
+	if p < base || p-base >= uintptr(len(a.buf)) || (p-base)%uintptr(a.valueSize) != 0 || uint32(len(value)) != a.valueSize {
+		return 0, false
+	}
+	return uint32((p - base) / uintptr(a.valueSize)), true
+}
+
+// KptrOwns implements [KptrMap.KptrOwns].
+func (a *Array) KptrOwns(value []byte) bool {
+	if a.sp.kp == nil {
+		return false
+	}
+	_, ok := a.owns(value)
+	return ok
+}
+
+// KptrSlot implements [KptrMap.KptrSlot].
+func (a *Array) KptrSlot(value []byte, off uint32) (KptrField, bool) {
+	if !a.KptrOwns(value) {
+		return KptrField{}, false
+	}
+	return a.sp.kp.slot(off)
+}
+
+// KptrXchg implements [KptrMap.KptrXchg].
+func (a *Array) KptrXchg(value []byte, off uint32, addr uint64, ref KptrRef) (uint64, KptrRef, bool) {
+	if _, ok := a.KptrSlot(value, off); !ok {
+		return 0, nil, false
+	}
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	oldAddr, oldRef := a.sp.kp.xchg(value, off, addr, ref)
+	return oldAddr, oldRef, true
+}
+
+// Close releases the references that the elements hold in their kptr slots,
+// as the kernel does when it frees the map. The elements stay.
+func (a *Array) Close() {
+	if a.sp.kp != nil {
+		a.sp.kp.closeAll()
+	}
+}
+
 // WatchRelease registers fn for [TimerMap.WatchRelease]. An array keeps its
 // elements, but an update without [FlagLock] frees the timer of the element
 // it overwrites, as the kernel's array update does (observed on 5.15 to 7.3),
@@ -125,7 +179,7 @@ func (a *Array) Update(key, value []byte, flags uint64) error {
 	}
 	a.mu.Lock()
 	if !inPlace {
-		a.rel.release(a.elem(i))
+		a.sp.freeValue(&a.rel, a.elem(i))
 	}
 	a.sp.copyValue(a.elem(i), value)
 	a.mu.Unlock()

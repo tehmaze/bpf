@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+	"slices"
 )
 
 // Spec describes a map to create with [New], with the fields of the
@@ -57,6 +58,22 @@ type Spec struct {
 	// TimerOff is the byte offset of the timer in the value. It is ignored
 	// unless HasTimer is set.
 	TimerOff uint32
+
+	// Kptrs are the kptr slots of the value, which the kernel learns from
+	// the BTF of the value, sorted by offset; see [KptrField]. New accepts
+	// them for [TypeHash], [TypePerCPUHash], [TypeLRUHash],
+	// [TypeLRUPerCPUHash], [TypeArray], [TypePerCPUArray],
+	// [TypeTaskStorage] and [TypeSkStorage], the types that the newest
+	// kernels allow; every other type fails with [ErrNotSupported]
+	// (EOPNOTSUPP). A slot that is not 8-aligned, that does not fit in the
+	// value, or that overlaps another slot, the spin lock or the timer
+	// fails with [ErrInvalidSpec]. Only [TypeHash], [TypeLRUHash] and
+	// [TypeArray] hold the references a program stores in a slot, see
+	// [KptrMap]; the others check the fields and then ignore them, and a
+	// program cannot store a reference in them. Updates leave the slots
+	// alone, and release the references of the old value as the kernel
+	// does when it frees the old element.
+	Kptrs []KptrField
 
 	// CPUs is the CPU count of the per-CPU maps and of the LRU maps; zero
 	// means [runtime.NumCPU].
@@ -121,6 +138,28 @@ func New(s Spec) (Map, error) {
 			}
 		}
 		lockOpts = append(lockOpts, WithTimer(s.TimerOff))
+	}
+	if len(s.Kptrs) > 0 {
+		switch s.Type {
+		case TypeHash, TypePerCPUHash, TypeLRUHash, TypeLRUPerCPUHash, TypeArray, TypePerCPUArray, TypeTaskStorage, TypeSkStorage:
+		default:
+			return nil, fmt.Errorf("%w: %v cannot have kptrs in its value", ErrNotSupported, s.Type)
+		}
+		sp := specials{kptrs: slices.Clone(s.Kptrs)}
+		if s.HasSpinLock {
+			sp.lock = spinLock{ok: true, off: s.SpinLockOff}
+		}
+		if s.HasTimer {
+			sp.timer = timerField{ok: true, off: s.TimerOff}
+		}
+		WithKptrs(s.Kptrs...)(&sp)
+		if err := sp.check(s.ValueSize); err != nil {
+			return bad(err.Error())
+		}
+		switch s.Type {
+		case TypeHash, TypeLRUHash, TypeArray:
+			lockOpts = append(lockOpts, WithKptrs(s.Kptrs...))
+		}
 	}
 	fixed := func(key, value uint32) bool { return s.KeySize == key && s.ValueSize == value }
 	switch s.Type {

@@ -237,3 +237,33 @@ func (w *walker) sockHelper(st *verifierState, id int32) (bool, error) {
 	f.Regs[0] = p
 	return true, nil
 }
+
+// skStorageArg checks the arguments of bpf_sk_storage_get and
+// bpf_sk_storage_delete that their prototypes in package ebpf leave open:
+// the socket, which must be a pointer to one, and the initial value, which
+// is NULL or value_size readable bytes. It reports whether it checked
+// argument regno.
+func (w *walker) skStorageArg(st *verifierState, helper string, regno int, m *MapSpec) (bool, error) {
+	if helper != "sk_storage_get" && helper != "sk_storage_delete" {
+		return false, nil
+	}
+	r := &st.cur().Regs[regno]
+	switch {
+	case regno == 2:
+		switch r.Type {
+		case PtrToSockCommon, PtrToSocket, PtrToTCPSock:
+		default:
+			return true, typeMismatch(regno, r, "sock_common, sock, tcp_sock")
+		}
+		return true, nil
+	case regno == 3 && helper == "sk_storage_get":
+		if isZero(r) {
+			return true, nil
+		}
+		if m == nil {
+			return true, notImpl("initial value of %s without a map", helper)
+		}
+		return true, w.helperMem(st, regno, int(m.ValueSize), false)
+	}
+	return false, nil
+}

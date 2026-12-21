@@ -9,13 +9,15 @@ import (
 )
 
 // TestUnreviewedHelper checks that a helper whose prototype package ebpf
-// has, but whose rules the verifier lacks, leaves the program unjudged:
-// bpf_set_retval has a range rule on its argument that the prototype does
-// not carry.
+// has, but whose rules the verifier lacks, leaves the program unjudged. It
+// takes bpf_set_retval off the reviewed list: its prototype does not carry
+// the range rule on its argument.
 func TestUnreviewedHelper(t *testing.T) {
 	if _, ok := ebpf.HelperPrototype(ebpf.HelperSetRetval); !ok {
 		t.Skip("package ebpf has no prototype for bpf_set_retval")
 	}
+	delete(reviewedHelpers, "set_retval")
+	t.Cleanup(func() { reviewedHelpers["set_retval"] = true })
 	p := &Program{Instructions: build(t, func(a *ebpf.Assembler) {
 		a.Emit(ebpf.Mov64Imm(r1, 1), ebpf.CallImm(ebpf.HelperSetRetval), ebpf.Mov64Imm(r0, 1), ebpf.Exit())
 	}), Type: progs.TypeCgroupDevice, GPL: true}

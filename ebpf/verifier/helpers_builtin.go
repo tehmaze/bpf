@@ -169,6 +169,9 @@ var reviewedHelpers = map[string]bool{
 	"for_each_map_elem": true, "get_func_ip": true, "get_attach_cookie": true, "loop": true,
 	"get_func_arg": true, "get_func_ret": true, "get_func_arg_cnt": true, "ima_file_hash": true,
 	"map_lookup_percpu_elem": true,
+	"csum_update":            true, "skb_load_bytes_relative": true, "sk_storage_get": true, "sk_storage_delete": true,
+	"get_netns_cookie": true, "check_mtu": true, "get_retval": true, "set_retval": true, "xdp_store_bytes": true,
+	"get_task_stack": true, "d_path": true, "find_vma": true, "copy_from_user_task": true,
 }
 
 // helper looks a helper prototype up: in the configured table, else in
@@ -187,7 +190,7 @@ func (c *config) helper(id int32) (ebpf.HelperProto, bool) {
 // and that may not fill packet memory: their prototype does not say that
 // they work on packets.
 var rawWriteNoPacket = map[string]bool{
-	"skb_load_bytes": true, "skb_get_tunnel_key": true, "get_current_comm": true,
+	"skb_load_bytes": true, "skb_load_bytes_relative": true, "skb_get_tunnel_key": true, "get_current_comm": true,
 	"probe_read": true, "probe_read_str": true, "probe_read_user": true, "probe_read_kernel": true,
 	"probe_read_user_str": true, "probe_read_kernel_str": true,
 }
@@ -244,6 +247,8 @@ func mapAllowed(helper string, t maps.Type) bool {
 	switch helper {
 	case "tail_call":
 		return t == maps.TypeProgArray
+	case "sk_storage_get", "sk_storage_delete":
+		return t == maps.TypeSkStorage
 	case "perf_event_read", "perf_event_output":
 		return t == maps.TypePerfEventArray
 	case "get_stackid":
@@ -258,7 +263,7 @@ func mapAllowed(helper string, t maps.Type) bool {
 		return false
 	case "map_lookup_elem", "map_update_elem", "map_delete_elem", "map_push_elem":
 		switch t {
-		case maps.TypeProgArray, maps.TypePerfEventArray, maps.TypeRingBuf, maps.TypeStackTrace:
+		case maps.TypeProgArray, maps.TypePerfEventArray, maps.TypeRingBuf, maps.TypeStackTrace, maps.TypeSkStorage:
 			return false
 		}
 	}

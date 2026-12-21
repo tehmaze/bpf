@@ -17,7 +17,6 @@ selftests	verifier_bounds.bpf.o:deduce64_from_32_before_block_start	-	-	-	-	-	-	
 selftests	verifier_bounds.bpf.o:deduce64_from_32_wrapping_32bit	-	-	-	-	-	-	.	.	.	.	.	x	x
 selftests	verifier_bounds.bpf.o:jeq_disagreeing_tnums	-	.	.	.	.	n	n	n	n	n	n	n	n
 selftests	verifier_bounds.bpf.o:jne_disagreeing_tnums	-	.	.	.	.	n	n	n	n	n	n	n	n
-selftests	verifier_bounds.bpf.o:jset_range_analysis	-	.	.	.	.	.	.	n	n	n	n	n	n
 selftests	verifier_bounds.bpf.o:refinement_32bounds_not_overwriting_64bounds	-	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_bounds.bpf.o:signed_unsigned_intersection32_case1	-	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_bounds.bpf.o:signed_unsigned_intersection32_case2	-	.	.	.	.	.	x	x	x	x	x	x	x
@@ -36,8 +35,6 @@ selftests	verifier_cgroup_storage.bpf.o:non_zero_flags_on_a_pruned_path	-	x	x	x	
 selftests	verifier_const.bpf.o:tcx1	-	.	.	.	n	n	n	n	n	n	n	n	n
 selftests	verifier_const.bpf.o:tcx2	-	.	.	.	n	n	n	n	n	n	n	n	n
 selftests	verifier_const.bpf.o:tcx3	-	.	.	.	n	n	n	n	n	n	n	n	n
-selftests	verifier_ctx.bpf.o:ctx_pointer_to_helper_1	n	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_ctx.bpf.o:ctx_pointer_to_helper_3	n	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_ctx.bpf.o:invalid_narrow_loadbpf_sock_addrsk	n	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_ctx.bpf.o:invalid_narrow_loadbpf_sock_opssk	n	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_ctx.bpf.o:invalid_narrow_loadbpf_sock_opsskb_data	n	n	n	n	n	n	n	n	n	n	n	n	n
@@ -55,12 +52,6 @@ selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_var	-	-	-	-	-	n	n
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_zero	-	-	-	-	-	n	n	n	n	n	n	n	n
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_neg	-	-	-	-	-	n	n	n	n	n	n	n	n
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_var	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_ctx.bpf.o:null_check_4_ctx_const	.	.	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_ctx.bpf.o:null_check_5_null_connect	-	.	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_ctx.bpf.o:null_check_6_null_bind	-	.	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_ctx.bpf.o:or_null_check_1_ctx	-	.	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_ctx.bpf.o:or_null_check_2_null	-	.	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_ctx.bpf.o:or_null_check_3_1	.	.	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_ctx.bpf.o:padding_ctx_access_bpf_sk_lookup	-	-	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_ctx.bpf.o:padding_ctx_access_bpf_sock	n	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_ctx.bpf.o:padding_ctx_access_bpf_sock_addr	n	n	n	n	n	n	n	n	n	n	n	n	n
@@ -92,7 +83,6 @@ selftests	verifier_ctx.bpf.o:syscall_ctx_unbounded_var_off	-	-	-	n	n	n	n	n	n	n	n
 selftests	verifier_ctx.bpf.o:syscall_ctx_var_off_read	-	-	-	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_ctx.bpf.o:syscall_ctx_var_off_write	-	-	-	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_ctx.bpf.o:unaligned_ctx_access_bpf_nf_ctxskb	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_ctx.bpf.o:unmodified_ctx_pointer_to_helper	n	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_ctx_sk_msg.bpf.o:access_family_in_sk_msg	n	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_ctx_sk_msg.bpf.o:access_size_in_sk_msg	-	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_ctx_sk_msg.bpf.o:direct_packet_access_sk_msg	n	n	n	n	n	n	n	n	n	n	n	n	n
@@ -241,7 +231,6 @@ selftests	verifier_may_goto_1.bpf.o:timed_may_goto_preserves_regs	-	-	-	n	n	n	n	
 selftests	verifier_meta_access.bpf.o:meta_access_check_base_load_via_copy	.	.	.	.	.	.	.	.	.	.	x	x	.
 selftests	verifier_movsx.bpf.o:mov64sx_s32_varoff_2	-	.	.	.	.	n	n	n	n	n	n	n	n
 selftests	verifier_movsx.bpf.o:mov64sx_s32_varoff_3	-	.	.	.	.	n	n	n	n	n	n	n	n
-selftests	verifier_mtu.bpf.o:tc_uninit_mtu	-	.	.	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_netfilter_ctx.bpf.o:with_invalid_ctx_access_test1	-	-	-	-	-	n	n	n	n	n	n	n	n
 selftests	verifier_netfilter_ctx.bpf.o:with_invalid_ctx_access_test2	-	-	-	-	-	n	n	n	n	n	n	n	n
 selftests	verifier_netfilter_ctx.bpf.o:with_invalid_ctx_access_test3	-	-	-	-	-	n	n	n	n	n	n	n	n
@@ -267,11 +256,6 @@ selftests	verifier_scalar_ids.bpf.o:ldsx_fill_scalar_id_not_shared	.	.	.	.	.	n	n
 selftests	verifier_search_pruning.bpf.o:and_register_parent_chain_bug	-	.	x	x	.	.	.	.	.	.	.	.	.
 selftests	verifier_search_pruning.bpf.o:be_verified_invalid_stack_access	-	.	x	x	.	.	.	.	.	.	.	.	.
 selftests	verifier_search_pruning.bpf.o:liveness_pruning_and_write_screening	n	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_set_retval.bpf.o:cgroup_dev_set_retval_0	-	.	.	.	n	n	n	n	n	n	n	n	n
-selftests	verifier_set_retval.bpf.o:cgroup_dev_set_retval_1	.	.	.	.	n	n	n	n	n	n	n	n	n
-selftests	verifier_set_retval.bpf.o:cgroup_dev_set_retval_neg_4096	.	.	.	.	n	n	n	n	n	n	n	n	n
-selftests	verifier_set_retval.bpf.o:cgroup_dev_set_retval_neg_maxerrno	-	.	.	.	n	n	n	n	n	n	n	n	n
-selftests	verifier_set_retval.bpf.o:cgroup_dev_set_retval_pruning_bypass	.	.	.	.	n	n	n	n	n	n	n	n	n
 selftests	verifier_sock.bpf.o:ctx_reuseport_array_key_flags	n	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_sock.bpf.o:field_bpf_sk_release_sk_1	-	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_sock.bpf.o:field_bpf_sk_release_sk_2	-	n	n	n	n	n	n	n	n	n	n	n	n
@@ -321,5 +305,4 @@ selftests	verifier_var_off.bpf.o:stack_write_followed_by_read	-	.	x	x	.	.	.	.	.	
 selftests	verifier_var_off.bpf.o:variable_offset_ctx_access	n	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_var_off.bpf.o:variable_offset_stack_access_ok	n	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_var_off.bpf.o:variable_offset_stack_access_unbounded	n	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_xdp.bpf.o:xdp_store_bytes_from_ro_map	-	.	.	.	n	n	n	n	n	n	n	n	n
 selftests	verifier_xdp_direct_packet_access.bpf.o:pkt_regsafe_class_displacement	-	.	.	.	.	.	.	.	.	.	x	x	.

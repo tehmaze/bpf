@@ -175,6 +175,19 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 			return err
 		}
 		r := &f.Regs[regno]
+		if done, err := w.skStorageArg(st, proto.Name, regno, m); done {
+			if err != nil {
+				return err
+			}
+			continue
+		}
+		if regno == 1 && proto.Name == "get_netns_cookie" {
+			// The context argument may be NULL.
+			if isZero(r) {
+				continue
+			}
+			a = ebpf.ArgPtrToCtx
+		}
 		switch a {
 		case ebpf.ArgConstMapPtr:
 			if r.Type != ConstPtrToMap {
@@ -209,7 +222,10 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 			if a == ebpf.ArgPtrToInt {
 				size = 4
 			}
-			if err := w.helperMem(st, regno, size, true); err != nil {
+			// bpf_check_mtu reads the length it is given before it
+			// writes the MTU back, so the length must be set.
+			write := proto.Name != "check_mtu"
+			if err := w.helperMem(st, regno, size, write); err != nil {
 				return err
 			}
 		case ebpf.ArgPtrToMem, ebpf.ArgPtrToMemOrNull, ebpf.ArgPtrToUninitMem:
@@ -251,7 +267,11 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 			if r.Type != PtrToCtx {
 				return typeMismatch(regno, r, "ctx")
 			}
-			if c, _ := r.Var.IsConst(); r.Off != 0 || c != 0 {
+			c, ok := r.Var.IsConst()
+			if !ok {
+				return errf(KindContext, "variable ctx access var_off=%s disallowed", r.Var.Var)
+			}
+			if r.Off != 0 || c != 0 {
 				return errf(KindContext, "dereference of modified ctx ptr R%d off=%d disallowed", regno, r.Off)
 			}
 		case ebpf.ArgPtrToStack:
@@ -269,6 +289,16 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 			if c, ok := r.Var.IsConst(); (r.Off != 0 || !ok || c != 0) && w.c.allocMemOffsetChecked() {
 				return errf(KindMemAccess, "R%d must have zero offset when passed to release func or trusted arg to kfunc", regno)
 			}
+		}
+	}
+	if proto.Name == "set_retval" && w.c.since(7, 2) {
+		// Linux 7.2 holds the value, an int, to the range of an errno.
+		if f.Regs[1].Type != Scalar {
+			return notImpl("pointer passed to bpf_set_retval")
+		}
+		if v := f.Regs[1].Var; v.S32Min < -4095 || v.S32Max > 0 {
+			return errf(KindReturn, "At bpf_set_retval the register R1 has smin=%d smax=%d should have been in [-4095, 0]",
+				v.S32Min, v.S32Max)
 		}
 	}
 	if proto.Name == "snprintf" {

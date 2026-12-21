@@ -182,6 +182,7 @@ func (in *Interp) Run() (*Result, error) {
 	res.DataOut = append([]byte(nil), s.Data()...)
 	res.Ctx = CtxOut{Mark: s.Mark, QueueMapping: s.QueueMapping, Priority: s.Priority, TCIndex: s.TCIndex, CB: s.CB, Tstamp: s.Tstamp}
 	res.After = in.Dump()
+	res.Now = [2]uint64{fixedClock / 1e9, fixedClock / 1e9}
 	res.Redirect = s.Redirect
 	return res, nil
 }

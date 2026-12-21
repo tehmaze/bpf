@@ -64,7 +64,7 @@ func TestPodToPodInterpreter(t *testing.T) {
 	}
 	ty := typesOf(in.Coll)
 	for _, e := range ct.Entries {
-		t.Logf("ct4: %s%s", describeKey(ty.Fields, ty.Maps["cilium_ct4_global"].Key, e.Key), describeValue(ty.Fields, ty.Maps["cilium_ct4_global"].Value, e, false))
+		t.Logf("ct4: %s%s", describeKey(ty.Fields, ty.Maps["cilium_ct4_global"].Key, e.Key), describeValue(ty.Fields, ty.Maps["cilium_ct4_global"], e, false))
 	}
 	for name, m := range res.After {
 		if a, r, c := churn(res.Before[name], m); a+r+c > 0 {

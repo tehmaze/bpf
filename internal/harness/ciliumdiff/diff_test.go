@@ -142,3 +142,54 @@ func TestCompareChanges(t *testing.T) {
 		t.Errorf("changes = %q", r.Changes)
 	}
 }
+
+func TestCompareRelativeClock(t *testing.T) {
+	ty, enc := diffFixture(t)
+	one := func(v []byte) Dump { return dumpOf(false, Entry{Key: key(1), Values: [][]byte{v}}) }
+	empty := dumpOf(false)
+	rel := Masks{Values: []Mask{{Map: "m", Path: "id", Reason: "clock seconds", Relative: true}}}
+	run := func(id uint32, now [2]uint64) *Result {
+		r := result(empty, one(enc(Set("id", id))))
+		r.Now = now
+		return r
+	}
+	tests := []struct {
+		name string
+		k, v *Result
+		want bool // agreement
+	}{
+		{"same distance", run(61, [2]uint64{1, 1}), run(1060, [2]uint64{1000, 1000}), true},
+		{"the kernel's clock ticked during the run", run(61, [2]uint64{0, 1}), run(1060, [2]uint64{1000, 1000}), true},
+		{"different distance", run(65, [2]uint64{1, 1}), run(1060, [2]uint64{1000, 1000}), false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			r := Compare(tc.k, tc.v, ty, rel)
+			if r.Equal() != tc.want {
+				t.Errorf("Equal = %v, want %v:\n%s", r.Equal(), tc.want, r)
+			}
+			if tc.want && len(r.Unused) != 0 {
+				t.Errorf("the mask applied but is reported unused: %v", r.Unused)
+			}
+		})
+	}
+}
+
+func TestCompareDataSectionVariables(t *testing.T) {
+	ty, enc := diffFixture(t)
+	outer := ty.Maps["m"].Value
+	ty.Maps["m"] = MapTypes{Key: tU32, Vars: []VarSpan{{Name: "scratch", Off: 8, Size: 48, Type: outer}}}
+	val := func(id uint32) []byte {
+		v := make([]byte, 64)
+		copy(v[8:], enc(Set("id", id)))
+		return v
+	}
+	d := func(id uint32) Dump { return dumpOf(false, Entry{Key: key(0), Values: [][]byte{val(id)}}) }
+	k, v := result(dumpOf(false), d(1)), result(dumpOf(false), d(2))
+	if r := Compare(k, v, ty, Masks{}); r.Equal() || !strings.Contains(r.String(), "scratch.id: kernel 1") {
+		t.Errorf("the field of the variable is not named:\n%s", r)
+	}
+	if r := Compare(k, v, ty, Masks{Values: []Mask{{Map: "m", Path: "scratch.id", Reason: "test"}}}); !r.Equal() {
+		t.Errorf("masked by variable path:\n%s", r)
+	}
+}

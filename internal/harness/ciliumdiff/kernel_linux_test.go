@@ -34,6 +34,16 @@ func TestCiliumDifferential(t *testing.T) {
 	for _, sc := range []*Scenario{PodToPodSYN()} {
 		t.Run(sc.Name, func(t *testing.T) {
 			sc.Kernel = k
+			// The comparison of queue_mapping is only meaningful if the
+			// kernel's test run reports the field: let the kernel decide.
+			reported, got, err := KernelReportsQueueMapping()
+			if err != nil {
+				t.Fatalf("probing queue_mapping: %v", err)
+			}
+			t.Logf("kernel %v: a program stored 5 in queue_mapping, ctx_out says %d (reported: %v)", k, got, reported)
+			if !reported {
+				sc.Masks.Ctx = append(sc.Masks.Ctx, CtxMask{Field: "QueueMapping", Reason: "the kernel's test run does not copy queue_mapping back to ctx_out"})
+			}
 			kr, err := RunKernel(path, sc)
 			if err != nil {
 				t.Fatalf("kernel %v: %v", k, err)

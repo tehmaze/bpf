@@ -226,7 +226,9 @@ func RunKernel(path string, sc *Scenario) (*Result, error) {
 		DataSizeIn: uint32(len(data)), DataIn: addr(data), DataSizeOut: uint32(len(dout)), DataOut: addr(dout),
 		CtxSizeIn: uint32(len(in)), CtxIn: addr(in), CtxSizeOut: uint32(len(out)), CtxOut: addr(out),
 	}
+	now0 := monotonicSeconds()
 	e := testRunSyscall(&attr)
+	res.Now = [2]uint64{now0, monotonicSeconds()}
 	runtime.KeepAlive(data)
 	runtime.KeepAlive(dout)
 	runtime.KeepAlive(in)
@@ -305,4 +307,45 @@ func tailLines(log []byte, n int) string {
 	}
 	lines := strings.Split(strings.TrimRight(string(log), "\n"), "\n")
 	return strings.Join(lines[max(0, len(lines)-n):], "\n")
+}
+
+// monotonicSeconds is the whole seconds of CLOCK_MONOTONIC, the clock of
+// bpf_ktime_get_ns.
+func monotonicSeconds() uint64 {
+	var ts unix.Timespec
+	if err := unix.ClockGettime(unix.CLOCK_MONOTONIC, &ts); err != nil {
+		return 0
+	}
+	return uint64(ts.Sec)
+}
+
+// KernelReportsQueueMapping asks the running kernel whether its test run
+// copies the queue_mapping of the skb back in ctx_out: a program stores 5 in
+// the field and returns 0, and the answer is the value in ctx_out. A run that
+// does not report the field leaves it 0, so the comparison of a program that
+// sets the field is not meaningful and the differ drops it.
+func KernelReportsQueueMapping() (reported bool, got uint32, err error) {
+	fd, err := loadKernelProgram("qmap", "GPL", []ebpf.Instruction{
+		ebpf.StW(ebpf.R1, skbQueueMapping, 5), ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit(),
+	})
+	if err != nil {
+		return false, 0, err
+	}
+	defer func() { _ = unix.Close(fd) }()
+	size, err := kernelCtxOutSize()
+	if err != nil {
+		return false, 0, err
+	}
+	frame, in, out := make([]byte, 64), make([]byte, ctxInSize), make([]byte, size)
+	attr := testRunAttr{ProgFD: uint32(fd), Repeat: 1, DataSizeIn: uint32(len(frame)), DataIn: addr(frame),
+		CtxSizeIn: uint32(len(in)), CtxIn: addr(in), CtxSizeOut: uint32(len(out)), CtxOut: addr(out)}
+	e := testRunSyscall(&attr)
+	runtime.KeepAlive(frame)
+	runtime.KeepAlive(in)
+	runtime.KeepAlive(out)
+	if e != 0 {
+		return false, 0, fmt.Errorf("BPF_PROG_TEST_RUN: %w", e)
+	}
+	got = binary.NativeEndian.Uint32(out[skbQueueMapping:])
+	return got == 5, got, nil
 }

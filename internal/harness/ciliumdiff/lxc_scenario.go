@@ -116,15 +116,25 @@ func PodToPodSYN() *Scenario {
 }
 
 // ctMasks are the time-derived fields of the entries of the connection
-// tracking maps: the lifetime is the expiry in seconds of the clock of the
-// run, and the report stamps are the clock at the last report. The kernel's
-// clock is its own; the interpreter's is fixed.
+// tracking maps and of the scratch copies the program keeps in its global
+// data (the variables named in scratch, in section .data.aux): the lifetime
+// is the expiry and the report stamps are the time of the last report, all in
+// seconds of the clock of the run. The kernel's clock is its own and the
+// interpreter's is fixed, so the fields are compared as distances from the
+// clock of each run.
 func ctMasks(names ...string) []Mask {
+	const reason = "clock seconds: the kernel's and the interpreter's clocks differ, so the value is compared relative to each run's clock"
 	var out []Mask
-	for _, n := range names {
+	add := func(m, prefix string) {
 		for _, f := range []string{"lifetime", "last_tx_report", "last_rx_report"} {
-			out = append(out, Mask{Map: n, Path: f, Reason: "derived from the clock of the run, which the kernel and the interpreter do not share"})
+			out = append(out, Mask{Map: m, Path: prefix + f, Reason: reason, Relative: true})
 		}
+	}
+	for _, n := range names {
+		add(n, "")
+	}
+	for _, scratch := range []string{"__aux_ct_create4_entry", "__aux_ct_create6_entry"} {
+		add(".data.aux", scratch+".")
 	}
 	return out
 }

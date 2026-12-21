@@ -58,6 +58,11 @@ type Result struct {
 	// Before and After are the maps before and after the run.
 	Before, After Dump
 
+	// Now is the clock of the run in whole seconds, as the program reads it
+	// (bpf_ktime_get_ns / 1e9): the first and the last value seen while the
+	// program ran. A [Mask] with Relative set uses it.
+	Now [2]uint64
+
 	// Redirect is the target of the last bpf_redirect of the interpreter's
 	// run; the kernel's test run does not show it. It is nil when the program
 	// made none, and it is not compared.
@@ -68,6 +73,53 @@ type Result struct {
 type MapTypes struct {
 	// Key and Value are BTF type ids; 0 compares and prints raw bytes.
 	Key, Value uint32
+
+	// Vars are the variables of a global data map, whose value is a whole
+	// data section. Each is read as its own BTF type and its fields are named
+	// "variable.field". When set, Value is not used.
+	Vars []VarSpan
+}
+
+// VarSpan is a variable's place in the value of a global data map.
+type VarSpan struct {
+	Name      string
+	Off, Size uint32
+	Type      uint32 // BTF type, 0 for none
+}
+
+// typed says whether values of the map can be read field by field.
+func (mt MapTypes) typed() bool { return mt.Value != 0 || len(mt.Vars) > 0 }
+
+// leaves reads one value of the map.
+func (mt MapTypes) leaves(f *Fields, val []byte) ([]Leaf, error) {
+	if len(mt.Vars) == 0 {
+		return f.Leaves(mt.Value, val)
+	}
+	var out []Leaf
+	for _, v := range mt.Vars {
+		if int(v.Off+v.Size) > len(val) {
+			return nil, fmt.Errorf("%w: variable %s is outside the value", ErrField, v.Name)
+		}
+		raw := val[v.Off : v.Off+v.Size]
+		if v.Type == 0 {
+			out = append(out, Leaf{Path: v.Name, Bit: v.Off * 8, Bits: v.Size * 8, Bytes: slices.Clone(raw)})
+			continue
+		}
+		ls, err := f.Leaves(v.Type, raw)
+		if err != nil {
+			return nil, err
+		}
+		for _, l := range ls {
+			if l.Path == "" {
+				l.Path = v.Name
+			} else {
+				l.Path = v.Name + "." + l.Path
+			}
+			l.Bit += v.Off * 8
+			out = append(out, l)
+		}
+	}
+	return out, nil
 }
 
 // Types are the BTF types of the maps of an object, by map name.
@@ -80,10 +132,18 @@ type Types struct {
 // path of the value type; it covers everything below it. The reason is
 // required: a mask is a statement that the two sides cannot agree on the
 // field, and it says why.
+//
+// A mask with Relative set is for a field that holds a time in seconds of the
+// clock of the run. The sides do not share a clock, so the field is not
+// ignored: each side's value is taken relative to its own clock
+// ([Result.Now]), and the two must agree on that. A field that means "expires
+// 60 seconds from now" passes, and one that is off by some other amount does
+// not.
 type Mask struct {
-	Map    string
-	Path   string
-	Reason string
+	Map      string
+	Path     string
+	Reason   string
+	Relative bool
 }
 
 // CtxMask excludes a field of [CtxOut] ("Mark", "Tstamp", "CB[2]") from the
@@ -152,6 +212,7 @@ func Compare(kernel, interp *Result, ty Types, masks Masks) *Report {
 		r.Diffs = append(r.Diffs, d)
 	}
 	r.diffCtx(kernel.Ctx, interp.Ctx, masks)
+	clocks := clocks{kernel: kernel.Now, interp: interp.Now}
 
 	used := map[int]bool{}
 	names := map[string]bool{}
@@ -171,7 +232,7 @@ func Compare(kernel, interp *Result, ty Types, masks Masks) *Report {
 		if line := summary(name, kernel.Before[name], km, interp.Before[name], im); line != "" {
 			r.Changes = append(r.Changes, line)
 		}
-		if d := diffMap(name, km, im, mt, ty.Fields, masks, used); d != "" {
+		if d := diffMap(name, km, im, mt, ty.Fields, masks, used, clocks); d != "" {
 			r.Diffs = append(r.Diffs, d)
 		}
 	}
@@ -287,7 +348,7 @@ func equalValues(a, b Entry) bool {
 }
 
 // diffMap compares two dumps of one map and describes the differences.
-func diffMap(name string, k, v *MapDump, mt MapTypes, f *Fields, masks Masks, used map[int]bool) string {
+func diffMap(name string, k, v *MapDump, mt MapTypes, f *Fields, masks Masks, used map[int]bool, c clocks) string {
 	ke, ve := entryMap(k), entryMap(v)
 	keys := map[string]bool{}
 	for key := range ke {
@@ -303,11 +364,11 @@ func diffMap(name string, k, v *MapDump, mt MapTypes, f *Fields, masks Masks, us
 		label := describeKey(f, mt.Key, []byte(key))
 		switch {
 		case !kok:
-			blocks = append(blocks, fmt.Sprintf("  key %s: only in the interpreter%s", label, describeValue(f, mt.Value, vEnt, v.PerCPU)))
+			blocks = append(blocks, fmt.Sprintf("  key %s: only in the interpreter%s", label, describeValue(f, mt, vEnt, v.PerCPU)))
 		case !vok:
-			blocks = append(blocks, fmt.Sprintf("  key %s: only in the kernel%s", label, describeValue(f, mt.Value, kEnt, k.PerCPU)))
+			blocks = append(blocks, fmt.Sprintf("  key %s: only in the kernel%s", label, describeValue(f, mt, kEnt, k.PerCPU)))
 		default:
-			if lines := diffValue(name, f, mt.Value, kEnt, vEnt, k.PerCPU || v.PerCPU, masks, used); len(lines) > 0 {
+			if lines := diffValue(name, f, mt, kEnt, vEnt, k.PerCPU || v.PerCPU, masks, used, c); len(lines) > 0 {
 				blocks = append(blocks, fmt.Sprintf("  key %s differs:\n    %s", label, strings.Join(lines, "\n    ")))
 			}
 		}
@@ -351,14 +412,14 @@ func leafText(l Leaf) string {
 	return fmt.Sprintf("%s=%d", l.Path, l.Value)
 }
 
-func describeValue(f *Fields, id uint32, e Entry, perCPU bool) string {
-	if id == 0 || f == nil || len(e.Values) == 0 {
+func describeValue(f *Fields, mt MapTypes, e Entry, perCPU bool) string {
+	if !mt.typed() || f == nil || len(e.Values) == 0 {
 		if len(e.Values) == 1 {
 			return " = " + hex.EncodeToString(e.Values[0])
 		}
 		return ""
 	}
-	leaves, err := summed(f, id, e, perCPU)
+	leaves, err := summed(f, mt, e, perCPU)
 	if err != nil {
 		return ""
 	}
@@ -387,10 +448,10 @@ func allZero(b []byte) bool {
 // summed decodes an entry's value; for a per-CPU map the integer leaves are
 // the sums over the CPUs (modulo the width of the field) and byte strings the
 // byte-wise sums.
-func summed(f *Fields, id uint32, e Entry, perCPU bool) ([]Leaf, error) {
+func summed(f *Fields, mt MapTypes, e Entry, perCPU bool) ([]Leaf, error) {
 	var total []Leaf
 	for i, val := range e.Values {
-		leaves, err := f.Leaves(id, val)
+		leaves, err := mt.leaves(f, val)
 		if err != nil {
 			return nil, err
 		}
@@ -420,33 +481,50 @@ func summed(f *Fields, id uint32, e Entry, perCPU bool) ([]Leaf, error) {
 	return total, nil
 }
 
-// masked reports whether the leaf is under a mask of the map, and records
-// in used which masks applied.
-func masked(name, path string, masks Masks, used map[int]bool) bool {
-	hit := false
+// clocks are the clocks of the two runs, in seconds.
+type clocks struct {
+	kernel [2]uint64
+	interp [2]uint64
+}
+
+// maskFor returns the mask of the map that covers the field path.
+func maskFor(name, path string, masks Masks) (int, bool) {
 	for i, m := range masks.Values {
 		if m.Map != name {
 			continue
 		}
 		if m.Path == "" || path == m.Path || strings.HasPrefix(path, m.Path+".") || strings.HasPrefix(path, m.Path+"[") {
-			hit = true
-			used[i] = true
+			return i, true
 		}
 	}
-	return hit
+	return 0, false
+}
+
+// sameRelative reports whether two clock readings are the same distance from
+// the clocks of their runs: some reading of the kernel's clock during the run
+// puts kv at the distance that iv has from the interpreter's.
+func sameRelative(kv, iv uint64, c clocks) bool {
+	for ni := c.interp[0]; ni <= c.interp[1]; ni++ {
+		for nk := c.kernel[0]; nk <= c.kernel[1]; nk++ {
+			if int64(kv)-int64(nk) == int64(iv)-int64(ni) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // diffValue compares two entries with the same key and returns one line for
 // every field that differs.
-func diffValue(name string, f *Fields, id uint32, k, v Entry, perCPU bool, masks Masks, used map[int]bool) []string {
-	if id == 0 || f == nil {
+func diffValue(name string, f *Fields, mt MapTypes, k, v Entry, perCPU bool, masks Masks, used map[int]bool, c clocks) []string {
+	if !mt.typed() || f == nil {
 		if slices.EqualFunc(k.Values, v.Values, bytes.Equal) {
 			return nil
 		}
 		return []string{fmt.Sprintf("kernel %x, interpreter %x", k.Values, v.Values)}
 	}
-	kl, kerr := summed(f, id, k, perCPU)
-	vl, verr := summed(f, id, v, perCPU)
+	kl, kerr := summed(f, mt, k, perCPU)
+	vl, verr := summed(f, mt, v, perCPU)
 	if kerr != nil || verr != nil || len(kl) != len(vl) {
 		return []string{fmt.Sprintf("cannot decode: kernel %v, interpreter %v", kerr, verr)}
 	}
@@ -456,12 +534,19 @@ func diffValue(name string, f *Fields, id uint32, k, v Entry, perCPU bool, masks
 		if a.Value == b.Value && bytes.Equal(a.Bytes, b.Bytes) {
 			continue
 		}
-		if masked(name, a.Path, masks, used) {
+		if mi, ok := maskFor(name, a.Path, masks); ok {
+			if !masks.Values[mi].Relative {
+				used[mi] = true
+				continue
+			}
+			if a.Bytes == nil && sameRelative(a.Value, b.Value, c) {
+				used[mi] = true
+				continue
+			}
+			lines = append(lines, fmt.Sprintf("%s: kernel %s, interpreter %s, and they are not the same distance from the clocks (kernel %v, interpreter %v)", a.Path, leafValue(a), leafValue(b), c.kernel, c.interp))
 			continue
 		}
-		{
-			lines = append(lines, fmt.Sprintf("%s: kernel %s, interpreter %s", a.Path, leafValue(a), leafValue(b)))
-		}
+		lines = append(lines, fmt.Sprintf("%s: kernel %s, interpreter %s", a.Path, leafValue(a), leafValue(b)))
 	}
 	if len(lines) > 0 || perCPU {
 		return lines
@@ -471,7 +556,7 @@ func diffValue(name string, f *Fields, id uint32, k, v Entry, perCPU bool, masks
 	if len(k.Values) == 1 && len(v.Values) == 1 {
 		kb, vb := slices.Clone(k.Values[0]), slices.Clone(v.Values[0])
 		for _, l := range kl {
-			if masked(name, l.Path, masks, map[int]bool{}) {
+			if _, ok := maskFor(name, l.Path, masks); ok {
 				clearBits(kb, l)
 				clearBits(vb, l)
 			}

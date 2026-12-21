@@ -79,6 +79,13 @@ func typesOf(c *object.Collection) Types {
 	ty := Types{Fields: NewFields(c.BTF), Maps: map[string]MapTypes{}}
 	for _, m := range c.Maps {
 		if m.Internal {
+			mt := MapTypes{}
+			for _, v := range c.Variables() {
+				if v.Section == m.Name {
+					mt.Vars = append(mt.Vars, VarSpan{Name: v.Name, Off: v.Offset, Size: v.Size, Type: v.Type})
+				}
+			}
+			ty.Maps[m.Name] = mt
 			continue
 		}
 		ty.Maps[m.Name] = MapTypes{Key: m.Key, Value: m.Value}
@@ -141,15 +148,26 @@ func splitCPUs(buf []byte, valueSize uint32) [][]byte {
 // and plain hash maps. Nothing in a scenario gets near it.
 const maxEntriesCap = 65536
 
+// perfEventCPUs is the size given to a perf event array that declares none.
+// The guests have at most this many CPUs, and nothing reads the events.
+const perfEventCPUs = 64
+
 // CapEntries lowers the capacity of the big hash maps of coll to
-// maxEntriesCap. Both sides of a comparison must do it, since a map's
-// capacity decides when it evicts.
+// maxEntriesCap, and gives a perf event array without entries one per
+// possible CPU, as a loader does. Both sides of a comparison must do it,
+// since a map's capacity decides when it evicts.
 func CapEntries(coll *object.Collection) {
 	for _, m := range coll.Maps {
 		switch m.Type {
 		case maps.TypeHash, maps.TypeLRUHash, maps.TypePerCPUHash, maps.TypeLRUPerCPUHash:
 			if m.MaxEntries > maxEntriesCap && m.Flags&0x1 == 0 { // not BPF_F_NO_PREALLOC
 				m.MaxEntries = maxEntriesCap
+			}
+		case maps.TypePerfEventArray:
+			// A loader sizes a perf event array that declares no entries
+			// to the number of possible CPUs; the kernel refuses zero.
+			if m.MaxEntries == 0 {
+				m.MaxEntries = perfEventCPUs
 			}
 		}
 	}

@@ -32,5 +32,8 @@ and the module intends to follow [Semantic Versioning](https://semver.org/).
 - `tetragon`: reads the uprobe fields `data`, `btfPath`, `binaryDigests` and
   `ignore` and the fd actions, and reports them as not evaluated;
   `bpf-tracing` always prints such warnings.
+- `tetragon`: a verdict that depends on a part of the policy that is not
+  evaluated is unknown (`Verdict.Unknown`), and `bpf-tracing test` does not
+  count it as passed.
 - `bpf-tracing lint` flags a uprobe `Override` on kernels without uprobe
   register writes (Linux 6.18).

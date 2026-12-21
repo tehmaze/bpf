@@ -378,7 +378,7 @@ func TestRebuildAgreement(t *testing.T) {
 // series without backporting BPF features (oracle 6), by the series their
 // kernel is based on. The ci-kernels are the baseline.
 var nonBackporting = []string{
-	"debian-12", "debian-13", "oracle-9-uek8", "ubuntu-22.04", "ubuntu-26.04",
+	"debian-12", "debian-13", "oracle-10-uek8", "oracle-9-uek8", "ubuntu-22.04", "ubuntu-26.04",
 	"ubuntu-24.04", "ubuntu-22.04-hwe", "ubuntu-24.04-hwe", "ubuntu-26.04-hwe",
 }
 

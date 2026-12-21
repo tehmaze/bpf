@@ -1,8 +1,8 @@
 Recorded kernel profiles, one NAME.json.gz per kernel. NAME is that of the
 kernel's profile in the kernel package, which has its features. A profile of an
 arm64 kernel ends in -arm64; one without a suffix is of an x86_64 kernel. The
-features of oracle-9-uek8-arm64 and oracle-10-uek8 are not recorded, so the
-kernel package has no profile of those names.
+features of oracle-9-uek8-arm64 are not recorded, so the kernel package has no
+profile of that name.
 
 mainline-* profiles are written by cmd/tetragonkern-record on a running kernel.
 

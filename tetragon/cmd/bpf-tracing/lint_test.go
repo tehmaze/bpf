@@ -61,8 +61,8 @@ func TestLint(t *testing.T) {
 		},
 		{
 			name: "kernel without recorded features", code: exitUsage,
-			args:   []string{"lint", "-profile", "oracle-10-uek8", lintdata + "/ok.yaml"},
-			stderr: []string{"the features of kernel oracle-10-uek8 are not recorded; -features NAME takes those of another profile"},
+			args:   []string{"lint", "-profile", "oracle-9-uek8-arm64", lintdata + "/ok.yaml"},
+			stderr: []string{"the features of kernel oracle-9-uek8-arm64 are not recorded; -features NAME takes those of another profile"},
 		},
 		{
 			name: "unknown features profile", code: exitUsage,

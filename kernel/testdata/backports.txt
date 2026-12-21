@@ -120,6 +120,11 @@
 - prog lirc_mode2: present -> absent
 - attach lirc_mode2: present -> absent
 
+## oracle-10-uek8 base 6.12 backported 1 missing 2
++ syscall rseq_slice_yield: absent -> present
+- prog lirc_mode2: present -> absent
+- attach lirc_mode2: present -> absent
+
 ## oracle-9-rhck base 5.14 backported 82 missing 2
 + isa memsx: absent -> present
 + isa sdiv: absent -> present

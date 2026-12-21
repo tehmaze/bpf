@@ -177,9 +177,10 @@ func init() {
 //	                           instruction pointer to a function that
 //	                           returns at once
 //
-// Not implemented: bpf_task_pt_regs (175), bpf_copy_from_user_task (191)
-// and bpf_get_current_ancestor_cgroup_id (123). The stack helpers are in
-// helpers_stack.go and bpf_perf_event_output in helpers_ringbuf.go.
+// Not implemented: bpf_task_pt_regs (175) and
+// bpf_get_current_ancestor_cgroup_id (123). The stack helpers are in
+// helpers_stack.go, bpf_copy_from_user_task in helpers_task_trace.go and
+// bpf_perf_event_output in helpers_ringbuf.go.
 func registerTraceHelpers(h *HelperSet, cfg *helperConfig) {
 	now := func(c *Call) uint64 {
 		if f := c.Env().Now; f != nil {

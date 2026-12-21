@@ -124,9 +124,9 @@
 // interpreter implements bpf_loop (helper 181) and bpf_for_each_map_elem
 // (164) in [DefaultHelpers] after the kernel: flags must be 0, the callback
 // returns 0 to continue and non-zero to stop, and nr_loops is at most 1<<23.
-// The callbacks of the timer and find_vma helpers are not run, since there are
-// no timers or address spaces here, but a helper of your own can run them the
-// same way. The address is a value of the region that is never mapped, so a
+// bpf_find_vma (180) runs its callback once with the mapping of
+// [ctx.Task.VMAs] that holds the address. The timer helpers are not
+// implemented, so their callbacks never run. The address is a value of the region that is never mapped, so a
 // program cannot read or write through it.
 //
 // # Bounded loops and jump tables

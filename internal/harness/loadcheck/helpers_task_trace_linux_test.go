@@ -244,17 +244,23 @@ func TestOracleGetTaskStack(t *testing.T) {
 // end of the test.
 func ttMapping(t *testing.T) (addr uint64, pattern []byte) {
 	t.Helper()
-	b, err := unix.Mmap(-1, 0, 8192, unix.PROT_READ|unix.PROT_WRITE, unix.MAP_ANON|unix.MAP_PRIVATE)
+	// Three pages, of which only the middle one stays: the holes on both
+	// sides keep the kernel from merging it with a neighbouring mapping
+	// while the test runs.
+	b, err := unix.Mmap(-1, 0, 3*4096, unix.PROT_READ|unix.PROT_WRITE, unix.MAP_ANON|unix.MAP_PRIVATE)
 	if err != nil {
 		t.Fatal(err)
 	}
-	addr = uint64(uintptr(unsafe.Pointer(&b[0])))
+	base := uintptr(unsafe.Pointer(&b[0]))
+	addr = uint64(base) + 4096
 	for i := range 4096 {
-		b[i] = byte(i*7 + 3)
+		b[4096+i] = byte(i*7 + 3)
 	}
-	pattern = append([]byte(nil), b[:4096]...)
-	if _, _, e := unix.Syscall(unix.SYS_MUNMAP, uintptr(addr)+4096, 4096, 0); e != 0 {
-		t.Fatal(e)
+	pattern = append([]byte(nil), b[4096:8192]...)
+	for _, hole := range []uintptr{base, base + 8192} {
+		if _, _, e := unix.Syscall(unix.SYS_MUNMAP, hole, 4096, 0); e != 0 {
+			t.Fatal(e)
+		}
 	}
 	t.Cleanup(func() { _, _, _ = unix.Syscall(unix.SYS_MUNMAP, uintptr(addr), 4096, 0) })
 	return addr, pattern
@@ -344,6 +350,11 @@ func ttMaps(t *testing.T) []ttSelf {
 		m.end, _ = strconv.ParseUint(hi, 16, 64)
 		off, _ := strconv.ParseUint(fs[2], 16, 64)
 		m.pgoff = off / 4096
+		if len(fs) < 6 {
+			// An anonymous mapping: /proc shows offset 0, but the kernel
+			// keeps the page number of its start in vm_pgoff.
+			m.pgoff = m.start / 4096
+		}
 		for i, c := range "rwxs" {
 			if fs[1][i] == byte(c) {
 				m.flags |= 1 << i
@@ -393,7 +404,7 @@ func ttVMAProg(t *testing.T, offs [4]int16, addr uint64, flags int32, sel int) (
 		ebpf.LdxDW(ebpf.R4, ebpf.R2, offs[2]), ebpf.StxDW(ebpf.R3, ebpf.R4, 16),
 		ebpf.LdxDW(ebpf.R4, ebpf.R2, offs[3]), ebpf.StxDW(ebpf.R3, ebpf.R4, 24),
 		ebpf.StxDW(ebpf.R3, ebpf.R1, 32),
-		ebpf.Mov64Imm(ebpf.R0, 7), ebpf.Exit(),
+		ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit(),
 	}
 	a.Label("callback")
 	a.Emit(cb...)

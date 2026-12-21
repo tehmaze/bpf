@@ -9,7 +9,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- `ebpf`: the interpreter runs the packet helpers of Cilium's tc and XDP datapath: the checksum, tunnel key, `bpf_redirect`, `bpf_skb_change_tail` and `bpf_skb_change_type`, and `bpf_xdp_load_bytes` and `bpf_xdp_get_buff_len`. The redirect target and the tunnel key are fields of `ctx.SKB` and `ctx.XDP`.
+- `ebpf`: the packet helpers of Cilium's tc and XDP datapath (checksum
+  replace, tunnel key, redirect, change tail and type, XDP load bytes and
+  buffer length).
 - `ebpf/ctx`: `NewTracingFunc` builds the fentry, fexit, fmod_ret or lsm
   context from the BTF prototype of the attached function, and `Lookup` returns
   the widest layout for those attach types.

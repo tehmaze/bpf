@@ -1,0 +1,394 @@
+//go:build linux
+
+package tetragondiff
+
+import (
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"golang.org/x/sys/unix"
+
+	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/btf"
+	"github.com/tehmaze/bpf/ebpf/maps"
+	"github.com/tehmaze/bpf/ebpf/object"
+	"github.com/tehmaze/bpf/internal/harness/loadcheck"
+	"github.com/tehmaze/bpf/internal/harness/tetragonvm/bpfpolicy"
+	"github.com/tehmaze/bpf/tetragon"
+)
+
+// The programs of the objects the sensor attaches. The others are reached
+// through the tail call arrays, which the object names itself.
+const (
+	entryProgram    = "generic_kprobe_event"
+	returnProgram   = "generic_retkprobe_event"
+	overrideProgram = "generic_kprobe_override"
+)
+
+// eventMap is the ring buffer the programs send their records to.
+const eventMap = "tg_rb_events"
+
+// SkipError says that the kernel lacks something the differential needs. The
+// test skips on it.
+type SkipError struct{ Reason string }
+
+func (e *SkipError) Error() string { return e.Reason }
+
+func skipf(format string, a ...any) error { return &SkipError{Reason: fmt.Sprintf(format, a...)} }
+
+// rig is one hook, loaded twice: in a machine and in the kernel.
+type rig struct {
+	hook *tetragon.Hook
+	m    *bpfpolicy.Machine
+
+	// entry and ret are the kernel objects of the entry and the return
+	// probes; ret is nil for a hook without a return probe.
+	entry, ret *kernelObject
+
+	entryRing, retRing *ring
+	links              []int
+	layout             *Layout
+
+	// notes are what the loader had to leave out.
+	notes []string
+
+	pending *pending
+}
+
+// pending is a call whose entry program ran in the machine.
+type pending struct {
+	call bpfpolicy.Call
+	out  *bpfpolicy.Outcome
+}
+
+// newRig loads the hook of a plan in a machine and in the kernel and attaches
+// the kernel programs. dir holds the objects, target is the BTF of the running
+// kernel.
+func newRig(dir string, plan *Plan, idx int, target *btf.Spec, kv bpf.KernelVersion) (r *rig, err error) {
+	h := plan.Hooks[idx]
+	entryName, retName := ObjectNames(kv)
+	entryPath := filepath.Join(dir, entryName)
+	retPath := filepath.Join(dir, retName)
+	for _, p := range []string{entryPath, retPath} {
+		if _, err := os.Stat(p); err != nil {
+			return nil, skipf("the object %s for kernel %d.%d is missing: %v", filepath.Base(p), kv.Major, kv.Minor, err)
+		}
+	}
+	r = &rig{hook: h}
+	defer func() {
+		if err != nil {
+			r.close()
+			r = nil
+		}
+	}()
+
+	enc, err := bpfpolicy.Encode(h)
+	if err != nil {
+		return nil, fmt.Errorf("hook %d: %w", idx, err)
+	}
+	enc.Mode = bpfpolicy.PolicyMode(plan.Policy)
+
+	// The machine: one program set for the hook, as the agent loads them with
+	// kprobe multi disabled.
+	if r.m, err = bpfpolicy.NewMachine(entryPath, target); err != nil {
+		return nil, fmt.Errorf("the machine: %w", err)
+	}
+	if err = r.m.LoadAt(0, enc); err != nil {
+		return nil, fmt.Errorf("the machine: %w", err)
+	}
+	if h.Return {
+		if _, err = bpfpolicy.NewReturnMachine(retPath, target, 1, r.m); err != nil {
+			return nil, fmt.Errorf("the machine of the return probe: %w", err)
+		}
+		if err = r.m.LoadReturnAt(0, enc); err != nil {
+			return nil, fmt.Errorf("the machine of the return probe: %w", err)
+		}
+	}
+	if r.layout, err = LayoutOf(r.m.Collection.BTF); err != nil {
+		return nil, err
+	}
+
+	// The kernel: the same objects, with the same read-only data, the same
+	// maps and the tail calls linked.
+	if r.entry, err = r.loadKernel(entryPath, entryProgram, target, r.m, nil); err != nil {
+		return nil, err
+	}
+	if err = r.m.WriteHookTo(kernelWriter{r.entry}, 0, enc); err != nil {
+		return nil, fmt.Errorf("writing the maps of the hook to the kernel: %w", err)
+	}
+	if h.Return {
+		shared := map[string]int{}
+		for _, n := range sharedMapNames {
+			if fd, ok := r.entry.maps[n]; ok {
+				shared[n] = fd
+			}
+		}
+		if r.ret, err = r.loadKernel(retPath, returnProgram, target, r.m.Return, shared); err != nil {
+			return nil, err
+		}
+		if err = r.m.Return.WriteReturnHookTo(kernelWriter{r.ret}, 0, enc); err != nil {
+			return nil, fmt.Errorf("writing the maps of the return probe to the kernel: %w", err)
+		}
+	}
+
+	if r.entryRing, err = r.openRing(r.entry); err != nil {
+		return nil, err
+	}
+	if r.ret != nil {
+		if r.retRing, err = r.openRing(r.ret); err != nil {
+			return nil, err
+		}
+	}
+	return r, r.attach()
+}
+
+// loadKernel loads an object into the kernel with what the machine m has for
+// it: the sizes the sensor gives the maps, the contents of the data sections
+// (the feature mask among them), the programs, and the tail calls.
+func (r *rig) loadKernel(path, entry string, target *btf.Spec, m *bpfpolicy.Machine, shared map[string]int) (*kernelObject, error) {
+	coll, err := object.LoadFile(path, object.WithTargetBTF(target), object.WithFuncs(stubs()))
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
+	}
+	for _, s := range coll.Maps {
+		switch s.Name {
+		case "execve_map":
+			// The sensor sizes it when it loads the object; the machine does
+			// the same.
+			s.MaxEntries = 16
+		case "config_map", "filter_map":
+			s.MaxEntries = 1
+		}
+		// The kernel lets the inner maps of a map of maps differ in size when
+		// the template says so (Linux 5.10); the machine's maps do.
+		if s.Inner != nil {
+			s.Inner.Flags |= maps.FlagInnerMap
+		}
+		// The data sections hold what the machine patched: the feature mask
+		// that the selectors switch on.
+		if s.Internal {
+			if mp := m.Map(s.Name); mp != nil {
+				if v := mp.Lookup(make([]byte, mp.KeySize())); v != nil {
+					s.Init = slices.Clone(v)
+				}
+			}
+		}
+	}
+
+	tails, slots := tailTargets(coll)
+	names := slices.Clone(tails)
+	names = append(names, entry)
+	hasOverride := coll.Program(overrideProgram) != nil
+	if hasOverride {
+		names = append(names, overrideProgram)
+	}
+	k, err := loadKernelObject(coll, names, shared)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
+	}
+	var refused []string
+	for _, n := range names {
+		if why, bad := k.refused[n]; bad {
+			if n == overrideProgram {
+				r.notes = append(r.notes, fmt.Sprintf("the kernel refused %s (%s); an override is not applied", n, why))
+				continue
+			}
+			refused = append(refused, n+": "+why)
+		}
+	}
+	if len(refused) > 0 {
+		k.Close()
+		return nil, skipf("the kernel refused %s:\n  %s", filepath.Base(path), strings.Join(refused, "\n  "))
+	}
+	if err := k.link(slots); err != nil {
+		k.Close()
+		return nil, err
+	}
+	return k, nil
+}
+
+// stubs are the stand-ins for the cel_expr_* functions that the sensor links
+// in at load time, which match nothing. The machine loads the same bodies.
+func stubs() map[string][]ebpf.Instruction {
+	out := map[string][]ebpf.Instruction{}
+	for i := range 8 {
+		out[fmt.Sprintf("cel_expr_%d", i)] = []ebpf.Instruction{ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit()}
+	}
+	return out
+}
+
+func (r *rig) openRing(k *kernelObject) (*ring, error) {
+	fd, ok := k.maps[eventMap]
+	spec := k.coll.Map(eventMap)
+	if !ok || spec == nil {
+		return nil, fmt.Errorf("the object has no map %s", eventMap)
+	}
+	n, err := ringSize(spec)
+	if err != nil {
+		return nil, err
+	}
+	return openRing(fd, n)
+}
+
+func ringSize(spec *object.MapSpec) (uint32, error) {
+	return loadcheck.LibbpfMaxEntries(spec.Type, spec.MaxEntries)
+}
+
+// attach attaches the programs to the function of the hook. The override
+// program goes first: kprobes on one function run the newest first, and it
+// has to run after the program that decides.
+func (r *rig) attach() error {
+	sym, err := Symbol(r.hook.Call, r.hook.Syscall)
+	if err != nil {
+		return skipf("%v", err)
+	}
+	add := func(fd int, ret bool, what string) error {
+		l, err := attachKprobe(fd, sym, ret)
+		if err != nil {
+			if errors.Is(err, errNoKprobePMU) || errors.Is(err, unix.ENOENT) || errors.Is(err, unix.EOPNOTSUPP) {
+				return skipf("%s: %v", what, err)
+			}
+			return fmt.Errorf("%s: %w", what, err)
+		}
+		r.links = append(r.links, l)
+		return nil
+	}
+	if fd, ok := r.entry.progs[overrideProgram]; ok && r.hook.Syscall {
+		if err := add(fd, false, "attaching the override program"); err != nil {
+			r.notes = append(r.notes, err.Error()+"; an override is not applied")
+		}
+	}
+	if err := add(r.entry.progs[entryProgram], false, "attaching the entry program"); err != nil {
+		return err
+	}
+	if r.ret != nil {
+		return add(r.ret.progs[returnProgram], true, "attaching the return program")
+	}
+	return nil
+}
+
+func (r *rig) close() {
+	for _, fd := range r.links {
+		_ = unix.Close(fd)
+	}
+	r.links = nil
+	for _, rg := range []*ring{r.entryRing, r.retRing} {
+		if rg != nil {
+			rg.close()
+		}
+	}
+	for _, k := range []*kernelObject{r.entry, r.ret} {
+		if k != nil {
+			k.Close()
+		}
+	}
+}
+
+// prepare enters the hooked function in the machine for the process pid, and
+// gives the kernel the execve map entry the machine made for it: the programs
+// look the process up there, and an entry of the machine is what they find.
+// The entry the machine has after its entry program ran is copied, which is
+// the entry it made unless a filter moved a baseline in it.
+func (r *rig) prepare(st Step, pid, uid uint32) error {
+	r.entryRing.drain()
+	if r.retRing != nil {
+		r.retRing.drain()
+	}
+	call := st.Call(r.hook, pid, uid, 0)
+	out, err := r.m.Enter(call)
+	if err != nil {
+		return fmt.Errorf("the machine: %w", err)
+	}
+	r.pending = &pending{call: call, out: out}
+
+	mp := r.m.Map("execve_map")
+	entry := mp.Lookup(binary.NativeEndian.AppendUint32(nil, pid))
+	if entry == nil {
+		return errors.New("the machine has no execve map entry for the process")
+	}
+	key := binary.NativeEndian.AppendUint32(nil, pid)
+	for _, k := range []*kernelObject{r.entry, r.ret} {
+		if k == nil {
+			continue
+		}
+		if errno := updateElem(k.maps["execve_map"], key, slices.Clone(entry)); errno != 0 {
+			return fmt.Errorf("writing the execve map entry: %w", errno)
+		}
+	}
+	return nil
+}
+
+// finish completes the call in the machine with the value the function
+// returned to the process, and reads what the kernel programs sent.
+func (r *rig) finish(pid uint32, returned uint64, killed, known bool) (kernel, machine Observation, err error) {
+	p := r.pending
+	r.pending = nil
+	p.call.Result = returned
+	out, err := r.m.Leave(p.call, p.out)
+	if err != nil {
+		return kernel, machine, fmt.Errorf("the machine: %w", err)
+	}
+
+	machine = Observation{
+		Posted: out.Posted, Events: len(out.Events), Action: out.Action, Args: out.Args,
+		ReturnPosted: out.ReturnPosted, ReturnAction: out.ReturnAction,
+		Killed: out.Killed(), Returned: returned,
+	}
+	if n := len(out.Overrides); n > 0 {
+		machine.Returned = uint64(out.Overrides[n-1]) //nolint:gosec // register image.
+	}
+	if len(out.Events) > 0 {
+		machine.Header = out.Events[0][:min(len(out.Events[0]), r.layout.args.off)]
+	}
+
+	entries, err := r.events(r.entryRing, pid)
+	if err != nil {
+		return kernel, machine, err
+	}
+	var rets []Event
+	if r.retRing != nil {
+		if rets, err = r.events(r.retRing, pid); err != nil {
+			return kernel, machine, err
+		}
+	}
+	kernel = Observation{Events: len(entries) + len(rets), Killed: killed, Returned: returned}
+	if !known {
+		// A process that was killed reports nothing; the value is not compared.
+		kernel.Returned = machine.Returned
+	}
+	if len(entries) > 0 {
+		e := entries[len(entries)-1]
+		kernel.Action, kernel.Args = e.Action, e.Args
+		kernel.Header = e.Raw[:r.layout.args.off]
+	}
+	if len(rets) > 0 {
+		kernel.ReturnPosted, kernel.ReturnAction = true, rets[len(rets)-1].Action
+	}
+	kernel.Posted = len(entries) > 0 && (r.ret == nil || len(rets) > 0)
+	if r.ret == nil {
+		// The machine has no return event for a hook without a return probe.
+		machine.ReturnPosted, machine.ReturnAction = false, 0
+	}
+	return kernel, machine, nil
+}
+
+// events reads the records of a ring that the process pid sent.
+func (r *rig) events(rg *ring, pid uint32) ([]Event, error) {
+	var out []Event
+	for _, rec := range rg.drain() {
+		e, err := r.layout.Decode(rec)
+		if err != nil {
+			return nil, err
+		}
+		if e.PID == pid {
+			out = append(out, e)
+		}
+	}
+	return out, nil
+}

@@ -1,0 +1,122 @@
+//go:build linux
+
+package tetragondiff
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/tehmaze/bpf/ebpf/btf"
+	"github.com/tehmaze/bpf/internal/harness/loadcheck"
+	"github.com/tehmaze/bpf/internal/tetragonobj"
+)
+
+// TestMain lets the test binary act as the workload helper that the
+// differential runs for each step.
+func TestMain(m *testing.M) {
+	if status, ok := RunChild(); ok {
+		os.Exit(status)
+	}
+	os.Exit(m.Run())
+}
+
+// diffCases are the corpus cases the kernel differential runs.
+var diffCases = []string{"openat_write", "matchargs-string"}
+
+// TestKernelDiff loads the generic kprobe objects of Tetragon in the pure-Go
+// machine and in the running kernel, makes the call of each step of a corpus
+// case in both, and compares what the programs did.
+func TestKernelDiff(t *testing.T) {
+	if os.Getenv(EnvOptIn) != "1" {
+		t.Skipf("set %s=1 to run the kernel differential", EnvOptIn)
+	}
+	if os.Getenv("LOADCHECK_DISPOSABLE_KERNEL") != "1" {
+		t.Skip("loads programs and fills maps: run it in a disposable kernel (LOADCHECK_DISPOSABLE_KERNEL=1)")
+	}
+	if err := loadcheck.AvailableEBPF(); err != nil {
+		t.Skipf("eBPF is not available here: %v", err)
+	}
+	dir := os.Getenv(EnvDir)
+	if dir == "" {
+		dir = tetragonobj.Dir(t)
+	}
+	target, err := btf.LoadFile(btf.KernelPath)
+	if err != nil {
+		t.Skipf("%v: %v", errNoVmlinuxBTF, err)
+	}
+	kv, release := loadcheck.RunningKernel()
+	t.Logf("kernel %s, objects from %s", release, dir)
+
+	for _, name := range diffCases {
+		t.Run(name, func(t *testing.T) {
+			plan, err := LoadPlan(CorpusDir(), name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			set := &rigs{plan: plan}
+			defer set.close()
+			for i := range plan.Hooks {
+				r, err := newRig(dir, plan, i, target, kv)
+				var skip *SkipError
+				if errors.As(err, &skip) {
+					t.Skipf("hook %d: %v", i, err)
+				}
+				if err != nil {
+					t.Fatalf("hook %d: %v", i, err)
+				}
+				set.rigs = append(set.rigs, r)
+			}
+			for _, n := range set.notes() {
+				t.Log(n)
+			}
+			for _, st := range plan.Steps {
+				t.Run(st.Name, func(t *testing.T) {
+					if why, ok := plan.Skipped[st.Name]; ok {
+						t.Skip(why)
+					}
+					reports, err := set.runStep(st)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if len(reports) == 0 {
+						t.Skip(errNothing)
+					}
+					for _, rep := range reports {
+						t.Logf("hook %d: kernel %s; machine %s", rep.Hook, describe(rep.Kernel), describe(rep.Machine))
+						if len(rep.Diffs) > 0 {
+							t.Errorf("hook %d (%s) differs:\n%s", rep.Hook, plan.Hooks[rep.Hook].Message, strings.Join(rep.Diffs, "\n"))
+						}
+						// The recorded run of the agent is a check of the machine
+						// alone: the kernel is compared with the machine above.
+						if plan.RecordedKnown && len(plan.Hooks) == 1 {
+							if want, ok := plan.Recorded[st.Name]; ok && want != rep.Machine.Posted {
+								t.Errorf("the machine posted %v, the recorded agent run posted %v", rep.Machine.Posted, want)
+							}
+						}
+					}
+				})
+			}
+		})
+	}
+}
+
+// describe is a short line for a log.
+func describe(o Observation) string {
+	var s []string
+	if o.Posted {
+		s = append(s, fmt.Sprintf("posted action %d, %d bytes of arguments", o.Action, len(o.Args)))
+	} else {
+		s = append(s, "silent")
+	}
+	if o.ReturnPosted {
+		s = append(s, fmt.Sprintf("return action %d", o.ReturnAction))
+	}
+	if o.Killed {
+		s = append(s, "killed")
+	}
+	s = append(s, fmt.Sprintf("%d events, returned %d", o.Events, int64(o.Returned))) //nolint:gosec // register image.
+	return strings.Join(s, ", ")
+}

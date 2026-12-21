@@ -1,0 +1,144 @@
+//go:build linux
+
+package tetragondiff
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"runtime"
+	"syscall"
+	"time"
+
+	"golang.org/x/sys/unix"
+
+	"github.com/tehmaze/bpf/internal/harness/tetragonvm/workload"
+	"github.com/tehmaze/bpf/internal/tetragon/scenario"
+)
+
+// childEnv makes the test binary act as the workload helper: it waits for a
+// byte on descriptor 3, then runs the command line of its arguments.
+const childEnv = "TETRAGON_DIFF_CHILD"
+
+// childGate is the descriptor of the pipe the helper waits on: the first of
+// ExtraFiles.
+const childGate = 3
+
+// childTimeout bounds the life of a helper.
+const childTimeout = 30 * time.Second
+
+// RunChild runs the helper when the process was started as one and reports
+// whether it did; the caller exits with the status. A test binary calls it
+// first in TestMain.
+func RunChild() (status int, ok bool) {
+	if os.Getenv(childEnv) == "" {
+		return 0, false
+	}
+	gate := os.NewFile(childGate, "gate")
+	var b [1]byte
+	if _, err := gate.Read(b[:]); err != nil {
+		fmt.Fprintln(os.Stderr, "helper: the gate closed:", err)
+		return 2, true
+	}
+	return workload.Main(os.Args[1:], os.Stdout, os.Stderr), true
+}
+
+// child is a helper process that waits for its gate to open.
+type child struct {
+	cmd    *exec.Cmd
+	gate   *os.File
+	cancel context.CancelFunc
+	out    bytes.Buffer
+	errOut bytes.Buffer
+}
+
+// pid is the process id of the helper, which is its thread group id.
+func (c *child) pid() uint32 { return uint32(c.cmd.Process.Pid) } //nolint:gosec // a pid.
+
+// startChild starts the helper with the command line args and holds it at its
+// gate. The helper runs on CPU 0: it inherits the affinity of the thread that
+// forks it, which is set for the fork and restored.
+func startChild(args []string) (*child, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return nil, err
+	}
+	pr, pw, err := os.Pipe()
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), childTimeout)
+	c := &child{gate: pw, cancel: cancel}
+	c.cmd = exec.CommandContext(ctx, exe, args...)
+	c.cmd.Env = append(os.Environ(), childEnv+"=1")
+	c.cmd.ExtraFiles = []*os.File{pr}
+	c.cmd.Stdout, c.cmd.Stderr = &c.out, &c.errOut
+
+	err = pinned0(c.cmd.Start)
+	_ = pr.Close()
+	if err != nil {
+		_ = pw.Close()
+		cancel()
+		return nil, err
+	}
+	return c, nil
+}
+
+// pinned0 runs fn on an OS thread bound to CPU 0, as the machine's CPU is,
+// and puts the affinity back.
+func pinned0(fn func() error) error {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	var old unix.CPUSet
+	if err := unix.SchedGetaffinity(0, &old); err != nil {
+		return fmt.Errorf("sched_getaffinity: %w", err)
+	}
+	var one unix.CPUSet
+	one.Set(0)
+	if err := unix.SchedSetaffinity(0, &one); err != nil {
+		return fmt.Errorf("pinning to CPU 0: %w", err)
+	}
+	defer func() { _ = unix.SchedSetaffinity(0, &old) }()
+	return fn()
+}
+
+// release opens the gate and waits for the helper. It returns the report the
+// helper printed, and whether SIGKILL ended it, in which case there is no
+// report.
+func (c *child) release() (res scenario.HelperResult, killed bool, err error) {
+	defer c.cancel()
+	if _, err := c.gate.Write([]byte{1}); err != nil {
+		return res, false, fmt.Errorf("opening the gate: %w", err)
+	}
+	_ = c.gate.Close()
+	werr := c.cmd.Wait()
+	if ws, ok := c.cmd.ProcessState.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
+		if ws.Signal() == syscall.SIGKILL {
+			return res, true, nil
+		}
+		return res, false, fmt.Errorf("the helper died of %v", ws.Signal())
+	}
+	if werr != nil {
+		var ee *exec.ExitError
+		if errors.As(werr, &ee) {
+			return res, false, fmt.Errorf("the helper failed: %w: %s", werr, bytes.TrimSpace(c.errOut.Bytes()))
+		}
+		return res, false, werr
+	}
+	if err := json.Unmarshal(bytes.TrimSpace(c.out.Bytes()), &res); err != nil {
+		return res, false, fmt.Errorf("the report of the helper %q: %w", c.out.String(), err)
+	}
+	return res, false, nil
+}
+
+// abort ends a helper that never reached its gate.
+func (c *child) abort() {
+	_ = c.gate.Close()
+	_ = c.cmd.Process.Kill()
+	_ = c.cmd.Wait()
+	c.cancel()
+}

@@ -5,7 +5,7 @@ package since
 import "github.com/tehmaze/bpf"
 
 // Newest is the newest release the tables cover.
-var Newest = bpf.KernelVersion{Major: 7, Minor: 3}
+var Newest = bpf.KernelVersion{Major: 7, Minor: 4}
 
 // ISA lists the instruction set features by the release that introduced each
 // (isa.txt).
@@ -440,6 +440,9 @@ var BTFKinds = []Enum{
 	{17, "decl_tag", kv(5, 16)},
 	{18, "type_tag", kv(5, 17)},
 	{19, "enum64", kv(6, 0)},
+	{20, "loc_param", kv(7, 4)},
+	{21, "loc_proto", kv(7, 4)},
+	{22, "locsec", kv(7, 4)},
 }
 
 // SeccompActions lists the seccomp actions by value (SECCOMP_RET_*, without

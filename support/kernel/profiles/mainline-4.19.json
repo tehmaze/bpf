@@ -54,6 +54,9 @@
   "unknown": {
     "attach:sk_reuseport_select": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type",
     "attach:sk_reuseport_select_or_migrate": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type",
-    "attach:xdp": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type"
+    "attach:xdp": "BPF_PROG_ATTACH: invalid argument; the kernel does not check the expected attach type of this program type",
+    "btf:loc_param": "no layout for the kind, and the kernel did not refuse it as invalid: invalid argument: [2] Invalid btf_info:14000000",
+    "btf:loc_proto": "no layout for the kind, and the kernel did not refuse it as invalid: invalid argument: [2] Invalid btf_info:15000000",
+    "btf:locsec": "no layout for the kind, and the kernel did not refuse it as invalid: invalid argument: [2] Invalid btf_info:16000000"
   }
 }

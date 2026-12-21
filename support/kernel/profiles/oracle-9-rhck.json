@@ -4,7 +4,7 @@
   "aliases": [],
   "distro": {"id":"oracle","version":"9","flavor":"rhck","build":""},
   "arch": "x86_64",
-  "kernel": {"version":"5.14","mainline":false,"release":"5.14.0-741.35.1.el9_9.x86_64","package":"kernel-core-5.14.0-741.35.1.el9_9.x86_64.rpm","sha256":"13566d1c42711a3b73e9f6cc82b7aced4b1f6c5a809d5f24af2d1871c3b33c8f","url":"https://yum.oracle.com/repo/OracleLinux/OL9/baseos/latest/x86_64/getPackage/kernel-core-5.14.0-741.35.1.el9_9.x86_64.rpm"},
+  "kernel": {"version":"5.14","mainline":false,"release":"5.14.0-741.37.1.el9_9.x86_64","package":"kernel-core-5.14.0-741.37.1.el9_9.x86_64.rpm","sha256":"b65df7f8cc15b067764bef95a7642e4c2db6ac2173805d58bf04bb0b4e8d12cf","url":"https://yum.oracle.com/repo/OracleLinux/OL9/baseos/latest/x86_64/getPackage/kernel-core-5.14.0-741.37.1.el9_9.x86_64.rpm"},
   "userspace": {"systemd":"252-79.0.1.el9_9.1","libseccomp":"2.5.6-1.el9","runc":"1.4.2-3.el9_9","crun":"1.29.1-1.0.1.el9","defaultRuntime":"crun"},
   "config": {
     "ARCH_HAS_SYSCALL_WRAPPER": "y",
@@ -89,7 +89,7 @@
     "syscall": {"present":"1-8,12,14-16,22,25,27,35-37,42,45-46,55,67,80,87-89,93-94,105-109,111-115,117-118,120-121,123,125,130-134,136-141,147-149,153-154,156-158,162,164-173,175-182,188,191,194-203,208-211","absent":"9-11,13,17-21,23-24,26,28-34,38-41,43-44,47-54,56-66,68-79,81-86,90-92,95-104,110,116,119,122,124,126-129,135,142-146,150-152,155,159-161,163,174,183-187,189-190,192-193,204-207"},
     "netfilter": {"present":"1-3,5-8,12,14,35,42,80,87-89,93-94,105-106,112-115,118,120,123,125,130-134,149,153-154,158,164-165,169-172,175,177,181-182,194-195,197-203,208-211","absent":"4,9-11,13,15-34,36-41,43-79,81-86,90-92,95-104,107-111,116-117,119,121-122,124,126-129,135-148,150-152,155-157,159-163,166-168,173-174,176,178-180,183-193,196,204-207"}
   },
-  "btfKinds": {"present":"1-19","absent":""},
+  "btfKinds": {"present":"1-19","absent":"20-22"},
   "limits": {"maxInsns":1000000},
   "seccomp": {
     "actions": {"present":["kill_thread","trap","errno","user_notif","trace","log","allow","kill_process"],"absent":[]},

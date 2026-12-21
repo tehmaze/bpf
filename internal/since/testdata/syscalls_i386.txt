@@ -1,5 +1,5 @@
-# System calls of i386 from Linux v4.19 to v7.3, derived by mksince.
-# Format: <name> <nr> <first release> <entry point of v7.3>; "-" when the table has none. Generated; do not edit.
+# System calls of i386 from Linux v4.19 to v7.4, derived by mksince.
+# Format: <name> <nr> <first release> <entry point of v7.4>; "-" when the table has none. Generated; do not edit.
 restart_syscall 0 4.19 sys_restart_syscall
 exit 1 4.19 sys_exit
 fork 2 4.19 sys_fork

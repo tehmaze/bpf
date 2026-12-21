@@ -19,7 +19,7 @@
   "mapFlags": {"present":["no_prealloc","no_common_lru","numa_node","rdonly","wronly","stack_build_id","zero_seed","rdonly_prog","wronly_prog","clone","mmapable","preserve_elems","inner_map"],"absent":["link","path_fd","vtype_btf_obj_fd","token_fd","segv_on_fault","no_user_conv"]},
   "helpers": {"known":"1-209","absent":"210-211"},
   "progHelpers": {},
-  "btfKinds": {"present":"0-19","absent":""},
+  "btfKinds": {"present":"0-19","absent":"20-22"},
   "limits": {"maxInsns":1000000,"complexity":1000000,"tailCalls":33,"logSize":1073741823,"stack":512,"callFrames":8,"subprogs":256,"usedMaps":64,"maxInsnsUnpriv":4096},
   "seccomp": {
     "actions": {"present":["kill_thread","trap","errno","user_notif","trace","log","allow","kill_process"],"absent":[]},

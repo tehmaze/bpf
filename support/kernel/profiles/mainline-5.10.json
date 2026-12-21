@@ -68,6 +68,9 @@
     "attach:trace_fexit_multi": "BPF_PROG_ATTACH: invalid argument; not probed by loading",
     "attach:trace_fsession": "BPF_PROG_ATTACH: invalid argument; not probed by loading",
     "attach:trace_fsession_multi": "BPF_PROG_ATTACH: invalid argument; not probed by loading",
-    "attach:trace_raw_tp": "BPF_PROG_ATTACH: invalid argument; not probed by loading"
+    "attach:trace_raw_tp": "BPF_PROG_ATTACH: invalid argument; not probed by loading",
+    "btf:loc_param": "no layout for the kind, and the kernel did not refuse it as invalid: invalid argument: [2] Invalid btf_info:14000000",
+    "btf:loc_proto": "no layout for the kind, and the kernel did not refuse it as invalid: invalid argument: [2] Invalid btf_info:15000000",
+    "btf:locsec": "no layout for the kind, and the kernel did not refuse it as invalid: invalid argument: [2] Invalid btf_info:16000000"
   }
 }

@@ -64,7 +64,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - run: make build vet deps-check
+      - run: make build vet deps-check binary-check
 
   go-minimum:
     # Build, vet and test with the Go of go.mod's "go" line, the oldest version

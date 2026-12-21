@@ -10,10 +10,18 @@ export GOWORK := off
 COVER_FLOOR ?= 90.0
 FUZZTIME    ?= 30s
 
-.PHONY: ci docs-version release-check dist deps deps-check build vet lint test cover cover-check test-32bit cross vuln fuzz fixtures bench schema-test grouptests \
+.PHONY: ci hooks binary-check docs-version release-check dist deps deps-check build vet lint test cover cover-check test-32bit cross vuln fuzz fixtures bench schema-test grouptests \
 	docs docs-serve
 
-ci: build vet deps-check lint test cover-check test-32bit cross vuln schema-test
+ci: build vet deps-check binary-check lint test cover-check test-32bit cross vuln schema-test
+
+# hooks makes git run .githooks, whose pre-commit refuses binary files that
+# .binary-allowlist does not name. Run it once per clone.
+hooks:
+	git config core.hooksPath .githooks
+
+binary-check:
+	@scripts/check-binaries.sh --all
 
 deps:
 	go version # switches to go.mod's toolchain line first, if needed

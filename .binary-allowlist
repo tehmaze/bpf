@@ -1,0 +1,17 @@
+# Binary files the repository may hold, checked by scripts/check-binaries.sh
+# (the pre-commit hook and CI). One shell pattern per line; * also matches
+# "/". Add a pattern only for test data or recorded profiles, never for a
+# build output.
+cbpf/testdata/*
+ebpf/testdata/*
+seccomp/testdata/*
+seccomp/policy/testdata/*
+internal/testelf/testdata/*
+internal/harness/distro/testdata/*
+internal/harness/loadcheck/testdata/logs/*
+testdata/pcap/*
+kernel/symbols/testdata/*
+kernel/symbols/profiles/*.json.gz
+tetragon/testdata/oracle/*
+tetragon/lint/testdata/*
+tetragon/cmd/bpf-tracing/testdata/golden/*

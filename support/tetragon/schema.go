@@ -160,6 +160,7 @@ func buildSchema(rel Release) ([]byte, error) {
 		{"spec", def(schemaSpec, "spec", map[string]any{
 			"kprobes":           arrayOf("kprobe"),
 			"tracepoints":       arrayOf("tracepoint"),
+			"lsmhooks":          arrayOf("lsmhook"),
 			"lists":             arrayOf("list"),
 			"options":           arrayOf("option"),
 			"podSelector":       schemaNullable(schemaRef("labelSelector")),
@@ -180,6 +181,12 @@ func buildSchema(rel Release) ([]byte, error) {
 			"selectors": arrayOf("selector"),
 			"tags":      nullableArr,
 		}).with("required", []string{"subsystem", "event"})},
+		{"lsmhook", def(schemaLSM, "lsmhook", map[string]any{
+			"hook":      nullableStr,
+			"args":      arrayOf("argument"),
+			"selectors": arrayOf("selector"),
+			"tags":      nullableArr,
+		}).with("required", []string{"hook"})},
 		{"ignore", def(schemaIgnore, "ignore", nil)},
 		{"argument", def(schemaArg, "argument", nil)},
 		{"selector", def(schemaSelector, "selector", map[string]any{

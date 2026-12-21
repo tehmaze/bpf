@@ -100,7 +100,15 @@
         },
         "loader": {},
         "uprobes": {},
-        "lsmhooks": {},
+        "lsmhooks": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/lsmhook"
+          }
+        },
         "usdts": {},
         "fentries": {},
         "podSelector": {
@@ -258,6 +266,47 @@
       "required": [
         "subsystem",
         "event"
+      ]
+    },
+    "lsmhook": {
+      "title": "lsmhook",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hook": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {},
+        "args": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/argument"
+          }
+        },
+        "selectors": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/selector"
+          }
+        },
+        "tags": {
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "hook"
       ]
     },
     "ignore": {

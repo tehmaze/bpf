@@ -1,3 +1,11 @@
 #!/bin/sh
-# Installed by "make hooks" (git config core.hooksPath .githooks).
+# Installed by "make hooks" (git config core.hooksPath .githooks). The
+# setting is shared by every worktree of the clone, so a branch from before
+# the check existed has no script to run: it is skipped there, and CI still
+# checks the whole tree.
+if [ ! -x scripts/check-binaries.sh ]; then
+	echo "pre-commit: scripts/check-binaries.sh missing on this branch; binary check skipped" >&2
+	exit 0
+fi
+
 exec scripts/check-binaries.sh

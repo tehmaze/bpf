@@ -200,7 +200,7 @@ func (c *Call) CString(ptr, limit uint64) ([]byte, error) {
 	}
 	buf := c.m.regions[id].buf
 	off := uint64(uint32(ptr))
-	if off >= uint64(len(buf)) {
+	if off >= uint64(len(buf)) || c.m.regions[id].unreadable {
 		return nil, fmt.Errorf("%w: string at %#x", bpf.ErrOutOfBounds, ptr)
 	}
 	buf = buf[off:]
@@ -247,7 +247,22 @@ func (c *Call) InnerMapHandle(inner ebpfmaps.Map) (uint64, error) {
 // storage again yields the same pointer. It fails with [ErrRegionLimit] after
 // too many distinct values in one run.
 func (c *Call) MapValue(value []byte) (uint64, error) {
-	return c.m.mapValue(value)
+	return c.m.mapRegion(value, true)
+}
+
+// valueOf is MapValue for a value of mp, with the access that the flags of mp
+// leave a program.
+func (c *Call) valueOf(mp ebpfmaps.Map, value []byte) (uint64, error) {
+	return c.m.addRegion(valueRegion(mp, value))
+}
+
+// writeForbidden returns the error of a helper that changes mp when the map
+// is read-only for programs, which the kernel refuses to load.
+func writeForbidden(mp ebpfmaps.Map) error {
+	if progFlags(mp)&ebpfmaps.FlagRdonlyProg != 0 {
+		return fmt.Errorf("%w: write into map forbidden", bpf.ErrInvalidProgram)
+	}
+	return nil
 }
 
 // errHalted is what [Call.Callback] returns when a helper that the callback

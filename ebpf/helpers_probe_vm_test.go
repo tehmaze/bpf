@@ -36,7 +36,7 @@ func TestProbeReadVMMemory(t *testing.T) {
 					ptr = stackPtr(0) - 16
 				} else {
 					var err error
-					if ptr, err = r.m.mapValue(append([]byte(nil), src...)); err != nil {
+					if ptr, err = r.m.mapRegion(append([]byte(nil), src...), true); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -79,7 +79,7 @@ func TestProbeReadVMMemory(t *testing.T) {
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				r := newProbeVM(t, env, nil)
-				ptr, err := r.m.mapValue([]byte(tc.src))
+				ptr, err := r.m.mapRegion([]byte(tc.src), true)
 				if err != nil {
 					t.Fatal(err)
 				}

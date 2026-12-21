@@ -14,6 +14,8 @@ import (
 // below the capacity succeed, UpdateNoExist always fails with [ErrKeyExist]
 // and Delete is invalid.
 type Array struct {
+	mapFlags
+
 	mu        sync.RWMutex
 	valueSize uint32
 	max       uint32

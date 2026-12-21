@@ -11,6 +11,8 @@ import (
 // Hash is a BPF_MAP_TYPE_HASH: a bounded hash table with fixed-size keys and
 // values.
 type Hash struct {
+	mapFlags
+
 	mu        sync.RWMutex
 	keySize   uint32
 	valueSize uint32

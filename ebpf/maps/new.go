@@ -19,7 +19,9 @@ type Spec struct {
 	KeySize, ValueSize, MaxEntries uint32
 
 	// Flags are the BPF_F_* map flags, such as [LPMNoPrealloc] or
-	// [FlagNoCommonLRU].
+	// [FlagRdonlyProg]. The Flags method of the map returns them; a map
+	// from one of the constructors has the flags that its type needs or
+	// the constructor was given.
 	Flags uint32
 
 	// MapExtra is map_extra: the number of hash functions of a Bloom
@@ -74,7 +76,7 @@ type Spec struct {
 	// value, or that overlaps another slot, the spin lock or the timer
 	// fails with [ErrInvalidSpec]. Only [TypeHash], [TypeLRUHash] and
 	// [TypeArray] hold the references a program stores in a slot, see
-	// [KptrMap]; the others check the fields and then ignore them, and a
+	// [KptrMap]; the others check the fields and only report them, and a
 	// program cannot store a reference in them. Updates leave the slots
 	// alone, and release the references of the old value as the kernel
 	// does when it frees the old element: an array update and a hash or LRU
@@ -120,6 +122,26 @@ const maxMapBytes = 1 << 31
 // tables).
 // Unlike the constructors, New never panics.
 func New(s Spec) (Map, error) {
+	if why := checkAccessFlags(s); why != "" {
+		return nil, fmt.Errorf("%w: %v: %s (flags %#x)", ErrInvalidSpec, s.Type, why, s.Flags)
+	}
+	m, err := create(s)
+	if err != nil {
+		return nil, err
+	}
+	if f, ok := m.(interface{ setFlags(uint32) }); ok {
+		f.setFlags(s.Flags)
+	}
+	if k, ok := m.(interface{ setKptrs([]KptrField) }); ok {
+		var sp specials
+		WithKptrs(s.Kptrs...)(&sp)
+		k.setKptrs(sp.kptrs)
+	}
+	return m, nil
+}
+
+// create is New without the access flags and without recording the flags.
+func create(s Spec) (Map, error) {
 	cpus := s.CPUs
 	if cpus <= 0 {
 		cpus = runtime.NumCPU()

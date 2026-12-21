@@ -73,6 +73,9 @@ func helperMapPush(c *Call) (uint64, error) {
 	if err != nil {
 		return 0, err
 	}
+	if err := writeForbidden(mp); err != nil {
+		return 0, err
+	}
 	p, ok := mp.(pusher)
 	if !ok {
 		return negErrno(eINVAL), nil
@@ -87,6 +90,9 @@ func helperMapPush(c *Call) (uint64, error) {
 func helperMapPop(c *Call) (uint64, error) {
 	mp, err := c.Map(c.R1)
 	if err != nil {
+		return 0, err
+	}
+	if err := writeForbidden(mp); err != nil {
 		return 0, err
 	}
 	p, ok := mp.(poller)

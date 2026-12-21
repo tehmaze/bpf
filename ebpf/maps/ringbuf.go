@@ -112,6 +112,8 @@ var (
 // A RingBuf is safe for concurrent use. Record memory returned by Reserve is
 // owned by the caller until it is submitted or discarded.
 type RingBuf struct {
+	mapFlags
+
 	mu   sync.Mutex
 	data []byte
 	mask uint64

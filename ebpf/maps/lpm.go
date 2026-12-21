@@ -65,6 +65,8 @@ type lpmEntry struct {
 // The key that GetNextKey reports for a prefix has the data bytes of the
 // update that stored it, those bits included.
 type LPMTrie struct {
+	mapFlags
+
 	mu        sync.RWMutex
 	keySize   uint32
 	valueSize uint32
@@ -95,7 +97,7 @@ func NewLPMTrie(keySize, valueSize, maxEntries uint32, opts ...LPMOption) *LPMTr
 	if valueSize == 0 || maxEntries == 0 {
 		panic("maps: LPM trie value size and max entries must be non-zero")
 	}
-	t := &LPMTrie{
+	t := &LPMTrie{mapFlags: mapFlags{LPMNoPrealloc},
 		keySize:   keySize,
 		valueSize: valueSize,
 		max:       maxEntries,

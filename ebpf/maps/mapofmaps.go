@@ -256,8 +256,9 @@ type flagger interface{ Flags() uint32 }
 
 // accepts checks inner against the template, as the kernel does when it
 // stores a map in a map of maps: type, key size, value size and flags, and
-// the capacity unless the template has [FlagInnerMap]. Only a map that
-// has a Flags method reports its flags; for the others they are not compared.
+// the capacity unless the template has [FlagInnerMap]. The maps of this
+// package report their flags; for a map without a Flags method they are not
+// compared.
 func (m *MapOfMaps) accepts(inner Map) error {
 	t := &m.template
 	mismatch := func(what string, got, want any) error {

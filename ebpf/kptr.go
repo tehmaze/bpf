@@ -79,7 +79,7 @@ func helperKptrXchg(c *Call) (uint64, error) {
 	m := c.m
 	ptr, newp := c.R1, c.R2
 	id := ptr >> 32
-	if id >= uint64(len(m.regions)) || (id < regionDynamic && id != regionValue) || !m.regions[id].shared {
+	if id >= uint64(len(m.regions)) || (id < regionDynamic && id != regionValue) || !m.regions[id].shared || !m.regions[id].writable || m.regions[id].unreadable {
 		return 0, invalidKptr("%#x is not a pointer into a map value", ptr)
 	}
 	buf := m.regions[id].buf

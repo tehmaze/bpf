@@ -190,7 +190,7 @@ func helperMapLookup(c *Call) (uint64, error) {
 	if v == nil {
 		return 0, nil
 	}
-	return c.MapValue(v)
+	return c.valueOf(mp, v)
 }
 
 // cpuUpdater is implemented by the maps whose update depends on the CPU: the
@@ -207,6 +207,9 @@ func helperMapUpdate(c *Call) (uint64, error) {
 	}
 	if _, ok := mp.(*maps.MapOfMaps); ok {
 		return 0, fmt.Errorf("%w: a program cannot update a map of maps", bpf.ErrInvalidProgram)
+	}
+	if err := writeForbidden(mp); err != nil {
+		return 0, err
 	}
 	key, err := c.Bytes(c.R2, uint64(mp.KeySize()))
 	if err != nil {
@@ -229,6 +232,9 @@ func helperMapDelete(c *Call) (uint64, error) {
 	}
 	if _, ok := mp.(*maps.MapOfMaps); ok {
 		return 0, fmt.Errorf("%w: a program cannot delete from a map of maps", bpf.ErrInvalidProgram)
+	}
+	if err := writeForbidden(mp); err != nil {
+		return 0, err
 	}
 	key, err := c.Bytes(c.R2, uint64(mp.KeySize()))
 	if err != nil {
@@ -329,7 +335,7 @@ func helperForEachMapElem(c *Call) (uint64, error) {
 	for k, v := range all() {
 		n++
 		m.regions[regionKey] = region{buf: k}
-		m.regions[regionValue] = region{buf: v, writable: true, shared: true}
+		m.regions[regionValue] = valueRegion(mp, v)
 		ret, err := c.Callback(fn, h, uint64(regionKey)<<32, uint64(regionValue)<<32, ctx)
 		if err != nil {
 			return 0, err

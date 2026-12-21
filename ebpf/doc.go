@@ -110,7 +110,11 @@
 // to the map whose index in that list is the immediate. A lookup maps the
 // value into the guest, so stores and atomics through the returned pointer
 // update the map in place; at most 256 distinct values can be mapped in one
-// run ([ErrRegionLimit]). bpf_tail_call follows the kernel: it replaces the
+// run ([ErrRegionLimit]). A map with [github.com/tehmaze/bpf/ebpf/maps.FlagRdonlyProg],
+// such as the one of .rodata, gives read-only values and fails the run at a
+// helper that changes it; one with [github.com/tehmaze/bpf/ebpf/maps.FlagWronlyProg]
+// gives values that cannot be loaded from. The kernel refuses such a program when it
+// loads. bpf_tail_call follows the kernel: it replaces the
 // running program with a [VM] held in a program array
 // ([github.com/tehmaze/bpf/ebpf/maps.ProgArray]), up to [MaxTailCalls] times
 // per run, sharing the instruction budget and the first stack frame.

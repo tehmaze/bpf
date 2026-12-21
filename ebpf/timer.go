@@ -378,7 +378,7 @@ func (vm *VM) runTimer(t *Timers, st *timerState, fn uint64, mp maps.Map, key, v
 		t.mu.Unlock()
 	}()
 	m.regions[regionKey] = region{buf: key}
-	m.regions[regionValue] = region{buf: value, writable: true, shared: true}
+	m.regions[regionValue] = valueRegion(mp, value)
 	handle := uint64(regionMap)<<32 | innerHandle
 	if i := slices.Index(vm.maps, mp); i >= 0 {
 		handle = uint64(regionMap)<<32 | uint64(i)

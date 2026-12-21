@@ -27,13 +27,20 @@ type op struct {
 	code     uint8
 	dst, src uint8
 
-	// flags is opReadOnly or 0.
+	// flags are the marks of a map value load, below.
 	flags uint8
 }
 
 // opReadOnly marks a map value load whose memory the program must not write:
 // a jump table.
 const opReadOnly = 1
+
+// opRdonlyProg and opWronlyProg mark a map value load of an array that has the
+// flag of that name.
+const (
+	opRdonlyProg = 1 << (iota + 1)
+	opWronlyProg
+)
 
 func insnError(pc int, sentinel error, format string, args ...any) error {
 	return &bpf.InstructionError{PC: pc, Err: fmt.Errorf("%w: "+format, append([]any{sentinel}, args...)...)}
@@ -248,6 +255,12 @@ func checkInsn(pc int, ins Instruction, cfg *config, gated, dead bool) (op, erro
 				case maps.TypeArray:
 					if hi >= mp.ValueSize() {
 						return bad("map value offset %d outside the %d byte value", hi, mp.ValueSize())
+					}
+					switch progFlags(mp) {
+					case maps.FlagRdonlyProg:
+						o.flags = opRdonlyProg
+					case maps.FlagWronlyProg:
+						o.flags = opWronlyProg
 					}
 				case maps.TypeInsnArray:
 					if _, ok := mp.(jumpTable); !ok {

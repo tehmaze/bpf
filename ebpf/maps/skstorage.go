@@ -60,6 +60,9 @@ func WithSocketFD(f func(fd uint32) (*ctx.Socket, error)) SkStorageOption {
 // The kernel refuses a map that has no BTF key and value type, which Spec
 // has no way to express; [New] accepts such a spec.
 type SkStorage struct {
+	mapFlags
+	mapKptrs
+
 	mu        sync.RWMutex
 	valueSize uint32
 	m         map[*ctx.Socket][]byte
@@ -72,7 +75,7 @@ func NewSkStorage(valueSize uint32, opts ...SkStorageOption) *SkStorage {
 	if valueSize == 0 {
 		panic("maps: sk storage value size must be non-zero")
 	}
-	s := &SkStorage{valueSize: valueSize, m: make(map[*ctx.Socket][]byte)}
+	s := &SkStorage{mapFlags: mapFlags{skStorageNoPrealloc}, valueSize: valueSize, m: make(map[*ctx.Socket][]byte)}
 	for _, o := range opts {
 		o(s)
 	}

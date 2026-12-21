@@ -38,5 +38,5 @@ func helperMapLookupPerCPU(c *Call) (uint64, error) {
 	if v == nil {
 		return 0, nil
 	}
-	return c.MapValue(v)
+	return c.valueOf(mp, v)
 }

@@ -11,6 +11,8 @@ import (
 // programs are stored as values of type any; the tail_call helper only
 // follows entries that are an *ebpf.VM.
 type ProgArray struct {
+	mapFlags
+
 	mu      sync.RWMutex
 	entries []any
 }

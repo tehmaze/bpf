@@ -181,8 +181,17 @@ func TestMapOfMapsInnerMapFlag(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := outer.Set(u32(0), NewArray(8, 100)); err != nil {
+	bigger := tmpl
+	bigger.MaxEntries = 100
+	inner, err := New(bigger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := outer.Set(u32(0), inner); err != nil {
 		t.Errorf("another capacity with the inner map flag: %v", err)
+	}
+	if err := outer.Set(u32(0), NewArray(8, 2)); !errors.Is(err, ErrMapMismatch) {
+		t.Errorf("an inner map without the flag: %v", err)
 	}
 	if err := outer.Set(u32(0), NewArray(16, 2)); !errors.Is(err, ErrMapMismatch) {
 		t.Errorf("another value size: %v", err)

@@ -32,6 +32,8 @@ const UpdateReplace = UpdateExist
 // kernel (the verifier refuses it); here the helper returns a pointer to a
 // copy of the oldest element, which a store does not write back.
 type Queue struct {
+	mapFlags
+
 	ring
 }
 
@@ -40,6 +42,8 @@ type Queue struct {
 // Peek work on the newest element. A push with BPF_EXIST to a full stack
 // drops the oldest element, the one at the bottom.
 type Stack struct {
+	mapFlags
+
 	ring
 }
 
@@ -47,13 +51,13 @@ type Stack struct {
 // panics if either is zero, which the kernel refuses with EINVAL, as it
 // does a non-zero key size.
 func NewQueue(valueSize, maxEntries uint32) *Queue {
-	return &Queue{ring{valueSize: valueSize, max: checkRing(valueSize, maxEntries)}}
+	return &Queue{ring: ring{valueSize: valueSize, max: checkRing(valueSize, maxEntries)}}
 }
 
 // NewStack returns a stack of up to maxEntries values of valueSize bytes. It
 // panics if either is zero.
 func NewStack(valueSize, maxEntries uint32) *Stack {
-	return &Stack{ring{valueSize: valueSize, max: checkRing(valueSize, maxEntries), lifo: true}}
+	return &Stack{ring: ring{valueSize: valueSize, max: checkRing(valueSize, maxEntries), lifo: true}}
 }
 
 func checkRing(valueSize, maxEntries uint32) uint32 {

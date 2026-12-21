@@ -20,6 +20,9 @@ import (
 // [PerCPUArray.UpdateAll], [PerCPUArray.UpdateCPU] or the plain Update. The
 // padding of UpdateAll is ignored as on 7.0.
 type PerCPUArray struct {
+	mapFlags
+	mapKptrs
+
 	mu  sync.RWMutex
 	l   layout
 	max uint32

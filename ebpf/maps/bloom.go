@@ -46,6 +46,8 @@ const bloomMaxBits = 1 << 32
 // Through the [Map] interface, Update is Push and Lookup always returns nil,
 // since there is no stored value to return; use [BloomFilter.Peek].
 type BloomFilter struct {
+	mapFlags
+
 	mu        sync.RWMutex
 	valueSize uint32
 	max       uint32

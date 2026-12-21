@@ -299,15 +299,20 @@ func TestOracleMapOfMapsInnerMapFlag(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		spec MapSpec
-		ours maps.Map
 	}{
-		{"bigger", with(tmpl, func(m *MapSpec) { m.MaxEntries = 9 }), maps.NewArray(8, 9)},
-		{"same", tmpl, maps.NewArray(8, 2)},
-		{"other value size", with(tmpl, func(m *MapSpec) { m.ValueSize = 16 }), maps.NewArray(16, 2)},
+		{"bigger", with(tmpl, func(m *MapSpec) { m.MaxEntries = 9 })},
+		{"same", tmpl},
+		{"other value size", with(tmpl, func(m *MapSpec) { m.ValueSize = 16 })},
+		{"without the flag", with(tmpl, func(m *MapSpec) { m.Flags = 0 })},
+		{"with another flag", with(tmpl, func(m *MapSpec) { m.Flags |= maps.FlagRdonlyProg })},
 	} {
-		in := newMomInner(t, c.name, c.spec, false, c.ours)
+		ours, err := maps.New(ourMapSpec(c.spec))
+		if err != nil {
+			t.Fatal(err)
+		}
+		in := newMomInner(t, c.name, c.spec, false, ours)
 		kerr := k.update(val4(0), val4(uint32(in.k.fd)), 0)
-		sameErrno(t, c.name, kerr, mom.Set(val4(0), c.ours))
+		sameErrno(t, c.name, kerr, mom.Set(val4(0), ours))
 	}
 }
 

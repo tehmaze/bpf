@@ -489,7 +489,8 @@ func (m *machine) loop(pc, base int) (uint64, error) {
 					if buf == nil {
 						return 0, pcError(pc, bpf.ErrInvalidProgram, "map %d has no value for key 0", o.imm)
 					}
-					p, err := m.mapRegion(buf, o.flags&opReadOnly == 0)
+					p, err := m.addRegion(region{buf: buf, writable: o.flags&(opReadOnly|opRdonlyProg) == 0,
+						unreadable: o.flags&opWronlyProg != 0, shared: o.flags&opReadOnly == 0})
 					if err != nil {
 						return 0, &bpf.InstructionError{PC: pc, Err: err}
 					}
@@ -612,7 +613,7 @@ func (m *machine) atomic(r *[16]uint64, o *op, addr uint64) bool {
 		n = 4
 	}
 	b := m.slice(addr, n, true)
-	if b == nil {
+	if b == nil || m.regions[addr>>32].unreadable {
 		return false
 	}
 	if m.regions[addr>>32].shared {

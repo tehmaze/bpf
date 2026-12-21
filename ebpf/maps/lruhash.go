@@ -28,6 +28,8 @@ import (
 // elements once it is full. Do not rely on which element goes, or on the
 // count, matching a kernel.
 type LRUHash struct {
+	mapFlags
+
 	c *lruCore
 }
 
@@ -43,7 +45,7 @@ func NewLRUHash(keySize, valueSize, maxEntries, flags uint32, cpus int, opts ...
 	if sp.lock.ok {
 		panic("maps: an LRU hash cannot have a spin lock")
 	}
-	return &LRUHash{c: newLRUCore(keySize, plainLayout(valueSize), maxEntries, flags, cpus, sp)}
+	return &LRUHash{mapFlags: mapFlags{flags}, c: newLRUCore(keySize, plainLayout(valueSize), maxEntries, flags, cpus, sp)}
 }
 
 // Type returns [TypeLRUHash].
@@ -167,6 +169,9 @@ func (h *LRUHash) All() iter.Seq2[[]byte, []byte] { return h.c.all(0) }
 // the element as recently used; [LRUPerCPUHash.LookupAll], the host's
 // bpf(2) lookup, does not.
 type LRUPerCPUHash struct {
+	mapFlags
+	mapKptrs
+
 	c *lruCore
 }
 
@@ -176,7 +181,7 @@ var _ PerCPU = (*LRUPerCPUHash)(nil)
 // is as for [NewLRUHash]. It panics if keySize, valueSize, maxEntries or cpus
 // is zero.
 func NewLRUPerCPUHash(keySize, valueSize, maxEntries, flags uint32, cpus int) *LRUPerCPUHash {
-	return &LRUPerCPUHash{c: newLRUCore(keySize, newPerCPULayout(valueSize, cpus), maxEntries, flags, cpus, specials{})}
+	return &LRUPerCPUHash{mapFlags: mapFlags{flags}, c: newLRUCore(keySize, newPerCPULayout(valueSize, cpus), maxEntries, flags, cpus, specials{})}
 }
 
 // Type returns [TypeLRUPerCPUHash].

@@ -16,6 +16,9 @@ import (
 //
 // A key created from one CPU has zeroed values on the other CPUs.
 type PerCPUHash struct {
+	mapFlags
+	mapKptrs
+
 	mu      sync.RWMutex
 	keySize uint32
 	l       layout

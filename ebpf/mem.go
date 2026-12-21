@@ -94,6 +94,9 @@ type region struct {
 
 	// shared marks memory that other runs can reach (map values).
 	shared bool
+
+	// unreadable marks the values of a map with maps.FlagWronlyProg.
+	unreadable bool
 }
 
 // frame is a saved caller context of a bpf-to-bpf call.
@@ -169,28 +172,43 @@ func newMachine() *machine {
 	return m
 }
 
-// mapValue maps a map value into the machine and returns a pointer to its
-// first byte. Mapping the same storage again returns the same region.
-func (m *machine) mapValue(buf []byte) (uint64, error) {
-	return m.mapRegion(buf, true)
+// valueRegion is the region of a value of mp: writable and readable unless the
+// flags of the map say that programs may not.
+func valueRegion(mp maps.Map, buf []byte) region {
+	f := progFlags(mp)
+	return region{buf: buf, writable: f&maps.FlagRdonlyProg == 0, unreadable: f&maps.FlagWronlyProg != 0, shared: true}
 }
 
-// mapRegion is mapValue with a choice of writability. A read-only region is
+// progFlags returns the flags of mp that limit what a program may do.
+func progFlags(mp maps.Map) uint32 {
+	if f, ok := mp.(interface{ Flags() uint32 }); ok {
+		return f.Flags() & (maps.FlagRdonlyProg | maps.FlagWronlyProg)
+	}
+	return 0
+}
+
+// mapRegion maps buf as a region of its own. A read-only region is
 // not shared: it never changes, so atomics need no lock (and are refused).
 func (m *machine) mapRegion(buf []byte, writable bool) (uint64, error) {
-	if len(buf) == 0 {
+	return m.addRegion(region{buf: buf, writable: writable, shared: writable})
+}
+
+// addRegion maps r into the machine and returns a pointer to its first byte.
+// Mapping the same storage with the same access again returns the same region.
+func (m *machine) addRegion(r region) (uint64, error) {
+	if len(r.buf) == 0 {
 		return 0, nil
 	}
 	dyn := m.regions[regionDynamic:]
 	for i := range dyn {
-		if len(dyn[i].buf) == len(buf) && &dyn[i].buf[0] == &buf[0] && dyn[i].writable == writable {
+		if len(dyn[i].buf) == len(r.buf) && &dyn[i].buf[0] == &r.buf[0] && dyn[i].writable == r.writable && dyn[i].unreadable == r.unreadable {
 			return uint64(regionDynamic+i) << 32, nil
 		}
 	}
 	if len(dyn) >= maxDynamicRegions {
 		return 0, ErrRegionLimit
 	}
-	m.regions = append(m.regions, region{buf: buf, writable: writable, shared: writable})
+	m.regions = append(m.regions, r)
 	return uint64(len(m.regions)-1) << 32, nil
 }
 
@@ -222,7 +240,8 @@ func (m *machine) release() {
 }
 
 // slice returns the n bytes at addr, or nil if addr is NULL, outside its
-// region, or (for a write) in a read-only region. n must be at least 1.
+// region, in a read-only region (for a write) or in a write-only one (for a
+// read). n must be at least 1.
 func (m *machine) slice(addr uint64, n uint64, write bool) []byte {
 	id := addr >> 32
 	if id >= uint64(len(m.regions)) {
@@ -233,7 +252,7 @@ func (m *machine) slice(addr uint64, n uint64, write bool) []byte {
 	// without adding, which could wrap around.
 	off := uint64(uint32(addr))
 	size := uint64(len(r.buf))
-	if n > size || off > size-n || (write && !r.writable) {
+	if n > size || off > size-n || (write && !r.writable) || (!write && r.unreadable) {
 		return nil
 	}
 	return r.buf[off : off+n]

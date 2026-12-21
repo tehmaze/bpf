@@ -100,7 +100,7 @@ func unseenField(m maps.Map) string {
 	if t, ok := m.(maps.TimerMap); ok {
 		_, timer = t.Timer()
 	}
-	if k, ok := m.(maps.KptrMap); ok {
+	if k, ok := m.(interface{ Kptrs() []maps.KptrField }); ok {
 		kptr = len(k.Kptrs()) > 0
 	}
 	if t, ok := m.(interface{ Template() maps.Spec }); ok {

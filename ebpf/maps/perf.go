@@ -39,6 +39,8 @@ const (
 //
 // A PerfEventArray is safe for concurrent use.
 type PerfEventArray struct {
+	mapFlags
+
 	mu     sync.Mutex
 	slots  []*perfBuf
 	nextID uint32

@@ -401,6 +401,12 @@ func (c *Call) readVM(dst []byte, addr uint64) bool {
 	}
 	b := m.slice(addr, uint64(len(dst)), false)
 	if b == nil {
+		// The probe helpers take any address, so the flag that keeps a
+		// program from loading a map value does not stop them. Only a
+		// write-only value passes this check and not the one above.
+		b = m.slice(addr, uint64(len(dst)), true)
+	}
+	if b == nil {
 		return false
 	}
 	copy(dst, b)

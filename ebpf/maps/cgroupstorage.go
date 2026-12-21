@@ -276,6 +276,8 @@ func (s *cgroupStorage) SpinLock() (uint32, bool) { return s.lock.off, s.lock.ok
 // Delete fails with EINVAL. The largest value is [CgroupStorageMaxValueSize]
 // from Linux 5.15, 4096 bytes before.
 type CgroupStorage struct {
+	mapFlags
+
 	*cgroupStorage
 }
 
@@ -283,7 +285,7 @@ type CgroupStorage struct {
 // bytes and a key of keySize bytes, [CgroupStorageKeySize] or
 // [CgroupStorageIDKeySize]. It panics for any other size.
 func NewCgroupStorage(keySize, valueSize uint32, opts ...CgroupStorageOption) *CgroupStorage {
-	return &CgroupStorage{newCgroupStorage(keySize, layout{valueSize: valueSize}, valueSize, opts)}
+	return &CgroupStorage{cgroupStorage: newCgroupStorage(keySize, layout{valueSize: valueSize}, valueSize, opts)}
 }
 
 // Type returns [TypeCgroupStorage].
@@ -339,6 +341,8 @@ func (s *CgroupStorage) Update(key, value []byte, flags uint64) error {
 // [PerCPUCgroupStorageMaxValueSize] from Linux 5.15, 4096 bytes before. It
 // implements [PerCPU].
 type PerCPUCgroupStorage struct {
+	mapFlags
+
 	*cgroupStorage
 }
 
@@ -353,7 +357,7 @@ func NewPerCPUCgroupStorage(keySize, valueSize uint32, cpus int, opts ...CgroupS
 	if s.lock.ok {
 		panic("maps: a per-CPU cgroup storage cannot have a spin lock")
 	}
-	return &PerCPUCgroupStorage{s}
+	return &PerCPUCgroupStorage{cgroupStorage: s}
 }
 
 // Type returns [TypePerCPUCgroupStorage].

@@ -42,6 +42,9 @@ func WithTaskFD(f func(fd uint32) (task uint64, ok bool)) TaskStorageOption {
 // The kernel refuses a map that has no BTF key and value type, which Spec
 // has no way to express; [New] accepts such a spec.
 type TaskStorage struct {
+	mapFlags
+	mapKptrs
+
 	mu        sync.RWMutex
 	valueSize uint32
 	m         map[uint64][]byte
@@ -54,7 +57,7 @@ func NewTaskStorage(valueSize uint32, opts ...TaskStorageOption) *TaskStorage {
 	if valueSize == 0 {
 		panic("maps: task storage value size must be non-zero")
 	}
-	t := &TaskStorage{valueSize: valueSize, m: make(map[uint64][]byte)}
+	t := &TaskStorage{mapFlags: mapFlags{taskStorageNoPrealloc}, valueSize: valueSize, m: make(map[uint64][]byte)}
 	for _, o := range opts {
 		o(t)
 	}

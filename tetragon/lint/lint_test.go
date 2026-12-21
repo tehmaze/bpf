@@ -59,7 +59,7 @@ func mainline(t *testing.T, name string) *kernel.Set {
 }
 
 // helperSet is a set that has the named helper in the given state and every
-// program and attach type the hooks of the test policies need, so that only
+// type and capability the hooks of the test policies need, so that only
 // that helper matters.
 func helperSet(id int32, st kernel.State) *kernel.Set {
 	b := kernel.NewBuilder("test")
@@ -70,6 +70,8 @@ func helperSet(id int32, st kernel.State) *kernel.Set {
 	b.SetProgramType(progs.TypeLSM, kernel.Present)
 	b.SetProgramAttachType(progs.TypeKprobe, progs.AttachTraceKprobeMulti, kernel.Present)
 	b.SetProgramAttachType(progs.TypeLSM, progs.AttachLSMMAC, kernel.Present)
+	b.SetFeature(kernel.FeatureBPFLSM, kernel.Present)
+	b.SetFeature(kernel.FeatureMainlineTracepointFields, kernel.Present)
 
 	return b.Set()
 }
@@ -92,6 +94,7 @@ func TestLint(t *testing.T) {
 		b.SetProgramType(progs.TypeLSM, kernel.Present)
 		b.SetProgramAttachType(progs.TypeLSM, progs.AttachLSMMAC, kernel.Present)
 		b.SetHelper(ebpf.HelperSendSignal, kernel.Present)
+		b.SetFeature(kernel.FeatureBPFLSM, kernel.Present)
 		f(b)
 
 		return b.Set()
@@ -262,18 +265,28 @@ func TestLint(t *testing.T) {
 			}(),
 			want: []string{"warning: raw tracepoint", "error: kernel has no raw tracepoint programs"},
 		},
-		{name: "lsm hook ok", policy: "lsm-ok", kern: withLSM, feat: new612},
+		{name: "lsm hook ok", policy: "lsm-ok", kern: withLSM, feat: lsmSet(func(*kernel.Builder) {})},
+		{
+			name: "lsm hook without an active BPF LSM", policy: "lsm-ok", kern: withLSM,
+			feat: lsmSet(func(b *kernel.Builder) { b.SetFeature(kernel.FeatureBPFLSM, kernel.Absent) }),
+			want: []string{"error: the BPF LSM is not active on this kernel"},
+		},
+		{
+			name: "lsm hook with unknown security modules", policy: "lsm-ok", kern: withLSM,
+			feat: lsmSet(func(b *kernel.Builder) { b.SetFeature(kernel.FeatureBPFLSM, kernel.Unknown) }),
+			want: []string{"warning: cannot tell: an LSM hook needs an active BPF LSM"},
+		},
 		{name: "lsm hook with nil features", policy: "lsm-ok", kern: withLSM},
 		{
 			name: "lsm override needs no bpf_override_return", policy: "lsm-ok", kern: withLSM,
 			feat: helperSet(ebpf.HelperOverrideReturn, kernel.Absent),
 		},
 		{
-			name: "lsm hook missing", policy: "lsm-missing", kern: withLSM, feat: new612,
+			name: "lsm hook missing", policy: "lsm-missing", kern: withLSM, feat: lsmSet(func(*kernel.Builder) {}),
 			want: []string{`error: LSM hook "no_such_hook" not in this kernel (no bpf_lsm_no_such_hook function)`},
 		},
 		{
-			name: "lsm hook with a profile that has no bpf_lsm functions", policy: "lsm-ok", kern: kern, feat: new612,
+			name: "lsm hook with a profile that has no bpf_lsm functions", policy: "lsm-ok", kern: kern, feat: lsmSet(func(*kernel.Builder) {}),
 			want: []string{`warning: cannot tell: the kernel profile lists no bpf_lsm_ functions`},
 		},
 		{
@@ -457,4 +470,116 @@ func mpLSM(m *symbols.Profile) *symbols.Profile {
 	c.Functions = []string{"bpf_lsm_file_open"}
 
 	return &c
+}
+
+// TestLintTracepointIndex checks the argument indexes of tracepoints: with a
+// common field more than mainline has, an index means another field.
+func TestLintTracepointIndex(t *testing.T) {
+	kern := &symbols.Profile{Arch: "x86_64", Tracepoints: []string{"raw_syscalls:sys_enter", "sched:sched_switch"}}
+
+	set := func(st kernel.State) *kernel.Set {
+		b := kernel.NewBuilder("tracepoint")
+		b.SetProgramType(progs.TypeTracepoint, kernel.Present)
+		b.SetProgramType(progs.TypeRawTracepoint, kernel.Present)
+		b.SetFeature(kernel.FeatureMainlineTracepointFields, st)
+
+		return b.Set()
+	}
+
+	const (
+		first   = "error: argument index 4 is the field common_preempt_lazy_count on this kernel; the field that mainline has there is index 5"
+		moved   = "warning: cannot tell whether the policy was written for this kernel: argument index 5 is the field that mainline has at index 4, because this kernel has common_preempt_lazy_count at index 4; the field that mainline has at index 5 is index 6"
+		unknown = "warning: cannot tell: some kernels have the field common_preempt_lazy_count at index 4"
+
+		fourFields = "assumed fields: 0 common_type, 1 common_flags, 2 common_preempt_count, 3 common_pid; the event's own fields start at 4"
+		fiveFields = "assumed fields: 0 common_type, 1 common_flags, 2 common_preempt_count, 3 common_pid, 4 common_preempt_lazy_count; the event's own fields start at 5"
+	)
+
+	for _, tc := range []struct {
+		name, event, args string
+		raw               bool
+		mainline          []string
+		shifted           []string
+		unknown           []string
+	}{
+		{
+			name: "first field", event: "sched/sched_switch", args: "{index: 4, type: string}",
+			shifted: []string{first}, unknown: []string{unknown},
+		},
+		{
+			name: "later field", event: "sched/sched_switch", args: "{index: 5, type: int}",
+			shifted: []string{moved}, unknown: []string{unknown},
+		},
+		{
+			name: "two fields", event: "sched/sched_switch", args: "{index: 4, type: string}, {index: 5, type: int}",
+			shifted: []string{first, moved}, unknown: []string{unknown},
+		},
+		{name: "common field", event: "sched/sched_switch", args: "{index: 3, type: int}"},
+		{
+			name: "system call number of mainline", event: "raw_syscalls/sys_enter", args: "{index: 4, type: syscall64}",
+			shifted: []string{first}, unknown: []string{unknown},
+		},
+		{
+			name: "system call number of the other kernels", event: "raw_syscalls/sys_enter", args: "{index: 5, type: syscall64}",
+			mainline: []string{"error: argument index 5 is not the system call number, which is index 4 on this kernel"},
+			unknown:  []string{unknown},
+		},
+		{
+			name: "no system call number", event: "raw_syscalls/sys_enter", args: "{index: 6, type: syscall64}",
+			mainline: []string{"error: argument index 6 is not the system call number, which is index 4 on this kernel"},
+			shifted:  []string{"error: argument index 6 is not the system call number, which is index 5 on this kernel"},
+			unknown:  []string{unknown},
+		},
+		{name: "raw tracepoint", event: "sched/sched_switch", args: "{index: 4, type: int}", raw: true},
+	} {
+		sub, ev, _ := strings.Cut(tc.event, "/")
+		src := "apiVersion: cilium.io/v1alpha1\nkind: TracingPolicy\nmetadata: {name: p}\nspec:\n  tracepoints:\n  - {subsystem: " + sub + ", event: " + ev + ", args: [" + tc.args + "]"
+		if tc.raw {
+			src += ", raw: true"
+		}
+
+		ps, err := tetragon.Parse([]byte(src+"}\n"), tetragon.ParseOptions{File: "p"})
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+
+		for _, on := range []struct {
+			name   string
+			feat   *kernel.Set
+			want   []string
+			layout string
+		}{
+			{"mainline fields", set(kernel.Present), tc.mainline, fourFields},
+			{"one field more", set(kernel.Absent), tc.shifted, fiveFields},
+			{"unknown fields", set(kernel.Unknown), tc.unknown, ""},
+			{"nil features", nil, tc.mainline, fourFields},
+			{"both kinds of kernel", kernel.Intersect(set(kernel.Present), set(kernel.Absent)), tc.shifted, fiveFields},
+		} {
+			t.Run(tc.name+"/"+on.name, func(t *testing.T) {
+				got := Lint(ps, kern, on.feat, LintOptions{})
+				if len(got) != len(on.want) {
+					t.Fatalf("findings = %+v, want %q", got, on.want)
+				}
+
+				for i, w := range on.want {
+					if line := got[i].Severity.String() + ": " + got[i].Message; !strings.HasPrefix(line, w) {
+						t.Errorf("finding %d = %q, want %q", i, line, w)
+					}
+
+					layout := on.layout
+					if layout == "" {
+						layout = "look in"
+					}
+
+					if m := got[i].Message; !strings.Contains(m, layout) || !strings.Contains(m, "/sys/kernel/tracing/events/"+tc.event+"/format") {
+						t.Errorf("finding %d = %q, want the layout %q and the format file", i, m, layout)
+					}
+
+					if got[i].Unknown != strings.Contains(w, "cannot tell") {
+						t.Errorf("finding %d: Unknown = %v", i, got[i].Unknown)
+					}
+				}
+			})
+		}
+	}
 }

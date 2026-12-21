@@ -77,8 +77,10 @@
 // also picks the feature set) or read from a file with -kernel-profile;
 // -features overrides the feature set. It reports hooks whose kprobe symbol,
 // LSM hook or tracepoint the kernel does not have, uprobes the kernel cannot
-// run, Override actions the kernel cannot carry out on their function, and
-// actions the kernel has no helper, program type or attach type for.
+// run, LSM hooks on a kernel whose BPF LSM is not active, tracepoint arguments
+// whose index is another field on that kernel, Override actions the kernel cannot
+// carry out on their function, and actions the kernel has no helper, program type
+// or attach type for.
 // -no-kprobe-multi says the agent attaches kprobes one by one. What the kernel's
 // data does not settle is printed as a warning; -W adds the other warnings. The
 // exit status is 1 when a policy cannot work on the kernel, and not for a

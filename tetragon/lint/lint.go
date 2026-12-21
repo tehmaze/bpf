@@ -315,6 +315,87 @@ func (l *linter) tracepoint(h *tetragon.Hook, label string) {
 
 	if h.Raw {
 		l.need(label, l.feat.ProgramType(progs.TypeRawTracepoint), "kernel has no raw tracepoint programs")
+
+		return
+	}
+
+	l.tracepointArgs(h, label)
+}
+
+const (
+	// firstField is the index of the first field of a tracepoint itself, after
+	// the common fields, on a mainline kernel. On a kernel without the
+	// mainline fields it is the index of lazyCountField.
+	firstField = 4
+
+	lazyCountField = "common_preempt_lazy_count"
+)
+
+// commonFields are the fields at the start of every tracepoint record of a
+// mainline kernel.
+var commonFields = [firstField]string{"common_type", "common_flags", "common_preempt_count", "common_pid"}
+
+// fieldLayout describes the start of a tracepoint record, for a reader to
+// compare with the format file of the event.
+func fieldLayout(h *tetragon.Hook, lazyCount bool) string {
+	names := commonFields[:]
+	if lazyCount {
+		names = append(slices.Clone(names), lazyCountField)
+	}
+
+	var sb strings.Builder
+
+	for i, n := range names {
+		if i > 0 {
+			sb.WriteString(", ")
+		}
+
+		fmt.Fprintf(&sb, "%d %s", i, n)
+	}
+
+	return fmt.Sprintf("assumed fields: %s; the event's own fields start at %d (compare %s)", sb.String(), len(names), formatFile(h))
+}
+
+// formatFile is the file in which a kernel describes the fields of a tracepoint.
+func formatFile(h *tetragon.Hook) string {
+	return "/sys/kernel/tracing/events/" + h.Subsystem + "/" + h.Event + "/format"
+}
+
+// tracepointArgs checks the argument indexes of a tracepoint hook. An index is
+// the position of a field in the record, common fields included, so it means
+// another field on a kernel that has one common field more.
+func (l *linter) tracepointArgs(h *tetragon.Hook, label string) {
+	fields := l.feat.Feature(kernel.FeatureMainlineTracepointFields)
+
+	// The system call number is the first field of the raw_syscalls events,
+	// so there the type tells which field the policy means.
+	number := uint32(firstField)
+	if fields == kernel.Absent {
+		number++
+	}
+
+	layout := fieldLayout(h, fields == kernel.Absent)
+	unknown := false
+
+	for _, a := range h.Args {
+		isNumber := h.Subsystem == "raw_syscalls" && strings.EqualFold(a.Type, "syscall64")
+
+		switch {
+		case a.Index < firstField && !isNumber:
+			// A common field that every kernel has.
+		case fields == kernel.Unknown:
+			unknown = true
+		case fields == kernel.Absent && a.Index == firstField:
+			l.add(SeverityError, label, "argument index %d is the field %s on this kernel; the field that mainline has there is index %d; %s", a.Index, lazyCountField, a.Index+1, layout)
+		case isNumber && a.Index != number:
+			l.add(SeverityError, label, "argument index %d is not the system call number, which is index %d on this kernel; %s", a.Index, number, layout)
+		case fields == kernel.Absent && !isNumber:
+			l.cannotTell(label, "cannot tell whether the policy was written for this kernel: argument index %d is the field that mainline has at index %d, because this kernel has %s at index %d; the field that mainline has at index %d is index %d; %s", a.Index, a.Index-1, lazyCountField, firstField, a.Index, a.Index+1, layout)
+		}
+	}
+
+	if unknown {
+		l.cannotTell(label, "cannot tell: some kernels have the field %s at index %d, which moves the fields after it up by one, and it is not known whether this one has; look in %s on that kernel", lazyCountField, firstField, formatFile(h))
 	}
 }
 
@@ -368,12 +449,29 @@ func (l *linter) lsm(h *tetragon.Hook, label string) {
 
 	switch st := l.feat.ProgramType(progs.TypeLSM); st {
 	case kernel.Present:
-		l.need(label, l.feat.AttachType(progs.TypeLSM, progs.AttachLSMMAC), "kernel has no BPF LSM attach")
+		st = l.feat.AttachType(progs.TypeLSM, progs.AttachLSMMAC)
+		l.need(label, st, "kernel has no BPF LSM attach")
+
+		if st == kernel.Present {
+			l.lsmActive(label)
+		}
 	default:
 		l.need(label, st, "kernel has no LSM programs")
 	}
 
 	l.lsmHook(h, label)
+}
+
+// lsmActive checks that the BPF LSM is active: without it the kernel never calls
+// the programs, and the agent refuses the policy.
+func (l *linter) lsmActive(label string) {
+	switch l.feat.Feature(kernel.FeatureBPFLSM) {
+	case kernel.Absent:
+		l.add(SeverityError, label, "the BPF LSM is not active on this kernel (bpf is not in its list of security modules), so Tetragon refuses the policy")
+	case kernel.Unknown:
+		l.cannotTell(label, "cannot tell: an LSM hook needs an active BPF LSM (bpf in the list of security modules), which is not known of this kernel")
+	case kernel.Present:
+	}
 }
 
 // lsmHook checks the hook name against the kernel's bpf_lsm_ functions. A

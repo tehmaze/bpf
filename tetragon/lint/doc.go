@@ -11,11 +11,36 @@
 // fmod_ret program and neither of those. An LSM hook returns the error itself,
 // and a uprobe writes the registers of the process.
 //
-// An LSM
-// hook needs a kernel with BPF LSM programs and the bpf_lsm_ function of its
-// name in the profile. A uprobe needs kprobe programs and, when the kernel
-// configuration is known, CONFIG_UPROBE_EVENTS. Each
-// [Finding] is an error, meaning the policy cannot work on the kernel, or a
+// An LSM hook needs a kernel with BPF LSM programs, the bpf_lsm_ function of its
+// name in the profile, and an active BPF LSM: "bpf" in the kernel's list of
+// security modules. Without that Tetragon refuses the policy. The feature set
+// has the list of a kernel that starts without an lsm= parameter; a machine
+// that sets one can differ. A uprobe needs kprobe programs and, when the kernel
+// configuration is known, CONFIG_UPROBE_EVENTS.
+//
+// # Tracepoint argument indexes
+//
+// The index of a tracepoint argument is the position of a field in the record,
+// counting the common fields at its start. Mainline has four, so the first field
+// of the tracepoint itself is index 4. RHEL 9.3 and later 9.x kernels, and
+// others built from the same source, have a fifth, common_preempt_lazy_count, and
+// there that field is index 5. An index of 4 then reads the wrong value: the
+// policy can load and never match, or match every event.
+//
+// Lint reports index 4 as an error on such a kernel, and a higher index as a
+// warning, because the policy may have been written for it. The system call number
+// of the raw_syscalls events is recognized by its type, syscall64, and any index
+// but the right one is an error on either kind of kernel. A policy with such an
+// argument cannot serve both kinds of kernel: a fleet that has RHEL 9 next to
+// RHEL 10 or a mainline kernel needs two policies.
+//
+// The findings give the common fields they assume with their indexes. The file
+// /sys/kernel/tracing/events/SUBSYSTEM/EVENT/format lists the fields of a running
+// kernel in the same order.
+//
+// # Findings
+//
+// Each [Finding] is an error, meaning the policy cannot work on the kernel, or a
 // warning, meaning something the lint could not settle.
 //
 // The command bpf-tracing lint reads a policy and a kernel profile and prints

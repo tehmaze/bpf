@@ -205,6 +205,15 @@ func (c traceCase) unjudged() traceCase { c.want = "not implemented"; return c }
 
 func (c traceCase) sleeps() traceCase { c.sleepable = true; return c }
 
+// strtox converts four stack bytes with helper id, and exits with 0.
+func strtox(id int32) func(a *ebpf.Assembler) {
+	return func(a *ebpf.Assembler) {
+		a.Emit(ebpf.StDW(r10, -16, 0x31), ebpf.StDW(r10, -8, 0))
+		a.Emit(strtoxCall(id, -16, 8, 10, -24)...)
+		exit0(a)
+	}
+}
+
 var traceCases = []traceCase{
 	// The context is one u64 per argument of the target.
 	tc("struct pointer argument", fentry, "vfs_fn", readCtx(8, 0)),
@@ -321,6 +330,14 @@ var traceCases = []traceCase{
 		a.Emit(ebpf.CallImm(ebpf.HelperStrncmp))
 		exit0(a)
 	}).on(5, 15).rejects("invalid func strncmp#182", 0, KindUnsupported),
+	tc("strtol before 6.1", fentry, "vfs_fn", strtox(hStrtol)).on(5, 15).unjudged(),
+	tc("strtol from 6.1", fentry, "vfs_fn", strtox(hStrtol)).on(6, 1),
+	tc("strtoul from 6.1 in fexit", fexit, "vfs_fn", strtox(hStrtoul)).on(6, 1),
+	tc("strtoul from 6.1 in lsm", lsm, "file_open", strtox(hStrtoul)).on(6, 1),
+	tc("sysctl helper", fentry, "vfs_fn", func(a *ebpf.Assembler) {
+		a.Emit(ebpf.CallImm(hSysctlGetName))
+		exit0(a)
+	}).unjudged(),
 	tc("helper off the list", fentry, "vfs_fn", func(a *ebpf.Assembler) {
 		a.Emit(ebpf.CallImm(hSkbLoadBytes))
 		exit0(a)

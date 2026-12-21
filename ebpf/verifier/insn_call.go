@@ -248,6 +248,13 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 					return err
 				}
 			}
+			if proto.Name == "strtol" || proto.Name == "strtoul" {
+				// Whether the kernel takes a result that is not aligned to
+				// eight bytes is not settled.
+				if lo, _, variable, err := stackWindow(r, 0); err == nil && r.Type == PtrToStack && (variable || lo%8 != 0) {
+					return notImpl("unaligned result of %s", helperLabel(id))
+				}
+			}
 		case ebpf.ArgPtrToMem, ebpf.ArgPtrToMemOrNull, ebpf.ArgPtrToUninitMem:
 			if a == ebpf.ArgPtrToMemOrNull && isZero(r) {
 				memReg, nullReg = 0, regno

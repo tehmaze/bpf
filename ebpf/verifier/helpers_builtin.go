@@ -27,6 +27,7 @@ const (
 	aRel    = ebpf.ArgPtrToAllocMem
 	aMemZ   = ebpf.ArgPtrToMemOrNull
 	aStr    = ebpf.ArgPtrToConstStr
+	aLong   = ebpf.ArgPtrToLong
 )
 
 type helperDef struct {
@@ -110,6 +111,19 @@ var builtinDefs = []helperDef{
 	{"sock_hash_update", []ebpf.ArgKind{aCtx, aMap, aKey, aAny}, ebpf.RetInteger, false},
 	{"sk_select_reuseport", []ebpf.ArgKind{aCtx, aMap, aKey, aAny}, ebpf.RetInteger, false},
 	{"getsockopt", []ebpf.ArgKind{aCtx, aAny, aAny, aUninit, aSize}, ebpf.RetInteger, false},
+
+	// The sysctl helpers of cgroup_sysctl programs: the context, a buffer
+	// whose size is a known value above zero, and for get_name a flags word.
+	// set_new_value reads its buffer, the others fill theirs.
+	{"sysctl_get_name", []ebpf.ArgKind{aCtx, aUninit, aSize, aAny}, ebpf.RetInteger, false},
+	{"sysctl_get_current_value", []ebpf.ArgKind{aCtx, aUninit, aSize}, ebpf.RetInteger, false},
+	{"sysctl_get_new_value", []ebpf.ArgKind{aCtx, aUninit, aSize}, ebpf.RetInteger, false},
+	{"sysctl_set_new_value", []ebpf.ArgKind{aCtx, aMem, aSize}, ebpf.RetInteger, false},
+
+	// strtol and strtoul read a string, take the base in the flags and
+	// store the number through a pointer to eight bytes.
+	{"strtol", []ebpf.ArgKind{aMem, aSize, aAny, aLong}, ebpf.RetInteger, false},
+	{"strtoul", []ebpf.ArgKind{aMem, aSize, aAny, aLong}, ebpf.RetInteger, false},
 }
 
 // changesPacket names the helpers that may move or rewrite packet data,

@@ -94,7 +94,7 @@ func newRig(dir string, plan *Plan, idx int, target *btf.Spec, kv bpf.KernelVers
 
 	// The machine: one program set for the hook, as the agent loads them with
 	// kprobe multi disabled.
-	if r.m, err = bpfpolicy.NewMachine(entryPath, target); err != nil {
+	if r.m, err = bpfpolicy.NewMachine(entryPath, target, bpfpolicy.WithKernel(kv)); err != nil {
 		return nil, fmt.Errorf("the machine: %w", err)
 	}
 	if err = r.m.LoadAt(0, enc); err != nil {

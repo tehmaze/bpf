@@ -4,10 +4,12 @@ package loadcheck
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"regexp"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/tehmaze/bpf"
@@ -57,6 +59,14 @@ type hsOutcome struct {
 // that does not know the helper or cannot test-run the program.
 func hsKernelRun(t *testing.T, insns []ebpf.Instruction, ro []byte) (o hsOutcome, rejected string) {
 	t.Helper()
+	return hsKernelRunOr(t, insns, ro, nil)
+}
+
+// hsKernelRunOr is hsKernelRun with another way to run the program, for a
+// kernel whose BPF_PROG_TEST_RUN does not take raw tracepoint programs. The
+// outcome then has the output map only.
+func hsKernelRunOr(t *testing.T, insns []ebpf.Instruction, ro []byte, run func(*testing.T, *Program)) (o hsOutcome, rejected string) {
+	t.Helper()
 	// BPF_F_RDONLY_PROG and BPF_MAP_FREEZE are from Linux 5.2; before it the
 	// map is plain, which the programs cannot tell apart (those that load
 	// a value of it directly need 5.2 too and are rejected below).
@@ -80,6 +90,10 @@ func hsKernelRun(t *testing.T, insns []ebpf.Instruction, ro []byte) (o hsOutcome
 	}
 	t.Cleanup(func() { _ = prog.Close() })
 	ret, err := prog.TestRunWith(TestRunOptions{})
+	if run != nil && errors.Is(err, syscall.Errno(524)) {
+		run(t, prog)
+		ret, err = 0, nil
+	}
 	if err != nil {
 		skipStackTestRun(t, err)
 		t.Fatalf("kernel test run: %v", err)

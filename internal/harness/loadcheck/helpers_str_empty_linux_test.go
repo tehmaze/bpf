@@ -4,8 +4,10 @@ package loadcheck
 
 import (
 	"bytes"
+	"encoding/binary"
 	"fmt"
 	"runtime"
+	"syscall"
 	"testing"
 	"unsafe"
 
@@ -22,8 +24,7 @@ const hseDstLen = 16
 // hseProgram calls helper id with a hseDstLen byte destination at fp-32,
 // prefilled with 0xff, and size. The source is the address in rodata at
 // hsDataOff (rodata), the stack (fp-48) or the user address addr. The
-// program copies the destination to the output map and returns the helper's
-// result.
+// program copies the destination and the helper's result to the output map.
 func hseProgram(id, size int32, src string, addr uint64) []ebpf.Instruction {
 	p := []ebpf.Instruction{ebpf.StW(ebpf.R10, -40, 0)}
 	for i := range hseDstLen / 4 {
@@ -51,9 +52,28 @@ func hseProgram(id, size int32, src string, addr uint64) []ebpf.Instruction {
 		ebpf.Exit(),
 		ebpf.LdxDW(ebpf.R1, ebpf.R10, -32), ebpf.StxDW(ebpf.R0, ebpf.R1, 0),
 		ebpf.LdxDW(ebpf.R1, ebpf.R10, -24), ebpf.StxDW(ebpf.R0, ebpf.R1, 8),
-		ebpf.Mov64Reg(ebpf.R0, ebpf.R6),
+		ebpf.StxDW(ebpf.R0, ebpf.R6, hseDstLen),
+		ebpf.StDW(ebpf.R0, hseDstLen+8, 1), // the program ran
+		ebpf.Mov64Imm(ebpf.R0, 0),
 		ebpf.Exit(),
 	)
+}
+
+// hseAttachRun runs p once or more by attaching it to the raw tracepoint of
+// system call entry and making a system call on this thread. Only this
+// process makes any in the guest, so the user address in the program is the
+// one of the test, and every run gives the same output.
+func hseAttachRun(t *testing.T, p *Program) {
+	t.Helper()
+	name := append([]byte("sys_enter"), 0)
+	attr := bpfRawTracepointAttr{Name: uint64(uintptr(unsafe.Pointer(&name[0]))), ProgFD: uint32(p.fd)}
+	fd, errno := bpfSyscall(bpfRawTracepointOpen, unsafe.Pointer(&attr), unsafe.Sizeof(attr))
+	runtime.KeepAlive(name)
+	if errno != 0 {
+		t.Fatalf("attaching to sys_enter: %v", errno)
+	}
+	syscall.Getppid()
+	_ = (&link{fd: fd}).Close()
 }
 
 // hseOurRun runs insns in the interpreter as kernel k, with user holding
@@ -87,10 +107,11 @@ func hseOurRun(t *testing.T, k bpf.KernelVersion, insns []ebpf.Instruction, ro [
 // kernel memory (a map value) and on the stack, with a destination prefilled
 // with 0xff and sizes of 1, 2, 8 and 16. It compares the result and every
 // byte of the destination with the interpreter under
-// WithKernel(running kernel), on every kernel that can test-run the program.
+// WithKernel(running kernel). A kernel that cannot test-run the program runs
+// it from the raw tracepoint of system call entry.
 // Tetragon's string arguments are copied by bpf_probe_read_str. The user
 // forms zero the rest of the word that holds the NUL, and return 0 for an
-// empty string before 6.18; the interpreter models both.
+// empty string on 5.10 to 6.12; the interpreter models both.
 //
 // Run with: go test ./loadcheck -run TestOracleProbeReadStrEmpty -v
 func TestOracleProbeReadStrEmpty(t *testing.T) {
@@ -132,15 +153,18 @@ func TestOracleProbeReadStrEmpty(t *testing.T) {
 						}
 						insns := hseProgram(h.id, size, src, addr)
 						ro := hsRodata(map[int][]byte{hsDataOff: append([]byte(str), 0)})
-						kern, rejected := hsKernelRun(t, insns, ro)
+						kern, rejected := hsKernelRunOr(t, insns, ro, hseAttachRun)
 						if rejected != "" {
 							t.Skipf("the kernel rejects the program: %s", rejected)
 						}
 						ours := hseOurRun(t, k, insns, ro, addr, mem)
+						if kern.out[hseDstLen+8] != 1 {
+							t.Fatal("the program did not run in the kernel")
+						}
 						kd, od := kern.out[:hseDstLen], ours.out[:hseDstLen]
-						if kern.ret != ours.ret || !bytes.Equal(kd, od) {
-							t.Errorf("kernel result %d, destination % x; interpreter result %d, destination % x",
-								int32(kern.ret), kd, int32(ours.ret), od)
+						kr, or := int64(binary.LittleEndian.Uint64(kern.out[hseDstLen:])), int64(binary.LittleEndian.Uint64(ours.out[hseDstLen:]))
+						if int32(kr) != int32(or) || !bytes.Equal(kd, od) {
+							t.Errorf("kernel result %d, destination % x; interpreter result %d, destination % x", int32(kr), kd, int32(or), od)
 						}
 					})
 				}

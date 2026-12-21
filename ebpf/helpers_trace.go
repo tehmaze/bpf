@@ -127,7 +127,7 @@ func init() {
 // written including it, size for a string that was cut. The kernel-memory
 // forms do not pad dst; the user-memory forms zero the rest of the word that
 // holds the NUL and return 0 for an empty string on 6.12 and older (see
-// userStrTail, as measured on 5.10 to 7.3).
+// userStrTail).
 // A fault zeroes all size bytes of dst. The unsuffixed 4 and 45 are the
 // compat helpers of Linux 5.5 and later: on the split address spaces of
 // x86_64 and arm64 they read kernel or user memory by the address, which
@@ -329,12 +329,17 @@ func probeFetchStr(c *Call, dst []byte, addr uint64, src probeSrc) (int, bool) {
 }
 
 // emptyUserStrNewest is the first release measured to return 1 for an empty
-// string read from user memory; 4.19 to 6.12 return 0.
+// string read from user memory again; 5.10 to 6.12 return 0.
 var emptyUserStrNewest = bpf.KernelVersion{Major: 6, Minor: 18}
 
+// userStrWordsSince is the release from which user strings are read as
+// userStrTail describes, the one that added the _user_str helper. 5.4 and
+// older were measured to read them as kernel memory, 5.10 and newer not; the
+// releases between are not measured.
+var userStrWordsSince = bpf.KernelVersion{Major: 5, Minor: 5}
+
 // userStrTail applies what the helpers do differently on user memory, as
-// measured on Linux 5.10 to 7.3 (older releases cannot test-run the
-// programs): n is the count that ReadString returned, including the NUL, for
+// measured on Linux 4.19 to 7.3: n is the count that ReadString returned, including the NUL, for
 // the string at addr, and the result is what the helper returns.
 //
 //   - With room for a whole word (size 8 or more), the copy goes a word of
@@ -345,9 +350,14 @@ var emptyUserStrNewest = bpf.KernelVersion{Major: 6, Minor: 18}
 //     The kernel-memory helpers do not pad. Measured with sources at
 //     addresses that are a multiple of 8; with 1 or 2 bytes of room nothing
 //     is padded.
-//   - An empty string returns 0 instead of 1 on 6.12 and older (the NUL is
+//   - An empty string returns 0 instead of 1 on 5.10 to 6.12 (the NUL is
 //     still written), and 1 from 6.18.
+//   - On 4.19 and 5.4 there is no difference: nothing is padded, and an
+//     empty string returns 1.
 func (c *Call) userStrTail(dst []byte, n int, addr uint64, m *ctx.Memory) int {
+	if kver := c.m.vm.kver; !kver.IsZero() && !kver.AtLeast(userStrWordsSince) {
+		return n
+	}
 	if size := uint64(len(dst)); size >= 8 {
 		last := addr + uint64(n-1)
 		if end := (last&^7 + 8) - addr; end <= size && end > uint64(n) {

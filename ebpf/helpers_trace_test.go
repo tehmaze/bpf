@@ -23,7 +23,7 @@ func newTraceRun(t *testing.T, env *ctx.Env, c ctx.Context, bufLen int, opts ...
 	if env != nil {
 		r.m.env = env
 	}
-	r.m.ctx = c
+	r.m.ctx, r.m.vm = c, &VM{}
 	if bufLen > 0 {
 		ptr, err := r.m.mapRegion(r.buf, true)
 		if err != nil {

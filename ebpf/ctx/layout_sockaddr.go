@@ -39,20 +39,16 @@ const (
 	sockRxQueueMapping = 76
 )
 
-// The releases that introduced the attach types of the cgroup sock programs
-// and the fields of struct bpf_sock, from the uapi header of each release.
-// Where two releases of the oracle's list could hold a change, the earlier
-// is written and the oracle decides.
+// The releases at which the oracle first saw an attach type or a field
+// accepted (internal/harness/loadcheck/sockaddr_access_linux_test.go, on
+// Linux 4.19, 5.4, 5.10, 5.15, 6.1, 6.6, 6.12, 6.18, 6.19 and 7.0 to 7.3).
+// 4.19 is the oldest kernel tested, so a hook or field that it has carries no
+// release. The kernels between two tested releases are not known: the later
+// one is written.
 var (
-	sockV417 = bpf.KernelVersion{Major: 4, Minor: 17}
-	sockV418 = bpf.KernelVersion{Major: 4, Minor: 18}
-	sockV420 = bpf.KernelVersion{Major: 4, Minor: 20}
-	sockV51  = bpf.KernelVersion{Major: 5, Minor: 1}
-	sockV52  = bpf.KernelVersion{Major: 5, Minor: 2}
-	sockV58  = bpf.KernelVersion{Major: 5, Minor: 8}
-	sockV59  = bpf.KernelVersion{Major: 5, Minor: 9}
+	sockV54  = bpf.KernelVersion{Major: 5, Minor: 4}
 	sockV510 = bpf.KernelVersion{Major: 5, Minor: 10}
-	sockV67  = bpf.KernelVersion{Major: 6, Minor: 7}
+	sockV612 = bpf.KernelVersion{Major: 6, Minor: 12}
 )
 
 // addrHook describes the attach type of a cgroup_sock_addr program.
@@ -72,43 +68,44 @@ var addrHooks = []addrHook{
 	{progs.AttachCgroupInet6Bind, bpf.KernelVersion{}, 6, false},
 	{progs.AttachCgroupInet4Connect, bpf.KernelVersion{}, 4, false},
 	{progs.AttachCgroupInet6Connect, bpf.KernelVersion{}, 6, false},
-	{progs.AttachCgroupUDP4Sendmsg, sockV418, 4, true},
-	{progs.AttachCgroupUDP6Sendmsg, sockV418, 6, true},
-	{progs.AttachCgroupUDP4Recvmsg, sockV52, 4, false},
-	{progs.AttachCgroupUDP6Recvmsg, sockV52, 6, false},
-	{progs.AttachCgroupInet4Getpeername, sockV58, 4, false},
-	{progs.AttachCgroupInet6Getpeername, sockV58, 6, false},
-	{progs.AttachCgroupInet4Getsockname, sockV58, 4, false},
-	{progs.AttachCgroupInet6Getsockname, sockV58, 6, false},
-	{progs.AttachCgroupUnixConnect, sockV67, 0, false},
-	{progs.AttachCgroupUnixSendmsg, sockV67, 0, false},
-	{progs.AttachCgroupUnixRecvmsg, sockV67, 0, false},
-	{progs.AttachCgroupUnixGetpeername, sockV67, 0, false},
-	{progs.AttachCgroupUnixGetsockname, sockV67, 0, false},
+	{progs.AttachCgroupUDP4Sendmsg, bpf.KernelVersion{}, 4, true},
+	{progs.AttachCgroupUDP6Sendmsg, bpf.KernelVersion{}, 6, true},
+	{progs.AttachCgroupUDP4Recvmsg, bpf.KernelVersion{}, 4, false},
+	{progs.AttachCgroupUDP6Recvmsg, bpf.KernelVersion{}, 6, false},
+	{progs.AttachCgroupInet4Getpeername, sockV510, 4, false},
+	{progs.AttachCgroupInet6Getpeername, sockV510, 6, false},
+	{progs.AttachCgroupInet4Getsockname, sockV510, 4, false},
+	{progs.AttachCgroupInet6Getsockname, sockV510, 6, false},
+	{progs.AttachCgroupUnixConnect, sockV612, 0, false},
+	{progs.AttachCgroupUnixSendmsg, sockV612, 0, false},
+	{progs.AttachCgroupUnixRecvmsg, sockV612, 0, false},
+	{progs.AttachCgroupUnixGetpeername, sockV612, 0, false},
+	{progs.AttachCgroupUnixGetsockname, sockV612, 0, false},
 }
 
 // sockAddrLayout builds the layout of struct bpf_sock_addr for a hook, after
 // the kernel's sock_addr_is_valid_access. A program reads user_family,
 // family, type and protocol with whole 4-byte loads and never writes them.
 // It reads the address of the hook's family (user_ip4, or the 16 bytes of
-// user_ip6) with 1-, 2- and 4-byte loads, plus 8-byte loads of user_ip6, and
-// writes it with 4-byte stores, plus 8-byte stores of user_ip6. user_port
-// takes whole loads and stores; whether it takes narrow loads is not known,
-// so the model refuses them. Sendmsg hooks have msg_src_ip4 or msg_src_ip6
-// that act the same way as the address; the 8-byte access of msg_src_ip6
-// reaches the words 1 and 2 only, since the field starts at offset 44.
-// sk is a socket pointer, read with an 8-byte load. Unix hooks have no
-// address fields. Every field starts at the release that has the hook, and
-// the 8-byte accesses at 4.18.
+// user_ip6) with 1-, 2- and 4-byte loads, and writes it with 4-byte stores.
+// From Linux 5.4 it also loads and stores user_ip6 and msg_src_ip6 with 8
+// bytes; 4.19 refuses those. user_port takes whole loads and stores, and
+// from 5.10 loads of 1 and 2 bytes. Unix hooks have user_port and no other
+// address field. Sendmsg hooks have msg_src_ip4 or msg_src_ip6 that act the
+// same way as the address; the 8-byte access of msg_src_ip6 reaches the
+// words 1 and 2 only, since the field starts at offset 44. sk is a socket
+// pointer, read with an 8-byte load from 5.4; 4.19 refuses it. A hook starts
+// at the first release the oracle saw it load: recvmsg loads on 4.19, the
+// getpeername and getsockname hooks on 5.10 and the unix hooks on 6.12.
 func sockAddrLayout(h addrHook) *Layout {
 	l := &Layout{Type: progs.TypeCgroupSockAddr, Struct: "bpf_sock_addr", Size: sockAddrSize}
 	add := func(f Field) {
 		f.Read = true
-		f.Since = h.since
+		f.Since = laterRelease(f.Since, h.since)
 		l.Fields = append(l.Fields, f)
 	}
 	ip6 := func(name string, off uint32) {
-		add(Field{Name: name, Off: off, Size: 16, Write: true, Narrow: narrow12 | narrowWord, Wide: true, WideSince: laterRelease(h.since, sockV418)})
+		add(Field{Name: name, Off: off, Size: 16, Write: true, Narrow: narrow12 | narrowWord, Wide: true, WideSince: laterRelease(h.since, sockV54)})
 	}
 	add(Field{Name: "user_family", Off: sockAddrUserFamily, Size: 4})
 	switch h.family {
@@ -117,9 +114,7 @@ func sockAddrLayout(h addrHook) *Layout {
 	case 6:
 		ip6("user_ip6", sockAddrUserIP6)
 	}
-	if h.family != 0 {
-		add(Field{Name: "user_port", Off: sockAddrUserPort, Size: 4, Write: true})
-	}
+	add(Field{Name: "user_port", Off: sockAddrUserPort, Size: 4, Write: true, Narrow: narrow12, NarrowSince: sockV510})
 	add(Field{Name: "family", Off: sockAddrFamily, Size: 4})
 	add(Field{Name: "type", Off: sockAddrType, Size: 4})
 	add(Field{Name: "protocol", Off: sockAddrProtocol, Size: 4})
@@ -129,7 +124,7 @@ func sockAddrLayout(h addrHook) *Layout {
 	if h.sendmsg && h.family == 6 {
 		ip6("msg_src_ip6", sockAddrMsgSrcIP6)
 	}
-	add(Field{Name: "sk", Off: sockAddrSk, Size: 8, Kind: KindSocket})
+	add(Field{Name: "sk", Off: sockAddrSk, Size: 8, Kind: KindSocket, Since: laterRelease(h.since, sockV54)})
 	return l
 }
 
@@ -150,9 +145,9 @@ type sockHook struct {
 
 var sockHooks = []sockHook{
 	{progs.AttachCgroupInetSockCreate, bpf.KernelVersion{}, true, 0},
-	{progs.AttachCgroupInetSockRelease, sockV59, true, 0},
-	{progs.AttachCgroupInet4PostBind, sockV417, false, 4},
-	{progs.AttachCgroupInet6PostBind, sockV417, false, 6},
+	{progs.AttachCgroupInetSockRelease, sockV510, true, 0},
+	{progs.AttachCgroupInet4PostBind, bpf.KernelVersion{}, false, 4},
+	{progs.AttachCgroupInet6PostBind, bpf.KernelVersion{}, false, 6},
 }
 
 // cgroupSockLayout builds the layout of struct bpf_sock for a hook, after the
@@ -160,9 +155,11 @@ var sockHooks = []sockHook{
 // only in the create and release hooks, with whole 4-byte loads and stores;
 // src_ip4, src_ip6 and src_port only in the post_bind hooks of their family,
 // read-only; the other fields read-only in every hook. src_ip4 and src_ip6
-// take 1- and 2-byte loads, dst_port a 2-byte one, and every other field
-// whole loads. Whether dst_port also takes 1-byte and 4-byte loads and the
-// other fields narrow ones is not known, and the model refuses them.
+// take 1- and 2-byte loads from the first release tested. From Linux 5.4 the
+// fields family, type, protocol, src_port, dst_ip4, dst_ip6 and state take
+// them too, and rx_queue_mapping from 5.10; dst_port takes loads of 1 and 2
+// bytes at its start and a whole 4-byte load. The model refuses what
+// the oracle never saw accepted.
 func cgroupSockLayout(h sockHook) *Layout {
 	l := &Layout{Type: progs.TypeCgroupSock, Struct: "bpf_sock", Size: SockImageSize}
 	add := func(f Field, since bpf.KernelVersion) {
@@ -175,9 +172,9 @@ func cgroupSockLayout(h sockHook) *Layout {
 	if h.create {
 		add(Field{Name: "bound_dev_if", Off: sockBoundDevIf, Size: 4, Write: true}, zero)
 	}
-	add(Field{Name: "family", Off: sockFamily, Size: 4}, zero)
-	add(Field{Name: "type", Off: sockType, Size: 4}, zero)
-	add(Field{Name: "protocol", Off: sockProtocol, Size: 4}, zero)
+	add(Field{Name: "family", Off: sockFamily, Size: 4, Narrow: narrow12, NarrowSince: sockV54}, zero)
+	add(Field{Name: "type", Off: sockType, Size: 4, Narrow: narrow12, NarrowSince: sockV54}, zero)
+	add(Field{Name: "protocol", Off: sockProtocol, Size: 4, Narrow: narrow12, NarrowSince: sockV54}, zero)
 	if h.create {
 		add(Field{Name: "mark", Off: sockMark, Size: 4, Write: true}, zero)
 		add(Field{Name: "priority", Off: sockPriority, Size: 4, Write: true}, zero)
@@ -189,13 +186,13 @@ func cgroupSockLayout(h sockHook) *Layout {
 		add(Field{Name: "src_ip6", Off: sockSrcIP6, Size: 16, Narrow: narrow12 | narrowWord}, zero)
 	}
 	if h.postBind != 0 {
-		add(Field{Name: "src_port", Off: sockSrcPort, Size: 4}, zero)
+		add(Field{Name: "src_port", Off: sockSrcPort, Size: 4, Narrow: narrow12, NarrowSince: sockV54}, zero)
 	}
-	add(Field{Name: "dst_port", Off: sockDstPort, Size: 2, Narrow: 1 << 1}, sockV420)
-	add(Field{Name: "dst_ip4", Off: sockDstIP4, Size: 4}, sockV420)
-	add(Field{Name: "dst_ip6", Off: sockDstIP6, Size: 16, Narrow: narrowWord}, sockV420)
-	add(Field{Name: "state", Off: sockState, Size: 4}, sockV51)
-	add(Field{Name: "rx_queue_mapping", Off: sockRxQueueMapping, Size: 4}, sockV510)
+	add(Field{Name: "dst_port", Off: sockDstPort, Size: 4, Narrow: narrow12, Low: true}, sockV54)
+	add(Field{Name: "dst_ip4", Off: sockDstIP4, Size: 4, Narrow: narrow12, NarrowSince: sockV54}, sockV54)
+	add(Field{Name: "dst_ip6", Off: sockDstIP6, Size: 16, Narrow: narrow12 | narrowWord, NarrowSince: sockV54}, sockV54)
+	add(Field{Name: "state", Off: sockState, Size: 4, Narrow: narrow12, NarrowSince: sockV54}, sockV54)
+	add(Field{Name: "rx_queue_mapping", Off: sockRxQueueMapping, Size: 4, Narrow: narrow12, NarrowSince: sockV510}, sockV510)
 	return l
 }
 

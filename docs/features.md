@@ -44,7 +44,7 @@ program counter, and `KernelVersion`.
 - `WithVerifier`: runs a tracking verifier such as `ebpf/verifier` in `New`.
 - Bounds-checked memory model; per-run instruction limit (default 1,000,000);
   at most 8 call frames of 512 bytes each.
-- Helpers (`DefaultHelpers`, 123 in all):
+- Helpers (`DefaultHelpers`, 122 in all):
   - maps: `map_lookup_elem`, `map_update_elem`, `map_delete_elem`,
     `map_push_elem`, `map_pop_elem`, `map_peek_elem`,
     `map_lookup_percpu_elem`, `for_each_map_elem`, `tail_call`;
@@ -64,8 +64,7 @@ program counter, and `KernelVersion`.
   - sockets, over a table in `ctx.Env.Sockets`: `sk_lookup_tcp`,
     `sk_lookup_udp`, `skc_lookup_tcp`, `sk_release`, `sk_fullsock`,
     `tcp_sock`, `skc_to_tcp_sock`, `skc_to_tcp_request_sock`,
-    `get_listener_sock`, `sk_assign` (tc ingress), `sk_storage_get`,
-    `sk_storage_delete`;
+    `get_listener_sock`, `sk_storage_get`, `sk_storage_delete`;
   - strings: `strncmp`, `snprintf`, `seq_printf`, `strtol`, `strtoul`;
   - locks and storage: `spin_lock`, `spin_unlock`, `get_local_storage`;
   - timers, fired by `Timers.Advance` (see `WithTimers`): `timer_init`,

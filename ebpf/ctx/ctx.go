@@ -92,6 +92,17 @@ type Field struct {
 	// __sk_buff.cb. Narrow is ignored then.
 	Span bool
 
+	// NarrowSince is the first release that takes the loads of Narrow, when
+	// that is later than Since: the whole-field load is older. Zero means
+	// Since.
+	NarrowSince bpf.KernelVersion
+
+	// Low limits the narrow loads to the start of the field. It is for a
+	// field whose first two bytes are the value and whose last two are
+	// padding (bpf_sock.dst_port): the kernel takes no narrow load after the
+	// first byte.
+	Low bool
+
 	// Wide is set for an address field of 16 bytes (the four words of an
 	// IPv6 address in bpf_sock_addr) whose words a program reads with
 	// loads of 1, 2 and 4 bytes (Narrow), reads with aligned 8-byte loads
@@ -219,7 +230,8 @@ func (l *Layout) Access(off, size uint32, write bool, v bpf.KernelVersion) (Fiel
 	case f.Span, size == f.Size:
 	case wide:
 		f.Size = 8
-	case f.Narrow&(1<<size) != 0:
+	case f.Narrow&(1<<size) != 0 && (!f.Low || off == f.Off) &&
+		(v.IsZero() || f.NarrowSince.IsZero() || v.Compare(f.NarrowSince) >= 0):
 		if f.Wide {
 			f.Size = 4
 		}

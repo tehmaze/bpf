@@ -51,7 +51,7 @@ func TestSockAddrLayoutAccess(t *testing.T) {
 	}{
 		{"connect4", progs.AttachCgroupInet4Connect, []acc{
 			{4, 4, false, true, 4}, {4, 2, false, true, 4}, {6, 1, false, true, 4}, {4, 4, true, true, 4}, {4, 2, true, false, 0},
-			{24, 4, true, true, 4}, {24, 2, false, false, 0}, {0, 4, true, false, 0}, {8, 4, false, false, 0},
+			{24, 4, true, true, 4}, {24, 2, false, true, 4}, {24, 2, true, false, 0}, {25, 1, false, true, 4}, {26, 2, false, true, 4}, {25, 2, false, false, 0}, {0, 4, true, false, 0}, {8, 4, false, false, 0},
 			{40, 4, false, false, 0}, {64, 8, false, true, 8}, {64, 4, false, false, 0}, {60, 4, false, false, 0},
 		}},
 		{"connect6", progs.AttachCgroupInet6Connect, []acc{
@@ -62,7 +62,7 @@ func TestSockAddrLayoutAccess(t *testing.T) {
 			{44, 4, true, true, 4}, {48, 8, false, true, 8}, {56, 8, false, false, 0}, {52, 8, false, false, 0}, {40, 4, false, false, 0},
 		}},
 		{"sendmsg4", progs.AttachCgroupUDP4Sendmsg, []acc{{40, 4, true, true, 4}, {44, 4, false, false, 0}}},
-		{"unix connect", progs.AttachCgroupUnixConnect, []acc{{0, 4, false, true, 4}, {4, 4, false, false, 0}, {24, 4, false, false, 0}}},
+		{"unix connect", progs.AttachCgroupUnixConnect, []acc{{0, 4, false, true, 4}, {4, 4, false, false, 0}, {24, 4, false, true, 4}, {24, 4, true, true, 4}, {26, 1, false, true, 4}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			l := mustLookup(t, progs.TypeCgroupSockAddr, tc.at)
@@ -104,7 +104,13 @@ func TestCgroupSockLayoutAccess(t *testing.T) {
 		{"post_bind6 src_port", progs.AttachCgroupInet6PostBind, 44, 4, false, true},
 		{"create has no src_port", progs.AttachCgroupInetSockCreate, 44, 4, false, false},
 		{"dst_port halfword", progs.AttachCgroupInetSockRelease, 48, 2, false, true},
+		{"dst_port byte", progs.AttachCgroupInetSockRelease, 48, 1, false, true},
+		{"dst_port padding", progs.AttachCgroupInetSockRelease, 50, 2, false, false},
+		{"dst_port whole", progs.AttachCgroupInetSockRelease, 48, 4, false, true},
 		{"state", progs.AttachCgroupInetSockRelease, 72, 4, false, true},
+		{"state byte", progs.AttachCgroupInetSockRelease, 72, 1, false, true},
+		{"family halfword", progs.AttachCgroupInetSockCreate, 4, 2, false, true},
+		{"dst_ip6 doubleword", progs.AttachCgroupInetSockCreate, 56, 8, false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			l := mustLookup(t, progs.TypeCgroupSock, tc.at)
@@ -116,15 +122,41 @@ func TestCgroupSockLayoutAccess(t *testing.T) {
 	}
 }
 
-func TestSockAddrNewestZero(t *testing.T) {
-	// The zero release is the newest, and release 4.19 has no recvmsg hook
-	// fields yet, as the hook is from 5.2.
-	l := mustLookup(t, progs.TypeCgroupSockAddr, progs.AttachCgroupUDP4Recvmsg)
-	if _, err := l.Access(4, 4, false, kv(4, 19)); err == nil {
-		t.Error("recvmsg4 fields exist on 4.19")
+func TestSockAddrReleases(t *testing.T) {
+	// The oracle saw the 8-byte access and sk refused on 4.19 and accepted
+	// from 5.4, the user_port narrow loads from 5.10, and the unix hooks
+	// from 6.12.
+	cases := []struct {
+		name      string
+		at        progs.AttachType
+		off, size uint32
+		write     bool
+		v         bpf.KernelVersion
+		ok        bool
+	}{
+		{"recvmsg4 on 4.19", progs.AttachCgroupUDP4Recvmsg, 4, 4, false, kv(4, 19), true},
+		{"connect6 8-byte load on 4.19", progs.AttachCgroupInet6Connect, 8, 8, false, kv(4, 19), false},
+		{"connect6 8-byte store on 4.19", progs.AttachCgroupInet6Connect, 8, 8, true, kv(4, 19), false},
+		{"connect6 8-byte load on 5.4", progs.AttachCgroupInet6Connect, 8, 8, false, kv(5, 4), true},
+		{"connect4 sk on 4.19", progs.AttachCgroupInet4Connect, 64, 8, false, kv(4, 19), false},
+		{"connect4 sk on 5.4", progs.AttachCgroupInet4Connect, 64, 8, false, kv(5, 4), true},
+		{"sendmsg6 msg_src_ip6 8-byte on 4.19", progs.AttachCgroupUDP6Sendmsg, 48, 8, false, kv(4, 19), false},
+		{"user_port narrow on 5.4", progs.AttachCgroupInet4Connect, 24, 2, false, kv(5, 4), false},
+		{"user_port narrow on 5.10", progs.AttachCgroupInet4Connect, 24, 2, false, kv(5, 10), true},
+		{"user_port whole on 4.19", progs.AttachCgroupInet4Connect, 24, 4, false, kv(4, 19), true},
+		{"getpeername4 on 5.4", progs.AttachCgroupInet4Getpeername, 4, 4, false, kv(5, 4), false},
+		{"getpeername4 on 5.10", progs.AttachCgroupInet4Getpeername, 4, 4, false, kv(5, 10), true},
+		{"unix connect on 6.6", progs.AttachCgroupUnixConnect, 0, 4, false, kv(6, 6), false},
+		{"unix connect on 6.12", progs.AttachCgroupUnixConnect, 0, 4, false, kv(6, 12), true},
 	}
-	if _, err := l.Access(4, 4, false, kv(5, 2)); err != nil {
-		t.Errorf("recvmsg4 on 5.2: %v", err)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			l := mustLookup(t, progs.TypeCgroupSockAddr, tc.at)
+			_, err := l.Access(tc.off, tc.size, tc.write, tc.v)
+			if (err == nil) != tc.ok {
+				t.Errorf("err = %v, want ok = %v", err, tc.ok)
+			}
+		})
 	}
 }
 

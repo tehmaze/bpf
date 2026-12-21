@@ -88,7 +88,7 @@ func TestSockAddrRefusals(t *testing.T) {
 		{"store to user_family", progs.AttachCgroupInet4Connect, prog(st(SizeW, R1, 0, 2), movK(R0, 1), exit())},
 		{"store to family", progs.AttachCgroupInet4Connect, prog(st(SizeW, R1, 28, 2), movK(R0, 1), exit())},
 		{"store to sk", progs.AttachCgroupInet4Connect, prog(st(SizeDW, R1, 64, 0), movK(R0, 1), exit())},
-		{"narrow user_port load", progs.AttachCgroupInet4Connect, prog(ldx(SizeH, R0, R1, 24), exit())},
+		{"narrow user_port store", progs.AttachCgroupInet4Connect, prog(st(SizeH, R1, 24, 2), movK(R0, 1), exit())},
 		{"narrow family load", progs.AttachCgroupInet4Connect, prog(ldx(SizeB, R0, R1, 28), exit())},
 		{"msg_src_ip6 on sendmsg4", progs.AttachCgroupUDP4Sendmsg, prog(ldx(SizeW, R0, R1, 44), exit())},
 		{"unix hook has no user_ip4", progs.AttachCgroupUnixConnect, prog(ldx(SizeW, R0, R1, 4), exit())},

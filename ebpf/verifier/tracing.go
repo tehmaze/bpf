@@ -227,7 +227,9 @@ func (tc tracingContext) Access(off, size int, write bool) (ctxAccess, bool) {
 		id, arg = t.args[slot], t.param[slot]
 	case slot == len(t.args) && t.retSlot:
 		if t.ret == 0 {
-			return scalarSlot(size)
+			// The interpreter's context has no slot after the arguments
+			// of a void function, so a load of it is not judged.
+			return ctxAccess{Unsupported: true}, true
 		}
 		id = t.ret
 	default:
@@ -258,7 +260,9 @@ func (tc tracingContext) Access(off, size int, write bool) (ctxAccess, bool) {
 	}
 	scalar := ctxAccess{Type: Scalar, Size: 8, Kernel: true}
 	if narrow {
-		scalar.Size = size
+		// The interpreter's context follows the latest release and
+		// refuses the load, so a program that makes it is not judged.
+		scalar = ctxAccess{Unsupported: true}
 	}
 	if typ.Ref == 0 {
 		// A pointer to void is as good as a scalar.

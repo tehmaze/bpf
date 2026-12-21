@@ -136,9 +136,6 @@ type traceCase struct {
 	sleepable bool
 	kernel    [2]uint16
 	noBTF     bool
-
-	// newest kernel: it refuses a narrow load of a pointer slot.
-	noRun bool
 }
 
 func (c traceCase) program(t testing.TB) *Program {
@@ -206,8 +203,6 @@ func (c traceCase) rejects(want string, insn int, kind Kind) traceCase {
 
 func (c traceCase) unjudged() traceCase { c.want = "not implemented"; return c }
 
-func (c traceCase) noInterpreter() traceCase { c.noRun = true; return c }
-
 func (c traceCase) sleeps() traceCase { c.sleepable = true; return c }
 
 var traceCases = []traceCase{
@@ -226,15 +221,15 @@ var traceCases = []traceCase{
 		rejects("invalid bpf_context access off=0 size=8", 0, KindContext),
 	tc("narrow pointer", fentry, "vfs_fn", readCtx(4, 0)).
 		rejects("func 'vfs_fn' size 4 must be 8", 0, KindContext),
-	tc("narrow pointer on 6.1", fentry, "vfs_fn", readCtx(4, 0)).on(6, 1).noInterpreter(),
-	tc("byte of a pointer on 5.10", fentry, "vfs_fn", readCtx(1, 0)).on(5, 10).noInterpreter(),
+	tc("narrow pointer on 6.1", fentry, "vfs_fn", readCtx(4, 0)).on(6, 1).unjudged(),
+	tc("byte of a pointer on 5.10", fentry, "vfs_fn", readCtx(1, 0)).on(5, 10).unjudged(),
 	tc("narrow pointer on 6.6", fentry, "vfs_fn", readCtx(2, 0)).on(6, 6).
 		rejects("func 'vfs_fn' size 2 must be 8", 0, KindContext),
-	tc("narrow void pointer on 6.1", fexit, "bpf_lsm_audit_rule_known", readCtx(4, 0)).on(6, 1).noInterpreter(),
+	tc("narrow void pointer on 6.1", fexit, "bpf_lsm_audit_rule_known", readCtx(4, 0)).on(6, 1).unjudged(),
 	tc("narrow int pointer before 6.1", fentry, "bpf_modify_return_test", readCtx(4, 8)).on(5, 15).
 		rejects("arg1 type INT is not a struct", 0, KindContext),
-	tc("narrow int pointer on 6.1", fentry, "bpf_modify_return_test", readCtx(4, 8)).on(6, 1).noInterpreter(),
-	tc("narrow u32 pointer on 6.1", fentry, "bpf_fentry_test9", readCtx(4, 0)).on(6, 1).noInterpreter(),
+	tc("narrow int pointer on 6.1", fentry, "bpf_modify_return_test", readCtx(4, 8)).on(6, 1).unjudged(),
+	tc("narrow u32 pointer on 6.1", fentry, "bpf_fentry_test9", readCtx(4, 0)).on(6, 1).unjudged(),
 	tc("narrow const void pointer", fentry, "cvoid_fn", readCtx(4, 0)).on(6, 1).unjudged(),
 	tc("narrow pointer to pointer", fentry, "pp_fn", readCtx(4, 0)).on(6, 1).unjudged(),
 	tc("int", fentry, "bpf_modify_return_test", readCtx(8, 0)),
@@ -259,7 +254,7 @@ var traceCases = []traceCase{
 	tc("return value of fexit", fexit, "vfs_fn", readCtx(8, 8)),
 	tc("return value of fentry", fentry, "vfs_fn", readCtx(8, 8)).
 		rejects("doesn't have 1-th argument", 0, KindContext),
-	tc("void return value", fexit, "bpf_lsm_file_free_security", readCtx(8, 8)).noInterpreter(),
+	tc("void return value", fexit, "bpf_lsm_file_free_security", readCtx(8, 8)).unjudged(),
 	tc("second slot of a struct", fentry, "pair_fn", readCtx(8, 8)),
 	tc("argument after a struct", fentry, "pair_fn", readCtx(8, 16)),
 	tc("beyond a struct and an int", fentry, "pair_fn", readCtx(8, 24)).

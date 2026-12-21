@@ -81,6 +81,12 @@ func checkSupported(p *Program, c *config) error {
 	if !supportedTypes[p.Type] {
 		return fmt.Errorf("%w: rules of %v programs", ErrNotImplemented, p.Type)
 	}
+	if p.Type == progs.TypeCgroupSockAddr && p.AttachType == 0 {
+		// Every hook of the type has an attach type of its own, which
+		// decides what the program may return. Zero is none of them: the
+		// caller, such as a [Checker], did not know it.
+		return fmt.Errorf("%w: %v programs without an attach type", ErrNotImplemented, p.Type)
+	}
 	if p.Type == progs.TypeSyscall {
 		if !c.since(5, 14) {
 			// The type came with Linux 5.14. The oracle's kernels before

@@ -127,3 +127,19 @@ func TestCheckerMapFields(t *testing.T) {
 		})
 	}
 }
+
+// TestCheckerSockAddr checks that a cgroup_sock_addr program is left
+// unverified: its hook decides what it may return, and ebpf.New does not know
+// the hook.
+func TestCheckerSockAddr(t *testing.T) {
+	for _, ret := range []int32{0, 1} {
+		insns := []ebpf.Instruction{ebpf.Mov64Imm(r0, ret), ebpf.Exit()}
+		vm, err := ebpf.New(insns, ebpf.WithProgramType(progs.TypeCgroupSockAddr), ebpf.WithVerifier(New()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !errors.Is(vm.Unverified(), ErrNotImplemented) {
+			t.Errorf("returning %d: unverified: %v, want ErrNotImplemented", ret, vm.Unverified())
+		}
+	}
+}

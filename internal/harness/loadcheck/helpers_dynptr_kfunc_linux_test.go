@@ -133,8 +133,6 @@ func dkOracle(t *testing.T, kv bpf.KernelVersion, b dkBuilt, vmlinux *btf.Spec, 
 		got, want := dkSlot(out.value, i), dkSlot(kvalue, i)
 		if k.norm(got) != k.norm(want) {
 			t.Errorf("result %d (%s): interpreter %d (%#x), kernel %d (%#x)", i, b.labels[i], k.norm(got), got, k.norm(want), want)
-		} else if got != want {
-			t.Logf("result %d (%s): the upper bits differ, interpreter %#x, kernel %#x", i, b.labels[i], got, want)
 		}
 	}
 	dkCompare(t, "local bytes", out.value[dkLocalOff:dkPktOff], kvalue[dkLocalOff:dkPktOff])

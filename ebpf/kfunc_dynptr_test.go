@@ -550,3 +550,48 @@ func TestDynptrReadWritePacket(t *testing.T) {
 		t.Errorf("packet = %x, want %x", got, want)
 	}
 }
+
+func TestKfuncDynptrCopyOrder(t *testing.T) {
+	build := func() *kdProg {
+		p := newKD()
+		a := int16(kdA)
+		p.fromCtx("bpf_dynptr_from_skb", a, 0)
+		// A read-only dynptr of 8 bytes.
+		p.dyn(R1, a)
+		p.dyn(R2, kdB)
+		p.call("bpf_dynptr_clone")
+		p.adjust(kdB, 32, 40)
+		p.fromMem(-48, 64, 0)
+		p.copy(kdB, 0, -48, 0, 9) // size above the length of the destination
+		p.copy(a, 60, -48, 0, 8)  // offset outside, size within
+		p.copy(kdB, 0, -48, 0, 8) // fine, but read-only
+		return p
+	}
+	skb := func() ctx.Context { return ctx.NewSKB(progs.TypeCgroupSKB, kdPacket(64)) }
+	build().run(t, skb(), nil, WithKernel(bpf.KernelVersion{Major: 7, Minor: 2})).check(t, 0, 0, 0, errInval, errInval, errInval)
+	build().run(t, skb(), nil, WithKernel(bpf.KernelVersion{Major: 7, Minor: 3})).check(t, 0, 0, 0, err2Big, errInval, errInval)
+}
+
+func TestKfuncDynptrCopyInvalid(t *testing.T) {
+	p := newKD()
+	const n, a = kdB, kdA
+	p.fromMem(n, 64, 1)
+	p.fromMem(a, 64, 0)
+	p.copy(n, 0, a, 0, 4)
+	p.copy(a, 0, n, 0, 4)
+	p.copy(n, 0, n, 0, 0)
+	p.run(t, kdCtx(), nil).check(t, errInval, 0, errInval, errInval, 0)
+}
+
+func TestKfuncDynptrXDPReadBeyondPacket(t *testing.T) {
+	p := newKD()
+	p.fromCtx("bpf_dynptr_from_xdp", kdA, 0)
+	p.add(Mov64Reg(R1, R9), Mov64Imm(R2, 16), CallImm(44))
+	p.rec()
+	p.dyn(R1, -64)
+	p.add(Mov64Imm(R2, 8))
+	p.dyn(R3, kdA)
+	p.add(Mov64Imm(R4, 56), Mov64Imm(R5, 0), CallImm(HelperDynptrRead))
+	p.rec()
+	p.run(t, ctx.NewXDP(kdPacket(64)), nil).check(t, 0, 0, errInval)
+}

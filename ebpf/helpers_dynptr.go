@@ -189,7 +189,8 @@ func storeDynptr(c *Call, ptr uint64, d dynptr) error {
 // against its size, and the guest address of the first. For a dynptr over the
 // packet the bytes come from the context as it is now; when the packet has
 // become shorter than the range, errno is the errno that the kernel's packet
-// accessors return, EFAULT, and the bytes are nil. A fault in the memory of
+// accessors return, EFAULT for a socket buffer and EINVAL for an XDP buffer
+// (observed on Linux 6.6 to 7.3), and the bytes are nil. A fault in the memory of
 // another dynptr is an error.
 func dynptrSpan(c *Call, d dynptr, offset, n uint32, write bool) (b []byte, addr uint64, errno int, err error) {
 	if d.packet() {
@@ -208,6 +209,7 @@ func dynptrSpan(c *Call, d dynptr, offset, n uint32, write bool) (b []byte, addr
 func packetSpan(c *Call, d dynptr, offset, n uint32) (b []byte, addr uint64, errno int, err error) {
 	var view []byte
 	var start int
+	short := eFAULT
 	switch x := c.Context().(type) {
 	case *ctx.SKB:
 		if d.typ == dynptrTypeXdp {
@@ -223,12 +225,13 @@ func packetSpan(c *Call, d dynptr, offset, n uint32) (b []byte, addr uint64, err
 		}
 		v, _ := x.Load(0, 4)
 		start, view = int(v.V), x.Data()
+		short = eINVAL
 	default:
 		return nil, 0, 0, fmt.Errorf("%w: a dynptr over the packet without a packet context", bpf.ErrInvalidProgram)
 	}
 	lo := uint64(d.offset) + uint64(offset)
 	if lo+uint64(n) > uint64(len(view)) {
-		return nil, 0, eFAULT, nil
+		return nil, 0, short, nil
 	}
 	return view[lo : lo+uint64(n)], (uint64(regionPacket)<<32 | uint64(start)) + lo, 0, nil
 }

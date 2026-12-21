@@ -111,9 +111,12 @@ func (c *config) gateKfunc(pc int, imm int32) error {
 // bpf_dynptr_memset(ptr, off, size, val) sets size bytes at off to the low
 // byte of val and bpf_dynptr_copy(dst, dst_off, src, src_off, size) copies
 // size bytes between two dynptrs of any kind, in memmove fashion where they
-// overlap. Both return -EINVAL for a read-only destination and -E2BIG for a
-// range outside a dynptr, the checks in that order; the offsets and size are
-// 64-bit values.
+// overlap. memset returns -EINVAL for a read-only dynptr, then -E2BIG for a
+// range outside it. copy returns -EINVAL when a dynptr is invalid and size is
+// not 0 (observed), then, since Linux 7.3, -E2BIG when size exceeds the length
+// of either dynptr, then -EINVAL for a read-only destination and -E2BIG for a
+// range outside a dynptr; before 7.3 the size comparison comes with the range
+// checks, after the read-only one. The offsets and size are 64-bit values.
 //
 // bpf_probe_read_user_dynptr and the kernel, string variants read size bytes
 // (or a string of at most size bytes with its NUL) at addr into the dynptr
@@ -124,8 +127,7 @@ func (c *config) gateKfunc(pc int, imm int32) error {
 // outside the dynptr and -EINVAL for a read-only one.
 //
 // Unverified, left to the oracle (TestOracleDynptrKfuncs): the order of the
-// checks of memset, copy and the probe reads, the result of a zero size on
-// an invalid dynptr, the width of the result of bpf_dynptr_size and
+// checks of memset and the probe reads, the width of the result of bpf_dynptr_size and
 // bpf_dynptr_is_null, that a failed probe read leaves the destination as it
 // was, and the releases of the 6.18 kfuncs.
 func init() {
@@ -330,6 +332,11 @@ func kfuncDynptrMemset(c *Call) (uint64, error) {
 	return 0, nil
 }
 
+// dynptrCopySizeFirst is the first release (observed on 7.3; 7.2 and older
+// differ) whose bpf_dynptr_copy compares size with the length of each dynptr
+// before it looks at the read-only flag and the offsets.
+var dynptrCopySizeFirst = bpf.KernelVersion{Major: 7, Minor: 3}
+
 func kfuncDynptrCopy(c *Call) (uint64, error) {
 	dst, err := loadDynptr(c, c.R1)
 	if err != nil {
@@ -340,7 +347,12 @@ func kfuncDynptrCopy(c *Call) (uint64, error) {
 		return 0, err
 	}
 	dstOff, srcOff, size := c.R2, c.R4, c.R5
+	kver := c.m.vm.kver
 	switch {
+	case (!dst.valid() || !src.valid()) && size != 0:
+		return negErrno(eINVAL), nil
+	case (kver.IsZero() || kver.AtLeast(dynptrCopySizeFirst)) && (size > dst.length() || size > src.length()):
+		return negErrno(e2BIG), nil
 	case dst.ro:
 		return negErrno(eINVAL), nil
 	case !dst.fits(dstOff, size) || !src.fits(srcOff, size):

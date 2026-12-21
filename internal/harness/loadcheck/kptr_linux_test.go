@@ -711,6 +711,10 @@ func TestOracleKptrStore(t *testing.T) {
 	}
 	for _, mt := range types {
 		t.Run(mt.name, func(t *testing.T) {
+			// From 7.1 an LRU hash update with BPF_EXIST keeps the reference
+			// only when it runs on the CPU that freed the last element: the
+			// free lists are per CPU, and the new element is that one.
+			pinToCPU0(t)
 			kv, _ := RunningKernel()
 			tag := kpReferencedTag(t, kv)
 			k := newKpBTF()

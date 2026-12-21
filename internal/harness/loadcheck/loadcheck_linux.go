@@ -640,7 +640,7 @@ func (p *Program) TestRunWith(opts TestRunOptions) (retval uint32, err error) {
 		attr.CtxSizeIn = uint32(len(opts.Ctx))
 		attr.CtxIn = uint64(uintptr(unsafe.Pointer(&opts.Ctx[0])))
 	}
-	_, errno := bpfSyscall(unix.BPF_PROG_TEST_RUN, unsafe.Pointer(&attr), unsafe.Sizeof(attr))
+	errno := testRunUninterrupted(&attr)
 	runtime.KeepAlive(opts.Data)
 	runtime.KeepAlive(opts.Ctx)
 	runtime.KeepAlive(out)
@@ -648,6 +648,24 @@ func (p *Program) TestRunWith(opts TestRunOptions) (retval uint32, err error) {
 		return 0, fmt.Errorf("loadcheck: BPF_PROG_TEST_RUN: %w", errno)
 	}
 	return attr.Retval, nil
+}
+
+// testRunUninterrupted is BPF_PROG_TEST_RUN with the signals of the thread
+// blocked. The Go runtime signals its threads to preempt them, and a pending
+// signal makes the call fail with EINTR although the program may have run, so
+// trying again could run it twice.
+func testRunUninterrupted(attr *bpfTestRunAttr) syscall.Errno {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	var all, old unix.Sigset_t
+	for i := range all.Val {
+		all.Val[i] = ^all.Val[i]
+	}
+	if err := unix.PthreadSigmask(unix.SIG_BLOCK, &all, &old); err == nil {
+		defer func() { _ = unix.PthreadSigmask(unix.SIG_SETMASK, &old, nil) }()
+	}
+	_, errno := bpfSyscall(unix.BPF_PROG_TEST_RUN, unsafe.Pointer(attr), unsafe.Sizeof(*attr))
+	return errno
 }
 
 func mapError(i int, m MapSpec, errno syscall.Errno) error {

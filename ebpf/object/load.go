@@ -447,6 +447,13 @@ func (l *loader) dataMaps() error {
 		if ro {
 			def.Flags = flagRdonlyProg
 		}
+		// As libbpf: the value of a global data map is described by the
+		// section's DATASEC, and the key by nothing.
+		if l.coll.BTF != nil {
+			if ts := l.coll.BTF.TypesByName(s.Name, btf.KindDatasec); len(ts) > 0 {
+				def.Value = ts[0].ID
+			}
+		}
 		l.dataMap[i] = len(l.coll.Maps)
 		l.coll.Maps = append(l.coll.Maps, def)
 	}

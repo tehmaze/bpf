@@ -104,6 +104,18 @@ func TestGlobalDataMaps(t *testing.T) {
 			if !ok || !slices.Equal(m.Init, want) {
 				t.Errorf("%s: Init = %x, want %x", m.Name, m.Init, want)
 			}
+			// The value is described by the section's DATASEC, as libbpf
+			// creates the map. String literal sections have none.
+			if m.Key != 0 {
+				t.Errorf("%s: BTF key type %d, want 0", m.Name, m.Key)
+			}
+			if m.Value != 0 {
+				if v := c.BTF.Types[m.Value]; v.Kind != btf.KindDatasec || v.Name != m.Name {
+					t.Errorf("%s: BTF value type %d is %v %q", m.Name, m.Value, v.Kind, v.Name)
+				}
+			} else if !strings.HasPrefix(m.Name, ".rodata.str") {
+				t.Errorf("%s: no BTF value type", m.Name)
+			}
 		}
 		slices.Sort(got)
 		slices.Sort(wantNames)

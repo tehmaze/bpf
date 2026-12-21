@@ -205,6 +205,8 @@ type MapSpec struct {
 	Pinning uint32
 
 	// Key and Value are the BTF types of key and value, 0 when unknown.
+	// For a global data map Value is the section's DATASEC and Key is 0,
+	// which is what libbpf creates such a map with.
 	Key, Value uint32
 
 	// Internal marks a global data map: an array of one entry whose value is

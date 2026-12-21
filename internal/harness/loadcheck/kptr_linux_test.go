@@ -11,6 +11,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
@@ -221,6 +222,57 @@ func kpAssemble(a *ebpf.Assembler) []ebpf.Instruction {
 	return insns
 }
 
+// kpProbeRelease is the third probe: a sleepable syscall program that
+// exchanges NULL into the slot and releases what it got with bpf_task_release,
+// which loads only for a referenced slot. It reports whether it loaded and
+// whether the probe could be tried at all: the kernel must have the task
+// kfuncs (Linux 6.2; on 6.1 only bpf_testmod has acquire and release kfuncs,
+// which a program calls through a module BTF fd_array that this loader does
+// not pass) and must load a control program that calls them.
+func kpProbeRelease(t *testing.T, k *kpBTF, val uint32) (loaded, usable bool, why string) {
+	t.Helper()
+	kv, _ := RunningKernel()
+	if !kv.AtLeast(bpf.KernelVersion{Major: 5, Minor: 14}) {
+		return false, false, "no syscall programs"
+	}
+	vmlinux := kernelBTF(t)
+	ids := map[string]int32{}
+	for _, name := range []string{"bpf_task_release", "bpf_task_from_pid"} {
+		f := vmlinux.Func(name)
+		if f == nil {
+			if _, err := os.Stat("/sys/module/bpf_testmod"); err == nil {
+				return false, false, "vmlinux has no task kfuncs; bpf_testmod is loaded, but its kfuncs need a module BTF fd_array that the loader cannot pass"
+			}
+			return false, false, "vmlinux has no task kfuncs and bpf_testmod is not loaded"
+		}
+		ids[name] = int32(f.ID) //nolint:gosec // a BTF id
+	}
+	call := func(name string) ebpf.Instruction {
+		return ebpf.Instruction{Op: ebpf.OpCall, Src: ebpf.CallKfunc, Imm: ids[name]}
+	}
+	control := kpRoutines{{"control", kpFromPID(1)}}
+	res, err := LoadEBPF(ProgramSpec{Type: ProgSyscall, Flags: bpfFSleepable, Instructions: control.kernelProgram(call)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.Loaded {
+		return false, false, "the kernel does not let a syscall program call the task kfuncs: " + lastLogLine(res.Log)
+	}
+	var a ebpf.Assembler
+	kpLookupTC(&a)
+	a.Emit(ebpf.Mov64Reg(ebpf.R1, ebpf.R6), ebpf.Add64Imm(ebpf.R1, 8), ebpf.Mov64Imm(ebpf.R2, 0), ebpf.CallImm(ebpf.HelperKptrXchg))
+	a.Jump(ebpf.JeqImm(ebpf.R0, 0, 0), "out")
+	a.Emit(ebpf.Mov64Reg(ebpf.R1, ebpf.R0), call("bpf_task_release"))
+	a.Label("out")
+	a.Emit(ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit())
+	res, err = LoadEBPF(ProgramSpec{Type: ProgSyscall, Flags: bpfFSleepable, Instructions: kpAssemble(&a), BTF: k.b.bytes(),
+		Maps: []MapSpec{{Name: "kp", Type: maps.TypeArray, KeySize: 4, ValueSize: 16, MaxEntries: 1, BTFKey: k.u32, BTFValue: val}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res.Loaded, true, ""
+}
+
 // TestOracleKptrTags classifies the slot behind each tag by two programs that
 // need no reference: one loads the pointer in the slot and reads through it,
 // which the verifier allows only for a kptr (a plain pointer is a scalar, and
@@ -251,6 +303,7 @@ func TestOracleKptrTags(t *testing.T) {
 				return res
 			}
 			rl, rs := load(kpProbeLoad()), load(kpProbeStore())
+			relLoaded, relKnown, relWhy := kpProbeRelease(t, k, val)
 			known := rl.Loaded || !strings.Contains(rl.Log, "'scalar'")
 			observed := "unknown"
 			switch {
@@ -262,6 +315,9 @@ func TestOracleKptrTags(t *testing.T) {
 			default:
 				observed = "unclear"
 			}
+			if relKnown && tag != maps.TagPercpuKptr && relLoaded && (observed == "unknown" || observed == "unclear") {
+				observed = "referenced"
+			}
 			expected := "unknown"
 			if kind, ok := (maps.KptrField{Tag: tag}).Kind(kv); ok {
 				expected = "referenced"
@@ -271,6 +327,9 @@ func TestOracleKptrTags(t *testing.T) {
 			}
 			t.Logf("kernel %s: load probe loaded %v, store probe loaded %v, map BTF dropped %v/%v: observed %s, Kind(%v) says %s",
 				rl.Release, rl.Loaded, rs.Loaded, rl.MapBTFDropped, rs.MapBTFDropped, observed, kv, expected)
+			if observed == "unknown" && expected == "referenced" && !relKnown {
+				t.Skipf("tag %q: the load and store probes cannot tell a referenced slot on %v, and the exchange probe is not available: %s", tag, kv, relWhy)
+			}
 			if observed != expected {
 				t.Errorf("tag %q: observed %s, KptrField.Kind says %s\nload probe log:\n%s\nstore probe log:\n%s", tag, observed, expected, rl.Log, rs.Log)
 			}
@@ -712,6 +771,28 @@ func TestOracleKptrStore(t *testing.T) {
 					t.Errorf("%s: the task has %d references in the interpreter, want %d", label, got, wantRefs)
 				}
 			}
+			// drain waits for the kernel to release the reference of a
+			// replaced or deleted element, which Linux 7.1 and later may
+			// do after an RCU grace period. takePut does not consume what
+			// it finds, so polling it is safe; the wait is logged.
+			drain := func(label string) {
+				t.Helper()
+				if !kv.AtLeast(bpf.KernelVersion{Major: 7, Minor: 1}) {
+					return
+				}
+				start := time.Now()
+				for {
+					if kpRun(t, kp, takePut) == 0 {
+						t.Logf("%s: the kernel's slot was empty %v after the step", label, time.Since(start))
+						return
+					}
+					if time.Since(start) > 2*time.Second {
+						t.Logf("DIVERGENCE %s: the kernel still holds the reference after 2s", label)
+						return
+					}
+					time.Sleep(10 * time.Millisecond)
+				}
+			}
 			state := func(label string) {
 				t.Helper()
 				kv, errno := krn.lookup(key, int(spec.ValueSize))
@@ -743,10 +824,12 @@ func TestOracleKptrStore(t *testing.T) {
 			run("stash before the update", stash, 0, 1)
 			update("update", value(0xaa, 0xdead, 0xbb), maps.UpdateAny)
 			state("after update")
+			drain("after the update")
 			run("take after the update", take, 0, 0)
 
 			run("stash before the exist update", stash, 0, 1)
 			update("exist update", value(0xcc, 0, 0xdd), maps.UpdateExist)
+			drain("after the exist update")
 			run("take after the exist update", take, 0, 0)
 
 			run("stash before the delete", stash, 0, 1)
@@ -757,6 +840,7 @@ func TestOracleKptrStore(t *testing.T) {
 			}
 			if spec.Type != maps.TypeArray {
 				update("create again", value(0x33, 0, 0x44), maps.UpdateNoExist)
+				drain("after the delete")
 				run("take after the delete", take, 0, 0)
 			} else {
 				run("take after the refused delete", take, 1, 0)

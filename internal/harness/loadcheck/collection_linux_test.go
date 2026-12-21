@@ -35,7 +35,8 @@ func configObject(t *testing.T) *object.Collection {
 // TestOracleCollectionVariables sets the variables of config.c, loads
 // config_sum in the kernel with LoadCollection and runs it, and compares the
 // result with the interpreter's on the same collection: both see the bytes
-// that were set. The read-only section's map is frozen.
+// that were set. The read-only section's map is frozen, and the perf event
+// array without a size is created.
 func TestOracleCollectionVariables(t *testing.T) {
 	if os.Getenv("LOADCHECK_DISPOSABLE_KERNEL") != "1" {
 		t.Skip("kernel loads run only in a disposable kernel: set LOADCHECK_DISPOSABLE_KERNEL=1 (bpf-loadcheck run does)")
@@ -97,6 +98,10 @@ func TestOracleCollectionVariables(t *testing.T) {
 			}
 			if uint64(kernel) != tt.want || ours != tt.want {
 				t.Errorf("config_sum: kernel %d, interpreter %d, want %d", kernel, ours, tt.want)
+			}
+			// cfg_events has no max_entries: it was sized to the CPUs.
+			if _, ok := kc.Maps["cfg_events"]; !ok {
+				t.Error("the zero-entry perf event array was not created")
 			}
 			// .rodata.config is frozen: user space cannot write it.
 			if err := kc.UpdateMap(".rodata.config", make([]byte, 4), make([]byte, 22)); err == nil {

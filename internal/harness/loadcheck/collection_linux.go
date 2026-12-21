@@ -5,12 +5,15 @@ package loadcheck
 import (
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
+	"syscall"
 
 	"golang.org/x/sys/unix"
 
 	"github.com/tehmaze/bpf/ebpf/btf"
+	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/object"
 	"github.com/tehmaze/bpf/ebpf/progs"
 )
@@ -70,6 +73,15 @@ func LoadCollection(coll *object.Collection, names []string, opts ...Option) (*C
 			continue
 		}
 		spec := objectMapSpec(m)
+		if spec.Type == maps.TypePerfEventArray && spec.MaxEntries == 0 {
+			// libbpf gives a perf event array without a size one slot per
+			// possible CPU; the kernel refuses zero entries.
+			n, err := numPossibleCPUs()
+			if err != nil {
+				return nil, fmt.Errorf("loadcheck: sizing map %s: %w", m.Name, err)
+			}
+			spec.MaxEntries = uint32(n)
+		}
 		fd, withBTF, errno := createMapBTF(spec, c.btfFD)
 		if errno != 0 {
 			return nil, mapError(i, spec, errno)
@@ -224,4 +236,48 @@ func objectLayout(b *btf.Spec) DatasecLayout {
 		}
 		return ds.Size, offs, true
 	}
+}
+
+// numPossibleCPUs counts the CPUs in /sys/devices/system/cpu/possible.
+func numPossibleCPUs() (int, error) {
+	b, err := os.ReadFile("/sys/devices/system/cpu/possible")
+	if err != nil {
+		return 0, err
+	}
+	return parseCPUList(string(b))
+}
+
+// parseCPUList counts the CPUs of a kernel CPU list such as "0-3" or "0,2-5".
+func parseCPUList(s string) (int, error) {
+	n := 0
+	start, cur, inRange := 0, 0, false
+	flush := func() {
+		if inRange {
+			n += cur - start + 1
+		} else {
+			n++
+		}
+	}
+	digits := false
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case c >= '0' && c <= '9':
+			cur = cur*10 + int(c-'0')
+			digits = true
+		case c == '-':
+			start, cur, inRange = cur, 0, true
+		case c == ',' || c == '\n':
+			if digits {
+				flush()
+			}
+			cur, inRange, digits = 0, false, false
+		default:
+			return 0, syscall.EINVAL
+		}
+	}
+	if digits {
+		flush()
+	}
+	return n, nil
 }

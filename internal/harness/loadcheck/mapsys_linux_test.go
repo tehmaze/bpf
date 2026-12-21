@@ -138,41 +138,6 @@ func possibleCPUs(t testing.TB) int {
 	return n
 }
 
-// parseCPUList counts the CPUs of a kernel CPU list such as "0-3" or "0,2-5".
-func parseCPUList(s string) (int, error) {
-	n := 0
-	start, cur, inRange := 0, 0, false
-	flush := func() {
-		if inRange {
-			n += cur - start + 1
-		} else {
-			n++
-		}
-	}
-	digits := false
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		switch {
-		case c >= '0' && c <= '9':
-			cur = cur*10 + int(c-'0')
-			digits = true
-		case c == '-':
-			start, cur, inRange = cur, 0, true
-		case c == ',' || c == '\n':
-			if digits {
-				flush()
-			}
-			cur, inRange, digits = 0, false, false
-		default:
-			return 0, syscall.EINVAL
-		}
-	}
-	if digits {
-		flush()
-	}
-	return n, nil
-}
-
 func TestParseCPUList(t *testing.T) {
 	for in, want := range map[string]int{"0\n": 1, "0-3\n": 4, "0,2-5": 5, "0-1,4,6-7\n": 5} {
 		if got, err := parseCPUList(in); err != nil || got != want {

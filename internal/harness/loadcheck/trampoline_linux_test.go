@@ -396,8 +396,7 @@ func TestOracleLSMGetFuncRet(t *testing.T) {
 // lsmFrameReadProg reads five 8-byte slots of its context with
 // bpf_probe_read_kernel, as Tetragon's generic programs do whatever the
 // hook, for the thread group in the first word of the map value. It stores
-// the five return codes at words 1-5 and the first two slots (the file and
-// the return value of file_open) at words 6 and 7.
+// the five return codes at words 1-5 and the five slots at words 6-10.
 func lsmFrameReadProg() []ebpf.Instruction {
 	prog := []ebpf.Instruction{
 		ebpf.Mov64Reg(ebpf.R6, ebpf.R1),
@@ -405,7 +404,7 @@ func lsmFrameReadProg() []ebpf.Instruction {
 		ebpf.Rsh64Imm(ebpf.R0, 32),
 		ebpf.LdMapValue(ebpf.R7, 0, 0),
 		ebpf.LdxW(ebpf.R1, ebpf.R7, 0),
-		ebpf.JneReg(ebpf.R0, ebpf.R1, 5*7+4),
+		ebpf.JneReg(ebpf.R0, ebpf.R1, 5*7+5*2),
 	}
 	for i := range 5 {
 		prog = append(prog,
@@ -418,11 +417,13 @@ func lsmFrameReadProg() []ebpf.Instruction {
 			ebpf.StxDW(ebpf.R7, ebpf.R0, int16(8*(i+1))),
 		)
 	}
+	for i := range 5 {
+		prog = append(prog,
+			ebpf.LdxDW(ebpf.R1, ebpf.R10, int16(-8*(i+1))),
+			ebpf.StxDW(ebpf.R7, ebpf.R1, int16(48+8*i)),
+		)
+	}
 	return append(prog,
-		ebpf.LdxDW(ebpf.R1, ebpf.R10, -8),
-		ebpf.StxDW(ebpf.R7, ebpf.R1, 48),
-		ebpf.LdxDW(ebpf.R1, ebpf.R10, -16),
-		ebpf.StxDW(ebpf.R7, ebpf.R1, 56),
 		ebpf.Mov64Imm(ebpf.R0, 0),
 		ebpf.Exit(),
 	)
@@ -432,7 +433,10 @@ func lsmFrameReadProg() []ebpf.Instruction {
 // lsm program past the arguments of its hook: file_open has one argument
 // and a return value slot, and the kernel still reads the next three slots
 // of the trampoline frame. The interpreter must succeed on the same reads,
-// and give the same first argument (non-zero) and return value slot.
+// and give the same first argument (non-zero) and return value slot. The
+// slots after those are undefined: the kernel returns the rest of its stack
+// frame (kernel text and heap addresses, different on every boot), the
+// interpreter zeros. The test logs them and does not compare them.
 func TestOracleLSMFrameRead(t *testing.T) {
 	needDisposableMaps(t)
 	kv, _ := RunningKernel()
@@ -447,7 +451,7 @@ func TestOracleLSMFrameRead(t *testing.T) {
 	if !bpfLSMActive(t) {
 		t.Skip("the BPF LSM is not active: boot with lsm=...,bpf")
 	}
-	const size = 64
+	const size = 88
 	p, res, err := LoadProgram(ProgramSpec{
 		Type: ProgLSM, AttachType: attachLSMMac, AttachBTFID: id, Name: "lsm_frame",
 		Maps:         []MapSpec{{Name: "cfg", Type: maps.TypeArray, KeySize: 4, ValueSize: size, MaxEntries: 1}},
@@ -520,5 +524,8 @@ func TestOracleLSMFrameRead(t *testing.T) {
 	}
 	if k, v := word(kv2, 7), word(got, 7); k != v {
 		t.Errorf("slot 1 (the return value): kernel %#x, interpreter %#x", k, v)
+	}
+	for i := 2; i < 5; i++ {
+		t.Logf("slot %d past the context: kernel %#x, interpreter %#x", i, word(kv2, 6+i), word(got, 6+i))
 	}
 }

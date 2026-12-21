@@ -126,9 +126,13 @@ const frameSize = (maxTracingArgs + 1) * 8
 // as Tetragon's generic programs do when they read a fixed number of
 // argument slots whatever the hook. The frame holds the arguments, then
 // the return value slot (when the context has one), then zeros up to 104
-// bytes, the widest context. In the kernel the bytes after the arguments
-// are other trampoline state; programs that read them ignore them. A read
-// past 104 bytes fails, as one outside any mapped memory would.
+// bytes, the widest context. A read past 104 bytes fails.
+//
+// The zeros are a choice: the kernel leaves those bytes undefined. On the
+// kernels from 5.10 to 7.3 a probe read past the return value slot of an
+// lsm program on file_open succeeds and returns the rest of the
+// trampoline's stack frame: kernel text and heap addresses that change with
+// every boot and release. A program that reads them can only ignore them.
 func (t *Tracing) ReadFrame(dst []byte, off uint32) bool {
 	end := uint64(off) + uint64(len(dst))
 	if len(dst) == 0 || end > frameSize {

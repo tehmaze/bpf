@@ -58,7 +58,7 @@ func checkRun(t testing.TB, raw, ctx []byte) bool {
 
 func acceptedCorpus(t testing.TB) [][]byte {
 	var out [][]byte
-	for _, c := range slices.Concat(walkCases, callbackCases, kfuncCases, batch2Cases, dynptrCases) {
+	for _, c := range slices.Concat(walkCases, callbackCases, kfuncCases, batch2Cases, dynptrCases, ldAbsCases) {
 		if c.want != "" || c.noRun || c.typ != 0 || len(c.opts) > 0 || c.flags != 0 {
 			continue
 		}

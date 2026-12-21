@@ -663,7 +663,8 @@ func (w *walker) atomicBase(base *regState, regno int, verb string, insnOff, siz
 	return w.checkAlignment(base, insnOff, size, true)
 }
 
-// legacyLoad runs LD_ABS and LD_IND.
+// legacyLoad runs LD_ABS and LD_IND. A load outside the packet returns 0
+// from the function it is in, which [walker.implicitExit] follows.
 func (w *walker) legacyLoad(st *verifierState, in *ebpf.Instruction) error {
 	f := st.cur()
 	if !legacyLoadAllowed(w.p.Type) {
@@ -678,15 +679,19 @@ func (w *walker) legacyLoad(st *verifierState, in *ebpf.Instruction) error {
 	if st.Lock.Map != nil {
 		return errf(KindOther, "BPF_LD_[ABS|IND] cannot be used inside bpf_spin_lock-ed region")
 	}
+	if st.inCallback() {
+		// The implicit exit would leave the callback, not the program.
+		// Linux 6.1 and 6.19 let it through; the walk refuses it on every
+		// release.
+		return errf(KindOther, "cannot use BPF_LD_[ABS|IND] within callback")
+	}
 	if f.Subprog != 0 {
 		// The kernel only lets a subprogram that returns a scalar use
-		// these, which the function's BTF says. How it then treats the
-		// implicit exit inside the subprogram changes between releases and
-		// is not modelled.
+		// these, which the function's BTF says; without BTF it does not
+		// check.
 		if scalar, known := w.returnsScalar(f.Subprog); known && !scalar {
 			return errf(KindOther, "LD_ABS is only allowed in functions that return 'int'.")
 		}
-		return notImpl("BPF_LD_[ABS|IND] in a subprogram")
 	}
 	if err := st.checkRegRead(6); err != nil {
 		return err
@@ -707,4 +712,25 @@ func (w *walker) legacyLoad(st *verifierState, in *ebpf.Instruction) error {
 	}
 	f.Regs[0] = regState{Type: Scalar, Var: sizedUnknown(in.Op.Size().Bytes())}
 	return nil
+}
+
+// implicitExit follows the path on which the LD_ABS or LD_IND that st just
+// ran fails: the function returns 0. It returns the state the caller
+// resumes with, R0 = 0, or nil in the outermost frame: there the program,
+// or the global function, returns a scalar, which passes its exit check
+// whatever else holds, as no reference or lock can be held at the load.
+//
+// Linux 6.19 does not follow that path in a subprogram; the walk does on
+// every release.
+func (w *walker) implicitExit(st *verifierState) (*verifierState, error) {
+	if st.Cur == 0 {
+		return nil, nil
+	}
+	alt := st.clone()
+	alt.cur().Regs[0] = constScalar(0)
+	done, err := w.exit(alt)
+	if err != nil || done {
+		return nil, err
+	}
+	return alt, nil
 }

@@ -56,12 +56,17 @@ type graph struct {
 	// themselves or through a subprogram they call: they call a helper of
 	// changesPacket or make a tail call, whose target may change it.
 	changesPkt []bool
+
+	// legacyLoads marks the subprograms that use LD_ABS or LD_IND,
+	// themselves or through a subprogram they call.
+	legacyLoads []bool
 }
 
-// markCalls fills g.tailCalls and g.changesPkt.
+// markCalls fills g.tailCalls, g.changesPkt and g.legacyLoads.
 func (g *graph) markCalls() {
 	g.tailCalls = make([]bool, len(g.starts))
 	g.changesPkt = make([]bool, len(g.starts))
+	g.legacyLoads = make([]bool, len(g.starts))
 	var edges [][2]int
 	for pc, in := range g.at {
 		switch {
@@ -73,13 +78,15 @@ func (g *graph) markCalls() {
 			if name, ok := ebpf.HelperName(in.Imm); ok && changesPacket[name] {
 				g.changesPkt[g.sub[pc]] = true
 			}
+		case in.Op.Class() == ebpf.ClassLD && in.Op != ebpf.OpLdImm64:
+			g.legacyLoads[g.sub[pc]] = true
 		case isPseudoCall(in):
 			if t := pc + 1 + int(in.Imm); t >= 0 && t < g.n {
 				edges = append(edges, [2]int{g.sub[pc], g.sub[t]})
 			}
 		}
 	}
-	for _, marks := range [][]bool{g.tailCalls, g.changesPkt} {
+	for _, marks := range [][]bool{g.tailCalls, g.changesPkt, g.legacyLoads} {
 		for changed := true; changed; {
 			changed = false
 			for _, e := range edges {

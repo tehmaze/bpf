@@ -588,16 +588,17 @@ func (w *walker) step(st *verifierState, pc int) (alt *verifierState, done bool,
 	case ebpf.ClassLD:
 		if in.Op == ebpf.OpLdImm64 {
 			err = w.ldImm64(st, in, pc)
-		} else {
-			err = w.legacyLoad(st, in)
+		} else if err = w.legacyLoad(st, in); err == nil {
+			alt, err = w.implicitExit(st)
 		}
 	default:
 		return w.jumpInsn(st, in, pc)
 	}
-	if err == nil {
-		st.InsnIdx = next
+	if err != nil {
+		return nil, false, err
 	}
-	return nil, false, err
+	st.InsnIdx = next
+	return alt, false, nil
 }
 
 // jumpInsn runs an instruction of the jump classes.

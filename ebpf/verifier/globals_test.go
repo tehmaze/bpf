@@ -23,7 +23,8 @@ const (
 	fUntrust  = 15 // int g(void *p __arg_untrusted)
 	fVoid     = 18 // void g(void)
 	fStaticV  = 19 // static void g(void)
-	nGlobalsT = 20
+	fStaticI  = 20 // static int g(void)
+	nGlobalsT = 21
 )
 
 // globalsBTF is the BTF of the functions the tests call.
@@ -49,6 +50,7 @@ func globalsBTF() *btf.Spec {
 	set(17, btf.Type{Kind: btf.KindFuncProto})
 	set(fVoid, btf.Type{Kind: btf.KindFunc, Name: "g_void", Ref: 17, Linkage: btf.LinkageGlobal})
 	set(fStaticV, btf.Type{Kind: btf.KindFunc, Name: "s_void", Ref: 17, Linkage: btf.LinkageStatic})
+	set(fStaticI, btf.Type{Kind: btf.KindFunc, Name: "s_int", Ref: 5, Linkage: btf.LinkageStatic})
 	return &btf.Spec{Types: ts}
 }
 

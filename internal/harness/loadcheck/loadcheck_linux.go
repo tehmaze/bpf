@@ -72,10 +72,10 @@ type bpfMapElemAttr struct {
 }
 
 // bpfProgLoadAttr is the BPF_PROG_LOAD part of union bpf_attr up to
-// line_info_cnt. Linux 4.19 knows the fields up to expected_attach_type and
+// attach_prog_fd. Linux 4.19 knows the fields up to expected_attach_type and
 // refuses (E2BIG) a longer attribute with a non-zero tail, so the BTF fields
-// stay zero unless the caller asks for BTF. The fields behind (attach_btf_id,
-// fd_array, ...) are never set.
+// and the attach target stay zero unless the caller asks for them. The fields
+// behind (fd_array, ...) are never set.
 type bpfProgLoadAttr struct {
 	ProgType           uint32
 	InsnCnt            uint32
@@ -96,6 +96,8 @@ type bpfProgLoadAttr struct {
 	LineInfoRecSize    uint32
 	LineInfo           uint64
 	LineInfoCnt        uint32
+	AttachBTFID        uint32
+	AttachProgFD       uint32
 }
 
 // bpfBTFLoadAttr is the BPF_BTF_LOAD part of union bpf_attr, without the log.
@@ -369,6 +371,7 @@ func LoadProgram(spec ProgramSpec, opts ...Option) (*Program, Result, error) {
 		KernVersion:        spec.KernelVersion,
 		ProgFlags:          spec.Flags,
 		ExpectedAttachType: spec.AttachType,
+		AttachBTFID:        spec.AttachBTFID,
 	}
 	copy(attr.ProgName[:len(attr.ProgName)-1], spec.Name)
 	if attr.KernVersion == 0 && spec.Type == ProgKprobe {

@@ -195,6 +195,12 @@ type ProgramSpec struct {
 	// Maps are created before the program is loaded, and closed after it.
 	Maps []MapSpec
 
+	// AttachBTFID is the vmlinux BTF type id of the kernel function (the
+	// FUNC) that a tracing program (fentry, fexit, fmod_ret) or an LSM
+	// program targets; see [VmlinuxFuncID]. Zero means none. Kernels
+	// before 5.5 do not know the field.
+	AttachBTFID uint32
+
 	// KernelVersion is the kern_version field, which kernels before 5.0
 	// compare with their own release for kprobe programs. When it is zero
 	// and Type is [ProgKprobe], the running kernel's release is used.

@@ -3,6 +3,8 @@
 package loadcheck
 
 import (
+	"io"
+
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/cbpf"
 )
@@ -75,3 +77,9 @@ const (
 	SeccompFilterFlagTSyncESRCH       uint32 = 1 << 4
 	SeccompFilterFlagWaitKillableRecv uint32 = 1 << 5
 )
+
+// VmlinuxFuncID always returns [ErrUnsupportedOS] on this operating system.
+func VmlinuxFuncID(name string) (uint32, error) { return 0, ErrUnsupportedOS }
+
+// AttachTracing always returns [ErrUnsupportedOS] on this operating system.
+func (p *Program) AttachTracing() (io.Closer, error) { return nil, ErrUnsupportedOS }

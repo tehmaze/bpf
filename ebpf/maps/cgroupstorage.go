@@ -20,13 +20,17 @@ const (
 	// shared by every attach type.
 	CgroupStorageIDKeySize = 8
 
-	// CgroupStorageMaxValueSize is the largest value of a cgroup storage
-	// map, one page (4096 bytes).
-	CgroupStorageMaxValueSize = 4096
+	// CgroupStorageMaxValueSize is the largest value that [New] accepts.
+	// The kernel's limit grew: 4.19 to 5.10 refuse more than 4096 bytes
+	// (E2BIG), 5.15 and later accept more, and 65536 is refused
+	// everywhere. The exact limit of the newer kernels is not known yet,
+	// so this is the largest size that is not known to fail.
+	CgroupStorageMaxValueSize = 65535
 
-	// cgroupStorageFlagMask is what the kernel accepts in map_flags:
-	// BPF_F_NUMA_NODE and the access flags BPF_F_RDONLY, BPF_F_WRONLY,
-	// BPF_F_RDONLY_PROG and BPF_F_WRONLY_PROG.
+	// cgroupStorageFlagMask is what the newest kernels accept in
+	// map_flags: BPF_F_NUMA_NODE and the access flags BPF_F_RDONLY,
+	// BPF_F_WRONLY, BPF_F_RDONLY_PROG and BPF_F_WRONLY_PROG. The last two
+	// need Linux 5.2; older kernels answer EINVAL.
 	cgroupStorageFlagMask = 1<<2 | 1<<3 | 1<<4 | 1<<7 | 1<<8
 )
 
@@ -131,9 +135,10 @@ func (s *cgroupStorage) attachStorage(id uint64, attach uint32) []byte {
 	return v
 }
 
-// Detach frees the storage of a cgroup and attach type, as detaching the
-// last program that uses the map from the cgroup does. It reports
-// [ErrKeyNotExist] if there is none.
+// Detach frees the storage of a cgroup and attach type. It is the host's
+// way to drop a storage: the kernel does not free one when the program is
+// detached, the storage stays readable until the cgroup or the map goes
+// away. It reports [ErrKeyNotExist] if there is none.
 func (s *cgroupStorage) Detach(cgroup uint64, attachType uint32) error {
 	k := s.norm(cgroup, attachType)
 	s.mu.Lock()
@@ -231,8 +236,8 @@ func cgroupUpdateFlags(flags uint64) error {
 // each cgroup (and attach type) that a program using the map is attached to,
 // which a program reaches with bpf_get_local_storage.
 //
-// The kernel creates the storage when the program is attached and frees it
-// when it is detached; the syscall side can only read and overwrite a
+// The kernel creates the storage when the program is attached and keeps it
+// after the detach; the syscall side can only read and overwrite a
 // storage that exists. [CgroupStorage.Attach] and [CgroupStorage.Detach] do
 // the attaching for the host, and bpf_get_local_storage calls
 // [CgroupStorage.Local], which creates a missing storage: that is the

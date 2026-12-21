@@ -176,7 +176,7 @@ func New(s Spec) (Map, error) {
 			return bad("key size must be 16, or 8 from Linux 5.9")
 		}
 		if s.ValueSize == 0 || s.ValueSize > CgroupStorageMaxValueSize {
-			return bad("value size must be 1 to 4096")
+			return bad("value size must be 1 to 65535")
 		}
 		if s.MaxEntries != 0 {
 			return bad("max entries must be 0")

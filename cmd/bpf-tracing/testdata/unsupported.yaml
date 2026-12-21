@@ -3,7 +3,7 @@ kind: TracingPolicy
 metadata:
   name: unsupported
 spec:
-  uprobes:
+  usdts:
     - path: /usr/bin/bash
-      symbols:
-        - readline
+      provider: p
+      name: n

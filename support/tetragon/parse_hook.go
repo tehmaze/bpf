@@ -73,6 +73,8 @@ func (p *parser) hooks(n *yaml.Node, path string, kind HookKind, sc *specCtx) []
 			h = p.kprobe(it, ipath, i, sc)
 		case HookLSM:
 			h = p.lsmHook(it, ipath, i, sc)
+		case HookUprobe:
+			h = p.uprobe(it, ipath, i, sc)
 		default:
 			h = p.tracepoint(it, ipath, i, sc)
 		}
@@ -217,6 +219,113 @@ func (p *parser) lsmHook(n *yaml.Node, path string, index int, sc *specCtx) *Hoo
 	}
 
 	return h
+}
+
+// uprobe reads one entry of spec.uprobes. Its fields are those of
+// UProbeSpec: the path of the binary or library, the symbols, offsets or
+// addresses inside it, and the message, args, return, selectors and tags of a
+// kprobe. Arguments are read like a kprobe's.
+func (p *parser) uprobe(n *yaml.Node, path string, index int, sc *specCtx) *Hook {
+	o := p.object(n, path, schemaUprobe)
+	if o == nil {
+		return nil
+	}
+
+	h := &Hook{Kind: HookUprobe, Index: index, Pos: p.pos(o.node)}
+	hc := &hookCtx{hook: h, path: path, spec: sc}
+
+	var (
+		returnArgNode *yaml.Node
+		selectorsNode *yaml.Node
+		returnPath    string
+	)
+
+	for _, e := range o.entries {
+		if p.isNull(e.val) {
+			continue
+		}
+
+		fpath := join(path, e.name)
+
+		switch e.name {
+		case "path":
+			h.Path, _ = p.str(e.val, fpath)
+		case "symbols":
+			h.Symbols, _, _ = p.strings(e.val, fpath)
+		case "offsets":
+			h.Offsets = p.uint64s(e.val, fpath)
+		case "addrs":
+			h.Addrs = p.uint64s(e.val, fpath)
+		case "refCtrOffsets":
+			h.RefCtrOffsets = p.uint64s(e.val, fpath)
+		case "return":
+			h.Return, _ = p.boolean(e.val, fpath)
+		case "message":
+			h.Message = p.message(e.val, fpath)
+		case "args":
+			h.Args = p.hookArgs(e.val, fpath, HookUprobe, false)
+		case "returnArg":
+			returnArgNode, returnPath = e.val, fpath
+		case "returnArgAction":
+			h.ReturnArgAction = p.returnArgAction(e.val, fpath)
+		case "tags":
+			h.Tags = p.tags(e.val, fpath)
+		case "selectors":
+			selectorsNode = e.val
+		}
+	}
+
+	p.requireFields(o, path, "path")
+
+	if h.Path != "" && len(h.Symbols)+len(h.Offsets)+len(h.Addrs) == 0 {
+		p.warnf(CodeRequired, o.node, path, "the uprobe has no symbols, offsets or addrs; there is nothing to attach to")
+	}
+
+	if len(h.RefCtrOffsets) > 0 && len(h.RefCtrOffsets) != len(h.Offsets) {
+		p.warnf(CodeValue, o.byName["refCtrOffsets"].val, join(path, "refCtrOffsets"),
+			"refCtrOffsets has %d entries but offsets has %d; give one reference counter offset per offset", len(h.RefCtrOffsets), len(h.Offsets))
+	}
+
+	if len(h.Args) > maxHookArgs {
+		p.errorf(CodeLimit, o.byName["args"].val, join(path, "args"), "a hook supports at most %d arguments, found %d", maxHookArgs, len(h.Args))
+	}
+
+	if returnArgNode != nil {
+		h.ReturnArg = p.returnArg(returnArgNode, returnPath)
+	}
+
+	switch {
+	case h.Return && h.ReturnArg == nil && returnArgNode == nil:
+		p.errorf(CodeRequired, o.byName["return"].val, join(path, "returnArg"), "returnArg is required when return is true")
+	case !h.Return && returnArgNode != nil:
+		p.warnf(CodeStructure, p.resolve(returnArgNode), returnPath, "returnArg is ignored without return: true")
+	}
+
+	hc.returnArg = h.ReturnArg
+
+	if selectorsNode != nil {
+		h.Selectors = p.selectors(selectorsNode, join(path, "selectors"), hc)
+	}
+
+	return h
+}
+
+// uint64s reads a list of unsigned 64-bit integers.
+func (p *parser) uint64s(n *yaml.Node, path string) []uint64 {
+	items, ok := p.sequence(n, path)
+	if !ok {
+		return nil
+	}
+
+	out := make([]uint64, 0, len(items))
+
+	for i, it := range items {
+		if v, ok := p.unsignedInteger(it, at(path, i), 64); ok {
+			out = append(out, v)
+		}
+	}
+
+	return out
 }
 
 // expandCalls fills Hook.Calls from the call, resolving a list: reference.
@@ -500,6 +609,8 @@ func hookNoun(kind HookKind, raw bool) string {
 		return "tracepoint"
 	case kind == HookLSM:
 		return "LSM hook"
+	case kind == HookUprobe:
+		return "uprobe"
 	}
 
 	return "kprobe"

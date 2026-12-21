@@ -4,14 +4,15 @@
 // A policy is a cilium.io/v1alpha1 TracingPolicy or TracingPolicyNamespaced,
 // read as written for Tetragon: [Parse] accepts the fields of the supported
 // Tetragon releases ([Releases]) and rejects anything else with a coded
-// [Diagnostic]. Kprobes, tracepoints and LSM hooks are evaluated. Uprobes,
+// [Diagnostic]. Kprobes, tracepoints, LSM hooks and uprobes are evaluated.
 // USDT probes and the selectors that depend on them are read but reported as
 // not supported yet ([CodeUnsupported]).
 //
 // Events come from Tetragon's JSON export (process_kprobe,
-// process_tracepoint and process_lsm, with process_exec supplying the binary
-// and parent of each process) or from a YAML fixture file written by hand;
-// [ReadExport] and [ReadFixtures] turn both into [Event] values.
+// process_tracepoint, process_lsm and process_uprobe, with process_exec
+// supplying the binary and parent of each process) or from a YAML fixture
+// file written by hand; [ReadExport] and [ReadFixtures] turn both into
+// [Event] values.
 //
 // An [Evaluator] gives the [Verdict] Tetragon would reach for an event:
 // selectors are tried in order and the first one whose filters all match

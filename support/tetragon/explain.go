@@ -91,8 +91,15 @@ func selectorHasNoActions(v *Verdict) bool {
 }
 
 func hookName(h *Hook) string {
-	if h.Kind == HookTracepoint {
+	switch h.Kind {
+	case HookTracepoint:
 		return h.Subsystem + "/" + h.Event
+	case HookUprobe:
+		if len(h.Symbols) > 0 {
+			return h.Path + " " + strings.Join(h.Symbols, ",")
+		}
+
+		return h.Path
 	}
 
 	return h.Call
@@ -108,6 +115,12 @@ func describeEvent(ev *Event) string {
 		return fmt.Sprintf("tracepoint %s/%s", ev.Subsystem, ev.Event)
 	case EventLSM:
 		return "LSM hook " + ev.Function
+	case EventUprobe:
+		if ev.Symbol == "" {
+			return "uprobe " + ev.Path
+		}
+
+		return "uprobe " + ev.Path + " " + ev.Symbol
 	}
 
 	return "kprobe " + ev.Function

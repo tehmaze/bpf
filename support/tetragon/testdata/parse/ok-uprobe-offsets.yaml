@@ -1,0 +1,11 @@
+# want: none
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  uprobes:
+  - path: /usr/bin/bash
+    offsets: [4660, 4700]
+    refCtrOffsets: [100, 200]
+    addrs: [0x401000]

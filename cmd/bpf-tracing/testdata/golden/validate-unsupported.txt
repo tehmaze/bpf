@@ -1,1 +1,1 @@
-testdata/unsupported.yaml:7:5: error TP1005: spec.uprobes: uprobes are not supported yet; kprobes, tracepoints and lsmhooks are
+testdata/unsupported.yaml:7:5: error TP1005: spec.usdts: usdts are not supported yet; kprobes, tracepoints, lsmhooks and uprobes are

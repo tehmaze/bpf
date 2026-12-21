@@ -1,0 +1,14 @@
+# want: warning TP1011 spec.uprobes[0].selectors[0]
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  uprobes:
+  - path: /bin/bash
+    symbols: [readline]
+    selectors:
+    - matchReturnArgs:
+      - index: 0
+        operator: Equal
+        values: ["0"]

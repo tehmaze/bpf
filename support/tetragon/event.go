@@ -16,6 +16,10 @@ const (
 	// EventLSM is a process_lsm event. Function holds the LSM hook name, such
 	// as "file_open".
 	EventLSM EventKind = "process_lsm"
+
+	// EventUprobe is a process_uprobe event. Path holds the binary or shared
+	// library and Symbol the symbol the uprobe fired on.
+	EventUprobe EventKind = "process_uprobe"
 )
 
 // Event is one hook firing: what a policy is evaluated against. It comes
@@ -34,6 +38,10 @@ type Event struct {
 
 	// Subsystem and Event name a tracepoint.
 	Subsystem, Event string
+
+	// Path and Symbol name the uprobe of a process_uprobe event; Symbol is
+	// empty when the probe was set by offset or address.
+	Path, Symbol string
 
 	// Args are the hook's arguments, in the order of the hook's args.
 	Args []Value

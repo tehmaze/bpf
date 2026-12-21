@@ -1,0 +1,9 @@
+# want: error TP1002 spec.uprobes[0].call
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  uprobes:
+  - path: /bin/bash
+    call: readline

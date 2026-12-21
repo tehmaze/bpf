@@ -59,6 +59,9 @@ type Spec struct {
 	// LSMHooks are the BPF LSM hooks, in the order written.
 	LSMHooks []*Hook
 
+	// UProbes are the uprobes, in the order written.
+	UProbes []*Hook
+
 	// Lists are the named lists that calls and filter values refer to.
 	Lists []*List
 
@@ -71,7 +74,7 @@ type Spec struct {
 	PodSelector, ContainerSelector *LabelSelector
 
 	// Unsupported names the top-level fields that were present but are not
-	// evaluated, such as "uprobes" or "usdts".
+	// evaluated, such as "usdts" or "fentries".
 	Unsupported []string
 }
 
@@ -89,15 +92,20 @@ const (
 	// HookLSM is a BPF LSM hook. It runs when the kernel calls the security
 	// hook, before the operation takes effect, and has no return probe.
 	HookLSM HookKind = "lsm"
+
+	// HookUprobe is a uprobe: a probe on a symbol or offset of a binary or
+	// shared library (or a uretprobe when Return is set).
+	HookUprobe HookKind = "uprobe"
 )
 
-// Hook is one entry of spec.kprobes, spec.tracepoints or spec.lsmhooks.
+// Hook is one entry of spec.kprobes, spec.tracepoints, spec.lsmhooks or
+// spec.uprobes.
 type Hook struct {
 	// Kind is the hook kind.
 	Kind HookKind
 
-	// Index is the position in spec.kprobes, spec.tracepoints or
-	// spec.lsmhooks.
+	// Index is the position in spec.kprobes, spec.tracepoints,
+	// spec.lsmhooks or spec.uprobes.
 	Index int
 
 	// Call is the kprobe function as written; it can be "list:NAME". For an
@@ -113,6 +121,20 @@ type Hook struct {
 
 	// Raw marks a raw tracepoint.
 	Raw bool
+
+	// Path is the binary or shared library of a uprobe.
+	Path string
+
+	// Symbols are the symbols of Path a uprobe attaches to.
+	Symbols []string
+
+	// Offsets and Addrs are the file offsets and addresses of Path a uprobe
+	// attaches to, next to or instead of Symbols.
+	Offsets, Addrs []uint64
+
+	// RefCtrOffsets are the reference counter (semaphore) offsets of a
+	// uprobe, one per offset.
+	RefCtrOffsets []uint64
 
 	// Syscall marks a kprobe on a system call; Call is then a syscall name
 	// such as "sys_write".
@@ -432,6 +454,17 @@ type Action struct {
 	// ArgValue is the value Set writes.
 	ArgValue uint64
 
+	// ArgRegs are the register assignments of a Set action on a uprobe
+	// (Tetragon v1.8.0), as written.
+	ArgRegs []string
+
+	// ArgNewSymbol, ArgNewAddr, ArgNewOffset and Sopath are the target of a
+	// Set action that redirects a uprobe to another function (Tetragon
+	// v1.8.0). Sopath is the shared library of ArgNewSymbol.
+	ArgNewSymbol, Sopath string
+	ArgNewAddr           uint64
+	ArgNewOffset         int64
+
 	// ArgURL is the URL GetUrl requests.
 	ArgURL string
 
@@ -494,13 +527,15 @@ type LabelRequirement struct {
 	Values        []string
 }
 
-// Hooks returns the kprobes, then the tracepoints, then the LSM hooks.
+// Hooks returns the kprobes, then the tracepoints, the LSM hooks and the
+// uprobes.
 func (p *Policy) Hooks() []*Hook {
-	hs := make([]*Hook, 0, len(p.Spec.KProbes)+len(p.Spec.Tracepoints)+len(p.Spec.LSMHooks))
+	hs := make([]*Hook, 0, len(p.Spec.KProbes)+len(p.Spec.Tracepoints)+len(p.Spec.LSMHooks)+len(p.Spec.UProbes))
 	hs = append(hs, p.Spec.KProbes...)
 	hs = append(hs, p.Spec.Tracepoints...)
+	hs = append(hs, p.Spec.LSMHooks...)
 
-	return append(hs, p.Spec.LSMHooks...)
+	return append(hs, p.Spec.UProbes...)
 }
 
 // List returns the list called name, or nil.

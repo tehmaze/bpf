@@ -24,8 +24,8 @@ commands:
 
 flags (all commands that read a policy):
   -release REL        Tetragon release to check against: v1.8.0 (default) or v1.7.1
-  -allow-unsupported  turn the errors for what is not evaluated (uprobes, USDT,
-                      some filters) into warnings
+  -allow-unsupported  turn the errors for what is not evaluated (USDT, some
+                      filters) into warnings
 
 flags (validate):
   -W                  print warnings besides errors

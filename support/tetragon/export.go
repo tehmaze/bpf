@@ -23,8 +23,9 @@ const maxAncestors = 4096
 
 // ReadExport reads Tetragon's JSON export (one JSON object per line, as
 // written by --export-filename or "tetra getevents -o json"). It keeps
-// process_kprobe, process_tracepoint and process_lsm events, uses process_exec events to
-// fill in each event's parent and ancestors, and skips other event types.
+// process_kprobe, process_tracepoint, process_lsm and process_uprobe events,
+// uses process_exec events to fill in each event's parent and ancestors, and
+// skips other event types.
 // name names the input in positions and diagnostics.
 //
 // The export is protojson with proto field names (snake_case). Integers may
@@ -101,10 +102,14 @@ type wireEvent struct {
 	Parent    *wireProcess  `json:"parent"`
 	Ancestors []wireProcess `json:"ancestors"`
 
-	// kprobe and lsm
+	// kprobe, lsm and uprobe
 	FunctionName string            `json:"function_name"`
 	Args         []json.RawMessage `json:"args"`
 	Return       json.RawMessage   `json:"return"`
+
+	// uprobe
+	Path   string `json:"path"`
+	Symbol string `json:"symbol"`
 
 	// tracepoint
 	Subsys string `json:"subsys"`
@@ -128,7 +133,7 @@ func readExportLine(set *EventSet, data []byte, pos Pos) error {
 		body json.RawMessage
 	)
 
-	for _, k := range []string{"process_exec", "process_exit", "process_kprobe", "process_tracepoint", "process_lsm"} {
+	for _, k := range []string{"process_exec", "process_exit", "process_kprobe", "process_tracepoint", "process_lsm", "process_uprobe"} {
 		if b, ok := top[k]; ok {
 			kind, body = EventKind(k), b
 
@@ -235,9 +240,12 @@ func buildEvent(set *EventSet, kind EventKind, w *wireEvent, pos Pos) (*Event, e
 		Pos:     pos,
 	}
 
-	if kind == EventKprobe || kind == EventLSM {
+	switch kind { //nolint:exhaustive // the remaining kinds are tracepoints.
+	case EventKprobe, EventLSM:
 		ev.Function = w.FunctionName
-	} else {
+	case EventUprobe:
+		ev.Path, ev.Symbol = w.Path, w.Symbol
+	default:
 		ev.Subsystem, ev.Event = w.Subsys, w.Event
 	}
 

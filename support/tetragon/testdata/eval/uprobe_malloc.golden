@@ -1,0 +1,6 @@
+policy test, uprobe /lib/x86_64-linux-gnu/libc.so.6 malloc,free (spec.uprobes[0], testdata/parse/ok-uprobe.yaml:8:5)
+  selector 0: match  <- decides
+    matchBinaries[0] In [/usr/bin/bash]: "/usr/bin/bash" match
+    matchArgs[0] arg 0 (size_t) GreaterThan [1048576]: 4194304 match
+  actions: Post
+  result: posted

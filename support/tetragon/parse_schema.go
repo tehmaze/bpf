@@ -123,6 +123,12 @@ var (
 		f("hook"), f("message"), f("args"), f("selectors"), f("tags"),
 	)
 
+	schemaUprobe = newSchema("uprobe",
+		f("path"), f("symbols"), f("offsets"), f("addrs"), f("refCtrOffsets"),
+		f("message"), f("args"), f("return"), f("returnArg"),
+		f("returnArgAction"), f("selectors"), f("tags"),
+	)
+
 	schemaIgnore = newSchema("ignore", f("callNotFound"))
 
 	schemaArg = newSchema("argument",

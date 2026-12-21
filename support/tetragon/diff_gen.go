@@ -266,6 +266,8 @@ func (g *gen) neutral() *Event {
 		ev.Kind, ev.Subsystem, ev.Event = EventTracepoint, g.id.subsystem, g.id.ev
 	case HookLSM:
 		ev.Kind, ev.Function = EventLSM, g.id.fn
+	case HookUprobe:
+		ev.Kind, ev.Path, ev.Symbol = EventUprobe, g.id.path, g.id.symbol
 	default:
 		ev.Kind, ev.Function = EventKprobe, g.id.fn
 	}

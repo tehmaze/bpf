@@ -124,6 +124,8 @@ func hookPath(h *Hook) string {
 		return fmt.Sprintf("spec.tracepoints[%d]", h.Index)
 	case HookLSM:
 		return fmt.Sprintf("spec.lsmhooks[%d]", h.Index)
+	case HookUprobe:
+		return fmt.Sprintf("spec.uprobes[%d]", h.Index)
 	}
 
 	return fmt.Sprintf("spec.kprobes[%d]", h.Index)
@@ -255,15 +257,17 @@ func (hp *hookPlan) matches(ev *Event) bool {
 
 	switch h.Kind {
 	case HookTracepoint:
-		if ev.Kind == EventKprobe || ev.Kind == EventLSM {
+		if ev.Kind == EventKprobe || ev.Kind == EventLSM || ev.Kind == EventUprobe {
 			return false
 		}
 
 		return h.Subsystem == ev.Subsystem && h.Event == ev.Event
 	case HookLSM:
 		return ev.Kind == EventLSM && h.Call == ev.Function
+	case HookUprobe:
+		return ev.Kind == EventUprobe && h.Path == ev.Path && h.matchesSymbol(ev.Symbol)
 	default:
-		if ev.Kind == EventTracepoint || ev.Kind == EventLSM {
+		if ev.Kind == EventTracepoint || ev.Kind == EventLSM || ev.Kind == EventUprobe {
 			return false
 		}
 
@@ -279,6 +283,16 @@ func (hp *hookPlan) matches(ev *Event) bool {
 
 		return false
 	}
+}
+
+// matchesSymbol reports whether a uprobe fires for symbol: one of its
+// symbols, or any symbol when it attaches by offset or address only.
+func (h *Hook) matchesSymbol(symbol string) bool {
+	if len(h.Symbols) == 0 {
+		return true
+	}
+
+	return slices.Contains(h.Symbols, symbol)
 }
 
 // archPrefixes are the prefixes the kernel gives system call symbols.

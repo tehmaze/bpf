@@ -1,0 +1,8 @@
+# want: warning TP1004 spec.uprobes[0]
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  uprobes:
+  - path: /bin/bash

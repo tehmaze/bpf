@@ -16,7 +16,7 @@ var unsupportedSelectorFields = map[string]string{
 	"matchData":        "matchData reads the data fields of a kprobe, which are not supported yet",
 	"matchCmdArgs":     "matchCmdArgs is not supported yet",
 	"matchCEL":         "matchCEL is not supported yet",
-	"matchUserCallers": "matchUserCallers is not supported yet (it applies to uprobes only)",
+	"matchUserCallers": "matchUserCallers needs the user stack of the event, which is not supported yet",
 	"matchStates":      "matchStates is not supported yet",
 	"matchWorkloads":   "matchWorkloads is not supported yet",
 	"macros":           "selector macros are not supported yet",
@@ -133,7 +133,7 @@ func (p *parser) selector(n *yaml.Node, path string, h *hookCtx, index int) *Sel
 			"a selector supports up to %d return argument filters, found %d", maxArgFilters, retFilters)
 	}
 
-	if hasRetParts && !h.hook.Return && h.hook.Kind == HookKprobe {
+	if hasRetParts && !h.hook.Return && (h.hook.Kind == HookKprobe || h.hook.Kind == HookUprobe) {
 		p.warnf(CodeArgIndex, o.node, path, "matchReturnArgs and matchReturnActions are only evaluated when the hook has return: true")
 	}
 

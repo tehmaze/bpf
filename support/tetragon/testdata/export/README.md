@@ -33,4 +33,5 @@ field names, 64-bit integers as strings, enums by name).
 | --- | --- |
 | `ancestry_sock.jsonl` | a `process_exec` chain (sshd, bash, and curl from `concepts/events.md` in the documentation) followed by a `tcp_connect` kprobe with a `sock_arg`, once with and once without the `parent` object |
 | `tracepoint.jsonl` | a `process_tracepoint` with capabilities and namespaces |
+| `uprobe_malloc.jsonl` | a `process_uprobe` with `path`, `symbol` and a `size_arg` |
 | `enforcement.jsonl` | a kprobe with `KPROBE_ACTION_SIGKILL` and a return action, and one with `KPROBE_ACTION_OVERRIDE` |

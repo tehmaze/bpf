@@ -1,0 +1,10 @@
+# want: warning TP1013 spec.uprobes[0].refCtrOffsets
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  uprobes:
+  - path: /bin/bash
+    offsets: [1, 2]
+    refCtrOffsets: [1]

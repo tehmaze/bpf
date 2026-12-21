@@ -83,7 +83,7 @@ func TestParseExamples(t *testing.T) {
 }
 
 func TestParseExamplesUnsupportedWithoutAllow(t *testing.T) {
-	for _, name := range []string{"uprobe.yaml", "usdt.yaml", "fentry.yaml", "killer.yaml"} {
+	for _, name := range []string{"usdt.yaml", "fentry.yaml", "killer.yaml"} {
 		_, err := ParseFile(filepath.Join("testdata", "tetragon", "v1.8.0", name), ParseOptions{Release: "v1.8.0"})
 
 		var diags Diagnostics

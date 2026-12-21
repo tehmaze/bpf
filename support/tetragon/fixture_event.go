@@ -23,7 +23,7 @@ var (
 	}
 
 	eventKeys = []string{
-		"name", "kprobe", "tracepoint", "lsm", "process", "parent", "ancestors",
+		"name", "kprobe", "tracepoint", "lsm", "uprobe", "symbol", "process", "parent", "ancestors",
 		"args", "return", "time", "expect",
 	}
 
@@ -386,10 +386,30 @@ func (r *fixtureReader) hook(m *fixtureMap, ev *Event) {
 	kp, hasK := m.str("kprobe")
 	tp, hasT := m.str("tracepoint")
 	lsm, hasL := m.str("lsm")
+	up, hasU := m.str("uprobe")
+
+	hooks := 0
+
+	for _, k := range []string{"kprobe", "tracepoint", "lsm", "uprobe"} {
+		if m.has(k) {
+			hooks++
+		}
+	}
+
+	if m.has("symbol") && !hasU {
+		r.report(m.fields["symbol"], CodeStructure, m.pathOf("symbol"), "symbol belongs to an event with a uprobe")
+	}
 
 	switch {
-	case m.has("kprobe") && m.has("tracepoint") || m.has("lsm") && (m.has("kprobe") || m.has("tracepoint")):
-		r.report(m.node, CodeStructure, m.path, "an event has one of kprobe, tracepoint or lsm")
+	case hooks > 1:
+		r.report(m.node, CodeStructure, m.path, "an event has one of kprobe, tracepoint, lsm or uprobe")
+	case hasU:
+		ev.Kind, ev.Path = EventUprobe, up
+		if up == "" {
+			r.report(m.fields["uprobe"], CodeValue, m.pathOf("uprobe"), "the binary path is empty")
+		}
+
+		ev.Symbol, _ = m.str("symbol")
 	case hasL:
 		ev.Kind, ev.Function = EventLSM, lsm
 		if lsm == "" {
@@ -410,8 +430,8 @@ func (r *fixtureReader) hook(m *fixtureMap, ev *Event) {
 		}
 
 		ev.Subsystem, ev.Event = subsys, event
-	case !m.has("kprobe") && !m.has("tracepoint") && !m.has("lsm"):
-		r.report(m.node, CodeRequired, m.path, "an event needs kprobe, tracepoint or lsm")
+	case hooks == 0:
+		r.report(m.node, CodeRequired, m.path, "an event needs kprobe, tracepoint, lsm or uprobe")
 	}
 }
 

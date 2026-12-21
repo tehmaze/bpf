@@ -31,7 +31,6 @@ const (
 // unsupportedSpecFields are the spec fields that are read but not evaluated,
 // with the phrase for the message.
 var unsupportedSpecFields = map[string]string{
-	"uprobes":         "uprobes are",
 	"usdts":           "usdts are",
 	"fentries":        "fentries are",
 	"enforcers":       "enforcers are",
@@ -210,7 +209,7 @@ func (p *parser) spec(n *yaml.Node, pol *Policy) {
 		fpath := join("spec", e.name)
 
 		if what, ok := unsupportedSpecFields[e.name]; ok {
-			p.unsupported(p.resolve(e.val), fpath, "%s not supported yet; kprobes, tracepoints and lsmhooks are", what)
+			p.unsupported(p.resolve(e.val), fpath, "%s not supported yet; kprobes, tracepoints, lsmhooks and uprobes are", what)
 
 			pol.Spec.Unsupported = append(pol.Spec.Unsupported, e.name)
 
@@ -228,6 +227,8 @@ func (p *parser) spec(n *yaml.Node, pol *Policy) {
 			pol.Spec.Tracepoints = p.hooks(e.val, fpath, HookTracepoint, sc)
 		case "lsmhooks":
 			pol.Spec.LSMHooks = p.hooks(e.val, fpath, HookLSM, sc)
+		case "uprobes":
+			pol.Spec.UProbes = p.hooks(e.val, fpath, HookUprobe, sc)
 		case "options":
 			pol.Spec.Options = p.options(e.val, fpath)
 		case "podSelector":
@@ -241,8 +242,8 @@ func (p *parser) spec(n *yaml.Node, pol *Policy) {
 		}
 	}
 
-	if len(pol.Spec.KProbes)+len(pol.Spec.Tracepoints)+len(pol.Spec.LSMHooks) == 0 && len(pol.Spec.Unsupported) == 0 {
-		p.warnf(CodeRequired, o.node, "spec", "the policy has no kprobes, tracepoints or lsmhooks")
+	if len(pol.Spec.KProbes)+len(pol.Spec.Tracepoints)+len(pol.Spec.LSMHooks)+len(pol.Spec.UProbes) == 0 && len(pol.Spec.Unsupported) == 0 {
+		p.warnf(CodeRequired, o.node, "spec", "the policy has no kprobes, tracepoints, lsmhooks or uprobes")
 	}
 
 }

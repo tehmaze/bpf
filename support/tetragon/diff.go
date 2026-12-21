@@ -381,6 +381,9 @@ type identity struct {
 	kind              HookKind
 	fn, subsystem, ev string
 
+	// path and symbol name a uprobe.
+	path, symbol string
+
 	a, b []*Hook
 	pa   *Policy
 	pb   *Policy
@@ -427,6 +430,10 @@ func hookIdentities(h *Hook) []*identity {
 		}}
 	}
 
+	if h.Kind == HookUprobe {
+		return uprobeIdentities(h)
+	}
+
 	if h.Kind == HookLSM {
 		return []*identity{{
 			key:  "lsm:" + h.Call,
@@ -449,6 +456,30 @@ func hookIdentities(h *Hook) []*identity {
 		}
 
 		out = append(out, &identity{key: "kprobe:" + key, desc: "kprobe " + c, kind: HookKprobe, fn: c})
+	}
+
+	return out
+}
+
+// uprobeIdentities gives a uprobe one identity per symbol, or one for the
+// path when it attaches by offset or address.
+func uprobeIdentities(h *Hook) []*identity {
+	if len(h.Symbols) == 0 {
+		return []*identity{{
+			key:  "uprobe:" + h.Path + "\x00",
+			desc: "uprobe " + h.Path,
+			kind: HookUprobe, path: h.Path,
+		}}
+	}
+
+	out := make([]*identity, 0, len(h.Symbols))
+
+	for _, s := range h.Symbols {
+		out = append(out, &identity{
+			key:  "uprobe:" + h.Path + "\x00" + s,
+			desc: "uprobe " + h.Path + " " + s,
+			kind: HookUprobe, path: h.Path, symbol: s,
+		})
 	}
 
 	return out

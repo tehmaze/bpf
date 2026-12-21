@@ -50,6 +50,8 @@ func (e *Evaluator) run(v *Verdict, actions []Action, ret bool) (post bool, last
 			v.Notes = append(v.Notes, fmt.Sprintf("%s is done by the Tetragon agent after the event; it is not performed offline", a.Name))
 		case ActionNotifyEnforcer, ActionCleanupEnforcerNotification:
 			v.Notes = append(v.Notes, fmt.Sprintf("%s hands over to an enforcer program; its effect cannot be decided offline", a.Name))
+		case ActionSet:
+			v.Notes = append(v.Notes, "Set writes into the arguments or registers of the probed function; it does not change matching and is not applied offline")
 		case ActionTrackSock, ActionUntrackSock:
 			v.Notes = append(v.Notes, fmt.Sprintf("%s changes the socket map and does not affect matching", a.Name))
 		default:

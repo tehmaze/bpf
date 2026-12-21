@@ -1,0 +1,19 @@
+# want: none
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  uprobes:
+  - path: /bin/bash
+    symbols: [readline]
+    args:
+    - index: 0
+      type: string
+    selectors:
+    - matchActions:
+      - action: Set
+        argIndex: 0
+        argValue: 1
+      - action: Set
+        argRegs: ["rax=1"]

@@ -1,0 +1,12 @@
+# want: error TP1005 spec.uprobes[0].selectors[0].matchUserCallers
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  uprobes:
+  - path: /bin/bash
+    symbols: [readline]
+    selectors:
+    - matchUserCallers:
+      - depth: "1"

@@ -1,0 +1,15 @@
+apiVersion: tracing.maze.io/v1alpha1
+kind: TracingEvents
+processes:
+  bash:
+    binary: /usr/bin/bash
+    pid: 42
+    exec_id: YmFzaA==
+events:
+- name: bash allocates a lot
+  uprobe: /lib/x86_64-linux-gnu/libc.so.6
+  symbol: malloc
+  process: bash
+  args:
+  - size: 4194304
+  expect: {posted: true, actions: [post]}

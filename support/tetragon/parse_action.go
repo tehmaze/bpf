@@ -103,16 +103,29 @@ func (p *parser) action(n *yaml.Node, path string, h *hookCtx, ret bool) (Action
 			_, ok := p.integer(e.val, fpath, 0, math.MaxInt32)
 			good = good && ok
 		case "argRegs":
-			_, _, ok := p.strings(e.val, fpath)
+			var ok bool
+
+			a.ArgRegs, _, ok = p.strings(e.val, fpath)
 			good = good && ok
-		case "argNewSymbol", "sopath":
-			_, ok := p.str(e.val, fpath)
+		case "argNewSymbol":
+			var ok bool
+
+			a.ArgNewSymbol, ok = p.str(e.val, fpath)
+			good = good && ok
+		case "sopath":
+			var ok bool
+
+			a.Sopath, ok = p.str(e.val, fpath)
 			good = good && ok
 		case "argNewAddr":
-			_, ok := p.unsignedInteger(e.val, fpath, 64)
+			var ok bool
+
+			a.ArgNewAddr, ok = p.unsignedInteger(e.val, fpath, 64)
 			good = good && ok
 		case "argNewOffset":
-			_, ok := p.integer(e.val, fpath, math.MinInt64, math.MaxInt64)
+			var ok bool
+
+			a.ArgNewOffset, ok = p.integer(e.val, fpath, math.MinInt64, math.MaxInt64)
 			good = good && ok
 		case "rateLimit":
 			var ok bool
@@ -298,12 +311,16 @@ func (p *parser) checkAction(a *Action, o *object, path string, h *hookCtx, ret 
 			good = false
 		}
 	case ActionSet:
-		p.warnf(CodeActionArgs, n, path, "the Set action writes registers of uprobes and USDT probes; it does nothing on a %s", h.hook.Kind)
+		if h.hook.Kind != HookUprobe {
+			p.warnf(CodeActionArgs, n, path, "the Set action writes registers of uprobes and USDT probes; it does nothing on a %s", h.hook.Kind)
+		}
 	}
 
-	for _, name := range []string{"argRegs", "argNewSymbol", "argNewAddr", "argNewOffset", "sopath"} {
-		if set[name] {
-			p.warnf(CodeActionArgs, o.byName[name].val, join(path, name), "%s only applies to uprobes; it is ignored on a %s", name, h.hook.Kind)
+	if h.hook.Kind != HookUprobe {
+		for _, name := range []string{"argRegs", "argNewSymbol", "argNewAddr", "argNewOffset", "sopath"} {
+			if set[name] {
+				p.warnf(CodeActionArgs, o.byName[name].val, join(path, name), "%s only applies to uprobes; it is ignored on a %s", name, h.hook.Kind)
+			}
 		}
 	}
 
@@ -343,6 +360,16 @@ func (p *parser) checkOverride(a *Action, o *object, path string, h *hookCtx, re
 
 	if h.hook.Kind == HookLSM {
 		// An LSM hook returns the error to the kernel, whatever the hook.
+		return good
+	}
+
+	if h.hook.Kind == HookUprobe {
+		// A uprobe has no return value to replace. Tetragon v1.8.0 redirects
+		// it with argRegs, argNewSymbol, argNewAddr or argNewOffset.
+		if p.rel&relV180 == 0 {
+			p.warnf(CodeActionArgs, o.node, path, "Override on a uprobe needs Tetragon v1.8.0; %s ignores it", p.release)
+		}
+
 		return good
 	}
 

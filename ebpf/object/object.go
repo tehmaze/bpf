@@ -216,8 +216,16 @@ type MapSpec struct {
 	ReadOnly bool
 
 	// Init is the initial value of key 0 of an Internal map: the section's
-	// bytes, or zeros for .bss.
+	// bytes, or zeros for .bss. For an arena ([maps.TypeArena]) it is the
+	// object's __arena global variables (the ".addr_space.1" section),
+	// which belong at InitOffset in the arena's memory.
 	Init []byte
+
+	// InitOffset is where Init starts in an arena: libbpf puts the globals
+	// in the last pages of the arena (counted in 4 KiB pages), and the
+	// instructions that refer to them carry this offset plus the variable's.
+	// It is 0 for other maps.
+	InitOffset uint64
 
 	// Inner is the template of the maps inside a map-in-map; nil otherwise.
 	Inner *MapSpec

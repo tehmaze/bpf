@@ -239,6 +239,20 @@ func (l *loader) relocOne(p *prep, n int, typ uint32, symNo int) {
 			l.jumpTable(p, n, sym)
 			return
 		}
+		if l.arenaSec >= 0 && int(sym.Section) == l.arenaSec && !undef {
+			if l.arenaMap < 0 {
+				p.fail(fmt.Errorf("%q: %w", sym.Name, l.arenaErr))
+				return
+			}
+			// As libbpf: a map value load of the arena, the second
+			// immediate the variable's offset in the arena's memory.
+			off := uint32(int32(ins.Imm)) + uint32(sym.Value) + uint32(l.coll.Maps[l.arenaMap].InitOffset) //nolint:gosec // offsets wrap at 32 bits like the immediate
+			ins.Src = ebpf.PseudoMapValue
+			ins.Imm = int32(l.arenaMap)                              //nolint:gosec // a map index
+			ins.Imm64 = uint64(off)<<32 | uint64(uint32(l.arenaMap)) //nolint:gosec // as above
+			p.maps[l.arenaMap] = true
+			return
+		}
 		switch {
 		case undef && l.kconfig[sym.Name]:
 			p.fail(fmt.Errorf("%w: %q", ErrKconfig, sym.Name))

@@ -153,6 +153,12 @@ type loader struct {
 	jtSec  int
 	jtData []byte
 
+	// arenaSec is the index of the .addr_space.1 section (the __arena
+	// global variables), or -1; arenaMap is the index of the arena map
+	// that holds them, or -1, and arenaErr says why there is none.
+	arenaSec, arenaMap int
+	arenaErr           error
+
 	// valuesOff is the byte offset of the "values" member of each BTF map
 	// that has one, by map index.
 	valuesOff map[int]uint32
@@ -192,7 +198,7 @@ func load(f *elf.File, cfg *config) (*Collection, error) {
 		coll:     &Collection{ByteOrder: f.ByteOrder, cpus: cfg.cpus, vmOpts: cfg.vmOpts, shared: cfg.shared},
 		mapIndex: map[int]int{}, kconfig: map[string]bool{}, byKey: map[key]*prep{}, supplied: map[string]*prep{},
 		ksyms: map[string]*btf.Type{}, externIdx: map[externKey]int{},
-		dataMap: map[int]int{}, jtSec: -1, valuesOff: map[int]uint32{}, jtMaps: map[jtKey]int{},
+		dataMap: map[int]int{}, jtSec: -1, arenaSec: -1, arenaMap: -1, valuesOff: map[int]uint32{}, jtMaps: map[jtKey]int{},
 	}
 	if err := l.readMeta(); err != nil {
 		return nil, err
@@ -207,6 +213,9 @@ func load(f *elf.File, cfg *config) (*Collection, error) {
 		return nil, err
 	}
 	if err := l.dataMaps(); err != nil {
+		return nil, err
+	}
+	if err := l.arenaData(); err != nil {
 		return nil, err
 	}
 	preps, err := l.prepare()
@@ -441,6 +450,71 @@ func (l *loader) dataMaps() error {
 		l.dataMap[i] = len(l.coll.Maps)
 		l.coll.Maps = append(l.coll.Maps, def)
 	}
+	return nil
+}
+
+// arenaSection is the section of the __arena global variables.
+const arenaSection = ".addr_space.1"
+
+// arenaPage is the page size that arena offsets are counted in: the arena's
+// max_entries is a number of pages, and x86_64 pages are 4 KiB.
+const arenaPage = 4096
+
+// arenaDefaultPages is the size of an arena that declares no max_entries,
+// as libbpf sizes it: 4 GiB.
+const arenaDefaultPages = 1 << 32 / arenaPage
+
+// arenaData finds the .addr_space.1 section and the one arena map that holds
+// its variables. As libbpf does on a kernel that takes LD_IMM64 offsets over
+// the full 32 bits, the variables go in the last pages of the arena: the
+// map's InitOffset is its size less the variables rounded up to a page. A
+// problem is kept in arenaErr and fails the programs that use the
+// variables.
+func (l *loader) arenaData() error {
+	idx, s := l.section(arenaSection)
+	if s == nil {
+		return nil
+	}
+	l.arenaSec = idx
+	var data []byte
+	switch s.Type {
+	case elf.SHT_PROGBITS:
+		var err error
+		if data, err = s.Data(); err != nil {
+			return fmt.Errorf("object: %s: %w", arenaSection, err)
+		}
+	case elf.SHT_NOBITS:
+		data = make([]byte, s.Size)
+	}
+	for i, m := range l.coll.Maps {
+		if m.Type != maps.TypeArena {
+			continue
+		}
+		if l.arenaMap >= 0 {
+			l.arenaErr = fmt.Errorf("%w: maps %q and %q are both arenas; __arena variables need exactly one",
+				ErrUnsupportedReloc, l.coll.Maps[l.arenaMap].Name, m.Name)
+			return nil
+		}
+		l.arenaMap = i
+	}
+	if l.arenaMap < 0 {
+		l.arenaErr = fmt.Errorf("%w: __arena variables without an arena map", ErrUnsupportedReloc)
+		return nil
+	}
+	m := l.coll.Maps[l.arenaMap]
+	pages := uint64(m.MaxEntries)
+	if pages == 0 {
+		pages = arenaDefaultPages
+	}
+	size := pages * arenaPage
+	need := (uint64(len(data)) + arenaPage - 1) / arenaPage * arenaPage
+	if need > size {
+		l.arenaErr = fmt.Errorf("%w: arena %q has %d bytes, too few for %d bytes of __arena variables",
+			ErrUnsupportedReloc, m.Name, size, len(data))
+		l.arenaMap = -1
+		return nil
+	}
+	m.Init, m.InitOffset = data, size-need
 	return nil
 }
 

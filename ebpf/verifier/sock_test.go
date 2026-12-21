@@ -54,7 +54,7 @@ func TestSocketPointers(t *testing.T) {
 		{name: "field before 5.1", opts: []Option{v(4, 19)}, want: "invalid bpf_context access off=168", prog: withSk()},
 		{name: "family of the common part", prog: withSk(ebpf.LdxW(r2, r6, 4))},
 		{name: "type of the common part", want: "R6 invalid sock_common access off=8 size=4", prog: withSk(ebpf.LdxW(r2, r6, 8))},
-		{name: "store", want: "R6 invalid sock_common access off=4 size=4",
+		{name: "store", want: "R6 cannot write into sock_common",
 			prog: withSk(ebpf.Mov64Imm(r2, 0), ebpf.StxW(r6, r2, 4))},
 		{name: "arithmetic", want: "pointer arithmetic on sock_common prohibited", prog: withSk(ebpf.Add64Imm(r6, 4))},
 		{name: "release", want: "must be referenced", prog: withSk(ebpf.Mov64Reg(r1, r6), ebpf.CallImm(helperSkRelease))},

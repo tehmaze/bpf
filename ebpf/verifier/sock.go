@@ -49,13 +49,14 @@ func (w *walker) checkSock(regno int, r *regState, insnOff, size int, write bool
 	if c, ok := r.Var.IsConst(); !ok || c != 0 {
 		return notImpl("access through %s at a variable offset", name)
 	}
-	a := sockRefuse
-	switch {
-	case write:
-		// Socket fields are read-only.
-	case r.Type == PtrToTCPSock:
+	if write {
+		return errf(KindContext, "R%d cannot write into %s", regno, name)
+	}
+	var a sockAccess
+	switch r.Type {
+	case PtrToTCPSock:
 		a = w.tcpSockAccess(off, size)
-	case r.Type == PtrToSockCommon:
+	case PtrToSockCommon:
 		a = w.sockCommonAccess(off, size)
 	default:
 		a = w.sockFieldAccess(off, size)
@@ -115,6 +116,8 @@ func (w *walker) sockFieldAccess(off, size int) sockAccess {
 // the common part of a socket, which lacks the fields of a full socket.
 func (w *walker) sockCommonAccess(off, size int) sockAccess {
 	switch {
+	case off == 0 && size == 4:
+		return sockAllow // bound_dev_if
 	case off < sockFamily:
 		return sockUnknown
 	case off < sockSrcIP4:

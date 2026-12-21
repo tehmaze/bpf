@@ -24,7 +24,7 @@ func TestSockAddrSocket(t *testing.T) {
 		want   string
 	}{
 		{name: "family read without a NULL check", insns: prog(ebpf.LdxW(r3, r2, 4))},
-		{name: "family write", insns: prog(ebpf.StW(r2, 4, 0)), want: "invalid sock access off=4 size=4"},
+		{name: "family write", insns: prog(ebpf.StW(r2, 4, 0)), want: "cannot write into sock"},
 		{name: "release", insns: prog(ebpf.Mov64Reg(r1, r2), ebpf.CallImm(86)), want: "must be referenced"},
 		{name: "Linux 4.19", insns: prog(), kernel: bpf.KernelVersion{Major: 4, Minor: 19},
 			want: "invalid bpf_context access off=64 size=8"},

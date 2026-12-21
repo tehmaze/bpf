@@ -3,6 +3,7 @@
 package loadcheck
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -11,6 +12,7 @@ import (
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
+	"github.com/tehmaze/bpf/ebpf/verifier"
 	"github.com/tehmaze/bpf/kernel"
 )
 
@@ -35,8 +37,7 @@ type socketPtrField struct {
 	packet bool
 }
 
-// socketPtrFields are the pointer fields that the layouts of the socket
-// program types leave out.
+// socketPtrFields are the pointer fields of the socket program types.
 var socketPtrFields = []socketPtrField{
 	{name: "sk_skb.sk", typ: progs.TypeSKSKB, off: 168},
 	{name: "sk_msg.sk", typ: progs.TypeSKMsg, off: 72},
@@ -57,7 +58,7 @@ type socketPtrProbe struct {
 	btf      []byte
 }
 
-// TestProbeSocketPointers records what the kernel's verifier does with the
+// TestOracleSocketPointers records what the kernel's verifier does with the
 // pointer fields of the socket program contexts: sk_skb.sk, sk_msg.sk,
 // sk_reuseport.sk and migrating_sk, sk_lookup.sk, sock_ops.sk and the packet
 // pointers skb_data and skb_data_end of sock_ops. For each field it loads one
@@ -65,12 +66,12 @@ type socketPtrProbe struct {
 //
 //	PROBE<TAB>field<TAB>question<TAB>accept|refuse<TAB>last line of the log
 //
-// The test never fails on an answer of the kernel; it only records. The
-// questions of a socket pointer are whether it is NULL checked, which
+// It fails when package verifier accepts a program that the kernel refuses,
+// and logs the programs that only the kernel accepts. The questions of a socket pointer are whether it is NULL checked, which
 // 4-byte reads and which store the verifier takes through it, whether it
 // can be moved, and which helpers take it. The questions of the packet
 // pointers are the usual bounds check followed by a byte read or store.
-func TestProbeSocketPointers(t *testing.T) {
+func TestOracleSocketPointers(t *testing.T) {
 	needDisposableMaps(t)
 	k, _ := RunningKernel()
 	n := 0
@@ -83,10 +84,30 @@ func TestProbeSocketPointers(t *testing.T) {
 		for _, p := range probes {
 			verdict, last := socketPtrLoad(t, f, p)
 			t.Logf("PROBE\t%s\t%s\t%s\t%s", f.name, p.question, verdict, last)
+			switch err := socketPtrVerify(f, p, k); {
+			case errors.Is(err, verifier.ErrNotImplemented):
+				t.Logf("%s, %s: not judged by the verifier: %v", f.name, p.question, err)
+			case err == nil && verdict == "refuse":
+				t.Errorf("%s, %s: the kernel refuses it (%s), the verifier accepts", f.name, p.question, last)
+			case err != nil && verdict == "accept":
+				t.Logf("%s, %s: the kernel accepts it, the verifier refuses: %v", f.name, p.question, err)
+			}
 			n++
 		}
 	}
 	t.Logf("kernel %v: %d programs", k, n)
+}
+
+// socketPtrVerify returns the verdict of package verifier on a probe
+// program on kernel k.
+func socketPtrVerify(f socketPtrField, p socketPtrProbe, k bpf.KernelVersion) error {
+	prog := &verifier.Program{Instructions: p.insns, Type: f.typ, AttachType: progs.AttachType(f.loadAttach), GPL: true}
+	for _, m := range p.maps {
+		prog.Maps = append(prog.Maps, verifier.MapSpec{Name: m.Name, Type: m.Type, KeySize: m.KeySize,
+			ValueSize: m.ValueSize, MaxEntries: m.MaxEntries, Flags: m.Flags})
+	}
+	_, err := verifier.Verify(prog, verifier.WithKernel(k))
+	return err
 }
 
 // socketPtrLoad loads one probe program and returns the verdict and the

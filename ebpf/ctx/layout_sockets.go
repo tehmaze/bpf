@@ -26,15 +26,16 @@ const (
 	skMsgRemotePort = 60
 	skMsgLocalPort  = 64
 	skMsgSize       = 68
-	skMsgStructSize = 72
+	skMsgSk         = 72
+	skMsgStructSize = 80
 )
 
 // skMsgLayout is the context of a BPF_PROG_TYPE_SK_MSG program: the message
 // that a socket sends. data and data_end bound the first bytes of the
 // message, which the program reads and writes like packet data; the rest is
 // the connection's addresses and the length of the message. Every field is
-// read-only and takes whole loads only. The sk field that newer releases
-// have after size is left out.
+// read-only and takes whole loads only. sk is the socket itself, never NULL,
+// from Linux 5.10 on.
 var skMsgLayout = &Layout{
 	Type: progs.TypeSKMsg, Struct: "sk_msg_md", Size: skMsgStructSize,
 	Fields: []Field{
@@ -48,6 +49,7 @@ var skMsgLayout = &Layout{
 		{Name: "remote_port", Off: skMsgRemotePort, Size: 4, Read: true},
 		{Name: "local_port", Off: skMsgLocalPort, Size: 4, Read: true},
 		{Name: "size", Off: skMsgSize, Size: 4, Read: true, Since: sockV54},
+		{Name: "sk", Off: skMsgSk, Size: 8, Kind: KindSocket, Read: true, Since: sockV510},
 	},
 }
 
@@ -61,7 +63,8 @@ const (
 	reuseportBindInany   = 28
 	reuseportHash        = 32
 	reuseportSk          = 40
-	reuseportStructSize  = 48
+	reuseportMigratingSk = 48
+	reuseportStructSize  = 56
 )
 
 // reuseportLayout is the context of a BPF_PROG_TYPE_SK_REUSEPORT program:
@@ -70,7 +73,8 @@ const (
 // was addressed to, never NULL. Every field is read-only and takes whole
 // loads, except that len, ip_protocol and bind_inany also take loads of one
 // and two bytes and eth_protocol of two. Bytes 36 to 39 are padding.
-// migrating_sk, which follows sk, is left out.
+// migrating_sk, there from 5.15 like sk, is the socket whose connections move
+// to another one of the group, or NULL.
 var reuseportLayout = &Layout{
 	Type: progs.TypeSKReuseport, Struct: "sk_reuseport_md", Size: reuseportStructSize,
 	Fields: []Field{
@@ -82,6 +86,7 @@ var reuseportLayout = &Layout{
 		{Name: "bind_inany", Off: reuseportBindInany, Size: 4, Read: true, Narrow: narrow12},
 		{Name: "hash", Off: reuseportHash, Size: 4, Read: true},
 		{Name: "sk", Off: reuseportSk, Size: 8, Kind: KindSocket, Read: true, Since: sockV515},
+		{Name: "migrating_sk", Off: reuseportMigratingSk, Size: 8, Kind: KindSocketOrNull, Read: true, Since: sockV515},
 	},
 }
 
@@ -137,6 +142,8 @@ const (
 	sockOpsBytesReceived = 168
 	sockOpsBytesAcked    = 176
 	sockOpsSk            = 184
+	sockOpsSKBData       = 192
+	sockOpsSKBDataEnd    = 200
 	sockOpsSKBLen        = 208
 	sockOpsSKBHwtstamp   = 216
 	sockOpsStructSize    = 224
@@ -149,10 +156,10 @@ const (
 // the kernel calls reply and a program sets to answer the callback, and
 // sk_txhash. The other 32-bit fields take whole loads only, bytes_received
 // and bytes_acked 8-byte loads, and sk, the socket, which is NULL until the
-// connection has one, only a load of all 8 bytes. skb_len (from Linux 5.10)
-// and skb_hwtstamp (from 6.6) describe the packet of a header option
-// callback. Its flags, skb_tcp_flags, and the packet pointers skb_data and
-// skb_data_end are left out.
+// connection has one, only a load of all 8 bytes. skb_data and skb_data_end
+// (from Linux 5.10) bound the packet of a header option callback, which the
+// program may read and not write; skb_len (from 5.10) and skb_hwtstamp (from
+// 6.6) describe it. Its flags, skb_tcp_flags, are left out.
 var sockOpsLayout = newSockOpsLayout()
 
 func newSockOpsLayout() *Layout {
@@ -189,6 +196,8 @@ func newSockOpsLayout() *Layout {
 		Field{Name: "bytes_received", Off: sockOpsBytesReceived, Size: 8, Read: true},
 		Field{Name: "bytes_acked", Off: sockOpsBytesAcked, Size: 8, Read: true},
 		Field{Name: "sk", Off: sockOpsSk, Size: 8, Kind: KindFullSocketOrNull, Read: true, Since: sockV54},
+		Field{Name: "skb_data", Off: sockOpsSKBData, Size: 8, Kind: KindPacket, Read: true, Since: sockV510},
+		Field{Name: "skb_data_end", Off: sockOpsSKBDataEnd, Size: 8, Kind: KindPacketEnd, Read: true, Since: sockV510},
 		Field{Name: "skb_len", Off: sockOpsSKBLen, Size: 4, Read: true, Since: sockV510},
 		Field{Name: "skb_hwtstamp", Off: sockOpsSKBHwtstamp, Size: 8, Read: true, Since: sockV66},
 	)

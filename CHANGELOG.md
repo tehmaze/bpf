@@ -84,6 +84,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   `bpf_sk_fullsock`, `bpf_tcp_sock` and `bpf_get_listener_sock`, and tracks
   the references that socket lookups and ring buffer reservations take,
   rejecting programs that leak or misuse them.
+- `ebpf/verifier`: judges programs that call `bpf_loop`, checking every
+  callback iteration as Linux 6.6 and later do.
 - `ebpf`: `WithVerifier` makes `New` run a tracking verifier such as
   `verifier.New()`; programs it cannot judge still load, and
   `VM.Unverified` says why.

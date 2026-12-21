@@ -14,7 +14,6 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/tehmaze/bpf"
-	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/btf"
 	"github.com/tehmaze/bpf/ebpf/object"
 	"github.com/tehmaze/bpf/internal/harness/loadcheck"
@@ -201,23 +200,13 @@ func (r *rig) loadKernel(path, entry string, target *btf.Spec, m *bpfpolicy.Mach
 	}
 	if len(refused) > 0 {
 		k.Close()
-		return nil, skipf("the kernel refused %s:\n  %s", filepath.Base(path), strings.Join(refused, "\n  "))
+		return nil, fmt.Errorf("the kernel refused %s:\n  %s", filepath.Base(path), strings.Join(refused, "\n  "))
 	}
 	if err := k.link(slots); err != nil {
 		k.Close()
 		return nil, err
 	}
 	return k, nil
-}
-
-// stubs are the stand-ins for the cel_expr_* functions that the sensor links
-// in at load time, which match nothing. The machine loads the same bodies.
-func stubs() map[string][]ebpf.Instruction {
-	out := map[string][]ebpf.Instruction{}
-	for i := range 8 {
-		out[fmt.Sprintf("cel_expr_%d", i)] = []ebpf.Instruction{ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit()}
-	}
-	return out
 }
 
 func (r *rig) openRing(k *kernelObject) (*ring, error) {

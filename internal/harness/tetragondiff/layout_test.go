@@ -164,3 +164,49 @@ func TestTemplates(t *testing.T) {
 		}
 	}
 }
+
+// TestFuncInfo checks the func_info records of every program of the v61
+// objects, after the stubs are linked in: one per subprogram, ascending, in
+// range, the first at 0, and a record at every call target.
+func TestFuncInfo(t *testing.T) {
+	tetragonobj.Require(t)
+	dir := tetragonobj.Dir(t)
+	target := kernelbtf.Spec(t, "6.12")
+	entry, ret := ObjectNames(bpf.KernelVersion{Major: 6, Minor: 12})
+	for _, name := range []string{entry, ret} {
+		coll, err := object.LoadFile(filepath.Join(dir, name), object.WithTargetBTF(target), object.WithFuncs(stubs()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var stubbed int
+		for _, p := range coll.Programs {
+			if p.Err != nil {
+				t.Errorf("%s: %s: %v", name, p.Name, p.Err)
+				continue
+			}
+			fi, err := FuncInfoOf(coll, p)
+			if err != nil {
+				t.Errorf("%s: %v", name, err)
+				continue
+			}
+			targets := callTargets(p)
+			if len(fi) != len(targets)+1 {
+				t.Errorf("%s: %s: %d records for %d call targets", name, p.Name, len(fi), len(targets))
+			}
+			have := map[uint32]bool{}
+			for i, f := range fi {
+				have[f.InsnOff] = true
+				if i > 0 && f.InsnOff <= fi[i-1].InsnOff {
+					t.Errorf("%s: %s: records are not ascending at %d", name, p.Name, i)
+				}
+			}
+			for _, tg := range targets {
+				if !have[tg] {
+					t.Errorf("%s: %s: no record at the call target %d", name, p.Name, tg)
+				}
+			}
+			stubbed += len(fi) - len(p.FuncInfo)
+		}
+		t.Logf("%s: %d stub records added", name, stubbed)
+	}
+}

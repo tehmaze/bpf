@@ -182,7 +182,11 @@ func loadKernelObject(coll *object.Collection, names []string, shared map[string
 		if err != nil {
 			return nil, fmt.Errorf("program %s: %w", name, err)
 		}
-		fd, log, errno := k.loadProgram(p, insns)
+		fi, err := FuncInfoOf(coll, p)
+		if err != nil {
+			return nil, err
+		}
+		fd, log, errno := k.loadProgram(p, insns, fi)
 		if errno != 0 {
 			k.refused[name] = fmt.Sprintf("%v:\n%s", errno, tailLines(log, 30))
 			continue
@@ -390,7 +394,7 @@ func (k *kernelObject) extern(i int32) (object.Extern, error) {
 
 // loadProgram loads a program. It tries without a log and loads it again with
 // the log of the verifier when the kernel refuses it.
-func (k *kernelObject) loadProgram(p *object.Program, insns []ebpf.Instruction) (fd int, log []byte, errno syscall.Errno) {
+func (k *kernelObject) loadProgram(p *object.Program, insns []ebpf.Instruction, fi []btf.FuncInfo) (fd int, log []byte, errno syscall.Errno) {
 	code, err := ebpf.Encode(insns, binary.NativeEndian)
 	if err != nil {
 		return -1, []byte(err.Error()), syscall.EINVAL
@@ -415,13 +419,13 @@ func (k *kernelObject) loadProgram(p *object.Program, insns []ebpf.Instruction) 
 	var funcInfo []byte
 	if k.btfFD >= 0 {
 		attr.ProgBTFFD = uint32(k.btfFD)
-		if len(p.FuncInfo) > 0 {
-			funcInfo = make([]byte, 8*len(p.FuncInfo))
-			for i, f := range p.FuncInfo {
+		if len(fi) > 0 {
+			funcInfo = make([]byte, 8*len(fi))
+			for i, f := range fi {
 				binary.NativeEndian.PutUint32(funcInfo[8*i:], f.InsnOff)
 				binary.NativeEndian.PutUint32(funcInfo[8*i+4:], f.TypeID)
 			}
-			attr.FuncInfoRecSize, attr.FuncInfoCnt = 8, uint32(len(p.FuncInfo))
+			attr.FuncInfoRecSize, attr.FuncInfoCnt = 8, uint32(len(fi))
 			attr.FuncInfo = uint64(uintptr(unsafe.Pointer(&funcInfo[0])))
 		}
 	}

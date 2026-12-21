@@ -205,6 +205,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `ebpf`: `bpf_probe_read_str` and `bpf_probe_read_user_str` on user memory
+  zero the rest of the word after the NUL, and return 0 for an empty string
+  before Linux 6.18, as the kernel does.
 - `ebpf`: `WithKernel` and `WithFeatures` no longer reject helpers, kfuncs or
   instructions in code that a branch on a constant makes unreachable, as the
   kernel does for CO-RE guarded calls.

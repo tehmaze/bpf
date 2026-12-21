@@ -334,6 +334,14 @@ func (m *Machine) setupTask(w *world, task *ctx.Object, p Process) error {
 	}
 	inums := namespaces(p, false)
 	for _, nm := range nsMembers {
+		if !ns.Has(nm.member) {
+			// Time namespaces are from Linux 5.6. Before it a process can only
+			// be in what stands for the initial one.
+			if inums[nm.name] != HostNamespaces[nm.name] {
+				return fmt.Errorf("the kernel has no %s namespace", nm.name)
+			}
+			continue
+		}
 		o, err := w.k.Alloc(nm.typ)
 		if err != nil {
 			return err

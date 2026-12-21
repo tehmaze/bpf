@@ -53,6 +53,11 @@ steps:
 		{"no args", "name: x\nsteps: [{name: a}]\n", "no args"},
 		{"bad duration", "name: x\nsettle: soon\nsteps: [{name: a, args: [noop]}]\n", "duration"},
 		{"negative duration", "name: x\nsettle: -1s\nsteps: [{name: a, args: [noop]}]\n", "negative"},
+		{"parent without a name", "name: x\nparents: [{}]\nsteps: [{name: a, args: [noop]}]\n", "parent 1 has no name"},
+		{"duplicate parent", "name: x\nparents: [{name: p}, {name: p}]\nsteps: [{name: a, args: [noop]}]\n", "duplicate parent"},
+		{"foreign parent binary", "name: x\nparents: [{name: p, bin: /bin/sh}]\nsteps: [{name: a, args: [noop]}]\n", "not one of"},
+		{"unknown parent", "name: x\nsteps: [{name: a, parent: p, args: [noop]}]\n", "no parent"},
+		{"early without a parent", "name: x\nsteps: [{name: a, early: true, args: [noop]}]\n", "early needs a parent"},
 		{"two documents", "name: x\nsteps: [{name: a, args: [noop]}]\n---\nname: y\n", "more than one"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

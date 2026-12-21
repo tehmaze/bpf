@@ -19,6 +19,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/tehmaze/bpf/internal/harness/tetragonvm/steps"
 	"github.com/tehmaze/bpf/internal/tetragon/scenario"
 )
 
@@ -82,6 +83,21 @@ func Main(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	op, rest := args[0], args[1:]
+	switch op {
+	case "serve":
+		if err := steps.Serve(os.Stdin, stdout); err != nil {
+			_, _ = fmt.Fprintf(stderr, "tvw serve: %v\n", err)
+			return 1
+		}
+		return 0
+	case "gate":
+		if len(rest) == 0 {
+			_, _ = fmt.Fprintln(stderr, "tvw gate: need a subcommand")
+			return 2
+		}
+		_, _ = io.Copy(io.Discard, os.Stdin)
+		op, rest = rest[0], rest[1:]
+	}
 	r := &recorder{}
 	if err := run(r, op, rest); err != nil {
 		_, _ = fmt.Fprintf(stderr, "tvw %s: %v\n", op, err)

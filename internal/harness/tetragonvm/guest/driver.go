@@ -14,13 +14,9 @@ import (
 	"syscall"
 	"time"
 
-	"golang.org/x/sys/unix"
-
+	"github.com/tehmaze/bpf/internal/harness/tetragonvm/steps"
 	"github.com/tehmaze/bpf/internal/tetragon/scenario"
 )
-
-// maxCapture bounds the stdout and stderr kept per step.
-const maxCapture = 16 << 10
 
 // Driver runs one scenario against one agent. The zero value is not usable;
 // fill in the fields.
@@ -48,6 +44,9 @@ type Driver struct {
 
 	// Now returns the time; nil means time.Now.
 	Now func() time.Time
+
+	// hosts are the running parents of the scenario, by name.
+	hosts map[string]*steps.Host
 }
 
 func (d *Driver) now() time.Time {
@@ -93,6 +92,10 @@ func (d *Driver) run(ctx context.Context, out *scenario.Outcomes) error {
 		d.saveHelp()
 	}
 	d.saveLSM()
+	defer d.stopParents()
+	if err := d.startParents(); err != nil {
+		return err
+	}
 	agent, err := d.startAgent(&out.Tetragon)
 	if err != nil {
 		return err
@@ -114,7 +117,10 @@ func (d *Driver) run(ctx context.Context, out *scenario.Outcomes) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		so := d.runStep(ctx, st)
+		so, err := d.runStep(ctx, st)
+		if err != nil {
+			return err
+		}
 		d.logf("step %s: pid %d exit %d signal %q result %s", st.Name, so.PID, so.ExitCode, so.Signal, resultText(so.Result))
 		out.Steps = append(out.Steps, so)
 		sleep(ctx, st.After.Std())
@@ -272,84 +278,50 @@ func (d *Driver) stopAgent(p *agentProc, o *scenario.AgentOutcome) {
 		}
 	}
 	o.Stopped = d.now()
-	o.ExitCode, o.Signal = exitStatus(p.cmd.ProcessState)
+	o.ExitCode, o.Signal = steps.ExitStatus(p.cmd.ProcessState)
 	d.logf("agent stopped: exit %d signal %q", o.ExitCode, o.Signal)
 }
 
-// exitStatus returns the exit code, or -1 and the signal name.
-func exitStatus(ps *os.ProcessState) (code int, signal string) {
-	if ps == nil {
-		return -1, ""
+// runStep runs a step as a child of its parent, or of the driver.
+func (d *Driver) runStep(ctx context.Context, st scenario.Step) (scenario.StepOutcome, error) {
+	if h := d.hosts[st.Parent]; h != nil {
+		return h.Run(st)
 	}
-	if ws, ok := ps.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
-		return -1, unix.SignalName(ws.Signal())
-	}
-	return ps.ExitCode(), ""
+	return steps.Start(st, d.now).Wait(ctx), nil
 }
 
-func (d *Driver) runStep(ctx context.Context, st scenario.Step) scenario.StepOutcome {
-	so := scenario.StepOutcome{Name: st.Name, Argv: append([]string{st.Bin}, st.Args...)}
-	cmd := exec.Command(st.Bin, st.Args...)
-	var stdout, stderr limitBuffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	// A grandchild that outlives a killed step must not hold the step open
-	// through the output pipes.
-	cmd.WaitDelay = 2 * time.Second
-	cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=/tmp", "TMPDIR=/tmp"}
-	cmd.Dir = "/"
-	if st.UID != nil || st.GID != nil {
-		var uid, gid uint32
-		if st.UID != nil {
-			uid = *st.UID
+// startParents starts the parents of the scenario and the early steps.
+func (d *Driver) startParents() error {
+	d.hosts = map[string]*steps.Host{}
+	for _, p := range d.Scenario.Parents {
+		h, err := steps.StartHost(p)
+		if err != nil {
+			return err
 		}
-		if st.GID != nil {
-			gid = *st.GID
+		d.hosts[p.Name] = h
+		d.logf("started parent %s: pid %d %s", p.Name, h.PID(), p.Bin)
+	}
+	for _, st := range d.Scenario.Steps {
+		if !st.Early {
+			continue
 		}
-		cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: uid, Gid: gid}}
+		o, err := d.hosts[st.Parent].Start(st)
+		if err != nil {
+			return err
+		}
+		if o.StartError != "" {
+			return fmt.Errorf("early step %s: %s", st.Name, o.StartError)
+		}
+		d.logf("started step %s early: pid %d", st.Name, o.PID)
 	}
-	so.Start = d.now()
-	if err := cmd.Start(); err != nil {
-		so.End = d.now()
-		so.ExitCode = -1
-		so.StartError = err.Error()
-		return so
-	}
-	so.PID = cmd.Process.Pid
-	waitDone := make(chan struct{})
-	go func() {
-		_ = cmd.Wait()
-		close(waitDone)
-	}()
-	timeout := time.NewTimer(st.Timeout.Std())
-	defer timeout.Stop()
-	select {
-	case <-waitDone:
-	case <-timeout.C:
-		so.TimedOut = true
-		_ = cmd.Process.Kill()
-		<-waitDone
-	case <-ctx.Done():
-		_ = cmd.Process.Kill()
-		<-waitDone
-	}
-	so.End = d.now()
-	so.ExitCode, so.Signal = exitStatus(cmd.ProcessState)
-	so.Stdout, so.Stderr = stdout.String(), stderr.String()
-	so.Result = scenario.ParseHelperResult(so.Stdout)
-	return so
+	return nil
 }
 
-// limitBuffer keeps the first maxCapture bytes written to it.
-type limitBuffer struct{ b bytes.Buffer }
-
-func (l *limitBuffer) Write(p []byte) (int, error) {
-	if room := maxCapture - l.b.Len(); room > 0 {
-		l.b.Write(p[:min(room, len(p))])
+func (d *Driver) stopParents() {
+	for _, h := range d.hosts {
+		h.Stop()
 	}
-	return len(p), nil
 }
-
-func (l *limitBuffer) String() string { return l.b.String() }
 
 func writeJSON(path string, v *scenario.Outcomes) error {
 	b, err := marshalOutcomes(v)

@@ -119,12 +119,14 @@ func checkOracleCase(t *testing.T, dir string) {
 		t.Fatalf("%d outcomes for %d steps", len(out.Steps), len(sc.Steps))
 	}
 	byPID := map[uint32]scenario.StepOutcome{}
+	early := map[string]bool{}
 	for i, st := range sc.Steps {
 		o := out.Steps[i]
 		if o.Name != st.Name || o.PID == 0 || o.StartError != "" || o.TimedOut {
 			t.Errorf("step %q: outcome %+v", st.Name, o)
 		}
 		byPID[uint32(o.PID)] = o
+		early[st.Name] = st.Early
 	}
 
 	// The export has been reduced to the step processes and their children.
@@ -149,7 +151,8 @@ func checkOracleCase(t *testing.T, dir string) {
 		}
 	}
 	for pid, o := range byPID {
-		if !execd[pid] {
+		// The exec of an early step was before the agent.
+		if !execd[pid] && !early[o.Name] {
 			t.Errorf("step %q (pid %d) has no process_exec event", o.Name, pid)
 		}
 	}

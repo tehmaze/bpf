@@ -6,11 +6,13 @@
 // prepares the few things Tetragon expects from a host (state directories,
 // the loopback interface), and then:
 //
-//  1. starts the tetragon agent with the policy under test, its log in
+//  1. starts the parents of the scenario and its early steps, which are there
+//     before the agent;
+//  2. starts the tetragon agent with the policy under test, its log in
 //     agent.log and its JSON events in export.json;
-//  2. waits for the agent log to show the readiness marker;
-//  3. runs the scenario steps one at a time, recording how each process ended;
-//  4. stops the agent with SIGTERM, so that it flushes the export file.
+//  3. waits for the agent log to show the readiness marker;
+//  4. runs the scenario steps one at a time, recording how each process ended;
+//  5. stops the agent with SIGTERM, so that it flushes the export file.
 //
 // The files the host collects afterwards are in [Config.OutDir]: export.json,
 // agent.log, outcomes.json and, when asked for, the agent's --help text.

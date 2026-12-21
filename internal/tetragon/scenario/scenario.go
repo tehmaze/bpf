@@ -72,8 +72,22 @@ type Scenario struct {
 	// events reach the export file.
 	Drain Duration `yaml:"drain,omitempty" json:"drain"`
 
+	// Parents are helper processes that start before the agent and stay until
+	// the last step has run. A step can be a child of one.
+	Parents []Parent `yaml:"parents,omitempty" json:"parents,omitempty"`
+
 	// Steps run one after the other.
 	Steps []Step `yaml:"steps" json:"steps"`
+}
+
+// Parent is a helper process that runs before the agent starts and starts steps
+// as its children.
+type Parent struct {
+	// Name labels the parent; it must be unique within the scenario.
+	Name string `yaml:"name" json:"name"`
+
+	// Bin is the guest path of the helper copy to run; one of HelperPaths.
+	Bin string `yaml:"bin,omitempty" json:"bin"`
 }
 
 // Step runs one helper process.
@@ -86,6 +100,14 @@ type Step struct {
 
 	// Args are the helper's arguments: a subcommand and its operands.
 	Args []string `yaml:"args" json:"args"`
+
+	// Parent is the name of the parent whose child the process is. Empty is the
+	// guest's init.
+	Parent string `yaml:"parent,omitempty" json:"parent,omitempty"`
+
+	// Early starts the process before the agent. It then waits for its turn
+	// among the steps. It needs a Parent.
+	Early bool `yaml:"early,omitempty" json:"early,omitempty"`
 
 	// UID and GID, when set, are the credentials the process starts with.
 	UID *uint32 `yaml:"uid,omitempty" json:"uid,omitempty"`
@@ -129,6 +151,11 @@ func (s *Scenario) applyDefaults() {
 	if s.Drain == 0 {
 		s.Drain = Duration(DefaultDrain)
 	}
+	for i := range s.Parents {
+		if s.Parents[i].Bin == "" {
+			s.Parents[i].Bin = HelperPaths[0]
+		}
+	}
 	for i := range s.Steps {
 		st := &s.Steps[i]
 		if st.Bin == "" {
@@ -151,6 +178,18 @@ func (s *Scenario) Validate() error {
 	if len(s.Steps) == 0 {
 		return errors.New("scenario: no steps")
 	}
+	parents := map[string]bool{}
+	for i, p := range s.Parents {
+		switch {
+		case p.Name == "":
+			return fmt.Errorf("scenario: parent %d has no name", i+1)
+		case parents[p.Name]:
+			return fmt.Errorf("scenario: duplicate parent name %q", p.Name)
+		case !slices.Contains(HelperPaths, p.Bin):
+			return fmt.Errorf("scenario: parent %q: bin %q is not one of %v", p.Name, p.Bin, HelperPaths)
+		}
+		parents[p.Name] = true
+	}
 	seen := map[string]bool{}
 	for i, st := range s.Steps {
 		switch {
@@ -160,6 +199,10 @@ func (s *Scenario) Validate() error {
 			return fmt.Errorf("scenario: duplicate step name %q", st.Name)
 		case !slices.Contains(HelperPaths, st.Bin):
 			return fmt.Errorf("scenario: step %q: bin %q is not one of %v", st.Name, st.Bin, HelperPaths)
+		case st.Parent != "" && !parents[st.Parent]:
+			return fmt.Errorf("scenario: step %q: no parent %q", st.Name, st.Parent)
+		case st.Early && st.Parent == "":
+			return fmt.Errorf("scenario: step %q: early needs a parent", st.Name)
 		case len(st.Args) == 0:
 			return fmt.Errorf("scenario: step %q: no args (the first is the helper subcommand)", st.Name)
 		}

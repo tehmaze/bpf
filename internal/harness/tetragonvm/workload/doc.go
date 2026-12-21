@@ -31,6 +31,8 @@
 //	                                     the same for the effective set only
 //	seq <subcommand> [args...] [-- <subcommand> [args...]]...
 //	                                     runs the subcommands in turn on the same thread
+//	gate <subcommand> [args...]          waits for the end of standard input, then runs the subcommand
+//	serve                                starts scenario steps as its children, see package steps
 //
 // Flags are names joined by "|" (rdonly, wronly, rdwr, creat, excl, trunc,
 // append, nonblock, directory, nofollow, cloexec) or a number. Mount flags

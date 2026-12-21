@@ -53,7 +53,7 @@ func TestAgreement(t *testing.T) {
 		dir = ""
 	}
 	if dir != "" {
-		st, err := selftestPrograms(dir)
+		st, err := selftestPrograms(dir, ks.Versions...)
 		if err != nil {
 			t.Fatal(err)
 		}

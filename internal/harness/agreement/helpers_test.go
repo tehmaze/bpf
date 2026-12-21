@@ -9,6 +9,7 @@ import (
 	stdmaps "maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"sort"
@@ -293,6 +294,18 @@ type program struct {
 
 	// Values describes the values of Prog.Maps beyond what a MapSpec says.
 	Values []valueFields
+
+	// ByRelease has the program relocated against the BTF of a release
+	// whose code differs from Prog's, by series.
+	ByRelease map[bpf.KernelVersion]*verifier.Program
+}
+
+// forKernel returns the program to judge on release v.
+func (p program) forKernel(v bpf.KernelVersion) *verifier.Program {
+	if r, ok := p.ByRelease[bpf.KernelVersion{Major: v.Major, Minor: v.Minor}]; ok {
+		return r
+	}
+	return p.Prog
 }
 
 // valueFields are the special fields of a map's values, from its BTF.
@@ -420,8 +433,10 @@ func progType(name selftests.ProgType) (progs.Type, bool) {
 // selftestPrograms loads the corpus in dir and converts every case whose
 // program type is known. What testelf cannot load goes through ebpf/object,
 // with CO-RE relocated against the cached 7.3 BTF (the corpus's release)
-// when there is one.
-func selftestPrograms(dir string) ([]program, error) {
+// when there is one. A case whose relocated code differs on another release
+// of vers also gets the code relocated against that release's BTF, which is
+// what the kernel's own run of the case did.
+func selftestPrograms(dir string, vers ...bpf.KernelVersion) ([]program, error) {
 	opt := selftests.WithObject()
 	if spec, err := kernelbtf.Cached("7.3"); err == nil {
 		opt = selftests.WithTargetBTF(spec)
@@ -430,30 +445,69 @@ func selftestPrograms(dir string) ([]program, error) {
 	if err != nil {
 		return nil, err
 	}
-	var out []program
 	specs := map[string]*btf.Spec{}
+	var out []program
+	byCase := map[string]int{}
 	for _, c := range corpus.Cases {
-		typ, ok := progType(c.Type)
-		if !ok {
+		if p, ok := caseProgram(dir, specs, c); ok {
+			byCase[p.Case] = len(out)
+			out = append(out, p)
+		}
+	}
+	seen := map[bpf.KernelVersion]bool{{Major: 7, Minor: 3}: true}
+	for _, v := range vers {
+		key := bpf.KernelVersion{Major: v.Major, Minor: v.Minor}
+		if seen[key] {
 			continue
 		}
-		spec, seen := specs[c.File]
-		if !seen {
-			// An object without BTF leaves every subprogram static.
-			spec, _ = btf.LoadFile(filepath.Join(dir, c.File))
-			specs[c.File] = spec
+		seen[key] = true
+		target := kernelSpec(key)
+		if target == nil {
+			continue
 		}
-		insns, maps, values := compactMaps(c.Insns, c.Maps, c.Used, spec)
-		prog := &verifier.Program{
-			Instructions: insns, Type: typ, AttachType: attachTypes[c.Attach], AttachTo: attachTarget(c.Section),
-			Maps: maps, GPL: true, Flags: caseFlags(c), Externs: c.Externs,
+		rel, err := selftests.Load(dir, selftests.WithTargetBTF(target))
+		if err != nil {
+			continue
 		}
-		if fi := funcInfo(spec, c); fi != nil {
-			prog.BTF, prog.FuncInfo = spec, fi
+		for _, c := range rel.Cases {
+			i, ok := byCase[c.Name()]
+			if !ok {
+				continue
+			}
+			p, ok := caseProgram(dir, specs, c)
+			if !ok || reflect.DeepEqual(p.Prog.Instructions, out[i].Prog.Instructions) {
+				continue
+			}
+			if out[i].ByRelease == nil {
+				out[i].ByRelease = map[bpf.KernelVersion]*verifier.Program{}
+			}
+			out[i].ByRelease[key] = p.Prog
 		}
-		out = append(out, program{Suite: suiteSelftests, Case: c.Name(), Prog: prog, Values: values})
 	}
 	return out, nil
+}
+
+// caseProgram converts a case. specs caches the BTF of the objects.
+func caseProgram(dir string, specs map[string]*btf.Spec, c *selftests.Case) (program, bool) {
+	typ, ok := progType(c.Type)
+	if !ok {
+		return program{}, false
+	}
+	spec, seen := specs[c.File]
+	if !seen {
+		// An object without BTF leaves every subprogram static.
+		spec, _ = btf.LoadFile(filepath.Join(dir, c.File))
+		specs[c.File] = spec
+	}
+	insns, maps, values := compactMaps(c.Insns, c.Maps, c.Used, spec)
+	prog := &verifier.Program{
+		Instructions: insns, Type: typ, AttachType: attachTypes[c.Attach], AttachTo: attachTarget(c.Section),
+		Maps: maps, GPL: true, Flags: caseFlags(c), Externs: c.Externs,
+	}
+	if fi := funcInfo(spec, c); fi != nil {
+		prog.BTF, prog.FuncInfo = spec, fi
+	}
+	return program{Suite: suiteSelftests, Case: c.Name(), Prog: prog, Values: values}, true
 }
 
 // attachTarget returns the part of an ELF section after its prefix, which
@@ -567,8 +621,9 @@ func compactMaps(code []ebpf.Instruction, defs []testelf.MapDef, used []int, spe
 	var values []valueFields
 	for n, i := range orig {
 		renum[i] = n
-		specs = append(specs, mapSpec(defs[i], spec))
-		values = append(values, mapValue(defs[i], spec))
+		v := mapValue(defs[i], spec)
+		specs = append(specs, mapSpecKptrs(mapSpec(defs[i], spec), v))
+		values = append(values, v)
 	}
 	insns := slices.Clone(code)
 	for i, ins := range insns {
@@ -601,6 +656,19 @@ func mapSpec(d testelf.MapDef, spec *btf.Spec) verifier.MapSpec {
 	s.JumpTable = d.JumpTable
 	if d.Inner != nil {
 		in := mapSpec(*d.Inner, spec)
+		s.Inner = &in
+	}
+	return s
+}
+
+// mapSpecKptrs gives s the offsets of the kptr fields of the values f
+// describes, and of its inner maps' values.
+func mapSpecKptrs(s verifier.MapSpec, f valueFields) verifier.MapSpec {
+	for _, k := range f.Kptrs {
+		s.Kptrs = append(s.Kptrs, k.Offset)
+	}
+	if s.Inner != nil && f.Inner != nil {
+		in := mapSpecKptrs(*s.Inner, *f.Inner)
 		s.Inner = &in
 	}
 	return s
@@ -787,7 +855,7 @@ func runAll(ks kernels, rows map[[2]string][]verdict, list []program) []cell {
 					if !k.conclusive() {
 						continue
 					}
-					cat, msg := classify(k, guarded(p.Prog, ks.Versions[i]))
+					cat, msg := classify(k, guarded(p.forKernel(ks.Versions[i]), ks.Versions[i]))
 					mine = append(mine, cell{p.Suite, p.Case, ks.Releases[i], cat, msg})
 				}
 				mu.Lock()

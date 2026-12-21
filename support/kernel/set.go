@@ -20,6 +20,7 @@ type category uint8
 
 const (
 	catISA category = iota
+	catFeature
 	catProg
 	catMap
 	catMapFlag
@@ -243,6 +244,9 @@ func (s *Set) state(k key) State {
 // ISA returns whether the kernel has an instruction set feature.
 func (s *Set) ISA(f ISA) State { return s.state(key{cat: catISA, id: int64(f)}) }
 
+// Feature returns whether the kernel has a capability.
+func (s *Set) Feature(f Feature) State { return s.state(key{cat: catFeature, id: int64(f)}) }
+
 // ProgramType returns whether the kernel has a program type.
 func (s *Set) ProgramType(t progs.Type) State {
 	return s.state(key{cat: catProg, id: int64(t)})
@@ -400,6 +404,15 @@ func (s *Set) ISASince(f ISA) (bpf.KernelVersion, bool) {
 	return row.Since, ok
 }
 
+// FeatureSince returns the mainline release that introduced a capability. It
+// reports false for a set that is not a mainline one (the nil set is).
+func (s *Set) FeatureSince(f Feature) (bpf.KernelVersion, bool) {
+	if f >= numFeatures || (s != nil && !s.mainline) {
+		return bpf.KernelVersion{}, false
+	}
+	return featureInfo[f].since, true
+}
+
 // largeProgramsSince is the release that lifted the 4096 instruction limit
 // for privileged loads, from the limits table.
 var largeProgramsSince = func() bpf.KernelVersion {
@@ -499,6 +512,8 @@ func (k key) String() string {
 	switch k.cat {
 	case catISA:
 		return "isa:" + ISA(k.id).String()
+	case catFeature:
+		return "feature:" + Feature(k.id).String()
 	case catProg:
 		return "prog:" + progName(k.id)
 	case catMap:

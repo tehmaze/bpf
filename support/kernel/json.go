@@ -33,6 +33,7 @@ const FormatVersion = 1
 //	  "config": {},
 //	  "sysctl": {},
 //	  "isa": {"present": ["jmp32", ...], "absent": ["gotol", ...]},
+//	  "features": {"present": [...], "absent": ["uprobe_regs_write"]},
 //	  "progTypes": {"present": "0-31", "absent": "32"},
 //	  "attachTypes": {"present": "0-47", "absent": "48-61", "progs": {}},
 //	  "mapTypes": {"present": "0-31", "absent": "32-35"},
@@ -128,6 +129,7 @@ type jsonSet struct {
 	Config      map[string]string       `json:"config"`
 	Sysctl      map[string]string       `json:"sysctl"`
 	ISA         jsonNames               `json:"isa"`
+	Feature     jsonNames               `json:"features"`
 	ProgTypes   jsonIDs                 `json:"progTypes"`
 	AttachTypes jsonAttach              `json:"attachTypes"`
 	MapTypes    jsonIDs                 `json:"mapTypes"`
@@ -381,7 +383,8 @@ func (s *Set) jsonDoc() []entry {
 	flag := func(table []since.Enum) func(int64) string {
 		return func(id int64) string { return flagName(table, id) }
 	}
-	return []entry{
+	feats := s.namesOf(catFeature, func(id int64) string { return Feature(id).String() })
+	es := []entry{
 		compact("format", FormatVersion),
 		compact("name", s.name),
 		compact("aliases", aliases),
@@ -395,6 +398,7 @@ func (s *Set) jsonDoc() []entry {
 		strMap("config", s.config),
 		strMap("sysctl", s.sysctl),
 		compact("isa", s.namesOf(catISA, func(id int64) string { return ISA(id).String() })),
+		compact("features", feats),
 		compact("progTypes", s.rangesOf(catProg, 0)),
 		expanded("attachTypes", attach),
 		compact("mapTypes", s.rangesOf(catMap, 0)),
@@ -414,6 +418,12 @@ func (s *Set) jsonDoc() []entry {
 		expanded("syscalls", syscalls),
 		expanded("unknown", noteEntries),
 	}
+	// Features is omitted when empty, so a profile recorded before the
+	// feature category still round-trips.
+	if len(feats.Present) == 0 && len(feats.Absent) == 0 {
+		es = slices.DeleteFunc(es, func(e entry) bool { return e.k == "features" })
+	}
+	return es
 }
 
 // limitsObject renders limit entries as an ordered object.
@@ -589,6 +599,7 @@ func (d *jsonSet) build() (*Set, error) {
 		parse func(string) (int64, error)
 	}{
 		{"isa", d.ISA, catISA, parseISA},
+		{"features", d.Feature, catFeature, parseFeature},
 		{"mapFlags", d.MapFlags, catMapFlag, func(s string) (int64, error) { return parseFlag(since.MapFlags, s) }},
 		{"seccomp.actions", d.Seccomp.Actions, catSeccompAction, func(s string) (int64, error) { return parseFlag(since.SeccompActions, s) }},
 		{"seccomp.flags", d.Seccomp.Flags, catSeccompFlag, func(s string) (int64, error) { return parseFlag(since.SeccompFlags, s) }},
@@ -676,6 +687,15 @@ func parseISA(name string) (int64, error) {
 		}
 	}
 	return 0, fmt.Errorf("unknown instruction set feature %q", name)
+}
+
+func parseFeature(name string) (int64, error) {
+	for f := Feature(0); f < numFeatures; f++ {
+		if featureInfo[f].name == name {
+			return int64(f), nil
+		}
+	}
+	return 0, fmt.Errorf("unknown feature %q", name)
 }
 
 func parseNotify(name string) (int64, error) {

@@ -74,6 +74,11 @@ func buildMainline(v bpf.KernelVersion) *Set {
 			b.SetISA(f, has(first))
 		}
 	}
+	for f := Feature(0); f < numFeatures; f++ {
+		if first, ok := (*Set)(nil).FeatureSince(f); ok {
+			b.SetFeature(f, has(first))
+		}
+	}
 	for _, e := range since.ProgTypes {
 		b.set(key{cat: catProg, id: e.ID}, has(e.Since))
 	}

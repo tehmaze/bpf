@@ -448,3 +448,47 @@ func TestSyscallsStopEarly(t *testing.T) {
 		t.Errorf("limit 99 = %v", st)
 	}
 }
+
+func TestFeatureMainline(t *testing.T) {
+	f := kernel.FeatureUprobeRegsWrite
+	if got := kernel.Mainline(bpf.KernelVersion{Major: 6, Minor: 17}).Feature(f); got != kernel.Absent {
+		t.Errorf("6.17: %v, want absent", got)
+	}
+	m := kernel.Mainline(bpf.KernelVersion{Major: 6, Minor: 18})
+	if got := m.Feature(f); got != kernel.Present {
+		t.Errorf("6.18: %v, want present", got)
+	}
+	if v, ok := m.FeatureSince(f); !ok || v != (bpf.KernelVersion{Major: 6, Minor: 18}) {
+		t.Errorf("FeatureSince = %v, %v", v, ok)
+	}
+	if got := f.String(); got != "uprobe_regs_write" {
+		t.Errorf("name = %q", got)
+	}
+
+	b := kernel.NewBuilder("measured")
+	b.SetKernel(bpf.KernelVersion{Major: 6, Minor: 18})
+	s := b.Set()
+	if got := s.Feature(f); got != kernel.Unknown {
+		t.Errorf("measured: %v, want unknown", got)
+	}
+	if _, ok := s.FeatureSince(f); ok {
+		t.Error("FeatureSince on a measured set reports true")
+	}
+	if got := (*kernel.Set)(nil).Feature(f); got != kernel.Present {
+		t.Errorf("nil set: %v, want present", got)
+	}
+}
+
+func TestFeatureDiff(t *testing.T) {
+	a := kernel.Mainline(bpf.KernelVersion{Major: 6, Minor: 17})
+	b := kernel.Mainline(bpf.KernelVersion{Major: 6, Minor: 18})
+	for _, d := range a.Diff(b) {
+		if d.Key == "feature:uprobe_regs_write" {
+			if d.A != kernel.Absent || d.B != kernel.Present {
+				t.Errorf("difference = %+v", d)
+			}
+			return
+		}
+	}
+	t.Error("no feature:uprobe_regs_write difference between 6.17 and 6.18")
+}

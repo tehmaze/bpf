@@ -3,6 +3,7 @@ package kernel
 import (
 	"fmt"
 
+	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/internal/since"
 )
 
@@ -150,6 +151,39 @@ func (f ISA) String() string {
 		return isaName[f].name
 	}
 	return fmt.Sprintf("ISA(%d)", uint8(f))
+}
+
+// Feature is a kernel capability that no table of the kernel sources dates:
+// a behaviour of the kernel rather than an instruction, a helper or a type.
+// The release that introduced it is carried by hand, see [Set.FeatureSince].
+type Feature uint8
+
+// The kernel capabilities.
+const (
+	// FeatureUprobeRegsWrite is the ability of a uprobe BPF program to write
+	// the user registers (struct pt_regs), which is what an Override on a
+	// uprobe needs.
+	FeatureUprobeRegsWrite Feature = iota
+
+	numFeatures
+)
+
+// featureInfo gives the name of each capability and the mainline release
+// that introduced it.
+var featureInfo = [numFeatures]struct {
+	name  string
+	since bpf.KernelVersion
+}{
+	// Linux 6.18, commit 7384893d970e.
+	FeatureUprobeRegsWrite: {"uprobe_regs_write", bpf.KernelVersion{Major: 6, Minor: 18}},
+}
+
+// String returns the name of the capability: "uprobe_regs_write".
+func (f Feature) String() string {
+	if f < numFeatures {
+		return featureInfo[f].name
+	}
+	return fmt.Sprintf("Feature(%d)", uint8(f))
 }
 
 // BTFKind is a BTF type kind that the kernel accepts in BPF_BTF_LOAD, using

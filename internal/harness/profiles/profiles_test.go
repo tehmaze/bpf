@@ -66,6 +66,10 @@ func compared(key string) bool {
 	switch {
 	case strings.HasPrefix(key, "seccompNotify:"):
 		return false
+	case strings.HasPrefix(key, "feature:"):
+		// A recorded profile does not probe the kernel capability features,
+		// so it leaves them Unknown; they are not compared with mainline.
+		return false
 	case strings.HasPrefix(key, "syscall:"):
 		return strings.HasPrefix(key, "syscall:x86_64:")
 	case strings.HasPrefix(key, "helper:"), strings.HasPrefix(key, "attach:"):

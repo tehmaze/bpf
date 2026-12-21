@@ -15,7 +15,8 @@
 // tables of the kernel sources at the tags from v4.19 to v7.3. Releases older
 // than 4.19 answer as 4.19. The tables date what exists, so the helpers per
 // program type, the seccomp notification features and everything the tables
-// do not name are [Unknown] in such a set. A [Builder] makes a set from
+// do not name are [Unknown] in such a set. The capabilities of [Set.Feature]
+// are dated by hand rather than by the tables. A [Builder] makes a set from
 // measurements: a probe of a running kernel, or the profile of a distribution
 // kernel.
 //

@@ -113,8 +113,9 @@ func (l *linter) policy() {
 		signal = signal || s
 	}
 
-	// A uprobe has no return value to replace: its Override variants write
-	// registers or redirect the probe, so only its signals count.
+	// A uprobe has no return value to replace: its Override writes registers,
+	// which uprobe checks against the kernel capability, so only its signals
+	// count here.
 	for _, h := range l.pol.Spec.UProbes {
 		_, s := l.hook(h)
 		signal = signal || s
@@ -161,7 +162,7 @@ func (l *linter) hook(h *tetragon.Hook) (override, signal bool) {
 	case tetragon.HookLSM:
 		l.lsm(h, label)
 	case tetragon.HookUprobe:
-		l.uprobe(h, label)
+		l.uprobe(h, label, override)
 	}
 
 	return override, signal
@@ -255,7 +256,7 @@ func (l *linter) tracepoint(h *tetragon.Hook, label string) {
 // Tetragon falls back to that when uprobe-multi is not there, so the
 // uprobe-multi attach is not required. Whether the path and symbols exist in
 // the binary is not known offline.
-func (l *linter) uprobe(h *tetragon.Hook, label string) {
+func (l *linter) uprobe(h *tetragon.Hook, label string, override bool) {
 	if h.Path == "" {
 		return
 	}
@@ -267,6 +268,20 @@ func (l *linter) uprobe(h *tetragon.Hook, label string) {
 	}
 
 	l.need(label, l.feat.ProgramType(progs.TypeKprobe), "kernel has no kprobe programs, which uprobes load as")
+
+	if !override {
+		return
+	}
+
+	// Override on a uprobe writes the user registers, a capability of its own
+	// rather than bpf_override_return.
+	switch l.feat.Feature(kernel.FeatureUprobeRegsWrite) {
+	case kernel.Absent:
+		l.add(SeverityError, label, "Override on a uprobe needs the kernel's uprobe register-write support (Linux 6.18+), which this kernel lacks")
+	case kernel.Unknown:
+		l.add(SeverityWarning, label, "kernel's uprobe register-write support is unknown (distros may backport it); Override cannot be verified offline")
+	case kernel.Present:
+	}
 }
 
 // lsmFuncPrefix starts the kernel function behind each BPF LSM hook: Tetragon

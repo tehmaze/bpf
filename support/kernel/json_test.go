@@ -373,3 +373,28 @@ func TestParseNamedProgTypeNumber(t *testing.T) {
 		t.Errorf("encoding: %s", out)
 	}
 }
+
+func TestFeatureJSONRoundTrip(t *testing.T) {
+	for _, st := range []kernel.State{kernel.Present, kernel.Absent} {
+		b := kernel.NewBuilder("feature-test")
+		b.SetFeature(kernel.FeatureUprobeRegsWrite, st)
+		data, err := b.Set().MarshalJSON()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(data), `"features"`) || !strings.Contains(string(data), "uprobe_regs_write") {
+			t.Fatalf("features missing from %s", data)
+		}
+		var back kernel.Set
+		if err := back.UnmarshalJSON(data); err != nil {
+			t.Fatal(err)
+		}
+		if got := back.Feature(kernel.FeatureUprobeRegsWrite); got != st {
+			t.Errorf("round trip: %v, want %v", got, st)
+		}
+	}
+	var s kernel.Set
+	if err := s.UnmarshalJSON([]byte(`{"features":{"present":["nope"]}}`)); err == nil {
+		t.Error("an unknown feature name was accepted")
+	}
+}

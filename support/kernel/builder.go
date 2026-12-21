@@ -93,6 +93,9 @@ func (b *Builder) set(k key, st State) {
 	b.s.states[k] = st
 }
 
+// SetFeature records a kernel capability.
+func (b *Builder) SetFeature(f Feature, st State) { b.set(key{cat: catFeature, id: int64(f)}, st) }
+
 // SetISA records an instruction set feature.
 func (b *Builder) SetISA(f ISA, st State) { b.set(key{cat: catISA, id: int64(f)}, st) }
 

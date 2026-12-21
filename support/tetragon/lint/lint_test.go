@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/support/kernel"
@@ -287,6 +288,28 @@ func TestLint(t *testing.T) {
 			feat: lsmSet(func(b *kernel.Builder) {
 				b.SetProgramType(progs.TypeKprobe, kernel.Present)
 				b.SetConfig("UPROBE_EVENTS", "y")
+			}),
+		},
+		{
+			name: "uprobe override before 6.18", policy: "uprobe-override", kern: kern,
+			feat: kernel.Mainline(bpf.KernelVersion{Major: 6, Minor: 17}),
+			want: []string{"error: Override on a uprobe needs the kernel's uprobe register-write support"},
+		},
+		{
+			name: "uprobe override from 6.18", policy: "uprobe-override", kern: kern,
+			feat: kernel.Mainline(bpf.KernelVersion{Major: 6, Minor: 18}),
+		},
+		{
+			name: "uprobe override with unknown support", policy: "uprobe-override", kern: kern,
+			feat: lsmSet(func(b *kernel.Builder) { b.SetProgramType(progs.TypeKprobe, kernel.Present) }),
+			want: []string{"warning: kernel's uprobe register-write support is unknown"},
+		},
+		{
+			name: "uprobe override needs no bpf_override_return", policy: "uprobe-override", kern: kern,
+			feat: lsmSet(func(b *kernel.Builder) {
+				b.SetProgramType(progs.TypeKprobe, kernel.Present)
+				b.SetFeature(kernel.FeatureUprobeRegsWrite, kernel.Present)
+				b.SetHelper(ebpf.HelperOverrideReturn, kernel.Absent)
 			}),
 		},
 		{

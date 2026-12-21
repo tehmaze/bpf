@@ -230,6 +230,10 @@ func TestSockSKMsg(t *testing.T) {
 			want: "program of this type cannot use helper"},
 		{name: "sk_msg socket map lookup", typ: msg, kernel: "6.1", insns: concat(key(), []ebpf.Instruction{
 			ebpf.LdMapFD(r1, mSockMap), ebpf.CallImm(hMapLookup)}, ctrl()), want: "not implemented"},
+		{name: "sk_msg socket map delete", typ: msg, kernel: "6.1", insns: concat(mapCall(hMapDeleteSock, mSockMap, false), ctrl()),
+			want: "not implemented"},
+		{name: "sk_msg socket map update", typ: msg, kernel: "6.1", insns: concat([]ebpf.Instruction{ebpf.Mov64Reg(r6, r1)},
+			mapCall(hMapUpdate, mSockMap, true), ctrl()), want: "not implemented"},
 		{name: "sk_msg array lookup", typ: msg, kernel: "6.1", insns: concat(key(), []ebpf.Instruction{
 			ebpf.LdMapFD(r1, mArray), ebpf.CallImm(hMapLookup)}, ctrl())},
 	})
@@ -481,5 +485,35 @@ func TestSockScalarFieldsRun(t *testing.T) {
 				t.Fatalf("run: %v", err)
 			}
 		})
+	}
+}
+
+// TestSocketTypeHelper checks the helper lists by program type, whatever the
+// kernel's own table says.
+func TestSocketTypeHelper(t *testing.T) {
+	for _, tc := range []struct {
+		typ progs.Type
+		id  int32
+		ok  bool
+	}{
+		{progs.TypeSockOps, hSockMapUpdate, true},
+		{progs.TypeSockOps, hSockHashUpdate, true},
+		{progs.TypeSockOps, hGetsockopt, true},
+		{progs.TypeSockOps, hSkSelectReuseport, false},
+		{progs.TypeSKMsg, hSockMapUpdate, false},
+		{progs.TypeSKSKB, hSockHashUpdate, false},
+		{progs.TypeSKLookup, hSockMapUpdate, false},
+		{progs.TypeSKReuseport, hSkSelectReuseport, true},
+		{progs.TypeSKReuseport, hSockMapUpdate, false},
+		{progs.TypeSKReuseport, hSkRelease, true},
+		{progs.TypeSKMsg, hSkbLoadBytes, false},
+		{progs.TypeSKSKB, hMapLookup, true},
+		{progs.TypeSKMsg, hKtime, true},
+		{progs.TypeSocketFilter, hSockMapUpdate, true},
+	} {
+		err := socketTypeHelper(tc.typ, tc.id)
+		if (err == nil) != tc.ok || err != nil && !errors.Is(err, ErrNotImplemented) {
+			t.Errorf("socketTypeHelper(%v, %d) = %v, want ok=%v", tc.typ, tc.id, err, tc.ok)
+		}
 	}
 }

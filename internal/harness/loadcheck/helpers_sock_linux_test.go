@@ -4,11 +4,13 @@ package loadcheck
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"net"
 	"net/netip"
 	"regexp"
 	"strconv"
+	"syscall"
 	"testing"
 
 	"golang.org/x/sys/unix"
@@ -319,7 +321,14 @@ func kernelSlots(t *testing.T, p *sockProgram) ([]uint64, error) {
 	t.Helper()
 	prg := loadSockProgram(t, p)
 	defer func() { _ = prg.Close() }()
-	if _, err := prg.TestRun(sockFrame, 1); err != nil {
+	// A signal can interrupt the run before the program starts; retry.
+	var err error
+	for range 5 {
+		if _, err = prg.TestRun(sockFrame, 1); !errors.Is(err, syscall.EINTR) {
+			break
+		}
+	}
+	if err != nil {
 		return nil, err
 	}
 	km := &kmap{fd: prg.maps[0], keySize: 4, valueSize: uint32(p.valueSize())}

@@ -248,8 +248,6 @@ selftests	verifier_ref_tracking.bpf.o:call_free_reference_in_subprog	-	n	n	n	n	n
 selftests	verifier_ref_tracking.bpf.o:ptr_leak_into_caller_stack	.	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_ref_tracking.bpf.o:ptr_spill_into_caller_stack	-	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_ref_tracking.bpf.o:reference_in_subprog_and_outside	.	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_ref_tracking.bpf.o:sk_release_btf_tcp_sock	-	.	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_ref_tracking.bpf.o:to_tcp_sock_after_release	.	.	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_ringbuf.bpf.o:passing_rb_mem_to_helpers	-	-	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_scalar_ids.bpf.o:check_ids_in_regsafe	-	.	x	x	x	.	.	.	.	.	.	.	.
 selftests	verifier_scalar_ids.bpf.o:ldsx_fill_scalar_id_not_shared	.	.	.	.	.	n	n	n	n	n	n	.	.
@@ -261,7 +259,6 @@ selftests	verifier_sock.bpf.o:field_bpf_sk_release_sk_1	-	n	n	n	n	n	n	n	n	n	n	n	
 selftests	verifier_sock.bpf.o:field_bpf_sk_release_sk_2	-	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_sock.bpf.o:map_lookup_elem_sockhash_key	n	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_sock.bpf.o:map_lookup_elem_sockmap_key	n	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_sock.bpf.o:of_bpf_skc_to_helpers	.	.	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_sock.bpf.o:post_bind4_read_mark	n	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_sock.bpf.o:post_bind4_read_src_ip6	n	n	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_sock.bpf.o:post_bind6_read_src_ip4	n	n	n	n	n	n	n	n	n	n	n	n	n

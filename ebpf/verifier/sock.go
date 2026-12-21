@@ -171,15 +171,32 @@ const (
 	helperSkFullsock      = 95
 	helperTCPSock         = 96
 	helperGetListenerSock = 98
+
+	helperSkcToTCPSock        = 137
+	helperSkcToTCPRequestSock = 139
+)
+
+// The BTF types of the socket casts. Without the kernel's BTF the verifier
+// cannot know their IDs, so it marks the pointers with values that no
+// kernel gives out; nothing reads through them, as every access through a
+// BTF pointer is left unjudged.
+const (
+	btfTCPSock        uint32 = 1<<32 - 1
+	btfTCPRequestSock uint32 = 1<<32 - 2
 )
 
 // sockHelper runs the helpers of socket pointers that hand out no
-// references: bpf_sk_fullsock, bpf_tcp_sock and bpf_get_listener_sock. It
-// also refuses bpf_sk_release of such a pointer, which holds no reference.
-// The bool reports whether the call was one of these.
+// references: bpf_sk_fullsock, bpf_tcp_sock, bpf_get_listener_sock and the
+// casts bpf_skc_to_tcp_sock and bpf_skc_to_tcp_request_sock. It also checks
+// bpf_sk_release. The bool reports whether the call was one of these.
 func (w *walker) sockHelper(st *verifierState, id int32) (bool, error) {
 	var ret ValueType
+	var btfID uint32
 	switch id {
+	case helperSkcToTCPSock:
+		ret, btfID = PtrToBTFIDOrNull, btfTCPSock
+	case helperSkcToTCPRequestSock:
+		ret, btfID = PtrToBTFIDOrNull, btfTCPRequestSock
 	case helperSkFullsock, helperGetListenerSock:
 		ret = PtrToSocketOrNull
 	case helperTCPSock:
@@ -192,7 +209,15 @@ func (w *walker) sockHelper(st *verifierState, id int32) (bool, error) {
 		r := f.Regs[1]
 		switch r.Type {
 		case PtrToSockCommon, PtrToSocket, PtrToTCPSock:
-		case PtrToBTFID, PtrToBTFIDOrNull:
+		case PtrToBTFID:
+			// Linux 5.10 takes the result of a socket cast. Only a cast
+			// gives a BTF pointer that holds a reference, which the
+			// release needs.
+			c, ok := r.Var.IsConst()
+			if !w.c.since(5, 10) || !ok || c != 0 || r.Off != 0 {
+				return true, notImpl("socket release of R1 of type %s", typeName(&r))
+			}
+		case PtrToBTFIDOrNull:
 			return true, notImpl("socket release of R1 of type %s", typeName(&r))
 		default:
 			return true, typeMismatch(1, &r, "sock_common")
@@ -221,8 +246,9 @@ func (w *walker) sockHelper(st *verifierState, id int32) (bool, error) {
 	default:
 		return true, typeMismatch(1, r, "sock_common")
 	}
-	// bpf_sk_fullsock and bpf_tcp_sock cast the socket they get, so their
-	// result holds the argument's reference: releasing either ends both.
+	// bpf_sk_fullsock, bpf_tcp_sock and the bpf_skc_to casts cast the
+	// socket they get, so their result holds the argument's reference:
+	// releasing either ends both.
 	// bpf_get_listener_sock finds another socket and holds none.
 	ref := r.Ref
 	if id == helperGetListenerSock {
@@ -234,6 +260,7 @@ func (w *walker) sockHelper(st *verifierState, id int32) (bool, error) {
 	p := newPtr(ret, 0)
 	p.ID = w.newID()
 	p.Ref = ref
+	p.BTFID = btfID
 	f.Regs[0] = p
 	return true, nil
 }
@@ -252,6 +279,8 @@ func (w *walker) skStorageArg(st *verifierState, helper string, regno int, m *Ma
 	case regno == 2:
 		switch r.Type {
 		case PtrToSockCommon, PtrToSocket, PtrToTCPSock:
+		case PtrToBTFID:
+			return true, notImpl("BTF pointer passed to %s", helper)
 		default:
 			return true, typeMismatch(regno, r, "sock_common, sock, tcp_sock")
 		}

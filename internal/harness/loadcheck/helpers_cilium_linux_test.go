@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/tehmaze/bpf"
+
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/progs"
 )
@@ -307,6 +309,12 @@ func TestOracleCiliumSkbTunnelKey(t *testing.T) {
 		{0, 0x0a0b0c0d}, {4, 0x20010db8}, {8, 1}, {12, 2}, {16, 3},
 		{20, 0x0907}, {24, 0x12345}, {28, 0x20010db9}, {32, 4}, {36, 5}, {40, 6},
 	}
+	// sizeof(struct bpf_tunnel_key) is 28 up to 5.15 and 44 from 6.1; the
+	// cases use the full size of the kernel, and one case 44 as it is.
+	full := int32(44)
+	if !k.AtLeast(bpf.KernelVersion{Major: 6, Minor: 1}) {
+		full = 28
+	}
 	for _, tc := range []struct {
 		name     string
 		key      []tunnelWord
@@ -315,10 +323,10 @@ func TestOracleCiliumSkbTunnelKey(t *testing.T) {
 		getFlags uint64
 		skipSet  bool
 	}{
-		{"get without a tunnel", v4, 44, 0, 0, true},
-		{"get without a tunnel, ipv6 flag", v4, 44, 0, 1, true},
+		{"get without a tunnel", v4, full, 0, 0, true},
+		{"get without a tunnel, ipv6 flag", v4, full, 0, 1, true},
 		{"get without a tunnel, old size", v4, 28, 0, 0, true},
-		{"v4", v4, 44, 0, 0, false},
+		{"v4", v4, full, 0, 0, false},
 		{"v4, size 28", v4, 28, 0, 0, false},
 		{"v4, size 24", v4, 24, 0, 0, false},
 		{"v4, size 22", v4, 22, 0, 0, false},
@@ -327,24 +335,36 @@ func TestOracleCiliumSkbTunnelKey(t *testing.T) {
 		{"v4, size 12", v4, 12, 0, 0, false},
 		{"v4, size 48", v4, 48, 0, 0, false},
 		{"v4, size 0", v4, 0, 0, 0, false},
-		{"v4 read as v6", v4, 44, 0, 1, false},
-		{"v6", v6, 44, 1, 1, false},
-		{"v6 read as v4", v6, 44, 1, 0, false},
+		{"v4 read as v6", v4, full, 0, 1, false},
+		{"v6", v6, full, 1, 1, false},
+		{"v6 read as v4", v6, full, 1, 0, false},
 		{"v6, size 28", v6, 28, 1, 1, false},
 		{"v6, size 8", v6, 8, 1, 1, false},
-		{"v4 with a label", []tunnelWord{{0, 5}, {4, 1}, {24, 7}, {28, 2}}, 44, 0, 0, false},
-		{"v6 with a wide label", []tunnelWord{{0, 5}, {24, 0xfffff0}, {28, 2}}, 44, 1, 1, false},
-		{"tunnel_ext set", []tunnelWord{{0, 5}, {4, 1}, {20, 0x5a0907}, {28, 2}}, 44, 0, 0, false},
-		{"set flag zero csum", v4, 44, 1 << 1, 0, false},
-		{"set flag don't fragment", v4, 44, 1 << 2, 0, false},
-		{"set flag seq number", v4, 44, 1 << 3, 0, false},
-		{"set flag no tunnel key", v4, 44, 1 << 4, 0, false},
-		{"set flag 1<<5", v4, 44, 1 << 5, 0, false},
-		{"set flag 1<<8", v4, 44, 1 << 8, 0, false},
-		{"set flag 1<<32", v4, 44, 1 << 32, 0, false},
-		{"get flag 2", v4, 44, 0, 1 << 1, false},
-		{"get flag 16", v4, 44, 0, 1 << 4, false},
-		{"get flag 1<<8", v4, 44, 0, 1 << 8, false},
+		{"v4 with a label", []tunnelWord{{0, 5}, {4, 1}, {24, 7}, {28, 2}}, full, 0, 0, false},
+		{"v6 with a wide label", []tunnelWord{{0, 5}, {24, 0xfffff0}, {28, 2}}, full, 1, 1, false},
+		{"tunnel_ext set", []tunnelWord{{0, 5}, {4, 1}, {20, 0x5a0907}, {28, 2}}, full, 0, 0, false},
+		{"set flag zero csum", v4, full, 1 << 1, 0, false},
+		{"set flag don't fragment", v4, full, 1 << 2, 0, false},
+		{"set flag seq number", v4, full, 1 << 3, 0, false},
+		{"set flag no tunnel key", v4, full, 1 << 4, 0, false},
+		{"set flag 1<<5", v4, full, 1 << 5, 0, false},
+		{"set flag 1<<8", v4, full, 1 << 8, 0, false},
+		{"set flag 1<<32", v4, full, 1 << 32, 0, false},
+		{"v4, size 44", v4, 44, 0, 0, false},
+		{"v6, size 24", v6, 24, 1, 1, false},
+		{"v6, size 22", v6, 22, 1, 1, false},
+		{"get flag 16, v6", v6, full, 1, 1<<4 | 1, false},
+		{"get flag 16, zero csum", v4, full, 1 << 1, 1 << 4, false},
+		{"get flag 16, don't fragment", v4, full, 1 << 2, 1 << 4, false},
+		{"get flag 16, seq number", v4, full, 1 << 3, 1 << 4, false},
+		{"get flag 16, no tunnel key", v4, full, 1 << 4, 1 << 4, false},
+		{"get flag 16, size 28", v4, 28, 0, 1 << 4, false},
+		{"get flag 16, size 24", v4, 24, 0, 1 << 4, false},
+		{"get flag 16, size 22", v4, 22, 0, 1 << 4, false},
+		{"get flag 16, without a tunnel", v4, full, 0, 1 << 4, true},
+		{"get flag 2", v4, full, 0, 1 << 1, false},
+		{"get flag 16", v4, full, 0, 1 << 4, false},
+		{"get flag 1<<8", v4, full, 0, 1 << 8, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var body []ebpf.Instruction

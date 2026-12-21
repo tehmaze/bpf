@@ -88,8 +88,23 @@ const (
 	xdpAborted, xdpRedirect  = 0, 4
 )
 
-// csumIPv6Since is the first release that accepts BPF_F_IPV6.
-var csumIPv6Since = bpf.KernelVersion{Major: 6, Minor: 5}
+// Releases where the helpers of this file changed, as the oracle saw them:
+// 5.4 refuses BPF_F_IPV6 and 5.10 accepts it; sizeof(struct bpf_tunnel_key) is
+// 28 on 4.19 to 5.15 and 44 on 6.1 and later (a size of 44 gives -EINVAL
+// before); BPF_F_NO_TUNNEL_KEY is refused on 4.19 to 6.1 and accepted from
+// 6.6. The releases in between were not tested, and the gates name the first
+// release that was seen to accept.
+var (
+	csumIPv6Since    = bpf.KernelVersion{Major: 5, Minor: 10}
+	tunnelKey44Since = bpf.KernelVersion{Major: 6, Minor: 1}
+	tunnelNoKeySince = bpf.KernelVersion{Major: 6, Minor: 6}
+)
+
+const (
+	// tunGetFlags is BPF_F_TUNINFO_FLAGS: the get returns the tunnel flags
+	// in tunnel_flags, where it returns 0 in tunnel_ext otherwise.
+	tunGetFlags = 1 << 4
+)
 
 func init() {
 	registrars = append(registrars, registerSkbCiliumHelpers)
@@ -139,11 +154,17 @@ func init() {
 // packet.
 //
 // bpf_skb_set_tunnel_key puts a key in [ctx.SKB.Tunnel]; bpf_skb_get_tunnel_key
-// reads it. Key is struct bpf_tunnel_key of 44 bytes; the sizes 8, 22, 24 and
-// 28 of the older layouts are accepted too. A get without tunnel metadata, or
-// with flags other than BPF_F_TUNINFO_IPV6, gives -EINVAL, an address family
-// that differs from the flag -EPROTO, and an older layout for an IPv6 key
-// -EINVAL. See [ctx.TunnelKey] for how a set and a get see the addresses.
+// reads it. Key is struct bpf_tunnel_key, 28 bytes up to 5.15 and 44 from 6.1
+// (the size in between is not known); a size of 44 gives -EINVAL before. The
+// sizes 8, 22, 24 and 28 are accepted by every release, and a shorter key is
+// zero-extended on a set. A get without tunnel metadata, or with flags other
+// than BPF_F_TUNINFO_IPV6 and BPF_F_TUNINFO_FLAGS (16), gives -EINVAL, an
+// address family that differs from the flag -EPROTO, and the sizes 8, 22 and
+// 24 for an IPv6 key -EINVAL. BPF_F_TUNINFO_FLAGS returns the tunnel flags in
+// the two bytes at offset 22 (see [ctx.TunnelKey.TunnelFlags]); without it
+// they are 0. On a set, BPF_F_NO_TUNNEL_KEY (16) gives -EINVAL up to 6.1 and
+// is accepted from 6.6. See [ctx.TunnelKey] for how a set and a get see the
+// addresses.
 func registerSkbCiliumHelpers(h *HelperSet, _ *helperConfig) {
 	h.Register(HelperL3CsumReplace, func(c *Call) (uint64, error) { return helperCsumReplace(c, false) })
 	h.Register(HelperL4CsumReplace, func(c *Call) (uint64, error) { return helperCsumReplace(c, true) })
@@ -312,15 +333,16 @@ func helperXDPLoadBytes(c *Call) (uint64, error) {
 	return 0, nil
 }
 
-// tunnelSize reports whether size is a layout of struct bpf_tunnel_key.
-func tunnelSize(size uint64) (full, ok bool) {
+// tunnelSize reports whether size is a layout of struct bpf_tunnel_key that
+// the modelled kernel accepts.
+func tunnelSize(k bpf.KernelVersion, size uint64) bool {
 	switch size {
 	case tunnelKeySize:
-		return true, true
+		return k.IsZero() || k.AtLeast(tunnelKey44Since)
 	case 8, 22, 24, 28:
-		return false, true
+		return true
 	}
-	return false, false
+	return false
 }
 
 func helperSkbGetTunnelKey(c *Call) (uint64, error) {
@@ -338,14 +360,15 @@ func helperSkbGetTunnelKey(c *Call) (uint64, error) {
 		return negErrno(errno), nil
 	}
 	t := s.Tunnel
-	if t == nil || flags&^tunInfoIPv6 != 0 {
+	if t == nil || flags&^uint64(tunInfoIPv6|tunGetFlags) != 0 {
 		return fail(eINVAL)
 	}
 	if t.IPv6 != (flags&tunInfoIPv6 != 0) {
 		return fail(skbEPROTO)
 	}
-	full, ok := tunnelSize(size)
-	if !ok || (!full && t.IPv6) {
+	// The layouts that predate the IPv6 addresses (8, 22 and 24 bytes) hold
+	// IPv4 keys only; 28 bytes is a layout of both.
+	if !tunnelSize(s.Kernel, size) || (t.IPv6 && size < 28) {
 		return fail(eINVAL)
 	}
 	var key [tunnelKeySize]byte
@@ -358,6 +381,9 @@ func helperSkbGetTunnelKey(c *Call) (uint64, error) {
 		le.PutUint32(key[4+4*i:], w)
 	}
 	key[20], key[21] = t.TOS, t.TTL
+	if flags&tunGetFlags != 0 {
+		binary.BigEndian.PutUint16(key[22:], t.TunnelFlags())
+	}
 	le.PutUint32(key[24:], t.Label)
 	for i, w := range t.Dst {
 		if !t.IPv6 && i > 0 {
@@ -375,10 +401,14 @@ func helperSkbSetTunnelKey(c *Call) (uint64, error) {
 		return 0, err
 	}
 	size, flags := uint64(uint32(c.R3)), c.R4
-	if flags&^uint64(tunInfoIPv6|tunZeroCsum|tunDontFrag|tunSeqNumber|tunNoKey) != 0 {
+	allowed := uint64(tunInfoIPv6 | tunZeroCsum | tunDontFrag | tunSeqNumber)
+	if s.Kernel.IsZero() || s.Kernel.AtLeast(tunnelNoKeySince) {
+		allowed |= tunNoKey
+	}
+	if flags&^allowed != 0 {
 		return negErrno(eINVAL), nil
 	}
-	if _, ok := tunnelSize(size); !ok {
+	if !tunnelSize(s.Kernel, size) {
 		return negErrno(eINVAL), nil
 	}
 	from, err := c.Bytes(c.R2, size)

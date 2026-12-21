@@ -344,6 +344,25 @@ func TestTunnelKey(t *testing.T) {
 		})
 	}
 	for _, tc := range []struct {
+		name  string
+		set   int32
+		flags uint64 // the tunnel flags after a get with BPF_F_TUNINFO_FLAGS
+	}{
+		{"new key", 0, 0x2005},
+		{"zero csum", 1 << 1, 0x2004},
+		{"don't fragment", 1 << 2, 0x2105},
+		{"sequence number", 1 << 3, 0x200d},
+		{"no tunnel key", 1 << 4, 0x2001},
+	} {
+		t.Run("tunnel flags, "+tc.name, func(t *testing.T) {
+			got := run(tcSKB(ipFrame()), 44, tc.set, 1<<4, 20, true)
+			// Bytes 22 and 23 hold the flags, the high byte first.
+			if want := 0x0907 | uint64(tc.flags>>8)<<16 | uint64(tc.flags&0xff)<<24; got != want {
+				t.Errorf("got %#x, want %#x", got, want)
+			}
+		})
+	}
+	for _, tc := range []struct {
 		name     string
 		size     int32
 		set, get int32
@@ -352,6 +371,7 @@ func TestTunnelKey(t *testing.T) {
 	}{
 		{"get without a tunnel", 44, 0, 0, false, errnoOf(22)},
 		{"get with a bad flag", 44, 0, 2, true, errnoOf(22)},
+		{"get of an IPv6 key at 22 bytes", 22, 1, 1, true, errnoOf(22)},
 		{"get of the other family", 44, 0, 1, true, errnoOf(skbEPROTO)},
 		{"get with an odd size", 12, 0, 0, true, errnoOf(22)},
 		{"set with a bad flag", 44, 1 << 8, 0, true, errnoOf(22)},

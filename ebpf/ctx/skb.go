@@ -176,6 +176,28 @@ type TunnelKey struct {
 	Flags uint64
 }
 
+// TunnelFlags returns the tunnel flags of the key as the kernel keeps them
+// (TUNNEL_CSUM, TUNNEL_KEY and the others) and bpf_skb_get_tunnel_key returns
+// them with BPF_F_TUNINFO_FLAGS: a set key has the checksum, key and no-cache
+// bits, less the ones that BPF_F_ZERO_CSUM_TX and BPF_F_NO_TUNNEL_KEY remove,
+// plus those of BPF_F_DONT_FRAGMENT and BPF_F_SEQ_NUMBER.
+func (t *TunnelKey) TunnelFlags() uint16 {
+	f := uint16(0x0001 | 0x0004 | 0x2000)
+	if t.Flags&(1<<1) != 0 {
+		f &^= 0x0001
+	}
+	if t.Flags&(1<<2) != 0 {
+		f |= 0x0100
+	}
+	if t.Flags&(1<<3) != 0 {
+		f |= 0x0008
+	}
+	if t.Flags&(1<<4) != 0 {
+		f &^= 0x0004
+	}
+	return f
+}
+
 func isZero(mac []byte) bool {
 	for _, b := range mac {
 		if b != 0 {

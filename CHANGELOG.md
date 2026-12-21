@@ -86,6 +86,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   rejecting programs that leak or misuse them.
 - `ebpf/verifier`: judges programs that call `bpf_loop`, checking every
   callback iteration as Linux 6.6 and later do.
+- `ebpf/verifier`: judges `bpf_get_local_storage`, `bpf_spin_lock` and
+  `bpf_spin_unlock`; `MapSpec.HasSpinLock` and `MapSpec.SpinLockOff` give the
+  lock's place in the map value.
 - `ebpf`: `WithVerifier` makes `New` run a tracking verifier such as
   `verifier.New()`; programs it cannot judge still load, and
   `VM.Unverified` says why.

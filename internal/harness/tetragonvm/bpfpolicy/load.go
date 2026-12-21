@@ -59,7 +59,14 @@ func (m *Machine) WriteHookTo(w MapWriter, index uint32, h *Hook) error {
 		return err
 	}
 
+	ids, err := m.sets.assign(m, h)
+	if err != nil {
+		return err
+	}
 	for key, sel := range h.Binaries {
+		if sel.follow {
+			sel.mbset = ids[key]
+		}
 		r, err := newRecord(m.Collection.BTF, "match_binaries_sel_opts")
 		if err != nil {
 			return err
@@ -93,6 +100,9 @@ func (m *Machine) WriteHookTo(w MapWriter, index uint32, h *Hook) error {
 		if err := iw.Store(); err != nil {
 			return err
 		}
+	}
+	if err := m.sets.write(w, h, ids); err != nil {
+		return err
 	}
 	for id, entries := range h.Prefixes {
 		iw, err := w.Inner("string_prefix_maps", uint32(id), len(entries))

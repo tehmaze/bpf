@@ -52,6 +52,22 @@ type Process struct {
 	// same.
 	Caps     Capabilities
 	ExecCaps *Capabilities
+
+	// Execs are the binaries that the process and its ancestors ran after
+	// the policy was loaded and before Binary, oldest first, and whose
+	// binary sets reached the entry of the process; see [Machine.WriteProcessTo].
+	// The model puts the sets of these paths and of Binary into the entry,
+	// which needs an object with the binary sets.
+	Execs []string
+
+	// Parent is the binary of the direct parent, "" for the placeholder
+	// "/parent". It needs a PPID.
+	Parent string
+
+	// Backfilled says that the entry already has the current generation of
+	// the binary sets, so that the filter does not look at the binary of
+	// the parent.
+	Backfilled bool
 }
 
 // Capabilities are the capability sets of a task as bit masks, bit n for

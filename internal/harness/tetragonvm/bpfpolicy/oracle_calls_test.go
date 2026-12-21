@@ -167,7 +167,7 @@ func callsOf(t *testing.T, dir string, pol *tetragon.Policy, set *tetragon.Event
 			// The driver forks before it execs the helper, so the pid
 			// can have two processes; the helper is the one wanted.
 			p := set.Processes[id]
-			if int(p.PID) == s.PID && path.Base(p.Binary) == "tvw" && (proc == nil || p.Arguments == strings.Join(args, " ")) {
+			if int(p.PID) == s.PID && strings.HasPrefix(path.Base(p.Binary), "tvw") && (proc == nil || p.Arguments == strings.Join(args, " ")) {
 				proc = p
 			}
 		}

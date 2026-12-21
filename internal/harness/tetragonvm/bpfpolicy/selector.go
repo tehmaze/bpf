@@ -172,6 +172,10 @@ func (w *buf) put(off int, v uint32) {
 // binarySel is the entry of a selector in tg_mb_sel_opts.
 type binarySel struct {
 	op, mapID, mbset uint32
+
+	// follow is set for a section with followChildren; the machine gives
+	// it its set when it writes the hook.
+	follow bool
 }
 
 // lpmPrefix is a key of the string prefix maps, lpmPostfix of the postfix
@@ -468,14 +472,17 @@ func (o *Hook) matchBinaries(s *tetragon.Selector, idx int) error {
 		if len(b.Values) == 0 {
 			continue
 		}
-		if b.FollowChildren {
-			return unsupported("followChildren")
-		}
 		op, ok := operators[b.Operator]
 		if !ok {
 			return unsupported("matchBinaries operator %s", b.Operator)
 		}
 		sel := binarySel{op: op, mbset: invalidMBSet}
+		if b.FollowChildren {
+			if b.Operator != tetragon.OpIn && b.Operator != tetragon.OpNotIn {
+				return unsupported("followChildren with operator %s", b.Operator)
+			}
+			sel.follow = true
+		}
 		key := uint32(idx)
 		switch b.Operator {
 		case tetragon.OpIn, tetragon.OpNotIn:

@@ -3,6 +3,7 @@ package bpfpolicy
 import (
 	"encoding/binary"
 	"fmt"
+	"slices"
 
 	"github.com/tehmaze/bpf/ebpf/btf"
 	"github.com/tehmaze/bpf/ebpf/ctx"
@@ -462,7 +463,28 @@ func (m *Machine) execve(p Process) error {
 	for _, k := range mp.(interface{ Keys() [][]byte }).Keys() {
 		_ = mp.Delete(k)
 	}
-	entry := func(pid, ppid uint32, bin string, p Process) error {
+	return m.WriteProcessTo(machineWriter{m}, p)
+}
+
+// WriteProcessTo writes the execve map entries for p, its parent and PID 1 to
+// w, as the exec sensor leaves them before any program ran. It reads the
+// binary sets of the hooks written so far, so it comes after them; the
+// machine itself does the same for each call that starts a process.
+func (m *Machine) WriteProcessTo(w MapWriter, p Process) error {
+	if p.Parent != "" && (p.PPID == 0 || p.PPID == p.TGID) {
+		return fmt.Errorf("bpfpolicy: Parent %q needs a PPID other than the process itself", p.Parent)
+	}
+	// The entry of the process has the sets of what it ran since the
+	// policy loaded; an object without the members refuses a process that
+	// asks for them.
+	bits := m.sets.bitsetOf(append(slices.Clone(p.Execs), p.Binary)...)
+	var gen uint64
+	if p.Backfilled {
+		gen = uint64(len(m.sets.ids))
+	}
+	setBits := len(p.Execs) > 0 || p.Backfilled || bits != 0
+
+	entry := func(pid, ppid uint32, bin string, p Process, bits, gen uint64, setBits bool) error {
 		r, err := newRecord(m.Collection.BTF, "execve_map_value")
 		if err != nil {
 			return err
@@ -477,6 +499,13 @@ func (m *Machine) execve(p Process) error {
 		} {
 			if err := r.set(path, v); err != nil {
 				return err
+			}
+		}
+		if setBits {
+			for path, v := range map[string]uint64{"bin.mb_bitset": bits, "bin.mb_gen": gen} {
+				if err := r.set(path, v); err != nil {
+					return fmt.Errorf("bpfpolicy: the object keeps no binary sets in its execve map: %w", err)
+				}
 			}
 		}
 		if err := r.obj.SetString("bin.path", bin); err != nil {
@@ -521,20 +550,24 @@ func (m *Machine) execve(p Process) error {
 		if err != nil {
 			return err
 		}
-		return m.update("execve_map", binary.LittleEndian.AppendUint32(nil, pid), b)
+		return w.Update("execve_map", binary.LittleEndian.AppendUint32(nil, pid), b)
 	}
-	if err := entry(p.TGID, p.PPID, p.Binary, p); err != nil {
+	if err := entry(p.TGID, p.PPID, p.Binary, p, bits, gen, setBits); err != nil {
 		return err
 	}
 	// An exec of a process that has run another program before has its own
 	// earlier exec as its parent; it keeps the entry of the process.
 	if p.PPID != 0 && p.PPID != p.TGID {
-		if err := entry(p.PPID, 1, "/parent", Process{}); err != nil {
+		parent := p.Parent
+		if parent == "" {
+			parent = "/parent"
+		}
+		if err := entry(p.PPID, 1, parent, Process{}, 0, 0, false); err != nil {
 			return err
 		}
 	}
 	if p.TGID != 1 && p.PPID != 1 && p.PPID != p.TGID {
-		return entry(1, 0, "/sbin/init", Process{})
+		return entry(1, 0, "/sbin/init", Process{}, 0, 0, false)
 	}
 	return nil
 }

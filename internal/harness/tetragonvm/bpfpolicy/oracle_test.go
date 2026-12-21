@@ -75,7 +75,7 @@ var oracleCases = []struct {
 }{
 	{name: "filename_monitoring-adapted"},
 	{name: "filename_monitoring_filtered-adapted"},
-	{name: "followchildren", skip: "matchBinaries followChildren needs the binary-set map and the ancestry of the process", unsupported: true},
+	{name: "followchildren"},
 	{name: "hardlink-observe"},
 	{name: "inmap-multi-shared-maps"},
 	{name: "list-syscalls-tracepoint", refused: true},
@@ -595,6 +595,11 @@ func callOf(h *tetragon.Hook, c scenarioCall) Call {
 	}
 	if c.parent != nil {
 		out.Process.PPID = c.parent.PID
+		// A parent with the process's own ID is the exec before this
+		// one: the process ran its binary before.
+		if c.parent.PID == p.PID {
+			out.Process.Execs = []string{c.parent.Binary}
+		}
 	}
 	out.Process.NSPID = p.NSPID
 	out.Return, out.Result = h.Return, c.ret

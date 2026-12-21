@@ -90,12 +90,20 @@
 // numbers of 4 or 8 bytes or syscall64; an int return value; matchArgs and
 // matchReturnArgs with the Equal, NotEqual, Prefix, Postfix, GreaterThan,
 // LessThan and Mask operators, InRange, NotInRange, InMap and NotInMap on
-// numbers, and the socket operators; matchBinaries; matchPIDs,
+// numbers, and the socket operators; matchBinaries, with followChildren for In
+// and NotIn; matchPIDs,
 // matchNamespaces, matchCapabilities and the two changes filters; and the
 // Post, NoPost, Sigkill, Signal and Override actions (also as
 // matchReturnActions), in enforce and monitor mode. A policy outside that
 // fails to encode with [ErrUnsupported]; a program that reads memory the model
 // lacks fails the run instead of seeing zeros.
+//
+// followChildren is a model. Each section that has it is a set, numbered in
+// the order the machine first sees it, and a process entry carries the sets of
+// the binaries in Process.Execs and Binary. [Machine.WriteProcessTo] writes
+// that entry, with Process.Parent and Process.Backfilled for the check on the
+// binary of the parent. How the exec sensor of the agent fills the entry on an
+// exec is not recorded yet.
 //
 // The objects are GPL-licensed and are not part of this repository. The tests
 // get them, and the BTF of the 6.12 test kernel, from internal/tetragonobj,

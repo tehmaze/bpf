@@ -105,6 +105,10 @@ type Machine struct {
 	// hooks are the hooks the machine is made for, from [WithHooks].
 	hooks []*Hook
 
+	// sets are the binary sets of the followChildren selectors loaded so
+	// far.
+	sets binarySets
+
 	// features are the feature bits of the programs, those of all hooks; the
 	// sensor keeps one mask for all hooks of a program.
 	features uint32

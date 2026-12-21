@@ -144,6 +144,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   programs.
 - `ebpf/verifier`: judges fentry, fexit and LSM programs given the attach
   target (`Program.AttachTo`) and the kernel's BTF (`WithKernelBTF`).
+- `ebpf/verifier`: judges the sysctl helpers in cgroup sysctl programs, and
+  `bpf_strtol` and `bpf_strtoul` there and, from Linux 6.1, in the other
+  program types that may call them.
 - `ebpf/verifier`: judges loads through BTF pointers and narrow argument
   loads in fentry, fexit and LSM programs.
 - `ebpf/verifier`: a load through `mmap_file`'s first argument needs a null

@@ -73,8 +73,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   storage, and array and hash of maps.
 - `ebpf/maps`: maps keep their flags, so a program can no longer store into a
   map with `BPF_F_RDONLY_PROG`, such as `.rodata`, or load from one with
-  `BPF_F_WRONLY_PROG`. A map of maps refuses an inner map whose flags differ
-  from the template's.
+  `BPF_F_WRONLY_PROG`. `New` refuses these flags for a value with a spin
+  lock, a timer or a kptr. A map of maps refuses an inner map whose flags
+  differ from the template's.
 - `ebpf/maps`: updates leave a value's `struct bpf_spin_lock` alone and accept
   `BPF_F_LOCK`; `LookupElem` gives user space a copy with the lock cleared.
 - `ebpf/ctx`: XDP, skb (also for LWT programs), kprobe, tracepoint, raw
@@ -197,12 +198,11 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   `bpf_spin_unlock`; `MapSpec.HasSpinLock` and `MapSpec.SpinLockOff` give the
   lock's place in the map value.
 - `ebpf`: `WithVerifier` makes `New` run a tracking verifier such as
-  `verifier.New()`; programs it cannot judge still load, and
-  `VM.Unverified` says why. Those include programs that use a map with a
-  timer or touch a kptr field, and cgroup socket and socket address programs whose attach
-  type is not known and decides the verdict.
-  A verified syscall program refuses to run with a context shorter than it
-  needs.
+  `verifier.New()`; programs it cannot judge still load, and `VM.Unverified`
+  says why. Those include programs that use a map with a timer or touch a kptr
+  field, and cgroup socket and socket address programs whose attach type is
+  not known and decides the verdict. A verified syscall program refuses to run
+  with a context shorter than it needs.
 - The Tetragon TracingPolicy layer, `bpf-tracing` and their schemas are a
   separate module, `github.com/tehmaze/bpf/tetragon`, with its own changelog
   in `tetragon/CHANGELOG.md`.

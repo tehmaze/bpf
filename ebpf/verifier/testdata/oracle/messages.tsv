@@ -2951,8 +2951,20 @@ selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_helper_write_zero	7.1	insn 2:
 selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_helper_write_zero	7.2	insn 2: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_helper_write_zero	7.3	insn 2: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_kfunc_fixed	6.1	insn 2: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_kfunc_fixed	7.0	insn 2: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_kfunc_fixed	7.1	insn 2: dereference of modified ctx ptr R1 off=4 disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_kfunc_fixed	7.2	insn 2: dereference of modified ctx ptr R1 off=4 disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_kfunc_fixed	7.3	insn 2: dereference of modified ctx ptr R1 off=4 disallowed
 selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_kfunc_var	6.1	insn 6: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_kfunc_var	7.0	insn 6: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_kfunc_var	7.1	insn 6: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_kfunc_var	7.2	insn 6: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_kfunc_var	7.3	insn 6: variable ctx access var_off=(0x0; 0x4) disallowed
 selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_kfunc_zero	6.1	insn 1: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_kfunc_zero	7.0	insn 1: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_kfunc_zero	7.1	insn 1: R1 type=ctx expected=fp
+selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_kfunc_zero	7.2	insn 1: R1 type=ctx expected=fp
+selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_kfunc_zero	7.3	insn 1: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_neg	4.19	insn 0: invalid bpf_context access off=-612 size=4
 selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_neg	5.4	insn 0: invalid bpf_context access off=-612 size=4
 selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_neg	5.10	insn 0: invalid bpf_context access off=-612 size=4
@@ -3048,7 +3060,18 @@ selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_zero	7.1	insn 2: R1 
 selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_zero	7.2	insn 2: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_zero	7.3	insn 2: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_fentry_kfunc_fixed	6.1	insn 2: dereference of modified ctx ptr R1 off=8 disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_kfunc_fixed	7.0	insn 2: dereference of modified ctx ptr R1 off=8 disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_kfunc_fixed	7.1	insn 2: dereference of modified ctx ptr R1 off=8 disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_kfunc_fixed	7.2	insn 2: dereference of modified ctx ptr R1 off=8 disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_kfunc_fixed	7.3	insn 2: dereference of modified ctx ptr R1 off=8 disallowed
 selftests	verifier_ctx.bpf.o:no_rewrite_fentry_kfunc_var	6.1	insn 6: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_kfunc_var	7.0	insn 6: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_kfunc_var	7.1	insn 6: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_kfunc_var	7.2	insn 6: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_kfunc_var	7.3	insn 6: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_kfunc_zero	7.1	insn 1: R1 type=ctx expected=fp
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_kfunc_zero	7.2	insn 1: R1 type=ctx expected=fp
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_kfunc_zero	7.3	insn 1: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_fentry_neg	5.10	insn 0: invalid bpf_context access off=-612 size=8
 selftests	verifier_ctx.bpf.o:no_rewrite_fentry_neg	5.15	insn 0: invalid bpf_context access off=-612 size=8
 selftests	verifier_ctx.bpf.o:no_rewrite_fentry_neg	6.1	insn 0: invalid bpf_context access off=-612 size=8
@@ -3147,8 +3170,20 @@ selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_helper_write_zero	7.1	insn 2: R1 
 selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_helper_write_zero	7.2	insn 2: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_helper_write_zero	7.3	insn 2: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_kfunc_fixed	6.1	insn 2: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_kfunc_fixed	7.0	insn 2: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_kfunc_fixed	7.1	insn 2: dereference of modified ctx ptr R1 off=8 disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_kfunc_fixed	7.2	insn 2: dereference of modified ctx ptr R1 off=8 disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_kfunc_fixed	7.3	insn 2: dereference of modified ctx ptr R1 off=8 disallowed
 selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_kfunc_var	6.1	insn 6: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_kfunc_var	7.0	insn 6: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_kfunc_var	7.1	insn 6: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_kfunc_var	7.2	insn 6: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_kfunc_var	7.3	insn 6: variable ctx access var_off=(0x0; 0x4) disallowed
 selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_kfunc_zero	6.1	insn 1: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_kfunc_zero	7.0	insn 1: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_kfunc_zero	7.1	insn 1: R1 type=ctx expected=fp
+selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_kfunc_zero	7.2	insn 1: R1 type=ctx expected=fp
+selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_kfunc_zero	7.3	insn 1: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_neg	4.19	insn 0: invalid bpf_context access off=-612 size=8
 selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_neg	5.4	insn 0: invalid bpf_context access off=-612 size=8
 selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_neg	5.10	insn 0: invalid bpf_context access off=-612 size=8
@@ -3231,6 +3266,18 @@ selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_zero	7.0	insn 2: 
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_zero	7.1	insn 2: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_zero	7.2	insn 2: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_zero	7.3	insn 2: R1 type=ctx expected=fp
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_kfunc_fixed	7.0	insn 0: invalid func unknown#195896080
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_kfunc_fixed	7.1	insn 0: invalid func unknown#195896080
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_kfunc_fixed	7.2	insn 0: invalid func unknown#195896080
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_kfunc_fixed	7.3	insn 0: invalid func unknown#195896080
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_kfunc_var	7.0	insn 6: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_kfunc_var	7.1	insn 6: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_kfunc_var	7.2	insn 6: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_kfunc_var	7.3	insn 6: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_kfunc_zero	7.0	insn 1: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_kfunc_zero	7.1	insn 1: R1 type=ctx expected=fp
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_kfunc_zero	7.2	insn 1: R1 type=ctx expected=fp
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_kfunc_zero	7.3	insn 1: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_neg	6.6	insn 0: invalid bpf_context access off=-612 size=8
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_neg	6.12	insn 0: invalid bpf_context access off=-612 size=8
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_neg	6.18	insn 0: invalid bpf_context access off=-612 size=8
@@ -3323,8 +3370,19 @@ selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_helper_write_zero	7.1	insn 2: R1 
 selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_helper_write_zero	7.2	insn 2: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_helper_write_zero	7.3	insn 2: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_kfunc_fixed	6.1	insn 2: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_kfunc_fixed	7.0	insn 2: dereference of modified ctx ptr R1 off=8 disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_kfunc_fixed	7.1	insn 2: dereference of modified ctx ptr R1 off=8 disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_kfunc_fixed	7.2	insn 2: dereference of modified ctx ptr R1 off=8 disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_kfunc_fixed	7.3	insn 2: dereference of modified ctx ptr R1 off=8 disallowed
 selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_kfunc_var	6.1	insn 6: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_kfunc_var	7.0	insn 6: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_kfunc_var	7.1	insn 6: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_kfunc_var	7.2	insn 6: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_kfunc_var	7.3	insn 6: variable ctx access var_off=(0x0; 0x4) disallowed
 selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_kfunc_zero	6.1	insn 1: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_kfunc_zero	7.1	insn 1: R1 type=ctx expected=fp
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_kfunc_zero	7.2	insn 1: R1 type=ctx expected=fp
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_kfunc_zero	7.3	insn 1: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_neg	4.19	insn 0: invalid bpf_context access off=-612 size=8
 selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_neg	5.4	insn 0: invalid bpf_context access off=-612 size=8
 selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_neg	5.10	insn 0: invalid bpf_context access off=-612 size=8
@@ -3424,8 +3482,20 @@ selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_helper_write_zero	7.1	insn 2: R
 selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_helper_write_zero	7.2	insn 2: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_helper_write_zero	7.3	insn 2: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_kfunc_fixed	6.1	insn 2: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_kfunc_fixed	7.0	insn 2: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_kfunc_fixed	7.1	insn 2: dereference of modified ctx ptr R1 off=8 disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_kfunc_fixed	7.2	insn 2: dereference of modified ctx ptr R1 off=8 disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_kfunc_fixed	7.3	insn 2: dereference of modified ctx ptr R1 off=8 disallowed
 selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_kfunc_var	6.1	insn 6: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_kfunc_var	7.0	insn 6: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_kfunc_var	7.1	insn 6: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_kfunc_var	7.2	insn 6: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_kfunc_var	7.3	insn 6: variable ctx access var_off=(0x0; 0x4) disallowed
 selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_kfunc_zero	6.1	insn 1: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_kfunc_zero	7.0	insn 1: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_kfunc_zero	7.1	insn 1: R1 type=ctx expected=fp
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_kfunc_zero	7.2	insn 1: R1 type=ctx expected=fp
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_kfunc_zero	7.3	insn 1: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_neg	5.4	insn 0: invalid bpf_context access off=-612 size=8
 selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_neg	5.10	insn 0: invalid bpf_context access off=-612 size=8
 selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_neg	5.15	insn 0: invalid bpf_context access off=-612 size=8
@@ -3526,8 +3596,19 @@ selftests	verifier_ctx.bpf.o:no_rewrite_tp_helper_write_zero	7.1	insn 2: R1 type
 selftests	verifier_ctx.bpf.o:no_rewrite_tp_helper_write_zero	7.2	insn 2: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_tp_helper_write_zero	7.3	insn 2: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_tp_kfunc_fixed	6.1	insn 2: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_tp_kfunc_fixed	7.0	insn 2: dereference of modified ctx ptr R1 off=8 disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_tp_kfunc_fixed	7.1	insn 2: dereference of modified ctx ptr R1 off=8 disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_tp_kfunc_fixed	7.2	insn 2: dereference of modified ctx ptr R1 off=8 disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_tp_kfunc_fixed	7.3	insn 2: dereference of modified ctx ptr R1 off=8 disallowed
 selftests	verifier_ctx.bpf.o:no_rewrite_tp_kfunc_var	6.1	insn 6: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_tp_kfunc_var	7.0	insn 6: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_tp_kfunc_var	7.1	insn 6: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_tp_kfunc_var	7.2	insn 6: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_tp_kfunc_var	7.3	insn 6: variable ctx access var_off=(0x0; 0x4) disallowed
 selftests	verifier_ctx.bpf.o:no_rewrite_tp_kfunc_zero	6.1	insn 1: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
+selftests	verifier_ctx.bpf.o:no_rewrite_tp_kfunc_zero	7.1	insn 1: R1 type=ctx expected=fp
+selftests	verifier_ctx.bpf.o:no_rewrite_tp_kfunc_zero	7.2	insn 1: R1 type=ctx expected=fp
+selftests	verifier_ctx.bpf.o:no_rewrite_tp_kfunc_zero	7.3	insn 1: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_tp_neg	4.19	insn 0: invalid bpf_context access off=-612 size=8
 selftests	verifier_ctx.bpf.o:no_rewrite_tp_neg	5.4	insn 0: invalid bpf_context access off=-612 size=8
 selftests	verifier_ctx.bpf.o:no_rewrite_tp_neg	5.10	insn 0: invalid bpf_context access off=-612 size=8
@@ -3761,11 +3842,23 @@ selftests	verifier_ctx.bpf.o:syscall_ctx_helper_zero_sized_write	6.18	insn 2: R1
 selftests	verifier_ctx.bpf.o:syscall_ctx_helper_zero_sized_write	6.19	insn 2: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
 selftests	verifier_ctx.bpf.o:syscall_ctx_helper_zero_sized_write	7.0	insn 2: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
 selftests	verifier_ctx.bpf.o:syscall_ctx_kfunc_fixed_off	6.1	insn 2: dereference of modified ctx ptr R1 off=4 disallowed
+selftests	verifier_ctx.bpf.o:syscall_ctx_kfunc_fixed_off	7.0	insn 2: dereference of modified ctx ptr R1 off=4 disallowed
 selftests	verifier_ctx.bpf.o:syscall_ctx_kfunc_u16_max_fixed_off	6.1	insn 2: dereference of modified ctx ptr R1 off=65535 disallowed
+selftests	verifier_ctx.bpf.o:syscall_ctx_kfunc_u16_max_fixed_off	7.0	insn 2: dereference of modified ctx ptr R1 off=65535 disallowed
+selftests	verifier_ctx.bpf.o:syscall_ctx_kfunc_u16_max_fixed_off	7.1	insn 2: invalid access to context, ctx_size=65535 off=65535 size=4
+selftests	verifier_ctx.bpf.o:syscall_ctx_kfunc_u16_max_fixed_off	7.2	insn 2: invalid access to context, ctx_size=65535 off=65535 size=4
+selftests	verifier_ctx.bpf.o:syscall_ctx_kfunc_u16_max_fixed_off	7.3	insn 2: invalid access to context, ctx_size=65535 off=65535 size=4
 selftests	verifier_ctx.bpf.o:syscall_ctx_kfunc_u16_max_var_off	6.1	insn 7: dereference of modified ctx ptr R1 off=1 disallowed
+selftests	verifier_ctx.bpf.o:syscall_ctx_kfunc_u16_max_var_off	7.0	insn 7: dereference of modified ctx ptr R1 off=1 disallowed
+selftests	verifier_ctx.bpf.o:syscall_ctx_kfunc_u16_max_var_off	7.1	insn 7: invalid access to context, ctx_size=65535 off=65536 size=4
+selftests	verifier_ctx.bpf.o:syscall_ctx_kfunc_u16_max_var_off	7.2	insn 7: invalid access to context, ctx_size=65535 off=65536 size=4
+selftests	verifier_ctx.bpf.o:syscall_ctx_kfunc_u16_max_var_off	7.3	insn 7: invalid access to context, ctx_size=65535 off=65536 size=4
 selftests	verifier_ctx.bpf.o:syscall_ctx_kfunc_unaligned_fixed_off	6.1	insn 2: dereference of modified ctx ptr R1 off=2 disallowed
+selftests	verifier_ctx.bpf.o:syscall_ctx_kfunc_unaligned_fixed_off	7.0	insn 2: dereference of modified ctx ptr R1 off=2 disallowed
 selftests	verifier_ctx.bpf.o:syscall_ctx_kfunc_unaligned_var_off	6.1	insn 7: variable ctx access var_off=(0x2; 0xfc) disallowed
+selftests	verifier_ctx.bpf.o:syscall_ctx_kfunc_unaligned_var_off	7.0	insn 7: variable ctx access var_off=(0x2; 0xfc) disallowed
 selftests	verifier_ctx.bpf.o:syscall_ctx_kfunc_var_off	6.1	insn 6: variable ctx access var_off=(0x0; 0xfc) disallowed
+selftests	verifier_ctx.bpf.o:syscall_ctx_kfunc_var_off	7.0	insn 6: variable ctx access var_off=(0x0; 0xfc) disallowed
 selftests	verifier_ctx.bpf.o:syscall_ctx_neg_var_off	5.15	insn 4: variable ctx access var_off=(0x0; 0xfffffffffffffffc) disallowed
 selftests	verifier_ctx.bpf.o:syscall_ctx_neg_var_off	6.1	insn 4: variable ctx access var_off=(0x0; 0xfffffffffffffffc) disallowed
 selftests	verifier_ctx.bpf.o:syscall_ctx_neg_var_off	6.6	insn 4: variable ctx access var_off=(0x0; 0xfffffffffffffffc) disallowed

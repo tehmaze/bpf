@@ -2,6 +2,7 @@ package verifier
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/tehmaze/bpf/ebpf"
@@ -67,5 +68,49 @@ func TestReadOnlyMapHelpers(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestLocalStorageMapFlags checks that a cgroup storage that the program can
+// only read or only write stays so for the value that bpf_get_local_storage
+// returns.
+func TestLocalStorageMapFlags(t *testing.T) {
+	const getLocalStorage = 81
+	load, store := ebpf.LdxDW(r3, r0, 0), ebpf.StDW(r0, 0, 1)
+	for _, tc := range []struct {
+		name   string
+		flags  uint32
+		access ebpf.Instruction
+
+		// want is the refusal, "" when the access is accepted.
+		want string
+	}{
+		{"load", 0, load, ""},
+		{"store", 0, store, ""},
+		{"load, read-only", mapFlagRdonlyProg, load, ""},
+		{"store, read-only", mapFlagRdonlyProg, store, "write into map forbidden"},
+		{"load, write-only", mapFlagWronlyProg, load, "read from map forbidden"},
+		{"store, write-only", mapFlagWronlyProg, store, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := Verify(&Program{
+				Instructions: []ebpf.Instruction{
+					ebpf.LdMapFD(r1, 0), ebpf.Mov64Imm(r2, 0), ebpf.CallImm(getLocalStorage),
+					tc.access, ebpf.Mov64Imm(r0, 1), ebpf.Exit(),
+				},
+				Type: progs.TypeCgroupSKB, GPL: true,
+				Maps: []MapSpec{{Type: maps.TypeCgroupStorage, KeySize: 8, ValueSize: 8, Flags: tc.flags}},
+			})
+			if tc.want == "" {
+				if err != nil {
+					t.Fatalf("rejected: %v", err)
+				}
+				return
+			}
+			var e *Error
+			if !errors.As(err, &e) || !strings.Contains(e.Msg, tc.want) {
+				t.Fatalf("got %v, want %q", err, tc.want)
+			}
+		})
 	}
 }

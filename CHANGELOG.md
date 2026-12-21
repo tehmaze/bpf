@@ -133,6 +133,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   kernel does.
 - `ebpf/verifier`: `bpf_ringbuf_submit` and `bpf_ringbuf_discard` take only
   memory that `bpf_ringbuf_reserve` returned.
+- `ebpf/verifier`: judges calls of more helpers in fentry, fexit and LSM
+  programs, checked against each release's helper probes.
 - `ebpf/verifier`: judges `bpf_skc_to_tcp_sock` and
   `bpf_skc_to_tcp_request_sock`, and `bpf_sk_release` of their result.
 - `ebpf/verifier`: judges the dynptr helpers: `bpf_dynptr_from_mem`, the ring
@@ -150,23 +152,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `ebpf`: `WithVerifier` makes `New` run a tracking verifier such as
   `verifier.New()`; programs it cannot judge still load, and
   `VM.Unverified` says why.
-- `support/tetragon`: reads Tetragon TracingPolicy resources and exported
-  events, evaluates kprobe, tracepoint, LSM and uprobe hooks, explains each
-  verdict, and reports which selectors, values and actions never fired.
-- `bpf-tracing`: `test`, `explain` and `coverage` commands for TracingPolicy
-  files and recorded events.
-- `bpf-tracing lint` checks a policy against a recorded kernel profile: that
-  its hooks exist, that Override targets allow error injection, and that the
-  kernel has the features the policy needs.
-- `bpf-tracing diff` searches for events on which two policies act
-  differently and prints a counterexample for each.
-- `schema/tracingpolicy.v1.8.0.json`, `v1.7.1.json` and `v1.7.0.json`: JSON
-  Schemas for TracingPolicy files, for editors and CI.
-- `support/tetragon`: checks policies against Tetragon v1.7.0 as well.
-- `support/tetragon`: rejects uprobes in a `TracingPolicyNamespaced` from
-  Tetragon v1.7.1 on; v1.7.0 still loads them, with a warning.
-- `bpf-tracing lint` flags a uprobe `Override` on kernels without uprobe
-  register writes (Linux 6.18).
+- The Tetragon TracingPolicy layer, `bpf-tracing` and their schemas are a
+  separate module, `github.com/tehmaze/bpf/tetragon`, with its own changelog
+  in `tetragon/CHANGELOG.md`.
 - `kernel`: a `Feature` category for kernel behaviour that a release
   introduced, starting with uprobe register writes.
 

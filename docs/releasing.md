@@ -29,7 +29,8 @@ For version 1.2.3:
    ```
 
    It prints the release notes when everything is in place, and otherwise
-   lists what is missing.
+   lists what is missing. It also builds and tests the `tetragon` module,
+   which is released separately on its own `tetragon/vX.Y.Z` tags.
 5. Commit, push `main` and wait for CI to pass.
 
 ## Tag it

@@ -1,7 +1,7 @@
 ---
 title: Extended BPF
 sidebar_label: Overview
-description: Package ebpf decodes, verifies, assembles and runs eBPF programs in user space.
+description: Package ebpf decodes, validates, assembles and runs eBPF programs in user space.
 ---
 
 Package `ebpf` implements Linux extended BPF in user space. It decodes and
@@ -13,7 +13,8 @@ It never talks to the kernel. `ebpf/object` loads clang-built ELF objects,
 with BTF and CO-RE relocations. `ebpf.Validate` checks structure only, and
 memory safety comes from bounds checks at run time; `ebpf/verifier` adds type
 and range tracking for socket filter, tc, XDP, some cgroup, kprobe,
-tracepoint, raw tracepoint and perf event programs. The interpreter has 18 map types and 62 helpers.
+tracepoint, raw tracepoint (also writable) and perf event programs. The
+interpreter has 18 map types and 62 helpers.
 
 The API reference, with runnable examples, is on
 [pkg.go.dev](https://pkg.go.dev/github.com/tehmaze/bpf/ebpf).

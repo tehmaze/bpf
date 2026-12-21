@@ -1,6 +1,6 @@
 // Package ebpf implements Linux extended BPF (eBPF) in pure Go.
 //
-// It decodes and encodes instructions, disassembles them, verifies programs,
+// It decodes and encodes instructions, disassembles them, validates programs,
 // assembles them from labels, and runs them in user space. The binary
 // encoding is that of RFC 9669 plus the Linux extensions in
 // include/uapi/linux/bpf.h; the textual form matches the LLVM BPF assembler

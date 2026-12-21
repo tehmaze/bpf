@@ -1,7 +1,7 @@
 ---
 title: eBPF concepts
 sidebar_label: Concepts
-description: Registers and calling conventions, the structural verifier, memory and faults, maps, helpers, tail calls and kernel targets in package ebpf.
+description: Registers and calling conventions, structural validation, memory and faults, maps, helpers, tail calls and kernel targets in package ebpf.
 ---
 
 import CodeBlock from '@theme/CodeBlock';
@@ -45,7 +45,7 @@ A VM runs a program in one of two ways:
 Loads and stores are little endian, whatever the host. `LD_ABS` and `LD_IND`
 read the packet in network byte order, as in the kernel.
 
-## Verification
+## Validation and verification
 
 `ebpf.New` runs `ebpf.Validate` before it builds a VM. These checks are
 structural. They check that:
@@ -64,8 +64,9 @@ The kernel's verifier also tracks the type and range of every register, and
 proves that each memory access is safe and that each loop ends.
 `ebpf.Validate` does neither: it accepts loops and passes programs the kernel
 refuses. The `ebpf/verifier` package does that tracking for socket filter, tc,
-XDP, some cgroup, kprobe, tracepoint, raw tracepoint and perf event programs,
-and `ebpf.WithVerifier(verifier.New())` makes `ebpf.New` run it. For the other
+XDP, some cgroup, kprobe, tracepoint, raw tracepoint (also writable) and perf
+event programs, and `ebpf.WithVerifier(verifier.New())` makes `ebpf.New` run
+it. For the other
 program types, `bpf-loadcheck` or a real kernel answers whether the kernel
 would load the program.
 

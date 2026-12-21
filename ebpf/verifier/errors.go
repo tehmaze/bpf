@@ -78,7 +78,9 @@ func (k Kind) String() string {
 }
 
 // ErrNotImplemented is returned for a program that uses something the
-// verifier cannot judge yet. It is neither an acceptance nor a rejection.
+// verifier cannot judge yet. It is neither an acceptance nor a rejection. The
+// message ends with the slot of the instruction where the walk stopped, when
+// there is one.
 var ErrNotImplemented = errors.New("verifier: not implemented")
 
 // Error is a rejection. Msg is worded as the kernel words it in its log,

@@ -339,8 +339,13 @@ func (w *walker) path(cur *branch, pending *[]branch) error {
 		alt, done, err := w.step(st, pc)
 		if err != nil {
 			var e *Error
-			if errors.As(err, &e) && e.Insn < 0 {
-				e.Insn = pc
+			switch {
+			case errors.As(err, &e):
+				if e.Insn < 0 {
+					e.Insn = pc
+				}
+			case errors.Is(err, ErrNotImplemented):
+				return fmt.Errorf("%w (insn %d)", err, pc)
 			}
 			return err
 		}

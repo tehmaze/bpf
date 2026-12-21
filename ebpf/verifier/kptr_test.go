@@ -2,6 +2,7 @@ package verifier
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/tehmaze/bpf/ebpf"
@@ -67,6 +68,60 @@ func TestKptrFieldAccess(t *testing.T) {
 			}
 			if !errors.Is(err, ErrNotImplemented) {
 				t.Fatalf("want not implemented, got %v", err)
+			}
+		})
+	}
+}
+
+// TestKptrMapFlags checks a map that has kptrs and that the program can only
+// read or only write, which Linux 6.1 still creates: the flag refuses an
+// access whether or not it touches a kptr field, and an access that the flag
+// allows is judged by its place.
+func TestKptrMapFlags(t *testing.T) {
+	const field, plain = 8, 16
+	load := func(off int16) ebpf.Instruction { return ebpf.LdxDW(r1, r0, off) }
+	store := func(off int16) ebpf.Instruction { return ebpf.StDW(r0, off, 1) }
+	for _, tc := range []struct {
+		name   string
+		flags  uint32
+		access ebpf.Instruction
+
+		// want is the refusal, "" for an accepted program.
+		want    string
+		unjudge bool
+	}{
+		{"read-only, store over the field", mapFlagRdonlyProg, store(field), "write into map forbidden", false},
+		{"read-only, store beside the field", mapFlagRdonlyProg, store(plain), "write into map forbidden", false},
+		{"read-only, load of the field", mapFlagRdonlyProg, load(field), "", true},
+		{"read-only, load beside the field", mapFlagRdonlyProg, load(plain), "", false},
+		{"write-only, load of the field", mapFlagWronlyProg, load(field), "read from map forbidden", false},
+		{"write-only, store over the field", mapFlagWronlyProg, store(field), "", true},
+		{"write-only, store beside the field", mapFlagWronlyProg, store(plain), "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := kptrMap()
+			m.Flags = tc.flags
+			insns := build(t, func(a *ebpf.Assembler) {
+				lookup(a, 0)
+				a.Jump(ebpf.JeqImm(r0, 0, 0), "out")
+				a.Emit(tc.access)
+				a.Label("out")
+				a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+			})
+			_, err := Verify(&Program{Instructions: insns, Type: progs.TypeSchedCLS, GPL: true, Maps: []MapSpec{m}},
+				WithKernel(kernelOf(t, "6.1")))
+			var e *Error
+			switch {
+			case tc.unjudge:
+				if !errors.Is(err, ErrNotImplemented) {
+					t.Fatalf("got %v, want ErrNotImplemented", err)
+				}
+			case tc.want != "":
+				if !errors.As(err, &e) || !strings.Contains(e.Msg, tc.want) {
+					t.Fatalf("got %v, want %q", err, tc.want)
+				}
+			case err != nil:
+				t.Fatalf("rejected: %v", err)
 			}
 		})
 	}

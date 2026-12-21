@@ -109,11 +109,14 @@ func TestOracleLSMProbeLoadNull(t *testing.T) {
 	// The program loads through the file argument without a NULL check.
 	// Linux 6.6 to 6.19 treat that argument as trusted and non-NULL: the JIT
 	// emits a plain load with no exception entry, and the anonymous mapping
-	// of this test oopses the kernel (this is the public state of the
-	// kernel: the file argument of bpf_lsm_mmap_file was later annotated
-	// __nullable). Linux 7.0 and later refuse the program until it checks
-	// for NULL. The probe loads of the NULL case exist before 6.6 only; the
-	// walk test below covers the later kernels without a NULL dereference.
+	// of this test oopses the kernel. Upstream commit 94e948b7e684 ("bpf:
+	// annotate file argument as __nullable in bpf_lsm_mmap_file"), first
+	// released in Linux 7.0, makes the verifier require the check, so 7.0
+	// and later refuse the program. It is not in the stable releases this
+	// harness pins (6.6.164, 6.12.121, 6.18.67 and 6.19.12 all oops), and no
+	// stable backport of it was found on the stable lists. The probe loads
+	// of the NULL case exist before 6.6 only; the walk test below covers the
+	// later kernels without a NULL dereference.
 	if kv.AtLeast(bpf.KernelVersion{Major: 6, Minor: 6}) {
 		t.Skipf("the file argument of mmap_file is trusted and non-NULL on Linux 6.6 to 6.19 and refused unchecked from 7.0: a NULL load oopses, this is %v", kv)
 	}

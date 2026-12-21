@@ -151,6 +151,10 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   `bpf_dynptr_from_xdp`, `bpf_dynptr_slice`, `bpf_dynptr_adjust`,
   `bpf_dynptr_clone`, `bpf_dynptr_copy` and others) per release, stores over
   dynptr stack slots, and the end of a dynptr's slices.
+- `ebpf/verifier`: judges syscall programs: context access, the context
+  passed to helpers and kfuncs, and the `bpf_sys_bpf`, `bpf_sys_close` and
+  `bpf_btf_find_by_name_kind` helpers. `Result.CtxSize` gives the smallest
+  context buffer such a program may run with.
 - `ebpf/verifier`: judges loads through BTF pointers and narrow argument
   loads in fentry, fexit and LSM programs.
 - `ebpf/verifier`: a load through `mmap_file`'s first argument needs a null

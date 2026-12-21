@@ -192,9 +192,10 @@ kernel, is in [docs/semantics.md](docs/semantics.md).
 
 - `ebpf.Validate` is structural only. `ebpf/verifier` tracks types and ranges,
   but it judges socket filter, tc, XDP, cgroup, kprobe, tracepoint, raw
-  tracepoint (also writable), perf event, flow dissector, LWT, socket, fentry,
-  fexit and LSM programs only, and returns not implemented for the other
-  program types. Both checkers still disagree with the kernel on some programs.
+  tracepoint (also writable), perf event, flow dissector, LWT, socket,
+  syscall, fentry, fexit and LSM programs only, and returns not implemented
+  for the other program types. Both checkers still disagree with the kernel
+  on some programs.
 - No pcap-expression compiler.
 - eBPF memory accesses are little endian, whatever the byte order of the
   bytecode.

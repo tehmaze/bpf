@@ -75,6 +75,12 @@ type Env struct {
 	// [ErrSeqOverflow] makes the helper return -EOVERFLOW, as a full
 	// seq_file buffer does. nil means the helper returns -EOPNOTSUPP.
 	Seq io.Writer
+
+	// Sockets are the sockets that bpf_sk_lookup_tcp, bpf_sk_lookup_udp,
+	// bpf_skc_lookup_tcp and the other socket helpers can find, see
+	// [Socket] and [Env.FindSocket]. Empty means every lookup returns
+	// NULL.
+	Sockets []*Socket
 }
 
 // ErrSeqOverflow is the error that [Env.Seq] returns when the seq_file is

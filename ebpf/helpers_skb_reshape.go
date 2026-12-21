@@ -83,6 +83,11 @@ const (
 	adjRoomDecapL3 = AdjRoomDecapL3IPv4 | AdjRoomDecapL3IPv6
 	adjRoomDecapL4 = AdjRoomDecapL4GRE | AdjRoomDecapL4UDP
 
+	// adjRoomEarlyBad are the unknown flags that even the newest releases
+	// refuse before the length, protocol and mode checks: the sweep saw bit 20
+	// refused early and bit 12 late, so the boundary is a guess (bit 16).
+	adjRoomEarlyBad = 0x00ffffffffff0000
+
 	// adjRoomMaxDiff is the largest len_diff, in either direction.
 	adjRoomMaxDiff = 0xfff
 
@@ -109,14 +114,14 @@ const (
 // is accepted, and MAC mode gives -ENOTSUPP. The dates come from the kernel
 // history and are first guesses that the oracle corrects: the encapsulation
 // flags, FIXED_GSO and BPF_ADJ_ROOM_MAC from 5.4, NO_CSUM_RESET from 5.15,
-// the L3 decap flags from 6.6 and the L4 decap flags from 6.18.
+// the L3 decap flags from 6.6 and the L4 decap flags from 7.3.
 var (
 	adjRoomFlagsSince   = bpf.KernelVersion{Major: 5, Minor: 4}
 	adjRoomNoCsumSince  = bpf.KernelVersion{Major: 5, Minor: 10}
 	adjRoomL2EthSince   = bpf.KernelVersion{Major: 5, Minor: 15}
 	adjRoomFlagsLate    = bpf.KernelVersion{Major: 7, Minor: 3}
 	adjRoomDecapL3Since = bpf.KernelVersion{Major: 6, Minor: 6}
-	adjRoomDecapL4Since = bpf.KernelVersion{Major: 6, Minor: 18}
+	adjRoomDecapL4Since = bpf.KernelVersion{Major: 7, Minor: 3}
 	adjRoomModeMACSince = bpf.KernelVersion{Major: 5, Minor: 4}
 )
 
@@ -173,7 +178,9 @@ func skbSince(s *ctx.SKB, v bpf.KernelVersion) bool {
 // A shrink with one of BPF_F_ADJ_ROOM_DECAP_L3_IPV4 and _IPV6 sets
 // skb->protocol to that of the flag, and a grow with ENCAP_L3_IPV4 or _IPV6
 // to the protocol of the outer header the flag names. A shrink that would cut
-// past the end of the packet gives -ENOMEM (unverified). From
+// past the end of the packet gives -ENOMEM (unverified). Both DECAP_L3 flags
+// give -EINVAL, and so does a DECAP_L4 flag in MAC mode without a DECAP_L3
+// flag (the sweep saw both on 6.6 and 7.3). From
 // [adjRoomFlagsLate] the unknown flags are checked after the mode instead of
 // before the length. The GSO state and the inner header
 // offsets that the helper keeps are not visible to a program in a test run
@@ -263,8 +270,16 @@ func helperSkbAdjustRoom(c *Call) (uint64, error) {
 		abs = -uint64(int64(diff))
 	}
 	late := skbSince(s, adjRoomFlagsLate)
+	old := !skbSince(s, adjRoomFlagsSince)
 	if !late && flags&^adjRoomFlagsOf(s) != 0 {
 		return negErrno(eINVAL), nil
+	}
+	if late && flags&adjRoomEarlyBad != 0 {
+		return negErrno(eINVAL), nil
+	}
+	modeOK := mode == AdjRoomNet || (mode == AdjRoomMAC && skbSince(s, adjRoomModeMACSince))
+	if old && !modeOK {
+		return negErrno(skbENOTSUPP), nil
 	}
 	if abs > adjRoomMaxDiff {
 		return negErrno(eFAULT), nil
@@ -280,12 +295,11 @@ func helperSkbAdjustRoom(c *Call) (uint64, error) {
 	}
 	_, _, net := s.Offsets()
 	off := net
-	switch {
-	case mode == AdjRoomNet:
-		off += base
-	case mode == AdjRoomMAC && skbSince(s, adjRoomModeMACSince):
-	default:
+	if !modeOK {
 		return negErrno(skbENOTSUPP), nil
+	}
+	if mode == AdjRoomNet {
+		off += base
 	}
 
 	if late && flags&^adjRoomFlagsOf(s) != 0 {
@@ -294,7 +308,10 @@ func helperSkbAdjustRoom(c *Call) (uint64, error) {
 
 	minLen := base
 	if flags&(adjRoomDecapL3|adjRoomDecapL4) != 0 {
-		if !shrink {
+		switch {
+		case !shrink,
+			flags&adjRoomDecapL3 == adjRoomDecapL3,
+			flags&adjRoomDecapL3 == 0 && mode == AdjRoomMAC:
 			return negErrno(eINVAL), nil
 		}
 		switch flags & adjRoomDecapL3 {

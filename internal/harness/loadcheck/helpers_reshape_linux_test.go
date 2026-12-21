@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"testing"
 
+	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/progs"
 )
@@ -110,7 +111,11 @@ func reshapeOracle(t *testing.T, helper int32, cases []struct {
 			if !ok {
 				t.Fatalf("no frame %q", tc.frame)
 			}
-			kr := metaRun(t, k, metaCase{typ: progs.TypeSchedCLS, helper: helper, frame: f, body: reshapeBody(tc.steps)})
+			// A truncated IPv6 frame that releases before 5.10 run makes the
+			// helper read past the packet: the bytes that come back are
+			// garbage, so only the results and lengths are compared there.
+			garbage := tc.frame == "v6 short" && !k.AtLeast(bpf.KernelVersion{Major: 5, Minor: 10})
+			kr := metaRun(t, k, metaCase{typ: progs.TypeSchedCLS, helper: helper, frame: f, body: reshapeBody(tc.steps), noPacket: garbage})
 			if kr != nil {
 				for i := range tc.steps {
 					t.Logf("kernel: step %d returned %d, len %d, protocol %#x", i, int64(kr.slots[3*i]), kr.slots[3*i+1], kr.slots[3*i+2])
@@ -220,6 +225,20 @@ func TestOracleSkbAdjustRoom(t *testing.T) {
 		one("flag unknown, bad mode", "v4", 8, 2, 1<<12),
 		one("flag unknown, not ip", "arp", 8, roomNet, 1<<12),
 		one("bad length, bad mode", "v4", 5000, 2, 0),
+		one("bad mode, not ip", "arp", 8, 2, 0),
+		one("late flag 11, not ip", "arp", 8, roomNet, 1<<11),
+		one("late flag 13, not ip", "arp", 8, roomNet, 1<<13),
+		one("late flag 14, not ip", "arp", 8, roomNet, 1<<14),
+		one("late flag 15, not ip", "arp", 8, roomNet, 1<<15),
+		one("late flag 16, not ip", "arp", 8, roomNet, 1<<16),
+		one("late flag 17, not ip", "arp", 8, roomNet, 1<<17),
+		one("late flag 24, not ip", "arp", 8, roomNet, 1<<24),
+		one("late flag 32, not ip", "arp", 8, roomNet, 1<<32),
+		one("late flag 40, not ip", "arp", 8, roomNet, 1<<40),
+		one("late flag 55, not ip", "arp", 8, roomNet, 1<<55),
+		one("late flag 63, not ip", "arp", 8, roomNet, 1<<63),
+		one("decap l4 alone in net mode", "v4", -8, roomNet, dudp),
+		one("decap l4 with l3 in net mode", "v4", -28, roomNet, d4|dudp),
 		one("bad length, not ip", "arp", 5000, roomNet, 0),
 
 		one("fixed gso, grow", "v4", 8, roomNet, fixed),

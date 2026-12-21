@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf/ctx"
 )
 
 // Helper IDs of the dynptr helpers, matching enum bpf_func_id in the Linux
@@ -48,6 +49,18 @@ const (
 	dynptrReadOnly    = 1 << 31
 	dynptrTypeLocal   = 1 << dynptrTypeShift
 	dynptrTypeRingBuf = 2 << dynptrTypeShift
+
+	// The types of the dynptrs that the kfuncs of kfunc_dynptr.go make
+	// over the packet of the context.
+	dynptrTypeSkb     = 3 << dynptrTypeShift
+	dynptrTypeXdp     = 4 << dynptrTypeShift
+	dynptrTypeSkbMeta = 5 << dynptrTypeShift
+
+	// The flags of bpf_skb_store_bytes, BPF_F_RECOMPUTE_CSUM and
+	// BPF_F_INVALIDATE_HASH, which bpf_dynptr_write takes for a dynptr over a
+	// socket buffer.
+	skbFRecomputeCsum  = 1
+	skbFInvalidateHash = 2
 )
 
 // The dynptr helpers are part of [DefaultHelpers]:
@@ -65,8 +78,12 @@ const (
 // bytes 0 to 7 the guest pointer to the first byte of the memory (0 for a
 // NULL, invalid dynptr), bytes 8 to 11 a size word with the size in bits 0 to
 // 23, the type in bits 28 to 30 (1 local, 2 ringbuf) and the read-only flag
-// in bit 31, and bytes 12 to 15 the offset into the memory, which is 0 for
-// the dynptrs these helpers make. The layout follows the kernel's, but
+// in bit 31, and bytes 12 to 15 the offset into the memory, which is 0 until
+// bpf_dynptr_adjust moves it. As in the kernel, the size is the number of
+// bytes the program can reach from that offset. A dynptr over the packet
+// (type 3 skb, 4 xdp, 5 skb metadata) holds the context region as its
+// pointer and finds the packet through the context at each use, so that it
+// follows a change of the packet. The layout follows the kernel's, but
 // programs must not depend on it: the verifier rejects any direct access to
 // a dynptr.
 //
@@ -87,9 +104,12 @@ const (
 // of src. It returns -EINVAL for an invalid dynptr or non-zero flags, and
 // -E2BIG when offset+len exceeds the size of the dynptr; a len of 0 is
 // allowed. bpf_dynptr_write(dst, offset, src, len, flags) is its mirror and
-// also returns -EINVAL for a read-only dynptr. bpf_dynptr_data(ptr, offset,
+// also returns -EINVAL for a read-only dynptr; flags other than 0 are -EINVAL
+// too, except BPF_F_RECOMPUTE_CSUM and BPF_F_INVALIDATE_HASH on a dynptr over
+// a socket buffer. bpf_dynptr_data(ptr, offset,
 // len) returns a pointer to len bytes at offset, or 0 for an invalid or
-// read-only dynptr and for a range outside the dynptr. The checks are made in
+// read-only dynptr, for a dynptr over the packet (use bpf_dynptr_slice) and
+// for a range outside the dynptr. The checks are made in
 // that order, so an invalid dynptr gives -EINVAL even when the range is also
 // out of bounds. The offset and len arguments are 32-bit values.
 func registerDynptrHelpers(h *HelperSet, _ *helperConfig) {
@@ -118,11 +138,11 @@ type dynptr struct {
 func (d dynptr) valid() bool { return d.data != 0 }
 
 // length is the number of bytes the program can reach.
-func (d dynptr) length() uint64 {
-	if uint64(d.offset) > uint64(d.size) {
-		return 0
-	}
-	return uint64(d.size - d.offset)
+func (d dynptr) length() uint64 { return uint64(d.size) }
+
+// packet reports whether the dynptr is over the packet of the context.
+func (d dynptr) packet() bool {
+	return d.typ == dynptrTypeSkb || d.typ == dynptrTypeXdp || d.typ == dynptrTypeSkbMeta
 }
 
 // inRange reports whether offset and n lie within the dynptr.
@@ -165,13 +185,52 @@ func storeDynptr(c *Call, ptr uint64, d dynptr) error {
 	return nil
 }
 
-// dynptrBytes returns the n bytes at offset of d.
-func dynptrBytes(c *Call, d dynptr, offset, n uint32, write bool) ([]byte, error) {
-	addr := d.data + uint64(d.offset) + uint64(offset)
-	if write {
-		return c.WritableBytes(addr, uint64(n))
+// dynptrSpan returns the n bytes at offset of d, which the caller has checked
+// against its size, and the guest address of the first. For a dynptr over the
+// packet the bytes come from the context as it is now; when the packet has
+// become shorter than the range, errno is the errno that the kernel's packet
+// accessors return, EFAULT, and the bytes are nil. A fault in the memory of
+// another dynptr is an error.
+func dynptrSpan(c *Call, d dynptr, offset, n uint32, write bool) (b []byte, addr uint64, errno int, err error) {
+	if d.packet() {
+		return packetSpan(c, d, offset, n)
 	}
-	return c.Bytes(addr, uint64(n))
+	addr = d.data + uint64(d.offset) + uint64(offset)
+	if write {
+		b, err = c.WritableBytes(addr, uint64(n))
+	} else {
+		b, err = c.Bytes(addr, uint64(n))
+	}
+	return b, addr, 0, err
+}
+
+// packetSpan is dynptrSpan for a dynptr over the packet.
+func packetSpan(c *Call, d dynptr, offset, n uint32) (b []byte, addr uint64, errno int, err error) {
+	var view []byte
+	var start int
+	switch x := c.Context().(type) {
+	case *ctx.SKB:
+		if d.typ == dynptrTypeXdp {
+			return nil, 0, 0, fmt.Errorf("%w: an XDP dynptr used with a socket buffer", bpf.ErrInvalidProgram)
+		}
+		start, _, _ = x.Offsets()
+		if d.typ == dynptrTypeSkb {
+			view = x.Data()
+		}
+	case *ctx.XDP:
+		if d.typ != dynptrTypeXdp {
+			return nil, 0, 0, fmt.Errorf("%w: a socket buffer dynptr used with an XDP context", bpf.ErrInvalidProgram)
+		}
+		v, _ := x.Load(0, 4)
+		start, view = int(v.V), x.Data()
+	default:
+		return nil, 0, 0, fmt.Errorf("%w: a dynptr over the packet without a packet context", bpf.ErrInvalidProgram)
+	}
+	lo := uint64(d.offset) + uint64(offset)
+	if lo+uint64(n) > uint64(len(view)) {
+		return nil, 0, eFAULT, nil
+	}
+	return view[lo : lo+uint64(n)], (uint64(regionPacket)<<32 | uint64(start)) + lo, 0, nil
 }
 
 func helperDynptrFromMem(c *Call) (uint64, error) {
@@ -246,9 +305,12 @@ func helperDynptrRead(c *Call) (uint64, error) {
 	if !d.inRange(offset, n) {
 		return negErrno(e2BIG), nil
 	}
-	from, err := dynptrBytes(c, d, offset, n, false)
+	from, _, errno, err := dynptrSpan(c, d, offset, n, false)
 	if err != nil {
 		return 0, err
+	}
+	if errno != 0 {
+		return negErrno(errno), nil
 	}
 	to, err := c.WritableBytes(dst, uint64(n))
 	if err != nil {
@@ -272,16 +334,21 @@ func helperDynptrWrite(c *Call) (uint64, error) {
 	if !d.inRange(offset, n) {
 		return negErrno(e2BIG), nil
 	}
-	if flags != 0 {
+	// A dynptr over a socket buffer takes the flags of bpf_skb_store_bytes
+	// that a store can honour; the checksum is not modelled.
+	if flags != 0 && (d.typ != dynptrTypeSkb || flags&^(skbFRecomputeCsum|skbFInvalidateHash) != 0) {
 		return negErrno(eINVAL), nil
 	}
 	from, err := c.Bytes(src, uint64(n))
 	if err != nil {
 		return 0, err
 	}
-	to, err := dynptrBytes(c, d, offset, n, true)
+	to, _, errno, err := dynptrSpan(c, d, offset, n, true)
 	if err != nil {
 		return 0, err
+	}
+	if errno != 0 {
+		return negErrno(errno), nil
 	}
 	copy(to, from)
 	return 0, nil
@@ -293,7 +360,7 @@ func helperDynptrData(c *Call) (uint64, error) {
 		return 0, err
 	}
 	offset, n := uint32(c.R2), uint32(c.R3)
-	if !d.valid() || d.ro || !d.inRange(offset, n) {
+	if !d.valid() || d.ro || d.packet() || !d.inRange(offset, n) {
 		return 0, nil
 	}
 	return d.data + uint64(d.offset) + uint64(offset), nil

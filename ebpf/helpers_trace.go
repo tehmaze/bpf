@@ -270,16 +270,25 @@ func probeRead(c *Call, src probeSrc) (uint64, error) {
 	if err != nil {
 		return 0, err
 	}
-	if src.vm && c.readVM(dst, c.R3) {
+	if probeFetch(c, dst, c.R3, src) {
 		return 0, nil
 	}
+	clear(dst)
+	return negErrno(c.probeFault(src, c.R3)), nil
+}
+
+// probeFetch reads len(dst) bytes at addr from the places src names and
+// reports whether it found them. dst may be partly written when it did not.
+func probeFetch(c *Call, dst []byte, addr uint64, src probeSrc) bool {
+	if src.vm && c.readVM(dst, addr) {
+		return true
+	}
 	for _, m := range src.spaces(c.Env()) {
-		if m.Read(dst, c.R3) == nil {
-			return 0, nil
+		if m.Read(dst, addr) == nil {
+			return true
 		}
 	}
-	clear(dst)
-	return negErrno(c.probeFault(src)), nil
+	return false
 }
 
 // probeReadStr implements the _str variants of probeRead.
@@ -292,21 +301,31 @@ func probeReadStr(c *Call, src probeSrc) (uint64, error) {
 	if err != nil {
 		return 0, err
 	}
+	if n, ok := probeFetchStr(c, dst, c.R3, src); ok {
+		return uint64(n), nil
+	}
+	clear(dst)
+	return negErrno(c.probeFault(src, c.R3)), nil
+}
+
+// probeFetchStr reads the string at addr into dst from the places src names,
+// and returns the length that the helper reports, with true, or false when it
+// found none.
+func probeFetchStr(c *Call, dst []byte, addr uint64, src probeSrc) (int, bool) {
 	if src.vm {
-		if n, ok := c.readVMString(dst, c.R3); ok {
-			return uint64(n), nil
+		if n, ok := c.readVMString(dst, addr); ok {
+			return n, true
 		}
 	}
 	for _, m := range src.spaces(c.Env()) {
-		if n, err := m.ReadString(dst, c.R3); err == nil {
+		if n, err := m.ReadString(dst, addr); err == nil {
 			if m != nil && m == c.Env().User && m != c.Env().Kernel {
-				n = c.userStrTail(dst, n, c.R3, m)
+				n = c.userStrTail(dst, n, addr, m)
 			}
-			return uint64(n), nil
+			return n, true
 		}
 	}
-	clear(dst)
-	return negErrno(c.probeFault(src)), nil
+	return 0, false
 }
 
 // emptyUserStrNewest is the first release measured to return 1 for an empty
@@ -352,11 +371,11 @@ const userSpaceEnd = 1 << 47
 // read it; every other failure is -EFAULT. The VM's own regions count as
 // kernel memory. Observed on Linux 5.10 to 7.3, the kernels whose test runs
 // reach these helpers.
-func (c *Call) probeFault(src probeSrc) int {
-	if !src.kernelOnly || c.R3 >= userSpaceEnd {
+func (c *Call) probeFault(src probeSrc, addr uint64) int {
+	if !src.kernelOnly || addr >= userSpaceEnd {
 		return eFAULT
 	}
-	if id := c.R3 >> 32; id != 0 && id < uint64(len(c.m.regions)) {
+	if id := addr >> 32; id != 0 && id < uint64(len(c.m.regions)) {
 		return eFAULT
 	}
 	return eRANGE

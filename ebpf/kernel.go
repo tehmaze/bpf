@@ -349,7 +349,10 @@ func (c *config) gateCall(pc int, ins Instruction) error {
 	case CallPseudo:
 		return c.needs(pc, featCallLocal, featureISA[featCallLocal])
 	case CallKfunc:
-		return c.needs(pc, featCallKfunc, featureISA[featCallKfunc])
+		if err := c.needs(pc, featCallKfunc, featureISA[featCallKfunc]); err != nil {
+			return err
+		}
+		return c.gateKfunc(pc, ins.Imm)
 	case CallHelper:
 		return c.gateHelper(pc, ins.Imm)
 	}

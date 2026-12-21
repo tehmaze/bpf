@@ -79,6 +79,7 @@ var kfuncRegistrars []func(*KfuncSet)
 //	bpf_iter_task_vma_new, _next, _destroy  task VMA iterator (no VMAs)
 //	bpf_copy_from_user_str            copy a user string, from Env.User
 //	bpf_sock_destroy                  abort a socket of Env.Sockets (kfunc_sock.go)
+//	bpf_dynptr_*, bpf_probe_read_*_dynptr  dynptr kfuncs (kfunc_dynptr.go)
 //
 // See the documentation of each function in kfunc_str.go and kfunc_iter.go
 // for its result values; [KfuncPrototype] describes their arguments.

@@ -405,9 +405,10 @@ func (s *Set) ISASince(f ISA) (bpf.KernelVersion, bool) {
 }
 
 // FeatureSince returns the mainline release that introduced a capability. It
-// reports false for a set that is not a mainline one (the nil set is).
+// reports false for a set that is not a mainline one (the nil set is), and for a
+// capability that no release decides, such as [FeatureBPFLSM].
 func (s *Set) FeatureSince(f Feature) (bpf.KernelVersion, bool) {
-	if f >= numFeatures || (s != nil && !s.mainline) {
+	if f >= numFeatures || featureInfo[f].since.IsZero() || (s != nil && !s.mainline) {
 		return bpf.KernelVersion{}, false
 	}
 	return featureInfo[f].since, true

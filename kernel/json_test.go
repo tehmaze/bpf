@@ -375,22 +375,30 @@ func TestParseNamedProgTypeNumber(t *testing.T) {
 }
 
 func TestFeatureJSONRoundTrip(t *testing.T) {
-	for _, st := range []kernel.State{kernel.Present, kernel.Absent} {
+	for _, c := range []struct {
+		f  kernel.Feature
+		st kernel.State
+	}{
+		{kernel.FeatureUprobeRegsWrite, kernel.Present},
+		{kernel.FeatureUprobeRegsWrite, kernel.Absent},
+		{kernel.FeatureBPFLSM, kernel.Present},
+		{kernel.FeatureMainlineTracepointFields, kernel.Absent},
+	} {
 		b := kernel.NewBuilder("feature-test")
-		b.SetFeature(kernel.FeatureUprobeRegsWrite, st)
+		b.SetFeature(c.f, c.st)
 		data, err := b.Set().MarshalJSON()
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(string(data), `"features"`) || !strings.Contains(string(data), "uprobe_regs_write") {
+		if !strings.Contains(string(data), `"features"`) || !strings.Contains(string(data), c.f.String()) {
 			t.Fatalf("features missing from %s", data)
 		}
 		var back kernel.Set
 		if err := back.UnmarshalJSON(data); err != nil {
 			t.Fatal(err)
 		}
-		if got := back.Feature(kernel.FeatureUprobeRegsWrite); got != st {
-			t.Errorf("round trip: %v, want %v", got, st)
+		if got := back.Feature(c.f); got != c.st {
+			t.Errorf("round trip of %v: %v, want %v", c.f, got, c.st)
 		}
 	}
 	var s kernel.Set

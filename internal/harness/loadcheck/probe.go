@@ -46,6 +46,10 @@ const (
 
 	// ProbeSyscalls measures which system calls the kernel implements.
 	ProbeSyscalls
+
+	// ProbeFeatures reads the capabilities of [kernel.Feature] that the
+	// kernel shows in securityfs and tracefs.
+	ProbeFeatures
 )
 
 // SyscallMethod says how [Probe] finds out whether the kernel implements a

@@ -155,7 +155,8 @@ func (f ISA) String() string {
 
 // Feature is a kernel capability that no table of the kernel sources dates:
 // a behaviour of the kernel rather than an instruction, a helper or a type.
-// The release that introduced it is carried by hand, see [Set.FeatureSince].
+// The release that introduced it is carried by hand, see [Set.FeatureSince];
+// a capability that depends on how a kernel is configured has none.
 type Feature uint8
 
 // The kernel capabilities.
@@ -165,17 +166,36 @@ const (
 	// uprobe needs.
 	FeatureUprobeRegsWrite Feature = iota
 
+	// FeatureBPFLSM says that the BPF LSM is active: "bpf" is in the list of
+	// security modules the kernel started, so the LSM hooks call the
+	// programs attached to them. A kernel can have the program type
+	// without it, and then the programs load and attach but never run. The
+	// list depends on the configuration and on the lsm= boot parameter, so
+	// a mainline set says [Unknown], and a profile says what the kernel does
+	// when it starts without that parameter.
+	FeatureBPFLSM
+
+	// FeatureMainlineTracepointFields says that a tracepoint record starts
+	// with the common fields of mainline and no others, so that a field has
+	// the position it has on mainline. Some distribution kernels add the
+	// field common_preempt_lazy_count after the common fields, which moves
+	// every field of the tracepoint itself up by one.
+	FeatureMainlineTracepointFields
+
 	numFeatures
 )
 
 // featureInfo gives the name of each capability and the mainline release
-// that introduced it.
+// that introduced it, the zero version for one that no release decides.
 var featureInfo = [numFeatures]struct {
 	name  string
 	since bpf.KernelVersion
 }{
 	// Linux 6.18, commit 7384893d970e.
 	FeatureUprobeRegsWrite: {"uprobe_regs_write", bpf.KernelVersion{Major: 6, Minor: 18}},
+	FeatureBPFLSM:          {name: "bpf_lsm"},
+	// Every mainline release has it; 4.19 is the oldest that the tables cover.
+	FeatureMainlineTracepointFields: {"mainline_tracepoint_fields", bpf.KernelVersion{Major: 4, Minor: 19}},
 }
 
 // String returns the name of the capability: "uprobe_regs_write".

@@ -492,3 +492,34 @@ func TestFeatureDiff(t *testing.T) {
 	}
 	t.Error("no feature:uprobe_regs_write difference between 6.17 and 6.18")
 }
+
+// TestFeatureTracepointFields: the feature is present where a policy written
+// for mainline reads the right field, so the nil set and an intersection
+// answer on the safe side.
+func TestFeatureTracepointFields(t *testing.T) {
+	f := kernel.FeatureMainlineTracepointFields
+	mainline := kernel.Mainline(bpf.KernelVersion{Major: 6, Minor: 12})
+	if got := mainline.Feature(f); got != kernel.Present {
+		t.Errorf("mainline: %v, want present", got)
+	}
+	if got := (*kernel.Set)(nil).Feature(f); got != kernel.Present {
+		t.Errorf("nil set: %v, want present", got)
+	}
+	b := kernel.NewBuilder("shifted")
+	b.SetFeature(f, kernel.Absent)
+	if got := kernel.Intersect(mainline, b.Set()).Feature(f); got != kernel.Absent {
+		t.Errorf("mainline and a kernel with another field: %v, want absent", got)
+	}
+}
+
+// TestFeatureWithoutRelease: whether the BPF LSM is active depends on the
+// configuration, so no mainline release decides it.
+func TestFeatureWithoutRelease(t *testing.T) {
+	m := kernel.Mainline(bpf.KernelVersion{Major: 7, Minor: 3})
+	if got := m.Feature(kernel.FeatureBPFLSM); got != kernel.Unknown {
+		t.Errorf("mainline: %v, want unknown", got)
+	}
+	if v, ok := m.FeatureSince(kernel.FeatureBPFLSM); ok {
+		t.Errorf("FeatureSince = %v, want none", v)
+	}
+}

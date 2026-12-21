@@ -159,4 +159,5 @@ and Pull requests read and write; its ID as the repository variable
 - The sysctls are not recorded yet, and kfuncs and kernel modules are not
   part of a profile.
 - A profile describes the kernel package, not a machine: a boot parameter,
-  a loaded LSM or a lockdown can still change what a running system allows.
+  a loaded LSM or a lockdown can still change what a running system allows. The
+  `bpf_lsm` capability is that of a kernel started without an `lsm=` parameter.

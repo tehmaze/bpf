@@ -43,6 +43,7 @@ func run() int {
 	mount("devtmpfs", "/dev", "devtmpfs")
 	mount("tmpfs", "/tmp", "tmpfs")
 	mount("bpf", "/sys/fs/bpf", "bpf")
+	mount("securityfs", "/sys/kernel/security", "securityfs")
 	mount("debugfs", "/sys/kernel/debug", "debugfs")
 	mount("tracefs", "/sys/kernel/tracing", "tracefs")
 	mount("cgroup2", "/sys/fs/cgroup", "cgroup2")

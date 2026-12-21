@@ -120,6 +120,7 @@ func (p *prober) run() (*kernel.Set, *ProbeReport, error) {
 		{ProbeHelpers, "helpers", p.probeHelpers},
 		{ProbeSeccomp, "seccomp", p.probeSeccompPart},
 		{ProbeSyscalls, "system calls", p.probeSyscallsPart},
+		{ProbeFeatures, "features", p.probeFeatures},
 	}
 	for _, s := range steps {
 		if p.opts.Skip&s.cat != 0 {

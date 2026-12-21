@@ -33,6 +33,7 @@ var categories = map[string]loadcheck.ProbeCategory{
 	"limits":   loadcheck.ProbeLimits,
 	"seccomp":  loadcheck.ProbeSeccomp,
 	"syscalls": loadcheck.ProbeSyscalls,
+	"features": loadcheck.ProbeFeatures,
 }
 
 // methods names the system call methods of -syscalls.
@@ -48,7 +49,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	var (
 		out      = fs.String("o", "", "write the set to `file` (default: standard output)")
 		report   = fs.String("report", "", "also write the evidence of every probe to `file`")
-		skip     = fs.String("skip", "", "comma separated `categories` not to probe: programs, attach, maps, mapflags, helpers, isa, btf, limits, seccomp, syscalls")
+		skip     = fs.String("skip", "", "comma separated `categories` not to probe: programs, attach, maps, mapflags, helpers, isa, btf, limits, seccomp, syscalls, features")
 		syscalls = fs.String("syscalls", "tracefs", "how to probe system calls: tracefs, kallsyms or execute")
 		timeout  = fs.Duration("timeout", 0, "how long one probe may take (default 30s)")
 		verbose  = fs.Bool("v", false, "print the progress to standard error")

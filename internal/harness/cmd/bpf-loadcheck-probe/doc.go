@@ -5,8 +5,8 @@
 // format of the kernel package, to standard output or a file. The probe
 // loads small eBPF programs and maps into the kernel it runs on and closes
 // them again. The seccomp probes install filters, but only in child
-// processes that exit at once, and the system call probes read tracefs and
-// kallsyms. It is the guest program of the virtual machines that generate
+// processes that exit at once, the system call probes read tracefs and
+// kallsyms, and the feature probes read tracefs and securityfs. It is the guest program of the virtual machines that generate
 // kernel profiles, and it is safe to run on any machine where you may load
 // eBPF programs: nothing is attached, and nothing is executed unless you ask
 // for -syscalls execute. It needs root, or CAP_BPF and CAP_PERFMON.
@@ -20,7 +20,8 @@
 //   - -o file: write the set to file (default: standard output).
 //   - -report file: also write the evidence of every probe, as JSON.
 //   - -skip list: comma separated categories not to probe: programs,
-//     attach, maps, mapflags, helpers, isa, btf, limits, seccomp, syscalls.
+//     attach, maps, mapflags, helpers, isa, btf, limits, seccomp,
+//     syscalls, features.
 //   - -syscalls method: how to probe system calls: tracefs (default),
 //     kallsyms or execute. The execute method calls every system call with
 //     invalid arguments and takes ENOSYS as absent; it refuses to run (exit

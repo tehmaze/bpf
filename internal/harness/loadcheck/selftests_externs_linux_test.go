@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -28,7 +29,61 @@ const (
 	// reasonKallsymsHidden: an untyped ksym, but /proc/kallsyms shows no
 	// addresses (kptr_restrict), so a found symbol would read as 0.
 	reasonKallsymsHidden = "kallsyms-hidden"
+
+	// reasonObjectFuncInfo: a func_info record of a program that
+	// ebpf/object loaded does not name the FUNC of its function in the BTF
+	// that is sent with it.
+	reasonObjectFuncInfo = "object-func-info-mismatch"
+
+	// reasonObjectBTF: the kernel refused such a program over its BTF,
+	// func_info, line_info or an extern's BTF ID: records this harness made.
+	reasonObjectBTF = "object-btf-rejected"
 )
+
+// checkObjectFuncInfo checks that each func_info record of a program that
+// ebpf/object loaded names, in blob (the BTF sent with it), a FUNC of the
+// program or one of its subprograms. ebpf/object numbers the types of the
+// object's BTF; the harness sends testelf's copy with fixups.
+func checkObjectFuncInfo(blob []byte, c *selftests.Case) error {
+	if len(blob) == 0 || len(c.FuncInfo) == 0 {
+		return nil
+	}
+	spec, err := btf.Parse(blob)
+	if err != nil {
+		return fmt.Errorf("parse the BTF sent: %w", err)
+	}
+	names := append([]string{c.Func}, c.Subprogs...)
+	for _, fi := range c.FuncInfo {
+		if int(fi.TypeID) >= len(spec.Types) {
+			return fmt.Errorf("func_info type %d of %d types", fi.TypeID, len(spec.Types))
+		}
+		t := spec.Types[fi.TypeID]
+		if t.Kind != btf.KindFunc || !slices.Contains(names, t.Name) {
+			return fmt.Errorf("func_info type %d is %v %q, not a FUNC of %v", fi.TypeID, t.Kind, t.Name, names)
+		}
+	}
+	return nil
+}
+
+// objectBTFMessages are parts of the kernel's messages about func_info,
+// line_info, the program's BTF and the BTF ID of a kfunc call, which the
+// loader checks around the verifier. They are narrow on purpose: the
+// verifier's own messages about kfunc arguments mention ptr_to_btf_id.
+var objectBTFMessages = []string{
+	"func_info", "func info", "line_info", "line info", "invalid type id",
+	"kernel btf_id", "invalid btf", "invalid BTF", "BTF section",
+}
+
+// objectBTFRejected reports whether the last verifier message is about the
+// records that the harness supplies rather than about the program.
+func objectBTFRejected(detail string) bool {
+	for _, m := range objectBTFMessages {
+		if strings.Contains(detail, m) {
+			return true
+		}
+	}
+	return false
+}
 
 // externError is why an extern could not be resolved; reason is one of the
 // constants above.

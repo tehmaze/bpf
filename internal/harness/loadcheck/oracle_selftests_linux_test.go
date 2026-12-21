@@ -466,6 +466,9 @@ func (r *corpusRunner) run(c *selftests.Case) loadcheck.Record {
 		for _, x := range c.FuncInfo {
 			spec.FuncInfo = append(spec.FuncInfo, loadcheck.FuncInfo{InsnOff: x.InsnOff, TypeID: x.TypeID})
 		}
+		if err := checkObjectFuncInfo(spec.BTF, c); err != nil {
+			return inconclusive(reasonObjectFuncInfo, err.Error())
+		}
 	}
 	load := func(level int) (*loadcheck.Program, loadcheck.Result, error) {
 		return loadcheck.LoadProgram(spec, loadcheck.WithLogLevel(level), loadcheck.WithLogBuffer(1<<20, 1<<27))
@@ -515,6 +518,11 @@ func (r *corpusRunner) run(c *selftests.Case) loadcheck.Record {
 				rec.VerifierErrors = append(rec.VerifierErrors, clip(e.String()))
 			}
 		}
+	}
+	if c.Object && !res.Loaded && objectBTFRejected(rec.Detail) {
+		// The kernel refused the debug information or an extern's BTF ID
+		// that this harness made, not the program.
+		return inconclusive(reasonObjectBTF, rec.Detail)
 	}
 	if !res.Loaded && !exp.Priv.Failure {
 		for _, h := range harnessLimits {

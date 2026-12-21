@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"fmt"
 
+	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/btf"
 	"github.com/tehmaze/bpf/ebpf/progs"
 )
@@ -51,9 +52,13 @@ type Iter struct {
 	meta   *Object
 	seq    *Object
 	num    uint64
+	ver    bpf.KernelVersion
 }
 
-var _ Context = (*Iter)(nil)
+var (
+	_ Context   = (*Iter)(nil)
+	_ Versioned = (*Iter)(nil)
+)
 
 // NewIter returns the context of an iterator program for target, such as
 // "task", "tcp", "udp" or "bpf_prog": the struct bpf_iter__<target> of spec,
@@ -130,6 +135,14 @@ func flattenIter(spec *btf.Spec, t *btf.Type, base uint32, out []iterSlot) []ite
 	}
 	return out
 }
+
+// SetKernelVersion makes the helpers that changed between releases follow
+// release v, such as bpf_seq_printf's limit on its data length. The zero
+// value, the default, is the newest behaviour.
+func (it *Iter) SetKernelVersion(v bpf.KernelVersion) { it.ver = v }
+
+// KernelVersion returns the release set by [Iter.SetKernelVersion].
+func (it *Iter) KernelVersion() bpf.KernelVersion { return it.ver }
 
 // Target returns the iterator target the context was built for.
 func (it *Iter) Target() string { return it.target }

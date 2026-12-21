@@ -7,6 +7,8 @@ import (
 	"syscall"
 	"testing"
 
+	"github.com/tehmaze/bpf"
+
 	"github.com/tehmaze/bpf/ebpf/ctx"
 )
 
@@ -294,5 +296,33 @@ func TestSeqPrintf(t *testing.T) {
 	copy(r.buf, "x")
 	if got := int64(r.call(HelperSeqPrintf, 0, r.ptr, 2, 0, 0)); got != -eNOTSUP {
 		t.Errorf("without Seq: %d, want -EOPNOTSUPP", got)
+	}
+}
+
+// versionedTracing is a tracing context that models a kernel release.
+type versionedTracing struct {
+	*ctx.Tracing
+	v bpf.KernelVersion
+}
+
+func (c versionedTracing) KernelVersion() bpf.KernelVersion { return c.v }
+
+// TestSeqPrintfDataLenLimit checks that releases before 5.15 take a data_len
+// above 96 bytes, which Linux 5.10 does and later kernels refuse.
+func TestSeqPrintfDataLenLimit(t *testing.T) {
+	for _, tc := range []struct {
+		v    bpf.KernelVersion
+		want int64
+	}{
+		{bpf.KernelVersion{Major: 5, Minor: 10}, 0},
+		{bpf.KernelVersion{Major: 5, Minor: 15}, -eINVAL},
+		{bpf.KernelVersion{}, -eINVAL},
+	} {
+		c := versionedTracing{ctx.NewTracing(nil, 0, false), tc.v}
+		r := newTraceRun(t, &ctx.Env{Seq: &overflowWriter{limit: 8}}, c, 256)
+		copy(r.buf, "x")
+		if got := int64(r.call(HelperSeqPrintf, 0, r.ptr, 2, r.ptr+32, 104)); got != tc.want {
+			t.Errorf("kernel %v: data_len 104 = %d, want %d", tc.v, got, tc.want)
+		}
 	}
 }

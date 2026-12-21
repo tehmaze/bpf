@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"testing"
 	"time"
+	"unsafe"
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
@@ -131,6 +132,8 @@ func iterOurRun(t *testing.T, spec *btf.Spec, target string, insns []ebpf.Instru
 	var seq bytes.Buffer
 	env.Kernel, env.Seq = k.Memory(), &seq
 	list := objs(k)
+	kv, _ := RunningKernel()
+	it.SetKernelVersion(kv)
 	if err := vm.RunIter(it, env, it.Members()[0], list); err != nil {
 		t.Fatalf("interpreter run: %v", err)
 	}
@@ -405,7 +408,7 @@ func TestOracleSeqPrintf(t *testing.T) {
 		{name: "unknown conversion", fmt: "%q", args: []pfArg{{n: 1}}},
 		{name: "too few arguments", fmt: "%d %d", args: []pfArg{{n: 1}}},
 		{name: "data_len not a multiple of 8", fmt: "%d", args: []pfArg{{n: 1}}, dataLen: 12},
-		{name: "data_len above 96", fmt: "x", args: []pfArg{{n: 1}}, dataLen: 104},
+		{name: "data_len above 96 (5.10 accepts it)", fmt: "x", args: []pfArg{{n: 1}}, dataLen: 104},
 		{name: "format without NUL in fmt_size", fmt: "ab", fmtSize: 2},
 		{name: "format with a control byte", fmt: "a\x01b"},
 	}
@@ -449,13 +452,17 @@ func TestOracleSeqPrintf(t *testing.T) {
 	}
 }
 
+// soCookie is SO_COOKIE.
+const soCookie = 57
+
 // TestOracleSockDestroy runs an iter/tcp program that calls bpf_sock_destroy
 // on the client end of a connection over loopback, in the kernel, and over
 // modelled sockets in the interpreter. The kernel's client sees ECONNABORTED
 // (or ECONNRESET) on its next read, the server end of the connection a reset;
 // the interpreter returns the same result from the kfunc and marks the
 // socket destroyed. The program writes the kfunc's result for each socket it
-// destroys, which is only the client's.
+// destroys, which is only the client's, followed by the cookie that
+// bpf_get_socket_cookie gave for it.
 func TestOracleSockDestroy(t *testing.T) {
 	spec, iterID := needIter(t, "tcp", bpf.KernelVersion{Major: 6, Minor: 5})
 	kfunc := spec.Func("bpf_sock_destroy")
@@ -463,6 +470,7 @@ func TestOracleSockDestroy(t *testing.T) {
 		t.Skip("the kernel's BTF has no bpf_sock_destroy kfunc")
 	}
 
+	upLoopback(t)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Skipf("no loopback TCP: %v", err)
@@ -503,11 +511,14 @@ func TestOracleSockDestroy(t *testing.T) {
 		a.Jump(ebpf.JneImm(ebpf.R2, int32(port), 0), "done")
 		a.Emit(
 			ebpf.Mov64Reg(ebpf.R1, ebpf.R7),
-			call,
+			ebpf.CallImm(ebpf.HelperGetSocketCookie),
 			ebpf.StxDW(ebpf.R10, ebpf.R0, -8),
+			ebpf.Mov64Reg(ebpf.R1, ebpf.R7),
+			call,
+			ebpf.StxDW(ebpf.R10, ebpf.R0, -16),
 			ebpf.LdxDW(ebpf.R9, ebpf.R6, 0),
 		)
-		iterWriteSeq(&a, seq, 8, 8)
+		iterWriteSeq(&a, seq, 16, 16)
 		a.Label("done")
 		a.Emit(ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit())
 		insns, err := a.Assemble()
@@ -532,13 +543,13 @@ func TestOracleSockDestroy(t *testing.T) {
 				if err := o.Set("skc_num", uint64(p)); err != nil { //nolint:gosec // a port
 					t.Fatal(err)
 				}
-				env.Sockets = append(env.Sockets, &ctx.Socket{Protocol: ctx.ProtoTCP, LocalPort: uint16(p), Addr: o.Addr()}) //nolint:gosec // a port
+				env.Sockets = append(env.Sockets, &ctx.Socket{Protocol: ctx.ProtoTCP, LocalPort: uint16(p), Addr: o.Addr(), Cookie: 0xc00c1e00 + uint64(p)}) //nolint:gosec // a port
 				objs = append(objs, o.Addr())
 			}
 			return objs
 		})
-	if len(ourOut) != 8 || binary.NativeEndian.Uint64(ourOut) != 0 {
-		t.Errorf("interpreter output = %x, want one result of 0", ourOut)
+	if len(ourOut) != 16 || binary.NativeEndian.Uint64(ourOut) != 0 || binary.NativeEndian.Uint64(ourOut[8:]) != 0xc00c1e00+uint64(port) { //nolint:gosec // a port
+		t.Errorf("interpreter output = %x, want a result of 0 and the cookie of the socket", ourOut)
 	}
 	for _, s := range env.Sockets {
 		if want := int(s.LocalPort) == port; s.Destroyed() != want {
@@ -548,11 +559,31 @@ func TestOracleSockDestroy(t *testing.T) {
 
 	// The kernel. The kfunc is called by the BTF id of its FUNC in vmlinux.
 	kern := iterKernelRun(t, iterID, prog(ebpf.Instruction{Op: ebpf.OpCall, Src: ebpf.CallKfunc, Imm: int32(kfunc.ID)})) //nolint:gosec // a BTF id
-	if len(kern) != 8 {
-		t.Fatalf("kernel output = %x, want one result", kern)
+	if len(kern) != 16 {
+		t.Fatalf("kernel output = %x, want a result and a cookie", kern)
 	}
 	if got := int64(binary.NativeEndian.Uint64(kern)); got != 0 {
 		t.Errorf("bpf_sock_destroy returned %d in the kernel, want 0", got)
+	}
+	// The cookie the program saw is SO_COOKIE of the client's socket.
+	var cookie uint64
+	rc, err := client.(*net.TCPConn).SyscallConn()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var errno syscall.Errno
+	if err := rc.Control(func(fd uintptr) {
+		n := uint32(8)
+		_, _, errno = syscall.Syscall6(syscall.SYS_GETSOCKOPT, fd, syscall.SOL_SOCKET, soCookie,
+			uintptr(unsafe.Pointer(&cookie)), uintptr(unsafe.Pointer(&n)), 0)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if errno != 0 {
+		t.Fatalf("SO_COOKIE: %v", errno)
+	}
+	if got := binary.NativeEndian.Uint64(kern[8:]); got != cookie {
+		t.Errorf("bpf_get_socket_cookie in the program = %#x, SO_COOKIE = %#x", got, cookie)
 	}
 
 	// The owner of the destroyed socket and its peer.

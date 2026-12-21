@@ -225,7 +225,20 @@ func helperSkbChangeHead(c *Call) (uint64, error) {
 	return 0, nil
 }
 
+// helperGetSocketCookie implements bpf_get_socket_cookie. With a [ctx.SKB]
+// it returns the cookie of the packet's socket. With a [ctx.Iter] (iter/tcp,
+// iter/udp) r1 is a struct sock_common pointer and the result is the Cookie
+// of the [ctx.Socket] of Env.Sockets with that Addr, 0 for NULL or an unknown
+// pointer.
 func helperGetSocketCookie(c *Call) (uint64, error) {
+	if _, ok := c.Context().(*ctx.Iter); ok {
+		for _, sk := range c.Env().Sockets {
+			if sk != nil && c.R1 != 0 && sk.Addr == c.R1 {
+				return sk.Cookie, nil
+			}
+		}
+		return 0, nil
+	}
 	s, err := skbOf(c, "get_socket_cookie")
 	if err != nil {
 		return 0, err

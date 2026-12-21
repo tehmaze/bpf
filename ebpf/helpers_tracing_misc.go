@@ -7,6 +7,8 @@ import (
 	"io"
 	"syscall"
 
+	"github.com/tehmaze/bpf"
+
 	"github.com/tehmaze/bpf/ebpf/ctx"
 )
 
@@ -85,7 +87,8 @@ func init() {
 //	126 bpf_seq_printf         formats like bpf_snprintf (same conversions,
 //	                           same limits) and writes the text to Env.Seq:
 //	                           0, -EINVAL for a data_len that is not a
-//	                           multiple of 8 or above 96, for a format whose
+//	                           multiple of 8, above 96 (from 5.15; 5.10
+//	                           takes more) for a format whose
 //	                           last byte, fmt_size-1, is not a NUL, and for
 //	                           the format errors of bpf_snprintf, -E2BIG for
 //	                           a thirteenth conversion, -EOVERFLOW when
@@ -212,11 +215,21 @@ func helperSeqWrite(c *Call) (uint64, error) {
 // seq_file buffer bounds it.
 const seqPrintfMax = 1 << 20
 
+// seqPrintfLimited reports whether the modelled kernel refuses a data_len
+// above 96: Linux 5.15 and later, or an unversioned context.
+func seqPrintfLimited(c *Call) bool {
+	v := kernelOf(c)
+	return v.IsZero() || v.Compare(bpf.KernelVersion{Major: 5, Minor: 15}) >= 0
+}
+
 // helperSeqPrintf implements bpf_seq_printf(m, fmt, fmt_size, data, data_len).
 // The seq_file m is not looked at; the text goes to Env.Seq.
 func helperSeqPrintf(c *Call) (uint64, error) {
 	dataLen := uint64(uint32(c.R5))
-	if dataLen%8 != 0 || dataLen > maxPrintfArgs*8 || (dataLen != 0 && c.R4 == 0) {
+	// Kernels before 5.15 accept a data_len above 96 (observed with 104 on
+	// 5.10; the releases between are untested).
+	tooLong := dataLen > maxPrintfArgs*8 && seqPrintfLimited(c)
+	if dataLen%8 != 0 || tooLong || (dataLen != 0 && c.R4 == 0) {
 		return negErrno(eINVAL), nil
 	}
 	f, err := c.Bytes(c.R2, uint64(uint32(c.R3)))

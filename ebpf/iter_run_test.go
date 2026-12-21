@@ -241,3 +241,39 @@ func TestRunIterSockDestroy(t *testing.T) {
 		}
 	})
 }
+
+// TestIterSocketCookie runs an iter/tcp program that writes the result of
+// bpf_get_socket_cookie of each socket: the Cookie of the Socket with that
+// address, 0 for an unknown one.
+func TestIterSocketCookie(t *testing.T) {
+	eachIterKernel(t, "tcp", func(t *testing.T, s *btf.Spec, k *ctx.Kernel, it *ctx.Iter) {
+		prog := []ebpf.Instruction{
+			ebpf.Mov64Reg(ebpf.R6, ebpf.R1),
+			ebpf.LdxDW(ebpf.R1, ebpf.R6, 8),
+			ebpf.JeqImm(ebpf.R1, 0, 7),
+			ebpf.CallImm(ebpf.HelperGetSocketCookie),
+			ebpf.StxDW(ebpf.R10, ebpf.R0, -8),
+			ebpf.Mov64Imm(ebpf.R1, 0),
+			ebpf.Mov64Reg(ebpf.R2, ebpf.R10),
+			ebpf.Add64Imm(ebpf.R2, -8),
+			ebpf.Mov64Imm(ebpf.R3, 8),
+			ebpf.CallImm(ebpf.HelperSeqWrite),
+			ebpf.Mov64Imm(ebpf.R0, 0),
+			ebpf.Exit(),
+		}
+		vm, err := ebpf.New(prog)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a, _ := k.Alloc("sock_common")
+		b, _ := k.Alloc("sock_common")
+		seq := &recordBuffer{}
+		env := &ctx.Env{Kernel: k.Memory(), Seq: seq, Sockets: []*ctx.Socket{{Protocol: ctx.ProtoTCP, Addr: a.Addr(), Cookie: 0x1234}}}
+		if err := vm.RunIter(it, env, "sk_common", []uint64{a.Addr(), b.Addr()}); err != nil {
+			t.Fatal(err)
+		}
+		if len(seq.b) != 16 || binary.LittleEndian.Uint64(seq.b) != 0x1234 || binary.LittleEndian.Uint64(seq.b[8:]) != 0 {
+			t.Errorf("cookies = %x, want 0x1234 and 0", seq.b)
+		}
+	})
+}

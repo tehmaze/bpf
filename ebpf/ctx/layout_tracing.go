@@ -99,6 +99,7 @@ func lookupTracing(t progs.Type, at progs.AttachType) (*Layout, bool) {
 	case progs.TypeRawTracepointWritable:
 		return rawTracepointWritableLayout, true
 	case progs.TypeTracing:
+		// AttachTraceIter has no fixed layout: see [NewIter].
 		switch at {
 		case progs.AttachTraceFentry:
 			return fentryLayout, true

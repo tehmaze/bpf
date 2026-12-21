@@ -128,6 +128,15 @@ func runSteps(t *testing.T, plan *Plan, set *rigs) {
 			}
 			for _, rep := range reports {
 				t.Logf("hook %d: kernel %s; machine %s", rep.Hook, describe(rep.Kernel), describe(rep.Machine))
+				if rep.Sets != nil {
+					t.Logf("hook %d: entry after the call: kernel %+v, machine %+v", rep.Hook, rep.Sets.Kernel, rep.Sets.Machine)
+					if rep.Sets.Kernel != rep.Sets.Machine {
+						t.Errorf("hook %d: the entry of the kernel has %+v after the call, the machine's %+v", rep.Hook, rep.Sets.Kernel, rep.Sets.Machine)
+					}
+					if want := ownEntries[st.Name]; rep.Sets.Machine != want {
+						t.Errorf("hook %d: the entry has %+v after the call, the model says %+v", rep.Hook, rep.Sets.Machine, want)
+					}
+				}
 				if len(rep.Diffs) > 0 {
 					t.Errorf("hook %d (%s) differs:\n%s", rep.Hook, plan.Hooks[rep.Hook].Message, strings.Join(rep.Diffs, "\n"))
 				}

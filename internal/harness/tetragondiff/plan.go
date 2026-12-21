@@ -104,6 +104,14 @@ type Step struct {
 	// Raw are the arguments of the call, by index.
 	Raw []Arg
 
+	// Parent is the binary of the direct parent of the helper, and
+	// Backfilled says that its entry already has the current generation of
+	// the binary sets (see [bpfpolicy.Process]). Both are what the plan tells
+	// the entry; the helper itself keeps the parent it has. A step with a
+	// Parent has a PPID in the entry, [FakeParentPID].
+	Parent     string
+	Backfilled bool
+
 	// Own marks a step that is not in the scenario of the corpus: the plan
 	// adds it, and there is no recorded run for it.
 	Own bool
@@ -113,6 +121,15 @@ type Step struct {
 	// file_open of the kernel.
 	Also []Alt
 }
+
+// FakeParentPID is the PPID the entry of a step with a Parent gets. The
+// filter reads the entry that the differential writes, not the parent the
+// kernel knows, so the pid names no process.
+const FakeParentPID = 1 << 30
+
+// checksEntry says that the step is made to look at the entry of the process
+// after the call, for the binary sets in it.
+func (st Step) checksEntry() bool { return st.Parent != "" || st.Backfilled }
 
 // Alt is a hooked function that a step passes through besides its first one.
 type Alt struct {
@@ -214,8 +231,14 @@ func LoadPlan(dir, name string) (*Plan, error) {
 // ownStep makes the step of a plan that the corpus does not have, from its
 // name and command line, as the helper path bin runs it.
 func ownStep(plan, bin string, args []string) (Step, error) {
+	return ownStepOf(plan, bin, "", false, args)
+}
+
+// ownStepOf is [ownStep] for a step whose entry also has a parent binary and
+// says whether it is backfilled.
+func ownStepOf(plan, bin, parent string, backfilled bool, args []string) (Step, error) {
 	execs, last, rest := unexec(bin, args[1:])
-	st := Step{Name: args[0], Bin: last, Execs: execs, Args: slices.Clone(args[1:]), Own: true}
+	st := Step{Name: args[0], Bin: last, Execs: execs, Args: slices.Clone(args[1:]), Own: true, Parent: parent, Backfilled: backfilled}
 	fn, raw, err := stepCall(rest)
 	if err != nil {
 		return st, fmt.Errorf("case %s: own step %s: %w", plan, st.Name, err)
@@ -510,10 +533,13 @@ func (st Step) rawFor(h *tetragon.Hook) ([]Arg, bool) {
 // register image; it matters for a hook with a return probe.
 func (st Step) Call(h *tetragon.Hook, pid, uid uint32, result uint64) bpfpolicy.Call {
 	c := bpfpolicy.Call{
-		Process: bpfpolicy.Process{PID: pid, TGID: pid, UID: uid, Binary: st.Bin, Comm: commOf(st.Bin), Execs: slices.Clone(st.Execs)},
+		Process: bpfpolicy.Process{PID: pid, TGID: pid, UID: uid, Binary: st.Bin, Comm: commOf(st.Bin), Execs: slices.Clone(st.Execs), Parent: st.Parent, Backfilled: st.Backfilled},
 		Syscall: h.Syscall,
 		Return:  h.Return,
 		Result:  result,
+	}
+	if st.Parent != "" {
+		c.Process.PPID = FakeParentPID
 	}
 	raw, _ := st.rawFor(h)
 	for _, r := range raw {

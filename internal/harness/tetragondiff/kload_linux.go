@@ -376,6 +376,21 @@ func updateElem(fd int, key, value []byte) syscall.Errno {
 	return errno
 }
 
+// lookupElem reads the value under key, size bytes of it. It changes nothing in
+// the map.
+func lookupElem(fd int, key []byte, size int) ([]byte, syscall.Errno) {
+	value := make([]byte, size)
+	attr := elemAttr{
+		MapFD: uint32(fd),
+		Key:   uint64(uintptr(unsafe.Pointer(&key[0]))),
+		Value: uint64(uintptr(unsafe.Pointer(&value[0]))),
+	}
+	_, errno := bpfCall(unix.BPF_MAP_LOOKUP_ELEM, unsafe.Pointer(&attr), unsafe.Sizeof(attr))
+	runtime.KeepAlive(key)
+	runtime.KeepAlive(value)
+	return value, errno
+}
+
 // prepare returns the instructions of p with the map loads naming descriptors
 // and the kfuncs and ksyms resolved.
 func (k *kernelObject) prepare(p *object.Program) ([]ebpf.Instruction, error) {

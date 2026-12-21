@@ -24,6 +24,11 @@ type ownPlan struct {
 type ownStepDef struct {
 	name, bin string
 	args      []string
+
+	// parent and backfilled describe the entry of the process: the binary of
+	// its direct parent, and whether it has the current generation.
+	parent     string
+	backfilled bool
 }
 
 // OwnMultiCases are cases of our own that run like [MultiCases], from
@@ -63,13 +68,22 @@ spec:
 // unlink directly, another binary does, the listed binary execs another one
 // that does, and another binary execs a third that does.
 func ownFollowSteps() []ownStepDef {
-	other, third := scenario.HelperPaths[1], scenario.HelperPaths[2]
+	listed, other, third := scenario.HelperPaths[0], scenario.HelperPaths[1], scenario.HelperPaths[2]
 	return []ownStepDef{
-		{"listed-direct", "", []string{"unlink", "/tmp/own-1"}},
-		{"other-direct", other, []string{"unlink", "/tmp/own-2"}},
-		{"listed-execs-other", "", []string{"exec", other, "unlink", "/tmp/own-3"}},
-		{"other-execs-third", other, []string{"exec", third, "unlink", "/tmp/own-4"}},
-		{"listed-execs-other-execs-third", "", []string{"exec", other, "exec", third, "unlink", "/tmp/own-5"}},
+		{name: "listed-direct", args: []string{"unlink", "/tmp/own-1"}},
+		{name: "other-direct", bin: other, args: []string{"unlink", "/tmp/own-2"}},
+		{name: "listed-execs-other", args: []string{"exec", other, "unlink", "/tmp/own-3"}},
+		{name: "other-execs-third", bin: other, args: []string{"exec", third, "unlink", "/tmp/own-4"}},
+		{name: "listed-execs-other-execs-third", args: []string{"exec", other, "exec", third, "unlink", "/tmp/own-5"}},
+		// The entry says what the parent ran, and nothing else: no exec
+		// of its own. The filter reads that entry, so these steps test it
+		// given an entry; they say nothing about what an agent makes of a
+		// parent. The helper's real parent is the test, whatever the entry
+		// says. The grandparent cannot be expressed: the entry of a parent
+		// always has PID 1 as its own parent.
+		{name: "parent-listed", bin: other, args: []string{"unlink", "/tmp/own-6"}, parent: listed},
+		{name: "parent-listed-backfilled", bin: other, args: []string{"unlink", "/tmp/own-7"}, parent: listed, backfilled: true},
+		{name: "parent-other", bin: other, args: []string{"unlink", "/tmp/own-8"}, parent: third},
 	}
 }
 
@@ -99,7 +113,7 @@ func loadOwn(name string, o ownPlan) (*Plan, error) {
 		if bin == "" {
 			bin = scenario.HelperPaths[0]
 		}
-		st, err := ownStep(name, bin, append([]string{s.name}, s.args...))
+		st, err := ownStepOf(name, bin, s.parent, s.backfilled, append([]string{s.name}, s.args...))
 		if err != nil {
 			return nil, err
 		}

@@ -3,6 +3,7 @@
 package tetragondiff
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"os"
@@ -407,6 +408,36 @@ func (r *rig) prepare(st Step, pid, uid uint32) error {
 	}
 	r.pending = &pending{call: call, out: out}
 	return nil
+}
+
+// entrySets reads the binary sets of the entry of the process pid in the
+// machine and in the kernel. Reading a map element changes nothing, and the
+// call is over, so the programs are not disturbed.
+func (r *rig) entrySets(pid uint32) (*EntrySets, error) {
+	key := binary.NativeEndian.AppendUint32(nil, pid)
+	spec := r.m.Collection.BTF
+	me := r.m.Map("execve_map").Lookup(key)
+	if me == nil {
+		return nil, errors.New("the machine has no entry for the process")
+	}
+	var out EntrySets
+	var err error
+	if out.Machine, err = BinarySetsOf(spec, me); err != nil {
+		return nil, err
+	}
+	k := r.entry
+	ms := k.coll.Map("execve_map")
+	if ms == nil {
+		return nil, errors.New("the kernel object has no execve map")
+	}
+	ke, errno := lookupElem(k.maps["execve_map"], key, int(ms.ValueSize))
+	if errno != 0 {
+		return nil, fmt.Errorf("reading the kernel's entry for the process: %w", errno)
+	}
+	if out.Kernel, err = BinarySetsOf(spec, ke); err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 // finish completes the call in the machine with the value the function

@@ -112,7 +112,12 @@
 // one hook that follows and steps of our own, with no recorded run: the kernel
 // and the machine are compared with each other, given the same entry, and the
 // machine is checked against what the policy says. They test the filter of the
-// programs and the contents of the maps that the model writes. They do not test
+// programs and the contents of the maps that the model writes. Three steps
+// give the process an entry with a parent binary and no exec of its own (the
+// parent listed, the same backfilled, another parent): they test what the
+// filter does with the entry it is given, whatever the real parent of the helper
+// is, and after each the sets and generation in the kernel's entry are read
+// and compared with the machine's. They do not test
 // what the exec sensor of the agent writes into the entry when a process
 // execs, which no recording shows yet. The two filename_monitoring cases have two
 // hooks that both return, with the ranks 0 and 1 as cookies of the return

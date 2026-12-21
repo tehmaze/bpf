@@ -18,6 +18,11 @@ type StepReport struct {
 
 	// Diffs are the differences, empty when the two sides agree.
 	Diffs []string
+
+	// Sets are the binary sets in the entry of the process after the call,
+	// for a step that looks at them ([Step.Parent], [Step.Backfilled]); nil
+	// for the others.
+	Sets *EntrySets
 }
 
 // rigs are the loaded hooks of a plan.
@@ -94,7 +99,13 @@ func (rs *rigs) runStep(st Step) ([]StepReport, error) {
 		if err != nil {
 			return nil, fmt.Errorf("hook %d: %w", i, err)
 		}
-		out = append(out, StepReport{Hook: i, Kernel: k, Machine: m, Diffs: Compare(rs.rigs[i].layout, k, m)})
+		rep := StepReport{Hook: i, Kernel: k, Machine: m, Diffs: Compare(rs.rigs[i].layout, k, m)}
+		if st.checksEntry() {
+			if rep.Sets, err = rs.rigs[i].entrySets(pid); err != nil {
+				return nil, fmt.Errorf("hook %d: %w", i, err)
+			}
+		}
+		out = append(out, rep)
 	}
 	if err := rs.checkTags(idxs); err != nil {
 		return nil, err

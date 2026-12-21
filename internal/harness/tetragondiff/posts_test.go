@@ -60,6 +60,9 @@ func init() {
 		"listed-execs-other":             {0},
 		"other-execs-third":              nil,
 		"listed-execs-other-execs-third": {0},
+		"parent-listed":                  {0},
+		"parent-listed-backfilled":       nil,
+		"parent-other":                   nil,
 	}
 	ownPosts["followchildren-own-notin"] = map[string][]int{
 		"listed-direct":                  nil,
@@ -67,7 +70,22 @@ func init() {
 		"listed-execs-other":             nil,
 		"other-execs-third":              {0},
 		"listed-execs-other-execs-third": nil,
+		"parent-listed":                  nil,
+		"parent-listed-backfilled":       {0},
+		"parent-other":                   {0},
 	}
+}
+
+// ownEntries are the binary sets in the entry of the process after the steps
+// that look at them, by the model, the same for In and NotIn. The entry is
+// written with no sets and generation 0, except where the step is backfilled:
+// then it has generation 1, the one set of the policy. The filter fills in
+// the sets of the parent's binary where the generation differs. A backfilled
+// entry is left as it was written.
+var ownEntries = map[string]BinarySets{
+	"parent-listed":            {Bitset: 1, Generation: 1},
+	"parent-listed-backfilled": {Bitset: 0, Generation: 1},
+	"parent-other":             {Bitset: 0, Generation: 1},
 }
 
 // TestReturnHooksMatchPolicy loads each hook of return-matchreturnargs in a

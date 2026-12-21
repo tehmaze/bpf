@@ -320,6 +320,15 @@ func TestMultiMachineMatchesRecord(t *testing.T) {
 						got = append(got, i)
 					}
 				}
+				if st.checksEntry() {
+					sets, err := BinarySetsOf(m.Collection.BTF, m.Map("execve_map").Lookup(binary.NativeEndian.AppendUint32(nil, pid)))
+					if err != nil {
+						t.Fatal(err)
+					}
+					if sets != ownEntries[st.Name] {
+						t.Errorf("%s: the entry of the machine has %+v after the call, the model says %+v", st.Name, sets, ownEntries[st.Name])
+					}
+				}
 				want, from := plan.RecordedHooks[st.Name], "the recorded agent run"
 				if st.Own {
 					want, from = ownPosts[name][st.Name], "the policy"

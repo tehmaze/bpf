@@ -160,6 +160,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   passed to helpers and kfuncs, and the `bpf_sys_bpf`, `bpf_sys_close` and
   `bpf_btf_find_by_name_kind` helpers. `Result.CtxSize` gives the smallest
   context buffer such a program may run with.
+- `ebpf/verifier`: leaves a program unjudged when its func_info does not
+  cover every function.
 - `ebpf/verifier`: judges `gotox` through jump tables from Linux 6.19
   (`MapSpec.JumpTable`), and lookups in maps of maps and the inner maps they
   return.

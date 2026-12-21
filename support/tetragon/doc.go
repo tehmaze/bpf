@@ -19,4 +19,12 @@
 // so it can explain why a selector did or did not match. A [Coverage] collects
 // verdicts over an event set and lists the selectors, values, binaries, process
 // filter values and actions that never fired.
+//
+// [Diff] compares two policies. It is a bounded counterexample search, not an
+// equivalence proof: it generates events from the values the filters of both
+// policies name and the values beside them, varies one dimension at a time,
+// and reports the events on which the outcomes differ. "No difference found"
+// means the policies agree on every generated event. Socket, byte and
+// capability arguments and the changes filters are not generated, and
+// combinations of several varied dimensions are not explored.
 package tetragon

@@ -1,0 +1,27 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: openat
+spec:
+  kprobes:
+    - call: __x64_sys_openat
+      syscall: true
+      args:
+        - index: 0
+          type: int
+        - index: 1
+          type: string
+        - index: 2
+          type: int
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values:
+                - /usr/bin/cat
+          matchArgs:
+            - index: 1
+              operator: Equal
+              values:
+                - /etc/shadow
+          matchActions:
+            - action: Sigkill

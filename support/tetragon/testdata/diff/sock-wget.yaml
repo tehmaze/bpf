@@ -1,0 +1,25 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: connect
+spec:
+  kprobes:
+    - call: tcp_connect
+      syscall: false
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: Family
+              values:
+                - AF_INET
+          matchActions:
+            - action: Post
+        - matchBinaries:
+            - operator: In
+              values:
+                - /usr/bin/wget
+          matchActions:
+            - action: Sigkill

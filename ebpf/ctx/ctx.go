@@ -49,9 +49,14 @@ const (
 	// (PTR_TO_SOCKET): bpf_sock_addr.sk. A context that has such a field
 	// implements [SocketLoader].
 	KindSocket
+
+	// KindFullSocketOrNull is a pointer to a socket or NULL
+	// (PTR_TO_SOCKET_OR_NULL): bpf_sock_ops.sk and bpf_sk_lookup.sk. The
+	// program must test it for NULL before it reads through it.
+	KindFullSocketOrNull
 )
 
-var kindNames = [...]string{"scalar", "packet", "packet_end", "packet_meta", "sock_common_or_null", "flow_keys", "tp_buffer", "socket"}
+var kindNames = [...]string{"scalar", "packet", "packet_end", "packet_meta", "sock_common_or_null", "flow_keys", "tp_buffer", "socket", "socket_or_null"}
 
 // String returns a lower-case name of the kind.
 func (k FieldKind) String() string {

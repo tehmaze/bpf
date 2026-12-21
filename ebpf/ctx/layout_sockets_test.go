@@ -1,0 +1,152 @@
+package ctx
+
+import (
+	"testing"
+
+	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf/progs"
+)
+
+// TestSocketLayoutAccess checks the accesses that the verifier oracle gave a
+// verdict on, and the ones that follow from them, against the socket program
+// layouts. The cases named after a selftest are cells of the oracle: the
+// kernel took or refused the access on every release from 4.19 to 7.3 unless
+// a release is given.
+func TestSocketLayoutAccess(t *testing.T) {
+	v := func(major, minor uint16) bpf.KernelVersion { return bpf.KernelVersion{Major: major, Minor: minor} }
+	for _, tc := range []struct {
+		name  string
+		typ   progs.Type
+		at    progs.AttachType
+		off   uint32
+		size  uint32
+		write bool
+		kern  bpf.KernelVersion
+		kind  FieldKind
+		ok    bool
+	}{
+		{name: "sk_msg family", typ: progs.TypeSKMsg, off: 16, size: 4, ok: true},
+		{name: "sk_msg remote_ip4", typ: progs.TypeSKMsg, off: 20, size: 4, ok: true},
+		{name: "sk_msg local_ip4", typ: progs.TypeSKMsg, off: 24, size: 4, ok: true},
+		{name: "sk_msg remote_ip6 word", typ: progs.TypeSKMsg, off: 40, size: 4, ok: true},
+		{name: "sk_msg local_ip6 word", typ: progs.TypeSKMsg, off: 56, size: 4, ok: true},
+		{name: "sk_msg remote_port", typ: progs.TypeSKMsg, off: 60, size: 4, ok: true},
+		{name: "sk_msg local_port", typ: progs.TypeSKMsg, off: 64, size: 4, ok: true},
+		{name: "sk_msg size", typ: progs.TypeSKMsg, off: 68, size: 4, kern: v(5, 4), ok: true},
+		{name: "sk_msg size on 4.19", typ: progs.TypeSKMsg, off: 68, size: 4, kern: v(4, 19)},
+		{name: "sk_msg data", typ: progs.TypeSKMsg, off: 0, size: 8, kind: KindPacket, ok: true},
+		{name: "sk_msg data_end", typ: progs.TypeSKMsg, off: 8, size: 8, kind: KindPacketEnd, ok: true},
+		{name: "sk_msg data half", typ: progs.TypeSKMsg, off: 0, size: 4},
+		{name: "of_size_in_sk_msg", typ: progs.TypeSKMsg, off: 68, size: 8},
+		{name: "past_end_of_sk_msg", typ: progs.TypeSKMsg, off: 72, size: 4},
+		{name: "read_offset_in_sk_msg", typ: progs.TypeSKMsg, off: 17, size: 4},
+		{name: "sk_msg write", typ: progs.TypeSKMsg, off: 16, size: 4, write: true},
+		{name: "sk_msg verdict hook", typ: progs.TypeSKMsg, at: progs.AttachSKMsgVerdict, off: 16, size: 4, ok: true},
+
+		{name: "sk_skb vlan_proto", typ: progs.TypeSKSKB, off: 28, size: 4, ok: true},
+		{name: "sk_skb priority", typ: progs.TypeSKSKB, off: 32, size: 4, ok: true},
+		{name: "sk_skb ingress_ifindex", typ: progs.TypeSKSKB, off: 36, size: 4, ok: true},
+		{name: "sk_skb ifindex", typ: progs.TypeSKSKB, off: 40, size: 4, ok: true},
+		{name: "sk_skb tc_index", typ: progs.TypeSKSKB, off: 44, size: 4, ok: true},
+		{name: "sk_skb cb[2]", typ: progs.TypeSKSKB, off: 56, size: 4, ok: true},
+		{name: "sk_skb data", typ: progs.TypeSKSKB, off: 76, size: 4, kind: KindPacket, ok: true},
+		{name: "sk_skb data_end", typ: progs.TypeSKSKB, off: 80, size: 4, kind: KindPacketEnd, ok: true},
+		{name: "sk_skb data_meta", typ: progs.TypeSKSKB, off: 140, size: 4},
+		{name: "sk_skb tc_classid", typ: progs.TypeSKSKB, off: 72, size: 4},
+		{name: "sk_skb store", typ: progs.TypeSKSKB, off: 48, size: 4, write: true},
+		{name: "sk_skb stream parser", typ: progs.TypeSKSKB, at: progs.AttachSKSKBStreamParser, off: 0, size: 4, ok: true},
+		{name: "sk_skb verdict", typ: progs.TypeSKSKB, at: progs.AttachSKSKBVerdict, off: 0, size: 4, ok: true},
+
+		{name: "reuseport len", typ: progs.TypeSKReuseport, off: 16, size: 4, ok: true},
+		{name: "reuseport hash", typ: progs.TypeSKReuseport, off: 32, size: 4, ok: true},
+		{name: "reuseport data", typ: progs.TypeSKReuseport, off: 0, size: 8, kind: KindPacket, ok: true},
+		{name: "reuseport data_end", typ: progs.TypeSKReuseport, off: 8, size: 8, kind: KindPacketEnd, ok: true},
+		{name: "padding_ctx_access_sk_reuseport_md", typ: progs.TypeSKReuseport, off: 36, size: 4},
+		{name: "reuseport sk on 5.15", typ: progs.TypeSKReuseport, at: progs.AttachSKReuseportSelect, off: 40, size: 8,
+			kern: v(5, 15), kind: KindSocket, ok: true},
+		{name: "reuseport sk on 5.10", typ: progs.TypeSKReuseport, at: progs.AttachSKReuseportSelect, off: 40, size: 8,
+			kern: v(5, 10)},
+		{name: "reuseport sk, narrow", typ: progs.TypeSKReuseport, off: 40, size: 4},
+		{name: "reuseport store", typ: progs.TypeSKReuseport, off: 16, size: 4, write: true},
+
+		{name: "sk_lookup sk", typ: progs.TypeSKLookup, at: progs.AttachSKLookup, off: 0, size: 8, kind: KindFullSocketOrNull, ok: true},
+		{name: "sk_lookup sk narrow", typ: progs.TypeSKLookup, at: progs.AttachSKLookup, off: 0, size: 4},
+		{name: "sk_lookup remote_port", typ: progs.TypeSKLookup, at: progs.AttachSKLookup, off: 36, size: 4, ok: true},
+		{name: "padding_ctx_access_bpf_sk_lookup", typ: progs.TypeSKLookup, at: progs.AttachSKLookup, off: 38, size: 2, ok: true},
+		{name: "sk_lookup local_port", typ: progs.TypeSKLookup, at: progs.AttachSKLookup, off: 60, size: 4, ok: true},
+		{name: "sk_lookup past the end", typ: progs.TypeSKLookup, at: progs.AttachSKLookup, off: 64, size: 4},
+		{name: "sk_lookup store", typ: progs.TypeSKLookup, at: progs.AttachSKLookup, off: 8, size: 4, write: true},
+
+		{name: "sock_ops op", typ: progs.TypeSockOps, off: 0, size: 4, ok: true},
+		{name: "sock_ops args[3]", typ: progs.TypeSockOps, off: 16, size: 4, ok: true},
+		{name: "sock_ops local_ip6 word", typ: progs.TypeSockOps, off: 60, size: 4, ok: true},
+		{name: "sock_ops sk_txhash", typ: progs.TypeSockOps, off: 164, size: 4, ok: true},
+		{name: "sock_ops bytes_received", typ: progs.TypeSockOps, off: 168, size: 8, kern: v(4, 19), ok: true},
+		{name: "sock_ops bytes_received narrow", typ: progs.TypeSockOps, off: 168, size: 4},
+		{name: "sock_ops sk", typ: progs.TypeSockOps, off: 184, size: 8, kern: v(5, 4), kind: KindFullSocketOrNull, ok: true},
+		{name: "sock_ops sk on 4.19", typ: progs.TypeSockOps, off: 184, size: 8, kern: v(4, 19)},
+		{name: "invalid_narrow_loadbpf_sock_opssk", typ: progs.TypeSockOps, off: 188, size: 4},
+		{name: "invalid_narrow_loadbpf_sock_opsskb_data", typ: progs.TypeSockOps, off: 196, size: 4},
+		{name: "invalid_narrow_loadbpf_sock_opsskb_data_end", typ: progs.TypeSockOps, off: 204, size: 4},
+		{name: "invalid_narrow_loadbpf_sock_opsskb_hwtstamp", typ: progs.TypeSockOps, off: 220, size: 4},
+		{name: "sock_ops store", typ: progs.TypeSockOps, off: 4, size: 4, write: true},
+		{name: "sock_ops cgroup hook", typ: progs.TypeSockOps, at: progs.AttachCgroupSockOps, off: 0, size: 4, ok: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			l, found := Lookup(tc.typ, tc.at)
+			if !found {
+				t.Fatalf("no layout for %v at %v", tc.typ, tc.at)
+			}
+			f, err := l.Access(tc.off, tc.size, tc.write, tc.kern)
+			if (err == nil) != tc.ok {
+				t.Fatalf("Access(%d, %d, %v) = %v, want ok=%v", tc.off, tc.size, tc.write, err, tc.ok)
+			}
+			if tc.ok && f.Kind != tc.kind {
+				t.Errorf("kind %v, want %v", f.Kind, tc.kind)
+			}
+		})
+	}
+}
+
+// TestSocketLayoutHooks checks which attach types the socket layouts answer
+// for.
+func TestSocketLayoutHooks(t *testing.T) {
+	for _, tc := range []struct {
+		typ progs.Type
+		at  progs.AttachType
+		ok  bool
+	}{
+		{progs.TypeSKSKB, 0, true},
+		{progs.TypeSKSKB, progs.AttachSKSKBStreamParser, true},
+		{progs.TypeSKSKB, progs.AttachSKSKBStreamVerdict, true},
+		{progs.TypeSKSKB, progs.AttachSKSKBVerdict, true},
+		{progs.TypeSKSKB, progs.AttachCgroupSysctl, false},
+		{progs.TypeSKMsg, 0, true},
+		{progs.TypeSKMsg, progs.AttachSKMsgVerdict, true},
+		{progs.TypeSKMsg, progs.AttachSKSKBVerdict, false},
+		{progs.TypeSKReuseport, 0, true},
+		{progs.TypeSKReuseport, progs.AttachSKReuseportSelect, true},
+		{progs.TypeSKReuseport, progs.AttachSKReuseportSelectOrMigrate, true},
+		{progs.TypeSKReuseport, progs.AttachSKLookup, false},
+		{progs.TypeSKLookup, 0, false},
+		{progs.TypeSKLookup, progs.AttachSKLookup, true},
+		{progs.TypeSockOps, 0, true},
+		{progs.TypeSockOps, progs.AttachCgroupSockOps, true},
+		{progs.TypeSockOps, progs.AttachSKMsgVerdict, false},
+	} {
+		if _, ok := Lookup(tc.typ, tc.at); ok != tc.ok {
+			t.Errorf("Lookup(%v, %v) = %v, want %v", tc.typ, tc.at, ok, tc.ok)
+		}
+	}
+}
+
+// TestSockOpsWords checks that the 32-bit fields of bpf_sock_ops run from
+// is_fullsock to sk_txhash without a gap.
+func TestSockOpsWords(t *testing.T) {
+	if got, want := sockOpsIsFullsock+4*uint32(len(sockOpsTCPWords)), uint32(sockOpsBytesReceived); got != want {
+		t.Fatalf("the words end at %d, bytes_received is at %d", got, want)
+	}
+	if f, ok := sockOpsLayout.FieldAt(sockOpsSkTxhash); !ok || f.Name != "sk_txhash" {
+		t.Errorf("field at %d is %q", sockOpsSkTxhash, f.Name)
+	}
+}

@@ -366,7 +366,8 @@ func updateElem(fd int, key, value []byte) syscall.Errno {
 // prepare returns the instructions of p with the map loads naming descriptors
 // and the kfuncs and ksyms resolved.
 func (k *kernelObject) prepare(p *object.Program) ([]ebpf.Instruction, error) {
-	insns := slices.Clone(p.Instructions)
+	kv, _ := loadcheck.RunningKernel()
+	insns := slices.Clone(LegacyHelpers(kv, p.Instructions))
 	for i, ins := range insns {
 		switch {
 		case ins.Op == ebpf.OpLdImm64 && (ins.Src == ebpf.PseudoMapFD || ins.Src == ebpf.PseudoMapValue):
@@ -391,6 +392,11 @@ func (k *kernelObject) prepare(p *object.Program) ([]ebpf.Instruction, error) {
 				ins.Imm = int32(id) //nolint:gosec // a BTF id.
 			} else if !ext.Weak {
 				return nil, fmt.Errorf("instruction %d: the kernel has no kfunc %s: %w", i, ext.Name, err)
+			} else if kv, _ := loadcheck.RunningKernel(); PoisonWeakKfunc(kv) {
+				// Before 6.1 the verifier refuses the id 0 even in code that
+				// is never reached: call a helper that does not exist instead,
+				// as libbpf does for a call it cannot resolve.
+				ins.Src, ins.Imm = ebpf.CallHelper, PoisonHelper
 			}
 		case ins.Op == ebpf.OpLdImm64 && ins.Src == ebpf.PseudoBTFID:
 			ext, err := k.extern(ins.Imm)

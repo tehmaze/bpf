@@ -430,9 +430,11 @@ func ReturnRegister(ret int64, errno int) uint64 {
 
 // ObjectNames are the files of the objects the differential loads for the
 // kernel version k: the entry object of the hook and the object of its return
-// probe. The agent picks the object by the version of the kernel it runs on
-// (the suffixes of the files in the image): 6.1 and later, 5.11, 5.3, and the
-// plain object below that.
+// probe. The agent of release 1.8.0 picks the v61 object from kernel 6.1 and
+// the v511 object from 5.11, both by the version alone. Below 5.11 it picks
+// the v53 object when the kernel loads large programs and has the signal
+// helper (Linux 5.3 and later have both), else the plain object. So 5.4 and
+// 5.10 get v53, and 5.15 gets v511.
 func ObjectNames(k bpf.KernelVersion) (entry, ret string) {
 	suffix := ""
 	switch {

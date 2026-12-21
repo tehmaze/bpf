@@ -43,9 +43,15 @@
 //
 // # Known gaps
 //
-// Kernels before 6.1 are not compared. The v53 and v511 objects trip the
-// interpreter's kfunc gate, and Linux 5.15 refuses the v511 object, so the
-// test skips there.
+// Kernels before 6.1 take the v511 object (5.11 and later) or the v53 object
+// (5.3 to 5.10). The loader adapts them as libbpf does: before 5.5 the probe
+// read helpers become bpf_probe_read and bpf_probe_read_str, and before 6.1 a
+// call of a weak kfunc that the kernel lacks becomes a call of a helper that
+// does not exist, which the verifier ignores in code it never reaches. The
+// machine has to run the same instructions, which needs an option of the
+// machine that rewrites them with [LegacyHelpers] and [PoisonHelper]; until
+// then the machine refuses these objects against a kernel before 5.13 and the
+// test skips.
 //
 // Linux 6.19 refuses generic_kprobe_process_event of the v61 object, and the
 // event programs of the LSM and uprobe objects the same way. With the

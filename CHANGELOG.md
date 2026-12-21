@@ -193,6 +193,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `ebpf`: `WithKernel` and `WithFeatures` no longer reject helpers, kfuncs or
+  instructions in code that a branch on a constant makes unreachable, as the
+  kernel does for CO-RE guarded calls.
 - `kernel`: the mainline-7.3 profile said every program type may
   call every helper.
 - `seccomp`: `Policy.MarshalOCI` rewrites overlapping rules with different

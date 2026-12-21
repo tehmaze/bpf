@@ -25,7 +25,7 @@ const (
 	returnMultiName  = "bpf_multi_retkprobe_v61.o"
 )
 
-const corpus = "../../../tracingpolicy/testdata/oracle/v1.8.0"
+const corpus = "../../../../tracingpolicy/testdata/oracle/v1.8.0"
 
 // machine loads the object, or skips the test when the objects or the
 // kernel BTF are not available.

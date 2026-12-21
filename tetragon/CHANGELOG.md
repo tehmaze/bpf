@@ -29,5 +29,8 @@ and the module intends to follow [Semantic Versioning](https://semver.org/).
 - `tetragon`: checks policies against Tetragon v1.7.0 as well.
 - `tetragon`: rejects uprobes in a `TracingPolicyNamespaced` from Tetragon
   v1.7.1 on; v1.7.0 still loads them, with a warning.
+- `tetragon`: reads the uprobe fields `data`, `btfPath`, `binaryDigests` and
+  `ignore` and the fd actions, and reports them as not evaluated;
+  `bpf-tracing` always prints such warnings.
 - `bpf-tracing lint` flags a uprobe `Override` on kernels without uprobe
   register writes (Linux 6.18).

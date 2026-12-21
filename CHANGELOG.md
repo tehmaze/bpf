@@ -131,6 +131,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   target (`Program.AttachTo`) and the kernel's BTF (`WithKernelBTF`).
 - `ebpf/verifier`: negation keeps its bounds only from Linux 6.18, as the
   kernel does.
+- `ebpf/verifier`: `bpf_ringbuf_submit` and `bpf_ringbuf_discard` take only
+  memory that `bpf_ringbuf_reserve` returned.
 - `ebpf/verifier`: judges `bpf_skc_to_tcp_sock` and
   `bpf_skc_to_tcp_request_sock`, and `bpf_sk_release` of their result.
 - `ebpf/verifier`: judges the dynptr helpers: `bpf_dynptr_from_mem`, the ring

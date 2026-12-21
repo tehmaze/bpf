@@ -77,6 +77,7 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   tracepoint, perf event and fentry/fexit contexts, and kernel memory modelled
   from BTF.
 - `ebpf/ctx`: layouts for the cgroup device, sysctl and sockopt contexts.
+- `ebpf/ctx`: context layouts for the socket program types.
 - `ebpf/ctx`: fentry, fexit and LSM contexts take narrow loads at the start
   of an argument slot, and LSM contexts take stores, where the kernel does.
 - `ebpf`: loads through BTF pointers in tracing, LSM and struct_ops programs
@@ -131,6 +132,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   `get_netns_cookie`, `check_mtu`, `set_retval`, `get_retval`, `csum_update`,
   `skb_load_bytes_relative` and `xdp_store_bytes`.
 - `ebpf/verifier`: judges cgroup device, sysctl and sockopt programs.
+- `ebpf/verifier`: judges sk_skb, sk_msg, sk_reuseport, sk_lookup and sock_ops
+  programs.
 - `ebpf/verifier`: judges fentry, fexit and LSM programs given the attach
   target (`Program.AttachTo`) and the kernel's BTF (`WithKernelBTF`).
 - `ebpf/verifier`: negation keeps its bounds only from Linux 6.18, as the

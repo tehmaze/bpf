@@ -113,6 +113,13 @@ func (l *linter) policy() {
 		signal = signal || s
 	}
 
+	// A uprobe has no return value to replace: its Override variants write
+	// registers or redirect the probe, so only its signals count.
+	for _, h := range l.pol.Spec.UProbes {
+		_, s := l.hook(h)
+		signal = signal || s
+	}
+
 	if override {
 		l.need("", l.feat.Helper(ebpf.HelperOverrideReturn), "Override needs bpf_override_return, which this kernel lacks")
 	}
@@ -153,6 +160,8 @@ func (l *linter) hook(h *tetragon.Hook) (override, signal bool) {
 		l.tracepoint(h, label)
 	case tetragon.HookLSM:
 		l.lsm(h, label)
+	case tetragon.HookUprobe:
+		l.uprobe(h, label)
 	}
 
 	return override, signal
@@ -164,6 +173,8 @@ func hookLabel(h *tetragon.Hook) string {
 		return "tracepoint " + h.Subsystem + "/" + h.Event
 	case tetragon.HookLSM:
 		return "lsm " + h.Call
+	case tetragon.HookUprobe:
+		return "uprobe " + h.Path
 	}
 
 	if len(h.Calls) == 1 || len(h.Calls) == 0 {
@@ -237,6 +248,25 @@ func (l *linter) tracepoint(h *tetragon.Hook, label string) {
 	if h.Raw {
 		l.need(label, l.feat.ProgramType(progs.TypeRawTracepoint), "kernel has no raw tracepoint programs")
 	}
+}
+
+// uprobe checks that the kernel can run uprobe programs. They load as kprobe
+// programs and attach through perf events, which needs CONFIG_UPROBE_EVENTS;
+// Tetragon falls back to that when uprobe-multi is not there, so the
+// uprobe-multi attach is not required. Whether the path and symbols exist in
+// the binary is not known offline.
+func (l *linter) uprobe(h *tetragon.Hook, label string) {
+	if h.Path == "" {
+		return
+	}
+
+	if v, ok := l.feat.Config("UPROBE_EVENTS"); ok && v != "y" {
+		l.add(SeverityError, label, "kernel is built without CONFIG_UPROBE_EVENTS (UPROBE_EVENTS=%s)", v)
+
+		return
+	}
+
+	l.need(label, l.feat.ProgramType(progs.TypeKprobe), "kernel has no kprobe programs, which uprobes load as")
 }
 
 // lsmFuncPrefix starts the kernel function behind each BPF LSM hook: Tetragon

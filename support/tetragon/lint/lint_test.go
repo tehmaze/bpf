@@ -263,6 +263,40 @@ func TestLint(t *testing.T) {
 			feat: lsmSet(func(b *kernel.Builder) { b.SetHelper(ebpf.HelperSendSignal, kernel.Absent) }),
 			want: []string{"error: Sigkill/Signal needs bpf_send_signal"},
 		},
+		{name: "uprobe ok", policy: "uprobe-ok", kern: kern, feat: new612},
+		{name: "uprobe with nil features", policy: "uprobe-ok", kern: kern},
+		{
+			name: "uprobe programs absent", policy: "uprobe-ok", kern: kern,
+			feat: lsmSet(func(b *kernel.Builder) { b.SetProgramType(progs.TypeKprobe, kernel.Absent) }),
+			want: []string{"error: kernel has no kprobe programs, which uprobes load as"},
+		},
+		{
+			name: "uprobe programs unknown", policy: "uprobe-ok", kern: kern, feat: kernel.NewBuilder("empty").Set(),
+			want: []string{"warning: cannot tell: kernel has no kprobe programs"},
+		},
+		{
+			name: "uprobe built without UPROBE_EVENTS", policy: "uprobe-ok", kern: kern,
+			feat: lsmSet(func(b *kernel.Builder) {
+				b.SetProgramType(progs.TypeKprobe, kernel.Present)
+				b.SetConfig("UPROBE_EVENTS", "n")
+			}),
+			want: []string{"error: kernel is built without CONFIG_UPROBE_EVENTS"},
+		},
+		{
+			name: "uprobe built with UPROBE_EVENTS", policy: "uprobe-ok", kern: kern,
+			feat: lsmSet(func(b *kernel.Builder) {
+				b.SetProgramType(progs.TypeKprobe, kernel.Present)
+				b.SetConfig("UPROBE_EVENTS", "y")
+			}),
+		},
+		{
+			name: "uprobe sigkill without send_signal", policy: "uprobe-sigkill", kern: kern,
+			feat: lsmSet(func(b *kernel.Builder) {
+				b.SetProgramType(progs.TypeKprobe, kernel.Present)
+				b.SetHelper(ebpf.HelperSendSignal, kernel.Absent)
+			}),
+			want: []string{"error: Sigkill/Signal needs bpf_send_signal"},
+		},
 	}
 
 	for _, tc := range tests {
@@ -303,6 +337,16 @@ func TestLintHookLabels(t *testing.T) {
 	got = Lint(policy(t, "missing-tracepoint"), kern, nil, LintOptions{})
 	if len(got) != 1 || got[0].Hook != "tracepoint sched/no_such_event" {
 		t.Errorf("tracepoint finding = %+v", got)
+	}
+
+	got = Lint(policy(t, "uprobe-ok"), kern, func() *kernel.Set {
+		b := kernel.NewBuilder("nokprobe")
+		b.SetProgramType(progs.TypeKprobe, kernel.Absent)
+
+		return b.Set()
+	}(), LintOptions{})
+	if len(got) != 1 || got[0].Hook != "uprobe /bin/bash" {
+		t.Errorf("uprobe finding = %+v", got)
 	}
 
 	got = Lint(policy(t, "lsm-missing"), mpLSM(kern), nil, LintOptions{})

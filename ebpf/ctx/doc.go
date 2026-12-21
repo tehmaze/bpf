@@ -11,11 +11,12 @@
 // layouts.
 //
 // [Context] is the run-time side. [XDP], [SKB], [Regs], [Tracepoint],
-// [SockAddr] and [CgroupSock] build the context of one run, and
-// ebpf.VM.RunContext runs a program on it. The two cgroup contexts, struct
-// bpf_sock_addr and struct bpf_sock, have a layout for each attach type, and
+// [SockAddr], [CgroupSock], [CgroupDevice], [Sysctl] and [Sockopt] build the
+// context of one run, and ebpf.VM.RunContext runs a program on it. The cgroup
+// contexts have a layout for each attach type where the hooks differ, and
 // [CgroupVerdict] turns the program's return value into the error of the
-// system call.
+// system call. A sysctl program reads names and values through helpers, and
+// a sockopt program reads and writes the option value like packet data.
 //
 // [Env] describes the rest of the world a run sees: the current task, the
 // CPU, the clock, and a modelled kernel and user [Memory] that the

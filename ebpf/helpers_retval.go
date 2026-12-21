@@ -27,7 +27,9 @@ func init() {
 // sock, sock_addr, sockopt, sysctl and device, and cgroup LSM; the kernel
 // refuses them in cgroup skb (measured on 6.1 to 7.3) and in sched_cls.
 //
-//	186 bpf_get_retval  [ctx.Env.Retval] as a sign-extended 32-bit number:
+//	186 bpf_get_retval  [ctx.Env.Retval] ([ctx.Sockopt.Retval] in a getsockopt
+//	                    program, where the kernel makes the field and the
+//	                    helpers one value) as a sign-extended 32-bit number:
 //	                    0 until a program sets it, and what the hook
 //	                    reported before the run if the host set it
 //	187 bpf_set_retval  stores the low 32 bits of r1 in [ctx.Env.Retval]

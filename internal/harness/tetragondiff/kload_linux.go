@@ -19,6 +19,7 @@ import (
 	"github.com/tehmaze/bpf/ebpf/btf"
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/object"
+	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/internal/harness/loadcheck"
 )
 
@@ -130,9 +131,11 @@ type kernelObject struct {
 
 // loadKernelObject creates the maps of coll and loads the programs called
 // names. A map whose name is in shared and that is not global data is the
-// descriptor given there instead of a new map. A program that the kernel
-// rejects is not an error: see refused.
-func loadKernelObject(coll *object.Collection, names []string, shared map[string]int) (*kernelObject, error) {
+// descriptor given there instead of a new map. A program of the LSM type is
+// loaded for the hook lsmHook: the BTF id of bpf_lsm_<hook> in the running
+// kernel is its attach target. A program that the kernel rejects is not an
+// error: see refused.
+func loadKernelObject(coll *object.Collection, names []string, shared map[string]int, lsmHook string) (*kernelObject, error) {
 	raiseMemlock()
 	k := &kernelObject{coll: coll, btfFD: -1, maps: map[string]int{}, progs: map[string]int{}, refused: map[string]string{}, stats: map[string]VerifierStats{}}
 	ok := false
@@ -191,7 +194,15 @@ func loadKernelObject(coll *object.Collection, names []string, shared map[string
 		if err != nil {
 			return nil, err
 		}
-		fd, log, errno := k.loadProgram(p, insns, fi)
+		var attachID uint32
+		if p.Type == progs.TypeLSM {
+			id, err := loadcheck.VmlinuxFuncID("bpf_lsm_" + lsmHook)
+			if err != nil {
+				return nil, skipf("the kernel has no LSM hook %s: %v", lsmHook, err)
+			}
+			attachID = id
+		}
+		fd, log, errno := k.loadProgram(p, insns, fi, attachID)
 		st, haveStats := ParseStats(log)
 		if haveStats {
 			k.stats[name] = st
@@ -408,7 +419,7 @@ func (k *kernelObject) extern(i int32) (object.Extern, error) {
 // loadProgram loads a program and returns the log of the verifier: the line
 // of statistics for a program that loads, the whole log for one that the
 // kernel refuses.
-func (k *kernelObject) loadProgram(p *object.Program, insns []ebpf.Instruction, fi []btf.FuncInfo) (fd int, log []byte, errno syscall.Errno) {
+func (k *kernelObject) loadProgram(p *object.Program, insns []ebpf.Instruction, fi []btf.FuncInfo, attachID uint32) (fd int, log []byte, errno syscall.Errno) {
 	code, err := ebpf.Encode(insns, binary.NativeEndian)
 	if err != nil {
 		return -1, []byte(err.Error()), syscall.EINVAL
@@ -425,6 +436,7 @@ func (k *kernelObject) loadProgram(p *object.Program, insns []ebpf.Instruction, 
 		License:            uint64(uintptr(unsafe.Pointer(&lic[0]))),
 		KernVersion:        k.coll.KernelVersion,
 		ExpectedAttachType: uint32(p.AttachType),
+		AttachBTFID:        attachID,
 	}
 	if p.Sleepable {
 		attr.ProgFlags |= progSleepable

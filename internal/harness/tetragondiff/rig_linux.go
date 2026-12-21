@@ -49,6 +49,10 @@ type rig struct {
 	// probes; ret is nil for a hook without a return probe.
 	entry, ret *kernelObject
 
+	// output is the object of the output program of an LSM hook, which
+	// follows the core program; it shares the maps of entry.
+	output *kernelObject
+
 	entryRing, retRing *ring
 	links              []int
 	layout             *Layout
@@ -70,14 +74,6 @@ type pending struct {
 // kernel.
 func newRig(dir string, plan *Plan, idx int, target *btf.Spec, kv bpf.KernelVersion) (out *rig, err error) {
 	h := plan.Hooks[idx]
-	entryName, retName := ObjectNames(kv)
-	entryPath := filepath.Join(dir, entryName)
-	retPath := filepath.Join(dir, retName)
-	for _, p := range []string{entryPath, retPath} {
-		if _, err := os.Stat(p); err != nil {
-			return nil, skipf("the object %s for kernel %d.%d is missing: %v", filepath.Base(p), kv.Major, kv.Minor, err)
-		}
-	}
 	r := &rig{hook: h}
 	defer func() {
 		if err != nil {
@@ -92,33 +88,78 @@ func newRig(dir string, plan *Plan, idx int, target *btf.Spec, kv bpf.KernelVers
 	}
 	enc.Mode = bpfpolicy.PolicyMode(plan.Policy)
 
+	switch h.Kind {
+	case tetragon.HookKprobe:
+		err = r.buildKprobe(dir, enc, target, kv)
+	case tetragon.HookLSM:
+		err = r.buildLSM(dir, enc, target, kv)
+	case tetragon.HookUprobe:
+		err = r.buildUprobe(dir, enc, target, kv)
+	default:
+		err = skipf("hooks of kind %v are outside this differential", h.Kind)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return r, nil
+}
+
+// objectPaths are the paths of the objects, and a skip for one that the
+// directory lacks.
+func objectPaths(dir string, kv bpf.KernelVersion, names ...string) ([]string, error) {
+	var out []string
+	for _, n := range names {
+		p := filepath.Join(dir, n)
+		if _, err := os.Stat(p); err != nil {
+			return nil, skipf("the object %s for kernel %d.%d is missing: %v", n, kv.Major, kv.Minor, err)
+		}
+		out = append(out, p)
+	}
+	return out, nil
+}
+
+// v61 says that kernel kv takes the objects of Linux 6.1 and later, the only
+// ones of the LSM and uprobe sensors the machine is checked against.
+func v61(kv bpf.KernelVersion) bool { return kv.Compare(bpf.KernelVersion{Major: 6, Minor: 1}) >= 0 }
+
+// buildKprobe loads the generic kprobe objects of the hook: the entry object
+// and, for a hook with a return probe, the return object.
+func (r *rig) buildKprobe(dir string, enc *bpfpolicy.Hook, target *btf.Spec, kv bpf.KernelVersion) (err error) {
+	h := r.hook
+	entryName, retName := ObjectNames(kv)
+	paths, err := objectPaths(dir, kv, entryName, retName)
+	if err != nil {
+		return err
+	}
+	entryPath, retPath := paths[0], paths[1]
+
 	// The machine: one program set for the hook, as the agent loads them with
 	// kprobe multi disabled.
 	if r.m, err = bpfpolicy.NewMachine(entryPath, target, bpfpolicy.WithKernel(kv)); err != nil {
-		return nil, fmt.Errorf("the machine: %w", err)
+		return fmt.Errorf("the machine: %w", err)
 	}
 	if err = r.m.LoadAt(0, enc); err != nil {
-		return nil, fmt.Errorf("the machine: %w", err)
+		return fmt.Errorf("the machine: %w", err)
 	}
 	if h.Return {
 		if _, err = bpfpolicy.NewReturnMachine(retPath, target, 1, r.m); err != nil {
-			return nil, fmt.Errorf("the machine of the return probe: %w", err)
+			return fmt.Errorf("the machine of the return probe: %w", err)
 		}
 		if err = r.m.LoadReturnAt(0, enc); err != nil {
-			return nil, fmt.Errorf("the machine of the return probe: %w", err)
+			return fmt.Errorf("the machine of the return probe: %w", err)
 		}
 	}
 	if r.layout, err = LayoutOf(r.m.Collection.BTF); err != nil {
-		return nil, err
+		return err
 	}
 
 	// The kernel: the same objects, with the same read-only data, the same
 	// maps and the tail calls linked.
-	if r.entry, err = r.loadKernel(entryPath, entryProgram, target, r.m, nil); err != nil {
-		return nil, err
+	if r.entry, err = r.loadKernel(entryPath, entryProgram, target, r.m, nil, ""); err != nil {
+		return err
 	}
 	if err = r.m.WriteHookTo(kernelWriter{r.entry}, 0, enc); err != nil {
-		return nil, fmt.Errorf("writing the maps of the hook to the kernel: %w", err)
+		return fmt.Errorf("writing the maps of the hook to the kernel: %w", err)
 	}
 	if h.Return {
 		shared := map[string]int{}
@@ -127,32 +168,29 @@ func newRig(dir string, plan *Plan, idx int, target *btf.Spec, kv bpf.KernelVers
 				shared[n] = fd
 			}
 		}
-		if r.ret, err = r.loadKernel(retPath, returnProgram, target, r.m.Return, shared); err != nil {
-			return nil, err
+		if r.ret, err = r.loadKernel(retPath, returnProgram, target, r.m.Return, shared, ""); err != nil {
+			return err
 		}
 		if err = r.m.Return.WriteReturnHookTo(kernelWriter{r.ret}, 0, enc); err != nil {
-			return nil, fmt.Errorf("writing the maps of the return probe to the kernel: %w", err)
+			return fmt.Errorf("writing the maps of the return probe to the kernel: %w", err)
 		}
 	}
 
 	if r.entryRing, err = r.openRing(r.entry); err != nil {
-		return nil, err
+		return err
 	}
 	if r.ret != nil {
 		if r.retRing, err = r.openRing(r.ret); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	if err = r.attach(); err != nil {
-		return nil, err
-	}
-	return r, nil
+	return r.attach()
 }
 
 // loadKernel loads an object into the kernel with what the machine m has for
 // it: the sizes the sensor gives the maps, the contents of the data sections
 // (the feature mask among them), the programs, and the tail calls.
-func (r *rig) loadKernel(path, entry string, target *btf.Spec, m *bpfpolicy.Machine, shared map[string]int) (*kernelObject, error) {
+func (r *rig) loadKernel(path, entry string, target *btf.Spec, m *bpfpolicy.Machine, shared map[string]int, lsmHook string) (*kernelObject, error) {
 	coll, err := object.LoadFile(path, object.WithTargetBTF(target), object.WithFuncs(stubs()))
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
@@ -168,7 +206,7 @@ func (r *rig) loadKernel(path, entry string, target *btf.Spec, m *bpfpolicy.Mach
 		}
 		// The data sections hold what the machine patched: the feature mask
 		// that the selectors switch on.
-		if s.Internal {
+		if s.Internal && m != nil {
 			if mp := m.Map(s.Name); mp != nil {
 				if v := mp.Lookup(make([]byte, mp.KeySize())); v != nil {
 					s.Init = slices.Clone(v)
@@ -184,7 +222,7 @@ func (r *rig) loadKernel(path, entry string, target *btf.Spec, m *bpfpolicy.Mach
 	if hasOverride {
 		names = append(names, overrideProgram)
 	}
-	k, err := loadKernelObject(coll, names, shared)
+	k, err := loadKernelObject(coll, names, shared, lsmHook)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
 	}
@@ -244,7 +282,7 @@ func (r *rig) attach() error {
 	add := func(fd int, ret bool, what string) error {
 		l, err := attachKprobe(fd, sym, ret)
 		if err != nil {
-			if errors.Is(err, errNoKprobePMU) || errors.Is(err, unix.ENOENT) || errors.Is(err, unix.EOPNOTSUPP) {
+			if errors.Is(err, errNoPMU) || errors.Is(err, unix.ENOENT) || errors.Is(err, unix.EOPNOTSUPP) {
 				return skipf("%s: %v", what, err)
 			}
 			return fmt.Errorf("%s: %w", what, err)
@@ -279,7 +317,7 @@ func (r *rig) close() {
 			rg.close()
 		}
 	}
-	for _, k := range []*kernelObject{r.entry, r.ret} {
+	for _, k := range []*kernelObject{r.output, r.entry, r.ret} {
 		if k != nil {
 			k.Close()
 		}
@@ -330,6 +368,15 @@ func (r *rig) finish(pid uint32, returned uint64, killed, known bool) (kernel, m
 	if err != nil {
 		return kernel, machine, fmt.Errorf("the machine: %w", err)
 	}
+	entries, err := r.events(r.entryRing, pid)
+	if err != nil {
+		return kernel, machine, err
+	}
+	if r.sockHook() {
+		if out, err = r.refineSock(p, out, entries, returned); err != nil {
+			return kernel, machine, err
+		}
+	}
 
 	machine = Observation{
 		Posted: out.Posted, Events: len(out.Events), Action: out.Action, Args: out.Args,
@@ -343,10 +390,6 @@ func (r *rig) finish(pid uint32, returned uint64, killed, known bool) (kernel, m
 		machine.Header = out.Events[0][:min(len(out.Events[0]), r.layout.args.off)]
 	}
 
-	entries, err := r.events(r.entryRing, pid)
-	if err != nil {
-		return kernel, machine, err
-	}
 	var rets []Event
 	if r.retRing != nil {
 		if rets, err = r.events(r.retRing, pid); err != nil {
@@ -371,7 +414,57 @@ func (r *rig) finish(pid uint32, returned uint64, killed, known bool) (kernel, m
 		// The machine has no return event for a hook without a return probe.
 		machine.ReturnPosted, machine.ReturnAction = false, 0
 	}
+	switch r.hook.Kind {
+	case tetragon.HookLSM:
+		// The hook answers 0 to let the call go on, or a negative error
+		// number to refuse it; the process saw the error of the call.
+		machine.Returned = uint64(int64(int32(out.Return))) //nolint:gosec // the 32-bit answer of the hook.
+		kernel.Returned = 0
+		if v := int64(returned); v < 0 { //nolint:gosec // register image.
+			kernel.Returned = returned
+		}
+		if !known {
+			kernel.Returned = machine.Returned
+		}
+	case tetragon.HookUprobe:
+		// The probe does not change what the function returns.
+		machine.Returned, kernel.Returned = 0, 0
+	}
 	return kernel, machine, nil
+}
+
+// sockHook reports whether the hook reads the socket of a connecting TCP
+// socket: the machine cannot know its source port, which the kernel picks.
+func (r *rig) sockHook() bool {
+	h := r.hook
+	return h.Kind == tetragon.HookKprobe && !h.Syscall && h.Call == "tcp_connect" && len(h.Args) > 0 && h.Args[0].Type == "sock"
+}
+
+// refineSock runs the call of a connecting socket in the machine again, with
+// the source address and port that the kernel chose and sent in its event,
+// which a plan cannot know; everything else about the socket is the plan's.
+// A connect that failed before it reached tcp_connect (no route) made no call
+// in the kernel, and the machine makes none either.
+func (r *rig) refineSock(p *pending, out *bpfpolicy.Outcome, entries []Event, returned uint64) (*bpfpolicy.Outcome, error) {
+	if int64(returned) == -int64(unix.ENETUNREACH) { //nolint:gosec // register image.
+		return &bpfpolicy.Outcome{}, nil
+	}
+	if len(entries) == 0 || len(p.call.Args) == 0 || p.call.Args[0].Sock == nil {
+		return out, nil
+	}
+	sk, ok := SockFromArgs(entries[len(entries)-1].Args, *p.call.Args[0].Sock)
+	if !ok {
+		return out, nil
+	}
+	call := p.call
+	call.Args = slices.Clone(call.Args)
+	call.Args[0].Sock = &sk
+	call.Continue = true
+	again, err := r.m.Enter(call)
+	if err != nil {
+		return out, fmt.Errorf("the machine: %w", err)
+	}
+	return again, nil
 }
 
 // events reads the records of a ring that the process pid sent.

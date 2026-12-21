@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"golang.org/x/sys/unix"
+
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/btf"
 	"github.com/tehmaze/bpf/internal/harness/loadcheck"
@@ -25,7 +27,7 @@ func TestMain(m *testing.M) {
 }
 
 // diffCases are the corpus cases the kernel differential runs.
-var diffCases = []string{"openat_write", "matchargs-string"}
+var diffCases = []string{"openat_write", "matchargs-string", "lsm-observe", "uprobe-observe", "sock-addr-port"}
 
 // TestKernelDiff loads the generic kprobe objects of Tetragon in the pure-Go
 // machine and in the running kernel, makes the call of each step of a corpus
@@ -59,6 +61,13 @@ func TestKernelDiff(t *testing.T) {
 		if err := os.WriteFile("/etc/passwd", []byte("root:x:0:0::/:/bin/sh\n"), 0o644); err != nil {
 			t.Logf("no /etc/passwd, and it cannot be made: %v", err)
 		}
+	}
+
+	// The steps open files in /tmp and connect over the loopback interface,
+	// which a disposable kernel may not have set up.
+	_ = os.MkdirAll("/tmp", 0o1777)
+	if err := loopbackUp(); err != nil {
+		t.Logf("the loopback interface: %v", err)
 	}
 
 	for _, name := range diffCases {
@@ -135,4 +144,26 @@ func describe(o Observation) string {
 	}
 	s = append(s, fmt.Sprintf("%d events, returned %d", o.Events, int64(o.Returned))) //nolint:gosec // register image.
 	return strings.Join(s, ", ")
+}
+
+// loopbackUp brings the loopback interface up, which the connects of the
+// sock cases need to reach tcp_connect.
+func loopbackUp() error {
+	fd, err := unix.Socket(unix.AF_INET, unix.SOCK_DGRAM, 0)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = unix.Close(fd) }()
+	ifr, err := unix.NewIfreq("lo")
+	if err != nil {
+		return err
+	}
+	if err := unix.IoctlIfreq(fd, unix.SIOCGIFFLAGS, ifr); err != nil {
+		return err
+	}
+	if ifr.Uint16()&unix.IFF_UP != 0 {
+		return nil
+	}
+	ifr.SetUint16(ifr.Uint16() | unix.IFF_UP)
+	return unix.IoctlIfreq(fd, unix.SIOCSIFFLAGS, ifr)
 }

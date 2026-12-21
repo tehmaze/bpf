@@ -1,8 +1,10 @@
 package tetragondiff
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
+	"net/netip"
 	"os"
 	"path"
 	"path/filepath"
@@ -53,6 +55,13 @@ const (
 
 	// argStr is a user space string.
 	argStr
+
+	// argFile is the struct file of an open, named by its path.
+	argFile
+
+	// argSock is the struct sock of a connecting TCP socket, named by the
+	// "host:port" it connects to.
+	argSock
 )
 
 // Arg is one argument of the hooked function before the type of a hook
@@ -149,7 +158,7 @@ func LoadPlan(dir, name string) (*Plan, error) {
 }
 
 // readRecorded notes which steps the agent posted an event for: the process of
-// the step (its pid in outcomes.json) has a kprobe event in the export.
+// the step (its pid in outcomes.json) has an event of the policy in the export.
 func (p *Plan) readRecorded() error {
 	ob, err := os.ReadFile(filepath.Join(p.Dir, "outcomes.json"))
 	if err != nil {
@@ -173,7 +182,7 @@ func (p *Plan) readRecorded() error {
 	}
 	posted := map[uint32]bool{}
 	for _, e := range set.Events {
-		if e.Kind == tetragon.EventKprobe && e.Observed != nil && e.Observed.PolicyName == p.Policy.Name {
+		if (e.Kind == tetragon.EventKprobe || e.Kind == tetragon.EventLSM || e.Kind == tetragon.EventUprobe) && e.Observed != nil && e.Observed.PolicyName == p.Policy.Name {
 			posted[e.Process.PID] = true
 		}
 	}
@@ -231,9 +240,31 @@ func stepCall(args []string) (fn string, raw []Arg, err error) {
 			mode = m
 		}
 		return "sys_openat", []Arg{{Num: dirfd}, {Kind: argStr, Str: a[1]}, {Num: flags}, {Num: mode}}, nil
+	case "open":
+		if len(a) < 1 {
+			return "", nil, errors.New("open takes a path")
+		}
+		return "file_open", []Arg{{Kind: argFile, Str: a[0]}}, nil
+	case "uprobe":
+		return uprobeFunction, nil, nil
+	case "connect":
+		if len(a) != 2 {
+			return "", nil, errors.New("connect takes a protocol and an address")
+		}
+		if a[0] != "tcp" {
+			return "", nil, fmt.Errorf("a %s connect never reaches tcp_connect", a[0])
+		}
+		if _, err := netip.ParseAddrPort(a[1]); err != nil {
+			return "", nil, fmt.Errorf("connect address: %w", err)
+		}
+		return "tcp_connect", []Arg{{Kind: argSock, Str: a[1]}}, nil
 	}
 	return "", nil, fmt.Errorf("the operation %q is outside this differential", op)
 }
+
+// uprobeFunction is the function of the step that calls the target of a
+// uprobe; the hooks of kind uprobe, whatever their symbol, are reached by it.
+const uprobeFunction = "uprobe"
 
 // openFlags are the flags of the helper's open operations: names joined by "|"
 // or a number. The values are those of the Linux uapi on x86_64 and arm64.
@@ -260,8 +291,22 @@ func openFlags(s string) (int64, error) {
 func (p *Plan) HooksFor(st Step) []int {
 	var out []int
 	for i, h := range p.Hooks {
-		if st.Function != "" && normFn(h.Call) == st.Function {
-			out = append(out, i)
+		if st.Function == "" {
+			continue
+		}
+		switch h.Kind {
+		case tetragon.HookKprobe:
+			if normFn(h.Call) == st.Function {
+				out = append(out, i)
+			}
+		case tetragon.HookLSM:
+			if h.Call == st.Function {
+				out = append(out, i)
+			}
+		case tetragon.HookUprobe:
+			if st.Function == uprobeFunction {
+				out = append(out, i)
+			}
 		}
 	}
 	return out
@@ -283,9 +328,66 @@ func (st Step) Call(h *tetragon.Hook, pid, uid uint32, result uint64) bpfpolicy.
 			c.Args = append(c.Args, bpfpolicy.Arg{Str: r.Str, Text: true})
 		case argNum:
 			c.Args = append(c.Args, bpfpolicy.Arg{Int: uint64(r.Num)}) //nolint:gosec // register image.
+		case argFile:
+			c.Args = append(c.Args, bpfpolicy.Arg{File: &bpfpolicy.File{Path: r.Str, Mode: 0o100644}})
+		case argSock:
+			sk, err := ConnectingSock(r.Str)
+			if err != nil {
+				// stepCall checked the address.
+				panic(err)
+			}
+			c.Args = append(c.Args, bpfpolicy.Arg{Sock: &sk})
 		}
 	}
 	return c
+}
+
+// ConnectingSock is the struct sock that tcp_connect sees for a connect to
+// the "host:port" addr: an IPv4 TCP socket in state SYN_SENT, which the
+// kernel has set before it calls tcp_connect. The source address is the
+// loopback address for a loopback destination. The source port is the
+// ephemeral port the kernel picks, which the plan cannot know: it is 0 here
+// and [SockFromArgs] reads it from what the kernel sent.
+func ConnectingSock(addr string) (bpfpolicy.Sock, error) {
+	ap, err := netip.ParseAddrPort(addr)
+	if err != nil {
+		return bpfpolicy.Sock{}, err
+	}
+	sk := bpfpolicy.Sock{
+		Family: 2, Type: 1, Protocol: 6, State: 2,
+		Daddr: ap.Addr().Unmap(), Dport: ap.Port(),
+	}
+	if sk.Daddr.IsLoopback() {
+		sk.Saddr = netip.AddrFrom4([4]byte{127, 0, 0, 1})
+	}
+	return sk, nil
+}
+
+// sockStatus and sockSize describe the sock argument of an event: a status
+// word, then the tuple the program writes (source and destination address of
+// 16 bytes each, source and destination port, protocol and family), the
+// address of the struct sock, the mark and the priority, the type and the
+// state. The layout is that of the event of the sensor.
+const (
+	sockStatus = 4
+	sockSize   = 64
+)
+
+// SockFromArgs reads the source address and port of the socket in the first
+// argument of an event of a hook whose first argument is a sock, and puts
+// them in sk. It reports false when the arguments are too short.
+func SockFromArgs(args []byte, sk bpfpolicy.Sock) (bpfpolicy.Sock, bool) {
+	if len(args) < sockStatus+sockSize || binary.LittleEndian.Uint32(args) != 0 {
+		return sk, false
+	}
+	b := args[sockStatus:]
+	if sk.Family == 2 {
+		sk.Saddr = netip.AddrFrom4([4]byte(b[0:4]))
+	} else {
+		sk.Saddr = netip.AddrFrom16([16]byte(b[0:16]))
+	}
+	sk.Sport = binary.LittleEndian.Uint16(b[32:])
+	return sk, true
 }
 
 // commOf is the command name the kernel keeps for a binary.

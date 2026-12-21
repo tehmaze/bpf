@@ -44,6 +44,10 @@ func sysctlCall(id int32, off int32, size int32, flags int32) []ebpf.Instruction
 	}
 }
 
+// strtoxRes initialises the result slot at fp-24, which the kernel reads
+// before 6.1.
+func strtoxRes() []ebpf.Instruction { return []ebpf.Instruction{ebpf.StDW(r10, -24, 0)} }
+
 // strtoxCall calls bpf_strtol or bpf_strtoul on the size bytes at fp+off,
 // storing the number at fp+res.
 func strtoxCall(id int32, off, size int32, flags int32, res int32) []ebpf.Instruction {
@@ -82,9 +86,12 @@ func sysctlCases() []socketCase {
 		} {
 			pre := h.name + " " + label + " "
 			call := func(off, size int32) []ebpf.Instruction {
-				return concat(sysctlCall(h.id, off, size, h.flags), ctrl())
+				return concat(sysctlBuf(), sysctlCall(h.id, off, size, h.flags), ctrl())
 			}
-			add(pre+"into an uninitialised buffer", k, concat([]ebpf.Instruction{ebpf.StDW(r10, -16, 0)}, call(-16, 8)), "")
+			// Before 6.1 the kernel reads the buffer it is going to fill.
+			add(pre+"into a half initialised buffer", k, concat([]ebpf.Instruction{ebpf.StDW(r10, -16, 0)},
+				sysctlCall(h.id, -16, 16, h.flags), ctrl()), uninit(k))
+			add(pre+"into an uninitialised buffer", k, concat(sysctlCall(h.id, -16, 16, h.flags), ctrl()), uninit(k))
 			add(pre+"into a buffer of any size that fits", k, call(-16, 16), "")
 			add(pre+"size 0", k, call(-16, 0), "invalid zero-sized")
 			add(pre+"size beyond the buffer", k, call(-16, 4096), "invalid")
@@ -94,13 +101,13 @@ func sysctlCases() []socketCase {
 				[]ebpf.Instruction{ebpf.Mov64Reg(r6, r1), ebpf.LdxW(r3, r1, 0), ebpf.Mov64Reg(r2, r10), ebpf.Add64Imm(r2, -16), ebpf.Mov64Imm(r4, 0), ebpf.CallImm(h.id)}, ctrl()),
 				"zero-sized")
 			add(pre+"bounded variable size", k, concat(
-				[]ebpf.Instruction{ebpf.LdxW(r3, r1, 0), ebpf.And64Imm(r3, 7), ebpf.Add64Imm(r3, 1), ebpf.Mov64Reg(r2, r10),
+				sysctlBuf(), []ebpf.Instruction{ebpf.LdxW(r3, r1, 0), ebpf.And64Imm(r3, 7), ebpf.Add64Imm(r3, 1), ebpf.Mov64Reg(r2, r10),
 					ebpf.Add64Imm(r2, -16), ebpf.Mov64Imm(r4, 0), ebpf.CallImm(h.id)}, ctrl()), "")
 			add(pre+"without the context", k, concat(
 				[]ebpf.Instruction{ebpf.Mov64Reg(r1, r10), ebpf.Mov64Reg(r2, r10), ebpf.Add64Imm(r2, -16), ebpf.Mov64Imm(r3, 8), ebpf.Mov64Imm(r4, 0), ebpf.CallImm(h.id)}, ctrl()),
 				"expected=ctx")
-			add(pre+"return value used", k, concat(sysctlCall(h.id, -16, 16, h.flags), []ebpf.Instruction{ebpf.Mov64Reg(r6, r0)}, ctrl()), "")
-			add(pre+"result read", k, concat(sysctlCall(h.id, -16, 16, h.flags),
+			add(pre+"return value used", k, concat(sysctlBuf(), sysctlCall(h.id, -16, 16, h.flags), []ebpf.Instruction{ebpf.Mov64Reg(r6, r0)}, ctrl()), "")
+			add(pre+"result read", k, concat(sysctlBuf(), sysctlCall(h.id, -16, 16, h.flags),
 				[]ebpf.Instruction{ebpf.LdxDW(r2, r10, -16), ebpf.Mov64Imm(r0, 0), ebpf.Exit()}), "")
 		}
 		pre := "set_new_value " + label + " "
@@ -161,13 +168,15 @@ func strtoxCases() []socketCase {
 		}{{"strtol", hStrtol}, {"strtoul", hStrtoul}} {
 			pre := h.name + " " + label + " "
 			call := func(off, size, flags, res int32) []ebpf.Instruction {
-				return concat(sysctlBuf(), strtoxCall(h.id, off, size, flags, res), ctrl())
+				return concat(sysctlBuf(), strtoxRes(), strtoxCall(h.id, off, size, flags, res), ctrl())
 			}
 			// The buffer is at fp-16 and the result at fp-24.
 			add(pre+"correct use", sc, at, k, call(-16, 8, 10, -24), "")
 			add(pre+"whole buffer", sc, at, k, call(-16, 16, 0, -24), "")
 			add(pre+"base flags 16", sc, at, k, call(-16, 8, 16, -24), "")
 			add(pre+"flags the kernel refuses at run time", sc, at, k, call(-16, 8, 0xffff, -24), "")
+			// Before 6.1 the kernel reads the result slot too.
+			add(pre+"uninitialised result", sc, at, k, concat(sysctlBuf(), strtoxCall(h.id, -16, 8, 10, -24), ctrl()), uninit(k))
 			add(pre+"size 0", sc, at, k, call(-16, 0, 10, -24), "invalid zero-sized")
 			add(pre+"size beyond the buffer", sc, at, k, call(-16, 17, 10, -24), "invalid")
 			add(pre+"uninitialised buffer", sc, at, k, concat(
@@ -175,7 +184,7 @@ func strtoxCases() []socketCase {
 			add(pre+"variable size", sc, at, k, concat(sysctlBuf(),
 				[]ebpf.Instruction{ebpf.LdxW(r2, r1, 0), ebpf.Mov64Reg(r1, r10), ebpf.Add64Imm(r1, -16), ebpf.Mov64Imm(r3, 10),
 					ebpf.Mov64Reg(r4, r10), ebpf.Add64Imm(r4, -24), ebpf.CallImm(h.id)}, ctrl()), "zero-sized")
-			add(pre+"bounded variable size", sc, at, k, concat(sysctlBuf(),
+			add(pre+"bounded variable size", sc, at, k, concat(sysctlBuf(), strtoxRes(),
 				[]ebpf.Instruction{ebpf.LdxW(r2, r1, 0), ebpf.And64Imm(r2, 7), ebpf.Add64Imm(r2, 1), ebpf.Mov64Reg(r1, r10),
 					ebpf.Add64Imm(r1, -16), ebpf.Mov64Imm(r3, 10), ebpf.Mov64Reg(r4, r10), ebpf.Add64Imm(r4, -24),
 					ebpf.CallImm(h.id)}, ctrl()), "")
@@ -187,11 +196,11 @@ func strtoxCases() []socketCase {
 					ebpf.Mov64Imm(r4, 0), ebpf.CallImm(h.id)}, ctrl()), "expected=fp")
 			add(pre+"result slot of four bytes", sc, at, k, call(-16, 8, 10, -4), "invalid")
 			add(pre+"result slot beyond the frame", sc, at, k, call(-16, 8, 10, -520), "invalid")
-			add(pre+"misaligned result", sc, at, k, call(-16, 8, 10, -28), "not implemented")
-			add(pre+"return value used", sc, at, k, concat(sysctlBuf(), strtoxCall(h.id, -16, 8, 10, -24),
+			add(pre+"misaligned result", sc, at, k, concat([]ebpf.Instruction{ebpf.StDW(r10, -32, 0)}, call(-16, 8, 10, -28)), "not implemented")
+			add(pre+"return value used", sc, at, k, concat(sysctlBuf(), strtoxRes(), strtoxCall(h.id, -16, 8, 10, -24),
 				[]ebpf.Instruction{ebpf.Mov64Reg(r6, r0)}, ctrl()), "")
 			add(pre+"result in the buffer", sc, at, k, call(-16, 8, 10, -16), "")
-			add(pre+"result read back", sc, at, k, concat(sysctlBuf(), strtoxCall(h.id, -16, 8, 10, -24),
+			add(pre+"result read back", sc, at, k, concat(sysctlBuf(), strtoxRes(), strtoxCall(h.id, -16, 8, 10, -24),
 				[]ebpf.Instruction{ebpf.LdxDW(r2, r10, -24), ebpf.Mov64Imm(r0, 0), ebpf.Exit()}), "")
 
 			// Other program types have the helper from 6.1.
@@ -260,5 +269,25 @@ func TestSysctlHelpersNotGPLOnly(t *testing.T) {
 				t.Fatalf("rejected: %v", err)
 			}
 		})
+	}
+}
+
+// TestSysctlOutputsUnprivileged checks that from 6.1 the kernel does not read
+// the output of the helpers even for a program that may not read
+// uninitialised stack, while before 6.1 it does.
+func TestSysctlOutputsUnprivileged(t *testing.T) {
+	for name, insns := range map[string][]ebpf.Instruction{
+		"get_name": concat(sysctlCall(hSysctlGetName, -16, 16, 1), ctrl()),
+		"strtol":   concat(sysctlBuf(), strtoxCall(hStrtol, -16, 8, 10, -24), ctrl()),
+	} {
+		for _, k := range []string{"5.15", "6.1", "7.3"} {
+			t.Run(name+" "+k, func(t *testing.T) {
+				p := &Program{Instructions: insns, Type: progs.TypeCgroupSysctl, AttachType: progs.AttachCgroupSysctl, GPL: true}
+				_, err := Verify(p, WithUnprivileged(), WithKernel(kernelOf(t, k)))
+				if (err != nil) != (k == "5.15") {
+					t.Fatalf("got %v", err)
+				}
+			})
+		}
 	}
 }

@@ -240,6 +240,12 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 			// writes the MTU back, so the length must be set. From 6.1 the
 			// write back is checked too: read-only memory is refused.
 			write := proto.Name != "check_mtu"
+			if readsBefore61(proto.Name) && !w.c.since(6, 1) {
+				// Before 6.1 the kernel reads the result first.
+				if err := w.helperMem(st, regno, size, false); err != nil {
+					return err
+				}
+			}
 			if err := w.helperMem(st, regno, size, write); err != nil {
 				return err
 			}
@@ -284,6 +290,13 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 				nullReg = 0
 				memReg = 0
 				continue
+			}
+			if memWrite && readsBefore61(proto.Name) && !w.c.since(6, 1) {
+				// Before 6.1 the kernel reads the bytes it is going to fill,
+				// so they must be initialised.
+				if err := w.sizeArg(st, regno, a != ebpf.ArgConstSize, memReg, false, &alloc); err != nil {
+					return err
+				}
 			}
 			if err := w.sizeArg(st, regno, a != ebpf.ArgConstSize, memReg, memWrite, &alloc); err != nil {
 				return err
@@ -600,4 +613,15 @@ func clearPacketPointers(st *verifierState) {
 // packet pointers there.
 func (w *walker) tailCallChangesPacket(st *verifierState) bool {
 	return st.Cur > 0 || w.c.since(6, 6) && !w.c.since(6, 18)
+}
+
+// readsBefore61 names the helpers whose output argument the kernel checks as
+// a read of initialised memory before Linux 6.1, from which a privileged
+// program may leave it uninitialised.
+func readsBefore61(name string) bool {
+	switch name {
+	case "sysctl_get_name", "sysctl_get_current_value", "sysctl_get_new_value", "strtol", "strtoul":
+		return true
+	}
+	return false
 }

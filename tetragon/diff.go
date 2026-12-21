@@ -211,6 +211,12 @@ type DiffReport struct {
 	// ways the search did not look at.
 	SkippedDims []string
 
+	// Capped reports that the per-identity event cap cut the search short for
+	// at least one hook: even where the policies agreed, events beyond the cap
+	// went unexamined. DiffOptions.MaxPerIdentity raises the cap, and Notes
+	// name the hooks that were cut short.
+	Capped bool
+
 	// Notes are remarks on the search, such as a cap that cut it short.
 	Notes []string
 }
@@ -350,6 +356,7 @@ func diffIdentity(r *DiffReport, id *identity, ea, eb *Evaluator, limit int) err
 	r.Generated += count
 
 	if capped {
+		r.Capped = true
 		r.Notes = append(r.Notes, fmt.Sprintf("%s: stopped at %d events; raise the cap to look further", id.desc, limit))
 	}
 

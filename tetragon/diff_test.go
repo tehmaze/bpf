@@ -169,6 +169,10 @@ func TestDiffCap(t *testing.T) {
 		t.Fatalf("Generated = %d, want 3", r.Generated)
 	}
 
+	if !r.Capped {
+		t.Fatal("Capped must be set when the cap cuts the search short")
+	}
+
 	if len(r.Notes) == 0 {
 		t.Fatal("a capped search must say so")
 	}

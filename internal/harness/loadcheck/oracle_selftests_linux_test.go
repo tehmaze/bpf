@@ -670,8 +670,17 @@ func runOptions(c *selftests.Case) loadcheck.TestRunOptions {
 //     6.1 carry the backport that caused it but not the fix: they load the
 //     program without crashing, but their precision trace walks the
 //     subprogram with the caller's registers.
+//   - verifier_btf_flex_array.bpf.o:stash_and_peek: a divide error in
+//     btf_struct_walk (reached from btf_struct_access) on 7.1.12 and 7.2.7
+//     (x86-64) when the program reads a local kptr, stashed in a map, whose
+//     struct ends in a flexible array of zero-sized elements. It takes the
+//     map's BTF types to get there. 4.19 to 7.0 refuse the program before
+//     that walk; 7.3.8 rejects the access. Upstream b0b3dc665296 ("bpf: Fix
+//     divide-by-zero in btf_struct_walk()") fixes it in 7.3; 7.1 and 7.2
+//     reached end of life without it.
 var knownCrashes = map[string][]string{
 	"verifier_subprog_precision.bpf.o:ld_abs_backtrack_both_paths": {"7.0", "7.1"},
+	"verifier_btf_flex_array.bpf.o:stash_and_peek":                 {"7.1", "7.2"},
 }
 
 // lastLine returns the last non-empty line of a log.

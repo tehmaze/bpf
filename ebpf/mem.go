@@ -145,6 +145,9 @@ type machine struct {
 	// address of the task and how many. See settleRefs.
 	held map[uint64]int
 
+	// masks are the cpumasks that the run created, see kfunc_cpumask.go.
+	masks []cpumask
+
 	// env and ctx are those of a run started by VM.RunContext; env is never
 	// nil during a run (the zero Env when the caller gave none), ctx is nil
 	// for VM.Run and VM.RunRaw.
@@ -233,6 +236,8 @@ func (m *machine) release() {
 	clear(m.regions)
 	m.regions = m.regions[:regionDynamic]
 	clear(m.held)
+	clear(m.masks)
+	m.masks = m.masks[:0]
 	m.vm = nil
 	m.halted, m.haltVal = false, 0
 	m.env, m.ctx, m.layout, m.hdrs = &zeroEnv, nil, nil, nil

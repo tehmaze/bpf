@@ -80,6 +80,12 @@ var kfuncRegistrars []func(*KfuncSet)
 //	bpf_copy_from_user_str            copy a user string, from Env.User
 //	bpf_sock_destroy                  abort a socket of Env.Sockets (kfunc_sock.go)
 //	bpf_dynptr_*, bpf_probe_read_*_dynptr  dynptr kfuncs (kfunc_dynptr.go)
+//	bpf_cpumask_create, _acquire, _release, _set_cpu, _test_cpu  (kfunc_cpumask.go)
+//
+// The bpf_cgroup_from_id, bpf_cgroup_acquire and bpf_cgroup_release kfuncs are
+// left out: the VM has no set of cgroups to look an id up in, so any answer
+// would be made up. A program that calls one fails with [ErrUnknownKfunc]; a
+// host that has cgroups can register the kfunc on a [KfuncSet].
 //
 // See the documentation of each function in kfunc_str.go and kfunc_iter.go
 // for its result values; [KfuncPrototype] describes their arguments.

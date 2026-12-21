@@ -21,7 +21,8 @@ const HelperKptrXchg int32 = 194
 var ErrKptrUnsupported = errors.New("ebpf: kernel object not modelled")
 
 // ErrReferenceLeak reports a run that ended while it still held a reference
-// that bpf_task_acquire or bpf_task_from_pid took and that it neither released
+// that bpf_task_acquire, bpf_task_from_pid, bpf_cpumask_create or
+// bpf_cpumask_acquire took and that it neither released
 // nor stored in a map. The kernel's verifier refuses to load such a program.
 // The interpreter fails the run and drops the references, so the counts of
 // [ctx.Task.Refs] are those from before the run.

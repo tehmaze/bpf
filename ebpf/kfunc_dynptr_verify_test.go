@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/btf"
 	"github.com/tehmaze/bpf/ebpf/ctx"
 	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/ebpf/verifier"
@@ -106,5 +107,41 @@ func TestDynptrKfuncVerifierGates(t *testing.T) {
 		if _, err := verifier.Verify(p, verifier.WithKernel(since)); err != nil && strings.Contains(err.Error(), "before Linux") {
 			t.Errorf("%s on %v: %v", name, since, err)
 		}
+	}
+}
+
+// TestCpumaskKfuncProgramVerifiesAndRuns takes a syscall program that makes a
+// cpumask, sets and tests a CPU and releases it, and checks that the verifier
+// accepts it and the interpreter runs it to the result of the test.
+func TestCpumaskKfuncProgramVerifiesAndRuns(t *testing.T) {
+	const create, acquire, release, set, test = 0, 1, 2, 3, 4
+	_ = acquire
+	externs := []ebpf.Extern{
+		{Name: "bpf_cpumask_create", Kind: ebpf.ExternKfunc},
+		{Name: "bpf_cpumask_acquire", Kind: ebpf.ExternKfunc},
+		{Name: "bpf_cpumask_release", Kind: ebpf.ExternKfunc},
+		{Name: "bpf_cpumask_set_cpu", Kind: ebpf.ExternKfunc},
+		{Name: "bpf_cpumask_test_cpu", Kind: ebpf.ExternKfunc},
+	}
+	insns := []ebpf.Instruction{
+		kfuncCall(create), ebpf.Mov64Reg(ebpf.R6, ebpf.R0), ebpf.JeqImm(ebpf.R6, 0, 11),
+		ebpf.Mov64Imm(ebpf.R1, 5), ebpf.Mov64Reg(ebpf.R2, ebpf.R6), kfuncCall(set),
+		ebpf.Mov64Imm(ebpf.R1, 5), ebpf.Mov64Reg(ebpf.R2, ebpf.R6), kfuncCall(test), ebpf.Mov64Reg(ebpf.R7, ebpf.R0),
+		ebpf.Mov64Reg(ebpf.R1, ebpf.R6), kfuncCall(release),
+		ebpf.Mov64Reg(ebpf.R0, ebpf.R7), ebpf.Exit(),
+		ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit(),
+	}
+	spec := &btf.Spec{Types: []btf.Type{{}, {ID: 1, Kind: btf.KindStruct, Name: "bpf_cpumask", Size: 16}}}
+	if _, err := verifier.Verify(&verifier.Program{Instructions: insns, Type: progs.TypeSyscall, GPL: true, Externs: externs},
+		verifier.WithKernelBTF(spec)); err != nil {
+		t.Fatalf("the verifier rejects the program: %v", err)
+	}
+	vm, err := ebpf.New(insns, ebpf.WithExterns(externs))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := vm.RunContext(ctx.NewRawTracepoint(), &ctx.Env{CPUs: 8})
+	if err != nil || got != 1 {
+		t.Fatalf("run = %d, %v, want 1", got, err)
 	}
 }

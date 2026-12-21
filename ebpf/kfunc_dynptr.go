@@ -8,10 +8,16 @@ import (
 	"github.com/tehmaze/bpf/ebpf/ctx"
 )
 
-// The dynptr kfuncs and the release that added each, as the verifier of
-// package verifier gates them. A kfunc that is not in the table has no
-// release the tables know.
+// The dynptr and cpumask kfuncs and the release that added each, as the
+// verifier of package verifier gates the dynptr ones. A kfunc that is not in
+// the table has no release the tables know.
 var kfuncSince = map[string]bpf.KernelVersion{
+	"bpf_cpumask_create":   {Major: 6, Minor: 3},
+	"bpf_cpumask_acquire":  {Major: 6, Minor: 3},
+	"bpf_cpumask_release":  {Major: 6, Minor: 3},
+	"bpf_cpumask_set_cpu":  {Major: 6, Minor: 3},
+	"bpf_cpumask_test_cpu": {Major: 6, Minor: 3},
+
 	"bpf_dynptr_from_skb":      {Major: 6, Minor: 4},
 	"bpf_dynptr_from_xdp":      {Major: 6, Minor: 4},
 	"bpf_dynptr_slice":         {Major: 6, Minor: 4},
@@ -31,8 +37,8 @@ var kfuncSince = map[string]bpf.KernelVersion{
 	"bpf_probe_read_kernel_str_dynptr": {Major: 6, Minor: 18},
 }
 
-// KfuncSince returns the first mainline release that has the dynptr kfunc
-// called name, and false for any other name. [WithKernel] rejects a call of
+// KfuncSince returns the first mainline release that has the dynptr or
+// cpumask kfunc called name, and false for any other name. [WithKernel] rejects a call of
 // the kfunc on an older target with an error wrapping
 // [ErrUnsupportedByKernel].
 func KfuncSince(name string) (bpf.KernelVersion, bool) {

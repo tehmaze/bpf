@@ -347,6 +347,9 @@ func newMachine(path string, target *btf.Spec, hooks int, entry string, shared m
 		return nil, fmt.Errorf("tail call slots: %w", mapsErr)
 	}
 	m.maps = ms
+	if err := m.attachEvents(); err != nil {
+		return nil, err
+	}
 
 	vmOpts := m.options(m.progType)
 	vms := map[string]*ebpf.VM{}

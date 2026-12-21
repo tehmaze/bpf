@@ -6,7 +6,6 @@ import (
 
 	"github.com/tehmaze/bpf/ebpf/btf"
 	"github.com/tehmaze/bpf/ebpf/ctx"
-	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
 )
 
@@ -229,7 +228,10 @@ func (m *Machine) enter(c Call, cookie uint64, result *uint64) (*Outcome, error)
 			}
 		},
 	}
-	reader := m.Map("tg_rb_events").(*maps.RingBuf).Reader()
+	events, err := m.eventReader()
+	if err != nil {
+		return nil, err
+	}
 	if result != nil {
 		regs.SetReturn(*result)
 	}
@@ -249,8 +251,8 @@ func (m *Machine) enter(c Call, cookie uint64, result *uint64) (*Outcome, error)
 			return out, err
 		}
 	}
-	for rec := range reader.All() {
-		out.Events = append(out.Events, rec)
+	if out.Events, err = events(); err != nil {
+		return out, err
 	}
 	for _, rec := range out.Events {
 		if err := m.decode(out, rec); err != nil {
@@ -529,29 +531,41 @@ func (m *Machine) execve(p Process) error {
 	return nil
 }
 
-// decode reads the fields of a generic kprobe event that the comparison uses.
-// The tracepoint and LSM objects send the same struct.
-func (m *Machine) decode(out *Outcome, rec []byte) error {
-	spec := m.Collection.BTF
-	t := firstStruct(spec, "msg_generic_kprobe")
+// eventOffsets returns the offsets of the action and of the arguments in a
+// generic kprobe event.
+func (m *Machine) eventOffsets() (action, args int, err error) {
+	t := firstStruct(m.Collection.BTF, "msg_generic_kprobe")
 	if t == nil {
-		return fmt.Errorf("no struct msg_generic_kprobe")
+		return 0, 0, fmt.Errorf("no struct msg_generic_kprobe")
 	}
-	actionOff, argsOff := -1, -1
+	action, args = -1, -1
 	for _, mem := range t.Members {
 		switch mem.Name {
 		case "action":
-			actionOff = int(mem.Offset / 8)
+			action = int(mem.Offset / 8)
 		case "args":
-			argsOff = int(mem.Offset / 8)
+			args = int(mem.Offset / 8)
 		}
 	}
-	if actionOff < 0 || argsOff < 0 || len(rec) < argsOff {
+	if action < 0 || args < 0 {
+		return 0, 0, fmt.Errorf("struct msg_generic_kprobe has no action or args")
+	}
+	return action, args, nil
+}
+
+// decode reads the fields of a generic kprobe event that the comparison uses.
+// The tracepoint and LSM objects send the same struct.
+func (m *Machine) decode(out *Outcome, rec []byte) error {
+	action, args, err := m.eventOffsets()
+	if err != nil {
+		return err
+	}
+	if len(rec) < args {
 		return fmt.Errorf("event of %d bytes", len(rec))
 	}
 	out.Posted = true
-	out.Action = binary.LittleEndian.Uint64(rec[actionOff:])
-	out.Args = rec[argsOff:]
+	out.Action = binary.LittleEndian.Uint64(rec[action:])
+	out.Args = rec[args:]
 	return nil
 }
 

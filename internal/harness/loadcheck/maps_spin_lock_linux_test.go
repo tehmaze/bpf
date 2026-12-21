@@ -270,6 +270,11 @@ func TestOracleMapSpinLockCreate(t *testing.T) {
 			}
 			if (errno == 0) != (err == nil) {
 				t.Errorf("kernel refuses: %v (errno %d), ours refuses: %v", errno != 0, int(errno), err != nil)
+			} else if errno == 524 && maps.Errno(err) == int(unix.EOPNOTSUPP) {
+				// Observed: Linux 5.4 to 6.1 answer ENOTSUPP (524) for a
+				// lock in a map type without lock support; 6.6 and later
+				// answer EOPNOTSUPP, which the interpreter follows.
+				t.Logf("documented divergence on %v: the kernel answers ENOTSUPP", kv)
 			} else if errno != 0 && int(errno) != maps.Errno(err) {
 				t.Errorf("kernel errno %d, ours %d (%v)", int(errno), maps.Errno(err), err)
 			}

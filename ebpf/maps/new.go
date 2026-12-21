@@ -81,7 +81,8 @@ func New(s Spec) (Map, error) {
 		switch s.Type {
 		case TypeHash, TypeArray, TypeCgroupStorage:
 		default:
-			// The kernel answers EOPNOTSUPP (Linux 5.1 and later).
+			// Linux 6.6 and later answer EOPNOTSUPP; 5.4 to 6.1 answer
+			// ENOTSUPP (524).
 			return nil, fmt.Errorf("%w: %v cannot have a spin lock in its value", ErrNotSupported, s.Type)
 		}
 		if err := (spinLock{ok: true, off: s.SpinLockOffset}).check(s.ValueSize); err != nil {

@@ -1,0 +1,11 @@
+# want: warning TP1001 spec.lsmhooks[0].selectors[0].matchReturnActions
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  lsmhooks:
+  - hook: file_open
+    selectors:
+    - matchReturnActions:
+      - action: Post

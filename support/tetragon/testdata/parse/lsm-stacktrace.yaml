@@ -1,0 +1,12 @@
+# want: error TP1021 spec.lsmhooks[0].selectors[0].matchActions[0]
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  lsmhooks:
+  - hook: file_open
+    selectors:
+    - matchActions:
+      - action: Post
+        kernelStackTrace: true

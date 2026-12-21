@@ -56,6 +56,9 @@ type Spec struct {
 	// Tracepoints are the tracepoint hooks, in the order written.
 	Tracepoints []*Hook
 
+	// LSMHooks are the BPF LSM hooks, in the order written.
+	LSMHooks []*Hook
+
 	// Lists are the named lists that calls and filter values refer to.
 	Lists []*List
 
@@ -68,7 +71,7 @@ type Spec struct {
 	PodSelector, ContainerSelector *LabelSelector
 
 	// Unsupported names the top-level fields that were present but are not
-	// evaluated, such as "uprobes" or "lsmhooks".
+	// evaluated, such as "uprobes" or "usdts".
 	Unsupported []string
 }
 
@@ -82,21 +85,27 @@ const (
 
 	// HookTracepoint is a tracepoint.
 	HookTracepoint HookKind = "tracepoint"
+
+	// HookLSM is a BPF LSM hook. It runs when the kernel calls the security
+	// hook, before the operation takes effect, and has no return probe.
+	HookLSM HookKind = "lsm"
 )
 
-// Hook is one entry of spec.kprobes or spec.tracepoints.
+// Hook is one entry of spec.kprobes, spec.tracepoints or spec.lsmhooks.
 type Hook struct {
 	// Kind is the hook kind.
 	Kind HookKind
 
-	// Index is the position in spec.kprobes or spec.tracepoints.
+	// Index is the position in spec.kprobes, spec.tracepoints or
+	// spec.lsmhooks.
 	Index int
 
-	// Call is the kprobe function as written; it can be "list:NAME".
+	// Call is the kprobe function as written; it can be "list:NAME". For an
+	// LSM hook it is the hook name (the hook field), such as "file_open".
 	Call string
 
 	// Calls are the functions Call names: Call itself, or the members of the
-	// list it refers to.
+	// list it refers to. For an LSM hook it holds the hook name alone.
 	Calls []string
 
 	// Subsystem and Event name a tracepoint.
@@ -485,12 +494,13 @@ type LabelRequirement struct {
 	Values        []string
 }
 
-// Hooks returns the kprobes, then the tracepoints.
+// Hooks returns the kprobes, then the tracepoints, then the LSM hooks.
 func (p *Policy) Hooks() []*Hook {
-	hs := make([]*Hook, 0, len(p.Spec.KProbes)+len(p.Spec.Tracepoints))
+	hs := make([]*Hook, 0, len(p.Spec.KProbes)+len(p.Spec.Tracepoints)+len(p.Spec.LSMHooks))
 	hs = append(hs, p.Spec.KProbes...)
+	hs = append(hs, p.Spec.Tracepoints...)
 
-	return append(hs, p.Spec.Tracepoints...)
+	return append(hs, p.Spec.LSMHooks...)
 }
 
 // List returns the list called name, or nil.

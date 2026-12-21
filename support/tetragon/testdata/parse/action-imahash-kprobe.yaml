@@ -1,0 +1,13 @@
+# want: warning TP1021 spec.kprobes[0].selectors[0].matchActions[0].imaHash
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  kprobes:
+  - call: security_file_open
+    syscall: false
+    selectors:
+    - matchActions:
+      - action: Post
+        imaHash: true

@@ -1,4 +1,4 @@
-# want: error TP1005 spec.lsmhooks
+# want: error TP1011 spec.lsmhooks[0].args[0].index
 apiVersion: cilium.io/v1alpha1
 kind: TracingPolicy
 metadata:
@@ -6,6 +6,6 @@ metadata:
 spec:
   lsmhooks:
   - hook: file_open
-  kprobes:
-  - call: "security_file_open"
-    syscall: false
+    args:
+    - index: 5
+      type: file

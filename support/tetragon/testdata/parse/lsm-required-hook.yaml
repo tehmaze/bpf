@@ -1,0 +1,10 @@
+# want: error TP1004 spec.lsmhooks[0].hook
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  lsmhooks:
+  - args:
+    - index: 0
+      type: file

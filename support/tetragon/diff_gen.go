@@ -261,9 +261,12 @@ func (g *gen) neutral() *Event {
 		Parent:  &Process{PID: 1, NSPID: 1, Binary: neutralBinary, CapsKnown: true},
 	}
 
-	if g.id.kind == HookTracepoint {
+	switch g.id.kind {
+	case HookTracepoint:
 		ev.Kind, ev.Subsystem, ev.Event = EventTracepoint, g.id.subsystem, g.id.ev
-	} else {
+	case HookLSM:
+		ev.Kind, ev.Function = EventLSM, g.id.fn
+	default:
 		ev.Kind, ev.Function = EventKprobe, g.id.fn
 	}
 

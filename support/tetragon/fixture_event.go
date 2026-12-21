@@ -23,7 +23,7 @@ var (
 	}
 
 	eventKeys = []string{
-		"name", "kprobe", "tracepoint", "process", "parent", "ancestors",
+		"name", "kprobe", "tracepoint", "lsm", "process", "parent", "ancestors",
 		"args", "return", "time", "expect",
 	}
 
@@ -385,10 +385,16 @@ func (r *fixtureReader) event(n *yaml.Node, path string, named map[string]*Proce
 func (r *fixtureReader) hook(m *fixtureMap, ev *Event) {
 	kp, hasK := m.str("kprobe")
 	tp, hasT := m.str("tracepoint")
+	lsm, hasL := m.str("lsm")
 
 	switch {
-	case m.has("kprobe") && m.has("tracepoint"):
-		r.report(m.node, CodeStructure, m.path, "an event has either kprobe or tracepoint, not both")
+	case m.has("kprobe") && m.has("tracepoint") || m.has("lsm") && (m.has("kprobe") || m.has("tracepoint")):
+		r.report(m.node, CodeStructure, m.path, "an event has one of kprobe, tracepoint or lsm")
+	case hasL:
+		ev.Kind, ev.Function = EventLSM, lsm
+		if lsm == "" {
+			r.report(m.fields["lsm"], CodeValue, m.pathOf("lsm"), "the hook name is empty")
+		}
 	case hasK:
 		ev.Kind, ev.Function = EventKprobe, kp
 		if kp == "" {
@@ -404,8 +410,8 @@ func (r *fixtureReader) hook(m *fixtureMap, ev *Event) {
 		}
 
 		ev.Subsystem, ev.Event = subsys, event
-	case !m.has("kprobe") && !m.has("tracepoint"):
-		r.report(m.node, CodeRequired, m.path, "an event needs kprobe or tracepoint")
+	case !m.has("kprobe") && !m.has("tracepoint") && !m.has("lsm"):
+		r.report(m.node, CodeRequired, m.path, "an event needs kprobe, tracepoint or lsm")
 	}
 }
 

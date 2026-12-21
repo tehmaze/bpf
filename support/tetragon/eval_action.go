@@ -18,6 +18,9 @@ func (e *Evaluator) run(v *Verdict, actions []Action, ret bool) (post bool, last
 			if a.RateLimit != "" {
 				v.Notes = append(v.Notes, fmt.Sprintf("Post rateLimit %s (%s) is not applied: offline evaluation sees each event on its own", a.RateLimit, scopeName(a.RateLimitScope)))
 			}
+			if a.ImaHash {
+				v.Notes = append(v.Notes, "Post imaHash adds the IMA hash of the file; it is not computed offline")
+			}
 		case ActionNoPost:
 			post = false
 		case ActionSigkill:

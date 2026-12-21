@@ -11,7 +11,7 @@ processes:                       # optional: named processes to reuse
   shell: {binary: /bin/bash, pid: 10}
 events:
 - name: cat reads shadow         # optional
-  kprobe: security_file_permission   # or: tracepoint: syscalls/sys_enter_openat
+  kprobe: security_file_permission   # or: tracepoint: syscalls/sys_enter_openat, lsm: file_open
   process: {binary: /usr/bin/cat, pid: 42, uid: 0,
             caps: {effective: [CAP_SYS_ADMIN]},
             ns: {mnt: host, pid: 4026531836}}

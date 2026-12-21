@@ -1,0 +1,23 @@
+# want: none
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  lsmhooks:
+  - hook: file_open
+    message: "file opened"
+    tags: ["lsm", "files"]
+    args:
+    - index: 0
+      type: file
+    selectors:
+    - matchArgs:
+      - index: 0
+        operator: Equal
+        values: ["/etc/shadow"]
+      matchActions:
+      - action: Override
+        argError: -1
+      - action: Post
+        imaHash: true

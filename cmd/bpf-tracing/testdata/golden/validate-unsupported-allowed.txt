@@ -1,1 +1,1 @@
-testdata/unsupported.yaml:7:5: warning TP1005: spec.uprobes: uprobes are not supported yet; kprobes and tracepoints are
+testdata/unsupported.yaml:7:5: warning TP1005: spec.uprobes: uprobes are not supported yet; kprobes, tracepoints and lsmhooks are

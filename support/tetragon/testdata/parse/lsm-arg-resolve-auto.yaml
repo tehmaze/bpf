@@ -1,0 +1,11 @@
+# want: none
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  lsmhooks:
+  - hook: bprm_check_security
+    args:
+    - index: 0
+      resolve: "mm.owner.real_parent.real_parent.comm"

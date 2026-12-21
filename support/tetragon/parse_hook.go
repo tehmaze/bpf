@@ -67,9 +67,13 @@ func (p *parser) hooks(n *yaml.Node, path string, kind HookKind, sc *specCtx) []
 		ipath := at(path, i)
 
 		var h *Hook
-		if kind == HookKprobe {
+
+		switch kind {
+		case HookKprobe:
 			h = p.kprobe(it, ipath, i, sc)
-		} else {
+		case HookLSM:
+			h = p.lsmHook(it, ipath, i, sc)
+		default:
 			h = p.tracepoint(it, ipath, i, sc)
 		}
 
@@ -154,6 +158,58 @@ func (p *parser) kprobe(n *yaml.Node, path string, index int, sc *specCtx) *Hook
 
 	if cn, ok := o.get("call"); ok && h.Call != "" {
 		p.expandCalls(h, p.resolve(cn.val), join(path, "call"), sc)
+	}
+
+	if selectorsNode != nil {
+		h.Selectors = p.selectors(selectorsNode, join(path, "selectors"), hc)
+	}
+
+	return h
+}
+
+// lsmHook reads one entry of spec.lsmhooks. Its fields are those of
+// LsmHookSpec: hook, message, args, selectors and tags. Arguments are read
+// like a kprobe's.
+func (p *parser) lsmHook(n *yaml.Node, path string, index int, sc *specCtx) *Hook {
+	o := p.object(n, path, schemaLSM)
+	if o == nil {
+		return nil
+	}
+
+	h := &Hook{Kind: HookLSM, Index: index, Pos: p.pos(o.node)}
+	hc := &hookCtx{hook: h, path: path, spec: sc}
+
+	var selectorsNode *yaml.Node
+
+	for _, e := range o.entries {
+		if p.isNull(e.val) {
+			continue
+		}
+
+		fpath := join(path, e.name)
+
+		switch e.name {
+		case "hook":
+			h.Call, _ = p.str(e.val, fpath)
+		case "message":
+			h.Message = p.message(e.val, fpath)
+		case "args":
+			h.Args = p.hookArgs(e.val, fpath, HookLSM, false)
+		case "tags":
+			h.Tags = p.tags(e.val, fpath)
+		case "selectors":
+			selectorsNode = e.val
+		}
+	}
+
+	p.requireFields(o, path, "hook")
+
+	if len(h.Args) > maxHookArgs {
+		p.errorf(CodeLimit, o.byName["args"].val, join(path, "args"), "a hook supports at most %d arguments, found %d", maxHookArgs, len(h.Args))
+	}
+
+	if h.Call != "" {
+		h.Calls = []string{h.Call}
 	}
 
 	if selectorsNode != nil {
@@ -411,7 +467,7 @@ func (p *parser) arg(o *object, path string, kind HookKind, raw bool) (Arg, bool
 		}
 	}
 
-	if a.Source != "" && kind == HookKprobe {
+	if a.Source != "" && kind != HookTracepoint {
 		p.errorf(CodeValue, o.byName["source"].val, join(path, "source"),
 			"a standard argument cannot have a source (%q); sources belong to data entries", a.Source)
 
@@ -426,7 +482,7 @@ func (p *parser) arg(o *object, path string, kind HookKind, raw bool) (Arg, bool
 		good = false
 	}
 
-	if a.Index >= maxAccessibleArgs && (kind == HookKprobe || raw) {
+	if a.Index >= maxAccessibleArgs && (kind != HookTracepoint || raw) {
 		p.errorf(CodeArgIndex, o.byName["index"].val, join(path, "index"),
 			"argument index %d is out of bounds: a %s can read indexes 0 to %d", a.Index, hookNoun(kind, raw), maxAccessibleArgs-1)
 
@@ -442,6 +498,8 @@ func hookNoun(kind HookKind, raw bool) string {
 		return "raw tracepoint"
 	case kind == HookTracepoint:
 		return "tracepoint"
+	case kind == HookLSM:
+		return "LSM hook"
 	}
 
 	return "kprobe"
@@ -471,17 +529,22 @@ func (p *parser) checkArgType(a *Arg, o *object, typeNode *yaml.Node, path strin
 		return false
 	}
 
-	if kind != HookKprobe {
+	if kind == HookTracepoint {
 		return true
 	}
 
 	switch a.Type {
 	case "", "auto":
-		p.errorf(CodeArgType, nd, tpath, "type %q is invalid for kprobes: name the type of the argument (the CRD default is auto)", "auto")
+		if kind == HookLSM && a.Resolve != "" {
+			// validateLsmArg accepts an unknown type when resolve is set.
+			return true
+		}
+
+		p.errorf(CodeArgType, nd, tpath, "type %q is invalid for %ss: name the type of the argument (the CRD default is auto)", "auto", hookNoun(kind, false))
 
 		return false
 	case "syscall64":
-		p.errorf(CodeArgType, nd, tpath, "type %q is invalid for kprobes; it belongs to raw tracepoints", a.Type)
+		p.errorf(CodeArgType, nd, tpath, "type %q is invalid for %ss; it belongs to raw tracepoints", a.Type, hookNoun(kind, false))
 
 		return false
 	}

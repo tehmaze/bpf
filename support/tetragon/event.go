@@ -12,6 +12,10 @@ const (
 
 	// EventTracepoint is a process_tracepoint event.
 	EventTracepoint EventKind = "process_tracepoint"
+
+	// EventLSM is a process_lsm event. Function holds the LSM hook name, such
+	// as "file_open".
+	EventLSM EventKind = "process_lsm"
 )
 
 // Event is one hook firing: what a policy is evaluated against. It comes
@@ -24,7 +28,8 @@ type Event struct {
 	Name string
 
 	// Function is the kprobe function, as exported (for a syscall kprobe
-	// this can be the arch-prefixed symbol, such as "__x64_sys_write").
+	// this can be the arch-prefixed symbol, such as "__x64_sys_write"), or
+	// the name of the LSM hook of a process_lsm event.
 	Function string
 
 	// Subsystem and Event name a tracepoint.

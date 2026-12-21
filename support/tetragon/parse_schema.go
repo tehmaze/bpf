@@ -119,6 +119,10 @@ var (
 		f("tags"), f("raw"),
 	)
 
+	schemaLSM = newSchema("lsmhook",
+		f("hook"), f("message"), f("args"), f("selectors"), f("tags"),
+	)
+
 	schemaIgnore = newSchema("ignore", f("callNotFound"))
 
 	schemaArg = newSchema("argument",

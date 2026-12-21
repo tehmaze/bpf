@@ -103,8 +103,11 @@ func describeEvent(ev *Event) string {
 		return "the event"
 	}
 
-	if ev.Kind == EventTracepoint {
+	switch ev.Kind {
+	case EventTracepoint:
 		return fmt.Sprintf("tracepoint %s/%s", ev.Subsystem, ev.Event)
+	case EventLSM:
+		return "LSM hook " + ev.Function
 	}
 
 	return "kprobe " + ev.Function

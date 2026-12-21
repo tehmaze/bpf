@@ -17,7 +17,7 @@
 //
 // -release v1.8.0 or v1.7.1 picks the Tetragon release whose schema and
 // limits apply; the default is the newest. -allow-unsupported turns the
-// errors for what is not evaluated (uprobes, LSM hooks, some filters) into
+// errors for what is not evaluated (uprobes, USDT, some filters) into
 // warnings and drops those parts.
 //
 // validate prints the diagnostics of each policy file as

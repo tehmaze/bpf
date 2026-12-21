@@ -1,0 +1,6 @@
+policy lsm-file-open, lsm file_open (spec.lsmhooks[0], testdata/tetragon/v1.8.0/lsm_file_open.yaml:7:5)
+  selector 0: match  <- decides
+    matchBinaries[0] In [/usr/bin/cat]: "/usr/bin/cat" match
+    matchArgs[0] arg 0 (file) Equal [/etc/passwd /etc/shadow]: "/etc/shadow" match
+  actions: Post (implicit)
+  result: posted

@@ -1,0 +1,14 @@
+apiVersion: tracing.maze.io/v1alpha1
+kind: TracingEvents
+processes:
+  cat:
+    binary: /usr/bin/cat
+    pid: 42
+    exec_id: Y2F0
+events:
+- name: cat opens shadow
+  lsm: file_open
+  process: cat
+  args:
+  - file: {path: /etc/shadow, permission: -rw-r-----}
+  expect: {posted: true, actions: [post]}

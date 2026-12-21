@@ -75,7 +75,7 @@ const (
 	CodeRequired = "TP1004"
 
 	// CodeUnsupported is a part of the policy that Tetragon accepts but this
-	// package does not evaluate yet, such as uprobes, LSM hooks or USDT.
+	// package does not evaluate yet, such as uprobes or USDT.
 	CodeUnsupported = "TP1005"
 
 	// CodeRelease is a Tetragon release that is not supported.

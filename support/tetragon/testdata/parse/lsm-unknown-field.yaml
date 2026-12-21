@@ -1,0 +1,9 @@
+# want: error TP1002 spec.lsmhooks[0].call
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  lsmhooks:
+  - hook: file_open
+    call: security_file_open

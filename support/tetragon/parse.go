@@ -20,7 +20,7 @@ type ParseOptions struct {
 	// ReleaseLatest.
 	Release Release
 
-	// AllowUnsupported turns the CodeUnsupported errors (uprobes, LSM hooks,
+	// AllowUnsupported turns the CodeUnsupported errors (uprobes,
 	// USDT, filters not evaluated yet) into warnings. The unsupported parts
 	// are dropped from the result, and selectors with an unsupported filter
 	// keep it listed in Selector.Unsupported.

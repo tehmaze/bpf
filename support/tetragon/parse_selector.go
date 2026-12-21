@@ -82,6 +82,13 @@ func (p *parser) selector(n *yaml.Node, path string, h *hookCtx, index int) *Sel
 			s.MatchArgs = p.argFilters(e.val, fpath, h, false)
 			argFilters += countItems(p, e.val)
 		case "matchReturnArgs":
+			if h.hook.Kind == HookLSM {
+				// Tetragon refuses the policy: an LSM hook has no return probe.
+				p.errorf(CodeStructure, p.resolve(e.val), fpath, "matchReturnArgs is not supported on LSM hooks")
+
+				continue
+			}
+
 			s.MatchReturnArgs = p.argFilters(e.val, fpath, h, true)
 			retFilters = countItems(p, e.val)
 			hasRetParts = true
@@ -102,6 +109,10 @@ func (p *parser) selector(n *yaml.Node, path string, h *hookCtx, index int) *Sel
 		case "matchReturnActions":
 			s.MatchReturnActions = p.actions(e.val, fpath, h, true)
 			hasRetParts = true
+
+			if h.hook.Kind == HookLSM {
+				p.warnf(CodeStructure, p.resolve(e.val), fpath, "matchReturnActions is ignored: an LSM hook has no return probe")
+			}
 		}
 	}
 

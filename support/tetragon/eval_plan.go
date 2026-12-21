@@ -119,8 +119,11 @@ func compileError(pos Pos, path, format string, args ...any) error {
 }
 
 func hookPath(h *Hook) string {
-	if h.Kind == HookTracepoint {
+	switch h.Kind {
+	case HookTracepoint:
 		return fmt.Sprintf("spec.tracepoints[%d]", h.Index)
+	case HookLSM:
+		return fmt.Sprintf("spec.lsmhooks[%d]", h.Index)
 	}
 
 	return fmt.Sprintf("spec.kprobes[%d]", h.Index)
@@ -252,13 +255,15 @@ func (hp *hookPlan) matches(ev *Event) bool {
 
 	switch h.Kind {
 	case HookTracepoint:
-		if ev.Kind == EventKprobe {
+		if ev.Kind == EventKprobe || ev.Kind == EventLSM {
 			return false
 		}
 
 		return h.Subsystem == ev.Subsystem && h.Event == ev.Event
+	case HookLSM:
+		return ev.Kind == EventLSM && h.Call == ev.Function
 	default:
-		if ev.Kind == EventTracepoint {
+		if ev.Kind == EventTracepoint || ev.Kind == EventLSM {
 			return false
 		}
 

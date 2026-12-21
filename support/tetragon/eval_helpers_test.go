@@ -40,10 +40,14 @@ func policyOf(name string, hooks ...*Hook) *Policy {
 	p := &Policy{Name: name, Release: ReleaseLatest}
 
 	for _, h := range hooks {
-		if h.Kind == HookTracepoint {
+		switch h.Kind {
+		case HookTracepoint:
 			h.Index = len(p.Spec.Tracepoints)
 			p.Spec.Tracepoints = append(p.Spec.Tracepoints, h)
-		} else {
+		case HookLSM:
+			h.Index = len(p.Spec.LSMHooks)
+			p.Spec.LSMHooks = append(p.Spec.LSMHooks, h)
+		default:
 			h.Index = len(p.Spec.KProbes)
 			p.Spec.KProbes = append(p.Spec.KProbes, h)
 		}

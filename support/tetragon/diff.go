@@ -427,6 +427,14 @@ func hookIdentities(h *Hook) []*identity {
 		}}
 	}
 
+	if h.Kind == HookLSM {
+		return []*identity{{
+			key:  "lsm:" + h.Call,
+			desc: "LSM hook " + h.Call,
+			kind: HookLSM, fn: h.Call,
+		}}
+	}
+
 	calls := h.Calls
 	if len(calls) == 0 && h.Call != "" {
 		calls = []string{h.Call}

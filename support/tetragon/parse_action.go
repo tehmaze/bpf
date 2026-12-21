@@ -244,6 +244,14 @@ func (p *parser) checkAction(a *Action, o *object, path string, h *hookCtx, ret 
 		}
 	}
 
+	if h.hook.Kind == HookLSM && !p.checkLSMAction(a, n, path) {
+		good = false
+	}
+
+	if a.ImaHash && h.hook.Kind != HookLSM {
+		p.warnf(CodeActionArgs, o.byName["imaHash"].val, join(path, "imaHash"), "imaHash only applies to LSM hooks; it is ignored on a %s", h.hook.Kind)
+	}
+
 	if (a.KernelStackTrace || a.UserStackTrace) && a.Name != ActionPost && h.hook.Kind == HookKprobe && !ret {
 		p.errorf(CodeActionArgs, n, path,
 			"kernelStackTrace and userStackTrace can only be used with the Post action, not %s", def.crdName())
@@ -302,6 +310,27 @@ func (p *parser) checkAction(a *Action, o *object, path string, h *hookCtx, ret 
 	return good
 }
 
+// checkLSMAction applies isValidLsmSelectors (sensors/tracing/genericlsm.go):
+// an LSM hook accepts Post, NoPost, Sigkill, Signal and Override, and a Post
+// without stack traces. UpdateState is rejected by the caller beforehand.
+func (p *parser) checkLSMAction(a *Action, n *yaml.Node, path string) bool {
+	switch a.Name { //nolint:exhaustive // every other action is refused.
+	case ActionPost:
+		if a.KernelStackTrace || a.UserStackTrace {
+			p.errorf(CodeActionArgs, n, path, "stacktrace actions are not supported on LSM hooks")
+
+			return false
+		}
+	case ActionNoPost, ActionSigkill, ActionSignal, ActionOverride:
+	default:
+		p.errorf(CodeActionArgs, n, path, "the %s action is not supported on LSM hooks; use Post, NoPost, Sigkill, Signal or Override", a.Name)
+
+		return false
+	}
+
+	return true
+}
+
 // checkOverride applies the load-time rule of validateOverride
 // (sensors/tracing/generickprobe.go): Override works on system calls and on
 // security_ functions only.
@@ -310,6 +339,11 @@ func (p *parser) checkOverride(a *Action, o *object, path string, h *hookCtx, re
 
 	if !set["argError"] {
 		p.warnf(CodeActionArgs, o.node, path, "Override without argError makes the call return 0")
+	}
+
+	if h.hook.Kind == HookLSM {
+		// An LSM hook returns the error to the kernel, whatever the hook.
+		return good
 	}
 
 	if h.hook.Kind != HookKprobe {

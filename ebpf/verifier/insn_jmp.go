@@ -278,6 +278,11 @@ func (w *walker) condJump(st *verifierState, in *ebpf.Instruction, pc int) (*ver
 		}
 		alt.InsnIdx, st.InsnIdx = target, fall
 		return alt, nil
+	case nullForm && dst.Type == PtrToBTFID && dst.Ref != 0:
+		// A reference that is not null. If the kernel knows that, it cuts
+		// the path where it is, on which the reference would leak; no
+		// oracle run shows from which release it does.
+		return nil, notImpl("null check of a reference to a kernel object that is not null")
 	case nullForm && dst.Type == ConstPtrToMap && !w.c.since(6, 6) && !w.c.privileged:
 		return nil, notImpl("null check of a map pointer in an unprivileged program")
 	case nullForm && (isNotNull(dst.Type) && (dst.Type != ConstPtrToMap || w.c.since(6, 6)) || isSockPtr(dst.Type) && w.c.since(5, 10)):

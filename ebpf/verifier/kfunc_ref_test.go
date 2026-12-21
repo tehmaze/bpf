@@ -194,6 +194,20 @@ func TestRefKfuncReferences(t *testing.T) {
 			a.Emit(ebpf.Mov64Reg(r1, r0), kcall(xCgroupRelease))
 			exit0(a)
 		}, false, ""},
+		// The kernel may know that the pointer is not null and skip the
+		// path where it is, on which the reference would leak.
+		{"second null check", func(a *ebpf.Assembler) {
+			a.Emit(ebpf.Mov64Imm(r1, 0), kcall(xCgroupFromID), ebpf.JeqImm(r0, 0, 3),
+				ebpf.JeqImm(r0, 0, 2), ebpf.Mov64Reg(r1, r0), kcall(xCgroupRelease))
+			exit0(a)
+		}, true, ""},
+		{"null check of a reference that is not null", func(a *ebpf.Assembler) {
+			a.Emit(kcall(xCpumaskCreate), ebpf.Mov64Reg(r6, r0), ebpf.JeqImm(r6, 0, 8),
+				ebpf.Mov64Reg(r1, r6), kcall(xCpumaskAcquire), ebpf.Mov64Reg(r7, r0),
+				ebpf.Mov64Reg(r1, r6), kcall(xCpumaskRelease),
+				ebpf.JeqImm(r7, 0, 2), ebpf.Mov64Reg(r1, r7), kcall(xCpumaskRelease))
+			exit0(a)
+		}, true, ""},
 		{"release before the null check", func(a *ebpf.Assembler) {
 			a.Emit(ebpf.Mov64Imm(r1, 0), kcall(xCgroupFromID), ebpf.Mov64Reg(r1, r0), kcall(xCgroupRelease))
 			exit0(a)

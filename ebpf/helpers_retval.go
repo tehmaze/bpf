@@ -1,5 +1,10 @@
 package ebpf
 
+import (
+	"github.com/tehmaze/bpf/ebpf/ctx"
+	"github.com/tehmaze/bpf/ebpf/progs"
+)
+
 // Helper IDs of the return value helpers in helpers_retval.go.
 const (
 	// HelperGetRetval is bpf_get_retval().
@@ -38,10 +43,20 @@ func init() {
 // no cgroup type that accepts the helpers.
 func registerRetvalHelpers(h *HelperSet, _ *helperConfig) {
 	h.Register(HelperGetRetval, func(c *Call) (uint64, error) {
-		return uint64(int64(c.Env().Retval)), nil
+		return uint64(int64(*retvalOf(c))), nil
 	})
 	h.Register(HelperSetRetval, func(c *Call) (uint64, error) {
-		c.Env().Retval = int32(c.R1)
+		*retvalOf(c) = int32(c.R1)
 		return 0, nil
 	})
+}
+
+// retvalOf returns where the return value of the hook lives: the retval
+// field of a getsockopt context, which the kernel makes the same value as the
+// helpers' (Linux 5.18), else [ctx.Env.Retval].
+func retvalOf(c *Call) *int32 {
+	if s, ok := c.Context().(*ctx.Sockopt); ok && s.AttachType() == progs.AttachCgroupGetsockopt {
+		return &s.Retval
+	}
+	return &c.Env().Retval
 }

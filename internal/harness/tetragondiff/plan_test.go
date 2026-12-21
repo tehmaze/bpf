@@ -106,7 +106,7 @@ func TestStepCall(t *testing.T) {
 }
 
 func TestStepCallRefusals(t *testing.T) {
-	for _, args := range [][]string{nil, {"write", "/tmp/x", "data"}, {"unlink"}, {"openat", "cwd", "/x"}, {"openat", "cwd", "/x", "bogus"}} {
+	for _, args := range [][]string{nil, {"write"}, {"mount", "x"}, {"unlink"}, {"openat", "cwd", "/x"}, {"openat", "cwd", "/x", "bogus"}} {
 		if fn, _, err := stepCall(args); err == nil {
 			t.Errorf("%v gives %s, want an error", args, fn)
 		}

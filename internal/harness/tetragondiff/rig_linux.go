@@ -408,6 +408,11 @@ func (r *rig) finish(pid uint32, returned uint64, killed, known bool) (kernel, m
 	p := r.pending
 	r.pending = nil
 	p.call.Result = returned
+	if !r.hook.Syscall {
+		// The function of a kernel hook has a return value of its own: the
+		// security hooks of the file operations answer 0 for an allowed one.
+		p.call.Result = 0
+	}
 	out, err := r.m.Leave(p.call, p.out)
 	if err != nil {
 		return kernel, machine, fmt.Errorf("the machine: %w", err)

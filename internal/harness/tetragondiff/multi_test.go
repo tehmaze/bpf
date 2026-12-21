@@ -47,6 +47,9 @@ func TestMultiUse(t *testing.T) {
 		{"matchbinaries-in-notin-mixed", true, ""},
 		{"matchbinaries-mixed-operators", true, ""},
 		{"followchildren", true, ""},
+		{"filename_monitoring-adapted", true, ""},
+		{"filename_monitoring_filtered-adapted", true, ""},
+		{"return-matchreturnargs", false, "--disable-kprobe-multi"},
 		{"matchargs-string", false, "--disable-kprobe-multi"},
 		{"sock-addr-port", false, "--disable-kprobe-multi"},
 		{"uprobe-observe", false, "not a kprobe"},
@@ -108,6 +111,24 @@ var multiPosts = map[string]map[string][]int{
 		"symlink-second-binary": {3},
 		"symlink-third-binary":  nil,
 	},
+}
+
+func init() {
+	// Both hooks return. Only the first is reached: no step calls
+	// security_mmap_file, which the second hooks. The record shows one
+	// event for each write or read of /etc/passwd; the helper's other file
+	// operations, such as the report it writes to its output, do not match.
+	multiPosts["filename_monitoring-adapted"] = map[string][]int{
+		"write-etc-passwd":             {0},
+		"read-etc-passwd":              {0},
+		"write-outside-etc":            nil,
+		"read-etc-passwd-other-binary": {0},
+	}
+	multiPosts["filename_monitoring_filtered-adapted"] = map[string][]int{
+		"write-etc-passwd": {0},
+		"read-etc-passwd":  nil,
+		"write-etc-other":  nil,
+	}
 }
 
 // TestMultiRecordedPosts pins the expectation of each multi case to the
@@ -190,6 +211,33 @@ func TestMultiMachineMatchesRecord(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+			rank := make([]uint32, len(plan.Hooks))
+			var nret int
+			for i, h := range plan.Hooks {
+				if h.Return {
+					rank[i] = uint32(nret) //nolint:gosec // a small count
+					nret++
+				}
+			}
+			if nret > 0 {
+				_, retObject, _, _ := MultiObjects(kv)
+				if _, err := bpfpolicy.NewReturnMachine(filepath.Join(dir, retObject), target, nret, m); err != nil {
+					t.Fatal(err)
+				}
+				for i, h := range plan.Hooks {
+					if !h.Return {
+						continue
+					}
+					enc, err := bpfpolicy.Encode(h)
+					if err != nil {
+						t.Fatal(err)
+					}
+					enc.Mode = bpfpolicy.PolicyMode(plan.Policy)
+					if err := m.LoadReturnAt(rank[i], enc); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
 			pid := uint32(1000)
 			for _, st := range plan.Steps {
 				if _, skipped := plan.Skipped[st.Name]; skipped {
@@ -198,8 +246,12 @@ func TestMultiMachineMatchesRecord(t *testing.T) {
 				pid++
 				var got []int
 				for _, i := range plan.HooksFor(st) {
-					call := st.Call(plan.Hooks[i], pid, 0, 0)
-					call.Hook = uint32(i) //nolint:gosec // a small count
+					result := plan.Returns[st.Name]
+					if !plan.Hooks[i].Syscall {
+						result = 0
+					}
+					call := st.Call(plan.Hooks[i], pid, 0, result)
+					call.Hook, call.ReturnHook = uint32(i), rank[i] //nolint:gosec // a small count
 					out, err := m.Run(call)
 					if err != nil {
 						t.Fatalf("%s: hook %d: %v", st.Name, i, err)

@@ -141,6 +141,10 @@ type Plan struct {
 	// cannot be told apart, and both are listed.
 	RecordedHooks map[string][]int
 
+	// Returns is, by step name, the value the call of the step returned in
+	// the recorded run, as a register image; zero for a step without one.
+	Returns map[string]uint64
+
 	// AgentArgs are the extra flags the recorded run gave the agent.
 	AgentArgs []string
 }
@@ -204,20 +208,33 @@ func (p *Plan) readRecorded() error {
 		return fmt.Errorf("case %s: %w", p.Name, err)
 	}
 	posted := map[uint32]bool{}
-	functions := map[uint32][]string{}
+	type post struct{ fn, message string }
+	functions := map[uint32][]post{}
 	for _, e := range set.Events {
 		if (e.Kind == tetragon.EventKprobe || e.Kind == tetragon.EventLSM || e.Kind == tetragon.EventUprobe) && e.Observed != nil && e.Observed.PolicyName == p.Policy.Name {
 			posted[e.Process.PID] = true
-			functions[e.Process.PID] = append(functions[e.Process.PID], normFn(e.Function))
+			functions[e.Process.PID] = append(functions[e.Process.PID], post{normFn(e.Function), e.Observed.Message})
 		}
 	}
 	p.Recorded, p.RecordedKnown, p.RecordedHooks = map[string]bool{}, true, map[string][]int{}
+	p.Returns = map[string]uint64{}
 	for _, s := range out.Steps {
 		pid := uint32(s.PID) //nolint:gosec // a pid.
 		p.Recorded[s.Name] = posted[pid]
+		if s.Result != nil {
+			p.Returns[s.Name] = ReturnRegister(s.Result.Ret, s.Result.Errno)
+		}
 		for i, h := range p.Hooks {
-			if h.Kind == tetragon.HookKprobe && slices.Contains(functions[pid], normFn(h.Call)) {
-				p.RecordedHooks[s.Name] = append(p.RecordedHooks[s.Name], i)
+			if h.Kind != tetragon.HookKprobe {
+				continue
+			}
+			// An event names its function and the message of its hook; hooks
+			// that share both cannot be told apart.
+			for _, f := range functions[pid] {
+				if f.fn == normFn(h.Call) && f.message == h.Message {
+					p.RecordedHooks[s.Name] = append(p.RecordedHooks[s.Name], i)
+					break
+				}
 			}
 		}
 	}
@@ -286,6 +303,18 @@ func stepCall(args []string) (fn string, raw []Arg, err error) {
 			return "", nil, errors.New("symlink takes the target and the new path")
 		}
 		return "sys_symlinkat", []Arg{{Kind: argStr, Str: a[0]}, {Num: atFDCWD}, {Kind: argStr, Str: a[1]}}, nil
+	case "write", "read":
+		// The access of the file by the helper: the open does not reach
+		// security_file_permission, and the call that follows does once, with
+		// MAY_WRITE (2) or MAY_READ (4).
+		if len(a) < 1 {
+			return "", nil, fmt.Errorf("%s takes a path", op)
+		}
+		mask := int64(0x4)
+		if op == "write" {
+			mask = 0x2
+		}
+		return "security_file_permission", []Arg{{Kind: argFile, Str: a[0]}, {Num: mask}}, nil
 	case "uprobe":
 		return uprobeFunction, nil, nil
 	case "connect":

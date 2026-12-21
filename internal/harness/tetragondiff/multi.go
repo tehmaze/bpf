@@ -63,4 +63,4 @@ func (p *Plan) MultiUse() (ok bool, why string) {
 // recorded run of the agent used one program set for each hook for them.
 // followchildren would be a fourth, but the encoder of the machine does not
 // support followChildren yet.
-var MultiCases = []string{"openat_write", "matchbinaries-in-notin-mixed", "matchbinaries-mixed-operators"}
+var MultiCases = []string{"openat_write", "matchbinaries-in-notin-mixed", "matchbinaries-mixed-operators", "filename_monitoring-adapted", "filename_monitoring_filtered-adapted"}

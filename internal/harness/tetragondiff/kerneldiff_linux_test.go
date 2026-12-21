@@ -28,7 +28,7 @@ func TestMain(m *testing.M) {
 }
 
 // diffCases are the corpus cases the kernel differential runs.
-var diffCases = []string{"openat_write", "matchargs-string", "lsm-observe", "uprobe-observe", "sock-addr-port"}
+var diffCases = []string{"openat_write", "matchargs-string", "lsm-observe", "uprobe-observe", "sock-addr-port", "return-matchreturnargs"}
 
 // TestKernelDiff loads the generic kprobe objects of Tetragon in the pure-Go
 // machine and in the running kernel, makes the call of each step of a corpus
@@ -134,7 +134,11 @@ func runSteps(t *testing.T, plan *Plan, set *rigs) {
 				// The recorded run of the agent is a check of the machine
 				// alone: the kernel is compared with the machine above. With
 				// one program set for all hooks it says which hooks posted.
-				if plan.RecordedKnown {
+				if exp, ok := policyPosts[plan.Name]; ok {
+					if want := slices.Contains(exp[st.Name], rep.Hook); want != rep.Machine.Posted {
+						t.Errorf("hook %d: the machine posted %v, the policy says %v", rep.Hook, rep.Machine.Posted, want)
+					}
+				} else if plan.RecordedKnown {
 					want := slices.Contains(plan.RecordedHooks[st.Name], rep.Hook)
 					if set.base == nil && len(plan.Hooks) == 1 {
 						want = plan.Recorded[st.Name]

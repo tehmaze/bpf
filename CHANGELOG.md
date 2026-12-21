@@ -85,6 +85,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `ebpf/ctx`: context layouts for the socket program types.
 - `ebpf/ctx`: sk_skb programs may write `priority` and `tc_index`, as the
   kernel allows.
+- `ebpf/ctx`: the sk_msg, sk_reuseport and sock_ops contexts have their socket
+  and packet pointers, and sock_ops programs may store to `reply` and
+  `sk_txhash`. `ebpf/verifier` judges what a program does with them.
 - `ebpf/ctx`: the socket program contexts take the byte and half-word loads
   the kernel takes, and 8-byte loads of the sk_skb control buffer.
 - Run cgroup device, sysctl and sockopt programs: `ctx.CgroupDevice`,

@@ -99,6 +99,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   kernel has the features the policy needs.
 - `bpf-tracing diff` searches for events on which two policies act
   differently and prints a counterexample for each.
+- `schema/tracingpolicy.v1.8.0.json` and `v1.7.1.json`: JSON Schemas for
+  TracingPolicy files, for editors and CI.
 
 ### Changed
 

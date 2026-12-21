@@ -7,6 +7,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -136,19 +137,25 @@ func TestGoldenMainline61(t *testing.T) {
 	}
 	// Linux 6.1 has program types 0 to 31 (syscall came in 5.14, netfilter
 	// in 6.4), map types 0 to 31 (user_ringbuf is 6.1), 19 BTF kinds (enum64
-	// came with 6.0) and 211-odd helpers up to bpf_user_ringbuf_drain.
+	// came with 6.0) and 211-odd helpers up to bpf_user_ringbuf_drain. What
+	// it lacks is whatever later releases added, which grows with every
+	// refresh of the tables, so only its lower bound is checked.
 	for name, got := range map[string][2]string{
 		"prog types": {d.ProgTypes.Present, d.ProgTypes.Absent},
 		"map types":  {d.MapTypes.Present, d.MapTypes.Absent},
 		"btf kinds":  {d.BTFKinds.Present, d.BTFKinds.Absent},
 	} {
-		want := map[string][2]string{
-			"prog types": {"0-31", "32"},
-			"map types":  {"0-31", "32-35"},
-			"btf kinds":  {"0-19", ""},
-		}[name]
-		if got != want {
-			t.Errorf("%s = %v, want %v", name, got, want)
+		want := map[string]int{"prog types": 31, "map types": 31, "btf kinds": 19}[name]
+		if wantPresent := "0-" + strconv.Itoa(want); got[0] != wantPresent {
+			t.Errorf("%s present = %q, want %q", name, got[0], wantPresent)
+		}
+		if got[1] == "" {
+			continue
+		}
+		// The absent values are a list of ranges, lowest first.
+		first, _, _ := strings.Cut(strings.SplitN(got[1], ",", 2)[0], "-")
+		if n, err := strconv.Atoi(strings.TrimSpace(first)); err != nil || n <= want {
+			t.Errorf("%s absent = %q, want only values above %d", name, got[1], want)
 		}
 	}
 	if d.Limits["tailCalls"] != 33 || d.Limits["maxInsns"] != 1000000 || d.Limits["callFrames"] != 8 || d.Limits["logSize"] != 1<<30-1 {

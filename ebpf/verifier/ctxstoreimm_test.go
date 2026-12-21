@@ -49,24 +49,41 @@ func TestCtxStoreImmediate(t *testing.T) {
 	}
 }
 
-// TestCtxStoreImmediateNotMeasured checks the stores that no oracle run
-// covers: on the releases between 6.1 and 6.6, and in a syscall program.
-func TestCtxStoreImmediateNotMeasured(t *testing.T) {
+// TestCtxStoreImmediateSyscall checks a syscall program, whose context has no
+// layout, and the releases between 6.1 and 6.6, which no run covers.
+func TestCtxStoreImmediateSyscall(t *testing.T) {
+	const refused = "BPF_ST stores into R1 ctx is not allowed"
 	for _, tc := range []struct {
 		typ    progs.Type
 		off    int16
 		kernel string
-		judged bool
+
+		// want is the refusal, "" for an accepted program.
+		want    string
+		unjudge bool
 	}{
-		{progs.TypeSchedCLS, 8, "6.3", false},
-		{progs.TypeSyscall, 0, "5.15", false},
-		{progs.TypeSyscall, 0, "6.1", false},
-		{progs.TypeSyscall, 0, "6.6", true},
+		{progs.TypeSchedCLS, 8, "6.3", "", true},
+		{progs.TypeSyscall, 0, "6.3", "", true},
+		{progs.TypeSyscall, 0, "5.15", refused, false},
+		{progs.TypeSyscall, 0, "6.1", refused, false},
+		{progs.TypeSyscall, 4, "6.1", refused, false},
+		{progs.TypeSyscall, 0, "6.6", "", false},
+		{progs.TypeSyscall, 4, "7.3", "", false},
 	} {
 		insns := []ebpf.Instruction{ebpf.StW(r1, tc.off, 1), ebpf.Mov64Imm(r0, 0), ebpf.Exit()}
 		_, err := Verify(&Program{Instructions: insns, Type: tc.typ, GPL: true}, WithKernel(kernelOf(t, tc.kernel)))
-		if tc.judged && err != nil || !tc.judged && !errors.Is(err, ErrNotImplemented) {
-			t.Errorf("%v on Linux %s: %v, want judged %v", tc.typ, tc.kernel, err, tc.judged)
+		var e *Error
+		switch {
+		case tc.unjudge:
+			if !errors.Is(err, ErrNotImplemented) {
+				t.Errorf("%v at %d on Linux %s: %v, want ErrNotImplemented", tc.typ, tc.off, tc.kernel, err)
+			}
+		case tc.want != "":
+			if !errors.As(err, &e) || e.Msg != tc.want {
+				t.Errorf("%v at %d on Linux %s: %v, want %q", tc.typ, tc.off, tc.kernel, err, tc.want)
+			}
+		case err != nil:
+			t.Errorf("%v at %d on Linux %s: rejected: %v", tc.typ, tc.off, tc.kernel, err)
 		}
 	}
 }

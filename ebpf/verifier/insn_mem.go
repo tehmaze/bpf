@@ -620,9 +620,6 @@ func (w *walker) ctxStoreImm(st *verifierState, regno int) error {
 	if w.c.since(6, 2) {
 		return notImpl("store of an immediate into the context between Linux 6.1 and %v", ctx.StoreImmSince)
 	}
-	if syscallProgram(w.p.Type) {
-		return notImpl("store of an immediate into the context of a syscall program before Linux %v", ctx.StoreImmSince)
-	}
 	return errf(KindContext, "BPF_ST stores into R%d ctx is not allowed", regno)
 }
 

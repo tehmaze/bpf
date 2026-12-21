@@ -60,6 +60,20 @@ selftests	verifier_arena.bpf.o:check_arena_arg_ret	6.18	insn 13: Global function
 selftests	verifier_arena.bpf.o:check_arena_arg_ret	6.19	insn 13: Global function check_arena_arg_global() doesn't return scalar. Only those are supported.
 selftests	verifier_arena.bpf.o:check_arena_arg_ret	7.0	insn 13: Global function check_arena_arg_global() doesn't return scalar. Only those are supported.
 selftests	verifier_arena.bpf.o:check_arena_arg_ret	7.1	insn 13: Global function check_arena_arg_global() return value not void or scalar. Only those are supported.
+selftests	verifier_arena.bpf.o:iter_maps2	6.12	insn 1: invalid func unknown#195896080
+selftests	verifier_arena.bpf.o:iter_maps2	6.18	insn 1: invalid func unknown#195896080
+selftests	verifier_arena.bpf.o:iter_maps2	6.19	insn 1: invalid func unknown#195896080
+selftests	verifier_arena.bpf.o:iter_maps2	7.0	insn 1: invalid func unknown#195896080
+selftests	verifier_arena.bpf.o:iter_maps2	7.1	insn 1: invalid func unknown#195896080
+selftests	verifier_arena.bpf.o:iter_maps2	7.2	insn 1: invalid func unknown#195896080
+selftests	verifier_arena.bpf.o:iter_maps2	7.3	insn 1: invalid func unknown#195896080
+selftests	verifier_arena.bpf.o:iter_maps3	6.12	insn 7: R1 must be referenced or trusted
+selftests	verifier_arena.bpf.o:iter_maps3	6.18	insn 7: R1 must be referenced or trusted
+selftests	verifier_arena.bpf.o:iter_maps3	6.19	insn 7: R1 must be referenced or trusted
+selftests	verifier_arena.bpf.o:iter_maps3	7.0	insn 7: R1 must be referenced or trusted
+selftests	verifier_arena.bpf.o:iter_maps3	7.1	insn 7: R1 must be referenced or trusted
+selftests	verifier_arena.bpf.o:iter_maps3	7.2	insn 7: R1 must be referenced or trusted
+selftests	verifier_arena.bpf.o:iter_maps3	7.3	insn 7: R1 must be referenced or trusted
 selftests	verifier_arena.bpf.o:mixed_arena_scalar_alu64_arena_first	7.3	insn 11: same insn cannot be used with and without arena pointer
 selftests	verifier_arena.bpf.o:mixed_arena_scalar_alu64_scalar_first	7.3	insn 11: same insn cannot be used with and without arena pointer
 selftests	verifier_arena.bpf.o:mixed_arena_stack_atomic	6.12	insn 14: same insn cannot be used with different pointers
@@ -307,12 +321,29 @@ selftests	verifier_array_access.bpf.o:with_a_invalid_max_check_2	7.3	insn 17: R0
 selftests	verifier_async_cb_context.bpf.o:timer_btf_find_prog	6.18	insn 30: helper call might sleep in a non-sleepable prog
 selftests	verifier_async_cb_context.bpf.o:timer_btf_find_prog	7.2	insn 30: sleepable helper bpf_btf_find_by_name_kind#167 in non-sleepable prog
 selftests	verifier_async_cb_context.bpf.o:timer_btf_find_prog	7.3	insn 30: sleepable helper bpf_btf_find_by_name_kind#167 in non-sleepable prog
+selftests	verifier_async_cb_context.bpf.o:timer_non_sleepable_prog	5.15	insn 24: unknown func bpf_copy_from_user#148
+selftests	verifier_async_cb_context.bpf.o:timer_non_sleepable_prog	6.1	insn 24: helper call might sleep in a non-sleepable prog
+selftests	verifier_async_cb_context.bpf.o:timer_non_sleepable_prog	6.6	insn 24: helper call might sleep in a non-sleepable prog
+selftests	verifier_async_cb_context.bpf.o:timer_non_sleepable_prog	6.12	insn 24: helper call might sleep in a non-sleepable prog
+selftests	verifier_async_cb_context.bpf.o:timer_non_sleepable_prog	6.18	insn 24: helper call might sleep in a non-sleepable prog
+selftests	verifier_async_cb_context.bpf.o:timer_non_sleepable_prog	6.19	insn 24: helper call might sleep in a non-sleepable prog
+selftests	verifier_async_cb_context.bpf.o:timer_non_sleepable_prog	7.0	insn 24: helper call might sleep in a non-sleepable prog
+selftests	verifier_async_cb_context.bpf.o:timer_non_sleepable_prog	7.1	insn 24: sleepable helper bpf_copy_from_user#148 in non-sleepable prog
+selftests	verifier_async_cb_context.bpf.o:timer_non_sleepable_prog	7.2	insn 24: sleepable helper bpf_copy_from_user#148 in non-sleepable prog
+selftests	verifier_async_cb_context.bpf.o:timer_non_sleepable_prog	7.3	insn 24: sleepable helper bpf_copy_from_user#148 in non-sleepable prog
+selftests	verifier_async_cb_context.bpf.o:timer_sleepable_prog	6.18	insn 24: helper call might sleep in a non-sleepable prog
+selftests	verifier_async_cb_context.bpf.o:timer_sleepable_prog	6.19	insn 24: helper call might sleep in a non-sleepable prog
+selftests	verifier_async_cb_context.bpf.o:timer_sleepable_prog	7.0	insn 24: helper call might sleep in a non-sleepable prog
+selftests	verifier_async_cb_context.bpf.o:timer_sleepable_prog	7.1	insn 24: sleepable helper bpf_copy_from_user#148 in non-sleepable prog
+selftests	verifier_async_cb_context.bpf.o:timer_sleepable_prog	7.2	insn 24: sleepable helper bpf_copy_from_user#148 in non-sleepable prog
+selftests	verifier_async_cb_context.bpf.o:timer_sleepable_prog	7.3	insn 24: sleepable helper bpf_copy_from_user#148 in non-sleepable prog
 selftests	verifier_async_cb_context.bpf.o:timer_sys_bpf_prog	6.18	insn 26: helper call might sleep in a non-sleepable prog
 selftests	verifier_async_cb_context.bpf.o:timer_sys_bpf_prog	7.2	insn 26: sleepable helper bpf_sys_bpf#166 in non-sleepable prog
 selftests	verifier_async_cb_context.bpf.o:timer_sys_bpf_prog	7.3	insn 26: sleepable helper bpf_sys_bpf#166 in non-sleepable prog
 selftests	verifier_async_cb_context.bpf.o:timer_sys_close_prog	6.18	insn 21: helper call might sleep in a non-sleepable prog
 selftests	verifier_async_cb_context.bpf.o:timer_sys_close_prog	7.2	insn 21: sleepable helper bpf_sys_close#168 in non-sleepable prog
 selftests	verifier_async_cb_context.bpf.o:timer_sys_close_prog	7.3	insn 21: sleepable helper bpf_sys_close#168 in non-sleepable prog
+selftests	verifier_async_cb_context.bpf.o:wq_global_rcu_prog	7.3	insn 34: R1 must be a rcu pointer
 selftests	verifier_basic_stack.bpf.o:invalid_fp_arithmetic	4.19	insn 2: R1 subtraction from stack pointer prohibited
 selftests	verifier_basic_stack.bpf.o:invalid_fp_arithmetic	5.4	insn 2: R1 subtraction from stack pointer prohibited
 selftests	verifier_basic_stack.bpf.o:invalid_fp_arithmetic	5.10	insn 2: R1 subtraction from stack pointer prohibited
@@ -1212,6 +1243,7 @@ selftests	verifier_bpf_fastcall.bpf.o:may_goto_interaction_x86_64	6.6	unknown op
 selftests	verifier_bpf_fastcall.bpf.o:unconditional_jump_to_fill	5.4	invalid read from stack off -8+0 size 8
 selftests	verifier_bpf_fastcall.bpf.o:unconditional_jump_to_fill	5.10	invalid read from stack R10 off=-8 size=8
 selftests	verifier_bpf_fastcall.bpf.o:unconditional_jump_to_fill	5.15	invalid read from stack R10 off=-8 size=8
+selftests	verifier_bpf_get_stack.bpf.o:return_r0_range_is_refined	5.10	insn 28: R3 unbounded memory access, use 'var &= const' or 'if (var < const)'
 selftests	verifier_bpf_get_stack.bpf.o:stack_return_r0_within_range	5.4	insn 23: value -2147483648 makes map_value pointer be out of bounds
 selftests	verifier_bpf_trap.bpf.o:bpf_trap_at_func_end	6.18	insn 1: unexpected __bpf_trap() due to uninitialized variable?
 selftests	verifier_bpf_trap.bpf.o:bpf_trap_at_func_end	6.19	insn 1: unexpected __bpf_trap() due to uninitialized variable?
@@ -1310,6 +1342,32 @@ selftests	verifier_bswap.bpf.o:le64_range	5.15	insn 9: R1 invalid mem access 'in
 selftests	verifier_bswap.bpf.o:le64_range	6.1	insn 9: R1 invalid mem access 'scalar'
 selftests	verifier_bswap.bpf.o:le64_range	6.6	insn 9: R1 invalid mem access 'scalar'
 selftests	verifier_bswap.bpf.o:le64_range	6.12	insn 9: R1 invalid mem access 'scalar'
+selftests	verifier_btf_ctx_access.bpf.o:btf_ctx_access_accept	5.10	insn 0: func 'bpf_modify_return_test' arg1 type INT is not a struct
+selftests	verifier_btf_ctx_access.bpf.o:btf_ctx_access_accept	5.15	insn 0: func 'bpf_modify_return_test' arg1 type INT is not a struct
+selftests	verifier_btf_ctx_access.bpf.o:ctx_access_u32_pointer_reject_16	6.6	insn 0: func 'bpf_fentry_test9' size 2 must be 8
+selftests	verifier_btf_ctx_access.bpf.o:ctx_access_u32_pointer_reject_16	6.12	insn 0: func 'bpf_fentry_test9' size 2 must be 8
+selftests	verifier_btf_ctx_access.bpf.o:ctx_access_u32_pointer_reject_16	6.18	insn 0: func 'bpf_fentry_test9' size 2 must be 8
+selftests	verifier_btf_ctx_access.bpf.o:ctx_access_u32_pointer_reject_16	6.19	insn 0: func 'bpf_fentry_test9' size 2 must be 8
+selftests	verifier_btf_ctx_access.bpf.o:ctx_access_u32_pointer_reject_16	7.0	insn 0: func 'bpf_fentry_test9' size 2 must be 8
+selftests	verifier_btf_ctx_access.bpf.o:ctx_access_u32_pointer_reject_16	7.1	insn 0: func 'bpf_fentry_test9' size 2 must be 8
+selftests	verifier_btf_ctx_access.bpf.o:ctx_access_u32_pointer_reject_16	7.2	insn 0: func 'bpf_fentry_test9' size 2 must be 8
+selftests	verifier_btf_ctx_access.bpf.o:ctx_access_u32_pointer_reject_16	7.3	insn 0: func 'bpf_fentry_test9' size 2 must be 8
+selftests	verifier_btf_ctx_access.bpf.o:ctx_access_u32_pointer_reject_32	6.6	insn 0: func 'bpf_fentry_test9' size 4 must be 8
+selftests	verifier_btf_ctx_access.bpf.o:ctx_access_u32_pointer_reject_32	6.12	insn 0: func 'bpf_fentry_test9' size 4 must be 8
+selftests	verifier_btf_ctx_access.bpf.o:ctx_access_u32_pointer_reject_32	6.18	insn 0: func 'bpf_fentry_test9' size 4 must be 8
+selftests	verifier_btf_ctx_access.bpf.o:ctx_access_u32_pointer_reject_32	6.19	insn 0: func 'bpf_fentry_test9' size 4 must be 8
+selftests	verifier_btf_ctx_access.bpf.o:ctx_access_u32_pointer_reject_32	7.0	insn 0: func 'bpf_fentry_test9' size 4 must be 8
+selftests	verifier_btf_ctx_access.bpf.o:ctx_access_u32_pointer_reject_32	7.1	insn 0: func 'bpf_fentry_test9' size 4 must be 8
+selftests	verifier_btf_ctx_access.bpf.o:ctx_access_u32_pointer_reject_32	7.2	insn 0: func 'bpf_fentry_test9' size 4 must be 8
+selftests	verifier_btf_ctx_access.bpf.o:ctx_access_u32_pointer_reject_32	7.3	insn 0: func 'bpf_fentry_test9' size 4 must be 8
+selftests	verifier_btf_ctx_access.bpf.o:ctx_access_u32_pointer_reject_8	6.6	insn 0: func 'bpf_fentry_test9' size 1 must be 8
+selftests	verifier_btf_ctx_access.bpf.o:ctx_access_u32_pointer_reject_8	6.12	insn 0: func 'bpf_fentry_test9' size 1 must be 8
+selftests	verifier_btf_ctx_access.bpf.o:ctx_access_u32_pointer_reject_8	6.18	insn 0: func 'bpf_fentry_test9' size 1 must be 8
+selftests	verifier_btf_ctx_access.bpf.o:ctx_access_u32_pointer_reject_8	6.19	insn 0: func 'bpf_fentry_test9' size 1 must be 8
+selftests	verifier_btf_ctx_access.bpf.o:ctx_access_u32_pointer_reject_8	7.0	insn 0: func 'bpf_fentry_test9' size 1 must be 8
+selftests	verifier_btf_ctx_access.bpf.o:ctx_access_u32_pointer_reject_8	7.1	insn 0: func 'bpf_fentry_test9' size 1 must be 8
+selftests	verifier_btf_ctx_access.bpf.o:ctx_access_u32_pointer_reject_8	7.2	insn 0: func 'bpf_fentry_test9' size 1 must be 8
+selftests	verifier_btf_ctx_access.bpf.o:ctx_access_u32_pointer_reject_8	7.3	insn 0: func 'bpf_fentry_test9' size 1 must be 8
 selftests	verifier_btf_flex_array.bpf.o:stash_and_peek	7.3	insn 24: access beyond struct test_flex_batch at off 4 size 1
 selftests	verifier_cfg.bpf.o:conditional_loop	4.19	insn 3: back-edge from insn 3 to 1
 selftests	verifier_cfg.bpf.o:conditional_loop	5.4	insn 3: infinite loop detected at insn 3
@@ -1720,6 +1778,15 @@ selftests	verifier_cgroup_storage.bpf.o:non_zero_flags_on_a_pruned_path	6.12	ins
 selftests	verifier_cgroup_storage.bpf.o:non_zero_flags_on_a_pruned_path	6.18	insn 6: get_local_storage() doesn't support non-zero flags
 selftests	verifier_cgroup_storage.bpf.o:non_zero_flags_on_a_pruned_path	7.2	insn 6: get_local_storage() doesn't support non-zero flags
 selftests	verifier_cgroup_storage.bpf.o:non_zero_flags_on_a_pruned_path	7.3	insn 6: get_local_storage() doesn't support non-zero flags
+selftests	verifier_const.bpf.o:bprm	6.1	insn 7: write into map forbidden, value_size=8 off=0 size=0
+selftests	verifier_const.bpf.o:bprm	6.6	insn 7: write into map forbidden, value_size=8 off=0 size=3
+selftests	verifier_const.bpf.o:bprm	6.12	insn 7: write into map forbidden, value_size=8 off=0 size=3
+selftests	verifier_const.bpf.o:bprm	6.18	insn 7: write into map forbidden, value_size=8 off=0 size=3
+selftests	verifier_const.bpf.o:bprm	6.19	insn 7: write into map forbidden, value_size=8 off=0 size=3
+selftests	verifier_const.bpf.o:bprm	7.0	insn 7: write into map forbidden, value_size=8 off=0 size=3
+selftests	verifier_const.bpf.o:bprm	7.1	insn 7: write into map forbidden, value_size=8 off=0 size=3
+selftests	verifier_const.bpf.o:bprm	7.2	insn 7: write into map forbidden, value_size=8 off=0 size=3
+selftests	verifier_const.bpf.o:bprm	7.3	insn 7: write into map forbidden, value_size=8 off=0 size=3
 selftests	verifier_const.bpf.o:tcx1	5.4	insn 10: unknown func bpf_strtol#105
 selftests	verifier_const.bpf.o:tcx1	5.10	insn 10: unknown func bpf_strtol#105
 selftests	verifier_const.bpf.o:tcx1	5.15	insn 10: unknown func bpf_strtol#105
@@ -2072,6 +2139,98 @@ selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_var	7.0	insn 4: variable ctx 
 selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_var	7.1	insn 4: variable ctx access var_off=(0x0; 0x4) disallowed
 selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_var	7.2	insn 4: variable ctx access var_off=(0x0; 0x4) disallowed
 selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_var	7.3	insn 4: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_fixed	5.10	insn 0: func 'bpf_modify_return_test' arg1 type INT is not a struct
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_fixed	5.15	insn 0: func 'bpf_modify_return_test' arg1 type INT is not a struct
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_fixed	5.10	insn 4: invalid func unknown#182
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_fixed	5.15	insn 4: invalid func unknown#182
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_fixed	6.1	insn 4: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, alloc_mem, buf
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_fixed	6.6	insn 4: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_fixed	6.12	insn 4: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_fixed	6.18	insn 4: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_fixed	6.19	insn 4: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_fixed	7.0	insn 4: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_fixed	7.1	insn 4: dereference of modified ctx ptr R1 off=8 disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_fixed	7.2	insn 4: dereference of modified ctx ptr R1 off=8 disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_fixed	7.3	insn 4: dereference of modified ctx ptr R1 off=8 disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_var	5.10	insn 8: invalid func unknown#182
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_var	5.15	insn 8: invalid func unknown#182
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_var	6.1	insn 8: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, alloc_mem, buf
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_var	6.6	insn 8: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_var	6.12	insn 8: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_var	6.18	insn 8: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_var	6.19	insn 8: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_var	7.0	insn 8: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_var	7.1	insn 8: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_var	7.2	insn 8: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_var	7.3	insn 8: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_zero	5.10	insn 6: invalid func unknown#165
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_zero	5.15	insn 6: R4 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, alloc_mem, buf
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_zero	6.1	insn 6: R4 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, alloc_mem, buf
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_zero	6.6	insn 6: R4 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_zero	6.12	insn 6: R4 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_zero	6.18	insn 6: R4 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_zero	6.19	insn 6: R4 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_zero	7.0	insn 6: R4 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_zero	7.1	insn 6: R4 type=ctx expected=fp
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_zero	7.2	insn 6: R4 type=ctx expected=fp
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_zero	7.3	insn 6: R4 type=ctx expected=fp
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_fixed	5.10	insn 3: R1 type=ctx expected=fp, pkt, pkt_meta, map_value, mem, rdonly_buf, rdwr_buf
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_fixed	5.15	insn 3: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, alloc_mem, buf
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_fixed	6.1	insn 3: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, alloc_mem, buf
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_fixed	6.6	insn 3: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_fixed	6.12	insn 3: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_fixed	6.18	insn 3: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_fixed	6.19	insn 3: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_fixed	7.0	insn 3: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_fixed	7.1	insn 3: dereference of modified ctx ptr R1 off=8 disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_fixed	7.2	insn 3: dereference of modified ctx ptr R1 off=8 disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_fixed	7.3	insn 3: dereference of modified ctx ptr R1 off=8 disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_var	5.10	insn 7: R1 type=ctx expected=fp, pkt, pkt_meta, map_value, mem, rdonly_buf, rdwr_buf
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_var	5.15	insn 7: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, alloc_mem, buf
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_var	6.1	insn 7: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, alloc_mem, buf
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_var	6.6	insn 7: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_var	6.12	insn 7: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_var	6.18	insn 7: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_var	6.19	insn 7: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_var	7.0	insn 7: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_var	7.1	insn 7: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_var	7.2	insn 7: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_var	7.3	insn 7: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_zero	5.10	insn 2: R1 type=ctx expected=fp, pkt, pkt_meta, map_value, mem, rdonly_buf, rdwr_buf
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_zero	5.15	insn 2: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, alloc_mem, buf
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_zero	6.1	insn 2: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, alloc_mem, buf
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_zero	6.6	insn 2: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_zero	6.12	insn 2: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_zero	6.18	insn 2: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_zero	6.19	insn 2: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_zero	7.0	insn 2: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_zero	7.1	insn 2: R1 type=ctx expected=fp
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_zero	7.2	insn 2: R1 type=ctx expected=fp
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_write_zero	7.3	insn 2: R1 type=ctx expected=fp
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_kfunc_fixed	6.1	insn 2: dereference of modified ctx ptr R1 off=8 disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_kfunc_var	6.1	insn 6: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_neg	5.10	insn 0: invalid bpf_context access off=-612 size=8
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_neg	5.15	insn 0: invalid bpf_context access off=-612 size=8
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_neg	6.1	insn 0: invalid bpf_context access off=-612 size=8
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_neg	6.6	insn 0: invalid bpf_context access off=-612 size=8
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_neg	6.12	insn 0: invalid bpf_context access off=-612 size=8
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_neg	6.18	insn 0: invalid bpf_context access off=-612 size=8
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_neg	6.19	insn 0: invalid bpf_context access off=-612 size=8
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_neg	7.0	insn 0: invalid bpf_context access off=-612 size=8
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_neg	7.1	insn 0: invalid bpf_context access off=-612 size=8
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_neg	7.2	insn 0: invalid bpf_context access off=-612 size=8
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_neg	7.3	insn 0: invalid bpf_context access off=-612 size=8
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_var	5.10	insn 4: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_var	5.15	insn 4: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_var	6.1	insn 4: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_var	6.6	insn 4: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_var	6.12	insn 4: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_var	6.18	insn 4: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_var	6.19	insn 4: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_var	7.0	insn 4: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_var	7.1	insn 4: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_var	7.2	insn 4: variable ctx access var_off=(0x0; 0x4) disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_var	7.3	insn 4: variable ctx access var_off=(0x0; 0x4) disallowed
 selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_helper_read_fixed	5.4	insn 4: invalid func unknown#182
 selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_helper_read_fixed	5.10	insn 4: invalid func unknown#182
 selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_helper_read_fixed	5.15	insn 4: invalid func unknown#182
@@ -2908,6 +3067,17 @@ selftests	verifier_ctx_sk_msg.bpf.o:read_offset_in_sk_msg	7.0	insn 0: invalid bp
 selftests	verifier_ctx_sk_msg.bpf.o:read_offset_in_sk_msg	7.1	insn 0: invalid bpf_context access off=17 size=4
 selftests	verifier_ctx_sk_msg.bpf.o:read_offset_in_sk_msg	7.2	insn 0: invalid bpf_context access off=17 size=4
 selftests	verifier_ctx_sk_msg.bpf.o:read_offset_in_sk_msg	7.3	insn 0: invalid bpf_context access off=17 size=4
+selftests	verifier_d_path.bpf.o:d_path_reject	5.10	insn 7: helper call is not allowed in probe
+selftests	verifier_d_path.bpf.o:d_path_reject	5.15	insn 7: helper call is not allowed in probe
+selftests	verifier_d_path.bpf.o:d_path_reject	6.1	insn 7: helper call is not allowed in probe
+selftests	verifier_d_path.bpf.o:d_path_reject	6.6	insn 7: helper call is not allowed in probe
+selftests	verifier_d_path.bpf.o:d_path_reject	6.12	insn 7: helper call is not allowed in probe
+selftests	verifier_d_path.bpf.o:d_path_reject	6.18	insn 7: helper call is not allowed in probe
+selftests	verifier_d_path.bpf.o:d_path_reject	6.19	insn 7: helper call is not allowed in probe
+selftests	verifier_d_path.bpf.o:d_path_reject	7.0	insn 7: helper call is not allowed in probe
+selftests	verifier_d_path.bpf.o:d_path_reject	7.1	insn 7: helper call is not allowed in probe
+selftests	verifier_d_path.bpf.o:d_path_reject	7.2	insn 7: helper call is not allowed in probe
+selftests	verifier_d_path.bpf.o:d_path_reject	7.3	insn 7: helper call is not allowed in probe
 selftests	verifier_direct_packet_access.bpf.o:access_test15_spill_with_xadd	4.19	insn 11: R2 invalid mem access 'inv'
 selftests	verifier_direct_packet_access.bpf.o:access_test15_spill_with_xadd	5.4	insn 11: R2 invalid mem access 'inv'
 selftests	verifier_direct_packet_access.bpf.o:access_test15_spill_with_xadd	5.10	insn 11: R2 invalid mem access 'inv'
@@ -3589,6 +3759,10 @@ selftests	verifier_flow_keys.bpf.o:flow_keys_var_read	7.0	insn 4: R1 pointer ari
 selftests	verifier_flow_keys.bpf.o:flow_keys_var_read	7.1	insn 4: R1 pointer arithmetic on flow_keys prohibited
 selftests	verifier_flow_keys.bpf.o:flow_keys_var_read	7.2	insn 4: R1 pointer arithmetic on flow_keys prohibited
 selftests	verifier_flow_keys.bpf.o:flow_keys_var_read	7.3	insn 4: R1 pointer arithmetic on flow_keys prohibited
+selftests	verifier_global_ptr_args.bpf.o:anything_to_untrusted	6.6	insn 32: R1 invalid mem access 'mem_or_null'
+selftests	verifier_global_ptr_args.bpf.o:anything_to_untrusted	6.12	insn 5: arg#0 has unsupported set of tags
+selftests	verifier_global_ptr_args.bpf.o:anything_to_untrusted_mem	6.6	Validating subprog_void_untrusted() func#1...
+selftests	verifier_global_ptr_args.bpf.o:anything_to_untrusted_mem	6.12	insn 5: arg#0 has unsupported set of tags
 selftests	verifier_global_ptr_args.bpf.o:flavor_ptr_nonnull	5.10	Only fentry/fexit/fmod_ret and lsm programs can be sleepable
 selftests	verifier_global_ptr_args.bpf.o:flavor_ptr_nonnull	5.15	Only fentry/fexit/fmod_ret and lsm programs can be sleepable
 selftests	verifier_global_ptr_args.bpf.o:flavor_ptr_nonnull	6.1	insn 10: R4 type=mem_or_null expected=ptr_
@@ -3597,7 +3771,21 @@ selftests	verifier_global_ptr_args.bpf.o:flavor_ptr_nullable	5.10	Only fentry/fe
 selftests	verifier_global_ptr_args.bpf.o:flavor_ptr_nullable	5.15	Only fentry/fexit/fmod_ret and lsm programs can be sleepable
 selftests	verifier_global_ptr_args.bpf.o:flavor_ptr_nullable	6.1	insn 12: R4 type=mem expected=ptr_
 selftests	verifier_global_ptr_args.bpf.o:flavor_ptr_nullable	6.6	insn 12: R4 type=mem expected=ptr_, trusted_ptr_, rcu_ptr_
+selftests	verifier_global_ptr_args.bpf.o:null_btf_id_arg_global_subprog	7.3	insn 4: R1 type=scalar expected=ptr_, trusted_ptr_, rcu_ptr_
 selftests	verifier_global_ptr_args.bpf.o:pkt_ptr_to_global_mem_arg_changes_data	7.3	insn 6: R2 is a packet pointer, but func#1 may change packet data
+selftests	verifier_global_ptr_args.bpf.o:trusted_acq_rel	6.6	insn 3: Possibly NULL pointer passed to trusted arg0
+selftests	verifier_global_ptr_args.bpf.o:trusted_btf_field_to_writable_mem	5.15	insn 4: R1 type=ptr_ expected=fp
+selftests	verifier_global_ptr_args.bpf.o:trusted_btf_field_to_writable_mem	6.1	insn 4: R1 type=ptr_ expected=fp
+selftests	verifier_global_ptr_args.bpf.o:trusted_btf_field_to_writable_mem	7.2	insn 4: only read is supported
+selftests	verifier_global_ptr_args.bpf.o:trusted_btf_field_to_writable_mem	7.3	insn 4: only read is supported
+selftests	verifier_global_ptr_args.bpf.o:trusted_destroy_fail	6.6	insn 3: Possibly NULL pointer passed to trusted arg0
+selftests	verifier_global_ptr_args.bpf.o:trusted_destroy_fail	6.12	insn 3: release kernel function bpf_task_release expects refcounted PTR_TO_BTF_ID
+selftests	verifier_global_ptr_args.bpf.o:trusted_destroy_fail	6.18	insn 3: release kernel function bpf_task_release expects refcounted PTR_TO_BTF_ID
+selftests	verifier_global_ptr_args.bpf.o:trusted_destroy_fail	6.19	insn 3: release kernel function bpf_task_release expects refcounted PTR_TO_BTF_ID
+selftests	verifier_global_ptr_args.bpf.o:trusted_destroy_fail	7.0	insn 3: release kernel function bpf_task_release expects refcounted PTR_TO_BTF_ID
+selftests	verifier_global_ptr_args.bpf.o:trusted_destroy_fail	7.1	insn 3: release kernel function bpf_task_release expects refcounted PTR_TO_BTF_ID
+selftests	verifier_global_ptr_args.bpf.o:trusted_destroy_fail	7.2	insn 3: release kfunc bpf_task_release expects referenced PTR_TO_BTF_ID passed to R1
+selftests	verifier_global_ptr_args.bpf.o:trusted_destroy_fail	7.3	insn 3: release kfunc bpf_task_release expects referenced PTR_TO_BTF_ID passed to R1
 selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull	5.15	insn 4: R1 invalid mem access 'mem_or_null'
 selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull	6.1	insn 4: R1 invalid mem access 'mem_or_null'
 selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull	6.6	insn 4: R1 invalid mem access 'mem_or_null'
@@ -3611,6 +3799,51 @@ selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull_fail1	7.0	insn
 selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull_fail1	7.1	insn 1: R1 type=scalar expected=ptr_, trusted_ptr_, rcu_ptr_
 selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull_fail1	7.2	insn 1: R1 type=scalar expected=ptr_, trusted_ptr_, rcu_ptr_
 selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull_fail1	7.3	insn 1: R1 type=scalar expected=ptr_, trusted_ptr_, rcu_ptr_
+selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull_fail2	6.6	insn 12: R1 invalid mem access 'mem_or_null'
+selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull_fail2	6.12	insn 5: R1 type=ptr_or_null_ expected=ptr_, trusted_ptr_, rcu_ptr_
+selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull_fail2	6.18	insn 5: R1 type=ptr_or_null_ expected=ptr_, trusted_ptr_, rcu_ptr_
+selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull_fail2	6.19	insn 5: R1 type=ptr_or_null_ expected=ptr_, trusted_ptr_, rcu_ptr_
+selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull_fail2	7.0	insn 5: R1 type=trusted_ptr_or_null_ expected=ptr_, trusted_ptr_, rcu_ptr_
+selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull_fail2	7.1	insn 5: R1 type=trusted_ptr_or_null_ expected=ptr_, trusted_ptr_, rcu_ptr_
+selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull_fail2	7.2	insn 5: R1 type=trusted_ptr_or_null_ expected=ptr_, trusted_ptr_, rcu_ptr_
+selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull_fail2	7.3	insn 5: R1 type=trusted_ptr_or_null_ expected=ptr_, trusted_ptr_, rcu_ptr_
+selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nullable	6.6	insn 9: access beyond struct thread_info at off 0 size 5568
+selftests	verifier_global_ptr_args.bpf.o:trusted_to_untrusted	5.15	insn 4: R1 invalid mem access 'mem_or_null'
+selftests	verifier_global_ptr_args.bpf.o:trusted_to_untrusted	6.1	insn 4: R1 invalid mem access 'mem_or_null'
+selftests	verifier_global_ptr_args.bpf.o:trusted_to_untrusted	6.6	insn 4: R1 invalid mem access 'mem_or_null'
+selftests	verifier_global_ptr_args.bpf.o:trusted_to_untrusted	6.12	insn 2: arg#0 has unsupported set of tags
+selftests	verifier_global_ptr_args.bpf.o:trusted_to_untrusted_mem	5.15	Validating subprog_void_untrusted() func#1...
+selftests	verifier_global_ptr_args.bpf.o:trusted_to_untrusted_mem	6.1	Validating subprog_void_untrusted() func#1...
+selftests	verifier_global_ptr_args.bpf.o:trusted_to_untrusted_mem	6.6	Validating subprog_void_untrusted() func#1...
+selftests	verifier_global_ptr_args.bpf.o:trusted_to_untrusted_mem	6.12	insn 2: arg#0 has unsupported set of tags
+selftests	verifier_global_ptr_args.bpf.o:untrusted_bad_tags	5.15	insn 3: R1 invalid mem access 'mem_or_null'
+selftests	verifier_global_ptr_args.bpf.o:untrusted_bad_tags	6.1	insn 3: R1 invalid mem access 'mem_or_null'
+selftests	verifier_global_ptr_args.bpf.o:untrusted_bad_tags	6.6	insn 3: R1 invalid mem access 'mem_or_null'
+selftests	verifier_global_ptr_args.bpf.o:untrusted_bad_tags	6.12	insn 1: arg#0 has unsupported set of tags
+selftests	verifier_global_ptr_args.bpf.o:untrusted_bad_tags	6.18	insn 1: arg#0 untrusted cannot be combined with any other tags
+selftests	verifier_global_ptr_args.bpf.o:untrusted_bad_tags	6.19	insn 1: arg#0 untrusted cannot be combined with any other tags
+selftests	verifier_global_ptr_args.bpf.o:untrusted_bad_tags	7.0	insn 1: arg#0 untrusted cannot be combined with any other tags
+selftests	verifier_global_ptr_args.bpf.o:untrusted_bad_tags	7.1	insn 1: arg#0 untrusted cannot be combined with any other tags
+selftests	verifier_global_ptr_args.bpf.o:untrusted_bad_tags	7.2	insn 1: arg#0 untrusted cannot be combined with any other tags
+selftests	verifier_global_ptr_args.bpf.o:untrusted_bad_tags	7.3	insn 1: arg#0 untrusted cannot be combined with any other tags
+selftests	verifier_global_ptr_args.bpf.o:untrusted_bad_type	6.6	insn 2: kfunc bpf_rdonly_cast type ID argument must be of a struct
+selftests	verifier_global_ptr_args.bpf.o:untrusted_bad_type	6.12	insn 2: kfunc bpf_rdonly_cast type ID argument must be of a struct
+selftests	verifier_global_ptr_args.bpf.o:untrusted_bad_type	6.18	insn 4: arg#0 reference type('STRUCT local_type_wont_be_accepted') has no matches
+selftests	verifier_global_ptr_args.bpf.o:untrusted_bad_type	6.19	insn 4: arg#0 reference type('STRUCT local_type_wont_be_accepted') has no matches
+selftests	verifier_global_ptr_args.bpf.o:untrusted_bad_type	7.0	insn 4: arg#0 reference type('STRUCT local_type_wont_be_accepted') has no matches
+selftests	verifier_global_ptr_args.bpf.o:untrusted_bad_type	7.1	insn 4: arg#0 reference type('STRUCT local_type_wont_be_accepted') has no matches
+selftests	verifier_global_ptr_args.bpf.o:untrusted_bad_type	7.2	insn 4: arg#0 reference type('STRUCT local_type_wont_be_accepted') has no matches
+selftests	verifier_global_ptr_args.bpf.o:untrusted_bad_type	7.3	insn 4: arg#0 reference type('STRUCT local_type_wont_be_accepted') has no matches
+selftests	verifier_global_ptr_args.bpf.o:untrusted_to_trusted	5.15	insn 2: R1 type=ptr_ expected=fp
+selftests	verifier_global_ptr_args.bpf.o:untrusted_to_trusted	6.1	insn 2: R1 type=ptr_ expected=fp
+selftests	verifier_global_ptr_args.bpf.o:untrusted_to_trusted	6.6	insn 2: access beyond struct thread_info at off 0 size 5568
+selftests	verifier_global_ptr_args.bpf.o:untrusted_to_trusted	6.12	insn 2: arg#0 has unsupported set of tags
+selftests	verifier_global_ptr_args.bpf.o:untrusted_to_trusted	6.18	insn 4: R1 type=untrusted_ptr_ expected=ptr_, trusted_ptr_, rcu_ptr_
+selftests	verifier_global_ptr_args.bpf.o:untrusted_to_trusted	6.19	insn 4: R1 type=untrusted_ptr_ expected=ptr_, trusted_ptr_, rcu_ptr_
+selftests	verifier_global_ptr_args.bpf.o:untrusted_to_trusted	7.0	insn 4: R1 type=untrusted_ptr_ expected=ptr_, trusted_ptr_, rcu_ptr_
+selftests	verifier_global_ptr_args.bpf.o:untrusted_to_trusted	7.1	insn 4: R1 type=untrusted_ptr_ expected=ptr_, trusted_ptr_, rcu_ptr_
+selftests	verifier_global_ptr_args.bpf.o:untrusted_to_trusted	7.2	insn 4: R1 type=untrusted_ptr_ expected=ptr_, trusted_ptr_, rcu_ptr_
+selftests	verifier_global_ptr_args.bpf.o:untrusted_to_trusted	7.3	insn 4: R1 type=untrusted_ptr_ expected=ptr_, trusted_ptr_, rcu_ptr_
 selftests	verifier_global_subprogs.bpf.o:anon_user_mem_huge_size_invalid	4.19	insn 11: invalid stack off=0 size=4
 selftests	verifier_global_subprogs.bpf.o:anon_user_mem_huge_size_invalid	5.4	insn 11: invalid stack off=0 size=4
 selftests	verifier_global_subprogs.bpf.o:anon_user_mem_huge_size_invalid	5.15	insn 4: invalid indirect access to stack R1 off=-4 size=-4
@@ -3634,15 +3867,33 @@ selftests	verifier_global_subprogs.bpf.o:anon_user_mem_invalid	7.0	insn 0: inval
 selftests	verifier_global_subprogs.bpf.o:anon_user_mem_invalid	7.1	insn 0: R1 type=ctx expected=fp
 selftests	verifier_global_subprogs.bpf.o:anon_user_mem_invalid	7.2	insn 0: R1 type=ctx expected=fp
 selftests	verifier_global_subprogs.bpf.o:anon_user_mem_invalid	7.3	insn 0: R1 type=ctx expected=fp
+selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_fentry	5.15	Validating tracing_subprog_void() func#1...
+selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_fentry	6.1	Validating tracing_subprog_void() func#1...
+selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_fentry	6.6	Validating tracing_subprog_void() func#1...
+selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_fexit	5.15	Validating tracing_subprog_void() func#1...
+selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_fexit	6.1	Validating tracing_subprog_void() func#1...
+selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_fexit	6.6	Validating tracing_subprog_void() func#1...
+selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_fmod_ret	5.15	Validating tracing_subprog_void() func#1...
+selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_fmod_ret	6.1	Validating tracing_subprog_void() func#1...
+selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_fmod_ret	6.6	Validating tracing_subprog_void() func#1...
+selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_iter_task	5.15	Validating iter_subprog_void() func#1...
+selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_iter_task	6.1	Validating iter_subprog_void() func#1...
+selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_iter_task	6.6	Validating iter_subprog_void() func#1...
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_kprobe	5.15	Validating subprog_ctx_tag() func#1...
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_kprobe	6.1	Validating subprog_ctx_tag() func#1...
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_kprobe	6.6	Validating subprog_ctx_tag() func#1...
+selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_lsm	5.15	Validating tracing_subprog_void() func#1...
+selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_lsm	6.1	Validating tracing_subprog_void() func#1...
+selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_lsm	6.6	Validating tracing_subprog_void() func#1...
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_perf	5.15	Validating subprog_ctx_tag() func#1...
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_perf	6.1	Validating subprog_ctx_tag() func#1...
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_perf	6.6	Validating subprog_ctx_tag() func#1...
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_raw_tp	5.15	Validating subprog_ctx_tag() func#1...
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_raw_tp	6.1	Validating subprog_ctx_tag() func#1...
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_raw_tp	6.6	Validating subprog_ctx_tag() func#1...
+selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_raw_tp_btf	5.15	Validating subprog_ctx_tag() func#1...
+selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_raw_tp_btf	6.1	Validating subprog_ctx_tag() func#1...
+selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_raw_tp_btf	6.6	Validating subprog_ctx_tag() func#1...
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_raw_tp_writable	5.15	Validating subprog_ctx_tag() func#1...
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_raw_tp_writable	6.1	Validating subprog_ctx_tag() func#1...
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_raw_tp_writable	6.6	Validating subprog_ctx_tag() func#1...
@@ -5863,6 +6114,108 @@ selftests	verifier_loops1.bpf.o:not_an_inifinite_loop	5.10	insn 4: infinite loop
 selftests	verifier_loops1.bpf.o:not_an_inifinite_loop	5.15	insn 4: infinite loop detected at insn 4
 selftests	verifier_loops1.bpf.o:not_an_inifinite_loop	6.1	insn 4: infinite loop detected at insn 4
 selftests	verifier_loops1.bpf.o:not_an_inifinite_loop	6.6	insn 4: infinite loop detected at insn 4
+selftests	verifier_lsm.bpf.o:bool_retval_test3	6.12	insn 1: At program exit the register R0 has smin=-1 smax=-1 should have been in [0, 1]
+selftests	verifier_lsm.bpf.o:bool_retval_test3	6.18	insn 1: At program exit the register R0 has smin=-1 smax=-1 should have been in [0, 1]
+selftests	verifier_lsm.bpf.o:bool_retval_test3	6.19	insn 1: At program exit the register R0 has smin=-1 smax=-1 should have been in [0, 1]
+selftests	verifier_lsm.bpf.o:bool_retval_test3	7.0	insn 1: At program exit the register R0 has smin=-1 smax=-1 should have been in [0, 1]
+selftests	verifier_lsm.bpf.o:bool_retval_test3	7.1	insn 1: At program exit the register R0 has smin=-1 smax=-1 should have been in [0, 1]
+selftests	verifier_lsm.bpf.o:bool_retval_test3	7.2	insn 1: At program exit the register R0 has smin=-1 smax=-1 should have been in [0, 1]
+selftests	verifier_lsm.bpf.o:bool_retval_test3	7.3	insn 1: At program exit the register R0 has smin=-1 smax=-1 should have been in [0, 1]
+selftests	verifier_lsm.bpf.o:bool_retval_test4	6.12	insn 1: At program exit the register R0 has smin=2 smax=2 should have been in [0, 1]
+selftests	verifier_lsm.bpf.o:bool_retval_test4	6.18	insn 1: At program exit the register R0 has smin=2 smax=2 should have been in [0, 1]
+selftests	verifier_lsm.bpf.o:bool_retval_test4	6.19	insn 1: At program exit the register R0 has smin=2 smax=2 should have been in [0, 1]
+selftests	verifier_lsm.bpf.o:bool_retval_test4	7.0	insn 1: At program exit the register R0 has smin=2 smax=2 should have been in [0, 1]
+selftests	verifier_lsm.bpf.o:bool_retval_test4	7.1	insn 1: At program exit the register R0 has smin=2 smax=2 should have been in [0, 1]
+selftests	verifier_lsm.bpf.o:bool_retval_test4	7.2	insn 1: At program exit the register R0 has smin=2 smax=2 should have been in [0, 1]
+selftests	verifier_lsm.bpf.o:bool_retval_test4	7.3	insn 1: At program exit the register R0 has smin=2 smax=2 should have been in [0, 1]
+selftests	verifier_lsm.bpf.o:disabled_hook_test1	6.1	attach_btf_id 45010 points to disabled hook bpf_lsm_getprocattr
+selftests	verifier_lsm.bpf.o:disabled_hook_test1	6.6	attach_btf_id 47027 points to disabled hook bpf_lsm_getprocattr
+selftests	verifier_lsm.bpf.o:disabled_hook_test1	6.12	attach_btf_id 49913 points to disabled hook bpf_lsm_getprocattr
+selftests	verifier_lsm.bpf.o:disabled_hook_test1	6.18	attach_btf_id 52023 points to disabled hook bpf_lsm_getprocattr
+selftests	verifier_lsm.bpf.o:disabled_hook_test1	6.19	attach_btf_id 52087 points to disabled hook bpf_lsm_getprocattr
+selftests	verifier_lsm.bpf.o:disabled_hook_test1	7.0	attach_btf_id 57579 points to disabled hook bpf_lsm_getprocattr
+selftests	verifier_lsm.bpf.o:disabled_hook_test1	7.1	attach_btf_id 58031 points to disabled hook bpf_lsm_getprocattr
+selftests	verifier_lsm.bpf.o:disabled_hook_test1	7.2	attach_btf_id 58599 points to disabled hook bpf_lsm_getprocattr
+selftests	verifier_lsm.bpf.o:disabled_hook_test1	7.3	attach_btf_id 59146 points to disabled hook bpf_lsm_getprocattr
+selftests	verifier_lsm.bpf.o:disabled_hook_test2	6.1	attach_btf_id 45197 points to disabled hook bpf_lsm_setprocattr
+selftests	verifier_lsm.bpf.o:disabled_hook_test2	6.6	attach_btf_id 47223 points to disabled hook bpf_lsm_setprocattr
+selftests	verifier_lsm.bpf.o:disabled_hook_test2	6.12	attach_btf_id 50128 points to disabled hook bpf_lsm_setprocattr
+selftests	verifier_lsm.bpf.o:disabled_hook_test2	6.18	attach_btf_id 52243 points to disabled hook bpf_lsm_setprocattr
+selftests	verifier_lsm.bpf.o:disabled_hook_test2	6.19	attach_btf_id 52304 points to disabled hook bpf_lsm_setprocattr
+selftests	verifier_lsm.bpf.o:disabled_hook_test2	7.0	attach_btf_id 57707 points to disabled hook bpf_lsm_setprocattr
+selftests	verifier_lsm.bpf.o:disabled_hook_test2	7.1	attach_btf_id 58160 points to disabled hook bpf_lsm_setprocattr
+selftests	verifier_lsm.bpf.o:disabled_hook_test2	7.2	attach_btf_id 58728 points to disabled hook bpf_lsm_setprocattr
+selftests	verifier_lsm.bpf.o:disabled_hook_test2	7.3	attach_btf_id 59275 points to disabled hook bpf_lsm_setprocattr
+selftests	verifier_lsm.bpf.o:disabled_hook_test3	6.1	attach_btf_id 45082 points to disabled hook bpf_lsm_ismaclabel
+selftests	verifier_lsm.bpf.o:disabled_hook_test3	6.6	attach_btf_id 47104 points to disabled hook bpf_lsm_ismaclabel
+selftests	verifier_lsm.bpf.o:disabled_hook_test3	6.12	attach_btf_id 50009 points to disabled hook bpf_lsm_ismaclabel
+selftests	verifier_lsm.bpf.o:disabled_hook_test3	6.18	attach_btf_id 52122 points to disabled hook bpf_lsm_ismaclabel
+selftests	verifier_lsm.bpf.o:disabled_hook_test3	6.19	attach_btf_id 52185 points to disabled hook bpf_lsm_ismaclabel
+selftests	verifier_lsm.bpf.o:disabled_hook_test3	7.0	attach_btf_id 57638 points to disabled hook bpf_lsm_ismaclabel
+selftests	verifier_lsm.bpf.o:disabled_hook_test3	7.1	attach_btf_id 58091 points to disabled hook bpf_lsm_ismaclabel
+selftests	verifier_lsm.bpf.o:disabled_hook_test3	7.2	attach_btf_id 58659 points to disabled hook bpf_lsm_ismaclabel
+selftests	verifier_lsm.bpf.o:disabled_hook_test3	7.3	attach_btf_id 59206 points to disabled hook bpf_lsm_ismaclabel
+selftests	verifier_lsm.bpf.o:errno_zero_retval_test4	6.12	insn 1: At program exit the register R0 has smin=-4096 smax=-4096 should have been in [-4095, 0]
+selftests	verifier_lsm.bpf.o:errno_zero_retval_test4	6.18	insn 1: At program exit the register R0 has smin=-4096 smax=-4096 should have been in [-4095, 0]
+selftests	verifier_lsm.bpf.o:errno_zero_retval_test4	6.19	insn 1: At program exit the register R0 has smin=-4096 smax=-4096 should have been in [-4095, 0]
+selftests	verifier_lsm.bpf.o:errno_zero_retval_test4	7.0	insn 1: At program exit the register R0 has smin=-4096 smax=-4096 should have been in [-4095, 0]
+selftests	verifier_lsm.bpf.o:errno_zero_retval_test4	7.1	insn 1: At program exit the register R0 has smin=-4096 smax=-4096 should have been in [-4095, 0]
+selftests	verifier_lsm.bpf.o:errno_zero_retval_test4	7.2	insn 1: At program exit the register R0 has smin=-4096 smax=-4096 should have been in [-4095, 0]
+selftests	verifier_lsm.bpf.o:errno_zero_retval_test4	7.3	insn 1: At program exit the register R0 has smin=-4096 smax=-4096 should have been in [-4095, 0]
+selftests	verifier_lsm.bpf.o:errno_zero_retval_test5	6.12	insn 1: At program exit the register R0 has smin=4096 smax=4096 should have been in [-4095, 0]
+selftests	verifier_lsm.bpf.o:errno_zero_retval_test5	6.18	insn 1: At program exit the register R0 has smin=4096 smax=4096 should have been in [-4095, 0]
+selftests	verifier_lsm.bpf.o:errno_zero_retval_test5	6.19	insn 1: At program exit the register R0 has smin=4096 smax=4096 should have been in [-4095, 0]
+selftests	verifier_lsm.bpf.o:errno_zero_retval_test5	7.0	insn 1: At program exit the register R0 has smin=4096 smax=4096 should have been in [-4095, 0]
+selftests	verifier_lsm.bpf.o:errno_zero_retval_test5	7.1	insn 1: At program exit the register R0 has smin=4096 smax=4096 should have been in [-4095, 0]
+selftests	verifier_lsm.bpf.o:errno_zero_retval_test5	7.2	insn 1: At program exit the register R0 has smin=4096 smax=4096 should have been in [-4095, 0]
+selftests	verifier_lsm.bpf.o:errno_zero_retval_test5	7.3	insn 1: At program exit the register R0 has smin=4096 smax=4096 should have been in [-4095, 0]
+selftests	verifier_lsm.bpf.o:errno_zero_retval_test6	6.12	insn 1: At program exit the register R0 has smin=1 smax=1 should have been in [-4095, 0]
+selftests	verifier_lsm.bpf.o:errno_zero_retval_test6	6.18	insn 1: At program exit the register R0 has smin=1 smax=1 should have been in [-4095, 0]
+selftests	verifier_lsm.bpf.o:errno_zero_retval_test6	6.19	insn 1: At program exit the register R0 has smin=1 smax=1 should have been in [-4095, 0]
+selftests	verifier_lsm.bpf.o:errno_zero_retval_test6	7.0	insn 1: At program exit the register R0 has smin=1 smax=1 should have been in [-4095, 0]
+selftests	verifier_lsm.bpf.o:errno_zero_retval_test6	7.1	insn 1: At program exit the register R0 has smin=1 smax=1 should have been in [-4095, 0]
+selftests	verifier_lsm.bpf.o:errno_zero_retval_test6	7.2	insn 1: At program exit the register R0 has smin=1 smax=1 should have been in [-4095, 0]
+selftests	verifier_lsm.bpf.o:errno_zero_retval_test6	7.3	insn 1: At program exit the register R0 has smin=1 smax=1 should have been in [-4095, 0]
+selftests	verifier_lsm.bpf.o:no_null_check	5.10	insn 1: invalid func unknown#195896080
+selftests	verifier_lsm.bpf.o:no_null_check	5.15	insn 1: invalid func unknown#195896080
+selftests	verifier_lsm.bpf.o:no_null_check	6.1	insn 1: invalid func unknown#195896080
+selftests	verifier_lsm.bpf.o:no_null_check	6.6	insn 1: invalid func unknown#195896080
+selftests	verifier_lsm.bpf.o:no_null_check	6.12	insn 1: invalid func unknown#195896080
+selftests	verifier_lsm.bpf.o:no_null_check	6.18	insn 1: invalid func unknown#195896080
+selftests	verifier_lsm.bpf.o:no_null_check	6.19	insn 1: invalid func unknown#195896080
+selftests	verifier_lsm.bpf.o:no_null_check	7.0	insn 1: invalid func unknown#195896080
+selftests	verifier_lsm.bpf.o:no_null_check	7.1	insn 1: invalid func unknown#195896080
+selftests	verifier_lsm.bpf.o:no_null_check	7.2	insn 1: invalid func unknown#195896080
+selftests	verifier_lsm.bpf.o:no_null_check	7.3	insn 1: invalid func unknown#195896080
+selftests	verifier_lsm.bpf.o:null_check	5.10	insn 2: invalid func unknown#195896080
+selftests	verifier_lsm.bpf.o:null_check	5.15	insn 2: invalid func unknown#195896080
+selftests	verifier_lsm.bpf.o:null_check	6.1	insn 2: invalid func unknown#195896080
+selftests	verifier_lsm.bpf.o:null_check	6.6	insn 2: invalid func unknown#195896080
+selftests	verifier_lsm.bpf.o:null_check	6.12	insn 2: invalid func unknown#195896080
+selftests	verifier_lsm.bpf.o:null_check	6.18	insn 2: invalid func unknown#195896080
+selftests	verifier_lsm.bpf.o:null_check	6.19	insn 2: invalid func unknown#195896080
+selftests	verifier_lsm.bpf.o:null_check	7.0	insn 2: invalid func unknown#195896080
+selftests	verifier_lsm.bpf.o:null_check	7.1	insn 2: invalid func unknown#195896080
+selftests	verifier_lsm.bpf.o:null_check	7.2	insn 2: invalid func unknown#195896080
+selftests	verifier_lsm.bpf.o:null_check	7.3	insn 2: invalid func unknown#195896080
+selftests	verifier_lsm.bpf.o:retval_load_resets_bounds	5.10	insn 3: div by zero
+selftests	verifier_lsm.bpf.o:retval_load_resets_bounds	5.15	insn 3: div by zero
+selftests	verifier_lsm.bpf.o:retval_load_resets_bounds	6.1	insn 3: div by zero
+selftests	verifier_lsm.bpf.o:retval_load_resets_bounds	6.6	insn 3: div by zero
+selftests	verifier_lsm.bpf.o:retval_load_resets_bounds	6.12	insn 3: div by zero
+selftests	verifier_lsm.bpf.o:retval_load_resets_bounds	6.18	insn 3: div by zero
+selftests	verifier_lsm.bpf.o:retval_load_resets_bounds	7.1	insn 3: div by zero
+selftests	verifier_lsm.bpf.o:retval_load_resets_bounds	7.2	insn 3: div by zero
+selftests	verifier_lsm.bpf.o:retval_load_resets_bounds	7.3	insn 3: div by zero
+selftests	verifier_lsm.bpf.o:sleepable_lsm_cgroup	5.10	invalid argument
+selftests	verifier_lsm.bpf.o:sleepable_lsm_cgroup	5.15	invalid argument
+selftests	verifier_lsm.bpf.o:sleepable_lsm_cgroup	6.1	BPF_LSM_CGROUP programs cannot be sleepable
+selftests	verifier_lsm.bpf.o:sleepable_lsm_cgroup	6.6	Only fentry/fexit/fmod_ret, lsm, iter, uprobe, and struct_ops programs can be sleepable
+selftests	verifier_lsm.bpf.o:sleepable_lsm_cgroup	6.12	Only fentry/fexit/fmod_ret, lsm, iter, uprobe, and struct_ops programs can be sleepable
+selftests	verifier_lsm.bpf.o:sleepable_lsm_cgroup	6.18	Only fentry/fexit/fmod_ret, lsm, iter, uprobe, and struct_ops programs can be sleepable
+selftests	verifier_lsm.bpf.o:sleepable_lsm_cgroup	7.1	Program of this type cannot be sleepable
+selftests	verifier_lsm.bpf.o:sleepable_lsm_cgroup	7.2	Program of this type cannot be sleepable
+selftests	verifier_lsm.bpf.o:sleepable_lsm_cgroup	7.3	Program of this type cannot be sleepable
 selftests	verifier_lwt.bpf.o:not_permitted_for_lwt_prog	4.19	insn 1: invalid bpf_context access off=72 size=2
 selftests	verifier_lwt.bpf.o:not_permitted_for_lwt_prog	5.4	insn 1: invalid bpf_context access off=72 size=2
 selftests	verifier_lwt.bpf.o:not_permitted_for_lwt_prog	5.10	insn 1: invalid bpf_context access off=72 size=2
@@ -6348,6 +6701,7 @@ selftests	verifier_movsx.bpf.o:mov64sx_s8_range_check	6.1	insn 3: BPF_MOV uses r
 selftests	verifier_mtu.bpf.o:tc_uninit_mtu	5.4	insn 5: invalid func unknown#163
 selftests	verifier_mtu.bpf.o:tc_uninit_mtu	5.10	insn 5: invalid func unknown#163
 selftests	verifier_mtu.bpf.o:tc_uninit_mtu	5.15	insn 5: invalid indirect read from stack R3 off -4+0 size 4
+selftests	verifier_mul.bpf.o:mul_precise	6.12	insn 9: At program exit the register R0 has smin=1 smax=1 should have been in [0, 0]
 selftests	verifier_netfilter_ctx.bpf.o:skb_data_write	6.6	insn 3: R1 invalid mem access 'scalar'
 selftests	verifier_netfilter_ctx.bpf.o:skb_data_write	6.12	insn 3: R1 invalid mem access 'scalar'
 selftests	verifier_netfilter_ctx.bpf.o:skb_data_write	6.18	insn 3: R1 cannot write into rdonly_untrusted_mem
@@ -6494,6 +6848,26 @@ selftests	verifier_precision.bpf.o:bpf_load_acquire	5.15	insn 1: BPF_ATOMIC uses
 selftests	verifier_precision.bpf.o:bpf_load_acquire	6.1	insn 1: BPF_ATOMIC uses invalid atomic opcode 100
 selftests	verifier_precision.bpf.o:bpf_load_acquire	6.6	insn 1: BPF_ATOMIC uses invalid atomic opcode 100
 selftests	verifier_precision.bpf.o:bpf_load_acquire	6.12	insn 1: BPF_ATOMIC uses invalid atomic opcode 100
+selftests	verifier_precision.bpf.o:bpf_neg_2	5.10	bpf_lsm_socket_connect is not sleepable
+selftests	verifier_precision.bpf.o:bpf_neg_2	6.12	insn 2: At program exit the register R0 has unknown scalar value should have been in [-4095, 0]
+selftests	verifier_precision.bpf.o:bpf_neg_3	5.10	bpf_lsm_socket_connect is not sleepable
+selftests	verifier_precision.bpf.o:bpf_neg_3	6.12	insn 2: At program exit the register R0 has unknown scalar value should have been in [-4095, 0]
+selftests	verifier_precision.bpf.o:bpf_neg_3	6.18	insn 2: At program exit the register R0 has smin=4294957296 smax=4294957296 should have been in [-4095, 0]
+selftests	verifier_precision.bpf.o:bpf_neg_3	6.19	insn 2: At program exit the register R0 has smin=4294957296 smax=4294957296 should have been in [-4095, 0]
+selftests	verifier_precision.bpf.o:bpf_neg_3	7.0	insn 2: At program exit the register R0 has smin=4294957296 smax=4294957296 should have been in [-4095, 0]
+selftests	verifier_precision.bpf.o:bpf_neg_3	7.1	insn 2: At program exit the register R0 has smin=4294957296 smax=4294957296 should have been in [-4095, 0]
+selftests	verifier_precision.bpf.o:bpf_neg_3	7.2	insn 2: At program exit the register R0 has smin=4294957296 smax=4294957296 should have been in [-4095, 0]
+selftests	verifier_precision.bpf.o:bpf_neg_3	7.3	insn 2: At program exit the register R0 has smin=4294957296 smax=4294957296 should have been in [-4095, 0]
+selftests	verifier_precision.bpf.o:bpf_neg_4	5.10	bpf_lsm_socket_connect is not sleepable
+selftests	verifier_precision.bpf.o:bpf_neg_4	6.12	insn 2: At program exit the register R0 has unknown scalar value should have been in [-4095, 0]
+selftests	verifier_precision.bpf.o:bpf_neg_5	5.10	bpf_lsm_socket_connect is not sleepable
+selftests	verifier_precision.bpf.o:bpf_neg_5	6.12	insn 2: At program exit the register R0 has unknown scalar value should have been in [-4095, 0]
+selftests	verifier_precision.bpf.o:bpf_neg_5	6.18	insn 2: At program exit the register R0 has smin=-10000 smax=-10000 should have been in [-4095, 0]
+selftests	verifier_precision.bpf.o:bpf_neg_5	6.19	insn 2: At program exit the register R0 has smin=-10000 smax=-10000 should have been in [-4095, 0]
+selftests	verifier_precision.bpf.o:bpf_neg_5	7.0	insn 2: At program exit the register R0 has smin=-10000 smax=-10000 should have been in [-4095, 0]
+selftests	verifier_precision.bpf.o:bpf_neg_5	7.1	insn 2: At program exit the register R0 has smin=-10000 smax=-10000 should have been in [-4095, 0]
+selftests	verifier_precision.bpf.o:bpf_neg_5	7.2	insn 2: At program exit the register R0 has smin=-10000 smax=-10000 should have been in [-4095, 0]
+selftests	verifier_precision.bpf.o:bpf_neg_5	7.3	insn 2: At program exit the register R0 has smin=-10000 smax=-10000 should have been in [-4095, 0]
 selftests	verifier_precision.bpf.o:bpf_store_release	5.4	BPF_STX uses reserved fields
 selftests	verifier_precision.bpf.o:bpf_store_release	5.10	BPF_STX uses reserved fields
 selftests	verifier_precision.bpf.o:bpf_store_release	5.15	insn 0: BPF_ATOMIC uses invalid atomic opcode 110
@@ -6545,6 +6919,17 @@ selftests	verifier_private_stack.bpf.o:private_stack_nested_1	5.15	combined stac
 selftests	verifier_private_stack.bpf.o:private_stack_nested_1	6.1	combined stack size of 2 calls is 544. Too large
 selftests	verifier_private_stack.bpf.o:private_stack_nested_1	6.6	combined stack size of 2 calls is 544. Too large
 selftests	verifier_private_stack.bpf.o:private_stack_nested_1	6.12	combined stack size of 2 calls is 544. Too large
+selftests	verifier_ptr_to_buf.bpf.o:ptr_to_buf_reject_negative_const_offset	5.10	insn 4: R2 invalid rdwr buffer access: off=-8, size=8
+selftests	verifier_ptr_to_buf.bpf.o:ptr_to_buf_reject_negative_const_offset	5.15	insn 4: R2 invalid rdwr buffer access: off=-8, size=8
+selftests	verifier_ptr_to_buf.bpf.o:ptr_to_buf_reject_negative_const_offset	6.1	insn 4: R2 invalid rdwr buffer access: off=-8, size=8
+selftests	verifier_ptr_to_buf.bpf.o:ptr_to_buf_reject_negative_const_offset	6.6	insn 4: R2 invalid rdwr buffer access: off=-8, size=8
+selftests	verifier_ptr_to_buf.bpf.o:ptr_to_buf_reject_negative_const_offset	6.12	insn 4: R2 invalid rdwr buffer access: off=-8, size=8
+selftests	verifier_ptr_to_buf.bpf.o:ptr_to_buf_reject_negative_const_offset	6.18	insn 4: R2 invalid rdwr buffer access: off=-8, size=8
+selftests	verifier_ptr_to_buf.bpf.o:ptr_to_buf_reject_negative_const_offset	6.19	insn 4: R2 invalid rdwr buffer access: off=-8, size=8
+selftests	verifier_ptr_to_buf.bpf.o:ptr_to_buf_reject_negative_const_offset	7.0	insn 4: R2 invalid rdwr buffer access: off=-8, size=8
+selftests	verifier_ptr_to_buf.bpf.o:ptr_to_buf_reject_negative_const_offset	7.1	insn 4: R2 invalid negative rdwr buffer offset: off=0, var_off=-8
+selftests	verifier_ptr_to_buf.bpf.o:ptr_to_buf_reject_negative_const_offset	7.2	insn 4: R2 invalid negative rdwr buffer offset: off=0, var_off=-8
+selftests	verifier_ptr_to_buf.bpf.o:ptr_to_buf_reject_negative_const_offset	7.3	insn 4: R2 invalid negative rdwr buffer offset: off=0, var_off=-8
 selftests	verifier_raw_stack.bpf.o:bytes_spilled_regs_corruption_2	4.19	insn 15: R3 invalid mem access 'inv'
 selftests	verifier_raw_stack.bpf.o:bytes_spilled_regs_corruption_2	5.4	insn 15: R3 invalid mem access 'inv'
 selftests	verifier_raw_stack.bpf.o:bytes_spilled_regs_corruption_2	5.10	insn 15: R3 invalid mem access 'inv'
@@ -6949,6 +7334,24 @@ selftests	verifier_ref_tracking.bpf.o:potential_reference_to_sock_common_2	7.0	i
 selftests	verifier_ref_tracking.bpf.o:potential_reference_to_sock_common_2	7.1	insn 14: Unreleased reference id=2 alloc_insn=12
 selftests	verifier_ref_tracking.bpf.o:potential_reference_to_sock_common_2	7.2	insn 14: Unreleased reference id=2 alloc_insn=12
 selftests	verifier_ref_tracking.bpf.o:potential_reference_to_sock_common_2	7.3	insn 14: Unreleased reference id=2 alloc_insn=12
+selftests	verifier_ref_tracking.bpf.o:potential_reference_to_system_key	6.1	insn 2: Unreleased reference id=2 alloc_insn=1
+selftests	verifier_ref_tracking.bpf.o:potential_reference_to_system_key	6.6	insn 2: Unreleased reference id=2 alloc_insn=1
+selftests	verifier_ref_tracking.bpf.o:potential_reference_to_system_key	6.12	insn 2: Unreleased reference id=2 alloc_insn=1
+selftests	verifier_ref_tracking.bpf.o:potential_reference_to_system_key	6.18	insn 2: Unreleased reference id=2 alloc_insn=1
+selftests	verifier_ref_tracking.bpf.o:potential_reference_to_system_key	6.19	insn 2: Unreleased reference id=2 alloc_insn=1
+selftests	verifier_ref_tracking.bpf.o:potential_reference_to_system_key	7.0	insn 2: Unreleased reference id=2 alloc_insn=1
+selftests	verifier_ref_tracking.bpf.o:potential_reference_to_system_key	7.1	insn 2: Unreleased reference id=2 alloc_insn=1
+selftests	verifier_ref_tracking.bpf.o:potential_reference_to_system_key	7.2	insn 2: Unreleased reference id=2 alloc_insn=1
+selftests	verifier_ref_tracking.bpf.o:potential_reference_to_system_key	7.3	insn 2: Unreleased reference id=2 alloc_insn=1
+selftests	verifier_ref_tracking.bpf.o:potential_reference_to_user_key	6.1	insn 3: Unreleased reference id=2 alloc_insn=2
+selftests	verifier_ref_tracking.bpf.o:potential_reference_to_user_key	6.6	insn 3: Unreleased reference id=2 alloc_insn=2
+selftests	verifier_ref_tracking.bpf.o:potential_reference_to_user_key	6.12	insn 3: Unreleased reference id=2 alloc_insn=2
+selftests	verifier_ref_tracking.bpf.o:potential_reference_to_user_key	6.18	insn 3: Unreleased reference id=2 alloc_insn=2
+selftests	verifier_ref_tracking.bpf.o:potential_reference_to_user_key	6.19	insn 3: Unreleased reference id=2 alloc_insn=2
+selftests	verifier_ref_tracking.bpf.o:potential_reference_to_user_key	7.0	insn 3: Unreleased reference id=2 alloc_insn=2
+selftests	verifier_ref_tracking.bpf.o:potential_reference_to_user_key	7.1	insn 3: Unreleased reference id=2 alloc_insn=2
+selftests	verifier_ref_tracking.bpf.o:potential_reference_to_user_key	7.2	insn 3: Unreleased reference id=2 alloc_insn=2
+selftests	verifier_ref_tracking.bpf.o:potential_reference_to_user_key	7.3	insn 3: Unreleased reference id=2 alloc_insn=2
 selftests	verifier_ref_tracking.bpf.o:ptr_leak_into_caller_stack	4.19	insn 26: invalid func unknown#84
 selftests	verifier_ref_tracking.bpf.o:ptr_leak_into_caller_stack	5.4	insn 4: Unreleased reference id=2 alloc_insn=26
 selftests	verifier_ref_tracking.bpf.o:ptr_leak_into_caller_stack	5.10	insn 4: Unreleased reference id=2 alloc_insn=26
@@ -7053,6 +7456,15 @@ selftests	verifier_ref_tracking.bpf.o:release_reference_twice_inside_branch	7.0	
 selftests	verifier_ref_tracking.bpf.o:release_reference_twice_inside_branch	7.1	insn 18: R1 type=scalar expected=sock_common, sock, tcp_sock, xdp_sock, ptr_, trusted_ptr_
 selftests	verifier_ref_tracking.bpf.o:release_reference_twice_inside_branch	7.2	insn 18: R1 type=scalar expected=sock_common, sock, tcp_sock, xdp_sock, ptr_, trusted_ptr_
 selftests	verifier_ref_tracking.bpf.o:release_reference_twice_inside_branch	7.3	insn 18: R1 type=scalar expected=sock_common, sock, tcp_sock, xdp_sock, ptr_, trusted_ptr_
+selftests	verifier_ref_tracking.bpf.o:release_with_null_key_pointer	6.1	insn 1: arg#0 pointer type STRUCT bpf_key must point to scalar, or struct with scalar
+selftests	verifier_ref_tracking.bpf.o:release_with_null_key_pointer	6.6	insn 1: Possibly NULL pointer passed to trusted arg0
+selftests	verifier_ref_tracking.bpf.o:release_with_null_key_pointer	6.12	insn 1: Possibly NULL pointer passed to trusted arg0
+selftests	verifier_ref_tracking.bpf.o:release_with_null_key_pointer	6.18	insn 1: Possibly NULL pointer passed to trusted arg0
+selftests	verifier_ref_tracking.bpf.o:release_with_null_key_pointer	6.19	insn 1: Possibly NULL pointer passed to trusted arg0
+selftests	verifier_ref_tracking.bpf.o:release_with_null_key_pointer	7.0	insn 1: Possibly NULL pointer passed to trusted arg0
+selftests	verifier_ref_tracking.bpf.o:release_with_null_key_pointer	7.1	insn 1: Possibly NULL pointer passed to trusted arg0
+selftests	verifier_ref_tracking.bpf.o:release_with_null_key_pointer	7.2	insn 1: Possibly NULL pointer passed to trusted R1
+selftests	verifier_ref_tracking.bpf.o:release_with_null_key_pointer	7.3	insn 1: Possibly NULL pointer passed to trusted R1
 selftests	verifier_ref_tracking.bpf.o:sk_fullsock_tp_after_release	4.19	insn 12: invalid func unknown#84
 selftests	verifier_ref_tracking.bpf.o:sk_fullsock_tp_after_release	5.4	insn 29: R6 invalid mem access 'inv'
 selftests	verifier_ref_tracking.bpf.o:sk_fullsock_tp_after_release	5.10	insn 29: R6 invalid mem access 'inv'
@@ -7067,6 +7479,15 @@ selftests	verifier_ref_tracking.bpf.o:sk_fullsock_tp_after_release	7.1	insn 29: 
 selftests	verifier_ref_tracking.bpf.o:sk_fullsock_tp_after_release	7.2	insn 29: R6 invalid mem access 'scalar'
 selftests	verifier_ref_tracking.bpf.o:sk_fullsock_tp_after_release	7.3	insn 29: R6 invalid mem access 'scalar'
 selftests	verifier_ref_tracking.bpf.o:sk_release_btf_tcp_sock	5.4	insn 17: invalid func unknown#137
+selftests	verifier_ref_tracking.bpf.o:system_key_reference_without_check	6.1	insn 3: arg#0 pointer type STRUCT bpf_key must point to scalar, or struct with scalar
+selftests	verifier_ref_tracking.bpf.o:system_key_reference_without_check	6.6	insn 3: Possibly NULL pointer passed to trusted arg0
+selftests	verifier_ref_tracking.bpf.o:system_key_reference_without_check	6.12	insn 3: Possibly NULL pointer passed to trusted arg0
+selftests	verifier_ref_tracking.bpf.o:system_key_reference_without_check	6.18	insn 3: Possibly NULL pointer passed to trusted arg0
+selftests	verifier_ref_tracking.bpf.o:system_key_reference_without_check	6.19	insn 3: Possibly NULL pointer passed to trusted arg0
+selftests	verifier_ref_tracking.bpf.o:system_key_reference_without_check	7.0	insn 3: Possibly NULL pointer passed to trusted arg0
+selftests	verifier_ref_tracking.bpf.o:system_key_reference_without_check	7.1	insn 3: Possibly NULL pointer passed to trusted arg0
+selftests	verifier_ref_tracking.bpf.o:system_key_reference_without_check	7.2	insn 3: Possibly NULL pointer passed to trusted R1
+selftests	verifier_ref_tracking.bpf.o:system_key_reference_without_check	7.3	insn 3: Possibly NULL pointer passed to trusted R1
 selftests	verifier_ref_tracking.bpf.o:to_sock_common_without_check	4.19	insn 12: invalid func unknown#99
 selftests	verifier_ref_tracking.bpf.o:to_sock_common_without_check	5.4	insn 15: R1 type=sock_common_or_null expected=sock_common
 selftests	verifier_ref_tracking.bpf.o:to_sock_common_without_check	5.10	insn 15: R1 type=sock_common_or_null expected=sock_common, sock, tcp_sock, xdp_sock, ptr_
@@ -7133,6 +7554,15 @@ selftests	verifier_ref_tracking.bpf.o:tracking_valid_pointer_value_comparison	7.
 selftests	verifier_ref_tracking.bpf.o:tracking_valid_pointer_value_comparison	7.1	insn 20: Unreleased reference id=2 alloc_insn=12
 selftests	verifier_ref_tracking.bpf.o:tracking_valid_pointer_value_comparison	7.2	insn 20: Unreleased reference id=2 alloc_insn=12
 selftests	verifier_ref_tracking.bpf.o:tracking_valid_pointer_value_comparison	7.3	insn 20: Unreleased reference id=2 alloc_insn=12
+selftests	verifier_ref_tracking.bpf.o:user_key_reference_without_check	6.1	insn 4: arg#0 pointer type STRUCT bpf_key must point to scalar, or struct with scalar
+selftests	verifier_ref_tracking.bpf.o:user_key_reference_without_check	6.6	insn 4: Possibly NULL pointer passed to trusted arg0
+selftests	verifier_ref_tracking.bpf.o:user_key_reference_without_check	6.12	insn 4: Possibly NULL pointer passed to trusted arg0
+selftests	verifier_ref_tracking.bpf.o:user_key_reference_without_check	6.18	insn 4: Possibly NULL pointer passed to trusted arg0
+selftests	verifier_ref_tracking.bpf.o:user_key_reference_without_check	6.19	insn 4: Possibly NULL pointer passed to trusted arg0
+selftests	verifier_ref_tracking.bpf.o:user_key_reference_without_check	7.0	insn 4: Possibly NULL pointer passed to trusted arg0
+selftests	verifier_ref_tracking.bpf.o:user_key_reference_without_check	7.1	insn 4: Possibly NULL pointer passed to trusted arg0
+selftests	verifier_ref_tracking.bpf.o:user_key_reference_without_check	7.2	insn 4: Possibly NULL pointer passed to trusted R1
+selftests	verifier_ref_tracking.bpf.o:user_key_reference_without_check	7.3	insn 4: Possibly NULL pointer passed to trusted R1
 selftests	verifier_reg_equal.bpf.o:subreg_equality_1	5.4	insn 7: R1 !read_ok
 selftests	verifier_reg_equal.bpf.o:subreg_equality_1	5.10	insn 7: R1 !read_ok
 selftests	verifier_reg_equal.bpf.o:subreg_equality_1	5.15	insn 7: R1 !read_ok
@@ -7680,6 +8110,18 @@ selftests	verifier_set_retval.bpf.o:cgroup_dev_set_retval_pruning_bypass	5.10	in
 selftests	verifier_set_retval.bpf.o:cgroup_dev_set_retval_pruning_bypass	5.15	insn 9: invalid func unknown#187
 selftests	verifier_set_retval.bpf.o:cgroup_dev_set_retval_pruning_bypass	7.2	insn 9: At bpf_set_retval the register R1 has unknown scalar value should have been in [-4095, 0]
 selftests	verifier_set_retval.bpf.o:cgroup_dev_set_retval_pruning_bypass	7.3	insn 9: At bpf_set_retval the register R1 has unknown scalar value should have been in [-4095, 0]
+selftests	verifier_set_retval.bpf.o:lsm_cgroup_set_retval_negative_invalid	5.10	invalid argument
+selftests	verifier_set_retval.bpf.o:lsm_cgroup_set_retval_negative_invalid	5.15	invalid argument
+selftests	verifier_set_retval.bpf.o:lsm_cgroup_set_retval_negative_invalid	7.2	insn 1: At bpf_set_retval the register R1 has smin=4294963200 smax=4294963200 should have been in [-4095, 0]
+selftests	verifier_set_retval.bpf.o:lsm_cgroup_set_retval_negative_invalid	7.3	insn 1: At bpf_set_retval the register R1 has smin=4294963200 smax=4294963200 should have been in [-4095, 0]
+selftests	verifier_set_retval.bpf.o:lsm_cgroup_set_retval_negative_valid	5.10	invalid argument
+selftests	verifier_set_retval.bpf.o:lsm_cgroup_set_retval_negative_valid	5.15	invalid argument
+selftests	verifier_set_retval.bpf.o:lsm_cgroup_set_retval_positive_invalid	5.10	invalid argument
+selftests	verifier_set_retval.bpf.o:lsm_cgroup_set_retval_positive_invalid	5.15	invalid argument
+selftests	verifier_set_retval.bpf.o:lsm_cgroup_set_retval_positive_invalid	7.2	insn 1: At bpf_set_retval the register R1 has smin=1 smax=1 should have been in [-4095, 0]
+selftests	verifier_set_retval.bpf.o:lsm_cgroup_set_retval_positive_invalid	7.3	insn 1: At bpf_set_retval the register R1 has smin=1 smax=1 should have been in [-4095, 0]
+selftests	verifier_set_retval.bpf.o:lsm_cgroup_set_retval_zero_valid	5.10	invalid argument
+selftests	verifier_set_retval.bpf.o:lsm_cgroup_set_retval_zero_valid	5.15	invalid argument
 selftests	verifier_sock.bpf.o:bpf_sk_fullsock_skb_sk	4.19	insn 0: invalid bpf_context access off=168 size=8
 selftests	verifier_sock.bpf.o:bpf_sk_fullsock_skb_sk	5.4	insn 8: func bpf_sk_release#86 reference has not been acquired before
 selftests	verifier_sock.bpf.o:bpf_sk_fullsock_skb_sk	5.10	insn 8: func bpf_sk_release#86 reference has not been acquired before
@@ -8266,6 +8708,17 @@ selftests	verifier_sockmap_mutate.bpf.o:test_sockops_update	7.0	insn 8: cannot u
 selftests	verifier_sockmap_mutate.bpf.o:test_sockops_update	7.1	insn 8: cannot update sockmap in this context
 selftests	verifier_sockmap_mutate.bpf.o:test_sockops_update	7.2	insn 8: cannot update sockmap in this context
 selftests	verifier_sockmap_mutate.bpf.o:test_sockops_update	7.3	insn 8: cannot update sockmap in this context
+selftests	verifier_sockmap_mutate.bpf.o:test_trace_iter	5.10	insn 0: invalid func unknown#195896080
+selftests	verifier_sockmap_mutate.bpf.o:test_trace_iter	5.15	insn 0: invalid func unknown#195896080
+selftests	verifier_sockmap_mutate.bpf.o:test_trace_iter	6.1	insn 0: invalid func unknown#195896080
+selftests	verifier_sockmap_mutate.bpf.o:test_trace_iter	6.6	insn 0: invalid func unknown#195896080
+selftests	verifier_sockmap_mutate.bpf.o:test_trace_iter	6.12	insn 0: invalid func unknown#195896080
+selftests	verifier_sockmap_mutate.bpf.o:test_trace_iter	6.18	insn 0: invalid func unknown#195896080
+selftests	verifier_sockmap_mutate.bpf.o:test_trace_iter	6.19	insn 0: invalid func unknown#195896080
+selftests	verifier_sockmap_mutate.bpf.o:test_trace_iter	7.0	insn 0: invalid func unknown#195896080
+selftests	verifier_sockmap_mutate.bpf.o:test_trace_iter	7.1	insn 0: invalid func unknown#195896080
+selftests	verifier_sockmap_mutate.bpf.o:test_trace_iter	7.2	insn 0: invalid func unknown#195896080
+selftests	verifier_sockmap_mutate.bpf.o:test_trace_iter	7.3	insn 0: invalid func unknown#195896080
 selftests	verifier_sockmap_mutate.bpf.o:test_xdp	5.4	insn 14: cannot pass map_type 15 into func bpf_map_lookup_elem#1
 selftests	verifier_sockmap_mutate.bpf.o:test_xdp	7.3	insn 4: cannot update sockmap in this context
 selftests	verifier_spill_fill.bpf.o:_6_offset_to_skb_data	4.19	insn 8: invalid access to packet, off=0 size=4, R2(id=0,off=0,r=0)
@@ -9790,6 +10243,92 @@ selftests	verifier_var_off.bpf.o:zero_sized_access_max_out_of_bound	7.0	insn 9: 
 selftests	verifier_var_off.bpf.o:zero_sized_access_max_out_of_bound	7.1	insn 9: invalid variable-offset write to stack R1 var_off=(0x0; 0xffffffffffffffff) off=0 size=0
 selftests	verifier_var_off.bpf.o:zero_sized_access_max_out_of_bound	7.2	insn 9: invalid variable-offset write to stack R1 var_off=(0x0; 0xffffffffffffffff) off=0 size=0
 selftests	verifier_var_off.bpf.o:zero_sized_access_max_out_of_bound	7.3	insn 9: invalid variable-offset write to stack R1 var_off=(0x0; 0xffffffffffffffff) off=0 size=0
+selftests	verifier_vfs_accept.bpf.o:inode_rename	5.10	bpf_lsm_inode_rename is not sleepable
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_fp	6.12	insn 2: arg#0 pointer type STRUCT task_struct must point to scalar, or struct with scalar
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_fp	6.18	insn 2: arg#0 pointer type STRUCT task_struct must point to scalar, or struct with scalar
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_fp	6.19	insn 2: arg#0 pointer type STRUCT task_struct must point to scalar, or struct with scalar
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_fp	7.0	insn 2: arg#0 pointer type STRUCT task_struct must point to scalar, or struct with scalar
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_fp	7.1	insn 2: arg#0 pointer type STRUCT task_struct must point to scalar, or struct with scalar
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_fp	7.2	insn 2: R1 pointer type STRUCT task_struct must point to scalar, or struct with scalar
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_fp	7.3	insn 2: R1 is fp expected STRUCT task_struct
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_null	6.12	insn 1: Possibly NULL pointer passed to trusted arg0
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_null	6.18	insn 1: Possibly NULL pointer passed to trusted arg0
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_null	6.19	insn 1: Possibly NULL pointer passed to trusted arg0
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_null	7.0	insn 1: Possibly NULL pointer passed to trusted arg0
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_null	7.1	insn 1: Possibly NULL pointer passed to trusted arg0
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_null	7.2	insn 1: Possibly NULL pointer passed to trusted R1
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_null	7.3	insn 1: Possibly NULL pointer passed to trusted R1
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_unreleased	6.12	insn 4: Unreleased reference id=2 alloc_insn=2
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_unreleased	6.18	insn 4: Unreleased reference id=2 alloc_insn=2
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_unreleased	6.19	insn 4: Unreleased reference id=2 alloc_insn=2
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_unreleased	7.0	insn 4: Unreleased reference id=2 alloc_insn=2
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_unreleased	7.1	insn 4: Unreleased reference id=2 alloc_insn=2
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_unreleased	7.2	insn 4: Unreleased reference id=2 alloc_insn=2
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_unreleased	7.3	insn 4: Unreleased reference id=2 alloc_insn=2
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_untrusted	6.12	insn 2: R1 must be referenced or trusted
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_untrusted	6.18	insn 2: R1 must be referenced or trusted
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_untrusted	6.19	insn 2: R1 must be referenced or trusted
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_untrusted	7.0	insn 2: R1 must be referenced or trusted
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_untrusted	7.1	insn 2: R1 must be referenced or trusted
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_untrusted	7.2	insn 2: R1 must be referenced or trusted
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_untrusted	7.3	insn 2: R1 must be referenced or trusted
+selftests	verifier_vfs_reject.bpf.o:inode_rename	5.10	bpf_lsm_inode_rename is not sleepable
+selftests	verifier_vfs_reject.bpf.o:inode_rename	6.12	insn 2: R1 invalid mem access 'trusted_ptr_or_null_'
+selftests	verifier_vfs_reject.bpf.o:inode_rename	6.18	insn 2: R1 invalid mem access 'trusted_ptr_or_null_'
+selftests	verifier_vfs_reject.bpf.o:inode_rename	6.19	insn 2: R1 invalid mem access 'trusted_ptr_or_null_'
+selftests	verifier_vfs_reject.bpf.o:inode_rename	7.0	insn 2: R1 invalid mem access 'trusted_ptr_or_null_'
+selftests	verifier_vfs_reject.bpf.o:inode_rename	7.1	insn 2: R1 invalid mem access 'trusted_ptr_or_null_'
+selftests	verifier_vfs_reject.bpf.o:inode_rename	7.2	insn 2: R1 invalid mem access 'trusted_ptr_or_null_'
+selftests	verifier_vfs_reject.bpf.o:inode_rename	7.3	insn 2: R1 invalid mem access 'trusted_ptr_or_null_'
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_invalid_buf_sz	6.12	insn 6: invalid access to map value, value_size=4096 off=0 size=8192
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_invalid_buf_sz	6.18	insn 6: invalid access to map value, value_size=4096 off=0 size=8192
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_invalid_buf_sz	6.19	insn 6: invalid access to map value, value_size=4096 off=0 size=8192
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_invalid_buf_sz	7.0	insn 6: invalid access to map value, value_size=4096 off=0 size=8192
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_invalid_buf_sz	7.1	insn 6: invalid access to map value, value_size=4096 off=0 size=8192
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_invalid_buf_sz	7.2	insn 6: invalid access to map value, value_size=4096 off=0 size=8192
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_invalid_buf_sz	7.3	insn 6: invalid access to map value, value_size=4096 off=0 size=8192
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_non_lsm	6.12	insn 4: calling kernel function bpf_path_d_path is not allowed
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_non_lsm	6.18	insn 4: calling kernel function bpf_path_d_path is not allowed
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_non_lsm	6.19	insn 4: calling kernel function bpf_path_d_path is not allowed
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_non_lsm	7.0	insn 4: calling kernel function bpf_path_d_path is not allowed
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_non_lsm	7.1	insn 4: calling kernel function bpf_path_d_path is not allowed
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_non_lsm	7.2	insn 4: calling kernel function bpf_path_d_path is not allowed
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_non_lsm	7.3	insn 4: calling kernel function bpf_path_d_path is not allowed
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_null	6.12	insn 4: Possibly NULL pointer passed to trusted arg0
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_null	6.18	insn 4: Possibly NULL pointer passed to trusted arg0
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_null	6.19	insn 4: Possibly NULL pointer passed to trusted arg0
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_null	7.0	insn 4: Possibly NULL pointer passed to trusted arg0
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_null	7.1	insn 4: Possibly NULL pointer passed to trusted arg0
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_null	7.2	insn 4: Possibly NULL pointer passed to trusted R1
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_null	7.3	insn 4: Possibly NULL pointer passed to trusted R1
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_type_mismatch	6.12	insn 6: cannot access ptr member next with moff 0 in struct callback_head with off 0 size 1
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_type_mismatch	6.18	insn 6: cannot access ptr member next with moff 0 in struct callback_head with off 0 size 1
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_type_mismatch	6.19	insn 6: cannot access ptr member next with moff 0 in struct callback_head with off 0 size 1
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_type_mismatch	7.0	insn 6: cannot access ptr member next with moff 0 in struct callback_head with off 0 size 1
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_type_mismatch	7.1	insn 6: cannot access ptr member next with moff 0 in struct callback_head with off 0 size 1
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_type_mismatch	7.2	insn 6: cannot access ptr member next with moff 0 in struct callback_head with off 0 size 1
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_type_mismatch	7.3	insn 6: cannot access ptr member next with moff 0 in struct callback_head with off 0 size 1
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_untrusted_from_argument	6.12	insn 7: R1 must be referenced or trusted
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_untrusted_from_argument	6.18	insn 7: R1 must be referenced or trusted
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_untrusted_from_argument	6.19	insn 7: R1 must be referenced or trusted
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_untrusted_from_argument	7.0	insn 7: R1 must be referenced or trusted
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_untrusted_from_argument	7.1	insn 7: R1 must be referenced or trusted
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_untrusted_from_argument	7.2	insn 7: R1 must be referenced or trusted
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_untrusted_from_argument	7.3	insn 7: dereference of modified untrusted_ptr_ ptr R1 off=24 disallowed
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_untrusted_from_current	6.12	insn 7: R1 must be referenced or trusted
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_untrusted_from_current	6.18	insn 7: R1 must be referenced or trusted
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_untrusted_from_current	6.19	insn 7: R1 must be referenced or trusted
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_untrusted_from_current	7.0	insn 7: R1 must be referenced or trusted
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_untrusted_from_current	7.1	insn 7: R1 must be referenced or trusted
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_untrusted_from_current	7.2	insn 7: R1 must be referenced or trusted
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_untrusted_from_current	7.3	insn 7: dereference of modified untrusted_ptr_ ptr R1 off=40 disallowed
+selftests	verifier_vfs_reject.bpf.o:put_file_kfunc_unacquired	6.12	insn 1: release kernel function bpf_put_file expects refcounted PTR_TO_BTF_ID
+selftests	verifier_vfs_reject.bpf.o:put_file_kfunc_unacquired	6.18	insn 1: release kernel function bpf_put_file expects refcounted PTR_TO_BTF_ID
+selftests	verifier_vfs_reject.bpf.o:put_file_kfunc_unacquired	6.19	insn 1: release kernel function bpf_put_file expects refcounted PTR_TO_BTF_ID
+selftests	verifier_vfs_reject.bpf.o:put_file_kfunc_unacquired	7.0	insn 1: release kernel function bpf_put_file expects refcounted PTR_TO_BTF_ID
+selftests	verifier_vfs_reject.bpf.o:put_file_kfunc_unacquired	7.1	insn 1: release kernel function bpf_put_file expects refcounted PTR_TO_BTF_ID
+selftests	verifier_vfs_reject.bpf.o:put_file_kfunc_unacquired	7.2	insn 1: release kfunc bpf_put_file expects referenced PTR_TO_BTF_ID passed to R1
+selftests	verifier_vfs_reject.bpf.o:put_file_kfunc_unacquired	7.3	insn 1: release kfunc bpf_put_file expects referenced PTR_TO_BTF_ID passed to R1
 selftests	verifier_xadd.bpf.o:xadd_w_check_unaligned_map	4.19	insn 10: misaligned value access off (0x0; 0x0)+0+3 size 4
 selftests	verifier_xadd.bpf.o:xadd_w_check_unaligned_map	5.4	insn 10: misaligned value access off (0x0; 0x0)+0+3 size 4
 selftests	verifier_xadd.bpf.o:xadd_w_check_unaligned_map	5.10	insn 10: misaligned value access off (0x0; 0x0)+0+3 size 4

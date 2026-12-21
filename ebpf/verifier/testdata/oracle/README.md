@@ -13,7 +13,9 @@ kernel without booting a VM.
     message with the instruction index, register names, numbers and quoted
     text removed, cut to six words.
   - `I:<reason>`: the result says nothing about the verifier, for example
-    `needs-attach-target`, `map-create-failed`, `prog-type-unsupported`,
+    `attach-target-missing` (the release's BTF lacks the function, hook,
+    tracepoint or iterator the program attaches to), `needs-attach-target`,
+    `map-create-failed`, `prog-type-unsupported`,
     `btf-unsupported`, `kernel-crash` or `skip:<why the corpus loader did not
     make a case of it>`.
   - `-`: no record for this kernel.
@@ -41,9 +43,9 @@ There are two suites:
 
 `TestSelftestCorpus` and `TestVerifierClangFixtures` in package `loadcheck`
 ran once in the qemu guests of `bpf-loadcheck` (one disposable VM per kernel,
-20 minute limit each) on an amd64 Linux machine with KVM, on 2026-12-21. The
-6.1 and 7.2 guests ran under KVM and the others under software emulation,
-which takes longer but gives the same verdicts:
+20 minute limit each, KVM) on an amd64 Linux machine, on 2026-12-21. The
+guests boot with `lsm=capability,bpf`, so LSM programs attach, and tracing,
+LSM and iterator programs load against the vmlinux BTF of their release:
 
     make -C internal/harness loadcheck-matrix LOADCHECK_DOCKER=1 \
         LOADCHECK_ARGS='-test.v -test.run "TestSelftestCorpus|TestVerifierClangFixtures"' \

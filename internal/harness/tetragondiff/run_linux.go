@@ -96,7 +96,40 @@ func (rs *rigs) runStep(st Step) ([]StepReport, error) {
 		}
 		out = append(out, StepReport{Hook: i, Kernel: k, Machine: m, Diffs: Compare(rs.rigs[i].layout, k, m)})
 	}
+	if err := rs.checkTags(idxs); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
 var errNothing = errors.New("no hook reaches the function of the step")
+
+// checkTags checks the func_id of every event the programs of a kprobe-multi
+// set sent for the step: it must be that of a hook the step reaches. An entry
+// event with the id of another hook is a program that read the wrong slot of
+// config_map; a return event with another id is a return program that got the
+// wrong rank as its cookie, or whose slot holds the config of another hook, as
+// when two ranks are swapped on the kernel side.
+func (rs *rigs) checkTags(reached []int) error {
+	b := rs.base
+	if b == nil || !b.tagged {
+		return nil
+	}
+	want := map[uint64]bool{}
+	for _, i := range reached {
+		want[uint64(i)+1] = true //nolint:gosec // a small count
+	}
+	for rg, evs := range b.cache {
+		side := "entry"
+		if rg == b.retRing {
+			side = "return"
+		}
+		for _, e := range evs {
+			if !want[e.FuncID] {
+				return fmt.Errorf("a %s event of the set carries func_id %d, the id of hook %d, but the step reaches hooks %v: "+
+					"the program read the config of the wrong hook", side, e.FuncID, int(e.FuncID)-1, reached) //nolint:gosec // a small count
+			}
+		}
+	}
+	return nil
+}

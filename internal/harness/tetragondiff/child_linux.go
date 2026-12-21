@@ -55,7 +55,43 @@ func RunChild() (status int, ok bool) {
 		fmt.Fprintln(os.Stderr, "helper: the gate closed:", err)
 		return 2, true
 	}
+	if len(os.Args) > 1 && os.Args[1] == "mmap" {
+		return doMmap(os.Args[2:]), true
+	}
 	return workload.Main(os.Args[1:], os.Stdout, os.Stderr), true
+}
+
+// doMmap is the helper operation the plan adds to those of the workload
+// helper: mmap <path> <prot> opens the file and maps one page of it privately,
+// with the protection prot (see [ProtFlags]), without touching it, and unmaps
+// it. It reports like the helper does, with the result of the mmap.
+func doMmap(a []string) int {
+	if len(a) != 2 {
+		fmt.Fprintln(os.Stderr, "usage: mmap <path> <prot>")
+		return 2
+	}
+	prot, err := ProtFlags(a[1])
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 2
+	}
+	res := scenario.HelperResult{Op: "mmap"}
+	fd, err := unix.Open(a[0], unix.O_RDONLY|unix.O_CLOEXEC, 0)
+	if err != nil {
+		res.Ret, res.Errno = -1, errnoOf(err)
+	} else {
+		defer func() { _ = unix.Close(fd) }()
+		b, err := unix.Mmap(fd, 0, os.Getpagesize(), int(prot), unix.MAP_PRIVATE)
+		if err != nil {
+			res.Ret, res.Errno = -1, errnoOf(err)
+		} else {
+			_ = unix.Munmap(b)
+		}
+	}
+	if err := json.NewEncoder(os.Stdout).Encode(res); err != nil {
+		return 2
+	}
+	return 0
 }
 
 // child is a helper process that waits for its gate to open.
@@ -166,4 +202,13 @@ func (c *child) abort() {
 	_ = c.cmd.Process.Kill()
 	_ = c.cmd.Wait()
 	c.cancel()
+}
+
+// errnoOf is the errno of the error of a system call.
+func errnoOf(err error) int {
+	var en unix.Errno
+	if errors.As(err, &en) {
+		return int(en)
+	}
+	return int(unix.EIO)
 }

@@ -162,6 +162,24 @@ func TestMultiRecordedPosts(t *testing.T) {
 			want := multiPosts[name]
 			var made int
 			for _, st := range plan.Steps {
+				if st.Own {
+					// No record: the expectation is the policy's, and the step must
+					// reach the hook that posts.
+					posts, ok := ownPosts[name][st.Name]
+					if !ok {
+						t.Errorf("own step %s has no expectation", st.Name)
+					}
+					reach := plan.HooksFor(st)
+					if len(reach) != 1 {
+						t.Errorf("own step %s reaches hooks %v, want one", st.Name, reach)
+					}
+					for _, h := range posts {
+						if !slices.Contains(reach, h) {
+							t.Errorf("own step %s: hook %d should post but the step does not reach it", st.Name, h)
+						}
+					}
+					continue
+				}
 				if _, skipped := plan.Skipped[st.Name]; skipped {
 					continue
 				}
@@ -283,8 +301,12 @@ func TestMultiMachineMatchesRecord(t *testing.T) {
 						got = append(got, i)
 					}
 				}
-				if want := plan.RecordedHooks[st.Name]; !slices.Equal(got, want) {
-					t.Errorf("%s: the machine posted for hooks %v, the recorded agent run for %v", st.Name, got, want)
+				want, from := plan.RecordedHooks[st.Name], "the recorded agent run"
+				if st.Own {
+					want, from = ownPosts[name][st.Name], "the policy"
+				}
+				if !slices.Equal(got, want) {
+					t.Errorf("%s: the machine posted for hooks %v, %s for %v", st.Name, got, from, want)
 				}
 			}
 		})

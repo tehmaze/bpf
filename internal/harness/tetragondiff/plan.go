@@ -96,6 +96,10 @@ type Step struct {
 	// Raw are the arguments of the call, by index.
 	Raw []Arg
 
+	// Own marks a step that is not in the scenario of the corpus: the plan
+	// adds it, and there is no recorded run for it.
+	Own bool
+
 	// Also are the other functions the helper's call passes through, which
 	// a hook may be on: the open operation calls sys_open as well as the
 	// file_open of the kernel.
@@ -185,7 +189,34 @@ func LoadPlan(dir, name string) (*Plan, error) {
 	if err := p.readRecorded(); err != nil {
 		return nil, err
 	}
+	for _, args := range ownSteps[name] {
+		st := Step{Name: args[0], Bin: scenario.HelperPaths[0], Args: slices.Clone(args[1:]), Own: true}
+		fn, raw, err := stepCall(st.Args)
+		if err != nil {
+			return nil, fmt.Errorf("case %s: own step %s: %w", name, st.Name, err)
+		}
+		st.Function, st.Raw, st.Also = fn, raw, alsoCalls(st.Args)
+		p.Steps = append(p.Steps, st)
+	}
 	return p, nil
+}
+
+// ownSteps are the steps the plan adds to the cases of the corpus, each as its
+// name and then its command line. The recorded run has none of them, so the
+// expectations come from the policy.
+var ownSteps = map[string][][]string{
+	// The second hook of both filename policies is on security_mmap_file,
+	// which no step of the corpus reaches.
+	"filename_monitoring-adapted": {
+		{"mmap-etc-passwd-r", "mmap", "/etc/passwd", "read"},
+		{"mmap-etc-passwd-rw", "mmap", "/etc/passwd", "read|write"},
+		{"mmap-outside-etc-r", "mmap", "/tmp/not-etc", "read"},
+	},
+	"filename_monitoring_filtered-adapted": {
+		{"mmap-etc-passwd-r", "mmap", "/etc/passwd", "read"},
+		{"mmap-etc-passwd-rw", "mmap", "/etc/passwd", "read|write"},
+		{"mmap-outside-etc-rw", "mmap", "/etc/other", "read|write"},
+	},
 }
 
 // readRecorded notes which steps the agent posted an event for: the process of
@@ -319,6 +350,17 @@ func stepCall(args []string) (fn string, raw []Arg, err error) {
 			mask = 0x2
 		}
 		return "security_file_permission", []Arg{{Kind: argFile, Str: a[0]}, {Num: mask}}, nil
+	case "mmap":
+		// The helper maps the file privately: security_mmap_file(file, prot,
+		// flags) with MAP_PRIVATE (2).
+		if len(a) != 2 {
+			return "", nil, errors.New("mmap takes a path and the protection")
+		}
+		prot, err := ProtFlags(a[1])
+		if err != nil {
+			return "", nil, err
+		}
+		return "security_mmap_file", []Arg{{Kind: argFile, Str: a[0]}, {Num: prot}, {Num: 2}}, nil
 	case "uprobe":
 		return uprobeFunction, nil, nil
 	case "connect":
@@ -612,4 +654,26 @@ func objectSuffix(k bpf.KernelVersion) string {
 		return "_v53"
 	}
 	return ""
+}
+
+// ProtFlags are the protection of an mmap operation: names joined by "|"
+// (read, write, exec) or a number, with the values of the Linux uapi.
+func ProtFlags(s string) (int64, error) {
+	if n, err := strconv.ParseInt(s, 0, 64); err == nil {
+		return n, nil
+	}
+	var f int64
+	for _, name := range strings.Split(s, "|") {
+		switch strings.ToLower(strings.TrimSpace(name)) {
+		case "read":
+			f |= 1
+		case "write":
+			f |= 2
+		case "exec":
+			f |= 4
+		default:
+			return 0, fmt.Errorf("unknown protection %q", name)
+		}
+	}
+	return f, nil
 }

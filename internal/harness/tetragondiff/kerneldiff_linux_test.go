@@ -134,7 +134,11 @@ func runSteps(t *testing.T, plan *Plan, set *rigs) {
 				// The recorded run of the agent is a check of the machine
 				// alone: the kernel is compared with the machine above. With
 				// one program set for all hooks it says which hooks posted.
-				if exp, ok := policyPosts[plan.Name]; ok {
+				if st.Own {
+					if want := slices.Contains(ownPosts[plan.Name][st.Name], rep.Hook); want != rep.Machine.Posted {
+						t.Errorf("hook %d: the machine posted %v, the policy says %v", rep.Hook, rep.Machine.Posted, want)
+					}
+				} else if exp, ok := policyPosts[plan.Name]; ok {
 					if want := slices.Contains(exp[st.Name], rep.Hook); want != rep.Machine.Posted {
 						t.Errorf("hook %d: the machine posted %v, the policy says %v", rep.Hook, rep.Machine.Posted, want)
 					}

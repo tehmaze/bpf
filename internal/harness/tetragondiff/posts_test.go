@@ -27,6 +27,28 @@ var policyPosts = map[string]map[string][]int{
 	},
 }
 
+// ownPosts are the hooks that post for the steps the plan adds to a case
+// ([ownSteps]), from the policy. In both filename cases hook 0 is on
+// security_file_permission and hook 1 on security_mmap_file. A helper that
+// opens a file and maps a page of it calls security_mmap_file once with the
+// file (and with no file for the mappings of its own runtime, which no
+// selector matches); it calls security_file_permission only for the report it
+// writes to its output, a pipe that the filters on /etc/ reject, so hook 0
+// does not post. The unfiltered policy posts for any file under /etc/. The
+// filtered one wants /etc/passwd with PROT_WRITE in the protection.
+var ownPosts = map[string]map[string][]int{
+	"filename_monitoring-adapted": {
+		"mmap-etc-passwd-r":  {1},
+		"mmap-etc-passwd-rw": {1},
+		"mmap-outside-etc-r": nil,
+	},
+	"filename_monitoring_filtered-adapted": {
+		"mmap-etc-passwd-r":   nil,
+		"mmap-etc-passwd-rw":  {1},
+		"mmap-outside-etc-rw": nil,
+	},
+}
+
 // TestReturnHooksMatchPolicy loads each hook of return-matchreturnargs in a
 // machine of its own, as the agent does with kprobe multi disabled, and checks
 // the hooks that post for each step against the policy.

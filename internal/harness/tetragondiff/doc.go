@@ -102,11 +102,14 @@
 // The policy followchildren is not a multi case: the encoder of the machine does
 // not support followChildren. The two filename_monitoring cases have two
 // hooks that both return, with the ranks 0 and 1 as cookies of the return
-// link, but their steps (a write or a read of a file) reach only the first
-// hook, security_file_permission: nothing calls security_mmap_file, so the
-// second rank is loaded and linked and never run, and two ranks that were
-// swapped would not show. The hooks' return configurations also differ only in
-// the type of the second argument (an int and a uint32, both four bytes).
+// link. The steps of their scenarios (a write or a read of a file) reach only
+// the first hook, security_file_permission, so the plan adds steps of its own
+// ([ownSteps]) that map a file, which call security_mmap_file, the second
+// hook. The helper operation for them, mmap, is in [RunChild]. The recorded run
+// has no such step, so the posts come from the policy. The return events of a
+// set carry the func_id of their hook, which is how two swapped ranks show up:
+// the return event of the mmap hook arrives with the id of the other hook, and
+// the step fails.
 // return-matchreturnargs is compared with one program set per hook, as the
 // agent ran it; its recorded events include those of the helper's startup, so
 // the posts of each step come from the policy. The sock cases of the corpus

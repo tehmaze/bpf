@@ -156,6 +156,8 @@ func run(r *recorder, op string, a []string) error {
 		return doUnshare(r, a)
 	case "seq":
 		return doSeq(r, a)
+	case "uprobe":
+		return doUprobe(r, a)
 	case "capset-drop", "capset-drop-effective":
 		return doCapsetDrop(r, op, a)
 	default:
@@ -597,6 +599,60 @@ func splitSeq(a []string) [][]string {
 	}
 
 	return cmds
+}
+
+// uprobeSink keeps uprobeTarget's result live so the compiler cannot elide
+// the call.
+var uprobeSink uint64
+
+// uprobeTarget is a stable, non-inlined function of the helper binary that the
+// "uprobe" subcommand calls, so an oracle uprobe can attach to a known symbol
+// (github.com/tehmaze/bpf/internal/harness/tetragonvm/workload.uprobeTarget).
+// It makes no system call: the probe fires on the function itself.
+//
+//go:noinline
+func uprobeTarget(n uint64) uint64 {
+	return n*2 + 1
+}
+
+// doUprobe calls uprobeTarget count times (default 1), then optionally holds
+// the process open for the given duration so a Sigkill or Override from the
+// uprobe lands before the process exits on its own.
+func doUprobe(r *recorder, a []string) error {
+	count := uint64(1)
+
+	if len(a) >= 1 && a[0] != "" {
+		v, err := strconv.ParseUint(a[0], 10, 64)
+		if err != nil {
+			return usage("uprobe [count] [hold]: count: %v", err)
+		}
+
+		count = v
+	}
+
+	var hold time.Duration
+
+	if len(a) >= 2 && a[1] != "" {
+		d, err := time.ParseDuration(a[1])
+		if err != nil {
+			return usage("uprobe [count] [hold]: hold: %v", err)
+		}
+
+		hold = d
+	}
+
+	for i := uint64(0); i < count; i++ {
+		uprobeSink += uprobeTarget(i)
+	}
+
+	if hold > 0 {
+		time.Sleep(hold)
+	}
+
+	r.note = fmt.Sprintf("uprobeTarget called %d time(s)", count)
+	r.record("uprobe", 0, 0)
+
+	return nil
 }
 
 func doDup(r *recorder, op string, a []string) error {

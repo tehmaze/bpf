@@ -11,8 +11,8 @@ without a VM. Each case directory `<release>/<case>/` holds:
   `/usr/local/sbin/tvw-third` "third").
 - `export.json`: the agent's JSON export, reduced to the step processes (and
   processes they started): their `process_exec`, `process_exit`,
-  `process_kprobe`, `process_tracepoint` and `process_lsm` events, in agent
-  order.
+  `process_kprobe`, `process_tracepoint`, `process_lsm` and `process_uprobe`
+  events, in agent order.
 - `outcomes.json`: per step the argv, pid, exit status or killing signal, and
   the helper's own report (return value and errno of its syscalls).
 - `refusal.txt`: only where the agent refused the policy; the agent's error
@@ -23,7 +23,10 @@ Go helper reads `/proc/<pid>/cgroup`, `/proc/<pid>/mountinfo` and
 `/sys/fs/cgroup/cpu.max` at startup (cgroup-aware GOMAXPROCS), so policies on
 `security_file_open` and `sys_openat` also see those opens. In `matchargs-int`
 and `return-matchreturnargs` the Go runtime also makes an `openat` whose path
-the agent cannot read (`error_arg` "Bad address for basic type").
+the agent cannot read (`error_arg` "Bad address for basic type"). The `uprobe`
+subcommand calls the helper's own `uprobeTarget` function and makes no system
+call: it is the target of the uprobe cases, reached by a probe on `/usr/bin/tvw`
+at the symbol `...workload.uprobeTarget`.
 
 ## Recording
 
@@ -136,11 +139,15 @@ several hooks apart.
 | `lsm-observe` | own; `lsmhooks` `file_open`, matchBinaries In `/usr/bin/tvw`, matchArgs file Prefix; an open under the watched prefix is posted, another is left alone | `process_lsm` event, `function_name` `file_open`, action POST; also v1.7.1 |
 | `lsm-sigkill` | own; the same hook with a Sigkill action | the watched open is killed (SIGKILL), the other survives; action SIGKILL; also v1.7.1 |
 | `lsm-override` | own; the same hook with an Override `argError: -1` | the watched open returns EPERM (the LSM hook returns the error), the other succeeds; action OVERRIDE; enforced on both releases; also v1.7.1 |
+| `uprobe-observe` | own; `uprobes` on `/usr/bin/tvw` at the helper's `uprobeTarget` symbol, no selectors; the call-target step is observed, an unrelated open is not | `process_uprobe` event, top-level `path` and `symbol`, action POST; also v1.7.1 |
+| `uprobe-sigkill` | own; the same uprobe with a Sigkill action; the step holds open so the signal lands | the call-target step is killed (SIGKILL); action SIGKILL; also v1.7.1 |
 
 Not recorded: the Override examples on `sys_*` (`hardlink-override.yaml`,
 `symlink-override.yaml`), which the agent refuses on this kernel (no
 `bpf_override_return`), and every example that needs `security_path_*`
-functions.
+functions. A uprobe Override is not recorded either: both releases map it to a
+register-change action that needs the kernel's `uprobe_regs_change` support,
+which the 6.12 guest lacks, so the agent refuses the policy.
 
 ## The baseline of the changes filters
 

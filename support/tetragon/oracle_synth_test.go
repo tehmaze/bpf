@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -87,6 +88,10 @@ type synthFn struct {
 
 	// syscall marks a system call entry point; tp a tracepoint.
 	syscall, tp bool
+
+	// uprobe marks a uprobe; path is then the binary and fn the symbol.
+	uprobe bool
+	path   string
 
 	// args are the arguments by index.
 	args map[int]rawArg
@@ -257,6 +262,17 @@ func internalEvent(fn string, args map[int]rawArg) *synthFn {
 	return &synthFn{fn: fn, args: args, ret: &zero}
 }
 
+// uprobeTargetSym is the symbol of the helper's uprobe subcommand target
+// (internal/harness/tetragonvm/workload.uprobeTarget).
+const uprobeTargetSym = "github.com/tehmaze/bpf/internal/harness/tetragonvm/workload.uprobeTarget"
+
+// uprobeEvent is one firing of a uprobe on binary at symbol.
+func uprobeEvent(binary, symbol string) *synthFn {
+	zero := int64(0)
+
+	return &synthFn{uprobe: true, path: binary, fn: symbol, ret: &zero}
+}
+
 // openReached says whether an open reached security_file_open: lookups that
 // fail (ENOENT, EBADF) never get there; a refusal by the hook itself, which is
 // how the override cases fail, does. Of the errnos a plain permission check
@@ -389,6 +405,25 @@ func (b *phaseBuilder) run(op string, a []string) {
 		b.doConnect(a)
 	case "unshare":
 		b.doUnshare(a)
+	case "uprobe":
+		count := uint64(1)
+		if len(a) >= 1 && a[0] != "" {
+			count, _ = strconv.ParseUint(a[0], 10, 64)
+		}
+
+		// The uprobe fires once per uprobeTarget call, before the helper
+		// reports; a killed step reports nothing but still fired.
+		cl, ok, known := b.rep.next("uprobe", 0)
+		if !ok {
+			return
+		}
+
+		evs := make([]*synthFn, 0, count)
+		for i := uint64(0); i < count; i++ {
+			evs = append(evs, uprobeEvent("/usr/bin/tvw", uprobeTargetSym))
+		}
+
+		b.add(&synthCall{name: "uprobe", errno: cl.Errno, known: known, evs: evs})
 	default:
 		b.st.notes = append(b.st.notes, fmt.Sprintf("subcommand %q is not in the table", op))
 	}
@@ -904,6 +939,16 @@ func hookMatches(h *Hook, e *synthFn) bool {
 		return false
 	}
 
+	if h.Kind == HookUprobe {
+		// A uprobe fires on its binary and symbol; an offset-only probe
+		// (no symbols) matches on path alone.
+		return e.uprobe && h.Path == e.path && (len(h.Symbols) == 0 || slices.Contains(h.Symbols, e.fn))
+	}
+
+	if e.uprobe {
+		return false
+	}
+
 	if h.Kind == HookLSM {
 		// A BPF LSM hook attaches at the security_<hook> LSM hook point, the
 		// same kernel function a kprobe on security_<hook> reaches.
@@ -1021,6 +1066,9 @@ func synthEvent(h *Hook, e *synthFn, ph *synthPhase, c *synthCall) (*Event, stri
 	case e.tp:
 		ev.Kind = EventTracepoint
 		ev.Subsystem, ev.Event, _ = strings.Cut(e.fn, "/")
+	case h.Kind == HookUprobe:
+		ev.Kind = EventUprobe
+		ev.Path, ev.Symbol = e.path, e.fn
 	case h.Kind == HookLSM:
 		ev.Kind = EventLSM
 		ev.Function = h.Call

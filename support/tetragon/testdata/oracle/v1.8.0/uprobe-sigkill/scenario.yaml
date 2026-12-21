@@ -1,0 +1,5 @@
+name: uprobe-sigkill
+description: A process that calls uprobeTarget is killed by the uprobe; it holds open so the signal lands.
+steps:
+  - name: call-target
+    args: [uprobe, "1", "800ms"]

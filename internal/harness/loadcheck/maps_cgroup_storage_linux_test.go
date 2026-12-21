@@ -364,10 +364,23 @@ func lsCompareSteps(t *testing.T, k, o lsOps, n int, attach func()) {
 		{"delete a storage", del(key)},
 		{"lookup after delete", look(key)},
 		{"first key", next(nil)},
-		// The walk of a storage that exists is covered by
-		// TestOracleCgroupStorageSyscalls.
 		{"next key of an absent key", next(other)},
 	})
+	// The next key after the last storage is ENOENT. Kernels without
+	// upstream commit 5828b9e5b272 ("bpf: fix end-of-list detection in
+	// cgroup_storage_get_next_key()", Linux 7.1, backported to 7.0.y and
+	// 6.18.y) read a key from the list head instead and answer 0; the
+	// interpreter follows the fixed kernels. Of the pinned kernels 4.19.322,
+	// 5.4.296 and 6.19.12 lack the fix (4.19, 5.4 and 6.19 are end of
+	// life); 5.10, 5.15, 6.1, 6.6 and 6.12 answer ENOENT.
+	kv, ke := k.next(key)
+	ov, oe := o.next(key)
+	switch {
+	case ke == 0 && oe == int(syscall.ENOENT):
+		t.Logf("next key of the only key: this kernel lacks 5828b9e5b272 (answers 0 with key %x); the interpreter gives ENOENT", kv)
+	case ke != oe || string(kv) != string(ov):
+		t.Errorf("next key of the only key: kernel errno %d value %v, ours %d value %v", ke, kv, oe, ov)
+	}
 }
 
 // lsCgroup is a cgroup v2 directory created for a test.

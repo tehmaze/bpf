@@ -500,6 +500,13 @@ func classifyBTF(r probeRecord) verdict {
 		return present("loads")
 	case !ctl.Loaded:
 		return unknown("the control blob was refused too: %v", ctl)
+	case r.Params["layout"] == "bare":
+		// A bare type of a kind the probe has no layout for: only the
+		// kernel's refusal of the kind itself proves it absent.
+		if probe.Errno == syscall.EINVAL && strings.Contains(probe.Log, "Invalid kind") {
+			return absent("BPF_BTF_LOAD: " + lastLine(probe.Log))
+		}
+		return unknown("no layout for the kind, and the kernel did not refuse it as invalid: %v", probe)
 	case probe.Errno == syscall.EINVAL:
 		return absent("BPF_BTF_LOAD: EINVAL")
 	}

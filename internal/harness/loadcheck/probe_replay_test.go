@@ -154,6 +154,11 @@ func TestClassify(t *testing.T) {
 
 		{"btf kind", rec(kindBTF, nil, no("probe", loaded), no("control", loaded)), kernel.Present},
 		{"btf no kind", rec(kindBTF, nil, no("probe", rejected(syscall.EINVAL)), no("control", loaded)), kernel.Absent},
+		{"btf bare kind refused", rec(kindBTF, map[string]string{"layout": "bare"},
+			no("probe", verified(syscall.EINVAL, "magic: 0xeb9f\n[2] Invalid kind:21")), no("control", loaded)), kernel.Absent},
+		{"btf bare kind shape refused", rec(kindBTF, map[string]string{"layout": "bare"},
+			no("probe", verified(syscall.EINVAL, "[2] LOCSEC size == 0")), no("control", loaded)), kernel.Unknown},
+		{"btf bare kind loads", rec(kindBTF, map[string]string{"layout": "bare"}, no("probe", loaded), no("control", loaded)), kernel.Present},
 		{"btf nothing loads", rec(kindBTF, nil, no("probe", rejected(syscall.EINVAL)), no("control", rejected(syscall.EINVAL))), kernel.Unknown},
 
 		{"isa loads", rec(kindISA, nil, no("probe", loaded), no("control", probeObs{})), kernel.Present},
@@ -234,6 +239,14 @@ func TestBTFBlobs(t *testing.T) {
 	}
 	if _, ok := btfKindBlob(kernel.BTFUnknown); ok {
 		t.Error("a blob for the unknown kind")
+	}
+
+	// A kind newer than the layouts gets a bare type: the integer and one
+	// type header with the kind's number. The integer is 16 bytes, its
+	// header and its encoding; the kind is the top byte of the next info.
+	bare := btfBareKindBlob(kernel.BTFKind(21))
+	if typeLen := int(le32(bare[12:])); typeLen != 16+12 || bare[24+16+7] != 21 {
+		t.Errorf("bare blob: types %d, kind byte %d", typeLen, bare[24+16+7])
 	}
 }
 

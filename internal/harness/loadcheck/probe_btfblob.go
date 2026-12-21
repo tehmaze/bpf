@@ -119,3 +119,15 @@ func btfKindBlob(k kernel.BTFKind) ([]byte, bool) {
 	}
 	return b.bytes(), true
 }
+
+// btfBareKindBlob returns a blob with the integer and one bare type of the
+// kind: no name, no members, size 0. It is for kinds the probe has no layout
+// for, which a newer refresh of the tables can add. A kernel without the kind
+// refuses any type of it in its first check of the type's header, with
+// "Invalid kind" in the log, before it looks at the layout; a kernel with the
+// kind may refuse the bare type for its shape, which proves nothing.
+func btfBareKindBlob(k kernel.BTFKind) []byte {
+	b := btfBase()
+	b.add("", k, false, 0, 0)
+	return b.bytes()
+}

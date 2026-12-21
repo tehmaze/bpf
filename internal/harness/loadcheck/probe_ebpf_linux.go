@@ -623,16 +623,20 @@ func (p *prober) probeBTFKinds() error {
 		return err
 	}
 	for _, e := range since.BTFKinds {
+		if e.ID == int64(kernel.BTFUnknown) {
+			continue
+		}
+		var params map[string]string
 		blob, ok := btfKindBlob(kernel.BTFKind(e.ID))
 		if !ok {
-			continue
+			blob, params = btfBareKindBlob(kernel.BTFKind(e.ID)), map[string]string{"layout": "bare"}
 		}
 		probe, err := load(blob)
 		if err != nil {
 			return err
 		}
 		v := p.finish(probeRecord{
-			Key: tableKey("btf", since.BTFKinds, e.ID), Kind: kindBTF,
+			Key: tableKey("btf", since.BTFKinds, e.ID), Kind: kindBTF, Params: params,
 			Obs: []namedObs{{"probe", probe}, {"control", ctl}},
 		})
 		p.b.SetBTFKind(kernel.BTFKind(e.ID), v.State)

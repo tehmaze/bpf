@@ -190,8 +190,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `ebpf`: `WithVerifier` makes `New` run a tracking verifier such as
   `verifier.New()`; programs it cannot judge still load, and
   `VM.Unverified` says why. Those include programs that use a map with a
-  timer or kptr. A verified syscall program refuses to run with a context
-  shorter than it needs.
+  timer or kptr, and cgroup socket address programs without an attach type.
+  A verified syscall program refuses to run with a context shorter than it
+  needs.
 - The Tetragon TracingPolicy layer, `bpf-tracing` and their schemas are a
   separate module, `github.com/tehmaze/bpf/tetragon`, with its own changelog
   in `tetragon/CHANGELOG.md`.

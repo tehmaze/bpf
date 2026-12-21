@@ -59,6 +59,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   checked against each map's definition.
 - `ebpf/object`: accepts section names with a leading `?` and marks those
   programs as not loaded automatically.
+- `ebpf/object`: relocates `__arena` global variables into the object's arena
+  map.
 - `ebpf/btf`: reads BTF types, function info and line info.
 - `ebpf/ciliumebpf` (separate module): converts cilium/ebpf instructions and
   collection specs to and from this module's types.

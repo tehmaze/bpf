@@ -240,6 +240,11 @@ func (r *rig) loadKernel(path, entry string, target *btf.Spec, m *bpfpolicy.Mach
 				r.notes = append(r.notes, note)
 				continue
 			}
+			if st, ok := k.stats[n]; ok && knownRegression(runningKernel(), why, st) {
+				k.Close()
+				return nil, skipf("Linux 6.19 refuses %s at the verifier's complexity limit after %d instructions "+
+					"(24780 on 6.18 and 20122 on 7.0 with the same object): see the known gaps of the package", n, st.Insns)
+			}
 			refused = append(refused, n+": "+why)
 		}
 	}
@@ -495,4 +500,10 @@ func refusalSummary(why string) string {
 		}
 	}
 	return strings.TrimSpace(lines[0])
+}
+
+// runningKernel is the release of the running kernel.
+func runningKernel() bpf.KernelVersion {
+	kv, _ := loadcheck.RunningKernel()
+	return kv
 }

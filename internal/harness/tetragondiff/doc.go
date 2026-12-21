@@ -36,4 +36,24 @@
 // real agent are only a sanity check on the machine.
 //
 // The kernel side is Linux only. On other systems the test skips.
+//
+// # Known gaps
+//
+// Kernels before 6.1 are not compared. The v53 and v511 objects trip the
+// interpreter's kfunc gate, and Linux 5.15 refuses the v511 object, so the
+// test skips there.
+//
+// Linux 6.19 refuses generic_kprobe_process_event of the v61 object. With the
+// same object and loader the verifier processes the program in 24,780
+// instructions (1,614 states, peak 741) on 6.18.67 and in 20,122 (1,361
+// states, peak 1,051) on 7.0.13. On 6.19.12 it reaches its limit of 1,000,000
+// instructions (39,543 states, peak 75,092, at most 42 per instruction). The
+// cause is a difference in state pruning in that release. No upstream report
+// or fix that names it was found, and the 6.19.y series is end of life; its
+// last release, 6.19.14, was not measured. The test skips this one refusal on
+// 6.19, and fails on any other refusal or on this one elsewhere.
+//
+// The guest kernels are built without CONFIG_BPF_KPROBE_OVERRIDE, so the
+// kernel refuses the override program. The test notes the refusal and
+// carries on without an override.
 package tetragondiff

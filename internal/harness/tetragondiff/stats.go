@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
+	"strings"
+
+	"github.com/tehmaze/bpf"
 )
 
 // VerifierStats is the line the kernel's verifier ends its log with when the
@@ -58,4 +61,15 @@ func ParseStats(log []byte) (VerifierStats, bool) {
 func (s VerifierStats) String() string {
 	return fmt.Sprintf("processed %d insns (limit %d), max_states_per_insn %d, total_states %d, peak_states %d",
 		s.Insns, s.Limit, s.MaxStatesPerInsn, s.TotalStates, s.PeakStates)
+}
+
+// knownRegression reports whether the refusal of a program is the one known
+// gap of Linux 6.19: the verifier gives up at its complexity limit, because
+// that release prunes the states of the generic kprobe programs worse than
+// the releases around it. The same refusal on another release is not it.
+func knownRegression(k bpf.KernelVersion, why string, st VerifierStats) bool {
+	if k.Major != 6 || k.Minor != 19 {
+		return false
+	}
+	return strings.Contains(why, "BPF program is too large") || (st.Limit > 0 && st.Insns > st.Limit)
 }

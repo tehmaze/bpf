@@ -1,6 +1,10 @@
 package tetragondiff
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/tehmaze/bpf"
+)
 
 func TestParseStats(t *testing.T) {
 	for _, tc := range []struct {
@@ -21,6 +25,29 @@ func TestParseStats(t *testing.T) {
 			got.Line = ""
 			if ok != tc.ok || got != tc.want {
 				t.Errorf("got %+v, %v; want %+v, %v", got, ok, tc.want, tc.ok)
+			}
+		})
+	}
+}
+
+func TestKnownRegression(t *testing.T) {
+	limit := VerifierStats{Insns: 1000001, Limit: 1000000}
+	for _, tc := range []struct {
+		name string
+		k    bpf.KernelVersion
+		why  string
+		st   VerifierStats
+		want bool
+	}{
+		{"6.19 at the limit", bpf.KernelVersion{Major: 6, Minor: 19}, "E2BIG:\nBPF program is too large. Processed 1000001 insn", limit, true},
+		{"6.19 by the counter", bpf.KernelVersion{Major: 6, Minor: 19}, "E2BIG", limit, true},
+		{"6.19 another refusal", bpf.KernelVersion{Major: 6, Minor: 19}, "EACCES:\ninvalid mem access", VerifierStats{Insns: 300, Limit: 1000000}, false},
+		{"7.0 at the limit", bpf.KernelVersion{Major: 7, Minor: 0}, "E2BIG:\nBPF program is too large", limit, false},
+		{"6.18 at the limit", bpf.KernelVersion{Major: 6, Minor: 18}, "BPF program is too large", limit, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := knownRegression(tc.k, tc.why, tc.st); got != tc.want {
+				t.Errorf("got %v, want %v", got, tc.want)
 			}
 		})
 	}

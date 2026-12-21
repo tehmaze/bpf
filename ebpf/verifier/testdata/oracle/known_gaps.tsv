@@ -510,7 +510,6 @@ selftests	verifier_subprog_precision.bpf.o:parent_stack_slot_precise_with_callba
 selftests	verifier_subprog_precision.bpf.o:stack_slot_aliases_precision	-	.	x	x	.	.	.	.	.	.	.	.	.
 selftests	verifier_subprog_topo.bpf.o:topo_loop_cb	-	.	-	.	n	.	.	.	.	.	.	.	.
 selftests	verifier_subprog_topo.bpf.o:topo_loop_cb_chain	-	.	-	.	n	.	.	.	.	.	.	.	.
-selftests	verifier_typedef.bpf.o:resolve_typedef	-	-	-	-	-	n	n	n	n	n	n	n	n
 selftests	verifier_unpriv.bpf.o:unpriv_pseudo_func_policy	-	.	-	.	n	.	.	.	.	.	.	.	.
 selftests	verifier_value_illegal_alu.bpf.o:flow_keys_illegal_variable_offset_alu	-	n	n	.	.	.	.	.	.	.	.	.	.
 selftests	verifier_value_or_null.bpf.o:lookup_and_null_branch_prediction	-	n	n	n	n	n	n	n	n	n	n	n	n
@@ -522,7 +521,7 @@ selftests	verifier_var_off.bpf.o:stack_write_followed_by_read	-	.	x	x	.	.	.	.	.	
 selftests	verifier_vfs_accept.bpf.o:get_task_exe_file_and_put_kfunc_from_argument	-	-	-	-	-	-	n	n	n	n	n	n	n
 selftests	verifier_vfs_accept.bpf.o:get_task_exe_file_and_put_kfunc_from_current_non_sleepable	-	-	-	-	-	-	n	n	n	n	n	n	n
 selftests	verifier_vfs_accept.bpf.o:get_task_exe_file_and_put_kfunc_from_current_sleepable	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_vfs_accept.bpf.o:inode_rename	-	-	.	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_vfs_accept.bpf.o:inode_rename	-	-	.	.	.	.	n	.	.	.	.	.	.
 selftests	verifier_vfs_accept.bpf.o:path_d_path_from_file_argument	-	-	-	-	-	-	n	n	n	n	n	n	n
 selftests	verifier_vfs_accept.bpf.o:path_d_path_from_path_argument	-	-	-	-	-	-	n	n	n	n	n	n	n
 selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_fp	-	-	-	-	-	-	n	n	n	n	n	n	n

@@ -202,6 +202,7 @@ type runOpts struct {
 	data       listFlag
 	env        listFlag
 	workdir    string
+	cmdline    []string
 	dumpLogs   string
 	args       []string
 }
@@ -226,6 +227,10 @@ func parseRun(args []string, stderr io.Writer) (*runOpts, int) {
 	fs.Var(&o.data, "data", "directory to copy into the guest, as path (relative to the current directory; placed at /src/path) or host:guest (repeatable)")
 	fs.Var(&o.env, "env", "KEY=VALUE for the test binary (repeatable)")
 	fs.StringVar(&o.workdir, "workdir", "", "working directory of the test binary in the guest (default /)")
+	fs.Func("cmdline", "extra kernel command-line argument, appended after the fixed ones, e.g. lsm=lockdown,bpf (repeatable; commas are kept)", func(v string) error {
+		o.cmdline = append(o.cmdline, v)
+		return nil
+	})
 	fs.StringVar(&o.dumpLogs, "dump-logs", "", "directory to receive the verifier logs the tests record (needs a loadcheck that honours "+dumpEnv+"); each kernel gets a subdirectory")
 	fs.BoolVar(&o.verbose, "v", false, "stream the guest console")
 	fs.BoolVar(&o.quiet, "q", false, "print only the summary line of each kernel, no progress")
@@ -386,6 +391,7 @@ func runOne(ctx context.Context, o *runOpts, k vmrun.Kernel, vmlinuz string, std
 		Args:       o.args,
 		Env:        guestEnv(o.env),
 		Dir:        o.workdir,
+		Cmdline:    o.cmdline,
 		Data:       mounts,
 		Files:      []string{guestResults},
 		Memory:     o.mem,

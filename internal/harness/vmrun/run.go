@@ -58,6 +58,11 @@ type Config struct {
 	// Dirs are guest directories to copy back, files only, recursively.
 	Dirs []string
 
+	// Cmdline are extra kernel command-line arguments, appended after the
+	// fixed ones on every architecture (for example "lsm=lockdown,bpf"). The
+	// default is none.
+	Cmdline []string
+
 	// Memory is the guest RAM, e.g. "1G". Empty means 1G.
 	Memory string
 
@@ -290,7 +295,7 @@ func QEMUArgs(c Config, accel, initrd, data string) []string {
 			"-no-reboot",
 			"-kernel", c.Kernel,
 			"-initrd", initrd,
-			"-append", "console=ttyAMA0 loglevel=4 panic=-1 rdinit=/init",
+			"-append", appendLine("console=ttyAMA0 loglevel=4 panic=-1 rdinit=/init", c.Cmdline),
 		}
 	}
 	args := []string{
@@ -304,13 +309,18 @@ func QEMUArgs(c Config, accel, initrd, data string) []string {
 		"-initrd", initrd,
 		// panic=-1 restarts at once, which -no-reboot turns into an exit, so a
 		// kernel panic ends the run instead of hanging it.
-		"-append", "console=ttyS0 loglevel=4 panic=-1 rdinit=/init",
+		"-append", appendLine("console=ttyS0 loglevel=4 panic=-1 rdinit=/init", c.Cmdline),
 	}
 	if data != "" {
 		// qemu reads a comma in an option value as ",,".
 		args = append(args, "-serial", "file:"+strings.ReplaceAll(data, ",", ",,"))
 	}
 	return args
+}
+
+// appendLine joins the fixed kernel command line and the extra arguments.
+func appendLine(fixed string, extra []string) string {
+	return strings.Join(append([]string{fixed}, extra...), " ")
 }
 
 // Run boots the kernel and runs the test binary in it.

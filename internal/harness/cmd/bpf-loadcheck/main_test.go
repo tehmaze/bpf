@@ -189,6 +189,21 @@ func TestRunEndToEnd(t *testing.T) {
 	}
 }
 
+func TestRunCmdlineFlag(t *testing.T) {
+	var stderr bytes.Buffer
+	o, code := parseRun([]string{"-all", "-test-binary", "t", "-cmdline", "lsm=lockdown,bpf", "-cmdline", "foo=1"}, &stderr)
+	if code != -1 {
+		t.Fatalf("parseRun exit %d: %s", code, stderr.String())
+	}
+	if got, want := strings.Join(o.cmdline, "|"), "lsm=lockdown,bpf|foo=1"; got != want {
+		t.Errorf("cmdline = %q, want %q", got, want)
+	}
+	o, code = parseRun([]string{"-all", "-test-binary", "t"}, &stderr)
+	if code != -1 || len(o.cmdline) != 0 {
+		t.Errorf("default cmdline = %v (exit %d), want none", o.cmdline, code)
+	}
+}
+
 func TestListFlag(t *testing.T) {
 	var l listFlag
 	_ = l.Set("6.1,5.4")

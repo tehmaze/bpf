@@ -76,6 +76,31 @@ func TestQEMUArgsARM64(t *testing.T) {
 	}
 }
 
+func TestQEMUArgsCmdline(t *testing.T) {
+	extra := []string{"lsm=lockdown,bpf", "foo=1"}
+	tests := []struct {
+		name string
+		cfg  Config
+		want string
+	}{
+		{"amd64", Config{Kernel: "k", Cmdline: extra}, "-append console=ttyS0 loglevel=4 panic=-1 rdinit=/init lsm=lockdown,bpf foo=1"},
+		{"arm64", Config{Kernel: "k", Arch: "arm64", Cmdline: extra}, "-append console=ttyAMA0 loglevel=4 panic=-1 rdinit=/init lsm=lockdown,bpf foo=1"},
+		{"amd64 none", Config{Kernel: "k", Cmdline: []string{}}, "-append console=ttyS0 loglevel=4 panic=-1 rdinit=/init"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			args := QEMUArgs(tt.cfg, "tcg", "/tmp/i.cpio", "")
+			i := slices.Index(args, "-append")
+			if i < 0 || i+1 >= len(args) {
+				t.Fatalf("no -append in %v", args)
+			}
+			if got := args[i] + " " + args[i+1]; got != tt.want {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestResolveAccel(t *testing.T) {
 	for _, tt := range []struct {
 		arch, accel, want string

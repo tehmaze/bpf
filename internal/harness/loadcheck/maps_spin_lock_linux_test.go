@@ -8,6 +8,8 @@ import (
 	"syscall"
 	"testing"
 
+	"github.com/tehmaze/bpf"
+
 	"golang.org/x/sys/unix"
 
 	"github.com/tehmaze/bpf/ebpf/maps"
@@ -225,6 +227,10 @@ func TestOracleMapSpinLock(t *testing.T) {
 // be the size of the value, so that case is only in the unit tests.
 func TestOracleMapSpinLockCreate(t *testing.T) {
 	needDisposableMaps(t)
+	kv, _ := RunningKernel()
+	if !kv.AtLeast(bpf.KernelVersion{Major: 5, Minor: 1}) {
+		t.Skipf("spin locks in map values are in Linux 5.1, this is %v", kv)
+	}
 	cases := []struct {
 		name           string
 		typ            maps.Type
@@ -255,8 +261,17 @@ func TestOracleMapSpinLockCreate(t *testing.T) {
 			}
 			_, err := maps.New(maps.Spec{Type: c.typ, KeySize: c.key, ValueSize: 8, MaxEntries: c.entries, Flags: c.flags, SpinLock: true, SpinLockOffset: c.lockOff})
 			t.Logf("kernel errno %d (%v), ours %v", int(errno), errno, err)
+			if c.lockOff%4 != 0 && errno == 0 && err != nil {
+				// Observed: Linux 5.4 to 6.1 accept a lock at an unaligned
+				// offset; 6.6 and later refuse such BTF. The interpreter
+				// refuses it.
+				t.Logf("documented divergence on %v: the kernel accepts an unaligned lock", kv)
+				return
+			}
 			if (errno == 0) != (err == nil) {
 				t.Errorf("kernel refuses: %v (errno %d), ours refuses: %v", errno != 0, int(errno), err != nil)
+			} else if errno != 0 && int(errno) != maps.Errno(err) {
+				t.Errorf("kernel errno %d, ours %d (%v)", int(errno), maps.Errno(err), err)
 			}
 		})
 	}

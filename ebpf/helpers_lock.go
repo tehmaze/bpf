@@ -53,13 +53,12 @@ func init() {
 // The lock word is plain memory of the map value, 4 bytes at the offset
 // of the struct bpf_spin_lock that the map's BTF names; the helpers fault
 // with [bpf.ErrOutOfBounds] when the pointer is not 4 writable bytes of guest
-// memory. Concurrent runs that lock the same word exclude each other. The
-// word is visible to the host: the kernel clears it in every value that
-// user space reads and ignores it in every value that user space writes, but
-// maps.Map.Lookup and maps.Map.Update treat it as data, and a host that
-// copies a value while a run holds the lock sees 1. The kernel's BPF_F_LOCK
-// flag of a map update is not implemented by package maps. The kernel
-// also forbids helper calls, tail calls and a second lock between lock and
+// memory. Concurrent runs that lock the same word exclude each other. As in
+// the kernel, a map created with a spin lock leaves the word alone on
+// update and accepts BPF_F_LOCK, and [maps.LookupElem] gives user space a
+// copy with the word cleared; maps.Map.Lookup is the program's live view,
+// so a host that reads through it while a run holds the lock sees 1. The
+// kernel also forbids helper calls, tail calls and a second lock between lock and
 // unlock; the verifier checks that, the helpers do not.
 func registerLockHelpers(h *HelperSet, _ *helperConfig) {
 	h.Register(HelperSpinLock, helperSpinLock)

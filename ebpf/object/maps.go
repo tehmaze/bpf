@@ -164,7 +164,7 @@ func newMap(spec *MapSpec, cpus int, b *btf.Spec) (maps.Map, error) {
 	}
 	m, err := maps.New(ms)
 	if err != nil {
-		if errors.Is(err, maps.ErrUnsupportedType) || errors.Is(err, maps.ErrInvalidSpec) {
+		if errors.Is(err, maps.ErrUnsupportedType) || errors.Is(err, maps.ErrInvalidSpec) || errors.Is(err, maps.ErrNotSupported) {
 			return nil, fmt.Errorf("%w: %w", ErrUnsupportedMap, err)
 		}
 		return nil, err

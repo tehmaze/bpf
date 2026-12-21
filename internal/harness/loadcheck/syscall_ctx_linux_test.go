@@ -1,12 +1,14 @@
 package loadcheck
 
 import (
+	"encoding/binary"
 	"errors"
 	"syscall"
 	"testing"
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/ebpf/verifier"
 )
@@ -196,5 +198,65 @@ func TestOracleSyscallCtxSizeRange(t *testing.T) {
 				t.Errorf("the kernel's shortest buffer is %d, CtxSize is %d", shortest, v.CtxSize)
 			}
 		})
+	}
+}
+
+// TestOracleSyscallCtxSizeTailCall checks the context size of a syscall
+// program that needs 4 bytes and tail-calls one that needs 64. Kernels before
+// 7.0 refuse a program array in a sleepable program. Later ones check the
+// buffer against the first program only. The lengths between the two sizes
+// are left out: Linux 7.0 to 7.3 run them and the second program reads past
+// the buffer, a known kernel bug.
+func TestOracleSyscallCtxSizeTailCall(t *testing.T) {
+	needDisposableMaps(t)
+	kern, _ := RunningKernel()
+	if !kern.AtLeast(bpf.KernelVersion{Major: 5, Minor: 14}) {
+		t.Skipf("Linux %d.%d has no syscall programs", kern.Major, kern.Minor)
+	}
+	target := []ebpf.Instruction{ebpf.LdxW(ebpf.R0, ebpf.R1, 60), ebpf.Exit()}
+	entry := []ebpf.Instruction{
+		ebpf.LdxW(ebpf.R2, ebpf.R1, 0),
+		ebpf.LdMapFD(ebpf.R2, 0),
+		ebpf.Mov64Imm(ebpf.R3, 0),
+		ebpf.CallImm(ebpf.HelperTailCall),
+		ebpf.Mov64Imm(ebpf.R0, 99),
+		ebpf.Exit(),
+	}
+	array := MapSpec{Type: maps.TypeProgArray, KeySize: 4, ValueSize: 4, MaxEntries: 1}
+	ep, res, err := LoadProgram(ProgramSpec{Type: progs.TypeSyscall, Flags: bpfFSleepable, Instructions: entry, Maps: []MapSpec{array}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !kern.AtLeast(bpf.KernelVersion{Major: 7}) {
+		if ep != nil {
+			_ = ep.Close()
+			t.Fatalf("kernel %d.%d takes a program array in a syscall program", kern.Major, kern.Minor)
+		}
+		return
+	}
+	if ep == nil {
+		t.Fatalf("kernel %d.%d refuses the program: %v %s", kern.Major, kern.Minor, res.Errno, lastLogLine(res.Log))
+	}
+	defer func() { _ = ep.Close() }()
+	tp, res, err := LoadProgram(ProgramSpec{Type: progs.TypeSyscall, Flags: bpfFSleepable, Instructions: target})
+	if err != nil || tp == nil {
+		t.Fatalf("the second program: %v %s", err, lastLogLine(res.Log))
+	}
+	defer func() { _ = tp.Close() }()
+	if err := ep.UpdateMap(0, make([]byte, 4), binary.NativeEndian.AppendUint32(nil, uint32(tp.fd))); err != nil {
+		t.Fatalf("putting the second program in the program array: %v", err)
+	}
+	for _, size := range []int{0, 3, 64, 65} {
+		buf := make([]byte, size)
+		for i := range buf {
+			buf[i] = byte(i + 1)
+		}
+		ret, err := ep.TestRunWith(TestRunOptions{Ctx: buf})
+		if size < 4 && !errors.Is(err, syscall.EINVAL) {
+			t.Errorf("buffer of %d: got %v, want EINVAL", size, err)
+		}
+		if size >= 64 && (err != nil || ret != 0x403f3e3d) {
+			t.Errorf("buffer of %d: returned %#x, error %v, want 0x403f3e3d", size, ret, err)
+		}
 	}
 }

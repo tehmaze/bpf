@@ -144,6 +144,9 @@
 // run one with [VM.RunRaw]. With [WithVerifier] a buffer shorter than the
 // furthest context access on any path is refused before the run with
 // [bpf.ErrShortBuffer], as BPF_PROG_TEST_RUN refuses it with EINVAL.
+// Only the program that the run starts with is checked. When it tail-calls a
+// program that reads further, a load past the buffer fails the run with
+// [bpf.ErrOutOfBounds]; Linux 7.0 to 7.3 read past the buffer there.
 // bpf_kallsyms_lookup_name (179) searches the table of [WithKsyms].
 //
 // Three helpers of these programs are left out, and a program that calls one

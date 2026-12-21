@@ -60,7 +60,8 @@ type Extern struct {
 var ErrUnknownKfunc = fmt.Errorf("unknown kfunc: %w", bpf.ErrUnknownHelper)
 
 // ErrUnresolvedKsym reports a strong ksym reference that [WithKsyms] does
-// not define. A weak reference that stays unresolved loads 0 instead.
+// not define. A weak reference that stays unresolved loads 0 instead. A run
+// also fails with it when bpf_kallsyms_lookup_name has no table to search.
 var ErrUnresolvedKsym = errors.New("unresolved ksym")
 
 // WithExterns gives the externs that the immediates of kfunc calls (CALL with
@@ -74,7 +75,8 @@ func WithExterns(ex []Extern) Option {
 // WithKsyms sets the value that an LD_IMM64 of a ksym loads, by symbol name:
 // an address in the modelled kernel memory ([ctx.Env.Kernel]), or for a
 // per-CPU variable the offset that bpf_per_cpu_ptr adds to a CPU's area
-// base. The table is read when the VM is created.
+// base. bpf_kallsyms_lookup_name searches the same table. The table is read
+// when the VM is created.
 func WithKsyms(table map[string]uint64) Option {
 	return func(c *config) {
 		c.ksyms = make(map[string]uint64, len(table))

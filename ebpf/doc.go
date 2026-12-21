@@ -138,6 +138,21 @@
 // ([ErrNoTimers]). The map values that hold a timer are created with a
 // struct bpf_timer at a known offset, see [github.com/tehmaze/bpf/ebpf/maps.Spec].
 //
+// # Syscall programs
+//
+// The context of a syscall program is a buffer that the caller supplies, so
+// run one with [VM.RunRaw]. With [WithVerifier] a buffer shorter than the
+// furthest context access on any path is refused before the run with
+// [bpf.ErrShortBuffer], as BPF_PROG_TEST_RUN refuses it with EINVAL.
+// bpf_kallsyms_lookup_name (179) searches the table of [WithKsyms].
+//
+// Three helpers of these programs are left out, and a program that calls one
+// is refused with [bpf.ErrUnknownHelper]. bpf_sys_bpf (166) and bpf_sys_close
+// (168) work on file descriptors and load programs, BTF and links, and
+// bpf_btf_find_by_name_kind (167) searches the BTF of the running kernel and
+// its modules. The interpreter has none of these, so any answer would be made
+// up. A host that has one can register the helper on a [HelperSet].
+//
 // # Bounded loops and jump tables
 //
 // may_goto (BPF_JCOND) jumps to its target when the hidden counter of the

@@ -51,6 +51,11 @@ type regState struct {
 	// ReadOnly marks a PtrToMem the program may only read.
 	ReadOnly bool
 
+	// Alloc marks a PtrToMem(OrNull) that bpf_ringbuf_reserve returned,
+	// the memory that bpf_ringbuf_submit and bpf_ringbuf_discard take
+	// back. A slice of a dynptr is memory too, but not this kind.
+	Alloc bool
+
 	// BTFID is the BTF type ID of a PtrToBTFID(OrNull).
 	BTFID uint32
 
@@ -482,9 +487,9 @@ func regCovers(old, cur *regState, ids map[uint32]uint32) bool {
 	case PtrToPacket, PtrToPacketMeta:
 		return cur.Range >= old.Range && idCovers(old.ID, cur.ID, ids)
 	case PtrToMem:
-		return old.MemSize == cur.MemSize && old.ReadOnly == cur.ReadOnly
+		return old.MemSize == cur.MemSize && old.ReadOnly == cur.ReadOnly && old.Alloc == cur.Alloc
 	case PtrToMemOrNull:
-		return old.MemSize == cur.MemSize && idCovers(old.ID, cur.ID, ids)
+		return old.MemSize == cur.MemSize && old.Alloc == cur.Alloc && idCovers(old.ID, cur.ID, ids)
 	case PtrToBTFID:
 		return old.BTFID == cur.BTFID
 	case PtrToBTFIDOrNull:

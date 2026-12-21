@@ -294,8 +294,12 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 				return err
 			}
 		case ebpf.ArgPtrToAllocMem:
-			if r.Type != PtrToMem {
-				return typeMismatch(regno, r, "alloc_mem")
+			if r.Type != PtrToMem || !r.Alloc {
+				expected := "ringbuf_mem"
+				if !w.c.since(6, 6) {
+					expected = "alloc_mem"
+				}
+				return typeMismatch(regno, r, expected)
 			}
 			if c, ok := r.Var.IsConst(); (r.Off != 0 || !ok || c != 0) && w.c.allocMemOffsetChecked() {
 				return errf(KindMemAccess, "R%d must have zero offset when passed to release func or trusted arg to kfunc", regno)
@@ -362,7 +366,7 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 		f.Regs[0] = r
 	case ebpf.RetPtrToAllocMemOrNull:
 		r := newPtr(PtrToMemOrNull, 0)
-		r.MemSize, r.ID = max(alloc, 0), w.newID()
+		r.MemSize, r.ID, r.Alloc = max(alloc, 0), w.newID(), true
 		r.Ref = r.ID
 		st.acquire(r.Ref, st.InsnIdx)
 		f.Regs[0] = r

@@ -43,6 +43,11 @@ func (w *walker) dynptrSlot(st *verifierState, regno int, init bool) (int, error
 	}
 	c, ok := r.Var.IsConst()
 	if !ok {
+		if !w.c.since(6, 6) {
+			// Linux 6.1 takes a dynptr at a variable offset, which the
+			// walk cannot follow.
+			return 0, notImpl("dynptr at a variable stack offset")
+		}
 		return 0, errf(KindHelper, "dynptr has to be at a constant offset")
 	}
 	if r.Frame != st.Cur {

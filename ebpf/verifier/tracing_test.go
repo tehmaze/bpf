@@ -238,6 +238,14 @@ var traceCases = []traceCase{
 		a.Emit(ebpf.CallImm(hKtime))
 		exit0(a)
 	}),
+	tc("helper the probes added", lsm, "file_open", func(a *ebpf.Assembler) {
+		a.Emit(ebpf.CallImm(ebpf.HelperJiffies64))
+		exit0(a)
+	}).on(5, 10),
+	tc("helper before the release that offers it", fentry, "vfs_fn", func(a *ebpf.Assembler) {
+		a.Emit(ebpf.CallImm(ebpf.HelperStrncmp))
+		exit0(a)
+	}).on(5, 15).rejects("invalid func strncmp#182", 0, KindUnsupported),
 	tc("helper off the list", fentry, "vfs_fn", func(a *ebpf.Assembler) {
 		a.Emit(ebpf.CallImm(hSkbLoadBytes))
 		exit0(a)

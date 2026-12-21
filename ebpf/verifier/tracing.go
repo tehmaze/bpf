@@ -306,22 +306,38 @@ func (t *traceTarget) retRange(p *Program, c *config) (retRange, bool) {
 	return retRange{}, false
 }
 
-// traceHelpers are the helpers that tracing and LSM programs are judged
-// calling. Each is offered to both types from the release that added it.
-// A call of another one is not judged.
-var traceHelpers = map[string]bool{
-	"map_lookup_elem": true, "map_update_elem": true, "map_delete_elem": true,
-	"probe_read_kernel": true, "probe_read_kernel_str": true, "probe_read_user": true, "probe_read_user_str": true,
-	"ktime_get_ns": true, "ktime_get_boot_ns": true,
-	"get_current_pid_tgid": true, "get_current_uid_gid": true, "get_current_comm": true, "get_current_task": true,
-	"get_smp_processor_id": true, "get_prandom_u32": true, "trace_printk": true,
-	"ringbuf_output": true, "ringbuf_reserve": true, "ringbuf_submit": true, "ringbuf_discard": true,
+// traceHelpers are the helpers that fentry, fexit and lsm programs are
+// judged calling, with the first release that offers each to all three
+// (zero: every release that judges them, Linux 5.10 on). The helper probes
+// in testdata/oracle/helpers.tsv back each entry. A call of another helper
+// is not judged: some are offered there and still refused, such as the ones
+// that may sleep, whose probe cannot tell; others take a different
+// prototype in these programs, or one that the walk does not follow.
+var traceHelpers = map[string]bpf.KernelVersion{
+	"map_lookup_elem": {}, "map_update_elem": {}, "map_delete_elem": {},
+	"map_push_elem": {}, "map_pop_elem": {}, "map_peek_elem": {},
+	"map_lookup_percpu_elem": {Major: 6, Minor: 1},
+	"probe_read":             {}, "probe_read_str": {},
+	"probe_read_kernel": {}, "probe_read_kernel_str": {}, "probe_read_user": {}, "probe_read_user_str": {},
+	"probe_write_user": {},
+	"ktime_get_ns":     {}, "ktime_get_boot_ns": {}, "jiffies64": {},
+	"get_current_pid_tgid": {}, "get_current_uid_gid": {}, "get_current_comm": {}, "get_current_task": {},
+	"get_current_cgroup_id": {}, "get_ns_current_pid_tgid": {},
+	"get_smp_processor_id": {}, "get_numa_node_id": {}, "get_prandom_u32": {},
+	"send_signal": {}, "send_signal_thread": {},
+	"trace_printk": {}, "strncmp": {Major: 6, Minor: 1},
+	"ringbuf_output": {}, "ringbuf_reserve": {}, "ringbuf_submit": {}, "ringbuf_discard": {}, "ringbuf_query": {},
 }
 
 // traceHelper reports a helper call that the rules of tracing and LSM
 // programs do not cover yet.
 func (w *walker) traceHelper(name string) error {
-	if w.trace == nil || traceHelpers[name] {
+	if w.trace == nil {
+		return nil
+	}
+	// A zero release is every release; [bpf.KernelVersion] reads it as the
+	// latest.
+	if since, ok := traceHelpers[name]; ok && (since.IsZero() || w.c.since(since.Major, since.Minor)) {
 		return nil
 	}
 	return notImpl("helper %s in %v programs", name, w.p.Type)

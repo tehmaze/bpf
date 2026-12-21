@@ -204,8 +204,6 @@ selftests	verifier_ctx.bpf.o:invalid_narrow_loadbpf_sock_opsskb_hwtstamp	n	n	n	n
 selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_kfunc_fixed	-	-	-	-	n	-	-	-	-	n	n	n	n
 selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_kfunc_var	-	-	-	-	n	-	-	-	-	n	n	n	n
 selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_kfunc_zero	-	-	-	-	n	-	-	-	-	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_fixed	-	-	.	.	n	n	n	n	n	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_var	-	-	.	.	n	n	n	n	n	n	n	n	n
 selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_zero	-	-	.	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_ctx.bpf.o:no_rewrite_fentry_kfunc_fixed	-	-	-	-	n	-	-	-	-	n	n	n	n
 selftests	verifier_ctx.bpf.o:no_rewrite_fentry_kfunc_var	-	-	-	-	n	-	-	-	-	n	n	n	n

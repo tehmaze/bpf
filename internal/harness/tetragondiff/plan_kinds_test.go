@@ -107,3 +107,29 @@ func TestSockFromArgs(t *testing.T) {
 		t.Error("an unreadable status")
 	}
 }
+
+func TestMaskSockAddr(t *testing.T) {
+	a := make([]byte, sockStatus+sockSize+4)
+	b := make([]byte, len(a))
+	for i := range a {
+		a[i], b[i] = byte(i), byte(i)
+	}
+	// The addresses of the socket differ, and nothing else.
+	for i := sockStatus + sockAddrOff; i < sockStatus+sockAddrOff+8; i++ {
+		b[i] ^= 0xff
+	}
+	if slices.Equal(a, b) {
+		t.Fatal("the arguments are the same")
+	}
+	if ma, mb := MaskSockAddr(a), MaskSockAddr(b); !slices.Equal(ma, mb) {
+		t.Errorf("masked arguments differ:\n%s", HexDiff(ma, mb))
+	}
+	// Any other byte still shows.
+	b[sockStatus+sockAddrOff+8] ^= 1
+	if slices.Equal(MaskSockAddr(a), MaskSockAddr(b)) {
+		t.Error("a byte next to the address is masked too")
+	}
+	if a[sockStatus+sockAddrOff] != byte(sockStatus+sockAddrOff) {
+		t.Error("the argument slice was changed")
+	}
+}

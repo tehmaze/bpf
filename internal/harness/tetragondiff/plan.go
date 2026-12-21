@@ -371,7 +371,30 @@ func ConnectingSock(addr string) (bpfpolicy.Sock, error) {
 const (
 	sockStatus = 4
 	sockSize   = 64
+
+	// sockAddrOff is where the address of the struct sock is in the tuple,
+	// after the 16-byte addresses, the ports, the protocol and the family.
+	sockAddrOff = 40
 )
+
+// ArgMask are the fields of the arguments of an event that differ between the
+// machine and the kernel by nature, and the reason for each. The compare of a
+// hook with a sock argument leaves them out and compares every other byte.
+var ArgMask = []struct{ Path, Why string }{
+	{"sock.address", "a kernel pointer: the machine's socket lives in its own model of kernel memory"},
+}
+
+// MaskSockAddr returns a copy of the arguments of a hook whose first argument
+// is a sock, with the address of the struct sock zeroed ([ArgMask]). Arguments
+// too short to hold the record are returned as they are.
+func MaskSockAddr(args []byte) []byte {
+	if len(args) < sockStatus+sockSize {
+		return args
+	}
+	out := slices.Clone(args)
+	clear(out[sockStatus+sockAddrOff : sockStatus+sockAddrOff+8])
+	return out
+}
 
 // SockFromArgs reads the source address and port of the socket in the first
 // argument of an event of a hook whose first argument is a sock, and puts

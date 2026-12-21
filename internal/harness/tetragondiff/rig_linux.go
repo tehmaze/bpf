@@ -414,6 +414,9 @@ func (r *rig) finish(pid uint32, returned uint64, killed, known bool) (kernel, m
 		// The machine has no return event for a hook without a return probe.
 		machine.ReturnPosted, machine.ReturnAction = false, 0
 	}
+	if r.sockHook() {
+		kernel.Args, machine.Args = MaskSockAddr(kernel.Args), MaskSockAddr(machine.Args)
+	}
 	switch r.hook.Kind {
 	case tetragon.HookLSM:
 		// The hook answers 0 to let the call go on, or a negative error

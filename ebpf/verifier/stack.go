@@ -1,0 +1,335 @@
+package verifier
+
+import (
+	"fmt"
+	"math/bits"
+
+	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/verifier/internal/scalar"
+)
+
+// slotSize is the size of one stack slot, the unit of a register spill.
+const slotSize = 8
+
+// byteKind is what the verifier knows about one stack byte.
+type byteKind = uint8
+
+const (
+	// byteInvalid was never written.
+	byteInvalid byteKind = iota
+
+	// byteMisc was written with something that is not a pointer; its
+	// value is unknown.
+	byteMisc
+
+	// byteZero is known to hold zero.
+	byteZero
+
+	// byteSpill is part of a spilled register. All eight bytes of a slot
+	// are spill or none are.
+	byteSpill
+)
+
+// stackState is the stack of one frame. Address a (a negative offset from
+// the frame pointer) is byte -a-1 of the arrays, so slot k holds the
+// addresses -8*(k+1) to -8*k-1.
+//
+// Alignment: with strict set an access whose offset is not a multiple of
+// its size (for power-of-two sizes) is rejected; without it unaligned
+// accesses are allowed, as for a privileged program. A pointer can only be
+// spilled by an aligned 8-byte write either way. Writing a scalar of fewer
+// than 8 bytes makes its bytes misc, or zero when the value is the
+// constant zero; it does not record a narrow spill.
+type stackState struct {
+	kinds  []byteKind
+	spills []*regState // per slot, set while the slot is spilled
+	sizes  []uint8     // per slot, the bytes the spill covers, from the lowest address
+	limit  int
+	strict bool
+	deep   int // deepest byte touched, as a positive distance from fp
+	opts   stackOpts
+}
+
+// stackOpts are the behaviours that depend on the target kernel.
+type stackOpts struct {
+	// constSpill keeps a constant written by a 1, 2 or 4 byte store.
+	constSpill bool
+
+	// narrowSpill keeps any scalar written by a 1, 2 or 4 byte store, and
+	// the ID it has.
+	narrowSpill bool
+
+	// wideFill lets a read that is narrower than a spill return the low part
+	// of the spilled value.
+	wideFill bool
+
+	// mixedZero lets a read that covers the bytes of a zero spill and other
+	// bytes count the spilled ones as zero. Linux 6.6 to 7.2 count them as
+	// unknown, and keep a narrow store of a zero register as such a spill.
+	mixedZero bool
+
+	// bufferSpill keeps a pointer to a tracepoint buffer stored on the
+	// stack as a spill. Before Linux 7.3 its bytes become plain data.
+	bufferSpill bool
+}
+
+// newStack returns an empty stack of limit bytes, rounded up to a slot.
+func newStack(limit int, strict bool) stackState {
+	limit = (limit + slotSize - 1) / slotSize * slotSize
+	return stackState{
+		kinds:  make([]byteKind, limit),
+		spills: make([]*regState, limit/slotSize),
+		sizes:  make([]uint8, limit/slotSize),
+		limit:  limit,
+		strict: strict,
+	}
+}
+
+// clone returns an independent copy. Spilled registers are never mutated
+// in place, so the copy shares them.
+func (s stackState) clone() stackState {
+	c := s
+	c.kinds = append([]byteKind(nil), s.kinds...)
+	c.spills = append([]*regState(nil), s.spills...)
+	c.sizes = append([]uint8(nil), s.sizes...)
+	return c
+}
+
+// depth returns the deepest stack byte any access touched, as a distance
+// from the frame pointer.
+func (s *stackState) depth() int { return s.deep }
+
+func (s *stackState) slotOf(addr int) int { return (-addr - 1) / slotSize }
+
+// check validates the range of an access and records its depth.
+func (s *stackState) check(reg, off, size int, write bool) error {
+	verb := "read from"
+	if write {
+		verb = "write to"
+	}
+	if size <= 0 || off >= 0 || off+size > 0 || off < -s.limit {
+		return &Error{
+			Insn: -1,
+			Msg:  fmt.Sprintf("invalid %s stack R%d off=%d size=%d", verb, reg, off, size),
+			Kind: KindMemAccess,
+		}
+	}
+	if s.strict && bits.OnesCount(uint(size)) == 1 && off%size != 0 {
+		return &Error{
+			Insn: -1,
+			Msg:  fmt.Sprintf("misaligned stack access off %d+0 size %d", off, size),
+			Kind: KindMemAccess,
+		}
+	}
+	s.deep = max(s.deep, -off)
+	return nil
+}
+
+// byteZeroKnown reports whether the byte at idx is known to be zero.
+func (s *stackState) byteZeroKnown(idx int) bool {
+	switch s.kinds[idx] {
+	case byteZero:
+		return true
+	case byteSpill:
+		r := s.spills[idx/slotSize]
+		if r.Type != Scalar {
+			return false
+		}
+		// The kernel knows the bytes of a spill to be zero only when the
+		// whole spilled value is zero, not the zero bytes of another
+		// constant.
+		v, ok := r.Var.IsConst()
+		return ok && v == 0
+	}
+	return false
+}
+
+// mixesSpill reports whether the size bytes at off hold both spilled bytes
+// and bytes of another kind.
+func (s *stackState) mixesSpill(off, size int) bool {
+	spill, other := false, false
+	for k := range size {
+		if s.kinds[-(off+k)-1] == byteSpill {
+			spill = true
+		} else {
+			other = true
+		}
+	}
+	return spill && other
+}
+
+// demote turns a spilled slot into plain bytes, keeping known zeros.
+func (s *stackState) demote(slot int) {
+	if s.spills[slot] == nil {
+		return
+	}
+	base := slot * slotSize
+	for i := base; i < base+slotSize; i++ {
+		if s.kinds[i] != byteSpill {
+			continue
+		}
+		if s.byteZeroKnown(i) {
+			s.kinds[i] = byteZero
+		} else {
+			s.kinds[i] = byteMisc
+		}
+	}
+	s.spills[slot] = nil
+	s.sizes[slot] = 0
+}
+
+// write stores val of size bytes at off, on behalf of register reg. zero
+// states that val is the constant zero, which a narrow scalar write
+// records as known zero bytes.
+func (s *stackState) write(reg, off, size int, val regState, zero bool) error {
+	if err := s.check(reg, off, size, true); err != nil {
+		return err
+	}
+	if val.Type == NotInit {
+		return &Error{Insn: -1, Msg: fmt.Sprintf("R%d !read_ok", reg), Kind: KindUninit}
+	}
+	aligned8 := size == slotSize && off%slotSize == 0
+	spillable := val.isPtr() && (val.Type != PtrToTPBuffer || s.opts.bufferSpill)
+	if spillable && !aligned8 {
+		return &Error{Insn: -1, Msg: "invalid size of register spill", Kind: KindMemAccess}
+	}
+	for a := off; a < off+size; a++ {
+		s.demote(s.slotOf(a))
+	}
+	if aligned8 && (spillable || !val.isPtr()) {
+		slot := s.slotOf(off)
+		r := val
+		s.spills[slot] = &r
+		s.sizes[slot] = slotSize
+		base := slot * slotSize
+		for i := base; i < base+slotSize; i++ {
+			s.kinds[i] = byteSpill
+		}
+		return nil
+	}
+	// Linux 6.6 to 7.2 keep a narrow store of a zero register as a spill,
+	// like any other scalar; the others mark its bytes zero.
+	spillZero := s.opts.narrowSpill && !s.opts.mixedZero
+	if (!zero || spillZero) && val.Type == Scalar && off%slotSize == 0 && size < slotSize && s.narrowAllowed(&val) {
+		slot := s.slotOf(off)
+		r := narrowSpilled(val, size)
+		s.spills[slot] = &r
+		s.sizes[slot] = uint8(size)
+		base := slot * slotSize
+		for i := base + slotSize - size; i < base+slotSize; i++ {
+			s.kinds[i] = byteSpill
+		}
+		return nil
+	}
+	k := byteMisc
+	if zero {
+		k = byteZero
+	}
+	for a := off; a < off+size; a++ {
+		s.kinds[-a-1] = k
+	}
+	return nil
+}
+
+// narrowAllowed reports whether a 1, 2 or 4 byte write of the scalar v is
+// kept as a spill.
+func (s *stackState) narrowAllowed(v *regState) bool {
+	if s.opts.narrowSpill {
+		return true
+	}
+	_, ok := v.Var.IsConst()
+	return s.opts.constSpill && ok
+}
+
+// narrowSpilled is the register that a write of its low size bytes leaves in
+// a slot: the value zero-extended from size bytes. It keeps the ID of v when
+// that loses nothing.
+func narrowSpilled(v regState, size int) regState {
+	mask := uint64(1)<<(8*uint(size)) - 1
+	if v.Var.UMax <= mask {
+		return v
+	}
+	return regState{Type: Scalar, Var: scalar.ALU(ebpf.ALUAnd, v.Var, scalar.Const(mask), true)}
+}
+
+// read loads size bytes at off on behalf of register reg.
+//
+// A full aligned read of a spilled register returns it. Any other read of
+// a spilled pointer fails with "invalid size of register fill". A narrow
+// read inside a spilled scalar yields the truncated constant when the
+// spill is a constant, else an unknown scalar of that size. Misc bytes read
+// as an unknown scalar of the load size, known zero bytes as constant 0.
+// A byte that was never written fails with "invalid read from stack off
+// %d+%d size %d", where the second number is the index of the first
+// unwritten byte within the access.
+func (s *stackState) read(reg, off, size int) (regState, error) {
+	if err := s.check(reg, off, size, false); err != nil {
+		return regState{}, err
+	}
+	if off%slotSize == 0 {
+		slot := s.slotOf(off)
+		if r := s.spills[slot]; r != nil {
+			switch m := int(s.sizes[slot]); {
+			case size == m:
+				return *r, nil
+			case size < m && s.opts.wideFill && r.Type == Scalar:
+				return narrowSpilled(*r, size), nil
+			}
+		}
+	}
+	allZero := true
+	mixed := !s.opts.mixedZero && s.mixesSpill(off, size)
+	for k := range size {
+		idx := -(off + k) - 1
+		if s.kinds[idx] == byteInvalid {
+			return regState{}, &Error{
+				Insn: -1,
+				Msg:  fmt.Sprintf("invalid read from stack off %d+%d size %d", off, k, size),
+				Kind: KindUninit,
+			}
+		}
+		if s.kinds[idx] == byteSpill && s.spills[idx/slotSize].isPtr() {
+			return regState{}, &Error{Insn: -1, Msg: "invalid size of register fill", Kind: KindMemAccess}
+		}
+		if !s.byteZeroKnown(idx) || mixed && s.kinds[idx] == byteSpill {
+			allZero = false
+		}
+	}
+	if allZero {
+		return constScalar(0), nil
+	}
+	r := unknownScalar()
+	r.Var = sizedUnknown(size)
+	return r, nil
+}
+
+// covers reports whether every stack cur may hold is explored from old.
+func (old *stackState) covers(cur *stackState, ids map[uint32]uint32) bool {
+	if old.limit != cur.limit {
+		return false
+	}
+	for slot, or := range old.spills {
+		if or != nil {
+			cr := cur.spills[slot]
+			if cr == nil || cur.sizes[slot] != old.sizes[slot] || !regCovers(or, cr, ids) {
+				return false
+			}
+		}
+		base := slot * slotSize
+		for i := base; i < base+slotSize; i++ {
+			switch old.kinds[i] {
+			case byteInvalid:
+			case byteMisc:
+				if cur.kinds[i] == byteInvalid ||
+					(cur.kinds[i] == byteSpill && cur.spills[slot].isPtr()) {
+					return false
+				}
+			case byteZero:
+				if !cur.byteZeroKnown(i) {
+					return false
+				}
+			}
+		}
+	}
+	return true
+}

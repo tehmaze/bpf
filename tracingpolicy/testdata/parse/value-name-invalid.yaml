@@ -1,0 +1,7 @@
+# want: error TP1013 metadata.name
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: Bad_Name
+spec:
+  kprobes: []

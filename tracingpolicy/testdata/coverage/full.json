@@ -1,0 +1,26 @@
+{
+  "policy": "p",
+  "events": 1,
+  "unmatched": 0,
+  "fired": 1,
+  "total": 1,
+  "ratio": 1,
+  "kinds": [
+    {
+      "kind": "hook",
+      "fired": 1,
+      "total": 1,
+      "ratio": 1
+    }
+  ],
+  "items": [
+    {
+      "kind": "hook",
+      "path": "spec.kprobes[0]",
+      "hook": "spec.kprobes[0]",
+      "what": "kprobe fn",
+      "hits": 1,
+      "fired": true
+    }
+  ]
+}

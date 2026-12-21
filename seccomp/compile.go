@@ -128,7 +128,9 @@ const (
 	// that i386 multiplexes through socketcall or ipc, when the rule applies
 	// to [ArchI386] (see [Rule.Arches]). Rules without conditions are
 	// accepted: they match the multiplexer and its sub-call number, and the
-	// direct call where the kernel has one.
+	// direct call where the kernel has one. On ipc the sub-call number is
+	// the low 16 bits of the first argument, as the kernel reads it, so a
+	// call that sets version bits above them is matched too.
 	MultiplexReject MultiplexMode = iota
 
 	// MultiplexLibseccomp reproduces libseccomp: on [ArchI386] the
@@ -140,6 +142,13 @@ const (
 	// condition on the socket type never holds. Use it to check a filter
 	// against libseccomp, or for a policy you know it cannot hurt, such as
 	// one parsed from a profile that already behaves like this.
+	//
+	// The rule on ipc compares the whole first argument, as libseccomp does,
+	// but the kernel takes the sub-call from its low 16 bits and the
+	// version from the rest. A call such as ipc(0x10017, ...) therefore
+	// reaches shmget without matching a rule on shmget, whether or not the
+	// rule has conditions: version bits in args[0] bypass ipc rules in this
+	// mode.
 	MultiplexLibseccomp
 )
 
@@ -242,6 +251,7 @@ func (p *Policy) compileWith(opts CompileOptions) ([]cbpf.RawInstruction, *Polic
 			chains:  map[string]*behavior{},
 			stub:    newUnknownStub(p, opts),
 			tbl:     opts.Syscalls,
+			mux:     opts.Multiplexed,
 			holes:   opts.UnknownSyscalls == UnknownSyscallsNotInTable,
 			unknown: opts.unknownAction(),
 			compact: layout == LayoutCompact,
@@ -405,8 +415,9 @@ type compiler struct {
 	stubB  *behavior
 
 	tbl     *SyscallTable // nil: the built-in table
-	holes   bool          // UnknownSyscallsNotInTable
-	unknown Action        // its action
+	mux     MultiplexMode
+	holes   bool   // UnknownSyscallsNotInTable
+	unknown Action // its action
 	holeB   *behavior
 
 	compact bool // CompileOptions.Layout is LayoutCompact
@@ -483,7 +494,7 @@ func (c *compiler) behaviorFor(rules []normRule, narrow bool) *behavior {
 func (c *compiler) intervals(a Arch) []interval {
 	byNR := map[uint32][]normRule{}
 	for _, r := range c.p.Rules {
-		for _, t := range ruleTargets(a, r, c.tbl) {
+		for _, t := range ruleTargetsMux(a, r, c.tbl, c.mux) {
 			byNR[t.nr] = append(byNR[t.nr], normRule{r.Action, t.conds})
 		}
 	}

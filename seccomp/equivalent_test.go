@@ -394,7 +394,7 @@ func TestEquivalentErrors(t *testing.T) {
 func TestEquivalentBudget(t *testing.T) {
 	var prog []ins
 	for i := range 12 {
-		prog = append(prog, ldAbs(uint32(offArg0+4*i)), jeq(uint32(i), 0, 0))
+		prog = append(prog, ldAbs(uint32(offArg0+4*i)), jeq(uint32(i), 0, 1), ldAbs(uint32(offArg0+4*i)))
 	}
 	prog = append(prog, ret(uint32(ActAllow)))
 	if _, _, err := Equivalent(prog, prog, DecompileBudget(1000)); !errors.Is(err, ErrDecompileBudget) {
@@ -432,6 +432,9 @@ func TestEquivalentLibseccomp(t *testing.T) {
 				t.Fatal(err)
 			}
 			dec, err := Decompile(prog)
+			if err != nil && strings.Contains(err.Error(), "version bits") {
+				dec, err = Decompile(prog, DecompileLossy())
+			}
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -508,8 +511,14 @@ func TestEquivalentWitnessSearch(t *testing.T) {
 	// Excluding every value leaves nothing.
 	e := newWC()
 	e.requireNe(0x80000000, 0)
-	e.requireNe(0x80000000, 0x80000000)
-	if _, ok, err := e.pick(); ok || err != nil {
-		t.Fatalf("empty set: %v %v", ok, err)
+	if e.requireNe(0x80000000, 0x80000000) {
+		t.Fatal("excluding both values of a bit left a value")
+	}
+	// Several bits whose exclusions leave nothing between them.
+	g := newWC()
+	g.requireNe(0xa, 0)
+	g.requireNe(0x8, 0x8)
+	if g.requireNe(0x2, 0x2) {
+		t.Fatal("excluding both values of two bits left a value")
 	}
 }

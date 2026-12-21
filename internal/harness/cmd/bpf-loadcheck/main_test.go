@@ -13,6 +13,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/tehmaze/bpf/internal/harness/rootdir"
 	"github.com/tehmaze/bpf/internal/harness/vmrun"
 )
 
@@ -339,7 +340,7 @@ func fakeRoot(t *testing.T) string {
 	t.Helper()
 
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module "+rootModule+"\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module "+rootdir.Module+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -347,19 +348,19 @@ func fakeRoot(t *testing.T) string {
 }
 
 func TestCheckRoot(t *testing.T) {
-	if err := checkRoot(repoRoot); err != nil {
+	if err := rootdir.Check(repoRoot); err != nil {
 		t.Errorf("the checkout: %v", err)
 	}
 
-	if err := checkRoot(""); err == nil || !strings.Contains(err.Error(), "required") {
+	if err := rootdir.Check(""); err == nil || !strings.Contains(err.Error(), "required") {
 		t.Errorf("empty: %v, want -root is required", err)
 	}
 
-	if err := checkRoot(filepath.Join(repoRoot, "internal", "harness")); err == nil {
+	if err := rootdir.Check(filepath.Join(repoRoot, "internal", "harness")); err == nil {
 		t.Error("the harness module passed as the root")
 	}
 
-	if err := checkRoot(t.TempDir()); err == nil {
+	if err := rootdir.Check(t.TempDir()); err == nil {
 		t.Error("a directory without go.mod passed as the root")
 	}
 }

@@ -1,0 +1,12 @@
+# allow-unsupported: true
+# want: warning TP1005 spec.lsmhooks
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  lsmhooks:
+  - hook: file_open
+  kprobes:
+  - call: "security_file_open"
+    syscall: false

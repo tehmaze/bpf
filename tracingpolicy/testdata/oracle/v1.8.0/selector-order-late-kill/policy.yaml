@@ -1,0 +1,29 @@
+# The first selector has no matchArgs: every call of /usr/bin/tvw passes it,
+# so the Sigkill selector behind it can only act on other binaries.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-selector-late-kill
+spec:
+  kprobes:
+    - call: security_file_open
+      syscall: false
+      args:
+        - index: 0
+          type: file
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: Prefix
+              values: [/tmp/hid-]
+          matchActions:
+            - action: Post
+        - matchArgs:
+            - index: 0
+              operator: Prefix
+              values: [/tmp/hid-]
+          matchActions:
+            - action: Sigkill

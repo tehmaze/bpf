@@ -23,6 +23,7 @@ import (
 	"github.com/tehmaze/bpf/features"
 	"github.com/tehmaze/bpf/internal/harness/distro"
 	"github.com/tehmaze/bpf/internal/harness/profilediff"
+	"github.com/tehmaze/bpf/internal/harness/rootdir"
 	"github.com/tehmaze/bpf/internal/harness/vmrun"
 )
 
@@ -122,19 +123,19 @@ func cmdProfileGenerate(ctx context.Context, args []string, stdout, stderr io.Wr
 	fs.StringVar(&o.syscalls, "syscalls", "tracefs", "how the probe tells system calls: tracefs, kallsyms or execute (the VM is disposable)")
 	fs.DurationVar(&o.timeout, "timeout", 45*time.Minute, "limit per kernel, boot included")
 	fs.IntVar(&o.jobs, "j", 1, "kernels to run at once")
-	root := rootFlag(fs)
+	root := rootdir.Flag(fs)
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return exitOK
 		}
 		return exitUsage
 	}
-	if err := checkRoot(*root); err != nil {
+	if err := rootdir.Check(*root); err != nil {
 		_, _ = fmt.Fprintln(stderr, "bpf-loadcheck:", err)
 		return exitUsage
 	}
 	for _, p := range []*string{&o.out, &o.cross, &o.manifest, &o.kernelFile} {
-		*p = inRoot(*root, *p)
+		*p = rootdir.Join(*root, *p)
 	}
 	o.names = fs.Args()
 	if o.jobs < 1 {
@@ -544,7 +545,7 @@ func rhelVersion(name string) (major, minor int, ok bool) {
 
 func cmdProfileAliases(args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("profile aliases", stderr)
-	root := rootFlag(fs)
+	root := rootdir.Flag(fs)
 	dir := fs.String("dir", "features/profiles", "directory of profile files")
 	manifest := fs.String("manifest", "", "kernels.txt (default: the one compiled in)")
 	if err := fs.Parse(args); err != nil {
@@ -553,11 +554,11 @@ func cmdProfileAliases(args []string, stdout, stderr io.Writer) int {
 		}
 		return exitUsage
 	}
-	if err := checkRoot(*root); err != nil {
+	if err := rootdir.Check(*root); err != nil {
 		_, _ = fmt.Fprintln(stderr, "bpf-loadcheck:", err)
 		return exitUsage
 	}
-	*dir, *manifest = inRoot(*root, *dir), inRoot(*root, *manifest)
+	*dir, *manifest = rootdir.Join(*root, *dir), rootdir.Join(*root, *manifest)
 	m, err := loadManifest(*manifest)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, "bpf-loadcheck:", err)
@@ -988,7 +989,7 @@ func cutAtBoundary(text string, n int) string {
 
 func cmdProfileTable(args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("profile table", stderr)
-	root := rootFlag(fs)
+	root := rootdir.Flag(fs)
 	backports := fs.String("backports", "features/testdata/backports.txt", "the backports list written by the profile test")
 	write := fs.String("write", "", "rewrite the table between the "+tableBegin+" and "+tableEnd+" markers of this Markdown file instead of printing it")
 	if err := fs.Parse(args); err != nil {
@@ -997,11 +998,11 @@ func cmdProfileTable(args []string, stdout, stderr io.Writer) int {
 		}
 		return exitUsage
 	}
-	if err := checkRoot(*root); err != nil {
+	if err := rootdir.Check(*root); err != nil {
 		_, _ = fmt.Fprintln(stderr, "bpf-loadcheck:", err)
 		return exitUsage
 	}
-	*backports, *write = inRoot(*root, *backports), inRoot(*root, *write)
+	*backports, *write = rootdir.Join(*root, *backports), rootdir.Join(*root, *write)
 	raw, err := os.ReadFile(*backports)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, "bpf-loadcheck:", err)

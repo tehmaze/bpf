@@ -1,0 +1,64 @@
+# matchPIDs NotIn pid 1 with and without followForks and isNamespacePID, as
+# used by the write.yaml and sys_clock_settime.yaml examples.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-matchpids-followforks
+spec:
+  kprobes:
+    - call: sys_unlink
+      syscall: true
+      message: plain
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchPIDs:
+            - operator: NotIn
+              values: [1]
+          matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+    - call: sys_unlink
+      syscall: true
+      message: followforks
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchPIDs:
+            - operator: NotIn
+              followForks: true
+              values: [1]
+          matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+    - call: sys_unlink
+      syscall: true
+      message: followforks-nspid
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchPIDs:
+            - operator: NotIn
+              followForks: true
+              isNamespacePID: true
+              values: [1]
+          matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+    - call: sys_unlink
+      syscall: true
+      message: nspid
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchPIDs:
+            - operator: NotIn
+              isNamespacePID: true
+              values: [1]
+          matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]

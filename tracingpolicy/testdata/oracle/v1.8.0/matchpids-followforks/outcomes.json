@@ -1,0 +1,89 @@
+{
+  "scenario": "matchpids-followforks",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text",
+      "--disable-kprobe-multi"
+    ],
+    "pid": 64,
+    "started": "2026-12-20T15:30:26.447879762Z",
+    "ready": "2026-12-20T15:31:02.778103409Z",
+    "start_seconds": 36.330214647,
+    "stopped": "2026-12-20T15:31:05.658059155Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "unlink-first-binary",
+      "argv": [
+        "/usr/bin/tvw",
+        "unlink",
+        "/tmp/pidff-a"
+      ],
+      "pid": 77,
+      "start": "2026-12-20T15:31:03.287045894Z",
+      "end": "2026-12-20T15:31:03.457084056Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
+      "result": {
+        "op": "unlink",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "unlink",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ]
+      }
+    },
+    {
+      "name": "unlink-first-binary-again",
+      "argv": [
+        "/usr/bin/tvw",
+        "unlink",
+        "/tmp/pidff-b"
+      ],
+      "pid": 82,
+      "start": "2026-12-20T15:31:03.764053349Z",
+      "end": "2026-12-20T15:31:03.810722394Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
+      "result": {
+        "op": "unlink",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "unlink",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -20,7 +20,7 @@ func ExampleWithFeatures() {
 	}
 	for _, v := range []string{"6.12", "6.15"} {
 		kernel, _ := bpf.ParseKernelVersion(v)
-		err := ebpf.Verify(prog, ebpf.WithFeatures(features.Mainline(kernel)))
+		err := ebpf.Validate(prog, ebpf.WithFeatures(features.Mainline(kernel)))
 		fmt.Println(v, errors.Is(err, ebpf.ErrUnsupportedByKernel), err)
 	}
 	// Output:
@@ -44,7 +44,7 @@ func ExampleWithProgramType() {
 		ebpf.Exit(),
 	}
 	for _, t := range []progs.Type{progs.TypeKprobe, progs.TypeSocketFilter} {
-		err := ebpf.Verify(prog, ebpf.WithFeatures(fs), ebpf.WithProgramType(t))
+		err := ebpf.Validate(prog, ebpf.WithFeatures(fs), ebpf.WithProgramType(t))
 		fmt.Println(t, err)
 	}
 	// Output:
@@ -64,8 +64,8 @@ func ExampleWithStrictFeatures() {
 		ebpf.CallImm(399),
 		ebpf.Exit(),
 	}
-	fmt.Println(ebpf.Verify(prog, ebpf.WithHelpers(set), ebpf.WithFeatures(fs)))
-	fmt.Println(ebpf.Verify(prog, ebpf.WithHelpers(set), ebpf.WithFeatures(fs), ebpf.WithStrictFeatures()))
+	fmt.Println(ebpf.Validate(prog, ebpf.WithHelpers(set), ebpf.WithFeatures(fs)))
+	fmt.Println(ebpf.Validate(prog, ebpf.WithHelpers(set), ebpf.WithFeatures(fs), ebpf.WithStrictFeatures()))
 	// Output:
 	// <nil>
 	// pc 1: ebpf: unsupported by the target kernel: helper 399 was not measured on mainline-6.1

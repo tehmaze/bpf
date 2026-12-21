@@ -1,0 +1,25 @@
+# matchBinaries In and NotIn on /usr/bin/tvw, on two hooks.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-matchbinaries-in-notin
+spec:
+  kprobes:
+    - call: sys_unlink
+      syscall: true
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+    - call: sys_open
+      syscall: true
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchBinaries:
+            - operator: NotIn
+              values: [/usr/bin/tvw]

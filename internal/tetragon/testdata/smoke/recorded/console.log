@@ -1,0 +1,14 @@
+
+@@VMRUN START 6.12.121
+tvm-guest: started agent pid 65: /usr/local/bin/tetragon --bpf-lib /usr/local/lib/tetragon/bpf/ --export-filename /tmp/tvm-out/export.json --tracing-policy /tetragonvm/policy.yaml --server-address unix:///var/run/tetragon/tetragon.sock --metrics-server  --gops-address  --enable-k8s-api=false --enable-cri=false --log-level info --log-format text --disable-kprobe-multi
+tvm-guest: agent ready after 25.4s
+tvm-guest: step open-protected-matching-binary: pid 76 exit -1 signal "SIGKILL" result none
+tvm-guest: step open-protected-other-binary: pid 81 exit 0 signal "" result ret=3 errno=0
+tvm-guest: step open-denied-matching-binary: pid 85 exit 0 signal "" result ret=-1 errno=1
+tvm-guest: step open-denied-other-binary: pid 89 exit 0 signal "" result ret=3 errno=0
+tvm-guest: step open-unlisted-matching-binary: pid 93 exit 0 signal "" result ret=3 errno=0
+tvm-guest: agent stopped: exit 0 signal ""
+@@VMRUN NOFILE /tmp/tvm-out/tetragon-help.txt open /tmp/tvm-out/tetragon-help.txt: no such file or directory
+
+@@VMRUN EXIT 0 
+[   34.206462] reboot: Restarting system

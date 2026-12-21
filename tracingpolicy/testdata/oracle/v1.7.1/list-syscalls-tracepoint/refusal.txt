@@ -1,0 +1,1 @@
+level=error msg="Failed to execute tetragon" error="policy handler 'tracing' failed loading policy 'list-syscalls-tracepoint': failed to initialize tracepoint kernel selectors: parseMatchArgs  error: writeMatchRangesInMap error: error list 'dups' argument type is not syscall64"

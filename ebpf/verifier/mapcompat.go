@@ -1,0 +1,100 @@
+package verifier
+
+import (
+	"slices"
+
+	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/maps"
+	"github.com/tehmaze/bpf/ebpf/progs"
+)
+
+// sleepableMaps are the map types that a sleepable program may use: the ones
+// whose lookups never wait on a lock that a sleeping program could hold.
+var sleepableMaps = []maps.Type{
+	maps.TypeArray, maps.TypeHash, maps.TypeLRUHash, maps.TypePerCPUArray, maps.TypePerCPUHash,
+	maps.TypeLRUPerCPUHash, maps.TypeArrayOfMaps, maps.TypeHashOfMaps, maps.TypeRingBuf,
+	maps.TypeUserRingBuf, maps.TypeInodeStorage, maps.TypeSkStorage, maps.TypeTaskStorage,
+	maps.TypeCgrpStorage, maps.TypeArena,
+}
+
+// sleepable reports whether the program may sleep: it asked for it, or its
+// type always does.
+func (p *Program) sleepable() bool {
+	return p.Flags&FlagSleepable != 0 || p.Type == progs.TypeSyscall
+}
+
+// checkMapCompat is the check of every map that a pseudo LD_IMM64 names
+// against the program, which the kernel makes for all instructions before
+// the walk.
+func checkMapCompat(p *Program, c *config) error {
+	if !p.sleepable() {
+		return nil
+	}
+	v := c.features.Kernel()
+	progArray := v.IsZero() || v.AtLeast(sleepableProgArraySince)
+	slot := 0
+	for i := range p.Instructions {
+		in := &p.Instructions[i]
+		if in.Op == ebpf.OpLdImm64 {
+			switch in.Src {
+			case ebpf.PseudoMapFD, ebpf.PseudoMapIdx, ebpf.PseudoMapValue, ebpf.PseudoMapIdxValue:
+				if m := int(in.Imm); m >= 0 && m < len(p.Maps) && !slices.Contains(sleepableMaps, p.Maps[m].Type) &&
+					(!progArray || p.Maps[m].Type != maps.TypeProgArray) {
+					return &Error{Insn: slot, Kind: KindOther,
+						Msg: "Sleepable programs can only use array, hash, ringbuf and local storage maps"}
+				}
+			}
+		}
+		slot += in.Slots()
+	}
+	return nil
+}
+
+// Kernel releases that changed what sleepable programs may do with maps and
+// what a ring buffer reservation may be used for.
+var (
+	sleepableProgArraySince = bpf.KernelVersion{Major: 7, Minor: 0}
+	allocMemOffsetSince     = bpf.KernelVersion{Major: 5, Minor: 15}
+)
+
+// allocMemOffsetChecked reports whether the target kernel refuses to use or
+// release a ring buffer reservation through a pointer that moved.
+func (c *config) allocMemOffsetChecked() bool {
+	v := c.features.Kernel()
+	return v.IsZero() || v.AtLeast(allocMemOffsetSince)
+}
+
+// Kernel releases that changed which program types may use the socket maps.
+var (
+	sockMapLookupSince = bpf.KernelVersion{Major: 5, Minor: 10}
+	sockMapMutateSince = bpf.KernelVersion{Major: 5, Minor: 10}
+
+	// flowDissectorSockMapUntil is the release where flow dissectors lost
+	// the right to change the socket maps.
+	flowDissectorSockMapUntil = bpf.KernelVersion{Major: 7, Minor: 3}
+)
+
+// mapHelperAllowed refines [mapAllowed] with the program type and the
+// kernel: the socket maps may be read by a program only from 5.10 on, and
+// may be changed by the tracing programs not at all.
+func (c *config) mapHelperAllowed(t progs.Type, helper string, mt maps.Type) bool {
+	if mt != maps.TypeSockMap && mt != maps.TypeSockHash {
+		return true
+	}
+	v := c.features.Kernel()
+	atLeast := func(k bpf.KernelVersion) bool { return v.IsZero() || v.AtLeast(k) }
+	switch helper {
+	case "map_lookup_elem":
+		return atLeast(sockMapLookupSince)
+	case "map_update_elem", "map_delete_elem":
+		switch t {
+		case progs.TypeKprobe, progs.TypeTracepoint, progs.TypeRawTracepoint, progs.TypeRawTracepointWritable,
+			progs.TypePerfEvent:
+			return !atLeast(sockMapMutateSince)
+		case progs.TypeFlowDissector:
+			return !atLeast(flowDissectorSockMapUntil)
+		}
+	}
+	return true
+}

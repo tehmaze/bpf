@@ -1,0 +1,178 @@
+{
+  "scenario": "return-matchreturnargs",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text",
+      "--disable-kprobe-multi"
+    ],
+    "pid": 64,
+    "started": "2026-12-20T15:11:08.027243551Z",
+    "ready": "2026-12-20T15:12:37.849990301Z",
+    "start_seconds": 89.82274175,
+    "stopped": "2026-12-20T15:12:44.011205635Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "openat-missing-rr",
+      "argv": [
+        "/usr/bin/tvw",
+        "openat",
+        "cwd",
+        "/tmp/rr-missing",
+        "rdonly"
+      ],
+      "pid": 77,
+      "start": "2026-12-20T15:12:38.456757569Z",
+      "end": "2026-12-20T15:12:39.38680111Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"openat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"openat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
+      "result": {
+        "op": "openat",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "openat",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ]
+      }
+    },
+    {
+      "name": "openat-ok-rr",
+      "argv": [
+        "/usr/bin/tvw",
+        "openat",
+        "cwd",
+        "/tmp/rr-ok",
+        "rdonly|creat"
+      ],
+      "pid": 81,
+      "start": "2026-12-20T15:12:39.709894382Z",
+      "end": "2026-12-20T15:12:39.80482805Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"openat\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"openat\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "openat",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "openat",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "openat-missing-other",
+      "argv": [
+        "/usr/bin/tvw",
+        "openat",
+        "cwd",
+        "/tmp/other-missing",
+        "rdonly"
+      ],
+      "pid": 85,
+      "start": "2026-12-20T15:12:40.110141197Z",
+      "end": "2026-12-20T15:12:40.21294992Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"openat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"openat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
+      "result": {
+        "op": "openat",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "openat",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ]
+      }
+    },
+    {
+      "name": "openat-badfd-relative",
+      "argv": [
+        "/usr/bin/tvw",
+        "openat",
+        "9999",
+        "rr-rel",
+        "rdonly"
+      ],
+      "pid": 89,
+      "start": "2026-12-20T15:12:40.522504098Z",
+      "end": "2026-12-20T15:12:40.594534604Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"openat\",\"ret\":-1,\"errno\":9,\"errname\":\"EBADF\",\"calls\":[{\"name\":\"openat\",\"ret\":-1,\"errno\":9,\"errname\":\"EBADF\"}]}\n",
+      "result": {
+        "op": "openat",
+        "ret": -1,
+        "errno": 9,
+        "errname": "EBADF",
+        "calls": [
+          {
+            "name": "openat",
+            "ret": -1,
+            "errno": 9,
+            "errname": "EBADF"
+          }
+        ]
+      }
+    },
+    {
+      "name": "openat-missing-other-binary",
+      "argv": [
+        "/opt/tvm/other/tvw",
+        "openat",
+        "cwd",
+        "/tmp/rr-missing-2",
+        "rdonly"
+      ],
+      "pid": 93,
+      "start": "2026-12-20T15:12:40.902737772Z",
+      "end": "2026-12-20T15:12:41.291271504Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"openat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"openat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
+      "result": {
+        "op": "openat",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "openat",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ]
+      }
+    }
+  ]
+}

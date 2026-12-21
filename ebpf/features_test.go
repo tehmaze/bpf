@@ -48,7 +48,7 @@ func oracleHelpers() *HelperSet {
 func oracleTranscript(v bpf.KernelVersion, opt func(bpf.KernelVersion) Option) string {
 	var b strings.Builder
 	line := func(name string, insns []Instruction, opts ...Option) {
-		err := Verify(insns, append(opts, opt(v))...)
+		err := Validate(insns, append(opts, opt(v))...)
 		_, nerr := New(insns, append(opts, opt(v))...)
 		if (err == nil) != (nerr == nil) || (err != nil && err.Error() != nerr.Error()) {
 			fmt.Fprintf(&b, "%s: Verify and New differ: %v / %v\n", name, err, nerr)
@@ -222,7 +222,7 @@ func TestFeaturesProfile(t *testing.T) {
 				opts = append(opts, WithStrictFeatures())
 			}
 			for name, run := range map[string]func() error{
-				"Verify": func() error { return Verify(c.insns, opts...) },
+				"Verify": func() error { return Validate(c.insns, opts...) },
 				"New":    func() error { _, err := New(c.insns, opts...); return err },
 			} {
 				err := run()
@@ -249,7 +249,7 @@ func TestFeaturesProfileExact(t *testing.T) {
 	set := oracleHelpers()
 	var rejected []string
 	for id := int32(-2); id <= 400; id++ {
-		err := Verify(prog(movK(R0, 0), callH(id), exit()), WithHelpers(set), WithFeatures(fs))
+		err := Validate(prog(movK(R0, 0), callH(id), exit()), WithHelpers(set), WithFeatures(fs))
 		if err != nil {
 			rejected = append(rejected, fmt.Sprint(id))
 		}
@@ -259,7 +259,7 @@ func TestFeaturesProfileExact(t *testing.T) {
 	}
 	rejected = nil
 	for id := int32(-2); id <= 400; id++ {
-		err := Verify(prog(movK(R0, 0), callH(id), exit()), WithHelpers(set), WithFeatures(fs), WithProgramType(progs.TypeSocketFilter))
+		err := Validate(prog(movK(R0, 0), callH(id), exit()), WithHelpers(set), WithFeatures(fs), WithProgramType(progs.TypeSocketFilter))
 		if err != nil {
 			rejected = append(rejected, fmt.Sprint(id))
 		}
@@ -269,7 +269,7 @@ func TestFeaturesProfileExact(t *testing.T) {
 	}
 	rejected = nil
 	for _, c := range gateCases() {
-		if err := Verify(c.insns, append(c.opts, WithHelpers(set), WithFeatures(fs))...); errors.Is(err, ErrUnsupportedByKernel) {
+		if err := Validate(c.insns, append(c.opts, WithHelpers(set), WithFeatures(fs))...); errors.Is(err, ErrUnsupportedByKernel) {
 			rejected = append(rejected, featureNames[c.feat])
 		}
 	}
@@ -299,25 +299,25 @@ func TestMainlineProgramType(t *testing.T) {
 	set := oracleHelpers()
 	insns := prog(movK(R0, 0), callH(HelperKtimeGetNS), exit())
 	for _, v := range releases {
-		a := Verify(insns, WithHelpers(set), WithKernel(v))
-		b := Verify(insns, WithHelpers(set), WithKernel(v), WithProgramType(progs.TypeXDP))
+		a := Validate(insns, WithHelpers(set), WithKernel(v))
+		b := Validate(insns, WithHelpers(set), WithKernel(v), WithProgramType(progs.TypeXDP))
 		if fmt.Sprint(a) != fmt.Sprint(b) {
 			t.Errorf("%v: with a program type %v, without %v", v, b, a)
 		}
 	}
-	err := Verify(insns, WithHelpers(set), WithKernel(mustVersion(t, "6.3")), WithProgramType(progs.TypeNetfilter))
+	err := Validate(insns, WithHelpers(set), WithKernel(mustVersion(t, "6.3")), WithProgramType(progs.TypeNetfilter))
 	if want := "pc 1: ebpf: unsupported by the target kernel: program type netfilter requires kernel 6.4 (target 6.3)"; err == nil || err.Error() != want {
 		t.Errorf("netfilter on 6.3: %v, want %q", err, want)
 	}
-	if err := Verify(insns, WithHelpers(set), WithKernel(mustVersion(t, "6.4")), WithProgramType(progs.TypeNetfilter)); err != nil {
+	if err := Validate(insns, WithHelpers(set), WithKernel(mustVersion(t, "6.4")), WithProgramType(progs.TypeNetfilter)); err != nil {
 		t.Errorf("netfilter on 6.4: %v", err)
 	}
 	// A strict check against a mainline release: what the tables date is
 	// known; what they do not name is not.
-	if err := Verify(insns, WithHelpers(set), WithKernel(mustVersion(t, "6.1")), WithStrictFeatures()); err != nil {
+	if err := Validate(insns, WithHelpers(set), WithKernel(mustVersion(t, "6.1")), WithStrictFeatures()); err != nil {
 		t.Errorf("strict, dated helper: %v", err)
 	}
-	err = Verify(prog(movK(R0, 0), callH(399), exit()), WithHelpers(set), WithKernel(mustVersion(t, "6.1")), WithStrictFeatures())
+	err = Validate(prog(movK(R0, 0), callH(399), exit()), WithHelpers(set), WithKernel(mustVersion(t, "6.1")), WithStrictFeatures())
 	if want := "pc 1: ebpf: unsupported by the target kernel: helper 399 was not measured on mainline-6.1"; err == nil || err.Error() != want {
 		t.Errorf("strict, undated helper: %v, want %q", err, want)
 	}
@@ -334,11 +334,11 @@ func TestFeaturesNilAndOrder(t *testing.T) {
 		"kernel, zero": {WithKernel(old), WithKernel(bpf.KernelVersion{})},
 		"nil option":   {nil, WithFeatures(nil)},
 	} {
-		if err := Verify(insns, opts...); err != nil {
+		if err := Validate(insns, opts...); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if err := Verify(insns, WithFeatures(nil), WithKernel(old)); !errors.Is(err, ErrUnsupportedByKernel) {
+	if err := Validate(insns, WithFeatures(nil), WithKernel(old)); !errors.Is(err, ErrUnsupportedByKernel) {
 		t.Errorf("nil, kernel: %v", err)
 	}
 }
@@ -375,7 +375,7 @@ func FuzzFeaturesEquivalence(f *testing.F) {
 			a := append(slices.Clone(opts), extra...)
 			b := slices.Clone(a)
 			a, b = append(a, WithKernel(v)), append(b, mainlineOption(v))
-			ea, eb := Verify(insns, a...), Verify(insns, b...)
+			ea, eb := Validate(insns, a...), Validate(insns, b...)
 			if fmt.Sprint(ea) != fmt.Sprint(eb) {
 				t.Fatalf("Verify at %v: WithKernel %v, WithFeatures %v", v, ea, eb)
 			}

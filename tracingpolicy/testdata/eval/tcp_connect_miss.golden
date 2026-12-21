@@ -1,0 +1,5 @@
+policy connect, kprobe tcp_connect (spec.kprobes[0])
+  selector 0: no match
+    matchArgs[0] arg 0 (sock) DAddr [127.0.0.1/8 192.168.0.0/16]: daddr 8.8.8.8 [AF_INET :0 -> 8.8.8.8:0] no match
+  no selector matches
+  result: not posted

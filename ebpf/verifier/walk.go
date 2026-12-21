@@ -1,0 +1,674 @@
+package verifier
+
+import (
+	"bytes"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"hash/maphash"
+	"io"
+	"slices"
+
+	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/maps"
+)
+
+// errf builds a rejection. The instruction is filled in by the walk.
+func errf(kind Kind, format string, args ...any) *Error {
+	return &Error{Insn: -1, Msg: fmt.Sprintf(format, args...), Kind: kind}
+}
+
+// notImpl builds an error for something the verifier cannot judge yet.
+func notImpl(format string, args ...any) error {
+	return fmt.Errorf("%w: %s", ErrNotImplemented, fmt.Sprintf(format, args...))
+}
+
+// annotate adds the source line to a rejection.
+func (p *Program) annotate(err error) error {
+	var e *Error
+	if errors.As(err, &e) && e.Insn >= 0 && e.Line == nil {
+		e.Line = lineFor(p.Lines, e.Insn)
+	}
+	return err
+}
+
+// stored is a state kept for pruning.
+type stored struct {
+	// st is the state, with the registers that no path from its
+	// instruction reads cleared.
+	st *verifierState
+
+	// parent is the stored state that the path stored this one under.
+	parent *stored
+
+	// pc is the instruction the state is about to run.
+	pc int
+
+	// live counts the unfinished paths that descend from this state. Until
+	// it drops to zero the state is still being explored and cannot prune.
+	live int
+
+	// fp is the fingerprint of st: identical states have equal ones.
+	fp uint64
+
+	// regFP is the fingerprint of the registers of st: states whose
+	// registers sameRegs matches have equal ones.
+	regFP uint64
+}
+
+// branch is a path that waits for its turn.
+type branch struct {
+	st *verifierState
+
+	// anc is the stored state nearest to the path's start.
+	anc *stored
+}
+
+// callEdge is one bpf-to-bpf call between subprograms.
+type callEdge struct {
+	callee int
+	pc     int
+}
+
+// walker holds the state of one verification.
+type walker struct {
+	p   *Program
+	c   *config
+	g   *graph
+	lim limits
+	ctx ctxRules
+	log io.Writer
+
+	processed int
+	nextID    uint32
+	scratch   []byte
+
+	// states are the stored states by instruction.
+	states  [][]*stored
+	nstates int
+
+	// compares counts the full comparisons of two states, the work that
+	// grows with the number of stored states.
+	compares int
+
+	// deferred holds the rejections of instructions that the kernel
+	// reports only when a path reaches them, by slot.
+	deferred map[int]*Error
+
+	// depth is the deepest stack use seen in each subprogram, calls the
+	// calls seen from each.
+	depth []int
+	calls [][]callEdge
+
+	// globals are the global functions by first slot, globalQueue the ones
+	// still to walk, and root the one being walked, nil for the main
+	// program.
+	globals     map[int]*globalFunc
+	globalQueue []*globalFunc
+	root        *globalFunc
+}
+
+// walkStats are the work counts of one walk, kept whether it accepts or
+// rejects. Tests bound them instead of timing the walk.
+type walkStats struct {
+	processed int
+	compares  int
+}
+
+// withStats makes Verify store the work counts of its walk in s.
+func withStats(s *walkStats) Option {
+	return func(c *config) { c.stats = s }
+}
+
+func (w *walker) newID() uint32 {
+	w.nextID++
+	return w.nextID
+}
+
+func (w *walker) noteCall(from, to, pc int) {
+	for _, e := range w.calls[from] {
+		if e.callee == to {
+			return
+		}
+	}
+	w.calls[from] = append(w.calls[from], callEdge{callee: to, pc: pc})
+}
+
+// verify is the path walk.
+func verify(p *Program, c *config) (*Result, error) {
+	deferred, err := structure(p, c)
+	if err != nil {
+		return nil, p.annotate(err)
+	}
+	lim := c.limits()
+	g, err := buildGraph(p, c, lim)
+	if err != nil {
+		return nil, p.annotate(missingHelper(err, deferred))
+	}
+	w := &walker{
+		p: p, c: c, g: g, lim: lim, log: c.log, deferred: deferred,
+		states: make([][]*stored, g.n),
+		depth:  make([]int, len(g.starts)),
+		calls:  make([][]callEdge, len(g.starts)),
+	}
+	w.ctx = contextFor(p, c)
+	w.globals = globalsOf(p, c, g)
+	err = w.run()
+	if c.stats != nil {
+		*c.stats = walkStats{processed: w.processed, compares: w.compares}
+	}
+	if err != nil {
+		return nil, p.annotate(missingHelper(err, deferred))
+	}
+	if err := w.checkStackDepth(); err != nil {
+		return nil, p.annotate(err)
+	}
+	for _, e := range deferred {
+		if e.Kind == KindStructure {
+			// No path reached the malformed instruction. Whether the
+			// kernel's bounds tracking of that release proves the code
+			// dead the way this walk does is not known, so the verdict is
+			// left open. A call of a missing helper that no path reaches
+			// is accepted: the kernel never looks it up, and it never
+			// runs.
+			return nil, notImpl("a malformed instruction sits in code that no path reaches")
+		}
+	}
+	return &Result{
+		Processed:  w.processed,
+		States:     w.nstates,
+		PeakStates: w.nstates,
+		StackDepth: slices.Clone(w.depth),
+	}, nil
+}
+
+// missingHelper turns a verdict the walk left open into the rejection of the
+// first call of a helper the kernel lacks, when the program has one. The
+// walk stopped before it could tell whether a path reaches the call, and
+// almost always one does.
+func missingHelper(err error, deferred map[int]*Error) error {
+	if !errors.Is(err, ErrNotImplemented) {
+		return err
+	}
+	var first *Error
+	for _, e := range deferred {
+		if e.Kind != KindStructure && (first == nil || e.Insn < first.Insn) {
+			first = e
+		}
+	}
+	if first == nil {
+		return err
+	}
+	return first
+}
+
+// run explores every path of the main program and then of the global
+// functions, depth first.
+func (w *walker) run() error {
+	init := newVerifierState(w.lim.stack, !w.c.privileged)
+	init.cur().Regs[1] = newPtr(PtrToCtx, 0)
+	if err := w.walkFrom(init); err != nil {
+		return err
+	}
+	return w.runGlobals()
+}
+
+// walkFrom explores every path from the state init.
+func (w *walker) walkFrom(init *verifierState) error {
+	cur := branch{st: init}
+	var pending []branch
+	for {
+		if err := w.path(&cur, &pending); err != nil {
+			return err
+		}
+		w.settle(cur.anc, -1)
+		if len(pending) == 0 {
+			return nil
+		}
+		cur = pending[len(pending)-1]
+		pending = pending[:len(pending)-1]
+	}
+}
+
+// settle adds delta to the unfinished-path count of s and all its ancestors.
+func (w *walker) settle(s *stored, delta int) {
+	for ; s != nil; s = s.parent {
+		s.live += delta
+	}
+}
+
+// path runs one path until it exits or is pruned.
+func (w *walker) path(cur *branch, pending *[]branch) error {
+	for {
+		st := cur.st
+		pc := st.InsnIdx
+		if w.g.prune[pc] {
+			hit, err := w.prune(cur, pc)
+			if err != nil {
+				return err
+			}
+			if hit {
+				return nil
+			}
+		}
+		w.processed++
+		if w.processed > w.lim.complexity {
+			return &Error{Insn: pc, Msg: fmt.Sprintf("BPF program is too large. Processed %d insn", w.processed), Kind: KindComplexity}
+		}
+		w.logInsn(pc, st)
+		alt, done, err := w.step(st, pc)
+		if err != nil {
+			var e *Error
+			if errors.As(err, &e) && e.Insn < 0 {
+				e.Insn = pc
+			}
+			return err
+		}
+		if alt != nil {
+			if len(*pending) >= maxJmpSeq {
+				return &Error{Insn: pc, Msg: fmt.Sprintf("The sequence of %d jumps is too complex.", len(*pending)), Kind: KindComplexity}
+			}
+			w.settle(cur.anc, 1)
+			*pending = append(*pending, branch{st: alt, anc: cur.anc})
+		}
+		if done {
+			return nil
+		}
+	}
+}
+
+// prune compares the state at a prune point with the states stored there. It
+// reports whether the path can stop, and fails on an infinite loop.
+func (w *walker) prune(cur *branch, pc int) (bool, error) {
+	st := cur.st
+	list := w.states[pc]
+	mayGoto := w.g.at[pc].Op == ebpf.OpMayGoto
+	for i := len(list) - 1; i >= 0; i-- {
+		s := list[i]
+		switch {
+		case s.live == 0:
+			w.compares++
+			if s.st.covers(st) {
+				return true, nil
+			}
+		case mayGoto && s.st.MayGotoDepth != st.MayGotoDepth:
+			// A may_goto loop that comes back to the same state is
+			// converged: its counter ends it.
+			w.compares++
+			if s.st.covers(st) {
+				return true, nil
+			}
+		}
+	}
+	snap := w.snapshot(st, pc)
+	fp, regFP := w.fingerprint(snap)
+	for _, s := range list {
+		if s.live > 0 && s.st.MayGotoDepth == snap.MayGotoDepth && w.sameLoopState(s, snap, fp, regFP) {
+			return false, &Error{Insn: pc, Msg: fmt.Sprintf("infinite loop detected at insn %d", pc), Kind: KindLoop}
+		}
+	}
+	if w.nstates < maxStoredStates && len(list) < maxStatesPerInsn {
+		s := &stored{st: snap, parent: cur.anc, pc: pc, live: 1, fp: fp, regFP: regFP}
+		w.states[pc] = append(list, s)
+		w.nstates++
+		cur.anc = s
+	}
+	return false, nil
+}
+
+// sameLoopState reports whether the state s that is still being explored at
+// this instruction shows that the path came around to where it was. Linux
+// 6.12 on compares exactly; older kernels take a state whose registers match
+// the earlier ones exactly and whose stack lies within the earlier one.
+func (w *walker) sameLoopState(s *stored, snap *verifierState, fp, regFP uint64) bool {
+	if w.c.rel.exactLoops {
+		if s.fp != fp {
+			return false
+		}
+		w.compares++
+		return identical(s.st, snap, w.c.rel.anyFrame)
+	}
+	if s.regFP != regFP {
+		return false
+	}
+	w.compares++
+	return sameRegs(s.st, snap) && s.st.covers(snap)
+}
+
+// snapshot copies st for the pruning cache and clears the registers that no
+// path from pc reads before it writes them.
+func (w *walker) snapshot(st *verifierState, pc int) *verifierState {
+	c := st.clone()
+	live := w.g.liveIn[pc]
+	f := c.Frames[c.Cur]
+	for r := 0; r < 10; r++ {
+		if live&bit(ebpf.Register(r)) == 0 {
+			f.Regs[r] = notInit()
+		}
+	}
+	for i := 0; i < c.Cur; i++ {
+		ret := c.Frames[i+1].CallSite + 1
+		keep := w.g.liveIn[ret] & calleeSaved
+		for r := 0; r < 10; r++ {
+			if keep&bit(ebpf.Register(r)) == 0 {
+				c.Frames[i].Regs[r] = notInit()
+			}
+		}
+	}
+	c.clearSingularIDs()
+	return c
+}
+
+// sameRegs reports whether a and b have the same frames holding the same
+// registers, IDs mapped one to one. Stack slots are not compared.
+func sameRegs(a, b *verifierState) bool {
+	if len(a.Frames) != len(b.Frames) || a.Cur != b.Cur {
+		return false
+	}
+	ids := map[uint32]uint32{}
+	back := map[uint32]uint32{}
+	for i, af := range a.Frames {
+		bf := b.Frames[i]
+		if af.CallSite != bf.CallSite || af.Subprog != bf.Subprog || af.Frame != bf.Frame {
+			return false
+		}
+		for r := range af.Regs {
+			if !regIdentical(&af.Regs[r], &bf.Regs[r], ids, back) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// identical reports whether two states hold the same values in every
+// register and stack byte, up to a renaming of IDs. With anyFrame, stack
+// pointers into different frames count as the same.
+func identical(a, b *verifierState, anyFrame bool) bool {
+	if len(a.Frames) != len(b.Frames) || a.Cur != b.Cur {
+		return false
+	}
+	ids := map[uint32]uint32{}
+	back := map[uint32]uint32{}
+	for i, af := range a.Frames {
+		bf := b.Frames[i]
+		if af.CallSite != bf.CallSite || af.Subprog != bf.Subprog || af.Frame != bf.Frame {
+			return false
+		}
+		for r := range af.Regs {
+			ar, br := af.Regs[r], bf.Regs[r]
+			if anyFrame && ar.Type == PtrToStack && br.Type == PtrToStack {
+				br.Frame = ar.Frame
+			}
+			if !regIdentical(&ar, &br, ids, back) {
+				return false
+			}
+		}
+		if af.Stack.limit != bf.Stack.limit || !bytes.Equal(af.Stack.kinds, bf.Stack.kinds) ||
+			!bytes.Equal(af.Stack.sizes, bf.Stack.sizes) {
+			return false
+		}
+		for s, ar := range af.Stack.spills {
+			br := bf.Stack.spills[s]
+			if (ar == nil) != (br == nil) || ar != nil && !regIdentical(ar, br, ids, back) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// fingerprintSeed seeds the fingerprints of one process.
+var fingerprintSeed = maphash.MakeSeed()
+
+// fingerprint hashes what identical compares, so that states that differ
+// are told apart without comparing every stack byte. IDs are left out, as
+// identical matches them up to a renaming. regs covers the frames and
+// their registers alone, what sameRegs compares.
+func (w *walker) fingerprint(s *verifierState) (full, regs uint64) {
+	var h, hr maphash.Hash
+	h.SetSeed(fingerprintSeed)
+	hr.SetSeed(fingerprintSeed)
+	buf := w.scratch[:0]
+	buf = binary.LittleEndian.AppendUint64(buf, uint64(len(s.Frames))<<32|uint64(s.Cur))
+	for _, f := range s.Frames {
+		buf = binary.LittleEndian.AppendUint64(buf, uint64(f.CallSite+1)<<32|uint64(f.Subprog)<<16|uint64(f.Frame))
+		for i := range f.Regs {
+			buf = appendReg(buf, &f.Regs[i])
+		}
+		_, _ = h.Write(buf)
+		_, _ = hr.Write(buf)
+		buf = buf[:0]
+		_, _ = h.Write(f.Stack.kinds)
+		for _, r := range f.Stack.spills {
+			if r != nil {
+				buf = appendReg(buf, r)
+			}
+		}
+		_, _ = h.Write(buf)
+		buf = buf[:0]
+	}
+	w.scratch = buf
+	return h.Sum64(), hr.Sum64()
+}
+
+// appendReg appends the fields of r that identical compares.
+func appendReg(buf []byte, r *regState) []byte {
+	buf = append(buf, byte(r.Type))
+	if r.Type == NotInit {
+		return buf
+	}
+	v := &r.Var
+	for _, x := range [...]uint64{v.Var.Value, v.Var.Mask, uint64(v.SMin), uint64(v.SMax), v.UMin, v.UMax,
+		uint64(v.S32Min)<<32 | uint64(uint32(v.S32Max)), uint64(v.U32Min)<<32 | uint64(v.U32Max)} {
+		buf = binary.LittleEndian.AppendUint64(buf, x)
+	}
+	return buf
+}
+
+func regIdentical(a, b *regState, ids, back map[uint32]uint32) bool {
+	if a.Type != b.Type {
+		return false
+	}
+	if a.Type == NotInit {
+		return true
+	}
+	if a.Var != b.Var {
+		return false
+	}
+	if a.Type == Scalar {
+		return true
+	}
+	if a.Off != b.Off || a.Range != b.Range || a.MemSize != b.MemSize || a.BTFID != b.BTFID ||
+		a.Frame != b.Frame || !sameMap(a.Map, b.Map) {
+		return false
+	}
+	if a.ID == 0 || b.ID == 0 {
+		return a.ID == b.ID
+	}
+	if m, ok := ids[a.ID]; ok {
+		return m == b.ID
+	}
+	if _, ok := back[b.ID]; ok {
+		return false
+	}
+	ids[a.ID], back[b.ID] = b.ID, a.ID
+	return true
+}
+
+// step runs the instruction at pc on st, and leaves st at the next
+// instruction. A conditional jump with two possible outcomes returns the
+// state of the branch not taken by st. done reports the end of the path.
+func (w *walker) step(st *verifierState, pc int) (alt *verifierState, done bool, err error) {
+	in := w.g.at[pc]
+	if e := w.deferred[pc]; e != nil {
+		return nil, false, e
+	}
+	st.cur().Stack.opts = w.stackOpts()
+	if in.Op.Class() == ebpf.ClassSTX && in.Op.Mode() == ebpf.ModeMEM {
+		w.assignSpillID(st, in)
+	}
+	next := pc + in.Slots()
+	switch in.Op.Class() {
+	case ebpf.ClassALU, ebpf.ClassALU64:
+		err = w.alu(st, in)
+	case ebpf.ClassLDX:
+		err = w.ldx(st, in)
+	case ebpf.ClassST, ebpf.ClassSTX:
+		err = w.stx(st, in)
+	case ebpf.ClassLD:
+		if in.Op == ebpf.OpLdImm64 {
+			err = w.ldImm64(st, in, pc)
+		} else {
+			err = w.legacyLoad(st, in)
+		}
+	default:
+		return w.jumpInsn(st, in, pc)
+	}
+	if err == nil {
+		st.InsnIdx = next
+	}
+	return nil, false, err
+}
+
+// jumpInsn runs an instruction of the jump classes.
+func (w *walker) jumpInsn(st *verifierState, in *ebpf.Instruction, pc int) (alt *verifierState, done bool, err error) {
+	next := pc + 1
+	switch in.Op {
+	case ebpf.OpExit:
+		done, err = w.exit(st)
+		return nil, done, err
+	case ebpf.OpCall:
+		err = w.call(st, in, pc)
+		if err != nil || in.Src == ebpf.CallPseudo {
+			return nil, false, err
+		}
+		st.InsnIdx = next
+		if in.Src == ebpf.CallHelper && in.Imm == helperTailCall && st.Cur > 0 && w.c.since(6, 19) {
+			// A tail call that succeeds ends the subprogram: the caller
+			// resumes with what the program it jumped to returns. Linux
+			// 6.19 follows that path too.
+			alt = st.clone()
+			if _, err := w.exit(alt); err != nil {
+				return nil, false, err
+			}
+			return alt, false, nil
+		}
+		return nil, false, nil
+	case ebpf.OpJA:
+		st.InsnIdx = pc + 1 + int(in.Off)
+		return nil, false, nil
+	case ebpf.OpGotol:
+		st.InsnIdx = pc + 1 + int(in.Imm)
+		return nil, false, nil
+	case ebpf.OpMayGoto:
+		if in.Off == 0 && !w.c.since(6, 14) {
+			// Linux 6.14 drops a may_goto that jumps to the next
+			// instruction; older releases refuse it.
+			return nil, false, errf(KindStructure, "invalid may_goto off %d imm %d", in.Off, in.Imm)
+		}
+		alt = st.clone()
+		alt.InsnIdx = pc + 1 + int(in.Off)
+		st.InsnIdx = next
+		st.MayGotoDepth++
+		return alt, false, nil
+	case ebpf.OpGotox:
+		return nil, false, notImpl("indirect jump")
+	case ebpf.OpCall | ebpf.Opcode(ebpf.SourceX):
+		return nil, false, errf(KindStructure, "invalid BPF_CALL: indirect calls are not supported")
+	}
+	alt, err = w.condJump(st, in, pc)
+	return alt, false, err
+}
+
+// ldImm64 runs a 64-bit immediate load.
+func (w *walker) ldImm64(st *verifierState, in *ebpf.Instruction, pc int) error {
+	f := st.cur()
+	d := in.Dst
+	switch in.Src {
+	case 0:
+		f.Regs[d] = constScalar(in.Imm64)
+	case ebpf.PseudoMapFD, ebpf.PseudoMapIdx:
+		m, err := w.mapAt(int(in.Imm))
+		if err != nil {
+			return err
+		}
+		r := newPtr(ConstPtrToMap, 0)
+		r.Map = m
+		f.Regs[d] = r
+	case ebpf.PseudoMapValue, ebpf.PseudoMapIdxValue:
+		m, err := w.mapAt(int(in.Imm))
+		if err != nil {
+			return err
+		}
+		off := int64(int32(in.Imm64 >> 32))
+		if m.Type != maps.TypeArray {
+			return errf(KindOther, "no direct value access support for this map type")
+		}
+		if off < 0 || off >= int64(m.ValueSize) || m.MaxEntries != 1 {
+			return errf(KindMemAccess, "invalid access to map value pointer, value_size=%d off=%d", m.ValueSize, off)
+		}
+		r := newPtr(PtrToMapValue, int32(off))
+		r.Map = m
+		f.Regs[d] = r
+	case ebpf.PseudoFunc:
+		f.Regs[d] = newPtr(PtrToFunc, 0)
+	case ebpf.PseudoBTFID:
+		r := newPtr(PtrToBTFID, 0)
+		r.BTFID = uint32(in.Imm)
+		f.Regs[d] = r
+	default:
+		return errf(KindStructure, "unrecognized bpf_ld_imm64 pseudo source %d", in.Src)
+	}
+	return nil
+}
+
+// mapAt returns the map that an LD_IMM64 names by index.
+func (w *walker) mapAt(i int) (*MapSpec, error) {
+	if i < 0 || i >= len(w.p.Maps) {
+		return nil, errf(KindOther, "fd %d is not pointing to valid bpf_map", i)
+	}
+	return &w.p.Maps[i], nil
+}
+
+// checkStackDepth applies the limit on the stack of a whole call chain, which
+// the kernel checks after the walk from the stack use of each subprogram. A
+// function that gets a private stack does not count towards it.
+func (w *walker) checkStackDepth() error {
+	private := w.c.privateStack(w.p.Type)
+	var visit func(sub, total, frames, site int) error
+	visit = func(sub, total, frames, site int) error {
+		if frames > w.lim.frames {
+			return &Error{Insn: site, Msg: fmt.Sprintf("the call stack of %d frames is too deep", frames), Kind: KindLimit}
+		}
+		if d := (max(w.depth[sub], 1) + 31) / 32 * 32; !private || d < privateStackMin {
+			total += d
+		}
+		if total > w.lim.stack {
+			return &Error{Insn: site, Msg: fmt.Sprintf("combined stack size of %d calls is %d. Too large", frames, total), Kind: KindLimit}
+		}
+		for _, e := range w.calls[sub] {
+			if err := visit(e.callee, total, frames+1, e.pc); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	return visit(0, 0, 1, -1)
+}
+
+// logInsn writes one line of the verifier log.
+func (w *walker) logInsn(pc int, st *verifierState) {
+	if w.log == nil {
+		return
+	}
+	in := w.g.at[pc]
+	line := fmt.Sprintf("%d: (%02x) %s ;", pc, uint8(in.Op), in)
+	f := st.cur()
+	for i, r := range f.Regs {
+		if r.Type != NotInit {
+			line += fmt.Sprintf(" R%d=%s", i, r)
+		}
+	}
+	_, _ = fmt.Fprintln(w.log, line)
+}

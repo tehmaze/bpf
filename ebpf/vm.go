@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf/ctx"
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/features"
@@ -21,6 +22,12 @@ type config struct {
 	maps    []maps.Map
 	helpers *HelperSet
 
+	// externs, ksyms and kfuncs resolve kfunc calls and ksym loads, see
+	// WithExterns.
+	externs []Extern
+	ksyms   map[string]uint64
+	kfuncs  *KfuncSet
+
 	// features gates what the program may use; nil restricts nothing. strict
 	// also rejects what it marks Unknown, and progType, when hasProgType is
 	// set, selects the helpers of that program type.
@@ -33,6 +40,9 @@ type config struct {
 	// it is set.
 	netOff int
 	hasNet bool
+
+	// verifier is the tracking verifier of WithVerifier, or nil.
+	verifier Verifier
 }
 
 // Option configures a [VM] created by [New].
@@ -59,7 +69,7 @@ func WithMaps(m ...maps.Map) Option {
 
 // WithNetworkOffset tells the legacy packet loads where the network header
 // starts in the packet, the index in the bytes that [VM.Run] and
-// [VM.RunContext] take. LD_ABS and LD_IND with an offset from SKF_NET_OFF
+// [VM.RunRaw] take. LD_ABS and LD_IND with an offset from SKF_NET_OFF
 // (-0x100000) up to -1 then read relative to it, as the kernel reads relative
 // to skb_network_offset. Without the option such loads fail like those of a
 // packet with no network header: they end the program with 0. Offsets from
@@ -97,7 +107,7 @@ func WithHelpers(h *HelperSet) Option {
 // # Memory model
 //
 // A pointer is uint64(regionID)<<32 | offset. Region 1 is the context (the
-// buffer given to [VM.Run], or the ctx of [VM.RunContext]), region 2 is the
+// buffer given to [VM.Run], or the ctx of [VM.RunRaw]), region 2 is the
 // read-only packet, and each call frame owns one stack region. Region ID 0 is
 // never valid, so a NULL pointer faults. Every load, store and atomic checks
 // region, bounds and writability and fails with [bpf.ErrOutOfBounds] on a
@@ -121,13 +131,18 @@ type VM struct {
 
 	// netOff is the network header index, or -1.
 	netOff int
+
+	// unverified is why the verifier of WithVerifier did not judge the
+	// program, or nil.
+	unverified error
 }
 
 // New compiles a program into a VM.
 //
-// New runs [Verify] on the program (with the same options) and compiles it.
+// New runs [Validate] on the program (with the same options) and compiles it.
 // With [WithFeatures] or [WithKernel] it also rejects maps whose type the
 // target kernel does not have, with an error wrapping [ErrUnsupportedByKernel].
+// With [WithVerifier] it then runs that verifier too.
 func New(insns []Instruction, opts ...Option) (*VM, error) {
 	cfg := newConfig(opts)
 	if err := cfg.checkMaps(); err != nil {
@@ -137,7 +152,11 @@ func New(insns []Instruction, opts ...Option) (*VM, error) {
 	if err != nil {
 		return nil, err
 	}
-	vm := &VM{ops: ops, limit: cfg.limit, maps: cfg.maps, fns: fns, helpers: cfg.helpers.snapshot(), netOff: -1}
+	reject, unverified := cfg.track(insns)
+	if reject != nil {
+		return nil, reject
+	}
+	vm := &VM{ops: ops, limit: cfg.limit, maps: cfg.maps, fns: fns, helpers: cfg.helpers.snapshot(), netOff: -1, unverified: unverified}
 	if cfg.hasNet {
 		vm.netOff = cfg.netOff
 	}
@@ -146,7 +165,7 @@ func New(insns []Instruction, opts ...Option) (*VM, error) {
 }
 
 // resolveMapValues looks up value 0 of the array map of every PseudoMapValue
-// load once. Verify has established that the map is an array, whose storage
+// load once. Validate has established that the map is an array, whose storage
 // is allocated at creation and never moves, so the slice stays valid for the
 // life of the VM and the interpreter can use it without further lookups. A
 // jump table has no storage of its own: its entries are laid out once, when
@@ -193,7 +212,10 @@ func newConfig(opts []Option) config {
 		}
 	}
 	if cfg.helpers == nil {
-		cfg.helpers = defaultHelpers
+		cfg.helpers = defaultHelpers()
+	}
+	if cfg.kfuncs == nil {
+		cfg.kfuncs = defaultKfuncSet()
 	}
 	return cfg
 }
@@ -209,12 +231,48 @@ func (vm *VM) Run(mem []byte) (uint64, error) {
 	return vm.run(mem, mem, uint64(len(clampRegion(mem))))
 }
 
-// RunContext executes the program with r1 holding a pointer to ctx (0 if ctx
+// RunRaw executes the program with r1 holding a pointer to ctx (0 if ctx
 // is empty); the other argument registers are zero. ctx is read-write. pkt is
 // the read-only packet region read by the legacy LD_ABS and LD_IND
 // instructions.
-func (vm *VM) RunContext(ctx, pkt []byte) (uint64, error) {
+func (vm *VM) RunRaw(ctx, pkt []byte) (uint64, error) {
 	return vm.run(ctx, pkt, 0)
+}
+
+// RunContext executes the program on a typed context, such as a [ctx.XDP] or a
+// [ctx.SKB], with r1 pointing to it. Loads and stores through r1 are checked
+// against the context's [ctx.Layout] and rewritten as the kernel rewrites
+// them: a load of xdp_md.data yields a pointer into the packet, which the
+// program can then read and, where the program type allows, write. env is
+// the world the helpers see; nil means the zero [ctx.Env].
+//
+// A load or store through the context pointer must pass [ctx.Layout.Access];
+// one that does not fails the run with an error wrapping both
+// [bpf.ErrOutOfBounds] and [ctx.ErrAccess]. The packet
+// region is [ctx.Context.Packet], read-only unless the context says
+// otherwise; LD_ABS and LD_IND read it relative to where the context says
+// the data starts.
+func (vm *VM) RunContext(c ctx.Context, env *ctx.Env) (uint64, error) {
+	layout := c.Layout()
+	if layout == nil {
+		return 0, fmt.Errorf("%w: the context has no layout", bpf.ErrInvalidProgram)
+	}
+	m := machines.Get().(*machine)
+	m.regions[regionCtx] = region{writable: true}
+	pkt, writable := c.Packet()
+	m.regions[regionPacket] = region{buf: clampRegion(pkt), writable: writable}
+	m.regs = [16]uint64{}
+	m.tailCalls = 0
+	m.regs[1] = uint64(regionCtx) << 32
+	m.ctx, m.layout = c, layout
+	m.hdrs, _ = c.(ctx.Headers)
+	if env != nil {
+		m.env = env
+	}
+	ret, err := vm.exec(m)
+	m.release()
+	machines.Put(m)
+	return ret, err
 }
 
 func clampRegion(b []byte) []byte {

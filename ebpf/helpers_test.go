@@ -544,7 +544,7 @@ func TestHelperErrorAndCustom(t *testing.T) {
 	}
 	// The packet is read-only.
 	vm2, _ := New(prog(ld64(R1, 2<<32), callH(3), exit()), WithHelpers(set))
-	if _, err := vm2.RunContext(nil, mem); !errors.Is(err, bpf.ErrOutOfBounds) {
+	if _, err := vm2.RunRaw(nil, mem); !errors.Is(err, bpf.ErrOutOfBounds) {
 		t.Fatalf("write to packet: %v", err)
 	}
 	// Register(nil) removes; a removed helper no longer verifies.

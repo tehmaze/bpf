@@ -1,0 +1,63 @@
+# Socket address and port operators on the sock argument of tcp_connect.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-sock
+spec:
+  kprobes:
+    - call: tcp_connect
+      syscall: false
+      message: daddr
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: DAddr
+              values: ["127.0.0.0/8"]
+    - call: tcp_connect
+      syscall: false
+      message: notdaddr
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: NotDAddr
+              values: ["127.0.0.1/32"]
+    - call: tcp_connect
+      syscall: false
+      message: dport
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: DPort
+              values: ["8080"]
+    - call: tcp_connect
+      syscall: false
+      message: notdport
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: NotDPort
+              values: ["8080"]

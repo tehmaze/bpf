@@ -1,0 +1,111 @@
+{
+  "scenario": "sys_clock_settime",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text"
+    ],
+    "pid": 65,
+    "started": "2026-12-20T15:26:54.529704254Z",
+    "ready": "2026-12-20T15:27:33.647738235Z",
+    "start_seconds": 39.118025981,
+    "stopped": "2026-12-20T15:27:36.687337831Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "settime-realtime",
+      "argv": [
+        "/usr/bin/tvw",
+        "clock-settime"
+      ],
+      "pid": 77,
+      "start": "2026-12-20T15:27:34.161177417Z",
+      "end": "2026-12-20T15:27:34.271319742Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"clock-settime\",\"ret\":0,\"errno\":0,\"calls\":[{\"name\":\"clock_settime\",\"ret\":0,\"errno\":0}]}\n",
+      "result": {
+        "op": "clock-settime",
+        "ret": 0,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "clock_settime",
+            "ret": 0,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "settime-monotonic",
+      "argv": [
+        "/usr/bin/tvw",
+        "clock-settime",
+        "1"
+      ],
+      "pid": 81,
+      "start": "2026-12-20T15:27:34.57925045Z",
+      "end": "2026-12-20T15:27:34.61831592Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"clock-settime\",\"ret\":-1,\"errno\":22,\"errname\":\"EINVAL\",\"calls\":[{\"name\":\"clock_settime\",\"ret\":-1,\"errno\":22,\"errname\":\"EINVAL\"}]}\n",
+      "result": {
+        "op": "clock-settime",
+        "ret": -1,
+        "errno": 22,
+        "errname": "EINVAL",
+        "calls": [
+          {
+            "name": "clock_settime",
+            "ret": -1,
+            "errno": 22,
+            "errname": "EINVAL"
+          }
+        ]
+      }
+    },
+    {
+      "name": "settime-as-uid-1000",
+      "argv": [
+        "/usr/bin/tvw",
+        "clock-settime"
+      ],
+      "pid": 85,
+      "start": "2026-12-20T15:27:34.925326616Z",
+      "end": "2026-12-20T15:27:34.969433147Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"clock-settime\",\"ret\":-1,\"errno\":1,\"errname\":\"EPERM\",\"calls\":[{\"name\":\"clock_settime\",\"ret\":-1,\"errno\":1,\"errname\":\"EPERM\"}]}\n",
+      "result": {
+        "op": "clock-settime",
+        "ret": -1,
+        "errno": 1,
+        "errname": "EPERM",
+        "calls": [
+          {
+            "name": "clock_settime",
+            "ret": -1,
+            "errno": 1,
+            "errname": "EPERM"
+          }
+        ]
+      }
+    }
+  ]
+}

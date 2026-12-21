@@ -6,6 +6,7 @@ import (
 	"maps"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf/ctx"
 	ebpfmaps "github.com/tehmaze/bpf/ebpf/maps"
 )
 
@@ -84,6 +85,14 @@ func (h *HelperSet) Register(id int32, fn HelperFunc) {
 func (h *HelperSet) Has(id int32) bool {
 	_, ok := h.fns[id]
 	return ok
+}
+
+// Lookup returns helper id, so that a caller can wrap it and register the
+// wrapper under the same or another ID. It reports false when id is not
+// registered.
+func (h *HelperSet) Lookup(id int32) (HelperFunc, bool) {
+	fn, ok := h.fns[id]
+	return fn, ok
 }
 
 func (h *HelperSet) snapshot() map[int32]HelperFunc {
@@ -186,13 +195,30 @@ func (c *Call) CString(ptr, limit uint64) ([]byte, error) {
 }
 
 // Map resolves a map handle, as loaded by LD_IMM64 with source
-// [PseudoMapFD], to the map of the running program.
+// [PseudoMapFD], to the map of the running program. A handle that
+// bpf_map_lookup_elem returned for a map of maps (see [Call.InnerMapHandle]) resolves
+// to the inner map.
 func (c *Call) Map(ptr uint64) (ebpfmaps.Map, error) {
+	if ptr>>32 == regionMap && uint32(ptr)&innerHandle != 0 {
+		i := uint64(uint32(ptr) &^ innerHandle)
+		if i >= uint64(len(c.m.inner)) {
+			return nil, fmt.Errorf("%w: %#x is not a map handle", bpf.ErrInvalidProgram, ptr)
+		}
+		return c.m.inner[i], nil
+	}
 	ms := c.m.vm.maps
 	if ptr>>32 != regionMap || uint64(uint32(ptr)) >= uint64(len(ms)) {
 		return nil, fmt.Errorf("%w: %#x is not a map handle", bpf.ErrInvalidProgram, ptr)
 	}
 	return ms[uint32(ptr)], nil
+}
+
+// InnerMapHandle returns a handle to an inner map that the program can pass
+// to the helpers that take a map, as the kernel's lookup in a map of maps
+// does. The same map has the same handle during a run. It fails with
+// [ErrInnerMapLimit] after too many distinct inner maps in one run.
+func (c *Call) InnerMapHandle(inner ebpfmaps.Map) (uint64, error) {
+	return c.m.innerMap(inner)
 }
 
 // MapValue maps the storage of a map value (as returned by Lookup) into the
@@ -264,3 +290,15 @@ func (c *Call) Exit(r0 uint64) {
 	c.act = actExit
 	c.exitVal = r0
 }
+
+// Env returns the environment of the run: the one given to [VM.RunContext], or
+// the zero [ctx.Env] for other runs and when none was given. It is never nil.
+func (c *Call) Env() *ctx.Env { return c.m.env }
+
+// CPU returns the CPU the run is on, [ctx.Env.CPU]: the slot of per-CPU maps
+// that the helpers use.
+func (c *Call) CPU() uint32 { return c.m.env.CPU }
+
+// Context returns the context of a run started by [VM.RunContext], nil for
+// [VM.Run] and [VM.RunRaw].
+func (c *Call) Context() ctx.Context { return c.m.ctx }

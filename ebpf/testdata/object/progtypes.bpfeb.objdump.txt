@@ -1,0 +1,158 @@
+
+progtypes.bpfeb.o:	file format elf64-bpf
+
+Disassembly of section socket:
+
+0000000000000000 <socket_prog>:
+       0:	w0 = 0x1
+       1:	exit
+
+Disassembly of section xdp:
+
+0000000000000000 <xdp_prog>:
+       0:	w0 = 0x2
+       1:	exit
+
+Disassembly of section xdp.frags:
+
+0000000000000000 <xdp_frags_prog>:
+       0:	w0 = 0x3
+       1:	exit
+
+Disassembly of section tc:
+
+0000000000000000 <tc_prog>:
+       0:	w0 = 0x4
+       1:	exit
+
+Disassembly of section classifier:
+
+0000000000000000 <classifier_prog>:
+       0:	w0 = 0x5
+       1:	exit
+
+Disassembly of section kprobe/do_sys_openat2:
+
+0000000000000000 <kprobe_prog>:
+       0:	w0 = 0x6
+       1:	exit
+
+Disassembly of section kretprobe/do_sys_openat2:
+
+0000000000000000 <kretprobe_prog>:
+       0:	w0 = 0x7
+       1:	exit
+
+Disassembly of section ksyscall/execve:
+
+0000000000000000 <ksyscall_prog>:
+       0:	w0 = 0x8
+       1:	exit
+
+Disassembly of section tracepoint/syscalls/sys_enter_openat:
+
+0000000000000000 <tracepoint_prog>:
+       0:	w0 = 0x9
+       1:	exit
+
+Disassembly of section tp/sched/sched_switch:
+
+0000000000000000 <tp_prog>:
+       0:	w0 = 0xa
+       1:	exit
+
+Disassembly of section raw_tracepoint/sys_enter:
+
+0000000000000000 <raw_tracepoint_prog>:
+       0:	w0 = 0xb
+       1:	exit
+
+Disassembly of section tp_btf/sched_switch:
+
+0000000000000000 <tp_btf_prog>:
+       0:	w0 = 0xc
+       1:	exit
+
+Disassembly of section fentry/do_unlinkat:
+
+0000000000000000 <fentry_prog>:
+       0:	w0 = 0xd
+       1:	exit
+
+Disassembly of section fexit/do_unlinkat:
+
+0000000000000000 <fexit_prog>:
+       0:	w0 = 0xe
+       1:	exit
+
+Disassembly of section lsm/file_open:
+
+0000000000000000 <lsm_prog>:
+       0:	w0 = 0xf
+       1:	exit
+
+Disassembly of section lsm.s/bprm_check_security:
+
+0000000000000000 <lsm_sleepable_prog>:
+       0:	w0 = 0x10
+       1:	exit
+
+Disassembly of section cgroup_skb/ingress:
+
+0000000000000000 <cgroup_skb_prog>:
+       0:	w0 = 0x11
+       1:	exit
+
+Disassembly of section cgroup/connect4:
+
+0000000000000000 <cgroup_sock_addr_prog>:
+       0:	w0 = 0x12
+       1:	exit
+
+Disassembly of section sk_skb/stream_verdict:
+
+0000000000000000 <sk_skb_prog>:
+       0:	w0 = 0x13
+       1:	exit
+
+Disassembly of section sk_msg:
+
+0000000000000000 <sk_msg_prog>:
+       0:	w0 = 0x14
+       1:	exit
+
+Disassembly of section sockops:
+
+0000000000000000 <sockops_prog>:
+       0:	w0 = 0x15
+       1:	exit
+
+Disassembly of section perf_event:
+
+0000000000000000 <perf_event_prog>:
+       0:	w0 = 0x16
+       1:	exit
+
+Disassembly of section uprobe//bin/sh:main:
+
+0000000000000000 <uprobe_prog>:
+       0:	w0 = 0x17
+       1:	exit
+
+Disassembly of section iter/task:
+
+0000000000000000 <iter_task_prog>:
+       0:	w0 = 0x18
+       1:	exit
+
+Disassembly of section syscall:
+
+0000000000000000 <syscall_prog>:
+       0:	w0 = 0x19
+       1:	exit
+
+Disassembly of section mystery/thing:
+
+0000000000000000 <unknown_section_prog>:
+       0:	w0 = 0x1a
+       1:	exit

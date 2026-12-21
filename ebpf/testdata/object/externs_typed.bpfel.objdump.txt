@@ -1,0 +1,16 @@
+
+externs_typed.bpfel.o:	file format elf64-bpf
+
+Disassembly of section kprobe/do_sys_openat2:
+
+0000000000000000 <typed_ksym_prog>:
+       0:	r1 = 0x0 ll
+		0000000000000000:  R_BPF_64_64	runqueues
+       2:	w0 = *(u32 *)(r1 + 0x0)
+       3:	exit
+
+0000000000000020 <weak_typed_ksym_prog>:
+       4:	r1 = 0x0 ll
+		0000000000000020:  R_BPF_64_64	weak_runqueues
+       6:	r0 = *(u64 *)(r1 + 0x8)
+       7:	exit

@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -20,10 +21,16 @@ import (
 
 // Config describes one VM run.
 type Config struct {
-	// QEMU is the qemu-system-x86_64 binary; empty means look it up in PATH.
+	// Arch is the guest architecture, a GOARCH value: "amd64" (the default
+	// when empty) or "arm64". InitBinary and TestBinary must be built for it.
+	Arch string
+
+	// QEMU is the qemu binary; empty means qemu-system-x86_64 or, for an
+	// arm64 guest, qemu-system-aarch64, looked up in PATH.
 	QEMU string
 
-	// Kernel is the path of the bzImage to boot.
+	// Kernel is the path of the kernel image to boot: a bzImage for amd64,
+	// an uncompressed Image for arm64.
 	Kernel string
 
 	// InitBinary is the static linux/amd64 guest init (cmd/bpf-loadcheck-init).
@@ -57,8 +64,9 @@ type Config struct {
 	// CPUs is the number of guest CPUs; zero means 2.
 	CPUs int
 
-	// Accel is "auto", "kvm" or "tcg". Empty means auto: KVM if /dev/kvm is
-	// usable, else TCG software emulation.
+	// Accel is "auto", "kvm", "hvf" or "tcg". Empty means auto: KVM if
+	// /dev/kvm is usable, for an arm64 guest on an arm64 macOS host HVF,
+	// else TCG software emulation.
 	Accel string
 
 	// Timeout bounds the whole run, boot included. Zero means no limit.
@@ -106,19 +114,62 @@ func KVMUsable() bool {
 	return true
 }
 
-// ResolveAccel returns the accelerator a run with Config.Accel set to accel
-// uses: "kvm" or "tcg". Auto (or empty) picks KVM if /dev/kvm is usable.
-func ResolveAccel(accel string) (string, error) {
+// ResolveAccel returns the accelerator an amd64 run with Config.Accel set to
+// accel uses: "kvm", "hvf" or "tcg". Auto (or empty) picks KVM if /dev/kvm is
+// usable, else TCG. See [ResolveAccelFor] for other guests.
+func ResolveAccel(accel string) (string, error) { return ResolveAccelFor("amd64", accel) }
+
+// ResolveAccelFor returns the accelerator a run of an arch guest with
+// Config.Accel set to accel uses. Auto (or empty) falls back to "tcg" unless
+// the host can run the guest natively: KVM on Linux with a usable /dev/kvm
+// (an arm64 guest needs an arm64 host), and for an arm64 guest on an arm64
+// macOS host HVF, if the kernel reports hypervisor support.
+func ResolveAccelFor(arch, accel string) (string, error) {
 	switch accel {
 	case "", "auto":
-		if KVMUsable() {
+		switch {
+		case runtime.GOOS == "linux" && hostMatches(arch) && KVMUsable():
 			return "kvm", nil
+		case runtime.GOOS == "darwin" && arch == "arm64" && hostMatches(arch) && HVFUsable():
+			return "hvf", nil
 		}
 		return "tcg", nil
+	case "hvf":
+		if arch != "arm64" {
+			return "", fmt.Errorf("accelerator hvf runs arm64 guests only, not %s", arch)
+		}
+		return accel, nil
 	case "kvm", "tcg":
 		return accel, nil
 	}
-	return "", fmt.Errorf("unknown accelerator %q (want auto, kvm or tcg)", accel)
+	return "", fmt.Errorf("unknown accelerator %q (want auto, kvm, hvf or tcg)", accel)
+}
+
+// hostMatches reports whether the host CPU architecture is the guest's.
+func hostMatches(arch string) bool { return runtime.GOARCH == arch }
+
+// HVFUsable reports whether macOS reports Hypervisor.framework support
+// (sysctl kern.hv_support).
+func HVFUsable() bool {
+	out, err := exec.Command("sysctl", "-n", "kern.hv_support").Output()
+	return err == nil && strings.TrimSpace(string(out)) == "1"
+}
+
+// qemuBinary is the default qemu executable for a guest architecture.
+func qemuBinary(arch string) string {
+	if arch == "arm64" {
+		return "qemu-system-aarch64"
+	}
+	return "qemu-system-x86_64"
+}
+
+// checkArch rejects guest architectures the harness cannot boot.
+func checkArch(arch string) error {
+	switch arch {
+	case "", "amd64", "arm64":
+		return nil
+	}
+	return fmt.Errorf("unknown guest architecture %q (want amd64 or arm64)", arch)
 }
 
 // DataFile is a file to place in the initramfs.
@@ -213,7 +264,9 @@ const GuestPath = "/test"
 // first serial port is the console, on qemu's stdout. A non-empty data names
 // the file that receives the second serial port, ttyS1, over which the guest
 // init sends files back: the kernel never prints there, so its messages
-// cannot interleave with the frames.
+// cannot interleave with the frames. An arm64 guest (Config.Arch) has a
+// single PL011 serial port, the console, so data is ignored: the guest init
+// sends files over the console there.
 func QEMUArgs(c Config, accel, initrd, data string) []string {
 	mem := c.Memory
 	if mem == "" {
@@ -224,8 +277,21 @@ func QEMUArgs(c Config, accel, initrd, data string) []string {
 		cpus = 2
 	}
 	cpu := "max"
-	if accel == "kvm" {
+	if accel == "kvm" || accel == "hvf" {
 		cpu = "host"
+	}
+	if c.Arch == "arm64" {
+		return []string{
+			"-machine", "virt,accel=" + accel,
+			"-cpu", cpu,
+			"-m", mem,
+			"-smp", strconv.Itoa(cpus),
+			"-display", "none", "-monitor", "none", "-serial", "stdio",
+			"-no-reboot",
+			"-kernel", c.Kernel,
+			"-initrd", initrd,
+			"-append", "console=ttyAMA0 loglevel=4 panic=-1 rdinit=/init",
+		}
 	}
 	args := []string{
 		"-machine", "q35,accel=" + accel,
@@ -249,6 +315,9 @@ func QEMUArgs(c Config, accel, initrd, data string) []string {
 
 // Run boots the kernel and runs the test binary in it.
 func Run(ctx context.Context, c Config) (*Outcome, error) {
+	if err := checkArch(c.Arch); err != nil {
+		return nil, err
+	}
 	initBin, err := os.ReadFile(c.InitBinary)
 	if err != nil {
 		return nil, fmt.Errorf("guest init: %w", err)
@@ -276,13 +345,13 @@ func Run(ctx context.Context, c Config) (*Outcome, error) {
 		return nil, err
 	}
 
-	accel, err := ResolveAccel(c.Accel)
+	accel, err := ResolveAccelFor(c.Arch, c.Accel)
 	if err != nil {
 		return nil, err
 	}
 	qemu := c.QEMU
 	if qemu == "" {
-		qemu = "qemu-system-x86_64"
+		qemu = qemuBinary(c.Arch)
 	}
 
 	if c.Timeout > 0 {

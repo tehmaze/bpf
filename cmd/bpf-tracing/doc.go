@@ -1,0 +1,72 @@
+// Command bpf-tracing checks Tetragon TracingPolicy files offline.
+//
+// It parses a policy the way Tetragon does, evaluates recorded or
+// hand-written events against it, and reports what the policy decides and
+// which of its parts the events exercise. Nothing is loaded into a kernel.
+// The policies are read by package tracingpolicy.
+//
+// Usage:
+//
+//	bpf-tracing validate [flags] POLICY...
+//	bpf-tracing test     [flags] -policy FILE EVENTS...
+//	bpf-tracing explain  [flags] -policy FILE EVENTS...
+//	bpf-tracing coverage [flags] -policy FILE EVENTS...
+//	bpf-tracing version
+//
+// -release v1.8.0 or v1.7.1 picks the Tetragon release whose schema and
+// limits apply; the default is the newest. -allow-unsupported turns the
+// errors for what is not evaluated (uprobes, LSM hooks, some filters) into
+// warnings and drops those parts.
+//
+// validate prints the diagnostics of each policy file as
+// FILE:LINE:COL: error TPxxxx: PATH: message, and exits 1 if any file has
+// an error. -W adds the warnings.
+//
+// EVENTS are files of events. A JSON or JSON-lines file (.json, .jsonl, or "-"
+// for standard input) is Tetragon's export, as written by --export-filename
+// or tetra getevents; a YAML file (.yaml, .yml) holds hand-written fixtures,
+// described in tracingpolicy/testdata/fixtures/README.md. -format export or
+// -format fixtures overrides the extension. -policy names the policy and may
+// be repeated. -no-kprobe-multi says the agent attached kprobes one by one
+// (--disable-kprobe-multi, or a kernel before 5.18); by default the kprobes
+// of a policy share one kprobe-multi program, where Tetragon keeps a single
+// matchBinaries per selector index for all of them.
+//
+// test compares each event that carries an expectation with the verdict of
+// the policy. A fixture states its expectation in expect: the deciding
+// selector, the actions, whether the event is posted, whether the process is
+// killed, the errno of an override and the policy name. An exported event
+// expects what Tetragon did: the reported action and that the event was
+// posted. The killed and errno outcomes are compared when the fixture
+// states them. An event passes when the verdict of any hook of the policy
+// agrees, because Tetragon attaches every hook on its own. Exported events
+// are checked against the policy named in the event, and skipped when that
+// policy is not given; -all-policies checks them against every policy. A
+// fixture that names a policy in expect is treated the same way. An event
+// without an expectation is skipped.
+//
+// Each failing event is printed as one line, FAIL FILE:LINE: NAME (HOOK):
+// followed by what differs, and a summary line closes the output:
+//
+//	N events, M passed, K failed, S skipped
+//
+// -v prints the passing and skipped events too, and -explain prints the
+// explanation of each failure.
+//
+// explain prints the explanation of the verdict for each event: the hook,
+// each selector with the result of each filter, the deciding selector and
+// the actions that run. When several hooks of the policy match an event, the
+// verdict of each is shown. -event N picks the Nth event, counted from 1
+// over all files, and -name NAME the events with that name.
+//
+// coverage prints which hooks, selectors, filter values, binaries and
+// actions of the policy fired over the events, as text or, with -json, as a
+// JSON document per policy. -min RATIO makes the command exit 1 when the
+// share of fired items is under RATIO, a number from 0 to 1; -min-kind
+// selector=1,action=0.5 does so per kind of item (hook, selector, value,
+// filter, binary or action).
+//
+// The exit status is 0 on success, 1 when a policy has errors, an event
+// fails or the coverage is under the limit, and 2 for a usage error or a
+// file that cannot be read or parsed.
+package main

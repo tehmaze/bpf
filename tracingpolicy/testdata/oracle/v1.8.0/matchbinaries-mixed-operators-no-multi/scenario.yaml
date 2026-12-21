@@ -1,0 +1,43 @@
+name: matchbinaries-mixed-operators-no-multi
+description: >
+  Each of four operations runs from each helper copy. unlink is posted for
+  In /usr/bin/tvw, open for NotIn /usr/bin/tvw, link for Prefix /usr/local/
+  and symlink for Postfix /tvw (the first two copies).
+agent_args: [--disable-kprobe-multi]
+steps:
+  - name: unlink-first-binary
+    bin: /usr/bin/tvw
+    args: [unlink, /tmp/mb-x]
+  - name: unlink-second-binary
+    bin: /opt/tvm/other/tvw
+    args: [unlink, /tmp/mb-x]
+  - name: unlink-third-binary
+    bin: /usr/local/sbin/tvw-third
+    args: [unlink, /tmp/mb-x]
+  - name: open-first-binary
+    bin: /usr/bin/tvw
+    args: [open, /tmp/mb-x, rdonly]
+  - name: open-second-binary
+    bin: /opt/tvm/other/tvw
+    args: [open, /tmp/mb-x, rdonly]
+  - name: open-third-binary
+    bin: /usr/local/sbin/tvw-third
+    args: [open, /tmp/mb-x, rdonly]
+  - name: link-first-binary
+    bin: /usr/bin/tvw
+    args: [link, /tmp/mb-x, /tmp/mb-y]
+  - name: link-second-binary
+    bin: /opt/tvm/other/tvw
+    args: [link, /tmp/mb-x, /tmp/mb-y]
+  - name: link-third-binary
+    bin: /usr/local/sbin/tvw-third
+    args: [link, /tmp/mb-x, /tmp/mb-y]
+  - name: symlink-first-binary
+    bin: /usr/bin/tvw
+    args: [symlink, /tmp/mb-x, /tmp/mb-z]
+  - name: symlink-second-binary
+    bin: /opt/tvm/other/tvw
+    args: [symlink, /tmp/mb-x, /tmp/mb-z]
+  - name: symlink-third-binary
+    bin: /usr/local/sbin/tvw-third
+    args: [symlink, /tmp/mb-x, /tmp/mb-z]

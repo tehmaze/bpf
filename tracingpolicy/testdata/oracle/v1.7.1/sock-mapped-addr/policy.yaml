@@ -1,0 +1,105 @@
+# Address filters on the sock argument of tcp_connect for IPv4 and IPv4-mapped IPv6 destinations.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-sock
+spec:
+  kprobes:
+    - call: tcp_connect
+      syscall: false
+      message: daddr4
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: DAddr
+              values: ["127.0.0.0/8"]
+    - call: tcp_connect
+      syscall: false
+      message: notdaddr4
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: NotDAddr
+              values: ["127.0.0.0/8"]
+    - call: tcp_connect
+      syscall: false
+      message: daddr6any
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: DAddr
+              values: ["::/0"]
+    - call: tcp_connect
+      syscall: false
+      message: daddrmapped
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: DAddr
+              values: ["::ffff:127.0.0.0/104"]
+    - call: tcp_connect
+      syscall: false
+      message: notdaddr6
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: NotDAddr
+              values: ["::1/128"]
+    - call: tcp_connect
+      syscall: false
+      message: saddr4
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: SAddr
+              values: ["127.0.0.0/8"]
+    - call: tcp_connect
+      syscall: false
+      message: daddr6
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: DAddr
+              values: ["::1"]

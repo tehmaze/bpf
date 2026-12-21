@@ -1,0 +1,13 @@
+name: matchbinaries-prefix
+description: >
+  unlink from each helper copy; only /usr/local/sbin/tvw-third starts with /usr/local/.
+steps:
+  - name: unlink-first-binary
+    bin: /usr/bin/tvw
+    args: [unlink, /tmp/mb-x]
+  - name: unlink-second-binary
+    bin: /opt/tvm/other/tvw
+    args: [unlink, /tmp/mb-x]
+  - name: unlink-third-binary
+    bin: /usr/local/sbin/tvw-third
+    args: [unlink, /tmp/mb-x]

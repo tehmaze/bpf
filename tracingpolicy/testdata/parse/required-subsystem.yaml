@@ -1,0 +1,8 @@
+# want: error TP1004 spec.tracepoints[0].subsystem
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  tracepoints:
+  - event: sys_enter

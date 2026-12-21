@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"cmp"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -175,12 +177,259 @@ func ociArches(names []string) ([]Arch, error) {
 // ignored; so are unknown fields. Where several entries match one call, the
 // most restrictive action wins (see [Policy.Evaluate]), which can differ
 // from libseccomp's handling of conflicting rules.
+//
+// ParseOCI decodes like runc, with json.Unmarshal: unknown keys are
+// ignored, a key given twice keeps its last value, and keys match without
+// regard to case. Use it to accept the profiles runc accepts; use
+// [ParseOCIStrict] for profiles you author, where a misspelt key must not
+// pass silently.
 func ParseOCI(data []byte) (*Policy, error) {
 	var s ociSeccomp
 	if err := json.Unmarshal(data, &s); err != nil {
 		return nil, fmt.Errorf("seccomp: parsing OCI profile: %w", err)
 	}
 	return s.policy()
+}
+
+// ociKind is the JSON type a value of the schema must have.
+type ociKind uint8
+
+const (
+	ociObject ociKind = iota + 1
+	ociArray
+	ociString
+	ociUint
+)
+
+func (k ociKind) String() string {
+	switch k {
+	case ociObject:
+		return "an object"
+	case ociArray:
+		return "an array"
+	case ociString:
+		return "a string"
+	}
+	return "a non-negative integer"
+}
+
+// ociNode is the shape of one JSON value in the OCI LinuxSeccomp schema
+// that [ParseOCIStrict] checks.
+type ociNode struct {
+	kind ociKind
+
+	// fields lists the keys of an object, spelled as the runtime spec
+	// spells them.
+	fields map[string]*ociNode
+
+	// elem is the element of an array.
+	elem *ociNode
+
+	// nonEmpty rejects an empty array.
+	nonEmpty bool
+
+	// max is the largest value of an integer.
+	max uint64
+}
+
+var (
+	ociStringNode  = &ociNode{kind: ociString}
+	ociStringsNode = &ociNode{kind: ociArray, elem: ociStringNode}
+	ociU64Node     = &ociNode{kind: ociUint, max: 1<<64 - 1}
+	ociErrnoNode   = &ociNode{kind: ociUint, max: 0xffff}
+)
+
+var ociArgNode = &ociNode{kind: ociObject, fields: map[string]*ociNode{
+	"index":    {kind: ociUint, max: 5},
+	"value":    ociU64Node,
+	"valueTwo": ociU64Node,
+	"op":       ociStringNode,
+}}
+
+var ociSyscallNode = &ociNode{kind: ociObject, fields: map[string]*ociNode{
+	"names":    {kind: ociArray, elem: ociStringNode, nonEmpty: true},
+	"action":   ociStringNode,
+	"errnoRet": ociErrnoNode,
+	"args":     {kind: ociArray, elem: ociArgNode},
+}}
+
+var ociSeccompNode = &ociNode{kind: ociObject, fields: map[string]*ociNode{
+	"defaultAction":    ociStringNode,
+	"defaultErrnoRet":  ociErrnoNode,
+	"architectures":    ociStringsNode,
+	"flags":            ociStringsNode,
+	"listenerPath":     ociStringNode,
+	"listenerMetadata": ociStringNode,
+	"syscalls":         {kind: ociArray, elem: ociSyscallNode},
+}}
+
+// ParseOCIStrict parses the seccomp object of an OCI runtime-spec
+// config.json like [ParseOCI], but rejects what json.Unmarshal lets
+// through or reports without a location:
+//
+//   - a key the LinuxSeccomp schema does not have, a key given twice in one
+//     object, and a key whose case differs from the spec's spelling;
+//   - null in place of any value, such as "args": null;
+//   - a value of the wrong JSON type, such as "index": "1";
+//   - an index above 5, an errnoRet or defaultErrnoRet above 65535, and a
+//     value or valueTwo above 2^64-1, or any of them negative or fractional;
+//   - an empty names array.
+//
+// The error names the JSON path, such as syscalls[3].args[0].valeu.
+// Everything ParseOCI rejects is rejected too, and a profile both accept
+// gives the same policy.
+//
+// Use ParseOCIStrict for profiles you write or review yourself: a typo
+// such as "agrs" would otherwise drop the argument conditions and turn a
+// conditional allow into an unconditional one. Use ParseOCI to accept what
+// runc accepts, such as profiles that carry extra keys for other tools.
+func ParseOCIStrict(data []byte) (*Policy, error) {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	err := ociWalk(dec, ociSeccompNode, "")
+	var se *ociSchemaError
+	if errors.As(err, &se) {
+		return nil, fmt.Errorf("seccomp: parsing OCI profile: %w", err)
+	}
+	p, perr := ParseOCI(data)
+	if err != nil && perr == nil {
+		// Not expected: json.Unmarshal rejects what the decoder rejects.
+		return nil, fmt.Errorf("seccomp: parsing OCI profile: %w", err)
+	}
+	return p, perr
+}
+
+// ociSchemaError is a value that [ParseOCIStrict] rejects. Syntax errors
+// are left to [ParseOCI], so both report them alike.
+type ociSchemaError struct {
+	path, msg string
+}
+
+func (e *ociSchemaError) Error() string {
+	if e.path == "" {
+		return "top level: " + e.msg
+	}
+	return e.path + ": " + e.msg
+}
+
+// ociTokenType is the kind of the value tok starts, or zero for null and
+// booleans, which the schema has nowhere.
+func ociTokenType(tok json.Token) ociKind {
+	switch tok.(type) {
+	case string:
+		return ociString
+	case json.Number:
+		return ociUint
+	}
+	switch tok {
+	case json.Delim('{'):
+		return ociObject
+	case json.Delim('['):
+		return ociArray
+	}
+	return 0
+}
+
+// ociTokenKind names the JSON type of tok.
+func ociTokenKind(tok json.Token) string {
+	switch tok.(type) {
+	case nil:
+		return "null"
+	case string:
+		return "a string"
+	case json.Number:
+		return "a number"
+	case bool:
+		return "a boolean"
+	}
+	if tok == json.Delim('{') {
+		return "an object"
+	}
+	return "an array"
+}
+
+// ociWalk reads one JSON value from dec and checks it against n. path is
+// the JSON path of the value.
+func ociWalk(dec *json.Decoder, n *ociNode, path string) error {
+	tok, err := dec.Token()
+	if err != nil {
+		return err
+	}
+	if ociTokenType(tok) != n.kind {
+		return &ociSchemaError{path, fmt.Sprintf("want %v, got %s", n.kind, ociTokenKind(tok))}
+	}
+	switch n.kind {
+	case ociObject:
+		seen := map[string]bool{}
+		for dec.More() {
+			tok, err := dec.Token()
+			if err != nil {
+				return err
+			}
+			key, _ := tok.(string)
+			at := ociPathKey(path, key)
+			child, ok := n.fields[key]
+			if !ok {
+				for k := range n.fields {
+					if strings.EqualFold(k, key) {
+						return &ociSchemaError{at, fmt.Sprintf("key is spelled %q in the OCI runtime spec", k)}
+					}
+				}
+				return &ociSchemaError{at, "unknown key"}
+			}
+			if seen[key] {
+				return &ociSchemaError{at, "duplicate key"}
+			}
+			seen[key] = true
+			if err := ociWalk(dec, child, at); err != nil {
+				return err
+			}
+		}
+	case ociArray:
+		i := 0
+		for ; dec.More(); i++ {
+			if err := ociWalk(dec, n.elem, path+"["+strconv.Itoa(i)+"]"); err != nil {
+				return err
+			}
+		}
+		if i == 0 && n.nonEmpty {
+			return &ociSchemaError{path, "empty array"}
+		}
+	case ociUint:
+		// The literal itself, not a float64, so 2^64-1 is checked exactly.
+		lit := string(tok.(json.Number))
+		v, err := strconv.ParseUint(lit, 10, 64)
+		switch {
+		case errors.Is(err, strconv.ErrRange):
+			return &ociSchemaError{path, fmt.Sprintf("%s is out of range 0..%d", lit, n.max)}
+		case err != nil:
+			return &ociSchemaError{path, fmt.Sprintf("want a non-negative integer, got %s", lit)}
+		case v > n.max:
+			return &ociSchemaError{path, fmt.Sprintf("%s is out of range 0..%d", lit, n.max)}
+		}
+		return nil
+	default:
+		return nil
+	}
+	if _, err := dec.Token(); err != nil { // the closing delimiter
+		return err
+	}
+	return nil
+}
+
+// ociPathKey appends key to path, in brackets and quoted unless key is a
+// plain identifier.
+func ociPathKey(path, key string) string {
+	plain := key != "" && !strings.ContainsFunc(key, func(c rune) bool {
+		return c != '_' && (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9')
+	})
+	switch {
+	case !plain:
+		return path + "[" + strconv.Quote(key) + "]"
+	case path == "":
+		return key
+	}
+	return path + "." + key
 }
 
 func (s *ociSeccomp) policy() (*Policy, error) {
@@ -289,6 +538,19 @@ func ociConds(conds []Cond) ([]Cond, error) {
 // A rule with [Rule.Arches] fails with [ErrNotRepresentable] too, unless it
 // covers every architecture of the policy or the policy has only one.
 //
+// A Policy gives a call that several rules match the most restrictive of
+// their actions; libseccomp, which every OCI runtime builds the filter with,
+// does not (an unconditional rule wins over conditional ones, whatever their
+// actions). So where rules of one system call with different actions
+// overlap, MarshalOCI narrows the less restrictive ones by the calls the
+// more restrictive ones decide, which can split a rule into several entries
+// with one condition per argument, and checks that the result compiles to
+// the same filter. It fails with [ErrNotRepresentable] where libseccomp
+// would still see an overlap: rules that only meet once their conditions
+// are cut to the low 32 bits of a 32-bit ABI, or on [ArchI386] once
+// libseccomp folds the socket and IPC calls into socketcall and ipc and
+// drops their conditions on argument 0.
+//
 // OCI has no field for BadArchAction; policies with one other than
 // ActKillThread (libseccomp's default) fail with an error rather than
 // silently changing meaning.
@@ -316,7 +578,7 @@ func (p *Policy) MarshalOCI() ([]byte, error) {
 		conds []Cond
 		names map[string]bool
 	}
-	groups := map[string]*group{}
+	rules := make([]Rule, 0, len(p.Rules))
 	for i, r := range p.Rules {
 		if len(r.Arches) > 0 && len(p.Arches) > 1 {
 			for _, a := range p.Arches {
@@ -330,6 +592,22 @@ func (p *Policy) MarshalOCI() ([]byte, error) {
 			return nil, fmt.Errorf("rule %d (%s): %w", i, r.Syscall, err)
 		}
 		r.Conds = conds
+		rules = append(rules, r)
+	}
+	rules, changed, err := disjointRules(rules)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkOCIOverlap(p.Arches, rules); err != nil {
+		return nil, err
+	}
+	if changed {
+		if err := checkRewrite(p, rules); err != nil {
+			return nil, err
+		}
+	}
+	groups := map[string]*group{}
+	for _, r := range rules {
 		k := fmt.Sprintf("%08x|%s", uint32(r.Action), condKey(r.Conds))
 		g := groups[k]
 		if g == nil {

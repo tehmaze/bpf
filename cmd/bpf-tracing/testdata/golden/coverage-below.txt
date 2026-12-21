@@ -1,0 +1,14 @@
+policy deny-shadow: 1 events, 1 of 9 items fired (11.1%)
+
+not fired:
+spec.kprobes[0] kprobe security_file_permission  testdata/deny-shadow.yaml:7:7
+  selector selector 0  testdata/deny-shadow.yaml:15:11  spec.kprobes[0].selectors[0]
+  value    /etc/shadow  testdata/deny-shadow.yaml:20:15  spec.kprobes[0].selectors[0].matchArgs[0].values[0]
+  binary   /usr/bin/less  testdata/deny-shadow.yaml:16:15  spec.kprobes[0].selectors[0].matchBinaries[0].values[0]
+  action   Post  testdata/deny-shadow.yaml:25:15  spec.kprobes[0].selectors[0].matchActions[0]
+  selector selector 1  testdata/deny-shadow.yaml:26:11  spec.kprobes[0].selectors[1]
+  value    /etc/shadow  testdata/deny-shadow.yaml:31:15  spec.kprobes[0].selectors[1].matchArgs[0].values[0]
+  binary   /usr/bin/cat  testdata/deny-shadow.yaml:27:15  spec.kprobes[0].selectors[1].matchBinaries[0].values[0]
+  action   Sigkill  testdata/deny-shadow.yaml:36:15  spec.kprobes[0].selectors[1].matchActions[0]
+--- stderr ---
+bpf-tracing: policy deny-shadow: 11.1% of the items fired, under 90.0%

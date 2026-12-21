@@ -1,0 +1,42 @@
+apiVersion: tracing.maze.io/v1alpha1
+kind: TracingEvents
+events:
+- name: curl connects out
+  kprobe: tcp_connect
+  process: {binary: /usr/bin/curl, pid: 99}
+  args:
+  - label: sk
+    sock:
+      family: AF_INET
+      type: SOCK_STREAM
+      protocol: IPPROTO_TCP
+      state: TCP_SYN_SENT
+      saddr: 10.244.0.17
+      daddr: 104.18.26.120
+      sport: 54312
+      dport: 443
+  expect: {posted: true}
+- name: bind to a port
+  kprobe: __x64_sys_bind
+  process: {binary: /usr/bin/nc}
+  args:
+  - int: 3
+  - sockaddr: {family: AF_INET, addr: 0.0.0.0, port: 4444}
+  - int: 16
+  return: {int: 0}
+---
+apiVersion: tracing.maze.io/v1alpha1
+kind: TracingEvents
+events:
+- name: payload and caps
+  kprobe: security_bprm_check
+  process: {binary: /usr/bin/sudo}
+  args:
+  - bytes: hello
+  - base64: aGVsbG8=
+  - caps: [CAP_NET_RAW]
+  - capability: CAP_SYS_ADMIN
+  - capability: 12
+  - other: {module: kernel_module_hello, tainted: [OUT_OF_TREE]}
+  - skb: {family: AF_INET, protocol: IPPROTO_UDP, daddr: 8.8.8.8, dport: 53}
+  - path: /usr/bin/id

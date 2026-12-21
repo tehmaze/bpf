@@ -15,7 +15,7 @@ BUILD     := $(ROOT)/build
 TESTFLAGS ?=
 
 .PHONY: ci build vet lint test vuln loadcheck-host loadcheck loadcheck-matrix loadcheck-refresh loadcheck-clean \
-	corpus corpus-test profiles profiles-refresh profiles-docs
+	corpus corpus-test profiles profiles-refresh profiles-docs tetragonvm-smoke tetragonvm-smoke-arm64
 
 ci: build vet lint test vuln
 
@@ -46,7 +46,7 @@ loadcheck-host: $(BUILD)/loadcheck.test
 #   make loadcheck-matrix         run them in every pinned kernel, then aggregate
 #   make loadcheck-refresh        re-pin the kernel images (needs network)
 #   make corpus                   build the Linux verifier selftests into build/selftests (needs docker and network)
-#   make corpus-test              compare the pure-Go verifier and interpreter with that corpus
+#   make corpus-test              compare the pure-Go verifiers and interpreter with that corpus
 #
 # When build/selftests exists, the loadcheck targets also mount it in the guest
 # (at /src/build/selftests), where the loadcheck tests pick it up.
@@ -134,6 +134,20 @@ loadcheck-refresh:
 loadcheck-clean:
 	rm -rf $(BUILD)
 
+# --- Tetragon oracle ---------------------------------------------------------
+#
+# Runs the real Tetragon agent in a qemu guest on the smoke policy and checks
+# its verdicts. The Tetragon release tarball (it holds GPL BPF objects) and the
+# kernel are fetched into the user cache, never into the repository.
+# TETRAGONVM_ACCEL picks kvm, hvf or tcg (default: kvm when usable, else tcg).
+# TETRAGONVM_ARCH=arm64 boots an arm64 guest (hvf on an arm64 Mac).
+
+tetragonvm-smoke:
+	TETRAGONVM=1 go test -count=1 -timeout 15m -run TestRecordSmoke ./tetragonvm/
+
+tetragonvm-smoke-arm64:
+	TETRAGONVM=1 TETRAGONVM_ARCH=arm64 go test -count=1 -timeout 15m -run TestRecordSmoke ./tetragonvm/
+
 # --- Verifier selftest corpus ------------------------------------------------
 #
 # The selftests are GPL-2.0, so they are compiled on demand and never committed.
@@ -152,6 +166,7 @@ corpus:
 # Set SELFTESTS_RESULTS=/abs/file to also write one JSON line per case.
 corpus-test:
 	BPF_SELFTESTS_DIR="$(BUILD)/selftests" go test -run 'TestCorpus|TestFeaturesCorpus' -v ./selftests/ ./corpus/
+	BPF_SELFTESTS_DIR="$(BUILD)/selftests" go test -run TestAgreement -timeout 60m -v ./agreement/
 
 # --- Feature profiles --------------------------------------------------------
 #

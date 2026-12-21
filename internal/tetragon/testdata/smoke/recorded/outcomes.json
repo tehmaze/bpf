@@ -1,0 +1,155 @@
+{
+  "scenario": "smoke",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text",
+      "--disable-kprobe-multi"
+    ],
+    "pid": 65,
+    "started": "2026-12-20T14:43:53.292173592Z",
+    "ready": "2026-12-20T14:44:18.716345131Z",
+    "start_seconds": 25.424166539,
+    "stopped": "2026-12-20T14:44:22.443533346Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "open-protected-matching-binary",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/tvm-protected-a",
+        "rdonly|creat"
+      ],
+      "pid": 76,
+      "start": "2026-12-20T14:44:19.22633417Z",
+      "end": "2026-12-20T14:44:19.342684864Z",
+      "exit_code": -1,
+      "signal": "SIGKILL"
+    },
+    {
+      "name": "open-protected-other-binary",
+      "argv": [
+        "/opt/tvm/other/tvw",
+        "open",
+        "/tmp/tvm-protected-b",
+        "rdonly|creat"
+      ],
+      "pid": 81,
+      "start": "2026-12-20T14:44:19.64901369Z",
+      "end": "2026-12-20T14:44:19.758406342Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"open\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "open",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "open",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "open-denied-matching-binary",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/tvm-denied-a",
+        "rdonly|creat"
+      ],
+      "pid": 85,
+      "start": "2026-12-20T14:44:20.061474148Z",
+      "end": "2026-12-20T14:44:20.10044538Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":-1,\"errno\":1,\"errname\":\"EPERM\",\"calls\":[{\"name\":\"open\",\"ret\":-1,\"errno\":1,\"errname\":\"EPERM\"}]}\n",
+      "result": {
+        "op": "open",
+        "ret": -1,
+        "errno": 1,
+        "errname": "EPERM",
+        "calls": [
+          {
+            "name": "open",
+            "ret": -1,
+            "errno": 1,
+            "errname": "EPERM"
+          }
+        ]
+      }
+    },
+    {
+      "name": "open-denied-other-binary",
+      "argv": [
+        "/opt/tvm/other/tvw",
+        "open",
+        "/tmp/tvm-denied-b",
+        "rdonly|creat"
+      ],
+      "pid": 89,
+      "start": "2026-12-20T14:44:20.40410019Z",
+      "end": "2026-12-20T14:44:20.425360317Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"open\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "open",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "open",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "open-unlisted-matching-binary",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/tvm-unlisted",
+        "rdonly|creat"
+      ],
+      "pid": 93,
+      "start": "2026-12-20T14:44:20.735401165Z",
+      "end": "2026-12-20T14:44:20.76480334Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"open\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "open",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "open",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    }
+  ]
+}

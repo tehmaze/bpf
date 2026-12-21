@@ -1,0 +1,62 @@
+package verifier
+
+import (
+	"fmt"
+
+	"github.com/tehmaze/bpf/ebpf/progs"
+)
+
+// supportedTypes are the program types whose rules the package implements:
+// the context layout, the helpers on offer and the return value. Verify
+// judges only these. A context layout from package ctx is not enough to add
+// a type here, since each type also has rules of its own (the return range,
+// the helpers it may call, how global functions see their arguments), and a
+// program of a type without them could be accepted where the kernel
+// rejects it.
+var supportedTypes = map[progs.Type]bool{
+	progs.TypeSocketFilter: true,
+	progs.TypeSchedCLS:     true,
+	progs.TypeSchedACT:     true,
+	progs.TypeXDP:          true,
+	progs.TypeCgroupSKB:    true,
+
+	// The cgroup types whose return ranges retval.go has. Their contexts
+	// have no layout yet, so a program that reads its context is left
+	// unjudged.
+	progs.TypeCgroupSock:     true,
+	progs.TypeCgroupSockAddr: true,
+	progs.TypeCgroupDevice:   true,
+
+	// The tracing types. They have no return range and read their context
+	// through the layouts of package ctx.
+	progs.TypeKprobe:        true,
+	progs.TypeTracepoint:    true,
+	progs.TypeRawTracepoint: true,
+	progs.TypePerfEvent:     true,
+
+	// raw_tracepoint_writable finds a pointer to the tracepoint's buffer in
+	// args[0].
+	progs.TypeRawTracepointWritable: true,
+
+	// The flow dissector reads the packet and fills the flow keys.
+	progs.TypeFlowDissector: true,
+}
+
+// Supported reports whether Verify judges programs of type t. For other
+// types it returns an error wrapping [ErrNotImplemented].
+func Supported(t progs.Type) bool { return supportedTypes[t] }
+
+// checkSupported reports a program type that Verify cannot judge yet. It
+// rejects nothing.
+func checkSupported(p *Program) error {
+	if !supportedTypes[p.Type] {
+		return fmt.Errorf("%w: rules of %v programs", ErrNotImplemented, p.Type)
+	}
+	return nil
+}
+
+// withAnyProgramType lets Verify walk programs of every type, for the tests
+// of rules that belong to types that are not supported as a whole yet.
+func withAnyProgramType() Option {
+	return func(c *config) { c.anyType = true }
+}

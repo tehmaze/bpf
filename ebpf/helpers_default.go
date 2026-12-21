@@ -1,6 +1,7 @@
 package ebpf
 
 import (
+	"fmt"
 	"io"
 	"iter"
 	"math/rand/v2"
@@ -8,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
 )
 
@@ -21,6 +23,7 @@ const (
 	eFAULT  = 14
 	eINVAL  = 22
 	e2BIG   = 7
+	eRANGE  = 34
 	eNOTSUP = 95
 )
 
@@ -57,8 +60,10 @@ func WithRand(f func() uint32) HelperOption {
 
 var epoch = time.Now()
 
-// defaultHelpers is used by VMs created without [WithHelpers].
-var defaultHelpers = DefaultHelpers()
+// defaultHelpers returns the set used by VMs created without [WithHelpers].
+// It is built on first use, after every init function has added its
+// helpers to registrars.
+var defaultHelpers = sync.OnceValue(func() *HelperSet { return DefaultHelpers() })
 
 // DefaultHelpers returns a new set with the helpers of the Linux numbering
 // that make sense for a userspace interpreter:
@@ -72,7 +77,15 @@ var defaultHelpers = DefaultHelpers()
 //	 8 bpf_get_smp_processor_id  always 0
 //	12 bpf_tail_call         see below
 //	14 bpf_get_current_pid_tgid  always 0
+//	153 bpf_per_cpu_ptr      Env.PerCPUBase(cpu) + ptr, or 0 (see helpers_percpu_ptr.go)
+//	154 bpf_this_cpu_ptr     as 153 for the CPU of the run
 //	164 bpf_for_each_map_elem  calls a subprogram for each element
+//	195 bpf_map_lookup_percpu_elem  value of a per-CPU map on a given CPU
+//	156, 157, 158 bpf_task_storage_get, bpf_task_storage_delete,
+//	    bpf_get_current_task_btf  see helpers_task.go
+//	36, 127, 161, 183 to 185, 193 bpf_probe_write_user, bpf_seq_write,
+//	    bpf_ima_inode_hash, bpf_get_func_arg, bpf_get_func_ret,
+//	    bpf_get_func_arg_cnt, bpf_ima_file_hash  see helpers_tracing_misc.go
 //	181 bpf_loop             calls a subprogram nr_loops times
 //
 // The map helpers take a map handle (LD_IMM64 with [PseudoMapFD], see
@@ -81,6 +94,21 @@ var defaultHelpers = DefaultHelpers()
 // [bpf.ErrOutOfBounds]. map_lookup_elem maps the value into the guest, so
 // stores and atomics through the returned pointer modify the map. A run can
 // map at most 256 distinct values ([ErrRegionLimit]).
+//
+// On a map of maps ([maps.MapOfMaps]) map_lookup_elem returns a handle to the
+// inner map, which the program passes to any helper that takes a map, or 0
+// for an empty slot; a run can look up at most 4096 distinct inner maps
+// ([ErrInnerMapLimit]). As in the kernel, a program cannot update or delete
+// entries of a map of maps; the helpers fail the run with
+// [bpf.ErrInvalidProgram], where the kernel refuses to load the program.
+//
+// On a per-CPU map ([maps.PerCPU]) the helpers work on the slot of the CPU of
+// the run ([Call.CPU]): map_lookup_elem points to that slot, map_update_elem
+// writes it only, and a key it creates is zero on the other CPUs.
+// bpf_map_lookup_percpu_elem(map, key, cpu) points to the slot of any cpu, or
+// is 0 for a cpu the map does not have. On an LRU map ([maps.LRUHash],
+// [maps.LRUPerCPUHash]) map_update_elem evicts instead of failing with
+// -E2BIG. bpf_for_each_map_elem walks the slot of the CPU of the run.
 //
 // bpf_tail_call(ctx, prog_array, index) follows kernel/bpf/core.c
 // (___bpf_prog_run, JMP_TAIL_CALL): if index is in range, the entry holds an
@@ -127,8 +155,15 @@ func DefaultHelpers(opts ...HelperOption) *HelperSet {
 	h.Register(HelperGetCurrentPidTgid, func(*Call) (uint64, error) { return 0, nil })
 	h.Register(HelperForEachMapElem, helperForEachMapElem)
 	h.Register(HelperLoop, helperLoop)
+	for _, r := range registrars {
+		r(h, &cfg)
+	}
 	return h
 }
+
+// registrars add the helpers of the other helpers_*.go files to a new
+// default set, after the ones above.
+var registrars []func(*HelperSet, *helperConfig)
 
 func helperMapLookup(c *Call) (uint64, error) {
 	mp, err := c.Map(c.R1)
@@ -139,17 +174,39 @@ func helperMapLookup(c *Call) (uint64, error) {
 	if err != nil {
 		return 0, err
 	}
-	v := mp.Lookup(key)
+	if mm, ok := mp.(*maps.MapOfMaps); ok {
+		inner := mm.Get(key)
+		if inner == nil {
+			return 0, nil
+		}
+		return c.InnerMapHandle(inner)
+	}
+	var v []byte
+	if p, ok := mp.(maps.PerCPU); ok {
+		v = p.LookupCPU(key, c.CPU())
+	} else {
+		v = mp.Lookup(key)
+	}
 	if v == nil {
 		return 0, nil
 	}
 	return c.MapValue(v)
 }
 
+// cpuUpdater is implemented by the maps whose update depends on the CPU: the
+// per-CPU maps and [maps.LRUHash], which keeps a list per CPU with
+// maps.FlagNoCommonLRU.
+type cpuUpdater interface {
+	UpdateCPU(key, value []byte, cpu uint32, flags uint64) error
+}
+
 func helperMapUpdate(c *Call) (uint64, error) {
 	mp, err := c.Map(c.R1)
 	if err != nil {
 		return 0, err
+	}
+	if _, ok := mp.(*maps.MapOfMaps); ok {
+		return 0, fmt.Errorf("%w: a program cannot update a map of maps", bpf.ErrInvalidProgram)
 	}
 	key, err := c.Bytes(c.R2, uint64(mp.KeySize()))
 	if err != nil {
@@ -159,6 +216,9 @@ func helperMapUpdate(c *Call) (uint64, error) {
 	if err != nil {
 		return 0, err
 	}
+	if u, ok := mp.(cpuUpdater); ok {
+		return negErrno(maps.Errno(u.UpdateCPU(key, val, c.CPU(), c.R4))), nil
+	}
 	return negErrno(maps.Errno(mp.Update(key, val, c.R4))), nil
 }
 
@@ -166,6 +226,9 @@ func helperMapDelete(c *Call) (uint64, error) {
 	mp, err := c.Map(c.R1)
 	if err != nil {
 		return 0, err
+	}
+	if _, ok := mp.(*maps.MapOfMaps); ok {
+		return 0, fmt.Errorf("%w: a program cannot delete from a map of maps", bpf.ErrInvalidProgram)
 	}
 	key, err := c.Bytes(c.R2, uint64(mp.KeySize()))
 	if err != nil {
@@ -231,6 +294,12 @@ type mapIterator interface {
 	All() iter.Seq2[[]byte, []byte]
 }
 
+// cpuIterator is implemented by the per-CPU maps, which bpf_for_each_map_elem
+// walks on the CPU of the run.
+type cpuIterator interface {
+	AllCPU(cpu uint32) iter.Seq2[[]byte, []byte]
+}
+
 // helperForEachMapElem implements bpf_for_each_map_elem(map, callback_fn,
 // callback_ctx, flags), after bpf_for_each_array_elem and
 // bpf_for_each_hash_elem. The key and value are lent to the callback in two
@@ -249,11 +318,15 @@ func helperForEachMapElem(c *Call) (uint64, error) {
 	if !ok {
 		return negErrno(eNOTSUP), nil
 	}
+	all := it.All
+	if ci, ok := mp.(cpuIterator); ok {
+		all = func() iter.Seq2[[]byte, []byte] { return ci.AllCPU(c.CPU()) }
+	}
 	m := c.m
 	key, value := m.regions[regionKey], m.regions[regionValue]
 	defer func() { m.regions[regionKey], m.regions[regionValue] = key, value }()
 	var n uint64
-	for k, v := range it.All() {
+	for k, v := range all() {
 		n++
 		m.regions[regionKey] = region{buf: k}
 		m.regions[regionValue] = region{buf: v, writable: true, shared: true}

@@ -64,7 +64,7 @@ type CorpusStats struct {
 
 	// Annot is the agreement of the kernel's verdict with the annotation,
 	// Msg the share of verifier logs that match the __msg patterns, Ours
-	// the agreement of ebpf.Verify with the kernel, Retval the agreement of
+	// the agreement of ebpf.Validate with the kernel, Retval the agreement of
 	// the kernel's return value with __retval and VM the agreement of this
 	// module's interpreter with the kernel's return value.
 	Annot, Msg, Ours, Retval, VM Ratio
@@ -264,7 +264,7 @@ func corpusNotes(rows []corpusRow) []string {
 }
 
 const corpusLegend = "ANNOTATION = kernel verdict equals __success/__failure; MSG = verifier log matches the __msg patterns; " +
-	"VERIFY=KERNEL = ebpf.Verify and the kernel both accept or both reject; RETVAL = BPF_PROG_TEST_RUN equals __retval; " +
+	"VERIFY=KERNEL = ebpf.Validate and the kernel both accept or both reject; RETVAL = BPF_PROG_TEST_RUN equals __retval; " +
 	"VM=KERNEL = this module's interpreter returns what the kernel did. NOT RUN = unsupported by the release or the harness."
 
 // writeCorpus renders the corpus table as text. It writes nothing when no

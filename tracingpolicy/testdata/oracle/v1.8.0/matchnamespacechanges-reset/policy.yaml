@@ -1,0 +1,100 @@
+# matchNamespaceChanges after a match: does the agent take the current namespaces as the new baseline? Hook A matches a Uts change; B, C, D, E and F show what the later calls see.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-matchnamespacechanges-reset
+spec:
+  kprobes:
+    - call: sys_symlinkat
+      syscall: true
+      message: A-symlink
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchNamespaceChanges:
+            - operator: In
+              values: [Uts]
+          matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+    - call: sys_dup
+      syscall: true
+      message: B-dup
+      args:
+        - index: 0
+          type: int
+      selectors:
+        - matchNamespaceChanges:
+            - operator: In
+              values: [Uts]
+          matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+    - call: sys_setuid
+      syscall: true
+      message: C-setuid
+      args:
+        - index: 0
+          type: int
+      selectors:
+        - matchNamespaceChanges:
+            - operator: In
+              values: [Net]
+          matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+    - call: sys_linkat
+      syscall: true
+      message: D-link-leak
+      args:
+        - index: 0
+          type: int
+        - index: 1
+          type: string
+      selectors:
+        - matchNamespaceChanges:
+            - operator: In
+              values: [Uts]
+          matchArgs:
+            - index: 1
+              operator: Equal
+              values: ["/nonexistent-reset-probe"]
+          matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+    - call: sys_mount
+      syscall: true
+      message: E-mount-nopost
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchNamespaceChanges:
+            - operator: In
+              values: [Uts]
+          matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchActions:
+            - action: NoPost
+    - call: sys_clock_settime
+      syscall: true
+      message: F-clock-argfail
+      args:
+        - index: 0
+          type: int
+      selectors:
+        - matchNamespaceChanges:
+            - operator: In
+              values: [Uts]
+          matchArgs:
+            - index: 0
+              operator: Equal
+              values: ["99"]
+          matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]

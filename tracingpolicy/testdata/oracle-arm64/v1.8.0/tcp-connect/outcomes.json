@@ -1,0 +1,131 @@
+{
+  "scenario": "tcp-connect",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text"
+    ],
+    "pid": 73,
+    "started": "2026-12-20T16:14:49.523504375Z",
+    "ready": "2026-12-20T16:14:51.5272125Z",
+    "start_seconds": 2.003708084,
+    "stopped": "2026-12-20T16:14:54.357085793Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "connect-127-0-0-1",
+      "argv": [
+        "/usr/bin/tvw",
+        "connect",
+        "tcp",
+        "127.0.0.1:8080"
+      ],
+      "pid": 84,
+      "start": "2026-12-20T16:14:52.033147334Z",
+      "end": "2026-12-20T16:14:52.035964001Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"connect\",\"ret\":-1,\"errno\":111,\"errname\":\"ECONNREFUSED\",\"calls\":[{\"name\":\"socket\",\"ret\":3,\"errno\":0},{\"name\":\"connect\",\"ret\":-1,\"errno\":111,\"errname\":\"ECONNREFUSED\"}]}\n",
+      "result": {
+        "op": "connect",
+        "ret": -1,
+        "errno": 111,
+        "errname": "ECONNREFUSED",
+        "calls": [
+          {
+            "name": "socket",
+            "ret": 3,
+            "errno": 0
+          },
+          {
+            "name": "connect",
+            "ret": -1,
+            "errno": 111,
+            "errname": "ECONNREFUSED"
+          }
+        ]
+      }
+    },
+    {
+      "name": "connect-127-0-0-2",
+      "argv": [
+        "/usr/bin/tvw",
+        "connect",
+        "tcp",
+        "127.0.0.2:9090"
+      ],
+      "pid": 89,
+      "start": "2026-12-20T16:14:52.342211418Z",
+      "end": "2026-12-20T16:14:52.344066293Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"connect\",\"ret\":-1,\"errno\":111,\"errname\":\"ECONNREFUSED\",\"calls\":[{\"name\":\"socket\",\"ret\":3,\"errno\":0},{\"name\":\"connect\",\"ret\":-1,\"errno\":111,\"errname\":\"ECONNREFUSED\"}]}\n",
+      "result": {
+        "op": "connect",
+        "ret": -1,
+        "errno": 111,
+        "errname": "ECONNREFUSED",
+        "calls": [
+          {
+            "name": "socket",
+            "ret": 3,
+            "errno": 0
+          },
+          {
+            "name": "connect",
+            "ret": -1,
+            "errno": 111,
+            "errname": "ECONNREFUSED"
+          }
+        ]
+      }
+    },
+    {
+      "name": "connect-udp",
+      "argv": [
+        "/usr/bin/tvw",
+        "connect",
+        "udp",
+        "127.0.0.1:8080"
+      ],
+      "pid": 93,
+      "start": "2026-12-20T16:14:52.645744543Z",
+      "end": "2026-12-20T16:14:52.647655709Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"connect\",\"ret\":0,\"errno\":0,\"calls\":[{\"name\":\"socket\",\"ret\":3,\"errno\":0},{\"name\":\"connect\",\"ret\":0,\"errno\":0}]}\n",
+      "result": {
+        "op": "connect",
+        "ret": 0,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "socket",
+            "ret": 3,
+            "errno": 0
+          },
+          {
+            "name": "connect",
+            "ret": 0,
+            "errno": 0
+          }
+        ]
+      }
+    }
+  ]
+}

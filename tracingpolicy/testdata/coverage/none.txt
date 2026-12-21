@@ -1,0 +1,17 @@
+policy watch: 0 events, 0 of 14 items fired (0.0%)
+
+not fired:
+spec.kprobes[0] kprobe security_file_permission  p.yaml:5:3  (no event)
+  selector selector 0 "secrets"  p.yaml:9:3  spec.kprobes[0].selectors[0]
+  value    /etc/shadow  p.yaml:12:3  spec.kprobes[0].selectors[0].matchArgs[0].values[0]
+  value    /etc/passwd  p.yaml:12:3  spec.kprobes[0].selectors[0].matchArgs[0].values[1]
+  value    0  p.yaml:14:3  spec.kprobes[0].selectors[0].matchReturnArgs[0].values[0]
+  binary   /usr/bin/cat  p.yaml:10:3  spec.kprobes[0].selectors[0].matchBinaries[0].values[0]
+  binary   /usr/bin/less  p.yaml:10:3  spec.kprobes[0].selectors[0].matchBinaries[0].values[1]
+  action   Post  p.yaml:16:3  spec.kprobes[0].selectors[0].matchActions[0]
+  action   Sigkill  p.yaml:18:3  spec.kprobes[0].selectors[0].matchReturnActions[0]
+  selector selector 1  p.yaml:21:3  spec.kprobes[0].selectors[1]
+  filter   NotPrefix /tmp/, /run/  p.yaml:24:3  spec.kprobes[0].selectors[1].matchArgs[0]
+  filter   NotIn /usr/bin/vim  p.yaml:22:3  spec.kprobes[0].selectors[1].matchBinaries[0]
+  action   NoPost  p.yaml:26:3  spec.kprobes[0].selectors[1].matchActions[0]
+spec.tracepoints[0] tracepoint sched/sched_process_exit  p.yaml:30:3  (no event)

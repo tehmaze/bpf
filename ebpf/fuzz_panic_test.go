@@ -77,9 +77,9 @@ func FuzzVerify(f *testing.F) {
 		if withMaps {
 			opts = append(opts, WithMaps(maps.NewArray(16, 2), maps.NewHash(4, 8, 4), maps.NewProgArray(2), maps.NewInsnArray(4, 6)))
 		}
-		err := Verify(insns, opts...)
+		err := Validate(insns, opts...)
 		fuzzKernelMonotonic(t, insns, opts, kv)
-		if err2 := Verify(insns, opts...); (err == nil) != (err2 == nil) {
+		if err2 := Validate(insns, opts...); (err == nil) != (err2 == nil) {
 			t.Fatalf("non-deterministic: %v vs %v", err, err2)
 		}
 		if err != nil {

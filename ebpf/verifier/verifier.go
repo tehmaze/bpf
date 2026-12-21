@@ -1,0 +1,212 @@
+package verifier
+
+import (
+	"io"
+
+	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/btf"
+	"github.com/tehmaze/bpf/ebpf/ctx"
+	"github.com/tehmaze/bpf/ebpf/maps"
+	"github.com/tehmaze/bpf/ebpf/progs"
+	"github.com/tehmaze/bpf/features"
+)
+
+// Program is a program as the kernel's BPF_PROG_LOAD sees it: the
+// instructions after relocation, the program type and the maps that its
+// LD_IMM64 instructions refer to.
+type Program struct {
+	// Instructions are the decoded instructions. Jump offsets count raw
+	// 8-byte slots, as in package ebpf.
+	Instructions []ebpf.Instruction
+
+	// Type is the program type. It selects the context layout and the
+	// helpers the program may call.
+	Type progs.Type
+
+	// AttachType is the expected attach type, 0 when the type has none.
+	AttachType progs.AttachType
+
+	// Maps describes the maps. An LD_IMM64 with source register
+	// PseudoMapFD or PseudoMapValue names Maps[Imm]; PseudoMapIdx and
+	// PseudoMapIdxValue name them the same way.
+	Maps []MapSpec
+
+	// Lines maps instruction slots to source lines, sorted by Insn. It is
+	// optional and only used to annotate an [*Error].
+	Lines []LineInfo
+
+	// BTF and FuncInfo describe the functions of the program, as the BTF
+	// and func_info of BPF_PROG_LOAD do; FuncInfo's InsnOff counts slots.
+	// They are optional. With them, a subprogram of global linkage is
+	// checked on its own from the types of its arguments, as the kernel
+	// does from Linux 5.6; without them every subprogram is checked as a
+	// static one, in the state of each call.
+	BTF      *btf.Spec
+	FuncInfo []btf.FuncInfo
+
+	// GPL reports a GPL-compatible licence, which gpl_only helpers need.
+	GPL bool
+
+	// Flags are the prog_flags of BPF_PROG_LOAD. Three of them matter:
+	// [FlagStrictAlignment] makes the walk refuse a misaligned access on any
+	// architecture, [FlagAnyAlignment] lets it accept one, and
+	// [FlagSleepable] limits the program to the maps a sleeping program may
+	// use.
+	Flags uint32
+}
+
+// Program flags that change the verdict, from include/uapi/linux/bpf.h.
+const (
+	// FlagStrictAlignment is BPF_F_STRICT_ALIGNMENT.
+	FlagStrictAlignment uint32 = 1 << 0
+
+	// FlagAnyAlignment is BPF_F_ANY_ALIGNMENT.
+	FlagAnyAlignment uint32 = 1 << 1
+
+	// FlagSleepable is BPF_F_SLEEPABLE.
+	FlagSleepable uint32 = 1 << 4
+)
+
+// MapSpec is what the verifier needs to know about a map.
+type MapSpec struct {
+	// Name is the map's name, for messages only.
+	Name string
+
+	// Type is the map type.
+	Type maps.Type
+
+	// KeySize, ValueSize and MaxEntries are the map's dimensions in bytes
+	// and entries.
+	KeySize    uint32
+	ValueSize  uint32
+	MaxEntries uint32
+
+	// Flags are the map flags (BPF_F_RDONLY_PROG and so on).
+	Flags uint32
+
+	// Frozen marks a map that user space froze before the load, as loaders
+	// do with .rodata. Value is then the value of its key 0, which string
+	// arguments of helpers point into; nil when not known.
+	Frozen bool
+	Value  []byte
+
+	// Inner is the template of the inner map of a map of maps.
+	Inner *MapSpec
+}
+
+// LineInfo ties an instruction slot to a source line, from the BTF line
+// info of an object.
+type LineInfo struct {
+	// Insn is the raw slot index of the first instruction of the line.
+	Insn int
+
+	// File, Line and Column locate the line; Text is the source text.
+	File   string
+	Line   int
+	Column int
+	Text   string
+}
+
+// Option configures [Verify].
+type Option func(*config)
+
+type config struct {
+	features   *features.Set
+	privileged bool
+	complexity int
+	log        io.Writer
+	layout     *ctx.Layout
+	helpers    HelperTable
+	anyType    bool
+
+	rel release
+
+	// stats, when set, receives the walk's work counts, for tests.
+	stats *walkStats
+}
+
+func newConfig(opts []Option) config {
+	c := config{privileged: true}
+	for _, o := range opts {
+		o(&c)
+	}
+	c.rel = releaseFor(&c)
+	return c
+}
+
+// WithFeatures makes Verify judge the program as a kernel with feature set
+// fs would: its limits (complexity, stack, tail calls, call frames), its
+// instruction set and the helpers it offers. A nil set means the newest
+// kernel. A later WithFeatures or WithKernel replaces an earlier one.
+func WithFeatures(fs *features.Set) Option {
+	return func(c *config) { c.features = fs }
+}
+
+// WithKernel is WithFeatures with the feature set of mainline release v.
+func WithKernel(v bpf.KernelVersion) Option {
+	return WithFeatures(features.Mainline(v))
+}
+
+// WithUnprivileged judges the program as a load without CAP_BPF and
+// CAP_PERFMON would be judged. The default is a privileged load.
+func WithUnprivileged() Option {
+	return func(c *config) { c.privileged = false }
+}
+
+// WithComplexityLimit overrides the number of instructions the walk may
+// process before it gives up, which otherwise comes from the feature set.
+func WithComplexityLimit(n int) Option {
+	return func(c *config) { c.complexity = n }
+}
+
+// WithLog writes a verifier log to w, one line per processed instruction
+// with the register state, in the style of the kernel's log level 2.
+func WithLog(w io.Writer) Option {
+	return func(c *config) { c.log = w }
+}
+
+// WithContext replaces the context layout of the program type, which
+// otherwise comes from [ctx.Lookup] and, for the program types that package
+// does not describe yet, from the layouts built into this package.
+func WithContext(l *ctx.Layout) Option {
+	return func(c *config) { c.layout = l }
+}
+
+// WithHelpers replaces the table of helper prototypes.
+func WithHelpers(t HelperTable) Option {
+	return func(c *config) { c.helpers = t }
+}
+
+// Result describes an accepted program.
+type Result struct {
+	// Processed is the number of instructions the walk processed, the
+	// kernel's "processed N insns".
+	Processed int
+
+	// States and PeakStates count the states the walk stored for pruning,
+	// in total and at most at once.
+	States     int
+	PeakStates int
+
+	// StackDepth is the stack depth of each subprogram in bytes, the main
+	// program first.
+	StackDepth []int
+}
+
+// Verify walks every path of p and checks that each instruction is safe on
+// each of them, as the kernel's verifier does. It returns a [*Result] for a
+// program the kernel would accept and an [*Error] for one it would reject.
+//
+// Verify judges the program types that [Supported] reports. For any other
+// type it returns an error wrapping [ErrNotImplemented], even when package
+// ctx describes the type's context.
+func Verify(p *Program, opts ...Option) (*Result, error) {
+	c := newConfig(opts)
+	if !c.anyType {
+		if err := checkSupported(p); err != nil {
+			return nil, err
+		}
+	}
+	return verify(p, &c)
+}

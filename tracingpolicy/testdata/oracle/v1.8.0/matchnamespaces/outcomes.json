@@ -1,0 +1,166 @@
+{
+  "scenario": "matchnamespaces",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text",
+      "--disable-kprobe-multi",
+      "--enable-process-cred",
+      "--enable-process-ns"
+    ],
+    "pid": 66,
+    "started": "2026-12-20T15:49:49.992522044Z",
+    "ready": "2026-12-20T15:50:22.006587044Z",
+    "start_seconds": 32.014061,
+    "stopped": "2026-12-20T15:50:25.335452044Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "unlink-host-namespaces",
+      "argv": [
+        "/usr/bin/tvw",
+        "unlink",
+        "/tmp/ns-a"
+      ],
+      "pid": 77,
+      "start": "2026-12-20T15:50:22.529028044Z",
+      "end": "2026-12-20T15:50:22.640117044Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
+      "result": {
+        "op": "unlink",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "unlink",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ]
+      }
+    },
+    {
+      "name": "unlink-new-uts",
+      "argv": [
+        "/usr/bin/tvw",
+        "unshare",
+        "uts",
+        "unlink",
+        "/tmp/ns-b"
+      ],
+      "pid": 81,
+      "start": "2026-12-20T15:50:22.951208044Z",
+      "end": "2026-12-20T15:50:22.982198044Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"unshare\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unshare\",\"ret\":0,\"errno\":0},{\"name\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
+      "result": {
+        "op": "unshare",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "unshare",
+            "ret": 0,
+            "errno": 0
+          },
+          {
+            "name": "unlink",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ]
+      }
+    },
+    {
+      "name": "unlink-new-net",
+      "argv": [
+        "/usr/bin/tvw",
+        "unshare",
+        "net",
+        "unlink",
+        "/tmp/ns-c"
+      ],
+      "pid": 86,
+      "start": "2026-12-20T15:50:23.284298044Z",
+      "end": "2026-12-20T15:50:23.332355044Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"unshare\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unshare\",\"ret\":0,\"errno\":0},{\"name\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
+      "result": {
+        "op": "unshare",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "unshare",
+            "ret": 0,
+            "errno": 0
+          },
+          {
+            "name": "unlink",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ]
+      }
+    },
+    {
+      "name": "unlink-new-mnt",
+      "argv": [
+        "/usr/bin/tvw",
+        "unshare",
+        "mnt",
+        "unlink",
+        "/tmp/ns-d"
+      ],
+      "pid": 92,
+      "start": "2026-12-20T15:50:23.643657044Z",
+      "end": "2026-12-20T15:50:23.667779044Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"unshare\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unshare\",\"ret\":0,\"errno\":0},{\"name\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
+      "result": {
+        "op": "unshare",
+        "ret": -1,
+        "errno": 2,
+        "errname": "ENOENT",
+        "calls": [
+          {
+            "name": "unshare",
+            "ret": 0,
+            "errno": 0
+          },
+          {
+            "name": "unlink",
+            "ret": -1,
+            "errno": 2,
+            "errname": "ENOENT"
+          }
+        ]
+      }
+    }
+  ]
+}

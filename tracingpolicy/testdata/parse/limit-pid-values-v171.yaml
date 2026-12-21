@@ -1,0 +1,19 @@
+# release: v1.7.1
+# want: warning TP1014 spec.kprobes[0].selectors[0].matchPIDs[0].values
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  kprobes:
+  - call: "security_file_open"
+    syscall: false
+    args:
+    - index: 0
+      type: "file"
+    - index: 1
+      type: "int"
+    selectors:
+    - matchPIDs:
+      - operator: In
+        values: [1,2,3,4,5]

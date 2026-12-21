@@ -1,0 +1,6 @@
+# want: error TP1004 metadata.name
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata: {}
+spec:
+  kprobes: []

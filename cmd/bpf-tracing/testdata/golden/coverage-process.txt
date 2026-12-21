@@ -1,0 +1,6 @@
+policy process-filters: 1 events, 6 of 8 items fired (75.0%)
+
+not fired:
+spec.kprobes[0] kprobe security_file_permission  testdata/process-filters.yaml:7:7
+  process  1  testdata/process-filters.yaml:14:15  spec.kprobes[0].selectors[0].matchPIDs[0].values[0]
+  process  CAP_SYS_ADMIN  testdata/process-filters.yaml:19:15  spec.kprobes[0].selectors[0].matchCapabilities[0].values[0]

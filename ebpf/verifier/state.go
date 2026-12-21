@@ -1,0 +1,393 @@
+package verifier
+
+import (
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/tehmaze/bpf/ebpf/verifier/internal/scalar"
+)
+
+// numRegs is the number of eBPF registers, R0 to R10.
+const numRegs = 11
+
+// regState is what the verifier knows about one register or one spilled
+// stack value.
+type regState struct {
+	// Type is the kind of value. NotInit means the register is unreadable.
+	Type ValueType
+
+	// Var is the value of a Scalar. For a pointer it is the variable part
+	// of the offset, on top of Off; a constant zero when the offset is
+	// fixed.
+	Var scalar.Scalar
+
+	// Off is the fixed part of a pointer's offset.
+	Off int32
+
+	// ID ties registers that share a fate: the copies of one map lookup
+	// result, which a null check resolves together, and the packet
+	// pointers that one bounds check against pkt_end covers. Zero is no
+	// relation.
+	ID uint32
+
+	// Map is the map a ConstPtrToMap, PtrToMapValue(OrNull) or
+	// PtrToMapKey belongs to.
+	Map *MapSpec
+
+	// Range is the number of bytes beyond the pointer, including Off,
+	// that a comparison with pkt_end has proven valid. It is the "r=" of
+	// the kernel's log.
+	Range int
+
+	// MemSize is the size of the memory a PtrToMem(OrNull) points to.
+	MemSize int
+
+	// BTFID is the BTF type ID of a PtrToBTFID(OrNull).
+	BTFID uint32
+
+	// Frame is the call frame a PtrToStack points into.
+	Frame int
+
+	// Link says how a Scalar with an ID relates to the other scalars that
+	// share it. For a Link other than linkEqual, Off is the constant that
+	// the relation adds.
+	Link linkKind
+
+	// Precise marks a scalar whose exact bounds matter to the safety
+	// proof. Nothing sets it yet.
+	Precise bool
+}
+
+// unknownScalar is a scalar of any value.
+func unknownScalar() regState {
+	return regState{Type: Scalar, Var: scalar.Unknown()}
+}
+
+// constScalar is a scalar of exactly v.
+func constScalar(v uint64) regState {
+	return regState{Type: Scalar, Var: scalar.Const(v)}
+}
+
+// notInit is a register that holds nothing readable.
+func notInit() regState { return regState{} }
+
+// newPtr is a pointer of type t at a fixed offset off.
+func newPtr(t ValueType, off int32) regState {
+	return regState{Type: t, Off: off, Var: scalar.Const(0)}
+}
+
+// isPtr reports whether r is a pointer of any kind.
+func (r *regState) isPtr() bool { return r.Type >= PtrToCtx }
+
+// sizedUnknown is an unknown scalar zero-extended from size bytes.
+func sizedUnknown(size int) scalar.Scalar {
+	if size >= 8 || size <= 0 {
+		return scalar.Unknown()
+	}
+	m := uint64(1)<<(8*uint(size)) - 1
+	s := scalar.Scalar{
+		Var:  scalar.Tnum{Mask: m},
+		SMin: 0, SMax: int64(m),
+		UMin: 0, UMax: m,
+		S32Min: math.MinInt32, S32Max: math.MaxInt32,
+		U32Min: 0, U32Max: math.MaxUint32,
+	}
+	if size < 4 {
+		s.S32Max = int32(m)
+		s.U32Max = uint32(m)
+	}
+	return s
+}
+
+// String renders r in the style of the kernel's verifier log.
+func (r regState) String() string {
+	switch r.Type {
+	case NotInit:
+		return "?"
+	case Scalar:
+		return "scalar(" + scalarDetails(r.Var) + ")"
+	case PtrToStack:
+		if r.Frame > 0 {
+			return fmt.Sprintf("fp[%d]%+d%s", r.Frame, r.Off, varOffString(r))
+		}
+		if r.Off == 0 && r.Var.Var.Mask == 0 {
+			return "fp"
+		}
+		return fmt.Sprintf("fp%+d%s", r.Off, varOffString(r))
+	}
+	var parts []string
+	if r.ID != 0 {
+		parts = append(parts, fmt.Sprintf("id=%d", r.ID))
+	}
+	if r.Off != 0 {
+		parts = append(parts, fmt.Sprintf("off=%d", r.Off))
+	}
+	switch r.Type {
+	case ConstPtrToMap, PtrToMapValue, PtrToMapValueOrNull, PtrToMapKey:
+		if r.Map != nil {
+			parts = append(parts, fmt.Sprintf("map=%s,ks=%d,vs=%d", r.Map.Name, r.Map.KeySize, r.Map.ValueSize))
+		}
+	case PtrToPacket, PtrToPacketMeta:
+		parts = append(parts, fmt.Sprintf("r=%d", r.Range))
+	case PtrToMem, PtrToMemOrNull:
+		parts = append(parts, fmt.Sprintf("sz=%d", r.MemSize))
+	case PtrToBTFID, PtrToBTFIDOrNull:
+		parts = append(parts, fmt.Sprintf("btf_id=%d", r.BTFID))
+	}
+	if v := varOffDetails(r.Var); v != "" {
+		parts = append(parts, v)
+	}
+	return ptrNames[r.Type] + "(" + strings.Join(parts, ",") + ")"
+}
+
+var ptrNames = map[ValueType]string{
+	PtrToCtx:            "ctx",
+	ConstPtrToMap:       "map_ptr",
+	PtrToMapValue:       "map_value",
+	PtrToMapValueOrNull: "map_value_or_null",
+	PtrToMapKey:         "map_key",
+	PtrToPacketMeta:     "pkt_meta",
+	PtrToPacket:         "pkt",
+	PtrToPacketEnd:      "pkt_end",
+	PtrToMem:            "mem",
+	PtrToMemOrNull:      "mem_or_null",
+	PtrToBTFID:          "ptr_",
+	PtrToBTFIDOrNull:    "ptr_or_null_",
+	PtrToFunc:           "func",
+	PtrToTPBuffer:       "tp_buffer",
+	PtrToFlowKeys:       "flow_keys",
+}
+
+func varOffString(r regState) string {
+	if v := varOffDetails(r.Var); v != "" {
+		return "(" + v + ")"
+	}
+	return ""
+}
+
+// varOffDetails renders the variable offset of a pointer, or "" when the
+// offset is fixed.
+func varOffDetails(s scalar.Scalar) string {
+	if v, ok := s.IsConst(); ok && v == 0 {
+		return ""
+	}
+	return scalarDetails(s)
+}
+
+// scalarDetails lists what is known about s beyond "anything".
+func scalarDetails(s scalar.Scalar) string {
+	if v, ok := s.IsConst(); ok {
+		return fmt.Sprintf("imm=%d", int64(v))
+	}
+	var parts []string
+	if s.SMin != math.MinInt64 {
+		parts = append(parts, fmt.Sprintf("smin=%d", s.SMin))
+	}
+	if s.SMax != math.MaxInt64 {
+		parts = append(parts, fmt.Sprintf("smax=%d", s.SMax))
+	}
+	if s.UMin != 0 {
+		parts = append(parts, fmt.Sprintf("umin=%d", s.UMin))
+	}
+	if s.UMax != math.MaxUint64 {
+		parts = append(parts, fmt.Sprintf("umax=%d", s.UMax))
+	}
+	if s.Var.Mask != math.MaxUint64 {
+		parts = append(parts, fmt.Sprintf("var_off=(%#x; %#x)", s.Var.Value, s.Var.Mask))
+	}
+	return strings.Join(parts, ",")
+}
+
+// funcState is one call frame.
+type funcState struct {
+	// Regs are R0 to R10.
+	Regs [numRegs]regState
+
+	// Stack is the frame's stack.
+	Stack stackState
+
+	// CallSite is the instruction that called this frame, -1 for the main
+	// program.
+	CallSite int
+
+	// Frame is the frame's depth, 0 for the main program.
+	Frame int
+
+	// Subprog is the index of the subprogram the frame runs.
+	Subprog int
+}
+
+// newFuncState returns a frame with R10 set to the frame pointer and every
+// other register uninitialised.
+func newFuncState(frame, callSite, subprog, stackLimit int, strict bool) *funcState {
+	f := &funcState{
+		Stack:    newStack(stackLimit, strict),
+		CallSite: callSite,
+		Frame:    frame,
+		Subprog:  subprog,
+	}
+	f.Regs[10] = newPtr(PtrToStack, 0)
+	f.Regs[10].Frame = frame
+	return f
+}
+
+func (f *funcState) clone() *funcState {
+	c := *f
+	c.Stack = f.Stack.clone()
+	return &c
+}
+
+// verifierState is the state of one path through the program.
+type verifierState struct {
+	// Frames are the call frames, the main program first.
+	Frames []*funcState
+
+	// Cur is the index of the running frame.
+	Cur int
+
+	// InsnIdx is the instruction the path is about to run.
+	InsnIdx int
+
+	// Parent is the state this one was forked from, for the later walk
+	// of the pruning cache.
+	Parent *verifierState
+
+	// MayGotoDepth counts the may_goto instructions the path has passed
+	// without jumping, which tells the iterations of a may_goto loop apart.
+	MayGotoDepth int
+
+	// Speculative marks a path the CPU may only run speculatively. Unused.
+	Speculative bool
+}
+
+// newVerifierState returns the state at the start of the main program.
+func newVerifierState(stackLimit int, strict bool) *verifierState {
+	return &verifierState{Frames: []*funcState{newFuncState(0, -1, 0, stackLimit, strict)}}
+}
+
+// cur returns the running frame.
+func (s *verifierState) cur() *funcState { return s.Frames[s.Cur] }
+
+// clone returns a deep copy. The copy shares nothing mutable with s; its
+// Parent is s.Parent.
+func (s *verifierState) clone() *verifierState {
+	c := *s
+	c.Frames = make([]*funcState, len(s.Frames))
+	for i, f := range s.Frames {
+		c.Frames[i] = f.clone()
+	}
+	return &c
+}
+
+// checkRegRead rejects a read of register r that holds nothing.
+func (s *verifierState) checkRegRead(r int) error {
+	if r < 0 || r >= numRegs {
+		return &Error{Insn: -1, Msg: fmt.Sprintf("R%d is invalid", r), Kind: KindStructure}
+	}
+	if s.cur().Regs[r].Type == NotInit {
+		return &Error{Insn: -1, Msg: fmt.Sprintf("R%d !read_ok", r), Kind: KindUninit}
+	}
+	return nil
+}
+
+// covers reports whether every behaviour of cur has already been explored
+// from old, so the walk may stop at cur.
+//
+// A NotInit register in old covers any register in cur: the walk from old
+// finished without rejecting, so it never read that register before
+// overwriting it. Scalars cover when contained; pointers cover when type,
+// map, fixed offset and the rest agree, the variable offset is contained
+// and cur has proven at least as much packet range. IDs relate registers:
+// old registers that share an ID must share one in cur too, so the map
+// goes from an old ID to a cur ID and must be a function. A cur that
+// separates registers old related is not covered; a cur that relates more
+// is.
+func (old *verifierState) covers(cur *verifierState) bool {
+	if len(old.Frames) != len(cur.Frames) || old.Cur != cur.Cur {
+		return false
+	}
+	ids := map[uint32]uint32{}
+	for i, of := range old.Frames {
+		cf := cur.Frames[i]
+		if of.CallSite != cf.CallSite || of.Subprog != cf.Subprog || of.Frame != cf.Frame {
+			return false
+		}
+		for r := range of.Regs {
+			if !regCovers(&of.Regs[r], &cf.Regs[r], ids) {
+				return false
+			}
+		}
+		if !of.Stack.covers(&cf.Stack, ids) {
+			return false
+		}
+	}
+	return true
+}
+
+// idCovers records that old ID o stands for cur ID c.
+func idCovers(o, c uint32, ids map[uint32]uint32) bool {
+	if o == 0 {
+		return true
+	}
+	if c == 0 {
+		return false
+	}
+	if m, ok := ids[o]; ok {
+		return m == c
+	}
+	ids[o] = c
+	return true
+}
+
+func sameMap(a, b *MapSpec) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	return a.Name == b.Name && a.Type == b.Type && a.KeySize == b.KeySize &&
+		a.ValueSize == b.ValueSize && a.MaxEntries == b.MaxEntries && a.Flags == b.Flags
+}
+
+// regCovers reports whether everything cur may hold is explored from old.
+func regCovers(old, cur *regState, ids map[uint32]uint32) bool {
+	if old.Type == NotInit {
+		return true
+	}
+	if old.Type != cur.Type {
+		return false
+	}
+	if old.Type == Scalar {
+		if !cur.Var.Within(old.Var) {
+			return false
+		}
+		if old.ID == 0 {
+			return true
+		}
+		return idCovers(old.ID, cur.ID, ids) && old.Link == cur.Link && old.Off == cur.Off
+	}
+	if old.Off != cur.Off || !cur.Var.Within(old.Var) {
+		return false
+	}
+	switch old.Type {
+	case PtrToStack:
+		return old.Frame == cur.Frame
+	case ConstPtrToMap, PtrToMapValue, PtrToMapKey:
+		return sameMap(old.Map, cur.Map)
+	case PtrToMapValueOrNull:
+		return sameMap(old.Map, cur.Map) && idCovers(old.ID, cur.ID, ids)
+	case PtrToPacket, PtrToPacketMeta:
+		return cur.Range >= old.Range && idCovers(old.ID, cur.ID, ids)
+	case PtrToMem:
+		return old.MemSize == cur.MemSize
+	case PtrToMemOrNull:
+		return old.MemSize == cur.MemSize && idCovers(old.ID, cur.ID, ids)
+	case PtrToBTFID:
+		return old.BTFID == cur.BTFID
+	case PtrToBTFIDOrNull:
+		return old.BTFID == cur.BTFID && idCovers(old.ID, cur.ID, ids)
+	}
+	return true
+}

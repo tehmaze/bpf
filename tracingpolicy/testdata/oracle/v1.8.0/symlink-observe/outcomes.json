@@ -1,0 +1,112 @@
+{
+  "scenario": "symlink-observe",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text"
+    ],
+    "pid": 65,
+    "started": "2026-12-20T15:20:44.186621606Z",
+    "ready": "2026-12-20T15:20:58.597581759Z",
+    "start_seconds": 14.410953153,
+    "stopped": "2026-12-20T15:21:01.484335212Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "symlink-etc-passwd",
+      "argv": [
+        "/usr/bin/tvw",
+        "symlink",
+        "/etc/passwd",
+        "/tmp/pw-sym"
+      ],
+      "pid": 77,
+      "start": "2026-12-20T15:20:59.102019284Z",
+      "end": "2026-12-20T15:20:59.203995795Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"symlink\",\"ret\":0,\"errno\":0,\"calls\":[{\"name\":\"symlinkat\",\"ret\":0,\"errno\":0}]}\n",
+      "result": {
+        "op": "symlink",
+        "ret": 0,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "symlinkat",
+            "ret": 0,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "symlink-other",
+      "argv": [
+        "/usr/bin/tvw",
+        "symlink",
+        "/etc/hostname",
+        "/tmp/hn-sym"
+      ],
+      "pid": 81,
+      "start": "2026-12-20T15:20:59.508724321Z",
+      "end": "2026-12-20T15:20:59.530207428Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"symlink\",\"ret\":0,\"errno\":0,\"calls\":[{\"name\":\"symlinkat\",\"ret\":0,\"errno\":0}]}\n",
+      "result": {
+        "op": "symlink",
+        "ret": 0,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "symlinkat",
+            "ret": 0,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "symlink-etc-passwd-other-binary",
+      "argv": [
+        "/opt/tvm/other/tvw",
+        "symlink",
+        "/etc/passwd",
+        "/tmp/pw-sym2"
+      ],
+      "pid": 85,
+      "start": "2026-12-20T15:20:59.832387941Z",
+      "end": "2026-12-20T15:20:59.914558353Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"symlink\",\"ret\":0,\"errno\":0,\"calls\":[{\"name\":\"symlinkat\",\"ret\":0,\"errno\":0}]}\n",
+      "result": {
+        "op": "symlink",
+        "ret": 0,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "symlinkat",
+            "ret": 0,
+            "errno": 0
+          }
+        ]
+      }
+    }
+  ]
+}

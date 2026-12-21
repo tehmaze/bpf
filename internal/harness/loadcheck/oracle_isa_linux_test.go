@@ -32,7 +32,7 @@ var releases = func() []bpf.KernelVersion {
 // not valid for the library's VM.
 func predictedSince(prog []ebpf.Instruction, mm ...maps.Map) (bpf.KernelVersion, bool) {
 	for _, k := range releases {
-		if !errors.Is(ebpf.Verify(prog, ebpf.WithKernel(k), ebpf.WithMaps(mm...)), ebpf.ErrUnsupportedByKernel) {
+		if !errors.Is(ebpf.Validate(prog, ebpf.WithKernel(k), ebpf.WithMaps(mm...)), ebpf.ErrUnsupportedByKernel) {
 			return k, true
 		}
 	}

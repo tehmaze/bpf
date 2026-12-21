@@ -3,9 +3,12 @@ package ebpf
 import (
 	"encoding/binary"
 	"fmt"
+	"slices"
 	"sync"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf/ctx"
+	"github.com/tehmaze/bpf/ebpf/maps"
 )
 
 // Memory regions. A pointer is uint64(regionID)<<32 | offset.
@@ -23,6 +26,15 @@ const (
 	// regionMap<<32 | index into the VM's map list. The region has no
 	// memory, so dereferencing a handle faults.
 	regionMap = 3
+
+	// innerHandle marks the index of a map handle that names an inner map
+	// of a map of maps, found by a lookup in this run, instead of a map of
+	// the VM's list: the index is innerHandle | position in machine.inner.
+	innerHandle = 1 << 31
+
+	// maxInnerMaps bounds the number of distinct inner maps that one run
+	// can look up.
+	maxInnerMaps = 4096
 
 	// regionStack0 is the region of the stack of frame 0; frame i uses
 	// regionStack0+i.
@@ -52,6 +64,11 @@ const (
 	// that one run can create.
 	maxDynamicRegions = 256
 )
+
+// ErrInnerMapLimit reports that a run looked up more distinct inner maps of
+// maps of maps than the interpreter can name at once (4096 per run). It wraps
+// [bpf.ErrOutOfBounds].
+var ErrInnerMapLimit = fmt.Errorf("%w: too many inner maps in one run", bpf.ErrOutOfBounds)
 
 // ErrRegionLimit reports that a run looked up more distinct map values than
 // the interpreter can map at once (256 per run). Repeated lookups of the same
@@ -98,6 +115,11 @@ type machine struct {
 	tailCalls int
 	call      Call
 
+	// inner are the inner maps that lookups in maps of maps returned in
+	// this run; a handle with innerHandle set indexes it. It lives as long
+	// as the run, across tail calls.
+	inner []maps.Map
+
 	// budget is the number of instructions left to run. The interpreter
 	// loop keeps it in a local variable and stores it here around helper
 	// calls, so that a callback run by a helper spends from the same
@@ -115,7 +137,22 @@ type machine struct {
 
 	// loops are the may_goto counters, one per frame.
 	loops [maxFrames]uint32
+
+	// env and ctx are those of a run started by VM.RunContext; env is never
+	// nil during a run (the zero Env when the caller gave none), ctx is nil
+	// for VM.Run and VM.RunRaw.
+	env *ctx.Env
+	ctx ctx.Context
+
+	// layout is the layout of ctx, and hdrs its header offsets for the
+	// legacy packet loads when it has them; both are nil outside
+	// VM.RunContext.
+	layout *ctx.Layout
+	hdrs   ctx.Headers
 }
+
+// zeroEnv is the Env of a run that was given none.
+var zeroEnv ctx.Env
 
 // maxMayGoto is the number of times a frame can pass a may_goto before it
 // jumps (BPF_MAX_LOOPS in the kernel).
@@ -124,6 +161,7 @@ const maxMayGoto = 8 << 20
 func newMachine() *machine {
 	m := &machine{regions: make([]region, regionDynamic, regionDynamic+maxDynamicRegions)}
 	m.call.m = m
+	m.env = &zeroEnv
 	return m
 }
 
@@ -152,12 +190,29 @@ func (m *machine) mapRegion(buf []byte, writable bool) (uint64, error) {
 	return uint64(len(m.regions)-1) << 32, nil
 }
 
+// innerMap returns the handle of an inner map of a map of maps, the same one
+// for the same map during a run.
+func (m *machine) innerMap(mp maps.Map) (uint64, error) {
+	i := slices.Index(m.inner, mp)
+	if i < 0 {
+		if len(m.inner) >= maxInnerMaps {
+			return 0, ErrInnerMapLimit
+		}
+		m.inner = append(m.inner, mp)
+		i = len(m.inner) - 1
+	}
+	return uint64(regionMap)<<32 | innerHandle | uint64(i), nil
+}
+
 // release drops all references to caller memory.
 func (m *machine) release() {
+	clear(m.inner)
+	m.inner = m.inner[:0]
 	clear(m.regions)
 	m.regions = m.regions[:regionDynamic]
 	m.vm = nil
 	m.halted, m.haltVal = false, 0
+	m.env, m.ctx, m.layout, m.hdrs = &zeroEnv, nil, nil, nil
 	m.call.reset()
 }
 
@@ -198,3 +253,92 @@ func (m *machine) leaveFrame(f int) {
 }
 
 var le = binary.LittleEndian
+
+// ctxLoad is a load of n bytes from the typed context of a RunContext run, the
+// slow path of a load whose address is in the (empty) context region. The
+// access is checked against the layout, as the verifier checks it, and the
+// value is what the kernel's rewritten load yields: packet pointer fields
+// become pointers into the packet region.
+func (m *machine) ctxLoad(addr, n uint64, signed bool) (uint64, error) {
+	off := uint32(addr)
+	if _, err := m.layout.Access(off, uint32(n), false, bpf.KernelVersion{}); err != nil {
+		return 0, fmt.Errorf("%w: %w", bpf.ErrOutOfBounds, err)
+	}
+	val, err := m.ctx.Load(off, uint32(n))
+	if err != nil {
+		return 0, fmt.Errorf("%w: %w", bpf.ErrOutOfBounds, err)
+	}
+	v := val.V
+	switch val.Kind {
+	case ctx.KindPacket, ctx.KindPacketEnd, ctx.KindPacketMeta:
+		v = uint64(regionPacket)<<32 | uint64(uint32(v))
+	}
+	if signed {
+		switch n {
+		case 1:
+			v = uint64(int64(int8(v)))
+		case 2:
+			v = uint64(int64(int16(v)))
+		case 4:
+			v = uint64(int64(int32(v)))
+		}
+	}
+	return v, nil
+}
+
+// kernelLoad is a load of n bytes through a kernel pointer: an address that
+// is not in one of the VM's regions, in a run whose Env has kernel memory. Like
+// the kernel's PROBE_MEM loads of BTF pointers it never fails: an address that
+// the modelled kernel memory does not map yields 0.
+func (m *machine) kernelLoad(addr, n uint64, signed bool) uint64 {
+	var buf [8]byte
+	if m.env.Kernel.Read(buf[:n], addr) != nil {
+		return 0
+	}
+	v := le.Uint64(buf[:])
+	if signed {
+		switch n {
+		case 1:
+			v = uint64(int64(int8(v)))
+		case 2:
+			v = uint64(int64(int16(v)))
+		case 4:
+			v = uint64(int64(int32(v)))
+		}
+	}
+	return v
+}
+
+// ctxStore is a store of the low n bytes of v into the typed context of a
+// RunContext run, from a register or (BPF_ST, which kernels from 6.6 on allow)
+// an immediate.
+func (m *machine) ctxStore(addr, n, v uint64) error {
+	off := uint32(addr)
+	if _, err := m.layout.Access(off, uint32(n), true, bpf.KernelVersion{}); err != nil {
+		return fmt.Errorf("%w: %w", bpf.ErrOutOfBounds, err)
+	}
+	if err := m.ctx.Store(off, uint32(n), v); err != nil {
+		return fmt.Errorf("%w: %w", bpf.ErrOutOfBounds, err)
+	}
+	return nil
+}
+
+// legacyIndex converts the offset of LD_ABS or LD_IND to an index into the
+// packet region, or -1. A context that knows its headers (a socket buffer)
+// says where the data and the link and network headers are in its buffer;
+// otherwise the VM's rules for a plain packet apply.
+func (m *machine) legacyIndex(vm *VM, off int32) int64 {
+	if m.hdrs == nil {
+		return vm.packetIndex(off)
+	}
+	data, link, net := m.hdrs.Offsets()
+	switch {
+	case off >= 0:
+		return int64(data) + int64(off)
+	case off >= skfNetOff:
+		return int64(net) + int64(off) - skfNetOff
+	case off >= skfLLOff:
+		return int64(link) + int64(off) - skfLLOff
+	}
+	return -1
+}

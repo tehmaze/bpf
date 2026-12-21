@@ -1,0 +1,63 @@
+# matchNamespaces against the host's namespace inodes.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-matchnamespaces
+spec:
+  kprobes:
+    - call: sys_unlink
+      syscall: true
+      message: uts-host
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchNamespaces:
+            - namespace: Uts
+              operator: In
+              values: [host_ns]
+          matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+    - call: sys_unlink
+      syscall: true
+      message: uts-not-host
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchNamespaces:
+            - namespace: Uts
+              operator: NotIn
+              values: [host_ns]
+          matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+    - call: sys_unlink
+      syscall: true
+      message: net-not-host
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchNamespaces:
+            - namespace: Net
+              operator: NotIn
+              values: [host_ns]
+          matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+    - call: sys_unlink
+      syscall: true
+      message: mnt-not-host
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchNamespaces:
+            - namespace: Mnt
+              operator: NotIn
+              values: [host_ns]
+          matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]

@@ -1,0 +1,34 @@
+# The action field of the event is the last action that ran: [Sigkill, Post]
+# reports POST and [Post, Sigkill] reports SIGKILL. The process dies either way.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-sigkill-post-order
+spec:
+  kprobes:
+    - call: security_file_open
+      syscall: false
+      args:
+        - index: 0
+          type: file
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: Prefix
+              values: [/tmp/ko-first]
+          matchActions:
+            - action: Sigkill
+            - action: Post
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: Prefix
+              values: [/tmp/ko-last]
+          matchActions:
+            - action: Post
+            - action: Sigkill

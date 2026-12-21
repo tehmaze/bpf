@@ -1,0 +1,14 @@
+name: sock-multi-shared-maps
+description: >
+  tcp connects over the loopback, which has no listener (ECONNREFUSED; the
+  hooks run before that), to the four combinations of two addresses and two
+  ports.
+steps:
+  - name: connect-1-8080
+    args: [connect, tcp, "127.0.0.1:8080"]
+  - name: connect-2-8080
+    args: [connect, tcp, "127.0.0.2:8080"]
+  - name: connect-1-9090
+    args: [connect, tcp, "127.0.0.1:9090"]
+  - name: connect-2-9090
+    args: [connect, tcp, "127.0.0.2:9090"]

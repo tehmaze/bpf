@@ -23,7 +23,7 @@
 // # Agreement
 //
 // [Evaluate] compares one case with this module, without a kernel. It runs
-// ebpf.Verify and compares the verdict with the expected success or failure
+// ebpf.Validate and compares the verdict with the expected success or failure
 // (the kernel's verifier is far stricter than ours, so false accepts are
 // expected; a false reject is a bug or a missing feature), and it runs
 // programs that expect a return value in the interpreter the way

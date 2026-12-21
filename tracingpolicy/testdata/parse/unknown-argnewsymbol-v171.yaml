@@ -1,0 +1,20 @@
+# release: v1.7.1
+# want: error TP1002 spec.kprobes[0].selectors[0].matchActions[0].argNewSymbol
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  kprobes:
+  - call: "security_file_open"
+    syscall: false
+    args:
+    - index: 0
+      type: "file"
+    - index: 1
+      type: "int"
+    selectors:
+    - matchActions:
+      - action: Override
+        argError: -1
+        argNewSymbol: x

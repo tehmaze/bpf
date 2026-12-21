@@ -1,0 +1,15 @@
+name: selector-order-late-kill
+description: >
+  The permissive Post selector for /usr/bin/tvw hides the Sigkill selector
+  behind it: the same open is only posted from /usr/bin/tvw and kills other
+  copies of the helper.
+agent_args: [--disable-kprobe-multi]
+steps:
+  - name: open-first-selector-binary
+    args: [open, /tmp/hid-a, "rdonly|creat"]
+  - name: open-second-selector-binary
+    bin: /opt/tvm/other/tvw
+    args: [open, /tmp/hid-b, "rdonly|creat"]
+  - name: open-third-binary-unrelated-file
+    bin: /usr/local/sbin/tvw-third
+    args: [open, /tmp/visible, "rdonly|creat"]

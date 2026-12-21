@@ -150,7 +150,12 @@ func checkEvaluate(t *testing.T, what string, p *Policy, cases []goldenCase) {
 	bad := 0
 	for _, c := range cases {
 		d := c.d
-		got := (p.Evaluate(Arch(d.Arch), &d))
+		// The simulator models libseccomp, which compares all of args[0]
+		// for the i386 ipc calls.
+		got, err := p.EvaluateWith(Arch(d.Arch), &d, CompileOptions{Multiplexed: MultiplexLibseccomp})
+		if err != nil {
+			t.Fatal(err)
+		}
 		if got&c.mask != c.want&c.mask {
 			if bad++; bad <= 5 {
 				t.Errorf("%s: line %d (%s): got %v, libseccomp wants %v", what, c.line, c.text, got, c.want)
@@ -182,6 +187,10 @@ func TestLibseccompDecompile(t *testing.T) {
 			cases := loadGolden(t, name)
 			prog := loadBin(t, name)
 			p, err := Decompile(prog)
+			if err != nil && strings.Contains(err.Error(), "version bits") {
+				// libseccomp's exact ipc test has no rule on the named call.
+				p, err = Decompile(prog, DecompileLossy())
+			}
 			if err != nil {
 				t.Fatal(err)
 			}

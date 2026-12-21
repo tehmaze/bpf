@@ -1,0 +1,7 @@
+policy hardlink-override, kprobe security_path_link (spec.kprobes[0])
+  selector 0: no match
+    matchArgs[0] arg 0 (path) Prefix [/etc/ /boot/]: "/home/u/a" no match
+  selector 1: match  <- decides
+    matchArgs[0] arg 1 (path) Postfix [.ko]: "/tmp/evil.ko" match
+  actions: Sigkill
+  result: posted, process killed

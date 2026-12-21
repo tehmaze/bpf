@@ -1,0 +1,12 @@
+name: tcp-connect-only-local-addrs-adapted
+description: >
+  A connect to 127.0.0.2 from /usr/bin/tvw is killed; 127.0.0.1 and another binary are not.
+agent_args: [--disable-kprobe-multi]
+steps:
+  - name: connect-127-0-0-1
+    args: ["connect", "tcp", "127.0.0.1:8080"]
+  - name: connect-127-0-0-2
+    args: ["connect", "tcp", "127.0.0.2:8080"]
+  - name: connect-127-0-0-2-other-binary
+    bin: /opt/tvm/other/tvw
+    args: ["connect", "tcp", "127.0.0.2:8080"]

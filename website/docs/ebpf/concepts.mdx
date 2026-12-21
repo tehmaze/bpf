@@ -1,7 +1,7 @@
 ---
 title: eBPF concepts
 sidebar_label: Concepts
-description: Registers and calling conventions, the structural verifier, memory and faults, maps, helpers, tail calls and kernel targets in package ebpf.
+description: Registers and calling conventions, structural validation, memory and faults, maps, helpers, tail calls and kernel targets in package ebpf.
 ---
 
 import CodeBlock from '@theme/CodeBlock';
@@ -36,7 +36,7 @@ A VM runs a program in one of two ways:
 - `vm.Run(mem)` follows uBPF: `r1` points to `mem` and `r2` holds its length.
   `mem` is read-write, and the legacy packet loads (`LD_ABS`, `LD_IND`) read it
   too.
-- `vm.RunContext(ctx, pkt)` puts a read-write context in `r1` and gives the
+- `vm.RunRaw(ctx, pkt)` puts a read-write context in `r1` and gives the
   legacy packet loads a separate, read-only packet, the way a socket filter
   sees its `__sk_buff`.
 
@@ -45,10 +45,10 @@ A VM runs a program in one of two ways:
 Loads and stores are little endian, whatever the host. `LD_ABS` and `LD_IND`
 read the packet in network byte order, as in the kernel.
 
-## Verification
+## Validation and verification
 
-`ebpf.New` runs `ebpf.Verify` before it builds a VM. The verifier is
-structural. It checks that:
+`ebpf.New` runs `ebpf.Validate` before it builds a VM. These checks are
+structural. They check that:
 
 - The program is not empty and not longer than `ebpf.MaxInstructions`.
 - Every opcode is known and its reserved fields are zero.
@@ -61,10 +61,13 @@ structural. It checks that:
 <CodeBlock language="go" title="ebpf_verify_test.go">{Verify}</CodeBlock>
 
 The kernel's verifier also tracks the type and range of every register, and
-proves that each memory access is safe and that each loop ends. `ebpf.Verify`
-does neither: it accepts loops and passes programs the kernel refuses, so a
-program that `ebpf.New` accepts may still fail to load into a kernel. Only
-loading it into a real kernel answers that.
+proves that each memory access is safe and that each loop ends.
+`ebpf.Validate` does neither: it accepts loops and passes programs the kernel
+refuses. The `ebpf/verifier` package does that tracking for socket filter, tc,
+XDP, some cgroup, kprobe, tracepoint, raw tracepoint (also writable), perf
+event and flow dissector programs, and `ebpf.WithVerifier(verifier.New())`
+makes `ebpf.New` run it. For the other program types, only loading the
+program into a real kernel answers whether the kernel accepts it.
 
 ## Memory and faults
 
@@ -126,7 +129,7 @@ the program continues.
 
 ## Kernel targets
 
-`ebpf.WithKernel` and `ebpf.WithFeatures` make `Verify` refuse instructions,
+`ebpf.WithKernel` and `ebpf.WithFeatures` make `Validate` refuse instructions,
 helpers and map types that a given kernel version or feature set lacks. That
 answers whether the program uses something the kernel does not have. It does
 not answer whether the kernel's verifier accepts the program.

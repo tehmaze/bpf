@@ -1,0 +1,13 @@
+name: matchbinaries-postfix
+description: >
+  unlink from each helper copy; the first two end in /tvw.
+steps:
+  - name: unlink-first-binary
+    bin: /usr/bin/tvw
+    args: [unlink, /tmp/mb-x]
+  - name: unlink-second-binary
+    bin: /opt/tvm/other/tvw
+    args: [unlink, /tmp/mb-x]
+  - name: unlink-third-binary
+    bin: /usr/local/sbin/tvw-third
+    args: [unlink, /tmp/mb-x]

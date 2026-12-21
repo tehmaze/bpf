@@ -98,10 +98,10 @@ an `__arch_*` tag that excludes x86_64, `__auxiliary`, `__load_if_no_JITed`
 and tags that cannot be parsed. The unprivileged expectations are parsed and
 inherited as `test_loader` does but are not evaluated.
 
-`Evaluate` makes two comparisons per case. `ebpf.Verify` is compared with the
+`Evaluate` makes two comparisons per case. `ebpf.Validate` is compared with the
 expected success or failure, giving agree-accept, agree-reject, false-accept
-(expected in bulk: Verify is structural) and false-reject (a bug or a missing
-feature). A second `Verify` with every helper ID registered shows what an
+(expected in bulk: Validate is structural) and false-reject (a bug or a missing
+feature). A second `Validate` with every helper ID registered shows what an
 unregistered helper hides. A case that expects a return value is then run the
 way `do_prog_test_run` does it, with a 64-byte zeroed packet; the interpreter
 has no per-program-type context, so a fault through the context pointer is

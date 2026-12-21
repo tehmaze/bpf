@@ -2,9 +2,19 @@
 //
 // These are the maps a program run by [github.com/tehmaze/bpf/ebpf] can reach
 // through helpers: arrays ([Array]), hash tables ([Hash]), program arrays
-// ([ProgArray]) and the jump tables of gotox ([InsnArray]). [Type] names the
-// kernel's BPF_MAP_TYPE_* numbering, but only these four types are
-// implemented.
+// ([ProgArray]), the jump tables of gotox ([InsnArray]), the per-CPU
+// variants of arrays and hash tables ([PerCPUArray], [PerCPUHash]), the
+// hash tables that evict the least recently used element ([LRUHash],
+// [LRUPerCPUHash]), longest-prefix-match tries ([LPMTrie]), queues
+// ([Queue]), stacks ([Stack]), Bloom filters ([BloomFilter]), the tables
+// of call stacks that bpf_get_stackid fills ([StackTrace]), and arrays and
+// hash tables of maps ([MapOfMaps]). Programs
+// send records to the host through ring buffers ([RingBuf]) and perf event
+// arrays ([PerfEventArray]), which the host reads with a [RingBufReader] or
+// a [PerfReader]. Task storage ([TaskStorage]) keeps a value per task for
+// the bpf_task_storage_* helpers; the syscall side keys it by a pidfd that
+// the host maps to a task with [WithTaskFD]. [Type] names the kernel's BPF_MAP_TYPE_* numbering, but
+// only these types are implemented.
 //
 // # Using maps
 //
@@ -14,6 +24,19 @@
 // of the sizes the map reports. Arrays and program arrays use a 4-byte
 // little-endian index as the key.
 //
+// # Per-CPU and LRU maps
+//
+// A per-CPU map keeps one value per CPU for every key, the CPU count being
+// fixed when the map is created. A program sees the slot of the CPU it runs
+// on; the host reaches every slot through [PerCPU]. LookupAll and UpdateAll
+// use the layout of the bpf(2) syscall, CPUs() values of ValueSize rounded up
+// to a multiple of 8 bytes. The plain [Map] methods act as the host: Lookup
+// reads CPU 0 and Update writes every CPU.
+//
+// The LRU maps never fail with [ErrFull]. A full map evicts an element that
+// was not used recently instead. The victim is chosen by a model of the
+// kernel's second chance lists, see [LRUHash] for what matches the kernel.
+//
 // # Kernel semantics
 //
 // The behaviour follows Linux kernel/bpf (arraymap.c, hashtab.c): the Update
@@ -22,7 +45,10 @@
 // error corresponds to a Linux errno. [Errno] converts an error to the
 // positive errno, and a helper returns its negation to the program. Test
 // errors with [errors.Is] against [ErrKeyExist], [ErrKeyNotExist], [ErrFull]
-// and the other sentinels.
+// and the other sentinels. A full LPM trie answers ENOSPC ([ErrNoSpace]) where
+// a hash table answers E2BIG, and a Bloom filter refuses pop with the
+// kernel-internal ENOTSUPP (524, [ErrNotSupp]) and delete with EOPNOTSUPP
+// ([ErrNotSupported]).
 //
 // # Concurrency
 //

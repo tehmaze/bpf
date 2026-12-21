@@ -20,6 +20,10 @@ var ErrMultiplexedConds = errors.New("seccomp: conditions on a multiplexed syste
 const (
 	i386Socketcall = 102
 	i386IPC        = 117
+
+	// ipcCallMask selects the sub-call number in the first argument of
+	// ipc; the kernel reads the version from the bits above it.
+	ipcCallMask = 0xffff
 )
 
 var i386Mux = map[string]struct {
@@ -50,6 +54,14 @@ type target struct {
 // as libseccomp does) plus the direct call when the kernel has one. Names are
 // looked up in tbl (nil: the built-in table).
 func ruleTargets(a Arch, r Rule, tbl *SyscallTable) []target {
+	return ruleTargetsMux(a, r, tbl, MultiplexReject)
+}
+
+// ruleTargetsMux is [ruleTargets] for the multiplexed-call mode mux. In
+// [MultiplexReject] the sub-call test on ipc looks at the low 16 bits of
+// the first argument only, as the kernel does (it takes the version from
+// the high bits); [MultiplexLibseccomp] compares the whole argument.
+func ruleTargetsMux(a Arch, r Rule, tbl *SyscallTable, mux MultiplexMode) []target {
 	if len(r.Arches) > 0 && !slices.Contains(r.Arches, a) {
 		return nil
 	}
@@ -57,7 +69,11 @@ func ruleTargets(a Arch, r Rule, tbl *SyscallTable) []target {
 	if a == ArchI386 {
 		if m, ok := i386Mux[r.Syscall]; ok {
 			conds := make([]Cond, 0, len(r.Conds)+1)
-			conds = append(conds, Cond{Arg: 0, Op: OpEqual, Value: m.call})
+			if m.nr == i386IPC && mux == MultiplexReject {
+				conds = append(conds, Cond{Arg: 0, Op: OpMaskedEqual, Value: ipcCallMask, ValueTwo: m.call})
+			} else {
+				conds = append(conds, Cond{Arg: 0, Op: OpEqual, Value: m.call})
+			}
 			for _, cd := range r.Conds {
 				if cd.Arg != 0 {
 					conds = append(conds, cd)
@@ -250,8 +266,9 @@ func (p *Policy) Evaluate(arch Arch, d *Data) Action {
 // evalEnv is the part of [CompileOptions] the reference interpreter needs.
 type evalEnv struct {
 	tbl        *SyscallTable // nil: the built-in table
-	notInTable bool          // UnknownSyscallsNotInTable
-	unknown    Action        // its action
+	mux        MultiplexMode
+	notInTable bool   // UnknownSyscallsNotInTable
+	unknown    Action // its action
 }
 
 // resolveArch tells the x86_64 and x32 ABIs apart by the syscall number, as
@@ -292,7 +309,7 @@ func (p *Policy) evaluate(arch Arch, d *Data, env evalEnv) Action {
 	narrow := is32bit(arch)
 	for _, r := range p.Rules {
 	targets:
-		for _, t := range ruleTargets(arch, r, env.tbl) {
+		for _, t := range ruleTargetsMux(arch, r, env.tbl, env.mux) {
 			if t.nr != uint32(d.NR) {
 				continue
 			}

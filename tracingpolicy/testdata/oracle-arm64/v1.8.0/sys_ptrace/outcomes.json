@@ -1,0 +1,87 @@
+{
+  "scenario": "sys_ptrace",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text"
+    ],
+    "pid": 75,
+    "started": "2026-12-20T16:14:02.52324525Z",
+    "ready": "2026-12-20T16:14:04.428133625Z",
+    "start_seconds": 1.9048883760000002,
+    "stopped": "2026-12-20T16:14:07.031698127Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "ptrace-child",
+      "argv": [
+        "/usr/bin/tvw",
+        "ptrace-attach",
+        "child"
+      ],
+      "pid": 84,
+      "start": "2026-12-20T16:14:04.934879334Z",
+      "end": "2026-12-20T16:14:05.147347417Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"ptrace-attach\",\"ret\":0,\"errno\":0,\"calls\":[{\"name\":\"ptrace\",\"ret\":0,\"errno\":0}],\"note\":\"child 89\"}\n",
+      "result": {
+        "op": "ptrace-attach",
+        "ret": 0,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "ptrace",
+            "ret": 0,
+            "errno": 0
+          }
+        ],
+        "note": "child 89"
+      }
+    },
+    {
+      "name": "ptrace-missing-pid",
+      "argv": [
+        "/usr/bin/tvw",
+        "ptrace-attach",
+        "99999"
+      ],
+      "pid": 94,
+      "start": "2026-12-20T16:14:05.452095668Z",
+      "end": "2026-12-20T16:14:05.453505584Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"ptrace-attach\",\"ret\":-1,\"errno\":3,\"errname\":\"ESRCH\",\"calls\":[{\"name\":\"ptrace\",\"ret\":-1,\"errno\":3,\"errname\":\"ESRCH\"}]}\n",
+      "result": {
+        "op": "ptrace-attach",
+        "ret": -1,
+        "errno": 3,
+        "errname": "ESRCH",
+        "calls": [
+          {
+            "name": "ptrace",
+            "ret": -1,
+            "errno": 3,
+            "errname": "ESRCH"
+          }
+        ]
+      }
+    }
+  ]
+}

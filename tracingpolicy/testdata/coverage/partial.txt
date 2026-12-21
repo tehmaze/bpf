@@ -1,0 +1,8 @@
+policy watch: 3 events, 11 of 14 items fired (78.6%)
+events that belong to no hook: 1
+
+not fired:
+spec.kprobes[0] kprobe security_file_permission  p.yaml:5:3
+  value    /etc/shadow  p.yaml:12:3  spec.kprobes[0].selectors[0].matchArgs[0].values[0]
+  binary   /usr/bin/cat  p.yaml:10:3  spec.kprobes[0].selectors[0].matchBinaries[0].values[0]
+spec.tracepoints[0] tracepoint sched/sched_process_exit  p.yaml:30:3  (no event)

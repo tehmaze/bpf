@@ -1,0 +1,58 @@
+apiVersion: tracing.maze.io/v1alpha1
+kind: TracingEvents
+processes:
+  sshd:
+    binary: /usr/sbin/sshd
+    pid: 1
+    exec_id: c3NoZA==
+  shell:
+    binary: /bin/bash
+    pid: 10
+    uid: 0
+    exec_id: YmFzaA==
+    parent_exec_id: c3NoZA==
+  admin-cat:
+    binary: /usr/bin/cat
+    pid: 42
+    tid: 42
+    nspid: 7
+    uid: 0
+    arguments: /etc/shadow
+    cwd: /root
+    pod: toolbox
+    pod_namespace: ops
+    caps:
+      permitted: [CAP_SYS_ADMIN, DAC_OVERRIDE]
+      effective: [cap_sys_admin]
+    ns:
+      mnt: host
+      pid: 4026531836
+      net: {inum: 4026532100, host: false}
+events:
+- name: cat reads shadow
+  kprobe: security_file_permission
+  process: admin-cat
+  parent: shell
+  ancestors: [/bin/bash, /usr/sbin/sshd]
+  args:
+  - file: {path: /etc/shadow, permission: -rw-r-----}
+  - int: 4
+  return: {int: -1}
+  time: 2024-01-02T03:04:05.5Z
+  expect: {selector: 1, actions: [sigkill], posted: true, policy: deny-shadow, tags: [credential-access]}
+- name: unrelated binary
+  kprobe: security_file_permission
+  process: {use: admin-cat, binary: /usr/bin/less}
+  parent: {binary: /bin/bash}
+  args: [{file: /etc/hostname}, {int: 4}]
+  expect: {selector: none}
+- name: no-post action
+  tracepoint: syscalls/sys_enter_openat
+  process: {binary: /usr/bin/ls}
+  args:
+  - int: -100
+  - string: /tmp
+  - long: 0x10
+  - uint: 3
+  - size: 4096
+  expect: {actions: [NoPost]}

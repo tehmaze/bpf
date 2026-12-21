@@ -1,0 +1,9 @@
+apiVersion: tracing.maze.io/v1alpha1
+kind: TracingEvents
+events:
+- name: cat reads hostname
+  kprobe: security_file_permission
+  process: {binary: /usr/bin/cat, pid: 44}
+  args:
+  - file: /etc/hostname
+  - int: 4

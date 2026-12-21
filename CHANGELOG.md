@@ -9,6 +9,14 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `seccomp`: `EquivalentStack` compares two stacks of filters, as the kernel
+  runs them, and returns an input on which they differ.
+- `seccomp`: `DecompilePaths` and `DecompileMemory` bound the paths and the
+  symbolic state `Decompile` and `Equivalent` hold, next to `DecompileBudget`;
+  a filter that exceeds one fails with `ErrDecompileBudget` that names it.
+- `seccomp`: `ParseOCIStrict` parses an OCI profile but rejects unknown,
+  duplicate and wrongly cased keys, null, wrongly typed or out-of-range values
+  and empty `names`, naming the JSON path.
 - `seccomp`: `SystemdOptions.Build` selects the group tables of a distribution
   build of systemd, `el9` (RHEL 9 and clones) or `el10` (RHEL 10 and clones).
   `SystemdBuilds` lists the builds of a release.
@@ -42,14 +50,75 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `seccomp`: `Policy.CompileReport` returns the compiled program with a
   `Report` of the layout, skipped, duplicate and shadowed rules, rules the
   unknown-syscall stub overrides, and the number ranges answered as unknown.
+- `ebpf/object`: reads clang `.o` files and cilium/ebpf-style objects into
+  programs, maps, global data and relocations, and builds VMs from them.
+- `ebpf/object`: `WithTargetBTF` resolves CO-RE relocations against a kernel's
+  BTF; `WithFuncs`, `WithCPUs`, `WithVMOptions` and `KernelKsyms` bind the
+  rest of what a program needs.
+- `ebpf/object`: `WithSharedMaps` shares maps between collections by name,
+  checked against each map's definition.
+- `ebpf/btf`: reads BTF types, function info and line info.
+- `ebpf/ciliumebpf` (separate module): converts cilium/ebpf instructions and
+  collection specs to and from this module's types.
+- `ebpf/maps`: LRU, per-CPU, LPM trie, ring buffer, perf event array, queue,
+  stack, bloom filter, stack trace, task storage, and array and hash of maps.
+- `ebpf/ctx`: XDP, skb, kprobe, tracepoint, raw tracepoint, perf event and
+  fentry/fexit contexts, and kernel memory modelled from BTF.
+- `ebpf`: kfuncs by name, ksyms and externs, and helpers for tracing, task
+  storage, stack traces and IMA; `HelperSet.Lookup` and `KfuncSet.Lookup`.
+- `ebpf`: XDP, tc and socket filter programs give the same results in the
+  interpreter as `BPF_PROG_TEST_RUN` on Linux 4.19 to 7.3.
+- `ebpf/verifier`: a tracking verifier that judges programs as a chosen
+  kernel release would, with its agreement against 13 kernels published.
+- `ebpf/verifier`: judges socket filter, tc, XDP, cgroup, kprobe, tracepoint,
+  raw tracepoint (also writable), perf event and flow dissector programs,
+  checks global functions on their own from their BTF, and refuses helpers
+  that the program type may not call. `MapSpec.Frozen` and `MapSpec.Value` let it check
+  snprintf and strncmp calls whose strings live in read-only maps.
+- `ebpf`: `WithVerifier` makes `New` run a tracking verifier such as
+  `verifier.New()`; programs it cannot judge still load, and
+  `VM.Unverified` says why.
+- `tracingpolicy`: reads Tetragon TracingPolicy resources and exported
+  events, evaluates kprobe and tracepoint hooks, explains each verdict, and
+  reports which selectors, values and actions never fired.
+- `bpf-tracing`: `test`, `explain` and `coverage` commands for TracingPolicy
+  files and recorded events.
 
 ### Changed
 
 - The module download no longer includes test data.
+- `ebpf`: `Verify` is renamed `Validate`, as in `cbpf`; the kernel-style
+  check is `ebpf/verifier`.
+- `ebpf`: `VM.RunContext` is renamed `VM.RunRaw`, and `VM.RunContext` now
+  takes a typed context from `ebpf/ctx`.
+- `seccomp`: `Decompile` and `Equivalent` allocate far less per step on programs
+  that fork at every test.
 - `seccomp`: without a release, the systemd formats mean 262, not 259.
 - `seccomp/policy`: the `Restrict` directives follow the release that brought
   each rule: `clone3` from 250, `openat2` from 248, no `fchmodat2` on 253, and
   the 32-bit comparisons and `sched_setattr` of 262.1.
+- `seccomp`: `Decompile` checks that its result is equivalent to the input and
+  fails otherwise, unless `DecompileLossy` is set.
+- `seccomp`: `Decompile` refuses libseccomp's exact `ipc` compare on i386, as in
+  filters read back from runc or Docker on i386 hosts, with
+  `ErrNotRepresentable`. Use `DecompileLossy`, or `Equivalent` to compare such
+  programs without decompiling them.
+
+### Fixed
+
+- `features`: the mainline-7.3 profile said every program type may call every
+  helper.
+- `seccomp`: `Policy.MarshalOCI` rewrites overlapping rules with different
+  actions so that runc and crun apply the most restrictive one, as the policy
+  does. It fails with `ErrNotRepresentable` where OCI cannot say that exactly,
+  as for containers-common's own profile.
+- `seccomp`: `Decompile` and `Equivalent` no longer split a path at a jump
+  whose two targets are the same, so such a filter costs linear time and
+  memory instead of exhausting both.
+- `seccomp`: on i386, rules on SysV IPC calls also match `ipc` calls that set
+  version bits in the first argument.
+- `seccomp`: `Decompile` no longer drops a `socketcall` or `ipc` rule that
+  equals the default action when the named sub-call has a rule that differs.
 
 ### Removed
 

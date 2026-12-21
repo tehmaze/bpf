@@ -1,0 +1,10 @@
+name: sys_mount
+description: >
+  A mount that fails (target missing) and one refused for an unprivileged user.
+steps:
+  - name: mount-missing-target
+    args: ["mount", "none", "/tmp/mnt-x", "tmpfs"]
+  - name: mount-as-uid-1000
+    uid: 1000
+    gid: 1000
+    args: ["mount", "none", "/tmp", "tmpfs"]

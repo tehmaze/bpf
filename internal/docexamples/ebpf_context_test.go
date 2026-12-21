@@ -7,7 +7,7 @@ import (
 	"github.com/tehmaze/bpf/ebpf"
 )
 
-// Example_ebpfContext runs a program with RunContext: r1 points to a
+// Example_ebpfContext runs a program with RunRaw: r1 points to a
 // read-write context, and LD_ABS reads the packet in network byte order.
 // The program stores the packet's EtherType in the context and returns 1 for
 // IPv4.
@@ -27,7 +27,7 @@ func Example_ebpfContext() {
 		return
 	}
 	ctx := make([]byte, 8)
-	verdict, err := vm.RunContext(ctx, frame(80))
+	verdict, err := vm.RunRaw(ctx, frame(80))
 	fmt.Println(verdict, err)
 	fmt.Printf("ctx: %#04x\n", binary.LittleEndian.Uint16(ctx))
 	// Output:

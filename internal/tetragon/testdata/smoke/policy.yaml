@@ -1,0 +1,46 @@
+# Smoke policy for the Tetragon VM harness. Two enforcement actions on
+# security_file_open, both limited to the binary /usr/bin/tvw:
+#
+#   - opening a file under /tmp/tvm-protected kills the process (Sigkill);
+#   - opening a file under /tmp/tvm-denied fails with EPERM (Override).
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: tvm-smoke
+spec:
+  kprobes:
+    - call: security_file_open
+      syscall: false
+      args:
+        - index: 0
+          type: file
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values:
+                - /usr/bin/tvw
+          matchArgs:
+            - index: 0
+              operator: Prefix
+              values:
+                - /tmp/tvm-protected
+          matchActions:
+            - action: Sigkill
+    - call: security_file_open
+      syscall: false
+      args:
+        - index: 0
+          type: file
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values:
+                - /usr/bin/tvw
+          matchArgs:
+            - index: 0
+              operator: Prefix
+              values:
+                - /tmp/tvm-denied
+          matchActions:
+            - action: Override
+              argError: -1

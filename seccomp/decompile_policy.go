@@ -222,17 +222,37 @@ func (d *decompiler) policy(points [2]map[uint32]struct{}) (*Policy, error) {
 	perArch := map[Arch]map[int32][]Rule{}
 	for _, r := range present {
 		byNR := map[int32][]Rule{}
-		for _, c := range r.classes {
-			if c.uniform && c.act == defAct {
-				continue
+		// The multiplexers keep the rules that equal the default action in
+		// full: they say what the multiplexer does, which differs from the
+		// named sub-call when that has a rule of its own.
+		full := map[int32][]Rule{}
+		muxNRs := map[int32]bool{}
+		if r.arch == ArchI386 {
+			for _, m := range []string{"socketcall", "ipc"} {
+				if nr, ok := d.cfg.tbl.Number(ArchI386, m); ok {
+					muxNRs[nr] = true
+				}
 			}
-			var rules []Rule
-			if c.uniform {
-				rules = []Rule{{Action: Action(c.act)}}
-			} else {
+		}
+		for _, c := range r.classes {
+			var inMux []int32
+			for nr := range muxNRs {
+				if uint32(nr) >= c.lo && uint32(nr) <= c.hi {
+					inMux = append(inMux, nr)
+				}
+			}
+			// rulesFor renders the class; keepDef keeps the paths whose
+			// action is the default.
+			rulesFor := func(keepDef bool) ([]Rule, error) {
+				if c.uniform {
+					if c.act == defAct && !keepDef {
+						return nil, nil
+					}
+					return []Rule{{Action: Action(c.act)}}, nil
+				}
 				var boxes []box
 				for _, l := range c.matches {
-					if l.act == defAct {
+					if l.act == defAct && !keepDef {
 						continue
 					}
 					bs, err := d.leafBoxes(l, is32bit(r.arch))
@@ -242,9 +262,25 @@ func (d *decompiler) policy(points [2]map[uint32]struct{}) (*Policy, error) {
 					boxes = append(boxes, bs...)
 				}
 				if len(boxes) == 0 {
-					continue
+					return nil, nil
 				}
-				rules = boxRules(mergeBoxes(boxes))
+				return boxRules(mergeBoxes(boxes)), nil
+			}
+			if len(inMux) > 0 {
+				rules, err := rulesFor(true)
+				if err != nil {
+					return nil, err
+				}
+				for _, nr := range inMux {
+					full[nr] = rules
+				}
+			}
+			rules, err := rulesFor(false)
+			if err != nil {
+				return nil, err
+			}
+			if len(rules) == 0 {
+				continue
 			}
 			nrs := namedNumbers(d.cfg.tbl, r.arch, c.lo, c.hi)
 			if uint64(len(nrs)) != c.size() {
@@ -263,7 +299,9 @@ func (d *decompiler) policy(points [2]map[uint32]struct{}) (*Policy, error) {
 			}
 		}
 		if r.arch == ArchI386 {
-			foldMultiplexers(byNR, d.cfg.tbl)
+			if err := foldMultiplexers(byNR, full, defAct, d.cfg.tbl, d.cfg.lossy); err != nil {
+				return nil, d.err("%v", err)
+			}
 		}
 		perArch[r.arch] = byNR
 	}
@@ -508,36 +546,104 @@ var (
 		12: "msgrcv", 13: "msgget", 14: "msgctl", 21: "shmat", 22: "shmdt", 23: "shmget", 24: "shmctl"}
 )
 
-// foldMultiplexers drops socketcall and ipc rules of the form
-// "args[0] == sub-call" when the direct system call has the identical
-// unconditional rule, which is what libseccomp emits for such a call.
-func foldMultiplexers(byNR map[int32][]Rule, tbl *SyscallTable) {
-	for _, mux := range []struct {
-		name  string
-		names map[uint64]string
-	}{{"socketcall", socketcallNames}, {"ipc", ipcNames}} {
+// foldMux describes a multiplexer for [foldMultiplexers].
+type foldMux struct {
+	name   string
+	names  map[uint64]string // sub-call number -> call name
+	masked bool              // the compiler tests the low 16 bits of args[0]
+}
+
+// sub returns the sub-call that r tests for: "args[0] == sub-call" on
+// socketcall, "args[0] & 0xffff == sub-call" on ipc. exact is set for the
+// whole-argument test on ipc, which libseccomp emits and a rule on the named
+// call no longer compiles to.
+func (m foldMux) sub(r Rule) (sub string, exact, ok bool) {
+	if len(r.Conds) != 1 || r.Conds[0].Arg != 0 {
+		return "", false, false
+	}
+	c := r.Conds[0]
+	var n uint64
+	switch {
+	case c.Op == OpEqual:
+		n, exact = c.Value, m.masked
+	case m.masked && c.Op == OpMaskedEqual && uint32(c.Value) == ipcCallMask:
+		n = c.ValueTwo
+	default:
+		return "", false, false
+	}
+	sub, ok = m.names[n]
+	return sub, exact, ok
+}
+
+// foldMultiplexers drops socketcall and ipc rules that test the sub-call
+// number when the direct system call has the identical unconditional rule,
+// which is what the compiler emits for such a call. full holds the
+// multiplexers' rules including those that equal the default action def.
+//
+// A fold is only valid when compiling the named rule gives the multiplexer
+// arm what the program gives it. A rule on the named call also covers the
+// multiplexer's sub-call, so a multiplexer rule that equals the default
+// action must stay whenever a named sub-call has a rule of its own that
+// differs from it; the compiler resolves the clash to the more restrictive
+// action. Rules that equal the default and clash with nothing are dropped.
+//
+// An ipc rule that compares the whole argument (libseccomp's) cannot be
+// folded without changing what the program does with version bits in
+// args[0], because a rule on the named call compiles to the masked test; it
+// is an error unless lossy is set, which folds it anyway.
+func foldMultiplexers(byNR, full map[int32][]Rule, def uint32, tbl *SyscallTable, lossy bool) error {
+	for _, mux := range []foldMux{{"socketcall", socketcallNames, false}, {"ipc", ipcNames, true}} {
 		nr, ok := tbl.Number(ArchI386, mux.name)
 		if !ok {
 			continue
 		}
-		var keep []Rule
-		for _, r := range byNR[nr] {
-			if len(r.Conds) == 1 && r.Conds[0].Arg == 0 && r.Conds[0].Op == OpEqual {
-				if sub, ok := mux.names[r.Conds[0].Value]; ok {
-					if dnr, ok := tbl.Number(ArchI386, sub); ok {
-						dr := byNR[dnr]
-						if len(dr) == 1 && len(dr[0].Conds) == 0 && dr[0].Action == r.Action {
-							continue
-						}
+		rules, ok := full[nr]
+		if !ok {
+			rules = byNR[nr]
+		}
+		// Sub-call numbers whose named call has a rule of its own.
+		var ruled []uint64
+		for n, name := range mux.names {
+			if dnr, ok := tbl.Number(ArchI386, name); ok && len(byNR[dnr]) > 0 {
+				ruled = append(ruled, n)
+			}
+		}
+		clashes := func(r Rule) bool {
+			return slices.ContainsFunc(ruled, func(n uint64) bool {
+				for _, c := range r.Conds {
+					if c.Arg == 0 && !condHolds(c, n) {
+						return false
 					}
 				}
+				return true
+			})
+		}
+		var keep []Rule
+		for _, r := range rules {
+			sub, exact, subOK := mux.sub(r)
+			var dr []Rule
+			named := false
+			if subOK {
+				var dnr int32
+				dnr, named = tbl.Number(ArchI386, sub)
+				dr = byNR[dnr]
+			}
+			switch {
+			case named && len(dr) == 1 && len(dr[0].Conds) == 0 && dr[0].Action == r.Action:
+				if exact && !lossy {
+					return fmt.Errorf("ipc compares all of args[0] with sub-call %q, but a rule on %q ignores the version bits above bit 16; use DecompileLossy to accept the difference", sub, sub)
+				}
+				continue
+			case uint32(r.Action) == def && !clashes(r):
+				continue
 			}
 			keep = append(keep, r)
 		}
 		if len(keep) == 0 {
 			delete(byNR, nr)
-		} else if len(keep) != len(byNR[nr]) {
+		} else {
 			byNR[nr] = keep
 		}
 	}
+	return nil
 }

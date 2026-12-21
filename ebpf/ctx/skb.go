@@ -1,0 +1,279 @@
+package ctx
+
+import (
+	"encoding/binary"
+	"fmt"
+
+	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf/progs"
+)
+
+const ethHeader = 14
+
+// Values of __sk_buff.pkt_type that the Ethernet receive path assigns.
+const (
+	pktHost      = 0
+	pktMulticast = 2
+	pktOtherHost = 3
+)
+
+// Address families of __sk_buff.family.
+const (
+	afINET  = 2
+	afINET6 = 10
+)
+
+// SKB is the context of the program types that see a socket buffer, struct
+// __sk_buff: socket filters, tc classifiers and actions, cgroup skb
+// programs and the others that share it. Which fields can be read and
+// written depends on the program type, see [Lookup].
+//
+// The packet is an Ethernet frame. As in the kernel's BPF_PROG_TEST_RUN,
+// the data of tc programs starts at the Ethernet header, and the data of
+// socket filters and cgroup skb programs starts after it, at the network
+// header, with the Ethernet header in front of it where only the legacy
+// loads with SKF_LL_OFF reach it.
+type SKB struct {
+	// Fields of __sk_buff that the program reads; the ones it may write
+	// are updated by the run. Data, the packet pointers and Len (derived
+	// from the packet) are not here.
+	Mark, Priority, QueueMapping, Protocol, VlanPresent, VlanTCI, VlanProto uint32
+	PktType, Ifindex, IngressIfindex, TCIndex, TCClassid, Hash, NapiID      uint32
+	CB                                                                      [5]uint32
+	Family, RemoteIP4, LocalIP4, RemotePort, LocalPort                      uint32
+	RemoteIP6, LocalIP6                                                     [4]uint32
+	Tstamp                                                                  uint64
+	WireLen, GSOSegs, GSOSize                                               uint32
+
+	// Kernel is the release whose helpers the context models; zero is the
+	// newest. See [Versioned].
+	Kernel bpf.KernelVersion
+
+	typ  progs.Type
+	buf  []byte
+	data int
+	net  int
+}
+
+// NewSKB returns the context of a program of type t for a copy of pkt, an
+// Ethernet frame. Protocol is set from the EtherType, as the kernel's
+// BPF_PROG_TEST_RUN sets it: the 16 bits as they are in the frame, so that a
+// little-endian program compares it with bpf_htons(ETH_P_IP). PktType
+// follows the destination address as eth_type_trans classifies it for the
+// loopback device (multicast and broadcast frames, the device's own
+// all-zero address or another host), Ifindex is that of the loopback device,
+// 1, and Family follows the protocol for IPv4 and IPv6. WireLen is 0 as in
+// the test run. A frame shorter than an Ethernet header has no protocol.
+func NewSKB(t progs.Type, pkt []byte) *SKB {
+	s := &SKB{typ: t, buf: append([]byte(nil), pkt...), Ifindex: 1}
+	s.net = min(ethHeader, len(s.buf))
+	if t == progs.TypeSchedCLS || t == progs.TypeSchedACT {
+		s.data = 0
+	} else {
+		s.data = s.net
+	}
+	if len(s.buf) >= ethHeader {
+		s.Protocol = uint32(binary.LittleEndian.Uint16(s.buf[12:]))
+		dst := s.buf[:6]
+		// The loopback device has no broadcast address set, so a broadcast
+		// frame counts as multicast (the oracle saw 2 on every kernel).
+		switch {
+		case dst[0]&1 != 0:
+			s.PktType = pktMulticast
+		case isZero(dst):
+			s.PktType = pktHost
+		default:
+			s.PktType = pktOtherHost
+		}
+		switch binary.BigEndian.Uint16(s.buf[12:]) {
+		case 0x0800:
+			s.Family = afINET
+		case 0x86dd:
+			s.Family = afINET6
+		}
+	}
+	return s
+}
+
+func isZero(mac []byte) bool {
+	for _, b := range mac {
+		if b != 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// KernelVersion returns the release that the context models.
+func (s *SKB) KernelVersion() bpf.KernelVersion { return s.Kernel }
+
+// Data returns the packet from data to data_end. It aliases the context's
+// buffer.
+func (s *SKB) Data() []byte { return s.buf[s.data:] }
+
+// Offsets returns the indexes in [SKB.Packet] where the legacy packet loads
+// start: data, the link layer header (SKF_LL_OFF) and the network header
+// (SKF_NET_OFF).
+func (s *SKB) Offsets() (data, link, network int) { return s.data, 0, s.net }
+
+// Layout returns the layout of __sk_buff for the program type.
+func (s *SKB) Layout() *Layout {
+	l, _ := Lookup(s.typ, 0)
+	return l
+}
+
+// Packet returns the frame and whether the program may write it: only tc
+// programs write the packet directly.
+func (s *SKB) Packet() ([]byte, bool) {
+	return s.buf, s.typ == progs.TypeSchedCLS || s.typ == progs.TypeSchedACT
+}
+
+// word returns the 32-bit word of the struct at off, a multiple of 4.
+func (s *SKB) word(off uint32) uint32 {
+	switch {
+	case off == skbLen:
+		return uint32(len(s.buf) - s.data)
+	case off == skbPktType:
+		return s.PktType
+	case off == skbMark:
+		return s.Mark
+	case off == skbQueueMapping:
+		return s.QueueMapping
+	case off == skbProtocol:
+		return s.Protocol
+	case off == skbVlanPresent:
+		return s.VlanPresent
+	case off == skbVlanTCI:
+		return s.VlanTCI
+	case off == skbVlanProto:
+		return s.VlanProto
+	case off == skbPriority:
+		return s.Priority
+	case off == skbIngressIfindex:
+		return s.IngressIfindex
+	case off == skbIfindex:
+		return s.Ifindex
+	case off == skbTCIndex:
+		return s.TCIndex
+	case off >= skbCB && off < skbHash:
+		return s.CB[(off-skbCB)/4]
+	case off == skbHash:
+		return s.Hash
+	case off == skbTCClassid:
+		return s.TCClassid
+	case off == skbData:
+		return uint32(s.data)
+	case off == skbDataEnd:
+		return uint32(len(s.buf))
+	case off == skbNapiID:
+		return s.NapiID
+	case off == skbFamily:
+		// The test run of releases before 5.10 leaves the family of the
+		// fake socket unset (the oracle saw 0 on 5.4 and 2 on 5.10).
+		if !s.Kernel.IsZero() && s.Kernel.Compare(bpf.KernelVersion{Major: 5, Minor: 10}) < 0 {
+			return 0
+		}
+		return s.Family
+	case off == skbRemoteIP4:
+		return s.RemoteIP4
+	case off == skbLocalIP4:
+		return s.LocalIP4
+	case off >= skbRemoteIP6 && off < skbLocalIP6:
+		return s.RemoteIP6[(off-skbRemoteIP6)/4]
+	case off >= skbLocalIP6 && off < skbRemotePort:
+		return s.LocalIP6[(off-skbLocalIP6)/4]
+	case off == skbRemotePort:
+		return s.RemotePort
+	case off == skbLocalPort:
+		return s.LocalPort
+	case off == skbDataMeta:
+		return uint32(s.data)
+	case off == skbTstamp:
+		return uint32(s.Tstamp)
+	case off == skbTstamp+4:
+		return uint32(s.Tstamp >> 32)
+	case off == skbWireLen:
+		return s.WireLen
+	case off == skbGSOSegs:
+		return s.GSOSegs
+	case off == skbGSOSize:
+		return s.GSOSize
+	}
+	return 0
+}
+
+// setWord stores the 32-bit word of the struct at off, a multiple of 4.
+// Words that no program type may write are ignored.
+func (s *SKB) setWord(off, v uint32) {
+	switch {
+	case off == skbMark:
+		s.Mark = v
+	case off == skbQueueMapping:
+		s.QueueMapping = v
+	case off == skbPriority:
+		s.Priority = v
+	case off == skbTCIndex:
+		s.TCIndex = v
+	case off >= skbCB && off < skbHash:
+		s.CB[(off-skbCB)/4] = v
+	case off == skbTCClassid:
+		s.TCClassid = v
+	case off == skbTstamp:
+		s.Tstamp = s.Tstamp&^0xffffffff | uint64(v)
+	case off == skbTstamp+4:
+		s.Tstamp = s.Tstamp&0xffffffff | uint64(v)<<32
+	}
+}
+
+// Load returns the value of a load of size bytes at off, the little-endian
+// bytes of the struct. The packet pointers are offsets into the buffer that
+// [SKB.Packet] returns, and sk is always NULL: there is no socket model.
+func (s *SKB) Load(off, size uint32) (Value, error) {
+	switch off {
+	case skbData:
+		return Value{Kind: KindPacket, V: uint64(s.data)}, nil
+	case skbDataEnd:
+		return Value{Kind: KindPacketEnd, V: uint64(len(s.buf))}, nil
+	case skbDataMeta:
+		return Value{Kind: KindPacketMeta, V: uint64(s.data)}, nil
+	case skbSk:
+		return Value{Kind: KindSocketOrNull}, nil
+	case skbHwtstamp:
+		return Value{}, nil
+	case skbTstampType:
+		return Value{}, nil
+	}
+	if off >= skbSize || off+size > skbSize {
+		return Value{}, fmt.Errorf("%w: __sk_buff load of %d bytes at %d", ErrAccess, size, off)
+	}
+	var v uint64
+	switch size {
+	case 8:
+		v = uint64(s.word(off)) | uint64(s.word(off+4))<<32
+	default:
+		w := uint64(s.word(off &^ 3))
+		shift := 8 * (off & 3)
+		v = w >> shift & (1<<(8*size) - 1)
+	}
+	return Value{V: v}, nil
+}
+
+// Store writes the low size bytes of v at off.
+func (s *SKB) Store(off, size uint32, v uint64) error {
+	if off >= skbSize || off+size > skbSize {
+		return fmt.Errorf("%w: __sk_buff store of %d bytes at %d", ErrAccess, size, off)
+	}
+	switch size {
+	case 8:
+		s.setWord(off, uint32(v))
+		s.setWord(off+4, uint32(v>>32))
+	case 4:
+		s.setWord(off, uint32(v))
+	default:
+		shift := 8 * (off & 3)
+		mask := uint32(1<<(8*size)-1) << shift
+		w := s.word(off &^ 3)
+		s.setWord(off&^3, w&^mask|uint32(v)<<shift&mask)
+	}
+	return nil
+}

@@ -1,0 +1,14 @@
+# want: error TP1013 spec.podSelector.matchExpressions[0].operator
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  podSelector:
+    matchExpressions:
+    - key: a
+      operator: Maybe
+      values: [b]
+  kprobes:
+  - call: "security_file_open"
+    syscall: false

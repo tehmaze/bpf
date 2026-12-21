@@ -1,0 +1,44 @@
+# Override makes security_file_open return the given negative errno. The hook
+# is a security function, so it needs the single-kprobe interface.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-override-errno
+spec:
+  kprobes:
+    - call: security_file_open
+      syscall: false
+      args:
+        - index: 0
+          type: file
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: Prefix
+              values: [/tmp/ov-eperm]
+          matchActions:
+            - action: Override
+              argError: -1
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: Prefix
+              values: [/tmp/ov-eacces]
+          matchActions:
+            - action: Override
+              argError: -13
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: Prefix
+              values: [/tmp/ov-enospc]
+          matchActions:
+            - action: Override
+              argError: -28

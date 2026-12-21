@@ -65,7 +65,7 @@ func TestVerifyRejects(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			for what, verr := range map[string]error{
-				"Verify": Verify(c.insns, opts...),
+				"Verify": Validate(c.insns, opts...),
 				"New":    func() error { _, err := New(c.insns, opts...); return err }(),
 			} {
 				if !errors.Is(verr, c.err) {
@@ -92,7 +92,7 @@ func TestVerifyAccepts(t *testing.T) {
 		"back edge cond":  prog(movK(R0, 1), jmpK(JumpNE, R0, 0, -2), exit()),
 		"call to last fn": prog(call(1), exit(), exit()),
 	} {
-		if err := Verify(p, WithMaps(arr, hash)); err != nil {
+		if err := Validate(p, WithMaps(arr, hash)); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
@@ -102,24 +102,24 @@ func TestVerifyAccepts(t *testing.T) {
 		p[i] = movK(R0, 0)
 	}
 	p[len(p)-1] = exit()
-	if err := Verify(p); err != nil {
+	if err := Validate(p); err != nil {
 		t.Errorf("max length: %v", err)
 	}
 	// Map loads need a map list.
-	if err := Verify(prog(ldMap(R1, 0), exit())); !errors.Is(err, bpf.ErrInvalidInstruction) {
+	if err := Validate(prog(ldMap(R1, 0), exit())); !errors.Is(err, bpf.ErrInvalidInstruction) {
 		t.Errorf("no maps: %v", err)
 	}
 	// Verify against a custom helper set.
 	set := NewHelperSet()
 	set.Register(77, func(*Call) (uint64, error) { return 0, nil })
-	if err := Verify(prog(callH(77), exit()), WithHelpers(set)); err != nil {
+	if err := Validate(prog(callH(77), exit()), WithHelpers(set)); err != nil {
 		t.Error(err)
 	}
-	if err := Verify(prog(callH(HelperKtimeGetNS), exit()), WithHelpers(set)); !errors.Is(err, bpf.ErrUnknownHelper) {
+	if err := Validate(prog(callH(HelperKtimeGetNS), exit()), WithHelpers(set)); !errors.Is(err, bpf.ErrUnknownHelper) {
 		t.Error(err)
 	}
 	// nil options are ignored.
-	if err := Verify(prog(exit()), nil, WithHelpers(nil)); err != nil {
+	if err := Validate(prog(exit()), nil, WithHelpers(nil)); err != nil {
 		t.Error(err)
 	}
 }

@@ -70,13 +70,18 @@ const (
 )
 
 // logTail returns the last lines of a verifier log, each cut to a length that
-// keeps the interesting start of it (register states are long).
+// keeps the interesting start of it (register states are long). The
+// explanation that Linux 7.3 adds after the error (from "Verification
+// failed:" to the "processed N insns" summary) is left out first: it runs to
+// some twenty lines, restates the error in other words and quotes the
+// failing instruction, so the tail would hold it instead of the error line
+// the probes classify.
 func logTail(log string) string {
 	log = strings.TrimRight(strings.ReplaceAll(log, "\x00", ""), "\n \t")
 	if log == "" {
 		return ""
 	}
-	lines := strings.Split(log, "\n")
+	lines := dropExplanation(strings.Split(log, "\n"))
 	if len(lines) > tailLines {
 		lines = lines[len(lines)-tailLines:]
 	}
@@ -86,6 +91,26 @@ func logTail(log string) string {
 		}
 	}
 	return strings.Join(lines, "\n")
+}
+
+// dropExplanation removes the explanation blocks of a Linux 7.3 verifier
+// log: each runs from a line starting "Verification failed:" up to, not
+// including, the next "processed " summary line, or to the end.
+func dropExplanation(lines []string) []string {
+	out := lines[:0:0]
+	skip := false
+	for _, l := range lines {
+		switch {
+		case strings.HasPrefix(l, "Verification failed:"):
+			skip = true
+		case skip && strings.HasPrefix(l, "processed "):
+			skip = false
+		}
+		if !skip {
+			out = append(out, l)
+		}
+	}
+	return out
 }
 
 // namedObs is one attempt of a probe, by the role it plays.

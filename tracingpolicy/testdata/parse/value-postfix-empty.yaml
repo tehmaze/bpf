@@ -1,0 +1,19 @@
+# want: error TP1013 spec.kprobes[0].selectors[0].matchArgs[0].values[0]
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  kprobes:
+  - call: "security_file_open"
+    syscall: false
+    args:
+    - index: 0
+      type: "string"
+    - index: 1
+      type: "uint32"
+    selectors:
+    - matchArgs:
+      - index: 0
+        operator: Postfix
+        values: [""]

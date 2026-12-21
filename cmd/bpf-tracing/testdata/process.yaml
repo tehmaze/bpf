@@ -1,0 +1,8 @@
+apiVersion: tracing.maze.io/v1alpha1
+kind: TracingEvents
+events:
+- name: pid 44 holds CAP_KILL in a new network namespace
+  kprobe: security_file_permission
+  process: {binary: /usr/bin/cat, pid: 44, caps: [CAP_KILL], ns: {net: {inum: 4026532000}}}
+  args:
+  - file: /etc/hostname

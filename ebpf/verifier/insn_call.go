@@ -1,0 +1,460 @@
+package verifier
+
+import (
+	"bytes"
+	"math"
+
+	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/maps"
+	"github.com/tehmaze/bpf/ebpf/progs"
+	"github.com/tehmaze/bpf/ebpf/verifier/internal/scalar"
+	"github.com/tehmaze/bpf/features"
+)
+
+// call runs a CALL instruction.
+func (w *walker) call(st *verifierState, in *ebpf.Instruction, pc int) error {
+	switch in.Src {
+	case ebpf.CallHelper:
+		return w.callHelper(st, in)
+	case ebpf.CallPseudo:
+		return w.callLocal(st, in, pc)
+	}
+	return notImpl("kernel function call")
+}
+
+// callLocal runs a bpf-to-bpf call: it pushes a frame for the callee.
+func (w *walker) callLocal(st *verifierState, in *ebpf.Instruction, pc int) error {
+	if len(st.Frames) >= w.lim.frames {
+		return errf(KindLimit, "the call stack of %d frames is too deep", len(st.Frames)+1)
+	}
+	target := pc + 1 + int(in.Imm)
+	if gf := w.globals[target]; gf != nil {
+		return w.callGlobal(st, gf, pc)
+	}
+	caller := st.cur()
+	callee := newFuncState(len(st.Frames), pc, w.g.sub[target], w.lim.stack, !w.c.privileged)
+	copy(callee.Regs[1:6], caller.Regs[1:6])
+	w.noteCall(caller.Subprog, callee.Subprog, pc)
+	st.Frames = append(st.Frames, callee)
+	st.Cur++
+	st.InsnIdx = target
+	return nil
+}
+
+// rejectsScalarNullMem reports whether the target kernel refuses a scalar
+// other than zero for an argument that may be a NULL pointer. Linux 6.6 to
+// 6.18 and 7.2 on do; the releases in between and before accept it.
+func (c *config) rejectsScalarNullMem() bool {
+	v := c.features.Kernel()
+	if v.IsZero() {
+		return true
+	}
+	at := func(major, minor uint16) bool { return v.AtLeast(bpf.KernelVersion{Major: major, Minor: minor}) }
+	return at(6, 6) && !at(6, 19) || at(7, 2)
+}
+
+// constArrayKey reports whether a lookup in the array m with the key that
+// register key points at is known to find an element: from Linux 6.18 a
+// constant key on the stack that is below the array's size makes the result
+// non-null.
+func (w *walker) constArrayKey(st *verifierState, key *regState, m *MapSpec) bool {
+	if m == nil || !w.c.since(6, 18) || key.Type != PtrToStack || m.KeySize != 4 {
+		return false
+	}
+	if m.Type != maps.TypeArray && m.Type != maps.TypePerCPUArray {
+		return false
+	}
+	if c, ok := key.Var.IsConst(); !ok || c != 0 || key.Frame < 0 || key.Frame >= len(st.Frames) {
+		return false
+	}
+	// The key must be a spill of exactly the key size: a narrower one
+	// leaves other bytes of the key unknown.
+	stk := &st.Frames[key.Frame].Stack
+	off := int(key.Off)
+	if off%slotSize != 0 || off >= 0 || -off > stk.limit {
+		return false
+	}
+	slot := stk.slotOf(off)
+	v := stk.spills[slot]
+	if v == nil || stk.sizes[slot] != 4 {
+		return false
+	}
+	c, ok := v.Var.IsConst()
+	return v.Type == Scalar && ok && c < uint64(m.MaxEntries)
+}
+
+// typeMismatch is the error for an argument of the wrong type.
+func typeMismatch(regno int, r *regState, expected string) error {
+	return errf(KindHelper, "R%d type=%s expected=%s", regno, typeName(r), expected)
+}
+
+// callHelper runs a call of a kernel helper.
+func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
+	id := in.Imm
+	if w.p.Type != progs.TypeUnspec && w.c.features.ProgramHelper(w.p.Type, id) == features.Absent {
+		return errf(KindHelper, "program of this type cannot use helper %s", helperLabel(id))
+	}
+	if id == helperTailCall && len(w.g.starts) > 1 && !w.c.since(5, 10) {
+		return errf(KindHelper, "tail_calls are not allowed in programs with bpf-to-bpf calls")
+	}
+	if w.c.typeDeniesHelper(w.p.Type, id) {
+		return errf(KindHelper, "program of this type cannot use helper %s", helperLabel(id))
+	}
+	if name, named := ebpf.HelperName(id); named && !w.c.helperAllowed(w.p.Type, name) {
+		return errf(KindHelper, "program of this type cannot use helper %s", helperLabel(id))
+	}
+	proto, ok := w.c.helper(id)
+	if !ok {
+		if _, named := ebpf.HelperName(id); named {
+			return notImpl("helper %s has no prototype", helperLabel(id))
+		}
+		return errf(KindHelper, "invalid func %s", helperLabel(id))
+	}
+	if proto.GPLOnly && !w.p.GPL {
+		return errf(KindHelper, "cannot call GPL-restricted function from non-GPL compatible program")
+	}
+	for _, a := range proto.Args {
+		switch a {
+		case ebpf.ArgPtrToFunc, ebpf.ArgPtrToStackOrNull, ebpf.ArgPtrToBTFID:
+			return notImpl("helper %s takes a callback or kernel object", helperLabel(id))
+		}
+	}
+	f := st.cur()
+	if rawWriteNoPacket[proto.Name] {
+		for i, a := range proto.Args {
+			if t := f.Regs[i+1].Type; a == ebpf.ArgPtrToUninitMem && (t == PtrToPacket || t == PtrToPacketMeta) {
+				return errf(KindMemAccess, "helper access to the packet is not allowed")
+			}
+		}
+	}
+	var (
+		m        *MapSpec
+		key      regState
+		memReg   int
+		memWrite bool
+		nullReg  int
+		alloc    = -1
+		sizeMax  = uint64(math.MaxUint64)
+	)
+	for i, a := range proto.Args {
+		regno := i + 1
+		if a == ebpf.ArgNone {
+			continue
+		}
+		if err := st.checkRegRead(regno); err != nil {
+			return err
+		}
+		r := &f.Regs[regno]
+		switch a {
+		case ebpf.ArgConstMapPtr:
+			if r.Type != ConstPtrToMap {
+				return typeMismatch(regno, r, "map_ptr")
+			}
+			m = r.Map
+			if m != nil && (!mapAllowed(proto.Name, m.Type) || !w.c.mapHelperAllowed(w.p.Type, proto.Name, m.Type)) {
+				return errf(KindHelper, "cannot pass map_type %d into func %s", m.Type, helperLabel(id))
+			}
+		case ebpf.ArgPtrToMapKey, ebpf.ArgPtrToMapValue, ebpf.ArgPtrToUninitMapValue:
+			if m != nil && (m.Type == maps.TypeArrayOfMaps || m.Type == maps.TypeHashOfMaps) && proto.Name == "map_lookup_elem" {
+				return notImpl("lookup in a map of maps")
+			}
+			if a == ebpf.ArgPtrToMapKey {
+				key = *r
+			}
+			size := 0
+			if m != nil {
+				size = int(m.KeySize)
+				if a != ebpf.ArgPtrToMapKey {
+					size = int(m.ValueSize)
+				}
+			}
+			if err := w.helperMem(st, regno, size, a == ebpf.ArgPtrToUninitMapValue); err != nil {
+				return err
+			}
+		case ebpf.ArgPtrToLong, ebpf.ArgPtrToInt:
+			size := 8
+			if a == ebpf.ArgPtrToInt {
+				size = 4
+			}
+			if err := w.helperMem(st, regno, size, true); err != nil {
+				return err
+			}
+		case ebpf.ArgPtrToMem, ebpf.ArgPtrToMemOrNull, ebpf.ArgPtrToUninitMem:
+			if a == ebpf.ArgPtrToMemOrNull && isZero(r) {
+				memReg, nullReg = 0, regno
+				continue
+			}
+			if a == ebpf.ArgPtrToMemOrNull && r.Type == Scalar && !w.c.rejectsScalarNullMem() {
+				// Some releases let any scalar through for a pointer that
+				// may be NULL. The size that follows must then be zero.
+				memReg, nullReg = 0, regno
+				continue
+			}
+			memReg, memWrite = regno, a == ebpf.ArgPtrToUninitMem
+			if err := w.helperMem(st, regno, 0, memWrite); err != nil {
+				return err
+			}
+		case ebpf.ArgConstSize, ebpf.ArgConstSizeOrZero, ebpf.ArgConstAllocSizeOrZero:
+			if a == ebpf.ArgConstAllocSizeOrZero {
+				memReg = 0
+			}
+			if nullReg != 0 {
+				// A NULL (or scalar) pointer covers no memory, so only a
+				// size of zero goes with it.
+				if c, ok := st.cur().Regs[regno].Var.IsConst(); !ok || c != 0 || a == ebpf.ArgConstSize {
+					n := &st.cur().Regs[nullReg]
+					return typeMismatch(nullReg, n, "fp")
+				}
+				nullReg = 0
+				memReg = 0
+				continue
+			}
+			if err := w.sizeArg(st, regno, a != ebpf.ArgConstSize, memReg, memWrite, &alloc); err != nil {
+				return err
+			}
+			sizeMax = st.cur().Regs[regno].Var.UMax
+			memReg = 0
+		case ebpf.ArgPtrToCtx:
+			if r.Type != PtrToCtx {
+				return typeMismatch(regno, r, "ctx")
+			}
+			if c, _ := r.Var.IsConst(); r.Off != 0 || c != 0 {
+				return errf(KindContext, "dereference of modified ctx ptr R%d off=%d disallowed", regno, r.Off)
+			}
+		case ebpf.ArgPtrToStack:
+			if r.Type != PtrToStack {
+				return typeMismatch(regno, r, "fp")
+			}
+		case ebpf.ArgPtrToConstStr:
+			if err := constStr(regno, r); err != nil {
+				return err
+			}
+		case ebpf.ArgPtrToAllocMem:
+			if r.Type != PtrToMem {
+				return typeMismatch(regno, r, "alloc_mem")
+			}
+			if c, ok := r.Var.IsConst(); (r.Off != 0 || !ok || c != 0) && w.c.allocMemOffsetChecked() {
+				return errf(KindMemAccess, "R%d must have zero offset when passed to release func or trusted arg to kfunc", regno)
+			}
+		}
+	}
+	if proto.Name == "snprintf" {
+		// The kernel goes on to check the format string against the
+		// arguments, which is not modelled.
+		return notImpl("format string of helper %s", helperLabel(id))
+	}
+	if n := proto.Releases; n >= 1 && n <= 5 {
+		if r := f.Regs[n]; r.ID != 0 {
+			st.eachReg(func(x *regState) bool {
+				if x.ID != r.ID || (x.Type != PtrToMem && x.Type != PtrToMemOrNull) {
+					return false
+				}
+				*x = unknownScalar()
+				return true
+			})
+		}
+	}
+	if changesPacket[proto.Name] {
+		st.eachReg(func(x *regState) bool {
+			switch x.Type {
+			case PtrToPacket, PtrToPacketMeta, PtrToPacketEnd:
+			default:
+				return false
+			}
+			*x = unknownScalar()
+			return true
+		})
+	}
+	for r := 1; r <= 5; r++ {
+		f.Regs[r] = notInit()
+	}
+	switch proto.Ret {
+	case ebpf.RetInteger:
+		f.Regs[0] = unknownScalar()
+		if boundedBySize[proto.Name] {
+			w.boundBySize(&f.Regs[0], sizeMax)
+		}
+	case ebpf.RetVoid:
+		f.Regs[0] = notInit()
+		if proto.Name == "tail_call" && w.c.since(5, 10) {
+			// The call falls through when the tail call fails, with the
+			// error in R0; a subprogram may return it.
+			f.Regs[0] = unknownScalar()
+		}
+	case ebpf.RetPtrToMapValueOrNull:
+		r := newPtr(PtrToMapValueOrNull, 0)
+		r.Map, r.ID = m, w.newID()
+		if proto.Name == "map_lookup_elem" && w.constArrayKey(st, &key, m) {
+			r.Type, r.ID = PtrToMapValue, 0
+		}
+		f.Regs[0] = r
+	case ebpf.RetPtrToAllocMemOrNull:
+		r := newPtr(PtrToMemOrNull, 0)
+		r.MemSize, r.ID = max(alloc, 0), w.newID()
+		f.Regs[0] = r
+	default:
+		return notImpl("helper %s returns a kernel object", helperLabel(id))
+	}
+	return nil
+}
+
+// constStr checks a string argument in register regno: a constant offset
+// into the value of a frozen, read-only array of one entry, with a NUL byte
+// before the end of the value. Anything else is left unjudged, since the
+// kernel's refusals are not modelled.
+func constStr(regno int, r *regState) error {
+	if r.Type != PtrToMapValue || r.Map == nil {
+		return notImpl("string argument R%d of type %s", regno, typeName(r))
+	}
+	m := r.Map
+	if m.Type != maps.TypeArray || m.MaxEntries != 1 || m.Flags&mapFlagRdonlyProg == 0 || !m.Frozen || m.Value == nil {
+		return notImpl("string argument R%d in a map that is not a frozen read-only array", regno)
+	}
+	c, ok := r.Var.IsConst()
+	if !ok {
+		return notImpl("string argument R%d at a variable offset", regno)
+	}
+	off := int64(r.Off) + int64(c)
+	end := min(int64(len(m.Value)), int64(m.ValueSize))
+	if off < 0 || off >= end || bytes.IndexByte(m.Value[off:end], 0) < 0 {
+		return notImpl("string argument R%d without a NUL in the map value", regno)
+	}
+	return nil
+}
+
+// sizeArg checks the size argument in register regno. When it follows a
+// memory argument in memReg, that memory is checked for the largest size the
+// register can hold.
+func (w *walker) sizeArg(st *verifierState, regno int, zeroOK bool, memReg int, memWrite bool, alloc *int) error {
+	r := &st.cur().Regs[regno]
+	if r.Type != Scalar {
+		return typeMismatch(regno, r, "scalar")
+	}
+	switch {
+	case r.Var.SMin < 0:
+		return errf(KindMemAccess, "R%d min value is negative, either use unsigned or 'var &= const'", regno)
+	case r.Var.UMin == 0 && !zeroOK:
+		// A size that may be zero is as bad as one that is: the kernel
+		// refuses it for the helpers that need at least a byte.
+		return errf(KindMemAccess, "R%d invalid zero-sized read: u64=[%d,%d]", regno, r.Var.UMin, r.Var.UMax)
+	case r.Var.UMax >= maxVarSize:
+		return errf(KindMemAccess, "R%d unbounded memory access, use 'var &= const' or 'if (var < const)'", regno)
+	}
+	if memReg == 0 {
+		c, ok := r.Var.IsConst()
+		if !ok {
+			return errf(KindHelper, "R%d is not a known constant", regno)
+		}
+		*alloc = int(c)
+		return nil
+	}
+	return w.helperMem(st, memReg, int(r.Var.UMax), memWrite)
+}
+
+// helperMem checks that register regno points to size bytes that a helper
+// may read, or write when write is set. A size of zero checks the type only.
+func (w *walker) helperMem(st *verifierState, regno, size int, write bool) error {
+	r := &st.cur().Regs[regno]
+	switch r.Type {
+	case PtrToStack:
+		return w.helperStack(st, regno, r, size, write)
+	case PtrToMapValue:
+		if size == 0 {
+			return nil
+		}
+		return checkMapValue(regno, r, 0, size, write)
+	case PtrToMapKey:
+		if size == 0 {
+			return nil
+		}
+		return checkMapKey(regno, r, 0, size, write)
+	case PtrToPacket, PtrToPacketMeta:
+		if write && !packetWritable(w.p.Type) {
+			return errf(KindMemAccess, "cannot write into packet")
+		}
+		if size == 0 {
+			return nil
+		}
+		return checkPacket(regno, r, 0, size)
+	case PtrToMem:
+		if size == 0 {
+			return nil
+		}
+		return checkMem(regno, r, 0, size)
+	}
+	return typeMismatch(regno, r, "fp, pkt, pkt_meta, map_key, map_value, mem")
+}
+
+// helperStack checks and applies a helper's access to stack memory.
+func (w *walker) helperStack(st *verifierState, regno int, r *regState, size int, write bool) error {
+	if r.Frame < 0 || r.Frame >= len(st.Frames) {
+		return errf(KindMemAccess, "R%d stack frame %d is gone", regno, r.Frame)
+	}
+	fs := st.Frames[r.Frame]
+	lo, hi, variable, err := stackWindow(r, 0)
+	if err != nil {
+		return err
+	}
+	if size == 0 && !variable {
+		return nil
+	}
+	if lo < -int64(fs.Stack.limit) || hi+int64(size) > 0 {
+		if variable {
+			return errf(KindMemAccess, "invalid variable-offset indirect access to stack R%d var_off=%s size=%d", regno, r.Var.Var, size)
+		}
+		return errf(KindMemAccess, "invalid indirect access to stack R%d off=%d size=%d", regno, lo, size)
+	}
+	w.noteDepth(fs, -int(lo))
+	end := int(hi) + size
+	if write {
+		if variable {
+			for a := int(lo); a < end; a++ {
+				fs.Stack.demote(fs.Stack.slotOf(a))
+			}
+			return nil
+		}
+		fs.Stack.markMisc(int(lo), size)
+		return nil
+	}
+	if w.c.allowUninitStack() {
+		return nil
+	}
+	for a := int(lo); a < end; a++ {
+		if fs.Stack.kinds[-a-1] == byteInvalid {
+			return errf(KindUninit, "invalid indirect read from stack R%d off %d+%d size %d", regno, lo, a-int(lo), size)
+		}
+		if !w.c.since(5, 10) && fs.Stack.kinds[-a-1] == byteSpill && fs.Stack.spills[fs.Stack.slotOf(a)].isPtr() {
+			// Linux 5.4 lets a helper read spilled scalars only.
+			return errf(KindUninit, "invalid indirect read from stack off %d+%d size %d", lo, a-int(lo), size)
+		}
+	}
+	return nil
+}
+
+// boundedBySize are the helpers that return at most their size argument, the
+// number of bytes they copied, or a negative error.
+var boundedBySize = map[string]bool{
+	"get_stack":             true,
+	"get_task_stack":        true,
+	"probe_read_str":        true,
+	"probe_read_kernel_str": true,
+	"probe_read_user_str":   true,
+}
+
+// boundBySize caps the signed maximum of the helper result r at the largest
+// size the call passed, as the kernel does: the 64-bit bound always, the
+// 32-bit one from Linux 5.7.
+func (w *walker) boundBySize(r *regState, size uint64) {
+	if size > math.MaxInt32 {
+		return
+	}
+	b := scalar.Unknown()
+	b.SMax = int64(size)
+	if w.c.since(5, 7) {
+		b.S32Max = int32(size)
+	}
+	if v, ok := r.Var.Meet(b); ok {
+		r.Var = v
+	}
+}

@@ -1,0 +1,13 @@
+# want: error TP1015 spec.lists[0].pattern
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  lists:
+  - name: a
+    type: generated_ftrace
+    pattern: "("
+  kprobes:
+  - call: "security_file_open"
+    syscall: false

@@ -1,0 +1,12 @@
+name: monitor-mode
+description: >
+  The kill and the override are reported but the opens succeed and the
+  process lives.
+agent_args: [--disable-kprobe-multi]
+steps:
+  - name: open-kill-path
+    args: [open, /tmp/mon-kill-1, "rdonly|creat"]
+  - name: open-deny-path
+    args: [open, /tmp/mon-deny-1, "rdonly|creat"]
+  - name: open-other-path
+    args: [open, /tmp/mon-none, "rdonly|creat"]

@@ -1,0 +1,12 @@
+name: sys_clock_settime
+description: >
+  clock_settime on the realtime clock as root, on the monotonic clock, and as an unprivileged user.
+steps:
+  - name: settime-realtime
+    args: ["clock-settime"]
+  - name: settime-monotonic
+    args: ["clock-settime", "1"]
+  - name: settime-as-uid-1000
+    uid: 1000
+    gid: 1000
+    args: ["clock-settime"]

@@ -1,0 +1,16 @@
+# want: none
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  options:
+  - name: "disable-kprobe-multi"
+    value: "true"
+  - name: "override-method"
+    value: "fmod-ret"
+  - name: "policy-mode"
+    value: "monitor"
+  kprobes:
+  - call: "security_file_open"
+    syscall: false

@@ -225,7 +225,7 @@ func (m *machine) loop(pc, base int) (uint64, error) {
 				pc = int(o.target)
 				continue
 			case uint8(OpCall), uint8(OpCall) | uint8(SourceX):
-				if o.code != uint8(OpCall) || o.src == uint8(CallHelper) {
+				if o.code != uint8(OpCall) || o.src == uint8(CallHelper) || o.src == uint8(CallKfunc) {
 					var fn HelperFunc
 					if o.code == uint8(OpCall) {
 						fn = vm.fns[o.target]
@@ -290,7 +290,7 @@ func (m *machine) loop(pc, base int) (uint64, error) {
 				continue
 			case uint8(OpGotox):
 				// The register holds a jump table entry, regionInsn<<32 |
-				// slot. A program that Verify accepted only has such values
+				// slot. A program that Validate accepted only has such values
 				// from a table, but a helper or a store could have changed
 				// the register, so it is checked.
 				v := r[o.dst&15]
@@ -371,6 +371,20 @@ func (m *machine) loop(pc, base int) (uint64, error) {
 			addr := r[o.src&15] + uint64(int64(o.off))
 			b := m.slice(addr, n, false)
 			if b == nil {
+				if m.ctx != nil && addr>>32 == regionCtx {
+					v, err := m.ctxLoad(addr, n, Mode(o.code&0xe0) == ModeMEMSX)
+					if err != nil {
+						return 0, &bpf.InstructionError{PC: pc, Err: err}
+					}
+					r[o.dst&15] = v
+					pc++
+					continue
+				}
+				if addr>>32 >= uint64(len(m.regions)) && m.env.Kernel != nil {
+					r[o.dst&15] = m.kernelLoad(addr, n, Mode(o.code&0xe0) == ModeMEMSX)
+					pc++
+					continue
+				}
 				return 0, pcError(pc, bpf.ErrOutOfBounds, "load of %d bytes at %#x", n, addr)
 			}
 			var v uint64
@@ -423,6 +437,17 @@ func (m *machine) loop(pc, base int) (uint64, error) {
 			}
 			b := m.slice(addr, n, true)
 			if b == nil {
+				if m.ctx != nil && addr>>32 == regionCtx {
+					v := o.imm64
+					if Class(o.code&7) == ClassSTX {
+						v = r[o.src&15]
+					}
+					if err := m.ctxStore(addr, n, v); err != nil {
+						return 0, &bpf.InstructionError{PC: pc, Err: err}
+					}
+					pc++
+					continue
+				}
 				return 0, pcError(pc, bpf.ErrOutOfBounds, "store of %d bytes at %#x", n, addr)
 			}
 			v := o.imm64
@@ -475,7 +500,7 @@ func (m *machine) loop(pc, base int) (uint64, error) {
 			}
 			n := sizeBytes[o.code>>3&3]
 			var pkt []byte
-			if idx := vm.packetIndex(off); idx >= 0 {
+			if idx := m.legacyIndex(vm, off); idx >= 0 {
 				pkt = m.slice(uint64(regionPacket)<<32|uint64(idx), n, false)
 			}
 			if pkt == nil {

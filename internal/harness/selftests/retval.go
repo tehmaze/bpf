@@ -98,7 +98,7 @@ func evalRetval(c *Case, built []maps.Map, res *Result) {
 		res.RetvalCategory, res.RetvalDetail = verifyCategory(c.Insns, err)
 		return
 	}
-	r0, err := vm.RunContext(nil, packet())
+	r0, err := vm.RunRaw(nil, packet())
 	if err != nil {
 		res.RetvalErr = err.Error()
 		classifyRunError(c, err, res)
@@ -113,7 +113,7 @@ func evalRetval(c *Case, built []maps.Map, res *Result) {
 	// A program that only branches on the context pointer being non-null
 	// (it is r1 = 0 here) is not a mismatch: give it a zeroed context and
 	// look again.
-	if r0, err := vm.RunContext(make([]byte, zeroCtxSize), packet()); err == nil && int32(r0) == *res.Want { //nolint:gosec // 32-bit compare
+	if r0, err := vm.RunRaw(make([]byte, zeroCtxSize), packet()); err == nil && int32(r0) == *res.Want { //nolint:gosec // 32-bit compare
 		res.Retval = RetvalNeedsCtx
 		res.RetvalCategory = "ctx-non-null"
 		res.RetvalDetail = fmt.Sprintf("returns %d with a non-null context, %d without", *res.Want, got)

@@ -182,18 +182,35 @@ var roundTripStats struct{ ran, skipped atomic.Int64 }
 
 // checkRoundTrip compiles p, decompiles the program, compiles the result
 // and compares the verdicts of both programs and of Evaluate.
+//
+// It runs twice, with the program compiled for the default multiplexer mode
+// and for libseccomp's. In the default mode Decompile must never return a
+// result that is not equivalent. libseccomp's compare of all of args[0] on
+// ipc can be a program no default-mode policy reproduces, which Decompile
+// reports as not equivalent; that is skipped.
 func checkRoundTrip(t *testing.T, p *Policy) {
+	t.Helper()
+	for _, mux := range []MultiplexMode{MultiplexReject, MultiplexLibseccomp} {
+		checkRoundTripMux(t, p, mux)
+	}
+}
+
+func checkRoundTripMux(t *testing.T, p *Policy, mux MultiplexMode) {
 	t.Helper()
 	if p.Validate() != nil {
 		return
 	}
 	order := binary.LittleEndian
-	prog1, err := p.CompileWith(CompileOptions{ByteOrder: order, Multiplexed: MultiplexLibseccomp})
+	prog1, err := p.CompileWith(CompileOptions{ByteOrder: order, Multiplexed: mux})
 	if err != nil {
 		return
 	}
 	p2, err := Decompile(prog1)
 	if err != nil {
+		var de *DecompileError
+		if errors.As(err, &de) && strings.HasPrefix(de.Reason, notEquivalent) && mux == MultiplexReject {
+			t.Fatalf("Decompile: %v\npolicy: %+v", err, p)
+		}
 		if errors.Is(err, ErrNotRepresentable) || errors.Is(err, ErrDecompileBudget) {
 			roundTripStats.skipped.Add(1)
 			return
@@ -201,7 +218,7 @@ func checkRoundTrip(t *testing.T, p *Policy) {
 		t.Fatalf("Decompile: %v\npolicy: %+v", err, p)
 	}
 	roundTripStats.ran.Add(1)
-	prog2, err := p2.CompileWith(CompileOptions{ByteOrder: order, Multiplexed: MultiplexLibseccomp})
+	prog2, err := p2.CompileWith(CompileOptions{ByteOrder: order, Multiplexed: mux})
 	if err != nil && strings.Contains(err.Error(), "limit is") {
 		// Overlapping rules are recovered as disjoint regions, which can
 		// outgrow the 4096 instruction limit; the verdicts are still right.

@@ -5,10 +5,9 @@ import (
 	"fmt"
 )
 
-// Type is a map type, using the Linux BPF_MAP_TYPE_* numbering. Only
-// [TypeHash], [TypeArray], [TypeProgArray] and [TypeInsnArray] have
-// implementations in this package; the others exist so that code can name the
-// kernel types.
+// Type is a map type, using the Linux BPF_MAP_TYPE_* numbering. It names
+// every kernel type; the package documentation lists the ones this package
+// implements.
 type Type uint32
 
 // Map types (include/uapi/linux/bpf.h, enum bpf_map_type).
@@ -177,15 +176,37 @@ var (
 	// ErrInvalidOperation reports an operation the map type does not
 	// support, such as deleting from an array (EINVAL).
 	ErrInvalidOperation = errors.New("maps: operation not supported by this map type")
+
+	// ErrNoSpace reports that a map that is full refuses a new element with
+	// ENOSPC instead of E2BIG, as an LPM trie does, and that a ring buffer
+	// or a perf buffer has no room for a record (the helpers return -EAGAIN
+	// and -ENOSPC).
+	ErrNoSpace = errors.New("maps: no space left in map")
+
+	// ErrNotSupp reports an operation that the map type refuses with ENOTSUPP,
+	// the kernel-internal errno 524 that no libc names, such as popping from
+	// a Bloom filter.
+	ErrNotSupp = errors.New("maps: operation not supported (ENOTSUPP)")
+
+	// ErrNotSupported reports an operation that the map type refuses with
+	// EOPNOTSUPP, such as deleting from a Bloom filter.
+	ErrNotSupported = errors.New("maps: operation not supported")
+
+	// ErrBadFD reports a key that is not a usable file descriptor, as the
+	// pidfd key of a task storage map (EBADF).
+	ErrBadFD = errors.New("maps: key is not a valid file descriptor")
 )
 
 // Linux errno values.
 const (
-	eNOENT  = 2
-	eINVAL  = 22
-	eEXIST  = 17
-	e2BIG   = 7
-	eOPNOTS = 95
+	eNOENT   = 2
+	eBADF    = 9
+	eINVAL   = 22
+	eEXIST   = 17
+	e2BIG    = 7
+	eOPNOTS  = 95
+	eNOTSUPP = 524
+	eNOSPC   = 28
 )
 
 // Errno converts a map error to the positive Linux errno it corresponds to,
@@ -195,12 +216,22 @@ func Errno(err error) int {
 	switch {
 	case err == nil:
 		return 0
+	case errors.Is(err, ErrNoSuchMap):
+		return eBADF
 	case errors.Is(err, ErrKeyExist):
 		return eEXIST
 	case errors.Is(err, ErrKeyNotExist):
 		return eNOENT
 	case errors.Is(err, ErrFull):
 		return e2BIG
+	case errors.Is(err, ErrNoSpace):
+		return eNOSPC
+	case errors.Is(err, ErrNotSupp):
+		return eNOTSUPP
+	case errors.Is(err, ErrNotSupported):
+		return eOPNOTS
+	case errors.Is(err, ErrBadFD):
+		return eBADF
 	default:
 		return eINVAL
 	}

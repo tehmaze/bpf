@@ -1,0 +1,6 @@
+ok   testdata/pass.yaml:4: cat reads shadow (security_file_permission)
+ok   testdata/pass.yaml:11: less reads shadow (security_file_permission)
+ok   testdata/pass.yaml:18: cat reads hostname (security_file_permission)
+skip testdata/pass.yaml:25: without an expectation (security_file_permission): no expectation
+skip testdata/pass.yaml:31: another policy (security_file_permission): policy other-policy is not under test
+5 events, 3 passed, 0 failed, 2 skipped

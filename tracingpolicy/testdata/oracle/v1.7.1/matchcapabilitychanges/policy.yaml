@@ -1,0 +1,63 @@
+# matchCapabilityChanges: the capability sets at the first exec against the ones at the hook.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-matchcapabilitychanges
+spec:
+  kprobes:
+    - call: sys_unlink
+      syscall: true
+      message: effective-admin-changed
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchCapabilityChanges:
+            - type: Effective
+              operator: In
+              values: [CAP_SYS_ADMIN]
+          matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+    - call: sys_symlinkat
+      syscall: true
+      message: effective-other-than-admin-changed
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchCapabilityChanges:
+            - type: Effective
+              operator: NotIn
+              values: [CAP_SYS_ADMIN]
+          matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+    - call: sys_dup
+      syscall: true
+      message: effective-net-raw-or-kill-changed
+      args:
+        - index: 0
+          type: int
+      selectors:
+        - matchCapabilityChanges:
+            - type: Effective
+              operator: In
+              values: [CAP_NET_RAW, CAP_KILL]
+          matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+    - call: sys_linkat
+      syscall: true
+      message: permitted-admin-changed
+      args:
+        - index: 0
+          type: int
+      selectors:
+        - matchCapabilityChanges:
+            - type: Permitted
+              operator: In
+              values: [CAP_SYS_ADMIN]
+          matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]

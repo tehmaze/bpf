@@ -1,0 +1,111 @@
+{
+  "scenario": "sys_setuid",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text"
+    ],
+    "pid": 73,
+    "started": "2026-12-20T16:14:10.51949375Z",
+    "ready": "2026-12-20T16:14:12.438730209Z",
+    "start_seconds": 1.9192365,
+    "stopped": "2026-12-20T16:14:15.141487835Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "setuid-1000",
+      "argv": [
+        "/usr/bin/tvw",
+        "setuid",
+        "1000"
+      ],
+      "pid": 84,
+      "start": "2026-12-20T16:14:12.939565542Z",
+      "end": "2026-12-20T16:14:12.943144917Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"setuid\",\"ret\":0,\"errno\":0,\"calls\":[{\"name\":\"setuid\",\"ret\":0,\"errno\":0}]}\n",
+      "result": {
+        "op": "setuid",
+        "ret": 0,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "setuid",
+            "ret": 0,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "setuid-0",
+      "argv": [
+        "/usr/bin/tvw",
+        "setuid",
+        "0"
+      ],
+      "pid": 89,
+      "start": "2026-12-20T16:14:13.244523667Z",
+      "end": "2026-12-20T16:14:13.246267542Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"setuid\",\"ret\":0,\"errno\":0,\"calls\":[{\"name\":\"setuid\",\"ret\":0,\"errno\":0}]}\n",
+      "result": {
+        "op": "setuid",
+        "ret": 0,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "setuid",
+            "ret": 0,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "setuid-0-as-uid-1000",
+      "argv": [
+        "/usr/bin/tvw",
+        "setuid",
+        "0"
+      ],
+      "pid": 94,
+      "start": "2026-12-20T16:14:13.549373584Z",
+      "end": "2026-12-20T16:14:13.550802501Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"setuid\",\"ret\":-1,\"errno\":1,\"errname\":\"EPERM\",\"calls\":[{\"name\":\"setuid\",\"ret\":-1,\"errno\":1,\"errname\":\"EPERM\"}]}\n",
+      "result": {
+        "op": "setuid",
+        "ret": -1,
+        "errno": 1,
+        "errname": "EPERM",
+        "calls": [
+          {
+            "name": "setuid",
+            "ret": -1,
+            "errno": 1,
+            "errname": "EPERM"
+          }
+        ]
+      }
+    }
+  ]
+}

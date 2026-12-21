@@ -1,0 +1,20 @@
+name: matchargs-int
+description: >
+  openat with dirfd AT_FDCWD (-100), -5, 3, 100000 and 4294967196 (the same
+  low 32 bits as -100), with and without O_CREAT.
+# Several hooks on one function need the single-kprobe interface.
+agent_args: [--disable-kprobe-multi]
+steps:
+  - name: dirfd-cwd-creat
+    args: [openat, cwd, /tmp/ia-1, "rdonly|creat"]
+  - name: dirfd-minus-5
+    args: [openat, "-5", /tmp/ia-2, rdonly]
+  - name: dirfd-3
+    args: [openat, "3", /tmp/ia-3, rdonly]
+  - name: dirfd-100000
+    args: [openat, "100000", /tmp/ia-4, rdonly]
+  - name: dirfd-4294967196
+    args: [openat, "4294967196", /tmp/ia-5, rdonly]
+  - name: dirfd-cwd-rdonly-other-binary
+    bin: /opt/tvm/other/tvw
+    args: [openat, cwd, /tmp/ia-6, rdonly]

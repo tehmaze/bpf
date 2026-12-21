@@ -1,0 +1,10 @@
+name: sigkill-post-order
+description: Both opens are killed; the events report different actions.
+agent_args: [--disable-kprobe-multi]
+steps:
+  - name: open-sigkill-then-post
+    args: [open, /tmp/ko-first-1, "rdonly|creat"]
+  - name: open-post-then-sigkill
+    args: [open, /tmp/ko-last-1, "rdonly|creat"]
+  - name: open-other-file
+    args: [open, /tmp/ko-none, "rdonly|creat"]

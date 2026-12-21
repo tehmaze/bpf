@@ -1,0 +1,7 @@
+# want: error TP1003 kind
+apiVersion: cilium.io/v1alpha1
+kind: Pod
+metadata:
+  name: test
+spec:
+  kprobes: []

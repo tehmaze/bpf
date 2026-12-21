@@ -1,0 +1,79 @@
+# ADAPTED for arm64 from the amd64 case matchargs-string: sys_unlink is sys_unlinkat and sys_open is sys_openat there,
+# so the path is argument 1 instead of 0 (arm64 has no unlink or open system call).
+# String operators on the path of sys_unlink.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-matchargs-string
+spec:
+  kprobes:
+    - call: sys_unlink
+      syscall: true
+      message: prefix
+      args:
+        - index: 1
+          type: string
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 1
+              operator: Prefix
+              values: ["/tmp/pre-"]
+    - call: sys_unlink
+      syscall: true
+      message: postfix
+      args:
+        - index: 1
+          type: string
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 1
+              operator: Postfix
+              values: [".log"]
+    - call: sys_unlink
+      syscall: true
+      message: equal
+      args:
+        - index: 1
+          type: string
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 1
+              operator: Equal
+              values: ["/tmp/exact"]
+    - call: sys_unlink
+      syscall: true
+      message: notprefix
+      args:
+        - index: 1
+          type: string
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 1
+              operator: NotPrefix
+              values: ["/tmp/"]
+    - call: sys_unlink
+      syscall: true
+      message: notequal
+      args:
+        - index: 1
+          type: string
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 1
+              operator: NotEqual
+              values: ["/tmp/exact"]

@@ -1,0 +1,10 @@
+# release: v1.7.1
+# want: none
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  tracepoints:
+  - subsystem: "a/b"
+    event: "sys_enter"

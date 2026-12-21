@@ -1,0 +1,6 @@
+policy file-monitoring-filtered, kprobe security_file_permission (spec.kprobes[0])
+  selector 0: match  <- decides
+    matchArgs[0] arg 0 (file) Equal [/etc/passwd]: "/etc/passwd" match
+    matchArgs[1] arg 1 (int) Equal [2]: 2 match
+  actions: Post (implicit)
+  result: posted

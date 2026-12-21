@@ -1,0 +1,42 @@
+{
+  "defaultAction": "SCMP_ACT_KILL_PROCESS",
+  "architectures": [
+    "SCMP_ARCH_AARCH64",
+    "SCMP_ARCH_X86_64"
+  ],
+  "syscalls": [
+    {
+      "names": [
+        "brk",
+        "clock_gettime",
+        "close",
+        "epoll_pwait",
+        "exit",
+        "exit_group",
+        "futex",
+        "getpid",
+        "mmap",
+        "munmap",
+        "nanosleep",
+        "openat",
+        "read",
+        "rt_sigreturn",
+        "write"
+      ],
+      "action": "SCMP_ACT_ALLOW"
+    },
+    {
+      "names": [
+        "socket"
+      ],
+      "action": "SCMP_ACT_ALLOW",
+      "args": [
+        {
+          "index": 0,
+          "value": 1,
+          "op": "SCMP_CMP_EQ"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+
+externs.bpfeb.o:	file format elf64-bpf
+
+Disassembly of section .text:
+
+0000000000000000 <add_via_kfunc>:
+       0:	w2 = 0x1
+       1:	call -0x1
+		0000000000000008:  R_BPF_64_32	bpf_fixture_add
+       2:	exit
+
+Disassembly of section xdp:
+
+0000000000000000 <kfunc_prog>:
+       0:	call -0x1
+		0000000000000000:  R_BPF_64_32	bpf_rcu_read_lock
+       1:	w1 = 0x2
+       2:	w2 = 0x3
+       3:	call -0x1
+		0000000000000018:  R_BPF_64_32	bpf_fixture_add
+       4:	w6 = w0
+       5:	call -0x1
+		0000000000000028:  R_BPF_64_32	bpf_rcu_read_unlock
+       6:	w0 = w6
+       7:	exit
+
+0000000000000040 <weak_kfunc_prog>:
+       8:	call -0x1
+		0000000000000040:  R_BPF_64_32	bpf_fixture_optional
+       9:	w0 = 0x1
+      10:	exit
+
+0000000000000058 <shared_a>:
+      11:	w1 = 0xa
+      12:	call -0x1
+		0000000000000060:  R_BPF_64_32	.text
+      13:	exit
+
+0000000000000070 <shared_b>:
+      14:	w1 = 0x14
+      15:	call -0x1
+		0000000000000078:  R_BPF_64_32	.text
+      16:	r1 = 0x0 ll
+		0000000000000080:  R_BPF_64_64	bpf_prog_active
+      18:	w0 += w1
+      19:	exit
+
+Disassembly of section kprobe/do_sys_openat2:
+
+0000000000000000 <untyped_ksym_prog>:
+       0:	r1 = 0x0 ll
+		0000000000000000:  R_BPF_64_64	bpf_fixture_weak_var
+       2:	r0 = 0x0 ll
+		0000000000000010:  R_BPF_64_64	bpf_prog_active
+       4:	w0 += w1
+       5:	exit

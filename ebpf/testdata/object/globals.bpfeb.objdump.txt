@@ -1,0 +1,82 @@
+
+globals.bpfeb.o:	file format elf64-bpf
+
+Disassembly of section .text:
+
+0000000000000000 <global_add>:
+       0:	w0 = w2
+       1:	w0 += w1
+       2:	exit
+
+0000000000000018 <static_scale>:
+       3:	w0 = w1
+       4:	w0 *= 0x3
+       5:	exit
+
+0000000000000030 <sum_cb>:
+       6:	w3 = *(u32 *)(r2 + 0x0)
+       7:	w3 += w1
+       8:	*(u32 *)(r2 + 0x0) = w3
+       9:	r0 = 0x0
+      10:	exit
+
+Disassembly of section xdp:
+
+0000000000000000 <globals_xdp>:
+       0:	r7 = 0x0 ll
+		0000000000000000:  R_BPF_64_64	global_counter
+       2:	w1 = *(u32 *)(r7 + 0x0)
+       3:	w2 = w1
+       4:	w2 &= 0x3
+       5:	r2 <<= 0x2
+       6:	r3 = 0x0 ll
+		0000000000000030:  R_BPF_64_64	ro_table
+       8:	r3 += r2
+       9:	w2 = *(u32 *)(r3 + 0x0)
+      10:	w2 += w1
+      11:	r1 = 0x0 ll
+		0000000000000058:  R_BPF_64_64	custom_value
+      13:	w6 = *(u32 *)(r1 + 0x0)
+      14:	w6 += w2
+      15:	w1 = w6
+      16:	call 0x2
+		0000000000000080:  R_BPF_64_32	.text
+      17:	w6 += w0
+      18:	w1 = w6
+      19:	w2 = 0x3
+      20:	call -0x1
+		00000000000000a0:  R_BPF_64_32	global_add
+      21:	w1 = 0x1
+      22:	w2 = w0
+      23:	w2 &= 0x7
+      24:	if w2 == 0x0 goto +0x1 <L0>
+      25:	w1 = 0x0
+<L0>:
+      26:	w0 |= w1
+      27:	*(u32 *)(r10 - 0x4) = w0
+      28:	r3 = r10
+      29:	r3 += -0x4
+      30:	w1 = 0x8
+      31:	r2 = 0x30 ll
+		00000000000000f8:  R_BPF_64_64	.text
+      33:	r4 = 0x0
+      34:	call 0xb5
+      35:	w0 = *(u32 *)(r10 - 0x4)
+      36:	r1 = 0x0 ll
+		0000000000000120:  R_BPF_64_64	bss_total
+      38:	r2 = *(u64 *)(r1 + 0x0)
+      39:	r2 += r0
+      40:	*(u64 *)(r1 + 0x0) = r2
+      41:	*(u32 *)(r7 + 0x0) = w0
+      42:	w0 &= 0x3
+      43:	exit
+
+0000000000000160 <globals_xdp_second>:
+      44:	r1 = 0x0 ll
+		0000000000000160:  R_BPF_64_64	global_counter
+      46:	w1 = *(u32 *)(r1 + 0x0)
+      47:	w2 = 0x1
+      48:	call -0x1
+		0000000000000180:  R_BPF_64_32	global_add
+      49:	w0 &= 0x1
+      50:	exit

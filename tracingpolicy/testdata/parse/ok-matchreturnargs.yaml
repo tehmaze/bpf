@@ -1,0 +1,22 @@
+# want: none
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  kprobes:
+  - call: "security_file_open"
+    syscall: false
+    return: true
+    returnArg:
+      index: 0
+      type: int
+    args:
+    - index: 0
+      type: "file"
+    - index: 1
+      type: "int"
+    selectors:
+    - matchReturnArgs:
+      - operator: GT
+        values: ["0"]

@@ -1,0 +1,8 @@
+# want: error TP1004 spec.kprobes[0].call
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  kprobes:
+  - syscall: false

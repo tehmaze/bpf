@@ -1,0 +1,16 @@
+# matchBinaries NotIn on /usr/bin/tvw, on its own.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-matchbinaries-notin
+spec:
+  kprobes:
+    - call: sys_unlink
+      syscall: true
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchBinaries:
+            - operator: NotIn
+              values: [/usr/bin/tvw]

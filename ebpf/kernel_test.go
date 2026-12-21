@@ -237,21 +237,21 @@ func TestKernelGatesFeatures(t *testing.T) {
 			if info.since.Compare(kernelFloor) <= 0 {
 				// Below the floor: nothing to reject, even for an older target.
 				for _, v := range []bpf.KernelVersion{{Major: 3, Minor: 10}, kernelFloor, {}} {
-					if err := Verify(c.insns, opts(v)...); err != nil {
+					if err := Validate(c.insns, opts(v)...); err != nil {
 						t.Errorf("target %v: %v", v, err)
 					}
 				}
 				return
 			}
-			wantUnsupported(t, Verify(c.insns, opts(prevMinor(info.since))...), info.since)
+			wantUnsupported(t, Validate(c.insns, opts(prevMinor(info.since))...), info.since)
 			_, err := New(c.insns, opts(prevMinor(info.since))...)
 			wantUnsupported(t, err, info.since)
-			wantUnsupported(t, Verify(c.insns, opts(bpf.KernelVersion{Major: 4, Minor: 19})...), info.since)
-			if err := Verify(c.insns, opts(info.since)...); !errors.Is(err, c.after) || (c.after == nil && err != nil) {
+			wantUnsupported(t, Validate(c.insns, opts(bpf.KernelVersion{Major: 4, Minor: 19})...), info.since)
+			if err := Validate(c.insns, opts(info.since)...); !errors.Is(err, c.after) || (c.after == nil && err != nil) {
 				t.Errorf("target %v: err = %v, want %v", info.since, err, c.after)
 			}
 			for _, v := range []bpf.KernelVersion{{Major: 7, Minor: 3}, {Major: 9, Minor: 0}, {}} {
-				err := Verify(c.insns, opts(v)...)
+				err := Validate(c.insns, opts(v)...)
 				if errors.Is(err, ErrUnsupportedByKernel) || !errors.Is(err, c.after) || (c.after == nil && err != nil) {
 					t.Errorf("target %v: err = %v, want %v", v, err, c.after)
 				}
@@ -264,7 +264,7 @@ func TestKernelGatesFeatures(t *testing.T) {
 // reported as invalid whatever the kernel, not as unsupported.
 func TestKernelGatesStructureFirst(t *testing.T) {
 	bad := prog(movK(R0, 0), Instruction{Op: Opcode(ClassALU64) | Opcode(ALUMov) | Opcode(SourceK), Dst: R1, Off: 8}, exit())
-	err := Verify(bad, WithKernel(bpf.KernelVersion{Major: 5, Minor: 0}))
+	err := Validate(bad, WithKernel(bpf.KernelVersion{Major: 5, Minor: 0}))
 	if !errors.Is(err, bpf.ErrInvalidInstruction) || errors.Is(err, ErrUnsupportedByKernel) {
 		t.Errorf("err = %v, want only ErrInvalidInstruction", err)
 	}
@@ -278,19 +278,19 @@ func TestKernelGatesHelpers(t *testing.T) {
 		opts := func(v bpf.KernelVersion) []Option { return []Option{WithHelpers(set), WithKernel(v)} }
 		if h.since == kernelFloor {
 			for _, v := range []bpf.KernelVersion{{Major: 4, Minor: 4}, kernelFloor} {
-				if err := Verify(insns, opts(v)...); err != nil {
+				if err := Validate(insns, opts(v)...); err != nil {
 					t.Errorf("helper %s at %v: %v", h.name, v, err)
 				}
 			}
 			continue
 		}
-		err := Verify(insns, opts(prevMinor(h.since))...)
+		err := Validate(insns, opts(prevMinor(h.since))...)
 		wantUnsupported(t, err, h.since)
 		if want := "bpf_" + h.name + " "; !strings.Contains(err.Error(), want) {
 			t.Errorf("helper %s: error %q does not name the helper", h.name, err)
 		}
 		for _, v := range []bpf.KernelVersion{h.since, {Major: 6, Minor: 12}, {}} {
-			if err := Verify(insns, opts(v)...); err != nil {
+			if err := Validate(insns, opts(v)...); err != nil {
 				t.Errorf("helper %s at %v: %v", h.name, v, err)
 			}
 		}
@@ -298,14 +298,14 @@ func TestKernelGatesHelpers(t *testing.T) {
 }
 
 func TestKernelMessages(t *testing.T) {
-	err := Verify(prog(movK(R0, 0), atomicOp(SizeDW, AtomicXchg, R10, R1, -8), exit()), WithKernel(mustVersion(t, "5.11")))
+	err := Validate(prog(movK(R0, 0), atomicOp(SizeDW, AtomicXchg, R10, R1, -8), exit()), WithKernel(mustVersion(t, "5.11")))
 	const want = "ebpf: unsupported by the target kernel: atomic exchange requires kernel 5.12 (target 5.11)"
 	if !strings.Contains(err.Error(), want) {
 		t.Errorf("err = %q, want it to contain %q", err, want)
 	}
 	set := DefaultHelpers()
 	set.Register(125, func(*Call) (uint64, error) { return 0, nil })
-	err = Verify(prog(movK(R0, 0), callH(125), exit()), WithHelpers(set), WithKernel(mustVersion(t, "5.5")))
+	err = Validate(prog(movK(R0, 0), callH(125), exit()), WithHelpers(set), WithKernel(mustVersion(t, "5.5")))
 	if !strings.Contains(err.Error(), "helper bpf_ktime_get_boot_ns requires kernel 5.8 (target 5.5)") {
 		t.Errorf("err = %q", err)
 	}
@@ -316,7 +316,7 @@ func TestKernelMessages(t *testing.T) {
 func TestKernelUnknownHelperUngated(t *testing.T) {
 	set := NewHelperSet()
 	set.Register(5000, func(*Call) (uint64, error) { return 0, nil })
-	if err := Verify(prog(callH(5000), exit()), WithHelpers(set), WithKernel(mustVersion(t, "4.19"))); err != nil {
+	if err := Validate(prog(callH(5000), exit()), WithHelpers(set), WithKernel(mustVersion(t, "4.19"))); err != nil {
 		t.Error(err)
 	}
 }
@@ -341,14 +341,14 @@ func TestKernelZeroIsLatest(t *testing.T) {
 		"latest": {WithMaps(arr), WithHelpers(set), WithKernel(mustVersion(t, "latest"))},
 		"7.3":    {WithMaps(arr), WithHelpers(set), WithKernel(mustVersion(t, "7.3"))},
 	} {
-		if err := Verify(insns, opts...); err != nil {
+		if err := Validate(insns, opts...); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
 		if _, err := New(insns, opts...); err != nil {
 			t.Errorf("%s: New: %v", name, err)
 		}
 	}
-	if err := Verify(insns, WithMaps(arr), WithHelpers(set), WithKernel(mustVersion(t, "6.5"))); !errors.Is(err, ErrUnsupportedByKernel) {
+	if err := Validate(insns, WithMaps(arr), WithHelpers(set), WithKernel(mustVersion(t, "6.5"))); !errors.Is(err, ErrUnsupportedByKernel) {
 		t.Errorf("6.5: %v", err)
 	}
 }
@@ -358,7 +358,7 @@ func TestKernelZeroIsLatest(t *testing.T) {
 func TestKernelFirstErrorWins(t *testing.T) {
 	insns := prog(movK(R0, 0), gotol(0), atomicOp(SizeDW, AtomicXchg, R10, R1, -8), exit())
 	var ie *bpf.InstructionError
-	err := Verify(insns, WithKernel(mustVersion(t, "5.0")))
+	err := Validate(insns, WithKernel(mustVersion(t, "5.0")))
 	if !errors.As(err, &ie) || ie.PC != 1 {
 		t.Errorf("err = %v, want PC 1", err)
 	}
@@ -483,8 +483,8 @@ func fuzzKernelMonotonic(t *testing.T, insns []Instruction, opts []Option, kv ui
 	if i > j {
 		i, j = j, i
 	}
-	older, newer := Verify(insns, append(slices.Clone(opts), WithKernel(vs[i]))...), Verify(insns, append(slices.Clone(opts), WithKernel(vs[j]))...)
-	none := Verify(insns, opts...)
+	older, newer := Validate(insns, append(slices.Clone(opts), WithKernel(vs[i]))...), Validate(insns, append(slices.Clone(opts), WithKernel(vs[j]))...)
+	none := Validate(insns, opts...)
 	if older == nil && newer != nil {
 		t.Fatalf("kernel %v accepts, newer %v rejects: %v", vs[i], vs[j], newer)
 	}

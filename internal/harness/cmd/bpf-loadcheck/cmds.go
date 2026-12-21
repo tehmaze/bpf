@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/tehmaze/bpf/internal/harness/rootdir"
 	"github.com/tehmaze/bpf/internal/harness/vmrun"
 )
 
@@ -72,18 +73,18 @@ func cmdList(args []string, stdout, stderr io.Writer) int {
 
 func cmdRefresh(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("refresh", stderr)
-	root := rootFlag(fs)
+	root := rootdir.Flag(fs)
 	file := fs.String("file", "internal/harness/vmrun/kernels.txt", "kernels file to rewrite")
 	var add listFlag
 	fs.Var(&add, "add", "extra series to pin, e.g. 6.7 (repeatable or comma separated)")
 	if err := fs.Parse(args); err != nil {
 		return exitUsage
 	}
-	if err := checkRoot(*root); err != nil {
+	if err := rootdir.Check(*root); err != nil {
 		_, _ = fmt.Fprintln(stderr, "bpf-loadcheck:", err)
 		return exitUsage
 	}
-	*file = inRoot(*root, *file)
+	*file = rootdir.Join(*root, *file)
 	old, err := loadKernels(*file)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, "bpf-loadcheck:", err)

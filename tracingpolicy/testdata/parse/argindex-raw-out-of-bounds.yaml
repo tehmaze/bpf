@@ -1,0 +1,13 @@
+# want: error TP1011 spec.tracepoints[0].args[0].index
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  tracepoints:
+  - subsystem: "raw_syscalls"
+    event: "sys_enter"
+    raw: true
+    args:
+    - index: 5
+      type: uint64

@@ -1,0 +1,24 @@
+apiVersion: tracing.maze.io/v1alpha1
+kind: TracingEvents
+events:
+- name: cat is expected to survive
+  kprobe: security_file_permission
+  process: {binary: /usr/bin/cat, pid: 42}
+  args:
+  - file: /etc/shadow
+  - int: 4
+  expect: {selector: 0, actions: [Post], posted: true}
+- name: less is expected to be dropped
+  kprobe: security_file_permission
+  process: {binary: /usr/bin/less, pid: 43}
+  args:
+  - file: /etc/shadow
+  - int: 4
+  expect: {selector: none}
+- name: this one passes
+  kprobe: security_file_permission
+  process: {binary: /usr/bin/cat, pid: 44}
+  args:
+  - file: /etc/shadow
+  - int: 4
+  expect: {selector: 1, actions: [Sigkill]}

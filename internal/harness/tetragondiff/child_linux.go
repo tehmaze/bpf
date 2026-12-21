@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"runtime"
@@ -28,6 +29,10 @@ const childEnv = "TETRAGON_DIFF_CHILD"
 // ExtraFiles.
 const childGate = 3
 
+// childReady is the descriptor of the pipe on which the helper says that it
+// is about to wait.
+const childReady = 4
+
 // childTimeout bounds the life of a helper.
 const childTimeout = 30 * time.Second
 
@@ -38,6 +43,12 @@ func RunChild() (status int, ok bool) {
 	if os.Getenv(childEnv) == "" {
 		return 0, false
 	}
+	ready := os.NewFile(childReady, "ready")
+	if _, err := ready.Write([]byte{1}); err != nil {
+		fmt.Fprintln(os.Stderr, "helper: telling the parent:", err)
+		return 2, true
+	}
+	_ = ready.Close()
 	gate := os.NewFile(childGate, "gate")
 	var b [1]byte
 	if _, err := gate.Read(b[:]); err != nil {
@@ -71,19 +82,33 @@ func startChild(args []string) (*child, error) {
 	if err != nil {
 		return nil, err
 	}
+	rr, rw, err := os.Pipe()
+	if err != nil {
+		_ = pr.Close()
+		_ = pw.Close()
+		return nil, err
+	}
+	defer func() { _ = rr.Close() }()
 	ctx, cancel := context.WithTimeout(context.Background(), childTimeout)
 	c := &child{gate: pw, cancel: cancel}
 	c.cmd = exec.CommandContext(ctx, exe, args...)
 	c.cmd.Env = append(os.Environ(), childEnv+"=1")
-	c.cmd.ExtraFiles = []*os.File{pr}
+	c.cmd.ExtraFiles = []*os.File{pr, rw}
 	c.cmd.Stdout, c.cmd.Stderr = &c.out, &c.errOut
 
 	err = pinned0(c.cmd.Start)
 	_ = pr.Close()
+	_ = rw.Close()
 	if err != nil {
 		_ = pw.Close()
 		cancel()
 		return nil, err
+	}
+	// The runtime of the helper opens files when it starts. Wait until it is
+	// at its gate, so that the programs do not see those calls.
+	if _, err := io.ReadFull(rr, make([]byte, 1)); err != nil {
+		c.abort()
+		return nil, fmt.Errorf("the helper did not reach its gate: %w: %s", err, bytes.TrimSpace(c.errOut.Bytes()))
 	}
 	return c, nil
 }

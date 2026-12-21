@@ -24,7 +24,8 @@ type file struct {
 var selectorRE = regexp.MustCompile(`^!?@?[a-z0-9_-]+$`)
 
 func main() {
-	in := flag.String("i", "policy/groups.yaml", "input file")
+	in := flag.String("i", "policy/groups.yaml", "groups file")
+	fam := flag.String("f", "families.yaml", "call families file")
 	out := flag.String("o", "zgroups.go", "output file")
 	flag.Parse()
 
@@ -33,7 +34,12 @@ func main() {
 		fatal(err)
 	}
 
-	src, err := generate(data)
+	famData, err := os.ReadFile(*fam)
+	if err != nil {
+		fatal(err)
+	}
+
+	src, err := generate(data, famData)
 	if err != nil {
 		fatal(err)
 	}
@@ -48,8 +54,14 @@ func fatal(err error) {
 	os.Exit(1)
 }
 
-// generate returns the source of zgroups.go for the contents of groups.yaml.
-func generate(data []byte) ([]byte, error) {
+// families is the part of families.yaml the generator reads.
+type families struct {
+	Families map[string][]string `yaml:"families"`
+}
+
+// generate returns the source of zgroups.go for the contents of groups.yaml
+// and families.yaml.
+func generate(data, famData []byte) ([]byte, error) {
 	var f file
 	if err := yaml.Unmarshal(data, &f); err != nil {
 		return nil, err
@@ -89,6 +101,51 @@ var builtinGroups = []builtinGroup{
 		fmt.Fprintf(&buf, "\t{name: %q, syscalls: []string{", n)
 
 		for i, s := range flat[n] {
+			if i > 0 {
+				buf.WriteString(", ")
+			}
+
+			fmt.Fprintf(&buf, "%q", s)
+		}
+
+		buf.WriteString("}},\n")
+	}
+
+	buf.WriteString("}\n")
+
+	var fams families
+	if err := yaml.Unmarshal(famData, &fams); err != nil {
+		return nil, err
+	}
+
+	famNames := make([]string, 0, len(fams.Families))
+	for n := range fams.Families {
+		famNames = append(famNames, n)
+	}
+
+	slices.Sort(famNames)
+
+	buf.WriteString(`
+// builtinFamilies holds the call families by name without the "@call:",
+// sorted by name. The members are the names of one call, sorted.
+var builtinFamilies = []builtinGroup{
+`)
+
+	for _, n := range famNames {
+		members := slices.Clone(fams.Families[n])
+		slices.Sort(members)
+
+		if !slices.Contains(members, n) {
+			return nil, fmt.Errorf("family %s does not list the call %s itself", n, n)
+		}
+
+		if len(slices.Compact(slices.Clone(members))) != len(members) {
+			return nil, fmt.Errorf("family %s lists a name twice", n)
+		}
+
+		fmt.Fprintf(&buf, "\t{name: %q, syscalls: []string{", n)
+
+		for i, s := range members {
 			if i > 0 {
 				buf.WriteString(", ")
 			}

@@ -44,7 +44,10 @@
 // knows; [SystemdGroup] gives the members of a pinned release, and
 // [ExpandGroup] those of either kind. The rule applies to every member, and a
 // member an architecture does not have is skipped there, so "@fd" works on
-// arm64, which has no dup2. The tables follow the version of this package,
+// arm64, which has no dup2. "@call:name" is a call family from [Families]: one
+// call under every name it has, so "@call:mkdir" covers mkdir and mkdirat and
+// "@call:fcntl" covers fcntl and fcntl64. A family takes no [Cond]s, because
+// the forms of a call do not share an argument layout. The tables follow the version of this package,
 // so a group can gain or lose members when you upgrade it.
 //
 // [Policy.Compile] and [Policy.CompileWith] turn a policy into a classic BPF

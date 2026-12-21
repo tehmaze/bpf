@@ -14,6 +14,9 @@ var selectorRE = regexp.MustCompile(`^!?@?[a-z0-9_:-]+$`)
 // systemdPrefix starts the name of a group of systemd.
 const systemdPrefix = "systemd:"
 
+// callPrefix starts the name of a call family of package seccomp.
+const callPrefix = "call:"
+
 // selector is a parsed element of a syscalls list.
 type selector struct {
 	neg   bool
@@ -38,8 +41,8 @@ func parseSelector(s string) (sel selector, ok bool) {
 
 	sel.name = s
 
-	// A colon belongs to @systemd: only.
-	if strings.Contains(s, ":") && (!sel.group || !strings.HasPrefix(s, systemdPrefix)) {
+	// A colon belongs to @systemd: and @call: only.
+	if strings.Contains(s, ":") && (!sel.group || (!strings.HasPrefix(s, systemdPrefix) && !strings.HasPrefix(s, callPrefix))) {
 		return selector{}, false
 	}
 
@@ -74,6 +77,10 @@ func (e *expander) group(name string) (nameSet, bool) {
 
 	if strings.HasPrefix(name, systemdPrefix) {
 		return e.systemdGroup(name)
+	}
+
+	if strings.HasPrefix(name, callPrefix) {
+		return e.callFamily(name)
 	}
 
 	switch e.state[name] {
@@ -113,6 +120,27 @@ func (e *expander) group(name string) (nameSet, bool) {
 	}
 
 	e.state[name], e.memo[name] = 2, set
+
+	return set, true
+}
+
+// callFamily expands a call family of package seccomp.
+func (e *expander) callFamily(name string) (nameSet, bool) {
+	if set, ok := e.memo[name]; ok {
+		return set, true
+	}
+
+	names, err := seccomp.ExpandGroup("@" + name)
+	if err != nil {
+		return nil, false
+	}
+
+	set := make(nameSet, len(names))
+	for _, n := range names {
+		set[n] = false
+	}
+
+	e.memo[name] = set
 
 	return set, true
 }
@@ -252,7 +280,7 @@ func findCycle(user map[string][]string, start string) []string {
 
 		for _, s := range list {
 			sel, ok := parseSelector(s)
-			if !ok || !sel.group || strings.HasPrefix(sel.name, systemdPrefix) {
+			if !ok || !sel.group || strings.HasPrefix(sel.name, systemdPrefix) || strings.HasPrefix(sel.name, callPrefix) {
 				continue
 			}
 

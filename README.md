@@ -131,8 +131,11 @@ policy deny-shadow, kprobe security_file_permission (spec.kprobes[0], deny-shado
 
 `test` compares each event with its expected verdict and exits non-zero on a
 mismatch. `coverage` lists the selectors, values and actions that no event
-exercised. Kprobes and tracepoints are evaluated; uprobes, LSM hooks and USDT
-are reported as not supported yet.
+exercised. `lint` checks a policy against a recorded kernel profile: that its
+hooks exist, that Override targets allow error injection, and that the kernel
+has the features the policy needs. `diff` searches for an event on which two
+policies act differently. Kprobes and tracepoints are evaluated; uprobes, LSM
+hooks and USDT are reported as not supported yet.
 
 [docs/usage.md](docs/usage.md) has longer examples: running `tcpdump -dd`
 output, ancillary data such as VLAN tags, seccomp filters, maps, helpers and

@@ -294,6 +294,58 @@ processes, and does not list the system calls of a kernel. The host does that.
   a kernel built with `CONFIG_SECCOMP_FILTER` and `CONFIG_CHECKPOINT_RESTORE`
   (ptrace(2)).
 
+### Installing a filter
+
+This function installs a compiled filter on every thread of the calling
+process with `golang.org/x/sys/unix`, including threads started before the
+call.
+
+```go
+func installSeccomp(prog []cbpf.RawInstruction) error {
+	if len(prog) == 0 || len(prog) > math.MaxUint16 {
+		return fmt.Errorf("seccomp: %d instructions do not fit a sock_fprog", len(prog))
+	}
+	filter := make([]unix.SockFilter, len(prog))
+	for i, ins := range prog {
+		filter[i] = unix.SockFilter{Code: ins.Op, Jt: ins.Jt, Jf: ins.Jf, K: ins.K}
+	}
+	fprog := unix.SockFprog{Len: uint16(len(filter)), Filter: &filter[0]}
+
+	// The kernel checks no_new_privs on the thread that calls seccomp(2),
+	// and prctl sets it on the calling thread only, so both calls must
+	// run on the same thread.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	if err := unix.Prctl(unix.PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0); err != nil {
+		return fmt.Errorf("seccomp: set no_new_privs: %w", err)
+	}
+	// TSYNC puts the filter on every thread of the process. On failure
+	// the call returns the id of a thread that could not take it.
+	tid, _, errno := unix.Syscall(unix.SYS_SECCOMP, unix.SECCOMP_SET_MODE_FILTER,
+		unix.SECCOMP_FILTER_FLAG_TSYNC, uintptr(unsafe.Pointer(&fprog)))
+	if errno != 0 {
+		return fmt.Errorf("seccomp: install filter: %w", errno)
+	}
+	if tid != 0 {
+		return fmt.Errorf("seccomp: thread %d cannot take the filter", tid)
+	}
+	return nil
+}
+```
+
+- Without `runtime.LockOSThread`, the Go scheduler can move the goroutine to
+  another thread between the two calls. `seccomp(2)` then fails with `EACCES`
+  unless the process has `CAP_SYS_ADMIN`.
+- Without `SECCOMP_FILTER_FLAG_TSYNC` the filter covers only the calling
+  thread. A Go program runs on several threads, and goroutines move between
+  them.
+- The filter also applies to the Go runtime's own threads, so the policy has
+  to allow the calls the runtime makes, such as `futex`, `mmap`, `madvise`,
+  `rt_sigreturn` and `sched_yield`. A runtime call that fails can crash or
+  hang the process.
+- A filter cannot be removed once installed. Test it in a child process or a
+  VM first.
+
 ### systemd
 
 `seccomp.SystemdBehaviorOf` returns, per systemd release, what systemd does

@@ -8,7 +8,7 @@ import (
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/internal/harness/selftests"
-	"github.com/tehmaze/bpf/support/kernel"
+	"github.com/tehmaze/bpf/kernel"
 )
 
 // TestFeaturesCorpus is oracle 2 on the kernel selftest corpus: for every

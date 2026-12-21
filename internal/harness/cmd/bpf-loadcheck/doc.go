@@ -112,7 +112,7 @@
 // # Profile
 //
 // The profile command works on the feature profiles of distro kernels, the
-// JSON files in support/kernel/profiles (see docs/profiles.md). Its commands are:
+// JSON files in kernel/profiles (see docs/profiles.md). Its commands are:
 //
 //   - generate [names]: boot the kernel of each profile (the default is every
 //     profile of internal/harness/distro/kernels.txt), run bpf-loadcheck-probe in the
@@ -122,7 +122,7 @@
 //     that "bpf-distro userspace" prints. With -mainline it probes the pinned
 //     mainline kernels and writes mainline-<series>. The probe runs only in
 //     the VM, which is marked disposable. Flags: -cache, -out (default
-//     support/kernel/profiles), -cross-out (default support/kernel/testdata/crosscheck,
+//     kernel/profiles), -cross-out (default kernel/testdata/crosscheck,
 //     for builds such as rhel-9.4/rocky that only the tests use), -work (logs
 //     and probe reports), -manifest, -kernels, -userspace, -mainline,
 //     -init-binary, -probe-binary, -qemu, -mem, -cpus, -accel, -syscalls

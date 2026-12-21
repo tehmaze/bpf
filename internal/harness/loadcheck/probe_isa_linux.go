@@ -6,7 +6,7 @@ import (
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
-	"github.com/tehmaze/bpf/support/kernel"
+	"github.com/tehmaze/bpf/kernel"
 )
 
 // isaCheck is one instruction set feature, as a program that uses it and a

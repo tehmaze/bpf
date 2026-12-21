@@ -24,7 +24,7 @@ import (
 	"github.com/tehmaze/bpf/internal/harness/profilediff"
 	"github.com/tehmaze/bpf/internal/harness/rootdir"
 	"github.com/tehmaze/bpf/internal/harness/vmrun"
-	"github.com/tehmaze/bpf/support/kernel"
+	"github.com/tehmaze/bpf/kernel"
 )
 
 // Where the guest program writes what it finds.
@@ -107,8 +107,8 @@ func cmdProfileGenerate(ctx context.Context, args []string, stdout, stderr io.Wr
 	fs := newFlagSet("profile generate", stderr)
 	cache, _ := os.UserCacheDir()
 	fs.StringVar(&o.cache, "cache", filepath.Join(cache, "bpf-loadcheck"), "cache directory of bpf-distro (distro kernels) and of bpf-loadcheck run (mainline kernels)")
-	fs.StringVar(&o.out, "out", "support/kernel/profiles", "directory the profiles are written to")
-	fs.StringVar(&o.cross, "cross-out", "support/kernel/testdata/crosscheck", "directory the cross-check builds (a profile with a /suffix, such as rhel-9.4/rocky) are written to")
+	fs.StringVar(&o.out, "out", "kernel/profiles", "directory the profiles are written to")
+	fs.StringVar(&o.cross, "cross-out", "kernel/testdata/crosscheck", "directory the cross-check builds (a profile with a /suffix, such as rhel-9.4/rocky) are written to")
 	fs.StringVar(&o.work, "work", "build/profiles", "directory for console logs and probe reports")
 	fs.StringVar(&o.manifest, "manifest", "", "kernels.txt of distro kernels (default: the one compiled in)")
 	fs.StringVar(&o.kernelFile, "kernels", "", "kernels file of the mainline kernels (default: the one compiled in)")
@@ -551,7 +551,7 @@ func rhelVersion(name string) (major, minor int, ok bool) {
 func cmdProfileAliases(args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("profile aliases", stderr)
 	root := rootdir.Flag(fs)
-	dir := fs.String("dir", "support/kernel/profiles", "directory of profile files")
+	dir := fs.String("dir", "kernel/profiles", "directory of profile files")
 	manifest := fs.String("manifest", "", "kernels.txt (default: the one compiled in)")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -995,7 +995,7 @@ func cutAtBoundary(text string, n int) string {
 func cmdProfileTable(args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("profile table", stderr)
 	root := rootdir.Flag(fs)
-	backports := fs.String("backports", "support/kernel/testdata/backports.txt", "the backports list written by the profile test")
+	backports := fs.String("backports", "kernel/testdata/backports.txt", "the backports list written by the profile test")
 	write := fs.String("write", "", "rewrite the table between the "+tableBegin+" and "+tableEnd+" markers of this Markdown file instead of printing it")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {

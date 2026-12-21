@@ -37,10 +37,10 @@ kind() {
 merge() {
 	local dir=$1 f
 	for f in "$dir"/new/profiles/*.json; do
-		[ -e "$f" ] && cp "$f" support/kernel/profiles/
+		[ -e "$f" ] && cp "$f" kernel/profiles/
 	done
 	for f in "$dir"/new/crosscheck/*.json; do
-		[ -e "$f" ] && cp "$f" support/kernel/testdata/crosscheck/
+		[ -e "$f" ] && cp "$f" kernel/testdata/crosscheck/
 	done
 	return 0
 }
@@ -63,7 +63,7 @@ apply() {
 		cp "$x/internal/harness/distro/kernels.txt" internal/harness/distro/kernels.txt
 		rm -rf "$x"
 		# A pin that is gone takes its mainline profile with it.
-		for f in support/kernel/profiles/mainline-*.json; do
+		for f in kernel/profiles/mainline-*.json; do
 			s=$(basename "$f" .json)
 			s=${s#mainline-}
 			grep -q "^$s " internal/harness/vmrun/kernels.txt || git rm -q "$f"
@@ -85,7 +85,7 @@ regenerate() {
 	kind "$1"
 	go run -C internal/harness ./cmd/bpf-loadcheck profile aliases -root ../..
 	if [ "$1" = since ]; then
-		go test ./support/kernel -run TestGolden -update
+		go test ./kernel -run TestGolden -update
 	fi
 	go test -C internal/harness ./profiles -run "TestBackports|TestNonBackporting" -update
 	go run -C internal/harness ./cmd/bpf-loadcheck profile table -root ../.. -write docs/profiles.md
@@ -96,11 +96,11 @@ test_() {
 	local failed=0
 	case "$1" in
 	since)
-		go test ./internal/since/... ./internal/mksince/... ./ebpf/... ./seccomp/... ./support/kernel/... || failed=1
+		go test ./internal/since/... ./internal/mksince/... ./ebpf/... ./seccomp/... ./kernel/... || failed=1
 		go test -C internal/harness ./vmrun/... ./distro/... ./profiles/... ./cmd/bpf-loadcheck/... || failed=1
 		;;
 	profiles)
-		go test ./support/kernel/... || failed=1
+		go test ./kernel/... || failed=1
 		go test -C internal/harness ./distro/... ./profilesbot/... ./profiles/... ./cmd/bpf-loadcheck/... || failed=1
 		;;
 	esac

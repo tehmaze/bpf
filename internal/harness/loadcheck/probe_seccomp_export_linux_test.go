@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/tehmaze/bpf/internal/since"
-	"github.com/tehmaze/bpf/support/kernel"
+	"github.com/tehmaze/bpf/kernel"
 )
 
 // This file gives the tests of package loadcheck_test (the oracles) access to

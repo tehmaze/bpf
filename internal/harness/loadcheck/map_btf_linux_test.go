@@ -9,7 +9,7 @@ import (
 
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
-	"github.com/tehmaze/bpf/support/kernel"
+	"github.com/tehmaze/bpf/kernel"
 )
 
 // spinLockBTF returns a blob with int (1), struct bpf_spin_lock { int val; }

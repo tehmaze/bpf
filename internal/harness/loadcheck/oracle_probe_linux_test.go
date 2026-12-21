@@ -19,7 +19,7 @@ import (
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/internal/harness/loadcheck"
 	"github.com/tehmaze/bpf/internal/harness/vmrun"
-	"github.com/tehmaze/bpf/support/kernel"
+	"github.com/tehmaze/bpf/kernel"
 )
 
 // probeRun is the one run of loadcheck.Probe that the tests of a process
@@ -96,12 +96,12 @@ func (e exception) covers(key, series string, probed kernel.State) bool {
 	return e.key == key && e.probed == probed && (slices.Contains(e.kernels, "*") || slices.Contains(e.kernels, series))
 }
 
-// loadExceptions reads support/kernel/testdata/mainline_exceptions.txt: one
+// loadExceptions reads kernel/testdata/mainline_exceptions.txt: one
 // exception per line, "key | kernels | probed state | reason", with #
 // comments and blank lines.
 func loadExceptions(t *testing.T) []exception {
 	t.Helper()
-	f, err := os.Open(repoPath("support", "kernel", "testdata", "mainline_exceptions.txt"))
+	f, err := os.Open(repoPath("kernel", "testdata", "mainline_exceptions.txt"))
 	if err != nil {
 		t.Fatalf("exceptions: %v", err)
 	}
@@ -221,7 +221,7 @@ func TestProbeMatchesMainline(t *testing.T) {
 			continue
 		}
 		unexplained++
-		t.Errorf("%s: probe says %v, mainline %v says %v (%s): add it to support/kernel/testdata/mainline_exceptions.txt with a reason, or fix the probe",
+		t.Errorf("%s: probe says %v, mainline %v says %v (%s): add it to kernel/testdata/mainline_exceptions.txt with a reason, or fix the probe",
 			d.Key, d.A, series, d.B, detail)
 	}
 	for i, e := range exceptions {

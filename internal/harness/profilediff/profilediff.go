@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/tehmaze/bpf/support/kernel"
+	"github.com/tehmaze/bpf/kernel"
 )
 
 // A Change is one feature that two sets answer differently, with the scopes

@@ -7,8 +7,8 @@ import (
 	"io"
 	"os"
 
-	"github.com/tehmaze/bpf/support/kernel"
-	"github.com/tehmaze/bpf/support/kernel/symbols"
+	"github.com/tehmaze/bpf/kernel"
+	"github.com/tehmaze/bpf/kernel/symbols"
 	"github.com/tehmaze/bpf/support/tetragon"
 	"github.com/tehmaze/bpf/support/tetragon/lint"
 )

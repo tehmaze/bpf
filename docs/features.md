@@ -157,7 +157,7 @@ program counter, and `KernelVersion`.
   says otherwise; on 32-bit ABIs (i386, arm, x32) only the low 32 bits of
   arguments are compared; nr -1 is native on an x86_64-only filter.
 
-## `support/kernel`: what a kernel has
+## `kernel`: what a kernel has
 
 - `*kernel.Set`: an immutable, three-state (`Unknown`, `Absent`, `Present`)
   description of a kernel: instruction set features, program, map and attach

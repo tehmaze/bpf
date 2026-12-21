@@ -1,13 +1,13 @@
 // Command tetragonkern-record boots a pinned kernel in qemu, reads the facts
 // of a lint profile there and writes them as a gzip-compressed profile for
-// support/kernel/symbols/profiles.
+// kernel/symbols/profiles.
 //
 // It fetches the pinned kernel into the kernel cache on first use, so it needs
 // the network then. Run it from the repository root:
 //
 //	go run ./internal/harness/cmd/tetragonkern-record \
 //	    -kernel 6.12 -name mainline-6.12 -release 6.12.121 \
-//	    -out support/kernel/symbols/profiles/mainline-6.12.json.gz
+//	    -out kernel/symbols/profiles/mainline-6.12.json.gz
 //
 // The name must match a profile of the kernel package. The release is the
 // kernel release string the pinned kernel reports; the guest console shows it.
@@ -28,7 +28,7 @@ import (
 	"time"
 
 	"github.com/tehmaze/bpf/internal/harness/vmrun"
-	"github.com/tehmaze/bpf/support/kernel/symbols"
+	"github.com/tehmaze/bpf/kernel/symbols"
 )
 
 const (

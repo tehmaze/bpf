@@ -248,7 +248,7 @@ jobs:
       - name: Keep the profiles of the base for the diff
         run: |
           mkdir -p build/old
-          cp -r support/kernel/profiles build/old/profiles
+          cp -r kernel/profiles build/old/profiles
       - uses: actions/download-artifact@v8.0.2
         with:
           name: tables
@@ -295,10 +295,10 @@ jobs:
             echo
             echo "Profile changes:"
             echo
-            go run -C internal/harness ./cmd/bpf-loadcheck profile diff -markdown -max 40000 "$PWD/build/old/profiles" "$PWD/support/kernel/profiles"
+            go run -C internal/harness ./cmd/bpf-loadcheck profile diff -markdown -max 40000 "$PWD/build/old/profiles" "$PWD/kernel/profiles"
           } > build/refresh/body.md
           cat build/refresh/body.md >> "$GITHUB_STEP_SUMMARY"
-          git add -A -- internal/since internal/harness/vmrun/kernels.txt internal/harness/distro/kernels.txt support/kernel/profiles support/kernel/testdata docs/profiles.md
+          git add -A -- internal/since internal/harness/vmrun/kernels.txt internal/harness/distro/kernels.txt kernel/profiles kernel/testdata docs/profiles.md
           git diff --cached --name-only --diff-filter=d > build/refresh/files.txt
           tar -cf build/refresh/files.tar -T build/refresh/files.txt
           git diff --cached --name-only --diff-filter=D > build/refresh/removed.txt
@@ -360,7 +360,7 @@ jobs:
           git config user.name "${APP_SLUG}[bot]"
           git config user.email "${APP_SLUG}[bot]@users.noreply.github.com"
           git switch -C "$HEAD"
-          git add -A -- internal/since internal/harness/vmrun/kernels.txt internal/harness/distro/kernels.txt support/kernel/profiles support/kernel/testdata docs/profiles.md
+          git add -A -- internal/since internal/harness/vmrun/kernels.txt internal/harness/distro/kernels.txt kernel/profiles kernel/testdata docs/profiles.md
           git commit -q -m "$title"
           # The branch is rebuilt from the base on every run, so it is forced.
           git push --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$HEAD"

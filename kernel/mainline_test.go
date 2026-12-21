@@ -8,8 +8,8 @@ import (
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/internal/since"
+	"github.com/tehmaze/bpf/kernel"
 	"github.com/tehmaze/bpf/seccomp"
-	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // tagVersions lists every mainline release the since tables were derived

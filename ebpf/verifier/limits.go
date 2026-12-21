@@ -2,7 +2,7 @@ package verifier
 
 import (
 	"github.com/tehmaze/bpf"
-	"github.com/tehmaze/bpf/support/kernel"
+	"github.com/tehmaze/bpf/kernel"
 )
 
 // Limits of the kernels that the feature set does not date, and bounds the

@@ -3,7 +3,7 @@ package loadcheck
 import (
 	"encoding/binary"
 
-	"github.com/tehmaze/bpf/support/kernel"
+	"github.com/tehmaze/bpf/kernel"
 )
 
 // btfBlob builds the minimal BTF blobs that the BTF kind probes load: a

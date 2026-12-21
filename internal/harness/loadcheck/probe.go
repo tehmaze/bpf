@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/tehmaze/bpf"
-	"github.com/tehmaze/bpf/support/kernel"
+	"github.com/tehmaze/bpf/kernel"
 )
 
 // ProbeCategory is a group of probes, for [ProbeOptions.Skip].

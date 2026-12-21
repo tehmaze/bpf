@@ -46,7 +46,7 @@ const pullsJSON = `[{"number":12,"title":"chore(features): refresh distro profil
 func TestGHOpenPulls(t *testing.T) {
 	g := &ghScript{answers: map[string]string{
 		"repos/tehmaze/bpf/pulls -f":   pullsJSON,
-		"pulls/12/files":               "internal/harness/distro/kernels.txt\n\nsupport/kernel/profiles/rhel-9.4.json\n",
+		"pulls/12/files":               "internal/harness/distro/kernels.txt\n\nkernel/profiles/rhel-9.4.json\n",
 		"repos/tehmaze/bpf/pulls/13/f": "go.mod\n",
 	}}
 	got, err := profilesbot.GH{Run: g.run}.OpenPulls(context.Background(), "tehmaze/bpf", profilesbot.Branch)
@@ -55,7 +55,7 @@ func TestGHOpenPulls(t *testing.T) {
 	}
 	want := []profilesbot.Pull{
 		{Number: 12, Title: "chore(features): refresh distro profiles", Author: "bpf-profiles[bot]", HeadSHA: "abc", HeadRepo: "tehmaze/bpf", HeadRef: profilesbot.Branch, Base: "main",
-			Files: []string{"internal/harness/distro/kernels.txt", "support/kernel/profiles/rhel-9.4.json"}},
+			Files: []string{"internal/harness/distro/kernels.txt", "kernel/profiles/rhel-9.4.json"}},
 		{Number: 13, Title: "fork", Author: "x", HeadSHA: "def", HeadRef: profilesbot.Branch, Base: "main", Files: []string{"go.mod"}},
 	}
 	if !reflect.DeepEqual(got, want) {

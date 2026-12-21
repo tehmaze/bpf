@@ -14,7 +14,7 @@ import (
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/internal/harness/distro"
 	"github.com/tehmaze/bpf/internal/harness/vmrun"
-	"github.com/tehmaze/bpf/support/kernel"
+	"github.com/tehmaze/bpf/kernel"
 )
 
 var updateDocs = flag.Bool("update", false, "rewrite docs/profiles.md")
@@ -514,14 +514,14 @@ func TestReplaceTable(t *testing.T) {
 }
 
 // TestProfilesDoc checks docs/profiles.md: its table is the one the profiles
-// and support/kernel/testdata/backports.txt produce. "go test ./cmd/bpf-loadcheck
+// and kernel/testdata/backports.txt produce. "go test ./cmd/bpf-loadcheck
 // -run TestProfilesDoc -update" in internal/harness (or "make profiles-docs") rewrites it.
 func TestProfilesDoc(t *testing.T) {
 	doc, err := os.ReadFile(filepath.Join(repoRoot, "docs", "profiles.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile(filepath.Join(repoRoot, "support", "kernel", "testdata", "backports.txt"))
+	raw, err := os.ReadFile(filepath.Join(repoRoot, "kernel", "testdata", "backports.txt"))
 	if err != nil {
 		t.Fatal(err)
 	}

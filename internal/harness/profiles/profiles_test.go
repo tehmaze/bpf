@@ -17,16 +17,16 @@ import (
 	"github.com/tehmaze/bpf/internal/harness/distro"
 	"github.com/tehmaze/bpf/internal/harness/profilediff"
 	"github.com/tehmaze/bpf/internal/harness/vmrun"
-	"github.com/tehmaze/bpf/support/kernel"
+	"github.com/tehmaze/bpf/kernel"
 )
 
 // kernelDir is package kernel in the root module, whose profiles and
 // test data these tests check.
-const kernelDir = "../../../support/kernel"
+const kernelDir = "../../../kernel"
 
-var update = flag.Bool("update", false, "rewrite the golden files of support/kernel/testdata")
+var update = flag.Bool("update", false, "rewrite the golden files of kernel/testdata")
 
-// golden compares data with the file name of support/kernel/testdata, rewriting it
+// golden compares data with the file name of kernel/testdata, rewriting it
 // first with -update.
 func golden(t *testing.T, name string, data []byte) {
 	t.Helper()
@@ -247,7 +247,7 @@ func TestProfileValidation(t *testing.T) {
 	// Every manifest profile has its file, except the cross-check builds.
 	for _, name := range m.Profiles() {
 		if !strings.Contains(name, "/") && !seen[name] {
-			t.Errorf("manifest profile %s has no file in support/kernel/profiles", name)
+			t.Errorf("manifest profile %s has no file in kernel/profiles", name)
 		}
 	}
 	for _, k := range pinned {
@@ -405,7 +405,7 @@ func TestNonBackporting(t *testing.T) {
 				if explained(d.Key, ser, name, d.A, mainlineExceptions, profileExceptions) {
 					continue
 				}
-				t.Errorf("%s: %s says %v, mainline %s says %v: add it to support/kernel/testdata/profile_exceptions.txt with a reason, or fix the probe",
+				t.Errorf("%s: %s says %v, mainline %s says %v: add it to kernel/testdata/profile_exceptions.txt with a reason, or fix the probe",
 					d.Key, name, d.A, ser, d.B)
 			}
 		})

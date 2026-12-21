@@ -209,7 +209,7 @@ jobs:
           build/bpf-loadcheck run -kernel "$KERNEL" -accel "$ACCEL" -timeout "$timeout" -mem 2G \
             -cache ~/.cache/bpf-loadcheck -out results \
             -test-binary build/loadcheck.test -init-binary build/bpf-loadcheck-init \
-            -data cbpf/testdata -data seccomp/testdata/libseccomp -data seccomp/testdata/kernel -data internal/harness/loadcheck/testdata/logs -data support/kernel/testdata -data seccomp/policy/testdata/examples -data seccomp/policy/testdata/layers $corpus \
+            -data cbpf/testdata -data seccomp/testdata/libseccomp -data seccomp/testdata/kernel -data internal/harness/loadcheck/testdata/logs -data kernel/testdata -data seccomp/policy/testdata/examples -data seccomp/policy/testdata/layers $corpus \
             -workdir /src/internal/harness/loadcheck -env LOADCHECK_ROOT=/src \
             -- -test.v -test.short
         env:

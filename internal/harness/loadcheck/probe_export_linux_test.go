@@ -10,7 +10,7 @@ import (
 	"sort"
 
 	"github.com/tehmaze/bpf/ebpf"
-	"github.com/tehmaze/bpf/support/kernel"
+	"github.com/tehmaze/bpf/kernel"
 )
 
 // This file gives the tests of package loadcheck_test (the oracles) access to

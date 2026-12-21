@@ -11,7 +11,7 @@ import (
 	"syscall"
 
 	"github.com/tehmaze/bpf/internal/since"
-	"github.com/tehmaze/bpf/support/kernel"
+	"github.com/tehmaze/bpf/kernel"
 )
 
 // This file holds the pure part of the seccomp and system call probes: what

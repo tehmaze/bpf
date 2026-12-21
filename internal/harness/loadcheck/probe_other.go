@@ -5,7 +5,7 @@ package loadcheck
 import (
 	"context"
 
-	"github.com/tehmaze/bpf/support/kernel"
+	"github.com/tehmaze/bpf/kernel"
 )
 
 // Probe always returns [ErrUnsupportedOS] on this operating system.

@@ -58,7 +58,7 @@
 // calls of the architecture the kernel runs are probed.
 //
 // On a mainline kernel the probed set equals [kernel.Mainline] of its
-// series, except for the differences that support/kernel/testdata/mainline_exceptions.txt
+// series, except for the differences that kernel/testdata/mainline_exceptions.txt
 // explains: stable backports, and attach types that only a link can tell.
 // The tests check this on every pinned kernel. The command
 // cmd/bpf-loadcheck-probe runs Probe and writes the set as JSON, which is how

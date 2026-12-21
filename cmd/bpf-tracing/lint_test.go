@@ -6,7 +6,7 @@ import (
 )
 
 const (
-	symdata  = "../../support/kernel/symbols/testdata"
+	symdata  = "../../kernel/symbols/testdata"
 	lintdata = "../../support/tetragon/lint/testdata"
 )
 

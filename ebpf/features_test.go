@@ -16,7 +16,7 @@ import (
 	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/internal/since"
 	"github.com/tehmaze/bpf/internal/testenv"
-	"github.com/tehmaze/bpf/support/kernel"
+	"github.com/tehmaze/bpf/kernel"
 )
 
 // mainlineOption is the other spelling of [WithKernel].
@@ -173,7 +173,7 @@ func TestMapTypeOracle(t *testing.T) {
 
 func loadGateProfile(t testing.TB) *kernel.Set {
 	t.Helper()
-	b, err := os.ReadFile("../support/kernel/testdata/ebpf-gate.json")
+	b, err := os.ReadFile("../kernel/testdata/ebpf-gate.json")
 	if err != nil {
 		t.Fatal(err)
 	}

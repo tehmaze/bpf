@@ -14,8 +14,8 @@ import (
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/cbpf"
 	"github.com/tehmaze/bpf/internal/harness/loadcheck"
+	"github.com/tehmaze/bpf/kernel"
 	"github.com/tehmaze/bpf/seccomp"
-	"github.com/tehmaze/bpf/support/kernel"
 )
 
 // loadSeccomp loads prog and turns the answer into a record.

@@ -163,7 +163,7 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `support/tetragon`: checks policies against Tetragon v1.7.0 as well.
 - `bpf-tracing lint` flags a uprobe `Override` on kernels without uprobe
   register writes (Linux 6.18).
-- `support/kernel`: a `Feature` category for kernel behaviour that a release
+- `kernel`: a `Feature` category for kernel behaviour that a release
   introduced, starting with uprobe register writes.
 
 ### Changed
@@ -185,11 +185,11 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   filters read back from runc or Docker on i386 hosts, with
   `ErrNotRepresentable`. Use `DecompileLossy`, or `Equivalent` to compare such
   programs without decompiling them.
-- `features` is now `support/kernel` (package `kernel`).
+- `features` is now `kernel`.
 
 ### Fixed
 
-- `support/kernel`: the mainline-7.3 profile said every program type may
+- `kernel`: the mainline-7.3 profile said every program type may
   call every helper.
 - `seccomp`: `Policy.MarshalOCI` rewrites overlapping rules with different
   actions so that runc and crun apply the most restrictive one, as the policy

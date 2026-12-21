@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/tehmaze/bpf/internal/harness/profilediff"
-	"github.com/tehmaze/bpf/support/kernel"
+	"github.com/tehmaze/bpf/kernel"
 )
 
 func TestGroupMergesScopes(t *testing.T) {

@@ -9,7 +9,7 @@ import (
 
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/internal/harness/loadcheck"
-	"github.com/tehmaze/bpf/support/kernel"
+	"github.com/tehmaze/bpf/kernel"
 )
 
 // probeHelper finds out whether the kernel has the helper with the given ID

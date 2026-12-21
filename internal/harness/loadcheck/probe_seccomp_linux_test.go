@@ -16,7 +16,7 @@ import (
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/internal/harness/loadcheck"
-	"github.com/tehmaze/bpf/support/kernel"
+	"github.com/tehmaze/bpf/kernel"
 )
 
 // seccompRun is the one run of the seccomp probes of the process: it starts

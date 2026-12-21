@@ -114,7 +114,7 @@ build/profiles-bot: $(BUILD)/profiles-bot
 # The loadcheck tests read fixtures from the repository (LOADCHECK_ROOT).
 LOADCHECK_FLAGS = -test-binary $(LOADCHECK_TEST) -init-binary build/bpf-loadcheck-init -out $(LOADCHECK_OUT) \
 	-data cbpf/testdata -data seccomp/testdata/libseccomp -data seccomp/testdata/kernel -data seccomp/testdata/docker-default.json \
-	-data internal/harness/loadcheck/testdata/logs -data support/kernel/testdata -data seccomp/policy/testdata/examples -data seccomp/policy/testdata/layers \
+	-data internal/harness/loadcheck/testdata/logs -data kernel/testdata -data seccomp/policy/testdata/examples -data seccomp/policy/testdata/layers \
 	$(if $(wildcard $(BUILD)/selftests),-data build/selftests) \
 	-workdir /src/internal/harness/loadcheck -env LOADCHECK_ROOT=/src -env LOADCHECK_DISPOSABLE_KERNEL=1
 
@@ -173,7 +173,7 @@ corpus-test:
 #   make profiles                      probe every distro kernel and every pinned mainline kernel
 #   make profiles PROFILE_NAMES="rhel-9.4 debian-12"   only those (no mainline kernels)
 #   make profiles-refresh              resolve the newest kernel of each profile, then probe what changed
-#   make profiles-docs                 rewrite support/kernel/testdata/backports.txt and docs/profiles.md
+#   make profiles-docs                 rewrite kernel/testdata/backports.txt and docs/profiles.md
 #
 # The kernels come from "bpf-distro fetch" into LOADCHECK_CACHE, and are booted
 # by qemu-system-x86_64 from PATH (KVM when /dev/kvm is usable, else slow

@@ -5,7 +5,7 @@ import (
 
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
-	"github.com/tehmaze/bpf/support/kernel"
+	"github.com/tehmaze/bpf/kernel"
 )
 
 // ErrNotVerified is wrapped by the error of a [Verifier] that cannot judge a

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/tehmaze/bpf/support/kernel"
+	"github.com/tehmaze/bpf/kernel"
 )
 
 // This file is the classifier of [Probe]: pure functions from what the kernel

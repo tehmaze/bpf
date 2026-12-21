@@ -6,13 +6,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
 // buildTarget cross-builds a small linux/amd64 program with a symbol table
 // (test binaries are stripped) and returns its path. Its function
 // main.target is the uprobe target the tests look up.
-func buildTarget(t *testing.T) string {
+func buildTarget(t *testing.T, ldflags ...string) string {
 	t.Helper()
 	if testing.Short() {
 		t.Skip("builds a program")
@@ -32,7 +33,11 @@ func main() { println(target(3)) }
 		t.Fatal(err)
 	}
 	exe := filepath.Join(dir, "target")
-	cmd := exec.Command("go", "build", "-o", exe, ".")
+	args := []string{"build", "-o", exe}
+	if len(ldflags) > 0 {
+		args = append(args, "-ldflags="+strings.Join(ldflags, " "))
+	}
+	cmd := exec.Command("go", append(args, ".")...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOOS=linux", "GOARCH=amd64", "CGO_ENABLED=0", "GOWORK=off", "GOFLAGS=")
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -85,5 +90,34 @@ func TestSymbolOffsetMissing(t *testing.T) {
 	exe := buildTarget(t)
 	if _, err := SymbolOffset(exe, "no.such.function"); err == nil {
 		t.Error("an unknown function has an offset")
+	}
+}
+
+// TestSymbolOffsetStripped looks the function up in a program without a symbol
+// table, as the test binaries of go test are, and finds the offset the symbol
+// table gives for the same program with one.
+func TestSymbolOffsetStripped(t *testing.T) {
+	const sym = "main.target"
+	// The two builds have the same code, so the same offset.
+	full, err := SymbolOffset(buildTarget(t), sym)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stripped := buildTarget(t, "-s", "-w")
+	if f, err := elf.Open(stripped); err != nil {
+		t.Fatal(err)
+	} else {
+		_, serr := f.Symbols()
+		_ = f.Close()
+		if serr == nil {
+			t.Fatal("the program still has a symbol table")
+		}
+	}
+	got, err := SymbolOffset(stripped, sym)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != full {
+		t.Errorf("offset %#x in the stripped program, %#x with symbols", got, full)
 	}
 }

@@ -118,10 +118,6 @@ func objectPaths(dir string, kv bpf.KernelVersion, names ...string) ([]string, e
 	return out, nil
 }
 
-// v61 says that kernel kv takes the objects of Linux 6.1 and later, the only
-// ones of the LSM and uprobe sensors the machine is checked against.
-func v61(kv bpf.KernelVersion) bool { return kv.Compare(bpf.KernelVersion{Major: 6, Minor: 1}) >= 0 }
-
 // buildKprobe loads the generic kprobe objects of the hook: the entry object
 // and, for a hook with a return probe, the return object.
 func (r *rig) buildKprobe(dir string, enc *bpfpolicy.Hook, target *btf.Spec, kv bpf.KernelVersion) (err error) {

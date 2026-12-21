@@ -436,14 +436,42 @@ func ReturnRegister(ret int64, errno int) uint64 {
 // helper (Linux 5.3 and later have both), else the plain object. So 5.4 and
 // 5.10 get v53, and 5.15 gets v511.
 func ObjectNames(k bpf.KernelVersion) (entry, ret string) {
-	suffix := ""
+	suffix := objectSuffix(k)
+	return "bpf_generic_kprobe" + suffix + ".o", "bpf_generic_retkprobe" + suffix + ".o"
+}
+
+// UprobeObject is the object of the generic uprobe sensor for kernel k, by the
+// rules of the agent of release 1.8.0 that [ObjectNames] gives for the kprobe
+// objects: v61 from 6.1, v511 from 5.11, v53 below that for kernels that load
+// large programs (5.3 and later), else the plain object.
+func UprobeObject(k bpf.KernelVersion) string {
+	return "bpf_generic_uprobe" + objectSuffix(k) + ".o"
+}
+
+// LSMObjects are the core and the output object of the generic LSM sensor for
+// kernel k. The agent has v61 from 6.1 and v511 from 5.11, and the plain
+// objects below that; it loads the sensor only where programs may be large,
+// which BPF LSM needs anyway, and it is the v61 and v511 objects that the
+// differential compares. ok is false for a kernel whose objects are the plain
+// ones, with the reason in why.
+func LSMObjects(k bpf.KernelVersion) (core, output string, ok bool, why string) {
+	switch s := objectSuffix(k); s {
+	case "_v61", "_v511":
+		return "bpf_generic_lsm_core" + s + ".o", "bpf_generic_lsm_output" + s + ".o", true, ""
+	}
+	return "", "", false, fmt.Sprintf("the agent loads the plain LSM objects below Linux 5.11, which the differential does not compare; this is %d.%d", k.Major, k.Minor)
+}
+
+// objectSuffix is the suffix of the objects of kernel k: "_v61", "_v511",
+// "_v53" or none.
+func objectSuffix(k bpf.KernelVersion) string {
 	switch {
 	case k.Compare(bpf.KernelVersion{Major: 6, Minor: 1}) >= 0:
-		suffix = "_v61"
+		return "_v61"
 	case k.Compare(bpf.KernelVersion{Major: 5, Minor: 11}) >= 0:
-		suffix = "_v511"
+		return "_v511"
 	case k.Compare(bpf.KernelVersion{Major: 5, Minor: 3}) >= 0:
-		suffix = "_v53"
+		return "_v53"
 	}
-	return "bpf_generic_kprobe" + suffix + ".o", "bpf_generic_retkprobe" + suffix + ".o"
+	return ""
 }

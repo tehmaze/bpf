@@ -19,12 +19,9 @@ import (
 // sensor loads a core object, which its hook runs, and an output object whose
 // program follows it; the uprobe sensor has one object.
 const (
-	lsmCoreObject   = "bpf_generic_lsm_core_v61.o"
-	lsmOutputObject = "bpf_generic_lsm_output_v61.o"
-	lsmCoreProgram  = "generic_lsm_event"
-	lsmOutProgram   = "generic_lsm_output"
+	lsmCoreProgram = "generic_lsm_event"
+	lsmOutProgram  = "generic_lsm_output"
 
-	uprobeObject  = "bpf_generic_uprobe_v61.o"
 	uprobeProgram = "generic_uprobe_event"
 )
 
@@ -32,13 +29,14 @@ const (
 // the kernel, where the programs attach to bpf_lsm_<hook>.
 func (r *rig) buildLSM(dir string, enc *bpfpolicy.Hook, target *btf.Spec, kv bpf.KernelVersion) (err error) {
 	hook := r.hook.Call
-	if !v61(kv) {
-		return skipf("the LSM objects are those of Linux 6.1 and later; this is %d.%d", kv.Major, kv.Minor)
+	coreObject, outputObject, ok, why := LSMObjects(kv)
+	if !ok {
+		return skipf("%s", why)
 	}
 	if err := needBPFLSM(); err != nil {
 		return err
 	}
-	paths, err := objectPaths(dir, kv, lsmCoreObject, lsmOutputObject)
+	paths, err := objectPaths(dir, kv, coreObject, outputObject)
 	if err != nil {
 		return err
 	}
@@ -146,13 +144,10 @@ func rawTracepointOpen(progFD int) (int, error) {
 // in the kernel, where it attaches to the symbol of the hook in the test
 // binary, which is also the helper the steps run.
 func (r *rig) buildUprobe(dir string, enc *bpfpolicy.Hook, target *btf.Spec, kv bpf.KernelVersion) (err error) {
-	if !v61(kv) {
-		return skipf("the uprobe object is that of Linux 6.1 and later; this is %d.%d", kv.Major, kv.Minor)
-	}
 	if len(r.hook.Symbols) != 1 {
 		return skipf("a uprobe with %d symbols is outside this differential", len(r.hook.Symbols))
 	}
-	paths, err := objectPaths(dir, kv, uprobeObject)
+	paths, err := objectPaths(dir, kv, UprobeObject(kv))
 	if err != nil {
 		return err
 	}

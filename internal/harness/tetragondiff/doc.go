@@ -49,9 +49,16 @@
 // call of a weak kfunc that the kernel lacks becomes a call of a helper that
 // does not exist, which the verifier ignores in code it never reaches. The
 // machine has to run the same instructions, which needs an option of the
-// machine that rewrites them with [LegacyHelpers] and [PoisonHelper]; until
-// then the machine refuses these objects against a kernel before 5.13 and the
-// test skips.
+// machine that transforms the instructions of a program, which [LegacyRewrite]
+// provides the function for; until then the machine refuses these objects
+// against a kernel before 5.13 and the test skips. The LSM and uprobe sensors
+// take the v61 object from 6.1 and the v511 object from 5.11; below that the
+// agent loads other objects, which the differential does not compare for LSM
+// and, for the uprobe, only as far as the machine accepts them.
+//
+// The uprobe case attaches to the test binary, which go test strips. The offset
+// of the target comes from the symbol table if there is one and else from the
+// function table of the Go program, which a stripped binary keeps.
 //
 // Linux 6.19 refuses generic_kprobe_process_event of the v61 object, and the
 // event programs of the LSM and uprobe objects the same way. With the

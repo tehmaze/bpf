@@ -1,8 +1,12 @@
 package tetragondiff
 
 import (
+	"slices"
+
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/btf"
+	"github.com/tehmaze/bpf/ebpf/object"
 )
 
 // The kernels the loader has to adapt the objects to, as libbpf documents it:
@@ -61,4 +65,44 @@ func LegacyHelpers(kv bpf.KernelVersion, insns []ebpf.Instruction) []ebpf.Instru
 // code.
 func PoisonWeakKfunc(kv bpf.KernelVersion) bool {
 	return !kv.IsZero() && !kv.AtLeast(weakKfuncSince)
+}
+
+// LegacyRewrite returns the function that adapts the programs of the object at
+// path to kernel kv, for the option of a machine that transforms the
+// instructions before it builds a program, and that the kernel loader applies
+// to the same instructions: [LegacyHelpers], and for every call of a weak
+// kfunc that the BTF of the target kernel lacks, a call of [PoisonHelper]
+// where [PoisonWeakKfunc] says the kernel needs it. Both sides then run the
+// same code.
+func LegacyRewrite(path string, target *btf.Spec, kv bpf.KernelVersion) (func(prog string, insns []ebpf.Instruction) ([]ebpf.Instruction, error), error) {
+	coll, err := object.LoadFile(path, object.WithTargetBTF(target), object.WithFuncs(stubs()))
+	if err != nil {
+		return nil, err
+	}
+	missing := map[int32]bool{}
+	for i, e := range coll.Externs {
+		if e.Kind != ebpf.ExternKfunc || !e.Weak {
+			continue
+		}
+		if len(target.TypesByName(e.Name, btf.KindFunc)) == 0 {
+			missing[int32(i)] = true //nolint:gosec // an extern index.
+		}
+	}
+	return func(prog string, insns []ebpf.Instruction) ([]ebpf.Instruction, error) {
+		out := LegacyHelpers(kv, insns)
+		if !PoisonWeakKfunc(kv) || len(missing) == 0 {
+			return out, nil
+		}
+		cloned := false
+		for i, ins := range out {
+			if ins.Op != ebpf.OpCall || ins.Src != ebpf.CallKfunc || !missing[ins.Imm] {
+				continue
+			}
+			if !cloned {
+				out, cloned = slices.Clone(out), true
+			}
+			out[i].Src, out[i].Imm, out[i].Off = ebpf.CallHelper, PoisonHelper, 0
+		}
+		return out, nil
+	}, nil
 }

@@ -174,3 +174,32 @@ func TestCompareSilent(t *testing.T) {
 		t.Errorf("silent sides differ: %v", got)
 	}
 }
+
+func TestObjectFamilies(t *testing.T) {
+	for _, tc := range []struct {
+		k              bpf.KernelVersion
+		kprobe, uprobe string
+		lsmCore        string
+		lsmOK          bool
+	}{
+		{bpf.KernelVersion{Major: 7, Minor: 3}, "_v61", "_v61", "bpf_generic_lsm_core_v61.o", true},
+		{bpf.KernelVersion{Major: 6, Minor: 1}, "_v61", "_v61", "bpf_generic_lsm_core_v61.o", true},
+		{bpf.KernelVersion{Major: 5, Minor: 15}, "_v511", "_v511", "bpf_generic_lsm_core_v511.o", true},
+		{bpf.KernelVersion{Major: 5, Minor: 11}, "_v511", "_v511", "bpf_generic_lsm_core_v511.o", true},
+		{bpf.KernelVersion{Major: 5, Minor: 10}, "_v53", "_v53", "", false},
+		{bpf.KernelVersion{Major: 5, Minor: 4}, "_v53", "_v53", "", false},
+		{bpf.KernelVersion{Major: 4, Minor: 19}, "", "", "", false},
+	} {
+		e, _ := ObjectNames(tc.k)
+		if want := "bpf_generic_kprobe" + tc.kprobe + ".o"; e != want {
+			t.Errorf("%v: kprobe object %s, want %s", tc.k, e, want)
+		}
+		if want := "bpf_generic_uprobe" + tc.uprobe + ".o"; UprobeObject(tc.k) != want {
+			t.Errorf("%v: uprobe object %s, want %s", tc.k, UprobeObject(tc.k), want)
+		}
+		core, _, ok, why := LSMObjects(tc.k)
+		if core != tc.lsmCore || ok != tc.lsmOK || ok == (why != "") {
+			t.Errorf("%v: LSM objects %q, %v, %q", tc.k, core, ok, why)
+		}
+	}
+}

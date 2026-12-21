@@ -1,11 +1,16 @@
 package tetragondiff
 
 import (
+	"path/filepath"
 	"slices"
 	"testing"
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/btf"
+	"github.com/tehmaze/bpf/ebpf/object"
+	"github.com/tehmaze/bpf/internal/harness/kernelbtf"
+	"github.com/tehmaze/bpf/internal/tetragonobj"
 )
 
 func TestLegacyHelpers(t *testing.T) {
@@ -47,5 +52,68 @@ func TestPoisonWeakKfunc(t *testing.T) {
 		if got := PoisonWeakKfunc(kv); got != want {
 			t.Errorf("kernel %v: %v, want %v", kv, got, want)
 		}
+	}
+}
+
+// TestLegacyRewriteObjects rewrites every program of the generic kprobe
+// objects for the kernels before 6.1 and checks that nothing is left that
+// those kernels lack: no probe_read_kernel before 5.5, and no call of a weak
+// kfunc that the kernel's BTF does not have.
+func TestLegacyRewriteObjects(t *testing.T) {
+	tetragonobj.Require(t)
+	dir := tetragonobj.Dir(t)
+	for _, tc := range []struct {
+		ver, object string
+		kv          bpf.KernelVersion
+	}{
+		{"5.4", "bpf_generic_kprobe_v53.o", bpf.KernelVersion{Major: 5, Minor: 4}},
+		{"5.10", "bpf_generic_kprobe_v53.o", bpf.KernelVersion{Major: 5, Minor: 10}},
+		{"5.15", "bpf_generic_kprobe_v511.o", bpf.KernelVersion{Major: 5, Minor: 15}},
+	} {
+		t.Run(tc.ver, func(t *testing.T) {
+			target := kernelbtf.Spec(t, tc.ver)
+			path := filepath.Join(dir, tc.object)
+			rw, err := LegacyRewrite(path, target, tc.kv)
+			if err != nil {
+				t.Fatal(err)
+			}
+			coll, err := object.LoadFile(path, object.WithTargetBTF(target), object.WithFuncs(stubs()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var helpers, poisoned int
+			for _, p := range coll.Programs {
+				out, err := rw(p.Name, p.Instructions)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(out) != len(p.Instructions) {
+					t.Fatalf("%s: %d instructions became %d", p.Name, len(p.Instructions), len(out))
+				}
+				for i, ins := range out {
+					switch {
+					case ins.Op != ebpf.OpCall:
+					case ins.Src == ebpf.CallHelper && ins.Imm == PoisonHelper:
+						poisoned++
+					case ins.Src == ebpf.CallHelper && tc.kv.Compare(bpf.KernelVersion{Major: 5, Minor: 5}) < 0 &&
+						(ins.Imm == ebpf.HelperProbeReadKernel || ins.Imm == ebpf.HelperProbeReadUser ||
+							ins.Imm == ebpf.HelperProbeReadKernelStr || ins.Imm == ebpf.HelperProbeReadUserStr):
+						t.Errorf("%s instruction %d still calls helper %d", p.Name, i, ins.Imm)
+					case ins.Src == ebpf.CallKfunc:
+						e := coll.Externs[ins.Imm]
+						if len(target.TypesByName(e.Name, btf.KindFunc)) == 0 {
+							t.Errorf("%s instruction %d still calls the kfunc %s, which the kernel lacks", p.Name, i, e.Name)
+						}
+					}
+					if p.Instructions[i].Op == ebpf.OpCall && p.Instructions[i].Imm == ebpf.HelperProbeReadKernel && p.Instructions[i].Src == ebpf.CallHelper {
+						helpers++
+					}
+				}
+			}
+			t.Logf("%s: %d probe_read_kernel calls, %d poisoned kfunc calls", tc.object, helpers, poisoned)
+			if poisoned == 0 {
+				t.Error("no weak kfunc call was poisoned")
+			}
+		})
 	}
 }

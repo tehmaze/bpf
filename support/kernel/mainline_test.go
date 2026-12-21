@@ -16,7 +16,9 @@ import (
 // from: 4.19, 4.20, 5.0 to 5.19, 6.0 to 6.19 and 7.0 to 7.3.
 func tagVersions() []bpf.KernelVersion {
 	vs := []bpf.KernelVersion{{Major: 4, Minor: 19}, {Major: 4, Minor: 20}}
-	for _, r := range []struct{ major, last uint16 }{{5, 19}, {6, 19}, {7, 3}} {
+	// 5.x and 6.x ended at .19; the newest major runs to the newest release
+	// of the tables, which every refresh moves on.
+	for _, r := range []struct{ major, last uint16 }{{5, 19}, {6, 19}, {since.Newest.Major, since.Newest.Minor}} {
 		for m := uint16(0); m <= r.last; m++ {
 			vs = append(vs, bpf.KernelVersion{Major: r.major, Minor: m})
 		}
@@ -33,10 +35,12 @@ func want(v, first bpf.KernelVersion) kernel.State {
 }
 
 func TestTagVersions(t *testing.T) {
-	if got := len(tagVersions()); got != 46 {
-		t.Fatalf("%d versions, want the 46 tags of the since tables", got)
+	// v4.19 to v7.3 are 46 tags, and every refresh adds the new releases.
+	vs := tagVersions()
+	if len(vs) < 46 {
+		t.Fatalf("%d versions, want at least the 46 tags of v4.19 to v7.3", len(vs))
 	}
-	if last := tagVersions()[45]; last != since.Newest {
+	if last := vs[len(vs)-1]; last != since.Newest {
 		t.Fatalf("last version %v, newest in the tables %v", last, since.Newest)
 	}
 }

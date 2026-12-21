@@ -215,11 +215,32 @@ func TestSourceManifest(t *testing.T) {
 			tags = append(tags, tag)
 		}
 	}
-	if len(tags) != 46 {
-		t.Errorf("sources of %d tags, want 46 (v4.19 to v7.3)", len(tags))
+	// v4.19 to v7.3 are 46 tags; every refresh adds the new releases, and
+	// the newest tag of the sources is the newest version of the tables.
+	if len(tags) < 46 {
+		t.Errorf("sources of %d tags, want at least 46 (v4.19 to v7.3)", len(tags))
 	}
-	if Newest != (bpf.KernelVersion{Major: 7, Minor: 3}) {
-		t.Errorf("Newest = %v, want 7.3", Newest)
+	var first, last bpf.KernelVersion
+	for i, tag := range tags {
+		major, minor, _ := strings.Cut(strings.TrimPrefix(tag, "v"), ".")
+		ma, err1 := strconv.Atoi(major)
+		mi, err2 := strconv.Atoi(minor)
+		if err1 != nil || err2 != nil {
+			t.Fatalf("tag %q is not vMAJOR.MINOR", tag)
+		}
+		v := bpf.KernelVersion{Major: uint16(ma), Minor: uint16(mi)}
+		if i == 0 || !v.AtLeast(first) {
+			first = v
+		}
+		if i == 0 || v.AtLeast(last) {
+			last = v
+		}
+	}
+	if first != (bpf.KernelVersion{Major: 4, Minor: 19}) {
+		t.Errorf("oldest tag %v, want 4.19", first)
+	}
+	if last != Newest {
+		t.Errorf("newest tag %v, newest version of the tables %v", last, Newest)
 	}
 }
 

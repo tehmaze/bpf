@@ -8,6 +8,7 @@ import (
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
+	"github.com/tehmaze/bpf/internal/since"
 	"github.com/tehmaze/bpf/support/kernel"
 )
 
@@ -337,11 +338,11 @@ func TestDiff(t *testing.T) {
 			t.Errorf("nil answers %v for %s", x.B, x.Key)
 		}
 	}
-	// 7.3 differs from the latest kernel in the calls that no release
-	// implements, and in nothing else.
-	for _, x := range kernel.Mainline(bpf.KernelVersion{Major: 7, Minor: 3}).Diff(nil) {
+	// The newest release of the tables differs from the latest kernel in
+	// the calls that no release implements, and in nothing else.
+	for _, x := range kernel.Mainline(since.Newest).Diff(nil) {
 		if !strings.HasPrefix(x.Key, "syscall:") || x.A != kernel.Absent {
-			t.Errorf("7.3 differs from the latest kernel: %+v", x)
+			t.Errorf("%v differs from the latest kernel: %+v", since.Newest, x)
 		}
 	}
 

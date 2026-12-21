@@ -90,6 +90,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   buffer length).
 - `ebpf`: `bpf_fib_lookup`, `bpf_redirect_neigh` and `bpf_redirect_peer`,
   over routes, neighbours and device settings in `ctx.Env`.
+- `ebpf`: `bpf_skb_adjust_room`, `bpf_skb_change_proto` and the tunnel option
+  helpers, with tunnel options on `ctx.TunnelKey`.
 - `ebpf`: iterator programs run on a `ctx.Iter` through `VM.RunIter`, with
   `bpf_seq_printf` and the `bpf_sock_destroy` kfunc.
 - `ebpf`: the `bpf_timer` helpers; map values can hold a `struct bpf_timer`,

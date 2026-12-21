@@ -163,9 +163,18 @@ func Message(r loadcheck.Record) string {
 	return r.Detail
 }
 
+// programSuites are the suites whose records are verdicts on programs that
+// the verifier judges. A sweep has others too, such as the helper probes,
+// which Build leaves out.
+var programSuites = map[string]bool{
+	loadcheck.SuiteSelftests: true,
+	"verifier-clang":         true,
+}
+
 // Build makes the tables from the records of every kernel, keyed by the
-// kernel series. The columns follow the order of kernels, the rows are sorted
-// by suite and feature. A case that appears twice for a kernel keeps its last
+// kernel series. It keeps the records of the program suites only. The
+// columns follow the order of kernels, the rows are sorted by suite and
+// feature. A case that appears twice for a kernel keeps its last
 // record. Records of a series that is not in kernels are an error. The
 // returned counts are per suite and per series.
 func Build(kernels []Kernel, records map[string][]loadcheck.Record) (Tables, map[string]map[string]*Counts, error) {
@@ -184,6 +193,9 @@ func Build(kernels []Kernel, records map[string][]loadcheck.Record) (Tables, map
 	rows := map[Case][]*entry{}
 	for series, recs := range records {
 		for _, r := range recs {
+			if !programSuites[r.Suite] {
+				continue
+			}
 			c := Case{r.Suite, r.Feature}
 			row := rows[c]
 			if row == nil {

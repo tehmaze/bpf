@@ -11,6 +11,7 @@ const sample4 = `{"suite":"selftests","feature":"a.bpf.o:ok","kernel":"4.19","lo
 {"suite":"selftests","feature":"a.bpf.o:bad","kernel":"4.19","errno":13,"verdict":"absent","detail":"insn 12: R3 invalid mem access 'scalar'"}
 {"suite":"selftests","feature":"a.bpf.o:map","kernel":"4.19","verdict":"inconclusive","reason":"map-create-failed","detail":"x"}
 {"suite":"verifier-clang","feature":"arith.bpfel.v1.socket","kernel":"4.19","loaded":true,"verdict":"present"}
+{"suite":"helper-target","feature":"helper:fentry:bind","kernel":"4.19","errno":22,"verdict":"absent","detail":"x"}
 `
 
 const sample6 = `{"suite":"selftests","feature":"a.bpf.o:ok","kernel":"6.1","loaded":true,"verdict":"present"}

@@ -589,19 +589,7 @@ func (l *linter) uprobe(h *tetragon.Hook, label string, override bool) {
 
 	l.need(label, l.feat.ProgramType(progs.TypeKprobe), "kernel has no kprobe programs, which uprobes load as")
 
-	if !override {
-		return
-	}
-
-	// Override on a uprobe writes the user registers, a capability of its own
-	// rather than bpf_override_return.
-	switch l.feat.Feature(kernel.FeatureUprobeRegsWrite) {
-	case kernel.Absent:
-		l.add(SeverityError, label, "Override on a uprobe needs the kernel's uprobe register-write support (Linux 6.18+), which this kernel lacks")
-	case kernel.Unknown:
-		l.cannotTell(label, "kernel's uprobe register-write support is unknown (distros may backport it); Override cannot be verified offline")
-	case kernel.Present:
-	}
+	l.uprobeRegs(h, label, override)
 }
 
 // lsmFuncPrefix starts the kernel function behind each BPF LSM hook: Tetragon

@@ -11,7 +11,9 @@
 // fmod_ret program and neither of those, and Tetragon has to attach the kprobes
 // one by one: with --disable-kprobe-multi, the policy option of that name, or on
 // arm64 or a kernel without kprobe-multi. An LSM hook returns the error itself,
-// and a uprobe writes the registers of the process.
+// and a uprobe writes the registers of the process. Their names, and the number
+// of arguments that a Set on a uprobe can write, depend on the architecture of the
+// profile.
 //
 // An LSM hook needs a kernel with BPF LSM programs, the bpf_lsm_ function of its
 // name in the profile, and an active BPF LSM: "bpf" in the kernel's list of

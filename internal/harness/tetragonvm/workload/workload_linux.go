@@ -653,19 +653,18 @@ func doUprobe(r *recorder, a []string) error {
 		hold = d
 	}
 
-	// The sum keeps the calls live, so the compiler cannot elide them.
+	// The note has the sum, which shows whether a probe changed an argument or
+	// the result of a call. Unchanged, one call gives 1.
 	var sum uint64
 	for i := uint64(0); i < count; i++ {
 		sum += uprobeTarget(i)
 	}
 
-	runtime.KeepAlive(sum)
-
 	if hold > 0 {
 		time.Sleep(hold)
 	}
 
-	r.note = fmt.Sprintf("uprobeTarget called %d time(s)", count)
+	r.note = fmt.Sprintf("uprobeTarget called %d time(s), sum %d", count, sum)
 	r.record("uprobe", 0, 0)
 
 	return nil

@@ -416,7 +416,8 @@ type Verdict struct {
 	Signal uint32
 
 	// Override reports that an action skips the function and makes it
-	// return Errno.
+	// return Errno. On a uprobe whose Override sets registers or a new target,
+	// Errno is not the result, and Notes says so.
 	Override bool
 
 	// Errno is the error returned under Override.

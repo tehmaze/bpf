@@ -2,6 +2,7 @@ package tetragon
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -79,6 +80,10 @@ func TestParseUprobeFields(t *testing.T) {
 	if len(acts) != 2 || acts[0].Name != ActionSet || acts[0].ArgIndex != 0 || acts[0].ArgValue != 1 ||
 		len(acts[1].ArgRegs) != 1 || acts[1].ArgRegs[0] != "rax=1" {
 		t.Errorf("actions = %+v", acts)
+	}
+
+	if !slices.ContainsFunc(p.Diagnostics, func(d Diagnostic) bool { return strings.Contains(d.Message, "it is ignored on Set") }) {
+		t.Errorf("no warning about argRegs on a Set: %v", p.Diagnostics)
 	}
 }
 

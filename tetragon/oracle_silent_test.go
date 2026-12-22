@@ -458,7 +458,9 @@ func silentStep(ev *Evaluator, hooks []*Hook, set *EventSet, policy string, st *
 	}
 
 	for _, o := range overrides {
-		if !o.call.known {
+		// A uprobe changes registers, not the errno of a system call:
+		// TestOracleUprobeRegisters checks those.
+		if !o.call.known || o.v.Hook.Kind == HookUprobe {
 			continue
 		}
 

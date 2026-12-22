@@ -318,7 +318,13 @@ func (p *parser) checkAction(a *Action, o *object, path string, h *hookCtx, ret 
 	case ActionSet:
 		if h.hook.Kind != HookUprobe {
 			p.warnf(CodeActionArgs, n, path, "the Set action writes registers of uprobes and USDT probes; it does nothing on a %s", h.hook.Kind)
+		} else if p.rel&relV17X != 0 {
+			p.warnf(CodeRelease, n, path, "Tetragon %s reports the Set action on a uprobe and does not change the argument; v1.8.0 does", p.release)
 		}
+	}
+
+	if h.hook.Kind == HookUprobe && a.Name != ActionOverride && set["argRegs"] {
+		p.warnf(CodeActionArgs, o.byName["argRegs"].val, join(path, "argRegs"), "argRegs is only used by the Override action; it is ignored on %s", def.crdName())
 	}
 
 	if h.hook.Kind != HookUprobe {

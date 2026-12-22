@@ -20,7 +20,13 @@ const (
 func parse(t *testing.T, spec string) []*tetragon.Policy {
 	t.Helper()
 
-	ps, err := tetragon.Parse([]byte("apiVersion: cilium.io/v1alpha1\nkind: TracingPolicy\nmetadata:\n  name: p\nspec:\n"+spec), tetragon.ParseOptions{File: "p", AllowUnsupported: true})
+	return parseRelease(t, spec, "")
+}
+
+func parseRelease(t *testing.T, spec string, rel tetragon.Release) []*tetragon.Policy {
+	t.Helper()
+
+	ps, err := tetragon.Parse([]byte("apiVersion: cilium.io/v1alpha1\nkind: TracingPolicy\nmetadata:\n  name: p\nspec:\n"+spec), tetragon.ParseOptions{File: "p", Release: rel, AllowUnsupported: true})
 	if err != nil {
 		t.Fatal(err)
 	}

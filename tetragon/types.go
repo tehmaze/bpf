@@ -458,12 +458,12 @@ type Action struct {
 	// ArgValue is the value Set writes.
 	ArgValue uint64
 
-	// ArgRegs are the register assignments of a Set action on a uprobe
-	// (Tetragon v1.8.0), as written.
+	// ArgRegs are the register assignments of an Override on a uprobe, such as
+	// "rax=11" or "pc=%x30", as written. The names depend on the architecture.
 	ArgRegs []string
 
-	// ArgNewSymbol, ArgNewAddr, ArgNewOffset and Sopath are the target of a
-	// Set action that redirects a uprobe to another function (Tetragon
+	// ArgNewSymbol, ArgNewAddr, ArgNewOffset and Sopath are the target of an
+	// Override that redirects a uprobe to another function (Tetragon
 	// v1.8.0). Sopath is the shared library of ArgNewSymbol.
 	ArgNewSymbol, Sopath string
 	ArgNewAddr           uint64

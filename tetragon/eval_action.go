@@ -46,6 +46,10 @@ func (e *Evaluator) run(v *Verdict, actions []Action, ret bool) (post bool, last
 				v.Override = true
 				v.Errno = a.ArgError
 			})
+
+			if v.Hook != nil && v.Hook.Kind == HookUprobe && (len(a.ArgRegs) > 0 || a.ArgNewSymbol != "" || a.ArgNewAddr != 0 || a.ArgNewOffset != 0) {
+				v.Notes = append(v.Notes, "Override writes the registers the policy gives, so what the function returns is not argError and is not known here")
+			}
 		case ActionGetURL, ActionDNSLookup:
 			v.Notes = append(v.Notes, fmt.Sprintf("%s is done by the Tetragon agent after the event; it is not performed offline", a.Name))
 		case ActionNotifyEnforcer, ActionCleanupEnforcerNotification:

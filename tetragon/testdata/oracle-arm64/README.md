@@ -14,8 +14,10 @@ with both sets.
   `internal/harness/tetragonvm/releases.txt`.
 - Guest kernel 6.12.121 (ci-kernels `linux/arm64` image), qemu `virt` machine
   under HVF on an arm64 Mac, loopback only, helper steps run as root unless a
-  step has a `uid`. The helper runs `openat`, `unlinkat` and `dup3` where the
-  amd64 helper runs `open`, `unlink` and `dup2`.
+  step has a `uid`. The uprobe cases that write registers use 6.18.67
+  (`-kernel 6.18`), because 6.12 has no support for it. The helper
+  runs `openat`, `unlinkat` and `dup3` where the amd64 helper runs `open`,
+  `unlink` and `dup2`.
 - Command, one case at a time:
 
       go run ./internal/harness/tetragonvm/cmd/tetragonvm-record -arch arm64 -release v1.8.0 \
@@ -23,7 +25,7 @@ with both sets.
 
 - `function_name` of a syscall hook is `__arm64_sys_<name>`. A syscall list
   gets arm64 numbers, and `syscall_id` carries `"abi":"arm64"`.
-- The arm64 guest kernel has no kprobe multi (the agent reports
+- The arm64 6.12 kernel has no kprobe multi (the agent reports
   `kprobe_multi: false`), so cases that depend on it, such as
   `sock-multi-shared-maps`, are recorded in the amd64 corpus only. In
   `matchbinaries-in-notin-mixed-adapted` each hook keeps its own filter, where
@@ -88,3 +90,6 @@ same name unchanged. Release v1.7.1 has the cases marked below.
 | `lsm-override` | also v1.7.1 |
 | `uprobe-observe` | also v1.7.1 |
 | `uprobe-sigkill` | also v1.7.1 |
+| `uprobe-override-default` | own; Linux 6.18; a uprobe Override with `argError` 7; `uprobeTarget` returns 7 |
+| `uprobe-override-regs` | own; Linux 6.18; an Override with `argRegs` `x0=11`, `pc=%x30`; it returns 11 |
+| `uprobe-set` | own; Linux 6.18; Set of argument 0 to 20; it returns 41. Also v1.7.1, where the agent reports SET and the function still returns 1 |

@@ -72,7 +72,7 @@ asks the queries of this table.
 |---|---|---|
 | `Override` on a system call | the helper `bpf_override_return`, in a kernel built with `CONFIG_BPF_KPROBE_OVERRIDE`, and the function on the kernel's error-injection list | `Helper(ebpf.HelperOverrideReturn)`, `Config("BPF_KPROBE_OVERRIDE")` |
 | `Override` on a `security_` function | `fmod_ret` programs (Linux 5.7 on x86_64, later on arm64), and kprobes attached one by one | `AttachType(progs.TypeTracing, progs.AttachModifyReturn)` |
-| `Override` on a uprobe | a kernel that lets a uprobe program write registers (Linux 6.18) | `Feature(kernel.FeatureUprobeRegsWrite)` |
+| `Override` on a uprobe, and in v1.8.0 also `Set` | a kernel that lets a uprobe program write registers (Linux 6.18), and register names of its architecture | `Feature(kernel.FeatureUprobeRegsWrite)` |
 | `lsmhooks` | an active BPF LSM: `bpf` in the kernel's list of security modules, which the `lsm=` boot parameter can change | `ProgramType(progs.TypeLSM)`, `Feature(kernel.FeatureBPFLSM)` |
 | `Sigkill` on a kprobe | the helper `bpf_send_signal` (Linux 5.3) | `Helper(ebpf.HelperSendSignal)` |
 | two kprobes on one function | kprobes attached one by one | `AttachType(progs.TypeKprobe, progs.AttachTraceKprobeMulti)` |
@@ -80,6 +80,25 @@ asks the queries of this table.
 
 An `Override` on an LSM hook has no needs of its own: the hook returns the
 error itself.
+
+### Registers of a uprobe
+
+`argRegs` of an `Override` names registers, so such a policy works on one
+architecture. `lint` reports a name that Tetragon does not know there.
+
+| Architecture | Names | Arguments that `Set` can write |
+|---|---|---|
+| x86_64 | `rax` to `r15` and `rip`, and their 32, 16 and 8-bit names, such as `eax`, `ax` and `al`; of `rip` only `eip` | 0 to 5 |
+| arm64 | `x0` to `x31`, `w0` to `w30`, `sp` and `pc`; `x31` is `sp`, and the link register is `x30`, not `lr` | 0 to 7 |
+
+An `Override` without `argRegs` works on both: the function returns `argError`
+at once, if the uprobe is at its start. With `argRegs` the evaluator does not
+know what the function returns, and says so in a note.
+
+Tetragon v1.7 accepts a `Set` on a uprobe, reports it in the event, and does not
+change the argument. The parser warns about it. `resolve` with the source
+`pt_regs` names registers too, in a `data` entry, which the parser does not
+support yet.
 
 ### Large programs
 

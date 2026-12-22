@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -50,8 +51,8 @@ func agentArg(t *testing.T, dir, flag string) bool {
 }
 
 // noKprobeMulti reports whether the agent of the case attached the kprobes one
-// by one: it was told to, or the guest is the arm64 one, whose kernel has no
-// kprobe-multi.
+// by one: it was told to, or the guest is the arm64 one, whose 6.12 kernel has no
+// kprobe-multi. The arm64 cases on 6.18 have no kprobes.
 func noKprobeMulti(t *testing.T, dir string) bool {
 	t.Helper()
 
@@ -258,6 +259,40 @@ func TestOracleExportsAreUnannotated(t *testing.T) {
 
 		if bytes.Contains(b, []byte("tvm_current")) {
 			t.Errorf("%s has the retired tvm_current annotation; it belongs in current.jsonl", f)
+		}
+	}
+}
+
+// TestOracleUprobeRegisters checks what the actions that write registers did to
+// uprobeTarget(0), which returns 1 when nothing interferes.
+func TestOracleUprobeRegisters(t *testing.T) {
+	for dir, want := range map[string]string{
+		"v1.8.0/uprobe-override-default": "sum 7",  // argError
+		"v1.8.0/uprobe-override-regs":    "sum 11", // x0=11
+		"v1.8.0/uprobe-set":              "sum 41", // the argument is 20
+		"v1.7.1/uprobe-set":              "sum 1",  // nothing changed
+	} {
+		dir = filepath.Join("testdata/oracle-arm64", dir)
+
+		b, err := os.ReadFile(filepath.Join(dir, "outcomes.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if !strings.Contains(string(b), want+`"`) {
+			t.Errorf("%s: the outcome has no %q", dir, want)
+		}
+
+		ps, err := ParseFile(filepath.Join(dir, "policy.yaml"), ParseOptions{Release: Release(filepath.Base(filepath.Dir(dir)))})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		warned := slices.ContainsFunc(ps[0].Diagnostics, func(d Diagnostic) bool {
+			return strings.Contains(d.Message, "does not change the argument")
+		})
+		if warned != (want == "sum 1") {
+			t.Errorf("%s: warned about a Set that does nothing: %v", dir, warned)
 		}
 	}
 }

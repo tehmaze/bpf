@@ -32,12 +32,21 @@ const (
 	// it.
 	maxVarSize = 1 << 29
 
-	// maxStoredStates caps the states stored for pruning, to bound memory.
-	maxStoredStates = 100_000
+	// maxStoredFrames caps the call frames in the states stored for pruning,
+	// to bound memory: a frame takes about 5 KB.
+	maxStoredFrames = 50_000
 
-	// maxStatesPerInsn caps the states stored at one instruction, to bound
-	// the time a pruning check takes.
-	maxStatesPerInsn = 64
+	// sweepInterval is the least number of instructions processed between
+	// two sweeps for room among the stored states.
+	sweepInterval = 10_000
+
+	// maxEndedPerInsn caps the states stored at one instruction whose paths
+	// have all ended, to bound the time a pruning check takes.
+	maxEndedPerInsn = 64
+
+	// maxStatesPerInsn caps all states stored at one instruction. A loop
+	// stores one that is still being explored for each iteration.
+	maxStatesPerInsn = 2048
 )
 
 // limits are the numbers a walk is held to.

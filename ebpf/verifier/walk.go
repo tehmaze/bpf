@@ -53,6 +53,9 @@ type stored struct {
 	// paths from that one have ended, and those from its own open state.
 	open *stored
 
+	// hits counts the paths that ended because this state covers them.
+	hits int
+
 	// fp is the fingerprint of st: identical states have equal ones.
 	fp uint64
 
@@ -123,9 +126,20 @@ type walker struct {
 	// context on any path, Result.CtxSize.
 	ctxEnd int
 
-	// states are the stored states by instruction.
+	// states are the stored states by instruction, nstates and nframes the
+	// numbers of states and of call frames in them.
 	states  [][]*stored
 	nstates int
+	nframes int
+
+	// nextSweep is the number of processed instructions before which the
+	// stored states are not swept again.
+	nextSweep int
+
+	// allStates counts every state stored so far, peakStates the most that
+	// were stored at once.
+	allStates  int
+	peakStates int
 
 	// compares counts the full comparisons of two states, the work that
 	// grows with the number of stored states.
@@ -262,8 +276,8 @@ func verify(p *Program, c *config) (*Result, error) {
 	}
 	return &Result{
 		Processed:  w.processed,
-		States:     w.nstates,
-		PeakStates: w.nstates,
+		States:     w.allStates,
+		PeakStates: w.peakStates,
 		StackDepth: slices.Clone(w.depth),
 		CtxSize:    w.ctxEnd,
 	}, nil
@@ -429,6 +443,7 @@ func (w *walker) prune(cur *branch, pc int) (bool, error) {
 		if open != nil {
 			cur.anc.waitFor(open)
 		}
+		s.hits++
 		return true, nil
 	}
 	snap := w.snapshot(st, pc)
@@ -446,14 +461,61 @@ func (w *walker) prune(cur *branch, pc int) (bool, error) {
 			return false, &Error{Insn: pc, Msg: fmt.Sprintf("infinite loop detected at insn %d", pc), Kind: KindLoop}
 		}
 	}
-	if w.nstates < maxStoredStates && len(list) < maxStatesPerInsn {
+	list = w.evict(list)
+	w.states[pc] = list
+	if w.nframes >= maxStoredFrames && w.processed >= w.nextSweep {
+		w.sweep()
+		w.nextSweep = w.processed + sweepInterval
+		list = w.states[pc]
+	}
+	if w.nframes < maxStoredFrames && len(list) < maxStatesPerInsn {
 		trackOrigins(st, snap, w.c.rel.neededOnly)
 		s := &stored{st: snap, parent: cur.anc, pc: pc, live: 1, fp: fp, regFP: regFP}
 		w.states[pc] = append(list, s)
+		w.nframes += len(snap.Frames)
 		w.nstates++
+		w.allStates++
+		w.peakStates = max(w.peakStates, w.nstates)
 		cur.anc = s
 	}
 	return false, nil
+}
+
+// evict makes room in list, the states stored at one instruction. When it holds
+// too many whose paths have all ended, the one that pruned the fewest paths
+// goes, the oldest of those.
+func (w *walker) evict(list []*stored) []*stored {
+	drop, ended := -1, 0
+	for i, s := range list {
+		if s.live != 0 {
+			continue
+		}
+		ended++
+		if drop < 0 || s.hits < list[drop].hits {
+			drop = i
+		}
+	}
+	if ended < maxEndedPerInsn {
+		return list
+	}
+	w.nstates--
+	w.nframes -= len(list[drop].st.Frames)
+	return slices.Delete(list, drop, drop+1)
+}
+
+// sweep makes room for more states by dropping all whose paths have ended and
+// that never pruned a path.
+func (w *walker) sweep() {
+	for pc, list := range w.states {
+		w.states[pc] = slices.DeleteFunc(list, func(s *stored) bool {
+			if s.live != 0 || s.hits != 0 {
+				return false
+			}
+			w.nstates--
+			w.nframes -= len(s.st.Frames)
+			return true
+		})
+	}
 }
 
 // sameLoopState reports whether the state s that is still being explored at

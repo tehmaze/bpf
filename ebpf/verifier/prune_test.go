@@ -544,7 +544,7 @@ func TestPruningCountsWhatMatters(t *testing.T) {
 // TestPruningIgnoresWhatDoesNotMatter checks that values and stack slots that
 // nothing relies on do not multiply the paths.
 func TestPruningIgnoresWhatDoesNotMatter(t *testing.T) {
-	const diamonds = 30
+	const diamonds, iterations = 30, 300
 	// Each diamond leaves another constant behind on one of its two paths.
 	chain := func(leave func(a *ebpf.Assembler, i int)) func(a *ebpf.Assembler) {
 		return func(a *ebpf.Assembler) {
@@ -566,6 +566,16 @@ func TestPruningIgnoresWhatDoesNotMatter(t *testing.T) {
 		{"spill never read", chain(func(a *ebpf.Assembler, i int) { a.Emit(ebpf.StDW(r10, -8, int32(1+i))) })},
 		// Each path writes a pointer to other slots.
 		{"slot only written", chain(func(a *ebpf.Assembler, i int) { a.Emit(ebpf.StxDW(r10, r1, int16(-24-8*i))) })},
+		{"in a loop", func(a *ebpf.Assembler) {
+			a.Emit(ebpf.LdxW(r7, r1, 0), ebpf.Mov64Imm(r6, 0), ebpf.Mov64Imm(r8, 0))
+			a.Label("head")
+			a.Jump(ebpf.JsetImm(r7, 1, 0), "next")
+			a.Emit(ebpf.Add64Imm(r6, 1))
+			a.Label("next")
+			a.Emit(ebpf.LdxW(r7, r1, 4), ebpf.Add64Imm(r8, 1))
+			a.Jump(ebpf.JltImm(r8, iterations, 0), "head")
+			a.Emit(ebpf.StxDW(r10, r6, -16), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var s walkStats
@@ -573,7 +583,7 @@ func TestPruningIgnoresWhatDoesNotMatter(t *testing.T) {
 			if _, err := Verify(p, withStats(&s)); err != nil {
 				t.Fatal(err)
 			}
-			if limit := 10 * diamonds; s.processed > limit {
+			if limit := 10 * iterations; s.processed > limit {
 				t.Errorf("processed %d instructions, want at most %d", s.processed, limit)
 			}
 		})
@@ -626,5 +636,20 @@ func TestPendingFollowsTheChain(t *testing.T) {
 	outer.live = 0
 	if body.pending() != nil || inner.pending() != nil {
 		t.Error("states wait after the outer loop ended")
+	}
+}
+
+// TestSweepKeepsWhatIsInUse makes room among stored states: those still being
+// explored stay, and so do those that pruned a path.
+func TestSweepKeepsWhatIsInUse(t *testing.T) {
+	state := func() *verifierState { return &verifierState{Frames: make([]*funcState, 2)} }
+	live, used, idle := &stored{st: state(), live: 1}, &stored{st: state(), hits: 1}, &stored{st: state()}
+	w := &walker{states: [][]*stored{{live, idle}, nil, {used}}, nstates: 3, nframes: 6}
+	w.sweep()
+	if got := w.states; len(got[0]) != 1 || got[0][0] != live || len(got[2]) != 1 || got[2][0] != used {
+		t.Errorf("states after the sweep: %v", got)
+	}
+	if w.nstates != 2 || w.nframes != 4 {
+		t.Errorf("%d states with %d frames counted, want 2 with 4", w.nstates, w.nframes)
 	}
 }

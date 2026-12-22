@@ -66,12 +66,10 @@ type stackState struct {
 
 // stackOpts are the behaviours that depend on the target kernel.
 type stackOpts struct {
-	// boundSlots keeps the bounds of a scalar written by an 8 byte store.
-	// Before Linux 5.10 only a constant stays known.
-	boundSlots bool
-
-	// constSpill keeps a constant written by a 1, 2 or 4 byte store.
-	constSpill bool
+	// boundSpill keeps a scalar written at the start of a slot when something
+	// is known about its value. Before Linux 5.10 only a constant that fills
+	// the slot stays known.
+	boundSpill bool
 
 	// forgetZeros makes the zeros of a slot unknown when a scalar is stored in
 	// 1, 2 or 4 bytes at its start. Linux 5.10 to 6.1 keep them next to a
@@ -281,8 +279,9 @@ func (s *stackState) write(reg, off, size int, val regState, zero bool) error {
 	if narrow {
 		slot := s.slotOf(off)
 		if !s.opts.narrowSpill {
-			// Linux 5.10 to 6.1 forget the zeros next to the constant.
+			// Linux 5.10 to 6.1 forget the zeros next to the spill.
 			s.forget(slot)
+			val.ID = 0
 		}
 		r := narrowSpilled(val, size)
 		s.spills[slot] = &r
@@ -327,7 +326,7 @@ func (s *stackState) zeroWord(off int) bool {
 // spill.
 func (s *stackState) slotAllowed(v *regState) bool {
 	_, ok := v.Var.IsConst()
-	return s.opts.boundSlots || ok
+	return s.opts.boundSpill || ok
 }
 
 // use records that the program relies on the contents of the size bytes at
@@ -396,8 +395,7 @@ func (s *stackState) narrowAllowed(v *regState) bool {
 	if s.opts.narrowSpill {
 		return true
 	}
-	_, ok := v.Var.IsConst()
-	return s.opts.constSpill && ok
+	return s.opts.boundSpill && v.Var != unknownScalar().Var
 }
 
 // narrowSpilled is the register that a write of its low size bytes leaves in

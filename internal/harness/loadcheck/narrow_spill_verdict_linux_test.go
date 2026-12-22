@@ -11,6 +11,86 @@ import (
 	"github.com/tehmaze/bpf/ebpf/maps"
 )
 
+// TestOracleNarrowSpill stores a scalar with known bounds in 1, 2 or 4 bytes
+// of the stack, reads it back, and uses it as an offset into a map value that
+// is just large enough for the bounds.
+func TestOracleNarrowSpill(t *testing.T) {
+	needDisposableMaps(t)
+	k, rel := RunningKernel()
+	random := []ebpf.Instruction{ebpf.CallImm(ebpf.HelperGetPrandomU32), ebpf.Mov64Reg(cR8, cR0)}
+	// atMost ends the program unless R8 is at most n.
+	atMost := func(n int32) []ebpf.Instruction {
+		return []ebpf.Instruction{ebpf.JleImm(cR8, n, 2), ebpf.Mov64Imm(cR0, 0), ebpf.Exit()}
+	}
+	join := func(parts ...[]ebpf.Instruction) (all []ebpf.Instruction) {
+		for _, p := range parts {
+			all = append(all, p...)
+		}
+		return all
+	}
+	sizes := []struct {
+		name  string
+		max   int32
+		store func(dst, src ebpf.Register, off int16) ebpf.Instruction
+		load  func(dst, src ebpf.Register, off int16) ebpf.Instruction
+	}{
+		{"word", 0xfff, ebpf.StxW, ebpf.LdxW},
+		{"half word", 0xfff, ebpf.StxH, ebpf.LdxH},
+		{"byte", 0x7f, ebpf.StxB, ebpf.LdxB},
+	}
+	for _, s := range sizes {
+		val := MapSpec{Name: "val", Type: maps.TypeArray, KeySize: 4, ValueSize: uint32(s.max) + 1, MaxEntries: 1}
+		values := []struct {
+			name string
+			in   []ebpf.Instruction
+		}{
+			{"constant", []ebpf.Instruction{ebpf.Mov64Imm(cR8, s.max)}},
+			{"masked", append(join(random), ebpf.And64Imm(cR8, s.max))},
+			{"compared", join(random, atMost(s.max))},
+			{"unknown", random},
+			{"masked, plus 1 << 32", append(join(random), ebpf.And64Imm(cR8, s.max), ebpf.LdImm64(cR7, 1<<32), ebpf.Add64Reg(cR8, cR7))},
+			{"compared after the store", nil},
+			{"at most 1 << 40", append(join(random), ebpf.LdImm64(cR7, 1<<40), ebpf.JleReg(cR8, cR7, 2), ebpf.Mov64Imm(cR0, 0), ebpf.Exit())},
+		}
+		for _, v := range values {
+			for _, at := range []struct {
+				name string
+				off  int16
+			}{{"fp-8", -8}, {"fp-4", -4}} {
+				for _, over := range []string{"", ", over a double word", ", then the next word"} {
+					for _, l := range sizes {
+						if l.max > s.max || l.name == "half word" && s.name == "word" && at.off != -8 {
+							continue
+						}
+						in := v.in
+						if in == nil {
+							in = random
+						}
+						insns := join(in)
+						if over == ", over a double word" {
+							insns = append(insns, ebpf.StDW(cR10, -8, 0))
+						}
+						insns = append(insns, s.store(cR10, cR8, at.off))
+						if over == ", then the next word" {
+							insns = append(insns, ebpf.StW(cR10, -12-at.off, 1))
+						}
+						if v.in == nil {
+							insns = append(insns, atMost(s.max)...)
+						}
+						insns = append(insns, l.load(cR9, cR10, at.off), ebpf.LdMapValue(cR1, 0, 0),
+							ebpf.Add64Reg(cR1, cR9), ebpf.LdxB(cR0, cR1, 0), ebpf.Mov64Imm(cR0, 0), ebpf.Exit())
+						name := s.name + " at " + at.name + ", " + v.name + over + ", load " + l.name
+						t.Run(name, func(t *testing.T) {
+							cilCheck(t, k, rel, cilCase{helper: "narrow", name: name, env: cilEnvNamed("sched_cls"), license: "GPL",
+								maps: []MapSpec{val}, insns: insns})
+						})
+					}
+				}
+			}
+		}
+	}
+}
+
 // TestOracleNarrowSpillNeighbors looks at what a narrow spill over a double
 // word of zeros leaves of the zeros next to it, and whether a comparison of a
 // copy narrows the spilled value.

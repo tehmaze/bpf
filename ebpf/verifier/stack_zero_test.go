@@ -110,3 +110,32 @@ func TestDoubleWordSpillBounds(t *testing.T) {
 		}
 	}
 }
+
+// TestNarrowSpillKeepsBounds stores a value below 8 in a part of a stack slot
+// and uses what it reads back as an offset into a map value of 8 bytes.
+func TestNarrowSpillKeepsBounds(t *testing.T) {
+	eight := []MapSpec{{Name: "eight", Type: maps.TypeArray, KeySize: 4, ValueSize: 8, MaxEntries: 1}}
+	type access func(dst, src ebpf.Register, off int16) ebpf.Instruction
+	for _, c := range []struct {
+		name        string
+		store, load access
+		off         int16
+		accept      map[string]bool // by kernel
+	}{
+		{"word", ebpf.StxW, ebpf.LdxW, -8, map[string]bool{"4.19": false, "5.4": false, "5.10": true, "6.1": true, "7.3": true}},
+		{"half word", ebpf.StxH, ebpf.LdxH, -8, map[string]bool{"5.4": false, "5.10": true, "6.1": true, "7.3": true}},
+		{"byte", ebpf.StxB, ebpf.LdxB, -8, map[string]bool{"5.4": false, "5.10": true, "6.1": true, "7.3": true}},
+		{"upper word", ebpf.StxW, ebpf.LdxW, -4, map[string]bool{"5.10": false, "6.1": false, "7.3": false}},
+	} {
+		for k, accept := range c.accept {
+			t.Run(c.name+" on "+k, func(t *testing.T) {
+				insns := ins(ebpf.LdxW(r7, r1, 0), ebpf.And64Imm(r7, 7), c.store(r10, r7, c.off), c.load(r8, r10, c.off),
+					ebpf.LdMapValue(r1, 0, 0), ebpf.Add64Reg(r1, r8), ebpf.LdxB(r0, r1, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+				_, err := Verify(&Program{Instructions: insns, Type: progs.TypeSchedCLS, GPL: true, Maps: eight}, WithKernel(kernelOf(t, k)))
+				if (err == nil) != accept {
+					t.Errorf("accepted %v, want %v (%v)", err == nil, accept, err)
+				}
+			})
+		}
+	}
+}

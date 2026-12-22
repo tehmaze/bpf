@@ -351,7 +351,7 @@ func TestStackNarrowSpill(t *testing.T) {
 	}
 	// Old kernels keep only constants.
 	old := newStack(64, false)
-	old.opts = stackOpts{constSpill: true}
+	old.opts = stackOpts{boundSpill: true}
 	if err := old.write(10, -8, 4, v, false); err != nil {
 		t.Fatal(err)
 	}

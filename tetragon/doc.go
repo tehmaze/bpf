@@ -23,6 +23,12 @@
 // verdicts over an event set and lists the selectors, values, binaries, process
 // filter values and actions that never fired.
 //
+// The kernel and the flags of the agent can change a verdict, or make Tetragon
+// refuse the policy. An evaluator assumes a recent x86_64 kernel and an agent
+// with its default flags, see [EvalOptions]. The page docs/tetragon.md of the
+// repository lists what differs on other setups, and package lint checks a
+// policy against a recorded kernel.
+//
 // [Diff] compares two policies. It is a bounded counterexample search, not an
 // equivalence proof: it generates events from the values the filters of both
 // policies name and the values beside them, varies one dimension at a time,

@@ -25,9 +25,11 @@ type Evaluator struct {
 type EvalOptions struct {
 	// NoKprobeMulti says that kprobes are attached one by one, as with the
 	// agent flag --disable-kprobe-multi, the policy option
-	// disable-kprobe-multi, or a kernel older than 5.18. The default is
-	// Tetragon's default: one kprobe-multi program for all kprobes of a
-	// policy.
+	// disable-kprobe-multi, or a kernel without kprobe-multi: one older than
+	// 5.18, or an arm64 kernel such as 6.12. On arm64 Tetragon also does so
+	// for a policy with enforcers or with an Override on a kprobe. The
+	// default is Tetragon's default: one kprobe-multi program
+	// for all kprobes of a policy.
 	NoKprobeMulti bool
 }
 

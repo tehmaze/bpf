@@ -447,9 +447,7 @@ func (w *walker) prune(cur *branch, pc int) (bool, error) {
 		}
 	}
 	if w.nstates < maxStoredStates && len(list) < maxStatesPerInsn {
-		if w.c.rel.neededOnly {
-			trackOrigins(st, snap)
-		}
+		trackOrigins(st, snap, w.c.rel.neededOnly)
 		s := &stored{st: snap, parent: cur.anc, pc: pc, live: 1, fp: fp, regFP: regFP}
 		w.states[pc] = append(list, s)
 		w.nstates++

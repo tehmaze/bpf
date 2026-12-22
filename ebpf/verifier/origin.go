@@ -7,6 +7,9 @@ package verifier
 // unmarked once all paths from their state have ended had no influence, so a
 // later state may hold any scalar in their place and still be pruned.
 //
+// A stack slot has an origin of its own, which is needed once the program reads
+// the slot. Overwriting the whole slot ends it.
+//
 // The origins form a graph that points back in time: a copy keeps the origin
 // of its source, an operation on two scalars joins theirs, and a stored state
 // puts a new origin between the value before and after it.
@@ -15,7 +18,8 @@ type origin struct {
 	// may be nil.
 	from [2]*origin
 
-	// needed says that a safety check relied on the value.
+	// needed says that a safety check relied on the value, or for a stack
+	// slot that the program read it.
 	needed bool
 }
 
@@ -99,29 +103,44 @@ func (s *verifierState) endAt(old *verifierState, final bool) {
 			}
 		}
 		for slot, r := range f.Stack.spills {
+			if !of.Stack.written(slot) {
+				continue
+			}
+			use := of.Stack.slots[slot]
+			use.passTo(f.Stack.slots[slot], final)
 			if r == nil || r.Type != Scalar {
 				continue
 			}
 			if of.Stack.hasZero(slot) {
-				r.need()
+				use.passTo(r.Origin, final)
 			}
-			if o := of.Stack.spills[slot]; o != nil && o.Type == Scalar {
+			if o := of.Stack.spills[slot]; o != nil && o.Type == Scalar && (!final || !of.Stack.unused(slot)) {
 				o.Origin.passTo(r.Origin, final)
 			}
 		}
 	}
 }
 
-// trackOrigins gives the scalars of snap, the copy of st that is about to be
-// stored, origins of their own, and makes st continue from them.
-func trackOrigins(st, snap *verifierState) {
+// trackOrigins gives the stack slots of snap, the copy of st that is about to
+// be stored, origins of their own, and makes st continue from them. With
+// scalars set it does so for the scalars too.
+func trackOrigins(st, snap *verifierState, scalars bool) {
 	n := 0
-	snap.eachReg(func(r *regState) bool {
-		if r.Type == Scalar {
-			n++
+	if scalars {
+		snap.eachReg(func(r *regState) bool {
+			if r.Type == Scalar {
+				n++
+			}
+			return false
+		})
+	}
+	for _, f := range snap.Frames {
+		for slot := range f.Stack.slots {
+			if f.Stack.written(slot) {
+				n++
+			}
 		}
-		return false
-	})
+	}
 	origins := make([]origin, n)
 	next := func(from *origin) *origin {
 		o := &origins[0]
@@ -131,6 +150,15 @@ func trackOrigins(st, snap *verifierState) {
 	}
 	for i, f := range snap.Frames {
 		sf := st.Frames[i]
+		for slot := range f.Stack.slots {
+			if f.Stack.written(slot) {
+				o := next(sf.Stack.slots[slot])
+				f.Stack.slots[slot], sf.Stack.slots[slot] = o, o
+			}
+		}
+		if !scalars {
+			continue
+		}
 		for r := range f.Regs {
 			if f.Regs[r].Type == Scalar {
 				o := next(sf.Regs[r].Origin)

@@ -468,6 +468,22 @@ func TestPruningCountsWhatMatters(t *testing.T) {
 			a.Label("small")
 			use(a, r6)
 		}},
+		{name: "slot read at a variable offset", want: "invalid size of register fill", prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.LdxW(r7, r1, 0), ebpf.LdxW(r8, r1, 4), ebpf.StxDW(r10, r1, -8))
+			a.Jump(ebpf.JeqImm(r7, 1, 0), "met")
+			a.Emit(ebpf.StDW(r10, -8, 0))
+			a.Label("met")
+			a.Emit(ebpf.And64Imm(r8, 7), ebpf.Mov64Reg(r2, r10), ebpf.Add64Reg(r2, r8), ebpf.LdxB(r0, r2, -8),
+				ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		}},
+		{name: "slot read by a helper", opts: kernel(5, 10), want: "invalid indirect read from stack", prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.LdxW(r7, r1, 0))
+			a.Jump(ebpf.JeqImm(r7, 1, 0), "met")
+			a.Emit(ebpf.StDW(r10, -8, 0))
+			a.Label("met")
+			a.Emit(ebpf.Mov64Reg(r2, r10), ebpf.Add64Imm(r2, -8), ebpf.LdMapFD(r1, 1), ebpf.CallImm(1),
+				ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		}},
 		{name: "size of a helper's buffer", want: "invalid indirect access to stack", prog: func(a *ebpf.Assembler) {
 			a.Emit(ebpf.LdxW(r7, r1, 0), ebpf.Mov64Imm(r6, 64))
 			a.Jump(ebpf.JeqImm(r7, 1, 0), "met")
@@ -525,8 +541,8 @@ func TestPruningCountsWhatMatters(t *testing.T) {
 	}
 }
 
-// TestPruningIgnoresWhatDoesNotMatter checks that values that nothing relies on
-// do not multiply the paths.
+// TestPruningIgnoresWhatDoesNotMatter checks that values and stack slots that
+// nothing relies on do not multiply the paths.
 func TestPruningIgnoresWhatDoesNotMatter(t *testing.T) {
 	const diamonds = 30
 	// Each diamond leaves another constant behind on one of its two paths.
@@ -548,6 +564,8 @@ func TestPruningIgnoresWhatDoesNotMatter(t *testing.T) {
 	}{
 		{"scalar only stored", chain(func(a *ebpf.Assembler, i int) { a.Emit(ebpf.Add64Imm(r6, int32(1+i))) })},
 		{"spill never read", chain(func(a *ebpf.Assembler, i int) { a.Emit(ebpf.StDW(r10, -8, int32(1+i))) })},
+		// Each path writes a pointer to other slots.
+		{"slot only written", chain(func(a *ebpf.Assembler, i int) { a.Emit(ebpf.StxDW(r10, r1, int16(-24-8*i))) })},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var s walkStats

@@ -2,6 +2,7 @@ package verifier
 
 import (
 	"bytes"
+	"encoding/binary"
 	"fmt"
 	"math/bits"
 
@@ -56,6 +57,7 @@ type stackState struct {
 	spills []*regState // per slot, set while the slot is spilled
 	sizes  []uint8     // per slot, the bytes the spill covers, from the lowest address
 	objs   []stackObj  // per slot, the iterator or dynptr it holds; nil until one does
+	slots  []*origin   // per slot, the stored states whose contents of the slot are still there
 	limit  int
 	strict bool
 	deep   int // deepest byte touched, as a positive distance from fp
@@ -112,6 +114,7 @@ func newStack(limit int, strict bool) stackState {
 		kinds:  make([]byteKind, limit),
 		spills: make([]*regState, limit/slotSize),
 		sizes:  make([]uint8, limit/slotSize),
+		slots:  make([]*origin, limit/slotSize),
 		limit:  limit,
 		strict: strict,
 	}
@@ -125,6 +128,7 @@ func (s stackState) clone() stackState {
 	c.spills = append([]*regState(nil), s.spills...)
 	c.sizes = append([]uint8(nil), s.sizes...)
 	c.objs = append([]stackObj(nil), s.objs...)
+	c.slots = append([]*origin(nil), s.slots...)
 	return c
 }
 
@@ -248,6 +252,7 @@ func (s *stackState) write(reg, off, size int, val regState, zero bool) error {
 	if s.holdsObj(off, off+size) {
 		return notImpl("store to the stack slot of an iterator or a dynptr")
 	}
+	s.replace(off, size)
 	aligned8 := size == slotSize && off%slotSize == 0
 	spillable := val.isPtr() && (val.Type != PtrToTPBuffer || s.opts.bufferSpill) &&
 		(val.Type != PtrToInsn || s.opts.insnSpill)
@@ -325,6 +330,50 @@ func (s *stackState) slotAllowed(v *regState) bool {
 	return s.opts.boundSlots || ok
 }
 
+// use records that the program relies on the contents of the size bytes at
+// off: it reads them, or what it may do depends on them.
+func (s *stackState) use(off, size int) {
+	if size <= 0 {
+		return
+	}
+	for slot := s.slotOf(off + size - 1); slot <= s.slotOf(off); slot++ {
+		s.slots[slot].need()
+	}
+}
+
+// replace records that the size bytes at off are overwritten, after which the
+// earlier contents of the slots they fill can no longer be read.
+func (s *stackState) replace(off, size int) {
+	for slot := s.slotOf(off + size - 1); slot <= s.slotOf(off); slot++ {
+		if lo := -(slot + 1) * slotSize; off <= lo && lo+slotSize <= off+size {
+			s.slots[slot] = nil
+		}
+	}
+}
+
+// written reports whether any byte of slot was ever written.
+func (s *stackState) written(slot int) bool {
+	return binary.NativeEndian.Uint64(s.kinds[slot*slotSize:]) != 0
+}
+
+// unused reports whether nothing read the contents that slot has in the
+// stored state s.
+func (s *stackState) unused(slot int) bool {
+	return s.slots[slot] != nil && !s.slots[slot].needed && s.obj(slot) == stackObj{}
+}
+
+// isData reports whether slot was written as a whole and holds no pointer,
+// iterator or dynptr.
+func (s *stackState) isData(slot int) bool {
+	for _, k := range s.kinds[slot*slotSize : (slot+1)*slotSize] {
+		switch k {
+		case byteInvalid, byteIter, byteDynptr:
+			return false
+		}
+	}
+	return s.spills[slot] == nil || s.spills[slot].Type == Scalar
+}
+
 // needSpills records that a check relied on the scalars spilled in the size
 // bytes at off.
 func (s *stackState) needSpills(off, size int) {
@@ -376,6 +425,7 @@ func (s *stackState) read(reg, off, size int) (regState, error) {
 	if err := s.check(reg, off, size, false); err != nil {
 		return regState{}, err
 	}
+	s.use(off, size)
 	if off%slotSize == 0 {
 		slot := s.slotOf(off)
 		if r := s.spills[slot]; r != nil {
@@ -415,13 +465,19 @@ func (s *stackState) read(reg, off, size int) (regState, error) {
 }
 
 // covers reports whether every stack cur may hold is explored from old. Unless
-// exact is set, a spilled scalar that no safety check relied on covers every
-// scalar.
+// exact is set, the slots that no path from old read do not count.
 func (old *stackState) covers(cur *stackState, ids map[uint32]uint32, exact bool) bool {
 	if old.limit != cur.limit {
 		return false
 	}
 	for slot, or := range old.spills {
+		if !exact && old.unused(slot) && cur.obj(slot) == (stackObj{}) {
+			continue
+		}
+		if !exact && or != nil && or.replaceable(or) && old.sizes[slot] == slotSize && cur.isData(slot) {
+			// Data in place of a scalar whose value nothing relied on.
+			continue
+		}
 		if oi, ci := old.obj(slot), cur.obj(slot); oi.Ref != 0 &&
 			(oi.Drained != ci.Drained || !idCovers(oi.Ref, ci.Ref, ids)) ||
 			oi.Dyn != 0 && (oi.Dyn != ci.Dyn || oi.First != ci.First || !idCovers(oi.DID, ci.DID, ids)) {

@@ -535,6 +535,7 @@ func (s *stackState) fillInvalid(off, size int) {
 
 // markMisc records that something unknown was written to the bytes of a range.
 func (s *stackState) markMisc(off, size int) {
+	s.replace(off, size)
 	for a := off; a < off+size; a++ {
 		s.demote(s.slotOf(a))
 		s.kinds[-a-1] = byteMisc
@@ -567,6 +568,7 @@ func (w *walker) stackVar(st *verifierState, fs *funcState, regno, lo, hi, size 
 		}
 		return regState{}, nil
 	}
+	s.use(lo, hi+size-lo)
 	if !w.c.allowUninitStack() {
 		for a := lo; a < hi+size; a++ {
 			if s.kinds[-a-1] == byteInvalid {
@@ -591,6 +593,7 @@ func (w *walker) splitsSpill(s *stackState, lo, end int) bool {
 	if w.c.since(6, 12) && (v.Major != 6 || v.Minor != 19) {
 		return false
 	}
+	s.use(lo, end-lo)
 	for slot := s.slotOf(lo); slot >= s.slotOf(end-1); slot-- {
 		if s.spills[slot] == nil {
 			continue

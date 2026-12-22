@@ -659,6 +659,7 @@ func (w *walker) helperStack(st *verifierState, regno int, r *regState, size int
 		fs.Stack.clobber(int(lo), end)
 		return nil
 	}
+	fs.Stack.use(int(lo), end-int(lo))
 	// Before Linux 5.10 a write at a variable offset needs bytes that were
 	// written before, like a read.
 	if !w.c.since(6, 18) {

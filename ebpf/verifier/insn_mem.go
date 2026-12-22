@@ -1,6 +1,7 @@
 package verifier
 
 import (
+	"encoding/binary"
 	"fmt"
 	"math"
 
@@ -144,6 +145,36 @@ func checkMapValue(regno int, r *regState, insnOff, size int, write bool) error 
 	return checkKptrBytes(r, insnOff, size)
 }
 
+// frozenLoad returns the scalar that a load of size bytes yields when the
+// kernel reads it from the map at load time: at a constant offset into an
+// array that the program cannot write and user space froze. ok is false when
+// the kernel does not read it, or when the contents are not known here. An
+// array of more than one entry has no address to read from, and the kernel
+// refuses the load. Observed on Linux 5.4 to 7.3, with privilege; the access
+// is within the value.
+func frozenLoad(r *regState, insnOff, size int, signed bool) (v regState, ok bool, err error) {
+	m := mapOf(r)
+	c, isConst := r.Var.IsConst()
+	if m.Type != maps.TypeArray || !m.Frozen || m.Flags&mapFlagRdonlyProg == 0 || !isConst {
+		return regState{}, false, nil
+	}
+	if m.MaxEntries != 1 {
+		return regState{}, false, errf(KindMemAccess, "load at a constant offset from a frozen read-only array of %d entries, want 1", m.MaxEntries)
+	}
+	off := int64(r.Off) + int64(c) + int64(insnOff)
+	if off < 0 || off+int64(size) > int64(len(m.Value)) {
+		return regState{}, false, nil
+	}
+	var b [8]byte
+	copy(b[:], m.Value[off:off+int64(size)])
+	x := binary.LittleEndian.Uint64(b[:])
+	if signed {
+		s := 64 - 8*uint(size)
+		x = uint64(int64(x<<s) >> s)
+	}
+	return constScalar(x), true, nil
+}
+
 // checkPacket checks an access to the packet or its metadata against the
 // range that bounds checks proved.
 func checkPacket(regno int, r *regState, insnOff, size int) error {
@@ -280,6 +311,11 @@ func (w *walker) memAccess(st *verifierState, regno, insnOff, size int, write bo
 		}
 		if write && !w.c.privileged && val.isPtr() {
 			return regState{}, errf(KindPointerArith, "R%d leaks addr into map", regno)
+		}
+		if !write && w.c.privileged && w.c.since(5, 4) {
+			if v, ok, err := frozenLoad(r, insnOff, size, signed); err != nil || ok {
+				return v, err
+			}
 		}
 	case PtrToMapKey:
 		if err := checkMapKey(regno, r, insnOff, size, write); err != nil {

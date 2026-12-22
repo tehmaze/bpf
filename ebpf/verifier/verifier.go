@@ -100,8 +100,10 @@ type MapSpec struct {
 	Flags uint32
 
 	// Frozen marks a map that user space froze before the load, as loaders
-	// do with .rodata. Value is then the value of its key 0, which string
-	// arguments of helpers point into; nil when not known.
+	// do with .rodata. Value is then the value of its key 0, nil when not
+	// known. A load at a constant offset from it gives a known scalar, and
+	// string arguments of helpers point into it. Neither the program nor
+	// anything else may change the bytes afterwards.
 	Frozen bool
 	Value  []byte
 

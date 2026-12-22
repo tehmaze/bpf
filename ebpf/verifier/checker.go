@@ -138,6 +138,9 @@ func mapSpecOf(m maps.Map) MapSpec {
 		// map after that does not reach the program.
 		s.JumpTable, s.Frozen = j.Slots(), true
 	}
+	if f, ok := m.(interface{ Frozen() bool }); ok && m.Type() == maps.TypeArray && f.Frozen() {
+		s.Value, s.Frozen = m.Lookup(make([]byte, m.KeySize())), true
+	}
 	return s
 }
 

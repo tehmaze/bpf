@@ -55,6 +55,11 @@ func TestStackZeros(t *testing.T) {
 			map[string]bool{"5.4": true, "5.10": true, "6.1": true, "6.6": false, "7.3": false}},
 		{"a map value load", ins(ebpf.LdMapValue(r1, 0, 0), ebpf.LdxB(r0, r1, 0), ebpf.Exit()),
 			map[string]bool{"4.19": false, "5.4": true}},
+		{"a map value load that is never reached", ins(ebpf.Mov64Imm(r0, 0), ebpf.JeqImm(r0, 0, 2), ebpf.LdMapValue(r1, 0, 0), ebpf.Exit()),
+			map[string]bool{"4.19": false, "5.4": true}},
+		{"an offset past the map value that is never reached",
+			ins(ebpf.Mov64Imm(r0, 0), ebpf.JeqImm(r0, 0, 2), ebpf.LdMapValue(r1, 0, 1), ebpf.Exit()),
+			map[string]bool{"4.19": false, "5.4": false, "7.3": false}},
 	} {
 		for k, accept := range c.accept {
 			t.Run(c.name+" on "+k, func(t *testing.T) {

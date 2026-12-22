@@ -748,9 +748,6 @@ func (w *walker) ldImm64(st *verifierState, in *ebpf.Instruction, pc int) error 
 		r.Map = m
 		f.Regs[d] = r
 	case ebpf.PseudoMapValue, ebpf.PseudoMapIdxValue:
-		if !w.c.since(5, 2) {
-			return errf(KindUnsupported, "unrecognized bpf_ld_imm64 insn: a map value load needs Linux 5.2")
-		}
 		m, err := w.mapAt(int(in.Imm))
 		if err != nil {
 			return err
@@ -759,11 +756,9 @@ func (w *walker) ldImm64(st *verifierState, in *ebpf.Instruction, pc int) error 
 		if m.Type == maps.TypeInsnArray {
 			return w.jumpTableValue(st, in, m, off)
 		}
+		// checkValueLoads has checked the offset.
 		if m.Type != maps.TypeArray {
 			return errf(KindOther, "no direct value access support for this map type")
-		}
-		if off < 0 || off >= int64(m.ValueSize) || m.MaxEntries != 1 {
-			return errf(KindMemAccess, "invalid access to map value pointer, value_size=%d off=%d", m.ValueSize, off)
 		}
 		r := newPtr(PtrToMapValue, int32(off))
 		r.Map = m

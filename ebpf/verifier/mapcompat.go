@@ -1,6 +1,7 @@
 package verifier
 
 import (
+	"fmt"
 	"slices"
 
 	"github.com/tehmaze/bpf"
@@ -28,6 +29,9 @@ func (p *Program) sleepable() bool {
 // against the program, which the kernel makes for all instructions before
 // the walk.
 func checkMapCompat(p *Program, c *config) error {
+	if err := checkValueLoads(p, c); err != nil {
+		return err
+	}
 	if err := checkLockMaps(p); err != nil {
 		return err
 	}
@@ -52,6 +56,45 @@ func checkMapCompat(p *Program, c *config) error {
 		slot += in.Slots()
 	}
 	return nil
+}
+
+// checkValueLoads checks every load of the address of a map value. The kernel
+// does that before the walk, so it also refuses a load that is never reached.
+func checkValueLoads(p *Program, c *config) error {
+	slot := 0
+	for i := range p.Instructions {
+		in := &p.Instructions[i]
+		if in.Op == ebpf.OpLdImm64 && (in.Src == ebpf.PseudoMapValue || in.Src == ebpf.PseudoMapIdxValue) {
+			if !c.since(5, 2) {
+				return &Error{Insn: slot, Kind: KindUnsupported,
+					Msg: "unrecognized bpf_ld_imm64 insn: a map value load needs Linux 5.2"}
+			}
+			if n := int(in.Imm); n >= 0 && n < len(p.Maps) {
+				if err := checkValueLoad(&p.Maps[n], int64(int32(in.Imm64>>32))); err != nil {
+					err.Insn = slot
+					return err
+				}
+			}
+		}
+		slot += in.Slots()
+	}
+	return nil
+}
+
+// checkValueLoad checks the address of the value of m at off.
+func checkValueLoad(m *MapSpec, off int64) *Error {
+	switch m.Type {
+	case maps.TypeInsnArray, maps.TypeArena:
+		// The walk judges these.
+		return nil
+	case maps.TypeArray:
+		if off < 0 || off >= int64(m.ValueSize) || m.MaxEntries != 1 {
+			return &Error{Kind: KindMemAccess,
+				Msg: fmt.Sprintf("invalid access to map value pointer, value_size=%d off=%d", m.ValueSize, off)}
+		}
+		return nil
+	}
+	return &Error{Kind: KindOther, Msg: "no direct value access support for this map type"}
 }
 
 // Kernel releases that changed what sleepable programs may do with maps and

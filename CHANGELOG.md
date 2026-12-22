@@ -221,7 +221,7 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   tracefs files, with a format version and the kprobe blacklist.
 - `kernel`: `FeatureBPFLSM` (the BPF LSM is active) and
   `FeatureMainlineTracepointFields` (tracepoint fields have the positions they
-  have on mainline).
+  have on mainline), recorded in every kernel profile.
 - `kernel`: the feature profile `oracle-10-uek8`, the UEK 8 kernel of Oracle
   Linux 10.
 - `kernel/symbols`: recorded profiles for Oracle Linux 9 and 10 UEK8 kernels

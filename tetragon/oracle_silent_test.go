@@ -77,7 +77,17 @@ func TestOracleSilence(t *testing.T) {
 		t.Fatal("no EL9 oracle cases")
 	}
 
+	arm, err := filepath.Glob("testdata/oracle-arm64/v*/*/policy.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(arm) == 0 {
+		t.Fatal("no arm64 oracle cases")
+	}
+
 	cases = append(cases, el9...)
+	cases = append(cases, arm...)
 
 	var total silentTally
 
@@ -88,6 +98,10 @@ func TestOracleSilence(t *testing.T) {
 
 		if strings.Contains(pf, "oracle-el9") {
 			name = "el9/" + name
+		}
+
+		if strings.Contains(pf, "oracle-arm64") {
+			name = "arm64/" + name
 		}
 
 		t.Run(name, func(t *testing.T) {

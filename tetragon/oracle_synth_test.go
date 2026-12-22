@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/tehmaze/bpf/internal/tetragon/scenario"
+	"github.com/tehmaze/bpf/seccomp"
 )
 
 // This file synthesizes the kernel-side events of the oracle workload. The
@@ -93,6 +94,9 @@ type synthFn struct {
 	uprobe bool
 	path   string
 
+	// arm64 says that a syscall is that of an arm64 kernel.
+	arm64 bool
+
 	// args are the arguments by index.
 	args map[int]rawArg
 
@@ -144,8 +148,12 @@ type synthStep struct {
 
 	// el9 says that the guest runs the EL9 kernel, which has transparent
 	// hugepages and one more common tracepoint field; the 6.12 test kernel
-	// has neither.
+	// of x86_64 has neither.
 	el9 bool
+
+	// arm64 says that the guest is an arm64 one, whose 6.12 test kernel has
+	// transparent hugepages.
+	arm64 bool
 }
 
 // syscall ids of x86_64.
@@ -241,7 +249,7 @@ func (b *phaseBuilder) add(c *synthCall) {
 }
 
 func tpEvent(name string) *synthFn {
-	return &synthFn{fn: "raw_syscalls/sys_enter", tp: true, args: map[int]rawArg{4: {kind: rawSyscall, u: uint64(syscallIDs[name])}}} //nolint:gosec // small ids.
+	return &synthFn{fn: "raw_syscalls/sys_enter", tp: true, args: map[int]rawArg{4: {kind: rawSyscall, u: uint64(syscallIDs[name]), s: name}}} //nolint:gosec // small ids.
 }
 
 // tpEventABI is the raw tracepoint of a call of the 32-bit ABI, whose
@@ -304,6 +312,10 @@ func fileArg(path string) rawArg { return rawArg{kind: rawFile, s: path, perm: f
 
 // open appends open(2) or openat(2); it returns the call result.
 func (b *phaseBuilder) open(name string, dirfd int64, path string, flags, mode uint64) (scenario.Call, bool) {
+	if name == "open" && b.st.arm64 {
+		name, dirfd = "openat", atFDCWD // arm64 has no open.
+	}
+
 	cl, ok, known := b.rep.next(name, 3)
 	if !ok {
 		return cl, false
@@ -348,8 +360,17 @@ func (b *phaseBuilder) run(op string, a []string) {
 	case "read":
 		b.doRead(a)
 	case "unlink":
-		if cl, ok, known := b.rep.next("unlink", 0); ok && len(a) == 1 {
-			b.add(syscallCall("unlink", cl, known, map[int]rawArg{0: rawString(a[0])}))
+		if len(a) != 1 {
+			return
+		}
+
+		name, args := "unlink", map[int]rawArg{0: rawString(a[0])}
+		if b.st.arm64 {
+			name, args = "unlinkat", map[int]rawArg{0: rawNumber(atFDCWD), 1: rawString(a[0]), 2: rawNumber(0)}
+		}
+
+		if cl, ok, known := b.rep.next(name, 0); ok {
+			b.add(syscallCall(name, cl, known, args))
 		}
 	case "setuid":
 		if cl, ok, known := b.rep.next("setuid", 0); ok && len(a) == 1 {
@@ -388,10 +409,21 @@ func (b *phaseBuilder) run(op string, a []string) {
 			b.closeFD()
 		}
 	case "dup2":
-		if cl, ok, known := b.rep.next("dup2", 0); ok && len(a) == 2 {
+		name := "dup2"
+		if b.st.arm64 {
+			name = "dup3"
+		}
+
+		if cl, ok, known := b.rep.next(name, 0); ok && len(a) == 2 {
 			old, _ := strconv.ParseUint(a[0], 10, 31)
 			nw, _ := strconv.ParseUint(a[1], 10, 31)
-			b.add(syscallCall("dup2", cl, known, map[int]rawArg{0: {kind: rawNum, u: old}, 1: {kind: rawNum, u: nw}}))
+
+			args := map[int]rawArg{0: {kind: rawNum, u: old}, 1: {kind: rawNum, u: nw}}
+			if b.st.arm64 {
+				args[2] = rawNumber(0)
+			}
+
+			b.add(syscallCall(name, cl, known, args))
 			b.closeFD()
 		}
 	case "dup-i386":
@@ -724,7 +756,7 @@ func (b *phaseBuilder) runtimeNoise() {
 		b.add(c)
 	}
 
-	if b.st.el9 {
+	if b.st.el9 || b.st.arm64 {
 		noisy(hugepageSize, 3, 0, true)
 	} else {
 		noisy(hugepageSize, -2, 2, true)
@@ -780,6 +812,7 @@ func loadSynthSteps(dir string, set *EventSet) ([]*synthStep, error) {
 		st := &synthStep{name: so.Name, pid: uint32(so.PID), bin: so.Argv[0], uid: spec.UID, signal: so.Signal} //nolint:gosec // pid.
 
 		st.el9 = strings.Contains(dir, "oracle-el9")
+		st.arm64 = strings.Contains(dir, "oracle-arm64")
 
 		steps = append(steps, st)
 
@@ -795,9 +828,43 @@ func loadSynthSteps(dir string, set *EventSet) ([]*synthStep, error) {
 		if st.el9 {
 			st.addEL9Index()
 		}
+
+		if st.arm64 {
+			if err := st.toARM64(); err != nil {
+				return nil, err
+			}
+		}
 	}
 
 	return steps, nil
+}
+
+// toARM64 gives the system calls of the step the symbols, numbers and ABI of
+// arm64.
+func (st *synthStep) toARM64() error {
+	for _, ph := range st.phases {
+		for _, c := range ph.calls {
+			for _, e := range c.evs {
+				e.arm64 = true
+
+				if !e.tp {
+					continue
+				}
+
+				r := e.args[4]
+
+				nr, ok := seccomp.ArchAARCH64.Syscall(r.s)
+				if !ok {
+					return fmt.Errorf("arm64 has no system call %q", r.s)
+				}
+
+				r.u, r.abi = uint64(nr), "arm64" //nolint:gosec // small ids.
+				e.args[4] = r
+			}
+		}
+	}
+
+	return nil
 }
 
 // addEL9Index adds the system call number of raw_syscalls/sys_enter at its
@@ -1115,6 +1182,9 @@ func synthEvent(h *Hook, e *synthFn, ph *synthPhase, c *synthCall) (*Event, stri
 
 		if e.syscall {
 			ev.Function = "__x64_" + e.fn
+			if e.arm64 {
+				ev.Function = "__arm64_" + e.fn
+			}
 		}
 	}
 

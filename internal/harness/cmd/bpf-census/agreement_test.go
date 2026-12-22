@@ -301,13 +301,17 @@ var sampleObject = regexp.MustCompile(`^bpf_[a-z]+_(510|61|netnext)_1\.o#0$`)
 const slowReason = "BPF program is too large"
 
 // TestKernelAgreement judges a sample of the Cilium CI objects at CI load 0
-// and compares it with kernel-verdicts.tsv. It skips only when the object
-// cache directory of defaultCiliumDir does not exist, and fails when the
-// objects there are not the ones the file names. It fails when a program that
+// and compares it with kernel-verdicts.tsv. It skips only under the race
+// detector and when the object cache directory of defaultCiliumDir does not
+// exist, and fails when the objects there are not the ones the file names.
+// It fails when a program that
 // verified no longer does, or when the census accepts a program the kernel
 // refuses. A program that verifies now and did not before is logged: the
 // files are then due for a refresh from a full census run.
 func TestKernelAgreement(t *testing.T) {
+	if raceEnabled {
+		t.Skip("the race detector makes programs reach the time limit: run it without -race")
+	}
 	dir := defaultCiliumDir()
 	if _, err := os.Stat(dir); err != nil {
 		t.Skipf("no Cilium CI objects at %s: %v", dir, err)

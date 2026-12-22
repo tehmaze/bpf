@@ -45,6 +45,14 @@
 // /sys/kernel/tracing/events/SUBSYSTEM/EVENT/format lists the fields of a running
 // kernel in the same order.
 //
+// # Architectures
+//
+// A feature can exist on one architecture and be missing on another. The set of
+// [kernel.Mainline] describes x86_64. When the profile is of another architecture
+// than the feature set, Lint says so in a warning with Unknown set, and it does
+// not take an fmod_ret or an LSM program from the set for an arm64 kernel older
+// than 6.12. Use the feature set of the same kernel where there is one.
+//
 // # Findings
 //
 // Each [Finding] is an error, meaning the policy cannot work on the kernel, or a

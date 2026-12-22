@@ -108,11 +108,31 @@ func (l *linter) need(hook string, st kernel.State, format string, args ...any) 
 	}
 }
 
+// featArch returns the architecture of the feature set as a kernel profile
+// names it. A set that was not measured, such as that of [kernel.Mainline],
+// describes x86_64.
+func (l *linter) featArch() string {
+	switch a := l.feat.Arch(); a {
+	case "":
+		return "x86_64"
+	case "aarch64":
+		return "arm64"
+	default:
+		return a
+	}
+}
+
+// otherArch reports whether the features are of another architecture than the
+// kernel.
+func (l *linter) otherArch() bool {
+	return l.feat != nil && l.kern != nil && l.kern.Arch != "" && l.kern.Arch != l.featArch()
+}
+
 func (l *linter) policy() {
 	var override, signal bool
 
-	if l.kern != nil && l.kern.Arch != "" && l.feat.Arch() != "" && l.kern.Arch != l.feat.Arch() {
-		l.cannotTell("", "cannot tell: the features are those of a kernel for %s and the kernel profile is for %s, which can lack some of them", l.feat.Arch(), l.kern.Arch)
+	if l.otherArch() {
+		l.cannotTell("", "cannot tell: the features are those of a kernel for %s and the kernel profile is for %s, which can lack some of them", l.featArch(), l.kern.Arch)
 	}
 
 	// A kprobe on a function that is not a system call overrides through an
@@ -348,20 +368,25 @@ func (l *linter) overrideReturn() {
 	l.need("", st, "Override needs bpf_override_return, which this kernel lacks")
 }
 
-// fmodRetARM64 is a release whose arm64 kernel is known to run fmod_ret
-// programs; that of 6.1 does not.
-var fmodRetARM64 = bpf.KernelVersion{Major: 6, Minor: 12}
+// trampolineARM64 is a release whose arm64 kernel is known to run fmod_ret and
+// LSM programs; that of 6.1 does not.
+var trampolineARM64 = bpf.KernelVersion{Major: 6, Minor: 12}
 
-// fmodRet is the state of fmod_ret programs in the kernel. arm64 has had them
-// for a shorter time than x86_64, so a feature set that is not for arm64 says
-// nothing about it.
+// fmodRet is the state of fmod_ret programs in the kernel.
 func (l *linter) fmodRet() kernel.State {
-	st := l.feat.AttachType(progs.TypeTracing, progs.AttachModifyReturn)
-	if l.feat == nil || l.kern.Arch != "arm64" || l.feat.Arch() == "arm64" || st == kernel.Absent {
+	return l.trampoline(l.feat.AttachType(progs.TypeTracing, progs.AttachModifyReturn))
+}
+
+// trampoline returns the state of a program that attaches through a BPF
+// trampoline, given what the feature set says. arm64 has had them for a shorter
+// time than x86_64, so a feature set that is not for arm64 says nothing about
+// it.
+func (l *linter) trampoline(st kernel.State) kernel.State {
+	if st != kernel.Present || !l.otherArch() || l.kern.Arch != "arm64" {
 		return st
 	}
 
-	if v, err := bpf.ParseKernelVersion(l.kern.Release); err == nil && !v.IsZero() && v.AtLeast(fmodRetARM64) {
+	if v, err := bpf.ParseKernelVersion(l.kern.Release); err == nil && !v.IsZero() && v.AtLeast(trampolineARM64) {
 		return st
 	}
 
@@ -600,7 +625,7 @@ func (l *linter) lsm(h *tetragon.Hook, label string) {
 	switch st := l.feat.ProgramType(progs.TypeLSM); st {
 	case kernel.Present:
 		st = l.feat.AttachType(progs.TypeLSM, progs.AttachLSMMAC)
-		l.need(label, st, "kernel has no BPF LSM attach")
+		l.need(label, l.trampoline(st), "kernel has no BPF LSM attach")
 
 		if st == kernel.Present {
 			l.lsmActive(label)

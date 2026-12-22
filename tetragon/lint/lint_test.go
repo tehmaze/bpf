@@ -103,7 +103,12 @@ func TestLint(t *testing.T) {
 	new612 := mainline(t, "mainline-6.12")
 	uek8 := mainline(t, "oracle-9-uek8")
 
-	// The feature profiles are all of x86_64 kernels.
+	arm64 := kernel.NewBuilder("arm64")
+	arm64.SetArch("aarch64")
+	arm64.SetProgramType(progs.TypeKprobe, kernel.Present)
+	arm64.SetProgramAttachType(progs.TypeTracing, progs.AttachModifyReturn, kernel.Present)
+	arm64Set := arm64.Set()
+
 	const otherArch = "warning: cannot tell: the features are those of a kernel for x86_64"
 
 	stream9 := mainline(t, "centos-stream-9")
@@ -227,6 +232,29 @@ func TestLint(t *testing.T) {
 			name: "override on a security function of an older arm64 kernel", policy: "override-security", feat: new612,
 			kern: mp(kern, func(p *symbols.Profile) { p.Arch, p.Release = "arm64", "6.1.0" }),
 			want: []string{otherArch, "warning: cannot tell: Override on a function that is not a system call needs fmod_ret programs"},
+		},
+		{
+			name: "mainline features for an arm64 kernel", policy: "override-security", feat: kernel.Mainline(bpf.KernelVersion{Major: 6, Minor: 1}),
+			kern: mp(kern, func(p *symbols.Profile) { p.Arch, p.Release = "arm64", "6.1.0" }),
+			want: []string{otherArch, "warning: cannot tell: Override on a function that is not a system call needs fmod_ret programs"},
+		},
+		{
+			name: "features of the same arm64 kernel", policy: "override-security", feat: arm64Set,
+			kern: mp(kern, func(p *symbols.Profile) { p.Arch, p.Release = "arm64", "6.1.0" }),
+		},
+		{
+			name: "lsm hook of an older arm64 kernel", policy: "lsm-ok", feat: lsmSet(func(*kernel.Builder) {}),
+			kern: mp(withLSM, func(p *symbols.Profile) { p.Arch, p.Release = "arm64", "6.1.0" }),
+			want: []string{otherArch, "warning: cannot tell: kernel has no BPF LSM attach"},
+		},
+		{
+			name: "lsm hook of an arm64 kernel", policy: "lsm-ok", feat: lsmSet(func(*kernel.Builder) {}),
+			kern: mp(withLSM, func(p *symbols.Profile) { p.Arch, p.Release = "arm64", "6.12.121" }),
+			want: []string{otherArch},
+		},
+		{
+			name: "arm64 kernel without a feature set", policy: "override-security",
+			kern: mp(kern, func(p *symbols.Profile) { p.Arch, p.Release = "arm64", "6.12.121" }),
 		},
 		{
 			name: "override on a security function of an arm64 kernel without a release", policy: "override-security", feat: new612,

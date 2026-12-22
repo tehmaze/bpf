@@ -16,9 +16,10 @@ The query column is the question to ask a `kernel.Set`, from
 [`kernel.Profile` or `kernel.Mainline`](profiles.md). A dash means that the
 `kernel` package has no feature for it. The Linux releases are those of
 mainline. Distribution kernels often have a feature earlier, so prefer the
-query to the version number where there is one. A mainline set does not know the
-architecture: for arm64 it says that Linux 6.12 has kprobe-multi, and Tetragon
-finds none there.
+query to the version number where there is one. A mainline set describes
+x86_64: it says that Linux 6.12 has kprobe-multi, and an arm64 kernel of that
+release has none. For arm64, ask a profile of an arm64 kernel. When `lint` gets
+the features of another architecture than the kernel's, it says so in a warning.
 
 ## Verdicts that change
 

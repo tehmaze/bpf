@@ -76,12 +76,15 @@
 // lint checks a policy against a recorded kernel, named by -profile (which
 // also picks the feature set) or read from a file with -kernel-profile;
 // -features overrides the feature set. It reports hooks whose kprobe symbol,
-// LSM hook or tracepoint the kernel does not have, uprobes the kernel cannot
-// run, LSM hooks on a kernel whose BPF LSM is not active, tracepoint arguments
+// LSM hook or tracepoint the kernel does not have, uprobes and USDT probes the
+// kernel cannot run, LSM hooks on a kernel whose BPF LSM is not active, tracepoint arguments
 // whose index is another field on that kernel, Override actions the kernel cannot
 // carry out on their function, and actions the kernel has no helper, program type
 // or attach type for.
-// -no-kprobe-multi says the agent attaches kprobes one by one. What the kernel's
+// -no-kprobe-multi says the agent attaches kprobes one by one. -binary PATH=FILE
+// gives the binary that a USDT probe of the policy names as PATH, and can be
+// repeated; lint then checks that the binary has the probe and the arguments the
+// policy uses, and without it prints that it cannot tell. What the kernel's
 // data does not settle is printed as a warning, and so is a kprobe that no
 // 64-bit program on arm64 reaches; -W adds the other warnings. The
 // exit status is 1 when a policy cannot work on the kernel, and not for a

@@ -69,6 +69,8 @@ flags (lint):
   -kernel-profile FILE  read the kernel facts from FILE instead of NAME
   -features NAME      use this features profile instead of NAME
   -no-kprobe-multi    the agent attaches kprobes one by one
+  -binary PATH=FILE   FILE is the binary that the USDT probes of the policy name
+                      as PATH; repeat the flag for several
   -W                  print all warnings; those for what is not evaluated or
                       cannot be told from the kernel's data are printed without it
 `

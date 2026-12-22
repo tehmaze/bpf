@@ -22,6 +22,14 @@
 // that sets one can differ. A uprobe needs kprobe programs and, when the kernel
 // configuration is known, CONFIG_UPROBE_EVENTS.
 //
+// A USDT probe attaches like a uprobe. A Set on one needs bpf_probe_write_user and
+// a string argument the function bpf_copy_from_user_str (Linux 6.12). Whether the
+// probe exists depends on its binary: with [LintOptions.Binaries] Lint reads the
+// probes from the ELF notes of the binary and reports a probe that is not there,
+// an argument the probe does not have or that Tetragon reads as 0, and a Set on
+// an argument that is not 4 bytes in memory. Without the binary it gives a
+// warning with Unknown set.
+//
 // SubString and SubStringIgnCase call the kernel functions bpf_strnstr (Linux
 // 6.17) and bpf_strncasestr (Linux 6.19). Tetragon loads the policy without them
 // and the filter never matches, so Lint reports the operator as an error when the

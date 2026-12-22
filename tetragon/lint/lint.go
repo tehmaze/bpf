@@ -2,6 +2,7 @@ package lint
 
 import (
 	"fmt"
+	"io"
 	"slices"
 	"strconv"
 	"strings"
@@ -63,6 +64,12 @@ type LintOptions struct {
 	// attaches kprobes one at a time. It also does so by itself on a kernel
 	// without kprobe-multi, which Lint takes from the feature set.
 	NoKprobeMulti bool
+
+	// Binaries are the binaries and shared libraries that the USDT probes of the
+	// policies are in, by the path that the policy gives. With the binary, Lint
+	// checks that it has the probe and the arguments the policy uses; without,
+	// it cannot tell.
+	Binaries map[string]io.ReaderAt
 }
 
 // Lint checks policies against a recorded kernel and its feature set. A nil
@@ -165,6 +172,12 @@ func (l *linter) policy() {
 		signal = signal || s
 	}
 
+	// An Override on a USDT probe does nothing, so it needs nothing.
+	for _, h := range l.pol.Spec.USDTs {
+		_, s := l.hook(h)
+		signal = signal || s
+	}
+
 	if override {
 		l.overrideReturn()
 	}
@@ -209,6 +222,8 @@ func (l *linter) hook(h *tetragon.Hook) (override, signal bool) {
 		l.lsm(h, label)
 	case tetragon.HookUprobe:
 		l.uprobe(h, label, override)
+	case tetragon.HookUSDT:
+		l.usdt(h, label)
 	}
 
 	return override, signal
@@ -259,6 +274,8 @@ func hookLabel(h *tetragon.Hook) string {
 		return "lsm " + h.Call
 	case tetragon.HookUprobe:
 		return "uprobe " + h.Path
+	case tetragon.HookUSDT:
+		return "usdt " + h.Path + " " + h.Provider + ":" + h.Probe
 	}
 
 	if len(h.Calls) == 1 || len(h.Calls) == 0 {
@@ -571,25 +588,33 @@ func (l *linter) tracepointArgs(h *tetragon.Hook, label string) {
 	}
 }
 
-// uprobe checks that the kernel can run uprobe programs. They load as kprobe
+// userProbe checks that the kernel can run the programs of a uprobe or USDT
+// probe, which kind names, and reports whether it can. They load as kprobe
 // programs and attach through perf events, which needs CONFIG_UPROBE_EVENTS;
 // Tetragon falls back to that when uprobe-multi is not there, so the
-// uprobe-multi attach is not required. Whether the path and symbols exist in
-// the binary is not known offline.
+// uprobe-multi attach is not required.
+func (l *linter) userProbe(label, kind string) bool {
+	if v, ok := l.feat.Config("UPROBE_EVENTS"); ok && v != "y" {
+		l.add(SeverityError, label, "kernel is built without CONFIG_UPROBE_EVENTS (UPROBE_EVENTS=%s)", v)
+
+		return false
+	}
+
+	l.need(label, l.feat.ProgramType(progs.TypeKprobe), "kernel has no kprobe programs, which %s load as", kind)
+
+	return true
+}
+
+// uprobe checks what a uprobe needs of the kernel. Whether the path and symbols
+// exist in the binary is not known offline.
 func (l *linter) uprobe(h *tetragon.Hook, label string, override bool) {
 	if h.Path == "" {
 		return
 	}
 
-	if v, ok := l.feat.Config("UPROBE_EVENTS"); ok && v != "y" {
-		l.add(SeverityError, label, "kernel is built without CONFIG_UPROBE_EVENTS (UPROBE_EVENTS=%s)", v)
-
-		return
+	if l.userProbe(label, "uprobes") {
+		l.uprobeRegs(h, label, override)
 	}
-
-	l.need(label, l.feat.ProgramType(progs.TypeKprobe), "kernel has no kprobe programs, which uprobes load as")
-
-	l.uprobeRegs(h, label, override)
 }
 
 // lsmFuncPrefix starts the kernel function behind each BPF LSM hook: Tetragon

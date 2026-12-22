@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/tehmaze/bpf/kernel"
 	"github.com/tehmaze/bpf/kernel/symbols"
@@ -21,6 +22,7 @@ func runLint(args []string, stdout, stderr io.Writer) int {
 		kernelProfile string
 		featuresName  string
 		noKprobeMulti bool
+		binaryFiles   listFlag
 	)
 
 	fs := flag.NewFlagSet("bpf-tracing lint", flag.ContinueOnError)
@@ -31,6 +33,7 @@ func runLint(args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&kernelProfile, "kernel-profile", "", "read the kernel facts from this `FILE` instead of the profile NAME")
 	fs.StringVar(&featuresName, "features", "", "use the features profile `NAME` instead of the profile NAME")
 	fs.BoolVar(&noKprobeMulti, "no-kprobe-multi", false, "the agent attaches kprobes one by one (--disable-kprobe-multi)")
+	fs.Var(&binaryFiles, "binary", "`PATH=FILE`: the binary that the USDT probes of the policy name as PATH is FILE (repeatable)")
 
 	if code, ok := parseFlags(fs, args); !ok {
 		return code
@@ -53,6 +56,14 @@ func runLint(args []string, stdout, stderr io.Writer) int {
 
 		return exitUsage
 	}
+
+	binaries, closeBinaries, err := openBinaries(binaryFiles)
+	if err != nil {
+		say(stderr, "bpf-tracing: lint: %v\n", err)
+
+		return exitUsage
+	}
+	defer closeBinaries()
 
 	kern, err := loadKernel(profile, kernelProfile)
 	if err != nil {
@@ -115,7 +126,7 @@ func runLint(args []string, stdout, stderr io.Writer) int {
 			continue
 		}
 
-		findings := lint.Lint(ps, kern, feat, lint.LintOptions{NoKprobeMulti: noKprobeMulti})
+		findings := lint.Lint(ps, kern, feat, lint.LintOptions{NoKprobeMulti: noKprobeMulti, Binaries: binaries})
 
 		for _, fd := range findings {
 			if fd.Severity == lint.SeverityError {
@@ -131,6 +142,40 @@ func runLint(args []string, stdout, stderr io.Writer) int {
 	}
 
 	return status
+}
+
+// openBinaries opens the files of the -binary flags, by the path in the policy.
+func openBinaries(flags []string) (map[string]io.ReaderAt, func(), error) {
+	files := map[string]io.ReaderAt{}
+
+	var open []*os.File
+
+	closeAll := func() {
+		for _, f := range open {
+			_ = f.Close()
+		}
+	}
+
+	for _, s := range flags {
+		path, file, ok := strings.Cut(s, "=")
+		if !ok || path == "" || file == "" {
+			closeAll()
+
+			return nil, nil, fmt.Errorf("-binary %q is not PATH=FILE", s)
+		}
+
+		f, err := os.Open(file) //nolint:gosec // the user names the file.
+		if err != nil {
+			closeAll()
+
+			return nil, nil, err
+		}
+
+		open = append(open, f)
+		files[path] = f
+	}
+
+	return files, closeAll, nil
 }
 
 // loadKernel returns the kernel profile from file if given, else the embedded

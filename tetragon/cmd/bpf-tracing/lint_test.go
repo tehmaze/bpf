@@ -127,6 +127,23 @@ func TestLint(t *testing.T) {
 			name: "kernel file that is not a profile", args: []string{"lint", "-kernel-profile", "testdata/one.yaml", "-features", "mainline-6.12", lintdata + "/ok.yaml"}, code: exitUsage,
 			stderr: []string{"one.yaml"},
 		},
+		{
+			name: "USDT probe without its binary", args: with(lintdata + "/usdt.yaml"), code: exitOK,
+			stdout: []string{"warning usdt/usdt /usr/bin/app app:request: cannot tell whether the binary has this probe"},
+		},
+		{
+			name: "USDT probe with a file that has no probes", code: exitError,
+			args:   with("-binary", "/usr/bin/other="+symdata, "-binary", "/usr/bin/app=testdata/one.yaml", lintdata+"/usdt.yaml"),
+			stdout: []string{"error usdt/usdt /usr/bin/app app:request: the probes of the binary cannot be read"},
+		},
+		{
+			name: "binary without a path", args: with("-binary", "testdata/one.yaml", lintdata+"/usdt.yaml"), code: exitUsage,
+			stderr: []string{`-binary "testdata/one.yaml" is not PATH=FILE`},
+		},
+		{
+			name: "missing binary", args: with("-binary", "/usr/bin/app=testdata/absent", lintdata+"/usdt.yaml"), code: exitUsage,
+			stderr: []string{"testdata/absent"},
+		},
 		{name: "no -profile", args: []string{"lint", lintdata + "/ok.yaml"}, code: exitUsage, stderr: []string{"-profile"}},
 		{name: "no files", args: []string{"lint", "-profile", "x"}, code: exitUsage, stderr: []string{"no policy files"}},
 		{name: "unknown flag", args: []string{"lint", "-bogus"}, code: exitUsage},

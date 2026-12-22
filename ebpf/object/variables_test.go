@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/tehmaze/bpf/ebpf/btf"
+	"github.com/tehmaze/bpf/ebpf/maps"
 )
 
 // configVar is a variable of config.c, where its ELF symbol puts it.
@@ -177,5 +178,40 @@ func TestVariablesCilium(t *testing.T) {
 		if ds := c.BTF.Datasec(".rodata.config"); ds != nil && ds.Kind == btf.KindDatasec {
 			t.Logf("%s: %d config variables", filepath.Base(f), n)
 		}
+	}
+}
+
+// TestNewMapsFreezesRodata checks that NewMaps freezes the maps of the
+// read-only sections, with their initial contents, and no other.
+func TestNewMapsFreezesRodata(t *testing.T) {
+	c, err := LoadFile(objectDir + "/config.bpfel.o")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ms, err := c.NewMaps()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var frozen int
+	for i, spec := range c.Maps {
+		a, ok := ms[i].(*maps.Array)
+		if !ok || !spec.Internal {
+			continue
+		}
+		if a.Frozen() != spec.ReadOnly {
+			t.Errorf("%s: frozen %v, read-only %v", spec.Name, a.Frozen(), spec.ReadOnly)
+		}
+		if !slices.Equal(a.Get(0), spec.Init) {
+			t.Errorf("%s: %x, want %x", spec.Name, a.Get(0), spec.Init)
+		}
+		if err := a.Set(0, spec.Init); errors.Is(err, maps.ErrFrozen) != spec.ReadOnly {
+			t.Errorf("%s: update: %v", spec.Name, err)
+		}
+		if spec.ReadOnly {
+			frozen++
+		}
+	}
+	if frozen == 0 {
+		t.Error("no read-only section")
 	}
 }

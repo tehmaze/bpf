@@ -20,6 +20,7 @@ type Array struct {
 	valueSize uint32
 	max       uint32
 	buf       []byte
+	frozen    bool
 	sp        specials
 	rel       releaser
 }
@@ -148,6 +149,29 @@ func (a *Array) Close() {
 	}
 }
 
+// Freeze makes the values constant, as BPF_MAP_FREEZE does: Update then
+// fails with [ErrFrozen], and there is no way back. The verifier takes the
+// bytes of a frozen array as known, so the host must not write through a
+// slice from Lookup, Get or All after it. A program can still store into the
+// values of a kernel map that is frozen without [FlagRdonlyProg]; Freeze
+// refuses an array without that flag with [ErrInvalidOperation].
+func (a *Array) Freeze() error {
+	if a.flags&FlagRdonlyProg == 0 {
+		return fmt.Errorf("%w: freezing an array without BPF_F_RDONLY_PROG", ErrInvalidOperation)
+	}
+	a.mu.Lock()
+	a.frozen = true
+	a.mu.Unlock()
+	return nil
+}
+
+// Frozen reports whether [Array.Freeze] made the values constant.
+func (a *Array) Frozen() bool {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.frozen
+}
+
 // WatchRelease registers fn for [TimerMap.WatchRelease]. An array keeps its
 // elements, but an update without [FlagLock] frees the timer of the element
 // it overwrites, as the kernel's array update does (observed on 5.15 to 7.3),
@@ -159,7 +183,8 @@ func (a *Array) WatchRelease(fn func(value []byte)) (stop func()) { return a.rel
 // [ErrKeyExist]. The bytes of a spin lock and of a timer in the value are not
 // copied: the stored bytes stay as they are, and an armed timer keeps running.
 // [FlagLock] is accepted, and combines with the
-// other flags, only where the values have a spin lock.
+// other flags, only where the values have a spin lock. A frozen array fails
+// with [ErrFrozen].
 func (a *Array) Update(key, value []byte, flags uint64) error {
 	inPlace := flags&FlagLock != 0
 	flags, err := a.sp.lock.updateFlags(flags)
@@ -180,6 +205,10 @@ func (a *Array) Update(key, value []byte, flags uint64) error {
 		return ErrKeyExist
 	}
 	a.mu.Lock()
+	if a.frozen {
+		a.mu.Unlock()
+		return ErrFrozen
+	}
 	if !inPlace {
 		a.sp.freeValue(&a.rel, a.elem(i), a.sp.keepsOnUpdate())
 	}

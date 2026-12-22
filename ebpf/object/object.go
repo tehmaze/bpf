@@ -355,7 +355,8 @@ func (c *Collection) Map(name string) *MapSpec {
 
 // NewMaps creates a runtime map for every map of the collection, in
 // [Collection.Maps] order, with global data maps holding their initial
-// contents, program arrays holding the programs of their initializers and
+// contents, those of .rodata frozen (see [maps.Array.Freeze]; set a variable
+// with [VariableSpec.Set] before), program arrays holding the programs of their initializers and
 // maps of maps holding the inner maps of theirs. The result is meant for
 // [ebpf.WithMaps]. A map whose type or definition ebpf/maps cannot create is
 // nil in the result and reported, wrapping [ErrUnsupportedMap], in the

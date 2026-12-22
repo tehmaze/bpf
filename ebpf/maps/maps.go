@@ -199,10 +199,15 @@ var (
 	// ErrNotSocket reports a key that is an open file descriptor but not a
 	// socket, as the key of a sk storage map (ENOTSOCK).
 	ErrNotSocket = errors.New("maps: key is not a socket")
+
+	// ErrFrozen reports an update of a map that was frozen (EPERM), see
+	// [Array.Freeze].
+	ErrFrozen = errors.New("maps: map is frozen")
 )
 
 // Linux errno values.
 const (
+	ePERM    = 1
 	eNOENT   = 2
 	eBADF    = 9
 	eINVAL   = 22
@@ -239,6 +244,8 @@ func Errno(err error) int {
 		return eBADF
 	case errors.Is(err, ErrNotSocket):
 		return eNOTSOCK
+	case errors.Is(err, ErrFrozen):
+		return ePERM
 	default:
 		return eINVAL
 	}

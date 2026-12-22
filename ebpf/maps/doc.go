@@ -52,6 +52,12 @@
 // key a new value, but not for an array, whose timers the kernel keeps
 // armed across updates.
 //
+// # Frozen arrays
+//
+// [Array.Freeze] makes the values of an array with [FlagRdonlyProg] constant,
+// as loaders do with .rodata. The verifier then takes the bytes that a program
+// loads from it as known, so a constant in .rodata can bound an offset.
+//
 // # Kernel semantics
 //
 // The behaviour follows Linux kernel/bpf (arraymap.c, hashtab.c): the Update

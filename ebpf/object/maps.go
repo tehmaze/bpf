@@ -184,6 +184,11 @@ func newMap(spec *MapSpec, cpus int, b *btf.Spec) (maps.Map, error) {
 			if err := a.Update(make([]byte, 4), spec.Init, maps.UpdateAny); err != nil {
 				return nil, fmt.Errorf("initial value: %w", err)
 			}
+			if spec.ReadOnly && spec.Flags&maps.FlagRdonlyProg != 0 {
+				if err := a.Freeze(); err != nil {
+					return nil, fmt.Errorf("freezing: %w", err)
+				}
+			}
 		}
 	}
 	return m, nil

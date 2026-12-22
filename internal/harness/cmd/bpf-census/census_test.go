@@ -356,3 +356,25 @@ func TestSummaryDropped(t *testing.T) {
 		t.Errorf("a dropped program's refusal is counted with the loaded ones:\n%s", out)
 	}
 }
+
+func TestFinished(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "t.tsv.partial")
+	whole := "cilium\ta.o#0\tp\tsched_cls\t6.1\tverified\t\tn\tloads\n"
+	if err := os.WriteFile(path, []byte(whole+"cilium\tb.o\tq\tsched_c"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	done, err := finished(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(done) != 1 || !done["cilium\ta.o#0\t6.1"] {
+		t.Errorf("finished = %v, want only a.o#0 on 6.1", done)
+	}
+	b, _ := os.ReadFile(path)
+	if string(b) != whole {
+		t.Errorf("the cut line stays: %q", b)
+	}
+	if done, err := finished(filepath.Join(t.TempDir(), "none")); err != nil || len(done) != 0 {
+		t.Errorf("no file: %v, %v", done, err)
+	}
+}

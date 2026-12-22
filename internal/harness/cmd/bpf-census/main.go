@@ -62,7 +62,9 @@ func main() {
 }
 
 // census judges every object of source on its kernels, in worker processes,
-// and writes the sorted table to out.
+// and writes the sorted table to out. Rows go to out.partial as each job
+// ends; a census started again with the same flags skips the jobs found
+// there, and the partial file goes once the table is written.
 func census(source, out, ciliumDir, ciliumConfig, tetragonDir string, n int, limit time.Duration) error {
 	kernels := kernelbtf.Versions()
 	var all []job
@@ -87,10 +89,28 @@ func census(source, out, ciliumDir, ciliumConfig, tetragonDir string, n int, lim
 	if err != nil {
 		return err
 	}
+	partial := out + ".partial"
+	done, err := finished(partial)
+	if err != nil {
+		return err
+	}
+	todo := all[:0:0]
+	for _, j := range all {
+		if !done[j.source+"\t"+j.name()+"\t"+j.kernel] {
+			todo = append(todo, j)
+		}
+	}
+	if len(todo) < len(all) {
+		fmt.Fprintf(os.Stderr, "bpf-census: %d of %d jobs already in %s\n", len(all)-len(todo), len(all), partial)
+	}
+	f, err := os.OpenFile(partial, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o644)
+	if err != nil {
+		return err
+	}
 	var (
 		mu   sync.Mutex
-		rows []string
 		wg   sync.WaitGroup
+		werr error
 		work = make(chan job)
 	)
 	for range max(n, 1) {
@@ -99,23 +119,87 @@ func census(source, out, ciliumDir, ciliumConfig, tetragonDir string, n int, lim
 			defer wg.Done()
 			for j := range work {
 				got := runJob(self, j, limit)
+				if len(got) == 0 {
+					continue
+				}
 				mu.Lock()
-				rows = append(rows, got...)
+				// One write per job: a run stopped half way leaves at most
+				// one cut line, which finished drops.
+				if _, err := f.WriteString(strings.Join(got, "\n") + "\n"); err != nil && werr == nil {
+					werr = err
+				}
 				mu.Unlock()
 			}
 		}()
 	}
 	start := time.Now()
-	for i, j := range all {
+	for i, j := range todo {
 		work <- j
 		if (i+1)%50 == 0 {
-			fmt.Fprintf(os.Stderr, "bpf-census: %d of %d jobs started after %v\n", i+1, len(all), time.Since(start).Round(time.Second))
+			fmt.Fprintf(os.Stderr, "bpf-census: %d of %d jobs started after %v\n", i+1, len(todo), time.Since(start).Round(time.Second))
 		}
 	}
 	close(work)
 	wg.Wait()
+	if err := errors.Join(werr, f.Close()); err != nil {
+		return err
+	}
+	rows, err := tableRows(partial)
+	if err != nil {
+		return err
+	}
 	slices.Sort(rows)
-	return os.WriteFile(out, []byte(header+"\n"+strings.Join(rows, "\n")+"\n"), 0o644)
+	if err := os.WriteFile(out, []byte(header+"\n"+strings.Join(rows, "\n")+"\n"), 0o644); err != nil {
+		return err
+	}
+	return os.Remove(partial)
+}
+
+// tableRows returns the whole rows of a partial table: a last line that a
+// stopped run cut short, without its newline, is left out.
+func tableRows(path string) ([]string, error) {
+	b, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	s := string(b)
+	if i := strings.LastIndexByte(s, '\n'); i >= 0 {
+		s = s[:i]
+	} else {
+		s = ""
+	}
+	if s == "" {
+		return nil, nil
+	}
+	return strings.Split(s, "\n"), nil
+}
+
+// finished reads a partial table that an earlier run of the same census
+// left and returns the jobs it holds, as source, job name and kernel joined
+// by tabs. It cuts the file after its last whole line, so that the rows a
+// resumed run appends start on a line of their own.
+func finished(path string) (map[string]bool, error) {
+	rows, err := tableRows(path)
+	if err != nil {
+		return nil, err
+	}
+	done := map[string]bool{}
+	size := 0
+	for _, r := range rows {
+		size += len(r) + 1
+		if fs := strings.SplitN(r, "\t", 6); len(fs) == 6 {
+			done[fs[0]+"\t"+fs[1]+"\t"+fs[4]] = true
+		}
+	}
+	if _, err := os.Stat(path); err == nil {
+		if err := os.Truncate(path, int64(size)); err != nil {
+			return nil, err
+		}
+	}
+	return done, nil
 }
 
 var reNext = regexp.MustCompile(`NEXT (\d+)`)

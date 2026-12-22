@@ -47,10 +47,14 @@
 // no verdict within -timeout counts as a timeout, and a new process goes on
 // from the next program. The table has one row per program and kernel:
 // source, object, program, type, kernel, result, message, notes and
-// cilium_loader. The
-// message is the full error, with the instruction number of a rejection.
-// The notes say what of the loader the census leaves out, such as load-time
-// constants, pinned maps and the programs a loader skips.
+// cilium_loader. The message is the full error, with the instruction number
+// of a rejection. The notes say what of the loader the census leaves out,
+// such as load-time constants, pinned maps and the programs a loader skips.
+//
+// The rows of each object and kernel go to the -out file with ".partial"
+// added as soon as they are judged. Run the same command again after an
+// interruption and it skips what that file already holds; the sorted table
+// replaces it at the end.
 //
 // -summary prints, per source and kernel, the count of each result, and for
 // each result other than verified the reasons ranked by number of programs,

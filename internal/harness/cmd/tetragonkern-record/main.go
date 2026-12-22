@@ -14,6 +14,13 @@
 // from the .ko files of the kernel's package instead, without loading them; that
 // is not implemented.
 //
+// With -distro it boots the kernel of a distribution instead, which
+// "bpf-distro fetch" has to have put in the cache:
+//
+//	go run ./internal/harness/cmd/tetragonkern-record \
+//	    -distro centos-stream-9 -name centos-stream-9 \
+//	    -out kernel/symbols/profiles/centos-stream-9.json.gz
+//
 // The name must match a profile of the kernel package. The release is the
 // kernel release string the pinned kernel reports; the guest console shows it.
 package main
@@ -31,6 +38,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/tehmaze/bpf/internal/harness/distro"
 	"github.com/tehmaze/bpf/internal/harness/vmrun"
 	"github.com/tehmaze/bpf/kernel/symbols"
 )
@@ -55,6 +63,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 
 	kernel := fs.String("kernel", "6.12", "pinned kernel series")
+	distroName := fs.String("distro", "", "boot this kernel of the distro manifest, such as centos-stream-9, instead of a pinned kernel; \"bpf-distro fetch\" gets it")
+	distroCache := fs.String("distro-cache", "", "cache directory of bpf-distro (default $LOADCHECK_CACHE, else <user cache>/bpf-loadcheck)")
 	arch := fs.String("arch", "amd64", "guest architecture: amd64 or arm64")
 	name := fs.String("name", "", "profile name, a profile of the kernel package (required)")
 	release := fs.String("release", "", "kernel release string to record (default: what the guest reports)")
@@ -74,7 +84,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 
 	p, err := record(ctx, recordConfig{
-		kernel: *kernel, arch: *arch, name: *name, release: *release,
+		kernel: *kernel, distro: *distroName, distroCache: *distroCache, arch: *arch, name: *name, release: *release,
 		cache: *cache, module: *module, timeout: *timeout, console: stderr,
 	})
 	if err != nil {
@@ -109,7 +119,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 }
 
 type recordConfig struct {
-	kernel, arch, name, release, cache, module string
+	kernel, distro, distroCache, arch, name, release, cache, module string
 
 	timeout time.Duration
 	console io.Writer
@@ -133,7 +143,7 @@ func record(ctx context.Context, c recordConfig) (*symbols.Profile, error) {
 		return nil, err
 	}
 
-	image, err := fetchKernel(ctx, c.kernel, c.arch, c.cache)
+	image, err := c.image(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -201,6 +211,26 @@ func record(ctx context.Context, c recordConfig) (*symbols.Profile, error) {
 		Name: c.name, Arch: karch, Release: rel,
 		Functions: raw[0], Tracepoints: raw[1], ErrorInjection: raw[2], Blacklist: raw[3],
 	})
+}
+
+// image returns the path of the kernel image to boot.
+func (c recordConfig) image(ctx context.Context) (string, error) {
+	if c.distro == "" {
+		return fetchKernel(ctx, c.kernel, c.arch, c.cache)
+	}
+
+	if c.arch != "amd64" {
+		return "", fmt.Errorf("the distro kernels are for amd64, not %s", c.arch)
+	}
+
+	m, err := distro.Embedded()
+	if err != nil {
+		return "", err
+	}
+
+	img, _, err := m.CachedKernel(c.distro, c.distroCache)
+
+	return img, err
 }
 
 // build compiles pkg as a static linux program for the guest architecture.

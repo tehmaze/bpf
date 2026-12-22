@@ -1,6 +1,8 @@
 package distro
 
 import (
+	"fmt"
+	"os"
 	"path/filepath"
 )
 
@@ -23,3 +25,29 @@ const (
 	KernelConfigFile  = "config"
 	KernelReleaseFile = "release"
 )
+
+// CachedKernel returns the image of the kernel of a profile, which
+// "bpf-distro fetch" has to have put in the cache, and the entry of its
+// package. An empty cache means LOADCHECK_CACHE, else bpf-loadcheck in the
+// user's cache directory.
+func (m *Manifest) CachedKernel(profile, cache string) (string, Entry, error) {
+	es := m.Profile(profile)
+	if len(es) == 0 {
+		return "", Entry{}, fmt.Errorf("no distro kernel %q in the manifest", profile)
+	}
+	if cache == "" {
+		cache = os.Getenv("LOADCHECK_CACHE")
+	}
+	if cache == "" {
+		base, err := os.UserCacheDir()
+		if err != nil {
+			return "", Entry{}, err
+		}
+		cache = filepath.Join(base, "bpf-loadcheck")
+	}
+	img := filepath.Join(KernelDir(cache, es[0].SHA256), KernelImageFile)
+	if _, err := os.Stat(img); err != nil {
+		return "", Entry{}, fmt.Errorf("%w: run \"bpf-distro fetch %s\"", err, profile)
+	}
+	return img, es[0], nil
+}

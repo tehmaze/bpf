@@ -379,26 +379,11 @@ func (c Config) distroKernel(arch string, meta *Meta) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	es := m.Profile(c.Distro)
-	if len(es) == 0 {
-		return "", fmt.Errorf("tetragonvm: no distro kernel %q in the manifest", c.Distro)
+	img, e, err := m.CachedKernel(c.Distro, c.DistroCache)
+	if err != nil {
+		return "", fmt.Errorf("tetragonvm: %w", err)
 	}
-	cache := c.DistroCache
-	if cache == "" {
-		cache = os.Getenv("LOADCHECK_CACHE")
-	}
-	if cache == "" {
-		base, err := os.UserCacheDir()
-		if err != nil {
-			return "", err
-		}
-		cache = filepath.Join(base, "bpf-loadcheck")
-	}
-	img := filepath.Join(distro.KernelDir(cache, es[0].SHA256), distro.KernelImageFile)
-	if _, err := os.Stat(img); err != nil {
-		return "", fmt.Errorf("tetragonvm: %w: run \"bpf-distro fetch %s\"", err, c.Distro)
-	}
-	meta.KernelProfile, meta.KernelPackage, meta.KernelPackageDigest = c.Distro, es[0].Package, "sha256:"+es[0].SHA256
+	meta.KernelProfile, meta.KernelPackage, meta.KernelPackageDigest = c.Distro, e.Package, "sha256:"+e.SHA256
 	return img, nil
 }
 

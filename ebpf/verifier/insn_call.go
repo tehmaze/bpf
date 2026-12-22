@@ -130,6 +130,21 @@ func typeMismatch(regno int, r *regState, expected string) error {
 	return errf(KindHelper, "R%d type=%s expected=%s", regno, typeName(r), expected)
 }
 
+// checkCtxArg checks a context argument: the context as the program got it.
+func checkCtxArg(regno int, r *regState) error {
+	if r.Type != PtrToCtx {
+		return typeMismatch(regno, r, "ctx")
+	}
+	c, ok := r.Var.IsConst()
+	if !ok {
+		return errf(KindContext, "variable ctx access var_off=%s disallowed", r.Var.Var)
+	}
+	if r.Off != 0 || c != 0 {
+		return errf(KindContext, "dereference of modified ctx ptr R%d off=%d disallowed", regno, r.Off)
+	}
+	return nil
+}
+
 // callHelper runs a call of a kernel helper.
 func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 	id := in.Imm
@@ -155,6 +170,9 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 		return errf(KindHelper, "program of this type cannot use helper %s", helperLabel(id))
 	} else if err := w.traceHelper(name); named && err != nil {
 		return err
+	}
+	if name, _ := ebpf.HelperName(id); helperTypeUnjudged(w.p.Type, name) {
+		return notImpl("helper %s in %v programs", helperLabel(id), w.p.Type)
 	}
 	if err := socketTypeHelper(w.p.Type, id); err != nil {
 		return err
@@ -353,15 +371,8 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 			sizeMax = st.cur().Regs[regno].Var.UMax
 			memReg = 0
 		case ebpf.ArgPtrToCtx:
-			if r.Type != PtrToCtx {
-				return typeMismatch(regno, r, "ctx")
-			}
-			c, ok := r.Var.IsConst()
-			if !ok {
-				return errf(KindContext, "variable ctx access var_off=%s disallowed", r.Var.Var)
-			}
-			if r.Off != 0 || c != 0 {
-				return errf(KindContext, "dereference of modified ctx ptr R%d off=%d disallowed", regno, r.Off)
+			if err := checkCtxArg(regno, r); err != nil {
+				return err
 			}
 		case ebpf.ArgPtrToStack:
 			if r.Type != PtrToStack {

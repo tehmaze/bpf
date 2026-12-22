@@ -181,6 +181,7 @@ const (
 	helperSkFullsock      = 95
 	helperTCPSock         = 96
 	helperGetListenerSock = 98
+	helperSkAssign        = 124
 
 	helperSkcToTCPSock        = 137
 	helperSkcToTCPRequestSock = 139
@@ -198,11 +199,14 @@ const (
 // sockHelper runs the helpers of socket pointers that hand out no
 // references: bpf_sk_fullsock, bpf_tcp_sock, bpf_get_listener_sock and the
 // casts bpf_skc_to_tcp_sock and bpf_skc_to_tcp_request_sock. It also checks
-// bpf_sk_release. The bool reports whether the call was one of these.
+// bpf_sk_release and bpf_sk_assign. The bool reports whether the call was
+// one of these.
 func (w *walker) sockHelper(st *verifierState, id int32) (bool, error) {
 	var ret ValueType
 	var btfID uint32
 	switch id {
+	case helperSkAssign:
+		return true, w.skAssign(st)
 	case helperSkcToTCPSock:
 		ret, btfID = PtrToBTFIDOrNull, btfTCPSock
 	case helperSkcToTCPRequestSock:
@@ -273,6 +277,50 @@ func (w *walker) sockHelper(st *verifierState, id int32) (bool, error) {
 	p.BTFID = btfID
 	f.Regs[0] = p
 	return true, nil
+}
+
+// skAssign runs bpf_sk_assign(ctx, sk, flags), which picks the socket that a
+// packet goes to. The socket stays the program's: a reference it holds must
+// still be released.
+//
+// A tc program passes a socket it checked for NULL. An sk_lookup program
+// passes a full socket or NULL: from Linux 5.15 also ctx->sk without a check,
+// and from 7.3 also the result of a socket map lookup without one.
+func (w *walker) skAssign(st *verifierState) error {
+	for regno := 1; regno <= 3; regno++ {
+		if err := st.checkRegRead(regno); err != nil {
+			return err
+		}
+	}
+	f := st.cur()
+	if err := checkCtxArg(1, &f.Regs[1]); err != nil {
+		return err
+	}
+	r := &f.Regs[2]
+	if w.p.Type == progs.TypeSKLookup {
+		switch {
+		case isZero(r), r.Type == PtrToSocket:
+		case r.Type == PtrToSocketOrNull && w.c.since(5, 15) && (r.Ref == 0 || w.c.since(7, 3)):
+		case r.Type == PtrToSockCommon, r.Type == PtrToSockCommonOrNull, r.Type == PtrToTCPSock, r.Type == PtrToTCPSockOrNull,
+			r.Type == PtrToBTFID, r.Type == PtrToBTFIDOrNull:
+			return notImpl("R2 of type %s passed to bpf_sk_assign in an sk_lookup program", typeName(r))
+		default:
+			return typeMismatch(2, r, "sock")
+		}
+	} else {
+		switch r.Type {
+		case PtrToSockCommon, PtrToSocket, PtrToTCPSock:
+		case PtrToBTFID:
+			return notImpl("BTF pointer passed to bpf_sk_assign")
+		default:
+			return typeMismatch(2, r, "sock_common, sock, tcp_sock")
+		}
+	}
+	for regno := 1; regno <= 5; regno++ {
+		f.Regs[regno] = notInit()
+	}
+	f.Regs[0] = unknownScalar()
+	return nil
 }
 
 // skStorageArg checks the arguments of bpf_sk_storage_get and

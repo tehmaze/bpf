@@ -32,12 +32,14 @@ var socketHelpers = map[string]bool{
 
 // socketTypeHelpers adds the helpers of one program type: bpf_sock_map_update
 // and bpf_sock_hash_update change a socket map from a sock_ops program,
-// bpf_sk_select_reuseport picks the socket of a reuseport program, and
+// bpf_sk_select_reuseport picks the socket of a reuseport program and
+// bpf_sk_assign that of a packet in an sk_lookup program, and
 // bpf_getsockopt, which is judged but never accepted, reads an option of the
 // socket of a sock_ops program.
 var socketTypeHelpers = map[progs.Type]map[string]bool{
 	progs.TypeSockOps:     {"sock_map_update": true, "sock_hash_update": true, "getsockopt": true},
 	progs.TypeSKReuseport: {"sk_select_reuseport": true},
+	progs.TypeSKLookup:    {"sk_assign": true},
 }
 
 // socketTypeHelper returns an error wrapping [ErrNotImplemented] for a call
@@ -66,10 +68,11 @@ func packetWriteUnjudged(t progs.Type) bool { return t == progs.TypeSKSKB }
 //   - bpf_sock_map_update takes a sockmap, bpf_sock_hash_update a sockhash;
 //   - bpf_sk_select_reuseport takes a reuseport socket array, and from Linux
 //     5.10 a sockmap or a sockhash;
-//   - an sk_skb program may look a socket map up, a sock_ops, sk_lookup or
-//     sk_reuseport program may delete from one, an sk_lookup and an
-//     sk_reuseport program may update one, and from Linux 5.10 a sock_ops
-//     program may not.
+//   - an sk_skb program may look a socket map up, and an sk_lookup program a
+//     sockmap;
+//   - a sock_ops, sk_lookup or sk_reuseport program may delete from a socket
+//     map, an sk_lookup and an sk_reuseport program may update one, and from
+//     Linux 5.10 a sock_ops program may not.
 func (w *walker) socketMapUse(helper string, m *MapSpec) error {
 	if m == nil {
 		return nil
@@ -100,7 +103,7 @@ func (w *walker) socketMapUse(helper string, m *MapSpec) error {
 	}
 	switch helper {
 	case "map_lookup_elem":
-		if t != progs.TypeSKSKB {
+		if t != progs.TypeSKSKB && (t != progs.TypeSKLookup || m.Type != maps.TypeSockMap) {
 			return notImpl("lookup in a socket map from %v programs", t)
 		}
 	case "map_update_elem":

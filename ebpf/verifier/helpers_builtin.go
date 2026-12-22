@@ -136,6 +136,11 @@ var builtinDefs = []helperDef{
 	// store the number through a pointer to eight bytes.
 	{"strtol", []ebpf.ArgKind{aMem, aSize, aAny, aLong}, ebpf.RetInteger, false},
 	{"strtoul", []ebpf.ArgKind{aMem, aSize, aAny, aLong}, ebpf.RetInteger, false},
+
+	// The length and the contents of an XDP packet, which may lie in
+	// several buffers. Neither moves the packet.
+	{"xdp_get_buff_len", []ebpf.ArgKind{aCtx}, ebpf.RetInteger, false},
+	{"xdp_load_bytes", []ebpf.ArgKind{aCtx, aAny, aUninit, aSize}, ebpf.RetInteger, false},
 }
 
 // changesPacket names the helpers that may move or rewrite packet data,
@@ -202,6 +207,7 @@ var reviewedHelpers = map[string]bool{
 	"csum_update":            true, "skb_load_bytes_relative": true, "sk_storage_get": true, "sk_storage_delete": true,
 	"get_netns_cookie": true, "check_mtu": true, "get_retval": true, "set_retval": true, "xdp_store_bytes": true,
 	"get_task_stack": true, "d_path": true, "find_vma": true, "copy_from_user_task": true,
+	"fib_lookup": true, "redirect_neigh": true, "redirect_peer": true, "skb_get_tunnel_opt": true, "skb_set_tunnel_opt": true,
 }
 
 // helper looks a helper prototype up: in the configured table, else in
@@ -250,6 +256,29 @@ func packetArg(name string, r *regState) error {
 		return errf(KindMemAccess, "helper access to the packet is not allowed")
 	}
 	return nil
+}
+
+// helperTypes lists the program types that may call a helper, for the
+// helpers that only a few of them have. The oracle's kernels refuse the call
+// in every other type that it tried; one that it did not try is left
+// unjudged.
+var helperTypes = map[string][]progs.Type{
+	"fib_lookup":         {progs.TypeSchedCLS, progs.TypeSchedACT, progs.TypeXDP},
+	"redirect_neigh":     {progs.TypeSchedCLS, progs.TypeSchedACT},
+	"redirect_peer":      {progs.TypeSchedCLS, progs.TypeSchedACT},
+	"skb_get_tunnel_opt": {progs.TypeSchedCLS, progs.TypeSchedACT, progs.TypeLWTXmit},
+	"skb_set_tunnel_opt": {progs.TypeSchedCLS, progs.TypeSchedACT, progs.TypeLWTXmit},
+	"sk_assign":          {progs.TypeSchedCLS, progs.TypeSchedACT, progs.TypeSKLookup},
+	"xdp_get_buff_len":   {progs.TypeXDP},
+	"xdp_load_bytes":     {progs.TypeXDP},
+}
+
+// helperTypeUnjudged reports whether the oracle has no verdict on a call of
+// the helper called name in a program of type t that typeDeniesHelper left
+// alone.
+func helperTypeUnjudged(t progs.Type, name string) bool {
+	types, ok := helperTypes[name]
+	return ok && t != progs.TypeUnspec && !slices.Contains(types, t)
 }
 
 // helperRule restricts a helper to the program types of the kernel that has

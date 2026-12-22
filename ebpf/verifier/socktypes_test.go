@@ -350,8 +350,37 @@ func TestSockSKLookup(t *testing.T) {
 		{name: "sk_lookup returns 2", typ: lk, attach: at, insns: []ebpf.Instruction{ebpf.Mov64Imm(r0, 2), ebpf.Exit()},
 			want: "At program exit the register R0"},
 		{name: "sk_lookup looks up a socket map", typ: lk, attach: at, kernel: "6.1",
-			insns: concat(key(), []ebpf.Instruction{ebpf.LdMapFD(r1, mSockMap), ebpf.CallImm(hMapLookup)}, ctrl()), want: "not implemented"},
+			insns: concat(key(), []ebpf.Instruction{ebpf.LdMapFD(r1, mSockMap), ebpf.CallImm(hMapLookup)}, ctrl()), want: "Unreleased reference"},
+		{name: "sk_lookup looks up a socket hash", typ: lk, attach: at, kernel: "6.1",
+			insns: concat(key(), []ebpf.Instruction{ebpf.LdMapFD(r1, mSockHash), ebpf.CallImm(hMapLookup)}, ctrl()), want: "not implemented"},
+		{name: "sk_lookup assigns NULL", typ: lk, attach: at, kernel: "5.10", insns: assign(ebpf.Mov64Imm(r2, 0))},
+		{name: "sk_lookup assigns a number", typ: lk, attach: at, kernel: "5.10", insns: assign(ebpf.Mov64Imm(r2, 1)), want: "R2 type=scalar expected=sock"},
+		{name: "sk_lookup assigns the context", typ: lk, attach: at, kernel: "6.1", insns: assign(ebpf.Mov64Reg(r2, r1)), want: "R2 type=ctx expected=sock"},
+		{name: "sk_lookup assigns ctx->sk unchecked on 5.10", typ: lk, attach: at, kernel: "5.10", insns: assign(ebpf.LdxDW(r2, r1, 0)), want: "R2 type=sock_or_null expected=sock"},
+		{name: "sk_lookup assigns ctx->sk unchecked on 5.15", typ: lk, attach: at, kernel: "5.15", insns: assign(ebpf.LdxDW(r2, r1, 0))},
+		{name: "sk_lookup assigns from a map", typ: lk, attach: at, kernel: "5.10", insns: assignFromMap(true)},
+		{name: "sk_lookup assigns from a map unchecked on 7.2", typ: lk, attach: at, kernel: "7.2", insns: assignFromMap(false), want: "R2 type=sock_or_null expected=sock"},
+		{name: "sk_lookup assigns from a map unchecked on 7.3", typ: lk, attach: at, kernel: "7.3", insns: assignFromMap(false)},
 	})
+}
+
+// assign calls bpf_sk_assign with the socket that sk puts in R2.
+func assign(sk ...ebpf.Instruction) []ebpf.Instruction {
+	return concat(sk, []ebpf.Instruction{ebpf.Mov64Imm(r3, 0), ebpf.CallImm(helperSkAssign)}, ctrl())
+}
+
+// assignFromMap looks a socket up in the sockmap, passes it to bpf_sk_assign,
+// after a check for NULL when checked, and releases it.
+func assignFromMap(checked bool) []ebpf.Instruction {
+	check := []ebpf.Instruction{ebpf.JneImm(r7, 0, 2), ebpf.Mov64Imm(r0, 1), ebpf.Exit()}
+	call := []ebpf.Instruction{ebpf.Mov64Reg(r1, r6), ebpf.Mov64Reg(r2, r7), ebpf.Mov64Imm(r3, 0), ebpf.CallImm(helperSkAssign)}
+	release := []ebpf.Instruction{ebpf.Mov64Reg(r1, r7), ebpf.CallImm(hSkRelease)}
+	lookup := concat([]ebpf.Instruction{ebpf.Mov64Reg(r6, r1)}, key(),
+		[]ebpf.Instruction{ebpf.LdMapFD(r1, mSockMap), ebpf.CallImm(hMapLookup), ebpf.Mov64Reg(r7, r0)})
+	if checked {
+		return concat(lookup, check, call, release, ctrl())
+	}
+	return concat(lookup, call, check, release, ctrl())
 }
 
 func TestSockSockOps(t *testing.T) {

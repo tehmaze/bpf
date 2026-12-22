@@ -51,6 +51,7 @@
   },
   "sysctl": {},
   "isa": {"present":["jmp32","call_local","ldimm64_map_value","call_kfunc","atomic_add32","atomic_logic","atomic_fetch","atomic_xchg","atomic_cmpxchg","ldimm64_func","bounded_loops","large_programs"],"absent":["memsx","sdiv","movsx","bswap","gotol","may_goto","load_acquire","store_release","addr_space_cast","gotox","callbacks"]},
+  "features": {"present":["mainline_tracepoint_fields"],"absent":["bpf_lsm"]},
   "progTypes": {"present":"1-19,21-31","absent":"20,32"},
   "attachTypes": {
     "present": "0-15,17-22,28-41",

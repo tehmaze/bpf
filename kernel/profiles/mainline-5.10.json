@@ -9,6 +9,7 @@
   "config": {},
   "sysctl": {},
   "isa": {"present":["jmp32","call_local","ldimm64_map_value","atomic_add32","bounded_loops","large_programs"],"absent":["call_kfunc","atomic_logic","atomic_fetch","atomic_xchg","atomic_cmpxchg","memsx","sdiv","movsx","bswap","gotol","ldimm64_func","may_goto","load_acquire","store_release","addr_space_cast","gotox","callbacks"]},
+  "features": {"present":["bpf_lsm","mainline_tracepoint_fields"],"absent":[]},
   "progTypes": {"present":"1-30","absent":"31-32"},
   "attachTypes": {
     "present": "0-22,28-37",

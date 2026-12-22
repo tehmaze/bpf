@@ -36,6 +36,32 @@ Tetragon accepts the policy in both cases, and gives another result.
 | `rateLimit` (Linux 5.3) | Drops an event that repeats within the interval. Older kernels ignore the option. | Never drops an event, and says so in a note. | see [large programs](#large-programs) |
 | Tracepoint fields | `args[].index` counts the fields in the tracepoint's format file. Some distribution kernels have one common field more, so an index points at another field there. | Takes the arguments of the event as they are. `lint` checks the index. | `Feature(kernel.FeatureMainlineTracepointFields)` |
 
+## System calls on arm64
+
+arm64 has no `open`, `unlink`, `link`, `symlink` or `dup2` system call. Its
+64-bit programs call `openat`, `unlinkat`, `linkat`, `symlinkat` and `dup3`. The
+kernel still has functions such as `__arm64_sys_open`, some of them for 32-bit
+programs, so Tetragon loads a policy with a kprobe on `sys_open` and the kprobe
+never sees a 64-bit program. The arguments differ too: the path is argument 0 of
+`open` and argument 1 of `openat`.
+
+`lint` warns about such a kprobe when the kernel profile is of an arm64 kernel,
+and names the function that arm64 programs use. It does not warn when the policy
+has a kprobe on that function as well.
+
+With the system calls renamed, the agent gives the same results on arm64 as on
+x86_64. The recordings in `tetragon/testdata/oracle-arm64` repeat policies and
+workloads of the x86_64 set on Linux 6.12, and the steps of a workload have the
+same events and actions, and end the same way. They differ in four places:
+
+- That arm64 kernel has no kprobe-multi, so each kprobe keeps its own
+  `matchBinaries`, as in [Verdicts that change](#verdicts-that-change).
+- A kprobe on `sys_openat` also sees the files that a program opens when it
+  starts. The x86_64 policy names `sys_open`, which those programs do not call.
+- One file that the workload program opens at its start exists only on the
+  arm64 kernel.
+- The arm64 workload makes no 32-bit system calls.
+
 ## Policies that are refused
 
 Tetragon does not load the policy when the kernel or the setup lacks what it
@@ -49,7 +75,7 @@ asks the queries of this table.
 | `Override` on a uprobe | a kernel that lets a uprobe program write registers (Linux 6.18) | `Feature(kernel.FeatureUprobeRegsWrite)` |
 | `lsmhooks` | an active BPF LSM: `bpf` in the kernel's list of security modules, which the `lsm=` boot parameter can change | `ProgramType(progs.TypeLSM)`, `Feature(kernel.FeatureBPFLSM)` |
 | `Sigkill` on a kprobe | the helper `bpf_send_signal` (Linux 5.3) | `Helper(ebpf.HelperSendSignal)` |
-| two kprobes on one function | kprobes attached one by one | - |
+| two kprobes on one function | kprobes attached one by one | `AttachType(progs.TypeKprobe, progs.AttachTraceKprobeMulti)` |
 | an `Equal` value of more than 510 bytes | Linux 5.11, where the limit is 4094 bytes. Before 5.4 the limit is 143. The parser warns about a value of more than 510 bytes. | - |
 
 An `Override` on an LSM hook has no needs of its own: the hook returns the

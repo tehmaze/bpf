@@ -50,6 +50,11 @@ func TestLint(t *testing.T) {
 			stdout: []string{"warning override-ok: cannot tell: Override on a system call needs a kernel built with CONFIG_BPF_KPROBE_OVERRIDE"},
 		},
 		{
+			name: "system call that arm64 programs do not make", code: exitOK,
+			args:   []string{"lint", "-profile", "oracle-9-uek8-arm64", lintdata + "/arm64-open.yaml"},
+			stdout: []string{"warning arm64-open/kprobe sys_open: cannot tell whether the hook ever runs", "they use sys_openat"},
+		},
+		{
 			name: "features of another architecture", code: exitOK,
 			args:   []string{"lint", "-profile", "oracle-9-uek8-arm64", "-features", "oracle-9-uek8", lintdata + "/override-ok.yaml"},
 			stdout: []string{"warning override-ok: cannot tell: the features are those of a kernel for x86_64 and the kernel profile is for arm64"},

@@ -52,7 +52,8 @@ type Finding struct {
 	Message string
 
 	// Unknown is set for a warning that the lint cannot tell whether the policy
-	// works, because the kernel's data does not say.
+	// works: the kernel's data does not say, or it depends on the programs that
+	// run there.
 	Unknown bool
 }
 
@@ -141,6 +142,8 @@ func (l *linter) policy() {
 		o, s := l.hook(h)
 		override, signal = override || o && h.Syscall, signal || s
 	}
+
+	l.duplicates()
 
 	for _, h := range l.pol.Spec.Tracepoints {
 		o, s := l.hook(h)
@@ -285,6 +288,10 @@ func (l *linter) kprobe(h *tetragon.Hook, label string, override bool) {
 			}
 		}
 
+		if len(found) > 0 {
+			l.unreached(h, label, name)
+		}
+
 		// A function on the kernel's kprobe blacklist cannot be probed; the
 		// attach fails. This holds whether or not the hook overrides.
 		if i := slices.IndexFunc(found, l.kern.Blacklisted); i >= 0 {
@@ -327,26 +334,13 @@ func (l *linter) overrideMulti(label string) {
 	}
 }
 
-// kprobeMulti says whether Tetragon attaches the kprobes of a policy that has
-// an Override with kprobe-multi.
-func (l *linter) kprobeMulti() kernel.State {
-	if l.opts.NoKprobeMulti {
-		return kernel.Absent
-	}
+// optionNoKprobeMulti reports whether the policy turns kprobe-multi off.
+func (l *linter) optionNoKprobeMulti() bool {
+	return slices.ContainsFunc(l.pol.Spec.Options, func(o tetragon.Option) bool {
+		on, err := strconv.ParseBool(o.Value)
 
-	for _, o := range l.pol.Spec.Options {
-		if on, err := strconv.ParseBool(o.Value); o.Name == "disable-kprobe-multi" && err == nil && on {
-			return kernel.Absent
-		}
-	}
-
-	// On arm64 Tetragon attaches the kprobes of such a policy one by one,
-	// whatever the kernel has.
-	if l.kern != nil && l.kern.Arch == "arm64" {
-		return kernel.Absent
-	}
-
-	return l.feat.AttachType(progs.TypeKprobe, progs.AttachTraceKprobeMulti)
+		return o.Name == "disable-kprobe-multi" && err == nil && on
+	})
 }
 
 // overrideReturn checks that the kernel has bpf_override_return, which an
@@ -454,7 +448,10 @@ func oneEdit(a, b string) bool {
 func (l *linter) resolve(h *tetragon.Hook, name string) []string {
 	cands := []string{name}
 
-	if h.Syscall {
+	switch {
+	case h.Syscall && strings.Contains(name, "/"):
+		cands = []string{l.symbol(h, name)} // the entry names the ABI
+	case h.Syscall:
 		cands = append(cands, "__se_"+name)
 
 		switch l.kern.Arch {

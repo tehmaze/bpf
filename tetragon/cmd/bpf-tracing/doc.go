@@ -82,7 +82,8 @@
 // carry out on their function, and actions the kernel has no helper, program type
 // or attach type for.
 // -no-kprobe-multi says the agent attaches kprobes one by one. What the kernel's
-// data does not settle is printed as a warning; -W adds the other warnings. The
+// data does not settle is printed as a warning, and so is a kprobe that no
+// 64-bit program on arm64 reaches; -W adds the other warnings. The
 // exit status is 1 when a policy cannot work on the kernel, and not for a
 // warning.
 //

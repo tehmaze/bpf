@@ -25,6 +25,11 @@
 // and the filter never matches, so Lint reports the operator as an error when the
 // profile does not list the function and its release is older.
 //
+// Tetragon refuses two kprobes on one function when it attaches the kprobes with
+// kprobe-multi, also when one of them is in a list or is a return probe. Lint
+// reports that as an error, with the same ways out as for an Override on a
+// security_ function.
+//
 // # Tracepoint argument indexes
 //
 // The index of a tracepoint argument is the position of a field in the record,
@@ -52,6 +57,12 @@
 // than the feature set, Lint says so in a warning with Unknown set, and it does
 // not take an fmod_ret or an LSM program from the set for an arm64 kernel older
 // than 6.12. Use the feature set of the same kernel where there is one.
+//
+// arm64 has no system call for some functions that its kernel does have, such as
+// sys_open and sys_unlink. A kprobe on one of them loads and sees no 64-bit
+// program. Lint gives a warning with Unknown set and names the function of the
+// call that arm64 programs use, sys_openat or sys_unlinkat here, unless the
+// policy has a kprobe on that function too.
 //
 // # Findings
 //

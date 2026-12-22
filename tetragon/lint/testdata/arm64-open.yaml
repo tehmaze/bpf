@@ -1,0 +1,11 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: arm64-open
+spec:
+  kprobes:
+    - call: sys_open
+      syscall: true
+      args:
+        - index: 0
+          type: string

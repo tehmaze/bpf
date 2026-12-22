@@ -21,8 +21,10 @@ package loadcheck_test
 // a null check, two paths that converge on one store into a zeroed slot with a
 // bounded value on one and an unknown value on the other, a bpf_loop whose
 // callback itself calls bpf_loop, a nested bpf_loop that carries a value
-// through the entry frame's stack and reads it back unmasked, and a callback
-// that writes a slot on early branches and reads it on a branch explored last.
+// through the entry frame's stack and reads it back unmasked, a callback
+// that writes a slot on early branches and reads it on a branch explored last,
+// and an open-coded num iterator (bpf_iter_num_*) that carries a narrow spill
+// across its back-edge, the same loop-carried shape away from the bpf_loop helper.
 //
 // It runs only in a disposable guest (bpf-loadcheck run sets
 // LOADCHECK_DISPOSABLE_KERNEL=1), with a small default count.
@@ -36,13 +38,16 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/btf"
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/ebpf/verifier"
@@ -143,7 +148,7 @@ var valSizes = []uint32{8, 16, 32, 64}
 
 // prFamilies are the non-base families; genRecipe picks base half the time and
 // one of these otherwise.
-var prFamilies = []string{"subprog", "twomaps", "samereg", "mixedslot", "ptrspill", "stackzero", "constkey", "mergezero", "nestloop", "loopcarry", "lateuse"}
+var prFamilies = []string{"subprog", "twomaps", "samereg", "mixedslot", "ptrspill", "stackzero", "constkey", "mergezero", "nestloop", "loopcarry", "lateuse", "iternum"}
 
 // genRecipe draws a program shape from rng.
 // pfOnly, from PRUNE_FUZZ_ONLY, restricts the generator to one family (or
@@ -309,6 +314,21 @@ func genFamily(rng *rand.Rand, r *recipe) {
 		r.valSz = 8
 		r.vals = []uint32{8}
 		r.p = []int{[]int{7, 15}[rng.IntN(2)], rng.IntN(2), rng.IntN(2), rng.IntN(2), rng.IntN(2), rng.IntN(3)}
+	case "iternum":
+		// An open-coded num iterator (bpf_iter_num_new/next/destroy, Linux
+		// 6.4) that carries a narrow 1-, 2- or 4-byte spill across the back
+		// edge and reads it back unmasked to offset an 8-byte map value, the
+		// loop-carried shape away from the bpf_loop helper. The kernel probe of
+		// the loop-carried-bound fix covers bpf_loop only; this gives the
+		// iterator path its own cells. p0: spill width (0 one byte, 1 two, 2
+		// four); p1: carry mode (0 direct, 1 a later iteration, 2 chained
+		// through a spare slot, 3 the slot's spill size changes between
+		// iterations); p2: read the slot as u64; p3: iterator end; p4: the
+		// iteration the large write starts on; p5: the mask on the stored byte.
+		r.valSz = 8
+		r.vals = []uint32{8}
+		cnt := 2 + rng.IntN(3)
+		r.p = []int{rng.IntN(3), rng.IntN(4), rng.IntN(2), cnt, 1 + rng.IntN(cnt-1), []int{3, 7, 15, 31}[rng.IntN(4)]}
 	}
 }
 
@@ -349,6 +369,11 @@ type prog struct {
 	insns []ebpf.Instruction
 	fi    []loadcheck.FuncInfo
 	btf   []byte
+	// exts are the kfuncs the program calls: a CALL with source CallKfunc
+	// names exts[Imm]. The verifier judges them by name; the kernel load
+	// resolves each to its vmlinux BTF func id. Only the iterator family
+	// sets them.
+	exts []ebpf.Extern
 }
 
 // build assembles the program of a recipe, dispatching on its family. ok is
@@ -384,6 +409,8 @@ func build(r recipe) (prog, bool) {
 		return buildLoopCarry(r)
 	case "lateuse":
 		return buildLateUse(r)
+	case "iternum":
+		return buildIterNum(r)
 	default:
 		return prog{}, false
 	}
@@ -777,7 +804,7 @@ func buildMergeZero(r recipe) ([]ebpf.Instruction, bool) {
 	lookup0(a, 0, 0)
 	a.Jump(ebpf.JeqImm(ebpf.R0, 0, 0), "null")
 	a.Emit(ebpf.Mov64Reg(ebpf.R9, ebpf.R0)) // save value ptr (prandom clobbers R0)
-	a.Emit(ebpf.StDW(ebpf.R10, -8, 0))       // zero the slot
+	a.Emit(ebpf.StDW(ebpf.R10, -8, 0))      // zero the slot
 	a.Emit(ebpf.LdxW(ebpf.R8, ebpf.R6, skbLen))
 	// Filler branches before the merge, to move where a state is stored.
 	for i := 0; i < r.p[1]; i++ {
@@ -840,7 +867,7 @@ func buildNestLoop(r recipe) (prog, bool) {
 	a.Emit(ebpf.CallImm(ebpf.HelperMapLookupElem))
 	a.Jump(ebpf.JeqImm(ebpf.R0, 0, 0), "mexit")
 	a.Emit(ebpf.Mov64Reg(ebpf.R6, ebpf.R0)) // R6 = value ptr
-	a.Emit(ebpf.StDW(ebpf.R10, -16, 0))      // zero the ctx slot
+	a.Emit(ebpf.StDW(ebpf.R10, -16, 0))     // zero the ctx slot
 	a.Emit(ebpf.Mov64Imm(ebpf.R1, int32(n)))
 	a.LdFunc(ebpf.R2, "outer")
 	a.Emit(ebpf.Mov64Reg(ebpf.R3, ebpf.R10))
@@ -909,8 +936,8 @@ func buildLoopCarry(r recipe) (prog, bool) {
 	a.Emit(ebpf.CallImm(ebpf.HelperMapLookupElem))
 	a.Jump(ebpf.JeqImm(ebpf.R0, 0, 0), "mexit")
 	a.Emit(ebpf.Mov64Reg(ebpf.R6, ebpf.R0)) // value ptr
-	a.Emit(ebpf.StDW(ebpf.R10, -24, 0))      // value slot = 0
-	a.Emit(ebpf.StDW(ebpf.R10, -16, 0))      // counter/spare slot = 0
+	a.Emit(ebpf.StDW(ebpf.R10, -24, 0))     // value slot = 0
+	a.Emit(ebpf.StDW(ebpf.R10, -16, 0))     // counter/spare slot = 0
 	a.Emit(ebpf.Mov64Imm(ebpf.R1, int32(n)))
 	a.LdFunc(ebpf.R2, "outer")
 	a.Emit(ebpf.Mov64Reg(ebpf.R3, ebpf.R10))
@@ -1109,6 +1136,187 @@ func buildLateUse(r recipe) (prog, bool) {
 	return prog{insns: insns, fi: fi, btf: blob}, true
 }
 
+// iterNames are the kfuncs the iterator family calls, in the order its
+// instructions index them.
+var iterNames = []string{"bpf_iter_num_new", "bpf_iter_num_next", "bpf_iter_num_destroy"}
+
+// buildIterNum builds the iterator form of the loop-carried shape: an
+// open-coded num iterator (bpf_iter_num_*, Linux 6.4) that carries a narrow
+// 1/2/4-byte spill in a stack slot across its back-edge and, after the loop,
+// reads the slot unmasked to offset an 8-byte map value. The carry modes mirror
+// the bpf_loop loopcarry family (direct, a later iteration, chained through a
+// spare slot, the slot's spill size changing between iterations), so a bound a
+// prune drops across iterations shows as a load the kernel refuses. The kfunc
+// calls index exts; the verifier judges them by name and the kernel load
+// resolves each to its vmlinux BTF func id.
+func buildIterNum(r recipe) (prog, bool) {
+	width := []int{1, 2, 4}[r.p[0]]
+	mode, readU64 := r.p[1], r.p[2] == 1
+	cnt, thr, msk := r.p[3], r.p[4], r.p[5]
+	tagN := 0
+	tag := func() string { tagN++; return strconv.Itoa(tagN) }
+	a := &ebpf.Assembler{}
+	// stx and ldx store and load the carry at the recipe's spill width.
+	stx := func(off int16, src ebpf.Register) ebpf.Instruction {
+		switch width {
+		case 1:
+			return ebpf.StxB(ebpf.R10, src, off)
+		case 2:
+			return ebpf.StxH(ebpf.R10, src, off)
+		default:
+			return ebpf.StxW(ebpf.R10, src, off)
+		}
+	}
+	ldx := func(dst ebpf.Register, off int16) ebpf.Instruction {
+		switch width {
+		case 1:
+			return ebpf.LdxB(dst, ebpf.R10, off)
+		case 2:
+			return ebpf.LdxH(dst, ebpf.R10, off)
+		default:
+			return ebpf.LdxW(dst, ebpf.R10, off)
+		}
+	}
+	// kf calls iterNames[i]; the immediate is the extern index until the
+	// kernel load rewrites it to a BTF id.
+	kf := func(i int32) ebpf.Instruction { return ebpf.Instruction{Op: ebpf.OpCall, Src: ebpf.CallKfunc, Imm: i} }
+
+	// Look a map value up (key at fp-8); R6 is the value pointer across the
+	// loop. The carry slot (fp-24) and the spare slot (fp-32) start zeroed, so
+	// a later u64 read of the carry slot reads initialised stack.
+	a.Emit(ebpf.StDW(ebpf.R10, -8, 0))
+	a.Emit(ebpf.Mov64Reg(ebpf.R2, ebpf.R10))
+	a.Emit(ebpf.Add64Imm(ebpf.R2, -8))
+	a.Emit(ebpf.LdMapFD(ebpf.R1, 0))
+	a.Emit(ebpf.CallImm(ebpf.HelperMapLookupElem))
+	a.Jump(ebpf.JeqImm(ebpf.R0, 0, 0), "mexit")
+	a.Emit(ebpf.Mov64Reg(ebpf.R6, ebpf.R0))
+	a.Emit(ebpf.StDW(ebpf.R10, -24, 0))
+	a.Emit(ebpf.StDW(ebpf.R10, -32, 0))
+
+	// it = bpf_iter_num_new(&it at fp-16, 0, cnt).
+	a.Emit(ebpf.Mov64Reg(ebpf.R1, ebpf.R10))
+	a.Emit(ebpf.Add64Imm(ebpf.R1, -16))
+	a.Emit(ebpf.Mov64Imm(ebpf.R2, 0))
+	a.Emit(ebpf.Mov64Imm(ebpf.R3, int32(cnt)))
+	a.Emit(kf(0))
+
+	a.Label("loop")
+	a.Emit(ebpf.Mov64Reg(ebpf.R1, ebpf.R10))
+	a.Emit(ebpf.Add64Imm(ebpf.R1, -16))
+	a.Emit(kf(1)) // bpf_iter_num_next
+	a.Jump(ebpf.JeqImm(ebpf.R0, 0, 0), "done")
+	switch mode {
+	case 1:
+		// Later iteration: a counter in the spare slot gates the large write,
+		// so it reaches the carry slot only once thr iterations have run.
+		a.Emit(ebpf.LdxDW(ebpf.R3, ebpf.R10, -32))
+		a.Emit(ebpf.Add64Imm(ebpf.R3, 1))
+		a.Emit(ebpf.StxDW(ebpf.R10, ebpf.R3, -32))
+		a.Emit(ebpf.CallImm(ebpf.HelperGetPrandomU32))
+		a.Emit(ebpf.Mov64Reg(ebpf.R4, ebpf.R0))
+		small := "it_small" + tag()
+		store := "it_store" + tag()
+		a.Jump(ebpf.JleImm(ebpf.R3, int32(thr), 0), small)
+		a.Emit(ebpf.And64Imm(ebpf.R4, int32(msk)))
+		a.Jump(ebpf.JA(0), store)
+		a.Label(small)
+		a.Emit(ebpf.And64Imm(ebpf.R4, 7))
+		a.Label(store)
+		a.Emit(stx(-24, ebpf.R4))
+	case 2:
+		// Chained: the carry slot gets the spare slot's old narrow byte, then
+		// the spare slot gets the new masked byte, so a large value needs a
+		// second iteration to reach the slot the entry reads.
+		a.Emit(ldx(ebpf.R3, -32))
+		a.Emit(stx(-24, ebpf.R3))
+		a.Emit(ebpf.CallImm(ebpf.HelperGetPrandomU32))
+		a.Emit(ebpf.Mov64Reg(ebpf.R4, ebpf.R0))
+		a.Emit(ebpf.And64Imm(ebpf.R4, int32(msk)))
+		a.Emit(stx(-32, ebpf.R4))
+	case 3:
+		// Size change: the first iteration writes the carry slot as an 8-byte
+		// zero, later iterations as a narrow byte, so the slot's spill size
+		// differs between iterations.
+		narrow := "it_narrow" + tag()
+		bdone := "it_bdone" + tag()
+		a.Emit(ebpf.LdxDW(ebpf.R3, ebpf.R10, -32))
+		a.Jump(ebpf.JneImm(ebpf.R3, 0, 0), narrow)
+		a.Emit(ebpf.StDW(ebpf.R10, -24, 0))
+		a.Emit(ebpf.Mov64Imm(ebpf.R3, 1))
+		a.Emit(ebpf.StxDW(ebpf.R10, ebpf.R3, -32))
+		a.Jump(ebpf.JA(0), bdone)
+		a.Label(narrow)
+		a.Emit(ebpf.CallImm(ebpf.HelperGetPrandomU32))
+		a.Emit(ebpf.Mov64Reg(ebpf.R4, ebpf.R0))
+		a.Emit(ebpf.And64Imm(ebpf.R4, int32(msk)))
+		a.Emit(stx(-24, ebpf.R4))
+		a.Label(bdone)
+	default:
+		// Direct: every iteration writes the masked byte into the carry slot.
+		a.Emit(ebpf.CallImm(ebpf.HelperGetPrandomU32))
+		a.Emit(ebpf.Mov64Reg(ebpf.R4, ebpf.R0))
+		a.Emit(ebpf.And64Imm(ebpf.R4, int32(msk)))
+		a.Emit(stx(-24, ebpf.R4))
+	}
+	a.Jump(ebpf.JA(0), "loop")
+
+	a.Label("done")
+	a.Emit(ebpf.Mov64Reg(ebpf.R1, ebpf.R10))
+	a.Emit(ebpf.Add64Imm(ebpf.R1, -16))
+	a.Emit(kf(2)) // bpf_iter_num_destroy
+	if readU64 {
+		a.Emit(ebpf.LdxDW(ebpf.R7, ebpf.R10, -24))
+	} else {
+		a.Emit(ldx(ebpf.R7, -24))
+	}
+	a.Emit(ebpf.Mov64Reg(ebpf.R1, ebpf.R6))
+	a.Emit(ebpf.Add64Reg(ebpf.R1, ebpf.R7)) // no mask: the loop's bound decides
+	a.Emit(ebpf.LdxB(ebpf.R3, ebpf.R1, 0))
+	a.Label("mexit")
+	a.Emit(ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit())
+
+	insns, err := a.Assemble()
+	if err != nil || a.Len() != len(insns) {
+		return prog{}, false
+	}
+	exts := make([]ebpf.Extern, len(iterNames))
+	for i, n := range iterNames {
+		exts[i] = ebpf.Extern{Name: n, Kind: ebpf.ExternKfunc}
+	}
+	return prog{insns: insns, exts: exts}, true
+}
+
+// vmlinuxKfuncIDs resolves kfunc names to their vmlinux BTF func ids, once per
+// run. err is set when the kernel has no BTF or lacks one of the functions (an
+// older kernel), in which case the iterator family cannot be loaded.
+var (
+	kfuncIDOnce sync.Once
+	kfuncIDs    map[string]int32
+	kfuncIDErr  error
+)
+
+func vmlinuxKfuncIDs(names []string) (map[string]int32, error) {
+	kfuncIDOnce.Do(func() {
+		spec, err := btf.LoadFile(btf.KernelPath)
+		if err != nil {
+			kfuncIDErr = err
+			return
+		}
+		m := make(map[string]int32, len(names))
+		for _, n := range names {
+			f := spec.Func(n)
+			if f == nil {
+				kfuncIDErr = fmt.Errorf("no kfunc %s in vmlinux BTF", n)
+				return
+			}
+			m[n] = int32(f.ID) //nolint:gosec // a BTF id
+		}
+		kfuncIDs = m
+	})
+	return kfuncIDs, kfuncIDErr
+}
+
 // verdict is what one side made of a program.
 type verdict int
 
@@ -1120,16 +1328,17 @@ const (
 
 // ourVerdict judges insns with verifier.Verify as of this build, modelling the
 // running kernel. why holds the rejection message.
-func ourVerdict(insns []ebpf.Instruction, r recipe, kv bpf.KernelVersion) (v verdict, why string) {
+func ourVerdict(pr prog, r recipe, kv bpf.KernelVersion) (v verdict, why string) {
 	defer func() {
 		if e := recover(); e != nil {
 			v, why = vPanic, fmt.Sprint(e)
 		}
 	}()
 	p := &verifier.Program{
-		Instructions: insns,
+		Instructions: pr.insns,
 		Type:         progs.TypeSchedCLS,
 		Maps:         r.verifierMaps(),
+		Externs:      pr.exts,
 		GPL:          true,
 	}
 	if _, err := verifier.Verify(p, verifier.WithKernel(kv), verifier.WithComplexityLimit(1_000_000)); err != nil {
@@ -1156,16 +1365,39 @@ var (
 	// A BTF/func_info refusal is a harness shortcoming (a program that needs
 	// func_info we did not supply), never an unsound prune.
 	reBTF = regexp.MustCompile(`func_info|btf|BTF`)
+	// A kfunc the kernel will not let this program type call (or does not
+	// know) is a capability gap, not an unsound prune.
+	reKfunc = regexp.MustCompile(`calling kernel function|kernel function .*is not allowed|is sleepable but|not a known kfunc|unknown kfunc`)
 )
 
 // classifyKernel loads insns on the kernel (load only) and says what came of
 // it. It reuses one map set for the program.
 func classifyKernel(r recipe, p prog) (kernelClass, loadcheck.Result, error) {
+	insns := p.insns
+	if len(p.exts) > 0 {
+		// Rewrite each kfunc call's immediate from its extern index to the
+		// vmlinux BTF func id. A kernel without the BTF or the functions (an
+		// older release) cannot load it: report a capability gap, not a hit.
+		names := make([]string, len(p.exts))
+		for i, x := range p.exts {
+			names[i] = x.Name
+		}
+		ids, err := vmlinuxKfuncIDs(names)
+		if err != nil {
+			return kUnsupported, loadcheck.Result{}, nil
+		}
+		insns = slices.Clone(p.insns)
+		for i := range insns {
+			if insns[i].Op == ebpf.OpCall && insns[i].Src == ebpf.CallKfunc {
+				insns[i].Imm = ids[p.exts[insns[i].Imm].Name]
+			}
+		}
+	}
 	res, err := loadcheck.LoadEBPF(loadcheck.ProgramSpec{
 		Type:         loadcheck.ProgSchedCLS,
 		Name:         "prune_fuzz",
 		License:      "GPL",
-		Instructions: p.insns,
+		Instructions: insns,
 		Maps:         r.kernelMaps(),
 		FuncInfo:     p.fi,
 		BTF:          p.btf,
@@ -1180,7 +1412,7 @@ func classifyKernel(r recipe, p prog) (kernelClass, loadcheck.Result, error) {
 	switch {
 	case res.Errno == syscall.E2BIG || reSize.MatchString(log):
 		return kSize, res, nil
-	case reHelper.MatchString(log):
+	case reHelper.MatchString(log) || reKfunc.MatchString(log):
 		return kHelper, res, nil
 	case reBTF.MatchString(log) || reUnsupp.MatchString(log):
 		return kUnsupported, res, nil
@@ -1267,7 +1499,7 @@ func TestPruneFuzz(t *testing.T) {
 		if !ok {
 			return false
 		}
-		v, _ := ourVerdict(p.insns, r, kv)
+		v, _ := ourVerdict(p, r, kv)
 		if v != vAccept {
 			return false
 		}
@@ -1283,7 +1515,7 @@ func TestPruneFuzz(t *testing.T) {
 			continue
 		}
 		judged++
-		v, why := ourVerdict(p.insns, r, kv)
+		v, why := ourVerdict(p, r, kv)
 		switch v {
 		case vPanic:
 			ourPanic++

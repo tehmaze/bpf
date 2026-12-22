@@ -92,7 +92,7 @@ func TestLint(t *testing.T) {
 		{
 			name: "old features profile", args: []string{"lint", "-kernel-profile", symdata + "/synthetic.json.gz", "-features", "mainline-4.19", lintdata + "/sigkill.yaml"},
 			code:   exitError,
-			stdout: []string{"error sigkill/kprobe security_file_open: kernel has no kprobe-multi attach", "error sigkill: Sigkill/Signal needs bpf_send_signal"},
+			stdout: []string{"error sigkill: Sigkill/Signal needs bpf_send_signal"},
 		},
 		{
 			name: "no kprobe-multi", args: []string{"lint", "-no-kprobe-multi", "-kernel-profile", symdata + "/synthetic.json.gz", "-features", "mainline-4.19", lintdata + "/ok.yaml"},

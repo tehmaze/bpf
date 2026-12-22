@@ -8,7 +8,9 @@
 // What an Override needs depends on the hook. On a system call it takes
 // bpf_override_return: a kernel built with CONFIG_BPF_KPROBE_OVERRIDE, and the
 // function on the error-injection list. On a security_ function it takes an
-// fmod_ret program and neither of those. An LSM hook returns the error itself,
+// fmod_ret program and neither of those, and Tetragon has to attach the kprobes
+// one by one: with --disable-kprobe-multi, the policy option of that name, or on
+// arm64 or a kernel without kprobe-multi. An LSM hook returns the error itself,
 // and a uprobe writes the registers of the process.
 //
 // An LSM hook needs a kernel with BPF LSM programs, the bpf_lsm_ function of its

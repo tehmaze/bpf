@@ -3,6 +3,7 @@ package lint
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/tehmaze/bpf"
@@ -57,7 +58,9 @@ type Finding struct {
 
 // LintOptions tune [Lint].
 type LintOptions struct {
-	// NoKprobeMulti means the agent attaches kprobes one at a time.
+	// NoKprobeMulti means the agent runs with --disable-kprobe-multi and
+	// attaches kprobes one at a time. It also does so by itself on a kernel
+	// without kprobe-multi, which Lint takes from the feature set.
 	NoKprobeMulti bool
 }
 
@@ -232,13 +235,59 @@ func (l *linter) kprobe(h *tetragon.Hook, label string, override bool) {
 
 	if override && !h.Syscall {
 		l.need(label, l.fmodRet(), "Override on a function that is not a system call needs fmod_ret programs, which this kernel lacks")
+
+		if hasOverride(h) {
+			l.overrideMulti(label)
+		}
 	}
 
-	if l.opts.NoKprobeMulti {
-		l.need(label, l.feat.ProgramType(progs.TypeKprobe), "kernel has no kprobe programs")
-	} else {
-		l.need(label, l.feat.AttachType(progs.TypeKprobe, progs.AttachTraceKprobeMulti), "kernel has no kprobe-multi attach")
+	// Without kprobe-multi Tetragon attaches the kprobes one by one, so its
+	// absence is no finding.
+	l.need(label, l.feat.ProgramType(progs.TypeKprobe), "kernel has no kprobe programs")
+}
+
+// hasOverride reports whether h has an Override that Tetragon carries out: the
+// one of a return probe is ignored.
+func hasOverride(h *tetragon.Hook) bool {
+	return slices.ContainsFunc(h.Selectors, func(s *tetragon.Selector) bool {
+		return s != nil && slices.ContainsFunc(s.MatchActions, func(a tetragon.Action) bool { return a.Name == tetragon.ActionOverride })
+	})
+}
+
+// overrideMulti checks an Override through an fmod_ret program, which Tetragon
+// refuses when it attaches the kprobes with kprobe-multi.
+func (l *linter) overrideMulti(label string) {
+	const msg = "Tetragon refuses an Override on a function that is not a system call when it attaches kprobes with kprobe-multi; run it with --disable-kprobe-multi, or set the policy option disable-kprobe-multi to true"
+
+	switch l.kprobeMulti() {
+	case kernel.Present:
+		l.add(SeverityError, label, msg)
+	case kernel.Unknown:
+		l.cannotTell(label, "cannot tell whether the kernel has kprobe-multi: "+msg)
+	case kernel.Absent:
 	}
+}
+
+// kprobeMulti says whether Tetragon attaches the kprobes of a policy that has
+// an Override with kprobe-multi.
+func (l *linter) kprobeMulti() kernel.State {
+	if l.opts.NoKprobeMulti {
+		return kernel.Absent
+	}
+
+	for _, o := range l.pol.Spec.Options {
+		if on, err := strconv.ParseBool(o.Value); o.Name == "disable-kprobe-multi" && err == nil && on {
+			return kernel.Absent
+		}
+	}
+
+	// On arm64 Tetragon attaches the kprobes of such a policy one by one,
+	// whatever the kernel has.
+	if l.kern != nil && l.kern.Arch == "arm64" {
+		return kernel.Absent
+	}
+
+	return l.feat.AttachType(progs.TypeKprobe, progs.AttachTraceKprobeMulti)
 }
 
 // overrideReturn checks that the kernel has bpf_override_return, which an

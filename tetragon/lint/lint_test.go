@@ -198,9 +198,26 @@ func TestLint(t *testing.T) {
 			name: "override on a syscall without BPF_KPROBE_OVERRIDE", policy: "override-ok", kern: kern, feat: stream9,
 			want: []string{"error: Override on a system call needs bpf_override_return, but the kernel is built without CONFIG_BPF_KPROBE_OVERRIDE"},
 		},
-		{name: "override on a security function", policy: "override-security", kern: kern, feat: new612},
-		{name: "override on a security function without BPF_KPROBE_OVERRIDE", policy: "override-security", kern: kern, feat: stream9},
-		{name: "override on a security function with nil features", policy: "override-security", kern: kern},
+		{name: "override on a security function", policy: "override-security", kern: kern, feat: new612, opts: LintOptions{NoKprobeMulti: true}},
+		{name: "override on a security function without BPF_KPROBE_OVERRIDE", policy: "override-security", kern: kern, feat: stream9, opts: LintOptions{NoKprobeMulti: true}},
+		{name: "override on a security function with nil features", policy: "override-security", kern: kern, opts: LintOptions{NoKprobeMulti: true}},
+		{
+			name: "override on a security function with kprobe-multi", policy: "override-security", kern: kern, feat: new612,
+			want: []string{"error: Tetragon refuses an Override on a function that is not a system call when it attaches kprobes with kprobe-multi"},
+		},
+		{name: "override on a security function with the policy option", policy: "override-security-option", kern: kern, feat: new612},
+		{name: "override on a security function without kprobe-multi", policy: "override-security", kern: kern, feat: mainline(t, "mainline-5.15"), want: []string{"warning: cannot tell: Override on a function that is not a system call needs fmod_ret programs"}},
+		{
+			name: "override on a security function with unknown kprobe-multi", policy: "override-security", kern: kern,
+			feat: func() *kernel.Set {
+				b := kernel.NewBuilder("nomulti")
+				b.SetProgramType(progs.TypeKprobe, kernel.Present)
+				b.SetProgramAttachType(progs.TypeTracing, progs.AttachModifyReturn, kernel.Present)
+
+				return b.Set()
+			}(),
+			want: []string{"warning: cannot tell whether the kernel has kprobe-multi: Tetragon refuses an Override"},
+		},
 		{
 			name: "override on a security function without fmod_ret", policy: "override-security", kern: kern,
 			feat: mainline(t, "mainline-5.4"), opts: LintOptions{NoKprobeMulti: true},
@@ -251,13 +268,13 @@ func TestLint(t *testing.T) {
 			want: []string{"warning: cannot tell: Sigkill/Signal needs bpf_send_signal"},
 		},
 		{
-			// mainline-4.19 has send_signal absent and no kprobe-multi.
+			// mainline-4.19 has no send_signal, and no kprobe-multi, which
+			// Tetragon does without.
 			name: "sigkill on 4.19", policy: "sigkill", kern: kern, feat: old419,
-			want: []string{"error: kernel has no kprobe-multi attach", "error: Sigkill/Signal needs bpf_send_signal"},
+			want: []string{"error: Sigkill/Signal needs bpf_send_signal"},
 		},
 		{
 			name: "kprobe-multi absent", policy: "ok", kern: kern, feat: old419,
-			want: []string{"error: kernel has no kprobe-multi attach"},
 		},
 		{
 			name: "kprobe-multi absent but not used", policy: "ok", kern: kern, feat: old419,
@@ -267,9 +284,9 @@ func TestLint(t *testing.T) {
 			name: "kprobe-multi present", policy: "ok", kern: kern, feat: new612,
 		},
 		{
-			name: "kprobe-multi unknown", policy: "ok", kern: kern, feat: kernel.NewBuilder("empty").Set(),
+			name: "nothing known", policy: "ok", kern: kern, feat: kernel.NewBuilder("empty").Set(),
 			want: []string{
-				"warning: cannot tell: kernel has no kprobe-multi attach",
+				"warning: cannot tell: kernel has no kprobe programs",
 				"warning: cannot tell: kernel has no tracepoint programs",
 			},
 		},

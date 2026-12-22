@@ -303,8 +303,13 @@ func parseKallsyms(r io.Reader, arch since.Arch) (map[string]symKind, error) {
 
 // entryName returns the part of an entry point after sys_: the name of the
 // SYSCALL_DEFINE, which is also the name of the tracefs event.
-func entryName(c since.Syscall) string {
-	return strings.TrimPrefix(c.Entry, "sys_")
+func entryName(arch since.Arch, c since.Syscall) string {
+	name := strings.TrimPrefix(c.Entry, "sys_")
+	if arch == since.ArchAARCH64 && name == "personality" {
+		// arm64 puts its own function in the place of the one in the table.
+		return "arm64_personality"
+	}
+	return name
 }
 
 // classifySyscall decides one system call by the method. The result is
@@ -322,7 +327,7 @@ func classifySyscall(method SyscallMethod, arch since.Arch, c since.Syscall, ev 
 			// A call that ignores its arguments is not executed. The
 			// evidence of the other methods stands for it.
 			if ev.Events != nil {
-				st, why := classifyTracefs(c, ev)
+				st, why := classifyTracefs(arch, c, ev)
 				return st, "not executed: " + why
 			}
 			st, why := classifyKallsyms(arch, c, ev)
@@ -337,16 +342,16 @@ func classifySyscall(method SyscallMethod, arch since.Arch, c since.Syscall, ev 
 		}
 		return kernel.Present, "executed: " + o.Errno.Error()
 	}
-	return classifyTracefs(c, ev)
+	return classifyTracefs(arch, c, ev)
 }
 
 // classifyTracefs decides a call from the events of tracefs: the kernel has an
 // event for every call it implements, and none for COND_SYSCALL stubs.
-func classifyTracefs(c since.Syscall, ev syscallEvidence) (kernel.State, string) {
+func classifyTracefs(arch since.Arch, c since.Syscall, ev syscallEvidence) (kernel.State, string) {
 	if ev.Events == nil {
 		return kernel.Unknown, "tracefs has no events/syscalls"
 	}
-	names := []string{entryName(c)}
+	names := []string{entryName(arch, c)}
 	if names[0] == "" || c.Never {
 		// The newest table has no entry point for it (sys_ni_syscall). An
 		// older kernel may still have the call, under the name it was
@@ -369,7 +374,7 @@ func classifyKallsyms(arch since.Arch, c since.Syscall, ev syscallEvidence) (ker
 	if ev.Symbols == nil {
 		return kernel.Unknown, "kallsyms has no symbols"
 	}
-	name := entryName(c)
+	name := entryName(arch, c)
 	if name == "" || c.Never {
 		return kernel.Unknown, "the table maps the call to sys_ni_syscall: no entry point to look for"
 	}

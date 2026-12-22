@@ -259,7 +259,9 @@ func classifyProg(r probeRecord) verdict {
 //     BPF_LINK_CREATE with it, for the attach types made for links. The
 //     arguments are chosen so that a kernel that knows the attach type
 //     fails on them with an errno of its own (linkKnown); one that does not
-//     know it says EINVAL, as do kernels without BPF_LINK_CREATE.
+//     know it says EINVAL, as do kernels without BPF_LINK_CREATE. EOPNOTSUPP
+//     is the answer of a kernel that is built without these links, as an
+//     arm64 kernel without CONFIG_FPROBE is for kprobe_multi.
 //
 //   - "vmap", "vmapctl", "prog" and "vupdate" are the program entries of a
 //     devmap or cpumap: the map with a value that holds a program, the
@@ -362,6 +364,8 @@ func attachByLink(r probeRecord) (verdict, bool) {
 			return present("BPF_LINK_CREATE got past the attach type to the arguments: " + l.String()), true
 		case l.Errno == syscall.EINVAL:
 			return absent("BPF_LINK_CREATE refuses the attach type: EINVAL"), true
+		case l.Errno == syscall.EOPNOTSUPP:
+			return absent("the kernel is built without the links of the attach type: " + l.String()), true
 		}
 		return unknown("BPF_LINK_CREATE: %v", l), true
 	}

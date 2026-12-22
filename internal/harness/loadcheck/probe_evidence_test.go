@@ -316,3 +316,24 @@ func TestProbeSeccompReplay(t *testing.T) {
 		t.Fatal("no recordings in testdata/probe-seccomp: run testdata/probe-seccomp/gen.sh")
 	}
 }
+
+// TestClassifySyscallARM64Personality has the call whose function on arm64 is
+// not the one that the system call table names.
+func TestClassifySyscallARM64Personality(t *testing.T) {
+	call := since.Syscall{Name: "personality", Nr: 92, Entry: "sys_personality"}
+	for _, c := range []struct {
+		name   string
+		method SyscallMethod
+		arch   since.Arch
+		ev     syscallEvidence
+		want   kernel.State
+	}{
+		{"tracefs", SyscallTracefs, since.ArchAARCH64, syscallEvidence{Events: map[string]bool{"arm64_personality": true}}, kernel.Present},
+		{"kallsyms", SyscallKallsyms, since.ArchAARCH64, syscallEvidence{Symbols: map[string]symKind{"__arm64_sys_arm64_personality": symStrong}}, kernel.Present},
+		{"x86_64", SyscallTracefs, since.ArchX86_64, syscallEvidence{Events: map[string]bool{"arm64_personality": true}}, kernel.Absent},
+	} {
+		if got, why := classifySyscall(c.method, c.arch, call, c.ev); got != c.want {
+			t.Errorf("%s: %v (%s), want %v", c.name, got, why, c.want)
+		}
+	}
+}

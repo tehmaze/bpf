@@ -142,7 +142,8 @@ type Program struct {
 	// applied.
 	Raw []ebpf.Instruction
 
-	// Subprograms are the names of the appended functions, in order.
+	// Subprograms are the names of the appended functions, in order. A
+	// caller that changes Instructions keeps this list in step with them.
 	Subprograms []string
 
 	// Maps are the indices into [Collection.Maps] that Instructions refer
@@ -154,7 +155,10 @@ type Program struct {
 	Externs []int
 
 	// FuncInfo are the func_info records of Instructions, InsnOff in
-	// instruction slots; empty without .BTF.ext.
+	// instruction slots; empty without .BTF.ext. A caller that changes
+	// Instructions moves these records with them: [Collection.NewVM] passes
+	// them to [ebpf.New], which fails when a record no longer falls on the
+	// start of an instruction.
 	FuncInfo []btf.FuncInfo
 
 	// Lines is the line information of Instructions; empty without

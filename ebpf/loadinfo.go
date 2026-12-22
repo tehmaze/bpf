@@ -71,7 +71,7 @@ func (c *config) checkLoadInfo(insns []Instruction) error {
 		case i > 0 && fi.InsnOff <= li.FuncInfo[i-1].InsnOff:
 			return fmt.Errorf("ebpf: load info: func_info %d at slot %d is not after slot %d", i, fi.InsnOff, li.FuncInfo[i-1].InsnOff)
 		case !starts[fi.InsnOff]:
-			return fmt.Errorf("ebpf: load info: func_info %d at slot %d is not the start of an instruction", i, fi.InsnOff)
+			return fmt.Errorf("ebpf: load info: func_info %d at slot %d is not the start of an instruction (were the instructions changed without their func_info?)", i, fi.InsnOff)
 		}
 		if t := li.BTF.Type(fi.TypeID); t == nil || t.Kind != btf.KindFunc {
 			return fmt.Errorf("ebpf: load info: func_info %d: type %d is not a FUNC", i, fi.TypeID)

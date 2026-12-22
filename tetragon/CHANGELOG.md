@@ -48,5 +48,12 @@ and the module intends to follow [Semantic Versioning](https://semver.org/).
   have it. It suggests a listed name that is one typing error away.
 - `docs/tetragon.md` lists the results that depend on the kernel or the agent's
   flags.
+- `bpf-tracing lint` accepts kernels without kprobe-multi, and reports an
+  `Override` on a `security_` function that Tetragon refuses with
+  kprobe-multi.
+- `tetragon`: a verdict that depends on namespaces or capabilities missing from
+  the event is unknown instead of no match.
+- `SubString` and `SubStringIgnCase` matches name the kernels they never match
+  on, and `bpf-tracing lint` reports them there.
 - `bpf-tracing lint` flags a uprobe `Override` on kernels without uprobe
   register writes (Linux 6.18).

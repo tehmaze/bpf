@@ -63,10 +63,12 @@
 // testdata/kernel-verdicts.tsv holds, for every program of the Cilium CI
 // objects at CI load 0, the census result and what the kernel the build
 // targets made of it; testdata/kernel-agreement.md counts them per kernel
-// and reason. TestKernelAgreement judges the first build of every program
+// and reason. The "#" lines of the first name the Cilium release, the
+// SHA-256 of the objects and the kernel images. TestKernelAgreement judges the first build of every program
 // family again, leaving out the programs refused as too large, and fails
 // when a program that verified no longer does or when the census accepts
-// one the kernel refuses. -update records the programs that changed for the
+// one the kernel refuses, or when the objects are not the ones named; it
+// skips only when the object cache is missing. -update records the programs that changed for the
 // better. To write both files afresh, run the census with -cilium-config ci,
 // get the kernel's verdicts with TestCiliumKernelStats in a disposable
 // kernel, and then:

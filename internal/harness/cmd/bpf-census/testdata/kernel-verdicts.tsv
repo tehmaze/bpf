@@ -1,3 +1,7 @@
+# objects: Cilium v1.20.6 CI builds (bpf/complexity-tests), 100 files, sha256:51eb28b314fa0afbc05661014edd6ba548dcc39704de08ec9f02581e09492bed
+# kernel 5.10: 5.10.270 ghcr.io/cilium/ci-kernels@sha256:ffe0b0f7e2f62df32eda743b3fdc4c252a499bf60309ae40299ea4a4392b92dc
+# kernel 6.1: 6.1.194 ghcr.io/cilium/ci-kernels@sha256:46c272739528b7070999692accc4aee742705cffdac2862a4d7d780a31d3eec3
+# kernel 7.3: 7.3.8 ghcr.io/cilium/ci-kernels@sha256:392f32e65c2139a1d67bd8ce48214b65c37cce585b4896ffeb4d7f8cdecec6d5
 kernel	object	program	kernel_result	kernel_insns	ours	reason
 5.10	bpf_host_510_1.o#0	cil_from_host	loaded	22678	refused by the verifier	insn N: invalid access to packet, off=N size=N, Rn(id=N,off=N,r=N)
 5.10	bpf_host_510_1.o#0	cil_from_netdev	loaded	4760	refused by the verifier	insn N: invalid access to packet, off=N size=N, Rn(id=N,off=N,r=N)

@@ -3,9 +3,12 @@ package main
 import (
 	"bytes"
 	"cmp"
+	"crypto/sha256"
+	"encoding/hex"
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -13,6 +16,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/tehmaze/bpf/internal/harness/vmrun"
 )
 
 var update = flag.Bool("update", false, "rewrite testdata/kernel-verdicts.tsv and kernel-agreement.md from what the test finds")
@@ -41,18 +46,28 @@ type verdict struct {
 func (v verdict) kernelAccepts() bool { return v.kernelResult == "loaded" }
 func (v verdict) weAccept() bool      { return v.ours == resVerified }
 
-func readVerdicts(t *testing.T) []verdict {
+// ciliumRelease is the Cilium release the CI objects are built from.
+const ciliumRelease = "v1.20.6"
+
+// readVerdicts reads kernel-verdicts.tsv: its "#" lines, which name the
+// objects and kernels the verdicts are of, and its rows.
+func readVerdicts(t *testing.T) (header []string, vs []verdict) {
 	t.Helper()
 	b, err := os.ReadFile(verdictsFile)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var vs []verdict
+	columns := false
 	for i, line := range strings.Split(strings.TrimSuffix(string(b), "\n"), "\n") {
-		if i == 0 {
+		switch {
+		case strings.HasPrefix(line, "#"):
+			header = append(header, line)
+			continue
+		case !columns:
 			if line != verdictsHead {
-				t.Fatalf("%s: header %q, want %q", verdictsFile, line, verdictsHead)
+				t.Fatalf("%s:%d: columns %q, want %q", verdictsFile, i+1, line, verdictsHead)
 			}
+			columns = true
 			continue
 		}
 		f := strings.Split(line, "\t")
@@ -65,15 +80,18 @@ func readVerdicts(t *testing.T) []verdict {
 		}
 		vs = append(vs, verdict{f[0], f[1], f[2], f[3], n, f[5], f[6]})
 	}
-	return vs
+	return header, vs
 }
 
-func writeVerdicts(t *testing.T, vs []verdict) {
+func writeVerdicts(t *testing.T, header []string, vs []verdict) {
 	t.Helper()
 	slices.SortFunc(vs, func(a, b verdict) int {
 		return cmp.Or(compareSeries(a.kernel, b.kernel), cmp.Compare(a.object, b.object), cmp.Compare(a.program, b.program))
 	})
 	var b strings.Builder
+	for _, h := range header {
+		b.WriteString(h + "\n")
+	}
 	b.WriteString(verdictsHead + "\n")
 	for _, v := range vs {
 		fmt.Fprintf(&b, "%s\t%s\t%s\t%s\t%d\t%s\t%s\n", v.kernel, v.object, v.program, v.kernelResult, v.kernelInsns, v.ours, v.reason)
@@ -84,6 +102,47 @@ func writeVerdicts(t *testing.T, vs []verdict) {
 	if err := os.WriteFile(verdictsFile, []byte(b.String()), 0o644); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// objectsLine is the header line that names the objects in dir: the Cilium
+// release and the SHA-256 of their names and contents, in name order.
+func objectsLine(dir string) (string, error) {
+	files, err := filepath.Glob(filepath.Join(dir, "*.o"))
+	if err != nil {
+		return "", err
+	}
+	if len(files) == 0 {
+		return "", fmt.Errorf("no objects in %s", dir)
+	}
+	slices.Sort(files)
+	h := sha256.New()
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			return "", err
+		}
+		_, _ = fmt.Fprintf(h, "%s %d\n", filepath.Base(f), len(b))
+		_, _ = h.Write(b)
+	}
+	return fmt.Sprintf("# objects: Cilium %s CI builds (bpf/complexity-tests), %d files, sha256:%s", ciliumRelease, len(files), hex.EncodeToString(h.Sum(nil))), nil
+}
+
+// kernelLines are the header lines that name the kernels the verdicts are
+// of: the pinned ci-kernels images of vmrun.
+func kernelLines(series ...string) ([]string, error) {
+	ks, err := vmrun.Kernels()
+	if err != nil {
+		return nil, err
+	}
+	var lines []string
+	for _, s := range series {
+		k, err := vmrun.Find(ks, s)
+		if err != nil {
+			return nil, err
+		}
+		lines = append(lines, fmt.Sprintf("# kernel %s: %s %s@%s", s, k.Tag, vmrun.Image, k.Digest))
+	}
+	return lines, nil
 }
 
 func compareSeries(a, b string) int {
@@ -204,7 +263,15 @@ func TestKernelVerdictsFromTables(t *testing.T) {
 	if len(ours) > 0 {
 		t.Fatalf("%d programs of the census table have no kernel verdict", len(ours))
 	}
-	writeVerdicts(t, vs)
+	objects, err := objectsLine(defaultCiliumDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	kernels, err := kernelLines("5.10", "6.1", "7.3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeVerdicts(t, append([]string{objects}, kernels...), vs)
 	if err := os.WriteFile(agreementFile, []byte(agreement(vs)), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +280,8 @@ func TestKernelVerdictsFromTables(t *testing.T) {
 // TestKernelAgreementFile checks that kernel-agreement.md is what
 // kernel-verdicts.tsv says.
 func TestKernelAgreementFile(t *testing.T) {
-	want := agreement(readVerdicts(t))
+	_, vs := readVerdicts(t)
+	want := agreement(vs)
 	got, err := os.ReadFile(agreementFile)
 	if err != nil {
 		t.Fatal(err)
@@ -238,7 +306,9 @@ var sampleObject = regexp.MustCompile(`^bpf_[a-z]+_(510|61|netnext)_1\.o#0$`)
 const slowReason = "BPF program is too large"
 
 // TestKernelAgreement judges a sample of the Cilium CI objects at CI load 0
-// and compares it with kernel-verdicts.tsv. It fails when a program that
+// and compares it with kernel-verdicts.tsv. It skips only when the object
+// cache directory of defaultCiliumDir does not exist, and fails when the
+// objects there are not the ones the file names. It fails when a program that
 // verified no longer does, or when the census accepts a program the kernel
 // refuses. A program that verifies now and did not before is logged; -update
 // records it.
@@ -247,7 +317,14 @@ func TestKernelAgreement(t *testing.T) {
 	if _, err := os.Stat(dir); err != nil {
 		t.Skipf("no Cilium CI objects at %s: %v", dir, err)
 	}
-	vs := readVerdicts(t)
+	header, vs := readVerdicts(t)
+	objects, err := objectsLine(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(header, objects) {
+		t.Fatalf("the objects in %s are not those of %s:\n%s\nwant one of\n%s", dir, verdictsFile, objects, strings.Join(header, "\n"))
+	}
 	for _, v := range vs {
 		if v.weAccept() && !v.kernelAccepts() {
 			t.Errorf("%s %s on %s: recorded as verified, but the kernel refuses it", v.object, v.program, v.kernel)
@@ -338,7 +415,7 @@ func TestKernelAgreement(t *testing.T) {
 		if t.Failed() {
 			t.Fatal("not updating while the test fails")
 		}
-		writeVerdicts(t, vs)
+		writeVerdicts(t, header, vs)
 		if err := os.WriteFile(agreementFile, []byte(agreement(vs)), 0o644); err != nil {
 			t.Fatal(err)
 		}

@@ -28,7 +28,7 @@ Tetragon accepts the policy in both cases, and gives another result.
 |---|---|---|---|
 | kprobe-multi (Linux 5.18 on x86_64, later on arm64) | With it, all kprobes of a policy share one program. The last kprobe with a `matchBinaries` at a selector index sets it for the others, and socket filters of different kprobes can replace each other. Without it, each kprobe keeps its own filters. | Assumes kprobe-multi, and adds a note to the verdict when a filter was replaced. `EvalOptions.NoKprobeMulti` or `-no-kprobe-multi` turns it off. | `AttachType(progs.TypeKprobe, progs.AttachTraceKprobeMulti)` |
 | arm64 | Kprobes are attached one by one when a kprobe of the policy has an `Override`, or the policy has `enforcers`, also on a kernel with kprobe-multi. | Does not know the architecture. Set `NoKprobeMulti` for such a policy, and for every policy on an arm64 kernel without kprobe-multi. | `Arch()` |
-| `SubString` (Linux 6.17), `SubStringIgnCase` (Linux 6.19) | The filter calls the kernel functions `bpf_strnstr` and `bpf_strncasestr`. On a kernel without them it never matches, and the policy still loads. | Compares the strings, without a note. | - |
+| `SubString` (Linux 6.17), `SubStringIgnCase` (Linux 6.19) | The filter calls the kernel functions `bpf_strnstr` and `bpf_strncasestr`. On a kernel without them it never matches, and the policy still loads. | Compares the strings, and adds a note to a match. `lint` reports the operator on a kernel that lacks the function. | - |
 | Binary path (Linux 5.3) | `matchBinaries` compares the path of the executable. Older kernels compare the file name given to `execve`, which can be relative or a symbolic link. | Compares `process.binary` of the event. | see [large programs](#large-programs) |
 | Path arguments (Linux 5.3, 6.1) | A path is read from its end, in at most 2048 steps, one for each component or mount point. Before 6.1 the limit is 128, and before 5.3 it is 11. A longer path loses its start. | Compares the path in the event. A recorded event has the shortened path; a fixture has what you wrote. | - |
 | `rateLimit` (Linux 5.3) | Drops an event that repeats within the interval. Older kernels ignore the option. | Never drops an event, and says so in a note. | see [large programs](#large-programs) |
@@ -80,9 +80,14 @@ These do not depend on the kernel, so no profile can answer them.
 | `--disable-kprobe-multi`, or the policy option `disable-kprobe-multi` | Attaches kprobes one by one. | Reads the policy option. Give the flag as `EvalOptions.NoKprobeMulti` or `-no-kprobe-multi`. |
 | Policy mode | In monitor mode an enforcing action is reported and not carried out. The policy option `policy-mode` sets the mode, and `tetra tracingpolicy set-mode` changes it while the agent runs. | Reads the policy option. It cannot see a later change. |
 | `--parents-map-enabled`, off by default | Refuses a policy with `matchParentBinaries` when it is off. | Evaluates the filter with the parent in the event. |
-| `--enable-process-ns`, off by default | Leaves namespaces out of the events. The filters in the kernel still see them. | `matchNamespaces` and `matchNamespaceChanges` do not match without them, with `NotIn` as well, and the filter's note says why. |
-| `--enable-process-cred`, off by default | Leaves capabilities out of the events. The filters in the kernel still see them. | `matchCapabilities` and `matchCapabilityChanges` do not match without them, with `NotIn` as well, and the filter's note says why. |
+| `--enable-process-ns`, off by default | Leaves namespaces out of the events. The filters in the kernel still see them. | Without them the verdict is unknown when it depends on `matchNamespaces`, `matchNamespaceChanges` or `isNamespaceCapability`. |
+| `--enable-process-cred`, off by default | Leaves capabilities out of the events. The filters in the kernel still see them. | Without them the verdict is unknown when it depends on `matchCapabilities` or `matchCapabilityChanges`. |
 
 Export with both `--enable-process-ns` and `--enable-process-cred` if a policy
-filters on namespaces or capabilities. Without them the evaluator reports no
-match where the agent may have acted.
+filters on namespaces or capabilities. A selector that fails on another filter
+needs neither: it does not match, whatever the missing data would say.
+
+The two flags are not enough for `matchNamespaceChanges` and
+`matchCapabilityChanges`. An export shows a process as it was at its last exec,
+so the filter cannot see a later change. Unless that exec already shows one,
+the verdict is unknown. A fixture can give the state at the exec and at the call.

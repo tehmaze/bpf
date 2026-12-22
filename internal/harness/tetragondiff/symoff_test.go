@@ -18,6 +18,9 @@ func buildTarget(t *testing.T, ldflags ...string) string {
 	if testing.Short() {
 		t.Skip("builds a program")
 	}
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skipf("builds a program: %v", err)
+	}
 	dir := t.TempDir()
 	src := `package main
 

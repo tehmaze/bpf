@@ -11,6 +11,10 @@ and the module intends to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `tetragon`: parses, evaluates and lints USDT probes;
+  `bpf-tracing lint -binary PATH=FILE` checks them against the binary.
+- `tetragon`: `ReadExport` and `Session` keep the processes of different nodes
+  apart; `Event.Node` names the node.
 - `tetragon`: reads Tetragon TracingPolicy resources and exported events,
   evaluates kprobe, tracepoint, LSM and uprobe hooks, explains each verdict,
   and reports which selectors, values and actions never fired.
@@ -62,3 +66,8 @@ and the module intends to follow [Semantic Versioning](https://semver.org/).
   not make, and registers that a uprobe action cannot write.
 - `bpf-tracing lint` flags a uprobe `Override` on kernels without uprobe
   register writes (Linux 6.18).
+
+### Changed
+
+- `tetragon`: shared filter maps now cover `InMap`, `NotInMap`, uprobe and USDT
+  hooks, so a policy with several hooks can change verdict, as Tetragon does.

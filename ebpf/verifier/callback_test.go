@@ -142,6 +142,20 @@ var callbackCases = []walkCase{
 		want: "invalid access to map value", insn: 13, kind: KindMemAccess},
 	{name: "value of the iteration before after a check", prog: carryingLoop(ebpf.LdxDW, ebpf.StxDW, true)},
 	{name: "byte of the iteration before after a check", prog: carryingLoop(ebpf.LdxB, ebpf.StxB, true)},
+	// The first path past the loop does not use the value at fp-16, so the code
+	// after the loop finds it unknown once an iteration has changed it.
+	{name: "value that a callback sets, behind a flag", prog: func(a *ebpf.Assembler) {
+		a.Emit(ebpf.StDW(r10, -16, 0), ebpf.StDW(r10, -8, 0), ebpf.Mov64Imm(r1, 1))
+		a.LdFunc(r2, "cb")
+		a.Emit(ebpf.Mov64Reg(r3, r10), ebpf.Add64Imm(r3, -16), ebpf.Mov64Imm(r4, 0), ebpf.CallImm(helperLoop),
+			ebpf.LdxDW(r7, r10, -8))
+		a.Jump(ebpf.JneImm(r7, 1, 0), "end")
+		a.Emit(ebpf.LdxDW(r7, r10, -16), ebpf.LdMapValue(r1, 5, 0), ebpf.Add64Reg(r1, r7), ebpf.LdxB(r0, r1, 0))
+		a.Label("end")
+		a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		a.Label("cb")
+		a.Emit(ebpf.StDW(r2, 0, 5), ebpf.StDW(r2, 8, 1), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}, want: "unbounded", insn: 14, kind: KindPointerArith},
 	{name: "callback on 6.1", prog: withCallback(1, ebpf.Mov64Imm(r0, 0), ebpf.Exit()),
 		opts: []Option{WithKernel(bpf.KernelVersion{Major: 6, Minor: 1})}, want: "not implemented"},
 }

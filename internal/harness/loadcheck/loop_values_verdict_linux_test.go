@@ -64,6 +64,9 @@ func TestOracleLoopValues(t *testing.T) {
 			a.Label("first")
 			a.Emit(ebpf.Mov64Imm(cR7, 1), s.store(cR6, cR7, 8))
 		}},
+		{"constant and a flag", func(a *ebpf.Assembler, s loopSize, mask int32) {
+			a.Emit(ebpf.Mov64Imm(cR7, mask), s.store(cR6, cR7, 0), ebpf.Mov64Imm(cR7, 1), s.store(cR6, cR7, 8))
+		}},
 		{"value on one path", func(a *ebpf.Assembler, s loopSize, mask int32) {
 			a.Emit(ebpf.CallImm(ebpf.HelperGetPrandomU32))
 			a.Jump(ebpf.JeqImm(cR0, 0, 0), "skip")
@@ -174,6 +177,11 @@ func TestOracleLoopValues(t *testing.T) {
 		a.LdFunc(cR2, "callback")
 		a.Emit(ebpf.Mov64Reg(cR3, cR10), ebpf.Add64Imm(cR3, -24), ebpf.Mov64Imm(cR4, 0), ebpf.CallImm(ebpf.HelperLoop))
 		if use != "never" {
+			if use == "as an offset behind a flag" {
+				// The first path past the loop does not use the value.
+				a.Emit(s.load(cR7, cR10, -16))
+				a.Jump(ebpf.JneImm(cR7, 1, 0), "end")
+			}
 			a.Emit(s.load(cR7, cR10, -24))
 			if use == "compared" {
 				a.Jump(ebpf.JgtImm(cR7, 7, 0), "end")
@@ -215,7 +223,7 @@ func TestOracleLoopValues(t *testing.T) {
 						if nested && count == 100 {
 							continue // 10,000 iterations take minutes in an emulated guest
 						}
-						for _, use := range []string{"as an offset", "as an offset into 256 bytes", "compared", "never"} {
+						for _, use := range []string{"as an offset", "as an offset into 256 bytes", "as an offset behind a flag", "compared", "never"} {
 							val := MapSpec{Name: "val", Type: maps.TypeArray, KeySize: 4, ValueSize: 8, MaxEntries: 1}
 							if use == "as an offset into 256 bytes" {
 								// Every byte is a valid offset, whatever its bounds.

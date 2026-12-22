@@ -177,9 +177,9 @@ type walker struct {
 	// it returned, such as the other targets of a gotox.
 	more []*verifierState
 
-	// iterPrev is the state of the previous iteration of the loop whose
-	// iterator next or bpf_loop call the path is at, iterLoops the number of
-	// iterator iterations walked.
+	// iterPrev is the state of the previous iteration of the iterator
+	// loop whose next call the path is at, iterLoops the number of
+	// iterations walked.
 	iterPrev  *verifierState
 	iterLoops int
 }
@@ -425,6 +425,13 @@ func (w *walker) prune(cur *branch, pc int) (bool, error) {
 	mayGoto := w.g.at[pc].Op == ebpf.OpMayGoto
 	callback := isCallbackSite(w.g.at[pc])
 	iterNext := w.isIterNext(pc)
+	if callback && st.cur().CallbackDepth > 0 {
+		// The path comes back from the callback. What changed since the call
+		// that ran it is unknown from here on, after the loop too.
+		if prev := prevIteration(cur.anc, pc); prev != nil {
+			widen(prev, st, true)
+		}
+	}
 	for i := len(list) - 1; i >= 0; i-- {
 		s := list[i]
 		// At a call that runs a callback, a state still being explored also
@@ -439,6 +446,11 @@ func (w *walker) prune(cur *branch, pc int) (bool, error) {
 		if !s.st.covers(st, open != nil || w.c.pruning == pruneExact) {
 			continue
 		}
+		// At the call that runs a callback the paths may differ in the
+		// iteration before, or the iterations would not converge.
+		if !callback && !sameIterations(s, cur.anc, st) {
+			continue
+		}
 		st.endAt(s.st, open == nil)
 		if open != nil {
 			cur.anc.waitFor(open)
@@ -449,7 +461,7 @@ func (w *walker) prune(cur *branch, pc int) (bool, error) {
 	snap := w.snapshot(st, pc)
 	w.unlink(st, snap)
 	fp, regFP := w.fingerprint(snap)
-	if iterNext || callback {
+	if iterNext {
 		// The state of the previous iteration tells the call which
 		// scalars to widen.
 		w.iterPrev = prevIteration(cur.anc, pc)

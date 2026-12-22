@@ -16,14 +16,11 @@ func isCallbackSite(in *ebpf.Instruction) bool {
 // loopHelper runs a call of bpf_loop. The path goes on past the call as if
 // the callback never ran, and w.spawn takes the path that enters it. When the
 // callback returns, its path comes back to the call, which runs it again
-// until the states at the call converge or the loop count is used up. A value
-// that changed since the iteration before is unknown to the next one. That
+// until the states at the call converge or the loop count is used up. That
 // is how Linux 6.6 on checks callbacks; older releases walk the callback once,
 // which lets programs through that fault on a second iteration, so their
 // verdicts are not judged.
 func (w *walker) loopHelper(st *verifierState) error {
-	prev := w.iterPrev
-	w.iterPrev = nil
 	if !w.c.since(6, 6) {
 		return notImpl("callbacks before Linux 6.6")
 	}
@@ -59,9 +56,6 @@ func (w *walker) loopHelper(st *verifierState) error {
 			return errf(KindLimit, "the call stack of %d frames is too deep", len(st.Frames)+1)
 		}
 		alt := st.clone()
-		if prev != nil {
-			widen(prev, alt, true)
-		}
 		caller := alt.cur()
 		caller.CallbackDepth++
 		callee := newFuncState(len(alt.Frames), pc, w.g.sub[target], w.lim.stack, !w.c.privileged)
@@ -116,4 +110,44 @@ func (s *verifierState) inCallback() bool {
 		}
 	}
 	return false
+}
+
+// sameIterations reports whether the callbacks that st runs in were called with
+// the same scalars as they were on the path to s. When a callback returns, what
+// changed since its call becomes unknown, so a path from s does not stand for
+// one from st otherwise. anc is the last state stored on the path of st.
+func sameIterations(s, anc *stored, st *verifierState) bool {
+	for _, f := range st.Frames[:st.Cur+1] {
+		if !f.Callback {
+			continue
+		}
+		a, b := prevIteration(s.parent, f.CallSite), prevIteration(anc, f.CallSite)
+		if a != b && (a == nil || b == nil || !sameScalars(a, b)) {
+			return false
+		}
+	}
+	return true
+}
+
+// sameScalars reports whether the registers and spills that are scalars in both
+// a and b hold the same values.
+func sameScalars(a, b *verifierState) bool {
+	if len(a.Frames) != len(b.Frames) {
+		return false
+	}
+	ids, back := map[uint32]uint32{}, map[uint32]uint32{}
+	for i, af := range a.Frames {
+		bf := b.Frames[i]
+		for r := range af.Regs {
+			if differ(&af.Regs[r], &bf.Regs[r], ids, back) {
+				return false
+			}
+		}
+		for slot, ar := range af.Stack.spills {
+			if br := bf.Stack.spills[slot]; ar != nil && br != nil && differ(ar, br, ids, back) {
+				return false
+			}
+		}
+	}
+	return true
 }

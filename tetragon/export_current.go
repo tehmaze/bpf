@@ -110,12 +110,12 @@ type wireCurrent struct {
 // exec event of its PID seen so far in the export. It also serves the
 // processes in EventSet.Processes, so that an event built from one carries
 // the baseline.
-func applyBaseline(set *EventSet, p *Process) {
+func applyBaseline(set *EventSet, node string, p *Process) {
 	if p == nil {
 		return
 	}
 
-	b, ok := set.baseline[p.PID]
+	b, ok := set.baseline[nodePID{node, p.PID}]
 	if !ok {
 		return
 	}

@@ -101,6 +101,18 @@ func TestSessionNamespaceBaseline(t *testing.T) {
 		}
 	})
 
+	t.Run("nodes do not share a baseline", func(t *testing.T) {
+		s := NewSession()
+		postedHooks(t, ev, s, changed("fa"))
+
+		other := changed("fa")
+		other.Node = "other"
+
+		if got := postedHooks(t, ev, s, other); got != "[A]" {
+			t.Errorf("posted %s", got)
+		}
+	})
+
 	t.Run("a reused pid starts over", func(t *testing.T) {
 		s := NewSession()
 		postedHooks(t, ev, s, changed("fa"))

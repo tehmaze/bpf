@@ -18,10 +18,11 @@ import (
 // and a plain Evaluator, which looks at one event on its own, can only
 // compare with the baseline of the first exec.
 //
-// A Session holds the baselines. Pass the events of one agent run to
-// Evaluator.EvaluateIn and Evaluator.EvaluateAllIn in the order the calls
-// happened (the order of an export), and pass the evaluators of all policies
-// the agent ran the same Session: the baseline belongs to the process, not to
+// A Session holds the baselines, by node and PID. Pass the events of an agent
+// run, or of the runs on several nodes, to Evaluator.EvaluateIn and
+// Evaluator.EvaluateAllIn in the order the calls happened (the order of an
+// export), and pass the evaluators of all policies the agent ran the same
+// Session: the baseline belongs to the process, not to
 // a hook or a policy. Evaluating an event twice in one Session gives the
 // second evaluation the baseline that the first one left. A Session is safe
 // for concurrent use, but concurrent calls give no order.
@@ -38,14 +39,14 @@ import (
 type Session struct {
 	mu sync.Mutex
 
-	// procs maps a PID to what has been recorded for it.
-	procs map[uint32]*baseline
+	// procs maps a process to what has been recorded for it.
+	procs map[nodePID]*baseline
 }
 
 // NewSession returns a Session with no process recorded: the first event of
 // a process compares with the baseline of its exec.
 func NewSession() *Session {
-	return &Session{procs: map[uint32]*baseline{}}
+	return &Session{procs: map[nodePID]*baseline{}}
 }
 
 // baseline is what a session recorded for one process after changes filters
@@ -110,7 +111,7 @@ func (s *Session) lookup(ev *Event) *baseline {
 
 	out := &baseline{}
 
-	b := s.procs[ev.Process.PID]
+	b := s.procs[nodePID{ev.Node, ev.Process.PID}]
 	if b == nil {
 		return out
 	}
@@ -149,10 +150,12 @@ func (s *Session) update(ev *Event, vs []*Verdict) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	b := s.procs[p.PID]
+	key := nodePID{ev.Node, p.PID}
+
+	b := s.procs[key]
 	if b == nil {
 		b = &baseline{}
-		s.procs[p.PID] = b
+		s.procs[key] = b
 	}
 
 	if t.ns && p.Namespaces != nil && p.ExecNamespaces != nil {

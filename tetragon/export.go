@@ -41,7 +41,7 @@ const maxAncestors = 4096
 // "tvm_current" key of an earlier recorder is rejected. The
 // baseline of matchNamespaceChanges and matchCapabilityChanges
 // (Process.ExecNamespaces and ExecCaps) is that of the first process_exec
-// event of the event's PID in the file; it stays unknown when the file has
+// event of the event's PID on its node; it stays unknown when the file has
 // none, or when the export carries no ns or cap.
 //
 // Parent and Ancestors come from the event's own parent and ancestors
@@ -58,8 +58,8 @@ const maxAncestors = 4096
 // their own policy. To compare a verdict with Observed, or to count only what
 // one policy saw, select the events by that name first.
 //
-// Read one file per node. The baseline goes by PID, so in a file merged from
-// several nodes a process can get the baseline of a process of another node.
+// A file can hold the exports of several nodes. Event.Node tells them apart,
+// and a baseline belongs to a process on its node.
 //
 // Nothing in an export names the release that wrote it. Fields that the reader
 // does not know are ignored, and an action that it does not know is kept in
@@ -71,7 +71,7 @@ const maxAncestors = 4096
 // such lines are collected: the returned error is a Diagnostics, and the
 // EventSet holds what could be read.
 func ReadExport(r io.Reader, name string) (*EventSet, error) {
-	set := &EventSet{Processes: map[string]*Process{}, baseline: map[uint32]*Process{}}
+	set := &EventSet{Processes: map[string]*Process{}, baseline: map[nodePID]*Process{}}
 
 	var diags Diagnostics
 
@@ -177,6 +177,14 @@ func readExportLine(set *EventSet, data []byte, pos Pos) error {
 		}
 	}
 
+	var node string
+
+	if n, ok := top["node_name"]; ok {
+		if err := json.Unmarshal(n, &node); err != nil {
+			return fmt.Errorf("node_name: %w", err)
+		}
+	}
+
 	var w wireEvent
 	if err := json.Unmarshal(body, &w); err != nil {
 		return fmt.Errorf("%s: %w", kind, err)
@@ -189,14 +197,14 @@ func readExportLine(set *EventSet, data []byte, pos Pos) error {
 	switch kind {
 	case kindExec:
 		p := w.Process.process()
-		if _, seen := set.baseline[p.PID]; !seen {
+		if _, seen := set.baseline[nodePID{node, p.PID}]; !seen {
 			// Only the first exec after the fork counts: Tetragon keeps
 			// the namespaces and capabilities of that one.
-			set.baseline[p.PID] = &p
+			set.baseline[nodePID{node, p.PID}] = &p
 		}
 
 		registerProcess(set, w.Process, true)
-		applyBaseline(set, set.Processes[w.Process.ExecID])
+		applyBaseline(set, node, set.Processes[w.Process.ExecID])
 		registerProcess(set, w.Parent, false)
 
 		for i := range w.Ancestors {
@@ -205,7 +213,7 @@ func readExportLine(set *EventSet, data []byte, pos Pos) error {
 
 		return nil
 	case kindExit:
-		delete(set.baseline, uint32(w.Process.PID)) //nolint:gosec // Tetragon's pid is a uint32.
+		delete(set.baseline, nodePID{node, uint32(w.Process.PID)}) //nolint:gosec // Tetragon's pid is a uint32.
 		registerProcess(set, w.Process, false)
 		registerProcess(set, w.Parent, false)
 
@@ -217,7 +225,7 @@ func readExportLine(set *EventSet, data []byte, pos Pos) error {
 		return err
 	}
 
-	applyBaseline(set, &ev.Process)
+	applyBaseline(set, node, &ev.Process)
 
 	if _, ok := top[retiredCurrentKey]; ok {
 		return fmt.Errorf("%s: %q is not part of Tetragon's export; the observed state belongs in current.jsonl (see ApplyCurrent)",
@@ -226,7 +234,7 @@ func readExportLine(set *EventSet, data []byte, pos Pos) error {
 
 	ev.Process.StateAtExec = true
 
-	ev.Time = when
+	ev.Node, ev.Time = node, when
 	set.Events = append(set.Events, ev)
 
 	return nil

@@ -3,6 +3,7 @@ package tetragon
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -426,4 +427,36 @@ func FuzzReadExport(f *testing.F) {
 			t.Fatalf("error is not Diagnostics: %v", err)
 		}
 	})
+}
+
+// TestReadExportNodes checks that a process gets the baseline of its own node
+// when two nodes have a process of the same PID, also after one of them exits.
+func TestReadExportNodes(t *testing.T) {
+	line := func(kind, node, exec, ns, hook string) string {
+		return fmt.Sprintf(`{%q:{"process":{"exec_id":%q,"pid":5,"binary":"/bin/x"%s}%s},"node_name":%q}`, kind, exec, ns, hook, node)
+	}
+	mnt := func(inum int) string { return fmt.Sprintf(`,"ns":{"mnt":{"inum":%d}}`, inum) }
+
+	const call = `,"function_name":"f","policy_name":"p"`
+
+	set, err := ReadExport(strings.NewReader(strings.Join([]string{
+		line("process_exec", "n1", "a", mnt(111), ""),
+		line("process_exec", "n2", "b", mnt(222), ""),
+		line("process_kprobe", "n1", "a", "", call),
+		line("process_exit", "n1", "a", "", ""),
+		line("process_kprobe", "n2", "b", "", call),
+	}, "\n")), "nodes.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for i, want := range []struct {
+		node string
+		inum uint32
+	}{{"n1", 111}, {"n2", 222}} {
+		ev := set.Events[i]
+		if got := ev.Process.ExecNamespaces["mnt"].Inum; ev.Node != want.node || got != want.inum {
+			t.Errorf("event %d: node %q, mnt %d; want %q, %d", i, ev.Node, got, want.node, want.inum)
+		}
+	}
 }

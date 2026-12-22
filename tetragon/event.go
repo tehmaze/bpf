@@ -59,6 +59,10 @@ type Event struct {
 	// nearest first, as far as they are known. followChildren needs them.
 	Ancestors []string
 
+	// Node is the name of the node the event comes from (node_name in an
+	// export); empty when unknown. A PID only identifies a process on its node.
+	Node string
+
 	// Time is when the event happened; zero when unknown.
 	Time time.Time
 
@@ -68,6 +72,12 @@ type Event struct {
 
 	// Pos is where the event is in its file (the line of a JSON export).
 	Pos Pos
+}
+
+// nodePID identifies a running process: PIDs repeat from node to node.
+type nodePID struct {
+	node string
+	pid  uint32
 }
 
 // Observed is the outcome reported by Tetragon (in an export) or expected
@@ -271,7 +281,7 @@ type EventSet struct {
 	// Processes maps an exec ID to the process started by that exec.
 	Processes map[string]*Process
 
-	// baseline maps a PID to the process of its first exec event seen so
+	// baseline maps a process to the process of its first exec event seen so
 	// far; ReadExport uses it for Process.ExecNamespaces and ExecCaps.
-	baseline map[uint32]*Process
+	baseline map[nodePID]*Process
 }

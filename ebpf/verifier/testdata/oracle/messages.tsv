@@ -900,13 +900,13 @@ selftests	verifier_arena.bpf.o:check_arena_arg_ret	6.18	insn 13: Global function
 selftests	verifier_arena.bpf.o:check_arena_arg_ret	6.19	insn 13: Global function check_arena_arg_global() doesn't return scalar. Only those are supported.
 selftests	verifier_arena.bpf.o:check_arena_arg_ret	7.0	insn 13: Global function check_arena_arg_global() doesn't return scalar. Only those are supported.
 selftests	verifier_arena.bpf.o:check_arena_arg_ret	7.1	insn 13: Global function check_arena_arg_global() return value not void or scalar. Only those are supported.
-selftests	verifier_arena.bpf.o:iter_maps2	6.12	insn 1: invalid func unknown#195896080
-selftests	verifier_arena.bpf.o:iter_maps2	6.18	insn 1: invalid func unknown#195896080
-selftests	verifier_arena.bpf.o:iter_maps2	6.19	insn 1: invalid func unknown#195896080
-selftests	verifier_arena.bpf.o:iter_maps2	7.0	insn 1: invalid func unknown#195896080
-selftests	verifier_arena.bpf.o:iter_maps2	7.1	insn 1: invalid func unknown#195896080
-selftests	verifier_arena.bpf.o:iter_maps2	7.2	insn 1: invalid func unknown#195896080
-selftests	verifier_arena.bpf.o:iter_maps2	7.3	insn 1: invalid func unknown#195896080
+selftests	verifier_arena.bpf.o:iter_maps2	6.12	insn 6: cannot access ptr member buf with moff 0 in struct seq_file with off 0 size 1
+selftests	verifier_arena.bpf.o:iter_maps2	6.18	insn 6: cannot access ptr member buf with moff 0 in struct seq_file with off 0 size 1
+selftests	verifier_arena.bpf.o:iter_maps2	6.19	insn 6: cannot access ptr member buf with moff 0 in struct seq_file with off 0 size 1
+selftests	verifier_arena.bpf.o:iter_maps2	7.0	insn 6: cannot access ptr member buf with moff 0 in struct seq_file with off 0 size 1
+selftests	verifier_arena.bpf.o:iter_maps2	7.1	insn 6: cannot access ptr member buf with moff 0 in struct seq_file with off 0 size 1
+selftests	verifier_arena.bpf.o:iter_maps2	7.2	insn 6: cannot access ptr member buf with moff 0 in struct seq_file with off 0 size 1
+selftests	verifier_arena.bpf.o:iter_maps2	7.3	insn 6: cannot access ptr member buf with moff 0 in struct seq_file with off 0 size 1
 selftests	verifier_arena.bpf.o:iter_maps3	6.12	insn 7: R1 must be referenced or trusted
 selftests	verifier_arena.bpf.o:iter_maps3	6.18	insn 7: R1 must be referenced or trusted
 selftests	verifier_arena.bpf.o:iter_maps3	6.19	insn 7: R1 must be referenced or trusted
@@ -3210,22 +3210,14 @@ selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_var	7.0	insn 4: variable ctx acce
 selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_var	7.1	insn 4: variable ctx access var_off=(0x0; 0x4) disallowed
 selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_var	7.2	insn 4: variable ctx access var_off=(0x0; 0x4) disallowed
 selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_var	7.3	insn 4: variable ctx access var_off=(0x0; 0x4) disallowed
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_fixed	6.6	insn 0: invalid func unknown#195896080
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_fixed	6.12	insn 0: invalid func unknown#195896080
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_fixed	6.18	insn 0: invalid func unknown#195896080
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_fixed	6.19	insn 0: invalid func unknown#195896080
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_fixed	7.0	insn 0: invalid func unknown#195896080
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_fixed	7.1	insn 0: invalid func unknown#195896080
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_fixed	7.2	insn 0: invalid func unknown#195896080
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_fixed	7.3	insn 0: invalid func unknown#195896080
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_fixed	6.6	insn 0: invalid func unknown#195896080
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_fixed	6.12	insn 0: invalid func unknown#195896080
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_fixed	6.18	insn 0: invalid func unknown#195896080
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_fixed	6.19	insn 0: invalid func unknown#195896080
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_fixed	7.0	insn 0: invalid func unknown#195896080
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_fixed	7.1	insn 0: invalid func unknown#195896080
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_fixed	7.2	insn 0: invalid func unknown#195896080
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_fixed	7.3	insn 0: invalid func unknown#195896080
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_fixed	6.6	insn 5: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_fixed	6.12	insn 5: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_fixed	6.18	insn 5: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_fixed	6.19	insn 5: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_fixed	7.0	insn 5: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_fixed	7.1	insn 5: dereference of modified ctx ptr R1 off=8 disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_fixed	7.2	insn 5: dereference of modified ctx ptr R1 off=8 disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_fixed	7.3	insn 5: dereference of modified ctx ptr R1 off=8 disallowed
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_var	6.6	insn 8: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_var	6.12	insn 8: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_var	6.18	insn 8: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
@@ -3242,14 +3234,14 @@ selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_zero	7.0	insn 6: R
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_zero	7.1	insn 6: R4 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_zero	7.2	insn 6: R4 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_zero	7.3	insn 6: R4 type=ctx expected=fp
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_fixed	6.6	insn 0: invalid func unknown#195896080
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_fixed	6.12	insn 0: invalid func unknown#195896080
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_fixed	6.18	insn 0: invalid func unknown#195896080
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_fixed	6.19	insn 0: invalid func unknown#195896080
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_fixed	7.0	insn 0: invalid func unknown#195896080
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_fixed	7.1	insn 0: invalid func unknown#195896080
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_fixed	7.2	insn 0: invalid func unknown#195896080
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_fixed	7.3	insn 0: invalid func unknown#195896080
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_fixed	6.6	insn 4: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_fixed	6.12	insn 4: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_fixed	6.18	insn 4: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_fixed	6.19	insn 4: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_fixed	7.0	insn 4: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_fixed	7.1	insn 4: dereference of modified ctx ptr R1 off=8 disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_fixed	7.2	insn 4: dereference of modified ctx ptr R1 off=8 disallowed
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_fixed	7.3	insn 4: dereference of modified ctx ptr R1 off=8 disallowed
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_var	6.6	insn 7: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_var	6.12	insn 7: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_var	6.18	insn 7: R1 type=ctx expected=fp, pkt, pkt_meta, map_key, map_value, mem, ringbuf_mem, buf, trusted_ptr_
@@ -3266,10 +3258,6 @@ selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_zero	7.0	insn 2: 
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_zero	7.1	insn 2: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_zero	7.2	insn 2: R1 type=ctx expected=fp
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_zero	7.3	insn 2: R1 type=ctx expected=fp
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_kfunc_fixed	7.0	insn 0: invalid func unknown#195896080
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_kfunc_fixed	7.1	insn 0: invalid func unknown#195896080
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_kfunc_fixed	7.2	insn 0: invalid func unknown#195896080
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_kfunc_fixed	7.3	insn 0: invalid func unknown#195896080
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_kfunc_var	7.0	insn 6: calling kernel function bpf_kfunc_call_test_mem_len_pass1 is not allowed
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_kfunc_var	7.1	insn 6: variable ctx access var_off=(0x0; 0x4) disallowed
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_kfunc_var	7.2	insn 6: variable ctx access var_off=(0x0; 0x4) disallowed
@@ -7117,28 +7105,10 @@ selftests	verifier_lsm.bpf.o:errno_zero_retval_test6	7.0	insn 1: At program exit
 selftests	verifier_lsm.bpf.o:errno_zero_retval_test6	7.1	insn 1: At program exit the register R0 has smin=1 smax=1 should have been in [-4095, 0]
 selftests	verifier_lsm.bpf.o:errno_zero_retval_test6	7.2	insn 1: At program exit the register R0 has smin=1 smax=1 should have been in [-4095, 0]
 selftests	verifier_lsm.bpf.o:errno_zero_retval_test6	7.3	insn 1: At program exit the register R0 has smin=1 smax=1 should have been in [-4095, 0]
-selftests	verifier_lsm.bpf.o:no_null_check	5.10	insn 1: invalid func unknown#195896080
-selftests	verifier_lsm.bpf.o:no_null_check	5.15	insn 1: invalid func unknown#195896080
-selftests	verifier_lsm.bpf.o:no_null_check	6.1	insn 1: invalid func unknown#195896080
-selftests	verifier_lsm.bpf.o:no_null_check	6.6	insn 1: invalid func unknown#195896080
-selftests	verifier_lsm.bpf.o:no_null_check	6.12	insn 1: invalid func unknown#195896080
-selftests	verifier_lsm.bpf.o:no_null_check	6.18	insn 1: invalid func unknown#195896080
-selftests	verifier_lsm.bpf.o:no_null_check	6.19	insn 1: invalid func unknown#195896080
-selftests	verifier_lsm.bpf.o:no_null_check	7.0	insn 1: invalid func unknown#195896080
-selftests	verifier_lsm.bpf.o:no_null_check	7.1	insn 1: invalid func unknown#195896080
-selftests	verifier_lsm.bpf.o:no_null_check	7.2	insn 1: invalid func unknown#195896080
-selftests	verifier_lsm.bpf.o:no_null_check	7.3	insn 1: invalid func unknown#195896080
-selftests	verifier_lsm.bpf.o:null_check	5.10	insn 2: invalid func unknown#195896080
-selftests	verifier_lsm.bpf.o:null_check	5.15	insn 2: invalid func unknown#195896080
-selftests	verifier_lsm.bpf.o:null_check	6.1	insn 2: invalid func unknown#195896080
-selftests	verifier_lsm.bpf.o:null_check	6.6	insn 2: invalid func unknown#195896080
-selftests	verifier_lsm.bpf.o:null_check	6.12	insn 2: invalid func unknown#195896080
-selftests	verifier_lsm.bpf.o:null_check	6.18	insn 2: invalid func unknown#195896080
-selftests	verifier_lsm.bpf.o:null_check	6.19	insn 2: invalid func unknown#195896080
-selftests	verifier_lsm.bpf.o:null_check	7.0	insn 2: invalid func unknown#195896080
-selftests	verifier_lsm.bpf.o:null_check	7.1	insn 2: invalid func unknown#195896080
-selftests	verifier_lsm.bpf.o:null_check	7.2	insn 2: invalid func unknown#195896080
-selftests	verifier_lsm.bpf.o:null_check	7.3	insn 2: invalid func unknown#195896080
+selftests	verifier_lsm.bpf.o:no_null_check	7.0	insn 1: R1 invalid mem access 'trusted_ptr_or_null_'
+selftests	verifier_lsm.bpf.o:no_null_check	7.1	insn 1: R1 invalid mem access 'trusted_ptr_or_null_'
+selftests	verifier_lsm.bpf.o:no_null_check	7.2	insn 1: R1 invalid mem access 'trusted_ptr_or_null_'
+selftests	verifier_lsm.bpf.o:no_null_check	7.3	insn 1: R1 invalid mem access 'trusted_ptr_or_null_'
 selftests	verifier_lsm.bpf.o:retval_load_resets_bounds	5.10	insn 3: div by zero
 selftests	verifier_lsm.bpf.o:retval_load_resets_bounds	5.15	insn 3: div by zero
 selftests	verifier_lsm.bpf.o:retval_load_resets_bounds	6.1	insn 3: div by zero
@@ -9649,17 +9619,6 @@ selftests	verifier_sockmap_mutate.bpf.o:test_sockops_update	7.0	insn 8: cannot u
 selftests	verifier_sockmap_mutate.bpf.o:test_sockops_update	7.1	insn 8: cannot update sockmap in this context
 selftests	verifier_sockmap_mutate.bpf.o:test_sockops_update	7.2	insn 8: cannot update sockmap in this context
 selftests	verifier_sockmap_mutate.bpf.o:test_sockops_update	7.3	insn 8: cannot update sockmap in this context
-selftests	verifier_sockmap_mutate.bpf.o:test_trace_iter	5.10	insn 0: invalid func unknown#195896080
-selftests	verifier_sockmap_mutate.bpf.o:test_trace_iter	5.15	insn 0: invalid func unknown#195896080
-selftests	verifier_sockmap_mutate.bpf.o:test_trace_iter	6.1	insn 0: invalid func unknown#195896080
-selftests	verifier_sockmap_mutate.bpf.o:test_trace_iter	6.6	insn 0: invalid func unknown#195896080
-selftests	verifier_sockmap_mutate.bpf.o:test_trace_iter	6.12	insn 0: invalid func unknown#195896080
-selftests	verifier_sockmap_mutate.bpf.o:test_trace_iter	6.18	insn 0: invalid func unknown#195896080
-selftests	verifier_sockmap_mutate.bpf.o:test_trace_iter	6.19	insn 0: invalid func unknown#195896080
-selftests	verifier_sockmap_mutate.bpf.o:test_trace_iter	7.0	insn 0: invalid func unknown#195896080
-selftests	verifier_sockmap_mutate.bpf.o:test_trace_iter	7.1	insn 0: invalid func unknown#195896080
-selftests	verifier_sockmap_mutate.bpf.o:test_trace_iter	7.2	insn 0: invalid func unknown#195896080
-selftests	verifier_sockmap_mutate.bpf.o:test_trace_iter	7.3	insn 0: invalid func unknown#195896080
 selftests	verifier_sockmap_mutate.bpf.o:test_xdp	5.4	insn 14: cannot pass map_type 15 into func bpf_map_lookup_elem#1
 selftests	verifier_sockmap_mutate.bpf.o:test_xdp	7.3	insn 4: cannot update sockmap in this context
 selftests	verifier_spill_fill.bpf.o:_6_offset_to_skb_data	4.19	insn 8: invalid access to packet, off=0 size=4, R2(id=0,off=0,r=0)

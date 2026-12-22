@@ -121,7 +121,6 @@ selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_zero	-	-	-	-	-	n	n
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_fixed	-	-	-	-	-	n	n	n	n	n	n	n	n
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_var	-	-	-	-	-	n	n	n	n	n	n	n	n
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_zero	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_kfunc_fixed	-	-	-	-	-	-	-	-	-	n	n	n	n
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_kfunc_var	-	-	-	-	-	-	-	-	-	n	n	n	n
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_kfunc_zero	-	-	-	-	-	-	-	-	-	n	n	n	n
 selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_neg	-	-	-	-	-	n	n	n	n	n	n	n	n
@@ -230,6 +229,7 @@ selftests	verifier_live_stack.bpf.o:callback_write_before_read_kills	-	.	-	.	n	.
 selftests	verifier_live_stack.bpf.o:caller_stack_pruning_callback	-	.	-	.	n	.	.	.	.	.	.	.	.
 selftests	verifier_live_stack.bpf.o:helper_arg_fallback_keeps_scanning	-	.	.	.	n	n	n	n	n	n	n	n	n
 selftests	verifier_load_acquire.bpf.o:load_acquire_from_rdonly_untrusted_mem	-	-	-	-	-	.	.	n	n	n	n	n	n
+selftests	verifier_lsm.bpf.o:no_null_check	-	-	n	n	n	n	n	n	n	.	.	.	.
 selftests	verifier_lsm.bpf.o:retval_load_resets_bounds	-	-	.	.	.	.	.	.	x	x	.	.	.
 selftests	verifier_lsm.bpf.o:sleepable_lsm_cgroup	-	-	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_map_in_map.bpf.o:map_in_map_dynamic_inner_array_lookup_is_nullable	-	-	.	.	.	.	.	.	n	n	.	.	.

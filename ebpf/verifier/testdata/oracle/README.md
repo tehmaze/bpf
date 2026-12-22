@@ -72,6 +72,15 @@ later, it loads every helper the release has in fentry and fexit programs
 attached to `bpf_fentry_test1`, a `tp_btf` program on `sched_switch` and an
 `lsm` program on `file_open`.
 
+Seven cases were recorded on 2026-12-22 in the same guests, under software
+emulation: `null_check` and `no_null_check` of `verifier_lsm`,
+`test_trace_iter` of `verifier_sockmap_mutate`, `iter_maps2` of
+`verifier_arena`, and `no_rewrite_netfilter_fixed`,
+`no_rewrite_netfilter_helper_read_fixed` and
+`no_rewrite_netfilter_helper_write_fixed` of `verifier_ctx`. Those guests had
+no `bpf_testmod`, so `no_rewrite_netfilter_kfunc_fixed` has no record on 7.0
+to 7.3.
+
 ## Regenerating
 
 After a sweep, with the `<series>.jsonl` files in a directory:

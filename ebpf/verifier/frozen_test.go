@@ -87,7 +87,7 @@ func TestFrozenLoadEntries(t *testing.T) {
 }
 
 // TestCheckerFrozenMap checks that the Checker takes the contents of a map as
-// known only once it is frozen.
+// known only once it is frozen, and that they cannot change after that.
 func TestCheckerFrozenMap(t *testing.T) {
 	m, err := maps.New(maps.Spec{Type: maps.TypeArray, KeySize: 4, ValueSize: 8, MaxEntries: 1, Flags: maps.FlagRdonlyProg})
 	if err != nil {
@@ -116,6 +116,11 @@ func TestCheckerFrozenMap(t *testing.T) {
 	}
 	if vm.Unverified() != nil {
 		t.Errorf("after the freeze: %v", vm.Unverified())
+	}
+	// The program was verified with the word 7. The host cannot make it point
+	// out of bounds afterwards.
+	if err := a.Set(0, []byte{0, 0, 0, 0, 0xff, 0xff, 0, 0}); !errors.Is(err, maps.ErrFrozen) {
+		t.Errorf("update of the verified map: %v", err)
 	}
 	if got, err := vm.RunRaw(nil, nil); err != nil || got != 42 {
 		t.Errorf("run: %d, %v", got, err)

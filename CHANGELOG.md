@@ -219,6 +219,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   introduced, starting with uprobe register writes.
 - `kernel/symbols`: `BuildProfile` builds a kernel profile from a kernel's raw
   tracefs files, with a format version and the kprobe blacklist.
+- `kernel`: `Mainline` knows which helpers each program type may call, from the
+  recorded mainline profiles.
 - `kernel`: `FeatureBPFLSM` (the BPF LSM is active) and
   `FeatureMainlineTracepointFields` (tracepoint fields have the positions they
   have on mainline), recorded in every kernel profile.

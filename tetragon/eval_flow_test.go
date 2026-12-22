@@ -554,7 +554,7 @@ func TestCapabilities(t *testing.T) {
 	unknown.Process.CapsKnown = false
 
 	v := evaluate(t, mk(CapabilityFilter{Operator: OpNotIn, Values: []string{"CAP_SYS_ADMIN"}}), unknown)
-	if v.Selector == 0 || !hasNote(v, "cannot be decided") {
+	if v.Selector == 0 || !isUnknown(v, "no capability sets") {
 		t.Errorf("unknown capabilities must not read as an empty set: %v", v.Notes)
 	}
 
@@ -567,6 +567,60 @@ func TestCapabilities(t *testing.T) {
 	}
 }
 
+// A filter whose data the event lacks leaves the verdict unknown, and one that
+// fails settles it.
+func TestMissingProcessData(t *testing.T) {
+	mnt := []NamespaceFilter{{Namespace: "Mnt", Operator: OpNotIn, Values: []string{"host_ns"}}}
+	mntChange := []ChangesFilter{{Operator: OpNotIn, Values: []string{"Mnt"}}}
+	kill := []CapabilityFilter{{Operator: OpNotIn, Values: []string{"CAP_KILL"}}}
+	killNS := []CapabilityFilter{{Operator: OpNotIn, Values: []string{"CAP_KILL"}, IsNamespaceCapability: true}}
+
+	bare := kev("fn", vInt(1))
+	bare.Process.CapsKnown = false
+
+	caps := kev("fn", vInt(1))
+	caps.Process.CapsKnown, caps.Process.ExecCaps = true, &Capabilities{Effective: []string{"CAP_CHOWN"}}
+
+	host := kev("fn", vInt(1))
+	host.Process.CapsKnown = false
+	host.Process.Namespaces = map[string]Namespace{"user": {IsHost: true}}
+
+	tests := []struct {
+		name string
+		sel  Selector
+		ev   *Event
+		why  string
+	}{
+		{"matchNamespaces", Selector{MatchNamespaces: mnt}, bare, "no mnt namespace"},
+		{"matchNamespaceChanges", Selector{MatchNamespaceChanges: mntChange}, bare, "namespaces both at exec and now"},
+		{"matchCapabilities", Selector{MatchCapabilities: kill}, bare, "no capability sets"},
+		{"matchCapabilityChanges", Selector{MatchCapabilityChanges: kill}, bare, "capability sets both at exec and now"},
+		{"namespace capability without the user namespace", Selector{MatchCapabilities: killNS}, caps, "no user namespace"},
+		{"namespace capability change without the user namespace", Selector{MatchCapabilityChanges: killNS}, caps, "no user namespace"},
+		{"namespace capability in the host user namespace", Selector{MatchCapabilities: killNS}, host, ""},
+		{"namespace capability change in the host user namespace", Selector{MatchCapabilityChanges: killNS}, host, ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.sel.MatchActions = []Action{act(ActionSigkill)}
+
+			v := evaluate(t, policyOf("p", kprobe("fn", []Arg{arg(0, "int")}, &tt.sel)), tt.ev)
+			if v.Posted || v.Killed || (len(v.Unknown) > 0) != (tt.why != "") || tt.why != "" && !isUnknown(v, tt.why) {
+				t.Errorf("want unknown for %q:\n%s", tt.why, explainString(v))
+			}
+
+			// Another filter of the selector fails.
+			failing := tt.sel
+			failing.MatchArgs = []ArgFilter{af(0, OpEqual, "2")}
+
+			if v := evaluate(t, policyOf("p", kprobe("fn", []Arg{arg(0, "int")}, &failing)), tt.ev); len(v.Unknown) > 0 || v.Posted {
+				t.Errorf("a selector that fails on an argument is no match:\n%s", explainString(v))
+			}
+		})
+	}
+}
+
 func TestChangesFiltersAreNotEvaluable(t *testing.T) {
 	p := policyOf("p", kprobe("fn", nil, &Selector{
 		MatchNamespaceChanges:  []ChangesFilter{{Operator: OpIn, Values: []string{"Mnt"}}},
@@ -574,7 +628,7 @@ func TestChangesFiltersAreNotEvaluable(t *testing.T) {
 	}))
 
 	v := evaluate(t, p, kev("fn"))
-	if v.Selector != -1 || len(v.Selectors[0].Filters) != 2 || len(v.Notes) != 2 {
+	if v.Selector != -1 || len(v.Selectors[0].Filters) != 2 || len(v.Unknown) != 2 {
 		t.Errorf("%+v", v)
 	}
 }

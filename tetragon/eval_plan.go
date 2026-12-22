@@ -16,6 +16,15 @@ type outcome struct {
 	// touch is set by a changes filter that, in Tetragon, marks the
 	// selector as having seen a change: see touchedBy.
 	touch bool
+
+	// missing says which data the filter needs and the event lacks, when that
+	// leaves open whether it matches.
+	missing string
+}
+
+// undecided builds the outcome of a filter that the event has no data for.
+func undecided(observed, missing string) outcome {
+	return outcome{value: -1, observed: observed, note: missing, missing: missing}
 }
 
 // miss builds the outcome of a filter that did not match.

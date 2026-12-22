@@ -263,6 +263,12 @@ func (e *Evaluator) decide(c *evalCtx) *selPlan {
 			oc := ck.run(c)
 			tr.Filters = append(tr.Filters, ck.trace(oc))
 
+			if oc.missing != "" {
+				doubts = append(doubts, fmt.Sprintf("selector %d %s[%d]: %s", i, ck.field, ck.index, oc.missing))
+
+				continue
+			}
+
 			if oc.note != "" {
 				v.Notes = append(v.Notes, fmt.Sprintf("selector %d %s[%d]: %s", i, ck.field, ck.index, oc.note))
 			}
@@ -281,8 +287,8 @@ func (e *Evaluator) decide(c *evalCtx) *selPlan {
 			})
 		}
 
-		// A filter that fails settles it, whatever the unsupported ones and
-		// those with a baseline in doubt say, except that macros can add
+		// A filter that fails settles it, whatever the unsupported ones, those
+		// with a baseline in doubt and those without data say, except that macros can add
 		// values to it.
 		open := all && len(sp.sel.Unsupported)+len(doubts) > 0 || slices.Contains(sp.sel.Unsupported, "macros")
 

@@ -4,6 +4,8 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -138,4 +140,9 @@ func golden(t *testing.T, name, got string) {
 	if string(want) != got {
 		t.Errorf("explain output differs from %s:\n--- got\n%s--- want\n%s", path, got, want)
 	}
+}
+
+// isUnknown reports whether v is unknown for a reason that contains part.
+func isUnknown(v *Verdict, part string) bool {
+	return slices.ContainsFunc(v.Unknown, func(why string) bool { return strings.Contains(why, part) })
 }

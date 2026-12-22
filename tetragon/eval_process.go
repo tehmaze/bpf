@@ -183,7 +183,7 @@ func compileNamespace(base string, f NamespaceFilter, i int) (*check, error) {
 		run: func(c *evalCtx) outcome {
 			ns, ok := c.ev.Process.Namespaces[key]
 			if !ok {
-				return outcome{value: -1, observed: key + " namespace unknown", note: "the event has no " + key + " namespace"}
+				return undecided(key+" namespace unknown", "the event has no "+key+" namespace (Tetragon leaves the namespaces out unless it runs with --enable-process-ns)")
 			}
 
 			oc := outcome{value: -1, observed: fmt.Sprintf("%s %d", key, ns.Inum)}
@@ -251,8 +251,13 @@ func compileCapability(base string, fs []CapabilityFilter, i int) (*check, error
 	return &check{
 		field: "matchCapabilities", index: i, op: f.Operator, values: f.Values, pos: f.Pos,
 		run: func(c *evalCtx) outcome {
+			host, known := c.hostUserNS()
+			if f.IsNamespaceCapability && host {
+				return outcome{value: -1, observed: "host user namespace", note: hostUserNSNote}
+			}
+
 			if !c.ev.Process.CapsKnown {
-				return outcome{value: -1, observed: "capabilities unknown", note: "the event carries no capability sets (Tetragon leaves them out unless configured), so the filter cannot be decided"}
+				return undecided("capabilities unknown", "the event has no capability sets (Tetragon leaves them out unless it runs with --enable-process-cred)")
 			}
 
 			set, _ := capSetOf(&c.ev.Process.Caps, f.Type)
@@ -264,15 +269,6 @@ func compileCapability(base string, fs []CapabilityFilter, i int) (*check, error
 			}
 
 			oc := outcome{value: -1, observed: fmt.Sprintf("%s %v", strings.ToLower(typ), set)}
-
-			if f.IsNamespaceCapability {
-				if ns, ok := c.ev.Process.Namespaces["user"]; ok && ns.IsHost {
-					oc.observed += " (host user namespace)"
-					oc.note = "isNamespaceCapability rejects a process in the host user namespace"
-
-					return oc
-				}
-			}
 
 			common := have & mask
 			if f.Operator == OpIn {
@@ -291,9 +287,29 @@ func compileCapability(base string, fs []CapabilityFilter, i int) (*check, error
 				oc.matched = common == 0
 			}
 
+			if oc.matched && f.IsNamespaceCapability && !known {
+				return undecided(oc.observed, noUserNS)
+			}
+
 			return oc
 		},
 	}, nil
+}
+
+const (
+	// hostUserNSNote says why isNamespaceCapability rejects a process.
+	hostUserNSNote = "isNamespaceCapability rejects a process in the host user namespace"
+
+	// noUserNS is what an event lacks for isNamespaceCapability.
+	noUserNS = "the event has no user namespace, which isNamespaceCapability looks at (Tetragon leaves the namespaces out unless it runs with --enable-process-ns)"
+)
+
+// hostUserNS reports whether the process is in the host user namespace, and
+// whether the event says.
+func (c *evalCtx) hostUserNS() (host, known bool) {
+	ns, ok := c.ev.Process.Namespaces["user"]
+
+	return ns.IsHost, ok
 }
 
 // compileBinary compiles a matchBinaries or matchParentBinaries entry.

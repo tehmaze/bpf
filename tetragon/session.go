@@ -29,8 +29,8 @@ import (
 // An event from a fixture file (one with a Name) stands alone: it carries its
 // own baseline and neither reads nor changes the Session.
 //
-// An event whose verdict is unknown can leave the baseline of its process in
-// doubt. From then on, until the process execs, a verdict that depends on that
+// An event whose verdict is unknown, or that lacks the data a changes filter
+// needs, can leave the baseline of its process in doubt. From then on, until the process execs, a verdict that depends on that
 // baseline is unknown as well.
 //
 // All hooks that match one event see the baseline from before the event. The
@@ -189,7 +189,7 @@ func doubtFrom(ev *Event, what string) string {
 		call = string(ev.Kind)
 	}
 
-	return fmt.Sprintf("the verdict for an earlier %s call of the process (%s) is unknown, and that call may have made its %s then the new baseline", call, ev.Time.Format(time.RFC3339Nano), what)
+	return fmt.Sprintf("an earlier %s call of the process (%s) may have made its %s then the new baseline, and it is not known whether it did", call, ev.Time.Format(time.RFC3339Nano), what)
 }
 
 func ptrTo[T any](v T) *T { return &v }
@@ -267,7 +267,9 @@ func touchedBy(c *evalCtx) (sure, may touched) {
 
 		var ns, caps *check
 
-		ok := true
+		// open is set by a filter that the event has no data for: the agent may
+		// have stopped there.
+		ok, open := true, false
 
 		for _, ck := range sp.checks {
 			switch ck.field {
@@ -276,9 +278,13 @@ func touchedBy(c *evalCtx) (sure, may touched) {
 			case fieldCapabilityChanges:
 				caps = ck
 			case "matchBinaries", "matchParentBinaries", "matchPIDs", "matchNamespaces", "matchCapabilities":
-				if ok && !ck.run(c).matched {
-					ok = false
+				if !ok {
+					continue
 				}
+
+				oc := ck.run(c)
+				open = open || oc.missing != ""
+				ok = oc.matched || oc.missing != ""
 			}
 		}
 
@@ -288,27 +294,29 @@ func touchedBy(c *evalCtx) (sure, may touched) {
 
 		// An unsupported filter can stop the selector before its changes
 		// filters, whether or not it is the one that decides.
-		certain := known && len(sp.sel.Unsupported) == 0
+		certain := known && !open && len(sp.sel.Unsupported) == 0
 
 		if ns != nil && c.doubt(ns.field) != "" {
 			may.ns, certain = true, false
 		} else if ns != nil {
 			oc := ns.run(c)
 			sure.ns = sure.ns || certain && oc.touch
-			may.ns = may.ns || !certain && oc.touch
+			may.ns = may.ns || !certain && oc.touch || oc.missing != ""
 
-			if !oc.matched {
+			if !oc.matched && oc.missing == "" {
 				continue
 			}
+
+			certain = certain && oc.missing == ""
 		}
 
 		if caps != nil {
-			switch touch := caps.run(c).touch; {
-			case c.doubt(caps.field) != "":
+			switch oc := caps.run(c); {
+			case c.doubt(caps.field) != "" || oc.missing != "":
 				may.caps = true
-			case touch && certain:
+			case oc.touch && certain:
 				sure.caps = true
-			case touch:
+			case oc.touch:
 				may.caps = true
 			}
 		}

@@ -83,7 +83,7 @@ func TestMatchNamespaceChangesUnknownBaseline(t *testing.T) {
 	ev.Process.ExecNamespaces = nil
 
 	v := evaluate(t, p, ev)
-	if v.Posted || !hasNote(v, "cannot be decided") || !strings.Contains(v.Selectors[0].Filters[0].Observed, "unknown") {
+	if v.Posted || !isUnknown(v, "namespaces both at exec and now") || !strings.Contains(v.Selectors[0].Filters[0].Observed, "unknown") {
 		t.Errorf("an unknown baseline must not read as unchanged:\n%s", explainString(v))
 	}
 }
@@ -176,7 +176,7 @@ func TestMatchCapabilityChangesUnknownBaseline(t *testing.T) {
 	ev := capsChangeEvent([]string{"CAP_KILL"}, nil)
 	ev.Process.ExecCaps = nil
 
-	if v := evaluate(t, p, ev); v.Posted || !hasNote(v, "cannot be decided") {
+	if v := evaluate(t, p, ev); v.Posted || !isUnknown(v, "capability sets both at exec and now") {
 		t.Errorf("an unknown baseline must not read as a change:\n%s", explainString(v))
 	}
 }
@@ -244,7 +244,7 @@ events:
 		t.Errorf("a process that left the host uts namespace and lost CAP_SYS_ADMIN:\n%s", explainString(v))
 	}
 
-	if v := evaluate(t, p, set.Events[1]); v.Posted || !hasNote(v, "cannot be decided") {
+	if v := evaluate(t, p, set.Events[1]); v.Posted || !isUnknown(v, "namespaces both at exec and now") || !isUnknown(v, "capability sets both at exec and now") {
 		t.Errorf("without exec_ns and exec_caps the baseline is unknown:\n%s", explainString(v))
 	}
 
@@ -307,7 +307,7 @@ func TestReadExportBaseline(t *testing.T) {
 	p := policyOf("p", kprobe("fn", nil, &Selector{
 		MatchNamespaceChanges: []ChangesFilter{{Operator: OpIn, Values: []string{"Uts"}}},
 	}))
-	if v := evaluate(t, p, &same); v.Posted || !hasNote(v, "last exec") {
+	if v := evaluate(t, p, &same); v.Posted || !isUnknown(v, "last exec") {
 		t.Errorf("a change after exec cannot be seen in the export:\n%s", explainString(v))
 	}
 

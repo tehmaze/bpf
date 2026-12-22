@@ -83,13 +83,13 @@ var nsTypeBits = [...]struct{ name, key string }{
 	{"timeforchildren", "time_for_children"}, {"cgroup", "cgroup"}, {"user", "user"},
 }
 
+// stateAtExecNote explains a changes filter that saw no change in an
+// exported event, which shows the state at the last exec.
+const stateAtExecNote = "the export shows the process as it was at its last exec, so a change made after that exec cannot be seen"
+
 // sameNamespace compares two namespaces by inode number. A namespace known
 // only as the host one (a fixture can say host without a number) is the same
 // as another host namespace.
-// stateAtExecNote explains a changes filter that saw no change in an
-// exported event, which shows the state at the last exec.
-const stateAtExecNote = "the export shows the process as it was at its last exec, so a change made after that exec cannot be seen; the filter counts as not matching"
-
 func sameNamespace(a, b Namespace) bool {
 	if a.Inum != 0 && b.Inum != 0 {
 		return a.Inum == b.Inum
@@ -129,16 +129,12 @@ func compileNamespaceChange(base string, f ChangesFilter, i int) (*check, error)
 			baseNS, from := c.nsBaseline()
 
 			if baseNS == nil || p.Namespaces == nil {
-				return outcome{
-					value:    -1,
-					observed: "namespaces at exec unknown",
-					note:     "the event carries no namespaces at exec and now (Tetragon leaves them out unless it runs with --enable-process-ns, and the process_exec event must be in the export), so the filter cannot be decided and counts as not matching",
-				}
+				return undecided("namespaces at exec unknown", "the event does not have the namespaces both at exec and now (Tetragon leaves them out unless it runs with --enable-process-ns, and the process_exec event must be in the export)")
 			}
 
 			oc := outcome{value: -1}
 
-			var seen []string
+			var seen, gaps []string
 
 			for j, t := range nsTypeBits {
 				if (listed&(1<<uint(j)) != 0) != (f.Operator == OpIn) {
@@ -154,6 +150,7 @@ func compileNamespaceChange(base string, f ChangesFilter, i int) (*check, error)
 					oc.touch = true
 				case !have:
 					seen = append(seen, t.name+" unknown now")
+					gaps = append(gaps, t.name)
 				case sameNamespace(was, now):
 					seen = append(seen, fmt.Sprintf("%s %d unchanged", t.name, now.Inum))
 				default:
@@ -172,12 +169,17 @@ func compileNamespaceChange(base string, f ChangesFilter, i int) (*check, error)
 				oc.note = "the baseline is " + from + ", not the state at exec: Tetragon takes the current namespaces as the new baseline when a call that matched a change is posted"
 			}
 
+			if !oc.matched && len(gaps) > 0 {
+				oc.missing = "the event does not have the current " + strings.Join(gaps, ", ") + " namespace"
+				oc.note = oc.missing
+			}
+
 			if len(seen) == 0 {
 				oc.observed = "no namespace type to compare"
 			}
 
 			if !oc.matched && p.StateAtExec {
-				oc.note = stateAtExecNote
+				oc.note, oc.missing = stateAtExecNote, stateAtExecNote
 			}
 
 			return oc
@@ -211,14 +213,15 @@ func compileCapabilityChange(base string, f CapabilityFilter, i int) (*check, er
 		run: func(c *evalCtx) outcome {
 			p := &c.ev.Process
 
+			host, known := c.hostUserNS()
+			if f.IsNamespaceCapability && host {
+				return outcome{value: -1, observed: "host user namespace", note: hostUserNSNote}
+			}
+
 			baseCaps, from := c.capsBaseline()
 
 			if baseCaps == nil || !p.CapsKnown {
-				return outcome{
-					value:    -1,
-					observed: "capabilities at exec unknown",
-					note:     "the event carries no capability sets at exec and now (Tetragon leaves them out unless it runs with --enable-process-cred, and the process_exec event must be in the export), so the filter cannot be decided and counts as not matching",
-				}
+				return undecided("capabilities at exec unknown", "the event does not have the capability sets both at exec and now (Tetragon leaves them out unless it runs with --enable-process-cred, and the process_exec event must be in the export)")
 			}
 
 			typ := f.Type
@@ -239,15 +242,6 @@ func compileCapabilityChange(base string, f CapabilityFilter, i int) (*check, er
 				oc.note = "the baseline is " + from + ", not the state at exec: Tetragon takes the current capabilities as the new baseline when a call that matched a change is posted"
 			}
 
-			if f.IsNamespaceCapability {
-				if ns, ok := p.Namespaces["user"]; ok && ns.IsHost {
-					oc.observed += " (host user namespace)"
-					oc.note = "isNamespaceCapability rejects a process in the host user namespace"
-
-					return oc
-				}
-			}
-
 			switch {
 			case was&mask != now&mask:
 				oc.matched = f.Operator == OpIn
@@ -255,10 +249,14 @@ func compileCapabilityChange(base string, f CapabilityFilter, i int) (*check, er
 				oc.matched = f.Operator == OpNotIn
 			}
 
+			if oc.matched && f.IsNamespaceCapability && !known {
+				return undecided(oc.observed, noUserNS)
+			}
+
 			oc.touch = oc.matched
 
 			if !oc.matched && p.StateAtExec {
-				oc.note = stateAtExecNote
+				oc.note, oc.missing = stateAtExecNote, stateAtExecNote
 			}
 
 			if oc.matched && f.Operator == OpIn {

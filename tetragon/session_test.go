@@ -325,3 +325,52 @@ func TestSessionBaselineInDoubt(t *testing.T) {
 		t.Errorf("b after c: posted %v unknown %q", v.Posted, v.Unknown)
 	}
 }
+
+// A call that posts by its second selector, and has no current namespaces for
+// the changes filter of the first, leaves the baseline in doubt. One that the
+// first selector rejects before that filter does not.
+func TestSessionMissingData(t *testing.T) {
+	changes := []ChangesFilter{{Operator: OpIn, Values: []string{"Uts"}}}
+
+	for _, tt := range []struct {
+		name   string
+		binary string
+		doubt  bool
+	}{
+		{"the changes filter runs", neutralBinary, true},
+		{"an earlier filter rejects", "/other", false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ev := newEval(t,
+				kprobe("a", []Arg{arg(0, "int")}, &Selector{
+					MatchBinaries:         []BinaryFilter{{Operator: OpIn, Values: []string{tt.binary}}},
+					MatchNamespaceChanges: changes,
+					MatchArgs:             []ArgFilter{af(0, OpEqual, "2")},
+				}, &Selector{}),
+				kprobe("b", nil, &Selector{MatchNamespaceChanges: changes}),
+			)
+
+			first, second := kev("a", vInt(1)), kev("b")
+			for _, e := range []*Event{first, second} {
+				e.Process.Binary = neutralBinary
+				e.Process.ExecNamespaces = map[string]Namespace{"uts": {Inum: 1}}
+			}
+
+			second.Process.Namespaces = map[string]Namespace{"uts": {Inum: 2}}
+
+			s := NewSession()
+			if v, err := ev.EvaluateIn(s, first); err != nil || !v.Posted || len(v.Unknown) > 0 {
+				t.Fatalf("a: %v %+v", err, v)
+			}
+
+			v, err := ev.EvaluateIn(s, second)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if isUnknown(v, "an earlier a call") != tt.doubt || v.Posted == tt.doubt {
+				t.Errorf("b: posted %v unknown %q, want doubt %v", v.Posted, v.Unknown, tt.doubt)
+			}
+		})
+	}
+}

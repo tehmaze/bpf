@@ -261,8 +261,12 @@ func (g *gen) build(spec []*cand) (*Event, []string) {
 // an empty value for each argument, and a process that no filter names.
 func (g *gen) neutral() *Event {
 	ev := &Event{
-		Process: Process{PID: neutralPID, NSPID: neutralPID, Binary: neutralBinary, CapsKnown: true},
+		Process: Process{PID: neutralPID, NSPID: neutralPID, Binary: neutralBinary, CapsKnown: true, Namespaces: map[string]Namespace{}},
 		Parent:  &Process{PID: 1, NSPID: 1, Binary: neutralBinary, CapsKnown: true},
+	}
+
+	for _, key := range namespaceKeys {
+		ev.Process.Namespaces[key] = Namespace{Inum: otherNS}
 	}
 
 	switch g.id.kind {
@@ -666,10 +670,6 @@ func (g *gen) namespace(h *Hook, f NamespaceFilter) (*dim, []sat) {
 			key:  show,
 			desc: fmt.Sprintf("process.namespaces[%s] = %s", key, show),
 			apply: func(e *Event) {
-				if e.Process.Namespaces == nil {
-					e.Process.Namespaces = map[string]Namespace{}
-				}
-
 				e.Process.Namespaces[key] = ns
 			},
 		}, ok)

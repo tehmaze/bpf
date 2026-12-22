@@ -1,0 +1,92 @@
+{
+  "scenario": "uprobe-two-matchbinaries",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text"
+    ],
+    "pid": 74,
+    "started": "2026-12-22T20:00:42.516370041Z",
+    "ready": "2026-12-22T20:00:43.921521667Z",
+    "start_seconds": 1.4051516259999999,
+    "stopped": "2026-12-22T20:00:46.43351846Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "main",
+      "argv": [
+        "/usr/bin/tvw",
+        "usdt",
+        "main",
+        "1",
+        "1",
+        "x"
+      ],
+      "pid": 83,
+      "start": "2026-12-22T20:00:44.423245875Z",
+      "end": "2026-12-22T20:00:44.425277042Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"usdt\",\"ret\":0,\"errno\":0,\"calls\":[{\"name\":\"usdt\",\"ret\":0,\"errno\":0}],\"note\":\"probe main passed\"}\n",
+      "result": {
+        "op": "usdt",
+        "ret": 0,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "usdt",
+            "ret": 0,
+            "errno": 0
+          }
+        ],
+        "note": "probe main passed"
+      }
+    },
+    {
+      "name": "other",
+      "argv": [
+        "/usr/bin/tvw",
+        "usdt",
+        "other",
+        "1",
+        "1",
+        "x"
+      ],
+      "pid": 88,
+      "start": "2026-12-22T20:00:44.733026876Z",
+      "end": "2026-12-22T20:00:44.733996834Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"usdt\",\"ret\":0,\"errno\":0,\"calls\":[{\"name\":\"usdt\",\"ret\":0,\"errno\":0}],\"note\":\"probe other passed\"}\n",
+      "result": {
+        "op": "usdt",
+        "ret": 0,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "usdt",
+            "ret": 0,
+            "errno": 0
+          }
+        ],
+        "note": "probe other passed"
+      }
+    }
+  ]
+}

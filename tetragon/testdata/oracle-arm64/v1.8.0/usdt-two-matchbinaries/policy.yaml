@@ -1,0 +1,29 @@
+# Two USDT probes with different matchBinaries, attached with uprobe-multi.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-usdt-two-matchbinaries
+spec:
+  usdts:
+    - path: /usr/bin/tvw
+      provider: tvw
+      name: main
+      message: main
+      args:
+        - index: 1
+          type: int32
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+    - path: /usr/bin/tvw
+      provider: tvw
+      name: other
+      message: other
+      args:
+        - index: 1
+          type: int32
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/none]

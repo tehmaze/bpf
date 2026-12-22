@@ -1,0 +1,31 @@
+# Two USDT probes with different InMap values, attached with uprobe-multi.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-usdt-two-inmap
+spec:
+  usdts:
+    - path: /usr/bin/tvw
+      provider: tvw
+      name: main
+      message: main
+      args:
+        - index: 1
+          type: int32
+      selectors:
+        - matchArgs:
+            - index: 1
+              operator: InMap
+              values: ["1", "2"]
+    - path: /usr/bin/tvw
+      provider: tvw
+      name: other
+      message: other
+      args:
+        - index: 1
+          type: int32
+      selectors:
+        - matchArgs:
+            - index: 1
+              operator: InMap
+              values: ["3", "4"]

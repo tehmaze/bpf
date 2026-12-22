@@ -33,7 +33,9 @@
 // be repeated. -no-kprobe-multi says the agent attached kprobes one by one
 // (--disable-kprobe-multi, or a kernel before 5.18); by default the kprobes
 // of a policy share one kprobe-multi program, where Tetragon keeps a single
-// matchBinaries per selector index for all of them.
+// matchBinaries per selector index for all of them. -no-uprobe-multi says the
+// same of uprobes and USDT probes (--disable-uprobe-multi, a kernel before 6.6,
+// or any on arm64).
 //
 // test compares each event that carries an expectation with the verdict of
 // the policy. A fixture states its expectation in expect: the deciding

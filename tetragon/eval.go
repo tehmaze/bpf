@@ -31,6 +31,14 @@ type EvalOptions struct {
 	// default is Tetragon's default: one kprobe-multi program
 	// for all kprobes of a policy.
 	NoKprobeMulti bool
+
+	// NoUprobeMulti says that uprobes and USDT probes are attached one by one,
+	// as with the agent flag --disable-uprobe-multi, the policy option
+	// disable-uprobe-multi, a kernel older than 6.6, or on arm64, where
+	// Tetragon does not detect uprobe-multi. The default is Tetragon's default
+	// on x86_64: one uprobe-multi program for all uprobes of a policy, and one
+	// for all its USDT probes.
+	NoUprobeMulti bool
 }
 
 // NewEvaluator prepares p for evaluation. It fails when a filter value
@@ -47,7 +55,6 @@ func NewEvaluatorOptions(p *Policy, opts EvalOptions) (*Evaluator, error) {
 	}
 
 	e := &Evaluator{policy: p}
-	noUprobeMulti := false
 
 	for _, o := range p.Spec.Options {
 		if o.Name == "policy-mode" {
@@ -65,7 +72,7 @@ func NewEvaluatorOptions(p *Policy, opts EvalOptions) (*Evaluator, error) {
 		case "disable-kprobe-multi":
 			opts.NoKprobeMulti = true
 		case "disable-uprobe-multi":
-			noUprobeMulti = true
+			opts.NoUprobeMulti = true
 		}
 	}
 
@@ -74,12 +81,12 @@ func NewEvaluatorOptions(p *Policy, opts EvalOptions) (*Evaluator, error) {
 		multi = append(multi, p.Spec.KProbes...)
 	}
 
-	if !noUprobeMulti {
+	if !opts.NoUprobeMulti {
 		multi = append(multi, p.Spec.UProbes...)
 		multi = append(multi, p.Spec.USDTs...)
 	}
 
-	bins, maps := sharedMatchBinaries(multi), planMaps(p, opts.NoKprobeMulti, noUprobeMulti)
+	bins, maps := sharedMatchBinaries(multi), planMaps(p, opts.NoKprobeMulti, opts.NoUprobeMulti)
 
 	for _, h := range p.Hooks() {
 		hp, err := compileHook(p, h, bins, maps)

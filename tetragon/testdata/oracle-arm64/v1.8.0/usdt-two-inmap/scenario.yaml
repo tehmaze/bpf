@@ -1,0 +1,11 @@
+name: usdt-two-inmap
+description: Two USDT probes with different InMap values, attached with uprobe-multi.
+steps:
+  - name: main-1
+    args: [usdt, main, "1", "0", x]
+  - name: main-3
+    args: [usdt, main, "3", "0", x]
+  - name: other-1
+    args: [usdt, other, "1", "0", x]
+  - name: other-3
+    args: [usdt, other, "3", "0", x]

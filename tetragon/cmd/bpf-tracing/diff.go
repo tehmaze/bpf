@@ -10,16 +10,18 @@ import (
 
 func runDiff(args []string, stdout, stderr io.Writer) int {
 	var (
-		c       common
-		noMulti bool
-		max     int
-		verbose bool
+		c        common
+		noKprobe bool
+		noUprobe bool
+		max      int
+		verbose  bool
 	)
 
 	fs := flag.NewFlagSet("bpf-tracing diff", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	c.register(fs, false)
-	fs.BoolVar(&noMulti, "no-kprobe-multi", false, "the agent attaches kprobes one by one (--disable-kprobe-multi)")
+	fs.BoolVar(&noKprobe, "no-kprobe-multi", false, "the agent attaches kprobes one by one (--disable-kprobe-multi)")
+	fs.BoolVar(&noUprobe, "no-uprobe-multi", false, "the agent attaches uprobes and USDT probes one by one (--disable-uprobe-multi)")
 	fs.IntVar(&max, "max", 0, "cap on the events generated per hook (0: the default)")
 	fs.BoolVar(&verbose, "v", false, "print the number of events and the filters that were skipped")
 
@@ -57,7 +59,7 @@ func runDiff(args []string, stdout, stderr io.Writer) int {
 	}
 
 	r, err := tetragon.Diff(ps[0], ps[1], tetragon.DiffOptions{
-		Eval:           tetragon.EvalOptions{NoKprobeMulti: noMulti},
+		Eval:           tetragon.EvalOptions{NoKprobeMulti: noKprobe, NoUprobeMulti: noUprobe},
 		MaxPerIdentity: max,
 	})
 	if err != nil {

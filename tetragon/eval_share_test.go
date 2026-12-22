@@ -56,6 +56,35 @@ func sharePolicy(t *testing.T, rel Release, kind HookKind, option string, filter
 	return ps[0]
 }
 
+// TestSharedMapsOptions checks that each option of the evaluator turns the
+// sharing off for its own kinds.
+func TestSharedMapsOptions(t *testing.T) {
+	for _, kind := range []HookKind{HookKprobe, HookUprobe, HookUSDT} {
+		for _, opts := range []EvalOptions{{}, {NoKprobeMulti: true}, {NoUprobeMulti: true}} {
+			p := sharePolicy(t, ReleaseLatest, kind, "", [2]string{"int32 InMap 1", "int32 InMap 2"})
+
+			e, err := NewEvaluatorOptions(p, opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			v, err := e.Evaluate(shareHooks[kind].event(0, vInt(1)))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			own := opts.NoUprobeMulti
+			if kind == HookKprobe {
+				own = opts.NoKprobeMulti
+			}
+
+			if v.Posted != own {
+				t.Errorf("%s with %+v: posted = %v, want %v", kind, opts, v.Posted, own)
+			}
+		}
+	}
+}
+
 // TestSharedMaps checks what the filter of the first of two hooks is compared
 // with: the values of the second hook where the hooks share numbered maps.
 func TestSharedMaps(t *testing.T) {

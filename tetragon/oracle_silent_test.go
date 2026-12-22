@@ -156,7 +156,7 @@ func silentCase(t *testing.T, dir string, rel Release) (diffs []string, tl silen
 		t.Fatal(err)
 	}
 
-	ev, err := NewEvaluatorOptions(ps[0], EvalOptions{NoKprobeMulti: noKprobeMulti(t, dir)})
+	ev, err := NewEvaluatorOptions(ps[0], oracleOptions(t, dir))
 	if err != nil {
 		t.Fatal(err)
 	}

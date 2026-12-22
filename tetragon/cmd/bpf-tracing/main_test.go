@@ -106,6 +106,30 @@ func TestSmokeRecordingPasses(t *testing.T) {
 	}
 }
 
+// TestNoUprobeMulti checks that the commands take the flag: the arm64 agent
+// attached the two USDT probes of the recording one by one.
+func TestNoUprobeMulti(t *testing.T) {
+	const (
+		arm64 = lib + "/oracle-arm64/v1.8.0/usdt-two-inmap"
+		multi = lib + "/oracle/v1.8.0/usdt-two-inmap/policy.yaml"
+		alone = lib + "/oracle/v1.8.0/usdt-two-inmap-no-multi/policy.yaml"
+	)
+
+	for _, args := range [][]string{
+		{"test", "-policy", arm64 + "/policy.yaml", arm64 + "/export.json"},
+		{"diff", multi, alone},
+	} {
+		if code, out, _ := exec(t, "", args...); code != exitError {
+			t.Errorf("%s: code %d, stdout %q", args[0], code, out)
+		}
+
+		args = append([]string{args[0], "-no-uprobe-multi"}, args[1:]...)
+		if code, out, errs := exec(t, "", args...); code != exitOK {
+			t.Errorf("%s with the flag: code %d, stdout %q, stderr %q", args[0], code, out, errs)
+		}
+	}
+}
+
 // A recorded event of the other release's policy or a changed action must
 // fail the test command: tamper with the recording.
 func TestExportMismatchFails(t *testing.T) {

@@ -40,6 +40,8 @@ flags (test, explain, coverage):
   -no-kprobe-multi    the agent ran with --disable-kprobe-multi (or on a kernel
                       before 5.18), which changes how matchBinaries is shared
                       between the kprobes of a policy
+  -no-uprobe-multi    the same for uprobes and USDT probes: the agent ran with
+                      --disable-uprobe-multi, on a kernel before 6.6, or on arm64
 
 flags (test):
   -all-policies       check exported events against every policy, not only the
@@ -53,6 +55,7 @@ flags (explain):
 
 flags (diff):
   -no-kprobe-multi    as for test
+  -no-uprobe-multi    as for test
   -max N              cap on the events generated per hook (default 200)
   -v                  print the number of events and the skipped filters
 
@@ -146,6 +149,7 @@ type common struct {
 	policies         listFlag
 	format           string
 	noKprobeMulti    bool
+	noUprobeMulti    bool
 }
 
 func (c *common) register(fs *flag.FlagSet, withPolicy bool) {
@@ -156,6 +160,7 @@ func (c *common) register(fs *flag.FlagSet, withPolicy bool) {
 		fs.Var(&c.policies, "policy", "the policy `FILE` (repeatable)")
 		fs.StringVar(&c.format, "format", "", "events file format: export or fixtures")
 		fs.BoolVar(&c.noKprobeMulti, "no-kprobe-multi", false, "the agent attaches kprobes one by one (--disable-kprobe-multi)")
+		fs.BoolVar(&c.noUprobeMulti, "no-uprobe-multi", false, "the agent attaches uprobes and USDT probes one by one (--disable-uprobe-multi)")
 	}
 }
 

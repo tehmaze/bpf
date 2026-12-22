@@ -37,8 +37,8 @@ const (
 var (
 	runVM = vmrun.Run
 
-	fetchMainline = func(ctx context.Context, k vmrun.Kernel, cache string) (string, error) {
-		return newRegistry().FetchKernel(ctx, k, "amd64", cache)
+	fetchMainline = func(ctx context.Context, k vmrun.Kernel, arch, cache string) (string, error) {
+		return newRegistry().FetchKernel(ctx, k, arch, cache)
 	}
 )
 
@@ -100,6 +100,39 @@ type genOpts struct {
 	timeout    time.Duration
 	jobs       int
 	names      []string
+
+	// guests are the guest programs by architecture.
+	guests map[string]guestPrograms
+}
+
+// guestPrograms are the paths of the guest init and of the probe.
+type guestPrograms struct{ init, probe string }
+
+// buildGuests fills in guests for the architectures of the targets: the
+// binaries the flags name, else ones built in dir from the harness module at
+// harness.
+func (o *genOpts) buildGuests(ctx context.Context, harness, dir string, targets []target) error {
+	o.guests = map[string]guestPrograms{}
+	for _, t := range targets {
+		if _, ok := o.guests[t.arch]; ok {
+			continue
+		}
+		g := guestPrograms{init: o.initBinary, probe: o.probeBin}
+		for _, b := range []struct {
+			dest *string
+			pkg  string
+		}{{&g.init, "github.com/tehmaze/bpf/internal/harness/cmd/bpf-loadcheck-init"}, {&g.probe, "github.com/tehmaze/bpf/internal/harness/cmd/bpf-loadcheck-probe"}} {
+			if *b.dest != "" {
+				continue
+			}
+			*b.dest = filepath.Join(dir, filepath.Base(b.pkg)+"-"+t.arch)
+			if err := buildGuest(ctx, harness, t.arch, *b.dest, b.pkg); err != nil {
+				return err
+			}
+		}
+		o.guests[t.arch] = g
+	}
+	return nil
 }
 
 func cmdProfileGenerate(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -113,13 +146,13 @@ func cmdProfileGenerate(ctx context.Context, args []string, stdout, stderr io.Wr
 	fs.StringVar(&o.manifest, "manifest", "", "kernels.txt of distro kernels (default: the one compiled in)")
 	fs.StringVar(&o.kernelFile, "kernels", "", "kernels file of the mainline kernels (default: the one compiled in)")
 	fs.StringVar(&o.userspace, "userspace", "", "JSON from \"bpf-distro userspace\" with the userspace versions of the profiles")
-	fs.BoolVar(&o.mainline, "mainline", false, "generate the mainline-<series> profiles of the pinned mainline kernels instead of the distro profiles")
+	fs.BoolVar(&o.mainline, "mainline", false, "generate the mainline-<series> and mainline-<series>-arm64 profiles of the pinned mainline kernels instead of the distro profiles")
 	fs.StringVar(&o.initBinary, "init-binary", "", "guest init binary (default: built from cmd/bpf-loadcheck-init)")
 	fs.StringVar(&o.probeBin, "probe-binary", "", "guest probe binary (default: built from cmd/bpf-loadcheck-probe)")
-	fs.StringVar(&o.qemu, "qemu", "", "qemu-system-x86_64 binary (default: from PATH)")
+	fs.StringVar(&o.qemu, "qemu", "", "qemu-system-x86_64 or qemu-system-aarch64 binary (default: the one for the kernel, from PATH)")
 	fs.StringVar(&o.mem, "mem", "2G", "guest memory")
 	fs.IntVar(&o.cpus, "cpus", 2, "guest CPUs")
-	fs.StringVar(&o.accel, "accel", "auto", "accelerator: auto, kvm or tcg")
+	fs.StringVar(&o.accel, "accel", "auto", "accelerator: auto, kvm, hvf or tcg")
 	fs.StringVar(&o.syscalls, "syscalls", "tracefs", "how the probe tells system calls: tracefs, kallsyms or execute (the VM is disposable)")
 	fs.DurationVar(&o.timeout, "timeout", 45*time.Minute, "limit per kernel, boot included")
 	fs.IntVar(&o.jobs, "j", 1, "kernels to run at once")
@@ -151,26 +184,15 @@ func cmdProfileGenerate(ctx context.Context, args []string, stdout, stderr io.Wr
 		_, _ = fmt.Fprintln(stderr, "bpf-loadcheck:", err)
 		return exitUsage
 	}
-	if o.initBinary == "" || o.probeBin == "" {
-		dir, err := os.MkdirTemp("", "bpf-loadcheck-profile-")
-		if err != nil {
-			_, _ = fmt.Fprintln(stderr, "bpf-loadcheck:", err)
-			return exitUsage
-		}
-		defer func() { _ = os.RemoveAll(dir) }()
-		for _, b := range []struct {
-			dest *string
-			pkg  string
-		}{{&o.initBinary, "github.com/tehmaze/bpf/internal/harness/cmd/bpf-loadcheck-init"}, {&o.probeBin, "github.com/tehmaze/bpf/internal/harness/cmd/bpf-loadcheck-probe"}} {
-			if *b.dest != "" {
-				continue
-			}
-			*b.dest = filepath.Join(dir, filepath.Base(b.pkg))
-			if err := buildGuest(ctx, rootdir.Harness(*root), *b.dest, b.pkg); err != nil {
-				_, _ = fmt.Fprintln(stderr, "bpf-loadcheck:", err)
-				return exitUsage
-			}
-		}
+	dir, err := os.MkdirTemp("", "bpf-loadcheck-profile-")
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, "bpf-loadcheck:", err)
+		return exitUsage
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	if err := o.buildGuests(ctx, rootdir.Harness(*root), dir, targets); err != nil {
+		_, _ = fmt.Fprintln(stderr, "bpf-loadcheck:", err)
+		return exitUsage
 	}
 
 	var (
@@ -215,13 +237,13 @@ func cmdProfileGenerate(ctx context.Context, args []string, stdout, stderr io.Wr
 
 // buildGuest cross-compiles a guest program of the harness module. The go
 // command runs in dir, the harness module's directory (see [rootdir.Harness]).
-func buildGuest(ctx context.Context, dir, dest, pkg string) error {
+func buildGuest(ctx context.Context, dir, arch, dest, pkg string) error {
 	if abs, err := filepath.Abs(dest); err == nil {
 		dest = abs
 	}
 	cmd := exec.CommandContext(ctx, "go", "build", "-trimpath", "-o", dest, pkg)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GOOS=linux", "GOARCH=amd64", "CGO_ENABLED=0", "GOWORK=off")
+	cmd.Env = append(os.Environ(), "GOOS=linux", "GOARCH="+arch, "CGO_ENABLED=0", "GOWORK=off")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("build %s (run from the repository or the harness module, or pass -init-binary and -probe-binary): %w\n%s", pkg, err, out)
 	}
@@ -231,6 +253,7 @@ func buildGuest(ctx context.Context, dir, dest, pkg string) error {
 // target is one kernel to probe and what the profile is made of.
 type target struct {
 	name    string
+	arch    string // a GOARCH value
 	vmlinuz string
 	release string // from the cache, "" for a mainline kernel
 	out     string // directory
@@ -294,6 +317,7 @@ func (o *genOpts) targets() ([]target, error) {
 		}
 		t := target{
 			name:    name,
+			arch:    distro.ProfileArch(name),
 			vmlinuz: filepath.Join(dir, distro.KernelImageFile),
 			release: strings.TrimSpace(string(release)),
 			out:     o.out,
@@ -315,24 +339,23 @@ func (o *genOpts) mainlineTargets() ([]target, error) {
 	if err != nil {
 		return nil, err
 	}
-	want := ks
-	if len(o.names) > 0 {
-		want = nil
-		for _, n := range o.names {
-			k, err := vmrun.Find(ks, strings.TrimPrefix(n, "mainline-"))
-			if err != nil {
-				return nil, err
-			}
-			want = append(want, k)
-		}
+	names := o.names
+	if len(names) == 0 {
+		names = vmrun.ProfileNames(ks)
 	}
 	var out []target
-	for _, k := range want {
-		vmlinuz, err := fetchMainline(context.Background(), k, o.cache)
+	for _, n := range names {
+		series := strings.TrimPrefix(n, "mainline-")
+		name, arch := "mainline-"+series, distro.ProfileArch(series)
+		k, err := vmrun.Find(ks, distro.TrimArch(series))
 		if err != nil {
-			return nil, fmt.Errorf("mainline-%s: fetch kernel: %w", k.Version, err)
+			return nil, err
 		}
-		out = append(out, target{name: "mainline-" + k.Version, vmlinuz: vmlinuz, out: o.out, kernel: &k})
+		vmlinuz, err := fetchMainline(context.Background(), k, arch, o.cache)
+		if err != nil {
+			return nil, fmt.Errorf("%s: fetch kernel: %w", name, err)
+		}
+		out = append(out, target{name: name, arch: arch, vmlinuz: vmlinuz, out: o.out, kernel: &k})
 	}
 	return out, nil
 }
@@ -353,10 +376,11 @@ func loadManifest(file string) (*distro.Manifest, error) {
 func (o *genOpts) generate(ctx context.Context, t target) (string, error) {
 	logName := strings.ReplaceAll(t.name, "/", "-")
 	cfg := vmrun.Config{
+		Arch:       t.arch,
 		QEMU:       o.qemu,
 		Kernel:     t.vmlinuz,
-		InitBinary: o.initBinary,
-		TestBinary: o.probeBin,
+		InitBinary: o.guests[t.arch].init,
+		TestBinary: o.guests[t.arch].probe,
 		Args:       []string{"-o", guestProbeSet, "-report", guestProbeReport, "-syscalls", o.syscalls, "-v"},
 		Env:        guestEnv(nil),
 		Files:      []string{guestProbeSet, guestProbeReport},
@@ -494,7 +518,7 @@ func baseVersion(release string) (bpf.KernelVersion, error) {
 // describe derives the distribution of a profile from its name and the
 // source of its kernel package: "rhel-9.4", "oracle-9-uek8", "ubuntu-24.04-hwe".
 func describe(name, source string) kernel.Distro {
-	base, suffix, _ := strings.Cut(name, "/")
+	base, suffix, _ := strings.Cut(distro.TrimArch(name), "/")
 	var d kernel.Distro
 	switch {
 	case strings.HasPrefix(base, "centos-stream-"):

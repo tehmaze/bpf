@@ -17,10 +17,11 @@ type probedRelease struct {
 	set *kernel.Set
 }
 
-// probedReleases are the usable mainline profiles, oldest first. A profile
-// is usable when its table of helpers per program type tells types apart: a
-// socket filter may not call bpf_probe_read on any release, so a table that
-// allows it there was not measured.
+// probedReleases are the usable mainline profiles of x86_64, which
+// [kernel.Mainline] describes, oldest first. A profile is usable when its table
+// of helpers per program type tells types apart: a socket filter may not call
+// bpf_probe_read on any release, so a table that allows it there was not
+// measured.
 var probedReleases = sync.OnceValue(func() []probedRelease {
 	var out []probedRelease
 	for _, info := range kernel.Profiles() {
@@ -28,7 +29,7 @@ var probedReleases = sync.OnceValue(func() []probedRelease {
 			continue
 		}
 		s, err := kernel.Profile(info.Name)
-		if err != nil || s.ProgramHelper(progs.TypeSocketFilter, helperProbeRead) != kernel.Absent {
+		if err != nil || s.Arch() != "x86_64" || s.ProgramHelper(progs.TypeSocketFilter, helperProbeRead) != kernel.Absent {
 			continue
 		}
 		out = append(out, probedRelease{v: s.Kernel(), set: s})

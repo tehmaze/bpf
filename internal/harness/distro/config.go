@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -107,8 +108,6 @@ func (f Finding) String() string {
 var bootNeeds = []Finding{
 	{Option: "BLK_DEV_INITRD", Critical: true, Why: "the initramfs"},
 	{Option: "TTY", Critical: true, Why: "the serial console"},
-	{Option: "SERIAL_8250", Critical: true, Why: "the serial console"},
-	{Option: "SERIAL_8250_CONSOLE", Critical: true, Why: "the serial console"},
 	{Option: "BINFMT_ELF", Critical: true, Why: "running the init"},
 	{Option: "PROC_FS", Why: "mounting /proc"},
 	{Option: "SYSFS", Why: "mounting /sys"},
@@ -124,12 +123,25 @@ var bootNeeds = []Finding{
 	{Option: "FTRACE_SYSCALLS", Why: "syscall presence by tracepoint"},
 }
 
+// serialNeeds are the options of the serial console, which differs per
+// architecture.
+var serialNeeds = map[bool][]Finding{
+	false: {
+		{Option: "SERIAL_8250", Critical: true, Why: "the serial console"},
+		{Option: "SERIAL_8250_CONSOLE", Critical: true, Why: "the serial console"},
+	},
+	true: { // arm64
+		{Option: "SERIAL_AMBA_PL011", Critical: true, Why: "the serial console"},
+		{Option: "SERIAL_AMBA_PL011_CONSOLE", Critical: true, Why: "the serial console"},
+	},
+}
+
 // CheckBoot returns what the config lacks of the options the VM runner needs
 // built in, critical ones first. An empty result means the kernel should boot
 // to our init and run the probes.
 func CheckBoot(c Config) []Finding {
 	var crit, warn []Finding
-	for _, n := range bootNeeds {
+	for _, n := range slices.Concat(bootNeeds, serialNeeds[c["ARM64"] == "y"]) {
 		if v := c[n.Option]; v != "y" {
 			n.Got = v
 			if n.Critical {

@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -98,6 +99,24 @@ const kernelsHeader = `# Pinned kernel images: ` + Image + `:<tag>, by index dig
 # at 5.12, cpu v4 at 6.6, SECCOMP_RET_USER_NOTIF at 5.0) are bracketed by the
 # neighbouring series (4.19/5.4, 5.10/5.15, 6.1/6.6) instead of bisected.
 `
+
+// arm64Profiles are the series whose arm64 kernel has a feature profile too.
+var arm64Profiles = []string{"6.12", "6.18"}
+
+// ProfileNames returns the names of the feature profiles of the pinned
+// kernels: "mainline-6.12", and "mainline-6.12-arm64" for the series that are
+// also probed on arm64.
+func ProfileNames(ks []Kernel) []string {
+	var out []string
+	for _, k := range ks {
+		out = append(out, "mainline-"+k.Version)
+		if slices.Contains(arm64Profiles, k.Version) {
+			out = append(out, "mainline-"+k.Version+"-arm64")
+		}
+	}
+
+	return out
+}
 
 // Find returns the pinned kernel for a series such as "6.1".
 func Find(ks []Kernel, version string) (Kernel, error) {

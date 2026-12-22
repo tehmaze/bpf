@@ -28,6 +28,7 @@ var Repos = map[string]string{
 	"https://yum.oracle.com/repo/OracleLinux/OL9/appstream/x86_64/":     "oracle-9-appstream",
 	"https://yum.oracle.com/repo/OracleLinux/OL9/UEKR7/x86_64/":         "oracle-9-uekr7",
 	"https://yum.oracle.com/repo/OracleLinux/OL9/UEKR8/x86_64/":         "oracle-9-uekr8",
+	"https://yum.oracle.com/repo/OracleLinux/OL9/UEKR8/aarch64/":        "oracle-9-uekr8-aarch64",
 }
 
 // Fetcher serves the fixtures. The primary.xml files are stored decompressed

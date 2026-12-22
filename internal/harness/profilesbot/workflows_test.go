@@ -180,8 +180,11 @@ func TestProfilesWorkflow(t *testing.T) {
 	if strings.Contains(raw, "bpf-loadcheck-probe") {
 		t.Error("the workflow runs the probe binary itself")
 	}
-	if !strings.Contains(raw, "-accel kvm") {
+	if !strings.Contains(raw, "accel=kvm\n") || strings.Count(raw, "-accel \"$accel\"") != strings.Count(raw, "accel=kvm\n") {
 		t.Error("the probe job does not ask for KVM")
+	}
+	if strings.Count(raw, "*-arm64) accel=tcg ;;") != strings.Count(raw, "accel=kvm\n") {
+		t.Error("the probe job does not emulate the arm64 kernels")
 	}
 	// The pull request body is cut for GitHub's limit.
 	if !strings.Contains(raw, "-max 60000") {

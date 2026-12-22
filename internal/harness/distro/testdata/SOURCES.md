@@ -28,6 +28,7 @@ dropped. The `<package>` elements are otherwise as published.
 | oracle-9-appstream | https://yum.oracle.com/repo/OracleLinux/OL9/appstream/x86_64/ |
 | oracle-9-uekr7 | https://yum.oracle.com/repo/OracleLinux/OL9/UEKR7/x86_64/ |
 | oracle-9-uekr8 | https://yum.oracle.com/repo/OracleLinux/OL9/UEKR8/x86_64/ |
+| oracle-9-uekr8-aarch64 | https://yum.oracle.com/repo/OracleLinux/OL9/UEKR8/aarch64/ (fetched on 2026-12-22) |
 
 The AlmaLinux and Rocky vault indexes are frozen. The CentOS Stream and Oracle
 indexes are rolling: the checksums in their `repomd.xml` and the newest kernel

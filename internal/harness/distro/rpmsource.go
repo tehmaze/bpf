@@ -13,9 +13,6 @@ import (
 	"strings"
 )
 
-// rpmArch is the only architecture profiles are built for.
-const rpmArch = "x86_64"
-
 // rpmTarget says where a profile's kernel and userspace packages are found.
 type rpmTarget struct {
 	// kernelRepo is the base URL (with trailing slash) of the repository
@@ -24,6 +21,9 @@ type rpmTarget struct {
 
 	// kernelName is the package, "kernel-core" or "kernel-uek-core".
 	kernelName string
+
+	// arch is the architecture of the packages, "x86_64" or "aarch64".
+	arch string
 
 	// userspaceRepos are the repositories whose indexes pin the userspace
 	// versions: BaseOS holds systemd and libseccomp, AppStream crun and runc.
@@ -37,7 +37,7 @@ type rpmTarget struct {
 var (
 	rhelProfileRE   = regexp.MustCompile(`^rhel-(\d+)\.(\d+)(?:/rocky)?$`)
 	centosProfileRE = regexp.MustCompile(`^centos-stream-(\d+)$`)
-	oracleProfileRE = regexp.MustCompile(`^oracle-(\d+)-(rhck|uek\d+)$`)
+	oracleProfileRE = regexp.MustCompile(`^oracle-(\d+)-(rhck|uek\d+)(?:-arm64)?$`)
 )
 
 // rpmSources maps a source name to how its profiles find their repositories.
@@ -49,7 +49,7 @@ var rpmSources = map[string]func(profile string) (rpmTarget, error){
 			return rpmTarget{}, fmt.Errorf("almalinux: profile %q is not rhel-<major>.<minor>", profile)
 		}
 		base := fmt.Sprintf("https://vault.almalinux.org/%s.%s/", m[1], m[2])
-		return repoPair(base+"BaseOS/"+rpmArch+"/os/", base+"AppStream/"+rpmArch+"/os/"), nil
+		return repoPair(base+"BaseOS/x86_64/os/", base+"AppStream/x86_64/os/"), nil
 	},
 
 	// Rocky's vault is the cross-check for the same minor releases.
@@ -59,7 +59,7 @@ var rpmSources = map[string]func(profile string) (rpmTarget, error){
 			return rpmTarget{}, fmt.Errorf("rocky: profile %q is not rhel-<major>.<minor>/rocky", profile)
 		}
 		base := fmt.Sprintf("https://dl.rockylinux.org/vault/rocky/%s.%s/", m[1], m[2])
-		return repoPair(base+"BaseOS/"+rpmArch+"/os/", base+"AppStream/"+rpmArch+"/os/"), nil
+		return repoPair(base+"BaseOS/x86_64/os/", base+"AppStream/x86_64/os/"), nil
 	},
 
 	// CentOS Stream is resolved from the mirror, which prunes, and pinned to
@@ -70,7 +70,7 @@ var rpmSources = map[string]func(profile string) (rpmTarget, error){
 			return rpmTarget{}, fmt.Errorf("centos: profile %q is not centos-stream-<major>", profile)
 		}
 		base := fmt.Sprintf("https://mirror.stream.centos.org/%s-stream/", m[1])
-		t := repoPair(base+"BaseOS/"+rpmArch+"/os/", base+"AppStream/"+rpmArch+"/os/")
+		t := repoPair(base+"BaseOS/x86_64/os/", base+"AppStream/x86_64/os/")
 		t.pinURL = kojiURL
 		return t, nil
 	},
@@ -80,23 +80,25 @@ var rpmSources = map[string]func(profile string) (rpmTarget, error){
 	"oracle": func(profile string) (rpmTarget, error) {
 		m := oracleProfileRE.FindStringSubmatch(profile)
 		if m == nil {
-			return rpmTarget{}, fmt.Errorf("oracle: profile %q is not oracle-<major>-(rhck|uek<N>)", profile)
+			return rpmTarget{}, fmt.Errorf("oracle: profile %q is not oracle-<major>-(rhck|uek<N>)[-arm64]", profile)
 		}
+		arch := rpmArch(profile)
 		base := fmt.Sprintf("https://yum.oracle.com/repo/OracleLinux/OL%s/", m[1])
 		t := rpmTarget{
-			userspaceRepos: []string{base + "baseos/latest/" + rpmArch + "/", base + "appstream/" + rpmArch + "/"},
+			arch:           arch,
+			userspaceRepos: []string{base + "baseos/latest/" + arch + "/", base + "appstream/" + arch + "/"},
 		}
 		if m[2] == "rhck" {
-			t.kernelRepo, t.kernelName = base+"baseos/latest/"+rpmArch+"/", "kernel-core"
+			t.kernelRepo, t.kernelName = base+"baseos/latest/"+arch+"/", "kernel-core"
 		} else {
-			t.kernelRepo, t.kernelName = base+"UEKR"+strings.TrimPrefix(m[2], "uek")+"/"+rpmArch+"/", "kernel-uek-core"
+			t.kernelRepo, t.kernelName = base+"UEKR"+strings.TrimPrefix(m[2], "uek")+"/"+arch+"/", "kernel-uek-core"
 		}
 		return t, nil
 	},
 }
 
 func repoPair(baseos, appstream string) rpmTarget {
-	return rpmTarget{kernelRepo: baseos, kernelName: "kernel-core", userspaceRepos: []string{baseos, appstream}}
+	return rpmTarget{kernelRepo: baseos, kernelName: "kernel-core", arch: "x86_64", userspaceRepos: []string{baseos, appstream}}
 }
 
 // centosSigningKey is the key id of CentOS Stream's official package signing
@@ -202,12 +204,12 @@ func (r *RPMResolver) Resolve(ctx context.Context, cur Entry) ([]Entry, error) {
 		return nil, err
 	}
 	idx, err := r.index(ctx, t.kernelRepo, "", func(name, arch string) bool {
-		return name == t.kernelName && arch == rpmArch
+		return name == t.kernelName && arch == t.arch
 	})
 	if err != nil {
 		return nil, err
 	}
-	p, ok := Newest(idx.pkgs, t.kernelName, rpmArch)
+	p, ok := Newest(idx.pkgs, t.kernelName, t.arch)
 	// A cross-check profile ("rhel-9.4/rocky") exists to compare rebuilds of
 	// one release, so it pins the build of its base profile, which the caller
 	// passes as cur.Package, when this source has it.
@@ -219,7 +221,7 @@ func (r *RPMResolver) Resolve(ctx context.Context, cur Entry) ([]Entry, error) {
 		}
 	}
 	if !ok {
-		return nil, fmt.Errorf("%s: %s has no %s for %s", cur.Profile, t.kernelRepo, t.kernelName, rpmArch)
+		return nil, fmt.Errorf("%s: %s has no %s for %s", cur.Profile, t.kernelRepo, t.kernelName, t.arch)
 	}
 	if p.ChecksumType != "sha256" {
 		return nil, fmt.Errorf("%s: %s is checksummed with %q, want sha256", cur.Profile, p.NVRA(), p.ChecksumType)
@@ -260,6 +262,7 @@ func (r *RPMResolver) Userspace(ctx context.Context, pins []Pin) (Userspace, err
 	if len(pins) == 0 {
 		return Userspace{}, errors.New("distro: no userspace indexes pinned")
 	}
+	want := rpmArch(pins[0].Profile)
 	type found struct {
 		pkg  RPMPackage
 		base string
@@ -271,13 +274,13 @@ func (r *RPMResolver) Userspace(ctx context.Context, pins []Pin) (Userspace, err
 			return Userspace{}, fmt.Errorf("distro: %s is not a repomd.xml URL", pin.URL)
 		}
 		idx, err := r.index(ctx, base, pin.SHA256, func(name, arch string) bool {
-			return userspaceNames[name] && (arch == rpmArch || arch == "noarch")
+			return userspaceNames[name] && (arch == want || arch == "noarch")
 		})
 		if err != nil {
 			return Userspace{}, err
 		}
 		for name := range userspaceNames {
-			if p, ok := Newest(idx.pkgs, name, rpmArch); ok {
+			if p, ok := Newest(idx.pkgs, name, want); ok {
 				if old, have := best[name]; !have || p.Compare(old.pkg) > 0 {
 					best[name] = found{p, base}
 				}

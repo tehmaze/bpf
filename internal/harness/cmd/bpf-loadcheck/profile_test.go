@@ -28,6 +28,7 @@ func TestDescribe(t *testing.T) {
 		{"rhel-9.4/rocky", "rocky", kernel.Distro{ID: "rhel", Version: "9.4", Build: "rocky"}},
 		{"centos-stream-9", "centos", kernel.Distro{ID: "centos-stream", Version: "9"}},
 		{"oracle-9-uek8", "oracle", kernel.Distro{ID: "oracle", Version: "9", Flavor: "uek8"}},
+		{"oracle-9-uek8-arm64", "oracle", kernel.Distro{ID: "oracle", Version: "9", Flavor: "uek8"}},
 		{"oracle-9-rhck", "oracle", kernel.Distro{ID: "oracle", Version: "9", Flavor: "rhck"}},
 		{"debian-12", "debian", kernel.Distro{ID: "debian", Version: "12"}},
 		{"ubuntu-24.04-hwe", "launchpad", kernel.Distro{ID: "ubuntu", Version: "24.04", Flavor: "hwe"}},
@@ -333,8 +334,8 @@ func TestProfileGenerateNeedsTheInputs(t *testing.T) {
 func TestProfileGenerateMainline(t *testing.T) {
 	f := newGenerateFixture(t)
 	oldFetch := fetchMainline
-	fetchMainline = func(_ context.Context, k vmrun.Kernel, _ string) (string, error) {
-		return "/boot/vmlinuz-" + k.Version, nil
+	fetchMainline = func(_ context.Context, k vmrun.Kernel, arch, _ string) (string, error) {
+		return "/boot/vmlinuz-" + k.Version + "-" + arch, nil
 	}
 	t.Cleanup(func() { fetchMainline = oldFetch })
 	f.answer = func(c vmrun.Config) (*vmrun.Outcome, error) {
@@ -349,6 +350,22 @@ func TestProfileGenerateMainline(t *testing.T) {
 	if err != nil || s.Name() != "mainline-6.1" || s.Distro().ID != "mainline" {
 		t.Fatalf("profile %v, %v", s, err)
 	}
+
+	// An arm64 profile boots the arm64 image in an arm64 guest.
+	f.answer = func(c vmrun.Config) (*vmrun.Outcome, error) {
+		if c.Arch != "arm64" || !strings.HasSuffix(c.Kernel, "-arm64") {
+			t.Errorf("arm64 profile: guest %q, kernel %q", c.Arch, c.Kernel)
+		}
+		set, _ := kernel.Mainline(bpf.KernelVersion{Major: 6, Minor: 12}).MarshalJSON()
+		return &vmrun.Outcome{Console: &vmrun.Console{Started: true, Exited: true, Release: "6.12.121", Files: map[string][]byte{guestProbeSet: set}}}, nil
+	}
+	if code, stdout, stderr := f.generate("-mainline", "mainline-6.12-arm64"); code != exitOK {
+		t.Fatalf("exit %d\n%s%s", code, stdout, stderr)
+	}
+	if s, err := loadProfile(filepath.Join(f.out, "mainline-6.12-arm64.json"), ""); err != nil || s.Name() != "mainline-6.12-arm64" || s.Distro().Version != "6.12" {
+		t.Errorf("arm64 profile %v, %v", s, err)
+	}
+
 	if code, _, stderr := f.generate("-mainline", "3.2"); code != exitUsage || stderr == "" {
 		t.Errorf("unpinned series: exit %d, %q", code, stderr)
 	}

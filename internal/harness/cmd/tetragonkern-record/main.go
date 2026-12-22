@@ -219,8 +219,8 @@ func (c recordConfig) image(ctx context.Context) (string, error) {
 		return fetchKernel(ctx, c.kernel, c.arch, c.cache)
 	}
 
-	if c.arch != "amd64" {
-		return "", fmt.Errorf("the distro kernels are for amd64, not %s", c.arch)
+	if want := distro.ProfileArch(c.distro); c.arch != want {
+		return "", fmt.Errorf("the distro kernel %s is for %s, not %s", c.distro, want, c.arch)
 	}
 
 	m, err := distro.Embedded()

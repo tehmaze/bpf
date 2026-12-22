@@ -19,9 +19,16 @@
 
 # Configuration the distributions leave out.
 
-prog:lirc_mode2 | debian-12,debian-13,oracle-10-uek8,oracle-9-uek8,ubuntu-22.04,ubuntu-22.04-hwe,ubuntu-24.04,ubuntu-24.04-hwe,ubuntu-26.04,ubuntu-26.04-hwe | absent | CONFIG_BPF_LIRC_MODE2 is not set: the distribution kernels have no infrared decoder program type (the config facts of the profile say so).
-attach:lirc_mode2 | debian-12,debian-13,oracle-10-uek8,oracle-9-uek8,ubuntu-22.04,ubuntu-22.04-hwe,ubuntu-24.04,ubuntu-24.04-hwe,ubuntu-26.04,ubuntu-26.04-hwe | absent | same as prog:lirc_mode2: the attach type belongs to the program type that the configuration leaves out.
+prog:lirc_mode2 | debian-12,debian-13,oracle-10-uek8,oracle-9-uek8,oracle-9-uek8-arm64,ubuntu-22.04,ubuntu-22.04-hwe,ubuntu-24.04,ubuntu-24.04-hwe,ubuntu-26.04,ubuntu-26.04-hwe | absent | CONFIG_BPF_LIRC_MODE2 is not set: the distribution kernels have no infrared decoder program type (the config facts of the profile say so).
+attach:lirc_mode2 | debian-12,debian-13,oracle-10-uek8,oracle-9-uek8,oracle-9-uek8-arm64,ubuntu-22.04,ubuntu-22.04-hwe,ubuntu-24.04,ubuntu-24.04-hwe,ubuntu-26.04,ubuntu-26.04-hwe | absent | same as prog:lirc_mode2: the attach type belongs to the program type that the configuration leaves out.
 map:inode_storage | ubuntu-22.04,ubuntu-22.04-hwe,ubuntu-24.04 | absent | CONFIG_LSM lists no bpf (landlock,lockdown,yama,integrity,apparmor), so the BPF LSM is not active at boot and the kernel refuses to create the map (EOPNOTSUPP); Ubuntu 26.04 lists bpf and has the map.
+
+# Features that arm64 got in a later release than x86_64, which Mainline
+# describes.
+
+attach:trace_kprobe_multi | oracle-9-uek8-arm64 | absent | the kernel has no CONFIG_FPROBE: in 6.12 it depends on DYNAMIC_FTRACE_WITH_REGS and HAVE_RETHOOK, which arm64 does not have.
+attach:trace_kprobe_session | oracle-9-uek8-arm64 | absent | same as trace_kprobe_multi.
+syscall:aarch64:map_shadow_stack | oracle-9-uek8-arm64 | absent | the call has a number on every architecture since 6.6, but in 6.12 arm64 has no shadow stacks, so the number answers ENOSYS.
 
 # Features of a later release that the vendor kernel carries.
 

@@ -49,6 +49,12 @@ is the newest z-stream of that minor release in the AlmaLinux vault, and
 the test matrix (ghcr.io/cilium/ci-kernels), which makes them the baseline the
 distribution kernels are compared with.
 
+A name that ends in `-arm64` is a profile of an arm64 kernel:
+`oracle-9-uek8-arm64`, `mainline-6.12-arm64` and `mainline-6.18-arm64`. All
+other profiles are of x86_64 kernels. The two architectures of one release can
+differ. `Set.Arch` returns the architecture a profile was measured on, `x86_64`
+or `aarch64`.
+
 "Base" is the mainline release the kernel's version string starts with.
 "Backported" counts the features that the profile has and that base lacks;
 "missing" counts the features that base has and the profile lacks, mostly
@@ -68,6 +74,7 @@ by feature, is in `kernel/testdata/backports.txt`.
 | `oracle-9-rhck` |  | `5.14.0-741.37.1.el9_9.x86_64` | 5.14 | 82 | 2 |
 | `oracle-9-uek7` |  | `5.15.0-327.226.5.4.el9uek.x86_64` | 5.15 | 3 | 2 |
 | `oracle-9-uek8` |  | `6.12.0-209.119.7.2.el9uek.x86_64` | 6.12 | 1 | 2 |
+| `oracle-9-uek8-arm64` |  | `6.12.0-209.119.7.2.el9uek.aarch64` | 6.12 | 0 | 5 |
 | `rhel-10.0` |  | `6.12.0-55.43.1.el10_0.x86_64` | 6.12 | 0 | 3 |
 | `rhel-10.1` |  | `6.12.0-124.56.5.el10_1.x86_64` | 6.12 | 1 | 3 |
 | `rhel-10.2` | `rhel-10` | `6.12.0-211.74.2.el10_2.x86_64` | 6.12 | 3 | 3 |
@@ -154,8 +161,10 @@ and Pull requests read and write; its ID as the repository variable
 
 ## Limits
 
-- Only x86_64 kernels are probed, so system calls of other architectures
+- A profile has the system calls of its own architecture. Those of the others
   follow the since tables of the mainline release.
+- `kernel.Mainline` describes x86_64, apart from the system calls. Use an
+  `-arm64` profile for a feature on arm64.
 - The sysctls are not recorded yet, and kfuncs and kernel modules are not
   part of a profile.
 - A profile describes the kernel package, not a machine: a boot parameter,

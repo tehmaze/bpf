@@ -140,7 +140,8 @@ func (ix *profileIndex) build(fsys fs.FS) error {
 // "debian-12", "ubuntu-24.04-hwe", "oracle-9-uek8". It also takes the other
 // names a profile has: "rhel-9" is the newest RHEL 9 minor release. The
 // "mainline-6.1" profiles are probed from the pinned mainline kernels of the
-// test matrix.
+// test matrix. A name that ends in "-arm64" ("mainline-6.12-arm64") is of an
+// arm64 kernel, every other one of an x86_64 kernel; [Set.Arch] says which.
 //
 // The returned set is shared and immutable. An unknown name returns an error
 // wrapping [ErrUnknownProfile] that lists the names there are.

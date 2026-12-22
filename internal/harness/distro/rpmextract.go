@@ -130,7 +130,10 @@ func (RPMExtractor) Extract(e Entry, r io.Reader, dec Decompress) (*Kernel, erro
 	}
 	k := &Kernel{Release: release, Image: image, Config: config}
 	if image != nil {
-		got, err := BzImageRelease(image)
+		if err := checkImageArch(e.Profile, image); err != nil {
+			return nil, fmt.Errorf("%s: %s: %w", e.Package, imagePath, err)
+		}
+		got, err := ImageRelease(image)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %s: %w", e.Package, imagePath, err)
 		}

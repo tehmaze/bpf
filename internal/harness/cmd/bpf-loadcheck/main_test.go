@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -54,6 +55,12 @@ func TestList(t *testing.T) {
 	code, out, _ := cli(t, "list")
 	if code != exitOK || !strings.Contains(out, "6.1 ") || !strings.Contains(out, "sha256:") {
 		t.Errorf("list: exit %d, %q", code, out)
+	}
+
+	code, out, _ = cli(t, "list", "-profiles")
+	if names := strings.Fields(out); code != exitOK || !slices.Contains(names, "mainline-6.1") || slices.Contains(names, "mainline-6.1-arm64") ||
+		!slices.Contains(names, "mainline-6.12") || !slices.Contains(names, "mainline-6.12-arm64") {
+		t.Errorf("list -profiles: exit %d, %q", code, out)
 	}
 }
 
@@ -423,7 +430,7 @@ func TestBuildGuestFromRoot(t *testing.T) {
 	}
 
 	dest := filepath.Join(t.TempDir(), "bpf-loadcheck-init")
-	err := buildGuest(t.Context(), rootdir.Harness(repoRoot), dest, "github.com/tehmaze/bpf/internal/harness/cmd/bpf-loadcheck-init")
+	err := buildGuest(t.Context(), rootdir.Harness(repoRoot), "amd64", dest, "github.com/tehmaze/bpf/internal/harness/cmd/bpf-loadcheck-init")
 	if err != nil {
 		t.Fatal(err)
 	}

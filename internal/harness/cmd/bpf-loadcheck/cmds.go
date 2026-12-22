@@ -56,6 +56,7 @@ func loadKernels(file string) ([]vmrun.Kernel, error) {
 func cmdList(args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("list", stderr)
 	file := fs.String("kernels", "", "kernels file (default: the one compiled in)")
+	profiles := fs.Bool("profiles", false, "list the names of the feature profiles of the kernels instead")
 	if err := fs.Parse(args); err != nil {
 		return exitUsage
 	}
@@ -63,6 +64,12 @@ func cmdList(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, "bpf-loadcheck:", err)
 		return exitUsage
+	}
+	if *profiles {
+		for _, n := range vmrun.ProfileNames(ks) {
+			_, _ = fmt.Fprintln(stdout, n)
+		}
+		return exitOK
 	}
 	for _, k := range ks {
 		_, _ = fmt.Fprintf(stdout, "%-5s %-9s %s\n", k.Version, k.Tag, k.Digest)
@@ -495,7 +502,7 @@ func printSummary(w io.Writer, s vmrun.RunSummary) {
 // the working directory (see [rootdir.Harness]); a run from elsewhere passes
 // -init-binary.
 func buildInit(ctx context.Context, dest string) error {
-	return buildGuest(ctx, rootdir.Harness(""), dest, "github.com/tehmaze/bpf/internal/harness/cmd/bpf-loadcheck-init")
+	return buildGuest(ctx, rootdir.Harness(""), "amd64", dest, "github.com/tehmaze/bpf/internal/harness/cmd/bpf-loadcheck-init")
 }
 
 // prefixWriter prefixes each console line, so parallel kernels can be told

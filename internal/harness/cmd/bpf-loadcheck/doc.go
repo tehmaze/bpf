@@ -107,7 +107,9 @@
 //   - -add series: extra series to pin, such as 6.7 (repeatable or comma
 //     separated).
 //
-// The list command takes -kernels file, with the same meaning as for run.
+// The list command takes -kernels file, with the same meaning as for run. With
+// -profiles it lists the names of the kernels' feature profiles, among them
+// those of the arm64 kernels.
 //
 // # Profile
 //
@@ -120,8 +122,10 @@
 //     kernel config values and the userspace versions. The kernels must be in
 //     the cache that "bpf-distro fetch" fills, and -userspace names the JSON
 //     that "bpf-distro userspace" prints. With -mainline it probes the pinned
-//     mainline kernels and writes mainline-<series>. The probe runs only in
-//     the VM, which is marked disposable. Flags: -cache, -out (default
+//     mainline kernels and writes mainline-<series>, and
+//     mainline-<series>-arm64 for the series that "list -profiles" names. A
+//     profile whose name ends in -arm64 is probed in an arm64 guest. The probe
+//     runs only in the VM, which is marked disposable. Flags: -cache, -out (default
 //     kernel/profiles), -cross-out (default kernel/testdata/crosscheck,
 //     for builds such as rhel-9.4/rocky that only the tests use), -work (logs
 //     and probe reports), -manifest, -kernels, -userspace, -mainline,

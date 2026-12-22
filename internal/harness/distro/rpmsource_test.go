@@ -61,6 +61,11 @@ func TestResolveFindsTheNewestKernelOfEachSource(t *testing.T) {
 			SHA256:  "034877da1ea2d1234ce14f6ede27577a1e73e324d2fa14b28c96abd108ecf11e",
 			URL:     "https://yum.oracle.com/repo/OracleLinux/OL9/UEKR7/x86_64/getPackage/kernel-uek-core-5.15.0-327.226.5.2.el9uek.x86_64.rpm",
 		}},
+		{"oracle", "oracle-9-uek8-arm64", distro.Entry{
+			Package: "kernel-uek-core-6.12.0-209.119.7.2.el9uek.aarch64",
+			SHA256:  "ae3f2821305b59f5f3e14ee8c6c974819de4014dab1a377b90f98f2adb9fe108",
+			URL:     "https://yum.oracle.com/repo/OracleLinux/OL9/UEKR8/aarch64/getPackage/kernel-uek-core-6.12.0-209.119.7.2.el9uek.aarch64.rpm",
+		}},
 		{"oracle", "oracle-9-uek8", distro.Entry{
 			Package: "kernel-uek-core-6.12.0-209.119.7.1.el9uek.x86_64",
 			SHA256:  "f67d5ea732301979b4f6dd569ab44787ca6ad56f93d6147ab1f8e9a1554467fc",

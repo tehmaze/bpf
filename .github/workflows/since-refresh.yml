@@ -131,8 +131,9 @@ jobs:
           if [ -n "$(git status --porcelain -- internal/since)" ]; then tables=true; fi
           echo "tables=$tables" >> "$GITHUB_OUTPUT"
           grep -v '^#' internal/harness/vmrun/kernels.txt | awk 'NF == 3' | while read -r s tag digest; do
-            if [ "$tables" = true ] || ! grep -q "^$s  *$tag  *$digest\$" build/kernels.old; then echo "mainline-$s"; fi
-          done > build/profiles.txt
+            if [ "$tables" = true ] || ! grep -q "^$s  *$tag  *$digest\$" build/kernels.old; then echo "$s $tag $digest"; fi
+          done > build/kernels.new
+          build/bpf-loadcheck list -profiles -kernels build/kernels.new > build/profiles.txt
           if [ "$tables" = true ]; then
             # As in profiles.yml when it probes everything: the package indexes
             # of rolling repositories (CentOS Stream, Oracle's "latest") move
@@ -181,7 +182,7 @@ jobs:
       - name: Install qemu
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends qemu-system-x86
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-system-arm
       # See loadcheck.yml: the runner exposes /dev/kvm to root only, and udev
       # applies the rule after "udevadm trigger" returns.
       - name: Enable KVM
@@ -201,16 +202,19 @@ jobs:
         env:
           PROFILE: ${{ matrix.profile }}
         run: |
+          # An arm64 guest has no KVM on this runner, so it is emulated.
+          accel=kvm
+          case "$PROFILE" in *-arm64) accel=tcg ;; esac
           export LOADCHECK_CACHE="$HOME/.cache/bpf-loadcheck"
           case "$PROFILE" in
           mainline-*)
-            build/bpf-loadcheck profile generate -root . -mainline -accel kvm -cache "$LOADCHECK_CACHE" \
+            build/bpf-loadcheck profile generate -root . -mainline -accel "$accel" -cache "$LOADCHECK_CACHE" \
               -work build/work -out build/out/profiles "$PROFILE"
             ;;
           *)
             build/bpf-distro fetch "$PROFILE"
             build/bpf-distro userspace "$PROFILE" > build/userspace.json
-            build/bpf-loadcheck profile generate -root . -accel kvm -cache "$LOADCHECK_CACHE" \
+            build/bpf-loadcheck profile generate -root . -accel "$accel" -cache "$LOADCHECK_CACHE" \
               -userspace build/userspace.json -work build/work \
               -out build/out/profiles -cross-out build/out/crosscheck "$PROFILE"
             ;;

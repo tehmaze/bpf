@@ -223,6 +223,13 @@
 - prog lirc_mode2: present -> absent
 - attach lirc_mode2: present -> absent
 
+## oracle-9-uek8-arm64 base 6.12 backported 0 missing 5
+- prog lirc_mode2: present -> absent
+- attach lirc_mode2: present -> absent
+- attach trace_kprobe_multi: present -> absent
+- attach trace_kprobe_session: present -> absent
+- syscall map_shadow_stack: present -> absent
+
 ## rhel-10.0 base 6.12 backported 0 missing 3
 - prog lirc_mode2: present -> absent
 - attach lirc_mode2: present -> absent

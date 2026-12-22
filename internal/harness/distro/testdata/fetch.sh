@@ -34,10 +34,11 @@ oracle-9-baseos https://yum.oracle.com/repo/OracleLinux/OL9/baseos/latest/x86_64
 oracle-9-appstream https://yum.oracle.com/repo/OracleLinux/OL9/appstream/x86_64/
 oracle-9-uekr7 https://yum.oracle.com/repo/OracleLinux/OL9/UEKR7/x86_64/
 oracle-9-uekr8 https://yum.oracle.com/repo/OracleLinux/OL9/UEKR8/x86_64/
+oracle-9-uekr8-aarch64 https://yum.oracle.com/repo/OracleLinux/OL9/UEKR8/aarch64/
 '
 
 trim() {
-	awk '
+	awk -v want_arch="$1" '
 	BEGIN { split("kernel-core kernel-uek-core systemd libseccomp runc crun containers-common bash", k, " "); for (i in k) want[k[i]] = 1 }
 	/^<package type=/ { inpkg = 1; buf = ""; name = ""; arch = ""; skip = 0 }
 	inpkg {
@@ -47,7 +48,7 @@ trim() {
 		if (name == "" && match($0, /<name>[^<]*<\/name>/)) name = substr($0, RSTART + 6, RLENGTH - 13)
 		if (arch == "" && match($0, /<arch>[^<]*<\/arch>/)) arch = substr($0, RSTART + 6, RLENGTH - 13)
 		buf = buf $0 "\n"
-		if ($0 ~ /^<\/package>/) { inpkg = 0; if ((name in want) && (arch == "x86_64" || arch == "noarch")) printf "%s", buf }
+		if ($0 ~ /^<\/package>/) { inpkg = 0; if ((name in want) && (arch == want_arch || arch == "noarch")) printf "%s", buf }
 		next
 	}
 	/^<metadata/ { sub(/packages="[0-9]*"/, "packages=\"0\""); print; next }
@@ -61,6 +62,7 @@ for line in $(echo "$REPOS" | tr ' ' ',' | grep .); do
 	if [ $# -gt 0 ]; then
 		case " $* " in *" $name "*) ;; *) continue ;; esac
 	fi
+	case "$name" in *-aarch64) arch=aarch64 ;; *) arch=x86_64 ;; esac
 	mkdir -p "repo/$name"
 	if [ -z "${PACKAGES_ONLY:-}" ]; then
 		curl -fsS "${base}repodata/repomd.xml" > "repo/$name/repomd.xml"
@@ -70,7 +72,7 @@ for line in $(echo "$REPOS" | tr ' ' ',' | grep .); do
 		*.zst) dec='zstd -dc' ;;
 		*) echo "$name: unknown index compression: $loc" >&2; exit 1 ;;
 		esac
-		curl -fsS "${base}${loc}" | $dec | trim > "repo/$name/primary.xml"
+		curl -fsS "${base}${loc}" | $dec | trim "$arch" > "repo/$name/primary.xml"
 	fi
 	# The newest containers-common the trimmed index lists. (CentOS Stream keeps
 	# the package in BaseOS and AppStream, the others in AppStream.)

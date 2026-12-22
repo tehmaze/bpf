@@ -18,8 +18,9 @@ The query column is the question to ask a `kernel.Set`, from
 mainline. Distribution kernels often have a feature earlier, so prefer the
 query to the version number where there is one. A mainline set describes
 x86_64: it says that Linux 6.12 has kprobe-multi, and an arm64 kernel of that
-release has none. For arm64, ask a profile of an arm64 kernel. When `lint` gets
-the features of another architecture than the kernel's, it says so in a warning.
+release has none. For arm64, ask a profile of an arm64 kernel, such as
+`mainline-6.12-arm64`. When `lint` gets the features of another architecture than
+the kernel's, it says so in a warning.
 
 ## Verdicts that change
 

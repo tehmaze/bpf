@@ -1,0 +1,1395 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata xmlns="http://linux.duke.edu/metadata/common" xmlns:rpm="http://linux.duke.edu/metadata/rpm" packages="0">
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="0.20.20.el9uek"/>
+  <checksum type="sha256" pkgid="YES">d99be88af6116857a4326d3fcb3ec2564f794c12c1296196de84cf6c001a60de</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1743730632" build="1743723192"/>
+  <size package="19100890" installed="236875757" archive="108407196"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-0.20.20.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-0.20.20.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="850776" end="2356101"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="1.23.3.1.el9uek"/>
+  <checksum type="sha256" pkgid="YES">7c5c8f7d489d37fba610aa3e6496d3bd0437645fe948241f78b256d88d7e525c</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1746827236" build="1746819609"/>
+  <size package="19495899" installed="238977553" archive="109462308"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-1.23.3.1.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-1.23.3.1.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="850776" end="2446881"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="1.23.3.2.el9uek"/>
+  <checksum type="sha256" pkgid="YES">524e064a022989c767b064c661a5bd154a43fd10358f8b1ab94a8291b1698f26</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1747184864" build="1747177390"/>
+  <size package="19496540" installed="238977553" archive="109462308"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-1.23.3.2.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-1.23.3.2.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="850776" end="2446993"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="1.23.3.el9uek"/>
+  <checksum type="sha256" pkgid="YES">7afcce90e045ca5fd943528d1c160a7d8115aa17dee10e699fd51daf477b3926</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1745474773" build="1745467239"/>
+  <size package="19469174" installed="238971129" archive="109454376"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-1.23.3.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-1.23.3.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="850776" end="2445425"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="100.28.2.2.el9uek"/>
+  <checksum type="sha256" pkgid="YES">e604c090764950090bcd6e97f6abd1840b23921d789133a4922931607aa59e4c</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1751198025" build="1751190054"/>
+  <size package="19575046" installed="238861876" archive="109409316"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-100.28.2.2.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-100.28.2.2.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="850776" end="2530717"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="100.28.2.el9uek"/>
+  <checksum type="sha256" pkgid="YES">0d7f9193de8f5244170cb58a638b3111daa65aa26c1e5161d7ed5ccb598aeb6c</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1747713240" build="1747705592"/>
+  <size package="19606116" installed="238986504" archive="109466804"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-100.28.2.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-100.28.2.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="850776" end="2529765"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="101.33.4.3.el9uek"/>
+  <checksum type="sha256" pkgid="YES">433f8eb6a88946fe1611a59be85da968a4abd6f51773007e4b46598055215707</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1752546371" build="1752538896"/>
+  <size package="19666991" installed="238998905" archive="109477888"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-101.33.4.3.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-101.33.4.3.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="850776" end="2619945"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="102.36.5.2.el9uek"/>
+  <checksum type="sha256" pkgid="YES">d1a3c84d9b9f5cf730c26c9845832897a68886d0f9e55eb4dda7092866ef8c19</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1755160427" build="1755152590"/>
+  <size package="19791613" installed="239034733" archive="109498456"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-102.36.5.2.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-102.36.5.2.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="850776" end="2717309"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="103.40.4.1.el9uek"/>
+  <checksum type="sha256" pkgid="YES">221d4177d82a6d22a3879ff179c60c8d6c0f742c23b2b01b74d32947eddf4c44</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1756840503" build="1756832419"/>
+  <size package="19687675" installed="239169745" archive="109565956"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-103.40.4.1.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-103.40.4.1.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="850776" end="2585213"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="103.40.4.2.el9uek"/>
+  <checksum type="sha256" pkgid="YES">81c95a53f68ec2215f7afe505a412fadc8028f0857add92e2ebbb54d982c7adf</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1757365671" build="1757357615"/>
+  <size package="19597631" installed="239169889" archive="109566028"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-103.40.4.2.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-103.40.4.2.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="850776" end="2586045"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="103.40.4.3.el9uek"/>
+  <checksum type="sha256" pkgid="YES">bd0abe1b909cc6316f703a43ba6dddcfe12056efd541675de39454174e301167</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1758402831" build="1758395130"/>
+  <size package="19648370" installed="239169889" archive="109566028"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-103.40.4.3.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-103.40.4.3.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="850776" end="2586777"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="103.40.4.4.el9uek"/>
+  <checksum type="sha256" pkgid="YES">7d7a4be41fe61a0af5c892df9f170ba0e9d2538c03900682b2e13bf3d9feaf38</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1759538784" build="1759530909"/>
+  <size package="19649004" installed="239169799" archive="109565984"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-103.40.4.4.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-103.40.4.4.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="850776" end="2587309"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="104.43.4.2.el9uek"/>
+  <checksum type="sha256" pkgid="YES">a0c382a8d87cdf034bb846a87150c8792947afd09e44929b045d744690a53397</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1759956096" build="1759948186"/>
+  <size package="19847770" installed="239162446" archive="109562324"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-104.43.4.2.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-104.43.4.2.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="850776" end="2840105"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="104.43.4.3.el9uek"/>
+  <checksum type="sha256" pkgid="YES">b83089cfc521910b1ad7c0f90974938d76c7dc8966aa4e279629890452b00db4</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1761270138" build="1761262157"/>
+  <size package="19903854" installed="239162436" archive="109562320"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-104.43.4.3.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-104.43.4.3.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="850776" end="2841293"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="105.51.5.1.el9uek"/>
+  <checksum type="sha256" pkgid="YES">7eeedcaf7bf38746cfe1f551760e8baaa02976a889b3ac87f4e070651a4bc54c</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1764642948" build="1764635040"/>
+  <size package="19978046" installed="239203936" archive="109583132"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-105.51.5.1.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-105.51.5.1.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="850776" end="2904985"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="105.51.5.el9uek"/>
+  <checksum type="sha256" pkgid="YES">929e33fd1e35a248bcaaf4b26047f3d4ae89c9452b31bdfb36be9da24fae69d6</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1760502344" build="1760494454"/>
+  <size package="20003554" installed="239197650" archive="109575084"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-105.51.5.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-105.51.5.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="850776" end="2904841"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="106.55.4.1.el9uek"/>
+  <checksum type="sha256" pkgid="YES">ec95f813746691e687ca059ba3baf7e3767b77b16cb44d734fe0e547cc24cfe9</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1764646348" build="1764638441"/>
+  <size package="20036559" installed="239208213" archive="109585320"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-106.55.4.1.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-106.55.4.1.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="850776" end="2963037"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="106.55.4.2.el9uek"/>
+  <checksum type="sha256" pkgid="YES">da9e6e31595fdac486872486fedef1ee2aeab3a925ed59f68cd4444f957ce41b</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1766205566" build="1766197791"/>
+  <size package="20031510" installed="239208075" archive="109585252"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-106.55.4.2.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-106.55.4.2.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="850776" end="2963189"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="107.59.3.2.el9uek"/>
+  <checksum type="sha256" pkgid="YES">279cdb3735c2117a7147541559340874ee9fb1912e8c0c3ef8e2d69b2b936f96</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1766432843" build="1766425132"/>
+  <size package="20084088" installed="239213799" archive="109588112"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-107.59.3.2.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-107.59.3.2.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="850776" end="3033921"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="107.59.3.3.el9uek"/>
+  <checksum type="sha256" pkgid="YES">6244bfc5928fb33a2737985eea15f5ad530183c62ea94475b772ad9265cd5fb7</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1768601949" build="1768594039"/>
+  <size package="20084530" installed="239213799" archive="109588112"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-107.59.3.3.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-107.59.3.3.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="850776" end="3034109"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="107.59.3.4.el9uek"/>
+  <checksum type="sha256" pkgid="YES">f34d30f72a99ca7476facb92904cf85a5eacb6d409bf5d185ee35539d3fc9136</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1770329583" build="1770321745"/>
+  <size package="20113118" installed="239213735" archive="109588080"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-107.59.3.4.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-107.59.3.4.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="850776" end="3034589"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="108.64.6.3.el9uek"/>
+  <checksum type="sha256" pkgid="YES">670b4cb13307dfd7d0ae0baacc2665f9ae4e4e3bbbd0e0d08036922811b77c28</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1771385746" build="1771377864"/>
+  <size package="20170352" installed="239217683" archive="109590060"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-108.64.6.3.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-108.64.6.3.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="850776" end="3140929"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="109.67.6.el9uek"/>
+  <checksum type="sha256" pkgid="YES">911c03ea70749463f73be803c99e56d4fb1bc83f6aff7808535e2f7f37067879</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1772930688" build="1772923555"/>
+  <size package="20306992" installed="239211857" archive="109582248"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-109.67.6.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-109.67.6.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="850776" end="3166257"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="200.74.27.1.el9uek"/>
+  <checksum type="sha256" pkgid="YES">d5bfff03bbf1fd7ef4ecac4a01b1e7e3f170cb3a60d69f55ea6c4a0855c8b0b1</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1773437873" build="1773428221"/>
+  <size package="21364208" installed="248793894" archive="114388356"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-200.74.27.1.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-200.74.27.1.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="3310205"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="200.74.27.2.el9uek"/>
+  <checksum type="sha256" pkgid="YES">675db6efe512637dc4e10f5d3f435775ff0329d205f653924e47abf6d17ae047</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1775729028" build="1775717757"/>
+  <size package="21363983" installed="248793894" archive="114388356"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-200.74.27.2.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-200.74.27.2.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="3310593"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="200.74.27.el9uek"/>
+  <checksum type="sha256" pkgid="YES">27c0c4a5acdd87aa905782ac8bb6fc905a806f0388c7a433e8fe8331644c2aad</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1772873864" build="1772864241"/>
+  <size package="21377555" installed="248787524" archive="114380248"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-200.74.27.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-200.74.27.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="3309893"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="201.74.2.1.el9uek"/>
+  <checksum type="sha256" pkgid="YES">26cd3c228e29b79168a097fff20c2c4c6cb91973e80074c600ebcda9963d8c85</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1776124686" build="1776114442"/>
+  <size package="21485528" installed="248670331" archive="114324740"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-201.74.2.1.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-201.74.2.1.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="3334957"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="201.74.2.2.el9uek"/>
+  <checksum type="sha256" pkgid="YES">3f82064b65dec4a14319411b2d439a30f6d9fe21bb540da1b79af84da1a42309</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1777598899" build="1777588553"/>
+  <size package="21299972" installed="248670571" archive="114324920"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-201.74.2.2.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-201.74.2.2.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="3336141"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="201.74.2.3.el9uek"/>
+  <checksum type="sha256" pkgid="YES">16bfeeafe11cf8224e7c655603c45e4937edc73d9a562648be7e219ceb5c1a73</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1778346072" build="1778335803"/>
+  <size package="21301507" installed="248670571" archive="114324920"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-201.74.2.3.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-201.74.2.3.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="3336925"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="202.76.4.1.el9uek"/>
+  <checksum type="sha256" pkgid="YES">c8048a1dda5b17ce710a49c6688bdf5668985d0585c6b26b11f7a070f801b419</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1778374084" build="1778363709"/>
+  <size package="21529066" installed="248819651" archive="114399472"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-202.76.4.1.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-202.76.4.1.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="3412793"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="202.76.4.2.el9uek"/>
+  <checksum type="sha256" pkgid="YES">8c136cdde8c7f9701e32f93b28a9ce8bc01109b07f0f4e504738459b6cbde6af</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1778667831" build="1778657493"/>
+  <size package="21591597" installed="248819741" archive="114399516"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-202.76.4.2.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-202.76.4.2.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="3414953"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="202.76.4.3.el9uek"/>
+  <checksum type="sha256" pkgid="YES">0b0bdb108b25688275ba8894405d94e15f4d6fc6f70f3a8f03c9a5fa9875e8f1</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1779139015" build="1779128485"/>
+  <size package="21503868" installed="248819653" archive="114399472"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-202.76.4.3.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-202.76.4.3.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="3415141"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="202.76.4.4.el9uek"/>
+  <checksum type="sha256" pkgid="YES">f58bb318d40ba22e850da52e86b77b822f20ab3798db50536bee85d542d27870</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1779476386" build="1779466005"/>
+  <size package="21448045" installed="248819743" archive="114399516"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-202.76.4.4.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-202.76.4.4.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="3415457"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="203.76.7.1.el9uek"/>
+  <checksum type="sha256" pkgid="YES">ad3dce26111ca189b242072e5c90cea7a0ab5225105cad8a2307e74cd655d3cd</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1780356903" build="1780346528"/>
+  <size package="21674304" installed="248698034" archive="114338784"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-203.76.7.1.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-203.76.7.1.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="3481513"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="203.76.7.3.el9uek"/>
+  <checksum type="sha256" pkgid="YES">d040150036e01eb58ac6735c202f7ab3d57bc093e283238182327d7c761fd4b3</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1780649984" build="1780639081"/>
+  <size package="21726459" installed="250140840" archive="115060200"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-203.76.7.3.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-203.76.7.3.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="3484889"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="203.76.7.5.el9uek"/>
+  <checksum type="sha256" pkgid="YES">7f3b4ecfb62f5d999540aefc925cec3af974d59f887a39bdf1e80ebf61d1460a</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1781596005" build="1781585349"/>
+  <size package="21832670" installed="250140862" archive="115060212"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-203.76.7.5.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-203.76.7.5.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="3487737"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="203.76.7.6.el9uek"/>
+  <checksum type="sha256" pkgid="YES">243b9a44b838232f48ba5b8f0773f791c53f7c3cd37a0ebff0ce64bae56ded69</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1782511988" build="1782500952"/>
+  <size package="21848968" installed="250140862" archive="115060212"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-203.76.7.6.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-203.76.7.6.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="3487941"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="204.92.4.2.el9uek"/>
+  <checksum type="sha256" pkgid="YES">5c2acd6c68310b00459de9b992ca73e04044c190f0df499ae6bdec7b3a29564a</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1783011793" build="1783001379"/>
+  <size package="21989565" installed="250297222" archive="115139012"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-204.92.4.2.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-204.92.4.2.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="3737065"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="204.92.4.3.1.el9uek"/>
+  <checksum type="sha256" pkgid="YES">75b718149a0c5641563e5b19fb6edf4cb5980083213d49b7ee3efafce2b1118e</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1784159392" build="1784148210"/>
+  <size package="21992642" installed="250303602" archive="115147012"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-204.92.4.3.1.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-204.92.4.3.1.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="3737909"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="204.92.4.3.el9uek"/>
+  <checksum type="sha256" pkgid="YES">12e904b64cd76e171b63f5345e9e85aae6236f46ae6f4d7718759391a704b278</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1784064074" build="1784053028"/>
+  <size package="21986153" installed="250297222" archive="115139012"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-204.92.4.3.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-204.92.4.3.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="3737561"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="204.92.4.4.3.el9uek"/>
+  <checksum type="sha256" pkgid="YES">d6881da0dda973482facd78d9771d8bcda0d15507594188e65a03016af5b9436</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1785965182" build="1785953374"/>
+  <size package="21994545" installed="250303602" archive="115147012"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-204.92.4.4.3.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-204.92.4.4.3.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="3738821"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="204.92.4.4.el9uek"/>
+  <checksum type="sha256" pkgid="YES">8cbe8c83e4ba1c18b54d585afbe2d4796033a290075ec3b601ba33df7d7991ab</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1784806651" build="1784795642"/>
+  <size package="21984763" installed="250297222" archive="115139012"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-204.92.4.4.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-204.92.4.4.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="3738005"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="205.92.4.2.el9uek"/>
+  <checksum type="sha256" pkgid="YES">348c3c9f5c48b442a9307f7cd3c0f2c09e852cee3392ecb40a2f5356a0becc09</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1786076472" build="1786065453"/>
+  <size package="22184407" installed="250444123" archive="115212492"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-205.92.4.2.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-205.92.4.2.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="3782569"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="206.104.3.3.el9uek"/>
+  <checksum type="sha256" pkgid="YES">c67a8bd088a2c675de704e73e278ab6dcab59b026c9423ba9dc79f0fdcdd7b60</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1788521239" build="1788510371"/>
+  <size package="22411420" installed="250601128" archive="115293948"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-206.104.3.3.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-206.104.3.3.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="4116933"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="206.104.4.4.el9uek"/>
+  <checksum type="sha256" pkgid="YES">37ae95fce1c6f9ded3a5b87ac8053047aac53e674acba4a2460b9be94f56ce95</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1789630091" build="1789618867"/>
+  <size package="22416122" installed="250601538" archive="115294152"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-206.104.4.4.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-206.104.4.4.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="4119961"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="207.111.5.1.el9uek"/>
+  <checksum type="sha256" pkgid="YES">24d700b84fb27f7f52c2255cc1b33f3b5ec820353ff1eb123ade8243a7c90285</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1790887644" build="1790877347"/>
+  <size package="22771939" installed="250903122" archive="115445180"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-207.111.5.1.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-207.111.5.1.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="4440897"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="207.111.5.3.el9uek"/>
+  <checksum type="sha256" pkgid="YES">f5644ecbf782f450ad58fb8f671b4a4b6cfc71e2406b4a0f685b6bf99932eb72</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1792015987" build="1792005583"/>
+  <size package="22755709" installed="250903132" archive="115445184"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-207.111.5.3.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-207.111.5.3.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="4443589"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="207.111.5.4.el9uek"/>
+  <checksum type="sha256" pkgid="YES">564b62332dfcf686f90a07ebecccccc036ab134c7121e0848698532d0be85275</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1792148353" build="1792137299"/>
+  <size package="22691954" installed="250903044" archive="115445140"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-207.111.5.4.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-207.111.5.4.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="4443909"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="207.111.5.5.el9uek"/>
+  <checksum type="sha256" pkgid="YES">8e410b633cf68a382a421a0a415814561c9217e64f22b5643e1ea06df17f7394</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1792541337" build="1792529995"/>
+  <size package="22691442" installed="250903044" archive="115445140"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-207.111.5.5.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-207.111.5.5.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="4444089"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="207.111.5.6.el9uek"/>
+  <checksum type="sha256" pkgid="YES">c74a8def305cb93d1c55051f94fab6b3158abca621e63a182669ed03fad05f35</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1792746797" build="1792735599"/>
+  <size package="22692823" installed="250903044" archive="115445140"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-207.111.5.6.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-207.111.5.6.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="4444357"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="208.112.5.1.el9uek"/>
+  <checksum type="sha256" pkgid="YES">6f357322ece0986a0250af58cac66aa944777702639ae50839031da70ba1e7d4</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1793675528" build="1793663547"/>
+  <size package="22853317" installed="250899084" archive="115443196"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-208.112.5.1.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-208.112.5.1.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="4523313"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="208.112.5.2.el9uek"/>
+  <checksum type="sha256" pkgid="YES">b596e289ac2ad7dc4d4e076f94741d1b497a0686a4f7845084a00f374867f4be</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1794500657" build="1794488491"/>
+  <size package="22838261" installed="250899172" archive="115443240"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-208.112.5.2.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-208.112.5.2.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="4523829"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="208.112.5.3.el9uek"/>
+  <checksum type="sha256" pkgid="YES">6901f4ace731435668fabb2a0851b0f78616d9ca04624eba9d629ec49e0c4fe7</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1795114274" build="1795101836"/>
+  <size package="22855079" installed="250899084" archive="115443196"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-208.112.5.3.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-208.112.5.3.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="4524141"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="208.112.5.4.el9uek"/>
+  <checksum type="sha256" pkgid="YES">45404f09752bd6bc90f892fd7aa15df342e8ae42bfaf9c29876151c841c73061</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1795743489" build="1795732081"/>
+  <size package="22855180" installed="250899084" archive="115443196"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-208.112.5.4.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-208.112.5.4.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="4524325"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="208.112.5.el9uek"/>
+  <checksum type="sha256" pkgid="YES">f412b40620be29540c9a4d1493f2e02694c8a35615988d138f44868689bae610</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1793090467" build="1793078736"/>
+  <size package="22840087" installed="250892698" archive="115435068"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-208.112.5.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-208.112.5.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="4510737"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="209.119.7.1.el9uek"/>
+  <checksum type="sha256" pkgid="YES">a86a249612ee73198774c3b2f9795ba41bea9446f142eb31a0091cdc42220c4d</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1796901820" build="1796890407"/>
+  <size package="23396129" installed="251351562" archive="115669796"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-209.119.7.1.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-209.119.7.1.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="5033909"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="209.119.7.2.el9uek"/>
+  <checksum type="sha256" pkgid="YES">ae3f2821305b59f5f3e14ee8c6c974819de4014dab1a377b90f98f2adb9fe108</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1797501688" build="1797489161"/>
+  <size package="23388687" installed="251351562" archive="115669796"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-209.119.7.2.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-209.119.7.2.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="5034085"/>
+  </format>
+</package>
+<package type="rpm">
+  <name>kernel-uek-core</name>
+  <arch>aarch64</arch>
+  <version epoch="0" ver="6.12.0" rel="209.119.7.el9uek"/>
+  <checksum type="sha256" pkgid="YES">e72f27c22b04d695d719c8b3fcf333ae92ec612d151215f98410a0cf84b381d4</checksum>
+  <summary>The Linux kernel</summary>
+  <description>The kernel package contains the Linux kernel (vmlinuz), the core of any
+Linux operating system.  The kernel handles the basic functions
+of the operating system: memory allocation, process allocation, device
+input and output, etc.</description>
+  <packager></packager>
+  <url>http://www.kernel.org/</url>
+  <time file="1796243672" build="1796231611"/>
+  <size package="23402628" installed="251475712" archive="115726940"/>
+  <location href="getPackage/kernel-uek-core-6.12.0-209.119.7.el9uek.aarch64.rpm"/>
+  <format>
+    <rpm:license>GPLv2</rpm:license>
+    <rpm:vendor>Oracle America</rpm:vendor>
+    <rpm:group>System Environment/Kernel</rpm:group>
+    <rpm:buildhost>build-ol9-aarch64.oracle.com</rpm:buildhost>
+    <rpm:sourcerpm>kernel-uek-6.12.0-209.119.7.el9uek.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="851824" end="5026333"/>
+  </format>
+</package>
+</metadata>

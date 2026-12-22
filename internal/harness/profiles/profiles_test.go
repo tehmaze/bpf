@@ -61,8 +61,9 @@ func profileJSON(t testing.TB, dir, name string) []byte {
 // compared reports whether a key of a difference is one a probe and the
 // mainline tables both speak of: the global categories. The per-type helper
 // and attach records have no mainline data, and neither do the user
-// notification features; only x86_64 is probed.
-func compared(key string) bool {
+// notification features; only the system calls of the architecture that was
+// probed, arch, are.
+func compared(key, arch string) bool {
 	switch {
 	case strings.HasPrefix(key, "seccompNotify:"):
 		return false
@@ -71,7 +72,7 @@ func compared(key string) bool {
 		// so it leaves them Unknown; they are not compared with mainline.
 		return false
 	case strings.HasPrefix(key, "syscall:"):
-		return strings.HasPrefix(key, "syscall:x86_64:")
+		return strings.HasPrefix(key, "syscall:"+arch+":")
 	case strings.HasPrefix(key, "helper:"), strings.HasPrefix(key, "attach:"):
 		return strings.Count(key, ":") == 1
 	case strings.HasPrefix(key, "limit:"):
@@ -200,8 +201,12 @@ func TestProfileValidation(t *testing.T) {
 			if d := s.Diff(s); len(d) != 0 {
 				t.Errorf("a profile differs from itself: %v", d)
 			}
-			if s.Arch() != "x86_64" {
-				t.Errorf("arch %q", s.Arch())
+			want := "x86_64"
+			if distro.ProfileArch(info.Name) == "arm64" {
+				want = "aarch64"
+			}
+			if s.Arch() != want {
+				t.Errorf("arch %q, want %q", s.Arch(), want)
 			}
 
 			// The manifest line, or the pinned mainline kernel.
@@ -229,7 +234,7 @@ func TestProfileValidation(t *testing.T) {
 			// Decided where it must be.
 			base := kernel.Mainline(s.Kernel())
 			for _, d := range s.Diff(base) {
-				if d.A != kernel.Unknown || d.B == kernel.Unknown || !mustDecide(d.Key) || !compared(d.Key) {
+				if d.A != kernel.Unknown || d.B == kernel.Unknown || !mustDecide(d.Key) || !compared(d.Key, s.Arch()) {
 					continue
 				}
 				if explained(d.Key, series(s.Kernel()), info.Name, d.A, mainlineExceptions, profileExceptions) {
@@ -250,9 +255,9 @@ func TestProfileValidation(t *testing.T) {
 			t.Errorf("manifest profile %s has no file in kernel/profiles", name)
 		}
 	}
-	for _, k := range pinned {
-		if !seen["mainline-"+k.Version] {
-			t.Errorf("pinned mainline kernel %s has no profile", k.Version)
+	for _, name := range vmrun.ProfileNames(pinned) {
+		if !seen[name] {
+			t.Errorf("pinned mainline kernel %s has no profile", name)
 		}
 	}
 }
@@ -378,7 +383,7 @@ func TestRebuildAgreement(t *testing.T) {
 // series without backporting BPF features (oracle 6), by the series their
 // kernel is based on. The ci-kernels are the baseline.
 var nonBackporting = []string{
-	"debian-12", "debian-13", "oracle-10-uek8", "oracle-9-uek8", "ubuntu-22.04", "ubuntu-26.04",
+	"debian-12", "debian-13", "oracle-10-uek8", "oracle-9-uek8", "oracle-9-uek8-arm64", "ubuntu-22.04", "ubuntu-26.04",
 	"ubuntu-24.04", "ubuntu-22.04-hwe", "ubuntu-24.04-hwe", "ubuntu-26.04-hwe",
 }
 
@@ -399,7 +404,7 @@ func TestNonBackporting(t *testing.T) {
 			ser := series(s.Kernel())
 			base := kernel.Mainline(s.Kernel())
 			for _, d := range s.Diff(base) {
-				if !compared(d.Key) || d.B == kernel.Unknown {
+				if !compared(d.Key, s.Arch()) || d.B == kernel.Unknown {
 					continue
 				}
 				if explained(d.Key, ser, name, d.A, mainlineExceptions, profileExceptions) {
@@ -485,13 +490,13 @@ func backportsText(t testing.TB) string {
 		base := kernel.Mainline(s.Kernel())
 		var diffs []kernel.Difference
 		for _, d := range base.Diff(s) {
-			if compared(d.Key) {
+			if compared(d.Key, s.Arch()) {
 				diffs = append(diffs, d)
 			}
 		}
 		var plus, minus []string
 		for _, c := range profilediff.Group(diffs) {
-			// Only x86_64 is probed: the architecture says nothing.
+			// One architecture is probed, and the name of the profile says which.
 			c.Scope = nil
 			switch {
 			case c.Backported():

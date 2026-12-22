@@ -19,11 +19,15 @@ func TestProbedFor(t *testing.T) {
 		{bpf.KernelVersion{Major: 4, Minor: 19}, bpf.KernelVersion{Major: 4, Minor: 19}},
 		{bpf.KernelVersion{Major: 5, Minor: 8}, bpf.KernelVersion{Major: 5, Minor: 4}},
 		{bpf.KernelVersion{Major: 6, Minor: 3}, bpf.KernelVersion{Major: 6, Minor: 1}},
+		{bpf.KernelVersion{Major: 6, Minor: 12}, bpf.KernelVersion{Major: 6, Minor: 12}}, // has an arm64 profile too
 		{bpf.KernelVersion{}, list[len(list)-1].v},
 	} {
 		s := probedFor(tc.v)
 		if s == nil {
 			t.Fatalf("probedFor(%v) = nil", tc.v)
+		}
+		if s.Arch() != "x86_64" {
+			t.Errorf("probedFor(%v) was measured on %s", tc.v, s.Arch())
 		}
 		if got := s.Kernel(); got.Major != tc.want.Major || got.Minor != tc.want.Minor {
 			t.Errorf("probedFor(%v) is %v, want %v", tc.v, got, tc.want)

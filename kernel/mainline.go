@@ -37,8 +37,13 @@ var mainlineCache sync.Map // bpf.KernelVersion -> *Set
 //
 // Everything else is [Unknown]: the attach types per program type, the
 // seccomp user notification features, bounded loops and callbacks, and every
-// ID that the tables do not have. The set also covers all architectures, so
-// [Set.Arch] is empty.
+// ID that the tables do not have.
+//
+// The set describes x86_64, apart from the system calls, which it has for
+// every architecture. Another architecture can get a feature later or not at
+// all: Linux 6.12 has [progs.AttachTraceKprobeMulti] on x86_64 and lacks it on
+// arm64. For arm64 use a profile whose name ends in "-arm64", see [Profile].
+// [Set.Arch] is empty, because nothing was measured.
 //
 // The tables stop at v4.19: older versions answer as 4.19, and a release
 // newer than v7.3 answers as 7.3 for what the tables know. The zero version

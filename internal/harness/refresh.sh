@@ -66,6 +66,7 @@ apply() {
 		for f in kernel/profiles/mainline-*.json; do
 			s=$(basename "$f" .json)
 			s=${s#mainline-}
+			s=${s%-arm64}
 			grep -q "^$s " internal/harness/vmrun/kernels.txt || git rm -q "$f"
 		done
 		;;

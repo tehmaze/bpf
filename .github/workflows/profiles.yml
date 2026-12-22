@@ -137,7 +137,7 @@ jobs:
       - name: Install qemu
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends qemu-system-x86
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-system-arm
       # See loadcheck.yml: the runner exposes /dev/kvm to root only, and udev
       # applies the rule after "udevadm trigger" returns.
       - name: Enable KVM
@@ -175,7 +175,10 @@ jobs:
         env:
           PROFILE: ${{ matrix.profile }}
         run: |
-          build/bpf-loadcheck profile generate -root . -accel kvm -cache "$HOME/.cache/bpf-loadcheck" \
+          # An arm64 guest has no KVM on this runner, so it is emulated.
+          accel=kvm
+          case "$PROFILE" in *-arm64) accel=tcg ;; esac
+          build/bpf-loadcheck profile generate -root . -accel "$accel" -cache "$HOME/.cache/bpf-loadcheck" \
             -userspace build/userspace.json -work build/work \
             -out build/out/profiles -cross-out build/out/crosscheck "$PROFILE"
       # Oracle 7: probing the same kernel again gives the same bytes. Once
@@ -185,7 +188,10 @@ jobs:
         env:
           PROFILE: ${{ matrix.profile }}
         run: |
-          build/bpf-loadcheck profile generate -root . -accel kvm -cache "$HOME/.cache/bpf-loadcheck" \
+          # An arm64 guest has no KVM on this runner, so it is emulated.
+          accel=kvm
+          case "$PROFILE" in *-arm64) accel=tcg ;; esac
+          build/bpf-loadcheck profile generate -root . -accel "$accel" -cache "$HOME/.cache/bpf-loadcheck" \
             -userspace build/userspace.json -work build/work2 \
             -out build/again/profiles -cross-out build/again/crosscheck "$PROFILE"
           diff -r build/out build/again

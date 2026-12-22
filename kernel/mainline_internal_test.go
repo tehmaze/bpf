@@ -14,6 +14,9 @@ func TestMainlineProfileHelpers(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if p.Arch() != "x86_64" {
+			continue // Mainline describes x86_64
+		}
 		s := Mainline(p.Kernel())
 		somewhere := map[int64]bool{}
 		for k, st := range p.states {

@@ -1,6 +1,7 @@
 package vmrun
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -101,5 +102,13 @@ func TestNewestPatch(t *testing.T) {
 	}
 	if _, ok := newestPatch(tags, "9.9"); ok {
 		t.Error("found a tag for a missing series")
+	}
+}
+
+func TestProfileNames(t *testing.T) {
+	got := ProfileNames([]Kernel{{Version: "6.6"}, {Version: "6.12"}, {Version: "7.3"}})
+	want := []string{"mainline-6.6", "mainline-6.12", "mainline-6.12-arm64", "mainline-7.3"}
+	if !slices.Equal(got, want) {
+		t.Errorf("ProfileNames = %q, want %q", got, want)
 	}
 }

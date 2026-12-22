@@ -24,14 +24,14 @@ const (
 // report. It never loads BPF on the host.
 func (e *env) cmdBoot(ctx context.Context, args []string) int {
 	fs, c := e.flags("boot")
-	qemu := fs.String("qemu", "", "qemu-system-x86_64 binary (default: from PATH)")
-	accel := fs.String("accel", "auto", "accelerator: auto, kvm or tcg")
+	qemu := fs.String("qemu", "", "qemu-system-x86_64 or qemu-system-aarch64 binary (default: the one for the kernel, from PATH)")
+	accel := fs.String("accel", "auto", "accelerator: auto, kvm, hvf or tcg")
 	mem := fs.String("mem", "1G", "guest memory")
 	cpus := fs.Int("cpus", 2, "guest CPUs")
 	timeout := fs.Duration("timeout", 5*time.Minute, "limit per kernel, boot included: a kernel that hangs fails after this long")
 	out := fs.String("out", "build/distro-boot", "directory for console logs")
-	initBin := fs.String("init-binary", "", "static linux/amd64 guest init (default: built from the library module)")
-	guestBin := fs.String("test-binary", "", "static linux/amd64 guest program (default: built from this module)")
+	initBin := fs.String("init-binary", "", "static guest init for the architecture of the kernels (default: built from the library module)")
+	guestBin := fs.String("test-binary", "", "static guest program for the architecture of the kernels (default: built from this module)")
 	verbose := fs.Bool("v", false, "stream the guest console")
 	if err := fs.Parse(args); err != nil {
 		return exitUsage
@@ -52,19 +52,6 @@ func (e *env) cmdBoot(ctx context.Context, args []string) int {
 		return e.fail(err)
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
-	for _, b := range []struct {
-		dest *string
-		pkg  string
-	}{{initBin, initPackage}, {guestBin, guestPackage}} {
-		if *b.dest != "" {
-			continue
-		}
-		*b.dest = filepath.Join(dir, filepath.Base(b.pkg))
-		if err := goBuildGuest(ctx, *b.dest, b.pkg); err != nil {
-			return e.fail(err)
-		}
-	}
-
 	code := exitOK
 	for _, p := range profiles {
 		es := m.Profile(p)
@@ -76,11 +63,29 @@ func (e *env) cmdBoot(ctx context.Context, args []string) int {
 			code = exitFindings
 			continue
 		}
+		arch := distro.ProfileArch(p)
+		initPath, guestPath := *initBin, *guestBin
+		for _, b := range []struct {
+			dest *string
+			pkg  string
+		}{{&initPath, initPackage}, {&guestPath, guestPackage}} {
+			if *b.dest != "" {
+				continue
+			}
+			*b.dest = filepath.Join(dir, filepath.Base(b.pkg)+"-"+arch)
+			if _, err := os.Stat(*b.dest); err == nil {
+				continue // built for an earlier profile
+			}
+			if err := goBuildGuest(ctx, arch, *b.dest, b.pkg); err != nil {
+				return e.fail(err)
+			}
+		}
 		cfg := vmrun.Config{
+			Arch:       arch,
 			QEMU:       *qemu,
 			Kernel:     vmlinuz,
-			InitBinary: *initBin,
-			TestBinary: *guestBin,
+			InitBinary: initPath,
+			TestBinary: guestPath,
 			Memory:     *mem,
 			CPUs:       *cpus,
 			Accel:      *accel,
@@ -129,13 +134,13 @@ func (e *env) bootOne(ctx context.Context, cfg vmrun.Config, profile, release st
 // goBuildGuest cross-compiles a package of the harness module for the guest,
 // in the harness module found from the working directory (see
 // [rootdir.Harness]).
-func goBuildGuest(ctx context.Context, dest, pkg string) error {
+func goBuildGuest(ctx context.Context, arch, dest, pkg string) error {
 	if abs, err := filepath.Abs(dest); err == nil {
 		dest = abs
 	}
 	cmd := exec.CommandContext(ctx, "go", "build", "-trimpath", "-o", dest, pkg)
 	cmd.Dir = rootdir.Harness("")
-	cmd.Env = append(os.Environ(), "GOOS=linux", "GOARCH=amd64", "CGO_ENABLED=0", "GOWORK=off")
+	cmd.Env = append(os.Environ(), "GOOS=linux", "GOARCH="+arch, "CGO_ENABLED=0", "GOWORK=off")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("build %s (run from the repository or the harness module, or pass -init-binary and -test-binary): %w\n%s", pkg, err, out)
 	}

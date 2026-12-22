@@ -11,7 +11,8 @@ import (
 // modules package for the config); the first one is the kernel image and keys
 // the cache directory, see [KernelDir].
 type Entry struct {
-	// Profile is the profile name, e.g. "rhel-9.4". A "/suffix" marks a
+	// Profile is the profile name, e.g. "rhel-9.4". A name that ends in
+	// "-arm64" is of an arm64 kernel, see [ProfileArch]. A "/suffix" marks a
 	// cross-check build of the same release ("rhel-9.4/rocky") that only
 	// the oracles use.
 	Profile string
@@ -66,10 +67,11 @@ type Userspace struct {
 // Kernel is what an [Extractor] pulls out of a package.
 type Kernel struct {
 	// Release is what uname -r prints, taken from the package metadata and
-	// checked against the bzImage.
+	// checked against the image.
 	Release string
 
-	// Image is the bzImage; nil when the package holds none (the Ubuntu
+	// Image is the kernel image that qemu boots: a bzImage, or an uncompressed
+	// Image for arm64; nil when the package holds none (the Ubuntu
 	// modules package).
 	Image []byte
 
@@ -136,7 +138,7 @@ type Resolver interface {
 type Extractor interface {
 	// Extract reads a package from r, which the caller has already verified
 	// against e.SHA256. It returns the kernel image and the config it holds,
-	// after checking that the bzImage's version string is the package's.
+	// after checking that the image's version string is the package's.
 	// A package that holds neither is an error.
 	Extract(e Entry, r io.Reader, dec Decompress) (*Kernel, error)
 }

@@ -52,6 +52,20 @@ const maxAncestors = 4096
 // Embedded parent and ancestor processes are added to EventSet.Processes
 // when no process_exec for them was seen.
 //
+// The export of an agent with several policies holds the events of all of
+// them. Observed.PolicyName is the policy an event came from. An [Evaluator]
+// and [CoverageOf] do not look at it: they take any event that fits a hook of
+// their own policy. To compare a verdict with Observed, or to count only what
+// one policy saw, select the events by that name first.
+//
+// Read one file per node. The baseline goes by PID, so in a file merged from
+// several nodes a process can get the baseline of a process of another node.
+//
+// Nothing in an export names the release that wrote it. Fields that the reader
+// does not know are ignored, and an action that it does not know is kept in
+// Observed.Action, with no Actions. The exports of Tetragon v1.7.1 and v1.8.0
+// are tested.
+//
 // A line that is not valid JSON, or whose event cannot be decoded, is
 // skipped and reported as a CodeEvent diagnostic with its line number. All
 // such lines are collected: the returned error is a Diagnostics, and the

@@ -52,8 +52,6 @@ selftests	verifier_arena.bpf.o:scalar_xor_arena_ptr	-	-	-	-	-	-	n	n	n	n	n	n	n
 selftests	verifier_arena_globals1.bpf.o:check_relocation	-	-	-	-	-	-	n	n	n	n	n	n	n
 selftests	verifier_arena_globals1.bpf.o:check_reserve1	-	-	-	-	-	-	-	n	n	n	n	n	n
 selftests	verifier_arena_globals2.bpf.o:check_reserve2	-	-	-	-	-	-	-	n	n	n	n	n	n
-selftests	verifier_array_access.bpf.o:an_array_with_a_32bit_constant_0_no_nullness	-	.	.	.	.	.	.	x	x	x	x	x	x
-selftests	verifier_array_access.bpf.o:multiple_array_with_a_constant_no_nullness	-	.	.	.	.	.	.	.	.	.	.	.	x
 selftests	verifier_async_cb_context.bpf.o:task_work_non_sleepable_prog	-	-	-	-	-	-	-	-	-	n	n	n	n
 selftests	verifier_async_cb_context.bpf.o:task_work_sleepable_prog	-	-	-	-	-	-	-	-	-	n	n	n	n
 selftests	verifier_async_cb_context.bpf.o:timer_btf_find_prog	-	-	-	n	n	n	n	n	n	n	n	n	n
@@ -282,7 +280,6 @@ selftests	verifier_ref_tracking.bpf.o:reference_in_subprog_and_outside	.	n	n	n	n
 selftests	verifier_ref_tracking.bpf.o:release_with_null_key_pointer	-	-	-	-	n	n	n	n	n	n	n	n	n
 selftests	verifier_ref_tracking.bpf.o:system_key_reference_without_check	-	-	-	-	n	n	n	n	n	n	n	n	n
 selftests	verifier_ref_tracking.bpf.o:user_key_reference_without_check	-	-	-	-	n	n	n	n	n	n	n	n	n
-selftests	verifier_ringbuf.bpf.o:passing_rb_mem_to_helpers	-	-	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_scalar_ids.bpf.o:check_ids_in_regsafe	-	.	x	x	x	.	.	.	.	.	.	.	.
 selftests	verifier_scalar_ids.bpf.o:ldsx_fill_scalar_id_not_shared	.	.	.	.	.	n	n	n	n	n	n	.	.
 selftests	verifier_search_pruning.bpf.o:and_register_parent_chain_bug	-	.	x	x	.	.	.	.	.	.	.	.	.

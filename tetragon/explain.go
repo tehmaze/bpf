@@ -104,6 +104,8 @@ func hookName(h *Hook) string {
 		}
 
 		return h.Path
+	case HookUSDT:
+		return h.Path + " " + h.Provider + ":" + h.Probe
 	}
 
 	return h.Call
@@ -125,6 +127,8 @@ func describeEvent(ev *Event) string {
 		}
 
 		return "uprobe " + ev.Path + " " + ev.Symbol
+	case EventUSDT:
+		return "USDT probe " + ev.Path + " " + ev.Provider + ":" + ev.Probe
 	}
 
 	return "kprobe " + ev.Function

@@ -1,0 +1,9 @@
+# want: error TP1004 spec.usdts[0].provider
+# want: error TP1004 spec.usdts[0].name
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  usdts:
+  - path: /usr/bin/app

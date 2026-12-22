@@ -42,6 +42,12 @@ func (e *Evaluator) run(v *Verdict, actions []Action, ret bool) (post bool, last
 				break
 			}
 
+			if v.Hook != nil && v.Hook.Kind == HookUSDT {
+				v.Notes = append(v.Notes, "Override does nothing on a USDT probe; Tetragon only reports it")
+
+				break
+			}
+
 			e.enforce(v, "Override", func() {
 				v.Override = true
 				v.Errno = a.ArgError

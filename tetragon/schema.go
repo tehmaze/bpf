@@ -162,6 +162,7 @@ func buildSchema(rel Release) ([]byte, error) {
 			"tracepoints":       arrayOf("tracepoint"),
 			"lsmhooks":          arrayOf("lsmhook"),
 			"uprobes":           arrayOf("uprobe"),
+			"usdts":             arrayOf("usdt"),
 			"lists":             arrayOf("list"),
 			"options":           arrayOf("option"),
 			"podSelector":       schemaNullable(schemaRef("labelSelector")),
@@ -202,6 +203,15 @@ func buildSchema(rel Release) ([]byte, error) {
 			"binaryDigests": nullableArr,
 			"tags":          nullableArr,
 		}).with("required", []string{"path"})},
+		{"usdt", def(schemaUSDT, "usdt", map[string]any{
+			"path":      nullableStr,
+			"provider":  nullableStr,
+			"name":      nullableStr,
+			"args":      arrayOf("argument"),
+			"selectors": arrayOf("selector"),
+			"btfPath":   nullableStr,
+			"tags":      nullableArr,
+		}).with("required", []string{"path", "provider", "name"})},
 		{"ignore", def(schemaIgnore, "ignore", nil)},
 		{"argument", def(schemaArg, "argument", nil)},
 		{"selector", def(schemaSelector, "selector", map[string]any{

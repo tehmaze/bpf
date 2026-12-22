@@ -1,0 +1,14 @@
+# want: warning TP1005 spec.usdts[0].btfPath
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  usdts:
+  - path: /usr/bin/app
+    provider: app
+    name: request
+    btfPath: /usr/lib/debug/app
+    args:
+    - index: 0
+      type: int32

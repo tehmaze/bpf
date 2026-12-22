@@ -266,6 +266,10 @@ func (p *parser) checkAction(a *Action, o *object, path string, h *hookCtx, ret 
 		good = false
 	}
 
+	if h.hook.Kind == HookUSDT && !p.checkUSDTAction(a, n, path) {
+		good = false
+	}
+
 	if a.ImaHash && h.hook.Kind != HookLSM {
 		p.warnf(CodeActionArgs, o.byName["imaHash"].val, join(path, "imaHash"), "imaHash only applies to LSM hooks; it is ignored on a %s", h.hook.Kind)
 	}
@@ -316,9 +320,12 @@ func (p *parser) checkAction(a *Action, o *object, path string, h *hookCtx, ret 
 			good = false
 		}
 	case ActionSet:
-		if h.hook.Kind != HookUprobe {
+		switch {
+		case h.hook.Kind == HookUSDT:
+			good = p.checkUSDTSet(a, o, path, h) && good
+		case h.hook.Kind != HookUprobe:
 			p.warnf(CodeActionArgs, n, path, "the Set action writes registers of uprobes and USDT probes; it does nothing on a %s", h.hook.Kind)
-		} else if p.rel&relV17X != 0 {
+		case p.rel&relV17X != 0:
 			p.warnf(CodeRelease, n, path, "Tetragon %s reports the Set action on a uprobe and does not change the argument; v1.8.0 does", p.release)
 		}
 	}
@@ -372,6 +379,12 @@ func (p *parser) checkOverride(a *Action, o *object, path string, h *hookCtx, re
 		// to load the policy when the kernel lacks that support, and the policy
 		// alone does not say whether the target kernel has it.
 		p.warnf(CodeActionArgs, o.node, path, "Override on a uprobe changes registers and needs the kernel's uprobe register-change support; Tetragon refuses the policy when the kernel lacks it")
+
+		return good
+	}
+
+	if h.hook.Kind == HookUSDT {
+		p.warnf(CodeActionArgs, o.node, path, "Override does nothing on a USDT probe; Tetragon reports it in the event")
 
 		return good
 	}

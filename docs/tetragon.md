@@ -28,7 +28,8 @@ Tetragon accepts the policy in both cases, and gives another result.
 
 | Depends on | What Tetragon does | What the evaluator does | Query |
 |---|---|---|---|
-| kprobe-multi (Linux 5.18 on x86_64, later on arm64) | With it, all kprobes of a policy share one program. The last kprobe with a `matchBinaries` at a selector index sets it for the others, and socket filters of different kprobes can replace each other. Without it, each kprobe keeps its own filters. | Assumes kprobe-multi, and adds a note to the verdict when a filter was replaced. `EvalOptions.NoKprobeMulti` or `-no-kprobe-multi` turns it off. | `AttachType(progs.TypeKprobe, progs.AttachTraceKprobeMulti)` |
+| kprobe-multi (Linux 5.18 on x86_64, later on arm64) | With it, all kprobes of a policy share one program. The last kprobe with a `matchBinaries` at a selector index sets it for the others, and the values of socket filters, `InMap` and `NotInMap` of a later kprobe can replace those of an earlier one. Without it, each kprobe keeps its own filters. | Assumes kprobe-multi, and adds a note to the verdict when a filter was replaced. `EvalOptions.NoKprobeMulti` or `-no-kprobe-multi` turns it off. | `AttachType(progs.TypeKprobe, progs.AttachTraceKprobeMulti)` |
+| uprobe-multi (Linux 6.6 on x86_64) | The same for uprobes, and for USDT probes. On arm64 Tetragon does not detect it and attaches them one by one. Before v1.8.0 the values of string filters can be replaced too. | Assumes uprobe-multi, and adds a note to the verdict when a filter was replaced. On v1.7 a string filter that a later hook may have replaced makes the verdict unknown. The policy option `disable-uprobe-multi` turns it off. | `AttachType(progs.TypeKprobe, progs.AttachTraceUprobeMulti)` |
 | arm64 | Kprobes are attached one by one when a kprobe of the policy has an `Override`, or the policy has `enforcers`, also on a kernel with kprobe-multi. | Does not know the architecture. Set `NoKprobeMulti` for such a policy, and for every policy on an arm64 kernel without kprobe-multi. | `Arch()` |
 | `SubString` (Linux 6.17), `SubStringIgnCase` (Linux 6.19) | The filter calls the kernel functions `bpf_strnstr` and `bpf_strncasestr`. On a kernel without them it never matches, and the policy still loads. | Compares the strings, and adds a note to a match. `lint` reports the operator on a kernel that lacks the function. | - |
 | Binary path (Linux 5.3) | `matchBinaries` compares the path of the executable. Older kernels compare the file name given to `execve`, which can be relative or a symbolic link. | Compares `process.binary` of the event. | see [large programs](#large-programs) |
@@ -73,6 +74,8 @@ asks the queries of this table.
 | `Override` on a system call | the helper `bpf_override_return`, in a kernel built with `CONFIG_BPF_KPROBE_OVERRIDE`, and the function on the kernel's error-injection list | `Helper(ebpf.HelperOverrideReturn)`, `Config("BPF_KPROBE_OVERRIDE")` |
 | `Override` on a `security_` function | `fmod_ret` programs (Linux 5.7 on x86_64, later on arm64), and kprobes attached one by one | `AttachType(progs.TypeTracing, progs.AttachModifyReturn)` |
 | `Override` on a uprobe, and in v1.8.0 also `Set` | a kernel that lets a uprobe program write registers (Linux 6.18), and register names of its architecture | `Feature(kernel.FeatureUprobeRegsWrite)` |
+| `Set` on a USDT probe | the helper `bpf_probe_write_user` | `Helper(ebpf.HelperProbeWriteUser)` |
+| a `string` argument of a USDT probe | the function `bpf_copy_from_user_str` (Linux 6.12) | - |
 | `lsmhooks` | an active BPF LSM: `bpf` in the kernel's list of security modules, which the `lsm=` boot parameter can change | `ProgramType(progs.TypeLSM)`, `Feature(kernel.FeatureBPFLSM)` |
 | `Sigkill` on a kprobe | the helper `bpf_send_signal` (Linux 5.3) | `Helper(ebpf.HelperSendSignal)` |
 | two kprobes on one function | kprobes attached one by one | `AttachType(progs.TypeKprobe, progs.AttachTraceKprobeMulti)` |
@@ -100,6 +103,25 @@ change the argument. The parser warns about it. `resolve` with the source
 `pt_regs` names registers too, in a `data` entry, which the parser does not
 support yet.
 
+### Arguments of a USDT probe
+
+A USDT probe is described in the binary, not in the policy. Tetragon refuses the
+policy when the binary does not have the probe, or when `index` is past the last
+argument that Tetragon can read. The evaluator does not see the binary, so it
+cannot tell. Give it to `lint` with `-binary PATH=FILE`, where `PATH` is the path
+in the policy.
+
+- An argument in a form that Tetragon does not know, such as a variable at a
+  fixed address, is read as 0. The hook runs and its filters see 0.
+- An argument in a register that Tetragon does not know, such as a vector
+  register, is not counted, and neither are the arguments after it.
+- `Set` writes 4 bytes in memory. It needs an argument of 4 bytes whose address
+  is a register plus an offset. The event shows the value from before the write.
+- `Override` on a USDT probe is reported in the event and does nothing. The
+  parser warns about it.
+- A probe that the compiler put in several places runs the hook at each of
+  them, and each place can keep its arguments elsewhere.
+
 ### Large programs
 
 Tetragon has a smaller set of programs for kernels before 5.3. It uses the
@@ -125,6 +147,7 @@ These do not depend on the kernel, so no profile can answer them.
 | Setting | What Tetragon does | What the evaluator does |
 |---|---|---|
 | `--disable-kprobe-multi`, or the policy option `disable-kprobe-multi` | Attaches kprobes one by one. | Reads the policy option. Give the flag as `EvalOptions.NoKprobeMulti` or `-no-kprobe-multi`. |
+| `--disable-uprobe-multi`, or the policy option `disable-uprobe-multi` | Attaches uprobes and USDT probes one by one. A kernel before Linux 6.6 has no other way. | Reads the policy option. |
 | Policy mode | In monitor mode an enforcing action is reported and not carried out. The policy option `policy-mode` sets the mode, and `tetra tracingpolicy set-mode` changes it while the agent runs. | Reads the policy option. It cannot see a later change. |
 | `--parents-map-enabled`, off by default | Refuses a policy with `matchParentBinaries` when it is off. | Evaluates the filter with the parent in the event. |
 | `--enable-process-ns`, off by default | Leaves namespaces out of the events. The filters in the kernel still see them. | Without them the verdict is unknown when it depends on `matchNamespaces`, `matchNamespaceChanges` or `isNamespaceCapability`. |

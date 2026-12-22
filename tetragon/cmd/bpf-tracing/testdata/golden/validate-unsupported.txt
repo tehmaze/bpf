@@ -1,1 +1,1 @@
-testdata/unsupported.yaml:7:5: error TP1005: spec.usdts: usdts are not supported yet; kprobes, tracepoints, lsmhooks and uprobes are
+testdata/unsupported.yaml:7:5: error TP1005: spec.fentries: fentries are not supported yet; kprobes, tracepoints, lsmhooks, uprobes and usdts are

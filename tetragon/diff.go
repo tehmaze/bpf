@@ -409,6 +409,9 @@ type identity struct {
 	// path and symbol name a uprobe.
 	path, symbol string
 
+	// path, provider and probe name a USDT probe.
+	provider, probe string
+
 	a, b []*Hook
 	pa   *Policy
 	pb   *Policy
@@ -457,6 +460,14 @@ func hookIdentities(h *Hook) []*identity {
 
 	if h.Kind == HookUprobe {
 		return uprobeIdentities(h)
+	}
+
+	if h.Kind == HookUSDT {
+		return []*identity{{
+			key:  "usdt:" + h.Path + "\x00" + h.Provider + "\x00" + h.Probe,
+			desc: "USDT probe " + hookName(h),
+			kind: HookUSDT, path: h.Path, provider: h.Provider, probe: h.Probe,
+		}}
 	}
 
 	if h.Kind == HookLSM {

@@ -31,7 +31,6 @@ const (
 // unsupportedSpecFields are the spec fields that are read but not evaluated,
 // with the phrase for the message.
 var unsupportedSpecFields = map[string]string{
-	"usdts":           "usdts are",
 	"fentries":        "fentries are",
 	"enforcers":       "enforcers are",
 	"selectorsMacros": "selectorsMacros are",
@@ -209,7 +208,7 @@ func (p *parser) spec(n *yaml.Node, pol *Policy) {
 		fpath := join("spec", e.name)
 
 		if what, ok := unsupportedSpecFields[e.name]; ok {
-			p.unsupported(p.resolve(e.val), fpath, "%s not supported yet; kprobes, tracepoints, lsmhooks and uprobes are", what)
+			p.unsupported(p.resolve(e.val), fpath, "%s not supported yet; kprobes, tracepoints, lsmhooks, uprobes and usdts are", what)
 
 			pol.Spec.Unsupported = append(pol.Spec.Unsupported, e.name)
 
@@ -229,16 +228,10 @@ func (p *parser) spec(n *yaml.Node, pol *Policy) {
 			pol.Spec.LSMHooks = p.hooks(e.val, fpath, HookLSM, sc)
 		case "uprobes":
 			pol.Spec.UProbes = p.hooks(e.val, fpath, HookUprobe, sc)
-
-			if pol.Kind == KindTracingPolicyNamespaced {
-				if p.rel == relV170 {
-					p.warnf(CodeRelease, p.resolve(e.val), fpath,
-						"a TracingPolicyNamespaced carrying uprobes loads on Tetragon v1.7.0 but is rejected from v1.7.1 on")
-				} else {
-					p.errorf(CodeRelease, p.resolve(e.val), fpath,
-						"a TracingPolicyNamespaced must not carry uprobes; Tetragon v1.7.1 and later reject them")
-				}
-			}
+			p.userProbesNamespaced(pol, e, fpath)
+		case "usdts":
+			pol.Spec.USDTs = p.hooks(e.val, fpath, HookUSDT, sc)
+			p.userProbesNamespaced(pol, e, fpath)
 		case "options":
 			pol.Spec.Options = p.options(e.val, fpath)
 		case "podSelector":
@@ -252,10 +245,27 @@ func (p *parser) spec(n *yaml.Node, pol *Policy) {
 		}
 	}
 
-	if len(pol.Spec.KProbes)+len(pol.Spec.Tracepoints)+len(pol.Spec.LSMHooks)+len(pol.Spec.UProbes) == 0 && len(pol.Spec.Unsupported) == 0 {
-		p.warnf(CodeRequired, o.node, "spec", "the policy has no kprobes, tracepoints, lsmhooks or uprobes")
+	if len(pol.Spec.KProbes)+len(pol.Spec.Tracepoints)+len(pol.Spec.LSMHooks)+len(pol.Spec.UProbes)+len(pol.Spec.USDTs) == 0 && len(pol.Spec.Unsupported) == 0 {
+		p.warnf(CodeRequired, o.node, "spec", "the policy has no kprobes, tracepoints, lsmhooks, uprobes or usdts")
 	}
 
+}
+
+// userProbesNamespaced reports uprobes or usdts in a TracingPolicyNamespaced.
+func (p *parser) userProbesNamespaced(pol *Policy, e entry, path string) {
+	if pol.Kind != KindTracingPolicyNamespaced {
+		return
+	}
+
+	if p.rel == relV170 {
+		p.warnf(CodeRelease, p.resolve(e.val), path,
+			"a TracingPolicyNamespaced carrying %s loads on Tetragon v1.7.0 but is rejected from v1.7.1 on", e.name)
+
+		return
+	}
+
+	p.errorf(CodeRelease, p.resolve(e.val), path,
+		"a TracingPolicyNamespaced must not carry %s; Tetragon v1.7.1 and later reject them", e.name)
 }
 
 // lists reads spec.lists.

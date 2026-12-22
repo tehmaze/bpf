@@ -20,6 +20,10 @@ const (
 	// EventUprobe is a process_uprobe event. Path holds the binary or shared
 	// library and Symbol the symbol the uprobe fired on.
 	EventUprobe EventKind = "process_uprobe"
+
+	// EventUSDT is a process_usdt event. Path holds the binary or shared
+	// library, and Provider and Probe name the probe.
+	EventUSDT EventKind = "process_usdt"
 )
 
 // Event is one hook firing: what a policy is evaluated against. It comes
@@ -40,8 +44,12 @@ type Event struct {
 	Subsystem, Event string
 
 	// Path and Symbol name the uprobe of a process_uprobe event; Symbol is
-	// empty when the probe was set by offset or address.
+	// empty when the probe was set by offset or address. Path is also the
+	// binary of a process_usdt event.
 	Path, Symbol string
+
+	// Provider and Probe name the probe of a process_usdt event.
+	Provider, Probe string
 
 	// Args are the hook's arguments, in the order of the hook's args.
 	Args []Value

@@ -77,27 +77,33 @@ type hookPlan struct {
 	gates []string
 }
 
-// sharedBinaries is the matchBinaries that a selector index of every kprobe
-// gets under kprobe-multi: the one of the last kprobe that has it.
+// binariesKey is a selector index of the hooks of one kind.
+type binariesKey struct {
+	kind HookKind
+	sel  int
+}
+
+// sharedBinaries is the matchBinaries that a selector index of every hook of a
+// kind gets in a multi program: the one of the last hook that has it.
 type sharedBinaries struct {
 	hook    *Hook
 	filters []BinaryFilter
 }
 
-// sharedMatchBinaries returns, per selector index, the matchBinaries of the
-// last kprobe of p with a matchBinaries at that index. Tetragon writes the
-// matchBinaries options and paths of a kprobe-multi program into maps keyed
-// by selector index only, so with several kprobes the last one overwrites
+// sharedMatchBinaries returns, per kind and selector index, the matchBinaries of
+// the last hook with a matchBinaries at that index. Tetragon writes the
+// matchBinaries options and paths of a kprobe-multi or uprobe-multi program into
+// maps keyed by selector index only, so with several hooks the last one overwrites
 // the others (seen with v1.7.1 and v1.8.0 in testdata/oracle). Hooks whose
 // selector has no matchBinaries are left alone: the recordings do not show
 // what happens to them.
-func sharedMatchBinaries(p *Policy) map[int]sharedBinaries {
-	out := map[int]sharedBinaries{}
+func sharedMatchBinaries(hooks []*Hook) map[binariesKey]sharedBinaries {
+	out := map[binariesKey]sharedBinaries{}
 
-	for _, h := range p.Spec.KProbes {
+	for _, h := range hooks {
 		for i, s := range h.Selectors {
 			if len(s.MatchBinaries) > 0 {
-				out[i] = sharedBinaries{hook: h, filters: s.MatchBinaries}
+				out[binariesKey{h.Kind, i}] = sharedBinaries{hook: h, filters: s.MatchBinaries}
 			}
 		}
 	}
@@ -139,12 +145,14 @@ func hookPath(h *Hook) string {
 		return fmt.Sprintf("spec.lsmhooks[%d]", h.Index)
 	case HookUprobe:
 		return fmt.Sprintf("spec.uprobes[%d]", h.Index)
+	case HookUSDT:
+		return fmt.Sprintf("spec.usdts[%d]", h.Index)
 	}
 
 	return fmt.Sprintf("spec.kprobes[%d]", h.Index)
 }
 
-func compileHook(p *Policy, h *Hook, shared map[int]sharedBinaries, socks *sharedSockMaps) (*hookPlan, error) {
+func compileHook(p *Policy, h *Hook, bins map[binariesKey]sharedBinaries, maps *sharedMaps) (*hookPlan, error) {
 	hp := &hookPlan{hook: h, calls: h.Calls}
 	if len(hp.calls) == 0 && h.Call != "" {
 		hp.calls = []string{h.Call}
@@ -165,16 +173,16 @@ func compileHook(p *Policy, h *Hook, shared map[int]sharedBinaries, socks *share
 	}
 
 	for i, s := range h.Selectors {
-		bins, binBase := s.MatchBinaries, fmt.Sprintf("%s.selectors[%d]", hookPath(h), i)
+		filters, binBase := s.MatchBinaries, fmt.Sprintf("%s.selectors[%d]", hookPath(h), i)
 
-		if sb, ok := shared[i]; ok && h.Kind == HookKprobe && len(s.MatchBinaries) > 0 && sb.hook != h && !sameBinaries(s.MatchBinaries, sb.filters) {
-			bins, binBase = sb.filters, fmt.Sprintf("%s.selectors[%d]", hookPath(sb.hook), i)
+		if sb, ok := bins[binariesKey{h.Kind, i}]; ok && len(s.MatchBinaries) > 0 && sb.hook != h && !sameBinaries(s.MatchBinaries, sb.filters) {
+			filters, binBase = sb.filters, fmt.Sprintf("%s.selectors[%d]", hookPath(sb.hook), i)
 			hp.notes = append(hp.notes, fmt.Sprintf(
-				"selector %d uses the matchBinaries of %s: Tetragon's kprobe-multi program keeps one matchBinaries per selector index for all kprobes of a policy, and the last hook's wins (attach with --disable-kprobe-multi to keep each hook's own)",
-				i, binBase))
+				"selector %d uses the matchBinaries of %s: Tetragon's %[3]s-multi program keeps one matchBinaries per selector index for all %[3]ss of a policy, and the last hook's wins (attach with --disable-%[3]s-multi to keep each hook's own)",
+				i, binBase, multiProbe(h.Kind)))
 		}
 
-		sp, err := compileSelector(p, h, i, s, bins, binBase, socks)
+		sp, err := compileSelector(p, h, i, s, filters, binBase, maps)
 		if err != nil {
 			return nil, err
 		}
@@ -185,7 +193,7 @@ func compileHook(p *Policy, h *Hook, shared map[int]sharedBinaries, socks *share
 	return hp, nil
 }
 
-func compileSelector(p *Policy, h *Hook, i int, s *Selector, bins []BinaryFilter, binBase string, socks *sharedSockMaps) (*selPlan, error) {
+func compileSelector(p *Policy, h *Hook, i int, s *Selector, bins []BinaryFilter, binBase string, maps *sharedMaps) (*selPlan, error) {
 	sp := &selPlan{sel: s}
 	base := fmt.Sprintf("%s.selectors[%d]", hookPath(h), i)
 
@@ -244,7 +252,7 @@ func compileSelector(p *Policy, h *Hook, i int, s *Selector, bins []BinaryFilter
 	}
 
 	for j := range s.MatchArgs {
-		if err := add(compileArgFilter(p, h, base, "matchArgs", j, s.MatchArgs[j], false, socks, i)); err != nil {
+		if err := add(compileArgFilter(p, h, base, "matchArgs", j, s.MatchArgs[j], false, maps, i)); err != nil {
 			return nil, err
 		}
 	}
@@ -284,7 +292,7 @@ func (hp *hookPlan) matches(ev *Event) bool {
 
 	switch h.Kind {
 	case HookTracepoint:
-		if ev.Kind == EventKprobe || ev.Kind == EventLSM || ev.Kind == EventUprobe {
+		if ev.Kind == EventKprobe || ev.Kind == EventLSM || ev.Kind == EventUprobe || ev.Kind == EventUSDT {
 			return false
 		}
 
@@ -293,8 +301,10 @@ func (hp *hookPlan) matches(ev *Event) bool {
 		return ev.Kind == EventLSM && h.Call == ev.Function
 	case HookUprobe:
 		return ev.Kind == EventUprobe && h.Path == ev.Path && h.matchesSymbol(ev.Symbol)
+	case HookUSDT:
+		return ev.Kind == EventUSDT && h.Path == ev.Path && h.Provider == ev.Provider && h.Probe == ev.Probe
 	default:
-		if ev.Kind == EventTracepoint || ev.Kind == EventLSM || ev.Kind == EventUprobe {
+		if ev.Kind == EventTracepoint || ev.Kind == EventLSM || ev.Kind == EventUprobe || ev.Kind == EventUSDT {
 			return false
 		}
 
@@ -340,8 +350,8 @@ func normSyscall(s string) string {
 }
 
 // mapArgs lines the event's values up with the hook's args. Tetragon omits
-// args of type nop from its export, so a shorter event is matched without
-// them.
+// args of type nop from its export, and args of a USDT probe without a type, so
+// a shorter event is matched without them.
 func mapArgs(h *Hook, ev *Event) []*Value {
 	out := make([]*Value, len(h.Args))
 
@@ -356,7 +366,7 @@ func mapArgs(h *Hook, ev *Event) []*Value {
 	j := 0
 
 	for i, a := range h.Args {
-		if a.Type == "nop" {
+		if a.Type == "nop" || h.Kind == HookUSDT && classify(a.Type) == classAuto && a.Resolve == "" {
 			continue
 		}
 

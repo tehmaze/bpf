@@ -142,7 +142,7 @@ func resolveArgs(h *Hook, f ArgFilter) ([]int, error) {
 // socks says what the socket filters of the hooks share under kprobe-multi,
 // and sel is the index of the selector of the filter; socks is nil for a
 // policy that has none to share.
-func compileArgFilter(p *Policy, h *Hook, base, field string, j int, f ArgFilter, ret bool, socks *sharedSockMaps, sel int) (*check, error) {
+func compileArgFilter(p *Policy, h *Hook, base, field string, j int, f ArgFilter, ret bool, shared *sharedMaps, sel int) (*check, error) {
 	path := fmt.Sprintf("%s.%s[%d]", base, field, j)
 
 	values, err := expandValues(p, f)
@@ -192,14 +192,7 @@ func compileArgFilter(p *Policy, h *Hook, base, field string, j int, f ArgFilter
 		return compileCapGained(h, f, pos, ck, path)
 	}
 
-	var fn cmp
-
-	if _, shared := socks.site(sockSite{h, sel, j}); shared {
-		fn, err = compileSockCmp(a.Type, f.Operator, values, func(sp *sockPlan) { socks.apply(sockSite{h, sel, j}, sp) })
-	} else {
-		fn, err = compileCmp(p, a.Type, f, values)
-	}
-
+	fn, err := shared.compile(p, filterSite{h, sel, j}, a.Type, f, values)
 	if err != nil {
 		return nil, compileError(f.Pos, path, "%v", err)
 	}
@@ -276,7 +269,7 @@ func compileCmp(p *Policy, typ string, f ArgFilter, values []string) (cmp, error
 
 	switch cls {
 	case classNum:
-		return compileNumCmp(typ, op, values, p)
+		return compileNumCmp(typ, op, values, p, nil)
 	case classString, classBuf, classPath:
 		return compileTextCmp(cls, typ, op, values, p.Release)
 	case classSock:
@@ -296,7 +289,9 @@ func compileCmp(p *Policy, typ string, f ArgFilter, values []string) (cmp, error
 	}
 }
 
-func compileNumCmp(typ string, op Operator, values []string, p *Policy) (cmp, error) {
+// compileNumCmp compiles a numeric filter; adjust, when set, changes the plan
+// and returns a note for the outcome.
+func compileNumCmp(typ string, op Operator, values []string, p *Policy, adjust func(*numPlan) string) (cmp, error) {
 	k := numKinds[typ]
 
 	if k.parse == parseCaps && op == OpCapabilitiesGained {
@@ -316,6 +311,11 @@ func compileNumCmp(typ string, op Operator, values []string, p *Policy) (cmp, er
 		return nil, fmt.Errorf("system call names are for syscall64 arguments")
 	}
 
+	note := ""
+	if adjust != nil {
+		note = adjust(np)
+	}
+
 	return func(v *Value) outcome {
 		o, obs, ok := numObserved(k, typ, v)
 		if !ok {
@@ -324,7 +324,7 @@ func compileNumCmp(typ string, op Operator, values []string, p *Policy) (cmp, er
 
 		m, i := np.match(o)
 
-		return outcome{matched: m, value: i, observed: obs}
+		return outcome{matched: m, value: i, observed: obs, note: note}
 	}, nil
 }
 

@@ -23,7 +23,7 @@ var (
 	}
 
 	eventKeys = []string{
-		"name", "kprobe", "tracepoint", "lsm", "uprobe", "symbol", "process", "parent", "ancestors",
+		"name", "kprobe", "tracepoint", "lsm", "uprobe", "symbol", "usdt", "probe", "process", "parent", "ancestors",
 		"args", "return", "time", "expect",
 	}
 
@@ -387,10 +387,11 @@ func (r *fixtureReader) hook(m *fixtureMap, ev *Event) {
 	tp, hasT := m.str("tracepoint")
 	lsm, hasL := m.str("lsm")
 	up, hasU := m.str("uprobe")
+	usdt, hasP := m.str("usdt")
 
 	hooks := 0
 
-	for _, k := range []string{"kprobe", "tracepoint", "lsm", "uprobe"} {
+	for _, k := range []string{"kprobe", "tracepoint", "lsm", "uprobe", "usdt"} {
 		if m.has(k) {
 			hooks++
 		}
@@ -400,9 +401,13 @@ func (r *fixtureReader) hook(m *fixtureMap, ev *Event) {
 		r.report(m.fields["symbol"], CodeStructure, m.pathOf("symbol"), "symbol belongs to an event with a uprobe")
 	}
 
+	if m.has("probe") && !hasP {
+		r.report(m.fields["probe"], CodeStructure, m.pathOf("probe"), "probe belongs to an event with a usdt")
+	}
+
 	switch {
 	case hooks > 1:
-		r.report(m.node, CodeStructure, m.path, "an event has one of kprobe, tracepoint, lsm or uprobe")
+		r.report(m.node, CodeStructure, m.path, "an event has one of kprobe, tracepoint, lsm, uprobe or usdt")
 	case hasU:
 		ev.Kind, ev.Path = EventUprobe, up
 		if up == "" {
@@ -410,6 +415,25 @@ func (r *fixtureReader) hook(m *fixtureMap, ev *Event) {
 		}
 
 		ev.Symbol, _ = m.str("symbol")
+	case hasP:
+		ev.Kind, ev.Path = EventUSDT, usdt
+		if usdt == "" {
+			r.report(m.fields["usdt"], CodeValue, m.pathOf("usdt"), "the binary path is empty")
+		}
+
+		probe, _ := m.str("probe")
+
+		var ok bool
+
+		ev.Provider, ev.Probe, ok = strings.Cut(probe, ":")
+		if !ok || ev.Provider == "" || ev.Probe == "" {
+			at := m.fields["probe"]
+			if at == nil {
+				at = m.node
+			}
+
+			r.report(at, CodeValue, m.pathOf("probe"), "%q is not provider:name, such as libc:setjmp", probe)
+		}
 	case hasL:
 		ev.Kind, ev.Function = EventLSM, lsm
 		if lsm == "" {
@@ -431,7 +455,7 @@ func (r *fixtureReader) hook(m *fixtureMap, ev *Event) {
 
 		ev.Subsystem, ev.Event = subsys, event
 	case hooks == 0:
-		r.report(m.node, CodeRequired, m.path, "an event needs kprobe, tracepoint, lsm or uprobe")
+		r.report(m.node, CodeRequired, m.path, "an event needs kprobe, tracepoint, lsm, uprobe or usdt")
 	}
 }
 

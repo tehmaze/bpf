@@ -1,0 +1,18 @@
+# want: warning TP1001 spec.usdts[0].selectors[0].matchReturnArgs
+# want: warning TP1001 spec.usdts[0].selectors[0].matchReturnActions
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  usdts:
+  - path: /usr/bin/app
+    provider: app
+    name: request
+    selectors:
+    - matchReturnArgs:
+      - index: 0
+        operator: Equal
+        values: ["1"]
+      matchReturnActions:
+      - action: Sigkill

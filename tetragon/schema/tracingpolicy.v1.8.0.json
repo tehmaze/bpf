@@ -117,7 +117,15 @@
             "$ref": "#/$defs/lsmhook"
           }
         },
-        "usdts": {},
+        "usdts": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/usdt"
+          }
+        },
         "fentries": {},
         "podSelector": {
           "anyOf": [
@@ -412,6 +420,67 @@
       },
       "required": [
         "path"
+      ]
+    },
+    "usdt": {
+      "title": "usdt",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "btfPath": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provider": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {},
+        "args": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/argument"
+          }
+        },
+        "selectors": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/selector"
+          }
+        },
+        "tags": {
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "provider",
+        "name"
       ]
     },
     "ignore": {

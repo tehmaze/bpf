@@ -1,0 +1,13 @@
+# want: error TP1011 spec.usdts[0].args[0].index
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  usdts:
+  - path: /usr/bin/app
+    provider: app
+    name: request
+    args:
+    - index: 12
+      type: int32

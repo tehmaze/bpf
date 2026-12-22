@@ -47,6 +47,7 @@ func NewEvaluatorOptions(p *Policy, opts EvalOptions) (*Evaluator, error) {
 	}
 
 	e := &Evaluator{policy: p}
+	noUprobeMulti := false
 
 	for _, o := range p.Spec.Options {
 		if o.Name == "policy-mode" {
@@ -56,23 +57,32 @@ func NewEvaluatorOptions(p *Policy, opts EvalOptions) (*Evaluator, error) {
 			}
 		}
 
-		if o.Name == "disable-kprobe-multi" && o.Value != "" && o.Value != "0" && !strings.EqualFold(o.Value, "false") {
+		if o.Value == "" || o.Value == "0" || strings.EqualFold(o.Value, "false") {
+			continue
+		}
+
+		switch o.Name {
+		case "disable-kprobe-multi":
 			opts.NoKprobeMulti = true
+		case "disable-uprobe-multi":
+			noUprobeMulti = true
 		}
 	}
 
-	var shared map[int]sharedBinaries
+	var multi []*Hook
 	if !opts.NoKprobeMulti {
-		shared = sharedMatchBinaries(p)
+		multi = append(multi, p.Spec.KProbes...)
 	}
 
-	var socks *sharedSockMaps
-	if !opts.NoKprobeMulti && len(p.Spec.KProbes) > 1 {
-		socks = planSockMaps(p)
+	if !noUprobeMulti {
+		multi = append(multi, p.Spec.UProbes...)
+		multi = append(multi, p.Spec.USDTs...)
 	}
+
+	bins, maps := sharedMatchBinaries(multi), planMaps(p, opts.NoKprobeMulti, noUprobeMulti)
 
 	for _, h := range p.Hooks() {
-		hp, err := compileHook(p, h, shared, socks)
+		hp, err := compileHook(p, h, bins, maps)
 		if err != nil {
 			return nil, err
 		}

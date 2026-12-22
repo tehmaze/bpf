@@ -1,0 +1,16 @@
+# release: v1.7.1
+# want: error TP1006 spec.usdts[0].args
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  usdts:
+  - path: /usr/bin/app
+    provider: app
+    name: request
+    args:
+    - index: 0
+      type: string
+    - index: 1
+      type: string

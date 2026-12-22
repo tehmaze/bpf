@@ -1,0 +1,14 @@
+# release: v1.7.0
+# want: none
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  usdts:
+  - path: /usr/bin/app
+    provider: app
+    name: request
+    selectors:
+    - matchActions:
+      - {action: GetUrl, argUrl: "http://example.com"}

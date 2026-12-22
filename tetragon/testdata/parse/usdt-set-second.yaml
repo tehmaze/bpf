@@ -1,0 +1,20 @@
+# want: warning TP1011 spec.usdts[0].selectors[0].matchActions[1]
+# want: warning TP1021 spec.usdts[0].selectors[1].matchActions[0]
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  usdts:
+  - path: /usr/bin/app
+    provider: app
+    name: request
+    args:
+    - index: 0
+      type: int32
+    selectors:
+    - matchActions:
+      - {action: Set, argIndex: 0, argValue: 1}
+      - {action: Set, argIndex: 3, argValue: 1}
+    - matchActions:
+      - {action: Set, argIndex: 0, argValue: 4294967296}

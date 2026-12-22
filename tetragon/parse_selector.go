@@ -89,6 +89,12 @@ func (p *parser) selector(n *yaml.Node, path string, h *hookCtx, index int) *Sel
 				continue
 			}
 
+			if h.hook.Kind == HookUSDT {
+				p.warnf(CodeStructure, p.resolve(e.val), fpath, "matchReturnArgs is ignored: a USDT probe has no return probe")
+
+				continue
+			}
+
 			s.MatchReturnArgs = p.argFilters(e.val, fpath, h, true)
 			retFilters = countItems(p, e.val)
 			hasRetParts = true
@@ -112,6 +118,10 @@ func (p *parser) selector(n *yaml.Node, path string, h *hookCtx, index int) *Sel
 
 			if h.hook.Kind == HookLSM {
 				p.warnf(CodeStructure, p.resolve(e.val), fpath, "matchReturnActions is ignored: an LSM hook has no return probe")
+			}
+
+			if h.hook.Kind == HookUSDT {
+				p.warnf(CodeStructure, p.resolve(e.val), fpath, "matchReturnActions is ignored: a USDT probe has no return probe")
 			}
 		}
 	}

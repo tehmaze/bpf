@@ -1,0 +1,28 @@
+# want: none
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: test
+spec:
+  usdts:
+  - path: /usr/bin/app
+    provider: app
+    name: request
+    message: "large request"
+    tags: ["app"]
+    args:
+    - index: 1
+      type: int32
+    - index: 7
+      type: uint64
+      label: size
+    selectors:
+    - matchBinaries:
+      - operator: In
+        values: ["/usr/bin/app"]
+      matchArgs:
+      - index: 7
+        operator: GT
+        values: ["1048576"]
+      matchActions:
+      - action: Post

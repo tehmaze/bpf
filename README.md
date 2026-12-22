@@ -134,8 +134,8 @@ mismatch. `coverage` lists the selectors, values and actions that no event
 exercised. `lint` checks a policy against a recorded kernel profile: that its
 hooks exist, that Override targets allow error injection, and that the kernel
 has the features the policy needs. `diff` searches for an event on which two
-policies act differently. Kprobes, tracepoints, LSM hooks and
-uprobes are evaluated; USDT is reported as not supported yet.
+policies act differently. Kprobes, tracepoints, LSM hooks, uprobes and
+USDT probes are evaluated; fentries are reported as not supported yet.
 
 [docs/usage.md](docs/usage.md) has longer examples: running `tcpdump -dd`
 output, ancillary data such as VLAN tags, seccomp filters, maps, helpers and
@@ -201,7 +201,8 @@ kernel, is in [docs/semantics.md](docs/semantics.md).
   bytecode.
 - Many helpers are still missing: a program that calls one fails when it is
   loaded.
-- `tetragon` evaluates kprobes, tracepoints, LSM hooks and uprobes, not USDT.
+- `tetragon` evaluates kprobes, tracepoints, LSM hooks, uprobes and USDT
+  probes, not fentries.
   It judges each event on its own, so Post rate limits are not applied.
 - The seccomp compiler does not optimise for size the way libseccomp does:
   Docker's default profile compiles to 653 instructions on x86_64.

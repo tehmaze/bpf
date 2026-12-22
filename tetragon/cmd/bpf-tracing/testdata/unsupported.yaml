@@ -3,7 +3,5 @@ kind: TracingPolicy
 metadata:
   name: unsupported
 spec:
-  usdts:
-    - path: /usr/bin/bash
-      provider: p
-      name: n
+  fentries:
+    - call: security_file_open

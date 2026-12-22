@@ -1,0 +1,16 @@
+apiVersion: tracing.maze.io/v1alpha1
+kind: TracingEvents
+processes:
+  app:
+    binary: /usr/bin/app
+    pid: 42
+    exec_id: YXBw
+events:
+- name: a large request
+  usdt: /usr/bin/app
+  probe: app:request
+  process: app
+  args:
+  - int: 7
+  - size: 4194304
+  expect: {posted: true, actions: [post]}

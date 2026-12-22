@@ -1,0 +1,12 @@
+# release: v1.7.1
+# want: error TP1006 spec.usdts
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicyNamespaced
+metadata:
+  name: test
+  namespace: default
+spec:
+  usdts:
+  - path: /usr/bin/app
+    provider: app
+    name: request

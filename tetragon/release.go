@@ -12,8 +12,8 @@ type Release string
 //     that sets it is rejected.
 //   - returnArgAction: Post was removed in v1.7.1. v1.7.0 still takes it, so
 //     it is accepted there with a warning and rejected from v1.7.1 on.
-//   - A TracingPolicyNamespaced with uprobes loads on v1.7.0 but is rejected
-//     from v1.7.1 on, so it is accepted there with a warning.
+//   - A TracingPolicyNamespaced with uprobes or usdts loads on v1.7.0 but is
+//     rejected from v1.7.1 on, so it is accepted there with a warning.
 const (
 	// ReleaseLatest is the newest supported release.
 	ReleaseLatest Release = "v1.8.0"

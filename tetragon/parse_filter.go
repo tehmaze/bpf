@@ -246,6 +246,9 @@ type hookCtx struct {
 
 	// substrings counts the distinct SubString values of the hook.
 	substrings map[string]bool
+
+	// hasSet says that a Set action of the hook was read.
+	hasSet bool
 }
 
 // typeOf returns the flags and name of a declared argument type.

@@ -54,7 +54,7 @@ type specCtx struct {
 	enforcers bool
 }
 
-// hooks reads spec.kprobes or spec.tracepoints.
+// hooks reads one of the hook lists of the spec.
 func (p *parser) hooks(n *yaml.Node, path string, kind HookKind, sc *specCtx) []*Hook {
 	items, ok := p.sequence(n, path)
 	if !ok {
@@ -75,6 +75,8 @@ func (p *parser) hooks(n *yaml.Node, path string, kind HookKind, sc *specCtx) []
 			h = p.lsmHook(it, ipath, i, sc)
 		case HookUprobe:
 			h = p.uprobe(it, ipath, i, sc)
+		case HookUSDT:
+			h = p.usdt(it, ipath, i, sc)
 		default:
 			h = p.tracepoint(it, ipath, i, sc)
 		}
@@ -630,7 +632,14 @@ func (p *parser) arg(o *object, path string, kind HookKind, raw bool) (Arg, bool
 		good = false
 	}
 
-	if a.Index >= maxAccessibleArgs && (kind != HookTracepoint || raw) {
+	if kind == HookUSDT && a.Index >= maxUSDTArgs {
+		p.errorf(CodeArgIndex, o.byName["index"].val, join(path, "index"),
+			"argument index %d is out of bounds: Tetragon reads at most %d arguments of a USDT probe", a.Index, maxUSDTArgs)
+
+		good = false
+	}
+
+	if a.Index >= maxAccessibleArgs && kind != HookUSDT && (kind != HookTracepoint || raw) {
 		p.errorf(CodeArgIndex, o.byName["index"].val, join(path, "index"),
 			"argument index %d is out of bounds: a %s can read indexes 0 to %d", a.Index, hookNoun(kind, raw), maxAccessibleArgs-1)
 
@@ -650,13 +659,16 @@ func hookNoun(kind HookKind, raw bool) string {
 		return "LSM hook"
 	case kind == HookUprobe:
 		return "uprobe"
+	case kind == HookUSDT:
+		return "USDT probe"
 	}
 
 	return "kprobe"
 }
 
 // checkArgType validates an argument type. A kprobe needs an explicit type:
-// the CRD default "auto" and syscall64 are rejected for kprobes.
+// the CRD default "auto" and syscall64 are rejected for kprobes. On a USDT
+// probe "auto" loads.
 func (p *parser) checkArgType(a *Arg, o *object, typeNode *yaml.Node, path string, kind HookKind) bool {
 	tpath := join(path, "type")
 	nd := o.node
@@ -687,6 +699,14 @@ func (p *parser) checkArgType(a *Arg, o *object, typeNode *yaml.Node, path strin
 	case "", "auto":
 		if kind == HookLSM && a.Resolve != "" {
 			// validateLsmArg accepts an unknown type when resolve is set.
+			return true
+		}
+
+		if kind == HookUSDT {
+			if a.Resolve == "" {
+				p.warnf(CodeArgType, nd, tpath, "Tetragon does not read an argument of a USDT probe without a type, and leaves it out of the event: name the type")
+			}
+
 			return true
 		}
 

@@ -1,0 +1,6 @@
+policy test, usdt /usr/bin/app app:request (spec.usdts[0], testdata/parse/ok-usdt.yaml:8:5)
+  selector 0: match  <- decides
+    matchBinaries[0] In [/usr/bin/app]: "/usr/bin/app" match
+    matchArgs[0] arg 7 (uint64) GreaterThan [1048576]: 4194304 match
+  actions: Post
+  result: posted

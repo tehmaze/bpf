@@ -134,6 +134,11 @@ var (
 		since(relV180, "ignore"),
 	)
 
+	schemaUSDT = newSchema("usdt",
+		f("path"), f("btfPath"), f("provider"), f("name"), f("message"),
+		f("args"), f("selectors"), f("tags"),
+	)
+
 	schemaIgnore = newSchema("ignore", f("callNotFound"))
 
 	schemaUprobeIgnore = newSchema("uprobe ignore", since(relV180, "digestVerificationFailure"))

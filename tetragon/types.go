@@ -62,6 +62,9 @@ type Spec struct {
 	// UProbes are the uprobes, in the order written.
 	UProbes []*Hook
 
+	// USDTs are the USDT probes, in the order written.
+	USDTs []*Hook
+
 	// Lists are the named lists that calls and filter values refer to.
 	Lists []*List
 
@@ -74,7 +77,7 @@ type Spec struct {
 	PodSelector, ContainerSelector *LabelSelector
 
 	// Unsupported names the top-level fields that were present but are not
-	// evaluated, such as "usdts" or "fentries".
+	// evaluated, such as "fentries" or "enforcers".
 	Unsupported []string
 }
 
@@ -96,16 +99,20 @@ const (
 	// HookUprobe is a uprobe: a probe on a symbol or offset of a binary or
 	// shared library (or a uretprobe when Return is set).
 	HookUprobe HookKind = "uprobe"
+
+	// HookUSDT is a USDT probe: a static probe that a binary or shared library
+	// describes in its ELF notes. It has no return probe.
+	HookUSDT HookKind = "usdt"
 )
 
-// Hook is one entry of spec.kprobes, spec.tracepoints, spec.lsmhooks or
-// spec.uprobes.
+// Hook is one entry of spec.kprobes, spec.tracepoints, spec.lsmhooks,
+// spec.uprobes or spec.usdts.
 type Hook struct {
 	// Kind is the hook kind.
 	Kind HookKind
 
 	// Index is the position in spec.kprobes, spec.tracepoints,
-	// spec.lsmhooks or spec.uprobes.
+	// spec.lsmhooks, spec.uprobes or spec.usdts.
 	Index int
 
 	// Call is the kprobe function as written; it can be "list:NAME". For an
@@ -122,8 +129,12 @@ type Hook struct {
 	// Raw marks a raw tracepoint.
 	Raw bool
 
-	// Path is the binary or shared library of a uprobe.
+	// Path is the binary or shared library of a uprobe or USDT probe.
 	Path string
+
+	// Provider and Probe name a USDT probe of Path (the provider and name
+	// fields).
+	Provider, Probe string
 
 	// Symbols are the symbols of Path a uprobe attaches to.
 	Symbols []string
@@ -531,15 +542,17 @@ type LabelRequirement struct {
 	Values        []string
 }
 
-// Hooks returns the kprobes, then the tracepoints, the LSM hooks and the
-// uprobes.
+// Hooks returns the kprobes, then the tracepoints, the LSM hooks, the uprobes
+// and the USDT probes.
 func (p *Policy) Hooks() []*Hook {
-	hs := make([]*Hook, 0, len(p.Spec.KProbes)+len(p.Spec.Tracepoints)+len(p.Spec.LSMHooks)+len(p.Spec.UProbes))
+	hs := make([]*Hook, 0, len(p.Spec.KProbes)+len(p.Spec.Tracepoints)+len(p.Spec.LSMHooks)+len(p.Spec.UProbes)+len(p.Spec.USDTs))
 	hs = append(hs, p.Spec.KProbes...)
 	hs = append(hs, p.Spec.Tracepoints...)
 	hs = append(hs, p.Spec.LSMHooks...)
 
-	return append(hs, p.Spec.UProbes...)
+	hs = append(hs, p.Spec.UProbes...)
+
+	return append(hs, p.Spec.USDTs...)
 }
 
 // List returns the list called name, or nil.

@@ -71,3 +71,5 @@ and the module intends to follow [Semantic Versioning](https://semver.org/).
 
 - `tetragon`: shared filter maps now cover `InMap`, `NotInMap`, uprobe and USDT
   hooks, so a policy with several hooks can change verdict, as Tetragon does.
+- `-no-uprobe-multi` and `EvalOptions.NoUprobeMulti` evaluate uprobes and USDT
+  probes attached one by one, as Tetragon does on arm64.

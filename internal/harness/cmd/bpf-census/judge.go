@@ -29,7 +29,13 @@ const (
 	resNoMaps     = "maps not built"
 	resNotBuilt   = "not built"
 	resTimeout    = "timeout"
-	resNotLoaded  = "not loaded by the loader"
+)
+
+// Values of the cilium_loader column: whether Cilium's loader would load
+// the program. Empty for Tetragon.
+const (
+	loaderLoads = "loads"
+	loaderDrops = "drops"
 )
 
 // errTimeout stops a worker after a program ran out of time: its walk goes
@@ -137,9 +143,10 @@ func judge(w io.Writer, j job, from int, limit time.Duration) error {
 		target = nil
 		notes += "; no kernel BTF (" + err.Error() + "): CO-RE not relocated, no kernel BTF for the verifier"
 	}
+	loader := "" // the cilium_loader column of the next row
 	row := func(prog, typ, result, msg, note string) {
 		clean := strings.NewReplacer("\t", " ", "\n", " | ").Replace
-		_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", j.source, j.name(), prog, typ, j.kernel, result, clean(msg), clean(note))
+		_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", j.source, j.name(), prog, typ, j.kernel, result, clean(msg), clean(note), loader)
 	}
 	var opts []object.Option
 	if target != nil {
@@ -196,9 +203,12 @@ func judge(w io.Writer, j job, from int, limit time.Duration) error {
 			continue
 		}
 		typ, note := p.Type.String(), notes
-		if slot, ok := dropped[p.Name]; ok {
-			row(p.Name, typ, resNotLoaded, fmt.Sprintf("tail call of %s slot %d: no static tail call in live code reaches it under these constants", callsMap, slot), note)
-			continue
+		if cilium {
+			loader = loaderLoads
+			if slot, ok := dropped[p.Name]; ok {
+				loader = loaderDrops
+				note += fmt.Sprintf("; Cilium's loader drops it: no static tail call in live code reaches slot %d of %s under these constants", slot, callsMap)
+			}
 		}
 		if j.source == "tetragon" && strings.HasPrefix(p.Name, "generic_sleepable_") {
 			note += "; loaded only when a policy needs it"

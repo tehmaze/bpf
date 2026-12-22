@@ -13,7 +13,7 @@ import (
 
 // A row of the census table.
 type row struct {
-	source, object, program, typ, kernel, result, message string
+	source, object, program, typ, kernel, result, message, loader string
 }
 
 func readTable(path string) ([]row, error) {
@@ -30,7 +30,11 @@ func readTable(path string) ([]row, error) {
 		if len(fs) < 7 || fs[0] == "source" {
 			continue
 		}
-		rows = append(rows, row{fs[0], fs[1], fs[2], fs[3], fs[4], fs[5], fs[6]})
+		r := row{fs[0], fs[1], fs[2], fs[3], fs[4], fs[5], fs[6], ""}
+		if len(fs) > 8 {
+			r.loader = fs[8]
+		}
+		rows = append(rows, r)
 	}
 	return rows, sc.Err()
 }
@@ -63,85 +67,109 @@ func reason(msg, program string) string {
 
 // summarize prints, per source and kernel, how many programs had each
 // result, and for each result other than verified the reasons, ranked by the
-// number of programs, with one program that shows each.
+// number of programs, with one program that shows each. The programs that
+// Cilium's loader drops are counted apart, with their results after those
+// of the programs it loads.
 func summarize(w io.Writer, path string) error {
 	rows, err := readTable(path)
 	if err != nil {
 		return err
 	}
-	printf := func(format string, args ...any) { _, _ = fmt.Fprintf(w, format, args...) }
-	results := []string{resVerified, resRefused, resRefusedNew, resUnverified, resTimeout, resNoMaps, resNotBuilt, resNotLoaded}
 	for _, source := range []string{"cilium", "cilium-ci", "tetragon"} {
-		var mine []row
+		var loaded, dropped []row
 		for _, r := range rows {
-			if r.source == source {
-				mine = append(mine, r)
+			switch {
+			case r.source != source:
+			case r.loader == loaderDrops:
+				dropped = append(dropped, r)
+			default:
+				loaded = append(loaded, r)
 			}
 		}
-		if len(mine) == 0 {
-			continue
+		if len(loaded) > 0 || len(dropped) > 0 {
+			section(w, source, loaded, dropped)
 		}
-		printf("## %s\n\n| kernel | programs | %s |\n|---|---|%s\n", source, strings.Join(results, " | "), strings.Repeat("---|", len(results)))
-		counts := map[string]map[string]int{}
-		var kernels []string
-		for _, r := range mine {
+		if len(dropped) > 0 {
+			section(w, source+", programs Cilium's loader drops", dropped, nil)
+		}
+	}
+	return nil
+}
+
+// section prints the result counts of rows per kernel, with the number of
+// dropped rows when there are any, and the reasons of each result.
+func section(w io.Writer, title string, rows, dropped []row) {
+	printf := func(format string, args ...any) { _, _ = fmt.Fprintf(w, format, args...) }
+	results := []string{resVerified, resRefused, resRefusedNew, resUnverified, resTimeout, resNoMaps, resNotBuilt}
+	cols := slices.Clone(results)
+	if len(dropped) > 0 {
+		cols = append(cols, "dropped by Cilium's loader")
+	}
+	printf("## %s\n\n| kernel | programs | %s |\n|---|---|%s\n", title, strings.Join(cols, " | "), strings.Repeat("---|", len(cols)))
+	counts := map[string]map[string]int{}
+	var kernels []string
+	count := func(rs []row, key func(row) string) {
+		for _, r := range rs {
 			if counts[r.kernel] == nil {
 				counts[r.kernel] = map[string]int{}
 				kernels = append(kernels, r.kernel)
 			}
-			counts[r.kernel][r.result]++
+			counts[r.kernel][key(r)]++
 		}
-		slices.SortFunc(kernels, func(a, b string) int {
-			ka, _ := parseSeries(a)
-			kb, _ := parseSeries(b)
-			return ka.Compare(kb)
-		})
-		for _, k := range kernels {
-			total := 0
-			cells := make([]string, len(results))
-			for i, res := range results {
-				cells[i] = fmt.Sprint(counts[k][res])
-				total += counts[k][res]
-			}
-			printf("| %s | %d | %s |\n", k, total, strings.Join(cells, " | "))
+	}
+	count(rows, func(r row) string { return r.result })
+	count(dropped, func(row) string { return "dropped by Cilium's loader" })
+	slices.SortFunc(kernels, func(a, b string) int {
+		ka, _ := parseSeries(a)
+		kb, _ := parseSeries(b)
+		return ka.Compare(kb)
+	})
+	for _, k := range kernels {
+		total := 0
+		cells := make([]string, len(cols))
+		for i, c := range cols {
+			cells[i] = fmt.Sprint(counts[k][c])
 		}
-		for _, res := range results[1:] {
-			type group struct {
-				reason   string
-				programs map[string]bool
-				example  string
-			}
-			groups := map[string]*group{}
-			for _, r := range mine {
-				if r.result != res {
-					continue
-				}
-				key := reason(r.message, r.program)
-				g := groups[key]
-				if g == nil {
-					g = &group{reason: key, programs: map[string]bool{}, example: fmt.Sprintf("%s %s on %s: %s", r.object, r.program, r.kernel, r.message)}
-					groups[key] = g
-				}
-				g.programs[r.object+" "+r.program] = true
-			}
-			if len(groups) == 0 {
+		for _, res := range results {
+			total += counts[k][res]
+		}
+		printf("| %s | %d | %s |\n", k, total, strings.Join(cells, " | "))
+	}
+	for _, res := range results[1:] {
+		type group struct {
+			reason   string
+			programs map[string]bool
+			example  string
+		}
+		groups := map[string]*group{}
+		for _, r := range rows {
+			if r.result != res {
 				continue
 			}
-			list := make([]*group, 0, len(groups))
-			for _, g := range groups {
-				list = append(list, g)
+			key := reason(r.message, r.program)
+			g := groups[key]
+			if g == nil {
+				g = &group{reason: key, programs: map[string]bool{}, example: fmt.Sprintf("%s %s on %s: %s", r.object, r.program, r.kernel, r.message)}
+				groups[key] = g
 			}
-			slices.SortFunc(list, func(a, b *group) int {
-				return cmp.Or(cmp.Compare(len(b.programs), len(a.programs)), cmp.Compare(a.reason, b.reason))
-			})
-			printf("\n### %s %s: reasons by programs\n\n| programs | reason | example |\n|---|---|---|\n", source, res)
-			for _, g := range list {
-				printf("| %d | %s | %s |\n", len(g.programs), cell(g.reason), cell(lastBytes(g.example, 300)))
-			}
+			g.programs[r.object+" "+r.program] = true
 		}
-		printf("\n")
+		if len(groups) == 0 {
+			continue
+		}
+		list := make([]*group, 0, len(groups))
+		for _, g := range groups {
+			list = append(list, g)
+		}
+		slices.SortFunc(list, func(a, b *group) int {
+			return cmp.Or(cmp.Compare(len(b.programs), len(a.programs)), cmp.Compare(a.reason, b.reason))
+		})
+		printf("\n### %s, %s: reasons by programs\n\n| programs | reason | example |\n|---|---|---|\n", title, res)
+		for _, g := range list {
+			printf("| %d | %s | %s |\n", len(g.programs), cell(g.reason), cell(lastBytes(g.example, 300)))
+		}
 	}
-	return nil
+	printf("\n")
 }
 
 func cell(s string) string { return strings.ReplaceAll(s, "|", "\\|") }

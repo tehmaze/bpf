@@ -19,7 +19,7 @@ import (
 )
 
 // header names the columns of the census table.
-const header = "source\tobject\tprogram\ttype\tkernel\tresult\tmessage\tnotes"
+const header = "source\tobject\tprogram\ttype\tkernel\tresult\tmessage\tnotes\tcilium_loader"
 
 func main() {
 	source := flag.String("source", "all", "the objects to judge: cilium, tetragon or all")
@@ -146,7 +146,7 @@ func runJob(self string, j job, limit time.Duration) []string {
 		}
 		if err != nil {
 			msg := strings.NewReplacer("\t", " ", "\n", " | ").Replace(fmt.Sprintf("worker: %v: %s", err, lastBytes(stderr.String(), 500)))
-			rows = append(rows, strings.Join([]string{j.source, j.name(), "*", "", j.kernel, resNotBuilt, msg, j.notes}, "\t"))
+			rows = append(rows, strings.Join([]string{j.source, j.name(), "*", "", j.kernel, resNotBuilt, msg, j.notes, ""}, "\t"))
 		}
 		return rows
 	}

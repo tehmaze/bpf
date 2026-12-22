@@ -27,13 +27,14 @@
 // have the source cilium-ci, and the object name carries the load's number,
 // as in bpf_lxc_510_1.o#3.
 //
-// With either setting, the census skips the tail calls that Cilium's loader
-// drops. A program declared for a slot of cilium_calls is dropped when no
-// static tail call in live code reaches it, starting from the programs that
-// are not tail calls. A branch that compares a value loaded from a read-only
-// section with a constant goes only the way that value decides; every other
-// branch goes both ways. A dropped program gets the result "not loaded by
-// the loader".
+// With either setting, the census marks the tail calls that Cilium's loader
+// drops, and judges them all the same. A program declared for a slot of
+// cilium_calls is dropped when no static tail call in live code reaches it,
+// starting from the programs that are not tail calls. A branch that
+// compares a value loaded from a read-only section with a constant goes only
+// the way that value decides; every other branch goes both ways. The
+// cilium_loader column says "loads" or "drops", and -summary counts the
+// programs that the loader drops apart from the others.
 //
 // Each program goes through NewVM with the verifier, the mainline feature
 // set of its kernel, the default kfuncs and the kernel's ksyms. CO-RE
@@ -45,7 +46,8 @@
 // One worker process judges one object on one kernel. A program that gets
 // no verdict within -timeout counts as a timeout, and a new process goes on
 // from the next program. The table has one row per program and kernel:
-// source, object, program, type, kernel, result, message and notes. The
+// source, object, program, type, kernel, result, message, notes and
+// cilium_loader. The
 // message is the full error, with the instruction number of a rejection.
 // The notes say what of the loader the census leaves out, such as load-time
 // constants, pinned maps and the programs a loader skips.

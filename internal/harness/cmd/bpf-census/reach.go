@@ -265,6 +265,8 @@ func tailSlot(c *object.Collection, p *object.Program) (uint32, bool) {
 // unloaded returns the tail call programs of c that Cilium's loader leaves
 // out: those that no live static tail call, from a program that is not a
 // tail call or from one reached that way, names. The value is the slot.
+// When a program on the way has no instructions (a CO-RE relocation that
+// needs the kernel's BTF, say), it returns nothing.
 func unloaded(c *object.Collection) map[string]uint32 {
 	calls := -1
 	for i, m := range c.Maps {
@@ -286,24 +288,29 @@ func unloaded(c *object.Collection) map[string]uint32 {
 		return nil
 	}
 	seen := map[string]bool{}
+	blind := false // a program that cannot be read may make any tail call
 	var visit func(p *object.Program)
 	visit = func(p *object.Program) {
-		if seen[p.Name] || p.Instructions == nil {
+		if seen[p.Name] {
 			return
 		}
 		seen[p.Name] = true
+		if p.Instructions == nil {
+			blind = true
+			return
+		}
 		insns := p.Instructions
 		live := liveInsns(insns, c)
 		for i, ins := range insns {
 			if !live[i] || ins.Op != ebpf.OpCall || ins.Src != ebpf.CallHelper || ins.Imm != helperTailCall || i < 2 {
 				continue
 			}
-			// The static form: r2 = cilium_calls, r3 = slot, call.
+			// The static form: r2 = cilium_calls, r3 (or w3) = slot, call.
 			idx, mp := insns[i-1], insns[i-2]
-			if idx.Op != ebpf.Opcode(ebpf.ClassALU64)|ebpf.Opcode(ebpf.ALUMov)|ebpf.Opcode(ebpf.SourceK) || idx.Dst != ebpf.R3 {
+			if !idx.Op.IsALU() || idx.Op.ALUOp() != ebpf.ALUMov || idx.Op.Source() != ebpf.SourceK || idx.Dst != ebpf.R3 {
 				continue
 			}
-			if mp.Op != ebpf.OpLdImm64 || mp.Src != ebpf.PseudoMapFD || int(mp.Imm) != calls || mp.Dst != ebpf.R2 {
+			if mp.Op != ebpf.OpLdImm64 || mp.Src != ebpf.PseudoMapFD || int(mp.Imm) != calls {
 				continue
 			}
 			if t := bySlot[uint32(idx.Imm)]; t != nil {
@@ -313,6 +320,9 @@ func unloaded(c *object.Collection) map[string]uint32 {
 	}
 	for _, p := range roots {
 		visit(p)
+	}
+	if blind {
+		return nil
 	}
 	out := map[string]uint32{}
 	for name, s := range slots {

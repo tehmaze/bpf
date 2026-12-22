@@ -324,3 +324,35 @@ func TestCiliumObjects(t *testing.T) {
 		t.Error("CI load 0: tail_handle_arp is not loaded, but the ARP responder is on")
 	}
 }
+
+func TestSummaryDropped(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "t.tsv")
+	table := header + "\n" + strings.Join([]string{
+		"cilium\ta.o\tentry\tsched_cls\t6.1\tverified\t\tn\tloads",
+		"cilium\ta.o\ttail_x\tsched_cls\t6.1\trefused by the verifier\tinsn 3: bad\tn\tdrops",
+		"tetragon\tb.o\tp\tkprobe\t6.1\tverified\t\tn\t",
+	}, "\n") + "\n"
+	if err := os.WriteFile(path, []byte(table), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var b strings.Builder
+	if err := summarize(&b, path); err != nil {
+		t.Fatal(err)
+	}
+	out := b.String()
+	for _, want := range []string{
+		"## cilium\n",
+		"| 6.1 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |",
+		"## cilium, programs Cilium's loader drops\n",
+		"| 6.1 | 1 | 0 | 1 | 0 | 0 | 0 | 0 | 0 |",
+		"### cilium, programs Cilium's loader drops, refused by the verifier",
+		"## tetragon\n",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("summary lacks %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "### cilium, refused") {
+		t.Errorf("a dropped program's refusal is counted with the loaded ones:\n%s", out)
+	}
+}

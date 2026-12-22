@@ -70,8 +70,8 @@ func summarize(w io.Writer, path string) error {
 		return err
 	}
 	printf := func(format string, args ...any) { _, _ = fmt.Fprintf(w, format, args...) }
-	results := []string{resVerified, resRefused, resRefusedNew, resUnverified, resTimeout, resNoMaps, resNotBuilt}
-	for _, source := range []string{"cilium", "tetragon"} {
+	results := []string{resVerified, resRefused, resRefusedNew, resUnverified, resTimeout, resNoMaps, resNotBuilt, resNotLoaded}
+	for _, source := range []string{"cilium", "cilium-ci", "tetragon"} {
 		var mine []row
 		for _, r := range rows {
 			if r.source == source {

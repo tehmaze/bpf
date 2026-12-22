@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/binary"
 	"errors"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/object"
 )
 
 func TestTetragonPick(t *testing.T) {
@@ -58,7 +60,7 @@ func TestCiliumJobs(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	jobs, err := ciliumJobs(dir, []string{"5.10", "6.1", "7.3"})
+	jobs, err := ciliumJobs(dir, []string{"5.10", "6.1", "7.3"}, "defaults")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +77,7 @@ func TestCiliumJobs(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "bpf_odd.o"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ciliumJobs(dir, []string{"7.3"}); err == nil {
+	if _, err := ciliumJobs(dir, []string{"7.3"}, "defaults"); err == nil {
 		t.Error("an object without a kernel suffix is accepted")
 	}
 }
@@ -172,5 +174,153 @@ func TestSleepableGate(t *testing.T) {
 		if got := sleepableGate(tc.object, tc.prog, tc.k, nil) != ""; got != tc.skip {
 			t.Errorf("%s %s on %v: skipped %v, want %v", tc.object, tc.prog, tc.k, got, tc.skip)
 		}
+	}
+}
+
+func TestCiliumLoads(t *testing.T) {
+	// Cilium's CI runs without -short, so enable_lrp is tried both ways.
+	for prog, want := range map[string]int{"bpf_lxc": 6, "bpf_host": 5, "bpf_overlay": 1, "bpf_sock": 2, "bpf_wireguard": 1, "bpf_xdp": 2} {
+		l, ok := ciliumProgram(prog + "_510_1.o")
+		if !ok {
+			t.Fatalf("%s: no loads", prog)
+		}
+		if got := len(l.loads()); got != want {
+			t.Errorf("%s: %d loads, want %d", prog, got, want)
+		}
+	}
+	l, _ := ciliumProgram("bpf_lxc_61_2.o")
+	var got []string
+	for _, s := range l.loads() {
+		got = append(got, describe(l, s))
+	}
+	want := []string{
+		"policy_deny_response_enabled=false,hybrid_routing_enabled=false,enable_lrp=false",
+		"policy_deny_response_enabled=true,hybrid_routing_enabled=false,enable_lrp=false",
+		"policy_deny_response_enabled=true,hybrid_routing_enabled=true,enable_lrp=false",
+		"policy_deny_response_enabled=false,hybrid_routing_enabled=false,enable_lrp=true",
+		"policy_deny_response_enabled=true,hybrid_routing_enabled=false,enable_lrp=true",
+		"policy_deny_response_enabled=true,hybrid_routing_enabled=true,enable_lrp=true",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("lxc loads:\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	h, _ := ciliumProgram("bpf_host_netnext_1.o")
+	if d := describe(h, h.loads()[3]); !strings.Contains(d, "eth_header_length=0") {
+		t.Errorf("host load 3: %s, want eth_header_length=0", d)
+	}
+	if d := describe(h, h.loads()[0]); !strings.Contains(d, "eth_header_length=14") {
+		t.Errorf("host load 0: %s, want eth_header_length=14", d)
+	}
+	if _, ok := ciliumProgram("bpf_alignchecker.o"); ok {
+		t.Error("bpf_alignchecker has loads")
+	}
+}
+
+func TestCiliumCIJobs(t *testing.T) {
+	dir := t.TempDir()
+	for _, f := range []string{"bpf_lxc_510_1.o", "bpf_host_61_2.o"} {
+		if err := os.WriteFile(filepath.Join(dir, f), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	jobs, err := ciliumJobs(dir, []string{"5.10", "6.1", "7.3"}, "ci")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, j := range jobs {
+		if j.source != "cilium-ci" || !strings.HasPrefix(j.notes, ciliumCINotes) {
+			t.Errorf("%s: source %q notes %q", j.name(), j.source, j.notes)
+		}
+		names = append(names, j.name())
+	}
+	if len(names) != 11 || names[0] != "bpf_host_61_2.o#0" || names[10] != "bpf_lxc_510_1.o#5" {
+		t.Errorf("jobs %v", names)
+	}
+	if _, err := ciliumJobs(dir, []string{"7.3"}, "other"); err == nil {
+		t.Error("an unknown -cilium-config is accepted")
+	}
+}
+
+// reachProgram loads a byte of .rodata.config, branches on it and exits
+// with 1 or 2: with flag set, "if r1 == 0 goto +2" is not taken.
+func reachProgram(flag byte) ([]ebpf.Instruction, *object.Collection) {
+	insns := []ebpf.Instruction{
+		{Op: ebpf.OpLdImm64, Dst: ebpf.R1, Src: ebpf.PseudoMapValue, Imm: 0, Imm64: 4 << 32},
+		{Op: ebpf.Opcode(ebpf.ClassLDX) | ebpf.Opcode(ebpf.ModeMEM) | ebpf.Opcode(ebpf.SizeB), Dst: ebpf.R1, Src: ebpf.R1},
+		{Op: ebpf.Opcode(ebpf.ClassJMP) | ebpf.Opcode(ebpf.JumpEQ) | ebpf.Opcode(ebpf.SourceK), Dst: ebpf.R1, Off: 2, Imm: 0},
+		ebpf.Mov64Imm(ebpf.R0, 1),
+		ebpf.Exit(),
+		ebpf.Mov64Imm(ebpf.R0, 2),
+		ebpf.Exit(),
+	}
+	c := &object.Collection{ByteOrder: binary.LittleEndian, Maps: []*object.MapSpec{
+		{Name: ".rodata.config", Internal: true, ReadOnly: true, Init: []byte{0, 0, 0, 0, flag, 0, 0, 0}},
+	}}
+	return insns, c
+}
+
+func TestLiveInsns(t *testing.T) {
+	insns, c := reachProgram(1)
+	if got, want := liveInsns(insns, c), []bool{true, true, true, true, true, false, false}; !slices.Equal(got, want) {
+		t.Errorf("flag set: live %v, want %v", got, want)
+	}
+	insns, c = reachProgram(0)
+	if got, want := liveInsns(insns, c), []bool{true, true, true, false, false, true, true}; !slices.Equal(got, want) {
+		t.Errorf("flag clear: live %v, want %v", got, want)
+	}
+	// A writable section can change at run time: both ways stay live.
+	insns, c = reachProgram(1)
+	c.Maps[0].ReadOnly = false
+	if got := liveInsns(insns, c); slices.Contains(got, false) {
+		t.Errorf("writable section: live %v, want all", got)
+	}
+	// A write to the register between the load and the branch hides it.
+	insns, c = reachProgram(1)
+	insns = slices.Insert(insns, 2, ebpf.Add64Imm(ebpf.R1, 1))
+	if got := liveInsns(insns, c); slices.Contains(got, false) {
+		t.Errorf("register changed: live %v, want all", got)
+	}
+}
+
+// TestCiliumObjects reads the Cilium CI objects, when they are in the
+// cache: every load's constants exist in every object, and the ARP
+// responder's tail call is loaded only when the responder is on.
+func TestCiliumObjects(t *testing.T) {
+	dir := defaultCiliumDir()
+	files, _ := filepath.Glob(filepath.Join(dir, "*.o"))
+	if len(files) == 0 {
+		t.Skipf("no Cilium CI objects in %s", dir)
+	}
+	for _, f := range files {
+		l, ok := ciliumProgram(filepath.Base(f))
+		if !ok {
+			t.Errorf("%s: no loads", f)
+			continue
+		}
+		for i, s := range l.loads() {
+			c, err := object.LoadFile(f, object.WithSectionPrefixes())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := apply(c, s); err != nil {
+				t.Errorf("%s load %d: %v", filepath.Base(f), i, err)
+			}
+		}
+	}
+	f := filepath.Join(dir, "bpf_lxc_510_1.o")
+	c, err := object.LoadFile(f, object.WithSectionPrefixes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := unloaded(c)["tail_handle_arp"]; !ok {
+		t.Error("defaults: tail_handle_arp is loaded, but the ARP responder is off")
+	}
+	l, _ := ciliumProgram("bpf_lxc_510_1.o")
+	if err := apply(c, l.loads()[0]); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := unloaded(c)["tail_handle_arp"]; ok {
+		t.Error("CI load 0: tail_handle_arp is not loaded, but the ARP responder is on")
 	}
 }

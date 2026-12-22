@@ -29,6 +29,7 @@ const (
 	resNoMaps     = "maps not built"
 	resNotBuilt   = "not built"
 	resTimeout    = "timeout"
+	resNotLoaded  = "not loaded by the loader"
 )
 
 // errTimeout stops a worker after a program ran out of time: its walk goes
@@ -138,13 +139,14 @@ func judge(w io.Writer, j job, from int, limit time.Duration) error {
 	}
 	row := func(prog, typ, result, msg, note string) {
 		clean := strings.NewReplacer("\t", " ", "\n", " | ").Replace
-		_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", j.source, baseName(j.object), prog, typ, j.kernel, result, clean(msg), clean(note))
+		_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", j.source, j.name(), prog, typ, j.kernel, result, clean(msg), clean(note))
 	}
 	var opts []object.Option
 	if target != nil {
 		opts = append(opts, object.WithTargetBTF(target))
 	}
-	if j.source == "cilium" {
+	cilium := strings.HasPrefix(j.source, "cilium")
+	if cilium {
 		opts = append(opts, object.WithSectionPrefixes())
 	} else {
 		// Tetragon links cel_expr_0..7 in at load time.
@@ -158,6 +160,17 @@ func judge(w io.Writer, j job, from int, limit time.Duration) error {
 	if err != nil {
 		row("*", "", resNotBuilt, "object: "+err.Error(), notes)
 		return nil
+	}
+	var dropped map[string]uint32
+	if cilium {
+		if j.load >= 0 {
+			l, _ := ciliumProgram(baseName(j.object))
+			if err := apply(c, l.loads()[j.load]); err != nil {
+				row("*", "", resNotBuilt, "load-time constants: "+err.Error(), notes)
+				return nil
+			}
+		}
+		dropped = unloaded(c)
 	}
 	fixed := map[string]bool{}
 	if kernel.Mainline(k).Helper(helperProbeReadKernel) == kernel.Absent {
@@ -183,6 +196,10 @@ func judge(w io.Writer, j job, from int, limit time.Duration) error {
 			continue
 		}
 		typ, note := p.Type.String(), notes
+		if slot, ok := dropped[p.Name]; ok {
+			row(p.Name, typ, resNotLoaded, fmt.Sprintf("tail call of %s slot %d: no static tail call in live code reaches it under these constants", callsMap, slot), note)
+			continue
+		}
 		if j.source == "tetragon" && strings.HasPrefix(p.Name, "generic_sleepable_") {
 			note += "; loaded only when a policy needs it"
 		}

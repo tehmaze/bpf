@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/tehmaze/bpf"
@@ -18,11 +19,23 @@ type job struct {
 	object string // path of the object file
 	kernel string // kernel series, such as "6.12"
 	notes  string // what the census does not reproduce of the loader
+	load   int    // the Cilium CI load of the object, or -1 for its defaults
+}
+
+// name is the object column of the job's rows: the object's file name, and
+// for a Cilium CI load "#" and the load's number.
+func (j job) name() string {
+	if j.load >= 0 {
+		return fmt.Sprintf("%s#%d", baseName(j.object), j.load)
+	}
+	return baseName(j.object)
 }
 
 const (
-	ciliumNotes = "loader not reproduced: Cilium's agent sets load-time constants in .rodata, " +
-		"replaces maps with pinned ones and loads only the programs its datapath needs"
+	ciliumNotes = "loader not reproduced: Cilium's agent sets load-time constants in .rodata " +
+		"(the object's defaults are used) and replaces maps with pinned ones"
+	ciliumCINotes = "load-time constants as Cilium's verifier complexity test sets them; " +
+		"loader not reproduced: pinned maps"
 	tetragonNotes = "loader not reproduced: the agent sets .rodata constants, resizes maps and fills " +
 		"program arrays; feature gates beyond the kernel version are not reproduced"
 )
@@ -44,7 +57,14 @@ var ciliumSuffix = regexp.MustCompile(`_(510|61|netnext)_\d+\.o$`)
 // ciliumJobs pairs each Cilium CI object with the kernel its build targets:
 // the _510 builds with 5.10, the _61 builds with 6.1, and the net-next
 // builds with the newest pinned series.
-func ciliumJobs(dir string, kernels []string) ([]job, error) {
+//
+// With config "ci" each object gives one job per load of Cilium's verifier
+// complexity test, with its load-time constants; with "defaults" one job
+// with the constants the object holds.
+func ciliumJobs(dir string, kernels []string, config string) ([]job, error) {
+	if config != "defaults" && config != "ci" {
+		return nil, fmt.Errorf("-cilium-config %q: want defaults or ci", config)
+	}
 	files, err := filepath.Glob(filepath.Join(dir, "*.o"))
 	if err != nil {
 		return nil, err
@@ -59,7 +79,7 @@ func ciliumJobs(dir string, kernels []string) ([]job, error) {
 		if m == nil {
 			return nil, fmt.Errorf("%s: no kernel suffix", f)
 		}
-		j := job{source: "cilium", object: f, notes: ciliumNotes}
+		j := job{source: "cilium", object: f, notes: ciliumNotes, load: -1}
 		switch m[1] {
 		case "510":
 			j.kernel = "5.10"
@@ -69,7 +89,23 @@ func ciliumJobs(dir string, kernels []string) ([]job, error) {
 			j.kernel = kernels[len(kernels)-1]
 			j.notes += "; net-next build judged on the newest pinned kernel"
 		}
-		jobs = append(jobs, j)
+		if config == "defaults" {
+			jobs = append(jobs, j)
+			continue
+		}
+		l, ok := ciliumProgram(baseName(f))
+		if !ok {
+			return nil, fmt.Errorf("%s: no Cilium CI loads for this program", f)
+		}
+		for i, s := range l.loads() {
+			ci := j
+			ci.source, ci.load = "cilium-ci", i
+			ci.notes = strings.Replace(j.notes, ciliumNotes, ciliumCINotes, 1)
+			if d := describe(l, s); d != "" {
+				ci.notes += "; load " + strconv.Itoa(i) + ": " + d
+			}
+			jobs = append(jobs, ci)
+		}
 	}
 	return jobs, nil
 }
@@ -145,7 +181,7 @@ func tetragonJobs(dir string, kernels []string) ([]job, error) {
 				return nil, err
 			}
 			if s, ok := tetragonPick(family, families[family], k); ok {
-				jobs = append(jobs, job{source: "tetragon", object: filepath.Join(dir, family+s+".o"), kernel: kv, notes: tetragonNotes})
+				jobs = append(jobs, job{source: "tetragon", object: filepath.Join(dir, family+s+".o"), kernel: kv, notes: tetragonNotes, load: -1})
 			}
 		}
 	}

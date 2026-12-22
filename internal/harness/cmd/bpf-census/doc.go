@@ -8,13 +8,32 @@
 //	go run -C internal/harness ./cmd/bpf-census -summary build/census.tsv
 //
 // -source picks cilium, tetragon or all. The Cilium CI objects come from
-// -cilium, and the build suffix of each names its kernel: _510 is 5.10, _61
-// is 6.1, and the net-next builds go on the newest pinned series. The
-// Tetragon objects come from -tetragon, the cache of internal/tetragonobj. A
-// Tetragon object runs on the kernels where the agent picks it: _v61 from
-// 6.1, _v511 from 5.11 to 6.0, _v53 from 5.3 to 5.10, and the plain object
-// below the first variant its family has. Families that need a newer program
-// or attach type start later. The _v310 objects, for 3.10 kernels, never run.
+// -cilium. The build suffix of each names its kernel: _510 is 5.10, _61 is
+// 6.1, and the net-next builds go on the newest pinned series. The build
+// number matches one of the option files in Cilium's bpf/complexity-tests.
+// The Tetragon objects come from -tetragon, the cache of
+// internal/tetragonobj. A Tetragon object runs on the kernels where the
+// agent picks it: _v61 from 6.1, _v511 from 5.11 to 6.0, _v53 from 5.3 to
+// 5.10, and the plain object below the first variant its family has.
+// Families that need a newer program or attach type start later. The _v310
+// objects, for 3.10 kernels, never run.
+//
+// -cilium-config sets the load-time constants of the Cilium objects, the
+// __config_ variables of .rodata.config. With "defaults" an object keeps the
+// values it holds. With "ci" an object is judged once per load of Cilium's
+// verifier complexity test (pkg/datapath/loader in v1.20.6), with the
+// constants that load sets. That test sets a few constants on every load,
+// switches others on one at a time and tries enable_lrp both ways. Its rows
+// have the source cilium-ci, and the object name carries the load's number,
+// as in bpf_lxc_510_1.o#3.
+//
+// With either setting, the census skips the tail calls that Cilium's loader
+// drops. A program declared for a slot of cilium_calls is dropped when no
+// static tail call in live code reaches it, starting from the programs that
+// are not tail calls. A branch that compares a value loaded from a read-only
+// section with a constant goes only the way that value decides; every other
+// branch goes both ways. A dropped program gets the result "not loaded by
+// the loader".
 //
 // Each program goes through NewVM with the verifier, the mainline feature
 // set of its kernel, the default kfuncs and the kernel's ksyms. CO-RE

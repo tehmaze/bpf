@@ -35,12 +35,14 @@ func main() {
 	src := flag.String("worker-source", "", "internal: the source of -worker")
 	notes := flag.String("notes", "", "internal: the notes of -worker")
 	from := flag.Int("from", 0, "internal: the first program of -worker")
+	load := flag.Int("load", -1, "internal: the Cilium CI load of -worker, or -1")
+	ciliumConfig := flag.String("cilium-config", "defaults", "load-time constants of the Cilium objects: defaults (those in the objects) or ci (each load of Cilium's verifier complexity test)")
 	flag.Parse()
 
 	var err error
 	switch {
 	case *worker:
-		err = judge(os.Stdout, job{source: *src, object: *obj, kernel: *kv, notes: *notes}, *from, *limit)
+		err = judge(os.Stdout, job{source: *src, object: *obj, kernel: *kv, notes: *notes, load: *load}, *from, *limit)
 		var te errTimeout
 		if errors.As(err, &te) {
 			fmt.Fprintf(os.Stderr, "NEXT %d\n", te.next)
@@ -51,7 +53,7 @@ func main() {
 	case *out == "":
 		err = errors.New("-out is required")
 	default:
-		err = census(*source, *out, *ciliumDir, *tetragonDir, *jobs, *limit)
+		err = census(*source, *out, *ciliumDir, *ciliumConfig, *tetragonDir, *jobs, *limit)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "bpf-census:", err)
@@ -61,11 +63,11 @@ func main() {
 
 // census judges every object of source on its kernels, in worker processes,
 // and writes the sorted table to out.
-func census(source, out, ciliumDir, tetragonDir string, n int, limit time.Duration) error {
+func census(source, out, ciliumDir, ciliumConfig, tetragonDir string, n int, limit time.Duration) error {
 	kernels := kernelbtf.Versions()
 	var all []job
 	if source == "cilium" || source == "all" {
-		js, err := ciliumJobs(ciliumDir, kernels)
+		js, err := ciliumJobs(ciliumDir, kernels, ciliumConfig)
 		if err != nil {
 			return err
 		}
@@ -125,7 +127,7 @@ func runJob(self string, j job, limit time.Duration) []string {
 	from := 0
 	for {
 		cmd := exec.Command(self, "-worker", "-object", j.object, "-kernel", j.kernel, "-worker-source", j.source,
-			"-notes", j.notes, "-from", strconv.Itoa(from), "-timeout", limit.String())
+			"-notes", j.notes, "-from", strconv.Itoa(from), "-timeout", limit.String(), "-load", strconv.Itoa(j.load))
 		cmd.Env = append(os.Environ(), "GOMAXPROCS=2")
 		var stdout, stderr bytes.Buffer
 		cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -144,7 +146,7 @@ func runJob(self string, j job, limit time.Duration) []string {
 		}
 		if err != nil {
 			msg := strings.NewReplacer("\t", " ", "\n", " | ").Replace(fmt.Sprintf("worker: %v: %s", err, lastBytes(stderr.String(), 500)))
-			rows = append(rows, strings.Join([]string{j.source, baseName(j.object), "*", "", j.kernel, resNotBuilt, msg, j.notes}, "\t"))
+			rows = append(rows, strings.Join([]string{j.source, j.name(), "*", "", j.kernel, resNotBuilt, msg, j.notes}, "\t"))
 		}
 		return rows
 	}

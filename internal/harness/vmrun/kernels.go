@@ -31,6 +31,15 @@ type Kernel struct {
 	Digest string
 }
 
+// Release is what the pinned kernel calls itself in uname: the tag, with the
+// ".0" that the tag of a series' first release leaves out ("7.4" is 7.4.0).
+func (k Kernel) Release() string {
+	if strings.Count(k.Tag, ".") == 1 {
+		return k.Tag + ".0"
+	}
+	return k.Tag
+}
+
 var (
 	versionRE = regexp.MustCompile(`^[0-9]+\.[0-9]+$`)
 	tagRE     = regexp.MustCompile(`^[0-9]+\.[0-9]+(\.[0-9]+)?$`)

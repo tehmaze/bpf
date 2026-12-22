@@ -112,3 +112,11 @@ func TestProfileNames(t *testing.T) {
 		t.Errorf("ProfileNames = %q, want %q", got, want)
 	}
 }
+
+func TestKernelRelease(t *testing.T) {
+	for tag, want := range map[string]string{"7.4": "7.4.0", "7.4.1": "7.4.1", "6.12.123": "6.12.123"} {
+		if got := (Kernel{Tag: tag}).Release(); got != want {
+			t.Errorf("tag %s: release %s, want %s", tag, got, want)
+		}
+	}
+}

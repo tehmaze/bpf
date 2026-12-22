@@ -215,8 +215,8 @@ func TestProfileValidation(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if got := "sha256:" + info.Kernel.SHA256; got != k.Digest || s.Release() != k.Tag {
-					t.Errorf("pinned %s is %s %s; the profile has %s %s", k.Version, k.Tag, k.Digest, s.Release(), got)
+				if got := "sha256:" + info.Kernel.SHA256; got != k.Digest || s.Release() != k.Release() {
+					t.Errorf("pinned %s is %s %s; the profile has %s %s", k.Version, k.Release(), k.Digest, s.Release(), got)
 				}
 			} else {
 				es := m.Profile(info.Name)

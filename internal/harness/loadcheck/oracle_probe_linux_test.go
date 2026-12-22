@@ -308,7 +308,7 @@ func pinnedMainline(t *testing.T, release string) bool {
 	}
 
 	for _, k := range ks {
-		if release == k.Tag {
+		if release == k.Release() {
 			return true
 		}
 	}

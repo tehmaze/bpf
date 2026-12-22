@@ -57,5 +57,8 @@ and the module intends to follow [Semantic Versioning](https://semver.org/).
   on, and `bpf-tracing lint` reports them there.
 - `bpf-tracing lint` warns when it judges an arm64 kernel by the features of an
   x86_64 one, also those of a mainline release.
+- `bpf-tracing lint` reports two kprobes on one function, which Tetragon
+  refuses with kprobe-multi, a kprobe on a system call that arm64 programs do
+  not make, and registers that a uprobe action cannot write.
 - `bpf-tracing lint` flags a uprobe `Override` on kernels without uprobe
   register writes (Linux 6.18).

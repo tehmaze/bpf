@@ -55,5 +55,7 @@ and the module intends to follow [Semantic Versioning](https://semver.org/).
   the event is unknown instead of no match.
 - `SubString` and `SubStringIgnCase` matches name the kernels they never match
   on, and `bpf-tracing lint` reports them there.
+- `bpf-tracing lint` warns when it judges an arm64 kernel by the features of an
+  x86_64 one, also those of a mainline release.
 - `bpf-tracing lint` flags a uprobe `Override` on kernels without uprobe
   register writes (Linux 6.18).

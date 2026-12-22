@@ -1,0 +1,86 @@
+{
+  "scenario": "lsm-file-open-observe",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text"
+    ],
+    "pid": 74,
+    "started": "2026-12-22T17:24:44.525642625Z",
+    "ready": "2026-12-22T17:24:47.228296209Z",
+    "start_seconds": 2.702653585,
+    "stopped": "2026-12-22T17:24:49.600417835Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "open-watched",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/lsm-obs-1",
+        "rdonly|creat"
+      ],
+      "pid": 83,
+      "start": "2026-12-22T17:24:47.730528209Z",
+      "end": "2026-12-22T17:24:47.733903001Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"openat\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "open",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "openat",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "open-other",
+      "argv": [
+        "/usr/bin/tvw",
+        "open",
+        "/tmp/lsm-none",
+        "rdonly|creat"
+      ],
+      "pid": 87,
+      "start": "2026-12-22T17:24:48.043920835Z",
+      "end": "2026-12-22T17:24:48.047473293Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"open\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"openat\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "open",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "openat",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+name: lsm-file-open-sigkill
+description: An open under the watched prefix kills the process; an open elsewhere is left alone.
+steps:
+  - name: open-killed
+    args: [open, /tmp/lsm-kill-1, "rdonly|creat"]
+  - name: open-other
+    args: [open, /tmp/lsm-none, "rdonly|creat"]

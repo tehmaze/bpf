@@ -5,7 +5,8 @@ kind of policies and scripted workloads as the amd64 corpus in
 [`../oracle`](../oracle/README.md), which stays the reference set. The
 directory layout and the files of a case (`policy.yaml`, `scenario.yaml`,
 `export.json`, `outcomes.json`, `refusal.txt`) are the ones described there.
-`TestOracleCorpus` in `tetragon` walks both sets.
+`TestOracleCorpus` and `TestOracleSilence` in `tetragon` compare the evaluator
+with both sets.
 
 ## Recording
 
@@ -28,6 +29,12 @@ directory layout and the files of a case (`policy.yaml`, `scenario.yaml`,
 - arm64 has no `open`, `unlink`, `link`, `symlink` or `dup2` system call.
   Policies that hook those need an adapted copy, marked `-adapted`, with a
   comment in the policy that says what changed.
+- The helper makes no 32-bit system calls: the processors of the host cannot
+  run 32-bit programs. No case shows what the agent does with an `arm32` call.
+- The kernel has transparent hugepages, so the Go runtime's startup `openat` of
+  the hugepage size succeeds. In the amd64 guest it fails with ENOENT.
+- The cases that have a `meta.json` hold the agent's command line, the kernel
+  features it found and the active security modules.
 
 ## Cases
 
@@ -65,4 +72,17 @@ same name unchanged. Release v1.7.1 has the cases marked below.
 | `matchcapabilitychanges-reset` | the same; also v1.7.1 |
 | `matchbinaries-in-notin-mixed-adapted` | ADAPTED: `sys_unlink` and `sys_open` are `sys_unlinkat` and `sys_openat` |
 | `matchpids-adapted` | ADAPTED: `sys_unlink` is `sys_unlinkat` |
-| `list-syscalls-tracepoint-adapted` | ADAPTED: the list has `sys_dup3` for `sys_dup2`; the evaluator does not agree yet (it maps list names to x86_64 numbers), see `oracleKnown` |
+| `list-syscalls-tracepoint-adapted` | ADAPTED: the list has `sys_dup3` for `sys_dup2` |
+| `matchbinaries-notin-adapted` | ADAPTED: `sys_unlink` is `sys_unlinkat`, the path is argument 1 |
+| `matchbinaries-prefix-adapted` | ADAPTED: the same |
+| `matchbinaries-postfix-adapted` | ADAPTED: the same |
+| `matchnamespaces-adapted` | ADAPTED: the same |
+| `matchnamespacechanges-adapted` | ADAPTED: the same, on the first hook; also v1.7.1 |
+| `matchcapabilitychanges-adapted` | ADAPTED: the same, on the first hook; also v1.7.1 |
+| `syscall-abi-explicit-adapted` | ADAPTED: the list is `arm64/sys_dup`, `arm32/sys_dup2`, and the scenario has a `read` step in place of the 32-bit ones. Number 63 is `dup2` on arm32 and `read` on arm64, and the `read` posts nothing. Also v1.7.1 |
+| `tcp-connect-with-selectors` | |
+| `lsm-observe` | also v1.7.1 |
+| `lsm-sigkill` | also v1.7.1 |
+| `lsm-override` | also v1.7.1 |
+| `uprobe-observe` | also v1.7.1 |
+| `uprobe-sigkill` | also v1.7.1 |

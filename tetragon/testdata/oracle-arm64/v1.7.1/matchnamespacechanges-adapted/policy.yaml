@@ -1,0 +1,61 @@
+# ADAPTED for arm64 from the amd64 case matchnamespacechanges: sys_unlink is sys_unlinkat, so the path is
+# argument 1 instead of 0 (arm64 has no unlink system call).
+# matchNamespaceChanges: the namespaces at the first exec against the ones at the hook.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-matchnamespacechanges
+spec:
+  kprobes:
+    - call: sys_unlinkat
+      syscall: true
+      message: uts-changed
+      args:
+        - index: 1
+          type: string
+      selectors:
+        - matchNamespaceChanges:
+            - operator: In
+              values: [Uts]
+          matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+    - call: sys_symlinkat
+      syscall: true
+      message: net-or-mnt-changed
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchNamespaceChanges:
+            - operator: In
+              values: [Net, Mnt]
+          matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+    - call: sys_dup
+      syscall: true
+      message: other-than-uts-changed
+      args:
+        - index: 0
+          type: int
+      selectors:
+        - matchNamespaceChanges:
+            - operator: NotIn
+              values: [Uts]
+          matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+    - call: sys_linkat
+      syscall: true
+      message: pid-for-children-changed
+      args:
+        - index: 0
+          type: int
+      selectors:
+        - matchNamespaceChanges:
+            - operator: In
+              values: [PidForChildren]
+          matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]

@@ -1,0 +1,12 @@
+name: syscall-abi-explicit-adapted
+description: >
+  A list with ABIs: dup of arm64 posts. The dup2 of arm32 does not stand for the arm64 call with the same number, read.
+steps:
+  - name: dup
+    args: ["dup", "1"]
+  - name: dup2
+    args: ["dup2", "1", "9"]
+  - name: read
+    args: ["read", "/proc/version", "16"]
+  - name: unlink
+    args: ["unlink", "/tmp/abi-x"]

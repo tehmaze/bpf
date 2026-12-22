@@ -1,0 +1,39 @@
+name: matchcapabilitychanges
+description: >
+  Syscalls as root with and without a preceding capset that drops
+  capabilities, and as uid 1000. Each hook is on its own syscall, so that a
+  change one hook sees is not the baseline of another.
+agent_args: [--enable-process-cred, --enable-process-ns]
+steps:
+  - name: unlink-no-change
+    args: [unlink, /tmp/cc-1]
+  - name: unlink-drop-sys-admin
+    args: [capset-drop, CAP_SYS_ADMIN, unlink, /tmp/cc-2]
+  - name: unlink-drop-net-raw
+    args: [capset-drop, CAP_NET_RAW, unlink, /tmp/cc-3]
+  - name: unlink-drop-sys-admin-effective-only
+    args: [capset-drop-effective, CAP_SYS_ADMIN, unlink, /tmp/cc-4]
+  - name: unlink-uid-1000
+    uid: 1000
+    gid: 1000
+    args: [unlink, /tmp/cc-5]
+  - name: symlink-no-change
+    args: [symlink, /tmp/cc-6, /tmp/cc-6-link]
+  - name: symlink-drop-net-raw
+    args: [capset-drop, CAP_NET_RAW, symlink, /tmp/cc-7, /tmp/cc-7-link]
+  - name: symlink-drop-sys-admin
+    args: [capset-drop, CAP_SYS_ADMIN, symlink, /tmp/cc-8, /tmp/cc-8-link]
+  - name: symlink-drop-sys-admin-and-net-raw
+    args: [capset-drop, "CAP_SYS_ADMIN|CAP_NET_RAW", symlink, /tmp/cc-9, /tmp/cc-9-link]
+  - name: dup-no-change
+    args: [dup, "1"]
+  - name: dup-drop-all
+    args: [capset-drop, all, dup, "1"]
+  - name: dup-drop-sys-admin
+    args: [capset-drop, CAP_SYS_ADMIN, dup, "1"]
+  - name: link-drop-sys-admin
+    args: [capset-drop, CAP_SYS_ADMIN, link, /tmp/cc-10, /tmp/cc-10-link]
+  - name: link-drop-sys-admin-effective-only
+    args: [capset-drop-effective, CAP_SYS_ADMIN, link, /tmp/cc-11, /tmp/cc-11-link]
+  - name: link-drop-net-raw
+    args: [capset-drop, CAP_NET_RAW, link, /tmp/cc-12, /tmp/cc-12-link]

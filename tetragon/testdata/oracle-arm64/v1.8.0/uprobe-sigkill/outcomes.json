@@ -1,0 +1,48 @@
+{
+  "scenario": "uprobe-sigkill",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text"
+    ],
+    "pid": 74,
+    "started": "2026-12-22T17:26:47.522067875Z",
+    "ready": "2026-12-22T17:26:49.124654625Z",
+    "start_seconds": 1.602586751,
+    "stopped": "2026-12-22T17:26:51.455313001Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "call-target",
+      "argv": [
+        "/usr/bin/tvw",
+        "uprobe",
+        "1",
+        "800ms"
+      ],
+      "pid": 85,
+      "start": "2026-12-22T17:26:49.633359292Z",
+      "end": "2026-12-22T17:26:49.635822792Z",
+      "exit_code": -1,
+      "signal": "SIGKILL"
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+name: matchnamespacechanges
+description: >
+  Syscalls with and without a preceding unshare. Each hook is on its own
+  syscall, so that a change one hook sees is not the baseline of another.
+agent_args: [--enable-process-cred, --enable-process-ns]
+steps:
+  - name: unlink-same-namespaces
+    args: [unlink, /tmp/nc-1]
+  - name: unlink-new-uts
+    args: [unshare, uts, unlink, /tmp/nc-2]
+  - name: unlink-new-net
+    args: [unshare, net, unlink, /tmp/nc-3]
+  - name: unlink-exec-after-unshare
+    args: [unshare, uts, exec, /usr/bin/tvw, unlink, /tmp/nc-4]
+  - name: symlink-same-namespaces
+    args: [symlink, /tmp/nc-5, /tmp/nc-5-link]
+  - name: symlink-new-net
+    args: [unshare, net, symlink, /tmp/nc-6, /tmp/nc-6-link]
+  - name: symlink-new-mnt
+    args: [unshare, mnt, symlink, /tmp/nc-7, /tmp/nc-7-link]
+  - name: symlink-new-uts
+    args: [unshare, uts, symlink, /tmp/nc-8, /tmp/nc-8-link]
+  - name: dup-same-namespaces
+    args: [dup, "1"]
+  - name: dup-new-uts
+    args: [unshare, uts, dup, "1"]
+  - name: dup-new-net
+    args: [unshare, net, dup, "1"]
+  - name: dup-new-uts-and-ipc
+    args: ["unshare", "uts|ipc", dup, "1"]
+  - name: link-same-namespaces
+    args: [link, /tmp/nc-9, /tmp/nc-9-link]
+  - name: link-new-pid
+    args: [unshare, pid, link, /tmp/nc-10, /tmp/nc-10-link]
+  - name: link-new-uts
+    args: [unshare, uts, link, /tmp/nc-11, /tmp/nc-11-link]

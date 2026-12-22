@@ -172,6 +172,10 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   passed to helpers and kfuncs, and the `bpf_sys_bpf`, `bpf_sys_close`,
   `bpf_btf_find_by_name_kind` and `bpf_kallsyms_lookup_name` helpers. `Result.CtxSize` gives the smallest
   context buffer such a program may run with.
+- `ebpf/verifier`: judges `bpf_fib_lookup`, `bpf_xdp_get_buff_len`,
+  `bpf_xdp_load_bytes`, `bpf_redirect_peer`, `bpf_redirect_neigh`,
+  `bpf_sk_assign` and the `bpf_skb_get_tunnel_opt` and
+  `bpf_skb_set_tunnel_opt` helpers.
 - `ebpf/verifier`: judges the kfuncs that take and release task, cgroup and
   cpumask references, and programs that use maps with kptrs as long as they
   leave the kptr fields alone (`MapSpec.Kptrs`).

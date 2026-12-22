@@ -20,8 +20,9 @@ package loadcheck_test
 // scalar, a zeroed slot overwritten in part, a constant array key used without
 // a null check, two paths that converge on one store into a zeroed slot with a
 // bounded value on one and an unknown value on the other, a bpf_loop whose
-// callback itself calls bpf_loop, a nested bpf_loop that carries a value
-// through the entry frame's stack and reads it back unmasked, a callback
+// callback itself calls bpf_loop, a bpf_loop (single or nested) that carries a
+// value through the entry frame's stack and reads it back unmasked, once on
+// every path and once only when a flag the callback set is on, a callback
 // that writes a slot on early branches and reads it on a branch explored last,
 // and an open-coded num iterator (bpf_iter_num_*) that carries a narrow spill
 // across its back-edge, the same loop-carried shape away from the bpf_loop helper.
@@ -287,19 +288,23 @@ func genFamily(rng *rand.Rand, r *recipe) {
 		r.vals = []uint32{r.valSz}
 		r.p = []int{1 + rng.IntN(3), 1 + rng.IntN(3), []int{1, 3, 7}[rng.IntN(3)], rng.IntN(8), 9 + rng.IntN(8)}
 	case "loopcarry":
-		// A nested bpf_loop that carries a value through the entry frame's
-		// stack and reads it back without a mask, so a bound lost inside the
-		// loop shows as an out-of-bounds map access. The inner callback writes
-		// a masked byte into the value slot; modes defer, branch or chain that
-		// write across iterations, the shapes a state pruned too early would
-		// miss. valSz is 8; a mask of 3 or 7 stays in the value, 15 or 31 runs
-		// past it. p0: mode (0 direct, 1 later iteration, 2 one branch, 3
-		// chained slots); p1: mask; p2: read width (0 u8, 1 u64); p3,p4: outer
-		// and inner counts; p5: the iteration the large write starts on.
+		// A bpf_loop that carries a value through the entry frame's stack and
+		// reads it back without a mask, so a bound lost inside the loop shows as
+		// an out-of-bounds map access. The callback writes a masked spill into
+		// the value slot; modes defer, branch or chain that write across
+		// iterations, the shapes a state pruned too early would miss. valSz is
+		// 8; a mask of 3 or 7 stays in the value, 15 or 31 runs past it. p0:
+		// mode (0 direct, 1 later iteration, 2 one branch, 3 chained slots); p1:
+		// mask; p2: read width (0 narrow, 1 u64); p3,p4: outer and inner counts;
+		// p5: the iteration the large write starts on; p6: flag gate (the
+		// callback also sets a flag and the entry uses the value only when it is
+		// set, so a value forgotten once the loop returns shows); p7: nest a
+		// second loop (0 a single loop, 1 a loop whose callback loops); p8: the
+		// spill width of the carried value (0 one byte, 1 two, 2 four).
 		r.valSz = 8
 		r.vals = []uint32{8}
 		m := 2 + rng.IntN(3)
-		r.p = []int{rng.IntN(4), []int{3, 7, 15, 31}[rng.IntN(4)], rng.IntN(2), 1 + rng.IntN(3), m, 1 + rng.IntN(m-1)}
+		r.p = []int{rng.IntN(4), []int{3, 7, 15, 31}[rng.IntN(4)], rng.IntN(2), 1 + rng.IntN(3), m, 1 + rng.IntN(m-1), rng.IntN(2), rng.IntN(2), rng.IntN(3)}
 	case "lateuse":
 		// A bpf_loop callback writes a small or a large byte into a slot on two
 		// early branches that merge, then reads it on a branch explored last.
@@ -924,11 +929,37 @@ func buildNestLoop(r recipe) (prog, bool) {
 func buildLoopCarry(r recipe) (prog, bool) {
 	mode, msk, readU64 := r.p[0], r.p[1], r.p[2] == 1
 	n, m, thr := r.p[3], r.p[4], r.p[5]
+	flagGate, nested := r.p[6] == 1, r.p[7] == 1
+	width := []int{1, 2, 4}[r.p[8]]
 	tagN := 0
 	tag := func() string { tagN++; return strconv.Itoa(tagN) }
+	// stxW and ldxW store and load the carried value at the recipe's spill
+	// width (1, 2 or 4 bytes); the counter in mode 1 stays a full 8 bytes.
+	stxW := func(base, src ebpf.Register, off int16) ebpf.Instruction {
+		switch width {
+		case 1:
+			return ebpf.StxB(base, src, off)
+		case 2:
+			return ebpf.StxH(base, src, off)
+		default:
+			return ebpf.StxW(base, src, off)
+		}
+	}
+	ldxW := func(dst, base ebpf.Register, off int16) ebpf.Instruction {
+		switch width {
+		case 1:
+			return ebpf.LdxB(dst, base, off)
+		case 2:
+			return ebpf.LdxH(dst, base, off)
+		default:
+			return ebpf.LdxW(dst, base, off)
+		}
+	}
 	a := &ebpf.Assembler{}
-	// Entry: look a map value up (key at fp-8), zero the two carry slots, run
-	// the outer loop, then read the value slot and offset the value by it.
+	// Entry: look a map value up (key at fp-8), zero the carry slots, run the
+	// loop, then read the value slot and offset the map value by it. The value
+	// slot is ctx+0 (fp-24), the counter/spare slot ctx+8 (fp-16). With a flag
+	// gate the flag is ctx+16 (fp-8), the key slot, free once the lookup is done.
 	a.Emit(ebpf.StDW(ebpf.R10, -8, 0))
 	a.Emit(ebpf.Mov64Reg(ebpf.R2, ebpf.R10))
 	a.Emit(ebpf.Add64Imm(ebpf.R2, -8))
@@ -938,40 +969,71 @@ func buildLoopCarry(r recipe) (prog, bool) {
 	a.Emit(ebpf.Mov64Reg(ebpf.R6, ebpf.R0)) // value ptr
 	a.Emit(ebpf.StDW(ebpf.R10, -24, 0))     // value slot = 0
 	a.Emit(ebpf.StDW(ebpf.R10, -16, 0))     // counter/spare slot = 0
+	if flagGate {
+		a.Emit(ebpf.StDW(ebpf.R10, -8, 0)) // flag slot = 0
+	}
+	entry := "cb"
+	if nested {
+		entry = "outer"
+	}
 	a.Emit(ebpf.Mov64Imm(ebpf.R1, int32(n)))
-	a.LdFunc(ebpf.R2, "outer")
+	a.LdFunc(ebpf.R2, entry)
 	a.Emit(ebpf.Mov64Reg(ebpf.R3, ebpf.R10))
 	a.Emit(ebpf.Add64Imm(ebpf.R3, -24)) // ctx = &value slot
 	a.Emit(ebpf.Mov64Imm(ebpf.R4, 0))
 	a.Emit(ebpf.CallImm(ebpf.HelperLoop))
+	if flagGate {
+		// Use the value only when the callback set the flag. A prune that
+		// forgets the value once the loop returns reaches this offset with a
+		// stale bound and accepts a load the kernel refuses.
+		a.Emit(ebpf.LdxB(ebpf.R8, ebpf.R10, -8))
+		a.Jump(ebpf.JeqImm(ebpf.R8, 0, 0), "mexit")
+	}
 	if readU64 {
 		a.Emit(ebpf.LdxDW(ebpf.R7, ebpf.R10, -24))
 	} else {
-		a.Emit(ebpf.LdxB(ebpf.R7, ebpf.R10, -24))
+		a.Emit(ldxW(ebpf.R7, ebpf.R10, -24))
 	}
 	a.Emit(ebpf.Mov64Reg(ebpf.R1, ebpf.R6))
 	a.Emit(ebpf.Add64Reg(ebpf.R1, ebpf.R7)) // no mask: the loop's bound decides
 	a.Emit(ebpf.LdxB(ebpf.R3, ebpf.R1, 0))
 	a.Label("mexit")
 	a.Emit(ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit())
-	outerItem := a.Len()
-	// Outer callback(index R1, ctx R2): run the inner loop over the same slots.
-	a.Label("outer")
-	a.Emit(ebpf.Mov64Reg(ebpf.R7, ebpf.R2))
-	a.Emit(ebpf.Mov64Imm(ebpf.R1, int32(m)))
-	a.LdFunc(ebpf.R2, "inner")
-	a.Emit(ebpf.Mov64Reg(ebpf.R3, ebpf.R7))
-	a.Emit(ebpf.Mov64Imm(ebpf.R4, 0))
-	a.Emit(ebpf.CallImm(ebpf.HelperLoop))
-	a.Emit(ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit())
-	innerItem := a.Len()
-	// Inner callback(index R1, ctx R2): write a masked byte into the value
-	// slot, in a way the mode decides. R6 holds the ctx across the prandom
+	var outerItem int
+	if nested {
+		outerItem = a.Len()
+		// Outer callback(index R1, ctx R2): run the inner loop over the slots.
+		a.Label("outer")
+		a.Emit(ebpf.Mov64Reg(ebpf.R7, ebpf.R2))
+		a.Emit(ebpf.Mov64Imm(ebpf.R1, int32(m)))
+		a.LdFunc(ebpf.R2, "cb")
+		a.Emit(ebpf.Mov64Reg(ebpf.R3, ebpf.R7))
+		a.Emit(ebpf.Mov64Imm(ebpf.R4, 0))
+		a.Emit(ebpf.CallImm(ebpf.HelperLoop))
+		a.Emit(ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit())
+	}
+	cbItem := a.Len()
+	// Callback(index R1, ctx R2): write the value slot (and, with a flag gate,
+	// a flag) in a way the mode decides. R6 holds the ctx across the prandom
 	// call (which clobbers R1-R5); R7 saves the index where a mode needs it.
-	a.Label("inner")
+	a.Label("cb")
 	a.Emit(ebpf.Mov64Reg(ebpf.R6, ebpf.R2)) // ctx (callee-saved across the call)
-	switch mode {
-	case 1:
+	switch {
+	case flagGate:
+		// On some iterations write a masked value and set the flag; the entry
+		// offsets the map value by the value only when the flag is set.
+		a.Emit(ebpf.CallImm(ebpf.HelperGetPrandomU32))
+		a.Emit(ebpf.Mov64Reg(ebpf.R4, ebpf.R0))
+		a.Emit(ebpf.Mov64Reg(ebpf.R5, ebpf.R0))
+		a.Emit(ebpf.And64Imm(ebpf.R5, 1))
+		skip := "lc_skip" + tag()
+		a.Jump(ebpf.JeqImm(ebpf.R5, 0, 0), skip)
+		a.Emit(ebpf.And64Imm(ebpf.R4, int32(msk)))
+		a.Emit(stxW(ebpf.R6, ebpf.R4, 0)) // value = masked
+		a.Emit(ebpf.Mov64Imm(ebpf.R4, 1))
+		a.Emit(ebpf.StxB(ebpf.R6, ebpf.R4, 16)) // flag = 1
+		a.Label(skip)
+	case mode == 1:
 		// Later iteration: a counter in ctx+8 gates the large write, so it
 		// reaches the slot only once thr iterations have run.
 		a.Emit(ebpf.LdxDW(ebpf.R3, ebpf.R6, 8))
@@ -987,8 +1049,8 @@ func buildLoopCarry(r recipe) (prog, bool) {
 		a.Label(small)
 		a.Emit(ebpf.And64Imm(ebpf.R4, 7))
 		a.Label(store)
-		a.Emit(ebpf.StxB(ebpf.R6, ebpf.R4, 0))
-	case 2:
+		a.Emit(stxW(ebpf.R6, ebpf.R4, 0))
+	case mode == 2:
 		// One branch: the large write happens only when the index is odd.
 		a.Emit(ebpf.Mov64Reg(ebpf.R7, ebpf.R1)) // index
 		a.Emit(ebpf.CallImm(ebpf.HelperGetPrandomU32))
@@ -1002,35 +1064,37 @@ func buildLoopCarry(r recipe) (prog, bool) {
 		a.Label(small)
 		a.Emit(ebpf.And64Imm(ebpf.R4, 7))
 		a.Label(store)
-		a.Emit(ebpf.StxB(ebpf.R6, ebpf.R4, 0))
-	case 3:
-		// Chained: value slot gets the spare slot's old byte, then the spare
-		// slot gets the new masked byte, so the large value needs a second
-		// iteration to reach the slot the entry reads.
-		a.Emit(ebpf.LdxB(ebpf.R3, ebpf.R6, 8))
-		a.Emit(ebpf.StxB(ebpf.R6, ebpf.R3, 0)) // value = old spare
+		a.Emit(stxW(ebpf.R6, ebpf.R4, 0))
+	case mode == 3:
+		// Chained: the value slot gets the spare slot's old narrow byte, then
+		// the spare slot gets the new masked byte, so the large value needs a
+		// second iteration to reach the slot the entry reads.
+		a.Emit(ldxW(ebpf.R3, ebpf.R6, 8))
+		a.Emit(stxW(ebpf.R6, ebpf.R3, 0)) // value = old spare
 		a.Emit(ebpf.CallImm(ebpf.HelperGetPrandomU32))
 		a.Emit(ebpf.Mov64Reg(ebpf.R4, ebpf.R0))
 		a.Emit(ebpf.And64Imm(ebpf.R4, int32(msk)))
-		a.Emit(ebpf.StxB(ebpf.R6, ebpf.R4, 8)) // spare = new
+		a.Emit(stxW(ebpf.R6, ebpf.R4, 8)) // spare = new
 	default:
 		// Direct: every iteration writes the masked byte into the slot.
 		a.Emit(ebpf.CallImm(ebpf.HelperGetPrandomU32))
 		a.Emit(ebpf.Mov64Reg(ebpf.R4, ebpf.R0))
 		a.Emit(ebpf.And64Imm(ebpf.R4, int32(msk)))
-		a.Emit(ebpf.StxB(ebpf.R6, ebpf.R4, 0))
+		a.Emit(stxW(ebpf.R6, ebpf.R4, 0))
 	}
 	a.Emit(ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit())
 	insns, err := a.Assemble()
 	if err != nil || a.Len() != len(insns) {
 		return prog{}, false
 	}
-	outerStart, innerStart := slotsOf(insns[:outerItem]), slotsOf(insns[:innerItem])
-	blob, ids := loadcheck.BTFSubprogFuncs("main", "outer", "inner")
-	fi := []loadcheck.FuncInfo{
-		{InsnOff: 0, TypeID: ids[0]},
-		{InsnOff: uint32(outerStart), TypeID: ids[1]},
-		{InsnOff: uint32(innerStart), TypeID: ids[2]},
+	names, offs := []string{"main", "inner"}, []int{0, cbItem}
+	if nested {
+		names, offs = []string{"main", "outer", "inner"}, []int{0, outerItem, cbItem}
+	}
+	blob, ids := loadcheck.BTFSubprogFuncs(names...)
+	fi := make([]loadcheck.FuncInfo, len(names))
+	for i := range names {
+		fi[i] = loadcheck.FuncInfo{InsnOff: uint32(slotsOf(insns[:offs[i]])), TypeID: ids[i]}
 	}
 	return prog{insns: insns, fi: fi, btf: blob}, true
 }

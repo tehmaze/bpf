@@ -214,6 +214,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   field, and cgroup socket and socket address programs whose attach type is
   not known and decides the verdict. A verified syscall program refuses to run
   with a context shorter than it needs.
+- `docs/verifier.md` says what the verdicts of `ebpf/verifier` mean, what to
+  supply, and how they compare with real kernels.
 - `ebpf`: `WithLoadInfo` gives the verifier a program's attach type, flags,
   license, BTF and func_info, so that it checks global functions on their own
   as the kernel does. `ebpf/object` passes them for every program, with the

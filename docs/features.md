@@ -197,6 +197,8 @@ program counter, and `KernelVersion`.
   XDP, cgroup, kprobe, tracepoint, raw tracepoint (also writable), perf
   event, flow dissector, LWT, socket, syscall, fentry, fexit and LSM
   programs (the last three given the attach target and the kernel's BTF).
+  [How far to trust a verdict](verifier.md) has the comparison with real
+  kernels.
 - The eBPF guest is little endian regardless of the host. Big-endian bytecode
   can be decoded and disassembled (the clang fixtures cover `bpfeb`), but
   memory accesses are little endian.

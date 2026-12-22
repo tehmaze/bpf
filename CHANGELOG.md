@@ -228,8 +228,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   have on mainline), recorded in every kernel profile.
 - `kernel`: the feature profile `oracle-10-uek8`, the UEK 8 kernel of Oracle
   Linux 10.
-- `kernel/symbols`: recorded profiles for Oracle Linux 9 and 10 UEK8 kernels
-  (x86_64, and arm64 for Oracle Linux 9).
+- `kernel/symbols`: recorded profiles for CentOS Stream 9 and for the UEK8
+  kernels of Oracle Linux 9 and 10 (x86_64, and arm64 for Oracle Linux 9).
+  `Profile.Modules` lists the modules a profile covers.
 
 ### Changed
 

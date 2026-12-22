@@ -1,0 +1,194 @@
+# How far to trust a verdict of `ebpf/verifier`
+
+`ebpf/verifier` judges an eBPF program as the verifier of a given Linux
+release would. It walks every path of the program and tracks what each
+register and stack slot holds.
+
+Of the programs it accepted in the comparison with real kernels below, the
+kernel refused one selftest, on 2 of the 13 releases. A program it refuses or
+leaves unverified may still load in the kernel. Its answers hold for the kernel
+and the load settings you give it, so
+[give it what you know](#what-you-have-to-supply).
+
+## The three answers
+
+| Answer | `verifier.Verify` returns | `ebpf.New` with `ebpf.WithVerifier` | What it tells you |
+|---|---|---|---|
+| Verified | a `*verifier.Result` | creates the VM, and `VM.Unverified` returns nil | Every load, store, helper call and exit is safe on every path, under the kernel and load settings you gave. |
+| Refused | a `*verifier.Error` | fails with that error | The walk found an instruction the kernel refuses. `Error.Insn` is the instruction, `Error.Msg` is worded as the kernel's log words it, and `Error.Kind` sorts it into a class such as `mem-access` or `complexity`. |
+| Unverified | an error wrapping `verifier.ErrNotImplemented` | creates the VM, and `VM.Unverified` returns the reason, wrapping `ebpf.ErrNotVerified` | The program uses something the package has no rules for. This is neither a yes nor a no. The message names what was missing and, when there is one, the instruction where the walk stopped. |
+
+An unverified program still runs in the interpreter. Its memory safety then
+rests on the interpreter's run-time checks, as it does without a verifier.
+
+```go
+vm, err := coll.NewVM("xdp_prog",
+	ebpf.WithKernel(bpf.KernelVersion{Major: 6, Minor: 1}),
+	ebpf.WithVerifier(verifier.New()))
+var refused *verifier.Error
+switch {
+case errors.As(err, &refused):
+	fmt.Println("refused:", refused) // for example: insn 0: R2 !read_ok
+case err != nil:
+	log.Fatal(err) // not a verdict: the maps or externs could not be made
+case vm.Unverified() != nil:
+	fmt.Println("unverified:", vm.Unverified())
+default:
+	fmt.Println("verified")
+}
+```
+
+A verdict does not depend on how fast the machine is. The walk stops at the
+kernel's complexity limit, which counts processed instructions, so a slow
+machine reaches the same verdict later.
+
+## What you have to supply
+
+The kernel's verifier sees more than the instructions: the program type, the
+attach type, the flags and BTF of `BPF_PROG_LOAD`, and the kernel itself. Give
+the package what you know. Where you give nothing, it assumes what the table
+says.
+
+| Input | How to give it | Without it |
+|---|---|---|
+| Program type | `Program.Type`, or `ebpf.WithProgramType` | Not judged. `ebpf/object` takes it from the section name. |
+| Kernel | `verifier.WithKernel` or `WithFeatures`, or the same options of `ebpf.New` | The newest release this module knows, with every feature present. |
+| Attach type | `Program.AttachType`, or `ebpf.LoadInfo.AttachType` | `Verify` takes 0, as the kernel does when a loader sends 0. A `Checker` without `LoadInfo` leaves `cgroup_sock_addr` programs unverified, and requires a `cgroup_sock` program to pass both the `sock_create` and the `post_bind` hooks. |
+| BTF and func_info | `Program.BTF` and `Program.FuncInfo`, or `ebpf.LoadInfo` | Every subprogram is checked as a static function, in the state of each call. The kernel checks a global function on its own, for any argument its type allows, from Linux 5.6, so it may refuse an object whose instructions are accepted here. |
+| License | `Program.GPL`, or `Checker.GPL` together with `LoadInfo.License` | `Program.GPL` is false, and `verifier.New` sets `Checker.GPL`. With `LoadInfo`, an empty license is not GPL-compatible, as for the kernel, and the GPL-only helpers are refused. |
+| Load flags | `Program.Flags`, or `LoadInfo.Flags` | No flags: the program does not sleep, and only stack and atomic accesses must be aligned. Set `FlagStrictAlignment` for an architecture without efficient unaligned access. |
+| Kernel BTF | `verifier.WithKernelBTF`, for example from `btf.LoadKernel` | fentry, fexit and LSM programs are not judged, nor are loads through BTF pointers. |
+| Privilege | `verifier.WithUnprivileged` | A load with `CAP_BPF` and `CAP_PERFMON`. |
+| Map contents | `MapSpec.Frozen` and `MapSpec.Value`, or a frozen `maps.Array` | The values of a map are unknown. `ebpf/object` freezes `.rodata`, so its values count as known, as they do for the kernel. |
+
+`ebpf/object` fills in the program type and `LoadInfo` for every program of an
+object: attach type and target, the sleepable flag, the license, BTF and
+func_info. With `object.Collection.NewVM`, the kernel and the kernel BTF are
+what is left for you.
+
+`kernel.Mainline` describes a mainline release. A distribution kernel often has
+features of a later release, so describe it with a
+[profile](profiles.md) where one exists.
+
+## Checked against real kernels
+
+<!-- verifier-numbers:begin -->
+
+These numbers change with the verifier. Each part names the file they come
+from.
+
+### Kernel selftests
+
+The kernel's own verifier selftests, built from Linux 7.3, were loaded into 13
+mainline kernels in disposable qemu guests: 4.19.322, 5.4.296, 5.10.270,
+5.15.221, 6.1.194, 6.6.164, 6.12.121, 6.18.67, 6.19.12, 7.0.13, 7.1.12, 7.2.7
+and 7.3.8. The package then judged every program that a kernel accepted or
+refused, as that release.
+[`matrix.md`](../ebpf/verifier/testdata/oracle/matrix.md) has the counts per
+kernel and [`known_gaps.tsv`](../ebpf/verifier/testdata/oracle/known_gaps.tsv)
+the programs.
+
+| | cells |
+|---|---:|
+| judged by a kernel | 24,824 |
+| same verdict | 22,700 (91.4%) |
+| refused here, accepted by the kernel | 205 |
+| accepted here, refused by the kernel | 2 |
+| unverified | 1,917 |
+
+Per kernel, the same verdict ranges from 88.0% (7.1.12) to 99.6% (4.19.322).
+Most of the gap on newer kernels is unverified programs: 3 on 4.19.322 and 235
+on 7.3.8. The 47 clang fixtures of `ebpf/testdata/clang` agree on all
+13 kernels.
+
+### Cilium
+
+Cilium v1.20.6 builds its datapath objects for several kernels and loads them
+in its CI. The 100 objects, set up as the first of its CI configurations sets
+them up, were loaded into 5.10.270, 6.1.194 and 7.3.8, each into the kernel it
+was built for, and judged here as that release.
+[`kernel-agreement.md`](../internal/harness/cmd/bpf-census/testdata/kernel-agreement.md)
+has the reasons and
+[`kernel-verdicts.tsv`](../internal/harness/cmd/bpf-census/testdata/kernel-verdicts.tsv)
+the programs.
+
+| Kernel | Programs | Verified here and loaded | Refused or unverified here, loaded | Verified here, refused by the kernel | Refused by the kernel, unverified here |
+|---|---:|---:|---:|---:|---:|
+| 5.10 | 696 | 499 | 187 | 0 | 10 |
+| 6.1 | 647 | 453 | 194 | 0 | 0 |
+| 7.3 | 699 | 388 | 311 | 0 | 0 |
+
+Of the 692 programs that the kernel loaded and the package did not verify,
+661 hit the complexity limit, 17 are unverified, and 14 are refused for a
+packet access.
+[Known differences](#known-differences) has the details.
+
+<!-- verifier-numbers:end -->
+
+## What is not judged
+
+These programs come back unverified. The message names what was missing.
+
+- Program types: `lwt_seg6local`, `lirc_mode2`, `struct_ops`, `ext`
+  (freplace) and `netfilter`. Also `syscall` programs before Linux 5.14 or with
+  an arena map, and `cgroup_sock_addr` programs whose attach type is not known.
+- Tracing programs other than fentry, fexit and LSM: `tp_btf`, `fmod_ret` and
+  iterators. fentry, fexit and LSM programs need the kernel BTF, an attach
+  target, a GPL-compatible license and Linux 5.10 or later. Sleepable fentry
+  and fexit programs are not judged, nor are sleepable LSM programs on hooks
+  the package has no record for.
+- A helper without a prototype in the package, and a helper in a program type
+  whose rules for it the package does not have.
+- A kfunc that the package does not implement, and the task, cgroup and
+  cpumask kfuncs in some program types and releases.
+- Maps whose values hold a timer, or a kptr in a map type other than array,
+  hash and LRU hash.
+- Some loops and callbacks: a loop closed by the fall-through of a conditional
+  jump, iterator loops and callback iterations whose states do not converge.
+- Some uses of BTF pointers, dynptrs, iterators, jump tables and spin locks.
+  The message says which.
+
+## Known differences
+
+Most differences are programs that the package refuses and the kernel loads.
+One selftest goes the other way, on two releases.
+
+### Too large
+
+The walk prunes fewer paths than the kernel, so on a large program it
+processes more instructions. A program that the kernel loads can then pass the
+limit of 1,000,000 processed instructions here, and is refused with the
+kernel's message `BPF program is too large`. In the Cilium objects this is 661 programs. The kernel processed
+3,325 to 235,193 instructions for them, 18,454 for the median one.
+
+### Packet accesses in Cilium
+
+14 Cilium programs (8 on 5.10, 6 on 6.1) are refused with `invalid access to
+packet` and load in the kernel.
+
+### Global functions with a pointer to a signed byte
+
+27 Cilium programs call the global function `snat_v6_nat()`, whose argument 3
+points to `__s8`. The package has no rule for that argument type, so they are
+unverified. The kernel loads the 17 on 6.1 and 7.3 and refuses the 10 on 5.10.
+
+### Selftests refused here
+
+205 selftest cells are refused here and accepted by the kernel.
+[`known_gaps.tsv`](../ebpf/verifier/testdata/oracle/known_gaps.tsv) marks them
+with `x`.
+
+### Accepted here, refused by the kernel
+
+Linux 7.1.12 and 7.2.7 refuse the selftest
+`pkt_same_id_check_copy_load_base` of `verifier_direct_packet_access` with
+`invalid access to packet, off=50 size=8`. Every other release from 4.19
+to 7.3 accepts it, and so does the package, on every release. These are the
+two cells marked `U` in `known_gaps.tsv`.
+
+## Related pages
+
+- [Kernel profiles](profiles.md) describe distribution kernels.
+- [Testing](testing.md) explains how the selftest corpus is built and loaded.
+- [The oracle README](../ebpf/verifier/testdata/oracle/README.md) describes the
+  recorded kernel verdicts and how to regenerate them.

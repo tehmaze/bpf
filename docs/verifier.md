@@ -10,11 +10,15 @@ leaves unverified may still load in the kernel. Its answers hold for the kernel
 and the load settings you give it, so
 [give it what you know](#what-you-have-to-supply).
 
+The comparison cannot show a mistake in a kind of program that it does not
+contain. Treat verified as strong evidence, and still load the program on the
+kernel you ship to.
+
 ## The three answers
 
 | Answer | `verifier.Verify` returns | `ebpf.New` with `ebpf.WithVerifier` | What it tells you |
 |---|---|---|---|
-| Verified | a `*verifier.Result` | creates the VM, and `VM.Unverified` returns nil | Every load, store, helper call and exit is safe on every path, under the kernel and load settings you gave. |
+| Verified | a `*verifier.Result` | creates the VM, and `VM.Unverified` returns nil | The walk found every load, store, helper call and exit safe on every path, under the kernel and load settings you gave. |
 | Refused | a `*verifier.Error` | fails with that error | The walk found an instruction the kernel refuses. `Error.Insn` is the instruction, `Error.Msg` is worded as the kernel's log words it, and `Error.Kind` sorts it into a class such as `mem-access` or `complexity`. |
 | Unverified | an error wrapping `verifier.ErrNotImplemented` | creates the VM, and `VM.Unverified` returns the reason, wrapping `ebpf.ErrNotVerified` | The program uses something the package has no rules for. This is neither a yes nor a no. The message names what was missing and, when there is one, the instruction where the walk stopped. |
 
@@ -158,8 +162,9 @@ One selftest goes the other way, on two releases.
 The walk prunes fewer paths than the kernel, so on a large program it
 processes more instructions. A program that the kernel loads can then pass the
 limit of 1,000,000 processed instructions here, and is refused with the
-kernel's message `BPF program is too large`. In the Cilium objects this is 661 programs. The kernel processed
-3,325 to 235,193 instructions for them, 18,454 for the median one.
+kernel's message `BPF program is too large`. In the Cilium objects this is 661
+programs. The kernel processed 3,325 to 235,193 instructions for them, 18,454
+for the median one.
 
 ### Packet accesses in Cilium
 

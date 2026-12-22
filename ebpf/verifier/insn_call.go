@@ -76,10 +76,13 @@ func (w *walker) constArrayKey(st *verifierState, key *regState, m *MapSpec) boo
 	if c, ok := key.Var.IsConst(); !ok || c != 0 || key.Frame < 0 || key.Frame >= len(st.Frames) {
 		return false
 	}
-	// The key must be a spill of exactly the key size: a narrower one
-	// leaves other bytes of the key unknown.
 	stk := &st.Frames[key.Frame].Stack
 	off := int(key.Off)
+	if off%slotSize == -4 && stk.zeroWord(off) {
+		// In the upper half of a slot any four zero bytes are the key 0.
+		return m.MaxEntries > 0
+	}
+	// In the lower half the key must be a spill of exactly its size.
 	if off%slotSize != 0 || off >= 0 || -off > stk.limit {
 		return false
 	}
@@ -96,24 +99,19 @@ func (w *walker) constArrayKey(st *verifierState, key *regState, m *MapSpec) boo
 // map of maps stands for maps of any size.
 const mapFlagInnerMap = 1 << 12
 
-// innerLookup is the lookup in an inner map of a map of maps, whose result
-// stays nullable. For a template of any size (BPF_F_INNER_MAP) the oracle
-// has Linux 5.10 to 6.18 and 7.1 on refuse the value of an array lookup
-// that was read without a null check, and 6.19 and 7.0 accept it, which is
-// left open. For a template of a fixed size, a lookup that a top-level
-// array would settle from 6.18 on (a constant key in range) may be settled
-// for the inner array too, which no cell shows.
-func (w *walker) innerLookup(st *verifierState, key *regState, m *MapSpec) error {
-	if m.Flags&mapFlagInnerMap != 0 {
-		if w.c.since(6, 19) && !w.c.since(7, 1) {
-			return notImpl("lookup in an inner map of any size on Linux 6.19 and 7.0")
-		}
-		return nil
+// innerLookup reports whether a lookup in an inner map of a map of maps is
+// known to find an element. For a template of a fixed size it is as in a
+// top-level array. For one of any size (BPF_F_INNER_MAP) the oracle has
+// Linux 5.10 to 6.18 and 7.1 on refuse the value of an array lookup that was
+// read without a null check, and 6.19 and 7.0 accept it, which is left open.
+func (w *walker) innerLookup(st *verifierState, key *regState, m *MapSpec) (bool, error) {
+	if m.Flags&mapFlagInnerMap == 0 {
+		return w.constArrayKey(st, key, m), nil
 	}
-	if w.constArrayKey(st, key, m) {
-		return notImpl("lookup of a constant key in an inner array map")
+	if w.c.since(6, 19) && !w.c.since(7, 1) {
+		return false, notImpl("lookup in an inner map of any size on Linux 6.19 and 7.0")
 	}
-	return nil
+	return false, nil
 }
 
 // changesMap holds the helpers that a program may not call on a map that it
@@ -443,12 +441,24 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 		}
 		r := newPtr(PtrToMapValueOrNull, 0)
 		r.Map, r.ID = m, w.newID()
-		if proto.Name == "map_lookup_elem" && mInner {
-			if err := w.innerLookup(st, &key, m); err != nil {
-				return err
+		if proto.Name == "map_lookup_elem" {
+			found := false
+			if mInner {
+				var err error
+				if found, err = w.innerLookup(st, &key, m); err != nil {
+					return err
+				}
+			} else {
+				found = w.constArrayKey(st, &key, m)
 			}
-		} else if proto.Name == "map_lookup_elem" && w.constArrayKey(st, &key, m) {
-			r.Type, r.ID = PtrToMapValue, 0
+			if found {
+				r.Type = PtrToMapValue
+				if !m.HasSpinLock {
+					// The ID of a value with a lock tells it from the
+					// value of another lookup.
+					r.ID = 0
+				}
+			}
 		}
 		f.Regs[0] = r
 	case ebpf.RetPtrToAllocMemOrNull:
@@ -609,15 +619,20 @@ func (w *walker) helperStack(st *verifierState, regno int, r *regState, size int
 			return err
 		}
 	}
-	if write {
-		if variable {
-			for a := int(lo); a < end; a++ {
-				fs.Stack.demote(fs.Stack.slotOf(a))
-			}
-			return nil
-		}
+	if write && !variable {
 		fs.Stack.markMisc(int(lo), size)
 		return nil
+	}
+	if write && w.c.since(5, 10) {
+		fs.Stack.clobber(int(lo), end)
+		return nil
+	}
+	// Before Linux 5.10 a write at a variable offset needs bytes that were
+	// written before, like a read.
+	if !w.c.since(6, 18) {
+		// The kernels up to 6.12 do not tell a helper that reads from one
+		// that writes here.
+		defer fs.Stack.clobber(int(lo), end)
 	}
 	if w.c.allowUninitStack() {
 		return nil

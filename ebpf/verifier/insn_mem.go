@@ -621,7 +621,8 @@ func (w *walker) stx(st *verifierState, in *ebpf.Instruction) error {
 	if in.Op.Class() == ebpf.ClassST {
 		// The stored immediate stays known from Linux 5.10 on; 5.4 marks
 		// the bytes as written with an unknown value.
-		val, zero := constScalar(uint64(int64(in.Imm))), in.Imm == 0
+		// Linux 6.12 and later spill a zero like any other constant.
+		val, zero := constScalar(uint64(int64(in.Imm))), in.Imm == 0 && !w.c.since(6, 12)
 		if !w.c.since(5, 10) {
 			val, zero = unknownScalar(), false
 		}
@@ -638,8 +639,9 @@ func (w *walker) stx(st *verifierState, in *ebpf.Instruction) error {
 		return err
 	}
 	val := st.cur().Regs[in.Src]
+	// Linux 6.6 and later spill a register that is zero like any other.
 	zero := false
-	if c, ok := val.Var.IsConst(); ok && val.Type == Scalar && c == 0 {
+	if c, ok := val.Var.IsConst(); ok && val.Type == Scalar && c == 0 && !w.c.since(6, 6) {
 		zero = true
 	}
 	_, err := w.memAccess(st, int(in.Dst), int(in.Off), size, true, val, zero, false)

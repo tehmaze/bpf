@@ -52,7 +52,7 @@ func TestMapOfMaps(t *testing.T) {
 			tables: []MapSpec{outerMap(maps.TypeArrayOfMaps, 0x1000)}, kernel: "5.10",
 			want: "R0 invalid mem access 'map_value_or_null'", kind: KindMemAccess},
 		{name: "inner value of a fixed size at a constant key on 6.18", insns: innerProg(0, bare...),
-			tables: []MapSpec{outerMap(maps.TypeArrayOfMaps, 0)}, kernel: "6.18", want: "not implemented"},
+			tables: []MapSpec{outerMap(maps.TypeArrayOfMaps, 0)}, kernel: "6.18"},
 		{name: "inner value of a fixed size at a constant key on 6.12", insns: innerProg(0, bare...),
 			tables: []MapSpec{outerMap(maps.TypeArrayOfMaps, 0)}, kernel: "6.12",
 			want: "R0 invalid mem access 'map_value_or_null'", kind: KindMemAccess},
@@ -151,7 +151,7 @@ func TestMapOfMapsRuns(t *testing.T) {
 // TestMapPointerKinds checks that a pointer to an inner map and a pointer to
 // a map the program names are told apart where two paths meet: from Linux
 // 6.18 a lookup of a constant key in a top-level array finds a value, and in
-// an inner array it may too, which is left open.
+// an inner array it does so only when the arrays all have the same size.
 func TestMapPointerKinds(t *testing.T) {
 	top := MapSpec{Name: "inner", Type: maps.TypeArray, KeySize: 4, ValueSize: 8, MaxEntries: 8}
 	insns := build(t, func(a *ebpf.Assembler) {
@@ -169,7 +169,9 @@ func TestMapPointerKinds(t *testing.T) {
 		a.Emit(ebpf.Mov64Reg(r1, r6), ebpf.Mov64Reg(r2, r10), ebpf.Add64Imm(r2, -8), ebpf.CallImm(hMapLookup), ebpf.LdxDW(r0, r0, 0), ebpf.Exit())
 	})
 	runGotoxCases(t, []gotoxCase{
-		{name: "top-level and inner arrays meet on 6.18", kernel: "6.18", insns: insns, tables: []MapSpec{outerMap(maps.TypeArrayOfMaps, 0), top}, want: "not implemented"},
+		{name: "top-level and inner arrays meet on 6.18", kernel: "6.18", insns: insns, tables: []MapSpec{outerMap(maps.TypeArrayOfMaps, 0), top}},
+		{name: "top-level array and inner array of any size meet on 6.18", kernel: "6.18", insns: insns, tables: []MapSpec{outerMap(maps.TypeArrayOfMaps, 0x1000), top},
+			want: "R0 invalid mem access 'map_value_or_null'", kind: KindMemAccess},
 		{name: "top-level and inner arrays meet on 6.12", kernel: "6.12", insns: insns, tables: []MapSpec{outerMap(maps.TypeArrayOfMaps, 0), top},
 			want: "R0 invalid mem access 'map_value_or_null'", kind: KindMemAccess},
 	})

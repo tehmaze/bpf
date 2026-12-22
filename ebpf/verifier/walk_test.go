@@ -65,6 +65,10 @@ func build(t testing.TB, f func(a *ebpf.Assembler)) []ebpf.Instruction {
 	return insns
 }
 
+// keyNotSettled targets a kernel on which the result of a lookup with a
+// constant key in range may still be null.
+var keyNotSettled = []Option{WithKernel(bpf.KernelVersion{Major: 6, Minor: 12})}
+
 // lookup emits a lookup of key 0 in map m, leaving the result in R0.
 func lookup(a *ebpf.Assembler, m int32) {
 	a.Emit(
@@ -167,14 +171,14 @@ var walkCases = []walkCase{
 	{name: "lookup without null check", prog: func(a *ebpf.Assembler) {
 		lookup(a, 0)
 		a.Emit(ebpf.LdxW(r1, r0, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
-	}, want: "R0 invalid mem access 'map_value_or_null'", insn: 6, kind: KindMemAccess},
+	}, want: "R0 invalid mem access 'map_value_or_null'", insn: 6, kind: KindMemAccess, opts: keyNotSettled},
 	{name: "lookup null path access", prog: func(a *ebpf.Assembler) {
 		lookup(a, 0)
 		a.Jump(ebpf.JneImm(r0, 0, 0), "out")
 		a.Emit(ebpf.LdxW(r1, r0, 0))
 		a.Label("out")
 		a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
-	}, want: "R0 invalid mem access 'scalar'", insn: 7, kind: KindMemAccess},
+	}, want: "R0 invalid mem access 'scalar'", insn: 7, kind: KindMemAccess, opts: keyNotSettled},
 	{name: "map value out of bounds", prog: func(a *ebpf.Assembler) {
 		lookup(a, 0)
 		a.Jump(ebpf.JeqImm(r0, 0, 0), "out")
@@ -448,7 +452,7 @@ var walkCases = []walkCase{
 	{name: "pointer arithmetic on null-able", prog: func(a *ebpf.Assembler) {
 		lookup(a, 0)
 		a.Emit(ebpf.Add64Imm(r0, 1), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
-	}, want: "R0 pointer arithmetic on map_value_or_null prohibited, null-check it first", insn: 6, kind: KindPointerArith},
+	}, want: "R0 pointer arithmetic on map_value_or_null prohibited, null-check it first", insn: 6, kind: KindPointerArith, opts: keyNotSettled},
 	{name: "pointer arithmetic on map pointer", prog: func(a *ebpf.Assembler) {
 		a.Emit(ebpf.LdMapFD(r1, 0), ebpf.Add64Imm(r1, 8), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
 	}, want: "R1 pointer arithmetic on map_ptr prohibited", insn: 2, kind: KindPointerArith},

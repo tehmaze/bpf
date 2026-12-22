@@ -748,6 +748,9 @@ func (w *walker) ldImm64(st *verifierState, in *ebpf.Instruction, pc int) error 
 		r.Map = m
 		f.Regs[d] = r
 	case ebpf.PseudoMapValue, ebpf.PseudoMapIdxValue:
+		if !w.c.since(5, 2) {
+			return errf(KindUnsupported, "unrecognized bpf_ld_imm64 insn: a map value load needs Linux 5.2")
+		}
 		m, err := w.mapAt(int(in.Imm))
 		if err != nil {
 			return err

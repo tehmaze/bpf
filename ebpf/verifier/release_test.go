@@ -85,7 +85,9 @@ func TestStackPointerSubtraction(t *testing.T) {
 
 func TestReleaseNullCheckByRegister(t *testing.T) {
 	prog := func(a *ebpf.Assembler) {
-		lookup(a, 0)
+		// The key is unknown, so the element may be missing.
+		a.Emit(ebpf.CallImm(hKtime), ebpf.StxW(r10, r0, -4), ebpf.LdMapFD(r1, 0), ebpf.Mov64Reg(r2, r10), ebpf.Add64Imm(r2, -4),
+			ebpf.CallImm(hMapLookup))
 		a.Emit(ebpf.Mov64Imm(r1, 0))
 		a.Jump(ebpf.JeqReg(r0, r1, 0), "out")
 		a.Emit(ebpf.LdxW(r0, r0, 0))

@@ -47,9 +47,9 @@ const (
 // Alignment: with strict set an access whose offset is not a multiple of
 // its size (for power-of-two sizes) is rejected; without it unaligned
 // accesses are allowed, as for a privileged program. A pointer can only be
-// spilled by an aligned 8-byte write either way. Writing a scalar of fewer
-// than 8 bytes makes its bytes misc, or zero when the value is the
-// constant zero; it does not record a narrow spill.
+// spilled by an aligned 8-byte write either way. Whether a scalar of fewer
+// than 8 bytes, or a zero, is recorded as a spill or as misc or zero bytes
+// depends on the target kernel.
 type stackState struct {
 	kinds  []byteKind
 	spills []*regState // per slot, set while the slot is spilled
@@ -76,8 +76,12 @@ type stackOpts struct {
 
 	// mixedZero lets a read that covers the bytes of a zero spill and other
 	// bytes count the spilled ones as zero. Linux 6.6 to 7.2 count them as
-	// unknown, and keep a narrow store of a zero register as such a spill.
+	// unknown.
 	mixedZero bool
+
+	// keepZero keeps the zero bytes next to a narrow spill when another
+	// narrow spill replaces it. Without it they become misc.
+	keepZero bool
 
 	// bufferSpill keeps a pointer to a tracepoint buffer stored on the
 	// stack as a spill. Before Linux 7.3 its bytes become plain data.
@@ -175,19 +179,22 @@ func (s *stackState) mixesSpill(off, size int) bool {
 	return spill && other
 }
 
-// demote turns a spilled slot into plain bytes, keeping known zeros.
+// demote turns a slot that holds a spill into plain bytes. Nothing is known
+// about them afterwards, not even about zeros stored next to a narrow spill.
 func (s *stackState) demote(slot int) {
 	if s.spills[slot] == nil {
 		return
 	}
+	s.forget(slot)
+	s.spills[slot] = nil
+	s.sizes[slot] = 0
+}
+
+// unspill makes the bytes of a spill misc and keeps the zeros next to it.
+func (s *stackState) unspill(slot int) {
 	base := slot * slotSize
 	for i := base; i < base+slotSize; i++ {
-		if s.kinds[i] != byteSpill {
-			continue
-		}
-		if s.byteZeroKnown(i) {
-			s.kinds[i] = byteZero
-		} else {
+		if s.kinds[i] == byteSpill {
 			s.kinds[i] = byteMisc
 		}
 	}
@@ -195,9 +202,30 @@ func (s *stackState) demote(slot int) {
 	s.sizes[slot] = 0
 }
 
+// forget makes the spilled and the zero bytes of a slot misc.
+func (s *stackState) forget(slot int) {
+	base := slot * slotSize
+	for i := base; i < base+slotSize; i++ {
+		if k := s.kinds[i]; k == byteSpill || k == byteZero {
+			s.kinds[i] = byteMisc
+		}
+	}
+}
+
+// clobber drops what is known about the bytes from lo to end, without making
+// bytes readable that were never written.
+func (s *stackState) clobber(lo, end int) {
+	for a := lo; a < end; a++ {
+		s.demote(s.slotOf(a))
+		if i := -a - 1; s.kinds[i] == byteZero {
+			s.kinds[i] = byteMisc
+		}
+	}
+}
+
 // write stores val of size bytes at off, on behalf of register reg. zero
-// states that val is the constant zero, which a narrow scalar write
-// records as known zero bytes.
+// states that the target kernel records val, the constant zero, as zero
+// bytes instead of a spill.
 func (s *stackState) write(reg, off, size int, val regState, zero bool) error {
 	if err := s.check(reg, off, size, true); err != nil {
 		return err
@@ -214,10 +242,15 @@ func (s *stackState) write(reg, off, size int, val regState, zero bool) error {
 	if spillable && !aligned8 {
 		return &Error{Insn: -1, Msg: "invalid size of register spill", Kind: KindMemAccess}
 	}
-	for a := off; a < off+size; a++ {
-		s.demote(s.slotOf(a))
+	narrow := !zero && val.Type == Scalar && off%slotSize == 0 && size < slotSize && s.narrowAllowed(&val)
+	if narrow && s.opts.keepZero {
+		s.unspill(s.slotOf(off))
+	} else {
+		for a := off; a < off+size; a++ {
+			s.demote(s.slotOf(a))
+		}
 	}
-	if aligned8 && (spillable || !val.isPtr()) {
+	if aligned8 && !zero && (spillable || !val.isPtr()) {
 		slot := s.slotOf(off)
 		r := val
 		s.spills[slot] = &r
@@ -228,11 +261,12 @@ func (s *stackState) write(reg, off, size int, val regState, zero bool) error {
 		}
 		return nil
 	}
-	// Linux 6.6 to 7.2 keep a narrow store of a zero register as a spill,
-	// like any other scalar; the others mark its bytes zero.
-	spillZero := s.opts.narrowSpill && !s.opts.mixedZero
-	if (!zero || spillZero) && val.Type == Scalar && off%slotSize == 0 && size < slotSize && s.narrowAllowed(&val) {
+	if narrow {
 		slot := s.slotOf(off)
+		if !s.opts.narrowSpill {
+			// Linux 5.10 to 6.1 forget the zeros next to the constant.
+			s.forget(slot)
+		}
 		r := narrowSpilled(val, size)
 		s.spills[slot] = &r
 		s.sizes[slot] = uint8(size)
@@ -243,13 +277,26 @@ func (s *stackState) write(reg, off, size int, val regState, zero bool) error {
 		return nil
 	}
 	k := byteMisc
-	if zero {
+	if v, ok := val.Var.IsConst(); zero || val.Type == Scalar && ok && v == 0 {
 		k = byteZero
 	}
 	for a := off; a < off+size; a++ {
 		s.kinds[-a-1] = k
 	}
 	return nil
+}
+
+// zeroWord reports whether the four bytes at off are known to be zero.
+func (s *stackState) zeroWord(off int) bool {
+	if off > -4 || -off > s.limit {
+		return false
+	}
+	for a := off; a < off+4; a++ {
+		if !s.byteZeroKnown(-a - 1) {
+			return false
+		}
+	}
+	return true
 }
 
 // narrowAllowed reports whether a 1, 2 or 4 byte write of the scalar v is

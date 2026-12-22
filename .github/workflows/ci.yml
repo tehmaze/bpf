@@ -109,7 +109,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - uses: golangci/golangci-lint-action@v9.3.0
+      - uses: golangci/golangci-lint-action@v10.0.0
         with:
           version: v2.15.0
 
@@ -186,7 +186,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: make -C internal/harness build vet test vuln
-      - uses: golangci/golangci-lint-action@v9.3.0
+      - uses: golangci/golangci-lint-action@v10.0.0
         with:
           version: v2.15.0
           working-directory: internal/harness
@@ -204,7 +204,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: make -C tetragon build vet test
-      - uses: golangci/golangci-lint-action@v9.3.0
+      - uses: golangci/golangci-lint-action@v10.0.0
         with:
           version: v2.15.0
           working-directory: tetragon

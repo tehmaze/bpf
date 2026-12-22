@@ -102,8 +102,11 @@ type Machine struct {
 	// names is where the next name of a dentry goes.
 	names uint64
 
-	// features are the feature bits of the hooks loaded so far; the sensor
-	// keeps one mask for all hooks of a program.
+	// hooks are the hooks the machine is made for, from [WithHooks].
+	hooks []*Hook
+
+	// features are the feature bits of the programs, those of all hooks; the
+	// sensor keeps one mask for all hooks of a program.
 	features uint32
 
 	// kernel is the release the programs are checked and run against; the
@@ -125,6 +128,15 @@ type Option func(*Machine)
 // the newest kernel. The zero value, the default, restricts nothing.
 func WithKernel(v bpf.KernelVersion) Option {
 	return func(m *Machine) { m.kernel = v }
+}
+
+// WithHooks names the hooks that [Machine.LoadAt] and [Machine.LoadReturnAt]
+// will put in the machine. The programs read the features the hooks need from
+// their read-only data, which is frozen once the maps are made, so the machine
+// has to know them before: loading a hook that needs a feature none of these
+// has is an error. A return machine takes the hooks of its entry machine.
+func WithHooks(hooks ...*Hook) Option {
+	return func(m *Machine) { m.hooks = hooks }
 }
 
 // Rewrite transforms the instructions of the program named prog, as read from
@@ -182,9 +194,9 @@ func NewReturnMachine(path string, target *btf.Spec, hooks int, entry *Machine, 
 		}
 	}
 	// A return probe runs on the same kernel as its entry and over the same
-	// instructions; default to the entry's release and rewrite, which explicit
-	// options still override.
-	opts = append([]Option{WithKernel(entry.kernel), WithInstructions(entry.rewrite)}, opts...)
+	// instructions, for the same hooks; default to those of the entry, which
+	// explicit options still override.
+	opts = append([]Option{WithKernel(entry.kernel), WithInstructions(entry.rewrite), WithHooks(entry.hooks...)}, opts...)
 	m, err := newMachine(path, target, hooks, returnProgram, shared, opts...)
 	if err != nil {
 		return nil, err
@@ -258,6 +270,9 @@ func (m *Machine) loadOutput(path string, target *btf.Spec) error {
 	if err := m.rewriteObject(c); err != nil {
 		return err
 	}
+	if err := setFeatures(c, m.features); err != nil {
+		return err
+	}
 	tune(c, 1)
 	ksyms, err := c.KernelKsyms(m.Kernel)
 	if err != nil {
@@ -308,6 +323,20 @@ func tune(c *object.Collection, hooks int) {
 	}
 }
 
+// setFeatures sets the feature mask, a constant of the programs of the object,
+// as the loader does. The maps must not be made yet.
+//
+// The other constants keep their values: the unrolled loops stand in for the
+// iterator kfuncs, events go to the ring buffer, and the options that add
+// environment variables, parent binaries and debug output stay off.
+func setFeatures(c *object.Collection, mask uint32) error {
+	v, err := c.Variable("FEATURE_MASK")
+	if err != nil {
+		return err
+	}
+	return v.Set(mask)
+}
+
 func newMachine(path string, target *btf.Spec, hooks int, entry string, shared map[string]maps.Map, opts ...Option) (*Machine, error) {
 	c, err := loadObject(path, target, shared)
 	if err != nil {
@@ -325,6 +354,16 @@ func newMachine(path string, target *btf.Spec, hooks int, entry string, shared m
 		m.progType = progs.TypeTracepoint
 	case lsmProgram:
 		m.progType = progs.TypeLSM
+	}
+	for _, h := range m.hooks {
+		if entry == returnProgram {
+			m.features |= h.ReturnFeatures
+		} else {
+			m.features |= h.Features
+		}
+	}
+	if err := setFeatures(c, m.features); err != nil {
+		return nil, err
 	}
 	for i, s := range c.Maps {
 		m.byName[s.Name] = i
@@ -420,6 +459,19 @@ func (m *Machine) rewriteObject(c *object.Collection) error {
 		insns, err := m.rewrite(p.Name, slices.Clone(p.Instructions))
 		if err != nil {
 			return fmt.Errorf("program %q: rewrite: %w", p.Name, err)
+		}
+		if len(insns) != len(p.Instructions) {
+			// A rewrite can drop subprograms from the end, as for a kernel
+			// before 5.10. Their func_info goes with them: ebpf.New refuses
+			// a record past the end of the program.
+			var slots int
+			for _, ins := range insns {
+				slots += ins.Slots()
+			}
+			p.FuncInfo = slices.DeleteFunc(slices.Clone(p.FuncInfo), func(f btf.FuncInfo) bool {
+				return int(f.InsnOff) >= slots
+			})
+			p.Subprograms = nil
 		}
 		p.Instructions = insns
 	}

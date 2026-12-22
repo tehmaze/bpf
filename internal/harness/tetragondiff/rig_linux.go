@@ -171,7 +171,7 @@ func (r *rig) buildKprobe(dir string, enc *bpfpolicy.Hook, target *btf.Spec, kv 
 	if err != nil {
 		return err
 	}
-	if r.m, err = bpfpolicy.NewMachine(entryPath, target, bpfpolicy.WithKernel(kv), bpfpolicy.WithInstructions(rwEntry)); err != nil {
+	if r.m, err = bpfpolicy.NewMachine(entryPath, target, bpfpolicy.WithKernel(kv), bpfpolicy.WithInstructions(rwEntry), bpfpolicy.WithHooks(enc)); err != nil {
 		return fmt.Errorf("the machine: %w", err)
 	}
 	if err = r.m.LoadAt(0, enc); err != nil {

@@ -174,7 +174,7 @@ func newMultiRigs(dir string, plan *Plan, target *btf.Spec, kv bpf.KernelVersion
 	if err != nil {
 		return nil, err
 	}
-	if base.m, err = bpfpolicy.NewMultiMachine(entryPath, target, n, bpfpolicy.WithKernel(kv), bpfpolicy.WithInstructions(rwEntry)); err != nil {
+	if base.m, err = bpfpolicy.NewMultiMachine(entryPath, target, n, bpfpolicy.WithKernel(kv), bpfpolicy.WithInstructions(rwEntry), bpfpolicy.WithHooks(encs...)); err != nil {
 		return nil, fmt.Errorf("the machine: %w", err)
 	}
 	for i := range encs {

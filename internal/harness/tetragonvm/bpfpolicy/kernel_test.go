@@ -60,7 +60,7 @@ func TestOverrideKernel(t *testing.T) {
 	} {
 		t.Run(tc.kernel.String(), func(t *testing.T) {
 			m, err := NewMachine(filepath.Join(tetragonobj.Dir(t), "bpf_generic_kprobe_v53.o"), kernelbtf.Spec(t, tc.btf),
-				WithKernel(tc.kernel), WithInstructions(oldHelpers))
+				WithKernel(tc.kernel), WithInstructions(oldHelpers), WithHooks(enc))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -95,12 +95,12 @@ func TestOverrideKernel(t *testing.T) {
 // namespaces, but not in one.
 func TestTimeNamespace(t *testing.T) {
 	tetragonobj.Require(t)
-	m, err := NewMachine(filepath.Join(tetragonobj.Dir(t), "bpf_generic_kprobe_v53.o"), kernelbtf.Spec(t, "5.4"),
-		WithKernel(bpf.KernelVersion{Major: 5, Minor: 4}), WithInstructions(oldHelpers))
+	enc, err := Encode(parse(t, filepath.Join(corpus, "override-errno")).Hooks()[0])
 	if err != nil {
 		t.Fatal(err)
 	}
-	enc, err := Encode(parse(t, filepath.Join(corpus, "override-errno")).Hooks()[0])
+	m, err := NewMachine(filepath.Join(tetragonobj.Dir(t), "bpf_generic_kprobe_v53.o"), kernelbtf.Spec(t, "5.4"),
+		WithKernel(bpf.KernelVersion{Major: 5, Minor: 4}), WithInstructions(oldHelpers), WithHooks(enc))
 	if err != nil {
 		t.Fatal(err)
 	}

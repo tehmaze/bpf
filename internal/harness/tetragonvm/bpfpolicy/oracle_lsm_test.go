@@ -24,13 +24,14 @@ const (
 	lsmOutputName = "bpf_generic_lsm_output_v61.o"
 )
 
-// lsmMachine loads the generic LSM objects for the hook, or skips the test
+// lsmMachine loads the generic LSM objects for the LSM hook, with the encoded
+// hooks to load in them, or skips the test
 // when the objects or the kernel BTF are not available.
-func lsmMachine(t *testing.T, hook string) *Machine {
+func lsmMachine(t *testing.T, hook string, hooks ...*Hook) *Machine {
 	t.Helper()
 	tetragonobj.Require(t)
 	dir := tetragonobj.Dir(t)
-	m, err := NewLSMMachine(filepath.Join(dir, lsmCoreName), filepath.Join(dir, lsmOutputName), kernelbtf.Spec(t, "6.12"), hook)
+	m, err := NewLSMMachine(filepath.Join(dir, lsmCoreName), filepath.Join(dir, lsmOutputName), kernelbtf.Spec(t, "6.12"), hook, WithHooks(hooks...))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +65,7 @@ func oracleLSM(t *testing.T, dir string) (agree, posted int) {
 		t.Fatal(err)
 	}
 	enc.Mode = PolicyMode(pol)
-	m := lsmMachine(t, h.Call)
+	m := lsmMachine(t, h.Call, enc)
 	if err := m.Load(enc); err != nil {
 		t.Fatal(err)
 	}

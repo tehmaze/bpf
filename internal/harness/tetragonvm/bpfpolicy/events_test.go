@@ -92,7 +92,7 @@ func TestPerfEvents(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				ring, perf := machineFor(t, objectName, 1), machineFor(t, "bpf_generic_kprobe_v53.o", 1)
+				ring, perf := machineFor(t, objectName, enc), machineFor(t, "bpf_generic_kprobe_v53.o", enc)
 				for _, m := range []*Machine{ring, perf} {
 					if err := m.LoadAt(0, enc); err != nil {
 						t.Fatal(err)

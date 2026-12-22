@@ -18,12 +18,12 @@ import (
 // uprobeName is the generic uprobe object for kernels from 6.1.
 const uprobeName = "bpf_generic_uprobe_v61.o"
 
-// uprobeMachine loads the generic uprobe object, or skips the test when the
+// uprobeMachine loads the generic uprobe object for the hook, or skips the test when the
 // object or the kernel BTF are not available.
-func uprobeMachine(t *testing.T) *Machine {
+func uprobeMachine(t *testing.T, enc *Hook) *Machine {
 	t.Helper()
 	tetragonobj.Require(t)
-	m, err := NewUprobeMachine(filepath.Join(tetragonobj.Dir(t), uprobeName), kernelbtf.Spec(t, "6.12"))
+	m, err := NewUprobeMachine(filepath.Join(tetragonobj.Dir(t), uprobeName), kernelbtf.Spec(t, "6.12"), WithHooks(enc))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +49,7 @@ func oracleUprobe(t *testing.T, dir string) (agree, posted int) {
 		t.Fatal(err)
 	}
 	enc.Mode = PolicyMode(pol)
-	m := uprobeMachine(t)
+	m := uprobeMachine(t, enc)
 	if err := m.Load(enc); err != nil {
 		t.Fatal(err)
 	}

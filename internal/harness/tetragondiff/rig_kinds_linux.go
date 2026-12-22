@@ -44,7 +44,7 @@ func (r *rig) buildLSM(dir string, enc *bpfpolicy.Hook, target *btf.Spec, kv bpf
 	if err != nil {
 		return err
 	}
-	if r.m, err = bpfpolicy.NewLSMMachine(paths[0], paths[1], target, hook, bpfpolicy.WithKernel(kv), bpfpolicy.WithInstructions(rw)); err != nil {
+	if r.m, err = bpfpolicy.NewLSMMachine(paths[0], paths[1], target, hook, bpfpolicy.WithKernel(kv), bpfpolicy.WithInstructions(rw), bpfpolicy.WithHooks(enc)); err != nil {
 		return fmt.Errorf("the machine: %w", err)
 	}
 	if err = r.m.LoadAt(0, enc); err != nil {
@@ -159,7 +159,7 @@ func (r *rig) buildUprobe(dir string, enc *bpfpolicy.Hook, target *btf.Spec, kv 
 	if err != nil {
 		return err
 	}
-	if r.m, err = bpfpolicy.NewUprobeMachine(paths[0], target, bpfpolicy.WithKernel(kv), bpfpolicy.WithInstructions(rw)); err != nil {
+	if r.m, err = bpfpolicy.NewUprobeMachine(paths[0], target, bpfpolicy.WithKernel(kv), bpfpolicy.WithInstructions(rw), bpfpolicy.WithHooks(enc)); err != nil {
 		return fmt.Errorf("the machine: %w", err)
 	}
 	if err = r.m.LoadAt(0, enc); err != nil {

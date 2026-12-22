@@ -64,7 +64,7 @@ func TestPlainLSMMachine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := bpfpolicy.NewLSMMachine(paths[0], paths[1], target, h.Call, bpfpolicy.WithKernel(kv), bpfpolicy.WithInstructions(rw))
+	m, err := bpfpolicy.NewLSMMachine(paths[0], paths[1], target, h.Call, bpfpolicy.WithKernel(kv), bpfpolicy.WithInstructions(rw), bpfpolicy.WithHooks(enc))
 	if err != nil {
 		t.Fatal(err)
 	}

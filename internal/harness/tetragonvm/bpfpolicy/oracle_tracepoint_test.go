@@ -42,11 +42,11 @@ func tpFormat(t *testing.T, subsystem, event string) *ctx.Format {
 // tpMachine loads the generic tracepoint object for the tracepoint with
 // format f, or skips the test when the objects or the kernel BTF are not
 // available.
-func tpMachine(t *testing.T, f *ctx.Format) *Machine {
+func tpMachine(t *testing.T, f *ctx.Format, enc *Hook) *Machine {
 	t.Helper()
 	tetragonobj.Require(t)
 	spec := kernelbtf.Spec(t, "6.12")
-	m, err := NewTracepointMachine(filepath.Join(tetragonobj.Dir(t), tracepointObject), spec, f)
+	m, err := NewTracepointMachine(filepath.Join(tetragonobj.Dir(t), tracepointObject), spec, f, WithHooks(enc))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func newTPSetup(t *testing.T, pol *tetragon.Policy) *tpSetup {
 			t.Fatalf("hook %d: %v", i, err)
 		}
 		enc.Mode = PolicyMode(pol)
-		m := tpMachine(t, f)
+		m := tpMachine(t, f, enc)
 		if err := m.Load(enc); err != nil {
 			t.Fatalf("hook %d: %v", i, err)
 		}

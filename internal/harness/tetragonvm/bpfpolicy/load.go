@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/tehmaze/bpf/ebpf/btf"
 	"github.com/tehmaze/bpf/ebpf/maps"
 )
 
@@ -22,21 +21,29 @@ func (m *Machine) Load(h *Hook) error {
 
 // LoadAt puts what the sensor loads for the hook with the given index into
 // the maps of the machine: the event configuration and the selector buffer at
-// that index, the maps of the filters and the constants that switch features
-// of the programs on. The sensor loads the hooks of a kprobe-multi program in
-// order, and what is not keyed by hook is keyed by what the hook numbers
-// itself: the matchBinaries of selector 2 of a hook replaces that of selector
-// 2 of the hooks before it, and the feature mask adds up.
+// that index and the maps of the filters. The sensor loads the hooks of a
+// kprobe-multi program in order, and what is not keyed by hook is keyed by
+// what the hook numbers itself: the matchBinaries of selector 2 of a hook
+// replaces that of selector 2 of the hooks before it. The machine has to be
+// made with [WithHooks] for the features of the hook.
 func (m *Machine) LoadAt(index uint32, h *Hook) error {
-	if err := m.WriteHookTo(machineWriter{m}, index, h); err != nil {
+	if err := m.needFeatures(h.Features); err != nil {
 		return err
 	}
-	m.features |= h.Features
-	return m.rodata()
+	return m.WriteHookTo(machineWriter{m}, index, h)
 }
 
-// WriteHookTo writes the maps of LoadAt for the hook to w, leaving the feature
-// mask and .rodata, a load-time concern of the pure-Go machine, to the caller.
+// needFeatures checks that the programs were loaded with the given features.
+func (m *Machine) needFeatures(mask uint32) error {
+	if missing := mask &^ m.features; missing != 0 {
+		return fmt.Errorf("bpfpolicy: the hook needs the features %#x, which the machine was not made with (WithHooks)", missing)
+	}
+	return nil
+}
+
+// WriteHookTo writes the maps of LoadAt for the hook to w. The feature mask is
+// not in a map of the hook but in the read-only data of the programs, which the
+// caller sets when it loads them.
 func (m *Machine) WriteHookTo(w MapWriter, index uint32, h *Hook) error {
 	cfg, err := m.eventConfig(h)
 	if err != nil {
@@ -166,24 +173,23 @@ func (m *Machine) WriteHookTo(w MapWriter, index uint32, h *Hook) error {
 }
 
 // LoadReturnAt puts what the sensor loads for the return probe of a hook
-// into the machine of the return probes: the same event configuration, the
-// selector buffer with the return filters and actions, and the feature mask
-// of those. index is the position among the hooks that have a return probe.
+// into the machine of the return probes: the same event configuration and the
+// selector buffer with the return filters and actions. index is the position
+// among the hooks that have a return probe.
 func (m *Machine) LoadReturnAt(index uint32, h *Hook) error {
 	r := m.Return
 	if r == nil {
 		return errors.New("bpfpolicy: the machine has no return probe object")
 	}
-	if err := r.WriteReturnHookTo(machineWriter{r}, index, h); err != nil {
+	if err := r.needFeatures(h.ReturnFeatures); err != nil {
 		return err
 	}
-	r.features |= h.ReturnFeatures
-	return r.rodata()
+	return r.WriteReturnHookTo(machineWriter{r}, index, h)
 }
 
 // WriteReturnHookTo writes the maps of LoadReturnAt for the hook to w; like
-// WriteHookTo it leaves the feature mask and .rodata to the caller. m is the
-// machine of the return probes.
+// WriteHookTo it leaves the feature mask to the caller. m is the machine of the
+// return probes.
 func (m *Machine) WriteReturnHookTo(w MapWriter, index uint32, h *Hook) error {
 	cfg, err := m.eventConfig(h)
 	if err != nil {
@@ -286,64 +292,4 @@ func (m *Machine) eventConfig(h *Hook) ([]byte, error) {
 		}
 	}
 	return r.bytes()
-}
-
-// rodata sets the constants the loader rewrites: the feature mask of the
-// selectors, and the configuration shared with the exec sensor.
-func (m *Machine) rodata() error {
-	if err := m.patch(".rodata", "FEATURE_MASK", uint64(m.features), 4); err != nil {
-		return err
-	}
-	if m.output != nil {
-		m.output.features = m.features
-		if err := m.output.rodata(); err != nil {
-			return err
-		}
-	}
-	// The unrolled loops stand in for the iterator kfuncs, and events go to
-	// the ring buffer; the options that add environment variables, parent
-	// binaries and debug output stay off.
-	return nil
-}
-
-// patch writes the value of the constant name in the read-only data section
-// sec of the object.
-func (m *Machine) patch(sec, name string, v uint64, size int) error {
-	i, ok := m.byName[sec]
-	if !ok {
-		return fmt.Errorf("no section %q", sec)
-	}
-	off, err := varOffset(m.Collection.BTF, sec, name)
-	if err != nil {
-		return err
-	}
-	cur := append([]byte(nil), m.Collection.Maps[i].Init...)
-	if off+size > len(cur) {
-		return fmt.Errorf("%s in %s is out of range", name, sec)
-	}
-	switch size {
-	case 1:
-		cur[off] = byte(v)
-	case 4:
-		binary.LittleEndian.PutUint32(cur[off:], uint32(v))
-	case 8:
-		binary.LittleEndian.PutUint64(cur[off:], v)
-	default:
-		return errors.New("bad size")
-	}
-	return m.update(sec, key32(0), cur)
-}
-
-// varOffset is the offset of the variable name in the data section sec.
-func varOffset(spec *btf.Spec, sec, name string) (int, error) {
-	ds := spec.Datasec(sec)
-	if ds == nil {
-		return 0, fmt.Errorf("no data section %q", sec)
-	}
-	for _, s := range ds.Secs {
-		if t := spec.Type(s.Type); t != nil && t.Name == name {
-			return int(s.Offset), nil
-		}
-	}
-	return 0, fmt.Errorf("no variable %q in %q", name, sec)
 }

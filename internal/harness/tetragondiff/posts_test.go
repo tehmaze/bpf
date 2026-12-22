@@ -69,7 +69,7 @@ func TestReturnHooksMatchPolicy(t *testing.T) {
 			t.Fatal(err)
 		}
 		enc.Mode = bpfpolicy.PolicyMode(plan.Policy)
-		m, err := bpfpolicy.NewMachine(filepath.Join(dir, entry), target)
+		m, err := bpfpolicy.NewMachine(filepath.Join(dir, entry), target, bpfpolicy.WithHooks(enc))
 		if err != nil {
 			t.Fatal(err)
 		}

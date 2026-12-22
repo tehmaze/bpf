@@ -29,7 +29,7 @@ func machineOf(t *testing.T, plan *Plan, idx int) *bpfpolicy.Machine {
 		t.Fatal(err)
 	}
 	enc.Mode = bpfpolicy.PolicyMode(plan.Policy)
-	m, err := bpfpolicy.NewMachine(filepath.Join(dir, entry), target)
+	m, err := bpfpolicy.NewMachine(filepath.Join(dir, entry), target, bpfpolicy.WithHooks(enc))
 	if err != nil {
 		t.Fatal(err)
 	}

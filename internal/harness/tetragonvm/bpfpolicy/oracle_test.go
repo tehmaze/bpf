@@ -27,20 +27,14 @@ const (
 
 const corpus = "../../../../tetragon/testdata/oracle/v1.8.0"
 
-// machine loads the object, or skips the test when the objects or the
-// kernel BTF are not available.
-func machine(t *testing.T) *Machine {
-	t.Helper()
-	return machineFor(t, objectName, 1)
-}
-
-// machineFor loads object name with room for the given number of hooks.
-func machineFor(t *testing.T, name string, hooks int) *Machine {
+// machineFor loads object name with room for the given hooks, or skips the
+// test when the objects or the kernel BTF are not available.
+func machineFor(t *testing.T, name string, hooks ...*Hook) *Machine {
 	t.Helper()
 	tetragonobj.Require(t)
 	obj := filepath.Join(tetragonobj.Dir(t), name)
 	spec := kernelbtf.Spec(t, "6.12")
-	m, err := NewMultiMachine(obj, spec, hooks)
+	m, err := NewMultiMachine(obj, spec, len(hooks), WithHooks(hooks...))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -266,15 +260,22 @@ func loadMachines(t *testing.T, pol *tetragon.Policy, multi bool) (machines []*M
 	hooks := pol.Hooks()
 	machines = make([]*Machine, len(hooks))
 	rank = make([]uint32, len(hooks))
+	encs := make([]*Hook, len(hooks))
 	var nret int
 	for i, h := range hooks {
+		enc, err := Encode(h)
+		if err != nil {
+			t.Fatalf("hook %d: %v", i, err)
+		}
+		enc.Mode = PolicyMode(pol)
+		encs[i] = enc
 		if h.Return {
 			rank[i] = uint32(nret) //nolint:gosec // a small count.
 			nret++
 		}
 	}
 	if multi {
-		machines[0] = machineFor(t, multiName, len(hooks))
+		machines[0] = machineFor(t, multiName, encs...)
 		if nret > 0 {
 			returnMachineFor(t, returnMultiName, nret, machines[0])
 		}
@@ -283,25 +284,20 @@ func loadMachines(t *testing.T, pol *tetragon.Policy, multi bool) (machines []*M
 		}
 	}
 	for i, h := range hooks {
-		enc, err := Encode(h)
-		if err != nil {
-			t.Fatalf("hook %d: %v", i, err)
-		}
-		enc.Mode = PolicyMode(pol)
 		at, retAt := uint32(0), uint32(0)
 		if multi {
 			at, retAt = uint32(i), rank[i] //nolint:gosec // a small count.
 		} else {
-			machines[i] = machine(t)
+			machines[i] = machineFor(t, objectName, encs[i])
 			if h.Return {
 				returnMachineFor(t, returnObjectName, 1, machines[i])
 			}
 		}
-		if err := machines[i].LoadAt(at, enc); err != nil {
+		if err := machines[i].LoadAt(at, encs[i]); err != nil {
 			t.Fatalf("hook %d: %v", i, err)
 		}
 		if h.Return {
-			if err := machines[i].LoadReturnAt(retAt, enc); err != nil {
+			if err := machines[i].LoadReturnAt(retAt, encs[i]); err != nil {
 				t.Fatalf("hook %d: %v", i, err)
 			}
 		}

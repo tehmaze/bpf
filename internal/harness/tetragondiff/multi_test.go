@@ -218,6 +218,21 @@ func TestMultiRecordedPosts(t *testing.T) {
 	}
 }
 
+// encodeHooks encodes the hooks of a plan, in order.
+func encodeHooks(t *testing.T, plan *Plan) []*bpfpolicy.Hook {
+	t.Helper()
+	var encs []*bpfpolicy.Hook
+	for i, h := range plan.Hooks {
+		enc, err := bpfpolicy.Encode(h)
+		if err != nil {
+			t.Fatalf("hook %d: %v", i, err)
+		}
+		enc.Mode = bpfpolicy.PolicyMode(plan.Policy)
+		encs = append(encs, enc)
+	}
+	return encs
+}
+
 // TestMultiMachineMatchesRecord loads each multi case in one machine of the
 // kprobe-multi objects, as the agent does, fills it hook by hook, and checks
 // that the hooks which post for each step are those the recorded run posted
@@ -238,16 +253,12 @@ func TestMultiMachineMatchesRecord(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			m, err := bpfpolicy.NewMultiMachine(filepath.Join(dir, entry), target, len(plan.Hooks))
+			encs := encodeHooks(t, plan)
+			m, err := bpfpolicy.NewMultiMachine(filepath.Join(dir, entry), target, len(encs), bpfpolicy.WithHooks(encs...))
 			if err != nil {
 				t.Fatal(err)
 			}
-			for i, h := range plan.Hooks {
-				enc, err := bpfpolicy.Encode(h)
-				if err != nil {
-					t.Fatal(err)
-				}
-				enc.Mode = bpfpolicy.PolicyMode(plan.Policy)
+			for i, enc := range encs {
 				if err := m.LoadAt(uint32(i), enc); err != nil { //nolint:gosec // a small count
 					t.Fatal(err)
 				}
@@ -269,12 +280,7 @@ func TestMultiMachineMatchesRecord(t *testing.T) {
 					if !h.Return {
 						continue
 					}
-					enc, err := bpfpolicy.Encode(h)
-					if err != nil {
-						t.Fatal(err)
-					}
-					enc.Mode = bpfpolicy.PolicyMode(plan.Policy)
-					if err := m.LoadReturnAt(rank[i], enc); err != nil {
+					if err := m.LoadReturnAt(rank[i], encs[i]); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -327,16 +333,12 @@ func TestEventsCarryFuncID(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := bpfpolicy.NewMultiMachine(filepath.Join(dir, entry), target, len(plan.Hooks))
+	encs := encodeHooks(t, plan)
+	m, err := bpfpolicy.NewMultiMachine(filepath.Join(dir, entry), target, len(encs), bpfpolicy.WithHooks(encs...))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i, h := range plan.Hooks {
-		enc, err := bpfpolicy.Encode(h)
-		if err != nil {
-			t.Fatal(err)
-		}
-		enc.Mode = bpfpolicy.PolicyMode(plan.Policy)
+	for i, enc := range encs {
 		if err := m.LoadAt(uint32(i), enc); err != nil { //nolint:gosec // a small count
 			t.Fatal(err)
 		}

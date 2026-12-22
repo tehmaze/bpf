@@ -198,6 +198,7 @@ func helperNamed(t *testing.T, name string) int32 {
 // TestOracleCopyFromUserInAnyType calls bpf_copy_from_user, which may sleep,
 // in a program of every type that did not ask to sleep.
 func TestOracleCopyFromUserInAnyType(t *testing.T) {
+	needDisposableMaps(t)
 	k, rel := RunningKernel()
 	for _, e := range cilEnvs {
 		insns, err := cilProgram(e, pktCall(pktHelper{name: "copy_from_user", args: "ws0"}, ebpf.HelperCopyFromUser, -1))

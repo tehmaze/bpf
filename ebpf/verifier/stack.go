@@ -280,6 +280,9 @@ func (s *stackState) write(reg, off, size int, val regState, zero bool) error {
 		}
 		return nil
 	}
+	if !zero && off%slotSize == 0 && size < slotSize && s.forgetsZeros(&val) {
+		s.forget(s.slotOf(off))
+	}
 	k := byteMisc
 	if v, ok := val.Var.IsConst(); zero || val.Type == Scalar && ok && v == 0 {
 		k = byteZero
@@ -318,6 +321,13 @@ func (s *stackState) narrowAllowed(v *regState) bool {
 	}
 	_, ok := v.Var.IsConst()
 	return s.opts.constSpill && ok
+}
+
+// forgetsZeros reports whether a 1, 2 or 4 byte write of v at the start of a
+// slot makes the zeros next to it unknown. Linux 5.10 to 6.1 do that when
+// something is known about the value.
+func (s *stackState) forgetsZeros(v *regState) bool {
+	return s.opts.constSpill && !s.opts.narrowSpill && v.Type == Scalar && v.Var != unknownScalar().Var
 }
 
 // narrowSpilled is the register that a write of its low size bytes leaves in

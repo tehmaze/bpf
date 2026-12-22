@@ -22,6 +22,7 @@
 prog:lirc_mode2 | debian-12,debian-13,oracle-10-uek8,oracle-9-uek8,oracle-9-uek8-arm64,ubuntu-22.04,ubuntu-22.04-hwe,ubuntu-24.04,ubuntu-24.04-hwe,ubuntu-26.04,ubuntu-26.04-hwe | absent | CONFIG_BPF_LIRC_MODE2 is not set: the distribution kernels have no infrared decoder program type (the config facts of the profile say so).
 attach:lirc_mode2 | debian-12,debian-13,oracle-10-uek8,oracle-9-uek8,oracle-9-uek8-arm64,ubuntu-22.04,ubuntu-22.04-hwe,ubuntu-24.04,ubuntu-24.04-hwe,ubuntu-26.04,ubuntu-26.04-hwe | absent | same as prog:lirc_mode2: the attach type belongs to the program type that the configuration leaves out.
 map:inode_storage | ubuntu-22.04,ubuntu-22.04-hwe,ubuntu-24.04 | absent | CONFIG_LSM lists no bpf (landlock,lockdown,yama,integrity,apparmor), so the BPF LSM is not active at boot and the kernel refuses to create the map (EOPNOTSUPP); Ubuntu 26.04 lists bpf and has the map.
+attach:trace_kprobe_multi | debian-12 | absent | CONFIG_FPROBE is not set in the 6.1 kernel of Debian 12, and BPF_LINK_CREATE answers EOPNOTSUPP; Debian 13 has it.
 
 # Features that arm64 got in a later release than x86_64, which Mainline
 # describes.

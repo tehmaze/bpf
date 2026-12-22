@@ -111,10 +111,11 @@
 - prog lirc_mode2: present -> absent
 - attach lirc_mode2: present -> absent
 
-## debian-12 base 6.1 backported 1 missing 2
+## debian-12 base 6.1 backported 1 missing 3
 + isa gotol: absent -> present
 - prog lirc_mode2: present -> absent
 - attach lirc_mode2: present -> absent
+- attach trace_kprobe_multi: present -> absent
 
 ## debian-13 base 6.12 backported 0 missing 2
 - prog lirc_mode2: present -> absent

@@ -1,6 +1,7 @@
 package lint
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -9,16 +10,19 @@ import (
 
 // recordedProfiles are kernel profiles the symbols package ships, which stand
 // in for a running kernel when a policy is linted offline. syscall is the
-// arch-specific entry wrapper a write(2) kprobe resolves through.
+// arch-specific entry wrapper a write(2) kprobe resolves through, and modules
+// the number of modules that were loaded when the kernel was recorded.
 var recordedProfiles = []struct {
 	name    string
 	arch    string
 	release string
 	syscall string
+	modules int
 }{
-	{"oracle-9-uek8", "x86_64", "6.12.0-204.92.4.2.el9uek.x86_64", "__x64_sys_write"},
-	{"oracle-9-uek8-arm64", "arm64", "6.12.0-204.92.4.2.el9uek.aarch64", "__arm64_sys_write"},
-	{"oracle-10-uek8", "x86_64", "6.12.0-202.76.4.4.el10uek.x86_64", "__x64_sys_write"},
+	{"oracle-9-uek8", "x86_64", "6.12.0-204.92.4.2.el9uek.x86_64", "__x64_sys_write", 60},
+	{"oracle-9-uek8-arm64", "arm64", "6.12.0-204.92.4.2.el9uek.aarch64", "__arm64_sys_write", 47},
+	{"oracle-10-uek8", "x86_64", "6.12.0-202.76.4.4.el10uek.x86_64", "__x64_sys_write", 66},
+	{"centos-stream-9", "x86_64", "5.14.0-775.el9.x86_64", "__x64_sys_write", 0},
 }
 
 func TestRecordedProfilesLoad(t *testing.T) {
@@ -35,6 +39,12 @@ func TestRecordedProfilesLoad(t *testing.T) {
 
 			if p.Release != rp.release {
 				t.Errorf("Release = %q, want %q", p.Release, rp.release)
+			}
+
+			// xfs is a module on all of these kernels, and is loaded where any are.
+			xfs := rp.modules > 0
+			if len(p.Modules) != rp.modules || slices.Contains(p.Modules, "xfs") != xfs || p.HasFunction("xfs_file_open") != xfs {
+				t.Errorf("%d modules, want %d; xfs and its functions listed: want %v: %v", len(p.Modules), rp.modules, xfs, p.Modules)
 			}
 
 			if !p.HasFunction("security_file_open") {

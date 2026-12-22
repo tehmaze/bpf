@@ -26,12 +26,12 @@ func TestLint(t *testing.T) {
 			name: "clean policy", args: with(lintdata + "/ok.yaml"), code: exitOK,
 		},
 		{
-			name: "missing kprobe symbol", args: with(lintdata + "/missing-kprobe.yaml"), code: exitError,
-			stdout: []string{`error missing-kprobe/kprobe no_such_function: function "no_such_function" not in this kernel`},
+			name: "missing kprobe symbol", args: with(lintdata + "/missing-kprobe.yaml"), code: exitOK,
+			stdout: []string{`warning missing-kprobe/kprobe no_such_function: cannot tell: function "no_such_function" is not in the kernel profile`, "recorded modules: nf_tables, xfs"},
 		},
 		{
-			name: "missing tracepoint", args: with(lintdata + "/missing-tracepoint.yaml"), code: exitError,
-			stdout: []string{"error missing-tracepoint/tracepoint sched/no_such_event: tracepoint sched:no_such_event not in this kernel"},
+			name: "missing tracepoint", args: with(lintdata + "/missing-tracepoint.yaml"), code: exitOK,
+			stdout: []string{"warning missing-tracepoint/tracepoint sched/no_such_event: cannot tell: tracepoint sched:no_such_event is not in the kernel profile"},
 		},
 		{
 			name: "override target not injectable", args: with(lintdata + "/override-not-injectable.yaml"), code: exitError,
@@ -43,7 +43,7 @@ func TestLint(t *testing.T) {
 		},
 		{
 			name: "warning shown with -W", args: with("-W", lintdata+"/ignore-missing.yaml"), code: exitOK,
-			stdout: []string{`warning ignore-missing/kprobe no_such_function: function "no_such_function" not in this kernel`},
+			stdout: []string{`warning ignore-missing/kprobe no_such_function: function "no_such_function" is not in the kernel profile; callNotFound ignores it`},
 		},
 		{
 			name: "what cannot be told is shown without -W", args: with(lintdata + "/override-ok.yaml"), code: exitOK,
@@ -57,6 +57,26 @@ func TestLint(t *testing.T) {
 		{
 			name: "syscall override on a kernel that has it", code: exitOK,
 			args:    []string{"lint", "-profile", "oracle-9-uek8", lintdata + "/override-ok.yaml"},
+			noStdio: []string{"warning", "error"},
+		},
+		{
+			name: "tracepoint index of a mainline kernel on EL9", code: exitError,
+			args:   []string{"lint", "-profile", "centos-stream-9", lintdata + "/syscall-index.yaml"},
+			stdout: []string{"error syscall-index/tracepoint raw_syscalls/sys_enter: argument index 4 is the field common_preempt_lazy_count on this kernel"},
+		},
+		{
+			name: "tracepoint index of a mainline kernel on UEK8", code: exitOK,
+			args:    []string{"lint", "-profile", "oracle-9-uek8", lintdata + "/syscall-index.yaml"},
+			noStdio: []string{"warning", "error"},
+		},
+		{
+			name: "function of a module that was not recorded", code: exitOK,
+			args:   []string{"lint", "-profile", "centos-stream-9", lintdata + "/module-kprobe.yaml"},
+			stdout: []string{`warning module-kprobe/kprobe xfs_file_open: cannot tell: function "xfs_file_open"`, "no modules were recorded"},
+		},
+		{
+			name: "function of a module that was recorded", code: exitOK,
+			args:    []string{"lint", "-profile", "oracle-9-uek8", lintdata + "/module-kprobe.yaml"},
 			noStdio: []string{"warning", "error"},
 		},
 		{
@@ -79,8 +99,8 @@ func TestLint(t *testing.T) {
 			code: exitOK,
 		},
 		{
-			name: "one bad file among good ones", args: with(lintdata+"/ok.yaml", lintdata+"/missing-kprobe.yaml"), code: exitError,
-			stdout: []string{"missing-kprobe"}, noStdio: []string{"ok/"},
+			name: "one bad file among good ones", args: with(lintdata+"/ok.yaml", lintdata+"/override-not-injectable.yaml"), code: exitError,
+			stdout: []string{"override-not-injectable"}, noStdio: []string{"ok/"},
 		},
 		{
 			name: "unparsable policy", args: with("testdata/broken.yaml"), code: exitError,

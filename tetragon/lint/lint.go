@@ -209,9 +209,14 @@ func (l *linter) kprobe(h *tetragon.Hook, label string, override bool) {
 
 		switch {
 		case len(found) == 0 && h.IgnoreCallNotFound:
-			l.add(SeverityWarning, label, "function %q not in this kernel (ignored by callNotFound)", name)
-		case len(found) == 0:
+			l.add(SeverityWarning, label, "function %q is not in the kernel profile; callNotFound ignores it if the kernel lacks it%s", name, didYouMean(l.kern.Functions, name))
+		case len(found) == 0 && h.Syscall:
+			// A system call is built into the kernel, never in a module.
 			l.add(SeverityError, label, "function %q not in this kernel", name)
+		case len(found) == 0 && l.kern.Blacklisted(name):
+			l.add(SeverityError, label, "function %q is on the kernel's kprobe blacklist and cannot be probed", name)
+		case len(found) == 0:
+			l.missing(label, fmt.Sprintf("function %q", name), l.kern.Functions, name)
 		case override && h.Syscall:
 			if !slices.ContainsFunc(found, l.kern.CanOverride) {
 				l.add(SeverityError, label, "Override target %q is not on the kernel's error-injection list", name)
@@ -275,6 +280,62 @@ func (l *linter) fmodRet() kernel.State {
 	return kernel.Unknown
 }
 
+// missing reports a function or tracepoint, called what, that the profile does
+// not list. It can be in a module that was not loaded when the kernel was
+// recorded, so its absence does not settle whether the kernel has it.
+func (l *linter) missing(label, what string, list []string, name string) {
+	l.cannotTell(label, "cannot tell: %s is not in the kernel profile, but it can be in a module the profile does not cover (%s)%s",
+		what, recordedModules(l.kern.Modules), didYouMean(list, name))
+}
+
+// maxModuleNames is how many modules a finding names; a longer list is counted.
+const maxModuleNames = 5
+
+func recordedModules(mods []string) string {
+	switch n := len(mods); {
+	case n == 0:
+		return "no modules were recorded"
+	case n <= maxModuleNames:
+		return "recorded modules: " + strings.Join(mods, ", ")
+	default:
+		return fmt.Sprintf("%d modules were recorded", n)
+	}
+}
+
+// didYouMean suggests the first name of list that is one typing error away from
+// name, for the end of a message; it is empty if there is none.
+func didYouMean(list []string, name string) string {
+	if i := slices.IndexFunc(list, func(s string) bool { return oneEdit(s, name) }); i >= 0 {
+		return fmt.Sprintf("; did you mean %q?", list[i])
+	}
+
+	return ""
+}
+
+// oneEdit reports whether a and b differ by one byte that is added, dropped or
+// replaced, or by two neighbours that are swapped.
+func oneEdit(a, b string) bool {
+	if len(a) < len(b) {
+		a, b = b, a
+	}
+
+	if len(a)-len(b) > 1 || a == b {
+		return false
+	}
+
+	i := 0
+	for i < len(b) && a[i] == b[i] {
+		i++
+	}
+
+	if len(a) > len(b) {
+		return a[i+1:] == b[i:]
+	}
+
+	return a[i+1:] == b[i+1:] ||
+		i+1 < len(a) && a[i] == b[i+1] && a[i+1] == b[i] && a[i+2:] == b[i+2:]
+}
+
 // resolve returns the symbols that name denotes in the kernel: the function
 // itself and, for a syscall, its architecture wrappers.
 func (l *linter) resolve(h *tetragon.Hook, name string) []string {
@@ -307,7 +368,8 @@ func (l *linter) tracepoint(h *tetragon.Hook, label string) {
 		if h.Raw {
 			l.cannotTell(label, "raw tracepoint %s:%s not found; cannot be fully verified offline", h.Subsystem, h.Event)
 		} else {
-			l.add(SeverityError, label, "tracepoint %s:%s not in this kernel", h.Subsystem, h.Event)
+			name := h.Subsystem + ":" + h.Event
+			l.missing(label, "tracepoint "+name, l.kern.Tracepoints, name)
 		}
 	}
 

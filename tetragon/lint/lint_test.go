@@ -121,7 +121,7 @@ func TestLint(t *testing.T) {
 		{name: "all ok with nil features", policy: "ok", kern: kern},
 		{
 			name: "missing kprobe symbol", policy: "missing-kprobe", kern: kern, feat: new612,
-			want: []string{`error: function "no_such_function" not in this kernel`},
+			want: []string{`warning: cannot tell: function "no_such_function" is not in the kernel profile, but it can be in a module the profile does not cover (no modules were recorded)`},
 		},
 		{
 			name: "callNotFound downgrades to a warning", policy: "ignore-missing", kern: kern, feat: new612,
@@ -153,7 +153,37 @@ func TestLint(t *testing.T) {
 		},
 		{
 			name: "missing tracepoint", policy: "missing-tracepoint", kern: kern, feat: new612,
-			want: []string{"error: tracepoint sched:no_such_event not in this kernel"},
+			want: []string{"warning: cannot tell: tracepoint sched:no_such_event is not in the kernel profile, but it can be in a module the profile does not cover (no modules were recorded)"},
+		},
+		{
+			name: "missing kprobe symbol, some modules recorded", policy: "missing-kprobe", feat: new612,
+			kern: mp(kern, func(p *symbols.Profile) { p.Modules = []string{"btrfs", "xfs"} }),
+			want: []string{"(recorded modules: btrfs, xfs)"},
+		},
+		{
+			name: "missing kprobe symbol, many modules recorded", policy: "missing-kprobe", feat: new612,
+			kern: mp(kern, func(p *symbols.Profile) { p.Modules = []string{"a", "b", "c", "d", "e", "f"} }),
+			want: []string{"(6 modules were recorded)"},
+		},
+		{
+			name: "kprobe symbol that is only on the blacklist", policy: "missing-kprobe", feat: new612,
+			kern: mp(kern, func(p *symbols.Profile) { p.Blacklist = []string{"no_such_function"} }),
+			want: []string{`error: function "no_such_function" is on the kernel's kprobe blacklist`},
+		},
+		{
+			name: "misspelled kprobe symbol", policy: "missing-kprobe", feat: new612,
+			kern: mp(kern, func(p *symbols.Profile) { p.Functions = []string{"no_such_functoin", "vfs_read"} }),
+			want: []string{`(no modules were recorded); did you mean "no_such_functoin"?`},
+		},
+		{
+			name: "misspelled kprobe symbol with callNotFound", policy: "ignore-missing", feat: new612,
+			kern: mp(kern, func(p *symbols.Profile) { p.Functions = []string{"no_such_functio"} }),
+			want: []string{`lacks it; did you mean "no_such_functio"?`},
+		},
+		{
+			name: "misspelled tracepoint", policy: "missing-tracepoint", feat: new612,
+			kern: mp(kern, func(p *symbols.Profile) { p.Tracepoints = []string{"sched:no_such_events"} }),
+			want: []string{`did you mean "sched:no_such_events"?`},
 		},
 		{
 			name: "missing raw tracepoint is a warning", policy: "raw-missing", kern: kern, feat: new612,
@@ -470,6 +500,33 @@ func mpLSM(m *symbols.Profile) *symbols.Profile {
 	c.Functions = []string{"bpf_lsm_file_open"}
 
 	return &c
+}
+
+func TestOneEdit(t *testing.T) {
+	for _, tc := range []struct {
+		a, b string
+		want bool
+	}{
+		{"vfs_read", "vfs_read", false},
+		{"vfs_read", "vfs_reads", true},
+		{"vfs_read", "xvfs_read", true},
+		{"vfs_read", "vfsread", true},
+		{"vfs_read", "vfs_raed", true},
+		{"vfs_read", "fvs_read", true},
+		{"vfs_read", "vfs_reda", true},
+		{"vfs_read", "vfs_rexd", true},
+		{"vfs_read", "vfs_wrixe", false},
+		{"vfs_read", "vfs_rexx", false},
+		{"vfs_read", "vfs_da", false},
+		{"vfs_read", "daer_sfv", false},
+		{"a", "", true},
+		{"", "", false},
+		{"ab", "ba", true},
+	} {
+		if got := oneEdit(tc.a, tc.b); got != tc.want || oneEdit(tc.b, tc.a) != got {
+			t.Errorf("oneEdit(%q, %q) = %v, want %v both ways", tc.a, tc.b, got, tc.want)
+		}
+	}
 }
 
 // TestLintTracepointIndex checks the argument indexes of tracepoints: with a

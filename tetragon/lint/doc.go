@@ -43,6 +43,14 @@
 // Each [Finding] is an error, meaning the policy cannot work on the kernel, or a
 // warning, meaning something the lint could not settle.
 //
+// A profile lists the functions and tracepoints that are built into the kernel
+// and those of the modules that were loaded when it was recorded
+// ([symbols.Profile.Modules]). A name that is not listed can be in another
+// module, so Lint cannot tell whether the kernel has it and gives a warning with
+// Unknown set. A name that is one typing error away from a listed one gets that
+// name as a suggestion. A system call or an LSM hook that is missing is an error,
+// because no module can add one.
+//
 // The command bpf-tracing lint reads a policy and a kernel profile and prints
 // the findings.
 package lint

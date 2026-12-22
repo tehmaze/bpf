@@ -1,0 +1,11 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: module-kprobe
+spec:
+  kprobes:
+    - call: xfs_file_open
+      syscall: false
+      args:
+        - index: 0
+          type: int

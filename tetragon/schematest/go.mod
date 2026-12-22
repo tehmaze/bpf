@@ -15,7 +15,7 @@ require (
 )
 
 require (
-	github.com/tehmaze/bpf v0.2.1-0.20261222103935-7411cd521217 // indirect
+	github.com/tehmaze/bpf v0.2.1-0.20261222125943-a6546f61df2f // indirect
 	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
 )

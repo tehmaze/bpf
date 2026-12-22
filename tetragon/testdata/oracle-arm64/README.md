@@ -93,3 +93,4 @@ same name unchanged. Release v1.7.1 has the cases marked below.
 | `uprobe-override-default` | own; Linux 6.18; a uprobe Override with `argError` 7; `uprobeTarget` returns 7 |
 | `uprobe-override-regs` | own; Linux 6.18; an Override with `argRegs` `x0=11`, `pc=%x30`; it returns 11 |
 | `uprobe-set` | own; Linux 6.18; Set of argument 0 to 20; it returns 41. Also v1.7.1, where the agent reports SET and the function still returns 1 |
+| `usdt-observe`, `usdt-matchargs`, `usdt-set` | the arguments of the probes are in arm64 registers and stack slots |

@@ -1,0 +1,136 @@
+{
+  "scenario": "inmap-multi-shared-maps",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text"
+    ],
+    "pid": 64,
+    "started": "2026-12-22T19:38:39.249878164Z",
+    "ready": "2026-12-22T19:38:53.563370835Z",
+    "start_seconds": 14.313489671,
+    "stopped": "2026-12-22T19:38:56.734287137Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "dup-1",
+      "argv": [
+        "/usr/bin/tvw",
+        "dup",
+        "1"
+      ],
+      "pid": 76,
+      "start": "2026-12-22T19:38:54.08305949Z",
+      "end": "2026-12-22T19:38:54.185901213Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"dup\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"dup\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "dup",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "dup",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "dup-2",
+      "argv": [
+        "/usr/bin/tvw",
+        "dup",
+        "2"
+      ],
+      "pid": 80,
+      "start": "2026-12-22T19:38:54.502674441Z",
+      "end": "2026-12-22T19:38:54.531604645Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"dup\",\"ret\":3,\"errno\":0,\"calls\":[{\"name\":\"dup\",\"ret\":3,\"errno\":0}]}\n",
+      "result": {
+        "op": "dup",
+        "ret": 3,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "dup",
+            "ret": 3,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "dup2-1",
+      "argv": [
+        "/usr/bin/tvw",
+        "dup2",
+        "1",
+        "9"
+      ],
+      "pid": 84,
+      "start": "2026-12-22T19:38:54.838445803Z",
+      "end": "2026-12-22T19:38:54.862393971Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"dup2\",\"ret\":9,\"errno\":0,\"calls\":[{\"name\":\"dup2\",\"ret\":9,\"errno\":0}]}\n",
+      "result": {
+        "op": "dup2",
+        "ret": 9,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "dup2",
+            "ret": 9,
+            "errno": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "dup2-2",
+      "argv": [
+        "/usr/bin/tvw",
+        "dup2",
+        "2",
+        "9"
+      ],
+      "pid": 88,
+      "start": "2026-12-22T19:38:55.164938099Z",
+      "end": "2026-12-22T19:38:55.18783826Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"dup2\",\"ret\":9,\"errno\":0,\"calls\":[{\"name\":\"dup2\",\"ret\":9,\"errno\":0}]}\n",
+      "result": {
+        "op": "dup2",
+        "ret": 9,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "dup2",
+            "ret": 9,
+            "errno": 0
+          }
+        ]
+      }
+    }
+  ]
+}

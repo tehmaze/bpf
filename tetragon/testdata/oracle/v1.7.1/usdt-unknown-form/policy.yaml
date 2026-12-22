@@ -1,0 +1,17 @@
+# The second argument of the probe has a form that the agent does not know.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-usdt-unknown-form
+spec:
+  usdts:
+    - path: /usr/bin/tvw
+      provider: tvw
+      name: unknown_form
+      args:
+        - index: 0
+          type: int32
+        - index: 1
+          type: int32
+        - index: 2
+          type: int64

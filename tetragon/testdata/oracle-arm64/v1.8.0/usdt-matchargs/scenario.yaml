@@ -1,0 +1,9 @@
+name: usdt-matchargs
+description: A filter on the third argument of a USDT probe, by its index in the probe.
+steps:
+  - name: equal
+    args: [usdt, main, "7", "-9", x]
+  - name: second-value
+    args: [usdt, main, "7", "12", x]
+  - name: first-argument
+    args: [usdt, main, "12", "5", x]

@@ -1,0 +1,5 @@
+name: usdt-set-index-past-end
+description: Set with an argIndex equal to the number of arguments in the policy.
+steps:
+  - name: main
+    args: [usdt, main, "7", "-9", x]

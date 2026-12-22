@@ -22,6 +22,7 @@ import (
 // silentKnown lists cases where the evaluator differs from the agent in what
 // it posts, with why. They are checked to still differ, so a fix shows up.
 var silentKnown = map[string]string{
+	"v1.7.1/usdt-two-string-filters":              "the later string filter replaced the earlier one; the verdict is unknown",
 	"el9/v1.7.0/list-syscalls-tracepoint-adapted": el9SyscallIndex,
 	"el9/v1.7.0/syscall-abi-bare-names":           el9SyscallIndex,
 	"el9/v1.7.0/syscall-abi-explicit":             el9SyscallIndex,
@@ -359,6 +360,8 @@ func silentStep(ev *Evaluator, hooks []*Hook, set *EventSet, policy string, st *
 			continue
 		}
 
+		e = ownArgs(e, hooks)
+
 		g := agent[eventKey(e, e.Observed.Message)]
 		if g == nil {
 			g = &agentGroup{}
@@ -486,9 +489,33 @@ func silentStep(ev *Evaluator, hooks []*Hook, set *EventSet, policy string, st *
 	return diffs, tl
 }
 
+// ownArgs returns the event with the arguments of its hook only. For a USDT probe
+// at several places, v1.7.1 lists the arguments of the places before it too, with
+// the value 0.
+func ownArgs(e *Event, hooks []*Hook) *Event {
+	if e.Kind != EventUSDT {
+		return e
+	}
+
+	for _, h := range hooks {
+		if h.Kind == HookUSDT && h.Path == e.Path && h.Provider == e.Provider && h.Probe == e.Probe && h.Message == e.Observed.Message {
+			own := *e
+			own.Args = e.Args[:min(len(e.Args), len(h.Args))]
+
+			return &own
+		}
+	}
+
+	return e
+}
+
 func hookLabel(h *Hook) string {
 	if h.Kind == HookTracepoint {
 		return h.Subsystem + "/" + h.Event
+	}
+
+	if h.Kind == HookUSDT {
+		return h.Provider + ":" + h.Probe
 	}
 
 	return h.Call

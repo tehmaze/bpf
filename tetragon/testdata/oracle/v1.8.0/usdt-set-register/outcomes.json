@@ -1,0 +1,34 @@
+{
+  "scenario": "usdt-set-register",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text"
+    ],
+    "pid": 63,
+    "started": "2026-12-22T19:25:48.729357939Z",
+    "ready": "0001-01-01T00:00:00Z",
+    "start_seconds": 0,
+    "stopped": "2026-12-22T19:25:58.908933535Z",
+    "exit_code": 255
+  },
+  "steps": null,
+  "error": "agent ended before it was ready: exit status 255"
+}

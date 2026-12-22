@@ -1,0 +1,1 @@
+level=error msg="Failed to execute tetragon" error="policy handler 'tracing' failed loading policy 'oracle-usdt-set-register': failed to configure usdt 'tvw/main', set action argument is not 'deref' type: '-4@%ebx'"

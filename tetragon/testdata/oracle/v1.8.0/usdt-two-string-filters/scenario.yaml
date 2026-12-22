@@ -1,0 +1,11 @@
+name: usdt-two-string-filters
+description: Two USDT probes with different string values, attached with uprobe-multi.
+steps:
+  - name: main-one
+    args: [usdt, main, "1", "1", one]
+  - name: main-two
+    args: [usdt, main, "1", "1", two]
+  - name: other-one
+    args: [usdt, other, "1", "1", one]
+  - name: other-two
+    args: [usdt, other, "1", "1", two]

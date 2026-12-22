@@ -1,0 +1,83 @@
+{
+  "scenario": "usdt-sigkill",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text"
+    ],
+    "pid": 64,
+    "started": "2026-12-22T19:32:14.028211087Z",
+    "ready": "2026-12-22T19:32:25.638066342Z",
+    "start_seconds": 11.609851255,
+    "stopped": "2026-12-22T19:32:28.199361989Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "kill",
+      "argv": [
+        "/usr/bin/tvw",
+        "seq",
+        "usdt",
+        "main",
+        "66",
+        "1",
+        "x",
+        "--",
+        "sleep",
+        "2s"
+      ],
+      "pid": 76,
+      "start": "2026-12-22T19:32:26.14122738Z",
+      "end": "2026-12-22T19:32:26.283217802Z",
+      "exit_code": -1,
+      "signal": "SIGKILL"
+    },
+    {
+      "name": "no-match",
+      "argv": [
+        "/usr/bin/tvw",
+        "usdt",
+        "main",
+        "65",
+        "1",
+        "x"
+      ],
+      "pid": 80,
+      "start": "2026-12-22T19:32:26.591735891Z",
+      "end": "2026-12-22T19:32:26.630871283Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"usdt\",\"ret\":0,\"errno\":0,\"calls\":[{\"name\":\"usdt\",\"ret\":0,\"errno\":0}],\"note\":\"probe main passed\"}\n",
+      "result": {
+        "op": "usdt",
+        "ret": 0,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "usdt",
+            "ret": 0,
+            "errno": 0
+          }
+        ],
+        "note": "probe main passed"
+      }
+    }
+  ]
+}

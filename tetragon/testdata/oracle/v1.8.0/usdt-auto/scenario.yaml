@@ -1,0 +1,5 @@
+name: usdt-auto
+description: Arguments of a USDT probe without a type.
+steps:
+  - name: main
+    args: [usdt, main, "7", "-9", hello]

@@ -1,0 +1,7 @@
+name: uprobe-two-matchbinaries
+description: Two uprobes with different matchBinaries, attached with uprobe-multi.
+steps:
+  - name: main
+    args: [usdt, main, "1", "1", x]
+  - name: other
+    args: [usdt, other, "1", "1", x]

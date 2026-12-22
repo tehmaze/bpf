@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -22,6 +23,7 @@ import (
 // oracleKnown lists cases where the evaluator is known to differ from the
 // agent, with why. They are checked to still differ, so a fix shows up.
 var oracleKnown = map[string]string{
+	"v1.7.1/usdt-two-string-filters":  "the later string filter replaced the earlier one; the verdict is unknown",
 	"el9/v1.7.0/syscall-i386-greater": el9SyscallIndex,
 	"el9/v1.7.0/tracepoint-long-auto": el9SyscallIndex,
 }
@@ -31,6 +33,9 @@ var oracleKnown = map[string]string{
 // call number there. The evaluator compares the number, or what the export
 // shows of it.
 const el9SyscallIndex = "EL9 has the field common_preempt_lazy_count in front of the fields of a tracepoint, so index 4 of raw_syscalls/sys_enter is that field and the system call number is index 5"
+
+// usdtBinary matches a refusal because of the binary of a USDT probe.
+var usdtBinary = regexp.MustCompile(`failed to configure usdt .*(, argument index [0-9]+ out of bounds|is not 'deref' type)`)
 
 // agentArg reports whether the case's scenario passed flag to the agent.
 func agentArg(t *testing.T, dir, flag string) bool {
@@ -132,6 +137,19 @@ func oracleCase(t *testing.T, dir string, rel Release) []string {
 	var ev *Evaluator
 	if err == nil {
 		ev, err = NewEvaluatorOptions(ps[0], EvalOptions{NoKprobeMulti: noKprobeMulti(t, dir)})
+	}
+
+	if refused && err == nil {
+		b, rerr := os.ReadFile(filepath.Join(dir, "refusal.txt"))
+		if rerr != nil {
+			t.Fatal(rerr)
+		}
+
+		// What the binary of a USDT probe has is not in the policy. Lint checks
+		// it: see TestLintUSDTOracle in internal/harness/tetragonvm.
+		if usdtBinary.Match(b) {
+			return nil
+		}
 	}
 
 	switch {

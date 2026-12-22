@@ -1,0 +1,5 @@
+name: usdt-unknown-register
+description: The first argument of a probe whose second one is in a register that the agent does not know.
+steps:
+  - name: main
+    args: [usdt, main, "7", "-9", x]

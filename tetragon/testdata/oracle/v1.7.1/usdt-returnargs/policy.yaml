@@ -1,0 +1,24 @@
+# matchReturnArgs and matchReturnActions on a USDT probe.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-usdt-returnargs
+spec:
+  usdts:
+    - path: /usr/bin/tvw
+      provider: tvw
+      name: main
+      args:
+        - index: 0
+          type: int32
+        - index: 1
+          type: int32
+        - index: 2
+          type: int64
+      selectors:
+        - matchReturnArgs:
+            - index: 0
+              operator: Equal
+              values: ["1"]
+          matchReturnActions:
+            - action: Sigkill

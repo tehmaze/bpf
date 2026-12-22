@@ -1,0 +1,1 @@
+level=error msg="Failed to execute tetragon" error="policy handler 'tracing' failed loading policy 'oracle-usdt-no-args-index': failed to configure usdt 'tvw/no_args', argument index 0 out of bounds"

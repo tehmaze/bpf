@@ -1,0 +1,18 @@
+# Set with an argIndex equal to the number of arguments in the policy.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-usdt-set-index-past-end
+spec:
+  usdts:
+    - path: /usr/bin/tvw
+      provider: tvw
+      name: main
+      args:
+        - index: 0
+          type: int32
+      selectors:
+        - matchActions:
+            - action: Set
+              argIndex: 1
+              argValue: 240

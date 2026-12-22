@@ -1,0 +1,5 @@
+name: usdt-override
+description: Override on a USDT probe.
+steps:
+  - name: override
+    args: [usdt, main, "321", "123", x]

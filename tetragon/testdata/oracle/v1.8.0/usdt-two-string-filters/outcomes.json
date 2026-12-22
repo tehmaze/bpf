@@ -1,0 +1,150 @@
+{
+  "scenario": "usdt-two-string-filters",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text"
+    ],
+    "pid": 64,
+    "started": "2026-12-22T19:37:55.112319609Z",
+    "ready": "2026-12-22T19:38:10.223124676Z",
+    "start_seconds": 15.110801067,
+    "stopped": "2026-12-22T19:38:13.449053904Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "main-one",
+      "argv": [
+        "/usr/bin/tvw",
+        "usdt",
+        "main",
+        "1",
+        "1",
+        "one"
+      ],
+      "pid": 76,
+      "start": "2026-12-22T19:38:10.737881744Z",
+      "end": "2026-12-22T19:38:10.831927305Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"usdt\",\"ret\":0,\"errno\":0,\"calls\":[{\"name\":\"usdt\",\"ret\":0,\"errno\":0}],\"note\":\"probe main passed\"}\n",
+      "result": {
+        "op": "usdt",
+        "ret": 0,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "usdt",
+            "ret": 0,
+            "errno": 0
+          }
+        ],
+        "note": "probe main passed"
+      }
+    },
+    {
+      "name": "main-two",
+      "argv": [
+        "/usr/bin/tvw",
+        "usdt",
+        "main",
+        "1",
+        "1",
+        "two"
+      ],
+      "pid": 80,
+      "start": "2026-12-22T19:38:11.143043159Z",
+      "end": "2026-12-22T19:38:11.168621312Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"usdt\",\"ret\":0,\"errno\":0,\"calls\":[{\"name\":\"usdt\",\"ret\":0,\"errno\":0}],\"note\":\"probe main passed\"}\n",
+      "result": {
+        "op": "usdt",
+        "ret": 0,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "usdt",
+            "ret": 0,
+            "errno": 0
+          }
+        ],
+        "note": "probe main passed"
+      }
+    },
+    {
+      "name": "other-one",
+      "argv": [
+        "/usr/bin/tvw",
+        "usdt",
+        "other",
+        "1",
+        "1",
+        "one"
+      ],
+      "pid": 84,
+      "start": "2026-12-22T19:38:11.472250121Z",
+      "end": "2026-12-22T19:38:11.490763232Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"usdt\",\"ret\":0,\"errno\":0,\"calls\":[{\"name\":\"usdt\",\"ret\":0,\"errno\":0}],\"note\":\"probe other passed\"}\n",
+      "result": {
+        "op": "usdt",
+        "ret": 0,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "usdt",
+            "ret": 0,
+            "errno": 0
+          }
+        ],
+        "note": "probe other passed"
+      }
+    },
+    {
+      "name": "other-two",
+      "argv": [
+        "/usr/bin/tvw",
+        "usdt",
+        "other",
+        "1",
+        "1",
+        "two"
+      ],
+      "pid": 88,
+      "start": "2026-12-22T19:38:11.79242303Z",
+      "end": "2026-12-22T19:38:11.813026152Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"usdt\",\"ret\":0,\"errno\":0,\"calls\":[{\"name\":\"usdt\",\"ret\":0,\"errno\":0}],\"note\":\"probe other passed\"}\n",
+      "result": {
+        "op": "usdt",
+        "ret": 0,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "usdt",
+            "ret": 0,
+            "errno": 0
+          }
+        ],
+        "note": "probe other passed"
+      }
+    }
+  ]
+}

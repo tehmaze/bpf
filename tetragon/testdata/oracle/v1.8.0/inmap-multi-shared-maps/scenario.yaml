@@ -1,0 +1,11 @@
+name: inmap-multi-shared-maps
+description: Two kprobes with different InMap values under kprobe-multi.
+steps:
+  - name: dup-1
+    args: [dup, "1"]
+  - name: dup-2
+    args: [dup, "2"]
+  - name: dup2-1
+    args: [dup2, "1", "9"]
+  - name: dup2-2
+    args: [dup2, "2", "9"]

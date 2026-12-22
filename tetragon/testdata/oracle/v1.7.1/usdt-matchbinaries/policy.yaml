@@ -1,0 +1,17 @@
+# A filter on the binary of the process; a copy of the binary at another path does not have the probe attached.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-usdt-matchbinaries
+spec:
+  usdts:
+    - path: /usr/bin/tvw
+      provider: tvw
+      name: main
+      args:
+        - index: 1
+          type: int32
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]

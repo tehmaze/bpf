@@ -1,0 +1,9 @@
+name: usdt-two-matchbinaries-no-multi
+description: Two USDT probes with different matchBinaries, attached one by one.
+steps:
+  - name: main
+    args: [usdt, main, "7", "-9", hello]
+  - name: other
+    args: [usdt, other, "7", "-9", hello]
+  - name: no-probe
+    args: [open, /tmp/usdt-none, "rdonly|creat"]

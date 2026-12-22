@@ -1,0 +1,121 @@
+{
+  "scenario": "usdt-matchargs",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text"
+    ],
+    "pid": 65,
+    "started": "2026-12-22T19:23:51.450778607Z",
+    "ready": "2026-12-22T19:24:04.660757607Z",
+    "start_seconds": 13.209974,
+    "stopped": "2026-12-22T19:24:07.652057607Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "equal",
+      "argv": [
+        "/usr/bin/tvw",
+        "usdt",
+        "main",
+        "7",
+        "-9",
+        "x"
+      ],
+      "pid": 76,
+      "start": "2026-12-22T19:24:05.231316607Z",
+      "end": "2026-12-22T19:24:05.384785607Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"usdt\",\"ret\":0,\"errno\":0,\"calls\":[{\"name\":\"usdt\",\"ret\":0,\"errno\":0}],\"note\":\"probe main passed\"}\n",
+      "result": {
+        "op": "usdt",
+        "ret": 0,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "usdt",
+            "ret": 0,
+            "errno": 0
+          }
+        ],
+        "note": "probe main passed"
+      }
+    },
+    {
+      "name": "second-value",
+      "argv": [
+        "/usr/bin/tvw",
+        "usdt",
+        "main",
+        "7",
+        "12",
+        "x"
+      ],
+      "pid": 80,
+      "start": "2026-12-22T19:24:05.701303607Z",
+      "end": "2026-12-22T19:24:05.731349607Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"usdt\",\"ret\":0,\"errno\":0,\"calls\":[{\"name\":\"usdt\",\"ret\":0,\"errno\":0}],\"note\":\"probe main passed\"}\n",
+      "result": {
+        "op": "usdt",
+        "ret": 0,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "usdt",
+            "ret": 0,
+            "errno": 0
+          }
+        ],
+        "note": "probe main passed"
+      }
+    },
+    {
+      "name": "first-argument",
+      "argv": [
+        "/usr/bin/tvw",
+        "usdt",
+        "main",
+        "12",
+        "5",
+        "x"
+      ],
+      "pid": 84,
+      "start": "2026-12-22T19:24:06.037672607Z",
+      "end": "2026-12-22T19:24:06.083365607Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"usdt\",\"ret\":0,\"errno\":0,\"calls\":[{\"name\":\"usdt\",\"ret\":0,\"errno\":0}],\"note\":\"probe main passed\"}\n",
+      "result": {
+        "op": "usdt",
+        "ret": 0,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "usdt",
+            "ret": 0,
+            "errno": 0
+          }
+        ],
+        "note": "probe main passed"
+      }
+    }
+  ]
+}

@@ -11,8 +11,8 @@ without a VM. Each case directory `<release>/<case>/` holds:
   `/usr/local/sbin/tvw-third` "third").
 - `export.json`: the agent's JSON export, reduced to the step processes (and
   processes they started): their `process_exec`, `process_exit`,
-  `process_kprobe`, `process_tracepoint`, `process_lsm` and `process_uprobe`
-  events, in agent order.
+  `process_kprobe`, `process_tracepoint`, `process_lsm`, `process_uprobe` and
+  `process_usdt` events, in agent order.
 - `outcomes.json`: per step the argv, pid, exit status or killing signal, and
   the helper's own report (return value and errno of its syscalls).
 - `refusal.txt`: only where the agent refused the policy; the agent's error
@@ -26,7 +26,11 @@ and `return-matchreturnargs` the Go runtime also makes an `openat` whose path
 the agent cannot read (`error_arg` "Bad address for basic type"). The `uprobe`
 subcommand calls the helper's own `uprobeTarget` function and makes no system
 call: it is the target of the uprobe cases, reached by a probe on `/usr/bin/tvw`
-at the symbol `...workload.uprobeTarget`.
+at the symbol `...workload.uprobeTarget`. The `usdt` subcommand passes the
+helper's USDT probes, of provider `tvw`: `main`, `unknown_form`,
+`unknown_register` and `no_args`, or `other`, or the two places of `twice`. Its
+return value is the variable that argument 0 of `main` and `other` points at,
+0 unless a `Set` writes it.
 
 ## Recording
 
@@ -141,6 +145,28 @@ several hooks apart.
 | `lsm-override` | own; the same hook with an Override `argError: -1` | the watched open returns EPERM (the LSM hook returns the error), the other succeeds; action OVERRIDE; enforced on both releases; also v1.7.1 |
 | `uprobe-observe` | own; `uprobes` on `/usr/bin/tvw` at the helper's `uprobeTarget` symbol, no selectors; the call-target step is observed, an unrelated open is not | `process_uprobe` event, top-level `path` and `symbol`, action POST; also v1.7.1 |
 | `uprobe-sigkill` | own; the same uprobe with a Sigkill action; the step holds open so the signal lands | the call-target step is killed (SIGKILL); action SIGKILL; also v1.7.1 |
+| `usdt-observe` | own; `usdts` on `tvw:main` with an `int32`, an `int32` and an `int64` argument; a step passes it, one passes `other`, one makes no probe | one `process_usdt` event with `path`, `provider`, `name` and the values; also v1.7.1 |
+| `usdt-matchargs` | own; Equal on argument 1 | the equal value is posted; also v1.7.1 |
+| `usdt-matchbinaries` | own; `tvw:main` with matchBinaries In one of the two helper copies | only that copy is posted; also v1.7.1 |
+| `usdt-string`, `usdt-two-strings` | own; one and two `string` arguments | the string is in the event; v1.7.1 takes one and refuses two |
+| `usdt-auto` | own; arguments without a type | the policy loads and the event has no arguments; also v1.7.1 |
+| `usdt-sigkill` | own; Sigkill on a matched value | the matched step is killed; also v1.7.1 |
+| `usdt-override` | own; Override | the event has action OVERRIDE and nothing changes; also v1.7.1 |
+| `usdt-set` | own; Set on argument 0, a pointer to the variable the helper returns | the helper returns the value; the event has the one from before; also v1.7.1 |
+| `usdt-set-second` | own; two Set actions, the second with an `argIndex` past the end | the policy loads and the first Set works; also v1.7.1 |
+| `usdt-set-register` | own; Set on an argument in a register | refused; also v1.7.1 |
+| `usdt-set-index-past-end` | own; Set with `argIndex` past the args of the policy | refused |
+| `usdt-index-past-end`, `usdt-no-args-index` | own; an index equal to the number of arguments of the probe | v1.8.0 refuses the policy, v1.7.1 loads it and reads 0 |
+| `usdt-unknown-form` | own; an argument in a form the agent does not know | it is read as 0; also v1.7.1 |
+| `usdt-unknown-register`, `usdt-unknown-register-after` | own; the last argument the agent counts, and one after an unknown register | the first is read, the second is refused; also v1.7.1 |
+| `usdt-twice` | own; a probe at two places | an event for each place; on v1.7.1 the second event lists the arguments again, as 0 |
+| `usdt-geturl` | own; GetUrl | refused; also v1.7.1 |
+| `usdt-returnargs` | own; matchReturnArgs, which a USDT probe does not have | the filter is ignored; also v1.7.1 |
+| `usdt-two-inmap`, `usdt-two-matchbinaries` | own; two probes whose filters have the same map ID, with uprobe-multi | the filter of the first probe has the values of the second; also v1.7.1 |
+| `usdt-two-inmap-no-multi`, `usdt-two-matchbinaries-no-multi` | own; the same with `disable-uprobe-multi` | each probe keeps its own; also v1.7.1 |
+| `usdt-two-string-filters` | own; two probes with a string filter each | v1.8.0 keeps them apart; on v1.7.1 one can replace the other |
+| `uprobe-two-matchbinaries`, `uprobe-two-matchbinaries-no-multi` | own; two uprobes with matchBinaries, with and without uprobe-multi | as for USDT probes; also v1.7.1 |
+| `inmap-multi-shared-maps` | own; two kprobes with InMap | the filter of the first kprobe has the values of the second; also v1.7.1 |
 
 Not recorded: the Override examples on `sys_*` (`hardlink-override.yaml`,
 `symlink-override.yaml`), which the agent refuses on this kernel (no

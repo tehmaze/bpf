@@ -1,0 +1,5 @@
+name: usdt-two-strings
+description: Two string arguments of one USDT probe.
+steps:
+  - name: main
+    args: [usdt, main, "7", "-9", hello]

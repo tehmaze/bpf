@@ -1,0 +1,5 @@
+name: usdt-index-past-end
+description: An argument index equal to the number of arguments of the probe.
+steps:
+  - name: main
+    args: [usdt, main, "7", "-9", x]

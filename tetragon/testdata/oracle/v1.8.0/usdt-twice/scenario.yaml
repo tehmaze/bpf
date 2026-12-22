@@ -1,0 +1,5 @@
+name: usdt-twice
+description: A USDT probe at two places in the binary.
+steps:
+  - name: twice
+    args: [usdt, twice, "7", "-9", x]

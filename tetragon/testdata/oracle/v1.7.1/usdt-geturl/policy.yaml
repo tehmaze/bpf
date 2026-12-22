@@ -1,0 +1,21 @@
+# GetUrl from a USDT probe.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-usdt-geturl
+spec:
+  usdts:
+    - path: /usr/bin/tvw
+      provider: tvw
+      name: main
+      args:
+        - index: 0
+          type: int32
+        - index: 1
+          type: int32
+        - index: 2
+          type: int64
+      selectors:
+        - matchActions:
+            - action: GetUrl
+              argUrl: http://127.0.0.1/

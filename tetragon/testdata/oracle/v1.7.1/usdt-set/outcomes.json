@@ -1,0 +1,63 @@
+{
+  "scenario": "usdt-set",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text"
+    ],
+    "pid": 65,
+    "started": "2026-12-22T19:31:22.062727052Z",
+    "ready": "2026-12-22T19:31:36.071721552Z",
+    "start_seconds": 14.0089905,
+    "stopped": "2026-12-22T19:31:38.289149769Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "set",
+      "argv": [
+        "/usr/bin/tvw",
+        "usdt",
+        "main",
+        "321",
+        "123",
+        "x"
+      ],
+      "pid": 76,
+      "start": "2026-12-22T19:31:36.583235601Z",
+      "end": "2026-12-22T19:31:36.680947183Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"usdt\",\"ret\":240,\"errno\":0,\"calls\":[{\"name\":\"usdt\",\"ret\":240,\"errno\":0}],\"note\":\"probe main passed\"}\n",
+      "result": {
+        "op": "usdt",
+        "ret": 240,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "usdt",
+            "ret": 240,
+            "errno": 0
+          }
+        ],
+        "note": "probe main passed"
+      }
+    }
+  ]
+}

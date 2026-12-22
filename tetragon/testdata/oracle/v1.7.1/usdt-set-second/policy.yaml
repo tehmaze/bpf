@@ -1,0 +1,25 @@
+# Two Set actions, the second with an argIndex past the arguments of the policy.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-usdt-set-second
+spec:
+  usdts:
+    - path: /usr/bin/tvw
+      provider: tvw
+      name: main
+      args:
+        - index: 0
+          type: int32
+        - index: 1
+          type: int32
+        - index: 2
+          type: int64
+      selectors:
+        - matchActions:
+            - action: Set
+              argIndex: 0
+              argValue: 240
+            - action: Set
+              argIndex: 9
+              argValue: 7

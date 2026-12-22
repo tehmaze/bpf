@@ -1,0 +1,35 @@
+# Two kprobes with different InMap values under kprobe-multi.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-inmap-multi-shared-maps
+spec:
+  kprobes:
+    - call: sys_dup
+      syscall: true
+      message: sys_dup
+      args:
+        - index: 0
+          type: int
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: InMap
+              values: ["1"]
+    - call: sys_dup2
+      syscall: true
+      message: sys_dup2
+      args:
+        - index: 0
+          type: int
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+          matchArgs:
+            - index: 0
+              operator: InMap
+              values: ["2"]

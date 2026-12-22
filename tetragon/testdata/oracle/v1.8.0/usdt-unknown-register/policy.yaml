@@ -1,0 +1,13 @@
+# The first argument of a probe whose second one is in a register that the agent does not know.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-usdt-unknown-register
+spec:
+  usdts:
+    - path: /usr/bin/tvw
+      provider: tvw
+      name: unknown_register
+      args:
+        - index: 0
+          type: int32

@@ -1,0 +1,5 @@
+name: usdt-set-register
+description: Set on an argument that is in a register.
+steps:
+  - name: main
+    args: [usdt, main, "7", "-9", x]

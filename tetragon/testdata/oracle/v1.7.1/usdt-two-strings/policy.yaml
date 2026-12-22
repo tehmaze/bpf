@@ -1,0 +1,15 @@
+# Two string arguments of one USDT probe.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-usdt-two-strings
+spec:
+  usdts:
+    - path: /usr/bin/tvw
+      provider: tvw
+      name: main
+      args:
+        - index: 3
+          type: string
+        - index: 3
+          type: string

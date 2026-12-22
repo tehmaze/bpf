@@ -1,0 +1,8 @@
+name: usdt-matchbinaries
+description: A filter on the binary of the process; a copy of the binary at another path does not have the probe attached.
+steps:
+  - name: first
+    args: [usdt, main, "1", "1", x]
+  - name: second
+    bin: /opt/tvm/other/tvw
+    args: [usdt, main, "1", "1", x]

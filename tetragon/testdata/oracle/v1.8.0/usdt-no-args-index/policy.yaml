@@ -1,0 +1,13 @@
+# Argument 0 of a probe without arguments.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-usdt-no-args-index
+spec:
+  usdts:
+    - path: /usr/bin/tvw
+      provider: tvw
+      name: no_args
+      args:
+        - index: 0
+          type: int32

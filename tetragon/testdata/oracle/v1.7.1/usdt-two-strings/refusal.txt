@@ -1,0 +1,1 @@
+level=error msg="Failed to execute tetragon" error="policy handler 'tracing' failed loading policy 'oracle-usdt-two-strings': preloading multiple arguments per hook point is not supported"

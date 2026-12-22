@@ -1,0 +1,7 @@
+name: usdt-sigkill
+description: Sigkill from a USDT probe, for one value of an argument.
+steps:
+  - name: kill
+    args: [seq, usdt, main, "66", "1", x, "--", sleep, 2s]
+  - name: no-match
+    args: [usdt, main, "65", "1", x]

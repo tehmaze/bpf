@@ -1,0 +1,7 @@
+name: usdt-string
+description: A string argument of a USDT probe, which the agent copies in a sleepable program first.
+steps:
+  - name: hello
+    args: [usdt, main, "7", "1", hello]
+  - name: empty
+    args: [usdt, main, "7", "1", ""]

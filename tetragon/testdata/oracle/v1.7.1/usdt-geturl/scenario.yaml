@@ -1,0 +1,5 @@
+name: usdt-geturl
+description: GetUrl from a USDT probe.
+steps:
+  - name: main
+    args: [usdt, main, "7", "-9", hello]

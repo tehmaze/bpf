@@ -1,0 +1,20 @@
+# Sigkill from a USDT probe, for one value of an argument.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-usdt-sigkill
+spec:
+  usdts:
+    - path: /usr/bin/tvw
+      provider: tvw
+      name: main
+      args:
+        - index: 1
+          type: int32
+      selectors:
+        - matchArgs:
+            - index: 1
+              operator: Equal
+              values: ["66"]
+          matchActions:
+            - action: Sigkill

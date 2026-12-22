@@ -1,0 +1,5 @@
+name: usdt-set-second
+description: Two Set actions, the second with an argIndex past the arguments of the policy.
+steps:
+  - name: set
+    args: [usdt, main, "321", "123", x]

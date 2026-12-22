@@ -1,0 +1,14 @@
+# Arguments of a USDT probe without a type.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-usdt-auto
+spec:
+  usdts:
+    - path: /usr/bin/tvw
+      provider: tvw
+      name: main
+      args:
+        - index: 0
+        - index: 1
+        - index: 2

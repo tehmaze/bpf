@@ -1,0 +1,1 @@
+level=error msg="Failed to execute tetragon" error="policy handler 'tracing' failed loading policy 'oracle-usdt-unknown-register-after': failed to configure usdt 'tvw/unknown_register', argument index 2 out of bounds"

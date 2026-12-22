@@ -1,0 +1,13 @@
+# An argument index equal to the number of arguments of the probe.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-usdt-index-past-end
+spec:
+  usdts:
+    - path: /usr/bin/tvw
+      provider: tvw
+      name: main
+      args:
+        - index: 4
+          type: int32

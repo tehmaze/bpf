@@ -1,0 +1,15 @@
+# A USDT probe at two places in the binary.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-usdt-twice
+spec:
+  usdts:
+    - path: /usr/bin/tvw
+      provider: tvw
+      name: twice
+      args:
+        - index: 1
+          type: int32
+        - index: 2
+          type: int64

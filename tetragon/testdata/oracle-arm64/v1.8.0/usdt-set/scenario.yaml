@@ -1,0 +1,5 @@
+name: usdt-set
+description: Set writes the 4-byte variable that the first argument points to.
+steps:
+  - name: set
+    args: [usdt, main, "321", "123", x]

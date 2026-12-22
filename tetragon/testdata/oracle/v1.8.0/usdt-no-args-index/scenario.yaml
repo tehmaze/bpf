@@ -1,0 +1,5 @@
+name: usdt-no-args-index
+description: Argument 0 of a probe without arguments.
+steps:
+  - name: main
+    args: [usdt, main, "7", "-9", x]

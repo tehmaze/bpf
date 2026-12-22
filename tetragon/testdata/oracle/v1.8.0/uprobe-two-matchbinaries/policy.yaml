@@ -1,0 +1,23 @@
+# Two uprobes with different matchBinaries, attached with uprobe-multi.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-uprobe-two-matchbinaries
+spec:
+  uprobes:
+    - path: /usr/bin/tvw
+      message: usdtMain
+      symbols:
+        - "github.com/tehmaze/bpf/internal/harness/tetragonvm/workload.usdtMain.abi0"
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/tvw]
+    - path: /usr/bin/tvw
+      message: usdtOther
+      symbols:
+        - "github.com/tehmaze/bpf/internal/harness/tetragonvm/workload.usdtOther.abi0"
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values: [/usr/bin/none]

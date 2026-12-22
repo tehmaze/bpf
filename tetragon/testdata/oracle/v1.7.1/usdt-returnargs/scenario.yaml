@@ -1,0 +1,5 @@
+name: usdt-returnargs
+description: matchReturnArgs and matchReturnActions on a USDT probe.
+steps:
+  - name: main
+    args: [usdt, main, "7", "-9", hello]

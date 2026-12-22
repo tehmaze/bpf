@@ -41,6 +41,9 @@ func machineFor(t *testing.T, name string, hooks ...*Hook) *Machine {
 	return m
 }
 
+// usdtSkip is why the USDT cases are skipped.
+const usdtSkip = "the generic USDT object is not modelled"
+
 // oracleCases lists every recorded case of the corpus. A case with a reason
 // is outside what the encoder and the model cover; it is skipped, and with
 // unsupported set the test checks that the encoder refuses it with
@@ -74,6 +77,7 @@ var oracleCases = []struct {
 	{name: "filename_monitoring_filtered-adapted"},
 	{name: "followchildren", skip: "matchBinaries followChildren needs the binary-set map and the ancestry of the process", unsupported: true},
 	{name: "hardlink-observe"},
+	{name: "inmap-multi-shared-maps"},
 	{name: "list-syscalls-tracepoint", refused: true},
 	{name: "list-syscalls-tracepoint-adapted", tracepoint: true},
 	{name: "lsm-observe", lsm: true},
@@ -129,6 +133,33 @@ var oracleCases = []struct {
 	{name: "tracepoint-long-auto", tracepoint: true},
 	{name: "uprobe-observe", uprobe: true},
 	{name: "uprobe-sigkill", uprobe: true},
+	{name: "uprobe-two-matchbinaries", skip: "the uprobe machine has one hook"},
+	{name: "uprobe-two-matchbinaries-no-multi", skip: "the uprobe machine has one hook"},
+	{name: "usdt-auto", skip: usdtSkip, unsupported: true},
+	{name: "usdt-geturl", refused: true},
+	{name: "usdt-index-past-end", skip: usdtSkip, unsupported: true},
+	{name: "usdt-matchargs", skip: usdtSkip, unsupported: true},
+	{name: "usdt-matchbinaries", skip: usdtSkip, unsupported: true},
+	{name: "usdt-no-args-index", skip: usdtSkip, unsupported: true},
+	{name: "usdt-observe", skip: usdtSkip, unsupported: true},
+	{name: "usdt-override", skip: usdtSkip, unsupported: true},
+	{name: "usdt-returnargs", skip: usdtSkip, unsupported: true},
+	{name: "usdt-set", skip: usdtSkip, unsupported: true},
+	{name: "usdt-set-index-past-end", refused: true},
+	{name: "usdt-set-register", skip: usdtSkip, unsupported: true},
+	{name: "usdt-set-second", skip: usdtSkip, unsupported: true},
+	{name: "usdt-sigkill", skip: usdtSkip, unsupported: true},
+	{name: "usdt-string", skip: usdtSkip, unsupported: true},
+	{name: "usdt-twice", skip: usdtSkip, unsupported: true},
+	{name: "usdt-two-inmap", skip: usdtSkip, unsupported: true},
+	{name: "usdt-two-inmap-no-multi", skip: usdtSkip, unsupported: true},
+	{name: "usdt-two-matchbinaries", skip: usdtSkip, unsupported: true},
+	{name: "usdt-two-matchbinaries-no-multi", skip: usdtSkip, unsupported: true},
+	{name: "usdt-two-string-filters", skip: usdtSkip, unsupported: true},
+	{name: "usdt-two-strings", skip: usdtSkip, unsupported: true},
+	{name: "usdt-unknown-form", skip: usdtSkip, unsupported: true},
+	{name: "usdt-unknown-register", skip: usdtSkip, unsupported: true},
+	{name: "usdt-unknown-register-after", skip: usdtSkip, unsupported: true},
 	{name: "write"},
 }
 

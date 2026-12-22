@@ -1,0 +1,17 @@
+# Observe one USDT probe and three of its arguments; another probe of the same binary is not observed.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-usdt-observe
+spec:
+  usdts:
+    - path: /usr/bin/tvw
+      provider: tvw
+      name: main
+      args:
+        - index: 0
+          type: int32
+        - index: 1
+          type: int32
+        - index: 2
+          type: int64

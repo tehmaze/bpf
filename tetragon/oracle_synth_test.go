@@ -94,6 +94,10 @@ type synthFn struct {
 	uprobe bool
 	path   string
 
+	// usdt marks a USDT probe; path is then the binary and fn the name of the
+	// probe.
+	usdt bool
+
 	// arm64 says that a syscall is that of an arm64 kernel.
 	arm64 bool
 
@@ -286,6 +290,62 @@ func uprobeEvent(binary, symbol string) *synthFn {
 	return &synthFn{uprobe: true, path: binary, fn: symbol, ret: &zero}
 }
 
+// usdtProvider is the provider of the helper's USDT probes.
+const usdtProvider = "tvw"
+
+// usdtProbes are the USDT probes at the sites of a usdt subcommand, one entry per
+// site, with the position of their arguments in the list out, n, m, s of the
+// site. -1 is an argument that Tetragon reads as 0 (see Probes in
+// internal/harness/tetragonvm/workload).
+var usdtProbes = map[string][]struct {
+	name string
+	args []int
+}{
+	"main":  {{"main", []int{0, 1, 2, 3}}, {"unknown_form", []int{1, -1, 2}}, {"unknown_register", []int{1}}, {"no_args", nil}},
+	"other": {{"other", []int{0, 1, 2, 3}}},
+	"twice": {{"twice", []int{0, 1, 2, 3}}, {"twice", []int{0, 1, 2, 3}}},
+}
+
+// usdtFuncs are the symbols of the functions with the probes, which the uprobe
+// cases with two hooks attach to.
+var usdtFuncs = map[string]string{
+	"main":  "github.com/tehmaze/bpf/internal/harness/tetragonvm/workload.usdtMain.abi0",
+	"other": "github.com/tehmaze/bpf/internal/harness/tetragonvm/workload.usdtOther.abi0",
+}
+
+// doUSDT adds the USDT probes that the subcommand passes.
+func (b *phaseBuilder) doUSDT(a []string) {
+	cl, ok, known := b.rep.next("usdt", 0)
+	if !ok || len(a) != 4 {
+		return
+	}
+
+	n, _ := strconv.ParseInt(a[1], 10, 32)
+	m, _ := strconv.ParseInt(a[2], 10, 64)
+	site := []rawArg{rawNumber(0), rawNumber(n), rawNumber(m), rawString(a[3])}
+
+	c := &synthCall{name: "usdt", errno: cl.Errno, known: known}
+
+	if fn, ok := usdtFuncs[a[0]]; ok {
+		c.evs = append(c.evs, uprobeEvent("/usr/bin/tvw", fn))
+	}
+
+	for _, p := range usdtProbes[a[0]] {
+		args := map[int]rawArg{}
+
+		for i, from := range p.args {
+			args[i] = rawNumber(0)
+			if from >= 0 {
+				args[i] = site[from]
+			}
+		}
+
+		c.evs = append(c.evs, &synthFn{usdt: true, path: "/usr/bin/tvw", fn: p.name, args: args})
+	}
+
+	b.add(c)
+}
+
 // openReached says whether an open reached security_file_open: lookups that
 // fail (ENOENT, EBADF) never get there; a refusal by the hook itself, which is
 // how the override cases fail, does. Of the errnos a plain permission check
@@ -461,6 +521,29 @@ func (b *phaseBuilder) run(op string, a []string) {
 		}
 
 		b.add(&synthCall{name: "uprobe", errno: cl.Errno, known: known, evs: evs})
+	case "usdt":
+		b.doUSDT(a)
+	case "seq":
+		if !slices.Contains(a, "usdt") {
+			// The changes a sequence makes need a session:
+			// TestOracleChangesReset.
+			b.st.notes = append(b.st.notes, "a sequence of other subcommands is not in the table")
+
+			return
+		}
+
+		for len(a) > 0 {
+			end := slices.Index(a, "--")
+			if end < 0 {
+				end = len(a)
+			}
+
+			if end > 0 {
+				b.run(a[0], a[1:end])
+			}
+
+			a = a[min(end+1, len(a)):]
+		}
 	default:
 		b.st.notes = append(b.st.notes, fmt.Sprintf("subcommand %q is not in the table", op))
 	}
@@ -1049,7 +1132,11 @@ func hookMatches(h *Hook, e *synthFn) bool {
 		return e.uprobe && h.Path == e.path && (len(h.Symbols) == 0 || slices.Contains(h.Symbols, e.fn))
 	}
 
-	if e.uprobe {
+	if h.Kind == HookUSDT {
+		return e.usdt && h.Path == e.path && h.Provider == usdtProvider && h.Probe == e.fn
+	}
+
+	if e.uprobe || e.usdt {
 		return false
 	}
 
@@ -1173,6 +1260,9 @@ func synthEvent(h *Hook, e *synthFn, ph *synthPhase, c *synthCall) (*Event, stri
 	case h.Kind == HookUprobe:
 		ev.Kind = EventUprobe
 		ev.Path, ev.Symbol = e.path, e.fn
+	case h.Kind == HookUSDT:
+		ev.Kind = EventUSDT
+		ev.Path, ev.Provider, ev.Probe = e.path, usdtProvider, e.fn
 	case h.Kind == HookLSM:
 		ev.Kind = EventLSM
 		ev.Function = h.Call
@@ -1189,7 +1279,7 @@ func synthEvent(h *Hook, e *synthFn, ph *synthPhase, c *synthCall) (*Event, stri
 	}
 
 	for _, a := range h.Args {
-		if strings.EqualFold(a.Type, "nop") {
+		if strings.EqualFold(a.Type, "nop") || h.Kind == HookUSDT && classify(a.Type) == classAuto {
 			continue
 		}
 
@@ -1264,9 +1354,12 @@ func eventKey(ev *Event, message string) string {
 
 	fmt.Fprintf(&sb, "%d|%s|", ev.Process.PID, ev.Process.Binary)
 
-	if ev.Kind == EventTracepoint {
+	switch ev.Kind { //nolint:exhaustive // the others have a function.
+	case EventTracepoint:
 		fmt.Fprintf(&sb, "tp:%s/%s", ev.Subsystem, ev.Event)
-	} else {
+	case EventUSDT:
+		fmt.Fprintf(&sb, "usdt:%s:%s", ev.Provider, ev.Probe)
+	default:
 		sb.WriteString(normSyscall(ev.Function))
 	}
 

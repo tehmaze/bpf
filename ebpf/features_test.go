@@ -210,6 +210,10 @@ func TestFeaturesProfile(t *testing.T) {
 		{name: "helper per type ok", insns: call(5), opts: []Option{WithProgramType(progs.TypeKprobe)}},
 		{name: "helper per type absent", insns: call(5), opts: []Option{WithProgramType(progs.TypeSocketFilter)}, want: "pc 1: ebpf: unsupported by the target kernel: helper bpf_ktime_get_ns is not callable from socket_filter on ebpf-gate"},
 		{name: "other helper on that type", insns: call(1), opts: []Option{WithProgramType(progs.TypeSocketFilter)}},
+		// The per-type data comes from programs that do not sleep: a
+		// sleepable one gets the global answer.
+		{name: "helper per type absent, sleepable", insns: call(5), opts: []Option{WithProgramType(progs.TypeSocketFilter), WithLoadInfo(LoadInfo{Flags: 1 << 4})}},
+		{name: "absent program type, sleepable", insns: call(1), opts: []Option{WithProgramType(progs.TypeSchedACT), WithLoadInfo(LoadInfo{Flags: 1 << 4})}, want: "pc 1: ebpf: unsupported by the target kernel: helper bpf_map_lookup_elem is not callable from sched_act on ebpf-gate"},
 		{name: "absent program type", insns: call(1), opts: []Option{WithProgramType(progs.TypeSchedACT)}, want: "pc 1: ebpf: unsupported by the target kernel: helper bpf_map_lookup_elem is not callable from sched_act on ebpf-gate"},
 		{name: "helper unknown to the profile", insns: call(300)},
 		{name: "helper unknown strict", insns: call(300), strict: true, want: "pc 1: ebpf: unsupported by the target kernel: helper 300 was not measured on ebpf-gate"},

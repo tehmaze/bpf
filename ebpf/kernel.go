@@ -360,11 +360,17 @@ func (c *config) gateCall(pc int, ins Instruction) error {
 }
 
 // gateHelper checks a helper call: per program type when the type is known,
-// else globally.
+// else globally. The per-type data of a profile comes from programs that do
+// not sleep, and some kernels give a helper such as bpf_copy_from_user only
+// to sleepable programs, so a sleepable program that the data refuses a
+// helper the kernel has gets the global answer.
 func (c *config) gateHelper(pc int, id int32) error {
 	st := c.features.Helper(id)
 	if c.hasProgType {
-		st = c.features.ProgramHelper(c.progType, id)
+		if pt := c.features.ProgramHelper(c.progType, id); pt != kernel.Absent || !c.sleepable() ||
+			c.features.ProgramType(c.progType) == kernel.Absent {
+			st = pt
+		}
 	}
 	v := c.verdict(st)
 	if v == verdictOK {
@@ -390,6 +396,16 @@ func (c *config) gateHelper(pc int, id int32) error {
 		}
 	}
 	return insnError(pc, ErrUnsupportedByKernel, "%s is not callable from %v on %s", what, c.progType, c.features.Name())
+}
+
+// bpfFSleepable is BPF_F_SLEEPABLE, the prog_flags bit of a sleepable
+// program.
+const bpfFSleepable = 1 << 4
+
+// sleepable reports whether [WithLoadInfo] marks the program sleepable
+// (BPF_F_SLEEPABLE).
+func (c *config) sleepable() bool {
+	return c.load != nil && c.load.Flags&bpfFSleepable != 0
 }
 
 // checkMaps rejects the maps whose type the set lacks. [New] calls it; maps

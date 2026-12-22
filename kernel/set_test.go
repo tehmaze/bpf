@@ -255,7 +255,10 @@ func TestIntersect(t *testing.T) {
 	v54 := kernel.Mainline(bpf.KernelVersion{Major: 5, Minor: 4})
 	v61 := kernel.Mainline(bpf.KernelVersion{Major: 6, Minor: 1})
 	x := kernel.Intersect(v61, v54, nil)
-	if d := x.Diff(v54); len(d) != 0 {
+	// The helpers per program type come from each series' profile, and a
+	// newer series can take a helper from a type (seg6local and
+	// skb_pull_data), so they are left out here.
+	if d := withoutProgramHelpers(x.Diff(v54)); len(d) != 0 {
 		t.Errorf("intersection of 6.1 and 5.4 differs from 5.4: %v", d)
 	}
 	if v, _ := x.Limit(kernel.LimitTailCalls); v != 32 {
@@ -339,8 +342,9 @@ func TestDiff(t *testing.T) {
 		}
 	}
 	// The newest release of the tables differs from the latest kernel in
-	// the calls that no release implements, and in nothing else.
-	for _, x := range kernel.Mainline(since.Newest).Diff(nil) {
+	// the calls that no release implements and the helpers its profile
+	// denies a program type, and in nothing else.
+	for _, x := range withoutProgramHelpers(kernel.Mainline(since.Newest).Diff(nil)) {
 		if !strings.HasPrefix(x.Key, "syscall:") || x.A != kernel.Absent {
 			t.Errorf("%v differs from the latest kernel: %+v", since.Newest, x)
 		}

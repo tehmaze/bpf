@@ -1,6 +1,7 @@
 package kernel_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/tehmaze/bpf"
@@ -59,8 +60,12 @@ func TestMainlineExact(t *testing.T) {
 			}
 			for _, e := range since.Helpers {
 				check("helper "+e.Name, s.Helper(int32(e.ID)), e.Since)
-				// Without per-type data a helper answers as the global one.
-				check("program helper "+e.Name, s.ProgramHelper(progs.TypeXDP, int32(e.ID)), e.Since)
+				// A helper the release lacks is absent for every program
+				// type; the answers for the others come from the profile
+				// (TestMainlineProgramHelpers).
+				if want(v, e.Since) == kernel.Absent && s.ProgramHelper(progs.TypeXDP, int32(e.ID)) != kernel.Absent {
+					t.Errorf("program helper %s: %v, want absent (since %v)", e.Name, s.ProgramHelper(progs.TypeXDP, int32(e.ID)), e.Since)
+				}
 			}
 			for _, e := range since.ProgTypes {
 				check("prog "+e.Name, s.ProgramType(progs.Type(e.ID)), e.Since)
@@ -252,17 +257,24 @@ func TestMainlineShape(t *testing.T) {
 		t.Errorf("name %q kernel %v release %q", s.Name(), s.Kernel(), s.Release())
 	}
 
-	// Older than the floor answers as 4.19; newer than the tables as 7.3.
+	// Older than the floor answers as 4.19 for what the tables know; newer
+	// than the tables as 7.3. Neither has a recorded profile, so their
+	// helpers per program type fall back to Helper.
 	old := kernel.Mainline(bpf.KernelVersion{Major: 4, Minor: 9})
-	if d := old.Diff(kernel.Mainline(since.Floor)); len(d) != 0 {
+	if d := withoutProgramHelpers(old.Diff(kernel.Mainline(since.Floor))); len(d) != 0 {
 		t.Errorf("4.9 differs from 4.19: %v", d)
 	}
 	if old.Name() != "mainline-4.9" {
 		t.Errorf("name %q", old.Name())
 	}
 	future := kernel.Mainline(bpf.KernelVersion{Major: 9, Minor: 0})
-	if d := future.Diff(kernel.Mainline(since.Newest)); len(d) != 0 {
+	if d := withoutProgramHelpers(future.Diff(kernel.Mainline(since.Newest))); len(d) != 0 {
 		t.Errorf("9.0 differs from 7.3: %v", d)
+	}
+	for _, s := range []*kernel.Set{old, future} {
+		if got, want := s.ProgramHelper(progs.TypeKprobe, 179), s.Helper(179); got != want {
+			t.Errorf("%s: kallsyms_lookup_name in kprobe = %v, want Helper's %v", s.Name(), got, want)
+		}
 	}
 
 	// What the tables do not cover stays unknown.
@@ -302,4 +314,57 @@ func TestMainlineShape(t *testing.T) {
 	if _, ok := s.HelperSince(9999); ok {
 		t.Error("HelperSince(9999) has an answer")
 	}
+}
+
+// TestMainlineProgramHelpers checks that the helpers per program type come
+// from the recorded profile of the series, and only where that profile has
+// the helper present for some program type.
+func TestMainlineProgramHelpers(t *testing.T) {
+	v61 := bpf.KernelVersion{Major: 6, Minor: 1}
+	s := kernel.Mainline(v61)
+	p, err := kernel.Profile("mainline-6.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// kallsyms_lookup_name (179) is a syscall program helper.
+	if got := s.ProgramHelper(progs.TypeSyscall, 179); got != kernel.Present {
+		t.Errorf("kallsyms_lookup_name in syscall = %v, want present", got)
+	}
+	if got := s.ProgramHelper(progs.TypeKprobe, 179); got != kernel.Absent {
+		t.Errorf("kallsyms_lookup_name in kprobe = %v, want absent", got)
+	}
+	if got := s.Helper(179); got != kernel.Present {
+		t.Errorf("Helper(kallsyms_lookup_name) = %v, want present", got)
+	}
+	// Only the helpers come from the profile, not its features: whether the
+	// BPF LSM is active depends on the build and the boot parameters, not on
+	// the version.
+	if got := s.Feature(kernel.FeatureBPFLSM); got != kernel.Unknown {
+		t.Errorf("bpf_lsm = %v, want unknown", got)
+	}
+	if got := s.Feature(kernel.FeatureMainlineTracepointFields); got != kernel.Present {
+		t.Errorf("mainline_tracepoint_fields = %v, want present, as the tables say", got)
+	}
+	// override_return (58) is absent from every program type of the pinned
+	// kernels, which were built without CONFIG_BPF_KPROBE_OVERRIDE: the
+	// answer stays Helper's.
+	if got := s.ProgramHelper(progs.TypeKprobe, 58); got != kernel.Present {
+		t.Errorf("override_return in kprobe = %v, want present", got)
+	}
+	if got := p.ProgramHelper(progs.TypeKprobe, 58); got != kernel.Absent {
+		t.Errorf("profile: override_return in kprobe = %v, want absent", got)
+	}
+}
+
+// withoutProgramHelpers drops the differences in the helpers per program
+// type, "helper:<type>:<name>", from d.
+func withoutProgramHelpers(d []kernel.Difference) []kernel.Difference {
+	var out []kernel.Difference
+	for _, x := range d {
+		if strings.HasPrefix(x.Key, "helper:") && strings.Count(x.Key, ":") == 2 {
+			continue
+		}
+		out = append(out, x)
+	}
+	return out
 }

@@ -281,9 +281,9 @@ func (s *Set) MapFlag(flag uint32) State { return s.state(key{cat: catMapFlag, i
 func (s *Set) Helper(id int32) State { return s.state(key{cat: catHelper, id: int64(id)}) }
 
 // ProgramHelper returns whether a program of type t may call a helper. A set
-// without data for the type answers as [Set.Helper]: [Mainline] has no
-// per-type data, because the kernel decides in each program type's
-// get_func_proto. An [Absent] program type can call nothing.
+// without data for the type and helper answers as [Set.Helper]; [Mainline]
+// has per-type data only where its series has a recorded profile. An
+// [Absent] program type can call nothing.
 func (s *Set) ProgramHelper(t progs.Type, id int32) State {
 	if s == nil {
 		return Present

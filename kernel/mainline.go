@@ -26,11 +26,18 @@ var mainlineCache sync.Map // bpf.KernelVersion -> *Set
 //     table does not implement (sys_ni_syscall) is [Absent] on every
 //     release.
 //
-// Everything else is [Unknown]: the helpers per program type (the kernel
-// decides in each program type's get_func_proto, so [Set.ProgramHelper] falls
-// back to [Set.Helper]), the attach types per program type, the seccomp
-// user notification features, bounded loops and callbacks, and every ID
-// that the tables do not have. The set also covers all architectures, so
+// The helpers per program type come from the recorded profile of the series,
+// "mainline-6.1" for 6.1.y (see [Profile]), when there is one. A helper is
+// [Present] for a program type if the profile has it there. It is [Absent]
+// only if the profile also has it for another program type: a helper that no
+// type of the pinned kernel can call may be missing because of how that
+// kernel was configured, so it is left to [Set.Helper]. For a series without
+// a profile, and for helpers the profile does not settle,
+// [Set.ProgramHelper] falls back to [Set.Helper].
+//
+// Everything else is [Unknown]: the attach types per program type, the
+// seccomp user notification features, bounded loops and callbacks, and every
+// ID that the tables do not have. The set also covers all architectures, so
 // [Set.Arch] is empty.
 //
 // The tables stop at v4.19: older versions answer as 4.19, and a release
@@ -117,7 +124,30 @@ func buildMainline(v bpf.KernelVersion) *Set {
 			b.set(key{cat: catSyscall, arch: name, name: c.Name}, st)
 		}
 	}
+	programHelpers(b, v)
 	s := b.Set()
 	s.mainline = true
 	return s
+}
+
+// programHelpers copies the helpers per program type of the recorded
+// mainline profile of v's series into b, as [Mainline] describes. It does
+// nothing for a series without a profile.
+func programHelpers(b *Builder, v bpf.KernelVersion) {
+	p, err := Profile(fmt.Sprintf("mainline-%d.%d", v.Major, v.Minor))
+	if err != nil {
+		return
+	}
+	somewhere := map[int64]bool{} // helper IDs present for some program type
+	for k, st := range p.states {
+		if k.cat == catHelperProg && st == Present {
+			somewhere[k.id] = true
+		}
+	}
+	for k, st := range p.states {
+		if k.cat != catHelperProg || (st == Absent && !somewhere[k.id]) {
+			continue
+		}
+		b.set(k, st)
+	}
 }

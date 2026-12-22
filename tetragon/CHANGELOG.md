@@ -40,5 +40,8 @@ and the module intends to follow [Semantic Versioning](https://semver.org/).
   for `security_` functions, `bpf_override_return` for system calls. It
   always prints what it cannot tell from the kernel's data, and warns about
   features of another architecture.
+- `bpf-tracing lint` reports tracepoint arguments whose index is another field
+  on the kernel (RHEL 9.3 and later 9.x), and LSM hooks on a kernel whose BPF
+  LSM is not active.
 - `bpf-tracing lint` flags a uprobe `Override` on kernels without uprobe
   register writes (Linux 6.18).

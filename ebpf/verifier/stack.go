@@ -70,6 +70,13 @@ type stackOpts struct {
 	// constSpill keeps a constant written by a 1, 2 or 4 byte store.
 	constSpill bool
 
+	// forgetZeros makes the zeros of a slot unknown when a scalar is stored in
+	// 1, 2 or 4 bytes at its start. Linux 5.10 to 6.1 keep them next to a
+	// value about which nothing is known. That cannot be followed: a state
+	// with such a value covers one with a known value, for which the kernel
+	// refuses a program that relies on the zeros.
+	forgetZeros bool
+
 	// narrowSpill keeps any scalar written by a 1, 2 or 4 byte store, and
 	// the ID it has.
 	narrowSpill bool
@@ -280,7 +287,7 @@ func (s *stackState) write(reg, off, size int, val regState, zero bool) error {
 		}
 		return nil
 	}
-	if !zero && off%slotSize == 0 && size < slotSize && s.forgetsZeros(&val) {
+	if !zero && off%slotSize == 0 && size < slotSize && s.opts.forgetZeros && val.Type == Scalar {
 		s.forget(s.slotOf(off))
 	}
 	k := byteMisc
@@ -321,13 +328,6 @@ func (s *stackState) narrowAllowed(v *regState) bool {
 	}
 	_, ok := v.Var.IsConst()
 	return s.opts.constSpill && ok
-}
-
-// forgetsZeros reports whether a 1, 2 or 4 byte write of v at the start of a
-// slot makes the zeros next to it unknown. Linux 5.10 to 6.1 do that when
-// something is known about the value.
-func (s *stackState) forgetsZeros(v *regState) bool {
-	return s.opts.constSpill && !s.opts.narrowSpill && v.Type == Scalar && v.Var != unknownScalar().Var
 }
 
 // narrowSpilled is the register that a write of its low size bytes leaves in

@@ -74,6 +74,7 @@ func (w *walker) stackOpts() stackOpts {
 	return stackOpts{
 		boundSlots:  w.c.since(5, 10),
 		constSpill:  w.c.since(5, 10),
+		forgetZeros: w.c.since(5, 10) && !w.c.since(6, 6),
 		narrowSpill: w.c.since(6, 6),
 		wideFill:    w.c.since(6, 12),
 		keepZero:    w.c.since(6, 12),

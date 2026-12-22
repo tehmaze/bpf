@@ -31,6 +31,10 @@ type regState struct {
 	// relation.
 	ID uint32
 
+	// Cut marks a scalar on the stack that a store of fewer bytes than the
+	// value has cut short, so that a load of it is not linked to the slot.
+	Cut bool
+
 	// Ref is the reference a pointer holds: the ID of the acquisition
 	// that a release helper must end, shared by every copy of the pointer
 	// and by the pointers derived from it. Zero is none.
@@ -508,7 +512,7 @@ func regCovers(old, cur *regState, ids map[uint32]uint32) bool {
 		return false
 	}
 	if old.Type == Scalar {
-		if !cur.Var.Within(old.Var) {
+		if !cur.Var.Within(old.Var) || cur.Cut && !old.Cut {
 			return false
 		}
 		if old.ID == 0 {

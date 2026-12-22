@@ -1,6 +1,8 @@
 package verifier
 
 import (
+	"math"
+
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/progs"
@@ -95,6 +97,27 @@ func (w *walker) assignSpillID(st *verifierState, in *ebpf.Instruction) {
 	if r.Type == Scalar && r.ID == 0 && !isKnown(r) {
 		r.ID = w.newID()
 	}
+}
+
+// assignFillID gives a spilled scalar an ID before a load of size bytes at off
+// reads it back, so that the stack copy and the register are narrowed together.
+// Linux 7.0 and later do so for loads of 4 and 8 bytes. In 7.0 the load has to
+// be as large as the store was.
+func (w *walker) assignFillID(s *stackState, off, size int) {
+	if !w.c.since(7, 0) || size < 4 || off >= 0 || -off > s.limit || off%slotSize != 0 {
+		return
+	}
+	slot := s.slotOf(off)
+	r, stored := s.spills[slot], int(s.sizes[slot])
+	if r == nil || r.Type != Scalar || r.ID != 0 || isKnown(r) || r.Cut || size > stored || size < stored && !w.c.since(7, 1) {
+		return
+	}
+	if size == 4 && r.Var.UMax > math.MaxUint32 {
+		return
+	}
+	linked := *r
+	linked.ID = w.newID()
+	s.spills[slot] = &linked
 }
 
 // release is the set of behaviours that differ between kernel releases and

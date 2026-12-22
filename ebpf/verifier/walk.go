@@ -447,6 +447,7 @@ func (w *walker) prune(cur *branch, pc int) (bool, error) {
 		return true, nil
 	}
 	snap := w.snapshot(st, pc)
+	w.unlink(st, snap)
 	fp, regFP := w.fingerprint(snap)
 	if iterNext || callback {
 		// The state of the previous iteration tells the call which
@@ -706,7 +707,7 @@ func regIdentical(a, b *regState, ids, back map[uint32]uint32) bool {
 		return false
 	}
 	if a.Type == Scalar {
-		return true
+		return a.Cut == b.Cut
 	}
 	if a.Off != b.Off || a.Range != b.Range || a.MemSize != b.MemSize || a.ReadOnly != b.ReadOnly || a.Alloc != b.Alloc || a.DynPkt != b.DynPkt || a.BTFID != b.BTFID ||
 		a.BTFKernel != b.BTFKernel || a.BTFWalked != b.BTFWalked || a.BTFTrusted != b.BTFTrusted || a.BTFWeak != b.BTFWeak ||

@@ -284,6 +284,7 @@ func (s *stackState) write(reg, off, size int, val regState, zero bool) error {
 			val.ID = 0
 		}
 		r := narrowSpilled(val, size)
+		r.Cut = r.Var != val.Var
 		s.spills[slot] = &r
 		s.sizes[slot] = uint8(size)
 		base := slot * slotSize
@@ -429,9 +430,13 @@ func (s *stackState) read(reg, off, size int) (regState, error) {
 		if r := s.spills[slot]; r != nil {
 			switch m := int(s.sizes[slot]); {
 			case size == m:
-				return *r, nil
+				v := *r
+				v.Cut = false
+				return v, nil
 			case size < m && s.opts.wideFill && r.Type == Scalar:
-				return narrowSpilled(*r, size), nil
+				v := narrowSpilled(*r, size)
+				v.Cut = false
+				return v, nil
 			}
 		}
 	}

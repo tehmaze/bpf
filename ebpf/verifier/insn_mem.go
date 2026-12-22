@@ -497,6 +497,9 @@ func (w *walker) stackAccess(st *verifierState, regno int, r *regState, insnOff,
 		fs.Stack.fillInvalid(int(lo), size)
 	}
 	w.noteDepth(fs, -int(lo))
+	if !signed {
+		w.assignFillID(&fs.Stack, int(lo), size)
+	}
 	v, err := fs.Stack.read(regno, int(lo), size)
 	if err != nil {
 		return regState{}, err

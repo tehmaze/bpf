@@ -116,6 +116,35 @@ func (s *verifierState) syncLinked(r int, keepID bool) {
 	})
 }
 
+// unlink drops the scalar IDs of st that only one register or slot holds, as
+// Linux 7.0 and later do whenever they store a state. A copy that is read back
+// from the stack after that is no longer narrowed together with the slot. snap
+// is st without the registers that are never read again, which Linux 7.1 and
+// later do not count.
+func (w *walker) unlink(st, snap *verifierState) {
+	if !w.c.since(7, 0) {
+		return
+	}
+	if !w.c.since(7, 1) {
+		st.clearSingularIDs()
+		return
+	}
+	held := map[uint32]bool{}
+	snap.eachReg(func(r *regState) bool {
+		if r.Type == Scalar {
+			held[r.ID] = true
+		}
+		return false
+	})
+	st.eachReg(func(r *regState) bool {
+		if r.Type != Scalar || r.ID == 0 || held[r.ID] {
+			return false
+		}
+		r.ID, r.Link, r.Off = 0, linkEqual, 0
+		return true
+	})
+}
+
 // clearSingularIDs drops the scalar IDs that only one register or slot
 // holds, which relate it to nothing.
 func (s *verifierState) clearSingularIDs() {

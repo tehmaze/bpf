@@ -63,16 +63,19 @@
 // testdata/kernel-verdicts.tsv holds, for every program of the Cilium CI
 // objects at CI load 0, the census result and what the kernel the build
 // targets made of it; testdata/kernel-agreement.md counts them per kernel
-// and reason. The "#" lines of the first name the Cilium release, the
-// SHA-256 of the objects and the kernel images. TestKernelAgreement judges the first build of every program
-// family again, leaving out the programs refused as too large, and fails
-// when a program that verified no longer does or when the census accepts
-// one the kernel refuses, or when the objects are not the ones named; it
-// skips only when the object cache is missing. -update records the programs that changed for the
-// better. To write both files afresh, run the census with -cilium-config ci,
-// get the kernel's verdicts with TestCiliumKernelStats in a disposable
-// kernel, and then:
+// and reason. The "#" lines of the first name the commit the census ran on,
+// the Cilium release, the SHA-256 of the objects and the kernel images.
+//
+// TestKernelAgreement judges the first build of every program family again,
+// leaving out the programs refused as too large. It fails when a program
+// that verified no longer does, when the census accepts one the kernel
+// refuses, or when the objects are not the ones named; it skips only when
+// the object cache is missing. It never changes the files: a program that
+// does better than recorded is logged, and both files are written afresh
+// from one full run. For that, run the census with -cilium-config ci
+// -cilium-load 0, get the kernel's verdicts with TestCiliumKernelStats in a
+// disposable kernel, and then:
 //
 //	BPF_CENSUS_TABLE=<census table> BPF_CENSUS_KERNEL_STATS=<kernel verdicts> \
-//		go test -run TestKernelVerdictsFromTables ./cmd/bpf-census
+//	BPF_CENSUS_COMMIT=<commit> go test -run TestKernelVerdictsFromTables ./cmd/bpf-census
 package main

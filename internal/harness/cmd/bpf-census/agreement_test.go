@@ -5,7 +5,6 @@ import (
 	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
-	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -19,8 +18,6 @@ import (
 
 	"github.com/tehmaze/bpf/internal/harness/vmrun"
 )
-
-var update = flag.Bool("update", false, "rewrite testdata/kernel-verdicts.tsv and kernel-agreement.md from what the test finds")
 
 const (
 	verdictsFile  = "testdata/kernel-verdicts.tsv"
@@ -218,13 +215,16 @@ func agreement(vs []verdict) string {
 	return b.String()
 }
 
-// TestKernelVerdictsFromTables writes kernel-verdicts.tsv afresh from a
-// full census table (-cilium-config ci) and the kernel's verdicts of the
-// same objects (TestCiliumKernelStats). It runs only when both are given.
+// TestKernelVerdictsFromTables writes kernel-verdicts.tsv and
+// kernel-agreement.md afresh from a full census table at CI load 0, the
+// kernel's verdicts of the same objects (TestCiliumKernelStats) and the
+// commit the census ran on. It runs only when all three are given. The files
+// are written from these runs only: the test that checks them never changes
+// them, so the summary always describes one census run.
 func TestKernelVerdictsFromTables(t *testing.T) {
-	census, kstats := os.Getenv("BPF_CENSUS_TABLE"), os.Getenv("BPF_CENSUS_KERNEL_STATS")
-	if census == "" || kstats == "" {
-		t.Skip("set BPF_CENSUS_TABLE and BPF_CENSUS_KERNEL_STATS to write testdata/kernel-verdicts.tsv afresh")
+	census, kstats, commit := os.Getenv("BPF_CENSUS_TABLE"), os.Getenv("BPF_CENSUS_KERNEL_STATS"), os.Getenv("BPF_CENSUS_COMMIT")
+	if census == "" || kstats == "" || commit == "" {
+		t.Skip("set BPF_CENSUS_TABLE, BPF_CENSUS_KERNEL_STATS and BPF_CENSUS_COMMIT to write testdata/kernel-verdicts.tsv afresh")
 	}
 	rows, err := readTable(census)
 	if err != nil {
@@ -271,7 +271,8 @@ func TestKernelVerdictsFromTables(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	writeVerdicts(t, append([]string{objects}, kernels...), vs)
+	header := append([]string{"# census: bpf-census -cilium-config ci -cilium-load 0 at " + commit, objects}, kernels...)
+	writeVerdicts(t, header, vs)
 	if err := os.WriteFile(agreementFile, []byte(agreement(vs)), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -287,13 +288,7 @@ func TestKernelAgreementFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	if string(got) != want {
-		if *update {
-			if err := os.WriteFile(agreementFile, []byte(want), 0o644); err != nil {
-				t.Fatal(err)
-			}
-			return
-		}
-		t.Errorf("%s does not match %s: run go test -run TestKernelAgreement -update", agreementFile, verdictsFile)
+		t.Errorf("%s does not match %s: write both with TestKernelVerdictsFromTables", agreementFile, verdictsFile)
 	}
 }
 
@@ -310,8 +305,8 @@ const slowReason = "BPF program is too large"
 // cache directory of defaultCiliumDir does not exist, and fails when the
 // objects there are not the ones the file names. It fails when a program that
 // verified no longer does, or when the census accepts a program the kernel
-// refuses. A program that verifies now and did not before is logged; -update
-// records it.
+// refuses. A program that verifies now and did not before is logged: the
+// files are then due for a refresh from a full census run.
 func TestKernelAgreement(t *testing.T) {
 	dir := defaultCiliumDir()
 	if _, err := os.Stat(dir); err != nil {
@@ -387,7 +382,7 @@ func TestKernelAgreement(t *testing.T) {
 	}
 	wg.Wait()
 	t.Logf("judged %d programs in %v", len(got), time.Since(start).Round(time.Millisecond))
-	changed := false
+	better := 0
 	for k, v := range want {
 		r, ok := got[k]
 		switch {
@@ -399,26 +394,11 @@ func TestKernelAgreement(t *testing.T) {
 			t.Errorf("%s %s on %s: verified before, now %s: %s", v.object, v.program, v.kernel, r.result, r.message)
 		case r.result != v.ours || (r.result != resVerified && reason(r.message, r.program) != v.reason):
 			t.Logf("%s %s on %s: %s (%s) before, now %s (%s)", v.object, v.program, v.kernel, v.ours, v.reason, r.result, reason(r.message, r.program))
-			if r.result == resVerified {
-				v.ours, v.reason = r.result, ""
-			} else {
-				v.ours, v.reason = r.result, reason(r.message, r.program)
-			}
-			changed = true
+			better++
 		}
 	}
-	if changed {
-		if !*update {
-			t.Log("some results changed for the better or in reason: run go test -run TestKernelAgreement -update to record them")
-			return
-		}
-		if t.Failed() {
-			t.Fatal("not updating while the test fails")
-		}
-		writeVerdicts(t, header, vs)
-		if err := os.WriteFile(agreementFile, []byte(agreement(vs)), 0o644); err != nil {
-			t.Fatal(err)
-		}
+	if better > 0 {
+		t.Logf("%d programs changed for the better or in reason: refresh %s from a full census run (see doc.go)", better, verdictsFile)
 	}
 }
 

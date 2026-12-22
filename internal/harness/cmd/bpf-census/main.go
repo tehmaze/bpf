@@ -36,6 +36,7 @@ func main() {
 	notes := flag.String("notes", "", "internal: the notes of -worker")
 	from := flag.Int("from", 0, "internal: the first program of -worker")
 	load := flag.Int("load", -1, "internal: the Cilium CI load of -worker, or -1")
+	ciliumLoad := flag.Int("cilium-load", -1, "with -cilium-config ci, judge only this load of each object (0 is the first); -1 judges them all")
 	ciliumConfig := flag.String("cilium-config", "defaults", "load-time constants of the Cilium objects: defaults (those in the objects) or ci (each load of Cilium's verifier complexity test)")
 	flag.Parse()
 
@@ -53,7 +54,7 @@ func main() {
 	case *out == "":
 		err = errors.New("-out is required")
 	default:
-		err = census(*source, *out, *ciliumDir, *ciliumConfig, *tetragonDir, *jobs, *limit)
+		err = census(*source, *out, *ciliumDir, *ciliumConfig, *ciliumLoad, *tetragonDir, *jobs, *limit)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "bpf-census:", err)
@@ -65,13 +66,16 @@ func main() {
 // and writes the sorted table to out. Rows go to out.partial as each job
 // ends; a census started again with the same flags skips the jobs found
 // there, and the partial file goes once the table is written.
-func census(source, out, ciliumDir, ciliumConfig, tetragonDir string, n int, limit time.Duration) error {
+func census(source, out, ciliumDir, ciliumConfig string, ciliumLoad int, tetragonDir string, n int, limit time.Duration) error {
 	kernels := kernelbtf.Versions()
 	var all []job
 	if source == "cilium" || source == "all" {
 		js, err := ciliumJobs(ciliumDir, kernels, ciliumConfig)
 		if err != nil {
 			return err
+		}
+		if ciliumLoad >= 0 {
+			js = slices.DeleteFunc(js, func(j job) bool { return j.load != ciliumLoad })
 		}
 		all = append(all, js...)
 	}

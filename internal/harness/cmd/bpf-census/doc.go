@@ -59,4 +59,18 @@
 // -summary prints, per source and kernel, the count of each result, and for
 // each result other than verified the reasons ranked by number of programs,
 // with one program that shows each.
+//
+// testdata/kernel-verdicts.tsv holds, for every program of the Cilium CI
+// objects at CI load 0, the census result and what the kernel the build
+// targets made of it; testdata/kernel-agreement.md counts them per kernel
+// and reason. TestKernelAgreement judges the first build of every program
+// family again, leaving out the programs refused as too large, and fails
+// when a program that verified no longer does or when the census accepts
+// one the kernel refuses. -update records the programs that changed for the
+// better. To write both files afresh, run the census with -cilium-config ci,
+// get the kernel's verdicts with TestCiliumKernelStats in a disposable
+// kernel, and then:
+//
+//	BPF_CENSUS_TABLE=<census table> BPF_CENSUS_KERNEL_STATS=<kernel verdicts> \
+//		go test -run TestKernelVerdictsFromTables ./cmd/bpf-census
 package main

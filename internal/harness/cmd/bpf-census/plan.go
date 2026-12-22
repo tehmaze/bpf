@@ -20,6 +20,9 @@ type job struct {
 	kernel string // kernel series, such as "6.12"
 	notes  string // what the census does not reproduce of the loader
 	load   int    // the Cilium CI load of the object, or -1 for its defaults
+
+	// only, when set, names the programs to judge; the others get no row.
+	only map[string]bool
 }
 
 // name is the object column of the job's rows: the object's file name, and

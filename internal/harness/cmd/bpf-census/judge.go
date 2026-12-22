@@ -199,6 +199,9 @@ func judge(w io.Writer, j job, from int, limit time.Duration) error {
 	}
 	for i := from; i < len(c.Programs); i++ {
 		p := c.Programs[i]
+		if j.only != nil && !j.only[p.Name] {
+			continue
+		}
 		if j.source == "tetragon" && sleepableGate(j.object, p.Name, k, target) != "" {
 			continue
 		}

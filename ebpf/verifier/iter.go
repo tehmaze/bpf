@@ -121,7 +121,7 @@ func (w *walker) iterNumNext(st *verifierState, pc int) error {
 		elem.MemSize, elem.ReadOnly = 4, true
 		kfuncResult(alt, elem)
 		if prev := w.iterPrev; prev != nil {
-			widen(prev, alt)
+			widen(prev, alt, false)
 		}
 		alt.InsnIdx = pc + 1
 		w.spawn = alt
@@ -166,12 +166,12 @@ func prevIteration(anc *stored, pc int) *verifierState {
 }
 
 // widen makes the scalars of cur that differ from those of prev, the state
-// of the previous iteration of an iterator loop, unknown: in registers and
-// in spilled slots. Without that a loop that counts would never come back
-// to a state it has seen. The kernel widens only the scalars whose exact
-// value no safety check used so far. This walk widens every one, which may
-// reject a program the kernel takes but never accepts one it should not.
-func widen(prev, cur *verifierState) {
+// of the previous iteration of a loop, unknown: in registers and in spilled
+// slots. Without that a loop that counts would never come back to a state it
+// has seen. With keepExact it leaves out the scalars that are exact, as the
+// kernel does. An iterator loop widens those too, which may reject a program
+// the kernel takes but never accepts one it should not.
+func widen(prev, cur *verifierState, keepExact bool) {
 	if len(prev.Frames) != len(cur.Frames) || prev.Cur != cur.Cur {
 		return
 	}
@@ -180,7 +180,7 @@ func widen(prev, cur *verifierState) {
 	for i, pf := range prev.Frames {
 		cf := cur.Frames[i]
 		for r := range pf.Regs {
-			if differ(&pf.Regs[r], &cf.Regs[r], ids, back) {
+			if (!keepExact || !pf.Regs[r].isExact()) && differ(&pf.Regs[r], &cf.Regs[r], ids, back) {
 				cf.Regs[r] = unknownScalar()
 			}
 		}
@@ -190,13 +190,12 @@ func widen(prev, cur *verifierState) {
 		}
 		for slot, pr := range ps.spills {
 			cr := cs.spills[slot]
-			if pr == nil || cr == nil || ps.sizes[slot] != cs.sizes[slot] || !differ(pr, cr, ids, back) {
+			if pr == nil || cr == nil || keepExact && pr.isExact() || !differ(pr, cr, ids, back) {
 				continue
 			}
+			// Not even the size of a narrow spill bounds the value any more: the
+			// kernel reads it back as a scalar about which nothing is known.
 			v := unknownScalar()
-			if n := int(cs.sizes[slot]); n < slotSize {
-				v.Var = sizedUnknown(n)
-			}
 			cs.spills[slot] = &v
 		}
 	}

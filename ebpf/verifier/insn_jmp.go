@@ -260,7 +260,7 @@ func (w *walker) condJump(st *verifierState, in *ebpf.Instruction, pc int) (*ver
 		}
 		if taken != fell {
 			// The values decided which code is left out.
-			both.need()
+			both.needExact()
 		}
 		switch {
 		case taken && fell:

@@ -18,18 +18,27 @@ type origin struct {
 	// may be nil.
 	from [2]*origin
 
+	// later is the origin of the same value in a path that ended at the stored
+	// state this origin is in, while paths from that state were still open.
+	later *origin
+
 	// needed says that a safety check relied on the value, or for a stack
 	// slot that the program read it.
 	needed bool
+
+	// exact says that the value went into the offset of a pointer or decided
+	// which branch of a jump is left out. The kernel keeps track of such a
+	// value from one iteration of a loop to the next.
+	exact bool
 }
 
 // join returns the origin of a value computed from values with origins a and
-// b. An origin that is needed already has nothing left to pass on.
+// b. An origin that is exact already has nothing left to pass on.
 func join(a, b *origin) *origin {
 	switch {
-	case a == b || b == nil || b.needed:
+	case a == b || b == nil || b.exact:
 		return a
-	case a == nil || a.needed:
+	case a == nil || a.exact:
 		return b
 	}
 	return &origin{from: [2]*origin{a, b}}
@@ -46,9 +55,31 @@ func (o *origin) need() {
 	for len(todo) > 0 {
 		o := todo[len(todo)-1]
 		todo = todo[:len(todo)-1]
-		for _, f := range o.from {
+		for _, f := range [...]*origin{o.from[0], o.from[1], o.later} {
 			if f != nil && !f.needed {
 				f.needed = true
+				todo = append(todo, f)
+			}
+		}
+	}
+}
+
+// needExact records that the value o belongs to went into the offset of a
+// pointer or decided a jump. It does not reach the paths that ended at a stored
+// state before, as the kernel does not go back to those.
+func (o *origin) needExact() {
+	o.need()
+	if o == nil || o.exact {
+		return
+	}
+	o.exact = true
+	todo := []*origin{o}
+	for len(todo) > 0 {
+		o := todo[len(todo)-1]
+		todo = todo[:len(todo)-1]
+		for _, f := range o.from {
+			if f != nil && !f.exact {
+				f.exact = true
 				todo = append(todo, f)
 			}
 		}
@@ -62,6 +93,17 @@ func (r *regState) need() {
 		r.Origin.need()
 	}
 }
+
+// needExact records that r, if it is a scalar, went into the offset of a
+// pointer or decided a jump.
+func (r *regState) needExact() {
+	if r.Type == Scalar {
+		r.Origin.needExact()
+	}
+}
+
+// isExact reports whether r is a scalar that needExact was called for.
+func (r *regState) isExact() bool { return r.Origin != nil && r.Origin.exact }
 
 // replaceable reports whether cur can stand in for r, a scalar of a stored
 // state, whatever its value: nothing relied on r.
@@ -81,12 +123,12 @@ func (f *funcState) needArgs() {
 // final says that o will not become needed any more.
 func (o *origin) passTo(later *origin, final bool) {
 	switch {
+	case o != nil && o.exact:
+		later.needExact()
 	case o == nil || o.needed:
 		later.need()
 	case !final && later != nil:
-		// The origins of stored states have one source, so the second is
-		// free.
-		o.from[1] = join(o.from[1], later)
+		o.later = join(o.later, later)
 	}
 }
 

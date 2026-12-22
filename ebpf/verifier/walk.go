@@ -177,9 +177,9 @@ type walker struct {
 	// it returned, such as the other targets of a gotox.
 	more []*verifierState
 
-	// iterPrev is the state of the previous iteration of the iterator
-	// loop whose next call the path is at, iterLoops the number of
-	// iterations walked.
+	// iterPrev is the state of the previous iteration of the loop whose
+	// iterator next or bpf_loop call the path is at, iterLoops the number of
+	// iterator iterations walked.
 	iterPrev  *verifierState
 	iterLoops int
 }
@@ -448,7 +448,7 @@ func (w *walker) prune(cur *branch, pc int) (bool, error) {
 	}
 	snap := w.snapshot(st, pc)
 	fp, regFP := w.fingerprint(snap)
-	if iterNext {
+	if iterNext || callback {
 		// The state of the previous iteration tells the call which
 		// scalars to widen.
 		w.iterPrev = prevIteration(cur.anc, pc)

@@ -16,11 +16,14 @@ func isCallbackSite(in *ebpf.Instruction) bool {
 // loopHelper runs a call of bpf_loop. The path goes on past the call as if
 // the callback never ran, and w.spawn takes the path that enters it. When the
 // callback returns, its path comes back to the call, which runs it again
-// until the states at the call converge or the loop count is used up. That
+// until the states at the call converge or the loop count is used up. A value
+// that changed since the iteration before is unknown to the next one. That
 // is how Linux 6.6 on checks callbacks; older releases walk the callback once,
 // which lets programs through that fault on a second iteration, so their
 // verdicts are not judged.
 func (w *walker) loopHelper(st *verifierState) error {
+	prev := w.iterPrev
+	w.iterPrev = nil
 	if !w.c.since(6, 6) {
 		return notImpl("callbacks before Linux 6.6")
 	}
@@ -56,6 +59,9 @@ func (w *walker) loopHelper(st *verifierState) error {
 			return errf(KindLimit, "the call stack of %d frames is too deep", len(st.Frames)+1)
 		}
 		alt := st.clone()
+		if prev != nil {
+			widen(prev, alt, true)
+		}
 		caller := alt.cur()
 		caller.CallbackDepth++
 		callee := newFuncState(len(alt.Frames), pc, w.g.sub[target], w.lim.stack, !w.c.privileged)

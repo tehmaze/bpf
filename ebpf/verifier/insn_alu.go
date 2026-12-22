@@ -250,8 +250,8 @@ func (w *walker) ptrALU(st *verifierState, d int, op ebpf.ALUOp, is64 bool, src 
 	f := st.cur()
 	dst := f.Regs[d]
 	// The offset ends up in the bounds of the pointer.
-	dst.need()
-	src.need()
+	dst.needExact()
+	src.needExact()
 	switch {
 	case dst.isPtr() && src.isPtr():
 		if op == ebpf.ALUSub && w.c.privileged {

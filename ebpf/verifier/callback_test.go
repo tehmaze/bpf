@@ -129,18 +129,57 @@ var callbackCases = []walkCase{
 		a.Label("cb")
 		indexStep(a, 14)
 	}, want: "invalid access to map value", insn: 27, kind: KindMemAccess},
-	// A counter that grows each iteration keeps the states apart, and
-	// Linux would leave it out of the comparison.
-	{name: "iterations that do not converge", prog: func(a *ebpf.Assembler) {
+	// Nothing relies on the counter, so it does not keep the iterations apart.
+	{name: "counter that nothing relies on", prog: unendingLoop(), opts: []Option{WithComplexityLimit(5000)}},
+	// Here the counter goes into the offset of a pointer, which does.
+	{name: "iterations that do not converge", prog: unendingLoop(ebpf.And64Imm(r1, 7), ebpf.LdMapValue(r3, 5, 0),
+		ebpf.Add64Reg(r3, r1), ebpf.LdxB(r3, r3, 0)), opts: []Option{WithComplexityLimit(5000)}, want: "not implemented"},
+	{name: "value of the iteration before as an offset", prog: carryingLoop(ebpf.LdxDW, ebpf.StxDW, false),
+		want: "unbounded", insn: 12, kind: KindPointerArith},
+	{name: "word of the iteration before as an offset", prog: carryingLoop(ebpf.LdxW, ebpf.StxW, false),
+		want: "unbounded", insn: 13, kind: KindMemAccess},
+	{name: "byte of the iteration before as an offset", prog: carryingLoop(ebpf.LdxB, ebpf.StxB, false),
+		want: "invalid access to map value", insn: 13, kind: KindMemAccess},
+	{name: "value of the iteration before after a check", prog: carryingLoop(ebpf.LdxDW, ebpf.StxDW, true)},
+	{name: "byte of the iteration before after a check", prog: carryingLoop(ebpf.LdxB, ebpf.StxB, true)},
+	{name: "callback on 6.1", prog: withCallback(1, ebpf.Mov64Imm(r0, 0), ebpf.Exit()),
+		opts: []Option{WithKernel(bpf.KernelVersion{Major: 6, Minor: 1})}, want: "not implemented"},
+}
+
+// unendingLoop counts in the callback context for a number of iterations that
+// is not known, and runs use with the counter in R1.
+func unendingLoop(use ...ebpf.Instruction) func(a *ebpf.Assembler) {
+	return func(a *ebpf.Assembler) {
 		a.Emit(ebpf.StDW(r10, -16, 0), ebpf.CallImm(hKtime), ebpf.Mov64Reg(r1, r0))
 		a.LdFunc(r2, "cb")
 		a.Emit(ebpf.Mov64Reg(r3, r10), ebpf.Add64Imm(r3, -16), ebpf.Mov64Imm(r4, 0), ebpf.CallImm(helperLoop),
 			ebpf.Mov64Imm(r0, 0), ebpf.Exit())
 		a.Label("cb")
-		a.Emit(ebpf.LdxDW(r0, r2, 0), ebpf.Add64Imm(r0, 1), ebpf.StxDW(r2, r0, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
-	}, opts: []Option{WithComplexityLimit(5000)}, want: "not implemented"},
-	{name: "callback on 6.1", prog: withCallback(1, ebpf.Mov64Imm(r0, 0), ebpf.Exit()),
-		opts: []Option{WithKernel(bpf.KernelVersion{Major: 6, Minor: 1})}, want: "not implemented"},
+		a.Emit(ebpf.LdxDW(r1, r2, 0), ebpf.Mov64Reg(r0, r1), ebpf.Add64Imm(r0, 1), ebpf.StxDW(r2, r0, 0))
+		a.Emit(use...)
+		a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}
+}
+
+// carryingLoop has a callback that moves the value at fp-8 to fp-16 and writes
+// a value up to 7 at fp-8. After the loop the value at fp-16 is the offset of a
+// read from a map value, behind a check of that value if checked is set.
+func carryingLoop(load, store func(dst, src ebpf.Register, off int16) ebpf.Instruction, checked bool) func(a *ebpf.Assembler) {
+	return func(a *ebpf.Assembler) {
+		a.Emit(ebpf.StDW(r10, -16, 0), ebpf.StDW(r10, -8, 0), ebpf.Mov64Imm(r1, 4))
+		a.LdFunc(r2, "cb")
+		a.Emit(ebpf.Mov64Reg(r3, r10), ebpf.Add64Imm(r3, -16), ebpf.Mov64Imm(r4, 0), ebpf.CallImm(helperLoop),
+			load(r7, r10, -16))
+		if checked {
+			a.Jump(ebpf.JgtImm(r7, 7, 0), "end")
+		}
+		a.Emit(ebpf.LdMapValue(r1, 5, 0), ebpf.Add64Reg(r1, r7), ebpf.LdxB(r0, r1, 0))
+		a.Label("end")
+		a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		a.Label("cb")
+		a.Emit(ebpf.Mov64Reg(r6, r2), load(r7, r6, 8), store(r6, r7, 0), ebpf.CallImm(hKtime), ebpf.And64Imm(r0, 7),
+			store(r6, r0, 8), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}
 }
 
 // lookupValue looks up key 0 of the array, returns when it is absent and

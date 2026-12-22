@@ -231,6 +231,9 @@ func (w *walker) dynptrHelper(st *verifierState, id int32) (bool, error) {
 		st.release(o.Ref, w.c.privileged)
 		ret = notInit()
 	case helperDynptrRead:
+		if err := packetArg("dynptr_read", &f.Regs[1]); err != nil {
+			return true, err
+		}
 		if err := w.sizeArg(st, 2, true, 1, true, nil); err != nil {
 			return true, err
 		}
@@ -251,6 +254,9 @@ func (w *walker) dynptrHelper(st *verifierState, id int32) (bool, error) {
 		// which the kernel treats as any helper that changes it.
 		writesPacket = d.obj().Dyn.packet()
 		if err := scalarArg(st, 2); err != nil {
+			return true, err
+		}
+		if err := packetArg("dynptr_write", &f.Regs[3]); err != nil {
 			return true, err
 		}
 		if err := w.sizeArg(st, 4, true, 3, false, nil); err != nil {

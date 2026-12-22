@@ -191,10 +191,15 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 		}
 	}
 	f := st.cur()
-	if rawWriteNoPacket[proto.Name] {
-		for i, a := range proto.Args {
-			if t := f.Regs[i+1].Type; a == ebpf.ArgPtrToUninitMem && (t == PtrToPacket || t == PtrToPacketMeta) {
-				return errf(KindMemAccess, "helper access to the packet is not allowed")
+	if proto.Name == "copy_from_user" && !w.p.sleepable() {
+		return errf(KindHelper, "helper call might sleep in a non-sleepable prog")
+	}
+	for i, a := range proto.Args {
+		switch a {
+		case ebpf.ArgPtrToMapKey, ebpf.ArgPtrToMapValue, ebpf.ArgPtrToUninitMapValue, ebpf.ArgPtrToMem,
+			ebpf.ArgPtrToMemOrNull, ebpf.ArgPtrToUninitMem, ebpf.ArgPtrToLong, ebpf.ArgPtrToInt:
+			if err := packetArg(proto.Name, &f.Regs[i+1]); err != nil {
+				return err
 			}
 		}
 	}

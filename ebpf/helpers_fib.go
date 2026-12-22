@@ -121,7 +121,7 @@ const redirectPeerFlag2 = 1 << 1
 func init() {
 	registrars = append(registrars, registerFibHelpers)
 	addProtos(
-		HelperProto{ID: HelperFibLookup, Name: "fib_lookup", Args: [5]ArgKind{ArgPtrToCtx, ArgPtrToMem, ArgConstSize, ArgAnything}},
+		HelperProto{ID: HelperFibLookup, Name: "fib_lookup", GPLOnly: true, Args: [5]ArgKind{ArgPtrToCtx, ArgPtrToMem, ArgConstSize, ArgAnything}},
 		HelperProto{ID: HelperRedirectNeigh, Name: "redirect_neigh", Args: [5]ArgKind{ArgAnything, ArgPtrToMemOrNull, ArgConstSizeOrZero, ArgAnything}},
 		HelperProto{ID: HelperRedirectPeer, Name: "redirect_peer", Args: [5]ArgKind{ArgAnything, ArgAnything}},
 	)

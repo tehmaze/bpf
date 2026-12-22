@@ -216,13 +216,40 @@ func (c *config) helper(id int32) (ebpf.HelperProto, bool) {
 	return builtinHelpers().Helper(id)
 }
 
-// rawWriteNoPacket names the helpers that fill a buffer the caller passes
-// and that may not fill packet memory: their prototype does not say that
-// they work on packets.
-var rawWriteNoPacket = map[string]bool{
-	"skb_load_bytes": true, "skb_load_bytes_relative": true, "skb_get_tunnel_key": true, "get_current_comm": true,
-	"probe_read": true, "probe_read_str": true, "probe_read_user": true, "probe_read_kernel": true,
-	"probe_read_user_str": true, "probe_read_kernel_str": true,
+// packetHelpers tells whether a helper takes packet memory for the memory
+// that it reads or fills, a map key or value included. The answer is the same
+// on every kernel of the oracle and in every program type that has packet
+// pointers and the helper. A helper that is missing here is one that the
+// oracle never gave a packet pointer.
+var packetHelpers = map[string]bool{
+	"map_lookup_elem": true, "map_update_elem": true, "map_delete_elem": true, "map_push_elem": true,
+	"map_lookup_percpu_elem": true, "csum_diff": true,
+	"sk_lookup_tcp": true, "sk_lookup_udp": true, "skc_lookup_tcp": true,
+
+	"map_pop_elem": false, "map_peek_elem": false, "ringbuf_output": false, "perf_event_output": false,
+	"probe_read": false, "probe_read_str": false, "probe_read_user": false, "probe_read_kernel": false,
+	"probe_read_user_str": false, "probe_read_kernel_str": false, "trace_printk": false,
+	"get_current_comm": false, "get_ns_current_pid_tgid": false, "strtol": false, "strtoul": false,
+	"skb_store_bytes": false, "skb_load_bytes": false, "skb_load_bytes_relative": false,
+	"skb_get_tunnel_key": false, "skb_set_tunnel_key": false, "skb_get_tunnel_opt": false,
+	"skb_set_tunnel_opt": false, "xdp_load_bytes": false, "xdp_store_bytes": false,
+	"fib_lookup": false, "redirect_neigh": false, "check_mtu": false, "dynptr_read": false, "dynptr_write": false,
+}
+
+// packetArg judges a pointer to packet memory given to the helper called
+// name as memory; any other pointer passes.
+func packetArg(name string, r *regState) error {
+	if r.Type != PtrToPacket && r.Type != PtrToPacketMeta {
+		return nil
+	}
+	takes, known := packetHelpers[name]
+	switch {
+	case !known:
+		return notImpl("packet memory passed to helper %s", name)
+	case !takes:
+		return errf(KindMemAccess, "helper access to the packet is not allowed")
+	}
+	return nil
 }
 
 // helperRule restricts a helper to the program types of the kernel that has

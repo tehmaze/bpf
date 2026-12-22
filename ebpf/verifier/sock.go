@@ -302,6 +302,9 @@ func (w *walker) skStorageArg(st *verifierState, helper string, regno int, m *Ma
 		if m == nil {
 			return true, notImpl("initial value of %s without a map", helper)
 		}
+		if err := packetArg(helper, r); err != nil {
+			return true, err
+		}
 		return true, w.helperMem(st, regno, int(m.ValueSize), false)
 	}
 	return false, nil

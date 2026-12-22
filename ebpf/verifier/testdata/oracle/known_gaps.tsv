@@ -196,7 +196,6 @@ selftests	verifier_iterating_callbacks.bpf.o:cond_break2	-	.	.	.	.	.	x	.	x	.	.	.
 selftests	verifier_iterating_callbacks.bpf.o:cond_break3	-	.	.	.	.	.	x	.	x	.	.	.	.
 selftests	verifier_iterating_callbacks.bpf.o:iter_limit_bug	-	.	-	.	n	.	.	.	.	.	.	.	.
 selftests	verifier_iterating_callbacks.bpf.o:loop_detection	.	.	-	.	n	.	.	.	.	.	.	.	.
-selftests	verifier_iterating_callbacks.bpf.o:loop_inside_iter_volatile_limit	-	-	-	-	-	x	x	x	x	x	x	x	x
 selftests	verifier_iterating_callbacks.bpf.o:unsafe_find_vma	-	.	-	.	n	n	n	n	n	n	n	n	n
 selftests	verifier_iterating_callbacks.bpf.o:unsafe_for_each_map_elem	-	.	-	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_iterating_callbacks.bpf.o:unsafe_on_2nd_iter	.	.	-	.	n	.	.	.	.	.	.	.	.

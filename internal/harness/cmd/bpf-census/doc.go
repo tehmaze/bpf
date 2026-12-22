@@ -70,7 +70,7 @@
 // leaving out the programs refused as too large. It fails when a program
 // that verified no longer does, when the census accepts one the kernel
 // refuses, or when the objects are not the ones named; it skips only when
-// the object cache is missing. It never changes the files: a program that
+// the object cache is missing or under -race. It never changes the files: a program that
 // does better than recorded is logged, and both files are written afresh
 // from one full run. For that, run the census with -cilium-config ci
 // -cilium-load 0, get the kernel's verdicts with TestCiliumKernelStats in a

@@ -169,9 +169,8 @@ func prevIteration(anc *stored, pc int) *verifierState {
 // of the previous iteration of an iterator loop, unknown: in registers and
 // in spilled slots. Without that a loop that counts would never come back
 // to a state it has seen. The kernel widens only the scalars whose exact
-// value no safety check used; this walk does not track that, so it widens
-// every one, which may reject a program the kernel takes but never accepts
-// one it should not.
+// value no safety check used so far. This walk widens every one, which may
+// reject a program the kernel takes but never accepts one it should not.
 func widen(prev, cur *verifierState) {
 	if len(prev.Frames) != len(cur.Frames) || prev.Cur != cur.Cur {
 		return

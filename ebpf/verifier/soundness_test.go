@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math/rand/v2"
 	"slices"
+	"sync"
 	"testing"
 
 	"github.com/tehmaze/bpf"
@@ -43,7 +44,29 @@ func checkRun(t testing.TB, raw, ctx []byte) bool {
 	if _, err := Verify(p, WithComplexityLimit(20000)); err != nil {
 		return false
 	}
-	vm, err := ebpf.New(insns, ebpf.WithMaps(runMaps()...), ebpf.WithInstructionLimit(100000), ebpf.WithExterns(testExterns))
+	return runAccepted(t, insns, ctx)
+}
+
+// noisyHelpers are the default helpers, except that bpf_skb_load_bytes fills
+// its buffer with bytes that are not zero. With zeros, a walk that takes the
+// bytes from before the call for known would go unnoticed.
+var noisyHelpers = sync.OnceValue(func() *ebpf.HelperSet {
+	h := ebpf.DefaultHelpers()
+	h.Register(ebpf.HelperSkbLoadBytes, func(c *ebpf.Call) (uint64, error) {
+		buf, err := c.WritableBytes(c.R3, uint64(uint32(c.R4)))
+		for i := range buf {
+			buf[i] = byte(0xa5 + i)
+		}
+		return 0, err
+	})
+	return h
+})
+
+// runAccepted runs a program that the walk accepted on the interpreter with
+// ctx, and fails if the run touches memory outside its bounds.
+func runAccepted(t testing.TB, insns []ebpf.Instruction, ctx []byte) bool {
+	vm, err := ebpf.New(insns, ebpf.WithMaps(runMaps()...), ebpf.WithInstructionLimit(100000),
+		ebpf.WithExterns(testExterns), ebpf.WithHelpers(noisyHelpers()))
 	if err != nil {
 		return false
 	}
@@ -88,6 +111,39 @@ func TestAcceptedNeverFaults(t *testing.T) {
 	}
 	if ran == 0 {
 		t.Fatal("no program ran")
+	}
+}
+
+// TestRandomProgramsNeverFault runs the random programs that the walk accepts.
+func TestRandomProgramsNeverFault(t *testing.T) {
+	for _, g := range []struct {
+		name    string
+		program func(*rand.Rand) func(*ebpf.Assembler)
+		kernels []bpf.KernelVersion
+	}{{"forward", pruneProgram, pruneKernels}, {"loops", loopProgram, loopKernels}} {
+		t.Run(g.name, func(t *testing.T) {
+			ran := 0
+			for seed := range uint64(pruneSeeds) {
+				rng := rand.New(rand.NewPCG(seed, 1))
+				insns := build(t, g.program(rng))
+				kernel := g.kernels[seed%uint64(len(g.kernels))]
+				p := &Program{Instructions: insns, Type: progs.TypeSocketFilter, Maps: testMaps(), GPL: true}
+				if _, err := Verify(p, WithKernel(kernel), WithComplexityLimit(20_000)); err != nil {
+					continue
+				}
+				for range 8 {
+					ctx := make([]byte, 4)
+					binary.LittleEndian.PutUint32(ctx, rng.Uint32()>>(4*rng.IntN(8)))
+					if runAccepted(t, insns, ctx) {
+						ran++
+					}
+				}
+			}
+			if ran == 0 {
+				t.Fatal("no program ran")
+			}
+			t.Logf("%d runs", ran)
+		})
 	}
 }
 

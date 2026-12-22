@@ -155,9 +155,26 @@ type config struct {
 
 	rel release
 
+	// pruning tells when a path may end at a stored state, for tests.
+	pruning pruneMode
+
 	// stats, when set, receives the walk's work counts, for tests.
 	stats *walkStats
 }
+
+// pruneMode is a way to compare states.
+type pruneMode uint8
+
+const (
+	// pruneByUse leaves out the values that no safety check relied on.
+	pruneByUse pruneMode = iota
+
+	// pruneExact compares all values.
+	pruneExact
+
+	// pruneNever walks every path to its end.
+	pruneNever
+)
 
 func newConfig(opts []Option) config {
 	c := config{privileged: true}
@@ -165,6 +182,11 @@ func newConfig(opts []Option) config {
 		o(&c)
 	}
 	c.rel = releaseFor(&c)
+	if c.pruning != pruneByUse {
+		// The older kernels follow some branches that cannot be taken. An
+		// error found only there is not one of the program.
+		c.rel.rangeBranch, c.rel.excludeEnds = true, true
+	}
 	return c
 }
 

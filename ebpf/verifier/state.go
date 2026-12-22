@@ -100,9 +100,10 @@ type regState struct {
 	// the relation adds.
 	Link linkKind
 
-	// Precise marks a scalar whose exact bounds matter to the safety
-	// proof. Nothing sets it yet.
-	Precise bool
+	// Origin tells which stored states a Scalar was computed from, nil for
+	// none. A stored scalar without one counts in full when states are
+	// compared.
+	Origin *origin
 }
 
 // unknownScalar is a scalar of any value.
@@ -436,7 +437,10 @@ func (s *verifierState) checkRegRead(r int) error {
 // goes from an old ID to a cur ID and must be a function. A cur that
 // separates registers old related is not covered; a cur that relates more
 // is.
-func (old *verifierState) covers(cur *verifierState) bool {
+//
+// Unless exact is set, a scalar of old that no safety check relied on covers
+// every scalar. That needs all paths from old to have ended.
+func (old *verifierState) covers(cur *verifierState, exact bool) bool {
 	if len(old.Frames) != len(cur.Frames) || old.Cur != cur.Cur || len(old.Refs) != len(cur.Refs) {
 		return false
 	}
@@ -449,11 +453,11 @@ func (old *verifierState) covers(cur *verifierState) bool {
 			return false
 		}
 		for r := range of.Regs {
-			if !regCovers(&of.Regs[r], &cf.Regs[r], ids) {
+			if (exact || !of.Regs[r].replaceable(&cf.Regs[r])) && !regCovers(&of.Regs[r], &cf.Regs[r], ids) {
 				return false
 			}
 		}
-		if !of.Stack.covers(&cf.Stack, ids) {
+		if !of.Stack.covers(&cf.Stack, ids, exact) {
 			return false
 		}
 	}

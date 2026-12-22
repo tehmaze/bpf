@@ -725,7 +725,7 @@ func (w *walker) atomic(st *verifierState, in *ebpf.Instruction) error {
 	// constant included.
 	res := regState{Type: Scalar, Var: scalar.ZeroExt(size)}
 	if old.Type == Scalar {
-		res = regState{Type: Scalar, Var: old.Var}
+		res = regState{Type: Scalar, Var: old.Var, Origin: old.Origin}
 	}
 	switch {
 	case op == ebpf.AtomicCmpXchg:

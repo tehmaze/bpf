@@ -20,6 +20,7 @@ func (w *walker) call(st *verifierState, in *ebpf.Instruction, pc int) error {
 	case ebpf.CallPseudo:
 		return w.callLocal(st, in, pc)
 	case ebpf.CallKfunc:
+		st.cur().needArgs()
 		return w.callKfunc(st, in, pc)
 	}
 	return notImpl("call with source %d", in.Src)
@@ -92,7 +93,11 @@ func (w *walker) constArrayKey(st *verifierState, key *regState, m *MapSpec) boo
 		return false
 	}
 	c, ok := v.Var.IsConst()
-	return v.Type == Scalar && ok && c < uint64(m.MaxEntries)
+	if v.Type != Scalar || !ok || c >= uint64(m.MaxEntries) {
+		return false
+	}
+	v.need()
+	return true
 }
 
 // mapFlagInnerMap is BPF_F_INNER_MAP: the template of the inner maps of a
@@ -177,19 +182,25 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 	if err := socketTypeHelper(w.p.Type, id); err != nil {
 		return err
 	}
+	args := *st.cur()
 	if done, err := w.sockHelper(st, id); done {
+		args.needArgs()
 		return err
 	}
 	if done, err := w.dynptrHelper(st, id); done {
+		args.needArgs()
 		return err
 	}
 	if id == helperLoop {
+		args.needArgs()
 		return w.loopHelper(st)
 	}
 	if done, err := w.lockHelper(st, id); done {
+		args.needArgs()
 		return err
 	}
 	if id == helperGetLocalStorage {
+		args.needArgs()
 		return w.localStorageHelper(st)
 	}
 	proto, ok := w.c.helper(id)
@@ -240,6 +251,9 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 			return err
 		}
 		r := &f.Regs[regno]
+		if a != ebpf.ArgAnything || proto.Name == "set_retval" {
+			r.need()
+		}
 		if r.kernelObject() {
 			return notImpl("helper %s takes a pointer to a kernel object", helperLabel(id))
 		}
@@ -247,12 +261,14 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 			return notImpl("helper %s takes a jump table", helperLabel(id))
 		}
 		if done, err := w.skStorageArg(st, proto.Name, regno, m); done {
+			r.need()
 			if err != nil {
 				return err
 			}
 			continue
 		}
 		if regno == 1 && proto.Name == "get_netns_cookie" {
+			r.need()
 			// The context argument may be NULL.
 			if isZero(r) {
 				continue

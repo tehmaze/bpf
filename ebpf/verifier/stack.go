@@ -1,6 +1,7 @@
 package verifier
 
 import (
+	"bytes"
 	"fmt"
 	"math/bits"
 
@@ -292,6 +293,8 @@ func (s *stackState) write(reg, off, size int, val regState, zero bool) error {
 	}
 	k := byteMisc
 	if v, ok := val.Var.IsConst(); zero || val.Type == Scalar && ok && v == 0 {
+		// The value moves into the kind of the bytes, which always counts.
+		val.need()
 		k = byteZero
 	}
 	for a := off; a < off+size; a++ {
@@ -300,7 +303,8 @@ func (s *stackState) write(reg, off, size int, val regState, zero bool) error {
 	return nil
 }
 
-// zeroWord reports whether the four bytes at off are known to be zero.
+// zeroWord reports whether the four bytes at off are known to be zero, for a
+// helper that reads them.
 func (s *stackState) zeroWord(off int) bool {
 	if off > -4 || -off > s.limit {
 		return false
@@ -310,6 +314,7 @@ func (s *stackState) zeroWord(off int) bool {
 			return false
 		}
 	}
+	s.needSpills(off, 4)
 	return true
 }
 
@@ -318,6 +323,22 @@ func (s *stackState) zeroWord(off int) bool {
 func (s *stackState) slotAllowed(v *regState) bool {
 	_, ok := v.Var.IsConst()
 	return s.opts.boundSlots || ok
+}
+
+// needSpills records that a check relied on the scalars spilled in the size
+// bytes at off.
+func (s *stackState) needSpills(off, size int) {
+	for slot := s.slotOf(off + size - 1); slot <= s.slotOf(off); slot++ {
+		if r := s.spills[slot]; r != nil {
+			r.need()
+		}
+	}
+}
+
+// hasZero reports whether slot has bytes that are known to be zero without
+// being spilled.
+func (s *stackState) hasZero(slot int) bool {
+	return bytes.IndexByte(s.kinds[slot*slotSize:(slot+1)*slotSize], byteZero) >= 0
 }
 
 // narrowAllowed reports whether a 1, 2 or 4 byte write of the scalar v is
@@ -338,7 +359,7 @@ func narrowSpilled(v regState, size int) regState {
 	if v.Var.UMax <= mask {
 		return v
 	}
-	return regState{Type: Scalar, Var: scalar.ALU(ebpf.ALUAnd, v.Var, scalar.Const(mask), true)}
+	return regState{Type: Scalar, Var: scalar.ALU(ebpf.ALUAnd, v.Var, scalar.Const(mask), true), Origin: v.Origin}
 }
 
 // read loads size bytes at off on behalf of register reg.
@@ -385,6 +406,7 @@ func (s *stackState) read(reg, off, size int) (regState, error) {
 		}
 	}
 	if allZero {
+		s.needSpills(off, size)
 		return constScalar(0), nil
 	}
 	r := unknownScalar()
@@ -392,8 +414,10 @@ func (s *stackState) read(reg, off, size int) (regState, error) {
 	return r, nil
 }
 
-// covers reports whether every stack cur may hold is explored from old.
-func (old *stackState) covers(cur *stackState, ids map[uint32]uint32) bool {
+// covers reports whether every stack cur may hold is explored from old. Unless
+// exact is set, a spilled scalar that no safety check relied on covers every
+// scalar.
+func (old *stackState) covers(cur *stackState, ids map[uint32]uint32, exact bool) bool {
 	if old.limit != cur.limit {
 		return false
 	}
@@ -405,7 +429,8 @@ func (old *stackState) covers(cur *stackState, ids map[uint32]uint32) bool {
 		}
 		if or != nil {
 			cr := cur.spills[slot]
-			if cr == nil || cur.sizes[slot] != old.sizes[slot] || !regCovers(or, cr, ids) {
+			if cr == nil || cur.sizes[slot] != old.sizes[slot] ||
+				(exact || !or.replaceable(cr)) && !regCovers(or, cr, ids) {
 				return false
 			}
 		}

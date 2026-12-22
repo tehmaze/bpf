@@ -108,7 +108,7 @@ func (s *verifierState) syncLinked(r int, keepID bool) {
 		if !ok || v == t.Var {
 			return false
 		}
-		t.Var = v
+		t.Var, t.Origin = v, join(t.Origin, k.Origin)
 		if !keepID && (k.Link != linkEqual || t.Link != linkEqual) {
 			t.ID, t.Link, t.Off = 0, linkEqual, 0
 		}

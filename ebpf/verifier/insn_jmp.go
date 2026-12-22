@@ -228,8 +228,14 @@ func (w *walker) condJump(st *verifierState, in *ebpf.Instruction, pc int) (*ver
 			return nil, notImpl("comparison of R%d with itself", d)
 		}
 		ta, tb, fa, fb, taken, fell := scalar.BranchWith(op, dst.Var, src.Var, is32, w.c.rel.quirks())
+		// Each operand narrows the other.
+		both := join(dst.Origin, src.Origin)
 		set := func(s *verifierState, a, b scalar.Scalar, next int) {
 			sf := s.cur()
+			sf.Regs[d].Origin = both
+			if x {
+				sf.Regs[in.Src].Origin = both
+			}
 			sf.Regs[d].Var = a
 			if x && in.Src != in.Dst {
 				sf.Regs[in.Src].Var = b
@@ -252,6 +258,10 @@ func (w *walker) condJump(st *verifierState, in *ebpf.Instruction, pc int) (*ver
 			}
 			taken, fell = true, true
 		}
+		if taken != fell {
+			// The values decided which code is left out.
+			both.need()
+		}
 		switch {
 		case taken && fell:
 			alt := st.clone()
@@ -266,6 +276,8 @@ func (w *walker) condJump(st *verifierState, in *ebpf.Instruction, pc int) (*ver
 		return nil, nil
 	}
 
+	src.need()
+	dst.need()
 	nullForm := !is32 && (op == ebpf.JumpEQ || op == ebpf.JumpNE) && isZero(&src) &&
 		(!x || w.c.rel.nullByReg)
 	switch {
@@ -391,6 +403,7 @@ func (w *walker) exit(st *verifierState) (bool, error) {
 		if ret.isPtr() && !w.c.privileged {
 			return false, errf(KindReturn, "R0 leaks addr as return value")
 		}
+		ret.need()
 		return true, w.checkReturn(&ret)
 	}
 	if ret.Type == PtrToStack && ret.Frame == st.Cur {

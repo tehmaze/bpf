@@ -135,6 +135,7 @@ func (w *walker) alu(st *verifierState, in *ebpf.Instruction) error {
 	}
 	dst := &f.Regs[d]
 	if dst.Type == Scalar && src.Type == Scalar {
+		dst.Origin = join(dst.Origin, src.Origin)
 		id, link, off := w.linkAfterALU(dst, &src, op, is64)
 		if (op == ebpf.ALUDiv || op == ebpf.ALUMod) && !w.c.tracksDivMod() || op == ebpf.ALUXor && !w.c.tracksXor() {
 			dst.Var = unknownResult(is64)
@@ -199,7 +200,7 @@ func (w *walker) mov(st *verifierState, in *ebpf.Instruction, is64, x bool) erro
 			f.Regs[d] = regState{Type: Scalar, Var: scalar.ZeroExt(4)}
 			return nil
 		}
-		res := regState{Type: Scalar, Var: scalar.ALU(ebpf.ALUMov, src.Var, src.Var, false)}
+		res := regState{Type: Scalar, Var: scalar.ALU(ebpf.ALUMov, src.Var, src.Var, false), Origin: src.Origin}
 		if src.Var.UMax <= math.MaxUint32 && w.c.linksSubregCopies() {
 			// The copy is the source itself, so they stay linked.
 			if src.ID == 0 && !isKnown(&src) && d != s {
@@ -217,7 +218,7 @@ func (w *walker) mov(st *verifierState, in *ebpf.Instruction, is64, x bool) erro
 			f.Regs[d] = unknownScalar()
 			return nil
 		}
-		f.Regs[d] = regState{Type: Scalar, Var: scalar.Movsx(src.Var, int(in.Off), is64)}
+		f.Regs[d] = regState{Type: Scalar, Var: scalar.Movsx(src.Var, int(in.Off), is64), Origin: src.Origin}
 	default:
 		return notImpl("address space cast")
 	}
@@ -248,6 +249,9 @@ func checkSaneOffset(ptr *regState, s scalar.Scalar) error {
 func (w *walker) ptrALU(st *verifierState, d int, op ebpf.ALUOp, is64 bool, src regState) error {
 	f := st.cur()
 	dst := f.Regs[d]
+	// The offset ends up in the bounds of the pointer.
+	dst.need()
+	src.need()
 	switch {
 	case dst.isPtr() && src.isPtr():
 		if op == ebpf.ALUSub && w.c.privileged {

@@ -48,12 +48,45 @@ type stored struct {
 	// it drops to zero the state is still being explored and cannot prune.
 	live int
 
+	// open is set when a path from this state ended at a state that was still
+	// being explored. What matters to this state is not known before all
+	// paths from that one have ended, and those from its own open state.
+	open *stored
+
 	// fp is the fingerprint of st: identical states have equal ones.
 	fp uint64
 
 	// regFP is the fingerprint of the registers of st: states whose
 	// registers sameRegs matches have equal ones.
 	regFP uint64
+}
+
+// pending returns the state that has to be explored to the end before it is
+// known what matters to s, or nil when that is known.
+func (s *stored) pending() *stored {
+	p := s
+	for p != nil && p.live == 0 {
+		p = p.open
+	}
+	if s.live == 0 {
+		s.open = p
+	}
+	return p
+}
+
+// waitFor records that a path from s ended at a state that needs open to be
+// explored to the end. As open is still being explored, s descends from it. A
+// state that waits for another already keeps that one: it lies on the way to
+// open or above it, so it ends up waiting for open or ends later.
+func (s *stored) waitFor(open *stored) {
+	for ; s != nil && s != open; s = s.parent {
+		if s.open != nil {
+			s.open = s.open.pending()
+		}
+		if s.open == nil {
+			s.open = open
+		}
+	}
 }
 
 // branch is a path that waits for its turn.
@@ -322,7 +355,7 @@ func (w *walker) path(cur *branch, pending *[]branch) error {
 	for {
 		st := cur.st
 		pc := st.InsnIdx
-		if w.g.prune[pc] {
+		if w.g.prune[pc] && w.c.pruning != pruneNever {
 			hit, err := w.prune(cur, pc)
 			if err != nil {
 				return err
@@ -380,24 +413,23 @@ func (w *walker) prune(cur *branch, pc int) (bool, error) {
 	iterNext := w.isIterNext(pc)
 	for i := len(list) - 1; i >= 0; i-- {
 		s := list[i]
-		switch {
-		case s.live == 0, callback, iterNext:
-			// At a call that runs a callback, a state still being
-			// explored also covers: the callback iterations have
-			// converged. A state identical to one still being explored
-			// never gets to the loop check below.
-			w.compares++
-			if s.st.covers(st) {
-				return true, nil
-			}
-		case mayGoto && s.st.MayGotoDepth != st.MayGotoDepth:
-			// A may_goto loop that comes back to the same state is
-			// converged: its counter ends it.
-			w.compares++
-			if s.st.covers(st) {
-				return true, nil
-			}
+		// At a call that runs a callback, a state still being explored also
+		// covers: the callback iterations have converged. So it does in a
+		// may_goto loop, whose counter ends it. A state identical to one
+		// still being explored never gets to the loop check below.
+		if s.live != 0 && !callback && !iterNext && (!mayGoto || s.st.MayGotoDepth == st.MayGotoDepth) {
+			continue
 		}
+		w.compares++
+		open := s.pending()
+		if !s.st.covers(st, open != nil || w.c.pruning == pruneExact) {
+			continue
+		}
+		st.endAt(s.st, open == nil)
+		if open != nil {
+			cur.anc.waitFor(open)
+		}
+		return true, nil
 	}
 	snap := w.snapshot(st, pc)
 	fp, regFP := w.fingerprint(snap)
@@ -415,6 +447,9 @@ func (w *walker) prune(cur *branch, pc int) (bool, error) {
 		}
 	}
 	if w.nstates < maxStoredStates && len(list) < maxStatesPerInsn {
+		if w.c.rel.neededOnly {
+			trackOrigins(st, snap)
+		}
 		s := &stored{st: snap, parent: cur.anc, pc: pc, live: 1, fp: fp, regFP: regFP}
 		w.states[pc] = append(list, s)
 		w.nstates++
@@ -439,7 +474,7 @@ func (w *walker) sameLoopState(s *stored, snap *verifierState, fp, regFP uint64)
 		return false
 	}
 	w.compares++
-	return sameRegs(s.st, snap) && s.st.covers(snap)
+	return sameRegs(s.st, snap) && s.st.covers(snap, true)
 }
 
 // snapshot copies st for the pruning cache and clears the registers that no

@@ -88,6 +88,7 @@ func (w *walker) exitCallback(st *verifierState) error {
 	}
 	f := st.cur()
 	r0 := &f.Regs[0]
+	r0.need()
 	if r0.Type != Scalar {
 		return errf(KindReturn, "R0 not a scalar value")
 	}

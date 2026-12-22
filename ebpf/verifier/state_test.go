@@ -215,7 +215,7 @@ func TestStateCoversIDs(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := withRegs(tc.old).covers(withRegs(tc.cur)); got != tc.want {
+			if got := withRegs(tc.old).covers(withRegs(tc.cur), true); got != tc.want {
 				t.Errorf("covers = %v, want %v", got, tc.want)
 			}
 		})
@@ -225,15 +225,15 @@ func TestStateCoversIDs(t *testing.T) {
 func TestStateCoversFrames(t *testing.T) {
 	a := newVerifierState(64, false)
 	b := newVerifierState(64, false)
-	if !a.covers(b) {
+	if !a.covers(b, true) {
 		t.Fatal("equal states do not cover")
 	}
 	b.Frames = append(b.Frames, newFuncState(1, 3, 1, 64, false))
-	if a.covers(b) || b.covers(a) {
+	if a.covers(b, true) || b.covers(a, true) {
 		t.Error("states of different depth cover")
 	}
 	a.Frames = append(a.Frames, newFuncState(1, 4, 1, 64, false))
-	if a.covers(b) {
+	if a.covers(b, true) {
 		t.Error("states with other call sites cover")
 	}
 }
@@ -275,7 +275,7 @@ func TestStateCoversStack(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := mk(tc.old).covers(mk(tc.cur)); got != tc.want {
+			if got := mk(tc.old).covers(mk(tc.cur), true); got != tc.want {
 				t.Errorf("covers = %v, want %v", got, tc.want)
 			}
 		})
@@ -289,10 +289,10 @@ func TestStateCoversIDsAcrossStack(t *testing.T) {
 		_ = s.cur().Stack.write(10, -8, 8, orNull(b), false)
 		return s
 	}
-	if !mk(1, 1).covers(mk(5, 5)) {
+	if !mk(1, 1).covers(mk(5, 5), true) {
 		t.Error("consistent ids across register and spill do not cover")
 	}
-	if mk(1, 1).covers(mk(5, 6)) {
+	if mk(1, 1).covers(mk(5, 6), true) {
 		t.Error("split ids across register and spill cover")
 	}
 }

@@ -127,6 +127,11 @@ type release struct {
 	// 6.12 on). Older kernels compare by range.
 	exactLoops bool
 
+	// neededOnly: states are compared by the scalars that a safety check
+	// relied on (Linux 5.3 on, in a privileged program). The others count
+	// in full on older kernels.
+	neededOnly bool
+
 	// anyFrame: the infinite loop check takes stack pointers into
 	// different frames for the same (Linux 7.1 and 7.2).
 	anyFrame bool
@@ -145,6 +150,7 @@ func releaseFor(c *config) release {
 		negBounds:   c.since(6, 18),
 		nullByReg:   c.since(7, 1),
 		exactLoops:  c.since(6, 12),
+		neededOnly:  c.privileged && c.since(5, 3),
 		anyFrame:    c.since(7, 1) && !c.since(7, 3),
 	}
 }

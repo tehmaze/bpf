@@ -168,11 +168,29 @@ func (sp *strPlan) match(s string, mode string) (ok bool, idx int, note string) 
 
 		return ok, idx, ""
 	case OpSubString:
-		return indexOf(sp.vals, func(v string) bool { return strings.Contains(s, v) })
+		return onKernel(subStringNote)(indexOf(sp.vals, func(v string) bool { return strings.Contains(s, v) }))
 	default: // SubStringIgnCase
 		ls := strings.ToLower(s)
 
-		return indexOf(sp.vals, func(v string) bool { return strings.Contains(ls, strings.ToLower(v)) })
+		return onKernel(subStringIgnCaseNote)(indexOf(sp.vals, func(v string) bool { return strings.Contains(ls, strings.ToLower(v)) }))
+	}
+}
+
+// The notes of a substring filter that matched. Tetragon guards the call of the
+// kernel function, so the policy loads without it and the filter is false.
+const (
+	subStringNote        = "SubString never matches on a kernel without the function bpf_strnstr, which mainline has since 6.17"
+	subStringIgnCaseNote = "SubStringIgnCase never matches on a kernel without the function bpf_strncasestr, which mainline has since 6.19"
+)
+
+// onKernel adds note to a filter that matched.
+func onKernel(note string) func(bool, int, string) (bool, int, string) {
+	return func(ok bool, idx int, why string) (bool, int, string) {
+		if ok {
+			why = note
+		}
+
+		return ok, idx, why
 	}
 }
 

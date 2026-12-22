@@ -404,3 +404,16 @@ func explainString(v *Verdict) string {
 
 	return sb.String()
 }
+
+// A substring filter that matches says which kernels it never matches on.
+func TestSubStringNote(t *testing.T) {
+	for op, want := range map[Operator]string{OpSubString: "6.17", OpSubStringIgnCase: "6.19"} {
+		if v := oneArg(t, "string", af(0, op, "bc"), vStr("abcd")); v.Selector != 0 || !hasNote(v, want) {
+			t.Errorf("%s: selector %d, notes %q, want one with %s", op, v.Selector, v.Notes, want)
+		}
+
+		if v := oneArg(t, "string", af(0, op, "x"), vStr("abcd")); v.Selector == 0 || hasNote(v, want) {
+			t.Errorf("%s without a match: selector %d, notes %q", op, v.Selector, v.Notes)
+		}
+	}
+}

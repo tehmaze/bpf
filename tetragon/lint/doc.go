@@ -20,6 +20,11 @@
 // that sets one can differ. A uprobe needs kprobe programs and, when the kernel
 // configuration is known, CONFIG_UPROBE_EVENTS.
 //
+// SubString and SubStringIgnCase call the kernel functions bpf_strnstr (Linux
+// 6.17) and bpf_strncasestr (Linux 6.19). Tetragon loads the policy without them
+// and the filter never matches, so Lint reports the operator as an error when the
+// profile does not list the function and its release is older.
+//
 // # Tracepoint argument indexes
 //
 // The index of a tracepoint argument is the position of a field in the record,

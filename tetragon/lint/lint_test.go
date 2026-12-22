@@ -239,6 +239,35 @@ func TestLint(t *testing.T) {
 			want: []string{otherArch},
 		},
 		{
+			name: "substring on an older kernel", policy: "substring", feat: new612,
+			kern: mp(kern, func(p *symbols.Profile) { p.Release = "6.12.121" }),
+			want: []string{
+				"error: SubString never matches on this kernel: it needs the function bpf_strnstr, which mainline has since 6.17",
+				"error: SubStringIgnCase never matches on this kernel: it needs the function bpf_strncasestr, which mainline has since 6.19",
+			},
+		},
+		{
+			name: "substring between the two releases", policy: "substring", feat: new612,
+			kern: mp(kern, func(p *symbols.Profile) { p.Release = "6.18.67" }),
+			want: []string{"error: SubStringIgnCase never matches on this kernel"},
+		},
+		{
+			name: "substring on a new kernel", policy: "substring", feat: new612,
+			kern: mp(kern, func(p *symbols.Profile) { p.Release = "6.19.0" }),
+		},
+		{
+			name: "substring functions of a distribution", policy: "substring", feat: new612,
+			kern: mp(kern, func(p *symbols.Profile) {
+				p.Release = "5.14.0-999.el9.x86_64"
+				p.Functions = []string{"bpf_strncasestr", "bpf_strnstr", "security_file_open"}
+			}),
+		},
+		{
+			name: "substring on an unknown release", policy: "substring", feat: new612,
+			kern: mp(kern, func(p *symbols.Profile) { p.Release = "" }),
+			want: []string{"warning: cannot tell: SubString never matches", "warning: cannot tell: SubStringIgnCase never matches"},
+		},
+		{
 			name: "override target not on the list", policy: "override-not-injectable", kern: kern, feat: uek8,
 			want: []string{`error: Override target "sys_write" is not on the kernel's error-injection list`},
 		},

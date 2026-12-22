@@ -160,6 +160,8 @@ func (l *linter) hook(h *tetragon.Hook) (override, signal bool) {
 
 	label := hookLabel(h)
 
+	l.subStrings(h, label)
+
 	for _, s := range h.Selectors {
 		if s == nil {
 			continue
@@ -187,6 +189,43 @@ func (l *linter) hook(h *tetragon.Hook) (override, signal bool) {
 	}
 
 	return override, signal
+}
+
+// subStringFuncs are the kernel functions that the substring operators call,
+// with the mainline release that has them first.
+var subStringFuncs = []struct {
+	op    tetragon.Operator
+	fn    string
+	since bpf.KernelVersion
+}{
+	{tetragon.OpSubString, "bpf_strnstr", bpf.KernelVersion{Major: 6, Minor: 17}},
+	{tetragon.OpSubStringIgnCase, "bpf_strncasestr", bpf.KernelVersion{Major: 6, Minor: 19}},
+}
+
+// subStrings reports the substring operators of h that never match because the
+// kernel lacks the function they call. Tetragon loads such a policy. A
+// distribution can add the function to an older release, and then the profile
+// lists it.
+func (l *linter) subStrings(h *tetragon.Hook, label string) {
+	if l.kern == nil {
+		return
+	}
+
+	for _, f := range subStringFuncs {
+		used := slices.ContainsFunc(h.Selectors, func(s *tetragon.Selector) bool {
+			return s != nil && slices.ContainsFunc(slices.Concat(s.MatchArgs, s.MatchReturnArgs), func(a tetragon.ArgFilter) bool { return a.Operator == f.op })
+		})
+		if !used || l.kern.HasFunction(f.fn) {
+			continue
+		}
+
+		switch v, err := bpf.ParseKernelVersion(l.kern.Release); {
+		case err != nil || v.IsZero():
+			l.cannotTell(label, "cannot tell: %s never matches on a kernel without the function %s, which the kernel profile does not list", f.op, f.fn)
+		case !v.AtLeast(f.since):
+			l.add(SeverityError, label, "%s never matches on this kernel: it needs the function %s, which mainline has since %s", f.op, f.fn, f.since)
+		}
+	}
 }
 
 func hookLabel(h *tetragon.Hook) string {

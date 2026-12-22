@@ -23,11 +23,11 @@
       "text",
       "--disable-kprobe-multi"
     ],
-    "pid": 75,
-    "started": "2026-12-20T16:17:31.519664666Z",
-    "ready": "2026-12-20T16:17:33.323079917Z",
-    "start_seconds": 1.803415293,
-    "stopped": "2026-12-20T16:17:35.862510543Z",
+    "pid": 73,
+    "started": "2026-12-22T17:35:27.519924083Z",
+    "ready": "2026-12-22T17:35:29.424032125Z",
+    "start_seconds": 1.904108084,
+    "stopped": "2026-12-22T17:35:31.946699377Z",
     "exit_code": 0
   },
   "steps": [
@@ -38,9 +38,9 @@
         "unlink",
         "/tmp/pid-a"
       ],
-      "pid": 84,
-      "start": "2026-12-20T16:17:33.828447167Z",
-      "end": "2026-12-20T16:17:33.831758709Z",
+      "pid": 83,
+      "start": "2026-12-22T17:35:29.931545626Z",
+      "end": "2026-12-22T17:35:29.934940209Z",
       "exit_code": 0,
       "stdout": "{\"op\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unlinkat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
       "result": {
@@ -65,9 +65,9 @@
         "unlink",
         "/tmp/pid-b"
       ],
-      "pid": 88,
-      "start": "2026-12-20T16:17:34.138412667Z",
-      "end": "2026-12-20T16:17:34.141653917Z",
+      "pid": 87,
+      "start": "2026-12-22T17:35:30.238148709Z",
+      "end": "2026-12-22T17:35:30.241304042Z",
       "exit_code": 0,
       "stdout": "{\"op\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unlinkat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
       "result": {

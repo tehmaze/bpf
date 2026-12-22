@@ -49,6 +49,15 @@ func agentArg(t *testing.T, dir, flag string) bool {
 	return false
 }
 
+// noKprobeMulti reports whether the agent of the case attached the kprobes one
+// by one: it was told to, or the guest is the arm64 one, whose kernel has no
+// kprobe-multi.
+func noKprobeMulti(t *testing.T, dir string) bool {
+	t.Helper()
+
+	return strings.Contains(filepath.ToSlash(dir), "oracle-arm64/") || agentArg(t, dir, "--disable-kprobe-multi")
+}
+
 func TestOracleCorpus(t *testing.T) {
 	cases, err := filepath.Glob("testdata/oracle/v*/*/policy.yaml")
 	if err != nil {
@@ -121,7 +130,7 @@ func oracleCase(t *testing.T, dir string, rel Release) []string {
 
 	var ev *Evaluator
 	if err == nil {
-		ev, err = NewEvaluatorOptions(ps[0], EvalOptions{NoKprobeMulti: agentArg(t, dir, "--disable-kprobe-multi")})
+		ev, err = NewEvaluatorOptions(ps[0], EvalOptions{NoKprobeMulti: noKprobeMulti(t, dir)})
 	}
 
 	switch {

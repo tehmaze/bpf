@@ -23,10 +23,10 @@
       "text"
     ],
     "pid": 74,
-    "started": "2026-12-20T16:17:22.524778458Z",
-    "ready": "2026-12-20T16:17:24.427499709Z",
-    "start_seconds": 1.902721251,
-    "stopped": "2026-12-20T16:17:28.071610002Z",
+    "started": "2026-12-22T17:35:10.519098833Z",
+    "ready": "2026-12-22T17:35:12.022195Z",
+    "start_seconds": 1.503096209,
+    "stopped": "2026-12-22T17:35:15.704199794Z",
     "exit_code": 0
   },
   "steps": [
@@ -38,8 +38,8 @@
         "/tmp/mb-x"
       ],
       "pid": 85,
-      "start": "2026-12-20T16:17:24.928340334Z",
-      "end": "2026-12-20T16:17:24.930289334Z",
+      "start": "2026-12-22T17:35:12.532028167Z",
+      "end": "2026-12-22T17:35:12.534190875Z",
       "exit_code": 0,
       "stdout": "{\"op\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unlinkat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
       "result": {
@@ -64,9 +64,9 @@
         "unlink",
         "/tmp/mb-x"
       ],
-      "pid": 89,
-      "start": "2026-12-20T16:17:25.235515001Z",
-      "end": "2026-12-20T16:17:25.238721459Z",
+      "pid": 90,
+      "start": "2026-12-22T17:35:12.841570959Z",
+      "end": "2026-12-22T17:35:12.843591126Z",
       "exit_code": 0,
       "stdout": "{\"op\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unlinkat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
       "result": {
@@ -91,9 +91,9 @@
         "unlink",
         "/tmp/mb-x"
       ],
-      "pid": 93,
-      "start": "2026-12-20T16:17:25.539492584Z",
-      "end": "2026-12-20T16:17:25.542784876Z",
+      "pid": 94,
+      "start": "2026-12-22T17:35:13.148788292Z",
+      "end": "2026-12-22T17:35:13.150546667Z",
       "exit_code": 0,
       "stdout": "{\"op\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unlinkat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
       "result": {
@@ -119,9 +119,9 @@
         "/tmp/mb-x",
         "rdonly"
       ],
-      "pid": 97,
-      "start": "2026-12-20T16:17:25.845567543Z",
-      "end": "2026-12-20T16:17:25.847127126Z",
+      "pid": 98,
+      "start": "2026-12-22T17:35:13.455725709Z",
+      "end": "2026-12-22T17:35:13.457346584Z",
       "exit_code": 0,
       "stdout": "{\"op\":\"open\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"openat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
       "result": {
@@ -147,9 +147,9 @@
         "/tmp/mb-x",
         "rdonly"
       ],
-      "pid": 101,
-      "start": "2026-12-20T16:17:26.148296793Z",
-      "end": "2026-12-20T16:17:26.149727876Z",
+      "pid": 102,
+      "start": "2026-12-22T17:35:13.767050543Z",
+      "end": "2026-12-22T17:35:13.768623876Z",
       "exit_code": 0,
       "stdout": "{\"op\":\"open\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"openat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
       "result": {
@@ -175,9 +175,9 @@
         "/tmp/mb-x",
         "rdonly"
       ],
-      "pid": 105,
-      "start": "2026-12-20T16:17:26.45678746Z",
-      "end": "2026-12-20T16:17:26.458734085Z",
+      "pid": 106,
+      "start": "2026-12-22T17:35:14.072710751Z",
+      "end": "2026-12-22T17:35:14.074245835Z",
       "exit_code": 0,
       "stdout": "{\"op\":\"open\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"openat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
       "result": {

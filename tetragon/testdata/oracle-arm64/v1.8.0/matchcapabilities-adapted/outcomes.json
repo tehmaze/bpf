@@ -26,10 +26,10 @@
       "--enable-process-ns"
     ],
     "pid": 74,
-    "started": "2026-12-20T16:17:13.519457541Z",
-    "ready": "2026-12-20T16:17:15.337770167Z",
-    "start_seconds": 1.818312626,
-    "stopped": "2026-12-20T16:17:18.116257877Z",
+    "started": "2026-12-22T17:35:18.522177791Z",
+    "ready": "2026-12-22T17:35:20.129864875Z",
+    "start_seconds": 1.6076870840000002,
+    "stopped": "2026-12-22T17:35:22.880999002Z",
     "exit_code": 0
   },
   "steps": [
@@ -40,9 +40,9 @@
         "unlink",
         "/tmp/cap-a"
       ],
-      "pid": 83,
-      "start": "2026-12-20T16:17:15.848170042Z",
-      "end": "2026-12-20T16:17:15.855160959Z",
+      "pid": 84,
+      "start": "2026-12-22T17:35:20.633986167Z",
+      "end": "2026-12-22T17:35:20.636594084Z",
       "exit_code": 0,
       "stdout": "{\"op\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unlinkat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
       "result": {
@@ -68,8 +68,8 @@
         "/tmp/cap-b"
       ],
       "pid": 88,
-      "start": "2026-12-20T16:17:16.159081584Z",
-      "end": "2026-12-20T16:17:16.163149751Z",
+      "start": "2026-12-22T17:35:20.938327917Z",
+      "end": "2026-12-22T17:35:20.940088542Z",
       "exit_code": 0,
       "stdout": "{\"op\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unlinkat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
       "result": {
@@ -95,8 +95,8 @@
         "/tmp/cap-c"
       ],
       "pid": 92,
-      "start": "2026-12-20T16:17:16.467441251Z",
-      "end": "2026-12-20T16:17:16.470888293Z",
+      "start": "2026-12-22T17:35:21.249675709Z",
+      "end": "2026-12-22T17:35:21.252468626Z",
       "exit_code": 0,
       "stdout": "{\"op\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unlinkat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
       "result": {

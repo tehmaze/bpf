@@ -155,7 +155,7 @@ func silentCase(t *testing.T, dir string, rel Release) (diffs []string, tl silen
 		t.Fatal(err)
 	}
 
-	ev, err := NewEvaluatorOptions(ps[0], EvalOptions{NoKprobeMulti: agentArg(t, dir, "--disable-kprobe-multi")})
+	ev, err := NewEvaluatorOptions(ps[0], EvalOptions{NoKprobeMulti: noKprobeMulti(t, dir)})
 	if err != nil {
 		t.Fatal(err)
 	}

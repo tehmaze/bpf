@@ -23,11 +23,11 @@
       "text",
       "--disable-kprobe-multi"
     ],
-    "pid": 73,
-    "started": "2026-12-20T16:18:48.631126083Z",
-    "ready": "2026-12-20T16:18:58.050944671Z",
-    "start_seconds": 9.419818587,
-    "stopped": "2026-12-20T16:19:02.249350631Z",
+    "pid": 74,
+    "started": "2026-12-22T17:34:43.528140583Z",
+    "ready": "2026-12-22T17:34:46.241034209Z",
+    "start_seconds": 2.712893626,
+    "stopped": "2026-12-22T17:34:50.520175461Z",
     "exit_code": 0
   },
   "steps": [
@@ -38,9 +38,9 @@
         "unlink",
         "/tmp/pre-1.log"
       ],
-      "pid": 84,
-      "start": "2026-12-20T16:18:58.552515213Z",
-      "end": "2026-12-20T16:18:58.555185879Z",
+      "pid": 86,
+      "start": "2026-12-22T17:34:46.744448751Z",
+      "end": "2026-12-22T17:34:46.747125834Z",
       "exit_code": 0,
       "stdout": "{\"op\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unlinkat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
       "result": {
@@ -66,8 +66,8 @@
         "/tmp/exact"
       ],
       "pid": 90,
-      "start": "2026-12-20T16:18:58.857015171Z",
-      "end": "2026-12-20T16:18:58.859714088Z",
+      "start": "2026-12-22T17:34:47.050138376Z",
+      "end": "2026-12-22T17:34:47.054176543Z",
       "exit_code": 0,
       "stdout": "{\"op\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unlinkat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
       "result": {
@@ -93,8 +93,8 @@
         "/tmp/exact-more"
       ],
       "pid": 94,
-      "start": "2026-12-20T16:18:59.161446296Z",
-      "end": "2026-12-20T16:18:59.172884546Z",
+      "start": "2026-12-22T17:34:47.361464543Z",
+      "end": "2026-12-22T17:34:47.364050585Z",
       "exit_code": 0,
       "stdout": "{\"op\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unlinkat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
       "result": {
@@ -119,9 +119,9 @@
         "unlink",
         "/var/tmp/z"
       ],
-      "pid": 99,
-      "start": "2026-12-20T16:18:59.477383671Z",
-      "end": "2026-12-20T16:18:59.478682546Z",
+      "pid": 98,
+      "start": "2026-12-22T17:34:47.66516171Z",
+      "end": "2026-12-22T17:34:47.667347168Z",
       "exit_code": 0,
       "stdout": "{\"op\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unlinkat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
       "result": {
@@ -146,9 +146,9 @@
         "unlink",
         "/tmp/plain"
       ],
-      "pid": 103,
-      "start": "2026-12-20T16:18:59.781335797Z",
-      "end": "2026-12-20T16:18:59.78307463Z",
+      "pid": 102,
+      "start": "2026-12-22T17:34:47.97600146Z",
+      "end": "2026-12-22T17:34:47.97775046Z",
       "exit_code": 0,
       "stdout": "{\"op\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unlinkat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
       "result": {
@@ -173,9 +173,9 @@
         "unlink",
         ""
       ],
-      "pid": 107,
-      "start": "2026-12-20T16:19:00.085339963Z",
-      "end": "2026-12-20T16:19:00.086577297Z",
+      "pid": 106,
+      "start": "2026-12-22T17:34:48.279426543Z",
+      "end": "2026-12-22T17:34:48.282189668Z",
       "exit_code": 0,
       "stdout": "{\"op\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unlinkat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
       "result": {
@@ -201,8 +201,8 @@
         "/tmp/pre-2.log"
       ],
       "pid": 111,
-      "start": "2026-12-20T16:19:00.387470464Z",
-      "end": "2026-12-20T16:19:00.390383255Z",
+      "start": "2026-12-22T17:34:48.584022127Z",
+      "end": "2026-12-22T17:34:48.586894419Z",
       "exit_code": 0,
       "stdout": "{\"op\":\"unlink\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\",\"calls\":[{\"name\":\"unlinkat\",\"ret\":-1,\"errno\":2,\"errname\":\"ENOENT\"}]}\n",
       "result": {

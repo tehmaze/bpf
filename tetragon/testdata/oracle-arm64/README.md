@@ -25,7 +25,9 @@ with both sets.
   gets arm64 numbers, and `syscall_id` carries `"abi":"arm64"`.
 - The arm64 guest kernel has no kprobe multi (the agent reports
   `kprobe_multi: false`), so cases that depend on it, such as
-  `sock-multi-shared-maps`, are recorded in the amd64 corpus only.
+  `sock-multi-shared-maps`, are recorded in the amd64 corpus only. In
+  `matchbinaries-in-notin-mixed-adapted` each hook keeps its own filter, where
+  the amd64 agent uses the last one for both.
 - arm64 has no `open`, `unlink`, `link`, `symlink` or `dup2` system call.
   Policies that hook those need an adapted copy, marked `-adapted`, with a
   comment in the policy that says what changed.

@@ -129,7 +129,7 @@ func (lp *path) match(target *Spec, cand uint32) (*path, bool, error) {
 			if t.Kind != KindArray || (t.Nelems != 0 && s.idx >= t.Nelems) {
 				return nil, false, nil
 			}
-			if !typesCompat(lp.b, s.typ, target, t.Ref, maxCompatDepth) {
+			if !fieldCompat(lp.b, s.typ, target, t.Ref) {
 				return nil, false, nil
 			}
 			sz, err := target.Sizeof(t.Ref)
@@ -145,7 +145,7 @@ func (lp *path) match(target *Spec, cand uint32) (*path, bool, error) {
 			return nil, false, nil
 		}
 		m, off, ok := findMember(target, t, s.name, maxCompatDepth)
-		if !ok || !typesCompat(lp.b, s.typ, target, m.Type, maxCompatDepth) {
+		if !ok || !fieldCompat(lp.b, s.typ, target, m.Type) {
 			return nil, false, nil
 		}
 		tp.bitOff += uint64(off)
@@ -153,6 +153,30 @@ func (lp *path) match(target *Spec, cand uint32) (*path, bool, error) {
 		cur = m.Type
 	}
 	return tp, true, nil
+}
+
+// fieldCompat reports whether a member or element of local type lid can
+// stand for one of target type tid in a field relocation. A pointer agrees
+// with any pointer, as in libbpf: an object often declares the pointee only
+// as a forward declaration, or as a struct of its own, and the load of the
+// pointer does not depend on what it points to. Arrays agree when their
+// elements do. Other types are compared with typesCompat.
+func fieldCompat(lb *Spec, lid uint32, tb *Spec, tid uint32) bool {
+	for range maxCompatDepth {
+		lt, tt := lb.Strip(lid), tb.Strip(tid)
+		if lt == nil || tt == nil || lt.Kind != tt.Kind {
+			break
+		}
+		switch lt.Kind {
+		case KindPtr:
+			return true
+		case KindArray:
+			lid, tid = lt.Ref, tt.Ref
+			continue
+		}
+		break
+	}
+	return typesCompat(lb, lid, tb, tid, maxCompatDepth)
 }
 
 // field is what a path means for each field relocation kind.

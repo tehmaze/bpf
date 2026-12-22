@@ -80,6 +80,43 @@ type fieldCase struct {
 	target uint64
 }
 
+// TestCOREFieldPointers checks that a pointer member matches a pointer member
+// whatever their pointees: a forward declaration in the object against the
+// kernel's struct, as in a Tetragon object built against a header that only
+// declares struct file, a pointer to another type, or an array of such
+// pointers.
+func TestCOREFieldPointers(t *testing.T) {
+	lb := newBuilder()
+	lInt := lb.sint("int", 4)
+	lFile := lb.ptr(lb.fwd("file"))
+	lOther := lb.ptr(lInt)
+	lArgs := lb.array(lb.ptr(lb.fwd("page")), lInt, 2)
+	lBprm := lb.strct(KindStruct, "linux_binprm", 32, m{"file", lFile, 0}, m{"cred", lOther, 64}, m{"pages", lArgs, 128})
+	local := lb.spec(t)
+
+	tb := newBuilder()
+	tInt := tb.sint("int", 4)
+	tFile := tb.ptr(tb.strct(KindStruct, "file", 8, m{"f_mode", tInt, 0}))
+	tCred := tb.ptr(tb.strct(KindStruct, "cred", 4, m{"usage", tInt, 0}))
+	tPages := tb.array(tb.ptr(tb.strct(KindStruct, "page", 8, m{"flags", tInt, 0})), tInt, 4)
+	tb.strct(KindStruct, "linux_binprm", 64, m{"pad", tInt, 0}, m{"file", tFile, 64}, m{"cred", tCred, 128}, m{"pages", tPages, 192})
+	target := tb.spec(t)
+
+	for _, tc := range []fieldCase{
+		{"0:0", COREFieldByteOffset, 0, 8},
+		{"0:1", COREFieldByteOffset, 8, 16},
+		{"0:1", COREFieldExists, 1, 1},
+		// pages[1]: an array of pointers to a forward declaration against an
+		// array of pointers to the struct.
+		{"0:2:1", COREFieldByteOffset, 24, 32},
+	} {
+		fx := relocate(t, tc.kind, local, target, lBprm, tc.access)
+		if fx.Poison || fx.Local != tc.local || fx.Target != tc.target {
+			t.Errorf("%v %s: local %d target %d poison %v (%s), want %d and %d", tc.kind, tc.access, fx.Local, fx.Target, fx.Poison, fx.Reason, tc.local, tc.target)
+		}
+	}
+}
+
 // TestCOREFields relocates members of a struct that moved, grew a prefix,
 // gained an anonymous wrapper and changed an array's shape.
 func TestCOREFields(t *testing.T) {
@@ -382,13 +419,13 @@ func TestCORETypeCompat(t *testing.T) {
 	if fx := relocate(t, COREFieldByteSize, local, target, lNode, "0:1"); fx.Poison || fx.Local != 4 || fx.Target != 8 {
 		t.Errorf("name: %+v", fx)
 	}
-	// void * vs int *: pointees differ in kind.
-	if fx := relocate(t, COREFieldByteOffset, local, target, lHolder, "0:0"); !fx.Poison {
-		t.Errorf("v: %+v, want poison", fx)
+	// void * vs int *: a pointer member matches any pointer member.
+	if fx := relocate(t, COREFieldByteOffset, local, target, lHolder, "0:0"); fx.Poison || fx.Target != 0 {
+		t.Errorf("v: %+v, want offset 0", fx)
 	}
-	// Function pointers with different parameter counts.
-	if fx := relocate(t, COREFieldExists, local, target, lHolder, "0:1"); fx.Target != 0 || fx.Poison {
-		t.Errorf("fn: %+v, want 0", fx)
+	// Function pointers with different parameter counts are pointers too.
+	if fx := relocate(t, COREFieldExists, local, target, lHolder, "0:1"); fx.Target != 1 || fx.Poison {
+		t.Errorf("fn: %+v, want 1", fx)
 	}
 }
 

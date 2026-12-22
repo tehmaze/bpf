@@ -174,6 +174,8 @@ func run(r *recorder, op string, a []string) error {
 		return doSeq(r, a)
 	case "uprobe":
 		return doUprobe(r, a)
+	case "usdt":
+		return doUSDT(r, a)
 	case "capset-drop", "capset-drop-effective":
 		return doCapsetDrop(r, op, a)
 	default:

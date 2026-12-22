@@ -29,6 +29,9 @@
 //	                                     then the subcommand
 //	capset-drop-effective <cap> <subcommand> [args...]
 //	                                     the same for the effective set only
+//	usdt main|other|twice <n> <m> <string>
+//	                                     passes a USDT probe site (twice: both sites of one probe); ret is the
+//	                                     variable that the first argument of the probe points to
 //	seq <subcommand> [args...] [-- <subcommand> [args...]]...
 //	                                     runs the subcommands in turn on the same thread
 //	gate <subcommand> [args...]          waits for the end of standard input, then runs the subcommand

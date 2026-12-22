@@ -18,6 +18,7 @@ import (
 
 	"github.com/tehmaze/bpf/internal/harness/distro"
 	"github.com/tehmaze/bpf/internal/harness/tetragonvm/guest"
+	"github.com/tehmaze/bpf/internal/harness/tetragonvm/workload"
 	"github.com/tehmaze/bpf/internal/harness/vmrun"
 	"github.com/tehmaze/bpf/internal/tetragon/scenario"
 )
@@ -66,6 +67,9 @@ func BuildFor(ctx context.Context, arch, moduleDir, dir string) (*Binaries, erro
 		if out, err := cmd.CombinedOutput(); err != nil {
 			return nil, fmt.Errorf("go build %s: %w\n%s", p.pkg, err, out)
 		}
+	}
+	if err := addProbes(b.Helper, workload.Probes(arch)); err != nil {
+		return nil, fmt.Errorf("add the USDT probes to the helper: %w", err)
 	}
 	return b, nil
 }

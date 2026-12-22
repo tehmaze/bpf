@@ -46,5 +46,7 @@ and the module intends to follow [Semantic Versioning](https://semver.org/).
 - `bpf-tracing lint` cannot tell, instead of reporting an error, when a
   function or tracepoint is not in the kernel profile, because a module can
   have it. It suggests a listed name that is one typing error away.
+- `docs/tetragon.md` lists the results that depend on the kernel or the agent's
+  flags.
 - `bpf-tracing lint` flags a uprobe `Override` on kernels without uprobe
   register writes (Linux 6.18).

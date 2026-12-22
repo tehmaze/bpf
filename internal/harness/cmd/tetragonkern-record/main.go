@@ -9,6 +9,11 @@
 //	    -kernel 6.12 -name mainline-6.12 -release 6.12.121 \
 //	    -out kernel/symbols/profiles/mainline-6.12.json.gz
 //
+// The guest loads no modules, so the profile lists what is built into the kernel
+// and its list of modules is empty. The functions of the modules could be read
+// from the .ko files of the kernel's package instead, without loading them; that
+// is not implemented.
+//
 // The name must match a profile of the kernel package. The release is the
 // kernel release string the pinned kernel reports; the guest console shows it.
 package main

@@ -19,6 +19,12 @@ func TestNames(t *testing.T) {
 			want: []string{"nf_hook_slow", "security_file_open", "vfs_read"},
 		},
 		{
+			name: "modules of filter functions",
+			pick: filterModule,
+			in:   "vfs_read\nnf_hook_slow [nf_tables]\nxfs_link [xfs]\nxfs_readlink\t[xfs]\nodd [xfs\nodd xfs]\n",
+			want: []string{"nf_tables", "xfs"},
+		},
+		{
 			name: "events",
 			pick: event,
 			in:   "sched:sched_process_exec\nraw_syscalls:sys_enter\n  \nsched:sched_process_exec\n",

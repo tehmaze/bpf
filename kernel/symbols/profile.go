@@ -42,11 +42,17 @@ type Profile struct {
 	// Blacklist are the functions a kprobe is refused (the kprobe blacklist),
 	// sorted and without duplicates.
 	Blacklist []string `json:"blacklist"`
+
+	// Modules are the modules whose functions are in Functions, the ones that
+	// were loaded when the kernel was recorded, sorted and without duplicates.
+	// A function or tracepoint of any other module is not in the profile, so a
+	// name that is missing can still exist on a machine that loads one.
+	Modules []string `json:"modules"`
 }
 
 // FormatVersion is the schema version of a recorded profile. It is not a
 // stability promise before v1.
-const FormatVersion = 1
+const FormatVersion = 2
 
 // ErrFormat is wrapped by the error [ReadProfile] returns for a profile of
 // another format version.
@@ -59,7 +65,7 @@ var ErrFormat = errors.New("kernel: symbols profile: bad format")
 type ProfileInput struct {
 	Name, Arch, Release string // metadata the files do not carry
 
-	Functions      []byte // available_filter_functions
+	Functions      []byte // available_filter_functions, which names the modules too
 	Tracepoints    []byte // available_events
 	ErrorInjection []byte // the error-injection list
 	Blacklist      []byte // optional: the kprobe blacklist
@@ -80,6 +86,7 @@ func BuildProfile(in ProfileInput) (*Profile, error) {
 		required bool
 	}{
 		{"functions", in.Functions, filterFunction, &p.Functions, true},
+		{"modules", in.Functions, filterModule, &p.Modules, false},
 		{"tracepoints", in.Tracepoints, event, &p.Tracepoints, true},
 		{"error injection", in.ErrorInjection, injectable, &p.ErrorInjection, false},
 		{"blacklist", in.Blacklist, blacklist, &p.Blacklist, false},
@@ -126,6 +133,7 @@ func (p *Profile) normalize() *Profile {
 	q.Tracepoints = sortedSet(p.Tracepoints)
 	q.ErrorInjection = sortedSet(p.ErrorInjection)
 	q.Blacklist = sortedSet(p.Blacklist)
+	q.Modules = sortedSet(p.Modules)
 
 	return &q
 }

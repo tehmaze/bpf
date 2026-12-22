@@ -44,6 +44,10 @@ func TestReadSynthetic(t *testing.T) {
 		t.Errorf("Format = %d, Blacklist = %v", p.Format, p.Blacklist)
 	}
 
+	if !slices.Equal(p.Modules, []string{"nf_tables", "xfs"}) {
+		t.Errorf("Modules = %v", p.Modules)
+	}
+
 	if len(p.Tracepoints) != 2 {
 		t.Errorf("Tracepoints = %v, want 2", p.Tracepoints)
 	}
@@ -84,12 +88,14 @@ func TestWriteDeterministic(t *testing.T) {
 		Functions:      []string{"b", "a", "b"},
 		Tracepoints:    []string{"y:z", "x:z"},
 		ErrorInjection: []string{"c", "c"},
+		Modules:        []string{"xfs", "btrfs", "xfs"},
 	}
 	b := &Profile{
 		Name: "k", Arch: "arm64", Release: "1.2.3",
 		Functions:      []string{"a", "b"},
 		Tracepoints:    []string{"x:z", "y:z"},
 		ErrorInjection: []string{"c"},
+		Modules:        []string{"btrfs", "xfs"},
 	}
 
 	var x, y, z bytes.Buffer
@@ -140,7 +146,7 @@ func TestRoundTrip(t *testing.T) {
 }
 
 func TestReadProfileFormat(t *testing.T) {
-	for _, format := range []int{0, FormatVersion + 1} {
+	for _, format := range []int{0, FormatVersion - 1, FormatVersion + 1} {
 		var buf bytes.Buffer
 		if err := WriteProfile(&buf, &Profile{Name: "k", Format: format}); err != nil {
 			t.Fatal(err)
@@ -171,7 +177,8 @@ func TestBuildProfile(t *testing.T) {
 	}
 
 	if !slices.Equal(p.Functions, []string{"nf_hook_slow", "vfs_read"}) ||
-		!p.HasTracepoint("sched", "sched_process_exec") || !p.CanOverride("do_unlinkat") || !p.Blacklisted("do_int3") {
+		!p.HasTracepoint("sched", "sched_process_exec") || !p.CanOverride("do_unlinkat") || !p.Blacklisted("do_int3") ||
+		!slices.Equal(p.Modules, []string{"nf_tables"}) {
 		t.Errorf("profile = %+v", p)
 	}
 

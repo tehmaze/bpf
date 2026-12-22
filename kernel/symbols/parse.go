@@ -46,6 +46,27 @@ func filterFunction(line string) string {
 	return f[0]
 }
 
+// filterModule takes the module of an available_filter_functions line, or ""
+// for a function that is built into the kernel.
+func filterModule(line string) string {
+	f := strings.Fields(line)
+	if len(f) < 2 {
+		return ""
+	}
+
+	m, ok := strings.CutPrefix(f[len(f)-1], "[")
+	if !ok {
+		return ""
+	}
+
+	m, ok = strings.CutSuffix(m, "]")
+	if !ok {
+		return ""
+	}
+
+	return m
+}
+
 // event keeps an available_events line, "subsystem:event", as it is.
 func event(line string) string { return line }
 

@@ -149,11 +149,12 @@ func compareSeries(a, b string) int {
 }
 
 // agreement is kernel-agreement.md for vs: per kernel, how many programs
-// both the kernel and the census accept, only one of them or neither, and
-// the reasons of the programs only the kernel accepts.
+// both the kernel and the census accept, only one of them, both refuse, or
+// the kernel refuses and the census leaves unjudged (unverified, timed out
+// or not built), and the reasons of the programs only the kernel accepts.
 func agreement(vs []verdict) string {
 	var kernels []string
-	type counts struct{ both, kernelOnly, oursOnly, neither int }
+	type counts struct{ both, kernelOnly, oursOnly, bothRefuse, unjudged int }
 	per := map[string]*counts{}
 	type gap struct {
 		ours, reason string
@@ -183,19 +184,22 @@ func agreement(vs []verdict) string {
 			g.total++
 		case v.weAccept():
 			c.oursOnly++
+		case v.ours == resRefused || v.ours == resRefusedNew:
+			c.bothRefuse++
 		default:
-			c.neither++
+			c.unjudged++
 		}
 	}
 	slices.SortFunc(kernels, compareSeries)
 	var b strings.Builder
 	b.WriteString("# The census against the kernel\n\n")
 	b.WriteString("Every program of the Cilium CI objects at CI load 0, judged by the census on the kernel its build targets\n")
-	b.WriteString("and loaded on that kernel. TestKernelAgreement writes this file from kernel-verdicts.tsv.\n\n")
-	b.WriteString("| kernel | programs | both accept | only the kernel accepts | only the census accepts | both refuse |\n|---|---|---|---|---|---|\n")
+	b.WriteString("and loaded on that kernel. TestKernelVerdictsFromTables writes this file with kernel-verdicts.tsv.\n\n")
+	b.WriteString("| kernel | programs | both accept | only the kernel accepts | only the census accepts | both refuse | the kernel refuses, the census does not judge |\n|---|---|---|---|---|---|---|\n")
 	for _, k := range kernels {
 		c := per[k]
-		fmt.Fprintf(&b, "| %s | %d | %d | %d | %d | %d |\n", k, c.both+c.kernelOnly+c.oursOnly+c.neither, c.both, c.kernelOnly, c.oursOnly, c.neither)
+		fmt.Fprintf(&b, "| %s | %d | %d | %d | %d | %d | %d |\n", k, c.both+c.kernelOnly+c.oursOnly+c.bothRefuse+c.unjudged,
+			c.both, c.kernelOnly, c.oursOnly, c.bothRefuse, c.unjudged)
 	}
 	list := make([]*gap, 0, len(gaps))
 	for _, g := range gaps {
@@ -412,12 +416,13 @@ func TestKernelAgreementSummary(t *testing.T) {
 		{"5.10", "a.o#0", "p", "loaded", 10, resVerified, ""},
 		{"5.10", "a.o#0", "q", "loaded", 10, resUnverified, "helper x has no prototype"},
 		{"5.10", "a.o#0", "r", "refused", 10, resUnverified, "y"},
+		{"5.10", "a.o#0", "s", "refused", 10, resRefused, "z"},
 		{"6.1", "b.o#0", "q", "loaded", 10, resUnverified, "helper x has no prototype"},
 	}
 	got := agreement(vs)
 	for _, want := range []string{
-		"| 5.10 | 3 | 1 | 1 | 0 | 1 |",
-		"| 6.1 | 1 | 0 | 1 | 0 | 0 |",
+		"| 5.10 | 4 | 1 | 1 | 0 | 1 | 1 |",
+		"| 6.1 | 1 | 0 | 1 | 0 | 0 | 0 |",
 		"| 2 | 1 | 1 | unverified | helper x has no prototype |",
 	} {
 		if !strings.Contains(got, want) {

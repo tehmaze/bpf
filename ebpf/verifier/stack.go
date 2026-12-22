@@ -63,6 +63,10 @@ type stackState struct {
 
 // stackOpts are the behaviours that depend on the target kernel.
 type stackOpts struct {
+	// boundSlots keeps the bounds of a scalar written by an 8 byte store.
+	// Before Linux 5.10 only a constant stays known.
+	boundSlots bool
+
 	// constSpill keeps a constant written by a 1, 2 or 4 byte store.
 	constSpill bool
 
@@ -250,7 +254,7 @@ func (s *stackState) write(reg, off, size int, val regState, zero bool) error {
 			s.demote(s.slotOf(a))
 		}
 	}
-	if aligned8 && !zero && (spillable || !val.isPtr()) {
+	if aligned8 && !zero && (spillable || !val.isPtr() && s.slotAllowed(&val)) {
 		slot := s.slotOf(off)
 		r := val
 		s.spills[slot] = &r
@@ -297,6 +301,13 @@ func (s *stackState) zeroWord(off int) bool {
 		}
 	}
 	return true
+}
+
+// slotAllowed reports whether an 8 byte write of the scalar v is kept as a
+// spill.
+func (s *stackState) slotAllowed(v *regState) bool {
+	_, ok := v.Var.IsConst()
+	return s.opts.boundSlots || ok
 }
 
 // narrowAllowed reports whether a 1, 2 or 4 byte write of the scalar v is

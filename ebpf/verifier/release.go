@@ -72,6 +72,7 @@ func (c *config) privateStack(t progs.Type) bool {
 // stackOpts returns the stack behaviours of the target kernel.
 func (w *walker) stackOpts() stackOpts {
 	return stackOpts{
+		boundSlots:  w.c.since(5, 10),
 		constSpill:  w.c.since(5, 10),
 		narrowSpill: w.c.since(6, 6),
 		wideFill:    w.c.since(6, 12),

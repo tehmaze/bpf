@@ -66,3 +66,34 @@ func TestStackZeros(t *testing.T) {
 		}
 	}
 }
+
+// TestDoubleWordSpillBounds stores a scalar in a whole stack slot, loads it
+// back and uses it as an offset into a map value. Before Linux 5.10 only a
+// constant keeps its value on the way.
+func TestDoubleWordSpillBounds(t *testing.T) {
+	val := []MapSpec{{Name: "val", Type: maps.TypeArray, KeySize: 4, ValueSize: 8, MaxEntries: 1}}
+	random := ins(ebpf.CallImm(ebpf.HelperGetPrandomU32), ebpf.Mov64Reg(r7, r0))
+	for _, c := range []struct {
+		name  string
+		value []ebpf.Instruction // sets R7
+		old   bool               // accepted before 5.10
+	}{
+		{"constant", ins(ebpf.Mov64Imm(r7, 7)), true},
+		{"equal to a constant", append(random[:2:2], ebpf.JeqImm(r7, 7, 2), ebpf.Mov64Imm(r0, 0), ebpf.Exit()), true},
+		{"masked", append(random[:2:2], ebpf.And64Imm(r7, 7)), false},
+		{"compared", append(random[:2:2], ebpf.JleImm(r7, 7, 2), ebpf.Mov64Imm(r0, 0), ebpf.Exit()), false},
+	} {
+		insns := append(c.value, ebpf.StxDW(r10, r7, -8), ebpf.LdxDW(r8, r10, -8),
+			ebpf.StW(r10, -12, 0), ebpf.LdMapFD(r1, 0), ebpf.Mov64Reg(r2, r10), ebpf.Add64Imm(r2, -12),
+			ebpf.CallImm(ebpf.HelperMapLookupElem), ebpf.JneImm(r0, 0, 2), ebpf.Mov64Imm(r0, 0), ebpf.Exit(),
+			ebpf.Add64Reg(r0, r8), ebpf.LdxB(r0, r0, 0), ebpf.Exit())
+		for k, accept := range map[string]bool{"4.19": c.old, "5.4": c.old, "5.10": true, "7.3": true} {
+			t.Run(c.name+" on "+k, func(t *testing.T) {
+				_, err := Verify(&Program{Instructions: insns, Type: progs.TypeSchedCLS, GPL: true, Maps: val}, WithKernel(kernelOf(t, k)))
+				if (err == nil) != accept {
+					t.Errorf("accepted %v, want %v (%v)", err == nil, accept, err)
+				}
+			})
+		}
+	}
+}

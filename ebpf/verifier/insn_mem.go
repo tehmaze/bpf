@@ -812,14 +812,6 @@ func (w *walker) legacyLoad(st *verifierState, in *ebpf.Instruction) error {
 		// release.
 		return errf(KindOther, "cannot use BPF_LD_[ABS|IND] within callback")
 	}
-	if f.Subprog != 0 {
-		// The kernel only lets a subprogram that returns a scalar use
-		// these, which the function's BTF says; without BTF it does not
-		// check.
-		if scalar, known := w.returnsScalar(f.Subprog); known && !scalar {
-			return errf(KindOther, "LD_ABS is only allowed in functions that return 'int'.")
-		}
-	}
 	if err := st.checkRegRead(6); err != nil {
 		return err
 	}

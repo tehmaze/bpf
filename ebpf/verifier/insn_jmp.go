@@ -413,7 +413,7 @@ func (w *walker) exit(st *verifierState) (bool, error) {
 		return false, errf(KindMemAccess, "cannot return stack pointer to the caller")
 	}
 	caller := st.Frames[st.Cur-1]
-	if ret.Type == Scalar && w.g.tailCalls[f.Subprog] && w.c.since(6, 13) {
+	if ret.Type == Scalar && w.g.tailCalls[f.Subprog] && w.c.since(6, 13) && !w.c.since(6, 18) {
 		// A tail call replaces the frame of the subprogram, so the caller
 		// gets what the program it jumped to returns.
 		ret = unknownScalar()

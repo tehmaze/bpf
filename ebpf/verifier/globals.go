@@ -548,8 +548,37 @@ func (w *walker) exitGlobal(st *verifierState) error {
 	return nil
 }
 
-// returnsScalar reports whether subprogram sub returns an integer or an
-// enum, by its BTF. known is false when the program has no BTF for it.
+// checkLeaves refuses a program with a subprogram that a tail call, LD_ABS or
+// LD_IND can leave, unless its BTF says that it returns an integer. The kernel
+// looks at the code of every subprogram, also one that no path reaches. Before
+// Linux 5.10 a program with subprograms could have none of these at all, which
+// the walk refuses where a path gets to one.
+func (w *walker) checkLeaves() error {
+	if !w.c.since(5, 10) {
+		return nil
+	}
+	for sub, kind := range w.g.leaves {
+		if sub == 0 || kind == 0 {
+			continue
+		}
+		name := "tail_call"
+		if kind&leaveLegacyLoad != 0 {
+			name = "LD_ABS"
+		}
+		at := w.g.starts[sub]
+		if len(w.p.FuncInfo) == 0 {
+			return &Error{Insn: at, Kind: KindOther, Msg: name + " is not allowed in subprogs without BTF"}
+		}
+		// A subprogram whose type is not known is left to globalsOf.
+		if scalar, known := w.returnsScalar(sub); known && !scalar {
+			return &Error{Insn: at, Kind: KindOther, Msg: name + " is only allowed in functions that return 'int'."}
+		}
+	}
+	return nil
+}
+
+// returnsScalar reports whether subprogram sub returns an integer of at most
+// 64 bits or an enum, by its BTF. known is false when the program has no BTF for it.
 func (w *walker) returnsScalar(sub int) (scalar, known bool) {
 	if w.p.BTF == nil {
 		return false, false
@@ -572,7 +601,9 @@ func (w *walker) returnsScalar(sub int) (scalar, known bool) {
 			return false, false
 		}
 		switch ret.Kind {
-		case btf.KindInt, btf.KindEnum, btf.KindEnum64:
+		case btf.KindInt:
+			return ret.Size <= 8, true
+		case btf.KindEnum, btf.KindEnum64:
 			return true, true
 		}
 		return false, true

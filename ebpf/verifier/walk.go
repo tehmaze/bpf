@@ -237,6 +237,9 @@ func verify(p *Program, c *config) (*Result, error) {
 	if w.globals, err = globalsOf(p, c, g); err != nil {
 		return nil, p.annotate(err)
 	}
+	if err := w.checkLeaves(); err != nil {
+		return nil, p.annotate(err)
+	}
 	err = w.run()
 	var e *Error
 	if (w.callbacks > 0 || w.timerSets > 0) && errors.As(err, &e) && e.Kind == KindComplexity {
@@ -814,11 +817,12 @@ func (w *walker) jumpInsn(st *verifierState, in *ebpf.Instruction, pc int) (alt 
 			alt, w.spawn = w.spawn, nil
 			return alt, false, nil
 		}
-		if in.Src == ebpf.CallHelper && in.Imm == helperTailCall && st.Cur > 0 && w.c.since(6, 19) {
+		if in.Src == ebpf.CallHelper && in.Imm == helperTailCall && st.Cur > 0 && w.c.since(6, 18) {
 			// A tail call that succeeds ends the subprogram: the caller
 			// resumes with what the program it jumped to returns. Linux
-			// 6.19 follows that path too.
+			// 6.18.67 follows that path too, 6.12 does not.
 			alt = st.clone()
+			alt.cur().Regs[0] = unknownScalar()
 			if _, err := w.exit(alt); err != nil {
 				return nil, false, err
 			}
@@ -916,6 +920,10 @@ func (w *walker) mapAt(i int) (*MapSpec, error) {
 	return &w.p.Maps[i], nil
 }
 
+// tailCallStackMax is the stack that the callers of a subprogram may use
+// together when the subprogram makes a tail call.
+const tailCallStackMax = 256
+
 // checkStackDepth applies the limit on the stack of a whole call chain, which
 // the kernel checks after the walk from the stack use of each subprogram. The
 // chains follow every subprogram that the code names, also where no path gets
@@ -923,7 +931,8 @@ func (w *walker) mapAt(i int) (*MapSpec, error) {
 // its own instead, unless it is called. A function that gets a private stack
 // does not count towards the limit.
 func (w *walker) checkStackDepth() error {
-	private := w.c.privateStack(w.p.Type)
+	// A program that makes tail calls has no private stacks.
+	private := w.c.privateStack(w.p.Type) && !slices.Contains(w.g.tailCalls, true)
 	timer := make([]bool, len(w.g.starts))
 	for _, cb := range w.timers {
 		timer[w.g.sub[cb.start]] = true
@@ -973,6 +982,15 @@ func (w *walker) checkStackDepth() error {
 		for _, r := range w.g.refs[sub] {
 			if r.load && timer[r.sub] {
 				continue
+			}
+			if w.g.leaves[r.sub]&leaveTailCall != 0 && full >= tailCallStackMax {
+				// The programs of a chain of tail calls each add their
+				// stack to what the callers of this function use.
+				if jit < tailCallStackMax {
+					open = notImpl("tail call below %d bytes of stack that fit only with the JIT", full)
+				} else {
+					return &Error{Insn: r.pc, Msg: fmt.Sprintf("tail_calls are not allowed when call stack of previous frames is %d bytes. Too large", full), Kind: KindLimit}
+				}
 			}
 			if err := visit(r.sub, full, jit, frames+1, r.pc, inTimer); err != nil {
 				return err

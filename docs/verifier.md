@@ -159,7 +159,8 @@ These programs come back unverified. The message names what was missing.
   a spin lock before Linux 6.6, and in a sleepable program one that calls a
   global function or a kfunc.
 - A call chain that fits the 512 bytes of stack only with the smaller stack
-  frames of the kernel's JIT.
+  frames of the kernel's JIT, and one that needs them to keep the callers of a
+  function that makes a tail call below 256 bytes.
 - Some loops and callbacks: a loop closed by the fall-through of a conditional
   jump, iterator loops and callback iterations whose states do not converge.
 - Some arguments of global functions: a pointer to a type of zero bytes, to a

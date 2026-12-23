@@ -486,11 +486,6 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 		}
 	case ebpf.RetVoid:
 		f.Regs[0] = notInit()
-		if proto.Name == "tail_call" && w.c.since(5, 10) {
-			// The call falls through when the tail call fails, with the
-			// error in R0; a subprogram may return it.
-			f.Regs[0] = unknownScalar()
-		}
 	case ebpf.RetPtrToMapValueOrNull:
 		if m != nil && (m.Type == maps.TypeSockMap || m.Type == maps.TypeSockHash) {
 			// A socket map lookup takes a reference to the socket it

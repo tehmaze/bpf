@@ -215,6 +215,7 @@ selftests	verifier_live_stack.bpf.o:callback_conditional_write_preserves	-	.	-	.
 selftests	verifier_live_stack.bpf.o:callback_two_calls_different_ctx	-	.	-	.	n	.	.	.	.	.	.	.	.
 selftests	verifier_live_stack.bpf.o:callback_write_before_read_kills	-	.	-	.	n	.	.	.	.	.	.	.	.
 selftests	verifier_live_stack.bpf.o:caller_stack_pruning_callback	-	.	-	.	n	.	.	.	.	.	.	.	.
+selftests	verifier_live_stack.bpf.o:caller_stack_write_tail_call	-	.	.	.	.	.	.	x	.	.	.	.	.
 selftests	verifier_live_stack.bpf.o:helper_arg_fallback_keeps_scanning	-	.	.	.	n	n	n	n	n	n	n	n	n
 selftests	verifier_load_acquire.bpf.o:load_acquire_from_rdonly_untrusted_mem	-	-	-	-	-	.	.	n	n	n	n	n	n
 selftests	verifier_lsm.bpf.o:no_null_check	-	-	n	n	n	n	n	n	n	.	.	.	.

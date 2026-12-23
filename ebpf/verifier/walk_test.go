@@ -94,6 +94,9 @@ type walkCase struct {
 	insn int
 	kind Kind
 
+	// intFuncs gives every subprogram a BTF function that returns int.
+	intFuncs bool
+
 	// noRun keeps an accepted program out of the soundness corpus.
 	noRun bool
 }
@@ -630,8 +633,12 @@ func (c walkCase) program(t testing.TB) *Program {
 	if typ == 0 {
 		typ = progs.TypeSocketFilter
 	}
-	return &Program{Instructions: build(t, c.prog), Type: typ, Maps: testMaps(), GPL: c.gpl, Flags: c.flags,
+	p := &Program{Instructions: build(t, c.prog), Type: typ, Maps: testMaps(), GPL: c.gpl, Flags: c.flags,
 		Externs: testExterns}
+	if c.intFuncs {
+		return intFuncs(p)
+	}
+	return p
 }
 
 func TestWalk(t *testing.T) { runWalkCases(t, walkCases) }
@@ -1009,6 +1016,7 @@ func TestStackAndCallRules(t *testing.T) {
 			a.Emit(ebpf.CallRel(1), ebpf.Exit(), ebpf.Exit())
 		}},
 		{name: "tail call in a subprogram on 6.12", opts: []Option{v(6, 12)}, prog: tailSub},
+		{name: "tail call in a subprogram on 6.18", opts: []Option{v(6, 18)}, want: "unbounded min value", prog: tailSub},
 		{name: "tail call in a subprogram", opts: []Option{v(6, 13)}, want: "unbounded min value", prog: tailSub},
 		{name: "tail call next to subprograms on 5.4", opts: []Option{v(5, 4)},
 			want: "tail_calls are not allowed in programs with bpf-to-bpf calls", prog: tailSub},
@@ -1018,7 +1026,7 @@ func TestStackAndCallRules(t *testing.T) {
 			prog: func(a *ebpf.Assembler) { a.Emit(ebpf.MayGoto(0), ebpf.Mov64Imm(r0, 0), ebpf.Exit()) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			p := &Program{Instructions: build(t, tc.prog), Type: progs.TypeKprobe, Maps: testMaps(), GPL: true}
+			p := intFuncs(&Program{Instructions: build(t, tc.prog), Type: progs.TypeKprobe, Maps: testMaps(), GPL: true})
 			_, err := Verify(p, tc.opts...)
 			switch {
 			case tc.unimpl:
@@ -1370,15 +1378,15 @@ func TestReleaseRules(t *testing.T) {
 			want: "32-bit pointer arithmetic prohibited", prog: sub32},
 		{name: "register compared with itself", opts: []Option{v(6, 18)}, prog: selfCmp},
 		{name: "register compared with itself on 6.12", opts: []Option{v(6, 12)}, unimpl: true, prog: selfCmp},
-		{name: "store after a tail call", opts: []Option{v(6, 18)}, prog: tailStore},
-		{name: "store after a tail call on 6.19", opts: []Option{v(6, 19)}, want: "invalid access to map value",
+		{name: "store after a tail call", opts: []Option{v(6, 12)}, prog: tailStore},
+		{name: "store after a tail call on 6.18", opts: []Option{v(6, 18)}, want: "invalid access to map value",
 			prog: tailStore},
 		{name: "loop over slots of two frames", opts: []Option{v(7, 3)}, prog: frameLoop},
 		{name: "loop over slots of two frames on 7.1", opts: []Option{v(7, 1)}, want: "infinite loop detected",
 			prog: frameLoop},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			p := &Program{Instructions: build(t, tc.prog), Type: progs.TypeKprobe, Maps: testMaps(), GPL: true}
+			p := intFuncs(&Program{Instructions: build(t, tc.prog), Type: progs.TypeKprobe, Maps: testMaps(), GPL: true})
 			_, err := Verify(p, tc.opts...)
 			switch {
 			case tc.unimpl:

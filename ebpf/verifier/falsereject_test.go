@@ -77,12 +77,6 @@ func TestFalseRejects(t *testing.T) {
 				a.Emit(ebpf.Mov64Reg(r2, r10), ebpf.Add64Imm(r2, -8), ebpf.LdxDW(r0, r2, 0), ebpf.Exit())
 			},
 		},
-		{
-			name: "tail call result may be returned", typ: progs.TypeSchedCLS, kernel: "6.1",
-			prog: func(a *ebpf.Assembler) {
-				a.Emit(ebpf.LdMapFD(r2, 4), ebpf.Mov64Imm(r3, 0), ebpf.CallImm(hTailCall), ebpf.Exit())
-			},
-		},
 	})
 }
 

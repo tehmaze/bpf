@@ -49,7 +49,7 @@ func TestPacketChangingCalls(t *testing.T) {
 	}
 	static := func(body []ebpf.Instruction) *Program {
 		insns, _ := withCall(body)
-		return &Program{Instructions: insns, Type: progs.TypeSchedCLS, Maps: testMaps(), GPL: true}
+		return intFuncs(&Program{Instructions: insns, Type: progs.TypeSchedCLS, Maps: testMaps(), GPL: true})
 	}
 	main := &Program{Instructions: staleWrite(tailCall()...), Type: progs.TypeSchedCLS, Maps: testMaps(), GPL: true}
 	for _, tc := range []struct {

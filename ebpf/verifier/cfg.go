@@ -52,6 +52,11 @@ type graph struct {
 	// through a subprogram they call.
 	tailCalls []bool
 
+	// leaves marks the subprograms whose own code makes a tail call or
+	// uses LD_ABS or LD_IND, any of which can leave the subprogram before
+	// it sets a result.
+	leaves []leaveKind
+
 	// changesPkt marks the subprograms that may change packet data,
 	// themselves or through a subprogram they call: they call a helper of
 	// changesPacket or make a tail call, whose target may change it.
@@ -97,6 +102,7 @@ func (g *graph) addRef(pc, target int, load bool) {
 // markCalls fills g.tailCalls, g.changesPkt, g.legacyLoads and g.refs.
 func (g *graph) markCalls() {
 	g.tailCalls = make([]bool, len(g.starts))
+	g.leaves = make([]leaveKind, len(g.starts))
 	g.changesPkt = make([]bool, len(g.starts))
 	g.legacyLoads = make([]bool, len(g.starts))
 	g.refs = make([][]funcRef, len(g.starts))
@@ -106,6 +112,7 @@ func (g *graph) markCalls() {
 		case in == nil:
 		case in.Op == ebpf.OpCall && in.Src == ebpf.CallHelper && in.Imm == helperTailCall:
 			g.tailCalls[g.sub[pc]] = true
+			g.leaves[g.sub[pc]] |= leaveTailCall
 			g.changesPkt[g.sub[pc]] = true
 		case in.Op == ebpf.OpCall && in.Src == ebpf.CallHelper:
 			if name, ok := ebpf.HelperName(in.Imm); ok && changesPacket[name] {
@@ -113,6 +120,7 @@ func (g *graph) markCalls() {
 			}
 		case in.Op.Class() == ebpf.ClassLD && in.Op != ebpf.OpLdImm64:
 			g.legacyLoads[g.sub[pc]] = true
+			g.leaves[g.sub[pc]] |= leaveLegacyLoad
 		case isPseudoCall(in):
 			if t := pc + 1 + int(in.Imm); t >= 0 && t < g.n {
 				edges = append(edges, [2]int{g.sub[pc], g.sub[t]})
@@ -135,6 +143,14 @@ func (g *graph) markCalls() {
 		}
 	}
 }
+
+// leaveKind is a set of the ways to leave a subprogram without EXIT.
+type leaveKind uint8
+
+const (
+	leaveTailCall leaveKind = 1 << iota
+	leaveLegacyLoad
+)
 
 // helperTailCall is the ID of bpf_tail_call.
 const helperTailCall = 12

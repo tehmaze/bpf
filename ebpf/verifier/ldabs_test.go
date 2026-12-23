@@ -25,19 +25,19 @@ func ldAbsSub(ret int32, after ...ebpf.Instruction) func(a *ebpf.Assembler) {
 // ldAbsCases are the walk cases of LD_ABS and LD_IND in subprograms and
 // callbacks.
 var ldAbsCases = []walkCase{
-	{name: "subprogram", prog: ldAbsSub(1)},
+	{intFuncs: true, name: "subprogram", prog: ldAbsSub(1)},
 	// A load outside the packet returns 0 to the caller, which then reads
 	// a register nothing set.
-	{name: "subprogram that fails the load", prog: ldAbsSub(1, ebpf.JneImm(r0, 0, 1), ebpf.Mov64Reg(r0, r9)),
+	{intFuncs: true, name: "subprogram that fails the load", prog: ldAbsSub(1, ebpf.JneImm(r0, 0, 1), ebpf.Mov64Reg(r0, r9)),
 		want: "R9 !read_ok", insn: 2, kind: KindUninit},
 	// The failed load returns exactly 0.
-	{name: "subprogram that fails the load, returning 0", prog: ldAbsSub(0, ebpf.JeqImm(r0, 0, 1), ebpf.Mov64Reg(r0, r9))},
-	{name: "subprogram on Linux 6.19, which misses the failed load",
+	{intFuncs: true, name: "subprogram that fails the load, returning 0", prog: ldAbsSub(0, ebpf.JeqImm(r0, 0, 1), ebpf.Mov64Reg(r0, r9))},
+	{intFuncs: true, name: "subprogram on Linux 6.19, which misses the failed load",
 		opts: []Option{WithKernel(bpf.KernelVersion{Major: 6, Minor: 19})},
 		prog: ldAbsSub(1, ebpf.JneImm(r0, 0, 1), ebpf.Mov64Reg(r0, r9)), want: "R9 !read_ok", insn: 2, kind: KindUninit},
-	{name: "callback", prog: withCallback(1, ebpf.Mov64Reg(r6, r1), ebpf.LdAbsW(0), ebpf.Mov64Imm(r0, 0), ebpf.Exit()),
+	{intFuncs: true, name: "callback", prog: withCallback(1, ebpf.Mov64Reg(r6, r1), ebpf.LdAbsW(0), ebpf.Mov64Imm(r0, 0), ebpf.Exit()),
 		want: "cannot use BPF_LD_[ABS|IND] within callback", insn: 12, kind: KindOther, noRun: true},
-	{name: "subprogram of a callback", prog: func(a *ebpf.Assembler) {
+	{intFuncs: true, name: "subprogram of a callback", prog: func(a *ebpf.Assembler) {
 		loopCall(1)(a)
 		a.Call("sub")
 		exit0(a)

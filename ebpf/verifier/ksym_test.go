@@ -1,6 +1,7 @@
 package verifier
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/tehmaze/bpf"
@@ -151,6 +152,71 @@ func TestKsymPercpu(t *testing.T) {
 				if got := verdictOf(err); got != tc.want[i] {
 					t.Errorf("Linux %v: %v (%v), want %v", v, got, err, tc.want[i])
 				}
+			}
+		})
+	}
+}
+
+// TestKfuncAddress checks what the address of a kfunc is in kernels with and
+// without it. TestOracleStringKfuncs of the harness has the verdicts of the
+// kernels.
+func TestKfuncAddress(t *testing.T) {
+	with, without, noFuncs := kernelBTF(), kernelBTF(), &btf.Spec{Types: make([]btf.Type, 1)}
+	with.Types = append(with.Types, btf.Type{ID: uint32(len(with.Types)), Kind: btf.KindFunc, Name: "bpf_strncasestr"})
+	const call, addr, strong = 0, 1, 2
+	externs := []ebpf.Extern{
+		{Name: "bpf_strncasestr", Kind: ebpf.ExternKfunc, Weak: true},
+		{Name: "bpf_strncasestr", Kind: ebpf.ExternKsym, Weak: true},
+		{Name: "bpf_strncasestr", Kind: ebpf.ExternKsym},
+	}
+	load := func(x int32) ebpf.Instruction {
+		return ebpf.Instruction{Op: ebpf.OpLdImm64, Dst: r8, Src: ebpf.PseudoBTFID, Imm: x}
+	}
+	search := func(a *ebpf.Assembler) {
+		a.Emit(ebpf.Mov64Imm(r1, 0), ebpf.Mov64Imm(r2, 0), ebpf.Mov64Imm(r3, 8), kcall(call))
+	}
+	bad := func(a *ebpf.Assembler) { a.Emit(ebpf.Mov64Reg(r0, r5)) }
+	where := func(x int32, skip ebpf.Instruction, body func(a *ebpf.Assembler)) func(a *ebpf.Assembler) {
+		return func(a *ebpf.Assembler) {
+			a.Emit(load(x))
+			a.Jump(skip, "out")
+			body(a)
+			a.Label("out")
+			exit0(a)
+		}
+	}
+	notZero, zero := ebpf.JeqImm(r8, 0, 0), ebpf.JneImm(r8, 0, 0)
+	for _, c := range []struct {
+		name         string
+		major, minor uint16
+		spec         *btf.Spec
+		prog         func(a *ebpf.Assembler)
+		want         string
+	}{
+		{"tested call of a missing kfunc", 6, 18, without, where(addr, notZero, search), ""},
+		{"tested call of a missing kfunc", 6, 6, without, where(addr, notZero, search), ""},
+		{"tested call of a kfunc", 7, 3, with, where(addr, notZero, search), ""},
+		{"tested call without kernel BTF", 6, 18, nil, where(addr, notZero, search), "not implemented"},
+		{"tested call with a kernel BTF that has no functions", 6, 18, noFuncs, where(addr, notZero, search), "not implemented"},
+		{"bad read where a missing kfunc is not 0", 6, 18, without, where(addr, notZero, bad), ""},
+		{"bad read where a missing kfunc is 0", 6, 18, without, where(addr, zero, bad), "R5 !read_ok"},
+		{"bad read where a kfunc is not 0", 7, 3, with, where(addr, notZero, bad), "R5 !read_ok"},
+		{"bad read where a kfunc is 0", 7, 3, with, where(addr, zero, bad), ""},
+		{"bad read where a missing kfunc that is not weak is 0", 7, 3, without, where(strong, zero, bad), "R5 !read_ok"},
+		{"address on a kernel that refuses it", 6, 1, with, where(addr, zero, bad), "not implemented"},
+		{"load from the address", 7, 3, with, func(a *ebpf.Assembler) {
+			a.Emit(load(addr), ebpf.LdxB(r0, r8, 0))
+			exit0(a)
+		}, "invalid access to memory"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			opts := onKernel(c.major, c.minor)
+			if c.spec != nil {
+				opts = append(opts, WithKernelBTF(c.spec))
+			}
+			_, err := Verify(&Program{Instructions: build(t, c.prog), Type: progs.TypeKprobe, GPL: true, Externs: externs}, opts...)
+			if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
+				t.Fatalf("got %v, want %q", err, c.want)
 			}
 		})
 	}

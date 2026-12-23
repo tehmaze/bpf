@@ -62,7 +62,7 @@ says.
 | BTF and func_info | `Program.BTF` and `Program.FuncInfo`, or `ebpf.LoadInfo` | Every subprogram is checked as a static function, in the state of each call. The kernel checks a global function on its own, for any argument its type allows, from Linux 5.6, so it may refuse an object whose instructions are accepted here. |
 | License | `Program.GPL`, or `Checker.GPL` together with `LoadInfo.License` | `Program.GPL` is false, and `verifier.New` sets `Checker.GPL`. With `LoadInfo`, an empty license is not GPL-compatible, as for the kernel, and the GPL-only helpers are refused. |
 | Load flags | `Program.Flags`, or `LoadInfo.Flags` | No flags: the program does not sleep, and only stack and atomic accesses must be aligned. Set `FlagStrictAlignment` for an architecture without efficient unaligned access. |
-| Kernel BTF | `verifier.WithKernelBTF`, for example from `btf.LoadKernel` | fentry, fexit and LSM programs are not judged, nor are loads through BTF pointers and uses of per-CPU kernel variables. |
+| Kernel BTF | `verifier.WithKernelBTF`, for example from `btf.LoadKernel` | fentry, fexit and LSM programs are not judged, nor are loads through BTF pointers and uses of per-CPU kernel variables. A call that the program skips when the kernel lacks the kfunc counts as reached. |
 | Privilege | `verifier.WithUnprivileged` | A load with `CAP_BPF` and `CAP_PERFMON`. |
 | Map contents | `MapSpec.Frozen` and `MapSpec.Value`, or a frozen `maps.Array` | The values of a map are unknown. `ebpf/object` freezes `.rodata`, so its values count as known, as they do for the kernel. |
 
@@ -96,13 +96,13 @@ the programs.
 | | cells |
 |---|---:|
 | judged by a kernel | 24,824 |
-| same verdict | 22,814 (91.9%) |
-| refused here, accepted by the kernel | 211 |
+| same verdict | 22,812 (91.9%) |
+| refused here, accepted by the kernel | 222 |
 | accepted here, refused by the kernel | 2 |
-| unverified | 1,797 |
+| unverified | 1,788 |
 
 Per kernel, the same verdict ranges from 88.4% (7.1.12) to 99.6% (4.19.322).
-Most of the gap on newer kernels is unverified programs: 3 on 4.19.322 and 224
+Most of the gap on newer kernels is unverified programs: 3 on 4.19.322 and 223
 on 7.3.8. The 47 clang fixtures of `ebpf/testdata/clang` agree on all
 13 kernels.
 
@@ -190,9 +190,20 @@ many, and fewer for 1,434. The highest count is 239,344.
 
 ### Selftests refused here
 
-211 selftest cells are refused here and accepted by the kernel.
+222 selftest cells are refused here and accepted by the kernel.
 [`known_gaps.tsv`](../ebpf/verifier/testdata/oracle/known_gaps.tsv) marks them
 with `x`.
+
+### Stricter helper arguments
+
+Three uses of tracing helpers are refused here on some releases that load them:
+
+- `bpf_get_stack` that writes to a map with `BPF_F_RDONLY_PROG`, up to Linux 6.1
+  in fentry, fexit, LSM and raw tracepoint programs.
+- `bpf_perf_event_output` in an LSM program that sends the memory of a kernel
+  object straight from its pointer, on Linux 6.6 and 6.12.
+- The result of `bpf_get_stack` used as an offset after a check of its low 32
+  bits alone, from Linux 6.12. A check of the whole register is accepted.
 
 ### Accepted here, refused by the kernel
 

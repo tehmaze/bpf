@@ -1,6 +1,8 @@
 package verifier
 
 import (
+	"slices"
+
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/btf"
 )
@@ -13,7 +15,8 @@ const percpuSection = ".data..percpu"
 //
 // A typed per-CPU variable gives an address that only bpf_per_cpu_ptr and
 // bpf_this_cpu_ptr can use. A weak typed variable that the kernel does not
-// have loads 0. Of any other ksym the walk knows only that it is a pointer.
+// have loads 0. The address of a kfunc is dealt with by kfuncAddr. Of any other
+// ksym the walk knows only that it is a pointer.
 func (w *walker) ksymAddr(i int) (regState, error) {
 	opaque := newPtr(PtrToBTFID, 0)
 	opaque.BTFID = uint32(i) //nolint:gosec // an index
@@ -21,6 +24,9 @@ func (w *walker) ksymAddr(i int) (regState, error) {
 		return opaque, nil
 	}
 	x := &w.p.Externs[i]
+	if x.Kind == ebpf.ExternKsym && !x.Typed && w.isKfunc(x.Name) {
+		return w.kfuncAddr(x, opaque)
+	}
 	if x.Kind != ebpf.ExternKsym || !x.Typed {
 		return opaque, nil
 	}
@@ -49,6 +55,47 @@ func (w *walker) ksymAddr(i int) (regState, error) {
 		}
 	}
 	return opaque, nil
+}
+
+// isKfunc reports whether name is a kernel function: one the package knows, or
+// one the program calls.
+func (w *walker) isKfunc(name string) bool {
+	if _, ok := kfuncs[name]; ok {
+		return true
+	}
+	return slices.ContainsFunc(w.p.Externs, func(x ebpf.Extern) bool { return x.Kind == ebpf.ExternKfunc && x.Name == name })
+}
+
+// kfuncAddr returns the address of the kfunc x, which a program tests before a
+// call of a function that not every kernel has. It is 0 for a weak function
+// that the kernel does not have. The address of any other is a pointer that is
+// not NULL, to memory of no bytes.
+func (w *walker) kfuncAddr(x *ebpf.Extern, opaque regState) (regState, error) {
+	switch {
+	case w.c.kernelBTF.Func(x.Name) != nil:
+	case x.Weak && w.kernelHasFuncs():
+		return constScalar(0), nil
+	default:
+		// The load fails, or this BTF has no functions and a missing one
+		// means nothing.
+		return opaque, nil
+	}
+	if !w.c.since(6, 6) {
+		// Linux 6.1 refuses to load the address of a function.
+		return regState{}, notImpl("address of the kfunc %s before Linux 6.6", x.Name)
+	}
+	r := newPtr(PtrToMem, 0)
+	r.ReadOnly = true
+	return r, nil
+}
+
+// kernelHasFuncs reports whether the kernel BTF describes functions at all.
+func (w *walker) kernelHasFuncs() bool {
+	if w.btfFuncs == nil {
+		has := slices.ContainsFunc(w.c.kernelBTF.Types, func(t btf.Type) bool { return t.Kind == btf.KindFunc })
+		w.btfFuncs = &has
+	}
+	return *w.btfFuncs
 }
 
 // percpuHelper runs bpf_per_cpu_ptr and bpf_this_cpu_ptr, and reports whether

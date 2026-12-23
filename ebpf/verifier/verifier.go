@@ -48,7 +48,8 @@ type Program struct {
 	// The walk looks up a typed per-CPU variable in the BTF of
 	// [WithKernelBTF]. A weak one that this BTF does not have loads 0, so
 	// the walk takes the branch for a kernel without the variable, also
-	// where a module would provide it.
+	// where a module would provide it. The same holds for the address of a
+	// weak kfunc, which a program tests before it calls the kfunc.
 	Externs []ebpf.Extern
 
 	// Lines maps instruction slots to source lines, sorted by Insn. It is

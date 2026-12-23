@@ -152,6 +152,9 @@ type walker struct {
 	// reached, by slot.
 	funcLoads []int
 
+	// btfFuncs is what kernelHasFuncs found, nil before it looked.
+	btfFuncs *bool
+
 	// globals are the global functions by first slot, globalQueue the ones
 	// still to walk, and root the one being walked, nil for the main
 	// program.

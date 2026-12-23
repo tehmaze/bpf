@@ -384,9 +384,13 @@ var traceCases = []traceCase{
 		a.Emit(ebpf.CallImm(hSkbLoadBytes))
 		exit0(a)
 	}).unjudged(),
-	tc("kfunc", fentry, "vfs_fn", func(a *ebpf.Assembler) {
+	tc("iterator that is not destroyed", fentry, "vfs_fn", func(a *ebpf.Assembler) {
 		a.Emit(ebpf.Mov64Reg(r1, r10), ebpf.Add64Imm(r1, -8), ebpf.Mov64Imm(r2, 0), ebpf.Mov64Imm(r3, 1),
 			kcall(kIterNew))
+		exit0(a)
+	}).rejects("Unreleased reference", 6, KindHelper),
+	tc("other kfunc", fentry, "vfs_fn", func(a *ebpf.Assembler) {
+		a.Emit(ebpf.Mov64Reg(r1, r10), ebpf.Add64Imm(r1, -16), kcall(kDynSize))
 		exit0(a)
 	}).unjudged(),
 }

@@ -46,6 +46,12 @@ var kfuncs = map[string]kfuncDef{
 	"bpf_probe_read_kernel_str_dynptr": {6, 18, (*walker).dynptrProbeRead},
 }
 
+// traceKfuncs are the kfuncs the walk judges in tracing and LSM programs too.
+var traceKfuncs = map[string]bool{
+	"bpf_iter_num_new": true, "bpf_iter_num_next": true, "bpf_iter_num_destroy": true,
+	"bpf_strnstr": true, "bpf_strncasestr": true,
+}
+
 func init() {
 	for name, k := range refKfuncs {
 		// The cells start at Linux 6.6; refKfuncTarget keeps to its releases.
@@ -76,7 +82,7 @@ func (w *walker) callKfunc(st *verifierState, in *ebpf.Instruction, pc int) erro
 	if !ok {
 		return notImpl("kfunc %s", name)
 	}
-	if w.trace != nil {
+	if w.trace != nil && !traceKfuncs[name] {
 		return notImpl("kfunc %s in %v programs", name, w.p.Type)
 	}
 	if !w.c.since(k.major, k.minor) {

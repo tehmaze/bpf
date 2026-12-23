@@ -185,6 +185,22 @@ func TestImaHash(t *testing.T) {
 	}
 }
 
+// TestImaPrototypes guards the size argument of the IMA hash helpers. Every
+// kernel that has them refuses a zero-length buffer, so the size must be a
+// known value above zero (ArgConstSize), not a size that may be zero.
+func TestImaPrototypes(t *testing.T) {
+	for _, id := range []int32{HelperImaInodeHash, HelperImaFileHash} {
+		p, ok := HelperPrototype(id)
+		if !ok {
+			t.Errorf("no prototype for helper %d", id)
+			continue
+		}
+		if p.Args[2] != ArgConstSize {
+			t.Errorf("helper %d size argument = %v, want ArgConstSize", id, p.Args[2])
+		}
+	}
+}
+
 type overflowWriter struct {
 	buf   bytes.Buffer
 	limit int

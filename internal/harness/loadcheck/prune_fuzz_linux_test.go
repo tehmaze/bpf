@@ -1839,7 +1839,10 @@ func writeHits(t testing.TB, kv bpf.KernelVersion, hits []string) {
 	name := filepath.Join(dir, fmt.Sprintf("prune-fuzz-%d.%d.txt.gz", kv.Major, kv.Minor))
 	var buf bytes.Buffer
 	zw := gzip.NewWriter(&buf)
-	fmt.Fprintf(zw, "kernel %v\n%d finding(s)\n\n%s\n", kv, len(hits), strings.Join(hits, "\n\n"))
+	if _, err := fmt.Fprintf(zw, "kernel %v\n%d finding(s)\n\n%s\n", kv, len(hits), strings.Join(hits, "\n\n")); err != nil {
+		t.Errorf("gzip write: %v", err)
+		return
+	}
 	if err := zw.Close(); err != nil {
 		t.Errorf("gzip: %v", err)
 		return

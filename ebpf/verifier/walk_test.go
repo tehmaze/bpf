@@ -926,6 +926,10 @@ func TestWalkTimeRules(t *testing.T) {
 			a.Emit(ebpf.Mov64Reg(r2, r10), ebpf.Add64Imm(r2, -64), ebpf.Mov64Imm(r3, 24), ebpf.Mov64Imm(r4, 0),
 				ebpf.CallImm(hGetStack), ebpf.JsgtImm(r0, 24, 1), ebpf.Exit(), ebpf.Mov64Reg(r0, r5), ebpf.Exit())
 		}},
+		// A negative result is an errno from Linux 5.10.
+		{name: "get_stack result below the last errno", opts: []Option{v(5, 10)}, prog: stackBelow(-4095)},
+		{name: "get_stack result of the last errno", opts: []Option{v(5, 10)}, want: "R5 !read_ok", prog: stackBelow(-4094)},
+		{name: "get_stack result below the last errno on 5.4", opts: []Option{v(5, 4)}, want: "R5 !read_ok", prog: stackBelow(-4095)},
 		{name: "get_stack result may be negative", want: "R5 !read_ok", prog: func(a *ebpf.Assembler) {
 			a.Emit(ebpf.Mov64Reg(r2, r10), ebpf.Add64Imm(r2, -64), ebpf.Mov64Imm(r3, 24), ebpf.Mov64Imm(r4, 0),
 				ebpf.CallImm(hGetStack), ebpf.JsgeImm(r0, 0, 1), ebpf.Mov64Reg(r0, r5), ebpf.Exit())
@@ -943,6 +947,15 @@ func TestWalkTimeRules(t *testing.T) {
 				t.Fatalf("got %v, want %q", err, tc.want)
 			}
 		})
+	}
+}
+
+// stackBelow reads R5, which bpf_get_stack leaves unset, when the result of
+// the call is below floor.
+func stackBelow(floor int32) func(a *ebpf.Assembler) {
+	return func(a *ebpf.Assembler) {
+		a.Emit(ebpf.Mov64Reg(r2, r10), ebpf.Add64Imm(r2, -64), ebpf.Mov64Imm(r3, 24), ebpf.Mov64Imm(r4, 0),
+			ebpf.CallImm(ebpf.HelperGetStack), ebpf.JsgeImm(r0, floor, 1), ebpf.Mov64Reg(r0, r5), ebpf.Exit())
 	}
 }
 

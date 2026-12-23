@@ -345,7 +345,7 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 			// writes the MTU back, so the length must be set. From 6.1 the
 			// write back is checked too: read-only memory is refused.
 			write := proto.Name != "check_mtu"
-			if readsBefore61(proto.Name) && !w.c.since(6, 1) {
+			if w.readsOutput(proto.Name) {
 				// Before 6.1 the kernel reads the result first.
 				if err := w.helperMem(st, regno, size, false); err != nil {
 					return err
@@ -405,7 +405,7 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 				memReg = 0
 				continue
 			}
-			if memWrite && readsBefore61(proto.Name) && !w.c.since(6, 1) {
+			if memWrite && w.readsOutput(proto.Name) {
 				// Before 6.1 the kernel reads the bytes it is going to fill,
 				// so they must be initialised.
 				if err := w.sizeArg(st, regno, a != ebpf.ArgConstSize, memReg, false, &alloc); err != nil {
@@ -723,9 +723,13 @@ var boundedBySize = map[string]bool{
 	"probe_read_user_str":   true,
 }
 
+// maxErrno is the largest error number: a helper that fails returns -maxErrno or
+// more.
+const maxErrno = 4095
+
 // boundBySize caps the signed maximum of the helper result r at the largest
 // size the call passed, as the kernel does: the 64-bit bound always, the
-// 32-bit one from Linux 5.7.
+// 32-bit one from Linux 5.7. From Linux 5.10 a negative result is an errno.
 func (w *walker) boundBySize(r *regState, size uint64) {
 	if size > math.MaxInt32 {
 		return
@@ -734,6 +738,9 @@ func (w *walker) boundBySize(r *regState, size uint64) {
 	b.SMax = int64(size)
 	if w.c.since(5, 7) {
 		b.S32Max = int32(size)
+	}
+	if w.c.since(5, 10) {
+		b.SMin, b.S32Min = -maxErrno, -maxErrno
 	}
 	if v, ok := r.Var.Meet(b); ok {
 		r.Var = v
@@ -770,11 +777,18 @@ func (w *walker) tailCallChangesPacket(st *verifierState) bool {
 	return st.Cur > 0 || w.c.since(6, 6) && !w.c.since(6, 18)
 }
 
-// readsBefore61 names the helpers whose output argument the kernel checks as
-// a read of initialised memory before Linux 6.1, from which a privileged
-// program may leave it uninitialised.
-func readsBefore61(name string) bool {
+// readsOutput reports whether the kernel checks the output argument of the
+// helper as a read of initialised memory. It does for some helpers before Linux
+// 6.1, from which a privileged program may leave the memory uninitialised.
+func (w *walker) readsOutput(name string) bool {
+	if w.c.since(6, 1) {
+		return false
+	}
 	switch name {
+	case "get_stack":
+		// The variant for raw tracepoints, which tracing and LSM programs
+		// use too.
+		return w.trace != nil || w.p.Type == progs.TypeRawTracepoint || w.p.Type == progs.TypeRawTracepointWritable
 	case "sysctl_get_name", "sysctl_get_current_value", "sysctl_get_new_value", "strtol", "strtoul":
 		return true
 	}

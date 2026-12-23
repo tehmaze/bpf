@@ -235,8 +235,11 @@ func judge(w io.Writer, j job, from int, limit time.Duration) error {
 		}
 		if hook, ok := standInHook(p.Name, p.Type); ok && j.source == "tetragon" {
 			fn := p.AttachTo
-			if p.Type == progs.TypeLSM {
+			switch {
+			case p.Type == progs.TypeLSM:
 				fn = "bpf_lsm_" + fn
+			case p.AttachType == progs.AttachTraceIter:
+				fn = "bpf_iter_" + fn
 			}
 			if p.AttachTo == "" || target == nil || target.Func(fn) == nil {
 				note += "; attach target " + strconv.Quote(p.AttachTo) + " replaced by " + hook + ", standing in for the policy's hook"

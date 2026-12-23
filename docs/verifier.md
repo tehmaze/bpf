@@ -162,7 +162,8 @@ These programs come back unverified. The message names what was missing.
   frames of the kernel's JIT, and one that needs them to keep the callers of a
   function that makes a tail call below 256 bytes.
 - Some loops and callbacks: a loop closed by the fall-through of a conditional
-  jump, iterator loops and callback iterations whose states do not converge.
+  jump, a `bpf_loop` call before Linux 6.6, iterator loops and callback
+  iterations whose states do not converge.
 - Some arguments of global functions: a pointer to a type of zero bytes, to a
   type whose name the kernel gives a meaning (such as `bpf_dynptr`), or to
   memory on Linux 5.11 to 5.14. Also the tags `arg:trusted`, `arg:untrusted` and

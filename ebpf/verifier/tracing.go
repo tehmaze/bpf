@@ -414,6 +414,8 @@ var traceHelpers = map[string]bpf.KernelVersion{
 	"send_signal": {}, "send_signal_thread": {},
 	"tail_call":   {},
 	"per_cpu_ptr": {}, "this_cpu_ptr": {},
+	"get_stackid": {}, "get_stack": {}, "perf_event_output": {},
+	"loop":         {Major: 6, Minor: 1},
 	"trace_printk": {}, "strncmp": {Major: 6, Minor: 1},
 	"strtol": {Major: 6, Minor: 1}, "strtoul": {Major: 6, Minor: 1},
 	"ringbuf_output": {}, "ringbuf_reserve": {}, "ringbuf_submit": {}, "ringbuf_discard": {}, "ringbuf_query": {},

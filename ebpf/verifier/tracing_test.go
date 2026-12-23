@@ -143,11 +143,14 @@ func (c traceCase) program(t testing.TB) *Program {
 	if c.attach == progs.AttachLSMMAC || c.attach == progs.AttachLSMCgroup {
 		typ = progs.TypeLSM
 	}
-	p := &Program{Instructions: build(t, c.prog), Type: typ, AttachType: c.attach, AttachTo: c.to, GPL: true, Maps: testMaps()}
+	p := &Program{Instructions: build(t, c.prog), Type: typ, AttachType: c.attach, AttachTo: c.to, GPL: true,
+		Maps: append(testMaps(),
+			MapSpec{Name: "stacks", Type: maps.TypeStackTrace, KeySize: 4, ValueSize: 64, MaxEntries: 4},
+			MapSpec{Name: "events", Type: maps.TypePerfEventArray, KeySize: 4, ValueSize: 4, MaxEntries: 4})}
 	if c.sleepable {
 		p.Flags = FlagSleepable
 	}
-	return p
+	return callbackFuncs(p)
 }
 
 func (c traceCase) options(spec *btf.Spec) []Option {
@@ -319,6 +322,28 @@ var traceCases = []traceCase{
 	tc("no result after a tail call", fentry, "vfs_fn", tailTo(func(a *ebpf.Assembler) { a.Emit(ebpf.Exit()) })).
 		rejects("R0 !read_ok", 4, KindUninit),
 
+	// Stacks, events and loops.
+	tc("stack id", fentry, "vfs_fn", stackID(6)).needsMaps(),
+	tc("stack id", lsm, "file_open", stackID(6)).needsMaps(),
+	tc("stack id in an array", fentry, "vfs_fn", stackID(0)).
+		rejects("cannot pass map_type", 3, KindHelper),
+	tc("stack in a buffer that is not set", fentry, "vfs_fn", getStack(ret(0))).needsMaps(),
+	tc("stack in a buffer that is not set, on 5.15", fentry, "vfs_fn", getStack(ret(0))).on(5, 15).
+		rejects("invalid indirect read from stack", 4, KindUninit),
+	tc("stack in a buffer that is not set, on 5.15", lsm, "file_open", getStack(ret(0))).on(5, 15).
+		rejects("invalid indirect read from stack", 4, KindUninit),
+	tc("event", fexit, "vfs_fn", sendEvent(7)).needsMaps(),
+	tc("event", lsm, "file_open", sendEvent(7)).needsMaps(),
+	tc("event to a stack map", lsm, "file_open", sendEvent(6)).
+		rejects("cannot pass map_type", 6, KindHelper),
+	tc("loop that reads an argument", fentry, "vfs_fn", loopOverCtx(0, 0)).needsMaps(),
+	tc("loop that reads an argument", lsm, "file_open", loopOverCtx(0, 1)).needsMaps(),
+	tc("loop past the arguments", fentry, "vfs_fn", loopOverCtx(16, 0)).
+		rejects("doesn't have", 11, KindContext),
+	tc("loop that returns 2", fexit, "vfs_fn", loopOverCtx(0, 2)).
+		rejects("At callback return", 13, KindReturn),
+	tc("loop on 6.1", fentry, "vfs_fn", loopOverCtx(0, 0)).on(6, 1).unjudged(),
+
 	// Attach targets.
 	tc("disabled hook", lsm, "getprocattr", ret(0)).on(6, 1).
 		rejects("points to disabled hook bpf_lsm_getprocattr", -1, KindOther),
@@ -453,6 +478,46 @@ func TestTracingRuns(t *testing.T) {
 	}
 	if ran == 0 {
 		t.Fatal("no program ran")
+	}
+}
+
+// stackID calls bpf_get_stackid with map m and returns 0.
+func stackID(m int32) func(a *ebpf.Assembler) {
+	return func(a *ebpf.Assembler) {
+		a.Emit(ebpf.LdMapFD(r2, m), ebpf.Mov64Imm(r3, 0), ebpf.CallImm(ebpf.HelperGetStackID))
+		ret(0)(a)
+	}
+}
+
+// getStack calls bpf_get_stack for the 64 bytes at fp-64, which are not set,
+// and goes on with rest.
+func getStack(rest func(a *ebpf.Assembler)) func(a *ebpf.Assembler) {
+	return func(a *ebpf.Assembler) {
+		a.Emit(ebpf.Mov64Reg(r2, r10), ebpf.Add64Imm(r2, -64), ebpf.Mov64Imm(r3, 64), ebpf.Mov64Imm(r4, 0),
+			ebpf.CallImm(ebpf.HelperGetStack))
+		rest(a)
+	}
+}
+
+// sendEvent calls bpf_perf_event_output with map m and returns 0.
+func sendEvent(m int32) func(a *ebpf.Assembler) {
+	return func(a *ebpf.Assembler) {
+		a.Emit(ebpf.LdMapFD(r2, m), ebpf.Mov64Imm(r3, 0), ebpf.LdMapValue(r4, 5, 0), ebpf.Mov64Imm(r5, 8),
+			ebpf.CallImm(ebpf.HelperPerfEventOutput))
+		ret(0)(a)
+	}
+}
+
+// loopOverCtx runs bpf_loop with a callback that reads the context at off and
+// returns result.
+func loopOverCtx(off int16, result int32) func(a *ebpf.Assembler) {
+	return func(a *ebpf.Assembler) {
+		a.Emit(ebpf.StxDW(r10, r1, -8), ebpf.Mov64Imm(r1, 4))
+		a.LdFunc(r2, "cb")
+		a.Emit(ebpf.Mov64Reg(r3, r10), ebpf.Add64Imm(r3, -8), ebpf.Mov64Imm(r4, 0), ebpf.CallImm(ebpf.HelperLoop))
+		ret(0)(a)
+		a.Label("cb")
+		a.Emit(ebpf.LdxDW(r1, r2, 0), ebpf.LdxDW(r1, r1, off), ebpf.Mov64Imm(r0, result), ebpf.Exit())
 	}
 }
 

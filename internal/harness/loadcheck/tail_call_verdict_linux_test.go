@@ -496,7 +496,7 @@ func functionStarts(insns []ebpf.Instruction) []uint32 {
 	starts := []uint32{0}
 	slot := 0
 	for _, in := range insns {
-		if in.Op == ebpf.OpCall && in.Src == ebpf.CallPseudo {
+		if in.Op == ebpf.OpCall && in.Src == ebpf.CallPseudo || in.Op == ebpf.OpLdImm64 && in.Src == ebpf.PseudoFunc {
 			starts = append(starts, uint32(slot+1+int(in.Imm))) //nolint:gosec // a handful of instructions
 		}
 		slot++

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/btf"
 )
 
 // double returns x*2 for a call ext_filter(ctx, x): the second argument is in
@@ -77,9 +78,7 @@ func TestWithFuncs(t *testing.T) {
 				if !slices.Equal(p.Subprograms, tc.subs) {
 					t.Errorf("%s: subprograms %v, want %v", tc.prog, p.Subprograms, tc.subs)
 				}
-				if len(p.FuncInfo) != 1 {
-					t.Errorf("%s: %d FuncInfo, want the program's own", tc.prog, len(p.FuncInfo))
-				}
+				checkSuppliedFuncInfo(t, c, p, tc.subs)
 				vm, err := c.NewVM(tc.prog)
 				if err != nil {
 					t.Fatalf("%s: %v", tc.prog, err)
@@ -91,6 +90,37 @@ func TestWithFuncs(t *testing.T) {
 			}
 		}
 	})
+}
+
+// checkSuppliedFuncInfo checks that p has the record of its own function and
+// then one for each supplied body, in subs order and ascending, each naming
+// the static FUNC of the body's name, and that the raw BTF keeps the
+// object's extern linkage.
+func checkSuppliedFuncInfo(t *testing.T, c *Collection, p *Program, subs []string) {
+	t.Helper()
+	if len(p.FuncInfo) != 1+len(subs) {
+		t.Fatalf("%s: %d FuncInfo, want %d", p.Name, len(p.FuncInfo), 1+len(subs))
+	}
+	if p.FuncInfo[0].InsnOff != 0 {
+		t.Errorf("%s: first record at %d", p.Name, p.FuncInfo[0].InsnOff)
+	}
+	raw, err := btf.Parse(c.BTF.Raw())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, name := range subs {
+		fi := p.FuncInfo[i+1]
+		if fi.InsnOff <= p.FuncInfo[i].InsnOff || int(fi.InsnOff) >= len(p.Instructions) {
+			t.Errorf("%s: record %d at %d is out of order", p.Name, i+1, fi.InsnOff)
+		}
+		ft := c.BTF.Type(fi.TypeID)
+		if ft == nil || ft.Kind != btf.KindFunc || ft.Name != name || ft.Linkage != btf.LinkageStatic {
+			t.Errorf("%s: record %d names %v, want static FUNC %s", p.Name, i+1, ft, name)
+		}
+		if rt := raw.Type(fi.TypeID); rt == nil || rt.Linkage != btf.LinkageExtern {
+			t.Errorf("%s: raw BTF has %v for %s, want the extern declaration", p.Name, rt, name)
+		}
+	}
 }
 
 // TestWithFuncsMissing checks that a supplied set that lacks a function fails

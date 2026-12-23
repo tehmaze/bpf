@@ -319,8 +319,14 @@ func WithCPUs(n int) Option {
 // [ebpf.CallPseudo] has an immediate relative to the call, so it can reach
 // other instructions of the same body only. A body cannot call another
 // supplied function or a kfunc, refer to maps or ksyms, or be CO-RE
-// relocated. The body has no [Program.FuncInfo] or [Program.Lines] entries.
-// The slices are copied.
+// relocated. The slices are copied.
+//
+// A body is a static function. When the object's BTF declares a FUNC under
+// the body's name, that FUNC's Linkage in [Collection.BTF] is set to
+// [btf.LinkageStatic] and the body gets a [Program.FuncInfo] record of it, so
+// a verifier checks the body as part of its caller. [btf.Spec.Raw] keeps the
+// linkage the object declares. Subprograms that a body reaches by its own
+// calls get no record, and no body has [Program.Lines] entries.
 func WithFuncs(funcs map[string][]ebpf.Instruction) Option {
 	return func(c *config) {
 		c.funcs = make(map[string][]ebpf.Instruction, len(funcs))

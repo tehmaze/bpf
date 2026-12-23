@@ -160,6 +160,27 @@ func (l *loader) extern(ref externRef) int {
 	return xi
 }
 
+// suppliedFunc returns the FUNC that the object declares for the function
+// name that [WithFuncs] supplies, made static, or nil when the object
+// declares none. The kernel refuses func_info that names an extern FUNC, and
+// checks a global one on its own; a static one it checks as part of the
+// caller, as loaders that link such bodies in mark them.
+func (l *loader) suppliedFunc(name string) *btf.Type {
+	fns := l.coll.BTF.TypesByName(name, btf.KindFunc)
+	if len(fns) == 0 {
+		return nil
+	}
+	t := fns[0]
+	for _, f := range fns {
+		if f.Linkage == btf.LinkageExtern {
+			t = f
+			break
+		}
+	}
+	t.Linkage = btf.LinkageStatic
+	return t
+}
+
 // debugInfo fills prog.FuncInfo and prog.Lines from the .BTF.ext records of
 // the functions placed in its program, moved to where their copies start.
 func (l *loader) debugInfo(prog *Program, placed []*prep, start map[*prep]int) error {
@@ -169,6 +190,9 @@ func (l *loader) debugInfo(prog *Program, placed []*prep, start map[*prep]int) e
 	var lines []btf.LineInfo
 	for _, p := range placed {
 		if p.supplied {
+			if t := l.suppliedFunc(p.name); t != nil {
+				prog.FuncInfo = append(prog.FuncInfo, btf.FuncInfo{InsnOff: uint32(start[p]), TypeID: t.ID})
+			}
 			continue
 		}
 		sec := l.f.Sections[p.key.sec].Name

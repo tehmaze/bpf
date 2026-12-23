@@ -61,6 +61,10 @@ type graph struct {
 	// themselves or through a subprogram they call.
 	legacyLoads []bool
 
+	// refs are the subprograms that the code of each subprogram names, by a
+	// call or by a load of their address, whether or not a path reaches it.
+	refs [][]funcRef
+
 	// jumpTables holds, for each gotox by slot, the indexes of the jump
 	// table maps that its subprogram loads, and jumpEdges the slots those
 	// tables lead to, sorted and without duplicates.
@@ -68,11 +72,34 @@ type graph struct {
 	jumpEdges  map[int][]int
 }
 
-// markCalls fills g.tailCalls, g.changesPkt and g.legacyLoads.
+// funcRef is a subprogram that an instruction names.
+type funcRef struct {
+	sub int
+	pc  int
+
+	// load is set when the instruction loads the address of the subprogram,
+	// and clear when it calls it.
+	load bool
+}
+
+// addRef records that the instruction at slot pc names the subprogram that
+// starts at slot target.
+func (g *graph) addRef(pc, target int, load bool) {
+	from, to := g.sub[pc], g.sub[target]
+	for _, r := range g.refs[from] {
+		if r.sub == to && r.load == load {
+			return
+		}
+	}
+	g.refs[from] = append(g.refs[from], funcRef{sub: to, pc: pc, load: load})
+}
+
+// markCalls fills g.tailCalls, g.changesPkt, g.legacyLoads and g.refs.
 func (g *graph) markCalls() {
 	g.tailCalls = make([]bool, len(g.starts))
 	g.changesPkt = make([]bool, len(g.starts))
 	g.legacyLoads = make([]bool, len(g.starts))
+	g.refs = make([][]funcRef, len(g.starts))
 	var edges [][2]int
 	for pc, in := range g.at {
 		switch {
@@ -89,6 +116,11 @@ func (g *graph) markCalls() {
 		case isPseudoCall(in):
 			if t := pc + 1 + int(in.Imm); t >= 0 && t < g.n {
 				edges = append(edges, [2]int{g.sub[pc], g.sub[t]})
+				g.addRef(pc, t, false)
+			}
+		case isFuncLoad(in):
+			if t := pc + 1 + int(in.Imm); t >= 0 && t < g.n {
+				g.addRef(pc, t, true)
 			}
 		}
 	}

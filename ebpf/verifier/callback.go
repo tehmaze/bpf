@@ -47,9 +47,6 @@ func (w *walker) loopHelper(st *verifierState) error {
 		return errf(KindPointerArith, "R4 leaks addr into helper function")
 	}
 	target := int(fn.Off)
-	if w.globals[target] != nil {
-		return notImpl("global function as a callback")
-	}
 	pc := st.InsnIdx
 	if uint64(f.CallbackDepth) < n.Var.UMax {
 		if len(st.Frames) >= w.lim.frames {
@@ -62,7 +59,6 @@ func (w *walker) loopHelper(st *verifierState) error {
 		callee.Callback = true
 		callee.Regs[1] = unknownScalar()
 		callee.Regs[2] = caller.Regs[3]
-		w.noteCall(caller.Subprog, callee.Subprog, pc)
 		alt.Frames = append(alt.Frames, callee)
 		alt.Cur++
 		alt.InsnIdx = target

@@ -394,7 +394,6 @@ func (w *walker) callGlobal(st *verifierState, gf *globalFunc, pc int) error {
 		// refuses it on every release, as it does in the callback itself.
 		return errf(KindOther, "cannot use BPF_LD_[ABS|IND] within callback")
 	}
-	w.noteCall(caller.Subprog, gf.sub, pc)
 	if w.g.changesPkt[gf.sub] {
 		// The function may change packet data, so the packet pointers of
 		// every frame are stale once it returns. Linux checks this from

@@ -44,7 +44,6 @@ func (w *walker) callLocal(st *verifierState, in *ebpf.Instruction, pc int) erro
 	caller := st.cur()
 	callee := newFuncState(len(st.Frames), pc, w.g.sub[target], w.lim.stack, !w.c.privileged)
 	copy(callee.Regs[1:6], caller.Regs[1:6])
-	w.noteCall(caller.Subprog, callee.Subprog, pc)
 	st.Frames = append(st.Frames, callee)
 	st.Cur++
 	st.InsnIdx = target

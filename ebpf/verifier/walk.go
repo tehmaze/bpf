@@ -100,12 +100,6 @@ type branch struct {
 	anc *stored
 }
 
-// callEdge is one bpf-to-bpf call between subprograms.
-type callEdge struct {
-	callee int
-	pc     int
-}
-
 // walker holds the state of one verification.
 type walker struct {
 	p   *Program
@@ -149,10 +143,14 @@ type walker struct {
 	// reports only when a path reaches them, by slot.
 	deferred map[int]*Error
 
-	// depth is the deepest stack use seen in each subprogram, calls the
-	// calls seen from each.
+	// depth is the deepest stack use seen in each subprogram, and ran marks
+	// the subprograms that a path ran.
 	depth []int
-	calls [][]callEdge
+	ran   []bool
+
+	// funcLoads are the loads of the address of a subprogram that a path
+	// reached, by slot.
+	funcLoads []int
 
 	// globals are the global functions by first slot, globalQueue the ones
 	// still to walk, and root the one being walked, nil for the main
@@ -201,15 +199,6 @@ func (w *walker) newID() uint32 {
 	return w.nextID
 }
 
-func (w *walker) noteCall(from, to, pc int) {
-	for _, e := range w.calls[from] {
-		if e.callee == to {
-			return
-		}
-	}
-	w.calls[from] = append(w.calls[from], callEdge{callee: to, pc: pc})
-}
-
 // verify is the path walk.
 func verify(p *Program, c *config) (*Result, error) {
 	deferred, err := structure(p, c)
@@ -225,7 +214,7 @@ func verify(p *Program, c *config) (*Result, error) {
 		p: p, c: c, g: g, lim: lim, log: c.log, deferred: deferred,
 		states: make([][]*stored, g.n),
 		depth:  make([]int, len(g.starts)),
-		calls:  make([][]callEdge, len(g.starts)),
+		ran:    make([]bool, len(g.starts)),
 	}
 	w.ctx = contextFor(p, c)
 	if isTraceType(p.Type) {
@@ -255,6 +244,9 @@ func verify(p *Program, c *config) (*Result, error) {
 	}
 	if err != nil {
 		return nil, p.annotate(missingHelper(err, deferred))
+	}
+	if err := w.checkFuncLoads(); err != nil {
+		return nil, p.annotate(err)
 	}
 	if err := w.checkStackDepth(); err != nil {
 		return nil, p.annotate(err)
@@ -379,6 +371,7 @@ func (w *walker) path(cur *branch, pending *[]branch) error {
 			}
 		}
 		w.processed++
+		w.ran[w.g.sub[pc]] = true
 		if w.processed > w.lim.complexity {
 			return &Error{Insn: pc, Msg: fmt.Sprintf("BPF program is too large. Processed %d insn", w.processed), Kind: KindComplexity}
 		}
@@ -872,8 +865,15 @@ func (w *walker) ldImm64(st *verifierState, in *ebpf.Instruction, pc int) error 
 		r.Map = m
 		f.Regs[d] = r
 	case ebpf.PseudoFunc:
+		target := pc + 1 + int(in.Imm)
+		if w.globals[target] != nil {
+			return errf(KindOther, "callback function not static")
+		}
+		if !slices.Contains(w.funcLoads, pc) {
+			w.funcLoads = append(w.funcLoads, pc)
+		}
 		// Off holds the first instruction of the subprogram.
-		f.Regs[d] = newPtr(PtrToFunc, int32(pc+1+int(in.Imm)))
+		f.Regs[d] = newPtr(PtrToFunc, int32(target))
 	case ebpf.PseudoBTFID:
 		r := newPtr(PtrToBTFID, 0)
 		r.BTFID = uint32(in.Imm)
@@ -893,29 +893,81 @@ func (w *walker) mapAt(i int) (*MapSpec, error) {
 }
 
 // checkStackDepth applies the limit on the stack of a whole call chain, which
-// the kernel checks after the walk from the stack use of each subprogram. A
-// function that gets a private stack does not count towards it.
+// the kernel checks after the walk from the stack use of each subprogram. The
+// chains follow every subprogram that the code names, also where no path gets
+// to and where it only loads the address. A function that gets a
+// private stack does not count towards the limit.
 func (w *walker) checkStackDepth() error {
 	private := w.c.privateStack(w.p.Type)
-	var visit func(sub, total, frames, site int) error
-	visit = func(sub, total, frames, site int) error {
+	type place struct{ sub, frames int }
+	type size struct{ full, jit int }
+	seen := map[place]size{}
+	var open error
+	// full counts every function in units of 32 bytes, as the interpreter
+	// needs. jit is what is left with private stacks and with the units of 16
+	// bytes that Linux 6.12 uses for the JIT and 6.6 does not.
+	var visit func(sub, full, jit, frames, site int) error
+	visit = func(sub, full, jit, frames, site int) error {
 		if frames > w.lim.frames {
 			return &Error{Insn: site, Msg: fmt.Sprintf("the call stack of %d frames is too deep", frames), Kind: KindLimit}
 		}
-		if d := (max(w.depth[sub], 1) + 31) / 32 * 32; !private || d < privateStackMin {
-			total += d
+		d := (max(w.depth[sub], 1) + 31) / 32 * 32
+		own := private && d >= privateStackMin
+		if !own {
+			full += d
 		}
-		if total > w.lim.stack {
-			return &Error{Insn: site, Msg: fmt.Sprintf("combined stack size of %d calls is %d. Too large", frames, total), Kind: KindLimit}
+		if w.c.since(6, 7) {
+			d = (w.depth[sub] + 15) / 16 * 16
 		}
-		for _, e := range w.calls[sub] {
-			if err := visit(e.callee, total, frames+1, e.pc); err != nil {
+		if !own {
+			jit += d
+		}
+		if full > w.lim.stack {
+			if jit > w.lim.stack {
+				return &Error{Insn: site, Msg: fmt.Sprintf("combined stack size of %d calls is %d. Too large", frames, full), Kind: KindLimit}
+			}
+			// A longer chain may still be too large either way.
+			open = notImpl("combined stack size that fits only with the JIT")
+		}
+		at := place{sub, frames}
+		most, ok := seen[at]
+		if ok && full <= most.full && jit <= most.jit {
+			return nil
+		}
+		seen[at] = size{max(full, most.full), max(jit, most.jit)}
+		for _, r := range w.g.refs[sub] {
+			if err := visit(r.sub, full, jit, frames+1, r.pc); err != nil {
 				return err
 			}
 		}
 		return nil
 	}
-	return visit(0, 0, 1, -1)
+	if err := visit(0, 0, 0, 1, -1); err != nil {
+		return err
+	}
+	return open
+}
+
+// checkFuncLoads rejects a path that loads the address of a subprogram that no
+// path runs. The kernel drops the code of the subprogram, and then finds no
+// function at the address when it compiles the others. A program whose main
+// function is all that runs has no others.
+func (w *walker) checkFuncLoads() error {
+	live := 0
+	for _, ran := range w.ran {
+		if ran {
+			live++
+		}
+	}
+	if live < 2 {
+		return nil
+	}
+	for _, pc := range w.funcLoads {
+		if t := pc + 1 + int(w.g.at[pc].Imm); !w.ran[w.g.sub[t]] {
+			return &Error{Insn: pc, Msg: "address of a function that never runs", Kind: KindOther}
+		}
+	}
+	return nil
 }
 
 // logInsn writes one line of the verifier log.

@@ -58,12 +58,17 @@ func checkMapCompat(p *Program, c *config) error {
 	return nil
 }
 
-// checkValueLoads checks every load of the address of a map value. The kernel
-// does that before the walk, so it also refuses a load that is never reached.
+// checkValueLoads checks every load of the address of a map value or of a
+// function. The kernel does that before the walk, so it also refuses a load that
+// is never reached.
 func checkValueLoads(p *Program, c *config) error {
 	slot := 0
 	for i := range p.Instructions {
 		in := &p.Instructions[i]
+		if isFuncLoad(in) && !c.since(5, 13) {
+			return &Error{Insn: slot, Kind: KindUnsupported,
+				Msg: "unrecognized bpf_ld_imm64 insn: the address of a function needs Linux 5.13"}
+		}
 		if in.Op == ebpf.OpLdImm64 && (in.Src == ebpf.PseudoMapValue || in.Src == ebpf.PseudoMapIdxValue) {
 			if !c.since(5, 2) {
 				return &Error{Insn: slot, Kind: KindUnsupported,

@@ -54,6 +54,26 @@ func viaPeer(peerOff int16, check bool, size int, off int16) func(a *ebpf.Assemb
 	}
 }
 
+// moved adds off to the first argument of the target, and loads size bytes at
+// at through the result.
+func moved(off int32, size int, at int16) func(a *ebpf.Assembler) {
+	return viaArgOp(ebpf.Add64Imm(r2, off), loadN(size, r3, r2, at))
+}
+
+// viaPeerOp runs ins with the first argument of the target in R2 and its
+// member peer in R3, checked for NULL when check is set.
+func viaPeerOp(check bool, ins ...ebpf.Instruction) func(a *ebpf.Assembler) {
+	return func(a *ebpf.Assembler) {
+		a.Emit(ebpf.LdxDW(r2, r1, 0), ebpf.LdxDW(r3, r2, 8))
+		if check {
+			a.Jump(ebpf.JeqImm(r3, 0, 0), "out")
+		}
+		a.Emit(ins...)
+		a.Label("out")
+		exit0(a)
+	}
+}
+
 // viaArgSigned is a sign-extending load of size bytes through the first
 // argument.
 func viaArgSigned(size int, off int16) func(a *ebpf.Assembler) {
@@ -71,9 +91,10 @@ func viaArgSigned(size int, off int16) func(a *ebpf.Assembler) {
 }
 
 // viaArgOp loads the first argument into R2, runs in and returns 0.
-func viaArgOp(in ebpf.Instruction) func(a *ebpf.Assembler) {
+func viaArgOp(ins ...ebpf.Instruction) func(a *ebpf.Assembler) {
 	return func(a *ebpf.Assembler) {
-		a.Emit(ebpf.LdxDW(r2, r1, 0), in)
+		a.Emit(ebpf.LdxDW(r2, r1, 0))
+		a.Emit(ins...)
 		exit0(a)
 	}
 }
@@ -132,15 +153,46 @@ var btfCases = []traceCase{
 	tc("into a hole", fentry, "node_fn", viaArg(2, 28)).unjudged(),
 	tc("tail padding", fentry, "node_fn", viaArg(4, 76)).unjudged(),
 	tc("pointer to int", fentry, "node_fn", viaArg(8, 64)).unjudged(),
-	tc("negative offset", fentry, "node_fn", viaArg(4, -4)).unjudged(),
+	tc("negative offset", fentry, "node_fn", viaArg(4, -4)).
+		rejects("invalid negative access: off=-4", 1, KindMemAccess),
 	tc("signed from 6.6", fentry, "node_fn", viaArgSigned(2, 0)).on(6, 6),
 	tc("signed across members", fentry, "node_fn", viaArgSigned(4, 0)).on(6, 6).
 		rejects("access beyond struct node at off 0 size 4", 1, KindMemAccess),
 	tc("store", fentry, "node_fn", viaArgOp(ebpf.StW(r2, 0, 0))).unjudged(),
-	tc("pointer arithmetic", fentry, "node_fn", func(a *ebpf.Assembler) {
-		a.Emit(ebpf.LdxDW(r2, r1, 0), ebpf.Add64Imm(r2, 4), ebpf.LdxW(r3, r2, 0))
+	tc("moved to a member", fentry, "node_fn", moved(4, 4, 0)),
+	tc("moved past a member", fentry, "node_fn", moved(12, 4, -8)),
+	tc("moved before the struct and back in", fentry, "node_fn", moved(-8, 4, 12)),
+	tc("moved before the struct", fentry, "node_fn", moved(-8, 4, 4)).
+		rejects("invalid negative access: off=-4", 2, KindMemAccess),
+	tc("moved past the struct", fentry, "node_fn", moved(80, 4, 0)).
+		rejects("access beyond struct node at off 80 size 4", 2, KindMemAccess),
+	tc("moved across members", fentry, "node_fn", moved(1, 2, 0)).
+		rejects("access beyond struct node at off 1 size 2", 2, KindMemAccess),
+	tc("moved into a pointer", fentry, "node_fn", moved(12, 4, 0)).
+		rejects("access beyond struct node at off 12 size 4", 2, KindMemAccess),
+	tc("moved into a hole", fentry, "node_fn", moved(28, 2, 0)).unjudged(),
+	tc("moved too far", fentry, "node_fn", viaArgOp(ebpf.Add64Imm(r2, 1<<29))).
+		rejects("is not allowed", 1, KindPointerArith),
+	tc("store after a move", fentry, "node_fn", viaArgOp(ebpf.Add64Imm(r2, 4), ebpf.StW(r2, 0, 0))).unjudged(),
+	tc("walked pointer moved after its check", fentry, "node_fn", viaPeerOp(true, ebpf.Add64Imm(r3, 4), ebpf.LdxW(r4, r3, 0))),
+	tc("walked pointer moved past the struct", fentry, "node_fn", viaPeerOp(true, ebpf.Add64Imm(r3, 80), ebpf.LdxW(r4, r3, 0))).
+		rejects("access beyond struct node at off 80 size 4", 4, KindMemAccess),
+	tc("walked pointer moved before its check", fentry, "node_fn", viaPeerOp(false, ebpf.Add64Imm(r3, 4))).unjudged(),
+	tc("walked pointer moved by a number", fentry, "node_fn", viaPeerOp(true, ebpf.LdxW(r4, r2, 4), ebpf.Add64Reg(r3, r4))).unjudged(),
+	tc("walked pointer multiplied", fentry, "node_fn", viaPeerOp(true, ebpf.Mul64Imm(r3, 4))).unjudged(),
+	tc("one path moves past the struct", fentry, "node_fn", func(a *ebpf.Assembler) {
+		// The states of the two paths differ in the offset alone.
+		a.Emit(ebpf.LdxDW(r6, r1, 0), ebpf.CallImm(ebpf.HelperGetPrandomU32))
+		a.Jump(ebpf.JneImm(r0, 7, 0), "load")
+		a.Emit(ebpf.Add64Imm(r6, 80))
+		a.Label("load")
+		a.Emit(ebpf.LdxW(r3, r6, 4))
 		exit0(a)
-	}).unjudged(),
+	}).rejects("access beyond struct node at off 84 size 4", 4, KindMemAccess),
+	tc("walked pointer moved, then read by a helper", fentry, "node_fn", viaPeerOp(true, ebpf.Add64Imm(r3, 4),
+		ebpf.Mov64Reg(r1, r10), ebpf.Add64Imm(r1, -8), ebpf.Mov64Imm(r2, 8), ebpf.CallImm(ebpf.HelperProbeRead))),
+	tc("helper that writes through a walked pointer", fentry, "node_fn", viaPeerOp(true,
+		ebpf.Mov64Reg(r1, r3), ebpf.Mov64Imm(r2, 8), ebpf.Mov64Imm(r3, 0), ebpf.CallImm(ebpf.HelperProbeRead))).unjudged(),
 	tc("pointer to a helper", fentry, "node_fn", func(a *ebpf.Assembler) {
 		a.Emit(ebpf.LdxDW(r6, r1, 0), ebpf.LdxDW(r6, r6, 8))
 		a.Jump(ebpf.JeqImm(r6, 0, 0), "out")
@@ -148,7 +200,7 @@ var btfCases = []traceCase{
 			ebpf.Mov64Reg(r3, r6), ebpf.CallImm(ebpf.HelperProbeReadKernel))
 		a.Label("out")
 		exit0(a)
-	}).unjudged(),
+	}),
 
 	tc("pointer with a type tag", fentry, "tag_fn", viaArg(8, 0)).unjudged(),
 	tc("byte of a pointer with a type tag", fentry, "tag_fn", viaArg(1, 0)).

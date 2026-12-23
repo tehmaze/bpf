@@ -84,6 +84,7 @@ type sleepableHook struct {
 var lsmSleepableHooks = map[string]sleepableHook{
 	"bprm_committed_creds": {since: bpf.KernelVersion{Major: 5, Minor: 10}},
 	"file_open":            {since: bpf.KernelVersion{Major: 5, Minor: 15}},
+	"bprm_check_security":  {since: bpf.KernelVersion{Major: 5, Minor: 15}, refusedBefore: true},
 	"socket_connect":       {since: bpf.KernelVersion{Major: 5, Minor: 15}, refusedBefore: true},
 	"inode_rename":         {since: bpf.KernelVersion{Major: 5, Minor: 15}, refusedBefore: true},
 	"bpf":                  {since: bpf.KernelVersion{Major: 6, Minor: 1}},
@@ -451,6 +452,9 @@ var traceHelpers = map[string]bpf.KernelVersion{
 // programs do not cover yet.
 func (w *walker) traceHelper(name string) error {
 	if w.trace == nil {
+		return nil
+	}
+	if o, ok := imaObjects[name]; ok && w.p.Type == progs.TypeLSM && w.c.since(o.since.Major, o.since.Minor) {
 		return nil
 	}
 	// A zero release is every release; [bpf.KernelVersion] reads it as the

@@ -326,7 +326,11 @@ func ptrTypeError(d int, ptr *regState) error {
 // addPtr stores in register d the pointer ptr moved by off, added or
 // subtracted.
 func (w *walker) addPtr(f *funcState, d int, ptr *regState, off scalar.Scalar, op ebpf.ALUOp) error {
-	if err := ptrTypeError(d, ptr); err != nil {
+	if ptr.kernelObject() && ptr.movable() {
+		if _, ok := off.IsConst(); !ok {
+			return notImpl("pointer to a kernel object moved by a number that is not constant")
+		}
+	} else if err := ptrTypeError(d, ptr); err != nil {
 		return err
 	}
 	if _, ok := off.IsConst(); !ok && ptr.Type == PtrToFlowKeys && w.c.since(5, 15) {

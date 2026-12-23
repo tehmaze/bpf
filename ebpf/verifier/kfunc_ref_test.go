@@ -277,7 +277,7 @@ func TestRefKfuncReferences(t *testing.T) {
 		{"arithmetic on the current task", func(a *ebpf.Assembler) {
 			a.Emit(ebpf.CallImm(hGetCurrentTaskBTF), ebpf.Add64Imm(r0, 4))
 			exit0(a)
-		}, true, ""},
+		}, false, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			err := refVerdict(t, progs.TypeTracepoint, kv(7, 3), tc.prog)

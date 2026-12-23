@@ -87,8 +87,9 @@ type regState struct {
 	BTFWalked bool
 
 	// BTFTrusted marks a BTF pointer that the kernel vouches for without a
-	// reference: the result of bpf_get_current_task_btf. A pointer that holds
-	// a reference is told by Ref instead.
+	// reference: the result of bpf_get_current_task_btf, and with BTFWalked
+	// also a pointer that [walker.vouches] accepted. A pointer that holds a
+	// reference is told by Ref instead.
 	BTFTrusted bool
 
 	// BTFUntrusted marks a BTF pointer that a load from a kptr field gave,

@@ -250,8 +250,15 @@ func (w *walker) btfLoad(regno int, r *regState, insnOff, size int, signed bool)
 	if !w.c.since(5, 10) {
 		return regState{}, notImpl("load through a BTF pointer before Linux 5.10")
 	}
-	if c, ok := r.Var.IsConst(); !ok || c != 0 || r.Off != 0 {
+	if c, ok := r.Var.IsConst(); !ok || c != 0 {
 		return regState{}, notImpl("load through a BTF pointer at a computed offset")
+	}
+	if r.Off != 0 && !r.movable() {
+		return regState{}, notImpl("load through a BTF pointer that was moved")
+	}
+	insnOff += int(r.Off)
+	if insnOff < 0 {
+		return regState{}, errf(KindMemAccess, "R%d is %s invalid negative access: off=%d", regno, typeName(r), insnOff)
 	}
 	if signed && !w.c.since(6, 6) {
 		return regState{}, notImpl("sign-extending load through a BTF pointer before Linux 6.6")
@@ -279,6 +286,7 @@ func (w *walker) btfLoad(regno int, r *regState, insnOff, size int, signed bool)
 		}
 		p := newPtr(PtrToBTFIDOrNull, 0)
 		p.BTFID, p.BTFKernel, p.BTFWalked, p.BTFWeak, p.BTFUntrusted = res.id, true, true, true, r.BTFUntrusted
+		p.BTFTrusted = w.vouches(r, insnOff)
 		p.ID = w.newID()
 		return p, nil
 	case walkRefuse:

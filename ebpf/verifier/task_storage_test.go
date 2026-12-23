@@ -49,7 +49,7 @@ func TestTaskStorage(t *testing.T) {
 		{name: "NULL for the task", insns: then0(get(ebpf.Mov64Imm(r2, 0), null)), on: "6.6"},
 		{name: "NULL for the task on 6.1", insns: then0(get(ebpf.Mov64Imm(r2, 0), null)), on: "6.1", want: "R2 type="},
 		{name: "NULL for the task on 6.3", insns: then0(get(ebpf.Mov64Imm(r2, 0), null)), on: "6.3", want: "not implemented"},
-		{name: "moved task", insns: then0(task, list{ebpf.Add64Imm(r7, 8)}, get(self, null)), want: "not implemented"},
+		{name: "moved task", insns: then0(task, list{ebpf.Add64Imm(r7, 8)}, get(self, null)), want: "R2 must have zero offset"},
 		{name: "array", insns: then0(task, get(self, null)), m: &array, want: "cannot pass map_type 2"},
 		{name: "value with a lock", insns: then0(task, get(self, null)), m: &locked, want: "cannot use bpf_spin_lock"},
 		{name: "delete", insns: then0(task, del(self))},

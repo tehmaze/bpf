@@ -244,11 +244,14 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 	for _, a := range proto.Args {
 		switch a {
 		case ebpf.ArgPtrToFunc, ebpf.ArgPtrToStackOrNull, ebpf.ArgPtrToBTFID:
+			if isIMAHelper(proto.Name) {
+				continue
+			}
 			return notImpl("helper %s takes a callback or kernel object", helperLabel(id))
 		}
 	}
 	f := st.cur()
-	if proto.Name == "copy_from_user" && !w.p.sleepable() {
+	if (proto.Name == "copy_from_user" || isIMAHelper(proto.Name)) && !w.p.sleepable() {
 		return errf(KindHelper, "helper call might sleep in a non-sleepable prog")
 	}
 	for i, a := range proto.Args {
@@ -282,7 +285,13 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 		if a != ebpf.ArgAnything || proto.Name == "set_retval" {
 			r.need()
 		}
-		if r.kernelObject() && (proto.Name != "probe_read_kernel" || a != ebpf.ArgAnything || !r.BTFUntrusted && !r.BTFPercpu && !r.BTFCopy) {
+		if done, err := w.imaArg(proto.Name, a, regno, r); done {
+			if err != nil {
+				return err
+			}
+			continue
+		}
+		if r.kernelObject() && (a != ebpf.ArgAnything || !readsKernelObject(proto.Name, r)) {
 			return notImpl("helper %s takes a pointer to a kernel object", helperLabel(id))
 		}
 		if r.Type == PtrToInsn || r.Type == PtrToMapValue && r.Map != nil && r.Map.Type == maps.TypeInsnArray {
@@ -404,6 +413,11 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 				return err
 			}
 		case ebpf.ArgConstSize, ebpf.ArgConstSizeOrZero, ebpf.ArgConstAllocSizeOrZero:
+			if isIMAHelper(proto.Name) {
+				// The prototype of package ebpf lets a size of zero
+				// through, which every kernel refuses.
+				a = ebpf.ArgConstSize
+			}
 			if a == ebpf.ArgConstAllocSizeOrZero {
 				memReg = 0
 			}

@@ -274,6 +274,14 @@ var refKfuncs = map[string]refKfunc{
 	"bpf_cpumask_test_cpu": {object: "bpf_cpumask", args: []kfuncArg{argScalar, argRef}, ret: retScalar},
 }
 
+// movable reports whether a program may add a constant to r, a pointer to a
+// kernel object. The releases differ in what they make of the address of a
+// per-CPU variable, and no oracle run moves a pointer that holds a reference
+// or that was not checked for NULL.
+func (r *regState) movable() bool {
+	return r.Type == PtrToBTFID && r.BTFKernel && !r.BTFPercpu && r.Ref == 0
+}
+
 // kernelObject reports whether r points to a kernel object that a helper or
 // pointer arithmetic may not take without rules of their own.
 func (r *regState) kernelObject() bool {
@@ -281,4 +289,18 @@ func (r *regState) kernelObject() bool {
 		return true
 	}
 	return (r.Type == PtrToBTFID || r.Type == PtrToBTFIDOrNull) && r.BTFKernel && r.Ref != 0
+}
+
+// readsKernelObject reports whether the helper name may be given r, a pointer
+// to a kernel object, as the address that it reads. The oracle runs pass the
+// current task, arguments of a hook and what a load through them gives to all
+// six helpers, and the other kinds to bpf_probe_read_kernel alone.
+func readsKernelObject(name string, r *regState) bool {
+	switch name {
+	case "probe_read_kernel":
+		return r.Ref == 0
+	case "probe_read", "probe_read_str", "probe_read_kernel_str", "probe_read_user", "probe_read_user_str":
+		return r.Ref == 0 && !r.BTFUntrusted && !r.BTFPercpu && !r.BTFCopy
+	}
+	return false
 }

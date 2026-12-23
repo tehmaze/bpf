@@ -131,6 +131,13 @@ func kernelBTF() *btf.Spec {
 		{Name: "pid", Type: ktU32},
 		{Name: "parent", Type: add(btf.Type{Kind: btf.KindPtr, Ref: task}), Offset: 64},
 	}
+	inodePtr := add(btf.Type{Kind: btf.KindPtr, Ref: add(btf.Type{Kind: btf.KindStruct, Name: "inode", Size: 64, Members: []btf.Member{{Name: "i_mode", Type: ktU16}}})})
+	ts[ktFile].Members = []btf.Member{{Name: "f_inode", Type: inodePtr, Offset: 320}, {Name: "f_other", Type: inodePtr, Offset: 384}}
+	bprm := add(btf.Type{Kind: btf.KindStruct, Name: "linux_binprm", Size: 80, Members: []btf.Member{
+		{Name: "executable", Type: ktFilePtr, Offset: 448}, {Name: "file", Type: ktFilePtr, Offset: 512},
+	}})
+	fn("bpf_lsm_bprm_check_security", ktInt, add(btf.Type{Kind: btf.KindPtr, Ref: bprm}))
+	fn("bpf_lsm_inode_rename", ktInt, inodePtr)
 	return &btf.Spec{Types: ts}
 }
 

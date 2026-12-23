@@ -146,6 +146,12 @@ These programs come back unverified. The message names what was missing.
 - `bpf_task_storage_get` and `bpf_task_storage_delete` with a task other than
   the one from `bpf_get_current_task_btf`, and all three helpers before Linux
   5.15.
+- A pointer to a kernel object that the program moves by a number that is not
+  constant, moves before its null check, or moves while it holds a reference.
+- `bpf_ima_file_hash` and `bpf_ima_inode_hash` with a pointer other than an
+  argument of the hook, the `file` of a `struct linux_binprm` or the `f_inode`
+  of a `struct file`. `bpf_ima_inode_hash` is judged from Linux 5.15 and
+  `bpf_ima_file_hash` from 6.1.
 - A helper without a prototype in the package, and a helper in a program type
   whose rules for it the package does not have.
 - A kfunc that the package does not implement, and the task, cgroup and

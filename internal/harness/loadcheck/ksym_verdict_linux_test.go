@@ -216,9 +216,12 @@ func TestOracleKsym(t *testing.T) {
 			4: {ebpf.LdxW(cR1, cR1, off), ebpf.LdxW(cR1, cR0, off), ebpf.StW(cR0, off, 0)},
 			8: {ebpf.LdxDW(cR1, cR1, off), ebpf.LdxDW(cR1, cR0, off), ebpf.StDW(cR0, off, 0)},
 		} {
+			zero := in[1]
+			zero.Off = 0
 			uses = append(uses,
 				use{fmt.Sprintf("a load of %d at %d of the address", size, off), ksSeq(addr(cR1), ksEmit(in[0]))},
 				use{fmt.Sprintf("a load of %d at %d of this CPU's", size, off), ksSeq(this, ksEmit(in[1]))},
+				use{fmt.Sprintf("a load of %d at 0 of this CPU's moved by %d", size, off), ksSeq(this, ksEmit(ebpf.Add64Imm(cR0, int32(off)), zero))},
 				use{fmt.Sprintf("a store of %d at %d of this CPU's", size, off), ksSeq(this, ksEmit(in[2]))})
 		}
 	}

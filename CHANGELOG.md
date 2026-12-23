@@ -214,6 +214,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `ebpf/verifier`: checks global functions that take pointers to memory.
 - `ebpf/verifier`: judges loads and stores of any size and offset in the
   context of syscall programs.
+- `ebpf/verifier`: judges programs that use `bpf_timer`, including their
+  callbacks; `MapSpec.HasTimer` and `MapSpec.TimerOff` give the timer's place
+  in the map value.
 - `ebpf`: `WithVerifier` makes `New` run a tracking verifier such as
   `verifier.New()`; programs it cannot judge still load, and `VM.Unverified`
   says why. Those include programs that use a map with a timer or touch a kptr
@@ -281,6 +284,10 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   Linux 6.6.
 - `ebpf/verifier`: refuses a syscall program that moves its context pointer
   below the context, as Linux 7.1 and later do.
+- `ebpf/verifier`: refuses an out-of-range pointer passed to a helper with a
+  size of zero.
+- `ebpf/verifier`: counts the stack of every function the code calls or takes
+  the address of, as Linux does.
 - `kernel`: the `debian-12` profile says that kprobe-multi is absent; it said
   unknown.
 - `ebpf`: `bpf_probe_read_str` and `bpf_probe_read_user_str` on user memory

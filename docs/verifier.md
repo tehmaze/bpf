@@ -178,9 +178,10 @@ These programs come back unverified. The message names what was missing.
 - A call chain that fits the 512 bytes of stack only with the smaller stack
   frames of the kernel's JIT, and one that needs them to keep the callers of a
   function that makes a tail call below 256 bytes.
-- Some loops and callbacks: a loop closed by the fall-through of a conditional
-  jump, a `bpf_loop` call before Linux 6.6, iterator loops and callback
-  iterations whose states do not converge.
+- Some loops and callbacks: a `bpf_loop` call before Linux 6.1, and iterator
+  loops and callback iterations whose states do not converge. Linux 6.1 checks a
+  callback as if it ran exactly once. A program that would fail there with no
+  iteration or with a second one is not judged.
 - Some arguments of global functions: a pointer to a type of zero bytes, to a
   type whose name the kernel gives a meaning (such as `bpf_dynptr`), or to
   memory on Linux 5.11 to 5.14. Also the tags `arg:trusted`, `arg:untrusted` and

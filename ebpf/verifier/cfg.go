@@ -498,11 +498,9 @@ func (g *graph) walkEdges(c *config, roots []int) error {
 				case in.Op == ebpf.OpGotox:
 					return notImpl("loop closed by an indirect jump")
 				case loops && (c.anyBackEdge() || isJumpEdge(in, f.pc, t)):
-				case loops && isCondJump(in) && c.since(6, 1):
-					// Linux 6.1 takes the edge to the next instruction
-					// of a conditional jump as a back-edge too.
 				case loops && isCondJump(in):
-					return notImpl("loop closed by the fall-through of a conditional jump")
+					// The edge to the next instruction of a conditional
+					// jump may be a back-edge too.
 				default:
 					return &Error{Insn: f.pc, Msg: fmt.Sprintf("back-edge from insn %d to %d", f.pc, t), Kind: KindLoop}
 				}

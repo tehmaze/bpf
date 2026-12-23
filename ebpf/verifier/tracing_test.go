@@ -365,7 +365,7 @@ var traceCases = []traceCase{
 		rejects("doesn't have", 11, KindContext),
 	tc("loop that returns 2", fexit, "vfs_fn", loopOverCtx(0, 2)).
 		rejects("At callback return", 13, KindReturn),
-	tc("loop on 6.1", fentry, "vfs_fn", loopOverCtx(0, 0)).on(6, 1).unjudged(),
+	tc("loop on 6.1", fentry, "vfs_fn", loopOverCtx(0, 0)).on(6, 1),
 
 	// Attach targets.
 	tc("disabled hook", lsm, "getprocattr", ret(0)).on(6, 1).

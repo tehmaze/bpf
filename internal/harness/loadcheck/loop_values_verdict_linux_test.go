@@ -28,7 +28,7 @@ type loopSize struct {
 func TestOracleLoopValues(t *testing.T) {
 	needDisposableMaps(t)
 	k, rel := RunningKernel()
-	if !k.AtLeast(bpf.KernelVersion{Major: 6, Minor: 6}) {
+	if !k.AtLeast(bpf.KernelVersion{Major: 6, Minor: 1}) {
 		t.Skipf("the verifier does not judge callbacks on Linux %s", rel)
 	}
 	sizes := []loopSize{{"double word", ebpf.LdxDW, ebpf.StxDW}, {"word", ebpf.LdxW, ebpf.StxW}, {"byte", ebpf.LdxB, ebpf.StxB}}

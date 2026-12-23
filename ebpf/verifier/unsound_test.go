@@ -260,7 +260,8 @@ func TestBackEdgeKinds(t *testing.T) {
 		{name: "usual loop on 5.4", typ: progs.TypeSocketFilter, kernel: "5.4", prog: usual},
 		{name: "usual loop on 4.19", typ: progs.TypeSocketFilter, kernel: "4.19", prog: usual, want: "back-edge from insn", kind: KindLoop},
 		{name: "fall-through loop on 6.1", typ: progs.TypeSocketFilter, kernel: "6.1", prog: fallThrough},
-		{name: "fall-through loop on 5.10", typ: progs.TypeSocketFilter, kernel: "5.10", prog: fallThrough, want: "not implemented"},
+		{name: "fall-through loop on 5.10", typ: progs.TypeSocketFilter, kernel: "5.10", prog: fallThrough},
+		{name: "fall-through loop on 5.4", typ: progs.TypeSocketFilter, kernel: "5.4", prog: fallThrough},
 		{name: "fall-through loop on 4.19", typ: progs.TypeSocketFilter, kernel: "4.19", prog: fallThrough, want: "back-edge from insn", kind: KindLoop},
 	})
 }

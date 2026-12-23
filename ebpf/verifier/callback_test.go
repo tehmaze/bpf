@@ -159,7 +159,48 @@ var callbackCases = []walkCase{
 		a.Emit(ebpf.StDW(r2, 0, 5), ebpf.StDW(r2, 8, 1), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
 	}, want: "unbounded", insn: 14, kind: KindPointerArith},
 	{name: "callback on 6.1", prog: withCallback(1, ebpf.Mov64Imm(r0, 0), ebpf.Exit()),
-		opts: []Option{WithKernel(bpf.KernelVersion{Major: 6, Minor: 1})}, want: "not implemented"},
+		opts: onSixOne},
+	// Linux 6.1 walks the callback once, also for a loop count of 0.
+	{name: "bad callback of no iterations", prog: withCallback(0, ebpf.Mov64Imm(r3, 0), ebpf.LdxDW(r3, r3, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())},
+	{name: "bad callback of no iterations on 6.1", prog: withCallback(0, ebpf.Mov64Imm(r3, 0), ebpf.LdxDW(r3, r3, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit()),
+		opts: onSixOne, want: "R3 invalid mem access 'scalar'", insn: 12, kind: KindMemAccess},
+	{name: "callback returns 2 on 6.1", prog: withCallback(1, ebpf.Mov64Imm(r0, 2), ebpf.Exit()),
+		opts: onSixOne, want: "At callback return the register R0", insn: 12, kind: KindReturn},
+	// It accepts these two, which fail without an iteration and in the second
+	// one.
+	{name: "unsafe without an iteration on 6.1", prog: unsafeBeforeCallback, opts: onSixOne, want: "not implemented"},
+	{name: "one iteration too many on 6.1", prog: indexedLoop(17), opts: onSixOne, want: "not implemented"},
+	{name: "iterations bounded by the loop count on 6.1", prog: indexedLoop(16), opts: onSixOne},
+	{name: "bad load after the loop on 6.1", prog: func(a *ebpf.Assembler) {
+		a.Emit(ebpf.Mov64Imm(r1, 1))
+		a.LdFunc(r2, "cb")
+		a.Emit(ebpf.Mov64Imm(r3, 0), ebpf.Mov64Imm(r4, 0), ebpf.CallImm(helperLoop), ebpf.Mov64Imm(r3, 0), ebpf.LdxDW(r0, r3, 0), ebpf.Exit())
+		a.Label("cb")
+		a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}, opts: onSixOne, want: "not implemented"},
+	{name: "pointer as the loop count on 6.1", prog: func(a *ebpf.Assembler) {
+		a.Emit(ebpf.Mov64Reg(r1, r10))
+		a.LdFunc(r2, "cb")
+		a.Emit(ebpf.Mov64Imm(r3, 0), ebpf.Mov64Imm(r4, 0), ebpf.CallImm(helperLoop), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		a.Label("cb")
+		a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}, opts: onSixOne, want: "not implemented"},
+}
+
+var onSixOne = []Option{WithKernel(bpf.KernelVersion{Major: 6, Minor: 1})}
+
+// unsafeBeforeCallback loads through 0 after a loop whose callback did not
+// run.
+func unsafeBeforeCallback(a *ebpf.Assembler) {
+	a.Emit(ebpf.StDW(r10, -16, 0), ebpf.Mov64Imm(r1, 1))
+	a.LdFunc(r2, "cb")
+	a.Emit(ebpf.Mov64Reg(r3, r10), ebpf.Add64Imm(r3, -16), ebpf.Mov64Imm(r4, 0), ebpf.CallImm(helperLoop), ebpf.LdxDW(r1, r10, -16))
+	a.Jump(ebpf.JneImm(r1, 0, 0), "end")
+	a.Emit(ebpf.Mov64Imm(r3, 0), ebpf.LdxDW(r3, r3, 0))
+	a.Label("end")
+	a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	a.Label("cb")
+	a.Emit(ebpf.StDW(r2, 0, 1), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
 }
 
 // unendingLoop counts in the callback context for a number of iterations that

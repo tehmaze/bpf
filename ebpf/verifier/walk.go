@@ -392,7 +392,7 @@ func (w *walker) path(cur *branch, pending *[]branch) error {
 		if w.g.prune[pc] && w.c.pruning != pruneNever {
 			hit, err := w.prune(cur, pc)
 			if err != nil {
-				return err
+				return extraPath(st, err)
 			}
 			if hit {
 				return nil
@@ -406,6 +406,7 @@ func (w *walker) path(cur *branch, pending *[]branch) error {
 		w.logInsn(pc, st)
 		alt, done, err := w.step(st, pc)
 		if err != nil {
+			err = extraPath(st, err)
 			var e *Error
 			switch {
 			case errors.As(err, &e):
@@ -438,6 +439,15 @@ func (w *walker) path(cur *branch, pending *[]branch) error {
 	}
 }
 
+// extraPath leaves the verdict open when the walk rejects a path that the
+// kernel does not take.
+func extraPath(st *verifierState, err error) error {
+	if !st.Extra || errors.Is(err, ErrNotImplemented) {
+		return err
+	}
+	return notImpl("a callback that is safe to run exactly once, before Linux 6.6: %v", err)
+}
+
 // prune compares the state at a prune point with the states stored there. It
 // reports whether the path can stop, and fails on an infinite loop.
 func (w *walker) prune(cur *branch, pc int) (bool, error) {
@@ -450,7 +460,7 @@ func (w *walker) prune(cur *branch, pc int) (bool, error) {
 		// The path comes back from the callback. What changed since the call
 		// that ran it is unknown from here on, after the loop too.
 		if prev := prevIteration(cur.anc, pc); prev != nil {
-			widen(prev, st, true)
+			st.Extra = widen(prev, st, true) && w.c.callbackOnce() || st.Extra
 		}
 	}
 	for i := len(list) - 1; i >= 0; i-- {

@@ -347,6 +347,10 @@ type verifierState struct {
 	// without jumping, which tells the iterations of a may_goto loop apart.
 	MayGotoDepth int
 
+	// Extra marks a path that Linux before 6.6 does not walk: one past a
+	// callback that never ran, or into its second iteration.
+	Extra bool
+
 	// Speculative marks a path the CPU may only run speculatively. Unused.
 	Speculative bool
 

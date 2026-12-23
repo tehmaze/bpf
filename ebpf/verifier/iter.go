@@ -209,10 +209,11 @@ func prevIteration(anc *stored, pc int) *verifierState {
 // slots. Without that a loop that counts would never come back to a state it
 // has seen. With keepExact it leaves out the scalars that are exact, as the
 // kernel does. An iterator loop widens those too, which may reject a program
-// the kernel takes but never accepts one it should not.
-func widen(prev, cur *verifierState, keepExact bool) {
+// the kernel takes but never accepts one it should not. It reports whether
+// it changed cur.
+func widen(prev, cur *verifierState, keepExact bool) (changed bool) {
 	if len(prev.Frames) != len(cur.Frames) || prev.Cur != cur.Cur {
-		return
+		return false
 	}
 	ids := map[uint32]uint32{}
 	back := map[uint32]uint32{}
@@ -220,7 +221,7 @@ func widen(prev, cur *verifierState, keepExact bool) {
 		cf := cur.Frames[i]
 		for r := range pf.Regs {
 			if (!keepExact || !pf.Regs[r].isExact()) && differ(&pf.Regs[r], &cf.Regs[r], ids, back) {
-				cf.Regs[r] = unknownScalar()
+				cf.Regs[r], changed = unknownScalar(), true
 			}
 		}
 		ps, cs := &pf.Stack, &cf.Stack
@@ -235,9 +236,10 @@ func widen(prev, cur *verifierState, keepExact bool) {
 			// Not even the size of a narrow spill bounds the value any more: the
 			// kernel reads it back as a scalar about which nothing is known.
 			v := unknownScalar()
-			cs.spills[slot] = &v
+			cs.spills[slot], changed = &v, true
 		}
 	}
+	return changed
 }
 
 // differ reports whether two scalars hold different values.

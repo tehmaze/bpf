@@ -17,12 +17,14 @@ func isCallbackSite(in *ebpf.Instruction) bool {
 // the callback never ran, and w.spawn takes the path that enters it. When the
 // callback returns, its path comes back to the call, which runs it again
 // until the states at the call converge or the loop count is used up. That
-// is how Linux 6.6 on checks callbacks; older releases walk the callback once,
-// which lets programs through that fault on a second iteration, so their
-// verdicts are not judged.
+// is how Linux 6.6 on checks callbacks. Linux 6.1 walks the callback exactly
+// once, whatever the loop count, and only then goes on past the call. That lets
+// programs through that fault without an iteration or on a second one. The
+// walk for it takes the paths of both, and leaves a program open that fails
+// only on a path that Linux 6.1 does not take.
 func (w *walker) loopHelper(st *verifierState) error {
-	if !w.c.since(6, 6) {
-		return notImpl("callbacks before Linux 6.6")
+	if !w.c.since(6, 1) {
+		return notImpl("callbacks before Linux 6.1")
 	}
 	if len(st.Refs) > 0 {
 		return notImpl("callback with references held")
@@ -35,6 +37,10 @@ func (w *walker) loopHelper(st *verifierState) error {
 	}
 	n, fn, arg := &f.Regs[1], &f.Regs[2], &f.Regs[3]
 	if n.Type != Scalar {
+		if w.c.callbackOnce() {
+			// Linux 6.1 takes any value as the loop count.
+			return notImpl("a pointer as the loop count of bpf_loop before Linux 6.6")
+		}
 		return typeMismatch(1, n, "scalar")
 	}
 	if fn.Type != PtrToFunc {
@@ -48,11 +54,13 @@ func (w *walker) loopHelper(st *verifierState) error {
 	}
 	target := int(fn.Off)
 	pc := st.InsnIdx
-	if uint64(f.CallbackDepth) < n.Var.UMax {
+	once := w.c.callbackOnce()
+	if uint64(f.CallbackDepth) < n.Var.UMax || once && f.CallbackDepth == 0 {
 		if len(st.Frames) >= w.lim.frames {
 			return errf(KindLimit, "the call stack of %d frames is too deep", len(st.Frames)+1)
 		}
 		alt := st.clone()
+		alt.Extra = alt.Extra || once && f.CallbackDepth > 0
 		caller := alt.cur()
 		caller.CallbackDepth++
 		callee := newFuncState(len(alt.Frames), pc, w.g.sub[target], w.lim.stack, !w.c.privileged)
@@ -65,6 +73,7 @@ func (w *walker) loopHelper(st *verifierState) error {
 		w.spawn = alt
 		w.callbacks++
 	}
+	st.Extra = st.Extra || once && f.CallbackDepth == 0
 	f.CallbackDepth = 0
 	f.Regs[0] = unknownScalar()
 	for r := 1; r <= 5; r++ {
@@ -91,6 +100,9 @@ func (w *walker) exitCallback(st *verifierState) error {
 	if r0.Var.SMin < 0 || r0.Var.SMax > 1 {
 		return errf(KindReturn, "At callback return the register R0 has smin=%d smax=%d should have been in [0, 1]",
 			r0.Var.SMin, r0.Var.SMax)
+	}
+	if w.c.callbackOnce() && !r0.Var.Var.In(tnumRange(0, 1)) {
+		return errf(KindReturn, "At callback return the register R0 has value %s should have been in (0x0; 0x1)", r0.Var.Var)
 	}
 	st.InsnIdx = f.CallSite
 	st.Frames = st.Frames[:st.Cur]
@@ -147,3 +159,7 @@ func sameScalars(a, b *verifierState) bool {
 	}
 	return true
 }
+
+// callbackOnce reports whether the target kernel walks a callback exactly
+// once.
+func (c *config) callbackOnce() bool { return !c.since(6, 6) }

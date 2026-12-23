@@ -239,6 +239,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   `bpf_ima_file_hash` and `bpf_ima_inode_hash`.
 - `ebpf/verifier`: judges `iter/` programs for `bpf_prog`, `bpf_map`,
   `bpf_link` and `task`, and the `bpf_iter_task_vma` kfuncs from Linux 6.12.
+- `ebpf/verifier`: judges loops closed by a conditional jump's fall-through
+  from Linux 5.4, and `bpf_loop` callbacks on Linux 6.1.
 - `ebpf`: `WithVerifier` makes `New` run a tracking verifier such as
   `verifier.New()`; programs it cannot judge still load, and `VM.Unverified`
   says why. Those include cgroup socket and socket address programs whose
@@ -322,6 +324,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   before Linux 6.1.
 - `ebpf/verifier`: refuses map helpers on map types no kernel allows, and
   sleepable programs of types that cannot sleep.
+- `ebpf/verifier`: refuses a stack pointer stored in the stack frame of a
+  calling function.
 - `kernel`: the `debian-12` profile says that kprobe-multi is absent; it said
   unknown.
 - `ebpf`: `bpf_ima_file_hash` and `bpf_ima_inode_hash` require a non-zero

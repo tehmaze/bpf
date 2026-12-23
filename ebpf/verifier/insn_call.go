@@ -360,6 +360,11 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 				continue
 			}
 			memReg, memWrite = regno, a == ebpf.ArgPtrToUninitMem
+			if r.Type == PtrToMapKey {
+				// Not even a size of zero fits a key, so the check waits
+				// for the size that follows.
+				continue
+			}
 			if err := w.helperMem(st, regno, 0, memWrite); err != nil {
 				return err
 			}
@@ -575,24 +580,29 @@ func (w *walker) sizeArg(st *verifierState, regno int, zeroOK bool, memReg int, 
 		*alloc = int(c)
 		return nil
 	}
+	if r.Var.UMin == 0 && !w.c.since(6, 6) {
+		// Older releases check a size that may be zero as zero, too, which
+		// is no size for a map key.
+		if err := w.helperMem(st, memReg, 0, memWrite); err != nil {
+			return err
+		}
+	}
 	return w.helperMem(st, memReg, int(r.Var.UMax), memWrite)
 }
 
 // helperMem checks that register regno points to size bytes that a helper
-// may read, or write when write is set. A size of zero checks the type only.
+// may read, or write when write is set. A pointer to no bytes must still lie
+// within the memory or at its end.
 func (w *walker) helperMem(st *verifierState, regno, size int, write bool) error {
 	r := &st.cur().Regs[regno]
 	switch r.Type {
 	case PtrToStack:
 		return w.helperStack(st, regno, r, size, write)
 	case PtrToMapValue:
-		if size == 0 {
-			return nil
-		}
 		return checkMapValue(regno, r, 0, size, write)
 	case PtrToMapKey:
 		if size == 0 {
-			return nil
+			return errf(KindMemAccess, "invalid access to map key, key_size=%d off=%d size=0", mapOf(r).KeySize, r.Off)
 		}
 		return checkMapKey(regno, r, 0, size, write)
 	case PtrToPacket, PtrToPacketMeta:
@@ -602,16 +612,10 @@ func (w *walker) helperMem(st *verifierState, regno, size int, write bool) error
 		if write && packetWriteUnjudged(w.p.Type) {
 			return notImpl("packet write in %v programs", w.p.Type)
 		}
-		if size == 0 {
-			return nil
-		}
 		return checkPacket(regno, r, 0, size)
 	case PtrToMem:
 		if write && r.ReadOnly {
 			return errf(KindMemAccess, "R%d cannot write into rdonly_mem", regno)
-		}
-		if size == 0 {
-			return nil
 		}
 		return checkMem(regno, r, 0, size)
 	case PtrToCtx:
@@ -640,9 +644,12 @@ func (w *walker) helperStack(st *verifierState, regno int, r *regState, size int
 		return err
 	}
 	if size == 0 && !variable {
+		if lo < -int64(fs.Stack.limit) || lo >= 0 {
+			return errf(KindMemAccess, "invalid indirect access to stack R%d off=%d size=0", regno, lo)
+		}
 		return nil
 	}
-	if lo < -int64(fs.Stack.limit) || hi+int64(size) > 0 {
+	if lo < -int64(fs.Stack.limit) || hi+int64(max(size, 1)) > 0 {
 		if variable {
 			return errf(KindMemAccess, "invalid variable-offset indirect access to stack R%d var_off=%s size=%d", regno, r.Var.Var, size)
 		}

@@ -39,6 +39,10 @@ func TestOracleSyscallCtxSize(t *testing.T) {
 		{"load at 0", []ebpf.Instruction{ebpf.LdxW(r0, r1, 0), ebpf.Exit()}, 4, 0x04030201},
 		{"load at 4", []ebpf.Instruction{ebpf.LdxW(r0, r1, 4), ebpf.Exit()}, 8, 0x08070605},
 		{"load at 60", []ebpf.Instruction{ebpf.LdxW(r0, r1, 60), ebpf.Exit()}, 64, 0x403f3e3d},
+		{"byte at 9", []ebpf.Instruction{ebpf.LdxB(r0, r1, 9), ebpf.Exit()}, 10, 0x0a},
+		{"half-word at 10", []ebpf.Instruction{ebpf.LdxH(r0, r1, 10), ebpf.Exit()}, 12, 0x0c0b},
+		{"double word at 8", []ebpf.Instruction{ebpf.LdxDW(r0, r1, 8), ebpf.Exit()}, 16, 0x0c0b0a09},
+		{"store of a pointer", []ebpf.Instruction{ebpf.StxDW(r1, ebpf.R10, 8), ebpf.Mov64Imm(r0, 7), ebpf.Exit()}, 16, 7},
 		{"furthest load first", []ebpf.Instruction{ebpf.LdxW(r2, r1, 4), ebpf.LdxW(r0, r1, 0), ebpf.Exit()}, 8, 0x04030201},
 		{"store at 4", []ebpf.Instruction{ebpf.Mov64Imm(r2, 1), ebpf.StxW(r1, r2, 4), ebpf.Mov64Imm(r0, 7), ebpf.Exit()}, 8, 7},
 		{"load on the path not taken", []ebpf.Instruction{
@@ -137,6 +141,8 @@ func TestOracleSyscallCtxSizeRange(t *testing.T) {
 		insns []ebpf.Instruction
 	}{
 		{"moved pointer", []ebpf.Instruction{ebpf.Add64Imm(r1, 12), ebpf.LdxW(r0, r1, 4), ebpf.Mov64Imm(r0, 7), ebpf.Exit()}},
+		{"moved pointer, negative offset", []ebpf.Instruction{ebpf.Add64Imm(r1, 12), ebpf.LdxW(r0, r1, -4), ebpf.Mov64Imm(r0, 7), ebpf.Exit()}},
+		{"unaligned double word", []ebpf.Instruction{ebpf.LdxDW(r0, r1, 13), ebpf.Mov64Imm(r0, 7), ebpf.Exit()}},
 		{"masked offset", masked(0x3c, 0)},
 		{"masked offset plus a constant", masked(0x3c, 8)},
 		{"sparse mask", masked(0x24, 0)},

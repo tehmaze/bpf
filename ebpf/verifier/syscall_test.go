@@ -85,6 +85,14 @@ func ctxWord(insnOff int16, store bool) func(a *ebpf.Assembler) {
 	}
 }
 
+// ctxValue runs load, which loads R2, and reads a register that was never
+// written unless the value shifted right by bits is zero.
+func ctxValue(load ebpf.Instruction, bits int32) func(a *ebpf.Assembler) {
+	return func(a *ebpf.Assembler) {
+		a.Emit(load, ebpf.Rsh64Imm(r2, bits), ebpf.JeqImm(r2, 0, 1), ebpf.Mov64Reg(r3, r9), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	}
+}
+
 // ctxMoved loads a word through the context pointer moved by a constant.
 func ctxMoved(by int32, insnOff int16) func(a *ebpf.Assembler) {
 	return func(a *ebpf.Assembler) {
@@ -132,25 +140,25 @@ func TestSyscallContextDirect(t *testing.T) {
 		{name: "unaligned write on 7.3", kernel: "7.3", prog: ctxWord(2, true)},
 		{name: "unaligned read at 6 on 6.1", kernel: "6.1", prog: ctxWord(6, false), want: "invalid bpf_context access off=6 size=4"},
 
-		// Beyond what the oracle's programs reach nothing is judged.
-		{name: "read at 8 on 6.1", kernel: "6.1", prog: ctxWord(8, false), want: "not implemented"},
+		{name: "read at 8 on 6.1", kernel: "6.1", prog: ctxWord(8, false)},
 		{name: "read at 8 on 7.3", kernel: "7.3", prog: ctxWord(8, false)},
 		{name: "read at 396 on 7.1", kernel: "7.1", prog: ctxWord(396, false)},
-		{name: "read at 400 on 7.1", kernel: "7.1", prog: ctxWord(400, false), want: "not implemented"},
-		{name: "negative offset on 6.1", kernel: "6.1", prog: ctxWord(-4, false), want: "not implemented"},
-		{name: "negative offset on 7.3", kernel: "7.3", prog: ctxWord(-4, false), want: "not implemented"},
-		{name: "byte read on 6.1", kernel: "6.1", prog: func(a *ebpf.Assembler) {
-			a.Emit(ebpf.LdxB(r2, r1, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
-		}, want: "not implemented"},
-		{name: "double word read on 7.3", kernel: "7.3", prog: func(a *ebpf.Assembler) {
-			a.Emit(ebpf.LdxDW(r2, r1, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
-		}, want: "not implemented"},
-		{name: "sign-extending read on 7.3", kernel: "7.3", prog: func(a *ebpf.Assembler) {
-			a.Emit(ebpf.LdxsW(r2, r1, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
-		}, want: "not implemented"},
-		{name: "pointer stored into the context", kernel: "7.3", prog: func(a *ebpf.Assembler) {
-			a.Emit(ebpf.StxW(r1, r10, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
-		}, want: "not implemented"},
+		{name: "read at 32764 on 7.1", kernel: "7.1", prog: ctxWord(32764, false)},
+		{name: "read at 32764 on 5.15", kernel: "5.15", prog: ctxWord(32764, false)},
+		{name: "negative offset on 6.1", kernel: "6.1", prog: ctxWord(-4, false), want: "invalid bpf_context access off=-4 size=4"},
+		{name: "negative offset on 7.3", kernel: "7.3", prog: ctxWord(-4, false), want: "min value is outside of the allowed memory range"},
+		{name: "byte is below 256 on 6.1", kernel: "6.1", prog: ctxValue(ebpf.LdxB(r2, r1, 9), 8)},
+		{name: "byte is not below 128 on 6.1", kernel: "6.1", prog: ctxValue(ebpf.LdxB(r2, r1, 9), 7), want: "!read_ok"},
+		{name: "half-word is below 1<<16 on 7.3", kernel: "7.3", prog: ctxValue(ebpf.LdxH(r2, r1, 1), 16)},
+		{name: "double word is any number on 7.3", kernel: "7.3", prog: ctxValue(ebpf.LdxDW(r2, r1, 0), 32), want: "!read_ok"},
+		{name: "sign-extended byte is any sign on 7.3", kernel: "7.3", prog: ctxValue(ebpf.LdxsB(r2, r1, 0), 32), want: "!read_ok"},
+		{name: "unaligned double word on 6.12", kernel: "6.12", prog: ctxValue(ebpf.LdxDW(r2, r1, 4), 32), want: "invalid bpf_context access off=4 size=8"},
+		{name: "pointer stored into the context", kernel: "5.15", prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.StxDW(r1, r10, 16), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+		}},
+		{name: "pointer loaded from the context is a number", kernel: "7.3", prog: func(a *ebpf.Assembler) {
+			a.Emit(ebpf.StDW(r10, -8, 0), ebpf.StxDW(r1, r10, 0), ebpf.LdxDW(r2, r1, 0), ebpf.LdxDW(r0, r2, -8), ebpf.Exit())
+		}, want: "invalid mem access 'scalar'"},
 		{name: "read before 5.14", kernel: "5.10", prog: ctxWord(4, false), want: "not implemented"},
 		{name: "read on the latest release", prog: ctxWord(4, false)},
 	})
@@ -172,7 +180,8 @@ func TestSyscallContextMoved(t *testing.T) {
 		{name: "moved to 70000 on 7.3", kernel: "7.3", prog: ctxMoved(70000, 0), want: beyond},
 		{name: "moved below zero on 7.3", kernel: "7.3", prog: ctxMoved(-4, 0), want: "min value is negative"},
 		{name: "moved below zero and read inside on 7.3", kernel: "7.3", prog: ctxMoved(-4, 4), want: "min value is negative"},
-		{name: "moved to 65531 on 7.3", kernel: "7.3", prog: ctxMoved(0xfffb, 0), want: "not implemented"},
+		{name: "moved to 65531 on 7.3", kernel: "7.3", prog: ctxMoved(0xfffb, 0)},
+		{name: "moved to 65532 on 7.3", kernel: "7.3", prog: ctxMoved(0xfffc, 0), want: "invalid access to context, ctx_size=65535 off=65532 size=4"},
 
 		{name: "variable on 5.15", kernel: "5.15", prog: ctxVar(0xfc, 0, 0, 0), want: variable},
 		{name: "variable on 7.0", kernel: "7.0", prog: ctxVar(0xfc, 0, 0, 0), want: variable},
@@ -181,7 +190,7 @@ func TestSyscallContextMoved(t *testing.T) {
 		{name: "unaligned variable on 6.6", kernel: "6.6", prog: ctxVar(0xfc, 2, 0, 0), want: variable},
 		{name: "unaligned variable on 7.2", kernel: "7.2", prog: ctxVar(0xfc, 2, 0, 0)},
 		{name: "variable up to 396 on 7.1", kernel: "7.1", prog: ctxVar(0x18c, 0, 0, 0)},
-		{name: "variable up to 400 on 7.1", kernel: "7.1", prog: ctxVar(0x190, 0, 0, 0), want: "not implemented"},
+		{name: "variable up to 400 on 7.1", kernel: "7.1", prog: ctxVar(0x190, 0, 0, 0)},
 		{name: "variable to 65536 on 7.1", kernel: "7.1", prog: ctxVar(0xffff, 0, 1, 0), want: beyond + " off=65536 size=4"},
 		{name: "variable to 65536 on 6.18", kernel: "6.18", prog: ctxVar(0xffff, 0, 1, 0), want: variable},
 		{name: "variable to 65535 on 7.3", kernel: "7.3", prog: ctxVar(0xffff, 0, 0, 0), want: beyond + " off=65535"},
@@ -222,7 +231,7 @@ func TestSyscallContextAsMemory(t *testing.T) {
 		{name: "empty buffer on 6.18", kernel: "6.18", prog: ctxArg(hProbeReadKernel, 0, 0), want: mismatch},
 		{name: "buffer at 65535 on 7.1", kernel: "7.1", prog: ctxArg(hProbeReadKernel, 0xffff, 4), want: "invalid access to context, ctx_size=65535 off=65535"},
 		{name: "buffer at 65535 on 6.12", kernel: "6.12", prog: ctxArg(hProbeReadKernel, 0xffff, 4), want: mismatch},
-		{name: "buffer past offset 400 on 7.3", kernel: "7.3", prog: ctxArg(hProbeReadKernel, 4, 400), want: "not implemented"},
+		{name: "buffer past offset 400 on 7.3", kernel: "7.3", prog: ctxArg(hProbeReadKernel, 4, 400)},
 		{name: "variable buffer on 7.3", kernel: "7.3", prog: func(a *ebpf.Assembler) {
 			a.Emit(ebpf.Mov64Reg(r6, r1), ebpf.CallImm(hKtime), ebpf.And64Imm(r0, 0xfc), ebpf.Add64Reg(r6, r0),
 				ebpf.Mov64Reg(r1, r6), ebpf.Mov64Imm(r2, 4), ebpf.Mov64Imm(r3, 0), ebpf.CallImm(hProbeReadKernel),

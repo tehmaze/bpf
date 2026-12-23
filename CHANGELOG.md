@@ -92,6 +92,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   `sk_txhash`. `ebpf/verifier` judges what a program does with them.
 - `ebpf/ctx`: the socket program contexts take the byte and half-word loads
   the kernel takes, and 8-byte loads of the sk_skb control buffer.
+- `ebpf/ctx`: the sk_lookup context has `ingress_ifindex`, sock_ops has
+  `skb_tcp_flags`, and the sk_skb context has its socket fields (addresses,
+  ports, `napi_id`, `family` and the GSO fields).
 - Run cgroup device, sysctl and sockopt programs: `ctx.CgroupDevice`,
   `ctx.Sysctl`, `ctx.Sockopt` and the `bpf_sysctl_*` helpers.
 - `bpf_strtol` and `bpf_strtoul` follow the target kernel: before Linux 6.1

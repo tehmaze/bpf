@@ -2,126 +2,381 @@ package verifier
 
 import (
 	"errors"
-	"strings"
 	"testing"
 
+	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
 )
 
-// kptrMap is an array whose 32-byte value has kptr fields at 8 and 24.
+// The fields of the value of kptrMap.
+const (
+	kptrOwned  = 8
+	kptrCgroup = 16
+	kptrWeak   = 24
+)
+
+const hKptrXchg = ebpf.HelperKptrXchg
+
+// kptrMap is an array whose 40-byte value has a referenced kptr to a task,
+// one to a cgroup and an unreferenced one to a task.
 func kptrMap() MapSpec {
-	return MapSpec{Type: maps.TypeArray, KeySize: 4, ValueSize: 32, MaxEntries: 1, Kptrs: []uint32{8, 24}}
+	return MapSpec{Type: maps.TypeArray, KeySize: 4, ValueSize: 40, MaxEntries: 1, Kptrs: []maps.KptrField{
+		{Offset: kptrOwned, Tag: maps.TagKptr, Name: "task_struct"},
+		{Offset: kptrCgroup, Tag: maps.TagKptr, Name: "cgroup"},
+		{Offset: kptrWeak, Tag: maps.TagKptrUntrusted, Name: "task_struct"},
+	}}
 }
 
-// TestKptrFieldAccess checks that an access to the value of a map that may
-// touch a kptr field is not judged, as no cell shows what the releases say,
-// and that one that stays clear of the fields is.
-func TestKptrFieldAccess(t *testing.T) {
-	// value runs body on the value pointer in R6, behind the lookup.
-	value := func(body ...ebpf.Instruction) func(a *ebpf.Assembler) {
+// verdictWant is what a test expects of a program.
+type verdictWant uint8
+
+const (
+	accept verdictWant = iota
+	refuse
+	unjudged
+)
+
+func (v verdictWant) String() string { return [...]string{"accept", "refuse", "unjudged"}[v] }
+
+func verdictOf(err error) verdictWant {
+	var e *Error
+	switch {
+	case err == nil:
+		return accept
+	case errors.As(err, &e):
+		return refuse
+	}
+	return unjudged
+}
+
+// kptrVerdict runs body with the value of m in R6. A jump to "out" ends it.
+func kptrVerdict(t *testing.T, typ progs.Type, v bpf.KernelVersion, m MapSpec, body func(a *ebpf.Assembler)) error {
+	t.Helper()
+	insns := build(t, func(a *ebpf.Assembler) {
+		lookup(a, 0)
+		a.Jump(ebpf.JeqImm(r0, 0, 0), "out")
+		a.Emit(ebpf.Mov64Reg(r6, r0))
+		body(a)
+		a.Label("out")
+		a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+	})
+	_, err := Verify(&Program{Instructions: insns, Type: typ, GPL: true, Maps: []MapSpec{m}, Externs: refExterns}, WithKernel(v), WithKernelBTF(taskBTF()))
+	return err
+}
+
+// kptrProg returns a body of fixed instructions.
+func kptrProg(insns ...ebpf.Instruction) func(a *ebpf.Assembler) {
+	return func(a *ebpf.Assembler) { a.Emit(insns...) }
+}
+
+// kptrTake emits an exchange of NULL into the field at off.
+func kptrTake(a *ebpf.Assembler, off int32) {
+	a.Emit(ebpf.Mov64Reg(r1, r6), ebpf.Add64Imm(r1, off), ebpf.Mov64Imm(r2, 0), ebpf.CallImm(hKptrXchg))
+}
+
+// kptrPut emits an exchange of r into the field at off.
+func kptrPut(a *ebpf.Assembler, r ebpf.Register, off int32) {
+	a.Emit(ebpf.Mov64Reg(r2, r), ebpf.Mov64Reg(r1, r6), ebpf.Add64Imm(r1, off), ebpf.CallImm(hKptrXchg))
+}
+
+// kptrDrop releases the task in R0 unless it is NULL.
+func kptrDrop(a *ebpf.Assembler) {
+	a.Jump(ebpf.JeqImm(r0, 0, 0), "out")
+	a.Emit(ebpf.Mov64Reg(r1, r0), kcall(xTaskRelease))
+}
+
+// TestKptrField accesses a value with kptr fields, as TestOracleKptrField
+// does: only a load or a store of a whole field, and helpers not at all.
+func TestKptrField(t *testing.T) {
+	read := func(off, size int32) func(a *ebpf.Assembler) {
+		return kptrProg(ebpf.Mov64Reg(r1, r6), ebpf.Add64Imm(r1, off), ebpf.Mov64Imm(r2, size), ebpf.Mov64Imm(r3, 0), ebpf.CallImm(hProbeReadKernel))
+	}
+	moved := func(most int32, access ebpf.Instruction) func(a *ebpf.Assembler) {
 		return func(a *ebpf.Assembler) {
-			lookup(a, 0)
-			a.Jump(ebpf.JeqImm(r0, 0, 0), "out")
-			a.Emit(ebpf.Mov64Reg(r6, r0))
-			a.Emit(body...)
-			a.Label("out")
-			a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+			a.Emit(ebpf.LdxW(r2, r6, 0))
+			a.Jump(ebpf.JgtImm(r2, most, 0), "out")
+			a.Emit(ebpf.Add64Reg(r6, r2), access)
 		}
 	}
 	for _, tc := range []struct {
-		name  string
-		prog  func(a *ebpf.Assembler)
-		judge bool
+		name string
+		prog func(a *ebpf.Assembler)
+		want verdictWant
 	}{
-		{"load of the field", value(ebpf.LdxDW(r1, r6, 8)), false},
-		{"store over the field", value(ebpf.StDW(r6, 8, 1)), false},
-		{"store over the last field", value(ebpf.StDW(r6, 24, 1)), false},
-		{"half word over the field", value(ebpf.StW(r6, 12, 1)), false},
-		{"word before the field", value(ebpf.StW(r6, 4, 1)), true},
-		{"word after the field", value(ebpf.StW(r6, 16, 1)), true},
-		{"load between the fields", value(ebpf.LdxDW(r1, r6, 16)), true},
-		{"atomic add on the field", value(ebpf.Mov64Imm(r1, 1), ebpf.AtomicAdd64(r6, r1, 8)), false},
-		{"variable offset that may reach the field", value(ebpf.LdxW(r2, r6, 0), ebpf.JgtImm(r2, 8, 3),
-			ebpf.Add64Reg(r6, r2), ebpf.LdxB(r1, r6, 0)), false},
-		{"variable offset clear of the fields", value(ebpf.LdxW(r2, r6, 0), ebpf.JgtImm(r2, 3, 3),
-			ebpf.Add64Reg(r6, r2), ebpf.LdxB(r1, r6, 16)), true},
-		{"helper memory over the field", func(a *ebpf.Assembler) {
-			lookup(a, 0)
-			a.Jump(ebpf.JeqImm(r0, 0, 0), "out")
-			a.Emit(ebpf.Mov64Reg(r1, r0), ebpf.Add64Imm(r1, 4), ebpf.Mov64Imm(r2, 16), ebpf.Mov64Reg(r3, r10),
-				ebpf.Add64Imm(r3, -16), ebpf.StDW(r10, -16, 0), ebpf.StDW(r10, -8, 0), ebpf.CallImm(hProbeReadKernel))
-			a.Label("out")
-			a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
-		}, false},
+		{"load of the referenced field", kptrProg(ebpf.LdxDW(r1, r6, kptrOwned)), accept},
+		{"load of the unreferenced field", kptrProg(ebpf.LdxDW(r1, r6, kptrWeak)), accept},
+		{"load of half a field", kptrProg(ebpf.LdxW(r1, r6, kptrWeak)), refuse},
+		{"load of the second half", kptrProg(ebpf.LdxW(r1, r6, kptrWeak+4)), refuse},
+		{"NULL into the referenced field", kptrProg(ebpf.StDW(r6, kptrOwned, 0)), refuse},
+		{"NULL into the unreferenced field", kptrProg(ebpf.StDW(r6, kptrWeak, 0)), accept},
+		{"one into the unreferenced field", kptrProg(ebpf.StDW(r6, kptrWeak, 1)), refuse},
+		{"a zero register into the unreferenced field", kptrProg(ebpf.Mov64Imm(r1, 0), ebpf.StxDW(r6, r1, kptrWeak)), accept},
+		{"a stack pointer into the unreferenced field", kptrProg(ebpf.StxDW(r6, r10, kptrWeak)), refuse},
+		{"word before the fields", kptrProg(ebpf.StW(r6, 4, 1)), accept},
+		{"word after the fields", kptrProg(ebpf.StW(r6, 32, 1)), accept},
+		{"atomic add", kptrProg(ebpf.Mov64Imm(r1, 1), ebpf.AtomicAdd64(r6, r1, kptrWeak)), refuse},
+		{"load-acquire", kptrProg(ebpf.AtomicLoadAcq64(r1, r6, kptrWeak)), refuse},
+		{"store-release", kptrProg(ebpf.Mov64Imm(r1, 0), ebpf.AtomicStoreRel64(r6, r1, kptrWeak)), refuse},
+		{"atomic add beside the fields", kptrProg(ebpf.Mov64Imm(r1, 1), ebpf.AtomicAdd64(r6, r1, 32)), accept},
+		{"variable offset that may reach a field", moved(8, ebpf.LdxB(r1, r6, 0)), refuse},
+		{"variable offset clear of the fields", moved(7, ebpf.LdxB(r1, r6, 0)), accept},
+		{"helper memory over a field", read(4, 8), refuse},
+		{"helper memory beside the fields", read(0, 8), accept},
+		{"no helper memory within a field", read(12, 0), refuse},
+		{"no helper memory between two fields", read(16, 0), accept},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			p := &Program{Instructions: build(t, tc.prog), Type: progs.TypeSocketFilter, GPL: true, Maps: []MapSpec{kptrMap()}}
-			_, err := Verify(p, k73)
-			if tc.judge {
-				var ve *Error
-				if err != nil && !errors.As(err, &ve) || errors.Is(err, ErrNotImplemented) {
-					t.Fatalf("want a verdict, got %v", err)
-				}
-				return
-			}
-			if !errors.Is(err, ErrNotImplemented) {
-				t.Fatalf("want not implemented, got %v", err)
+			if err := kptrVerdict(t, progs.TypeSchedCLS, kv(7, 3), kptrMap(), tc.prog); verdictOf(err) != tc.want {
+				t.Errorf("got %v, want %v", err, tc.want)
 			}
 		})
 	}
 }
 
+// TestKptrLoaded uses the pointer that a load from a field gives, as
+// TestOracleKptrLoaded does.
+func TestKptrLoaded(t *testing.T) {
+	for _, field := range []int16{kptrOwned, kptrWeak} {
+		for _, tc := range []struct {
+			name             string
+			use              []ebpf.Instruction
+			checked, unknown verdictWant
+		}{
+			{"nothing", nil, accept, accept},
+			{"load of a number", []ebpf.Instruction{ebpf.LdxW(r1, r7, 0)}, accept, refuse},
+			{"load through that number", []ebpf.Instruction{ebpf.LdxW(r1, r7, 0), ebpf.LdxW(r1, r1, 0)}, refuse, refuse},
+			{"load of a pointer", []ebpf.Instruction{ebpf.LdxDW(r1, r7, 8)}, accept, refuse},
+			{"load of half a pointer", []ebpf.Instruction{ebpf.LdxW(r1, r7, 8)}, refuse, refuse},
+			{"load past the struct", []ebpf.Instruction{ebpf.LdxDW(r1, r7, 16)}, refuse, refuse},
+			{"store", []ebpf.Instruction{ebpf.StW(r7, 0, 1)}, refuse, refuse},
+			{"into the unreferenced field", []ebpf.Instruction{ebpf.StxDW(r6, r7, kptrWeak)}, accept, accept},
+			{"into the referenced field", []ebpf.Instruction{ebpf.StxDW(r6, r7, kptrOwned)}, refuse, refuse},
+			{"exchange", []ebpf.Instruction{ebpf.Mov64Reg(r2, r7), ebpf.Mov64Reg(r1, r6), ebpf.Add64Imm(r1, kptrOwned), ebpf.CallImm(hKptrXchg)}, refuse, refuse},
+			{"release", []ebpf.Instruction{ebpf.Mov64Reg(r1, r7), kcall(xTaskRelease)}, unjudged, unjudged},
+			{"probe_read_kernel", []ebpf.Instruction{ebpf.Mov64Reg(r1, r10), ebpf.Add64Imm(r1, -8), ebpf.Mov64Imm(r2, 8), ebpf.Mov64Reg(r3, r7), ebpf.CallImm(hProbeReadKernel)}, accept, accept},
+		} {
+			for _, null := range []bool{true, false} {
+				err := kptrVerdict(t, progs.TypeSchedCLS, kv(7, 3), kptrMap(), func(a *ebpf.Assembler) {
+					a.Emit(ebpf.LdxDW(r7, r6, field))
+					if null {
+						a.Jump(ebpf.JeqImm(r7, 0, 0), "out")
+					}
+					a.Emit(tc.use...)
+				})
+				want := tc.unknown
+				if null {
+					want = tc.checked
+				}
+				if verdictOf(err) != want {
+					t.Errorf("field %d, %s, checked for NULL %v: got %v, want %v", field, tc.name, null, err, want)
+				}
+			}
+		}
+	}
+}
+
+// TestKptrLicense reads through a loaded pointer, which Linux keeps to
+// GPL-compatible programs from 6.6 on; loading and storing it takes no license.
+func TestKptrLicense(t *testing.T) {
+	m := MapSpec{Type: maps.TypeArray, KeySize: 4, ValueSize: 40, MaxEntries: 1, Kptrs: []maps.KptrField{{Offset: kptrWeak, Tag: maps.TagKptr, Name: "task_struct"}}}
+	for _, gpl := range []bool{true, false} {
+		for _, read := range []bool{true, false} {
+			insns := build(t, func(a *ebpf.Assembler) {
+				lookup(a, 0)
+				a.Jump(ebpf.JeqImm(r0, 0, 0), "out")
+				a.Emit(ebpf.LdxDW(r7, r0, kptrWeak), ebpf.StxDW(r0, r7, kptrWeak))
+				a.Jump(ebpf.JeqImm(r7, 0, 0), "out")
+				if read {
+					a.Emit(ebpf.LdxW(r1, r7, 0))
+				}
+				a.Label("out")
+				a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
+			})
+			_, err := Verify(&Program{Instructions: insns, Type: progs.TypeSchedCLS, GPL: gpl, Maps: []MapSpec{kptrMap()}}, WithKernel(kv(7, 3)), WithKernelBTF(taskBTF()))
+			want := accept
+			if read && !gpl {
+				want = refuse
+			}
+			if verdictOf(err) != want {
+				t.Errorf("GPL %v, read %v: got %v, want %v", gpl, read, err, want)
+			}
+			_, err = Verify(&Program{Instructions: insns, Type: progs.TypeSchedCLS, GPL: gpl, Maps: []MapSpec{m}}, WithKernel(kv(6, 1)), WithKernelBTF(taskBTF()))
+			if err != nil {
+				t.Errorf("Linux 6.1, GPL %v, read %v: %v", gpl, read, err)
+			}
+		}
+	}
+}
+
+// TestKptrXchg exchanges pointers, as TestOracleKptrXchg does.
+func TestKptrXchg(t *testing.T) {
+	// taken leaves the task of the field in R7.
+	taken := func(a *ebpf.Assembler) {
+		kptrTake(a, kptrOwned)
+		a.Jump(ebpf.JeqImm(r0, 0, 0), "out")
+		a.Emit(ebpf.Mov64Reg(r7, r0))
+	}
+	// pick runs one of two parts.
+	pick := func(a *ebpf.Assembler, first, second func(a *ebpf.Assembler)) {
+		a.Emit(ebpf.LdxDW(r8, r6, 0))
+		a.Jump(ebpf.JeqImm(r8, 7, 0), "second")
+		first(a)
+		a.Jump(ebpf.JA(0), "join")
+		a.Label("second")
+		second(a)
+		a.Label("join")
+	}
+	zero, one := kptrProg(ebpf.Mov64Imm(r7, 0)), kptrProg(ebpf.Mov64Imm(r7, 1))
+	for _, tc := range []struct {
+		name string
+		prog func(a *ebpf.Assembler)
+		want verdictWant
+	}{
+		{"taken and released", func(a *ebpf.Assembler) { kptrTake(a, kptrOwned); kptrDrop(a) }, accept},
+		{"taken and dropped", func(a *ebpf.Assembler) { kptrTake(a, kptrOwned) }, refuse},
+		{"taken and put back", func(a *ebpf.Assembler) { taken(a); kptrPut(a, r7, kptrOwned); kptrDrop(a) }, accept},
+		{"put back twice", func(a *ebpf.Assembler) {
+			taken(a)
+			kptrPut(a, r7, kptrOwned)
+			kptrDrop(a)
+			kptrPut(a, r7, kptrOwned)
+			kptrDrop(a)
+		}, refuse},
+		{"read", func(a *ebpf.Assembler) {
+			taken(a)
+			a.Emit(ebpf.LdxW(r1, r7, 0), ebpf.Mov64Reg(r1, r7), kcall(xTaskRelease))
+		}, accept},
+		{"read before its check for NULL", func(a *ebpf.Assembler) {
+			kptrTake(a, kptrOwned)
+			a.Emit(ebpf.LdxW(r1, r0, 0))
+			kptrDrop(a)
+		}, refuse},
+		{"read after it was put back", func(a *ebpf.Assembler) {
+			taken(a)
+			kptrPut(a, r7, kptrOwned)
+			a.Emit(ebpf.LdxW(r1, r7, 0))
+			kptrDrop(a)
+		}, refuse},
+		{"written", func(a *ebpf.Assembler) { taken(a); a.Emit(ebpf.StW(r7, 0, 1)) }, refuse},
+		{"put back unchecked", func(a *ebpf.Assembler) { kptrTake(a, kptrOwned); kptrPut(a, r0, kptrOwned); kptrDrop(a) }, refuse},
+		{"a task into the field of a cgroup", func(a *ebpf.Assembler) { taken(a); kptrPut(a, r7, kptrCgroup) }, refuse},
+		{"into the unreferenced field", func(a *ebpf.Assembler) { kptrTake(a, kptrWeak); kptrDrop(a) }, refuse},
+		{"beside the field", func(a *ebpf.Assembler) { kptrTake(a, 0); kptrDrop(a) }, refuse},
+		{"into the middle of the field", func(a *ebpf.Assembler) { kptrTake(a, kptrOwned+4); kptrDrop(a) }, refuse},
+		{"one", func(a *ebpf.Assembler) { one(a); kptrPut(a, r7, kptrOwned); kptrDrop(a) }, refuse},
+		{"zero or one", func(a *ebpf.Assembler) { pick(a, zero, one); kptrPut(a, r7, kptrOwned); kptrDrop(a) }, refuse},
+		{"one or zero", func(a *ebpf.Assembler) { pick(a, one, zero); kptrPut(a, r7, kptrOwned); kptrDrop(a) }, refuse},
+		{"zero or a task", func(a *ebpf.Assembler) { pick(a, zero, taken); kptrPut(a, r7, kptrOwned); kptrDrop(a) }, accept},
+		{"zero or one stored", func(a *ebpf.Assembler) { pick(a, zero, one); a.Emit(ebpf.StxDW(r6, r7, kptrWeak)) }, refuse},
+		{"one or zero stored", func(a *ebpf.Assembler) { pick(a, one, zero); a.Emit(ebpf.StxDW(r6, r7, kptrWeak)) }, refuse},
+		{"a loaded task or an owned one", func(a *ebpf.Assembler) {
+			pick(a, taken, func(a *ebpf.Assembler) {
+				a.Emit(ebpf.LdxDW(r7, r6, kptrOwned))
+				a.Jump(ebpf.JeqImm(r7, 0, 0), "out")
+			})
+			kptrPut(a, r7, kptrOwned)
+			kptrDrop(a)
+		}, refuse},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := kptrVerdict(t, progs.TypeSchedCLS, kv(7, 3), kptrMap(), tc.prog); verdictOf(err) != tc.want {
+				t.Errorf("got %v, want %v", err, tc.want)
+			}
+		})
+	}
+}
+
+// TestKptrXchgUnderLock covers the exchange under a spin lock, which Linux
+// 7.1 started to allow.
+func TestKptrXchgUnderLock(t *testing.T) {
+	m := MapSpec{Type: maps.TypeArray, KeySize: 4, ValueSize: 16, MaxEntries: 1, HasSpinLock: true,
+		Kptrs: []maps.KptrField{{Offset: kptrOwned, Tag: maps.TagKptr, Name: "task_struct"}}}
+	for _, tc := range []struct {
+		v    bpf.KernelVersion
+		want verdictWant
+	}{{kv(6, 18), refuse}, {kv(7, 0), refuse}, {kv(7, 1), accept}, {kv(7, 3), accept}} {
+		err := kptrVerdict(t, progs.TypeSchedCLS, tc.v, m, func(a *ebpf.Assembler) {
+			a.Emit(ebpf.Mov64Reg(r1, r6), ebpf.CallImm(helperSpinLock))
+			kptrTake(a, kptrOwned)
+			a.Emit(ebpf.Mov64Reg(r7, r0), ebpf.Mov64Reg(r1, r6), ebpf.CallImm(helperSpinUnlock), ebpf.Mov64Reg(r0, r7))
+			kptrDrop(a)
+		})
+		if verdictOf(err) != tc.want {
+			t.Errorf("Linux %v: got %v, want %v", tc.v, err, tc.want)
+		}
+	}
+}
+
+// TestKptrJudged covers the fields, releases and program types that no oracle
+// run covers.
+func TestKptrJudged(t *testing.T) {
+	field := func(tag string) MapSpec {
+		return MapSpec{Type: maps.TypeArray, KeySize: 4, ValueSize: 16, MaxEntries: 1, Kptrs: []maps.KptrField{{Offset: 8, Tag: tag, Name: "task_struct"}}}
+	}
+	other := func(m MapSpec, f func(m *MapSpec)) MapSpec { f(&m); return m }
+	for _, tc := range []struct {
+		name string
+		v    bpf.KernelVersion
+		m    MapSpec
+		want verdictWant
+	}{
+		{"unreferenced on 6.1", kv(6, 1), field(maps.TagKptr), accept},
+		{"referenced on 6.1", kv(6, 1), field(maps.TagKptrRef), unjudged},
+		{"a later tag on 6.1", kv(6, 1), field(maps.TagKptrUntrusted), unjudged},
+		{"before 6.1", kv(6, 0), field(maps.TagKptr), unjudged},
+		{"between 6.1 and 6.6", kv(6, 3), field(maps.TagKptr), unjudged},
+		{"referenced on 6.6", kv(6, 6), field(maps.TagKptr), accept},
+		{"per-CPU memory", kv(7, 3), field(maps.TagPercpuKptr), unjudged},
+		{"a struct that the kernel does not have", kv(7, 3), other(field(maps.TagKptr), func(m *MapSpec) { m.Kptrs[0].Name = "mine" }), unjudged},
+		{"a per-CPU map", kv(6, 6), other(field(maps.TagKptr), func(m *MapSpec) { m.Type = maps.TypePerCPUArray }), accept},
+		{"a per-CPU map on 6.1", kv(6, 1), other(field(maps.TagKptr), func(m *MapSpec) { m.Type = maps.TypePerCPUArray }), unjudged},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := kptrVerdict(t, progs.TypeSchedCLS, tc.v, tc.m, kptrProg(ebpf.LdxDW(r1, r6, 8))); verdictOf(err) != tc.want {
+				t.Errorf("got %v, want %v", err, tc.want)
+			}
+		})
+	}
+	take := func(a *ebpf.Assembler) { kptrTake(a, kptrOwned); kptrDrop(a) }
+	for typ, want := range map[progs.Type]verdictWant{
+		progs.TypeSchedCLS: accept, progs.TypeXDP: accept, progs.TypeRawTracepoint: accept,
+		progs.TypeKprobe: refuse, progs.TypeSKLookup: unjudged,
+	} {
+		if err := kptrVerdict(t, typ, kv(7, 3), kptrMap(), take); verdictOf(err) != want {
+			t.Errorf("exchange in %v: got %v, want %v", typ, err, want)
+		}
+	}
+}
+
 // TestKptrMapFlags checks a map that has kptrs and that the program can only
 // read or only write, which Linux 6.1 still creates: the flag refuses an
-// access whether or not it touches a kptr field, and an access that the flag
-// allows is judged by its place.
+// access whether or not it touches a kptr field, and one of a field that the
+// flag allows is not judged.
 func TestKptrMapFlags(t *testing.T) {
 	const field, plain = 8, 16
-	load := func(off int16) ebpf.Instruction { return ebpf.LdxDW(r1, r0, off) }
-	store := func(off int16) ebpf.Instruction { return ebpf.StDW(r0, off, 1) }
+	load := func(off int16) ebpf.Instruction { return ebpf.LdxDW(r1, r6, off) }
+	store := func(off int16) ebpf.Instruction { return ebpf.StDW(r6, off, 0) }
 	for _, tc := range []struct {
 		name   string
 		flags  uint32
 		access ebpf.Instruction
-
-		// want is the refusal, "" for an accepted program.
-		want    string
-		unjudge bool
+		want   verdictWant
 	}{
-		{"read-only, store over the field", mapFlagRdonlyProg, store(field), "write into map forbidden", false},
-		{"read-only, store beside the field", mapFlagRdonlyProg, store(plain), "write into map forbidden", false},
-		{"read-only, load of the field", mapFlagRdonlyProg, load(field), "", true},
-		{"read-only, load beside the field", mapFlagRdonlyProg, load(plain), "", false},
-		{"write-only, load of the field", mapFlagWronlyProg, load(field), "read from map forbidden", false},
-		{"write-only, store over the field", mapFlagWronlyProg, store(field), "", true},
-		{"write-only, store beside the field", mapFlagWronlyProg, store(plain), "", false},
+		{"read-only, store over the field", mapFlagRdonlyProg, store(field), refuse},
+		{"read-only, store beside the field", mapFlagRdonlyProg, store(plain), refuse},
+		{"read-only, load of the field", mapFlagRdonlyProg, load(field), unjudged},
+		{"read-only, load beside the field", mapFlagRdonlyProg, load(plain), accept},
+		{"write-only, load of the field", mapFlagWronlyProg, load(field), refuse},
+		{"write-only, store over the field", mapFlagWronlyProg, store(field), unjudged},
+		{"write-only, store beside the field", mapFlagWronlyProg, store(plain), accept},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			m := kptrMap()
-			m.Flags = tc.flags
-			insns := build(t, func(a *ebpf.Assembler) {
-				lookup(a, 0)
-				a.Jump(ebpf.JeqImm(r0, 0, 0), "out")
-				a.Emit(tc.access)
-				a.Label("out")
-				a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())
-			})
-			_, err := Verify(&Program{Instructions: insns, Type: progs.TypeSchedCLS, GPL: true, Maps: []MapSpec{m}},
-				WithKernel(kernelOf(t, "6.1")))
-			var e *Error
-			switch {
-			case tc.unjudge:
-				if !errors.Is(err, ErrNotImplemented) {
-					t.Fatalf("got %v, want ErrNotImplemented", err)
-				}
-			case tc.want != "":
-				if !errors.As(err, &e) || !strings.Contains(e.Msg, tc.want) {
-					t.Fatalf("got %v, want %q", err, tc.want)
-				}
-			case err != nil:
-				t.Fatalf("rejected: %v", err)
+			m := MapSpec{Type: maps.TypeArray, KeySize: 4, ValueSize: 24, MaxEntries: 1, Flags: tc.flags,
+				Kptrs: []maps.KptrField{{Offset: field, Tag: maps.TagKptr, Name: "task_struct"}}}
+			if err := kptrVerdict(t, progs.TypeSchedCLS, kernelOf(t, "6.1"), m, kptrProg(tc.access)); verdictOf(err) != tc.want {
+				t.Errorf("got %v, want %v", err, tc.want)
 			}
 		})
 	}

@@ -123,12 +123,12 @@ func TestCheckerMapFields(t *testing.T) {
 		{name: "store over the lock of an inner map", m: ofMaps(maps.Spec{HasSpinLock: true}), insns: store(0, true), rejected: true},
 		{name: "store into a plain inner map", m: ofMaps(maps.Spec{}), insns: store(0, true)},
 		{name: "store over the timer of an inner map", m: ofMaps(maps.Spec{HasTimer: true}), insns: store(0, true), unverified: true},
-		{name: "store over a kptr", m: maps.NewArray(32, 1, maps.WithKptrs(maps.KptrField{Tag: "kptr", Name: "task_struct"})), insns: store(0, false), unverified: true},
-		{name: "store over a kptr of a per-CPU map", m: newMap(maps.TypePerCPUArray), insns: store(0, false), unverified: true},
-		{name: "store beside a kptr of a per-CPU map", m: newMap(maps.TypePerCPUArray), insns: store(8, false), unverified: true},
-		{name: "store over a kptr of a hash map", m: newMap(maps.TypeHash), insns: store(0, false), unverified: true},
+		{name: "store over a kptr", m: maps.NewArray(32, 1, maps.WithKptrs(maps.KptrField{Tag: "kptr", Name: "task_struct"})), insns: store(0, false), rejected: true},
+		{name: "store over a kptr of a per-CPU map", m: newMap(maps.TypePerCPUArray), insns: store(0, false), rejected: true},
+		{name: "store beside a kptr of a per-CPU map", m: newMap(maps.TypePerCPUArray), insns: store(8, false)},
+		{name: "store over a kptr of a hash map", m: newMap(maps.TypeHash), insns: store(0, false), rejected: true},
 		{name: "store beside a kptr", m: maps.NewArray(32, 1, maps.WithKptrs(maps.KptrField{Tag: "kptr", Name: "task_struct"})), insns: store(8, false)},
-		{name: "store half over a kptr", m: maps.NewArray(32, 1, maps.WithKptrs(maps.KptrField{Tag: "kptr", Name: "task_struct", Offset: 8})), insns: store(4, false), unverified: true},
+		{name: "store half over a kptr", m: maps.NewArray(32, 1, maps.WithKptrs(maps.KptrField{Tag: "kptr", Name: "task_struct", Offset: 8})), insns: store(4, false), rejected: true},
 		{name: "kptr in a map not used", m: maps.NewArray(32, 1, maps.WithKptrs(maps.KptrField{Tag: "kptr", Name: "task_struct"})), insns: unused},
 		{name: "store over the kptr of an inner map", m: ofMaps(maps.Spec{Kptrs: []maps.KptrField{{Tag: "kptr", Name: "task_struct"}}}), insns: store(0, true), unverified: true},
 		{name: "store beside the kptr of an inner map", m: ofMaps(maps.Spec{Kptrs: []maps.KptrField{{Tag: "kptr", Name: "task_struct"}}}), insns: store(8, true)},
@@ -163,7 +163,7 @@ func TestCheckerSockAddr(t *testing.T) {
 
 // TestCheckerKptrJoin joins a path over a map with a kptr and one over a map
 // without, which differ in nothing but the field, and stores over the first
-// word of the value after the join. The program is unverified, whichever map
+// word of the value after the join. The program is refused, whichever map
 // the first path takes.
 func TestCheckerKptrJoin(t *testing.T) {
 	withKptr := maps.NewArray(32, 1, maps.WithKptrs(maps.KptrField{Tag: "kptr", Name: "task_struct"}))
@@ -185,11 +185,8 @@ func TestCheckerKptrJoin(t *testing.T) {
 			})
 			insns = append([]ebpf.Instruction{ebpf.LdxW(r6, r1, 0)}, insns...)
 			rejected, unverified := newVerified(insns, order.m...)
-			if rejected != nil {
-				t.Fatalf("rejected: %v", rejected)
-			}
-			if unverified == nil || !errors.Is(unverified, ErrNotImplemented) {
-				t.Errorf("unverified: %v, want a program that is not judged", unverified)
+			if rejected == nil || unverified != nil {
+				t.Errorf("rejected: %v, unverified: %v, want a refusal", rejected, unverified)
 			}
 		})
 	}

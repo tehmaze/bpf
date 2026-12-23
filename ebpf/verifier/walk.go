@@ -737,7 +737,7 @@ func regIdentical(a, b *regState, ids, back map[uint32]uint32) bool {
 		return a.Cut == b.Cut
 	}
 	if a.Off != b.Off || a.Range != b.Range || a.MemSize != b.MemSize || a.ReadOnly != b.ReadOnly || a.Alloc != b.Alloc || a.DynPkt != b.DynPkt || a.BTFID != b.BTFID ||
-		a.BTFKernel != b.BTFKernel || a.BTFWalked != b.BTFWalked || a.BTFTrusted != b.BTFTrusted || a.BTFWeak != b.BTFWeak ||
+		a.BTFKernel != b.BTFKernel || a.BTFWalked != b.BTFWalked || a.BTFTrusted != b.BTFTrusted || a.BTFUntrusted != b.BTFUntrusted || a.BTFWeak != b.BTFWeak ||
 		a.Frame != b.Frame || !sameMap(a.Map, b.Map) {
 		return false
 	}

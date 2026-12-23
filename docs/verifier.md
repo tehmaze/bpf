@@ -144,8 +144,12 @@ These programs come back unverified. The message names what was missing.
   whose rules for it the package does not have.
 - A kfunc that the package does not implement, and the task, cgroup and
   cpumask kfuncs in some program types and releases.
-- Maps whose values hold a kptr in a map type other than array, hash and LRU
-  hash.
+- Some uses of kptrs. The package judges programs on Linux 6.1, for
+  unreferenced fields, and on 6.6 and later, in the values of array, hash, LRU
+  hash and per-CPU maps. A load from a field and `bpf_kptr_xchg` need the
+  kernel BTF. Not judged are per-CPU kptrs, objects that the program allocates,
+  fields in inner maps and in tracing programs that attach to a function, and
+  `bpf_task_acquire` on a pointer that was loaded from a field.
 - Some uses of timers: one in the values of an inner map, one in a fentry,
   fexit or LSM program, a timer callback that makes a tail call, one that takes
   a spin lock before Linux 6.6, and in a sleepable program one that calls a

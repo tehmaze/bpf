@@ -91,6 +91,11 @@ type regState struct {
 	// a reference is told by Ref instead.
 	BTFTrusted bool
 
+	// BTFUntrusted marks a BTF pointer that a load from a kptr field gave,
+	// or a load through such a pointer: the program may read through it and
+	// does not own the object.
+	BTFUntrusted bool
+
 	// BTFWeak marks a PtrToBTFIDOrNull whose null check the kernels do
 	// not all ask for, or that no oracle run covers: a program that
 	// loads through it before the check is not judged.
@@ -549,10 +554,10 @@ func regCovers(old, cur *regState, ids map[uint32]uint32) bool {
 			old.ReadOnly == cur.ReadOnly && sliceCovers(old, cur, ids)
 	case PtrToBTFID:
 		return old.BTFID == cur.BTFID && old.BTFKernel == cur.BTFKernel && old.BTFWalked == cur.BTFWalked &&
-			old.BTFTrusted == cur.BTFTrusted
+			old.BTFTrusted == cur.BTFTrusted && old.BTFUntrusted == cur.BTFUntrusted
 	case PtrToBTFIDOrNull:
 		return old.BTFID == cur.BTFID && old.BTFKernel == cur.BTFKernel && old.BTFWalked == cur.BTFWalked &&
-			old.BTFTrusted == cur.BTFTrusted && old.BTFWeak == cur.BTFWeak && idCovers(old.ID, cur.ID, ids)
+			old.BTFTrusted == cur.BTFTrusted && old.BTFUntrusted == cur.BTFUntrusted && old.BTFWeak == cur.BTFWeak && idCovers(old.ID, cur.ID, ids)
 	case PtrToSockCommonOrNull, PtrToSocketOrNull, PtrToTCPSockOrNull:
 		return idCovers(old.ID, cur.ID, ids)
 	}

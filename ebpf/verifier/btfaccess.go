@@ -233,8 +233,12 @@ func (w *walker) btfLoad(regno int, r *regState, insnOff, size int, signed bool)
 		return regState{}, errf(KindMemAccess, "R%d invalid mem access '%s'", regno, typeName(r))
 	}
 	spec := w.c.kernelBTF
-	if spec == nil || w.trace == nil && !r.BTFTrusted {
+	if spec == nil || w.trace == nil && !r.BTFTrusted && !r.BTFUntrusted && r.Ref == 0 {
 		return regState{}, notImpl("load through a BTF pointer without the kernel's BTF")
+	}
+	if w.trace == nil && !w.p.GPL && w.c.since(6, 6) {
+		// Linux 6.1 takes the load.
+		return regState{}, errf(KindMemAccess, "cannot access a kernel struct from a non-GPL compatible program")
 	}
 	if !w.c.since(5, 10) {
 		return regState{}, notImpl("load through a BTF pointer before Linux 5.10")
@@ -251,10 +255,10 @@ func (w *walker) btfLoad(regno int, r *regState, insnOff, size int, signed bool)
 		return regState{}, notImpl("load of %d bytes through a BTF pointer", size)
 	}
 	res := btfWalk(spec, r.BTFID, insnOff, size)
-	if r.BTFTrusted && w.trace == nil && res.kind != walkScalar {
+	if !r.BTFUntrusted && w.trace == nil && res.kind != walkScalar {
 		// The cells show scalar members only: a pointer member of a
 		// trusted pointer, or a refused load, is not judged.
-		return regState{}, notImpl("load through the pointer of bpf_get_current_task_btf that is not of a scalar member")
+		return regState{}, notImpl("load through a trusted pointer that is not of a scalar member")
 	}
 	switch res.kind {
 	case walkScalar:
@@ -264,7 +268,7 @@ func (w *walker) btfLoad(regno int, r *regState, insnOff, size int, signed bool)
 			return regState{}, notImpl("sign-extending load of a pointer")
 		}
 		p := newPtr(PtrToBTFIDOrNull, 0)
-		p.BTFID, p.BTFKernel, p.BTFWalked, p.BTFWeak = res.id, true, true, true
+		p.BTFID, p.BTFKernel, p.BTFWalked, p.BTFWeak, p.BTFUntrusted = res.id, true, true, true, r.BTFUntrusted
 		p.ID = w.newID()
 		return p, nil
 	case walkRefuse:

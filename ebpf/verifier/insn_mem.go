@@ -142,10 +142,7 @@ func (w *walker) checkMapValue(regno int, r *regState, insnOff, size int, write 
 	if err := checkLockBytes(r, insnOff, size); err != nil {
 		return err
 	}
-	if err := w.checkTimerBytes(r, insnOff, size); err != nil {
-		return err
-	}
-	return checkKptrBytes(r, insnOff, size)
+	return w.checkTimerBytes(r, insnOff, size)
 }
 
 // frozenLoad returns the scalar that a load of size bytes yields when the
@@ -312,6 +309,9 @@ func (w *walker) memAccess(st *verifierState, regno, insnOff, size int, write bo
 		if err := w.checkMapValue(regno, r, insnOff, size, write); err != nil {
 			return regState{}, err
 		}
+		if v, ok, err := w.kptrAccess(r, insnOff, size, write, &val); err != nil || ok {
+			return v, err
+		}
 		if write && !w.c.privileged && val.isPtr() {
 			return regState{}, errf(KindPointerArith, "R%d leaks addr into map", regno)
 		}
@@ -372,6 +372,9 @@ func (w *walker) memAccess(st *verifierState, regno, insnOff, size int, write bo
 		}
 	case PtrToBTFID, PtrToBTFIDOrNull:
 		if !r.BTFKernel || write {
+			if r.Type == PtrToBTFID && write && w.trace == nil && w.kptrReadOnly(r) {
+				return regState{}, errf(KindMemAccess, "only read is supported through R%d", regno)
+			}
 			if r.Type == PtrToBTFID {
 				return regState{}, notImpl("access through a BTF pointer")
 			}
@@ -676,6 +679,15 @@ func (w *walker) atomic(st *verifierState, in *ebpf.Instruction) error {
 	op := ebpf.AtomicOp(in.Imm)
 	size := in.Op.Size().Bytes()
 	d, s := int(in.Dst), int(in.Src)
+	at := &f.Regs[d]
+	if op == ebpf.AtomicLoadAcq {
+		at = &f.Regs[s]
+	}
+	if at.Type == PtrToMapValue {
+		if err := w.kptrUntouched(at, int(in.Off), size, "an atomic instruction"); err != nil {
+			return err
+		}
+	}
 	switch op {
 	case ebpf.AtomicLoadAcq:
 		if err := st.checkRegRead(s); err != nil {

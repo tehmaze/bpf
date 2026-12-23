@@ -661,13 +661,11 @@ func mapSpec(d testelf.MapDef, spec *btf.Spec) verifier.MapSpec {
 	return s
 }
 
-// mapSpecFields gives s the offsets of the timer and the kptr fields of the
+// mapSpecFields gives s the timer and the kptr fields of the
 // values f describes, and of its inner maps' values.
 func mapSpecFields(s verifier.MapSpec, f valueFields) verifier.MapSpec {
 	s.HasTimer, s.TimerOff = f.HasTimer, f.TimerOff
-	for _, k := range f.Kptrs {
-		s.Kptrs = append(s.Kptrs, k.Offset)
-	}
+	s.Kptrs = append(s.Kptrs, f.Kptrs...)
 	if s.Inner != nil && f.Inner != nil {
 		in := mapSpecFields(*s.Inner, *f.Inner)
 		s.Inner = &in
@@ -728,13 +726,21 @@ func (f *valueFields) add(spec *btf.Spec, id, off uint32) {
 		}
 		switch tag.Name {
 		case "kptr", "kptr_ref", "kptr_untrusted", "percpu_kptr":
-			f.Kptrs = append(f.Kptrs, maps.KptrField{Offset: off, Tag: tag.Name, Type: tag.Ref, BTF: spec})
+			f.Kptrs = append(f.Kptrs, maps.KptrField{Offset: off, Tag: tag.Name, Type: tag.Ref, BTF: spec, Name: structName(spec, tag.Ref)})
 		case "uptr":
 			if f.Other == "" {
 				f.Other = tag.Name
 			}
 		}
 	}
+}
+
+// structName returns the name of the struct that type id of spec resolves to.
+func structName(spec *btf.Spec, id uint32) string {
+	if t := resolveType(spec, id); t != nil {
+		return t.Name
+	}
+	return ""
 }
 
 // spinLock finds the struct bpf_spin_lock in the value type id of spec, in

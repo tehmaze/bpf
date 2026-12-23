@@ -158,7 +158,7 @@ func checkCtxArg(regno int, r *regState) error {
 // callHelper runs a call of a kernel helper.
 func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 	id := in.Imm
-	if st.Lock.Map != nil && id != helperSpinUnlock {
+	if st.Lock.Map != nil && id != helperSpinUnlock && (id != ebpf.HelperKptrXchg || !w.c.since(7, 1)) {
 		return errf(KindHelper, "function calls are not allowed while holding a lock")
 	}
 	if w.p.Type != progs.TypeUnspec && w.c.features.ProgramHelper(w.p.Type, id) == kernel.Absent {
@@ -179,6 +179,9 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 	if name, named := ebpf.HelperName(id); named && !w.c.helperAllowed(w.p.Type, name) {
 		return errf(KindHelper, "program of this type cannot use helper %s", helperLabel(id))
 	} else if err := w.traceHelper(name); named && err != nil {
+		return err
+	}
+	if done, err := w.kptrXchg(st, id); done {
 		return err
 	}
 	if name, _ := ebpf.HelperName(id); helperTypeUnjudged(w.p.Type, name) {
@@ -268,7 +271,7 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 		if a != ebpf.ArgAnything || proto.Name == "set_retval" {
 			r.need()
 		}
-		if r.kernelObject() {
+		if r.kernelObject() && (proto.Name != "probe_read_kernel" || a != ebpf.ArgAnything || !r.BTFUntrusted) {
 			return notImpl("helper %s takes a pointer to a kernel object", helperLabel(id))
 		}
 		if r.Type == PtrToInsn || r.Type == PtrToMapValue && r.Map != nil && r.Map.Type == maps.TypeInsnArray {
@@ -613,7 +616,10 @@ func (w *walker) helperMem(st *verifierState, regno, size int, write bool) error
 	case PtrToStack:
 		return w.helperStack(st, regno, r, size, write)
 	case PtrToMapValue:
-		return w.checkMapValue(regno, r, 0, size, write)
+		if err := w.checkMapValue(regno, r, 0, size, write); err != nil {
+			return err
+		}
+		return w.kptrUntouched(r, 0, size, "a helper")
 	case PtrToMapKey:
 		if size == 0 {
 			return errf(KindMemAccess, "invalid access to map key, key_size=%d off=%d size=0", mapOf(r).KeySize, r.Off)

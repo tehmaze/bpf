@@ -126,7 +126,7 @@ func mapSpecOf(m maps.Map) MapSpec {
 		s.Inner = &MapSpec{Type: inner.Type, KeySize: inner.KeySize, ValueSize: inner.ValueSize,
 			MaxEntries: inner.MaxEntries, Flags: inner.Flags,
 			HasSpinLock: inner.HasSpinLock, SpinLockOff: inner.SpinLockOff,
-			HasTimer: inner.HasTimer, TimerOff: inner.TimerOff, Kptrs: kptrOffsets(inner.Kptrs)}
+			HasTimer: inner.HasTimer, TimerOff: inner.TimerOff, Kptrs: inner.Kptrs}
 	}
 	if l, ok := m.(interface{ SpinLock() (uint32, bool) }); ok {
 		s.SpinLockOff, s.HasSpinLock = l.SpinLock()
@@ -135,7 +135,7 @@ func mapSpecOf(m maps.Map) MapSpec {
 		s.TimerOff, s.HasTimer = t.Timer()
 	}
 	if k, ok := m.(interface{ Kptrs() []maps.KptrField }); ok {
-		s.Kptrs = kptrOffsets(k.Kptrs())
+		s.Kptrs = k.Kptrs()
 	}
 	if j, ok := m.(interface{ Slots() []uint32 }); ok && m.Type() == maps.TypeInsnArray {
 		// The VM copies the table when it is created, so an update of the
@@ -148,36 +148,15 @@ func mapSpecOf(m maps.Map) MapSpec {
 	return s
 }
 
-// kptrOffsets returns the offsets of the kptr fields.
-func kptrOffsets(fields []maps.KptrField) []uint32 {
-	var out []uint32
-	for _, f := range fields {
-		out = append(out, f.Offset)
-	}
-	return out
-}
-
-// kptrJudged reports whether the walk judges the accesses to a value with
-// kptr fields in a map of type t: the types whose kptrs the oracle and the
-// interpreter know, the array and the hash maps. Fields in the values of any
-// other type are not described to the walk.
-func kptrJudged(t maps.Type) bool {
-	switch t {
-	case maps.TypeArray, maps.TypeHash, maps.TypeLRUHash:
-		return true
-	}
-	return false
-}
-
 // unseenField names a field in the values of m, or of its inner maps, that
 // the kernel treats specially and the walk does not judge, and is empty when
 // there is none.
 func unseenField(m maps.Map) string {
-	if k, ok := m.(interface{ Kptrs() []maps.KptrField }); ok && len(k.Kptrs()) > 0 && !kptrJudged(m.Type()) {
+	if k, ok := m.(interface{ Kptrs() []maps.KptrField }); ok && len(k.Kptrs()) > 0 && !kptrMapTypes[m.Type()] {
 		return "kptr"
 	}
 	if t, ok := m.(interface{ Template() maps.Spec }); ok {
-		if inner := t.Template(); len(inner.Kptrs) > 0 && !kptrJudged(inner.Type) {
+		if inner := t.Template(); len(inner.Kptrs) > 0 && !kptrMapTypes[inner.Type] {
 			return "kptr"
 		}
 	}

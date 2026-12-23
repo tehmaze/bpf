@@ -149,6 +149,29 @@ func TestRefKfuncAvailability(t *testing.T) {
 	}
 }
 
+// TestRefKfuncTypes follows TestOracleKptrProgTypes: the program types beside
+// the tracing ones that may call the kfuncs of tasks and cgroups, and the
+// release that lets them.
+func TestRefKfuncTypes(t *testing.T) {
+	for typ, from := range map[progs.Type]bpf.KernelVersion{
+		progs.TypeSchedCLS: kv(6, 6), progs.TypeXDP: kv(6, 12), progs.TypeCgroupSKB: kv(6, 12), progs.TypeSockOps: kv(6, 18),
+		progs.TypeKprobe: kv(8, 0), progs.TypeSocketFilter: kv(8, 0), progs.TypeSchedACT: kv(8, 0),
+	} {
+		for _, v := range refKfuncReleases {
+			want := refuse
+			if v.AtLeast(from) {
+				want = accept
+			}
+			if err := refVerdict(t, typ, v, cgroupCycle); verdictOf(err) != want {
+				t.Errorf("%v on Linux %v: got %v, want %v", typ, v, err, want)
+			}
+			if err := refVerdict(t, typ, v, cpumaskCycle); verdictOf(err) != refuse {
+				t.Errorf("%v on Linux %v: a cpumask: got %v, want a refusal", typ, v, err)
+			}
+		}
+	}
+}
+
 // TestRefKfuncUnjudged covers the releases and program types that no cell
 // shows.
 func TestRefKfuncUnjudged(t *testing.T) {
@@ -160,8 +183,8 @@ func TestRefKfuncUnjudged(t *testing.T) {
 		{"before the cells", progs.TypeTracepoint, kv(6, 1)},
 		{"between cells", progs.TypeTracepoint, kv(6, 9)},
 		{"after the cells", progs.TypeTracepoint, kv(7, 4)},
-		{"socket filter", progs.TypeSocketFilter, kv(7, 3)},
-		{"kprobe", progs.TypeKprobe, kv(7, 3)},
+		{"sk_lookup", progs.TypeSKLookup, kv(7, 3)},
+		{"cgroup_sockopt", progs.TypeCgroupSockopt, kv(7, 3)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if err := refVerdict(t, tc.typ, tc.v, cgroupCycle); !errors.Is(err, ErrNotImplemented) {

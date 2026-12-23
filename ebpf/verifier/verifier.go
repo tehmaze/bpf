@@ -125,11 +125,11 @@ type MapSpec struct {
 	HasTimer bool
 	TimerOff uint32
 
-	// Kptrs are the byte offsets of the kptr fields of the value, each 8
-	// bytes wide, which the map's BTF marks with a type tag such as
-	// kptr_untrusted. The walk does not judge an access that may touch
-	// one: it leaves the program unjudged.
-	Kptrs []uint32
+	// Kptrs are the kptr fields of the value, each 8 bytes wide, which the
+	// map's BTF marks with a type tag such as kptr_untrusted. The walk uses
+	// their offset, tag and struct name, and looks the struct up in the BTF
+	// that [WithKernelBTF] gives.
+	Kptrs []maps.KptrField
 }
 
 // LineInfo ties an instruction slot to a source line, from the BTF line

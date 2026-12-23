@@ -20,30 +20,49 @@ var refKfuncReleases = []bpf.KernelVersion{
 	{Major: 7, Minor: 0}, {Major: 7, Minor: 1}, {Major: 7, Minor: 2}, {Major: 7, Minor: 3},
 }
 
-// refKfuncTarget reports whether the program types and releases of
-// the cells hold for this walk, and whether the kernel lets the program call
-// the kfuncs. The cells show Linux 6.6 refusing the first kfunc of every one of
-// these programs, from 6.12 only raw tracepoint programs still being
-// refused, until 7.0 takes them too.
-func (w *walker) refKfuncTarget() (allowed bool, err error) {
-	switch w.p.Type {
-	case progs.TypeTracepoint, progs.TypePerfEvent, progs.TypeRawTracepoint, progs.TypeSyscall:
-	default:
+// refKfuncTypes are the program types of the cells and the oracle runs, with
+// the first release that lets them call the kfuncs of tasks and cgroups; nil
+// is none up to 7.3.
+var refKfuncTypes = map[progs.Type]*bpf.KernelVersion{
+	progs.TypeSchedCLS:      {Major: 6, Minor: 6},
+	progs.TypeTracepoint:    {Major: 6, Minor: 12},
+	progs.TypePerfEvent:     {Major: 6, Minor: 12},
+	progs.TypeSyscall:       {Major: 6, Minor: 12},
+	progs.TypeXDP:           {Major: 6, Minor: 12},
+	progs.TypeCgroupDevice:  {Major: 6, Minor: 12},
+	progs.TypeCgroupSKB:     {Major: 6, Minor: 12},
+	progs.TypeCgroupSock:    {Major: 6, Minor: 12},
+	progs.TypeCgroupSysctl:  {Major: 6, Minor: 12},
+	progs.TypeSockOps:       {Major: 6, Minor: 18},
+	progs.TypeRawTracepoint: {Major: 7},
+
+	progs.TypeSocketFilter: nil, progs.TypeKprobe: nil, progs.TypeSchedACT: nil, progs.TypeLWTIn: nil, progs.TypeLWTXmit: nil,
+	progs.TypeSKSKB: nil, progs.TypeSKMsg: nil, progs.TypeRawTracepointWritable: nil, progs.TypeFlowDissector: nil,
+}
+
+// refKfuncTarget reports whether the kernel lets the program call the kfuncs
+// for objects of the struct object. Program types and releases that neither
+// the cells nor the oracle cover are not judged. The kfuncs of cpumasks are
+// offered to the tracing types and syscall programs alone.
+func (w *walker) refKfuncTarget(object string) (allowed bool, err error) {
+	from, ok := refKfuncTypes[w.p.Type]
+	if !ok {
 		return false, notImpl("task, cgroup and cpumask kfuncs in %v programs", w.p.Type)
+	}
+	if object == "bpf_cpumask" {
+		switch w.p.Type {
+		case progs.TypeTracepoint, progs.TypePerfEvent, progs.TypeRawTracepoint, progs.TypeSyscall:
+		default:
+			from = nil
+		}
 	}
 	v := w.c.features.Kernel()
 	if v.IsZero() {
-		return true, nil
+		return from != nil, nil
 	}
 	for _, r := range refKfuncReleases {
 		if v.Major == r.Major && v.Minor == r.Minor {
-			switch {
-			case v.Major == 6 && v.Minor == 6:
-				return false, nil
-			case v.Major == 7:
-				return true, nil
-			}
-			return w.p.Type != progs.TypeRawTracepoint, nil
+			return from != nil && r.AtLeast(*from), nil
 		}
 	}
 	return false, notImpl("task, cgroup and cpumask kfuncs on Linux %d.%d", v.Major, v.Minor)
@@ -57,7 +76,12 @@ func (w *walker) currentTask(st *verifierState) error {
 	if w.trace != nil {
 		return notImpl("helper get_current_task_btf in %v programs", w.p.Type)
 	}
-	if _, err := w.refKfuncTarget(); err != nil {
+	switch w.p.Type {
+	case progs.TypeTracepoint, progs.TypePerfEvent, progs.TypeRawTracepoint, progs.TypeSyscall:
+	default:
+		return notImpl("helper get_current_task_btf in %v programs", w.p.Type)
+	}
+	if _, err := w.refKfuncTarget("task_struct"); err != nil {
 		return err
 	}
 	id, err := w.kernelStruct("task_struct")
@@ -135,7 +159,7 @@ type refKfunc struct {
 
 // call runs a call of the kfunc.
 func (k refKfunc) call(w *walker, st *verifierState, pc int) error {
-	allowed, err := w.refKfuncTarget()
+	allowed, err := w.refKfuncTarget(k.object)
 	if err != nil {
 		return err
 	}
@@ -196,11 +220,11 @@ func (k refKfunc) call(w *walker, st *verifierState, pc int) error {
 // refKfuncs are the kfuncs of this file, by name.
 var refKfuncs = map[string]refKfunc{
 	"bpf_task_from_pid":    {object: "task_struct", args: []kfuncArg{argScalar}, ret: retRefOrNull, first: true},
-	"bpf_task_acquire":     {object: "task_struct", args: []kfuncArg{argRef}, ret: retRefOrNull},
-	"bpf_task_release":     {object: "task_struct", args: []kfuncArg{argRef}, release: true},
+	"bpf_task_acquire":     {object: "task_struct", args: []kfuncArg{argRef}, ret: retRefOrNull, first: true},
+	"bpf_task_release":     {object: "task_struct", args: []kfuncArg{argRef}, release: true, first: true},
 	"bpf_cgroup_from_id":   {object: "cgroup", args: []kfuncArg{argScalar}, ret: retRefOrNull, first: true},
-	"bpf_cgroup_acquire":   {object: "cgroup", args: []kfuncArg{argRef}, ret: retRefOrNull},
-	"bpf_cgroup_release":   {object: "cgroup", args: []kfuncArg{argRef}, release: true},
+	"bpf_cgroup_acquire":   {object: "cgroup", args: []kfuncArg{argRef}, ret: retRefOrNull, first: true},
+	"bpf_cgroup_release":   {object: "cgroup", args: []kfuncArg{argRef}, release: true, first: true},
 	"bpf_cpumask_create":   {object: "bpf_cpumask", ret: retRefOrNull, first: true},
 	"bpf_cpumask_acquire":  {object: "bpf_cpumask", args: []kfuncArg{argRef}, ret: retRef},
 	"bpf_cpumask_release":  {object: "bpf_cpumask", args: []kfuncArg{argRef}, release: true},
@@ -211,7 +235,7 @@ var refKfuncs = map[string]refKfunc{
 // kernelObject reports whether r points to a kernel object that a helper or
 // pointer arithmetic may not take without rules of their own.
 func (r *regState) kernelObject() bool {
-	if r.BTFWalked || r.BTFWeak || r.BTFTrusted {
+	if r.BTFWalked || r.BTFWeak || r.BTFTrusted || r.BTFUntrusted {
 		return true
 	}
 	return (r.Type == PtrToBTFID || r.Type == PtrToBTFIDOrNull) && r.BTFKernel && r.Ref != 0

@@ -30,7 +30,7 @@ func TestNotImplementedNamesInstruction(t *testing.T) {
 		slot += in.Slots()
 	}
 	_, err := Verify(&Program{Instructions: insns, Type: progs.TypeSchedCLS, GPL: true, Maps: []MapSpec{m}})
-	want := "verifier: not implemented: access to a kptr field of a map value (insn " + strconv.Itoa(slot) + ")"
+	want := "verifier: not implemented: struct task_struct without the kernel's BTF (insn " + strconv.Itoa(slot) + ")"
 	if !errors.Is(err, ErrNotImplemented) || err.Error() != want {
 		t.Errorf("got %v, want %q", err, want)
 	}

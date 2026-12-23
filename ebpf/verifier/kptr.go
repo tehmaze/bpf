@@ -104,6 +104,7 @@ func (w *walker) kptrAccess(r *regState, insnOff, size int, write bool, val *reg
 	}
 	p := newPtr(PtrToBTFIDOrNull, 0)
 	p.BTFID, p.BTFKernel, p.BTFUntrusted, p.ID = id, true, true, w.newID()
+	p.BTFGuarded = kind == maps.KptrReferenced && !w.p.sleepable()
 	return p, true, nil
 }
 

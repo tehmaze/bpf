@@ -234,7 +234,7 @@ func TestRefKfuncReferences(t *testing.T) {
 		{"release before the null check", func(a *ebpf.Assembler) {
 			a.Emit(ebpf.Mov64Imm(r1, 0), kcall(xCgroupFromID), ebpf.Mov64Reg(r1, r0), kcall(xCgroupRelease))
 			exit0(a)
-		}, true, ""},
+		}, false, "possibly NULL pointer"},
 		{"load before the null check", func(a *ebpf.Assembler) {
 			a.Emit(ebpf.Mov64Imm(r1, 0), kcall(xTaskFromPID), ebpf.LdxW(r2, r0, 0))
 			exit0(a)
@@ -243,12 +243,12 @@ func TestRefKfuncReferences(t *testing.T) {
 			a.Emit(ebpf.Mov64Imm(r1, 0), kcall(xCgroupFromID), ebpf.JeqImm(r0, 0, 5), ebpf.Mov64Reg(r6, r0),
 				ebpf.Mov64Reg(r1, r6), kcall(xCgroupRelease), ebpf.Mov64Reg(r1, r6), kcall(xCgroupRelease))
 			exit0(a)
-		}, true, ""},
+		}, false, "is scalar, expected a pointer to struct cgroup"},
 		{"release of another struct", func(a *ebpf.Assembler) {
 			a.Emit(ebpf.Mov64Imm(r1, 0), kcall(xCgroupFromID), ebpf.JeqImm(r0, 0, 2), ebpf.Mov64Reg(r1, r0),
 				kcall(xTaskRelease))
 			exit0(a)
-		}, true, ""},
+		}, false, "is a pointer to struct cgroup"},
 		{"pointer for the scalar", func(a *ebpf.Assembler) {
 			a.Emit(ebpf.Mov64Reg(r1, r10), kcall(xCgroupFromID))
 			exit0(a)
@@ -256,7 +256,7 @@ func TestRefKfuncReferences(t *testing.T) {
 		{"current task as a kfunc argument", func(a *ebpf.Assembler) {
 			a.Emit(ebpf.CallImm(hGetCurrentTaskBTF), ebpf.Mov64Reg(r1, r0), kcall(xTaskAcquire))
 			exit0(a)
-		}, true, ""},
+		}, false, "Unreleased reference"},
 		{"pointer member of the current task", func(a *ebpf.Assembler) {
 			a.Emit(ebpf.CallImm(hGetCurrentTaskBTF), ebpf.LdxDW(r1, r0, 8))
 			exit0(a)
@@ -316,28 +316,34 @@ func TestRefKfuncNotGPL(t *testing.T) {
 	}
 }
 
-// TestBTFTrustedPrunes checks that two pointers that differ only in being
-// trusted are told apart in both orders, by the pruning cover and by the
-// loop check.
-func TestBTFTrustedPrunes(t *testing.T) {
-	for _, typ := range []ValueType{PtrToBTFID, PtrToBTFIDOrNull} {
-		a := newPtr(typ, 0)
-		a.BTFID, a.BTFKernel = 3, true
-		if typ == PtrToBTFIDOrNull {
-			a.ID = 1
-		}
-		b := a
-		b.BTFTrusted = true
-		for _, pair := range [][2]regState{{a, b}, {b, a}} {
-			if regCovers(&pair[0], &pair[1], map[uint32]uint32{}) {
-				t.Errorf("%v: %+v covers %+v", typ, pair[0], pair[1])
+// TestBTFMarksPrune checks that two pointers that differ only in what the
+// kernel vouches for are told apart in both orders, by the pruning cover and
+// by the loop check.
+func TestBTFMarksPrune(t *testing.T) {
+	for name, mark := range map[string]func(r *regState){
+		"trusted":   func(r *regState) { r.BTFTrusted = true },
+		"untrusted": func(r *regState) { r.BTFUntrusted = true },
+		"guarded":   func(r *regState) { r.BTFGuarded = true },
+	} {
+		for _, typ := range []ValueType{PtrToBTFID, PtrToBTFIDOrNull} {
+			a := newPtr(typ, 0)
+			a.BTFID, a.BTFKernel = 3, true
+			if typ == PtrToBTFIDOrNull {
+				a.ID = 1
 			}
-			if regIdentical(&pair[0], &pair[1], map[uint32]uint32{}, map[uint32]uint32{}) {
-				t.Errorf("%v: %+v is identical to %+v", typ, pair[0], pair[1])
+			b := a
+			mark(&b)
+			for _, pair := range [][2]regState{{a, b}, {b, a}} {
+				if regCovers(&pair[0], &pair[1], map[uint32]uint32{}) {
+					t.Errorf("%s %v: %+v covers %+v", name, typ, pair[0], pair[1])
+				}
+				if regIdentical(&pair[0], &pair[1], map[uint32]uint32{}, map[uint32]uint32{}) {
+					t.Errorf("%s %v: %+v is identical to %+v", name, typ, pair[0], pair[1])
+				}
 			}
-		}
-		if !regCovers(&a, &a, map[uint32]uint32{}) || !regCovers(&b, &b, map[uint32]uint32{}) {
-			t.Errorf("%v: a pointer does not cover itself", typ)
+			if !regCovers(&a, &a, map[uint32]uint32{}) || !regCovers(&b, &b, map[uint32]uint32{}) {
+				t.Errorf("%s %v: a pointer does not cover itself", name, typ)
+			}
 		}
 	}
 }

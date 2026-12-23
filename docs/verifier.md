@@ -149,7 +149,7 @@ These programs come back unverified. The message names what was missing.
   hash and per-CPU maps. A load from a field and `bpf_kptr_xchg` need the
   kernel BTF. Not judged are per-CPU kptrs, objects that the program allocates,
   fields in inner maps and in tracing programs that attach to a function, and
-  `bpf_task_acquire` on a pointer that was loaded from a field.
+  acquiring a task that was reached through a member of a loaded one.
 - Some uses of timers: one in the values of an inner map, one in a fentry,
   fexit or LSM program, a timer callback that makes a tail call, one that takes
   a spin lock before Linux 6.6, and in a sleepable program one that calls a

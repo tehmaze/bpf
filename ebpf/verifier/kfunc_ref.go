@@ -118,7 +118,8 @@ const (
 	argScalar kfuncArg = iota + 1
 
 	// argRef is a non-null pointer to the struct of the kfunc that holds
-	// a reference.
+	// a reference. A kfunc that acquires a task or a cgroup also takes one
+	// that the kernel keeps for the program: see [walker.refArg].
 	argRef
 )
 
@@ -188,9 +189,8 @@ func (k refKfunc) call(w *walker, st *verifierState, pc int) error {
 				return notImpl("kfunc %s with a pointer for a scalar", name)
 			}
 		case argRef:
-			if c, ok := r.Var.IsConst(); r.Type != PtrToBTFID || !r.BTFKernel || r.BTFWalked || r.BTFWeak ||
-				r.BTFID != id || r.Ref == 0 || !st.holds(r.Ref) || r.Off != 0 || !ok || c != 0 {
-				return notImpl("kfunc %s with R%d that is not a reference to struct %s", name, regno, k.object)
+			if err := w.refArg(st, k, name, regno, id); err != nil {
+				return err
 			}
 			ref = r.Ref
 		}
@@ -215,6 +215,52 @@ func (k refKfunc) call(w *walker, st *verifierState, pc int) error {
 	}
 	kfuncResult(st, r0)
 	return nil
+}
+
+// refArg checks the pointer in R<regno>, an argRef argument of the kfunc k,
+// called name, whose struct has the ID id.
+func (w *walker) refArg(st *verifierState, k refKfunc, name string, regno int, id uint32) error {
+	r := &st.cur().Regs[regno]
+	unjudged := notImpl("kfunc %s with R%d that is not a reference to struct %s", name, regno, k.object)
+	if !kptrObject(k.object) {
+		if c, ok := r.Var.IsConst(); r.Type != PtrToBTFID || !r.BTFKernel || r.BTFWalked || r.BTFWeak ||
+			r.BTFID != id || r.Ref == 0 || !st.holds(r.Ref) || r.Off != 0 || !ok || c != 0 {
+			return unjudged
+		}
+		return nil
+	}
+	switch r.Type {
+	case Scalar, PtrToStack, PtrToMapValue, PtrToCtx:
+		return errf(KindHelper, "%s R%d is %s, expected a pointer to struct %s", name, regno, typeName(r), k.object)
+	case PtrToBTFID, PtrToBTFIDOrNull:
+	default:
+		return unjudged
+	}
+	if c, ok := r.Var.IsConst(); !r.BTFKernel || r.BTFWalked || r.Off != 0 || !ok || c != 0 {
+		return unjudged
+	}
+	owned := r.Ref != 0 && st.holds(r.Ref)
+	if !owned && !r.BTFUntrusted && !r.BTFTrusted {
+		return unjudged
+	}
+	if r.Type == PtrToBTFIDOrNull {
+		return errf(KindHelper, "possibly NULL pointer passed to %s R%d", name, regno)
+	}
+	if r.BTFID != id {
+		for _, other := range []string{"task_struct", "cgroup"} {
+			if o, err := w.kernelStruct(other); err == nil && o == r.BTFID {
+				return errf(KindHelper, "%s R%d is a pointer to struct %s, expected struct %s", name, regno, other, k.object)
+			}
+		}
+		return unjudged
+	}
+	switch {
+	case owned, !k.release && (r.BTFTrusted || r.BTFGuarded):
+		return nil
+	case k.release:
+		return errf(KindHelper, "release kernel function %s expects a pointer that holds a reference in R%d", name, regno)
+	}
+	return errf(KindHelper, "%s R%d must be a pointer that the kernel keeps valid", name, regno)
 }
 
 // refKfuncs are the kfuncs of this file, by name.

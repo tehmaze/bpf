@@ -78,6 +78,9 @@ type kvCase struct {
 	// jump to "out" ends it.
 	main kvPart
 
+	// sub is a function that main calls by the label "sub", or nil.
+	sub kvPart
+
 	// ref says that the program needs the referenced fields.
 	ref bool
 
@@ -153,6 +156,10 @@ func checkKptr(t *testing.T, k bpf.KernelVersion, rel string, vmlinux *btf.Spec,
 	c.main(env)
 	a.Label("out")
 	a.Emit(ebpf.Mov64Imm(cR0, 0), ebpf.Exit())
+	if c.sub != nil {
+		a.Label("sub")
+		c.sub(env)
+	}
 	if missing != "" {
 		t.Logf("no kfunc %s for %s", missing, c.name)
 		return
@@ -627,6 +634,176 @@ func TestOracleKptrXchg(t *testing.T) {
 	} {
 		for _, prop := range []bool{false, true} {
 			cases = append(cases, kvCase{name: fmt.Sprintf("%s, proprietary %v", name, prop), main: main, ref: name != "a read", proprietary: prop})
+		}
+	}
+	runKptrs(t, cases)
+}
+
+// TestOracleKptrAcquire passes pointers that the program does not own to the
+// kfuncs that acquire and release tasks and cgroups.
+func TestOracleKptrAcquire(t *testing.T) {
+	var cases []kvCase
+	const taskAcquire, cgroupAcquire = "bpf_task_acquire", "bpf_cgroup_acquire"
+	types := []progs.Type{progs.TypeSchedCLS, progs.TypeTracepoint, progs.TypeSyscall}
+	add := func(name string, main, sub kvPart) {
+		for _, typ := range types {
+			cases = append(cases, kvCase{name: name, typ: typ, main: main, sub: sub, ref: true})
+		}
+	}
+	each := func(name string, main kvPart) { add(name, main, nil) }
+	arg := func(r ebpf.Register) kvPart { return kvEmit(ebpf.Mov64Reg(cR1, r)) }
+	isNull := func(r ebpf.Register) kvPart {
+		return func(e *kvEnv) { e.Jump(ebpf.JeqImm(r, 0, 0), "out") }
+	}
+	load := func(off int16) kvPart { return kvSeq(kvEmit(ebpf.LdxDW(cR8, cR7, off)), isNull(cR8)) }
+	drop := func(kfunc string) kvPart { return kvSeq(kvOut, arg(cR0), kvKfunc(kfunc)) }
+	acquire := func(r ebpf.Register) kvPart { return kvSeq(arg(r), kvKfunc(taskAcquire), drop(taskRelease)) }
+	member := func(dst, src ebpf.Register, of, name string) kvPart {
+		return func(e *kvEnv) { e.Emit(ebpf.LdxDW(dst, src, e.member(of, name))) }
+	}
+	for _, f := range []struct {
+		name string
+		off  int16
+	}{{"a referenced task", kvRef}, {"a referenced cgroup", kvCgroup}, {"an unreferenced task", kvWeak}, {"an unreferenced cgroup", kvWeakCgroup}} {
+		for _, k := range [][2]string{{taskAcquire, taskRelease}, {cgroupAcquire, cgroupRelease}} {
+			each(f.name+" to "+k[0], kvSeq(load(f.off), arg(cR8), kvKfunc(k[0]), drop(k[1])))
+			each(f.name+" to "+k[0]+", not checked", kvSeq(kvEmit(ebpf.LdxDW(cR8, cR7, f.off)), arg(cR8), kvKfunc(k[0]), drop(k[1])))
+			each(f.name+" to "+k[1], kvSeq(load(f.off), arg(cR8), kvKfunc(k[1])))
+			each(f.name+" to "+k[1]+", not checked", kvSeq(kvEmit(ebpf.LdxDW(cR1, cR7, f.off)), kvKfunc(k[1])))
+		}
+	}
+	for _, v := range []struct {
+		name string
+		set  kvPart
+	}{
+		{"zero", kvEmit(ebpf.Mov64Imm(cR1, 0))}, {"one", kvEmit(ebpf.Mov64Imm(cR1, 1))},
+		{"a number", kvEmit(ebpf.CallImm(ebpf.HelperKtimeGetNS), ebpf.Mov64Reg(cR1, cR0))},
+		{"a loaded pointer that is null", func(e *kvEnv) {
+			e.Emit(ebpf.LdxDW(cR1, cR7, kvRef))
+			e.Jump(ebpf.JneImm(cR1, 0, 0), "out")
+		}},
+		{"the stack", kvEmit(ebpf.StDW(cR10, -8, 0), ebpf.Mov64Reg(cR1, cR10), ebpf.Add64Imm(cR1, -8))},
+		{"the value", arg(cR7)}, {"the context", arg(cR6)}, {"nothing", kvEmit(ebpf.CallImm(ebpf.HelperKtimeGetNS))},
+	} {
+		each(v.name+" acquired", kvSeq(v.set, kvKfunc(taskAcquire), drop(taskRelease)))
+		each(v.name+" released", kvSeq(v.set, kvKfunc(taskRelease)))
+	}
+	each("an acquire that leaks", kvSeq(load(kvRef), arg(cR8), kvKfunc(taskAcquire)))
+	each("the result used unchecked", kvSeq(load(kvRef), arg(cR8), kvKfunc(taskAcquire), arg(cR0), kvKfunc(taskRelease)))
+	each("the result acquired unchecked", kvSeq(load(kvRef), arg(cR8), kvKfunc(taskAcquire), kvEmit(ebpf.Mov64Reg(cR9, cR0)), arg(cR0), kvKfunc(taskAcquire), drop(taskRelease)))
+	each("the result put into the field", kvSeq(load(kvRef), arg(cR8), kvKfunc(taskAcquire), kvOut, kvPut(cR0, kvRef, taskRelease)))
+	each("the loaded pointer acquired twice", kvSeq(load(kvRef), acquire(cR8), acquire(cR8)))
+	each("the loaded pointer released after its acquire", kvSeq(load(kvRef), arg(cR8), kvKfunc(taskAcquire), kvOut, arg(cR8), kvKfunc(taskRelease)))
+	each("the loaded pointer read after its acquire", kvSeq(load(kvRef), acquire(cR8), func(e *kvEnv) { e.Emit(ebpf.LdxW(cR1, cR8, e.member("task_struct", "pid"))) }))
+	each("an acquire after an addition", kvSeq(load(kvRef), kvEmit(ebpf.Add64Imm(cR8, 8)), acquire(cR8)))
+	each("an acquire after an addition and back", kvSeq(load(kvRef), kvEmit(ebpf.Add64Imm(cR8, 8), ebpf.Add64Imm(cR8, -8)), acquire(cR8)))
+	each("an acquire from the stack", kvSeq(load(kvRef), kvEmit(ebpf.StxDW(cR10, cR8, -8), ebpf.LdxDW(cR9, cR10, -8)), acquire(cR9)))
+	each("an acquire through an unreferenced field", kvSeq(load(kvRef), kvEmit(ebpf.StxDW(cR7, cR8, kvWeak)), load(kvWeak), acquire(cR8)))
+	each("an acquire after a store into an unreferenced field", kvSeq(load(kvRef), kvEmit(ebpf.StxDW(cR7, cR8, kvWeak)), acquire(cR8)))
+	each("an acquire after an exchange of the field", kvSeq(kvEmit(ebpf.LdxDW(cR9, cR7, kvRef)), kvTake(kvRef), kvEmit(ebpf.Mov64Reg(cR8, cR0)), isNull(cR8), arg(cR8), kvKfunc(taskRelease), isNull(cR9), acquire(cR9)))
+	each("an acquire after a helper", kvSeq(load(kvRef), kvEmit(ebpf.CallImm(ebpf.HelperKtimeGetNS)), acquire(cR8)))
+	each("an acquire of the leader of a loaded task", kvSeq(load(kvRef), member(cR9, cR8, "task_struct", "group_leader"), isNull(cR9), acquire(cR9)))
+	each("an acquire of the leader of a loaded task, not checked", kvSeq(load(kvRef), member(cR9, cR8, "task_struct", "group_leader"), acquire(cR9)))
+	each("an acquire of the real parent of a loaded task", kvSeq(load(kvRef), member(cR9, cR8, "task_struct", "real_parent"), isNull(cR9), acquire(cR9)))
+	each("an acquire of the leader of an unreferenced task", kvSeq(load(kvWeak), member(cR9, cR8, "task_struct", "group_leader"), isNull(cR9), acquire(cR9)))
+	each("the current task acquired", kvSeq(kvEmit(ebpf.CallImm(ebpf.HelperGetCurrentTaskBTF)), acquire(cR0)))
+	each("the current task acquired as a cgroup", kvSeq(kvEmit(ebpf.CallImm(ebpf.HelperGetCurrentTaskBTF)), arg(cR0), kvKfunc(cgroupAcquire), drop(cgroupRelease)))
+	each("the current task released", kvSeq(kvEmit(ebpf.CallImm(ebpf.HelperGetCurrentTaskBTF)), arg(cR0), kvKfunc(taskRelease)))
+	each("the leader of the current task acquired", kvSeq(kvEmit(ebpf.CallImm(ebpf.HelperGetCurrentTaskBTF)), member(cR9, cR0, "task_struct", "group_leader"), acquire(cR9)))
+	either := func(a, b kvPart) kvPart {
+		return func(e *kvEnv) {
+			e.Emit(ebpf.CallImm(ebpf.HelperKtimeGetNS))
+			e.Jump(ebpf.JeqImm(cR0, 7, 0), "yes")
+			b(e)
+			e.Jump(ebpf.JA(0), "join")
+			e.Label("yes")
+			a(e)
+			e.Label("join")
+		}
+	}
+	owned := kvSeq(kvTake(kvRef), kvOut, kvEmit(ebpf.Mov64Reg(cR8, cR0)))
+	current := kvEmit(ebpf.CallImm(ebpf.HelperGetCurrentTaskBTF), ebpf.Mov64Reg(cR8, cR0))
+	for name, p := range map[string][2]kvPart{
+		"a referenced or an unreferenced one": {load(kvRef), load(kvWeak)}, "a task or a cgroup": {load(kvRef), load(kvCgroup)},
+		"a loaded or an unchecked one": {load(kvRef), kvEmit(ebpf.LdxDW(cR8, cR7, kvRef))}, "a loaded or an owned one": {load(kvRef), owned},
+		"a loaded one or zero": {load(kvRef), kvEmit(ebpf.Mov64Imm(cR8, 0))}, "a loaded one or the current task": {load(kvRef), current},
+		"an unreferenced one or the current task": {load(kvWeak), current},
+	} {
+		each(name+", acquired", kvSeq(either(p[0], p[1]), acquire(cR8)))
+		each(name+", acquired, the other way round", kvSeq(either(p[1], p[0]), acquire(cR8)))
+	}
+	call := func(e *kvEnv) { e.Call("sub") }
+	done := kvEmit(ebpf.Mov64Imm(cR0, 0), ebpf.Exit())
+	inSub := func(e *kvEnv) {
+		e.Emit(ebpf.LdMapValue(cR7, kvArray, 0), ebpf.LdxDW(cR1, cR7, kvRef))
+		e.Jump(ebpf.JeqImm(cR1, 0, 0), "subout")
+		e.kfunc(taskAcquire)
+		e.Jump(ebpf.JeqImm(cR0, 0, 0), "subout")
+		e.Emit(ebpf.Mov64Reg(cR1, cR0))
+		e.kfunc(taskRelease)
+		e.Label("subout")
+		done(e)
+	}
+	argSub := func(e *kvEnv) {
+		e.kfunc(taskAcquire)
+		e.Jump(ebpf.JeqImm(cR0, 0, 0), "subout")
+		e.Emit(ebpf.Mov64Reg(cR1, cR0))
+		e.kfunc(taskRelease)
+		e.Label("subout")
+		done(e)
+	}
+	add("a function that loads and acquires", call, inSub)
+	add("a function that acquires its argument", kvSeq(load(kvRef), arg(cR8), call), argSub)
+	add("a function that acquires an unreferenced argument", kvSeq(load(kvWeak), arg(cR8), call), argSub)
+	add("a function that acquires an unchecked argument", kvSeq(kvEmit(ebpf.LdxDW(cR1, cR7, kvRef)), call), argSub)
+	add("an acquire after a function", kvSeq(load(kvRef), call, acquire(cR8)), done)
+	add("an acquire of what a function loads", kvSeq(call, kvOut, acquire(cR0)), kvEmit(ebpf.LdMapValue(cR1, kvArray, 0), ebpf.LdxDW(cR0, cR1, kvRef), ebpf.Exit()))
+	lock := kvEmit(ebpf.LdMapValue(cR9, kvLocked, 0), ebpf.Mov64Reg(cR1, cR9), ebpf.CallImm(ebpf.HelperSpinLock))
+	unlock := kvEmit(ebpf.Mov64Reg(cR1, cR9), ebpf.CallImm(ebpf.HelperSpinUnlock))
+	for name, main := range map[string]kvPart{
+		"an acquire after a lock":                     kvSeq(load(kvRef), lock, unlock, acquire(cR8)),
+		"an acquire of a pointer loaded under a lock": kvSeq(lock, kvEmit(ebpf.LdxDW(cR8, cR7, kvRef)), unlock, isNull(cR8), acquire(cR8)),
+		"an acquire under a lock":                     kvSeq(load(kvRef), lock, arg(cR8), kvKfunc(taskAcquire), kvEmit(ebpf.Mov64Reg(cR8, cR0)), unlock, kvEmit(ebpf.Mov64Reg(cR0, cR8)), drop(taskRelease)),
+	} {
+		for _, typ := range []progs.Type{progs.TypeSchedCLS, progs.TypeXDP} {
+			cases = append(cases, kvCase{name: name, typ: typ, main: main, ref: true, locked: true})
+		}
+	}
+	for _, prop := range []bool{false, true} {
+		cases = append(cases, kvCase{name: fmt.Sprintf("an acquire, proprietary %v", prop), main: kvSeq(load(kvRef), acquire(cR8)), ref: true, proprietary: prop})
+	}
+	begin, end := kvKfunc("bpf_rcu_read_lock"), kvKfunc("bpf_rcu_read_unlock")
+	each("an acquire in a read-side section", kvSeq(begin, kvEmit(ebpf.LdxDW(cR8, cR7, kvRef)), func(e *kvEnv) {
+		e.Jump(ebpf.JeqImm(cR8, 0, 0), "none")
+		e.Emit(ebpf.Mov64Reg(cR1, cR8))
+		e.kfunc(taskAcquire)
+		e.Emit(ebpf.Mov64Reg(cR8, cR0))
+		end(e)
+		e.Emit(ebpf.Mov64Reg(cR0, cR8))
+		drop(taskRelease)(e)
+		e.Jump(ebpf.JA(0), "out")
+		e.Label("none")
+		end(e)
+	}))
+	each("an acquire after a read-side section", kvSeq(begin, kvEmit(ebpf.LdxDW(cR8, cR7, kvRef)), end, isNull(cR8), acquire(cR8)))
+	each("an acquire of a pointer from before a read-side section", kvSeq(load(kvRef), begin, end, acquire(cR8)))
+	for _, m := range []int32{kvHash, kvPerCPU, kvPerCPUHash, kvLRU} {
+		each(fmt.Sprintf("an acquire from map %d", m), kvSeq(kvLookup(m), kvOut, kvEmit(ebpf.LdxDW(cR8, cR0, kvRef)), isNull(cR8), acquire(cR8)))
+	}
+	for _, typ := range []progs.Type{
+		progs.TypeSocketFilter, progs.TypeKprobe, progs.TypeSchedACT, progs.TypeXDP, progs.TypePerfEvent,
+		progs.TypeCgroupSKB, progs.TypeCgroupSock, progs.TypeLWTIn, progs.TypeLWTXmit, progs.TypeSockOps, progs.TypeSKSKB, progs.TypeCgroupDevice, progs.TypeSKMsg,
+		progs.TypeRawTracepoint, progs.TypeCgroupSysctl, progs.TypeRawTracepointWritable, progs.TypeFlowDissector,
+	} {
+		for name, main := range map[string]kvPart{
+			"a loaded task acquired":           kvSeq(load(kvRef), acquire(cR8)),
+			"an unreferenced task acquired":    kvSeq(load(kvWeak), acquire(cR8)),
+			"a loaded cgroup acquired":         kvSeq(load(kvCgroup), arg(cR8), kvKfunc(cgroupAcquire), drop(cgroupRelease)),
+			"a loaded task released":           kvSeq(load(kvRef), arg(cR8), kvKfunc(taskRelease)),
+			"the current task acquired":        kvSeq(kvEmit(ebpf.CallImm(ebpf.HelperGetCurrentTaskBTF)), acquire(cR0)),
+			"a loaded task acquired unchecked": kvSeq(kvEmit(ebpf.LdxDW(cR8, cR7, kvRef)), acquire(cR8)),
+		} {
+			cases = append(cases, kvCase{name: name, typ: typ, main: main, ref: true})
 		}
 	}
 	runKptrs(t, cases)

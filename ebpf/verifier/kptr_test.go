@@ -154,7 +154,7 @@ func TestKptrLoaded(t *testing.T) {
 			{"into the unreferenced field", []ebpf.Instruction{ebpf.StxDW(r6, r7, kptrWeak)}, accept, accept},
 			{"into the referenced field", []ebpf.Instruction{ebpf.StxDW(r6, r7, kptrOwned)}, refuse, refuse},
 			{"exchange", []ebpf.Instruction{ebpf.Mov64Reg(r2, r7), ebpf.Mov64Reg(r1, r6), ebpf.Add64Imm(r1, kptrOwned), ebpf.CallImm(hKptrXchg)}, refuse, refuse},
-			{"release", []ebpf.Instruction{ebpf.Mov64Reg(r1, r7), kcall(xTaskRelease)}, unjudged, unjudged},
+			{"release", []ebpf.Instruction{ebpf.Mov64Reg(r1, r7), kcall(xTaskRelease)}, refuse, refuse},
 			{"probe_read_kernel", []ebpf.Instruction{ebpf.Mov64Reg(r1, r10), ebpf.Add64Imm(r1, -8), ebpf.Mov64Imm(r2, 8), ebpf.Mov64Reg(r3, r7), ebpf.CallImm(hProbeReadKernel)}, accept, accept},
 		} {
 			for _, null := range []bool{true, false} {
@@ -174,6 +174,85 @@ func TestKptrLoaded(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// TestKptrAcquire passes pointers that the program does not own to the kfuncs
+// that acquire and release tasks and cgroups, as TestOracleKptrAcquire does.
+func TestKptrAcquire(t *testing.T) {
+	load := func(off int16) func(a *ebpf.Assembler) {
+		return func(a *ebpf.Assembler) {
+			a.Emit(ebpf.LdxDW(r8, r6, off))
+			a.Jump(ebpf.JeqImm(r8, 0, 0), "out")
+		}
+	}
+	// acquire takes and gives back a reference to what R8 points to.
+	acquire := func(get, put int32) func(a *ebpf.Assembler) {
+		return func(a *ebpf.Assembler) {
+			a.Emit(ebpf.Mov64Reg(r1, r8), kcall(get))
+			a.Jump(ebpf.JeqImm(r0, 0, 0), "out")
+			a.Emit(ebpf.Mov64Reg(r1, r0), kcall(put))
+		}
+	}
+	task, cgroup := acquire(xTaskAcquire, xTaskRelease), acquire(xCgroupAcquire, xCgroupRelease)
+	current := kptrProg(ebpf.CallImm(hGetCurrentTaskBTF), ebpf.Mov64Reg(r8, r0))
+	seq := func(parts ...func(a *ebpf.Assembler)) func(a *ebpf.Assembler) {
+		return func(a *ebpf.Assembler) {
+			for _, p := range parts {
+				p(a)
+			}
+		}
+	}
+	either := func(first, second func(a *ebpf.Assembler)) func(a *ebpf.Assembler) {
+		return func(a *ebpf.Assembler) {
+			a.Emit(ebpf.LdxDW(r9, r6, 0))
+			a.Jump(ebpf.JeqImm(r9, 7, 0), "second")
+			first(a)
+			a.Jump(ebpf.JA(0), "join")
+			a.Label("second")
+			second(a)
+			a.Label("join")
+		}
+	}
+	for _, tc := range []struct {
+		name string
+		prog func(a *ebpf.Assembler)
+
+		// want is the verdict in a tracepoint program, sleeps the one in a
+		// syscall program, which can sleep.
+		want, sleeps verdictWant
+	}{
+		{"a referenced task", seq(load(kptrOwned), task), accept, refuse},
+		{"a referenced cgroup", seq(load(kptrCgroup), cgroup), accept, refuse},
+		{"an unreferenced task", seq(load(kptrWeak), task), refuse, refuse},
+		{"a task as a cgroup", seq(load(kptrOwned), cgroup), refuse, refuse},
+		{"a cgroup as a task", seq(load(kptrCgroup), task), refuse, refuse},
+		{"unchecked", seq(kptrProg(ebpf.LdxDW(r8, r6, kptrOwned)), task), refuse, refuse},
+		{"twice", seq(load(kptrOwned), task, task), accept, refuse},
+		{"leaked", seq(load(kptrOwned), kptrProg(ebpf.Mov64Reg(r1, r8), kcall(xTaskAcquire))), refuse, refuse},
+		{"through the unreferenced field", seq(load(kptrOwned), kptrProg(ebpf.StxDW(r6, r8, kptrWeak)), load(kptrWeak), task), refuse, refuse},
+		{"from the stack", seq(load(kptrOwned), kptrProg(ebpf.StxDW(r10, r8, -16), ebpf.LdxDW(r8, r10, -16)), task), accept, refuse},
+		{"a member of a loaded task", seq(load(kptrOwned), kptrProg(ebpf.LdxDW(r8, r8, 8)), task), unjudged, unjudged},
+		{"zero", seq(kptrProg(ebpf.Mov64Imm(r8, 0)), task), refuse, refuse},
+		{"the stack", seq(kptrProg(ebpf.Mov64Reg(r8, r10)), task), refuse, refuse},
+		{"the map value", seq(kptrProg(ebpf.Mov64Reg(r8, r6)), task), refuse, refuse},
+		{"the current task", seq(current, task), accept, accept},
+		{"the current task as a cgroup", seq(current, cgroup), refuse, refuse},
+		{"the current task released", seq(current, kptrProg(ebpf.Mov64Reg(r1, r8), kcall(xTaskRelease))), refuse, refuse},
+		{"referenced, else unreferenced", seq(either(load(kptrOwned), load(kptrWeak)), task), refuse, refuse},
+		{"unreferenced, else referenced", seq(either(load(kptrWeak), load(kptrOwned)), task), refuse, refuse},
+		{"referenced, else the current task", seq(either(load(kptrOwned), current), task), accept, refuse},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, v := range []bpf.KernelVersion{kv(6, 12), kv(7, 3)} {
+				if err := kptrVerdict(t, progs.TypeTracepoint, v, kptrMap(), tc.prog); verdictOf(err) != tc.want {
+					t.Errorf("Linux %v: got %v, want %v", v, err, tc.want)
+				}
+				if err := kptrVerdict(t, progs.TypeSyscall, v, kptrMap(), tc.prog); verdictOf(err) != tc.sleeps {
+					t.Errorf("a program that sleeps on Linux %v: got %v, want %v", v, err, tc.sleeps)
+				}
+			}
+		})
 	}
 }
 

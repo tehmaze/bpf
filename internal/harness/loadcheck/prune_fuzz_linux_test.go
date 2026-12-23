@@ -24,7 +24,7 @@ package loadcheck_test
 // value through the entry frame's stack and reads it back unmasked, once on
 // every path and once only when a flag the callback set is on, a callback
 // that writes a slot on early branches and reads it on a branch explored last,
-// an open-coded num iterator (bpf_iter_num_*) that carries a narrow spill
+// and an open-coded num iterator (bpf_iter_num_*) that carries a narrow spill
 // across its back-edge, the same loop-carried shape away from the bpf_loop helper,
 // and a masked scalar spilled and read back narrow across a stored state, checked
 // once and used again, that shows whether a dropped spill/register link is kept.
@@ -297,16 +297,16 @@ func genFamily(rng *rand.Rand, r *recipe) {
 		// iterations, the shapes a state pruned too early would miss. valSz is
 		// 8; a mask of 3 or 7 stays in the value, 15 or 31 runs past it. p0:
 		// mode (0 direct, 1 later iteration, 2 one branch, 3 chained slots); p1:
-		// mask; p2,p3: outer and inner counts; p4: the iteration the large write
-		// starts on; p5: flag gate (the callback also sets a flag and the entry
-		// uses the value only when it is set, so a value forgotten once the loop
-		// returns shows); p6: nest a second loop (0 a single loop, 1 a loop whose
-		// callback loops); p7: the spill width of the carried value, stored and
-		// read back the same (0 one byte, 1 two, 2 four, 3 eight).
+		// mask; p2: read width (0 narrow, 1 u64); p3,p4: outer and inner counts;
+		// p5: the iteration the large write starts on; p6: flag gate (the
+		// callback also sets a flag and the entry uses the value only when it is
+		// set, so a value forgotten once the loop returns shows); p7: nest a
+		// second loop (0 a single loop, 1 a loop whose callback loops); p8: the
+		// spill width of the carried value (0 one byte, 1 two, 2 four).
 		r.valSz = 8
 		r.vals = []uint32{8}
 		m := 2 + rng.IntN(3)
-		r.p = []int{rng.IntN(4), []int{3, 7, 15, 31}[rng.IntN(4)], 1 + rng.IntN(3), m, 1 + rng.IntN(m-1), rng.IntN(2), rng.IntN(2), rng.IntN(4)}
+		r.p = []int{rng.IntN(4), []int{3, 7, 15, 31}[rng.IntN(4)], rng.IntN(2), 1 + rng.IntN(3), m, 1 + rng.IntN(m-1), rng.IntN(2), rng.IntN(2), rng.IntN(3)}
 	case "lateuse":
 		// A bpf_loop callback writes a small or a large byte into a slot on two
 		// early branches that merge, then reads it on a branch explored last.
@@ -327,15 +327,15 @@ func genFamily(rng *rand.Rand, r *recipe) {
 		// edge and reads it back unmasked to offset an 8-byte map value, the
 		// loop-carried shape away from the bpf_loop helper. The kernel probe of
 		// the loop-carried-bound fix covers bpf_loop only; this gives the
-		// iterator path its own cells. p0: spill width, stored and read back the
-		// same (0 one byte, 1 two, 2 four, 3 eight); p1: carry mode (0 direct, 1
-		// a later iteration, 2 chained through a spare slot, 3 the slot's spill
-		// size changes between iterations); p2: iterator end; p3: the iteration
-		// the large write starts on; p4: the mask on the stored byte.
+		// iterator path its own cells. p0: spill width (0 one byte, 1 two, 2
+		// four); p1: carry mode (0 direct, 1 a later iteration, 2 chained
+		// through a spare slot, 3 the slot's spill size changes between
+		// iterations); p2: read the slot as u64; p3: iterator end; p4: the
+		// iteration the large write starts on; p5: the mask on the stored byte.
 		r.valSz = 8
 		r.vals = []uint32{8}
 		cnt := 2 + rng.IntN(3)
-		r.p = []int{rng.IntN(4), rng.IntN(4), cnt, 1 + rng.IntN(cnt-1), []int{3, 7, 15, 31}[rng.IntN(4)]}
+		r.p = []int{rng.IntN(3), rng.IntN(4), rng.IntN(2), cnt, 1 + rng.IntN(cnt-1), []int{3, 7, 15, 31}[rng.IntN(4)]}
 	case "spilllink":
 		// A masked scalar spilled to a slot and read back narrow across a stored
 		// state, with no loop. From Linux 7.0 the kernel drops a spill/register
@@ -947,26 +947,22 @@ func buildNestLoop(r recipe) (prog, bool) {
 // write reaches the read slot. The map value is 8 bytes, so a mask of 3 or 7
 // stays in bounds and 15 or 31 runs past it.
 func buildLoopCarry(r recipe) (prog, bool) {
-	mode, msk := r.p[0], r.p[1]
-	n, m, thr := r.p[2], r.p[3], r.p[4]
-	flagGate, nested := r.p[5] == 1, r.p[6] == 1
-	width := []int{1, 2, 4, 8}[r.p[7]]
+	mode, msk, readU64 := r.p[0], r.p[1], r.p[2] == 1
+	n, m, thr := r.p[3], r.p[4], r.p[5]
+	flagGate, nested := r.p[6] == 1, r.p[7] == 1
+	width := []int{1, 2, 4}[r.p[8]]
 	tagN := 0
 	tag := func() string { tagN++; return strconv.Itoa(tagN) }
 	// stxW and ldxW store and load the carried value at the recipe's spill
-	// width (1, 2, 4 or 8 bytes); the value is always read back at the width it
-	// was stored, so the reload is the carry, not a wider read of a part slot.
-	// The counter in mode 1 stays a full 8 bytes.
+	// width (1, 2 or 4 bytes); the counter in mode 1 stays a full 8 bytes.
 	stxW := func(base, src ebpf.Register, off int16) ebpf.Instruction {
 		switch width {
 		case 1:
 			return ebpf.StxB(base, src, off)
 		case 2:
 			return ebpf.StxH(base, src, off)
-		case 4:
-			return ebpf.StxW(base, src, off)
 		default:
-			return ebpf.StxDW(base, src, off)
+			return ebpf.StxW(base, src, off)
 		}
 	}
 	ldxW := func(dst, base ebpf.Register, off int16) ebpf.Instruction {
@@ -975,10 +971,8 @@ func buildLoopCarry(r recipe) (prog, bool) {
 			return ebpf.LdxB(dst, base, off)
 		case 2:
 			return ebpf.LdxH(dst, base, off)
-		case 4:
-			return ebpf.LdxW(dst, base, off)
 		default:
-			return ebpf.LdxDW(dst, base, off)
+			return ebpf.LdxW(dst, base, off)
 		}
 	}
 	a := &ebpf.Assembler{}
@@ -1015,7 +1009,11 @@ func buildLoopCarry(r recipe) (prog, bool) {
 		a.Emit(ebpf.LdxB(ebpf.R8, ebpf.R10, -8))
 		a.Jump(ebpf.JeqImm(ebpf.R8, 0, 0), "mexit")
 	}
-	a.Emit(ldxW(ebpf.R7, ebpf.R10, -24)) // reload the carry at its spill width
+	if readU64 {
+		a.Emit(ebpf.LdxDW(ebpf.R7, ebpf.R10, -24))
+	} else {
+		a.Emit(ldxW(ebpf.R7, ebpf.R10, -24))
+	}
 	a.Emit(ebpf.Mov64Reg(ebpf.R1, ebpf.R6))
 	a.Emit(ebpf.Add64Reg(ebpf.R1, ebpf.R7)) // no mask: the loop's bound decides
 	a.Emit(ebpf.LdxB(ebpf.R3, ebpf.R1, 0))
@@ -1356,33 +1354,30 @@ func buildSpillLink(r recipe) (prog, bool) {
 var iterNames = []string{"bpf_iter_num_new", "bpf_iter_num_next", "bpf_iter_num_destroy"}
 
 // buildIterNum builds the iterator form of the loop-carried shape: an
-// open-coded num iterator (bpf_iter_num_*, Linux 6.4) that carries a
-// 1/2/4/8-byte spill in a stack slot across its back-edge and, after the loop,
-// reads the slot at its store width to offset an 8-byte map value. The carry modes mirror
+// open-coded num iterator (bpf_iter_num_*, Linux 6.4) that carries a narrow
+// 1/2/4-byte spill in a stack slot across its back-edge and, after the loop,
+// reads the slot unmasked to offset an 8-byte map value. The carry modes mirror
 // the bpf_loop loopcarry family (direct, a later iteration, chained through a
 // spare slot, the slot's spill size changing between iterations), so a bound a
 // prune drops across iterations shows as a load the kernel refuses. The kfunc
 // calls index exts; the verifier judges them by name and the kernel load
 // resolves each to its vmlinux BTF func id.
 func buildIterNum(r recipe) (prog, bool) {
-	width := []int{1, 2, 4, 8}[r.p[0]]
-	mode := r.p[1]
-	cnt, thr, msk := r.p[2], r.p[3], r.p[4]
+	width := []int{1, 2, 4}[r.p[0]]
+	mode, readU64 := r.p[1], r.p[2] == 1
+	cnt, thr, msk := r.p[3], r.p[4], r.p[5]
 	tagN := 0
 	tag := func() string { tagN++; return strconv.Itoa(tagN) }
 	a := &ebpf.Assembler{}
-	// stx and ldx store and load the carry at the recipe's spill width; it is
-	// read back at the width it was stored, so the reload is the carry itself.
+	// stx and ldx store and load the carry at the recipe's spill width.
 	stx := func(off int16, src ebpf.Register) ebpf.Instruction {
 		switch width {
 		case 1:
 			return ebpf.StxB(ebpf.R10, src, off)
 		case 2:
 			return ebpf.StxH(ebpf.R10, src, off)
-		case 4:
-			return ebpf.StxW(ebpf.R10, src, off)
 		default:
-			return ebpf.StxDW(ebpf.R10, src, off)
+			return ebpf.StxW(ebpf.R10, src, off)
 		}
 	}
 	ldx := func(dst ebpf.Register, off int16) ebpf.Instruction {
@@ -1391,10 +1386,8 @@ func buildIterNum(r recipe) (prog, bool) {
 			return ebpf.LdxB(dst, ebpf.R10, off)
 		case 2:
 			return ebpf.LdxH(dst, ebpf.R10, off)
-		case 4:
-			return ebpf.LdxW(dst, ebpf.R10, off)
 		default:
-			return ebpf.LdxDW(dst, ebpf.R10, off)
+			return ebpf.LdxW(dst, ebpf.R10, off)
 		}
 	}
 	// kf calls iterNames[i]; the immediate is the extern index until the
@@ -1403,7 +1396,7 @@ func buildIterNum(r recipe) (prog, bool) {
 
 	// Look a map value up (key at fp-8); R6 is the value pointer across the
 	// loop. The carry slot (fp-24) and the spare slot (fp-32) start zeroed, so
-	// a read of the carry slot at any width reads initialised stack.
+	// a later u64 read of the carry slot reads initialised stack.
 	a.Emit(ebpf.StDW(ebpf.R10, -8, 0))
 	a.Emit(ebpf.Mov64Reg(ebpf.R2, ebpf.R10))
 	a.Emit(ebpf.Add64Imm(ebpf.R2, -8))
@@ -1484,8 +1477,12 @@ func buildIterNum(r recipe) (prog, bool) {
 	a.Label("done")
 	a.Emit(ebpf.Mov64Reg(ebpf.R1, ebpf.R10))
 	a.Emit(ebpf.Add64Imm(ebpf.R1, -16))
-	a.Emit(kf(2))             // bpf_iter_num_destroy
-	a.Emit(ldx(ebpf.R7, -24)) // reload the carry at its spill width
+	a.Emit(kf(2)) // bpf_iter_num_destroy
+	if readU64 {
+		a.Emit(ebpf.LdxDW(ebpf.R7, ebpf.R10, -24))
+	} else {
+		a.Emit(ldx(ebpf.R7, -24))
+	}
 	a.Emit(ebpf.Mov64Reg(ebpf.R1, ebpf.R6))
 	a.Emit(ebpf.Add64Reg(ebpf.R1, ebpf.R7)) // no mask: the loop's bound decides
 	a.Emit(ebpf.LdxB(ebpf.R3, ebpf.R1, 0))
@@ -1632,15 +1629,13 @@ func classifyKernel(r recipe, p prog) (kernelClass, loadcheck.Result, error) {
 		return kHelper, res, nil
 	case reBTF.MatchString(log) || reUnsupp.MatchString(log):
 		return kUnsupported, res, nil
-	case res.Errno == syscall.EINVAL:
-		// EINVAL is a malformed-program rejection (a bad spill size, an
-		// unrecognised stack state), not an unsafe-program one. A pruning bug
-		// drops a bound and shows as an out-of-bounds access, which the kernel
-		// refuses with EACCES; a structural EINVAL is never that signal, so it
-		// is not a hit. One shape that reaches here is a wide reload of a slot a
-		// kernel marks misc after a scalar is copied into it.
-		return kUnsupported, res, nil
 	default:
+		// Anything else the kernel refused is a safety rejection and a hit,
+		// EINVAL included: a lost bound reads as "math between a pointer and an
+		// unbounded register", which the kernel refuses with EINVAL, not EACCES,
+		// so the errno cannot tell a dropped bound from a sound structural
+		// refusal. Only a named missing feature or a size limit, caught above,
+		// is excluded.
 		return kSafety, res, nil
 	}
 }

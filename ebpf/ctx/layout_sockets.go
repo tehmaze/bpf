@@ -152,6 +152,7 @@ const (
 	sockOpsSKBData       = 192
 	sockOpsSKBDataEnd    = 200
 	sockOpsSKBLen        = 208
+	sockOpsSKBTCPFlags   = 212
 	sockOpsSKBHwtstamp   = 216
 	sockOpsStructSize    = 224
 )
@@ -166,7 +167,8 @@ const (
 // connection has one, only a load of all 8 bytes. skb_data and skb_data_end
 // (from Linux 5.10) bound the packet of a header option callback, which the
 // program may read and not write; skb_len (from 5.10) and skb_hwtstamp (from
-// 6.6) describe it. Its flags, skb_tcp_flags, are left out.
+// 6.6) describe it; skb_tcp_flags (from 5.10) carries its flags and takes
+// loads of one and two bytes at its start too.
 var sockOpsLayout = newSockOpsLayout()
 
 func newSockOpsLayout() *Layout {
@@ -206,6 +208,7 @@ func newSockOpsLayout() *Layout {
 		Field{Name: "skb_data", Off: sockOpsSKBData, Size: 8, Kind: KindPacket, Read: true, Since: sockV510},
 		Field{Name: "skb_data_end", Off: sockOpsSKBDataEnd, Size: 8, Kind: KindPacketEnd, Read: true, Since: sockV510},
 		Field{Name: "skb_len", Off: sockOpsSKBLen, Size: 4, Read: true, Since: sockV510},
+		Field{Name: "skb_tcp_flags", Off: sockOpsSKBTCPFlags, Size: 4, Read: true, Narrow: narrow12, Low: true, Since: sockV510},
 		Field{Name: "skb_hwtstamp", Off: sockOpsSKBHwtstamp, Size: 8, Read: true, Since: sockV66},
 	)
 	return l

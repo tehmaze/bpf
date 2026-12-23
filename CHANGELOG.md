@@ -322,6 +322,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   sleepable programs of types that cannot sleep.
 - `kernel`: the `debian-12` profile says that kprobe-multi is absent; it said
   unknown.
+- `ebpf`: `bpf_ima_file_hash` and `bpf_ima_inode_hash` require a non-zero
+  buffer, as every kernel does.
 - `ebpf`: `bpf_probe_read_str` and `bpf_probe_read_user_str` on user memory
   zero the rest of the word after the NUL from Linux 5.5, and return 0 for an
   empty string from 5.5 to 6.17, as the kernel does.

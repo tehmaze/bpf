@@ -381,18 +381,14 @@ func (t *traceTarget) retRange(p *Program, c *config) (retRange, bool) {
 		if !c.since(6, 12) || t.ret == 0 {
 			return retRange{}, false
 		}
-		r := retRange{lo: -4095, hi: 0, sub32: c.since(6, 18)}
+		r := retRange{lo: -4095, hi: 0, sub32: true}
 		if rt := t.spec.Strip(t.ret); rt != nil && rt.Kind == btf.KindInt && rt.Encoding&btfIntBool != 0 ||
 			lsmBoolHooks[p.AttachTo] {
 			r.lo, r.hi = 0, 1
 		}
 		return r, true
 	case p.AttachType == progs.AttachTraceFentry, p.AttachType == progs.AttachTraceFexit:
-		// Linux 6.12 asks fentry and fexit programs to return 0; the
-		// releases before and after it take any value.
-		if c.since(6, 12) && !c.since(6, 18) {
-			return retRange{lo: 0, hi: 0}, true
-		}
+		return retRange{lo: 0, hi: 0}, true
 	}
 	return retRange{}, false
 }

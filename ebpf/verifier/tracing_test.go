@@ -278,8 +278,10 @@ var traceCases = []traceCase{
 		rejects("smin=1 smax=1 should have been in [0, 0]", 1, KindReturn),
 	tc("fexit returns 1 on 6.12", fexit, "vfs_fn", ret(1)).on(6, 12).
 		rejects("should have been in [0, 0]", 1, KindReturn),
-	tc("fentry returns 1 on 6.6", fentry, "vfs_fn", ret(1)).on(6, 6),
-	tc("fentry returns 1 on 6.18", fentry, "vfs_fn", ret(1)).on(6, 18),
+	tc("fentry returns 1 on 6.6", fentry, "vfs_fn", ret(1)).on(6, 6).
+		rejects("should have been in [0, 0]", 1, KindReturn),
+	tc("fentry returns 1 on 7.3", fentry, "vfs_fn", ret(1)).on(7, 3).
+		rejects("should have been in [0, 0]", 1, KindReturn),
 	tc("null check of an argument", fentry, "vfs_fn", func(a *ebpf.Assembler) {
 		a.Emit(ebpf.LdxDW(r2, r1, 0), ebpf.Mov64Imm(r0, 0), ebpf.JneImm(r2, 0, 1), ebpf.Mov64Imm(r0, 1), ebpf.Exit())
 	}).on(6, 12).rejects("should have been in [0, 0]", 4, KindReturn),
@@ -299,12 +301,11 @@ var traceCases = []traceCase{
 	tc("int hook checked as a bool", lsm, "audit_rule_known", ret(-1)).on(6, 12).
 		rejects("should have been in [0, 1]", 1, KindReturn),
 	tc("void hook", lsm, "file_free_security", ret(5)).on(6, 12),
-	tc("32-bit errno from 6.18", lsm, "file_open", func(a *ebpf.Assembler) {
+	tc("32-bit errno", lsm, "file_open", func(a *ebpf.Assembler) {
 		a.Emit(ebpf.Mov32Imm(r0, -1), ebpf.Exit())
-	}).on(6, 18),
-	tc("32-bit errno on 6.12", lsm, "file_open", func(a *ebpf.Assembler) {
-		a.Emit(ebpf.Mov32Imm(r0, -1), ebpf.Exit())
-	}).on(6, 12).unjudged(),
+	}).on(6, 12),
+	tc("no result", lsm, "file_open", func(a *ebpf.Assembler) { a.Emit(ebpf.Exit()) }).
+		rejects("R0 !read_ok", 0, KindUninit),
 
 	// Attach targets.
 	tc("disabled hook", lsm, "getprocattr", ret(0)).on(6, 1).

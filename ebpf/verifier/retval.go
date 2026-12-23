@@ -30,7 +30,7 @@ var (
 type retRange struct {
 	lo, hi int64
 
-	// sub32 compares the bounds of the low 32 bits, as Linux 6.18 does
+	// sub32 compares the bounds of the low 32 bits, as Linux 6.12 does
 	// for the int that an LSM hook returns.
 	sub32 bool
 
@@ -109,13 +109,6 @@ func (w *walker) checkReturn(ret *regState) error {
 	}
 	if within {
 		return nil
-	}
-	if w.trace != nil && w.p.Type == progs.TypeLSM && !r.sub32 && int64(s.S32Min) >= r.lo && int64(s.S32Max) <= r.hi {
-		// An lsm hook that returns an errno from a 32-bit register, such as
-		// w0 = -13: Linux 6.12 took it in an oracle run (the selftest
-		// vfs_accept inode_rename) and 6.18 judges the low half. No run
-		// tells how the releases between compare it.
-		return notImpl("a 32-bit return value outside [%d, %d] from a %v program", r.lo, r.hi, w.p.Type)
 	}
 	if r.soft {
 		return notImpl("a return value outside [%d, %d] from a %v program", r.lo, r.hi, w.p.Type)

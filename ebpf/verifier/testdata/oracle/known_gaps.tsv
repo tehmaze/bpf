@@ -235,6 +235,7 @@ selftests	verifier_map_ptr.bpf.o:read_with_negative_offset_rejected	n	n	n	n	n	n	
 selftests	verifier_meta_access.bpf.o:meta_access_check_base_load_via_copy	.	.	.	.	.	.	.	.	.	.	x	x	.
 selftests	verifier_movsx.bpf.o:mov64sx_s32_varoff_2	-	.	.	.	.	n	n	n	n	n	n	n	n
 selftests	verifier_movsx.bpf.o:mov64sx_s32_varoff_3	-	.	.	.	.	n	n	n	n	n	n	n	n
+selftests	verifier_mul.bpf.o:mul_precise	-	-	x	x	x	x	.	x	x	x	x	x	x
 selftests	verifier_netfilter_ctx.bpf.o:skb_data_write	-	-	-	-	-	n	n	n	n	n	n	n	n
 selftests	verifier_netfilter_ctx.bpf.o:skb_len_write	-	-	-	-	-	n	n	n	n	n	n	n	n
 selftests	verifier_netfilter_ctx.bpf.o:with_dynptr_rdwr	-	-	-	-	-	n	n	n	n	n	n	n	n
@@ -318,7 +319,6 @@ selftests	verifier_var_off.bpf.o:stack_write_followed_by_read	-	.	x	x	.	.	.	.	.	
 selftests	verifier_vfs_accept.bpf.o:get_task_exe_file_and_put_kfunc_from_argument	-	-	-	-	-	-	n	n	n	n	n	n	n
 selftests	verifier_vfs_accept.bpf.o:get_task_exe_file_and_put_kfunc_from_current_non_sleepable	-	-	-	-	-	-	n	n	n	n	n	n	n
 selftests	verifier_vfs_accept.bpf.o:get_task_exe_file_and_put_kfunc_from_current_sleepable	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_vfs_accept.bpf.o:inode_rename	-	-	.	.	.	.	n	.	.	.	.	.	.
 selftests	verifier_vfs_accept.bpf.o:path_d_path_from_file_argument	-	-	-	-	-	-	n	n	n	n	n	n	n
 selftests	verifier_vfs_accept.bpf.o:path_d_path_from_path_argument	-	-	-	-	-	-	n	n	n	n	n	n	n
 selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_fp	-	-	-	-	-	-	n	n	n	n	n	n	n

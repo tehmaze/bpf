@@ -217,12 +217,12 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `ebpf/verifier`: judges programs that use `bpf_timer`, including their
   callbacks; `MapSpec.HasTimer` and `MapSpec.TimerOff` give the timer's place
   in the map value.
+- `ebpf/verifier`: judges programs that use kptr fields and `bpf_kptr_xchg`.
 - `ebpf`: `WithVerifier` makes `New` run a tracking verifier such as
   `verifier.New()`; programs it cannot judge still load, and `VM.Unverified`
-  says why. Those include programs that use a map with a timer or touch a kptr
-  field, and cgroup socket and socket address programs whose attach type is
-  not known and decides the verdict. A verified syscall program refuses to run
-  with a context shorter than it needs.
+  says why. Those include cgroup socket and socket address programs whose
+  attach type is not known and decides the verdict. A verified syscall program
+  refuses to run with a context shorter than it needs.
 - `docs/verifier.md` says what the verdicts of `ebpf/verifier` mean, what to
   supply, and how they compare with real kernels.
 - `ebpf`: `WithLoadInfo` gives the verifier a program's attach type, flags,
@@ -257,6 +257,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   check is `ebpf/verifier`.
 - `ebpf`: `VM.RunContext` is renamed `VM.RunRaw`, and `VM.RunContext` now
   takes a typed context from `ebpf/ctx`.
+- `ebpf/verifier`: `MapSpec.Kptrs` holds `maps.KptrField` values instead of
+  offsets.
 - `seccomp`: `Decompile` and `Equivalent` allocate far less per step on programs
   that fork at every test.
 - `seccomp`: without a release, the systemd formats mean 262, not 259.

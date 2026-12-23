@@ -102,6 +102,17 @@ func fixupProbeRead(insns []ebpf.Instruction) bool {
 // section names a placeholder: the agent takes the real one from a policy.
 var standIn = map[progs.Type]string{progs.TypeLSM: "file_open", progs.TypeTracing: "security_file_open"}
 
+// standInHook returns the stand-in for the program prog: ima_bprm
+// reads the argument of its hook as a struct linux_binprm, so it gets a hook
+// that has one.
+func standInHook(prog string, typ progs.Type) (string, bool) {
+	if prog == "ima_bprm" && typ == progs.TypeLSM {
+		return "bprm_check_security", true
+	}
+	hook, ok := standIn[typ]
+	return hook, ok
+}
+
 // sleepableGate reports why the Tetragon agent never loads the sleepable
 // uprobe or USDT program prog on kernel k, or "" when it may. The agent
 // leaves these programs out unless a policy needs them, and then refuses the
@@ -222,7 +233,7 @@ func judge(w io.Writer, j job, from int, limit time.Duration) error {
 		if p.NoAutoload {
 			note += "; '?' section: the loader skips it unless asked"
 		}
-		if hook, ok := standIn[p.Type]; ok && j.source == "tetragon" {
+		if hook, ok := standInHook(p.Name, p.Type); ok && j.source == "tetragon" {
 			fn := p.AttachTo
 			if p.Type == progs.TypeLSM {
 				fn = "bpf_lsm_" + fn

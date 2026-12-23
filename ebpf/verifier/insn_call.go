@@ -21,6 +21,9 @@ func (w *walker) call(st *verifierState, in *ebpf.Instruction, pc int) error {
 		return w.callLocal(st, in, pc)
 	case ebpf.CallKfunc:
 		st.cur().needArgs()
+		if w.inTimer && w.p.sleepable() {
+			return notImpl("kfunc call in a timer callback of a sleepable program")
+		}
 		return w.callKfunc(st, in, pc)
 	}
 	return notImpl("call with source %d", in.Src)
@@ -39,6 +42,9 @@ func (w *walker) callLocal(st *verifierState, in *ebpf.Instruction, pc int) erro
 	}
 
 	if gf := w.globals[target]; gf != nil {
+		if w.inTimer && w.p.sleepable() {
+			return notImpl("global function call in a timer callback of a sleepable program")
+		}
 		return w.callGlobal(st, gf, pc)
 	}
 	caller := st.cur()
@@ -197,6 +203,15 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 	if done, err := w.lockHelper(st, id); done {
 		args.needArgs()
 		return err
+	}
+	if done, err := w.timerHelper(st, id); done {
+		args.needArgs()
+		return err
+	}
+	if name, named := ebpf.HelperName(id); named {
+		if err := w.timerSleeps(name); err != nil {
+			return err
+		}
 	}
 	if id == helperGetLocalStorage {
 		args.needArgs()
@@ -598,7 +613,7 @@ func (w *walker) helperMem(st *verifierState, regno, size int, write bool) error
 	case PtrToStack:
 		return w.helperStack(st, regno, r, size, write)
 	case PtrToMapValue:
-		return checkMapValue(regno, r, 0, size, write)
+		return w.checkMapValue(regno, r, 0, size, write)
 	case PtrToMapKey:
 		if size == 0 {
 			return errf(KindMemAccess, "invalid access to map key, key_size=%d off=%d size=0", mapOf(r).KeySize, r.Off)

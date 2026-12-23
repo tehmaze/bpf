@@ -125,10 +125,14 @@ func mapSpecOf(m maps.Map) MapSpec {
 		inner := t.Template()
 		s.Inner = &MapSpec{Type: inner.Type, KeySize: inner.KeySize, ValueSize: inner.ValueSize,
 			MaxEntries: inner.MaxEntries, Flags: inner.Flags,
-			HasSpinLock: inner.HasSpinLock, SpinLockOff: inner.SpinLockOff, Kptrs: kptrOffsets(inner.Kptrs)}
+			HasSpinLock: inner.HasSpinLock, SpinLockOff: inner.SpinLockOff,
+			HasTimer: inner.HasTimer, TimerOff: inner.TimerOff, Kptrs: kptrOffsets(inner.Kptrs)}
 	}
 	if l, ok := m.(interface{ SpinLock() (uint32, bool) }); ok {
 		s.SpinLockOff, s.HasSpinLock = l.SpinLock()
+	}
+	if t, ok := m.(maps.TimerMap); ok {
+		s.TimerOff, s.HasTimer = t.Timer()
 	}
 	if k, ok := m.(interface{ Kptrs() []maps.KptrField }); ok {
 		s.Kptrs = kptrOffsets(k.Kptrs())
@@ -166,26 +170,16 @@ func kptrJudged(t maps.Type) bool {
 }
 
 // unseenField names a field in the values of m, or of its inner maps, that
-// the kernel treats specially and [MapSpec] cannot describe, and is empty
-// when there is none.
+// the kernel treats specially and the walk does not judge, and is empty when
+// there is none.
 func unseenField(m maps.Map) string {
-	var timer, kptr bool
-	if t, ok := m.(maps.TimerMap); ok {
-		_, timer = t.Timer()
-	}
-	if k, ok := m.(interface{ Kptrs() []maps.KptrField }); ok {
-		kptr = len(k.Kptrs()) > 0 && !kptrJudged(m.Type())
+	if k, ok := m.(interface{ Kptrs() []maps.KptrField }); ok && len(k.Kptrs()) > 0 && !kptrJudged(m.Type()) {
+		return "kptr"
 	}
 	if t, ok := m.(interface{ Template() maps.Spec }); ok {
-		inner := t.Template()
-		timer = timer || inner.HasTimer
-		kptr = kptr || len(inner.Kptrs) > 0 && !kptrJudged(inner.Type)
-	}
-	switch {
-	case timer:
-		return "timer"
-	case kptr:
-		return "kptr"
+		if inner := t.Template(); len(inner.Kptrs) > 0 && !kptrJudged(inner.Type) {
+			return "kptr"
+		}
 	}
 	return ""
 }

@@ -20,7 +20,7 @@ func socketProgType(t progs.Type) bool {
 // socketHelpers are the helpers that a socket program type may call and
 // that the verifier judges: the ones with no argument but the clock or the
 // CPU, which no program type treats differently, the map operations, whose
-// socket map rules socketMapUse refines, and the helpers that the oracle's
+// socket map rules socketMapUse refines, the timers, and the helpers that the oracle's
 // selftests call from these types. Any other helper in these types is left
 // unjudged.
 var socketHelpers = map[string]bool{
@@ -28,6 +28,7 @@ var socketHelpers = map[string]bool{
 	"ktime_get_ns": true, "ktime_get_boot_ns": true, "ktime_get_coarse_ns": true, "jiffies64": true,
 	"get_prandom_u32": true, "get_smp_processor_id": true, "get_numa_node_id": true,
 	"sk_release": true,
+	"timer_init": true, "timer_set_callback": true, "timer_start": true, "timer_cancel": true,
 }
 
 // socketTypeHelpers adds the helpers of one program type: bpf_sock_map_update

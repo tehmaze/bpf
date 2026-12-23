@@ -54,11 +54,8 @@ selftests	verifier_arena_globals1.bpf.o:check_reserve1	-	-	-	-	-	-	-	n	n	n	n	n	n
 selftests	verifier_arena_globals2.bpf.o:check_reserve2	-	-	-	-	-	-	-	n	n	n	n	n	n
 selftests	verifier_async_cb_context.bpf.o:task_work_non_sleepable_prog	-	-	-	-	-	-	-	-	-	n	n	n	n
 selftests	verifier_async_cb_context.bpf.o:task_work_sleepable_prog	-	-	-	-	-	-	-	-	-	n	n	n	n
-selftests	verifier_async_cb_context.bpf.o:timer_btf_find_prog	-	-	-	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_async_cb_context.bpf.o:timer_non_sleepable_prog	-	-	-	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_async_cb_context.bpf.o:timer_sleepable_prog	-	-	-	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_async_cb_context.bpf.o:timer_sys_bpf_prog	-	-	-	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_async_cb_context.bpf.o:timer_sys_close_prog	-	-	-	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_async_cb_context.bpf.o:wq_global_no_rcu_prog	-	-	-	-	-	-	-	-	-	n	n	n	n
 selftests	verifier_async_cb_context.bpf.o:wq_global_rcu_lock_prog	-	-	-	-	-	-	-	-	-	n	n	n	n
 selftests	verifier_async_cb_context.bpf.o:wq_global_rcu_prog	-	-	-	-	-	-	-	-	-	n	n	n	n
@@ -300,8 +297,8 @@ selftests	verifier_spill_fill.bpf.o:var_off_write_over_scalar_spill	-	.	n	n	n	n	
 selftests	verifier_spin_lock.bpf.o:bpf_loop_inside_locked_region	-	-	-	-	-	n	n	n	n	n	n	n	n
 selftests	verifier_spin_lock.bpf.o:lock_in_subprog_without_unlock	-	-	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_spin_lock.bpf.o:reg_id_for_map_value	-	-	x	x	x	.	.	.	.	.	.	.	.
-selftests	verifier_subprog_insn_stats.bpf.o:stats_async_direct	-	.	-	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_subprog_insn_stats.bpf.o:stats_async_nested	-	.	-	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_subprog_insn_stats.bpf.o:stats_async_direct	-	.	-	.	.	.	.	.	.	n	n	n	n
+selftests	verifier_subprog_insn_stats.bpf.o:stats_async_nested	-	.	-	.	.	.	.	.	.	n	n	n	n
 selftests	verifier_subprog_precision.bpf.o:callback_precise_return_fail	-	.	-	.	n	.	.	.	.	.	.	.	.
 selftests	verifier_subprog_precision.bpf.o:callback_result_precise	-	.	-	.	n	.	.	.	.	.	.	.	.
 selftests	verifier_subprog_precision.bpf.o:parent_callee_saved_reg_precise_with_callback	-	.	-	.	n	.	.	.	.	.	.	.	.

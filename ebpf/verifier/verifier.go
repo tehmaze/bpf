@@ -120,6 +120,11 @@ type MapSpec struct {
 	HasSpinLock bool
 	SpinLockOff uint32
 
+	// HasTimer says that the value holds a struct bpf_timer, which the
+	// map's BTF places at TimerOff bytes into the value.
+	HasTimer bool
+	TimerOff uint32
+
 	// Kptrs are the byte offsets of the kptr fields of the value, each 8
 	// bytes wide, which the map's BTF marks with a type tag such as
 	// kptr_untrusted. The walk does not judge an access that may touch

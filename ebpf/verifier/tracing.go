@@ -124,6 +124,9 @@ func resolveTarget(p *Program, c *config) (*traceTarget, error) {
 		if p.Maps[i].HasSpinLock {
 			return nil, notImpl("%v programs with a map that holds a spin lock", p.Type)
 		}
+		if p.Maps[i].HasTimer {
+			return nil, notImpl("%v programs with a map that holds a timer", p.Type)
+		}
 	}
 	sleepable := p.Flags&FlagSleepable != 0
 	name := p.AttachTo

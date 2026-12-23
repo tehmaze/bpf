@@ -159,6 +159,16 @@ type walker struct {
 	globalQueue []*globalFunc
 	root        *globalFunc
 
+	// timers are the timer callbacks that were set, of which the first
+	// timersDone have had their walk, and timerSets is how often one was
+	// set. inTimer is true during the walk of a callback, and timerCost is
+	// the number of instructions of those walks.
+	timers     []timerCallback
+	timersDone int
+	timerSets  int
+	timerCost  int
+	inTimer    bool
+
 	// spawn is the path into a callback that the last helper call
 	// started, callbacks the number of those paths.
 	spawn     *verifierState
@@ -229,7 +239,7 @@ func verify(p *Program, c *config) (*Result, error) {
 	}
 	err = w.run()
 	var e *Error
-	if w.callbacks > 0 && errors.As(err, &e) && e.Kind == KindComplexity {
+	if (w.callbacks > 0 || w.timerSets > 0) && errors.As(err, &e) && e.Kind == KindComplexity {
 		// Linux leaves out the scalars whose bounds no safety check
 		// used when it compares callback iterations, so its walk ends
 		// where this one, which compares every bound, may run on.
@@ -329,7 +339,19 @@ func (w *walker) run() error {
 	if err := w.walkFrom(init); err != nil {
 		return err
 	}
-	return w.runGlobals()
+	// A global function may set a timer callback, and a callback may call a
+	// global function that nothing else calls.
+	for {
+		if err := w.runGlobals(); err != nil {
+			return err
+		}
+		if w.timersDone == len(w.timers) {
+			return w.checkTimerCost()
+		}
+		if err := w.runTimers(); err != nil {
+			return err
+		}
+	}
 }
 
 // walkFrom explores every path from the state init.
@@ -895,10 +917,15 @@ func (w *walker) mapAt(i int) (*MapSpec, error) {
 // checkStackDepth applies the limit on the stack of a whole call chain, which
 // the kernel checks after the walk from the stack use of each subprogram. The
 // chains follow every subprogram that the code names, also where no path gets
-// to and where it only loads the address. A function that gets a
-// private stack does not count towards the limit.
+// to and where it only loads the address. A timer callback starts a chain of
+// its own instead, unless it is called. A function that gets a private stack
+// does not count towards the limit.
 func (w *walker) checkStackDepth() error {
 	private := w.c.privateStack(w.p.Type)
+	timer := make([]bool, len(w.g.starts))
+	for _, cb := range w.timers {
+		timer[w.g.sub[cb.start]] = true
+	}
 	type place struct{ sub, frames int }
 	type size struct{ full, jit int }
 	seen := map[place]size{}
@@ -906,14 +933,15 @@ func (w *walker) checkStackDepth() error {
 	// full counts every function in units of 32 bytes, as the interpreter
 	// needs. jit is what is left with private stacks and with the units of 16
 	// bytes that Linux 6.12 uses for the JIT and 6.6 does not.
-	var visit func(sub, full, jit, frames, site int) error
-	visit = func(sub, full, jit, frames, site int) error {
+	var visit func(sub, full, jit, frames, site int, inTimer bool) error
+	visit = func(sub, full, jit, frames, site int, inTimer bool) error {
 		if frames > w.lim.frames {
 			return &Error{Insn: site, Msg: fmt.Sprintf("the call stack of %d frames is too deep", frames), Kind: KindLimit}
 		}
+		inTimer = inTimer || timer[sub]
 		d := (max(w.depth[sub], 1) + 31) / 32 * 32
 		own := private && d >= privateStackMin
-		if !own {
+		if !own || len(w.timers) > 0 {
 			full += d
 		}
 		if w.c.since(6, 7) {
@@ -923,11 +951,16 @@ func (w *walker) checkStackDepth() error {
 			jit += d
 		}
 		if full > w.lim.stack {
-			if jit > w.lim.stack {
+			switch {
+			case inTimer && !w.c.since(6, 1):
+				// Linux 5.15 leaves callbacks out of every chain.
+				return notImpl("combined stack size of a timer callback before Linux 6.1")
+			case jit <= w.lim.stack:
+				// A longer chain may still be too large either way.
+				open = notImpl("combined stack size that fits only with the JIT")
+			default:
 				return &Error{Insn: site, Msg: fmt.Sprintf("combined stack size of %d calls is %d. Too large", frames, full), Kind: KindLimit}
 			}
-			// A longer chain may still be too large either way.
-			open = notImpl("combined stack size that fits only with the JIT")
 		}
 		at := place{sub, frames}
 		most, ok := seen[at]
@@ -936,14 +969,22 @@ func (w *walker) checkStackDepth() error {
 		}
 		seen[at] = size{max(full, most.full), max(jit, most.jit)}
 		for _, r := range w.g.refs[sub] {
-			if err := visit(r.sub, full, jit, frames+1, r.pc); err != nil {
+			if r.load && timer[r.sub] {
+				continue
+			}
+			if err := visit(r.sub, full, jit, frames+1, r.pc, inTimer); err != nil {
 				return err
 			}
 		}
 		return nil
 	}
-	if err := visit(0, 0, 0, 1, -1); err != nil {
+	if err := visit(0, 0, 0, 1, -1, false); err != nil {
 		return err
+	}
+	for _, cb := range w.timers {
+		if err := visit(w.g.sub[cb.start], 0, 0, 1, -1, true); err != nil {
+			return err
+		}
 	}
 	return open
 }

@@ -96,13 +96,13 @@ the programs.
 | | cells |
 |---|---:|
 | judged by a kernel | 24,824 |
-| same verdict | 22,772 (91.7%) |
+| same verdict | 22,814 (91.9%) |
 | refused here, accepted by the kernel | 211 |
 | accepted here, refused by the kernel | 2 |
-| unverified | 1,839 |
+| unverified | 1,797 |
 
-Per kernel, the same verdict ranges from 88.3% (7.1.12) to 99.6% (4.19.322).
-Most of the gap on newer kernels is unverified programs: 3 on 4.19.322 and 227
+Per kernel, the same verdict ranges from 88.4% (7.1.12) to 99.6% (4.19.322).
+Most of the gap on newer kernels is unverified programs: 3 on 4.19.322 and 224
 on 7.3.8. The 47 clang fixtures of `ebpf/testdata/clang` agree on all
 13 kernels.
 
@@ -144,8 +144,14 @@ These programs come back unverified. The message names what was missing.
   whose rules for it the package does not have.
 - A kfunc that the package does not implement, and the task, cgroup and
   cpumask kfuncs in some program types and releases.
-- Maps whose values hold a timer, or a kptr in a map type other than array,
-  hash and LRU hash.
+- Maps whose values hold a kptr in a map type other than array, hash and LRU
+  hash.
+- Some uses of timers: one in the values of an inner map, one in a fentry,
+  fexit or LSM program, a timer callback that makes a tail call, one that takes
+  a spin lock before Linux 6.6, and in a sleepable program one that calls a
+  global function or a kfunc.
+- A call chain that fits the 512 bytes of stack only with the smaller stack
+  frames of the kernel's JIT.
 - Some loops and callbacks: a loop closed by the fall-through of a conditional
   jump, iterator loops and callback iterations whose states do not converge.
 - Some arguments of global functions: a pointer to a type of zero bytes, to a

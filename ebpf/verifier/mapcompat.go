@@ -35,6 +35,9 @@ func checkMapCompat(p *Program, c *config) error {
 	if err := checkLockMaps(p); err != nil {
 		return err
 	}
+	if err := checkTimerMaps(p, c); err != nil {
+		return err
+	}
 	if !p.sleepable() {
 		return nil
 	}

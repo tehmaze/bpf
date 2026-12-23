@@ -622,7 +622,7 @@ func compactMaps(code []ebpf.Instruction, defs []testelf.MapDef, used []int, spe
 	for n, i := range orig {
 		renum[i] = n
 		v := mapValue(defs[i], spec)
-		specs = append(specs, mapSpecKptrs(mapSpec(defs[i], spec), v))
+		specs = append(specs, mapSpecFields(mapSpec(defs[i], spec), v))
 		values = append(values, v)
 	}
 	insns := slices.Clone(code)
@@ -661,14 +661,15 @@ func mapSpec(d testelf.MapDef, spec *btf.Spec) verifier.MapSpec {
 	return s
 }
 
-// mapSpecKptrs gives s the offsets of the kptr fields of the values f
-// describes, and of its inner maps' values.
-func mapSpecKptrs(s verifier.MapSpec, f valueFields) verifier.MapSpec {
+// mapSpecFields gives s the offsets of the timer and the kptr fields of the
+// values f describes, and of its inner maps' values.
+func mapSpecFields(s verifier.MapSpec, f valueFields) verifier.MapSpec {
+	s.HasTimer, s.TimerOff = f.HasTimer, f.TimerOff
 	for _, k := range f.Kptrs {
 		s.Kptrs = append(s.Kptrs, k.Offset)
 	}
 	if s.Inner != nil && f.Inner != nil {
-		in := mapSpecKptrs(*s.Inner, *f.Inner)
+		in := mapSpecFields(*s.Inner, *f.Inner)
 		s.Inner = &in
 	}
 	return s

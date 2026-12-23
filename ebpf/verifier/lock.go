@@ -61,6 +61,11 @@ func (w *walker) lockHelper(st *verifierState, id int32) (bool, error) {
 	if off := int64(r.Off) + int64(c); off != int64(m.SpinLockOff) {
 		return true, errf(KindHelper, "off %d doesn't point to 'struct bpf_spin_lock' that is at %d", off, m.SpinLockOff)
 	}
+	if w.inTimer && !w.c.since(6, 6) {
+		// Linux 5.15 and 6.1 lose track of a lock that a timer callback
+		// takes in the value it was given.
+		return true, notImpl("spin lock in a timer callback before Linux 6.6")
+	}
 	lock := heldLock{Map: r.Map, ID: r.ID}
 	if id == helperSpinLock {
 		// A second lock is a helper call under the first, which

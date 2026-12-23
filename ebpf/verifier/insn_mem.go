@@ -128,7 +128,7 @@ func mapOf(r *regState) *MapSpec {
 }
 
 // checkMapValue checks an access to a map value.
-func checkMapValue(regno int, r *regState, insnOff, size int, write bool) error {
+func (w *walker) checkMapValue(regno int, r *regState, insnOff, size int, write bool) error {
 	m := mapOf(r)
 	if write && m.Flags&mapFlagRdonlyProg != 0 {
 		return errf(KindMemAccess, "write into map forbidden, value_size=%d off=%d size=%d", m.ValueSize, int(r.Off)+insnOff, size)
@@ -140,6 +140,9 @@ func checkMapValue(regno int, r *regState, insnOff, size int, write bool) error 
 		return err
 	}
 	if err := checkLockBytes(r, insnOff, size); err != nil {
+		return err
+	}
+	if err := w.checkTimerBytes(r, insnOff, size); err != nil {
 		return err
 	}
 	return checkKptrBytes(r, insnOff, size)
@@ -306,7 +309,7 @@ func (w *walker) memAccess(st *verifierState, regno, insnOff, size int, write bo
 		if r.Map != nil && r.Map.Type == maps.TypeInsnArray {
 			return w.jumpTableRead(r, insnOff, size, write)
 		}
-		if err := checkMapValue(regno, r, insnOff, size, write); err != nil {
+		if err := w.checkMapValue(regno, r, insnOff, size, write); err != nil {
 			return regState{}, err
 		}
 		if write && !w.c.privileged && val.isPtr() {

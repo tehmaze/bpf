@@ -371,6 +371,9 @@ func nonNullPeer(a, b *regState) (uint32, bool) {
 // exit runs EXIT. It reports whether the program ended.
 func (w *walker) exit(st *verifierState) (bool, error) {
 	f := st.cur()
+	if st.Cur == 0 && w.inTimer {
+		return true, w.exitTimer(st)
+	}
 	if st.Cur == 0 && w.root != nil {
 		if len(st.Refs) > 0 {
 			return false, notImpl("global function returns with references held")

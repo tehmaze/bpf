@@ -225,6 +225,7 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   pointer loaded from a kptr field and on the current task.
 - `ebpf/verifier`: judges per-CPU kernel variables through `bpf_this_cpu_ptr`
   and `bpf_per_cpu_ptr`.
+- `ebpf/verifier`: judges tail calls in fentry, fexit and LSM programs.
 - `ebpf`: `WithVerifier` makes `New` run a tracking verifier such as
   `verifier.New()`; programs it cannot judge still load, and `VM.Unverified`
   says why. Those include cgroup socket and socket address programs whose
@@ -301,6 +302,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   both branches of a repeated NULL check before Linux 6.6.
 - `ebpf/verifier`: accepts LSM return values that 64-bit comparisons limit to
   the errno range, on Linux 6.18 and later.
+- `ebpf/verifier`: refuses tail calls and `LD_ABS` in functions where kernels
+  refuse them, and fentry and fexit programs that do not return zero.
 - `kernel`: the `debian-12` profile says that kprobe-multi is absent; it said
   unknown.
 - `ebpf`: `bpf_probe_read_str` and `bpf_probe_read_user_str` on user memory

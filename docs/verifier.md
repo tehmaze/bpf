@@ -5,10 +5,11 @@ release would. It walks every path of the program and tracks what each
 register and stack slot holds.
 
 Of the programs it accepted in the comparison with real kernels below, the
-kernel refused one selftest, on 2 of the 13 releases. A program it refuses or
-leaves unverified may still load in the kernel. Its answers hold for the kernel
-and the load settings you give it, so
-[give it what you know](#what-you-have-to-supply).
+kernel refused one selftest, on 2 of the 13 releases. A few
+[nested `bpf_loop` programs](#nested-bpf_loop-calls) are also accepted here and
+refused by the kernel. A program it refuses or leaves unverified may still load
+in the kernel. Its answers hold for the kernel and the load settings you give
+it, so [give it what you know](#what-you-have-to-supply).
 
 The comparison cannot show a mistake in a kind of program that it does not
 contain. Treat verified as strong evidence, and still load the program on the
@@ -95,8 +96,8 @@ the programs.
 | | cells |
 |---|---:|
 | judged by a kernel | 24,824 |
-| same verdict | 22,700 (91.4%) |
-| refused here, accepted by the kernel | 205 |
+| same verdict | 22,703 (91.5%) |
+| refused here, accepted by the kernel | 202 |
 | accepted here, refused by the kernel | 2 |
 | unverified | 1,917 |
 
@@ -118,14 +119,12 @@ the programs.
 
 | Kernel | Programs | Verified here and loaded | Refused or unverified here, loaded | Verified here, refused by the kernel | Refused by the kernel, unverified here |
 |---|---:|---:|---:|---:|---:|
-| 5.10 | 696 | 499 | 187 | 0 | 10 |
-| 6.1 | 647 | 453 | 194 | 0 | 0 |
-| 7.3 | 699 | 388 | 311 | 0 | 0 |
+| 5.10 | 696 | 686 | 0 | 0 | 10 |
+| 6.1 | 647 | 639 | 8 | 0 | 0 |
+| 7.3 | 699 | 690 | 9 | 0 | 0 |
 
-Of the 692 programs that the kernel loaded and the package did not verify,
-661 hit the complexity limit, 17 are unverified, and 14 are refused for a
-packet access.
-[Known differences](#known-differences) has the details.
+The 17 programs that the kernel loaded and the package did not verify all call
+[the same global function](#global-functions-with-a-pointer-to-a-signed-byte).
 
 <!-- verifier-numbers:end -->
 
@@ -154,22 +153,20 @@ These programs come back unverified. The message names what was missing.
 
 ## Known differences
 
-Most differences are programs that the package refuses and the kernel loads.
-One selftest goes the other way, on two releases.
+Most differences are programs that the package refuses or leaves unverified and
+the kernel loads. One selftest and a few nested `bpf_loop` programs go the other
+way.
 
 ### Too large
 
-The walk prunes fewer paths than the kernel, so on a large program it
-processes more instructions. A program that the kernel loads can then pass the
-limit of 1,000,000 processed instructions here, and is refused with the
-kernel's message `BPF program is too large`. In the Cilium objects this is 661
-programs. The kernel processed 3,325 to 235,193 instructions for them, 18,454
-for the median one.
+The walk does not skip the same paths as the kernel, so it processes a different
+number of instructions. On some programs the kernel skips more. A program that
+the kernel loads can then pass the limit of 1,000,000 processed instructions
+here, and is refused with the kernel's message `BPF program is too large`.
 
-### Packet accesses in Cilium
-
-14 Cilium programs (8 on 5.10, 6 on 6.1) are refused with `invalid access to
-packet` and load in the kernel.
+No Cilium program reaches the limit. Of the 2,015 that load and verify, the
+walk processes more instructions than the kernel for 588, at most 3.7 times as
+many, and fewer for 1,426. The highest count is 239,344.
 
 ### Global functions with a pointer to a signed byte
 
@@ -179,7 +176,7 @@ unverified. The kernel loads the 17 on 6.1 and 7.3 and refuses the 10 on 5.10.
 
 ### Selftests refused here
 
-205 selftest cells are refused here and accepted by the kernel.
+202 selftest cells are refused here and accepted by the kernel.
 [`known_gaps.tsv`](../ebpf/verifier/testdata/oracle/known_gaps.tsv) marks them
 with `x`.
 
@@ -190,6 +187,23 @@ Linux 7.1.12 and 7.2.7 refuse the selftest
 `invalid access to packet, off=50 size=8`. Every other release from 4.19
 to 7.3 accepts it, and so does the package, on every release. These are the
 two cells marked `U` in `known_gaps.tsv`.
+
+### Nested `bpf_loop` calls
+
+A program can be accepted here and refused by the kernel when a `bpf_loop`
+callback calls `bpf_loop` itself, the callbacks change a value on the stack, and
+that value is later added to a pointer. The kernel then refuses the addition,
+for example with `math between map_value pointer and register with unbounded min
+value is not allowed`.
+
+Between iterations the kernel forgets a value that changed, unless it already
+knows that the program relies on the value. When it learns that depends on the
+order in which it walks the paths, which is the likely cause of the difference.
+
+Of 12,000 random loop programs that the package accepts, Linux 6.12.121 and
+7.3.8 each refuse two and 6.18.67 refuses one. All of them have nested
+`bpf_loop` calls. Load a program of this shape on the kernel you ship to before
+you rely on its verdict.
 
 ## Related pages
 

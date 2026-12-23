@@ -66,6 +66,10 @@
 // and reason. The "#" lines of the first name the commit the census ran on,
 // the Cilium release, the SHA-256 of the objects and the kernel images.
 //
+// A count of zero for programs that only the census accepts says nothing about
+// nested bpf_loop calls. The verifier accepts a few such programs that the
+// kernel refuses; docs/verifier.md describes them.
+//
 // TestKernelAgreement judges the first build of every program family again,
 // leaving out the programs refused as too large. It fails when a program
 // that verified no longer does, when the census accepts one the kernel

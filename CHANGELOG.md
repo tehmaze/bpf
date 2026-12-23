@@ -223,6 +223,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `ebpf/verifier`: judges programs that use kptr fields and `bpf_kptr_xchg`.
 - `ebpf/verifier`: judges `bpf_task_acquire` and `bpf_cgroup_acquire` on a
   pointer loaded from a kptr field and on the current task.
+- `ebpf/verifier`: judges per-CPU kernel variables through `bpf_this_cpu_ptr`
+  and `bpf_per_cpu_ptr`.
 - `ebpf`: `WithVerifier` makes `New` run a tracking verifier such as
   `verifier.New()`; programs it cannot judge still load, and `VM.Unverified`
   says why. Those include cgroup socket and socket address programs whose
@@ -295,6 +297,10 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   size of zero.
 - `ebpf/verifier`: counts the stack of every function the code calls or takes
   the address of, as Linux does.
+- `ebpf/verifier`: refuses read-only memory as a map key or value, and checks
+  both branches of a repeated NULL check before Linux 6.6.
+- `ebpf/verifier`: accepts LSM return values that 64-bit comparisons limit to
+  the errno range, on Linux 6.18 and later.
 - `kernel`: the `debian-12` profile says that kprobe-multi is absent; it said
   unknown.
 - `ebpf`: `bpf_probe_read_str` and `bpf_probe_read_user_str` on user memory

@@ -413,11 +413,6 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 				return err
 			}
 		case ebpf.ArgConstSize, ebpf.ArgConstSizeOrZero, ebpf.ArgConstAllocSizeOrZero:
-			if objectHelpers[proto.Name].ima {
-				// The prototype of package ebpf lets a size of zero
-				// through, which every kernel refuses.
-				a = ebpf.ArgConstSize
-			}
 			if a == ebpf.ArgConstAllocSizeOrZero {
 				memReg = 0
 			}

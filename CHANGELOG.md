@@ -235,6 +235,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `ebpf/verifier`: judges `fmod_ret` programs, `bpf_get_current_task_btf` with
   task storage, and `bpf_get_func_ret`, `bpf_get_func_arg` and
   `bpf_get_func_arg_cnt`.
+- `ebpf/verifier`: judges pointers to kernel objects moved by a constant, and
+  `bpf_ima_file_hash` and `bpf_ima_inode_hash`.
 - `ebpf`: `WithVerifier` makes `New` run a tracking verifier such as
   `verifier.New()`; programs it cannot judge still load, and `VM.Unverified`
   says why. Those include cgroup socket and socket address programs whose

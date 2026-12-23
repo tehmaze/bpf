@@ -1,4 +1,4 @@
-# census: bpf-census -cilium-config ci -cilium-load 0 at 8d93f170
+# census: bpf-census -cilium-config ci -cilium-load 0 at 542be11e
 # objects: Cilium v1.20.6 CI builds (bpf/complexity-tests), 100 files, sha256:51eb28b314fa0afbc05661014edd6ba548dcc39704de08ec9f02581e09492bed
 # kernel 5.10: 5.10.270 ghcr.io/cilium/ci-kernels@sha256:ffe0b0f7e2f62df32eda743b3fdc4c252a499bf60309ae40299ea4a4392b92dc
 # kernel 6.1: 6.1.194 ghcr.io/cilium/ci-kernels@sha256:46c272739528b7070999692accc4aee742705cffdac2862a4d7d780a31d3eec3
@@ -21,7 +21,7 @@ kernel	object	program	kernel_result	kernel_insns	ours	reason
 5.10	bpf_host_510_1.o#0	tail_handle_nat_fwd_ipv4	loaded	6515	verified	
 5.10	bpf_host_510_1.o#0	tail_handle_nat_fwd_ipv6	loaded	3589	verified	
 5.10	bpf_host_510_1.o#0	tail_handle_snat_fwd_ipv4	loaded	56500	verified	
-5.10	bpf_host_510_1.o#0	tail_handle_snat_fwd_ipv6	refused	2159	unverified	argument N of global function snat_v6_nat() points to "__s8" (insn N)
+5.10	bpf_host_510_1.o#0	tail_handle_snat_fwd_ipv6	refused	2159	refused by the verifier	insn N: Arg#N type PTR in snat_v6_nat() is not supported yet
 5.10	bpf_host_510_1.o#0	tail_icmp6_handle_ns	loaded	837	verified	
 5.10	bpf_host_510_1.o#0	tail_icmp6_send_time_exceeded	loaded	690	verified	
 5.10	bpf_host_510_1.o#0	tail_ipv4_host_policy_ingress	loaded	33827	verified	
@@ -54,7 +54,7 @@ kernel	object	program	kernel_result	kernel_insns	ours	reason
 5.10	bpf_host_510_2.o#0	tail_handle_nat_fwd_ipv4	loaded	6515	verified	
 5.10	bpf_host_510_2.o#0	tail_handle_nat_fwd_ipv6	loaded	3589	verified	
 5.10	bpf_host_510_2.o#0	tail_handle_snat_fwd_ipv4	loaded	56500	verified	
-5.10	bpf_host_510_2.o#0	tail_handle_snat_fwd_ipv6	refused	2159	unverified	argument N of global function snat_v6_nat() points to "__s8" (insn N)
+5.10	bpf_host_510_2.o#0	tail_handle_snat_fwd_ipv6	refused	2159	refused by the verifier	insn N: Arg#N type PTR in snat_v6_nat() is not supported yet
 5.10	bpf_host_510_2.o#0	tail_icmp6_handle_ns	loaded	837	verified	
 5.10	bpf_host_510_2.o#0	tail_icmp6_send_time_exceeded	loaded	690	verified	
 5.10	bpf_host_510_2.o#0	tail_ipv4_host_policy_ingress	loaded	33762	verified	
@@ -124,7 +124,7 @@ kernel	object	program	kernel_result	kernel_insns	ours	reason
 5.10	bpf_host_510_5.o#0	tail_handle_ipv6_from_host	loaded	4161	verified	
 5.10	bpf_host_510_5.o#0	tail_handle_ipv6_from_netdev	loaded	130544	verified	
 5.10	bpf_host_510_5.o#0	tail_handle_nat_fwd_ipv6	loaded	3589	verified	
-5.10	bpf_host_510_5.o#0	tail_handle_snat_fwd_ipv6	refused	1334	unverified	argument N of global function snat_v6_nat() points to "__s8" (insn N)
+5.10	bpf_host_510_5.o#0	tail_handle_snat_fwd_ipv6	refused	1334	refused by the verifier	insn N: Arg#N type PTR in snat_v6_nat() is not supported yet
 5.10	bpf_host_510_5.o#0	tail_icmp6_handle_ns	loaded	837	verified	
 5.10	bpf_host_510_5.o#0	tail_icmp6_send_time_exceeded	loaded	690	verified	
 5.10	bpf_host_510_5.o#0	tail_ipv6_host_policy_ingress	loaded	33182	verified	
@@ -147,7 +147,7 @@ kernel	object	program	kernel_result	kernel_insns	ours	reason
 5.10	bpf_host_510_6.o#0	tail_handle_ipv6_from_host	loaded	4161	verified	
 5.10	bpf_host_510_6.o#0	tail_handle_ipv6_from_netdev	loaded	110124	verified	
 5.10	bpf_host_510_6.o#0	tail_handle_nat_fwd_ipv6	loaded	3589	verified	
-5.10	bpf_host_510_6.o#0	tail_handle_snat_fwd_ipv6	refused	1334	unverified	argument N of global function snat_v6_nat() points to "__s8" (insn N)
+5.10	bpf_host_510_6.o#0	tail_handle_snat_fwd_ipv6	refused	1334	refused by the verifier	insn N: Arg#N type PTR in snat_v6_nat() is not supported yet
 5.10	bpf_host_510_6.o#0	tail_icmp6_handle_ns	loaded	837	verified	
 5.10	bpf_host_510_6.o#0	tail_icmp6_send_time_exceeded	loaded	690	verified	
 5.10	bpf_host_510_6.o#0	tail_ipv6_host_policy_ingress	loaded	33182	verified	
@@ -176,7 +176,7 @@ kernel	object	program	kernel_result	kernel_insns	ours	reason
 5.10	bpf_host_510_7.o#0	tail_handle_nat_fwd_ipv4	loaded	6515	verified	
 5.10	bpf_host_510_7.o#0	tail_handle_nat_fwd_ipv6	loaded	3589	verified	
 5.10	bpf_host_510_7.o#0	tail_handle_snat_fwd_ipv4	loaded	56500	verified	
-5.10	bpf_host_510_7.o#0	tail_handle_snat_fwd_ipv6	refused	2159	unverified	argument N of global function snat_v6_nat() points to "__s8" (insn N)
+5.10	bpf_host_510_7.o#0	tail_handle_snat_fwd_ipv6	refused	2159	refused by the verifier	insn N: Arg#N type PTR in snat_v6_nat() is not supported yet
 5.10	bpf_host_510_7.o#0	tail_icmp6_handle_ns	loaded	837	verified	
 5.10	bpf_host_510_7.o#0	tail_icmp6_send_time_exceeded	loaded	690	verified	
 5.10	bpf_host_510_7.o#0	tail_ipv4_host_policy_ingress	loaded	33827	verified	
@@ -209,7 +209,7 @@ kernel	object	program	kernel_result	kernel_insns	ours	reason
 5.10	bpf_host_510_8.o#0	tail_handle_nat_fwd_ipv4	loaded	6225	verified	
 5.10	bpf_host_510_8.o#0	tail_handle_nat_fwd_ipv6	loaded	4882	verified	
 5.10	bpf_host_510_8.o#0	tail_handle_snat_fwd_ipv4	loaded	53091	verified	
-5.10	bpf_host_510_8.o#0	tail_handle_snat_fwd_ipv6	refused	2114	unverified	argument N of global function snat_v6_nat() points to "__s8" (insn N)
+5.10	bpf_host_510_8.o#0	tail_handle_snat_fwd_ipv6	refused	2114	refused by the verifier	insn N: Arg#N type PTR in snat_v6_nat() is not supported yet
 5.10	bpf_host_510_8.o#0	tail_icmp6_handle_ns	loaded	884	verified	
 5.10	bpf_host_510_8.o#0	tail_icmp6_send_time_exceeded	loaded	715	verified	
 5.10	bpf_host_510_8.o#0	tail_no_service_ipv4	loaded	8494	verified	
@@ -426,7 +426,7 @@ kernel	object	program	kernel_result	kernel_insns	ours	reason
 5.10	bpf_overlay_510_1.o#0	tail_handle_nat_fwd_ipv4	loaded	4055	verified	
 5.10	bpf_overlay_510_1.o#0	tail_handle_nat_fwd_ipv6	loaded	3015	verified	
 5.10	bpf_overlay_510_1.o#0	tail_handle_snat_fwd_ipv4	loaded	12658	verified	
-5.10	bpf_overlay_510_1.o#0	tail_handle_snat_fwd_ipv6	refused	449	unverified	argument N of global function snat_v6_nat() points to "__s8" (insn N)
+5.10	bpf_overlay_510_1.o#0	tail_handle_snat_fwd_ipv6	refused	449	refused by the verifier	insn N: Arg#N type PTR in snat_v6_nat() is not supported yet
 5.10	bpf_overlay_510_1.o#0	tail_icmp6_send_time_exceeded	loaded	690	verified	
 5.10	bpf_overlay_510_1.o#0	tail_nodeport_ipv4_dsr	loaded	9655	verified	
 5.10	bpf_overlay_510_1.o#0	tail_nodeport_ipv6_dsr	loaded	11125	verified	
@@ -446,7 +446,7 @@ kernel	object	program	kernel_result	kernel_insns	ours	reason
 5.10	bpf_overlay_510_2.o#0	tail_handle_nat_fwd_ipv4	loaded	4055	verified	
 5.10	bpf_overlay_510_2.o#0	tail_handle_nat_fwd_ipv6	loaded	3015	verified	
 5.10	bpf_overlay_510_2.o#0	tail_handle_snat_fwd_ipv4	loaded	12658	verified	
-5.10	bpf_overlay_510_2.o#0	tail_handle_snat_fwd_ipv6	refused	449	unverified	argument N of global function snat_v6_nat() points to "__s8" (insn N)
+5.10	bpf_overlay_510_2.o#0	tail_handle_snat_fwd_ipv6	refused	449	refused by the verifier	insn N: Arg#N type PTR in snat_v6_nat() is not supported yet
 5.10	bpf_overlay_510_2.o#0	tail_icmp6_send_time_exceeded	loaded	690	verified	
 5.10	bpf_overlay_510_2.o#0	tail_nodeport_ipv4_dsr	loaded	8969	verified	
 5.10	bpf_overlay_510_2.o#0	tail_nodeport_ipv6_dsr	loaded	11799	verified	
@@ -466,7 +466,7 @@ kernel	object	program	kernel_result	kernel_insns	ours	reason
 5.10	bpf_overlay_510_3.o#0	tail_handle_nat_fwd_ipv4	loaded	4055	verified	
 5.10	bpf_overlay_510_3.o#0	tail_handle_nat_fwd_ipv6	loaded	3015	verified	
 5.10	bpf_overlay_510_3.o#0	tail_handle_snat_fwd_ipv4	loaded	12658	verified	
-5.10	bpf_overlay_510_3.o#0	tail_handle_snat_fwd_ipv6	refused	449	unverified	argument N of global function snat_v6_nat() points to "__s8" (insn N)
+5.10	bpf_overlay_510_3.o#0	tail_handle_snat_fwd_ipv6	refused	449	refused by the verifier	insn N: Arg#N type PTR in snat_v6_nat() is not supported yet
 5.10	bpf_overlay_510_3.o#0	tail_icmp6_send_time_exceeded	loaded	690	verified	
 5.10	bpf_overlay_510_3.o#0	tail_nodeport_ipv4_dsr	loaded	9655	verified	
 5.10	bpf_overlay_510_3.o#0	tail_nodeport_ipv6_dsr	loaded	11125	verified	
@@ -485,7 +485,7 @@ kernel	object	program	kernel_result	kernel_insns	ours	reason
 5.10	bpf_overlay_510_4.o#0	tail_handle_nat_fwd_ipv4	loaded	3783	verified	
 5.10	bpf_overlay_510_4.o#0	tail_handle_nat_fwd_ipv6	loaded	3376	verified	
 5.10	bpf_overlay_510_4.o#0	tail_handle_snat_fwd_ipv4	loaded	10568	verified	
-5.10	bpf_overlay_510_4.o#0	tail_handle_snat_fwd_ipv6	refused	449	unverified	argument N of global function snat_v6_nat() points to "__s8" (insn N)
+5.10	bpf_overlay_510_4.o#0	tail_handle_snat_fwd_ipv6	refused	449	refused by the verifier	insn N: Arg#N type PTR in snat_v6_nat() is not supported yet
 5.10	bpf_overlay_510_4.o#0	tail_icmp6_send_time_exceeded	loaded	709	verified	
 5.10	bpf_overlay_510_4.o#0	tail_no_service_ipv4	loaded	8485	verified	
 5.10	bpf_overlay_510_4.o#0	tail_no_service_ipv6	loaded	10060	verified	
@@ -717,7 +717,7 @@ kernel	object	program	kernel_result	kernel_insns	ours	reason
 6.1	bpf_host_61_1.o#0	tail_handle_nat_fwd_ipv4	loaded	6515	verified	
 6.1	bpf_host_61_1.o#0	tail_handle_nat_fwd_ipv6	loaded	3589	verified	
 6.1	bpf_host_61_1.o#0	tail_handle_snat_fwd_ipv4	loaded	56500	verified	
-6.1	bpf_host_61_1.o#0	tail_handle_snat_fwd_ipv6	loaded	28334	unverified	argument N of global function snat_v6_nat() points to "__s8" (insn N)
+6.1	bpf_host_61_1.o#0	tail_handle_snat_fwd_ipv6	loaded	28334	verified	
 6.1	bpf_host_61_1.o#0	tail_icmp6_handle_ns	loaded	837	verified	
 6.1	bpf_host_61_1.o#0	tail_icmp6_send_time_exceeded	loaded	690	verified	
 6.1	bpf_host_61_1.o#0	tail_ipv4_host_policy_ingress	loaded	33827	verified	
@@ -750,7 +750,7 @@ kernel	object	program	kernel_result	kernel_insns	ours	reason
 6.1	bpf_host_61_2.o#0	tail_handle_nat_fwd_ipv4	loaded	6515	verified	
 6.1	bpf_host_61_2.o#0	tail_handle_nat_fwd_ipv6	loaded	3589	verified	
 6.1	bpf_host_61_2.o#0	tail_handle_snat_fwd_ipv4	loaded	56500	verified	
-6.1	bpf_host_61_2.o#0	tail_handle_snat_fwd_ipv6	loaded	28334	unverified	argument N of global function snat_v6_nat() points to "__s8" (insn N)
+6.1	bpf_host_61_2.o#0	tail_handle_snat_fwd_ipv6	loaded	28334	verified	
 6.1	bpf_host_61_2.o#0	tail_icmp6_handle_ns	loaded	837	verified	
 6.1	bpf_host_61_2.o#0	tail_icmp6_send_time_exceeded	loaded	690	verified	
 6.1	bpf_host_61_2.o#0	tail_ipv4_host_policy_ingress	loaded	33827	verified	
@@ -820,7 +820,7 @@ kernel	object	program	kernel_result	kernel_insns	ours	reason
 6.1	bpf_host_61_5.o#0	tail_handle_ipv6_from_host	loaded	4161	verified	
 6.1	bpf_host_61_5.o#0	tail_handle_ipv6_from_netdev	loaded	130544	verified	
 6.1	bpf_host_61_5.o#0	tail_handle_nat_fwd_ipv6	loaded	3589	verified	
-6.1	bpf_host_61_5.o#0	tail_handle_snat_fwd_ipv6	loaded	26870	unverified	argument N of global function snat_v6_nat() points to "__s8" (insn N)
+6.1	bpf_host_61_5.o#0	tail_handle_snat_fwd_ipv6	loaded	26870	verified	
 6.1	bpf_host_61_5.o#0	tail_icmp6_handle_ns	loaded	837	verified	
 6.1	bpf_host_61_5.o#0	tail_icmp6_send_time_exceeded	loaded	690	verified	
 6.1	bpf_host_61_5.o#0	tail_ipv6_host_policy_ingress	loaded	33182	verified	
@@ -843,7 +843,7 @@ kernel	object	program	kernel_result	kernel_insns	ours	reason
 6.1	bpf_host_61_6.o#0	tail_handle_ipv6_from_host	loaded	4161	verified	
 6.1	bpf_host_61_6.o#0	tail_handle_ipv6_from_netdev	loaded	110124	verified	
 6.1	bpf_host_61_6.o#0	tail_handle_nat_fwd_ipv6	loaded	3589	verified	
-6.1	bpf_host_61_6.o#0	tail_handle_snat_fwd_ipv6	loaded	26870	unverified	argument N of global function snat_v6_nat() points to "__s8" (insn N)
+6.1	bpf_host_61_6.o#0	tail_handle_snat_fwd_ipv6	loaded	26870	verified	
 6.1	bpf_host_61_6.o#0	tail_icmp6_handle_ns	loaded	837	verified	
 6.1	bpf_host_61_6.o#0	tail_icmp6_send_time_exceeded	loaded	690	verified	
 6.1	bpf_host_61_6.o#0	tail_ipv6_host_policy_ingress	loaded	33182	verified	
@@ -872,7 +872,7 @@ kernel	object	program	kernel_result	kernel_insns	ours	reason
 6.1	bpf_host_61_7.o#0	tail_handle_nat_fwd_ipv4	loaded	6515	verified	
 6.1	bpf_host_61_7.o#0	tail_handle_nat_fwd_ipv6	loaded	3589	verified	
 6.1	bpf_host_61_7.o#0	tail_handle_snat_fwd_ipv4	loaded	56500	verified	
-6.1	bpf_host_61_7.o#0	tail_handle_snat_fwd_ipv6	loaded	28334	unverified	argument N of global function snat_v6_nat() points to "__s8" (insn N)
+6.1	bpf_host_61_7.o#0	tail_handle_snat_fwd_ipv6	loaded	28334	verified	
 6.1	bpf_host_61_7.o#0	tail_icmp6_handle_ns	loaded	837	verified	
 6.1	bpf_host_61_7.o#0	tail_icmp6_send_time_exceeded	loaded	690	verified	
 6.1	bpf_host_61_7.o#0	tail_ipv4_host_policy_ingress	loaded	33827	verified	
@@ -1094,7 +1094,7 @@ kernel	object	program	kernel_result	kernel_insns	ours	reason
 6.1	bpf_overlay_61_1.o#0	tail_handle_nat_fwd_ipv4	loaded	4055	verified	
 6.1	bpf_overlay_61_1.o#0	tail_handle_nat_fwd_ipv6	loaded	3015	verified	
 6.1	bpf_overlay_61_1.o#0	tail_handle_snat_fwd_ipv4	loaded	34323	verified	
-6.1	bpf_overlay_61_1.o#0	tail_handle_snat_fwd_ipv6	loaded	15845	unverified	argument N of global function snat_v6_nat() points to "__s8" (insn N)
+6.1	bpf_overlay_61_1.o#0	tail_handle_snat_fwd_ipv6	loaded	15845	verified	
 6.1	bpf_overlay_61_1.o#0	tail_icmp6_send_time_exceeded	loaded	690	verified	
 6.1	bpf_overlay_61_1.o#0	tail_nodeport_ipv4_dsr	loaded	9655	verified	
 6.1	bpf_overlay_61_1.o#0	tail_nodeport_ipv6_dsr	loaded	11125	verified	
@@ -1115,7 +1115,7 @@ kernel	object	program	kernel_result	kernel_insns	ours	reason
 6.1	bpf_overlay_61_2.o#0	tail_handle_nat_fwd_ipv4	loaded	4055	verified	
 6.1	bpf_overlay_61_2.o#0	tail_handle_nat_fwd_ipv6	loaded	3015	verified	
 6.1	bpf_overlay_61_2.o#0	tail_handle_snat_fwd_ipv4	loaded	34323	verified	
-6.1	bpf_overlay_61_2.o#0	tail_handle_snat_fwd_ipv6	loaded	15845	unverified	argument N of global function snat_v6_nat() points to "__s8" (insn N)
+6.1	bpf_overlay_61_2.o#0	tail_handle_snat_fwd_ipv6	loaded	15845	verified	
 6.1	bpf_overlay_61_2.o#0	tail_icmp6_send_time_exceeded	loaded	690	verified	
 6.1	bpf_overlay_61_2.o#0	tail_nodeport_ipv4_dsr	loaded	8969	verified	
 6.1	bpf_overlay_61_2.o#0	tail_nodeport_ipv6_dsr	loaded	11799	verified	
@@ -1136,7 +1136,7 @@ kernel	object	program	kernel_result	kernel_insns	ours	reason
 6.1	bpf_overlay_61_3.o#0	tail_handle_nat_fwd_ipv4	loaded	4055	verified	
 6.1	bpf_overlay_61_3.o#0	tail_handle_nat_fwd_ipv6	loaded	3015	verified	
 6.1	bpf_overlay_61_3.o#0	tail_handle_snat_fwd_ipv4	loaded	34323	verified	
-6.1	bpf_overlay_61_3.o#0	tail_handle_snat_fwd_ipv6	loaded	15845	unverified	argument N of global function snat_v6_nat() points to "__s8" (insn N)
+6.1	bpf_overlay_61_3.o#0	tail_handle_snat_fwd_ipv6	loaded	15845	verified	
 6.1	bpf_overlay_61_3.o#0	tail_icmp6_send_time_exceeded	loaded	690	verified	
 6.1	bpf_overlay_61_3.o#0	tail_nodeport_ipv4_dsr	loaded	9655	verified	
 6.1	bpf_overlay_61_3.o#0	tail_nodeport_ipv6_dsr	loaded	11125	verified	
@@ -1364,7 +1364,7 @@ kernel	object	program	kernel_result	kernel_insns	ours	reason
 7.3	bpf_host_netnext_1.o#0	tail_handle_nat_fwd_ipv4	loaded	8884	verified	
 7.3	bpf_host_netnext_1.o#0	tail_handle_nat_fwd_ipv6	loaded	5653	verified	
 7.3	bpf_host_netnext_1.o#0	tail_handle_snat_fwd_ipv4	loaded	16862	verified	
-7.3	bpf_host_netnext_1.o#0	tail_handle_snat_fwd_ipv6	loaded	9229	unverified	argument N of global function snat_v6_nat() points to "__s8" (insn N)
+7.3	bpf_host_netnext_1.o#0	tail_handle_snat_fwd_ipv6	loaded	9229	verified	
 7.3	bpf_host_netnext_1.o#0	tail_icmp6_handle_ns	loaded	806	verified	
 7.3	bpf_host_netnext_1.o#0	tail_icmp6_send_time_exceeded	loaded	690	verified	
 7.3	bpf_host_netnext_1.o#0	tail_ipv4_host_policy_ingress	loaded	29788	verified	
@@ -1397,7 +1397,7 @@ kernel	object	program	kernel_result	kernel_insns	ours	reason
 7.3	bpf_host_netnext_2.o#0	tail_handle_nat_fwd_ipv4	loaded	8884	verified	
 7.3	bpf_host_netnext_2.o#0	tail_handle_nat_fwd_ipv6	loaded	5653	verified	
 7.3	bpf_host_netnext_2.o#0	tail_handle_snat_fwd_ipv4	loaded	16862	verified	
-7.3	bpf_host_netnext_2.o#0	tail_handle_snat_fwd_ipv6	loaded	9229	unverified	argument N of global function snat_v6_nat() points to "__s8" (insn N)
+7.3	bpf_host_netnext_2.o#0	tail_handle_snat_fwd_ipv6	loaded	9229	verified	
 7.3	bpf_host_netnext_2.o#0	tail_icmp6_handle_ns	loaded	806	verified	
 7.3	bpf_host_netnext_2.o#0	tail_icmp6_send_time_exceeded	loaded	690	verified	
 7.3	bpf_host_netnext_2.o#0	tail_ipv4_host_policy_ingress	loaded	29788	verified	
@@ -1467,7 +1467,7 @@ kernel	object	program	kernel_result	kernel_insns	ours	reason
 7.3	bpf_host_netnext_5.o#0	tail_handle_ipv6_from_host	loaded	7605	verified	
 7.3	bpf_host_netnext_5.o#0	tail_handle_ipv6_from_netdev	loaded	32183	verified	
 7.3	bpf_host_netnext_5.o#0	tail_handle_nat_fwd_ipv6	loaded	5653	verified	
-7.3	bpf_host_netnext_5.o#0	tail_handle_snat_fwd_ipv6	loaded	8072	unverified	argument N of global function snat_v6_nat() points to "__s8" (insn N)
+7.3	bpf_host_netnext_5.o#0	tail_handle_snat_fwd_ipv6	loaded	8072	verified	
 7.3	bpf_host_netnext_5.o#0	tail_icmp6_handle_ns	loaded	806	verified	
 7.3	bpf_host_netnext_5.o#0	tail_icmp6_send_time_exceeded	loaded	690	verified	
 7.3	bpf_host_netnext_5.o#0	tail_ipv6_host_policy_ingress	loaded	18454	verified	
@@ -1490,7 +1490,7 @@ kernel	object	program	kernel_result	kernel_insns	ours	reason
 7.3	bpf_host_netnext_6.o#0	tail_handle_ipv6_from_host	loaded	7605	verified	
 7.3	bpf_host_netnext_6.o#0	tail_handle_ipv6_from_netdev	loaded	25588	verified	
 7.3	bpf_host_netnext_6.o#0	tail_handle_nat_fwd_ipv6	loaded	5653	verified	
-7.3	bpf_host_netnext_6.o#0	tail_handle_snat_fwd_ipv6	loaded	8072	unverified	argument N of global function snat_v6_nat() points to "__s8" (insn N)
+7.3	bpf_host_netnext_6.o#0	tail_handle_snat_fwd_ipv6	loaded	8072	verified	
 7.3	bpf_host_netnext_6.o#0	tail_icmp6_handle_ns	loaded	806	verified	
 7.3	bpf_host_netnext_6.o#0	tail_icmp6_send_time_exceeded	loaded	690	verified	
 7.3	bpf_host_netnext_6.o#0	tail_ipv6_host_policy_ingress	loaded	18454	verified	
@@ -1519,7 +1519,7 @@ kernel	object	program	kernel_result	kernel_insns	ours	reason
 7.3	bpf_host_netnext_7.o#0	tail_handle_nat_fwd_ipv4	loaded	11429	verified	
 7.3	bpf_host_netnext_7.o#0	tail_handle_nat_fwd_ipv6	loaded	15190	verified	
 7.3	bpf_host_netnext_7.o#0	tail_handle_snat_fwd_ipv4	loaded	18906	verified	
-7.3	bpf_host_netnext_7.o#0	tail_handle_snat_fwd_ipv6	loaded	12446	unverified	argument N of global function snat_v6_nat() points to "__s8" (insn N)
+7.3	bpf_host_netnext_7.o#0	tail_handle_snat_fwd_ipv6	loaded	12446	verified	
 7.3	bpf_host_netnext_7.o#0	tail_icmp6_handle_ns	loaded	854	verified	
 7.3	bpf_host_netnext_7.o#0	tail_icmp6_send_time_exceeded	loaded	737	verified	
 7.3	bpf_host_netnext_7.o#0	tail_ipv4_host_policy_ingress	loaded	30031	verified	
@@ -1552,7 +1552,7 @@ kernel	object	program	kernel_result	kernel_insns	ours	reason
 7.3	bpf_host_netnext_8.o#0	tail_handle_nat_fwd_ipv4	loaded	8884	verified	
 7.3	bpf_host_netnext_8.o#0	tail_handle_nat_fwd_ipv6	loaded	5653	verified	
 7.3	bpf_host_netnext_8.o#0	tail_handle_snat_fwd_ipv4	loaded	16862	verified	
-7.3	bpf_host_netnext_8.o#0	tail_handle_snat_fwd_ipv6	loaded	9229	unverified	argument N of global function snat_v6_nat() points to "__s8" (insn N)
+7.3	bpf_host_netnext_8.o#0	tail_handle_snat_fwd_ipv6	loaded	9229	verified	
 7.3	bpf_host_netnext_8.o#0	tail_icmp6_handle_ns	loaded	806	verified	
 7.3	bpf_host_netnext_8.o#0	tail_icmp6_send_time_exceeded	loaded	690	verified	
 7.3	bpf_host_netnext_8.o#0	tail_ipv4_host_policy_ingress	loaded	29788	verified	
@@ -1774,7 +1774,7 @@ kernel	object	program	kernel_result	kernel_insns	ours	reason
 7.3	bpf_overlay_netnext_1.o#0	tail_handle_nat_fwd_ipv4	loaded	3791	verified	
 7.3	bpf_overlay_netnext_1.o#0	tail_handle_nat_fwd_ipv6	loaded	2822	verified	
 7.3	bpf_overlay_netnext_1.o#0	tail_handle_snat_fwd_ipv4	loaded	20141	verified	
-7.3	bpf_overlay_netnext_1.o#0	tail_handle_snat_fwd_ipv6	loaded	6616	unverified	argument N of global function snat_v6_nat() points to "__s8" (insn N)
+7.3	bpf_overlay_netnext_1.o#0	tail_handle_snat_fwd_ipv6	loaded	6616	verified	
 7.3	bpf_overlay_netnext_1.o#0	tail_icmp6_send_time_exceeded	loaded	690	verified	
 7.3	bpf_overlay_netnext_1.o#0	tail_nodeport_ipv4_dsr	loaded	9057	verified	
 7.3	bpf_overlay_netnext_1.o#0	tail_nodeport_ipv6_dsr	loaded	11072	verified	
@@ -1795,7 +1795,7 @@ kernel	object	program	kernel_result	kernel_insns	ours	reason
 7.3	bpf_overlay_netnext_2.o#0	tail_handle_nat_fwd_ipv4	loaded	3791	verified	
 7.3	bpf_overlay_netnext_2.o#0	tail_handle_nat_fwd_ipv6	loaded	2822	verified	
 7.3	bpf_overlay_netnext_2.o#0	tail_handle_snat_fwd_ipv4	loaded	20141	verified	
-7.3	bpf_overlay_netnext_2.o#0	tail_handle_snat_fwd_ipv6	loaded	6616	unverified	argument N of global function snat_v6_nat() points to "__s8" (insn N)
+7.3	bpf_overlay_netnext_2.o#0	tail_handle_snat_fwd_ipv6	loaded	6616	verified	
 7.3	bpf_overlay_netnext_2.o#0	tail_icmp6_send_time_exceeded	loaded	690	verified	
 7.3	bpf_overlay_netnext_2.o#0	tail_nodeport_ipv4_dsr	loaded	8520	verified	
 7.3	bpf_overlay_netnext_2.o#0	tail_nodeport_ipv6_dsr	loaded	11542	verified	
@@ -1816,7 +1816,7 @@ kernel	object	program	kernel_result	kernel_insns	ours	reason
 7.3	bpf_overlay_netnext_3.o#0	tail_handle_nat_fwd_ipv4	loaded	3791	verified	
 7.3	bpf_overlay_netnext_3.o#0	tail_handle_nat_fwd_ipv6	loaded	2822	verified	
 7.3	bpf_overlay_netnext_3.o#0	tail_handle_snat_fwd_ipv4	loaded	20141	verified	
-7.3	bpf_overlay_netnext_3.o#0	tail_handle_snat_fwd_ipv6	loaded	6616	unverified	argument N of global function snat_v6_nat() points to "__s8" (insn N)
+7.3	bpf_overlay_netnext_3.o#0	tail_handle_snat_fwd_ipv6	loaded	6616	verified	
 7.3	bpf_overlay_netnext_3.o#0	tail_icmp6_send_time_exceeded	loaded	690	verified	
 7.3	bpf_overlay_netnext_3.o#0	tail_nodeport_ipv4_dsr	loaded	9057	verified	
 7.3	bpf_overlay_netnext_3.o#0	tail_nodeport_ipv6_dsr	loaded	11072	verified	

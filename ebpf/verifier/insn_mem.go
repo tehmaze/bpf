@@ -338,7 +338,7 @@ func (w *walker) memAccess(st *verifierState, regno, insnOff, size int, write bo
 		if write && r.ReadOnly {
 			return regState{}, errf(KindMemAccess, "R%d cannot write into rdonly_mem", regno)
 		}
-		if r.ID != 0 && r.Off != 0 && w.c.allocMemOffsetChecked() {
+		if (r.Alloc || r.Dyn != 0) && r.Off != 0 && w.c.allocMemOffsetChecked() {
 			// Memory reserved from a ring buffer must be used through the
 			// pointer the helper returned.
 			return regState{}, errf(KindMemAccess, "dereference of modified alloc_mem ptr R%d off=%d disallowed", regno, r.Off)

@@ -1,7 +1,10 @@
 package verifier
 
 import (
+	"math"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/tehmaze/bpf/ebpf/btf"
 	"github.com/tehmaze/bpf/ebpf/progs"
@@ -9,6 +12,14 @@ import (
 
 // paramKind is how a global function sees one of its arguments.
 type paramKind uint8
+
+// param is an argument of a global function.
+type param struct {
+	kind paramKind
+
+	// size is the size of what a paramMem points to.
+	size int
+}
 
 const (
 	// paramScalar is an integer argument: the function gets an unknown
@@ -18,6 +29,15 @@ const (
 	// paramCtx is a pointer to the program's context: the caller passes
 	// the context pointer unmoved, the function gets it back.
 	paramCtx
+
+	// paramMem is a pointer to memory of a known size: the caller passes
+	// that much memory or a null pointer, and the function has to check
+	// for null.
+	paramMem
+
+	// paramMemNonNull is a paramMem tagged arg:nonnull, which the function
+	// need not check.
+	paramMemNonNull
 )
 
 // globalFunc is a subprogram with global linkage. The kernel checks one on
@@ -28,7 +48,7 @@ type globalFunc struct {
 	start  int
 	sub    int
 	name   string
-	params []paramKind
+	params []param
 
 	// void marks a function without a return value.
 	void bool
@@ -50,6 +70,11 @@ const globalsMajor, globalsMinor = 5, 6
 // functions that a call reaches, and it knows the arg: declaration tags of
 // their arguments. Older ones check every global function.
 const lazyGlobalsMajor, lazyGlobalsMinor = 6, 8
+
+// memArgsSince: Linux 5.15 takes pointers to memory as arguments of global
+// functions and Linux 5.10 does not. The releases between them were not
+// measured.
+const memArgsMajor, memArgsMinor = 5, 15
 
 // globalsOf finds the global functions of p from its BTF and func_info. It
 // returns nil when the program has none or the kernel predates them. func_info
@@ -145,49 +170,129 @@ var argTagSince = map[string][2]uint16{
 }
 
 // classifyParam decides how a global function sees argument i of type id.
-func classifyParam(p *Program, c *config, fn string, i int, id uint32, tags []string) (paramKind, error) {
-	ctxTag := false
+func classifyParam(p *Program, c *config, fn string, i int, id uint32, tags []string) (param, error) {
+	ctxTag, nonNull, nullable := false, false, false
 	for _, tag := range tags {
 		since, known := argTagSince[tag]
 		if len(tag) < 4 || tag[:4] != "arg:" {
 			continue
 		}
 		if !known || !c.since(since[0], since[1]) {
-			return 0, errf(KindHelper, "arg#%d has unsupported set of tags", i)
+			return param{}, errf(KindHelper, "arg#%d has unsupported set of tags", i)
 		}
-		if tag != "arg:ctx" {
-			return 0, notImpl("argument %d of global function %s() is tagged %s", i, fn, tag)
+		switch tag {
+		case "arg:ctx":
+			ctxTag = true
+		case "arg:nonnull":
+			nonNull = true
+		case "arg:nullable":
+			nullable = true
+		default:
+			return param{}, notImpl("argument %d of global function %s() is tagged %s", i, fn, tag)
 		}
-		ctxTag = true
+	}
+	if ctxTag && (nonNull || nullable) {
+		return param{}, notImpl("argument %d of global function %s() has more than one tag", i, fn)
 	}
 	t := p.BTF.Strip(id)
 	if t == nil {
-		return 0, notImpl("argument %d of global function %s() has a dangling type", i, fn)
+		return param{}, notImpl("argument %d of global function %s() has a dangling type", i, fn)
 	}
 	switch t.Kind {
 	case btf.KindInt, btf.KindEnum, btf.KindEnum64:
-		if ctxTag {
-			return 0, notImpl("argument %d of global function %s() is a scalar tagged arg:ctx", i, fn)
+		if ctxTag || nonNull || nullable {
+			return param{}, notImpl("argument %d of global function %s() is a scalar with a tag", i, fn)
 		}
-		return paramScalar, nil
+		return param{kind: paramScalar}, nil
 	case btf.KindPtr:
 	default:
-		return 0, notImpl("argument %d of global function %s() is a %s", i, fn, t.Kind)
+		return param{}, notImpl("argument %d of global function %s() is a %s", i, fn, t.Kind)
 	}
 	name, void := pointeeName(p.BTF, t.Ref)
 	if ctxTag {
 		if void || slices.Contains(taggedCtxNames(p.Type), name) || p.Type == progs.TypeTracepoint && name != "" {
-			return paramCtx, nil
+			return param{kind: paramCtx}, nil
 		}
-		return 0, notImpl("argument %d of global function %s() points to %q, tagged arg:ctx", i, fn, name)
+		return param{}, notImpl("argument %d of global function %s() points to %q, tagged arg:ctx", i, fn, name)
 	}
 	if name != "" && name == canonicalCtxName(p.Type) {
-		return paramCtx, nil
+		if nonNull || nullable {
+			return param{}, notImpl("argument %d of global function %s() is the context, with a tag", i, fn)
+		}
+		return param{kind: paramCtx}, nil
 	}
+	if !c.since(5, 11) {
+		// Only the context may be passed by reference.
+		return param{}, errf(KindHelper, "Arg#%d type PTR in %s() is not supported yet", i, fn)
+	}
+	if !c.since(memArgsMajor, memArgsMinor) {
+		return param{}, notImpl("argument %d of global function %s() points to %q before Linux 5.15", i, fn, name)
+	}
+	if why := unmeasuredPointee(p, t.Ref, name); why != "" {
+		return param{}, notImpl("argument %d of global function %s() points to %s", i, fn, why)
+	}
+	size, err := p.BTF.Sizeof(t.Ref)
 	if void && !c.since(lazyGlobalsMajor, lazyGlobalsMinor) {
-		return 0, errf(KindHelper, "Validating %s() func: arg#%d pointer type void must point to a scalar or a struct with scalar members", fn, i)
+		return param{}, errf(KindHelper, "Validating %s() func: arg#%d pointer type void must point to a scalar or a struct with scalar members", fn, i)
 	}
-	return 0, notImpl("argument %d of global function %s() points to %q", i, fn, name)
+	if err != nil {
+		return param{}, errf(KindHelper, "arg#%d reference type %q size cannot be determined", i, name)
+	}
+	if nullable {
+		return param{}, errf(KindHelper, "arg#%d has invalid combination of tags", i)
+	}
+	if size == 0 || size > math.MaxInt32 {
+		return param{}, notImpl("argument %d of global function %s() points to a type of %d bytes", i, fn, size)
+	}
+	if nonNull {
+		return param{kind: paramMemNonNull, size: int(size)}, nil
+	}
+	return param{kind: paramMem, size: int(size)}, nil
+}
+
+// contextNames are the types that some program type or release takes for the
+// context when a global function has a pointer to one.
+var contextNames = map[string]bool{
+	"__sk_buff": true, "xdp_md": true, "sk_msg_md": true, "sk_reuseport_md": true,
+	"pt_regs": true, "user_pt_regs": true, "user_regs_struct": true,
+}
+
+// unmeasuredPointee names the type that a pointer argument points to when the
+// kernel may take it for something else than plain memory, and "" otherwise.
+// The kernel gives a meaning to names of its own, and in tracing programs to a
+// pointer to a 64-bit integer.
+func unmeasuredPointee(p *Program, id uint32, name string) string {
+	for range 16 {
+		t := p.BTF.Type(id)
+		if t == nil {
+			break
+		}
+		if t.Kind == btf.KindTypeTag {
+			return "a type tagged " + t.Name
+		}
+		if contextNames[t.Name] || strings.HasPrefix(t.Name, "bpf_") {
+			return strconv.Quote(t.Name)
+		}
+		switch t.Kind {
+		case btf.KindConst, btf.KindVolatile, btf.KindRestrict, btf.KindTypedef:
+			id = t.Ref
+			continue
+		case btf.KindInt:
+			if t.Size == 8 && unmeasuredWordPointer[p.Type] {
+				return strconv.Quote(name) + " in " + p.Type.String() + " programs"
+			}
+		}
+		break
+	}
+	return ""
+}
+
+// unmeasuredWordPointer are the program types whose context may be a row of
+// 64-bit integers, for which no release was asked what it takes a pointer to one
+// for. In all others it is plain memory.
+var unmeasuredWordPointer = map[progs.Type]bool{
+	progs.TypeRawTracepointWritable: true, progs.TypeTracing: true, progs.TypeStructOps: true,
+	progs.TypeExt: true, progs.TypeLSM: true, progs.TypeSyscall: true, progs.TypeNetfilter: true,
 }
 
 // pointeeName returns the name that a pointer to type id points to: the
@@ -263,7 +368,11 @@ func (w *walker) callGlobal(st *verifierState, gf *globalFunc, pc int) error {
 			return err
 		}
 		r := &caller.Regs[reg]
-		switch k {
+		switch k.kind {
+		case paramMem, paramMemNonNull:
+			if err := w.globalMem(st, gf, i, k); err != nil {
+				return err
+			}
 		case paramScalar:
 			if r.Type != Scalar {
 				return notImpl("a pointer passed as scalar argument %d of %s()", i, gf.name)
@@ -305,6 +414,63 @@ func (w *walker) callGlobal(st *verifierState, gf *globalFunc, pc int) error {
 	return nil
 }
 
+// globalMem checks argument i of a call of gf, which the function sees as
+// memory of k.size bytes. The function may write that memory, whatever it does,
+// so the caller has to be allowed to.
+func (w *walker) globalMem(st *verifierState, gf *globalFunc, i int, k param) error {
+	regno := i + 1
+	r := &st.cur().Regs[regno]
+	r.need()
+	if v, ok := r.Var.IsConst(); ok && r.Type == Scalar && v == 0 {
+		if k.kind == paramMem {
+			return nil
+		}
+		if !w.c.since(7, 2) {
+			// The kernel takes it, and the function faults.
+			return notImpl("null for the arg:nonnull argument %d of %s() before Linux 7.2", i, gf.name)
+		}
+		return errf(KindHelper, "R%d is expected to be non-NULL", regno)
+	}
+	switch r.Type {
+	case PtrToMapValueOrNull, PtrToMemOrNull:
+		if k.kind == paramMemNonNull {
+			return typeMismatch(regno, r, "fp, pkt, map_value, mem")
+		}
+		// The function checks it for null, so what counts is the memory.
+		// The registers of the caller keep their type.
+		if !isMapOfMaps(r.Map) {
+			saved := *r
+			defer func() { *r = saved }()
+			if r.Type == PtrToMapValueOrNull {
+				r.Type = PtrToMapValue
+			} else {
+				r.Type = PtrToMem
+			}
+		}
+	case PtrToPacket, PtrToPacketMeta:
+		if w.g.changesPkt[gf.sub] && w.c.since(7, 3) {
+			return errf(KindHelper, "R%d is a packet pointer, but %s() may change packet data", regno, gf.name)
+		}
+		// The kernel does not ask whether the program may write packets.
+		return checkPacket(regno, r, 0, k.size)
+	case PtrToCtx:
+		if p := w.p.Type; p != progs.TypeSchedCLS {
+			return notImpl("the context of a %v program as memory argument %d of %s()", p, i, gf.name)
+		}
+	case PtrToStack, PtrToMapValue, PtrToMem, Scalar, PtrToPacketEnd, ConstPtrToMap:
+	default:
+		return notImpl("%s as memory argument %d of %s()", typeName(r), i, gf.name)
+	}
+	if err := w.helperMem(st, regno, k.size, false); err != nil {
+		return err
+	}
+	if !w.c.since(5, 16) {
+		// Linux 5.15 only checks that the memory can be read.
+		return nil
+	}
+	return w.helperMem(st, regno, k.size, true)
+}
+
 // queueGlobal adds gf to the functions that still need their own walk.
 func (w *walker) queueGlobal(gf *globalFunc) {
 	if !gf.queued {
@@ -337,7 +503,14 @@ func (w *walker) runGlobals() error {
 		f := newFuncState(0, -1, gf.sub, w.lim.stack, !w.c.privileged)
 		init.Frames[0] = f
 		for i, k := range gf.params {
-			switch k {
+			switch k.kind {
+			case paramMem, paramMemNonNull:
+				r := newPtr(PtrToMem, 0)
+				if k.kind == paramMem {
+					r.Type = PtrToMemOrNull
+				}
+				r.ID, r.MemSize = w.newID(), k.size
+				f.Regs[i+1] = r
 			case paramScalar:
 				f.Regs[i+1] = unknownScalar()
 			case paramCtx:

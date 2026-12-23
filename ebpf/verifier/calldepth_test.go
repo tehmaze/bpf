@@ -105,7 +105,7 @@ func fullStack(a *ebpf.Assembler) {
 func TestCallDepth(t *testing.T) {
 	for _, c := range callDepthCases {
 		t.Run(c.name, func(t *testing.T) {
-			checkWalk(t, c, &Program{Instructions: build(t, c.prog), Type: progs.TypeSchedCLS, Maps: testMaps(), GPL: true})
+			checkWalk(t, c, callbackFuncs(&Program{Instructions: build(t, c.prog), Type: progs.TypeSchedCLS, Maps: testMaps(), GPL: true}))
 		})
 	}
 }

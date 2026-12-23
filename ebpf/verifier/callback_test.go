@@ -1,10 +1,12 @@
 package verifier
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/progs"
 )
 
 // loopCall calls bpf_loop with n iterations of the callback at label cb and
@@ -228,3 +230,23 @@ func indexedLoop(n int32) func(a *ebpf.Assembler) {
 }
 
 func TestCallbacks(t *testing.T) { runWalkCases(t, callbackCases) }
+
+// TestFunctionAddressNeedsFuncInfo checks that taking the address of a
+// function is refused in a program without func_info, unless it is never
+// reached.
+func TestFunctionAddressNeedsFuncInfo(t *testing.T) {
+	for name, prog := range map[string]func(a *ebpf.Assembler){
+		"missing btf func_info": withCallback(1, ebpf.Mov64Imm(r0, 0), ebpf.Exit()),
+		"": func(a *ebpf.Assembler) {
+			skipped(func(a *ebpf.Assembler) { a.LdFunc(r8, "cb") })(a)
+			exit0(a)
+			a.Label("cb")
+			exit0(a)
+		},
+	} {
+		_, err := Verify(&Program{Instructions: build(t, prog), Type: progs.TypeSchedCLS, Maps: testMaps(), GPL: true})
+		if name == "" && err != nil || name != "" && (err == nil || !strings.Contains(err.Error(), name)) {
+			t.Errorf("got %v, want %q", err, name)
+		}
+	}
+}

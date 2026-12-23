@@ -179,7 +179,7 @@ func TestTimer(t *testing.T) {
 			if typ == progs.TypeUnspec {
 				typ = progs.TypeSchedCLS
 			}
-			checkWalk(t, c, &Program{Instructions: build(t, c.prog), Type: typ, Maps: timerMaps(), GPL: true})
+			checkWalk(t, c, callbackFuncs(&Program{Instructions: build(t, c.prog), Type: typ, Maps: timerMaps(), GPL: true}))
 		})
 	}
 }
@@ -196,7 +196,7 @@ func TestTimerSleeps(t *testing.T) {
 		{6, 19, "refused", "ok"}, {7, 1, "refused", "ok"}, {7, 2, "refused", "refused"},
 	} {
 		verdict := func(body ...ebpf.Instruction) string {
-			p := &Program{Instructions: build(t, withTimer(ret0(body...)...)), Type: progs.TypeSyscall, Flags: FlagSleepable, Maps: timerMaps(), GPL: true}
+			p := callbackFuncs(&Program{Instructions: build(t, withTimer(ret0(body...)...)), Type: progs.TypeSyscall, Flags: FlagSleepable, Maps: timerMaps(), GPL: true})
 			_, err := Verify(p, onKernel(tc.major, tc.minor)...)
 			switch {
 			case err == nil:
@@ -231,7 +231,7 @@ func TestTimerSetOften(t *testing.T) {
 		})
 	}
 	verify := func(n int32) error {
-		_, err := Verify(&Program{Instructions: prog(n), Type: progs.TypeSchedCLS, Maps: timerMaps(), GPL: true})
+		_, err := Verify(callbackFuncs(&Program{Instructions: prog(n), Type: progs.TypeSchedCLS, Maps: timerMaps(), GPL: true}))
 		return err
 	}
 	if err := verify(100); err != nil {
@@ -248,7 +248,7 @@ func TestTimerZeroSize(t *testing.T) {
 	for off, ok := range map[int32]bool{8: true, 9: false, 23: false, 24: true} {
 		insns := []ebpf.Instruction{ebpf.LdMapValue(r1, timerMap, 0), ebpf.Add64Imm(r1, off), ebpf.Mov64Imm(r2, 0), ebpf.Mov64Imm(r3, 0),
 			ebpf.CallImm(ebpf.HelperProbeReadKernel), ebpf.Mov64Imm(r0, 0), ebpf.Exit()}
-		_, err := Verify(&Program{Instructions: insns, Type: progs.TypeSchedCLS, Maps: timerMaps(), GPL: true})
+		_, err := Verify(callbackFuncs(&Program{Instructions: insns, Type: progs.TypeSchedCLS, Maps: timerMaps(), GPL: true}))
 		if (err == nil) != ok {
 			t.Errorf("offset %d: %v, want accepted=%v", off, err, ok)
 		}
@@ -257,7 +257,7 @@ func TestTimerZeroSize(t *testing.T) {
 	for n, ok := range map[int32]bool{0: false, 4: true} {
 		prog := withTimer(ret0(ebpf.Mov64Reg(r3, r2), ebpf.Mov64Imm(r4, n), ebpf.Mov64Imm(r1, 0), ebpf.Mov64Imm(r2, 0), ebpf.Mov64Imm(r5, 0),
 			ebpf.CallImm(ebpf.HelperCsumDiff))...)
-		_, err := Verify(&Program{Instructions: build(t, prog), Type: progs.TypeSchedCLS, Maps: timerMaps(), GPL: true})
+		_, err := Verify(callbackFuncs(&Program{Instructions: build(t, prog), Type: progs.TypeSchedCLS, Maps: timerMaps(), GPL: true}))
 		if (err == nil) != ok {
 			t.Errorf("%d bytes of a map key: %v, want accepted=%v", n, err, ok)
 		}

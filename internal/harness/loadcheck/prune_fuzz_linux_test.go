@@ -1554,6 +1554,16 @@ func ourVerdict(pr prog, r recipe, kv bpf.KernelVersion) (v verdict, why string)
 		Externs:      pr.exts,
 		GPL:          true,
 	}
+	if len(pr.btf) > 0 {
+		spec, err := btf.Parse(pr.btf)
+		if err != nil {
+			return vReject, err.Error()
+		}
+		p.BTF = spec
+		for _, f := range pr.fi {
+			p.FuncInfo = append(p.FuncInfo, btf.FuncInfo{InsnOff: f.InsnOff, TypeID: f.TypeID})
+		}
+	}
 	if _, err := verifier.Verify(p, verifier.WithKernel(kv), verifier.WithComplexityLimit(1_000_000)); err != nil {
 		return vReject, err.Error()
 	}

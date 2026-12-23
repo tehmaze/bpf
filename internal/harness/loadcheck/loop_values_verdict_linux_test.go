@@ -9,6 +9,7 @@ import (
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/btf"
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/ebpf/verifier"
@@ -264,8 +265,15 @@ func checkLoopValues(t *testing.T, k bpf.KernelVersion, rel, name string, insns 
 	} else if why = tailLog(res.Log, 3); res.Log == "" {
 		t.Skipf("Linux %s refuses the load without a verifier log (%v)", rel, res.Errno)
 	}
-	_, err = verifier.Verify(&verifier.Program{Instructions: insns, Type: progs.TypeSchedCLS, GPL: true,
-		Maps: []verifier.MapSpec{{Type: m.Type, KeySize: m.KeySize, ValueSize: m.ValueSize, MaxEntries: m.MaxEntries}}}, verifier.WithKernel(k))
+	vp := &verifier.Program{Instructions: insns, Type: progs.TypeSchedCLS, GPL: true,
+		Maps: []verifier.MapSpec{{Type: m.Type, KeySize: m.KeySize, ValueSize: m.ValueSize, MaxEntries: m.MaxEntries}}}
+	if vp.BTF, err = btf.Parse(blob); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range spec.FuncInfo {
+		vp.FuncInfo = append(vp.FuncInfo, btf.FuncInfo{InsnOff: f.InsnOff, TypeID: f.TypeID})
+	}
+	_, err = verifier.Verify(vp, verifier.WithKernel(k))
 	switch {
 	case errors.Is(err, verifier.ErrNotImplemented):
 		t.Logf("CILH loop %s [%s] accepts=%v, not judged: %v; %s", rel, name, accepts, err, why)

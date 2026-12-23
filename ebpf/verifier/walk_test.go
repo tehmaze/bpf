@@ -638,7 +638,7 @@ func (c walkCase) program(t testing.TB) *Program {
 	if c.intFuncs {
 		return intFuncs(p)
 	}
-	return p
+	return callbackFuncs(p)
 }
 
 func TestWalk(t *testing.T) { runWalkCases(t, walkCases) }

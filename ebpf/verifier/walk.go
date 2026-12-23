@@ -892,6 +892,9 @@ func (w *walker) ldImm64(st *verifierState, in *ebpf.Instruction, pc int) error 
 		f.Regs[d] = r
 	case ebpf.PseudoFunc:
 		target := pc + 1 + int(in.Imm)
+		if len(w.p.FuncInfo) == 0 {
+			return errf(KindOther, "missing btf func_info")
+		}
 		if w.globals[target] != nil {
 			return errf(KindOther, "callback function not static")
 		}

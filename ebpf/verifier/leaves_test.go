@@ -13,6 +13,17 @@ import (
 // compiler does.
 func intFuncs(p *Program) *Program { return subFuncs(p, fStaticI) }
 
+// callbackFuncs is intFuncs for a program that takes the address of a function,
+// which the kernel only loads with func_info. It leaves other programs alone.
+func callbackFuncs(p *Program) *Program {
+	for _, in := range p.Instructions {
+		if in.Op == ebpf.OpLdImm64 && in.Src == ebpf.PseudoFunc {
+			return intFuncs(p)
+		}
+	}
+	return p
+}
+
 // subFuncs describes every subprogram of p by the BTF function fn.
 func subFuncs(p *Program, fn uint32) *Program {
 	starts := map[uint32]bool{}

@@ -40,7 +40,7 @@ func checkRun(t testing.TB, raw, ctx []byte) bool {
 	if err != nil || len(insns) == 0 || len(insns) > 512 {
 		return false
 	}
-	p := &Program{Instructions: insns, Type: progs.TypeSocketFilter, Maps: testMaps(), GPL: true, Externs: testExterns}
+	p := callbackFuncs(&Program{Instructions: insns, Type: progs.TypeSocketFilter, Maps: testMaps(), GPL: true, Externs: testExterns})
 	if _, err := Verify(p, WithComplexityLimit(20000)); err != nil {
 		return false
 	}
@@ -127,7 +127,7 @@ func TestRandomProgramsNeverFault(t *testing.T) {
 				rng := rand.New(rand.NewPCG(seed, 1))
 				insns := build(t, g.program(rng))
 				kernel := g.kernels[seed%uint64(len(g.kernels))]
-				p := &Program{Instructions: insns, Type: progs.TypeSocketFilter, Maps: testMaps(), GPL: true}
+				p := callbackFuncs(&Program{Instructions: insns, Type: progs.TypeSocketFilter, Maps: testMaps(), GPL: true})
 				if _, err := Verify(p, WithKernel(kernel), WithComplexityLimit(20_000)); err != nil {
 					continue
 				}

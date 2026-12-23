@@ -272,7 +272,7 @@ func loopProgram(rng *rand.Rand) func(a *ebpf.Assembler) {
 func checkPruning(t testing.TB, program func(*rand.Rand) func(*ebpf.Assembler), reference pruneMode, seed uint64, kernel bpf.KernelVersion) (accepted, refused bool) {
 	insns := build(t, program(rand.New(rand.NewPCG(seed, 0))))
 	verify := func(opts ...Option) error {
-		p := &Program{Instructions: insns, Type: progs.TypeSocketFilter, Maps: testMaps(), GPL: true}
+		p := callbackFuncs(&Program{Instructions: insns, Type: progs.TypeSocketFilter, Maps: testMaps(), GPL: true})
 		_, err := Verify(p, append(opts, WithKernel(kernel), WithComplexityLimit(20_000))...)
 		return err
 	}
@@ -532,7 +532,7 @@ func TestPruningCountsWhatMatters(t *testing.T) {
 			if typ == 0 {
 				typ = progs.TypeSocketFilter
 			}
-			p := &Program{Instructions: build(t, tc.prog), Type: typ, Maps: testMaps(), GPL: true}
+			p := callbackFuncs(&Program{Instructions: build(t, tc.prog), Type: typ, Maps: testMaps(), GPL: true})
 			_, err := Verify(p, tc.opts...)
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Errorf("got %v, want %q", err, tc.want)
@@ -579,7 +579,7 @@ func TestPruningIgnoresWhatDoesNotMatter(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var s walkStats
-			p := &Program{Instructions: build(t, tc.prog), Type: progs.TypeSocketFilter, GPL: true}
+			p := callbackFuncs(&Program{Instructions: build(t, tc.prog), Type: progs.TypeSocketFilter, GPL: true})
 			if _, err := Verify(p, withStats(&s)); err != nil {
 				t.Fatal(err)
 			}

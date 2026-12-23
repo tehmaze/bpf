@@ -55,7 +55,7 @@ func runGotoxCases(t *testing.T, cases []gotoxCase) {
 			if typ == progs.TypeUnspec {
 				typ = progs.TypeSocketFilter
 			}
-			p := &Program{Instructions: tc.insns, Type: typ, GPL: true, Maps: tc.tables}
+			p := callbackFuncs(&Program{Instructions: tc.insns, Type: typ, GPL: true, Maps: tc.tables})
 			opts := tc.opts
 			if tc.kernel != "" {
 				opts = append(opts, WithKernel(kernelOf(t, tc.kernel)))

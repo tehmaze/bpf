@@ -96,13 +96,13 @@ the programs.
 | | cells |
 |---|---:|
 | judged by a kernel | 24,824 |
-| same verdict | 22,703 (91.5%) |
-| refused here, accepted by the kernel | 202 |
+| same verdict | 22,772 (91.7%) |
+| refused here, accepted by the kernel | 211 |
 | accepted here, refused by the kernel | 2 |
-| unverified | 1,917 |
+| unverified | 1,839 |
 
-Per kernel, the same verdict ranges from 88.0% (7.1.12) to 99.6% (4.19.322).
-Most of the gap on newer kernels is unverified programs: 3 on 4.19.322 and 235
+Per kernel, the same verdict ranges from 88.3% (7.1.12) to 99.6% (4.19.322).
+Most of the gap on newer kernels is unverified programs: 3 on 4.19.322 and 227
 on 7.3.8. The 47 clang fixtures of `ebpf/testdata/clang` agree on all
 13 kernels.
 
@@ -117,14 +117,14 @@ has the reasons and
 [`kernel-verdicts.tsv`](../internal/harness/cmd/bpf-census/testdata/kernel-verdicts.tsv)
 the programs.
 
-| Kernel | Programs | Verified here and loaded | Refused or unverified here, loaded | Verified here, refused by the kernel | Refused by the kernel, unverified here |
+| Kernel | Programs | Verified here and loaded | Refused or unverified here, loaded | Verified here, refused by the kernel | Refused by both |
 |---|---:|---:|---:|---:|---:|
 | 5.10 | 696 | 686 | 0 | 0 | 10 |
-| 6.1 | 647 | 639 | 8 | 0 | 0 |
-| 7.3 | 699 | 690 | 9 | 0 | 0 |
+| 6.1 | 647 | 647 | 0 | 0 | 0 |
+| 7.3 | 699 | 699 | 0 | 0 | 0 |
 
-The 17 programs that the kernel loaded and the package did not verify all call
-[the same global function](#global-functions-with-a-pointer-to-a-signed-byte).
+The 10 programs that both refuse call a global function with a pointer to
+memory as an argument, which Linux 5.10 does not support.
 
 <!-- verifier-numbers:end -->
 
@@ -148,6 +148,10 @@ These programs come back unverified. The message names what was missing.
   hash and LRU hash.
 - Some loops and callbacks: a loop closed by the fall-through of a conditional
   jump, iterator loops and callback iterations whose states do not converge.
+- Some arguments of global functions: a pointer to a type of zero bytes, to a
+  type whose name the kernel gives a meaning (such as `bpf_dynptr`), or to
+  memory on Linux 5.11 to 5.14. Also the tags `arg:trusted`, `arg:untrusted` and
+  `arg:arena`.
 - Some uses of BTF pointers, dynptrs, iterators, jump tables and spin locks.
   The message says which.
 
@@ -164,19 +168,13 @@ number of instructions. On some programs the kernel skips more. A program that
 the kernel loads can then pass the limit of 1,000,000 processed instructions
 here, and is refused with the kernel's message `BPF program is too large`.
 
-No Cilium program reaches the limit. Of the 2,015 that load and verify, the
-walk processes more instructions than the kernel for 588, at most 3.7 times as
-many, and fewer for 1,426. The highest count is 239,344.
-
-### Global functions with a pointer to a signed byte
-
-27 Cilium programs call the global function `snat_v6_nat()`, whose argument 3
-points to `__s8`. The package has no rule for that argument type, so they are
-unverified. The kernel loads the 17 on 6.1 and 7.3 and refuses the 10 on 5.10.
+No Cilium program reaches the limit. Of the 2,032 that load and verify, the
+walk processes more instructions than the kernel for 597, at most 3.7 times as
+many, and fewer for 1,434. The highest count is 239,344.
 
 ### Selftests refused here
 
-202 selftest cells are refused here and accepted by the kernel.
+211 selftest cells are refused here and accepted by the kernel.
 [`known_gaps.tsv`](../ebpf/verifier/testdata/oracle/known_gaps.tsv) marks them
 with `x`.
 

@@ -232,6 +232,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   iterator in fentry, fexit and LSM programs.
 - `ebpf/verifier`: skips a call guarded by a test for a weak kfunc the kernel
   BTF lacks.
+- `ebpf/verifier`: judges `fmod_ret` programs, `bpf_get_current_task_btf` with
+  task storage, and `bpf_get_func_ret`, `bpf_get_func_arg` and
+  `bpf_get_func_arg_cnt`.
 - `ebpf`: `WithVerifier` makes `New` run a tracking verifier such as
   `verifier.New()`; programs it cannot judge still load, and `VM.Unverified`
   says why. Those include cgroup socket and socket address programs whose
@@ -313,6 +316,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `ebpf/verifier`: refuses a function address taken without func_info, and an
   unset `bpf_get_stack` buffer in raw tracepoint, tracing and LSM programs
   before Linux 6.1.
+- `ebpf/verifier`: refuses map helpers on map types no kernel allows, and
+  sleepable programs of types that cannot sleep.
 - `kernel`: the `debian-12` profile says that kprobe-multi is absent; it said
   unknown.
 - `ebpf`: `bpf_probe_read_str` and `bpf_probe_read_user_str` on user memory

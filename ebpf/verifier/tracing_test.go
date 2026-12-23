@@ -289,6 +289,10 @@ var traceCases = []traceCase{
 	tc("lsm returns 1 before 6.12", lsm, "file_open", ret(1)).on(6, 6),
 	tc("lsm returns below -4095", lsm, "file_open", ret(-4096)).on(7, 3).
 		rejects("should have been in [-4095, 0]", 1, KindReturn),
+	tc("lsm returns a number bounded to -4095 and 0", lsm, "file_open", boundedRet(-4095)).on(6, 12),
+	tc("lsm returns a bounded number from 6.18", lsm, "file_open", boundedRet(-4095)).on(6, 18),
+	tc("lsm returns a number bounded to -4096 and 0", lsm, "file_open", boundedRet(-4096)).on(6, 18).
+		rejects("smin=-4096 smax=0 should have been in [-4095, 0]", 4, KindReturn),
 	tc("bool hook returns 1", lsm, "file_is_ok", ret(1)).on(6, 12),
 	tc("bool hook returns 2", lsm, "file_is_ok", ret(2)).on(6, 12).
 		rejects("should have been in [0, 1]", 1, KindReturn),
@@ -436,5 +440,17 @@ func TestTracingRuns(t *testing.T) {
 	}
 	if ran == 0 {
 		t.Fatal("no program ran")
+	}
+}
+
+// boundedRet returns a number from lo to 0, or 0 where it is not.
+func boundedRet(lo int32) func(a *ebpf.Assembler) {
+	return func(a *ebpf.Assembler) {
+		a.Emit(ebpf.CallImm(hKtime))
+		a.Jump(ebpf.JsltImm(r0, lo, 0), "zero")
+		a.Jump(ebpf.JsgtImm(r0, 0, 0), "zero")
+		a.Emit(ebpf.Mov64Reg(r1, r0), ebpf.Exit())
+		a.Label("zero")
+		exit0(a)
 	}
 }

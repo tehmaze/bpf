@@ -1,6 +1,7 @@
 package verifier
 
 import (
+	"math"
 	"math/bits"
 
 	"github.com/tehmaze/bpf"
@@ -97,7 +98,10 @@ func (w *walker) checkReturn(ret *regState) error {
 	s := ret.Var
 	var within bool
 	if r.sub32 {
-		within = int64(s.S32Min) >= r.lo && int64(s.S32Max) <= r.hi
+		// A 64-bit range that fits the low half bounds it too, which the
+		// scalar does not work out where the range includes both -1 and 0.
+		within = int64(s.S32Min) >= r.lo && int64(s.S32Max) <= r.hi ||
+			r.lo >= math.MinInt32 && r.hi <= math.MaxInt32 && s.SMin >= r.lo && s.SMax <= r.hi
 	} else if v := w.c.features.Kernel(); v.IsZero() || v.AtLeast(boundsRetvalSince) {
 		within = s.SMin >= r.lo && s.SMax <= r.hi
 	} else {

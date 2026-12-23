@@ -298,7 +298,6 @@ selftests	verifier_spill_fill.bpf.o:imprecise_scalar_spill_half_dead	-	.	.	.	.	.
 selftests	verifier_spill_fill.bpf.o:old_imprecise_scalar32_vs_cur_stack_misc	-	.	x	x	.	.	.	.	.	.	.	.	.
 selftests	verifier_spill_fill.bpf.o:old_imprecise_scalar_vs_cur_stack_misc	-	.	x	x	.	.	.	.	.	.	.	.	.
 selftests	verifier_spill_fill.bpf.o:old_stack_misc_vs_cur_scalar	-	.	x	x	.	.	.	.	.	.	.	.	.
-selftests	verifier_spill_fill.bpf.o:scalar_offset_to_skb_data_2	-	.	x	x	x	.	.	.	.	.	.	.	.
 selftests	verifier_spill_fill.bpf.o:spill_fill_const_ptr_to_dynptr	-	.	-	.	n	n	n	n	n	n	n	n	n
 selftests	verifier_spill_fill.bpf.o:stack_load_preserves_const_precision_subreg	-	.	x	x	.	.	.	.	.	.	.	.	.
 selftests	verifier_spill_fill.bpf.o:stack_noperfmon_reject_invalid_read	-	.	x	x	.	.	.	.	.	.	.	.	.

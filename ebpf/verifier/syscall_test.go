@@ -170,7 +170,8 @@ func TestSyscallContextMoved(t *testing.T) {
 		{name: "moved to 65535 on 6.12", kernel: "6.12", prog: ctxMoved(0xffff, 0), want: "dereference of modified ctx ptr R1 off=65535"},
 		{name: "moved to 65535 on 7.1", kernel: "7.1", prog: ctxMoved(0xffff, 0), want: beyond + " off=65535 size=4"},
 		{name: "moved to 70000 on 7.3", kernel: "7.3", prog: ctxMoved(70000, 0), want: beyond},
-		{name: "moved below zero on 7.3", kernel: "7.3", prog: ctxMoved(-4, 0), want: "not implemented"},
+		{name: "moved below zero on 7.3", kernel: "7.3", prog: ctxMoved(-4, 0), want: "min value is negative"},
+		{name: "moved below zero and read inside on 7.3", kernel: "7.3", prog: ctxMoved(-4, 4), want: "min value is negative"},
 		{name: "moved to 65531 on 7.3", kernel: "7.3", prog: ctxMoved(0xfffb, 0), want: "not implemented"},
 
 		{name: "variable on 5.15", kernel: "5.15", prog: ctxVar(0xfc, 0, 0, 0), want: variable},

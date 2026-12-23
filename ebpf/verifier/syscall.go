@@ -103,6 +103,11 @@ func (w *walker) syscallCtxRange(regno int, r *regState, insnOff, size int, dire
 		}
 		lo, hi = base+v.SMin, base+int64(v.UMax)
 	}
+	// The kernel looks at the pointer before it adds the offset of the
+	// instruction, so that an offset cannot make up for a negative one.
+	if lo-int64(insnOff) < 0 {
+		return errf(KindContext, "R%d min value is negative, either use unsigned index or do a if (index >=0) check.", regno)
+	}
 	if lo < 0 {
 		return notImpl("a negative offset into a syscall context")
 	}

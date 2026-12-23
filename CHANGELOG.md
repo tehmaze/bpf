@@ -272,6 +272,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   the link Linux 7.0 drops, so programs those kernels reject no longer verify.
 - `ebpf/verifier`: checks loads from a map value on a path that is never taken,
   as the kernel does.
+- `ebpf/verifier`: refuses programs that rely on spilled values that Linux 5.10
+  to 7.2 forget.
 - `kernel`: the `debian-12` profile says that kprobe-multi is absent; it said
   unknown.
 - `ebpf`: `bpf_probe_read_str` and `bpf_probe_read_user_str` on user memory

@@ -5,6 +5,7 @@ import (
 
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
+	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/ebpf/verifier/internal/scalar"
 )
 
@@ -399,6 +400,10 @@ func (w *walker) exit(st *verifierState) (bool, error) {
 		if len(st.Refs) > 0 {
 			r := st.Refs[0]
 			return false, errf(KindHelper, "Unreleased reference id=%d alloc_insn=%d", r.ID, r.Insn)
+		}
+		if w.p.Type == progs.TypeLSM && w.trace != nil && w.trace.ret == 0 {
+			// The hook returns nothing, so nothing looks at R0.
+			return true, nil
 		}
 		if err := st.checkRegRead(0); err != nil {
 			return false, err

@@ -143,7 +143,7 @@ func (c traceCase) program(t testing.TB) *Program {
 	if c.attach == progs.AttachLSMMAC || c.attach == progs.AttachLSMCgroup {
 		typ = progs.TypeLSM
 	}
-	p := &Program{Instructions: build(t, c.prog), Type: typ, AttachType: c.attach, AttachTo: c.to, GPL: true}
+	p := &Program{Instructions: build(t, c.prog), Type: typ, AttachType: c.attach, AttachTo: c.to, GPL: true, Maps: testMaps()}
 	if c.sleepable {
 		p.Flags = FlagSleepable
 	}
@@ -202,6 +202,9 @@ func (c traceCase) rejects(want string, insn int, kind Kind) traceCase {
 }
 
 func (c traceCase) unjudged() traceCase { c.want = "not implemented"; return c }
+
+// needsMaps keeps an accepted program from running without its maps.
+func (c traceCase) needsMaps() traceCase { c.noRun = true; return c }
 
 func (c traceCase) sleeps() traceCase { c.sleepable = true; return c }
 
@@ -306,6 +309,15 @@ var traceCases = []traceCase{
 	}).on(6, 12),
 	tc("no result", lsm, "file_open", func(a *ebpf.Assembler) { a.Emit(ebpf.Exit()) }).
 		rejects("R0 !read_ok", 0, KindUninit),
+	tc("no result of a void hook", lsm, "file_free_security", func(a *ebpf.Assembler) { a.Emit(ebpf.Exit()) }),
+
+	// Tail calls.
+	tc("tail call", fentry, "vfs_fn", tailTo(ret(0))).needsMaps(),
+	tc("tail call", lsm, "file_open", tailTo(ret(0))).needsMaps(),
+	tc("returns 1 after a tail call", fexit, "vfs_fn", tailTo(ret(1))).
+		rejects("should have been in [0, 0]", 5, KindReturn),
+	tc("no result after a tail call", fentry, "vfs_fn", tailTo(func(a *ebpf.Assembler) { a.Emit(ebpf.Exit()) })).
+		rejects("R0 !read_ok", 4, KindUninit),
 
 	// Attach targets.
 	tc("disabled hook", lsm, "getprocattr", ret(0)).on(6, 1).
@@ -441,6 +453,14 @@ func TestTracingRuns(t *testing.T) {
 	}
 	if ran == 0 {
 		t.Fatal("no program ran")
+	}
+}
+
+// tailTo makes a tail call and goes on with rest when it fails.
+func tailTo(rest func(a *ebpf.Assembler)) func(a *ebpf.Assembler) {
+	return func(a *ebpf.Assembler) {
+		a.Emit(ebpf.LdMapFD(r2, 4), ebpf.Mov64Imm(r3, 0), ebpf.CallImm(hTailCall))
+		rest(a)
 	}
 }
 

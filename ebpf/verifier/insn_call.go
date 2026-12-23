@@ -317,8 +317,9 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 			if a == ebpf.ArgPtrToMapValue && w.sockMapValue(m, r) {
 				continue
 			}
-			if r.Type == PtrToMem && !w.c.since(6, 6) {
-				// Linux 6.1 and older take no such memory here.
+			if r.Type == PtrToMem && (r.ReadOnly || !w.c.since(6, 6)) {
+				// Linux 6.1 and older take no such memory here, and no
+				// release takes read-only memory.
 				return typeMismatch(regno, r, "fp, pkt, pkt_meta, map_key, map_value")
 			}
 			size := 0

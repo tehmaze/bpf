@@ -1,5 +1,5 @@
 #suite	case	4.19.322	5.4.296	5.10.270	5.15.221	6.1.194	6.6.164	6.12.121	6.18.67	6.19.12	7.0.13	7.1.12	7.2.7	7.3.8
-selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_or_null	-	.	.	.	n	n	n	n	n	n	n	n	n
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_or_null	-	.	.	.	n	.	.	.	.	.	.	.	.
 selftests	dynptr_fail.bpf.o:dynptr_partial_slot_invalidate	-	-	.	.	n	.	.	.	.	.	.	.	.
 selftests	dynptr_fail.bpf.o:dynptr_pruning_overwrite	-	-	.	.	n	.	.	.	.	.	.	.	.
 selftests	dynptr_fail.bpf.o:dynptr_pruning_type_confusion	-	-	.	.	n	.	.	.	.	.	.	.	.

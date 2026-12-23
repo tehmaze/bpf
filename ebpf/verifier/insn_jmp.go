@@ -297,7 +297,7 @@ func (w *walker) condJump(st *verifierState, in *ebpf.Instruction, pc int) (*ver
 		return nil, notImpl("null check of a reference to a kernel object that is not null")
 	case nullForm && dst.Type == ConstPtrToMap && !w.c.since(6, 6) && !w.c.privileged:
 		return nil, notImpl("null check of a map pointer in an unprivileged program")
-	case nullForm && (isNotNull(dst.Type) && (dst.Type != ConstPtrToMap || w.c.since(6, 6)) || isSockPtr(dst.Type) && w.c.since(5, 10)):
+	case nullForm && (isNotNull(dst.Type) && (dst.Type != ConstPtrToMap && dst.Type != PtrToMem || w.c.since(6, 6)) || isSockPtr(dst.Type) && w.c.since(5, 10)):
 		cut := target
 		if op == ebpf.JumpEQ {
 			st.InsnIdx = fall

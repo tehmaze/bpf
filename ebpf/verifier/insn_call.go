@@ -300,6 +300,10 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 			if a == ebpf.ArgPtrToMapValue && w.sockMapValue(m, r) {
 				continue
 			}
+			if r.Type == PtrToMem && !w.c.since(6, 6) {
+				// Linux 6.1 and older take no such memory here.
+				return typeMismatch(regno, r, "fp, pkt, pkt_meta, map_key, map_value")
+			}
 			size := 0
 			if m != nil {
 				size = int(m.KeySize)

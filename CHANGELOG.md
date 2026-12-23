@@ -237,6 +237,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   `bpf_get_func_arg_cnt`.
 - `ebpf/verifier`: judges pointers to kernel objects moved by a constant, and
   `bpf_ima_file_hash` and `bpf_ima_inode_hash`.
+- `ebpf/verifier`: judges `iter/` programs for `bpf_prog`, `bpf_map`,
+  `bpf_link` and `task`, and the `bpf_iter_task_vma` kfuncs from Linux 6.12.
 - `ebpf`: `WithVerifier` makes `New` run a tracking verifier such as
   `verifier.New()`; programs it cannot judge still load, and `VM.Unverified`
   says why. Those include cgroup socket and socket address programs whose

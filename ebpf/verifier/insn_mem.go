@@ -498,6 +498,11 @@ func (w *walker) stackAccess(st *verifierState, regno int, r *regState, insnOff,
 		return w.stackVar(st, fs, regno, int(lo), int(hi), size, write, val, signed)
 	}
 	if write {
+		if val.Type == PtrToStack && r.Frame != st.Cur {
+			// The callee's frame is gone once it returns. The kernel refuses
+			// a pointer to the caller's own stack as well.
+			return regState{}, errf(KindMemAccess, "cannot spill pointers to stack into stack frame of the caller")
+		}
 		w.noteDepth(fs, -int(lo))
 		if fs.Stack.holdsObj(int(lo), int(lo)+size) {
 			if err := w.storeOver(st, fs, int(lo), size); err != nil {

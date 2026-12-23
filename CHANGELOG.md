@@ -221,6 +221,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   callbacks; `MapSpec.HasTimer` and `MapSpec.TimerOff` give the timer's place
   in the map value.
 - `ebpf/verifier`: judges programs that use kptr fields and `bpf_kptr_xchg`.
+- `ebpf/verifier`: judges `bpf_task_acquire` and `bpf_cgroup_acquire` on a
+  pointer loaded from a kptr field and on the current task.
 - `ebpf`: `WithVerifier` makes `New` run a tracking verifier such as
   `verifier.New()`; programs it cannot judge still load, and `VM.Unverified`
   says why. Those include cgroup socket and socket address programs whose

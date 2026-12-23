@@ -25,7 +25,9 @@ package loadcheck_test
 // every path and once only when a flag the callback set is on, a callback
 // that writes a slot on early branches and reads it on a branch explored last,
 // an open-coded num iterator (bpf_iter_num_*) that carries a narrow spill
-// across its back-edge, the same loop-carried shape away from the bpf_loop helper.
+// across its back-edge, the same loop-carried shape away from the bpf_loop helper,
+// and a masked scalar spilled and read back narrow across a stored state, checked
+// once and used again, that shows whether a dropped spill/register link is kept.
 //
 // It runs only in a disposable guest (bpf-loadcheck run sets
 // LOADCHECK_DISPOSABLE_KERNEL=1), with a small default count.
@@ -149,7 +151,7 @@ var valSizes = []uint32{8, 16, 32, 64}
 
 // prFamilies are the non-base families; genRecipe picks base half the time and
 // one of these otherwise.
-var prFamilies = []string{"subprog", "twomaps", "samereg", "mixedslot", "ptrspill", "stackzero", "constkey", "mergezero", "nestloop", "loopcarry", "lateuse", "iternum"}
+var prFamilies = []string{"subprog", "twomaps", "samereg", "mixedslot", "ptrspill", "stackzero", "constkey", "mergezero", "nestloop", "loopcarry", "lateuse", "iternum", "spilllink"}
 
 // genRecipe draws a program shape from rng.
 // pfOnly, from PRUNE_FUZZ_ONLY, restricts the generator to one family (or
@@ -334,6 +336,22 @@ func genFamily(rng *rand.Rand, r *recipe) {
 		r.vals = []uint32{8}
 		cnt := 2 + rng.IntN(3)
 		r.p = []int{rng.IntN(4), rng.IntN(4), cnt, 1 + rng.IntN(cnt-1), []int{3, 7, 15, 31}[rng.IntN(4)]}
+	case "spilllink":
+		// A masked scalar spilled to a slot and read back narrow across a stored
+		// state, with no loop. From Linux 7.0 the kernel drops a spill/register
+		// link whose only holder left is the slot when it stores the state, so a
+		// check on the first read no longer narrows the second; a verifier that
+		// keeps the link accepts a load the kernel refuses. 1- and 2-byte loads
+		// make a link, 4- and 8-byte do not, and an unmasked value never links.
+		// p0: store width (0 eight, 1 four, 2 two, 3 one byte); p1: load width,
+		// clamped to the store width; p2: the mask (0 fifteen, 1 0xffff, 2
+		// 0x7fffffff, 3 none); p3: drop the source register after the store; p4:
+		// the stored state (0 none, 1 twelve jumps, 2 a bpf_loop call); p5: what
+		// the offset reads (0 the slot, 1 a register read before the check, 2 a
+		// second slot, 3 the kept source register).
+		r.valSz = 8
+		r.vals = []uint32{8}
+		r.p = []int{rng.IntN(4), rng.IntN(4), rng.IntN(4), rng.IntN(2), rng.IntN(3), rng.IntN(4)}
 	}
 }
 
@@ -416,6 +434,8 @@ func build(r recipe) (prog, bool) {
 		return buildLateUse(r)
 	case "iternum":
 		return buildIterNum(r)
+	case "spilllink":
+		return buildSpillLink(r)
 	default:
 		return prog{}, false
 	}
@@ -1202,6 +1222,135 @@ func buildLateUse(r recipe) (prog, bool) {
 	return prog{insns: insns, fi: fi, btf: blob}, true
 }
 
+// buildSpillLink builds the spill/register-link shape (no loop needed). A masked
+// scalar is spilled to a slot and the register that held it is dropped, a state
+// is stored (twelve conditional jumps, or a bpf_loop call), then the slot is read
+// narrow, checked so it looks bounded, and read a second time to offset an 8-byte
+// map value. From Linux 7.0 the kernel drops a spill/register link whose only
+// remaining holder is the slot when it stores that state, so the second read is
+// not narrowed by the check and the offset is unknown; a verifier that keeps the
+// link accepts a load the kernel refuses. One- and two-byte loads make a link,
+// four- and eight-byte loads do not; an unmasked value is cut by the store and
+// never links, so it must be masked to leave a range the check still narrows.
+func buildSpillLink(r recipe) (prog, bool) {
+	stW := []int{8, 4, 2, 1}[r.p[0]]
+	ldW := []int{8, 4, 2, 1}[r.p[1]]
+	if ldW > stW {
+		ldW = stW
+	}
+	mask := []int32{15, 0xffff, 0x7fffffff, -1}[r.p[2]]
+	overwrite := r.p[3] == 1
+	barrier := r.p[4] // 0 none, 1 jumps, 2 a bpf_loop callback
+	use := r.p[5]     // 0 the slot, 1 a register read before the check, 2 a second slot, 3 the source
+	if use == 3 {
+		overwrite = false // the source copy needs the register kept
+	}
+	stx := func(off int16, src ebpf.Register, w int) ebpf.Instruction {
+		switch w {
+		case 1:
+			return ebpf.StxB(ebpf.R10, src, off)
+		case 2:
+			return ebpf.StxH(ebpf.R10, src, off)
+		case 4:
+			return ebpf.StxW(ebpf.R10, src, off)
+		default:
+			return ebpf.StxDW(ebpf.R10, src, off)
+		}
+	}
+	ldx := func(dst ebpf.Register, off int16) ebpf.Instruction {
+		switch ldW {
+		case 1:
+			return ebpf.LdxB(dst, ebpf.R10, off)
+		case 2:
+			return ebpf.LdxH(dst, ebpf.R10, off)
+		case 4:
+			return ebpf.LdxW(dst, ebpf.R10, off)
+		default:
+			return ebpf.LdxDW(dst, ebpf.R10, off)
+		}
+	}
+	a := &ebpf.Assembler{}
+
+	// Look a map value up (key at fp-24); R6 is the 8-byte value pointer.
+	a.Emit(ebpf.StDW(ebpf.R10, -24, 0))
+	a.Emit(ebpf.Mov64Reg(ebpf.R2, ebpf.R10))
+	a.Emit(ebpf.Add64Imm(ebpf.R2, -24))
+	a.Emit(ebpf.LdMapFD(ebpf.R1, 0))
+	a.Emit(ebpf.CallImm(ebpf.HelperMapLookupElem))
+	a.Jump(ebpf.JeqImm(ebpf.R0, 0, 0), "end")
+	a.Emit(ebpf.Mov64Reg(ebpf.R6, ebpf.R0))
+
+	// Spill a masked scalar to fp-8 at the store width, then drop the register.
+	a.Emit(ebpf.CallImm(ebpf.HelperGetPrandomU32))
+	a.Emit(ebpf.Mov64Reg(ebpf.R8, ebpf.R0))
+	if mask != -1 {
+		a.Emit(ebpf.And64Imm(ebpf.R8, mask))
+	}
+	a.Emit(stx(-8, ebpf.R8, stW))
+	if overwrite {
+		a.Emit(ebpf.Mov64Imm(ebpf.R8, 0)) // only the slot keeps the link
+	}
+
+	// Store a state: twelve conditional jumps, or a bpf_loop with a no-op body.
+	switch barrier {
+	case 1:
+		for i := range 12 {
+			a.Emit(ebpf.CallImm(ebpf.HelperGetPrandomU32))
+			a.Emit(ebpf.JeqImm(ebpf.R0, int32(i), 0))
+		}
+	case 2:
+		a.Emit(ebpf.Mov64Imm(ebpf.R1, 1))
+		a.LdFunc(ebpf.R2, "cb")
+		a.Emit(ebpf.Mov64Imm(ebpf.R3, 0))
+		a.Emit(ebpf.Mov64Imm(ebpf.R4, 0))
+		a.Emit(ebpf.CallImm(ebpf.HelperLoop))
+	}
+
+	// Read 1, the check, then read 2: the slot carries the checked range only
+	// through its link to read 1.
+	a.Emit(ldx(ebpf.R7, -8))
+	switch use {
+	case 1:
+		a.Emit(ldx(ebpf.R9, -8)) // a second read before the check
+	case 2:
+		a.Emit(stx(-16, ebpf.R7, ldW)) // copy read 1 into a second slot
+	}
+	a.Jump(ebpf.JgtImm(ebpf.R7, 7, 0), "end")
+	switch use {
+	case 0:
+		a.Emit(ldx(ebpf.R9, -8))
+	case 2:
+		a.Emit(ldx(ebpf.R9, -16))
+	case 3:
+		a.Emit(ebpf.Mov64Reg(ebpf.R9, ebpf.R8))
+	}
+	a.Emit(ebpf.Mov64Reg(ebpf.R1, ebpf.R6))
+	a.Emit(ebpf.Add64Reg(ebpf.R1, ebpf.R9)) // offset by the second read
+	a.Emit(ebpf.LdxB(ebpf.R3, ebpf.R1, 0))
+	a.Label("end")
+	a.Emit(ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit())
+
+	var cbItem int
+	if barrier == 2 {
+		cbItem = a.Len()
+		a.Label("cb")
+		a.Emit(ebpf.Mov64Imm(ebpf.R0, 0), ebpf.Exit())
+	}
+	insns, err := a.Assemble()
+	if err != nil || a.Len() != len(insns) {
+		return prog{}, false
+	}
+	if barrier != 2 {
+		return prog{insns: insns}, true
+	}
+	blob, ids := loadcheck.BTFSubprogFuncs("main", "cb")
+	fi := []loadcheck.FuncInfo{
+		{InsnOff: 0, TypeID: ids[0]},
+		{InsnOff: uint32(slotsOf(insns[:cbItem])), TypeID: ids[1]},
+	}
+	return prog{insns: insns, fi: fi, btf: blob}, true
+}
+
 // iterNames are the kfuncs the iterator family calls, in the order its
 // instructions index them.
 var iterNames = []string{"bpf_iter_num_new", "bpf_iter_num_next", "bpf_iter_num_destroy"}
@@ -1482,6 +1631,14 @@ func classifyKernel(r recipe, p prog) (kernelClass, loadcheck.Result, error) {
 	case reHelper.MatchString(log) || reKfunc.MatchString(log):
 		return kHelper, res, nil
 	case reBTF.MatchString(log) || reUnsupp.MatchString(log):
+		return kUnsupported, res, nil
+	case res.Errno == syscall.EINVAL:
+		// EINVAL is a malformed-program rejection (a bad spill size, an
+		// unrecognised stack state), not an unsafe-program one. A pruning bug
+		// drops a bound and shows as an out-of-bounds access, which the kernel
+		// refuses with EACCES; a structural EINVAL is never that signal, so it
+		// is not a hit. One shape that reaches here is a wide reload of a slot a
+		// kernel marks misc after a scalar is copied into it.
 		return kUnsupported, res, nil
 	default:
 		return kSafety, res, nil

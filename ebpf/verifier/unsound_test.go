@@ -275,8 +275,8 @@ func TestSleepableMaps(t *testing.T) {
 	runUnsound(t, []unsoundCase{
 		{name: "syscall program with a program array on 7.3", typ: progs.TypeSyscall, kernel: "7.3", prog: progArray},
 		{name: "syscall program with a program array", typ: progs.TypeSyscall, kernel: "6.12", prog: progArray, want: "Sleepable programs can only use"},
-		{name: "sleepable program with a program array", typ: progs.TypeSocketFilter, kernel: "6.12", flags: FlagSleepable, prog: progArray, want: "Sleepable programs can only use"},
-		{name: "sleepable program with an array", typ: progs.TypeSocketFilter, flags: FlagSleepable, prog: array},
+		{name: "sleepable program with a program array", typ: progs.TypeKprobe, kernel: "6.12", flags: FlagSleepable, prog: progArray, want: "Sleepable programs can only use"},
+		{name: "sleepable program with an array", typ: progs.TypeKprobe, flags: FlagSleepable, prog: array},
 		{name: "plain program with a program array", typ: progs.TypeSocketFilter, prog: progArray},
 	})
 }

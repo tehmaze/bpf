@@ -324,6 +324,18 @@ func (c *config) helperAllowed(t progs.Type, name string) bool {
 	return true
 }
 
+// holdsValues reports the map types whose elements a program looks up, sets
+// and deletes by key. The socket maps are among them, with rules of their own:
+// see [config.mapHelperAllowed].
+func holdsValues(t maps.Type) bool {
+	switch t {
+	case maps.TypeHash, maps.TypeArray, maps.TypePerCPUHash, maps.TypePerCPUArray, maps.TypeLRUHash, maps.TypeLRUPerCPUHash,
+		maps.TypeLPMTrie, maps.TypeRHash, maps.TypeSockMap, maps.TypeSockHash:
+		return true
+	}
+	return false
+}
+
 // mapAllowed reports whether the helper may be given a map of type t, as the
 // kernel's map and helper compatibility check decides it.
 func mapAllowed(helper string, t maps.Type) bool {
@@ -347,11 +359,20 @@ func mapAllowed(helper string, t maps.Type) bool {
 			return true
 		}
 		return false
-	case "map_lookup_elem", "map_update_elem", "map_delete_elem", "map_push_elem":
+	case "map_lookup_elem":
 		switch t {
-		case maps.TypeProgArray, maps.TypePerfEventArray, maps.TypeRingBuf, maps.TypeStackTrace, maps.TypeSkStorage:
-			return false
+		case maps.TypeArrayOfMaps, maps.TypeHashOfMaps, maps.TypeDevMap, maps.TypeDevMapHash, maps.TypeXSKMap:
+			return true
 		}
+		return holdsValues(t)
+	case "map_update_elem", "map_delete_elem":
+		return holdsValues(t)
+	case "map_push_elem", "map_peek_elem":
+		return t == maps.TypeQueue || t == maps.TypeStack || t == maps.TypeBloomFilter
+	case "map_pop_elem":
+		return t == maps.TypeQueue || t == maps.TypeStack
+	case "map_lookup_percpu_elem":
+		return t == maps.TypePerCPUArray || t == maps.TypePerCPUHash || t == maps.TypeLRUPerCPUHash
 	}
 	return true
 }

@@ -6,6 +6,7 @@ import (
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/progs"
 )
 
 // testExterns are the externs of every test program. The kfuncs the walk
@@ -331,16 +332,16 @@ var kfuncCases = []walkCase{
 			a.Emit(ebpf.Mov64Imm(r1, 0), ebpf.Mov64Imm(r2, 0), ebpf.Mov64Imm(r3, 0), kcall(kStrncasestr))
 			exit0(a)
 		}, want: "not implemented"},
-	{name: "copy a user string", gpl: true, flags: FlagSleepable, prog: func(a *ebpf.Assembler) {
+	{name: "copy a user string", typ: progs.TypeKprobe, gpl: true, flags: FlagSleepable, prog: func(a *ebpf.Assembler) {
 		a.Emit(ebpf.Mov64Reg(r1, r10), ebpf.Add64Imm(r1, -16), ebpf.Mov64Imm(r2, 16), ebpf.Mov64Imm(r3, 0),
 			ebpf.Mov64Imm(r4, 0), kcall(kCopyFromUserStr), ebpf.LdxDW(r0, r10, -16), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
 	}},
-	{name: "copy a user string past the stack", gpl: true, flags: FlagSleepable, prog: func(a *ebpf.Assembler) {
+	{name: "copy a user string past the stack", typ: progs.TypeKprobe, gpl: true, flags: FlagSleepable, prog: func(a *ebpf.Assembler) {
 		a.Emit(ebpf.Mov64Reg(r1, r10), ebpf.Add64Imm(r1, -16), ebpf.Mov64Imm(r2, 24), ebpf.Mov64Imm(r3, 0),
 			ebpf.Mov64Imm(r4, 0), kcall(kCopyFromUserStr))
 		exit0(a)
 	}, want: "invalid indirect access to stack R1 off=-16 size=24", insn: 5, kind: KindMemAccess},
-	{name: "copy a user string with pointer flags", gpl: true, flags: FlagSleepable, prog: func(a *ebpf.Assembler) {
+	{name: "copy a user string with pointer flags", typ: progs.TypeKprobe, gpl: true, flags: FlagSleepable, prog: func(a *ebpf.Assembler) {
 		a.Emit(ebpf.Mov64Reg(r1, r10), ebpf.Add64Imm(r1, -16), ebpf.Mov64Imm(r2, 16), ebpf.Mov64Imm(r3, 0),
 			ebpf.Mov64Reg(r4, r10), kcall(kCopyFromUserStr))
 		exit0(a)

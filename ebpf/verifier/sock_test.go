@@ -88,7 +88,7 @@ func TestSocketPointers(t *testing.T) {
 			want: "R6 invalid mem access 'sock_common_or_null'", prog: sameSk},
 		{name: "socket map value", opts: []Option{v(5, 10)}, prog: sockMapUpdate},
 		{name: "socket map value on 5.4", opts: []Option{v(5, 4)}, want: "R3 type=sock_common expected=", prog: sockMapUpdate},
-		{name: "socket map value on 7.3", opts: []Option{v(7, 3)}, want: "R3 type=sock_common expected=", prog: sockMapUpdate},
+		{name: "socket map value on 7.3", opts: []Option{v(7, 3)}, want: "cannot pass map_type 15 into func map_update_elem#2", prog: sockMapUpdate},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ms := append(testMaps(), MapSpec{Name: "socks", Type: maps.TypeSockMap, KeySize: 4, ValueSize: 8, MaxEntries: 1})

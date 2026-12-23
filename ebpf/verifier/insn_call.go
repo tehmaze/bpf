@@ -308,6 +308,9 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 			if err := w.socketMapUse(proto.Name, m); err != nil {
 				return err
 			}
+			if m != nil && m.Type == maps.TypeStructOps {
+				return notImpl("helper %s on a map of struct_ops", helperLabel(id))
+			}
 			if m != nil && (!mapAllowed(proto.Name, m.Type) || !w.c.mapHelperAllowed(w.p.Type, proto.Name, m.Type)) {
 				return errf(KindHelper, "cannot pass map_type %d into func %s", m.Type, helperLabel(id))
 			}
@@ -320,6 +323,9 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 			}
 			if a == ebpf.ArgPtrToMapValue && w.sockMapValue(m, r) {
 				continue
+			}
+			if a == ebpf.ArgPtrToMapValue && m != nil && (m.Type == maps.TypeSockMap || m.Type == maps.TypeSockHash) {
+				return typeMismatch(regno, r, "sock_common, sock, tcp_sock, xdp_sock, ptr_, trusted_ptr_")
 			}
 			if r.Type == PtrToMem && (r.ReadOnly || !w.c.since(6, 6)) {
 				// Linux 6.1 and older take no such memory here, and no

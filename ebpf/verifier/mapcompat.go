@@ -41,6 +41,9 @@ func checkMapCompat(p *Program, c *config) error {
 	if !p.sleepable() {
 		return nil
 	}
+	if err := checkSleepableType(p, c); err != nil {
+		return err
+	}
 	v := c.features.Kernel()
 	progArray := v.IsZero() || v.AtLeast(sleepableProgArraySince)
 	slot := 0
@@ -59,6 +62,31 @@ func checkMapCompat(p *Program, c *config) error {
 		slot += in.Slots()
 	}
 	return nil
+}
+
+// checkSleepableType checks that a program of the type may ask to sleep.
+// The tracing and LSM types have their rules in resolveTarget.
+func checkSleepableType(p *Program, c *config) error {
+	since := bpf.KernelVersion{}
+	switch p.Type {
+	case progs.TypeSyscall, progs.TypeTracing, progs.TypeLSM, progs.TypeStructOps:
+		return nil
+	case progs.TypeExt:
+		return notImpl("sleepable %v programs", p.Type)
+	case progs.TypeKprobe:
+		// The releases between the last that refused one and the first
+		// that took one were not run.
+		if c.since(5, 16) && !c.since(6, 1) {
+			return notImpl("sleepable %v programs before Linux 6.1", p.Type)
+		}
+		since = bpf.KernelVersion{Major: 6, Minor: 1}
+	case progs.TypeTracepoint, progs.TypeRawTracepoint:
+		since = bpf.KernelVersion{Major: 7, Minor: 1}
+	}
+	if !since.IsZero() && c.since(since.Major, since.Minor) {
+		return nil
+	}
+	return &Error{Kind: KindOther, Msg: "Program of this type cannot be sleepable"}
 }
 
 // checkValueLoads checks every load of the address of a map value or of a
@@ -124,15 +152,19 @@ var (
 	sockMapLookupSince = bpf.KernelVersion{Major: 5, Minor: 10}
 	sockMapMutateSince = bpf.KernelVersion{Major: 5, Minor: 10}
 
-	// flowDissectorSockMapUntil is the release where flow dissectors lost
-	// the right to change the socket maps.
-	flowDissectorSockMapUntil = bpf.KernelVersion{Major: 7, Minor: 3}
+	// sockMapMutateUntil is the release where socket filters, tc, XDP and
+	// flow dissector programs lost the right to change the socket maps.
+	sockMapMutateUntil = bpf.KernelVersion{Major: 7, Minor: 3}
 )
 
 // mapHelperAllowed refines [mapAllowed] with the program type and the
 // kernel: the socket maps may be read by a program only from 5.10 on, and
-// may be changed by the tracing programs not at all.
+// from then on changed by a few program types alone. The maps of devices and
+// of AF_XDP sockets may be read from 5.4 on.
 func (c *config) mapHelperAllowed(t progs.Type, helper string, mt maps.Type) bool {
+	if helper == "map_lookup_elem" && (mt == maps.TypeDevMap || mt == maps.TypeXSKMap) {
+		return c.since(5, 4)
+	}
 	if mt != maps.TypeSockMap && mt != maps.TypeSockHash {
 		return true
 	}
@@ -142,13 +174,19 @@ func (c *config) mapHelperAllowed(t progs.Type, helper string, mt maps.Type) boo
 	case "map_lookup_elem":
 		return atLeast(sockMapLookupSince)
 	case "map_update_elem", "map_delete_elem":
-		switch t {
-		case progs.TypeKprobe, progs.TypeTracepoint, progs.TypeRawTracepoint, progs.TypeRawTracepointWritable,
-			progs.TypePerfEvent:
-			return !atLeast(sockMapMutateSince)
-		case progs.TypeFlowDissector:
-			return !atLeast(flowDissectorSockMapUntil)
+		if !atLeast(sockMapMutateSince) {
+			return true
 		}
+		switch t {
+		case progs.TypeSockOps, progs.TypeSKReuseport, progs.TypeSKLookup:
+			return true
+		case progs.TypeSKSKB, progs.TypeSKMsg:
+			// socketMapUse leaves these unjudged.
+			return true
+		case progs.TypeSocketFilter, progs.TypeSchedCLS, progs.TypeSchedACT, progs.TypeXDP, progs.TypeFlowDissector:
+			return !atLeast(sockMapMutateUntil)
+		}
+		return false
 	}
 	return true
 }

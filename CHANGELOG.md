@@ -211,6 +211,7 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `ebpf/verifier`: judges `bpf_get_local_storage`, `bpf_spin_lock` and
   `bpf_spin_unlock`; `MapSpec.HasSpinLock` and `MapSpec.SpinLockOff` give the
   lock's place in the map value.
+- `ebpf/verifier`: checks global functions that take pointers to memory.
 - `ebpf`: `WithVerifier` makes `New` run a tracking verifier such as
   `verifier.New()`; programs it cannot judge still load, and `VM.Unverified`
   says why. Those include programs that use a map with a timer or touch a kptr
@@ -274,6 +275,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   as the kernel does.
 - `ebpf/verifier`: refuses programs that rely on spilled values that Linux 5.10
   to 7.2 forget.
+- `ebpf/verifier`: refuses ring buffer memory as a map key or value before
+  Linux 6.6.
 - `kernel`: the `debian-12` profile says that kprobe-multi is absent; it said
   unknown.
 - `ebpf`: `bpf_probe_read_str` and `bpf_probe_read_user_str` on user memory

@@ -234,6 +234,13 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 	if proto.GPLOnly && !w.p.GPL {
 		return errf(KindHelper, "cannot call GPL-restricted function from non-GPL compatible program")
 	}
+	if name := proto.Name; name == "task_storage_get" || name == "task_storage_delete" {
+		if err := w.traceHelper(name); err != nil {
+			return err
+		}
+		args.needArgs()
+		return w.taskStorageHelper(st, name)
+	}
 	for _, a := range proto.Args {
 		switch a {
 		case ebpf.ArgPtrToFunc, ebpf.ArgPtrToStackOrNull, ebpf.ArgPtrToBTFID:

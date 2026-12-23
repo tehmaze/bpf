@@ -68,20 +68,16 @@ func (w *walker) refKfuncTarget(object string) (allowed bool, err error) {
 	return false, notImpl("task, cgroup and cpumask kfuncs on Linux %d.%d", v.Major, v.Minor)
 }
 
-// currentTask runs bpf_get_current_task_btf() in a program that is not a
-// tracing or LSM one: R0 is a trusted pointer to the current struct
-// task_struct, which is never null. The cells that cover it are the task
-// programs of verifier_kfunc_prog_types.
+// currentTask runs bpf_get_current_task_btf(): R0 is a trusted pointer to the
+// current struct task_struct, which is never null. The oracle runs cover the
+// program types of [walker.tracesTasks]; the task programs of
+// verifier_kfunc_prog_types cover syscall programs.
 func (w *walker) currentTask(st *verifierState) error {
-	if w.trace != nil {
-		return notImpl("helper get_current_task_btf in %v programs", w.p.Type)
-	}
-	switch w.p.Type {
-	case progs.TypeTracepoint, progs.TypePerfEvent, progs.TypeRawTracepoint, progs.TypeSyscall:
-	default:
-		return notImpl("helper get_current_task_btf in %v programs", w.p.Type)
-	}
-	if _, err := w.refKfuncTarget("task_struct"); err != nil {
+	if w.p.Type == progs.TypeSyscall {
+		if _, err := w.refKfuncTarget("task_struct"); err != nil {
+			return err
+		}
+	} else if err := w.tracesTasks("get_current_task_btf"); err != nil {
 		return err
 	}
 	id, err := w.kernelStruct("task_struct")

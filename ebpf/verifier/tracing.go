@@ -98,6 +98,19 @@ var lsmBoolHooks = map[string]bool{
 	"audit_rule_known": true,
 }
 
+// modifiable reports whether Linux takes an fmod_ret program on the function
+// name: the oracle runs loaded one on every function whose name starts with
+// security_ and on the function that the kernel keeps for its own tests. It
+// takes others that are marked for error injection, which the BTF does not
+// show, and refuses the rest as "not modifiable".
+func modifiable(name string) bool {
+	return strings.HasPrefix(name, "security_") || name == "bpf_modify_return_test"
+}
+
+// noAddress are the functions that the BTF of some release describes and that
+// its kernel has no address for, so that no program attaches to them.
+var noAddress = map[string]bool{"security_dump_masked_av": true}
+
 // isTraceType reports the program types whose context and return value
 // follow the BTF of the function they attach to.
 func isTraceType(t progs.Type) bool {
@@ -135,6 +148,11 @@ func resolveTarget(p *Program, c *config) (*traceTarget, error) {
 	case p.Type == progs.TypeTracing && p.AttachType == progs.AttachTraceFentry:
 	case p.Type == progs.TypeTracing && p.AttachType == progs.AttachTraceFexit:
 		t.retSlot = true
+	case p.Type == progs.TypeTracing && p.AttachType == progs.AttachModifyReturn:
+		if !modifiable(name) {
+			return nil, notImpl("fmod_ret program on %s, which may not be modifiable", name)
+		}
+		t.retSlot = true
 	case p.Type == progs.TypeLSM && p.AttachType == progs.AttachLSMMAC:
 		if c.since(6, 1) && lsmDisabledHooks[name] {
 			id := uint32(0)
@@ -165,7 +183,7 @@ func resolveTarget(p *Program, c *config) (*traceTarget, error) {
 		return nil, notImpl("sleepable %v programs", p.AttachType)
 	}
 	f := c.kernelBTF.Func(name)
-	if f == nil {
+	if f == nil || noAddress[name] {
 		return nil, notImpl("attach target %s is not in the kernel's BTF", name)
 	}
 	proto := c.kernelBTF.Strip(f.Ref)
@@ -187,6 +205,9 @@ func resolveTarget(p *Program, c *config) (*traceTarget, error) {
 			return nil, notImpl("parameter %d of %s does not resolve", i, name)
 		}
 		n := 1
+		if (pt.Kind == btf.KindStruct || pt.Kind == btf.KindUnion) && !c.since(6, 1) {
+			return nil, notImpl("parameter %d of %s is a struct, before Linux 6.1", i, name)
+		}
 		if (pt.Kind == btf.KindStruct || pt.Kind == btf.KindUnion) && pt.Size > 8 {
 			if pt.Size > 16 {
 				return nil, notImpl("parameter %d of %s is a struct of %d bytes", i, name, pt.Size)
@@ -374,7 +395,8 @@ func scalarSlot(size int) (ctxAccess, bool) {
 }
 
 // retRange returns the range the kernel enforces on what a program on the
-// target returns, and false where any value goes.
+// target returns, and false where any value goes: an fmod_ret program may
+// return anything, a pointer too, on every release from 5.10 to 7.3.
 func (t *traceTarget) retRange(p *Program, c *config) (retRange, bool) {
 	switch {
 	case p.Type == progs.TypeLSM:
@@ -393,10 +415,11 @@ func (t *traceTarget) retRange(p *Program, c *config) (retRange, bool) {
 	return retRange{}, false
 }
 
-// traceHelpers are the helpers that fentry, fexit and lsm programs are
-// judged calling, with the first release that offers each to all three
+// traceHelpers are the helpers that fentry, fexit, fmod_ret and lsm programs
+// are judged calling, with the first release that offers each to all four
 // (zero: every release that judges them, Linux 5.10 on). The helper probes
-// in testdata/oracle/helpers.tsv back each entry. A call of another helper
+// in testdata/oracle/helpers.tsv back each entry; fmod_ret programs, which
+// they leave out, are offered the helpers of fentry programs. A call of another helper
 // is not judged: some are offered there and still refused, such as the ones
 // that may sleep, whose probe cannot tell; others take a different
 // prototype in these programs, or one that the walk does not follow.
@@ -411,6 +434,9 @@ var traceHelpers = map[string]bpf.KernelVersion{
 	"get_current_pid_tgid": {}, "get_current_uid_gid": {}, "get_current_comm": {}, "get_current_task": {},
 	"get_current_cgroup_id": {}, "get_ns_current_pid_tgid": {},
 	"get_smp_processor_id": {}, "get_numa_node_id": {}, "get_prandom_u32": {},
+	"get_current_task_btf": {Major: 5, Minor: 15},
+	"task_storage_get":     {Major: 5, Minor: 15}, "task_storage_delete": {Major: 5, Minor: 15},
+	"get_func_arg": {Major: 6, Minor: 1}, "get_func_ret": {Major: 6, Minor: 1}, "get_func_arg_cnt": {Major: 6, Minor: 1},
 	"send_signal": {}, "send_signal_thread": {},
 	"tail_call":   {},
 	"per_cpu_ptr": {}, "this_cpu_ptr": {},

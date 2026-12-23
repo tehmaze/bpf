@@ -124,6 +124,13 @@ func kernelBTF() *btf.Spec {
 		{Name: "p", Type: add(btf.Type{Kind: btf.KindPtr, Ref: tag})},
 	}})
 	fn("tag_fn", ktInt, add(btf.Type{Kind: btf.KindPtr, Ref: tagged}))
+	fn("security_file_fn", ktInt, ktFilePtr)
+	fn("security_dump_masked_av", ktInt, ktFilePtr)
+	task := add(btf.Type{Kind: btf.KindStruct, Name: "task_struct", Size: 64})
+	ts[task].Members = []btf.Member{
+		{Name: "pid", Type: ktU32},
+		{Name: "parent", Type: add(btf.Type{Kind: btf.KindPtr, Ref: task}), Offset: 64},
+	}
 	return &btf.Spec{Types: ts}
 }
 

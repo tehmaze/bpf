@@ -347,6 +347,8 @@ func mapAllowed(helper string, t maps.Type) bool {
 		return t == maps.TypeProgArray
 	case "sk_storage_get", "sk_storage_delete":
 		return t == maps.TypeSkStorage
+	case "task_storage_get", "task_storage_delete":
+		return t == maps.TypeTaskStorage
 	case "perf_event_read", "perf_event_output":
 		return t == maps.TypePerfEventArray
 	case "get_stackid":

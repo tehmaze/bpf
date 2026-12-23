@@ -135,11 +135,17 @@ These programs come back unverified. The message names what was missing.
 - Program types: `lwt_seg6local`, `lirc_mode2`, `struct_ops`, `ext`
   (freplace) and `netfilter`. Also `syscall` programs before Linux 5.14 or with
   an arena map, and `cgroup_sock_addr` programs whose attach type is not known.
-- Tracing programs other than fentry, fexit and LSM: `tp_btf`, `fmod_ret` and
-  iterators. fentry, fexit and LSM programs need the kernel BTF, an attach
-  target, a GPL-compatible license and Linux 5.10 or later. Sleepable fentry
-  and fexit programs are not judged, nor are sleepable LSM programs on hooks
-  the package has no record for.
+- Tracing programs other than fentry, fexit, `fmod_ret` and LSM: `tp_btf` and
+  iterators. The four that are judged need the kernel BTF, an attach target, a
+  GPL-compatible license and Linux 5.10 or later. An `fmod_ret` program is
+  judged on the functions whose names start with `security_` and on
+  `bpf_modify_return_test`: the kernel BTF does not show which other functions
+  a kernel lets one modify. Sleepable fentry, fexit and `fmod_ret` programs are
+  not judged, nor are sleepable LSM programs on hooks the package has no record
+  for.
+- `bpf_task_storage_get` and `bpf_task_storage_delete` with a task other than
+  the one from `bpf_get_current_task_btf`, and all three helpers before Linux
+  5.15.
 - A helper without a prototype in the package, and a helper in a program type
   whose rules for it the package does not have.
 - A kfunc that the package does not implement, and the task, cgroup and
@@ -196,7 +202,8 @@ with `x`.
 
 ### Stricter helper arguments
 
-Three uses of tracing helpers are refused here on some releases that load them:
+These uses of tracing helpers and contexts are refused here on some releases
+that load them:
 
 - `bpf_get_stack` that writes to a map with `BPF_F_RDONLY_PROG`, up to Linux 6.1
   in fentry, fexit, LSM and raw tracepoint programs.
@@ -204,6 +211,10 @@ Three uses of tracing helpers are refused here on some releases that load them:
   object straight from its pointer, on Linux 6.6 and 6.12.
 - The result of `bpf_get_stack` used as an offset after a check of its low 32
   bits alone, from Linux 6.12. A check of the whole register is accepted.
+- An LSM program that returns the hook's own return value unchecked, from Linux
+  6.12.
+- An LSM program that writes to its context, on Linux 7.0 to 7.2. This is the
+  kernel bug CVE-2026-139661.
 
 ### Accepted here, refused by the kernel
 

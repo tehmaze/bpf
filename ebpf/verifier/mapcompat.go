@@ -52,6 +52,13 @@ func checkMapCompat(p *Program, c *config) error {
 		if in.Op == ebpf.OpLdImm64 {
 			switch in.Src {
 			case ebpf.PseudoMapFD, ebpf.PseudoMapIdx, ebpf.PseudoMapValue, ebpf.PseudoMapIdxValue:
+				if m := int(in.Imm); m >= 0 && m < len(p.Maps) && p.Maps[m].Type == maps.TypeTaskStorage && !c.since(6, 1) {
+					if c.since(5, 16) {
+						return notImpl("task storage in a sleepable program before Linux 6.1")
+					}
+					return &Error{Insn: slot, Kind: KindOther,
+						Msg: "Sleepable programs can only use array, hash, and ringbuf maps"}
+				}
 				if m := int(in.Imm); m >= 0 && m < len(p.Maps) && !slices.Contains(sleepableMaps, p.Maps[m].Type) &&
 					(!progArray || p.Maps[m].Type != maps.TypeProgArray) {
 					return &Error{Insn: slot, Kind: KindOther,

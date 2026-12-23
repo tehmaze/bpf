@@ -192,6 +192,10 @@ func TestPartialFuncInfo(t *testing.T) {
 			want: "no record for the subprogram at 4"},
 		{name: "main function only before Linux 5.6", opts: []Option{WithKernel(bpf.KernelVersion{Major: 5, Minor: 4})},
 			edit: func(p *Program) { p.FuncInfo = []btf.FuncInfo{{InsnOff: 0, TypeID: fMain}} }},
+		{name: "record of an extern function", want: "names the extern function g_scalar()", edit: func(p *Program) {
+			p.BTF = globalsBTF()
+			p.BTF.Types[fScalar].Linkage = btf.LinkageExtern
+		}},
 		{name: "without BTF", edit: func(p *Program) { p.BTF = nil }, want: "func_info without BTF"},
 		{name: "record inside the function", want: "starts no subprogram",
 			edit: func(p *Program) { p.FuncInfo = []btf.FuncInfo{{InsnOff: 5, TypeID: fScalar}} }},

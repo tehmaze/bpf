@@ -103,6 +103,11 @@ func globalsOf(p *Program, c *config, g *graph) (map[int]*globalFunc, error) {
 			return nil, notImpl("func_info for the subprogram at %d names no function", start)
 		}
 		named[sub] = true
+		if fn.Linkage == btf.LinkageExtern {
+			// No kernel takes a BTF with an extern function. A loader may
+			// make it static, or global, which the kernel checks on its own.
+			return nil, notImpl("func_info for the subprogram at %d names the extern function %s()", start, fn.Name)
+		}
 		if fn.Linkage != btf.LinkageGlobal {
 			continue
 		}

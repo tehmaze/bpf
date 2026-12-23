@@ -3,6 +3,7 @@
 package loadcheck
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/tehmaze/bpf"
@@ -38,7 +39,7 @@ func TestOracleSpillLink(t *testing.T) {
 			for _, m := range []struct {
 				name string
 				mask int32
-			}{{"15", 15}, {"0xffff", 0xffff}, {"0x7fffffff", 0x7fffffff}, {"none", -1}} {
+			}{{"15", 15}, {"0xffff", 0xffff}, {"0x7fffffff", 0x7fffffff}, {"none", -1}, {"none, a copy of another register", 0}} {
 				for _, source := range []string{"kept", "overwritten"} {
 					for _, between := range []string{"nothing", "jumps", "a callback"} {
 						for _, use := range []string{"the slot", "another register read before", "another slot", "the source"} {
@@ -49,7 +50,11 @@ func TestOracleSpillLink(t *testing.T) {
 								continue
 							}
 							var a ebpf.Assembler
-							a.Emit(random, ebpf.Mov64Reg(cR6, cR0), ebpf.And64Imm(cR6, m.mask), s.store(cR10, cR6, -8))
+							a.Emit(random, ebpf.Mov64Reg(cR6, cR0))
+							if m.mask != 0 {
+								a.Emit(ebpf.And64Imm(cR6, m.mask))
+							}
+							a.Emit(s.store(cR10, cR6, -8))
 							if source == "overwritten" {
 								a.Emit(ebpf.Mov64Imm(cR6, 0))
 							}
@@ -104,6 +109,65 @@ func TestOracleSpillLink(t *testing.T) {
 							})
 						}
 					}
+				}
+			}
+		}
+	}
+}
+
+// TestOracleZeroNextToSpill has two paths that leave a stack slot of zeros. One
+// of them stores a zero over a part of the slot. The program then uses a load of
+// the slot as an offset into a map value of one byte.
+func TestOracleZeroNextToSpill(t *testing.T) {
+	needDisposableMaps(t)
+	k, rel := RunningKernel()
+	val := MapSpec{Name: "val", Type: maps.TypeArray, KeySize: 4, ValueSize: 1, MaxEntries: 1}
+	random := ebpf.CallImm(ebpf.HelperGetPrandomU32)
+	inits := []struct {
+		name string
+		in   []ebpf.Instruction
+	}{
+		{"a double word", []ebpf.Instruction{ebpf.StDW(cR10, -8, 0)}},
+		{"a double word from a register", []ebpf.Instruction{ebpf.StxDW(cR10, cR6, -8)}},
+		{"two words", []ebpf.Instruction{ebpf.StW(cR10, -8, 0), ebpf.StW(cR10, -4, 0)}},
+		{"two words from a register", []ebpf.Instruction{ebpf.StxW(cR10, cR6, -8), ebpf.StxW(cR10, cR6, -4)}},
+	}
+	stores := []struct {
+		name string
+		in   ebpf.Instruction
+	}{
+		{"word", ebpf.StxW(cR10, cR6, -8)}, {"half word", ebpf.StxH(cR10, cR6, -8)}, {"byte", ebpf.StxB(cR10, cR6, -8)},
+		{"upper word", ebpf.StxW(cR10, cR6, -4)}, {"word 0", ebpf.StW(cR10, -8, 0)}, {"byte 0", ebpf.StB(cR10, -8, 0)},
+	}
+	loads := []struct {
+		name string
+		in   ebpf.Instruction
+	}{
+		{"double word", ebpf.LdxDW(cR7, cR10, -8)}, {"word", ebpf.LdxW(cR7, cR10, -8)}, {"half word", ebpf.LdxH(cR7, cR10, -8)},
+		{"upper word", ebpf.LdxW(cR7, cR10, -4)},
+	}
+	for _, i := range inits {
+		for _, s := range stores {
+			for _, l := range loads {
+				for _, last := range []bool{false, true} {
+					use := []ebpf.Instruction{l.in, ebpf.LdMapValue(cR1, 0, 0), ebpf.Add64Reg(cR1, cR7), ebpf.LdxB(cR0, cR1, 0)}
+					end := []ebpf.Instruction{ebpf.Mov64Imm(cR0, 0), ebpf.Exit()}
+					insns := append([]ebpf.Instruction{ebpf.Mov64Imm(cR6, 0)}, i.in...)
+					insns = append(insns, random)
+					if !last {
+						insns = append(append(append(insns, ebpf.JeqImm(cR0, 0, 1), s.in), use...), end...)
+					} else {
+						// The path that stores is walked second. use fills 5 slots, end 2.
+						insns = append(append(append(insns, ebpf.JeqImm(cR0, 0, 7)), use...), end...)
+						insns = append(insns, s.in, ebpf.JA(-9))
+					}
+					// Linux 7.1 keeps the upper zeros when a helper call comes before the store.
+					stricter := k.Major == 7 && k.Minor == 1 && l.name == "upper word"
+					name := fmt.Sprintf("%s of zeros, %s over it, stored last %v, load %s", i.name, s.name, last, l.name)
+					t.Run(name, func(t *testing.T) {
+						cilCheck(t, k, rel, cilCase{helper: "zeronext", name: name, env: cilEnvNamed("sched_cls"), license: "GPL",
+							maps: []MapSpec{val}, insns: insns, stricter: stricter})
+					})
 				}
 			}
 		}

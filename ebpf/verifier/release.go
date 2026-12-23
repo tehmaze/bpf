@@ -74,14 +74,15 @@ func (c *config) privateStack(t progs.Type) bool {
 // stackOpts returns the stack behaviours of the target kernel.
 func (w *walker) stackOpts() stackOpts {
 	return stackOpts{
-		boundSpill:  w.c.since(5, 10),
-		forgetZeros: w.c.since(5, 10) && !w.c.since(6, 6),
-		narrowSpill: w.c.since(6, 6),
-		wideFill:    w.c.since(6, 12),
-		keepZero:    w.c.since(6, 12),
-		mixedZero:   !w.c.since(6, 6) || w.c.since(7, 3),
-		bufferSpill: w.c.since(7, 3),
-		insnSpill:   w.c.since(7, 3),
+		boundSpill:   w.c.since(5, 10),
+		unknownSpill: w.c.since(6, 12),
+		forgetZeros:  w.c.since(5, 10) && !w.c.since(6, 6),
+		narrowSpill:  w.c.since(6, 6),
+		wideFill:     w.c.since(6, 12),
+		keepZero:     w.c.since(6, 12),
+		mixedZero:    !w.c.since(6, 6) || w.c.since(7, 3),
+		bufferSpill:  w.c.since(7, 3),
+		insnSpill:    w.c.since(7, 3),
 	}
 }
 

@@ -71,6 +71,11 @@ type stackOpts struct {
 	// the slot stays known.
 	boundSpill bool
 
+	// unknownSpill keeps an 8 byte spill of a scalar about which nothing is
+	// known, so that it stays linked to its copies. Linux 5.10 to 6.6 only
+	// remember that the slot holds data.
+	unknownSpill bool
+
 	// forgetZeros makes the zeros of a slot unknown when a scalar is stored in
 	// 1, 2 or 4 bytes at its start. Linux 5.10 to 6.1 keep them next to a
 	// value about which nothing is known. That cannot be followed: a state
@@ -327,7 +332,7 @@ func (s *stackState) zeroWord(off int) bool {
 // spill.
 func (s *stackState) slotAllowed(v *regState) bool {
 	_, ok := v.Var.IsConst()
-	return s.opts.boundSpill || ok
+	return ok || s.opts.unknownSpill || s.opts.boundSpill && v.Var != unknownScalar().Var
 }
 
 // use records that the program relies on the contents of the size bytes at
@@ -508,7 +513,9 @@ func (old *stackState) covers(cur *stackState, ids map[uint32]uint32, exact bool
 					return false
 				}
 			case byteZero:
-				if !cur.byteZeroKnown(i) {
+				// A load of a spilled zero and the zeros next to it
+				// together gives an unknown value on some releases.
+				if !cur.byteZeroKnown(i) || !cur.opts.mixedZero && cur.kinds[i] == byteSpill && cur.mixesSpill(-base-slotSize, slotSize) {
 					return false
 				}
 			}

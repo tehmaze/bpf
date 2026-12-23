@@ -205,6 +205,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   where a failed load returns 0 to the caller.
 - `ebpf/verifier`: judges programs that call `bpf_loop`, checking every
   callback iteration as Linux 6.6 and later do.
+- `ebpf/verifier`: compares only the values and stack slots a check relies on,
+  so large programs such as Cilium's and Tetragon's verify within the
+  instruction limit.
 - `ebpf/verifier`: judges `bpf_get_local_storage`, `bpf_spin_lock` and
   `bpf_spin_unlock`; `MapSpec.HasSpinLock` and `MapSpec.SpinLockOff` give the
   lock's place in the map value.
@@ -264,6 +267,11 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `ebpf/verifier`: reads narrow and eight-byte stack spills as older kernels
+  read them, and gives up values that change between `bpf_loop` iterations and
+  the link Linux 7.0 drops, so programs those kernels reject no longer verify.
+- `ebpf/verifier`: checks loads from a map value on a path that is never taken,
+  as the kernel does.
 - `kernel`: the `debian-12` profile says that kprobe-multi is absent; it said
   unknown.
 - `ebpf`: `bpf_probe_read_str` and `bpf_probe_read_user_str` on user memory

@@ -228,6 +228,10 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `ebpf/verifier`: judges tail calls in fentry, fexit and LSM programs.
 - `ebpf/verifier`: judges `bpf_get_stackid`, `bpf_get_stack`,
   `bpf_perf_event_output` and `bpf_loop` in fentry, fexit and LSM programs.
+- `ebpf/verifier`: judges `bpf_strnstr`, `bpf_strncasestr` and the number
+  iterator in fentry, fexit and LSM programs.
+- `ebpf/verifier`: skips a call guarded by a test for a weak kfunc the kernel
+  BTF lacks.
 - `ebpf`: `WithVerifier` makes `New` run a tracking verifier such as
   `verifier.New()`; programs it cannot judge still load, and `VM.Unverified`
   says why. Those include cgroup socket and socket address programs whose

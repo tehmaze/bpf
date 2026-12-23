@@ -99,7 +99,9 @@ var btfCases = []traceCase{
 	tc("element of an array", fentry, "node_fn", viaArg(4, 44)),
 	tc("half of an array element", fentry, "node_fn", viaArg(2, 50)),
 	tc("whole void pointer", fentry, "node_fn", viaArg(8, 16)),
+	tc("across array elements", fentry, "node_fn", viaArg(8, 40)),
 	tc("byte of a union", fentry, "node_fn", viaArg(1, 73)),
+	tc("word of a union", fentry, "node_fn", viaArg(4, 72)),
 
 	// Loads that the kernels refuse.
 	tc("across two members", fentry, "node_fn", viaArg(4, 0)).
@@ -129,9 +131,7 @@ var btfCases = []traceCase{
 	tc("a hole", fentry, "node_fn", viaArg(2, 30)).unjudged(),
 	tc("into a hole", fentry, "node_fn", viaArg(2, 28)).unjudged(),
 	tc("tail padding", fentry, "node_fn", viaArg(4, 76)).unjudged(),
-	tc("across array elements", fentry, "node_fn", viaArg(8, 40)).unjudged(),
 	tc("pointer to int", fentry, "node_fn", viaArg(8, 64)).unjudged(),
-	tc("union members that disagree", fentry, "node_fn", viaArg(4, 72)).unjudged(),
 	tc("negative offset", fentry, "node_fn", viaArg(4, -4)).unjudged(),
 	tc("signed from 6.6", fentry, "node_fn", viaArgSigned(2, 0)).on(6, 6),
 	tc("signed across members", fentry, "node_fn", viaArgSigned(4, 0)).on(6, 6).

@@ -44,6 +44,11 @@ type Program struct {
 	// names Externs[Imm]. The walk judges the calls of the kfuncs the
 	// interpreter implements, from the release that added each one, and
 	// leaves a program that calls any other kfunc unjudged.
+	//
+	// The walk looks up a typed per-CPU variable in the BTF of
+	// [WithKernelBTF]. A weak one that this BTF does not have loads 0, so
+	// the walk takes the branch for a kernel without the variable, also
+	// where a module would provide it.
 	Externs []ebpf.Extern
 
 	// Lines maps instruction slots to source lines, sorted by Insn. It is

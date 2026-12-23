@@ -195,6 +195,10 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 		args.needArgs()
 		return err
 	}
+	if done, err := w.percpuHelper(st, id); done {
+		args.needArgs()
+		return err
+	}
 	if done, err := w.dynptrHelper(st, id); done {
 		args.needArgs()
 		return err
@@ -271,7 +275,7 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 		if a != ebpf.ArgAnything || proto.Name == "set_retval" {
 			r.need()
 		}
-		if r.kernelObject() && (proto.Name != "probe_read_kernel" || a != ebpf.ArgAnything || !r.BTFUntrusted) {
+		if r.kernelObject() && (proto.Name != "probe_read_kernel" || a != ebpf.ArgAnything || !r.BTFUntrusted && !r.BTFPercpu && !r.BTFCopy) {
 			return notImpl("helper %s takes a pointer to a kernel object", helperLabel(id))
 		}
 		if r.Type == PtrToInsn || r.Type == PtrToMapValue && r.Map != nil && r.Map.Type == maps.TypeInsnArray {

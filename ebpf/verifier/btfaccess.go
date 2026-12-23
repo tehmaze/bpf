@@ -102,6 +102,9 @@ func btfWalkType(spec *btf.Spec, id uint32, off, size, depth int) walkResult {
 			return walkResult{kind: walkRefuse}
 		}
 		if (off+size-1)/int(elem) != idx {
+			if et := spec.Strip(t.Ref); et != nil && et.Kind == btf.KindInt && off+size <= int(elem)*int(t.Nelems) {
+				return walkResult{kind: walkScalar}
+			}
 			return unsure("load across the elements of an array")
 		}
 		return btfWalkType(spec, t.Ref, off%int(elem), size, depth+1)
@@ -209,9 +212,13 @@ func btfWalkMembers(spec *btf.Spec, t *btf.Type, off, size, depth int) walkResul
 		}
 		return hits[0]
 	}
-	// A union's members overlap: the load takes if each member that it
-	// touches would take it alike.
+	// A union's members overlap, and the first one that the load touches
+	// decides. That is judged where it takes the load as a number;
+	// otherwise all of them have to agree.
 	first := hits[0]
+	if first.kind == walkScalar {
+		return first
+	}
 	if first.why == "leaves" {
 		return unsure("union members that disagree")
 	}
@@ -233,7 +240,7 @@ func (w *walker) btfLoad(regno int, r *regState, insnOff, size int, signed bool)
 		return regState{}, errf(KindMemAccess, "R%d invalid mem access '%s'", regno, typeName(r))
 	}
 	spec := w.c.kernelBTF
-	if spec == nil || w.trace == nil && !r.BTFTrusted && !r.BTFUntrusted && r.Ref == 0 {
+	if spec == nil || w.trace == nil && !r.BTFTrusted && !r.BTFUntrusted && !r.BTFCopy && r.Ref == 0 {
 		return regState{}, notImpl("load through a BTF pointer without the kernel's BTF")
 	}
 	if w.trace == nil && !w.p.GPL && w.c.since(6, 6) {
@@ -255,10 +262,13 @@ func (w *walker) btfLoad(regno int, r *regState, insnOff, size int, signed bool)
 		return regState{}, notImpl("load of %d bytes through a BTF pointer", size)
 	}
 	res := btfWalk(spec, r.BTFID, insnOff, size)
-	if !r.BTFUntrusted && w.trace == nil && res.kind != walkScalar {
+	if !r.BTFUntrusted && !r.BTFCopy && w.trace == nil && res.kind != walkScalar {
 		// The cells show scalar members only: a pointer member of a
 		// trusted pointer, or a refused load, is not judged.
 		return regState{}, notImpl("load through a trusted pointer that is not of a scalar member")
+	}
+	if r.BTFCopy && res.kind == walkPointer {
+		return regState{}, notImpl("load of a pointer member of a per-CPU variable")
 	}
 	switch res.kind {
 	case walkScalar:

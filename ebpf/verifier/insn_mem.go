@@ -371,6 +371,12 @@ func (w *walker) memAccess(st *verifierState, regno, insnOff, size int, write bo
 			return regState{}, err
 		}
 	case PtrToBTFID, PtrToBTFIDOrNull:
+		if r.BTFPercpu {
+			return regState{}, errf(KindMemAccess, "R%d is the address of a per-CPU variable: use bpf_this_cpu_ptr or bpf_per_cpu_ptr", regno)
+		}
+		if r.BTFCopy && write {
+			return regState{}, errf(KindMemAccess, "only read is supported through R%d", regno)
+		}
 		if !r.BTFKernel || write {
 			if r.Type == PtrToBTFID && write && w.trace == nil && w.kptrReadOnly(r) {
 				return regState{}, errf(KindMemAccess, "only read is supported through R%d", regno)

@@ -281,7 +281,7 @@ var refKfuncs = map[string]refKfunc{
 // kernelObject reports whether r points to a kernel object that a helper or
 // pointer arithmetic may not take without rules of their own.
 func (r *regState) kernelObject() bool {
-	if r.BTFWalked || r.BTFWeak || r.BTFTrusted || r.BTFUntrusted {
+	if r.BTFWalked || r.BTFWeak || r.BTFTrusted || r.BTFUntrusted || r.BTFPercpu || r.BTFCopy {
 		return true
 	}
 	return (r.Type == PtrToBTFID || r.Type == PtrToBTFIDOrNull) && r.BTFKernel && r.Ref != 0

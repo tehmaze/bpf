@@ -737,7 +737,7 @@ func regIdentical(a, b *regState, ids, back map[uint32]uint32) bool {
 		return a.Cut == b.Cut
 	}
 	if a.Off != b.Off || a.Range != b.Range || a.MemSize != b.MemSize || a.ReadOnly != b.ReadOnly || a.Alloc != b.Alloc || a.DynPkt != b.DynPkt || a.BTFID != b.BTFID ||
-		a.BTFKernel != b.BTFKernel || a.BTFWalked != b.BTFWalked || a.BTFTrusted != b.BTFTrusted || a.BTFUntrusted != b.BTFUntrusted || a.BTFGuarded != b.BTFGuarded || a.BTFWeak != b.BTFWeak ||
+		a.BTFKernel != b.BTFKernel || a.BTFWalked != b.BTFWalked || a.BTFTrusted != b.BTFTrusted || a.BTFUntrusted != b.BTFUntrusted || a.BTFGuarded != b.BTFGuarded || a.BTFPercpu != b.BTFPercpu || a.BTFCopy != b.BTFCopy || a.BTFWeak != b.BTFWeak ||
 		a.Frame != b.Frame || !sameMap(a.Map, b.Map) {
 		return false
 	}
@@ -897,8 +897,10 @@ func (w *walker) ldImm64(st *verifierState, in *ebpf.Instruction, pc int) error 
 		// Off holds the first instruction of the subprogram.
 		f.Regs[d] = newPtr(PtrToFunc, int32(target))
 	case ebpf.PseudoBTFID:
-		r := newPtr(PtrToBTFID, 0)
-		r.BTFID = uint32(in.Imm)
+		r, err := w.ksymAddr(int(in.Imm))
+		if err != nil {
+			return err
+		}
 		f.Regs[d] = r
 	default:
 		return errf(KindStructure, "unrecognized bpf_ld_imm64 pseudo source %d", in.Src)

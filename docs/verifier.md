@@ -62,7 +62,7 @@ says.
 | BTF and func_info | `Program.BTF` and `Program.FuncInfo`, or `ebpf.LoadInfo` | Every subprogram is checked as a static function, in the state of each call. The kernel checks a global function on its own, for any argument its type allows, from Linux 5.6, so it may refuse an object whose instructions are accepted here. |
 | License | `Program.GPL`, or `Checker.GPL` together with `LoadInfo.License` | `Program.GPL` is false, and `verifier.New` sets `Checker.GPL`. With `LoadInfo`, an empty license is not GPL-compatible, as for the kernel, and the GPL-only helpers are refused. |
 | Load flags | `Program.Flags`, or `LoadInfo.Flags` | No flags: the program does not sleep, and only stack and atomic accesses must be aligned. Set `FlagStrictAlignment` for an architecture without efficient unaligned access. |
-| Kernel BTF | `verifier.WithKernelBTF`, for example from `btf.LoadKernel` | fentry, fexit and LSM programs are not judged, nor are loads through BTF pointers. |
+| Kernel BTF | `verifier.WithKernelBTF`, for example from `btf.LoadKernel` | fentry, fexit and LSM programs are not judged, nor are loads through BTF pointers and uses of per-CPU kernel variables. |
 | Privilege | `verifier.WithUnprivileged` | A load with `CAP_BPF` and `CAP_PERFMON`. |
 | Map contents | `MapSpec.Frozen` and `MapSpec.Value`, or a frozen `maps.Array` | The values of a map are unknown. `ebpf/object` freezes `.rodata`, so its values count as known, as they do for the kernel. |
 
@@ -150,6 +150,10 @@ These programs come back unverified. The message names what was missing.
   kernel BTF. Not judged are per-CPU kptrs, objects that the program allocates,
   fields in inner maps and in tracing programs that attach to a function, and
   acquiring a task that was reached through a member of a loaded one.
+- Some uses of per-CPU kernel variables (`__ksym` with `bpf_this_cpu_ptr` or
+  `bpf_per_cpu_ptr`), which need the kernel BTF: a variable that is an array or
+  an enum, a pointer member of a variable that is a struct, and before Linux
+  6.6 a variable declared through a typedef of a struct.
 - Some uses of timers: one in the values of an inner map, one in a fentry,
   fexit or LSM program, a timer callback that makes a tail call, one that takes
   a spin lock before Linux 6.6, and in a sleepable program one that calls a

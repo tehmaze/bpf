@@ -101,6 +101,15 @@ type regState struct {
 	// an object until the program ends, so the program may acquire it.
 	BTFGuarded bool
 
+	// BTFPercpu marks the address of a per-CPU variable of the type BTFID,
+	// which a program cannot use before bpf_per_cpu_ptr or bpf_this_cpu_ptr
+	// turns it into a pointer to one CPU's copy.
+	BTFPercpu bool
+
+	// BTFCopy marks a pointer to one CPU's copy of a per-CPU variable that
+	// is a struct: the program may read its fields.
+	BTFCopy bool
+
 	// BTFWeak marks a PtrToBTFIDOrNull whose null check the kernels do
 	// not all ask for, or that no oracle run covers: a program that
 	// loads through it before the check is not judged.
@@ -559,10 +568,12 @@ func regCovers(old, cur *regState, ids map[uint32]uint32) bool {
 			old.ReadOnly == cur.ReadOnly && sliceCovers(old, cur, ids)
 	case PtrToBTFID:
 		return old.BTFID == cur.BTFID && old.BTFKernel == cur.BTFKernel && old.BTFWalked == cur.BTFWalked &&
-			old.BTFTrusted == cur.BTFTrusted && old.BTFUntrusted == cur.BTFUntrusted && old.BTFGuarded == cur.BTFGuarded
+			old.BTFTrusted == cur.BTFTrusted && old.BTFUntrusted == cur.BTFUntrusted && old.BTFGuarded == cur.BTFGuarded &&
+			old.BTFPercpu == cur.BTFPercpu && old.BTFCopy == cur.BTFCopy
 	case PtrToBTFIDOrNull:
 		return old.BTFID == cur.BTFID && old.BTFKernel == cur.BTFKernel && old.BTFWalked == cur.BTFWalked &&
-			old.BTFTrusted == cur.BTFTrusted && old.BTFUntrusted == cur.BTFUntrusted && old.BTFGuarded == cur.BTFGuarded && old.BTFWeak == cur.BTFWeak && idCovers(old.ID, cur.ID, ids)
+			old.BTFTrusted == cur.BTFTrusted && old.BTFUntrusted == cur.BTFUntrusted && old.BTFGuarded == cur.BTFGuarded &&
+			old.BTFPercpu == cur.BTFPercpu && old.BTFCopy == cur.BTFCopy && old.BTFWeak == cur.BTFWeak && idCovers(old.ID, cur.ID, ids)
 	case PtrToSockCommonOrNull, PtrToSocketOrNull, PtrToTCPSockOrNull:
 		return idCovers(old.ID, cur.ID, ids)
 	}

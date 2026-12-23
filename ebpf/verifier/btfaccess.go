@@ -287,6 +287,11 @@ func (w *walker) btfLoad(regno int, r *regState, insnOff, size int, signed bool)
 		p := newPtr(PtrToBTFIDOrNull, 0)
 		p.BTFID, p.BTFKernel, p.BTFWalked, p.BTFWeak, p.BTFUntrusted = res.id, true, true, true, r.BTFUntrusted
 		p.BTFTrusted = w.vouches(r, insnOff)
+		if p.BTFTrusted && w.trace.iter {
+			// The kernels take a load through it without a null check.
+			p.Type, p.BTFWeak = PtrToBTFID, false
+			return p, nil
+		}
 		p.ID = w.newID()
 		return p, nil
 	case walkRefuse:

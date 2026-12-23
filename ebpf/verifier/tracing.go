@@ -42,6 +42,10 @@ type traceTarget struct {
 	// retSlot says that the context has the return value after the
 	// arguments, as fexit, fmod_ret and lsm programs see it.
 	retSlot bool
+
+	// iter says that the program is an iterator program, whose arguments are
+	// the members of its context.
+	iter bool
 }
 
 // The LSM hooks that BPF programs may not attach to from Linux 6.1. The
@@ -154,6 +158,12 @@ func resolveTarget(p *Program, c *config) (*traceTarget, error) {
 			return nil, notImpl("fmod_ret program on %s, which may not be modifiable", name)
 		}
 		t.retSlot = true
+	case p.Type == progs.TypeTracing && p.AttachType == progs.AttachTraceIter:
+		if !iterTargets[name] {
+			return nil, notImpl("iterator programs for %s", name)
+		}
+		name = "bpf_iter_" + name
+		t.iter = true
 	case p.Type == progs.TypeLSM && p.AttachType == progs.AttachLSMMAC:
 		if c.since(6, 1) && lsmDisabledHooks[name] {
 			id := uint32(0)
@@ -350,6 +360,9 @@ var lsmNullableLater = map[string]int{"mmap_file": 0}
 // anything shows: the BTF marks it, or a later release does.
 func (tc tracingContext) nullable(arg int) bool {
 	t := tc.t
+	if t.iter {
+		return arg > 0
+	}
 	if arg < len(t.names) && len(t.names[arg]) > len(nullableSuffix) && t.names[arg][len(t.names[arg])-len(nullableSuffix):] == nullableSuffix {
 		return true
 	}
@@ -368,6 +381,9 @@ func (tc tracingContext) nullable(arg int) bool {
 // through it before the check is not judged.
 func (tc tracingContext) strictNullable(arg int) bool {
 	t := tc.t
+	if t.iter {
+		return true
+	}
 	return tc.lsm() && tc.c.since(7, 0) && arg < len(t.names) && strings.HasSuffix(t.names[arg], nullableSuffix)
 }
 
@@ -412,6 +428,8 @@ func (t *traceTarget) retRange(p *Program, c *config) (retRange, bool) {
 		return r, true
 	case p.AttachType == progs.AttachTraceFentry, p.AttachType == progs.AttachTraceFexit:
 		return retRange{lo: 0, hi: 0}, true
+	case t.iter:
+		return retRange{lo: 0, hi: 1}, true
 	}
 	return retRange{}, false
 }
@@ -448,14 +466,34 @@ var traceHelpers = map[string]bpf.KernelVersion{
 	"ringbuf_output": {}, "ringbuf_reserve": {}, "ringbuf_submit": {}, "ringbuf_discard": {}, "ringbuf_query": {},
 }
 
+// iterTargets are the kinds of objects whose iterator programs are judged.
+// Such a program gets a struct bpf_iter_meta and the object, which is NULL
+// in the call after the last one.
+var iterTargets = map[string]bool{"bpf_prog": true, "bpf_map": true, "bpf_link": true, "task": true}
+
+// iterHelpers are the helpers of [traceHelpers] that iterator programs are
+// judged calling.
+var iterHelpers = map[string]bool{
+	"map_lookup_elem": true, "map_update_elem": true, "map_delete_elem": true,
+	"probe_read": true, "probe_read_str": true, "probe_read_kernel": true, "probe_read_kernel_str": true,
+	"probe_read_user": true, "probe_read_user_str": true,
+	"ktime_get_ns": true, "ktime_get_boot_ns": true, "jiffies64": true, "get_prandom_u32": true,
+	"get_current_pid_tgid": true, "get_current_uid_gid": true, "get_current_comm": true, "get_current_task": true,
+	"get_smp_processor_id": true, "get_numa_node_id": true, "trace_printk": true,
+	"ringbuf_output": true,
+}
+
 // traceHelper reports a helper call that the rules of tracing and LSM
 // programs do not cover yet.
 func (w *walker) traceHelper(name string) error {
 	if w.trace == nil {
 		return nil
 	}
-	if o, ok := imaObjects[name]; ok && w.p.Type == progs.TypeLSM && w.c.since(o.since.Major, o.since.Minor) {
+	if w.offersObject(name) {
 		return nil
+	}
+	if w.trace.iter && !iterHelpers[name] {
+		return notImpl("helper %s in iterator programs", name)
 	}
 	// A zero release is every release; [bpf.KernelVersion] reads it as the
 	// latest.

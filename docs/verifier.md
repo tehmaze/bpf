@@ -62,7 +62,7 @@ says.
 | BTF and func_info | `Program.BTF` and `Program.FuncInfo`, or `ebpf.LoadInfo` | Every subprogram is checked as a static function, in the state of each call. The kernel checks a global function on its own, for any argument its type allows, from Linux 5.6, so it may refuse an object whose instructions are accepted here. |
 | License | `Program.GPL`, or `Checker.GPL` together with `LoadInfo.License` | `Program.GPL` is false, and `verifier.New` sets `Checker.GPL`. With `LoadInfo`, an empty license is not GPL-compatible, as for the kernel, and the GPL-only helpers are refused. |
 | Load flags | `Program.Flags`, or `LoadInfo.Flags` | No flags: the program does not sleep, and only stack and atomic accesses must be aligned. Set `FlagStrictAlignment` for an architecture without efficient unaligned access. |
-| Kernel BTF | `verifier.WithKernelBTF`, for example from `btf.LoadKernel` | fentry, fexit and LSM programs are not judged, nor are loads through BTF pointers and uses of per-CPU kernel variables. A call that the program skips when the kernel lacks the kfunc counts as reached. |
+| Kernel BTF | `verifier.WithKernelBTF`, for example from `btf.LoadKernel` | fentry, fexit, LSM and iterator programs are not judged, nor are loads through BTF pointers and uses of per-CPU kernel variables. A call that the program skips when the kernel lacks the kfunc counts as reached. |
 | Privilege | `verifier.WithUnprivileged` | A load with `CAP_BPF` and `CAP_PERFMON`. |
 | Map contents | `MapSpec.Frozen` and `MapSpec.Value`, or a frozen `maps.Array` | The values of a map are unknown. `ebpf/object` freezes `.rodata`, so its values count as known, as they do for the kernel. |
 
@@ -135,13 +135,15 @@ These programs come back unverified. The message names what was missing.
 - Program types: `lwt_seg6local`, `lirc_mode2`, `struct_ops`, `ext`
   (freplace) and `netfilter`. Also `syscall` programs before Linux 5.14 or with
   an arena map, and `cgroup_sock_addr` programs whose attach type is not known.
-- Tracing programs other than fentry, fexit, `fmod_ret` and LSM: `tp_btf` and
-  iterators. The four that are judged need the kernel BTF, an attach target, a
-  GPL-compatible license and Linux 5.10 or later. An `fmod_ret` program is
+- Tracing programs of type `tp_btf`, and iterator programs (`iter/`) for
+  anything but `bpf_prog`, `bpf_map`, `bpf_link` and `task`. The tracing
+  programs that are judged need the kernel BTF, an attach target, a
+  GPL-compatible license and Linux 5.10 or later. An iterator program is judged
+  when it calls no kfunc and only common helpers and `bpf_seq_write`. An `fmod_ret` program is
   judged on the functions whose names start with `security_` and on
   `bpf_modify_return_test`: the kernel BTF does not show which other functions
-  a kernel lets one modify. Sleepable fentry, fexit and `fmod_ret` programs are
-  not judged, nor are sleepable LSM programs on hooks the package has no record
+  a kernel lets one modify. Sleepable fentry, fexit, `fmod_ret` and iterator
+  programs are not judged, nor are sleepable LSM programs on hooks the package has no record
   for.
 - `bpf_task_storage_get` and `bpf_task_storage_delete` with a task other than
   the one from `bpf_get_current_task_btf`, and all three helpers before Linux
@@ -154,6 +156,9 @@ These programs come back unverified. The message names what was missing.
   `bpf_ima_file_hash` from 6.1.
 - A helper without a prototype in the package, and a helper in a program type
   whose rules for it the package does not have.
+- `bpf_iter_task_vma_new` before Linux 6.12, with a task other than the one from
+  `bpf_get_current_task_btf`, or outside kprobe, tracepoint, raw tracepoint and
+  perf event programs.
 - A kfunc that the package does not implement, and the task, cgroup and
   cpumask kfuncs in some program types and releases.
 - Some uses of kptrs. The package judges programs on Linux 6.1, for

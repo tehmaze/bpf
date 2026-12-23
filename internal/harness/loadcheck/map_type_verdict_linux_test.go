@@ -26,6 +26,10 @@ type traceProbe struct {
 	maps   []MapSpec
 	btf    []byte
 
+	// externs are the kernel functions that the calls and address loads of
+	// insns index.
+	externs []ebpf.Extern
+
 	// proprietary gives the program a licence that is not GPL-compatible.
 	proprietary bool
 
@@ -45,12 +49,18 @@ func (c traceProbe) check(t *testing.T, k bpf.KernelVersion, rel string, vmlinux
 		if c.typ == progs.TypeLSM {
 			target = "bpf_lsm_" + target
 		}
+		if c.attach == progs.AttachTraceIter {
+			target = "bpf_iter_" + target
+		}
 		f := vmlinux.Func(target)
 		if f == nil {
 			t.Logf("no function %s", target)
 			return
 		}
 		spec.AttachBTFID = f.ID
+	}
+	if c.externs != nil {
+		spec.Instructions = linkFunctions(c.insns, c.externs, vmlinux)
 	}
 	var models []verifier.MapSpec
 	for _, m := range c.maps {
@@ -75,7 +85,7 @@ func (c traceProbe) check(t *testing.T, k bpf.KernelVersion, rel string, vmlinux
 		opts = append(opts, verifier.WithKernelBTF(vmlinux))
 	}
 	_, err = verifier.Verify(&verifier.Program{Instructions: c.insns, Type: c.typ, AttachType: c.attach, AttachTo: c.target,
-		GPL: !c.proprietary, Flags: c.flags, Maps: models}, opts...)
+		GPL: !c.proprietary, Flags: c.flags, Maps: models, Externs: c.externs}, opts...)
 	verdict := "agreed"
 	if c.btf != nil && res.BTF != BTFUsed {
 		t.Errorf("%s: the kernel did not take the BTF: %s", c.name, res.BTF)

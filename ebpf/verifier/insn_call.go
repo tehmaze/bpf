@@ -244,14 +244,14 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 	for _, a := range proto.Args {
 		switch a {
 		case ebpf.ArgPtrToFunc, ebpf.ArgPtrToStackOrNull, ebpf.ArgPtrToBTFID:
-			if isIMAHelper(proto.Name) {
+			if objectHelpers[proto.Name].object != "" {
 				continue
 			}
 			return notImpl("helper %s takes a callback or kernel object", helperLabel(id))
 		}
 	}
 	f := st.cur()
-	if (proto.Name == "copy_from_user" || isIMAHelper(proto.Name)) && !w.p.sleepable() {
+	if (proto.Name == "copy_from_user" || objectHelpers[proto.Name].ima) && !w.p.sleepable() {
 		return errf(KindHelper, "helper call might sleep in a non-sleepable prog")
 	}
 	for i, a := range proto.Args {
@@ -285,7 +285,7 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 		if a != ebpf.ArgAnything || proto.Name == "set_retval" {
 			r.need()
 		}
-		if done, err := w.imaArg(proto.Name, a, regno, r); done {
+		if done, err := w.objectArg(proto.Name, a, regno, r); done {
 			if err != nil {
 				return err
 			}
@@ -413,7 +413,7 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 				return err
 			}
 		case ebpf.ArgConstSize, ebpf.ArgConstSizeOrZero, ebpf.ArgConstAllocSizeOrZero:
-			if isIMAHelper(proto.Name) {
+			if objectHelpers[proto.Name].ima {
 				// The prototype of package ebpf lets a size of zero
 				// through, which every kernel refuses.
 				a = ebpf.ArgConstSize
@@ -675,6 +675,11 @@ func (w *walker) helperMem(st *verifierState, regno, size int, write bool) error
 			// maps, before its null check, as memory the size of the
 			// outer value; what is allowed beyond that is not recorded.
 			return notImpl("lookup result of a map of maps as helper memory")
+		}
+	case PtrToBTFID:
+		if w.trace != nil && w.trace.iter && w.c.since(6, 6) {
+			// The kernels from 6.6 on let a helper read some objects.
+			return notImpl("kernel object as helper memory in iterator programs")
 		}
 	}
 	return typeMismatch(regno, r, "fp, pkt, pkt_meta, map_key, map_value, mem")

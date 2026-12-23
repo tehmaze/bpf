@@ -418,6 +418,10 @@ func (w *walker) ctxAccess(st *verifierState, regno int, r *regState, insnOff, s
 		return regState{}, errf(KindContext, "variable ctx access var_off=%s disallowed", r.Var.Var)
 	}
 	if c, _ := r.Var.IsConst(); r.Off != 0 || c != 0 {
+		if w.trace != nil && w.trace.iter && w.c.since(6, 19) {
+			// Linux 6.18 refuses the access and 7.3 takes it.
+			return regState{}, notImpl("access through a moved context pointer in iterator programs")
+		}
 		return regState{}, errf(KindContext, "dereference of modified ctx ptr R%d off=%d disallowed", regno, int64(r.Off)+int64(c))
 	}
 	a, ok := w.ctx.Access(insnOff, size, write)

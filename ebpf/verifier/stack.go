@@ -487,7 +487,7 @@ func (old *stackState) covers(cur *stackState, ids map[uint32]uint32, exact bool
 			continue
 		}
 		if oi, ci := old.obj(slot), cur.obj(slot); oi.Ref != 0 &&
-			(oi.Drained != ci.Drained || !idCovers(oi.Ref, ci.Ref, ids)) ||
+			(oi.Drained != ci.Drained || oi.Iter != ci.Iter || !idCovers(oi.Ref, ci.Ref, ids)) ||
 			oi.Dyn != 0 && (oi.Dyn != ci.Dyn || oi.First != ci.First || !idCovers(oi.DID, ci.DID, ids)) {
 			return false
 		}

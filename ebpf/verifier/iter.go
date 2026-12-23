@@ -1,14 +1,36 @@
 package verifier
 
-// stackObj is what a stack slot holds besides data: part of an open-coded
-// iterator, struct bpf_iter_num, or of a dynptr, struct bpf_dynptr. The
-// kernel tracks an iterator as a reference that bpf_iter_num_destroy must
+// iterKind is a kind of open-coded iterator.
+type iterKind uint8
+
+const (
+	// iterNum is struct bpf_iter_num, over a range of numbers.
+	iterNum iterKind = iota
+
+	// iterTaskVMA is struct bpf_iter_task_vma, over the memory areas of a
+	// task.
+	iterTaskVMA
+)
+
+func (k iterKind) String() string {
+	if k == iterTaskVMA {
+		return "iter_task_vma"
+	}
+	return "iter_num"
+}
+
+// stackObj is what a stack slot holds besides data: an open-coded iterator,
+// such as struct bpf_iter_num, or part of a dynptr, struct bpf_dynptr. The
+// kernel tracks an iterator as a reference that its destroy function must
 // end on every path, and a ring buffer dynptr as one that the submit or
 // discard of the dynptr must end.
 type stackObj struct {
 	// Ref is the reference the object holds; zero for a slot without an
 	// iterator and for a local dynptr.
 	Ref uint32
+
+	// Iter is the kind of the iterator.
+	Iter iterKind
 
 	// Dyn is the type of the dynptr the slot is part of; zero for a slot
 	// without one.
@@ -30,13 +52,14 @@ type stackObj struct {
 	Depth int
 }
 
-// iterNumSize is the size of struct bpf_iter_num.
-const iterNumSize = slotSize
+// iterSize is the size of an iterator of either kind.
+const iterSize = slotSize
 
 // iterSlot checks that Rregno points to the stack slot of an iterator, at a
 // constant 8-byte aligned offset in the running frame, and returns the
-// slot. With init the slot must hold an iterator, else it must not.
-func (w *walker) iterSlot(st *verifierState, regno int, init bool) (int, error) {
+// slot. With init the slot must hold an iterator of the kind, else it must
+// hold none.
+func (w *walker) iterSlot(st *verifierState, regno int, init bool, kind iterKind) (int, error) {
 	f := st.cur()
 	r := &f.Regs[regno]
 	if r.Type != PtrToStack {
@@ -51,7 +74,7 @@ func (w *walker) iterSlot(st *verifierState, regno int, init bool) (int, error) 
 	}
 	off := int(r.Off) + int(int64(c))
 	s := &f.Stack
-	if err := s.check(regno, off, iterNumSize, true); err != nil {
+	if err := s.check(regno, off, iterSize, true); err != nil {
 		return 0, err
 	}
 	if off%slotSize != 0 {
@@ -65,10 +88,10 @@ func (w *walker) iterSlot(st *verifierState, regno int, init bool) (int, error) 
 	}
 	has := o.Ref != 0
 	switch {
-	case init && !has:
-		return 0, errf(KindHelper, "expected an initialized iter_num as arg #0")
+	case init && (!has || o.Iter != kind):
+		return 0, errf(KindHelper, "expected an initialized %s as arg #0", kind)
 	case !init && has:
-		return 0, errf(KindHelper, "expected uninitialized iter_num as arg #0")
+		return 0, errf(KindHelper, "expected uninitialized %s as arg #0", kind)
 	}
 	return slot, nil
 }
@@ -79,7 +102,7 @@ func (w *walker) iterNumNew(st *verifierState, pc int) error {
 	if err := kfuncArgsSet(st, 3); err != nil {
 		return err
 	}
-	slot, err := w.iterSlot(st, 1, false)
+	slot, err := w.iterSlot(st, 1, false, iterNum)
 	if err != nil {
 		return err
 	}
@@ -88,6 +111,13 @@ func (w *walker) iterNumNew(st *verifierState, pc int) error {
 			return err
 		}
 	}
+	w.iterStart(st, slot, iterNum, pc)
+	return nil
+}
+
+// iterStart puts an iterator of the kind in slot and ends the call of its new
+// function at pc.
+func (w *walker) iterStart(st *verifierState, slot int, kind iterKind, pc int) {
 	id := w.newID()
 	st.acquire(id, pc)
 	s := &st.cur().Stack
@@ -96,20 +126,26 @@ func (w *walker) iterNumNew(st *verifierState, pc int) error {
 	for i := base; i < base+slotSize; i++ {
 		s.kinds[i] = byteIter
 	}
-	s.setObj(slot, stackObj{Ref: id})
+	s.setObj(slot, stackObj{Ref: id, Iter: kind})
 	kfuncResult(st, unknownScalar())
-	return nil
 }
 
-// iterNumNext runs bpf_iter_num_next(it). The path splits: on one the
-// iterator is drained and R0 is NULL, on the other, which w.spawn takes,
-// R0 points to the 4-byte int of the next element. A drained iterator only
-// returns NULL.
+// iterNumNext runs bpf_iter_num_next(it), which returns a pointer to the
+// 4-byte int of the next element, or NULL.
 func (w *walker) iterNumNext(st *verifierState, pc int) error {
+	elem := newPtr(PtrToMem, 0)
+	elem.MemSize, elem.ReadOnly = 4, true
+	return w.iterNext(st, iterNum, elem, pc)
+}
+
+// iterNext runs the next function of an iterator of the kind. The path splits:
+// on one the iterator is drained and R0 is NULL, on the other, which w.spawn
+// takes, R0 is elem. A drained iterator only returns NULL.
+func (w *walker) iterNext(st *verifierState, kind iterKind, elem regState, pc int) error {
 	if err := kfuncArgsSet(st, 1); err != nil {
 		return err
 	}
-	slot, err := w.iterSlot(st, 1, true)
+	slot, err := w.iterSlot(st, 1, true, kind)
 	if err != nil {
 		return err
 	}
@@ -117,8 +153,6 @@ func (w *walker) iterNumNext(st *verifierState, pc int) error {
 		alt := st.clone()
 		it := &alt.cur().Stack.objs[slot]
 		it.Depth++
-		elem := newPtr(PtrToMem, 0)
-		elem.MemSize, elem.ReadOnly = 4, true
 		kfuncResult(alt, elem)
 		if prev := w.iterPrev; prev != nil {
 			widen(prev, alt, false)
@@ -133,13 +167,18 @@ func (w *walker) iterNumNext(st *verifierState, pc int) error {
 	return nil
 }
 
-// iterNumDestroy runs bpf_iter_num_destroy(it), which ends the iterator's
-// reference and leaves its slot unwritten.
+// iterNumDestroy runs bpf_iter_num_destroy(it).
 func (w *walker) iterNumDestroy(st *verifierState, _ int) error {
+	return w.iterDestroy(st, iterNum)
+}
+
+// iterDestroy runs the destroy function of an iterator of the kind, which ends
+// the iterator's reference and leaves its slot unwritten.
+func (w *walker) iterDestroy(st *verifierState, kind iterKind) error {
 	if err := kfuncArgsSet(st, 1); err != nil {
 		return err
 	}
-	slot, err := w.iterSlot(st, 1, true)
+	slot, err := w.iterSlot(st, 1, true, kind)
 	if err != nil {
 		return err
 	}

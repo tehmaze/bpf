@@ -138,6 +138,15 @@ func kernelBTF() *btf.Spec {
 	}})
 	fn("bpf_lsm_bprm_check_security", ktInt, add(btf.Type{Kind: btf.KindPtr, Ref: bprm}))
 	fn("bpf_lsm_inode_rename", ktInt, inodePtr)
+	add(btf.Type{Kind: btf.KindStruct, Name: "vm_area_struct", Size: 64, Members: []btf.Member{{Name: "vm_start", Type: ktU64}}})
+	ptrTo := func(name string, size uint32, members ...btf.Member) uint32 {
+		return add(btf.Type{Kind: btf.KindPtr, Ref: add(btf.Type{Kind: btf.KindStruct, Name: name, Size: size, Members: members})})
+	}
+	seq := ptrTo("seq_file", 64, btf.Member{Name: "count", Type: ktU64})
+	meta := ptrTo("bpf_iter_meta", 24, btf.Member{Name: "seq", Type: seq}, btf.Member{Name: "other", Type: seq, Offset: 64})
+	aux := ptrTo("bpf_prog_aux", 64, btf.Member{Name: "id", Type: ktU32, Offset: 256})
+	fn("bpf_iter_bpf_prog", ktInt, meta, ptrTo("bpf_prog", 64, btf.Member{Name: "len", Type: ktU32, Offset: 32}, btf.Member{Name: "aux", Type: aux, Offset: 448}))
+	fn("bpf_iter_bpf_map_elem", ktInt, meta)
 	return &btf.Spec{Types: ts}
 }
 

@@ -16,9 +16,14 @@ type kfuncDef struct {
 // kfuncs are the kfuncs the walk judges, the ones the interpreter runs. A
 // call of any other kfunc leaves the program unjudged.
 var kfuncs = map[string]kfuncDef{
-	"bpf_iter_num_new":       {6, 4, (*walker).iterNumNew},
-	"bpf_iter_num_next":      {6, 4, (*walker).iterNumNext},
-	"bpf_iter_num_destroy":   {6, 4, (*walker).iterNumDestroy},
+	"bpf_iter_num_new":     {6, 4, (*walker).iterNumNew},
+	"bpf_iter_num_next":    {6, 4, (*walker).iterNumNext},
+	"bpf_iter_num_destroy": {6, 4, (*walker).iterNumDestroy},
+	// The kernels have had these since 6.7; the oracle ran them from 6.12 on.
+	"bpf_iter_task_vma_new":     {6, 12, (*walker).iterVMANew},
+	"bpf_iter_task_vma_next":    {6, 12, (*walker).iterVMANext},
+	"bpf_iter_task_vma_destroy": {6, 12, (*walker).iterVMADestroy},
+
 	"bpf_copy_from_user_str": {6, 12, (*walker).copyFromUserStr},
 	"bpf_strnstr":            {6, 17, (*walker).strSearch},
 	"bpf_strncasestr":        {6, 19, (*walker).strSearch},
@@ -82,7 +87,7 @@ func (w *walker) callKfunc(st *verifierState, in *ebpf.Instruction, pc int) erro
 	if !ok {
 		return notImpl("kfunc %s", name)
 	}
-	if w.trace != nil && !traceKfuncs[name] {
+	if w.trace != nil && (w.trace.iter || !traceKfuncs[name]) {
 		return notImpl("kfunc %s in %v programs", name, w.p.Type)
 	}
 	if !w.c.since(k.major, k.minor) {
@@ -107,7 +112,7 @@ func (w *walker) isIterNext(pc int) bool {
 		return false
 	}
 	name, err := w.kfuncName(in)
-	return err == nil && name == "bpf_iter_num_next"
+	return err == nil && (name == "bpf_iter_num_next" || name == "bpf_iter_task_vma_next")
 }
 
 // kfuncResult ends a kfunc call: R0 becomes r0 and R1 to R5 unreadable.

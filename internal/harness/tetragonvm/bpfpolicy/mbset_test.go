@@ -33,17 +33,19 @@ func binaries(op string, follow bool, values ...string) string {
 func followMachine(t *testing.T, kprobes ...string) (*Machine, []*Hook) {
 	t.Helper()
 	pol := tpPolicy(t, "  kprobes:\n"+strings.Join(kprobes, ""))
-	m := machineFor(t, multiName, len(kprobes))
 	var out []*Hook
-	for i, h := range pol.Hooks() {
+	for _, h := range pol.Hooks() {
 		enc, err := Encode(h)
 		if err != nil {
 			t.Fatal(err)
 		}
+		out = append(out, enc)
+	}
+	m := machineFor(t, multiName, out...)
+	for i, enc := range out {
 		if err := m.LoadAt(uint32(i), enc); err != nil {
 			t.Fatal(err)
 		}
-		out = append(out, enc)
 	}
 	return m, out
 }
@@ -250,7 +252,7 @@ func TestWriteHookToKeepsSetIDs(t *testing.T) {
 	}
 
 	// The writer sees the hooks first, then LoadAt.
-	m := machineFor(t, multiName, 2)
+	m := machineFor(t, multiName, hooks...)
 	first := []string{write(m, 0), write(m, 1)}
 	for i, h := range hooks {
 		if err := m.LoadAt(uint32(i), h); err != nil { //nolint:gosec // two hooks.
@@ -258,7 +260,7 @@ func TestWriteHookToKeepsSetIDs(t *testing.T) {
 		}
 	}
 	// And the reverse, in the other order of the writes.
-	m2 := machineFor(t, multiName, 2)
+	m2 := machineFor(t, multiName, hooks...)
 	for i, h := range hooks {
 		if err := m2.LoadAt(uint32(i), h); err != nil { //nolint:gosec // two hooks.
 			t.Fatal(err)

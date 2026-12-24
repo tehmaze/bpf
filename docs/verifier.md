@@ -96,10 +96,10 @@ the programs.
 | | cells |
 |---|---:|
 | judged by a kernel | 24,824 |
-| same verdict | 22,812 (91.9%) |
-| refused here, accepted by the kernel | 222 |
+| same verdict | 22,836 (92.0%) |
+| refused here, accepted by the kernel | 225 |
 | accepted here, refused by the kernel | 2 |
-| unverified | 1,788 |
+| unverified | 1,761 |
 
 Per kernel, the same verdict ranges from 88.4% (7.1.12) to 99.6% (4.19.322).
 Most of the gap on newer kernels is unverified programs: 3 on 4.19.322 and 223

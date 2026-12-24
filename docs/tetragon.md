@@ -94,6 +94,11 @@ architecture. `lint` reports a name that Tetragon does not know there.
 | x86_64 | `rax` to `r15` and `rip`, and their 32, 16 and 8-bit names, such as `eax`, `ax` and `al`; of `rip` only `eip` | 0 to 5 |
 | arm64 | `x0` to `x31`, `w0` to `w30`, `sp` and `pc`; `x31` is `sp`, and the link register is `x30`, not `lr` | 0 to 7 |
 
+Linux 6.18.67 and 7.3.8 stopped uprobe programs from writing registers that a
+debugger cannot set, such as `cs` and the flags ([CVE-2026-143619](https://security-tracker.debian.org/tracker/CVE-2026-143619)).
+Tetragon has no names for those, so the change refuses no policy. A recorded
+policy writes all 17 of the 64-bit x86_64 registers in the table on 6.18.67.
+
 An `Override` without `argRegs` works on both: the function returns `argError`
 at once, if the uprobe is at its start. With `argRegs` the evaluator does not
 know what the function returns, and says so in a note.

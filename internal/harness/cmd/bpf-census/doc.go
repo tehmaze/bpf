@@ -82,4 +82,18 @@
 //
 //	BPF_CENSUS_TABLE=<census table> BPF_CENSUS_KERNEL_STATS=<kernel verdicts> \
 //	BPF_CENSUS_COMMIT=<commit> go test -run TestKernelVerdictsFromTables ./cmd/bpf-census
+//
+// testdata/tetragon-verdicts.tsv and testdata/tetragon-agreement.md are the
+// same comparison for the Tetragon objects, which no other committed test
+// loads on a real kernel. Our loader cannot build a program that calls an
+// extern kfunc or reads a ksym, so those have no kernel verdict and are
+// recorded as blocked, not refused; the objects-in-VM oracle backstops them.
+// TestTetragonKernelSoundness fails when the kernel refuses a program the
+// census verified. To refresh, run the census with -source tetragon, get each
+// kernel's verdicts with TestTetragonKernelStats in a disposable kernel (one
+// run per kernel, the pinned objects mounted at TETRAGON_DIR), concatenate the
+// rows, and then:
+//
+//	BPF_CENSUS_TABLE=<census table> BPF_TETRAGON_KERNEL_STATS=<kernel verdicts> \
+//	BPF_CENSUS_COMMIT=<commit> go test -run TestTetragonKernelVerdictsFromTables ./cmd/bpf-census
 package main

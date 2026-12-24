@@ -126,6 +126,27 @@ the programs.
 The 10 programs that both refuse call a global function with a pointer to
 memory as an argument, which Linux 5.10 does not support.
 
+### Tetragon
+
+The pinned Tetragon objects of v1.8.0 were loaded into 5.4.296, 6.1.194 and
+7.3.8, each judged here as that release.
+[`tetragon-agreement.md`](../internal/harness/cmd/bpf-census/testdata/tetragon-agreement.md)
+counts them and
+[`tetragon-verdicts.tsv`](../internal/harness/cmd/bpf-census/testdata/tetragon-verdicts.tsv)
+has the programs.
+
+| Kernel | Verifies here | Loaded (confirmed) | Refused by the kernel (unsound) | Loads, not verified here | Both refuse | No kernel verdict |
+|---|---:|---:|---:|---:|---:|---:|
+| 5.4 | 55 | 55 | 0 | 0 | 6 | 13 |
+| 6.1 | 103 | 50 | 0 | 0 | 4 | 53 |
+| 7.3 | 134 | 60 | 0 | 0 | 4 | 74 |
+
+The programs with no kernel verdict call an extern kfunc or read a ksym, which
+the load check does not resolve; the objects-in-VM oracle judges them instead.
+The programs both refuse set a kprobe return value with `bpf_override_return`,
+which the test kernels do not allow, and on 5.4 the fmod_ret programs, which
+need a newer kernel.
+
 <!-- verifier-numbers:end -->
 
 ## What is not judged

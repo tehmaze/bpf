@@ -1,0 +1,16 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-uprobe-override-regs
+spec:
+  uprobes:
+    - path: /usr/bin/tvw
+      symbols:
+        - "github.com/tehmaze/bpf/internal/harness/tetragonvm/workload.uprobeTarget"
+      selectors:
+        - matchActions:
+            - action: Override
+              argRegs:
+                - "rax=11"
+                - "rip=(%rsp)"
+                - "rsp=8%rsp"

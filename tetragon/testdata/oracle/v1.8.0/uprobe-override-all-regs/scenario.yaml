@@ -1,0 +1,5 @@
+name: uprobe-override-all-regs
+description: One step calls uprobeTarget(0), which returns 1 unless the probe changes it; the note has the result.
+steps:
+  - name: call-target
+    args: [uprobe, "1"]

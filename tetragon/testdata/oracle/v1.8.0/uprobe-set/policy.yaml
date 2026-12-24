@@ -1,0 +1,14 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: oracle-uprobe-set
+spec:
+  uprobes:
+    - path: /usr/bin/tvw
+      symbols:
+        - "uprobeC"
+      selectors:
+        - matchActions:
+            - action: Set
+              argIndex: 0
+              argValue: 20

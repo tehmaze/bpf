@@ -521,6 +521,13 @@ func (b *phaseBuilder) run(op string, a []string) {
 		}
 
 		b.add(&synthCall{name: "uprobe", errno: cl.Errno, known: known, evs: evs})
+	case "uprobe-c":
+		cl, ok, known := b.rep.next("uprobe-c", 0)
+		if !ok {
+			return
+		}
+
+		b.add(&synthCall{name: "uprobe-c", errno: cl.Errno, known: known, evs: []*synthFn{uprobeEvent("/usr/bin/tvw", "uprobeC")}})
 	case "usdt":
 		b.doUSDT(a)
 	case "seq":

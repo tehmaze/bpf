@@ -89,21 +89,37 @@ func TestLintUprobeSetKernel(t *testing.T) {
 	}
 }
 
-// TestOracleARM64Registers lints the recorded policies that write registers,
-// which the agent loaded.
-func TestOracleARM64Registers(t *testing.T) {
-	arm := loadProfile(t, "oracle-9-uek8-arm64")
+// TestOracleRegisters lints the recorded policies that write registers, which
+// the agent loaded. One of them writes every 64-bit register that Tetragon
+// knows on x86_64.
+func TestOracleRegisters(t *testing.T) {
+	for set, kern := range map[string]string{"oracle": "oracle-9-uek8", "oracle-arm64": "oracle-9-uek8-arm64"} {
+		var files []string
 
-	for _, c := range []string{"v1.8.0/uprobe-override-default", "v1.8.0/uprobe-override-regs", "v1.8.0/uprobe-set", "v1.7.1/uprobe-set"} {
-		rel, _, _ := strings.Cut(c, "/")
+		for _, name := range []string{"uprobe-override-*", "uprobe-set"} {
+			m, err := filepath.Glob(filepath.Join("../testdata", set, "v*", name, "policy.yaml"))
+			if err != nil {
+				t.Fatal(err)
+			}
 
-		ps, err := tetragon.ParseFile(filepath.Join("../testdata/oracle-arm64", c, "policy.yaml"), tetragon.ParseOptions{Release: tetragon.Release(rel)})
-		if err != nil {
-			t.Fatal(err)
+			files = append(files, m...)
 		}
 
-		if got := Lint(ps, arm, nil, LintOptions{}); len(got) != 0 {
-			t.Errorf("%s: got %v, want nothing", c, got)
+		if len(files) < 4 {
+			t.Fatalf("%s: got %d cases", set, len(files))
+		}
+
+		for _, f := range files {
+			rel := tetragon.Release(filepath.Base(filepath.Dir(filepath.Dir(f))))
+
+			ps, err := tetragon.ParseFile(f, tetragon.ParseOptions{Release: rel})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if got := Lint(ps, loadProfile(t, kern), nil, LintOptions{}); len(got) != 0 {
+				t.Errorf("%s: got %v, want nothing", f, got)
+			}
 		}
 	}
 }

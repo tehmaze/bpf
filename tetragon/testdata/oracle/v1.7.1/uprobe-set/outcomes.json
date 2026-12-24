@@ -1,0 +1,59 @@
+{
+  "scenario": "uprobe-set",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text"
+    ],
+    "pid": 65,
+    "started": "2026-12-24T14:51:58.190951989Z",
+    "ready": "2026-12-24T14:51:59.393265701Z",
+    "start_seconds": 1.202313662,
+    "stopped": "2026-12-24T14:52:01.403618073Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "call-target",
+      "argv": [
+        "/usr/bin/tvw",
+        "uprobe-c",
+        "0"
+      ],
+      "pid": 77,
+      "start": "2026-12-24T14:51:59.894999543Z",
+      "end": "2026-12-24T14:51:59.897458485Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"uprobe-c\",\"ret\":1,\"errno\":0,\"calls\":[{\"name\":\"uprobe-c\",\"ret\":1,\"errno\":0}]}\n",
+      "result": {
+        "op": "uprobe-c",
+        "ret": 1,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "uprobe-c",
+            "ret": 1,
+            "errno": 0
+          }
+        ]
+      }
+    }
+  ]
+}

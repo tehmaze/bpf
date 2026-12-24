@@ -1,0 +1,5 @@
+name: uprobe-set
+description: One step calls uprobeC(0), which returns 1 unless the probe changes its argument.
+steps:
+  - name: call-target
+    args: [uprobe-c, "0"]

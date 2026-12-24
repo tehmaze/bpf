@@ -293,22 +293,29 @@ func TestOracleExportsAreUnannotated(t *testing.T) {
 }
 
 // TestOracleUprobeRegisters checks what the actions that write registers did to
-// uprobeTarget(0), which returns 1 when nothing interferes.
+// a function that returns 1 for the argument 0 when nothing interferes.
 func TestOracleUprobeRegisters(t *testing.T) {
 	for dir, want := range map[string]string{
-		"v1.8.0/uprobe-override-default": "sum 7",  // argError
-		"v1.8.0/uprobe-override-regs":    "sum 11", // x0=11
-		"v1.8.0/uprobe-set":              "sum 41", // the argument is 20
-		"v1.7.1/uprobe-set":              "sum 1",  // nothing changed
+		"oracle/v1.8.0/uprobe-override-default":  `sum 7"`,  // argError
+		"oracle/v1.8.0/uprobe-override-regs":     `sum 11"`, // rax=11
+		"oracle/v1.7.1/uprobe-override-regs":     `sum 11"`,
+		"oracle/v1.8.0/uprobe-override-all-regs": `sum 11"`,
+		"oracle/v1.8.0/uprobe-set":               `"ret": 41,`, // the argument is 20
+		"oracle/v1.7.1/uprobe-set":               `"ret": 1,`,  // nothing changed
+
+		"oracle-arm64/v1.8.0/uprobe-override-default": `sum 7"`,  // argError
+		"oracle-arm64/v1.8.0/uprobe-override-regs":    `sum 11"`, // x0=11
+		"oracle-arm64/v1.8.0/uprobe-set":              `sum 41"`, // the argument is 20
+		"oracle-arm64/v1.7.1/uprobe-set":              `sum 1"`,  // nothing changed
 	} {
-		dir = filepath.Join("testdata/oracle-arm64", dir)
+		dir = filepath.Join("testdata", dir)
 
 		b, err := os.ReadFile(filepath.Join(dir, "outcomes.json"))
 		if err != nil {
 			t.Fatal(err)
 		}
 
-		if !strings.Contains(string(b), want+`"`) {
+		if !strings.Contains(string(b), want) {
 			t.Errorf("%s: the outcome has no %q", dir, want)
 		}
 
@@ -320,7 +327,7 @@ func TestOracleUprobeRegisters(t *testing.T) {
 		warned := slices.ContainsFunc(ps[0].Diagnostics, func(d Diagnostic) bool {
 			return strings.Contains(d.Message, "does not change the argument")
 		})
-		if warned != (want == "sum 1") {
+		if warned != strings.HasSuffix(dir, "v1.7.1/uprobe-set") {
 			t.Errorf("%s: warned about a Set that does nothing: %v", dir, warned)
 		}
 	}

@@ -1,0 +1,60 @@
+{
+  "scenario": "uprobe-override-all-regs",
+  "tetragon": {
+    "argv": [
+      "/usr/local/bin/tetragon",
+      "--bpf-lib",
+      "/usr/local/lib/tetragon/bpf/",
+      "--export-filename",
+      "/tmp/tvm-out/export.json",
+      "--tracing-policy",
+      "/tetragonvm/policy.yaml",
+      "--server-address",
+      "unix:///var/run/tetragon/tetragon.sock",
+      "--metrics-server",
+      "",
+      "--gops-address",
+      "",
+      "--enable-k8s-api=false",
+      "--enable-cri=false",
+      "--log-level",
+      "info",
+      "--log-format",
+      "text"
+    ],
+    "pid": 65,
+    "started": "2026-12-24T14:51:44.506569361Z",
+    "ready": "2026-12-24T14:51:46.820371198Z",
+    "start_seconds": 2.313801786,
+    "stopped": "2026-12-24T14:51:48.816931412Z",
+    "exit_code": 0
+  },
+  "steps": [
+    {
+      "name": "call-target",
+      "argv": [
+        "/usr/bin/tvw",
+        "uprobe",
+        "1"
+      ],
+      "pid": 78,
+      "start": "2026-12-24T14:51:47.322061277Z",
+      "end": "2026-12-24T14:51:47.324796487Z",
+      "exit_code": 0,
+      "stdout": "{\"op\":\"uprobe\",\"ret\":0,\"errno\":0,\"calls\":[{\"name\":\"uprobe\",\"ret\":0,\"errno\":0}],\"note\":\"uprobeTarget called 1 time(s), sum 11\"}\n",
+      "result": {
+        "op": "uprobe",
+        "ret": 0,
+        "errno": 0,
+        "calls": [
+          {
+            "name": "uprobe",
+            "ret": 0,
+            "errno": 0
+          }
+        ],
+        "note": "uprobeTarget called 1 time(s), sum 11"
+      }
+    }
+  ]
+}

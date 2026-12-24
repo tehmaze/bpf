@@ -79,3 +79,7 @@ syscall:x86_64:rseq_slice_yield | 7.0,7.1,7.2,7.3 | absent | built only with the
 
 syscall:x86_64:lookup_dcookie | 4.19,5.4,5.10 | present | the call belongs to oprofile, which was removed in 5.12: the kernel still has it, and tracefs, kallsyms and execution agree.
 syscall:x86_64:_sysctl | 4.19,5.4 | present | the binary sysctl interface was removed in 5.5: the kernel still has it (tracefs has the event sys_enter_sysctl, and the execution gets EFAULT).
+
+# Features the probe does not test, where Mainline is authoritative.
+
+feature:uprobe_regs_write | * | unknown | the probe does not test uprobe register writes: it would need to attach a uprobe program that writes a user register and read back whether the kernel kept it. Mainline is authoritative, absent before Linux 6.18 and present from 6.18 (commit 7384893d970e).

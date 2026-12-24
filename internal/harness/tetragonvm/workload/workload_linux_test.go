@@ -115,6 +115,11 @@ func TestWorkload(t *testing.T) {
 			t.Errorf("%+v exit %d", r, code)
 		}
 	})
+	t.Run("uprobe-c", func(t *testing.T) {
+		if r, code := call(t, "uprobe-c", "20"); code != 0 || r.Ret != 41 {
+			t.Errorf("%+v exit %d", r, code)
+		}
+	})
 	t.Run("noop", func(t *testing.T) {
 		if r, code := call(t, "noop"); code != 0 || r.Op != "noop" || r.Ret != 0 {
 			t.Errorf("%+v exit %d", r, code)
@@ -123,7 +128,7 @@ func TestWorkload(t *testing.T) {
 	t.Run("usage errors", func(t *testing.T) {
 		for _, args := range [][]string{
 			nil, {"bogus"}, {"open"}, {"open", "x", "nonsense"}, {"write", "x"}, {"connect", "icmp", "1.2.3.4:1"},
-			{"connect", "tcp", "nope"}, {"setuid", "x"}, {"capset-drop"}, {"capset-drop", "CAP_NOPE", "noop"}, {"mount", "a"}, {"ptrace-attach"}, {"sleep", "soon"},
+			{"connect", "tcp", "nope"}, {"setuid", "x"}, {"capset-drop"}, {"capset-drop", "CAP_NOPE", "noop"}, {"mount", "a"}, {"ptrace-attach"}, {"sleep", "soon"}, {"uprobe-c"}, {"uprobe-c", "x"},
 		} {
 			if _, code := call(t, args...); code != 2 {
 				t.Errorf("%v: exit %d, want 2", args, code)

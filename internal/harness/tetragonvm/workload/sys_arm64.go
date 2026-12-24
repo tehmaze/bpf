@@ -39,6 +39,12 @@ func cwd() uintptr {
 	return uintptr(fd)
 }
 
+// callC calls uprobeTarget: on arm64 a Go function and a C function have the
+// first argument and the result in the same register.
+func callC(n uintptr) uintptr {
+	return uintptr(uprobeTarget(uint64(n)))
+}
+
 // The 32-bit ABI of arm64 is not exercised by the helper.
 const (
 	i386Dup  = 0

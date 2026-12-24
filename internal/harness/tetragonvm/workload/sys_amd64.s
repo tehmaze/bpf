@@ -15,3 +15,19 @@ TEXT ·int80(SB), NOSPLIT, $0-40
 	MOVL AX, AX
 	MOVQ AX, ret+32(FP)
 	RET
+
+// func callC(n uintptr) uintptr
+//
+// Calls uprobeC with n as a C program does: the first argument in DI and the
+// result in AX.
+TEXT ·callC(SB), NOSPLIT, $0-16
+	MOVQ n+0(FP), DI
+	CALL uprobeC<>(SB)
+	MOVQ AX, ret+8(FP)
+	RET
+
+// uprobeC returns DI*2 + 1. The uprobe cases that write an argument attach to
+// it, because a Go function takes its first argument in AX.
+TEXT uprobeC<>(SB), NOSPLIT|NOFRAME, $0-0
+	LEAQ 1(DI)(DI*1), AX
+	RET

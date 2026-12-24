@@ -29,6 +29,8 @@
 //	                                     then the subcommand
 //	capset-drop-effective <cap> <subcommand> [args...]
 //	                                     the same for the effective set only
+//	uprobe [count] [hold]                calls a Go function, the target of the uprobe cases
+//	uprobe-c <n>                         calls a function with the C calling convention; ret is n*2+1
 //	usdt main|other|twice <n> <m> <string>
 //	                                     passes a USDT probe site (twice: both sites of one probe); ret is the
 //	                                     variable that the first argument of the probe points to

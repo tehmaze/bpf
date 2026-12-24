@@ -27,6 +27,10 @@ func dup2Call(oldfd, newfd uintptr) sysCall {
 // program does; see sys_amd64.s.
 func int80(nr, a1, a2, a3 uintptr) uintptr
 
+// callC calls the function uprobeC, which takes and returns a value as a C
+// function does, and returns n*2 + 1; see sys_amd64.s.
+func callC(n uintptr) uintptr
+
 // i386 numbers of the calls the helper makes through the 32-bit ABI.
 const (
 	i386Dup  = 41

@@ -174,6 +174,8 @@ func run(r *recorder, op string, a []string) error {
 		return doSeq(r, a)
 	case "uprobe":
 		return doUprobe(r, a)
+	case "uprobe-c":
+		return doUprobeC(r, a)
 	case "usdt":
 		return doUSDT(r, a)
 	case "capset-drop", "capset-drop-effective":
@@ -668,6 +670,22 @@ func doUprobe(r *recorder, a []string) error {
 
 	r.note = fmt.Sprintf("uprobeTarget called %d time(s), sum %d", count, sum)
 	r.record("uprobe", 0, 0)
+
+	return nil
+}
+
+// doUprobeC calls a function with the C calling convention; ret is its result.
+func doUprobeC(r *recorder, a []string) error {
+	if len(a) != 1 {
+		return usage("uprobe-c <n>")
+	}
+
+	n, err := strconv.ParseUint(a[0], 10, 32)
+	if err != nil {
+		return usage("uprobe-c <n>: %v", err)
+	}
+
+	r.record("uprobe-c", int64(callC(uintptr(n))), 0) //nolint:gosec // a small number.
 
 	return nil
 }

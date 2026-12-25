@@ -37,8 +37,9 @@ const (
 // ones are frozen. A program of a type that attaches to a kernel function
 // gets its target from [VmlinuxAttachID]. The kfunc and ksym externs are
 // resolved against the running kernel's vmlinux BTF and /proc/kallsyms, as
-// libbpf resolves them at load time ([KernelSyms.ResolveExterns]); an extern
-// the kernel lacks gives an [ExternError], told apart from a refusal. Line
+// libbpf resolves them at load time ([KernelSyms.ResolveExterns]); a strong
+// extern the kernel lacks gives an [ExternError], told apart from a refusal,
+// while a weak kfunc it lacks is poisoned as libbpf poisons it. Line
 // info and jump tables are not supported: a program that needs them, or a map
 // with an error in the object, gives an error.
 //

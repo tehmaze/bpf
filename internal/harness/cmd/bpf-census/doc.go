@@ -87,10 +87,11 @@
 // same comparison for the Tetragon objects, which no other committed test
 // loads on a real kernel. The loader resolves the kfunc and ksym externs
 // against the running kernel, the way libbpf does, so a program whose externs
-// the kernel has is loaded and compared. One whose kernel lacks a kfunc or
-// ksym, such as the open-coded bpf_iter_num iterator before 6.4, has no kernel
-// verdict and is recorded as blocked, not refused; the objects-in-VM oracle
-// backstops it. TestTetragonKernelSoundness fails when the kernel refuses a
+// the kernel has is loaded and compared. A weak kfunc the kernel lacks, such
+// as the open-coded bpf_iter_num iterator before 6.4, is poisoned as libbpf
+// poisons it, so a program that guards the call loads and is compared. A
+// strong extern the kernel lacks has no kernel verdict and is recorded as
+// blocked, not refused; the objects-in-VM oracle backstops it. TestTetragonKernelSoundness fails when the kernel refuses a
 // program the census verified. To refresh, run the census with -source tetragon, get each
 // kernel's verdicts with TestTetragonKernelStats in a disposable kernel (one
 // run per kernel, the pinned objects mounted at TETRAGON_DIR), concatenate the

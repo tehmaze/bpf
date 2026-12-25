@@ -137,20 +137,28 @@ has the programs.
 
 | Kernel | Verifies here | Loaded (confirmed) | Refused by the kernel (unsound) | Loads, not verified here | Both refuse | No kernel verdict |
 |---|---:|---:|---:|---:|---:|---:|
-| 5.4 | 55 | 55 | 0 | 0 | 6 | 13 |
-| 6.1 | 103 | 60 | 0 | 0 | 4 | 43 |
+| 5.4 | 55 | 55 | 0 | 10 | 8 | 1 |
+| 6.1 | 103 | 103 | 0 | 0 | 4 | 0 |
 | 7.3 | 134 | 134 | 0 | 0 | 4 | 0 |
 
 The load check resolves the kfunc and ksym externs against the running
-kernel's vmlinux BTF and `/proc/kallsyms`, the way libbpf does at load time, so
-7.3 confirms every program it verifies. The programs with no kernel verdict
-call something the older kernels do not have: on 5.4 a weak `bpf_strncasestr`
-(libbpf poisons such a call, the load check does not) and the program iterator,
-and on 6.1 the open-coded `bpf_iter_num` iterator, which arrived in 6.4. The
-census verifies those 43 programs, but 6.1 cannot load them, so the
-objects-in-VM oracle judges them instead. The programs both refuse set a kprobe
-return value with `bpf_override_return`, which the test kernels do not allow,
-and on 5.4 the fmod_ret programs, which need a newer kernel.
+kernel's vmlinux BTF and `/proc/kallsyms`, the way libbpf does at load time. A
+weak kfunc the kernel lacks is poisoned, as libbpf poisons it: the call becomes
+one of a helper that does not exist, so a program that guards the call loads
+and the kernel prunes the dead branch, while one that reaches it is refused.
+7.3 confirms every program it verifies, and so does 6.1: its 43 programs that
+use the open-coded `bpf_iter_num` iterator, which arrived in 6.4, guard the
+call, so on 6.1 it is dead and the kernel loads them.
+
+On 5.4 the programs that call the weak `bpf_strncasestr` load where the kernel
+prunes the guarded call. `ebpf.New` gates that kfunc to a later kernel and
+refuses them here, so they count as loaded but not verified. Two of them 5.4
+refuses outright, because it does not allow tail calls in a program with
+bpf-to-bpf calls. The one program with no kernel verdict is the program
+iterator, whose attach target `bpf_iter_bpf_prog` is not in 5.4's BTF; the
+objects-in-VM oracle judges it. The programs both refuse set a kprobe return
+value with `bpf_override_return`, which the test kernels do not allow, and on
+5.4 the fmod_ret programs, which need a newer kernel.
 
 <!-- verifier-numbers:end -->
 

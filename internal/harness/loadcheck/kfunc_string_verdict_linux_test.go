@@ -250,7 +250,6 @@ func TestOracleStringKfuncs(t *testing.T) {
 // insns as libbpf does. A weak function that the kernel lacks gets the address
 // 0, and a call of it becomes one of a helper that does not exist.
 func linkFunctions(insns []ebpf.Instruction, externs []ebpf.Extern, vmlinux *btf.Spec) []ebpf.Instruction {
-	const noHelper = 2002000000
 	out := append([]ebpf.Instruction(nil), insns...)
 	for i, in := range out {
 		isCall := in.Op == ebpf.OpCall && in.Src == ebpf.CallKfunc
@@ -262,7 +261,7 @@ func linkFunctions(insns []ebpf.Instruction, externs []ebpf.Extern, vmlinux *btf
 		case f != nil:
 			out[i].Imm, out[i].Imm64 = int32(f.ID), uint64(f.ID) //nolint:gosec // a BTF type ID
 		case isCall:
-			out[i].Src, out[i].Imm = 0, noHelper
+			out[i].Src, out[i].Imm = 0, poisonCallKfunc
 		default:
 			out[i].Src, out[i].Imm, out[i].Imm64 = 0, 0, 0
 		}

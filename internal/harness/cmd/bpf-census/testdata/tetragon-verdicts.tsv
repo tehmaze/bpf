@@ -21,54 +21,54 @@ kernel	object	program	kernel_result	ours	reason
 5.4	bpf_generic_kprobe_v53.o	generic_fmodret_override	refused	refused by ebpf.New before the verifier	pc N: ebpf: unsupported by the target kernel: program type tracing requires kernel N.N (target N.N)
 5.4	bpf_generic_kprobe_v53.o	generic_kprobe_actions	loaded	verified	
 5.4	bpf_generic_kprobe_v53.o	generic_kprobe_event	loaded	verified	
-5.4	bpf_generic_kprobe_v53.o	generic_kprobe_filter_arg	blocked	refused by ebpf.New before the verifier	pc N: ebpf: unsupported by the target kernel: kfunc call requires kernel N.N (target N.N)
+5.4	bpf_generic_kprobe_v53.o	generic_kprobe_filter_arg	refused	refused by ebpf.New before the verifier	pc N: ebpf: unsupported by the target kernel: kfunc call requires kernel N.N (target N.N)
 5.4	bpf_generic_kprobe_v53.o	generic_kprobe_output	loaded	verified	
 5.4	bpf_generic_kprobe_v53.o	generic_kprobe_override	refused	refused by the verifier	insn N: program of this type cannot use helper override_return#N
 5.4	bpf_generic_kprobe_v53.o	generic_kprobe_path	loaded	verified	
 5.4	bpf_generic_kprobe_v53.o	generic_kprobe_process_event	loaded	verified	
-5.4	bpf_generic_kprobe_v53.o	generic_kprobe_process_filter	blocked	refused by ebpf.New before the verifier	pc N: ebpf: unsupported by the target kernel: kfunc call requires kernel N.N (target N.N)
+5.4	bpf_generic_kprobe_v53.o	generic_kprobe_process_filter	loaded	refused by ebpf.New before the verifier	pc N: ebpf: unsupported by the target kernel: kfunc call requires kernel N.N (target N.N)
 5.4	bpf_generic_kprobe_v53.o	generic_kprobe_process_filter_2	loaded	verified	
 5.4	bpf_generic_kprobe_v53.o	generic_kprobe_setup_event	loaded	verified	
 5.4	bpf_generic_rawtp_v53.o	generic_rawtp_actions	loaded	verified	
 5.4	bpf_generic_rawtp_v53.o	generic_rawtp_event	loaded	verified	
-5.4	bpf_generic_rawtp_v53.o	generic_rawtp_filter_arg	blocked	refused by ebpf.New before the verifier	pc N: ebpf: unsupported by the target kernel: kfunc call requires kernel N.N (target N.N)
+5.4	bpf_generic_rawtp_v53.o	generic_rawtp_filter_arg	loaded	refused by ebpf.New before the verifier	pc N: ebpf: unsupported by the target kernel: kfunc call requires kernel N.N (target N.N)
 5.4	bpf_generic_rawtp_v53.o	generic_rawtp_output	loaded	verified	
 5.4	bpf_generic_rawtp_v53.o	generic_rawtp_path	loaded	verified	
 5.4	bpf_generic_rawtp_v53.o	generic_rawtp_process_event	loaded	verified	
-5.4	bpf_generic_rawtp_v53.o	generic_rawtp_process_filter	blocked	refused by ebpf.New before the verifier	pc N: ebpf: unsupported by the target kernel: kfunc call requires kernel N.N (target N.N)
+5.4	bpf_generic_rawtp_v53.o	generic_rawtp_process_filter	loaded	refused by ebpf.New before the verifier	pc N: ebpf: unsupported by the target kernel: kfunc call requires kernel N.N (target N.N)
 5.4	bpf_generic_rawtp_v53.o	generic_rawtp_process_filter_2	loaded	verified	
 5.4	bpf_generic_rawtp_v53.o	generic_rawtp_setup_event	loaded	verified	
 5.4	bpf_generic_retkprobe_v53.o	generic_retkprobe_actions	loaded	verified	
 5.4	bpf_generic_retkprobe_v53.o	generic_retkprobe_event	loaded	verified	
-5.4	bpf_generic_retkprobe_v53.o	generic_retkprobe_filter_arg	blocked	refused by ebpf.New before the verifier	pc N: ebpf: unsupported by the target kernel: kfunc call requires kernel N.N (target N.N)
+5.4	bpf_generic_retkprobe_v53.o	generic_retkprobe_filter_arg	loaded	refused by ebpf.New before the verifier	pc N: ebpf: unsupported by the target kernel: kfunc call requires kernel N.N (target N.N)
 5.4	bpf_generic_retkprobe_v53.o	generic_retkprobe_output	loaded	verified	
 5.4	bpf_generic_retuprobe_v53.o	generic_retuprobe_actions	loaded	verified	
 5.4	bpf_generic_retuprobe_v53.o	generic_retuprobe_event	loaded	verified	
-5.4	bpf_generic_retuprobe_v53.o	generic_retuprobe_filter_arg	blocked	refused by ebpf.New before the verifier	pc N: ebpf: unsupported by the target kernel: kfunc call requires kernel N.N (target N.N)
+5.4	bpf_generic_retuprobe_v53.o	generic_retuprobe_filter_arg	loaded	refused by ebpf.New before the verifier	pc N: ebpf: unsupported by the target kernel: kfunc call requires kernel N.N (target N.N)
 5.4	bpf_generic_retuprobe_v53.o	generic_retuprobe_output	loaded	verified	
 5.4	bpf_generic_tracepoint_v53.o	generic_tracepoint_actions	loaded	verified	
-5.4	bpf_generic_tracepoint_v53.o	generic_tracepoint_arg	blocked	refused by ebpf.New before the verifier	pc N: ebpf: unsupported by the target kernel: kfunc call requires kernel N.N (target N.N)
+5.4	bpf_generic_tracepoint_v53.o	generic_tracepoint_arg	loaded	refused by ebpf.New before the verifier	pc N: ebpf: unsupported by the target kernel: kfunc call requires kernel N.N (target N.N)
 5.4	bpf_generic_tracepoint_v53.o	generic_tracepoint_event	loaded	verified	
-5.4	bpf_generic_tracepoint_v53.o	generic_tracepoint_filter	blocked	refused by ebpf.New before the verifier	pc N: ebpf: unsupported by the target kernel: kfunc call requires kernel N.N (target N.N)
+5.4	bpf_generic_tracepoint_v53.o	generic_tracepoint_filter	loaded	refused by ebpf.New before the verifier	pc N: ebpf: unsupported by the target kernel: kfunc call requires kernel N.N (target N.N)
 5.4	bpf_generic_tracepoint_v53.o	generic_tracepoint_output	loaded	verified	
 5.4	bpf_generic_tracepoint_v53.o	generic_tracepoint_process_event	loaded	verified	
 5.4	bpf_generic_tracepoint_v53.o	generic_tracepoint_process_filter_2	loaded	verified	
 5.4	bpf_generic_uprobe_v53.o	generic_uprobe_actions	loaded	verified	
 5.4	bpf_generic_uprobe_v53.o	generic_uprobe_event	loaded	verified	
-5.4	bpf_generic_uprobe_v53.o	generic_uprobe_filter_arg	blocked	refused by ebpf.New before the verifier	pc N: ebpf: unsupported by the target kernel: kfunc call requires kernel N.N (target N.N)
+5.4	bpf_generic_uprobe_v53.o	generic_uprobe_filter_arg	refused	refused by ebpf.New before the verifier	pc N: ebpf: unsupported by the target kernel: kfunc call requires kernel N.N (target N.N)
 5.4	bpf_generic_uprobe_v53.o	generic_uprobe_output	loaded	verified	
 5.4	bpf_generic_uprobe_v53.o	generic_uprobe_path	loaded	verified	
 5.4	bpf_generic_uprobe_v53.o	generic_uprobe_process_event	loaded	verified	
-5.4	bpf_generic_uprobe_v53.o	generic_uprobe_process_filter	blocked	refused by ebpf.New before the verifier	pc N: ebpf: unsupported by the target kernel: kfunc call requires kernel N.N (target N.N)
+5.4	bpf_generic_uprobe_v53.o	generic_uprobe_process_filter	loaded	refused by ebpf.New before the verifier	pc N: ebpf: unsupported by the target kernel: kfunc call requires kernel N.N (target N.N)
 5.4	bpf_generic_uprobe_v53.o	generic_uprobe_process_filter_2	loaded	verified	
 5.4	bpf_generic_uprobe_v53.o	generic_uprobe_setup_event	loaded	verified	
 5.4	bpf_generic_usdt_v53.o	generic_usdt_actions	loaded	verified	
 5.4	bpf_generic_usdt_v53.o	generic_usdt_event	loaded	verified	
-5.4	bpf_generic_usdt_v53.o	generic_usdt_filter_arg	blocked	refused by ebpf.New before the verifier	pc N: ebpf: unsupported by the target kernel: kfunc call requires kernel N.N (target N.N)
+5.4	bpf_generic_usdt_v53.o	generic_usdt_filter_arg	loaded	refused by ebpf.New before the verifier	pc N: ebpf: unsupported by the target kernel: kfunc call requires kernel N.N (target N.N)
 5.4	bpf_generic_usdt_v53.o	generic_usdt_output	loaded	verified	
 5.4	bpf_generic_usdt_v53.o	generic_usdt_path	loaded	verified	
 5.4	bpf_generic_usdt_v53.o	generic_usdt_process_event	loaded	verified	
-5.4	bpf_generic_usdt_v53.o	generic_usdt_process_filter	blocked	refused by ebpf.New before the verifier	pc N: ebpf: unsupported by the target kernel: kfunc call requires kernel N.N (target N.N)
+5.4	bpf_generic_usdt_v53.o	generic_usdt_process_filter	loaded	refused by ebpf.New before the verifier	pc N: ebpf: unsupported by the target kernel: kfunc call requires kernel N.N (target N.N)
 5.4	bpf_generic_usdt_v53.o	generic_usdt_process_filter_2	loaded	verified	
 5.4	bpf_generic_usdt_v53.o	generic_usdt_setup_event	loaded	verified	
 5.4	bpf_loader.o	loader_kprobe	refused	refused by the verifier	insn N: invalid func unknown#N
@@ -86,83 +86,83 @@ kernel	object	program	kernel_result	ours	reason
 6.1	bpf_cgtracker.o	tg_cgtracker_cgroup_release	loaded	verified	
 6.1	bpf_enforcer.o	kprobe_enforcer	refused	refused by the verifier	insn N: program of this type cannot use helper override_return#N
 6.1	bpf_execve_bprm_commit_creds.o	tg_kp_bprm_committing_creds	loaded	verified	
-6.1	bpf_execve_event_v61.o	event_execve	blocked	verified	
-6.1	bpf_execve_map_update_v61.o	execve_map_update	blocked	verified	
+6.1	bpf_execve_event_v61.o	event_execve	loaded	verified	
+6.1	bpf_execve_map_update_v61.o	execve_map_update	loaded	verified	
 6.1	bpf_exit_v511.o	event_exit_acct_process	loaded	verified	
 6.1	bpf_exit_v511.o	event_exit_disassociate_ctty	loaded	verified	
 6.1	bpf_fmodret_enforcer.o	fmodret_enforcer	loaded	verified	
 6.1	bpf_fork_v511.o	event_wake_up_new_task	loaded	verified	
 6.1	bpf_generic_fentry_v61.o	generic_fentry_actions	loaded	verified	
 6.1	bpf_generic_fentry_v61.o	generic_fentry_event	loaded	verified	
-6.1	bpf_generic_fentry_v61.o	generic_fentry_filter_arg	blocked	verified	
+6.1	bpf_generic_fentry_v61.o	generic_fentry_filter_arg	loaded	verified	
 6.1	bpf_generic_fentry_v61.o	generic_fentry_output	loaded	verified	
-6.1	bpf_generic_fentry_v61.o	generic_fentry_process_event	blocked	verified	
-6.1	bpf_generic_fentry_v61.o	generic_fentry_process_filter	blocked	verified	
-6.1	bpf_generic_fentry_v61.o	generic_fentry_process_filter_2	blocked	verified	
+6.1	bpf_generic_fentry_v61.o	generic_fentry_process_event	loaded	verified	
+6.1	bpf_generic_fentry_v61.o	generic_fentry_process_filter	loaded	verified	
+6.1	bpf_generic_fentry_v61.o	generic_fentry_process_filter_2	loaded	verified	
 6.1	bpf_generic_fentry_v61.o	generic_fentry_setup_event	loaded	verified	
 6.1	bpf_generic_fexit_v61.o	generic_fexit_actions	loaded	verified	
-6.1	bpf_generic_fexit_v61.o	generic_fexit_event	blocked	verified	
-6.1	bpf_generic_fexit_v61.o	generic_fexit_filter_arg	blocked	verified	
+6.1	bpf_generic_fexit_v61.o	generic_fexit_event	loaded	verified	
+6.1	bpf_generic_fexit_v61.o	generic_fexit_filter_arg	loaded	verified	
 6.1	bpf_generic_fexit_v61.o	generic_fexit_output	loaded	verified	
 6.1	bpf_generic_kprobe_v61.o	generic_fmodret_override	loaded	verified	
 6.1	bpf_generic_kprobe_v61.o	generic_kprobe_actions	loaded	verified	
 6.1	bpf_generic_kprobe_v61.o	generic_kprobe_event	loaded	verified	
-6.1	bpf_generic_kprobe_v61.o	generic_kprobe_filter_arg	blocked	verified	
+6.1	bpf_generic_kprobe_v61.o	generic_kprobe_filter_arg	loaded	verified	
 6.1	bpf_generic_kprobe_v61.o	generic_kprobe_output	loaded	verified	
 6.1	bpf_generic_kprobe_v61.o	generic_kprobe_override	refused	refused by the verifier	insn N: program of this type cannot use helper override_return#N
-6.1	bpf_generic_kprobe_v61.o	generic_kprobe_process_event	blocked	verified	
-6.1	bpf_generic_kprobe_v61.o	generic_kprobe_process_filter	blocked	verified	
-6.1	bpf_generic_kprobe_v61.o	generic_kprobe_process_filter_2	blocked	verified	
+6.1	bpf_generic_kprobe_v61.o	generic_kprobe_process_event	loaded	verified	
+6.1	bpf_generic_kprobe_v61.o	generic_kprobe_process_filter	loaded	verified	
+6.1	bpf_generic_kprobe_v61.o	generic_kprobe_process_filter_2	loaded	verified	
 6.1	bpf_generic_kprobe_v61.o	generic_kprobe_setup_event	loaded	verified	
 6.1	bpf_generic_lsm_core_v61.o	generic_lsm_actions	loaded	verified	
 6.1	bpf_generic_lsm_core_v61.o	generic_lsm_event	loaded	verified	
-6.1	bpf_generic_lsm_core_v61.o	generic_lsm_filter_arg	blocked	verified	
-6.1	bpf_generic_lsm_core_v61.o	generic_lsm_process_event	blocked	verified	
-6.1	bpf_generic_lsm_core_v61.o	generic_lsm_process_filter	blocked	verified	
-6.1	bpf_generic_lsm_core_v61.o	generic_lsm_process_filter_2	blocked	verified	
+6.1	bpf_generic_lsm_core_v61.o	generic_lsm_filter_arg	loaded	verified	
+6.1	bpf_generic_lsm_core_v61.o	generic_lsm_process_event	loaded	verified	
+6.1	bpf_generic_lsm_core_v61.o	generic_lsm_process_filter	loaded	verified	
+6.1	bpf_generic_lsm_core_v61.o	generic_lsm_process_filter_2	loaded	verified	
 6.1	bpf_generic_lsm_core_v61.o	generic_lsm_setup_event	loaded	verified	
 6.1	bpf_generic_lsm_ima_bprm_v61.o	ima_bprm	loaded	verified	
 6.1	bpf_generic_lsm_ima_file_v61.o	ima_file	loaded	verified	
 6.1	bpf_generic_lsm_output_v61.o	generic_lsm_output	loaded	verified	
 6.1	bpf_generic_rawtp_v61.o	generic_rawtp_actions	loaded	verified	
 6.1	bpf_generic_rawtp_v61.o	generic_rawtp_event	loaded	verified	
-6.1	bpf_generic_rawtp_v61.o	generic_rawtp_filter_arg	blocked	verified	
+6.1	bpf_generic_rawtp_v61.o	generic_rawtp_filter_arg	loaded	verified	
 6.1	bpf_generic_rawtp_v61.o	generic_rawtp_output	loaded	verified	
-6.1	bpf_generic_rawtp_v61.o	generic_rawtp_process_event	blocked	verified	
-6.1	bpf_generic_rawtp_v61.o	generic_rawtp_process_filter	blocked	verified	
-6.1	bpf_generic_rawtp_v61.o	generic_rawtp_process_filter_2	blocked	verified	
+6.1	bpf_generic_rawtp_v61.o	generic_rawtp_process_event	loaded	verified	
+6.1	bpf_generic_rawtp_v61.o	generic_rawtp_process_filter	loaded	verified	
+6.1	bpf_generic_rawtp_v61.o	generic_rawtp_process_filter_2	loaded	verified	
 6.1	bpf_generic_rawtp_v61.o	generic_rawtp_setup_event	loaded	verified	
 6.1	bpf_generic_retkprobe_v61.o	generic_retkprobe_actions	loaded	verified	
-6.1	bpf_generic_retkprobe_v61.o	generic_retkprobe_event	blocked	verified	
-6.1	bpf_generic_retkprobe_v61.o	generic_retkprobe_filter_arg	blocked	verified	
+6.1	bpf_generic_retkprobe_v61.o	generic_retkprobe_event	loaded	verified	
+6.1	bpf_generic_retkprobe_v61.o	generic_retkprobe_filter_arg	loaded	verified	
 6.1	bpf_generic_retkprobe_v61.o	generic_retkprobe_output	loaded	verified	
 6.1	bpf_generic_retuprobe_v61.o	generic_retuprobe_actions	loaded	verified	
-6.1	bpf_generic_retuprobe_v61.o	generic_retuprobe_event	blocked	verified	
-6.1	bpf_generic_retuprobe_v61.o	generic_retuprobe_filter_arg	blocked	verified	
+6.1	bpf_generic_retuprobe_v61.o	generic_retuprobe_event	loaded	verified	
+6.1	bpf_generic_retuprobe_v61.o	generic_retuprobe_filter_arg	loaded	verified	
 6.1	bpf_generic_retuprobe_v61.o	generic_retuprobe_output	loaded	verified	
 6.1	bpf_generic_tracepoint_v61.o	generic_tracepoint_actions	loaded	verified	
-6.1	bpf_generic_tracepoint_v61.o	generic_tracepoint_arg	blocked	verified	
+6.1	bpf_generic_tracepoint_v61.o	generic_tracepoint_arg	loaded	verified	
 6.1	bpf_generic_tracepoint_v61.o	generic_tracepoint_event	loaded	verified	
-6.1	bpf_generic_tracepoint_v61.o	generic_tracepoint_filter	blocked	verified	
+6.1	bpf_generic_tracepoint_v61.o	generic_tracepoint_filter	loaded	verified	
 6.1	bpf_generic_tracepoint_v61.o	generic_tracepoint_output	loaded	verified	
-6.1	bpf_generic_tracepoint_v61.o	generic_tracepoint_process_event	blocked	verified	
-6.1	bpf_generic_tracepoint_v61.o	generic_tracepoint_process_filter_2	blocked	verified	
-6.1	bpf_generic_uprobe_v61.o	generic_uprobe_actions	blocked	verified	
+6.1	bpf_generic_tracepoint_v61.o	generic_tracepoint_process_event	loaded	verified	
+6.1	bpf_generic_tracepoint_v61.o	generic_tracepoint_process_filter_2	loaded	verified	
+6.1	bpf_generic_uprobe_v61.o	generic_uprobe_actions	loaded	verified	
 6.1	bpf_generic_uprobe_v61.o	generic_uprobe_event	loaded	verified	
-6.1	bpf_generic_uprobe_v61.o	generic_uprobe_filter_arg	blocked	verified	
+6.1	bpf_generic_uprobe_v61.o	generic_uprobe_filter_arg	loaded	verified	
 6.1	bpf_generic_uprobe_v61.o	generic_uprobe_output	loaded	verified	
-6.1	bpf_generic_uprobe_v61.o	generic_uprobe_process_event	blocked	verified	
-6.1	bpf_generic_uprobe_v61.o	generic_uprobe_process_filter	blocked	verified	
-6.1	bpf_generic_uprobe_v61.o	generic_uprobe_process_filter_2	blocked	verified	
+6.1	bpf_generic_uprobe_v61.o	generic_uprobe_process_event	loaded	verified	
+6.1	bpf_generic_uprobe_v61.o	generic_uprobe_process_filter	loaded	verified	
+6.1	bpf_generic_uprobe_v61.o	generic_uprobe_process_filter_2	loaded	verified	
 6.1	bpf_generic_uprobe_v61.o	generic_uprobe_setup_event	loaded	verified	
 6.1	bpf_generic_usdt_v61.o	generic_sleepable_offload	loaded	verified	
 6.1	bpf_generic_usdt_v61.o	generic_usdt_actions	loaded	verified	
 6.1	bpf_generic_usdt_v61.o	generic_usdt_event	loaded	verified	
-6.1	bpf_generic_usdt_v61.o	generic_usdt_filter_arg	blocked	verified	
+6.1	bpf_generic_usdt_v61.o	generic_usdt_filter_arg	loaded	verified	
 6.1	bpf_generic_usdt_v61.o	generic_usdt_output	loaded	verified	
-6.1	bpf_generic_usdt_v61.o	generic_usdt_process_event	blocked	verified	
-6.1	bpf_generic_usdt_v61.o	generic_usdt_process_filter	blocked	verified	
-6.1	bpf_generic_usdt_v61.o	generic_usdt_process_filter_2	blocked	verified	
+6.1	bpf_generic_usdt_v61.o	generic_usdt_process_event	loaded	verified	
+6.1	bpf_generic_usdt_v61.o	generic_usdt_process_filter	loaded	verified	
+6.1	bpf_generic_usdt_v61.o	generic_usdt_process_filter_2	loaded	verified	
 6.1	bpf_generic_usdt_v61.o	generic_usdt_setup_event	loaded	verified	
 6.1	bpf_loader_v511.o	loader_kprobe	loaded	verified	
 6.1	bpf_lseek_v511.o	test_lseek	loaded	verified	
@@ -173,16 +173,16 @@ kernel	object	program	kernel_result	ours	reason
 6.1	bpf_multi_kprobe_v61.o	generic_fmodret_override	loaded	verified	
 6.1	bpf_multi_kprobe_v61.o	generic_kprobe_actions	loaded	verified	
 6.1	bpf_multi_kprobe_v61.o	generic_kprobe_event	loaded	verified	
-6.1	bpf_multi_kprobe_v61.o	generic_kprobe_filter_arg	blocked	verified	
+6.1	bpf_multi_kprobe_v61.o	generic_kprobe_filter_arg	loaded	verified	
 6.1	bpf_multi_kprobe_v61.o	generic_kprobe_output	loaded	verified	
 6.1	bpf_multi_kprobe_v61.o	generic_kprobe_override	refused	refused by the verifier	insn N: program of this type cannot use helper override_return#N
-6.1	bpf_multi_kprobe_v61.o	generic_kprobe_process_event	blocked	verified	
-6.1	bpf_multi_kprobe_v61.o	generic_kprobe_process_filter	blocked	verified	
-6.1	bpf_multi_kprobe_v61.o	generic_kprobe_process_filter_2	blocked	verified	
+6.1	bpf_multi_kprobe_v61.o	generic_kprobe_process_event	loaded	verified	
+6.1	bpf_multi_kprobe_v61.o	generic_kprobe_process_filter	loaded	verified	
+6.1	bpf_multi_kprobe_v61.o	generic_kprobe_process_filter_2	loaded	verified	
 6.1	bpf_multi_kprobe_v61.o	generic_kprobe_setup_event	loaded	verified	
 6.1	bpf_multi_retkprobe_v61.o	generic_retkprobe_actions	loaded	verified	
-6.1	bpf_multi_retkprobe_v61.o	generic_retkprobe_event	blocked	verified	
-6.1	bpf_multi_retkprobe_v61.o	generic_retkprobe_filter_arg	blocked	verified	
+6.1	bpf_multi_retkprobe_v61.o	generic_retkprobe_event	loaded	verified	
+6.1	bpf_multi_retkprobe_v61.o	generic_retkprobe_filter_arg	loaded	verified	
 6.1	bpf_multi_retkprobe_v61.o	generic_retkprobe_output	loaded	verified	
 6.1	bpf_prog_iter.o	iter	loaded	verified	
 7.3	bpf_cgroup.o	tg_cgroup_rmdir	loaded	verified	

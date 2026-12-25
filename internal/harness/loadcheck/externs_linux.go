@@ -20,14 +20,16 @@ const (
 	// kernel's vmlinux BTF or /proc/kallsyms does not have.
 	ReasonExternUnresolved = "extern-unresolved"
 
-	// ReasonWeakKfunc: a weak kfunc that the kernel does not have. libbpf
-	// turns its calls into poisoned ones, which this harness does not.
-	ReasonWeakKfunc = "weak-kfunc-unresolved"
-
 	// ReasonKallsymsHidden: an untyped ksym, but /proc/kallsyms shows no
 	// addresses (kptr_restrict), so a found symbol would read as 0.
 	ReasonKallsymsHidden = "kallsyms-hidden"
 )
+
+// poisonCallKfunc is the immediate libbpf writes into the call of a weak kfunc
+// the kernel lacks (its POISON_CALL_KFUNC_BASE): the call becomes one of a
+// helper that does not exist, which the verifier rejects only if it is
+// reachable.
+const poisonCallKfunc = 2002000000
 
 // ExternError is why an extern of a program could not be resolved against the
 // running kernel. Reason is one of the Reason* constants.
@@ -134,11 +136,13 @@ func (k *KernelSyms) fdArray() []int32 {
 // BTF (offset 0, so vmlinux itself) or of a loaded module (offset into
 // fd_array), a typed ksym the ID of its VAR, an untyped ksym becomes a plain
 // LD_IMM64 of its kallsyms address, and a weak ksym that the kernel lacks
-// loads 0. It returns the rewritten instructions and the fd_array for the
-// module kfuncs, if any. A strong extern that the kernel lacks, a weak kfunc
-// that it lacks (libbpf turns its call into a poisoned one) and an untyped
-// ksym when kallsyms hides its addresses are an *[ExternError] that names the
-// reason.
+// loads 0. A weak kfunc that the kernel lacks is poisoned, as libbpf poisons
+// it: the call becomes one of a helper that does not exist, so a program that
+// guards it (the weak ksym address above resolves to 0, so the branch is dead)
+// loads, and one that reaches it is refused, as on a real kernel. It returns
+// the rewritten instructions and the fd_array for the module kfuncs, if any. A
+// strong extern that the kernel lacks and an untyped ksym when kallsyms hides
+// its addresses are an *[ExternError] that names the reason.
 //
 // externs is indexed by the immediate of an extern site, so it is the
 // collection's externs in index order, not a per-program slice.
@@ -168,7 +172,11 @@ func (k *KernelSyms) ResolveExterns(insns []ebpf.Instruction, externs []ebpf.Ext
 			}
 			switch {
 			case !ok && e.Weak:
-				return nil, nil, &ExternError{ReasonWeakKfunc, "weak kfunc " + e.Name + " not in vmlinux BTF"}
+				// libbpf poisons the call of a weak kfunc the kernel
+				// lacks, so a guarded (dead) call loads and a reached
+				// one is refused.
+				out[i].Src, out[i].Imm, out[i].Imm64 = 0, poisonCallKfunc, 0
+				continue
 			case !ok:
 				return nil, nil, &ExternError{ReasonExternUnresolved, "kfunc " + e.Name + " not in vmlinux BTF"}
 			}

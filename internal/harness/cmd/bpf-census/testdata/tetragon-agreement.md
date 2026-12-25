@@ -7,6 +7,6 @@ kernel verdict and is counted as blocked, not as a disagreement.
 
 | kernel | the census verifies | the kernel loads (confirmed) | the kernel refuses (unsound) | the kernel loads, the census does not verify | both refuse | no kernel verdict (loader blocked) |
 |---|---|---|---|---|---|---|
-| 5.4 | 55 | 55 | 0 | 0 | 6 | 13 |
-| 6.1 | 103 | 60 | 0 | 0 | 4 | 43 |
+| 5.4 | 55 | 55 | 0 | 10 | 8 | 1 |
+| 6.1 | 103 | 103 | 0 | 0 | 4 | 0 |
 | 7.3 | 134 | 134 | 0 | 0 | 4 | 0 |

@@ -138,14 +138,19 @@ has the programs.
 | Kernel | Verifies here | Loaded (confirmed) | Refused by the kernel (unsound) | Loads, not verified here | Both refuse | No kernel verdict |
 |---|---:|---:|---:|---:|---:|---:|
 | 5.4 | 55 | 55 | 0 | 0 | 6 | 13 |
-| 6.1 | 103 | 50 | 0 | 0 | 4 | 53 |
-| 7.3 | 134 | 60 | 0 | 0 | 4 | 74 |
+| 6.1 | 103 | 60 | 0 | 0 | 4 | 43 |
+| 7.3 | 134 | 134 | 0 | 0 | 4 | 0 |
 
-The programs with no kernel verdict call an extern kfunc or read a ksym, which
-the load check does not resolve; the objects-in-VM oracle judges them instead.
-The programs both refuse set a kprobe return value with `bpf_override_return`,
-which the test kernels do not allow, and on 5.4 the fmod_ret programs, which
-need a newer kernel.
+The load check resolves the kfunc and ksym externs against the running
+kernel's vmlinux BTF and `/proc/kallsyms`, the way libbpf does at load time, so
+7.3 confirms every program it verifies. The programs with no kernel verdict
+call something the older kernels do not have: on 5.4 a weak `bpf_strncasestr`
+(libbpf poisons such a call, the load check does not) and the program iterator,
+and on 6.1 the open-coded `bpf_iter_num` iterator, which arrived in 6.4. The
+census verifies those 43 programs, but 6.1 cannot load them, so the
+objects-in-VM oracle judges them instead. The programs both refuse set a kprobe
+return value with `bpf_override_return`, which the test kernels do not allow,
+and on 5.4 the fmod_ret programs, which need a newer kernel.
 
 <!-- verifier-numbers:end -->
 

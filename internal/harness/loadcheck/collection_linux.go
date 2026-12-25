@@ -12,6 +12,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/btf"
 	"github.com/tehmaze/bpf/ebpf/object"
 	"github.com/tehmaze/bpf/ebpf/progs"
@@ -34,9 +35,12 @@ const (
 // Global data maps start with the bytes of their sections, so variables set
 // with [object.VariableSpec.Set] before reach the kernel, and the read-only
 // ones are frozen. A program of a type that attaches to a kernel function
-// gets its target from [VmlinuxAttachID]. Line info, the extern kfuncs and
-// ksyms, and jump tables are not supported: a program that needs them, or a
-// map with an error in the object, gives an error.
+// gets its target from [VmlinuxAttachID]. The kfunc and ksym externs are
+// resolved against the running kernel's vmlinux BTF and /proc/kallsyms, as
+// libbpf resolves them at load time ([KernelSyms.ResolveExterns]); an extern
+// the kernel lacks gives an [ExternError], told apart from a refusal. Line
+// info and jump tables are not supported: a program that needs them, or a map
+// with an error in the object, gives an error.
 //
 // A program that the kernel rejects is not an error: its [Result] says why.
 // On error, everything created is closed.
@@ -97,6 +101,12 @@ func LoadCollection(coll *object.Collection, names []string, opts ...Option) (*C
 		c.Maps[m.Name] = fd
 	}
 
+	// The externs of every program index this, in order, as libbpf's do.
+	externs := make([]ebpf.Extern, len(coll.Externs))
+	for i, x := range coll.Externs {
+		externs[i] = x.Extern
+	}
+
 	for _, name := range names {
 		p := coll.Program(name)
 		if p == nil {
@@ -104,9 +114,6 @@ func LoadCollection(coll *object.Collection, names []string, opts ...Option) (*C
 		}
 		if p.Err != nil {
 			return nil, fmt.Errorf("loadcheck: program %s: %w", name, p.Err)
-		}
-		if len(p.Externs) > 0 {
-			return nil, fmt.Errorf("loadcheck: program %s: extern kfuncs and ksyms are not supported", name)
 		}
 		for _, mi := range p.Maps {
 			if mi < 0 || mi >= len(c.mapFDs) || c.mapFDs[mi] < 0 {
@@ -116,6 +123,16 @@ func LoadCollection(coll *object.Collection, names []string, opts ...Option) (*C
 		spec, err := objectProgramSpec(coll, p)
 		if err != nil {
 			return nil, err
+		}
+		if len(p.Externs) > 0 {
+			// Resolve the kfunc and ksym sites against the running kernel,
+			// as libbpf does at load time. An extern the kernel lacks gives
+			// an *ExternError, so a loader gap is told apart from a refusal.
+			insns, fdArray, err := defaultKernelSyms().ResolveExterns(spec.Instructions, externs)
+			if err != nil {
+				return nil, fmt.Errorf("loadcheck: program %s: %w", name, err)
+			}
+			spec.Instructions, spec.FDArray = insns, fdArray
 		}
 		fd, res, err := loadInsns(spec, cfg, btfRes, c.btfFD, c.mapFDs)
 		if err != nil {

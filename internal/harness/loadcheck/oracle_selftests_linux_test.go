@@ -148,7 +148,7 @@ type corpusRunner struct {
 	dir   string // the corpus, to read the BTF of an object again
 	flags uint32 // the default program flags this kernel accepts
 
-	syms *kernelSyms // the running kernel's BTF and kallsyms, for externs
+	syms *loadcheck.KernelSyms // the running kernel's BTF and kallsyms, for externs
 
 	probes map[probeKey]bool
 	objs   map[string]*testelf.Object
@@ -484,12 +484,12 @@ func (r *corpusRunner) run(c *selftests.Case) loadcheck.Record {
 	var fdArray []int32
 	if len(c.Externs) > 0 {
 		var err error
-		if insns, fdArray, err = r.syms.resolveExterns(insns, c.Externs); err != nil {
-			var ee *externError
+		if insns, fdArray, err = r.syms.ResolveExterns(insns, c.Externs); err != nil {
+			var ee *loadcheck.ExternError
 			if errors.As(err, &ee) {
-				return inconclusive(ee.reason, ee.msg)
+				return inconclusive(ee.Reason, ee.Msg)
 			}
-			return inconclusive(reasonExternUnresolved, err.Error())
+			return inconclusive(loadcheck.ReasonExternUnresolved, err.Error())
 		}
 	}
 	spec := loadcheck.ProgramSpec{
@@ -756,9 +756,9 @@ func TestSelftestCorpus(t *testing.T) {
 	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
 		t.Skipf("no selftest corpus at %s (set BPF_SELFTESTS_DIR, or run make corpus)", dir)
 	}
-	syms := readKernelSyms(t)
-	syms.loadTestModules(t)
-	corpus, err := selftests.Load(dir, syms.corpusOptions()...)
+	syms := loadcheck.ReadKernelSyms()
+	loadTestModules(t, syms)
+	corpus, err := selftests.Load(dir, corpusOptions(syms)...)
 	if err != nil {
 		t.Fatal(err)
 	}

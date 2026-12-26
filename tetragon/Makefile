@@ -1,10 +1,11 @@
 # The Makefile of the Tetragon module. Run it with make -C tetragon TARGET.
 # The library's own targets are in the root Makefile.
 #
-# GOWORK=off builds against go.mod and its replace of the root module, the way
-# CI does.
+# The targets build against the library in this checkout, through the
+# repository's go.work. consumer-check builds against the published library
+# version that go.mod requires, the way "go install" does.
 
-export GOWORK := off
+export GOWORK := $(abspath ../go.work)
 
 # The floor applies to the published packages, tetragon and tetragon/lint,
 # not the bpf-tracing command. The module sits a little below the core
@@ -13,7 +14,7 @@ COVER_FLOOR ?= 85.0
 TESTFLAGS   ?=
 RACE        ?= -race
 
-.PHONY: ci build vet lint test cover-check cross vuln
+.PHONY: ci build vet lint test cover-check cross vuln consumer-check
 
 ci: build vet lint test cover-check cross vuln
 
@@ -50,3 +51,12 @@ cross:
 # govulncheck is pinned by the harness module, which both Makefiles use.
 vuln:
 	cd ../internal/harness && go tool govulncheck -C $(CURDIR) ./...
+
+# consumer-check must pass before a tetragon/vX.Y.Z tag; release-check runs it.
+# It is not part of ci: between releases the module may use library code that
+# has no release yet.
+consumer-check: export GOWORK := off
+consumer-check:
+	go mod tidy -diff
+	go build ./...
+	go test $(TESTFLAGS) ./...

@@ -29,7 +29,9 @@ name: ci
 # Every job runs on every pull request, without path filters, so a pull request
 # of the refresh workflows passes the same gate as any other. GOWORK=off: the
 # library builds from its own go.mod, the way users get it, and the harness
-# from its go.mod with the replace of the library.
+# from its go.mod with the replace of the library. The tetragon job uses
+# go.work instead, which is what makes that module use the library of the same
+# commit.
 
 on:
   push:
@@ -205,6 +207,8 @@ jobs:
       - uses: ./.github/actions/setup
       - run: make -C tetragon build vet test
       - uses: golangci/golangci-lint-action@v9.3.0
+        env:
+          GOWORK: ${{ github.workspace }}/go.work
         with:
           version: v2.15.0
           working-directory: tetragon

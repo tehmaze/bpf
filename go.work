@@ -1,6 +1,8 @@
-// The workspace of the library and its test harness, for editors and
-// go commands run by hand. The Makefiles and CI set GOWORK=off, so each
-// module builds from its own go.mod: the library the way users get it.
+// The workspace of the library, its test harness and the Tetragon module.
+// The Tetragon module needs it to build against the library in this checkout,
+// because its go.mod has no replace directive: "go install" refuses a command
+// from a module that has one. The Makefiles of the library and the harness set
+// GOWORK=off, so those build from their own go.mod.
 go 1.26.0
 
 toolchain go1.27.5

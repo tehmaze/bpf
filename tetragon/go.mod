@@ -13,5 +13,3 @@ require (
 )
 
 require golang.org/x/net v0.65.0 // indirect
-
-replace github.com/tehmaze/bpf => ..

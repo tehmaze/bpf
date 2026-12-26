@@ -12,7 +12,18 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `bpf-verify`: a command that says for every program of a BPF object whether
   the verifier of a kernel accepts it, for mainline releases and distribution
   profiles, as text or JSON.
+- `bpf-verify -btf` judges programs that need the kernel's BTF, and warns when
+  the file looks like that of another kernel.
+- `bpf-verify -set` sets global variables before the check, and `-log` prints
+  the verifier's walk.
 - Releases have `bpf-verify` binaries next to `bpf-seccomp`.
+- `ebpf/verifier`: `ErrNeedKernelBTF` and `ErrNeedAttachTarget` name the input
+  that an unjudged program lacks.
+
+### Fixed
+
+- `ebpf/verifier`: `Checker` no longer panics on a program whose object has a
+  map that the interpreter cannot build.
 
 ## [0.3.0] - 2026-12-26
 

@@ -32,7 +32,7 @@ signers=$(pwd)/.github/allowed_signers
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-gh release download "$tag" --repo "$repo" --dir "$work" --pattern "$release_command-*" --pattern SHA256SUMS --pattern SHA3-256SUMS
+gh release download "$tag" --repo "$repo" --dir "$work" --pattern 'bpf-*' --pattern SHA256SUMS --pattern SHA3-256SUMS
 cd "$work"
 
 if command -v sha256sum >/dev/null; then sha256sum --check --quiet SHA256SUMS; else shasum -a 256 --check --quiet SHA256SUMS; fi
@@ -48,7 +48,7 @@ done <SHA3-256SUMS
 echo "checksums match"
 
 if [ "${NO_ATTESTATION:-}" != 1 ]; then
-	for f in "$release_command"-*; do
+	for f in bpf-*; do
 		gh attestation verify "$f" --repo "$repo" >/dev/null
 	done
 	echo "attestations verified"

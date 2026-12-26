@@ -2,9 +2,9 @@
 
 The repository releases two modules, each with its own versions and changelog:
 
-| Module | Tag | Command | Changelog |
+| Module | Tag | Commands | Changelog |
 |---|---|---|---|
-| `github.com/tehmaze/bpf` | `vX.Y.Z` | `bpf-seccomp` | `CHANGELOG.md` |
+| `github.com/tehmaze/bpf` | `vX.Y.Z` | `bpf-seccomp`, `bpf-verify` | `CHANGELOG.md` |
 | `github.com/tehmaze/bpf/tetragon` | `tetragon/vX.Y.Z` | `bpf-tracing` | `tetragon/CHANGELOG.md` |
 
 A release is a tag on `main`. Pushing it starts the `release` workflow, which
@@ -98,7 +98,8 @@ builds the binaries and publishes the release with:
 
 - `COMMAND-OS-ARCH` for Linux (amd64, arm64, 386, arm, riscv64), macOS
   (amd64, arm64) and FreeBSD (amd64, arm64), and `COMMAND-windows-ARCH.exe`
-  for Windows (amd64, arm64). `COMMAND` is `bpf-seccomp` or `bpf-tracing`.
+  for Windows (amd64, arm64). `COMMAND` is `bpf-seccomp` or `bpf-verify` for
+  the library, and `bpf-tracing` for the `tetragon` module.
 - `SHA256SUMS` and `SHA3-256SUMS`, the SHA-256 and SHA3-256 of every
   binary. SHA-3 has a different construction from SHA-2, so a break of one
   family leaves the other.
@@ -128,7 +129,7 @@ in `user.signingkey`, and uploads `SHA256SUMS.sig` and `SHA3-256SUMS.sig`.
 
 ## Check a download
 
-The commands are the same for `bpf-tracing`. The SHA-256 sums:
+The steps are the same for `bpf-verify` and `bpf-tracing`. The SHA-256 sums:
 
 ```bash
 sha256sum --check --ignore-missing SHA256SUMS

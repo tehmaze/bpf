@@ -1,8 +1,8 @@
 name: release
 
-# Publishes a GitHub release for every tag of a module with a command:
-# v* for the library with bpf-seccomp, tetragon/v* for the Tetragon module
-# with bpf-tracing (scripts/lib/release-tag.sh).
+# Publishes a GitHub release for every tag of a module with commands: v* for
+# the library with bpf-seccomp and bpf-verify, tetragon/v* for the Tetragon
+# module with bpf-tracing (scripts/lib/release-tag.sh).
 #
 #   check    scripts/release-check.sh on the tagged commit: the changelog
 #            section, and for the library the docs version and the version
@@ -10,7 +10,7 @@ name: release
 #   test     build, vet and test the tagged commit. The Tetragon module is
 #            tested against the library version it requires, not the one in
 #            the checkout.
-#   dist     scripts/dist.sh: a binary for every platform of the default list,
+#   dist     scripts/dist.sh: the binaries for every platform of the default list,
 #            SHA256SUMS and SHA3-256SUMS, and a build provenance attestation
 #            for every binary (gh attestation verify).
 #   publish  a GitHub release named after the tag, with the changelog section
@@ -87,8 +87,10 @@ jobs:
         run: |
           . scripts/lib/release-tag.sh
           release_tag "$TAG"
-          go version -m "dist/$release_command-linux-amd64" | tee version.txt
-          grep -Eq "^[[:space:]]*mod[[:space:]]+$release_module[[:space:]]+v$release_version([[:space:]]|$)" version.txt
+          for command in $release_commands; do
+            go version -m "dist/$command-linux-amd64" | tee version.txt
+            grep -Eq "^[[:space:]]*mod[[:space:]]+$release_module[[:space:]]+v$release_version([[:space:]]|$)" version.txt
+          done
       - name: Check the checksums
         working-directory: dist
         run: |

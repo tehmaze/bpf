@@ -1,12 +1,12 @@
 #!/bin/sh
 # dist.sh TAG [OS/ARCH ...]
 #
-# Builds the release binaries of TAG into dist/: bpf-seccomp for vX.Y.Z and
-# bpf-tracing for tetragon/vX.Y.Z. There is one binary per platform, named
-# COMMAND-OS-ARCH (COMMAND-windows-ARCH.exe on Windows), and SHA256SUMS and
-# SHA3-256SUMS files over them, both in the "HASH  FILE" format of sha256sum.
-# Without platforms it builds the default list below. DIST sets another output
-# directory.
+# Builds the release binaries of TAG into dist/: bpf-seccomp and bpf-verify for
+# vX.Y.Z, bpf-tracing for tetragon/vX.Y.Z. There is one binary per command and
+# platform, named COMMAND-OS-ARCH (COMMAND-windows-ARCH.exe on Windows), and
+# SHA256SUMS and SHA3-256SUMS files over them, both in the "HASH  FILE" format
+# of sha256sum. Without platforms it builds the default list below. DIST sets
+# another output directory.
 #
 # The binaries are static (CGO_ENABLED=0), built with -trimpath and, with
 # GOWORK=off, from the dependencies that go install would use. The go command
@@ -24,7 +24,6 @@ shift
 # shellcheck source-path=SCRIPTDIR source=lib/release-tag.sh
 . "$(dirname "$0")/lib/release-tag.sh"
 release_tag "$tag"
-command=$release_command
 platforms=${*:-linux/amd64 linux/arm64 linux/386 linux/arm linux/riscv64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64 freebsd/amd64 freebsd/arm64}
 
 out=${DIST:-dist}
@@ -35,10 +34,12 @@ out=$(cd "$out" && pwd)
 for p in $platforms; do
 	os=${p%/*}
 	arch=${p#*/}
-	name=$command-$os-$arch
-	[ "$os" = windows ] && name=$name.exe
-	(cd "$release_dir" && GOWORK=off CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags='-s -w' -o "$out/$name" "./cmd/$command")
-	echo "built $name ($tag)"
+	for command in $release_commands; do
+		name=$command-$os-$arch
+		[ "$os" = windows ] && name=$name.exe
+		(cd "$release_dir" && GOWORK=off CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags='-s -w' -o "$out/$name" "./cmd/$command")
+		echo "built $name ($tag)"
+	done
 done
 
 # sha3 prints the SHA3-256 of a file as "HASH  FILE", with OpenSSL when it
@@ -53,6 +54,6 @@ sha3() {
 }
 
 cd "$out"
-if command -v sha256sum >/dev/null; then sha256sum -- "$command"-*; else shasum -a 256 -- "$command"-*; fi >SHA256SUMS
-for f in "$command"-*; do sha3 "$f"; done >SHA3-256SUMS
+if command -v sha256sum >/dev/null; then sha256sum -- bpf-*; else shasum -a 256 -- bpf-*; fi >SHA256SUMS
+for f in bpf-*; do sha3 "$f"; done >SHA3-256SUMS
 cat SHA256SUMS SHA3-256SUMS

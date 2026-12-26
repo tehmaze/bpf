@@ -42,11 +42,16 @@ index=$(mktemp)
 trap 'rm -f "$index"' EXIT
 GIT_INDEX_FILE=$index git read-tree HEAD
 GIT_INDEX_FILE=$index git add --intent-to-add -- "${trees[@]}"
-# systemd 245 adds the architectures of SystemCallArchitectures= from a hash
-# set, so the order of the architecture checks in archs-multi changes from
-# run to run; the replay judges that file, the comparison leaves it out.
-unstable=':(exclude,glob)seccomp/testdata/systemd/v245-*/*/archs-multi.filters'
-diff=$(GIT_INDEX_FILE=$index git diff --ignore-matching-lines='^kernel: ' -- "${trees[@]}" "$unstable")
+# systemd adds the architectures of SystemCallArchitectures= from a hash set.
+# The archs-multi filter of 245 to 247 checks three besides the host's, in an
+# order that changes with each start of systemd; from 248 it checks one. The
+# replay judges these files, the comparison leaves them out.
+unstable=(
+	':(exclude,glob)seccomp/testdata/systemd/v245-*/*/archs-multi.filters'
+	':(exclude,glob)seccomp/testdata/systemd/v246-*/*/archs-multi.filters'
+	':(exclude,glob)seccomp/testdata/systemd/v247-*/*/archs-multi.filters'
+)
+diff=$(GIT_INDEX_FILE=$index git diff --ignore-matching-lines='^kernel: ' -- "${trees[@]}" "${unstable[@]}")
 
 if [ -n "$diff" ]; then
 	printf '%s\n' "$diff" | git apply --stat - 2>/dev/null || true

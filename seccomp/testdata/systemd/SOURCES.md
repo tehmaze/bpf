@@ -131,7 +131,7 @@ The `systemd-oracle` workflow runs `oracle/drift.sh` weekly on an x86_64
 runner. It makes the dumps of both trees (these and the drop-ins of
 `seccomp/policy/testdata/systemd`) anew with real systemd, replays them with
 the oracle tests, and fails when they differ from the committed ones, apart
-from the kernel line of `INFO`. The comparison skips `archs-multi` of v245,
-whose systemd orders the architecture checks differently on each run; the
-replay still judges it. A run on a branch uploads the dumps, so it can also
+from the kernel line of `INFO`. The comparison skips `archs-multi` of v245 to
+v247, whose systemd orders the architecture checks differently on each start;
+the replay still judges it. A run on a branch uploads the dumps, so it can also
 make the x86_64 goldens of a new release or unit.

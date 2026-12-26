@@ -7,6 +7,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-26
+
 ### Added
 
 - `seccomp`: `EquivalentStack` compares two stacks of filters, as the kernel

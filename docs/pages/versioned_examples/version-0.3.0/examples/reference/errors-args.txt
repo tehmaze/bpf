@@ -1,0 +1,10 @@
+$ bpf-seccomp validate bad-args.yaml
+bad-args.yaml:11:9: error SP1055: i386 passes the arguments of socket (through socketcall) behind a pointer, where a filter cannot test them; limit the rule to the other architectures with architectures: [x86_64, x32, aarch64, arm, riscv64] (rule all-architectures)
+bad-args.yaml:19:18: error SP1050: index must be 0 to 5, not 7 (rule index-out-of-range)
+bad-args.yaml:30:20: error SP1052: unknown constant AF_PACKETT (did you mean AF_PACKET?) (rule unknown-constant)
+[exit 1]
+$ bpf-seccomp validate bad-matchargs.yaml
+bad-matchargs.yaml:12:21: error SP1051: unknown operator "Frob" (known: Equal, NotEqual, GreaterThan, LessThan, GreaterEqual, LessEqual, InRange, NotInRange, Mask, AllBitsSet, NoBitsSet, MaskedEqual) (rule fcntl-commands)
+bad-matchargs.yaml:17:18: error SP1053: width must be 32 or 64, not 16 (rule fcntl-commands)
+bad-matchargs.yaml:18:11: error SP1004: MaskedEqual needs a mask (rule fcntl-commands)
+[exit 1]

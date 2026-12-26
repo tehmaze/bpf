@@ -1,0 +1,48 @@
+---
+title: Runtime guides
+description: What bpf-seccomp gives each runtime, how support differs, and where to find the guide for systemd, Docker and Kubernetes.
+---
+
+Each runtime reads a seccomp policy in its own format and can say a different
+part of the policy language. The guides take one runtime each and cover the same
+three tasks, in this order: writing a policy for it, testing the result, and
+maintaining it as the policy, the baselines and the runtime change.
+
+## What each runtime receives
+
+| Runtime | Output | What it cannot say | Checked against |
+|---|---|---|---|
+| systemd | `compile -to systemd`: a drop-in with `SystemCallFilter=` and related directives | `KillThread`, `Trap`, `Trace`, `Notify`, rules for some architectures only, and argument conditions that no directive stands for (SP1040) | Real systemd 245 to 259 in the oracle containers |
+| Docker | `compile -to docker`: Docker seccomp JSON | `KillProcess` for the bad-architecture action | Docker containers in the repository's tests (`make grouptests`, the baseline workloads) |
+| Kubernetes | `compile -to oci`: OCI seccomp JSON for a `Localhost` profile | Rules for some architectures only, so one file per architecture for most policies; the Security Profiles Operator resource has no command | The OCI file runs under runc in Docker; nothing runs in a cluster |
+
+A policy that works for one runtime can fail for another, and the compiler says
+where: each message has a file, a line and a code. Two behaviours differ in
+ways that matter when the same policy goes to several runtimes:
+
+- systemd refuses `badArchAction: KillProcess`, and OCI and Docker output
+  cannot say it at all. SP2005, the advice to use it, is reported for raw BPF
+  output only.
+- Docker JSON carries rules for some architectures in `excludes` entries, and
+  OCI JSON has no such entries. The baseline compiles to Docker JSON for all
+  six architectures and to OCI JSON for one.
+
+The `bpf` output, raw classic BPF for programs that install the filter
+themselves, has no guide. [Getting started](../getting-started.mdx) shows the
+commands, and [testing policies](../testing.mdx) covers how the repository
+checks every output.
+
+## The guides
+
+- [systemd](systemd.mdx) writes a drop-in for a service, with the release and the
+  architecture of the host, the directives that argument rules turn into, and
+  what the drop-in cannot say. It installs the drop-in in a systemd container and
+  reads the filter back.
+- [Docker](docker.mdx) compiles Docker and OCI profiles, runs containers with
+  `--security-opt seccomp=`, sets a profile in Compose and as the daemon default,
+  and checks the host's libseccomp.
+- [Kubernetes](kubernetes.mdx) compiles an OCI profile for a `Localhost`
+  `seccompProfile`, distributes it to nodes, writes the Security Profiles
+  Operator resource from Go, and lists what is missing.
+
+[Concepts](../concepts/index.mdx) explains the policy language the guides use.

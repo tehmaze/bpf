@@ -1,0 +1,19 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: socket-families-64
+spec:
+  description: Only UNIX and IP sockets, with the whole register.
+  defaultAction: Allow
+  badArchAction: KillThread
+  rules:
+    - name: only-unix-and-ip
+      syscalls: [socket]
+      architectures: [x86_64, x32, aarch64, arm, riscv64]
+      matchArgs:
+        - index: 0
+          operator: NotEqual
+          values: [AF_UNIX, AF_INET, AF_INET6]
+          width: 64
+      action: Errno
+      argError: EAFNOSUPPORT

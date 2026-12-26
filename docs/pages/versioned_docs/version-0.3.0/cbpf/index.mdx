@@ -1,0 +1,20 @@
+---
+title: Classic BPF
+sidebar_label: Overview
+description: Package cbpf decodes, validates, assembles and runs classic BPF programs.
+---
+
+Package `cbpf` implements classic BPF, the instruction set of tcpdump filters,
+`SO_ATTACH_FILTER` and seccomp. It decodes and encodes `sock_filter`
+bytecode, reads the text that `tcpdump -dd` prints, validates programs as the
+kernel does when a filter is attached, assembles them from named labels, and
+runs them over a packet or any other byte buffer to get a verdict.
+
+The VM follows Linux where it differs from `golang.org/x/net/bpf`: shifts by
+X use the low five bits, the ancillary loads (`SKF_AD_*`) are all supported,
+and `LD LEN` of a truncated capture gives the wire length. The instruction
+types are aliases of those in `golang.org/x/net/bpf`, so programs built with
+either package work with both.
+
+The API reference, with runnable examples, is on
+[pkg.go.dev](https://pkg.go.dev/github.com/tehmaze/bpf/cbpf).

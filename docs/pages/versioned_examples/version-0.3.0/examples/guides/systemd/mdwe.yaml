@@ -1,0 +1,44 @@
+# MemoryDenyWriteExecute=yes as a filter, which systemd installs up to release 254.
+# yaml-language-server: $schema=https://bpf.maze.io/schema/seccomppolicy.v1alpha1.json
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: mdwe
+spec:
+  defaultAction: Allow
+  rules:
+    - syscalls: [mmap]
+      matchArgs:
+        - index: 2
+          operator: AllBitsSet
+          values: [PROT_WRITE, PROT_EXEC]
+      action: Errno
+      argError: EPERM
+      architectures: [x86_64, x32, aarch64, riscv64]
+    - syscalls: [mmap2]
+      matchArgs:
+        - index: 2
+          operator: AllBitsSet
+          values: [PROT_WRITE, PROT_EXEC]
+      action: Errno
+      argError: EPERM
+      architectures: [x86, arm]
+    - syscalls: [mmap]
+      action: Errno
+      argError: EPERM
+      architectures: [x86]
+    - syscalls: [mprotect, pkey_mprotect]
+      matchArgs:
+        - index: 2
+          operator: Mask
+          values: [PROT_EXEC]
+      action: Errno
+      argError: EPERM
+    - syscalls: [shmat]
+      matchArgs:
+        - index: 2
+          operator: Mask
+          values: [SHM_EXEC]
+      action: Errno
+      argError: EPERM
+      architectures: [x86_64, x32, aarch64, arm, riscv64]

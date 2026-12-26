@@ -1,0 +1,13 @@
+$ bpf-seccomp validate socket-guard.yaml
+$ bpf-seccomp validate bad-typo.yaml
+bad-typo.yaml:9:18: error SP1010: unknown syscall "wirte" (did you mean write?) (rule no-write)
+[exit 1]
+$ bpf-seccomp validate bad-syntax.yaml
+bad-syntax.yaml:7:1: error SP1001: did not find expected node content
+[exit 1]
+$ bpf-seccomp validate
+bpf-seccomp: no policy file given
+[exit 2]
+$ bpf-seccomp frobnicate | head -n 1
+bpf-seccomp: unknown command "frobnicate"
+[exit 2]

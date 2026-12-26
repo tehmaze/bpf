@@ -1,0 +1,12 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: bad-drop
+spec:
+  extends:
+    - builtin: internet-facing-daemon
+      drop: ["@read", "@keyrings"]
+      digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+  defaultAction: Allow
+  badArchAction: KillThread
+  rules: []

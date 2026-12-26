@@ -60,14 +60,20 @@ cp -R "$tmp/$src/docs/." "$docs/"
 cp -R "$tmp/$src/examples" "$examples/examples"
 cp -R "$tmp/internal/docexamples" "$examples/_docexamples"
 
-# Point the imports of the frozen pages at the frozen examples. Pages import
-# the rest of the repository through @site/../../ (@site/../ before the move
-# to docs/pages), which the last expression brings to the current depth.
+# Point the imports of the frozen pages at the frozen examples, so an old
+# version keeps showing the examples of its release.
 find "$docs" -name '*.mdx' -o -name '*.md' | while read -r page; do
 	sed -e "s|@site/examples/|@site/versioned_examples/version-$version/examples/|g" \
 		-e "s|@site/\\(\\.\\./\\)\\{1,2\\}internal/docexamples/|@site/versioned_examples/version-$version/_docexamples/|g" \
-		-e "s|@site/\\.\\./\\([^.]\\)|@site/../../\\1|g" \
 		"$page" >"$page.tmp"
+	# A page from before the site moved to docs/pages reaches the rest of the
+	# repository through @site/../; one directory deeper now, it needs
+	# @site/../../. A page from the current tree already has that depth, so its
+	# @site/../ imports stay as they are.
+	if [ "$src" = website ]; then
+		sed "s|@site/\\.\\./\\([^.]\\)|@site/../../\\1|g" "$page.tmp" >"$page.tmp2"
+		mv "$page.tmp2" "$page.tmp"
+	fi
 	mv "$page.tmp" "$page"
 done
 

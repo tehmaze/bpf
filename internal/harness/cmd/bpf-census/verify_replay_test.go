@@ -18,7 +18,6 @@ import (
 	"github.com/tehmaze/bpf/ebpf/object"
 	"github.com/tehmaze/bpf/ebpf/progs"
 	"github.com/tehmaze/bpf/internal/harness/kernelbtf"
-	"github.com/tehmaze/bpf/kernel"
 )
 
 // A replayRow is a program with the recorded census result and what the
@@ -30,11 +29,21 @@ type replayRow struct {
 	ours, kernelResult string
 }
 
+// A replayVerdict is the answer of the command on a program.
+type replayVerdict struct {
+	Verdict, Reason string
+	Rewrites        []struct{ From, To string }
+}
+
 // A replayJob is an object to run bpf-verify on for one kernel.
 type replayJob struct {
 	kernel, file string
 	args         []string
 	rows         []replayRow
+
+	// asIs says that the kernel was given the programs without what a loader
+	// changes for it.
+	asIs bool
 
 	// setup says what the census sets up for a program that the command
 	// cannot, or "".
@@ -123,8 +132,9 @@ func TestVerifyCommandReplay(t *testing.T) {
 			key := v.kernel + " " + v.object
 			if jobs[key] == nil {
 				file := filepath.Join(dir, v.object)
-				jobs[key] = &replayJob{kernel: v.kernel, file: file, args: []string{"-btf", btfFile(v.kernel)},
-					setup: tetragonSetup(t, file, v.kernel, specs[v.kernel])}
+				args := []string{"-btf", btfFile(v.kernel)}
+				attach, setup := tetragonSetup(t, file, specs[v.kernel])
+				jobs[key] = &replayJob{kernel: v.kernel, file: file, args: append(args, attach...), setup: setup}
 			}
 			jobs[key].rows = append(jobs[key].rows, replayRow{v.program, v.ours, v.kernelResult})
 		}
@@ -227,7 +237,7 @@ func tableJobs(t *testing.T, table, gaps, suite, dir string, args func(kernel st
 			}
 			key := k + " " + file
 			if jobs[key] == nil {
-				jobs[key] = &replayJob{kernel: k, file: filepath.Join(dir, file), args: args(k)}
+				jobs[key] = &replayJob{kernel: k, file: filepath.Join(dir, file), args: args(k), asIs: true}
 			}
 			jobs[key].rows = append(jobs[key].rows, replayRow{program: program, kernelResult: result})
 		}
@@ -235,41 +245,39 @@ func tableJobs(t *testing.T, table, gaps, suite, dir string, args func(kernel st
 	return jobs
 }
 
-// tetragonSetup returns what judge does for the programs of a Tetragon
-// object, beyond what the command can be told.
-func tetragonSetup(t *testing.T, file, series string, spec *btf.Spec) func(string) string {
+// tetragonSetup returns the -attach flags for the programs of a Tetragon
+// object whose section has a placeholder, with the hooks that judge puts in
+// their place, and what else judge does that the command cannot be told.
+func tetragonSetup(t *testing.T, file string, spec *btf.Spec) (args []string, setup func(string) string) {
 	t.Helper()
 	c, err := object.LoadFile(file, object.WithTargetBTF(spec))
 	if err != nil {
 		t.Fatal(err)
 	}
-	k, err := parseSeries(series)
-	if err != nil {
-		t.Fatal(err)
+	for _, p := range c.Programs {
+		hook, ok := standInHook(p.Name, p.Type)
+		if !ok {
+			continue
+		}
+		fn := p.AttachTo
+		switch {
+		case p.Type == progs.TypeLSM:
+			fn = "bpf_lsm_" + fn
+		case p.AttachType == progs.AttachTraceIter:
+			fn = "bpf_iter_" + fn
+		}
+		if p.AttachTo == "" || spec.Func(fn) == nil {
+			args = append(args, "-attach", p.Name+"="+hook)
+		}
 	}
-	return func(program string) string {
+	return args, func(program string) string {
 		p := c.Program(program)
 		if p == nil {
 			t.Errorf("%s has no program %s", file, program)
 			return ""
 		}
-		if _, ok := standInHook(p.Name, p.Type); ok {
-			fn := p.AttachTo
-			switch {
-			case p.Type == progs.TypeLSM:
-				fn = "bpf_lsm_" + fn
-			case p.AttachType == progs.AttachTraceIter:
-				fn = "bpf_iter_" + fn
-			}
-			if p.AttachTo == "" || spec.Func(fn) == nil {
-				return "the hook is a placeholder that the census replaces"
-			}
-		}
 		if errors.Is(p.Err, object.ErrUnresolvedFunc) {
 			return "the census links in the functions cel_expr_N"
-		}
-		if kernel.Mainline(k).Helper(helperProbeReadKernel) == kernel.Absent && fixupProbeRead(slices.Clone(p.Instructions)) {
-			return "the census rewrites bpf_probe_read_kernel for a kernel before 5.5"
 		}
 		return ""
 	}
@@ -278,9 +286,13 @@ func tetragonSetup(t *testing.T, file, series string, spec *btf.Spec) func(strin
 // replay runs the command for every job and compares the verdicts.
 func replay(t *testing.T, command string, jobs map[string]*replayJob) {
 	var (
-		mu     sync.Mutex
-		wg     sync.WaitGroup
-		equal  = map[string]int{}
+		mu    sync.Mutex
+		wg    sync.WaitGroup
+		equal = map[string]int{}
+
+		// rewritten counts programs that the command changed as a loader does.
+		rewritten int
+
 		setups = map[string][]string{}
 		slots  = make(chan struct{}, max(1, runtime.GOMAXPROCS(0)/2))
 	)
@@ -302,36 +314,42 @@ func replay(t *testing.T, command string, jobs map[string]*replayJob) {
 					t.Errorf("%s: no verdict on %s", key, r.program)
 					continue
 				}
+				if len(got.Rewrites) > 0 {
+					if j.asIs {
+						continue
+					}
+					rewritten++
+				}
 				why := ""
 				if j.setup != nil {
 					why = j.setup(r.program)
 				}
 				// The kernel got a program that was set up in the same way, so
 				// it may have loaded what the command refuses.
-				if got[0] == "accepted" && r.kernelResult == "refused" || got[0] == "refused" && r.kernelResult == "loaded" && why == "" {
-					t.Errorf("%s %s: %s (%s), the kernel %s it", key, r.program, got[0], got[1], r.kernelResult)
+				if got.Verdict == "accepted" && r.kernelResult == "refused" || got.Verdict == "refused" && r.kernelResult == "loaded" && why == "" {
+					t.Errorf("%s %s: %s (%s), the kernel %s it", key, r.program, got.Verdict, got.Reason, r.kernelResult)
 				}
 				if why == "" && r.ours == resRefusedNew {
 					why = "the census refuses it in ebpf.New, by the features of the kernel"
 				}
 				if why != "" {
-					setups[why] = append(setups[why], fmt.Sprintf("%s %s: %s (%s); the kernel %s it, the census: %s", key, r.program, got[0], got[1], r.kernelResult, r.ours))
+					setups[why] = append(setups[why], fmt.Sprintf("%s %s: %s (%s); the kernel %s it, the census: %s", key, r.program, got.Verdict, got.Reason, r.kernelResult, r.ours))
 					continue
 				}
 				if r.ours == "" { // the table has the kernel's verdict only
-					equal[got[0]]++
+					equal[got.Verdict]++
 					continue
 				}
-				if want := replayVerdicts[r.ours]; got[0] != want {
-					t.Errorf("%s %s: %s (%s), the census %s", key, r.program, got[0], got[1], r.ours)
+				if want := replayVerdicts[r.ours]; got.Verdict != want {
+					t.Errorf("%s %s: %s (%s), the census %s", key, r.program, got.Verdict, got.Reason, r.ours)
 					continue
 				}
-				equal[got[0]]++
+				equal[got.Verdict]++
 			}
 		})
 	}
 	wg.Wait()
-	t.Logf("equal: %v", equal)
+	t.Logf("equal: %v; with a helper rewritten: %d", equal, rewritten)
 	for _, why := range slices.Sorted(maps.Keys(setups)) {
 		t.Logf("%d not compared, %s:\n%s", len(setups[why]), why, strings.Join(setups[why], "\n"))
 	}
@@ -341,7 +359,7 @@ func replay(t *testing.T, command string, jobs map[string]*replayJob) {
 }
 
 // runVerify returns the verdict and the reason of every program of j.
-func runVerify(command string, j *replayJob) (map[string][2]string, error) {
+func runVerify(command string, j *replayJob) (map[string]replayVerdict, error) {
 	args := append([]string{"-format", "json", "-kernel", j.kernel}, j.args...)
 	cmd := exec.Command(command, append(args, j.file)...)
 	var stderr strings.Builder
@@ -357,15 +375,15 @@ func runVerify(command string, j *replayJob) (map[string][2]string, error) {
 	var report struct {
 		Programs []struct {
 			Name    string
-			Results []struct{ Verdict, Reason string }
+			Results []replayVerdict
 		}
 	}
 	if err := json.Unmarshal(out, &report); err != nil {
 		return nil, err
 	}
-	verdicts := map[string][2]string{}
+	verdicts := map[string]replayVerdict{}
 	for _, p := range report.Programs {
-		verdicts[p.Name] = [2]string{p.Results[0].Verdict, p.Results[0].Reason}
+		verdicts[p.Name] = p.Results[0]
 	}
 	return verdicts, nil
 }

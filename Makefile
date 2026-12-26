@@ -164,7 +164,8 @@ bench:
 # tests fail when an example drifts from the code.
 
 docs: docs/pages/node_modules
-	go test $(TESTFLAGS) -run 'TestWebsite' ./cmd/bpf-seccomp
+	go test $(TESTFLAGS) -run 'TestWebsite' ./cmd/bpf-seccomp ./cmd/bpf-verify
+	cd tetragon && go test $(TESTFLAGS) -run 'TestWebsite' ./cmd/bpf-tracing
 	go test $(TESTFLAGS) ./internal/docexamples
 	cd docs/pages && npm run build
 

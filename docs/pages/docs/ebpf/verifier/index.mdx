@@ -1,0 +1,72 @@
+---
+title: Verifier
+sidebar_label: Overview
+description: Package ebpf/verifier and the command bpf-verify say whether the verifier of a given kernel accepts a BPF program, without that kernel.
+---
+
+Package `ebpf/verifier` judges an eBPF program as the verifier of a given Linux
+release would. The command `bpf-verify` does so for every program of an object
+file. Neither loads anything into a kernel, so they run in CI, without root and
+on any operating system.
+
+[Getting started](getting-started.mdx) checks three objects from the command
+line. [Checking objects in CI](ci.mdx) has a workflow for GitHub Actions.
+
+## The three answers
+
+| Answer | Meaning | What to do |
+|---|---|---|
+| accepted | The kernel's verifier accepts the program. | Load it once on the kernel you ship to before you rely on it. |
+| refused | The kernel does not load the program. The output has the message of the kernel's verifier and the source line, where there is one. | Fix the program, or drop the kernel. |
+| unverified | There is no answer. The program needs an input that you did not give, or uses something the package has no rules for. | Give the input the output names. If it names none, load the program on the kernel. |
+
+An unverified program can turn out either way in the kernel. Do not count it as
+a pass.
+
+[How far to trust a verdict](https://github.com/tehmaze/bpf/blob/main/docs/verifier.md)
+has the comparison with recorded verdicts of real kernels, the known
+differences, and the programs that are not judged.
+
+## Kernels
+
+A kernel is a mainline release, such as `6.1`, or the profile of a distribution
+kernel, such as `rhel-9.4`. The page on
+[feature profiles](https://github.com/tehmaze/bpf/blob/main/docs/profiles.md)
+lists the profiles.
+
+A profile records which program types, map types, helpers and instructions the
+distribution's kernel has. The rules of the verifier itself come from the
+mainline release that the distribution started from, 5.14 for RHEL 9. A
+distribution that backported a change to its verifier can give another answer
+than the command does. The output names the release whose rules it used.
+
+The patch level of a release is ignored. A verifier fix in a stable release can
+change what that kernel accepts.
+
+## What a verdict depends on
+
+- The BTF of the kernel. CO-RE relocations, and programs that attach to a kernel
+  function, an LSM hook or an iterator, are unverified without it. `-btf` gives
+  it.
+- The values of constants. The verifier knows the content of `.rodata` and
+  skips code that a constant turns off, so set what your loader sets, with
+  `-set`.
+- What the program attaches to, when your loader chooses it at run time.
+  `-attach` gives it.
+- The loader. Before Linux 5.5 there is no `bpf_probe_read_kernel`, and libbpf
+  and cilium/ebpf call `bpf_probe_read` in its place. `bpf-verify` does the
+  same, and says so in the output. Package `ebpf/verifier` judges the
+  instructions it gets.
+
+A verdict is about the load. `bpf-verify` does not check whether the program can
+be attached, and it judges each program with the maps that program uses. A
+loader that creates every map of the object also fails on a kernel that lacks
+one of the others.
+
+## From Go
+
+`object.Collection.NewVM` with `ebpf.WithVerifier(verifier.New())` gives the
+verdict and a VM to run the program, as
+[getting started with object files](../object/getting-started.mdx#ask-whether-a-kernel-would-accept-it)
+shows. The API reference is on
+[pkg.go.dev](https://pkg.go.dev/github.com/tehmaze/bpf/ebpf/verifier).

@@ -1,0 +1,6 @@
+$ bpf-tracing coverage -policy shadow.yml events.yml
+policy deny-shadow: 3 events, 8 of 9 items fired (88.9%)
+
+not fired:
+spec.kprobes[0] kprobe security_file_permission  shadow.yml:7:5
+  binary   /usr/bin/login  shadow.yml:17:9  spec.kprobes[0].selectors[0].matchBinaries[0].values[1]

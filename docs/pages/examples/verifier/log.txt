@@ -1,0 +1,6 @@
+$ bpf-verify -log bad-count.o | grep -E "^(10|11|12|13):|insn 13"
+11: (85) call 0x1 ; R1=map_ptr(map=,ks=4,vs=8) R2=fp-4 R3=pkt(off=34,r=34) R10=fp
+12: (b7) r1 = 0x1 ; R0=map_value_or_null(id=2,map=,ks=4,vs=8) R10=fp
+13: (db) lock *(u64 *)(r0 + 0x0) += r1 ; R0=map_value_or_null(id=2,map=,ks=4,vs=8) R1=scalar(imm=1) R10=fp
+  insn 13: R0 invalid mem access 'map_value_or_null'
+[exit 1]

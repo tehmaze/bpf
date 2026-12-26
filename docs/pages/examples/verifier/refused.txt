@@ -1,0 +1,12 @@
+$ bpf-verify -kernel 5.4,6.1,rhel-9.4 bad-count.o
+kernel Linux 5.4
+kernel Linux 6.1
+kernel rhel-9.4 (5.14.0-427.42.1.el9_4.x86_64, judged by the verifier rules of Linux 5.14)
+
+PROGRAM  5.4      6.1      rhel-9.4
+count    refused  refused  refused
+
+count: refused on 5.4, 6.1, rhel-9.4
+  insn 13: R0 invalid mem access 'map_value_or_null'
+  ./bad-count.c:24: __sync_fetch_and_add(n, 1);
+[exit 1]

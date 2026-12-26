@@ -336,7 +336,10 @@ jobs:
           changed=$(git diff --name-only "$base" HEAD -- \
             'docs/pages/**' \
             'internal/docexamples/**' \
-            cmd/bpf-seccomp/website_test.go)
+            'internal/transcript/**' \
+            cmd/bpf-seccomp/website_test.go \
+            cmd/bpf-verify/website_test.go \
+            tetragon/cmd/bpf-tracing/website_test.go)
           if [ -n "$changed" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
             echo "changed:"

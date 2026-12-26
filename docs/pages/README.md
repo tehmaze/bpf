@@ -24,20 +24,27 @@ and show it with `<CodeBlock>`. Tests keep those files true:
 - Every `examples/**/*.yaml` must validate and compile to classic BPF. A
   file named `bad-*.yaml` must have errors instead.
 - Every `examples/**/*.txt` that starts with `$ ` is a transcript. Each
-  `$ bpf-seccomp ...` or `$ cat FILE` line is run in the transcript's
-  directory, and the output must match. A line may end in `| head -n N` or
+  `$ COMMAND ...` or `$ cat FILE` line is run in the transcript's directory, and
+  the output must match. COMMAND is `bpf-seccomp`, `bpf-verify` or
+  `bpf-tracing`, one per transcript. A line may end in `| head -n N` or
   `| grep -E PATTERN`. A non-zero exit status shows as `[exit N]`.
 - The Go programs are Example functions in `internal/docexamples`, checked by
   `go test`.
+
+`examples/verifier/with-btf.console` is the output of commands that read the BTF of a
+kernel, which is not in the repository, so no test runs them. The objects next to
+it come from `examples/verifier/build.sh`.
 
 After a change that alters output on purpose, rewrite the transcripts and
 review the diff:
 
 ```bash
 go test ./cmd/bpf-seccomp -run TestWebsite -update
+go test ./cmd/bpf-verify -run TestWebsite -update
+go -C tetragon test ./cmd/bpf-tracing -run TestWebsite -update
 ```
 
-Manifests that are not policies (Compose, Kubernetes) use the `.yml`
+Manifests that are not seccomp policies (Compose, Kubernetes, Tetragon) use the `.yml`
 extension so that the policy test skips them.
 
 ## Versions

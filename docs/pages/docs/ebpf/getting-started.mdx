@@ -58,8 +58,8 @@ in either byte order and `ebpf.Encode` writes it back:
 `Decode` keeps fields it does not know, so `Encode` gives back the same bytes
 for any input. `ebpf.New` is where an unknown opcode is refused.
 
-Package `ebpf` does not read ELF object files. Take the bytes of the program
-section from the object with a package such as `debug/elf`.
+For the object files that clang builds, use
+[package `ebpf/object`](object/getting-started.mdx).
 
 ## Run the examples
 
@@ -74,5 +74,7 @@ go test ./internal/docexamples -run ebpf -v
 
 - [eBPF concepts](concepts.mdx) covers the verifier, the memory model, maps,
   helpers and the limits of a run.
+- [bpf-verify](verifier/getting-started.mdx) says whether a kernel would accept
+  the programs of an object.
 - The [API reference](https://pkg.go.dev/github.com/tehmaze/bpf/ebpf) lists
   every builder and option.

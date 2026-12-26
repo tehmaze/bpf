@@ -1,7 +1,7 @@
 ---
 title: Introduction
 slug: /
-description: "What github.com/tehmaze/bpf is, and its three parts: classic BPF, eBPF and seccomp."
+description: "What github.com/tehmaze/bpf is, and its parts: classic BPF, eBPF, seccomp and Tetragon policies."
 ---
 
 import Hero from '@site/../readme/hero.svg';
@@ -11,7 +11,9 @@ import Hero from '@site/../readme/hero.svg';
 `github.com/tehmaze/bpf` runs classic BPF, eBPF and seccomp programs in pure
 Go. Use it to test packet filters and seccomp policies in CI on any operating
 system, to decode, assemble and inspect bytecode, or to compile a seccomp
-policy and decompile one back. Where Linux and a naive implementation
+policy and decompile one back. It also says whether the verifier of a given
+kernel accepts the programs of a clang-built object, and what a Tetragon policy
+does with an event. Where Linux and a naive implementation
 disagree, it does what Linux does.
 
 ```bash
@@ -30,7 +32,10 @@ changed. The API becomes stable with v1.
 |---|---|---|
 | [Classic BPF](cbpf/index.mdx) | `cbpf` | decode, validate, assemble and run classic BPF |
 | [Extended BPF](ebpf/index.mdx) | `ebpf` | decode, verify, assemble and run eBPF, with maps, helpers and tail calls |
+| [Object files](ebpf/object/index.mdx) | `ebpf/object` | run the programs of a clang-built `.o` file, with maps, global data and CO-RE |
+| [Verifier](ebpf/verifier/index.mdx) | `ebpf/verifier`, command `bpf-verify` | say whether a kernel's verifier accepts a program |
 | [Seccomp](seccomp/index.mdx) | `seccomp`, `seccomp/policy`, `seccomp/yamlprofile` | seccomp filters, and a policy language that compiles to OCI and Docker profiles, systemd drop-ins and classic BPF |
+| [Tetragon](tetragon/index.mdx) | `tetragon` (a separate module), command `bpf-tracing` | test Tetragon TracingPolicies against events and kernels |
 
 The API reference of every package is on
 [pkg.go.dev](https://pkg.go.dev/github.com/tehmaze/bpf).

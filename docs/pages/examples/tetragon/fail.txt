@@ -1,0 +1,12 @@
+$ bpf-tracing test -explain -policy shadow.yml sudo.yml
+FAIL sudo.yml:4: sudo reads shadow (security_file_permission): actions: want [NoPost], got [Sigkill]; posted: want false, got true
+    policy deny-shadow, kprobe security_file_permission (spec.kprobes[0], shadow.yml:7:5)
+      selector 0: no match
+        matchBinaries[0] In [/usr/bin/passwd /usr/bin/login]: "/usr/bin/sudo" no match
+        matchArgs[0] arg 0 (file) Equal [/etc/shadow]: "/etc/shadow" match
+      selector 1: match  <- decides
+        matchArgs[0] arg 0 (file) Equal [/etc/shadow]: "/etc/shadow" match
+      actions: Sigkill
+      result: posted, process killed
+1 events, 0 passed, 1 failed, 0 skipped
+[exit 1]

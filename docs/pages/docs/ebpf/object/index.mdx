@@ -1,0 +1,59 @@
+---
+title: Object files
+sidebar_label: Overview
+description: Package ebpf/object reads BPF objects built by clang, with their maps, global data, BTF and CO-RE relocations.
+---
+
+Package `ebpf/object` reads the `.o` files that clang builds for the BPF
+target. The result is a `Collection`: the programs, linked with the functions
+they call, and the definitions of their maps. `Collection.NewVM` creates the
+maps and a VM that runs one program in user space.
+
+[Getting started](getting-started.mdx) runs an XDP program on a packet and
+reads the map it writes.
+
+## What is read from an object
+
+- Programs. The section name gives the type and the attach type, as in libbpf:
+  `SEC("xdp")`, `SEC("kprobe/...")`, `SEC("fentry/...")`.
+- Maps, from `.maps` sections with BTF and from the older `maps` sections.
+- Global variables. `.data`, `.rodata` and `.bss` become maps with one entry.
+  `Collection.Variable` finds a variable by name, and its `Set` method changes
+  the value before the maps are created.
+- BTF and line information, so that a verdict or a disassembly can name the line
+  of the source.
+- Calls of kernel functions and uses of kernel symbols. The object only names
+  them. Give the VM an implementation with `ebpf.WithKfuncs` and
+  `ebpf.WithKsyms`.
+
+## CO-RE relocations
+
+A program built with CO-RE needs the types of the kernel it will run on. Give
+them with `object.WithTargetBTF`:
+
+```go
+kernelBTF, err := btf.LoadFile("vmlinux.btf")
+if err != nil {
+	return err
+}
+coll, err := object.LoadFile("connect.o", object.WithTargetBTF(kernelBTF))
+```
+
+Without the option, a program that needs relocations has an error in
+`Program.Err`, and the other programs of the object load. A relocation that the
+kernel cannot satisfy becomes a call that ends the run with an error, so a
+program that guards the access, for example with `bpf_core_field_exists`, runs.
+
+## Limits
+
+- The package loads nothing into a kernel. To do that, use
+  [cilium/ebpf](https://github.com/cilium/ebpf) or libbpf. The module
+  `github.com/tehmaze/bpf/ebpf/ciliumebpf` takes objects that cilium/ebpf has
+  read.
+- A map type that the interpreter does not have can be read but not created.
+  A program that uses such a map does not run.
+- A VM runs the program with the context you give it. It has no network stack
+  and no tasks of its own.
+
+The API reference is on
+[pkg.go.dev](https://pkg.go.dev/github.com/tehmaze/bpf/ebpf/object).

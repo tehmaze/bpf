@@ -17,7 +17,22 @@ const sidebars = {
       type: 'category',
       label: 'Extended BPF',
       link: {type: 'doc', id: 'ebpf/index'},
-      items: ['ebpf/getting-started', 'ebpf/concepts'],
+      items: [
+        'ebpf/getting-started',
+        'ebpf/concepts',
+        {
+          type: 'category',
+          label: 'Object files',
+          link: {type: 'doc', id: 'ebpf/object/index'},
+          items: ['ebpf/object/getting-started'],
+        },
+        {
+          type: 'category',
+          label: 'Verifier',
+          link: {type: 'doc', id: 'ebpf/verifier/index'},
+          items: ['ebpf/verifier/getting-started', 'ebpf/verifier/ci'],
+        },
+      ],
     },
     {
       type: 'category',
@@ -69,6 +84,12 @@ const sidebars = {
           ],
         },
       ],
+    },
+    {
+      type: 'category',
+      label: 'Tetragon',
+      link: {type: 'doc', id: 'tetragon/index'},
+      items: ['tetragon/getting-started'],
     },
   ],
 };

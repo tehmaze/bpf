@@ -3,6 +3,8 @@
 # "/". Add a pattern only for test data or recorded profiles, never for a
 # build output.
 cbpf/testdata/*
+docs/pages/examples/verifier/*.o
+docs/pages/versioned_examples/*/verifier/*.o
 ebpf/testdata/*
 seccomp/testdata/*
 seccomp/policy/testdata/*

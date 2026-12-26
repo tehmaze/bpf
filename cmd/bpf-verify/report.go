@@ -21,23 +21,23 @@ type report struct {
 // programReport holds the results of one program, in the order of
 // report.Targets.
 type programReport struct {
-	*object.Program
+	Name, Section, Type string
+
 	Results []result
 }
 
-func newReport(name string, c *object.Collection, progs []*object.Program, targets []*target) *report {
-	r := &report{Object: name, Targets: targets}
-
-	for _, p := range progs {
-		pr := programReport{Program: p}
-		for _, t := range targets {
-			pr.Results = append(pr.Results, judge(c, p, t))
+// add judges progs, the same programs of the object on every call, for the
+// next kernel of r.Targets.
+func (r *report) add(c *object.Collection, progs []*object.Program, t *target, log io.Writer) {
+	if r.Programs == nil {
+		for _, p := range progs {
+			r.Programs = append(r.Programs, programReport{Name: p.Name, Section: p.Section, Type: p.Type.String()})
 		}
-
-		r.Programs = append(r.Programs, pr)
 	}
 
-	return r
+	for i, p := range progs {
+		r.Programs[i].Results = append(r.Programs[i].Results, judge(c, p, t, log))
+	}
 }
 
 // status returns the exit status: a refusal outranks an unverified program,
@@ -153,6 +153,9 @@ type (
 		Release string `json:"release,omitempty"`
 		Rules   string `json:"rules"`
 		Default bool   `json:"default,omitempty"`
+
+		BTF        string `json:"btf,omitempty"`
+		BTFWarning string `json:"btfWarning,omitempty"`
 	}
 
 	jsonProgram struct {
@@ -185,11 +188,12 @@ func (r *report) writeJSON(w io.Writer) error {
 	for _, t := range r.Targets {
 		out.Kernels = append(out.Kernels, jsonKernel{
 			Name: t.Name, Release: t.Release, Rules: t.Rules.String(), Default: t.Default,
+			BTF: t.BTF, BTFWarning: t.BTFWarning,
 		})
 	}
 
 	for _, p := range r.Programs {
-		jp := jsonProgram{Name: p.Name, Section: p.Section, Type: p.Type.String()}
+		jp := jsonProgram{Name: p.Name, Section: p.Section, Type: p.Type}
 
 		for i, res := range p.Results {
 			jr := jsonResult{

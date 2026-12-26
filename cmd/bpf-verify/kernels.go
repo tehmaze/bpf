@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf/btf"
 	"github.com/tehmaze/bpf/kernel"
 )
 
@@ -26,19 +27,31 @@ type target struct {
 	// Default is set when the command chose the kernel.
 	Default bool
 
+	// BTF is the file with the BTF of the kernel, or empty, and BTFWarning
+	// says what shows that the file is from another kernel.
+	BTF        string
+	BTFWarning string
+
 	set *kernel.Set
+	btf *btf.Spec
 }
 
 // String describes the kernel for the head of the text output.
 func (t *target) String() string {
+	s := "Linux " + t.Name
+
 	switch {
 	case t.Default:
-		return fmt.Sprintf("Linux %s (the newest release known; choose others with -kernel)", t.Name)
+		s += " (the newest release known; choose others with -kernel)"
 	case t.Release != "":
-		return fmt.Sprintf("%s (%s, judged by the verifier rules of Linux %s)", t.Name, t.Release, t.Rules)
+		s = fmt.Sprintf("%s (%s, judged by the verifier rules of Linux %s)", t.Name, t.Release, t.Rules)
 	}
 
-	return "Linux " + t.Name
+	if t.BTF != "" {
+		s += ", with the BTF in " + t.BTF
+	}
+
+	return s
 }
 
 // release matches a kernel release such as 5.10 or 5.10.270. It leaves out

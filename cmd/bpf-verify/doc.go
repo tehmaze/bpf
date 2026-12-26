@@ -14,9 +14,38 @@
 //     releases (5.10) and the names of distribution profiles (rhel-9.4). The
 //     default is the newest mainline release that the module knows, and the
 //     output names it. The patch level of a release is ignored.
+//   - -btf FILE: the BTF of the kernel, see below. With several kernels, give
+//     NAME=FILE for each kernel that has a file; NAME is as in -kernel. A file
+//     name with an equals sign needs that form too.
+//   - -set NAME=VALUE: set a global variable of the object before the check, as
+//     a loader does. VALUE is a number (decimal, 0x, 0o or 0b, negative for a
+//     signed variable), true, false, or "hex:" and the bytes of the variable.
+//     Repeat the flag for more variables.
 //   - -prog NAME: judge one program. The default is every program of the
 //     object, also those that a loader leaves out unless asked (SEC("?...")).
+//   - -log: write the walk of the verifier to standard error, one line per
+//     instruction with the state of the registers before it. It takes one
+//     kernel and one program.
 //   - -format FORMAT: text, the default, or json.
+//
+// # Kernel BTF
+//
+// CO-RE relocations, and programs that attach to a kernel function, an LSM hook
+// or an iterator, are judged against the types of the kernel. Without them such
+// a program is unverified. FILE is the BTF of the kernel, raw or in an ELF
+// file, and may be compressed with gzip. A machine that runs the kernel has it
+// in /sys/kernel/btf/vmlinux; a vmlinux with debug information has it as well.
+//
+// The command writes a warning to standard error when the file shows that it is
+// from another kernel, and still gives the verdicts. A vmlinux names its
+// release. Raw BTF does not: the command compares the helpers and the program,
+// map and attach types in it with those of the kernel. That does not tell every
+// release from the next, such as 7.2 from 7.3, nor two patch levels or two
+// configurations of one release.
+//
+// The BTF of vmlinux does not describe what modules add. A program that needs a
+// kernel function which is not in the file is unverified, unless it declares
+// the function weak: then it is judged as on a kernel without the function.
 //
 // # Verdicts
 //
@@ -34,8 +63,14 @@
 // every map of the object fails on a kernel that lacks the type of any map,
 // also for the programs that do not use it.
 //
+// Nor does the command do what a loader changes in a program for an older
+// kernel. The best known case is bpf_probe_read_kernel, which libbpf and
+// cilium/ebpf replace with bpf_probe_read before Linux 5.5: the command refuses
+// the program there.
+//
 // The answer is about the load. Whether the program can be attached is not
-// checked.
+// checked. A section that names no real function or hook, for the loader to
+// fill in, leaves the program unverified.
 //
 // A distribution profile says what the vendor kernel has: program types, map
 // types, helpers and instructions. The rules of the verifier are those of the
@@ -65,7 +100,8 @@
 //	}
 //
 // The results are in the order of the kernels. A kernel that the command chose
-// has "default": true. An unverified result has a "missing" list when it lacks
+// has "default": true. With -btf a kernel has "btf", the file, and "btfWarning"
+// when the file looks like that of another kernel. An unverified result has a "missing" list when it lacks
 // an input: "kernel BTF", "kernel symbols", "kernel config", "program type",
 // "attach target" or "function bodies". Members without a value are left out.
 //

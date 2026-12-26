@@ -21,7 +21,14 @@ flags:
   -kernel LIST    kernels to judge for, comma separated: mainline releases
                   (5.10) and distribution profiles (rhel-9.4); the newest
                   mainline release known by default
+  -btf FILE       BTF of the kernel: a vmlinux, or /sys/kernel/btf/vmlinux of a
+                  machine that runs it; with several kernels, NAME=FILE for
+                  each (repeatable)
+  -set NAME=VALUE set a global variable of the object, .rodata included, to a
+                  number, true, false or hex:BYTES (repeatable)
   -prog NAME      judge this program only
+  -log            write the verifier log of one program on one kernel to
+                  standard error
   -format FORMAT  text (the default) or json
 
 exit status:
@@ -55,6 +62,12 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	kernels := fs.String("kernel", "", "")
 	prog := fs.String("prog", "", "")
 	format := fs.String("format", "text", "")
+	log := fs.Bool("log", false, "")
+
+	var btfs, sets []string
+
+	fs.Func("btf", "", func(s string) error { btfs = append(btfs, s); return nil })
+	fs.Func("set", "", func(s string) error { sets = append(sets, s); return nil })
 
 	if err := fs.Parse(args); errors.Is(err, flag.ErrHelp) {
 		say(stdout, "%s", usage)
@@ -79,22 +92,54 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return fail(fmt.Errorf("-kernel: %w", err))
 	}
 
-	c, err := load(fs.Arg(0), stdin)
+	if err := addBTF(btfs, targets); err != nil {
+		return fail(fmt.Errorf("-btf: %w", err))
+	}
+
+	data, err := read(fs.Arg(0), stdin)
 	if err != nil {
 		return fail(err)
 	}
 
-	progs := c.Programs
-	if *prog != "" {
-		p := c.Program(*prog)
-		if p == nil {
-			return fail(fmt.Errorf("-prog: %s has no program %q (it has %s)", fs.Arg(0), *prog, programList(c)))
+	r := &report{Object: fs.Arg(0), Targets: targets}
+
+	// CO-RE relocations make the programs differ between kernels.
+	for _, t := range targets {
+		c, err := load(data, t)
+		if err != nil {
+			return fail(fmt.Errorf("%s: %w", fs.Arg(0), err))
 		}
 
-		progs = []*object.Program{p}
-	}
+		if err := setVariables(c, sets); err != nil {
+			return fail(fmt.Errorf("-set: %w", err))
+		}
 
-	r := newReport(fs.Arg(0), c, progs, targets)
+		progs := c.Programs
+		if *prog != "" {
+			p := c.Program(*prog)
+			if p == nil {
+				return fail(fmt.Errorf("-prog: %s has no program %q (it has %s)", fs.Arg(0), *prog, programList(c)))
+			}
+
+			progs = []*object.Program{p}
+		}
+
+		var w io.Writer
+
+		if *log {
+			if len(targets) > 1 || len(progs) > 1 {
+				return fail(errors.New("-log: choose one kernel with -kernel and one program with -prog"))
+			}
+
+			w = stderr
+		}
+
+		if t.BTFWarning != "" {
+			say(stderr, "bpf-verify: warning: %s may not be the BTF of %s: %s\n", t.BTF, t.Name, t.BTFWarning)
+		}
+
+		r.add(c, progs, t, w)
+	}
 
 	write := r.writeText
 	if *format == "json" {
@@ -108,28 +153,31 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	return r.status()
 }
 
-// load reads the object in the file name, or on stdin when name is "-". An
-// object without programs is an error: nothing would be judged, which must
-// not pass for success.
-func load(name string, stdin io.Reader) (*object.Collection, error) {
-	read := func() ([]byte, error) { return os.ReadFile(name) }
+// read returns the content of the file name, or of stdin when name is "-".
+func read(name string, stdin io.Reader) ([]byte, error) {
 	if name == "-" {
-		read = func() ([]byte, error) { return io.ReadAll(stdin) }
+		return io.ReadAll(stdin)
 	}
 
-	data, err := read()
+	return os.ReadFile(name)
+}
+
+// load reads an object for the kernel t. An object without programs is an
+// error: nothing would be judged, which must not pass for success.
+func load(data []byte, t *target) (*object.Collection, error) {
+	// One CPU keeps the per-CPU maps small; the verdicts do not depend on it.
+	opts := []object.Option{object.WithCPUs(1), object.WithSectionPrefixes()}
+	if t.btf != nil {
+		opts = append(opts, object.WithTargetBTF(t.btf))
+	}
+
+	c, err := object.Load(bytes.NewReader(data), opts...)
 	if err != nil {
 		return nil, err
 	}
 
-	// One CPU keeps the per-CPU maps small; the verdicts do not depend on it.
-	c, err := object.Load(bytes.NewReader(data), object.WithCPUs(1))
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", name, err)
-	}
-
 	if len(c.Programs) == 0 {
-		return nil, fmt.Errorf("%s: the object has no programs", name)
+		return nil, errors.New("the object has no programs")
 	}
 
 	return c, nil

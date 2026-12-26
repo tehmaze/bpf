@@ -31,6 +31,7 @@ func exec(t *testing.T, stdin string, args ...string) (code int, stdout, stderr 
 
 func TestExitStatus(t *testing.T) {
 	xdp := netprogDir + "xdp_parse.o"
+	config := objectDir + "config.bpfel.o"
 
 	for _, tt := range []struct {
 		name string
@@ -62,6 +63,18 @@ func TestExitStatus(t *testing.T) {
 		{"future release", []string{"-kernel", "99.0", xdp}, exitUsage, "", `unknown release "99.0"`},
 		{"release zero", []string{"-kernel", "0.0", xdp}, exitUsage, "", `invalid kernel version "0.0"`},
 		{"release that never was", []string{"-kernel", "5.20", xdp}, exitUsage, "", "the last 5.x release is 5.19"},
+		{"set", []string{"-set", "cfg_port=0x1f90", "-set", "cfg_enable=false", "-set", "cfg_mac=hex:010203040506", config}, exitOK, "accepted", ""},
+		{"set without value", []string{"-set", "cfg_port", config}, exitUsage, "", `"cfg_port": want NAME=VALUE`},
+		{"set unknown", []string{"-set", "nope=1", config}, exitUsage, "", `unknown variable: "nope"`},
+		{"set too large", []string{"-set", "cfg_port=65536", config}, exitUsage, "", "65536 does not fit in 16 bits"},
+		{"set a structure", []string{"-set", "cfg_mac=1", config}, exitUsage, "", "the variable has 6 bytes"},
+		{"log on several kernels", []string{"-log", "-kernel", "6.1,7.3", xdp}, exitUsage, "", "-log: choose one kernel"},
+		{"log of several programs", []string{"-log", objectDir + "progtypes.bpfel.o"}, exitUsage, "", "-log: choose one kernel"},
+		{"BTF without a kernel name", []string{"-kernel", "6.1,7.3", "-btf", "vmlinux", xdp}, exitUsage, "", "as in 6.1=vmlinux"},
+		{"BTF of another kernel", []string{"-kernel", "6.1,7.3", "-btf", "5.10=vmlinux", xdp}, exitUsage, "", "5.10 is not one of the kernels"},
+		{"BTF of an unknown kernel", []string{"-btf", "rhel-3=vmlinux", xdp}, exitUsage, "", `unknown kernel "rhel-3"`},
+		{"missing BTF", []string{"-btf", "vmlinux", xdp}, exitUsage, "", "-btf: open vmlinux: "},
+		{"not BTF", []string{"-btf", "main.go", xdp}, exitUsage, "", "-btf: main.go: "},
 		{"release string", []string{"-kernel", "5.10.0-9-amd64", xdp}, exitUsage, "", "unknown kernel"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -255,7 +268,7 @@ func TestSourceLine(t *testing.T) {
 	p.Instructions[0] = ebpf.LdxB(ebpf.R0, ebpf.R0, 0) // R0 holds nothing yet
 	c.Programs[0] = &p
 
-	res := judge(c, &p, mainline(newestRelease()))
+	res := judge(c, &p, mainline(newestRelease()), nil)
 
 	want, ok := p.Lines.Lookup(0)
 	if !ok {
@@ -317,7 +330,7 @@ func TestUnusedMap(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if r := judge(c, c.Programs[0], target); r.Verdict != accepted {
+		if r := judge(c, c.Programs[0], target, nil); r.Verdict != accepted {
 			t.Errorf("%s: %+v", v, r)
 		}
 	}

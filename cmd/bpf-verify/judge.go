@@ -4,11 +4,13 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/btf"
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/object"
 	"github.com/tehmaze/bpf/ebpf/progs"
@@ -88,12 +90,13 @@ func refuseAt(p *object.Program, insn int, reason string) result {
 	return r
 }
 
-// judge returns the verdict on program p of c for the kernel t.
+// judge returns the verdict on program p of c for the kernel t, and writes the
+// verifier log to log unless it is nil.
 //
 // The walk of ebpf/verifier decides, with everything the object says about the
 // program. It does not look at what a kernel refuses before its verifier runs,
 // such as a map type that the kernel lacks, so judge checks that as well.
-func judge(c *object.Collection, p *object.Program, t *target) result {
+func judge(c *object.Collection, p *object.Program, t *target, log io.Writer) result {
 	switch {
 	case c.ByteOrder == binary.BigEndian:
 		return unsure("the object is big-endian, and the known kernels are little-endian")
@@ -110,12 +113,21 @@ func judge(c *object.Collection, p *object.Program, t *target) result {
 	}
 
 	if p.Instructions == nil {
-		return unlinked(p)
+		return unlinked(p, t)
 	}
 
 	c = withMaps(c, used)
 
-	rec := &recorder{checker: verifier.New(verifier.WithFeatures(t.set)), own: p.Instructions}
+	opts := []verifier.Option{verifier.WithFeatures(t.set)}
+	if t.btf != nil {
+		opts = append(opts, verifier.WithKernelBTF(t.btf))
+	}
+
+	if log != nil {
+		opts = append(opts, verifier.WithLog(log))
+	}
+
+	rec := &recorder{checker: verifier.New(opts...)}
 
 	_, err := c.NewVM(p.Name, append(bindings(c, p), ebpf.WithVerifier(rec))...)
 	if rec.asked {
@@ -123,45 +135,83 @@ func judge(c *object.Collection, p *object.Program, t *target) result {
 	} else if err != nil {
 		// The interpreter could not take the program, which says nothing
 		// about the kernel, unless the program is malformed.
-		return malformed(c, p, t.set, err)
+		return malformed(c, p, opts, err)
 	}
 
 	r := verdictOf(p, err)
 
-	// Whether the kernel has a symbol, and so which value the program sees,
-	// is not in the object. The walk has no answer that holds either way.
 	for _, i := range p.Externs {
-		if e := c.Externs[i]; e.Kind == ebpf.ExternKsym {
-			missing := inputKernelSymbols
-			if e.Typed {
-				missing = inputKernelBTF
-			}
-
-			r = unsure("the program uses the kernel symbol "+e.Name, missing)
-
-			break
+		if u, ok := unresolved(c, c.Externs[i], t); ok {
+			return u
 		}
 	}
 
 	return r
 }
 
-// recorder keeps the answer of the checker for the program own.
-// Collection.NewVM asks the verifier about the programs in program arrays
-// too, before it asks about own; those have a verdict of their own.
+// unresolved returns the result for a program that uses the extern e of c when
+// it is not known whether the kernel t has e, and so what the program sees. The
+// walk has no answer then that holds either way.
+func unresolved(c *object.Collection, e *object.Extern, t *target) (result, bool) {
+	if e.Kind == ebpf.ExternKfunc {
+		// A module may have the function, or the loader refuse the program.
+		if t.btf == nil || e.Weak || t.btf.Func(e.Name) != nil {
+			return result{}, false
+		}
+
+		return unsure("the kernel function "+e.Name+" is not in the kernel's BTF", inputKernelSymbols), true
+	}
+
+	missing := inputKernelSymbols
+
+	switch {
+	case t.btf == nil:
+		if e.Typed {
+			missing = inputKernelBTF
+		}
+	case t.Rules.Compare(ksymsByBTF) < 0:
+	case e.Typed:
+		// BTF describes the per-CPU variables only, and not of every kernel.
+		if len(t.btf.TypesByName(e.Name, btf.KindVar)) == 1 || e.Weak && t.btf.Datasec(".data..percpu") != nil {
+			return result{}, false
+		}
+	case calls(c, e.Name):
+		// The address of a kernel function that the program tests before it
+		// calls the function. Other symbols without a type are numbers.
+		if t.btf.Func(e.Name) != nil || e.Weak && hasFuncs(t.btf) {
+			return result{}, false
+		}
+	}
+
+	return unsure("the program uses the kernel symbol "+e.Name, missing), true
+}
+
+// ksymsByBTF is the first release that finds a kernel symbol by its BTF.
+var ksymsByBTF = bpf.KernelVersion{Major: 5, Minor: 10}
+
+// calls reports whether a program of c calls the kernel function name.
+func calls(c *object.Collection, name string) bool {
+	return slices.ContainsFunc(c.Externs, func(e *object.Extern) bool {
+		return e.Kind == ebpf.ExternKfunc && e.Name == name
+	})
+}
+
+// hasFuncs reports whether spec describes functions at all.
+func hasFuncs(spec *btf.Spec) bool {
+	return slices.ContainsFunc(spec.Types, func(t btf.Type) bool { return t.Kind == btf.KindFunc })
+}
+
+// recorder keeps the answer of the checker.
 type recorder struct {
 	checker *verifier.Checker
-	own     []ebpf.Instruction
 	asked   bool
 	err     error
 }
 
 // Verify implements [ebpf.Verifier]. It never refuses, so that NewVM goes on.
 func (r *recorder) Verify(insns []ebpf.Instruction, in ebpf.VerifyInput) (ebpf.VerifyOutput, error) {
-	if slices.Equal(insns, r.own) {
-		_, r.err = r.checker.Verify(insns, in)
-		r.asked = true
-	}
+	_, r.err = r.checker.Verify(insns, in)
+	r.asked = true
 
 	return ebpf.VerifyOutput{}, ebpf.ErrNotVerified
 }
@@ -280,8 +330,8 @@ func usedMaps(c *object.Collection, p *object.Program) map[int]bool {
 }
 
 // withMaps returns c with a small array in the place of every map that is not
-// used. A map that a program does not use has no part in its verdict, also
-// when the kernel or the interpreter lacks its type.
+// used, and without the programs in program arrays: neither has a part in the
+// verdict on a program, and the interpreter may lack what they need.
 func withMaps(c *object.Collection, used map[int]bool) *object.Collection {
 	view := *c
 	view.Maps = slices.Clone(c.Maps)
@@ -289,6 +339,10 @@ func withMaps(c *object.Collection, used map[int]bool) *object.Collection {
 	for i, m := range view.Maps {
 		if !used[i] {
 			view.Maps[i] = &object.MapSpec{Name: m.Name, Type: maps.TypeArray, KeySize: 4, ValueSize: 4, MaxEntries: 1}
+		} else if m.Type == maps.TypeProgArray {
+			empty := *m
+			empty.Slots = nil
+			view.Maps[i] = &empty
 		}
 	}
 
@@ -296,7 +350,7 @@ func withMaps(c *object.Collection, used map[int]bool) *object.Collection {
 }
 
 // unlinked explains a program that the object reader could not link.
-func unlinked(p *object.Program) result {
+func unlinked(p *object.Program, t *target) result {
 	r := unsure(plain(p.Err))
 
 	for _, m := range []struct {
@@ -307,7 +361,7 @@ func unlinked(p *object.Program) result {
 		{object.ErrKconfig, inputKernelConfig},
 		{object.ErrUnresolvedFunc, inputFunctions},
 	} {
-		if errors.Is(p.Err, m.err) {
+		if errors.Is(p.Err, m.err) && (m.in != inputKernelBTF || t.btf == nil) {
 			r.Missing = append(r.Missing, m.in)
 		}
 	}
@@ -334,9 +388,9 @@ func verdictOf(p *object.Program, err error) result {
 	r := unsure("no rules for: " + reason)
 
 	switch {
-	case strings.Contains(reason, "without the kernel's BTF"):
+	case errors.Is(err, verifier.ErrNeedKernelBTF):
 		r.Missing = []input{inputKernelBTF}
-	case strings.Contains(reason, "without an attach target"):
+	case errors.Is(err, verifier.ErrNeedAttachTarget):
 		r.Missing = []input{inputAttachTarget}
 	}
 
@@ -346,7 +400,7 @@ func verdictOf(p *object.Program, err error) result {
 // malformed judges a program that ebpf.New refused with err before it asked
 // the verifier. The structural rules are the kernel's too, so the verifier is
 // asked about them alone, for the kernel's message.
-func malformed(c *object.Collection, p *object.Program, set *kernel.Set, err error) result {
+func malformed(c *object.Collection, p *object.Program, opts []verifier.Option, err error) result {
 	if errors.Is(err, bpf.ErrInvalidInstruction) || errors.Is(err, bpf.ErrInvalidProgram) {
 		in := &verifier.Program{Instructions: p.Instructions, Type: p.Type, AttachType: p.AttachType, AttachTo: p.AttachTo}
 
@@ -357,7 +411,7 @@ func malformed(c *object.Collection, p *object.Program, set *kernel.Set, err err
 			})
 		}
 
-		_, verr := verifier.Verify(in, verifier.WithFeatures(set))
+		_, verr := verifier.Verify(in, opts...)
 
 		var e *verifier.Error
 		if errors.As(verr, &e) && e.Kind == verifier.KindStructure {

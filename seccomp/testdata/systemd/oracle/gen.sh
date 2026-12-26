@@ -42,6 +42,13 @@
 # the errno of mount, reboot and more as the unit sees them, is
 # <unit>.probe, next to a control run without the drop-in (<unit>.control).
 #
+# MemoryDenyWriteExecute= has no filter to dump where systemd 254 or later runs
+# on Linux 6.3 or later: systemd then calls prctl(PR_SET_MDWE) and installs the
+# filter only if the kernel refuses that. For a drop-in of that directive alone
+# and a process without filters, a one-shot unit under the same drop-in reads
+# the setting back with prctl(PR_GET_MDWE). If it is on, the run reports so and
+# writes no dump; if not, the unit fails.
+#
 # SAFETY: this installs ordinary seccomp filters only. It loads no eBPF
 # program and runs nothing but the sleeper under the filters.
 set -euo pipefail
@@ -69,6 +76,24 @@ trap 'rm -rf "$tmp"' EXIT
 # The helper is static, so it runs in every distro image.
 (cd "$root/seccomp/testdata/systemd/oracle/oraclectl" && GOWORK=off CGO_ENABLED=0 GOOS=linux GOARCH=$goarch go build -o "$tmp/oraclectl" .)
 (cd "$root/seccomp/testdata/systemd/oracle/oraclectl" && GOWORK=off go run . sleeper "$machine" "$tmp/sleeper")
+
+# mdwe_only reports whether the only directive that drop-in $1 sets is
+# MemoryDenyWriteExecute=yes; empty assignments reset a list.
+mdwe_only() {
+	[ "$(grep -Ev '^(#|\[|[A-Za-z]+=$|$)' "$1")" = "MemoryDenyWriteExecute=yes" ]
+}
+
+# mdwe_set runs a one-shot unit under drop-in $3 (of unit $2, in container $1)
+# and reports whether the process has PR_MDWE_REFUSE_EXEC_GAIN set.
+mdwe_set() {
+	{
+		printf '[Unit]\nDescription=systemd oracle mdwe %s\n\n[Service]\nType=oneshot\nExecStart=/usr/local/bin/oraclectl mdwe\nStandardOutput=file:/run/sdo-%s.mdwe\n' "$2" "$2"
+		cat "$3"
+	} | docker exec -i "$1" sh -c "cat > /etc/systemd/system/sdo-$2-mdwe.service"
+	docker exec "$1" systemctl daemon-reload
+	docker exec "$1" systemctl start "sdo-$2-mdwe.service" &&
+		[ "$(docker exec "$1" cat "/run/sdo-$2.mdwe")" = 1 ]
+}
 
 want=("$@")
 
@@ -190,11 +215,19 @@ while IFS=$'\t' read -r dir version family base build; do
 			continue
 		fi
 		pid=$(docker exec "$ctr" systemctl show -p MainPID --value "sdo-$unit.service")
-		if ! docker exec "$ctr" oraclectl dump "$pid" >"$out/$dir/$machine/$unit.filters"; then
-			echo "   FAIL $unit: dump failed" >&2
+		rc=0
+		docker exec "$ctr" oraclectl dump "$pid" >"$out/$dir/$machine/$unit.filters" 2>"$tmp/dump.err" || rc=$?
+		if [ "$rc" -ne 0 ]; then
 			rm -f "$out/$dir/$machine/$unit.filters"
-			failed=1
 			docker exec "$ctr" systemctl stop "sdo-$unit.service" || true
+			# Status 3 of oraclectl dump: the process has no filter.
+			if [ "$rc" -eq 3 ] && mdwe_only "$conf" && mdwe_set "$ctr" "$unit" "$conf"; then
+				echo "   ok   $unit (no filter: systemd used prctl(PR_SET_MDWE))"
+				continue
+			fi
+			cat "$tmp/dump.err" >&2
+			echo "   FAIL $unit: dump failed" >&2
+			failed=1
 			continue
 		fi
 		docker exec "$ctr" systemctl stop "sdo-$unit.service"

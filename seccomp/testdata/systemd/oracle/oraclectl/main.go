@@ -1,11 +1,12 @@
 // Command oraclectl is the small helper of the systemd oracle (see ../gen.sh).
 //
-// It has three jobs, both static and dependency-free so that gen.sh can build
+// It has four jobs. It is static and dependency-free, so that gen.sh can build
 // it on the host and copy it into any distro container:
 //
 //	oraclectl sleeper ARCH FILE   write a tiny static ELF that sleeps forever
 //	oraclectl dump PID            dump the seccomp filters of PID
 //	oraclectl probe               call mount, reboot and a few more, print errnos
+//	oraclectl mdwe                print the flags of prctl(PR_GET_MDWE) of itself
 //
 // The sleeper is what a fixture unit runs. A normal binary would die under
 // a strict SystemCallFilter before it got to sleep (the dynamic loader alone
@@ -18,10 +19,13 @@
 //
 //	filter INDEX COUNT
 //	0123456789abcdef      (one sock_filter, 8 bytes in the tracee's byte order)
+//
+// It exits with status 3 when PID has no seccomp filter.
 package main
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"os"
 	"runtime"
@@ -35,6 +39,11 @@ const ptraceSeccompGetFilter = 0x420c
 
 // wall is __WALL: wait for any child, also those of other thread groups.
 const wall = 0x40000000
+
+// exitNoFilter is the exit status of dump for a process without a filter.
+const exitNoFilter = 3
+
+var errNoFilter = errors.New("no seccomp filter")
 
 func main() {
 	if len(os.Args) < 2 {
@@ -58,18 +67,25 @@ func main() {
 		err = dump(os.Args[2])
 	case "probe":
 		err = probe()
+	case "mdwe":
+		err = mdwe()
 	default:
 		usage()
 	}
 
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "oraclectl:", err)
+
+		if errors.Is(err, errNoFilter) {
+			os.Exit(exitNoFilter)
+		}
+
 		os.Exit(1)
 	}
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: oraclectl sleeper aarch64|x86_64 FILE | oraclectl dump PID | oraclectl probe")
+	fmt.Fprintln(os.Stderr, "usage: oraclectl sleeper aarch64|x86_64 FILE | oraclectl dump PID | oraclectl probe | oraclectl mdwe")
 	os.Exit(2)
 }
 
@@ -97,12 +113,13 @@ func dump(arg string) error {
 	for i := 0; ; i++ {
 		// With a nil buffer the kernel returns the number of instructions.
 		n, _, errno := syscall.Syscall6(syscall.SYS_PTRACE, ptraceSeccompGetFilter, uintptr(pid), uintptr(i), 0, 0, 0)
-		if errno == syscall.ENOENT {
-			if i == 0 {
-				return fmt.Errorf("pid %d has no seccomp filter", pid)
-			}
-
+		if errno == syscall.ENOENT && i > 0 {
 			return nil
+		}
+
+		// The kernel answers EINVAL for a process that is not in filter mode.
+		if errno == syscall.EINVAL && i == 0 {
+			return fmt.Errorf("pid %d: %w", pid, errNoFilter)
 		}
 
 		if errno != 0 {

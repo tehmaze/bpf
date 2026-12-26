@@ -7,6 +7,13 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `bpf-verify`: a command that says for every program of a BPF object whether
+  the verifier of a kernel accepts it, for mainline releases and distribution
+  profiles, as text or JSON.
+- Releases have `bpf-verify` binaries next to `bpf-seccomp`.
+
 ## [0.3.0] - 2026-12-26
 
 ### Added

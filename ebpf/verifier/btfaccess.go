@@ -241,7 +241,7 @@ func (w *walker) btfLoad(regno int, r *regState, insnOff, size int, signed bool)
 	}
 	spec := w.c.kernelBTF
 	if spec == nil || w.trace == nil && !r.BTFTrusted && !r.BTFUntrusted && !r.BTFCopy && r.Ref == 0 {
-		return regState{}, notImpl("load through a BTF pointer without the kernel's BTF")
+		return regState{}, need(ErrNeedKernelBTF, "load through a BTF pointer without the kernel's BTF")
 	}
 	if w.trace == nil && !w.p.GPL && w.c.since(6, 6) {
 		// Linux 6.1 takes the load.

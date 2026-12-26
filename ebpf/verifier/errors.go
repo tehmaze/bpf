@@ -83,6 +83,33 @@ func (k Kind) String() string {
 // there is one.
 var ErrNotImplemented = errors.New("verifier: not implemented")
 
+// Errors for an input that a program needs and the caller did not give. The
+// error of [Verify] wraps one of them together with [ErrNotImplemented].
+var (
+	// ErrNeedKernelBTF is for a program that needs [WithKernelBTF].
+	ErrNeedKernelBTF = errors.New("verifier: the kernel's BTF is missing")
+
+	// ErrNeedAttachTarget is for a program that needs [Program.AttachTo].
+	ErrNeedAttachTarget = errors.New("verifier: the attach target is missing")
+)
+
+// needError is an [ErrNotImplemented] that the caller can cure with an input.
+type needError struct {
+	msg string
+
+	// input is one of the ErrNeed errors.
+	input error
+}
+
+func (e *needError) Error() string { return ErrNotImplemented.Error() + ": " + e.msg }
+
+func (e *needError) Unwrap() []error { return []error{ErrNotImplemented, e.input} }
+
+// need builds the error for a missing input.
+func need(input error, format string, args ...any) error {
+	return &needError{msg: fmt.Sprintf(format, args...), input: input}
+}
+
 // Error is a rejection. Msg is worded as the kernel words it in its log,
 // for example "R1 invalid mem access 'scalar'".
 type Error struct {

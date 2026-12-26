@@ -127,10 +127,10 @@ func isTraceType(t progs.Type) bool {
 // one: which hooks a program may attach to and which may sleep.
 func resolveTarget(p *Program, c *config) (*traceTarget, error) {
 	if c.kernelBTF == nil {
-		return nil, notImpl("%v programs without the kernel's BTF", p.Type)
+		return nil, need(ErrNeedKernelBTF, "%v programs without the kernel's BTF", p.Type)
 	}
 	if p.AttachTo == "" {
-		return nil, notImpl("%v program without an attach target", p.Type)
+		return nil, need(ErrNeedAttachTarget, "%v program without an attach target", p.Type)
 	}
 	if !c.since(5, 10) {
 		return nil, notImpl("%v programs before Linux 5.10", p.Type)

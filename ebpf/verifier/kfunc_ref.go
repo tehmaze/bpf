@@ -97,7 +97,7 @@ func (w *walker) currentTask(st *verifierState) error {
 // kernelStruct returns the ID of struct name in the kernel's BTF.
 func (w *walker) kernelStruct(name string) (uint32, error) {
 	if w.c.kernelBTF == nil {
-		return 0, notImpl("struct %s without the kernel's BTF", name)
+		return 0, need(ErrNeedKernelBTF, "struct %s without the kernel's BTF", name)
 	}
 	ts := w.c.kernelBTF.TypesByName(name, btf.KindStruct)
 	if len(ts) != 1 {

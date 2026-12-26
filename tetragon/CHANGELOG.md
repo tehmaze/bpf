@@ -9,6 +9,8 @@ and the module intends to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-26
+
 ### Added
 
 - `tetragon`: parses, evaluates and lints USDT probes;
@@ -67,9 +69,7 @@ and the module intends to follow [Semantic Versioning](https://semver.org/).
 - `bpf-tracing lint` flags a uprobe `Override` on kernels without uprobe
   register writes (Linux 6.18).
 
-### Changed
-
-- `tetragon`: shared filter maps now cover `InMap`, `NotInMap`, uprobe and USDT
+- `tetragon`: shared filter maps cover `InMap`, `NotInMap`, uprobe and USDT
   hooks, so a policy with several hooks can change verdict, as Tetragon does.
 - `-no-uprobe-multi` and `EvalOptions.NoUprobeMulti` evaluate uprobes and USDT
   probes attached one by one, as Tetragon does on arm64.

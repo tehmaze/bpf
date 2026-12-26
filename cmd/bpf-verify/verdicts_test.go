@@ -2,15 +2,19 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"debug/elf"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/tehmaze/bpf"
 )
 
 // oracleDir holds what real kernels said about the programs of the clang
@@ -227,6 +231,92 @@ func TestObjects(t *testing.T) {
 
 	if counts[refused] == 0 {
 		t.Error("no program is refused")
+	}
+}
+
+const verdictsHead = `# What Linux said about the programs of ebpf/testdata/netprog and
+# ebpf/testdata/object, loaded one by one with the maps of their object. The
+# kernels are those that internal/harness/vmrun/kernels.txt pins, and
+# TestObjectFixtures of internal/harness/loadcheck loads the programs.
+#
+# A: the kernel loaded the program. R: the kernel refused it. I: the load
+# says nothing about the program, for an input or a map could not be made.
+`
+
+// TestUpdateVerdicts writes testdata/verdicts.tsv from the records of
+// TestObjectFixtures of internal/harness/loadcheck, which says how to make
+// them. BPF_VERIFY_RESULTS names the directory with a file per kernel.
+func TestUpdateVerdicts(t *testing.T) {
+	dir := os.Getenv("BPF_VERIFY_RESULTS")
+	if dir == "" {
+		t.Skip("BPF_VERIFY_RESULTS is not set")
+	}
+
+	files, err := filepath.Glob(filepath.Join(dir, "*.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var (
+		releases = map[string]bpf.KernelVersion{}
+		cells    = map[string]map[string]string{}
+	)
+
+	for _, file := range files {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		for l := range bytes.Lines(data) {
+			var r struct{ Suite, Feature, Kernel, Release, Verdict string }
+			if err := json.Unmarshal(l, &r); err != nil {
+				t.Fatalf("%s: %v", file, err)
+			}
+
+			cell, ok := map[string]string{"present": "A", "absent": "R", "inconclusive": "I"}[r.Verdict]
+			if r.Suite != "objects" || !ok {
+				t.Fatalf("%s: unexpected record %s", file, l)
+			}
+
+			release, _, _ := strings.Cut(r.Release, "-")
+
+			if releases[release], err = bpf.ParseKernelVersion(r.Kernel); err != nil {
+				t.Fatal(err)
+			}
+
+			if cells[r.Feature] == nil {
+				cells[r.Feature] = map[string]string{}
+			}
+
+			cells[r.Feature][release] = cell
+		}
+	}
+
+	// A partial run would drop columns of the table.
+	if want := len(readRecorded(t, "testdata/verdicts.tsv", "objects").kernels); len(releases) < want {
+		t.Fatalf("records of %d kernels, the table has %d", len(releases), want)
+	}
+
+	kernels := slices.SortedFunc(maps.Keys(releases), func(a, b string) int { return releases[a].Compare(releases[b]) })
+	out := verdictsHead + "#suite\tprogram\t" + strings.Join(kernels, "\t") + "\n"
+
+	for _, name := range slices.Sorted(maps.Keys(cells)) {
+		row := make([]string, len(kernels))
+		judged := false
+
+		for i, k := range kernels {
+			row[i] = cmp.Or(cells[name][k], "I")
+			judged = judged || row[i] != "I"
+		}
+
+		if judged {
+			out += "objects\t" + name + "\t" + strings.Join(row, "\t") + "\n"
+		}
+	}
+
+	if err := os.WriteFile("testdata/verdicts.tsv", []byte(out), 0o644); err != nil {
+		t.Fatal(err)
 	}
 }
 

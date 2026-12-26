@@ -1,6 +1,7 @@
 # What Linux said about the programs of ebpf/testdata/netprog and
 # ebpf/testdata/object, loaded one by one with the maps of their object. The
-# kernels are those that internal/harness/vmrun/kernels.txt pins.
+# kernels are those that internal/harness/vmrun/kernels.txt pins, and
+# TestObjectFixtures of internal/harness/loadcheck loads the programs.
 #
 # A: the kernel loaded the program. R: the kernel refused it. I: the load
 # says nothing about the program, for an input or a map could not be made.

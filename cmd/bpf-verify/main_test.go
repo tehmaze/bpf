@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"slices"
 	"strings"
@@ -41,7 +42,7 @@ func TestExitStatus(t *testing.T) {
 		stdout, stderr string
 	}{
 		{"accepted", []string{xdp}, exitOK, "accepted", ""},
-		{"accepted on an old release", []string{"-kernel", "4.19", xdp}, exitOK, "4.19", ""},
+		{"accepted on several", []string{"-kernel", "4.19,rhel-9.4", xdp}, exitOK, "rhel-9.4", ""},
 		{"help", []string{"-h"}, exitOK, "exit status:", ""},
 		{"refused", []string{"-prog", "cgroup_skb_prog", objectDir + "progtypes.bpfel.o"}, exitRefused, "refused", ""},
 		{"refused and unverified", []string{objectDir + "progtypes.bpfel.o"}, exitRefused, "unverified", ""},
@@ -53,8 +54,10 @@ func TestExitStatus(t *testing.T) {
 		{"missing file", []string{"missing.o"}, exitUsage, "", "missing.o"},
 		{"not an object", []string{"main.go"}, exitUsage, "", "bpf-verify: main.go: "},
 		{"unknown flag", []string{"-x", xdp}, exitUsage, "", "-x"},
+		{"unknown format", []string{"-format", "xml", xdp}, exitUsage, "", `unknown format "xml"`},
 		{"unknown program", []string{"-prog", "nope", xdp}, exitUsage, "", `no program "nope" (it has xdp_parse)`},
-		{"unknown kernel", []string{"-kernel", "rhel-3", xdp}, exitUsage, "", `unknown kernel "rhel-3"`},
+		{"unknown profile", []string{"-kernel", "5.10,rhel-3", xdp}, exitUsage, "", `unknown kernel "rhel-3"`},
+		{"empty kernel", []string{"-kernel", "5.10,", xdp}, exitUsage, "", "empty kernel name"},
 		{"old release", []string{"-kernel", "4.18", xdp}, exitUsage, "", `unknown release "4.18"`},
 		{"future release", []string{"-kernel", "99.0", xdp}, exitUsage, "", `unknown release "99.0"`},
 		{"release zero", []string{"-kernel", "0.0", xdp}, exitUsage, "", `invalid kernel version "0.0"`},
@@ -87,17 +90,22 @@ func TestNoPrograms(t *testing.T) {
 }
 
 func TestText(t *testing.T) {
-	code, stdout, stderr := exec(t, "", "-kernel", "6.1", objectDir+"maps.bpfel.o")
+	code, stdout, stderr := exec(t, "", "-kernel", "5.4,6.1,7.3", objectDir+"maps.bpfel.o")
 
-	const want = `kernel Linux 6.1
+	const want = `kernel Linux 5.4
+kernel Linux 6.1
+kernel Linux 7.3
 
-PROGRAM     6.1
-tail_a      accepted
-tail_b      accepted
-maps_entry  refused
-maps_inner  accepted
+PROGRAM     5.4       6.1       7.3
+tail_a      accepted  accepted  accepted
+tail_b      accepted  accepted  accepted
+maps_entry  refused   refused   accepted
+maps_inner  accepted  accepted  accepted
 
-maps_entry: refused
+maps_entry: refused on 5.4
+  map events: the kernel has no map type ringbuf
+
+maps_entry: refused on 6.1
   insn 58: program of this type cannot use helper get_current_pid_tgid#14
   ./src/maps.c:135
 `
@@ -127,12 +135,110 @@ func TestDefaultKernel(t *testing.T) {
 	}
 }
 
+func TestParseTargets(t *testing.T) {
+	targets, err := parseTargets("6.1, rhel-9,5.10.270,rhel-9.8,5.10")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var names []string
+	for _, tt := range targets {
+		names = append(names, tt.Name+"="+tt.Rules.String())
+	}
+
+	if want := []string{"6.1=6.1", "rhel-9.8=5.14", "5.10=5.10"}; !slices.Equal(names, want) {
+		t.Errorf("targets %q, want %q", names, want)
+	}
+}
+
+func TestJSON(t *testing.T) {
+	data, err := os.ReadFile(objectDir + "maps.bpfel.o")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	code, stdout, _ := exec(t, string(data), "-format", "json", "-prog", "maps_entry", "-kernel", "rhel-9.4,5.4,7.3", "-")
+	if code != exitRefused {
+		t.Errorf("exit %d", code)
+	}
+
+	const want = `{
+  "object": "-",
+  "kernels": [
+    {
+      "name": "rhel-9.4",
+      "release": "RELEASE",
+      "rules": "5.14"
+    },
+    {
+      "name": "5.4",
+      "rules": "5.4"
+    },
+    {
+      "name": "7.3",
+      "rules": "7.3"
+    }
+  ],
+  "programs": [
+    {
+      "name": "maps_entry",
+      "section": "xdp",
+      "type": "xdp",
+      "results": [
+        {
+          "kernel": "rhel-9.4",
+          "verdict": "refused",
+          "reason": "program of this type cannot use helper get_current_pid_tgid#14",
+          "insn": 58,
+          "line": {
+            "file": "./src/maps.c",
+            "line": 135,
+            "column": 19
+          }
+        },
+        {
+          "kernel": "5.4",
+          "verdict": "refused",
+          "reason": "map events: the kernel has no map type ringbuf"
+        },
+        {
+          "kernel": "7.3",
+          "verdict": "accepted"
+        }
+      ]
+    }
+  ]
+}
+`
+
+	set, err := kernel.Profile("rhel-9.4")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if want := strings.Replace(want, "RELEASE", set.Release(), 1); stdout != want {
+		t.Errorf("got %s", stdout)
+	}
+}
+
 // TestInsnZero checks that a refusal of the first instruction keeps its
-// number.
+// number in both formats.
 func TestInsnZero(t *testing.T) {
-	_, stdout, _ := exec(t, "", "-kernel", "4.19", "-prog", "globals_xdp", objectDir+"globals.bpfel.o")
-	if !strings.Contains(stdout, "insn 0: ") {
+	args := []string{"-kernel", "4.19", "-prog", "globals_xdp", objectDir + "globals.bpfel.o"}
+
+	if _, stdout, _ := exec(t, "", args...); !strings.Contains(stdout, "insn 0: ") {
 		t.Errorf("no insn 0 in:\n%s", stdout)
+	}
+
+	_, stdout, _ := exec(t, "", append([]string{"-format", "json"}, args...)...)
+
+	var r jsonReport
+	if err := json.Unmarshal([]byte(stdout), &r); err != nil {
+		t.Fatal(err)
+	}
+
+	if insn := r.Programs[0].Results[0].Insn; insn == nil || *insn != 0 {
+		t.Errorf("insn %v, want 0", insn)
 	}
 }
 
@@ -181,7 +287,7 @@ func TestMissing(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			for _, p := range judgeAll(t, data, []string{"7.3"}).Programs {
+			for _, p := range judgeJSON(t, data, []string{"7.3"}).Programs {
 				if r := p.Results[0]; p.Name == tt.prog && (r.Verdict != unverified || r.Reason == "" || !slices.Equal(r.Missing, tt.want)) {
 					t.Errorf("got %+v, want missing %q", r, tt.want)
 				}

@@ -1,8 +1,10 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
+	"strings"
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/kernel"
@@ -10,8 +12,16 @@ import (
 
 // target is a kernel that the programs are judged for.
 type target struct {
-	// Name is the release, such as "5.10".
+	// Name is the release ("5.10") or the profile name ("rhel-9.4").
 	Name string
+
+	// Release is what uname -r prints on the kernel that a profile was
+	// measured on, and is empty for a mainline release.
+	Release string
+
+	// Rules is the mainline release whose verifier rules apply. For a
+	// profile it is the release that the distribution kernel is based on.
+	Rules bpf.KernelVersion
 
 	// Default is set when the command chose the kernel.
 	Default bool
@@ -21,8 +31,11 @@ type target struct {
 
 // String describes the kernel for the head of the text output.
 func (t *target) String() string {
-	if t.Default {
-		return fmt.Sprintf("Linux %s (the newest release known; choose another with -kernel)", t.Name)
+	switch {
+	case t.Default:
+		return fmt.Sprintf("Linux %s (the newest release known; choose others with -kernel)", t.Name)
+	case t.Release != "":
+		return fmt.Sprintf("%s (%s, judged by the verifier rules of Linux %s)", t.Name, t.Release, t.Rules)
 	}
 
 	return "Linux " + t.Name
@@ -30,7 +43,7 @@ func (t *target) String() string {
 
 // release matches a kernel release such as 5.10 or 5.10.270. It leaves out
 // the release strings of distribution kernels, which are not a mainline
-// kernel.
+// kernel: they have profiles.
 var release = regexp.MustCompile(`^[0-9]+\.[0-9]+(\.[0-9]+)?$`)
 
 // lastMinor is the last release of each finished major version since 4.
@@ -69,36 +82,78 @@ func newestRelease() bpf.KernelVersion {
 
 // mainline returns the target of a mainline release.
 func mainline(v bpf.KernelVersion) *target {
-	return &target{Name: v.String(), set: kernel.Mainline(v)}
+	return &target{Name: v.String(), Rules: v, set: kernel.Mainline(v)}
 }
 
-// parseTarget reads the value of -kernel. An empty name selects the newest
-// release.
-func parseTarget(name string) (*target, error) {
-	if name == "" {
+// parseTargets reads the value of -kernel. An empty list selects the newest
+// release. A kernel that is named twice, also by an alias, counts once.
+func parseTargets(list string) ([]*target, error) {
+	if list == "" {
 		t := mainline(newestRelease())
 		t.Default = true
 
-		return t, nil
+		return []*target{t}, nil
 	}
 
-	if !release.MatchString(name) {
-		return nil, fmt.Errorf("unknown kernel %q (want a release such as 5.10)", name)
+	var (
+		out  []*target
+		seen = map[string]bool{}
+	)
+
+	for name := range strings.SplitSeq(list, ",") {
+		t, err := parseTarget(strings.TrimSpace(name))
+		if err != nil {
+			return nil, err
+		}
+
+		if !seen[t.Name] {
+			seen[t.Name] = true
+			out = append(out, t)
+		}
 	}
 
-	v, err := bpf.ParseKernelVersion(name)
+	return out, nil
+}
+
+func parseTarget(name string) (*target, error) {
+	if name == "" {
+		return nil, errors.New("empty kernel name")
+	}
+
+	if release.MatchString(name) {
+		v, err := bpf.ParseKernelVersion(name)
+		if err != nil {
+			return nil, err
+		}
+
+		oldest, newest := knownReleases()
+		if v.Compare(oldest) < 0 || v.Compare(newest) > 0 {
+			return nil, fmt.Errorf("unknown release %q (known: %s to %s)", name, oldest, newest)
+		}
+
+		if last, ok := lastMinor[v.Major]; ok && v.Minor > last {
+			return nil, fmt.Errorf("unknown release %q (the last %d.x release is %d.%d)", name, v.Major, v.Major, last)
+		}
+
+		return mainline(v), nil
+	}
+
+	set, err := kernel.Profile(name)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("unknown kernel %q (want a release such as 5.10, or one of %s)", name, profileList())
 	}
 
-	oldest, newest := knownReleases()
-	if v.Compare(oldest) < 0 || v.Compare(newest) > 0 {
-		return nil, fmt.Errorf("unknown release %q (known: %s to %s)", name, oldest, newest)
+	return &target{Name: set.Name(), Release: set.Release(), Rules: set.Kernel(), set: set}, nil
+}
+
+// profileList lists the names that -kernel takes besides releases.
+func profileList() string {
+	var names []string
+
+	for _, p := range kernel.Profiles() {
+		names = append(names, p.Name)
+		names = append(names, p.Aliases...)
 	}
 
-	if last, ok := lastMinor[v.Major]; ok && v.Minor > last {
-		return nil, fmt.Errorf("unknown release %q (the last %d.x release is %d.%d)", name, v.Major, v.Major, last)
-	}
-
-	return mainline(v), nil
+	return strings.Join(names, ", ")
 }

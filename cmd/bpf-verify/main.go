@@ -18,12 +18,14 @@ Says for every program of a BPF object whether a kernel's verifier accepts it.
 FILE.o is an object built by clang, or "-" for standard input.
 
 flags:
-  -kernel RELEASE  mainline release to judge for, such as 5.10; the newest
-                   release known by default
-  -prog NAME       judge this program only
+  -kernel LIST    kernels to judge for, comma separated: mainline releases
+                  (5.10) and distribution profiles (rhel-9.4); the newest
+                  mainline release known by default
+  -prog NAME      judge this program only
+  -format FORMAT  text (the default) or json
 
 exit status:
-  0  every program is accepted
+  0  every program is accepted on every kernel
   1  a program is refused
   2  usage error, or FILE.o cannot be read
   3  no program is refused, and at least one is unverified
@@ -50,8 +52,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("bpf-verify", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.Usage = func() {}
-	release := fs.String("kernel", "", "")
+	kernels := fs.String("kernel", "", "")
 	prog := fs.String("prog", "", "")
+	format := fs.String("format", "text", "")
 
 	if err := fs.Parse(args); errors.Is(err, flag.ErrHelp) {
 		say(stdout, "%s", usage)
@@ -67,7 +70,11 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return exitUsage
 	}
 
-	t, err := parseTarget(*release)
+	if *format != "text" && *format != "json" {
+		return fail(fmt.Errorf("-format: unknown format %q (want text or json)", *format))
+	}
+
+	targets, err := parseTargets(*kernels)
 	if err != nil {
 		return fail(fmt.Errorf("-kernel: %w", err))
 	}
@@ -87,8 +94,14 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		progs = []*object.Program{p}
 	}
 
-	r := newReport(c, progs, t)
-	if err := r.writeText(stdout); err != nil {
+	r := newReport(fs.Arg(0), c, progs, targets)
+
+	write := r.writeText
+	if *format == "json" {
+		write = r.writeJSON
+	}
+
+	if err := write(stdout); err != nil {
 		return fail(err)
 	}
 

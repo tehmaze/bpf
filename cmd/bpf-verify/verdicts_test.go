@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"debug/elf"
 	"encoding/binary"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -91,45 +92,21 @@ func TestDisagrees(t *testing.T) {
 	}
 }
 
-// answers are the results of the programs of an object, one per kernel.
-type answers struct {
-	Programs []programAnswers
-}
-
-type programAnswers struct {
-	Name    string
-	Results []answer
-}
-
-type answer struct {
-	Kernel string
-	result
-}
-
-// judgeAll returns the results of the command for an object on every kernel.
-func judgeAll(t *testing.T, data []byte, kernels []string) answers {
+// judgeJSON runs the command on an object and returns its report.
+func judgeJSON(t *testing.T, object []byte, kernels []string) jsonReport {
 	t.Helper()
 
-	c, err := load("-", bytes.NewReader(data))
-	if err != nil {
+	code, stdout, stderr := exec(t, string(object), "-format", "json", "-kernel", strings.Join(kernels, ","), "-")
+	if code == exitUsage {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+
+	var r jsonReport
+	if err := json.Unmarshal([]byte(stdout), &r); err != nil {
 		t.Fatal(err)
 	}
 
-	all := answers{Programs: make([]programAnswers, len(c.Programs))}
-
-	for _, k := range kernels {
-		target, err := parseTarget(k)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		for i, p := range newReport(c, c.Programs, target).Programs {
-			all.Programs[i].Name = p.Name
-			all.Programs[i].Results = append(all.Programs[i].Results, answer{target.Name, p.Result})
-		}
-	}
-
-	return all
+	return r
 }
 
 // readMessages reads the messages the kernels gave for the programs of suite,
@@ -181,7 +158,7 @@ func TestClangFixtures(t *testing.T) {
 			want = unverified
 		}
 
-		for i, r := range judgeAll(t, buildObject(section, code), rec.kernels).Programs[0].Results {
+		for i, r := range judgeJSON(t, buildObject(section, code), rec.kernels).Programs[0].Results {
 			if msg := disagrees(r.Verdict, cells[i]); msg != "" || r.Verdict != want {
 				t.Errorf("%s on %s: %s, want %s: %s (%s)", name, r.Kernel, r.Verdict, want, msg, r.Reason)
 			}
@@ -195,8 +172,8 @@ func TestClangFixtures(t *testing.T) {
 
 			located++
 
-			if r.Insn != insn {
-				t.Errorf("%s on %s: refused at %d (%s), the kernel said insn %d", name, r.Kernel, r.Insn, r.Reason, insn)
+			if r.Insn == nil || *r.Insn != insn {
+				t.Errorf("%s on %s: refused at %v (%s), the kernel said insn %d", name, r.Kernel, r.Insn, r.Reason, insn)
 			}
 		}
 	}
@@ -210,7 +187,7 @@ func TestClangFixtures(t *testing.T) {
 // objects of ebpf/testdata, accepted programs among them.
 func TestObjects(t *testing.T) {
 	rec := readRecorded(t, "testdata/verdicts.tsv", "objects")
-	reports := map[string]answers{}
+	reports := map[string]jsonReport{}
 	counts := map[verdict]int{}
 
 	for name, cells := range rec.cells {
@@ -222,10 +199,10 @@ func TestObjects(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			reports[file] = judgeAll(t, data, rec.kernels)
+			reports[file] = judgeJSON(t, data, rec.kernels)
 		}
 
-		i := slices.IndexFunc(reports[file].Programs, func(p programAnswers) bool { return p.Name == prog })
+		i := slices.IndexFunc(reports[file].Programs, func(p jsonProgram) bool { return p.Name == prog })
 		if i < 0 {
 			t.Errorf("%s: no such program", name)
 
@@ -286,7 +263,7 @@ func TestSelftests(t *testing.T) {
 			continue
 		}
 
-		for _, p := range judgeAll(t, data, rec.kernels).Programs {
+		for _, p := range judgeJSON(t, data, rec.kernels).Programs {
 			name := file + ":" + p.Name
 			if name == strictCase {
 				continue

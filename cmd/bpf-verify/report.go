@@ -1,30 +1,40 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
+	"reflect"
 	"strings"
 	"text/tabwriter"
 
 	"github.com/tehmaze/bpf/ebpf/object"
 )
 
-// report holds the verdicts on the programs of one object for one kernel.
+// report holds the verdicts on the programs of one object.
 type report struct {
-	Target   *target
+	Object   string
+	Targets  []*target
 	Programs []programReport
 }
 
+// programReport holds the results of one program, in the order of
+// report.Targets.
 type programReport struct {
 	*object.Program
-	Result result
+	Results []result
 }
 
-func newReport(c *object.Collection, progs []*object.Program, t *target) *report {
-	r := &report{Target: t}
+func newReport(name string, c *object.Collection, progs []*object.Program, targets []*target) *report {
+	r := &report{Object: name, Targets: targets}
 
 	for _, p := range progs {
-		r.Programs = append(r.Programs, programReport{Program: p, Result: judge(c, p, t)})
+		pr := programReport{Program: p}
+		for _, t := range targets {
+			pr.Results = append(pr.Results, judge(c, p, t))
+		}
+
+		r.Programs = append(r.Programs, pr)
 	}
 
 	return r
@@ -36,31 +46,49 @@ func (r *report) status() int {
 	status := exitOK
 
 	for _, p := range r.Programs {
-		switch p.Result.Verdict {
-		case accepted:
-		case refused:
-			return exitRefused
-		default:
-			status = exitUnverified
+		for _, res := range p.Results {
+			switch res.Verdict {
+			case accepted:
+			case refused:
+				return exitRefused
+			default:
+				status = exitUnverified
+			}
 		}
 	}
 
 	return status
 }
 
-// writeText writes the kernel, a table of verdicts and a paragraph for every
-// verdict that needs a reason.
+// writeText writes the kernels, a table of verdicts and a paragraph for every
+// verdict that needs a reason. Kernels with the same reason share one.
 func (r *report) writeText(w io.Writer) error {
 	var b strings.Builder
 
-	say(&b, "kernel %s\n\n", r.Target)
+	for _, t := range r.Targets {
+		say(&b, "kernel %s\n", t)
+	}
+
+	b.WriteString("\n")
 
 	tw := tabwriter.NewWriter(&b, 0, 0, 2, ' ', 0)
 
-	say(tw, "PROGRAM\t%s\n", r.Target.Name)
+	say(tw, "PROGRAM")
+
+	for _, t := range r.Targets {
+		say(tw, "\t%s", t.Name)
+	}
+
+	say(tw, "\n")
 
 	for _, p := range r.Programs {
-		say(tw, "%s\t%s\n", p.Name, p.Result.Verdict)
+		say(tw, "%s", p.Name)
+
+		for _, res := range p.Results {
+			say(tw, "\t%s", res.Verdict)
+		}
+
+		say(tw, "\n")
 	}
 
 	if err := tw.Flush(); err != nil {
@@ -68,7 +96,7 @@ func (r *report) writeText(w io.Writer) error {
 	}
 
 	for _, p := range r.Programs {
-		p.writeReason(&b)
+		p.writeReasons(&b, r.Targets)
 	}
 
 	_, err := io.WriteString(w, b.String())
@@ -76,25 +104,119 @@ func (r *report) writeText(w io.Writer) error {
 	return err
 }
 
-func (p *programReport) writeReason(b *strings.Builder) {
-	res := p.Result
-	if res.Verdict == accepted {
-		return
+func (p *programReport) writeReasons(b *strings.Builder, targets []*target) {
+	done := make([]bool, len(targets))
+
+	for i, res := range p.Results {
+		if done[i] || res.Verdict == accepted {
+			continue
+		}
+
+		var names []string
+
+		for j := i; j < len(targets); j++ {
+			if !done[j] && reflect.DeepEqual(res, p.Results[j]) {
+				done[j] = true
+
+				names = append(names, targets[j].Name)
+			}
+		}
+
+		say(b, "\n%s: %s on %s\n", p.Name, res.Verdict, strings.Join(names, ", "))
+
+		if res.Insn >= 0 {
+			say(b, "  insn %d: %s\n", res.Insn, res.Reason)
+		} else {
+			say(b, "  %s\n", res.Reason)
+		}
+
+		if l := res.Line; l != nil {
+			say(b, "  %s\n", strings.TrimSuffix(fmt.Sprintf("%s:%d: %s", l.File, l.Line, l.Text), ": "))
+		}
+
+		for _, in := range res.Missing {
+			say(b, "  missing: %s\n", in)
+		}
+	}
+}
+
+// The JSON form of a report. Fields are only added to it.
+type (
+	jsonReport struct {
+		Object   string        `json:"object"`
+		Kernels  []jsonKernel  `json:"kernels"`
+		Programs []jsonProgram `json:"programs"`
 	}
 
-	say(b, "\n%s: %s\n", p.Name, res.Verdict)
-
-	if res.Insn >= 0 {
-		say(b, "  insn %d: %s\n", res.Insn, res.Reason)
-	} else {
-		say(b, "  %s\n", res.Reason)
+	jsonKernel struct {
+		Name    string `json:"name"`
+		Release string `json:"release,omitempty"`
+		Rules   string `json:"rules"`
+		Default bool   `json:"default,omitempty"`
 	}
 
-	if l := res.Line; l != nil {
-		say(b, "  %s\n", strings.TrimSuffix(fmt.Sprintf("%s:%d: %s", l.File, l.Line, l.Text), ": "))
+	jsonProgram struct {
+		Name    string       `json:"name"`
+		Section string       `json:"section"`
+		Type    string       `json:"type"`
+		Results []jsonResult `json:"results"`
 	}
 
-	for _, in := range res.Missing {
-		say(b, "  missing: %s\n", in)
+	jsonResult struct {
+		Kernel  string    `json:"kernel"`
+		Verdict verdict   `json:"verdict"`
+		Reason  string    `json:"reason,omitempty"`
+		Insn    *int      `json:"insn,omitempty"`
+		Line    *jsonLine `json:"line,omitempty"`
+		Missing []input   `json:"missing,omitempty"`
 	}
+
+	jsonLine struct {
+		File   string `json:"file"`
+		Line   int    `json:"line"`
+		Column int    `json:"column,omitempty"`
+		Text   string `json:"text,omitempty"`
+	}
+)
+
+func (r *report) writeJSON(w io.Writer) error {
+	out := jsonReport{Object: r.Object}
+
+	for _, t := range r.Targets {
+		out.Kernels = append(out.Kernels, jsonKernel{
+			Name: t.Name, Release: t.Release, Rules: t.Rules.String(), Default: t.Default,
+		})
+	}
+
+	for _, p := range r.Programs {
+		jp := jsonProgram{Name: p.Name, Section: p.Section, Type: p.Type.String()}
+
+		for i, res := range p.Results {
+			jr := jsonResult{
+				Kernel: r.Targets[i].Name, Verdict: res.Verdict, Reason: res.Reason, Missing: res.Missing,
+			}
+			if res.Insn >= 0 {
+				jr.Insn = &res.Insn
+			}
+
+			if res.Line != nil {
+				l := jsonLine(*res.Line)
+				jr.Line = &l
+			}
+
+			jp.Results = append(jp.Results, jr)
+		}
+
+		out.Programs = append(out.Programs, jp)
+	}
+
+	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+
+	if err := enc.Encode(out); err != nil {
+		return fmt.Errorf("write JSON: %w", err)
+	}
+
+	return nil
 }

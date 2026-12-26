@@ -71,6 +71,14 @@ jobs:
         id: corpus
         continue-on-error: true
         run: make -C internal/harness corpus
+      # corpus-test fetches the kernels whose BTF is not here. Only the BTF is
+      # cached: the kernel jobs cache the images.
+      - name: Cache the BTF of the pinned kernels
+        if: steps.corpus.outcome == 'success'
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.cache/bpf-loadcheck/*/vmlinux.*btf
+          key: kernel-btf-${{ hashFiles('internal/harness/vmrun/kernels.txt') }}
       - name: Compare the pure-Go verifier with the corpus
         if: steps.corpus.outcome == 'success'
         run: |

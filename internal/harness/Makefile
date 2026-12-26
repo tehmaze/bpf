@@ -15,7 +15,7 @@ BUILD     := $(ROOT)/build
 TESTFLAGS ?=
 
 .PHONY: ci build vet lint test vuln loadcheck-host loadcheck loadcheck-matrix loadcheck-refresh loadcheck-clean \
-	corpus corpus-test profiles profiles-refresh profiles-docs refresh-replay tetragonvm-smoke tetragonvm-smoke-arm64
+	corpus kernel-btf corpus-test profiles profiles-refresh profiles-docs refresh-replay tetragonvm-smoke tetragonvm-smoke-arm64
 
 ci: build vet lint test vuln
 
@@ -46,6 +46,7 @@ loadcheck-host: $(BUILD)/loadcheck.test
 #   make loadcheck-matrix         run them in every pinned kernel, then aggregate
 #   make loadcheck-refresh        re-pin the kernel images (needs network)
 #   make corpus                   build the Linux verifier selftests into build/selftests (needs docker and network)
+#   make kernel-btf               extract the BTF of every pinned kernel (needs network)
 #   make corpus-test              compare the pure-Go verifiers and interpreter with that corpus
 #
 # When build/selftests exists, the loadcheck targets also mount it in the guest
@@ -177,8 +178,14 @@ testmod:
 		cp "$$rel/bpf_testmod.ko" "$$rel/BUILD.txt" "$(BUILD)/testmod/$$rel/"; \
 	done
 
+# The BTF of every pinned kernel, extracted into the kernel cache (vmlinux.btf).
+# The verifier needs it to judge tracing and LSM programs, and the corpus tests
+# read it only from the cache.
+kernel-btf:
+	BPF_FETCH_KERNELS=1 go test -count=1 -run TestCachedKernels ./kernelbtf/
+
 # Set SELFTESTS_RESULTS=/abs/file to also write one JSON line per case.
-corpus-test:
+corpus-test: kernel-btf
 	BPF_SELFTESTS_DIR="$(BUILD)/selftests" go test -run 'TestCorpus|TestFeaturesCorpus' -v ./selftests/ ./corpus/
 	BPF_SELFTESTS_DIR="$(BUILD)/selftests" go test -run TestAgreement -timeout 60m -v ./agreement/
 

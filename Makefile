@@ -171,16 +171,22 @@ docs: docs/pages/node_modules
 docs-serve: docs/pages/node_modules
 	cd docs/pages && npm run start
 
-# release-check fails unless the tree is ready to be tagged vVERSION and
+# MODULE selects the module that release-check and dist work on: empty for the
+# library, tetragon for the Tetragon module and its bpf-tracing command.
+MODULE =
+RELEASE_TAG = $(if $(MODULE),$(MODULE)/)v$(VERSION)
+
+# release-check fails unless the tree is ready to be tagged RELEASE_TAG and
 # prints the release notes; the release workflow runs it again on the tag.
 release-check:
-	@test -n "$(VERSION)" || { echo "usage: make release-check VERSION=x.y.z"; exit 2; }
-	@scripts/release-check.sh $(VERSION)
+	@test -n "$(VERSION)" || { echo "usage: make release-check VERSION=x.y.z [MODULE=tetragon]"; exit 2; }
+	@scripts/release-check.sh $(RELEASE_TAG)
 
-# dist builds the bpf-seccomp release binaries and SHA256SUMS into dist/.
+# dist builds the release binaries of the module's command, SHA256SUMS and
+# SHA3-256SUMS into dist/.
 dist:
-	@test -n "$(VERSION)" || { echo "usage: make dist VERSION=x.y.z"; exit 2; }
-	scripts/dist.sh $(VERSION)
+	@test -n "$(VERSION)" || { echo "usage: make dist VERSION=x.y.z [MODULE=tetragon]"; exit 2; }
+	scripts/dist.sh $(RELEASE_TAG)
 
 # docs-version freezes the documentation of REF (default: the working tree)
 # as site version VERSION, before the release is tagged:

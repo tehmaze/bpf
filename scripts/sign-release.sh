@@ -1,7 +1,8 @@
 #!/bin/sh
 # sign-release.sh TAG
 #
-# Signs the checksum files of the GitHub release TAG with the SSH key in
+# Signs the checksum files of the GitHub release TAG, vX.Y.Z or
+# tetragon/vX.Y.Z, with the SSH key in
 # user.signingkey (git config), through the SSH agent, and uploads
 # SHA256SUMS.sig and SHA3-256SUMS.sig to the release. The release workflow
 # builds the binaries and cannot reach that key, so this runs on the machine
@@ -21,6 +22,9 @@
 set -eu
 
 tag=${1:?usage: sign-release.sh TAG}
+# shellcheck source-path=SCRIPTDIR source=lib/release-tag.sh
+. "$(dirname "$0")/lib/release-tag.sh"
+release_tag "$tag"
 repo=tehmaze/bpf
 key=$(git config --get user.signingkey) || { echo "sign-release: set git config user.signingkey" >&2; exit 2; }
 key=$(eval echo "$key")
@@ -28,7 +32,7 @@ signers=$(pwd)/.github/allowed_signers
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-gh release download "$tag" --repo "$repo" --dir "$work" --pattern 'bpf-seccomp-*' --pattern SHA256SUMS --pattern SHA3-256SUMS
+gh release download "$tag" --repo "$repo" --dir "$work" --pattern "$release_command-*" --pattern SHA256SUMS --pattern SHA3-256SUMS
 cd "$work"
 
 if command -v sha256sum >/dev/null; then sha256sum --check --quiet SHA256SUMS; else shasum -a 256 --check --quiet SHA256SUMS; fi
@@ -44,7 +48,7 @@ done <SHA3-256SUMS
 echo "checksums match"
 
 if [ "${NO_ATTESTATION:-}" != 1 ]; then
-	for f in bpf-seccomp-*; do
+	for f in "$release_command"-*; do
 		gh attestation verify "$f" --repo "$repo" >/dev/null
 	done
 	echo "attestations verified"

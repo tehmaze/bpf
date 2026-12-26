@@ -55,6 +55,10 @@ type result struct {
 
 	// Missing are the inputs an unverified program lacks.
 	Missing []input
+
+	// Rewrites are the helpers that were replaced before the check, as a
+	// loader does for the kernel.
+	Rewrites []rewrite
 }
 
 // line is a line of source code.
@@ -91,12 +95,21 @@ func refuseAt(p *object.Program, insn int, reason string) result {
 }
 
 // judge returns the verdict on program p of c for the kernel t, and writes the
-// verifier log to log unless it is nil.
+// verifier log to log unless it is nil. It changes p as a loader does for t.
+func judge(c *object.Collection, p *object.Program, t *target, log io.Writer) result {
+	rewrites := rewriteProbeReads(p, t.set)
+	r := check(c, p, t, log)
+	r.Rewrites = rewrites
+
+	return r
+}
+
+// check returns the verdict on program p of c as it is.
 //
 // The walk of ebpf/verifier decides, with everything the object says about the
 // program. It does not look at what a kernel refuses before its verifier runs,
-// such as a map type that the kernel lacks, so judge checks that as well.
-func judge(c *object.Collection, p *object.Program, t *target, log io.Writer) result {
+// such as a map type that the kernel lacks, so check does that as well.
+func check(c *object.Collection, p *object.Program, t *target, log io.Writer) result {
 	switch {
 	case c.ByteOrder == binary.BigEndian:
 		return unsure("the object is big-endian, and the known kernels are little-endian")

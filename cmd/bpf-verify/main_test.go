@@ -32,6 +32,7 @@ func exec(t *testing.T, stdin string, args ...string) (code int, stdout, stderr 
 func TestExitStatus(t *testing.T) {
 	xdp := netprogDir + "xdp_parse.o"
 	config := objectDir + "config.bpfel.o"
+	types := objectDir + "progtypes.bpfel.o"
 
 	for _, tt := range []struct {
 		name string
@@ -68,6 +69,10 @@ func TestExitStatus(t *testing.T) {
 		{"set unknown", []string{"-set", "nope=1", config}, exitUsage, "", `unknown variable: "nope"`},
 		{"set too large", []string{"-set", "cfg_port=65536", config}, exitUsage, "", "65536 does not fit in 16 bits"},
 		{"set a structure", []string{"-set", "cfg_mac=1", config}, exitUsage, "", "the variable has 6 bytes"},
+		{"attach without target", []string{"-attach", "fentry_prog", types}, exitUsage, "", `"fentry_prog": want PROGRAM=TARGET`},
+		{"attach unknown program", []string{"-attach", "nope=f", xdp}, exitUsage, "", `no program "nope" (the object has xdp_parse)`},
+		{"attach XDP", []string{"-attach", "xdp_parse=f", xdp}, exitUsage, "", "no part in the verdict on a program of type xdp"},
+		{"attach twice", []string{"-attach", "fentry_prog=a", "-attach", "fentry_prog=b", types}, exitUsage, "", "fentry_prog: a second target"},
 		{"log on several kernels", []string{"-log", "-kernel", "6.1,7.3", xdp}, exitUsage, "", "-log: choose one kernel"},
 		{"log of several programs", []string{"-log", objectDir + "progtypes.bpfel.o"}, exitUsage, "", "-log: choose one kernel"},
 		{"BTF without a kernel name", []string{"-kernel", "6.1,7.3", "-btf", "vmlinux", xdp}, exitUsage, "", "as in 6.1=vmlinux"},

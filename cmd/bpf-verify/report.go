@@ -23,6 +23,9 @@ type report struct {
 type programReport struct {
 	Name, Section, Type string
 
+	// AttachTo is the target that the program was judged with.
+	AttachTo string
+
 	Results []result
 }
 
@@ -31,7 +34,7 @@ type programReport struct {
 func (r *report) add(c *object.Collection, progs []*object.Program, t *target, log io.Writer) {
 	if r.Programs == nil {
 		for _, p := range progs {
-			r.Programs = append(r.Programs, programReport{Name: p.Name, Section: p.Section, Type: p.Type.String()})
+			r.Programs = append(r.Programs, programReport{Name: p.Name, Section: p.Section, Type: p.Type.String(), AttachTo: p.AttachTo})
 		}
 	}
 
@@ -108,7 +111,7 @@ func (p *programReport) writeReasons(b *strings.Builder, targets []*target) {
 	done := make([]bool, len(targets))
 
 	for i, res := range p.Results {
-		if done[i] || res.Verdict == accepted {
+		if done[i] || res.Verdict == accepted && res.Rewrites == nil {
 			continue
 		}
 
@@ -124,9 +127,10 @@ func (p *programReport) writeReasons(b *strings.Builder, targets []*target) {
 
 		say(b, "\n%s: %s on %s\n", p.Name, res.Verdict, strings.Join(names, ", "))
 
-		if res.Insn >= 0 {
+		switch {
+		case res.Insn >= 0:
 			say(b, "  insn %d: %s\n", res.Insn, res.Reason)
-		} else {
+		case res.Reason != "":
 			say(b, "  %s\n", res.Reason)
 		}
 
@@ -136,6 +140,10 @@ func (p *programReport) writeReasons(b *strings.Builder, targets []*target) {
 
 		for _, in := range res.Missing {
 			say(b, "  missing: %s\n", in)
+		}
+
+		for _, w := range res.Rewrites {
+			say(b, "  with %s in place of %s, as loaders do for this kernel\n", w.To, w.From)
 		}
 	}
 }
@@ -159,9 +167,12 @@ type (
 	}
 
 	jsonProgram struct {
-		Name    string       `json:"name"`
-		Section string       `json:"section"`
-		Type    string       `json:"type"`
+		Name    string `json:"name"`
+		Section string `json:"section"`
+		Type    string `json:"type"`
+
+		AttachTo string `json:"attachTo,omitempty"`
+
 		Results []jsonResult `json:"results"`
 	}
 
@@ -172,6 +183,8 @@ type (
 		Insn    *int      `json:"insn,omitempty"`
 		Line    *jsonLine `json:"line,omitempty"`
 		Missing []input   `json:"missing,omitempty"`
+
+		Rewrites []rewrite `json:"rewrites,omitempty"`
 	}
 
 	jsonLine struct {
@@ -193,11 +206,12 @@ func (r *report) writeJSON(w io.Writer) error {
 	}
 
 	for _, p := range r.Programs {
-		jp := jsonProgram{Name: p.Name, Section: p.Section, Type: p.Type}
+		jp := jsonProgram{Name: p.Name, Section: p.Section, Type: p.Type, AttachTo: p.AttachTo}
 
 		for i, res := range p.Results {
 			jr := jsonResult{
 				Kernel: r.Targets[i].Name, Verdict: res.Verdict, Reason: res.Reason, Missing: res.Missing,
+				Rewrites: res.Rewrites,
 			}
 			if res.Insn >= 0 {
 				jr.Insn = &res.Insn

@@ -21,6 +21,11 @@
 //     a loader does. VALUE is a number (decimal, 0x, 0o or 0b, negative for a
 //     signed variable), true, false, or "hex:" and the bytes of the variable.
 //     Repeat the flag for more variables.
+//   - -attach PROGRAM=TARGET: judge a program as attached to TARGET, instead of
+//     to what its section names: a kernel function for fentry, fexit, fmod_ret
+//     and tp_btf, a hook without the prefix bpf_lsm_ for LSM, or the name of an
+//     iterator. It is for programs whose loader chooses the target when it
+//     runs. Repeat the flag for more programs.
 //   - -prog NAME: judge one program. The default is every program of the
 //     object, also those that a loader leaves out unless asked (SEC("?...")).
 //   - -log: write the walk of the verifier to standard error, one line per
@@ -63,14 +68,16 @@
 // every map of the object fails on a kernel that lacks the type of any map,
 // also for the programs that do not use it.
 //
-// Nor does the command do what a loader changes in a program for an older
-// kernel. The best known case is bpf_probe_read_kernel, which libbpf and
-// cilium/ebpf replace with bpf_probe_read before Linux 5.5: the command refuses
-// the program there.
+// On a kernel without bpf_probe_read_kernel (before Linux 5.5) a program is
+// judged as libbpf and cilium/ebpf load it: with bpf_probe_read in place of
+// bpf_probe_read_kernel and bpf_probe_read_user, and bpf_probe_read_str in place
+// of their _str forms. The output says so for every program that this changes.
+// A loader that passes the program on as it is gets a refusal there. Other
+// changes that a loader makes for an older kernel are not made.
 //
 // The answer is about the load. Whether the program can be attached is not
 // checked. A section that names no real function or hook, for the loader to
-// fill in, leaves the program unverified.
+// fill in, leaves the program unverified until -attach gives one.
 //
 // A distribution profile says what the vendor kernel has: program types, map
 // types, helpers and instructions. The rules of the verifier are those of the
@@ -101,7 +108,10 @@
 //
 // The results are in the order of the kernels. A kernel that the command chose
 // has "default": true. With -btf a kernel has "btf", the file, and "btfWarning"
-// when the file looks like that of another kernel. An unverified result has a "missing" list when it lacks
+// when the file looks like that of another kernel. A program that names a target
+// has "attachTo", which -attach replaces. A result has "rewrites", a list of
+// {"from": "bpf_probe_read_kernel", "to": "bpf_probe_read"}, when helpers were
+// replaced before the check. An unverified result has a "missing" list when it lacks
 // an input: "kernel BTF", "kernel symbols", "kernel config", "program type",
 // "attach target" or "function bodies". Members without a value are left out.
 //

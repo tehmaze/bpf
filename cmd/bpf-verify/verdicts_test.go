@@ -365,6 +365,10 @@ func TestSelftests(t *testing.T) {
 			}
 
 			for i, r := range p.Results {
+				if r.Rewrites != nil {
+					continue // the kernels were given the program as it is
+				}
+
 				msg := disagrees(r.Verdict, cells[i])
 
 				// The verifier package lists the cells it gets wrong.

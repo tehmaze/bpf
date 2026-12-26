@@ -9,6 +9,18 @@ and the module intends to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-26
+
+### Added
+
+- Releases have `bpf-tracing` binaries for Linux, macOS, Windows and FreeBSD,
+  with checksums and build attestations.
+
+### Fixed
+
+- `go install github.com/tehmaze/bpf/tetragon/cmd/bpf-tracing@latest` works. It
+  failed because `go.mod` had a `replace` directive.
+
 ## [0.1.0] - 2026-12-26
 
 ### Added

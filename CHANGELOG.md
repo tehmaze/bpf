@@ -16,7 +16,13 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   the file looks like that of another kernel.
 - `bpf-verify -set` sets global variables before the check, and `-log` prints
   the verifier's walk.
+- `bpf-verify -attach` gives a program the function, hook or iterator that its
+  loader chooses at run time.
+- `bpf-verify` judges a program for a kernel without `bpf_probe_read_kernel` as
+  libbpf and cilium/ebpf load it, and says which helpers were replaced.
 - Releases have `bpf-verify` binaries next to `bpf-seccomp`.
+- The documentation site covers `ebpf/object`, `ebpf/verifier` with
+  `bpf-verify`, and Tetragon with `bpf-tracing`.
 - `ebpf/verifier`: `ErrNeedKernelBTF` and `ErrNeedAttachTarget` name the input
   that an unjudged program lacks.
 

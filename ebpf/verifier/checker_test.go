@@ -138,3 +138,59 @@ func TestCheckerUsesTheKernel(t *testing.T) {
 		t.Fatalf("Linux 4.19: got %v, want a loop rejection", err)
 	}
 }
+
+// TestCheckerNilMap checks a map that the caller could not make, which is nil:
+// it has no part in the verdict on a program that does not load it, and a
+// program that loads it stays unverified, also where the walk would refuse it.
+func TestCheckerNilMap(t *testing.T) {
+	in := ebpf.VerifyInput{ProgramType: progs.TypeSocketFilter, Maps: []maps.Map{maps.NewArray(8, 4), nil}}
+	exit := []ebpf.Instruction{ebpf.Mov64Imm(r0, 0), ebpf.Exit()}
+	bad := []ebpf.Instruction{ebpf.Mov64Reg(r0, r2), ebpf.Exit()}
+
+	for _, tt := range []struct {
+		name       string
+		insns      []ebpf.Instruction
+		unverified bool
+		refused    bool
+	}{
+		{"unused, accepted", exit, false, false},
+		{"unused, refused", bad, false, true},
+		{"another map used", append([]ebpf.Instruction{ebpf.LdMapFD(r1, 0)}, exit...), false, false},
+		{"used", append([]ebpf.Instruction{ebpf.LdMapFD(r1, 1)}, exit...), true, false},
+		{"used, value", append([]ebpf.Instruction{ebpf.LdMapValue(r1, 1, 0)}, exit...), true, false},
+		{"used, bad program", append([]ebpf.Instruction{ebpf.LdMapFD(r1, 1)}, bad...), true, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := New().Verify(tt.insns, in)
+			if got := errors.Is(err, ebpf.ErrNotVerified) && errors.Is(err, ErrNotImplemented); got != tt.unverified {
+				t.Errorf("unverified = %v, want %v: %v", got, tt.unverified, err)
+			}
+			var e *Error
+			if got := errors.As(err, &e); got != tt.refused {
+				t.Errorf("refused = %v, want %v: %v", got, tt.refused, err)
+			}
+		})
+	}
+}
+
+// TestCheckerUnusedMap checks that a map the walk has no rules for does not
+// keep a program that leaves it alone from a verdict.
+func TestCheckerUnusedMap(t *testing.T) {
+	arena := fakeMap{Map: maps.NewArray(8, 4), typ: maps.TypeArena}
+	in := ebpf.VerifyInput{ProgramType: progs.TypeSyscall, Maps: []maps.Map{arena}}
+	exit := []ebpf.Instruction{ebpf.Mov64Imm(r0, 0), ebpf.Exit()}
+	if _, err := New().Verify(exit, in); err != nil {
+		t.Errorf("unused: %v", err)
+	}
+	if _, err := New().Verify(append([]ebpf.Instruction{ebpf.LdMapFD(r1, 0)}, exit...), in); !errors.Is(err, ebpf.ErrNotVerified) {
+		t.Errorf("used: %v, want ErrNotVerified", err)
+	}
+}
+
+// fakeMap is a map that reports another type.
+type fakeMap struct {
+	maps.Map
+	typ maps.Type
+}
+
+func (m fakeMap) Type() maps.Type { return m.typ }

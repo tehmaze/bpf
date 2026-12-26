@@ -18,8 +18,9 @@ import (
 // on its own, and it assumes no load flags. With it, the Checker uses the
 // attach type, flags, license, BTF and func_info it gives. The Checker
 // leaves a program unverified when the verdict depends on an attach type it
-// was not told, or when a map has a field in its values that [MapSpec]
-// cannot describe.
+// was not told, when a map has a field in its values that [MapSpec] cannot
+// describe, or when the program loads a map that is nil. A map that no
+// instruction loads has no part in the verdict.
 type Checker struct {
 	// GPL says the programs are under a GPL-compatible license, which
 	// gives them the GPL-only helpers.
@@ -55,8 +56,15 @@ func (c *Checker) Verify(insns []ebpf.Instruction, in ebpf.VerifyInput) (ebpf.Ve
 		p.BTF, p.FuncInfo = l.BTF, l.FuncInfo
 		p.GPL = c.GPL && gplCompatible(l.License)
 	}
-	for i, m := range in.Maps {
-		p.Maps[i] = mapSpecOf(m)
+	for i := range insns {
+		if loadedMap(p, &insns[i]) == nil {
+			continue
+		}
+		m := insns[i].Imm
+		if in.Maps[m] == nil {
+			return ebpf.VerifyOutput{}, fmt.Errorf("%w: %w", ebpf.ErrNotVerified, notImpl("map %d is nil", m))
+		}
+		p.Maps[m] = mapSpecOf(in.Maps[m])
 	}
 	opts := append([]Option{WithFeatures(in.Features)}, c.Options...)
 	res, err := Verify(p, opts...)

@@ -245,8 +245,14 @@ bpf-seccomp compile -to docker -builtin internet-facing-daemon > profile.json
 bpf-seccomp compile -to bpf -o filter.bin policy.yaml
 bpf-seccomp compile -to oci -manifest seccomp.manifest.json policy.yaml > seccomp.json
 bpf-seccomp compile -to systemd -systemd 257 -arch x86_64,x86,x32 policy.yaml > 10-seccomp.conf
+bpf-seccomp import -from docker -arch x86_64,x32 default.json > policy.yaml
 bpf-seccomp groups [NAME]
 ```
+
+`import` turns an OCI, Docker or SPO profile into a policy with the same
+verdicts. A Docker profile is resolved for one set of capabilities (`-caps`,
+Docker's default set), architectures (`-arch`) and kernel (`-kernel`), which a
+note names. A profile the language cannot say is an error that names the rule.
 
 `-arch`, `-kernel`, `-fallback` and `-systemd` override the `target` of the file;
 a bad `-arch` or `-kernel` is a usage error that names the flag. `spo` writes a

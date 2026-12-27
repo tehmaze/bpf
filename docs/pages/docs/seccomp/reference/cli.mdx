@@ -9,6 +9,8 @@ import Multi from '@site/examples/reference/cli-multi.txt?raw';
 import Overrides from '@site/examples/reference/cli-overrides.txt?raw';
 import CompileErrors from '@site/examples/reference/cli-compile.txt?raw';
 import Manifest from '@site/examples/reference/cli-manifest.txt?raw';
+import Import from '@site/examples/reference/cli-import.txt?raw';
+import ImportInput from '@site/examples/reference/web.json?raw';
 import Spo from '@site/examples/reference/cli-spo.txt?raw';
 import Systemd from '@site/examples/reference/cli-systemd.txt?raw';
 import Exit from '@site/examples/testing/ci.txt?raw';
@@ -18,6 +20,7 @@ import Check from '@site/examples/guides/check.txt?raw';
 bpf-seccomp validate [flags] FILE...
 bpf-seccomp lint     [flags] FILE...
 bpf-seccomp compile  -to oci|docker|spo|bpf|systemd [flags] FILE
+bpf-seccomp import   -from oci|docker|spo [flags] FILE
 bpf-seccomp fmt      [-l] [-w] [-d] FILE...
 bpf-seccomp groups   [NAME]
 bpf-seccomp check    [flags] [-builtin NAME | FILE]
@@ -114,6 +117,45 @@ Warnings and infos of the compiled policy go to standard error, so a pipe or
 the errors that stop the compilation and the SP2033 warning of a digest pin
 with an unknown algorithm. In the second case the warning comes before the
 output on standard output, so use `-o FILE` for a policy that has one.
+
+## import
+
+`import` reads a seccomp profile of another format and writes the policy that
+decides as it does, for the same architectures. `FILE` follows the flags; `-`
+reads standard input.
+
+| Flag | Description |
+|---|---|
+| `-from FORMAT` | Required: `oci` (the `LinuxSeccomp` object of the OCI runtime spec), `docker` (a moby profile with `archMap`, `includes` and `excludes`) or `spo` (a `SeccompProfile` of the Security Profiles Operator). |
+| `-name NAME` | `metadata.name` of the policy. The default is the name of an SPO profile, else the base name of the file. For an SPO file with several documents it picks one. |
+| `-arch LIST` | The architectures of the policy, a subset of those of the profile. A profile without architectures gets these, `x86_64` without the flag. |
+| `-caps LIST` | For `docker`, the capabilities of the container, such as `SYS_ADMIN,NET_ADMIN`, or `none`. The default is Docker's default set; the list replaces it. |
+| `-kernel REL` | For `docker`, the kernel release of the host. The default meets every `minKernel`. |
+| `-no-groups` | Write every system call by name instead of using [groups](groups.mdx). |
+| `-o FILE` | Write the policy to `FILE`. |
+
+A Docker profile depends on the container: its architecture, its capabilities
+and the kernel. The policy is for one such choice, which `import` prints as a
+note and records in `spec.description`. The first architecture of `-arch`, by
+default `x86_64` with its sub-architectures `x86` and `x32`, resolves the
+conditions.
+
+This `web.json` allows `chroot` to a container with `CAP_SYS_CHROOT`, which
+Docker grants by default, and `bpf` to one with `CAP_SYS_ADMIN`, which it does
+not:
+
+<CodeBlock language="json">{ImportInput}</CodeBlock>
+
+<CodeBlock language="console">{Import}</CodeBlock>
+
+The policy language cannot say every profile. `import` then names the rule and
+exits with status 1. The common case is Docker's default profile on `x86_64`:
+i386 passes the arguments of `socket` through `socketcall`, so its conditions
+cannot apply there. Import it with `-arch x86_64,x32`.
+
+The base profiles of an SPO profile (`spec.baseProfileName`) must be documents
+of the same file, separated by `---`. Flags and listener settings of the input
+are not imported; `import` says so, and `spec.runtime` sets them.
 
 ## fmt
 
@@ -239,7 +281,7 @@ Linux:
 | Status | Meaning |
 |---|---|
 | 0 | Success. `validate` and `lint` exit 0 for a policy with warnings, and `fmt` for a file that differs. |
-| 1 | A policy has errors, including a file that is not YAML (SP1001), or cannot be written in the chosen format, or `check` has a finding of severity error or warning. |
+| 1 | A policy has errors, including a file that is not YAML (SP1001), or cannot be written in the chosen format, or `import` cannot read the profile or say it as a policy, or `check` has a finding of severity error or warning. |
 | 2 | Usage error: no command or an unknown one, an unknown flag, no file, a file that cannot be read, `-to` missing or unknown, several documents without `-name`, an unknown `-name` or `-builtin`, a bad `-arch`, `-kernel` or `-profile`, `-kernel` with `-profile`, and `-no-optimize`, `-spo-name` or `-spo-namespace` with another `-to`. |
 
 An empty file has no policy document and is an error (SP1004), exit 1.

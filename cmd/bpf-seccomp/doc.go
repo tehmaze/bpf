@@ -7,6 +7,7 @@
 //	bpf-seccomp validate [flags] FILE...
 //	bpf-seccomp lint     [flags] FILE...
 //	bpf-seccomp compile  -to oci|docker|spo|bpf|systemd [flags] FILE
+//	bpf-seccomp import   -from oci|docker|spo [flags] FILE
 //	bpf-seccomp fmt      [-l] [-w] [-d] FILE...
 //	bpf-seccomp groups   [NAME]
 //	bpf-seccomp check    [flags] [-builtin NAME | FILE]
@@ -78,6 +79,25 @@
 // -no-optimize skips the optimizer and writes the program as the compiler
 // lays it out; with another format it is a usage error. groups lists the
 // built-in groups, or the system calls of one.
+//
+// # import
+//
+// import writes the policy that decides as the profile FILE does: OCI seccomp
+// JSON, a Docker profile or a Security Profiles Operator SeccompProfile, as
+// -from says. -name sets metadata.name, by default the name of an SPO profile,
+// else the base name of the file; for an SPO file with several documents it
+// picks one, and the base profiles must be documents of the same file. -arch
+// lists the architectures, a subset of those of the profile; a profile without
+// architectures is for x86_64 unless -arch says otherwise. -no-groups writes
+// calls by name and -o names the output file.
+//
+// A Docker profile is resolved for one container: the first architecture of
+// -arch (x86_64 and its sub-architectures by default), the capabilities of
+// -caps (Docker's default set, or none) and the kernel of -kernel (by default
+// one that meets every minKernel). A note on standard error and
+// spec.description say which. Flags and listener settings are not imported.
+// A profile the language cannot say is an error that names the rule, with exit
+// status 1.
 //
 // # fmt
 //

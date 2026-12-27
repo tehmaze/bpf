@@ -19,9 +19,13 @@ func TestOracleLoopShapes(t *testing.T) {
 	needDisposableMaps(t)
 	k, rel := RunningKernel()
 	specs := []MapSpec{{Name: "a", Type: maps.TypeArray, KeySize: 4, ValueSize: 16, MaxEntries: 1}}
+	// Linux 7.4 refuses these shapes, which run their loop once: see "Loop
+	// counters on Linux 7.4" in docs/verifier.md.
+	widened := map[uint64]bool{29: true, 1010: true, 1301: true}
 	for seed := range uint64(1500) {
 		insns, desc := loopShape(t, rand.New(rand.NewPCG(7, seed)))
-		traceProbe{name: fmt.Sprintf("shape; %d: %s", seed, desc), typ: progs.TypeSchedCLS, insns: insns, maps: specs, stricter: true}.check(t, k, rel, nil)
+		gap := widened[seed] && k.AtLeast(bpf.KernelVersion{Major: 7, Minor: 4})
+		traceProbe{name: fmt.Sprintf("shape; %d: %s", seed, desc), typ: progs.TypeSchedCLS, insns: insns, maps: specs, stricter: true, knownGap: gap}.check(t, k, rel, nil)
 	}
 }
 

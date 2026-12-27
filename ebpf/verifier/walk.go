@@ -219,6 +219,7 @@ func verify(p *Program, c *config) (*Result, error) {
 		return nil, p.annotate(err)
 	}
 	lim := c.limits()
+	lim.stack = c.stackBudget(p, lim.stack)
 	g, err := buildGraph(p, c, lim)
 	if err != nil {
 		return nil, p.annotate(missingHelper(err, deferred))

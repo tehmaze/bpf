@@ -198,7 +198,7 @@ var kfuncCases = []walkCase{
 		a.Emit(ebpf.LdxDW(r1, r10, -8), ebpf.LdxDW(r0, r1, 0))
 		exit0(a)
 	}, want: "R1 invalid mem access 'scalar'", insn: 10, kind: KindMemAccess},
-	{name: "iterator at the bottom of the stack", gpl: true, prog: func(a *ebpf.Assembler) {
+	{name: "iterator at the bottom of the stack", gpl: true, opts: onKernel(7, 3), prog: func(a *ebpf.Assembler) {
 		newIterAt(a, -512)
 		iterAt(a, kIterDestroy, -512)
 		a.Call("sub")
@@ -206,7 +206,7 @@ var kfuncCases = []walkCase{
 		a.Label("sub")
 		a.Emit(ebpf.StDW(r10, -8, 0), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
 	}, want: "combined stack size of 2 calls is 544", insn: 8, kind: KindLimit},
-	{name: "iterator below the stack", gpl: true, prog: func(a *ebpf.Assembler) {
+	{name: "iterator below the stack", gpl: true, opts: onKernel(7, 3), prog: func(a *ebpf.Assembler) {
 		a.Emit(ebpf.Mov64Imm(r2, 0), ebpf.Mov64Imm(r3, 1))
 		iterAt(a, kIterNew, -520)
 		exit0(a)

@@ -3,6 +3,7 @@ package verifier
 import (
 	"testing"
 
+	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
@@ -32,7 +33,7 @@ func TestZeroSizeMemory(t *testing.T) {
 	} {
 		insns := append(tc.ptr, ebpf.Add64Imm(r1, tc.off), ebpf.Mov64Imm(r2, 0), ebpf.Mov64Imm(r3, 0),
 			ebpf.CallImm(ebpf.HelperProbeReadKernel), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
-		_, err := Verify(&Program{Instructions: insns, Type: progs.TypeSchedCLS, Maps: ms, GPL: true})
+		_, err := Verify(&Program{Instructions: insns, Type: progs.TypeSchedCLS, Maps: ms, GPL: true}, WithKernel(bpf.KernelVersion{Major: 7, Minor: 3}))
 		if (err == nil) != tc.ok {
 			t.Errorf("%s: %v, want accepted=%v", tc.name, err, tc.ok)
 		}

@@ -194,7 +194,7 @@ var dynptrCases = []walkCase{
 	{name: "dynptr past the frame", prog: dynProg(ins(ebpf.LdMapFD(r1, mapRing), ebpf.Mov64Imm(r2, 16),
 		ebpf.Mov64Imm(r3, 0)), at(r4, -8), ins(ebpf.CallImm(helperRingbufReserveDynptr))),
 		want: "invalid write to stack", insn: 6, kind: KindMemAccess},
-	{name: "dynptr at the bottom of the stack", prog: func(a *ebpf.Assembler) {
+	{name: "dynptr at the bottom of the stack", opts: onKernel(7, 3), prog: func(a *ebpf.Assembler) {
 		a.Emit(localDynptrAt(16, -512)...)
 		a.Call("sub")
 		exit0(a)

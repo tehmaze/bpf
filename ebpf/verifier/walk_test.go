@@ -137,7 +137,7 @@ var walkCases = []walkCase{
 	{name: "stack write above frame", prog: func(a *ebpf.Assembler) {
 		a.Emit(ebpf.StDW(r10, 0, 1), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
 	}, want: "invalid write to stack R10 off=0 size=8", insn: 0, kind: KindMemAccess},
-	{name: "stack write below frame", prog: func(a *ebpf.Assembler) {
+	{name: "stack write below frame", opts: onKernel(7, 3), prog: func(a *ebpf.Assembler) {
 		a.Emit(ebpf.StDW(r10, -520, 1), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
 	}, want: "invalid write to stack R10 off=-520 size=8", insn: 0, kind: KindMemAccess},
 	{name: "variable stack read in range", prog: func(a *ebpf.Assembler) {
@@ -567,7 +567,7 @@ var walkCases = []walkCase{
 		a.Label("f")
 		a.Emit(ebpf.Mov64Reg(r0, r10), ebpf.Exit())
 	}, want: "cannot return stack pointer to the caller", insn: 4, kind: KindMemAccess},
-	{name: "bpf2bpf combined stack too large", prog: func(a *ebpf.Assembler) {
+	{name: "bpf2bpf combined stack too large", opts: onKernel(7, 3), prog: func(a *ebpf.Assembler) {
 		a.Emit(ebpf.StDW(r10, -304, 1))
 		a.Call("f")
 		a.Emit(ebpf.Mov64Imm(r0, 0), ebpf.Exit())

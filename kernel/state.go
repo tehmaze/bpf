@@ -270,7 +270,9 @@ const (
 	// LimitLogSize is the largest verifier log buffer, in bytes.
 	LimitLogSize
 
-	// LimitStack is the stack of one frame, in bytes (MAX_BPF_STACK).
+	// LimitStack is the stack of one frame, in bytes (MAX_BPF_STACK). From
+	// Linux 7.4 on a program that a JIT compiles may use more; package
+	// ebpf/verifier applies that itself.
 	LimitStack
 
 	// LimitCallFrames is the call depth: the frames of bpf-to-bpf calls,

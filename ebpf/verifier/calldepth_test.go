@@ -46,10 +46,10 @@ func loadG(a *ebpf.Assembler) { a.LdFunc(r8, "g") }
 // has from the kernels.
 var callDepthCases = []walkCase{
 	{name: "chains that fit", prog: namesDeep(func(*ebpf.Assembler) {})},
-	{name: "call", prog: namesDeep(callG), want: "combined stack size of 3 calls", insn: 5, kind: KindLimit},
-	{name: "call never reached", prog: namesDeep(skipped(callG)), want: "combined stack size of 3 calls", insn: 7, kind: KindLimit},
-	{name: "address", prog: namesDeep(loadG), want: "combined stack size of 3 calls", insn: 5, kind: KindLimit},
-	{name: "address never reached", prog: namesDeep(skipped(loadG)), want: "combined stack size of 3 calls", insn: 7, kind: KindLimit},
+	{name: "call", opts: onKernel(7, 3), prog: namesDeep(callG), want: "combined stack size of 3 calls", insn: 5, kind: KindLimit},
+	{name: "call never reached", opts: onKernel(7, 3), prog: namesDeep(skipped(callG)), want: "combined stack size of 3 calls", insn: 7, kind: KindLimit},
+	{name: "address", opts: onKernel(7, 3), prog: namesDeep(loadG), want: "combined stack size of 3 calls", insn: 5, kind: KindLimit},
+	{name: "address never reached", opts: onKernel(7, 3), prog: namesDeep(skipped(loadG)), want: "combined stack size of 3 calls", insn: 7, kind: KindLimit},
 	{name: "call of itself never reached", prog: func(a *ebpf.Assembler) {
 		callG(a)
 		exit0(a)

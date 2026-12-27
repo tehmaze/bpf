@@ -154,7 +154,7 @@ var timerCases = []walkCase{
 		a.Emit(ebpf.StDW(r10, -512, 0))
 		withTimer(ret0(ebpf.StDW(r10, -512, 0))...)(a)
 	}},
-	{name: "callback calls too deep", prog: timerDeep, want: "combined stack size of 2 calls", insn: 8, kind: KindLimit},
+	{name: "callback calls too deep", opts: onKernel(7, 3), prog: timerDeep, want: "combined stack size of 2 calls", insn: 8, kind: KindLimit},
 	{name: "callback calls too deep on 5.15", opts: onKernel(5, 15), prog: timerDeep, want: "not implemented"},
 }
 

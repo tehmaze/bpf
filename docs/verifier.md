@@ -57,7 +57,7 @@ says.
 | Input | How to give it | Without it |
 |---|---|---|
 | Program type | `Program.Type`, or `ebpf.WithProgramType` | Not judged. `ebpf/object` takes it from the section name. |
-| Kernel | `verifier.WithKernel` or `WithFeatures`, or the same options of `ebpf.New` | The newest release this module knows, with every feature present. |
+| Kernel | `verifier.WithKernel` or `WithFeatures`, or the same options of `ebpf.New` | The newest release this module knows, with every feature present. A target counts as x86_64 with the JIT on unless its feature set names another architecture. From Linux 7.4 that gives a program 2048 bytes of stack on x86_64 and arm64, and 512 if it calls `bpf_clone_redirect`. |
 | Attach type | `Program.AttachType`, or `ebpf.LoadInfo.AttachType` | `Verify` takes 0, as the kernel does when a loader sends 0. A `Checker` without `LoadInfo` leaves `cgroup_sock_addr` programs unverified, and requires a `cgroup_sock` program to pass both the `sock_create` and the `post_bind` hooks. |
 | BTF and func_info | `Program.BTF` and `Program.FuncInfo`, or `ebpf.LoadInfo` | Every subprogram is checked as a static function, in the state of each call. The kernel checks a global function on its own, for any argument its type allows, from Linux 5.6, so it may refuse an object whose instructions are accepted here. |
 | License | `Program.GPL`, or `Checker.GPL` together with `LoadInfo.License` | `Program.GPL` is false, and `verifier.New` sets `Checker.GPL`. With `LoadInfo`, an empty license is not GPL-compatible, as for the kernel, and the GPL-only helpers are refused. |
@@ -84,10 +84,10 @@ from.
 
 ### Kernel selftests
 
-The kernel's own verifier selftests, built from Linux 7.3, were loaded into 13
+The kernel's own verifier selftests, built from Linux 7.3, were loaded into 14
 mainline kernels in disposable qemu guests: 4.19.322, 5.4.296, 5.10.270,
-5.15.221, 6.1.194, 6.6.164, 6.12.121, 6.18.67, 6.19.12, 7.0.13, 7.1.12, 7.2.7
-and 7.3.8. The package then judged every program that a kernel accepted or
+5.15.221, 6.1.196, 6.6.166, 6.12.123, 6.18.70, 6.19.12, 7.0.13, 7.1.12, 7.2.7,
+7.3.10 and 7.4. The package then judged every program that a kernel accepted or
 refused, as that release.
 [`matrix.md`](../ebpf/verifier/testdata/oracle/matrix.md) has the counts per
 kernel and [`known_gaps.tsv`](../ebpf/verifier/testdata/oracle/known_gaps.tsv)
@@ -95,22 +95,22 @@ the programs.
 
 | | cells |
 |---|---:|
-| judged by a kernel | 24,824 |
-| same verdict | 22,836 (92.0%) |
-| refused here, accepted by the kernel | 225 |
+| judged by a kernel | 27,557 |
+| same verdict | 24,830 (90.1%) |
+| refused here, accepted by the kernel | 240 |
 | accepted here, refused by the kernel | 2 |
-| unverified | 1,761 |
+| unverified | 2,485 |
 
-Per kernel, the same verdict ranges from 88.4% (7.1.12) to 99.6% (4.19.322).
-Most of the gap on newer kernels is unverified programs: 3 on 4.19.322 and 223
-on 7.3.8. The 47 clang fixtures of `ebpf/testdata/clang` agree on all
-13 kernels.
+Per kernel, the same verdict ranges from 86.6% (6.1.196) to 99.6% (4.19.322).
+Most of the gap on newer kernels is unverified programs: 3 on 4.19.322 and 201
+on 7.4. The 47 clang fixtures of `ebpf/testdata/clang` agree on all
+14 kernels.
 
 ### Cilium
 
 Cilium v1.20.6 builds its datapath objects for several kernels and loads them
 in its CI. The 100 objects, set up as the first of its CI configurations sets
-them up, were loaded into 5.10.270, 6.1.194 and 7.3.8, each into the kernel it
+them up, were loaded into 5.10.270, 6.1.196 and 7.4, each into the kernel it
 was built for, and judged here as that release.
 [`kernel-agreement.md`](../internal/harness/cmd/bpf-census/testdata/kernel-agreement.md)
 has the reasons and
@@ -121,15 +121,15 @@ the programs.
 |---|---:|---:|---:|---:|---:|
 | 5.10 | 696 | 686 | 0 | 0 | 10 |
 | 6.1 | 647 | 647 | 0 | 0 | 0 |
-| 7.3 | 699 | 699 | 0 | 0 | 0 |
+| 7.4 | 699 | 699 | 0 | 0 | 0 |
 
 The 10 programs that both refuse call a global function with a pointer to
 memory as an argument, which Linux 5.10 does not support.
 
 ### Tetragon
 
-The pinned Tetragon objects of v1.8.0 were loaded into 5.4.296, 6.1.194 and
-7.3.8, each judged here as that release.
+The pinned Tetragon objects of v1.8.0 were loaded into 5.4.296, 6.1.196, 7.3.10
+and 7.4, each judged here as that release.
 [`tetragon-agreement.md`](../internal/harness/cmd/bpf-census/testdata/tetragon-agreement.md)
 counts them and
 [`tetragon-verdicts.tsv`](../internal/harness/cmd/bpf-census/testdata/tetragon-verdicts.tsv)
@@ -140,13 +140,14 @@ has the programs.
 | 5.4 | 55 | 55 | 0 | 10 | 8 | 1 |
 | 6.1 | 103 | 103 | 0 | 0 | 4 | 0 |
 | 7.3 | 134 | 134 | 0 | 0 | 4 | 0 |
+| 7.4 | 134 | 134 | 0 | 0 | 4 | 0 |
 
 The load check resolves the kfunc and ksym externs against the running
 kernel's vmlinux BTF and `/proc/kallsyms`, the way libbpf does at load time. A
 weak kfunc the kernel lacks is poisoned, as libbpf poisons it: the call becomes
 one of a helper that does not exist, so a program that guards the call loads
 and the kernel prunes the dead branch, while one that reaches it is refused.
-7.3 confirms every program it verifies, and so does 6.1: its 43 programs that
+7.3 and 7.4 confirm every program they verify, and so does 6.1: its 43 programs that
 use the open-coded `bpf_iter_num` iterator, which arrived in 6.4, guard the
 call, so on 6.1 it is dead and the kernel loads them.
 
@@ -190,6 +191,11 @@ These programs come back unverified. The message names what was missing.
   `bpf_ima_file_hash` from 6.1.
 - A helper without a prototype in the package, and a helper in a program type
   whose rules for it the package does not have.
+- On Linux 7.4, a pointer to a kernel object as the memory argument of a
+  helper, such as a map key.
+- On Linux 7.4, a call through a register (`callx`), an exit that unwinds
+  (source register 1) and the `may_goto` that follows a call to catch such an
+  exit.
 - `bpf_iter_task_vma_new` before Linux 6.12, with a task other than the one from
   `bpf_get_current_task_btf`, or outside kprobe, tracepoint, raw tracepoint and
   perf event programs.
@@ -209,8 +215,8 @@ These programs come back unverified. The message names what was missing.
   fexit or LSM program, a timer callback that makes a tail call, one that takes
   a spin lock before Linux 6.6, and in a sleepable program one that calls a
   global function or a kfunc.
-- A call chain that fits the 512 bytes of stack only with the smaller stack
-  frames of the kernel's JIT, and one that needs them to keep the callers of a
+- A call chain that fits the stack limit only with the smaller stack frames of
+  the kernel's JIT, and one that needs them to keep the callers of a
   function that makes a tail call below 256 bytes.
 - Some loops and callbacks: a `bpf_loop` call before Linux 6.1, and iterator
   loops and callback iterations whose states do not converge. Linux 6.1 checks a

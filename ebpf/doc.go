@@ -226,7 +226,7 @@
 // the oldest kernel it must run on: the jump, atomic and sign-extension
 // additions, bpf-to-bpf and kfunc calls, function addresses, map-value loads,
 // may_goto, address space casts, load-acquire and store-release, gotox and
-// every helper ID are dated from the Linux sources (testdata/kernel), up to 7.3. Errors wrap
+// every helper ID are dated from the Linux sources (testdata/kernel), up to 7.4. Errors wrap
 // [ErrUnsupportedByKernel]. The oldest kernel covered is 4.19, and the zero
 // [bpf.KernelVersion] means the latest kernel, with no restriction.
 //

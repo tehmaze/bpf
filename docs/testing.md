@@ -110,7 +110,7 @@ Images come from [cilium's ci-kernels](https://github.com/cilium/ci-kernels)
 (`ghcr.io/cilium/ci-kernels`, the kernels cilium/ebpf tests with, built with
 virtio and BPF in). They are pinned by index digest in
 `internal/harness/vmrun/kernels.txt`: 4.19, 5.4, 5.10, 5.15, 6.1, 6.6, 6.12, 6.18,
-6.19, 7.0, 7.1, 7.2 and 7.3. `make -C internal/harness loadcheck-refresh` re-resolves the newest
+6.19, 7.0, 7.1, 7.2, 7.3 and 7.4. `make -C internal/harness loadcheck-refresh` re-resolves the newest
 patch release of each series and rewrites the file. The weekly
 `.github/workflows/since-refresh.yml` does the same and keeps the since tables
 current as well. It appends each new mainline release to

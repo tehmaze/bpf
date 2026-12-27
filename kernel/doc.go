@@ -12,7 +12,7 @@
 // # Producers
 //
 // [Mainline] returns the set of a mainline release, computed from the
-// tables of the kernel sources at the tags from v4.19 to v7.3. Releases older
+// tables of the kernel sources at the tags from v4.19 to v7.4. Releases older
 // than 4.19 answer as 4.19. The tables date what exists, so the helpers per
 // program type, the seccomp notification features and everything the tables
 // do not name are [Unknown] in such a set. The capabilities of [Set.Feature]

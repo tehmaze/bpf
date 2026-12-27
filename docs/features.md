@@ -171,7 +171,7 @@ program counter, and `KernelVersion`.
   notification features, and the system calls of each architecture. A nil
   `*Set` is the latest kernel and answers `Present` to everything.
 - `Mainline(v)` computes the set of a mainline release from the since tables
-  (the kernel sources at the tags v4.19 to v7.3); what the tables do not name,
+  (the kernel sources at the tags v4.19 to v7.4); what the tables do not name,
   such as the helpers per program type, is `Unknown`. Releases older than 4.19
   answer as 4.19.
 - `Builder` for producers, `Intersect` and `Diff`, and a JSON codec with a

@@ -3,8 +3,8 @@ $ bpf-verify -format json bad-count.o
   "object": "bad-count.o",
   "kernels": [
     {
-      "name": "7.3",
-      "rules": "7.3",
+      "name": "7.4",
+      "rules": "7.4",
       "default": true
     }
   ],
@@ -15,7 +15,7 @@ $ bpf-verify -format json bad-count.o
       "type": "xdp",
       "results": [
         {
-          "kernel": "7.3",
+          "kernel": "7.4",
           "verdict": "refused",
           "reason": "R0 invalid mem access 'map_value_or_null'",
           "insn": 13,

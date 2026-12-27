@@ -4,7 +4,7 @@
   "aliases": [],
   "distro": {"id":"oracle","version":"10","flavor":"uek8","build":""},
   "arch": "x86_64",
-  "kernel": {"version":"6.12","mainline":false,"release":"6.12.0-209.119.7.2.el10uek.x86_64","package":"kernel-uek-core-6.12.0-209.119.7.2.el10uek.x86_64.rpm","sha256":"f549830cf1cef1e92e21eb4e7ba4288a4616624a784541e3171814b6f62bc591","url":"https://yum.oracle.com/repo/OracleLinux/OL10/UEKR8/x86_64/getPackage/kernel-uek-core-6.12.0-209.119.7.2.el10uek.x86_64.rpm"},
+  "kernel": {"version":"6.12","mainline":false,"release":"6.12.0-209.119.7.3.el10uek.x86_64","package":"kernel-uek-core-6.12.0-209.119.7.3.el10uek.x86_64.rpm","sha256":"d5d66a363db94a139f693c439a7d8cbce1c0730519ce58d39243fb3d56c099fd","url":"https://yum.oracle.com/repo/OracleLinux/OL10/UEKR8/x86_64/getPackage/kernel-uek-core-6.12.0-209.119.7.3.el10uek.x86_64.rpm"},
   "userspace": {"systemd":"257-33.0.1.el10","libseccomp":"2.5.6-1.el10","runc":"","crun":"1.31-1.el10_3","defaultRuntime":"crun"},
   "config": {
     "ARCH_HAS_SYSCALL_WRAPPER": "y",
@@ -90,7 +90,7 @@
     "syscall": {"present":"1-8,12,14-16,22,25,27,35-37,42,45-46,55,67,80,87-89,93-94,105-109,111-115,117-118,120-121,123,125,130-134,136-141,147-149,153-154,156-158,162,164-173,175-182,188,191,194-203,208-211","absent":"9-11,13,17-21,23-24,26,28-34,38-41,43-44,47-54,56-66,68-79,81-86,90-92,95-104,110,116,119,122,124,126-129,135,142-146,150-152,155,159-161,163,174,183-187,189-190,192-193,204-207"},
     "netfilter": {"present":"1-3,5-8,12,14,35,42,80,87-89,93-94,105-106,112-115,118,120,123,125,130-134,149,153-154,158,164-165,169-172,175,177,181-182,194-195,197-203,208-211","absent":"4,9-11,13,15-34,36-41,43-79,81-86,90-92,95-104,107-111,116-117,119,121-122,124,126-129,135-148,150-152,155-157,159-163,166-168,173-174,176,178-180,183-193,196,204-207"}
   },
-  "btfKinds": {"present":"1-19","absent":""},
+  "btfKinds": {"present":"1-19","absent":"20-22"},
   "limits": {"maxInsns":1000000},
   "seccomp": {
     "actions": {"present":["kill_thread","trap","errno","user_notif","trace","log","allow","kill_process"],"absent":[]},

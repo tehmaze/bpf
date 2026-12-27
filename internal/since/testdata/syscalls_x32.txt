@@ -1,5 +1,5 @@
-# System calls of x32 from Linux v4.19 to v7.3, derived by mksince.
-# Format: <name> <nr> <first release> <entry point of v7.3>; "-" when the table has none. Generated; do not edit.
+# System calls of x32 from Linux v4.19 to v7.4, derived by mksince.
+# Format: <name> <nr> <first release> <entry point of v7.4>; "-" when the table has none. Generated; do not edit.
 read 1073741824 4.19 sys_read
 write 1073741825 4.19 sys_write
 open 1073741826 4.19 sys_open

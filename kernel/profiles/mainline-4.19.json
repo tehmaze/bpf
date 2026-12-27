@@ -42,7 +42,7 @@
     "lirc_mode2": {"present":"1-3,5-7,12,77-78","absent":"4,8-11,13-76,79-83"},
     "sk_reuseport": {"present":"1-3,5-8,12,26,42,68,82","absent":"4,9-11,13-25,27-41,43-67,69-81,83"}
   },
-  "btfKinds": {"present":"1-11","absent":"12-19"},
+  "btfKinds": {"present":"1-11","absent":"12-22"},
   "limits": {"maxInsns":4096},
   "seccomp": {
     "actions": {"present":["kill_thread","trap","errno","trace","log","allow","kill_process"],"absent":["user_notif"]},

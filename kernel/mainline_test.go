@@ -14,7 +14,7 @@ import (
 )
 
 // tagVersions lists every mainline release the since tables were derived
-// from: 4.19, 4.20, 5.0 to 5.19, 6.0 to 6.19 and 7.0 to 7.3.
+// from: 4.19, 4.20, 5.0 to 5.19, 6.0 to 6.19 and 7.0 to 7.4.
 func tagVersions() []bpf.KernelVersion {
 	vs := []bpf.KernelVersion{{Major: 4, Minor: 19}, {Major: 4, Minor: 20}}
 	// 5.x and 6.x ended at .19; the newest major runs to the newest release
@@ -258,7 +258,7 @@ func TestMainlineShape(t *testing.T) {
 	}
 
 	// Older than the floor answers as 4.19 for what the tables know; newer
-	// than the tables as 7.3. Neither has a recorded profile, so their
+	// than the tables as the newest. Neither has a recorded profile, so their
 	// helpers per program type fall back to Helper.
 	old := kernel.Mainline(bpf.KernelVersion{Major: 4, Minor: 9})
 	if d := withoutProgramHelpers(old.Diff(kernel.Mainline(since.Floor))); len(d) != 0 {
@@ -269,7 +269,7 @@ func TestMainlineShape(t *testing.T) {
 	}
 	future := kernel.Mainline(bpf.KernelVersion{Major: 9, Minor: 0})
 	if d := withoutProgramHelpers(future.Diff(kernel.Mainline(since.Newest))); len(d) != 0 {
-		t.Errorf("9.0 differs from 7.3: %v", d)
+		t.Errorf("9.0 differs from the newest: %v", d)
 	}
 	for _, s := range []*kernel.Set{old, future} {
 		if got, want := s.ProgramHelper(progs.TypeKprobe, 179), s.Helper(179); got != want {

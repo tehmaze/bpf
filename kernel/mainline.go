@@ -14,7 +14,7 @@ var mainlineCache sync.Map // bpf.KernelVersion -> *Set
 
 // Mainline returns the set of the mainline Linux release v, computed from the
 // since tables of internal/since, which were derived from the kernel sources
-// at every tag from v4.19 to v7.3. A feature is [Present] if v is at least
+// at every tag from v4.19 to v7.4. A feature is [Present] if v is at least
 // the release that introduced it, else [Absent]. The tables cover:
 //
 //   - the instruction set features (and, from the limits, the lifted
@@ -46,7 +46,7 @@ var mainlineCache sync.Map // bpf.KernelVersion -> *Set
 // [Set.Arch] is empty, because nothing was measured.
 //
 // The tables stop at v4.19: older versions answer as 4.19, and a release
-// newer than v7.3 answers as 7.3 for what the tables know. The zero version
+// newer than v7.4 answers as 7.4 for what the tables know. The zero version
 // means the latest kernel and returns the nil set.
 func Mainline(v bpf.KernelVersion) *Set {
 	if v.IsZero() {

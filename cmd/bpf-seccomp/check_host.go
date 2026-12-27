@@ -340,10 +340,8 @@ var actionNames = map[seccomp.Action]string{
 const actionsAvailPath = "/proc/sys/kernel/seccomp/actions_avail"
 
 // maxErrno is MAX_ERRNO of the kernel. SECCOMP_RET_ERRNO data above it is
-// returned as maxErrno: kernel/seccomp.c, __seccomp_filter, commit
-// 580c57f10768 ("seccomp: cap SECCOMP_RET_ERRNO data to MAX_ERRNO") of
-// February 2015. By that date the release is Linux 4.0, which no tag listing
-// has confirmed; every release of the tables is newer.
+// returned as maxErrno: kernel/seccomp.c, __seccomp_filter, since Linux 4.0
+// (commit 580c57f10768, first tag v4.0-rc1).
 const maxErrno = 4095
 
 // filterFlag is a SECCOMP_FILTER_FLAG_* that a runtime can pass to the

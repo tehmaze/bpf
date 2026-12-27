@@ -244,3 +244,21 @@ register as the kernel does. Lint warns when `width: 64` undoes that (SP2020).
 
 The three fields are written into OCI and Docker JSON as they are. Raw BPF and
 systemd output have no place for them.
+
+## Writing a document from Go
+
+[`policy.Marshal`](https://pkg.go.dev/github.com/tehmaze/bpf/seccomp/policy#Marshal)
+writes a `seccomp.Policy` as one document. Compiled for the architectures of the
+policy, the document gives the verdicts of the policy. Calls with the same
+action and no conditions share a rule, written with built-in
+[groups](groups.mdx) where a group stands for exactly such calls;
+`MarshalOptions.NoGroups` writes every name. A group includes a call only on
+the kernels that have it, so compile with the newest kernel to keep every call.
+
+A policy the language cannot express gives an error that names the rule and
+wraps `seccomp.ErrNotRepresentable`. This covers an errno above 4095, an errno
+of 0 as the default, a `badArchAction` of `Errno` or `Trace`, a condition on an
+argument the call does not have, and some rules for calls that i386 passes
+through `socketcall` or `ipc`, such as a condition on `socket` that applies to
+i386. A profile read with `seccomp.ParseDocker` for `x86_64` includes i386 and
+such conditions.

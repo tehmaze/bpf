@@ -39,6 +39,25 @@ error (SP1022), and so is an `Errno` rule without `argError`. `Notify` needs
 a supervisor, which OCI output names in `spec.runtime.listenerPath`. Without
 one, lint warns (SP2004) that the call fails with `ENOSYS`.
 
+## For Tetragon users
+
+A TracingPolicy action has a nearest seccomp action, not always with the same
+effect. A seccomp filter returns one value, decided before the call runs.
+
+| Tetragon | Write | Difference |
+|---|---|---|
+| `Override` with `argError: -N` | `Errno` with `argError: N` | None: the call is skipped and returns `-N`. |
+| `Sigkill` | `KillProcess` | Seccomp kills with `SIGSYS` semantics, so a core dump is possible, and the call never runs. |
+| `Signal` with `argSig` | `Trap` | `Trap` skips the call and delivers `SIGSYS`. There is no choice of signal. |
+| `Post` | `Log` | `Log` writes an audit record and allows the call. It emits no Tetragon event. |
+| `NoPost` | `Allow` | |
+| `NotifyEnforcer` | `Errno` or `KillProcess` | The filter enforces itself. |
+| `Sigstop` | `Trap` or `KillProcess` | Seccomp cannot stop a process. |
+
+`KillThread`, `Trace` and `Notify` have no Tetragon counterpart. The other
+Tetragon actions, such as `Followfd`, `TrackSock` and `GetUrl`, have no seccomp
+equivalent. Each of these names in a policy is an error (SP1030).
+
 ## Errnos
 
 `argError` is one of:

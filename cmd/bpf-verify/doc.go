@@ -21,6 +21,9 @@
 //     a loader does. VALUE is a number (decimal, 0x, 0o or 0b, negative for a
 //     signed variable), true, false, or "hex:" and the bytes of the variable.
 //     Repeat the flag for more variables.
+//   - -map NAME=ENTRIES: set max_entries of a map of the object before the
+//     check, as a loader does, see below. It replaces a size that the object
+//     gives, too. Repeat the flag for more maps.
 //   - -attach PROGRAM=TARGET: judge a program as attached to TARGET, instead of
 //     to what its section names: a kernel function for fentry, fexit, fmod_ret
 //     and tp_btf, a hook without the prefix bpf_lsm_ for LSM, or the name of an
@@ -51,6 +54,24 @@
 // The BTF of vmlinux does not describe what modules add. A program that needs a
 // kernel function which is not in the file is unverified, unless it declares
 // the function weak: then it is judged as on a kernel without the function.
+//
+// # Map sizes
+//
+// An object may leave max_entries of a map at 0 for the loader to fill in.
+// Give the size with -map. A perf event array without one has an entry per CPU
+// of the machine that runs the command, as libbpf gives it one per CPU. Other
+// maps that a program uses are judged with a stand-in: 1 entry, 4096 bytes for
+// a ring buffer, and for a stack trace map without a value size one of 127
+// frames. The walk of the verifier reads the size of no map but an array, so a
+// larger size does not take an acceptance away. The output names every
+// stand-in of a program.
+//
+// Arrays and per-CPU arrays get no stand-in, and a program that uses one without
+// a size is unverified. From Linux 6.18 the verifier follows the value of a
+// constant key below the size of an array, so a program can pass with one entry
+// and be too complex with more. The same holds for the inner map template of a
+// map of maps, which -map does not reach. Maps that must have no entries, such
+// as task storage, stay as they are.
 //
 // # Verdicts
 //
@@ -111,7 +132,10 @@
 // when the file looks like that of another kernel. A program that names a target
 // has "attachTo", which -attach replaces. A result has "rewrites", a list of
 // {"from": "bpf_probe_read_kernel", "to": "bpf_probe_read"}, when helpers were
-// replaced before the check. An unverified result has a "missing" list when it lacks
+// replaced before the check. A result has "sizes" when a map of the program was
+// judged with a stand-in: a list of {"map": "rb", "maxEntries": 4096}, with
+// "valueSize" for a value size, and "inner": true when the sizes are those of
+// the inner map template of a map of maps. An unverified result has a "missing" list when it lacks
 // an input: "kernel BTF", "kernel symbols", "kernel config", "program type",
 // "attach target" or "function bodies". Members without a value are left out.
 //

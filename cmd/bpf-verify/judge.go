@@ -56,6 +56,9 @@ type result struct {
 	// Missing are the inputs an unverified program lacks.
 	Missing []input
 
+	// Sizes are the stand-ins for sizes that maps of the program do not have.
+	Sizes []standIn
+
 	// Rewrites are the helpers that were replaced before the check, as a
 	// loader does for the kernel.
 	Rewrites []rewrite
@@ -130,7 +133,15 @@ func check(c *object.Collection, p *object.Program, t *target, log io.Writer) re
 	}
 
 	c = withMaps(c, used)
+	sizes := sizeMaps(c, used)
+	r := walk(c, p, t, log)
+	r.Sizes = sizes
 
+	return r
+}
+
+// walk returns the verdict of ebpf/verifier on program p of c.
+func walk(c *object.Collection, p *object.Program, t *target, log io.Writer) result {
 	opts := []verifier.Option{verifier.WithFeatures(t.set)}
 	if t.btf != nil {
 		opts = append(opts, verifier.WithKernelBTF(t.btf))

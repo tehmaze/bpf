@@ -26,6 +26,9 @@ flags:
                   each (repeatable)
   -set NAME=VALUE set a global variable of the object, .rodata included, to a
                   number, true, false or hex:BYTES (repeatable)
+  -map NAME=ENTRIES
+                  set max_entries of a map of the object, as a loader does
+                  (repeatable)
   -attach PROGRAM=TARGET
                   the kernel function, LSM hook or iterator that a program
                   attaches to, instead of the one in its section (repeatable)
@@ -67,10 +70,11 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	format := fs.String("format", "text", "")
 	log := fs.Bool("log", false, "")
 
-	var btfs, sets, attach []string
+	var btfs, sets, sizes, attach []string
 
 	fs.Func("btf", "", func(s string) error { btfs = append(btfs, s); return nil })
 	fs.Func("set", "", func(s string) error { sets = append(sets, s); return nil })
+	fs.Func("map", "", func(s string) error { sizes = append(sizes, s); return nil })
 	fs.Func("attach", "", func(s string) error { attach = append(attach, s); return nil })
 
 	if err := fs.Parse(args); errors.Is(err, flag.ErrHelp) {
@@ -116,6 +120,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 		if err := setVariables(c, sets); err != nil {
 			return fail(fmt.Errorf("-set: %w", err))
+		}
+
+		if err := setMapSizes(c, sizes); err != nil {
+			return fail(fmt.Errorf("-map: %w", err))
 		}
 
 		if err := setAttachTargets(c, attach); err != nil {

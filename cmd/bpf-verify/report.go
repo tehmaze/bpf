@@ -111,7 +111,7 @@ func (p *programReport) writeReasons(b *strings.Builder, targets []*target) {
 	done := make([]bool, len(targets))
 
 	for i, res := range p.Results {
-		if done[i] || res.Verdict == accepted && res.Rewrites == nil {
+		if done[i] || res.Verdict == accepted && res.Rewrites == nil && res.Sizes == nil {
 			continue
 		}
 
@@ -140,6 +140,10 @@ func (p *programReport) writeReasons(b *strings.Builder, targets []*target) {
 
 		for _, in := range res.Missing {
 			say(b, "  missing: %s\n", in)
+		}
+
+		for _, s := range res.Sizes {
+			say(b, "  %s\n", s)
 		}
 
 		for _, w := range res.Rewrites {
@@ -185,6 +189,7 @@ type (
 		Missing []input   `json:"missing,omitempty"`
 
 		Rewrites []rewrite `json:"rewrites,omitempty"`
+		Sizes    []standIn `json:"sizes,omitempty"`
 	}
 
 	jsonLine struct {
@@ -211,7 +216,7 @@ func (r *report) writeJSON(w io.Writer) error {
 		for i, res := range p.Results {
 			jr := jsonResult{
 				Kernel: r.Targets[i].Name, Verdict: res.Verdict, Reason: res.Reason, Missing: res.Missing,
-				Rewrites: res.Rewrites,
+				Rewrites: res.Rewrites, Sizes: res.Sizes,
 			}
 			if res.Insn >= 0 {
 				jr.Insn = &res.Insn

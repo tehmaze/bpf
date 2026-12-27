@@ -105,6 +105,8 @@ A loader can change a program before it loads it. Tell the command about it:
 - `-set NAME=VALUE` gives a global variable its value. Do this for every
   `const volatile` variable that your loader sets, because the verifier skips
   code that a constant turns off.
+- `-map NAME=ENTRIES` sets `max_entries` of a map, for a loader that resizes
+  it.
 - `-attach PROGRAM=TARGET` names the function, LSM hook or iterator for a program
   whose section has a placeholder, such as `SEC("fentry/dummy")`.
 
@@ -112,6 +114,20 @@ A loader can change a program before it loads it. Tell the command about it:
 bpf-verify -btf vmlinux-6.1.btf -kernel 6.1 \
   -set ipv6_connects=100 -attach on_connect=tcp_close connect.o
 ```
+
+An object may leave `max_entries` at 0 for the loader to fill in. A perf event
+array then has an entry per CPU of the machine that runs the command, as libbpf
+gives it one per CPU. Most other maps are judged with the smallest size of their
+type, and the output names it:
+
+```text
+map rb: max entries 0, judged with 4096 as a stand-in; give the loader's size with -map rb=N
+```
+
+A larger size does not turn such an acceptance into a refusal. Arrays and
+per-CPU arrays are the exception: from Linux 6.18 a program can pass with a
+small array and be too complex with a larger one. A program that uses an array
+without a size is unverified, and `-map` gives the size.
 
 ## Read the result in a script
 

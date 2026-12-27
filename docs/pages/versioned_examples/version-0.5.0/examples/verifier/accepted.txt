@@ -1,0 +1,5 @@
+$ bpf-verify count.o
+kernel Linux 7.4 (the newest release known; choose others with -kernel)
+
+PROGRAM  7.4
+count    accepted

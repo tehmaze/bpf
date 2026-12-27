@@ -1,0 +1,11 @@
+$ bpf-verify -kernel 6.1 -btf vmlinux-6.1.btf connect.o
+kernel Linux 6.1, with the BTF in vmlinux-6.1.btf
+
+PROGRAM     6.1
+on_connect  accepted
+$ bpf-verify -kernel 6.6 -btf vmlinux-6.1.btf connect.o
+bpf-verify: warning: vmlinux-6.1.btf may not be the BTF of 6.6: it lacks helper 210, which 6.6 has
+kernel Linux 6.6, with the BTF in vmlinux-6.1.btf
+
+PROGRAM     6.6
+on_connect  accepted

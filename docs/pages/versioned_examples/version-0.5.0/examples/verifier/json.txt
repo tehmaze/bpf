@@ -1,0 +1,33 @@
+$ bpf-verify -format json bad-count.o
+{
+  "object": "bad-count.o",
+  "kernels": [
+    {
+      "name": "7.4",
+      "rules": "7.4",
+      "default": true
+    }
+  ],
+  "programs": [
+    {
+      "name": "count",
+      "section": "xdp",
+      "type": "xdp",
+      "results": [
+        {
+          "kernel": "7.4",
+          "verdict": "refused",
+          "reason": "R0 invalid mem access 'map_value_or_null'",
+          "insn": 13,
+          "line": {
+            "file": "./bad-count.c",
+            "line": 24,
+            "column": 2,
+            "text": "__sync_fetch_and_add(n, 1);"
+          }
+        }
+      ]
+    }
+  ]
+}
+[exit 1]

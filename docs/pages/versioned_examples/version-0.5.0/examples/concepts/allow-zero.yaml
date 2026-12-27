@@ -1,0 +1,13 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: allow-zero
+spec:
+  defaultAction: Allow
+  badArchAction: KillThread
+  rules:
+    - name: pretend-swapon
+      syscalls: [swapon]
+      action: Errno
+      argError: 0
+      allowZero: true

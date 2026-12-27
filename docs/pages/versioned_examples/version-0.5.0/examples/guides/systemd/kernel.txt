@@ -1,0 +1,4 @@
+$ bpf-seccomp compile -to systemd -systemd 257 -arch x86_64 web.yaml | grep -E "statmount|listmount"
+SystemCallFilter=~kexec_load keyctl listmount lookup_dcookie modify_ldt mount mount_setattr move_mount msgctl msgget
+SystemCallFilter=~shmctl shmdt shmget statmount swapoff swapon sysfs syslog tuxcall umount2 uselib userfaultfd ustat
+$ bpf-seccomp compile -to systemd -systemd 257 -arch x86_64 -kernel 6.1 web.yaml | grep -E "statmount|listmount"

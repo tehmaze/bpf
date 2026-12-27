@@ -1,0 +1,14 @@
+$ bpf-verify -kernel 5.4,6.1 connect.o
+kernel Linux 5.4
+kernel Linux 6.1
+
+PROGRAM     5.4      6.1
+on_connect  refused  unverified
+
+on_connect: refused on 5.4
+  the kernel has no program type tracing
+
+on_connect: unverified on 6.1
+  CO-RE relocation: 1 record(s) in on_connect, the first of kind byte_off for "0:0:0"; no target BTF was given
+  missing: kernel BTF
+[exit 1]

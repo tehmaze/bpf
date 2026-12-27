@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=https://bpf.maze.io/schema/seccomppolicy.v1alpha1.json
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: review-me
+spec:
+  description: An allow list over the baseline, as a change under review.
+  target:
+    architectures: [x86_64, aarch64]
+  extends:
+    - builtin: internet-facing-daemon
+      digest: sha256:eefca2a510201bc9b017b706e8d0a6f0d89bb0028c9c5068a185bbb055a81611
+      drop: [ptrace]
+  defaultAction: Errno
+  defaultArgError: EPERM
+  rules:
+    - name: serve
+      syscalls: ["@socket", "@epoll", "@read", "@write", "@open", "@stat", "@fd", "@futex", "@memory", "@time", "@signal", "@process", "@exec", "@cwd", "@sysinfo", "@random", "@sched", "@poll", "@rlimit", "@identity", "@eventfd", "@fs-create", "@fs-attr", "@sync", exit_group, mount]
+      action: Allow
+    - name: no-keyctl
+      syscalls: [keyctl]
+      action: Errno
+      argError: EPERM
+    - name: no-packet-sockets
+      syscalls: [socket]
+      matchArgs:
+        - index: 0
+          operator: Equal
+          values: [AF_PACKET]
+          width: 64
+      action: Errno
+      argError: EAFNOSUPPORT

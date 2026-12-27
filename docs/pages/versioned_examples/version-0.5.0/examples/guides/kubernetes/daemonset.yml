@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: seccomp-profiles
+  namespace: kube-system
+spec:
+  selector:
+    matchLabels:
+      app: seccomp-profiles
+  template:
+    metadata:
+      labels:
+        app: seccomp-profiles
+    spec:
+      initContainers:
+        - name: install
+          image: busybox:1.37
+          command:
+            - sh
+            - -c
+            - mkdir -p /host/profiles && cp /profiles/app.json /host/profiles/app.json
+          volumeMounts:
+            - name: profiles
+              mountPath: /profiles
+              readOnly: true
+            - name: host
+              mountPath: /host
+      containers:
+        - name: pause
+          image: registry.k8s.io/pause:3.10
+      volumes:
+        - name: profiles
+          configMap:
+            name: app-seccomp
+        - name: host
+          hostPath:
+            path: /var/lib/kubelet/seccomp
+            type: DirectoryOrCreate

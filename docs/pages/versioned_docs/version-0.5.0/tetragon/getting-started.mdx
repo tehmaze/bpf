@@ -1,0 +1,105 @@
+---
+title: Getting started with bpf-tracing
+sidebar_label: Getting started
+description: Validate a Tetragon TracingPolicy, test it with written events, explain a verdict, measure coverage and check it against a kernel.
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Policy from '@site/versioned_examples/version-0.5.0/examples/tetragon/shadow.yml?raw';
+import Validate from '@site/versioned_examples/version-0.5.0/examples/tetragon/validate.txt?raw';
+import Events from '@site/versioned_examples/version-0.5.0/examples/tetragon/events.yml?raw';
+import Test from '@site/versioned_examples/version-0.5.0/examples/tetragon/test.txt?raw';
+import Sudo from '@site/versioned_examples/version-0.5.0/examples/tetragon/sudo.yml?raw';
+import Fail from '@site/versioned_examples/version-0.5.0/examples/tetragon/fail.txt?raw';
+import Coverage from '@site/versioned_examples/version-0.5.0/examples/tetragon/coverage.txt?raw';
+import Open from '@site/versioned_examples/version-0.5.0/examples/tetragon/open.yml?raw';
+import Lint from '@site/versioned_examples/version-0.5.0/examples/tetragon/lint.txt?raw';
+
+Test a policy that kills programs which read `/etc/shadow`, without Tetragon and
+without a Linux machine.
+
+## Before you begin
+
+You need Go 1.26 or later. Install the command:
+
+```bash
+go install github.com/tehmaze/bpf/tetragon/cmd/bpf-tracing@latest
+```
+
+## Validate the policy
+
+Save this as `shadow.yml`:
+
+<CodeBlock language="yaml" title="shadow.yml">{Policy}</CodeBlock>
+
+Tetragon tries the selectors in order, and the first that matches decides. The
+first lets two login programs read the file. The second kills everything else
+that does.
+
+`validate` prints nothing for a policy that Tetragon accepts. `bad-shadow.yml`
+has a typing error:
+
+<CodeBlock language="console">{Validate}</CodeBlock>
+
+## Test it with events
+
+Write events, and say under `expect` what the policy should do with each:
+
+<CodeBlock language="yaml" title="events.yml">{Events}</CodeBlock>
+
+`selector` counts from 0, and `none` means that no selector matches.
+
+<CodeBlock language="console">{Test}</CodeBlock>
+
+The exit status is 1 when an event fails, so the command works as a test in CI.
+
+`test` also reads the events that Tetragon writes with `--export-filename`. For
+those it expects what Tetragon did at the time.
+
+## Find out why an event fails
+
+`sudo` reads `/etc/shadow` too, and should be allowed to:
+
+<CodeBlock language="yaml" title="sudo.yml">{Sudo}</CodeBlock>
+
+`-explain` adds how the policy came to its verdict:
+
+<CodeBlock language="console">{Fail}</CodeBlock>
+
+`/usr/bin/sudo` is not in the list of the first selector, so the second one kills
+it. Add the path to the list to fix the policy. `bpf-tracing explain` prints the
+same for events that pass.
+
+## Look for parts without a test
+
+`coverage` lists what no event reached:
+
+<CodeBlock language="console">{Coverage}</CodeBlock>
+
+An event with `/usr/bin/login` is missing. `-min 1` makes the exit status 1 until
+everything is covered.
+
+## Check it against a kernel
+
+A policy can be valid and still not work on a kernel. This one watches the
+system call `open`:
+
+<CodeBlock language="yaml" title="open.yml">{Open}</CodeBlock>
+
+`lint` compares it with a recorded kernel:
+
+<CodeBlock language="console">{Lint}</CodeBlock>
+
+The first kernel gives no output, so `lint` found nothing wrong. On arm64,
+programs call `openat`, and the policy would load and see none of them.
+
+A warning leaves the exit status at 0. It is 1 when the policy cannot work on the
+kernel. Run `lint` with an unknown profile name to get the list of kernels.
+
+## Next steps
+
+- [The overview](index.mdx) lists the other commands and the limits.
+- [Tetragon results that depend on the kernel or the agent](https://github.com/tehmaze/bpf/blob/main/docs/tetragon.md)
+  tells when a machine can give another result than the command.
+- [The fixture format](https://github.com/tehmaze/bpf/blob/main/tetragon/testdata/fixtures/README.md)
+  describes every field of an event file.

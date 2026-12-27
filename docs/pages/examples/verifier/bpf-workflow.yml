@@ -11,7 +11,7 @@ permissions:
 env:
   # The version of github.com/tehmaze/bpf that provides bpf-verify. Pin a
   # release tag or a commit: v0.3.0 and older do not have the command.
-  BPF_REF: v0.4.0
+  BPF_REF: v0.5.0
 
   # The kernels you ship to.
   KERNELS: 5.15,6.1,rhel-9.4

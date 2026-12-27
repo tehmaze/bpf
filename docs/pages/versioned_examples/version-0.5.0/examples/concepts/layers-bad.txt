@@ -1,0 +1,7 @@
+$ bpf-seccomp validate bad-cycle-a.yaml
+bad-cycle-b.yaml:7:7: error SP1061: layer cycle: bad-cycle-a.yaml -> bad-cycle-b.yaml -> bad-cycle-a.yaml
+[exit 1]
+$ bpf-seccomp validate bad-layer-arch.yaml
+bad-layer-arch.yaml:8:7: error SP1062: layer arm-base.yaml targets the architectures aarch64, this policy x86_64: layers must have the same architectures
+[exit 1]
+$ bpf-seccomp validate -arch x86_64 bad-layer-arch.yaml

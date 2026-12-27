@@ -3,6 +3,9 @@ title: Runtime guides
 description: What bpf-seccomp gives each runtime, how support differs, and where to find the guide for systemd, Docker and Kubernetes.
 ---
 
+import CodeBlock from '@theme/CodeBlock';
+import Check from '@site/examples/guides/check.txt?raw';
+
 Each runtime reads a seccomp policy in its own format and can say a different
 part of the policy language. The guides take one runtime each and cover the same
 three tasks, in this order: writing a policy for it, testing the result, and
@@ -31,6 +34,30 @@ The `bpf` output, raw classic BPF for programs that install the filter
 themselves, has no guide. [Getting started](../getting-started.mdx) shows the
 commands, and [testing policies](../testing.mdx) covers how the repository
 checks every output.
+
+## Running on custom kernels
+
+A vendor, cloud or self-built kernel can have system calls that the tables of
+this release do not name. A policy that allows by default passes them, and OCI,
+Docker and systemd output have no way to refuse a call they cannot name. Lint
+warns about such a policy (SP2012). Run `bpf-seccomp check` on the host, with
+the policy or the compiled profile, to see what its kernel has:
+
+```sh
+bpf-seccomp check -builtin internet-facing-daemon
+bpf-seccomp check -pid "$(docker inspect -f '{{.State.Pid}}' web)" profile.json
+```
+
+It also reports the rules that the libseccomp of the host leaves out, the
+actions and flags that the kernel lacks, and with `-pid` whether a filter is in
+force. An allow list is the shape that stays closed on any kernel.
+
+The libseccomp check needs no host. On a machine that is not Linux, the baseline
+checked for libseccomp 2.5.2, the version of RHEL 9.4, gives:
+
+<CodeBlock language="console">{Check}</CodeBlock>
+
+The [command reference](../reference/cli.mdx#check) lists every finding.
 
 ## The guides
 

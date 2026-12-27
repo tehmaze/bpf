@@ -24,6 +24,7 @@ commands:
   lint       validate, then print warnings and infos
   compile    compile a policy (-to oci|docker|spo|bpf|systemd)
   groups     list the built-in groups, or the calls of one (groups NAME)
+  check      compare a policy with this machine (check [flags] [FILE])
 
 flags (validate, lint, compile):
   -builtin NAME   use a shipped baseline instead of a file
@@ -34,6 +35,22 @@ flags (validate, lint, compile):
                   (overrides target.profile and target.kernel). Not with -kernel
   -fallback MODE  Error or Downgrade (overrides target.actionFallback)
   -systemd REL    systemd release of the drop-in dialect (overrides target.systemd)
+
+flags (check):
+  -builtin NAME   check a shipped baseline
+  -name NAME      the document to check, for a file with several
+  -arch LIST      architectures, comma separated (default: those of the
+                  policy that this machine runs)
+  -profile NAME   compile the policy for a distribution kernel profile and
+                  take its libseccomp version
+  -libseccomp VERSION
+                  the libseccomp that loads the policy (default: that of
+                  -profile, else the one installed here)
+  -pid N          report whether a seccomp filter is in force for process N
+  -format FORMAT  text (default) or json
+
+FILE of check is a policy, or a compiled OCI or Docker profile; it may be left
+out to check the machine alone.
 
 flags (compile -to systemd):
   -native ARCH    architecture of the machine the unit runs on; the policy is
@@ -93,6 +110,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return runPolicy(cmd, args[1:], stdin, stdout, stderr)
 	case "groups":
 		return runGroups(args[1:], stdout, stderr)
+	case "check":
+		return runCheck(args[1:], stdin, stdout, stderr, checkedHost())
 	case "-h", "-help", "--help", "help":
 		sayRaw(stdout, usage)
 
@@ -512,6 +531,9 @@ func pick(docs []*policy.Document, name string) (*policy.Document, error) {
 
 	return docs[0], nil
 }
+
+// checkedHost is the machine that check reads. Tests replace it.
+var checkedHost = thisHost
 
 // load reads the files named on the command line, "-" being standard input,
 // or the shipped baseline.

@@ -1,0 +1,4 @@
+Name:	frob
+Pid:	42
+Seccomp:	0
+Seccomp_filters:	0

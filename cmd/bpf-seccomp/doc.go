@@ -8,6 +8,7 @@
 //	bpf-seccomp lint     [flags] FILE...
 //	bpf-seccomp compile  -to oci|docker|spo|bpf|systemd [flags] FILE
 //	bpf-seccomp groups   [NAME]
+//	bpf-seccomp check    [flags] [-builtin NAME | FILE]
 //
 // FILE is a policy file, or "-" for standard input. In place of a file,
 // -builtin NAME selects a shipped baseline such as internet-facing-daemon.
@@ -77,6 +78,24 @@
 // lays it out; with another format it is a usage error. groups lists the
 // built-in groups, or the system calls of one.
 //
+// # check
+//
+// check compares a policy with the machine it runs on. FILE is a policy, or a
+// compiled OCI or Docker profile; -name picks the document of a file with
+// several, and without a policy only the machine is checked. It reads files
+// and calls seccomp(2) without a filter, and changes nothing.
+//
+// It reports the system calls of the kernel that the tables do not know, read
+// from tracefs or /proc/kallsyms; the rule names that the libseccomp of
+// -libseccomp, else of -profile, else the installed one cannot resolve; the
+// actions and runtime.flags of the policy that the kernel lacks; errno values
+// above 4095; and with -pid whether a filter is in force for a process. Away
+// from Linux only the libseccomp and errno checks run. -arch limits the check
+// to some architectures; the default is those of the policy that the machine
+// runs. -format json prints an object with the findings and the host.
+//
 // The exit status is 0 on success, 1 when a policy has errors or cannot be
-// written in the chosen format, and 2 for a usage error.
+// written in the chosen format, and 2 for a usage error. check exits 1 for a
+// finding of severity error or warning, and 2 when nothing could be checked
+// or a file could not be read.
 package main

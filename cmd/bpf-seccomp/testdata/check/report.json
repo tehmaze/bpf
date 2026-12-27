@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "kind": "kernel-syscall-unknown",
+      "severity": "error",
+      "message": "the kernel has 1 system call that these tables do not know (tracefs): frob_widget; the policy allows by default, so they pass unfiltered",
+      "syscalls": [
+        "frob_widget"
+      ]
+    },
+    {
+      "kind": "libseccomp-drops",
+      "severity": "error",
+      "message": "libseccomp 2.5.2 cannot resolve mseal (x86_64): the deny rule is skipped and the call stays allowed",
+      "syscalls": [
+        "mseal"
+      ]
+    },
+    {
+      "kind": "filter-in-force",
+      "severity": "info",
+      "message": "process 42 runs under 3 filters"
+    }
+  ],
+  "host": {
+    "os": "linux",
+    "kernel": "6.12.0-test",
+    "arch": "x86_64",
+    "libseccomp": "2.5.2",
+    "libseccompSource": "host",
+    "syscalls": "tracefs"
+  }
+}

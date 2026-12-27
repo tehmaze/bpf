@@ -1,0 +1,3 @@
+Name:	frob
+Seccomp:	1
+Seccomp_filters:	0

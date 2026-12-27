@@ -63,6 +63,12 @@ tools need a policy without the debugging rule.
 - Denial of service through reboot and swap changes.
 - Network sniffing through packet sockets.
 
+**Deny list caveat.** This baseline allows by default. A system call that the
+tables of this release do not know, such as one of a newer, vendor or custom
+kernel, passes it, and OCI, Docker and systemd output cannot refuse such a call.
+A libseccomp older than a denied call also leaves that call allowed. Check the
+host with `bpf-seccomp check -builtin internet-facing-daemon`.
+
 ### Usage
 
 On the command line:
@@ -234,6 +240,12 @@ Port I/O, PCI configuration space, `modify_ldt`, `vm86`, `vhangup` and the
 obsolete calls have no alternative in a session; programs that need them run
 as services of their own.
 
+**Deny list caveat.** This baseline allows by default. A system call that the
+tables of this release do not know, such as one of a newer, vendor or custom
+kernel, passes it, and OCI, Docker and systemd output cannot refuse such a call.
+A libseccomp older than a denied call also leaves that call allowed. Check the
+host with `bpf-seccomp check -builtin ssh-shell-production`.
+
 ### Usage
 
 ```sh
@@ -281,6 +293,12 @@ the alternatives of
 [`ssh-shell-production`](#what-alternatives-are-available) apply: `bpftrace`
 and the bcc tools run with `sudo systemd-run --pty`, or on a development host.
 
+**Deny list caveat.** This baseline allows by default. A system call that the
+tables of this release do not know, such as one of a newer, vendor or custom
+kernel, passes it, and OCI, Docker and systemd output cannot refuse such a call.
+A libseccomp older than a denied call also leaves that call allowed. Check the
+host with `bpf-seccomp check -builtin ssh-shell-staging`.
+
 ### Usage
 
 ```sh
@@ -320,6 +338,12 @@ production denies, the alternatives of
 [`ssh-shell-production`](#what-alternatives-are-available) apply. Containers
 that need namespaces or mounts run through a daemon, such as `docker run`,
 whose containers do not inherit the session's filter.
+
+**Deny list caveat.** This baseline allows by default. A system call that the
+tables of this release do not know, such as one of a newer, vendor or custom
+kernel, passes it, and OCI, Docker and systemd output cannot refuse such a call.
+A libseccomp older than a denied call also leaves that call allowed. Check the
+host with `bpf-seccomp check -builtin ssh-shell-development`.
 
 ### Usage
 

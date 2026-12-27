@@ -1,0 +1,5 @@
+Name:	frob
+Pid:	42
+Seccomp:	2
+Seccomp_filters:	3
+Speculation_Store_Bypass:	vulnerable

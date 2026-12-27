@@ -1,0 +1,6 @@
+0000000000000000 T __arm64_sys_read
+0000000000000000 T __arm64_sys_personality
+0000000000000000 T __arm64_sys_arm64_personality
+0000000000000000 T __arm64_sys_ni_syscall
+0000000000000000 T __arm64_compat_sys_ioctl
+0000000000000000 T __arm64_sys_frob_widget

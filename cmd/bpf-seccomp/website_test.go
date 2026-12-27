@@ -79,6 +79,18 @@ func TestWebsitePolicies(t *testing.T) {
 }
 
 func TestWebsiteTranscripts(t *testing.T) {
+	// The output of check depends on the machine. The transcripts are of one
+	// that is not Linux, which reads nothing.
+	old := checkedHost
+	checkedHost = func() *host {
+		h := thisHost()
+		h.os, h.machine = "darwin", "arm64"
+
+		return h
+	}
+
+	defer func() { checkedHost = old }()
+
 	transcript.Check(t, examplesDir, "bpf-seccomp", func(args []string, out io.Writer) int {
 		return run(args, strings.NewReader(""), out, out)
 	}, *update)

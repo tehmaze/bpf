@@ -1,0 +1,8 @@
+enable
+filter
+sys_enter_read
+sys_enter_newstat
+sys_enter_mseal
+sys_enter_frob_widget
+sys_exit_read
+sys_exit_frob_widget

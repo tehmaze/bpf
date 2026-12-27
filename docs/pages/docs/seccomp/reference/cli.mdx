@@ -12,12 +12,14 @@ import Manifest from '@site/examples/reference/cli-manifest.txt?raw';
 import Spo from '@site/examples/reference/cli-spo.txt?raw';
 import Systemd from '@site/examples/reference/cli-systemd.txt?raw';
 import Exit from '@site/examples/testing/ci.txt?raw';
+import Check from '@site/examples/guides/check.txt?raw';
 
 ```text
 bpf-seccomp validate [flags] FILE...
 bpf-seccomp lint     [flags] FILE...
 bpf-seccomp compile  -to oci|docker|spo|bpf|systemd [flags] FILE
 bpf-seccomp groups   [NAME]
+bpf-seccomp check    [flags] [-builtin NAME | FILE]
 bpf-seccomp help
 ```
 
@@ -158,12 +160,60 @@ or without `-arch`. What a drop-in cannot say is an error at the rule (SP1040). 
 the `@`. The [groups reference](groups.mdx) has the full list. An unknown group
 exits with status 1.
 
+## check
+
+`check` compares a policy with a machine. `FILE` is a policy, or a compiled OCI
+or Docker profile, told apart by its content. Without a policy it checks the
+machine alone. It reads files and calls `seccomp(2)` without a filter, and
+changes nothing.
+
+| Flag | Description |
+|---|---|
+| `-builtin NAME` | Check a shipped baseline. |
+| `-name NAME` | The document to check, for a file with several. |
+| `-arch LIST` | The architectures to check. The default is those of the policy that the machine runs. |
+| `-profile NAME` | Compile the policy for a distribution kernel profile and take its libseccomp version. |
+| `-libseccomp VERSION` | The libseccomp that loads the policy, such as `2.5.2`. The default is that of `-profile`, else the version in the file name of the installed `libseccomp.so.2`. |
+| `-pid N` | Report whether a seccomp filter is in force for process `N`. |
+| `-format FORMAT` | `text` (default) or `json`. |
+
+Each finding has a kind, which keeps its meaning across releases, a severity and
+a message.
+
+| Kind | Severity | Finding |
+|---|---|---|
+| `kernel-syscall-unknown` | error when the policy allows by default, else info | The kernel implements system calls that the tables do not know. They are read from tracefs, or from `/proc/kallsyms` when tracefs is not readable. |
+| `kernel-syscalls-unreadable` | warning | Neither tracefs nor `/proc/kallsyms` could be read. |
+| `libseccomp-drops` | error for a lost deny rule of a deny list, warning for a lost allow rule of an allow list, else info | libseccomp cannot resolve the name of a rule, so a runtime leaves it out. |
+| `libseccomp-unknown` | info | No libseccomp version is known, or it is not in the table. |
+| `action-unavailable` | error | The kernel lacks an action of the policy (`actions_avail`). |
+| `flag-unavailable` | error | The kernel does not accept a flag of `runtime.flags`. |
+| `errno-clamped` | warning | An errno is above 4095; the kernel returns 4095. |
+| `filter-in-force` | info with a filter, error without, warning in strict mode | The seccomp state of the process of `-pid`. |
+| `check-unavailable` | info | A check cannot run on this machine. |
+
+The system calls, actions, flags and `-pid` are read on Linux only. A
+distribution can add system calls to its libseccomp without changing the
+upstream version, which `libseccomp-drops` cannot see.
+
+`-format json` prints an object with `findings`, a list of `kind`, `severity`,
+`message` and, where it applies, `syscalls`, and `host`, with `os`, `kernel`,
+`arch`, `libseccomp`, `libseccompSource` and `syscalls` (`tracefs` or
+`kallsyms`).
+
+The exit status is 0 without a finding of severity error or warning, 1 with one
+or when the policy has errors, and 2 for a usage error, a file that cannot be
+read, or when nothing could be checked. This run is on a machine that is not
+Linux:
+
+<CodeBlock language="console">{Check}</CodeBlock>
+
 ## Exit status
 
 | Status | Meaning |
 |---|---|
 | 0 | Success. `validate` and `lint` exit 0 for a policy with warnings. |
-| 1 | A policy has errors, including a file that is not YAML (SP1001), or cannot be written in the chosen format. |
+| 1 | A policy has errors, including a file that is not YAML (SP1001), or cannot be written in the chosen format, or `check` has a finding of severity error or warning. |
 | 2 | Usage error: no command or an unknown one, an unknown flag, no file, a file that cannot be read, `-to` missing or unknown, several documents without `-name`, an unknown `-name` or `-builtin`, a bad `-arch`, `-kernel` or `-profile`, `-kernel` with `-profile`, and `-no-optimize`, `-spo-name` or `-spo-namespace` with another `-to`. |
 
 An empty file has no policy document and is an error (SP1004), exit 1.

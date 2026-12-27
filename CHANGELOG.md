@@ -7,6 +7,23 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `policy.Marshal` writes a `seccomp.Policy` as a policy document, using the
+  built-in groups.
+- `bpf-seccomp fmt` formats policy files (`-l`, `-w`, `-d`).
+- `bpf-seccomp import` writes a policy from an OCI, Docker or Security Profiles
+  Operator profile.
+- Builtin `runtime-default`: containerd's RuntimeDefault profile as a policy
+  that others can extend.
+
+### Fixed
+
+- A socket or SysV IPC rule scoped away from i386 no longer applies there
+  through `socketcall` or `ipc`, in policy compilation and `seccomp.Stack`.
+- `bpf-seccomp check` reports kernel system calls that the compiler's tables
+  (Linux 6.12) cannot name, such as the 6.13 xattr calls.
+
 ## [0.5.0] - 2026-12-27
 
 ### Added

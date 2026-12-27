@@ -1,0 +1,38 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: small
+spec:
+  description: A small allow list.
+  target:
+    architectures: [x86_64, aarch64]
+  defaultAction: Errno
+  defaultArgError: EPERM
+  badArchAction: KillProcess
+  rules:
+    - syscalls: [ptrace]
+      action: KillProcess
+    - syscalls: [openat]
+      matchArgs:
+        - index: 2
+          operator: NotEqual
+          values: [0, 1]
+          width: 64
+      action: Errno
+      argError: EACCES
+      architectures: [x86_64]
+    - syscalls: [mprotect]
+      matchArgs:
+        - index: 2
+          operator: MaskedEqual
+          values: [0x4]
+          mask: 0x4
+      action: Log
+    - syscalls: ["@epoll", arch_prctl, read, write]
+      action: Allow
+    - syscalls: [socket]
+      matchArgs:
+        - index: 0
+          operator: Equal
+          values: [1, 2]
+      action: Allow

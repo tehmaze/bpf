@@ -53,6 +53,11 @@
 // one. The schema in schema/seccomppolicy.v1alpha1.json describes the same
 // documents for editors.
 //
+// # Writing a document
+//
+// Marshal writes a seccomp.Policy as one document, with built-in groups, that
+// compiles to a filter with the same verdicts.
+//
 // # systemd
 //
 // Compiled.Systemd writes the seccomp directives of a unit. target.systemd

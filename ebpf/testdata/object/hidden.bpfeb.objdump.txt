@@ -1,0 +1,64 @@
+
+hidden.bpfeb.o:	file format elf64-bpf
+
+Disassembly of section .text:
+
+0000000000000000 <hidden_word>:
+       0:	w0 = *(u32 *)(r1 + 0x0)
+       1:	exit
+
+0000000000000010 <internal_word>:
+       2:	w0 = *(u32 *)(r1 + 0x4)
+       3:	exit
+
+0000000000000020 <weak_hidden_word>:
+       4:	w0 = *(u32 *)(r1 + 0x8)
+       5:	exit
+
+0000000000000030 <default_word>:
+       6:	w0 = *(u32 *)(r1 + 0xc)
+       7:	exit
+
+Disassembly of section socket:
+
+0000000000000000 <hidden_subprogs>:
+       0:	call 0x7
+       1:	w1 = 0x4
+       2:	*(u32 *)(r10 - 0x4) = w1
+       3:	w1 = 0x3
+       4:	*(u32 *)(r10 - 0x8) = w1
+       5:	w1 = 0x2
+       6:	*(u32 *)(r10 - 0xc) = w1
+       7:	*(u32 *)(r10 - 0x10) = w0
+       8:	r6 = r10
+       9:	r6 += -0x10
+      10:	r1 = r6
+      11:	call -0x1
+		0000000000000058:  R_BPF_64_32	hidden_word
+      12:	w7 = w0
+      13:	r1 = r6
+      14:	call -0x1
+		0000000000000070:  R_BPF_64_32	internal_word
+      15:	w8 = w0
+      16:	w8 += w7
+      17:	r1 = r6
+      18:	call -0x1
+		0000000000000090:  R_BPF_64_32	weak_hidden_word
+      19:	w8 += w0
+      20:	w0 = w8
+      21:	exit
+
+00000000000000b0 <default_subprog>:
+      22:	call 0x7
+      23:	w1 = 0x4
+      24:	*(u32 *)(r10 - 0x4) = w1
+      25:	w1 = 0x3
+      26:	*(u32 *)(r10 - 0x8) = w1
+      27:	w1 = 0x2
+      28:	*(u32 *)(r10 - 0xc) = w1
+      29:	*(u32 *)(r10 - 0x10) = w0
+      30:	r1 = r10
+      31:	r1 += -0x10
+      32:	call -0x1
+		0000000000000100:  R_BPF_64_32	default_word
+      33:	exit

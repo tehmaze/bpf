@@ -207,6 +207,7 @@ func load(f *elf.File, cfg *config) (*Collection, error) {
 		return nil, err
 	}
 	l.fixDatasecs()
+	l.hiddenFuncs()
 	if err := l.legacyMaps(); err != nil {
 		return nil, err
 	}

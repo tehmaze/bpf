@@ -71,7 +71,11 @@ type Collection struct {
 	// [ebpf.PseudoMapFD] or [ebpf.PseudoMapValue].
 	Maps []*MapSpec
 
-	// BTF is the object's own BTF, or nil when it has none.
+	// BTF is the object's own BTF, or nil when it has none. As libbpf does,
+	// [Load] sets the linkage of a subprogram's FUNC to [btf.LinkageStatic]
+	// when its symbol is global or weak and of hidden or internal
+	// visibility, so that a verifier checks it as part of its caller.
+	// [btf.Spec.Raw] keeps the linkage the object declares.
 	BTF *btf.Spec
 
 	// License is the content of the "license" section, without the

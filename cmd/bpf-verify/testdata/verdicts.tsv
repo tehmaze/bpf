@@ -24,6 +24,8 @@ objects	object/externs_typed.bpfel.o:typed_ksym_prog	I	R	R	R	R	R	R	R	R	R	R	R	R	R
 objects	object/externs_typed.bpfel.o:weak_typed_ksym_prog	R	R	R	R	R	R	R	R	R	R	R	R	R	R
 objects	object/globals.bpfel.o:globals_xdp	I	R	R	R	A	A	A	A	A	A	A	A	A	A
 objects	object/globals.bpfel.o:globals_xdp_second	I	A	A	A	A	A	A	A	A	A	A	A	A	A
+objects	object/hidden.bpfel.o:default_subprog	A	A	R	R	R	R	R	R	R	R	R	R	R	R
+objects	object/hidden.bpfel.o:hidden_subprogs	A	A	A	A	A	A	A	A	A	A	A	A	A	A
 objects	object/kptr.bpfel.o:leak_prog	I	I	I	I	I	R	R	R	R	R	R	R	R	R
 objects	object/kptr.bpfel.o:old_pcpu_prog	I	I	I	I	I	R	R	R	R	R	R	R	R	R
 objects	object/kptr.bpfel.o:old_ref_prog	I	I	I	I	I	R	R	R	R	R	R	R	R	R

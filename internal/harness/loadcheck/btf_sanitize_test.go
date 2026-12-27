@@ -2,8 +2,12 @@ package loadcheck
 
 import (
 	"encoding/binary"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/tehmaze/bpf/ebpf/btf"
+	"github.com/tehmaze/bpf/ebpf/object"
 )
 
 // funcBlob is a BTF blob with an int, a function prototype and the global
@@ -76,5 +80,30 @@ func TestSanitizeBTF(t *testing.T) {
 	}
 	if err := SanitizeBTF([]byte("not btf"), BTFSanitize{AllStatic: true}); err == nil {
 		t.Error("a blob that is not BTF was accepted")
+	}
+}
+
+// TestStaticFuncs sends the functions that ebpf/object made static as static:
+// the hidden and internal subprograms of hidden.c, not the default one.
+func TestStaticFuncs(t *testing.T) {
+	c, err := object.LoadFile("../../../ebpf/testdata/object/hidden.bpfel.o")
+	if err != nil {
+		t.Fatal(err)
+	}
+	blob := slices.Clone(c.BTF.Raw())
+	if err := StaticFuncs(blob, c.BTF); err != nil {
+		t.Fatal(err)
+	}
+	sent, err := btf.Parse(blob)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, linkage := range map[string]uint32{
+		"hidden_word": btf.LinkageStatic, "internal_word": btf.LinkageStatic,
+		"weak_hidden_word": btf.LinkageStatic, "default_word": btf.LinkageGlobal,
+	} {
+		if f := sent.Func(name); f == nil || f.Linkage != linkage {
+			t.Errorf("%s: %+v, want linkage %d", name, f, linkage)
+		}
 	}
 }

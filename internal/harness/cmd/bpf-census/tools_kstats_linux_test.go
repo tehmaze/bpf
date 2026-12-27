@@ -4,8 +4,7 @@ package main
 // that toolsobj/build.sh builds, one at a time with the maps it uses, on the
 // running kernel, and record what that kernel makes of it. The preparation is
 // what bpf-verify assumes of a loader: CO-RE against the running kernel's BTF,
-// the kfunc and ksym externs and the attach target resolved against it, hidden
-// functions made static, and the sizes of cmd/bpf-verify for the maps that the object leaves without one.
+// the kfunc and ksym externs and the attach target resolved against it, and the sizes of cmd/bpf-verify for the maps that the object leaves without one.
 // A program that the loader of this harness cannot prepare is told apart from
 // one that the kernel refuses.
 //
@@ -15,8 +14,6 @@ package main
 //	  go test -run TestToolsKernelStats ./internal/harness/cmd/bpf-census
 
 import (
-	"bytes"
-	"debug/elf"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -97,62 +94,6 @@ func toolsView(c *object.Collection, p *object.Program) *object.Collection {
 	return &view
 }
 
-// toolsHiddenStatic makes static, in the BTF that c loads, the functions that
-// are global symbols of hidden or internal visibility in the object at path, as
-// libbpf does before it loads the BTF: the kernel then verifies them as part of
-// their callers. It changes the bytes of c.BTF in place, so c is not to be used
-// for anything but loading.
-func toolsHiddenStatic(path string, c *object.Collection) error {
-	f, err := elf.Open(path)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = f.Close() }()
-	syms, err := f.Symbols()
-	if err != nil {
-		return err
-	}
-	hidden := map[string]bool{}
-	for _, s := range syms {
-		v := elf.ST_VISIBILITY(s.Other)
-		if elf.ST_TYPE(s.Info) == elf.STT_FUNC && elf.ST_BIND(s.Info) != elf.STB_LOCAL && (v == elf.STV_HIDDEN || v == elf.STV_INTERNAL) {
-			hidden[s.Name] = true
-		}
-	}
-	if len(hidden) == 0 || c.BTF == nil {
-		return nil
-	}
-
-	// The header: hdr_len at 4, then the offsets and lengths of the types
-	// and the strings behind it.
-	raw, order := c.BTF.Raw(), c.ByteOrder
-	hdr := order.Uint32(raw[4:])
-	types := raw[hdr+order.Uint32(raw[8:]):][:order.Uint32(raw[12:])]
-	strs := raw[hdr+order.Uint32(raw[16:]):][:order.Uint32(raw[20:])]
-	for off := 0; off < len(types); {
-		info := order.Uint32(types[off+4:])
-		kind, vlen := btf.Kind(info>>24&0x1f), int(info&0xffff)
-		if kind == btf.KindFunc && vlen == int(btf.LinkageGlobal) {
-			name, _, _ := bytes.Cut(strs[order.Uint32(types[off:]):], []byte{0})
-			if hidden[string(name)] {
-				order.PutUint32(types[off+4:], info&^0xffff|uint32(btf.LinkageStatic))
-			}
-		}
-		off += 12
-		switch kind {
-		case btf.KindInt, btf.KindVar, btf.KindDeclTag:
-			off += 4
-		case btf.KindArray:
-			off += 12
-		case btf.KindStruct, btf.KindUnion, btf.KindDatasec, btf.KindEnum64:
-			off += 12 * vlen
-		case btf.KindEnum, btf.KindFuncProto:
-			off += 8 * vlen
-		}
-	}
-	return nil
-}
-
 // kernelError is the first line of a verifier log that says why the program
 // was refused.
 func kernelError(res loadcheck.Result) string {
@@ -219,10 +160,6 @@ func TestToolsKernelStats(t *testing.T) {
 		if err != nil {
 			emit("*", "", "blocked", "", "", "object: "+err.Error())
 			continue
-		}
-
-		if err := toolsHiddenStatic(filepath.Join(dir, f[0], f[3]), c); err != nil {
-			t.Fatalf("%s: %v", name, err)
 		}
 
 		for _, p := range c.Programs {

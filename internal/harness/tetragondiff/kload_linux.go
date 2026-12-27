@@ -153,6 +153,9 @@ func loadKernelObject(coll *object.Collection, names []string, shared map[string
 		if err != nil {
 			return nil, fmt.Errorf("fixing up the BTF: %w", err)
 		}
+		if err := loadcheck.StaticFuncs(blob, coll.BTF); err != nil {
+			return nil, fmt.Errorf("fixing up the BTF: %w", err)
+		}
 		if err := loadcheck.SanitizeBTF(blob, btfSanitizeFor(kv)); err != nil {
 			return nil, fmt.Errorf("sanitizing the BTF: %w", err)
 		}

@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf/btf"
 )
 
 // BTF kinds that the fixup looks at (include/uapi/linux/btf.h).
@@ -305,6 +306,29 @@ func ELFLayout(path string) (DatasecLayout, error) {
 		}
 		return s.size, s.offs, true
 	}, nil
+}
+
+// StaticFuncs makes static, in place, the global functions of blob whose FUNC
+// in spec is static. blob holds the types of spec under the same ids, such as
+// [btf.Spec.Raw] or the result of [FixupBTF] on it: ebpf/object changes the
+// linkage of the hidden subprograms and of the bodies it links in only in its
+// types, not in the bytes.
+func StaticFuncs(blob []byte, spec *btf.Spec) error {
+	types, index, err := btfTypes(blob)
+	if err != nil {
+		return err
+	}
+	le := binary.LittleEndian
+	for i, t := range index {
+		if t.kind != btfKindFunc || t.vlen != btfLinkageGlobal {
+			continue
+		}
+		if f := spec.Type(uint32(i + 1)); f != nil && f.Linkage == btf.LinkageStatic { //nolint:gosec // a type id
+			info := le.Uint32(types[t.pos+4:])
+			le.PutUint32(types[t.pos+4:], info&^0xffff)
+		}
+	}
+	return nil
 }
 
 // BTFSanitize says which functions of an object's BTF are to be sent to the

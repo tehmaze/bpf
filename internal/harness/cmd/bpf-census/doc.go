@@ -112,8 +112,8 @@
 // testdata/tools-verdicts.tsv and testdata/tools-agreement.md compare the
 // tools census with the kernel in the same way. TestToolsKernelStats loads
 // each program of the objects in TOOLS_DIR with the maps it uses, sized as
-// bpf-verify sizes them, and makes the hidden functions of the object static,
-// as libbpf does. It cannot prepare struct_ops programs, programs with
+// bpf-verify sizes them; the hidden functions of the object are static, as
+// ebpf/object and libbpf make them. It cannot prepare struct_ops programs, programs with
 // .kconfig externs, programs whose attach target the object or the kernel
 // does not give, or those with a CO-RE relocation or a strong extern that the
 // kernel cannot answer; they are recorded as blocked.

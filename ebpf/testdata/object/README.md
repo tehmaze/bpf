@@ -23,6 +23,7 @@ clang is not needed to run the tests.
 | config.c     | `const volatile` configuration variables in `.rodata.config` (sizes 1 to 8 and a struct), a `.data` and a `.bss` variable, and a program whose result depends on all of them, for setting variables before load |
 | shared_writer.c, shared_reader.c | the same array map declared in two objects, one program writing it and the other reading it, for sharing maps between collections |
 | arena.c      | `__arena` global variables in an arena map, placed in its last pages |
+| hidden.c     | global and weak subprograms of hidden and internal visibility, which libbpf loads as static, and one of default visibility with the same body |
 | funcs.c | calls to undefined global functions that are not kfuncs (no `__ksym`), for the caller-supplied functions of `object.WithFuncs` |
 | lines.c      | a multi-line program with a loop, a static subprogram and a branch, for line-info tests |
 

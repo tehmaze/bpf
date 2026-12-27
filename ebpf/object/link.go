@@ -1,6 +1,7 @@
 package object
 
 import (
+	"debug/elf"
 	"errors"
 	"fmt"
 	"sort"
@@ -158,6 +159,31 @@ func (l *loader) extern(ref externRef) int {
 	l.externIdx[k] = xi
 	l.coll.Externs = append(l.coll.Externs, &Extern{Extern: ebpf.Extern{Name: ref.name, Kind: ref.kind, Weak: ref.weak, Typed: ref.typ != 0}, Type: ref.typ})
 	return xi
+}
+
+// hiddenFuncs makes static, in the BTF of the collection, the subprograms
+// that the object defines as global or weak symbols of hidden or internal
+// visibility, as libbpf does before it loads the BTF: a verifier then checks
+// them as part of their callers. A subprogram is a function of .text.
+func (l *loader) hiddenFuncs() {
+	text, _ := l.section(".text")
+	if text < 0 || l.coll.BTF == nil {
+		return
+	}
+	for _, sym := range l.syms {
+		if int(sym.Section) != text || elf.ST_TYPE(sym.Info) != elf.STT_FUNC || elf.ST_BIND(sym.Info) == elf.STB_LOCAL {
+			continue
+		}
+		if v := elf.ST_VISIBILITY(sym.Other); v != elf.STV_HIDDEN && v != elf.STV_INTERNAL {
+			continue
+		}
+		for _, f := range l.coll.BTF.TypesByName(sym.Name, btf.KindFunc) {
+			if f.Linkage == btf.LinkageGlobal {
+				f.Linkage = btf.LinkageStatic
+				break
+			}
+		}
+	}
 }
 
 // suppliedFunc returns the FUNC that the object declares for the function

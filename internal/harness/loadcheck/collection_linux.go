@@ -30,7 +30,8 @@ const (
 // [Collection.UpdateMap].
 //
 // The BTF of coll is fixed up as libbpf fixes it ([FixupBTF], with the
-// layout of the data sections that ebpf/object read) and loaded first; the
+// layout of the data sections that ebpf/object read), with the functions that
+// ebpf/object made static sent as static ([StaticFuncs]), and loaded first; the
 // maps are created with their BTF types, the programs with their func_info.
 // Global data maps start with the bytes of their sections, so variables set
 // with [object.VariableSpec.Set] before reach the kernel, and the read-only
@@ -61,6 +62,9 @@ func LoadCollection(coll *object.Collection, names []string, opts ...Option) (*C
 		kv, _ := RunningKernel()
 		blob, err := FixupBTF(slices.Clone(coll.BTF.Raw()), objectLayout(coll.BTF), kv)
 		if err != nil {
+			return nil, fmt.Errorf("loadcheck: fixing up the BTF: %w", err)
+		}
+		if err := StaticFuncs(blob, coll.BTF); err != nil {
 			return nil, fmt.Errorf("loadcheck: fixing up the BTF: %w", err)
 		}
 		fd, errno, log := loadBTF(blob)

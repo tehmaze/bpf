@@ -15,7 +15,8 @@ const MaxInstructions = 1_000_000
 // (check_cfg, check_ld_imm, check_helper_call, resolve_pseudo_ldimm64):
 //
 //   - the program is not empty and has at most [MaxInstructions] slots;
-//   - every opcode is known and its reserved fields are zero;
+//   - every opcode is known and its reserved fields are zero, except the
+//     offset of an exit, which the kernel ignores;
 //   - registers are at most r10 and nothing writes r10;
 //   - jump and bpf-to-bpf call targets lie inside the program and not on the
 //     second slot of an LD_IMM64;

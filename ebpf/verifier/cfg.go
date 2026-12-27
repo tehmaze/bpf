@@ -10,6 +10,7 @@ import (
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/internal/fields"
 )
 
 // regMask is a set of registers, bit n for Rn.
@@ -194,7 +195,24 @@ func structure(p *Program, c *config) (map[int]*Error, error) {
 	if c.features != nil {
 		opts = append(opts, ebpf.WithFeatures(c.features))
 	}
+	deferred := map[int]*Error{}
 	slot := 0
+	for i, in := range p.Instructions {
+		if err := unknownOpcode(in, opts); err != nil {
+			err.Insn = slot
+			return nil, err
+		}
+		if fields.Used(uint8(in.Op), uint8(in.Dst), uint8(in.Src), in.Off, in.Imm) != 0 {
+			e := &Error{Insn: slot, Kind: KindStructure, Msg: fields.Message(uint8(in.Op))}
+			if c.checksUnreached(in.Op) {
+				return nil, e
+			}
+			deferred[slot] = e
+			insns[i] = clearReserved(insns[i])
+		}
+		slot += in.Slots()
+	}
+	slot = 0
 	for i, in := range insns {
 		if in.Op == ebpf.OpGotox {
 			// The structural check of package ebpf follows jump tables
@@ -219,7 +237,6 @@ func structure(p *Program, c *config) (map[int]*Error, error) {
 		}
 		slot += in.Slots()
 	}
-	var deferred map[int]*Error
 	for {
 		err := ebpf.Validate(insns, opts...)
 		if err == nil {
@@ -256,9 +273,6 @@ func structure(p *Program, c *config) (map[int]*Error, error) {
 			e.Msg = fmt.Sprintf("invalid func %s", helperLabel(call.Imm))
 		}
 		if idx >= 0 && (missingHelper || errors.Is(err, bpf.ErrInvalidInstruction) && !errors.Is(err, ebpf.ErrUnsupportedByKernel) && walkTimeCheck(call)) {
-			if deferred == nil {
-				deferred = map[int]*Error{}
-			}
 			deferred[e.Insn] = e
 			if call.Slots() == 2 {
 				insns[idx] = ebpf.LdImm64(ebpf.R0, 0)
@@ -281,6 +295,71 @@ func structure(p *Program, c *config) (map[int]*Error, error) {
 		}
 		return nil, e
 	}
+}
+
+// unknownOpcode returns the error for an instruction whose opcode the target
+// kernel does not know. The kernel looks at the opcode of every instruction
+// before the walk, so it does not matter whether a path reaches this one.
+func unknownOpcode(in ebpf.Instruction, opts []ebpf.Option) *Error {
+	switch in.Op.Class() {
+	case ebpf.ClassLDX:
+		if in.Op.Mode() != ebpf.ModeMEMSX {
+			return nil
+		}
+	case ebpf.ClassALU64:
+		if in.Op.ALUOp() != ebpf.ALUEnd {
+			return nil
+		}
+	case ebpf.ClassJMP:
+		if in.Op != ebpf.OpMayGoto {
+			return nil
+		}
+	case ebpf.ClassJMP32:
+		if in.Op.JumpOp() == ebpf.JumpA {
+			in.Imm = 0
+		}
+	default:
+		return nil
+	}
+	if in.Op.Class() != ebpf.ClassALU64 {
+		in.Off = 0
+	}
+	err := ebpf.Validate([]ebpf.Instruction{clearReserved(in), ebpf.Exit()}, opts...)
+	if !errors.Is(err, ebpf.ErrUnsupportedByKernel) {
+		return nil
+	}
+	e := &Error{Kind: KindUnsupported, Msg: err.Error()}
+	var ie *bpf.InstructionError
+	if errors.As(err, &ie) {
+		e.Msg = ie.Err.Error()
+	}
+	return e
+}
+
+// checksUnreached reports whether the target kernel looks at the reserved
+// fields of an instruction with opcode op before the walk, and so refuses one
+// that no path reaches. Linux 7.1 and later do so for every instruction, the
+// older ones for loads, and Linux 5.11 and older for stores of a register too.
+func (c *config) checksUnreached(op ebpf.Opcode) bool {
+	return c.since(7, 1) || op.Class() == ebpf.ClassLDX || op.Class() == ebpf.ClassSTX && !c.since(5, 12)
+}
+
+// clearReserved returns in with zero in its reserved fields.
+func clearReserved(in ebpf.Instruction) ebpf.Instruction {
+	set := fields.Reserved(uint8(in.Op), uint8(in.Src), in.Off)
+	if set&fields.Dst != 0 {
+		in.Dst = 0
+	}
+	if set&fields.Src != 0 {
+		in.Src = 0
+	}
+	if set&fields.Off != 0 {
+		in.Off = 0
+	}
+	if set&fields.Imm != 0 {
+		in.Imm = 0
+	}
+	return in
 }
 
 // walkTimeCheck reports whether the kernel checks the operands of in when

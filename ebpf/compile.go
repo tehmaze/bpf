@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/ebpf/internal/fields"
 	"github.com/tehmaze/bpf/ebpf/maps"
 )
 
@@ -343,6 +344,9 @@ func checkInsn(pc int, ins Instruction, cfg *config, gated, dead bool) (op, erro
 		if err := checkCall(pc, ins, code, cfg, gated, dead); err != nil {
 			return op{}, err
 		}
+	}
+	if fields.Used(uint8(code), uint8(ins.Dst), uint8(ins.Src), ins.Off, ins.Imm) != 0 {
+		return bad("%s", fields.Message(uint8(code)))
 	}
 	return o, nil
 }

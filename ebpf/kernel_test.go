@@ -197,7 +197,7 @@ func gateCases() []gateCase {
 		{feat: featMemsx, insns: prog(movK(R0, 0), ldxsx(SizeB, R1, R10, -1), exit())},
 		{feat: featSdiv, insns: prog(movK(R0, 0), alu(ClassALU64, ALUDiv, SourceX, 1, 0), exit())},
 		{feat: featMovsx, insns: prog(movK(R0, 0), alu(ClassALU64, ALUMov, SourceX, 8, 0), exit())},
-		{feat: featBswap, insns: prog(movK(R0, 0), alu(ClassALU64, ALUEnd, SourceK, 0, 16), exit())},
+		{feat: featBswap, insns: prog(movK(R0, 0), Bswap(R1, 16), exit())},
 		{feat: featGotol, insns: prog(movK(R0, 0), gotol(0), exit())},
 		{feat: featLdimm64Func, insns: prog(movK(R0, 0), ldFunc(R1, 2), exit(), movK(R0, 1), exit())},
 		{feat: featMayGoto, insns: prog(movK(R0, 0), MayGoto(0), exit())},

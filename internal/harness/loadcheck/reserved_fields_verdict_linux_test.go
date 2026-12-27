@@ -124,4 +124,23 @@ func TestOracleReservedFields(t *testing.T) {
 		traceProbe{name: "reserved; " + c.name, typ: progs.TypeSchedCLS, insns: live, stricter: c.stricter}.check(t, k, rel, nil)
 		traceProbe{name: "reserved; " + c.name + "; never runs", typ: progs.TypeSchedCLS, insns: dead, stricter: c.stricter}.check(t, k, rel, nil)
 	}
+
+	// A bpf-to-bpf call needs a function to call, after the end of the
+	// program.
+	local := ebpf.CallRel(2)
+	for _, c := range []struct {
+		name string
+		in   ebpf.Instruction
+	}{
+		{"local call", local},
+		{"local call, dst", with(local, dst)},
+		{"local call, off", with(local, off(1))},
+	} {
+		start := kpList{random, ebpf.Mov64Reg(cR8, cR0), ebpf.Mov64Imm(cR1, 1), ebpf.Mov64Imm(cR0, 0)}
+		end := kpList{ebpf.Mov64Imm(cR0, 0), ebpf.Exit(), ebpf.Mov64Imm(cR0, 0), ebpf.Exit()}
+		live := kpCat(start, kpList{ebpf.JeqImm(cR8, 7, 1), c.in}, end)
+		dead := kpCat(start, kpList{ebpf.JeqImm(cR1, 1, 1), c.in}, end)
+		traceProbe{name: "reserved; " + c.name, typ: progs.TypeSchedCLS, insns: live}.check(t, k, rel, nil)
+		traceProbe{name: "reserved; " + c.name + "; never runs", typ: progs.TypeSchedCLS, insns: dead}.check(t, k, rel, nil)
+	}
 }

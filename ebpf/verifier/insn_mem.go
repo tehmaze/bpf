@@ -49,6 +49,23 @@ func packetWritable(t progs.Type) bool {
 	return false
 }
 
+// packetReadOnly reports whether programs of type t may read packet data
+// through a pointer but not write it, which is what the kernel asks from
+// Linux 7.4 on before it takes a packet pointer for memory that may be
+// written.
+func packetReadOnly(t progs.Type) bool {
+	switch t {
+	case progs.TypeLWTIn, progs.TypeLWTOut, progs.TypeLWTSeg6Local,
+		progs.TypeSKReuseport, progs.TypeFlowDissector, progs.TypeCgroupSKB:
+		return true
+	}
+	return false
+}
+
+// errPacketAccess is the refusal of Linux 7.4 for a packet pointer that a
+// function may not be given.
+const errPacketAccess = "function access to the packet is not allowed"
+
 // legacyLoadAllowed reports whether programs of type t may use LD_ABS and
 // LD_IND.
 func legacyLoadAllowed(t progs.Type) bool {

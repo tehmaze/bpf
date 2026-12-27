@@ -263,6 +263,18 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 			}
 		}
 	}
+	if changesPacket[proto.Name] && w.c.since(7, 4) {
+		// From Linux 7.4 a helper that may move the packet takes no slice
+		// of it: the helper would read through the old address.
+		for i, a := range proto.Args {
+			if a == ebpf.ArgNone || a == ebpf.ArgAnything {
+				continue
+			}
+			if r := &f.Regs[i+1]; r.DynPkt && (r.Type == PtrToMem || r.Type == PtrToMemOrNull) {
+				return errf(KindMemAccess, errPacketAccess)
+			}
+		}
+	}
 	var (
 		m        *MapSpec
 		mInner   bool
@@ -648,6 +660,9 @@ func (w *walker) helperMem(st *verifierState, regno, size int, write bool) error
 		}
 		return checkMapKey(regno, r, 0, size, write)
 	case PtrToPacket, PtrToPacketMeta:
+		if write && w.c.since(7, 4) && packetReadOnly(w.p.Type) {
+			return errf(KindMemAccess, errPacketAccess)
+		}
 		if write && !packetWritable(w.p.Type) {
 			return errf(KindMemAccess, "cannot write into packet")
 		}

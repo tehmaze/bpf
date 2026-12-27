@@ -455,13 +455,25 @@ func (w *walker) globalMem(st *verifierState, gf *globalFunc, i int, k param) er
 		if w.g.changesPkt[gf.sub] && w.c.since(7, 3) {
 			return errf(KindHelper, "R%d is a packet pointer, but %s() may change packet data", regno, gf.name)
 		}
-		// The kernel does not ask whether the program may write packets.
-		return checkPacket(regno, r, 0, k.size)
+		if err := checkPacket(regno, r, 0, k.size); err != nil {
+			return err
+		}
+		// The function may write the memory. Before Linux 7.4 the kernel
+		// did not ask whether the program may write packets.
+		if w.c.since(7, 4) && packetReadOnly(w.p.Type) {
+			return errf(KindMemAccess, errPacketAccess)
+		}
+		return nil
 	case PtrToCtx:
 		if p := w.p.Type; p != progs.TypeSchedCLS {
 			return notImpl("the context of a %v program as memory argument %d of %s()", p, i, gf.name)
 		}
-	case PtrToStack, PtrToMapValue, PtrToMem, Scalar, PtrToPacketEnd, ConstPtrToMap:
+	case PtrToMem:
+		// A slice of a dynptr over packet data is packet data, too.
+		if r.DynPkt && w.g.changesPkt[gf.sub] && w.c.since(7, 3) {
+			return errf(KindHelper, "R%d is a packet pointer, but %s() may change packet data", regno, gf.name)
+		}
+	case PtrToStack, PtrToMapValue, Scalar, PtrToPacketEnd, ConstPtrToMap:
 	default:
 		return notImpl("%s as memory argument %d of %s()", typeName(r), i, gf.name)
 	}

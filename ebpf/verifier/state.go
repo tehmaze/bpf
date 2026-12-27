@@ -102,9 +102,9 @@ type regState struct {
 	// reference is told by Ref instead.
 	BTFTrusted bool
 
-	// BTFUntrusted marks a BTF pointer that a load from a kptr field gave,
-	// or a load through such a pointer: the program may read through it and
-	// does not own the object.
+	// BTFUntrusted marks a BTF pointer that a load from a kptr field or
+	// bpf_task_pt_regs gave, or a load through such a pointer: the program
+	// may read through it and does not own the object.
 	BTFUntrusted bool
 
 	// BTFGuarded marks a BTFUntrusted pointer that a load from a referenced

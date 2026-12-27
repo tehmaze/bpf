@@ -74,11 +74,7 @@ func (w *walker) refKfuncTarget(object string) (allowed bool, err error) {
 // program types of [walker.tracesTasks]; the task programs of
 // verifier_kfunc_prog_types cover syscall programs.
 func (w *walker) currentTask(st *verifierState) error {
-	if w.p.Type == progs.TypeSyscall {
-		if _, err := w.refKfuncTarget("task_struct"); err != nil {
-			return err
-		}
-	} else if err := w.tracesTasks("get_current_task_btf"); err != nil {
+	if err := w.callsTaskHelper("get_current_task_btf"); err != nil {
 		return err
 	}
 	id, err := w.kernelStruct("task_struct")

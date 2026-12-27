@@ -47,6 +47,7 @@ var builtinDefs = []helperDef{
 	{"map_update_elem", []ebpf.ArgKind{aMap, aKey, aVal, aAny}, ebpf.RetInteger, false},
 	{"map_delete_elem", []ebpf.ArgKind{aMap, aKey}, ebpf.RetInteger, false},
 	{"map_push_elem", []ebpf.ArgKind{aMap, aVal, aAny}, ebpf.RetInteger, false},
+	{"task_pt_regs", []ebpf.ArgKind{ebpf.ArgPtrToBTFID}, ebpf.RetPtrToBTFID, true},
 	{"probe_read", []ebpf.ArgKind{aUninit, aSizeZ, aAny}, ebpf.RetInteger, true},
 	{"probe_read_str", []ebpf.ArgKind{aUninit, aSizeZ, aAny}, ebpf.RetInteger, true},
 	{"probe_read_user", []ebpf.ArgKind{aUninit, aSizeZ, aAny}, ebpf.RetInteger, true},

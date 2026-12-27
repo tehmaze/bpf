@@ -453,8 +453,8 @@ var traceHelpers = map[string]bpf.KernelVersion{
 	"get_current_pid_tgid": {}, "get_current_uid_gid": {}, "get_current_comm": {}, "get_current_task": {},
 	"get_current_cgroup_id": {}, "get_ns_current_pid_tgid": {},
 	"get_smp_processor_id": {}, "get_numa_node_id": {}, "get_prandom_u32": {},
-	"get_current_task_btf": {Major: 5, Minor: 15},
-	"task_storage_get":     {Major: 5, Minor: 15}, "task_storage_delete": {Major: 5, Minor: 15},
+	"get_current_task_btf": {Major: 5, Minor: 15}, "task_pt_regs": {Major: 5, Minor: 15},
+	"task_storage_get": {Major: 5, Minor: 15}, "task_storage_delete": {Major: 5, Minor: 15},
 	"get_func_arg": {Major: 6, Minor: 1}, "get_func_ret": {Major: 6, Minor: 1}, "get_func_arg_cnt": {Major: 6, Minor: 1},
 	"send_signal": {}, "send_signal_thread": {},
 	"tail_call":   {},
@@ -479,7 +479,7 @@ var iterHelpers = map[string]bool{
 	"probe_read_user": true, "probe_read_user_str": true,
 	"ktime_get_ns": true, "ktime_get_boot_ns": true, "jiffies64": true, "get_prandom_u32": true,
 	"get_current_pid_tgid": true, "get_current_uid_gid": true, "get_current_comm": true, "get_current_task": true,
-	"get_smp_processor_id": true, "get_numa_node_id": true, "trace_printk": true,
+	"get_smp_processor_id": true, "get_numa_node_id": true, "trace_printk": true, "task_pt_regs": true,
 	"ringbuf_output": true,
 }
 

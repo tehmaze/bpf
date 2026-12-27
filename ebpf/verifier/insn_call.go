@@ -241,6 +241,10 @@ func (w *walker) callHelper(st *verifierState, in *ebpf.Instruction) error {
 		args.needArgs()
 		return w.taskStorageHelper(st, name)
 	}
+	if proto.Name == "task_pt_regs" {
+		args.needArgs()
+		return w.taskPtRegs(st)
+	}
 	for _, a := range proto.Args {
 		switch a {
 		case ebpf.ArgPtrToFunc, ebpf.ArgPtrToStackOrNull, ebpf.ArgPtrToBTFID:

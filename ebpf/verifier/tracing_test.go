@@ -147,6 +147,11 @@ func kernelBTF() *btf.Spec {
 	aux := ptrTo("bpf_prog_aux", 64, btf.Member{Name: "id", Type: ktU32, Offset: 256})
 	fn("bpf_iter_bpf_prog", ktInt, meta, ptrTo("bpf_prog", 64, btf.Member{Name: "len", Type: ktU32, Offset: 32}, btf.Member{Name: "aux", Type: aux, Offset: 448}))
 	fn("bpf_iter_bpf_map_elem", ktInt, meta)
+	add(btf.Type{Kind: btf.KindStruct, Name: "pt_regs", Size: 16, Members: []btf.Member{
+		{Name: "si", Type: ktU64}, {Name: "di", Type: ktU64, Offset: 64},
+	}})
+	taskPtr := add(btf.Type{Kind: btf.KindPtr, Ref: task})
+	fn("bpf_lsm_task_free", ktInt, taskPtr)
 	return &btf.Spec{Types: ts}
 }
 

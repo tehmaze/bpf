@@ -182,6 +182,10 @@ These programs come back unverified. The message names what was missing.
 - `bpf_task_storage_get` and `bpf_task_storage_delete` with a task other than
   the one from `bpf_get_current_task_btf`, and all three helpers before Linux
   5.15.
+- `bpf_task_pt_regs` with a task other than the one from
+  `bpf_get_current_task_btf`, an argument of the hook or a member that the
+  kernel trusts, and outside kprobe, tracepoint, raw tracepoint, perf event,
+  tracing, LSM and syscall programs.
 - A pointer to a kernel object that the program moves by a number that is not
   constant, moves before its null check, or moves while it holds a reference.
 - `bpf_ima_file_hash` and `bpf_ima_inode_hash` with a pointer other than an

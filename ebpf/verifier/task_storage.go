@@ -20,6 +20,16 @@ func (w *walker) tracesTasks(name string) error {
 	return nil
 }
 
+// callsTaskHelper is [walker.tracesTasks] for the helpers that syscall
+// programs are judged calling too.
+func (w *walker) callsTaskHelper(name string) error {
+	if w.p.Type == progs.TypeSyscall {
+		_, err := w.refKfuncTarget("task_struct")
+		return err
+	}
+	return w.tracesTasks(name)
+}
+
 // taskStorageHelper runs bpf_task_storage_get(map, task, value, flags), which
 // returns the value of the task in the map or NULL, and
 // bpf_task_storage_delete(map, task). The task is the one that

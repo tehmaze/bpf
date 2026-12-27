@@ -23,6 +23,7 @@ commands:
   validate   check policy files and print their errors
   lint       validate, then print warnings and infos
   compile    compile a policy (-to oci|docker|spo|bpf|systemd)
+  fmt        format policy files (fmt [-l] [-w] [-d] FILE...)
   groups     list the built-in groups, or the calls of one (groups NAME)
   check      compare a policy with this machine (check [flags] [FILE])
 
@@ -35,6 +36,12 @@ flags (validate, lint, compile):
                   (overrides target.profile and target.kernel). Not with -kernel
   -fallback MODE  Error or Downgrade (overrides target.actionFallback)
   -systemd REL    systemd release of the drop-in dialect (overrides target.systemd)
+
+flags (fmt):
+  -l              list the files whose formatting differs
+  -w              rewrite the files
+  -d              print a diff
+                  (without flags, print the formatted file)
 
 flags (check):
   -builtin NAME   check a shipped baseline
@@ -108,6 +115,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	switch cmd := args[0]; cmd {
 	case "validate", "lint", "compile":
 		return runPolicy(cmd, args[1:], stdin, stdout, stderr)
+	case "fmt":
+		return runFmt(args[1:], stdin, stdout, stderr)
 	case "groups":
 		return runGroups(args[1:], stdout, stderr)
 	case "check":

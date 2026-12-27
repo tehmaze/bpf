@@ -7,6 +7,7 @@
 //	bpf-seccomp validate [flags] FILE...
 //	bpf-seccomp lint     [flags] FILE...
 //	bpf-seccomp compile  -to oci|docker|spo|bpf|systemd [flags] FILE
+//	bpf-seccomp fmt      [-l] [-w] [-d] FILE...
 //	bpf-seccomp groups   [NAME]
 //	bpf-seccomp check    [flags] [-builtin NAME | FILE]
 //
@@ -77,6 +78,14 @@
 // -no-optimize skips the optimizer and writes the program as the compiler
 // lays it out; with another format it is a usage error. groups lists the
 // built-in groups, or the system calls of one.
+//
+// # fmt
+//
+// fmt puts the keys of each mapping of a policy file in the order of the
+// language and indents by two spaces. Comments, blank lines, document
+// separators and values stay as they are. -l lists the files that differ, -w
+// rewrites them and -d prints a diff; without them the result goes to standard
+// output. It exits 1 for a file that is not YAML, and 0 for one that differs.
 //
 // # check
 //

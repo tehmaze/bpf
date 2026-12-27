@@ -18,6 +18,7 @@ import Check from '@site/examples/guides/check.txt?raw';
 bpf-seccomp validate [flags] FILE...
 bpf-seccomp lint     [flags] FILE...
 bpf-seccomp compile  -to oci|docker|spo|bpf|systemd [flags] FILE
+bpf-seccomp fmt      [-l] [-w] [-d] FILE...
 bpf-seccomp groups   [NAME]
 bpf-seccomp check    [flags] [-builtin NAME | FILE]
 bpf-seccomp help
@@ -113,6 +114,31 @@ Warnings and infos of the compiled policy go to standard error, so a pipe or
 the errors that stop the compilation and the SP2033 warning of a digest pin
 with an unknown algorithm. In the second case the warning comes before the
 output on standard output, so use `-o FILE` for a policy that has one.
+
+## fmt
+
+`fmt` formats policy files as `gofmt` formats Go. It puts the keys of each
+mapping in the order of the [policy schema](policy-schema.mdx), with unknown
+keys after the known ones, and indents by two spaces. Comments, blank lines,
+document separators and the spelling of every value stay as they are. Flow
+collections (`[...]` and `{...}`) keep their layout and order, and a document
+that uses aliases keeps the order of its keys. A comment directly above a key
+moves with it.
+
+| Flag | Description |
+|---|---|
+| `-l` | List the files whose formatting differs. |
+| `-w` | Rewrite those files. Not with `-`. |
+| `-d` | Print a unified diff. |
+
+Without a flag, `fmt` prints the formatted file. `-` reads standard input. It
+checks the YAML only, not the policy. The exit status is 0, also when files
+differ, and 1 when a file is not valid YAML or cannot be read.
+
+```sh
+bpf-seccomp fmt -l policies/*.yaml
+bpf-seccomp fmt -w policy.yaml
+```
 
 ## Target flags
 
@@ -212,7 +238,7 @@ Linux:
 
 | Status | Meaning |
 |---|---|
-| 0 | Success. `validate` and `lint` exit 0 for a policy with warnings. |
+| 0 | Success. `validate` and `lint` exit 0 for a policy with warnings, and `fmt` for a file that differs. |
 | 1 | A policy has errors, including a file that is not YAML (SP1001), or cannot be written in the chosen format, or `check` has a finding of severity error or warning. |
 | 2 | Usage error: no command or an unknown one, an unknown flag, no file, a file that cannot be read, `-to` missing or unknown, several documents without `-name`, an unknown `-name` or `-builtin`, a bad `-arch`, `-kernel` or `-profile`, `-kernel` with `-profile`, and `-no-optimize`, `-spo-name` or `-spo-namespace` with another `-to`. |
 

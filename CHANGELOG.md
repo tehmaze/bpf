@@ -15,6 +15,12 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - Policies take `target.profile`, such as `rhel-9.4`, and `bpf-seccomp` takes
   `-profile`. The profile also picks that distribution's systemd release and
   build.
+- `bpf-seccomp check` compares a policy or compiled profile with the host:
+  system calls our tables don't know, rules the host's libseccomp drops,
+  missing actions and flags, and whether a filter is in force.
+- `lint` notes that deny lists pass system calls our tables don't know (SP2012),
+  and warns about rule names the target profile's libseccomp cannot resolve
+  (SP2013).
 
 ## [0.4.0] - 2026-12-27
 

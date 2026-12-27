@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"encoding/binary"
 	"errors"
+	"slices"
 	"testing"
 )
 
@@ -147,7 +148,7 @@ func TestExtractBadHeader(t *testing.T) {
 
 func TestVersions(t *testing.T) {
 	v := Versions()
-	if len(v) != 13 || v[0] != "4.19" || v[len(v)-1] != "7.3" {
+	if len(v) < 14 || v[0] != "4.19" || !slices.Contains(v, "7.4") {
 		t.Fatalf("Versions = %v", v)
 	}
 }

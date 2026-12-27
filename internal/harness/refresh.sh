@@ -87,6 +87,8 @@ regenerate() {
 	go run -C internal/harness ./cmd/bpf-loadcheck profile aliases -root ../..
 	if [ "$1" = since ]; then
 		go test ./kernel -run TestGolden -update
+		# The examples of the documentation judge for the newest release.
+		go test ./cmd/bpf-verify -run TestWebsite -update
 	fi
 	go test -C internal/harness ./profiles -run "TestBackports|TestNonBackporting" -update
 	go run -C internal/harness ./cmd/bpf-loadcheck profile table -root ../.. -write docs/profiles.md
@@ -97,12 +99,12 @@ test_() {
 	local failed=0
 	case "$1" in
 	since)
-		go test ./internal/since/... ./internal/mksince/... ./ebpf/... ./seccomp/... ./kernel/... || failed=1
-		go test -C internal/harness ./vmrun/... ./distro/... ./profiles/... ./cmd/bpf-loadcheck/... || failed=1
+		go test ./internal/since/... ./internal/mksince/... ./ebpf/... ./seccomp/... ./kernel/... ./cmd/... || failed=1
+		go test -C internal/harness ./vmrun/... ./distro/... ./profiles/... ./kernelbtf/... ./cmd/bpf-loadcheck/... ./cmd/bpf-distro/... || failed=1
 		;;
 	profiles)
 		go test ./kernel/... || failed=1
-		go test -C internal/harness ./distro/... ./profilesbot/... ./profiles/... ./cmd/bpf-loadcheck/... || failed=1
+		go test -C internal/harness ./distro/... ./profilesbot/... ./profiles/... ./cmd/bpf-loadcheck/... ./cmd/bpf-distro/... || failed=1
 		;;
 	esac
 	return "$failed"

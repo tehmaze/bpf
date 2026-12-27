@@ -162,6 +162,18 @@ operator/web.json
 
 ## Testing it
 
+The repository runs the `internet-facing-daemon` baseline in a cluster with
+`make k8stests`. It starts k3s in a privileged Docker container, installs the
+OCI JSON for x86_64 and aarch64 as a `Localhost` profile, and starts a pod
+that names it and a control pod with `RuntimeDefault`. It checks that:
+
+- both pods report `Seccomp: 2` and `Seccomp_filters: 1`;
+- an `AF_PACKET` socket fails with `EAFNOSUPPORT` under the profile, and reaches
+  the kernel in the control pod;
+- an `AF_UNIX` socket reaches the kernel under the profile.
+
+For a profile of your own, check it with the steps below.
+
 ### Check the profile with an OCI runtime
 
 Before a cluster is involved, try the same OCI file under a runtime that
@@ -295,7 +307,8 @@ What is missing today:
   architecture, and the pod has to name the right one for its node.
 - The Docker dialect (`-to docker`) has not been tried as a `Localhost` profile
   in CRI-O.
-- The repository's tests run no Kubernetes workload. They cover the Docker and
-  systemd runtimes.
+- The Kubernetes test covers one baseline as a `Localhost` profile on k3s with
+  containerd. It does not install the Security Profiles Operator, so no test
+  runs a `SeccompProfile` resource in a cluster.
 - There is no command to compare a `SeccompProfile` from a cluster with a policy.
   `ParseSPO` reads one into a `seccomp.Policy` for a Go program to compare.

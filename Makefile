@@ -10,7 +10,7 @@ export GOWORK := off
 COVER_FLOOR ?= 90.0
 FUZZTIME    ?= 30s
 
-.PHONY: ci hooks binary-check docs-version release-check dist deps deps-check build vet lint test cover cover-check test-32bit cross vuln fuzz fixtures bench schema-test grouptests \
+.PHONY: ci hooks binary-check docs-version release-check dist deps deps-check build vet lint test cover cover-check test-32bit cross vuln fuzz fixtures bench schema-test grouptests k8stests \
 	docs docs-serve
 
 ci: build vet deps-check binary-check lint test cover-check test-32bit cross vuln schema-test
@@ -112,6 +112,12 @@ schema-test:
 # and are not part of "make ci"; the CI job runs them when a builtin changes.
 grouptests:
 	go test $(TESTFLAGS) -tags docker -timeout=30m -run 'TestDockerGroups|TestDockerWorkloads|TestSystemdWorkloads' ./seccomp/policy
+
+# A compiled Localhost profile in a k3s cluster that runs in a privileged
+# Docker container. It needs Docker and the network and is not part of
+# "make ci"; .github/workflows/kubernetes.yml runs it.
+k8stests:
+	go test $(TESTFLAGS) -count=1 -tags kubernetes -timeout=20m -run TestKubernetes ./seccomp/policy
 
 # int is 32 bits on 386; amd64 runners execute these tests natively.
 test-32bit:

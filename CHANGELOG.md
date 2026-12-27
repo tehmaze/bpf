@@ -7,6 +7,15 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `seccomp`: `CompileOptions.Features` compiles a filter for what a kernel has
+  rather than for its release, and `seccomp/kernelset` makes one from a
+  distribution kernel profile.
+- Policies take `target.profile`, such as `rhel-9.4`, and `bpf-seccomp` takes
+  `-profile`. The profile also picks that distribution's systemd release and
+  build.
+
 ## [0.4.0] - 2026-12-27
 
 ### Added

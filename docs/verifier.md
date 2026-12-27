@@ -6,8 +6,8 @@ register and stack slot holds.
 
 The kernel refused none of the programs it accepted in the comparison with real
 kernels below. Of 300,000 [random loop programs](#loops-inside-loops) that it
-accepts, Linux 6.18 refuses one. A program it refuses or leaves unverified may still load
-in the kernel. Its answers hold for the kernel and the load settings you give
+accepts, Linux 6.18 refuses one. A program it refuses or leaves unverified may
+still load in the kernel. Its answers hold for the kernel and the load settings you give
 it, so [give it what you know](#what-you-have-to-supply).
 
 The comparison cannot show a mistake in a kind of program that it does not
@@ -94,13 +94,13 @@ the programs.
 
 | | cells |
 |---|---:|
-| judged by a kernel | 27,547 |
-| same verdict | 24,832 (90.1%) |
+| judged by a kernel | 27,557 |
+| same verdict | 24,834 (90.1%) |
 | refused here, accepted by the kernel | 228 |
-| accepted here, refused by the kernel | 2 |
+| accepted here, refused by the kernel | 0 |
 | unverified | 2,495 |
 
-Per kernel, the same verdict ranges from 86.6% (6.1.196) to 99.6% (4.19.322).
+Per kernel, the same verdict ranges from 86.5% (6.1.196) to 99.6% (4.19.322).
 Most of the gap on newer kernels is unverified programs: 3 on 4.19.322 and 202
 on 7.4. The 47 clang fixtures of `ebpf/testdata/clang` agree on all
 14 kernels.
@@ -231,8 +231,8 @@ These programs come back unverified. The message names what was missing.
 ## Known differences
 
 Most differences are programs that the package refuses or leaves unverified and
-the kernel loads. A few nested `bpf_loop` programs and, on Linux 7.4, some loops
-go the other way.
+the kernel loads. One random loop program on Linux 6.18 and, on Linux 7.4, some
+loops go the other way.
 
 ### Too large
 
@@ -247,7 +247,7 @@ many, and fewer for 1,434. The highest count is 239,344.
 
 ### Selftests refused here
 
-222 selftest cells are refused here and accepted by the kernel.
+228 selftest cells are refused here and accepted by the kernel.
 [`known_gaps.tsv`](../ebpf/verifier/testdata/oracle/known_gaps.tsv) marks them
 with `x`.
 

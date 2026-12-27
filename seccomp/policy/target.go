@@ -7,6 +7,7 @@ import (
 
 	"github.com/tehmaze/bpf/kernel"
 	"github.com/tehmaze/bpf/seccomp"
+	"github.com/tehmaze/bpf/seccomp/internal/i386mux"
 )
 
 // hasAction reports whether the target kernel has the action class of act.
@@ -29,9 +30,34 @@ func replacement(act seccomp.Action) seccomp.Action {
 	return act
 }
 
+// onArch reports whether a rule for name applies to arch: its table has the
+// call, or arch is i386 and reaches it through socketcall or ipc, which the
+// library does whether or not the table has it.
+func onArch(a seccomp.Arch, name string) bool {
+	if muxed(a, name) {
+		return true
+	}
+
+	_, ok := a.Syscall(name)
+
+	return ok
+}
+
+// muxed reports whether a reaches name through a multiplexer.
+func muxed(a seccomp.Arch, name string) bool {
+	_, ok := i386mux.Calls[name]
+
+	return ok && a == seccomp.ArchI386
+}
+
 // presentOn reports whether name is a call of arch, and for a name that was
 // not written out, one that the target kernel has.
 func (e *effective) presentOn(a seccomp.Arch, name string, explicit bool) bool {
+	// The multiplexers are older than every kernel a target can name.
+	if muxed(a, name) {
+		return true
+	}
+
 	if _, ok := a.Syscall(name); !ok {
 		return false
 	}

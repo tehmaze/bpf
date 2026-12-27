@@ -12,6 +12,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/tehmaze/bpf/seccomp"
+	"github.com/tehmaze/bpf/seccomp/internal/i386mux"
 )
 
 // MarshalOptions tunes Marshal.
@@ -296,10 +297,6 @@ type callForms struct {
 
 	// narrow are the contributions of 32-bit architectures.
 	narrow []narrowForm
-
-	// mux are the conditions that apply to i386 through socketcall or ipc
-	// for a call its table does not have.
-	mux map[string]bool
 }
 
 type narrowForm struct {
@@ -316,28 +313,18 @@ func (m *marshaller) errorf(rule int, format string, args ...any) error {
 	return fmt.Errorf("%w: rule %d (%s): %s", seccomp.ErrNotRepresentable, rule, m.p.Rules[rule].Syscall, fmt.Sprintf(format, args...))
 }
 
-// has returns the architectures of the policy whose table has name.
+// has returns the architectures of the policy that a rule for name applies
+// to.
 func (m *marshaller) has(name string) []seccomp.Arch {
 	var out []seccomp.Arch
 
 	for _, a := range m.p.Arches {
-		if _, ok := a.Syscall(name); ok {
+		if onArch(a, name) {
 			out = append(out, a)
 		}
 	}
 
 	return out
-}
-
-// viaMux reports whether i386 reaches name only through a multiplexer.
-func (m *marshaller) viaMux(name string) bool {
-	if _, ok := multiplexed[name]; !ok || !slices.Contains(m.p.Arches, seccomp.ArchI386) {
-		return false
-	}
-
-	_, ok := seccomp.ArchI386.Syscall(name)
-
-	return !ok
 }
 
 func (m *marshaller) collect() error {
@@ -377,18 +364,7 @@ func (m *marshaller) collect() error {
 
 func (m *marshaller) add(rule int, name string, action seccomp.Action, conds []marshalCond, arches []seccomp.Arch) error {
 	has := m.has(name)
-	viaMux := m.viaMux(name)
-	onMux := viaMux && slices.Contains(arches, seccomp.ArchI386)
-
-	if len(has) == 0 {
-		if onMux {
-			return m.errorf(rule, "i386 reaches %s only through %s, and no other architecture of the policy has it", name, multiplexed[name])
-		}
-
-		return nil
-	}
-
-	if !onMux && !slices.ContainsFunc(arches, func(a seccomp.Arch) bool { return slices.Contains(has, a) }) {
+	if !slices.ContainsFunc(arches, func(a seccomp.Arch) bool { return slices.Contains(has, a) }) {
 		return nil
 	}
 
@@ -398,22 +374,20 @@ func (m *marshaller) add(rule int, name string, action seccomp.Action, conds []m
 		}
 	}
 
-	if _, muxed := multiplexed[name]; muxed && len(conds) > 0 && slices.Contains(arches, seccomp.ArchI386) {
-		return m.errorf(rule, "i386 passes the arguments of %s through %s, behind a pointer, so a condition cannot apply to it; scope the rule to the other architectures", name, multiplexed[name])
+	if call, ok := i386mux.Calls[name]; ok && len(conds) > 0 && slices.Contains(has, seccomp.ArchI386) && slices.Contains(arches, seccomp.ArchI386) {
+		return m.errorf(rule, "i386 passes the arguments of %s through %s, behind a pointer, so a condition cannot apply to it; scope the rule to the other architectures", name, call.Name())
 	}
 
 	key := callKey{name, action}
 
 	c := m.calls[key]
 	if c == nil {
-		c = &callForms{rule: rule, wide: map[string]*form{}, mux: map[string]bool{}}
+		c = &callForms{rule: rule, wide: map[string]*form{}}
 		m.calls[key] = c
 	}
 
 	for _, a := range arches {
 		switch {
-		case viaMux && a == seccomp.ArchI386:
-			c.mux[condKey(normalize(conds, name, true))] = true
 		case !slices.Contains(has, a):
 		case is32bit(a):
 			c.narrow = append(c.narrow, narrowForm{a, normalize(conds, name, true)})
@@ -563,26 +537,6 @@ func (m *marshaller) calledForms() ([]written, error) {
 		has := m.has(k.name)
 		forms := c.forms(k.name)
 
-		if m.viaMux(k.name) {
-			// The rules that name no architecture are those i386 gets.
-			unscoped := map[string]bool{}
-
-			for _, f := range forms {
-				if len(f.arches) == len(has) {
-					unscoped[condKey(normalize(f.conds, k.name, true))] = true
-				}
-			}
-
-			if !slices.Equal(sortedKeys(unscoped), sortedKeys(c.mux)) {
-				return nil, m.errorf(c.rule, "i386 reaches %s through %s, and a rule for it reaches i386 exactly when it covers every other architecture that has the call",
-					k.name, multiplexed[k.name])
-			}
-		}
-
-		if err := m.checkDominated(k, c); err != nil {
-			return nil, err
-		}
-
 		if err := m.checkPruned(k, c); err != nil {
 			return nil, err
 		}
@@ -604,6 +558,16 @@ func (m *marshaller) calledForms() ([]written, error) {
 	return out, nil
 }
 
+// muxOf is the multiplexer of name and true for a multiplexed call, else
+// name itself and false.
+func muxOf(name string) (string, bool) {
+	if call, ok := i386mux.Calls[name]; ok {
+		return call.Name(), true
+	}
+
+	return name, false
+}
+
 // checkPruned fails for a rule that Compile drops because it says what the
 // default says, when it stands for a call of a multiplexer: there it has to
 // stay, to win over a less restrictive rule of the multiplexer.
@@ -612,20 +576,13 @@ func (m *marshaller) checkPruned(k callKey, c *callForms) error {
 		return nil
 	}
 
-	mux, sub := multiplexed[k.name]
-	if !sub {
-		mux = k.name
-	}
-
+	mux, sub := muxOf(k.name)
 	if mux != "socketcall" && mux != "ipc" {
 		return nil
 	}
 
 	for o := range m.calls {
-		other, isSub := multiplexed[o.name]
-		if !isSub {
-			other = o.name
-		}
+		other, isSub := muxOf(o.name)
 
 		// Two sub-calls never match the same call.
 		if other != mux || (sub && isSub) || o.name == k.name {
@@ -638,43 +595,6 @@ func (m *marshaller) checkPruned(k callKey, c *callForms) error {
 	}
 
 	return nil
-}
-
-// checkDominated fails for a rule without conditions that i386 gets through
-// a multiplexer and that Compile drops on another architecture, where a
-// stricter rule covers it: the rule would then name architectures, and no
-// longer reach i386.
-func (m *marshaller) checkDominated(k callKey, c *callForms) error {
-	if !m.viaMux(k.name) || len(c.mux) == 0 || k.action == m.p.DefaultAction {
-		return nil
-	}
-
-	stricter := false
-
-	for o, other := range m.calls {
-		if o.name != k.name || seccomp.MoreRestrictive(o.action, k.action) >= 0 {
-			continue
-		}
-
-		// A stricter rule that i386 gets too makes this one irrelevant.
-		if len(other.mux) > 0 {
-			return nil
-		}
-
-		stricter = stricter || other.unconditional()
-	}
-
-	if stricter {
-		return m.errorf(c.rule, "i386 reaches %s through %s, and a stricter rule for other architectures would hide this one", k.name, multiplexed[k.name])
-	}
-
-	return nil
-}
-
-// unconditional reports whether a rule without conditions applies on some
-// architecture.
-func (c *callForms) unconditional() bool {
-	return c.wide[condKey(nil)] != nil || slices.ContainsFunc(c.narrow, func(n narrowForm) bool { return len(n.conds) == 0 })
 }
 
 // rules are the rules of the document.

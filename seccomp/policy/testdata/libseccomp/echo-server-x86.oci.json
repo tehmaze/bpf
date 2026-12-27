@@ -15,6 +15,7 @@
       "names": [
         "_llseek",
         "_newselect",
+        "accept",
         "accept4",
         "access",
         "add_key",
@@ -159,6 +160,7 @@
         "readlink",
         "readlinkat",
         "readv",
+        "recv",
         "recvfrom",
         "recvmmsg",
         "recvmmsg_time64",
@@ -188,6 +190,7 @@
         "sched_setscheduler",
         "sched_yield",
         "select",
+        "send",
         "sendmmsg",
         "sendmsg",
         "sendto",

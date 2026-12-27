@@ -544,7 +544,7 @@ func randomCall(rng *rand.Rand, p *Policy) (Arch, Data) {
 		if nr, ok := arch.Syscall(r.Syscall); ok {
 			d.NR = nr
 		} else if m, ok := i386Mux[r.Syscall]; ok && arch == ArchI386 {
-			d.NR = int32(m.nr)
+			d.NR = int32(m.NR)
 		}
 		if rng.IntN(10) == 0 {
 			d.NR ^= X32SyscallBit

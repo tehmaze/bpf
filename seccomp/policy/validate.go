@@ -11,6 +11,7 @@ import (
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/kernel"
 	"github.com/tehmaze/bpf/seccomp"
+	"github.com/tehmaze/bpf/seccomp/internal/i386mux"
 	"github.com/tehmaze/bpf/seccomp/kernelset"
 )
 
@@ -544,7 +545,7 @@ func (c *checker) matchArgs(r *Rule) {
 	type key struct{ path, msg string }
 
 	seen := map[key]bool{}
-	muxed := map[string]bool{}
+	behind := map[string]bool{} // calls i386 multiplexes
 
 	for _, a := range c.ruleArches(r) {
 		for _, name := range sortedKeys(names) {
@@ -552,8 +553,12 @@ func (c *checker) matchArgs(r *Rule) {
 				continue
 			}
 
-			if _, bad := multiplexed[name]; bad && a == seccomp.ArchI386 {
-				muxed[name] = true
+			// The entries cannot apply there at all, so say nothing else
+			// about them on i386.
+			if muxed(a, name) {
+				behind[name] = true
+
+				continue
 			}
 
 			_, probs := lowerMatchArgs(r.MatchArgs, a, name)
@@ -570,10 +575,10 @@ func (c *checker) matchArgs(r *Rule) {
 		}
 	}
 
-	if len(muxed) > 0 {
+	if len(behind) > 0 {
 		var calls []string
-		for _, n := range sortedKeys(muxed) {
-			calls = append(calls, n+" (through "+multiplexed[n]+")")
+		for _, n := range sortedKeys(behind) {
+			calls = append(calls, n+" (through "+i386mux.Calls[n].Name()+")")
 		}
 
 		c.diag(SeverityError, CodeMultiplexed, r.at+".matchArgs", r.Name,

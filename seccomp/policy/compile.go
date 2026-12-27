@@ -449,11 +449,12 @@ func (c *checker) emit(tab *table, p *seccomp.Policy) []Source {
 	}
 
 	for _, name := range sortedKeys(names) {
-		// The architectures that have the call at the target kernel.
+		// The architectures that a rule for the call applies to at the
+		// target kernel. One without a scope applies to all of them.
 		var present []seccomp.Arch
 
 		for _, a := range c.t.arches {
-			if _, ok := a.Syscall(name); ok && !tab.gated[a][name] {
+			if onArch(a, name) && !tab.gated[a][name] {
 				present = append(present, a)
 			}
 		}

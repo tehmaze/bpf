@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/tehmaze/bpf/seccomp"
+	"github.com/tehmaze/bpf/seccomp/internal/i386mux"
 )
 
 // argRule is a document with one rule that denies fcntl when the entries of
@@ -353,7 +354,7 @@ func TestMultiplexedCalls(t *testing.T) {
 	}
 
 	// The table of multiplexed calls is the library's.
-	for name := range multiplexed {
+	for name := range i386mux.Calls {
 		p := &seccomp.Policy{
 			DefaultAction: seccomp.ActAllow, Arches: []seccomp.Arch{seccomp.ArchI386},
 			Rules: []seccomp.Rule{{Syscall: name, Action: seccomp.ActErrno(1), Conds: []seccomp.Cond{{Arg: 1, Op: seccomp.OpEqual, Value: 1}}}},
@@ -367,7 +368,7 @@ func TestMultiplexedCalls(t *testing.T) {
 	i386 := seccomp.ArchI386
 
 	for n := range i386.Syscalls() {
-		if _, ok := multiplexed[n]; ok {
+		if _, ok := i386mux.Calls[n]; ok {
 			continue
 		}
 

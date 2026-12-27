@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+
+	"github.com/tehmaze/bpf/seccomp/internal/i386mux"
 )
 
 // ErrMultiplexedConds is wrapped by the errors for a conditional rule that
@@ -13,33 +15,30 @@ import (
 var ErrMultiplexedConds = errors.New("seccomp: conditions on a multiplexed system call")
 
 // i386 multiplexed calls. On x86 (i386), libseccomp (src/syscalls.c,
-// abi_rule_add) turns a rule for one of these names into up to two rules:
-// one for the multiplexer (socketcall or ipc) that matches args[0] against
-// the sub-call number, and, when the kernel has a direct system call of that
-// name, one for that. Mirrored here by [ruleTargets].
+// abi_rule_add) turns a rule for one of the names of package i386mux into up
+// to two rules: one for the multiplexer (socketcall or ipc) that matches
+// args[0] against the sub-call number, and, when the kernel has a direct
+// system call of that name, one for that. Mirrored here by [ruleTargets].
 const (
-	i386Socketcall = 102
-	i386IPC        = 117
+	i386Socketcall = i386mux.Socketcall
+	i386IPC        = i386mux.IPC
 
 	// ipcCallMask selects the sub-call number in the first argument of
 	// ipc; the kernel reads the version from the bits above it.
 	ipcCallMask = 0xffff
 )
 
-var i386Mux = map[string]struct {
-	nr   uint32 // multiplexer system call
-	call uint64 // sub-call number in args[0]
-}{
-	"socket": {i386Socketcall, 1}, "bind": {i386Socketcall, 2}, "connect": {i386Socketcall, 3},
-	"listen": {i386Socketcall, 4}, "accept": {i386Socketcall, 5}, "getsockname": {i386Socketcall, 6},
-	"getpeername": {i386Socketcall, 7}, "socketpair": {i386Socketcall, 8}, "send": {i386Socketcall, 9},
-	"recv": {i386Socketcall, 10}, "sendto": {i386Socketcall, 11}, "recvfrom": {i386Socketcall, 12},
-	"shutdown": {i386Socketcall, 13}, "setsockopt": {i386Socketcall, 14}, "getsockopt": {i386Socketcall, 15},
-	"sendmsg": {i386Socketcall, 16}, "recvmsg": {i386Socketcall, 17}, "accept4": {i386Socketcall, 18},
-	"recvmmsg": {i386Socketcall, 19}, "sendmmsg": {i386Socketcall, 20},
-	"semop": {i386IPC, 1}, "semget": {i386IPC, 2}, "semctl": {i386IPC, 3}, "semtimedop": {i386IPC, 4},
-	"msgsnd": {i386IPC, 11}, "msgrcv": {i386IPC, 12}, "msgget": {i386IPC, 13}, "msgctl": {i386IPC, 14},
-	"shmat": {i386IPC, 21}, "shmdt": {i386IPC, 22}, "shmget": {i386IPC, 23}, "shmctl": {i386IPC, 24},
+var i386Mux = i386mux.Calls
+
+// hasCall reports whether a rule for name applies to a: its table has the
+// call, or a is i386 and reaches it through a multiplexer, with or without a
+// number of its own.
+func hasCall(a Arch, name string) bool {
+	if _, ok := i386Mux[name]; ok && a == ArchI386 {
+		return true
+	}
+	_, ok := a.Syscall(name)
+	return ok
 }
 
 // target is a rule resolved to a system call number on one architecture.
@@ -69,17 +68,17 @@ func ruleTargetsMux(a Arch, r Rule, tbl *SyscallTable, mux MultiplexMode) []targ
 	if a == ArchI386 {
 		if m, ok := i386Mux[r.Syscall]; ok {
 			conds := make([]Cond, 0, len(r.Conds)+1)
-			if m.nr == i386IPC && mux == MultiplexReject {
-				conds = append(conds, Cond{Arg: 0, Op: OpMaskedEqual, Value: ipcCallMask, ValueTwo: m.call})
+			if m.NR == i386IPC && mux == MultiplexReject {
+				conds = append(conds, Cond{Arg: 0, Op: OpMaskedEqual, Value: ipcCallMask, ValueTwo: m.Sub})
 			} else {
-				conds = append(conds, Cond{Arg: 0, Op: OpEqual, Value: m.call})
+				conds = append(conds, Cond{Arg: 0, Op: OpEqual, Value: m.Sub})
 			}
 			for _, cd := range r.Conds {
 				if cd.Arg != 0 {
 					conds = append(conds, cd)
 				}
 			}
-			out = append(out, target{m.nr, conds})
+			out = append(out, target{m.NR, conds})
 		}
 	}
 	if nr, ok := tbl.Number(a, r.Syscall); ok {
@@ -104,12 +103,8 @@ func (p *Policy) checkMultiplexed(opts CompileOptions) error {
 		if !ok || len(r.Conds) == 0 || (len(r.Arches) > 0 && !slices.Contains(r.Arches, ArchI386)) {
 			continue
 		}
-		mux := "socketcall"
-		if m.nr == i386IPC {
-			mux = "ipc"
-		}
 		return fmt.Errorf("%w: %s has conditions and i386 routes %s through %s; limit the rule to other architectures with Rule.Arches or set CompileOptions.Multiplexed to MultiplexLibseccomp",
-			ErrMultiplexedConds, p.ruleLabel(i), r.Syscall, mux)
+			ErrMultiplexedConds, p.ruleLabel(i), r.Syscall, m.Name())
 	}
 	return nil
 }

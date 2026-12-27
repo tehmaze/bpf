@@ -38,19 +38,6 @@ var operatorNames = []string{
 // maxAlternatives bounds the rules one source rule may lower to.
 const maxAlternatives = 256
 
-// multiplexed are the calls that i386 routes through socketcall or ipc:
-// the library cannot test their arguments there, so a conditional rule on
-// them must not apply to i386.
-var multiplexed = map[string]string{
-	"socket": "socketcall", "socketpair": "socketcall", "bind": "socketcall", "connect": "socketcall",
-	"listen": "socketcall", "accept": "socketcall", "getsockname": "socketcall", "getpeername": "socketcall",
-	"send": "socketcall", "recv": "socketcall", "sendto": "socketcall", "recvfrom": "socketcall",
-	"shutdown": "socketcall", "setsockopt": "socketcall", "getsockopt": "socketcall", "sendmsg": "socketcall",
-	"recvmsg": "socketcall", "accept4": "socketcall", "recvmmsg": "socketcall", "sendmmsg": "socketcall",
-	"semop": "ipc", "semget": "ipc", "semctl": "ipc", "semtimedop": "ipc", "msgsnd": "ipc", "msgrcv": "ipc",
-	"msgget": "ipc", "msgctl": "ipc", "shmat": "ipc", "shmdt": "ipc", "shmget": "ipc", "shmctl": "ipc",
-}
-
 // is32bit reports whether a compares the low 32 bits of every argument.
 func is32bit(a seccomp.Arch) bool {
 	return a == seccomp.ArchI386 || a == seccomp.ArchARM || a == seccomp.ArchX32

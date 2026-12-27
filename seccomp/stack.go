@@ -171,11 +171,11 @@ func sameArches(a, b []Arch) bool {
 	return true
 }
 
-// coversAll reports whether arches holds every architecture of all that has
-// the call.
+// coversAll reports whether arches holds every architecture of all that a
+// rule for the call applies to.
 func coversAll(name string, arches, all []Arch) bool {
 	for _, a := range all {
-		if _, ok := a.Syscall(name); ok && !slices.Contains(arches, a) {
+		if hasCall(a, name) && !slices.Contains(arches, a) {
 			return false
 		}
 	}
@@ -187,10 +187,8 @@ func stackNames(layers []*Policy, a Arch) []string {
 	seen := map[string]bool{}
 	for _, l := range layers {
 		for _, r := range l.Rules {
-			if applies(r, a) {
-				if _, ok := a.Syscall(r.Syscall); ok {
-					seen[r.Syscall] = true
-				}
+			if applies(r, a) && hasCall(a, r.Syscall) {
+				seen[r.Syscall] = true
 			}
 		}
 	}
@@ -504,9 +502,9 @@ func checkStackedMux(layers []*Policy, stacked *Policy) error {
 			if m, ok := i386Mux[r.Syscall]; ok && applies(r, ArchI386) {
 				if len(r.Conds) > 0 {
 					return fmt.Errorf("%w: a rule for %s has conditions, and i386 routes %s through %s, where they test other arguments; limit the rule to other architectures",
-						ErrNotStackable, r.Syscall, r.Syscall, muxName(m.nr))
+						ErrNotStackable, r.Syscall, r.Syscall, muxName(m.NR))
 				}
-				carried[m.nr] = true
+				carried[m.NR] = true
 			}
 		}
 	}
@@ -522,8 +520,8 @@ func checkStackedMux(layers []*Policy, stacked *Policy) error {
 	for mux := range carried {
 		maxCall := uint64(0)
 		for _, m := range i386Mux {
-			if m.nr == mux {
-				maxCall = max(maxCall, m.call)
+			if m.NR == mux {
+				maxCall = max(maxCall, m.Sub)
 			}
 		}
 		for c := uint64(0); c <= maxCall+1; c++ {

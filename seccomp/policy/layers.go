@@ -651,6 +651,8 @@ func canonical(p *seccomp.Policy) string {
 		}
 	}
 
+	lines = append(lines, excludedFromMux(p)...)
+
 	sort.Strings(lines)
 
 	arches := make([]string, len(p.Arches))
@@ -663,6 +665,37 @@ func canonical(p *seccomp.Policy) string {
 	head := fmt.Sprintf("arches %s\ndefault %v\nbadarch %v\n", strings.Join(arches, " "), p.DefaultAction, p.BadArchAction)
 
 	return head + strings.Join(lines, "\n") + "\n"
+}
+
+// excludedFromMux lists, for canonical, the calls without an i386 number
+// that rules of p name and none of them applies to i386. The lines of
+// canonical cover numbered calls only, so these lines are all that tells
+// such a rule from one that reaches i386 through a multiplexer.
+func excludedFromMux(p *seccomp.Policy) []string {
+	i386 := seccomp.ArchI386
+	if !slices.Contains(p.Arches, i386) {
+		return nil
+	}
+
+	reaches := map[string]bool{}
+
+	for _, r := range p.Rules {
+		if _, numbered := i386.Syscall(r.Syscall); numbered || !muxed(i386, r.Syscall) {
+			continue
+		}
+
+		reaches[r.Syscall] = reaches[r.Syscall] || len(r.Arches) == 0 || slices.Contains(r.Arches, i386)
+	}
+
+	var out []string
+
+	for name, ok := range reaches {
+		if !ok {
+			out = append(out, fmt.Sprintf("%v %s excluded", i386, name))
+		}
+	}
+
+	return out
 }
 
 // lintLayers reports the content hash of each built-in layer, every drop of
@@ -973,7 +1006,7 @@ func (c *Compiled) Manifest() *Manifest {
 				continue
 			}
 
-			if _, ok := a.Syscall(r.Syscall); !ok {
+			if !onArch(a, r.Syscall) {
 				continue
 			}
 

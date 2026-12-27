@@ -172,6 +172,13 @@ type walker struct {
 	timerCost  int
 	inTimer    bool
 
+	// nestedLoops is set when loops may lie in one another: a callback that
+	// calls bpf_loop, or bpf_loop in a program with may_goto. Which values the
+	// kernel then keeps from one iteration to the next depends on the order of
+	// its walk, which this walk does not follow closely enough. So it keeps
+	// none that changed, and leaves open a program that fails after that.
+	nestedLoops bool
+
 	// spawn is the path into a callback that the last helper call
 	// started, callbacks the number of those paths.
 	spawn     *verifierState
@@ -188,9 +195,9 @@ type walker struct {
 	// it returned, such as the other targets of a gotox.
 	more []*verifierState
 
-	// iterPrev is the state of the previous iteration of the iterator
-	// loop whose next call the path is at, iterLoops the number of
-	// iterations walked.
+	// iterPrev is the state of the previous iteration of the iterator or
+	// may_goto loop whose next instruction the path is at, iterLoops the
+	// number of iterations of iterator loops walked.
 	iterPrev  *verifierState
 	iterLoops int
 }
@@ -229,6 +236,8 @@ func verify(p *Program, c *config) (*Result, error) {
 		states: make([][]*stored, g.n),
 		depth:  make([]int, len(g.starts)),
 		ran:    make([]bool, len(g.starts)),
+
+		nestedLoops: g.nestsLoops(),
 	}
 	w.ctx = contextFor(p, c)
 	if isTraceType(p.Type) {
@@ -443,8 +452,11 @@ func (w *walker) path(cur *branch, pending *[]branch) error {
 // extraPath leaves the verdict open when the walk rejects a path that the
 // kernel does not take.
 func extraPath(st *verifierState, err error) error {
-	if !st.Extra || errors.Is(err, ErrNotImplemented) {
+	switch {
+	case !st.Extra && !st.Forgot, errors.Is(err, ErrNotImplemented):
 		return err
+	case st.Forgot:
+		return notImpl("a value that changed in a loop inside a loop, which the kernel may forget: %v", err)
 	}
 	return notImpl("a callback that is safe to run exactly once, before Linux 6.6: %v", err)
 }
@@ -462,6 +474,9 @@ func (w *walker) prune(cur *branch, pc int) (bool, error) {
 		// that ran it is unknown from here on, after the loop too.
 		if prev := prevIteration(cur.anc, pc); prev != nil {
 			st.Extra = widen(prev, st, true) && w.c.callbackOnce() || st.Extra
+			if w.nestedLoops && widen(prev, st, false) {
+				st.Forgot = true
+			}
 		}
 	}
 	for i := len(list) - 1; i >= 0; i-- {
@@ -493,8 +508,8 @@ func (w *walker) prune(cur *branch, pc int) (bool, error) {
 	snap := w.snapshot(st, pc)
 	w.unlink(st, snap)
 	fp, regFP := w.fingerprint(snap)
-	if iterNext {
-		// The state of the previous iteration tells the call which
+	if iterNext || mayGoto {
+		// The state of the previous iteration tells the instruction which
 		// scalars to widen.
 		w.iterPrev = prevIteration(cur.anc, pc)
 	}
@@ -855,11 +870,21 @@ func (w *walker) jumpInsn(st *verifierState, in *ebpf.Instruction, pc int) (alt 
 			// instruction; older releases refuse it.
 			return nil, false, errf(KindStructure, "invalid may_goto off %d imm %d", in.Off, in.Imm)
 		}
-		alt = st.clone()
-		alt.InsnIdx = pc + 1 + int(in.Off)
-		st.InsnIdx = next
-		st.MayGotoDepth++
-		return alt, false, nil
+		// The kernel follows the jump first and the loop body later. The
+		// body forgets what changed since the iteration before, as far as no
+		// check relied on it so far.
+		body := st.clone()
+		body.InsnIdx = next
+		body.MayGotoDepth++
+		if w.iterPrev != nil {
+			widen(w.iterPrev, body, true)
+			if w.nestedLoops && widen(w.iterPrev, body, false) {
+				body.Forgot = true
+			}
+			w.iterPrev = nil
+		}
+		st.InsnIdx = pc + 1 + int(in.Off)
+		return body, false, nil
 	case ebpf.OpGotox:
 		alt, err = w.gotox(st, in, pc)
 		return alt, false, err

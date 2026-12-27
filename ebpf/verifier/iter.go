@@ -220,7 +220,7 @@ func widen(prev, cur *verifierState, keepExact bool) (changed bool) {
 	for i, pf := range prev.Frames {
 		cf := cur.Frames[i]
 		for r := range pf.Regs {
-			if (!keepExact || !pf.Regs[r].isExact()) && differ(&pf.Regs[r], &cf.Regs[r], ids, back) {
+			if (!keepExact || !pf.Regs[r].isExact()) && forgettable(&pf.Regs[r], &cf.Regs[r], ids, back) {
 				cf.Regs[r], changed = unknownScalar(), true
 			}
 		}
@@ -230,7 +230,7 @@ func widen(prev, cur *verifierState, keepExact bool) (changed bool) {
 		}
 		for slot, pr := range ps.spills {
 			cr := cs.spills[slot]
-			if pr == nil || cr == nil || keepExact && pr.isExact() || !differ(pr, cr, ids, back) {
+			if pr == nil || cr == nil || keepExact && pr.isExact() || !forgettable(pr, cr, ids, back) {
 				continue
 			}
 			// Not even the size of a narrow spill bounds the value any more: the
@@ -245,6 +245,13 @@ func widen(prev, cur *verifierState, keepExact bool) (changed bool) {
 // differ reports whether two scalars hold different values.
 func differ(a, b *regState, ids, back map[uint32]uint32) bool {
 	return a.Type == Scalar && b.Type == Scalar && !regIdentical(a, b, ids, back)
+}
+
+// forgettable reports whether a loop may forget the scalar b, which was a in
+// the iteration before: their values differ, or only one of them is linked to
+// another scalar.
+func forgettable(a, b *regState, ids, back map[uint32]uint32) bool {
+	return differ(a, b, ids, back) || a.Type == Scalar && b.Type == Scalar && !sameID(a.ID, b.ID, ids, back)
 }
 
 // itersDiffer reports whether an iterator has a different depth in a and b,

@@ -12,6 +12,7 @@ import (
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
+	"github.com/tehmaze/bpf/internal/loopgen"
 )
 
 // runMaps builds real maps to the specs of testMaps.
@@ -120,7 +121,7 @@ func TestRandomProgramsNeverFault(t *testing.T) {
 		name    string
 		program func(*rand.Rand) func(*ebpf.Assembler)
 		kernels []bpf.KernelVersion
-	}{{"forward", pruneProgram, pruneKernels}, {"loops", loopProgram, loopKernels}} {
+	}{{"forward", pruneProgram, pruneKernels}, {"loops", loopgen.Program, loopKernels}} {
 		t.Run(g.name, func(t *testing.T) {
 			ran := 0
 			for seed := range uint64(pruneSeeds) {

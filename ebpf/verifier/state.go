@@ -361,6 +361,10 @@ type verifierState struct {
 	// callback that never ran, or into its second iteration.
 	Extra bool
 
+	// Forgot marks a path on which the walk gave up a value that the kernel
+	// may or may not keep, see walker.nestedLoops.
+	Forgot bool
+
 	// Speculative marks a path the CPU may only run speculatively. Unused.
 	Speculative bool
 

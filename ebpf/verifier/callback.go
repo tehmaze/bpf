@@ -163,3 +163,51 @@ func sameScalars(a, b *verifierState) bool {
 // callbackOnce reports whether the target kernel walks a callback exactly
 // once.
 func (c *config) callbackOnce() bool { return !c.since(6, 6) }
+
+// nestsLoops reports whether loops may lie in one another: a callback of
+// bpf_loop calls bpf_loop itself, directly or through a subprogram, or the
+// program has both may_goto and bpf_loop. It does not look at where the
+// may_goto loop ends.
+func (g *graph) nestsLoops() bool {
+	mayGoto, sites := false, false
+	for _, in := range g.at {
+		mayGoto = mayGoto || in != nil && in.Op == ebpf.OpMayGoto
+		sites = sites || isCallbackSite(in)
+	}
+	if mayGoto && sites {
+		return true
+	}
+	loops := make([]bool, len(g.starts))
+	calls := make([][]int, len(g.starts))
+	var callbacks []int
+	for pc, in := range g.at {
+		if in == nil {
+			continue
+		}
+		from := g.sub[pc]
+		switch {
+		case isCallbackSite(in):
+			loops[from] = true
+		case in.Op == ebpf.OpCall && in.Src == ebpf.CallPseudo:
+			calls[from] = append(calls[from], g.sub[pc+1+int(in.Imm)])
+		case in.Op == ebpf.OpLdImm64 && in.Src == ebpf.PseudoFunc:
+			to := g.sub[pc+1+int(in.Imm)]
+			calls[from] = append(calls[from], to)
+			callbacks = append(callbacks, to)
+		}
+	}
+	seen := make([]bool, len(g.starts))
+	for len(callbacks) > 0 {
+		s := callbacks[len(callbacks)-1]
+		callbacks = callbacks[:len(callbacks)-1]
+		if seen[s] {
+			continue
+		}
+		seen[s] = true
+		if loops[s] {
+			return true
+		}
+		callbacks = append(callbacks, calls[s]...)
+	}
+	return false
+}

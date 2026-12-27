@@ -5,8 +5,8 @@ release would. It walks every path of the program and tracks what each
 register and stack slot holds.
 
 The kernel refused none of the programs it accepted in the comparison with real
-kernels below. A few [nested `bpf_loop` programs](#nested-bpf_loop-calls) from
-other tests are accepted here and refused by the kernel. A program it refuses or leaves unverified may still load
+kernels below. Of 300,000 [random loop programs](#loops-inside-loops) that it
+accepts, Linux 6.18 refuses one. A program it refuses or leaves unverified may still load
 in the kernel. Its answers hold for the kernel and the load settings you give
 it, so [give it what you know](#what-you-have-to-supply).
 
@@ -94,14 +94,14 @@ the programs.
 
 | | cells |
 |---|---:|
-| judged by a kernel | 27,557 |
+| judged by a kernel | 27,547 |
 | same verdict | 24,832 (90.1%) |
-| refused here, accepted by the kernel | 240 |
-| accepted here, refused by the kernel | 0 |
-| unverified | 2,485 |
+| refused here, accepted by the kernel | 228 |
+| accepted here, refused by the kernel | 2 |
+| unverified | 2,495 |
 
 Per kernel, the same verdict ranges from 86.6% (6.1.196) to 99.6% (4.19.322).
-Most of the gap on newer kernels is unverified programs: 3 on 4.19.322 and 201
+Most of the gap on newer kernels is unverified programs: 3 on 4.19.322 and 202
 on 7.4. The 47 clang fixtures of `ebpf/testdata/clang` agree on all
 14 kernels.
 
@@ -275,22 +275,26 @@ pointer is at a variable offset. The package refuses them too, with the message
 those kernels print. The same bug lets those kernels accept some loads that are
 out of bounds, which the package refuses on every release.
 
-### Nested `bpf_loop` calls
+### Loops inside loops
 
-A program can be accepted here and refused by the kernel when a `bpf_loop`
-callback calls `bpf_loop` itself, the callbacks change a value on the stack, and
-that value is later added to a pointer. The kernel then refuses the addition,
-for example with `math between map_value pointer and register with unbounded min
-value is not allowed`.
+At the return from a `bpf_loop` callback, and when a `may_goto` loop goes round
+again, the kernel forgets a value that changed, unless it already knows that the
+program relies on it. When it learns that depends on the order in which it walks
+the paths and on where it ends them early.
 
-Between iterations the kernel forgets a value that changed, unless it already
-knows that the program relies on the value. When it learns that depends on the
-order in which it walks the paths, which is the likely cause of the difference.
+Loops can lie in one another when a `bpf_loop` callback calls `bpf_loop`, or a
+program has both `may_goto` and `bpf_loop`. In such a program the package
+forgets every value that changed. If a check fails after that, the program is
+unverified, since the kernel may have kept the value.
 
-Of 12,000 random loop programs that the package accepts, Linux 6.12.121 and
-7.3.8 each refuse two and 6.18.67 refuses one. All of them have nested
-`bpf_loop` calls. Load a program of this shape on the kernel you ship to before
-you rely on its verdict.
+Random programs with `bpf_loop` and `may_goto` loops were generated until the
+package had accepted 300,000, and these were loaded into Linux 6.12.123,
+6.18.70, 7.3.10 and 7.4. Linux 6.18.70 refuses one of them and the other three
+releases refuse none. It has a single `may_goto` loop, and the kernel follows a
+path in it further than the package does.
+
+Of the random programs that a kernel accepts, about 5% are unverified here,
+and about 18% of those in which a callback calls `bpf_loop`.
 
 ### Loop counters on Linux 7.4
 

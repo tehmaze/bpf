@@ -137,10 +137,27 @@ func TestVMHost(t *testing.T) {
 		code := run([]string{"check", "-builtin", "internet-facing-daemon", "-libseccomp", "2.5.2"}, nil, &out, &errs)
 		t.Logf("exit %d\n%s%s", code, out.String(), errs.String())
 
-		if strings.Contains(out.String(), kindUnknownSyscall) || strings.Contains(out.String(), kindAction) {
+		found := strings.Contains(out.String(), kindUnknownSyscall)
+		if found != (len(vmUnnamed(native, set)) > 0) || strings.Contains(out.String(), kindAction) {
 			t.Error("unexpected finding")
 		}
 	})
+}
+
+// vmUnnamed are the calls of native that the kernel of set has and the
+// compiler cannot name, sorted.
+func vmUnnamed(native seccomp.Arch, set *kernel.Set) []string {
+	var out []string
+
+	for _, c := range since.Syscalls(sinceArches[native]) {
+		if _, named := native.Syscall(c.Name); !named && set.Syscall(native.String(), c.Name) == kernel.Present {
+			out = append(out, c.Name)
+		}
+	}
+
+	slices.Sort(out)
+
+	return out
 }
 
 func vmSyscalls(t *testing.T, h *host, source string, native seccomp.Arch, set *kernel.Set) {
@@ -149,8 +166,13 @@ func vmSyscalls(t *testing.T, h *host, source string, native seccomp.Arch, set *
 		t.Fatalf("read from %q: %v", from, err)
 	}
 
-	if unknown := unknownCalls(calls, known); len(unknown) != 0 {
-		t.Errorf("unknown calls among %d: %v", len(calls), unknown)
+	// Exactly the calls that the kernel has and the compiler cannot name.
+	unnamed := vmUnnamed(native, set)
+	unknown, newer := unknownCalls(calls, known)
+	t.Logf("kernel calls the compiler cannot name: %v", unknown)
+
+	if !slices.Equal(unknown, unnamed) || !slices.Equal(newer, unnamed) {
+		t.Errorf("among %d calls: found %v (newer %v), want %v", len(calls), unknown, newer, unnamed)
 	}
 
 	table := since.Syscalls(sinceArches[native])
@@ -173,7 +195,7 @@ func vmSyscalls(t *testing.T, h *host, source string, native seccomp.Arch, set *
 	for _, dropped := range [][]since.Syscall{newest[:5], present[:5]} {
 		names := map[string]bool{}
 
-		var want []string
+		want := slices.Clone(unnamed)
 
 		for _, c := range dropped {
 			names[c.Name] = true
@@ -184,6 +206,7 @@ func vmSyscalls(t *testing.T, h *host, source string, native seccomp.Arch, set *
 		}
 
 		slices.Sort(want)
+		want = slices.Compact(want)
 
 		truncated := *h
 		truncated.calls = func(a since.Arch) []since.Syscall {
@@ -195,7 +218,7 @@ func vmSyscalls(t *testing.T, h *host, source string, native seccomp.Arch, set *
 			t.Fatal(err)
 		}
 
-		got := unknownCalls(calls, known)
+		got, _ := unknownCalls(calls, known)
 		t.Logf("without %d calls of the tables: found %v", len(dropped), got)
 
 		if !slices.Equal(got, want) {

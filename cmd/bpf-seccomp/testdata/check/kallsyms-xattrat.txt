@@ -1,0 +1,6 @@
+0000000000000000 T __x64_sys_read
+0000000000000000 T __x64_sys_setxattrat
+0000000000000000 T __x64_sys_getxattrat
+0000000000000000 T __x64_sys_listxattrat
+0000000000000000 T __x64_sys_removexattrat
+0000000000000000 T __x64_sys_waitpid

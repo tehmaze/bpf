@@ -114,7 +114,7 @@
 // several, and without a policy only the machine is checked. It reads files
 // and calls seccomp(2) without a filter, and changes nothing.
 //
-// It reports the system calls of the kernel that the tables do not know, read
+// It reports the system calls of the kernel that no policy can name, read
 // from tracefs or /proc/kallsyms; the rule names that the libseccomp of
 // -libseccomp, else of -profile, else the installed one cannot resolve; the
 // actions and runtime.flags of the policy that the kernel lacks; errno values

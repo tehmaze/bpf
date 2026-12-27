@@ -173,47 +173,97 @@ func parseKallsyms(data []byte, prefix string) (calls []string, total int) {
 // so that they have a wrapper in kallsyms and cannot be made.
 var unwired = []string{"gethostname", "stime"}
 
-// entryNames are the names under which tracefs and kallsyms know the calls of
-// the tables of arches: what follows sys_ in the entry point, which is the
-// name of the SYSCALL_DEFINE of the call.
-func (h *host) entryNames(arches ...since.Arch) map[string]bool {
-	known := map[string]bool{}
+// compilerTables is the release of the system call tables that the compiler
+// resolves names with, those of [seccomp.Arch.Syscall].
+const compilerTables = "v6.12"
 
-	for _, a := range arches {
-		for _, c := range h.calls(a) {
-			name, ok := strings.CutPrefix(c.Entry, "sys_")
-			if ok && !c.Never {
-				known[name] = true
+// knownCalls are the calls of a kernel by the names that tracefs and kallsyms
+// know them by: what follows sys_ in the entry point, which is the name of the
+// SYSCALL_DEFINE of the call. The tables of package since map those names to
+// calls.
+type knownCalls struct {
+	// known are the calls that the compiler can name.
+	known map[string]bool
 
-				// arm64 puts its own function in the place of
-				// personality.
-				if a == since.ArchAARCH64 && name == "personality" {
-					known["arm64_personality"] = true
-				}
+	// newer maps the calls that only the tables of package since have to
+	// their names: they are newer than the tables of the compiler.
+	newer map[string]string
+}
 
-				continue
+// knownCalls returns the calls of native. With otherABIs, the calls that only
+// another ABI has count as known too: kallsyms has a wrapper for each of
+// them, and they are not calls of the native ABI.
+func (h *host) knownCalls(native seccomp.Arch, otherABIs bool) knownCalls {
+	k := knownCalls{known: map[string]bool{}, newer: map[string]string{}}
+
+	a := sinceArches[native]
+
+	for _, c := range h.calls(a) {
+		_, named := native.Syscall(c.Name)
+
+		for _, n := range entryNames(a, c) {
+			if named {
+				k.known[n] = true
+			} else {
+				k.newer[n] = c.Name
 			}
-
-			// No entry point in the newest table: an older kernel has the
-			// call under its name, _sysctl without the underscore.
-			known[c.Name] = true
-			known[strings.TrimLeft(c.Name, "_")] = true
 		}
 	}
 
-	return known
+	for n := range k.known {
+		delete(k.newer, n)
+	}
+
+	if !otherABIs {
+		return k
+	}
+
+	for _, other := range []since.Arch{since.ArchX86_64, since.ArchX32, since.ArchI386, since.ArchARM, since.ArchAARCH64, since.ArchRISCV64} {
+		for _, c := range h.calls(other) {
+			for _, n := range entryNames(other, c) {
+				if _, ok := k.newer[n]; !ok {
+					k.known[n] = true
+				}
+			}
+		}
+	}
+
+	if native == seccomp.ArchX86_64 || native == seccomp.ArchI386 {
+		for _, n := range unwired {
+			k.known[n] = true
+		}
+	}
+
+	return k
+}
+
+// entryNames are the names of the entry points of the call c of a.
+func entryNames(a since.Arch, c since.Syscall) []string {
+	name, ok := strings.CutPrefix(c.Entry, "sys_")
+	if !ok || c.Never {
+		// No entry point in the newest table: an older kernel has the call
+		// under its name, _sysctl without the underscore.
+		return []string{c.Name, strings.TrimLeft(c.Name, "_")}
+	}
+
+	// arm64 puts its own function in the place of personality.
+	if a == since.ArchAARCH64 && name == "personality" {
+		return []string{name, "arm64_personality"}
+	}
+
+	return []string{name}
 }
 
 // kernelCalls returns the system calls the kernel implements on its native
-// architecture, by the names of entryNames, and where they were read.
-func (h *host) kernelCalls(native seccomp.Arch) (calls []string, known map[string]bool, source string, err error) {
+// architecture, what is known of them, and where they were read.
+func (h *host) kernelCalls(native seccomp.Arch) (calls []string, known knownCalls, source string, err error) {
 	var errs []error
 
 	for _, dir := range tracefsDirs {
 		names, err := h.readDir(dir)
 		if calls = parseEvents(names); len(calls) > 0 {
 			// Only the native calls of the table have events.
-			return calls, h.entryNames(sinceArches[native]), "tracefs", nil
+			return calls, h.knownCalls(native, false), "tracefs", nil
 		}
 
 		if err == nil {
@@ -225,7 +275,7 @@ func (h *host) kernelCalls(native seccomp.Arch) (calls []string, known map[strin
 
 	prefix, ok := wrapperPrefix[native]
 	if !ok {
-		return nil, nil, "", errors.Join(append(errs, fmt.Errorf("%s does not tell system calls apart on %s", kallsymsPath, native))...)
+		return nil, known, "", errors.Join(append(errs, fmt.Errorf("%s does not tell system calls apart on %s", kallsymsPath, native))...)
 	}
 
 	data, err := h.readFile(kallsymsPath)
@@ -235,21 +285,13 @@ func (h *host) kernelCalls(native seccomp.Arch) (calls []string, known map[strin
 		if calls, total = parseKallsyms(data, prefix); len(calls) > 0 {
 			// Any SYSCALL_DEFINE has a wrapper, also those of the calls
 			// that only another ABI has, and of those no table has.
-			known = h.entryNames(since.ArchX86_64, since.ArchX32, since.ArchI386, since.ArchARM, since.ArchAARCH64, since.ArchRISCV64)
-
-			if native == seccomp.ArchX86_64 || native == seccomp.ArchI386 {
-				for _, n := range unwired {
-					known[n] = true
-				}
-			}
-
-			return calls, known, "kallsyms", nil
+			return calls, h.knownCalls(native, true), "kallsyms", nil
 		}
 
 		err = fmt.Errorf("no %s symbols among %d", prefix, total)
 	}
 
-	return nil, nil, "", errors.Join(append(errs, fmt.Errorf("%s: %w", kallsymsPath, withoutPath(err)))...)
+	return nil, known, "", errors.Join(append(errs, fmt.Errorf("%s: %w", kallsymsPath, withoutPath(err)))...)
 }
 
 // withoutPath drops the operation and path of a file error.
@@ -262,23 +304,23 @@ func withoutPath(err error) error {
 	return err
 }
 
-// unknownCalls returns the calls that known lacks, sorted. The symbols of
-// calls that are not built, and the calls of the compatibility ABI, are not
-// calls of the native ABI.
-func unknownCalls(calls []string, known map[string]bool) []string {
-	var out []string
-
+// unknownCalls returns the calls that the compiler cannot name, sorted, and
+// those of them that are newer than its tables. The symbols of calls that are
+// not built, and the calls of the compatibility ABI, are not calls of the
+// native ABI.
+func unknownCalls(calls []string, k knownCalls) (unknown, newer []string) {
 	for _, c := range calls {
-		if known[c] || strings.HasPrefix(c, "ni_") || strings.HasPrefix(c, "ia32_") {
-			continue
+		if name, ok := k.newer[c]; ok {
+			unknown, newer = append(unknown, name), append(newer, name)
+		} else if !k.known[c] && !strings.HasPrefix(c, "ni_") && !strings.HasPrefix(c, "ia32_") {
+			unknown = append(unknown, c)
 		}
-
-		out = append(out, c)
 	}
 
-	slices.Sort(out)
+	slices.Sort(unknown)
+	slices.Sort(newer)
 
-	return slices.Compact(out)
+	return slices.Compact(unknown), slices.Compact(newer)
 }
 
 func (h *host) checkSyscalls(r *report, in *checkInput) {
@@ -306,7 +348,7 @@ func (h *host) checkSyscalls(r *report, in *checkInput) {
 	r.checked = true
 	r.Host.Syscalls = source
 
-	unknown := unknownCalls(calls, known)
+	unknown, newer := unknownCalls(calls, known)
 	if len(unknown) == 0 {
 		return
 	}
@@ -321,8 +363,18 @@ func (h *host) checkSyscalls(r *report, in *checkInput) {
 		}
 	}
 
-	r.add(kindUnknownSyscall, severity, "the kernel has %d system %s that these tables do not know (%s): %s; %s",
-		len(unknown), plural(len(unknown), "call"), source, strings.Join(unknown, ", "), effect).Syscalls = unknown
+	what := "that the tables of the compiler (Linux " + compilerTables + ") do not have"
+	list := strings.Join(unknown, ", ")
+
+	switch {
+	case len(newer) == len(unknown):
+		what = "newer than the tables of the compiler (Linux " + compilerTables + ")"
+	case len(newer) > 0:
+		list += " (newer than those tables: " + strings.Join(newer, ", ") + ")"
+	}
+
+	r.add(kindUnknownSyscall, severity, "the kernel has %d system %s %s (%s): %s; %s",
+		len(unknown), plural(len(unknown), "call"), what, source, list, effect).Syscalls = unknown
 }
 
 // actionNames are the names of actions_avail.

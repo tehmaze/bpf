@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"testing"
 
+	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/internal/since"
 	"github.com/tehmaze/bpf/internal/testenv"
 )
@@ -118,13 +119,58 @@ func TestUnknownCallsFromKallsyms(t *testing.T) {
 			t.Fatalf("%s: %s %v", tt.machine, source, err)
 		}
 
-		got := unknownCalls(calls, known)
+		got, _ := unknownCalls(calls, known)
 
 		// The wrappers of another ABI do not count.
 		want := slices.DeleteFunc(slices.Clone(tt.want), func(n string) bool { return n == "compat_only_not_listed" })
 
 		if !slices.Equal(got, want) {
 			t.Errorf("%s: unknown %v, want %v", tt.machine, got, want)
+		}
+	}
+}
+
+// The calls of Linux 6.13 are in the tables of package since and not in those
+// of the compiler, so no policy can name them.
+func TestCallsNewerThanCompiler(t *testing.T) {
+	h := linuxHost(&fakeMachine{files: map[string]string{kallsymsPath: fixture(t, "kallsyms-xattrat.txt")}})
+	want := []string{"getxattrat", "listxattrat", "removexattrat", "setxattrat"}
+
+	r := &report{}
+	h.checkSyscalls(r, &checkInput{})
+
+	if len(r.Findings) != 1 || !slices.Equal(r.Findings[0].Syscalls, want) {
+		t.Fatalf("findings %+v", r.Findings)
+	}
+
+	if msg := "4 system calls newer than the tables of the compiler (Linux v6.12) (kallsyms)"; !strings.Contains(r.Findings[0].Message, msg) {
+		t.Errorf("%q lacks %q", r.Findings[0].Message, msg)
+	}
+}
+
+// Every call that package since has at the release of the compiler's tables is
+// one the compiler can name: otherwise check would report it on every kernel.
+func TestCompilerTables(t *testing.T) {
+	head, err := os.ReadFile(testenv.Data(t, "..", "..", "seccomp", "zsyscalls_x86_64.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.Contains(string(head), "// Source: Linux "+compilerTables+" ") {
+		t.Errorf("the tables of the compiler are not of Linux %s", compilerTables)
+	}
+
+	release, err := bpf.ParseKernelVersion(strings.TrimPrefix(compilerTables, "v"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for native, a := range sinceArches {
+		for _, c := range since.Syscalls(a) {
+			_, named := native.Syscall(c.Name)
+			if !named && !c.Never && c.Entry != "" && release.AtLeast(c.Since) {
+				t.Errorf("%s: %s of Linux %s is not in the tables of the compiler", native, c.Name, c.Since)
+			}
 		}
 	}
 }
@@ -317,7 +363,7 @@ func TestCheckUnknownSyscalls(t *testing.T) {
 		policy, want string
 		code         int
 	}{
-		{denyMseal, "kernel-syscall-unknown error: the kernel has 1 system call that these tables do not know (tracefs): frob_widget; the policy allows by default, so they pass unfiltered", exitError},
+		{denyMseal, "kernel-syscall-unknown error: the kernel has 1 system call that the tables of the compiler (Linux v6.12) do not have (tracefs): frob_widget; the policy allows by default, so they pass unfiltered", exitError},
 		{allowMseal, "kernel-syscall-unknown info:", exitOK},
 		{"", "kernel-syscall-unknown info:", exitOK},
 	} {
@@ -339,7 +385,7 @@ func TestCheckUnknownSyscalls(t *testing.T) {
 		return slices.DeleteFunc(slices.Clone(since.Syscalls(a)), func(c since.Syscall) bool { return c.Name == "mseal" || c.Name == "fchmod" })
 	}
 
-	if _, out, _ := checkWith(t, h, ""); !strings.Contains(out, "do not know (tracefs): mseal;") {
+	if _, out, _ := checkWith(t, h, ""); !strings.Contains(out, "do not have (tracefs): mseal;") {
 		t.Errorf("truncated tables: %q", out)
 	}
 

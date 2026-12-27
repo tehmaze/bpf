@@ -3,7 +3,7 @@
     {
       "kind": "kernel-syscall-unknown",
       "severity": "error",
-      "message": "the kernel has 1 system call that these tables do not know (tracefs): frob_widget; the policy allows by default, so they pass unfiltered",
+      "message": "the kernel has 1 system call that the tables of the compiler (Linux v6.12) do not have (tracefs): frob_widget; the policy allows by default, so they pass unfiltered",
       "syscalls": [
         "frob_widget"
       ]

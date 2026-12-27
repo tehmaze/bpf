@@ -250,7 +250,7 @@ a message.
 
 | Kind | Severity | Finding |
 |---|---|---|
-| `kernel-syscall-unknown` | error when the policy allows by default, else info | The kernel implements system calls that the tables do not know. They are read from tracefs, or from `/proc/kallsyms` when tracefs is not readable. |
+| `kernel-syscall-unknown` | error when the policy allows by default, else info | The kernel implements system calls that no policy can name: the tables of the compiler (Linux v6.12) do not have them. They are read from tracefs, or from `/proc/kallsyms` when tracefs is not readable. |
 | `kernel-syscalls-unreadable` | warning | Neither tracefs nor `/proc/kallsyms` could be read. |
 | `libseccomp-drops` | error for a lost deny rule of a deny list, warning for a lost allow rule of an allow list, else info | libseccomp cannot resolve the name of a rule, so a runtime leaves it out. |
 | `libseccomp-unknown` | info | No libseccomp version is known, or it is not in the table. |

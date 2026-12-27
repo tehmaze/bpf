@@ -155,6 +155,9 @@ func TestFindLimit(t *testing.T) {
 	if err != nil || v.value != 1<<24-1 {
 		t.Errorf("log_size = %+v, %v", v, err)
 	}
+	if v, err = findLimit(c, "v1.0", byName["stack_jit"]); err != nil || v.evidence != "" {
+		t.Errorf("findLimit(stack_jit) = %+v, %v, want no value", v, err)
+	}
 	if _, err := findLimit(c, "v1.0", byName["stack"]); err == nil {
 		t.Error("a limit missing from every file was found")
 	}

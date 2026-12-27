@@ -10,6 +10,8 @@ complexity 131072 4.19 kernel/bpf/verifier.c: #define BPF_COMPLEXITY_LIMIT_INSNS
 complexity 1000000 5.2 include/linux/bpf.h: #define BPF_COMPLEXITY_LIMIT_INSNS 1000000
 # stack: stack bytes of one frame (MAX_BPF_STACK)
 stack 512 4.19 include/linux/filter.h: #define MAX_BPF_STACK 512
+# stack_jit: stack bytes of a program on a JIT that lays out large frames (MAX_BPF_STACK_JIT)
+stack_jit 2048 7.4 include/linux/filter.h: #define MAX_BPF_STACK_JIT 2048
 # call_frames: call frames, the main program included (MAX_CALL_FRAMES)
 call_frames 8 4.19 include/linux/bpf_verifier.h: #define MAX_CALL_FRAMES 8
 call_frames 16 7.2 include/linux/bpf_verifier.h: #define MAX_CALL_FRAMES 16

@@ -478,6 +478,7 @@ var Limits = []Limit{
 	{"complexity", 131072, kv(4, 19)},
 	{"complexity", 1000000, kv(5, 2)},
 	{"stack", 512, kv(4, 19)},
+	{"stack_jit", 2048, kv(7, 4)},
 	{"call_frames", 8, kv(4, 19)},
 	{"call_frames", 16, kv(7, 2)},
 	{"tail_calls", 32, kv(4, 19)},

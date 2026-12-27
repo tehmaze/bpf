@@ -358,7 +358,7 @@ func TestLimitsOrdered(t *testing.T) {
 		}
 		prev[l.Name] = l
 	}
-	if len(prev) != 9 {
-		t.Errorf("%d limits, want 9", len(prev))
+	if len(prev) != 10 {
+		t.Errorf("%d limits, want 10", len(prev))
 	}
 }

@@ -29,6 +29,10 @@ type limitRule struct {
 	re    *regexp.Regexp // group 1 is the number
 	shift bool           // the match is N of "UINT_MAX >> N"
 	doc   string
+
+	// added marks a limit that older releases do not have: a release where
+	// no file defines it gets no value instead of failing the derivation.
+	added bool
 }
 
 func limitDefineRe(name string) *regexp.Regexp {
@@ -44,6 +48,8 @@ var limitRules = []limitRule{
 		doc: "instructions the verifier processes (BPF_COMPLEXITY_LIMIT_INSNS)"},
 	{name: "stack", files: []string{filterHeader}, re: limitDefineRe("MAX_BPF_STACK"),
 		doc: "stack bytes of one frame (MAX_BPF_STACK)"},
+	{name: "stack_jit", files: []string{filterHeader}, re: limitDefineRe("MAX_BPF_STACK_JIT"), added: true,
+		doc: "stack bytes of a program on a JIT that lays out large frames (MAX_BPF_STACK_JIT)"},
 	{name: "call_frames", files: []string{bpfVerifierHeader}, re: limitDefineRe("MAX_CALL_FRAMES"),
 		doc: "call frames, the main program included (MAX_CALL_FRAMES)"},
 	{name: "tail_calls", files: []string{bpfLinuxHeader, filterHeader}, re: limitDefineRe("MAX_TAIL_CALL_CNT"),
@@ -89,7 +95,9 @@ func deriveLimits(c *cache) ([]limitRow, error) {
 			if err != nil {
 				return nil, err
 			}
-			vals[r.name] = v
+			if v.evidence != "" {
+				vals[r.name] = v
+			}
 		}
 		// The program length a privileged caller may load: the limit that
 		// bpf_prog_load compares insn_cnt with.
@@ -113,8 +121,8 @@ func deriveLimits(c *cache) ([]limitRow, error) {
 	for _, name := range limitOrder() {
 		var prev uint64
 		for i, tag := range tags() {
-			v := perTag[tag][name]
-			if i > 0 && v.value == prev {
+			v, ok := perTag[tag][name]
+			if !ok || i > 0 && v.value == prev {
 				continue
 			}
 			prev = v.value
@@ -160,6 +168,9 @@ func findLimit(c *cache, tag string, r limitRule) (limitValue, error) {
 			return limitValue{uint64(1<<32-1) >> n, fmt.Sprintf("%s: %s", f, text)}, nil
 		}
 		return limitValue{n, fmt.Sprintf("%s: %s", f, text)}, nil
+	}
+	if r.added {
+		return limitValue{}, nil
 	}
 	return limitValue{}, fmt.Errorf("%s: limit %s not found in %v", tag, r.name, r.files)
 }

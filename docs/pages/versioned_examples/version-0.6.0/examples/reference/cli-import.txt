@@ -1,0 +1,22 @@
+$ bpf-seccomp import -from docker -arch x86_64,x32 web.json
+bpf-seccomp: note: the Docker profile is resolved for x86_64, x32, Docker's default capabilities and a kernel that meets every minKernel
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: web
+spec:
+  description: Imported from a Docker profile for x86_64, x32, Docker's default capabilities and a kernel that meets every minKernel.
+  target:
+    architectures: [x86_64, x32]
+  defaultAction: Errno
+  defaultArgError: EPERM
+  rules:
+    - syscalls: [accept4, bind, chroot, close, exit_group, listen, read, write]
+      action: Allow
+    - syscalls: [socket]
+      matchArgs:
+        - index: 0
+          operator: Equal
+          values: [2]
+          width: 64
+      action: Allow

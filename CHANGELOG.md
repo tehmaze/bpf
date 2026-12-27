@@ -7,6 +7,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-27
+
 ### Added
 
 - `policy.Marshal` writes a `seccomp.Policy` as a policy document, using the

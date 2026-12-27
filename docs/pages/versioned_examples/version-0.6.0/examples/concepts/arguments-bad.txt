@@ -1,0 +1,8 @@
+$ bpf-seccomp validate bad-args.yaml
+bad-args.yaml:12:9: error SP1055: i386 passes the arguments of socket (through socketcall) behind a pointer, where a filter cannot test them; limit the rule to the other architectures with architectures: [x86_64, x32, aarch64, arm, riscv64] (rule socket-on-i386)
+bad-args.yaml:22:21: error SP1030: operator GT: write GreaterThan (rule tetragon-operator)
+bad-args.yaml:32:20: error SP1052: 0x100000000 is 0x100000000, which does not fit the 32 bits of the argument (rule value-too-wide)
+bad-args.yaml:41:20: error SP1052: unknown constant AF_UNXI (did you mean AF_UNIX?) (rule unknown-constant)
+bad-args.yaml:48:18: error SP1050: getpid has 0 arguments, not 1 (rule bad-index)
+bad-args.yaml:58:21: error SP1030: operator Prefix: seccomp cannot read strings or paths: a filter sees register values only (rule string-argument)
+[exit 1]

@@ -1,0 +1,15 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: page-cache-stats
+spec:
+  defaultAction: Errno
+  defaultArgError: EPERM
+  unknownSyscallsArgError: ENOSYS
+  target:
+    architectures: [x86_64]
+    profile: rhel-9.4
+  rules:
+    - name: basics
+      syscalls: ["@read", "@write", exit_group, cachestat, mseal]
+      action: Allow

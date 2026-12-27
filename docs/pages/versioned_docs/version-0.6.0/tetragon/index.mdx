@@ -1,0 +1,50 @@
+---
+title: Tetragon
+sidebar_label: Overview
+description: Package tetragon and the command bpf-tracing read Tetragon TracingPolicies, evaluate events against them and check them against a kernel, offline.
+---
+
+[Tetragon](https://tetragon.io) watches and stops processes with eBPF programs
+that a `TracingPolicy` describes. Package `tetragon` and its command
+`bpf-tracing` read those policies the way Tetragon does and say what a policy
+would do with an event. They need no agent, no cluster and no kernel with BPF.
+
+[Getting started](getting-started.mdx) tests a policy that kills programs which
+read `/etc/shadow`.
+
+## The commands
+
+| Command | Question it answers |
+|---|---|
+| `validate` | Does Tetragon accept this file? |
+| `test` | Does the policy do what I expect with these events? |
+| `explain` | Which selector decided, and why? |
+| `coverage` | Which parts of the policy did no event reach? |
+| `lint` | Can this kernel run the policy? |
+| `diff` | On which event do two policies differ? |
+
+Events come from a file that you write, or from the JSON that Tetragon exports.
+You can record events on a test machine and check a changed policy against them.
+
+## Limits
+
+- The answers are those of a model of Tetragon, for the releases that
+  `bpf-tracing -h` lists. `-release` picks one, and the default is the newest.
+- The model assumes a recent x86_64 kernel and an agent with its default flags.
+  [Tetragon results that depend on the kernel or the agent](https://github.com/tehmaze/bpf/blob/main/docs/tetragon.md)
+  lists what differs on other setups.
+- Parts of a policy are not evaluated, among them `fentries` and some filters.
+  `validate` reports them. An event whose verdict depends on such a part is
+  `UNKNOWN`, which fails `test`.
+- `lint` knows the kernels it has a recording of. It prints a warning when the
+  recording does not settle a question.
+- `diff` searches for a difference among events it generates. When it finds
+  none, the policies can still differ.
+- The command reads the policy. To check Tetragon's own BPF objects against a
+  kernel, use [`bpf-verify`](../ebpf/verifier/index.mdx).
+
+## The module
+
+`github.com/tehmaze/bpf/tetragon` is a Go module of its own, with its own
+releases. The API reference is on
+[pkg.go.dev](https://pkg.go.dev/github.com/tehmaze/bpf/tetragon).

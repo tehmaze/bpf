@@ -1,0 +1,20 @@
+$ bpf-seccomp compile -to docker -arch x86_64 -o x86_64.json arch.yaml
+$ cat x86_64.json | grep -E 'iopl|openat|mmap|"value'
+        "iopl"
+        "mmap"
+          "value": 64,
+          "valueTwo": 64,
+        "openat"
+          "value": 65536,
+          "valueTwo": 65536,
+$ bpf-seccomp compile -to docker -arch aarch64 -o aarch64.json arch.yaml
+$ cat aarch64.json | grep -E 'iopl|openat|mmap|"value'
+        "openat"
+          "value": 16384,
+          "valueTwo": 16384,
+$ bpf-seccomp compile -to oci arch.yaml
+bpf-seccomp: arch: policy: rules differ between architectures: OCI JSON cannot express that; compile for one architecture (target.architectures) or write Docker JSON
+[exit 1]
+$ bpf-seccomp validate bad-arch.yaml
+bad-arch.yaml:16:20: error SP1052: constant MAP_32BIT is not defined on aarch64; limit the rule to the architectures that have it (rule no-low-maps)
+[exit 1]

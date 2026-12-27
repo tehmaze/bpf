@@ -1,0 +1,9 @@
+$ bpf-seccomp groups io-uring
+io_uring_enter
+io_uring_register
+io_uring_setup
+$ bpf-seccomp groups @bpf
+bpf
+$ bpf-seccomp groups nope
+bpf-seccomp: policy: unknown group @nope
+[exit 1]

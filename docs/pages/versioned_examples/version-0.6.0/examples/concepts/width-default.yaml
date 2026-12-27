@@ -1,0 +1,18 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: width-default
+spec:
+  description: Deny UNIX sockets, comparing the 32 bits the kernel reads.
+  defaultAction: Allow
+  badArchAction: KillThread
+  rules:
+    - name: no-unix-sockets
+      syscalls: [socket]
+      architectures: [x86_64, x32, aarch64, arm, riscv64]
+      matchArgs:
+        - index: 0
+          operator: Equal
+          values: [AF_UNIX]
+      action: Errno
+      argError: EAFNOSUPPORT

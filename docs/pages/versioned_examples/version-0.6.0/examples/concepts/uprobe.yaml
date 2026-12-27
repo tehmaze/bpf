@@ -1,0 +1,13 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: bad-uprobe
+spec:
+  description: Probe calls cannot be denied by a seccomp filter.
+  defaultAction: Allow
+  badArchAction: KillThread
+  rules:
+    - name: no-probes
+      syscalls: [uretprobe]
+      action: Errno
+      argError: EPERM

@@ -160,28 +160,34 @@ func mustEmbedded(t *testing.T) *distro.Manifest {
 	return m
 }
 
-// recordedManifest is the manifest with its Debian lines replaced by the ones
-// fetch.sh recorded the Debian fixtures from (distro/testdata/debian/
-// kernels.txt). The weekly refresh moves the live Debian pins on, and the
-// fixtures are of one day.
+// recordedManifest is the manifest with its Debian and Ubuntu lines replaced by
+// the ones the fixtures were recorded from (distro/testdata/{debian,ubuntu}/
+// kernels.txt). The weekly refresh moves the live pins on, and the fixtures are
+// of one day.
 func recordedManifest(t *testing.T) *distro.Manifest {
 	t.Helper()
 	live, err := os.ReadFile(filepath.Join("..", "..", "distro", "kernels.txt"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	rec, err := os.ReadFile(filepath.Join(testdata, "debian", "kernels.txt"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	var b strings.Builder
 	for line := range strings.Lines(string(live)) {
-		if f := strings.Fields(line); len(f) > 0 && (strings.HasPrefix(f[0], "debian-") || f[0] == "userspace" && len(f) > 1 && strings.HasPrefix(f[1], "debian-")) {
+		f := strings.Fields(line)
+		if len(f) > 1 && f[0] == "userspace" {
+			f = f[1:]
+		}
+		if len(f) > 0 && (strings.HasPrefix(f[0], "debian-") || strings.HasPrefix(f[0], "ubuntu-")) {
 			continue
 		}
 		b.WriteString(line)
 	}
-	b.Write(rec)
+	for _, family := range []string{"debian", "ubuntu"} {
+		rec, err := os.ReadFile(filepath.Join(testdata, family, "kernels.txt"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		b.Write(rec)
+	}
 	m, err := distro.ParseManifest(b.String())
 	if err != nil {
 		t.Fatal(err)

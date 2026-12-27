@@ -22,6 +22,13 @@ KERNELS=../../kernels.txt
 LP=https://api.launchpad.net/devel
 mkdir -p net lp pool
 : > index.txt
+# The manifest lines the recording is of, which the resolver tests compare with.
+{
+	echo '# The Ubuntu lines of internal/harness/distro/kernels.txt on the day fetch.sh recorded'
+	echo '# net/ and lp/ from them; the resolver tests compare with these, not with the live'
+	echo '# manifest, which the weekly refresh moves on.'
+	grep -E '^(ubuntu-|userspace +ubuntu-)' "$KERNELS"
+} > kernels.txt
 
 . ../deb/lib.sh
 

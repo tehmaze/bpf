@@ -1,7 +1,8 @@
 # Fixture sources: Ubuntu
 
 Real data fetched on 2026-12-15 by `fetch.sh`, which reads the Ubuntu lines of
-`../../kernels.txt`.
+`../../kernels.txt` and keeps a copy of them in `kernels.txt`. The resolver
+tests compare with that copy, so a newer manifest does not need new fixtures.
 
 ## lp/
 

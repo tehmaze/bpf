@@ -25,9 +25,17 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   `bpf-verify`, and Tetragon with `bpf-tracing`.
 - `ebpf/verifier`: `ErrNeedKernelBTF` and `ErrNeedAttachTarget` name the input
   that an unjudged program lacks.
+- Linux 7.4 kernel tables and profiles. `bpf-verify` judges for 7.4 by
+  default.
+- `ebpf/verifier` follows Linux 7.4: 2048 bytes of stack on x86_64 and arm64
+  (512 with `bpf_clone_redirect`), and it reports callx and unwinding as
+  unverified.
 
 ### Fixed
 
+- `ebpf`: the interpreter gives a frame 2048 bytes of stack where the verifier
+  does, and `bpf_dynptr_copy` returns -E2BIG for an oversized copy on Linux
+  6.18, as 6.18.70 does.
 - `ebpf/verifier`: `Checker` no longer panics on a program whose object has a
   map that the interpreter cannot build.
 - `ebpf/verifier` and `ebpf.New` refuse an instruction with a value in a field

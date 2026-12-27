@@ -24,7 +24,7 @@ A program has eleven 64-bit registers:
 | `r0` | Return value of a helper call, and of the program at its final `exit` |
 | `r1` to `r5` | Arguments of a helper or function call. A call leaves them undefined. |
 | `r6` to `r9` | Kept across calls |
-| `r10` | Read-only pointer to the top of the 512-byte stack frame |
+| `r10` | Read-only pointer to the top of the stack frame: 512 bytes, or up to 2048 from Linux 7.4 on x86_64 and arm64 |
 
 An instruction can work on all 64 bits (`r0`) or on the low 32 bits (`w0`).
 A 32-bit operation clears the upper 32 bits of its destination.

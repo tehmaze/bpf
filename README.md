@@ -154,7 +154,7 @@ interpreter runs the 313 cases of
 [bpf_conformance](https://github.com/Alan-Jowett/bpf_conformance), and C
 programs compiled for BPF must compute what the same code computes natively.
 
-Beyond the unit tests, the repository's test harness boots Linux 4.19 to 7.3
+Beyond the unit tests, the repository's test harness boots Linux 4.19 to 7.4
 under qemu and loads what the library produces into each kernel. The new map
 types and program contexts are checked there, and XDP, tc and socket filter
 programs must give the same results as `BPF_PROG_TEST_RUN`. The verdicts of

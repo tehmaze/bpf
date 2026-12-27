@@ -197,13 +197,30 @@ func structure(p *Program, c *config) (map[int]*Error, error) {
 	}
 	deferred := map[int]*Error{}
 	slot := 0
+	// unmodelled is the first instruction of a form that Linux 7.4 added
+	// and the walk has no rules for, -1 for none.
+	unmodelled := -1
 	for i, in := range p.Instructions {
 		if err := unknownOpcode(in, opts); err != nil {
 			err.Insn = slot
 			return nil, err
 		}
-		if fields.Used(uint8(in.Op), uint8(in.Dst), uint8(in.Src), in.Off, in.Imm) != 0 {
-			e := &Error{Insn: slot, Kind: KindStructure, Msg: fields.Message(uint8(in.Op))}
+		used := fields.Used(uint8(in.Op), uint8(in.Dst), uint8(in.Src), in.Off, in.Imm)
+		msg := fields.Message(uint8(in.Op))
+		if c.since(7, 4) && newForm(in) {
+			// The source register selects the form of an exit and of a
+			// may_goto, and a callx has its own message.
+			used &^= fields.Src
+			if in.Op == opCallX {
+				used = fields.Used(uint8(in.Op), 0, uint8(in.Src), in.Off, in.Imm)
+				msg = "BPF_CALL|BPF_X uses reserved fields"
+			}
+			if unmodelled < 0 {
+				unmodelled = slot
+			}
+		}
+		if used != 0 {
+			e := &Error{Insn: slot, Kind: KindStructure, Msg: msg}
 			if c.checksUnreached(in.Op) {
 				return nil, e
 			}
@@ -211,6 +228,18 @@ func structure(p *Program, c *config) (map[int]*Error, error) {
 			insns[i] = clearReserved(insns[i])
 		}
 		slot += in.Slots()
+	}
+	if unmodelled >= 0 {
+		// Put instructions of the older forms in their place, so that the
+		// structural checks still run.
+		for i, in := range insns {
+			switch {
+			case in.Op == opCallX:
+				insns[i] = ebpf.Mov64Imm(ebpf.R0, 0)
+			case newForm(in):
+				insns[i].Src = 0
+			}
+		}
 	}
 	slot = 0
 	for i, in := range insns {
@@ -240,6 +269,9 @@ func structure(p *Program, c *config) (map[int]*Error, error) {
 	for {
 		err := ebpf.Validate(insns, opts...)
 		if err == nil {
+			if unmodelled >= 0 {
+				return nil, notImpl("callx or unwinding at instruction %d", unmodelled)
+			}
 			return deferred, nil
 		}
 		e := &Error{Insn: -1, Kind: KindStructure, Msg: err.Error()}
@@ -295,6 +327,22 @@ func structure(p *Program, c *config) (map[int]*Error, error) {
 		}
 		return nil, e
 	}
+}
+
+// opCallX is the call through a register.
+const opCallX = ebpf.OpCall | ebpf.Opcode(ebpf.SourceX)
+
+// newForm reports whether in is one of the forms Linux 7.4 added: callx, an
+// exit that unwinds (BPF_UNWIND_EXIT) or the may_goto that takes its branch
+// after such an exit (BPF_UNWIND_GOTO), both told by a source register of 1.
+func newForm(in ebpf.Instruction) bool {
+	switch in.Op {
+	case opCallX:
+		return true
+	case ebpf.OpExit, ebpf.OpMayGoto:
+		return in.Src == 1
+	}
+	return false
 }
 
 // unknownOpcode returns the error for an instruction whose opcode the target

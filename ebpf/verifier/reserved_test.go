@@ -37,7 +37,6 @@ func TestReservedFields(t *testing.T) {
 	}{
 		{"exit", ebpf.Exit(), false, "7.3", "", 0},
 		{"exit with an offset", set(ebpf.Exit(), off), false, "7.3", "", 0},
-		{"exit with a source", set(ebpf.Exit(), src), false, "", exit, KindStructure},
 		{"exit with a source", set(ebpf.Exit(), src), false, "4.19", exit, KindStructure},
 		{"exit with a source", set(ebpf.Exit(), src), false, "7.3", exit, KindStructure},
 		{"exit with a destination", set(ebpf.Exit(), dst), false, "7.3", exit, KindStructure},

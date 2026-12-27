@@ -1,0 +1,5 @@
+$ bpf-seccomp validate bad-drop.yaml
+bad-drop.yaml:8:14: error SP1063: drop @read has no effect: builtin:internet-facing-daemon allows every call of the group on every target architecture already
+bad-drop.yaml:8:23: error SP1011: unknown group @keyrings (did you mean @keyring?)
+bad-drop.yaml:9:15: error SP1064: builtin:internet-facing-daemon has the digest sha256:eefca2a510201bc9b017b706e8d0a6f0d89bb0028c9c5068a185bbb055a81611, not sha256:0000000000000000000000000000000000000000000000000000000000000000 as pinned: its content changed; read the changelog entries for internet-facing-daemon, then update the pin
+[exit 1]

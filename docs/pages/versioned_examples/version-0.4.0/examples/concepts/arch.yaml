@@ -1,0 +1,32 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: arch
+spec:
+  description: Constants that differ per architecture, and rules for some architectures only.
+  defaultAction: Allow
+  badArchAction: KillThread
+  target:
+    architectures: [x86_64, aarch64]
+  rules:
+    - name: no-directory-opens
+      syscalls: [openat]
+      matchArgs:
+        - index: 2
+          operator: Mask
+          values: [O_DIRECTORY]
+      action: Errno
+      argError: ENOTDIR
+    - name: no-low-maps
+      syscalls: [mmap]
+      architectures: [x86_64]
+      matchArgs:
+        - index: 3
+          operator: Mask
+          values: [MAP_32BIT]
+      action: Errno
+      argError: ENOMEM
+    - name: no-iopl
+      syscalls: [iopl]
+      action: Errno
+      argError: EPERM

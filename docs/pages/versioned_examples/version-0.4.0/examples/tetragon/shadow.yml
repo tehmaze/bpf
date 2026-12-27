@@ -1,0 +1,34 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: deny-shadow
+spec:
+  kprobes:
+  - call: security_file_permission
+    syscall: false
+    args:
+    - index: 0
+      type: file
+    - index: 1
+      type: int
+    selectors:
+    # The login programs may read the file.
+    - matchBinaries:
+      - operator: In
+        values:
+        - /usr/bin/passwd
+        - /usr/bin/login
+      matchArgs:
+      - index: 0
+        operator: Equal
+        values:
+        - /etc/shadow
+      matchActions:
+      - action: NoPost
+    - matchArgs:
+      - index: 0
+        operator: Equal
+        values:
+        - /etc/shadow
+      matchActions:
+      - action: Sigkill

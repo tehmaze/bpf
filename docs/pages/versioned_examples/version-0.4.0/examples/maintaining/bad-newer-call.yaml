@@ -1,0 +1,12 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: newer-call
+spec:
+  description: Names a call that is newer than the tables of this release.
+  defaultAction: Allow
+  rules:
+    - name: no-open-tree-attr
+      syscalls: [open_tree_attr]
+      action: Errno
+      argError: EPERM

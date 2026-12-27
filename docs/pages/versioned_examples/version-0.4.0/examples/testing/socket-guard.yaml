@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=https://bpf.maze.io/schema/seccomppolicy.v1alpha1.json
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: socket-guard
+spec:
+  description: Allow everything except changing the host name and packet sockets.
+  target:
+    architectures: [x86_64, aarch64]
+  defaultAction: Allow
+  rules:
+    - name: no-hostname
+      syscalls: ["@admin-host"]
+      action: Errno
+      argError: EPERM
+    - name: no-packet-sockets
+      syscalls: [socket]
+      matchArgs:
+        - index: 0
+          operator: Equal
+          values: [AF_PACKET]
+      action: Errno
+      argError: EAFNOSUPPORT

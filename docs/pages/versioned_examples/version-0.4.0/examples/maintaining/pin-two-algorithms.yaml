@@ -1,0 +1,12 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: web
+spec:
+  description: A pin that carries two algorithms while tools move from sha256 to sha512.
+  extends:
+    - builtin: internet-facing-daemon
+      digest:
+        - sha256:eefca2a510201bc9b017b706e8d0a6f0d89bb0028c9c5068a185bbb055a81611
+        - sha512:db444e29947d0b3d785a8a01c9514fcf43a1692ea073118c10746bca7b8fc5108ae2304297096aed1c17543a93e2fdfdbdb5a443f3592ea172b03dcec7fdc25f
+  defaultAction: Allow

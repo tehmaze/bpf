@@ -1,0 +1,7 @@
+$ bpf-seccomp validate bad-groups.yaml
+bad-groups.yaml:9:5: error SP1013: group @mount shadows the built-in group of the same name; pick another name
+bad-groups.yaml:10:5: error SP1012: group cycle: @a -> @b -> @a
+bad-groups.yaml:14:18: error SP1011: unknown group @mounts (did you mean @mount?) (rule unknown-group)
+bad-groups.yaml:18:18: error SP1010: unknown syscall "wirte" (did you mean write?) (rule unknown-call)
+bad-groups.yaml:22:18: error SP1014: the list must start with an inclusion, not the exclusion !read (rule starts-with-exclusion)
+[exit 1]

@@ -1,0 +1,11 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: typo
+spec:
+  defaultAction: Allow
+  rules:
+    - name: no-write
+      syscalls: [wirte]
+      action: Errno
+      argError: EPERM

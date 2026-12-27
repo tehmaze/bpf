@@ -1,0 +1,14 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: defaults
+spec:
+  description: Deny by default; call numbers the tables lack fail with ENOSYS.
+  defaultAction: Errno
+  defaultArgError: EPERM
+  unknownSyscallsArgError: ENOSYS
+  badArchAction: KillProcess
+  rules:
+    - name: basics
+      syscalls: ["@read", "@write", "@fd", exit_group]
+      action: Allow

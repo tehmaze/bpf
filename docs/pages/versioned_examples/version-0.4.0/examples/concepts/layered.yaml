@@ -1,0 +1,19 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: layered
+spec:
+  description: A service policy on top of the team base.
+  extends:
+    - path: team-base.yaml
+  defaultAction: Allow
+  badArchAction: KillThread
+  rules:
+    - name: soft-reboot
+      syscalls: [reboot]
+      action: Errno
+      argError: EPERM
+    - name: mount-denied-differently
+      syscalls: [mount, umount2]
+      action: Errno
+      argError: EACCES

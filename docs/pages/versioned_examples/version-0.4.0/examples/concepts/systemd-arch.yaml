@@ -1,0 +1,17 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: sdarch
+spec:
+  defaultAction: Allow
+  badArchAction: KillThread
+  rules:
+    - name: no-reboot
+      syscalls: [reboot]
+      action: Errno
+      argError: EPERM
+    - name: arm-only-iopl
+      syscalls: [iopl]
+      architectures: [arm, aarch64]
+      action: Errno
+      argError: EPERM

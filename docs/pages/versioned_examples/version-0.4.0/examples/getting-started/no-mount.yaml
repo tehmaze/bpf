@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=https://bpf.maze.io/schema/seccomppolicy.v1alpha1.json
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: no-mount
+spec:
+  description: Allow everything except mounting and rebooting.
+  defaultAction: Allow
+  rules:
+    - name: no-mount
+      syscalls: ["@mount", "@reboot"]
+      action: Errno
+      argError: EPERM

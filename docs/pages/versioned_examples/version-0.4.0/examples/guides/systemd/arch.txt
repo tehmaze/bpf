@@ -1,0 +1,9 @@
+$ bpf-seccomp compile -to systemd -systemd 257 web.yaml | grep -E "SP2011|SystemCallArchitectures"
+web.yaml:7:3: info SP2011: systemd filters the architectures of the machine only (x86_64): aarch64, arm, riscv64 left out; give target.architectures to choose
+SystemCallArchitectures=
+$ bpf-seccomp compile -to systemd -systemd 257 -native aarch64 web.yaml | grep -E "SP2011|SystemCallArchitectures"
+web.yaml:7:3: info SP2011: systemd filters the architectures of the machine only (aarch64): x86_64, x32, x86, riscv64 left out; give target.architectures to choose
+SystemCallArchitectures=
+$ bpf-seccomp compile -to systemd -systemd 257 -arch aarch64 web.yaml | grep -E "SP2011|SystemCallArchitectures"
+SystemCallArchitectures=
+SystemCallArchitectures=native

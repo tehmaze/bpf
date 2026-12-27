@@ -226,8 +226,8 @@ These programs come back unverified. The message names what was missing.
 ## Known differences
 
 Most differences are programs that the package refuses or leaves unverified and
-the kernel loads. One selftest and a few nested `bpf_loop` programs go the other
-way.
+the kernel loads. One selftest, a few nested `bpf_loop` programs and, on Linux
+7.4, some loops go the other way.
 
 ### Too large
 
@@ -286,6 +286,20 @@ Of 12,000 random loop programs that the package accepts, Linux 6.12.121 and
 7.3.8 each refuse two and 6.18.67 refuses one. All of them have nested
 `bpf_loop` calls. Load a program of this shape on the kernel you ship to before
 you rely on its verdict.
+
+### Loop counters on Linux 7.4
+
+Linux 7.4 can give a loop counter the whole range that one exit test of the loop
+allows, without regard to the other ways out. It then checks the program with
+values the counter never has, and refuses it with `invalid access to map value`
+or `infinite loop detected`. The package follows the iterations and accepts the
+program, as Linux 7.3 does.
+
+In one such loop R6 counts up from 0, the loop ends when R6 reaches 17, and it
+jumps back only while R6 is above 6. It runs once. Linux 7.4 nevertheless checks
+a read at offset R6 of a 16-byte map value for every R6 up to 16.
+
+Of 1,500 random loop programs, Linux 7.4 refuses three that the package accepts.
 
 ## Related pages
 

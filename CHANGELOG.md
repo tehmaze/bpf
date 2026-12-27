@@ -33,6 +33,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `ebpf/verifier` on Linux 7.4 refuses packet memory where the program may not
+  write packets, and accepts pointer-to-number ALU ops, `bpf_kptr_xchg` of a
+  held possibly-NULL pointer and unused function addresses.
 - `ebpf`: the interpreter gives a frame 2048 bytes of stack where the verifier
   does, and `bpf_dynptr_copy` returns -E2BIG for an oversized copy on Linux
   6.18, as 6.18.70 does.

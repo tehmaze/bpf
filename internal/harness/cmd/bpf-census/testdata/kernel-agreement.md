@@ -7,9 +7,9 @@ and loaded on that kernel. TestKernelVerdictsFromTables writes this file with ke
 |---|---|---|---|---|---|---|
 | 5.10 | 696 | 686 | 0 | 0 | 10 | 0 |
 | 6.1 | 647 | 647 | 0 | 0 | 0 | 0 |
-| 7.3 | 699 | 699 | 0 | 0 | 0 | 0 |
+| 7.4 | 699 | 699 | 0 | 0 | 0 | 0 |
 
 ## Programs only the kernel accepts, by reason
 
-| programs | 5.10 | 6.1 | 7.3 | census result | reason |
+| programs | 5.10 | 6.1 | 7.4 | census result | reason |
 |---|---|---|---|---|---|

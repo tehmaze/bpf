@@ -507,7 +507,8 @@ func classifyBTF(r probeRecord) verdict {
 	case r.Params["layout"] == "bare":
 		// A bare type of a kind the probe has no layout for: only the
 		// kernel's refusal of the kind itself proves it absent.
-		if probe.Errno == syscall.EINVAL && strings.Contains(probe.Log, "Invalid kind") {
+		if probe.Errno == syscall.EINVAL &&
+			(strings.Contains(probe.Log, "Invalid kind") || strings.Contains(probe.Log, "Invalid btf_info:")) {
 			return absent("BPF_BTF_LOAD: " + lastLine(probe.Log))
 		}
 		return unknown("no layout for the kind, and the kernel did not refuse it as invalid: %v", probe)

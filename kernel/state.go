@@ -237,6 +237,9 @@ const (
 	BTFDeclTag
 	BTFTypeTag
 	BTFEnum64
+	BTFLocParam
+	BTFLocProto
+	BTFLocSec
 )
 
 // String returns the kernel's name for the kind without the BTF_KIND_ prefix,

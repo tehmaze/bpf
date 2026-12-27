@@ -114,18 +114,39 @@ func btfKindBlob(k kernel.BTFKind) ([]byte, bool) {
 	case kernel.BTFEnum64:
 		// struct btf_enum64: name, val_lo32, val_hi32.
 		b.add("e", kernel.BTFEnum64, false, 1, 8, b.name("A"), 0, 1)
+	case kernel.BTFLocParam:
+		b.locParam()
+	case kernel.BTFLocProto:
+		b.add("", kernel.BTFLocProto, false, 1, 0, b.locParam())
+	case kernel.BTFLocSec:
+		// A location of void f(void): the location prototype has as many
+		// parameters as the function, so none.
+		proto := b.add("", kernel.BTFFuncProto, false, 0, 0)
+		fn := b.add("f", kernel.BTFFunc, false, 0, proto)
+		loc := b.add("", kernel.BTFLocProto, false, 0, 0)
+		// struct btf_loc: func, loc_proto, offset.
+		b.add("inline.text", kernel.BTFLocSec, false, 1, 0, fn, loc, 0)
 	default:
 		return nil, false
 	}
 	return b.bytes(), true
 }
 
+// locParam adds a location parameter of 4 bytes that is in register 0 and
+// returns its ID: the flags of struct btf_loc_param (BTF_LOC_PARAM_REG) and
+// one value, the number of the register.
+func (b *btfBlob) locParam() uint32 {
+	return b.add("", kernel.BTFLocParam, false, 1, 4, 0x8, 0)
+}
+
 // btfBareKindBlob returns a blob with the integer and one bare type of the
 // kind: no name, no members, size 0. It is for kinds the probe has no layout
 // for, which a newer refresh of the tables can add. A kernel without the kind
 // refuses any type of it in its first check of the type's header, with
-// "Invalid kind" in the log, before it looks at the layout; a kernel with the
-// kind may refuse the bare type for its shape, which proves nothing.
+// "Invalid kind" in the log, before it looks at the layout. A kernel older
+// than 5.13 has 4 bits for the kind and says "Invalid btf_info" for one above
+// 15. A kernel with the kind may refuse the bare type for its shape, which
+// proves nothing.
 func btfBareKindBlob(k kernel.BTFKind) []byte {
 	b := btfBase()
 	b.add("", k, false, 0, 0)

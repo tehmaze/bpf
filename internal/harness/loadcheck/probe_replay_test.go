@@ -157,6 +157,10 @@ func TestClassify(t *testing.T) {
 		{"btf no kind", rec(kindBTF, nil, no("probe", rejected(syscall.EINVAL)), no("control", loaded)), kernel.Absent},
 		{"btf bare kind refused", rec(kindBTF, map[string]string{"layout": "bare"},
 			no("probe", verified(syscall.EINVAL, "magic: 0xeb9f\n[2] Invalid kind:21")), no("control", loaded)), kernel.Absent},
+		{"btf bare kind over 4 bits", rec(kindBTF, map[string]string{"layout": "bare"},
+			no("probe", verified(syscall.EINVAL, "[2] Invalid btf_info:14000000")), no("control", loaded)), kernel.Absent},
+		{"btf bare kind flag refused", rec(kindBTF, map[string]string{"layout": "bare"},
+			no("probe", verified(syscall.EINVAL, "[2] LOC_PARAM (anon) Invalid btf_info kind_flag")), no("control", loaded)), kernel.Unknown},
 		{"btf bare kind shape refused", rec(kindBTF, map[string]string{"layout": "bare"},
 			no("probe", verified(syscall.EINVAL, "[2] LOCSEC size == 0")), no("control", loaded)), kernel.Unknown},
 		{"btf bare kind loads", rec(kindBTF, map[string]string{"layout": "bare"}, no("probe", loaded), no("control", loaded)), kernel.Present},
@@ -226,7 +230,7 @@ func TestLogTail(t *testing.T) {
 // TestBTFBlobs checks the blobs that the BTF kind probes load for their
 // shape: the sections add up, and every kind but the unknown one has one.
 func TestBTFBlobs(t *testing.T) {
-	for k := kernel.BTFInt; k <= kernel.BTFEnum64; k++ {
+	for k := kernel.BTFInt; k <= kernel.BTFLocSec; k++ {
 		blob, ok := btfKindBlob(k)
 		if !ok {
 			t.Errorf("%v: no blob", k)
@@ -245,8 +249,8 @@ func TestBTFBlobs(t *testing.T) {
 	// A kind newer than the layouts gets a bare type: the integer and one
 	// type header with the kind's number. The integer is 16 bytes, its
 	// header and its encoding; the kind is the top byte of the next info.
-	bare := btfBareKindBlob(kernel.BTFKind(21))
-	if typeLen := int(le32(bare[12:])); typeLen != 16+12 || bare[24+16+7] != 21 {
+	bare := btfBareKindBlob(kernel.BTFKind(23))
+	if typeLen := int(le32(bare[12:])); typeLen != 16+12 || bare[24+16+7] != 23 {
 		t.Errorf("bare blob: types %d, kind byte %d", typeLen, bare[24+16+7])
 	}
 }

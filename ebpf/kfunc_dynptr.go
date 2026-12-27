@@ -343,6 +343,11 @@ func kfuncDynptrMemset(c *Call) (uint64, error) {
 // before it looks at the read-only flag and the offsets.
 var dynptrCopySizeFirst = bpf.KernelVersion{Major: 7, Minor: 3}
 
+// dynptrCopySizeFirstStable is the older series that took over the order of
+// dynptrCopySizeFirst in a stable release: 6.18.70 has it, 6.18.67 does not.
+// A target version names no patch release, so it stands for the newest one.
+var dynptrCopySizeFirstStable = bpf.KernelVersion{Major: 6, Minor: 18}
+
 func kfuncDynptrCopy(c *Call) (uint64, error) {
 	dst, err := loadDynptr(c, c.R1)
 	if err != nil {
@@ -357,7 +362,7 @@ func kfuncDynptrCopy(c *Call) (uint64, error) {
 	switch {
 	case (!dst.valid() || !src.valid()) && size != 0:
 		return negErrno(eINVAL), nil
-	case (kver.IsZero() || kver.AtLeast(dynptrCopySizeFirst)) && (size > dst.length() || size > src.length()):
+	case (kver.AtLeast(dynptrCopySizeFirst) || kver == dynptrCopySizeFirstStable) && (size > dst.length() || size > src.length()):
 		return negErrno(e2BIG), nil
 	case dst.ro:
 		return negErrno(eINVAL), nil

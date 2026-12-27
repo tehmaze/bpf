@@ -569,6 +569,8 @@ func TestKfuncDynptrCopyOrder(t *testing.T) {
 	}
 	skb := func() ctx.Context { return ctx.NewSKB(progs.TypeCgroupSKB, kdPacket(64)) }
 	build().run(t, skb(), nil, WithKernel(bpf.KernelVersion{Major: 7, Minor: 2})).check(t, 0, 0, 0, errInval, errInval, errInval)
+	build().run(t, skb(), nil, WithKernel(bpf.KernelVersion{Major: 6, Minor: 19})).check(t, 0, 0, 0, errInval, errInval, errInval)
+	build().run(t, skb(), nil, WithKernel(bpf.KernelVersion{Major: 6, Minor: 18})).check(t, 0, 0, 0, err2Big, errInval, errInval)
 	build().run(t, skb(), nil, WithKernel(bpf.KernelVersion{Major: 7, Minor: 3})).check(t, 0, 0, 0, err2Big, errInval, errInval)
 }
 

@@ -30,6 +30,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 - `ebpf/verifier`: `Checker` no longer panics on a program whose object has a
   map that the interpreter cannot build.
+- `bpf-seccomp compile -to systemd` no longer writes `MemoryDenyWriteExecute=`
+  for systemd 254, which installs no filter for it on Linux 6.3 and later. Such
+  a policy fails with SP1040, as for 255 and later.
 
 ## [0.3.0] - 2026-12-26
 

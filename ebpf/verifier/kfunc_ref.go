@@ -13,16 +13,17 @@ import (
 // pointer without a reference, leaves the program unjudged.
 
 // refKfuncReleases are the releases whose cells cover these kfuncs: 6.6,
-// 6.12, 6.18, 6.19 and 7.0 to 7.3. What the releases in between do is not
+// 6.12, 6.18, 6.19 and 7.0 to 7.4. What the releases in between do is not
 // recorded.
 var refKfuncReleases = []bpf.KernelVersion{
 	{Major: 6, Minor: 6}, {Major: 6, Minor: 12}, {Major: 6, Minor: 18}, {Major: 6, Minor: 19},
 	{Major: 7, Minor: 0}, {Major: 7, Minor: 1}, {Major: 7, Minor: 2}, {Major: 7, Minor: 3},
+	{Major: 7, Minor: 4},
 }
 
 // refKfuncTypes are the program types of the cells and the oracle runs, with
 // the first release that lets them call the kfuncs of tasks and cgroups; nil
-// is none up to 7.3.
+// is none up to 7.4.
 var refKfuncTypes = map[progs.Type]*bpf.KernelVersion{
 	progs.TypeSchedCLS:      {Major: 6, Minor: 6},
 	progs.TypeTracepoint:    {Major: 6, Minor: 12},

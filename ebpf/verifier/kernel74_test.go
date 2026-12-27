@@ -65,9 +65,7 @@ func TestKptrXchgMayBeNull(t *testing.T) {
 		want  verdictWant
 	}{
 		{"held", back, 3, refuse},
-		// The exchange is taken; the kfunc that releases the result is
-		// not judged on Linux 7.4.
-		{"held", back, 4, unjudged},
+		{"held", back, 4, accept},
 		// The program does not hold what it loaded from the field.
 		{"loaded", loaded, 3, refuse},
 		{"loaded", loaded, 4, refuse},

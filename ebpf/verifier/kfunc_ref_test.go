@@ -182,7 +182,7 @@ func TestRefKfuncUnjudged(t *testing.T) {
 	}{
 		{"before the cells", progs.TypeTracepoint, kv(6, 1)},
 		{"between cells", progs.TypeTracepoint, kv(6, 9)},
-		{"after the cells", progs.TypeTracepoint, kv(7, 4)},
+		{"after the cells", progs.TypeTracepoint, kv(7, 5)},
 		{"sk_lookup", progs.TypeSKLookup, kv(7, 3)},
 		{"cgroup_sockopt", progs.TypeCgroupSockopt, kv(7, 3)},
 	} {

@@ -14,7 +14,7 @@ ROOT      := $(abspath ../..)
 BUILD     := $(ROOT)/build
 TESTFLAGS ?=
 
-.PHONY: ci build vet lint test vuln loadcheck-host loadcheck loadcheck-matrix loadcheck-refresh loadcheck-clean \
+.PHONY: ci build vet lint test vuln loadcheck-host loadcheck loadcheck-matrix loadcheck-refresh loadcheck-clean check-vm \
 	corpus kernel-btf corpus-test profiles profiles-refresh profiles-docs refresh-replay tetragonvm-smoke tetragonvm-smoke-arm64
 
 ci: build vet lint test vuln
@@ -135,6 +135,14 @@ loadcheck-refresh:
 
 loadcheck-clean:
 	rm -rf $(BUILD)
+
+# The host checks of bpf-seccomp check, in the pinned kernels:
+# make -C internal/harness check-vm KERNEL=6.1
+check-vm: $(BUILD)/bpf-loadcheck $(BUILD)/bpf-loadcheck-init loadcheck-tools
+	cd $(ROOT) && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test -c -o build/bpf-seccomp.test ./cmd/bpf-seccomp
+	cd $(ROOT) && $(LOADCHECK_RUN) -kernel $(KERNEL) -test-binary build/bpf-seccomp.test \
+		-init-binary build/bpf-loadcheck-init -out build/check-vm -data cmd/bpf-seccomp/testdata \
+		-workdir /src/cmd/bpf-seccomp -env BPF_SECCOMP_CHECK_VM=1 -- -test.v -test.run VMHost
 
 # --- Tetragon oracle ---------------------------------------------------------
 #

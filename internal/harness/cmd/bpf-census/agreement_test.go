@@ -124,6 +124,17 @@ func objectsLine(dir string) (string, error) {
 	return fmt.Sprintf("# objects: Cilium %s CI builds (bpf/complexity-tests), %d files, sha256:%s", ciliumRelease, len(files), hex.EncodeToString(h.Sum(nil))), nil
 }
 
+// verdictSeries returns the kernel series of vs, oldest first. The last one
+// is the series the net-next builds were judged on.
+func verdictSeries(vs []verdict) []string {
+	series := make([]string, len(vs))
+	for i, v := range vs {
+		series[i] = v.kernel
+	}
+	slices.SortFunc(series, compareSeries)
+	return slices.Compact(series)
+}
+
 // kernelLines are the header lines that name the kernels the verdicts are
 // of: the pinned ci-kernels images of vmrun.
 func kernelLines(series ...string) ([]string, error) {
@@ -271,7 +282,7 @@ func TestKernelVerdictsFromTables(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	kernels, err := kernelLines("5.10", "6.1", "7.3")
+	kernels, err := kernelLines(verdictSeries(vs)...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -351,7 +362,7 @@ func TestKernelAgreement(t *testing.T) {
 	if len(want) == 0 {
 		t.Fatal("the sample is empty")
 	}
-	jobs, err := ciliumJobs(dir, []string{"5.10", "6.1", "7.3"}, "ci")
+	jobs, err := ciliumJobs(dir, verdictSeries(vs), "ci")
 	if err != nil {
 		t.Fatal(err)
 	}

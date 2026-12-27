@@ -85,6 +85,9 @@ func TestOracleFuncLinkage(t *testing.T) {
 				if since56 := k.AtLeast(bpf.KernelVersion{Major: 5, Minor: 6}); !since56 && link.linkage == btf.LinkageGlobal {
 					want = false
 				}
+				if !k.AtLeast(bpf.KernelVersion{Major: 5, Minor: 0}) {
+					want = false // no func_info
+				}
 				if taken != want {
 					t.Errorf("%s, %s, %s: the kernel takes the BTF and func_info=%v, want %v (%v)", link.name, pname, b.name, taken, want, res.BTFErrno)
 				}

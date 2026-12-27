@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/maps"
 	"github.com/tehmaze/bpf/ebpf/progs"
@@ -175,6 +176,12 @@ func TestOracleZeroPartlyOverwritten(t *testing.T) {
 				// Linux 7.1 alone keeps the upper zeros of a double word when
 				// a helper call comes before the store over the lower half.
 				stricter := k.Major == 7 && k.Minor == 1 && s.name != "eight bytes" && strings.Contains(o.name, "random")
+				// Linux 5.10 to 6.1 keep the zeros next to a value about which
+				// nothing is known. The verifier forgets them on purpose
+				// (stackOpts.forgetZeros).
+				if k.AtLeast(bpf.KernelVersion{Major: 5, Minor: 10}) && !k.AtLeast(bpf.KernelVersion{Major: 6, Minor: 6}) {
+					stricter = strings.Contains(o.name, "random")
+				}
 				t.Run(name, func(t *testing.T) {
 					cilCheck(t, k, rel, cilCase{helper: "zero", name: name, env: cilEnvNamed("sched_cls"), license: "GPL",
 						maps: []MapSpec{val}, insns: insns, stricter: stricter})

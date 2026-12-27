@@ -9,7 +9,7 @@ import (
 )
 
 // ActionFallback says what to do with an action the target kernel (see
-// [CompileOptions.Kernel]) does not have.
+// [CompileOptions.Kernel] and [CompileOptions.Features]) does not have.
 type ActionFallback uint8
 
 const (
@@ -136,6 +136,9 @@ func (o CompileOptions) unknownAction() Action {
 }
 
 func (o CompileOptions) validateKernelOptions() error {
+	if o.Features != nil && !o.Kernel.IsZero() {
+		return errors.New("seccomp: CompileOptions.Kernel and CompileOptions.Features exclude each other")
+	}
 	switch o.ActionFallback {
 	case FallbackError, FallbackDowngrade:
 	default:
@@ -159,25 +162,31 @@ func (o CompileOptions) validateKernelOptions() error {
 	return nil
 }
 
-// forTarget returns p with its actions adapted to opts.Kernel: p itself when
-// every action is available, else a copy with the unsupported ones replaced
-// ([FallbackDowngrade]) or an error ([FallbackError]).
+// forTarget returns p with its actions adapted to opts.Kernel or
+// opts.Features: p itself when every action is available, else a copy with
+// the unsupported ones replaced ([FallbackDowngrade]) or an error
+// ([FallbackError], or a replacement that opts.Features lacks too).
 func (p *Policy) forTarget(opts CompileOptions) (*Policy, error) {
 	k := opts.Kernel
-	if k.IsZero() {
+	if k.IsZero() && opts.Features == nil {
 		return p, nil
 	}
 	changed := false
 	fix := func(a Action, what string) (Action, error) {
-		need := ActionSince(a)
-		if k.AtLeast(need) {
+		if opts.hasAction(a) {
 			return a, nil
 		}
 		if opts.ActionFallback == FallbackDowngrade {
 			changed = true
-			return downgraded(a), nil
+			d := downgraded(a)
+			if opts.Features == nil || opts.hasAction(d) {
+				return d, nil
+			}
 		}
-		return a, fmt.Errorf("%w: %s %v needs Linux %v, the target is %v", ErrActionUnsupported, what, a, need, k)
+		if f := opts.Features; f != nil {
+			return a, fmt.Errorf("%w: %s %v is not available on %s", ErrActionUnsupported, what, a, f.Name())
+		}
+		return a, fmt.Errorf("%w: %s %v needs Linux %v, the target is %v", ErrActionUnsupported, what, a, ActionSince(a), k)
 	}
 	q := *p
 	var err error
@@ -198,6 +207,14 @@ func (p *Policy) forTarget(opts CompileOptions) (*Policy, error) {
 		return p, nil
 	}
 	return &q, nil
+}
+
+// hasAction reports whether the target of o has the action class of a.
+func (o CompileOptions) hasAction(a Action) bool {
+	if o.Features != nil {
+		return o.available(o.Features.Action(a))
+	}
+	return o.Kernel.IsZero() || o.Kernel.AtLeast(ActionSince(a))
 }
 
 // unknownStub is the resolved [UnknownSyscallsErrno] configuration of one
@@ -236,7 +253,7 @@ type unknownStub struct {
 // syscall libseccomp knows, so syscalls the target has but the profile does
 // not mention (a hole between the profile's newest call and the end of the
 // table) get ENOSYS too. runc documents this limitation (the FIXME above
-// generateEnosysStub). With a target kernel, names of syscalls the kernel
+// generateEnosysStub). With a target kernel or feature set, names of syscalls the kernel
 // does not have yet are not counted, since that kernel answers ENOSYS for
 // them anyway; a rule for such a call is therefore shadowed by the stub
 // where it lies above the limit, which is the answer the kernel would give.
@@ -269,12 +286,19 @@ func newUnknownStub(p *Policy, opts CompileOptions) *unknownStub {
 	return s
 }
 
-// syscallExistsAt reports whether name exists on a at opts.Kernel: always
-// when that is the zero "latest" version, and with a custom syscall table,
-// whose entries have no since data.
+// syscallExistsAt reports whether name exists on a at the target of o: as
+// o.Features says, else at o.Kernel. It always exists when o has neither (the
+// zero version is "latest"), and with a custom syscall table, whose entries
+// have no since data.
 func (o CompileOptions) syscallExistsAt(a Arch, name string) bool {
+	if !o.Syscalls.isDefault() {
+		return true
+	}
+	if o.Features != nil {
+		return o.available(o.Features.Syscall(a, name))
+	}
 	k := o.Kernel
-	if k.IsZero() || !o.Syscalls.isDefault() {
+	if k.IsZero() {
 		return true
 	}
 	since, ok := a.SyscallSince(name)
@@ -310,7 +334,7 @@ func (s *unknownStub) answers(arch Arch, nr uint32) bool {
 }
 
 // EvaluateWith is [Policy.Evaluate] for a policy compiled with
-// [Policy.CompileWith] and opts: it applies opts.Kernel and
+// [Policy.CompileWith] and opts: it applies opts.Kernel or opts.Features and
 // opts.ActionFallback to the policy's actions (and returns the error
 // CompileWith would, including [ErrMultiplexedConds]) and
 // opts.UnknownSyscalls to the call, with names resolved in opts.Syscalls

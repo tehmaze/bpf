@@ -13,7 +13,8 @@ import (
 // the architecture in [Policy.Arches], then by system call number, and is nil
 // when empty.
 //
-// The report describes the program as compiled for CompileOptions.Kernel:
+// The report describes the program as compiled for CompileOptions.Kernel or
+// CompileOptions.Features:
 // with [FallbackDowngrade], rules are compared by the action they got after
 // the downgrade.
 type Report struct {
@@ -53,8 +54,8 @@ type Report struct {
 	// Stubbed lists the rules whose number the unknown-syscall stub of
 	// [UnknownSyscallsErrno] answers before the filter runs, so that the rule
 	// is never consulted. This happens when the rule's number lies above the
-	// stub's limit: for a call that CompileOptions.Kernel does not have yet,
-	// and for a call that i386 reaches through socketcall or ipc, whose
+	// stub's limit: for a call that CompileOptions.Kernel or
+	// CompileOptions.Features does not have, and for a call that i386 reaches through socketcall or ipc, whose
 	// numbers the limit does not take into account.
 	Stubbed []StubbedRule
 

@@ -44,8 +44,20 @@ type CompileOptions struct {
 	// every entry of the table counts as existing.
 	Kernel bpf.KernelVersion
 
-	// ActionFallback says what to do with an action newer than Kernel. The
-	// default, [FallbackError], returns an error.
+	// Features is the kernel the filter is for, described by what it has
+	// (see [Features]). It gates what Kernel gates: the actions the policy
+	// may use, with ActionFallback for the absent ones, and the system calls
+	// that count as existing for UnknownSyscallsErrno. With a custom
+	// Syscalls table it gates actions only. It excludes Kernel: setting both
+	// is an error. nil means no feature set.
+	Features Features
+
+	// StrictFeatures makes [FeatureUnknown] of Features count as
+	// [FeatureAbsent]. Without it an unknown counts as present.
+	StrictFeatures bool
+
+	// ActionFallback says what to do with an action that Kernel or Features
+	// lacks. The default, [FallbackError], returns an error.
 	ActionFallback ActionFallback
 
 	// UnknownSyscalls, when [UnknownSyscallsErrno], makes calls with a
@@ -208,7 +220,7 @@ func (p *Policy) CompileWith(opts CompileOptions) ([]cbpf.RawInstruction, error)
 }
 
 // compileWith is [Policy.CompileWith] that also returns the policy as
-// compiled, with its actions adapted to opts.Kernel (see forTarget), and the
+// compiled, with its actions adapted to the target (see forTarget), and the
 // layout of the program.
 func (p *Policy) compileWith(opts CompileOptions) ([]cbpf.RawInstruction, *Policy, Layout, error) {
 	if err := p.Validate(); err != nil {

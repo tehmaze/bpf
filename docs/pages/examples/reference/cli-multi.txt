@@ -3,6 +3,7 @@ $ bpf-seccomp compile -to oci two-policies.yaml
 bpf-seccomp: 2 documents: choose one with -name
 [exit 2]
 $ bpf-seccomp compile -to oci -name no-reboot -arch x86_64 two-policies.yaml
+two-policies.yaml:18:18: warning SP2012: the default action allows, so OCI, Docker and systemd output passes system calls that these tables do not know; check the host with bpf-seccomp check
 {
   "defaultAction": "SCMP_ACT_ALLOW",
   "architectures": [

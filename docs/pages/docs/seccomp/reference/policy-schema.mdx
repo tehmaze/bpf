@@ -157,6 +157,8 @@ call of another family of architectures.
 
 With the profile, only `mseal` is missing. Judged as mainline 5.14, the same
 kernel also lacks `cachestat`, and the filter would answer it with `ENOSYS`.
+The libseccomp of RHEL 9.4 cannot resolve `cachestat` either, so OCI, Docker and
+systemd output lose it there (SP2013).
 
 ### spec.groups
 

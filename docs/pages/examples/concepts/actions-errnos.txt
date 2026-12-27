@@ -1,8 +1,10 @@
 $ bpf-seccomp lint errnos.yaml
 errnos.yaml:6:3: info SP2007: effective target: architectures x86_64, x32, x86, aarch64, arm, riscv64, kernel latest, action fallback Error
+errnos.yaml:7:18: warning SP2012: the default action allows, so OCI, Docker and systemd output passes system calls that these tables do not know; check the host with bpf-seccomp check
 errnos.yaml:26:7: warning SP2001: the rule never decides a verdict: every call it names is decided by a more restrictive rule or the default (rule mount-eacces)
 errnos.yaml:34:7: warning SP2001: the rule never decides a verdict: every call it names is decided by a more restrictive rule or the default (rule umount-eperm)
 $ bpf-seccomp compile -to docker -arch x86_64 -o errnos.json errnos.yaml
+errnos.yaml:7:18: warning SP2012: the default action allows, so OCI, Docker and systemd output passes system calls that these tables do not know; check the host with bpf-seccomp check
 errnos.yaml:26:7: warning SP2001: the rule never decides a verdict: every call it names is decided by a more restrictive rule or the default (rule mount-eacces)
 errnos.yaml:34:7: warning SP2001: the rule never decides a verdict: every call it names is decided by a more restrictive rule or the default (rule umount-eperm)
 $ cat errnos.json

@@ -1,4 +1,5 @@
 $ bpf-seccomp compile -to docker -arch x86_64 -o x86_64.json arch.yaml
+arch.yaml:7:18: warning SP2012: the default action allows, so OCI, Docker and systemd output passes system calls that these tables do not know; check the host with bpf-seccomp check
 $ cat x86_64.json | grep -E 'iopl|openat|mmap|"value'
         "iopl"
         "mmap"
@@ -8,6 +9,7 @@ $ cat x86_64.json | grep -E 'iopl|openat|mmap|"value'
           "value": 65536,
           "valueTwo": 65536,
 $ bpf-seccomp compile -to docker -arch aarch64 -o aarch64.json arch.yaml
+arch.yaml:7:18: warning SP2012: the default action allows, so OCI, Docker and systemd output passes system calls that these tables do not know; check the host with bpf-seccomp check
 $ cat aarch64.json | grep -E 'iopl|openat|mmap|"value'
         "openat"
           "value": 16384,

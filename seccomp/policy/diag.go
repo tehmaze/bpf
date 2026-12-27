@@ -246,6 +246,15 @@ const (
 	// CodeSystemdNative reports rules left out of a systemd drop-in because
 	// they are for architectures the machine of the unit does not run.
 	CodeSystemdNative = "SP2011"
+
+	// CodeUnknownSyscallsAllowed is a default action that allows without
+	// unknownSyscallsArgError: OCI, Docker and systemd output passes the
+	// system calls that the tables do not know.
+	CodeUnknownSyscallsAllowed = "SP2012"
+
+	// CodeLibseccompDrop is a rule name that the libseccomp of the target
+	// profile cannot resolve.
+	CodeLibseccompDrop = "SP2013"
 )
 
 // Diagnostic is one finding about a policy file.

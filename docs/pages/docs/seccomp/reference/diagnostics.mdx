@@ -353,6 +353,22 @@ is cut down to the family of x86_64. Fix: give `target.architectures` or
 
 <CodeBlock language="console">{Notes}</CodeBlock>
 
+### SP2012 {#sp2012}
+
+Warning. The default action is `Allow` or `Log`, in the policy and in every
+layer, and there is no `unknownSyscallsArgError`. A system call that is not in
+the tables of this release passes the filter, and OCI, Docker and systemd output
+cannot refuse it. Run [`bpf-seccomp check`](cli.mdx#check) on the host to see
+whether its kernel has such calls.
+
+### SP2013 {#sp2013}
+
+Warning, only for a target with a profile. The libseccomp of the profile cannot
+resolve a name in a rule. A runtime with that libseccomp leaves the name out of
+the rule without an error, so a denied call stays allowed, or an allowed call is
+denied. It applies to OCI, Docker and systemd output; raw BPF output resolves
+names with the tables of this release.
+
 ## Argument widths
 
 ### SP2020 {#sp2020}

@@ -1,4 +1,5 @@
 $ bpf-seccomp compile -to docker -o profile.json no-mount.yaml
+no-mount.yaml:8:18: warning SP2012: the default action allows, so OCI, Docker and systemd output passes system calls that these tables do not know; check the host with bpf-seccomp check
 $ cat profile.json
 {
   "defaultAction": "SCMP_ACT_ALLOW",

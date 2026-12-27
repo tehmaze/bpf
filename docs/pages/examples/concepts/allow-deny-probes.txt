@@ -2,5 +2,6 @@ $ bpf-seccomp validate bad-uprobe.yaml
 bad-uprobe.yaml:11:29: error SP1010: unknown syscall "uprobe" (rule no-probes)
 [exit 1]
 $ bpf-seccomp compile -to docker -arch x86_64 -o uprobe.json uprobe.yaml
+uprobe.yaml:7:18: warning SP2012: the default action allows, so OCI, Docker and systemd output passes system calls that these tables do not know; check the host with bpf-seccomp check
 $ cat uprobe.json | grep -E uretprobe
         "uretprobe"

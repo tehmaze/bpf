@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/tehmaze/bpf/internal/libseccomp"
 	"github.com/tehmaze/bpf/seccomp"
 )
 
@@ -23,6 +24,7 @@ func (d *Document) Lint(t Target) Diagnostics {
 	c.lintSpec()
 	c.lintRules()
 	c.lintLayers()
+	c.lintLibseccomp()
 
 	sortDiags(c.diags)
 
@@ -76,12 +78,112 @@ func (c *checker) lintSpec() {
 		c.diag(SeverityInfo, CodeUnknownSyscallsInfo, "spec.unknownSyscallsArgError", "", "%s", msg)
 	}
 
+	if s.UnknownSyscallsArgError == "" && c.defaultAllows() {
+		c.diag(SeverityWarning, CodeUnknownSyscallsAllowed, "spec.defaultAction", "",
+			"the default action allows, so OCI, Docker and systemd output passes system calls that these tables do not know; check the host with bpf-seccomp check")
+	}
+
 	// An unpinned @systemd: group, once.
 	if s.GroupVersions.Systemd == "" {
 		if path := c.firstSystemdSelector(); path != "" {
 			c.diag(SeverityWarning, CodeSystemdUnpinned, path, "",
 				"@systemd: groups mean the newest pinned systemd release; set spec.groupVersions.systemd to fix what they mean")
 		}
+	}
+}
+
+// defaultAllows reports whether a call that no rule names runs: the
+// default action of the document and of every layer is Allow or Log.
+func (c *checker) defaultAllows() bool {
+	allows := func(d *Document) bool { return d.Spec.DefaultAction == "Allow" || d.Spec.DefaultAction == "Log" }
+
+	return allows(c.doc) && !slices.ContainsFunc(c.layers, func(r *layerRef) bool { return !allows(r.chk.doc) })
+}
+
+// lintLibseccomp warns about rules that a runtime with the libseccomp of the
+// target profile leaves out, those of the layers included.
+func (c *checker) lintLibseccomp() {
+	if c.t.profile == nil {
+		return
+	}
+
+	release, _, ok := libseccomp.Release(c.t.profile.Userspace().Libseccomp)
+	if !ok {
+		return
+	}
+
+	c.lintDropped(c, release, "", nil)
+
+	for _, r := range c.layers {
+		c.lintDropped(r.chk, release, r.name, r)
+	}
+}
+
+// lintDropped reports the rules of the document of from, the document itself
+// or the layer r, with calls that release cannot resolve.
+func (c *checker) lintDropped(from *checker, release, layer string, r *layerRef) {
+	allowsByDefault := c.defaultAllows()
+
+	for i := range from.doc.Spec.Rules {
+		rule := &from.doc.Spec.Rules[i]
+
+		allows := rule.Action == "Allow" || rule.Action == "Log"
+
+		var one, many string
+
+		switch {
+		case allowsByDefault && !allows:
+			one, many = "stays allowed", "stay allowed"
+		case !allowsByDefault && allows:
+			one, many = "is denied", "are denied"
+		case !allowsByDefault && rule.Action != c.doc.Spec.DefaultAction:
+			one, many = "gets the default action", "get the default action"
+		default:
+			continue
+		}
+
+		ex := &expander{user: from.user, systemd: from.sdRelease}
+		names := ex.eval(rule.Syscalls, true)
+
+		var lost []string
+
+		for _, name := range sortedKeys(names) {
+			if r != nil && slices.ContainsFunc(r.drops, func(d *dropSpec) bool { _, ok := d.names[name]; return ok }) {
+				continue
+			}
+
+			if slices.ContainsFunc(from.ruleArches(rule), func(a seccomp.Arch) bool {
+				// Not the explicit names either: a call the target kernel
+				// lacks cannot be missed.
+				if !c.t.presentOn(a, name, false) {
+					return false
+				}
+
+				resolves, supported := libseccomp.Resolves(release, a.String(), name)
+
+				return supported && !resolves
+			}) {
+				lost = append(lost, name)
+			}
+		}
+
+		if len(lost) == 0 {
+			continue
+		}
+
+		path, ruleName, where := rule.at+".syscalls", rule.Name, ""
+		if r != nil {
+			path, where = fmt.Sprintf("spec.extends[%d]", r.entry), " of layer "+layer
+		}
+
+		them, they, effect := "it", "it", one
+		if len(lost) > 1 {
+			them, they, effect = "them", "they", many
+		}
+
+		c.diag(SeverityWarning, CodeLibseccompDrop, path, ruleName,
+			"libseccomp %s of %s cannot resolve %s%s; a runtime with it leaves %s out of the rule, so %s %s",
+			release, c.t.features.Name(), listCalls(lost), where, them, they, effect)
 	}
 }
 

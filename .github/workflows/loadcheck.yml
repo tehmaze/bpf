@@ -133,8 +133,7 @@ jobs:
   kernel:
     needs: build
     runs-on: ubuntu-latest
-    # Fits a kernel under TCG (see "Enable KVM"); under KVM a kernel takes a
-    # few minutes.
+    # Fits a kernel under TCG (see "Enable KVM"); KVM is much faster.
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -209,8 +208,10 @@ jobs:
           # The corpus is mounted at /src/build/selftests when it was built.
           corpus=""
           if [ -d build/selftests ]; then corpus="-data build/selftests"; fi
-          # TCG emulates every instruction: give it more time than KVM.
-          timeout=20m
+          # Most kernels need about ten minutes under KVM. Linux 6.1 needs
+          # twice that, half of it for the selftest corpus. TCG emulates every
+          # instruction: give it more time.
+          timeout=30m
           if [ "$ACCEL" = tcg ]; then timeout=50m; fi
           # The guest runs from an initramfs, so the corpus takes RAM too; the
           # selftest corpus test was killed by the OOM killer at 1G (5.15).

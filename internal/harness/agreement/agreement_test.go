@@ -23,7 +23,7 @@ const maxReported = 50
 // recorded oracle tables.
 const verifierDir = "../../../ebpf/verifier"
 
-// TestAgreement compares the verifier with the verdicts that 13 kernels gave
+// TestAgreement compares the verifier with the verdicts that 14 kernels gave
 // on the selftest corpus and the clang fixtures (testdata/oracle). It fails
 // when a cell gets worse than known_gaps.tsv records. The selftest corpus is
 // GPL and never committed: it takes part when BPF_SELFTESTS_DIR names a
@@ -196,7 +196,7 @@ func TestReadVerdicts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(ks.Releases) != 13 || ks.Versions[0].String() != "4.19" || ks.Versions[12].String() != "7.3" {
+	if len(ks.Releases) != 14 || ks.Versions[0].String() != "4.19" || ks.Versions[13].String() != "7.4" {
 		t.Errorf("kernels = %v %v", ks.Releases, ks.Versions)
 	}
 	if len(rows) == 0 {

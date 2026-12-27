@@ -1,7 +1,7 @@
 # Verifier oracle table
 
-What the Linux verifier said about two program corpora on the 13 pinned
-kernels (4.19 to 7.3). The table lets tests compare `ebpf/verifier` with the
+What the Linux verifier said about two program corpora on the 14 pinned
+kernels (4.19 to 7.4). The table lets tests compare `ebpf/verifier` with the
 kernel without booting a VM.
 
 - `verdicts.tsv` has one line per case and one column per kernel, in the order
@@ -55,7 +55,7 @@ verifier judges against this table.
 
 `TestSelftestCorpus` and `TestVerifierClangFixtures` in package `loadcheck`
 ran once in the qemu guests of `bpf-loadcheck` (one disposable VM per kernel,
-20 minute limit each, KVM) on an amd64 Linux machine, on 2026-12-21. The
+KVM) on an amd64 Linux machine, on 2026-12-27. The
 guests boot with `lsm=capability,bpf`, so LSM programs attach, and tracing,
 LSM and iterator programs load against the vmlinux BTF of their release:
 
@@ -72,14 +72,9 @@ later, it loads every helper the release has in fentry and fexit programs
 attached to `bpf_fentry_test1`, a `tp_btf` program on `sched_switch` and an
 `lsm` program on `file_open`.
 
-Seven cases were recorded on 2026-12-22 in the same guests, under software
-emulation: `null_check` and `no_null_check` of `verifier_lsm`,
-`test_trace_iter` of `verifier_sockmap_mutate`, `iter_maps2` of
-`verifier_arena`, and `no_rewrite_netfilter_fixed`,
-`no_rewrite_netfilter_helper_read_fixed` and
-`no_rewrite_netfilter_helper_write_fixed` of `verifier_ctx`. Those guests had
-no `bpf_testmod`, so `no_rewrite_netfilter_kfunc_fixed` has no record on 7.0
-to 7.3.
+The 7.4 guest has no `bpf_testmod`: the module does not build against the
+7.4 sources with the pinned toolchain, so the selftests that call its kfuncs
+have no verdict on 7.4.
 
 ## Regenerating
 

@@ -1,316 +1,411 @@
-#suite	case	4.19.322	5.4.296	5.10.270	5.15.221	6.1.194	6.6.164	6.12.121	6.18.67	6.19.12	7.0.13	7.1.12	7.2.7	7.3.8
-selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_or_null	-	.	.	.	n	.	.	.	.	.	.	.	.
-selftests	dynptr_fail.bpf.o:dynptr_partial_slot_invalidate	-	-	.	.	n	.	.	.	.	.	.	.	.
-selftests	dynptr_fail.bpf.o:dynptr_pruning_overwrite	-	-	.	.	n	.	.	.	.	.	.	.	.
-selftests	dynptr_fail.bpf.o:dynptr_pruning_type_confusion	-	-	.	.	n	.	.	.	.	.	.	.	.
-selftests	dynptr_fail.bpf.o:dynptr_slice_commuted_invalidate	-	-	.	.	.	.	.	.	x	x	.	.	.
-selftests	dynptr_fail.bpf.o:dynptr_var_off_overwrite	-	-	.	.	n	.	.	.	.	.	.	.	.
-selftests	dynptr_fail.bpf.o:invalid_read4	-	-	-	.	n	n	n	n	n	n	n	n	n
-selftests	dynptr_fail.bpf.o:invalid_write2	-	-	.	.	n	.	.	.	.	.	.	.	.
-selftests	dynptr_fail.bpf.o:invalid_write4	-	-	-	.	n	n	n	n	n	n	n	n	n
-selftests	dynptr_fail.bpf.o:ringbuf_missing_release_callback	-	-	-	.	n	n	n	n	n	n	n	n	n
-selftests	dynptr_fail.bpf.o:skb_invalid_ctx_fentry	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	dynptr_fail.bpf.o:skb_invalid_ctx_fexit	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	dynptr_fail.bpf.o:test_dynptr_reg_type	.	.	-	n	n	n	n	n	n	n	n	n	n
-selftests	dynptr_success.bpf.o:test_copy_from_user_dynptr	-	-	-	-	-	-	-	n	n	n	n	n	n
-selftests	dynptr_success.bpf.o:test_copy_from_user_str_dynptr	-	-	-	-	-	-	-	n	n	n	n	n	n
-selftests	dynptr_success.bpf.o:test_copy_from_user_task_dynptr	-	-	-	-	-	-	-	n	n	n	n	n	n
-selftests	dynptr_success.bpf.o:test_copy_from_user_task_str_dynptr	-	-	-	-	-	-	-	n	n	n	n	n	n
-selftests	dynptr_success.bpf.o:test_dynptr_copy_xdp	-	-	-	-	-	-	-	n	n	n	n	n	n
-selftests	dynptr_success.bpf.o:test_dynptr_skb_tp_btf	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	dynptr_success.bpf.o:test_ringbuf	-	-	-	.	n	n	n	n	n	n	n	n	n
-selftests	verifier_arena.bpf.o:arena_kfuncs_under_bpf_lock	-	-	-	-	-	-	-	n	n	n	n	n	n
-selftests	verifier_arena.bpf.o:arena_ptr_add_arena_ptr	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_arena.bpf.o:arena_ptr_add_to_non_arena_ptr	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_arena.bpf.o:basic_alloc1	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_arena.bpf.o:basic_alloc1_nosleep	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_arena.bpf.o:basic_alloc2	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_arena.bpf.o:basic_alloc2_nosleep	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_arena.bpf.o:basic_alloc3	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_arena.bpf.o:basic_alloc3_nosleep	-	-	-	-	-	-	.	.	.	x	x	x	x
-selftests	verifier_arena.bpf.o:basic_reserve1	-	-	-	-	-	-	-	n	n	n	n	n	n
-selftests	verifier_arena.bpf.o:basic_reserve1_nosleep	-	-	-	-	-	-	-	n	n	n	n	n	n
-selftests	verifier_arena.bpf.o:basic_reserve2	-	-	-	-	-	-	-	n	n	n	n	n	n
-selftests	verifier_arena.bpf.o:basic_reserve2_nosleep	-	-	-	-	-	-	-	n	n	n	n	n	n
-selftests	verifier_arena.bpf.o:check_arena_arg_ret	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_arena.bpf.o:free_scalar_below_arena	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_arena.bpf.o:iter_maps1	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_arena.bpf.o:iter_maps2	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_arena.bpf.o:iter_maps3	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_arena.bpf.o:mixed_arena_scalar_alu64_arena_first	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_arena.bpf.o:mixed_arena_scalar_alu64_scalar_first	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_arena.bpf.o:mixed_arena_stack_atomic	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_arena.bpf.o:non_arena_ptr_add_to_arena_ptr	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_arena.bpf.o:reserve_invalid_region	-	-	-	-	-	-	-	n	n	n	n	n	n
-selftests	verifier_arena.bpf.o:reserve_invalid_region_nosleep	-	-	-	-	-	-	-	n	n	n	n	n	n
-selftests	verifier_arena.bpf.o:reserve_twice	-	-	-	-	-	-	-	n	n	n	n	n	n
-selftests	verifier_arena.bpf.o:reserve_twice_nosleep	-	-	-	-	-	-	-	n	n	n	n	n	n
-selftests	verifier_arena.bpf.o:scalar_add_arena_ptr	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_arena.bpf.o:scalar_xor_arena_ptr	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_arena_globals1.bpf.o:check_relocation	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_arena_globals1.bpf.o:check_reserve1	-	-	-	-	-	-	-	n	n	n	n	n	n
-selftests	verifier_arena_globals2.bpf.o:check_reserve2	-	-	-	-	-	-	-	n	n	n	n	n	n
-selftests	verifier_async_cb_context.bpf.o:task_work_non_sleepable_prog	-	-	-	-	-	-	-	-	-	n	n	n	n
-selftests	verifier_async_cb_context.bpf.o:task_work_sleepable_prog	-	-	-	-	-	-	-	-	-	n	n	n	n
-selftests	verifier_async_cb_context.bpf.o:timer_non_sleepable_prog	-	-	-	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_async_cb_context.bpf.o:timer_sleepable_prog	-	-	-	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_async_cb_context.bpf.o:wq_global_no_rcu_prog	-	-	-	-	-	-	-	-	-	n	n	n	n
-selftests	verifier_async_cb_context.bpf.o:wq_global_rcu_lock_prog	-	-	-	-	-	-	-	-	-	n	n	n	n
-selftests	verifier_async_cb_context.bpf.o:wq_global_rcu_prog	-	-	-	-	-	-	-	-	-	n	n	n	n
-selftests	verifier_async_cb_context.bpf.o:wq_non_sleepable_prog	-	-	-	-	-	-	-	-	-	n	n	n	n
-selftests	verifier_async_cb_context.bpf.o:wq_sleepable_prog	-	-	-	-	-	-	-	-	-	n	n	n	n
-selftests	verifier_basic_stack.bpf.o:stack_ptr_arith_preserves_frameno	x	x	.	.	.	.	.	.	x	x	.	.	.
-selftests	verifier_bits_iter.bpf.o:bad_words	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_bits_iter.bpf.o:bit_index	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_bits_iter.bpf.o:bits_copy	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_bits_iter.bpf.o:bits_memalloc	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_bits_iter.bpf.o:bits_too_big	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_bits_iter.bpf.o:fewer_words	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_bits_iter.bpf.o:huge_words	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_bits_iter.bpf.o:max_words	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_bits_iter.bpf.o:null_pointer	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_bits_iter.bpf.o:zero_words	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_bounds.bpf.o:bounds_deduct_positive_overlap	-	.	.	.	.	.	x	x	x	x	x	x	x
-selftests	verifier_bounds.bpf.o:bounds_refinement_tnum_middle	-	.	.	.	.	.	n	n	n	n	n	n	n
-selftests	verifier_bounds.bpf.o:bounds_refinement_tnum_umax	-	.	.	.	.	.	n	n	n	n	n	n	n
-selftests	verifier_bounds.bpf.o:bounds_refinement_tnum_umin	-	.	.	.	.	.	.	x	x	x	x	x	x
-selftests	verifier_bounds.bpf.o:condition_jump_on_same_register	.	.	.	.	.	.	n	.	.	.	.	.	.
-selftests	verifier_bounds.bpf.o:deduce64_from_32_before_block_start	-	-	-	-	-	-	.	.	.	.	.	x	x
-selftests	verifier_bounds.bpf.o:deduce64_from_32_wrapping_32bit	-	-	-	-	-	-	.	.	.	.	.	x	x
-selftests	verifier_bounds.bpf.o:jeq_disagreeing_tnums	-	.	.	.	.	n	n	n	n	n	n	n	n
-selftests	verifier_bounds.bpf.o:jne_disagreeing_tnums	-	.	.	.	.	n	n	n	n	n	n	n	n
-selftests	verifier_bounds.bpf.o:refinement_32bounds_not_overwriting_64bounds	-	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_bounds.bpf.o:signed_unsigned_intersection32_case1	-	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_bounds.bpf.o:signed_unsigned_intersection32_case2	-	.	.	.	.	.	x	x	x	x	x	x	x
-selftests	verifier_bounds.bpf.o:tnums_equal_impossible_constant	-	.	.	.	.	n	n	n	n	n	n	n	n
-selftests	verifier_bpf_fastcall.bpf.o:bad_varying_read	-	.	x	x	.	.	.	.	.	.	.	.	.
-selftests	verifier_bpf_fastcall.bpf.o:bad_varying_write	-	.	n	n	n	n	.	.	n	.	.	.	.
-selftests	verifier_bpf_fastcall.bpf.o:cumulative_stack_depth	-	.	.	.	.	.	x	.	.	.	.	.	.
-selftests	verifier_bpf_fastcall.bpf.o:kfunc_bpf_cast_to_kern_ctx	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_bpf_fastcall.bpf.o:kfunc_bpf_rdonly_cast	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_bpf_get_stack.bpf.o:return_r0_range_is_refined	-	-	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_bpf_trap.bpf.o:bpf_trap_at_func_end	-	-	-	-	-	-	-	n	n	n	n	n	n
-selftests	verifier_bpf_trap.bpf.o:bpf_trap_with_simple_c	-	-	-	-	-	-	-	n	n	n	n	n	n
-selftests	verifier_bpf_trap.bpf.o:live_bpf_trap_in_middle	-	-	-	-	-	-	-	n	n	n	n	n	n
-selftests	verifier_btf_flex_array.bpf.o:stash_and_peek	-	-	-	-	-	-	-	-	-	-	-	-	n
-selftests	verifier_cgroup_storage.bpf.o:non_zero_flags_on_a_pruned_path	-	x	x	x	x	.	.	.	x	x	x	.	.
-selftests	verifier_const.bpf.o:bprm	-	-	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_kfunc_fixed	-	-	-	-	n	-	-	-	-	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_kfunc_var	-	-	-	-	n	-	-	-	-	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_kfunc_zero	-	-	-	-	n	-	-	-	-	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_zero	-	-	.	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_fentry_kfunc_fixed	-	-	-	-	n	-	-	-	-	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_fentry_kfunc_var	-	-	-	-	n	-	-	-	-	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_fentry_kfunc_zero	-	-	-	-	n	-	-	-	-	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_kfunc_fixed	-	-	-	-	n	-	-	-	-	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_kfunc_var	-	-	-	-	n	-	-	-	-	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_kfunc_zero	-	-	-	-	n	-	-	-	-	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_fixed	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_fixed	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_var	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_zero	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_fixed	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_var	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_zero	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_kfunc_var	-	-	-	-	-	-	-	-	-	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_kfunc_zero	-	-	-	-	-	-	-	-	-	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_neg	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_var	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_kfunc_fixed	-	-	-	-	n	-	-	-	-	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_kfunc_var	-	-	-	-	n	-	-	-	-	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_kfunc_zero	-	-	-	-	n	-	-	-	-	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_kfunc_fixed	-	-	-	-	n	-	-	-	-	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_kfunc_var	-	-	-	-	n	-	-	-	-	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_kfunc_zero	-	-	-	-	n	-	-	-	-	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_tp_kfunc_fixed	-	-	-	-	n	-	-	-	-	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_tp_kfunc_var	-	-	-	-	n	-	-	-	-	n	n	n	n
-selftests	verifier_ctx.bpf.o:no_rewrite_tp_kfunc_zero	-	-	-	-	n	-	-	-	-	n	n	n	n
-selftests	verifier_ctx.bpf.o:syscall_ctx_helper_zero_sized_read	-	-	-	.	.	.	.	.	.	.	n	n	n
-selftests	verifier_ctx.bpf.o:unaligned_ctx_access_bpf_nf_ctxskb	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_d_path.bpf.o:d_path_accept	-	-	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_d_path.bpf.o:d_path_reject	-	-	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_default_trusted_ptr.bpf.o:test_default_trusted_ptr	-	-	-	-	-	-	-	-	-	n	n	n	n
-selftests	verifier_direct_packet_access.bpf.o:id_in_regsafe_bad_access	-	x	x	x	x	.	.	.	.	.	.	.	.
-selftests	verifier_direct_packet_access.bpf.o:pkt_range_clear_after_add	.	.	x	x	x	x	x	x	x	x	.	.	.
-selftests	verifier_direct_packet_access.bpf.o:pkt_range_clear_after_sub	.	.	x	x	x	x	x	x	x	x	.	.	.
-selftests	verifier_direct_packet_access.bpf.o:pkt_same_id_check_base_4_load_via_copy	.	.	.	.	.	.	.	.	.	.	x	x	.
-selftests	verifier_direct_packet_access.bpf.o:pkt_same_id_check_base_load_via_copy	.	.	.	.	.	.	.	.	.	.	x	x	.
-selftests	verifier_direct_packet_access.bpf.o:pkt_same_id_check_copy_load_base	.	.	.	.	.	.	.	.	.	.	U	U	.
-selftests	verifier_direct_packet_access.bpf.o:pkt_sub_unknown_keeps_range	-	.	.	.	.	.	.	.	.	.	x	x	x
-selftests	verifier_flow_keys.bpf.o:flow_keys_const_oob_read	-	.	.	.	.	.	.	.	.	.	x	.	.
-selftests	verifier_flow_keys.bpf.o:flow_keys_const_oob_write	-	.	.	.	.	.	.	.	.	.	x	.	.
-selftests	verifier_flow_keys.bpf.o:flow_keys_var_read	-	n	n	.	.	.	.	.	.	.	.	.	.
-selftests	verifier_global_ptr_args.bpf.o:anything_to_untrusted	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_global_ptr_args.bpf.o:anything_to_untrusted_mem	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_global_ptr_args.bpf.o:flavor_ptr_nonnull	-	-	.	.	n	n	n	n	n	n	n	n	n
-selftests	verifier_global_ptr_args.bpf.o:flavor_ptr_nullable	-	-	.	.	n	n	n	n	n	n	n	n	n
-selftests	verifier_global_ptr_args.bpf.o:null_btf_id_arg_global_subprog	-	-	-	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_global_ptr_args.bpf.o:trusted_acq_rel	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_global_ptr_args.bpf.o:trusted_btf_field_to_writable_mem	-	-	-	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_global_ptr_args.bpf.o:trusted_destroy_fail	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull	-	-	-	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull_fail1	-	-	-	.	.	.	n	n	n	n	n	n	n
-selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull_fail2	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nullable	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_global_ptr_args.bpf.o:trusted_to_untrusted	-	-	-	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_global_ptr_args.bpf.o:trusted_to_untrusted_mem	-	-	-	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_global_ptr_args.bpf.o:untrusted_bad_tags	-	-	-	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_global_ptr_args.bpf.o:untrusted_bad_type	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_global_ptr_args.bpf.o:untrusted_to_trusted	-	-	-	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_global_subprogs.bpf.o:anon_user_mem_huge_size_invalid	.	.	-	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_global_subprogs.bpf.o:anon_user_mem_invalid	.	.	-	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_fentry	-	-	-	.	.	.	n	n	n	n	n	n	n
-selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_fexit	-	-	-	.	.	.	n	n	n	n	n	n	n
-selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_fmod_ret	-	-	-	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_iter_task	-	-	-	.	.	.	n	n	n	n	n	n	n
-selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_lsm	-	-	-	.	.	.	n	n	n	n	n	n	n
-selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_raw_tp_btf	-	-	-	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_global_subprogs.bpf.o:arg_tag_dynptr	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_global_subprogs.bpf.o:arg_tag_nonnull_ptr_null_bad	.	.	-	.	.	.	n	n	n	n	n	.	.
-selftests	verifier_gotol.bpf.o:gotol_large_imm	-	.	.	.	x	.	.	.	.	.	.	.	.
-selftests	verifier_gotol.bpf.o:gotol_small_imm	-	.	.	.	x	.	.	.	.	.	.	.	.
-selftests	verifier_helper_access_var_len.bpf.o:stack_bitwise_and_zero_included	-	-	x	x	.	.	.	.	.	.	.	.	.
-selftests	verifier_helper_access_var_len.bpf.o:stack_jmp_no_min_check	-	-	x	x	.	.	.	.	.	.	.	.	.
-selftests	verifier_helper_access_var_len.bpf.o:variable_memory_8_bytes_leak	-	-	x	x	.	.	.	.	.	.	.	.	.
-selftests	verifier_iterating_callbacks.bpf.o:bpf_loop_iter_limit_overflow	-	.	-	.	n	.	.	.	.	.	.	.	.
-selftests	verifier_iterating_callbacks.bpf.o:bpf_loop_reject_pointer	.	.	-	.	n	.	.	.	.	.	.	.	.
-selftests	verifier_iterating_callbacks.bpf.o:cond_break1	-	.	.	.	.	.	x	x	x	x	x	x	x
-selftests	verifier_iterating_callbacks.bpf.o:cond_break2	-	.	.	.	.	.	x	.	x	.	.	.	.
-selftests	verifier_iterating_callbacks.bpf.o:cond_break3	-	.	.	.	.	.	x	.	x	.	.	.	.
-selftests	verifier_iterating_callbacks.bpf.o:iter_limit_bug	-	.	-	.	n	.	.	.	.	.	.	.	.
-selftests	verifier_iterating_callbacks.bpf.o:unsafe_find_vma	-	.	-	.	n	n	n	n	n	n	n	n	n
-selftests	verifier_iterating_callbacks.bpf.o:unsafe_for_each_map_elem	-	.	-	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_iterating_callbacks.bpf.o:unsafe_on_2nd_iter	.	.	-	.	n	.	.	.	.	.	.	.	.
-selftests	verifier_iterating_callbacks.bpf.o:unsafe_on_zero_iter	-	.	-	.	n	.	.	.	.	.	.	.	.
-selftests	verifier_iterating_callbacks.bpf.o:unsafe_ringbuf_drain	-	-	-	-	n	n	n	n	n	n	n	n	n
-selftests	verifier_jeq_infer_not_null.bpf.o:imprecise_zero_does_not_infer_map_value_non_null	-	.	.	.	.	.	.	.	.	.	x	.	.
-selftests	verifier_jeq_infer_not_null.bpf.o:jmp32_ptr_vs_zero_jne	.	.	x	x	x	.	.	.	x	x	x	.	.
-selftests	verifier_jeq_infer_not_null.bpf.o:unbounded_offset_does_not_infer_map_value_non_null	.	.	.	.	.	.	.	.	x	x	x	.	.
-selftests	verifier_jeq_infer_not_null.bpf.o:untrusted_mem_does_not_infer_map_value_non_null	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_kfunc_perfmon.bpf.o:arg_untrusted_read_noperfmon	-	.	-	.	.	.	.	n	n	n	n	n	n
-selftests	verifier_kfunc_perfmon.bpf.o:get_kmem_cache_noperfmon	-	-	-	-	-	-	-	n	n	n	n	n	n
-selftests	verifier_kfunc_perfmon.bpf.o:rdonly_cast_noperfmon	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_kfunc_perfmon.bpf.o:stream_vprintk_noperfmon	-	-	-	-	-	-	-	-	-	n	n	n	n
-selftests	verifier_ld_ind.bpf.o:ld_abs_callback_reject	.	.	-	.	x	.	.	.	x	.	.	.	.
-selftests	verifier_ld_ind.bpf.o:ld_abs_subprog_early_exit	.	.	.	.	.	.	.	.	x	.	.	.	.
-selftests	verifier_ld_ind.bpf.o:ld_ind_callback_subprog_reject	.	.	-	.	x	x	.	.	x	x	x	.	.
-selftests	verifier_ld_ind.bpf.o:ld_ind_global_callback_reject	.	.	-	.	x	x	.	.	x	x	x	.	.
-selftests	verifier_ld_ind.bpf.o:ld_ind_subprog_early_exit	.	.	.	.	.	.	.	.	x	.	.	.	.
-selftests	verifier_linked_scalars.bpf.o:add_const_base_id_pruning	-	.	.	.	.	.	.	.	n	.	.	.	.
-selftests	verifier_linked_scalars.bpf.o:alu32_negative_offset	-	.	x	x	.	.	.	.	.	.	.	.	.
-selftests	verifier_linked_scalars.bpf.o:scalars_self_add_clears_id	.	.	.	.	.	.	.	.	x	.	.	.	.
-selftests	verifier_linked_scalars.bpf.o:scalars_stale_delta_from_cleared_id	.	.	.	.	.	.	.	.	x	x	.	.	.
-selftests	verifier_linked_scalars.bpf.o:sync_linked_regs_preserves_id	-	.	.	.	.	.	.	.	x	.	.	.	.
-selftests	verifier_live_stack.bpf.o:caller_stack_pruning_callback	-	.	-	.	n	.	.	.	.	.	.	.	.
-selftests	verifier_live_stack.bpf.o:caller_stack_write_tail_call	-	.	.	.	.	.	.	x	.	.	.	.	.
-selftests	verifier_live_stack.bpf.o:helper_arg_fallback_keeps_scanning	-	.	.	.	n	n	n	n	n	n	n	n	n
-selftests	verifier_load_acquire.bpf.o:load_acquire_from_rdonly_untrusted_mem	-	-	-	-	-	.	.	n	n	n	n	n	n
-selftests	verifier_lsm.bpf.o:no_null_check	-	-	n	n	n	n	n	n	n	.	.	.	.
-selftests	verifier_lsm.bpf.o:retval_load_resets_bounds	-	-	.	.	.	.	.	.	x	x	.	.	.
-selftests	verifier_lsm.bpf.o:sleepable_lsm_cgroup	-	-	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_map_in_map.bpf.o:map_in_map_dynamic_inner_array_lookup_is_nullable	-	-	.	.	.	.	.	.	n	n	.	.	.
-selftests	verifier_map_in_map.bpf.o:map_ptr_is_never_null_rb	-	-	.	.	n	n	n	n	n	n	n	n	n
-selftests	verifier_map_lookup_refine.bpf.o:mapofmaps_value_as_helper_fixed_mem	.	.	.	.	n	n	n	n	n	n	n	n	n
-selftests	verifier_map_lookup_refine.bpf.o:mapofmaps_value_as_helper_mem_buf	-	-	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_map_lookup_refine.bpf.o:mapofmaps_value_as_kfunc_mem_buf	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_map_ptr.bpf.o:_0_r_r_map_ptr	-	x	x	x	x	x	x	x	x	x	x	x	x
-selftests	verifier_map_ptr.bpf.o:map_ptr_map_ptr_r	-	x	x	x	x	x	x	x	x	x	x	x	x
-selftests	verifier_map_ptr.bpf.o:ptr_read_ops_field_accepted	-	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_map_ptr.bpf.o:read_beyond_sha_field_rejected	n	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_map_ptr.bpf.o:read_non_existent_field_rejected	n	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_map_ptr.bpf.o:read_with_negative_offset_rejected	n	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_meta_access.bpf.o:meta_access_check_base_load_via_copy	.	.	.	.	.	.	.	.	.	.	x	x	.
-selftests	verifier_movsx.bpf.o:mov64sx_s32_varoff_2	-	.	.	.	.	n	n	n	n	n	n	n	n
-selftests	verifier_movsx.bpf.o:mov64sx_s32_varoff_3	-	.	.	.	.	n	n	n	n	n	n	n	n
-selftests	verifier_mul.bpf.o:mul_precise	-	-	x	x	x	x	.	x	x	x	x	x	x
-selftests	verifier_netfilter_ctx.bpf.o:skb_data_write	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_netfilter_ctx.bpf.o:skb_len_write	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_netfilter_ctx.bpf.o:with_dynptr_rdwr	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_netfilter_ctx.bpf.o:with_dynptr_store	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_netfilter_ctx.bpf.o:with_dynptr_write	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_netfilter_ctx.bpf.o:with_invalid_ctx_access_test1	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_netfilter_ctx.bpf.o:with_invalid_ctx_access_test2	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_netfilter_ctx.bpf.o:with_invalid_ctx_access_test3	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_netfilter_ctx.bpf.o:with_invalid_ctx_access_test4	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_netfilter_ctx.bpf.o:with_invalid_ctx_access_test5	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_netfilter_ctx.bpf.o:with_valid_ctx_access_test6	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_netfilter_retcode.bpf.o:with_invalid_return_code_test1	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_netfilter_retcode.bpf.o:with_invalid_return_code_test4	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_netfilter_retcode.bpf.o:with_valid_return_code_test2	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_netfilter_retcode.bpf.o:with_valid_return_code_test3	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_percpu_addr.bpf.o:percpu_addr	-	.	.	.	.	.	.	.	.	.	.	.	x
-selftests	verifier_precision.bpf.o:null_kfunc_arg_dynptr_slice	-	-	-	-	-	n	n	n	n	n	n	n	.
-selftests	verifier_precision.bpf.o:null_mem_arg_global_subprog	-	.	-	x	x	x	x	x	x	x	x	x	.
-selftests	verifier_private_stack.bpf.o:private_stack_async_callback_1	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_private_stack.bpf.o:private_stack_async_callback_2	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_private_stack.bpf.o:private_stack_exception_main_prog	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_private_stack.bpf.o:private_stack_exception_sub_prog	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_ptr_to_buf.bpf.o:ptr_to_buf_reject_negative_const_offset	-	-	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_ref_tracking.bpf.o:acquire_release_system_key_reference	-	-	-	-	n	n	n	n	n	n	n	n	n
-selftests	verifier_ref_tracking.bpf.o:acquire_release_user_key_reference	-	-	-	-	n	n	n	n	n	n	n	n	n
-selftests	verifier_ref_tracking.bpf.o:alloc_in_subprog_release_outside	-	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_ref_tracking.bpf.o:alloc_leak_reference_in_subprog	.	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_ref_tracking.bpf.o:call_free_reference_in_subprog	-	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_ref_tracking.bpf.o:potential_reference_to_system_key	-	-	-	-	n	n	n	n	n	n	n	n	n
-selftests	verifier_ref_tracking.bpf.o:potential_reference_to_user_key	-	-	-	-	n	n	n	n	n	n	n	n	n
-selftests	verifier_ref_tracking.bpf.o:ptr_leak_into_caller_stack	.	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_ref_tracking.bpf.o:ptr_spill_into_caller_stack	-	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_ref_tracking.bpf.o:reference_in_subprog_and_outside	.	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_ref_tracking.bpf.o:release_with_null_key_pointer	-	-	-	-	n	n	n	n	n	n	n	n	n
-selftests	verifier_ref_tracking.bpf.o:system_key_reference_without_check	-	-	-	-	n	n	n	n	n	n	n	n	n
-selftests	verifier_ref_tracking.bpf.o:user_key_reference_without_check	-	-	-	-	n	n	n	n	n	n	n	n	n
-selftests	verifier_scalar_ids.bpf.o:check_ids_in_regsafe	-	.	x	x	x	.	.	.	.	.	.	.	.
-selftests	verifier_scalar_ids.bpf.o:ldsx_fill_scalar_id_not_shared	.	.	.	.	.	n	n	n	n	n	n	.	.
-selftests	verifier_search_pruning.bpf.o:and_register_parent_chain_bug	-	.	x	x	.	.	.	.	.	.	.	.	.
-selftests	verifier_search_pruning.bpf.o:be_verified_invalid_stack_access	-	.	x	x	.	.	.	.	.	.	.	.	.
-selftests	verifier_set_retval.bpf.o:lsm_cgroup_set_retval_negative_invalid	-	-	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_set_retval.bpf.o:lsm_cgroup_set_retval_negative_valid	-	-	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_set_retval.bpf.o:lsm_cgroup_set_retval_positive_invalid	-	-	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_set_retval.bpf.o:lsm_cgroup_set_retval_zero_valid	-	-	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_by_global_tail_call	-	-	x	x	x	.	.	.	.	.	.	.	.
-selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_by_static_tail_call	-	-	x	x	x	.	.	.	.	.	.	.	.
-selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_from_global_func	-	-	x	x	x	.	.	.	.	.	.	.	.
-selftests	verifier_sock.bpf.o:invalidate_xdp_pkt_pointers	-	-	-	-	-	-	-	n	n	n	n	n	n
-selftests	verifier_sock.bpf.o:invalidate_xdp_pkt_pointers_from_global_func	-	-	-	-	-	-	-	n	n	n	n	n	n
-selftests	verifier_sockmap_mutate.bpf.o:test_trace_iter	-	-	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_spill_fill.bpf.o:imprecise_scalar_spill_half_dead	-	.	.	.	.	.	.	.	.	.	x	.	.
-selftests	verifier_spill_fill.bpf.o:old_imprecise_scalar32_vs_cur_stack_misc	-	.	x	x	.	.	.	.	.	.	.	.	.
-selftests	verifier_spill_fill.bpf.o:old_imprecise_scalar_vs_cur_stack_misc	-	.	x	x	.	.	.	.	.	.	.	.	.
-selftests	verifier_spill_fill.bpf.o:old_stack_misc_vs_cur_scalar	-	.	x	x	.	.	.	.	.	.	.	.	.
-selftests	verifier_spill_fill.bpf.o:spill_fill_const_ptr_to_dynptr	-	.	-	.	n	n	n	n	n	n	n	n	n
-selftests	verifier_spill_fill.bpf.o:stack_load_preserves_const_precision_subreg	-	.	x	x	.	.	.	.	.	.	.	.	.
-selftests	verifier_spill_fill.bpf.o:stack_noperfmon_reject_invalid_read	-	.	x	x	.	.	.	.	.	.	.	.	.
-selftests	verifier_spill_fill.bpf.o:uninit_u32_from_the_stack	-	.	x	x	.	.	.	.	.	.	.	.	.
-selftests	verifier_spill_fill.bpf.o:var_off_write_over_scalar_spill	-	.	n	n	n	n	.	.	n	.	.	.	.
-selftests	verifier_spin_lock.bpf.o:bpf_loop_inside_locked_region	-	-	-	-	-	n	n	n	n	n	n	n	n
-selftests	verifier_spin_lock.bpf.o:lock_in_subprog_without_unlock	-	-	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_spin_lock.bpf.o:reg_id_for_map_value	-	-	x	x	x	.	.	.	.	.	.	.	.
-selftests	verifier_subprog_insn_stats.bpf.o:stats_async_direct	-	.	-	.	.	.	.	.	.	n	n	n	n
-selftests	verifier_subprog_insn_stats.bpf.o:stats_async_nested	-	.	-	.	.	.	.	.	.	n	n	n	n
-selftests	verifier_subprog_precision.bpf.o:stack_slot_aliases_precision	-	.	x	x	.	.	.	.	.	.	.	.	.
-selftests	verifier_value_illegal_alu.bpf.o:flow_keys_illegal_variable_offset_alu	-	n	n	.	.	.	.	.	.	.	.	.	.
-selftests	verifier_value_or_null.bpf.o:lookup_and_null_branch_prediction	-	n	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_value_or_null.bpf.o:null_check_ids_in_regsafe	-	x	x	x	x	.	.	.	.	.	.	.	.
-selftests	verifier_var_off.bpf.o:stack_read_var_off_preserves_partial_spilled_zero	-	.	x	x	x	.	.	.	.	.	.	.	x
-selftests	verifier_var_off.bpf.o:stack_read_var_off_preserves_spilled_zero	-	.	x	x	x	.	.	.	.	.	.	.	x
-selftests	verifier_var_off.bpf.o:stack_read_var_off_preserves_spilled_zero_across_slots	-	.	x	x	x	.	.	.	.	.	.	.	x
-selftests	verifier_var_off.bpf.o:stack_write_followed_by_read	-	.	x	x	.	.	.	.	.	.	.	.	.
-selftests	verifier_vfs_accept.bpf.o:get_task_exe_file_and_put_kfunc_from_argument	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_vfs_accept.bpf.o:get_task_exe_file_and_put_kfunc_from_current_non_sleepable	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_vfs_accept.bpf.o:get_task_exe_file_and_put_kfunc_from_current_sleepable	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_vfs_accept.bpf.o:path_d_path_from_file_argument	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_vfs_accept.bpf.o:path_d_path_from_path_argument	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_fp	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_null	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_unreleased	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_untrusted	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_vfs_reject.bpf.o:inode_rename	-	-	.	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_invalid_buf_sz	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_non_lsm	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_null	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_type_mismatch	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_untrusted_from_argument	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_untrusted_from_current	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_vfs_reject.bpf.o:put_file_kfunc_unacquired	-	-	-	-	-	-	n	n	n	n	n	n	n
-selftests	verifier_xdp_direct_packet_access.bpf.o:pkt_regsafe_class_displacement	-	.	.	.	.	.	.	.	.	.	x	x	.
-selftests	verifier_zext.bpf.o:kfunc_param_read_per_btf	-	-	-	-	-	-	-	-	-	n	n	n	n
+#suite	case	4.19.322	5.4.296	5.10.270	5.15.221	6.1.196	6.6.166	6.12.123	6.18.70	6.19.12	7.0.13	7.1.12	7.2.7	7.3.10	7.4
+selftests	dynptr_fail.bpf.o:clone_invalid1	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:clone_invalid2	-	-	.	.	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:clone_invalidate1	-	-	.	.	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:clone_invalidate2	-	-	.	.	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:clone_invalidate3	-	-	.	.	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:clone_invalidate4	-	-	.	.	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:clone_invalidate5	-	-	.	.	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:clone_invalidate6	-	-	.	.	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:clone_skb_packet_data	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:clone_skb_packet_meta	-	-	n	n	n	n	n	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:clone_xdp_packet_data	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_skb	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:data_slice_out_of_bounds_skb_meta	-	-	n	n	n	n	n	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:dynptr_adjust_invalid	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:dynptr_from_dynptr_slice	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:dynptr_invalidate_slice_or_null	-	.	.	.	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:dynptr_is_null_invalid	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:dynptr_is_rdonly_invalid	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_clone_with_original	-	-	.	.	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref_clone_slice_valid	-	-	.	.	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref_invalidate_slice	-	-	.	.	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref_last_clone	-	-	.	.	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:dynptr_overwrite_ref_with_clone	-	-	.	.	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:dynptr_partial_slot_invalidate	-	-	.	.	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:dynptr_pruning_overwrite	-	-	.	.	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:dynptr_pruning_type_confusion	-	-	.	.	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:dynptr_size_invalid	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:dynptr_slice_commuted_invalidate	-	-	.	.	.	.	.	.	x	x	.	.	.	.
+selftests	dynptr_fail.bpf.o:dynptr_slice_var_len1	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:dynptr_slice_var_len2	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:dynptr_var_off_overwrite	-	-	.	.	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:invalid_read4	-	-	-	.	n	n	n	n	n	n	n	n	n	n
+selftests	dynptr_fail.bpf.o:invalid_slice_rdwr_rdonly	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:invalid_write2	-	-	.	.	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:invalid_write4	-	-	-	.	n	n	n	n	n	n	n	n	n	n
+selftests	dynptr_fail.bpf.o:ringbuf_missing_release_callback	-	-	-	.	n	n	n	n	n	n	n	n	n	n
+selftests	dynptr_fail.bpf.o:ro_skb_meta_slice_invalid_after_metadata_write	-	-	n	n	n	n	n	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:ro_skb_meta_slice_invalid_after_payload_helper	-	-	n	n	n	n	n	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:ro_skb_meta_slice_invalid_after_payload_write	-	-	n	n	n	n	n	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:ro_skb_slice_invalid_after_metadata_write	-	-	n	n	n	n	n	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:rw_skb_meta_slice_invalid_after_metadata_write	-	-	n	n	n	n	n	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:rw_skb_meta_slice_invalid_after_payload_helper	-	-	n	n	n	n	n	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:rw_skb_meta_slice_invalid_after_payload_write	-	-	n	n	n	n	n	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:rw_skb_slice_invalid_after_metadata_write	-	-	n	n	n	n	n	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:skb_invalid_ctx	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:skb_invalid_ctx_fentry	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	dynptr_fail.bpf.o:skb_invalid_ctx_fexit	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice1	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice2	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice3	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:skb_invalid_data_slice4	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:skb_invalid_slice_write	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:skb_meta_invalid_ctx	-	-	n	n	n	n	n	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:skb_meta_invalid_slice_write	-	-	n	n	n	n	n	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:test_dynptr_reg_type	.	.	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	dynptr_fail.bpf.o:test_dynptr_skb_small_buff	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:xdp_invalid_ctx	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:xdp_invalid_data_slice1	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_fail.bpf.o:xdp_invalid_data_slice2	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_success.bpf.o:test_adjust	-	-	.	.	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_success.bpf.o:test_adjust_err	-	-	.	.	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_success.bpf.o:test_copy_from_user_dynptr	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	dynptr_success.bpf.o:test_copy_from_user_str_dynptr	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	dynptr_success.bpf.o:test_copy_from_user_task_dynptr	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	dynptr_success.bpf.o:test_copy_from_user_task_str_dynptr	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	dynptr_success.bpf.o:test_dynptr_clone	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_success.bpf.o:test_dynptr_copy	-	-	.	.	n	n	n	.	.	.	.	.	.	.
+selftests	dynptr_success.bpf.o:test_dynptr_copy_xdp	-	-	.	.	n	n	n	n	n	n	n	n	n	n
+selftests	dynptr_success.bpf.o:test_dynptr_is_null	-	-	.	.	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_success.bpf.o:test_dynptr_is_rdonly	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_success.bpf.o:test_dynptr_memset_notzero	-	-	.	.	n	n	n	.	.	.	.	.	.	.
+selftests	dynptr_success.bpf.o:test_dynptr_memset_overflow	-	-	.	.	n	n	n	.	.	.	.	.	.	.
+selftests	dynptr_success.bpf.o:test_dynptr_memset_overflow_offset	-	-	.	.	n	n	n	.	.	.	.	.	.	.
+selftests	dynptr_success.bpf.o:test_dynptr_memset_readonly	-	-	n	n	n	n	n	.	.	.	.	.	.	.
+selftests	dynptr_success.bpf.o:test_dynptr_memset_xdp_chunks	-	-	n	n	n	n	n	.	.	.	.	.	.	.
+selftests	dynptr_success.bpf.o:test_dynptr_memset_zero	-	-	.	.	n	n	n	.	.	.	.	.	.	.
+selftests	dynptr_success.bpf.o:test_dynptr_memset_zero_adjusted	-	-	.	.	n	n	n	.	.	.	.	.	.	.
+selftests	dynptr_success.bpf.o:test_dynptr_memset_zero_offset	-	-	.	.	n	n	n	.	.	.	.	.	.	.
+selftests	dynptr_success.bpf.o:test_dynptr_skb_data	-	-	.	.	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_success.bpf.o:test_dynptr_skb_meta_data	-	-	.	.	n	n	n	.	.	.	.	.	.	.
+selftests	dynptr_success.bpf.o:test_dynptr_skb_meta_flags	-	-	n	n	n	n	n	.	.	.	.	.	.	.
+selftests	dynptr_success.bpf.o:test_dynptr_skb_no_buff	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_success.bpf.o:test_dynptr_skb_slice_non_linear	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_success.bpf.o:test_dynptr_skb_strcmp	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_success.bpf.o:test_dynptr_skb_tp_btf	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	dynptr_success.bpf.o:test_probe_read_kernel_dynptr	-	-	.	.	.	.	n	.	.	.	.	.	.	.
+selftests	dynptr_success.bpf.o:test_probe_read_kernel_str_dynptr	-	-	.	.	.	.	n	.	.	.	.	.	.	.
+selftests	dynptr_success.bpf.o:test_probe_read_user_dynptr	-	-	.	.	.	.	n	.	.	.	.	.	.	.
+selftests	dynptr_success.bpf.o:test_probe_read_user_str_dynptr	-	-	.	.	.	.	n	.	.	.	.	.	.	.
+selftests	dynptr_success.bpf.o:test_ringbuf	-	-	-	.	n	n	n	n	n	n	n	n	n	n
+selftests	dynptr_success.bpf.o:test_skb_readonly	-	-	.	.	n	.	.	.	.	.	.	.	.	.
+selftests	dynptr_success.bpf.o:test_zero_size_dynptr	-	-	.	.	n	.	.	.	.	.	.	.	.	.
+selftests	verifier_arena.bpf.o:arena_kfuncs_under_bpf_lock	-	-	-	-	-	-	n	n	n	n	n	n	n	n
+selftests	verifier_arena.bpf.o:arena_ptr_add_arena_ptr	-	-	-	-	-	-	n	n	n	n	n	n	n	n
+selftests	verifier_arena.bpf.o:arena_ptr_add_to_non_arena_ptr	-	-	-	-	-	-	n	n	n	n	n	n	n	n
+selftests	verifier_arena.bpf.o:basic_alloc1	-	-	-	-	-	-	n	n	n	n	n	n	n	n
+selftests	verifier_arena.bpf.o:basic_alloc1_nosleep	-	-	-	-	-	-	n	n	n	n	n	n	n	n
+selftests	verifier_arena.bpf.o:basic_alloc2	-	-	-	-	-	-	n	n	n	n	n	n	n	n
+selftests	verifier_arena.bpf.o:basic_alloc2_nosleep	-	-	-	-	-	-	n	n	n	n	n	n	n	n
+selftests	verifier_arena.bpf.o:basic_alloc3	-	-	-	-	-	-	n	n	n	n	n	n	n	n
+selftests	verifier_arena.bpf.o:basic_alloc3_nosleep	-	-	-	-	-	-	.	.	.	x	x	x	x	x
+selftests	verifier_arena.bpf.o:basic_reserve1	-	-	-	-	-	-	n	n	n	n	n	n	n	n
+selftests	verifier_arena.bpf.o:basic_reserve1_nosleep	-	-	-	-	-	-	n	n	n	n	n	n	n	n
+selftests	verifier_arena.bpf.o:basic_reserve2	-	-	-	-	-	-	n	n	n	n	n	n	n	n
+selftests	verifier_arena.bpf.o:basic_reserve2_nosleep	-	-	-	-	-	-	n	n	n	n	n	n	n	n
+selftests	verifier_arena.bpf.o:check_arena_arg_ret	-	-	-	-	-	-	n	n	n	n	n	n	n	n
+selftests	verifier_arena.bpf.o:free_scalar_below_arena	-	-	-	-	-	-	n	n	n	n	n	n	n	n
+selftests	verifier_arena.bpf.o:iter_maps1	-	-	-	-	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_arena.bpf.o:iter_maps2	-	-	-	-	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_arena.bpf.o:iter_maps3	-	-	-	-	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_arena.bpf.o:mixed_arena_scalar_alu64_arena_first	-	-	-	-	-	-	n	n	n	n	n	n	n	n
+selftests	verifier_arena.bpf.o:mixed_arena_scalar_alu64_scalar_first	-	-	-	-	-	-	n	n	n	n	n	n	n	n
+selftests	verifier_arena.bpf.o:mixed_arena_stack_atomic	-	-	-	-	-	-	n	n	n	n	n	n	n	n
+selftests	verifier_arena.bpf.o:non_arena_ptr_add_to_arena_ptr	-	-	-	-	-	-	n	n	n	n	n	n	n	n
+selftests	verifier_arena.bpf.o:reserve_invalid_region	-	-	-	-	-	-	n	n	n	n	n	n	n	n
+selftests	verifier_arena.bpf.o:reserve_invalid_region_nosleep	-	-	-	-	-	-	n	n	n	n	n	n	n	n
+selftests	verifier_arena.bpf.o:reserve_twice	-	-	-	-	-	-	n	n	n	n	n	n	n	n
+selftests	verifier_arena.bpf.o:reserve_twice_nosleep	-	-	-	-	-	-	n	n	n	n	n	n	n	n
+selftests	verifier_arena.bpf.o:scalar_add_arena_ptr	-	-	-	-	-	-	n	n	n	n	n	n	n	n
+selftests	verifier_arena.bpf.o:scalar_xor_arena_ptr	-	-	-	-	-	-	n	n	n	n	n	n	n	n
+selftests	verifier_arena_globals1.bpf.o:check_relocation	-	-	-	-	-	-	n	n	n	n	n	n	n	n
+selftests	verifier_arena_globals1.bpf.o:check_reserve1	-	-	-	-	-	-	n	n	n	n	n	n	n	n
+selftests	verifier_arena_globals2.bpf.o:check_reserve2	-	-	-	-	-	-	n	n	n	n	n	n	n	n
+selftests	verifier_async_cb_context.bpf.o:task_work_non_sleepable_prog	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_async_cb_context.bpf.o:task_work_sleepable_prog	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_async_cb_context.bpf.o:timer_non_sleepable_prog	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_async_cb_context.bpf.o:timer_sleepable_prog	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_async_cb_context.bpf.o:wq_global_no_rcu_prog	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_async_cb_context.bpf.o:wq_global_rcu_lock_prog	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_async_cb_context.bpf.o:wq_global_rcu_prog	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_async_cb_context.bpf.o:wq_non_sleepable_prog	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_async_cb_context.bpf.o:wq_sleepable_prog	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_basic_stack.bpf.o:stack_ptr_arith_preserves_frameno	x	x	.	.	.	.	.	.	x	x	.	.	.	.
+selftests	verifier_bits_iter.bpf.o:bad_words	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_bits_iter.bpf.o:bit_index	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_bits_iter.bpf.o:bits_copy	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_bits_iter.bpf.o:bits_memalloc	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_bits_iter.bpf.o:bits_too_big	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_bits_iter.bpf.o:destroy_uninit	-	-	-	-	n	n	-	-	-	-	-	-	-	-
+selftests	verifier_bits_iter.bpf.o:fewer_words	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_bits_iter.bpf.o:huge_words	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_bits_iter.bpf.o:max_words	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_bits_iter.bpf.o:next_uninit	-	-	-	-	n	n	-	-	-	-	-	-	-	-
+selftests	verifier_bits_iter.bpf.o:no_destroy	-	-	-	-	n	n	-	-	-	-	-	-	-	-
+selftests	verifier_bits_iter.bpf.o:null_pointer	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_bits_iter.bpf.o:zero_words	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_bounds.bpf.o:bounds_deduct_positive_overlap	-	.	.	.	.	.	x	x	x	x	x	x	x	x
+selftests	verifier_bounds.bpf.o:bounds_refinement_tnum_middle	-	.	.	.	.	.	n	n	n	n	n	n	n	n
+selftests	verifier_bounds.bpf.o:bounds_refinement_tnum_umax	-	.	.	.	.	.	n	n	n	n	n	n	n	n
+selftests	verifier_bounds.bpf.o:bounds_refinement_tnum_umin	-	.	.	.	.	.	.	x	x	x	x	x	x	x
+selftests	verifier_bounds.bpf.o:condition_jump_on_same_register	.	.	.	.	.	.	n	.	.	.	.	.	.	.
+selftests	verifier_bounds.bpf.o:deduce64_from_32_before_block_start	-	-	-	-	-	-	.	.	.	.	.	x	x	x
+selftests	verifier_bounds.bpf.o:deduce64_from_32_wrapping_32bit	-	-	-	-	-	-	.	.	.	.	.	x	x	x
+selftests	verifier_bounds.bpf.o:jeq_disagreeing_tnums	-	.	.	.	.	n	n	n	n	n	n	n	n	n
+selftests	verifier_bounds.bpf.o:jne_disagreeing_tnums	-	.	.	.	.	n	n	n	n	n	n	n	n	n
+selftests	verifier_bounds.bpf.o:refinement_32bounds_not_overwriting_64bounds	-	n	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_bounds.bpf.o:signed_unsigned_intersection32_case1	-	n	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_bounds.bpf.o:signed_unsigned_intersection32_case2	-	.	.	.	.	.	x	x	x	x	x	x	x	x
+selftests	verifier_bounds.bpf.o:tnums_equal_impossible_constant	-	.	.	.	.	n	n	n	n	n	n	n	n	n
+selftests	verifier_bpf_fastcall.bpf.o:bad_varying_read	-	.	x	x	.	.	.	.	.	.	.	.	.	.
+selftests	verifier_bpf_fastcall.bpf.o:bad_varying_write	-	.	n	n	n	n	.	.	n	.	.	.	.	.
+selftests	verifier_bpf_fastcall.bpf.o:cumulative_stack_depth	-	.	.	.	.	.	x	.	.	.	.	.	.	.
+selftests	verifier_bpf_fastcall.bpf.o:kfunc_bpf_cast_to_kern_ctx	-	-	-	-	-	-	n	n	n	n	n	n	n	n
+selftests	verifier_bpf_fastcall.bpf.o:kfunc_bpf_rdonly_cast	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_bpf_get_stack.bpf.o:return_r0_range_is_refined	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_bpf_trap.bpf.o:bpf_trap_at_func_end	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_bpf_trap.bpf.o:bpf_trap_with_simple_c	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_bpf_trap.bpf.o:live_bpf_trap_in_middle	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_btf_flex_array.bpf.o:stash_and_peek	-	-	-	n	n	n	n	n	n	n	-	-	n	n
+selftests	verifier_cgroup_storage.bpf.o:non_zero_flags_on_a_pruned_path	-	x	x	x	x	.	.	.	x	x	x	.	.	.
+selftests	verifier_const.bpf.o:bprm	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_kfunc_fixed	-	-	-	-	n	-	-	-	-	n	n	n	n	-
+selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_kfunc_var	-	-	-	-	n	-	-	-	-	n	n	n	n	-
+selftests	verifier_ctx.bpf.o:no_rewrite_cgroup_dev_kfunc_zero	-	-	-	-	n	-	-	-	-	n	n	n	n	-
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_helper_read_zero	-	-	.	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_kfunc_fixed	-	-	-	-	n	-	-	-	-	n	n	n	n	-
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_kfunc_var	-	-	-	-	n	-	-	-	-	n	n	n	n	-
+selftests	verifier_ctx.bpf.o:no_rewrite_fentry_kfunc_zero	-	-	-	-	n	-	-	-	-	n	n	n	n	-
+selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_kfunc_fixed	-	-	-	-	n	-	-	-	-	n	n	n	n	-
+selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_kfunc_var	-	-	-	-	n	-	-	-	-	n	n	n	n	-
+selftests	verifier_ctx.bpf.o:no_rewrite_kprobe_kfunc_zero	-	-	-	-	n	-	-	-	-	n	n	n	n	-
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_fixed	-	-	-	-	-	n	n	n	n	n	n	n	n	n
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_fixed	-	-	-	-	-	n	n	n	n	n	n	n	n	n
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_var	-	-	-	-	-	n	n	n	n	n	n	n	n	n
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_read_zero	-	-	-	-	-	n	n	n	n	n	n	n	n	n
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_fixed	-	-	-	-	-	n	n	n	n	n	n	n	n	n
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_var	-	-	-	-	-	n	n	n	n	n	n	n	n	n
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_helper_write_zero	-	-	-	-	-	n	n	n	n	n	n	n	n	n
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_kfunc_fixed	-	-	-	-	-	-	-	-	-	n	n	n	n	-
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_kfunc_var	-	-	-	-	-	-	-	-	-	n	n	n	n	-
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_kfunc_zero	-	-	-	-	-	-	-	-	-	n	n	n	n	-
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_neg	-	-	-	-	-	n	n	n	n	n	n	n	n	n
+selftests	verifier_ctx.bpf.o:no_rewrite_netfilter_var	-	-	-	-	-	n	n	n	n	n	n	n	n	n
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_kfunc_fixed	-	-	-	-	n	-	-	-	-	n	n	n	n	-
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_kfunc_var	-	-	-	-	n	-	-	-	-	n	n	n	n	-
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_kfunc_zero	-	-	-	-	n	-	-	-	-	n	n	n	n	-
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_kfunc_fixed	-	-	-	-	n	-	-	-	-	n	n	n	n	-
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_kfunc_var	-	-	-	-	n	-	-	-	-	n	n	n	n	-
+selftests	verifier_ctx.bpf.o:no_rewrite_raw_tp_w_kfunc_zero	-	-	-	-	n	-	-	-	-	n	n	n	n	-
+selftests	verifier_ctx.bpf.o:no_rewrite_tp_kfunc_fixed	-	-	-	-	n	-	-	-	-	n	n	n	n	-
+selftests	verifier_ctx.bpf.o:no_rewrite_tp_kfunc_var	-	-	-	-	n	-	-	-	-	n	n	n	n	-
+selftests	verifier_ctx.bpf.o:no_rewrite_tp_kfunc_zero	-	-	-	-	n	-	-	-	-	n	n	n	n	-
+selftests	verifier_ctx.bpf.o:syscall_ctx_helper_zero_sized_read	-	-	-	.	.	.	.	.	.	.	n	n	n	n
+selftests	verifier_ctx.bpf.o:unaligned_ctx_access_bpf_nf_ctxskb	-	-	-	-	-	n	n	n	n	n	n	n	n	n
+selftests	verifier_d_path.bpf.o:d_path_accept	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_d_path.bpf.o:d_path_reject	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_default_trusted_ptr.bpf.o:test_default_trusted_ptr	-	-	-	-	-	-	-	-	-	n	n	n	n	-
+selftests	verifier_direct_packet_access.bpf.o:id_in_regsafe_bad_access	-	x	x	x	x	.	.	.	.	.	.	.	.	.
+selftests	verifier_direct_packet_access.bpf.o:pkt_range_clear_after_add	.	.	x	x	x	x	x	x	x	x	.	.	.	.
+selftests	verifier_direct_packet_access.bpf.o:pkt_range_clear_after_sub	.	.	x	x	x	x	x	x	x	x	.	.	.	.
+selftests	verifier_direct_packet_access.bpf.o:pkt_same_id_check_base_4_load_via_copy	.	.	.	.	.	.	.	.	.	.	x	x	.	.
+selftests	verifier_direct_packet_access.bpf.o:pkt_same_id_check_base_load_via_copy	.	.	.	.	.	.	.	.	.	.	x	x	.	.
+selftests	verifier_direct_packet_access.bpf.o:pkt_same_id_check_copy_load_base	.	.	.	.	.	.	.	.	.	.	U	U	.	.
+selftests	verifier_direct_packet_access.bpf.o:pkt_sub_unknown_keeps_range	-	.	.	.	.	.	.	.	.	.	x	x	x	x
+selftests	verifier_flow_keys.bpf.o:flow_keys_const_oob_read	-	.	.	.	.	.	.	.	.	.	x	.	.	.
+selftests	verifier_flow_keys.bpf.o:flow_keys_const_oob_write	-	.	.	.	.	.	.	.	.	.	x	.	.	.
+selftests	verifier_flow_keys.bpf.o:flow_keys_var_read	-	n	n	.	.	.	.	.	.	.	.	.	.	.
+selftests	verifier_global_ptr_args.bpf.o:anything_to_untrusted	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_global_ptr_args.bpf.o:anything_to_untrusted_mem	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_global_ptr_args.bpf.o:flavor_ptr_nonnull	-	-	.	.	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_global_ptr_args.bpf.o:flavor_ptr_nullable	-	-	.	.	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_global_ptr_args.bpf.o:null_btf_id_arg_global_subprog	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_global_ptr_args.bpf.o:trusted_acq_rel	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_global_ptr_args.bpf.o:trusted_btf_field_to_writable_mem	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_global_ptr_args.bpf.o:trusted_destroy_fail	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull_fail1	-	-	-	.	.	.	n	n	n	n	n	n	n	n
+selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull_fail2	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nullable	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_global_ptr_args.bpf.o:trusted_to_untrusted	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_global_ptr_args.bpf.o:trusted_to_untrusted_mem	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_global_ptr_args.bpf.o:untrusted_bad_tags	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_global_ptr_args.bpf.o:untrusted_bad_type	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_global_ptr_args.bpf.o:untrusted_to_trusted	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_global_subprogs.bpf.o:anon_user_mem_huge_size_invalid	.	.	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_global_subprogs.bpf.o:anon_user_mem_invalid	.	.	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_fentry	-	-	-	.	.	.	n	n	n	n	n	n	n	n
+selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_fexit	-	-	-	.	.	.	n	n	n	n	n	n	n	n
+selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_fmod_ret	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_iter_task	-	-	-	.	.	.	n	n	n	n	n	n	n	n
+selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_lsm	-	-	-	.	.	.	n	n	n	n	n	n	n	n
+selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_raw_tp_btf	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_global_subprogs.bpf.o:arg_tag_dynptr	-	-	-	.	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_global_subprogs.bpf.o:arg_tag_nonnull_ptr_null_bad	.	.	-	.	.	.	n	n	n	n	n	.	.	.
+selftests	verifier_gotol.bpf.o:gotol_large_imm	-	.	.	.	x	.	.	.	.	.	.	.	.	.
+selftests	verifier_gotol.bpf.o:gotol_small_imm	-	.	.	.	x	.	.	.	.	.	.	.	.	.
+selftests	verifier_helper_access_var_len.bpf.o:stack_bitwise_and_zero_included	-	-	x	x	.	.	.	.	.	.	.	.	.	.
+selftests	verifier_helper_access_var_len.bpf.o:stack_jmp_no_min_check	-	-	x	x	.	.	.	.	.	.	.	.	.	.
+selftests	verifier_helper_access_var_len.bpf.o:variable_memory_8_bytes_leak	-	-	x	x	.	.	.	.	.	.	.	.	.	.
+selftests	verifier_iterating_callbacks.bpf.o:bpf_loop_iter_limit_overflow	-	.	-	.	n	.	.	.	.	.	.	.	.	.
+selftests	verifier_iterating_callbacks.bpf.o:bpf_loop_reject_pointer	.	.	-	.	n	.	.	.	.	.	.	.	.	.
+selftests	verifier_iterating_callbacks.bpf.o:cond_break1	-	.	.	.	.	.	x	x	x	x	x	x	x	x
+selftests	verifier_iterating_callbacks.bpf.o:cond_break2	-	.	.	.	.	.	x	.	x	.	.	.	.	.
+selftests	verifier_iterating_callbacks.bpf.o:cond_break3	-	.	.	.	.	.	x	.	x	.	.	.	.	.
+selftests	verifier_iterating_callbacks.bpf.o:iter_limit_bug	-	.	-	.	n	.	.	.	.	.	.	.	.	.
+selftests	verifier_iterating_callbacks.bpf.o:loop_inside_iter	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	verifier_iterating_callbacks.bpf.o:loop_inside_iter_signed	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	verifier_iterating_callbacks.bpf.o:loop_inside_iter_volatile_limit	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	verifier_iterating_callbacks.bpf.o:unsafe_find_vma	-	.	-	.	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_iterating_callbacks.bpf.o:unsafe_for_each_map_elem	-	.	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_iterating_callbacks.bpf.o:unsafe_on_2nd_iter	.	.	-	.	n	.	.	.	.	.	.	.	.	.
+selftests	verifier_iterating_callbacks.bpf.o:unsafe_on_zero_iter	-	.	-	.	n	.	.	.	.	.	.	.	.	.
+selftests	verifier_iterating_callbacks.bpf.o:unsafe_ringbuf_drain	-	-	-	-	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_jeq_infer_not_null.bpf.o:imprecise_zero_does_not_infer_map_value_non_null	-	.	.	.	.	.	.	.	.	.	x	.	.	.
+selftests	verifier_jeq_infer_not_null.bpf.o:jmp32_ptr_vs_zero_jne	.	.	x	x	x	.	.	.	x	x	x	.	.	.
+selftests	verifier_jeq_infer_not_null.bpf.o:unbounded_offset_does_not_infer_map_value_non_null	.	.	.	.	.	.	.	.	x	x	x	.	.	.
+selftests	verifier_jeq_infer_not_null.bpf.o:untrusted_mem_does_not_infer_map_value_non_null	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_kfunc_perfmon.bpf.o:arg_untrusted_read_noperfmon	-	.	-	.	.	.	.	n	n	n	n	n	n	n
+selftests	verifier_kfunc_perfmon.bpf.o:get_kmem_cache_noperfmon	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_kfunc_perfmon.bpf.o:probe_read_kernel_dynptr_noperfmon	-	-	.	.	n	n	n	.	.	.	.	.	.	.
+selftests	verifier_kfunc_perfmon.bpf.o:rdonly_cast_noperfmon	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_kfunc_perfmon.bpf.o:stream_vprintk_noperfmon	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_kfunc_prog_types.bpf.o:cgrp_kfunc_perf_event	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	verifier_kfunc_prog_types.bpf.o:cgrp_kfunc_raw_tp	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	verifier_kfunc_prog_types.bpf.o:cgrp_kfunc_syscall	-	-	-	n	n	.	.	.	.	.	.	.	.	.
+selftests	verifier_kfunc_prog_types.bpf.o:cgrp_kfunc_tracepoint	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	verifier_kfunc_prog_types.bpf.o:cpumask_kfunc_perf_event	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	verifier_kfunc_prog_types.bpf.o:cpumask_kfunc_raw_tp	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	verifier_kfunc_prog_types.bpf.o:cpumask_kfunc_syscall	-	-	-	n	n	.	.	.	.	.	.	.	.	.
+selftests	verifier_kfunc_prog_types.bpf.o:cpumask_kfunc_tracepoint	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	verifier_kfunc_prog_types.bpf.o:task_kfunc_perf_event	-	-	.	n	n	.	.	.	.	.	.	.	.	.
+selftests	verifier_kfunc_prog_types.bpf.o:task_kfunc_raw_tp	-	-	.	n	n	.	.	.	.	.	.	.	.	.
+selftests	verifier_kfunc_prog_types.bpf.o:task_kfunc_syscall	-	-	-	n	n	.	.	.	.	.	.	.	.	.
+selftests	verifier_kfunc_prog_types.bpf.o:task_kfunc_tracepoint	-	-	.	n	n	.	.	.	.	.	.	.	.	.
+selftests	verifier_ld_ind.bpf.o:ld_abs_callback_reject	.	.	-	.	x	.	.	.	x	.	.	.	.	.
+selftests	verifier_ld_ind.bpf.o:ld_abs_subprog_early_exit	.	.	.	.	.	.	.	.	x	.	.	.	.	.
+selftests	verifier_ld_ind.bpf.o:ld_ind_callback_subprog_reject	.	.	-	.	x	x	.	.	x	x	x	.	.	.
+selftests	verifier_ld_ind.bpf.o:ld_ind_global_callback_reject	.	.	-	.	x	x	.	.	x	x	x	.	.	.
+selftests	verifier_ld_ind.bpf.o:ld_ind_subprog_early_exit	.	.	.	.	.	.	.	.	x	.	.	.	.	.
+selftests	verifier_linked_scalars.bpf.o:add_const_base_id_pruning	-	.	.	.	.	.	.	.	n	.	.	.	.	.
+selftests	verifier_linked_scalars.bpf.o:alu32_negative_offset	-	.	x	x	.	.	.	.	.	.	.	.	.	.
+selftests	verifier_linked_scalars.bpf.o:scalars_self_add_clears_id	.	.	.	.	.	.	.	.	x	.	.	.	.	.
+selftests	verifier_linked_scalars.bpf.o:scalars_stale_delta_from_cleared_id	.	.	.	.	.	.	.	.	x	x	.	.	.	.
+selftests	verifier_linked_scalars.bpf.o:spurious_precision_marks	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	verifier_linked_scalars.bpf.o:sync_linked_regs_preserves_id	-	.	.	.	.	.	.	.	x	.	.	.	.	.
+selftests	verifier_live_stack.bpf.o:caller_stack_pruning_callback	-	.	-	.	n	.	.	.	.	.	.	.	.	.
+selftests	verifier_live_stack.bpf.o:caller_stack_write_tail_call	-	.	.	.	.	.	.	x	.	.	.	.	.	.
+selftests	verifier_live_stack.bpf.o:helper_arg_fallback_keeps_scanning	-	.	.	.	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_live_stack.bpf.o:kfunc_iter_stack_liveness	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	verifier_load_acquire.bpf.o:load_acquire_from_rdonly_untrusted_mem	-	-	.	.	.	.	.	n	n	n	n	n	n	n
+selftests	verifier_lsm.bpf.o:no_null_check	-	-	n	n	n	n	n	n	n	.	.	.	.	.
+selftests	verifier_lsm.bpf.o:retval_load_resets_bounds	-	-	.	.	.	.	.	.	x	x	.	.	.	.
+selftests	verifier_lsm.bpf.o:sleepable_lsm_cgroup	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_map_in_map.bpf.o:map_in_map_dynamic_inner_array_lookup_is_nullable	-	-	.	.	.	.	.	.	n	n	.	.	.	.
+selftests	verifier_map_in_map.bpf.o:map_ptr_is_never_null_rb	-	-	.	.	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_map_lookup_refine.bpf.o:mapofmaps_value_as_helper_fixed_mem	.	.	.	.	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_map_lookup_refine.bpf.o:mapofmaps_value_as_helper_mem_buf	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_map_lookup_refine.bpf.o:mapofmaps_value_as_kfunc_mem_buf	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_map_ptr.bpf.o:_0_r_r_map_ptr	-	x	x	x	x	x	x	x	x	x	x	x	x	x
+selftests	verifier_map_ptr.bpf.o:map_ptr_map_ptr_r	-	x	x	x	x	x	x	x	x	x	x	x	x	x
+selftests	verifier_map_ptr.bpf.o:ptr_read_ops_field_accepted	-	n	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_map_ptr.bpf.o:read_beyond_sha_field_rejected	n	n	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_map_ptr.bpf.o:read_non_existent_field_rejected	n	n	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_map_ptr.bpf.o:read_with_negative_offset_rejected	n	n	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_mem_size_reg.bpf.o:dynptr_slice_null_buf_size_precise	-	-	n	n	n	.	.	.	.	.	.	.	.	.
+selftests	verifier_meta_access.bpf.o:meta_access_check_base_load_via_copy	.	.	.	.	.	.	.	.	.	.	x	x	.	.
+selftests	verifier_movsx.bpf.o:mov64sx_s32_varoff_2	-	.	.	.	.	n	n	n	n	n	n	n	n	n
+selftests	verifier_movsx.bpf.o:mov64sx_s32_varoff_3	-	.	.	.	.	n	n	n	n	n	n	n	n	n
+selftests	verifier_mul.bpf.o:mul_precise	-	-	x	x	x	x	.	x	x	x	x	x	x	x
+selftests	verifier_netfilter_ctx.bpf.o:skb_data_write	-	-	-	-	-	n	n	n	n	n	n	n	n	n
+selftests	verifier_netfilter_ctx.bpf.o:skb_len_write	-	-	-	-	-	n	n	n	n	n	n	n	n	n
+selftests	verifier_netfilter_ctx.bpf.o:with_dynptr_rdwr	-	-	-	-	-	n	n	n	n	n	n	n	n	n
+selftests	verifier_netfilter_ctx.bpf.o:with_dynptr_store	-	-	-	-	-	n	n	n	n	n	n	n	n	n
+selftests	verifier_netfilter_ctx.bpf.o:with_dynptr_write	-	-	-	-	-	n	n	n	n	n	n	n	n	n
+selftests	verifier_netfilter_ctx.bpf.o:with_invalid_ctx_access_test1	-	-	-	-	-	n	n	n	n	n	n	n	n	n
+selftests	verifier_netfilter_ctx.bpf.o:with_invalid_ctx_access_test2	-	-	-	-	-	n	n	n	n	n	n	n	n	n
+selftests	verifier_netfilter_ctx.bpf.o:with_invalid_ctx_access_test3	-	-	-	-	-	n	n	n	n	n	n	n	n	n
+selftests	verifier_netfilter_ctx.bpf.o:with_invalid_ctx_access_test4	-	-	-	-	-	n	n	n	n	n	n	n	n	n
+selftests	verifier_netfilter_ctx.bpf.o:with_invalid_ctx_access_test5	-	-	-	-	-	n	n	n	n	n	n	n	n	n
+selftests	verifier_netfilter_ctx.bpf.o:with_valid_ctx_access_test6	-	-	-	-	-	n	n	n	n	n	n	n	n	n
+selftests	verifier_netfilter_retcode.bpf.o:with_invalid_return_code_test1	-	-	-	-	-	n	n	n	n	n	n	n	n	n
+selftests	verifier_netfilter_retcode.bpf.o:with_invalid_return_code_test4	-	-	-	-	-	n	n	n	n	n	n	n	n	n
+selftests	verifier_netfilter_retcode.bpf.o:with_valid_return_code_test2	-	-	-	-	-	n	n	n	n	n	n	n	n	n
+selftests	verifier_netfilter_retcode.bpf.o:with_valid_return_code_test3	-	-	-	-	-	n	n	n	n	n	n	n	n	n
+selftests	verifier_percpu_addr.bpf.o:percpu_addr	-	.	.	.	.	.	.	.	.	.	.	.	x	x
+selftests	verifier_precision.bpf.o:null_kfunc_arg_dynptr_slice	-	-	n	n	n	n	n	n	n	n	n	n	.	.
+selftests	verifier_precision.bpf.o:null_mem_arg_global_subprog	-	.	-	x	x	x	x	x	x	x	x	x	.	.
+selftests	verifier_private_stack.bpf.o:private_stack_async_callback_1	-	-	-	-	-	n	n	n	n	n	n	n	n	n
+selftests	verifier_private_stack.bpf.o:private_stack_async_callback_2	-	-	-	-	-	n	n	n	n	n	n	n	n	n
+selftests	verifier_private_stack.bpf.o:private_stack_exception_main_prog	-	-	-	-	-	n	n	n	n	n	n	n	n	n
+selftests	verifier_private_stack.bpf.o:private_stack_exception_sub_prog	-	-	-	-	-	n	n	n	n	n	n	n	n	n
+selftests	verifier_ptr_to_buf.bpf.o:ptr_to_buf_reject_negative_const_offset	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_ref_tracking.bpf.o:acquire_release_system_key_reference	-	-	-	-	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_ref_tracking.bpf.o:acquire_release_user_key_reference	-	-	-	-	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_ref_tracking.bpf.o:alloc_in_subprog_release_outside	-	n	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_ref_tracking.bpf.o:alloc_leak_reference_in_subprog	.	n	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_ref_tracking.bpf.o:call_free_reference_in_subprog	-	n	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_ref_tracking.bpf.o:potential_reference_to_system_key	-	-	-	-	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_ref_tracking.bpf.o:potential_reference_to_user_key	-	-	-	-	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_ref_tracking.bpf.o:ptr_leak_into_caller_stack	.	n	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_ref_tracking.bpf.o:ptr_spill_into_caller_stack	-	n	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_ref_tracking.bpf.o:reference_in_subprog_and_outside	.	n	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_ref_tracking.bpf.o:release_with_null_key_pointer	-	-	-	-	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_ref_tracking.bpf.o:system_key_reference_without_check	-	-	-	-	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_ref_tracking.bpf.o:user_key_reference_without_check	-	-	-	-	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_scalar_ids.bpf.o:check_ids_in_regsafe	-	.	x	x	x	.	.	.	.	.	.	.	.	.
+selftests	verifier_scalar_ids.bpf.o:ldsx_fill_scalar_id_not_shared	.	.	.	.	.	n	n	n	n	n	n	.	.	.
+selftests	verifier_search_pruning.bpf.o:and_register_parent_chain_bug	-	.	x	x	.	.	.	.	.	.	.	.	.	.
+selftests	verifier_search_pruning.bpf.o:be_verified_invalid_stack_access	-	.	x	x	.	.	.	.	.	.	.	.	.	.
+selftests	verifier_set_retval.bpf.o:lsm_cgroup_set_retval_negative_invalid	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_set_retval.bpf.o:lsm_cgroup_set_retval_negative_valid	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_set_retval.bpf.o:lsm_cgroup_set_retval_positive_invalid	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_set_retval.bpf.o:lsm_cgroup_set_retval_zero_valid	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_by_global_tail_call	-	-	x	x	x	.	.	.	.	.	.	.	.	.
+selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_by_static_tail_call	-	-	x	x	x	.	.	.	.	.	.	.	.	.
+selftests	verifier_sock.bpf.o:invalidate_pkt_pointers_from_global_func	-	-	x	x	x	.	.	.	.	.	.	.	.	.
+selftests	verifier_sock.bpf.o:invalidate_xdp_pkt_pointers	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_sock.bpf.o:invalidate_xdp_pkt_pointers_from_global_func	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_sockmap_mutate.bpf.o:test_trace_iter	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_spill_fill.bpf.o:imprecise_scalar_spill_half_dead	-	.	.	.	.	.	.	.	.	.	x	.	.	.
+selftests	verifier_spill_fill.bpf.o:old_imprecise_scalar32_vs_cur_stack_misc	-	.	x	x	.	.	.	.	.	.	.	.	.	.
+selftests	verifier_spill_fill.bpf.o:old_imprecise_scalar_vs_cur_stack_misc	-	.	x	x	.	.	.	.	.	.	.	.	.	.
+selftests	verifier_spill_fill.bpf.o:old_stack_misc_vs_cur_scalar	-	.	x	x	.	.	.	.	.	.	.	.	.	.
+selftests	verifier_spill_fill.bpf.o:spill_fill_const_ptr_to_dynptr	-	.	-	.	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_spill_fill.bpf.o:stack_load_preserves_const_precision_subreg	-	.	x	x	.	.	.	.	.	.	.	.	.	.
+selftests	verifier_spill_fill.bpf.o:stack_noperfmon_reject_invalid_read	-	.	x	x	.	.	.	.	.	.	.	.	.	.
+selftests	verifier_spill_fill.bpf.o:uninit_u32_from_the_stack	-	.	x	x	.	.	.	.	.	.	.	.	.	.
+selftests	verifier_spill_fill.bpf.o:var_off_write_over_scalar_spill	-	.	n	n	n	n	.	.	n	.	.	.	.	.
+selftests	verifier_spin_lock.bpf.o:bpf_loop_inside_locked_region	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_spin_lock.bpf.o:lock_in_subprog_without_unlock	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_spin_lock.bpf.o:reg_id_for_map_value	-	-	x	x	x	.	.	.	.	.	.	.	.	.
+selftests	verifier_subprog_insn_stats.bpf.o:stats_async_direct	-	.	-	.	.	.	.	.	.	n	n	n	n	n
+selftests	verifier_subprog_insn_stats.bpf.o:stats_async_nested	-	.	-	.	.	.	.	.	.	n	n	n	n	n
+selftests	verifier_subprog_precision.bpf.o:stack_slot_aliases_precision	-	.	x	x	.	.	.	.	.	.	.	.	.	.
+selftests	verifier_value_illegal_alu.bpf.o:flow_keys_illegal_variable_offset_alu	-	n	n	.	.	.	.	.	.	.	.	.	.	.
+selftests	verifier_value_or_null.bpf.o:lookup_and_null_branch_prediction	-	n	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_value_or_null.bpf.o:null_check_ids_in_regsafe	-	x	x	x	x	.	.	.	.	.	.	.	.	.
+selftests	verifier_var_off.bpf.o:stack_read_var_off_preserves_partial_spilled_zero	-	.	x	x	x	.	.	.	.	.	.	.	x	x
+selftests	verifier_var_off.bpf.o:stack_read_var_off_preserves_spilled_zero	-	.	x	x	x	.	.	.	.	.	.	.	x	x
+selftests	verifier_var_off.bpf.o:stack_read_var_off_preserves_spilled_zero_across_slots	-	.	x	x	x	.	.	.	.	.	.	.	x	x
+selftests	verifier_var_off.bpf.o:stack_write_followed_by_read	-	.	x	x	.	.	.	.	.	.	.	.	.	.
+selftests	verifier_vfs_accept.bpf.o:get_task_exe_file_and_put_kfunc_from_argument	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_vfs_accept.bpf.o:get_task_exe_file_and_put_kfunc_from_current_non_sleepable	-	-	.	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_vfs_accept.bpf.o:get_task_exe_file_and_put_kfunc_from_current_sleepable	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_vfs_accept.bpf.o:path_d_path_from_file_argument	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_vfs_accept.bpf.o:path_d_path_from_path_argument	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_fp	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_null	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_unreleased	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_vfs_reject.bpf.o:get_task_exe_file_kfunc_untrusted	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_vfs_reject.bpf.o:inode_rename	-	-	.	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_invalid_buf_sz	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_non_lsm	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_null	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_type_mismatch	-	-	n	.	.	.	n	n	n	n	n	n	n	n
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_untrusted_from_argument	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_vfs_reject.bpf.o:path_d_path_kfunc_untrusted_from_current	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_vfs_reject.bpf.o:put_file_kfunc_unacquired	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_xdp_direct_packet_access.bpf.o:pkt_regsafe_class_displacement	-	.	.	.	.	.	.	.	.	.	x	x	.	.
+selftests	verifier_zext.bpf.o:kfunc_param_read_per_btf	-	-	-	-	-	-	-	-	-	n	n	n	n	-

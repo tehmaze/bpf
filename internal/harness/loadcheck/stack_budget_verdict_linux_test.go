@@ -5,7 +5,9 @@ package loadcheck
 import (
 	"testing"
 
+	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
+	"github.com/tehmaze/bpf/ebpf/ctx"
 	"github.com/tehmaze/bpf/ebpf/progs"
 )
 
@@ -41,4 +43,59 @@ func TestOracleStackBudget(t *testing.T) {
 	} {
 		traceProbe{name: "stack; " + c.name, typ: progs.TypeSchedCLS, insns: c.insns}.check(t, k, rel, nil)
 	}
+	if k.AtLeast(bpf.KernelVersion{Major: 7, Minor: 4}) {
+		runDeepStack(t, k)
+	}
+}
+
+// runDeepStack runs a program that uses 1024 bytes of stack in two frames, by
+// its own stores and a helper's, and compares the result with our
+// interpreter's.
+func runDeepStack(t *testing.T, k bpf.KernelVersion) {
+	t.Helper()
+	insns := []ebpf.Instruction{
+		ebpf.Mov64Reg(cR6, cR1),
+		// skb_load_bytes(skb, 0, fp-1024, 4)
+		ebpf.Mov64Imm(cR2, 0),
+		ebpf.Mov64Reg(cR3, cR10),
+		ebpf.Add64Imm(cR3, -1024),
+		ebpf.Mov64Imm(cR4, 4),
+		ebpf.CallImm(26),
+		ebpf.LdxW(cR7, cR10, -1024),
+		ebpf.StDW(cR10, -1016, 1000),
+		ebpf.CallRel(4),
+		ebpf.LdxDW(cR1, cR10, -1016),
+		ebpf.Add64Reg(cR0, cR1),
+		ebpf.Add64Reg(cR0, cR7),
+		ebpf.Exit(),
+		ebpf.StDW(cR10, -1016, 2),
+		ebpf.LdxDW(cR0, cR10, -1016),
+		ebpf.Exit(),
+	}
+	frame := make([]byte, 64)
+	copy(frame, []byte{1, 2, 3, 4})
+	prog, res, err := LoadProgram(ProgramSpec{Type: progs.TypeSchedCLS, License: "GPL", Instructions: insns})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if prog == nil {
+		t.Fatalf("the kernel rejected the program: %v\n%s", res.Errno, res.Log)
+	}
+	defer func() { _ = prog.Close() }()
+	want, err := prog.TestRun(frame, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	vm, err := ebpf.New(insns, ebpf.WithKernel(k), ebpf.WithProgramType(progs.TypeSchedCLS))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := vm.RunContext(ctx.NewSKB(progs.TypeSchedCLS, frame), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != uint64(want) {
+		t.Errorf("our VM returned %#x, the kernel %#x", got, want)
+	}
+	t.Logf("CILH stack run accepts=true, agreed=%v: ours %#x, kernel %#x", got == uint64(want), got, want)
 }

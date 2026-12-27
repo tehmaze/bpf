@@ -687,6 +687,12 @@ func (w *walker) helperMem(st *verifierState, regno, size int, write bool) error
 			return notImpl("lookup result of a map of maps as helper memory")
 		}
 	case PtrToBTFID:
+		if !write && w.c.since(7, 4) {
+			// Linux 7.4 reads a trusted object for a helper after it has
+			// checked the access against the struct, which is not
+			// modelled.
+			return notImpl("kernel object as helper memory")
+		}
 		if w.trace != nil && w.trace.iter && w.c.since(6, 6) {
 			// The kernels from 6.6 on let a helper read some objects.
 			return notImpl("kernel object as helper memory in iterator programs")

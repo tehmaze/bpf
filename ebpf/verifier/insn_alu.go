@@ -252,6 +252,14 @@ func (w *walker) ptrALU(st *verifierState, d int, op ebpf.ALUOp, is64 bool, src 
 	// The offset ends up in the bounds of the pointer.
 	dst.needExact()
 	src.needExact()
+	// Linux 7.4 lets a privileged program make a number of a pointer with
+	// any operation but add and subtract.
+	if w.c.since(7, 4) && w.c.privileged && op != ebpf.ALUAdd && op != ebpf.ALUSub && (!dst.isPtr() || !src.isPtr()) {
+		if dst.isPtr() {
+			return w.ptrToNumber(f, d, &dst, src.Var)
+		}
+		return w.ptrToNumber(f, d, &src, dst.Var)
+	}
 	switch {
 	case dst.isPtr() && src.isPtr():
 		if op == ebpf.ALUSub && w.c.privileged {
@@ -291,6 +299,26 @@ func (w *walker) ptrALU(st *verifierState, d int, op ebpf.ALUOp, is64 bool, src 
 		return errf(KindPointerArith, "R%d subtraction from stack pointer prohibited", d)
 	}
 	return w.addPtr(f, d, &dst, src.Var, op)
+}
+
+// ptrToNumber stores in register d what an operation other than add and
+// subtract makes of the pointer ptr and the number off: a number about which
+// nothing is known, with all 64 bits also after a 32-bit operation. The
+// pointer must be one that arithmetic is allowed on at all.
+func (w *walker) ptrToNumber(f *funcState, d int, ptr *regState, off scalar.Scalar) error {
+	switch ptr.Type {
+	case PtrToBTFID, PtrToFunc:
+	case PtrToFlowKeys:
+		if _, ok := off.IsConst(); !ok {
+			return errf(KindPointerArith, "R%d pointer arithmetic on flow_keys prohibited", d)
+		}
+	default:
+		if err := ptrTypeError(d, ptr); err != nil {
+			return err
+		}
+	}
+	f.Regs[d] = unknownScalar()
+	return nil
 }
 
 // ptrOpError is the error for an operation other than add and subtract on a

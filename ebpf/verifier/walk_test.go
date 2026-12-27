@@ -427,10 +427,10 @@ var walkCases = []walkCase{
 	}, want: "invalid shift 32", insn: 1, kind: KindOther},
 	{name: "pointer multiply", prog: func(a *ebpf.Assembler) {
 		a.Emit(ebpf.Mul64Imm(r1, 2), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
-	}, want: "R1 pointer arithmetic with *= operator prohibited", insn: 0, kind: KindPointerArith},
+	}, opts: onKernel(7, 3), want: "R1 pointer arithmetic with *= operator prohibited", insn: 0, kind: KindPointerArith},
 	{name: "pointer and", prog: func(a *ebpf.Assembler) {
 		a.Emit(ebpf.Mov64Reg(r2, r10), ebpf.And64Imm(r2, -8), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
-	}, want: "R2 bitwise operator &= on pointer prohibited", insn: 1, kind: KindPointerArith},
+	}, opts: onKernel(7, 3), want: "R2 bitwise operator &= on pointer prohibited", insn: 1, kind: KindPointerArith},
 	{name: "pointer 32-bit add", prog: func(a *ebpf.Assembler) {
 		a.Emit(ebpf.Mov64Reg(r2, r10), ebpf.Add32Imm(r2, 1), ebpf.Mov64Imm(r0, 0), ebpf.Exit())
 	}, want: "R2 32-bit pointer arithmetic prohibited", insn: 1, kind: KindPointerArith},

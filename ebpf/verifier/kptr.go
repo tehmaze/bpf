@@ -244,7 +244,12 @@ func (w *walker) kptrXchgValue(st *verifierState, field *maps.KptrField, r *regS
 		return typeMismatch(2, r, "ptr_"+field.Name)
 	case PtrToBTFID:
 	case PtrToBTFIDOrNull:
-		return errf(KindHelper, "possibly NULL pointer passed to bpf_kptr_xchg")
+		// Linux 7.4 takes a pointer that may be NULL, which puts NULL into
+		// the field and gives up what the program held. It still wants the
+		// pointer to be one that the program holds.
+		if !w.c.since(7, 4) {
+			return errf(KindHelper, "possibly NULL pointer passed to bpf_kptr_xchg")
+		}
 	case PtrToMem, PtrToMemOrNull:
 		// An object that the program allocated is memory of its own BTF.
 		return notImpl("bpf_kptr_xchg of allocated memory")

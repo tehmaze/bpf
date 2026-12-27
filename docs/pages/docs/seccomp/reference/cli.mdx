@@ -121,14 +121,15 @@ the file.
 | Flag | Overrides | Value |
 |---|---|---|
 | `-arch LIST` | `target.architectures` | Architecture names separated by commas, such as `x86_64,aarch64`. |
-| `-kernel REL` | `target.kernel` | A kernel release from `4.19` on, such as `5.10`, or `latest`. |
+| `-kernel REL` | `target.kernel` and `target.profile` | A kernel release from `4.19` on, such as `5.10`, or `latest`. |
+| `-profile NAME` | `target.profile` and `target.kernel` | A [distribution kernel](policy-schema.mdx#distribution-kernels) profile, such as `rhel-9.4`. Not with `-kernel`. |
 | `-fallback MODE` | `target.actionFallback` | `Error` or `Downgrade`. |
 | `-systemd REL` | `target.systemd` | The systemd release that reads a drop-in, such as `257`. |
 | `-builtin NAME` | | A shipped baseline in place of a file. |
 
 <CodeBlock language="console">{Overrides}</CodeBlock>
 
-A bad `-arch` or `-kernel` is a usage error that names the flag, for example
+A bad `-arch`, `-kernel` or `-profile`, or `-kernel` with `-profile`, is a usage error that names the flag, for example
 `bpf-seccomp: -arch: unknown architecture "sparc"`, before any file is read.
 
 ## systemd flags
@@ -163,7 +164,7 @@ exits with status 1.
 |---|---|
 | 0 | Success. `validate` and `lint` exit 0 for a policy with warnings. |
 | 1 | A policy has errors, including a file that is not YAML (SP1001), or cannot be written in the chosen format. |
-| 2 | Usage error: no command or an unknown one, an unknown flag, no file, a file that cannot be read, `-to` missing or unknown, several documents without `-name`, an unknown `-name` or `-builtin`, a bad `-arch` or `-kernel`, and `-no-optimize`, `-spo-name` or `-spo-namespace` with another `-to`. |
+| 2 | Usage error: no command or an unknown one, an unknown flag, no file, a file that cannot be read, `-to` missing or unknown, several documents without `-name`, an unknown `-name` or `-builtin`, a bad `-arch`, `-kernel` or `-profile`, `-kernel` with `-profile`, and `-no-optimize`, `-spo-name` or `-spo-namespace` with another `-to`. |
 
 An empty file has no policy document and is an error (SP1004), exit 1.
 

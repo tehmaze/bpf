@@ -1,0 +1,9 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: profile-kernel
+spec:
+  defaultAction: Allow
+  target:
+    kernel: "5.14"
+    profile: rhel-9.4

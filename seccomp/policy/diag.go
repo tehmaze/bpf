@@ -111,7 +111,8 @@ const (
 	// CodeArch is an unknown architecture.
 	CodeArch = "SP1023"
 
-	// CodeKernel is a kernel version that does not parse.
+	// CodeKernel is a target kernel that does not resolve: a version that
+	// does not parse, an unknown profile, or both a version and a profile.
 	CodeKernel = "SP1024"
 
 	// CodeKernelAction is an action the target kernel does not have.

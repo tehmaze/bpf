@@ -10,7 +10,10 @@ commands:
 flags (validate, lint, compile):
   -builtin NAME   use a shipped baseline instead of a file
   -arch LIST      architectures, comma separated (overrides target.architectures)
-  -kernel REL     target kernel release (overrides target.kernel)
+  -kernel REL     target kernel release (overrides target.kernel and
+                  target.profile)
+  -profile NAME   target distribution kernel profile, such as rhel-9.4
+                  (overrides target.profile and target.kernel). Not with -kernel
   -fallback MODE  Error or Downgrade (overrides target.actionFallback)
   -systemd REL    systemd release of the drop-in dialect (overrides target.systemd)
 

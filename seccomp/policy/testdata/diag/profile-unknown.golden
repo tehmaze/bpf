@@ -1,0 +1,1 @@
+testdata/diag/profile-unknown.yaml:8:14: error SP1024: unknown profile "rhel-9.40" (did you mean rhel-9.0?)

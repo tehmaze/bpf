@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/tehmaze/bpf/cbpf"
+	"github.com/tehmaze/bpf/kernel"
 	"github.com/tehmaze/bpf/seccomp"
 	"github.com/tehmaze/bpf/seccomp/policy"
 )
@@ -27,7 +28,10 @@ commands:
 flags (validate, lint, compile):
   -builtin NAME   use a shipped baseline instead of a file
   -arch LIST      architectures, comma separated (overrides target.architectures)
-  -kernel REL     target kernel release (overrides target.kernel)
+  -kernel REL     target kernel release (overrides target.kernel and
+                  target.profile)
+  -profile NAME   target distribution kernel profile, such as rhel-9.4
+                  (overrides target.profile and target.kernel). Not with -kernel
   -fallback MODE  Error or Downgrade (overrides target.actionFallback)
   -systemd REL    systemd release of the drop-in dialect (overrides target.systemd)
 
@@ -104,6 +108,7 @@ type options struct {
 	builtin  string
 	arch     string
 	kernel   string
+	profile  string
 	fallback string
 	systemd  string
 	native   string
@@ -129,6 +134,7 @@ func (o *options) target() policy.Target {
 	}
 
 	t.Kernel = o.kernel
+	t.Profile = o.profile
 	t.ActionFallback = o.fallback
 	t.Systemd = o.systemd
 
@@ -143,6 +149,7 @@ func runPolicy(cmd string, args []string, stdin io.Reader, stdout, stderr io.Wri
 	fs.StringVar(&o.builtin, "builtin", "", "use the shipped baseline `NAME`")
 	fs.StringVar(&o.arch, "arch", "", "target architectures, comma separated")
 	fs.StringVar(&o.kernel, "kernel", "", "target kernel release")
+	fs.StringVar(&o.profile, "profile", "", "target distribution kernel profile")
 	fs.StringVar(&o.fallback, "fallback", "", "Error or Downgrade")
 	fs.StringVar(&o.systemd, "systemd", "", "systemd release of the drop-in dialect")
 
@@ -228,6 +235,16 @@ func (o *options) check(cmd string) error {
 
 	if _, err := policy.ParseKernel(o.kernel); err != nil {
 		return fmt.Errorf("-kernel: %w", err)
+	}
+
+	if o.profile != "" {
+		if o.kernel != "" {
+			return errors.New("-kernel and -profile exclude each other")
+		}
+
+		if _, err := kernel.Profile(o.profile); err != nil {
+			return fmt.Errorf("-profile: %w", err)
+		}
 	}
 
 	if cmd != "compile" {
@@ -382,7 +399,10 @@ func spo(c *policy.Compiled, name string, o *options, t policy.Target) ([]byte, 
 		bt.Architectures[i] = a.String()
 	}
 
-	if !c.Kernel.IsZero() {
+	switch {
+	case c.Profile != nil:
+		bt.Profile = c.Profile.Name()
+	case !c.Kernel.IsZero():
 		bt.Kernel = c.Kernel.String()
 	}
 

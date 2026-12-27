@@ -5,6 +5,8 @@ description: Every field of a SeccompPolicy document in the v1alpha1 language, w
 
 import CodeBlock from '@theme/CodeBlock';
 import Every from '@site/examples/reference/every-field.yaml?raw';
+import Distro from '@site/examples/reference/distro.yaml?raw';
+import DistroOut from '@site/examples/reference/distro.txt?raw';
 
 A policy file holds one or more YAML documents of kind `SeccompPolicy`,
 separated by `---`. Unknown fields are errors (SP1002), and every error has a
@@ -27,8 +29,7 @@ fields:
 The schema checks structure: types, enumerations, the pairing of an action with
 its `argError` and `argMessage`, and the shape of each operator. It does not
 check names or meaning. Whether a call, a group or a constant exists, and
-whether a layer can be read, is what `validate` reports. The schema has no
-`target.profile`, which the compiler reports as not supported (SP1006).
+whether a layer can be read, is what `validate` reports.
 
 ## Document
 
@@ -125,10 +126,34 @@ top.
 | `kernel` | string | no | `latest` | The target kernel as `MAJOR.MINOR` or `MAJOR.MINOR.PATCH`, such as `"5.10"`, or `latest`. Releases before 4.19, the oldest the system call tables cover, are an error (SP1024). The compiler reads the text as written, so an unquoted `5.10` stays 5.10 (SP1024 for others). |
 | `systemd` | string or integer | no | newest pinned release | The release of systemd that reads a drop-in. It picks the directives and `@groups` of the drop-in, not the meaning of a selector in the policy. |
 | `actionFallback` | `Error` or `Downgrade` | no | `Error` | What to do with an action the target kernel lacks: fail (SP1025), or replace it with a stricter one and report it (SP2009). |
-| `profile` | string | not supported | | A distribution profile. Reported as SP1006. |
+| `profile` | string | no | none | A [distribution kernel](#distribution-kernels) profile such as `rhel-9.4`, in place of `kernel`. Setting both, or naming an unknown profile, is SP1024. |
 
-The flags `-arch`, `-kernel`, `-fallback` and `-systemd` override these fields
-for one run. See the [command reference](cli.mdx).
+The flags `-arch`, `-kernel`, `-profile`, `-fallback` and `-systemd` override
+these fields for one run. `-kernel` and `-profile` each replace both `kernel`
+and `profile` of the file. See the [command reference](cli.mdx).
+
+### Distribution kernels
+
+A distribution kernel reports the release it started from, whatever has been
+backported to it: RHEL 9.4 says 5.14 and has `cachestat`, which mainline got
+in 6.5. `target.profile` names a kernel that was measured instead, such as
+`rhel-9.4`, `debian-12` or `ubuntu-24.04-hwe`. The profile decides:
+
+- which actions the target has, for SP1025 and `actionFallback`;
+- which system calls exist, for the calls a group adds, for lint (SP2006) and
+  for the stub of `unknownSyscallsArgError`;
+- the systemd release of a drop-in when `target.systemd` is unset, and for
+  RHEL, CentOS Stream and Oracle Linux the `el9` or `el10` build of it.
+
+A call that the profile has no answer for counts as present. That includes
+every call of an architecture other than the one the profile was measured on.
+
+<CodeBlock language="yaml" title="distro.yaml">{Distro}</CodeBlock>
+
+<CodeBlock language="console">{DistroOut}</CodeBlock>
+
+With the profile, only `mseal` is missing. Judged as mainline 5.14, the same
+kernel also lacks `cachestat`, and the filter would answer it with `ENOSYS`.
 
 ### spec.groups
 

@@ -90,8 +90,10 @@
 // Compiled.CompileLayers gives one program per layer, and Compiled.Manifest
 // lists the layers, their hashes and the verdicts per architecture.
 //
-// # What is not supported yet
+// # Distribution kernels
 //
-// The field target.profile is reported as not yet supported (code SP1006)
-// instead of being ignored.
+// The field target.profile names a distribution kernel profile of package
+// kernel, such as rhel-9.4, in place of target.kernel. Its actions and system
+// calls decide what the target has, and its systemd is the default release
+// and build of a drop-in.
 package policy

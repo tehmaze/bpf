@@ -1,0 +1,14 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: profile
+spec:
+  defaultAction: Errno
+  defaultArgError: EPERM
+  target:
+    architectures: [x86_64]
+    profile: rhel-9.0
+  rules:
+    - name: basics
+      syscalls: [read, write, mseal]
+      action: Allow

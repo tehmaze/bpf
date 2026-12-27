@@ -1,0 +1,11 @@
+$ bpf-seccomp lint distro.yaml
+distro.yaml:6:3: info SP2007: effective target: architectures x86_64, profile rhel-9.4, action fallback Error
+distro.yaml:8:28: info SP2008: OCI and Docker output leave unknownSyscallsArgError to the runtime (runc adds the same stub); raw BPF output applies it
+distro.yaml:14:60: info SP2006: mseal does not exist on the target architectures at the target kernel (rule basics)
+$ bpf-seccomp lint -kernel 5.14 distro.yaml
+distro.yaml:6:3: info SP2007: effective target: architectures x86_64, kernel 5.14, action fallback Error
+distro.yaml:8:28: info SP2008: OCI and Docker output leave unknownSyscallsArgError to the runtime (runc adds the same stub); raw BPF output applies it
+distro.yaml:14:49: info SP2006: cachestat does not exist on the target architectures at the target kernel (rule basics)
+distro.yaml:14:60: info SP2006: mseal does not exist on the target architectures at the target kernel (rule basics)
+$ bpf-seccomp compile -to systemd distro.yaml | grep -E "^# systemd"
+# systemd 252 (el9) on x86_64. Do not edit; change the policy and compile again.

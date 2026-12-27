@@ -1,0 +1,2 @@
+testdata/diag/profile.yaml:6:3: info SP2007: effective target: architectures x86_64, profile rhel-9.0, action fallback Error
+testdata/diag/profile.yaml:13:31: info SP2006: mseal does not exist on the target architectures at the target kernel (rule basics)

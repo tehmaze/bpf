@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/tehmaze/bpf"
+	"github.com/tehmaze/bpf/kernel"
 	"github.com/tehmaze/bpf/seccomp"
 )
 
@@ -27,12 +28,21 @@ var filterFlags = []string{
 
 // effective is a Target with its defaults filled in and its text parsed.
 type effective struct {
-	arches   []seccomp.Arch
-	kernel   bpf.KernelVersion
+	arches []seccomp.Arch
+	kernel bpf.KernelVersion
+
+	// features is the set of the profile of the target, nil without one.
+	// kernel is zero then.
+	features *kernel.Set
+
 	fallback seccomp.ActionFallback
 
 	// systemd is the release of the dialect, 0 if unset.
 	systemd int
+
+	// systemdFromProfile is set when systemd is the release of the profile,
+	// not of target.systemd.
+	systemdFromProfile bool
 }
 
 // checker holds the state of one validation run.
@@ -188,9 +198,14 @@ func (c *checker) target(t Target) effective {
 		arches, archPath = t.Architectures, ""
 	}
 
-	kernel, kernelPath := spec.Kernel, "spec.target.kernel"
-	if t.Kernel != "" {
-		kernel, kernelPath = t.Kernel, ""
+	// The kernel and the profile say the same thing: an override of either
+	// replaces both fields of the document.
+	release, releasePath := spec.Kernel, "spec.target.kernel"
+	profile, profilePath := spec.Profile, "spec.target.profile"
+
+	if t.Kernel != "" || t.Profile != "" {
+		release, releasePath = t.Kernel, ""
+		profile, profilePath = t.Profile, ""
 	}
 
 	fallback, fallbackPath := spec.ActionFallback, "spec.target.actionFallback"
@@ -201,11 +216,6 @@ func (c *checker) target(t Target) effective {
 	sdVer, sdPath := spec.Systemd, "spec.target.systemd"
 	if t.Systemd != "" {
 		sdVer, sdPath = t.Systemd, ""
-	}
-
-	profile, profilePath := spec.Profile, "spec.target.profile"
-	if t.Profile != "" {
-		profile, profilePath = t.Profile, ""
 	}
 
 	if len(arches) == 0 {
@@ -225,10 +235,15 @@ func (c *checker) target(t Target) effective {
 		}
 	}
 
-	if kernel != "" && kernel != "latest" {
-		k, err := ParseKernel(kernel)
+	switch {
+	case release != "" && profile != "":
+		c.diag(SeverityError, CodeKernel, profilePath, "", "target.kernel and target.profile exclude each other; give one")
+	case profile != "":
+		e.features = c.profile(profile, profilePath)
+	case release != "" && release != "latest":
+		k, err := ParseKernel(release)
 		if err != nil {
-			c.diag(SeverityError, CodeKernel, kernelPath, "", "%v", err)
+			c.diag(SeverityError, CodeKernel, releasePath, "", "%v", err)
 		}
 
 		e.kernel = k
@@ -242,12 +257,12 @@ func (c *checker) target(t Target) effective {
 		c.diag(SeverityError, CodeAction, fallbackPath, "", "actionFallback must be Error or Downgrade, not %q", fallback)
 	}
 
-	if sdVer != "" {
+	switch {
+	case sdVer != "":
 		e.systemd = c.release(sdVer, sdPath, "target.systemd")
-	}
-
-	if profile != "" {
-		c.diag(SeverityError, CodeUnsupported, profilePath, "", "target.profile is not supported yet")
+	case e.features != nil:
+		e.systemd = profileSystemd(e.features)
+		e.systemdFromProfile = e.systemd != 0
 	}
 
 	return e
@@ -413,16 +428,19 @@ func (c *checker) actionIssues(issues []actionIssue, base, actionPath, rule stri
 }
 
 // kernelAction reports an action the target kernel does not have, when the
-// fallback is to fail.
+// fallback is to fail or the target lacks the replacement too.
 func (c *checker) kernelAction(act seccomp.Action, name, path, rule string) {
-	if c.t.kernel.IsZero() || c.t.fallback != seccomp.FallbackError {
+	if c.t.hasAction(act) || (c.t.fallback == seccomp.FallbackDowngrade && c.t.hasAction(seccomp.ActKillThread)) {
 		return
 	}
 
-	since := seccomp.ActionSince(act)
-	if !c.t.kernel.AtLeast(since) {
-		c.diag(SeverityError, CodeKernelAction, path, rule, "action %s needs kernel %s, the target is %s (set actionFallback: Downgrade to replace it)", name, since, c.t.kernel)
+	if c.t.features != nil {
+		c.diag(SeverityError, CodeKernelAction, path, rule, "action %s is not available on %s (set actionFallback: Downgrade to replace it)", name, c.t.features.Name())
+
+		return
 	}
+
+	c.diag(SeverityError, CodeKernelAction, path, rule, "action %s needs kernel %s, the target is %s (set actionFallback: Downgrade to replace it)", name, seccomp.ActionSince(act), c.t.kernel)
 }
 
 // rules validates the rules.
@@ -525,7 +543,7 @@ func (c *checker) matchArgs(r *Rule) {
 
 	for _, a := range c.ruleArches(r) {
 		for _, name := range sortedKeys(names) {
-			if !presentOn(a, name, names[name], c.t.kernel) {
+			if !c.t.presentOn(a, name, names[name]) {
 				continue
 			}
 

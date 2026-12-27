@@ -4,7 +4,6 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/seccomp"
 )
 
@@ -205,22 +204,6 @@ func (e *expander) eval(list []string, explicit bool) nameSet {
 	}
 
 	return set
-}
-
-// presentOn reports whether name is a call of arch, and for a name that was
-// not written out, one that exists in kernel k.
-func presentOn(a seccomp.Arch, name string, explicit bool, k bpf.KernelVersion) bool {
-	if _, ok := a.Syscall(name); !ok {
-		return false
-	}
-
-	if explicit || k.IsZero() {
-		return true
-	}
-
-	since, ok := a.SyscallSince(name)
-
-	return !ok || k.AtLeast(since)
 }
 
 // allSyscallNames returns every name in the tables of the arches, sorted.

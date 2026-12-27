@@ -296,7 +296,10 @@ func (c *checker) layerTarget() Target {
 		t.Architectures = append(t.Architectures, a.String())
 	}
 
-	if !c.t.kernel.IsZero() {
+	switch {
+	case c.t.features != nil:
+		t.Profile = c.t.features.Name()
+	case !c.t.kernel.IsZero():
 		t.Kernel = c.t.kernel.String()
 	}
 
@@ -331,7 +334,7 @@ func (c *checker) dropEffect(e *Extends, base, name string, refs []*layerRef) {
 		for n, explicit := range names {
 			for i, tab := range tabs {
 				for _, a := range c.t.arches {
-					if presentOn(a, n, explicit, refs[i].chk.t.kernel) && tab.restricts(a, n) {
+					if refs[i].chk.t.presentOn(a, n, explicit) && tab.restricts(a, n) {
 						effect = true
 					}
 				}
@@ -377,7 +380,7 @@ func (r *layerRef) table() *table {
 
 		for _, a := range r.chk.t.arches {
 			for n, explicit := range d.names {
-				if !presentOn(a, n, explicit, r.chk.t.kernel) {
+				if !r.chk.t.presentOn(a, n, explicit) {
 					continue
 				}
 
@@ -829,7 +832,7 @@ func (c *checker) layerConflicts() (map[string]*conflict, []string) {
 				}
 			}
 
-			if len(list) == 0 && beats(ltab.def, act) && presentOn(a, name, true, c.t.kernel) {
+			if len(list) == 0 && beats(ltab.def, act) && c.t.presentOn(a, name, true) {
 				add(rule, r.name, "its default action at "+r.chk.doc.lookup("spec.defaultAction").String(), ltab.def, name)
 			}
 		}
@@ -866,7 +869,7 @@ func (c *checker) layerConflicts() (map[string]*conflict, []string) {
 
 		for _, a := range c.ruleArches(r) {
 			for _, name := range sortedKeys(names) {
-				if presentOn(a, name, names[name], c.t.kernel) && len(own.final[a][name]) == 0 {
+				if c.t.presentOn(a, name, names[name]) && len(own.final[a][name]) == 0 {
 					check(a, name, i, act)
 				}
 			}

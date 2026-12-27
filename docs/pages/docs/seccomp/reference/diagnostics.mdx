@@ -74,7 +74,7 @@ one.
 ### SP1006 {#sp1006}
 
 Error. The language has the feature, and this release does not support it yet.
-Today that is `target.profile`. Fix: remove the field.
+No field is reported this way at present.
 
 <CodeBlock language="console">{Structure}</CodeBlock>
 
@@ -142,15 +142,17 @@ rule's `architectures` or in `-arch`. The message lists the known ones.
 
 ### SP1024 {#sp1024}
 
-Error. A kernel version that does not parse, or older than 4.19, the oldest
-release whose system call tables are recorded. Write `MAJOR.MINOR` or
-`MAJOR.MINOR.PATCH` from 4.19 on, or `latest`. A bad `-kernel` or `-arch` on the
+Error. A target kernel that does not resolve: a version that does not parse or
+is older than 4.19, the oldest release whose system call tables are recorded,
+an unknown `target.profile`, or both `kernel` and `profile`. Write
+`MAJOR.MINOR` or `MAJOR.MINOR.PATCH` from 4.19 on, or `latest`, or name a
+profile such as `rhel-9.4`. A bad `-kernel`, `-profile` or `-arch` on the
 command line is a usage error (exit status 2) that names the flag instead.
 
 ### SP1025 {#sp1025}
 
 Error. An action that the target kernel does not have, such as `Notify` before
-Linux 5.0. Fix: raise `target.kernel`, or set `actionFallback: Downgrade` to
+Linux 5.0, or that the profile of the target lacks. Fix: raise `target.kernel`, or set `actionFallback: Downgrade` to
 replace the action with a stricter one (reported as SP2009).
 
 ### SP1026 {#sp1026}

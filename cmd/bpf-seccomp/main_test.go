@@ -714,3 +714,22 @@ func TestCompileSystemdGroups(t *testing.T) {
 		})
 	}
 }
+
+func TestProfileFlag(t *testing.T) {
+	ok := write(t, "ok.yaml", good)
+
+	code, out, errs := exec(t, "", "compile", "-to", "systemd", "-profile", "rhel-9.4", "-arch", "x86_64", ok)
+	if code != exitOK || !strings.Contains(out, "systemd 252 (el9) on") {
+		t.Errorf("compile -profile: %d %q %q", code, out, errs)
+	}
+
+	for _, args := range [][]string{
+		{"compile", "-to", "bpf", "-kernel", "6.1", "-profile", "rhel-9.4", ok},
+		{"lint", "-profile", "no-such", ok},
+	} {
+		code, out, errs := exec(t, "", args...)
+		if code != exitUsage || out != "" || !strings.Contains(errs, "-profile") {
+			t.Errorf("%v: %d %q %q", args, code, out, errs)
+		}
+	}
+}

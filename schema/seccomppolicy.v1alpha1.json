@@ -133,6 +133,10 @@
           "description": "A kernel release such as 5.10; the default is the latest.",
           "type": ["string", "number"]
         },
+        "profile": {
+          "description": "A distribution kernel profile such as rhel-9.4, in place of kernel.",
+          "type": "string"
+        },
         "systemd": {
           "description": "The systemd release of the drop-in dialect.",
           "type": ["string", "integer"]
@@ -140,7 +144,8 @@
         "actionFallback": {
           "enum": ["Error", "Downgrade"]
         }
-      }
+      },
+      "not": { "required": ["kernel", "profile"] }
     },
     "spec": {
       "type": "object",

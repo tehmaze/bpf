@@ -132,7 +132,9 @@ type Target struct {
 	// the latest.
 	Kernel string
 
-	// Profile names a distribution profile. Not supported yet.
+	// Profile names a distribution kernel profile of kernel.Profile, such as
+	// "rhel-9.4". It excludes Kernel; an override of either one replaces
+	// both of the document.
 	Profile string
 
 	// Systemd picks the dialect of a systemd drop-in: the release of systemd

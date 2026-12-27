@@ -35,13 +35,23 @@ func (c *checker) lintTarget() {
 		arches = append(arches, a.String())
 	}
 
-	kernel := "latest"
-	if !c.t.kernel.IsZero() {
-		kernel = c.t.kernel.String()
+	target := "kernel latest"
+
+	switch {
+	case c.t.features != nil:
+		target = "profile " + c.t.features.Name()
+	case !c.t.kernel.IsZero():
+		target = "kernel " + c.t.kernel.String()
 	}
 
-	c.diag(SeverityInfo, CodeTarget, "spec", "", "effective target: architectures %s, kernel %s, action fallback %s",
-		strings.Join(arches, ", "), kernel, fallbackName(c.t.fallback))
+	c.diag(SeverityInfo, CodeTarget, "spec", "", "effective target: architectures %s, %s, action fallback %s",
+		strings.Join(arches, ", "), target, fallbackName(c.t.fallback))
+
+	if v := c.t.features.Userspace().Systemd; v != "" && c.t.systemd == 0 {
+		c.diag(SeverityInfo, CodeTarget, "spec", "",
+			"profile %s has systemd %s, which has no group table; a drop-in is written for the newest release unless target.systemd names one",
+			c.t.features.Name(), v)
+	}
 }
 
 func fallbackName(f seccomp.ActionFallback) string {
@@ -106,7 +116,7 @@ func (c *checker) lintRules() {
 	tab := c.tabulate()
 
 	for _, dg := range tab.downgraded {
-		c.diag(SeverityInfo, CodeDowngrade, dg.path, dg.rule, "action %s is replaced by %s: the target kernel %s lacks it", dg.from, dg.to, c.t.kernel)
+		c.diag(SeverityInfo, CodeDowngrade, dg.path, dg.rule, "action %s is replaced by %s: the target kernel %s lacks it", dg.from, dg.to, c.t.kernelName())
 	}
 
 	listener := s.Runtime.ListenerPath != ""
@@ -153,7 +163,7 @@ func (c *checker) lintRules() {
 // kernel.
 func (c *checker) anyTarget(name string) bool {
 	for _, a := range c.t.arches {
-		if presentOn(a, name, false, c.t.kernel) {
+		if c.t.presentOn(a, name, false) {
 			return true
 		}
 	}
@@ -202,7 +212,7 @@ func (c *checker) lintArgs(r *Rule) {
 		var bypass, unknown, narrow []string
 
 		for _, name := range sortedKeys(names) {
-			if !slices.ContainsFunc(wide, func(a seccomp.Arch) bool { return presentOn(a, name, names[name], c.t.kernel) }) {
+			if !slices.ContainsFunc(wide, func(a seccomp.Arch) bool { return c.t.presentOn(a, name, names[name]) }) {
 				continue
 			}
 

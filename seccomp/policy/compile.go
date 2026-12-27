@@ -11,7 +11,9 @@ import (
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/cbpf"
+	"github.com/tehmaze/bpf/kernel"
 	"github.com/tehmaze/bpf/seccomp"
+	"github.com/tehmaze/bpf/seccomp/kernelset"
 	"github.com/tehmaze/bpf/seccomp/yamlprofile"
 )
 
@@ -32,8 +34,14 @@ type Compiled struct {
 	// Arches are the architectures of the target.
 	Arches []seccomp.Arch
 
-	// Kernel is the target kernel, the zero value for the latest.
+	// Kernel is the target kernel, the zero value for the latest and for a
+	// profile target.
 	Kernel bpf.KernelVersion
+
+	// Profile is the set of the distribution kernel the target names with
+	// target.profile, nil when it has none. Options.Features answers from
+	// it.
+	Profile *kernel.Set
 
 	// Runtime is the pass-through of the document.
 	Runtime Runtime
@@ -42,9 +50,19 @@ type Compiled struct {
 	// decides its action.
 	Sources []Source
 
-	// SystemdRelease is the release of the systemd dialect (target.systemd), 0 when
-	// the target has none.
+	// SystemdRelease is the release of the systemd dialect: target.systemd,
+	// or else the release of the profile of the target. 0 when there is
+	// neither, or no table for the release of the profile.
 	SystemdRelease int
+
+	// SystemdBuild is the distribution build of SystemdRelease that the
+	// profile of the target runs, such as "el9" (see seccomp.SystemdBuilds).
+	// "" for the upstream release.
+	SystemdBuild string
+
+	// systemdFromProfile is set when SystemdRelease is the release of the
+	// profile, which a SystemdOptions.Build of another release overrides.
+	systemdFromProfile bool
 
 	// Diags are the warnings and infos of Lint for the target.
 	Diags Diagnostics
@@ -177,15 +195,20 @@ func (d *Document) Compile(t Target) (*Compiled, error) {
 		Sources:        src,
 		Arches:         p.Arches,
 		Kernel:         c.t.kernel,
+		Profile:        c.t.features,
 		Runtime:        d.Spec.Runtime,
 		SystemdRelease: c.t.systemd,
+		SystemdBuild:   profileBuild(c.t.features, c.t.systemd),
 		doc:            d,
 		own:            p,
+
+		systemdFromProfile: c.t.systemdFromProfile,
 	}
 
 	out.Options = seccomp.CompileOptions{
 		ByteOrder:      binary.LittleEndian,
 		Kernel:         c.t.kernel,
+		Features:       kernelset.Features(c.t.features),
 		ActionFallback: c.t.fallback,
 	}
 
@@ -229,11 +252,7 @@ func (c *checker) build(tab *table) (*seccomp.Policy, []Source) {
 // fall applies the action fallback of the target to act. changed reports
 // whether it was replaced.
 func (c *checker) fall(act seccomp.Action) (res seccomp.Action, changed bool) {
-	if c.t.kernel.IsZero() || c.t.fallback != seccomp.FallbackDowngrade {
-		return act, false
-	}
-
-	if c.t.kernel.AtLeast(seccomp.ActionSince(act)) {
+	if c.t.fallback != seccomp.FallbackDowngrade || c.t.hasAction(act) {
 		return act, false
 	}
 
@@ -288,7 +307,7 @@ func (c *checker) tabulate() *table {
 
 		for _, a := range c.ruleArches(r) {
 			for name, explicit := range names {
-				if !presentOn(a, name, explicit, c.t.kernel) {
+				if !c.t.presentOn(a, name, explicit) {
 					if _, ok := a.Syscall(name); ok {
 						tab.gated[a][name] = true
 					}

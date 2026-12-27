@@ -28,15 +28,16 @@ const (
 // SystemdOptions tunes Compiled.Systemd.
 type SystemdOptions struct {
 	// Release is the systemd release the drop-in is written for. 0 takes
-	// target.systemd of the compiled policy, and the newest release
-	// when that is unset too.
+	// Compiled.SystemdRelease, and the newest release when that is 0 too.
 	Release int
 
 	// Build selects a distribution build of the release whose group tables
 	// differ from the upstream one: "el9" (systemd 252) or "el10"
 	// (systemd 257), see seccomp.SystemdBuilds. It decides which groups
 	// Groups may compress system call lists into. With no release given, the
-	// release is the newest that has the build. It excludes GroupTable.
+	// release is the newest that has the build. It excludes GroupTable. ""
+	// takes Compiled.SystemdBuild when the release has it and GroupTable is
+	// unset.
 	Build string
 
 	// GroupTable is the groups of the systemd that will read the drop-in, from
@@ -109,6 +110,11 @@ func (c *Compiled) Systemd(o SystemdOptions) ([]byte, Diagnostics, error) {
 		return nil, nil, fmt.Errorf("policy: SystemdOptions.Build and GroupTable are both set; use one: %w", seccomp.ErrSystemdGroups)
 	}
 
+	// A build asked for outweighs the release a profile suggests.
+	if o.Release == 0 && o.Build != "" && c.systemdFromProfile && !slices.Contains(seccomp.SystemdBuilds(rel), o.Build) {
+		rel = 0
+	}
+
 	if rel == 0 && o.Build != "" {
 		for _, r := range slices.Backward(seccomp.SystemdReleases()) {
 			if slices.Contains(seccomp.SystemdBuilds(r), o.Build) {
@@ -137,6 +143,10 @@ func (c *Compiled) Systemd(o SystemdOptions) ([]byte, Diagnostics, error) {
 		return nil, nil, fmt.Errorf("policy: no systemd table for release %d (known: %v)", rel, seccomp.SystemdReleases())
 	}
 
+	if o.Build == "" && o.GroupTable == nil && slices.Contains(seccomp.SystemdBuilds(rel), c.SystemdBuild) {
+		o.Build = c.SystemdBuild
+	}
+
 	native := o.Native
 	if native == 0 {
 		native = inferNative(c.Policy.Arches)
@@ -147,12 +157,20 @@ func (c *Compiled) Systemd(o SystemdOptions) ([]byte, Diagnostics, error) {
 		return nil, infos, err
 	}
 
+	// systemd's libseccomp knows the calls of the kernel it was built for,
+	// taken to be that of the profile until a name table of the
+	// distribution's libseccomp replaces this.
+	libKernel := c.Kernel
+	if c.Profile != nil {
+		libKernel = c.Profile.Kernel()
+	}
+
 	lib := seccomp.SystemdOptions{
 		Release:    rel,
 		Build:      o.Build,
 		GroupTable: o.GroupTable,
 		Native:     native,
-		Kernel:     c.Kernel,
+		Kernel:     libKernel,
 		Groups:     o.Groups,
 		NoReset:    o.NoReset,
 		Comment:    c.systemdHeader(rel, native, o),

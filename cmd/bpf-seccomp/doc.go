@@ -12,15 +12,17 @@
 // FILE is a policy file, or "-" for standard input. In place of a file,
 // -builtin NAME selects a shipped baseline such as internet-facing-daemon.
 //
-// The flags -arch, -kernel, -fallback and -systemd override the target of the
-// policy: a comma-separated list of architectures, a kernel release such as
-// 5.10, Error or Downgrade for an action the kernel lacks, and the systemd
-// release that reads a drop-in.
+// The flags -arch, -kernel, -profile, -fallback and -systemd override the
+// target of the policy: a comma-separated list of architectures, a kernel
+// release such as 5.10, a distribution kernel profile such as rhel-9.4, Error
+// or Downgrade for an action the kernel lacks, and the systemd release that
+// reads a drop-in. -kernel and -profile exclude each other, and either one
+// replaces both the kernel and the profile of the policy.
 //
 // A diagnostic is printed as FILE:LINE:COL: error SPxxxx: message, or as
 // FILE: error SPxxxx: message when it has no position. A file that is not
-// YAML is reported the same way. An invalid -arch or -kernel is a usage
-// error that names the flag.
+// YAML is reported the same way. An invalid -arch, -kernel or -profile is a
+// usage error that names the flag.
 //
 // validate prints the errors of each file and exits 1 if there are any. lint
 // prints the warnings and infos besides. compile writes OCI seccomp JSON,

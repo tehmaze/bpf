@@ -1,0 +1,8 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: profile-unknown
+spec:
+  defaultAction: Allow
+  target:
+    profile: rhel-9.40

@@ -1029,7 +1029,8 @@ func (w *walker) checkStackDepth() error {
 // checkFuncLoads rejects a path that loads the address of a subprogram that no
 // path runs. The kernel drops the code of the subprogram, and then finds no
 // function at the address when it compiles the others. A program whose main
-// function is all that runs has no others.
+// function is all that runs has no others. Linux 7.4 keeps a subprogram
+// whose address is taken, with a trap for its code.
 func (w *walker) checkFuncLoads() error {
 	live := 0
 	for _, ran := range w.ran {
@@ -1037,7 +1038,7 @@ func (w *walker) checkFuncLoads() error {
 			live++
 		}
 	}
-	if live < 2 {
+	if live < 2 || w.c.since(7, 4) {
 		return nil
 	}
 	for _, pc := range w.funcLoads {

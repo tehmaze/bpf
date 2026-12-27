@@ -71,7 +71,7 @@ var callDepthCases = []walkCase{
 		a.Emit(ebpf.StDW(r10, -16, 0))
 		exit0(a)
 	}, want: "combined stack size of 3 calls", insn: 4, kind: KindLimit},
-	{name: "address of a function that never runs", prog: func(a *ebpf.Assembler) {
+	{name: "address of a function that never runs", opts: onKernel(7, 3), prog: func(a *ebpf.Assembler) {
 		a.Call("f")
 		exit0(a)
 		a.Label("f")
@@ -80,6 +80,15 @@ var callDepthCases = []walkCase{
 		a.Label("g")
 		exit0(a)
 	}, want: "address of a function that never runs", insn: 3, kind: KindOther},
+	{name: "address of a function that never runs on 7.4", opts: onKernel(7, 4), prog: func(a *ebpf.Assembler) {
+		a.Call("f")
+		exit0(a)
+		a.Label("f")
+		loadG(a)
+		exit0(a)
+		a.Label("g")
+		exit0(a)
+	}},
 	{name: "address before the kernel had callbacks", opts: onKernel(5, 10), prog: func(a *ebpf.Assembler) {
 		skipped(loadG)(a)
 		exit0(a)

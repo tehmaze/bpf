@@ -32,7 +32,7 @@ func TestProbeReadVMMemory(t *testing.T) {
 				var ptr uint64
 				if region == "stack" {
 					r.m.enterFrame(0)
-					copy(r.m.stacks[0][stackSize-16:], src)
+					copy(r.m.stacks[0][maxStack-16:], src)
 					ptr = stackPtr(0) - 16
 				} else {
 					var err error
@@ -54,7 +54,7 @@ func TestProbeReadVMMemory(t *testing.T) {
 		for _, id := range userSide {
 			r := newProbeVM(t, env, nil)
 			r.m.enterFrame(0)
-			copy(r.m.stacks[0][stackSize-16:], src)
+			copy(r.m.stacks[0][maxStack-16:], src)
 			r.buf[0] = 9
 			if got := r.call(id, r.ptr, 4, stackPtr(0)-16); got != negE(eFAULT) || r.buf[0] != 0 {
 				t.Errorf("helper %d = %#x, buf %v", id, got, r.buf[:4])

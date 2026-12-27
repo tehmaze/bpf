@@ -119,6 +119,12 @@ func WithHelpers(h *HelperSet) Option {
 // region, bounds and writability and fails with [bpf.ErrOutOfBounds] on a
 // violation. Pointer arithmetic is plain 64-bit arithmetic; an offset that
 // leaves its region is caught when it is dereferenced.
+//
+// R10 points to the top of the frame's stack, and the frame can use the 512
+// bytes below it. It can use 2048 bytes when the target of [WithKernel] or
+// [WithFeatures] (by default the newest kernel) is Linux 7.4 or later on
+// x86_64, arm64 or no particular architecture, and the program does not call
+// bpf_clone_redirect. The target of a tail call has its own limit.
 type VM struct {
 	ops   []op
 	limit uint64
@@ -134,6 +140,10 @@ type VM struct {
 	// name, resolved once by New; such an op's target indexes it. A nil
 	// entry means the map has no value for key 0.
 	vals [][]byte
+
+	// stack is the stack a frame of this program may use, see
+	// since.StackBudget.
+	stack int
 
 	// netOff is the network header index, or -1.
 	netOff int
@@ -200,6 +210,7 @@ func New(insns []Instruction, opts ...Option) (*VM, error) {
 	}
 	vm := &VM{ops: ops, limit: cfg.limit, maps: cfg.maps, fns: fns, helpers: cfg.helpers.snapshot(), netOff: -1, timers: cfg.timers, ksyms: cfg.ksyms, unverified: unverified, ctxSize: out.CtxSize}
 	vm.kver, _ = cfg.features.Mainline()
+	vm.stack = cfg.stackBudget(insns)
 	vm.probeMem = cfg.hasProgType && probesBTFLoads(cfg.progType)
 	if cfg.hasNet {
 		vm.netOff = cfg.netOff

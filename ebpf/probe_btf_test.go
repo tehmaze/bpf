@@ -41,7 +41,7 @@ func probeLoadProg(addr uint64, off int16, size int, signed bool) []ebpf.Instruc
 // rewrites into probe loads, with and without kernel memory, and still
 // faults in the other types.
 func TestProbeLoadThroughBTFPointer(t *testing.T) {
-	const stackTop = 4<<32 | 512 // frame pointer of frame 0
+	const stackTop = 4<<32 | 2048 // frame pointer of frame 0
 	loads := []struct {
 		name   string
 		addr   uint64

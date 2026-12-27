@@ -82,11 +82,12 @@
 // # Memory model
 //
 // A pointer is a 64-bit value, region<<32 | offset. Region 1 is the context,
-// region 2 the packet, each call frame has its own 512-byte stack region, and
-// each map value that a run looks up becomes a region of its own. Region 0
-// is never valid, so a NULL pointer faults. Every load, store and atomic
-// checks region, bounds and writability, and a violation fails the run with
-// [bpf.ErrOutOfBounds]. Pointer arithmetic is plain 64-bit arithmetic: an
+// region 2 the packet, each call frame has a stack region of its own, and
+// each map value that a run looks up becomes a region of its own. A frame has
+// 512 bytes of stack, or 2048 where Linux 7.4 allows that much, see [VM].
+// Region 0 is never valid, so a NULL pointer faults. Every load, store and
+// atomic checks region, bounds and writability, and a violation fails the run
+// with [bpf.ErrOutOfBounds]. Pointer arithmetic is plain 64-bit arithmetic: an
 // offset that leaves its region is caught when it is dereferenced.
 //
 // # Arithmetic

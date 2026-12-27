@@ -330,7 +330,7 @@ func TestEntryRegisters(t *testing.T) {
 		t.Errorf("r1 with empty mem = %#x, want 0", got)
 	}
 	got, _ = run(t, prog(movX(R0, R10), exit()), nil)
-	if got != uint64(regionStack0)<<32|stackSize {
+	if got != uint64(regionStack0)<<32|maxStack {
 		t.Errorf("r10 = %#x", got)
 	}
 	vm, _ := New(prog(movX(R0, R3), alu64X(ALUAdd, R0, R4), alu64X(ALUAdd, R0, R5), alu64X(ALUAdd, R0, R2), exit()))
@@ -441,9 +441,9 @@ func TestOutOfBounds(t *testing.T) {
 		{"pointer wraps below region", prog(alu64K(ALUSub, R1, 1), ldx(SizeB, R0, R1, 0), exit()), mem, 1},
 		{"stack overflow", prog(ldx(SizeB, R0, R10, 0), exit()), nil, 0},
 		{"stack overflow dw", prog(ldx(SizeDW, R0, R10, -4), exit()), nil, 0},
-		{"stack underflow", prog(ldx(SizeB, R0, R10, -513), exit()), nil, 0},
+		{"stack underflow", prog(ldx(SizeB, R0, R10, -2049), exit()), nil, 0},
 		{"stack write overflow", prog(st(SizeW, R10, 0, 1), exit()), nil, 0},
-		{"stack write underflow", prog(st(SizeDW, R10, -520, 1), exit()), nil, 0},
+		{"stack write underflow", prog(st(SizeDW, R10, -2056, 1), exit()), nil, 0},
 		{"null read", prog(movK(R1, 0), ldx(SizeB, R0, R1, 0), exit()), mem, 1},
 		{"null read empty mem", prog(ldx(SizeB, R0, R1, 0), exit()), nil, 0},
 		{"null write", prog(movK(R1, 0), st(SizeDW, R1, 0, 1), exit()), mem, 1},

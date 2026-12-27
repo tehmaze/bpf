@@ -1,6 +1,8 @@
 package verifier
 
 import (
+	"slices"
+
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/internal/since"
@@ -80,33 +82,14 @@ func (c *config) limits() limits {
 	return l
 }
 
-// helperCloneRedirect is the ID of bpf_clone_redirect.
-const helperCloneRedirect = 13
-
 // stackBudget returns the stack p may use, per frame and combined over a call
-// chain, for a target whose frame limit is stack. Linux 7.4 raised it for
-// programs that a JIT of x86_64 or arm64 compiles. The interpreter and
-// offloaded programs keep MAX_BPF_STACK, and so does a program that calls
-// bpf_clone_redirect anywhere, since that helper runs programs on top of its
-// caller's frame. A set without an architecture, as [WithKernel] gives,
-// counts as x86_64, and the target is taken to have the JIT on. A frame
-// limit other than MAX_BPF_STACK is left as it is.
+// chain, for a target whose frame limit is stack. See [since.StackBudget]; the
+// interpreter of package ebpf follows the same rule.
 func (c *config) stackBudget(p *Program, stack int) int {
-	large, ok := since.LimitAt("stack_jit", c.features.Kernel())
-	if !ok || stack != defaultStack {
-		return stack
-	}
-	switch c.features.Arch() {
-	case "", "x86_64", "aarch64":
-	default:
-		return stack
-	}
-	for _, in := range p.Instructions {
-		if in.Op == ebpf.OpCall && in.Src == ebpf.CallHelper && in.Imm == helperCloneRedirect {
-			return stack
-		}
-	}
-	return int(large) //nolint:gosec // a few KB
+	clone := slices.ContainsFunc(p.Instructions, func(in ebpf.Instruction) bool {
+		return in.Op == ebpf.OpCall && in.Src == ebpf.CallHelper && in.Imm == since.HelperCloneRedirect
+	})
+	return since.StackBudget(c.features.Kernel(), c.features.Arch(), stack, clone)
 }
 
 // boundedLoops reports whether the target kernel's verifier accepts

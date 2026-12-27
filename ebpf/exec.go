@@ -271,6 +271,10 @@ func (m *machine) loop(pc, base int) (uint64, error) {
 						ops = vm.ops
 						r[0], r[1] = 0, c.R1
 						r[6], r[7], r[8], r[9] = 0, 0, 0, 0
+						// The target has a frame of its own, with
+						// its own budget; what the caller left in it
+						// stays.
+						m.mapStack(0)
 						r[10] = stackPtr(0)
 						c.reset()
 						pc = 0
@@ -370,6 +374,9 @@ func (m *machine) loop(pc, base int) (uint64, error) {
 			n := sizeBytes[o.code>>3&3]
 			addr := r[o.src&15] + uint64(int64(o.off))
 			b := m.slice(addr, n, false)
+			if b == nil && m.growStack(addr) {
+				b = m.slice(addr, n, false)
+			}
 			if b == nil {
 				if m.ctx != nil && addr>>32 == regionCtx {
 					v, err := m.ctxLoad(addr, n, Mode(o.code&0xe0) == ModeMEMSX)
@@ -449,6 +456,9 @@ func (m *machine) loop(pc, base int) (uint64, error) {
 				continue
 			}
 			b := m.slice(addr, n, true)
+			if b == nil && m.growStack(addr) {
+				b = m.slice(addr, n, true)
+			}
 			if b == nil {
 				if m.ctx != nil && addr>>32 == regionCtx {
 					v := o.imm64
@@ -583,7 +593,7 @@ func putUint(b []byte, n, v uint64) {
 // the access was valid. Like the atomics, a read of memory that other runs
 // can reach is done under their lock.
 func (m *machine) loadAcquire(addr, n uint64) (uint64, bool) {
-	b := m.slice(addr, n, false)
+	b := m.access(addr, n, false)
 	if b == nil {
 		return 0, false
 	}
@@ -612,7 +622,7 @@ func (m *machine) atomic(r *[16]uint64, o *op, addr uint64) bool {
 	if w {
 		n = 4
 	}
-	b := m.slice(addr, n, true)
+	b := m.access(addr, n, true)
 	if b == nil || m.regions[addr>>32].unreadable {
 		return false
 	}

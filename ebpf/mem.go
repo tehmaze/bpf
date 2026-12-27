@@ -9,6 +9,7 @@ import (
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/ctx"
 	"github.com/tehmaze/bpf/ebpf/maps"
+	"github.com/tehmaze/bpf/internal/since"
 )
 
 // Memory regions. A pointer is uint64(regionID)<<32 | offset.
@@ -80,8 +81,14 @@ var ErrRegionLimit = fmt.Errorf("%w: too many map value regions in one run", bpf
 var atomicMu sync.Mutex
 
 const (
-	// stackSize is the size of one call frame's stack.
+	// stackSize is the stack of one call frame that every program has
+	// mapped from the start. Linux 7.4 lets some programs use more, up to
+	// maxStack, which is mapped when a frame first reaches for it.
 	stackSize = 512
+
+	// maxStack is the size of the storage of a frame's stack, and the offset
+	// of the frame pointer in its region.
+	maxStack = since.MaxStack
 
 	// maxFrames is the maximum call depth, including the outermost frame.
 	maxFrames = 8
@@ -97,6 +104,10 @@ type region struct {
 
 	// unreadable marks the values of a map with maps.FlagWronlyProg.
 	unreadable bool
+
+	// base is the region offset of buf[0]. It is 0 but for a stack that
+	// does not have its whole storage mapped.
+	base uint32
 }
 
 // frame is a saved caller context of a bpf-to-bpf call.
@@ -111,7 +122,7 @@ type machine struct {
 	regs    [16]uint64
 	regions []region
 	frames  [maxFrames]frame
-	stacks  [maxFrames][stackSize]byte
+	stacks  [maxFrames][maxStack]byte
 
 	// vm is the program being executed; it changes on a tail call.
 	vm        *VM
@@ -247,6 +258,10 @@ func (m *machine) release() {
 // slice returns the n bytes at addr, or nil if addr is NULL, outside its
 // region, in a read-only region (for a write) or in a write-only one (for a
 // read). n must be at least 1.
+//
+// It only sees what is mapped. An access that a program makes goes through
+// [machine.access] or, inline, asks [machine.growStack] after a nil. The two
+// are apart so that slice stays small enough to inline.
 func (m *machine) slice(addr uint64, n uint64, write bool) []byte {
 	id := addr >> 32
 	if id >= uint64(len(m.regions)) {
@@ -254,8 +269,9 @@ func (m *machine) slice(addr uint64, n uint64, write bool) []byte {
 	}
 	r := &m.regions[id]
 	// n comes from the guest (through Call.Bytes) and may be huge: compare
-	// without adding, which could wrap around.
-	off := uint64(uint32(addr))
+	// without adding, which could wrap around. An offset below base wraps to
+	// a huge one.
+	off := uint64(uint32(addr)) - uint64(r.base)
 	size := uint64(len(r.buf))
 	if n > size || off > size-n || (write && !r.writable) || (!write && r.unreadable) {
 		return nil
@@ -263,17 +279,53 @@ func (m *machine) slice(addr uint64, n uint64, write bool) []byte {
 	return r.buf[off : off+n]
 }
 
+// access is slice for an address that may be in a part of a stack that is not
+// mapped yet.
+func (m *machine) access(addr, n uint64, write bool) []byte {
+	b := m.slice(addr, n, write)
+	if b == nil && m.growStack(addr) {
+		b = m.slice(addr, n, write)
+	}
+	return b
+}
+
+// growStack maps the rest of the stack that the program may use, zeroed, when
+// addr is in the part of a frame's stack that is within the program's budget
+// but not mapped yet. It reports whether it did: the region then starts at or
+// below addr, so asking again for the same address is false.
+func (m *machine) growStack(addr uint64) bool {
+	f := addr>>32 - regionStack0
+	if f >= maxFrames || m.vm == nil {
+		return false
+	}
+	r := &m.regions[regionStack0+f]
+	low := uint32(maxStack - m.vm.stack) //nolint:gosec // 0 to maxStack-stackSize
+	if off := uint32(addr); r.buf == nil || off < low || off >= r.base {
+		return false
+	}
+	clear(m.stacks[f][low:r.base])
+	r.buf, r.base = m.stacks[f][low:], low
+	return true
+}
+
 // stackPtr returns the frame pointer value of the given frame: the top of
 // its stack.
 func stackPtr(frame int) uint64 {
-	return uint64(regionStack0+frame)<<32 | stackSize
+	return uint64(regionStack0+frame)<<32 | maxStack
 }
 
-// enterFrame maps a fresh, zeroed stack for the frame.
+// enterFrame maps a fresh, zeroed stack for the frame. Only the top
+// stackSize bytes are zeroed and mapped; see growStack.
 func (m *machine) enterFrame(f int) {
 	m.loops[f] = maxMayGoto
-	m.stacks[f] = [stackSize]byte{}
-	m.regions[regionStack0+f] = region{buf: m.stacks[f][:], writable: true}
+	clear(m.stacks[f][maxStack-stackSize:])
+	m.mapStack(f)
+}
+
+// mapStack maps the top stackSize bytes of the frame's stack, keeping what
+// they hold.
+func (m *machine) mapStack(f int) {
+	m.regions[regionStack0+f] = region{buf: m.stacks[f][maxStack-stackSize:], base: maxStack - stackSize, writable: true}
 }
 
 // leaveFrame unmaps the stack of the frame so stale pointers fault.

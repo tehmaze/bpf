@@ -3,6 +3,7 @@ package ebpf
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf/progs"
@@ -229,6 +230,21 @@ func (c *config) verdict(st kernel.State) verdict {
 		return verdictNotMeasured
 	}
 	return verdictOK
+}
+
+// stackBudget returns the stack a frame of the program insns may use on the
+// target, the rule that the verifier of package verifier follows too.
+func (c *config) stackBudget(insns []Instruction) int {
+	stack := uint64(stackSize)
+	if v, st := c.features.Limit(kernel.LimitStack); st == kernel.Present && v > 0 {
+		stack = v
+	}
+	clone := slices.ContainsFunc(insns, func(in Instruction) bool {
+		return in.Op == OpCall && in.Src == CallHelper && in.Imm == since.HelperCloneRedirect
+	})
+	n := since.StackBudget(c.features.Kernel(), c.features.Arch(), int(stack), clone) //nolint:gosec // a few KB
+	// No release has less than stackSize, or more than maxStack.
+	return min(max(n, stackSize), maxStack)
 }
 
 // mainline returns the release of a mainline set, as given to [WithKernel].

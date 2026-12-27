@@ -7,6 +7,7 @@ import (
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/ebpf"
 	"github.com/tehmaze/bpf/ebpf/progs"
+	"github.com/tehmaze/bpf/internal/since"
 	"github.com/tehmaze/bpf/kernel"
 )
 
@@ -28,7 +29,7 @@ func TestStackBudget(t *testing.T) {
 	}
 	// The redirect is behind a branch that no path takes.
 	redirects := []ebpf.Instruction{ebpf.StDW(r10, -520, 0), ebpf.Mov64Imm(r0, 0), ebpf.JeqImm(r0, 0, 1),
-		ebpf.CallImm(helperCloneRedirect), ebpf.Exit()}
+		ebpf.CallImm(since.HelperCloneRedirect), ebpf.Exit()}
 
 	const below = "invalid write to stack R10 off=-520 size=8"
 	for _, tc := range []struct {

@@ -208,3 +208,7 @@ func (rc *recorder) files(report *ProbeReport) (map[string][]byte, error) {
 	}
 	return out, nil
 }
+
+// NeverExecute reports whether the execution method of the system call probe
+// leaves the call name alone.
+func NeverExecute(name string) bool { return neverExecute[name] }

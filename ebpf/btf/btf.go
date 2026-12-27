@@ -41,12 +41,16 @@ const (
 	KindDeclTag
 	KindTypeTag
 	KindEnum64
+	KindLocParam
+	KindLocProto
+	KindLocSec
 )
 
 var kindNames = [...]string{
 	"VOID", "INT", "PTR", "ARRAY", "STRUCT", "UNION", "ENUM", "FWD", "TYPEDEF",
 	"VOLATILE", "CONST", "RESTRICT", "FUNC", "FUNC_PROTO", "VAR", "DATASEC",
 	"FLOAT", "DECL_TAG", "TYPE_TAG", "ENUM64",
+	"LOC_PARAM", "LOC_PROTO", "LOCSEC",
 }
 
 // String returns the kind's name as bpftool prints it, such as "FUNC_PROTO".
@@ -69,13 +73,16 @@ type Type struct {
 	// ID is the type's index in [Spec.Types]; 0 is void.
 	ID uint32
 
+	// Kind is the kind of the type. The parts of a LOC_PARAM, LOC_PROTO and
+	// LOCSEC, the call sites of inlined functions that Linux 7.4 added, are
+	// not decoded: only the name, the size and Vlen are set.
 	Kind Kind
 
 	// Name is the type's name; empty for anonymous types.
 	Name string
 
-	// Size is the size in bytes of INT, STRUCT, UNION, ENUM, ENUM64, FLOAT
-	// and DATASEC types.
+	// Size is the size in bytes of INT, STRUCT, UNION, ENUM, ENUM64, FLOAT,
+	// DATASEC and LOC_PARAM types.
 	Size uint32
 
 	// Ref is the referenced type of PTR, TYPEDEF, VOLATILE, CONST, RESTRICT,
@@ -229,8 +236,12 @@ func countTypes(o binary.ByteOrder, sec []byte) int {
 			extra = 4
 		case KindArray:
 			extra = 12
-		case KindStruct, KindUnion, KindDatasec, KindEnum64:
+		case KindStruct, KindUnion, KindDatasec, KindEnum64, KindLocSec:
 			extra = 12 * vlen
+		case KindLocParam:
+			extra = 4 + 4*vlen
+		case KindLocProto:
+			extra = 4 * vlen
 		case KindEnum, KindFuncProto:
 			extra = 8 * vlen
 		}
@@ -288,8 +299,12 @@ func (b *Spec) parseTypes(sec []byte) error {
 			extra = 4
 		case KindArray:
 			extra = 12
-		case KindStruct, KindUnion, KindDatasec, KindEnum64:
+		case KindStruct, KindUnion, KindDatasec, KindEnum64, KindLocSec:
 			extra = 12 * uint64(t.Vlen)
+		case KindLocParam:
+			extra = 4 + 4*uint64(t.Vlen)
+		case KindLocProto:
+			extra = 4 * uint64(t.Vlen)
 		case KindEnum, KindFuncProto:
 			extra = 8 * uint64(t.Vlen)
 		case KindPtr, KindFwd, KindTypedef, KindVolatile, KindConst, KindRestrict,
@@ -332,7 +347,7 @@ func (b *Spec) parseTypes(sec []byte) error {
 				}
 				t.Enums = append(t.Enums, Enumerator{Name: en, Value: v})
 			}
-		case KindFloat:
+		case KindFloat, KindLocParam:
 			t.Size = sizeType
 		case KindStruct, KindUnion:
 			t.Size = sizeType

@@ -3,6 +3,7 @@ package btf
 import (
 	"encoding/binary"
 	"errors"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -151,6 +152,36 @@ func checkAttrs(t *testing.T, ty *Type, rest string) {
 		}
 		if got != want {
 			t.Errorf("[%d] %v %q: %s = %v, want %v", ty.ID, ty.Kind, ty.Name, k, got, want)
+		}
+	}
+}
+
+// TestParseLocations parses the three kinds of Linux 7.4 that describe the
+// call sites of inlined functions. Their parts are skipped, so the types after
+// each of them must still be found.
+func TestParseLocations(t *testing.T) {
+	b := newBuilder()
+	intT := b.int("int", 4)
+	proto := b.proto(0, [2]any{"x", intT})
+	fn := b.ref(KindFunc, "f", proto)
+	param := b.add(KindLocParam, "", false, 2, 8, 0x28, 6, 16) // register 6 plus 16
+	locProto := b.add(KindLocProto, "", false, 1, 0, param)
+	b.add(KindLocSec, "inline.text", false, 1, 0, fn, locProto, 0x40)
+	last := b.ptr(intT)
+
+	spec, err := Parse(b.bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, want := range []Type{
+		{ID: param, Kind: KindLocParam, Size: 8, Vlen: 2},
+		{ID: locProto, Kind: KindLocProto, Vlen: 1},
+		{ID: locProto + 1, Kind: KindLocSec, Name: "inline.text", Vlen: 1},
+		{ID: last, Kind: KindPtr, Ref: intT},
+	} {
+		if got := spec.Type(want.ID); got == nil || !reflect.DeepEqual(*got, want) {
+			t.Errorf("type %d: got %+v, want %+v", want.ID, got, want)
 		}
 	}
 }

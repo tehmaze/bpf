@@ -108,4 +108,20 @@
 //
 //	BPF_CENSUS_TABLE=<census table> BPF_TETRAGON_KERNEL_STATS=<kernel verdicts> \
 //	BPF_CENSUS_COMMIT=<commit> go test -run TestTetragonKernelVerdictsFromTables ./cmd/bpf-census
+//
+// testdata/tools-verdicts.tsv and testdata/tools-agreement.md compare the
+// tools census with the kernel in the same way. TestToolsKernelStats loads
+// each program of the objects in TOOLS_DIR with the maps it uses, sized as
+// bpf-verify sizes them, and makes the hidden functions of the object static,
+// as libbpf does. It cannot prepare struct_ops programs, programs with
+// .kconfig externs, programs whose attach target the object or the kernel
+// does not give, or those with a CO-RE relocation or a strong extern that the
+// kernel cannot answer; they are recorded as blocked.
+// TestToolsKernelSoundness fails when the kernel refuses a program the census
+// verified. To refresh, run the census with -source tools, get each kernel's
+// verdicts with TestToolsKernelStats in a disposable kernel, concatenate the
+// TOOLS_STAT rows, and then:
+//
+//	BPF_CENSUS_TABLE=<census table> BPF_TOOLS_KERNEL_STATS=<kernel verdicts> \
+//	BPF_CENSUS_COMMIT=<commit> go test -run TestToolsKernelVerdictsFromTables ./cmd/bpf-census
 package main

@@ -172,7 +172,7 @@ func TestVerifyCommandReplay(t *testing.T) {
 	// The BTF of another release draws a warning, except between releases
 	// that enumerate the same helpers and types.
 	t.Run("foreign BTF", func(t *testing.T) {
-		alike := [][2]string{{"7.0", "7.1"}, {"7.2", "7.3"}}
+		alike := [][2]string{{"7.0", "7.1"}, {"7.2", "7.3"}, {"7.2", "7.4"}, {"7.3", "7.4"}}
 		file := filepath.Join("..", "..", "..", "..", "ebpf", "testdata", "object", "lines.bpfel.o")
 		series := kernelbtf.Versions()
 		for _, from := range series[1:] {

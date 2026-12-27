@@ -13,7 +13,6 @@ import (
 	"github.com/tehmaze/bpf/cbpf"
 	"github.com/tehmaze/bpf/kernel"
 	"github.com/tehmaze/bpf/seccomp"
-	"github.com/tehmaze/bpf/seccomp/kernelset"
 	"github.com/tehmaze/bpf/seccomp/yamlprofile"
 )
 
@@ -77,6 +76,9 @@ type Compiled struct {
 
 	// own is the policy of the document without its layers.
 	own *seccomp.Policy
+
+	// tables are what the document and its layers decide per architecture.
+	tables []*table
 
 	// parts are the layers and own, in the order they are installed, with
 	// the sources of their rules, their names and documents.
@@ -151,6 +153,10 @@ type table struct {
 	// group named for kernels newer than the target: it is left out there.
 	gated map[seccomp.Arch]map[string]bool
 
+	// named[arch][name] is set for a call that a rule names and the target
+	// has on arch.
+	named map[seccomp.Arch]map[string]bool
+
 	// downgraded lists the actions replaced for the target kernel.
 	downgraded []downgrade
 }
@@ -195,12 +201,13 @@ func (d *Document) Compile(t Target) (*Compiled, error) {
 		Sources:        src,
 		Arches:         p.Arches,
 		Kernel:         c.t.kernel,
-		Profile:        c.t.features,
+		Profile:        c.t.profile,
 		Runtime:        d.Spec.Runtime,
 		SystemdRelease: c.t.systemd,
-		SystemdBuild:   profileBuild(c.t.features, c.t.systemd),
+		SystemdBuild:   profileBuild(c.t.profile, c.t.systemd),
 		doc:            d,
 		own:            p,
+		tables:         []*table{tab},
 
 		systemdFromProfile: c.t.systemdFromProfile,
 	}
@@ -208,7 +215,7 @@ func (d *Document) Compile(t Target) (*Compiled, error) {
 	out.Options = seccomp.CompileOptions{
 		ByteOrder:      binary.LittleEndian,
 		Kernel:         c.t.kernel,
-		Features:       kernelset.Features(c.t.features),
+		Features:       c.t.features,
 		ActionFallback: c.t.fallback,
 	}
 
@@ -256,7 +263,7 @@ func (c *checker) fall(act seccomp.Action) (res seccomp.Action, changed bool) {
 		return act, false
 	}
 
-	return seccomp.ActKillThread, true
+	return replacement(act), true
 }
 
 // tabulate evaluates the rules for every call of every target architecture.
@@ -282,11 +289,13 @@ func (c *checker) tabulate() *table {
 	ex := &expander{user: c.user, systemd: c.sdRelease}
 
 	tab.gated = map[seccomp.Arch]map[string]bool{}
+	tab.named = map[seccomp.Arch]map[string]bool{}
 	all := map[seccomp.Arch]map[string][]contrib{}
 
 	for _, a := range c.t.arches {
 		all[a] = map[string][]contrib{}
 		tab.gated[a] = map[string]bool{}
+		tab.named[a] = map[string]bool{}
 	}
 
 	for i := range s.Rules {
@@ -316,6 +325,7 @@ func (c *checker) tabulate() *table {
 				}
 
 				tab.empty[i] = false
+				tab.named[a][name] = true
 
 				ct := contrib{action: act, rule: i}
 

@@ -419,6 +419,7 @@ func (c *checker) stack(out *Compiled) error {
 		tab := r.table()
 
 		p, src := r.chk.build(tab)
+		out.tables = append(out.tables, tab)
 
 		for i := range src {
 			src[i].Layer = r.name

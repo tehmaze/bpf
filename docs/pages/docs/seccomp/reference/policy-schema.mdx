@@ -145,8 +145,11 @@ in 6.5. `target.profile` names a kernel that was measured instead, such as
 - the systemd release of a drop-in when `target.systemd` is unset, and for
   RHEL, CentOS Stream and Oracle Linux the `el9` or `el10` build of it.
 
-A call that the profile has no answer for counts as present. That includes
-every call of an architecture other than the one the profile was measured on.
+A profile is measured on one architecture. The compat ABIs of that machine,
+`x86` and `x32` on x86_64 and `arm` on aarch64, follow its answers, except that
+a call they had before Linux 4.19 is never taken as absent from them. A call
+that the profile has no answer for counts as present, which includes every
+call of another family of architectures.
 
 <CodeBlock language="yaml" title="distro.yaml">{Distro}</CodeBlock>
 

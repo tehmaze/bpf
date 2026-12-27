@@ -55,8 +55,9 @@ type Report struct {
 	// [UnknownSyscallsErrno] answers before the filter runs, so that the rule
 	// is never consulted. This happens when the rule's number lies above the
 	// stub's limit: for a call that CompileOptions.Kernel or
-	// CompileOptions.Features does not have, and for a call that i386 reaches through socketcall or ipc, whose
-	// numbers the limit does not take into account.
+	// CompileOptions.Features does not have, and for a call that i386
+	// reaches through socketcall or ipc, whose numbers the limit does not
+	// take into account.
 	Stubbed []StubbedRule
 
 	// Unknown lists, per architecture in the order of [Policy.Arches], the

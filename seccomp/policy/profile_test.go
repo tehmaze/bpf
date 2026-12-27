@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/tehmaze/bpf/kernel"
 	"github.com/tehmaze/bpf/seccomp"
 )
 
@@ -178,5 +179,71 @@ func checkSystemdHeader(t *testing.T, c *Compiled, o SystemdOptions, want string
 
 	if !strings.Contains(string(out), want) {
 		t.Errorf("drop-in does not say %q:\n%s", want, out)
+	}
+}
+
+// The shipped baseline, which names all architectures, compiles to every
+// format for every distribution profile.
+func TestProfileTargetBaseline(t *testing.T) {
+	f, err := Builtin("internet-facing-daemon")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, info := range kernel.Profiles() {
+		if info.Distro == "mainline" {
+			continue
+		}
+
+		t.Run(info.Name, func(t *testing.T) {
+			c, err := f.Documents[0].Compile(Target{Profile: info.Name})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			native := seccomp.ArchX86_64
+			if c.Profile.Arch() == "aarch64" {
+				native = seccomp.ArchAARCH64
+			}
+
+			checkBaselineSystemd(t, c, native)
+
+			if _, err := c.Docker(); err != nil {
+				t.Errorf("docker: %v", err)
+			}
+
+			if _, err := c.BPF(); err != nil {
+				t.Errorf("bpf: %v", err)
+			}
+
+			// OCI has no rules per architecture.
+			one, err := f.Documents[0].Compile(Target{Profile: info.Name, Architectures: []string{native.String()}})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if _, err := one.OCI(); err != nil {
+				t.Errorf("oci: %v", err)
+			}
+		})
+	}
+}
+
+// checkBaselineSystemd compiles the baseline to a drop-in. Before systemd 251
+// one of its rules, new-namespaces, has no directive, and that is the only
+// thing a drop-in may be refused for.
+func checkBaselineSystemd(t *testing.T, c *Compiled, native seccomp.Arch) {
+	t.Helper()
+
+	_, _, err := c.Systemd(SystemdOptions{Native: native})
+	if err == nil {
+		return
+	}
+
+	diags := DiagnosticsOf(err)
+	old := c.SystemdRelease != 0 && c.SystemdRelease < 251
+
+	if !old || len(diags) != 1 || diags[0].Rule != "new-namespaces" {
+		t.Errorf("systemd %d: %v", c.SystemdRelease, err)
 	}
 }

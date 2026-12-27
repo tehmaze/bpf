@@ -486,6 +486,10 @@ func (c *Compiled) narrow(pol *seccomp.Policy, sources []Source, native seccomp.
 	var src []Source
 
 	for i, r := range pol.Rules {
+		if c.leftOut(r, out.Arches) {
+			continue
+		}
+
 		if len(r.Arches) > 0 {
 			r.Arches = slices.DeleteFunc(slices.Clone(r.Arches), func(a seccomp.Arch) bool { return !slices.Contains(fam, a) })
 			if len(r.Arches) == 0 {
@@ -513,6 +517,32 @@ func (c *Compiled) narrow(pol *seccomp.Policy, sources []Source, native seccomp.
 	}
 
 	return &out, src, Diagnostics{info}
+}
+
+// leftOut reports whether the target lacks the call of r on every one of the
+// architectures that r applies to, so that no group of the document meant it
+// there. A policy for several architectures still has the rule for the ones
+// that have the call.
+func (c *Compiled) leftOut(r seccomp.Rule, arches []seccomp.Arch) bool {
+	has := func(a seccomp.Arch) bool {
+		if len(r.Arches) > 0 && !slices.Contains(r.Arches, a) {
+			return false
+		}
+
+		var gated bool
+
+		for _, tab := range c.tables {
+			if tab.named[a][r.Syscall] {
+				return true
+			}
+
+			gated = gated || tab.gated[a][r.Syscall]
+		}
+
+		return !gated
+	}
+
+	return !slices.ContainsFunc(arches, has)
 }
 
 var callsRE = regexp.MustCompile(`^\d+ calls, such as `)

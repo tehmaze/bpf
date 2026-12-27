@@ -115,3 +115,31 @@ func TestNilSet(t *testing.T) {
 		t.Errorf("Features(nil) = %v, want nil", f)
 	}
 }
+
+// The x86_64 profile of RHEL 9.4 answers for i386 and x32 as well.
+func TestCompatArches(t *testing.T) {
+	f := kernelset.Features(profile(t, "rhel-9.4"))
+
+	for _, tc := range []struct {
+		arch seccomp.Arch
+		call string
+		want seccomp.FeatureState
+	}{
+		{seccomp.ArchI386, "cachestat", seccomp.FeaturePresent},
+		{seccomp.ArchI386, "statmount", seccomp.FeatureAbsent},
+		{seccomp.ArchX32, "listmount", seccomp.FeatureAbsent},
+		// x86_64 lacks it, i386 has always had it.
+		{seccomp.ArchI386, "set_thread_area", seccomp.FeatureUnknown},
+		{seccomp.ArchAARCH64, "cachestat", seccomp.FeatureUnknown},
+		{seccomp.ArchARM, "cachestat", seccomp.FeatureUnknown},
+	} {
+		if got := f.Syscall(tc.arch, tc.call); got != tc.want {
+			t.Errorf("%v %s: %d, want %d", tc.arch, tc.call, got, tc.want)
+		}
+	}
+
+	arm := kernelset.Features(profile(t, "mainline-6.12-arm64"))
+	if got := arm.Syscall(seccomp.ArchARM, "statmount"); got != seccomp.FeaturePresent {
+		t.Errorf("arm statmount on arm64: %d, want present", got)
+	}
+}

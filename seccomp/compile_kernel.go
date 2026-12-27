@@ -253,10 +253,11 @@ type unknownStub struct {
 // syscall libseccomp knows, so syscalls the target has but the profile does
 // not mention (a hole between the profile's newest call and the end of the
 // table) get ENOSYS too. runc documents this limitation (the FIXME above
-// generateEnosysStub). With a target kernel or feature set, names of syscalls the kernel
-// does not have yet are not counted, since that kernel answers ENOSYS for
-// them anyway; a rule for such a call is therefore shadowed by the stub
-// where it lies above the limit, which is the answer the kernel would give.
+// generateEnosysStub). With a target kernel or feature set, names of
+// syscalls the kernel does not have are not counted, since that kernel
+// answers ENOSYS for them anyway; a rule for such a call is therefore
+// shadowed by the stub where it lies above the limit, which is the answer the
+// kernel would give.
 func newUnknownStub(p *Policy, opts CompileOptions) *unknownStub {
 	if opts.UnknownSyscalls != UnknownSyscallsErrno {
 		return nil

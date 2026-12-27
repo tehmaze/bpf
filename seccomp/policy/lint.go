@@ -47,7 +47,7 @@ func (c *checker) lintTarget() {
 	c.diag(SeverityInfo, CodeTarget, "spec", "", "effective target: architectures %s, %s, action fallback %s",
 		strings.Join(arches, ", "), target, fallbackName(c.t.fallback))
 
-	if v := c.t.features.Userspace().Systemd; v != "" && c.t.systemd == 0 {
+	if v := c.t.profile.Userspace().Systemd; v != "" && c.t.systemd == 0 {
 		c.diag(SeverityInfo, CodeTarget, "spec", "",
 			"profile %s has systemd %s, which has no group table; a drop-in is written for the newest release unless target.systemd names one",
 			c.t.features.Name(), v)

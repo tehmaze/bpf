@@ -11,6 +11,7 @@ import (
 	"github.com/tehmaze/bpf"
 	"github.com/tehmaze/bpf/kernel"
 	"github.com/tehmaze/bpf/seccomp"
+	"github.com/tehmaze/bpf/seccomp/kernelset"
 )
 
 var (
@@ -31,9 +32,12 @@ type effective struct {
 	arches []seccomp.Arch
 	kernel bpf.KernelVersion
 
-	// features is the set of the profile of the target, nil without one.
+	// profile is the set of the profile of the target, nil without one.
 	// kernel is zero then.
-	features *kernel.Set
+	profile *kernel.Set
+
+	// features answers for profile as the compiler does, nil without one.
+	features seccomp.Features
 
 	fallback seccomp.ActionFallback
 
@@ -239,7 +243,8 @@ func (c *checker) target(t Target) effective {
 	case release != "" && profile != "":
 		c.diag(SeverityError, CodeKernel, profilePath, "", "target.kernel and target.profile exclude each other; give one")
 	case profile != "":
-		e.features = c.profile(profile, profilePath)
+		e.profile = c.profile(profile, profilePath)
+		e.features = kernelset.Features(e.profile)
 	case release != "" && release != "latest":
 		k, err := ParseKernel(release)
 		if err != nil {
@@ -260,8 +265,8 @@ func (c *checker) target(t Target) effective {
 	switch {
 	case sdVer != "":
 		e.systemd = c.release(sdVer, sdPath, "target.systemd")
-	case e.features != nil:
-		e.systemd = profileSystemd(e.features)
+	case e.profile != nil:
+		e.systemd = profileSystemd(e.profile)
 		e.systemdFromProfile = e.systemd != 0
 	}
 
@@ -430,7 +435,7 @@ func (c *checker) actionIssues(issues []actionIssue, base, actionPath, rule stri
 // kernelAction reports an action the target kernel does not have, when the
 // fallback is to fail or the target lacks the replacement too.
 func (c *checker) kernelAction(act seccomp.Action, name, path, rule string) {
-	if c.t.hasAction(act) || (c.t.fallback == seccomp.FallbackDowngrade && c.t.hasAction(seccomp.ActKillThread)) {
+	if c.t.hasAction(act) || (c.t.fallback == seccomp.FallbackDowngrade && c.t.hasAction(replacement(act))) {
 		return
 	}
 

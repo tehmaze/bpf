@@ -12,10 +12,21 @@ import (
 // hasAction reports whether the target kernel has the action class of act.
 func (e *effective) hasAction(act seccomp.Action) bool {
 	if e.features != nil {
-		return e.features.SeccompAction(kernel.SeccompAction(act.Kind())) != kernel.Absent
+		return e.features.Action(act) != seccomp.FeatureAbsent
 	}
 
 	return e.kernel.IsZero() || e.kernel.AtLeast(seccomp.ActionSince(act))
+}
+
+// replacement is the action that FallbackDowngrade writes for act: the
+// mapping of downgraded in package seccomp.
+func replacement(act seccomp.Action) seccomp.Action {
+	switch act.Kind() {
+	case seccomp.ActKillProcess, seccomp.ActLog, seccomp.ActNotify:
+		return seccomp.ActKillThread
+	}
+
+	return act
 }
 
 // presentOn reports whether name is a call of arch, and for a name that was
@@ -29,7 +40,7 @@ func (e *effective) presentOn(a seccomp.Arch, name string, explicit bool) bool {
 	case explicit:
 		return true
 	case e.features != nil:
-		return e.features.Syscall(a.String(), name) != kernel.Absent
+		return e.features.Syscall(a, name) != seccomp.FeatureAbsent
 	case e.kernel.IsZero():
 		return true
 	}

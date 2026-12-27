@@ -421,6 +421,9 @@ loading, kexec, raw I/O and CPU emulation. `ssh-shell-staging` and
 `ssh-shell-development` extend it and drop the debugging calls, and in
 development `@bpf` as well.
 
+`runtime-default` is the allow list that containerd gives a Kubernetes
+`RuntimeDefault` pod with the default capabilities, for a policy to extend.
+
 [Built-in baselines](baselines.md) summarizes the baselines. The reason for each
 rule of a builtin, the risk of the calls it denies and its references to MITRE
 ATT&CK, NIST CSF, NIST SP 800-53, MITRE D3FEND and CIS Benchmarks are the

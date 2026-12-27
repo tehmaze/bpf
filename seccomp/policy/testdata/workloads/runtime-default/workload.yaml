@@ -1,0 +1,18 @@
+builtin: runtime-default
+description: nginx starts its workers as another user, serves a page over HTTP and TLS, writes its logs and reloads on HUP, and a new user namespace is refused.
+script: run.sh
+
+files:
+  - {src: ../internet-facing-daemon/nginx.conf, dst: /etc/nginx/nginx.conf}
+  - {src: ../internet-facing-daemon/tls/test-only.crt, dst: /etc/nginx/tls/test-only.crt}
+  - {src: ../internet-facing-daemon/tls/test-only.key, dst: /etc/nginx/tls/test-only.key}
+
+# A container workload only: the profile is what a runtime gives a pod, not a
+# unit of a distro.
+docker:
+  image: docker.io/library/nginx@sha256:2ece2c0e9b7e6585b9877609bb3d843d8fd336abc61a05b5b11661e313fdc442
+  command: [nginx, -g, "daemon off;"]
+  ports: [80, 443]
+  # The image links its logs to stdout and stderr; a tmpfs gives it files.
+  tmpfs: [/var/log/nginx]
+  reload: HUP

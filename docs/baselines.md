@@ -11,6 +11,7 @@ of a baseline.
 | Name | Workloads | Default action | Summary |
 |---|---|---|---|
 | [`internet-facing-daemon`](#internet-facing-daemon) | Network daemons that serve requests from the internet | Allow | Deny list: no mounting, modules, rebooting, swapping, clock changes, debugging of other processes, raw hardware access, kernel key rings, io_uring, eBPF or obsolete calls. |
+| [`runtime-default`](#runtime-default) | Containers, as the base that a workload policy narrows or widens | Errno | Allow list: what containerd gives a Kubernetes `RuntimeDefault` pod with the default capabilities. |
 | [`ssh-shell-production`](#ssh-shell-production) | Interactive SSH hosts in production | Allow | Deny list for every login session: kills on kernel modules, kexec, raw I/O and CPU emulation; no mounting, swap, clock or host changes, debugging of other processes, eBPF, io_uring or new namespaces. Login, sudo, su and key rings keep working. |
 | [`ssh-shell-staging`](#ssh-shell-staging) | Interactive SSH hosts in staging | Allow | `ssh-shell-production` with the debuggers allowed: `ptrace`, the calls that read other processes, and `perf_event_open`. |
 | [`ssh-shell-development`](#ssh-shell-development) | Interactive SSH hosts for development | Allow | `ssh-shell-staging`'s drops plus eBPF, for bpftrace, bcc and bpftool. |
@@ -105,6 +106,90 @@ that go with them. The calls that each group contains are in
 [groups.yaml](../seccomp/policy/groups.yaml), and the table the list was drafted
 from is in
 [testdata/baselines](../seccomp/policy/testdata/baselines).
+
+## runtime-default
+
+### Purpose
+
+The profile a Kubernetes pod gets with `seccompProfile: {type: RuntimeDefault}`
+on containerd, as a policy that another policy can extend. It is containerd
+v2.4.4's default for its default capabilities (`CHOWN`, `DAC_OVERRIDE`,
+`FSETID`, `FOWNER`, `MKNOD`, `NET_RAW`, `SETGID`, `SETUID`, `SETFCAP`,
+`SETPCAP`, `NET_BIND_SERVICE`, `SYS_CHROOT`, `KILL`, `AUDIT_WRITE`). Ordinary
+containers such as web servers and application runtimes run under it.
+
+### What it denies
+
+Every call that is not on the list fails with `EPERM`: mounting, kernel
+modules, reboot and kexec, swap, setting the clock, eBPF, `userfaultfd`,
+io_uring, the kernel key rings and `open_by_handle_at` among them. The argument
+rules allow `socket` for every address family but `AF_ALG` and `AF_VSOCK`,
+`clone` without namespace flags, and `personality` for `PER_LINUX`,
+`PER_LINUX32`, `UNAME26` and the query. `clone3` fails with `ENOSYS`.
+
+### Differences from containerd
+
+- The policy does not follow the pod's capabilities. containerd allows more
+  calls to a pod that adds one, such as `mount` with `SYS_ADMIN`.
+- `setxattrat`, `getxattrat`, `listxattrat` and `removexattrat` (Linux 6.13)
+  are not in the tables of this release, so they fail with `EPERM` where
+  containerd allows them.
+- On i386 the direct `socket` call takes every family. `socketcall`, which
+  both profiles allow, takes every family already.
+
+### Extending it
+
+A layer and the policy each give a verdict, and the more restrictive one wins.
+To narrow the baseline, allow by default and deny what the workload has no use
+for:
+
+```yaml
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: web
+spec:
+  extends:
+    - builtin: runtime-default
+  defaultAction: Allow
+  rules:
+    - syscalls: ["@debug"]
+      action: Errno
+      argError: EPERM
+```
+
+To widen it, `drop` the call from the layer, so that the policy alone decides
+it. This policy lets a container use io_uring:
+
+```yaml
+spec:
+  extends:
+    - builtin: runtime-default
+      drop: ["@io-uring"]
+  defaultAction: Allow
+```
+
+A drop removes the layer's restrictions on the call, the argument rules
+included.
+
+### Usage
+
+```sh
+bpf-seccomp compile -to docker -builtin runtime-default > profile.json
+bpf-seccomp compile -to oci -arch x86_64,x32,aarch64 -builtin runtime-default > localhost.json
+```
+
+Use `profile.json` with `docker run --security-opt seccomp=profile.json`, and
+`localhost.json` as a `Localhost` profile on 64-bit nodes. It has no i386, so
+32-bit x86 programs do not run under it. A systemd drop-in of this allow list
+needs `-lossy strict`.
+
+### Reasons, risks and references
+
+The comment above each rule in
+[runtime-default.yaml](../seccomp/policy/builtin/runtime-default.yaml) gives
+what it allows, the risk that leaves and its references, with the framework
+versions and notices in the header.
 
 ## ssh-shell-production
 

@@ -17,12 +17,13 @@ The changes of each baseline are in the
 | Baseline | For | Default |
 |---|---|---|
 | [`internet-facing-daemon`](#internet-facing-daemon) | Network daemons that serve requests from the internet | Allow |
+| [`runtime-default`](#runtime-default) | Containers, as the base that a workload policy narrows or widens | Errno |
 | [`ssh-shell-production`](#ssh-shell-production) | Interactive SSH hosts in production | Allow |
 | [`ssh-shell-staging`](#ssh-shell-staging) | Interactive SSH hosts in staging | Allow |
 | [`ssh-shell-development`](#ssh-shell-development) | Interactive SSH hosts for development | Allow |
 
-All four are deny lists. The YAML file of each baseline gives the reason for
-every rule, the risk it mitigates and its references to MITRE ATT&CK, NIST CSF,
+`runtime-default` is an allow list, the others are deny lists. The YAML file of
+each baseline gives the reason for every rule, the risk it mitigates and its references to MITRE ATT&CK, NIST CSF,
 NIST SP 800-53, MITRE D3FEND and CIS Benchmarks, in the comment above the rule.
 
 ## internet-facing-daemon
@@ -53,6 +54,25 @@ The rules, with the reason for each and the references, are in
 
 Services that need one of the denied calls `drop` it from the layer, as in
 [baseline updates](../maintaining/baseline-updates.mdx).
+
+## runtime-default
+
+The profile containerd v2.4.4 gives a Kubernetes pod with the seccomp profile
+`RuntimeDefault` and the default capabilities. Every call that is not on the
+list fails with `EPERM`, and `clone3` fails with `ENOSYS`. The argument rules
+allow `socket` for every family but `AF_ALG` and `AF_VSOCK`, `clone` without
+namespace flags, and `personality` for `PER_LINUX`, `PER_LINUX32`, `UNAME26`
+and the query.
+
+It does not follow the capabilities of a pod, denies `setxattrat`,
+`getxattrat`, `listxattrat` and `removexattrat`, which the tables do not have
+yet, and allows every family through the direct `socket` call of i386.
+
+A policy that extends it narrows it with `defaultAction: Allow` and deny rules
+of its own, or widens it with `drop`. The
+[baselines document](https://github.com/tehmaze/bpf/blob/main/docs/baselines.md#runtime-default)
+shows both. The rules are in
+[`runtime-default.yaml`](https://github.com/tehmaze/bpf/blob/main/seccomp/policy/builtin/runtime-default.yaml).
 
 ## ssh-shell-production
 

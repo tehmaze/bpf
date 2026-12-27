@@ -1,0 +1,376 @@
+# The default profile that containerd gives a Kubernetes pod with the seccomp
+# profile RuntimeDefault, written in the policy language: an allow list that
+# every other call fails with EPERM. A policy that extends it narrows it with
+# rules of its own, or widens it with drop.
+#
+# It is containerd v2.4.4's contrib/seccomp default for containerd's default
+# capabilities (CHOWN, DAC_OVERRIDE, FSETID, FOWNER, MKNOD, NET_RAW, SETGID,
+# SETUID, SETFCAP, SETPCAP, NET_BIND_SERVICE, SYS_CHROOT, KILL, AUDIT_WRITE),
+# which the CRI plugin grants a container that adds and drops none, on a
+# kernel 4.8 or newer. A pod with other capabilities gets another profile from
+# containerd; this one does not change. The differences from containerd's
+# profile are in seccomp/policy/testdata/containerd/SOURCES.md.
+#
+# The comment above each rule documents it: what it allows, the risk that
+# allowing it leaves and what the rule keeps out, the framework references of
+# the restriction, and why it uses its errno where it has one. A test fails
+# when a rule lacks that comment. Each reference is an ID, a short title and
+# the relation of the rule to it.
+#
+# Framework versions, the latest releases on 2026-12-16:
+#
+#   MITRE ATT&CK Enterprise  v20.1
+#   NIST CSF                 2.0 (Cybersecurity Framework, NIST CSWP 29)
+#   NIST SP 800-53           Rev. 5, release 5.2.0
+#   MITRE D3FEND             1.6.0
+#   CIS Benchmarks           Docker v1.9.1, Kubernetes v2.1.0
+#
+# Relations. ATT&CK techniques: "mitigates", as in the mappings of the Center
+# for Threat-Informed Defense from controls to techniques. D3FEND techniques:
+# "implements". CSF subcategories and SP 800-53 controls: a relationship of
+# NIST IR 8278A Rev. 1, read as "the rule is <relation> the entry": "subset
+# of", "intersects with", "equal to" or "superset of". CIS recommendations are
+# cited by benchmark, number and title only. The CSF has no titles for its
+# subcategories; the titles here are short labels for their statements.
+#
+# Notices:
+#
+#   MITRE ATT&CK: © 2026 The MITRE Corporation. This work is reproduced and
+#   distributed with the permission of The MITRE Corporation.
+#
+#   MITRE D3FEND: © 2025 The MITRE Corporation. MITRE grants a
+#   non-exclusive, royalty-free license to use D3FEND for research,
+#   development, and commercial purposes. Any copy you make for such purposes
+#   is authorized provided that you reproduce MITRE's copyright designation
+#   and this license in any such copy.
+#
+#   NIST CSF and SP 800-53: works of the US government, not subject to
+#   copyright in the United States. NIST asks for attribution.
+#
+#   CIS Benchmarks: the texts are licensed by the Center for Internet Security
+#   and are not reproduced. Only the benchmark, version, number and title are
+#   cited.
+#
+#   containerd: Copyright The containerd Authors, Apache License 2.0.
+#
+# Running a container under this baseline, or another seccomp profile, is what
+# the CIS Docker Benchmark recommendation "Ensure the default seccomp profile
+# is not Disabled" (5.22 in v1.6.0; the number in v1.9.1, the latest, is to
+# verify) and the CIS Kubernetes Benchmark recommendation "Ensure that the
+# seccomp profile is set to docker/default in your pod definitions" (5.7.2 in
+# v1.9.0; the number in v2.1.0, the latest, is to verify) ask for.
+#
+# The conditions compare the whole 64-bit register (width: 64), as
+# containerd's do. i386 passes the arguments of socket behind socketcall's
+# pointer, where no filter can test them, and the profile allows socketcall
+# without conditions, so every family is open through it; the rules leave
+# i386 out of the conditions, and the last rule allows the direct call there.
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: runtime-default
+spec:
+  description: >-
+    containerd's default profile for Kubernetes RuntimeDefault, with the
+    default capabilities: an allow list of the calls of ordinary programs.
+  defaultAction: Errno
+  defaultArgError: EPERM
+  rules:
+    # Allows the calls of ordinary programs: files, memory, processes,
+    # signals, time, IPC and sockets, and the io, epoll and event calls.
+    #
+    # Everything that is not listed here or below fails with EPERM: among them
+    # mounting, kernel modules, reboot and kexec, swap, setting the clock,
+    # bpf, userfaultfd, io_uring, the kernel key rings, new namespaces and
+    # open_by_handle_at.
+    #
+    # Risk: these calls are most of the kernel that a container reaches, so a
+    # bug in any of them is exposed. A call that a later kernel adds is denied
+    # until this list has it.
+    #
+    # ATT&CK (mitigates): T1611 Escape to Host; T1068 Exploitation for
+    #   Privilege Escalation.
+    # CSF 2.0: PR.PS-05 Prevention of unauthorized software (intersects with).
+    # SP 800-53: CM-7 Least Functionality (subset of).
+    # D3FEND (implements): D3-SCF System Call Filtering; D3-PH Platform
+    #   Hardening.
+    - name: ordinary-calls
+      syscalls:
+        [accept, accept4, access, adjtimex, alarm, bind, brk, cachestat, capget, capset, chdir,
+         chmod, chown, chown32, clock_adjtime, clock_adjtime64, clock_getres, clock_getres_time64,
+         clock_gettime, clock_gettime64, clock_nanosleep, clock_nanosleep_time64, close,
+         close_range, connect, copy_file_range, creat, dup, dup2, dup3, epoll_create, epoll_create1,
+         epoll_ctl, epoll_ctl_old, epoll_pwait, epoll_pwait2, epoll_wait, epoll_wait_old, eventfd,
+         eventfd2, execve, execveat, exit, exit_group, faccessat, faccessat2, fadvise64,
+         fadvise64_64, fallocate, fanotify_mark, fchdir, fchmod, fchmodat, fchmodat2, fchown,
+         fchown32, fchownat, fcntl, fcntl64, fdatasync, fgetxattr, flistxattr, flock, fork,
+         fremovexattr, fsetxattr, fstat, fstat64, fstatat64, fstatfs, fstatfs64, fsync, ftruncate,
+         ftruncate64, futex, futex_requeue, futex_time64, futex_wait, futex_waitv, futex_wake,
+         futimesat, get_robust_list, get_thread_area, getcpu, getcwd, getdents, getdents64, getegid,
+         getegid32, geteuid, geteuid32, getgid, getgid32, getgroups, getgroups32, getitimer,
+         getpeername, getpgid, getpgrp, getpid, getppid, getpriority, getrandom, getresgid,
+         getresgid32, getresuid, getresuid32, getrlimit, getrusage, getsid, getsockname, getsockopt,
+         gettid, gettimeofday, getuid, getuid32, getxattr, inotify_add_watch, inotify_init,
+         inotify_init1, inotify_rm_watch, io_cancel, io_destroy, io_getevents, io_pgetevents,
+         io_pgetevents_time64, io_setup, io_submit, ioctl, ioprio_get, ioprio_set, ipc, kill,
+         landlock_add_rule, landlock_create_ruleset, landlock_restrict_self, lchown, lchown32,
+         lgetxattr, link, linkat, listen, listmount, listxattr, llistxattr, _llseek, lremovexattr,
+         lseek, lsetxattr, lsm_get_self_attr, lsm_list_modules, lsm_set_self_attr, lstat, lstat64,
+         madvise, map_shadow_stack, membarrier, memfd_create, memfd_secret, mincore, mkdir, mkdirat,
+         mknod, mknodat, mlock, mlock2, mlockall, mmap, mmap2, mprotect, mq_getsetattr, mq_notify,
+         mq_open, mq_timedreceive, mq_timedreceive_time64, mq_timedsend, mq_timedsend_time64,
+         mq_unlink, mremap, mseal, msgctl, msgget, msgrcv, msgsnd, msync, munlock, munlockall,
+         munmap, name_to_handle_at, nanosleep, newfstatat, _newselect, open, openat, openat2, pause,
+         pidfd_open, pidfd_send_signal, pipe, pipe2, pkey_alloc, pkey_free, pkey_mprotect, poll,
+         ppoll, ppoll_time64, prctl, pread64, preadv, preadv2, prlimit64, process_mrelease,
+         pselect6, pselect6_time64, pwrite64, pwritev, pwritev2, read, readahead, readlink,
+         readlinkat, readv, recv, recvfrom, recvmmsg, recvmmsg_time64, recvmsg, remap_file_pages,
+         removexattr, rename, renameat, renameat2, restart_syscall, rmdir, rseq, rt_sigaction,
+         rt_sigpending, rt_sigprocmask, rt_sigqueueinfo, rt_sigreturn, rt_sigsuspend,
+         rt_sigtimedwait, rt_sigtimedwait_time64, rt_tgsigqueueinfo, sched_get_priority_max,
+         sched_get_priority_min, sched_getaffinity, sched_getattr, sched_getparam,
+         sched_getscheduler, sched_rr_get_interval, sched_rr_get_interval_time64, sched_setaffinity,
+         sched_setattr, sched_setparam, sched_setscheduler, sched_yield, seccomp, select, semctl,
+         semget, semop, semtimedop, semtimedop_time64, send, sendfile, sendfile64, sendmmsg,
+         sendmsg, sendto, set_robust_list, set_thread_area, set_tid_address, setfsgid, setfsgid32,
+         setfsuid, setfsuid32, setgid, setgid32, setgroups, setgroups32, setitimer, setpgid,
+         setpriority, setregid, setregid32, setresgid, setresgid32, setresuid, setresuid32,
+         setreuid, setreuid32, setrlimit, setsid, setsockopt, setuid, setuid32, setxattr, shmat,
+         shmctl, shmdt, shmget, shutdown, sigaltstack, signalfd, signalfd4, sigprocmask, sigreturn,
+         socketcall, socketpair, splice, stat, stat64, statfs, statfs64, statmount, statx, symlink,
+         symlinkat, sync, sync_file_range, syncfs, sysinfo, tee, tgkill, time, timer_create,
+         timer_delete, timer_getoverrun, timer_gettime, timer_gettime64, timer_settime,
+         timer_settime64, timerfd_create, timerfd_gettime, timerfd_gettime64, timerfd_settime,
+         timerfd_settime64, times, tkill, truncate, truncate64, ugetrlimit, umask, uname, unlink,
+         unlinkat, uretprobe, utime, utimensat, utimensat_time64, utimes, vfork, vmsplice, wait4,
+         waitid, waitpid, write, writev]
+      action: Allow
+
+    # Allows ptrace, process_vm_readv and process_vm_writev.
+    #
+    # containerd allows them from kernel 4.8, where the filter runs after a
+    # tracer changes a call, so a tracer cannot use them to get around it.
+    #
+    # Risk: they read and change the memory and registers of another process
+    # that the kernel's ptrace access check lets the caller trace, which in a
+    # container is any process of the same user, secrets included.
+    #
+    # ATT&CK (mitigates): T1055.008 Process Injection: Ptrace System Calls.
+    # CSF 2.0: PR.DS-10 Data-in-use protection (intersects with).
+    # SP 800-53: SC-39 Process Isolation (intersects with).
+    # D3FEND (implements): D3-SCF System Call Filtering; D3-KBPI Kernel-based
+    #   Process Isolation.
+    - name: debugging
+      syscalls: [process_vm_readv, process_vm_writev, ptrace]
+      action: Allow
+
+    # Allows socket(2) for the address families below AF_ALG (38).
+    #
+    # These are the families up to the first one the profile refuses, written
+    # as one range.
+    #
+    # Risk: each family is protocol code in the kernel that the container can
+    # reach, AF_PACKET included, which with CAP_NET_RAW reads and forges the
+    # traffic of the container's interfaces. AF_ALG, the kernel's crypto
+    # interface, is refused.
+    #
+    # ATT&CK (mitigates): T1068 Exploitation for Privilege Escalation.
+    # CSF 2.0: PR.IR-01 Protection of networks and environments (intersects
+    #   with).
+    # SP 800-53: CM-7 Least Functionality (subset of); SC-7 Boundary
+    #   Protection (intersects with).
+    # D3FEND (implements): D3-SCF System Call Filtering.
+    #
+    # EPERM, as every call the profile refuses.
+    - name: socket-families
+      syscalls: [socket]
+      matchArgs:
+        - index: 0
+          operator: LessThan
+          values: [AF_ALG]
+          width: 64
+      action: Allow
+      architectures: [x86_64, x32, aarch64, arm, riscv64]
+
+    # Allows socket(2) for AF_NFC and the families above AF_VSOCK (40).
+    #
+    # AF_VSOCK is refused: it reaches the host and other virtual machines and
+    # was not separated by network namespaces before Linux 7.0.
+    #
+    # Risk: as for socket-families.
+    #
+    # ATT&CK (mitigates): T1068 Exploitation for Privilege Escalation.
+    # CSF 2.0: PR.IR-01 Protection of networks and environments (intersects
+    #   with).
+    # SP 800-53: CM-7 Least Functionality (subset of); SC-7 Boundary
+    #   Protection (intersects with).
+    # D3FEND (implements): D3-SCF System Call Filtering.
+    #
+    # EPERM, as every call the profile refuses.
+    - name: socket-newer-families
+      syscalls: [socket]
+      matchArgs:
+        - index: 0
+          operator: Equal
+          values: [AF_NFC, AF_KCM, AF_QIPCRTR, AF_SMC, AF_XDP, AF_MCTP]
+          width: 64
+      action: Allow
+      architectures: [x86_64, x32, aarch64, arm, riscv64]
+
+    # Allows personality(2) for PER_LINUX and PER_LINUX32, with or without
+    # UNAME26, and the query with 0xffffffff.
+    #
+    # Programs use it to run a 32-bit userland or to report an old kernel
+    # release.
+    #
+    # Risk: these personas change what uname reports and the shape of the
+    # address space of a 32-bit program. ADDR_NO_RANDOMIZE and
+    # READ_IMPLIES_EXEC, which weaken exploit mitigations, are refused.
+    #
+    # CSF 2.0: PR.PS-01 Configuration management (intersects with).
+    # SP 800-53: SI-16 Memory Protection (intersects with).
+    # D3FEND (implements): D3-SCF System Call Filtering.
+    #
+    # EPERM, as every call the profile refuses.
+    - name: personality
+      syscalls: [personality]
+      matchArgs:
+        - index: 0
+          operator: Equal
+          values: [PER_LINUX, PER_LINUX32, UNAME26, "PER_LINUX32|UNAME26", 0xffffffff]
+          width: 64
+      action: Allow
+
+    # Allows the calls that ARM alone has.
+    #
+    # Instruction cache flushes, the thread pointer and breakpoints, which
+    # language runtimes and libc use.
+    #
+    # Risk: they change only the caller's own state; the calls are part of
+    # the ABI that a bug in the kernel would be reached through.
+    #
+    # CSF 2.0: PR.PS-01 Configuration management (intersects with).
+    # SP 800-53: CM-7 Least Functionality (subset of).
+    # D3FEND (implements): D3-SCF System Call Filtering.
+    - name: arm-calls
+      syscalls: [arm_fadvise64_64, arm_sync_file_range, breakpoint, cacheflush, set_tls]
+      action: Allow
+      architectures: [aarch64, arm]
+
+    # Allows arch_prctl and modify_ldt on x86.
+    #
+    # libc sets the thread pointer with arch_prctl; old programs and Wine set
+    # up segments with modify_ldt.
+    #
+    # Risk: modify_ldt reaches the x86 segment code of the kernel, which few
+    # programs use and which has had privilege escalation bugs.
+    #
+    # ATT&CK (mitigates): T1068 Exploitation for Privilege Escalation.
+    # CSF 2.0: PR.PS-01 Configuration management (intersects with).
+    # SP 800-53: CM-7 Least Functionality (subset of).
+    # D3FEND (implements): D3-SCF System Call Filtering.
+    - name: x86-calls
+      syscalls: [arch_prctl, modify_ldt]
+      action: Allow
+      architectures: [x86_64, x86, x32]
+
+    # Allows the calls that RISC-V alone has.
+    #
+    # Instruction cache flushes and hardware probing.
+    #
+    # Risk: they report the hardware and flush the caller's caches.
+    #
+    # CSF 2.0: PR.PS-01 Configuration management (intersects with).
+    # SP 800-53: CM-7 Least Functionality (subset of).
+    # D3FEND (implements): D3-SCF System Call Filtering.
+    - name: riscv-calls
+      syscalls: [riscv_flush_icache, riscv_hwprobe]
+      action: Allow
+      architectures: [riscv64]
+
+    # Allows chroot.
+    #
+    # The default capabilities include CAP_SYS_CHROOT.
+    #
+    # Risk: chroot is not a security boundary; a process with the capability
+    # can leave the new root again. Drop the capability in the pod and the
+    # call fails with the kernel's own EPERM.
+    #
+    # ATT&CK (mitigates): T1611 Escape to Host.
+    # CSF 2.0: PR.AA-05 Access permissions and least privilege (intersects
+    #   with).
+    # SP 800-53: AC-6 Least Privilege (intersects with).
+    # D3FEND (implements): D3-SCF System Call Filtering.
+    - name: chroot
+      syscalls: [chroot]
+      action: Allow
+
+    # Allows clone without any namespace flag.
+    #
+    # Threads and processes start through clone; CLONE_NEWNS, CLONE_NEWCGROUP,
+    # CLONE_NEWUTS, CLONE_NEWIPC, CLONE_NEWUSER, CLONE_NEWPID and CLONE_NEWNET
+    # are refused.
+    #
+    # Risk: a new user namespace would give an unprivileged process every
+    # capability inside it, and with them kernel code that is otherwise root
+    # only. CLONE_NEWTIME is not in containerd's mask, and clone reads that bit
+    # as part of the exit signal, so it is not a namespace flag here.
+    #
+    # ATT&CK (mitigates): T1611 Escape to Host; T1068 Exploitation for
+    #   Privilege Escalation.
+    # CSF 2.0: PR.AA-05 Access permissions and least privilege (intersects
+    #   with).
+    # SP 800-53: SC-39 Process Isolation (intersects with).
+    # D3FEND (implements): D3-SCF System Call Filtering; D3-KBPI Kernel-based
+    #   Process Isolation.
+    #
+    # EPERM, as without CAP_SYS_ADMIN.
+    - name: clone-no-namespaces
+      syscalls: [clone]
+      matchArgs:
+        - index: 0
+          operator: MaskedEqual
+          mask: CLONE_NEWNS|CLONE_NEWCGROUP|CLONE_NEWUTS|CLONE_NEWIPC|CLONE_NEWUSER|CLONE_NEWPID|CLONE_NEWNET
+          values: [0]
+      action: Allow
+
+    # Denies clone3 with ENOSYS.
+    #
+    # The flags of clone3 are in a structure in memory that a filter cannot
+    # read, so the rule above cannot test them.
+    #
+    # Risk: allowed, it would create the namespaces that clone-no-namespaces
+    # refuses.
+    #
+    # ATT&CK (mitigates): T1611 Escape to Host; T1068 Exploitation for
+    #   Privilege Escalation.
+    # CSF 2.0: PR.AA-05 Access permissions and least privilege (intersects
+    #   with).
+    # SP 800-53: SC-39 Process Isolation (intersects with).
+    # D3FEND (implements): D3-SCF System Call Filtering; D3-KBPI Kernel-based
+    #   Process Isolation.
+    #
+    # ENOSYS, the errno of a kernel that predates the call: glibc, musl and Go
+    # then fall back to clone, which the rule above filters.
+    - name: clone3-fallback
+      syscalls: [clone3]
+      action: Errno
+      argError: ENOSYS
+
+    # Allows socket(2) for every family on i386.
+    #
+    # socketcall, which ordinary-calls allows, creates sockets of every family
+    # already, and no filter can test its arguments. The rule gives the direct
+    # call the same openness, where containerd's profile limits its family.
+    #
+    # Risk: a 32-bit x86 program reaches every family, AF_ALG and AF_VSOCK
+    # included.
+    #
+    # CSF 2.0: PR.IR-01 Protection of networks and environments (intersects
+    #   with).
+    # SP 800-53: SC-7 Boundary Protection (intersects with).
+    # D3FEND (implements): D3-SCF System Call Filtering.
+    - name: i386-direct-socket
+      syscalls: [socket]
+      action: Allow
+      architectures: [i386]

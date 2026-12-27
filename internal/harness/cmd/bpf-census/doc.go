@@ -18,6 +18,15 @@
 // Families that need a newer program or attach type start later. The _v310
 // objects, for 3.10 kernels, never run.
 //
+// -source tools judges the objects of public tools that toolsobj/build.sh
+// wrote to -tools, on the kernels of -kernels, by running cmd/bpf-verify, one
+// process per object and kernel, built from the root module unless -bpf-verify
+// names it. The source of their rows is tools/ and the project, and the kernel
+// BTF of every series must be cached. When a run over a whole object times out
+// or crashes, each program is run by itself. A crash and an object that
+// bpf-verify cannot read are "not built" rows. -summary counts the tools
+// together and then per project.
+//
 // -cilium-config sets the load-time constants of the Cilium objects, the
 // __config_ variables of .rodata.config. With "defaults" an object keeps the
 // values it holds. With "ci" an object is judged once per load of Cilium's

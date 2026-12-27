@@ -15,7 +15,7 @@ import (
 
 // A job is one object judged on one kernel series.
 type job struct {
-	source string // "cilium" or "tetragon"
+	source string // "cilium", "cilium-ci", "tetragon" or "tools/<project>"
 	object string // path of the object file
 	kernel string // kernel series, such as "6.12"
 	notes  string // what the census does not reproduce of the loader

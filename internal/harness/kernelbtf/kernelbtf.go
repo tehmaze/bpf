@@ -135,6 +135,23 @@ func Spec(t testing.TB, version string) *btf.Spec {
 // cache.
 var ErrNotCached = errors.New("kernelbtf: kernel BTF is not cached")
 
+// Path returns the file that holds the raw vmlinux BTF of the kernel series
+// version when [Raw] has cached it before, and [ErrNotCached] otherwise, for
+// commands that read BTF from a file.
+func Path(version string) (string, error) {
+	k, ok := kernel(version)
+	if !ok {
+		return "", fmt.Errorf("kernelbtf: unknown kernel series %q", version)
+	}
+	path := filepath.Join(CacheDir(), strings.TrimPrefix(k.Digest, "sha256:")[:16]+"-"+arch, rawName)
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		return "", fmt.Errorf("%w: %s in %s", ErrNotCached, version, CacheDir())
+	} else if err != nil {
+		return "", err
+	}
+	return path, nil
+}
+
 // Cached returns the parsed vmlinux BTF of the kernel series version when
 // [Raw] has cached it before, and [ErrNotCached] otherwise. It never fetches
 // or extracts, so it suits a test that runs with or without the BTF.

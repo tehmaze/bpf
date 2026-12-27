@@ -93,6 +93,21 @@ func summarize(w io.Writer, path string) error {
 			section(w, source+", programs Cilium's loader drops", dropped, nil)
 		}
 	}
+	// The tools together, to rank the reasons, then each project.
+	var tools []row
+	projects := map[string][]row{}
+	for _, r := range rows {
+		if strings.HasPrefix(r.source, toolsSource) {
+			tools = append(tools, r)
+			projects[r.source] = append(projects[r.source], r)
+		}
+	}
+	if len(tools) > 0 {
+		section(w, "tools", tools, nil)
+		for _, p := range slices.Sorted(mapKeys(projects)) {
+			section(w, p, projects[p], nil)
+		}
+	}
 	return nil
 }
 
@@ -152,7 +167,7 @@ func section(w io.Writer, title string, rows, dropped []row) {
 				g = &group{reason: key, programs: map[string]bool{}, example: fmt.Sprintf("%s %s on %s: %s", r.object, r.program, r.kernel, r.message)}
 				groups[key] = g
 			}
-			g.programs[r.object+" "+r.program] = true
+			g.programs[r.source+" "+r.object+" "+r.program] = true
 		}
 		if len(groups) == 0 {
 			continue

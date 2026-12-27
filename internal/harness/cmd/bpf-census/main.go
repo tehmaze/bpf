@@ -22,7 +22,10 @@ import (
 const header = "source\tobject\tprogram\ttype\tkernel\tresult\tmessage\tnotes\tcilium_loader"
 
 func main() {
-	source := flag.String("source", "all", "the objects to judge: cilium, tetragon or all")
+	source := flag.String("source", "all", "the objects to judge: cilium, tetragon, tools or all (cilium and tetragon)")
+	toolsDir := flag.String("tools", "", "directory that toolsobj/build.sh wrote, for -source tools")
+	kernels := flag.String("kernels", toolsKernels, "kernel series that -source tools judges for, separated by commas")
+	verify := flag.String("bpf-verify", "", "bpf-verify binary of -source tools; built from cmd/bpf-verify by default")
 	out := flag.String("out", "", "file to write the table to (required unless -summary)")
 	jobs := flag.Int("j", 4, "objects judged at the same time")
 	limit := flag.Duration("timeout", time.Minute, "time limit per program")
@@ -54,7 +57,8 @@ func main() {
 	case *out == "":
 		err = errors.New("-out is required")
 	default:
-		err = census(*source, *out, *ciliumDir, *ciliumConfig, *ciliumLoad, *tetragonDir, *jobs, *limit)
+		tools := toolsFlags{dir: *toolsDir, kernels: *kernels, verify: *verify}
+		err = census(*source, *out, *ciliumDir, *ciliumConfig, *ciliumLoad, *tetragonDir, tools, *jobs, *limit)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "bpf-census:", err)
@@ -62,11 +66,16 @@ func main() {
 	}
 }
 
+// toolsFlags are the flags of -source tools.
+type toolsFlags struct {
+	dir, kernels, verify string
+}
+
 // census judges every object of source on its kernels, in worker processes,
 // and writes the sorted table to out. Rows go to out.partial as each job
 // ends; a census started again with the same flags skips the jobs found
 // there, and the partial file goes once the table is written.
-func census(source, out, ciliumDir, ciliumConfig string, ciliumLoad int, tetragonDir string, n int, limit time.Duration) error {
+func census(source, out, ciliumDir, ciliumConfig string, ciliumLoad int, tetragonDir string, tools toolsFlags, n int, limit time.Duration) error {
 	kernels := kernelbtf.Versions()
 	var all []job
 	if source == "cilium" || source == "all" {
@@ -86,8 +95,25 @@ func census(source, out, ciliumDir, ciliumConfig string, ciliumLoad int, tetrago
 		}
 		all = append(all, js...)
 	}
+	if source == "tools" {
+		js, err := toolsJobs(tools.dir, tools.kernels)
+		if err != nil {
+			return err
+		}
+		all = append(all, js...)
+		if tools.verify == "" {
+			tmp, err := os.MkdirTemp("", "bpf-census")
+			if err != nil {
+				return err
+			}
+			defer func() { _ = os.RemoveAll(tmp) }()
+			if tools.verify, err = buildVerify(tmp); err != nil {
+				return err
+			}
+		}
+	}
 	if len(all) == 0 {
-		return fmt.Errorf("-source %q: want cilium, tetragon or all", source)
+		return fmt.Errorf("-source %q: want cilium, tetragon, tools or all", source)
 	}
 	self, err := os.Executable()
 	if err != nil {
@@ -122,7 +148,12 @@ func census(source, out, ciliumDir, ciliumConfig string, ciliumLoad int, tetrago
 		go func() {
 			defer wg.Done()
 			for j := range work {
-				got := runJob(self, j, limit)
+				var got []string
+				if strings.HasPrefix(j.source, toolsSource) {
+					got = runTool(tools.verify, j, limit)
+				} else {
+					got = runJob(self, j, limit)
+				}
 				if len(got) == 0 {
 					continue
 				}

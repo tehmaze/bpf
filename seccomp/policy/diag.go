@@ -247,9 +247,8 @@ const (
 	// they are for architectures the machine of the unit does not run.
 	CodeSystemdNative = "SP2011"
 
-	// CodeUnknownSyscallsAllowed is a default action that allows without
-	// unknownSyscallsArgError: OCI, Docker and systemd output passes the
-	// system calls that the tables do not know.
+	// CodeUnknownSyscallsAllowed reports a default action that allows: the
+	// system calls that the tables do not know pass the filter.
 	CodeUnknownSyscallsAllowed = "SP2012"
 
 	// CodeLibseccompDrop is a rule name that the libseccomp of the target

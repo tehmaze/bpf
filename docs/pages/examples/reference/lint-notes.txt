@@ -1,6 +1,7 @@
 $ bpf-seccomp lint lint-notes.yaml
 lint-notes.yaml:6:3: info SP2007: effective target: architectures x86_64, kernel 4.19, action fallback Downgrade
 lint-notes.yaml:11:28: info SP2008: unknownSyscallsArgError has no effect when the default action is Allow, Log or Trace
+lint-notes.yaml:12:18: info SP2012: a deny list passes system calls that these tables do not know, such as those of newer or custom kernels; run bpf-seccomp check on the host
 lint-notes.yaml:16:15: info SP2009: action NOTIFY is replaced by KILL_THREAD: the target kernel 4.19 lacks it (rule supervise-mount)
 lint-notes.yaml:16:15: warning SP2004: Notify needs a supervisor: without runtime.listenerPath, OCI output has none and the call fails with ENOSYS (rule supervise-mount)
 lint-notes.yaml:20:17: warning SP2003: argError 0 makes the call succeed with return value 0 without running it (rule succeed-quietly)

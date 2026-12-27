@@ -1,8 +1,7 @@
 $ bpf-seccomp lint overview.yaml
 overview.yaml:6:3: info SP2007: effective target: architectures x86_64, x32, x86, aarch64, arm, riscv64, kernel latest, action fallback Error
-overview.yaml:7:18: warning SP2012: the default action allows, so OCI, Docker and systemd output passes system calls that these tables do not know; check the host with bpf-seccomp check
+overview.yaml:7:18: info SP2012: a deny list passes system calls that these tables do not know, such as those of newer or custom kernels; run bpf-seccomp check on the host
 $ bpf-seccomp compile -to docker -arch x86_64 -o overview.json overview.yaml
-overview.yaml:7:18: warning SP2012: the default action allows, so OCI, Docker and systemd output passes system calls that these tables do not know; check the host with bpf-seccomp check
 $ cat overview.json | head -n 26
 {
   "defaultAction": "SCMP_ACT_ALLOW",

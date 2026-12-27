@@ -82,7 +82,7 @@ system call that the policy names, as runc does for OCI output. The raw BPF
 program applies it only when the default action denies, so it changes the
 verdict of an allow list and does nothing on a deny list: with
 `defaultAction: Allow` the program is the same with and without the field.
-Lint warns about a deny list without the field (SP2012), and
+Lint reports on every deny list that such calls pass (SP2012), and
 [`bpf-seccomp check`](../reference/cli.mdx#check) reports the calls of a host
 that the tables lack.
 Lint prints SP2008 for a deny list too, and the message says that raw BPF

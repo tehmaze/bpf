@@ -13,12 +13,18 @@ func TestLintUnknownSyscallsAllowed(t *testing.T) {
 		{"  defaultAction: Allow\n", 1},
 		{"  defaultAction: Log\n", 1},
 		{"  defaultAction: Errno\n  defaultArgError: EPERM\n", 0},
-		{"  defaultAction: Allow\n  unknownSyscallsArgError: ENOSYS\n", 0},
+		{"  defaultAction: Allow\n  unknownSyscallsArgError: ENOSYS\n", 1},
 		{"  defaultAction: Allow\n  extends:\n    - builtin: internet-facing-daemon\n", 1},
 		{"  defaultAction: Errno\n  defaultArgError: EPERM\n  extends:\n    - builtin: internet-facing-daemon\n", 0},
 	} {
 		if got := codes(lintText(t, tt.body, Target{}), CodeUnknownSyscallsAllowed); len(got) != tt.want {
 			t.Errorf("%q: %d findings, want %d: %s", tt.body, len(got), tt.want, got)
+		}
+
+		for _, d := range codes(lintText(t, tt.body, Target{}), CodeUnknownSyscallsAllowed) {
+			if d.Severity != SeverityInfo {
+				t.Errorf("%q: severity %s", tt.body, d.Severity)
+			}
 		}
 	}
 }

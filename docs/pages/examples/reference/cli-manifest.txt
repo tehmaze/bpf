@@ -1,5 +1,4 @@
 $ bpf-seccomp compile -to docker -arch x86_64 -o profile.json -manifest profile.manifest.json use-baseline.yaml
-use-baseline.yaml:9:18: warning SP2012: the default action allows, so OCI, Docker and systemd output passes system calls that these tables do not know; check the host with bpf-seccomp check
 $ cat profile.manifest.json | grep -E '"(policy|source|name|digest|defaultAction)"'
   "policy": "use-baseline",
   "source": "use-baseline.yaml",

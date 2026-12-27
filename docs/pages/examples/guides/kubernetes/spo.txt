@@ -1,13 +1,11 @@
-$ bpf-seccomp compile -to spo app.yaml | head -n 7
-app.yaml:8:18: warning SP2012: the default action allows, so OCI, Docker and systemd output passes system calls that these tables do not know; check the host with bpf-seccomp check
+$ bpf-seccomp compile -to spo app.yaml | head -n 6
 apiVersion: security-profiles-operator.x-k8s.io/v1
 kind: SeccompProfile
 metadata:
   name: app
 spec:
   defaultAction: SCMP_ACT_ALLOW
-$ bpf-seccomp compile -to spo -arch x86_64,aarch64 -builtin internet-facing-daemon | head -n 10
-builtin:internet-facing-daemon:81:18: warning SP2012: the default action allows, so OCI, Docker and systemd output passes system calls that these tables do not know; check the host with bpf-seccomp check
+$ bpf-seccomp compile -to spo -arch x86_64,aarch64 -builtin internet-facing-daemon | head -n 9
 apiVersion: security-profiles-operator.x-k8s.io/v1
 kind: SeccompProfile
 metadata:
@@ -18,7 +16,6 @@ spec:
     - SCMP_ARCH_X86_64
     - SCMP_ARCH_AARCH64
 $ bpf-seccomp compile -to spo -arch x86_64,aarch64 -spo-base internet-facing-daemon on-baseline.yaml
-on-baseline.yaml:10:18: warning SP2012: the default action allows, so OCI, Docker and systemd output passes system calls that these tables do not know; check the host with bpf-seccomp check
 apiVersion: security-profiles-operator.x-k8s.io/v1
 kind: SeccompProfile
 metadata:

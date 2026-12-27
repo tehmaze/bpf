@@ -1,5 +1,4 @@
 $ bpf-seccomp compile -to docker -arch x86_64 -o web.json -manifest web.manifest.json pinned.yaml
-pinned.yaml:11:18: warning SP2012: the default action allows, so OCI, Docker and systemd output passes system calls that these tables do not know; check the host with bpf-seccomp check
 $ cat web.manifest.json | grep -E '"(policy|source|name|digest|defaultAction)"'
   "policy": "web",
   "source": "pinned.yaml",

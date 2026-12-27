@@ -1,8 +1,7 @@
 $ bpf-seccomp lint app.yaml
 app.yaml:7:3: info SP2007: effective target: architectures x86_64, x32, x86, aarch64, arm, riscv64, kernel latest, action fallback Error
-app.yaml:8:18: warning SP2012: the default action allows, so OCI, Docker and systemd output passes system calls that these tables do not know; check the host with bpf-seccomp check
+app.yaml:8:18: info SP2012: a deny list passes system calls that these tables do not know, such as those of newer or custom kernels; run bpf-seccomp check on the host
 $ bpf-seccomp compile -to oci -o app.json app.yaml
-app.yaml:8:18: warning SP2012: the default action allows, so OCI, Docker and systemd output passes system calls that these tables do not know; check the host with bpf-seccomp check
 $ cat app.json
 {
   "defaultAction": "SCMP_ACT_ALLOW",
@@ -53,8 +52,7 @@ $ cat app.json
     }
   ]
 }
-$ bpf-seccomp compile -to oci -arch x86_64 app.yaml | head -n 7
-app.yaml:8:18: warning SP2012: the default action allows, so OCI, Docker and systemd output passes system calls that these tables do not know; check the host with bpf-seccomp check
+$ bpf-seccomp compile -to oci -arch x86_64 app.yaml | head -n 6
 {
   "defaultAction": "SCMP_ACT_ALLOW",
   "architectures": [
@@ -64,8 +62,7 @@ app.yaml:8:18: warning SP2012: the default action allows, so OCI, Docker and sys
 $ bpf-seccomp compile -to oci -builtin internet-facing-daemon | head -n 3
 bpf-seccomp: internet-facing-daemon: policy: rules differ between architectures: OCI JSON cannot express that; compile for one architecture (target.architectures) or write Docker JSON
 [exit 1]
-$ bpf-seccomp compile -to oci -arch x86_64,aarch64 -builtin internet-facing-daemon | head -n 8
-builtin:internet-facing-daemon:81:18: warning SP2012: the default action allows, so OCI, Docker and systemd output passes system calls that these tables do not know; check the host with bpf-seccomp check
+$ bpf-seccomp compile -to oci -arch x86_64,aarch64 -builtin internet-facing-daemon | head -n 7
 {
   "defaultAction": "SCMP_ACT_ALLOW",
   "architectures": [

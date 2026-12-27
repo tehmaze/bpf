@@ -3,5 +3,5 @@ kernel.yaml:21:15: error SP1025: action Notify needs kernel 5.0, the target is 4
 [exit 1]
 $ bpf-seccomp lint kernel.yaml
 kernel.yaml:6:3: info SP2007: effective target: architectures x86_64, kernel 4.19, action fallback Downgrade
-kernel.yaml:11:18: warning SP2012: the default action allows, so OCI, Docker and systemd output passes system calls that these tables do not know; check the host with bpf-seccomp check
+kernel.yaml:11:18: info SP2012: a deny list passes system calls that these tables do not know, such as those of newer or custom kernels; run bpf-seccomp check on the host
 kernel.yaml:21:15: info SP2009: action NOTIFY is replaced by KILL_THREAD: the target kernel 4.19 lacks it (rule supervise-ptrace)

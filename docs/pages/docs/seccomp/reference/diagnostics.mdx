@@ -355,11 +355,12 @@ is cut down to the family of x86_64. Fix: give `target.architectures` or
 
 ### SP2012 {#sp2012}
 
-Warning. The default action is `Allow` or `Log`, in the policy and in every
-layer, and there is no `unknownSyscallsArgError`. A system call that is not in
-the tables of this release passes the filter, and OCI, Docker and systemd output
-cannot refuse it. Run [`bpf-seccomp check`](cli.mdx#check) on the host to see
-whether its kernel has such calls.
+Info. The default action is `Allow` or `Log`, in the policy and in every layer.
+A system call that is not in the tables of this release, such as one of a newer
+or custom kernel, passes the filter in every output.
+`unknownSyscallsArgError` does not change that, because it applies only when the
+default action denies. Run [`bpf-seccomp check`](cli.mdx#check) on the host to
+see whether its kernel has such calls.
 
 ### SP2013 {#sp2013}
 

@@ -5,7 +5,6 @@ drop.yaml:8:26: warning SP2031: layer builtin:internet-facing-daemon abstains on
 $ bpf-seccomp compile -to docker -arch x86_64 -manifest drop.manifest.json -o drop.json drop.yaml
 drop.yaml:8:14: warning SP2031: layer builtin:internet-facing-daemon abstains on add_key, keyctl, request_key: the other layers decide them
 drop.yaml:8:26: warning SP2031: layer builtin:internet-facing-daemon abstains on io_uring_enter, io_uring_register, io_uring_setup: the other layers decide them
-drop.yaml:9:18: warning SP2012: the default action allows, so OCI, Docker and systemd output passes system calls that these tables do not know; check the host with bpf-seccomp check
 $ cat drop.manifest.json | grep -E '"(policy|name|digest|defaultAction|source)"'
   "policy": "drop",
   "source": "drop.yaml",

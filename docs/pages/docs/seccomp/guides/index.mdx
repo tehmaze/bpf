@@ -38,9 +38,8 @@ checks every output.
 ## Running on custom kernels
 
 A vendor, cloud or self-built kernel can have system calls that the tables of
-this release do not name. A policy that allows by default passes them, and OCI,
-Docker and systemd output have no way to refuse a call they cannot name. Lint
-warns about such a policy (SP2012). Run `bpf-seccomp check` on the host, with
+this release do not name. A policy that allows by default passes them, because no
+rule can name them. Lint says so for such a policy (SP2012). Run `bpf-seccomp check` on the host, with
 the policy or the compiled profile, to see what its kernel has:
 
 ```sh

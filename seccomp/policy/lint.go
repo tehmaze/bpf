@@ -78,9 +78,9 @@ func (c *checker) lintSpec() {
 		c.diag(SeverityInfo, CodeUnknownSyscallsInfo, "spec.unknownSyscallsArgError", "", "%s", msg)
 	}
 
-	if s.UnknownSyscallsArgError == "" && c.defaultAllows() {
-		c.diag(SeverityWarning, CodeUnknownSyscallsAllowed, "spec.defaultAction", "",
-			"the default action allows, so OCI, Docker and systemd output passes system calls that these tables do not know; check the host with bpf-seccomp check")
+	if c.defaultAllows() {
+		c.diag(SeverityInfo, CodeUnknownSyscallsAllowed, "spec.defaultAction", "",
+			"a deny list passes system calls that these tables do not know, such as those of newer or custom kernels; run bpf-seccomp check on the host")
 	}
 
 	// An unpinned @systemd: group, once.

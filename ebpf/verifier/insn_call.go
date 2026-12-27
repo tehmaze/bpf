@@ -669,7 +669,7 @@ func (w *walker) helperMem(st *verifierState, regno, size int, write bool) error
 		if write && packetWriteUnjudged(w.p.Type) {
 			return notImpl("packet write in %v programs", w.p.Type)
 		}
-		return checkPacket(regno, r, 0, size)
+		return w.checkPacket(regno, r, 0, size)
 	case PtrToMem:
 		if write && r.ReadOnly {
 			return errf(KindMemAccess, "R%d cannot write into rdonly_mem", regno)

@@ -54,6 +54,16 @@ type regState struct {
 	// the kernel's log.
 	Range int
 
+	// PktOff is the whole offset of a packet pointer, Var and Off together,
+	// as Linux 7.1 and 7.2 bound it. It is tracked for those releases only
+	// (see [config.rangeByUMax]) and is the constant 0 otherwise.
+	PktOff scalar.Scalar
+
+	// PktRange is the Range that Linux 7.1 and 7.2 record, counted from the
+	// start of the packet: the upper bound of PktOff of the pointer that
+	// was compared with pkt_end.
+	PktRange uint64
+
 	// MemSize is the size of the memory a PtrToMem(OrNull) points to.
 	MemSize int
 
@@ -564,7 +574,11 @@ func regCovers(old, cur *regState, ids map[uint32]uint32) bool {
 	case PtrToMapValueOrNull:
 		return sameMap(old.Map, cur.Map) && idCovers(old.ID, cur.ID, ids)
 	case PtrToPacket, PtrToPacketMeta:
-		return cur.Range >= old.Range && idCovers(old.ID, cur.ID, ids)
+		// PktOff must be equal, not merely contained: the range that a
+		// comparison records from one pointer depends on how far apart
+		// the upper bounds of the pointers are.
+		return cur.Range >= old.Range && cur.PktRange >= old.PktRange && cur.PktOff == old.PktOff &&
+			idCovers(old.ID, cur.ID, ids)
 	case PtrToMem:
 		return old.MemSize == cur.MemSize && old.ReadOnly == cur.ReadOnly && old.Alloc == cur.Alloc &&
 			sliceCovers(old, cur, ids)

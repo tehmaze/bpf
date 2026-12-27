@@ -194,7 +194,7 @@ func frozenLoad(r *regState, insnOff, size int, signed bool) (v regState, ok boo
 
 // checkPacket checks an access to the packet or its metadata against the
 // range that bounds checks proved.
-func checkPacket(regno int, r *regState, insnOff, size int) error {
+func (w *walker) checkPacket(regno int, r *regState, insnOff, size int) error {
 	if r.Var.SMin < 0 {
 		return errf(KindMemAccess, "R%d offset is outside of the packet", regno)
 	}
@@ -202,6 +202,30 @@ func checkPacket(regno int, r *regState, insnOff, size int) error {
 	if off < 0 || size < 0 || off+size > r.Range {
 		return errf(KindMemAccess, "invalid access to packet, off=%d size=%d, R%d(id=%d,off=%d,r=%d)",
 			off, size, regno, r.ID, r.Off, r.Range)
+	}
+	if w.c.rangeByUMax() {
+		return checkPacketByUMax(regno, r, insnOff, size)
+	}
+	return nil
+}
+
+// checkPacketByUMax is the check that Linux 7.1 and 7.2 make on top, on the
+// bounds of the whole offset. It refuses some accesses that are within the
+// proven range.
+func checkPacketByUMax(regno int, r *regState, insnOff, size int) error {
+	smin := r.PktOff.SMin
+	if smin < 0 && (smin == math.MinInt64 || smin+int64(insnOff) < 0) {
+		return errf(KindMemAccess, "R%d min value is negative, either use unsigned index or do a if (index >=0) check.", regno)
+	}
+	if r.PktOff.UMax >= maxVarOff {
+		return errf(KindMemAccess, "R%d unbounded memory access, make sure to bounds check any such access", regno)
+	}
+	for _, v := range [...]int64{smin, int64(r.PktOff.UMax)} {
+		off := v + int64(insnOff)
+		if off < 0 || uint64(off)+uint64(size) > r.PktRange {
+			return errf(KindMemAccess, "invalid access to packet, off=%d size=%d, R%d(id=%d,off=%d,r=%d)",
+				off, size, regno, r.ID, off, r.PktRange)
+		}
 	}
 	return nil
 }
@@ -348,7 +372,7 @@ func (w *walker) memAccess(st *verifierState, regno, insnOff, size int, write bo
 		if write && packetWriteUnjudged(w.p.Type) {
 			return regState{}, notImpl("packet write in %v programs", w.p.Type)
 		}
-		if err := checkPacket(regno, r, insnOff, size); err != nil {
+		if err := w.checkPacket(regno, r, insnOff, size); err != nil {
 			return regState{}, err
 		}
 		if write && !w.c.privileged && val.isPtr() {

@@ -368,6 +368,10 @@ func (w *walker) addPtr(f *funcState, d int, ptr *regState, off scalar.Scalar, o
 		return err
 	}
 	r := *ptr
+	packet := r.Type == PtrToPacket || r.Type == PtrToPacketMeta
+	if packet && w.c.rangeByUMax() {
+		r.PktOff = scalar.PtrALU(op, r.PktOff, off)
+	}
 	if c, ok := off.IsConst(); ok {
 		delta := int64(c)
 		if op == ebpf.ALUSub {
@@ -382,9 +386,14 @@ func (w *walker) addPtr(f *funcState, d int, ptr *regState, off scalar.Scalar, o
 		return nil
 	}
 	r.Var = scalar.ALU(op, r.Var, off, true)
-	if r.Type == PtrToPacket || r.Type == PtrToPacketMeta {
+	if packet {
 		r.ID = w.newID()
 		r.Range = 0
+		// Linux 7.1 and 7.2 keep the range when a number that cannot
+		// be negative is subtracted.
+		if op != ebpf.ALUSub || off.SMin < 0 {
+			r.PktRange = 0
+		}
 	}
 	f.Regs[d] = r
 	return nil

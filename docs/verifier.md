@@ -4,10 +4,9 @@
 release would. It walks every path of the program and tracks what each
 register and stack slot holds.
 
-Of the programs it accepted in the comparison with real kernels below, the
-kernel refused one selftest, on 2 of the 13 releases. A few
-[nested `bpf_loop` programs](#nested-bpf_loop-calls) are also accepted here and
-refused by the kernel. A program it refuses or leaves unverified may still load
+The kernel refused none of the programs it accepted in the comparison with real
+kernels below. A few [nested `bpf_loop` programs](#nested-bpf_loop-calls) from
+other tests are accepted here and refused by the kernel. A program it refuses or leaves unverified may still load
 in the kernel. Its answers hold for the kernel and the load settings you give
 it, so [give it what you know](#what-you-have-to-supply).
 
@@ -96,9 +95,9 @@ the programs.
 | | cells |
 |---|---:|
 | judged by a kernel | 27,557 |
-| same verdict | 24,830 (90.1%) |
+| same verdict | 24,832 (90.1%) |
 | refused here, accepted by the kernel | 240 |
-| accepted here, refused by the kernel | 2 |
+| accepted here, refused by the kernel | 0 |
 | unverified | 2,485 |
 
 Per kernel, the same verdict ranges from 86.6% (6.1.196) to 99.6% (4.19.322).
@@ -232,8 +231,8 @@ These programs come back unverified. The message names what was missing.
 ## Known differences
 
 Most differences are programs that the package refuses or leaves unverified and
-the kernel loads. One selftest, a few nested `bpf_loop` programs and, on Linux
-7.4, some loops go the other way.
+the kernel loads. A few nested `bpf_loop` programs and, on Linux 7.4, some loops
+go the other way.
 
 ### Too large
 
@@ -268,13 +267,13 @@ that load them:
 - An LSM program that writes to its context, on Linux 7.0 to 7.2. This is the
   kernel bug CVE-2026-139661.
 
-### Accepted here, refused by the kernel
+### Packet bounds on Linux 7.1 and 7.2
 
-Linux 7.1.12 and 7.2.7 refuse the selftest
-`pkt_same_id_check_copy_load_base` of `verifier_direct_packet_access` with
-`invalid access to packet, off=50 size=8`. Every other release from 4.19
-to 7.3 accepts it, and so does the package, on every release. These are the
-two cells marked `U` in `known_gaps.tsv`.
+A kernel bug, fixed in Linux 7.3 by upstream commit b88822d2584f, makes Linux
+7.1 and 7.2 refuse some loads from the packet that are in bounds, when the
+pointer is at a variable offset. The package refuses them too, with the message
+those kernels print. The same bug lets those kernels accept some loads that are
+out of bounds, which the package refuses on every release.
 
 ### Nested `bpf_loop` calls
 

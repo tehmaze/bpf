@@ -455,7 +455,7 @@ func (w *walker) globalMem(st *verifierState, gf *globalFunc, i int, k param) er
 		if w.g.changesPkt[gf.sub] && w.c.since(7, 3) {
 			return errf(KindHelper, "R%d is a packet pointer, but %s() may change packet data", regno, gf.name)
 		}
-		if err := checkPacket(regno, r, 0, k.size); err != nil {
+		if err := w.checkPacket(regno, r, 0, k.size); err != nil {
 			return err
 		}
 		// The function may write the memory. Before Linux 7.4 the kernel

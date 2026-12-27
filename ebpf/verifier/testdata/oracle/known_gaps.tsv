@@ -211,7 +211,6 @@ selftests	verifier_direct_packet_access.bpf.o:pkt_range_clear_after_add	.	.	x	x	
 selftests	verifier_direct_packet_access.bpf.o:pkt_range_clear_after_sub	.	.	x	x	x	x	x	x	x	x	.	.	.	.
 selftests	verifier_direct_packet_access.bpf.o:pkt_same_id_check_base_4_load_via_copy	.	.	.	.	.	.	.	.	.	.	x	x	.	.
 selftests	verifier_direct_packet_access.bpf.o:pkt_same_id_check_base_load_via_copy	.	.	.	.	.	.	.	.	.	.	x	x	.	.
-selftests	verifier_direct_packet_access.bpf.o:pkt_same_id_check_copy_load_base	.	.	.	.	.	.	.	.	.	.	U	U	.	.
 selftests	verifier_direct_packet_access.bpf.o:pkt_sub_unknown_keeps_range	-	.	.	.	.	.	.	.	.	.	x	x	x	x
 selftests	verifier_flow_keys.bpf.o:flow_keys_const_oob_read	-	.	.	.	.	.	.	.	.	.	x	.	.	.
 selftests	verifier_flow_keys.bpf.o:flow_keys_const_oob_write	-	.	.	.	.	.	.	.	.	.	x	.	.	.

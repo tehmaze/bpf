@@ -138,7 +138,10 @@ func low32Known(v scalar.Scalar) bool {
 
 // grantRange records that p bytes beyond the packet pointer ptr are valid, on
 // every pointer derived from the same base.
-func (s *verifierState) grantRange(ptr regState, p proof) {
+func (s *verifierState) grantRange(ptr regState, p proof, byUMax bool) {
+	if byUMax {
+		s.grantPktRange(ptr, p)
+	}
 	if p == proofNone || ptr.Off < 0 {
 		return
 	}
@@ -157,6 +160,25 @@ func (s *verifierState) grantRange(ptr regState, p proof) {
 			return false
 		}
 		r.Range = n
+		return true
+	})
+}
+
+// grantPktRange is grantRange as Linux 7.1 and 7.2 compute it, for
+// [regState.PktRange].
+func (s *verifierState) grantPktRange(ptr regState, p proof) {
+	n := ptr.PktOff.UMax
+	if p == proofNone || n > maxPacketOff || n == 0 && p == proofOpen {
+		return
+	}
+	if p == proofOpen {
+		n++
+	}
+	s.eachReg(func(r *regState) bool {
+		if r.Type != ptr.Type || r.ID != ptr.ID || r.PktRange >= n {
+			return false
+		}
+		r.PktRange = n
 		return true
 	})
 }
@@ -318,8 +340,8 @@ func (w *walker) condJump(st *verifierState, in *ebpf.Instruction, pc int) (*ver
 		if ptr, tp, fp := packetCompare(op, &dst, &src); ptr != nil {
 			pr := *ptr
 			alt := st.clone()
-			alt.grantRange(pr, tp)
-			st.grantRange(pr, fp)
+			alt.grantRange(pr, tp, w.c.rangeByUMax())
+			st.grantRange(pr, fp, w.c.rangeByUMax())
 			alt.InsnIdx, st.InsnIdx = target, fall
 			return alt, nil
 		}

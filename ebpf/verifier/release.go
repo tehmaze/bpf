@@ -51,6 +51,13 @@ func (c *config) linksSubregCopies() bool { return c.since(6, 6) }
 // non-null one tells the null check of the first (Linux 6.6 on).
 func (c *config) infersNotNull() bool { return c.since(6, 6) }
 
+// rangeByUMax reports whether the kernel takes the range of the packet
+// pointers that share an ID from the upper bound of the one compared with
+// pkt_end, and checks an access against the upper bound of the pointer used,
+// while the arithmetic may tighten those bounds by different amounts (Linux
+// 7.1 and 7.2, fixed in 7.3).
+func (c *config) rangeByUMax() bool { return c.since(7, 1) && !c.since(7, 3) }
+
 // privateStackMin is the stack use from which a function of a program that
 // may have private stacks gets one.
 const privateStackMin = 64

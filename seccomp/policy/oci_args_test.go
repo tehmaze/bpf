@@ -204,7 +204,7 @@ func TestSystemdSUIDSGIDAndMore(t *testing.T) {
 	}
 
 	// The architectures that differ in MemoryDenyWriteExecute=: i386 filters
-	// mmap2 and denies mmap, arm filters mmap2 and shmat. From 255 the
+	// mmap2 and denies mmap, arm filters mmap2 and shmat. From 254 the
 	// directive is prctl(PR_SET_MDWE), not a filter, so these are for 252.
 	wx := func(call string, idx int, op, vals string) string {
 		return fmt.Sprintf("\n    - syscalls: [%s]\n      matchArgs:\n%s      action: Errno\n      argError: EPERM\n", call, entry(idx, op, vals))

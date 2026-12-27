@@ -208,13 +208,14 @@ func TestSystemdDirectives(t *testing.T) {
 			rel:  "252",
 		},
 		{
-			name: "memory deny write execute from 255: prctl(PR_SET_MDWE), not a filter",
+			name: "memory deny write execute from 254: prctl(PR_SET_MDWE), not a filter",
 			rules: rule("mmap", entry(2, "AllBitsSet", "[PROT_WRITE, PROT_EXEC]"), "EPERM") +
 				rule("mprotect", entry(2, "Mask", "[PROT_EXEC]"), "EPERM") +
 				rule("pkey_mprotect", entry(2, "Mask", "[PROT_EXEC]"), "EPERM") +
 				rule("shmat", entry(2, "Mask", "[SHM_EXEC]"), "EPERM"),
 			arch: []string{"x86_64"},
 			fail: "mmap",
+			rel:  "254",
 		},
 		{
 			name: "memory deny write execute, without shmat: not the directive",

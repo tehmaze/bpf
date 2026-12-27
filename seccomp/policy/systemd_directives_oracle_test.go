@@ -98,8 +98,8 @@ var sdDirectiveFixtures = []sdDirectiveFixture{
 	{name: "ns-some-pre252", line: "RestrictNamespaces=~net user", maxRelease: 251, variants: []sdVariant{{suffix: "250", minRelease: 250}}},
 	{name: "personality", line: "LockPersonality=yes"},
 	// From 254 a kernel that has PR_SET_MDWE (6.3) gets prctl() instead of a
-	// filter, so the 254 drop-in has no dump to compare on such a machine.
-	{name: "mdwe", line: "MemoryDenyWriteExecute=yes", maxRelease: 254},
+	// filter.
+	{name: "mdwe", line: "MemoryDenyWriteExecute=yes", maxRelease: 253},
 	{name: "suid", line: "RestrictSUIDSGID=yes", minRelease: 252, variants: []sdVariant{{suffix: "253", minRelease: 253, maxRelease: 253}}},
 	{name: "suid-pre252", line: "RestrictSUIDSGID=yes", maxRelease: 251, variants: []sdVariant{{suffix: "pre248", maxRelease: 247}}},
 	{name: "realtime", line: "RestrictRealtime=yes", variants: since262},

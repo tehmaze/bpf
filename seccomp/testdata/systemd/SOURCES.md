@@ -135,8 +135,3 @@ from the kernel line of `INFO`. The comparison skips `archs-multi` of v245 to
 v247, whose systemd orders the architecture checks differently on each start;
 the replay still judges it. A run on a branch uploads the dumps, so it can also
 make the x86_64 goldens of a new release or unit.
-
-`directive-mdwe` of v254 has no dump. On Linux 6.3 and later that systemd
-applies `MemoryDenyWriteExecute=` with `prctl(PR_SET_MDWE)` and installs no
-filter, and the oracle runs on such kernels. gen.sh checks with
-`prctl(PR_GET_MDWE)` that a unit under the drop-in has the setting.

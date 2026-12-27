@@ -349,9 +349,9 @@ as well, so for those releases the drop-in lists the namespaces that stay
 allowed (`RestrictNamespaces=cgroup ipc mnt pid uts time` where 258 gets
 `~net user`). `RestrictSUIDSGID=` filters `fchmodat2` from the pinned 252
 (v252.39) on, and before 252 a systemd built for aarch64 leaves `open` out of
-the filter of arm. From systemd 255 `MemoryDenyWriteExecute=` installs no
+the filter of arm. From systemd 254 `MemoryDenyWriteExecute=` installs no
 filter on a kernel with `prctl(PR_SET_MDWE)` (Linux 6.3 and later); the kernel's
-rule is not the filter of the model, so a drop-in for 255 and later never uses
+rule is not the filter of the model, so a drop-in for 254 and later never uses
 the directive. Each of these models is checked against real systemd (see
 [Tests](#tests)).
 

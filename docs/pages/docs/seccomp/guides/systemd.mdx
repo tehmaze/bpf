@@ -233,7 +233,7 @@ verdicts of that filter on every combination of argument values.
 | `RestrictAddressFamilies=` | `socket` with `NotEqual` on the families, `width: 64`, `EAFNOSUPPORT` |
 | `RestrictNamespaces=` | `clone`, `unshare` and `setns` tests of the `CLONE_NEW*` flags, and `clone3` |
 | `LockPersonality=yes` | `personality` `NotEqual [PER_LINUX]`, `width: 64`, `EPERM` |
-| `MemoryDenyWriteExecute=yes` | `mmap`, `mprotect`, `pkey_mprotect` and `shmat` tests, up to systemd 254 |
+| `MemoryDenyWriteExecute=yes` | `mmap`, `mprotect`, `pkey_mprotect` and `shmat` tests, up to systemd 253 |
 | `RestrictSUIDSGID=yes` | `chmod`, `mkdir`, `open` and related calls that set the S_ISUID or S_ISGID bits |
 | `RestrictRealtime=yes` | `sched_setscheduler` `NotEqual [SCHED_OTHER, SCHED_BATCH, SCHED_IDLE]`, `width: 64` |
 
@@ -270,14 +270,14 @@ the target release, the rules stay as SP1040 errors. The releases differ:
 - `RestrictSUIDSGID=` filters `fchmodat2` from 252 on (the pinned release is
   252.39). Before 252 a systemd built for aarch64 leaves `open` out of the filter
   for arm.
-- From 255, `MemoryDenyWriteExecute=` installs no filter on a kernel that has
-  `prctl(PR_SET_MDWE)` (Linux 6.3 and later), so a drop-in for 255 and later
+- From 254, `MemoryDenyWriteExecute=` installs no filter on a kernel that has
+  `prctl(PR_SET_MDWE)` (Linux 6.3 and later), so a drop-in for 254 and later
   never uses it.
 
 <CodeBlock language="yaml" title="mdwe.yaml">{Mdwe}</CodeBlock>
 
 The same policy gives `MemoryDenyWriteExecute=yes` for 252 and three SP1040
-errors for 255, as the second and third commands of the transcript show.
+errors for 254, as the second and third commands of the transcript show.
 
 These behaviours come from the systemd oracle, which installs each drop-in as
 the distro's own systemd does and reads the kernel's filters back. The CHANGELOG
@@ -492,7 +492,7 @@ drop-in next to it, so a change to either shows in review.
    such a diff.
 3. When the hosts move to a new systemd, change `-systemd` and recompile. A
    directive that the new release no longer supports, such as
-   `MemoryDenyWriteExecute=` from 255, turns into SP1040 errors that name the
+   `MemoryDenyWriteExecute=` from 254, turns into SP1040 errors that name the
    rules. A release that is not pinned is rejected (SP1026), so a host on a newer
    systemd needs a bpf-seccomp that pins it; see
    [new releases](../maintaining/new-releases.mdx).

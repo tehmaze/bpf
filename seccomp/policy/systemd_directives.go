@@ -484,12 +484,12 @@ func tryPersonality(c *dirContext) (*directive, bool) {
 // --- MemoryDenyWriteExecute= -------------------------------------------------
 
 func tryMemoryDenyWriteExecute(c *dirContext) (*directive, bool) {
-	// From v255 systemd uses prctl(PR_SET_MDWE) where the kernel has it
+	// From v254 systemd uses prctl(PR_SET_MDWE) where the kernel has it
 	// (Linux 6.3) and then installs no seccomp filter: the oracle's units
 	// hold none. The kernel's rule refuses to make memory executable that
 	// was not, which is not the filter of the model, so the directive
-	// stands for these rules up to v254 only.
-	if c.release >= 255 {
+	// stands for these rules up to v253 only.
+	if c.release >= 254 {
 		return nil, false
 	}
 

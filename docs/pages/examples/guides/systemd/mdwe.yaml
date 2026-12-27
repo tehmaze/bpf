@@ -1,4 +1,4 @@
-# MemoryDenyWriteExecute=yes as a filter, which systemd installs up to release 254.
+# MemoryDenyWriteExecute=yes as a filter, which systemd installs up to release 253.
 # yaml-language-server: $schema=https://bpf.maze.io/schema/seccomppolicy.v1alpha1.json
 apiVersion: seccomp.maze.io/v1alpha1
 kind: SeccompPolicy

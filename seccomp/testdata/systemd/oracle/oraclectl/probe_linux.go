@@ -33,22 +33,6 @@ func probe() error {
 	return nil
 }
 
-// prGetMDWE is PR_GET_MDWE from <linux/prctl.h> (Linux 6.3).
-const prGetMDWE = 66
-
-// mdwe prints the memory-deny-write-execute flags of this process, which it
-// inherits from the service manager: 1 is PR_MDWE_REFUSE_EXEC_GAIN.
-func mdwe() error {
-	flags, _, errno := syscall.Syscall6(syscall.SYS_PRCTL, prGetMDWE, 0, 0, 0, 0, 0)
-	if errno != 0 {
-		return fmt.Errorf("PR_GET_MDWE: %w", errno)
-	}
-
-	fmt.Println(flags)
-
-	return nil
-}
-
 func errnoName(e syscall.Errno) string {
 	switch e {
 	case 0:

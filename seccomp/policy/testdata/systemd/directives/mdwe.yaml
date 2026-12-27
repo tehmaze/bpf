@@ -1,4 +1,4 @@
-# Oracle fixture: MemoryDenyWriteExecute=yes, up to systemd 254 (later ones
+# Oracle fixture: MemoryDenyWriteExecute=yes, up to systemd 253 (later ones
 # use prctl(PR_SET_MDWE) instead of a filter). i386 filters mmap2 and denies
 # mmap; arm filters mmap2; i386 has no shmat (it goes through ipc).
 apiVersion: seccomp.maze.io/v1alpha1

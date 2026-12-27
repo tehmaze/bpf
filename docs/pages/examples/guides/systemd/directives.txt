@@ -17,7 +17,7 @@ RestrictRealtime=yes
 $ bpf-seccomp compile -to systemd -systemd 252 -arch x86_64 mdwe.yaml | grep -E "MemoryDenyWriteExecute|SP1040"
 mdwe.yaml:10:7: info SP2023: rule 0, rule 3, rule 4 are written as MemoryDenyWriteExecute=yes (the filter that systemd installs for it has the verdicts of those rules on every call and argument value tried)
 MemoryDenyWriteExecute=yes
-$ bpf-seccomp compile -to systemd -systemd 255 -arch x86_64 mdwe.yaml | grep -E "MemoryDenyWriteExecute|SP1040"
+$ bpf-seccomp compile -to systemd -systemd 254 -arch x86_64 mdwe.yaml | grep -E "MemoryDenyWriteExecute|SP1040"
 mdwe.yaml:10:7: error SP1040: systemd cannot express conditions or a subset of the architectures (calls: mmap)
 mdwe.yaml:30:7: error SP1040: systemd cannot express conditions or a subset of the architectures (calls: mprotect, pkey_mprotect)
 mdwe.yaml:37:7: error SP1040: systemd cannot express conditions or a subset of the architectures (calls: shmat)

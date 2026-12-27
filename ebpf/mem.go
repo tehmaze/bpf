@@ -289,6 +289,22 @@ func (m *machine) access(addr, n uint64, write bool) []byte {
 	return b
 }
 
+// rest returns the bytes from addr to the end of its region, for reads that
+// end at a NUL, or nil if addr is in none. It ignores the access flags.
+func (m *machine) rest(addr uint64) []byte {
+	id := addr >> 32
+	if id >= uint64(len(m.regions)) {
+		return nil
+	}
+	m.growStack(addr)
+	r := &m.regions[id]
+	off := uint64(uint32(addr)) - uint64(r.base) // wraps below base
+	if off >= uint64(len(r.buf)) {
+		return nil
+	}
+	return r.buf[off:]
+}
+
 // growStack maps the rest of the stack that the program may use, zeroed, when
 // addr is in the part of a frame's stack that is within the program's budget
 // but not mapped yet. It reports whether it did: the region then starts at or

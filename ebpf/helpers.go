@@ -194,17 +194,10 @@ func (c *Call) bytes(ptr, n uint64, write bool) ([]byte, error) {
 // stops at the end of the region. A missing terminator or a bad pointer fails
 // with an error wrapping [bpf.ErrOutOfBounds].
 func (c *Call) CString(ptr, limit uint64) ([]byte, error) {
-	id := ptr >> 32
-	if id >= uint64(len(c.m.regions)) {
+	buf := c.m.rest(ptr)
+	if buf == nil || c.m.regions[ptr>>32].unreadable {
 		return nil, fmt.Errorf("%w: string at %#x", bpf.ErrOutOfBounds, ptr)
 	}
-	c.m.growStack(ptr)
-	buf := c.m.regions[id].buf
-	off := uint64(uint32(ptr)) - uint64(c.m.regions[id].base) // wraps below base
-	if off >= uint64(len(buf)) || c.m.regions[id].unreadable {
-		return nil, fmt.Errorf("%w: string at %#x", bpf.ErrOutOfBounds, ptr)
-	}
-	buf = buf[off:]
 	if uint64(len(buf)) > limit {
 		buf = buf[:limit]
 	}

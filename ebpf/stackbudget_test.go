@@ -164,3 +164,33 @@ func TestStackBudgetHelpers(t *testing.T) {
 		t.Errorf("Bytes below the stack: %v, want ErrOutOfBounds", err)
 	}
 }
+
+// TestStackString checks the helpers that read a string from the stack up to
+// its NUL, in the part of a frame's stack that is mapped from the start and in
+// the part below it.
+func TestStackString(t *testing.T) {
+	for _, off := range []int16{8, 1024} {
+		// Copy "ab" from fp-off to fp-32 and return the result of the
+		// helper in the upper half and the copy in the lower one.
+		p := prog(
+			st(SizeW, R10, -off, 'a'|'b'<<8),
+			movX(R1, R10), alu64K(ALUAdd, R1, -32), movK(R2, 8),
+			movX(R3, R10), alu64K(ALUAdd, R3, -int32(off)),
+			callH(HelperProbeReadStr),
+			alu64K(ALULsh, R0, 32), ldx(SizeW, R1, R10, -32), alu64X(ALUOr, R0, R1),
+			exit(),
+		)
+		if got, _ := run(t, p, nil); got != 3<<32|'a'|'b'<<8 {
+			t.Errorf("fp-%d: probe_read_str gave %#x", off, got)
+		}
+
+		m := newMachine()
+		m.vm = &VM{stack: maxStack}
+		m.enterFrame(0)
+		addr := stackPtr(0) - uint64(off)
+		copy(m.access(addr, 3, true), "ab")
+		if s, err := m.call.CString(addr, 8); err != nil || string(s) != "ab" {
+			t.Errorf("fp-%d: CString = %q, %v", off, s, err)
+		}
+	}
+}

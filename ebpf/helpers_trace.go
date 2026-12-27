@@ -437,16 +437,10 @@ func (c *Call) readVMString(dst []byte, addr uint64) (int, bool) {
 		dst[n] = 0
 		return n + 1, true
 	}
-	id := addr >> 32
-	if id == 0 || id >= uint64(len(m.regions)) {
+	buf := m.rest(addr)
+	if buf == nil {
 		return 0, false
 	}
-	buf := m.regions[id].buf
-	off := uint64(uint32(addr))
-	if off >= uint64(len(buf)) {
-		return 0, false
-	}
-	buf = buf[off:]
 	n := 0
 	for n < room && n < len(buf) && buf[n] != 0 {
 		dst[n] = buf[n]

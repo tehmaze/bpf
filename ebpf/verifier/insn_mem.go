@@ -522,7 +522,7 @@ func (w *walker) ctxAccess(st *verifierState, regno int, r *regState, insnOff, s
 		return regState{}, errf(KindContext, "invalid bpf_context access off=%d size=%d", insnOff, size)
 	}
 	p := newPtr(a.Type, 0)
-	p.BTFID, p.BTFKernel, p.BTFWeak = a.BTFID, a.Kernel, a.Weak
+	p.BTFID, p.BTFKernel, p.BTFWeak, p.BTFUntrusted = a.BTFID, a.Kernel, a.Weak, a.Untrusted
 	if isOrNull(a.Type) {
 		p.ID = w.newID()
 	}

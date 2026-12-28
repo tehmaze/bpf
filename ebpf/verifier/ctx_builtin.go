@@ -29,6 +29,10 @@ type ctxAccess struct {
 	// [regState.BTFWeak].
 	Weak bool
 
+	// Untrusted marks a BTF pointer that may be loaded through and that
+	// no helper takes as a trusted one.
+	Untrusted bool
+
 	// Err, when set on a refused access, is the error to report in place
 	// of the generic one.
 	Err error

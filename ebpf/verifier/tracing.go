@@ -46,6 +46,10 @@ type traceTarget struct {
 	// iter says that the program is an iterator program, whose arguments are
 	// the members of its context.
 	iter bool
+
+	// rawTP says that the program is a tp_btf program, whose arguments are
+	// those of a tracepoint and name is the tracepoint.
+	rawTP bool
 }
 
 // The LSM hooks that BPF programs may not attach to from Linux 6.1. The
@@ -150,6 +154,14 @@ func resolveTarget(p *Program, c *config) (*traceTarget, error) {
 	name := p.AttachTo
 	t := &traceTarget{spec: c.kernelBTF}
 	switch {
+	case p.Type == progs.TypeTracing && p.AttachType == progs.AttachTraceRawTP:
+		if sleepable {
+			return nil, notImpl("sleepable %v programs", p.AttachType)
+		}
+		if err := t.rawTracepoint(c.kernelBTF, name); err != nil {
+			return nil, err
+		}
+		return t, nil
 	case p.Type == progs.TypeTracing && p.AttachType == progs.AttachTraceFentry:
 	case p.Type == progs.TypeTracing && p.AttachType == progs.AttachTraceFexit:
 		t.retSlot = true
@@ -281,6 +293,9 @@ func (tc tracingContext) Access(off, size int, write bool) (ctxAccess, bool) {
 		}
 		return narrowSlot(size)
 	case btf.KindStruct, btf.KindUnion:
+		if t.rawTP {
+			return tc.rawValue(arg, typ, size)
+		}
 		return scalarSlot(size)
 	case btf.KindPtr:
 	default:
@@ -298,6 +313,12 @@ func (tc tracingContext) Access(off, size int, write bool) (ctxAccess, bool) {
 		// The interpreter's context follows the latest release and
 		// refuses the load, so a program that makes it is not judged.
 		scalar = ctxAccess{Unsupported: true}
+	}
+	if t.rawTP {
+		if narrow {
+			return scalar, true
+		}
+		return tc.rawPointer(arg, typ)
 	}
 	if typ.Ref == 0 {
 		// A pointer to void is as good as a scalar.
@@ -434,8 +455,12 @@ func (t *traceTarget) retRange(p *Program, c *config) (retRange, bool) {
 	return retRange{}, false
 }
 
-// traceHelpers are the helpers that fentry, fexit, fmod_ret and lsm programs
-// are judged calling, with the first release that offers each to all four
+// rawTPDeniedHelpers are the helpers of [traceHelpers] that tp_btf programs,
+// which have no trampoline, are not judged calling.
+var rawTPDeniedHelpers = map[string]bool{"get_func_arg": true, "get_func_ret": true, "get_func_arg_cnt": true}
+
+// traceHelpers are the helpers that fentry, fexit, fmod_ret, lsm and tp_btf
+// programs are judged calling, with the first release that offers each to all four
 // (zero: every release that judges them, Linux 5.10 on). The helper probes
 // in testdata/oracle/helpers.tsv back each entry; fmod_ret programs, which
 // they leave out, are offered the helpers of fentry programs. A call of another helper
@@ -494,6 +519,9 @@ func (w *walker) traceHelper(name string) error {
 	}
 	if w.trace.iter && !iterHelpers[name] {
 		return notImpl("helper %s in iterator programs", name)
+	}
+	if w.trace.rawTP && rawTPDeniedHelpers[name] {
+		return notImpl("helper %s in tp_btf programs", name)
 	}
 	// A zero release is every release; [bpf.KernelVersion] reads it as the
 	// latest.

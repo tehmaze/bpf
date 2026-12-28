@@ -11,13 +11,14 @@ import (
 )
 
 // traceHelperKinds are the attach kinds of helpers.tsv whose programs
-// Verify judges, all three offered the helpers of traceHelpers.
-var traceHelperKinds = []string{"fentry", "fexit", "lsm"}
+// Verify judges, all offered the helpers of traceHelpers, tp_btf ones
+// without those of rawTPDeniedHelpers.
+var traceHelperKinds = []string{"fentry", "fexit", "lsm", "tp_btf"}
 
 // TestTraceHelpersCallable checks traceHelpers against the helper probes of
 // testdata/oracle/helpers.tsv: on every release that judges tracing and LSM
 // programs, a helper the verifier offers must be one the kernel lets
-// fentry, fexit and lsm programs call.
+// fentry, fexit, lsm and tp_btf programs call.
 func TestTraceHelpersCallable(t *testing.T) {
 	f, err := os.Open("testdata/oracle/helpers.tsv")
 	if err != nil {
@@ -47,6 +48,9 @@ func TestTraceHelpersCallable(t *testing.T) {
 	first := bpf.KernelVersion{Major: 5, Minor: 10}
 	for name, since := range traceHelpers {
 		for _, kind := range traceHelperKinds {
+			if kind == "tp_btf" && rawTPDeniedHelpers[name] {
+				continue
+			}
 			cells, ok := rows[kind+":"+name]
 			if !ok {
 				t.Errorf("%s: no probe of %s programs", name, kind)

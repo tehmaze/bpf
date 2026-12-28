@@ -200,7 +200,11 @@ These programs come back unverified. The message names what was missing.
   of a `struct file`. `bpf_ima_inode_hash` is judged from Linux 5.15 and
   `bpf_ima_file_hash` from 6.1.
 - A helper without a prototype in the package, and a helper in a program type
-  whose rules for it the package does not have.
+  whose rules for it the package does not have. Of the two helpers that take a
+  cgroup array, `bpf_skb_under_cgroup` is not judged in tracing and LSM
+  programs, and `bpf_current_task_under_cgroup` is not judged in `sock_ops`,
+  `sk_skb`, `sk_msg`, `sk_reuseport` and `sk_lookup` programs, which have it
+  from Linux 6.18.
 - On Linux 7.4, a pointer to a kernel object as the memory argument of a
   helper, such as a map key.
 - On Linux 7.4, a call through a register (`callx`), an exit that unwinds
@@ -276,6 +280,13 @@ that load them:
   6.12.
 - An LSM program that writes to its context, on Linux 7.0 to 7.2. This is the
   kernel bug CVE-2026-139661.
+
+### Histogram slots on Linux 6.1
+
+The package refuses 12 bcc programs on 6.1 that the kernel loads, each with
+`invalid access to map value` at a histogram update. In `runqlat` the refused
+path follows a jump that no run takes: the slot is 32 or 33, and the program
+jumps when 25 is above it.
 
 ### Pointers moved below their start
 

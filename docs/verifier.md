@@ -160,6 +160,43 @@ objects-in-VM oracle judges it. The programs both refuse set a kprobe return
 value with `bpf_override_return`, which the test kernels do not allow, and on
 5.4 the fmod_ret programs, which need a newer kernel.
 
+### Public tools
+
+The 1,093 programs of nine public projects (bcc, libbpf-bootstrap,
+ebpf_exporter, xdp-tools, tracee, Falco, the sched_ext examples, retsnoop and
+bpftool) were loaded into 6.1.196, 6.12.123 and 7.4, and judged here as that
+release.
+[`tools-agreement.md`](../internal/harness/cmd/bpf-census/testdata/tools-agreement.md)
+counts them and
+[`tools-verdicts.tsv`](../internal/harness/cmd/bpf-census/testdata/tools-verdicts.tsv)
+has the programs. For the kernel, an array that the object leaves without a
+size got one entry. The package leaves a program that uses such an array
+unverified unless `bpf-verify -map` sizes it.
+
+| Kernel | Verified here and loaded | Refused here, loaded | Unverified here, loaded | Verified here, refused by the kernel |
+|---|---:|---:|---:|---:|
+| 6.1 | 604 | 14 | 303 | 0 |
+| 6.12 | 621 | 3 | 309 | 0 |
+| 7.4 | 618 | 2 | 304 | 0 |
+
+On 7.4, 468 programs are unverified: 304 that the kernel loads, 5 that it
+refuses and 159 that the harness loader could not prepare. The reasons are:
+
+| Reason | Programs |
+|---|---:|
+| An array without a size | 273 |
+| An attach target, kconfig value or kernel symbol that the loader supplies, or a kfunc that the kernel lacks | 101 |
+| `struct_ops` programs (all of them sched_ext schedulers) | 28 |
+| The XDP redirect maps `devmap`, `devmap_hash` and `xskmap` | 11 |
+| `cgrp_storage` maps | 11 |
+| An ambiguous CO-RE relocation | 10 |
+| The counter ranges of [Linux 7.4 loops](#loop-counters-on-linux-74) | 5 |
+| Other helpers, kfuncs and BTF pointer uses, none in more than 9 programs | 29 |
+
+None of the test kernels has sched_ext, so no kernel could check rules for
+these programs, and `struct_ops` is not judged. The 6.1 refusals are mostly the
+[histogram slots](#histogram-slots-on-linux-61).
+
 <!-- verifier-numbers:end -->
 
 ## What is not judged
@@ -186,6 +223,9 @@ These programs come back unverified. The message names what was missing.
   kernels; for a tracepoint that none of them has, a load through a pointer
   argument before its null check is not judged. The same holds for an argument
   on which the measured releases around the target release disagree.
+- Programs that use a map type the package does not implement, among them
+  the XDP redirect maps (`devmap`, `devmap_hash`, `cpumap` and `xskmap`) and
+  `cgrp_storage`.
 - `bpf_task_storage_get` and `bpf_task_storage_delete` with a task other than
   the one from `bpf_get_current_task_btf`, and all three helpers before Linux
   5.15.

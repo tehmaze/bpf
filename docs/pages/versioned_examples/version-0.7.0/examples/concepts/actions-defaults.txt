@@ -1,0 +1,7 @@
+$ bpf-seccomp lint defaults.yaml
+defaults.yaml:6:3: info SP2007: effective target: architectures x86_64, x32, x86, aarch64, arm, riscv64, kernel latest, action fallback Error
+defaults.yaml:9:28: info SP2008: OCI and Docker output leave unknownSyscallsArgError to the runtime (runc adds the same stub); raw BPF output applies it
+$ bpf-seccomp compile -to oci defaults.yaml
+bpf-seccomp: defaults: seccomp: OCI cannot express BadArchAction KILL_PROCESS, only KILL_THREAD
+[exit 1]
+$ bpf-seccomp compile -to bpf -o defaults.bin defaults.yaml

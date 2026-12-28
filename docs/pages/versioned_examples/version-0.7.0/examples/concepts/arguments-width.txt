@@ -1,0 +1,6 @@
+$ bpf-seccomp lint width-default.yaml | grep -E SP202
+$ bpf-seccomp lint width-64.yaml | grep -E SP202
+width-64.yaml:14:11: warning SP2020: argument 0 of socket is read as 32 bits by the kernel, but this Equal test of a deny rule compares 64: a caller can set the upper half, which the kernel ignores, to get past it; leave width unset (rule no-unix-sockets)
+$ bpf-seccomp lint width-wrong.yaml | grep -E SP202
+width-wrong.yaml:14:11: info SP2021: argument 1 of mmap is 64 bits wide in the kernel, but width: 32 tests only the lower half (rule big-mmap)
+width-wrong.yaml:23:11: info SP2022: the width of argument 0 of nfsservctl is not in the table of declared widths; it is compared as 64 bits unless width says otherwise (rule removed-call)

@@ -1,0 +1,10 @@
+apiVersion: tracing.maze.io/v1alpha1
+kind: TracingEvents
+events:
+- name: sudo reads shadow
+  kprobe: security_file_permission
+  process: {binary: /usr/bin/sudo, pid: 45}
+  args:
+  - file: /etc/shadow
+  - int: 4
+  expect: {actions: [NoPost]}

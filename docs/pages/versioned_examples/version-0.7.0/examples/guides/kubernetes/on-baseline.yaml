@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=https://bpf.maze.io/schema/seccomppolicy.v1alpha1.json
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: web
+spec:
+  description: The internet-facing-daemon baseline, and no changes of file ownership.
+  extends:
+    - builtin: internet-facing-daemon
+  defaultAction: Allow
+  rules:
+    - name: no-chown
+      syscalls: ["@chown"]
+      action: Errno
+      argError: EPERM

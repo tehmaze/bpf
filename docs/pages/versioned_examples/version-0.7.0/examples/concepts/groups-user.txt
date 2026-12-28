@@ -1,0 +1,6 @@
+$ bpf-seccomp compile -to docker -arch x86_64 -o groups.json groups.yaml
+$ cat groups.json | grep -E 'umount2|"chroot"|"mount"|adjtimex|settimeofday|"reboot"|errnoRet'
+        "chroot",
+        "mount",
+        "reboot",
+      "errnoRet": 13

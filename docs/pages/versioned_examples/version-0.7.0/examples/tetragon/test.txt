@@ -1,0 +1,5 @@
+$ bpf-tracing test -v -policy shadow.yml events.yml
+ok   events.yml:4: cat reads shadow (security_file_permission)
+ok   events.yml:11: passwd reads shadow (security_file_permission)
+ok   events.yml:18: cat reads hostname (security_file_permission)
+3 events, 3 passed, 0 failed, 0 skipped

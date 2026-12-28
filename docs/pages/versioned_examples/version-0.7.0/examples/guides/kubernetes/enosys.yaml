@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=https://bpf.maze.io/schema/seccomppolicy.v1alpha1.json
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: strict
+spec:
+  description: An allow list whose default answer is ENOSYS.
+  defaultAction: Errno
+  defaultArgError: ENOSYS
+  rules:
+    - name: io
+      syscalls: [read, write, exit_group, "@memory"]
+      action: Allow

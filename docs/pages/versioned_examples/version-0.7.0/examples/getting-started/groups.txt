@@ -1,0 +1,14 @@
+$ bpf-seccomp groups mount
+fsconfig
+fsmount
+fsopen
+fspick
+listmount
+mount
+mount_setattr
+move_mount
+open_tree
+pivot_root
+statmount
+umount
+umount2

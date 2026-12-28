@@ -1,0 +1,71 @@
+---
+title: Getting started with object files
+sidebar_label: Getting started
+description: Load a clang-built BPF object, run its XDP program on a packet and read the map it writes.
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Count from '@site/versioned_examples/version-0.7.0/examples/verifier/count.c?raw';
+import Run from '@site/versioned_examples/version-0.7.0/_docexamples/ebpf_object_test.go?raw';
+import Verify from '@site/versioned_examples/version-0.7.0/_docexamples/ebpf_object_verify_test.go?raw';
+
+Build an XDP program with clang, run it on a packet from a Go test and read the
+map in which it counts.
+
+## Before you begin
+
+- Go 1.26 or later, and a module that requires `github.com/tehmaze/bpf`.
+- clang with the BPF target and the headers of libbpf. On Debian and Ubuntu
+  these are the packages `clang` and `libbpf-dev`.
+
+You need clang to build the object only. The Go program runs without root and on
+any operating system.
+
+## Build the object
+
+Save this as `count.c`. It counts IPv4 packets by protocol number:
+
+<CodeBlock language="c" title="count.c">{Count}</CodeBlock>
+
+Build it for the little-endian BPF target. `-g` adds BTF, which the map
+definition needs:
+
+```bash
+clang -target bpfel -mcpu=v3 -O2 -g \
+  -I"/usr/include/$(uname -m)-linux-gnu" -c count.c -o count.o
+```
+
+## Run it on a packet
+
+<CodeBlock language="go" title="ebpf_object_test.go">{Run}</CodeBlock>
+
+`ctx.NewXDP` makes the context of an XDP program from a packet. Package
+`ebpf/ctx` has one for each kind of program, such as `ctx.NewSKB` for tc and
+`ctx.NewRegs` for kprobes.
+
+`NewVM` creates maps of its own unless it gets some. The example calls `NewMaps`
+first and passes the result, so that it can read `packets` after the run. Give
+the same maps to several programs of the object to let them share state.
+
+A program that sends the packet back or changes it leaves the result in the
+context: `XDP.Data` returns the packet after the run.
+
+## Ask whether a kernel would accept it
+
+A run shows what the program does. The verifier of the kernel decides whether it
+loads at all, and `ebpf/verifier` answers that for a kernel you name.
+`bad-count.c` is the same program without the `if (n)`:
+
+<CodeBlock language="go" title="ebpf_object_verify_test.go">{Verify}</CodeBlock>
+
+There are three outcomes, and an unverified program is not an accepted one. The
+[verifier section](../verifier/index.mdx) explains them, and has a command that
+gives the same answers without Go code.
+
+## Next steps
+
+- [Object files](index.mdx) covers global variables, CO-RE and the limits.
+- [Getting started with bpf-verify](../verifier/getting-started.mdx) checks
+  objects from the command line.
+- [eBPF concepts](../concepts.mdx) explains how the interpreter treats memory,
+  maps and helpers.

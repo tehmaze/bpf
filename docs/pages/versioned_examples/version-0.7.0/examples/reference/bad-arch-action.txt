@@ -1,0 +1,16 @@
+$ bpf-seccomp lint kill-process.yaml
+kill-process.yaml:6:3: info SP2007: effective target: architectures x86_64, x32, x86, aarch64, arm, riscv64, kernel latest, action fallback Error
+kill-process.yaml:8:18: info SP2012: a deny list passes system calls that these tables do not know, such as those of newer or custom kernels; run bpf-seccomp check on the host
+$ bpf-seccomp compile -to docker kill-process.yaml
+bpf-seccomp: kill-process: seccomp: Docker cannot express BadArchAction KILL_PROCESS, only KILL_THREAD
+[exit 1]
+$ bpf-seccomp compile -to systemd -arch x86_64 kill-process.yaml
+bpf-seccomp: note: built-in systemd groups in use; -systemd-groups takes those of the host
+kill-process.yaml:7:18: error SP1040: systemd cannot express bad-architecture action KILL_PROCESS (systemd kills the thread)
+[exit 1]
+$ bpf-seccomp compile -to systemd kill-process.yaml | head -n 3
+bpf-seccomp: note: built-in systemd groups in use; -systemd-groups takes those of the host
+kill-process.yaml:6:3: info SP2011: systemd filters the architectures of the machine only (x86_64): aarch64, arm, riscv64 left out; give target.architectures to choose
+kill-process.yaml:7:18: error SP1040: systemd cannot express bad-architecture action KILL_PROCESS (systemd kills the thread)
+[exit 1]
+$ bpf-seccomp compile -to bpf -o kill-process.bin kill-process.yaml

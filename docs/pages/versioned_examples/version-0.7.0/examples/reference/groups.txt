@@ -1,0 +1,58 @@
+$ bpf-seccomp groups
+groups version 1
+@accounting       3  Process accounting and disk quotas.
+@admin-host       3  Change the host name, domain name or hang up the terminal.
+@aio              7  Linux native asynchronous I/O (io_submit and friends).
+@bpf              1  Load and manage eBPF programs and maps.
+@chown            7  Change the owner or group of a file.
+@chroot           1  Change the root directory of the process.
+@clock-set        7  Set or adjust the system clock.
+@copy             6  Move data between descriptors inside the kernel.
+@cpu-emulation    3  Calls that emulate other CPUs or change the descriptor tables of the process.
+@cwd              3  Read and change the working directory.
+@debug            7  Observe or control other processes and the kernel's profiling.
+@epoll            8  The epoll event interface.
+@eventfd          9  Descriptors that deliver events, signals and timers.
+@exec             2  Run a program.
+@fd              12  Duplicate, close, seek and control file descriptors, and create pipes.
+@fs-attr         10  Change permission bits and timestamps of a file, and the umask.
+@fs-create       14  Create, remove, rename and link files and directories.
+@futex            8  Fast userspace mutexes and robust lists.
+@handle           2  File handles that bypass the path lookup.
+@identity        15  Read user, group and capability identity.
+@io-uring         3  The io_uring submission and completion rings.
+@ioctl            1  Device and file control requests.
+@ipc-posix-mq     8  POSIX message queues.
+@ipc-sysv        14  SysV shared memory, semaphores and message queues.
+@keyring          3  The kernel key retention service.
+@landlock         6  Landlock and other security module self-restriction.
+@memfd            2  Anonymous memory files.
+@memory          22  Map, protect and advise on memory.
+@module           6  Load and unload kernel modules.
+@mount           13  Mount, unmount and the new mount API.
+@namespace        2  Create or join namespaces.
+@notify           6  File system change notification.
+@numa             6  Memory placement policy and page migration.
+@obsolete        32  Calls that no current libc uses.
+@open             4  Open or create a file.
+@personality      1  Select the execution domain.
+@poll             7  poll, select and their variants.
+@process         28  Create and end processes and threads, wait for them, and read process identity.
+@random           1  Kernel randomness.
+@raw-io           5  Direct port and PCI access.
+@read             6  Read data from a descriptor.
+@reboot           3  Reboot, halt and load another kernel.
+@rlimit           5  Read and set resource limits, and read resource usage.
+@sched           19  Scheduling policy, priority and CPU affinity.
+@seccomp          1  Install seccomp filters.
+@setid           19  Change user, group and capability identity.
+@signal          17  Signal handlers, masks and delivery.
+@socket          22  Create, connect, listen on, send to and receive from sockets.
+@stat            21  Read file metadata and directory entries.
+@swap             2  Enable and disable swap areas.
+@sync             6  Flush data to storage.
+@sysinfo          3  Read system information and the kernel log.
+@time            20  Read the clock, sleep and use timers.
+@userfaultfd      1  Handle page faults in userspace.
+@write           10  Write data to a descriptor and change file sizes.
+@xattr           12  Extended attributes of files.

@@ -1,0 +1,55 @@
+---
+title: Checking BPF objects in CI
+sidebar_label: CI
+description: A GitHub Actions workflow that fails when a kernel you ship to refuses a BPF program, and what exit status 3 means.
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Workflow from '@site/versioned_examples/version-0.7.0/examples/verifier/bpf-workflow.yml?raw';
+
+This GitHub Actions workflow builds the BPF programs of a repository and fails
+when one of the kernels you ship to refuses a program. It needs no virtual
+machine and no privileges.
+
+<CodeBlock language="yaml" title=".github/workflows/bpf.yml">{Workflow}</CodeBlock>
+
+The job expects the sources in `bpf/*.c`. To use it:
+
+1. Set `KERNELS` to the kernels you ship to. The
+   [profile list](https://github.com/tehmaze/bpf/blob/main/docs/profiles.md) has
+   the names of the distribution kernels.
+2. Set `BPF_REF` to a commit or a release, so that a new version of the command
+   does not change the result of an old commit.
+3. If your repository has a build for the objects, call it in "Build the
+   objects" and put the results in `build`.
+
+## Why status 3 is a warning
+
+`bpf-verify` ends with status 3 when no program is refused and at least one has
+no verdict. That is not a pass: the kernel may refuse the program. The job shows
+a warning on the run and goes on, because the cause is often an input that is
+missing, and a workflow that is red for that reason hides the refusals.
+
+Read the `missing:` lines in the log and add what they ask for:
+
+| Missing | Give it with |
+|---|---|
+| `kernel BTF` | `-btf NAME=FILE` for each kernel. Copy `/sys/kernel/btf/vmlinux` from a machine that runs the kernel, and keep it in the repository or in a cache. |
+| `attach target` | `-attach PROGRAM=TARGET` |
+
+When nothing is missing, the output says for what the verifier has no rules.
+Load such a program on the real kernel, for example in a virtual machine.
+
+Once no program is unverified, set `failed=1` for status 3 as well. A program
+that loses its verdict later then fails the job.
+
+## What a green run does not say
+
+- The program runs correctly. Test that with
+  [package `ebpf/object`](../object/getting-started.mdx).
+- A distribution kernel accepts the program for certain. `rhel-9.4` has the
+  features of that kernel and the verifier rules of mainline Linux 5.14.
+- The program can be attached, or all maps of the object can be created.
+
+Keep one load on each real kernel in your release process, and use this job to
+find most refusals before that.

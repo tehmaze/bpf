@@ -1,0 +1,8 @@
+$ bpf-seccomp compile -to docker -arch x86_64 -o web.json -manifest web.manifest.json pinned.yaml
+$ cat web.manifest.json | grep -E '"(policy|source|name|digest|defaultAction)"'
+  "policy": "web",
+  "source": "pinned.yaml",
+      "name": "builtin:internet-facing-daemon",
+      "policy": "internet-facing-daemon",
+      "digest": "sha256:eefca2a510201bc9b017b706e8d0a6f0d89bb0028c9c5068a185bbb055a81611"
+  "defaultAction": "ALLOW",

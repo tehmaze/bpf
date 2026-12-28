@@ -1,4 +1,4 @@
-# census: bpf-census -source tools at 28a07396
+# census: bpf-census -source tools at 8c0f92e0
 # objects: public tools at the pins of internal/harness/toolsobj/build.sh, objects.sha256 has SHA-256 194e4b1a760165124a3ac882faceffc91cf98a9cfa8eee329811bdd55c3c3544
 # kernel 6.1: 6.1.196 ghcr.io/cilium/ci-kernels@sha256:02b5f7dd940939a4f1bcc7d48bc6b8302e36bd65864a05bbf2c21212bf17e63e
 # kernel 6.12: 6.12.123 ghcr.io/cilium/ci-kernels@sha256:fa952902fa39f0194eb12cf424e4b27074629efe49f3017804b72a8fbb675dc5
@@ -25,15 +25,15 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.1	bcc/biostacks.bpf.o	blk_account_io_done	loaded	586	refused by the verifier	invalid access to map value, value_size=N off=N size=N | Rn min value is outside of the allowed memory range	
 6.1	bcc/biostacks.bpf.o	blk_account_io_merge_bio	loaded	132	verified		
 6.1	bcc/biostacks.bpf.o	blk_account_io_start	blocked		unverified	no rules for: attach target PROG is not in the kernel's BTF	loader: loadcheck: program blk_account_io_start: loadcheck: no attach target: vmlinux BTF has no FUNC "blk_account_io_start"
-6.1	bcc/biostacks.bpf.o	block_io_done	blocked		unverified	no rules for: tracing programs of attach type trace_raw_tp	loader: loadcheck: program block_io_done: loadcheck: no attach target: vmlinux BTF has no TYPEDEF "btf_trace_block_io_done"
-6.1	bcc/biostacks.bpf.o	block_io_start	blocked		unverified	no rules for: tracing programs of attach type trace_raw_tp	loader: loadcheck: program block_io_start: loadcheck: no attach target: vmlinux BTF has no TYPEDEF "btf_trace_block_io_start"
+6.1	bcc/biostacks.bpf.o	block_io_done	blocked		unverified	no rules for: tracepoint PROG is not in the kernel's BTF	loader: loadcheck: program block_io_done: loadcheck: no attach target: vmlinux BTF has no TYPEDEF "btf_trace_block_io_done"
+6.1	bcc/biostacks.bpf.o	block_io_start	blocked		unverified	no rules for: tracepoint PROG is not in the kernel's BTF	loader: loadcheck: program block_io_start: loadcheck: no attach target: vmlinux BTF has no TYPEDEF "btf_trace_block_io_start"
 6.1	bcc/biotop.bpf.o	__blk_account_io_done	loaded	213	verified		
 6.1	bcc/biotop.bpf.o	__blk_account_io_start	loaded	26	verified		
 6.1	bcc/biotop.bpf.o	blk_account_io_done	loaded	213	verified		
 6.1	bcc/biotop.bpf.o	blk_account_io_start	loaded	26	verified		
 6.1	bcc/biotop.bpf.o	blk_mq_start_request	loaded	22	verified		
-6.1	bcc/biotop.bpf.o	block_io_done	blocked		unverified	no rules for: tracing programs of attach type trace_raw_tp	loader: loadcheck: program block_io_done: loadcheck: no attach target: vmlinux BTF has no TYPEDEF "btf_trace_block_io_done"
-6.1	bcc/biotop.bpf.o	block_io_start	blocked		unverified	no rules for: tracing programs of attach type trace_raw_tp	loader: loadcheck: program block_io_start: loadcheck: no attach target: vmlinux BTF has no TYPEDEF "btf_trace_block_io_start"
+6.1	bcc/biotop.bpf.o	block_io_done	blocked		unverified	no rules for: tracepoint PROG is not in the kernel's BTF	loader: loadcheck: program block_io_done: loadcheck: no attach target: vmlinux BTF has no TYPEDEF "btf_trace_block_io_done"
+6.1	bcc/biotop.bpf.o	block_io_start	blocked		unverified	no rules for: tracepoint PROG is not in the kernel's BTF	loader: loadcheck: program block_io_start: loadcheck: no attach target: vmlinux BTF has no TYPEDEF "btf_trace_block_io_start"
 6.1	bcc/bitesize.bpf.o	block_rq_issue	blocked		unverified	kconfig extern: "LINUX_KERNEL_VERSION" [missing: kernel config]	program: object: kconfig extern: "LINUX_KERNEL_VERSION"
 6.1	bcc/cachestat.bpf.o	fentry_account_page_dirtied	blocked		unverified	no rules for: attach target account_page_dirtied is not in the kernel's BTF	loader: loadcheck: program fentry_account_page_dirtied: loadcheck: no attach target: vmlinux BTF has no FUNC "account_page_dirtied"
 6.1	bcc/cachestat.bpf.o	fentry_add_to_page_cache_lru	loaded	5	verified		
@@ -53,9 +53,9 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.1	bcc/cpufreq.bpf.o	cpu_frequency	loaded	59	unverified	program "PROG" uses map "cgroup_map": map "cgroup_map": object: unsupported map definition: maps: map type not implemented: cgroup_array	
 6.1	bcc/cpufreq.bpf.o	do_sample	loaded	139	unverified	program "PROG" uses map "cgroup_map": map "cgroup_map": object: unsupported map definition: maps: map type not implemented: cgroup_array	
 6.1	bcc/drsnoop.bpf.o	direct_reclaim_begin	loaded	24	verified		
-6.1	bcc/drsnoop.bpf.o	direct_reclaim_begin_btf	loaded	24	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.1	bcc/drsnoop.bpf.o	direct_reclaim_begin_btf	loaded	24	verified		
 6.1	bcc/drsnoop.bpf.o	direct_reclaim_end	loaded	57	verified		
-6.1	bcc/drsnoop.bpf.o	direct_reclaim_end_btf	loaded	57	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.1	bcc/drsnoop.bpf.o	direct_reclaim_end_btf	loaded	57	verified		
 6.1	bcc/execsnoop.bpf.o	tracepoint__syscalls__sys_enter_execve	loaded	807	unverified	program "PROG" uses map "cgroup_map": map "cgroup_map": object: unsupported map definition: maps: map type not implemented: cgroup_array	
 6.1	bcc/execsnoop.bpf.o	tracepoint__syscalls__sys_exit_execve	loaded	51	unverified	program "PROG" uses map "cgroup_map": map "cgroup_map": object: unsupported map definition: maps: map type not implemented: cgroup_array	
 6.1	bcc/exitsnoop.bpf.o	sched_process_exit	loaded	88	unverified	program "PROG" uses map "cgroup_map": map "cgroup_map": object: unsupported map definition: maps: map type not implemented: cgroup_array	
@@ -249,7 +249,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.1	bcc/numamove.bpf.o	kprobe_migrate_misplaced_page	loaded	13	verified		
 6.1	bcc/numamove.bpf.o	kretprobe_migrate_misplaced_folio_exit	loaded	28	verified		
 6.1	bcc/numamove.bpf.o	kretprobe_migrate_misplaced_page_exit	loaded	28	verified		
-6.1	bcc/offcputime.bpf.o	sched_switch	loaded	170	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.1	bcc/offcputime.bpf.o	sched_switch	loaded	170	verified		
 6.1	bcc/offcputime.bpf.o	sched_switch_raw	loaded	170	verified		
 6.1	bcc/oomkill.bpf.o	oom_kill_process	loaded	72	verified		
 6.1	bcc/opensnoop.bpf.o	tracepoint__syscalls__sys_enter_open	loaded	34	verified		
@@ -276,9 +276,9 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.1	bcc/runqslower.bpf.o	handle_sched_switch	loaded	128	verified		
 6.1	bcc/runqslower.bpf.o	handle_sched_wakeup	loaded	47	verified		
 6.1	bcc/runqslower.bpf.o	handle_sched_wakeup_new	loaded	47	verified		
-6.1	bcc/runqslower.bpf.o	sched_switch	loaded	128	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.1	bcc/runqslower.bpf.o	sched_wakeup	loaded	26	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.1	bcc/runqslower.bpf.o	sched_wakeup_new	loaded	26	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.1	bcc/runqslower.bpf.o	sched_switch	loaded	128	verified		
+6.1	bcc/runqslower.bpf.o	sched_wakeup	loaded	26	verified		
+6.1	bcc/runqslower.bpf.o	sched_wakeup_new	loaded	26	verified		
 6.1	bcc/sigsnoop.bpf.o	kill_entry	loaded	43	verified		
 6.1	bcc/sigsnoop.bpf.o	kill_exit	loaded	41	verified		
 6.1	bcc/sigsnoop.bpf.o	sig_trace	loaded	47	verified		
@@ -289,9 +289,9 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.1	bcc/slabratetop.bpf.o	kmem_cache_alloc	loaded	54	verified		
 6.1	bcc/slabratetop.bpf.o	kmem_cache_alloc_noprof	loaded	54	verified		
 6.1	bcc/softirqs.bpf.o	softirq_entry	loaded	16	verified		
-6.1	bcc/softirqs.bpf.o	softirq_entry_btf	loaded	16	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.1	bcc/softirqs.bpf.o	softirq_entry_btf	loaded	16	verified		
 6.1	bcc/softirqs.bpf.o	softirq_exit	loaded	40	verified		
-6.1	bcc/softirqs.bpf.o	softirq_exit_btf	loaded	40	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.1	bcc/softirqs.bpf.o	softirq_exit_btf	loaded	40	verified		
 6.1	bcc/solisten.bpf.o	inet_listen_entry	loaded	124	verified		
 6.1	bcc/solisten.bpf.o	inet_listen_exit	loaded	24	verified		
 6.1	bcc/solisten.bpf.o	inet_listen_fexit	loaded	133	verified		
@@ -330,11 +330,11 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.1	bcc/tcpconnlat.bpf.o	tcp_v6_connect	loaded	29	verified		
 6.1	bcc/tcplife.bpf.o	inet_sock_set_state	loaded	374	verified		
 6.1	bcc/tcppktlat.bpf.o	tcp_destroy_sock	refused	5	refused by the verifier	program of this type cannot use helper get_socket_cookie#N	unknown func bpf_get_socket_cookie#46
-6.1	bcc/tcppktlat.bpf.o	tcp_destroy_sock_btf	loaded	12	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.1	bcc/tcppktlat.bpf.o	tcp_destroy_sock_btf	loaded	12	unverified	no rules for: helper get_socket_cookie in tracing programs (insn N)	
 6.1	bcc/tcppktlat.bpf.o	tcp_probe	refused	46	refused by the verifier	program of this type cannot use helper get_socket_cookie#N	unknown func bpf_get_socket_cookie#46
-6.1	bcc/tcppktlat.bpf.o	tcp_probe_btf	loaded	61	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.1	bcc/tcppktlat.bpf.o	tcp_probe_btf	loaded	61	unverified	no rules for: helper get_socket_cookie in tracing programs (insn N)	
 6.1	bcc/tcppktlat.bpf.o	tcp_rcv_space_adjust	refused	8	refused by the verifier	program of this type cannot use helper get_socket_cookie#N	unknown func bpf_get_socket_cookie#46
-6.1	bcc/tcppktlat.bpf.o	tcp_rcv_space_adjust_btf	loaded	140	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.1	bcc/tcppktlat.bpf.o	tcp_rcv_space_adjust_btf	loaded	140	unverified	no rules for: helper get_socket_cookie in tracing programs (insn N)	
 6.1	bcc/tcprtt.bpf.o	tcp_rcv	loaded	576	verified		
 6.1	bcc/tcprtt.bpf.o	tcp_rcv_kprobe	loaded	576	verified		
 6.1	bcc/tcpstates.bpf.o	handle_set_state	loaded	131	verified		
@@ -367,8 +367,8 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.1	bcc/vfsstat.bpf.o	kprobe_vfs_rmdir	loaded	5	verified		
 6.1	bcc/vfsstat.bpf.o	kprobe_vfs_unlink	loaded	5	verified		
 6.1	bcc/vfsstat.bpf.o	kprobe_vfs_write	loaded	5	verified		
-6.1	bcc/wakeuptime.bpf.o	sched_switch	loaded	20	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.1	bcc/wakeuptime.bpf.o	sched_wakeup	loaded	88	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.1	bcc/wakeuptime.bpf.o	sched_switch	loaded	20	verified		
+6.1	bcc/wakeuptime.bpf.o	sched_wakeup	loaded	88	verified		
 6.1	bpftool/pid_iter.bpf.o	iter	loaded	17	unverified	the program uses the kernel symbol bpf_prog_fops [missing: kernel symbols]	
 6.1	bpftool/profiler.bpf.o	fentry_XXX	blocked		unverified	program "PROG" uses map "fentry_readings": map "fentry_readings": object: unsupported map definition: maps: invalid map spec: percpu_array: key size must be N, ...	loader: loadcheck: program fentry_XXX: loadcheck: no attach target: vmlinux BTF has no FUNC "XXX"
 6.1	bpftool/profiler.bpf.o	fexit_XXX	blocked		unverified	program "PROG" uses map "fentry_readings": map "fentry_readings": object: unsupported map definition: maps: invalid map spec: percpu_array: key size must be N, ...	loader: loadcheck: program fexit_XXX: loadcheck: no attach target: vmlinux BTF has no FUNC "XXX"
@@ -402,20 +402,20 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.1	ebpf_exporter/cephfs-dist.bpf.o	cephfs_write_exit	loaded	405	verified		
 6.1	ebpf_exporter/cfs-throttling-trace.bpf.o	cfs_clear_parent_span	loaded	8	verified		
 6.1	ebpf_exporter/cfs-throttling-trace.bpf.o	cfs_set_parent_span	blocked		unverified	via bpf_usdt_arg: object: kconfig extern: "LINUX_HAS_BPF_COOKIE" [missing: kernel config]	program: via bpf_usdt_arg: object: kconfig extern: "LINUX_HAS_BPF_COOKIE"
-6.1	ebpf_exporter/cfs-throttling-trace.bpf.o	cgroup_release	loaded	10	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.1	ebpf_exporter/cfs-throttling-trace.bpf.o	cgroup_release	loaded	10	unverified	no rules for: load through a BTF pointer before its null check (insn N)	
 6.1	ebpf_exporter/cfs-throttling-trace.bpf.o	unthrottle_cfs_rq	blocked		unverified	no rules for: attach target PROG is not in the kernel's BTF	loader: loadcheck: program unthrottle_cfs_rq: loadcheck: no attach target: vmlinux BTF has no FUNC "unthrottle_cfs_rq"
 6.1	ebpf_exporter/cfs-throttling.bpf.o	unthrottle_cfs_rq	blocked		unverified	no rules for: attach target PROG is not in the kernel's BTF	loader: loadcheck: program unthrottle_cfs_rq: loadcheck: no attach target: vmlinux BTF has no FUNC "unthrottle_cfs_rq"
 6.1	ebpf_exporter/cgroup-rstat-flushing.bpf.o	cgroup_rstat_flush_locked	loaded	133	unverified	no rules for: load through a BTF pointer before its null check (insn N)	
 6.1	ebpf_exporter/cgroup-rstat-flushing.bpf.o	cgroup_rstat_flush_locked_exit	loaded	453	unverified	no rules for: load through a BTF pointer before its null check (insn N)	
-6.1	ebpf_exporter/cgroup-rstat-flushing.bpf.o	rstat_lock_contended	blocked		unverified	no rules for: tracing programs of attach type trace_raw_tp	loader: loadcheck: program rstat_lock_contended: loadcheck: no attach target: vmlinux BTF has no TYPEDEF "btf_trace_cgroup_rstat_lock_contended"
-6.1	ebpf_exporter/cgroup-rstat-flushing.bpf.o	rstat_locked	blocked		unverified	no rules for: tracing programs of attach type trace_raw_tp	loader: loadcheck: program rstat_locked: loadcheck: no attach target: vmlinux BTF has no TYPEDEF "btf_trace_cgroup_rstat_locked"
-6.1	ebpf_exporter/cgroup-rstat-flushing.bpf.o	rstat_unlock	blocked		unverified	no rules for: tracing programs of attach type trace_raw_tp	loader: loadcheck: program rstat_unlock: loadcheck: no attach target: vmlinux BTF has no TYPEDEF "btf_trace_cgroup_rstat_unlock"
-6.1	ebpf_exporter/cgroup.bpf.o	sched_migrate_task	loaded	30	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.1	ebpf_exporter/cgroup_id_map.bpf.o	sched_migrate_task	loaded	63	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.1	ebpf_exporter/cgroup-rstat-flushing.bpf.o	rstat_lock_contended	blocked		unverified	no rules for: tracepoint cgroup_rstat_lock_contended is not in the kernel's BTF	loader: loadcheck: program rstat_lock_contended: loadcheck: no attach target: vmlinux BTF has no TYPEDEF "btf_trace_cgroup_rstat_lock_contended"
+6.1	ebpf_exporter/cgroup-rstat-flushing.bpf.o	rstat_locked	blocked		unverified	no rules for: tracepoint cgroup_rstat_locked is not in the kernel's BTF	loader: loadcheck: program rstat_locked: loadcheck: no attach target: vmlinux BTF has no TYPEDEF "btf_trace_cgroup_rstat_locked"
+6.1	ebpf_exporter/cgroup-rstat-flushing.bpf.o	rstat_unlock	blocked		unverified	no rules for: tracepoint cgroup_rstat_unlock is not in the kernel's BTF	loader: loadcheck: program rstat_unlock: loadcheck: no attach target: vmlinux BTF has no TYPEDEF "btf_trace_cgroup_rstat_unlock"
+6.1	ebpf_exporter/cgroup.bpf.o	sched_migrate_task	loaded	30	verified		
+6.1	ebpf_exporter/cgroup_id_map.bpf.o	sched_migrate_task	loaded	63	verified		
 6.1	ebpf_exporter/cgroup_id_map_cgrp_storage.bpf.o	sched_migrate_task	blocked		refused by the verifier	map cgroup_id_map_cgrp_storage: the kernel has no map type cgrp_storage	loader: loadcheck: creating map 2 (cgrp_storage, key 4, value 8, 0 entries): invalid argument
-6.1	ebpf_exporter/exec-trace.bpf.o	sched_process_exec	loaded	132	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.1	ebpf_exporter/exec-trace.bpf.o	sched_process_exit	loaded	61	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.1	ebpf_exporter/exec-trace.bpf.o	sched_process_fork	loaded	60	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.1	ebpf_exporter/exec-trace.bpf.o	sched_process_exec	loaded	132	unverified	no rules for: load through a BTF pointer before its null check (insn N)	
+6.1	ebpf_exporter/exec-trace.bpf.o	sched_process_exit	loaded	61	verified		
+6.1	ebpf_exporter/exec-trace.bpf.o	sched_process_fork	loaded	60	verified		
 6.1	ebpf_exporter/ext4dist.bpf.o	ext4_file_getattr_enter	loaded	13	verified		
 6.1	ebpf_exporter/ext4dist.bpf.o	ext4_file_getattr_exit	loaded	405	verified		
 6.1	ebpf_exporter/ext4dist.bpf.o	ext4_file_open_enter	loaded	13	verified		
@@ -429,7 +429,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.1	ebpf_exporter/icmp-ip.bpf.o	icmp_rcv	loaded	57	verified		
 6.1	ebpf_exporter/icmp-ip.bpf.o	icmpv6_rcv	loaded	63	verified		
 6.1	ebpf_exporter/inet-frags.bpf.o	inet_frag_queue_insert	loaded	69	verified		
-6.1	ebpf_exporter/kfree_skb.bpf.o	kfree_skb	loaded	147	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.1	ebpf_exporter/kfree_skb.bpf.o	kfree_skb	loaded	147	unverified	no rules for: load through a BTF pointer: pointer to INT (insn N)	
 6.1	ebpf_exporter/kstack.bpf.o	mark_page_accessed	loaded	55	verified		
 6.1	ebpf_exporter/llcstat.bpf.o	on_cache_miss	loaded	31	verified		
 6.1	ebpf_exporter/llcstat.bpf.o	on_cache_reference	loaded	31	verified		
@@ -437,13 +437,13 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.1	ebpf_exporter/pci.bpf.o	pci_user_read_config_byte	loaded	67	verified		
 6.1	ebpf_exporter/pci.bpf.o	pci_user_read_config_dword	loaded	67	verified		
 6.1	ebpf_exporter/pci.bpf.o	pci_user_read_config_word	loaded	67	verified		
-6.1	ebpf_exporter/percpu-softirq.bpf.o	softirq_entry	loaded	32	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.1	ebpf_exporter/percpu-softirq.bpf.o	softirq_entry	loaded	32	verified		
 6.1	ebpf_exporter/raw-tracepoints.bpf.o	do_count	loaded	37	verified		
-6.1	ebpf_exporter/regexp.bpf.o	mm_shrink_slab_end	loaded	32	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.1	ebpf_exporter/regexp.bpf.o	mm_shrink_slab_end	loaded	32	verified		
 6.1	ebpf_exporter/sched-trace.bpf.o	sched_clear_parent_span	loaded	9	verified		
-6.1	ebpf_exporter/sched-trace.bpf.o	sched_process_exit	loaded	13	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.1	ebpf_exporter/sched-trace.bpf.o	sched_switch	loaded	71	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.1	ebpf_exporter/sched-trace.bpf.o	sched_wakeup	loaded	37	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.1	ebpf_exporter/sched-trace.bpf.o	sched_process_exit	loaded	13	verified		
+6.1	ebpf_exporter/sched-trace.bpf.o	sched_switch	loaded	71	verified		
+6.1	ebpf_exporter/sched-trace.bpf.o	sched_wakeup	loaded	37	verified		
 6.1	ebpf_exporter/sched-trace.bpf.o	sock_set_parent_span	blocked		unverified	via bpf_usdt_arg: object: kconfig extern: "LINUX_HAS_BPF_COOKIE" [missing: kernel config]	program: via bpf_usdt_arg: object: kconfig extern: "LINUX_HAS_BPF_COOKIE"
 6.1	ebpf_exporter/shrinklat.bpf.o	shrink_node_enter	loaded	13	verified		
 6.1	ebpf_exporter/shrinklat.bpf.o	shrink_node_exit	loaded	372	verified		
@@ -457,14 +457,14 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.1	ebpf_exporter/sock-trace.bpf.o	sk_error_report	loaded	42	unverified	no rules for: helper get_socket_cookie in tracing programs (insn N)	
 6.1	ebpf_exporter/sock-trace.bpf.o	sock_set_parent_span	blocked		unverified	via bpf_usdt_arg: object: kconfig extern: "LINUX_HAS_BPF_COOKIE" [missing: kernel config]	program: via bpf_usdt_arg: object: kconfig extern: "LINUX_HAS_BPF_COOKIE"
 6.1	ebpf_exporter/sock-trace.bpf.o	tcp_v4_do_rcv	loaded	42	unverified	no rules for: helper get_socket_cookie in tracing programs (insn N)	
-6.1	ebpf_exporter/softirq-latency-net-rx.bpf.o	softirq_entry	loaded	256	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.1	ebpf_exporter/softirq-latency-net-rx.bpf.o	softirq_exit	loaded	211	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.1	ebpf_exporter/softirq-latency-net-rx.bpf.o	softirq_raise	loaded	27	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.1	ebpf_exporter/softirq-latency.bpf.o	softirq_entry	loaded	463	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.1	ebpf_exporter/softirq-latency.bpf.o	softirq_exit	loaded	426	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.1	ebpf_exporter/softirq-latency.bpf.o	softirq_raise	loaded	27	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.1	ebpf_exporter/syscalls.bpf.o	sys_enter	loaded	30	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.1	ebpf_exporter/syscalls.bpf.o	sys_exit	loaded	33	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.1	ebpf_exporter/softirq-latency-net-rx.bpf.o	softirq_entry	loaded	256	verified		
+6.1	ebpf_exporter/softirq-latency-net-rx.bpf.o	softirq_exit	loaded	211	verified		
+6.1	ebpf_exporter/softirq-latency-net-rx.bpf.o	softirq_raise	loaded	27	verified		
+6.1	ebpf_exporter/softirq-latency.bpf.o	softirq_entry	loaded	463	verified		
+6.1	ebpf_exporter/softirq-latency.bpf.o	softirq_exit	loaded	426	verified		
+6.1	ebpf_exporter/softirq-latency.bpf.o	softirq_raise	loaded	27	verified		
+6.1	ebpf_exporter/syscalls.bpf.o	sys_enter	loaded	30	verified		
+6.1	ebpf_exporter/syscalls.bpf.o	sys_exit	loaded	33	verified		
 6.1	ebpf_exporter/tcp-retransmit.bpf.o	tcp_retransmit_skb	loaded	169	verified		
 6.1	ebpf_exporter/tcp-retransmit.bpf.o	tcp_send_loss_probe	loaded	169	verified		
 6.1	ebpf_exporter/tcp-syn-backlog-exp2zero.bpf.o	kprobe__tcp_v4_syn_recv_sock	loaded	171	verified		
@@ -473,8 +473,8 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.1	ebpf_exporter/tcp-syn-backlog.bpf.o	kprobe__tcp_v6_syn_recv_sock	loaded	38	verified		
 6.1	ebpf_exporter/tcp-window-clamps.bpf.o	tcp_try_rmem_schedule	loaded	21	verified		
 6.1	ebpf_exporter/tcp-window-clamps.bpf.o	tcp_try_rmem_schedule_ret	loaded	68	verified		
-6.1	ebpf_exporter/timers.bpf.o	timer_start	loaded	31	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.1	ebpf_exporter/udp-drops.bpf.o	udp_fail_queue_rcv_skb	loaded	43	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.1	ebpf_exporter/timers.bpf.o	timer_start	loaded	31	unverified	no rules for: load through a BTF pointer: pointer to FUNC_PROTO (insn N)	
+6.1	ebpf_exporter/udp-drops.bpf.o	udp_fail_queue_rcv_skb	loaded	43	verified		
 6.1	ebpf_exporter/unix-socket-backlog.bpf.o	unix_find_other	loaded	284	unverified	no rules for: access through a BTF pointer (insn N)	
 6.1	ebpf_exporter/uprobe.bpf.o	do_count	loaded	30	verified		
 6.1	ebpf_exporter/usdt.bpf.o	do_count	blocked		unverified	via bpf_usdt_arg: object: kconfig extern: "LINUX_HAS_BPF_COOKIE" [missing: kernel config]	program: via bpf_usdt_arg: object: kconfig extern: "LINUX_HAS_BPF_COOKIE"
@@ -660,7 +660,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.1	falco/bpf_probe.bpf.o	stat_x	loaded	597	unverified	program "PROG" uses map "auxiliary_maps": map "auxiliary_maps": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value siz...	
 6.1	falco/bpf_probe.bpf.o	symlink_x	loaded	694	unverified	program "PROG" uses map "auxiliary_maps": map "auxiliary_maps": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value siz...	
 6.1	falco/bpf_probe.bpf.o	symlinkat_x	loaded	764	unverified	program "PROG" uses map "auxiliary_maps": map "auxiliary_maps": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value siz...	
-6.1	falco/bpf_probe.bpf.o	sys_exit	loaded	415	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.1	falco/bpf_probe.bpf.o	sys_exit	loaded	415	verified		
 6.1	falco/bpf_probe.bpf.o	t1_clone3_x	loaded	14925	unverified	program "PROG" uses map "auxiliary_maps": map "auxiliary_maps": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value siz...	
 6.1	falco/bpf_probe.bpf.o	t1_clone_x	loaded	26096	unverified	program "PROG" uses map "auxiliary_maps": map "auxiliary_maps": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value siz...	
 6.1	falco/bpf_probe.bpf.o	t1_execve_x	loaded	473	unverified	program "PROG" uses map "auxiliary_maps": map "auxiliary_maps": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value siz...	
@@ -990,7 +990,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.1	xdp-tools/xdp_basic.bpf.o	tp_xdp_cpumap_enqueue	loaded	50	unverified	program "PROG" uses map "cpumap_enqueue_cnt": map "cpumap_enqueue_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 6.1	xdp-tools/xdp_basic.bpf.o	tp_xdp_cpumap_kthread	loaded	54	unverified	program "PROG" uses map "cpumap_kthread_cnt": map "cpumap_kthread_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 6.1	xdp-tools/xdp_basic.bpf.o	tp_xdp_devmap_xmit	loaded	51	unverified	program "PROG" uses map "devmap_xmit_cnt": map "devmap_xmit_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value s...	
-6.1	xdp-tools/xdp_basic.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.1	xdp-tools/xdp_basic.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	verified		
 6.1	xdp-tools/xdp_basic.bpf.o	tp_xdp_exception	loaded	45	unverified	program "PROG" uses map "exception_cnt": map "exception_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 6.1	xdp-tools/xdp_basic.bpf.o	tp_xdp_redirect	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 6.1	xdp-tools/xdp_basic.bpf.o	tp_xdp_redirect_err	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
@@ -1010,7 +1010,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.1	xdp-tools/xdp_monitor.bpf.o	tp_xdp_cpumap_enqueue	loaded	50	unverified	program "PROG" uses map "cpumap_enqueue_cnt": map "cpumap_enqueue_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 6.1	xdp-tools/xdp_monitor.bpf.o	tp_xdp_cpumap_kthread	loaded	54	unverified	program "PROG" uses map "cpumap_kthread_cnt": map "cpumap_kthread_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 6.1	xdp-tools/xdp_monitor.bpf.o	tp_xdp_devmap_xmit	loaded	51	unverified	program "PROG" uses map "devmap_xmit_cnt": map "devmap_xmit_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value s...	
-6.1	xdp-tools/xdp_monitor.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.1	xdp-tools/xdp_monitor.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	verified		
 6.1	xdp-tools/xdp_monitor.bpf.o	tp_xdp_exception	loaded	45	unverified	program "PROG" uses map "exception_cnt": map "exception_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 6.1	xdp-tools/xdp_monitor.bpf.o	tp_xdp_redirect	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 6.1	xdp-tools/xdp_monitor.bpf.o	tp_xdp_redirect_err	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
@@ -1018,7 +1018,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.1	xdp-tools/xdp_redirect_basic.bpf.o	tp_xdp_cpumap_enqueue	loaded	50	unverified	program "PROG" uses map "cpumap_enqueue_cnt": map "cpumap_enqueue_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 6.1	xdp-tools/xdp_redirect_basic.bpf.o	tp_xdp_cpumap_kthread	loaded	54	unverified	program "PROG" uses map "cpumap_kthread_cnt": map "cpumap_kthread_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 6.1	xdp-tools/xdp_redirect_basic.bpf.o	tp_xdp_devmap_xmit	loaded	51	unverified	program "PROG" uses map "devmap_xmit_cnt": map "devmap_xmit_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value s...	
-6.1	xdp-tools/xdp_redirect_basic.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.1	xdp-tools/xdp_redirect_basic.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	verified		
 6.1	xdp-tools/xdp_redirect_basic.bpf.o	tp_xdp_exception	loaded	45	unverified	program "PROG" uses map "exception_cnt": map "exception_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 6.1	xdp-tools/xdp_redirect_basic.bpf.o	tp_xdp_redirect	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 6.1	xdp-tools/xdp_redirect_basic.bpf.o	tp_xdp_redirect_err	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
@@ -1040,7 +1040,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.1	xdp-tools/xdp_redirect_cpumap.bpf.o	tp_xdp_cpumap_enqueue	loaded	50	unverified	program "PROG" uses map "cpumap_enqueue_cnt": map "cpumap_enqueue_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 6.1	xdp-tools/xdp_redirect_cpumap.bpf.o	tp_xdp_cpumap_kthread	loaded	54	unverified	program "PROG" uses map "cpumap_kthread_cnt": map "cpumap_kthread_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 6.1	xdp-tools/xdp_redirect_cpumap.bpf.o	tp_xdp_devmap_xmit	loaded	51	unverified	program "PROG" uses map "devmap_xmit_cnt": map "devmap_xmit_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value s...	
-6.1	xdp-tools/xdp_redirect_cpumap.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.1	xdp-tools/xdp_redirect_cpumap.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	verified		
 6.1	xdp-tools/xdp_redirect_cpumap.bpf.o	tp_xdp_exception	loaded	45	unverified	program "PROG" uses map "exception_cnt": map "exception_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 6.1	xdp-tools/xdp_redirect_cpumap.bpf.o	tp_xdp_redirect	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 6.1	xdp-tools/xdp_redirect_cpumap.bpf.o	tp_xdp_redirect_err	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
@@ -1050,7 +1050,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.1	xdp-tools/xdp_redirect_devmap.bpf.o	tp_xdp_cpumap_enqueue	loaded	50	unverified	program "PROG" uses map "cpumap_enqueue_cnt": map "cpumap_enqueue_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 6.1	xdp-tools/xdp_redirect_devmap.bpf.o	tp_xdp_cpumap_kthread	loaded	54	unverified	program "PROG" uses map "cpumap_kthread_cnt": map "cpumap_kthread_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 6.1	xdp-tools/xdp_redirect_devmap.bpf.o	tp_xdp_devmap_xmit	loaded	51	unverified	program "PROG" uses map "devmap_xmit_cnt": map "devmap_xmit_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value s...	
-6.1	xdp-tools/xdp_redirect_devmap.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.1	xdp-tools/xdp_redirect_devmap.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	verified		
 6.1	xdp-tools/xdp_redirect_devmap.bpf.o	tp_xdp_exception	loaded	45	unverified	program "PROG" uses map "exception_cnt": map "exception_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 6.1	xdp-tools/xdp_redirect_devmap.bpf.o	tp_xdp_redirect	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 6.1	xdp-tools/xdp_redirect_devmap.bpf.o	tp_xdp_redirect_err	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
@@ -1062,7 +1062,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.1	xdp-tools/xdp_redirect_devmap_multi.bpf.o	tp_xdp_cpumap_enqueue	loaded	50	unverified	program "PROG" uses map "cpumap_enqueue_cnt": map "cpumap_enqueue_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 6.1	xdp-tools/xdp_redirect_devmap_multi.bpf.o	tp_xdp_cpumap_kthread	loaded	54	unverified	program "PROG" uses map "cpumap_kthread_cnt": map "cpumap_kthread_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 6.1	xdp-tools/xdp_redirect_devmap_multi.bpf.o	tp_xdp_devmap_xmit	loaded	51	unverified	program "PROG" uses map "devmap_xmit_cnt": map "devmap_xmit_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value s...	
-6.1	xdp-tools/xdp_redirect_devmap_multi.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.1	xdp-tools/xdp_redirect_devmap_multi.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	verified		
 6.1	xdp-tools/xdp_redirect_devmap_multi.bpf.o	tp_xdp_exception	loaded	45	unverified	program "PROG" uses map "exception_cnt": map "exception_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 6.1	xdp-tools/xdp_redirect_devmap_multi.bpf.o	tp_xdp_redirect	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 6.1	xdp-tools/xdp_redirect_devmap_multi.bpf.o	tp_xdp_redirect_err	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
@@ -1072,7 +1072,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.1	xdp-tools/xdp_trafficgen.bpf.o	tp_xdp_cpumap_enqueue	loaded	50	unverified	program "PROG" uses map "cpumap_enqueue_cnt": map "cpumap_enqueue_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 6.1	xdp-tools/xdp_trafficgen.bpf.o	tp_xdp_cpumap_kthread	loaded	54	unverified	program "PROG" uses map "cpumap_kthread_cnt": map "cpumap_kthread_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 6.1	xdp-tools/xdp_trafficgen.bpf.o	tp_xdp_devmap_xmit	loaded	51	unverified	program "PROG" uses map "devmap_xmit_cnt": map "devmap_xmit_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value s...	
-6.1	xdp-tools/xdp_trafficgen.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.1	xdp-tools/xdp_trafficgen.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	verified		
 6.1	xdp-tools/xdp_trafficgen.bpf.o	tp_xdp_exception	loaded	45	unverified	program "PROG" uses map "exception_cnt": map "exception_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 6.1	xdp-tools/xdp_trafficgen.bpf.o	tp_xdp_redirect	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 6.1	xdp-tools/xdp_trafficgen.bpf.o	tp_xdp_redirect_err	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
@@ -1118,15 +1118,15 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.12	bcc/biostacks.bpf.o	blk_account_io_done	loaded	732	verified		
 6.12	bcc/biostacks.bpf.o	blk_account_io_merge_bio	loaded	132	verified		
 6.12	bcc/biostacks.bpf.o	blk_account_io_start	loaded	97	verified		
-6.12	bcc/biostacks.bpf.o	block_io_done	loaded	732	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.12	bcc/biostacks.bpf.o	block_io_start	loaded	97	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.12	bcc/biostacks.bpf.o	block_io_done	loaded	732	verified		
+6.12	bcc/biostacks.bpf.o	block_io_start	loaded	97	verified		
 6.12	bcc/biotop.bpf.o	__blk_account_io_done	loaded	226	verified		
 6.12	bcc/biotop.bpf.o	__blk_account_io_start	loaded	26	verified		
 6.12	bcc/biotop.bpf.o	blk_account_io_done	loaded	226	verified		
 6.12	bcc/biotop.bpf.o	blk_account_io_start	loaded	26	verified		
 6.12	bcc/biotop.bpf.o	blk_mq_start_request	loaded	22	verified		
-6.12	bcc/biotop.bpf.o	block_io_done	loaded	226	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.12	bcc/biotop.bpf.o	block_io_start	loaded	26	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.12	bcc/biotop.bpf.o	block_io_done	loaded	226	verified		
+6.12	bcc/biotop.bpf.o	block_io_start	loaded	26	verified		
 6.12	bcc/bitesize.bpf.o	block_rq_issue	blocked		unverified	kconfig extern: "LINUX_KERNEL_VERSION" [missing: kernel config]	program: object: kconfig extern: "LINUX_KERNEL_VERSION"
 6.12	bcc/cachestat.bpf.o	fentry_account_page_dirtied	blocked		unverified	no rules for: attach target account_page_dirtied is not in the kernel's BTF	loader: loadcheck: program fentry_account_page_dirtied: loadcheck: no attach target: vmlinux BTF has no FUNC "account_page_dirtied"
 6.12	bcc/cachestat.bpf.o	fentry_add_to_page_cache_lru	loaded	5	verified		
@@ -1146,9 +1146,9 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.12	bcc/cpufreq.bpf.o	cpu_frequency	loaded	59	unverified	program "PROG" uses map "cgroup_map": map "cgroup_map": object: unsupported map definition: maps: map type not implemented: cgroup_array	
 6.12	bcc/cpufreq.bpf.o	do_sample	loaded	137	unverified	program "PROG" uses map "cgroup_map": map "cgroup_map": object: unsupported map definition: maps: map type not implemented: cgroup_array	
 6.12	bcc/drsnoop.bpf.o	direct_reclaim_begin	loaded	24	verified		
-6.12	bcc/drsnoop.bpf.o	direct_reclaim_begin_btf	loaded	24	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.12	bcc/drsnoop.bpf.o	direct_reclaim_begin_btf	loaded	24	verified		
 6.12	bcc/drsnoop.bpf.o	direct_reclaim_end	loaded	57	verified		
-6.12	bcc/drsnoop.bpf.o	direct_reclaim_end_btf	loaded	57	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.12	bcc/drsnoop.bpf.o	direct_reclaim_end_btf	loaded	57	verified		
 6.12	bcc/execsnoop.bpf.o	tracepoint__syscalls__sys_enter_execve	loaded	807	unverified	program "PROG" uses map "cgroup_map": map "cgroup_map": object: unsupported map definition: maps: map type not implemented: cgroup_array	
 6.12	bcc/execsnoop.bpf.o	tracepoint__syscalls__sys_exit_execve	loaded	51	unverified	program "PROG" uses map "cgroup_map": map "cgroup_map": object: unsupported map definition: maps: map type not implemented: cgroup_array	
 6.12	bcc/exitsnoop.bpf.o	sched_process_exit	loaded	88	unverified	program "PROG" uses map "cgroup_map": map "cgroup_map": object: unsupported map definition: maps: map type not implemented: cgroup_array	
@@ -1342,7 +1342,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.12	bcc/numamove.bpf.o	kprobe_migrate_misplaced_page	loaded	13	verified		
 6.12	bcc/numamove.bpf.o	kretprobe_migrate_misplaced_folio_exit	loaded	28	verified		
 6.12	bcc/numamove.bpf.o	kretprobe_migrate_misplaced_page_exit	loaded	28	verified		
-6.12	bcc/offcputime.bpf.o	sched_switch	loaded	170	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.12	bcc/offcputime.bpf.o	sched_switch	loaded	170	verified		
 6.12	bcc/offcputime.bpf.o	sched_switch_raw	loaded	170	verified		
 6.12	bcc/oomkill.bpf.o	oom_kill_process	loaded	72	verified		
 6.12	bcc/opensnoop.bpf.o	tracepoint__syscalls__sys_enter_open	loaded	34	verified		
@@ -1369,9 +1369,9 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.12	bcc/runqslower.bpf.o	handle_sched_switch	loaded	128	verified		
 6.12	bcc/runqslower.bpf.o	handle_sched_wakeup	loaded	47	verified		
 6.12	bcc/runqslower.bpf.o	handle_sched_wakeup_new	loaded	47	verified		
-6.12	bcc/runqslower.bpf.o	sched_switch	loaded	128	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.12	bcc/runqslower.bpf.o	sched_wakeup	loaded	26	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.12	bcc/runqslower.bpf.o	sched_wakeup_new	loaded	26	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.12	bcc/runqslower.bpf.o	sched_switch	loaded	128	verified		
+6.12	bcc/runqslower.bpf.o	sched_wakeup	loaded	26	verified		
+6.12	bcc/runqslower.bpf.o	sched_wakeup_new	loaded	26	verified		
 6.12	bcc/sigsnoop.bpf.o	kill_entry	loaded	65	unverified	no rules for: pointer arithmetic on a pointer to a kernel object (insn N)	
 6.12	bcc/sigsnoop.bpf.o	kill_exit	loaded	41	verified		
 6.12	bcc/sigsnoop.bpf.o	sig_trace	loaded	72	unverified	no rules for: pointer arithmetic on a pointer to a kernel object (insn N)	
@@ -1382,9 +1382,9 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.12	bcc/slabratetop.bpf.o	kmem_cache_alloc	loaded	54	verified		
 6.12	bcc/slabratetop.bpf.o	kmem_cache_alloc_noprof	loaded	54	verified		
 6.12	bcc/softirqs.bpf.o	softirq_entry	loaded	16	verified		
-6.12	bcc/softirqs.bpf.o	softirq_entry_btf	loaded	16	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.12	bcc/softirqs.bpf.o	softirq_entry_btf	loaded	16	verified		
 6.12	bcc/softirqs.bpf.o	softirq_exit	loaded	40	verified		
-6.12	bcc/softirqs.bpf.o	softirq_exit_btf	loaded	40	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.12	bcc/softirqs.bpf.o	softirq_exit_btf	loaded	40	verified		
 6.12	bcc/solisten.bpf.o	inet_listen_entry	loaded	102	verified		
 6.12	bcc/solisten.bpf.o	inet_listen_exit	loaded	24	verified		
 6.12	bcc/solisten.bpf.o	inet_listen_fexit	loaded	107	verified		
@@ -1423,11 +1423,11 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.12	bcc/tcpconnlat.bpf.o	tcp_v6_connect	loaded	29	verified		
 6.12	bcc/tcplife.bpf.o	inet_sock_set_state	loaded	374	verified		
 6.12	bcc/tcppktlat.bpf.o	tcp_destroy_sock	refused	5	refused by the verifier	program of this type cannot use helper get_socket_cookie#N	program of this type cannot use helper bpf_get_socket_cookie#46
-6.12	bcc/tcppktlat.bpf.o	tcp_destroy_sock_btf	loaded	12	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.12	bcc/tcppktlat.bpf.o	tcp_destroy_sock_btf	loaded	12	unverified	no rules for: helper get_socket_cookie in tracing programs (insn N)	
 6.12	bcc/tcppktlat.bpf.o	tcp_probe	refused	46	refused by the verifier	program of this type cannot use helper get_socket_cookie#N	program of this type cannot use helper bpf_get_socket_cookie#46
-6.12	bcc/tcppktlat.bpf.o	tcp_probe_btf	loaded	61	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.12	bcc/tcppktlat.bpf.o	tcp_probe_btf	loaded	61	unverified	no rules for: helper get_socket_cookie in tracing programs (insn N)	
 6.12	bcc/tcppktlat.bpf.o	tcp_rcv_space_adjust	refused	8	refused by the verifier	program of this type cannot use helper get_socket_cookie#N	program of this type cannot use helper bpf_get_socket_cookie#46
-6.12	bcc/tcppktlat.bpf.o	tcp_rcv_space_adjust_btf	loaded	140	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.12	bcc/tcppktlat.bpf.o	tcp_rcv_space_adjust_btf	loaded	140	unverified	no rules for: helper get_socket_cookie in tracing programs (insn N)	
 6.12	bcc/tcprtt.bpf.o	tcp_rcv	loaded	607	verified		
 6.12	bcc/tcprtt.bpf.o	tcp_rcv_kprobe	loaded	607	verified		
 6.12	bcc/tcpstates.bpf.o	handle_set_state	loaded	131	verified		
@@ -1460,8 +1460,8 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.12	bcc/vfsstat.bpf.o	kprobe_vfs_rmdir	loaded	5	verified		
 6.12	bcc/vfsstat.bpf.o	kprobe_vfs_unlink	loaded	5	verified		
 6.12	bcc/vfsstat.bpf.o	kprobe_vfs_write	loaded	5	verified		
-6.12	bcc/wakeuptime.bpf.o	sched_switch	loaded	20	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.12	bcc/wakeuptime.bpf.o	sched_wakeup	loaded	88	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.12	bcc/wakeuptime.bpf.o	sched_switch	loaded	20	verified		
+6.12	bcc/wakeuptime.bpf.o	sched_wakeup	loaded	88	verified		
 6.12	bpftool/pid_iter.bpf.o	iter	loaded	17	unverified	the program uses the kernel symbol bpf_prog_fops [missing: kernel symbols]	
 6.12	bpftool/profiler.bpf.o	fentry_XXX	blocked		unverified	program "PROG" uses map "fentry_readings": map "fentry_readings": object: unsupported map definition: maps: invalid map spec: percpu_array: key size must be N, ...	loader: loadcheck: program fentry_XXX: loadcheck: no attach target: vmlinux BTF has no FUNC "XXX"
 6.12	bpftool/profiler.bpf.o	fexit_XXX	blocked		unverified	program "PROG" uses map "fentry_readings": map "fentry_readings": object: unsupported map definition: maps: invalid map spec: percpu_array: key size must be N, ...	loader: loadcheck: program fexit_XXX: loadcheck: no attach target: vmlinux BTF has no FUNC "XXX"
@@ -1495,20 +1495,20 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.12	ebpf_exporter/cephfs-dist.bpf.o	cephfs_write_exit	loaded	1182	verified		
 6.12	ebpf_exporter/cfs-throttling-trace.bpf.o	cfs_clear_parent_span	loaded	8	verified		
 6.12	ebpf_exporter/cfs-throttling-trace.bpf.o	cfs_set_parent_span	blocked		unverified	via bpf_usdt_arg: object: kconfig extern: "LINUX_HAS_BPF_COOKIE" [missing: kernel config]	program: via bpf_usdt_arg: object: kconfig extern: "LINUX_HAS_BPF_COOKIE"
-6.12	ebpf_exporter/cfs-throttling-trace.bpf.o	cgroup_release	loaded	10	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.12	ebpf_exporter/cfs-throttling-trace.bpf.o	cgroup_release	loaded	10	unverified	no rules for: load through a BTF pointer before its null check (insn N)	
 6.12	ebpf_exporter/cfs-throttling-trace.bpf.o	unthrottle_cfs_rq	blocked		unverified	no rules for: attach target PROG is not in the kernel's BTF	loader: loadcheck: program unthrottle_cfs_rq: loadcheck: no attach target: vmlinux BTF has no FUNC "unthrottle_cfs_rq"
 6.12	ebpf_exporter/cfs-throttling.bpf.o	unthrottle_cfs_rq	blocked		unverified	no rules for: attach target PROG is not in the kernel's BTF	loader: loadcheck: program unthrottle_cfs_rq: loadcheck: no attach target: vmlinux BTF has no FUNC "unthrottle_cfs_rq"
 6.12	ebpf_exporter/cgroup-rstat-flushing.bpf.o	cgroup_rstat_flush_locked	loaded	133	unverified	no rules for: load through a BTF pointer before its null check (insn N)	
 6.12	ebpf_exporter/cgroup-rstat-flushing.bpf.o	cgroup_rstat_flush_locked_exit	loaded	1205	unverified	no rules for: load through a BTF pointer before its null check (insn N)	
-6.12	ebpf_exporter/cgroup-rstat-flushing.bpf.o	rstat_lock_contended	loaded	89	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.12	ebpf_exporter/cgroup-rstat-flushing.bpf.o	rstat_locked	loaded	1350	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.12	ebpf_exporter/cgroup-rstat-flushing.bpf.o	rstat_unlock	loaded	1050	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.12	ebpf_exporter/cgroup.bpf.o	sched_migrate_task	loaded	30	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.12	ebpf_exporter/cgroup_id_map.bpf.o	sched_migrate_task	loaded	63	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.12	ebpf_exporter/cgroup-rstat-flushing.bpf.o	rstat_lock_contended	loaded	89	verified		
+6.12	ebpf_exporter/cgroup-rstat-flushing.bpf.o	rstat_locked	loaded	1350	verified		
+6.12	ebpf_exporter/cgroup-rstat-flushing.bpf.o	rstat_unlock	loaded	1050	verified		
+6.12	ebpf_exporter/cgroup.bpf.o	sched_migrate_task	loaded	30	verified		
+6.12	ebpf_exporter/cgroup_id_map.bpf.o	sched_migrate_task	loaded	63	verified		
 6.12	ebpf_exporter/cgroup_id_map_cgrp_storage.bpf.o	sched_migrate_task	loaded	87	unverified	program "PROG" uses map "cgroup_id_map_cgrp_storage": map "cgroup_id_map_cgrp_storage": object: unsupported map definition: maps: map type not implemented: cgrp...	
-6.12	ebpf_exporter/exec-trace.bpf.o	sched_process_exec	loaded	131	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.12	ebpf_exporter/exec-trace.bpf.o	sched_process_exit	loaded	61	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.12	ebpf_exporter/exec-trace.bpf.o	sched_process_fork	loaded	60	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.12	ebpf_exporter/exec-trace.bpf.o	sched_process_exec	loaded	131	unverified	no rules for: load through a BTF pointer before its null check (insn N)	
+6.12	ebpf_exporter/exec-trace.bpf.o	sched_process_exit	loaded	61	verified		
+6.12	ebpf_exporter/exec-trace.bpf.o	sched_process_fork	loaded	60	verified		
 6.12	ebpf_exporter/ext4dist.bpf.o	ext4_file_getattr_enter	loaded	13	verified		
 6.12	ebpf_exporter/ext4dist.bpf.o	ext4_file_getattr_exit	loaded	1182	verified		
 6.12	ebpf_exporter/ext4dist.bpf.o	ext4_file_open_enter	loaded	13	verified		
@@ -1522,7 +1522,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.12	ebpf_exporter/icmp-ip.bpf.o	icmp_rcv	loaded	57	verified		
 6.12	ebpf_exporter/icmp-ip.bpf.o	icmpv6_rcv	loaded	63	verified		
 6.12	ebpf_exporter/inet-frags.bpf.o	inet_frag_queue_insert	loaded	69	verified		
-6.12	ebpf_exporter/kfree_skb.bpf.o	kfree_skb	loaded	147	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.12	ebpf_exporter/kfree_skb.bpf.o	kfree_skb	loaded	147	unverified	no rules for: load through a BTF pointer: pointer to INT (insn N)	
 6.12	ebpf_exporter/kstack.bpf.o	mark_page_accessed	loaded	55	verified		
 6.12	ebpf_exporter/llcstat.bpf.o	on_cache_miss	loaded	31	verified		
 6.12	ebpf_exporter/llcstat.bpf.o	on_cache_reference	loaded	31	verified		
@@ -1530,13 +1530,13 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.12	ebpf_exporter/pci.bpf.o	pci_user_read_config_byte	loaded	67	verified		
 6.12	ebpf_exporter/pci.bpf.o	pci_user_read_config_dword	loaded	67	verified		
 6.12	ebpf_exporter/pci.bpf.o	pci_user_read_config_word	loaded	67	verified		
-6.12	ebpf_exporter/percpu-softirq.bpf.o	softirq_entry	loaded	32	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.12	ebpf_exporter/percpu-softirq.bpf.o	softirq_entry	loaded	32	verified		
 6.12	ebpf_exporter/raw-tracepoints.bpf.o	do_count	loaded	37	verified		
-6.12	ebpf_exporter/regexp.bpf.o	mm_shrink_slab_end	loaded	32	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.12	ebpf_exporter/regexp.bpf.o	mm_shrink_slab_end	loaded	32	verified		
 6.12	ebpf_exporter/sched-trace.bpf.o	sched_clear_parent_span	loaded	9	verified		
-6.12	ebpf_exporter/sched-trace.bpf.o	sched_process_exit	loaded	13	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.12	ebpf_exporter/sched-trace.bpf.o	sched_switch	loaded	71	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.12	ebpf_exporter/sched-trace.bpf.o	sched_wakeup	loaded	37	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.12	ebpf_exporter/sched-trace.bpf.o	sched_process_exit	loaded	13	verified		
+6.12	ebpf_exporter/sched-trace.bpf.o	sched_switch	loaded	71	verified		
+6.12	ebpf_exporter/sched-trace.bpf.o	sched_wakeup	loaded	37	verified		
 6.12	ebpf_exporter/sched-trace.bpf.o	sock_set_parent_span	blocked		unverified	via bpf_usdt_arg: object: kconfig extern: "LINUX_HAS_BPF_COOKIE" [missing: kernel config]	program: via bpf_usdt_arg: object: kconfig extern: "LINUX_HAS_BPF_COOKIE"
 6.12	ebpf_exporter/shrinklat.bpf.o	shrink_node_enter	loaded	13	verified		
 6.12	ebpf_exporter/shrinklat.bpf.o	shrink_node_exit	loaded	1014	verified		
@@ -1550,14 +1550,14 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.12	ebpf_exporter/sock-trace.bpf.o	sk_error_report	loaded	42	unverified	no rules for: helper get_socket_cookie in tracing programs (insn N)	
 6.12	ebpf_exporter/sock-trace.bpf.o	sock_set_parent_span	blocked		unverified	via bpf_usdt_arg: object: kconfig extern: "LINUX_HAS_BPF_COOKIE" [missing: kernel config]	program: via bpf_usdt_arg: object: kconfig extern: "LINUX_HAS_BPF_COOKIE"
 6.12	ebpf_exporter/sock-trace.bpf.o	tcp_v4_do_rcv	loaded	42	unverified	no rules for: helper get_socket_cookie in tracing programs (insn N)	
-6.12	ebpf_exporter/softirq-latency-net-rx.bpf.o	softirq_entry	loaded	1098	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.12	ebpf_exporter/softirq-latency-net-rx.bpf.o	softirq_exit	loaded	992	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.12	ebpf_exporter/softirq-latency-net-rx.bpf.o	softirq_raise	loaded	27	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.12	ebpf_exporter/softirq-latency.bpf.o	softirq_entry	loaded	1059	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.12	ebpf_exporter/softirq-latency.bpf.o	softirq_exit	loaded	1021	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.12	ebpf_exporter/softirq-latency.bpf.o	softirq_raise	loaded	27	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.12	ebpf_exporter/syscalls.bpf.o	sys_enter	loaded	30	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.12	ebpf_exporter/syscalls.bpf.o	sys_exit	loaded	33	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.12	ebpf_exporter/softirq-latency-net-rx.bpf.o	softirq_entry	loaded	1098	verified		
+6.12	ebpf_exporter/softirq-latency-net-rx.bpf.o	softirq_exit	loaded	992	verified		
+6.12	ebpf_exporter/softirq-latency-net-rx.bpf.o	softirq_raise	loaded	27	verified		
+6.12	ebpf_exporter/softirq-latency.bpf.o	softirq_entry	loaded	1059	verified		
+6.12	ebpf_exporter/softirq-latency.bpf.o	softirq_exit	loaded	1021	verified		
+6.12	ebpf_exporter/softirq-latency.bpf.o	softirq_raise	loaded	27	verified		
+6.12	ebpf_exporter/syscalls.bpf.o	sys_enter	loaded	30	verified		
+6.12	ebpf_exporter/syscalls.bpf.o	sys_exit	loaded	33	verified		
 6.12	ebpf_exporter/tcp-retransmit.bpf.o	tcp_retransmit_skb	loaded	169	verified		
 6.12	ebpf_exporter/tcp-retransmit.bpf.o	tcp_send_loss_probe	loaded	169	verified		
 6.12	ebpf_exporter/tcp-syn-backlog-exp2zero.bpf.o	kprobe__tcp_v4_syn_recv_sock	loaded	804	verified		
@@ -1566,8 +1566,8 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.12	ebpf_exporter/tcp-syn-backlog.bpf.o	kprobe__tcp_v6_syn_recv_sock	loaded	38	verified		
 6.12	ebpf_exporter/tcp-window-clamps.bpf.o	tcp_try_rmem_schedule	loaded	21	verified		
 6.12	ebpf_exporter/tcp-window-clamps.bpf.o	tcp_try_rmem_schedule_ret	loaded	68	verified		
-6.12	ebpf_exporter/timers.bpf.o	timer_start	loaded	31	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-6.12	ebpf_exporter/udp-drops.bpf.o	udp_fail_queue_rcv_skb	loaded	43	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.12	ebpf_exporter/timers.bpf.o	timer_start	loaded	31	unverified	no rules for: load through a BTF pointer: pointer to FUNC_PROTO (insn N)	
+6.12	ebpf_exporter/udp-drops.bpf.o	udp_fail_queue_rcv_skb	loaded	43	verified		
 6.12	ebpf_exporter/unix-socket-backlog.bpf.o	unix_find_other	loaded	668	unverified	no rules for: access through a BTF pointer (insn N)	
 6.12	ebpf_exporter/uprobe.bpf.o	do_count	loaded	30	verified		
 6.12	ebpf_exporter/usdt.bpf.o	do_count	blocked		unverified	via bpf_usdt_arg: object: kconfig extern: "LINUX_HAS_BPF_COOKIE" [missing: kernel config]	program: via bpf_usdt_arg: object: kconfig extern: "LINUX_HAS_BPF_COOKIE"
@@ -1753,7 +1753,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.12	falco/bpf_probe.bpf.o	stat_x	loaded	605	unverified	program "PROG" uses map "auxiliary_maps": map "auxiliary_maps": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value siz...	
 6.12	falco/bpf_probe.bpf.o	symlink_x	loaded	702	unverified	program "PROG" uses map "auxiliary_maps": map "auxiliary_maps": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value siz...	
 6.12	falco/bpf_probe.bpf.o	symlinkat_x	loaded	772	unverified	program "PROG" uses map "auxiliary_maps": map "auxiliary_maps": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value siz...	
-6.12	falco/bpf_probe.bpf.o	sys_exit	loaded	405	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.12	falco/bpf_probe.bpf.o	sys_exit	loaded	405	verified		
 6.12	falco/bpf_probe.bpf.o	t1_clone3_x	loaded	16449	unverified	program "PROG" uses map "auxiliary_maps": map "auxiliary_maps": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value siz...	
 6.12	falco/bpf_probe.bpf.o	t1_clone_x	loaded	16398	unverified	program "PROG" uses map "auxiliary_maps": map "auxiliary_maps": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value siz...	
 6.12	falco/bpf_probe.bpf.o	t1_execve_x	loaded	464	unverified	program "PROG" uses map "auxiliary_maps": map "auxiliary_maps": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value siz...	
@@ -2083,7 +2083,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.12	xdp-tools/xdp_basic.bpf.o	tp_xdp_cpumap_enqueue	loaded	50	unverified	program "PROG" uses map "cpumap_enqueue_cnt": map "cpumap_enqueue_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 6.12	xdp-tools/xdp_basic.bpf.o	tp_xdp_cpumap_kthread	loaded	54	unverified	program "PROG" uses map "cpumap_kthread_cnt": map "cpumap_kthread_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 6.12	xdp-tools/xdp_basic.bpf.o	tp_xdp_devmap_xmit	loaded	51	unverified	program "PROG" uses map "devmap_xmit_cnt": map "devmap_xmit_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value s...	
-6.12	xdp-tools/xdp_basic.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.12	xdp-tools/xdp_basic.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	verified		
 6.12	xdp-tools/xdp_basic.bpf.o	tp_xdp_exception	loaded	45	unverified	program "PROG" uses map "exception_cnt": map "exception_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 6.12	xdp-tools/xdp_basic.bpf.o	tp_xdp_redirect	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 6.12	xdp-tools/xdp_basic.bpf.o	tp_xdp_redirect_err	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
@@ -2103,7 +2103,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.12	xdp-tools/xdp_monitor.bpf.o	tp_xdp_cpumap_enqueue	loaded	50	unverified	program "PROG" uses map "cpumap_enqueue_cnt": map "cpumap_enqueue_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 6.12	xdp-tools/xdp_monitor.bpf.o	tp_xdp_cpumap_kthread	loaded	54	unverified	program "PROG" uses map "cpumap_kthread_cnt": map "cpumap_kthread_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 6.12	xdp-tools/xdp_monitor.bpf.o	tp_xdp_devmap_xmit	loaded	51	unverified	program "PROG" uses map "devmap_xmit_cnt": map "devmap_xmit_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value s...	
-6.12	xdp-tools/xdp_monitor.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.12	xdp-tools/xdp_monitor.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	verified		
 6.12	xdp-tools/xdp_monitor.bpf.o	tp_xdp_exception	loaded	45	unverified	program "PROG" uses map "exception_cnt": map "exception_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 6.12	xdp-tools/xdp_monitor.bpf.o	tp_xdp_redirect	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 6.12	xdp-tools/xdp_monitor.bpf.o	tp_xdp_redirect_err	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
@@ -2111,7 +2111,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.12	xdp-tools/xdp_redirect_basic.bpf.o	tp_xdp_cpumap_enqueue	loaded	50	unverified	program "PROG" uses map "cpumap_enqueue_cnt": map "cpumap_enqueue_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 6.12	xdp-tools/xdp_redirect_basic.bpf.o	tp_xdp_cpumap_kthread	loaded	54	unverified	program "PROG" uses map "cpumap_kthread_cnt": map "cpumap_kthread_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 6.12	xdp-tools/xdp_redirect_basic.bpf.o	tp_xdp_devmap_xmit	loaded	51	unverified	program "PROG" uses map "devmap_xmit_cnt": map "devmap_xmit_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value s...	
-6.12	xdp-tools/xdp_redirect_basic.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.12	xdp-tools/xdp_redirect_basic.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	verified		
 6.12	xdp-tools/xdp_redirect_basic.bpf.o	tp_xdp_exception	loaded	45	unverified	program "PROG" uses map "exception_cnt": map "exception_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 6.12	xdp-tools/xdp_redirect_basic.bpf.o	tp_xdp_redirect	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 6.12	xdp-tools/xdp_redirect_basic.bpf.o	tp_xdp_redirect_err	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
@@ -2133,7 +2133,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.12	xdp-tools/xdp_redirect_cpumap.bpf.o	tp_xdp_cpumap_enqueue	loaded	50	unverified	program "PROG" uses map "cpumap_enqueue_cnt": map "cpumap_enqueue_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 6.12	xdp-tools/xdp_redirect_cpumap.bpf.o	tp_xdp_cpumap_kthread	loaded	54	unverified	program "PROG" uses map "cpumap_kthread_cnt": map "cpumap_kthread_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 6.12	xdp-tools/xdp_redirect_cpumap.bpf.o	tp_xdp_devmap_xmit	loaded	51	unverified	program "PROG" uses map "devmap_xmit_cnt": map "devmap_xmit_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value s...	
-6.12	xdp-tools/xdp_redirect_cpumap.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.12	xdp-tools/xdp_redirect_cpumap.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	verified		
 6.12	xdp-tools/xdp_redirect_cpumap.bpf.o	tp_xdp_exception	loaded	45	unverified	program "PROG" uses map "exception_cnt": map "exception_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 6.12	xdp-tools/xdp_redirect_cpumap.bpf.o	tp_xdp_redirect	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 6.12	xdp-tools/xdp_redirect_cpumap.bpf.o	tp_xdp_redirect_err	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
@@ -2143,7 +2143,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.12	xdp-tools/xdp_redirect_devmap.bpf.o	tp_xdp_cpumap_enqueue	loaded	50	unverified	program "PROG" uses map "cpumap_enqueue_cnt": map "cpumap_enqueue_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 6.12	xdp-tools/xdp_redirect_devmap.bpf.o	tp_xdp_cpumap_kthread	loaded	54	unverified	program "PROG" uses map "cpumap_kthread_cnt": map "cpumap_kthread_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 6.12	xdp-tools/xdp_redirect_devmap.bpf.o	tp_xdp_devmap_xmit	loaded	51	unverified	program "PROG" uses map "devmap_xmit_cnt": map "devmap_xmit_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value s...	
-6.12	xdp-tools/xdp_redirect_devmap.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.12	xdp-tools/xdp_redirect_devmap.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	verified		
 6.12	xdp-tools/xdp_redirect_devmap.bpf.o	tp_xdp_exception	loaded	45	unverified	program "PROG" uses map "exception_cnt": map "exception_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 6.12	xdp-tools/xdp_redirect_devmap.bpf.o	tp_xdp_redirect	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 6.12	xdp-tools/xdp_redirect_devmap.bpf.o	tp_xdp_redirect_err	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
@@ -2155,7 +2155,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.12	xdp-tools/xdp_redirect_devmap_multi.bpf.o	tp_xdp_cpumap_enqueue	loaded	50	unverified	program "PROG" uses map "cpumap_enqueue_cnt": map "cpumap_enqueue_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 6.12	xdp-tools/xdp_redirect_devmap_multi.bpf.o	tp_xdp_cpumap_kthread	loaded	54	unverified	program "PROG" uses map "cpumap_kthread_cnt": map "cpumap_kthread_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 6.12	xdp-tools/xdp_redirect_devmap_multi.bpf.o	tp_xdp_devmap_xmit	loaded	51	unverified	program "PROG" uses map "devmap_xmit_cnt": map "devmap_xmit_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value s...	
-6.12	xdp-tools/xdp_redirect_devmap_multi.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.12	xdp-tools/xdp_redirect_devmap_multi.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	verified		
 6.12	xdp-tools/xdp_redirect_devmap_multi.bpf.o	tp_xdp_exception	loaded	45	unverified	program "PROG" uses map "exception_cnt": map "exception_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 6.12	xdp-tools/xdp_redirect_devmap_multi.bpf.o	tp_xdp_redirect	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 6.12	xdp-tools/xdp_redirect_devmap_multi.bpf.o	tp_xdp_redirect_err	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
@@ -2165,7 +2165,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.12	xdp-tools/xdp_trafficgen.bpf.o	tp_xdp_cpumap_enqueue	loaded	50	unverified	program "PROG" uses map "cpumap_enqueue_cnt": map "cpumap_enqueue_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 6.12	xdp-tools/xdp_trafficgen.bpf.o	tp_xdp_cpumap_kthread	loaded	54	unverified	program "PROG" uses map "cpumap_kthread_cnt": map "cpumap_kthread_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 6.12	xdp-tools/xdp_trafficgen.bpf.o	tp_xdp_devmap_xmit	loaded	51	unverified	program "PROG" uses map "devmap_xmit_cnt": map "devmap_xmit_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value s...	
-6.12	xdp-tools/xdp_trafficgen.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+6.12	xdp-tools/xdp_trafficgen.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	verified		
 6.12	xdp-tools/xdp_trafficgen.bpf.o	tp_xdp_exception	loaded	45	unverified	program "PROG" uses map "exception_cnt": map "exception_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 6.12	xdp-tools/xdp_trafficgen.bpf.o	tp_xdp_redirect	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 6.12	xdp-tools/xdp_trafficgen.bpf.o	tp_xdp_redirect_err	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
@@ -2211,15 +2211,15 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 7.4	bcc/biostacks.bpf.o	blk_account_io_done	loaded	643	verified		
 7.4	bcc/biostacks.bpf.o	blk_account_io_merge_bio	loaded	132	verified		
 7.4	bcc/biostacks.bpf.o	blk_account_io_start	loaded	97	verified		
-7.4	bcc/biostacks.bpf.o	block_io_done	loaded	643	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-7.4	bcc/biostacks.bpf.o	block_io_start	loaded	97	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+7.4	bcc/biostacks.bpf.o	block_io_done	loaded	643	verified		
+7.4	bcc/biostacks.bpf.o	block_io_start	loaded	97	verified		
 7.4	bcc/biotop.bpf.o	__blk_account_io_done	loaded	215	verified		
 7.4	bcc/biotop.bpf.o	__blk_account_io_start	loaded	26	verified		
 7.4	bcc/biotop.bpf.o	blk_account_io_done	loaded	215	verified		
 7.4	bcc/biotop.bpf.o	blk_account_io_start	loaded	26	verified		
 7.4	bcc/biotop.bpf.o	blk_mq_start_request	loaded	22	verified		
-7.4	bcc/biotop.bpf.o	block_io_done	loaded	215	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-7.4	bcc/biotop.bpf.o	block_io_start	loaded	26	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+7.4	bcc/biotop.bpf.o	block_io_done	loaded	215	verified		
+7.4	bcc/biotop.bpf.o	block_io_start	loaded	26	verified		
 7.4	bcc/bitesize.bpf.o	block_rq_issue	blocked		unverified	kconfig extern: "LINUX_KERNEL_VERSION" [missing: kernel config]	program: object: kconfig extern: "LINUX_KERNEL_VERSION"
 7.4	bcc/cachestat.bpf.o	fentry_account_page_dirtied	blocked		unverified	no rules for: attach target account_page_dirtied is not in the kernel's BTF	loader: loadcheck: program fentry_account_page_dirtied: loadcheck: no attach target: vmlinux BTF has no FUNC "account_page_dirtied"
 7.4	bcc/cachestat.bpf.o	fentry_add_to_page_cache_lru	loaded	5	verified		
@@ -2239,9 +2239,9 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 7.4	bcc/cpufreq.bpf.o	cpu_frequency	loaded	59	unverified	program "PROG" uses map "cgroup_map": map "cgroup_map": object: unsupported map definition: maps: map type not implemented: cgroup_array	
 7.4	bcc/cpufreq.bpf.o	do_sample	loaded	137	unverified	program "PROG" uses map "cgroup_map": map "cgroup_map": object: unsupported map definition: maps: map type not implemented: cgroup_array	
 7.4	bcc/drsnoop.bpf.o	direct_reclaim_begin	loaded	24	verified		
-7.4	bcc/drsnoop.bpf.o	direct_reclaim_begin_btf	loaded	24	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+7.4	bcc/drsnoop.bpf.o	direct_reclaim_begin_btf	loaded	24	verified		
 7.4	bcc/drsnoop.bpf.o	direct_reclaim_end	loaded	57	verified		
-7.4	bcc/drsnoop.bpf.o	direct_reclaim_end_btf	loaded	57	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+7.4	bcc/drsnoop.bpf.o	direct_reclaim_end_btf	loaded	57	verified		
 7.4	bcc/execsnoop.bpf.o	tracepoint__syscalls__sys_enter_execve	loaded	807	unverified	program "PROG" uses map "cgroup_map": map "cgroup_map": object: unsupported map definition: maps: map type not implemented: cgroup_array	
 7.4	bcc/execsnoop.bpf.o	tracepoint__syscalls__sys_exit_execve	loaded	51	unverified	program "PROG" uses map "cgroup_map": map "cgroup_map": object: unsupported map definition: maps: map type not implemented: cgroup_array	
 7.4	bcc/exitsnoop.bpf.o	sched_process_exit	loaded	88	unverified	program "PROG" uses map "cgroup_map": map "cgroup_map": object: unsupported map definition: maps: map type not implemented: cgroup_array	
@@ -2435,7 +2435,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 7.4	bcc/numamove.bpf.o	kprobe_migrate_misplaced_page	loaded	13	verified		
 7.4	bcc/numamove.bpf.o	kretprobe_migrate_misplaced_folio_exit	loaded	28	verified		
 7.4	bcc/numamove.bpf.o	kretprobe_migrate_misplaced_page_exit	loaded	28	verified		
-7.4	bcc/offcputime.bpf.o	sched_switch	loaded	170	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+7.4	bcc/offcputime.bpf.o	sched_switch	loaded	170	verified		
 7.4	bcc/offcputime.bpf.o	sched_switch_raw	loaded	170	verified		
 7.4	bcc/oomkill.bpf.o	oom_kill_process	loaded	72	verified		
 7.4	bcc/opensnoop.bpf.o	tracepoint__syscalls__sys_enter_open	loaded	34	verified		
@@ -2462,9 +2462,9 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 7.4	bcc/runqslower.bpf.o	handle_sched_switch	loaded	128	verified		
 7.4	bcc/runqslower.bpf.o	handle_sched_wakeup	loaded	47	verified		
 7.4	bcc/runqslower.bpf.o	handle_sched_wakeup_new	loaded	47	verified		
-7.4	bcc/runqslower.bpf.o	sched_switch	loaded	128	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-7.4	bcc/runqslower.bpf.o	sched_wakeup	loaded	26	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-7.4	bcc/runqslower.bpf.o	sched_wakeup_new	loaded	26	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+7.4	bcc/runqslower.bpf.o	sched_switch	loaded	128	verified		
+7.4	bcc/runqslower.bpf.o	sched_wakeup	loaded	26	verified		
+7.4	bcc/runqslower.bpf.o	sched_wakeup_new	loaded	26	verified		
 7.4	bcc/sigsnoop.bpf.o	kill_entry	loaded	65	unverified	no rules for: pointer arithmetic on a pointer to a kernel object (insn N)	
 7.4	bcc/sigsnoop.bpf.o	kill_exit	loaded	41	verified		
 7.4	bcc/sigsnoop.bpf.o	sig_trace	loaded	72	unverified	no rules for: pointer arithmetic on a pointer to a kernel object (insn N)	
@@ -2475,9 +2475,9 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 7.4	bcc/slabratetop.bpf.o	kmem_cache_alloc	loaded	54	verified		
 7.4	bcc/slabratetop.bpf.o	kmem_cache_alloc_noprof	loaded	54	verified		
 7.4	bcc/softirqs.bpf.o	softirq_entry	loaded	16	verified		
-7.4	bcc/softirqs.bpf.o	softirq_entry_btf	loaded	16	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+7.4	bcc/softirqs.bpf.o	softirq_entry_btf	loaded	16	verified		
 7.4	bcc/softirqs.bpf.o	softirq_exit	loaded	41	verified		
-7.4	bcc/softirqs.bpf.o	softirq_exit_btf	loaded	41	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+7.4	bcc/softirqs.bpf.o	softirq_exit_btf	loaded	41	verified		
 7.4	bcc/solisten.bpf.o	inet_listen_entry	loaded	102	verified		
 7.4	bcc/solisten.bpf.o	inet_listen_exit	loaded	24	verified		
 7.4	bcc/solisten.bpf.o	inet_listen_fexit	loaded	107	verified		
@@ -2516,11 +2516,11 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 7.4	bcc/tcpconnlat.bpf.o	tcp_v6_connect	loaded	29	verified		
 7.4	bcc/tcplife.bpf.o	inet_sock_set_state	loaded	374	verified		
 7.4	bcc/tcppktlat.bpf.o	tcp_destroy_sock	refused	5	refused by the verifier	program of this type cannot use helper get_socket_cookie#N	program of this type cannot use helper bpf_get_socket_cookie#46
-7.4	bcc/tcppktlat.bpf.o	tcp_destroy_sock_btf	loaded	12	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+7.4	bcc/tcppktlat.bpf.o	tcp_destroy_sock_btf	loaded	12	unverified	no rules for: helper get_socket_cookie in tracing programs (insn N)	
 7.4	bcc/tcppktlat.bpf.o	tcp_probe	refused	46	refused by the verifier	program of this type cannot use helper get_socket_cookie#N	program of this type cannot use helper bpf_get_socket_cookie#46
-7.4	bcc/tcppktlat.bpf.o	tcp_probe_btf	loaded	61	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+7.4	bcc/tcppktlat.bpf.o	tcp_probe_btf	loaded	61	unverified	no rules for: helper get_socket_cookie in tracing programs (insn N)	
 7.4	bcc/tcppktlat.bpf.o	tcp_rcv_space_adjust	refused	8	refused by the verifier	program of this type cannot use helper get_socket_cookie#N	program of this type cannot use helper bpf_get_socket_cookie#46
-7.4	bcc/tcppktlat.bpf.o	tcp_rcv_space_adjust_btf	loaded	140	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+7.4	bcc/tcppktlat.bpf.o	tcp_rcv_space_adjust_btf	loaded	140	unverified	no rules for: helper get_socket_cookie in tracing programs (insn N)	
 7.4	bcc/tcprtt.bpf.o	tcp_rcv	loaded	607	verified		
 7.4	bcc/tcprtt.bpf.o	tcp_rcv_kprobe	loaded	607	verified		
 7.4	bcc/tcpstates.bpf.o	handle_set_state	loaded	131	verified		
@@ -2553,8 +2553,8 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 7.4	bcc/vfsstat.bpf.o	kprobe_vfs_rmdir	loaded	5	verified		
 7.4	bcc/vfsstat.bpf.o	kprobe_vfs_unlink	loaded	5	verified		
 7.4	bcc/vfsstat.bpf.o	kprobe_vfs_write	loaded	5	verified		
-7.4	bcc/wakeuptime.bpf.o	sched_switch	loaded	20	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-7.4	bcc/wakeuptime.bpf.o	sched_wakeup	loaded	88	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+7.4	bcc/wakeuptime.bpf.o	sched_switch	loaded	20	verified		
+7.4	bcc/wakeuptime.bpf.o	sched_wakeup	loaded	88	verified		
 7.4	bpftool/pid_iter.bpf.o	iter	loaded	17	unverified	the program uses the kernel symbol bpf_prog_fops [missing: kernel symbols]	
 7.4	bpftool/profiler.bpf.o	fentry_XXX	blocked		unverified	program "PROG" uses map "fentry_readings": map "fentry_readings": object: unsupported map definition: maps: invalid map spec: percpu_array: key size must be N, ...	loader: loadcheck: program fentry_XXX: loadcheck: no attach target: vmlinux BTF has no FUNC "XXX"
 7.4	bpftool/profiler.bpf.o	fexit_XXX	blocked		unverified	program "PROG" uses map "fentry_readings": map "fentry_readings": object: unsupported map definition: maps: invalid map spec: percpu_array: key size must be N, ...	loader: loadcheck: program fexit_XXX: loadcheck: no attach target: vmlinux BTF has no FUNC "XXX"
@@ -2588,20 +2588,20 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 7.4	ebpf_exporter/cephfs-dist.bpf.o	cephfs_write_exit	loaded	1073	verified		
 7.4	ebpf_exporter/cfs-throttling-trace.bpf.o	cfs_clear_parent_span	loaded	8	verified		
 7.4	ebpf_exporter/cfs-throttling-trace.bpf.o	cfs_set_parent_span	blocked		unverified	via bpf_usdt_arg: object: kconfig extern: "LINUX_HAS_BPF_COOKIE" [missing: kernel config]	program: via bpf_usdt_arg: object: kconfig extern: "LINUX_HAS_BPF_COOKIE"
-7.4	ebpf_exporter/cfs-throttling-trace.bpf.o	cgroup_release	loaded	10	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+7.4	ebpf_exporter/cfs-throttling-trace.bpf.o	cgroup_release	loaded	10	unverified	no rules for: load through a BTF pointer before its null check (insn N)	
 7.4	ebpf_exporter/cfs-throttling-trace.bpf.o	unthrottle_cfs_rq	blocked		unverified	no rules for: attach target PROG is not in the kernel's BTF	loader: loadcheck: program unthrottle_cfs_rq: loadcheck: no attach target: vmlinux BTF has no FUNC "unthrottle_cfs_rq"
 7.4	ebpf_exporter/cfs-throttling.bpf.o	unthrottle_cfs_rq	blocked		unverified	no rules for: attach target PROG is not in the kernel's BTF	loader: loadcheck: program unthrottle_cfs_rq: loadcheck: no attach target: vmlinux BTF has no FUNC "unthrottle_cfs_rq"
 7.4	ebpf_exporter/cgroup-rstat-flushing.bpf.o	cgroup_rstat_flush_locked	blocked		unverified	no rules for: attach target PROG is not in the kernel's BTF	loader: loadcheck: program cgroup_rstat_flush_locked: loadcheck: no attach target: vmlinux BTF has no FUNC "cgroup_rstat_flush_locked"
 7.4	ebpf_exporter/cgroup-rstat-flushing.bpf.o	cgroup_rstat_flush_locked_exit	blocked		unverified	no rules for: attach target cgroup_rstat_flush_locked is not in the kernel's BTF	loader: loadcheck: program cgroup_rstat_flush_locked_exit: loadcheck: no attach target: vmlinux BTF has no FUNC "cgroup_rstat_flush_locked"
-7.4	ebpf_exporter/cgroup-rstat-flushing.bpf.o	rstat_lock_contended	loaded	94	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-7.4	ebpf_exporter/cgroup-rstat-flushing.bpf.o	rstat_locked	loaded	1222	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-7.4	ebpf_exporter/cgroup-rstat-flushing.bpf.o	rstat_unlock	loaded	949	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-7.4	ebpf_exporter/cgroup.bpf.o	sched_migrate_task	loaded	30	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-7.4	ebpf_exporter/cgroup_id_map.bpf.o	sched_migrate_task	loaded	63	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+7.4	ebpf_exporter/cgroup-rstat-flushing.bpf.o	rstat_lock_contended	loaded	94	verified		
+7.4	ebpf_exporter/cgroup-rstat-flushing.bpf.o	rstat_locked	loaded	1222	verified		
+7.4	ebpf_exporter/cgroup-rstat-flushing.bpf.o	rstat_unlock	loaded	949	verified		
+7.4	ebpf_exporter/cgroup.bpf.o	sched_migrate_task	loaded	30	verified		
+7.4	ebpf_exporter/cgroup_id_map.bpf.o	sched_migrate_task	loaded	63	verified		
 7.4	ebpf_exporter/cgroup_id_map_cgrp_storage.bpf.o	sched_migrate_task	loaded	87	unverified	program "PROG" uses map "cgroup_id_map_cgrp_storage": map "cgroup_id_map_cgrp_storage": object: unsupported map definition: maps: map type not implemented: cgrp...	
-7.4	ebpf_exporter/exec-trace.bpf.o	sched_process_exec	loaded	131	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-7.4	ebpf_exporter/exec-trace.bpf.o	sched_process_exit	loaded	61	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-7.4	ebpf_exporter/exec-trace.bpf.o	sched_process_fork	loaded	60	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+7.4	ebpf_exporter/exec-trace.bpf.o	sched_process_exec	loaded	131	unverified	no rules for: load through a BTF pointer before its null check (insn N)	
+7.4	ebpf_exporter/exec-trace.bpf.o	sched_process_exit	loaded	61	verified		
+7.4	ebpf_exporter/exec-trace.bpf.o	sched_process_fork	loaded	60	verified		
 7.4	ebpf_exporter/ext4dist.bpf.o	ext4_file_getattr_enter	loaded	13	verified		
 7.4	ebpf_exporter/ext4dist.bpf.o	ext4_file_getattr_exit	loaded	1073	verified		
 7.4	ebpf_exporter/ext4dist.bpf.o	ext4_file_open_enter	loaded	13	verified		
@@ -2615,7 +2615,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 7.4	ebpf_exporter/icmp-ip.bpf.o	icmp_rcv	loaded	57	verified		
 7.4	ebpf_exporter/icmp-ip.bpf.o	icmpv6_rcv	loaded	63	verified		
 7.4	ebpf_exporter/inet-frags.bpf.o	inet_frag_queue_insert	loaded	69	verified		
-7.4	ebpf_exporter/kfree_skb.bpf.o	kfree_skb	loaded	166	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+7.4	ebpf_exporter/kfree_skb.bpf.o	kfree_skb	loaded	166	unverified	no rules for: load through a BTF pointer: pointer to INT (insn N)	
 7.4	ebpf_exporter/kstack.bpf.o	mark_page_accessed	loaded	55	verified		
 7.4	ebpf_exporter/llcstat.bpf.o	on_cache_miss	loaded	31	verified		
 7.4	ebpf_exporter/llcstat.bpf.o	on_cache_reference	loaded	31	verified		
@@ -2623,13 +2623,13 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 7.4	ebpf_exporter/pci.bpf.o	pci_user_read_config_byte	loaded	69	verified		
 7.4	ebpf_exporter/pci.bpf.o	pci_user_read_config_dword	loaded	69	verified		
 7.4	ebpf_exporter/pci.bpf.o	pci_user_read_config_word	loaded	69	verified		
-7.4	ebpf_exporter/percpu-softirq.bpf.o	softirq_entry	loaded	32	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+7.4	ebpf_exporter/percpu-softirq.bpf.o	softirq_entry	loaded	32	verified		
 7.4	ebpf_exporter/raw-tracepoints.bpf.o	do_count	loaded	37	verified		
-7.4	ebpf_exporter/regexp.bpf.o	mm_shrink_slab_end	loaded	32	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+7.4	ebpf_exporter/regexp.bpf.o	mm_shrink_slab_end	loaded	32	verified		
 7.4	ebpf_exporter/sched-trace.bpf.o	sched_clear_parent_span	loaded	9	verified		
-7.4	ebpf_exporter/sched-trace.bpf.o	sched_process_exit	loaded	13	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-7.4	ebpf_exporter/sched-trace.bpf.o	sched_switch	loaded	71	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-7.4	ebpf_exporter/sched-trace.bpf.o	sched_wakeup	loaded	37	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+7.4	ebpf_exporter/sched-trace.bpf.o	sched_process_exit	loaded	13	verified		
+7.4	ebpf_exporter/sched-trace.bpf.o	sched_switch	loaded	71	verified		
+7.4	ebpf_exporter/sched-trace.bpf.o	sched_wakeup	loaded	37	verified		
 7.4	ebpf_exporter/sched-trace.bpf.o	sock_set_parent_span	blocked		unverified	via bpf_usdt_arg: object: kconfig extern: "LINUX_HAS_BPF_COOKIE" [missing: kernel config]	program: via bpf_usdt_arg: object: kconfig extern: "LINUX_HAS_BPF_COOKIE"
 7.4	ebpf_exporter/shrinklat.bpf.o	shrink_node_enter	loaded	13	verified		
 7.4	ebpf_exporter/shrinklat.bpf.o	shrink_node_exit	loaded	898	verified		
@@ -2643,14 +2643,14 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 7.4	ebpf_exporter/sock-trace.bpf.o	sk_error_report	loaded	42	unverified	no rules for: helper get_socket_cookie in tracing programs (insn N)	
 7.4	ebpf_exporter/sock-trace.bpf.o	sock_set_parent_span	blocked		unverified	via bpf_usdt_arg: object: kconfig extern: "LINUX_HAS_BPF_COOKIE" [missing: kernel config]	program: via bpf_usdt_arg: object: kconfig extern: "LINUX_HAS_BPF_COOKIE"
 7.4	ebpf_exporter/sock-trace.bpf.o	tcp_v4_do_rcv	loaded	42	unverified	no rules for: helper get_socket_cookie in tracing programs (insn N)	
-7.4	ebpf_exporter/softirq-latency-net-rx.bpf.o	softirq_entry	loaded	1098	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-7.4	ebpf_exporter/softirq-latency-net-rx.bpf.o	softirq_exit	loaded	992	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-7.4	ebpf_exporter/softirq-latency-net-rx.bpf.o	softirq_raise	loaded	27	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-7.4	ebpf_exporter/softirq-latency.bpf.o	softirq_entry	loaded	946	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-7.4	ebpf_exporter/softirq-latency.bpf.o	softirq_exit	loaded	908	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-7.4	ebpf_exporter/softirq-latency.bpf.o	softirq_raise	loaded	27	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-7.4	ebpf_exporter/syscalls.bpf.o	sys_enter	loaded	30	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-7.4	ebpf_exporter/syscalls.bpf.o	sys_exit	loaded	33	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+7.4	ebpf_exporter/softirq-latency-net-rx.bpf.o	softirq_entry	loaded	1098	verified		
+7.4	ebpf_exporter/softirq-latency-net-rx.bpf.o	softirq_exit	loaded	992	verified		
+7.4	ebpf_exporter/softirq-latency-net-rx.bpf.o	softirq_raise	loaded	27	verified		
+7.4	ebpf_exporter/softirq-latency.bpf.o	softirq_entry	loaded	946	verified		
+7.4	ebpf_exporter/softirq-latency.bpf.o	softirq_exit	loaded	908	verified		
+7.4	ebpf_exporter/softirq-latency.bpf.o	softirq_raise	loaded	27	verified		
+7.4	ebpf_exporter/syscalls.bpf.o	sys_enter	loaded	30	verified		
+7.4	ebpf_exporter/syscalls.bpf.o	sys_exit	loaded	33	verified		
 7.4	ebpf_exporter/tcp-retransmit.bpf.o	tcp_retransmit_skb	loaded	169	verified		
 7.4	ebpf_exporter/tcp-retransmit.bpf.o	tcp_send_loss_probe	loaded	169	verified		
 7.4	ebpf_exporter/tcp-syn-backlog-exp2zero.bpf.o	kprobe__tcp_v4_syn_recv_sock	loaded	645	verified		
@@ -2659,8 +2659,8 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 7.4	ebpf_exporter/tcp-syn-backlog.bpf.o	kprobe__tcp_v6_syn_recv_sock	loaded	38	verified		
 7.4	ebpf_exporter/tcp-window-clamps.bpf.o	tcp_try_rmem_schedule	loaded	21	verified		
 7.4	ebpf_exporter/tcp-window-clamps.bpf.o	tcp_try_rmem_schedule_ret	loaded	54	verified		
-7.4	ebpf_exporter/timers.bpf.o	timer_start	loaded	31	unverified	no rules for: tracing programs of attach type trace_raw_tp	
-7.4	ebpf_exporter/udp-drops.bpf.o	udp_fail_queue_rcv_skb	loaded	62	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+7.4	ebpf_exporter/timers.bpf.o	timer_start	loaded	31	unverified	no rules for: load through a BTF pointer: pointer to FUNC_PROTO (insn N)	
+7.4	ebpf_exporter/udp-drops.bpf.o	udp_fail_queue_rcv_skb	loaded	62	verified		
 7.4	ebpf_exporter/unix-socket-backlog.bpf.o	unix_find_other	refused	76	refused by the verifier	Rn invalid mem access 'scalar'	R1 invalid mem access 'scalar'
 7.4	ebpf_exporter/uprobe.bpf.o	do_count	loaded	30	verified		
 7.4	ebpf_exporter/usdt.bpf.o	do_count	blocked		unverified	via bpf_usdt_arg: object: kconfig extern: "LINUX_HAS_BPF_COOKIE" [missing: kernel config]	program: via bpf_usdt_arg: object: kconfig extern: "LINUX_HAS_BPF_COOKIE"
@@ -2846,7 +2846,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 7.4	falco/bpf_probe.bpf.o	stat_x	loaded	584	unverified	program "PROG" uses map "auxiliary_maps": map "auxiliary_maps": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value siz...	
 7.4	falco/bpf_probe.bpf.o	symlink_x	loaded	681	unverified	program "PROG" uses map "auxiliary_maps": map "auxiliary_maps": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value siz...	
 7.4	falco/bpf_probe.bpf.o	symlinkat_x	loaded	751	unverified	program "PROG" uses map "auxiliary_maps": map "auxiliary_maps": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value siz...	
-7.4	falco/bpf_probe.bpf.o	sys_exit	loaded	594	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+7.4	falco/bpf_probe.bpf.o	sys_exit	loaded	594	verified		
 7.4	falco/bpf_probe.bpf.o	t1_clone3_x	loaded	15410	unverified	program "PROG" uses map "auxiliary_maps": map "auxiliary_maps": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value siz...	
 7.4	falco/bpf_probe.bpf.o	t1_clone_x	loaded	15363	unverified	program "PROG" uses map "auxiliary_maps": map "auxiliary_maps": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value siz...	
 7.4	falco/bpf_probe.bpf.o	t1_execve_x	loaded	464	unverified	program "PROG" uses map "auxiliary_maps": map "auxiliary_maps": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value siz...	
@@ -3176,7 +3176,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 7.4	xdp-tools/xdp_basic.bpf.o	tp_xdp_cpumap_enqueue	loaded	50	unverified	program "PROG" uses map "cpumap_enqueue_cnt": map "cpumap_enqueue_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 7.4	xdp-tools/xdp_basic.bpf.o	tp_xdp_cpumap_kthread	loaded	54	unverified	program "PROG" uses map "cpumap_kthread_cnt": map "cpumap_kthread_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 7.4	xdp-tools/xdp_basic.bpf.o	tp_xdp_devmap_xmit	loaded	51	unverified	program "PROG" uses map "devmap_xmit_cnt": map "devmap_xmit_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value s...	
-7.4	xdp-tools/xdp_basic.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+7.4	xdp-tools/xdp_basic.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	verified		
 7.4	xdp-tools/xdp_basic.bpf.o	tp_xdp_exception	loaded	45	unverified	program "PROG" uses map "exception_cnt": map "exception_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 7.4	xdp-tools/xdp_basic.bpf.o	tp_xdp_redirect	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 7.4	xdp-tools/xdp_basic.bpf.o	tp_xdp_redirect_err	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
@@ -3196,7 +3196,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 7.4	xdp-tools/xdp_monitor.bpf.o	tp_xdp_cpumap_enqueue	loaded	50	unverified	program "PROG" uses map "cpumap_enqueue_cnt": map "cpumap_enqueue_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 7.4	xdp-tools/xdp_monitor.bpf.o	tp_xdp_cpumap_kthread	loaded	54	unverified	program "PROG" uses map "cpumap_kthread_cnt": map "cpumap_kthread_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 7.4	xdp-tools/xdp_monitor.bpf.o	tp_xdp_devmap_xmit	loaded	51	unverified	program "PROG" uses map "devmap_xmit_cnt": map "devmap_xmit_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value s...	
-7.4	xdp-tools/xdp_monitor.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+7.4	xdp-tools/xdp_monitor.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	verified		
 7.4	xdp-tools/xdp_monitor.bpf.o	tp_xdp_exception	loaded	45	unverified	program "PROG" uses map "exception_cnt": map "exception_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 7.4	xdp-tools/xdp_monitor.bpf.o	tp_xdp_redirect	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 7.4	xdp-tools/xdp_monitor.bpf.o	tp_xdp_redirect_err	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
@@ -3204,7 +3204,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 7.4	xdp-tools/xdp_redirect_basic.bpf.o	tp_xdp_cpumap_enqueue	loaded	50	unverified	program "PROG" uses map "cpumap_enqueue_cnt": map "cpumap_enqueue_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 7.4	xdp-tools/xdp_redirect_basic.bpf.o	tp_xdp_cpumap_kthread	loaded	54	unverified	program "PROG" uses map "cpumap_kthread_cnt": map "cpumap_kthread_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 7.4	xdp-tools/xdp_redirect_basic.bpf.o	tp_xdp_devmap_xmit	loaded	51	unverified	program "PROG" uses map "devmap_xmit_cnt": map "devmap_xmit_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value s...	
-7.4	xdp-tools/xdp_redirect_basic.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+7.4	xdp-tools/xdp_redirect_basic.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	verified		
 7.4	xdp-tools/xdp_redirect_basic.bpf.o	tp_xdp_exception	loaded	45	unverified	program "PROG" uses map "exception_cnt": map "exception_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 7.4	xdp-tools/xdp_redirect_basic.bpf.o	tp_xdp_redirect	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 7.4	xdp-tools/xdp_redirect_basic.bpf.o	tp_xdp_redirect_err	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
@@ -3226,7 +3226,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 7.4	xdp-tools/xdp_redirect_cpumap.bpf.o	tp_xdp_cpumap_enqueue	loaded	50	unverified	program "PROG" uses map "cpumap_enqueue_cnt": map "cpumap_enqueue_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 7.4	xdp-tools/xdp_redirect_cpumap.bpf.o	tp_xdp_cpumap_kthread	loaded	54	unverified	program "PROG" uses map "cpumap_kthread_cnt": map "cpumap_kthread_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 7.4	xdp-tools/xdp_redirect_cpumap.bpf.o	tp_xdp_devmap_xmit	loaded	51	unverified	program "PROG" uses map "devmap_xmit_cnt": map "devmap_xmit_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value s...	
-7.4	xdp-tools/xdp_redirect_cpumap.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+7.4	xdp-tools/xdp_redirect_cpumap.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	verified		
 7.4	xdp-tools/xdp_redirect_cpumap.bpf.o	tp_xdp_exception	loaded	45	unverified	program "PROG" uses map "exception_cnt": map "exception_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 7.4	xdp-tools/xdp_redirect_cpumap.bpf.o	tp_xdp_redirect	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 7.4	xdp-tools/xdp_redirect_cpumap.bpf.o	tp_xdp_redirect_err	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
@@ -3236,7 +3236,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 7.4	xdp-tools/xdp_redirect_devmap.bpf.o	tp_xdp_cpumap_enqueue	loaded	50	unverified	program "PROG" uses map "cpumap_enqueue_cnt": map "cpumap_enqueue_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 7.4	xdp-tools/xdp_redirect_devmap.bpf.o	tp_xdp_cpumap_kthread	loaded	54	unverified	program "PROG" uses map "cpumap_kthread_cnt": map "cpumap_kthread_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 7.4	xdp-tools/xdp_redirect_devmap.bpf.o	tp_xdp_devmap_xmit	loaded	51	unverified	program "PROG" uses map "devmap_xmit_cnt": map "devmap_xmit_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value s...	
-7.4	xdp-tools/xdp_redirect_devmap.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+7.4	xdp-tools/xdp_redirect_devmap.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	verified		
 7.4	xdp-tools/xdp_redirect_devmap.bpf.o	tp_xdp_exception	loaded	45	unverified	program "PROG" uses map "exception_cnt": map "exception_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 7.4	xdp-tools/xdp_redirect_devmap.bpf.o	tp_xdp_redirect	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 7.4	xdp-tools/xdp_redirect_devmap.bpf.o	tp_xdp_redirect_err	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
@@ -3248,7 +3248,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 7.4	xdp-tools/xdp_redirect_devmap_multi.bpf.o	tp_xdp_cpumap_enqueue	loaded	50	unverified	program "PROG" uses map "cpumap_enqueue_cnt": map "cpumap_enqueue_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 7.4	xdp-tools/xdp_redirect_devmap_multi.bpf.o	tp_xdp_cpumap_kthread	loaded	54	unverified	program "PROG" uses map "cpumap_kthread_cnt": map "cpumap_kthread_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 7.4	xdp-tools/xdp_redirect_devmap_multi.bpf.o	tp_xdp_devmap_xmit	loaded	51	unverified	program "PROG" uses map "devmap_xmit_cnt": map "devmap_xmit_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value s...	
-7.4	xdp-tools/xdp_redirect_devmap_multi.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+7.4	xdp-tools/xdp_redirect_devmap_multi.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	verified		
 7.4	xdp-tools/xdp_redirect_devmap_multi.bpf.o	tp_xdp_exception	loaded	45	unverified	program "PROG" uses map "exception_cnt": map "exception_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 7.4	xdp-tools/xdp_redirect_devmap_multi.bpf.o	tp_xdp_redirect	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 7.4	xdp-tools/xdp_redirect_devmap_multi.bpf.o	tp_xdp_redirect_err	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
@@ -3258,7 +3258,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 7.4	xdp-tools/xdp_trafficgen.bpf.o	tp_xdp_cpumap_enqueue	loaded	50	unverified	program "PROG" uses map "cpumap_enqueue_cnt": map "cpumap_enqueue_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 7.4	xdp-tools/xdp_trafficgen.bpf.o	tp_xdp_cpumap_kthread	loaded	54	unverified	program "PROG" uses map "cpumap_kthread_cnt": map "cpumap_kthread_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	
 7.4	xdp-tools/xdp_trafficgen.bpf.o	tp_xdp_devmap_xmit	loaded	51	unverified	program "PROG" uses map "devmap_xmit_cnt": map "devmap_xmit_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value s...	
-7.4	xdp-tools/xdp_trafficgen.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	unverified	no rules for: tracing programs of attach type trace_raw_tp	
+7.4	xdp-tools/xdp_trafficgen.bpf.o	tp_xdp_devmap_xmit_multi	loaded	73	verified		
 7.4	xdp-tools/xdp_trafficgen.bpf.o	tp_xdp_exception	loaded	45	unverified	program "PROG" uses map "exception_cnt": map "exception_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 7.4	xdp-tools/xdp_trafficgen.bpf.o	tp_xdp_redirect	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	
 7.4	xdp-tools/xdp_trafficgen.bpf.o	tp_xdp_redirect_err	loaded	141	unverified	program "PROG" uses map "redir_err_cnt": map "redir_err_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, value size ...	

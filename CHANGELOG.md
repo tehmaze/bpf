@@ -15,6 +15,11 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 - `ebpf/verifier` judges programs that call `bpf_task_pt_regs` (Linux 5.15 and
   later).
 - `ebpf/verifier` judges `tp_btf` programs from Linux 5.10.
+- `ebpf/verifier` judges programs that use a cgroup array with
+  `bpf_current_task_under_cgroup` or `bpf_skb_under_cgroup`, and `maps.New`
+  makes such a map.
+- `docs/verifier.md` compares public tools with real kernels and lists what
+  stays unverified.
 
 ### Fixed
 

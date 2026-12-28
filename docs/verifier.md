@@ -235,8 +235,7 @@ These programs come back unverified. The message names what was missing.
 ## Known differences
 
 Most differences are programs that the package refuses or leaves unverified and
-the kernel loads. One random loop program on Linux 6.18 and, on Linux 7.4, some
-loops go the other way.
+the kernel loads. One random loop program on Linux 6.18 goes the other way.
 
 ### Too large
 
@@ -302,17 +301,29 @@ and about 18% of those in which a callback calls `bpf_loop`.
 
 ### Loop counters on Linux 7.4
 
-Linux 7.4 can give a loop counter the whole range that one exit test of the loop
-allows, without regard to the other ways out. It then checks the program with
-values the counter never has, and refuses it with `invalid access to map value`
-or `infinite loop detected`. The package follows the iterations and accepts the
-program, as Linux 7.3 does.
+From Linux 7.4 the kernel takes one exit test of a loop as the bound on its
+iterations and gives each counter that changes by a constant the range of all of
+them, when a path enters the loop and again at each jump back. It then checks
+values that no run has, without regard to the other ways out, and refuses
+programs that 7.3 loads. In one such loop R6 counts up from 0, the loop ends
+when R6 reaches 17, and it jumps back only while R6 is above 6. It runs once.
+Linux 7.4 checks a read at offset R6 of a 16-byte map value for every R6 up
+to 16.
 
-In one such loop R6 counts up from 0, the loop ends when R6 reaches 17, and it
-jumps back only while R6 is above 6. It runs once. Linux 7.4 nevertheless checks
-a read at offset R6 of a 16-byte map value for every R6 up to 16.
+For releases from 7.4, a program with such a loop that passes the walk is walked
+a second time with those ranges. If the second walk fails, the program is
+unverified, and the reason begins with `a counted loop whose counter Linux 7.4
+gives the range of one exit test`. The second walk assumes ranges no narrower
+than the kernel's, so some programs that the kernel loads are unverified:
 
-Of 1,500 random loop programs, Linux 7.4 refuses three that the package accepts.
+- Of 1,500 random loop programs, 11 are unverified on 7.4 for this reason. The
+  kernel refuses three of them.
+- Of the public tools that were compared with the kernels (bcc, tracee, Falco
+  and others), five programs of tracee are unverified on 7.4 for this reason,
+  and 7.4 refuses all five.
+
+The kernel computes these ranges only for a privileged loader, and the package
+walks a program a second time only then.
 
 ## Related pages
 

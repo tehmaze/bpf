@@ -208,10 +208,11 @@ jobs:
           # The corpus is mounted at /src/build/selftests when it was built.
           corpus=""
           if [ -d build/selftests ]; then corpus="-data build/selftests"; fi
-          # Most kernels need about ten minutes under KVM. Linux 6.1 needs
-          # twice that, half of it for the selftest corpus. TCG emulates every
-          # instruction: give it more time.
+          # Most kernels need ten to twenty minutes under KVM. Linux 6.1 needs
+          # up to thirty, most of it for the selftest corpus. TCG emulates
+          # every instruction: give it more time.
           timeout=30m
+          if [ "$KERNEL" = 6.1 ]; then timeout=45m; fi
           if [ "$ACCEL" = tcg ]; then timeout=50m; fi
           # The guest runs from an initramfs, so the corpus takes RAM too; the
           # selftest corpus test was killed by the OOM killer at 1G (5.15).

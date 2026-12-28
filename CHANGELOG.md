@@ -14,6 +14,7 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   arrays get a stand-in size.
 - `ebpf/verifier` judges programs that call `bpf_task_pt_regs` (Linux 5.15 and
   later).
+- `ebpf/verifier` judges `tp_btf` programs from Linux 5.10.
 
 ### Fixed
 
@@ -22,6 +23,9 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   calls that the kernel refuses. Some of them are now reported unverified.
 - From Linux 7.4, a program whose counted loop fails with the counter ranges
   the kernel gives it is reported unverified instead of accepted.
+- From Linux 7.1, `ebpf/verifier` refuses an access through a map value,
+  memory or packet pointer whose offset may be below its start, as the kernel
+  does.
 - `ebpf/object` loads subprograms with hidden or internal visibility as static
   functions, as libbpf does.
 

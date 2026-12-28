@@ -1,4 +1,4 @@
-# census: bpf-census -source tools at af5461ce
+# census: bpf-census -source tools at 796dc4cb
 # objects: public tools at the pins of internal/harness/toolsobj/build.sh, objects.sha256 has SHA-256 194e4b1a760165124a3ac882faceffc91cf98a9cfa8eee329811bdd55c3c3544
 # kernel 6.1: 6.1.196 ghcr.io/cilium/ci-kernels@sha256:02b5f7dd940939a4f1bcc7d48bc6b8302e36bd65864a05bbf2c21212bf17e63e
 # kernel 6.12: 6.12.123 ghcr.io/cilium/ci-kernels@sha256:fa952902fa39f0194eb12cf424e4b27074629efe49f3017804b72a8fbb675dc5
@@ -3012,7 +3012,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 7.4	tracee/tracee.bpf.o	empty_kprobe	loaded	2	verified		
 7.4	tracee/tracee.bpf.o	heartbeat_capture	loaded	22	verified		
 7.4	tracee/tracee.bpf.o	kernel_write_magic_enter	loaded	55	verified		
-7.4	tracee/tracee.bpf.o	kernel_write_magic_return	refused	1633	verified		invalid access to map value, value_size=260 off=260 size=1
+7.4	tracee/tracee.bpf.o	kernel_write_magic_return	refused	1633	unverified	no rules for: a counted loop whose counter Linux N.N gives the range of one exit test: insn N: invalid access to map value, value_size=N off=N size=N | Rn max v...	invalid access to map value, value_size=260 off=260 size=1
 7.4	tracee/tracee.bpf.o	lkm_seeker_kset_tail	loaded	371569	verified		
 7.4	tracee/tracee.bpf.o	lkm_seeker_mod_tree_tail	loaded	105	verified		
 7.4	tracee/tracee.bpf.o	lkm_seeker_modtree_loop	loaded	202538	verified		
@@ -3108,7 +3108,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 7.4	tracee/tracee.bpf.o	trace_security_bprm_creds_for_exec	loaded	26832	verified		
 7.4	tracee/tracee.bpf.o	trace_security_file_ioctl	loaded	3343	verified		
 7.4	tracee/tracee.bpf.o	trace_security_file_mprotect	loaded	170682	verified		
-7.4	tracee/tracee.bpf.o	trace_security_file_open	refused	1614	verified		invalid access to map value, value_size=260 off=260 size=1
+7.4	tracee/tracee.bpf.o	trace_security_file_open	refused	1614	unverified	no rules for: a counted loop whose counter Linux N.N gives the range of one exit test: insn N: invalid access to map value, value_size=N off=N size=N | Rn max v...	invalid access to map value, value_size=260 off=260 size=1
 7.4	tracee/tracee.bpf.o	trace_security_file_permission	loaded	3899	verified		
 7.4	tracee/tracee.bpf.o	trace_security_inode_mknod	loaded	7400	verified		
 7.4	tracee/tracee.bpf.o	trace_security_inode_rename	loaded	9655	verified		
@@ -3116,7 +3116,7 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 7.4	tracee/tracee.bpf.o	trace_security_inode_unlink	loaded	16417	verified		
 7.4	tracee/tracee.bpf.o	trace_security_kernel_post_read_file	loaded	9074	verified		
 7.4	tracee/tracee.bpf.o	trace_security_kernel_read_file	loaded	23008	verified		
-7.4	tracee/tracee.bpf.o	trace_security_mmap_file	refused	2694	verified		invalid access to map value, value_size=260 off=260 size=1
+7.4	tracee/tracee.bpf.o	trace_security_mmap_file	refused	2694	unverified	no rules for: a counted loop whose counter Linux N.N gives the range of one exit test: insn N: invalid access to map value, value_size=N off=N size=N | Rn max v...	invalid access to map value, value_size=260 off=260 size=1
 7.4	tracee/tracee.bpf.o	trace_security_path_notify	loaded	7286	verified		
 7.4	tracee/tracee.bpf.o	trace_security_sb_mount	loaded	9283	verified		
 7.4	tracee/tracee.bpf.o	trace_security_sb_umount	loaded	6768	verified		
@@ -3167,9 +3167,9 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 7.4	tracee/tracee.bpf.o	uprobe_seq_ops_trigger	loaded	22752	verified		
 7.4	tracee/tracee.bpf.o	uprobe_syscall_table_check	loaded	466948	verified		
 7.4	tracee/tracee.bpf.o	vfs_write_magic_enter	loaded	55	verified		
-7.4	tracee/tracee.bpf.o	vfs_write_magic_return	refused	1633	verified		invalid access to map value, value_size=260 off=260 size=1
+7.4	tracee/tracee.bpf.o	vfs_write_magic_return	refused	1633	unverified	no rules for: a counted loop whose counter Linux N.N gives the range of one exit test: insn N: invalid access to map value, value_size=N off=N size=N | Rn max v...	invalid access to map value, value_size=260 off=260 size=1
 7.4	tracee/tracee.bpf.o	vfs_writev_magic_enter	loaded	55	verified		
-7.4	tracee/tracee.bpf.o	vfs_writev_magic_return	refused	1652	verified		invalid access to map value, value_size=260 off=260 size=1
+7.4	tracee/tracee.bpf.o	vfs_writev_magic_return	refused	1652	unverified	no rules for: a counted loop whose counter Linux N.N gives the range of one exit test: insn N: invalid access to map value, value_size=N off=N size=N | Rn max v...	invalid access to map value, value_size=260 off=260 size=1
 7.4	xdp-tools/xdp-dispatcher.bpf.o	xdp_dispatcher	loaded	6	verified		
 7.4	xdp-tools/xdp-dispatcher.bpf.o	xdp_pass	loaded	2	verified		
 7.4	xdp-tools/xdp_basic.bpf.o	tp_xdp_cpumap_compat	loaded	41	unverified	program "PROG" uses map "cpumap_kthread_cnt": map "cpumap_kthread_cnt": object: unsupported map definition: maps: invalid map spec: array: key size must be N, v...	

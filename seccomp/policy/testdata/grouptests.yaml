@@ -262,11 +262,13 @@ groups:
   futex:
     common: false
     blocks:
+      # The container runtime needs futex itself, so it dies before /scall
+      # runs: glibc prints "The futex facility returned an unexpected error
+      # code" (exit 127), or the Go runtime crashes in futexwakeup (exit 125).
       - name: futex
         image: alpine
         cmd: [/scall, futex, "buf:8", "1", "1", "null", "null", "0"]
-        exit: any
-        output: "futex facility"
+        output: "futex"
 
   handle:
     blocks:

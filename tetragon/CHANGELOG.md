@@ -9,6 +9,13 @@ and the module intends to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-28
+
+### Changed
+
+- Requires `github.com/tehmaze/bpf` v0.7.0, so `go install` builds
+  `bpf-tracing` with the core fixes up to that release.
+
 ## [0.1.1] - 2026-12-26
 
 ### Added

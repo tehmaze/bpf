@@ -61,7 +61,7 @@ says.
 | BTF and func_info | `Program.BTF` and `Program.FuncInfo`, or `ebpf.LoadInfo` | Every subprogram is checked as a static function, in the state of each call. The kernel checks a global function on its own, for any argument its type allows, from Linux 5.6, so it may refuse an object whose instructions are accepted here. |
 | License | `Program.GPL`, or `Checker.GPL` together with `LoadInfo.License` | `Program.GPL` is false, and `verifier.New` sets `Checker.GPL`. With `LoadInfo`, an empty license is not GPL-compatible, as for the kernel, and the GPL-only helpers are refused. |
 | Load flags | `Program.Flags`, or `LoadInfo.Flags` | No flags: the program does not sleep, and only stack and atomic accesses must be aligned. Set `FlagStrictAlignment` for an architecture without efficient unaligned access. |
-| Kernel BTF | `verifier.WithKernelBTF`, for example from `btf.LoadKernel` | fentry, fexit, LSM and iterator programs are not judged, nor are loads through BTF pointers and uses of per-CPU kernel variables. A call that the program skips when the kernel lacks the kfunc counts as reached. |
+| Kernel BTF | `verifier.WithKernelBTF`, for example from `btf.LoadKernel` | fentry, fexit, `tp_btf`, LSM and iterator programs are not judged, nor are loads through BTF pointers and uses of per-CPU kernel variables. A call that the program skips when the kernel lacks the kfunc counts as reached. |
 | Privilege | `verifier.WithUnprivileged` | A load with `CAP_BPF` and `CAP_PERFMON`. |
 | Map contents | `MapSpec.Frozen` and `MapSpec.Value`, or a frozen `maps.Array` | The values of a map are unknown. `ebpf/object` freezes `.rodata`, so its values count as known, as they do for the kernel. |
 
@@ -95,12 +95,12 @@ the programs.
 | | cells |
 |---|---:|
 | judged by a kernel | 27,557 |
-| same verdict | 24,834 (90.1%) |
-| refused here, accepted by the kernel | 228 |
+| same verdict | 24,849 (90.2%) |
+| refused here, accepted by the kernel | 231 |
 | accepted here, refused by the kernel | 0 |
-| unverified | 2,495 |
+| unverified | 2,477 |
 
-Per kernel, the same verdict ranges from 86.5% (6.1.196) to 99.6% (4.19.322).
+Per kernel, the same verdict ranges from 86.7% (6.1.196) to 99.6% (4.19.322).
 Most of the gap on newer kernels is unverified programs: 3 on 4.19.322 and 202
 on 7.4. The 47 clang fixtures of `ebpf/testdata/clang` agree on all
 14 kernels.
@@ -169,16 +169,23 @@ These programs come back unverified. The message names what was missing.
 - Program types: `lwt_seg6local`, `lirc_mode2`, `struct_ops`, `ext`
   (freplace) and `netfilter`. Also `syscall` programs before Linux 5.14 or with
   an arena map, and `cgroup_sock_addr` programs whose attach type is not known.
-- Tracing programs of type `tp_btf`, and iterator programs (`iter/`) for
-  anything but `bpf_prog`, `bpf_map`, `bpf_link` and `task`. The tracing
-  programs that are judged need the kernel BTF, an attach target, a
-  GPL-compatible license and Linux 5.10 or later. An iterator program is judged
-  when it calls no kfunc and only common helpers and `bpf_seq_write`. An `fmod_ret` program is
-  judged on the functions whose names start with `security_` and on
-  `bpf_modify_return_test`: the kernel BTF does not show which other functions
-  a kernel lets one modify. Sleepable fentry, fexit, `fmod_ret` and iterator
-  programs are not judged, nor are sleepable LSM programs on hooks the package has no record
-  for.
+- Iterator programs (`iter/`) for anything but `bpf_prog`, `bpf_map`,
+  `bpf_link` and `task`. The tracing programs that are judged need the kernel
+  BTF, an attach target, a GPL-compatible license and Linux 5.10 or later. An
+  iterator program is judged when it calls no kfunc and only common helpers and
+  `bpf_seq_write`. An `fmod_ret` program is judged on the functions whose names
+  start with `security_` and on `bpf_modify_return_test`: the kernel BTF does
+  not show which other functions a kernel lets one modify. Sleepable fentry,
+  fexit, `fmod_ret`, `tp_btf` and iterator programs are not judged, nor are
+  sleepable LSM programs on hooks the package has no record for.
+- In `tp_btf` programs, a tracepoint that passes a struct of more than 8 bytes
+  by value, and the helpers `bpf_get_func_arg`, `bpf_get_func_arg_cnt` and
+  `bpf_get_func_ret`. From Linux 6.12 the kernel refuses a load through some
+  pointer arguments before their null check, and hands out others as numbers.
+  The package takes these from measurements of the tracepoints of the pinned
+  kernels; for a tracepoint that none of them has, a load through a pointer
+  argument before its null check is not judged. The same holds for an argument
+  on which the measured releases around the target release disagree.
 - `bpf_task_storage_get` and `bpf_task_storage_delete` with a task other than
   the one from `bpf_get_current_task_btf`, and all three helpers before Linux
   5.15.
@@ -250,7 +257,7 @@ many, and fewer for 1,434. The highest count is 239,344.
 
 ### Selftests refused here
 
-228 selftest cells are refused here and accepted by the kernel.
+231 selftest cells are refused here and accepted by the kernel.
 [`known_gaps.tsv`](../ebpf/verifier/testdata/oracle/known_gaps.tsv) marks them
 with `x`.
 

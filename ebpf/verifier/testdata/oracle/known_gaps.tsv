@@ -83,7 +83,7 @@ selftests	dynptr_success.bpf.o:test_dynptr_skb_meta_flags	-	-	n	n	n	n	n	.	.	.	.	
 selftests	dynptr_success.bpf.o:test_dynptr_skb_no_buff	-	-	n	n	n	.	.	.	.	.	.	.	.	.
 selftests	dynptr_success.bpf.o:test_dynptr_skb_slice_non_linear	-	-	n	n	n	.	.	.	.	.	.	.	.	.
 selftests	dynptr_success.bpf.o:test_dynptr_skb_strcmp	-	-	n	n	n	.	.	.	.	.	.	.	.	.
-selftests	dynptr_success.bpf.o:test_dynptr_skb_tp_btf	-	-	n	n	n	n	n	n	n	n	n	n	n	n
+selftests	dynptr_success.bpf.o:test_dynptr_skb_tp_btf	-	-	.	.	n	n	n	n	n	n	n	n	n	n
 selftests	dynptr_success.bpf.o:test_probe_read_kernel_dynptr	-	-	.	.	.	.	n	.	.	.	.	.	.	.
 selftests	dynptr_success.bpf.o:test_probe_read_kernel_str_dynptr	-	-	.	.	.	.	n	.	.	.	.	.	.	.
 selftests	dynptr_success.bpf.o:test_probe_read_user_dynptr	-	-	.	.	.	.	n	.	.	.	.	.	.	.
@@ -219,7 +219,7 @@ selftests	verifier_global_ptr_args.bpf.o:anything_to_untrusted	-	-	-	n	n	n	n	n	n
 selftests	verifier_global_ptr_args.bpf.o:anything_to_untrusted_mem	-	-	-	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_global_ptr_args.bpf.o:flavor_ptr_nonnull	-	-	.	.	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_global_ptr_args.bpf.o:flavor_ptr_nullable	-	-	.	.	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_global_ptr_args.bpf.o:null_btf_id_arg_global_subprog	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_global_ptr_args.bpf.o:null_btf_id_arg_global_subprog	-	-	-	x	x	x	n	n	n	n	n	n	n	n
 selftests	verifier_global_ptr_args.bpf.o:trusted_acq_rel	-	-	-	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_global_ptr_args.bpf.o:trusted_btf_field_to_writable_mem	-	-	-	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_global_ptr_args.bpf.o:trusted_destroy_fail	-	-	-	n	n	n	n	n	n	n	n	n	n	n
@@ -227,11 +227,11 @@ selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull	-	-	-	n	n	n	n	
 selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull_fail1	-	-	-	.	.	.	n	n	n	n	n	n	n	n
 selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nonnull_fail2	-	-	-	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_global_ptr_args.bpf.o:trusted_task_arg_nullable	-	-	-	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_global_ptr_args.bpf.o:trusted_to_untrusted	-	-	-	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_global_ptr_args.bpf.o:trusted_to_untrusted_mem	-	-	-	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_global_ptr_args.bpf.o:untrusted_bad_tags	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_global_ptr_args.bpf.o:trusted_to_untrusted	-	-	-	n	n	n	.	n	n	n	n	n	n	n
+selftests	verifier_global_ptr_args.bpf.o:trusted_to_untrusted_mem	-	-	-	.	.	.	.	n	n	n	n	n	n	n
+selftests	verifier_global_ptr_args.bpf.o:untrusted_bad_tags	-	-	-	.	.	.	.	n	n	n	n	n	n	n
 selftests	verifier_global_ptr_args.bpf.o:untrusted_bad_type	-	-	-	n	n	n	n	n	n	n	n	n	n	n
-selftests	verifier_global_ptr_args.bpf.o:untrusted_to_trusted	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_global_ptr_args.bpf.o:untrusted_to_trusted	-	-	-	n	n	n	.	n	n	n	n	n	n	n
 selftests	verifier_global_subprogs.bpf.o:anon_user_mem_huge_size_invalid	.	.	-	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_global_subprogs.bpf.o:anon_user_mem_invalid	.	.	-	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_fentry	-	-	-	.	.	.	n	n	n	n	n	n	n	n
@@ -239,7 +239,7 @@ selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_fexit	-	-	-	.	.	.	n	n	n	n	n
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_fmod_ret	-	-	-	n	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_iter_task	-	-	-	.	.	.	n	n	n	n	n	n	n	n
 selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_lsm	-	-	-	.	.	.	n	n	n	n	n	n	n	n
-selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_raw_tp_btf	-	-	-	n	n	n	n	n	n	n	n	n	n	n
+selftests	verifier_global_subprogs.bpf.o:arg_tag_ctx_raw_tp_btf	-	-	-	.	.	.	n	n	n	n	n	n	n	n
 selftests	verifier_global_subprogs.bpf.o:arg_tag_dynptr	-	-	-	.	n	n	n	n	n	n	n	n	n	n
 selftests	verifier_global_subprogs.bpf.o:arg_tag_nonnull_ptr_null_bad	.	.	-	.	.	.	n	n	n	n	n	.	.	.
 selftests	verifier_gotol.bpf.o:gotol_large_imm	-	.	.	.	x	.	.	.	.	.	.	.	.	.

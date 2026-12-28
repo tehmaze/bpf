@@ -91,7 +91,7 @@ func (w *walker) jumpTableValue(st *verifierState, in *ebpf.Instruction, m *MapS
 // the extent is against the entries, 8 bytes each, or against the value
 // size of 16 bytes of the map; which of the two applies is not recorded, so
 // an access that only one of them allows is left unjudged.
-func (w *walker) jumpTableRead(r *regState, insnOff, size int, write bool) (regState, error) {
+func (w *walker) jumpTableRead(regno int, r *regState, insnOff, size int, write bool) (regState, error) {
 	m := r.Map
 	c, ok := r.Var.IsConst()
 	if !ok {
@@ -101,6 +101,11 @@ func (w *walker) jumpTableRead(r *regState, insnOff, size int, write bool) (regS
 	entries := int64(len(m.JumpTable)) * jumpTableEntrySize
 	if write {
 		return regState{}, errf(KindMemAccess, "write into map forbidden, value_size=%d off=%d size=%d", entries, off, size)
+	}
+	if err := w.checkMoved(regno, r, insnOff, size, int(entries), func(off, size int) string {
+		return fmt.Sprintf("invalid access to map value, value_size=%d off=%d size=%d", entries, off, size)
+	}); err != nil {
+		return regState{}, err
 	}
 	if size != jumpTableEntrySize {
 		return regState{}, errf(KindMemAccess, "Invalid read of %d bytes from insn_array", size)

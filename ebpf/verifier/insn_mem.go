@@ -100,10 +100,37 @@ func loadedScalar(size int, signed bool) regState {
 	return r
 }
 
+// checkMoved refuses, from Linux 7.1, an access through a pointer whose whole
+// offset may be negative. The kernel holds one offset, constant moves
+// included, and wants a small upper bound of it: a pointer moved below the
+// start of its region is refused although the offset of the instruction brings
+// the access back into it. Earlier releases hold the constant apart. desc
+// words the message for an access outside the limit bytes of the region.
+func (w *walker) checkMoved(regno int, r *regState, insnOff, size, limit int, desc func(off, size int) string) error {
+	// Numbers at either end of the range are for the other checks.
+	if !w.c.since(7, 1) || r.Var.SMin == math.MinInt64 || r.Var.SMin >= maxVarOff {
+		return nil
+	}
+	smin := r.Var.SMin + int64(r.Off)
+	if smin >= 0 {
+		return nil
+	}
+	switch off := smin + int64(insnOff); {
+	case off < 0:
+		return errf(KindMemAccess, "R%d min value is negative, either use unsigned index or do a if (index >=0) check.", regno)
+	case off+int64(size) > int64(limit):
+		return errf(KindMemAccess, "%s\nR%d min value is outside of the allowed memory range", desc(int(off), size), regno)
+	}
+	return errf(KindMemAccess, "R%d unbounded memory access, make sure to bounds check any such access", regno)
+}
+
 // regionCheck checks an access of size bytes at the pointer in r plus insnOff
 // against the limit bytes of the region it points into. desc words the
 // kernel's message for an access outside it.
-func regionCheck(regno int, r *regState, insnOff, size, limit int, desc func(off, size int) string) error {
+func (w *walker) regionCheck(regno int, r *regState, insnOff, size, limit int, desc func(off, size int) string) error {
+	if err := w.checkMoved(regno, r, insnOff, size, limit, desc); err != nil {
+		return err
+	}
 	off := int64(r.Off) + int64(insnOff)
 	v := r.Var
 	if c, ok := v.IsConst(); ok {
@@ -153,7 +180,7 @@ func (w *walker) checkMapValue(regno int, r *regState, insnOff, size int, write 
 	if !write && m.Flags&mapFlagWronlyProg != 0 {
 		return errf(KindMemAccess, "read from map forbidden, value_size=%d off=%d size=%d", m.ValueSize, int(r.Off)+insnOff, size)
 	}
-	if err := regionCheck(regno, r, insnOff, size, int(m.ValueSize), mapValueDesc(m)); err != nil {
+	if err := w.regionCheck(regno, r, insnOff, size, int(m.ValueSize), mapValueDesc(m)); err != nil {
 		return err
 	}
 	if err := checkLockBytes(r, insnOff, size); err != nil {
@@ -198,15 +225,18 @@ func (w *walker) checkPacket(regno int, r *regState, insnOff, size int) error {
 	if r.Var.SMin < 0 {
 		return errf(KindMemAccess, "R%d offset is outside of the packet", regno)
 	}
+	desc := func(off, size int) string {
+		return fmt.Sprintf("invalid access to packet, off=%d size=%d, R%d(id=%d,off=%d,r=%d)",
+			off, size, regno, r.ID, r.Off, r.Range)
+	}
 	off := int(r.Off) + insnOff
 	if off < 0 || size < 0 || off+size > r.Range {
-		return errf(KindMemAccess, "invalid access to packet, off=%d size=%d, R%d(id=%d,off=%d,r=%d)",
-			off, size, regno, r.ID, r.Off, r.Range)
+		return errf(KindMemAccess, "%s", desc(off, size))
 	}
 	if w.c.rangeByUMax() {
 		return checkPacketByUMax(regno, r, insnOff, size)
 	}
-	return nil
+	return w.checkMoved(regno, r, insnOff, size, r.Range, desc)
 }
 
 // checkPacketByUMax is the check that Linux 7.1 and 7.2 make on top, on the
@@ -267,19 +297,19 @@ func (w *walker) checkFlowKeys(r *regState, insnOff, size int) error {
 }
 
 // checkMem checks an access to a PtrToMem region.
-func checkMem(regno int, r *regState, insnOff, size int) error {
-	return regionCheck(regno, r, insnOff, size, r.MemSize, func(off, size int) string {
+func (w *walker) checkMem(regno int, r *regState, insnOff, size int) error {
+	return w.regionCheck(regno, r, insnOff, size, r.MemSize, func(off, size int) string {
 		return fmt.Sprintf("invalid access to memory, mem_size=%d off=%d size=%d", r.MemSize, off, size)
 	})
 }
 
 // checkMapKey checks an access to a map key.
-func checkMapKey(regno int, r *regState, insnOff, size int, write bool) error {
+func (w *walker) checkMapKey(regno int, r *regState, insnOff, size int, write bool) error {
 	m := mapOf(r)
 	if write {
 		return errf(KindMemAccess, "R%d cannot write into map_key", regno)
 	}
-	return regionCheck(regno, r, insnOff, size, int(m.KeySize), func(off, size int) string {
+	return w.regionCheck(regno, r, insnOff, size, int(m.KeySize), func(off, size int) string {
 		return fmt.Sprintf("invalid access to map key, key_size=%d off=%d size=%d", m.KeySize, off, size)
 	})
 }
@@ -345,7 +375,7 @@ func (w *walker) memAccess(st *verifierState, regno, insnOff, size int, write bo
 		return w.ctxAccess(st, regno, r, insnOff, size, write, val, signed)
 	case PtrToMapValue:
 		if r.Map != nil && r.Map.Type == maps.TypeInsnArray {
-			return w.jumpTableRead(r, insnOff, size, write)
+			return w.jumpTableRead(regno, r, insnOff, size, write)
 		}
 		if err := w.checkMapValue(regno, r, insnOff, size, write); err != nil {
 			return regState{}, err
@@ -362,7 +392,7 @@ func (w *walker) memAccess(st *verifierState, regno, insnOff, size int, write bo
 			}
 		}
 	case PtrToMapKey:
-		if err := checkMapKey(regno, r, insnOff, size, write); err != nil {
+		if err := w.checkMapKey(regno, r, insnOff, size, write); err != nil {
 			return regState{}, err
 		}
 	case PtrToPacket, PtrToPacketMeta:
@@ -387,7 +417,7 @@ func (w *walker) memAccess(st *verifierState, regno, insnOff, size int, write bo
 			// pointer the helper returned.
 			return regState{}, errf(KindMemAccess, "dereference of modified alloc_mem ptr R%d off=%d disallowed", regno, r.Off)
 		}
-		if err := checkMem(regno, r, insnOff, size); err != nil {
+		if err := w.checkMem(regno, r, insnOff, size); err != nil {
 			return regState{}, err
 		}
 		if write && !w.c.privileged && val.isPtr() {

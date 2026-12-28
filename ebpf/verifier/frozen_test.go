@@ -44,7 +44,7 @@ func TestFrozenLoad(t *testing.T) {
 		{name: "on 5.4", m: ro, load: load, kernel: bpf.KernelVersion{Major: 5, Minor: 4}},
 		{name: "sign-extending", m: ro, load: sload},
 		{name: "one too large", m: with(func(m *MapSpec) { m.Value = []byte{0, 0, 0, 0, 8, 0, 0, 0} }), load: load, want: "invalid access to map value, value_size=8 off=8 size=1"},
-		{name: "negative", m: with(func(m *MapSpec) { m.Value = []byte{0, 0, 0, 0, 0xff, 0, 0, 0} }), load: sload, want: "off=-1 size=1"},
+		{name: "negative", m: with(func(m *MapSpec) { m.Value = []byte{0, 0, 0, 0, 0xff, 0, 0, 0} }), load: sload, want: "min value is negative"},
 		{name: "not frozen", m: with(func(m *MapSpec) { m.Frozen = false }), load: load, want: "unbounded memory access"},
 		{name: "not read-only", m: with(func(m *MapSpec) { m.Flags = 0 }), load: load, want: "unbounded memory access"},
 		{name: "contents not known", m: with(func(m *MapSpec) { m.Value = nil }), load: load, want: "unbounded memory access"},

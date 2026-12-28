@@ -662,7 +662,7 @@ func (w *walker) helperMem(st *verifierState, regno, size int, write bool) error
 		if size == 0 {
 			return errf(KindMemAccess, "invalid access to map key, key_size=%d off=%d size=0", mapOf(r).KeySize, r.Off)
 		}
-		return checkMapKey(regno, r, 0, size, write)
+		return w.checkMapKey(regno, r, 0, size, write)
 	case PtrToPacket, PtrToPacketMeta:
 		if write && w.c.since(7, 4) && packetReadOnly(w.p.Type) {
 			return errf(KindMemAccess, errPacketAccess)
@@ -678,7 +678,7 @@ func (w *walker) helperMem(st *verifierState, regno, size int, write bool) error
 		if write && r.ReadOnly {
 			return errf(KindMemAccess, "R%d cannot write into rdonly_mem", regno)
 		}
-		return checkMem(regno, r, 0, size)
+		return w.checkMem(regno, r, 0, size)
 	case PtrToCtx:
 		if syscallProgram(w.p.Type) {
 			return w.syscallHelperMem(regno, r, size)

@@ -126,7 +126,7 @@ func TestGotoxVerdicts(t *testing.T) {
 		{name: "misaligned read", insns: okProg(jtLoad(1, r0)), tables: two, want: "misaligned value access"},
 		{name: "read past the entries", insns: okProg(jtLoad(24, r0)), tables: two, want: "invalid access to map value"},
 		{name: "read before the entries", insns: okProg(ins(ebpf.LdMapValue(r0, 0, 0), ebpf.Sub64Imm(r0, 24), ebpf.LdxDW(r0, r0, 0))),
-			tables: two, want: "invalid access to map value"},
+			tables: two, want: "min value is negative"},
 		{name: "read at a variable offset", insns: okProg(ins(ebpf.LdMapValue(r0, 0, 0), ebpf.LdxW(r1, r10, -4),
 			ebpf.And64Imm(r1, 8), ebpf.Add64Reg(r0, r1), ebpf.LdxDW(r0, r0, 0))), tables: two, want: "not implemented"},
 		{name: "write", insns: seq(ins(ebpf.LdMapValue(r0, 0, 0), ebpf.Add64Imm(r0, 8), ebpf.Mov64Imm(r1, 0xbeef),

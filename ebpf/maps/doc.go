@@ -17,7 +17,8 @@
 // the same per socket for bpf_sk_storage_*, keyed by a descriptor that
 // [WithSocketFD] maps to a [ctx.Socket]. Cgroup storage ([CgroupStorage],
 // [PerCPUCgroupStorage]) keeps a value per cgroup for bpf_get_local_storage. [Type] names the kernel's BPF_MAP_TYPE_* numbering, but
-// only these types are implemented.
+// only these types are implemented. [New] also makes a cgroup array, which
+// holds no cgroups here, so that a program that uses one can be verified.
 //
 // # Using maps
 //

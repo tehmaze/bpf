@@ -73,6 +73,11 @@ var builtinDefs = []helperDef{
 	{"get_current_task", nil, ebpf.RetInteger, true},
 	{"get_current_cgroup_id", nil, ebpf.RetInteger, false},
 	{"get_cgroup_classid", []ebpf.ArgKind{aCtx}, ebpf.RetInteger, false},
+
+	// Both ask whether something is in the cgroup at an index of a cgroup
+	// array: the current task, or the socket of the packet.
+	{"current_task_under_cgroup", []ebpf.ArgKind{aMap, aAny}, ebpf.RetInteger, false},
+	{"skb_under_cgroup", []ebpf.ArgKind{aCtx, aMap, aAny}, ebpf.RetInteger, false},
 	{"skb_vlan_push", []ebpf.ArgKind{aCtx, aAny, aAny}, ebpf.RetInteger, false},
 	{"skb_vlan_pop", []ebpf.ArgKind{aCtx}, ebpf.RetInteger, false},
 	{"skb_get_tunnel_key", []ebpf.ArgKind{aCtx, aUninit, aSize, aAny}, ebpf.RetInteger, false},
@@ -342,6 +347,11 @@ func holdsValues(t maps.Type) bool {
 func mapAllowed(helper string, t maps.Type) bool {
 	if isCgroupStorage(t) {
 		return false
+	}
+	// A cgroup array and the helpers that take one go with each other only.
+	underCgroup := helper == "current_task_under_cgroup" || helper == "skb_under_cgroup"
+	if underCgroup || t == maps.TypeCgroupArray {
+		return underCgroup && t == maps.TypeCgroupArray
 	}
 	switch helper {
 	case "tail_call":

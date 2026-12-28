@@ -476,7 +476,7 @@ var traceHelpers = map[string]bpf.KernelVersion{
 	"probe_write_user": {},
 	"ktime_get_ns":     {}, "ktime_get_boot_ns": {}, "jiffies64": {},
 	"get_current_pid_tgid": {}, "get_current_uid_gid": {}, "get_current_comm": {}, "get_current_task": {},
-	"get_current_cgroup_id": {}, "get_ns_current_pid_tgid": {},
+	"get_current_cgroup_id": {}, "get_ns_current_pid_tgid": {}, "current_task_under_cgroup": {},
 	"get_smp_processor_id": {}, "get_numa_node_id": {}, "get_prandom_u32": {},
 	"get_current_task_btf": {Major: 5, Minor: 15}, "task_pt_regs": {Major: 5, Minor: 15},
 	"task_storage_get": {Major: 5, Minor: 15}, "task_storage_delete": {Major: 5, Minor: 15},

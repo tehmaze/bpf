@@ -243,6 +243,11 @@ func create(s Spec) (Map, error) {
 			return bad("key and value size must be 4, max entries non-zero")
 		}
 		return NewPerfEventArray(s.MaxEntries), nil
+	case TypeCgroupArray:
+		if !fixed(4, 4) || s.MaxEntries == 0 {
+			return bad("key and value size must be 4, max entries non-zero")
+		}
+		return &cgroupArray{maxEntries: s.MaxEntries}, nil
 	case TypeLPMTrie:
 		if s.KeySize < 5 || s.KeySize > 260 || s.ValueSize == 0 || s.MaxEntries == 0 {
 			return bad("key size must be 5 to 260, value size and max entries non-zero")

@@ -55,7 +55,7 @@ func checkAccessFlags(s Spec) string {
 		if s.Flags&(flagRdonly|flagWronly|FlagRdonlyProg|FlagWronlyProg) != 0 {
 			return "the type takes no access flags"
 		}
-	case TypeProgArray, TypePerfEventArray, TypeStackTrace, TypeArrayOfMaps:
+	case TypeProgArray, TypePerfEventArray, TypeStackTrace, TypeCgroupArray, TypeArrayOfMaps:
 		if s.Flags&(FlagRdonlyProg|FlagWronlyProg) != 0 {
 			return "the type takes neither BPF_F_RDONLY_PROG nor BPF_F_WRONLY_PROG"
 		}

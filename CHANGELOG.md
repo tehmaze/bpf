@@ -7,6 +7,24 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `bpf-verify -map NAME=ENTRIES` sizes maps that the object leaves to the
+  loader. Perf event arrays get the CPU count, and other unsized maps except
+  arrays get a stand-in size.
+- `ebpf/verifier` judges programs that call `bpf_task_pt_regs` (Linux 5.15 and
+  later).
+
+### Fixed
+
+- `ebpf/verifier` refuses the packet loads that Linux 7.1 and 7.2 refuse.
+- `ebpf/verifier` no longer accepts some `may_goto` loops and nested `bpf_loop`
+  calls that the kernel refuses. Some of them are now reported unverified.
+- From Linux 7.4, a program whose counted loop fails with the counter ranges
+  the kernel gives it is reported unverified instead of accepted.
+- `ebpf/object` loads subprograms with hidden or internal visibility as static
+  functions, as libbpf does.
+
 ## [0.6.0] - 2026-12-27
 
 ### Added

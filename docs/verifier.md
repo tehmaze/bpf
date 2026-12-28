@@ -270,6 +270,19 @@ that load them:
 - An LSM program that writes to its context, on Linux 7.0 to 7.2. This is the
   kernel bug CVE-2026-139661.
 
+### Pointers moved below their start
+
+From Linux 7.1 the kernel holds one offset for a pointer, constant moves
+included, and refuses an access while that offset may be negative, although the
+offset of the instruction brings the access back into the object. 7.0 and older
+load `r0 += -1` followed by a read at `r0 + 8` of a map value; 7.1 and later
+refuse it with `unbounded memory access`, and so does the package for each
+release.
+
+7.1 also loads a program that subtracts a bounded unknown from a pointer that a
+constant moved far enough up, such as `r0 += 8; r0 -= r6` with R6 at most 3.
+The package refuses it on every release.
+
 ### Packet bounds on Linux 7.1 and 7.2
 
 A kernel bug, fixed in Linux 7.3 by upstream commit b88822d2584f, makes Linux

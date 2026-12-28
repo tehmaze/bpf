@@ -3,6 +3,7 @@ package verifier
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/tehmaze/bpf/ebpf/verifier/internal/scalar"
@@ -313,6 +314,10 @@ type funcState struct {
 	// CallbackDepth counts the callback iterations that this frame has
 	// walked since its last call of the helper went on past it.
 	CallbackDepth int
+
+	// Loops are the loops with ranges that the frame is in, the outermost
+	// first, see [walker.enterLoops].
+	Loops []*loopEntry
 }
 
 // newFuncState returns a frame with R10 set to the frame pointer and every
@@ -332,6 +337,7 @@ func newFuncState(frame, callSite, subprog, stackLimit int, strict bool) *funcSt
 func (f *funcState) clone() *funcState {
 	c := *f
 	c.Stack = f.Stack.clone()
+	c.Loops = slices.Clone(f.Loops)
 	return &c
 }
 

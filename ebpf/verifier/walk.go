@@ -200,6 +200,10 @@ type walker struct {
 	// number of iterations of iterator loops walked.
 	iterPrev  *verifierState
 	iterLoops int
+
+	// counted are the loops whose counters get ranges, nil for none: the
+	// walk follows the iterations.
+	counted *countedInfo
 }
 
 // walkStats are the work counts of one walk, kept whether it accepts or
@@ -231,23 +235,8 @@ func verify(p *Program, c *config) (*Result, error) {
 	if err != nil {
 		return nil, p.annotate(missingHelper(err, deferred))
 	}
-	w := &walker{
-		p: p, c: c, g: g, lim: lim, log: c.log, deferred: deferred,
-		states: make([][]*stored, g.n),
-		depth:  make([]int, len(g.starts)),
-		ran:    make([]bool, len(g.starts)),
-
-		nestedLoops: g.nestsLoops(),
-	}
-	w.ctx = contextFor(p, c)
-	if isTraceType(p.Type) {
-		t, err := resolveTarget(p, c)
-		if err != nil {
-			return nil, p.annotate(err)
-		}
-		w.trace, w.ctx = t, tracingContext{t: t, c: c}
-	}
-	if w.globals, err = globalsOf(p, c, g); err != nil {
+	w, err := newWalker(p, c, g, lim, deferred)
+	if err != nil {
 		return nil, p.annotate(err)
 	}
 	if err := w.checkLeaves(); err != nil {
@@ -272,6 +261,9 @@ func verify(p *Program, c *config) (*Result, error) {
 		return nil, p.annotate(missingHelper(err, deferred))
 	}
 	if err := w.checkFuncLoads(); err != nil {
+		return nil, p.annotate(err)
+	}
+	if err := checkCounted(w, deferred); err != nil {
 		return nil, p.annotate(err)
 	}
 	if err := w.checkStackDepth(); err != nil {
@@ -349,6 +341,62 @@ func missingHelper(err error, deferred map[int]*Error) error {
 
 // run explores every path of the main program and then of the global
 // functions, depth first.
+// newWalker returns a walk of p that has not started.
+func newWalker(p *Program, c *config, g *graph, lim limits, deferred map[int]*Error) (*walker, error) {
+	w := &walker{
+		p: p, c: c, g: g, lim: lim, log: c.log, deferred: deferred,
+		states: make([][]*stored, g.n),
+		depth:  make([]int, len(g.starts)),
+		ran:    make([]bool, len(g.starts)),
+
+		nestedLoops: g.nestsLoops(),
+	}
+	w.ctx = contextFor(p, c)
+	if isTraceType(p.Type) {
+		t, err := resolveTarget(p, c)
+		if err != nil {
+			return nil, err
+		}
+		w.trace, w.ctx = t, tracingContext{t: t, c: c}
+	}
+	var err error
+	if w.globals, err = globalsOf(p, c, g); err != nil {
+		return nil, err
+	}
+	return w, nil
+}
+
+// checkCounted walks p a second time when Linux 7.4 may give the counters of
+// a loop a range, which the walk w did not. A program that fails that walk is
+// left open: the kernel may refuse it.
+func checkCounted(w *walker, deferred map[int]*Error) error {
+	if !w.c.since(7, 4) || !w.c.privileged {
+		return nil
+	}
+	loops := w.countedLoops()
+	if loops == nil {
+		return nil
+	}
+	quiet := *w.c
+	quiet.log = nil
+	second, err := newWalker(w.p, &quiet, w.g, w.lim, deferred)
+	if err != nil {
+		return err
+	}
+	for _, l := range loops.loops {
+		w.g.prune[l.header] = true
+	}
+	second.counted = loops
+	err = second.run()
+	if err == nil {
+		err = second.checkStackDepth()
+	}
+	if err != nil {
+		return notImpl("a counted loop whose counter Linux 7.4 gives the range of one exit test: %v", err)
+	}
+	return nil
+}
+
 func (w *walker) run() error {
 	init := newVerifierState(w.lim.stack, !w.c.privileged)
 	init.cur().Regs[1] = newPtr(PtrToCtx, 0)
@@ -399,6 +447,9 @@ func (w *walker) path(cur *branch, pending *[]branch) error {
 	for {
 		st := cur.st
 		pc := st.InsnIdx
+		if w.counted != nil {
+			w.enterLoops(st, pc)
+		}
 		if w.g.prune[pc] && w.c.pruning != pruneNever {
 			hit, err := w.prune(cur, pc)
 			if err != nil {
@@ -485,12 +536,22 @@ func (w *walker) prune(cur *branch, pc int) (bool, error) {
 		// covers: the callback iterations have converged. So it does in a
 		// may_goto loop, whose counter ends it. A state identical to one
 		// still being explored never gets to the loop check below.
-		if s.live != 0 && !callback && !iterNext && (!mayGoto || s.st.MayGotoDepth == st.MayGotoDepth) {
+		// A loop with ranges ends, so a state of the same entry into it
+		// that is still being explored covers too.
+		ends := false
+		if w.counted != nil {
+			e := innerLoop(st)
+			ends = e != nil && e.count != 0 && innerLoop(s.st) == e
+		}
+		if s.live != 0 && !callback && !iterNext && !ends && (!mayGoto || s.st.MayGotoDepth == st.MayGotoDepth) {
 			continue
 		}
 		w.compares++
 		open := s.pending()
 		if !s.st.covers(st, open != nil || w.c.pruning == pruneExact) {
+			continue
+		}
+		if w.counted != nil && !sameLoops(s.st, st) {
 			continue
 		}
 		// At the call that runs a callback the paths may differ in the
@@ -516,7 +577,9 @@ func (w *walker) prune(cur *branch, pc int) (bool, error) {
 	for _, s := range list {
 		// An iterator ends its loop, so the kernel does not look for an
 		// infinite one at its next call, nor between iterations.
-		if s.live > 0 && s.st.MayGotoDepth == snap.MayGotoDepth && w.sameLoopState(s, snap, fp, regFP) &&
+		// A loop with ranges ends, so it does not go on forever in there.
+		if ends := w.counted != nil && inCountedLoop(st) && inLoop(s.st); !ends && s.live > 0 &&
+			s.st.MayGotoDepth == snap.MayGotoDepth && w.sameLoopState(s, snap, fp, regFP) &&
 			!itersDiffer(s.st, snap) {
 			return false, &Error{Insn: pc, Msg: fmt.Sprintf("infinite loop detected at insn %d", pc), Kind: KindLoop}
 		}

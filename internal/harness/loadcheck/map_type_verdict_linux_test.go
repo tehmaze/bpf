@@ -35,10 +35,6 @@ type traceProbe struct {
 
 	// stricter says that the verifier may refuse what the kernel accepts.
 	stricter bool
-
-	// knownGap says that the verifier may accept what the kernel refuses,
-	// a difference that docs/verifier.md describes.
-	knownGap bool
 }
 
 // check loads the program and compares the verdicts.
@@ -99,8 +95,6 @@ func (c traceProbe) check(t *testing.T, k bpf.KernelVersion, rel string, vmlinux
 		verdict = "not judged"
 	case accepts && err != nil && c.stricter:
 		verdict = "stricter"
-	case !accepts && err == nil && c.knownGap:
-		verdict = "known gap"
 	case (err == nil) != accepts:
 		verdict = "DISAGREE"
 		t.Errorf("%s: the kernel accepts=%v, the verifier says %v; %s", c.name, accepts, errOrOK(err), why)

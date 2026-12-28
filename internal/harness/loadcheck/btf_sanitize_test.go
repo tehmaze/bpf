@@ -2,6 +2,8 @@ package loadcheck
 
 import (
 	"encoding/binary"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -84,9 +86,18 @@ func TestSanitizeBTF(t *testing.T) {
 }
 
 // TestStaticFuncs sends the functions that ebpf/object made static as static:
-// the hidden and internal subprograms of hidden.c, not the default one.
+// the hidden and internal subprograms of hidden.c, not the default one. A guest
+// started without -data ebpf/testdata/object skips it; the host suite runs it.
 func TestStaticFuncs(t *testing.T) {
-	c, err := object.LoadFile("../../../ebpf/testdata/object/hidden.bpfel.o")
+	root := os.Getenv("LOADCHECK_ROOT")
+	if root == "" {
+		root = filepath.Join("..", "..", "..")
+	}
+	path := filepath.Join(root, "ebpf", "testdata", "object", "hidden.bpfel.o")
+	if _, err := os.Stat(path); err != nil && os.Getenv("LOADCHECK_ROOT") != "" {
+		t.Skipf("no fixture in the guest: %v", err)
+	}
+	c, err := object.LoadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}

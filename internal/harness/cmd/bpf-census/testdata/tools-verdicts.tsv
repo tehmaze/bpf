@@ -1,4 +1,4 @@
-# census: bpf-census -source tools at 796dc4cb
+# census: bpf-census -source tools at 28a07396
 # objects: public tools at the pins of internal/harness/toolsobj/build.sh, objects.sha256 has SHA-256 194e4b1a760165124a3ac882faceffc91cf98a9cfa8eee329811bdd55c3c3544
 # kernel 6.1: 6.1.196 ghcr.io/cilium/ci-kernels@sha256:02b5f7dd940939a4f1bcc7d48bc6b8302e36bd65864a05bbf2c21212bf17e63e
 # kernel 6.12: 6.12.123 ghcr.io/cilium/ci-kernels@sha256:fa952902fa39f0194eb12cf424e4b27074629efe49f3017804b72a8fbb675dc5
@@ -744,8 +744,8 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.1	retsnoop/retsnoop.bpf.o	retsn_inj_kprobe	loaded	12972	unverified	no rules for: helper get_branch_snapshot#N has no prototype (insn N)	
 6.1	retsnoop/retsnoop.bpf.o	retsn_inj_kretprobe	loaded	12972	unverified	no rules for: helper get_branch_snapshot#N has no prototype (insn N)	
 6.1	retsnoop/retsnoop.bpf.o	retsn_inj_rawtp	refused	6	refused by the verifier	program of this type cannot use helper get_attach_cookie#N	unknown func bpf_get_attach_cookie#174
-6.1	retsnoop/retsnoop.bpf.o	retsn_inj_tp	loaded	12947	refused by the verifier	Validating handle_inj_tp() func: arg#N pointer type void must point to a scalar or a struct with scalar members	
-6.1	retsnoop/retsnoop.bpf.o	retsn_kentry	loaded	15193	refused by the verifier	Validating handle_func_entry() func: arg#N pointer type void must point to a scalar or a struct with scalar members	
+6.1	retsnoop/retsnoop.bpf.o	retsn_inj_tp	loaded	12947	unverified	no rules for: call with references held (insn N)	
+6.1	retsnoop/retsnoop.bpf.o	retsn_kentry	loaded	15193	refused by the verifier	dereference of modified alloc_mem ptr Rn off=N disallowed	
 6.1	retsnoop/retsnoop.bpf.o	retsn_kexit	loaded	1160	unverified	no rules for: helper get_branch_snapshot#N has no prototype (insn N)	
 6.1	scx/scx_central.bpf.o	central_dispatch	blocked		unverified	the kernel function scx_bpf_kick_cpu is not in the kernel's BTF [missing: kernel symbols]	loader: the harness does not load programs of type struct_ops
 6.1	scx/scx_central.bpf.o	central_enqueue	blocked		unverified	the kernel function scx_bpf_task_running is not in the kernel's BTF [missing: kernel symbols]	loader: the harness does not load programs of type struct_ops
@@ -1836,9 +1836,9 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 6.12	retsnoop/retsnoop.bpf.o	retsn_fexit_void6	blocked		unverified	no rules for: tracing program without an attach target [missing: attach target]	loader: loadcheck: program retsn_fexit_void6: section "fexit" names no kernel target
 6.12	retsnoop/retsnoop.bpf.o	retsn_inj_kprobe	loaded	10321	unverified	no rules for: helper get_branch_snapshot#N has no prototype (insn N)	
 6.12	retsnoop/retsnoop.bpf.o	retsn_inj_kretprobe	loaded	10321	unverified	no rules for: helper get_branch_snapshot#N has no prototype (insn N)	
-6.12	retsnoop/retsnoop.bpf.o	retsn_inj_rawtp	loaded	10296	refused by the verifier	arg#N reference type "" size cannot be determined	
-6.12	retsnoop/retsnoop.bpf.o	retsn_inj_tp	loaded	10296	refused by the verifier	arg#N reference type "" size cannot be determined	
-6.12	retsnoop/retsnoop.bpf.o	retsn_kentry	loaded	12132	refused by the verifier	arg#N reference type "" size cannot be determined	
+6.12	retsnoop/retsnoop.bpf.o	retsn_inj_rawtp	loaded	10296	unverified	no rules for: call with references held (insn N)	
+6.12	retsnoop/retsnoop.bpf.o	retsn_inj_tp	loaded	10296	unverified	no rules for: call with references held (insn N)	
+6.12	retsnoop/retsnoop.bpf.o	retsn_kentry	loaded	12132	refused by the verifier	dereference of modified alloc_mem ptr Rn off=N disallowed	
 6.12	retsnoop/retsnoop.bpf.o	retsn_kexit	loaded	1081	unverified	no rules for: helper get_branch_snapshot#N has no prototype (insn N)	
 6.12	scx/scx_central.bpf.o	central_dispatch	blocked		unverified	the kernel function scx_bpf_kick_cpu is not in the kernel's BTF [missing: kernel symbols]	loader: the harness does not load programs of type struct_ops
 6.12	scx/scx_central.bpf.o	central_enqueue	blocked		unverified	the kernel function scx_bpf_task_running is not in the kernel's BTF [missing: kernel symbols]	loader: the harness does not load programs of type struct_ops
@@ -2929,9 +2929,9 @@ kernel	object	program	kernel_result	insns	ours	reason	kernel_message
 7.4	retsnoop/retsnoop.bpf.o	retsn_fexit_void6	blocked		unverified	no rules for: tracing program without an attach target [missing: attach target]	loader: loadcheck: program retsn_fexit_void6: section "fexit" names no kernel target
 7.4	retsnoop/retsnoop.bpf.o	retsn_inj_kprobe	loaded	1422	unverified	no rules for: helper get_branch_snapshot#N has no prototype (insn N)	
 7.4	retsnoop/retsnoop.bpf.o	retsn_inj_kretprobe	loaded	1422	unverified	no rules for: helper get_branch_snapshot#N has no prototype (insn N)	
-7.4	retsnoop/retsnoop.bpf.o	retsn_inj_rawtp	loaded	1397	refused by the verifier	arg#N reference type "" size cannot be determined	
-7.4	retsnoop/retsnoop.bpf.o	retsn_inj_tp	loaded	1397	refused by the verifier	arg#N reference type "" size cannot be determined	
-7.4	retsnoop/retsnoop.bpf.o	retsn_kentry	loaded	12093	refused by the verifier	arg#N reference type "" size cannot be determined	
+7.4	retsnoop/retsnoop.bpf.o	retsn_inj_rawtp	loaded	1397	unverified	no rules for: call with references held (insn N)	
+7.4	retsnoop/retsnoop.bpf.o	retsn_inj_tp	loaded	1397	unverified	no rules for: call with references held (insn N)	
+7.4	retsnoop/retsnoop.bpf.o	retsn_kentry	loaded	12093	refused by the verifier	dereference of modified alloc_mem ptr Rn off=N disallowed	
 7.4	retsnoop/retsnoop.bpf.o	retsn_kexit	loaded	1237	unverified	no rules for: helper get_branch_snapshot#N has no prototype (insn N)	
 7.4	scx/scx_central.bpf.o	central_dispatch	blocked		unverified	the kernel function scx_bpf_kick_cpu is not in the kernel's BTF [missing: kernel symbols]	loader: the harness does not load programs of type struct_ops
 7.4	scx/scx_central.bpf.o	central_enqueue	blocked		unverified	the kernel function scx_bpf_task_running is not in the kernel's BTF [missing: kernel symbols]	loader: the harness does not load programs of type struct_ops

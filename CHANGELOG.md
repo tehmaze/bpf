@@ -7,6 +7,17 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The `seccomp` system call tables and uapi constants come from Linux 7.4
+  instead of 6.12. Policies can name the calls of 6.13 to 7.4, and Docker and
+  OCI profiles that allow them now allow them. `PER_HPUX`, which 7.4 no longer
+  defines, is gone.
+- `@mount` holds `open_tree_attr`, `@xattr` the `*xattrat` calls, `@chroot`
+  `fchroot` and `@process` `rseq_slice_yield`. The `internet-facing-daemon`
+  and `ssh-shell-*` baselines now deny `open_tree_attr` with the rest of
+  `@mount`, so their digests change.
+
 ## [0.7.0] - 2026-12-28
 
 ### Added

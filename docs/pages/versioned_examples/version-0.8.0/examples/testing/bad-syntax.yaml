@@ -1,0 +1,8 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: syntax
+spec:
+  defaultAction: Allow
+  rules: [
+    - name: unclosed

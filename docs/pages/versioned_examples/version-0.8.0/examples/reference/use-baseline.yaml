@@ -1,0 +1,9 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: use-baseline
+spec:
+  description: The baseline for internet-facing daemons, unchanged.
+  extends:
+    - builtin: internet-facing-daemon
+  defaultAction: Allow

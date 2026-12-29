@@ -1,0 +1,22 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: bad-matchargs
+spec:
+  defaultAction: Allow
+  rules:
+    - name: fcntl-commands
+      syscalls: [fcntl]
+      matchArgs:
+        - index: 1
+          operator: Frob
+          values: [1]
+        - index: 1
+          operator: Equal
+          values: [F_NOPE]
+          width: 16
+        - index: 2
+          operator: MaskedEqual
+          values: [1]
+      action: Errno
+      argError: EPERM

@@ -1,0 +1,8 @@
+$ bpf-seccomp lint use-ssh-shell-production.yaml | grep -E SP2032
+use-ssh-shell-production.yaml:8:7: info SP2032: layer builtin:ssh-shell-production has the content hash sha256:a03dbea85d11d8e72e3f4daaea83f5155c992da626dc263e4bf7014398b33f91; pin it with digest: to make a change to it fail the build
+$ bpf-seccomp lint use-ssh-shell-staging.yaml | grep -E SP2032
+use-ssh-shell-staging.yaml:8:7: info SP2032: layer builtin:ssh-shell-production has the content hash sha256:a03dbea85d11d8e72e3f4daaea83f5155c992da626dc263e4bf7014398b33f91; pin it with digest: to make a change to it fail the build
+use-ssh-shell-staging.yaml:8:7: info SP2032: layer builtin:ssh-shell-staging has the content hash sha256:9b578518e9119d19fdcd0b537763441c5bf0f8e4f1b1f5aa1875c90a122ef1a7; pin it with digest: to make a change to it fail the build
+$ bpf-seccomp lint use-ssh-shell-development.yaml | grep -E SP2032
+use-ssh-shell-development.yaml:8:7: info SP2032: layer builtin:ssh-shell-production has the content hash sha256:a03dbea85d11d8e72e3f4daaea83f5155c992da626dc263e4bf7014398b33f91; pin it with digest: to make a change to it fail the build
+use-ssh-shell-development.yaml:8:7: info SP2032: layer builtin:ssh-shell-development has the content hash sha256:5ca2021c453bc8fa8280c2607d59723d6714ff9758e947fa3b6a048eaebf1f34; pin it with digest: to make a change to it fail the build

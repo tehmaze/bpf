@@ -1,0 +1,3 @@
+$ bpf-tracing validate shadow.yml bad-shadow.yml
+bad-shadow.yml:15:19: error TP1012: spec.kprobes[0].selectors[0].matchArgs[0].operator: unknown operator "Equals"; did you mean "Equal"?
+[exit 1]

@@ -1,0 +1,155 @@
+---
+title: Getting started with bpf-verify
+sidebar_label: Getting started
+description: Install bpf-verify, check BPF objects against several kernels, and give it the BTF of a kernel.
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Count from '@site/versioned_examples/version-0.8.0/examples/verifier/count.c?raw';
+import Accepted from '@site/versioned_examples/version-0.8.0/examples/verifier/accepted.txt?raw';
+import Refused from '@site/versioned_examples/version-0.8.0/examples/verifier/refused.txt?raw';
+import Log from '@site/versioned_examples/version-0.8.0/examples/verifier/log.txt?raw';
+import Connect from '@site/versioned_examples/version-0.8.0/examples/verifier/connect.c?raw';
+import Unverified from '@site/versioned_examples/version-0.8.0/examples/verifier/unverified.txt?raw';
+import Btf from '@site/versioned_examples/version-0.8.0/examples/verifier/with-btf.console?raw';
+import Json from '@site/versioned_examples/version-0.8.0/examples/verifier/json.txt?raw';
+
+Check three small BPF objects against several kernels, find the line that one
+kernel refuses, and give the command the kernel types that another program
+needs.
+
+## Before you begin
+
+- Go 1.26 or later, to install the command.
+- An object to check. The examples are built with clang and the headers of
+  libbpf, the packages `clang` and `libbpf-dev` on Debian and Ubuntu.
+
+## Install bpf-verify
+
+```bash
+go install github.com/tehmaze/bpf/cmd/bpf-verify@latest
+```
+
+`@latest` is the newest release. The command is in v0.4.0 and later. Run
+`bpf-verify -h` to see the flags.
+
+## Check an object
+
+This XDP program counts IPv4 packets by protocol:
+
+<CodeBlock language="c" title="count.c">{Count}</CodeBlock>
+
+Build it. With `-g` the object has line information, which the command uses to
+name source lines:
+
+```bash
+clang -target bpfel -mcpu=v3 -O2 -g \
+  -I"/usr/include/$(uname -m)-linux-gnu" -c count.c -o count.o
+```
+
+Give the object to `bpf-verify`. Without `-kernel` it judges for the newest
+release it knows:
+
+<CodeBlock language="console">{Accepted}</CodeBlock>
+
+## Find out why a program is refused
+
+`bad-count.c` is the same program without the `if (n)`, so it uses the result of
+the lookup before it checks for NULL. `-kernel` takes a list of releases and
+distribution profiles:
+
+<CodeBlock language="console">{Refused}</CodeBlock>
+
+The reason is the message of the kernel's verifier. `insn 13` is the
+instruction, counted as the kernel counts, and the last line is the source that
+it came from.
+
+RHEL 9.4 is judged by the rules of Linux 5.14, with the features of Red Hat's
+kernel. A change that Red Hat made to the verifier itself is not covered.
+
+`-log` writes every step of the verifier to standard error, for one program on
+one kernel. The last steps show that `r0` can still be NULL:
+
+<CodeBlock language="console">{Log}</CodeBlock>
+
+## Give the types of the kernel
+
+This program attaches to a kernel function and reads a field of a kernel
+structure:
+
+<CodeBlock language="c" title="connect.c">{Connect}</CodeBlock>
+
+<CodeBlock language="console">{Unverified}</CodeBlock>
+
+Linux 5.4 has no programs of this type. For 6.1 there is no verdict: the command
+cannot know where that kernel keeps the field, and `missing: kernel BTF` says
+what it needs. A machine that runs the kernel has the BTF in a file:
+
+```bash
+scp host-with-6.1:/sys/kernel/btf/vmlinux vmlinux-6.1.btf
+```
+
+<CodeBlock language="console">{Btf}</CodeBlock>
+
+The second command names a kernel that the file does not belong to. The command
+warns when it can tell, and gives a verdict all the same. Releases that are
+close together can look alike, so keep the release in the name of the file.
+
+With several kernels, name the kernel of each file:
+`-btf 6.1=vmlinux-6.1.btf -btf 6.6=vmlinux-6.6.btf`.
+
+## Set what the loader sets
+
+A loader can change a program before it loads it. Tell the command about it:
+
+- `-set NAME=VALUE` gives a global variable its value. Do this for every
+  `const volatile` variable that your loader sets, because the verifier skips
+  code that a constant turns off.
+- `-map NAME=ENTRIES` sets `max_entries` of a map, for a loader that resizes
+  it.
+- `-attach PROGRAM=TARGET` names the function, LSM hook or iterator for a program
+  whose section has a placeholder, such as `SEC("fentry/dummy")`.
+
+```bash
+bpf-verify -btf vmlinux-6.1.btf -kernel 6.1 \
+  -set ipv6_connects=100 -attach on_connect=tcp_close connect.o
+```
+
+An object may leave `max_entries` at 0 for the loader to fill in. A perf event
+array then has an entry per CPU of the machine that runs the command, as libbpf
+gives it one per CPU. Most other maps are judged with the smallest size of their
+type, and the output names it:
+
+```text
+map rb: max entries 0, judged with 4096 as a stand-in; give the loader's size with -map rb=N
+```
+
+A larger size does not turn such an acceptance into a refusal. Arrays and
+per-CPU arrays are the exception: from Linux 6.18 a program can pass with a
+small array and be too complex with a larger one. A program that uses an array
+without a size is unverified, and `-map` gives the size.
+
+## Read the result in a script
+
+The exit status sums up all programs and kernels:
+
+| Status | Meaning |
+|---|---|
+| 0 | Every program is accepted on every kernel. |
+| 1 | At least one program is refused. |
+| 2 | The command line is wrong, or a file cannot be read. |
+| 3 | No program is refused, and at least one is unverified. |
+
+Status 1 outranks 3, so a run that ends with 1 can have unverified programs as
+well.
+
+`-format json` prints the same report for other programs to read:
+
+<CodeBlock language="console">{Json}</CodeBlock>
+
+## Next steps
+
+- [Check objects in CI](ci.mdx) on every pull request.
+- [The verifier overview](index.mdx) explains what a verdict does and does not
+  cover.
+- [Run the program](../object/getting-started.mdx) on a packet from a Go test.

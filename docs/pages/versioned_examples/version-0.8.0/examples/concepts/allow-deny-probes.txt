@@ -1,0 +1,3 @@
+$ bpf-seccomp compile -to docker -arch x86_64 -o uprobe.json uprobe.yaml
+$ cat uprobe.json | grep -E uretprobe
+        "uretprobe"

@@ -1,0 +1,12 @@
+$ bpf-seccomp validate bad-pin.yaml
+bad-pin.yaml:9:15: error SP1064: builtin:internet-facing-daemon has the digest sha256:fc3a610dbc6a745339f17196ddbc92c57fa7b0f616ea67a4125f58eed55d90f4, not sha256:fc3a610dbc6a745339f17196ddbc92c57fa7b0f616ea67a4125f58eed55d90f5 as pinned: its content changed; read the changelog entries for internet-facing-daemon, then update the pin
+[exit 1]
+$ bpf-seccomp compile -to docker -o web.json bad-pin.yaml
+bad-pin.yaml:9:15: error SP1064: builtin:internet-facing-daemon has the digest sha256:fc3a610dbc6a745339f17196ddbc92c57fa7b0f616ea67a4125f58eed55d90f4, not sha256:fc3a610dbc6a745339f17196ddbc92c57fa7b0f616ea67a4125f58eed55d90f5 as pinned: its content changed; read the changelog entries for internet-facing-daemon, then update the pin
+[exit 1]
+$ bpf-seccomp validate bad-pin-placeholder.yaml
+bad-pin-placeholder.yaml:9:15: error SP1064: builtin:internet-facing-daemon has the digest sha512:85075f9420ade14a7164b887e16e68d5863e9eab09a677a4543d560045241bb3d39ac3572e94ed81ac8b17bd8d76fcc1270bcef41595a2049bf8d6348811b052, not sha512:00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 as pinned: its content changed; read the changelog entries for internet-facing-daemon, then update the pin
+[exit 1]
+$ bpf-seccomp validate bad-pin-path.yaml
+bad-pin-path.yaml:9:15: error SP1064: team-layer.yaml has the digest sha256:42183c23326d08d400e9d9c4701b25ac94963e3aa32b80855208c967090fb09d, not sha256:0000000000000000000000000000000000000000000000000000000000000000 as pinned: the file changed since it was pinned; check the change, then update the pin
+[exit 1]

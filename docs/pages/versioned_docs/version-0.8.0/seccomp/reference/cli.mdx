@@ -1,0 +1,292 @@
+---
+title: Command reference
+description: Every command and flag of bpf-seccomp, how it reads policies, where it writes output and which exit status it gives.
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Help from '@site/versioned_examples/version-0.8.0/examples/reference/cli-help.txt?raw';
+import Multi from '@site/versioned_examples/version-0.8.0/examples/reference/cli-multi.txt?raw';
+import Overrides from '@site/versioned_examples/version-0.8.0/examples/reference/cli-overrides.txt?raw';
+import CompileErrors from '@site/versioned_examples/version-0.8.0/examples/reference/cli-compile.txt?raw';
+import Manifest from '@site/versioned_examples/version-0.8.0/examples/reference/cli-manifest.txt?raw';
+import Import from '@site/versioned_examples/version-0.8.0/examples/reference/cli-import.txt?raw';
+import ImportInput from '@site/versioned_examples/version-0.8.0/examples/reference/web.json?raw';
+import Spo from '@site/versioned_examples/version-0.8.0/examples/reference/cli-spo.txt?raw';
+import Systemd from '@site/versioned_examples/version-0.8.0/examples/reference/cli-systemd.txt?raw';
+import Exit from '@site/versioned_examples/version-0.8.0/examples/testing/ci.txt?raw';
+import Check from '@site/versioned_examples/version-0.8.0/examples/guides/check.txt?raw';
+
+```text
+bpf-seccomp validate [flags] FILE...
+bpf-seccomp lint     [flags] FILE...
+bpf-seccomp compile  -to oci|docker|spo|bpf|systemd [flags] FILE
+bpf-seccomp import   -from oci|docker|spo [flags] FILE
+bpf-seccomp fmt      [-l] [-w] [-d] FILE...
+bpf-seccomp groups   [NAME]
+bpf-seccomp check    [flags] [-builtin NAME | FILE]
+bpf-seccomp help
+```
+
+Install the command with `go install ./cmd/bpf-seccomp` from a checkout of the
+repository, as in [getting started](../getting-started.mdx).
+
+<CodeBlock language="console">{Help}</CodeBlock>
+
+## Input
+
+A policy comes from a file or from a baseline:
+
+- `FILE` is a policy file with one or more documents. `validate` and `lint`
+  take several files; `compile` takes the documents of all of them and needs one
+  to choose (see `-name`).
+- `-` reads standard input, and diagnostics name it `<stdin>`.
+- `-builtin NAME` selects a shipped baseline in place of a file, such as
+  `internet-facing-daemon`. Giving both a file and `-builtin` is a usage error.
+
+```console
+$ bpf-seccomp lint - < use-baseline.yaml
+<stdin>:6:3: info SP2007: effective target: architectures x86_64, x32, x86, aarch64, arm, riscv64, kernel latest, action fallback Error
+<stdin>:8:7: info SP2032: layer builtin:internet-facing-daemon has the content hash sha256:fc3a610dbc6a745339f17196ddbc92c57fa7b0f616ea67a4125f58eed55d90f4; pin it with digest: to make a change to it fail the build
+```
+
+## validate
+
+`validate` prints the errors of each file and exits with status 1 if there are
+any. A clean file prints nothing. It reads every file and document before it
+stops, so one run reports the errors of all of them. A file that is not valid YAML is reported as SP1001 like any other error.
+
+```sh
+bpf-seccomp validate policies/*.yaml
+```
+
+## lint
+
+`lint` validates, then prints warnings and infos as well. It prints them only
+for files without errors. Warnings and infos do not change the exit status.
+The [diagnostics reference](diagnostics.mdx) lists the codes.
+
+```sh
+bpf-seccomp lint -kernel 5.10 policy.yaml
+```
+
+## compile
+
+`compile` validates the policy and, if there are no errors, writes it in the
+format `-to` names.
+
+| `-to` | Output |
+|---|---|
+| `oci` | OCI seccomp JSON (`LinuxSeccomp`). OCI JSON has no per-architecture rules: a policy whose rules differ between the target architectures fails. It compiles as Docker JSON, or with `-arch` set to architectures whose rules agree, such as `x86_64,aarch64` for the shipped baselines. |
+| `docker` | A Docker (moby) seccomp profile. Rules for some architectures only carry `includes.arches` or `excludes.arches`. |
+| `spo` | A `SeccompProfile` of the Kubernetes Security Profiles Operator, as YAML. It has no per-architecture rules either, so a policy that has them compiles only with `-arch` set to architectures whose rules agree, and its default action can only be `Errno` with `EPERM`: the resource has no field for another errno. |
+| `bpf` | The classic BPF program as `struct sock_filter` records, little endian, for all target architectures. |
+| `systemd` | A drop-in for a service unit. Install it as `/etc/systemd/system/NAME.service.d/10-seccomp.conf`. |
+
+A missing or unknown `-to` is a usage error. Runtime fields of the policy are
+added to OCI and Docker output. A policy with layers compiles to one stacked
+filter.
+
+| Flag | Description |
+|---|---|
+| `-o FILE` | Write the output to `FILE` instead of standard output. |
+| `-name NAME` | The document to compile, for a file with several. A file with one document needs no name; with several, leaving it out is a usage error, as is a name no document has. |
+| `-manifest FILE` | Also write a JSON manifest: the compiler and its version, the source, every layer with its content hash and drops, the default action, and the calls of every verdict per architecture. |
+| `-no-optimize` | For `-to bpf`, skip the optimizer and write the program as the compiler lays it out. The optimized program gives the same verdicts and is smaller. With another `-to` the flag is a usage error. |
+| `-spo-name NAME` | For `-to spo`, the `metadata.name` of the resource. The default is the name of the policy. With another `-to` the flag is a usage error. |
+| `-spo-base NAME` | For `-to spo`, write `spec.baseProfileName` and only the rules beyond the shipped baseline `NAME`. The operator merges a base by union, so a policy that denies what the baseline allows fails. With another `-to` the flag is a usage error. |
+
+<CodeBlock language="console">{Spo}</CodeBlock>
+
+<CodeBlock language="console">{Multi}</CodeBlock>
+
+<CodeBlock language="console">{CompileErrors}</CodeBlock>
+
+The manifest is for CI to diff. `conditional` lists the calls whose verdict
+depends on their arguments.
+
+<CodeBlock language="console">{Manifest}</CodeBlock>
+
+`oci`, `docker` and `spo` output ends with a newline. The `compiler` field of the
+manifest is the module version for a release (`vX.Y.Z`) and
+`bpf-seccomp (devel)` for any other build, so a rebuild from another commit does
+not change it. `compile -to bpf` reports SP2005 for a `badArchAction` of
+`KillThread`; the other outputs do not.
+
+Warnings and infos of the compiled policy go to standard error, so a pipe or
+`-o` keeps the output clean. Validation diagnostics go to standard output:
+the errors that stop the compilation and the SP2033 warning of a digest pin
+with an unknown algorithm. In the second case the warning comes before the
+output on standard output, so use `-o FILE` for a policy that has one.
+
+## import
+
+`import` reads a seccomp profile of another format and writes the policy that
+decides as it does, for the same architectures. `FILE` follows the flags; `-`
+reads standard input.
+
+| Flag | Description |
+|---|---|
+| `-from FORMAT` | Required: `oci` (the `LinuxSeccomp` object of the OCI runtime spec), `docker` (a moby profile with `archMap`, `includes` and `excludes`) or `spo` (a `SeccompProfile` of the Security Profiles Operator). |
+| `-name NAME` | `metadata.name` of the policy. The default is the name of an SPO profile, else the base name of the file. For an SPO file with several documents it picks one. |
+| `-arch LIST` | The architectures of the policy, a subset of those of the profile. A profile without architectures gets these, `x86_64` without the flag. |
+| `-caps LIST` | For `docker`, the capabilities of the container, such as `SYS_ADMIN,NET_ADMIN`, or `none`. The default is Docker's default set; the list replaces it. |
+| `-kernel REL` | For `docker`, the kernel release of the host. The default meets every `minKernel`. |
+| `-no-groups` | Write every system call by name instead of using [groups](groups.mdx). |
+| `-o FILE` | Write the policy to `FILE`. |
+
+A Docker profile depends on the container: its architecture, its capabilities
+and the kernel. The policy is for one such choice, which `import` prints as a
+note and records in `spec.description`. The first architecture of `-arch`, by
+default `x86_64` with its sub-architectures `x86` and `x32`, resolves the
+conditions.
+
+This `web.json` allows `chroot` to a container with `CAP_SYS_CHROOT`, which
+Docker grants by default, and `bpf` to one with `CAP_SYS_ADMIN`, which it does
+not:
+
+<CodeBlock language="json">{ImportInput}</CodeBlock>
+
+<CodeBlock language="console">{Import}</CodeBlock>
+
+The policy language cannot say every profile. `import` then names the rule and
+exits with status 1. The common case is Docker's default profile on `x86_64`:
+i386 passes the arguments of `socket` through `socketcall`, so its conditions
+cannot apply there. Import it with `-arch x86_64,x32`.
+
+The base profiles of an SPO profile (`spec.baseProfileName`) must be documents
+of the same file, separated by `---`. Flags and listener settings of the input
+are not imported; `import` says so, and `spec.runtime` sets them.
+
+## fmt
+
+`fmt` formats policy files as `gofmt` formats Go. It puts the keys of each
+mapping in the order of the [policy schema](policy-schema.mdx), with unknown
+keys after the known ones, and indents by two spaces. Comments, blank lines,
+document separators and the spelling of every value stay as they are. Flow
+collections (`[...]` and `{...}`) keep their layout and order, and a document
+that uses aliases keeps the order of its keys. A comment directly above a key
+moves with it.
+
+| Flag | Description |
+|---|---|
+| `-l` | List the files whose formatting differs. |
+| `-w` | Rewrite those files. Not with `-`. |
+| `-d` | Print a unified diff. |
+
+Without a flag, `fmt` prints the formatted file. `-` reads standard input. It
+checks the YAML only, not the policy. The exit status is 0, also when files
+differ, and 1 when a file is not valid YAML or cannot be read.
+
+```sh
+bpf-seccomp fmt -l policies/*.yaml
+bpf-seccomp fmt -w policy.yaml
+```
+
+## Target flags
+
+`validate`, `lint` and `compile` take these flags. Each overrides the field of
+the same name in `spec.target` for the run; an unset flag leaves the field of
+the file.
+
+| Flag | Overrides | Value |
+|---|---|---|
+| `-arch LIST` | `target.architectures` | Architecture names separated by commas, such as `x86_64,aarch64`. |
+| `-kernel REL` | `target.kernel` and `target.profile` | A kernel release from `4.19` on, such as `5.10`, or `latest`. |
+| `-profile NAME` | `target.profile` and `target.kernel` | A [distribution kernel](policy-schema.mdx#distribution-kernels) profile, such as `rhel-9.4`. Not with `-kernel`. |
+| `-fallback MODE` | `target.actionFallback` | `Error` or `Downgrade`. |
+| `-systemd REL` | `target.systemd` | The systemd release that reads a drop-in, such as `257`. |
+| `-builtin NAME` | | A shipped baseline in place of a file. |
+
+<CodeBlock language="console">{Overrides}</CodeBlock>
+
+A bad `-arch`, `-kernel` or `-profile`, or `-kernel` with `-profile`, is a usage error that names the flag, for example
+`bpf-seccomp: -arch: unknown architecture "sparc"`, before any file is read.
+
+## systemd flags
+
+These flags apply to `compile -to systemd`.
+
+| Flag | Description |
+|---|---|
+| `-native ARCH` | The architecture of the machine the unit runs on. The policy is cut to the architectures of that machine's family. Without it, systemd filters the architectures of the machine, which come from `target.architectures` when they are one family or one architecture. For more than one family the policy is cut down to the family of x86_64 and the rules left out are reported (SP2011). |
+| `-groups` | Compress call lists into the `@groups` of the target release wherever all calls of a group get the same verdict. Without it the drop-in lists names, so its meaning does not depend on the systemd that reads it. |
+| `-lossy strict` | Write the most restrictive verdict systemd has in place of what it cannot express, and report each replacement as an info (SP2010). It never allows more than the policy does. The only value is `strict`. |
+| `-no-reset` | Leave out the empty assignments at the start of the drop-in that reset what the vendor unit sets. |
+
+<CodeBlock language="console">{Systemd}</CodeBlock>
+
+`SystemCallArchitectures=` is `native` for a policy with one architecture, lists
+the names for some architectures of the family, and is only the empty reset for
+the whole family. A `badArchAction` of `KillProcess` is refused (SP1040), with
+or without `-arch`. What a drop-in cannot say is an error at the rule (SP1040). The
+[systemd guide](../guides/systemd.mdx) covers installing the drop-in.
+
+## groups
+
+`bpf-seccomp groups` lists the built-in groups with their size, and
+`bpf-seccomp groups NAME` lists the calls of one, one per line, with or without
+the `@`. The [groups reference](groups.mdx) has the full list. An unknown group
+exits with status 1.
+
+## check
+
+`check` compares a policy with a machine. `FILE` is a policy, or a compiled OCI
+or Docker profile, told apart by its content. Without a policy it checks the
+machine alone. It reads files and calls `seccomp(2)` without a filter, and
+changes nothing.
+
+| Flag | Description |
+|---|---|
+| `-builtin NAME` | Check a shipped baseline. |
+| `-name NAME` | The document to check, for a file with several. |
+| `-arch LIST` | The architectures to check. The default is those of the policy that the machine runs. |
+| `-profile NAME` | Compile the policy for a distribution kernel profile and take its libseccomp version. |
+| `-libseccomp VERSION` | The libseccomp that loads the policy, such as `2.5.2`. The default is that of `-profile`, else the version in the file name of the installed `libseccomp.so.2`. |
+| `-pid N` | Report whether a seccomp filter is in force for process `N`. |
+| `-format FORMAT` | `text` (default) or `json`. |
+
+Each finding has a kind, which keeps its meaning across releases, a severity and
+a message.
+
+| Kind | Severity | Finding |
+|---|---|---|
+| `kernel-syscall-unknown` | error when the policy allows by default, else info | The kernel implements system calls that no policy can name: the tables of the compiler (Linux v7.4) do not have them. They are read from tracefs, or from `/proc/kallsyms` when tracefs is not readable. |
+| `kernel-syscalls-unreadable` | warning | Neither tracefs nor `/proc/kallsyms` could be read. |
+| `libseccomp-drops` | error for a lost deny rule of a deny list, warning for a lost allow rule of an allow list, else info | libseccomp cannot resolve the name of a rule, so a runtime leaves it out. |
+| `libseccomp-unknown` | info | No libseccomp version is known, or it is not in the table. |
+| `action-unavailable` | error | The kernel lacks an action of the policy (`actions_avail`). |
+| `flag-unavailable` | error | The kernel does not accept a flag of `runtime.flags`. |
+| `errno-clamped` | warning | An errno is above 4095; the kernel returns 4095. |
+| `filter-in-force` | info with a filter, error without, warning in strict mode | The seccomp state of the process of `-pid`. |
+| `check-unavailable` | info | A check cannot run on this machine. |
+
+The system calls, actions, flags and `-pid` are read on Linux only. A
+distribution can add system calls to its libseccomp without changing the
+upstream version, which `libseccomp-drops` cannot see.
+
+`-format json` prints an object with `findings`, a list of `kind`, `severity`,
+`message` and, where it applies, `syscalls`, and `host`, with `os`, `kernel`,
+`arch`, `libseccomp`, `libseccompSource` and `syscalls` (`tracefs` or
+`kallsyms`).
+
+The exit status is 0 without a finding of severity error or warning, 1 with one
+or when the policy has errors, and 2 for a usage error, a file that cannot be
+read, or when nothing could be checked. This run is on a machine that is not
+Linux:
+
+<CodeBlock language="console">{Check}</CodeBlock>
+
+## Exit status
+
+| Status | Meaning |
+|---|---|
+| 0 | Success. `validate` and `lint` exit 0 for a policy with warnings, and `fmt` for a file that differs. |
+| 1 | A policy has errors, including a file that is not YAML (SP1001), or cannot be written in the chosen format, or `import` cannot read the profile or say it as a policy, or `check` has a finding of severity error or warning. |
+| 2 | Usage error: no command or an unknown one, an unknown flag, no file, a file that cannot be read, `-to` missing or unknown, several documents without `-name`, an unknown `-name` or `-builtin`, a bad `-arch`, `-kernel` or `-profile`, `-kernel` with `-profile`, and `-no-optimize`, `-spo-name` or `-spo-namespace` with another `-to`. |
+
+An empty file has no policy document and is an error (SP1004), exit 1.
+
+<CodeBlock language="console">{Exit}</CodeBlock>
+
+`bpf-seccomp help`, `-h` and `--help` print the usage to standard output and
+exit 0. Without arguments the usage goes to standard error and the status is 2.

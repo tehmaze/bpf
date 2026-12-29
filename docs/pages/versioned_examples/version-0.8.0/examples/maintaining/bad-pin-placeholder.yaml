@@ -1,0 +1,10 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: web
+spec:
+  description: A placeholder pin of the right length; the error prints the real digest.
+  extends:
+    - builtin: internet-facing-daemon
+      digest: sha512:00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+  defaultAction: Allow

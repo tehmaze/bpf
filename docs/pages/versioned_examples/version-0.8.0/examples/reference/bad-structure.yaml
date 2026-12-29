@@ -1,0 +1,11 @@
+apiVersion: seccomp.maze.io/v1
+kind: SeccompPolicy
+metadata:
+  name: Web_Server
+spec:
+  defaultActon: Allow
+  defaultAction: Allow
+  target:
+    profile: docker-default
+  runtime:
+    flags: [SECCOMP_FILTER_FLAG_NOPE]

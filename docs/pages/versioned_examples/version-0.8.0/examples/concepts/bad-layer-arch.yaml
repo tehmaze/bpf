@@ -1,0 +1,12 @@
+apiVersion: seccomp.maze.io/v1alpha1
+kind: SeccompPolicy
+metadata:
+  name: bad-layer-arch
+spec:
+  description: The layer targets one architecture, the policy another.
+  extends:
+    - path: arm-base.yaml
+  target:
+    architectures: [x86_64]
+  defaultAction: Allow
+  badArchAction: KillThread

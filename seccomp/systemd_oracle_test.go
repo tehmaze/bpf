@@ -71,9 +71,16 @@ var sdOracleKernels = map[string]bpf.KernelVersion{
 	// Debian 12's libseccomp 2.5.4 does not know uretprobe (6.11), which
 	// @default of v252.39 lists: systemd drops it from an allow list.
 	// libseccomp 2.5.1 of nixos-21.05 does not know close_range (5.9).
-	"v247-nixos2105": {Major: 5, Minor: 8},
-	"v252-debian12":  {Major: 6, Minor: 7},
-	"v256-fedora41":  {Major: 6, Minor: 7},
+	// libseccomp 2.6.0 of Debian 13 and Ubuntu 26.04 knows the xattr calls
+	// of 6.13 but not open_tree_attr (6.15), file_getattr (6.17), uprobe
+	// (6.18) or listns (6.19); 2.6.2 of nixos-26.11 does not know fchroot
+	// (7.3).
+	"v247-nixos2105":  {Major: 5, Minor: 8},
+	"v252-debian12":   {Major: 6, Minor: 7},
+	"v256-fedora41":   {Major: 6, Minor: 7},
+	"v257-debian13":   {Major: 6, Minor: 13},
+	"v259-ubuntu2604": {Major: 6, Minor: 13},
+	"v262-nixos2611":  {Major: 7, Minor: 2},
 }
 
 // readInfo reads an INFO file of the oracle: "key: value" lines.

@@ -53,7 +53,7 @@ type SystemdOptions struct {
 	// ignores names its libseccomp lacks, which leaves such a call
 	// unfiltered (or, in an allow list from v255, failing with ENOSYS). Set
 	// it to the kernel the distro's libseccomp was built for when that is
-	// older than the tables of this package (Linux v6.12). The zero value
+	// older than the tables of this package (Linux v7.4). The zero value
 	// means every call.
 	Kernel bpf.KernelVersion
 

@@ -151,7 +151,7 @@ program counter, and `KernelVersion`.
 - `ParseOCI` / `MarshalOCI` (runtime-spec `LinuxSeccomp`) and `ParseDocker`
   (moby profiles with `archMap`, capability and kernel-version
   includes/excludes).
-- Syscall tables generated from Linux v6.12 for x86_64, x32, i386, aarch64,
+- Syscall tables generated from Linux v7.4 for x86_64, x32, i386, aarch64,
   arm and riscv64 (`Arch.Syscall`, `Arch.SyscallName`, `Arch.Syscalls`),
   with the release that introduced each call since v4.19
   (`Arch.SyscallSince`, `Arch.SyscallsAt`).
@@ -214,8 +214,8 @@ program counter, and `KernelVersion`.
 - The built-in payload-offset dissector for `SKF_AD_PAY_OFFSET` does not parse
   tunnels, MPLS or PPPoE; set `Metadata.PayloadOffset` to override it.
 - `ErrRegionLimit`: one run can map at most 256 distinct map values.
-- `seccomp` syscall numbers come from Linux v6.12, and introduction
-  versions are recorded from v4.19 to v6.12 only: calls older than v4.19
+- `seccomp` syscall numbers come from Linux v7.4, and introduction
+  versions are recorded from v4.19 to v7.4 only: calls older than v4.19
   report v4.19.
 - `Decompile` checks that rules shared across architectures agree by testing
   probe values, which is not a proof. A decompiled policy of overlapping

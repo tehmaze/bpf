@@ -45,7 +45,7 @@ groups:
   chroot:
     description: Change the root directory of the process.
     rationale: Used by daemons that confine themselves; kept apart from the mount calls because it needs no mount namespace.
-    syscalls: [chroot]
+    syscalls: [chroot, fchroot]
 
   clock-set:
     description: Set or adjust the system clock.
@@ -165,7 +165,7 @@ groups:
   mount:
     description: Mount, unmount and the new mount API.
     rationale: Changes what files the process and its neighbours see.
-    syscalls: [mount, umount, umount2, pivot_root, move_mount, open_tree, fsopen, fsconfig, fsmount, fspick, mount_setattr, listmount, statmount]
+    syscalls: [mount, umount, umount2, pivot_root, move_mount, open_tree, open_tree_attr, fsopen, fsconfig, fsmount, fspick, mount_setattr, listmount, statmount]
 
   namespace:
     description: Create or join namespaces.
@@ -205,7 +205,7 @@ groups:
   process:
     description: Create and end processes and threads, wait for them, and read process identity.
     rationale: The ordinary life cycle of a process, without running a new program (see exec).
-    syscalls: [fork, vfork, clone, clone3, exit, exit_group, wait4, waitid, waitpid, kill, tkill, tgkill, getpid, getppid, gettid, getpgid, getpgrp, getsid, setpgid, setsid, prctl, arch_prctl, set_tid_address, set_thread_area, get_thread_area, rseq, pidfd_open, pidfd_send_signal]
+    syscalls: [fork, vfork, clone, clone3, exit, exit_group, wait4, waitid, waitpid, kill, tkill, tgkill, getpid, getppid, gettid, getpgid, getpgrp, getsid, setpgid, setsid, prctl, arch_prctl, set_tid_address, set_thread_area, get_thread_area, rseq, rseq_slice_yield, pidfd_open, pidfd_send_signal]
 
   raw-io:
     description: Direct port and PCI access.
@@ -295,4 +295,4 @@ groups:
   xattr:
     description: Extended attributes of files.
     rationale: Metadata that carries labels and capabilities.
-    syscalls: [getxattr, lgetxattr, fgetxattr, setxattr, lsetxattr, fsetxattr, listxattr, llistxattr, flistxattr, removexattr, lremovexattr, fremovexattr]
+    syscalls: [getxattr, lgetxattr, fgetxattr, setxattr, lsetxattr, fsetxattr, listxattr, llistxattr, flistxattr, removexattr, lremovexattr, fremovexattr, setxattrat, getxattrat, listxattrat, removexattrat]

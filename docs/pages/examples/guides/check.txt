@@ -1,7 +1,8 @@
 $ bpf-seccomp check -builtin internet-facing-daemon -arch x86_64 -libseccomp 2.5.2
 libseccomp-drops error: libseccomp 2.5.2 cannot resolve listmount (x86_64): the deny rule is skipped and the call stays allowed
+libseccomp-drops error: libseccomp 2.5.2 cannot resolve open_tree_attr (x86_64): the deny rule is skipped and the call stays allowed
 libseccomp-drops error: libseccomp 2.5.2 cannot resolve statmount (x86_64): the deny rule is skipped and the call stays allowed
 check-unavailable info: the system calls of the kernel are read on Linux only
 check-unavailable info: the actions and filter flags of the kernel are checked on Linux only
-check: 2 errors, 0 warnings, 2 info (libseccomp 2.5.2 from -libseccomp)
+check: 3 errors, 0 warnings, 2 info (libseccomp 2.5.2 from -libseccomp)
 [exit 1]

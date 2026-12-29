@@ -104,7 +104,7 @@ constant of the Linux uapi headers (`AF_INET`, `O_DIRECTORY`, `CLONE_NEWNS`,
 `PROT_EXEC`, and so on: `AF_*`, `SOCK_*`, `IPPROTO_*`, `O_*`, `AT_*`,
 `CLONE_*`, `PROT_*`, `MAP_*`, `PR_*`, `PER_*`, `F_*`, `MADV_*`, `FUTEX_*`,
 `S_I*` and a few more), or constants joined with `|` (`O_RDWR|O_CREAT`). The
-tables are generated per architecture from Linux v6.12 (see below), so a
+tables are generated per architecture from Linux v7.4 (see below), so a
 constant that differs between architectures, `O_DIRECTORY` for one, makes the
 rule apply with its own value on each of them; one that an architecture does
 not define (`MAP_32BIT` on aarch64) is an error for a rule that applies there,
@@ -160,7 +160,7 @@ spec:
   extends:
     - builtin: internet-facing-daemon
       drop: ["@keyring"]
-      digest: sha256:eefca2a510201bc9b017b706e8d0a6f0d89bb0028c9c5068a185bbb055a81611
+      digest: sha256:fc3a610dbc6a745339f17196ddbc92c57fa7b0f616ea67a4125f58eed55d90f4
     - path: ../baselines/team.yaml
   defaultAction: Errno
   defaultArgError: EPERM
@@ -214,7 +214,7 @@ nothing.
 extends:
   - builtin: internet-facing-daemon
     digest:
-      - sha256:eefca2a510201bc9b017b706e8d0a6f0d89bb0028c9c5068a185bbb055a81611
+      - sha256:fc3a610dbc6a745339f17196ddbc92c57fa7b0f616ea67a4125f58eed55d90f4
       - sha512:<128 hex digits>
 ```
 
@@ -451,11 +451,11 @@ validator in a module of its own, `seccomp/policy/schematest`.
 
 ## The constants and widths
 
-`seccomp/testdata/uapi/gen.sh` reads the uapi headers of Linux v6.12 for
+`seccomp/testdata/uapi/gen.sh` reads the uapi headers of Linux v7.4 for
 x86_64, x32, i386, arm, aarch64 and riscv64 in a pinned container (clang
 `-dM -E`, and the compiler evaluates each constant for its target) and
-`include/linux/syscalls.h`, and keeps names and numbers only: `consts.tsv` (658
-constants) and `widths.tsv` (506 system calls). `internal/mkconsts` turns them
+`include/linux/syscalls.h`, and keeps names and numbers only: `consts.tsv` (713
+constants) and `widths.tsv` (517 system calls). `internal/mkconsts` turns them
 into the Go tables `zconsts.go` and `zwidths.go`. `policy.Constant` and
 `policy.ArgWidth` read them. The uapi headers are GPL-2.0 with the Linux
 syscall note; the extracted values are facts and the headers are not kept (see

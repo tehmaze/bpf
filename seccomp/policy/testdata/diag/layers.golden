@@ -8,7 +8,7 @@ testdata/diag/layers.yaml:19:15: error SP1064: a sha256 digest has 3 hex digits,
 testdata/diag/layers.yaml:20:14: error SP1063: drop read has no effect: builtin:internet-facing-daemon allows the call on every target architecture already
 testdata/diag/layers.yaml:20:20: error SP1063: drop @exec has no effect: builtin:internet-facing-daemon allows every call of the group on every target architecture already
 testdata/diag/layers.yaml:20:37: error SP1011: unknown group @nope (did you mean @copy?)
-testdata/diag/layers.yaml:22:15: error SP1064: builtin:internet-facing-daemon has the digest sha256:eefca2a510201bc9b017b706e8d0a6f0d89bb0028c9c5068a185bbb055a81611, not sha256:0000000000000000000000000000000000000000000000000000000000000000 as pinned: its content changed; read the changelog entries for internet-facing-daemon, then update the pin
+testdata/diag/layers.yaml:22:15: error SP1064: builtin:internet-facing-daemon has the digest sha256:fc3a610dbc6a745339f17196ddbc92c57fa7b0f616ea67a4125f58eed55d90f4, not sha256:0000000000000000000000000000000000000000000000000000000000000000 as pinned: its content changed; read the changelog entries for internet-facing-daemon, then update the pin
 testdata/diag/layers.yaml:24:16: error SP1064: digest "sha256" must be an algorithm, a colon and the lower-case hex hash, such as sha256:<64 hex digits>
 testdata/diag/layers.yaml:24:24: warning SP2033: digest algorithm "sha3-256" is not known to this release (it knows sha256, sha384, sha512); the layer is checked with the other digests
 testdata/diag/layers.yaml:24:41: error SP1064: a sha512 digest has 2 hex digits, not 128

@@ -10,10 +10,12 @@ import (
 
 // TestRuntimeDefault checks that runtime-default gives the verdicts of the
 // profile containerd installs for a RuntimeDefault pod, read from
-// testdata/containerd, which gen.sh there generates. The one difference is
-// the direct socket call of i386: containerd's profile limits its family,
-// but socketcall, which the profile allows without conditions, takes every
-// family, and the language cannot condition a call that i386 multiplexes.
+// testdata/containerd, which gen.sh there generates. There are two
+// differences. The direct socket call of i386: containerd's profile limits
+// its family, but socketcall, which the profile allows without conditions,
+// takes every family, and the language cannot condition a call that i386
+// multiplexes. And the xattr calls of Linux 6.13 (xattrAtCalls), which
+// containerd allows and the builtin does not list.
 func TestRuntimeDefault(t *testing.T) {
 	f, err := Builtin("runtime-default")
 	if err != nil {
@@ -58,6 +60,10 @@ func TestRuntimeDefault(t *testing.T) {
 					got.Rules = withoutSocket(got.Rules)
 				}
 
+				checkXattrAt(t, a, &one, &got)
+
+				one.Rules = withoutCalls(one.Rules, xattrAtCalls)
+
 				expected, err := one.CompileWith(seccomp.CompileOptions{Multiplexed: seccomp.MultiplexLibseccomp})
 				if err != nil {
 					t.Fatal(err)
@@ -89,6 +95,38 @@ func TestRuntimeDefault(t *testing.T) {
 
 	if !slices.Equal(covered, all) {
 		t.Errorf("the fixtures cover %v, the builtin %v", covered, all)
+	}
+}
+
+// xattrAtCalls are the calls of Linux 6.13 that containerd's profile allows
+// and runtime-default does not list, so they get its EPERM.
+var xattrAtCalls = []string{"setxattrat", "getxattrat", "listxattrat", "removexattrat"}
+
+func withoutCalls(rules []seccomp.Rule, calls []string) []seccomp.Rule {
+	return slices.DeleteFunc(slices.Clone(rules), func(r seccomp.Rule) bool { return slices.Contains(calls, r.Syscall) })
+}
+
+// checkXattrAt checks the difference of TestRuntimeDefault on xattrAtCalls.
+func checkXattrAt(t *testing.T, a seccomp.Arch, containerd, builtin *seccomp.Policy) {
+	t.Helper()
+
+	for _, name := range xattrAtCalls {
+		nr, ok := a.Syscall(name)
+		if !ok {
+			t.Errorf("%v has no %s", a, name)
+
+			continue
+		}
+
+		d := &seccomp.Data{NR: nr, Arch: a.AuditArch()}
+
+		if got := containerd.Evaluate(a, d); got != seccomp.ActAllow {
+			t.Errorf("containerd: %s = %v, want ALLOW", name, got)
+		}
+
+		if got := builtin.Evaluate(a, d); got != seccomp.ActErrno(1) {
+			t.Errorf("runtime-default: %s = %v, want EPERM", name, got)
+		}
 	}
 }
 

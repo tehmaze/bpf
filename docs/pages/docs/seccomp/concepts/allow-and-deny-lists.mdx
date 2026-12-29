@@ -9,9 +9,9 @@ import Allow from '@site/examples/concepts/allow-list.yaml?raw';
 import BaselineOut from '@site/examples/concepts/allow-deny-baseline.txt?raw';
 import KernelOut from '@site/examples/concepts/allow-deny-kernel.txt?raw';
 import ProbesOut from '@site/examples/concepts/allow-deny-probes.txt?raw';
+import Uprobe from '@site/examples/concepts/uprobe.yaml?raw';
 import Explicit from '@site/examples/concepts/denylist-explicit.yaml?raw';
 import DenyList from '@site/examples/concepts/deny-list.yaml?raw';
-import BadUprobe from '@site/examples/concepts/bad-uprobe.yaml?raw';
 import Prog from '@site/../../internal/docexamples/unknown_test.go?raw';
 
 A policy has one of two shapes. It allows by default and denies a list of
@@ -121,17 +121,14 @@ library cannot resolve is a call the list never allowed.
 
 On x86_64, kernels exempt two calls from seccomp. `uretprobe` (Linux 6.14 and
 stable backports) and the `uprobe` call (number 336) run whatever the filter
-says, because the kernel itself uses them for its probe trampolines. A rule that denies
-`uretprobe` compiles and has no effect on those kernels. The tables have no
-name for `uprobe`, so a rule that names it is an error:
+says, because the kernel itself uses them for its probe trampolines. A rule
+that denies them compiles and has no effect on those kernels:
 
-<CodeBlock language="yaml" title="bad-uprobe.yaml">{BadUprobe}</CodeBlock>
+<CodeBlock language="yaml" title="uprobe.yaml">{Uprobe}</CodeBlock>
 
 <CodeBlock language="console">{ProbesOut}</CodeBlock>
 
-The first command shows that error. The other two compile a policy that
-names only `uretprobe`, which is accepted. Neither an allow list nor a deny
-list can change what these two calls do.
+Neither an allow list nor a deny list can change what these two calls do.
 
 ## Related pages
 

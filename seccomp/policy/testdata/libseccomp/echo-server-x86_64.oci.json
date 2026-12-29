@@ -340,6 +340,7 @@
         "recvmsg",
         "remap_file_pages",
         "rseq",
+        "rseq_slice_yield",
         "rt_sigaction",
         "rt_sigpending",
         "rt_sigprocmask",

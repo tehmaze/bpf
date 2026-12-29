@@ -1,7 +1,7 @@
 // Command mksyscalls generates the syscall tables of package seccomp.
 //
 // It writes the per-architecture system call tables (zsyscalls_*.go) from the
-// Linux v6.12 sources saved in seccomp/testdata/syscalls. The release of each
+// Linux v7.4 sources saved in seccomp/testdata/syscalls. The release of each
 // call is not generated here: internal/since holds it, from every mainline
 // tag. Output is deterministic.
 //

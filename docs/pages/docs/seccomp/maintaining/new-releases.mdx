@@ -34,17 +34,16 @@ The release of a call decides what happens at a target:
   action with a stricter one and reports it (SP2009).
 - A call that is newer than the tables of this release is an unknown name
   (SP1010), whatever the target. The tables of this release come from the
-  system call tables of Linux v6.12.
+  system call tables of Linux v7.4.
 
 <CodeBlock language="console">{Release}</CodeBlock>
 
 The first two commands lint `new-calls.yaml` for kernel 5.10 and for 6.8. The
 `statmount` and `listmount` calls arrived in 6.8, so the lower target reports
-them and the higher one does not. The third command shows a call newer than
-the tables, `open_tree_attr` from Linux 6.15: no target makes it known, and
-the policy cannot name it until a newer release of `bpf-seccomp` has it. Until
-then, a group that will hold the call does not cover it, so check the groups
-of the version you move to.
+them and the higher one does not. A call of a kernel newer than the tables
+has no name until a newer release of `bpf-seccomp` has it, and until then a
+group that will hold the call does not cover it, so check the groups of the
+version you move to.
 
 When a new kernel arrives, run `lint` and `compile -manifest` with `-kernel`
 for each kernel in the fleet and compare the manifests. A call that appears in

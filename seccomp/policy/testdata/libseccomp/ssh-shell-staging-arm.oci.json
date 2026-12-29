@@ -46,6 +46,7 @@
         "nfsservctl",
         "open_by_handle_at",
         "open_tree",
+        "open_tree_attr",
         "pivot_root",
         "reboot",
         "setdomainname",

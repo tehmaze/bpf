@@ -22,10 +22,10 @@ $ cat overview.json | head -n 26
         "mount_setattr",
         "move_mount",
         "open_tree",
+        "open_tree_attr",
         "pivot_root",
         "reboot",
         "statmount",
         "swapoff",
         "swapon"
       ],
-      "action": "SCMP_ACT_ERRNO"

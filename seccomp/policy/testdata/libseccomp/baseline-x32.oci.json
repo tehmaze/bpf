@@ -39,6 +39,7 @@
         "move_mount",
         "open_by_handle_at",
         "open_tree",
+        "open_tree_attr",
         "perf_event_open",
         "pidfd_getfd",
         "pivot_root",

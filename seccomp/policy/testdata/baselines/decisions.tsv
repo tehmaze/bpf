@@ -21,6 +21,7 @@ migrate_pages	Out (2026-12-16): as mbind; moving the pages of another process ne
 modify_ldt	In: @cpu-emulation. Only Wine and 16-bit emulators use it. Docker's default allows it on amd64.
 move_pages	Out (2026-12-16): as mbind; moving the pages of another process needs CAP_SYS_NICE anyway.
 name_to_handle_at	Out: read-only; open_by_handle_at, the call that escapes containers, is in. libsystemd and some file tools use name_to_handle_at to find mount ids.
+open_tree_attr	In: as open_tree, which it extends with the attributes of mount_setattr (@mount).
 process_vm_readv	In: reads another process's memory under the ptrace access check; systemd's tables put it in @process, but a daemon has no use for it. Docker's default allows it on kernels from 4.8.
 process_vm_writev	In: as process_vm_readv.
 ptrace	In: @debug. Docker's default allows it on kernels from 4.8, systemd denies it. Debugging and crash-dumping tools need a policy that drops this rule.

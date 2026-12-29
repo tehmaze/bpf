@@ -112,7 +112,7 @@ func (s sdArchSet) equal(l []Arch) bool {
 // The conversion is checked: the directives are folded back with
 // [SystemdDirectives.Policy] and every system call of p's architectures must
 // get the verdict p gives it. A policy is equivalent in this sense when it
-// agrees on every call the tables of this package name (Linux v6.12, cut at
+// agrees on every call the tables of this package name (Linux v7.4, cut at
 // opts.Kernel); numbers no table names get whatever systemd gives them (from
 // v255 ENOSYS in an allow list), which never allows more than the policy.
 // The same ENOSYS stands in for the errno of a policy whose default is an

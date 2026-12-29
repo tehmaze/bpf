@@ -1,4 +1,4 @@
-# The extra syscall table ABIs of each architecture at Linux v6.12, on top of
+# The extra syscall table ABIs of each architecture at Linux v7.4, on top of
 # "common" and "64": the names that "syscall_abis_64 +=" lists in
 # arch/arm64/kernel/Makefile.syscalls and arch/riscv/kernel/Makefile.syscalls.
 # Only the names (facts) are kept. internal/since/gen.sh reads the same lists

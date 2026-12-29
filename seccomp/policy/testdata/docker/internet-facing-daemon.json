@@ -195,6 +195,7 @@
         "olduname",
         "open_by_handle_at",
         "open_tree",
+        "open_tree_attr",
         "pciconfig_iobase",
         "pciconfig_read",
         "pciconfig_write",

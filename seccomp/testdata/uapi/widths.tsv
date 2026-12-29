@@ -11,7 +11,7 @@ adjtimex_time32	64
 alarm	32
 arch_prctl	32 64
 bind	32 64 32
-bpf	32 64 32
+bpf	32 64 32 64 32
 brk	64
 cacheflush	64 64 64
 cachestat	32 64 64 32
@@ -76,10 +76,13 @@ fchown	32 32 32
 fchown16	32 32 32
 fchown32	32 32 32
 fchownat	32 64 32 32 32
+fchroot	32 32
 fcntl	32 32 64
 fcntl64	32 32 64
 fdatasync	32
 fgetxattr	32 64 64 64
+file_getattr	32 64 64 64 32
+file_setattr	32 64 64 64 32
 finit_module	32 64 32
 flistxattr	32 64 64
 flock	32 32
@@ -152,6 +155,7 @@ getuid
 getuid16	
 getuid32	
 getxattr	64 64 64 64
+getxattrat	32 64 32 64 64 64
 init_module	64 64 64
 inotify_add_watch	32 64 32
 inotify_init	
@@ -191,7 +195,9 @@ link	64 64
 linkat	32 64 32 64 32
 listen	32 32
 listmount	64 64 64 32
+listns	64 64 64 32
 listxattr	64 64 64
+listxattrat	32 64 32 64 64
 llistxattr	64 64 64
 llseek	32 64 64 64 32
 lremovexattr	64 64
@@ -269,6 +275,7 @@ olduname	64
 open	64 32 32
 open_by_handle_at	32 64 32
 open_tree	32 64 32
+open_tree_attr	32 64 32 64 64
 openat	32 64 32 32
 openat2	32 64 64 64
 pause	
@@ -322,6 +329,7 @@ recvmmsg_time64	32 64 32 32 64
 recvmsg	32 64 32
 remap_file_pages	64 64 64 64 64
 removexattr	64 64
+removexattrat	32 64 32 64
 rename	64 64
 renameat	32 64 32 64
 renameat2	32 64 32 64 32
@@ -331,6 +339,7 @@ riscv_flush_icache	64 64 64
 riscv_hwprobe	64 64 64 64 32
 rmdir	64
 rseq	64 32 32 32
+rseq_slice_yield	
 rt_sigaction	32 64 64 64
 rt_sigpending	64 64
 rt_sigprocmask	32 64 64 64
@@ -412,6 +421,7 @@ setuid	32
 setuid16	32
 setuid32	32
 setxattr	64 64 64 64 32
+setxattrat	32 64 32 64 64 64
 sgetmask	
 shmat	32 64 32
 shmctl	32 32 64
@@ -485,6 +495,7 @@ uname	64
 unlink	64
 unlinkat	32 64 32
 unshare	64
+uprobe	
 uretprobe	
 uselib	64
 userfaultfd	32

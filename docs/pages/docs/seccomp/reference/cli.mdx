@@ -46,7 +46,7 @@ A policy comes from a file or from a baseline:
 ```console
 $ bpf-seccomp lint - < use-baseline.yaml
 <stdin>:6:3: info SP2007: effective target: architectures x86_64, x32, x86, aarch64, arm, riscv64, kernel latest, action fallback Error
-<stdin>:8:7: info SP2032: layer builtin:internet-facing-daemon has the content hash sha256:eefca2a510201bc9b017b706e8d0a6f0d89bb0028c9c5068a185bbb055a81611; pin it with digest: to make a change to it fail the build
+<stdin>:8:7: info SP2032: layer builtin:internet-facing-daemon has the content hash sha256:fc3a610dbc6a745339f17196ddbc92c57fa7b0f616ea67a4125f58eed55d90f4; pin it with digest: to make a change to it fail the build
 ```
 
 ## validate
@@ -250,7 +250,7 @@ a message.
 
 | Kind | Severity | Finding |
 |---|---|---|
-| `kernel-syscall-unknown` | error when the policy allows by default, else info | The kernel implements system calls that no policy can name: the tables of the compiler (Linux v6.12) do not have them. They are read from tracefs, or from `/proc/kallsyms` when tracefs is not readable. |
+| `kernel-syscall-unknown` | error when the policy allows by default, else info | The kernel implements system calls that no policy can name: the tables of the compiler (Linux v7.4) do not have them. They are read from tracefs, or from `/proc/kallsyms` when tracefs is not readable. |
 | `kernel-syscalls-unreadable` | warning | Neither tracefs nor `/proc/kallsyms` could be read. |
 | `libseccomp-drops` | error for a lost deny rule of a deny list, warning for a lost allow rule of an allow list, else info | libseccomp cannot resolve the name of a rule, so a runtime leaves it out. |
 | `libseccomp-unknown` | info | No libseccomp version is known, or it is not in the table. |

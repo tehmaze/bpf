@@ -150,7 +150,7 @@
 // [Arch] identifies a system call ABI: x86_64, x32, i386, aarch64, arm and
 // riscv64. [Arch.Syscall], [Arch.SyscallName] and [Arch.Syscalls] look up the
 // generated per-architecture system call tables, which are those of Linux
-// v6.12. The since tables record the kernel release that introduced each
+// v7.4. The since tables record the kernel release that introduced each
 // call: [Arch.SyscallSince] returns it and [Arch.SyscallsAt] lists the calls
 // that exist on a given kernel. Calls present in the oldest recorded release
 // report [SyscallBaseline], 4.19. A [SyscallTable] holds such tables as a

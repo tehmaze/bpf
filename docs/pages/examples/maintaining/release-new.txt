@@ -6,9 +6,6 @@ new-calls.yaml:13:36: info SP2006: listmount does not exist on the target archit
 $ bpf-seccomp lint -kernel 6.8 new-calls.yaml
 new-calls.yaml:6:3: info SP2007: effective target: architectures x86_64, kernel 6.8, action fallback Error
 new-calls.yaml:10:18: info SP2012: a deny list passes system calls that these tables do not know, such as those of newer or custom kernels; run bpf-seccomp check on the host
-$ bpf-seccomp validate bad-newer-call.yaml
-bad-newer-call.yaml:10:18: error SP1010: unknown syscall "open_tree_attr" (rule no-open-tree-attr)
-[exit 1]
 $ bpf-seccomp validate bad-systemd-release.yaml
 bad-systemd-release.yaml:9:14: error SP1026: target.systemd: no group table for systemd "244" (known: [245 246 247 248 249 250 251 252 253 254 255 256 257 258 259 260 261 262])
 bad-systemd-release.yaml:11:14: error SP1026: groupVersions.systemd: no group table for systemd "999" (known: [245 246 247 248 249 250 251 252 253 254 255 256 257 258 259 260 261 262])

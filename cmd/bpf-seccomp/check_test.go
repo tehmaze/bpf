@@ -130,21 +130,16 @@ func TestUnknownCallsFromKallsyms(t *testing.T) {
 	}
 }
 
-// The calls of Linux 6.13 are in the tables of package since and not in those
-// of the compiler, so no policy can name them.
-func TestCallsNewerThanCompiler(t *testing.T) {
+// The calls of Linux 6.13 are in the tables of the compiler, so a policy can
+// name them and check reports nothing about them.
+func TestCallsOfNewerKernelsNamed(t *testing.T) {
 	h := linuxHost(&fakeMachine{files: map[string]string{kallsymsPath: fixture(t, "kallsyms-xattrat.txt")}})
-	want := []string{"getxattrat", "listxattrat", "removexattrat", "setxattrat"}
 
 	r := &report{}
 	h.checkSyscalls(r, &checkInput{})
 
-	if len(r.Findings) != 1 || !slices.Equal(r.Findings[0].Syscalls, want) {
+	if len(r.Findings) != 0 {
 		t.Fatalf("findings %+v", r.Findings)
-	}
-
-	if msg := "4 system calls newer than the tables of the compiler (Linux v6.12) (kallsyms)"; !strings.Contains(r.Findings[0].Message, msg) {
-		t.Errorf("%q lacks %q", r.Findings[0].Message, msg)
 	}
 }
 
@@ -363,7 +358,7 @@ func TestCheckUnknownSyscalls(t *testing.T) {
 		policy, want string
 		code         int
 	}{
-		{denyMseal, "kernel-syscall-unknown error: the kernel has 1 system call that the tables of the compiler (Linux v6.12) do not have (tracefs): frob_widget; the policy allows by default, so they pass unfiltered", exitError},
+		{denyMseal, "kernel-syscall-unknown error: the kernel has 1 system call that the tables of the compiler (Linux v7.4) do not have (tracefs): frob_widget; the policy allows by default, so they pass unfiltered", exitError},
 		{allowMseal, "kernel-syscall-unknown info:", exitOK},
 		{"", "kernel-syscall-unknown info:", exitOK},
 	} {

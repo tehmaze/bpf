@@ -368,14 +368,15 @@ func runStack(t testing.TB, s []*seccomp.Filter, d *seccomp.Data) seccomp.Action
 // of a distro knows, found by running the oracle: systemd leaves the names its
 // libseccomp does not know out of its filters, so a call newer than that is
 // not denied, and the drop-in cannot do anything about it. The tables of this
-// module go to Linux v6.12; set target.kernel to these values to say so in a
+// module go to Linux v7.4; set target.kernel to these values to say so in a
 // policy.
 //
 //   - Ubuntu 20.04 (libseccomp 2.5.1) lacks mount_setattr (5.12) and
 //     quotactl_fd (5.14);
 //   - Ubuntu 22.04 (2.5.3) lacks set_mempolicy_home_node (5.17);
 //   - Debian 12 (2.5.4), Ubuntu 24.04 and Fedora 41 (2.5.5) lack statmount
-//     and listmount (6.8).
+//     and listmount (6.8);
+//   - Debian 13 and Ubuntu 26.04 (2.6.0) lack open_tree_attr (6.15).
 var sdOracleKernel = map[string]bpf.KernelVersion{
 	"v245-ubuntu2004": {Major: 5, Minor: 11},
 	"v246-fedora33":   {Major: 5, Minor: 16},
@@ -389,6 +390,8 @@ var sdOracleKernel = map[string]bpf.KernelVersion{
 	"v254-nixos2311":  {Major: 6, Minor: 7},
 	"v255-ubuntu2404": {Major: 6, Minor: 7},
 	"v256-fedora41":   {Major: 6, Minor: 7},
+	"v257-debian13":   {Major: 6, Minor: 14},
+	"v259-ubuntu2604": {Major: 6, Minor: 14},
 }
 
 // sdOracleUnit is a unit of the policy oracle: a drop-in compiled from a

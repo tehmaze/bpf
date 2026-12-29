@@ -43,6 +43,7 @@
         "move_pages",
         "open_by_handle_at",
         "open_tree",
+        "open_tree_attr",
         "pivot_root",
         "putpmsg",
         "reboot",

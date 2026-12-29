@@ -106,11 +106,10 @@ func TestSyscallSinceEveryName(t *testing.T) {
 }
 
 // TestSinceCoversSyscallTables checks that internal/since, which dates the
-// calls through Linux 7.3, and the v6.12 system call tables agree: the same
-// number for every call, and no call dated 6.12 or earlier that the table
+// calls through Linux 7.4, and the v7.4 system call tables agree: the same
+// number for every call, and no call dated 7.4 or earlier that the table
 // lacks.
 func TestSinceCoversSyscallTables(t *testing.T) {
-	v612 := kv(6, 12)
 	for _, a := range Arches() {
 		rows := since.Syscalls(sinceArch[a])
 		byName := map[string]since.Syscall{}
@@ -128,11 +127,8 @@ func TestSinceCoversSyscallTables(t *testing.T) {
 			}
 		}
 		for _, r := range rows {
-			if _, ok := a.Syscall(r.Name); !ok && !r.Since.AtLeast(kv(6, 13)) {
-				t.Errorf("%v: internal/since dates %s %v, but the v6.12 table lacks it", a, r.Name, r.Since)
-			}
-			if _, ok := a.Syscall(r.Name); ok && r.Since.Compare(v612) > 0 {
-				t.Errorf("%v: %s is in the v6.12 table but internal/since dates it %v", a, r.Name, r.Since)
+			if _, ok := a.Syscall(r.Name); !ok {
+				t.Errorf("%v: internal/since dates %s %v, but the v7.4 table lacks it", a, r.Name, r.Since)
 			}
 		}
 	}

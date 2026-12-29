@@ -175,7 +175,7 @@ var unwired = []string{"gethostname", "stime"}
 
 // compilerTables is the release of the system call tables that the compiler
 // resolves names with, those of [seccomp.Arch.Syscall].
-const compilerTables = "v6.12"
+const compilerTables = "v7.4"
 
 // knownCalls are the calls of a kernel by the names that tracefs and kallsyms
 // know them by: what follows sys_ in the entry point, which is the name of the

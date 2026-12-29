@@ -179,8 +179,8 @@ func TestDeterminismRuleOrder(t *testing.T) {
 // refresh the digests from the "got" lines of a failing run.
 func TestDeterminismGolden(t *testing.T) {
 	golden := map[string]string{
-		"docker-x86_64/le/tree/enosys":  "66b902c349d8687af12e8b90f86fa2b2aab0b11f6d4093ff85efad7eee52486f",
-		"docker-aarch64/be/tree/enosys": "44a61da8b60fb54535bb0f990f526dcfa70888b137b164a2c023c22d53d4f4d5",
+		"docker-x86_64/le/tree/enosys":  "5f907ac08610f717528d72a2d2d71e640205c746df8f3a5c62ec00943dcae8e4",
+		"docker-aarch64/be/tree/enosys": "7e93c33fd3a28b24811915b94f7bd8498b02fa7c8e8d3a9068ad07f993470f56",
 		"deny-list/le/compact/default":  "087e05cdf643c272a288169e3924c02caeeb71b301f0a0d346870ef068843962",
 		"deny-list/be/tree/enosys":      "232e220adb4a4be43d886e332fe461efcab1ae6bb55f5a5483c2668dc1ec94d7",
 		"allow-list/le/tree/default":    "bfbe11e76a7948021e7b752eb324ebc29da3d8dabe72a4fdeb5771331100e61f",

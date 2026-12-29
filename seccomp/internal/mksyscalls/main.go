@@ -101,7 +101,7 @@ func generate(t target) error {
 	if t.makefile != "" {
 		src += " (ABIs of " + t.makefile + " from abis.txt)"
 	}
-	fmt.Fprintf(&buf, "// Source: Linux v6.12 %s\n\n", src)
+	fmt.Fprintf(&buf, "// Source: Linux v7.4 %s\n\n", src)
 	fmt.Fprintf(&buf, "package seccomp\n\n")
 	fmt.Fprintf(&buf, "func init() {\n\tregisterSyscalls(%s, map[string]int32{\n", t.arch)
 	names := make([]string, 0, len(table))

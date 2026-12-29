@@ -174,14 +174,6 @@ var rtDifferences = []rtDifference{
 			"fixed in 2.6.2, which runc links): after arg2 == 9 it compares arg2 against the arg0 values " +
 			"and never reaches the ERRNO(22) entry for socket(16, _, 9)",
 	},
-	{
-		profiles: []string{"docker-default.*"},
-		syscalls: []string{"#463", "#464", "#465", "#466"},
-		reason: "Docker's default profile allows setxattrat, getxattrat, listxattrat and removexattrat " +
-			"(Linux 6.13, 463 to 466 on every architecture). libseccomp 2.6.2 knows them, our syscall " +
-			"tables do not, so Compile skips the names and the calls get the default action (and " +
-			"runc's -ENOSYS stub reaches 466, ours stops below)",
-	},
 }
 
 // rtCompileOptions are the options our side of the comparison compiles with:

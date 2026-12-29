@@ -169,11 +169,19 @@ func TestLibseccompOracle(t *testing.T) {
 			compared, skipped := 0, 0
 
 			for _, arch := range c.Arches {
+				// The sweep of x32 also tries the x86_64 numbers, which share
+				// its audit architecture.
 				skip := map[int32]bool{}
 
 				for _, name := range skipNames {
-					if nr, ok := arch.Syscall(name); ok {
-						skip[nr] = true
+					for _, a := range c.Arches {
+						if a.AuditArch() != arch.AuditArch() {
+							continue
+						}
+
+						if nr, ok := a.Syscall(name); ok {
+							skip[nr] = true
+						}
 					}
 				}
 

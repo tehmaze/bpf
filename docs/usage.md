@@ -179,7 +179,7 @@ on a big-endian target.
 
 ### Syscall tables
 
-The built-in tables are those of Linux v6.12 (`seccomp.DefaultSyscalls`).
+The built-in tables are those of Linux v7.4 (`seccomp.DefaultSyscalls`).
 `seccomp.NewSyscallTable` builds a table from names and numbers per
 architecture, and `CompileOptions.Syscalls` selects it. A table entry means the
 call exists on the target. Start from the built-in table and add what the

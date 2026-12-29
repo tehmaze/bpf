@@ -72,7 +72,7 @@ func TestUnknownSyscallsInfoByDefault(t *testing.T) {
 }
 
 func TestLayerPinMessages(t *testing.T) {
-	const pin = "sha256:eefca2a510201bc9b017b706e8d0a6f0d89bb0028c9c5068a185bbb055a81611"
+	const pin = "sha256:fc3a610dbc6a745339f17196ddbc92c57fa7b0f616ea67a4125f58eed55d90f4"
 
 	pinned := lintText(t, "  extends:\n    - builtin: internet-facing-daemon\n      digest: "+pin+"\n  defaultAction: Allow\n", Target{})
 	if ds := codes(pinned, CodeLayerDigest); len(ds) != 0 {

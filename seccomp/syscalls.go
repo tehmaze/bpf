@@ -61,7 +61,7 @@ func newArchSyscalls(names map[string]int32) *archSyscalls {
 	return t
 }
 
-// DefaultSyscalls returns the built-in tables, those of Linux v6.12 that
+// DefaultSyscalls returns the built-in tables, those of Linux v7.4 that
 // [Arch.Syscall], [Arch.SyscallName] and [Arch.Syscalls] read.
 func DefaultSyscalls() *SyscallTable { return defaultSyscalls }
 

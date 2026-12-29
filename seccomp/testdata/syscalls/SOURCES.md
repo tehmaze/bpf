@@ -1,7 +1,7 @@
 # Syscall table sources
 
-All files are from the Linux kernel at tag `v6.12`, fetched from
-`https://raw.githubusercontent.com/torvalds/linux/v6.12/<path>`.
+All files are from the Linux kernel at tag `v7.4`, fetched from
+`https://raw.githubusercontent.com/torvalds/linux/v7.4/<path>`.
 
 | Local file | Kernel path |
 |---|---|
@@ -33,6 +33,6 @@ container). Its inputs are `resolve.c` and the kernel table names above.
 
 The release that introduced each syscall is not kept here. `internal/since`
 holds it, with the entry points, derived from the arch tables at every
-mainline tag from v4.19 to v7.3 (see its `testdata/syscalls_<arch>.txt` and
-`gen.sh`). The tables here are the v6.12 numbers, which never change; a test in
+mainline tag from v4.19 to v7.4 (see its `testdata/syscalls_<arch>.txt` and
+`gen.sh`). The tables here are the v7.4 numbers, which never change; a test in
 package seccomp (`TestSinceCoversSyscallTables`) checks that both agree.

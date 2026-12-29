@@ -29,7 +29,7 @@ var sinceArch = map[Arch]since.Arch{
 // SyscallSince reports the first kernel release in which name exists on a.
 // Syscalls present in the oldest recorded release return SyscallBaseline. It
 // reports false for names that are not in a's system call table. The
-// numbers of a's table are those of Linux v6.12; syscall numbers never
+// numbers of a's table are those of Linux v7.4; syscall numbers never
 // change once assigned.
 func (a Arch) SyscallSince(name string) (bpf.KernelVersion, bool) {
 	if _, ok := a.Syscall(name); !ok {

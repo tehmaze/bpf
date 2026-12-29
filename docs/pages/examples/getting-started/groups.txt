@@ -8,6 +8,7 @@ mount
 mount_setattr
 move_mount
 open_tree
+open_tree_attr
 pivot_root
 statmount
 umount

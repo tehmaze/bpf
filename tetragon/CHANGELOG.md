@@ -9,6 +9,14 @@ and the module intends to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-29
+
+### Fixed
+
+- Syscall lists match the system calls of Linux 6.13 to 7.4, such as
+  `sys_fchroot`, which had no name in the tables of `github.com/tehmaze/bpf`
+  v0.7.0. The module now requires v0.8.0.
+
 ## [0.1.2] - 2026-12-28
 
 ### Changed

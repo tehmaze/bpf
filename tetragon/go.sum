@@ -1,5 +1,5 @@
-github.com/tehmaze/bpf v0.7.0 h1:+I6pteZi3EqdcdpYijajKsc3JQkC8g3BKndyp6V2I+g=
-github.com/tehmaze/bpf v0.7.0/go.mod h1:w//ieIyTTKkZ6c11/r12JdpJ474ZO6g5tXeMpP9p5t8=
+github.com/tehmaze/bpf v0.8.0 h1:PZo4a1q9YxvwqCNHu4i4nhrVxdmqAGurYEtugW4FvyY=
+github.com/tehmaze/bpf v0.8.0/go.mod h1:w//ieIyTTKkZ6c11/r12JdpJ474ZO6g5tXeMpP9p5t8=
 go.yaml.in/yaml/v3 v3.0.6 h1:zcDfvjXEqTQmpjniUBLc91xYJMB2c4QOFxEF/LCEckM=
 go.yaml.in/yaml/v3 v3.0.6/go.mod h1:HVTZu1O7/Vkt2N+BFy8Zza+lnLsABggaTM2ZpNIGuKg=
 golang.org/x/net v0.65.0 h1:NiZK95UyWpPSIeZVsl5H2z+a8qIkbdgqW0FklA2Bpmw=

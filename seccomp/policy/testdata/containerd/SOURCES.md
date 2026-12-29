@@ -30,8 +30,5 @@ language, and differs where containerd does:
   language cannot condition a call that i386 also reaches through
   `socketcall`, and the builtin allows the direct call. `TestRuntimeDefault`
   checks this difference.
-- `setxattrat`, `getxattrat`, `listxattrat` and `removexattrat` (Linux 6.13):
-  containerd allows them, and the builtin does not list them, so they fail
-  with its EPERM. `TestRuntimeDefault` checks this difference.
 - `sync_file_range2` has no entry in the tables. On ARM it is the number of
   `arm_sync_file_range`, which the builtin allows.

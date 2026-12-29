@@ -17,6 +17,12 @@ and this project intends to follow [Semantic Versioning](https://semver.org/).
   `fchroot` and `@process` `rseq_slice_yield`. The `internet-facing-daemon`
   and `ssh-shell-*` baselines now deny `open_tree_attr` with the rest of
   `@mount`, so their digests change.
+- `runtime-default` allows `setxattrat`, `getxattrat`, `listxattrat` and
+  `removexattrat`, as containerd's profile does, so its digest changes. Update
+  any pinned digest of it and of the baselines above.
+- **Warning:** with `seccomp.UnknownSyscallsNotInTable` and a default action
+  that allows, the 11 calls of Linux 6.13 to 7.4 used to fail with ENOSYS and
+  are now allowed unless a rule covers them.
 
 ## [0.7.0] - 2026-12-28
 
